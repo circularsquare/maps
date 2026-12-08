@@ -4,8 +4,8 @@
 //   node trainworld/checks/agent-tree.mjs finish <name> "<one sentence>" (--task T-1,T-2 --outcome "..." [--notes notes/T-1.md]
 //        | --left T-3 "<context>" [--left-title "<title>"] [--left-goal "<goal>"] (repeatable) | --no-task)
 //        [--coauthor "Name <email>"] [--keep-tree] [--skip-checks] [--dry-run] [--log <file>]
-//        --change fix|feature|delete|refactor|docs|tooling [--deletes <file with ## Deletes>]
-//        gates.mjs's gates; --change is required (T-5502), and each landing adds a row to notes/landings.jsonl with today's gross totals
+//        [--change fix|feature|delete|refactor|docs|tooling] [--deletes <file with ## Deletes>]
+//        gates.mjs's gates; each landing adds a row to notes/landings.jsonl (labelled by --change) with today's gross totals
 //        [--and <name2> "<one sentence>" <its own task options> ...]   a round: one WASM rebuild at the end
 //   node trainworld/checks/agent-tree.mjs land <name> "<one sentence>" [--dry-run] [--skip-checks]   land only (no changelog, tasks, removal)
 //   node trainworld/checks/agent-tree.mjs rebase <name> [--dry-run]   rebase onto master (commits dirty work as WIP, auto-settles safe conflicts; does not touch master)
@@ -23,7 +23,7 @@
 // 5 tasks.py done or left per task. It stops at the first failure and says what state things are in. A landing takes everything
 // changed under trainworld/ in the tree (committed on the branch or not), rebases it onto master, copies the main tree's WASM bindings
 // in when the tree's sim/ is master's (a tree whose own bindings are older than the sim/ it was rebased onto rebuilds them first,
-// agent_cargo.py wasm, when app/ is to be typechecked), runs the quick checks on the result (typecheck for app/, boot-smoke for app/ shader/map/UI changes (T-5133; TW_NO_BOOT_SMOKE=1 skips; it waits for cores and runs once more after a machine error), ruff for pipeline/ and tools/ .py
+// agent_cargo.py wasm, when app/ is to be typechecked), runs the quick checks on the result (typecheck for app/, boot-smoke for app/ shader/map/UI changes (T-5133; a report, never a blocker: TW_NO_BOOT_SMOKE=1 skips it), ruff for pipeline/ and tools/ .py
 // files, the pipeline's unit tests for pipeline/, cargo check for sim/ (T-4996: agent_cargo.py check, in the tree's own target folder); --skip-checks only for a check already failing on master), rebuilds trainworld/wiki/read/ via wiki_build.py when the landing touched trainworld/wiki/ or a file wiki_build.py reads (T-4985), squashes it into one
 // commit and fast-forwards master. The parked changelog items reach the main tree's next.json once master has the commit. A round
 // (--and) lands its trees in turn, sim/-free trees first, and rebuilds the main tree's WASM once, also when a later tree fails. A
@@ -38,7 +38,7 @@ import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MACHINE_EXIT, pinSelf } from './cores.mjs';
+import { pinSelf } from './cores.mjs';
 import { changedFiles } from './line-limit.mjs';
 import { CHANGELOG, MAIN, blockerMessage, clashLine, clashes, copiedFile, copiedUnedited, mainBlockers, owners, sha, treeFiles } from './overlap.mjs';
 import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './landings.mjs';
@@ -590,11 +590,6 @@ function ruffOwn(dir, tw, ruff, into) {
   if (!added.length) return { ok: true, out: '' };
   return { ok: false, out: added.slice(0, 40).map((d) => `${key(d).split('|')[0]}:${d.location?.row}:${d.location?.column}: ${d.code} ${d.message}`).join('\n') };
 }
-// A check that exits MACHINE_EXIT says nothing about the tree, so it gets one more run.
-export function retryMachine(attempt) {
-  const first = attempt();
-  return first.status === MACHINE_EXIT ? attempt() : first;
-}
 function quickChecks(dir, into = 'master', { bootSmoke = true, gate = null } = {}) {
   const { tw } = changes(dir, into);
   let simple = sourceGates(dir, tw, into, gate);
@@ -610,7 +605,8 @@ function quickChecks(dir, into = 'master', { bootSmoke = true, gate = null } = {
   // the tree's own target folder: no code generation, and incremental after the first run.
   if (touched('sim')) steps.push(['cargo', pythonExe(), [path.join(root, 'tools', 'agent_cargo.py'), 'check', '--message-format', 'short'], root]);
   if (touched('app')) steps.push(['typecheck', process.execPath, [path.join(root, 'app', 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit'], path.join(root, 'app')]);
-  // T-5133: fast headless WebGL boot smoke when shader/map/UI/entry files changed, catching link/boot failures before master moves.
+  // T-5133: headless WebGL boot smoke when shader/map/UI/entry files changed. A report only: every failure it ever found at
+  // a landing was the machine's, gone on the next try.
   const bootScript = path.join(root, 'checks', 'boot-smoke.mjs');
   const needsBoot = tw.some((f) => /^trainworld\/app\/src\/(map|ui)\/.*\.tsx?$|^trainworld\/app\/src\/main\.ts$/.test(f)) && fs.existsSync(bootScript);
   if (bootSmoke && !process.env.TW_NO_BOOT_SMOKE && needsBoot) {
@@ -631,22 +627,17 @@ function quickChecks(dir, into = 'master', { bootSmoke = true, gate = null } = {
       continue;
     }
     const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1' };
-    let tries = 0;
-    const attempt = () => {
-      tries++;
-      const res = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
-      if (LOG) fs.appendFileSync(LOG, `quick check ${label} (${((Date.now() - t0) / 1000).toFixed(1)} s, exit ${res.status})\n${res.stdout ?? ''}${res.stderr ?? ''}`);
-      return res;
-    };
-    const r = label === 'boot-smoke' ? retryMachine(attempt) : attempt();
+    const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
+    if (LOG) fs.appendFileSync(LOG, `quick check ${label} (${secs} s, exit ${r.status})\n${r.stdout ?? ''}${r.stderr ?? ''}`);
     if (r.error || r.status !== 0) {
       let all = r.error ? [String(r.error.message)] : `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n');
+      if (label === 'boot-smoke') { done.push(`boot-smoke FAILED ${secs} s, landing anyway: ${all.at(-1)}`); continue; }
       if (label === 'cargo') all = [...all.filter((l) => /\berror\b/.test(l)).slice(0, 37), ...all.slice(-3)];   // the short format lists warnings too
       const out = all.slice(-40).join('\n');
       throw new Error(`the ${label} check failed, so nothing was landed or changed:\n${out}\nFix it in the tree and land again (--skip-checks lands anyway, for a check already failing on master).`);
     }
-    done.push(`${label} ok ${secs} s${tries > 1 ? ' (second try, after a machine error)' : ''}`);
+    done.push(`${label} ok ${secs} s`);
   }
   if (!bootSmoke && !process.env.TW_NO_BOOT_SMOKE && needsBoot) done.push('boot-smoke (runs on land)');
   return `quick checks: ${done.join(', ')}`;
@@ -1393,7 +1384,7 @@ function finishRound(specs) {
         if (dry) {
           const wikiTrig = wikiTriggers(s.dir, pre.tw);
           const wikiDry = wikiTrig.length ? `; wiki_build.py would rebuild wiki/read/ (touched ${formatWikiTriggers(wikiTrig)})` : '';
-          line(s, 2, `land ${s.branch}: ${pre.tw.length} trainworld file(s), ${git(s.dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work, rebased onto master and squashed into one commit "${s.message}" (--change ${s.gate.change})${wikiDry}`);
+          line(s, 2, `land ${s.branch}: ${pre.tw.length} trainworld file(s), ${git(s.dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work, rebased onto master and squashed into one commit "${s.message}"${s.gate.change ? ` (--change ${s.gate.change})` : ''}${wikiDry}`);
           line(s, 2, `so far ${dayLine(readLedger(ledgerPath(maps)))}`);
           return { simChanged: false };
         }

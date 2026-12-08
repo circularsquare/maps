@@ -6,15 +6,12 @@
 //   node trainworld/tools/perf_bench.mjs build <commit | tree folder> [--label L]   a production build, printed path
 //   node trainworld/tools/perf_bench.mjs run <dist> --label L [--saves nyc,tokyo,belgrade] [--runs 1]
 //        [--published vX.Y.Z] [--no-ledger] [--edit-trips] [--min-cores 3]       measure, append to the ledger
-//        [--baseline] [--heavy "<reason>"] [--dry-run] [--cores 4] [--workers 3]
+//        [--baseline] [--cores 4] [--workers 3]
 //        [--focus nyc|tyo|sel|<lng,lat,zoom>] [--pan na|asia|<lng,lat,zoom;...>]   T-5452: --pan adds the memory after a flight
 //
-// The budget (trainworld/CLAUDE.md, T-4213; tools/bench_gate.mjs). Inside .tw-trees/<name>/: 2 invocations in all
-// (counted in <tree>/.bench-runs.json), --runs 1, the default save is nyc, tokyo/belgrade/asia saves need --heavy
-// "<reason>" (still counted), and `compare` or a `build` of anything but this tree are refused: the run is diffed
-// against master's stored numbers (perfbench/baseline.json) by itself. --dry-run checks the gates and exits. On the
-// main tree nothing is refused; the orchestrator writes the baseline with `run <dist> --label L --baseline` (all
-// three saves, replaces those saves' lines). A run with more than 4 other cores claimed at its start or end is
+// Inside .tw-trees/<name>/ the default save is nyc and a run is diffed against master's stored numbers
+// (perfbench/baseline.json) by itself; only the main tree writes the baseline, with `run <dist> --label L --baseline`
+// (all three saves, replaces those saves' lines). A run with more than 4 other cores claimed at its start or end is
 // stamped NOISY (n) in the output and its ledger line: report its numbers as noisy and stop.
 //   node trainworld/tools/perf_bench.mjs compare <base dist> <head dist> [--saves ...] [--runs 2]
 //                                                     base and head interleaved on the same cores: the only fair wall-clock
@@ -36,7 +33,7 @@ import { existsSync, statSync, readFileSync, readdirSync, writeFileSync, appendF
 import { cpus } from 'node:os';
 import { createHash } from 'node:crypto';
 import { join, resolve, basename, delimiter } from 'node:path';
-import { HERE, TREE, MAPS, TREE_NAME, refuse, gateRun, noiseWatch, claim, release, median, r1, sleep } from './bench_gate.mjs';
+import { HERE, TREE, MAPS, TREE_NAME, refuseBaselineInTree, noiseWatch, claim, release, median, r1, sleep } from './bench_gate.mjs';
 import { serveStatic } from '../checks/static-serve.mjs';
 import { PANS, PLACES, points } from '../checks/lib/memory.mjs';
 
@@ -695,9 +692,7 @@ async function measure(dist, names, runs, name) {
 }
 
 async function main() {
-  if (TREE_NAME && cmd === 'build' && resolve(pos[0] ?? '.') !== TREE) refuse('building ' + pos[0] + ' is a base build: only this tree may be built; compare against master\'s stored numbers');
-  if (TREE_NAME && cmd === 'compare') refuse('compare needs a base build: compare against master\'s stored numbers (run diffs against them by itself)');
-  if (TREE_NAME && opt('baseline', false)) refuse('--baseline is the orchestrator\'s, on master');
+  refuseBaselineInTree(opt('baseline', false));
   if (cmd === 'trend' || args.includes('--trend')) { trend(); return; }
   if (cmd === 'prune') { pruneDists(Number(opt('days', DIST_KEEP_DAYS))); return; }
   if (cmd === 'build') {
@@ -707,7 +702,6 @@ async function main() {
   }
   EDIT_TRIPS = !!opt('edit-trips', false);
   const names = String(opt('saves', TREE_NAME ? 'nyc' : 'nyc,tokyo,belgrade')).split(',');
-  if (cmd === 'run') gateRun({ tool: 'perf_bench', saves: names, runs: Number(opt('runs', 1)), compare: false, heavy: opt('heavy', false), dryRun: !!opt('dry-run', false) });
   fetchSaves(names);
   if (cmd === 'run') {
     const dist = pos[0];

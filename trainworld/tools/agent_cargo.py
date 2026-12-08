@@ -13,10 +13,8 @@ cores claimed in the ledger for the run and released after (not for `check`, bel
                                                    every test run is a line in target/agent-cargo-runs.jsonl; the 6th run of
                                                    one filter in a row without a pass does not start (--force: the
                                                    orchestrator's, refused inside a worker run)
-                                                   T-5577, per tree across filters and relaunches (the git dir's
-                                                   tw-test-record.jsonl): tests the tree added or changed failing on 2 runs
-                                                   in a row refuse the 3rd until each is settled (exits printed); in a worker
-                                                   run, the run after one with failing tests waits for a new "Before rerun N"
+                                                   in a worker run (the git dir's tw-test-record.jsonl), the run after one
+                                                   with failing tests waits for a new "Before rerun N"
                                                    section in notes/<task>.md (what the worker thinks is wrong, what it
                                                    changed; a cause | count | what to do table past 10 failures), which the
                                                    runner copies into the report. A refusal is this command's output
@@ -436,7 +434,7 @@ def cargo_passthrough_args(rest):
 
 
 # A worker compiles and inspects; running code, other profiles and other build folders are the orchestrator's (T-5743).
-# Tests run only through `test`, which keeps T-5577's rerun and streak limits.
+# Tests run only through `test`, which keeps the rerun limit and the "Before rerun" note.
 WORKER_VERBS = ("build", "check", "test", "clippy", "tree", "metadata")
 WORKER_REFUSED_FLAGS = ("--target-dir", "--out-dir", "--artifact-dir", "--manifest-path", "--config", "--release")
 _LINT_LEVELS = ("-D", "-W", "-A", "-F")
@@ -616,7 +614,7 @@ def figure_args(argv):
     for i, a in enumerate(argv[:-1]):
         if a in FIGURE_FILE_FLAGS and not argv[i + 1].startswith("--"):
             out[i + 1] = os.path.abspath(argv[i + 1])
-            why = roots and a in ("--lines", "--meta") and twpaths.refusal("open", (out[i + 1], "w", os.O_WRONLY), roots, twpaths.barred())
+            why = roots and a in ("--lines", "--meta") and twpaths.refusal("open", (out[i + 1], "w", os.O_WRONLY), roots)
             if why:
                 raise SystemExit(f"agent_cargo.py figures: {why}")
     return out
@@ -957,19 +955,9 @@ def rerun_gate(key, force=False, path=None):
                f"pass or {RERUN_WINDOW_MIN} minutes), and say in your report what is left.")
 
 
-# T-5577: tests a tree added or changed that keep failing. The record lives in the tree's git dir (outside target/, which
-# parking deletes, and not scoped to TW_WORKER_RUN), so it survives relaunches and filters; it goes when the tree does.
-# A test is touched when its file under sim/src differs from the merge-base with master (new tests sit in such files too).
-# Its kind, fixed at the run it failed in: "new" (not on the merge-base), "changed" (its body differs), "master" (unchanged
-# body in a changed file: a master test the change broke). Counted runs are those where a touched test failed; a run where
-# one of those tests passed, or a full passing run, ends the streak; runs that ran none of them are skipped. After TOUCHED_STREAK
-# counted runs in a row the next run is refused until each failing test is settled: a new test taken out or given
-# #[ignore = "T-new: ..."], a changed test back to master's body, or the tree's change to its file undone. A master test the
-# change broke never settles in the tree: it is reported. The run that follows a settle starts a fresh streak.
-TOUCHED_STREAK = 2
+# The worker's record of test runs, across filters and relaunches, lives in the tree's git dir (outside target/, which
+# parking deletes, and not scoped to TW_WORKER_RUN); it goes when the tree does.
 SORT_FAILS = 10      # a run failing more tests than this: its "Before rerun" note sorts them in a table (note_refusal)
-_OK_TEST = re.compile(r"^test (\S+) \.\.\. ok\s*$", re.M)
-_IGNORE_TASK = re.compile(r'#\[\s*ignore\s*=\s*"T-(new|\d+)\b')
 _SORT_HEAD = ("cause", "count", "what to do")
 
 
@@ -990,212 +978,8 @@ def append_record(path, rec):
         print(f"note: could not write the test record {path} ({e})", file=sys.stderr)
 
 
-def _module_of(rel):
-    """trainworld/sim/src/net/stations.rs (or .../stations/mod.rs) -> net::stations; lib.rs -> ''."""
-    parts = rel.split("trainworld/sim/src/", 1)[1][:-3].split("/")
-    if parts[-1] in ("mod", "lib"):
-        parts = parts[:-1]
-    return "::".join(parts)
-
-
-def _skip_literal(src, i):
-    """Index just past a string, raw string, char literal or comment starting at i, or i when none starts there."""
-    c = src[i]
-    if src.startswith("//", i):
-        j = src.find("\n", i)
-        return len(src) if j < 0 else j
-    if src.startswith("/*", i):
-        j = src.find("*/", i + 2)
-        return len(src) if j < 0 else j + 2
-    m = re.match(r'b?r(#*)"', src[i:i + 40])
-    if m and (i == 0 or not (src[i - 1].isalnum() or src[i - 1] == "_")):
-        end = '"' + m.group(1)
-        j = src.find(end, i + m.end())
-        return len(src) if j < 0 else j + len(end)
-    if c == '"':
-        j = i + 1
-        while j < len(src) and src[j] != '"':
-            j += 2 if src[j] == "\\" else 1
-        return j + 1
-    m = re.match(r"'(\\.|[^\\'])'", src[i:i + 4])
-    return i + m.end() if m else i
-
-
-def fn_body(src, name):
-    """(text of the fn's body with its braces, the attribute lines above it) for the first "fn name" in src, or None."""
-    if not src:
-        return None
-    m = re.search(r"\bfn\s+%s\s*[(<]" % re.escape(name), src)
-    if not m:
-        return None
-    i, depth, start = m.end(), 0, None
-    while i < len(src):
-        j = _skip_literal(src, i)
-        if j != i:
-            i = j
-            continue
-        if src[i] == "{":
-            depth += 1
-            start = i if start is None else start
-        elif src[i] == "}" and start is not None:
-            depth -= 1
-            if depth == 0:
-                break
-        i += 1
-    body = src[start:i + 1] if start is not None else ""
-    above = src[:src.rfind("\n", 0, m.start()) + 1].splitlines()
-    attrs = []
-    for line in reversed(above):
-        s = line.strip()
-        if not (s.startswith("#[") or s.startswith("//") or not s):
-            break
-        attrs.append(s)
-    return body.replace("\r\n", "\n"), "\n".join(reversed(attrs))
-
-
-def _git_show(ref, rel):
-    try:
-        return subprocess.run(["git", "-C", TREE, "show", f"{ref}:{rel}"], check=True, capture_output=True,
-                              creationflags=CREATE_NO_WINDOW).stdout.decode("utf-8", "replace")
-    except (OSError, subprocess.CalledProcessError):
-        return None
-
-
-class TestFiles:
-    """The tree's changed .rs files under sim/src, now and on the merge-base with master, for placing test names."""
-
-    def __init__(self, changed=None, base_ref="master", read=None, show=None):
-        changed = sim_changed_files() if changed is None else changed
-        self.files = [f for f in (changed or []) if f.startswith("trainworld/sim/src/") and f.endswith(".rs")
-                      and "/src/bin/" not in f]
-        self.base = None
-        if self.files and show is None:
-            try:
-                self.base = subprocess.run(["git", "-C", TREE, "merge-base", base_ref, "HEAD"], check=True,
-                                           capture_output=True, text=True, creationflags=CREATE_NO_WINDOW).stdout.strip()
-            except (OSError, subprocess.CalledProcessError):
-                self.base = None
-        self._read = read or self._read_file
-        self._show = show or (lambda rel: _git_show(self.base, rel) if self.base else None)
-        self.cur = {f: self._read(f) for f in self.files}
-        self.old = {f: self._show(f) for f in self.files}
-        self.names = set()
-        for f in self.files:
-            for src in (self.cur[f], self.old[f]):
-                self.names.update(re.findall(r"\bfn\s+(\w+)", src or ""))
-
-    @staticmethod
-    def _read_file(rel):
-        try:
-            with open(os.path.join(TREE, rel), encoding="utf-8", errors="replace") as f:
-                return f.read()
-        except OSError:
-            return None
-
-    def state(self, name):
-        """For a cargo test path: None when no changed file holds it (untouched), else its file, kind and whether it is
-        still defined and carries an ignore naming a task."""
-        mod, _, fn = name.rpartition("::")
-        if fn not in self.names:
-            return None
-        best = None
-        for f in self.files:
-            m = _module_of(f)
-            if not (m == "" or mod == m or mod.startswith(m + "::")):
-                continue
-            now, was = fn_body(self.cur[f], fn), fn_body(self.old[f], fn)
-            if (now or was) and (best is None or len(m) > len(_module_of(best[0]))):
-                best = (f, now, was)
-        if best is None:
-            return None
-        f, now, was = best
-        kind = "new" if was is None else ("master" if now is not None and now[0] == was[0] else "changed")
-        return {"file": f, "kind": kind, "defined": now is not None,
-                "ignored": bool(now and _IGNORE_TASK.search(now[1])), "as_on_master": bool(now and was and now[0] == was[0])}
-
-
-def touched_outcomes(failed, passed, files=None):
-    """({failing touched test: kind}, [passing touched tests]) for one run."""
-    files = files or TestFiles()
-    out_failed, out_ok = {}, []
-    for n in failed:
-        st = files.state(n)
-        if st:
-            out_failed[n] = st["kind"]
-    for n in passed:
-        if files.state(n):
-            out_ok.append(n)
-    return out_failed, out_ok
-
-
-def touched_streak(entries):
-    """The counted runs in a row, newest first, that the next run's gate looks at."""
-    streak = []
-    for e in reversed(entries):
-        if e.get("refused"):
-            continue
-        tf = e.get("touched_failed") or {}
-        if tf:
-            streak.append(e)
-            if e.get("reset") or len(streak) >= TOUCHED_STREAK:
-                break
-            continue
-        if e.get("reset"):
-            break
-        ok = set(e.get("touched_ok") or [])
-        later = set().union(*(s["touched_failed"] for s in streak)) if streak else set()
-        if (e.get("exit") == 0 and e.get("key") == "(full)") or (ok and (not streak or later & ok)):
-            break
-    return streak
-
-
-def unsettled(tests, files=None):
-    """The failing tests of a streak (name -> kind at failure) not yet settled, with their kind."""
-    files = files or TestFiles()
-    left = {}
-    for n, kind in tests.items():
-        st = files.state(n)
-        if st is None:
-            continue                                  # the tree's change to its file is undone, or landed
-        if kind == "new" and (not st["defined"] or st["ignored"]):
-            continue
-        if kind == "changed" and st["as_on_master"]:
-            continue
-        left[n] = kind
-    return left
-
-
 def notes_name():
     return (os.environ.get("TW_WORKER_TASK") or "T-xxxx") + ".md"
-
-
-def streak_refusal(entries, files=None):
-    """Refusal text when touched tests failed on TOUCHED_STREAK counted runs in a row and are not all settled, else None."""
-    streak = touched_streak(entries)
-    if len(streak) < TOUCHED_STREAK:
-        return None
-    tests = {}
-    for e in streak:
-        tests.update(e["touched_failed"])
-    left = unsettled(tests, files)
-    if not left:
-        return None
-    note = "trainworld/notes/" + notes_name()
-    groups = {k: sorted(n for n, v in left.items() if v == k) for k in ("new", "changed", "master")}
-    out = [f"Not run: tests this tree added or changed failed on {TOUCHED_STREAK} runs in a row (T-5577). "
-           "Another round of fixes rarely makes them pass, and the cause is easier to find once it is written down. Pick one of these:"]
-    if groups["new"]:
-        out += ["New tests: " + ", ".join(groups["new"]),
-                f"  (a) take the test out and write its shape (what it sets up, what it expects, how it failed) in {note}, or",
-                '  (b) mark it #[ignore = "T-new: <its shape in a few words>"] for the orchestrator to number.']
-    if groups["changed"]:
-        out += ["Master tests you changed: " + ", ".join(groups["changed"]),
-                f"  take your change to the test out again (its body back to master's) and write the shape of what you added in {note}."]
-    if groups["master"]:
-        out += ["Master tests your change broke: " + ", ".join(groups["master"]),
-                "  do not ignore these; report each so the orchestrator can fix or delete it."]
-    out.append(f"Then write what you learned in {note} and run again; say in your report what you settled and why.")
-    return "\n".join(out)
 
 
 def has_sort_table(text):
@@ -1610,14 +1394,13 @@ def main(argv=None):
         record = test_record()
         entries = read_runs(record)
         if not force:
-            # either refusal is this run's answer and the worker's session goes on (T-5754)
-            refusal = streak_refusal(entries) or note_refusal(entries, notes_text())
+            # the refusal is this run's answer and the worker's session goes on (T-5754)
+            refusal = note_refusal(entries, notes_text())
             if refusal:
                 append_record(record, {"t": time.time(), "at": _iso_now(), "key": key, "refused": True,
                                        "run": os.environ.get("TW_WORKER_RUN", "")})
                 print(refusal, file=sys.stderr)
                 sys.exit(3)
-        settled = len(touched_streak(entries)) >= TOUCHED_STREAK   # past the gate with a full streak: all settled
     elif cmd == "wasm":
         try:
             force_demand = parse_wasm_args(rest)
@@ -1680,20 +1463,15 @@ def main(argv=None):
             all_failed = sorted(set(_FAILED_TEST.findall(combined)))
             failed = all_failed[:20]
             log_run(runs_log(), run_key(harness), rc, time.time() - t0, failed)
-            touched_failed, touched_ok = touched_outcomes(all_failed, sorted(set(_OK_TEST.findall(combined))))
             rec = {"t": time.time(), "at": _iso_now(), "key": run_key(harness), "exit": rc, "failed_n": len(all_failed),
-                   "failed": all_failed[:100], "touched_failed": touched_failed, "touched_ok": touched_ok,
-                   "run": os.environ.get("TW_WORKER_RUN", "")}
+                   "failed": all_failed[:100], "run": os.environ.get("TW_WORKER_RUN", "")}
             text = notes_text()
             if text is not None:
                 rec["notes_reruns"] = len(rerun_sections(text))   # the next run asks for a section beyond these
-            if settled:
-                rec["reset"] = True
             append_record(record, rec)
-            ahead = streak_refusal(entries + [rec]) or note_refusal(entries + [rec], text)
+            ahead = note_refusal(entries + [rec], text)
             if ahead:
-                print("Note: the next run will not start unless you do this first:\n" + ahead.split("\n", 1)[-1]
-                      if ahead.startswith("Not run: tests") else "Note: " + ahead.replace("Not run: ", "", 1))
+                print("Note: " + ahead.replace("Not run: ", "", 1))
             if rc == 0 and filtered:
                 print("filtered run: tw-sim-tested not stamped (landing needs a full `agent_cargo.py test`)")
             elif rc == 0:

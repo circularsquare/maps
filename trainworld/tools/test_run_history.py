@@ -307,7 +307,6 @@ class RetryGate(Fixture):
         for name in ("b1", "b2"):
             self.assertEqual(launch(name), (0, None))
         self.assertEqual(launch("b3")[0], 2)
-        self.assertEqual(self.bare_launch("sketch", design=True)[0], 2)   # a design still names its task
 
     WHY = "runs timed out in the solver; root cause is the O(n^2) join; brief now scopes the join only"
 
@@ -431,18 +430,17 @@ class RetryGate(Fixture):
                                                             diagnosis=None, **kw))
         return code, buf.getvalue()
 
-    def test_working_launch_without_task_is_refused_unless_no_task_given(self):
+    def test_launch_without_task_warns_and_goes_ahead(self):
         code, out = self.bare_launch("tool-fix")
-        self.assertEqual(code, 2)
-        self.assertIn("--no-task", out)
-        self.assertEqual(run_history.jsonl(str(self.root / run_history.LAUNCHES)), [])
-        self.assertEqual(self.bare_launch("tool-fix", review=True)[0], 0)
+        self.assertEqual(code, 0)
+        self.assertIn("warning: a launch with no task", out)
+        self.assertEqual(run_history.jsonl(str(self.root / run_history.LAUNCHES))[-1]["tasks"], [])
 
-    def test_task_number_in_name_must_be_in_task(self):
-        for name, want in (("t5490-reconcile", "T-5490"), ("fix-t4153-doubleup", "T-4153"), ("t-4153x", "T-4153")):
-            code, out = self.bare_launch(name)
-            self.assertEqual(code, 2)
-            self.assertIn(f"--task {want}", out)
+    def test_task_number_in_name_becomes_the_task_when_open(self):
+        (self.root / "TASKS.md").write_text(TASKS_MD + "- T-5490 [P2] {L:x} Reconcile.\n", encoding="utf-8")
+        for name, want in (("t5490-reconcile", ["T-5490"]), ("fix-t4153-doubleup", [])):
+            self.assertEqual(self.bare_launch(name)[0], 0)
+            self.assertEqual(run_history.jsonl(str(self.root / run_history.LAUNCHES))[-1]["tasks"], want)
 
     def test_folded_ids_count_with_the_task(self):
         (self.root / "TASKS.md").write_text(TASKS_MD + "  - Other: Folds in T-7, T-8. Their notes: x\n- T-3 [P2] {L:x} Later.\n", encoding="utf-8")

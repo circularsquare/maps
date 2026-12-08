@@ -157,16 +157,15 @@ FLOOR_EVERY = 300   # the idle line is looked at this often as well as hourly an
 
 
 def idle_line():
-    """The idle nudge, or None when tasks.wants_start says no (it honours a standing allow-fewer reason).
-    Reads files only when called."""
+    """The idle nudge while fewer than tasks.TARGET_AGENTS board agents run, else None. Reads files only when called."""
     r = tasks.Root(str(tw()))
     agents, upnext, others, _ = tasks.start_candidates(r)
     n = len(agents)
-    cap, free = (None, None) if n < tasks.MIN_AGENTS else tasks.free_cores(str(twpaths.maps()))
-    if not tasks.wants_start(n, free, bool(tasks.active_allow_fewer(r=r))):
+    if n >= tasks.TARGET_AGENTS:
         return None
+    cap, free = tasks.free_cores(str(twpaths.maps()))
     start = (upnext + others)[:5]
-    head = f"idle: only {n} agents run (minimum {tasks.MIN_AGENTS}, aim 3-10 by cores)" if n < tasks.MIN_AGENTS else f"idle: running {n} agents"
+    head = f"idle: running {n} agents (target {tasks.TARGET_AGENTS})"
     cores = f", {free} of {cap} cores free" if free is not None else ""
     refill = f"; Up next has {len(upnext)} startable (keep {tasks.UPNEXT_MIN}): unblock or refill it (tasks.py upnext add <ids>)" \
         if len(upnext) < tasks.UPNEXT_MIN else ""

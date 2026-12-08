@@ -5,14 +5,11 @@
 //
 //   node trainworld/tools/edit_bench.mjs [--url http://localhost:6158/] [--save asia|nyc|<file>[,..]] [--runs 3]
 //        [--calculating] [--no-ledger] [--label L] [--compare <hash or run id>] [--only a,b] [--cores 4]
-//        [--baseline] [--heavy "<reason>"] [--dry-run]
+//        [--baseline]
 //
-//   The budget (trainworld/CLAUDE.md, T-4213; tools/bench_gate.mjs). Inside .tw-trees/<name>/: 2 invocations in all
-//   (counted in <tree>/.bench-runs.json), --runs 1 (the default there), the default save is nyc, the asia save (and
-//   any tokyo/belgrade file) needs --heavy "<reason>" (still counted), --compare is refused: the run is diffed against
-//   master's stored lines (editbench/baseline.json) by itself, a lone sample against the baseline's first (T-4293).
-//   --dry-run checks the gates and exits. On the main tree nothing is refused; the orchestrator writes the baseline
-//   with --baseline (replaces the file with this run's lines). A run with more than 4 other cores claimed at its start
+//   Inside .tw-trees/<name>/ --runs defaults to 1, the save to nyc, and a run is diffed against master's stored lines
+//   (editbench/baseline.json) by itself, a lone sample against the baseline's first (T-4293). Only the main tree writes
+//   the baseline, with --baseline (replaces the file with this run's lines). A run with more than 4 other cores claimed at its start
 //   or end is stamped NOISY (n) on its lines.
 //
 //   (default)        paused clock, trips final first: the edits' own wait
@@ -47,7 +44,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { join, resolve } from 'node:path';
-import { TREE, MAPS, TREE_NAME, refuse, gateRun, noiseWatch, claim, release, median, r1, sleep } from './bench_gate.mjs';
+import { TREE, MAPS, TREE_NAME, refuseBaselineInTree, noiseWatch, claim, release, median, r1, sleep } from './bench_gate.mjs';
 
 const LEDGER = join(MAPS, 'trainworld', 'notes', 'edit-ledger.jsonl');
 const HOME = join(MAPS, 'artifacts', 'trainworld', 'editbench');
@@ -894,9 +891,8 @@ async function main() {
   }
   const url = String(opt('url', 'http://localhost:6158/'));
   const saveNames = String(opt('save', TREE_NAME ? 'nyc' : 'asia,nyc')).split(',');
-  if (TREE_NAME && opt('baseline', false)) refuse('--baseline is the orchestrator\'s, on master');
+  refuseBaselineInTree(opt('baseline', false));
   const runs = Number(opt('runs', TREE_NAME ? 1 : 3));
-  gateRun({ tool: 'edit_bench', saves: saveNames.map((s) => (SAVES[s] ? s + ' ' + SAVES[s] : s)), runs, compare: !!opt('compare', false), heavy: opt('heavy', false), dryRun: !!opt('dry-run', false) });
   const only = opt('only', null) ? String(opt('only')).split(',') : null;
   const passes = opt('calculating', false) === 'only' ? ['calc'] : opt('calculating', false) ? ['quiet', 'calc'] : ['quiet'];
   const hash = String(opt('build', hashNow()));

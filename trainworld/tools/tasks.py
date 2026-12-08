@@ -21,8 +21,8 @@ set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the 
 launch <name> [--task T-1,T-2 | --no-task "<why>"] [--tree t] [--files a,b/] [--model m] [--what "..."] [--diagnosis "..."]: the orchestrator's one call when it
 starts an agent: puts it on the board and, with --task, marks those tasks as start does. A writing launch with --tree is refused when
 checks/overlap.mjs finds its --files (stored on the board row) meet another open tree's changed or declared files or the main tree's
-uncommitted ones, or, with no --files, another owner holds a shared hotspot file (T-5761). A working launch with no --task is
-refused unless --no-task "<why>" is given (stored on the row); a task number in the name or tree must be in --task. The agent runs start only for another task it picks up. Each launch is a row in
+uncommitted ones, or, with no --files, another owner holds a shared hotspot file (T-5761). A launch with no --task takes
+the open task whose number its name or tree carries, else goes ahead untasked with a warning (--no-task "<why>" is stored on the row). The agent runs start only for another task it picks up. Each launch is a row in
 notes/launches.jsonl; past RETRY_RUNS runs of a task or tree (tools/run_history.py) a launch is refused
 without --diagnosis "<the premise the failed runs assumed + the observation that tested it + what changed>", and with one prints RECONSIDER WORKFLOW + NOTIFY ANITA lines. At HARD_RETRY_RUNS runs even
 --diagnosis is refused unless --anita-ok "<her words>" is also given (hard ceiling, Anita 12-06). --design (a design round
@@ -31,9 +31,6 @@ the board entry's "readonly". A finished run that changed no source file isn't c
 agent-tree.mjs finish) don't count. A task's "Folds in" ids in TASKS.md count with it. --anita-ok is stored on the row. A task PIECES_WARN landings have left open gets a split-it warning; the launch goes ahead.
 release <name or tree> ...: takes the agent off the board and clears its taking marks. agent-tree.mjs finish/land and the
 reports hook call it when a tree lands or the final report arrives, whichever is first.
-allow-fewer "<reason>": with MIN_AGENTS..MAX_AGENTS-1 agents on the board, lets the Stop hook end the turn without starting
-another (below the target, and when spare cores are free); stored as board-live.json "allow_fewer" with the agent set,
-and cleared by launch, release or any other change to the agent set. Refuses a reason under 5 characters.
 start: refuses a task whose title is over 10 words; else adds "(taking, <date>, agent <name>)" to each head line and the agent to notes/board-live.json.
 done / close: moves the task block to the top of ARCHIVE.md, drops the id from other open tasks' {after:...} tags (the tag
 goes when no id or phrase is left; a phrase stays), sets the line's done: in LINES.md when it was the
@@ -75,12 +72,10 @@ TITLE_WORDS = 10  # a task title, without its tags and taking mark; the board la
 STALE_MIN = 45  # a board agent whose tree files and transcript both stay unchanged this many minutes is quiet (check, the board watch); one reading code touches no files, hence the transcript
 PARTIAL_SUBJECT = re.compile(r"^(T-\d+) (?:parts?|stages?)\b", re.I)   # a commit that did part of a task (T-4666)
 PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than this and whose text was not edited since
-# The agent floor (T-4667; her 11-28 and 12-03, the Stop hook and the board watch both read these): start one while
-# fewer than MIN_AGENTS run whatever the cores say (agents queue on core claims); otherwise, unless an allow-fewer
-# reason stands for the current agent set, while fewer than TARGET_AGENTS run, or fewer than MAX_AGENTS run and more
-# than SPARE_CORES cores are free. Up next keeps UPNEXT_MIN startable tasks. These are the only copy; docs/orchestrator.md "Current settings" names them.
-MIN_AGENTS, TARGET_AGENTS, MAX_AGENTS, SPARE_CORES, UPNEXT_MIN = 1, 3, 7, 99, 2  # SPARE_CORES 99: her 12-07, spare-cores nag off until she asks (was 6)
-ALLOW_FEWER_MIN_CHARS = 5
+# The agent count (her 12-06, "1-7"): the board watch's idle line asks for another agent while fewer than TARGET_AGENTS
+# run. Up next keeps UPNEXT_MIN startable tasks. These are the only copy; docs/orchestrator.md "Current settings" names them.
+TARGET_AGENTS, MAX_AGENTS, UPNEXT_MIN = 3, 7, 2
+REASON_MIN_CHARS = 5
 # The retry circuit-breaker (T-5502, Anita 12-05): a launch for a task or tree that already had RETRY_RUNS runs needs
 # --diagnosis (the premise the failed runs assumed, the observation that tested it, what changed); it then tells the orchestrator to notify Anita, and is not held for her answer.
 RETRY_RUNS, DIAGNOSIS_MIN_CHARS = 2, 40
@@ -162,8 +157,6 @@ class Root:
             return json.load(f)
 
     def save_board(self, b):
-        if b.get("allow_fewer") and allow_fewer_stale(b):
-            del b["allow_fewer"]
         b["updated"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
         tmp = self.live + ".tmp"
         with open(tmp, "w", encoding="utf-8", newline="\n") as f:
@@ -259,68 +252,8 @@ def free_cores(maps_root):
     return None, None
 
 
-def wants_start(n, free, allowed=False):
-    """Should another agent start: n board agents, free cores (None when unknown), allowed when an allow-fewer
-    reason stands (active_allow_fewer); it never lowers the hard floor MIN_AGENTS. A standing reason quiets both the
-    below-target ask and the spare-cores ask."""
-    return (n < MIN_AGENTS or (not allowed and (n < TARGET_AGENTS
-            or (n < MAX_AGENTS and free is not None and free > SPARE_CORES))))
-
-
-def board_agent_names(live):
-    return sorted(a.get("name", "") for a in (live.get("agents") or []))
-
-
-def allow_fewer_stale(live):
-    """True when board dict live's allow_fewer no longer holds: the agent set changed since it was given, or the
-    count is outside [MIN_AGENTS, MAX_AGENTS)."""
-    af = live.get("allow_fewer") or {}
-    names = board_agent_names(live)
-    return af.get("agents") != names or not (MIN_AGENTS <= len(names) < MAX_AGENTS)
-
-
-def active_allow_fewer(live=None, r=None):
-    """The standing allow-fewer reason, or None. live: a board dict (default: read from r, or the main tree's)."""
-    if live is None:
-        try:
-            live = (r or Root(str(twpaths.main()))).board()
-        except (OSError, ValueError):
-            return None
-    af = live.get("allow_fewer")
-    if not isinstance(af, dict) or not af.get("reason") or allow_fewer_stale(live):
-        return None
-    return af["reason"]
-
-
-def clear_allow_fewer(r):
-    """Drop allow_fewer from the board (launch and release call it: a new agent set needs a new reason)."""
-    b = r.board()
-    if "allow_fewer" in b:
-        del b["allow_fewer"]
-        r.save_board(b)
-        print("allow-fewer: cleared")
-
-
-def cmd_allow_fewer(r, a):
-    reason = " ".join((a.reason or "").split())
-    if len(reason) < ALLOW_FEWER_MIN_CHARS:
-        print(f"allow-fewer: give a real reason (at least {ALLOW_FEWER_MIN_CHARS} characters)")
-        return 2
-    b = r.board()
-    names = board_agent_names(b)
-    if not (MIN_AGENTS <= len(names) < MAX_AGENTS):
-        print(f"allow-fewer: {len(names)} agents run; it only applies from {MIN_AGENTS} to {MAX_AGENTS - 1} "
-              f"(the floor {MIN_AGENTS} has no bypass)")
-        return 1
-    b["allow_fewer"] = {"reason": reason, "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                        "agents": names}
-    r.save_board(b)
-    print(f"allow-fewer ({len(names)}/{TARGET_AGENTS}): {reason} (clears on launch or release)")
-    return 0
-
-
 def start_candidates(r):
-    """(agents, upnext, others, titles) for the board watch and the Stop hook, the one place that says what can be
+    """(agents, upnext, others, titles) for the board watch, the one place that says what can be
     started: agents are the board's (notes/board-live.json); upnext the ready tasks of the queue in queue order;
     others the rest of the ready tasks by priority then file order; titles id -> plain title. Ready: P1-P3, not
     taken, no blocker, no agent already on it."""
@@ -362,8 +295,8 @@ def cmd_upnext(r, a):
     if a.action == "short":
         reason = " ".join(" ".join(a.ids).split())
         _, upnext, others, _ = start_candidates(r)
-        if len(reason) < ALLOW_FEWER_MIN_CHARS:
-            print(f"upnext short: give a real reason (at least {ALLOW_FEWER_MIN_CHARS} characters)")
+        if len(reason) < REASON_MIN_CHARS:
+            print(f"upnext short: give a real reason (at least {REASON_MIN_CHARS} characters)")
             return 2
         if len(upnext) >= UPNEXT_MIN:
             print(f"upnext short: Up next holds {len(upnext)} startable tasks (keep {UPNEXT_MIN}); nothing to excuse")
@@ -521,8 +454,9 @@ def cmd_launch(r, a):
     readonly = next((k for k in ("design", "review") if getattr(a, k, False)), None)
     no_task = (getattr(a, "no_task", None) or "").strip()
     if readonly != "review" and not ids and not no_task:
-        print(untasked_launch_message(a.names + [a.tree or ""]))
-        return 2
+        ids = task_in_names(r, a.names + [a.tree or ""]) if len(a.names) == 1 else []
+        print(f"launch: --task {ids[0]}, from the name or tree" if ids else
+              "warning: a launch with no task: its runs count by tree only (--task, or --no-task \"<why>\" to say why)")
     if (ids or a.tree) and not readonly:
         warn_landed_in_pieces(r, ids)
         if not retry_gate(r, ids, a.tree or a.names[0], a.diagnosis, getattr(a, "anita_ok", None)):
@@ -542,7 +476,6 @@ def cmd_launch(r, a):
             continue
         code = take(r, ids, name, a.model, a.what, a.tree, launch=True, readonly=readonly, files=files) or code
         run_history.record_launch(r.root, name, ids, a.tree, a.diagnosis, readonly, getattr(a, "anita_ok", None), no_task)
-    clear_allow_fewer(r)
     return code
 
 
@@ -561,12 +494,10 @@ def overlap_refusal(r, tree, files):
     return (p.stdout + p.stderr).strip() or f"launch refused: the overlap check failed (exit {p.returncode})"
 
 
-def untasked_launch_message(names):
-    """Why a working launch with no --task is refused: a task number in a name or tree is named, else --no-task is asked for."""
+def task_in_names(r, names):
+    """[the open task a name or tree carries the number of], or []."""
     named = next((m.group(1) for n in names if (m := re.search(r"(?<![a-z0-9])t-?(\d{3,})", n.lower()))), None)
-    if named:
-        return f"launch refused: the name or tree carries a task number, so add --task T-{named} (its runs are counted by task)."
-    return "launch refused: no --task. Give the task, or --no-task \"<why>\" for tooling or bookkeeping that has none."
+    return [f"T-{named}"] if named and f"T-{named}" in open_heads(r) else []
 
 
 def warn_landed_in_pieces(r, ids):
@@ -652,7 +583,6 @@ def refresh_board(root):
 def cmd_release(r, a):
     gone = release(r, set(a.keys))
     print(f"released {', '.join(gone)}" if gone else f"nothing to release for {', '.join(a.keys)}")
-    clear_allow_fewer(r)
     return 0
 
 
@@ -1344,16 +1274,13 @@ def main():
     ad.add_argument("--dry-run", action="store_true", help="check and print; change nothing")
     sub.add_parser("check").add_argument("--all", action="store_true",
                                          help=f"also list DECISIONS.md entries dated before {DECISIONS_LEGACY_BEFORE} over {DECISION_WORDS} words")
-    af = sub.add_parser("allow-fewer")
-    af.add_argument("reason", help="why starting no more agents is right for now")
     a = ap.parse_args()
     r = Root(a.root or str(twpaths.main()))
     cmds = {"start": lambda: cmd_start(r, a), "done": lambda: finish(r, a, "done"),
             "close": lambda: finish(r, a, "close"), "check": lambda: cmd_check(r, a), "upnext": lambda: cmd_upnext(r, a),
             "set": lambda: cmd_set(r, a), "launch": lambda: cmd_launch(r, a),
-            "release": lambda: cmd_release(r, a), "left": lambda: cmd_left(r, a), "add": lambda: cmd_add(r, a),
-            "allow-fewer": lambda: cmd_allow_fewer(r, a)}
-    writes = a.cmd in ("start", "done", "close", "set", "launch", "release", "allow-fewer") or (a.cmd in ("left", "add") and not a.dry_run) or (a.cmd == "upnext" and a.action != "list")
+            "release": lambda: cmd_release(r, a), "left": lambda: cmd_left(r, a), "add": lambda: cmd_add(r, a)}
+    writes = a.cmd in ("start", "done", "close", "set", "launch", "release") or (a.cmd in ("left", "add") and not a.dry_run) or (a.cmd == "upnext" and a.action != "list")
     if writes:
         with r.locked():
             code = cmds[a.cmd]()

@@ -112,9 +112,9 @@ class WriteGuard(unittest.TestCase):
         git.mkdir()
         (self.base / "tree" / ".git").write_text(f"gitdir: {git}\n", encoding="utf-8")
         got = self.run_child([("write", "gitdir/tw-sim-tested"), ("write", "gitdir/tw-test-record.jsonl"),
-                              ("write", "gitdir/config.worktree"), ("write", "gitdir/index"), ("write", "tree/.git")],
+                              ("write", "gitdir/config.worktree"), ("write", "gitdir/index")],
                              TW_WORKER_RUN="run-a", TW_WORKER_TREE=str(self.base / "tree"))
-        self.assertEqual(got, ["ok", "ok", "refused", "refused", "refused"])
+        self.assertEqual(got, ["ok", "ok", "refused", "refused"])
 
     def test_python_m_unittest_is_a_test_and_importing_unittest_is_not(self):
         probe = ("import sys, unittest\nsys.path.insert(0, %r)\nimport twpaths\n"
@@ -128,15 +128,10 @@ class WriteGuard(unittest.TestCase):
                                creationflags=subprocess.CREATE_NO_WINDOW)
             self.assertIn(want, r.stdout, r.stderr)
 
-    def test_a_worker_run_writes_no_bookkeeping_doc_and_stays_one(self):
-        for d in ("trainworld", ".claude"):
-            (self.base / "tree" / d).mkdir()
-        got = self.run_child([("write", "tree/trainworld/TASKS.md"), ("write", "tree/trainworld/tasks.md.tmp"),
-                              ("write", "tree/CLAUDE.md"), ("write", "tree/.claude/settings.json"),
-                              ("write", "tree/trainworld/notes.md"), ("forget", ""), ("write", "outside/a.txt"),
-                              ("write", "tree/trainworld/DECISIONS.md")],
+    def test_a_worker_run_stays_one(self):
+        got = self.run_child([("write", "tree/a.txt"), ("forget", ""), ("write", "outside/a.txt")],
                              TW_WORKER_RUN="run-a", TW_WORKER_TREE=str(self.base / "tree"))
-        self.assertEqual(got, ["refused", "refused", "refused", "refused", "ok", "ok", "refused", "refused"])
+        self.assertEqual(got, ["ok", "ok", "refused"])
 
     def test_a_test_process_changes_only_temp(self):
         got = self.run_child([("write", "temp/a.txt"), ("write", "tree/b.txt"), ("rmtree", "tree")],

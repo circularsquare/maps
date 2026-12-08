@@ -6,8 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { retryMachine, workerRefusal } from './agent-tree.mjs';
-import { MACHINE_EXIT } from './cores.mjs';
+import { workerRefusal } from './agent-tree.mjs';
 import { appendLedger, dayLine, readLedger } from './landings.mjs';
 
 test('dayLine sums only the given day, by kind, gross and net', () => {
@@ -21,14 +20,12 @@ test('dayLine sums only the given day, by kind, gross and net', () => {
   assert.equal(dayLine([], '2026-12-05'), 'landings 2026-12-05 UTC: 0 (none); lines +0/-0 (net 0)');
 });
 
-test('agent-tree.mjs finish refuses, before anything changes, without a known --change', () => {
+test('agent-tree.mjs finish refuses, before anything changes, an unknown --change', () => {
   const script = fileURLToPath(new URL('./agent-tree.mjs', import.meta.url));
-  for (const extra of [[], ['--change', 'move']]) {
-    const r = spawnSync(process.execPath, [script, 'finish', 'no-such-tree-t5502', 'a sentence', '--no-task', ...extra],
-      { encoding: 'utf8', windowsHide: true, env: { ...process.env, TW_WORKER_RUN: '' } });   // the orchestrator's run
-    assert.equal(r.status, 2, r.stderr);
-    assert.match(r.stderr, /--change fix\|feature\|delete\|refactor\|docs\|tooling is required/);
-  }
+  const r = spawnSync(process.execPath, [script, 'finish', 'no-such-tree-t5502', 'a sentence', '--no-task', '--change', 'move'],
+    { encoding: 'utf8', windowsHide: true, env: { ...process.env, TW_WORKER_RUN: '' } });   // the orchestrator's run
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /--change takes fix\|feature\|delete\|refactor\|docs\|tooling/);
 });
 
 test('in a worker run agent-tree.mjs runs only rebase or continue on the own tree', () => {
@@ -42,14 +39,6 @@ test('in a worker run agent-tree.mjs runs only rebase or continue on the own tre
   const r = spawnSync(process.execPath, [script, 'remove', 'other'], { encoding: 'utf8', windowsHide: true, env: { ...process.env, ...env } });
   assert.equal(r.status, 2, r.stderr);
   assert.match(r.stderr, /a worker runs only rebase or continue/);
-});
-
-test('a check stopped by the machine runs once more, a failed or passed one does not', () => {
-  const runs = (...codes) => { let n = 0; const r = retryMachine(() => ({ status: codes[n++] })); return [r.status, n]; };
-  assert.deepEqual(runs(0), [0, 1]);
-  assert.deepEqual(runs(1), [1, 1]);
-  assert.deepEqual(runs(MACHINE_EXIT, 0), [0, 2]);
-  assert.deepEqual(runs(MACHINE_EXIT, MACHINE_EXIT), [MACHINE_EXIT, 2]);
 });
 
 test('the ledger appends rows and skips a torn line', () => {

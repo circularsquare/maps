@@ -3,7 +3,6 @@
 Run from the maps root:
     venv\\Scripts\\python.exe -m unittest trainworld/tools/test_quiet.py
 """
-import importlib.util
 import io
 import json
 import os
@@ -158,7 +157,7 @@ class QuietMinutesTests(unittest.TestCase):
                 self.assertLess(tasks.quiet_minutes(r, live, board), 5)
                 self.assertGreater(tasks.quiet_minutes(r, dead, board), tasks.STALE_MIN)
 
-    def test_check_watch_and_stop_hook_integration(self):
+    def test_check_and_watch_integration(self):
         with tempfile.TemporaryDirectory() as tmp:
             live = {"name": "purpose-fix", "task": "", "tree": "purpose-fix", "started": _iso_ago(60)}
             stale = {"name": "stale-fix", "task": "", "tree": "stale-fix", "started": _iso_ago(60)}
@@ -183,19 +182,6 @@ class QuietMinutesTests(unittest.TestCase):
                 self.assertEqual(len(lines), 1)
                 self.assertIn("stale-fix", lines[0])
                 self.assertNotIn("purpose-fix", lines[0])
-
-                # 3. .claude/hooks/orchestrator.py _quiet_block
-                hook_path = MAPS / ".claude" / "hooks" / "orchestrator.py"
-                if hook_path.exists():
-                    spec = importlib.util.spec_from_file_location("orch_hook_test", str(hook_path))
-                    orch = importlib.util.module_from_spec(spec)
-                    spec.loader.exec_module(orch)
-                    state_dir = Path(tmp) / "hook-state"
-                    with mock.patch.object(orch, "STATE_DIR", state_dir):
-                        blk = orch._quiet_block(tasks, r, "ec380b06", [live, stale])
-                    self.assertIsNotNone(blk)
-                    self.assertIn("stale-fix", blk["reason"])
-                    self.assertNotIn("purpose-fix", blk["reason"])
 
     def test_reports_board_agents_uses_shared_keys(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -297,9 +297,6 @@ def section_trees(main, board, out, procs, *, now=None):
 
 def section_agents(board, out):
     ags = (board or {}).get("agents") or []
-    why = tasks.active_allow_fewer(board or {})
-    if why:
-        out.append(f"  allow-fewer ({len(ags)}/{tasks.TARGET_AGENTS}): {why}")
     if not ags:
         out.append("  none")
     for a in ags:
@@ -432,10 +429,8 @@ def section_changelog(root, out):
 
 def board_line(board):
     ags = (board or {}).get("agents") or []
-    why = tasks.active_allow_fewer(board or {})
     q = (board or {}).get("upnext") or []
-    return (f"board: {len(ags)} agents (target {tasks.TARGET_AGENTS}, floor {tasks.MIN_AGENTS})"
-            + (f", allow-fewer: {why[:80]}" if why else "")
+    return (f"board: {len(ags)} agents (target {tasks.TARGET_AGENTS})"
             + (f"; up next {', '.join(q[:4])}" + (f" +{len(q) - 4}" if len(q) > 4 else "") if q else "; up next empty"))
 
 

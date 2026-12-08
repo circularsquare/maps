@@ -527,7 +527,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 
 ### Benches, deploy and tables
 
-- `perf_bench.mjs`, `edit_bench.mjs`, `bench_gate.mjs`, `perf_threads.ps1`: load/memory/edit benchmarks and budget gate
+- `perf_bench.mjs`, `edit_bench.mjs`, `bench_gate.mjs`, `perf_threads.ps1`: load/memory/edit benchmarks and their shared core claim and NOISY stamp
 - `diag_report.mjs`: reads player diagnostics downloads
 - `frontier.py`, `frontier_chart.py`, `frontier_fares.ts`, `frontier_shim.js`: mode frontier runner and chart
 - `deploy.py`, `packzip.py`, `keep_assets.py`, `r2_purge.py`: R2/website publish, pack gzip, asset retention, R2 cleanup
