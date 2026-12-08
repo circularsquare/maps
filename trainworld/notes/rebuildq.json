@@ -396,7 +396,8 @@
       "backup": false,
       "when": "night",
       "after": [
-        "t4823-th-plan"
+        "t4823-th-plan",
+        "t4656-ma"
       ],
       "est_min": 330,
       "note": "packs 70.77M -> 70.72M people; bnp (Ban Phaeo) 378k -> 192k with a pop_vs_plan relax, the other 66 rows within 15% (61 within 10%); notes/T-4823.md; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
@@ -430,7 +431,8 @@
       "backup": false,
       "when": "night",
       "after": [
-        "t4823-vn-plan"
+        "t4823-vn-plan",
+        "t4656-ma"
       ],
       "est_min": 450,
       "note": "packs 96.08M -> 95.63M people; can 1.66M -> 1.06M, tho 0.71x, diq 0.76x, bua 0.77x, cmk 1.36x, hip 1.27x, 38 rows move over 10%; pop_vs_plan relaxed for can, tho, diq, bua, dau, xua, trg; notes/T-4823.md; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
@@ -1176,7 +1178,6 @@
     },
     {
       "id": "t5609-iq",
-      "hold": "waits for T-5548's Japan fit (her 12-08: the fit goes before the ready queue; maps-a4 lifts it once the fit's solves end, or lifts t2108-nz alone if L1 is not landed when Russia ends)",
       "task": "T-5609",
       "what": "Iraq's 8 rows T-4656 parked (pop_vs_fua warn-only for census packs, akx's geometry fix, three relaxes) and Australia's 9 changed zone rows (T-4686), each with every other member of their joint units, built on today's code, one join for both and a freeze",
       "kind": "rebuild",
@@ -1378,7 +1379,6 @@
     },
     {
       "id": "t4656-ma",
-      "hold": "waits for T-5548's Japan fit (her 12-08: the fit goes before the ready queue; maps-a4 lifts it once the fit's solves end, or lifts t2108-nz alone if L1 is not landed when Russia ends)",
       "task": "T-4656",
       "what": "Casablanca built again on the 2024 census by arrondissement (admin_totals MA), then the join and a freeze",
       "kind": "rebuild",
