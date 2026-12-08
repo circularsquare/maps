@@ -122,7 +122,7 @@ def load(root):
     for a in live.get("agents") or []:
         for tid in re.findall(r"T-\d+", str(a.get("task", ""))):
             busy[tid] = a.get("name")
-    queue = list(dict.fromkeys(live.get("upnext") or []))
+    queue = live["upnext"] = tasktool.chain_first(live.get("upnext") or [], tasktool.open_heads(paths))
     found = {}
     for t in build.parse_tasks(Path(paths.tasks).read_text(encoding="utf-8")):
         t["line"] = t["lines"][0] if t["lines"] else ""
@@ -331,7 +331,7 @@ def header(d, live, head, scope):
     what = "Every open task" if scope == "all" else "Dependency trees, plus P1, P2, running and Up next tasks"
     o.append(text(right, 60, what, 14, MUTED, anchor="end"))
     y = 90
-    queue = [i for i in dict.fromkeys(live.get("upnext") or []) if i in d.found]
+    queue = [i for i in live["upnext"] if i in d.found]
     rows = [("Running now", [f"{a['name']} ({a['task']})" if a.get("task") else a["name"]
                              for a in live.get("agents") or []]),
             ("Up next", [f"{n}. {i} {d.found[i]['text']}" for n, i in enumerate(queue, 1)])]

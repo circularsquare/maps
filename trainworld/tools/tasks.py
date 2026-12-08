@@ -13,7 +13,8 @@ left: a landing left the task open. Rewrites the main tree's TASKS.md from anywh
 title and Goal when given, to what is left; priority, tags, taking mark and the other fields stay. Refuses over the word limits
 (title 10, Need 30, Context 60, Goal 30) or a task not open, changing nothing. agent-tree.mjs finish --left calls it.
 upnext add <ids> [--at N] [--trivial "<why>"] / remove <ids> / list: the board's "Up next" queue (board-live.json "upnext"); start, done
-and close drop their ids from it. add refuses a task with {waits:Anita}, or with {after:...} unless every task id it names is archived,
+and close drop their ids from it. Every reader orders it by chain_first: the task most open tasks wait on first, and --at places a
+task only among those with as many waiting. add refuses a task with {waits:Anita}, or with {after:...} unless every task id it names is archived,
 and (her 12-07, T-5763) one with no fresh plan: notes/T-<id>-plan.md, -check.md or -design* (a file or folder), or a "Plan: <path>"
 in its block, committed (or, uncommitted, saved) after the last landing (notes/landings.jsonl) of the task or of any task its block
 names; done drops ids from {after:} tags, so the block's names are what is left of them. --trivial "<why>" passes a simple task.
@@ -190,7 +191,10 @@ def drop_upnext(b, ids):
 
 def open_heads(r):
     """Open task id -> the rest of its head line (priority first), in file order."""
-    text, _ = read(r.tasks)
+    return heads_of(read(r.tasks)[0])
+
+
+def heads_of(text):
     return {m.group(1): f"{m.group(2)} {m.group(3)}" for m in (HEAD.match(l) for l in text.split("\n")) if m}
 
 
@@ -243,6 +247,31 @@ def done_after_ids(rest, open_set):
     return [x for x in after_items(m.group(1)) if PURE_ID.match(x) and x not in open_set] if m else []
 
 
+def waiting_counts(heads):
+    """Open task id -> how many open tasks wait on it through {after:} tags, directly or down a chain."""
+    named_by = {}
+    for t, rest in heads.items():
+        m = AFTER_TAG.search(rest)
+        for dep in re.findall(r"T-\d+", m.group(1)) if m else []:
+            named_by.setdefault(dep, []).append(t)
+    out = {}
+    for t in heads:
+        seen, todo = {t}, [t]
+        while todo:
+            new = set(named_by.get(todo.pop(), [])) - seen
+            seen |= new
+            todo += new
+        out[t] = len(seen) - 1
+    return out
+
+
+def chain_first(ids, heads):
+    """The one order of Up next and the watch's lists (her 12-08): the head of the longest chain, the task most open tasks
+    wait on, first; ties keep the order given."""
+    n = waiting_counts(heads)
+    return sorted(dict.fromkeys(ids), key=lambda t: -n.get(t, 0))
+
+
 def free_cores(maps_root):
     """(cap, free) from cores.py list at the maps root, (None, None) when it can't be read."""
     try:
@@ -258,8 +287,8 @@ def free_cores(maps_root):
 
 def start_candidates(r):
     """(agents, upnext, others, titles) for the board watch, the one place that says what can be
-    started: agents are the board's (notes/board-live.json); upnext the ready tasks of the queue in queue order;
-    others the rest of the ready tasks by priority then file order; titles id -> plain title. Ready: P1-P3, not
+    started: agents are the board's (notes/board-live.json); upnext the ready tasks of the queue and others the rest of
+    the ready tasks, both in chain_first order (ties: queue order; priority then file order); titles id -> plain title. Ready: P1-P3, not
     taken, no blocker, no agent already on it."""
     try:
         live = r.board()
@@ -274,8 +303,8 @@ def start_candidates(r):
         if pr in ("P1", "P2", "P3") and "(taking" not in tail and tid not in onboard and not blocker(tail, set(heads)):
             ranked.append((pr, len(ranked), tid))
     ready = {t for _, _, t in ranked}
-    upnext = [t for t in dict.fromkeys(live.get("upnext") or []) if t in ready]
-    others = [t for _, _, t in sorted(ranked) if t not in upnext]
+    upnext = chain_first((t for t in live.get("upnext") or [] if t in ready), heads)
+    others = chain_first((t for _, _, t in sorted(ranked) if t not in upnext), heads)
     titles = {t: plain_title(h.partition(" ")[2]) for t, h in heads.items()}
     return agents, upnext, others, titles
 
@@ -367,7 +396,8 @@ def active_upnext_short(r):
 
 def cmd_upnext(r, a):
     b = r.board()
-    q = list(b.get("upnext") or [])
+    have = open_heads(r)
+    q = chain_first(b.get("upnext") or [], have)   # --at counts places as listed
     if a.action == "short":
         reason = " ".join(" ".join(a.ids).split())
         _, upnext, others, _ = start_candidates(r)
@@ -385,7 +415,6 @@ def cmd_upnext(r, a):
     if b.get("upnext_short") and not active_upnext_short(r):
         del b["upnext_short"]
     if a.action == "list":
-        have = open_heads(r)
         print("\n".join(f"{i}. {t}" + (f"  (blocked: {blocker(have[t], set(have))})" if t in have and blocker(have[t], set(have)) else "")
                         for i, t in enumerate(q, 1)) or "queue is empty")
         return 0
@@ -395,7 +424,6 @@ def cmd_upnext(r, a):
         if t and t not in ids:
             ids.append(t)
     if a.action == "add":
-        have = open_heads(r)
         trivial = " ".join((getattr(a, "trivial", None) or "").split())
         if trivial and len(trivial) < REASON_MIN_CHARS:
             print(f"upnext add: give --trivial a real reason (at least {REASON_MIN_CHARS} characters)")
@@ -416,7 +444,8 @@ def cmd_upnext(r, a):
             return 1
         at = len(q) if a.at is None else max(0, min(len(q), a.at - 1))
         q[at:at] = new
-        print(f"queued {', '.join(new)} at {at + 1}")
+        q = chain_first(q, have)
+        print(f"queued {', '.join(f'{t} at {q.index(t) + 1}' for t in new)}")
     else:
         gone = [t for t in ids if t in q]
         for t in ids:
@@ -1319,7 +1348,7 @@ def main():
     u = sub.add_parser("upnext")
     u.add_argument("action", choices=["add", "remove", "list", "short"])
     u.add_argument("ids", nargs="*")
-    u.add_argument("--at", type=int, help="1-based place in the queue (default: the end)")
+    u.add_argument("--at", type=int, help="1-based place as listed (default: the end); a task more open tasks wait on still goes first")
     u.add_argument("--trivial", help="add: why the task is simple enough to start without a plan")
     l = sub.add_parser("launch")
     l.add_argument("names", nargs="+")

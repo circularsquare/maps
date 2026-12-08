@@ -183,15 +183,18 @@ def next_launch(r, upnext, tries=3):
 
 
 def refill_line(r, upnext, others):
-    """While Up next holds under UPNEXT_MIN, the next ready tasks in order: those with a fresh plan to add, the rest to plan."""
+    """The ready tasks that belong in Up next's first UPNEXT_MIN places and are not in it: those with a fresh plan to add,
+    the rest to plan. A queued task goes ahead on a tie, so a full Up next names one only for a longer chain."""
+    lead = tasks.chain_first(upnext + others, tasks.open_heads(r))[:tasks.UPNEXT_MIN]
     planned, unplanned = [], []
-    for t in others:
-        if len(upnext) + len(planned) + len(unplanned) >= tasks.UPNEXT_MIN:
-            break
-        (unplanned if tasks.plan_problem(r, t) else planned).append(t)
+    for t in lead:
+        if t not in upnext:
+            (unplanned if tasks.plan_problem(r, t) else planned).append(t)
+    if len(upnext) >= tasks.UPNEXT_MIN and not (planned or unplanned):
+        return ""
     add = f"; add {', '.join(planned)} (tasks.py upnext add)" if planned else ""
     need = f"; plan needed: {', '.join(unplanned)}" if unplanned else ""
-    return f"; Up next has {len(upnext)} startable (keep {tasks.UPNEXT_MIN}){add}{need}" if len(upnext) < tasks.UPNEXT_MIN else ""
+    return f"; Up next has {len(upnext)} startable (keep {tasks.UPNEXT_MIN}){add}{need}"
 
 
 def quiet_lines(told):

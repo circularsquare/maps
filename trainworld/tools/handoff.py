@@ -476,6 +476,8 @@ def main():
     a = ap.parse_args()
     main_tree, live_root = str(twpaths.maps()), str(twpaths.main())
     board = jload(os.path.join(live_root, "notes", "board-live.json"))
+    if board:
+        board["upnext"] = tasks.chain_first(board.get("upnext") or [], tasks.open_heads(tasks.Root(live_root)))
     t0 = time.time()
     out = [f"handoff status {datetime.now().strftime('%Y-%m-%d %H:%M')} local (orchestrator on the board: {(board or {}).get('orchestrator', '?')})"]
     head = section_git(main_tree, out)

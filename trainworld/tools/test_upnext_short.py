@@ -1,4 +1,4 @@
-"""Unit tests for tasks.py upnext add's plan gate, upnext short and the board watch's idle line.
+"""Unit tests for tasks.py upnext add's plan gate and order, upnext short and the board watch's idle line.
 
 Run from the maps root:
     venv\\Scripts\\python.exe -m unittest trainworld/tools/test_upnext_short.py
@@ -73,6 +73,18 @@ class UpnextShort(unittest.TestCase):
             self.assertIn("no free Up next task", watch.idle_line())
             self.set_agents(tasks.TARGET_AGENTS)
             self.assertIsNone(watch.idle_line())
+
+    def test_longest_chain_first(self):
+        more = ("- T-3 [P3] {L:x} Third task. Open.\n- T-4 [P3] {L:x} {after:T-3} Fourth task. Open.\n"
+                "- T-5 [P3] {L:x} {after:T-4 and T-2} Fifth task. Open.\n")
+        Path(self.r.root, "TASKS.md").write_text(TASKS_MD + more, encoding="utf-8")
+        self.assertEqual(tasks.waiting_counts(tasks.open_heads(self.r)), {"T-1": 0, "T-2": 1, "T-3": 2, "T-4": 1, "T-5": 0})
+        self.add("T-1", "T-2", trivial="test tasks")
+        self.assertEqual(self.r.board()["upnext"], ["T-2", "T-1"])
+        _, upnext, others, _ = tasks.start_candidates(self.r)
+        self.assertEqual((upnext, others), (["T-2", "T-1"], ["T-3"]))
+        with mock.patch.object(tasks, "UPNEXT_MIN", 2):   # a full Up next still names the head of a longer chain
+            self.assertIn("plan needed: T-3", watch.refill_line(self.r, upnext, others))
 
     def test_add_needs_fresh_plan(self):
         now = time.time()

@@ -365,7 +365,7 @@ def main():
         "updates": [{"key": k, "name": n} for k, n in UPDATES.items()],
         "lines": out_lines,
         "tasks": task_out,
-        "upnext": [i for i in (live.get("upnext") or []) if i in task_out],
+        "upnext": [i for i in task_tool.chain_first(live.get("upnext") or [], task_tool.heads_of(tasks_text)) if i in task_out],
         "live": {"updated": live.get("updated"), "orchestrator": live.get("orchestrator"),
                  "builds": builds, "agents": agents, "runs": live.get("runs") or []},
         "cores": cores(),
