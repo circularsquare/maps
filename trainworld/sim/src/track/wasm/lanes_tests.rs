@@ -1114,9 +1114,10 @@ fn t5722_passing_tracks_follow_a_platform_across_a_joint() {
     assert_eq!(a.check_invariants_lines(&a.invariant_lines()), "", "rule checks");
 }
 
-/// T-5722 L1: a platform running across a speed-limit joint refuses a turnout added on its far piece.
+/// T-5722 L1: a platform running across a speed-limit joint refuses a ramp added on its far piece under the platform.
 #[test]
-fn t5722_turnout_on_far_piece_under_platform_refused() {
+fn t5722_ramp_on_far_piece_under_platform_refused() {
+    use crate::track::geom::{Lv, Pi};
     use crate::track::wasm::test_util::scenes::{double_line, piece_near};
     let s = double_line();
     let mut a = s.a;
@@ -1126,10 +1127,14 @@ fn t5722_turnout_on_far_piece_under_platform_refused() {
     assert_eq!(a.set_station_props(s.mid, 200, "Mid".into()), 0, "{}", a.issue_kinds());
     let far = piece_near(&a, 1600.0, 0.0);
     assert!(a.w.net.platform_cover(s.mid).iter().any(|c| c.piece == far), "platform covers the far piece");
-    assert!(a.w.net.platforms_on(far).iter().any(|p| p.node == s.mid), "platforms_on sees Mid on the far piece");
-    let r = a.add_route(&ends(on_edge(&a, 1570.0, 0.0), free(2000.0, 500.0)), &[], 2, false);
-    assert_ne!(r, 0, "turnout on the far piece under Mid's platform must be refused");
-    assert!(a.issue_kinds().contains("PlatformJunction"), "expected PlatformJunction, got: {}", a.issue_kinds());
+    assert!(a.w.net.platforms_on(far, 0.0).iter().any(|p| p.node == s.mid), "platforms_on sees Mid on the far piece");
+    let mut ed = a.w.net.edge_data(far).unwrap();
+    ed.pis.push(Pi::new(1750.0, 0.0, 0.0, Lv::of(1)));
+    let err = a.w.sketch(Op::Edge { id: far, data: Some(ed) }, true).expect_err("ramp under Mid's platform on the far piece must be refused");
+    assert!(
+        err.iter().any(|i| matches!(i, crate::track::net::Issue::PlatformNotLevel { node } if *node == s.mid)),
+        "expected PlatformNotLevel on Mid, got: {err:?}"
+    );
 }
 
 /// T-5722 L1: a loaded net whose station already stands over a turnout on its far piece still accepts an unrelated

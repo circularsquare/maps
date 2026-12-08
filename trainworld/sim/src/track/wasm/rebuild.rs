@@ -162,11 +162,12 @@ fn ramp_in_at(net: &Network, e: u32, p: u32, l: Lv, reach: f64, reach_m: f64) ->
     // T-4518: the platforms of the stations on it stay off the ramp
     let len = net.edge_len[e as usize];
     let platforms: Vec<(f64, f64)> = net
-        .anchors_by_record(e)
-        .iter()
-        .map(|&(m, mid)| {
-            let r = net.platform_len(m) as f64 / 2.0 + 1.0;
-            if flip { (len - mid - r, len - mid + r) } else { (mid - r, mid + r) }
+        .platforms_on(e, 1.0)
+        .into_iter()
+        .map(|p| {
+            let r = net.platform_len(p.node) as f64 / 2.0 + 1.0;
+            let (a, b) = if flip { (len - p.mid - r, len - p.mid + r) } else { (p.mid - r, p.mid + r) };
+            (a.max(0.0), b.min(len))
         })
         .collect();
     let bad = |g: &geom::Fit| g.issues.len() > f0.issues.len() || g.issues.iter().any(|i| matches!(i, GeomIssue::RampTooShort(_) | GeomIssue::LevelRange(_)));
@@ -464,14 +465,10 @@ fn fewer_gone(net: &Network, w: Want, e: u32) -> Vec<u8> {
     let ways = net.slot_ways(e);
     let (left, right) = if net.right_hand { (crate::track::compile::WAY_BA, crate::track::compile::WAY_AB) } else { (crate::track::compile::WAY_AB, crate::track::compile::WAY_BA) };
     let mut plats = vec![0usize; n];
-    for m in net.anchors_on(e) {
-        if let Some(sd) = net.station_data(m) {
-            for a in sd.at.all() {
-                if let PlatformAt::On { key, .. } = a {
-                    if let Some(s) = recs.iter().position(|r| r.key == *key) {
-                        plats[s] += 1;
-                    }
-                }
+    for p in net.platforms_on(e, 0.0) {
+        for &key in &p.keys {
+            if let Some(s) = recs.iter().position(|r| r.key == key) {
+                plats[s] += 1;
             }
         }
     }
@@ -1478,6 +1475,7 @@ impl TrackApi {
                 (lo, hi)
             };
             let with = |m: u32| all_with || stations.contains(&m);
+            let plats = net.platforms_on(e, margin);
             // each stretch of parts in a row: from, to (chainage from end a), and whether each end's station goes with it
             let mut stretches: Vec<(f64, f64, bool, bool)> = vec![];
             for run in ks.chunk_by(|a, b| b == &(a + 1)) {
@@ -1496,14 +1494,14 @@ impl TrackApi {
                     s1 = if w1 { hi + margin } else { lo - PASSING_RUN_OUT };
                 }
                 // a cut past a station never falls on the next one's platform: that one goes with it too
-                for &(m, mid) in anchors.iter().rev() {
-                    if w0 && mid - half(m) - margin < s0 && s0 < mid + half(m) + margin {
-                        s0 = mid - half(m) - margin;
+                for p in plats.iter().rev() {
+                    if w0 && p.mid - half(p.node) - margin < s0 && s0 < p.mid + half(p.node) + margin {
+                        s0 = p.mid - half(p.node) - margin;
                     }
                 }
-                for &(m, mid) in &anchors {
-                    if w1 && mid - half(m) - margin < s1 && s1 < mid + half(m) + margin {
-                        s1 = mid + half(m) + margin;
+                for p in &plats {
+                    if w1 && p.mid - half(p.node) - margin < s1 && s1 < p.mid + half(p.node) + margin {
+                        s1 = p.mid + half(p.node) + margin;
                     }
                 }
                 let (s0, s1) = (if s0 < CUT_ROOM { 0.0 } else { s0 }, if s1 > len - CUT_ROOM { len } else { s1 });

@@ -456,6 +456,30 @@ pub(super) fn platform_way_in(net: &Network, piece: u32, s: f64, platform: u16, 
     packed(rows, PLAT_STRIDE, pts)
 }
 
+/// First and last `(x, y)` of each track's platform from `platform_way_in`: `(key, (ax, ay), (bx, by))`, ordered
+/// from `-half` (toward `piece`'s a end) to `+half` (toward b).
+pub(super) fn platform_ends_in(net: &Network, piece: u32, s: f64, platform: u16, keys: &[u8]) -> Vec<(u8, (f64, f64), (f64, f64))> {
+    let buf = platform_way_in(net, piece, s, platform, keys);
+    if buf.is_empty() {
+        return vec![];
+    }
+    let n = buf[0] as usize;
+    let pts_start = 1 + n * PLAT_STRIDE;
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let r = 1 + i * PLAT_STRIDE;
+        let key = buf[r] as u8;
+        let first = buf[r + 2] as usize;
+        let count = buf[r + 3] as usize;
+        if count >= 2 {
+            let a = pts_start + first * PT_STRIDE;
+            let b = pts_start + (first + count - 1) * PT_STRIDE;
+            out.push((key, (buf[a], buf[a + 1]), (buf[b], buf[b + 1])));
+        }
+    }
+    out
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     /// T-5473: numbers per row of `rail_polylines`, `line_polylines` and `stop_stand_points`, and per point:

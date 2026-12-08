@@ -461,7 +461,7 @@ impl TrackApi {
         [net.edge_a[f as usize], net.edge_b[f as usize]]
             .into_iter()
             .filter(|&n| net.is_station(n))
-            .chain(net.anchors_on(f))
+            .chain(net.platforms_on(f, 0.0).into_iter().map(|p| p.node))
             .map(|n| (n, crate::track::frame::wrap_dx(net.node_x[n as usize] - x).hypot(net.node_y[n as usize] - y)))
             .filter(|&(n, d)| d <= net.platform_len(n) as f64 / 2.0)
             .min_by(|a, b| a.1.total_cmp(&b.1))
@@ -1164,8 +1164,11 @@ impl TrackApi {
     /// count, a double's or a single's too.
     pub(super) fn anchor_joined(&self, e: u32, s: f64, platform: u16) -> Option<u32> {
         let net = &self.w.net;
-        net.anchors_on(e)
-            .filter_map(|m| net.anchor_of(m).map(|(_, mm)| (m, (mm - s).abs())))
+        // Only stations anchored on `e`: `join_op` appends new-track `PlatformAt::On` records on the anchor's piece at its middle.
+        net.platforms_on(e, 0.0)
+            .into_iter()
+            .filter(|p| net.anchor_of(p.node).is_some_and(|(pe, _)| pe == e))
+            .map(|p| (p.node, (p.mid - s).abs()))
             .filter(|&(m, d)| merge_aligned(d, platform, net.platform_len(m)))
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|x| x.0)
@@ -1188,11 +1191,10 @@ impl TrackApi {
                 continue;
             }
             seen.push(l.piece);
-            for m in net.anchors_on(l.piece) {
-                let Some((_, mm)) = net.anchor_of(m) else { continue };
-                let d = (mm - l.chain).abs();
-                if merge_aligned(d, platform, net.platform_len(m)) && best.is_none_or(|b| d < b.1) {
-                    best = Some((m, d));
+            for p in net.platforms_on(l.piece, 0.0) {
+                let d = (p.mid - l.chain).abs();
+                if merge_aligned(d, platform, net.platform_len(p.node)) && best.is_none_or(|b| d < b.1) {
+                    best = Some((p.node, d));
                 }
             }
         }
@@ -1520,8 +1522,9 @@ impl TrackApi {
                 let o_len = net.edge_len[o as usize];
                 // Do not swallow an anchor station standing on the single piece.
                 let max_reach = net
-                    .anchors_on(o)
-                    .filter_map(|m| net.anchor_of(m).map(|(_, mm)| (if which == 0 { mm } else { o_len - mm }) - net.platform_len(m) as f64 / 2.0 - 1.0))
+                    .platforms_on(o, 1.0)
+                    .into_iter()
+                    .map(|p| (if which == 0 { p.mid } else { o_len - p.mid }) - net.platform_len(p.node) as f64 / 2.0 - 1.0)
                     .fold(f64::INFINITY, f64::min);
                 if max_reach < CUT_ROOM_M {
                     break;

@@ -578,59 +578,65 @@ impl TrackApi {
             let cand = net.grid.in_box(bbox).unwrap_or_else(|| (0..net.edge_count() as u32).collect());
             let fam_a = net.edge_kind[pe as usize].spec().family;
 
-            for eb in cand {
+            for (eb, po) in net.platforms_in(&cand) {
                 if eb == pe || !net.edge_ok(eb) || lanes_a.iter().any(|l| l.piece == eb) {
                     continue;
                 }
                 if net.edge_kind[eb as usize].spec().family != fam_a {
                     continue;
                 }
+                let m = po.node;
+                if net.station_berth(m).is_some() || net.station_road(m).is_some() {
+                    continue;
+                }
+                let Some((pe_b, _)) = net.anchor_of(m) else { continue };
                 let recs_b = &net.edge_recs[eb as usize];
+                let recs_own = &net.edge_recs[pe_b as usize];
                 let n_b = recs_b.recs().len();
-                for m in net.anchors_on(eb) {
-                    if net.station_berth(m).is_some() || net.station_road(m).is_some() {
+                let mb = po.mid;
+                let pb = net.platform_len(m) as f64;
+                let mut slots_b: Vec<(usize, usize, u16)> = vec![];
+                for (_, p) in net.node_platforms(m) {
+                    let Some(PlatformAt::On { piece, key, face, .. }) = p.at() else { continue };
+                    if piece != pe_b {
                         continue;
                     }
-                    let Some((_, mb)) = net.anchor_of(m) else { continue };
-                    let pb = net.platform_len(m) as f64;
-                    let mut slots_b: Vec<(usize, u16)> = vec![];
-                    for (_, p) in net.node_platforms(m) {
-                        let Some(PlatformAt::On { piece, key, face, .. }) = p.at() else { continue };
-                        if piece != eb {
-                            continue;
-                        }
-                        let Some(slot) = recs_b.slot_of(key) else { continue };
-                        let f = face_planned(face) & FACE_SIDES;
-                        if let Some(x) = slots_b.iter_mut().find(|x| x.0 == slot as usize) {
-                            x.1 |= f;
-                        } else {
-                            slots_b.push((slot as usize, f));
-                        }
+                    let Some(idx) = po.own.iter().position(|&k| k == key) else { continue };
+                    let Some(own_slot) = recs_own.slot_of(key) else { continue };
+                    let key_eb = po.keys[idx];
+                    let Some(slot) = recs_b.slot_of(key_eb) else { continue };
+                    let raw = face_planned(face) & FACE_SIDES;
+                    let f = if po.flip { crate::track::net::spread_face_swap(raw) } else { raw };
+                    if let Some(x) = slots_b.iter_mut().find(|x| x.0 == slot as usize) {
+                        x.2 |= f;
+                    } else {
+                        slots_b.push((slot as usize, own_slot as usize, f));
                     }
-                    for &(sa, key_a, fa) in &slots_a {
-                        if sa != 0 && sa != n_a - 1 {
+                }
+                for &(sa, key_a, fa) in &slots_a {
+                    if sa != 0 && sa != n_a - 1 {
+                        continue;
+                    }
+                    for &(sb, own_slot, fb) in &slots_b {
+                        if sb != 0 && sb != n_b - 1 {
                             continue;
                         }
-                        for &(sb, fb) in &slots_b {
-                            if sb != 0 && sb != n_b - 1 {
-                                continue;
-                            }
-                            if let Some(st) = self.island_stretch(pe, mid_a, sa, fa, plat_a, eb, mb, sb, fb, pb, true) {
-                                let score = (st.min_gap + st.max_gap) * 0.5;
-                                if best.as_ref().is_none_or(|b| score < b.0) {
-                                    best = Some((
-                                        score,
-                                        FacingJoin {
-                                            partner: m,
-                                            partner_piece: eb,
-                                            partner_slot: sb,
-                                            partner_face: st.face_b,
-                                            our_piece: pe,
-                                            our_key: key_a,
-                                            our_face: st.face_a,
-                                        },
-                                    ));
-                                }
+                        if let Some(st) = self.island_stretch(pe, mid_a, sa, fa, plat_a, eb, mb, sb, fb, pb, true) {
+                            let score = (st.min_gap + st.max_gap) * 0.5;
+                            if best.as_ref().is_none_or(|b| score < b.0) {
+                                let partner_face = if po.flip { crate::track::net::spread_face_swap(st.face_b) } else { st.face_b };
+                                best = Some((
+                                    score,
+                                    FacingJoin {
+                                        partner: m,
+                                        partner_piece: pe_b,
+                                        partner_slot: own_slot,
+                                        partner_face,
+                                        our_piece: pe,
+                                        our_key: key_a,
+                                        our_face: st.face_a,
+                                    },
+                                ));
                             }
                         }
                     }
@@ -744,15 +750,23 @@ impl TrackApi {
             let turned = p != e && (mid_pos.2 - eth).cos() < 0.0;
             let recs = net.edge_recs[p as usize].recs();
             let ways = net.slot_ways(p);
+            let ends = super::super::polylines::platform_ends_in(net, p, mid, plat, &[]);
             for (slot, r) in recs.iter().enumerate() {
                 let k = net.k_at(mid_pos.1);
                 let own = net.track_off_at(p, r.key, mid) * k;
-                let (mut a, mut b) = (at(mid - half), at(mid + half));
+                let (mut pa, mut pb) = ends
+                    .iter()
+                    .find(|x| x.0 == r.key)
+                    .map(|x| (x.1, x.2))
+                    .unwrap_or_else(|| {
+                        let (a, b) = (at(mid - half), at(mid + half));
+                        ((a.0 - own * a.2.sin(), a.1 + own * a.2.cos()), (b.0 - own * b.2.sin(), b.1 + own * b.2.cos()))
+                    });
                 if turned {
-                    (a, b) = (b, a);
+                    (pa, pb) = (pb, pa);
                 }
-                let (ax, ay) = (a.0 - own * a.2.sin(), a.1 + own * a.2.cos());
-                let (bx, by) = (b.0 - own * b.2.sin(), b.1 + own * b.2.cos());
+                let (ax, ay) = pa;
+                let (bx, by) = pb;
                 let (mx, my) = ((ax + bx) * 0.5, (ay + by) * 0.5);
                 let off_m = (wrap_dx(mx - ex) * -eth.sin() + (my - ey) * eth.cos()) / kh;
                 let w = ways.get(slot).copied().unwrap_or(0);

@@ -737,13 +737,13 @@ impl Network {
             Some((e, _)) if self.edge_ok(e) && (self.edge_tracks[e as usize] == 2 || self.built_tracks(e) == 2) => {
                 crate::track::loops::loop_run(self, e, false)
             }
-            Some((e, _)) => vec![e],
+            Some(_) => self.platform_cover(n as u32).into_iter().map(|c| c.piece).collect(),
             None => self.node_ports[n].ends().iter().map(|&c| c >> 1).collect(),
         };
         pieces.iter().any(|&e| self.edge_planned(e))
             || self.platform_len(n as u32) > 0
                 && pieces.iter().filter(|&&e| self.edge_ok(e) && self.edge_tracks[e as usize] == 2).any(|&e| {
-                    self.anchors_on(e).any(|m| m != n as u32 && !self.station_built(m)) || (0..2u32).any(|w| {
+                    self.platforms_on(e, 0.0).into_iter().any(|p| p.node != n as u32 && !self.station_built(p.node)) || (0..2u32).any(|w| {
                         let k = self.end_node(e, w);
                         (k != n as u32 && self.platform_len(k) > 0 && !self.station_built(k))
                             || self.node_ports[k as usize].ends().iter().any(|&c| c >> 1 != e && (self.edge_planned(c >> 1) || !self.edge_built[(c >> 1) as usize]))

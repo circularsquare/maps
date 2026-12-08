@@ -388,11 +388,15 @@ impl TrackApi {
         let outer_off = d.tracks.slot_off_m(outer_slot);
         let clear_strip = TRACK_PITCH_M + PLATFORM_STRIP_M;
         let mut need_strip = false;
-        for m in net.anchors_on(e) {
-            for (_, q) in net.node_platforms(m) {
+        for p in net.platforms_on(e, 0.0) {
+            let Some(idx) = p.keys.iter().position(|&k| k == outer_key) else { continue };
+            let own_key = p.own[idx];
+            let Some((pe, _)) = net.anchor_of(p.node) else { continue };
+            for (_, q) in net.node_platforms(p.node) {
                 if let Some(PlatformAt::On { piece, key, face, .. }) = q.at() {
-                    if piece == e && key == outer_key {
-                        let all_faces = (face & FACE_SIDES) | (face_plan(face) & FACE_SIDES);
+                    if piece == pe && key == own_key {
+                        let raw = (face & FACE_SIDES) | (face_plan(face) & FACE_SIDES);
+                        let all_faces = if p.flip { crate::track::net::spread_face_swap(raw) } else { raw };
                         let outward = if left_side {
                             (all_faces & FACE_LEFT) != 0 || all_faces == 0
                         } else {

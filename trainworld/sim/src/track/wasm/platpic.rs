@@ -383,13 +383,17 @@ impl TrackApi {
         while i < set.len() {
             let m = set[i];
             i += 1;
-            // an anchor's piece, or every piece at a node station (one of them may be outside the bundle)
-            let pieces: Vec<u32> = match net.anchor_of(m) {
-                Some((e, _)) => vec![e],
-                None => net.node_ports[m as usize].ends().iter().map(|&c| c >> 1).collect(),
+            // an anchor's covered pieces, or every piece at a node station (one of them may be outside the bundle)
+            let pieces: Vec<u32> = if net.anchor_of(m).is_some() {
+                net.platform_cover(m).into_iter().map(|c| c.piece).collect()
+            } else {
+                net.node_ports[m as usize].ends().iter().map(|&c| c >> 1).collect()
             };
             for f in pieces.into_iter().flat_map(move |p| net.across(p)) {
-                for c in [net.edge_a[f as usize], net.edge_b[f as usize]].into_iter().chain(net.anchors_on(f)) {
+                for c in [net.edge_a[f as usize], net.edge_b[f as usize]]
+                    .into_iter()
+                    .chain(net.platforms_on(f, 0.0).into_iter().map(|p| p.node))
+                {
                     if set.contains(&c) || !Self::pictured(net, c) || !self.level(m, c) {
                         continue;
                     }

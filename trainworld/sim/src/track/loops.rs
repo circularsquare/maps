@@ -101,7 +101,7 @@ pub fn on_loop(net: &Network, n: u32, built: bool) -> bool {
                 return true;
             }
             // (built: the constructed stations alone, one still in the blueprint adds no room)
-            let mut on: Vec<u32> = pieces.iter().flat_map(|&p| net.platforms_on(p).into_iter().map(|x| x.node)).filter(|&m| !built || m == n || net.station_built(m)).collect();
+            let mut on: Vec<u32> = pieces.iter().flat_map(|&p| net.platforms_on(p, 0.0).into_iter().map(|x| x.node)).filter(|&m| !built || m == n || net.station_built(m)).collect();
             on.sort_unstable();
             on.dedup();
             long <= loop_cap(on.len())

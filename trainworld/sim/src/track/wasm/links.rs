@@ -956,6 +956,7 @@ impl TrackApi {
             }
             normalize_intervals(&mut nc, len);
 
+            let plats = net.platforms_on(e, STATION_TRIM_MARGIN_M);
             let mut slot_keeps = Vec::with_capacity(t.slots.len());
             for &slot in &t.slots {
                 let mut k = base_keep.clone();
@@ -965,9 +966,9 @@ impl TrackApi {
                         k.push(node_station_span(net, m, len, w));
                     }
                 }
-                for &(m, mid) in &anchors {
-                    if st.binary_search(&m).is_err() && anchor_has_slot(net, m, e, slot) {
-                        k.push(anchor_station_span(net, m, mid, len));
+                for p in &plats {
+                    if st.binary_search(&p.node).is_err() && p.has_slot(net, e, slot as usize) {
+                        k.push(anchor_station_span(net, p.node, p.mid, len));
                     }
                 }
                 normalize_against(&mut k, &nc, len);
@@ -1374,13 +1375,6 @@ fn node_station_span(net: &Network, m: u32, len: f64, which: u32) -> (f64, f64) 
 fn anchor_station_span(net: &Network, m: u32, mid: f64, len: f64) -> (f64, f64) {
     let r = net.platform_len(m) as f64 / 2.0 + STATION_TRIM_MARGIN_M;
     ((mid - r).max(0.0), (mid + r).min(len))
-}
-
-fn anchor_has_slot(net: &Network, m: u32, e: u32, slot: u8) -> bool {
-    let Some(key) = net.edge_recs.get(e as usize).and_then(|t| t.recs().get(slot as usize)).map(|r| r.key) else {
-        return false;
-    };
-    net.node_platforms(m).any(|(_, p)| matches!(p.at(), Some(PlatformAt::On { piece, key: k, .. }) if piece == e && k == key))
 }
 
 fn node_station_has_slot(net: &Network, m: u32, e: u32, which: u32, slot: u8) -> bool {

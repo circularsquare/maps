@@ -435,6 +435,7 @@ impl TrackApi {
         let kh = net.k_at(geom::pos_at(net.edge_pieces(e), s.clamp(0.0, net.edge_len[e as usize])).1);
         let header: [f64; super::stations::STATION_PICK_HEADER] = [joined, rows_lanes.len() as f64, is_island as u8 as f64];
         let mut out = header.to_vec();
+        let mut ends_cache: Vec<(u32, u64, u16, Vec<(u8, (f64, f64), (f64, f64))>)> = vec![];
         for l in &rows_lanes {
             let fallback = snapped.map_or(l.chain, |m| net.project(l.piece, net.node_x[m as usize], net.node_y[m as usize]).0);
             let (mid, plat, have, want) = plan.iter().find(|q| q.0 == l.piece).map_or((fallback, platform, &[][..], &[][..]), |q| (q.1, q.2, q.3.as_slice(), q.4.as_slice()));
@@ -446,9 +447,24 @@ impl TrackApi {
             let own = net.track_off_at(l.piece, l.key, mid) * k;
             let pushed: f64 = shifts.iter().filter(|p| p.0 == l.piece && p.1 == l.key).map(|p| p.2).sum();
             let post_push = self.pushed_at_excluding(l.piece, l.key, mid, &joined_nodes) + pushed;
-            let (mut a, mut b) = (at(mid - half), at(mid + half));
+            let ci = match ends_cache.iter().position(|c| c.0 == l.piece && c.1 == mid.to_bits() && c.2 == plat) {
+                Some(i) => i,
+                None => {
+                    ends_cache.push((l.piece, mid.to_bits(), plat, super::polylines::platform_ends_in(net, l.piece, mid, plat, &[])));
+                    ends_cache.len() - 1
+                }
+            };
+            let (mut pa, mut pb) = ends_cache[ci]
+                .3
+                .iter()
+                .find(|x| x.0 == l.key)
+                .map(|x| (x.1, x.2))
+                .unwrap_or_else(|| {
+                    let (a, b) = (at(mid - half), at(mid + half));
+                    ((a.0 - own * a.2.sin(), a.1 + own * a.2.cos()), (b.0 - own * b.2.sin(), b.1 + own * b.2.cos()))
+                });
             if l.turned {
-                (a, b) = (b, a);
+                (pa, pb) = (pb, pa);
             }
             let w = net.slot_ways(l.piece).get(l.slot).copied().unwrap_or(0);
             let (ab, ba) = if l.turned { (crate::track::compile::WAY_BA, crate::track::compile::WAY_AB) } else { (crate::track::compile::WAY_AB, crate::track::compile::WAY_BA) };
@@ -459,10 +475,10 @@ impl TrackApi {
             let raw_face = h_face.unwrap_or(0) | w_face.unwrap_or(0);
             let face = if l.turned { spread_face_swap(raw_face) } else { raw_face };
             let row: [f64; super::stations::STATION_PICK_STRIDE] = [
-                a.0 - own * a.2.sin(),
-                a.1 + own * a.2.cos(),
-                b.0 - own * b.2.sin(),
-                b.1 + own * b.2.cos(),
+                pa.0,
+                pa.1,
+                pb.0,
+                pb.1,
                 way as f64,
                 state,
                 l.off / kh + if l.turned { -post_push } else { post_push },

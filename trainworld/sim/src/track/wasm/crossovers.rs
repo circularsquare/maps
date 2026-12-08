@@ -220,6 +220,9 @@ pub(super) fn slot_has_platform(net: &Network, station: u32, edge: u32, slot: us
     let Some(key) = net.edge_recs[edge as usize].recs().get(slot).map(|r| r.key) else {
         return false;
     };
+    if !built_only && net.anchor_of(station).is_some() {
+        return net.platform_cover(station).iter().any(|c| c.piece == edge && c.keys.contains(&key));
+    }
     let Some(tid) = net.piece_tracks(edge).find(|&t| net.track(t).key == key) else {
         return false;
     };
@@ -261,13 +264,11 @@ fn split_blocked_by_other_platform(net: &Network, e: u32, s: f64, slots: Option<
             }
         }
     }
-    for m in net.anchors_on(e) {
-        if !slots_hit_station(net, m, e, slots) {
-            if let Some((_, mid)) = net.anchor_of(m) {
-                let c = net.platform_reach(m) + 1.0;
-                if s > mid - c && s < mid + c {
-                    return true;
-                }
+    for p in net.platforms_on(e, 1.0) {
+        if !p.hits_slots(net, e, slots) {
+            let c = net.platform_reach(p.node) + 1.0;
+            if s > p.mid - c && s < p.mid + c {
+                return true;
             }
         }
     }
@@ -299,18 +300,16 @@ pub(super) fn busy_spans(net: &Network, e: u32, slots: Option<[usize; 2]>, for_a
             busy.push(if w == 0 { (0.0, c) } else { (len - c, len) });
         }
     }
-    for m in net.anchors_on(e) {
-        if let Some((_, mid)) = net.anchor_of(m) {
-            let clear = if slots_hit_station(net, m, e, slots) {
-                Some(net.platform_reach(m) + PLAT_TURNOUT_CLEAR)
-            } else if for_auto {
-                Some(net.platform_reach(m) + 1.0)
-            } else {
-                None
-            };
-            if let Some(c) = clear {
-                busy.push((mid - c, mid + c));
-            }
+    for p in net.platforms_on(e, PLAT_TURNOUT_CLEAR) {
+        let clear = if p.hits_slots(net, e, slots) {
+            Some(net.platform_reach(p.node) + PLAT_TURNOUT_CLEAR)
+        } else if for_auto {
+            Some(net.platform_reach(p.node) + 1.0)
+        } else {
+            None
+        };
+        if let Some(c) = clear {
+            busy.push((p.mid - c, p.mid + c));
         }
     }
     if for_auto {
@@ -350,12 +349,10 @@ fn busy_spans_aggressive(net: &Network, e: u32, slots: Option<[usize; 2]>, with_
             busy.push(if w == 0 { (0.0, c) } else { (len - c, len) });
         }
     }
-    for m in net.anchors_on(e) {
-        if slots_hit_station(net, m, e, slots) {
-            if let Some((_, mid)) = net.anchor_of(m) {
-                let c = net.platform_reach(m) + AGGRESSIVE_PLAT_CLEAR;
-                busy.push((mid - c, mid + c));
-            }
+    for p in net.platforms_on(e, AGGRESSIVE_PLAT_CLEAR) {
+        if p.hits_slots(net, e, slots) {
+            let c = net.platform_reach(p.node) + AGGRESSIVE_PLAT_CLEAR;
+            busy.push((p.mid - c, p.mid + c));
         }
     }
     if with_split_ends {
@@ -554,12 +551,10 @@ fn crossover_at_node_info(net: &Network, e: u32, w: u32, slots: [usize; 2], faci
 fn arrival_side(net: &Network, station: u32, edge: u32, dir_in: u32) -> Option<(f64, bool)> {
     let len = net.edge_len[edge as usize];
     let reach = net.platform_reach(station);
-    if let Some((ae, mid)) = net.anchor_of(station) {
-        if ae != edge {
-            return None;
-        }
+    if net.anchor_of(station).is_some() {
+        let c = net.platform_cover(station).into_iter().find(|c| c.piece == edge)?;
         let arr_fwd = dir_in == 1;
-        let arr_s = if arr_fwd { (mid + reach).min(len) } else { (mid - reach).max(0.0) };
+        let arr_s = if arr_fwd { c.to } else { c.from };
         return Some((arr_s, arr_fwd));
     }
     let w = if net.edge_a[edge as usize] == station {
@@ -649,26 +644,22 @@ fn anchor_obstacle(net: &Network, e: u32, start_s: f64, fwd: bool, skip: u32, sl
 
 fn anchor_obstacle_ex(net: &Network, e: u32, start_s: f64, fwd: bool, skip: u32, slots: Option<[usize; 2]>, aggressive: bool) -> Option<f64> {
     let mut best: Option<f64> = None;
-    for m in net.anchors_on(e) {
-        if m == skip {
+    let max_margin = if aggressive { AGGRESSIVE_PLAT_CLEAR } else { PLAT_TURNOUT_CLEAR };
+    for p in net.platforms_on(e, max_margin) {
+        if p.node == skip {
             continue;
         }
-        let Some((_, mid)) = net.anchor_of(m) else { continue };
-        let hits = slots_hit_station(net, m, e, slots);
+        let hits = p.hits_slots(net, e, slots);
         if aggressive && !hits {
             continue;
         }
-        let margin = if hits {
-            if aggressive { AGGRESSIVE_PLAT_CLEAR } else { PLAT_TURNOUT_CLEAR }
-        } else {
-            1.0
-        };
-        let clear = net.platform_reach(m) + margin;
-        if fwd && mid > start_s {
-            let b = (mid - clear).max(start_s);
+        let margin = if hits { max_margin } else { 1.0 };
+        let clear = net.platform_reach(p.node) + margin;
+        if fwd && p.mid + clear > start_s {
+            let b = (p.mid - clear).max(start_s);
             best = Some(best.map_or(b, |x| x.min(b)));
-        } else if !fwd && mid < start_s {
-            let b = (mid + clear).min(start_s);
+        } else if !fwd && p.mid - clear < start_s {
+            let b = (p.mid + clear).min(start_s);
             best = Some(best.map_or(b, |x| x.max(b)));
         }
     }
@@ -1347,14 +1338,12 @@ impl TrackApi {
                 }
             }
             if aggressive {
-                for m in net.anchors_on(e) {
-                    if !slots_hit_station(net, m, e, Some(slots)) {
-                        if let Some((_, mid)) = net.anchor_of(m) {
-                            let c = net.platform_reach(m) + 1.5;
-                            for cand in [mid - c, mid + c] {
-                                if cand >= a && cand <= b {
-                                    anchors.push(cand);
-                                }
+                for p in net.platforms_on(e, 1.5) {
+                    if !p.hits_slots(net, e, Some(slots)) {
+                        let c = net.platform_reach(p.node) + 1.5;
+                        for cand in [p.mid - c, p.mid + c] {
+                            if cand >= a && cand <= b {
+                                anchors.push(cand);
                             }
                         }
                     }
@@ -1635,7 +1624,7 @@ impl TrackApi {
                         break;
                     }
                     record_piece(&mut walk, cur_e, cur_slot, cur_flip, cur_old_way, &cur_ways);
-                    if net.anchors_on(cur_e).next().is_some() {
+                    if !net.platforms_on(cur_e, 0.0).is_empty() {
                         reached_end = true;
                         break;
                     }
@@ -2156,13 +2145,12 @@ impl TrackApi {
             let mut seen_walk = vec![e_stub];
             for _ in 0..WALK_LEGS {
                 let (w0, w1) = if cur_e == e_stub {
-                    if let Some((ae, mid)) = net.anchor_of(station).filter(|&(ae, _)| ae == e_stub) {
-                        let half = net.platform_len(station) as f64 * 0.5;
-                        let len = net.edge_len[ae as usize].max(1e-9);
+                    if let Some(c) = net.platform_cover(station).into_iter().find(|c| c.piece == e_stub) {
+                        let len = net.edge_len[e_stub as usize].max(1e-9);
                         if cur_fwd {
-                            (((mid - half).max(0.0)) / len, 1.0)
+                            (c.from / len, 1.0)
                         } else {
-                            (0.0, ((mid + half).min(len)) / len)
+                            (0.0, c.to / len)
                         }
                     } else {
                         (0.0, 1.0)

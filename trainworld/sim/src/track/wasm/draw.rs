@@ -1167,11 +1167,19 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
     let node_margin_for = |e: u32, s: f64, m: u32| -> f64 {
         if hits_station(e, s, m) { PLAT_TURNOUT_CLEAR } else { 1.0 }
     };
-    // T-4037 / T-5173 / T-5232: anchors on piece `e` whose platform on the branching slot(s) reaches chainage `s`
+    // T-4037 / T-5173 / T-5232: anchors whose platform on the branching slot(s) reaches chainage `s` on `e`
     let anchors_near = |e: u32, s: f64| {
-        net.anchors_on(e)
-            .filter_map(move |m| net.anchor_of(m).map(|a| (m, (a.1 - s).abs())))
-            .filter(move |&(m, d)| hits_station(e, s, m) && d < net.platform_reach(m) + PLAT_TURNOUT_CLEAR - 1e-6)
+        let slots = branch_slots(e, s);
+        net.platforms_on(e, PLAT_TURNOUT_CLEAR)
+            .into_iter()
+            .filter(move |p| {
+                let hits = match &slots {
+                    Some(sl) => sl.iter().any(|&i| p.has_slot(net, e, i)),
+                    None => true,
+                };
+                hits && (p.mid - s).abs() < net.platform_reach(p.node) + PLAT_TURNOUT_CLEAR - 1e-6
+            })
+            .map(move |p| (p.node, (p.mid - s).abs()))
     };
     let n = match end {
         End::Node(n) if station(n) => n,
@@ -1194,10 +1202,17 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
     let (sx, sy, h) = (net.node_x[i], net.node_y[i], net.node_heading[i]);
     let d = net.platform_reach(n) + PLAT_TURNOUT_CLEAR;
     let (e, s) = match net.anchor_of(n) {
-        // an anchor: along its piece from its middle, on the side `toward` lies
+        // an anchor: past the far end of its platform walk on the side `toward` lies
         Some((e, mid)) => {
             let th = geom::pos_at(net.edge_pieces(e), mid).2;
-            (e, if (toward.0 - sx) * th.cos() + (toward.1 - sy) * th.sin() >= 0.0 { mid + d } else { mid - d })
+            let side_idx = usize::from((toward.0 - sx) * th.cos() + (toward.1 - sy) * th.sin() >= 0.0);
+            let keys = net.anchor_keys(n, e);
+            if let Some(h) = net.platform_walk_from(e, mid, &keys, d).and_then(|mut sides| sides[side_idx].hops.pop()) {
+                let left = d - h.covered;
+                (h.piece, if h.end == 0 { left } else { net.edge_len[h.piece as usize] - left })
+            } else {
+                (e, if side_idx == 1 { mid + d } else { mid - d })
+            }
         }
         None => {
             let p = net.node_ports[i];

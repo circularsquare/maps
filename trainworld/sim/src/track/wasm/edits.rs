@@ -807,23 +807,17 @@ impl TrackApi {
         };
         // (2 mm inside the checks' bounds, as a middle is kept to the mm)
         let (mut lo, mut hi) = (half + reach(0) + 1.002, way.len - half - reach(1) - 1.002);
-        let keys: Vec<u8> = net
-            .node_platforms(node)
-            .filter_map(|(_, p)| match p.at() {
-                Some(crate::track::net::PlatformAt::On { piece, key, .. }) if piece == e => Some(key),
-                _ => None,
-            })
-            .collect();
-        for m in net.anchors_on(e).filter(|&m| m != node) {
-            let Some((_, old)) = net.anchor_of(m) else { continue };
-            let at = moved.iter().find(|x| x.0 == m).map_or(old, |x| x.1);
-            let shares = net.node_platforms(m).any(|(_, p)| {
-                matches!(p.at(), Some(crate::track::net::PlatformAt::On { piece, key, .. }) if piece == e && keys.contains(&key))
-            });
-            if !shares {
+        let keys = net.anchor_keys(node, e);
+        for p in net.platforms_on(e, 0.0) {
+            if p.node == node || !p.keys.iter().any(|k| keys.contains(k)) {
                 continue;
             }
-            let gap = half + net.platform_len(m) as f64 / 2.0 + 0.002;
+            let at = if net.anchor_of(p.node).is_some_and(|(pe, _)| pe == e) {
+                moved.iter().find(|x| x.0 == p.node).map_or(p.mid, |x| x.1)
+            } else {
+                p.mid
+            };
+            let gap = half + net.platform_len(p.node) as f64 / 2.0 + 0.002;
             if at < mid {
                 lo = lo.max(at + gap);
             } else {

@@ -168,6 +168,10 @@ mod flyover_tests;
 #[path = "lanes_tests.rs"]
 mod lanes_tests;
 
+/// T-5772: planners read platforms across joints through the platform walk.
+#[path = "platform_cover_tests.rs"]
+mod platform_cover_tests;
+
 #[path = "related_tests.rs"]
 mod related_tests;
 
