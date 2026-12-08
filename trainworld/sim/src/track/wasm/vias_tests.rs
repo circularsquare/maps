@@ -799,3 +799,22 @@ fn t5660_return_via_drops_stale_kept_return() {
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_back[l as usize].as_ref(), Some(&b0), "undo restores original kept return");
 }
+
+/// T-5670: placing a waypoint on double track routes the full cycle and stores a joined return.
+#[test]
+fn a_waypoint_on_double_track_stores_a_joined_return() {
+    let crate::track::wasm::test_util::scenes::DoubleLine { mut a, line: l, main, .. } =
+        crate::track::wasm::test_util::scenes::double_line();
+    assert!(!a.line_broken(l), "premise: L not broken");
+    assert!(a.w.net.back_run(l).is_some(), "premise: back_run Some");
+    assert!(a.runs_join(l), "premise: runs_join");
+
+    let key = a.w.net.line_path(l).iter().copied().find(|&p| path_edge(p) == main).map(crate::track::net::path_key).expect("premise: run 0 uses main");
+    let slot = a.w.net.edge_recs[main as usize].slot_of(key).expect("premise: slot on main") as u32;
+    assert_eq!(a.add_line_via(l, main, slot, 0.25), 0, "{}", a.issues());
+    assert!(a.w.net.line_back[l as usize].is_some(), "line_back stored");
+    assert!(a.runs_join(l), "runs join");
+    assert_eq!(a.w.net.line_vias(l).len(), 1);
+    assert_eq!(a.w.net.line_vias(l)[0].run, 0);
+    assert!(!a.line_broken(l), "L not broken");
+}

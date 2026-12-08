@@ -1313,20 +1313,13 @@ impl TrackApi {
             }) else { continue };
             let path = cuts.iter().fold(d.path.clone(), |p, &(e, k)| net.uncut_path(&p, e, k));
             let fwd_changed = path != d.path;
-            let keep_back = d.back.as_ref().is_some_and(|b| {
-                !b.stops.iter().any(|s| st.binary_search(s).is_ok()) && (d.stops == net.line_stops(l) || net.exact_asymmetric(l))
-            });
             let mut back_changed = false;
-            if keep_back {
-                if let Some(b) = &mut d.back {
-                    let bpath = cuts.iter().fold(b.path.clone(), |p, &(e, k)| net.uncut_path(&p, e, k));
-                    if bpath != b.path {
-                        b.path = bpath;
-                        back_changed = true;
-                    }
+            if let Some(b) = &mut d.back {
+                let bpath = cuts.iter().fold(b.path.clone(), |p, &(e, k)| net.uncut_path(&p, e, k));
+                if bpath != b.path {
+                    b.path = bpath;
+                    back_changed = true;
                 }
-            } else if fwd_changed {
-                d.back = None;
             }
             if fwd_changed {
                 d.path = path;

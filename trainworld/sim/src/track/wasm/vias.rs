@@ -2,6 +2,7 @@
 //! on one that takes it out, and where the map draws them.
 
 use super::*;
+use crate::track::net::CycleInput;
 use crate::track::vias::{Via, MAX_HOP_VIAS};
 
 #[wasm_bindgen]
@@ -60,7 +61,7 @@ impl TrackApi {
                     let s = ((at.clamp(0.0, 1.0) * len * 10.0).round().min((len * 10.0).floor()) / 10.0) as f32;
                     let v = Via { piece: edge, key, s, hop: (0, 0), hop_idx: 0, run: 0 };
                     match via_slot(net, id, &d, v, after, prefer) {
-                        Some((vias, path, placed)) => Ok((d, vias, path, placed)),
+                        Some((vias, runs, placed)) => Ok((d, vias, runs, placed)),
                         None => {
                             let relaxed = via_slot_relaxed(net, id, &d, v, after, prefer).map(|(vias, placed)| {
                                 let mut cand = d;
@@ -74,11 +75,12 @@ impl TrackApi {
             }
         };
         match found {
-            Ok((mut d, vias, path, placed)) => {
+            Ok((mut d, vias, runs, placed)) => {
                 let via_xy = self.w.net.via_xy(&placed);
                 let prev_matches = self.count_matching_vias(id, replace, placed.key, via_xy);
                 let tb_before = self.placed_turnbacks.clone();
-                (d.vias, d.path, d.back) = (vias, path, None);
+                d.vias = vias;
+                d.back = CycleInput::apply_runs(&self.w.net, id, &mut d, runs);
                 let d_backup = d.clone();
                 let r = self.run_line_turnbacks(id, d);
                 if r == 0 {
@@ -160,9 +162,10 @@ impl TrackApi {
             return self.refuse(Issue::LinePath { line: id });
         }
         d.vias.remove(k as usize);
-        d.back = None;
-        if let Some(path) = self.w.net.route(&d.stops, d.rules(id)) {
-            d.path = path;
+        if let Some((_, runs)) = route_via_cand(&self.w.net, id, &d, false)
+            .filter(|(_, rs)| !rs[0].is_empty() && (closed(&d.stops) || (!rs[1].is_empty() && self.w.net.runs_gap(false, [&rs[0], &rs[1]]).is_none())))
+        {
+            d.back = CycleInput::apply_runs(&self.w.net, id, &mut d, runs);
         }
         self.run_line_turnbacks(id, d)
     }
@@ -238,12 +241,28 @@ fn run_hop_cands(run: u8, stops_r: &[u32], visit_stops: &[u32], after: Option<(u
     out
 }
 
-/// `d`'s waypoints with `v` put in, and the route through them: searches forward and return hops (or only `after` if
-/// pinned), scoring full out+back `order_cost` (including `back_run_with`) and verifying `v` is hit in its exact hop.
-/// For a two-way or paired track with no explicit `after`, tries forward hops first so symmetric corridors move both
-/// directions together, falling back to return hops if forward finds no route or adds reversals; for a 1-way unpaired
-/// track, always searches both runs. None where no route passes it.
-fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32, Option<(u32, u32)>)>, prefer: Option<(u8, u32)>) -> Option<(Vec<Via>, Vec<PathEntry>, Via)> {
+/// Route a waypoint candidate or drop as its cheapest cycle on existing track (`free_plats`: drop Auto platform picks,
+/// matching the crossover planner's Via input).
+pub(super) fn route_via_cand(net: &Network, id: u32, d: &LineData, free_plats: bool) -> Option<(CycleInput, [Vec<PathEntry>; 2])> {
+    let inp = CycleInput::filled(net, id, d)?;
+    let inp = if free_plats { inp.without_plats() } else { inp };
+    let mut cr = inp.runs();
+    let cy = net.route_cycle(&cr, None).or_else(|| {
+        if !cr.lap.no_partway {
+            return None;
+        }
+        cr.lap.no_partway = false;
+        net.route_cycle(&cr, None)
+    })?;
+    Some((inp, cy.runs))
+}
+
+/// `d`'s waypoints with `v` put in, and the cycle routed through them: searches forward and return hops (or only `after`
+/// if pinned), routing each candidate with `CycleInput`, scoring full out+back `order_cost` and verifying `v` is hit in
+/// its exact hop. For a two-way or paired track with no explicit `after`, tries forward hops first so symmetric corridors
+/// move both directions together, falling back to return hops if forward finds no route or adds reversals; for a 1-way
+/// unpaired track, always searches both runs. None where no cycle passes it.
+fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32, Option<(u32, u32)>)>, prefer: Option<(u8, u32)>) -> Option<(Vec<Via>, [Vec<PathEntry>; 2], Via)> {
     let target = net.via_target(v.hop_via());
     let one_way_loop = closed(&d.stops) && d.one_way;
     let had_back = !one_way_loop && (!closed(&d.stops) || !net.runs_once(id, &d.stops, &d.path));
@@ -257,8 +276,8 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
     };
     let base_revs = net.path_reversals(&d.path).len() + cur_back.as_ref().map_or(0, |(_, bp)| net.path_reversals(bp).len());
     let has_partner = net.via_has_partner(&v);
-    let mut best: Option<(bool, f64, usize, Vec<Via>, Vec<PathEntry>, Via)> = None;
-    let try_cands = |cands: Vec<(u8, u32, (u32, u32))>, best: &mut Option<(bool, f64, usize, Vec<Via>, Vec<PathEntry>, Via)>| {
+    let mut best: Option<(bool, f64, usize, Vec<Via>, [Vec<PathEntry>; 2], Via)> = None;
+    let try_cands = |cands: Vec<(u8, u32, (u32, u32))>, best: &mut Option<(bool, f64, usize, Vec<Via>, [Vec<PathEntry>; 2], Via)>| {
         for (run, hop_idx, hop) in cands {
             let held: Vec<usize> = d.vias.iter().enumerate().filter(|x| x.1.run == run && x.1.hop_idx == hop_idx).map(|x| x.0).collect();
             if held.len() >= MAX_HOP_VIAS {
@@ -274,37 +293,31 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
             for j in 0..=held.len() {
                 let pos = held.get(j).copied().unwrap_or_else(|| held.last().map_or(d.vias.len(), |&h| h + 1));
                 let placed = Via { hop, hop_idx, run, ..v };
-                let mut vias = d.vias.clone();
-                vias.insert(pos, placed);
-                let rules = StopRules { vias: &vias, ..d.rules(id) };
-                let Some(path) = net.route(&d.stops, rules) else { continue };
                 let is_loop = closed(&d.stops);
                 let once = is_loop && d.one_way;
-                let back = if once {
-                    if run == 1 {
-                        continue;
-                    }
-                    None
-                } else {
-                    match net.back_run_with(&d.stops, &path, rules, &d.picks) {
-                        Some(b) => Some(b),
-                        None if !is_loop || run == 1 || had_back => continue,
-                        None => None,
-                    }
-                };
-                let hit = if run == 0 {
-                    net.path_hits_vias_in_hop(&d.stops, &path, rules, hop_idx, &targets)
-                } else {
-                    back.as_ref().is_some_and(|(bs, bp)| net.path_hits_vias_in_hop(bs, bp, rules.for_run(1), hop_idx, &targets))
-                };
-                if !hit || net.check_route_mendable(id, &d.stops, &path, once, rules, &d.picks).is_err() {
+                if once && run == 1 {
                     continue;
                 }
-                let keeps_back = once || !is_loop || (back.is_some() && net.back_laps(&d.stops, &path, rules, &d.picks));
-                let c = order_cost(net, &path) + back.as_ref().map_or(0.0, |(_, bp)| order_cost(net, bp));
-                let revs = net.path_reversals(&path).len() + back.as_ref().map_or(0, |(_, bp)| net.path_reversals(bp).len());
+                let mut cand = d.clone();
+                cand.vias.insert(pos, placed);
+                let Some((inp, runs)) = route_via_cand(net, id, &cand, false) else { continue };
+                if runs[0].is_empty()
+                    || (!is_loop && (runs[1].is_empty() || net.runs_gap(false, [&runs[0], &runs[1]]).is_some()))
+                    || ((run == 1 || (is_loop && had_back)) && runs[1].is_empty())
+                {
+                    continue;
+                }
+                let rules = StopRules { vias: &cand.vias, plats: &[], ..d.rules(id) };
+                let r = run as usize;
+                let hit = net.path_hits_vias_in_hop(&inp.runs[r], &runs[r], if r == 0 { rules } else { rules.for_run(1) }, hop_idx, &targets);
+                if !hit {
+                    continue;
+                }
+                let keeps_back = once || !is_loop || !runs[1].is_empty();
+                let c = order_cost(net, &runs[0]) + if runs[1].is_empty() { 0.0 } else { order_cost(net, &runs[1]) };
+                let revs = net.path_reversals(&runs[0]).len() + net.path_reversals(&runs[1]).len();
                 if best.as_ref().map_or(true, |b| (keeps_back && !b.0) || (keeps_back == b.0 && c < b.1 - 0.001)) {
-                    *best = Some((keeps_back, c, revs, vias, path, placed));
+                    *best = Some((keeps_back, c, revs, cand.vias, runs, placed));
                 }
             }
         }

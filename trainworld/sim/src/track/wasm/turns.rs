@@ -362,7 +362,8 @@ impl TrackApi {
 
     /// The turns at each run end of rail line `l` on a piece of 2+ tracks: the track it arrives on and the nearest
     /// other track with a platform there. Empty for a circle loop; a balloon loop has its first stop (lap 0's last
-    /// entry), with no return run needed.
+    /// entry), with no return run needed. While the line's return is not written yet (a line being laid, before
+    /// `write_cycle_runs`, or a broken one), the start terminus is run 0's partner track.
     pub(super) fn line_turns(&self, l: u32) -> Vec<TurnNeed> {
         let net = &self.w.net;
         let path = net.line_path(l);

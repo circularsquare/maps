@@ -464,9 +464,7 @@ impl TrackWorld {
             }
             d.sync_views(net);
             if !crate::track::net::CycleInput::on_track(net, l, &mut d) {
-                let Ok(path) = net.route_hops_t(&d.stops, d.rules(l), net.stops_tram(&d.stops)) else { continue };
-                d.path = path;
-                d.back = None;
+                continue;
             }
             ops.push(Op::Line { id: l, data: Some(d) });
         }

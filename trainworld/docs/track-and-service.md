@@ -2282,8 +2282,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   **A partly built line** (T-3474, from CinnamonVII's PR 21; `Network::line_stretch`) runs the
   longest stretch of its plan whose consecutive stops are constructed, joined by constructed track,
   with a constructed way back (ties to more stops, then the earlier stretch): back on the built slice
-  of its stored return between the stretch's end stops, or with no stored slice (such as a loop with
-  one lap) on the stretch's built partner tracks, else routed through its return stops (`route_hops_t`,
+  of its stored return between the stretch's end stops, or, with no stored slice or one not yet built
+  (such as a loop with one lap), on the stretch's built partner tracks, else routed through its return stops (`route_hops_t`,
   kept only where every entry is built). Its trains turn back at
   that stretch's end stations as at any line end, and its service, capacity, demand, upkeep share and
   cars are that stretch's. An unbuilt station cuts the stretch there. A

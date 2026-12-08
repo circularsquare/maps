@@ -973,3 +973,16 @@ fn t5668_ring_without_partner_return_loaded_with_none_and_stale_lap1_drops() {
     assert!(e.load(&stale_bytes));
     assert!(!e.line_broken(l2) && e.w.net.line_back[l2 as usize].is_none() && e.w.svc.lines[l2 as usize].one_way, "stale lap 1 dropped to None, runs once");
 }
+
+/// T-5670: removing a stop station uncuts both run 0 and the writer's stored return instead of dropping `line_back`.
+#[test]
+fn removing_a_stop_station_keeps_the_writers_return_uncut() {
+    let crate::track::wasm::test_util::scenes::DoubleLine { mut a, west, mid, east, line: l, .. } =
+        crate::track::wasm::test_util::scenes::double_line();
+    assert!(a.w.net.cut_at(mid).is_some(), "premise: removing Mid leaves a cut to uncut");
+
+    assert_eq!(a.remove_station(mid), 0, "{}", a.issue_text());
+    assert_eq!(a.w.net.line_stops(l), &[west, east]);
+    let back = a.w.net.line_back[l as usize].as_ref().expect("line_back stored");
+    assert!(a.w.net.runs_gap(false, [a.w.net.line_path(l), &back.path]).is_none(), "runs join");
+}

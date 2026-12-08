@@ -2,8 +2,8 @@
 //! Unrelated valid lines stay frozen; only edited, broken/mended, or bridged (a drawn crossover, track laid again under them) lines are re-derived.
 
 use super::*;
-use crate::track::net::{path_key, with_part, CycleInput, StopRules};
-use crate::track::runs::{any_pinned, autofill_with_path, seed_empty_lap1, settle_auto, split_stale, Runs};
+use crate::track::net::{path_key, with_part, CycleInput};
+use crate::track::runs::{autofill_with_path, seed_empty_lap1, settle_auto, split_stale, Runs};
 
 /// Wire discriminant shared with `app/src/game/impact.ts`.
 #[repr(u8)]
@@ -175,34 +175,6 @@ fn corridor_slots(net: &Network, e: u32, slot: usize) -> Vec<(u32, u8)> {
     out
 }
 
-/// Stop-to-stop fallback for `Why::Broken` when no closed physical cycle exists (e.g. `auto_crossovers = false`); None,
-/// so the stored data stays, where the line would not run on what it finds either.
-fn fallback_route(net: &Network, l: u32, d: &LineData) -> Option<(Vec<PathEntry>, Option<RoutedBack>)> {
-    let (closed, tram, pinned) = (super::net::stops_closed(&d.stops), net.stops_tram(&d.stops), any_pinned(&d.runs));
-    if !net.pinned_open(l) {
-        return None;
-    }
-    let try_rules = |rules: StopRules| -> Option<(Vec<PathEntry>, Option<RoutedBack>)> {
-        let fwd_ok = !d.path.is_empty() && d.path.iter().all(|&p| net.edge_ok(path_edge(p)) && net.dir_ok(p))
-            && net.check_route_with(l, &d.stops, &d.path, closed || net.set_once(l, &d.stops, &d.path), None, net.line_rules(l), net.line_picks(l)).is_ok();
-        let path = if fwd_ok { d.path.clone() } else if pinned && !d.runs[0].is_empty() {
-            net.route_exact_hops(&d.runs[0], rules, tram, super::net::Arrived::None).ok()?
-        } else { net.route_hops_t(&d.stops, rules, tram).ok()? };
-        if path.is_empty() || net.check_route_with(l, &d.stops, &path, closed || net.set_once(l, &d.stops, &path), None, net.line_rules(l), net.line_picks(l)).is_err() { return None; }
-        let back = if net.set_once(l, &d.stops, &path) { None } else if pinned && !d.runs[1].is_empty() {
-            net.route_exact_hops(&d.runs[1], rules.for_run(1), tram, super::net::Arrived::None).ok()
-                .map(|path| RoutedBack { stops: d.runs[1].iter().map(|s| s.node).collect(), path })
-        } else {
-            net.back_run_with(&d.stops, &path, rules, &d.picks)
-                .filter(|_| !closed || net.back_laps(&d.stops, &path, rules, &d.picks))
-                .map(|(stops, path)| RoutedBack { stops, path })
-        };
-        let runs_once = net.runs_once_with(l, &d.stops, &path, back.is_some());
-        net.check_route_with(l, &d.stops, &path, runs_once, back.as_ref(), rules, &d.picks).is_ok().then_some((path, back))
-    };
-    try_rules(d.rules(l)).or_else(|| (!pinned).then(|| try_rules(StopRules { plats: &[], ..d.rules(l) })).flatten())
-}
-
 impl TrackWorld {
     /// T-5417 §1: collect candidate pool `P` and affected set `A` after pass 3.
     pub(super) fn affected_lines(&self, info: &OpInfo, t: &super::net::Touch, der: &super::net::Derived, was: &Frozen, manual_xo: bool, allow_mend: bool) -> (Vec<(u32, Why)>, Vec<u32>) {
@@ -302,19 +274,15 @@ impl TrackWorld {
                 if why == Why::Kept && bp != old_back { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }
                 if !reroute { continue; }
             }
-            let runs = if let Some(cy) = CycleInput::filled(net, l, &d).and_then(|oc| {
+            let Some(cy) = CycleInput::filled(net, l, &d).and_then(|oc| {
                 let cr = oc.runs();
                 let cy = net.route_cycle(&cr, None)?;
                 let old_s = || was.cycle_s.iter().find(|x| x.0 == l).map(|x| x.1).or_else(|| net.cycle_cost(&cr, &[d.path.clone(), old_back.clone()]));
                 if why == Why::Bridged && !old_s().is_some_and(|old_s| cy.cost_s + 1.0 <= old_s) { return None; }
                 if why == Why::RingLap1 && cy.runs[1].is_empty() { return None; }
                 Some(cy)
-            }) {
-                cy.runs
-            } else if why == Why::Broken {
-                let Some((r0, b)) = fallback_route(net, l, &d) else { continue };
-                [r0, b.map_or_else(Vec::new, |b| b.path)]
-            } else { continue };
+            }) else { continue };
+            let runs = cy.runs;
             let path_changed = runs[0] != d.path || runs[1] != old_back;
             if !d.exact && (d.runs[0].is_empty() || d.stops.iter().any(|&st| split_stale(net, &d.runs, st))) {
                 d.runs = autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(&runs[0]));

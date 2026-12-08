@@ -2400,22 +2400,14 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
                     }
                 }
             }
-            // T-5049: drop any stale platform pick at the waypoint hop's destination so arriving on the waypoint's track succeeds.
-            d.plats.retain(|&(st, _, _)| st != relocated.hop.1);
-            let rules = d.rules(*id);
-            let path = net.route(&d.stops, rules)?;
-            let target = net.via_target(relocated.hop_via());
-            let hit = if relocated.run == 0 {
-                net.path_hits_via_in_hop(&d.stops, &path, rules, relocated.hop_idx, target)
-            } else {
-                net.back_run_with(&d.stops, &path, rules, &d.picks)
-                    .is_some_and(|(bs, bp)| net.path_hits_via_in_hop(&bs, &bp, rules.for_run(1), relocated.hop_idx, target))
-            };
-            if !hit {
+            let (inp, runs) = super::vias::route_via_cand(net, *id, &d, true)?;
+            let r = relocated.run as usize;
+            let rules = StopRules { plats: &[], ..d.rules(*id) };
+            let rules = if r == 0 { rules } else { rules.for_run(1) };
+            if runs[r].is_empty() || !net.path_hits_via_in_hop(&inp.runs[r], &runs[r], rules, relocated.hop_idx, net.via_target(relocated.hop_via())) {
                 return None;
             }
-            d.path = path;
-            d.back = None;
+            d.back = CycleInput::apply_runs(net, *id, &mut d, runs);
             Some((*id, d))
         }
         PendingLineEdit::Detour { id, data, via_xys } => {

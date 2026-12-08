@@ -348,16 +348,6 @@ impl Network {
         self.path_nodes(a).1 == self.path_nodes(b).0 && self.arrive_side(a).is_some() && (self.move_ok(a, b) || self.turn_ok(a, b) || self.stub_move_ok(a, b))
     }
 
-    /// `check_route_with` for a route not yet laid (a share, a via or platform candidate), where runs that
-    /// only fail to join into a cycle pass: the turnback pass (`run_line_turnbacks`) closes it, and the line's own
-    /// strict check stays the guard. A return run that exists is the only way past the earlier `NoWayBack`.
-    pub fn check_route_mendable(&self, l: u32, stops: &[u32], path: &[PathEntry], once: bool, rules: StopRules, picks: &[(u32, u32)]) -> Result<(), Issue> {
-        match self.check_route_with(l, stops, path, once, None, rules, picks) {
-            Err(Issue::NoWayBack { .. }) if !once && self.back_run_with(stops, path, rules, picks).is_some() => Ok(()),
-            r => r.map(|_| ()),
-        }
-    }
-
     /// Check one run (forward or stored return): stops are stations with no adjacent duplicate, path entries are live
     /// non-busway tracks open to the line (`tram`: line has a tram stop), consecutive entries step on, ends match, and
     /// stops match the path under `rules`.
