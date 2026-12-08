@@ -128,7 +128,8 @@ const builtPick = (edges: number[], stations: number[], nodes: { nodes?: BpPicke
 /** One kind only (Anita, T-829): any blueprint in it keeps only the blueprint, else constructed; in the Select
  * tool's Built track only mode always constructed (T-4330). Every pick of the tool and of plain selecting passes here. */
 export function onlyOneKind(p: BpPicked): BpPicked {
-  const w = world.peek();
+  // (the map the tools pick on, which holds an edit answered at its click before `world` does)
+  const w = clickWorld();
   if (!w) return p;
   const edgeById = new Map(w.edges.map((e) => [e.id, e]));
   const stByNum = stationsByNum(w);
@@ -653,7 +654,7 @@ export async function removePieces(edges: number[], stations: number[], built: b
     ask.value = null;
     // (a piece a part was taken out of stays, as the track either side, and leaves the pick all the same)
     const back = leaveAtConfirm(edges, stations);
-    const a = await edit({ op: "removePieces", ...opParts, stations });
+    const a = await edit({ op: "removePieces", ...opParts, stations }, false, false, "click");
     if (a.ok) say(t("remove.done", { what }));
     else {
       back();
@@ -708,7 +709,7 @@ export async function removeTracks(tracks: readonly OneTrack[], built: boolean, 
   const what = t("blueprintPick.trackOf", { length: (isBigDelete(lengthM) ? bigDistance : distance)(lengthM), built });
   const go = async () => {
     ask.value = null;
-    const a = await edit({ op: "deleteTracks", edges: opEdges, slots: opSlots, ...(opParts.length ? { parts: opParts } : {}), ...(at !== undefined ? { at } : {}) });
+    const a = await edit({ op: "deleteTracks", edges: opEdges, slots: opSlots, ...(opParts.length ? { parts: opParts } : {}), ...(at !== undefined ? { at } : {}) }, false, false, "click");
     if (a.ok) {
       say(t("remove.done", { what }));
       if (repick) {

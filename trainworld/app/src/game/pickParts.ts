@@ -8,9 +8,9 @@
 import { queryClock } from "../workers/clockClient";
 import { lngLatToPack } from "./coords";
 import { toLngLat } from "../map/geo";
+import { WHOLE_PIECE } from "../workers/protocolEdits";
 
-/** In an edit's `parts`, the whole piece (the track model's `WHOLE`). */
-export const WHOLE_PIECE = 0xffffffff;
+export { WHOLE_PIECE };
 
 /** Parts `from` to `to` of picked piece `edge`, which has `n` stations on it (so parts 0 to n) and is `len` m long; the
  * picked stretch runs `s0` to `s1` m from its end a (station middles, or the piece's ends); `at` the world points of

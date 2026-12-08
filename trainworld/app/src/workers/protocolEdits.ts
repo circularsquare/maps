@@ -48,6 +48,9 @@ export type RoadStationAt = { kind: "brt"; x: number; y: number; heading: number
 /** The most tracks side by side one piece, station or tool covers (the sim's `MAX_TRACKS`). */
 export const MAX_TRACKS = 16;
 
+/** In an edit's `parts`, the whole piece (the track model's `WHOLE`); any other value names a part of it (T-4608). */
+export const WHOLE_PIECE = 0xffffffff;
+
 /** T-5172 (Slice 4): exact track identity picked under the pointer at a route end (`TrackApi::set_route_pick`):
  * the piece, its track slot from the left looking a to b, chainage in ground metres from the piece's end a, and
  * optional second slot `slot2` when a multi-track pick hovers the gap between two neighbouring rails. */

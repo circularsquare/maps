@@ -383,8 +383,10 @@ export function pendingWord(seq: number, word: EditWord, order: number, noNet = 
 function wordShow(w: EditWord): Show {
   const s: Show = {};
   if (w.lines?.length) s.lines = new Map(w.lines.map((l) => [l.line, l.edges]));
-  if (w.hideEdges?.length) s.hideEdges = w.hideEdges;
-  if (w.edges?.length) s.edges = new Map(w.edges.map(({ edge, ...look }) => [edge, look]));
+  // (a word's pieces, an empty list too, replace the guess's: T-5442, a piece the guess hid that the edit kept is drawn,
+  // and a look the edit did not give is not)
+  if (w.hideEdges) s.hideEdges = w.hideEdges;
+  if (w.edges) s.edges = new Map(w.edges.map(({ edge, ...look }) => [edge, look]));
   if (w.hideStations?.length) s.hideStations = w.hideStations;
   if (w.stations?.length) s.stations = w.stations;
   if (w.pieces?.length) s.track = [strokesFromPieces(w.pieces)];

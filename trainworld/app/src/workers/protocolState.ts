@@ -674,6 +674,10 @@ export interface EdgeLook {
   /** the edge's end nodes, a and b, with `oneWay` (its chevrons are laid in runs of joined pieces) */
   ends?: [number, number];
 }
+/** T-5442: the `tracks` look for a piece going from `was` tracks to `now`, or none: a look draws a piece's strokes single
+ * or double (map/lineAhead.ts `withLook`), and a piece of 3 or more is drawn as one stroke per track, so only a change
+ * between one track and more can be drawn ahead */
+export const tracksLook = (was: number, now: number): number | undefined => ((was >= 2) !== (now >= 2) ? now : undefined);
 /** T-4148: a new piece of track the edit made, drawn as blueprint until the network holds it: the edge's points in local
  * units (x, y, z each) */
 export interface NewPiece { edge: number; pts: Float32Array; tracks: number; kind: number }

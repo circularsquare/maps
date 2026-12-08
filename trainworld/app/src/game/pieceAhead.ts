@@ -8,6 +8,7 @@ import type { NetworkBuffers, Strokes } from "../map/networkTypes";
 import { drawnEdgesOf, type RawStations } from "../map/lineAhead";
 import { PLATFORM_POINTS } from "../map/stationGeometry";
 import type { EdgeLook, EditOp } from "../workers/protocol";
+import { tracksLook } from "../workers/protocolState";
 import { ahead, shown, type Show } from "./pending";
 import { blueprintTotalNow, lineQuoteNow } from "./quotes";
 import { LIMIT_MIN } from "./pieceLimit";
@@ -117,7 +118,7 @@ export function pieceGuess(op: EditOp): Show | null {
     }
     case "edgesTracks": {
       const b = byId(), edges = new Map<number, { tracks: number }>();
-      for (const id of wholeOf(op)) { const e = b.get(id); if (e && !e.built) edges.set(id, { tracks: op.tracks }); }
+      for (const id of wholeOf(op)) { const e = b.get(id), tracks = e && tracksLook(e.tracks, op.tracks); if (e && !e.built && tracks !== undefined) edges.set(id, { tracks }); }
       return edges.size ? { edges } : null;
     }
     case "removePieces": {
