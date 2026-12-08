@@ -22,9 +22,9 @@ prints the number granted as its last line (the waiting line goes to stderr), so
                    nothing.  Always check the exit code.
     --timeout 0    do not wait: grant or fail at once.
 
-A claim never waits on itself: the claim being replaced (same name) counts as free.  A process
-that holds a claim and starts a child that claims again must give the child no claim of its own
-(checks/cores.mjs honours TW_CORES), or the child waits for the parent's cores until its timeout.
+A claim never waits on itself: the claim being replaced (same name) counts as free.  A claim whose
+process (--pid, else this one) descends from a process holding a claim is inside that claim: it is
+granted that claim's count at once and adds nothing to the ledger, so its release finds nothing.
 
 A claim that has to wait is listed in cores-waiting.json beside the ledger (name, cores, the waiting
 process's pid) until it is granted or gives up, so a filler of spare cores (trainworld/tools/rebuildq.py)
@@ -66,17 +66,24 @@ DEFAULT_CAP = 10
 NO_PID_HOURS = 6
 
 
+def open_process(pid):
+    """(kernel32, a handle on the process or None).  Windows only."""
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.OpenProcess.restype = wintypes.HANDLE
+    k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    return k32, k32.OpenProcess(0x1000, False, pid)     # PROCESS_QUERY_LIMITED_INFORMATION
+
+
 def alive(pid):
     """True if a process with this id is running."""
     if sys.platform == "win32":
         import ctypes
         from ctypes import wintypes
-        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        k32.OpenProcess.restype = wintypes.HANDLE
-        k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k32, h = open_process(pid)
         k32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
-        k32.CloseHandle.argtypes = [wintypes.HANDLE]
-        h = k32.OpenProcess(0x1000, False, pid)         # PROCESS_QUERY_LIMITED_INFORMATION
         if not h:
             # Access denied means the process exists but is not ours; anything else, it is gone.
             return ctypes.get_last_error() == 5
@@ -94,6 +101,48 @@ def alive(pid):
     except PermissionError:
         return True
     return True
+
+
+def lineage(pid):
+    """(parent's pid, start time) of a process, or None when it cannot be read."""
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+        k32, h = open_process(pid)
+        if not h:
+            return None
+        try:
+            ntdll = ctypes.WinDLL("ntdll")
+            ntdll.NtQueryInformationProcess.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p,
+                                                        wintypes.ULONG, ctypes.c_void_p]
+            k32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.c_void_p] * 4
+            info = (ctypes.c_size_t * 6)()              # PROCESS_BASIC_INFORMATION; the last is the parent
+            times = (ctypes.c_ulonglong * 4)()          # created, exited, kernel, user
+            if ntdll.NtQueryInformationProcess(h, 0, info, ctypes.sizeof(info), None):
+                return None
+            if not k32.GetProcessTimes(h, *(ctypes.byref(times, 8 * i) for i in range(4))):
+                return None
+            return info[5], times[0]
+        finally:
+            k32.CloseHandle(h)
+    try:
+        # The name before ")" may hold spaces, so fields are counted from after it.
+        fields = pathlib.Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+    except OSError:
+        return None
+    return int(fields[1]), int(fields[19])
+
+
+def ancestors(pid):
+    """The pids of the process's parent, that one's parent, and so on."""
+    child = lineage(pid)
+    while child:
+        parent = lineage(child[0])
+        # Windows reuses pids: a "parent" that started after its child is a stranger, and following it can loop.
+        if not parent or parent[1] > child[1]:
+            return
+        yield child[0]
+        child = parent
 
 
 class Locked:
@@ -199,6 +248,15 @@ def claimed(claims):
     return sum(int(c.get("cores", 0)) for c in claims)
 
 
+def enclosing(claims, pid):
+    """The claims of the nearest ancestor of pid that holds any."""
+    for up in ancestors(pid):
+        held = [c for c in claims if c.get("pid") == up]
+        if held:
+            return held
+    return []
+
+
 def age(c):
     s = max(0, int(time.time() - c.get("t", time.time())))
     return f"{s // 3600}h{s % 3600 // 60:02d}m" if s >= 3600 else f"{s // 60}m{s % 60:02d}s"
@@ -239,6 +297,10 @@ def cmd_list():
 
 def cmd_claim(n, name, pid, note, low, timeout):
     def change(cap, claims):
+        outer = enclosing(claims, pid or os.getpid())
+        if outer:
+            print(f"inside the claim of {', '.join(c['name'] for c in outer)}: no claim of its own")
+            return claimed(outer), None
         want = min(n, cap)          # asking for more than the cap could never be granted
         need = min(low, want)
         others = [c for c in claims if c["name"] != name]     # a claim never waits on its own
