@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5843 [P1] {L:track-drawing} Branch ring at a node agrees with the nearby piece (2026-12-08): closed without code: Merged into T-5856 (T-5837's snap-reach landing, same trackSnap.ts functions).
 - T-5847 [P1] {L:world-rebuild} Joint solve report adds a commute distance histogram (2026-12-08): closed without code: Superseded by T-5849: her 12-08 retarget of T-5548 to all trips by distance, not commutes only (maps-a4 asked for both).
 - T-5845 [P1] {L:checks} Worker briefs collect everything filed under the task id (2026-12-08): landed f9391a530 (brief.py collects by task id); its left item, the done command workers can't run, was run by the orchestrator (artifacts/trainworld/review/t5845-done-command-2026-12-08/). Closed with tasks.py close, which skips the not-done guard (close audit 12-08 evening). Rest: T-5850.
 - T-5816 [P2] {L:edit-speed} Draw a removed piece early when the removal splits it (2026-12-08): plan_removal lists stretches losing track; worker and page draw them before the network; review fixes in; 93 ms on NYC by game run; edit_bench pending T-5846. Rest: T-5846.

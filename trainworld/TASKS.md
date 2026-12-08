@@ -75,7 +75,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5810 [P2] {L:world-tooling} No upper population limit for whole-unit rows
   - Context: pop_vs_fua fails a pack holding over 1.5x its 2015 urban area. Rows built from whole admin units do so by design (DECISIONS 2026-10-19), so 134 rows carry the same one-off relax; Angeles parked at 1.502 on 12-08.
   - Goal: Whole-unit rows have no upper limit on this check (the lower one stays), the 134 copied relaxes go, and no row parks on it again.
-- T-5812 [P2] {L:world-tooling} Browser gate tells a page flake from a data fault (taking, 2026-12-08, agent t5812)
+- T-5812 [P2] {L:world-tooling} Browser gate tells a page flake from a data fault
   - Context: The gate browser check parked Yekaterinburg on one refused resource load (12-08) and 13 rows when its Vite died (12-07); neither was a data fault, and each costs a re-run and a join of hours. Diagnosis: artifacts/trainworld/review/yek-browser-park-2026-12-08.md.
   - Goal: A network error retries the city once in a fresh page and names its URL; a dead gate server says so instead of failing rows.
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
@@ -558,12 +558,21 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} {after:her OK on the design} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5837 [P1] {L:track-drawing} Remaining page offset copies read the sim's rails
-  - Context: Offsets sweep 12-08 (artifacts/trainworld/review/offsets-sweep-2026-12-08.md section 3, items 1-7): built track and slotLines fall back to constant offsets, built station faces and spans, oneTrack placeTracks, movePlan and lineAhead centre-line fallbacks, pre-network previews. Her 12-08 decision: no offsets on the page.
-  - Goal: No app code works out a track position from a centre line plus its own offset.
-- T-5843 [P1] {L:track-drawing} Branch ring at a node agrees with the nearby piece
-  - Context: Neon review of T-5836 (artifacts/trainworld/gemini/t5836-review2-2026-12-08.md finding 2): at a plain double node between about zoom 14 and 15.6 pickNodeTrack picks a track while the piece beside it treats the one-stroke double as one; wideByNode still snaps the empty middle between widely parted tracks right at a node.
-  - Goal: Pointing between parted tracks snaps to nothing at a node too, and a one-stroke double picks no track there either.
+- T-5837 [P1] {L:track-drawing} Built track keeps one copy of each sim rail
+  - Context: Landing a of notes/T-5837-plan.md. EdgeRails carries the sim's slot order; DrawnEdge holds rails in slot order; the worker's edit patch carries the rails of changed pieces so clickMap.ts swaps them in; the parallelTracks fallback, offsetLaneLine and slotOrder over offsets go. One NYC perf_bench for memory. Opus, about 100 minutes.
+  - Goal: Built and just-edited track is drawn and picked on the sim's own rails
+- T-5856 [P1] {L:track-drawing} {after:T-5837 and T-5846} Snap reach and node picks read the drawn rails
+  - Context: Landing b of notes/T-5837-plan.md plus T-5843. snapIndex.ts lays each piece's drawn rails; reach is edgePx plus laneOffPx; the node pad comes from drawn rail ends; outerTracks and spreadMost go. In the same trackSnap.ts: pickNodeTrack and wideByNode at a plain double node (Neon finding 2, t5836-review2). One NYC edit_bench. Sonnet, about 75 minutes.
+  - Goal: The track tool finds eased leads and snaps to nothing between parted tracks at a node
+- T-5857 [P1] {L:track-drawing} {after:T-5837 and T-5827} Station faces and spans use the sim's per-track offsets
+  - Context: Landing c of notes/T-5837-plan.md. Platform-way rows gain a slot column (PLAT_STRIDE 4 to 5); platformLines keeps off_at_s as ClockNode.slotOffs; every stationSpans caller passes it; pickSpans uses the pick rows' off; slotOffsets, platformPush, anchorAt and isWideNarrowEdge go. Shares files with T-5827. Opus, flagged, about 110 minutes.
+  - Goal: Station boxes on eased track have their faces on the tracks as drawn
+- T-5858 [P1] {L:track-drawing} {after:T-5854 and T-5837} Track order and previews read rails from the sim
+  - Context: Landing d of notes/T-5837-plan.md. placeTracks measures from each rail's nearest point; edge-edit, free-station and local-ghost previews get rails from a trial as preview_route_pieces does; pending.ts and aheadShow.ts read landing a's patch rails. Step 1 checks each preview has a trial network; one without becomes its own task. Opus, about 90 minutes.
+  - Goal: Previews of three or more tracks follow the eases they will be built with
+- T-5859 [P1] {L:track-drawing} {after:T-5858} Move plan drawn from the sim, last offset code deleted
+  - Context: Landing e of notes/T-5837-plan.md. move_plan_rows gains each planned piece's rails and each anchor's platform way from a trial with the plan applied; movePlan.ts draws from them; then shifted, parallelTracks and addPiece's offset branch go, so the typecheck enforces the rule. Opus, about 90 minutes.
+  - Goal: No app code works out a track position from a centre line plus its own offset
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -618,9 +627,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5475 [P1] {L:track-simplify} {after:T-5484} Make edit previews dry runs of the edit (Stage 7)
   - Context: Post-T-5414 refresh in notes/T-5475.md: caught cycle_on_track trial_check + clear_redo redo-stack hazard; zero deletes.mjs collisions; crosses.rs shrinks ~35-45L.
   - Goal: Make edit previews sim dry runs, measure click-to-word latency, reuse dry-run output for draw-ahead, and delete redundant TS editGuess.ts guessers.
-- T-5481 [P1] {L:track-simplify} {after:T-5484 and T-5532} Unify PlatformAt Slot and On into one station model
-  - Context: Your 12-07 call: into 0.5, after the stop-list work. Every platform names its own track; the slot counting, the edit-time mirror and the station-turning load step are deleted. Covers T-5706 (old clips skip the station turn). Fable priced 10-11 landings (650-1,100 minutes); a design round first cuts it to the fewest, with no old-save conversion layers.
-  - Goal: One way to save a platform (its track), and no code that turns or mirrors a station.
+- T-5481 [P1] {L:track-simplify} {after:T-5484 and T-5532} Station place typed, home piece lookup, end stations carried
+  - Context: Landing 1 of notes/T-5481-design.md. mid becomes Where (about 56 sites); home_of(n); validate accepts an end On; split, join, anchor_follow_ops and DeleteEdge carry an end station with T-5532's helper, and the delete hand-over writes each line as turned_ops does. Nothing writes an End yet. Opus, about 90 minutes; if the type change fills the run, it lands alone.
+  - Goal: Stations on a joint or track end can be stored on one home piece
 - T-5484 [P1] {L:track-simplify} {after:T-5680} One closed stop list and delete perdir sync_views (Stage 4)
   - Context: Split into stages T-5672..T-5680 (nine landings, one run each). Closes when T-5680 lands. Plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md.
   - Goal: Delete views stops/picks/plats, sync_views, smart_picks, way_stops, tidy_picks, and old autofill_with_path; net <= -700 non-test Rust lines.
@@ -676,16 +685,31 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
-- T-5833 [P1] {L:track-rework} Line drawn with gaps over blueprint track
-  - Context: Repeat (notes/repeats.md 'Drawn line routes have gaps'; T-5349). Her 8800 check 12-08: the brown line was drawn with gaps at its westmost stop and about 4 places while its track was still blueprint; after Construct it drew whole (pads 20261208-150332-99df.png, 20261208-150439-615a.png). Diagnosis: artifacts/trainworld/review/t5348-t5833-diagnosis-2026-12-08.md.
-  - Goal: A line's drawn route is one unbroken path over blueprint track too.
+- T-5833 [P1] {L:track-rework} Both directions of each line sent as one spine
+  - Context: Landing L1a of notes/T-5833-plan.md. line_polylines sends both spines in full, each row with its start and end node; one reversal helper for both route_search.rs sites; I5 joins spine rows by node; LINE_STRIDE and lineEntryRows change in the same landing. The map is unchanged. Opus, about 70-90 minutes.
+  - Goal: The sim sends every line's two directions as unbroken spines, joined by node
 - T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
   - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it (the Delete tool leaves stop editing, which builds it). Plan after T-5486's proposer split. notes/T-5834.md
   - Goal: While editing stops, a player can click a proposed auto crossover to drop it, and it stays dropped.
 - T-5835 [P2] {L:track-rework} Auto flyovers with 5% ramps that retry after late refusals
   - Context: Her 12-08 ~16:20: allow 5% ramps (200 m forced today; use the track tool's grade rule). ~16:22: investigate the three refusals after the search picks its fastest shape, each dropping the flyover with no retry: far-junction split fails, far junction at another level, the edit fails its checks. artifacts/trainworld/review/t5835-4deg-refusal-2026-12-08.md; plan notes/T-5835-plan.md.
   - Goal: Auto flyovers take the fastest shape that actually fits, trying the next spot or speed before giving up, with ramps up to 5%.
-- T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
+- T-5852 [P1] {L:track-rework} {after:T-5833} Branch and pair rows join the line spines
+  - Context: Landing L1b of notes/T-5833-plan.md. Turnback legs, stub turns, balloons, terminal platform rows and alt ends become branches ending on a spine node or track end; pair and hidden rows; the stride reaches its final width. strokeWidth.test.ts must prove a pair stroke covers its rail, else stop and ask her. Opus, about 70-90 minutes.
+  - Goal: Everything a line's trains do off its spine is sent as rows that join it
+- T-5853 [P1] {L:track-rework} {after:T-5852 and T-5846} Worker keeps each line's rows from one changed set
+  - Context: Landing L2 of notes/T-5833-plan.md. take_changed_lines replaces dirty_lines, take_moved_lines and the railReach lines; line_stamp also hashes the vertices of the line's pieces; clockMain.ts keeps a per-line lineRails cache; dev I5 compares it with a fresh read. Nothing new is drawn. One NYC edit_bench. Sonnet, about 60-75 minutes.
+  - Goal: An edit re-reads only the lines it touched, and a stale cache fails loudly
+- T-5854 [P1] {L:track-rework} {after:T-5853} Map draws line strokes straight from the sim's rows
+  - Context: Landing L3 of notes/T-5833-plan.md, the one that fixes her screenshot. networkLines.ts strokes lineRails rows as sent; firstStroke, cuts, backStroke and rowOffsets read the rows; the TypeScript row matching, cover spans, terminal guess and extra strokes go. Look sheet on Tallinn and NYC, I5 at zero, one edit_bench and one perf_bench. Opus, about 100-120 minutes.
+  - Goal: A line's drawn route is one unbroken path over blueprint track too
+- T-5855 [P1] {L:track-rework} {after:T-5854} Last line row readers and run row cleanup
+  - Context: Landing L4 of notes/T-5833-plan.md. networkMarks.ts pathTrack and pathLen and TrackInspector.tsx runsOnTrack read the rows; the faded and extra blocks leave line_run_rows, runRows.ts and their tests; line_run_rows stays the owner of which tracks a run takes; R37's Code column updated. Sonnet, about 50-60 minutes.
+  - Goal: One copy of where a line is drawn, about -450 lines over the five landings
+- T-5863 [P1] {L:track-rework} {after:T-5680} Before beta, orphaned track tests, rule check, moot reports
+  - Context: Fable review 12-08 (artifacts/trainworld/review/track-rework-review-fable-2026-12-08.md section 4): switch back on the 14 track tests T-5599 turned off; turn on the track-rules check, renumber it under its 40-rule cap; recheck the six reports closed 12-07 as moot after the rework; add the boblovespi NYC save to the standing real-save test.
+  - Goal: Nothing the rework was meant to fix is left untested or unchecked when beta starts.
+- T-5532 [P1] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
 - T-5537 [P1] {L:track-simplify} {after:T-5484} Move stop insertion and markers onto one router
@@ -695,6 +719,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5815 [P2] {L:track-simplify} One source for the held capacity row layout
   - Context: line_held's row layout is written out by hand in service.rs (three functions), LineInspector.tsx, capLoad.ts, capLoad.test.ts, checks/t2935-held-count.mjs and the Rust tests; T-5808 widened it and the check silently read the wrong field (review artifacts/trainworld/claude-reviews/t5808.md finding 2).
   - Goal: The row size and offsets come from one place, so widening the row can't leave a reader on the old layout.
+- T-5860 [P1] {L:track-simplify} {after:T-5481} Edit tools and readers find a station's home piece
+  - Context: Landing 2 of notes/T-5481-design.md. Tool branches widen from anchor_of to home_of (onetrack, oneway, passing, platpic); place_slot, station_tracks, station_base_built, wants_loop and through_station read home_of; slots_moved stops renaming On keys; the four holds-slots guards test for Slot; train tracks match home tracks through stored links. Opus, about 80 minutes.
+  - Goal: Every reader and edit tool works for a station stored on its home piece
+- T-5861 [P1] {L:track-simplify} {after:T-5860} Switch every station on track to its home piece
+  - Context: Landing 3 of notes/T-5481-design.md, one unit. The derive_node heading line; turned_round and turned_ops go; station_ops places End platforms; old slot numbers go in T-5677's load-only table and one function converts them after the first derive, for load and paste; save writes ends with a marker. Closes T-5706, deletes T-5655's step. Opus, flagged, about 100 minutes.
+  - Goal: No edit or load changes which track a platform is on or which way its trains arrive
+- T-5862 [P1] {L:track-simplify} {after:T-5861} Delete slot stations and the station turning code
+  - Context: Landing 4 of notes/T-5481-design.md, pure deletion. Slot, Turned, turn_old_axes, axis_relay_ops, axis_slots, axis_swap, shift_slot_stations, the by-slot and by-axis branches of the five edit tools, and the save writer's slot form. Check whether StationData::one can read its way from the platforms, else leave it to T-5656. Sonnet, about 60 minutes.
+  - Goal: One way to save a platform, its track, and no code that turns or mirrors a station
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -739,6 +772,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5850 [P2] {L:checks} Resume notes collect earlier findings by task id
   - Context: Left from T-5845 (its notes' Not done section; close audit 12-08 evening): a resumed worker gets only the orchestrator's typed note; claude_agent.py and gemini_agent.py resume could add the same by-id collection brief.py now does.
   - Goal: A resumed worker sees reviews and diagnoses filed since its last run without retyped paths.
+- T-5851 [P1] {L:checks} Neon close check on every landing before archiving
+  - Context: Her yes 12-08 17:14 via the questions tab, after the evening close audit found 3 of 13 not as claimed: agent-tree.mjs finish runs one short read-only Neon check per --task (goal, newest report, notes, diff) answering done or not done: <item>; the archive line carries the answer; not done refuses unless --left or --rest. Replaces the every-10-landings close-audit job.
+  - Goal: No task is archived as done unless an outside check of its goal, report and diff says done.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
