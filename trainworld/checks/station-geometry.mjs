@@ -202,7 +202,7 @@ renderer.selectedStation=-1;
 {
  const {widthFor,topSeg}=mod;
  near(widthFor(0,1000),0.5,'least used');near(widthFor(1000,1000),6.6,'busiest');near(widthFor(500,1000),3.55,'linear');near(widthFor(2000,1000),6.6,'capped');near(widthFor(10,0),0.5,'no riders anywhere');
- const ov={camMatrix:[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1],toScreenInto:(x,y,o,a=0)=>{o[a]=x;o[a+1]=y},toScreen:(x,y)=>[x,y],renderer:{laneRailPx:0,bandMPx:0,bandPx:0}};
+ const ov={camMatrix:[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1],toScreenInto:(x,y,o,a=0)=>{o[a]=x;o[a+1]=y},toScreen:(x,y)=>[x,y],renderer:{laneOffPx:0,bandMPx:0,bandPx:0}};
  const seg=F([0,0,100,0]),slop=7*7+1;
  assert.equal(topSeg(ov,seg,1,50,15,slop)[0],-1,'a plain line is not hit 15 px off');
  assert.equal(topSeg(ov,seg,1,50,15,slop,undefined,0,undefined,F([6.6]),6.6)[0],0,'a line 44 px wide is hit 15 px off its centre');

@@ -138,7 +138,7 @@ const widestShift = new WeakMap<Int16Array, [number, number]>();
  * (`Strokes.band`, `slot` CSS px a shift of one line width; T-1799). Also used by the track tooltip (trackHover.ts, T-157) to
  * find the segment `pick` hit. `wide` and `widePx`: per segment, the drawn width as a multiple of
  * `widePx` (line widths by riders, T-227); a segment drawn wider than the slop is hit anywhere across it. The network's
- * track, once double track's two tracks are drawn apart (`laneRailPx`), is near by its nearer drawn track (T-5460). */
+ * track, once double track's two tracks are drawn apart (`laneOffPx`), is near by its nearer drawn track (T-5460). */
 export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number, py: number, best: number, band?: Int16Array | null, slot = 0, accept?: (index: number) => boolean, wide?: Float32Array | null, widePx = 0, only?: Int32Array): [number, number, boolean?] {
   // T-180: a segment whose box, grown by the slop and its sideways shift (and a pixel to spare),
   // misses the pointer cannot be within the slop, so it is skipped before the exact sum: first in
@@ -152,7 +152,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
   const lx = at ? at[0] : 0, ly = at ? at[1] : 0, perPx = at ? at[2] : 0;
   const S = BAND_STRIDE, bands = band && slot > 0 && band.length >= count * S ? band : null;
   // T-5460: the network's track with double track drawn apart: near by its nearer drawn track
-  const T = ov.renderer.net?.track, rails = !bands && T?.seg === seg ? ov.renderer.laneRailPx : 0, lane = rails ? T!.lane : undefined;
+  const T = ov.renderer.net?.track, rails = !bands && T?.seg === seg ? ov.renderer.laneOffPx : 0, lane = rails ? T!.lane : undefined;
   // CSS px a band's metre to its ribbon's middle is drawn (T-2132)
   const mPx = bands ? ov.renderer.bandMPx : 0, linePx = ov.renderer.bandPx;
   let maxShift = 0;

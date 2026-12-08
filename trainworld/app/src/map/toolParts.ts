@@ -20,8 +20,8 @@ export const STATION_END_SIDE_M = 8;
 // a branch; a node (a loose end to carry on from) keeps more
 export const TRACK_NODE_PX = 12;
 export const TRACK_EDGE_PX = 8;
-/** T-3204: the dot for the track a pointer is on: zoomed out the two tracks are within this of the centre line, and nearer than this the pointer picks neither; the dot sits at least this far off */
-export const DEAD_PX = 3, DOT_MIN_PX = 6;
+/** T-3204: at a wider piece's end with 2+ tracks drawn, the pointer within this of the node picks none of them zoomed out */
+export const DEAD_PX = 3;
 /** T-2404: the pointer this near a segment whose state is held (twice the node snap, so the state
  * lands before the pointer reaches what it could snap to), unless this near the start */
 export const HELD_NEAR_PX = 2 * TRACK_NODE_PX, HELD_START_PX = 3 * TRACK_NODE_PX;
@@ -37,7 +37,7 @@ export const OVERLAP_PX = 4;
  * there connected to nothing, and a single drawn from or to it is connected to it alone */
 export type Snap =
   | { kind: "node"; node: number; lx: number; ly: number; pick?: RouteTrackPick; dot?: [number, number]; dots?: [number, number][]; connect?: true }
-  | { kind: "edge"; edge: number; lx: number; ly: number; pick?: RouteTrackPick; dot?: [number, number] }
+  | { kind: "edge"; edge: number; lx: number; ly: number; pick?: RouteTrackPick }
   | { kind: "free"; lx: number; ly: number };
 
 export type Spot = Exclude<Snap, { kind: "free" }>;

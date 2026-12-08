@@ -477,7 +477,6 @@ export const STATE = {
       edge: s?.edge ?? null,
       lngLat: s?.lx !== undefined ? tw.toLngLat(s.lx, s.ly) : null,
       pick: s?.pick ?? null,
-      joinLngLat: s?.dot ? tw.toLngLat(s.dot[0], s.dot[1]) : null,
       connect: !!s?.connect,
       dot: s?.dot ?? null,
       via: via ? { edge: via.edge, slot: via.slot, at: via.at } : null,

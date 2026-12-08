@@ -111,8 +111,8 @@ try {
     const { h } = await endHover(0);
     check(h?.kind === 'node' && h.side !== null, 'T-3190, T-3956 zoomed out: the loose end is the node, joining one track (never both)', JSON.stringify(h));
   }
-  // T-3204, T-3956: the dot shows which track a double's loose end carries on, at any zoom (yellow, offset to its side
-  // by at least 6 px); there is no merge of both tracks, so the centre line names one too
+  // T-3204, T-3956, T-5836: the dot shows which track a double's loose end carries on, at any zoom (yellow, on that
+  // track's drawn end); there is no merge of both tracks, so the centre line names one too
   const dotOf = (off) => endHover(off).then(({ h }) => page.evaluate(() => {
     const t = window.tw.tools.hover, r = document.querySelector('.snap-ring');
     return { kind: t?.kind, merge: !!t?.merge, dot: t?.dot ?? null, cls: r?.className ?? '', bg: r ? getComputedStyle(r).backgroundColor : '' };
@@ -122,8 +122,8 @@ try {
     const L = await lanes();
     const m = await dotOf(0), up = await dotOf(-Math.max(5, (L.gap * L.t) / 2)), down = await dotOf(Math.max(5, (L.gap * L.t) / 2));
     check(m.kind === 'node' && !m.merge && !!m.dot && !/merge/.test(m.cls), `T-3956 zoom ${zoom}: the pointer on the centre line carries on one track, never both`, JSON.stringify(m));
-    check(up.kind === 'node' && !up.merge && up.dot && up.dot[1] <= -5.9, `T-3204 zoom ${zoom}: above the centre carries on the upper track (dot offset up)`, JSON.stringify(up));
-    check(down.kind === 'node' && !down.merge && down.dot && down.dot[1] >= 5.9, `T-3204 zoom ${zoom}: below the centre carries on the lower track (dot offset down)`, JSON.stringify(down));
+    check(up.kind === 'node' && !up.merge && up.dot && up.dot[1] < 0, `T-3204 zoom ${zoom}: above the centre carries on the upper track (dot offset up)`, JSON.stringify(up));
+    check(down.kind === 'node' && !down.merge && down.dot && down.dot[1] > 0, `T-3204 zoom ${zoom}: below the centre carries on the lower track (dot offset down)`, JSON.stringify(down));
     if (zoom === 17) { await dotOf(-Math.max(5, (L.gap * L.t) / 2)); await shot('t3204-one-track-z17'); }
     if (zoom === 15) { await dotOf(-6); await shot('t3204-one-track-z15'); }
   }

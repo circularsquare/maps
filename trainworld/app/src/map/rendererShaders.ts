@@ -127,6 +127,7 @@ uniform int u_only_sel;
 uniform int u_bp_part;       // T-695: 0 every stroke, 1 all but blueprint, 2 blueprint only
 uniform vec4 u_lanes;        // T-658: 4 m in px, how far the tracks have parted (0-1), how far the
                              // stroke has grown to their width (0-1), a blueprint track's width apart
+uniform float u_lane_off;    // T-5836: px bare double track's tracks lie off its middle (laneOffPx, the snap's too)
 uniform int u_lane_mode;     // 0 one stroke, 1 the band under both tracks, 2 the right track, 3 the left
 uniform float u_dim;        // line strokes other than the selected line's: share of full strength (T-233)
 uniform vec2 u_mute;        // T-2058 prototype: those strokes' width share (0 as built) and colour mixed to the casing's
@@ -349,7 +350,7 @@ void main() {
     }
   } else if (bareOpen) {
     float wl = mix(eachCore, lt, t);
-    lane_off = 0.5 * G;
+    lane_off = u_lane_off;
     float band = max(core, lfw * G + wl);
     bool casing = u_casing > 0.0;
     bool keep = lm == 1 ? (!casing && striped) : (lm == 2 || lfm > 0.0);

@@ -584,6 +584,11 @@ export const drawnEach = (e: Pick<ClockEdge, "tracks" | "spread">): boolean => e
 let shownNet: Pick<NetworkBuffers, "edgePts" | "edgeDraw"> | undefined;
 export function putShownNet(n: Pick<NetworkBuffers, "edgePts" | "edgeDraw">) { shownNet = n; }
 
+/** T-5836: piece `e`'s tracks as the page draws them along `pts` (`NetworkBuffers.edgeDraw`), undefined where they are
+ * plain (`edgePts` itself) or the page draws another network */
+const drawnAs = (pts: Float32Array, e: Pick<ClockEdge, "id">): DrawnEdge | undefined =>
+  shownNet?.edgePts.get(e.id) === pts ? shownNet.edgeDraw?.get(e.id) : undefined;
+
 const slotLinesCache = new WeakMap<Float32Array, { e: unknown; d: DrawnEdge | undefined; lines: Float32Array[] }>();
 
 /** T-3956, T-4847: each track of piece `e` alone as it is drawn along its centre line `pts` (x, y, z triples), by slot
@@ -591,7 +596,7 @@ const slotLinesCache = new WeakMap<Float32Array, { e: unknown; d: DrawnEdge | un
  * T-5473: the sim's rails where the page draws the piece along `pts` (`putShownNet`), eased, held and pushed aside at
  * stations; else each track at its own offset (`parallelTracks`). */
 export function slotLines(pts: Float32Array, e: Pick<ClockEdge, "id" | "offsets" | "tracks">): Float32Array[] {
-  const d = shownNet?.edgePts.get(e.id) === pts ? shownNet.edgeDraw?.get(e.id) : undefined;
+  const d = drawnAs(pts, e);
   const hit = slotLinesCache.get(pts);
   if (hit && hit.e === e && hit.d === d) return hit.lines;
   const offs = offsetsOf(e), order = slotOrder(offs);
@@ -600,6 +605,55 @@ export function slotLines(pts: Float32Array, e: Pick<ClockEdge, "id" | "offsets"
     : ((tr) => order.map((t) => tr[t]))(parallelTracks(pts, offs));
   slotLinesCache.set(pts, { e, d, lines });
   return lines;
+}
+
+/** The point on polyline `pts` (x, y, z triples) nearest (x, y), how far off it is, in local units, and where in `pts`
+ * the segment it is on starts. */
+export function nearestPoint(pts: Float32Array, x: number, y: number): [number, number, number, number] {
+  let best = Infinity, bx = pts[0], by = pts[1], at = 0;
+  for (let k = 0; k + 5 < pts.length; k += 3) {
+    const x0 = pts[k], y0 = pts[k + 1], dx = pts[k + 3] - x0, dy = pts[k + 4] - y0, l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / l2)) : 0;
+    const px = x0 + t * dx, py = y0 + t * dy, d = (px - x) ** 2 + (py - y) ** 2;
+    if (d < best) [best, bx, by, at] = [d, px, py, k];
+  }
+  return [bx, by, Math.sqrt(best), at];
+}
+
+/** T-5836: one track of a piece as drawn by the pointer (`railHit`): the point on it (local units), its slot from the
+ * left looking a to b, how far the pointer is off it (CSS px), and `same`: no one track can be told there, the next
+ * drawn under 1 px from it (a double drawn as one stroke) */
+export interface RailHit { x: number; y: number; slot: number; px: number; same: boolean }
+
+/** T-5836: the track of piece `e` (centre line `pts`) drawn nearest local point (x, y), `perPx` local units to a CSS px.
+ * Tracks are the sim's rails as drawn (`slotLines`); a double drawn as one stroke has its two `lane/255 × laneOffPx`
+ * CSS px either side of the stroke on screen, where the shader puts them (`rnd.laneOffPx`). */
+export function railHit(pts: Float32Array, e: Pick<ClockEdge, "id" | "offsets" | "tracks" | "spread">, x: number, y: number, perPx: number, laneOffPx: number): RailHit | null {
+  if (pts.length < 6 || !(perPx > 0 && Number.isFinite(perPx))) return null;
+  const d = drawnAs(pts, e);
+  const stroke = e.tracks !== 2 ? null : d ? (d.pts.length === 1 ? { pts: d.pts[0], lane: d.lane } : null) : drawnEach(e) ? null : { pts, lane: 255 };
+  if (stroke) {
+    const [cx, cy, , k] = nearestPoint(stroke.pts, x, y), p = stroke.pts;
+    const dx = p[k + 3] - p[k], dy = p[k + 4] - p[k + 1], l = Math.hypot(dx, dy) || 1;
+    const f = Math.min(1, Math.hypot(cx - p[k], cy - p[k + 1]) / l), i = k / 3;
+    const lane = typeof stroke.lane === "number" ? stroke.lane : stroke.lane[i] + (stroke.lane[Math.min(i + 1, stroke.lane.length - 1)] - stroke.lane[i]) * f;
+    // (slot 0 the left track, as `shifted` lays it: local y runs south)
+    const off = (lane / 255) * laneOffPx * perPx, ox = (dy / l) * off, oy = (-dx / l) * off;
+    const d0 = Math.hypot(x - cx - ox, y - cy - oy), d1 = Math.hypot(x - cx + ox, y - cy + oy), slot = d0 <= d1 ? 0 : 1;
+    const s = slot === 0 ? 1 : -1;
+    return { x: cx + s * ox, y: cy + s * oy, slot, px: Math.min(d0, d1) / perPx, same: 2 * off < perPx };
+  }
+  const lines = slotLines(pts, e);
+  let bx = 0, by = 0, bd = Infinity, slot = -1, next = -1, nextD = Infinity;
+  for (let t = 0; t < lines.length; t++) {
+    const [qx, qy, qd] = nearestPoint(lines[t], x, y);
+    if (qd < bd) [next, nextD, bx, by, bd, slot] = [slot, bd, qx, qy, qd, t];
+    else if (qd < nextD) [next, nextD] = [t, qd];
+  }
+  if (slot < 0) return null;
+  // (a piece whose drawn tracks are not its count, as one drawn ahead of the network may be, tells none apart)
+  const same = lines.length !== e.tracks || (next >= 0 && nearestPoint(lines[next], bx, by)[2] < perPx);
+  return { x: bx, y: by, slot, px: bd / perPx, same };
 }
 
 /** T-3137 / T-5171: a route ghost's chevrons (`s`) where every piece it lays would run one way, the same way

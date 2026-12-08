@@ -271,7 +271,7 @@ export function placeMarks(tk: Tools) {
     if (t === "station") {
       stationRings(tk, mergeSpot(tk, h, v?.ok && v.spot === h ? v.pick : undefined, v?.ok && v.spot === h ? v.pickAt : undefined));
       stationGhost(tk, h);
-    } else put(tk.ring, h.lx, h.ly, ...(h.dot ?? [0, 0]));
+    } else put(tk.ring, h.lx, h.ly, ...(h.kind === "node" && h.dot ? h.dot : [0, 0]));
   } else if (hb) {
     tk.ring.style.display = "";
     put(tk.ring, hb.lx, hb.ly);

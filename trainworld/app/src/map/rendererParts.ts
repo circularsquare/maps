@@ -103,6 +103,10 @@ export function laneState(zoom: number) {
   const narrow = 1 - LANE_NARROW * Math.max(0, Math.min(1, (gap - LANE_APART_PX) / (LANE_NARROW_PX - LANE_APART_PX)));
   return { gap, grow, t, narrow, share: LANE_SHARE * narrow, reach: grow > 0 ? 0.5 * (1 + LANE_SHARE * narrow) * gap : 0 };
 }
+/** T-5460, T-5836: CSS px each of a one-stroke double's two tracks is drawn off its middle (`laneState` `lanes`): half
+ * of 4 m on screen once they show apart, lines' lanes parting (`t`) or bare track's tracks no longer touching
+ * (`bareApart`), else 0. The shader's bare-track lanes (`u_lane_off`), track picking and the build snap all read it. */
+export const laneOffPx = (lanes: { gap: number; t: number }, bareApart: boolean) => (lanes.t > 0 || bareApart ? 0.5 * lanes.gap : 0);
 /** Platform crowds (T-164, T-219): drawn from this zoom, where platforms are (T-204), as each side's
  * half of the box filling from its middle outwards in `CROWD_RGB`, red (BAD_RGB) once that side is
  * full (T-559). */

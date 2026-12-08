@@ -35,7 +35,7 @@ function overlay(pieces: (typeof host)[], flags: number, pxPerM: number): Overla
   const renderer = {
     net: net as unknown as NetworkBuffers,
     laneReachPx: apart ? 0.5 * 1.6 * gap : 0,
-    laneRailPx: apart ? 0.5 * gap : 0,
+    laneOffPx: apart ? 0.5 * gap : 0,
     hasBlueprint: (flags & F_BLUEPRINT) !== 0,
     movePlanSrc: null,
     movePlanStCount: 0,

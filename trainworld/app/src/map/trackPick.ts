@@ -11,7 +11,7 @@ import { world } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
 import { kAtY } from "./geo";
 import { live } from "./live";
-import { slotLines } from "./trackStrokes";
+import { nearestPoint, slotLines } from "./trackStrokes";
 import { fractionAlong } from "./stationSnap";
 
 export type TrackAsk = "whole" | "piece";
@@ -33,19 +33,6 @@ function bundled(w: WorldView) {
     l ? l.push(e) : by.set(e.bundle, [e]);
   }
   return (members = { w, by, ids });
-}
-
-/** The point on polyline `pts` (x, y, z triples) nearest (x, y), how far off it is, in local units, and where in `pts`
- * the segment it is on starts. */
-export function nearestPoint(pts: Float32Array, x: number, y: number): [number, number, number, number] {
-  let best = Infinity, bx = pts[0], by = pts[1], at = 0;
-  for (let k = 0; k + 5 < pts.length; k += 3) {
-    const x0 = pts[k], y0 = pts[k + 1], dx = pts[k + 3] - x0, dy = pts[k + 4] - y0, l2 = dx * dx + dy * dy;
-    const t = l2 ? Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / l2)) : 0;
-    const px = x0 + t * dx, py = y0 + t * dy, d = (px - x) ** 2 + (py - y) ** 2;
-    if (d < best) [best, bx, by, at] = [d, px, py, k];
-  }
-  return [bx, by, Math.sqrt(best), at];
 }
 
 /** The middle of polyline `pts` by length, local units. */
