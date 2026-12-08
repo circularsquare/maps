@@ -810,7 +810,7 @@ impl Network {
         match data.filter(|d| d.platform > 0) {
             None => {
                 for l in (0..self.line_count() as u32).filter(|_| removal) {
-                    if self.line_ok(l) && (self.line_stops(l).contains(&node) || (self.exact_asymmetric(l) && self.line_back[l as usize].as_ref().is_some_and(|b| b.stops.contains(&node)))) {
+                    if self.line_ok(l) && (self.line_stops(l).contains(&node) || (self.exact_asymmetric(l) && self.line_runs[l as usize][1].iter().any(|s| s.node == node))) {
                         return Err(Issue::StationInUse { node, line: l });
                     }
                 }

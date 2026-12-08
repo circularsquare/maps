@@ -134,7 +134,7 @@ pub struct LineSvc {
     pub kind: LoopKind,
     /// T-2981: a loop run one way: run 1 carries no trains (`Lattice::off` infinite).
     pub one_way: bool,
-    /// T-4897: an exact rail line whose two runs share no common stop order (`Network::exact_asymmetric`),
+    /// T-4897: a rail line whose two runs share no common stop order (`Network::exact_asymmetric`),
     /// packed for demand as two one-way lines so trips are counted on both runs.
     pub asymmetric: bool,
     pub runs: [Run; 2],

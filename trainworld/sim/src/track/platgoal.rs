@@ -465,10 +465,8 @@ impl Network {
         }
         let out: Vec<(u32, u8, u8)> = self.line_places(l).into_iter().filter(|&(s, side, _)| self.side_places(s, side).len() > 1).collect();
         if self.exact_asymmetric(l) {
-            if let Some(b) = self.line_back.get(l as usize).and_then(|b| b.as_ref()) {
-                let all: Vec<u32> = self.line_stops(l).iter().chain(&b.stops).copied().collect();
-                return super::net::tidy_plats(&out, &all, picks);
-            }
+            let all: Vec<u32> = self.line_stops(l).iter().copied().chain(self.line_runs[l as usize][1].iter().map(|s| s.node)).collect();
+            return super::net::tidy_plats(&out, &all, picks);
         }
         super::net::tidy_plats(&out, self.line_stops(l), picks)
     }

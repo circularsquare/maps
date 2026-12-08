@@ -112,26 +112,6 @@ impl Network {
         targets.iter().all(|&target| path[a..b].iter().any(|&p| self.via_hits(target, p)))
     }
 
-    /// T-5175: refresh `hop` on loaded return-run (`run == 1`) waypoints once the network is derived, so a line whose
-    /// partner return stops at a picked stand-in station (`line_back == None`) carries the return run's own stop pair.
-    pub fn sync_back_vias(&mut self) {
-        for l in 0..self.line_count() as u32 {
-            if !self.line_ok(l) || !self.line_vias(l).iter().any(|v| v.run == 1) {
-                continue;
-            }
-            let back_stops = match self.line_back[l as usize].as_ref() {
-                Some(b) => b.stops.clone(),
-                None => self.back_own(self.line_stops(l), self.line_path(l), self.line_rules(l), self.line_picks(l)),
-            };
-            for v in &mut self.line_vias[l as usize] {
-                let idx = v.hop_idx as usize;
-                if v.run == 1 && idx + 1 < back_stops.len() {
-                    v.hop = (back_stops[idx], back_stops[idx + 1]);
-                }
-            }
-        }
-    }
-
     /// Where waypoint `v` is, in the plane.
     pub fn via_xy(&self, v: &Via) -> (f64, f64) {
         let e = v.piece as usize;

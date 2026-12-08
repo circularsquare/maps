@@ -594,6 +594,18 @@ pub fn split_stale(net: &Network, runs: &Runs, st: u32) -> bool {
     left_out || (has(0, true) && has(1, true) && net.leg_stop(st))
 }
 
+/// Whether rail line `runs` share no common stop order, so demand packs the line as two one-way lines.
+/// Exact lines compare run 1's stations reversed with `stops`; simple lines use `simple_asymmetric`.
+pub fn asymmetric(net: &Network, runs: &Runs, exact: bool, stops: &[u32], path: &[PathEntry], one_way: bool) -> bool {
+    if one_way || runs[1].is_empty() {
+        return false;
+    }
+    if exact {
+        return runs[1].len() != stops.len() || runs[1].iter().rev().zip(stops).any(|(r, &s)| r.serves != s);
+    }
+    simple_asymmetric(net, runs, path, one_way)
+}
+
 /// Whether simple-mode `runs` share no common stop order, so the one-way-stop model (`stops` + `ones`) can't describe
 /// them and they run as two one-way lines (T-4897), as an exact line's do (T-5416 Q2: switching Exact off keeps
 /// asymmetric runs): the stations both runs stop at come in another order, or run 1 stops at a station run 0 neither
@@ -696,7 +708,7 @@ impl LineData {
     }
 
     fn asymmetric(&self, net: &Network) -> bool {
-        !self.exact && simple_asymmetric(net, &self.runs, &self.path, self.one_way)
+        asymmetric(net, &self.runs, self.exact, &self.stops, &self.path, self.one_way)
     }
 
     /// The stop-node list for `RoutedBack::stops` paired with `r1`: exact lines use run 1's actual stop nodes;

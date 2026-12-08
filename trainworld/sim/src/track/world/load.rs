@@ -44,9 +44,6 @@ impl TrackWorld {
         self.net.loaded_crossovers.clear();
         // T-3954: a save from before kept returns (or a line that kept none) routes them once here
         self.net.keep_old_picks();
-        if load {
-            self.net.sync_back_vias();
-        }
         self.net.keep_backs();
         // T-5416: migrate pre-level-72 saves (without `LRS1`) into `line_runs` before `merge_old_stations`
         // (which emits `Op::Line` and calls `sync_views`).

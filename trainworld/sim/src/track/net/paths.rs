@@ -333,47 +333,21 @@ impl Network {
         true
     }
 
-    /// T-4897: whether exact rail line `l` has an independent return run whose stops share no common order with
-    /// its forward run (`line_back[l]` holds a custom return stop list that is not the reversed forward stops / picks).
-    /// A simple line is asymmetric by `runs::simple_asymmetric` (T-5416 Q2).
+    /// Whether rail line `l`'s two runs share no common stop order (`runs::asymmetric`).
     pub fn exact_asymmetric(&self, l: u32) -> bool {
         let i = l as usize;
         if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || self.line_runs_once(l) {
             return false;
         }
-        if !self.line_exact[i] {
-            return self.line_back[i].is_some() && crate::track::runs::simple_asymmetric(self, &self.line_runs[i], self.line_path(l), self.line_one_way[i]);
-        }
-        let Some(b) = self.line_back.get(i).and_then(|b| b.as_ref()) else { return false };
-        let stops = self.line_stops(l);
-        if b.stops.len() != stops.len() {
-            return true;
-        }
-        let picks = self.line_picks(l);
-        let n = stops.len();
-        !(0..n).all(|k| {
-            let s = stops[n - 1 - k];
-            b.stops[k] == s || picks.iter().any(|&(a, m)| a == s && m == b.stops[k])
-        })
+        crate::track::runs::asymmetric(self, &self.line_runs[i], self.line_exact[i], self.line_stops(l), self.line_path(l), self.line_one_way[i])
     }
 
-    /// Whether a rail line's return run is on constructed track (`entry_built`): its path's partners where every entry
-    /// has one (T-4085: a partner may be a track still in the blueprint), else its routed return (T-3422).
+    /// Whether a rail line's return run is on constructed track and stations (its stored `line_back`).
     fn back_built(&self, l: u32) -> bool {
-        let path = self.line_path(l);
-        if self.line_runs_once(l) {
-            return true;
-        }
-        if self.exact_asymmetric(l) {
-            return self.line_back[l as usize].as_ref().is_some_and(|b| {
+        self.line_runs_once(l)
+            || self.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| {
                 b.path.iter().all(|&p| self.entry_built(p)) && b.stops.iter().all(|&s| self.node_ok(s) && self.station_built(s))
-            });
-        }
-        if self.partner_return(self.line_stops(l), path, self.line_rules(l), self.line_picks(l)) {
-            path.iter().all(|&p| self.partner_entry(p).is_some_and(|q| self.entry_built(q)))
-        } else {
-            self.back_path(l).map_or(true, |b| b.iter().all(|&p| self.entry_built(p)))
-        }
+            })
     }
 
     /// T-3474: the part of a rail line's plan its trains run. A constructed line runs all of it; one

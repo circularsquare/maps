@@ -2274,3 +2274,35 @@ fn a_part_built_asymmetric_exact_line_runs_back_on_its_stored_slice() {
     assert!(run1_path.iter().all(|&p| s.a.w.net.entry_built(p)), "return slice stays on built track");
     assert!(stored_path.windows(run1_path.len()).any(|w| w == run1_path.as_slice()), "return path is a slice of stored return");
 }
+
+/// T-5665: asymmetry is read from `line_runs` alone, not `line_back`: clearing `line_back` on an
+/// asymmetric exact or simple line leaves `exact_asymmetric` true (and `line_constructed` false).
+#[test]
+fn t5665_asymmetric_reads_stored_runs_without_line_back() {
+    let (mut t, [a, n1, n2, s1, _s2, b]) = diamond();
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a, n1, n2, b], 6, 4, 2, 30.0, 180.0, 0, 0, "Asym".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+    assert_eq!(set_exact_back_stops(&mut t, l, &[b, s1, a]), 0, "{}", t.issues());
+
+    // Premise: asymmetric exact line has stored return and is constructed.
+    assert!(t.w.net.exact_asymmetric(l), "premise: exact line is asymmetric");
+    assert!(t.w.net.line_back[l as usize].is_some(), "premise: line_back stored");
+    assert!(t.w.net.line_constructed(l), "premise: line is constructed");
+
+    // Exact line with line_back cleared stays asymmetric and is no longer constructed.
+    let saved_back = t.w.net.line_back[l as usize].take();
+    assert!(t.w.net.exact_asymmetric(l), "exact line stays asymmetric without line_back");
+    assert!(!t.w.net.line_constructed(l), "back_built requires stored return when not runs_once");
+    t.w.net.line_back[l as usize] = saved_back;
+
+    // Switch to simple (keeps asymmetric runs): clearing line_back also leaves exact_asymmetric true.
+    assert_eq!(t.set_line_exact(l, false), 0, "{}", t.issues());
+    assert!(!t.line_exact(l), "premise: line is now simple");
+    assert!(t.w.net.exact_asymmetric(l), "premise: simple line is asymmetric");
+    assert!(t.w.net.line_back[l as usize].is_some(), "premise: simple line has line_back stored");
+    let saved_simple_back = t.w.net.line_back[l as usize].take();
+    assert!(t.w.net.exact_asymmetric(l), "simple line stays asymmetric without line_back");
+    assert!(!t.w.net.line_constructed(l), "simple line without line_back is not constructed");
+    t.w.net.line_back[l as usize] = saved_simple_back;
+}
