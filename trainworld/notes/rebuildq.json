@@ -387,6 +387,73 @@
       "note": "maps-a4 12-08: t4686-ph-join took 74 min (04:14-05:28) for 98 rows"
     },
     {
+      "id": "t5657-yek-gate",
+      "task": "T-5657",
+      "what": "Yekaterinburg (yek) built and gated again after a one-off browser gate flake parked it, no join",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "yek",
+        "--no-join",
+        "--retry-unchanged",
+        "browser gate flake: one ERR_CONNECTION_REFUSED console error, every data check passed (artifacts/trainworld/review/yek-browser-park-2026-12-08.md)",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t5657-ru",
+        "t4686-ang-join"
+      ],
+      "est_min": 15,
+      "note": "maps-a4 12-08 12:40: t5657-ru joins without yek (parked rows are left out); this and t5657-yek-join ship it; test small: if this parks again, stop and diagnose, no join"
+    },
+    {
+      "id": "t5657-yek-join",
+      "task": "T-5657",
+      "what": "Russia's joint solve again with Yekaterinburg gated, then the market, drives and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--countries",
+        "RU",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "when": "any",
+      "after": [
+        "t5657-yek-gate"
+      ],
+      "est_min": 150,
+      "note": "maps-a4 12-08: a publish blocker (yek carried until it ships); the mos-ru unit has 174 members"
+    },
+    {
       "id": "t4647-uz",
       "task": "T-4647",
       "what": "Uzbekistan's 36 rows built again on the agency's 2025 figures by district and city (admin_totals UZ), then the join and a freeze",

@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 1e770f9d-7c1f-44f0-8315-b2de7ff5e605, name maps-a4, account 1, since 2026-12-07 21:26
-Updated: 2026-12-08 12:33
+Updated: 2026-12-08 12:42
 
 The world-data orchestrator's file (her 12-07 21:16: "ok yeah we can split off world data into its own orchestrator"). What it owns and how it works beside the trainworld orchestrator: docs/orchestrator.md "World-data orchestrator". Start: `/takeover trainworld world`. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status` (world run, queue, core claims), `tools/rebuildq.py`, notes/T-5725.md.
 
@@ -23,7 +23,7 @@ Checked 22:41: state.pkl written 22:01 and checked (artifacts/trainworld/review/
 
 **11:31:** Russia retry: 18 rows built, no parks (mos, yek, sar built: the T-5657 fix holds); ETA likely 16:00-18:00. Angeles diagnosed (artifacts/trainworld/review/angeles-park-2026-12-08.md): no fault, pop_vs_fua 1.502 vs 1.5 (whole Pampanga units round a small 2015 FUA; pop_vs_ghsl, pop_vs_plan 0.92). Queued 11:40 right after Russia: t4686-ang-relax (set_ang_relax.py), t4686-ang-gate (no rebuild), t4686-ang-join (PH join, ~75 min); then t5609-iq, t4656-ma. L1 not landed yet.
 
-**12:31:** Russia retry 45 of 174 built in about 1h50m of builds (~2.4 min a row): builds end ~17:45, join after, ETA ~19:00. yek PARKED at the gate on the browser check "no page errors" (ERR_CONNECTION_REFUSED, 1 try; every data check passed): Sonnet helper diagnosing read-only -> artifacts/trainworld/review/yek-browser-park-2026-12-08.md (cause, what the batch does at its join with yek parked, smallest way to ship yek, general fix).
+**12:31:** Russia retry 45 of 174 built in about 1h50m of builds (~2.4 min a row): builds end ~17:45, join after, ETA ~19:00. yek PARKED at the gate on the browser check "no page errors" (ERR_CONNECTION_REFUSED, 1 try; every data check passed): Diagnosed (artifacts/trainworld/review/yek-browser-park-2026-12-08.md): a one-off failed load in the gate's browser, not data; the batch joins without yek (left out, carried). Queued 12:42 after the Angeles chain: t5657-yek-gate (rebuild+gate yek, ~15 min, no join; if it parks again stop and diagnose) and t5657-yek-join (RU join again, ~2-2.5 h): a publish blocker. General fix filed T-5812 (P2, gate browser flakes; the 12-07 13-row Vite death is the same family).
 
 ## Her words
 - 12-08 ~11:58: "ok if 60 cities already pass this check maybe we can loosent he check in general bit" -> T-5810 (P2): 134 rows carry the same pop_vs_fua relax (DECISIONS 2026-10-19 "whole units only widen the playable area"); 63 gated rows over 1.5, 20 over 2, up to 38: raising the limit doesn't fit, dropping the upper limit for whole-unit rows does (lower limit 0.7 stays: a pack missing its city). Do after Russia (its run writes world_plan.json; the relax cleanup needs the plan lock): pack_gate.py change + a plan-lock queue job deleting the 134 relaxes, worker on <=2 cores.
