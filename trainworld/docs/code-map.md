@@ -487,7 +487,7 @@ Network diagram (docs/ui-diagram.md).
 ### Build
 
 - `npm run check --prefix app`: TypeScript check
-- `npm run wasm --prefix app`: rebuild shipped WASM (agents use `agent_cargo.py wasm`)
+- `npm run wasm --prefix app`: rebuild shipped WASM (agents use `agent_cargo.py wasm`; a landing `npm run wasm:agent`)
 - `npm run build --prefix app`: wasm-pack twice (`+simd128`), typecheck, bundle to `app/dist/` with packs (`vite.config.ts`)
 - Production: `pipeline/freeze.py build` (`TW_PACKS`), then `tools/deploy.py --dist` (R2 `packs/` via `tools/packzip.py` + website dist; `--terrain-world` uploads degree blocks)
 - `app/public/`: `preview.png` (1200x630), `manifest.webmanifest` + icons (installable web app, no service worker), `fonts/`
@@ -518,7 +518,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 - `tasks.py`, `handoff.py`, `asks.py`, `reports.py`, `brief.py`: task ledger, board, asks, reports, briefs
 - `recurring.py`: the table of recurring checks (rule-file prune, code health review, settings matrix), filed as tasks when due by `ops/orch_watchdog.py`
 - `changelog.py`, `checks_index.py`, `agent_tokens.py`, `code_health.py`, `verdict.py`: changelog, checks index, tokens, health metrics, verdicts
-- `agent_cargo.py`, `snap_wasm.py`, `win_pin.py`: per-tree Cargo/WASM runner, parallel WASM builder, Windows spawn-time core/IO pinning
+- `agent_cargo.py`, `snap_wasm.py`, `win_pin.py`: per-tree Cargo/WASM runner, the full (shipped) WASM builder that marks `app/src/wasm/full.json` (landings build light), Windows spawn-time core/IO pinning
 - `gemini_agent.py`, `gemini_audit.py`, `claude_agent.py`, `claude_audit.py`, `claude_play.py`, `agy_session.py`: unattended Gemini/Claude agents, cross-model audits, and MCP playtest runner
 - `rebuildq.py`, `chain.py`, `filelock.py`, `scratch_sweep.py`, `test_quiet.py`: rebuild queue, chained jobs, locks, scratch sweep, quiet tests
 - `stalled.py`: queue jobs Anita asked for that failed or waited over a day, in her words (handoff.py status, watch.py)

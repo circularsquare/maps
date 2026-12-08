@@ -1,6 +1,10 @@
-"""The two WASM modules, built at the same time (snapbuild.cmd only; `npm run wasm` stays as it is for everyone else).
+"""The full (shipped profile) build of the two WASM modules, at the same time: 8800, perf_bench, edit_bench and publish.
 
-    python trainworld/tools/snap_wasm.py <track target dir> <demand target dir> [<app dir>]
+    python trainworld/tools/snap_wasm.py [--if-light] <track target dir> <demand target dir> [<app dir>]
+
+T-5762: landings build the main tree's WASM light (`npm run wasm:agent`). A full build here writes app/src/wasm/full.json,
+the hashes of the two modules it made; any later build changes them, so the folder counts as full only while they match.
+--if-light builds only when they don't.
 
 The build is of the sim/ beside <app dir> (trainworld/app of the tree to build); with no <app dir> that is the current folder, so run
 it from trainworld/app. Given one, it works from any folder.
@@ -11,6 +15,8 @@ A demand target dir that does not exist yet starts as a copy of the track one (i
 CARGO_BUILD_JOBS stays 2 each. Output is printed per module when both are done; exit 1 if either failed.
 """
 
+import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -33,6 +39,24 @@ TRACK = ["wasm-pack", "build", "../sim", "--target", "web", "--profile", "wasm",
          "--out-dir", "../app/src/wasm/track", "--out-name", "sim"]
 DEMAND = ["wasm-pack", "build", "../sim", "--target", "web", "--profile", "wasm",
           "--out-dir", "../app/src/wasm/demand", "--out-name", "sim", "--", "--no-default-features", "--features", "demand"]
+
+
+MARK = os.path.join("src", "wasm", "full.json")
+
+
+def module_hashes(app_dir):
+    try:
+        return {m: hashlib.sha256(open(os.path.join(app_dir, "src", "wasm", m, "sim_bg.wasm"), "rb").read()).hexdigest()
+                for m in ("track", "demand")}
+    except OSError:
+        return None
+
+
+def built_full(app_dir):
+    try:
+        return json.load(open(os.path.join(app_dir, MARK), encoding="utf-8")) == module_hashes(app_dir)
+    except (OSError, ValueError):
+        return False
 
 
 def split_jobs(granted):
@@ -80,19 +104,26 @@ def release_cores(name):
 
 def _mod_env(tgt, jobs):
     s = str(max(1, int(jobs)))
-    return dict(os.environ, CARGO_TARGET_DIR=tgt, CARGO_BUILD_JOBS=s, BINARYEN_CORES=s, RAYON_NUM_THREADS=s)
+    # freeze.py and edit_bench call this from shells that may lack it
+    path = os.pathsep.join([os.path.join(os.path.expanduser("~"), ".cargo", "bin"), os.environ.get("PATH", "")])
+    return dict(os.environ, CARGO_TARGET_DIR=tgt, CARGO_BUILD_JOBS=s, BINARYEN_CORES=s, RAYON_NUM_THREADS=s, PATH=path)
 
 
 def main():
     win_pin.pin_self()
     # wasm-pack prints emoji; a stdout redirected to a log on Windows is cp1252 and would raise on them.
     sys.stdout.reconfigure(errors="replace")
-    if len(sys.argv) not in (3, 4):
+    if_light = "--if-light" in sys.argv
+    argv = [a for a in sys.argv[1:] if a != "--if-light"]
+    if len(argv) not in (2, 3):
         sys.exit(__doc__)
-    track_dir, demand_dir = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
-    app_dir = os.path.abspath(sys.argv[3] if len(sys.argv) == 4 else os.getcwd())
+    track_dir, demand_dir = os.path.abspath(argv[0]), os.path.abspath(argv[1])
+    app_dir = os.path.abspath(argv[2] if len(argv) == 3 else os.getcwd())
     if not os.path.isfile(os.path.join(app_dir, "..", "sim", "Cargo.toml")):
         sys.exit(f"no sim/Cargo.toml beside {app_dir}: give the tree's trainworld/app folder as the third argument, or run from it")
+    if if_light and built_full(app_dir):
+        print(f"{app_dir}'s WASM is a full build already")
+        return
     os.chdir(app_dir)  # the commands below and ../tools/corridor_file.mjs are relative to it
     if not os.path.isdir(demand_dir) and os.path.isdir(track_dir):
         t = time.time()
@@ -137,7 +168,10 @@ def main():
                 log.close()
                 ok = ok and rc == 0
         print(f"wasm built in {time.time() - t0:.0f} s ({'ok' if ok else 'FAILED'})", flush=True)
-        if ok:  # T-4199: the market's corridor file, as wasm:demand makes it (a failure only warns)
+        if ok:
+            with open(MARK, "w", encoding="utf-8") as f:
+                json.dump(module_hashes(app_dir), f)
+            # T-4199: the market's corridor file, as wasm:demand makes it (a failure only warns)
             subprocess.run(["node", "../tools/corridor_file.mjs"], creationflags=CREATE_NO_WINDOW)
     finally:
         if claim_name:

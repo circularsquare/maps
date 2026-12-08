@@ -41,7 +41,7 @@ are laid over the tree's for the build only (`git checkout` puts the tree's back
 corridor file made for them and the freeze's drives (T-4199, the tree's own put back after), then Vite builds
 with TW_PACKS=<freeze>/packs into --out (default artifacts/trainworld/publish/<stamp>/dist), which
 gets `frozen.json` naming the freeze and the tree; `tools/deploy.py --dist <out>` publishes that.
-The tree's wasm must be built already (its last `npm run build` made it). A build refuses a freeze whose
+The tree's wasm is built full first unless it is already (tools/snap_wasm.py --if-light). A build refuses a freeze whose
 registry lacks a zone the tree's HEAD ships and the tree's zone-successors.json does not name.
 """
 import datetime
@@ -495,8 +495,12 @@ def build(path, tree, out):
     if tree.resolve() == MAPS.resolve():  # the main tree's WASM is rebuilt after a sim/ landing (T-4881)
         shared_lock.wait_app(ROOT)
     vite = app / "node_modules/vite/bin/vite.js"
-    if not vite.exists() or not (app / "src/wasm/track").is_dir():
-        sys.exit(f"{app} lacks node_modules or its wasm: run its `npm run build` once first")
+    if not vite.exists():
+        sys.exit(f"{app} lacks node_modules: run its `npm install` first")
+    # T-5762: a landing's WASM build is light; a publish ships the full one (a snapbuild's bindings already are)
+    if subprocess.run([sys.executable, str(tree / "trainworld/tools/snap_wasm.py"), "--if-light", str(MAPS / ".tw-snap-target"),
+                       str(MAPS / ".tw-snap-target-demand"), str(app)], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode:
+        sys.exit("the full WASM build failed: no build")
     commit = subprocess.run(["git", "-C", str(tree), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     t0 = time.time()
     corridors = app / "src/game/market-corridors.bin"

@@ -1075,11 +1075,12 @@ function runLandingRound(items, { names, pollMs = 3000, onTree }) {
 }
 
 // Agents' pages in the main tree load its WASM bindings, which a landed Rust change leaves stale
-// (three agents hit "set_part is not a function" after T-1543, 2026-10-27).
+// (three agents hit "set_part is not a function" after T-1543, 2026-10-27). T-5762: those readers need it correct, not fast,
+// so it is the light agent profile (minutes, not 10-25); what times or ships the game builds full (tools/snap_wasm.py).
 function rebuildWasm() {
-  say('Rust changed: rebuilding the WASM in the main tree (npm run wasm)');
+  say('Rust changed: rebuilding the WASM in the main tree, light (npm run wasm:agent)');
   const cargoBin = path.join(process.env.USERPROFILE ?? '', '.cargo', 'bin');
-  run('npm', ['run', 'wasm', '--prefix', path.join(maps, 'trainworld', 'app')], {
+  run('npm', ['run', 'wasm:agent', '--prefix', path.join(maps, 'trainworld', 'app')], {
     shell: true,
     env: { ...process.env, CARGO_BUILD_JOBS: '3', BINARYEN_CORES: '3', RAYON_NUM_THREADS: '3', PATH: `${cargoBin}${path.delimiter}${process.env.PATH}` },
   });

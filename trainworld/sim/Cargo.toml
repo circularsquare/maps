@@ -130,8 +130,8 @@ large_enum_variant = "allow"
 opt-level = 3
 lto = true
 
-# T-3664: agents' edit-test cycles (`cargo test --profile agent`, `npm run wasm:agent`), incremental. Never ships;
-# landing and 8800 use release and wasm.
+# T-3664: agents' edit-test cycles (`cargo test --profile agent`, `npm run wasm:agent`), incremental, and the main tree's
+# WASM after a landing (T-5762). Never ships: 8800, publish and the benches build `wasm` (tools/snap_wasm.py).
 [profile.agent]
 inherits = "release"
 # T-5738: "off", not false: false still runs ThinLTO across the crate's own code units, which re-optimises all 16 after

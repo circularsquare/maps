@@ -903,6 +903,9 @@ async function main() {
   const name = 'editbench-' + process.pid;
   if (spawnSync('python', [join(MAPS, 'cores.py'), 'total'], { stdio: 'ignore', windowsHide: true, cwd: MAPS }).status !== 0) throw new Error('the cores ledger is over its cap: not measured (no measuring on an overbooked machine)');
   const drop = await takeLock();
+  // T-5762: a landing's or agent's WASM build is light; the bench times the shipped profile
+  const full = spawnSync('python', [join(TREE, 'trainworld', 'tools', 'snap_wasm.py'), '--if-light', join(HOME, 'target-track'), join(HOME, 'target-demand'), join(TREE, 'trainworld', 'app')], { stdio: 'inherit', windowsHide: true, cwd: MAPS });
+  if (full.status !== 0) throw new Error('the full WASM build failed: not measured');
   const want = Number(opt('cores', 4));
   const cores = claim(want, name, 'edit_bench ' + hash, Math.min(want, 3));
   if (!cores) throw new Error('no free cores within 30 minutes: not measured');
