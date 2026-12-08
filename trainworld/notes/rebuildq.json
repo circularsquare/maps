@@ -85,8 +85,7 @@
       "when": "any",
       "est_min": 60,
       "need_gb": 0.5,
-      "note": "jobs short of the staff figure near the airport: 3,576 (before, packs today: ECN 297/3874); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): the first row build to lift once pid 8768 (state.pkl) ends and frees the plan lock, alone and before the other plan-lock holds: one row, no joint group, and CYP reads no state.pkl (no plan_units), so it proves a row build end to end (build, gate, register, market step, freeze) on the restored inputs in about an hour; Cyprus is one pack with no joint group"
+      "note": "jobs short of the staff figure near the airport: 3,576 (before, packs today: ECN 297/3874); notes/T-4876.md; hold lifted 12-08 06:35 (maps-a4): the PH chain proved a row build, gate, join and freeze, and state.pkl is checked"
     },
     {
       "id": "t4686-ph-bsc",
