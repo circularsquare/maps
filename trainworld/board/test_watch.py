@@ -185,11 +185,16 @@ class LandTest(unittest.TestCase):
         lock.write_text("{}", encoding="utf-8")
         self.assertEqual(watch.land_lines(told), [])
         lock.unlink()
-        (line,) = watch.land_lines(told)
-        self.assertRegex(line, r'finish d "<sentence>" --task T-d .* --and a "<sentence>" --task T-a ')
-        self.assertEqual(watch.land_lines(told), [])          # the same set again
-        run("d", "working", status="running", hour=11)
-        self.assertEqual((watch.land_lines(told), told), ([], set()))
+        run("e", "done e")                                    # only copies of the main tree's game json: nothing to land
+        with mock.patch.object(watch, "with_work", lambda trees: set(trees) - {"e"}):
+            (line,) = watch.land_lines(told)
+            self.assertRegex(line, r'finish d "<sentence>" --task T-d .* --and a "<sentence>" --task T-a ')
+            self.assertNotIn(" e ", line)
+            self.assertEqual(watch.land_lines(told), [])          # the same set again
+            run("d", "working", status="running", hour=11)
+            self.assertEqual((watch.land_lines(told), told), ([], set()))
+        with mock.patch.object(watch, "overlap", lambda args, root=None: None):   # the check could not run: keep them all
+            self.assertEqual(watch.with_work(["a", "e"]), {"a", "e"})
 
 
 class SpinningTest(unittest.TestCase):

@@ -503,7 +503,7 @@ Run from maps root (`node trainworld/checks/<file>`). Retired one-offs are delet
 - `memory-breakdown.mjs`: memory by process, context and worker role on a save, a focus city alone against a big save (`compare`); what it measures and what it found: `docs/memory-breakdown.md`
 - `play.mjs`, `wait.mjs`, `cores.mjs`: persistent probe, log waiter, core claiming
 - `agent-tree.mjs`, `dev-nowatch.mjs`, `static-serve.mjs`: worktrees and per-agent Vite/static servers (`static-serve.mjs` also exports the server perf_bench and `load-invariants.mjs` use)
-- `overlap.mjs`: which open tree or the main tree holds each changed file; the launch refusal, the watch's `clash:` lines and a landing's main-tree blockers (T-5761)
+- `overlap.mjs`: which open tree or the main tree holds each changed file; the launch refusal, the watch's `clash:` lines and a landing's main-tree blockers (T-5761); `work` names the trees a landing would take something from, for the watch's `land together:` line (T-5841)
 - `snapbuild.cmd`, `snapbuild-frozen.cmd`: rebuilds 8800 keeping recent asset hashes (`tools/keep_assets.py`)
 - `t3297-mirror.mjs`: left/right running-side parity check
 - `keep_hunks.py`: stage hunks; `token_usage.py`: session token counts

@@ -17,7 +17,8 @@
 //   node trainworld/checks/agent-tree.mjs wasm   rebuilds the main tree's WASM for master's sim/, in turn with landings' (after a failed rebuild)
 //   node trainworld/checks/agent-tree.mjs warm-seed [--force] [--bg] [--dry-run]   refreshes .tw-trees/_seed/target for master's sim/ when stale (60 GB disk guard)
 //   node trainworld/checks/agent-tree.mjs park [--dry-run]   deletes sim/target of trees with no live agent and nothing written for 6 h (the next agent_cargo.py run re-seeds)
-//   node trainworld/checks/agent-tree.mjs remove <name> [--force]
+//   node trainworld/checks/agent-tree.mjs remove <name> [--force]   refuses without --force while an agent on the board works in the tree
+//        (or the board can't be read) or it has changes not on master (game json copied at new that still match the main tree's are none)
 //
 // finish = land + archive, one line per step: 1 the tree's changelog items parked, 2 land, 3 WASM when sim/ changed, 4 remove the tree,
 // 5 tasks.py done or left per task. It stops at the first failure and says what state things are in. A landing takes everything
@@ -41,7 +42,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pinSelf } from './cores.mjs';
 import { changedFiles } from './line-limit.mjs';
-import { CHANGELOG, MAIN, blockerMessage, clashLine, clashes, copiedFile, copiedUnedited, mainBlockers, owners, sha, treeFiles } from './overlap.mjs';
+import { CHANGELOG, MAIN, blockerMessage, clashLine, clashes, copiedAsMain, copiedFile, copiedUnedited, mainBlockers, owners, sha, treeFiles } from './overlap.mjs';
 import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './landings.mjs';
 import { trackRulesLine } from './track-rules.mjs';
 import { GATE_FLAGS, gateProblem, sourceGates } from './gates.mjs';
@@ -327,13 +328,13 @@ function warnGameJson(dir, when, copied = [], ref = 'master') {
 }
 
 // The main tree's uncommitted game json, copied into a new tree; the record of the copies is overlap.mjs's copiedFile.
-function copyGameJson(dir) {
-  const dirty = git(maps, 'status', '--porcelain', '--', GAME_JSON).split('\n').filter(Boolean)
-    .map((l) => l.replace(/^\s*[A-Z?]+\s+/, '')).filter((f) => f.endsWith('.json') && fs.existsSync(path.join(maps, f)));
+export function copyGameJson(dir, root = maps) {
+  const dirty = git(root, 'status', '--porcelain', '--', GAME_JSON).split('\n').filter(Boolean)
+    .map((l) => l.replace(/^\s*[A-Z?]+\s+/, '')).filter((f) => f.endsWith('.json') && fs.existsSync(path.join(root, f)));
   const record = {};
   for (const rel of dirty) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
-    fs.copyFileSync(path.join(maps, rel), path.join(dir, rel));
+    fs.copyFileSync(path.join(root, rel), path.join(dir, rel));
     record[rel] = sha(path.join(dir, rel));
   }
   fs.writeFileSync(copiedFile(dir), JSON.stringify(record, null, 2));
@@ -530,6 +531,17 @@ export function linkTree(dir, root = maps) {
     fs.symlinkSync(target, p, 'junction');
   }
   if (!isLink(path.join(dir, DATA))) fs.mkdirSync(path.join(dir, DATA, OWN_DATA), { recursive: true });
+}
+
+// Why `remove` without --force keeps the tree, or null (T-5841). `live` is liveTreeNames(): a just-launched agent has written
+// nothing yet, so only the board tells its tree from a finished one. Nothing is lost by the game json copies still the main tree's.
+export function removeRefusal(name, dir, live, root = maps) {
+  if (!live) return 'the board could not be read (live_trees.py failed), so an agent may still be working in it';
+  if (live.has(name.toLowerCase())) return 'an agent on the board is working in it; stop it first';
+  if (!fs.existsSync(path.join(dir, '.git'))) return null;
+  const same = new Set(copiedAsMain(dir, root));
+  const lost = changedFiles(dir).filter((f) => !same.has(f));
+  return lost.length ? `${lost.length} changed files not on master; land them or pass --force:\n  ${lost.slice(0, 10).join('\n  ')}` : null;
 }
 
 // Removes a tree and its branch. Never kills anything; names what may hold it when git cannot remove it.
@@ -1760,9 +1772,9 @@ if (cmd === 'new') {
 } else if (cmd === 'remove') {
   const { dir, branch } = treeOf(name);
   const force = rest.includes('--force');
-  if (fs.existsSync(path.join(dir, '.git'))) {
-    const { tw, other } = changes(dir);
-    if (!force && (tw.length || other.length)) fail(`${dir} has ${tw.length + other.length} changed files not on master; land them or pass --force`);
+  if (!force) {
+    const why = removeRefusal(name, dir, liveTreeNames());
+    if (why) fail(`${name} was not removed: ${why}`);
   }
   removeTree(dir, branch);
   console.log(`removed ${name}`);

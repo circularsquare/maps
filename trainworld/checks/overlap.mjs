@@ -3,6 +3,7 @@
 // uncommitted and untracked files. Two owners of one file will meet in a conflict or a refused fast-forward, so:
 //   node trainworld/checks/overlap.mjs [--json]                       the clashes now (board/watch.py prints them as "clash:")
 //   node trainworld/checks/overlap.mjs launch <tree> [--files a,b/]  why a new tree may not start (tasks.py launch); exit 1 when refused
+//   node trainworld/checks/overlap.mjs work <tree>...                 the named trees with work a landing would take, as JSON
 // agent-tree.mjs finish and land refuse up front when the main tree's dirty files meet the landing (mainBlockers).
 // The owners are read from git on every call, never stored, so they can't go stale; only the declaration sits on the board row.
 import { execFileSync } from 'node:child_process';
@@ -29,10 +30,15 @@ const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encodi
 // writes it last and nothing removes it, so it also says the tree is made.
 export const copiedFile = (dir) => path.join(git(dir, 'rev-parse', '--absolute-git-dir').trim(), 'tw-copied-game-json.json');
 export const sha = (p) => createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const copiedRecord = (dir) => { try { return JSON.parse(fs.readFileSync(copiedFile(dir), 'utf8')); } catch { return {}; } };
 export function copiedUnedited(dir) {
-  let record = {};
-  try { record = JSON.parse(fs.readFileSync(copiedFile(dir), 'utf8')); } catch { return []; }
-  return Object.entries(record).filter(([rel, hash]) => fs.existsSync(path.join(dir, rel)) && sha(path.join(dir, rel)) === hash).map(([rel]) => rel);
+  return Object.entries(copiedRecord(dir)).filter(([rel, hash]) => fs.existsSync(path.join(dir, rel)) && sha(path.join(dir, rel)) === hash).map(([rel]) => rel);
+}
+// T-5841: the copies whose bytes are the main tree's file now, so removing the tree loses nothing of them (an unedited copy the
+// main tree has changed since is not one).
+export function copiedAsMain(dir, root = twMaps()) {
+  const same = (a, b) => { try { return fs.readFileSync(a).equals(fs.readFileSync(b)); } catch { return false; } };
+  return Object.keys(copiedRecord(dir)).filter((rel) => same(path.join(dir, rel), path.join(root, rel)));
 }
 // A tree's own work under trainworld/: unedited copies and the changelog (moved item by item at landing) are not it.
 export function treeFiles(dir) {
@@ -130,6 +136,13 @@ function main() {
     const why = launchRefusals(name, (files ?? '').split(',').filter((s) => s.trim()), owners(root));
     for (const w of why) console.log(`launch refused: ${w}`);
     process.exit(why.length ? 1 : 0);
+  }
+  if (cmd === 'work') {
+    // T-5841: board/watch.py offers to land only trees a landing would take something from
+    const names = args.filter((a) => a !== '--json').slice(1);
+    const has = (n) => { const dir = path.join(root, '.tw-trees', n); try { return treeFiles(dir).length > 0; } catch { return false; } };
+    console.log(JSON.stringify(names.filter(has)));
+    return;
   }
   if (cmd) { console.error(`unknown command ${cmd}`); process.exit(2); }
   const found = clashes(owners(root));

@@ -28,7 +28,7 @@ day (tools/stalled.py, T-5709; checked every 5 minutes), so the orchestrator put
 A "clash:" line when two open trees, or a tree and the main tree's uncommitted work, change the same file (checks/overlap.mjs,
 T-5761; checked every 5 minutes), once per file and set of owners.
 A "land together:" line, once per set, when two or more trees' latest runner runs are done with unread reports (not
-"Code written") and there is no landing.lock: one agent-tree.mjs finish --and round (land_lines; every 5 minutes and
+"Code written"), each tree holds work a landing takes (not only game json copies), and there is no landing.lock: one agent-tree.mjs finish --and round (land_lines; every 5 minutes and
 on an agent's report).
 A "missing:" line when a shared place (a folder in data/, notes/, TASKS.md) or entries directly in it totalling SHARED_MIN
 vanished or kept under a tenth of their size since the last listing (shared_check, T-5728; every 15 minutes and after each
@@ -247,17 +247,22 @@ def spinning_lines(told, root=None):
     return out
 
 
+def overlap(args, root=None):
+    """checks/overlap.mjs's JSON answer, or None when it cannot run."""
+    maps = Path(root or tw()).parent
+    try:
+        out = subprocess.run(["node", str(HOME / "checks" / "overlap.mjs"), *args, "--maps", str(maps)], cwd=str(maps),
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return json.loads(out.stdout) if out.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
 def clash_lines(told, root=None):
     """A "clash:" line for each file two owners changed (two open trees, or a tree and the main tree: checks/overlap.mjs),
     once per file and set of owners; told holds the lines printed, and a clash that is gone leaves it."""
-    maps = Path(root or tw()).parent
-    try:
-        out = subprocess.run(["node", str(HOME / "checks" / "overlap.mjs"), "--json", "--maps", str(maps)], cwd=str(maps),
-                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
-                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        found = json.loads(out.stdout) if out.returncode == 0 else None
-    except (OSError, subprocess.SubprocessError, ValueError):
-        found = None
+    found = overlap(["--json"], root)
     if found is None:
         return []
     now = {f"clash: {c['file'].removeprefix('trainworld/')} changed by {' and '.join(c['owners'])}" for c in found}
@@ -266,6 +271,13 @@ def clash_lines(told, root=None):
     told.intersection_update(now)
     told.update(now)
     return lines
+
+
+def with_work(trees):
+    """The trees a landing would take something from: one holding only the main tree's game json copies would stop a
+    finish --and round with "nothing to land". All of them when the check cannot run, so the line still shows."""
+    found = overlap(["work", *trees])
+    return set(trees) if found is None else set(found)
 
 
 def land_lines(told):
@@ -281,6 +293,9 @@ def land_lines(told):
              if s.get("status") == "done" and s.get("report") in unread
              and not reports.first_line(unread[s["report"]]).lstrip("#* ").startswith("Code written")
              and (root.parent / ".tw-trees" / t).is_dir()]
+    if len(ready) > 1:
+        work = with_work([t for t, _ in ready])
+        ready = [(t, s) for t, s in ready if t in work]
     parts = [f'{t} "<sentence>" --task {s.get("task") or "<ids>"} --outcome "<outcome>" --change <kind>'
              for t, s in sorted(ready, key=lambda x: (x[0] in sim, x[0]))]
     now = {"land together: node trainworld/checks/agent-tree.mjs finish " + " --and ".join(parts)} if len(parts) > 1 else set()
