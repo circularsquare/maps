@@ -593,12 +593,19 @@ impl Network {
         if self.path_reversals(lap).into_iter().any(touching) { LoopKind::Balloon } else { LoopKind::Circle }
     }
 
+    /// `(first_in, last_out)` in `path`: the first entry arriving at `stops[1]` and the last leaving `stops[n - 2]`,
+    /// bounding the stretches touching `stops[0]` (`k <= first_in`) and `stops[n - 1]` (`k > last_out`).
+    fn end_bounds(&self, stops: &[u32], path: &[PathEntry]) -> (usize, usize) {
+        let (second, penult) = (stops[1], stops[stops.len() - 2]);
+        let first_in = path.iter().position(|&p| self.path_nodes(p).1 == second).unwrap_or(path.len());
+        let last_out = path.iter().rposition(|&p| self.path_nodes(p).0 == penult).unwrap_or(0);
+        (first_in, last_out)
+    }
+
     /// Whether node `k` of `lap` over loop stops `stops` (the node `lap[k]` leaves) lies on a stretch touching its first
     /// stop: before the lap first arrives at the second stop, or after it last leaves the last stop but one.
     pub fn by_first_stop(&self, stops: &[u32], lap: &[PathEntry]) -> impl Fn(usize) -> bool + use<> {
-        let (second, penult) = (stops[1], stops[stops.len() - 2]);
-        let first_in = lap.iter().position(|&p| self.path_nodes(p).1 == second).unwrap_or(lap.len());
-        let last_out = lap.iter().rposition(|&p| self.path_nodes(p).0 == penult).unwrap_or(0);
+        let (first_in, last_out) = self.end_bounds(stops, lap);
         move |k| k <= first_in || k > last_out
     }
 
@@ -614,9 +621,83 @@ impl Network {
         stops_loop_kind(self.line_stops(l), self.line_balloon(l))
     }
 
-    /// Where a line's trains reverse: partway, and where a balloon loop closes.
+    /// Internal reversals of a run (`1..path.len()`, matching `path_reversals`) that are a run end's own turn,
+    /// priced as `route_cycle` prices them: a fresh tail turn leaving `stops[0]` without reversing there (`came_in`
+    /// does not turn back into `path[0]`), or a turnaround lent by a `turnless` run end to a `turn_point` on a
+    /// touching stretch. Empty for a circle lap. Note: where a cycle reverses at stop 0 and also on a tail,
+    /// `route_cycle` frees the tail and charges the close +60 s whereas `end_turns` frees the close and leaves the
+    /// tail partway; the totals match (pinned by `t5695_run_end_turnaround_counted_once`).
+    pub fn end_turns(&self, stops: &[u32], path: &[PathEntry], kind: LoopKind, came_in: Option<PathEntry>) -> Vec<usize> {
+        self.end_turns_on(stops, path, kind, came_in, &mut [false, false])
+    }
+
+    /// `end_turns` with `lent` (`[start_lent, end_lent]`) tracking which ends already lent their turnaround on the
+    /// other run of an open cycle (`LENT0`/`LENT_K0` in `route_cycle`).
+    pub fn end_turns_on(&self, stops: &[u32], path: &[PathEntry], kind: LoopKind, came_in: Option<PathEntry>, lent: &mut [bool; 2]) -> Vec<usize> {
+        if kind == LoopKind::Circle || stops.len() < 2 || path.len() < 2 {
+            return vec![];
+        }
+        let balloon = kind == LoopKind::Balloon;
+        let came_in = if balloon { came_in.or_else(|| path.last().copied()) } else { came_in };
+        let mut fresh = came_in.map_or(!self.turn_end(stops[0]), |p| !self.turns_back(p, path[0]));
+        let mut lend_start = !lent[0] && self.turnless(stops[0]);
+        let mut lend_end = !balloon && !lent[1] && self.turnless(stops[stops.len() - 1]);
+        let (first_in, last_out) = self.end_bounds(stops, path);
+        let mut out = vec![];
+        for k in 1..path.len() {
+            let (p, q) = (path[k - 1], path[k]);
+            let node = self.path_nodes(p).1;
+            if !self.turns_back(p, q) {
+                fresh &= !stops.contains(&node);
+                continue;
+            }
+            let off_stop = !stops.contains(&node);
+            if fresh && off_stop && (self.turn_end(node) || self.platform_len(node) > 0) {
+                out.push(k);
+                fresh = false;
+                lend_start = false;
+                continue;
+            }
+            fresh = false;
+            if !off_stop || !self.turn_point(p) {
+                continue;
+            }
+            if balloon {
+                if lend_start && (k <= first_in || k > last_out) {
+                    out.push(k);
+                    lend_start = false;
+                    lent[0] = true;
+                }
+            } else if k <= first_in && k > last_out {
+                if lend_start || lend_end {
+                    out.push(k);
+                    if lend_start { lent[0] = true; } else { lent[1] = true; }
+                    lend_start = false;
+                    lend_end = false;
+                }
+            } else if k <= first_in && lend_start {
+                out.push(k);
+                lend_start = false;
+                lent[0] = true;
+            } else if k > last_out && lend_end {
+                out.push(k);
+                lend_end = false;
+                lent[1] = true;
+            }
+        }
+        out
+    }
+
+    /// Where a line's trains reverse: partway, and where a balloon loop closes (each run end's turn counted once).
     pub fn turn_count(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> usize {
-        self.path_reversals(path).len() + (stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Balloon) as usize
+        let kind = stops_loop_kind(stops, self.line_balloon(l));
+        let came_in = match kind {
+            LoopKind::Balloon => path.last().copied(),
+            LoopKind::None if path == self.line_path(l) => self.back_run(l).and_then(|b| b.1.last().copied()),
+            _ => None,
+        };
+        let end = self.end_turns(stops, path, kind, came_in).len();
+        self.path_reversals(path).len().saturating_sub(end) + usize::from(kind == LoopKind::Balloon)
     }
 
     // ---------------------------------------------------------------- cost

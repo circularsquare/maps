@@ -677,16 +677,18 @@ impl TrackApi {
     pub fn line_dwell_split(&self, line: u32) -> Vec<f64> {
         let n = &self.w.net;
         let Some(ls) = self.svc_line(line) else { return vec![0.0, 0.0] };
-        let turns = ls.runs[0].turn.iter().filter(|&&t| t).count() as f64;
         let circle = ls.kind == LoopKind::Circle;
         // T-2981: a one-way loop goes round once; T-3332: a run passing a stop stands nothing there
-        let stops: f64 = ls.runs.iter().take(ls.live_runs()).map(|r| {
-            (1..r.stop_s.len().saturating_sub(1)).filter(|&j| !r.turn[j] && !r.passes(j)).count() as f64 + if circle { 1.0 } else { 0.0 }
-        }).sum();
-        let ends = if circle { 0.0 } else { 2.0 };
-        let turns = turns + ls.runs[0].ends.len() as f64;
-        let ways = ls.live_runs() as f64;
-        vec![stops * n.line_dwell[line as usize] as f64, ways * (ends / 2.0 + turns) * n.line_turn[line as usize] as f64]
+        let (mut stops, mut turns) = (0.0, 0.0);
+        for r in 0..ls.live_runs() {
+            let run = &ls.runs[r];
+            stops += (1..run.stop_s.len().saturating_sub(1)).filter(|&j| !run.turn[j] && !run.passes(j)).count() as f64
+                + if circle { 1.0 } else { 0.0 };
+            let mid_stops = run.turn.iter().filter(|&&t| t).count();
+            let mid_ends = run.ends.iter().filter(|x| !x.3).count();
+            turns += (mid_stops + mid_ends + usize::from(!circle)) as f64;
+        }
+        vec![stops * n.line_dwell[line as usize] as f64, turns * n.line_turn[line as usize] as f64]
     }
 }
 

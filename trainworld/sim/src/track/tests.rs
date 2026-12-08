@@ -1747,7 +1747,8 @@ fn a_line_reversing_at_a_bare_track_end_runs() {
         assert_eq!(run.turn, vec![false, false]);
         assert_eq!(run.nodes.iter().filter(|&&n| n == t).count(), 2);
         assert_eq!(run.ends.len(), 1);
-        let (k, s, jump) = run.ends[0];
+        let (k, s, jump, own) = run.ends[0];
+        assert!(!own);
         assert_eq!(run.nodes[k as usize], x);
         assert!((jump - (ls.train_len + 2.0 * BARE_END_CLEAR_M)).abs() < 1e-9);
         let f = &run.free;

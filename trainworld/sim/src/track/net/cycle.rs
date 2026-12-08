@@ -1002,6 +1002,10 @@ impl Network {
         if !runs[1].is_empty() {
             cost += c.turn_s.terminus_s;
         }
+        let mut lent = [false, false];
+        let et0 = self.end_turns_on(c.runs[0], &runs[0], LoopKind::None, runs[1].last().copied(), &mut lent);
+        lent.swap(0, 1);
+        let et = [et0, self.end_turns_on(c.runs[1], &runs[1], LoopKind::None, runs[0].last().copied(), &mut lent)];
         let n0 = runs[0].len();
         let total = all.len();
         for i in 0..total {
@@ -1013,10 +1017,11 @@ impl Network {
             if !at_run_end && self.turns_back(p, q) {
                 let node = self.path_nodes(p).1;
                 let r = usize::from(i >= n0);
+                let k = if r == 0 { i + 1 } else { i + 1 - n0 };
                 let is_mid_stop = c.runs[r].len() > 2 && c.runs[r][1..c.runs[r].len() - 1].contains(&node);
                 if is_mid_stop {
                     cost += c.turn_s.dwell_s + TURN_MIN_S;
-                } else if !self.turn_end(node) {
+                } else if !et[r].contains(&k) {
                     cost += TURN_MIN_S;
                 }
             }
@@ -1031,37 +1036,30 @@ impl Network {
     /// `TURN_MIN_S`. With the cost, how many times the lap reverses partway: every reversal but the run end's turn.
     fn lap_price(&self, c: &CycleRuns, stops: &[u32], lap: &[PathEntry], balloon: bool) -> (f64, usize) {
         let mid = &stops[1..stops.len() - 1];
+        let kind = if balloon { LoopKind::Balloon } else { LoopKind::Circle };
+        let end_turns = self.end_turns(stops, lap, kind, lap.last().copied());
         let mut cost: f64 = lap.iter().map(|&p| self.entry_time(p)).sum::<f64>() + if balloon { c.turn_s.terminus_s } else { 0.0 };
         let mut partway = 0;
-        let (mut fresh, mut used) = (balloon && !self.stubs_turning_at(stops[0]).contains(&lap[0]), false);
-        let by_first = self.by_first_stop(stops, lap);
-        let mut lends = balloon && self.turnless(stops[0]);
         for i in 0..lap.len() {
             let (p, q) = (lap[i], lap[(i + 1) % lap.len()]);
             if let Some(w) = self.stub_w(p, q) {
                 cost += crate::track::stubturn::wrong_s(w.len);
             }
-            let node = self.path_nodes(p).1;
             if !self.turns_back(p, q) {
-                fresh &= !stops.contains(&node);
                 continue;
             }
+            let node = self.path_nodes(p).1;
             let s = if i + 1 == lap.len() && balloon {
-                if used { TURN_MIN_S } else { 0.0 }
+                0.0
             } else if mid.contains(&node) {
                 c.turn_s.dwell_s + TURN_MIN_S
-            } else if fresh && !stops.contains(&node) && (self.turn_end(node) || self.platform_len(node) > 0) {
-                used = true;
-                0.0
-            } else if lends && by_first(i + 1) && !stops.contains(&node) && self.turn_point(p) {
-                lends = false;
+            } else if end_turns.contains(&(i + 1)) {
                 0.0
             } else {
                 TURN_MIN_S
             };
             partway += usize::from(s > 0.0);
             cost += s;
-            fresh = false;
         }
         (cost, partway)
     }

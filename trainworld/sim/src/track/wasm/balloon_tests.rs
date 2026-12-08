@@ -194,3 +194,143 @@ fn t5426_tallinn_line_runs() {
     assert_eq!(net.path_reversals(&kept).into_iter().map(|k| net.path_nodes(kept[k - 1]).1).collect::<Vec<_>>(), [s]);
     assert!(net.check_line(l).is_ok(), "{:?}", net.check_line(l));
 }
+
+/// T-5695: a run end's turnaround (tail turn on `teardrop_tail`, or lent turn at Suur-Paala on `tallinn`) is
+/// counted once across service stands, capacity termini, dwell split, `turn_count` and `cycle_cost`.
+#[test]
+fn t5695_run_end_turnaround_counted_once() {
+    use crate::track::capacity::ResKind;
+    use crate::track::net::{CycleInput, CycleRuns, LapMode, LapRules, LineData, LoopKind, TurnCosts};
+    // 1. Balloon turning on the tail behind First (`teardrop_tail`): one turnaround, not two.
+    let s = super::test_util::scenes::teardrop_tail();
+    let mut a = s.a;
+    let id = a.w.net.alloc_line();
+    let stops = vec![s.first, s.mid, s.k, s.mid, s.first];
+    let cr = CycleRuns {
+        runs: [&stops, &[]],
+        vias: [&[], &[]],
+        one_way: true,
+        tram: false,
+        line: Some(id),
+        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+        exact: [&[], &[]],
+        fresh: &[],
+        lap: LapRules { mode: LapMode::Balloon, no_partway: false },
+    };
+    let cy = a.w.net.route_cycle(&cr, None).expect("tail-turning balloon lap");
+    let lap = cy.runs[0].clone();
+    let runs_data = crate::track::runs::autofill_with_path(&a.w.net, &[vec![], vec![]], &stops, true, Some(&lap));
+    let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "B".into(), colour: 0, stops: stops.clone(), path: lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: true, balloon: true, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![], back: None };
+    a.w.net.set_line(id, Some(d.clone())).unwrap();
+    a.w.reload();
+    assert_eq!(a.w.net.end_turns(&stops, &lap, LoopKind::Balloon, lap.last().copied()).len(), 1);
+    assert_eq!(a.w.net.turn_count(id, &stops, &lap), 1, "tail turn counted once");
+    let split = a.line_dwell_split(id);
+    assert!((split[1] - 180.0).abs() < 1e-6, "one turnaround in dwell split: {split:?}");
+    let terms: Vec<u32> = (0..a.w.svc.cap.res.len())
+        .filter(|&r| a.w.svc.cap.res[r].kind == ResKind::Terminus && a.w.svc.cap.users_of(r).iter().any(|u| u.owner && u.line == id))
+        .map(|r| a.w.svc.cap.res[r].node)
+        .collect();
+    assert_eq!(terms, vec![s.first], "one terminus at First, none at tail_end");
+    assert!(a.turn_limits().is_empty(), "tail turn is not a partway turn limit");
+    let rt_180 = a.w.svc.lines[id as usize].round_trip[0];
+    let inp = CycleInput::line(&a.w.net, id).expect("cycle input");
+    assert!((a.w.net.cycle_cost(&inp.runs(), &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6);
+    // Raising turnaround_s by 120 s lengthens the round trip by 120 s (1x, not 2x).
+    d.turnaround_s = 300.0;
+    a.w.net.set_line(id, Some(d)).unwrap();
+    a.w.reload();
+    let rt_300 = a.w.svc.lines[id as usize].round_trip[0];
+    assert!((rt_300 - rt_180 - 120.0).abs() < 1e-6, "round trip grew by 1x turnaround delta: {rt_180} -> {rt_300}");
+
+    // 2. Open line with lent turnaround at Suur-Paala (`tallinn`): two turnarounds, none at Suur-Paala.
+    let (mut a, [p, pu, sp, _]) = tallinn(true, Some(1500.0), 5000.0);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[p, pu], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let cy = cycle(&a, &[p, pu], false).expect("lent turn at Suur-Paala");
+    let mut d = a.w.net.line_data(l).unwrap();
+    d.back = Some(RoutedBack { stops: vec![pu, p], path: cy.runs[1].clone() });
+    a.w.apply(Op::Line { id: l, data: Some(d.clone()) }).unwrap();
+    let split = a.line_dwell_split(l);
+    assert!((split[1] - 360.0).abs() < 1e-6, "two end turnarounds, lent turn not double-counted: {split:?}");
+    let terms: Vec<u32> = (0..a.w.svc.cap.res.len())
+        .filter(|&r| a.w.svc.cap.res[r].kind == ResKind::Terminus && a.w.svc.cap.users_of(r).iter().any(|u| u.owner && u.line == l))
+        .map(|r| a.w.svc.cap.res[r].node)
+        .collect();
+    assert!(!terms.contains(&sp), "no terminus at lent turn Suur-Paala: {terms:?}");
+    let inp = CycleInput::line(&a.w.net, l).expect("cycle input");
+    assert!((a.w.net.cycle_cost(&inp.runs(), &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "open cycle_cost matches router");
+    let rt_180 = a.w.svc.lines[l as usize].round_trip[0];
+    d.turnaround_s = 300.0;
+    a.w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
+    let rt_300 = a.w.svc.lines[l as usize].round_trip[0];
+    assert!((rt_300 - rt_180 - 240.0).abs() < 1e-6, "lent open round trip grew by 2x turnaround delta: {rt_180} -> {rt_300}");
+
+    // 3. Open line [First, Mid] on `teardrop_tail` starting with a tail turn: one turnaround at First, `end_back` still dwells,
+    //    `cycle_cost` matches `route_cycle`.
+    let s = super::test_util::scenes::teardrop_tail();
+    let mut a = s.a;
+    let l = a.new_line_id();
+    let cr_open = CycleRuns {
+        runs: [&[s.first, s.mid], &[s.mid, s.first]],
+        vias: [&[], &[]],
+        one_way: false,
+        tram: false,
+        line: Some(l),
+        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+        exact: [&[], &[]],
+        fresh: &[],
+        lap: LapRules::default(),
+    };
+    let cy = a.w.net.route_cycle(&cr_open, None).expect("open cycle turning on tail behind First");
+    assert!((a.w.net.cycle_cost(&cr_open, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "tail-turn open cycle_cost matches router");
+    let runs_data = crate::track::runs::autofill_with_path(&a.w.net, &[vec![], vec![]], &[s.first, s.mid], false, Some(&cy.runs[0]));
+    let mut d = LineData {
+        rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "O".into(), colour: 0,
+        stops: vec![s.first, s.mid], path: cy.runs[0].clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
+        cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
+        outer: vec![], day: 0, hand: false, one_way: false, balloon: false, limit: 0, weekend: Default::default(),
+        ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: runs_data,
+        vias: vec![], back: Some(RoutedBack { stops: vec![s.mid, s.first], path: cy.runs[1].clone() }),
+    };
+    a.w.net.set_line(l, Some(d.clone())).unwrap();
+    a.w.reload();
+    let r0 = &a.w.svc.lines[l as usize].runs[0];
+    assert!(r0.ends.iter().any(|x| r0.nodes[x.0 as usize] == s.tail_end && x.3), "tail_end marked as run end's own turn: {:?}", r0.ends);
+    assert!(r0.end_back.is_some(), "return pass through First still dwells (`end_back`)");
+    assert!((a.line_dwell_split(l)[1] - 360.0).abs() < 1e-6, "two end turnarounds in dwell split: {:?}", a.line_dwell_split(l));
+    let terms: Vec<u32> = (0..a.w.svc.cap.res.len())
+        .filter(|&r| a.w.svc.cap.res[r].kind == ResKind::Terminus && a.w.svc.cap.users_of(r).iter().any(|u| u.owner && u.line == l))
+        .map(|r| a.w.svc.cap.res[r].node)
+        .collect();
+    assert!(!terms.contains(&s.tail_end), "no terminus at tail_end: {terms:?}");
+    let rt_180 = a.w.svc.lines[l as usize].round_trip[0];
+    d.turnaround_s = 300.0;
+    a.w.net.set_line(l, Some(d)).unwrap();
+    a.w.reload();
+    let rt_300 = a.w.svc.lines[l as usize].round_trip[0];
+    assert!((rt_300 - rt_180 - 240.0).abs() < 1e-6, "tail-turn open round trip grew by 2x turnaround delta: {rt_180} -> {rt_300}");
+
+    // 4. Negative case: a reversal after passing a stop in `stops` (`Mid -> First -> tail_end -> First -> Mid -> K`)
+    //    must NOT be absorbed as the run end's turn.
+    let s = super::test_util::scenes::teardrop_tail();
+    let mut a = s.a;
+    let l = a.new_line_id();
+    let stops = [s.mid, s.first, s.k];
+    let back_stops = [s.k, s.first, s.mid];
+    let cr_neg = CycleRuns {
+        runs: [&stops, &back_stops],
+        vias: [&[], &[]],
+        one_way: false,
+        tram: false,
+        line: Some(l),
+        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+        exact: [&[], &[]],
+        fresh: &[],
+        lap: LapRules::default(),
+    };
+    let cy = a.w.net.route_cycle(&cr_neg, None).expect("cycle reversing at tail_end after First");
+    assert!(cy.runs[0].iter().any(|&p| a.w.net.path_nodes(p).1 == s.tail_end), "run 0 reverses at tail_end after First");
+    assert!(a.w.net.end_turns(&stops, &cy.runs[0], LoopKind::None, None).is_empty(), "passing First clears fresh: tail_end is partway");
+    assert!((a.w.net.cycle_cost(&cr_neg, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "negative-case cycle_cost matches router");
+}

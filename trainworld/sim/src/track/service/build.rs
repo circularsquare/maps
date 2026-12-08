@@ -55,24 +55,27 @@ struct Served<'a> {
     stops: &'a [u32],
     path: &'a [PathEntry],
     running: bool,
-    circle: bool,
+    kind: LoopKind,
 }
 
-fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwell: f64) -> Option<Run> {
+fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<PathEntry>)>, rev: bool, lent: &mut [bool; 2], train_len: f64, dwell: f64) -> Option<Run> {
     let path = on.path;
     let running = on.running;
     let mut run = Run { tram: net.line_tram(l), ..Default::default() };
     // T-3348: each run's own stop nodes, run 1's in its order
     let psegs: Vec<PathEntry>;
     let stops = if rev {
-        // T-3954: the whole plan's return is the line's own (kept where routed); a part of it is worked out
-        let whole = on.stops == net.line_stops(l) && path == net.line_path(l);
-        let (stops, segs) = if whole { net.back_run(l)? } else { net.back_run_with(on.stops, path, net.line_rules(l), net.line_picks(l))? };
-        psegs = segs;
-        stops
+        let (stops, segs) = back?;
+        psegs = segs.clone();
+        stops.clone()
     } else {
         psegs = path.to_vec();
         net.fwd_stops_of(on.stops, path, net.line_rules(l), net.line_picks(l))
+    };
+    let came_in = match on.kind {
+        LoopKind::Circle => None,
+        LoopKind::Balloon => psegs.last().copied(),
+        LoopKind::None => if rev { path.last().copied() } else { back.and_then(|b| b.1.last().copied()) },
     };
     // T-4032, T-4037: the run is on the derived edges, one per path entry (each names a part of its track), so its
     // nodes are the path's and stops and turns are worked out on the path (`psegs`)
@@ -121,7 +124,7 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
     run.stop_idx = pidx.clone();
     run.away = stopped.iter().enumerate().filter(|x| !*x.1).map(|(j, _)| (j as u32, stops[j])).collect();
     if stops.iter().any(|&s| net.one_side(s).is_some() || net.by_track(s)) || !run.away.is_empty() {
-        run.pass = net.run_passes_as(&psegs, &pidx, on.circle, on.running);
+        run.pass = net.run_passes_as(&psegs, &pidx, on.kind == LoopKind::Circle, on.running);
         for &(j, _) in &run.away {
             run.pass[j as usize] = true;
         }
@@ -137,7 +140,7 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
     // T-5200: a non-exact open line leaving its starting terminus without a crossover (so it turns
     // past the terminus and passes back through its opposite platform before the next stop) stops
     // on that opposite platform too.
-    if !net.line_exact[l as usize] && !on.circle && run.stop_idx.len() >= 2 && run.stop_idx[0] == 0 {
+    if !net.line_exact[l as usize] && on.kind != LoopKind::Circle && run.stop_idx.len() >= 2 && run.stop_idx[0] == 0 {
         let start_node = run.nodes[0];
         let next_idx = run.stop_idx[1] as usize;
         if let Some(leave_side) = net.leave_side(psegs[0]) {
@@ -168,10 +171,11 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
         let after = marks.get(i + 1).map_or(f64::INFINITY, |&m| m - at);
         before.min(after) / 2.0
     };
+    let end_turns = if bare.is_empty() { vec![] } else { net.end_turns_on(&stops, &psegs, on.kind, came_in, lent) };
     for &k in &bare {
         let at = run.node_s[k];
         let d = (train_len / 2.0 + BARE_END_CLEAR_M).min(room(at));
-        run.ends.push((k as u32, at - d, 2.0 * d));
+        run.ends.push((k as u32, at - d, 2.0 * d, end_turns.contains(&k)));
     }
     for (j, &st) in stops.iter().enumerate() {
         let node_at = |i: usize| node_s[i];
@@ -215,8 +219,8 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
 }
 
 /// `profile::run` over a run's stops and the bare track ends it reverses at, standing `turn` at
-/// each end, leaving out the stops it passes (T-3332); `arr`/`dep` keep every stop, a passed one
-/// timed as the train goes by.
+/// each partway end (and 0 at a run end's own turn, `ends[e].3`), leaving out the stops it passes (T-3332);
+/// `arr`/`dep` keep every stop, a passed one timed as the train goes by.
 fn run_profile(run: &Run, dw: &[f64], dwell: f64, turn: f64, holds: &[Hold]) -> Profile {
     run_profile_planned(run, dw, dwell, turn, &hold_plan(run, holds, &mut profile::PlanMemo::default()))
 }
@@ -275,7 +279,7 @@ fn with_ends(run: &Run, dw: &[f64], dwell: f64, turn: f64) -> Option<(Vec<f64>, 
             }
             s.push(run.ends[e].1);
             jump.push(run.ends[e].2);
-            stand.push(turn);
+            stand.push(if run.ends[e].3 { 0.0 } else { turn });
             keep.push(None);
             e += 1;
         }
@@ -347,10 +351,16 @@ fn build_on(net: &Network, l: u32, stops: &[u32], path: &[PathEntry], running: b
     ls.cars = if want == 0 { fit } else { want.min(fit) };
     ls.train_len = ls.cars as f64 * CAR_LEN;
     let dwell = net.line_dwell[l as usize] as f64;
-    let on = Served { stops, path, running, circle: ls.kind == LoopKind::Circle };
-    let first = build_run(net, l, &on, false, ls.train_len, dwell);
-    // a loop that runs one way has no return run to build, whatever one-way track it goes round (T-3094)
-    let second = build_run(net, l, &on, true, ls.train_len, dwell).or_else(|| if ls.one_way { first.clone() } else { None });
+    let on = Served { stops, path, running, kind: ls.kind };
+    // T-3954: the whole plan's return is the line's own (kept where routed); a part of it is worked out
+    let whole = stops == net.line_stops(l) && path == net.line_path(l);
+    let back = if whole { net.back_run(l) } else { net.back_run_with(stops, path, net.line_rules(l), net.line_picks(l)) };
+    let mut lent = [false, false];
+    let first = build_run(net, l, &on, back.as_ref(), false, &mut lent, ls.train_len, dwell);
+    // a loop that runs one way has no return run to build, whatever one-way track it goes round (T-3094);
+    // on an open line, swap `lent` so run 1 inherits which ends run 0 already lent (a balloon's laps are independent)
+    if ls.kind == LoopKind::None { lent.swap(0, 1); } else { lent = [false, false]; }
+    let second = build_run(net, l, &on, back.as_ref(), true, &mut lent, ls.train_len, dwell).or_else(|| if ls.one_way { first.clone() } else { None });
     match (first, second) {
         (Some(a), Some(b)) => {
             ls.runs = [a, b];
