@@ -75,7 +75,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5810 [P2] {L:world-tooling} No upper population limit for whole-unit rows
   - Context: pop_vs_fua fails a pack holding over 1.5x its 2015 urban area. Rows built from whole admin units do so by design (DECISIONS 2026-10-19), so 134 rows carry the same one-off relax; Angeles parked at 1.502 on 12-08.
   - Goal: Whole-unit rows have no upper limit on this check (the lower one stays), the 134 copied relaxes go, and no row parks on it again.
-- T-5812 [P2] {L:world-tooling} Browser gate tells a page flake from a data fault
+- T-5812 [P2] {L:world-tooling} Browser gate tells a page flake from a data fault (taking, 2026-12-08, agent t5812)
   - Context: The gate browser check parked Yekaterinburg on one refused resource load (12-08) and 13 rows when its Vite died (12-07); neither was a data fault, and each costs a re-run and a join of hours. Diagnosis: artifacts/trainworld/review/yek-browser-park-2026-12-08.md.
   - Goal: A network error retries the city once in a fresh page and names its URL; a dead gate server says so instead of failing rows.
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed

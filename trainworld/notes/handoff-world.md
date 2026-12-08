@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 1e770f9d-7c1f-44f0-8315-b2de7ff5e605, name maps-a4, account 1, since 2026-12-07 21:26
-Updated: 2026-12-08 16:13
+Updated: 2026-12-08 17:10
 
 The world-data orchestrator's file (her 12-07 21:16: "ok yeah we can split off world data into its own orchestrator"). What it owns and how it works beside the trainworld orchestrator: docs/orchestrator.md "World-data orchestrator". Start: `/takeover trainworld world`. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status` (world run, queue, core claims), `tools/rebuildq.py`, notes/T-5725.md.
 
@@ -31,7 +31,10 @@ Checked 22:41: state.pkl written 22:01 and checked (artifacts/trainworld/review/
 
 **16:13:** Russia 147 of 174 built, no new parks; left are the North Caucasus group (mak-ru, 24) and sif/sel/kcx: builds end ~17:15, then the join (100 steps, T-5817 is in). Prepared the federal-district split, not applied: RUS ADM1 -> district table for country_rules.SOLVE_REGIONS (Geofabrik's cut, all 83 ADM1 covered; draft artifacts/trainworld/scratch/orchestrator/ru_solve_regions.txt, from ru_fd_map.py). After the join: compare cross-district pairs (Perm/Ufa vs Yekaterinburg/Chelyabinsk) of the whole-block join against a split solve on 2 cores, then add it, set the rows' solve_region under the plan lock, and run t5657-yek-gate/join split. Border fits still wait on her answer about job totals.
 
+**17:10 (session now maps-92, account switched; Orchestrator line still names this session id):** Russia RUN FAULT 16:40: the gate's browser check timed out opening the page (page.goto's default 30 s, city-browser.mjs:273) on all 20 rows of regions 2 (northwest) and 3 (North Caucasus) and on mcu; every data check passed. Region 1 gated; new data parks iss and okt (top_zone_jobs_share 0.24, 0.22) plus yek. Smoke 17:06: gate browser check on mcu PASS (2 unrelated FAILs: incremental-state-rows money, i18n; trainworld's). Runner restarted 17:06 (start_hidden rebuildq-run.cmd, cmd pid 32204, python 25168); t5657-ru running again: takes up built rows without rebuilding, gates, joins. If it faults the same way, wait for T-5812 (worker t5812) to land, then run again. Japan far_km sweep: far0 done (identical); 25/50/100 died with the account switch: rerun after Russia's gate (artifacts/trainworld/scratch/t5548-m0/far_sweep.py <maps> <exe> 25 50 100, exe joint_gravity_l1.exe).
+
 ## Her words
+- 12-08 17:03-17:08: "also please try to not bug the main orchestrator super often cuz they're busy, in general. just when ur blocjked / need somethign from them." / "like right now, what are you sending them?" / ":/ how much time is needed for a time out? i feel like an overloaded machine should not be causing this." -> rule in docs/orchestrator.md; T-5847 closed (superseded by T-5849); T-5812 worker started 17:08 (Sonnet, tree t5812, brief artifacts/trainworld/t5812/brief.md).
 - 12-08 16:58: "ok so... the thing is i dont actually care that much about commutes ... the thing i really care about is calibrating the total number of trips at each distance, ignorign zone. is there any way we could possibly get an approximation of that?" then "yeah, i think thatd be great." -> T-5548 retargeted (tasks.py left; plan "Target changed"), T-5849 filed for trainworld (trip counter), Japan survey tables next (mine). L1 identity check passed 16:51 (by_pack identical).
 - 12-08 16:59: "btw could i switch u to the other account or would that break anything" (answered: use /takeover trainworld world in an account-2 tab after the far_km sweep ends, not /login here).
 - 12-08 16:55: "yeah we can make that goal change. thanks!" -> T-5548 plan exit 3 changed (pairs both ways together, 2x; commute-length shares within 20% of the census instead of the 5% metro test).
