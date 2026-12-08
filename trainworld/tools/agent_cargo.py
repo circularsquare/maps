@@ -610,12 +610,15 @@ FIGURE_FILE_FLAGS = ("--lines", "--meta", "--save", "--snapshot")
 
 
 def figure_args(argv):
-    """demand_mem runs in trainworld/sim, so a relative FILE is made absolute from where `figures` was run, as
-    worker_allowlist.figure_out reads it."""
-    out = list(argv)
+    """demand_mem runs in trainworld/sim, so a relative FILE is made absolute from where `figures` was run. Its --lines
+    and --meta files are written by Rust, outside the venv's write guard, so the guard's rule is asked here."""
+    out, roots = list(argv), twpaths.writable()
     for i, a in enumerate(argv[:-1]):
         if a in FIGURE_FILE_FLAGS and not argv[i + 1].startswith("--"):
             out[i + 1] = os.path.abspath(argv[i + 1])
+            why = roots and a in ("--lines", "--meta") and twpaths.refusal("open", (out[i + 1], "w", os.O_WRONLY), roots, twpaths.barred())
+            if why:
+                raise SystemExit(f"agent_cargo.py figures: {why}")
     return out
 
 

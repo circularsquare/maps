@@ -124,11 +124,9 @@ def settings(tree=None):
         "permissions": {
             "allow": agy_session.read_rules() + [git_rm_guard.agy_allow_rule(),
                 r"command(regex:npm run check --prefix trainworld%sapp)" % SEP,
-                *worker_allowlist.agy_allow(SEP, SAFE, ARG),
+                *worker_allowlist.agy_allow(SEP, ARG, tree),
                 *worker_allowlist.agy_write(tree),
-                *worker_allowlist.agy_scratch_run(SEP, tree, ARG),
                 *worker_allowlist.agy_more_allow(SEP, ARG),
-                *worker_allowlist.agy_figure_allow(SEP, tree),
                 worker_allowlist.agy_checks(SEP, SAFE),
                 *worker_allowlist.agy_tree_allow(SEP, tree),
                 # play.mjs calls are JS in quotes: do 'act.camera([1,2], 3)' (T-4261)
@@ -136,7 +134,7 @@ def settings(tree=None):
                 "read_file(%s)" % twpaths.maps().as_posix(),
             ],
             "deny": agy_session.backstop_rules(agent_tree=False) + git_rm_guard.agy_deny_rules() + [r"command(regex:cargo( .*)?)"]
-                    + worker_allowlist.agy_deny(tree)
+                    + worker_allowlist.agy_deny()
                     + ["write_file(%s)" % p for p in sorted(temp_dirs()) + PROTECTED],
         },
     }
@@ -527,7 +525,7 @@ def held_prompt(why):
 
 
 def release_cores(tree_name, say):
-    """A worker claims by hand under its tree's name with no pid (worker_allowlist.cores_form): its claim ends with its run."""
+    """A worker claims by hand under its tree's name (worker_allowlist.py_runs): its claim ends with its run."""
     code, out = sh([sys.executable, str(twpaths.maps() / "cores.py"), "release", tree_name], timeout=60)
     say("cores.py release %s: %s" % (tree_name, out.strip()[-200:] or code))
 

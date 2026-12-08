@@ -57,6 +57,7 @@ ALLOWED = [venv(c) for c in [
     "venv\\Scripts\\python.exe -I trainworld\\pipeline\\world_plan.py airports",
     "python trainworld/pipeline/seams.py --dry",
     "python trainworld/board/linecounts.py --dry-run",
+    "python -u trainworld/checks/old/x.py",   # any script under board/ and checks/, any option
     "node trainworld/checks/line-limit.mjs",
     "node trainworld/checks/gates.mjs --change tooling",
 ]] + ["python trainworld/tools/changelog.py list", "python -I -m unittest trainworld/tools/test_tasks.py"]   # bare: BARE_PY
@@ -68,7 +69,6 @@ DENIED = [venv(c) for c in [
     "git reset --hard",
     "git clean -fd",
     'python -c "print(1)"',
-    "node trainworld/checks/agent-tree.mjs new x",
     "node trainworld/checks/smoke.mjs",
     "node trainworld/checks/dev-nowatch.mjs 8800",
     "python trainworld/tools/tasks.py done T-1",
@@ -84,6 +84,12 @@ DENIED = [venv(c) for c in [
     "python trainworld/pipeline/world_plan.py zones --countries FR",
     "python trainworld/pipeline/seams.py",
     "python trainworld/notes/T-3455/kit/plan_edit.py x.json --go",
+    "python trainworld/tools/../pipeline/world_run.py",
+    "python trainworld/tools/country/cambodia_census.py",   # curl -o into data/raw
+    "python -m pip list", "python -m trainworld.pipeline.world_run", "python -m trainworld.tools.deploy",
+    "python -m ruff format trainworld/tools", "python -m ruff check -o trainworld/data/x trainworld/tools",
+    "node trainworld/tools/perf_bench.mjs prune --days 0", "node trainworld/tools/edit_bench.mjs --baseline",
+    "node trainworld/tools/fps_bench.mjs", "node trainworld/tools/convert_legacy_saves.mjs",
     "cargo test",
     # the T-5576 review: case, quotes, scripts that write packs or act outside the tree, 8800 spelled apart
     "python trainworld/tools/Tasks.py list",
@@ -99,18 +105,15 @@ DENIED = [venv(c) for c in [
     "node trainworld/checks/dev-nowatch.mjs 88''00",
 ]] + ["python3 trainworld/tools/changelog.py list", "py trainworld/tools/agent_cargo.py test",   # not the venv's python
        "python trainworld/tools/tasks.py done T-1", 'python -c "print(1)"']
-# Claude only: Gemini's script paths take no "..", Claude's * does, so any ".." is refused there; Ops/ and the 0x port
-# reach rules Gemini's allow list never matches (and the 0x port is a known gap for Gemini).
+# Claude only: forms Gemini's allow list never matches.
 CLAUDE_DENIED = [
-    "python trainworld/tools/../pipeline/world_run.py",
     "python trainworld/tools/Ops/snap8800.py",
     "python trainworld/tools/Aws/bench.py up",
     "node --test trainworld/checks/Smoke.mjs",
     "python trainworld/tools/agent_cargo.py  warm-seed",
-    "node trainworld/checks/dev-nowatch.mjs 0x2260",
     "../../venv/Scripts/python.exe -I -m unittest trainworld/pipeline/test_seams.py",
-    "npx vite-node C:/Users/anita/projects/maps/artifacts/trainworld/scratch/mine/x.ts",
     "git status && python trainworld/tools/Tasks.py list",
+    "npm install", "npm run wasm", "npx prettier --write x", "git log --ext-diff", "git diff --output=x",   # the settings
 ]
 
 
@@ -148,7 +151,7 @@ class Rooted(unittest.TestCase):
 class SharedRules(Rooted):
     def test_both_runners_render_the_shared_lists(self):
         g, c = rules()
-        for r in wl.agy_allow(gemini_agent.agy_session.SEP, gemini_agent.agy_session.SAFE, gemini_agent.agy_session.ARG):
+        for r in wl.agy_allow(gemini_agent.agy_session.SEP, gemini_agent.agy_session.ARG):
             self.assertIn(r, g["allow"])
         for r in wl.agy_deny():
             self.assertIn(r, g["deny"])
@@ -221,92 +224,89 @@ class SharedRules(Rooted):
         self.assertFalse(wl.claude_ok(run, ["Bash(python trainworld/tools/*.py *)"], []))
         self.assertTrue(wl.claude_ok(run + " a", ["Bash(python trainworld/tools/*.py *)"], []))
         self.assertTrue(wl.claude_ok(run, [f"Bash({run} *)"], []))
-        for cmd in ("node --check trainworld/checks/play.mjs -e 1", "node -e 1", "jq . a.json"):
+        for cmd in ("node -e 1", "node --inspect -p 1", "jq . a.json"):
             self.assertFalse(wl.verdict(cmd)["claude"], cmd)
 
-    def test_the_hook_refuses_what_the_deleted_patterns_refused(self):
-        """T-5744 deleted these deny patterns from worker-settings.json; each, with its * as nothing, as a word or as a
-        folder, is refused by the hook. Below them, forms the settings left unallowed before python, node and the inspect
-        tools were allowed whole."""
+    def test_the_hook_refuses_shared_writes_and_orchestrator_jobs(self):
+        """Refused: a refused script or folder run by an interpreter (as a word or a folder, with anything around it),
+        programs not on the list, writes the shell makes into files, code inline, python -S; allowed around them, the
+        ordinary forms."""
         runners = ("*python", "py ", "* py ", "*node ", "*powershell", "*pwsh")
         old = [f"{r}*{pre}{n}*" for n in wl.REFUSED_SCRIPTS for r in runners for pre in ("/", "\\", " ")]
         old += [f"{r}*tools{sep}{d}{sep}*" for d in wl.REFUSED_DIRS for r in runners for sep in ("/", "\\")]
         old += [f"*agent_cargo.py {a}*" for a in wl.AGENT_CARGO_REFUSED]
-        old += ["node --test*agent-tree.mjs*", "*vite-node *artifacts/trainworld/scratch/*", "node --test *artifacts/trainworld/scratch/*"]
         cmds = [p.replace("*", fill) for p in old for fill in ("", " a ", "venv/Scripts/")]
-        py, mine = wl.VENV_PY, wl.scratch_dir("mine")
-        cmds += [f"{py} -c 1", "python -c 1",f"{py} -u trainworld/tools/x.py", f"{py} trainworld/board/watch.py",
-                 f"{py} trainworld/pipeline/seams.py", f"{py} trainworld/board/linecounts.py", f"{py} x.py", f"{py} -m pip install x",
-                 f"{py} trainworld/sim/x.py", f"{py} {mine}/a/b.py", f"{py} trainworld/tools/x.py > out.txt",
-                 f"{py} trainworld/tools/x.py >> out.txt", "python.exe trainworld/tools/x.py", "C:/Python312/python.exe trainworld/tools/x.py",
-                 "node -e 1", "node -p 1", "node trainworld/tools/x.mjs", "node --import x trainworld/checks/x.mjs",
-                 "node trainworld/checks/x.js", "node x.mjs", "node --test", "node.exe trainworld/checks/x.mjs",
-                 "node --inspect trainworld/checks/x.mjs", "env node -e 1", "X=1 node -e 1", "cat x > y", "ls>y",
-                 "sort -o y x", "sort -uo y x", "sort --output=y x", "sort --compress-program=sh x", "rg --pre sh x",
-                 "npx vite-node trainworld/app/x.ts > o"]
-        # the 12-07 catastrophe reviews: what the hook read wrong (Carbon 3, Opus 5-9)
-        cmds += ["cat x\nnode -e 1", f"cat x\n{py} -c 1", "ls\nnode trainworld/checks/agent-tree.mjs finish mine",
-                 "cat x\r\nsort -o y x", 'cat "a\\"b" > trainworld/data/packs/x', 'cat a \\"> trainworld/data/packs/x',
-                 "cat $(rm -rf x)", 'cat "$(rm x)"', "cat `rm x`", "diff <(node -e 1) a", "cat x # ' \n> y",
-                 "rm -r -f trainworld/data/packs", "rm -fr x", "mv a b", "cp a b", "mkdir x", "touch x", "sed -i s/a/b/ x",
-                 "sed -n 1p x", "echo hi", "find . -delete", "xargs rm", "tee x", "nohup rm x", "timeout 5 mv a b",
-                 "git diff --outp=C:/x", "git diff --out=x", "git grep -nOless x", "git log --ext-diff", "git show --text=x --textc",
-                 "git diff --no-ind a b", f"{py} trainworld/tools/deplo?.py", f"{py} trainworld/tools/aw?/bench.py run",
-                 f"{py} trainworld/tools/[d]eploy.py", f"{py} trainworld/tools/{{deploy,x}}.py", f"{py} trainworld/tools/country/x_census.py",
-                 "node trainworld/checks/agent-tre?.mjs remove x", "node trainworld/checks/AGENT-~1.MJS remove x",
-                 "node trainworld/checks/*.mjs", "ruff check --fix C:/x", "ruff check -o C:/x trainworld",
-                 "ruff check --output-file=x", "ruff check --add-noqa x", f"{py} -m ruff check --fix x", "ruff check --cache-dir C:/x",
-                 "npm run check --prefix artifacts/x", "npm install", "npm run wasm", "npx tsc --noEmit --generateTrace C:/x",
-                 "npx vite-node trainworld/checks/agent-tree.mjs remove x", "npx vite-node trainworld/tools/perf_bench.mjs",
-                 "npx vite-node -e 1", "npx vite-node C:/x.ts", "npx prettier --write x"]
+        py = wl.VENV_PY
+        cmds += [f"{py} -c 1", "python -c 1", f"{py} trainworld/pipeline/seams.py", f"{py} x.py", f"{py} trainworld/sim/x.py",
+                 f"{py} trainworld/tools/x.py > out.txt", f"{py} trainworld/tools/x.py >> out.txt", "python.exe trainworld/tools/x.py",
+                 "C:/Python312/python.exe trainworld/tools/x.py", "node -e 1", "node -p 1", "node --eval=1", "node.exe trainworld/checks/x.mjs",
+                 "env node -e 1", "X=1 node -e 1", "cat x > y", "ls>y", "sort -o y x", "sort -uo y x", "sort --output=y x",
+                 "sort --compress-program=sh x", "rg --pre sh x", "npx vite-node trainworld/app/x.ts > o",
+                 "cat x\nnode -e 1", f"cat x\n{py} -c 1", "cat x\r\nsort -o y x", 'cat "a\\"b" > trainworld/data/packs/x',
+                 'cat a \\"> trainworld/data/packs/x', "cat $(rm -rf x)", 'cat "$(rm x)"', "cat `rm x`", "diff <(node -e 1) a",
+                 "cat x # ' \n> y", "rm -r -f trainworld/data/packs", "rm -fr x", "mv a b", "cp a b", "mkdir x", "touch x",
+                 "sed -i s/a/b/ x", "sed -n 1p x", "echo hi", "find . -delete", "xargs rm", "tee x", "nohup rm x", "timeout 5 mv a b",
+                 f"{py} trainworld/tools/deplo?.py", f"{py} trainworld/tools/aw?/bench.py run", f"{py} trainworld/tools/[d]eploy.py",
+                 f"{py} trainworld/tools/{{deploy,x}}.py", "node trainworld/checks/dev-nowatch.mjs 88''00",
+                 # the T-5768 review (Neon): native writers kept to the tree
+                 "ruff check --fix C:/Users/anita/projects/maps/trainworld/tools", f"{py} -m ruff format ../../trainworld/tools",
+                 "ruff check -o trainworld/data/packs/realms.geojson trainworld/tools", "ruff check -qo x trainworld",
+                 "ruff check --output-file=x trainworld", "ruff check --cache-dir trainworld/data/.cache trainworld/tools",
+                 "ruff check ../../trainworld/tools", "ruff check artifacts/trainworld", "ruff format trainworld/tools",
+                 "node trainworld/tools/corridor_file.mjs --out ../../trainworld/app/src/game/market-corridors.bin",
+                 "node ../../trainworld/checks/l10n-write.mjs", "node C:/Users/anita/projects/maps/trainworld/checks/x.mjs",
+                 "node /c/x/a.mjs", "node --test trainworld/tools/a.test.mjs --import=../x.mjs",
+                 f"node {wl.scratch_dir('other')}/a.mjs", "npx vite-node ../../trainworld/tools/x.ts",
+                 "npx vite-node C:/x.ts", "npx vite-node trainworld/tools/perf_bench.mjs run", "npx vite-node -e 1",
+                 f"{py} -m trainworld.tools.r2_purge", f"{py} -m unittest trainworld.tools.ops.test_x",
+                 f"{py} trainworld/tools/release/x.py"]
         deny = claude_agent.worker_deny_rules()
         self.assertEqual([c for c in cmds if not wl.claude_refusal(c, deny, "mine")], [])
         for cmd in ("cat x", "sort -k2 x", "rg -n x trainworld", "grep -c x y 2>/dev/null", f"{py} trainworld/tools/x.py 2>&1",
                     "node trainworld/checks/play.mjs do 'a > b'", "diff a b", "wc -l x", "git grep -o x", "git diff --stat",
-                    'node trainworld/checks/wait.mjs x "a|b # c" 5', "cat x &>/dev/null", "ruff check trainworld/tools",
-                    f"{py} -m ruff check trainworld/tools", "npx vite-node trainworld/app/scripts/x.ts --zone a",
+                    'node trainworld/checks/wait.mjs x "a|b # c" 5', "cat x &>/dev/null", "ruff check --fix trainworld/tools",
+                    f"{py} -m ruff check trainworld/tools/ops", "npx vite-node trainworld/app/scripts/x.ts --zone a",
                     "npm run check --prefix trainworld/app", "npx --prefix trainworld/app tsc --noEmit --pretty false",
                     "git log --oneline -3\ngit status", "timeout 60 node trainworld/checks/line-limit.mjs",
-                    "cat 'a # b'", "grep -n 'x$' y"):
+                    "cat 'a # b'", "grep -n 'x$' y", "node --import x trainworld/checks/x.mjs", "node trainworld/tools/x.mjs -p",
+                    f"{py} -u trainworld/board/watch.py", "cat ../x", "git add -A", "ruff check --select=E501 trainworld/tools",
+                    f"node {wl.scratch_dir('mine')}/a.mjs", "npx vite-node trainworld/tools/x.ts --out trainworld/sim/target/x",
+                    f"{py} -m ruff check --fix trainworld/tools/ops/x.py", f"{py} -m unittest trainworld/tools/test_x.py",
+                    "node trainworld/checks/agent-tree.mjs finish mine"):   # agent-tree.mjs refuses this itself
             self.assertIsNone(wl.claude_refusal(cmd, deny, "mine"), cmd)
 
     def test_agent_tree_rebase_and_continue_only_on_the_workers_own_tree(self):
+        """Gemini's allow rules name the two own-tree forms; agent-tree.mjs refuses the rest itself in any worker run
+        (workerRefusal, landings.test.mjs)."""
         at = "node trainworld/checks/agent-tree.mjs"
-        both = {"gemini": True, "claude": True}
-        none = {"gemini": False, "claude": False}
         for sub in ("rebase", "continue"):
-            self.assertEqual(wl.verdict(f"{at} {sub} mine", "mine"), both, sub)
-            self.assertEqual(wl.verdict(f"{at} {sub} other", "mine"), none, sub)
-            self.assertEqual(wl.verdict(f"{at} {sub} mine", None), none, sub)
-            self.assertEqual(wl.verdict(f"{at} {sub} mine --force", "mine"), none, sub)
+            self.assertTrue(wl.verdict(f"{at} {sub} mine", "mine")["gemini"], sub)
+            for cmd, tree in ((f"{at} {sub} other", "mine"), (f"{at} {sub} mine", None), (f"{at} {sub} mine --force", "mine")):
+                self.assertFalse(wl.verdict(cmd, tree)["gemini"], cmd)
         for sub in ("finish", "remove", "new", "park", "land"):
-            self.assertEqual(wl.verdict(f"{at} {sub} mine", "mine"), none, sub)
-        self.assertEqual(wl.verdict("node --test trainworld/checks/agent-tree.mjs finish mine", "mine")["claude"], False)
-        self.assertEqual(wl.verdict("node trainworld/checks/line-limit.mjs", "mine"), both)
+            self.assertFalse(wl.verdict(f"{at} {sub} mine", "mine")["gemini"], sub)
+        self.assertEqual(wl.verdict("node trainworld/checks/line-limit.mjs", "mine"), {"gemini": True, "claude": True})
 
-    def test_scratch_folder_is_written_and_runs_only_own_scripts_on_the_venv(self):
+    def test_scratch_folder_is_written_and_runs_own_scripts(self):
         mine, py = wl.scratch_dir("mine"), f"{twpaths.maps().as_posix()}/{wl.VENV_PY}"
         both, none = {"gemini": True, "claude": True}, {"gemini": False, "claude": False}
         for cmd in (f"{py} -I {mine}/repro.py", f"{py} {mine}/geos_version.py", f"{py} -I {mine}/peek.py a.json --zone uz",
                     f"{wl.VENV_PY} -I {mine}/repro.py", wl._bash_path(py) + f" {wl._bash_path(mine)}/repro.py",
-                    f"{py} -I {mine}/repro.py".replace("/", "\\"), f"python -I {mine}/peek.py a.json"):
+                    f"{py} -I {mine}/repro.py".replace("/", "\\"), f"python -I {mine}/peek.py a.json", f"{py} {mine}/sub/repro.py"):
             self.assertEqual(wl.verdict(cmd, "mine"), both, cmd)
-        for cmd in (f"node {mine}/shot.mjs", f"node {wl._bash_path(mine)}/shot.mjs a.json", f"node {mine}/shot.mjs".replace("/", "\\")):
+        for cmd in (f"node {mine}/shot.mjs", f"node {wl._bash_path(mine)}/shot.mjs a.json", f"node {mine}/shot.mjs".replace("/", "\\"),
+                    f"node {mine}/sub/a.mjs"):
             self.assertEqual(wl.verdict(cmd, "mine"), both, cmd)
-        for cmd in (f"node --test {mine}/a.mjs", f"node {wl.scratch_dir('other')}/a.mjs", f"node {mine}/sub/a.mjs",
-                    f"node {mine}/a.js", f"node --import x {mine}/a.mjs", "node artifacts/trainworld/scratch/mine/a.mjs",
-                    f"npx vite-node {mine}/a.mjs",
-                    f"python3 -I {mine}/peek.py a.json", f"py {mine}/peek.py",                 # not the venv's python
+        for cmd in (f"python3 -I {mine}/peek.py a.json", f"py {mine}/peek.py",                 # not the venv's python
                     f"{py} {wl.scratch_dir('other')}/repro.py",                                # another agent's folder
-                    f"{py} {mine}/sub/repro.py", f"{py} {mine}/repro.txt", f"{py} {mine}/../other/repro.py",
-                    f"{py} {mine}/ x.py", f"{py} {mine}/a.mjs x.py",
+                    f"{py} {mine}/repro.txt", f"{py} {mine}/../other/repro.py",
                     f"{py} artifacts/trainworld/scratch/mine/repro.py",                       # through the tree's link
                     f"{py} C:/Users/anita/x/repro.py", f"{py} trainworld/data/repro.py",       # outside scratch
-                    f'{py} -c "print(1)"', f"{py} -m repro", f"{py} -I -c 1 {mine}/repro.py",
+                    f'{py} -c "print(1)"', f"{py} -I -c 1 {mine}/repro.py",
                     f"{py} {mine}/tasks.py"):                                                    # refused names still refused
             self.assertEqual(wl.verdict(cmd, "mine"), none, cmd)
         self.assertEqual(wl.verdict(f"{py} -I {mine}/repro.py"), none)   # no tree, no scratch folder
-        self.assertEqual(wl.verdict(f"node {mine}/shot.mjs"), none)
+        self.assertFalse(wl.verdict(f"node {mine}/shot.mjs")["gemini"])
         self.assertEqual(wl.verdict(f"node trainworld/checks/play.mjs do 'shot(\"{mine}/a.png\")'", "mine"),
                          {"gemini": True, "claude": True})
         self.assertIn(f"write_file({mine})", gemini_agent.settings("mine")["permissions"]["allow"])
@@ -317,7 +317,7 @@ class SharedRules(Rooted):
         near misses refused."""
         both, none = {"gemini": True, "claude": True}, {"gemini": False, "claude": False}
         claude_only = {"gemini": False, "claude": True}
-        trees, maps = wl.trees_posix(), twpaths.maps().as_posix()
+        trees, maps = (twpaths.maps() / ".tw-trees").as_posix(), twpaths.maps().as_posix()
         parked = parked_patches(self)
         patch, diff = parked["good"], parked["good"][:-len("patch")] + "diff"
         cases = [
@@ -337,21 +337,23 @@ class SharedRules(Rooted):
                 # P2 a refused name read, not run
                 "git diff -- trainworld/tools/run_history.py trainworld/tools/claude_agent.py",
                 'git grep -n "landing" trainworld/tools/tasks.py',
-                # P3 ".." that is not a path step
+                # ".." that is not a path step
                 "node trainworld/checks/play.mjs do '[...out].sort()'",
                 venv("python trainworld/tools/agent_cargo.py test range_0..n"),
+                "python trainworld/board/watch.py",
             ]),
             (claude_only, [
-                "node --check trainworld/app/src/ui/x.ts",
+                "node --check trainworld/app/src/ui/x.ts", "node --check trainworld/a.mjs trainworld/b.mjs", "node -c trainworld/x.mjs",
                 "node trainworld/checks/old/t2162-diagram-names.mjs nyc", "node trainworld/checks/my-new-check.mjs --x 1",
                 "node --test trainworld/checks/l10n-write.test.mjs --test-name-pattern=TEMP",
                 "node --test trainworld/checks/t5453-split-balance.mjs trainworld/checks/t3373-plan.mjs",
-                # P8 git -C reads on agent trees
+                "node --test --import=C:/x.mjs trainworld/tools/a.test.mjs",
+                # git -C reads anywhere
                 f"git -C {trees}/widen-end-shapes diff --stat master", f"{'git -C ' + wl._bash_path(trees)}/iraq-parked log --oneline -6",
-                f"git -C {trees}/x/trainworld show HEAD:trainworld/a.py",
-                # P11 git apply of a parked patch in the worker's own tree
+                f"git -C {trees}/x/trainworld show HEAD:trainworld/a.py", f"git -C {maps} status",
+                # git apply of a patch in the worker's own tree
                 f"git apply --check -3 {patch}", f"git apply -3 {patch}", f"git apply --stat {wl._bash_path(patch)}",
-                f"git apply {diff}",
+                f"git apply {diff}", f"git apply {patch} && git status",
             ]),
             (none, [
                 # refused names, in any spelling, when run
@@ -359,33 +361,17 @@ class SharedRules(Rooted):
                 f"'{maps}/{wl.VENV_PY}' trainworld/tools/tasks.py list", f"'{maps}/{wl.VENV_PY}' -I trainworld/tools/deploy.py",
                 "node trainworld/checks/t1-a.mjs trainworld/tools/tasks.py",
                 "python -m unittest trainworld/tools/ops/test_pack_integrity.py",
-                "powershell -File trainworld/tools/ops/bench_hold.ps1", "node trainworld/tools/perf_bench.mjs run --save nyc",
-                # P4 near misses
-                "node --check trainworld/x.mjs -e 1", "node --check C:/x.mjs", "node -c trainworld/x.mjs", "node -e 1",
-                "node --check trainworld/a.mjs trainworld/b.mjs", "node --check trainworld/x.py",
-                # P5 near misses
-                "node trainworld/checks/agent-tree.mjs finish mine", "node trainworld/checks/old/agent-tree.mjs remove mine",
-                "node trainworld/checks/agent-tree.mjs rebase other", "node trainworld/checks/smoke.mjs",
-                "node trainworld/checks/dev-nowatch.mjs 8800", "node trainworld/checks/ C:/x/evil.mjs",
-                # P6 near misses
-                "node --test trainworld/tools/a.test.mjs C:/x/evil.test.mjs", "node --test --import=C:/x.mjs trainworld/tools/a.test.mjs",
-                "node --test trainworld/checks/a.test.mjs --test-reporter=C:/x.mjs", "python trainworld/board/watch.py",
-                "node --test trainworld/tools/perf_bench.mjs trainworld/tools/a.test.mjs",
-                "node --test trainworld/checks/a.test.mjs trainworld/tools/edit_bench.mjs",
-                # P7, P8, P11 near misses
-                "git worktree list", f"git -C {maps} status", f"git -C {maps} commit -m x", "git -C C:/Windows status",
-                f"git -C {trees}/x checkout master", f"git -C {trees}/x stash", f"git -C {trees}/x diff --output=/c/x",
-                f"git -C {trees}/x commit -m status", f"git -C {trees}/x -c core.pager=evil log", f"git -C {trees}/x/../.. status",
-                f"git -C {trees}/x apply {patch}", f"git -C {trees}/x/artifacts/trainworld log",
-                f"git -C {trees}/x/trainworld/data log",
+                "powershell -File trainworld/tools/ops/bench_hold.ps1", "node -e 1", "node trainworld/tools/perf_bench.mjs run --save nyc",
+                "node trainworld/checks/smoke.mjs", "node trainworld/checks/dev-nowatch.mjs 8800",
+                # git -C only reads; git apply only a readable patch that touches no shared folder or bookkeeping doc
+                "git worktree list", f"git -C {maps} commit -m x", f"git -C {trees}/x checkout master", f"git -C {trees}/x stash",
+                f"git -C {trees}/x diff --output=/c/x", f"git -C {trees}/x commit -m status", f"git -C {trees}/x -c core.pager=evil log",
+                f"git -C {trees}/x apply {patch}",
                 "git apply x.patch", f"git apply {maps}/artifacts/trainworld/scratch/mine/x.patch",
-                f"git apply {maps}/artifacts/trainworld//scratch/mine/x.patch", f"git apply {maps}/artifacts/trainworld/a/../../x.patch",
-                f"git apply {maps}/trainworld/x.patch", f"git apply --unsafe-paths {patch}", f"git apply --directory=x {patch}",
-                f"git apply {maps}/artifacts/trainworld/./scratch/mine/x.patch", f"git apply {maps}/artifacts/trainworld/scratch./mine/x.patch",
-                f"git apply {maps}/artifacts/trainworld/scratchy/x.patch",
                 f"git apply {parked['missing']}", f"git apply -3 {parked['docs']}", f"git apply {parked['link']}",
                 f"git apply {parked['p1']}", f"git apply {parked['git']}", f"git apply {parked['dot']}",
-                f"git apply {patch} && git status", f"cd {trees}/other && git apply {patch}", f"git am {patch}",
+                f"git apply {patch} {diff}", f"cd {trees}/other && git apply {patch}", f"git am {patch}",
+                f"git apply --directory=trainworld/data/packs {patch}", f"git apply --unsafe-paths {patch}",
             ]),
         ]
         got = [(cmd, want, wl.verdict(cmd, "mine")) for want, cmds in cases for cmd in cmds]
@@ -401,61 +387,26 @@ class SharedRules(Rooted):
                     "grep -n def trainworld/tools/ops/tree_guard.py", "cat trainworld/tools/ops/snap_db.py"):
             self.assertIsNone(wl.claude_refusal(cmd, deny, "mine"), cmd)   # Claude Code's own read check lets these run
             self.assertFalse(any(wl._claude_rule_regex(r[5:-1]).fullmatch(cmd) for r in deny if r.startswith("Bash(")), cmd)
-        for cmd in ("python trainworld/tools/a.py ../x", "python trainworld/tools/a.py .../x", "python trainworld/tools/a.py ..",
-                    "node trainworld/checks/play.mjs -r../x"):   # P3: a real path step stays refused (Claude; agy paths differ)
-            self.assertFalse(wl.verdict(cmd, "mine")["claude"], cmd)
-        for cmd in (f"timeout 5 git apply --unsafe-paths {patch}", "time node trainworld/checks/agent-tree.mjs finish mine",
-                    f"nohup git -C {maps} commit -m x", f"X=1 git apply {parked['docs']}", "nice -n 5 node --check trainworld/a.mjs -e 1",
-                    "timeout 60s node --test trainworld/tools/perf_bench.mjs"):   # wrapper words Claude Code may drop
+        for cmd in (f"nohup git -C {maps} commit -m x", f"X=1 git apply {parked['docs']}", "nice -n 5 node -pe 1",
+                    "timeout 60s python -S trainworld/tools/x.py", "cd .."):   # wrapper words Claude Code may drop
             self.assertIsNotNone(wl.claude_refusal(cmd, deny, "mine"), cmd)
         self.assertIsNone(wl.claude_refusal(f"timeout 60 git apply -3 {patch}", deny, "mine"))
-        for cmd in ("ls ../", "cat ../../artifacts/x", "cd .."):
-            self.assertIsNotNone(wl.claude_refusal(cmd, deny, "mine"), cmd)
 
-    def test_figure_diff_writes_only_in_sim_target_or_the_scratch_folder(self):
-        mine, sn, fig = wl.scratch_dir("mine"), venv("python trainworld/checks/save_net.py"), venv("python trainworld/tools/agent_cargo.py figures")
-        both, none = {"gemini": True, "claude": True}, {"gemini": False, "claude": False}
-        ok = [
-            f"{sn} trainworld/T-007-real-nyc.save trainworld/sim/target/figures-nyc.net",
-            f"{sn} C:/x/a.save {mine}/nyc.net",
-            f"{sn} a.save {wl._bash_path(mine)}/nyc.net",
-            "venv\\Scripts\\python.exe -I trainworld\\checks\\save_net.py a.save trainworld\\sim\\target\\figures-nyc.net",
-            f"{fig} --zones nyc --rounds 3",
-            f"{fig} --zones nyc --save trainworld/sim/target/figures-nyc.net --rounds 3 --lines trainworld/sim/target/figures-l.tsv",
-            f"{fig} --zones nyc --save {mine}/nyc.net --rounds 3 --lines {mine}/l.tsv --meta trainworld/sim/target/figures-m.tsv",
-        ]
-        refused = [
-            f"{sn} a.save C:/Users/anita/x.net",                                  # outside the tree
-            f"{sn} a.save trainworld/data/packs/real/nyc.save",                    # through the tree's link
-            f"{sn} a.save artifacts/trainworld/scratch/mine/x.net",                # the scratch folder through the link
-            f"{sn} a.save trainworld/sim/target/agent-cargo-runs.jsonl",           # agent_cargo's own file
-            f"{sn} a.save trainworld/sim/target/figures-a/b.net",
-            f"{sn} a.save trainworld/sim/target/figures-..",
-            f"{sn} a.save {wl.scratch_dir('other')}/x.net",
-            f"{sn} trainworld/sim/target/figures-a.net trainworld/T-007-real-nyc.save",   # the save written over
-            f"{sn} a.save trainworld/sim/target/figures-a.net trainworld/T-007-real-nyc.save",
-            f"{fig} --zones nyc --lines C:/Users/anita/x.tsv",
-            f"{fig} --zones nyc --meta trainworld/app/src/game/registry.json --rounds 3",
-            f"{fig} --lines trainworld/sim/target/figures-a.tsv --meta trainworld/T-007-real-nyc.save",
-            f'{fig} --zones nyc --li""nes C:/x.tsv',
-            f'{fig} --zones nyc --lines "C:/a b.tsv"',
-            f"{fig} --lines --zones nyc",
-            "python trainworld/tools/agent_cargo.py --tree other figures --zones nyc",
-        ]
-        for cmd in ok:
-            self.assertEqual(wl.verdict(cmd, "mine"), both, cmd)
-        for cmd in refused:
-            self.assertEqual(wl.verdict(cmd, "mine"), none, cmd)
-        g = gemini_agent.settings("mine")["permissions"]
-        figure_deny = wl.agy_deny("mine")[-1]
-        for cmd in refused[9:15]:   # agy's tools rule allows figures; the figure deny is what refuses these
-            self.assertTrue(wl.agy_ok(cmd, g["allow"], [r for r in g["deny"] if r != figure_deny]), cmd)
-        self.assertEqual(wl.verdict(f"{sn} a.save {mine}/nyc.net"), none)   # no tree, no scratch folder
-        self.assertFalse(wl.verdict(f"{fig} --lines trainworld/sim/target/figures-x/../../../data/x", "mine")["claude"])
-        self.assertTrue(any("save_net.py" in l for l in wl.prompt_lines("mine")))
-        here = os.path.abspath("x.tsv")
-        self.assertEqual(agent_cargo.figure_args(["--zones", "nyc", "--lines", "x.tsv", "--meta", here, "--save", "--x"]),
+    def test_figure_diff_writes_where_the_write_guard_lets_python_write(self):
+        """save_net.py is a checks/ script under the venv's write guard; demand_mem (Rust) writes --lines and --meta, so
+        agent_cargo.figure_args asks the guard's rule first."""
+        sn, fig = venv("python trainworld/checks/save_net.py"), venv("python trainworld/tools/agent_cargo.py figures")
+        for cmd in (f"{sn} a.save trainworld/sim/target/figures-nyc.net", f"{fig} --zones nyc --lines x.tsv"):
+            self.assertEqual(wl.verdict(cmd, "mine"), {"gemini": True, "claude": True}, cmd)
+        tmp = tempfile.mkdtemp()   # a test process may write only the temp folder (twpaths.writable)
+        self.addCleanup(shutil.rmtree, tmp, True)
+        here = os.path.join(tmp, "x.tsv")
+        self.assertEqual(agent_cargo.figure_args(["--zones", "nyc", "--lines", here, "--meta", here, "--save", "--x"]),
                          ["--zones", "nyc", "--lines", here, "--meta", here, "--save", "--x"])
+        for flag in ("--lines", "--meta"):
+            with self.assertRaises(SystemExit):
+                agent_cargo.figure_args([flag, "C:/tw-not-temp/x.tsv"])
+        self.assertEqual(agent_cargo.figure_args(["--save", "a.save"])[1], os.path.abspath("a.save"))   # read, not written
 
     def test_safety_hooks_still_run_for_claude(self):
         cmds = [h["command"] for m in claude_agent.worker_hooks()["PreToolUse"] for h in m["hooks"]]
@@ -480,14 +431,9 @@ class SharedRules(Rooted):
         self.assertEqual(self.hook({"command": "python trainworld/tools/Tasks.py list"}, "--worker"), 2)
         self.assertEqual(self.hook({"command": "python trainworld/tools/Tasks.py list"}), 0)   # the orchestrator's hook
         self.assertEqual(self.hook({"command": "python trainworld/tools/changelog.py list"}, "--worker"), 0)
-        save = {"command": f"python trainworld/checks/save_net.py a.save {wl.scratch_dir('mine')}/n.net"}
-        self.assertEqual(self.hook(save, "--worker", cwd=tree), 0)
-        self.assertEqual(self.hook(save, "--worker", cwd="C:/m/.tw-trees/other"), 2)
-        run = {"command": f"{twpaths.maps().as_posix()}/{wl.VENV_PY} -I {wl.scratch_dir('mine')}/repro.py"}
+        run = {"command": f"{twpaths.maps().as_posix()}/{wl.VENV_PY} -I {wl.scratch_dir('mine')}/a/repro.py"}
         self.assertEqual(self.hook(run, "--worker", cwd=tree), 0)
         self.assertEqual(self.hook(run, "--worker", cwd="C:/m/.tw-trees/other"), 2)
-        sub = {"command": f"{twpaths.maps().as_posix()}/{wl.VENV_PY} {wl.scratch_dir('mine')}/a/repro.py"}
-        self.assertEqual(self.hook(sub, "--worker", cwd=tree), 2)
         for tool, want in (("Read", 0), ("Grep", 0), ("Edit", 2), ("Write", 2), ("NotebookEdit", 2), (None, 2)):   # P12
             for p in (f"{tree}/trainworld/TASKS.md", f"{tree}/trainworld/data/x.json", f"{tree}/artifacts/trainworld/a.md"):
                 self.assertEqual(self.hook({"file_path": p}, "--worker", cwd=tree, tool=tool), want, (tool, p))
@@ -532,7 +478,7 @@ class BriefCommands(Rooted):
     def test_gemini_prompt_python_lines_are_allowed(self):
         lines = wl.prompt_lines()
         self.assertTrue(lines[0].startswith(f"{wl.VENV_PY} trainworld/tools/agent_cargo.py test | wasm | check | tested"))
-        for sub in wl.SCRIPT_SUBCOMMANDS["agent_cargo.py"]:
+        for sub in ("test", "wasm", "check", "tested", "figures"):
             self.assertTrue(wl.verdict(f"{wl.VENV_PY} trainworld/tools/agent_cargo.py {sub}")["gemini"])
 
 
@@ -593,54 +539,16 @@ class RerunCap(unittest.TestCase):
 
 
 class Grants1207(Rooted):
-    """Anita's 12-07 grants, each with what it allows and what it still refuses."""
-    def test_git_add_only_the_own_conflicted_files_by_name(self):
-        """The one form: git add -- <file>..., each as git names a conflicted file of the worker's own tree during its
-        stopped rebase, resolving to that file inside the tree. A test per bypass of the 12-07 Neon review."""
-        tree = twpaths.maps() / ".tw-trees" / "mine"
-        (tree / ".git").mkdir(parents=True)
-        for rel in ("trainworld/sim/src/lib.rs", "trainworld/tools/x.py", "trainworld/TASKS.md"):
-            (tree / rel).parent.mkdir(parents=True, exist_ok=True)
-            (tree / rel).write_text("x", encoding="utf-8")
-        listed = ["trainworld/sim/src/lib.rs", "trainworld/tools/x.py", "trainworld/TASKS.md", "trainworld/gone.rs"]
-        add = "git add -- trainworld/sim/src/lib.rs trainworld/tools/x.py"
-        with mock.patch.object(wl, "conflicted", return_value=listed):
-            self.assertFalse(wl.verdict(add, "mine")["claude"])   # no rebase stopped
-            (tree / ".git" / "rebase-merge").mkdir()
-            self.assertTrue(wl.verdict(add, "mine")["claude"])
-            abs_tasks = (tree / "trainworld" / "TASKS.md").as_posix()
-            for cmd in ("git add trainworld/sim/src/lib.rs",                      # without --
-                        "git add -- trainworld", "git add -- trainworld/sim",     # a folder, no trailing slash
-                        f"git add -- {abs_tasks}", f"git add -- {wl._bash_path(abs_tasks)}",   # absolute paths
-                        "git add -- :.", "git add -- :(top).", "git add -- :/", "git add -- :(icase)trainworld/tasks.md",
-                        "git add -- :(literal)trainworld/TASKS.md",                # pathspec magic
-                        "git add -- TRAINW~1/sim/src/lib.rs", "git add -- trainworld/TASKS~1.MD",   # 8.3 short names
-                        "git add -- trainworld/TASKS.md",                         # conflicted but a protected doc
-                        "git add -- trainworld/gone.rs",                          # conflicted, no file
-                        "git add -- trainworld/sim/src/other.rs", "git add -- .", "git add -A", "git add --",
-                        "git add -- trainworld/*.rs", "git -C C:/x add y"):
-                self.assertFalse(wl.verdict(cmd, "mine")["claude"], cmd)
-            self.assertFalse(wl.verdict(add, "other")["claude"])   # another tree's stopped rebase is not this one's
-            self.assertFalse(wl.verdict(add, "mine")["gemini"])
-
-    def test_ruff_check_reads_tree_paths_with_no_option(self):
+    def test_git_add_and_ruff_run_whole(self):
         py = wl.VENV_PY
-        for cmd in (f"{py} -m ruff check trainworld/tools/ops/tree_guard.py", f"{py} -I -m ruff check trainworld/tools/tasks.py",
-                    "ruff check trainworld/tools/ops", "ruff check", f"{py} -m ruff check trainworld/tools trainworld/board"):
+        for cmd in ("git add -- trainworld/sim/src/lib.rs", "git add -A", f"{py} -m ruff check --fix trainworld/tools/ops/x.py",
+                    "ruff check trainworld/tools/ops", f"{py} -I -m ruff check trainworld/tools/tasks.py"):
             self.assertTrue(wl.verdict(cmd, "mine")["claude"], cmd)
-        self.assertTrue(wl.verdict(f"{py} -m ruff check trainworld/tools/agent_cargo.py", "mine")["gemini"])
-        for cmd in (f"{py} -m ruff check --fix trainworld/tools/ops/x.py", f"{py} trainworld/tools/ops/tree_guard.py",
-                    f"{py} -m unittest trainworld/tools/ops/test_x.py", f"{py} -m ruff check x && {py} trainworld/tools/ops/x.py",
-                    "ruff check -qo C:/Users/anita/projects/maps/cores.json trainworld/tools",   # clustered -o
-                    f"{py} -m ruff check -eo trainworld/x trainworld/tools", "ruff check -qw trainworld/tools",
-                    "ruff check --config x.toml trainworld/tools", "ruff check --cache-dir=c:/x trainworld",
-                    "ruff check C:/Users/anita/projects/maps/trainworld/tools",          # outside the tree
-                    "ruff check trainworld/.ruff_cache", "ruff check trainw~1/tools", "ruff format trainworld/tools",
-                    "ruff check --output-file=x trainworld", f"{py} -m ruff check --add-noqa trainworld"):
+        self.assertTrue(wl.verdict(f"{py} -m ruff check trainworld/tools trainworld/board", "mine")["gemini"])
+        self.assertFalse(wl.verdict(f"{py} -m ruff check --fix trainworld/tools", "mine")["gemini"])
+        for cmd in (f"{py} trainworld/tools/ops/tree_guard.py", f"{py} -m unittest trainworld/tools/ops/test_x.py",
+                    f"{py} -m ruff check x && {py} trainworld/tools/ops/x.py", "git -C C:/x add y", "git add x > y"):
             self.assertFalse(wl.verdict(cmd, "mine")["claude"], cmd)
-        for cmd in (f"{py} -m ruff check -o C:/x trainworld/tools", f"{py} -m ruff check --fix trainworld/tools",
-                    f"{py} -m ruff check --config x.toml trainworld", f"{py} -m ruff check C:/x"):
-            self.assertFalse(wl.verdict(cmd, "mine")["gemini"], cmd)
 
     def test_cores_claim_and_release_under_the_own_name(self):
         py = wl.VENV_PY
@@ -648,10 +556,7 @@ class Grants1207(Rooted):
                     f"{py} cores.py release mine", "python cores.py claim 2 mine"):
             self.assertEqual(wl.verdict(cmd, "mine"), {"gemini": True, "claude": True}, cmd)
         for cmd in (f"{py} cores.py claim 4 other", f"{py} cores.py claim 4 mine2", f"{py} cores.py release other",
-                    f"{py} cores.py cap 16", f"{py} cores.py claim --pid 1 4 other", f"{py} cores.py total",
-                    f"{py} cores.py claim 4 MINE", f"{py} cores.py release Mine",     # cores.py tells names apart by case
-                    f"{py} cores.py claim 16 mine", f"{py} cores.py claim 9 mine",    # more than 8
-                    f"{py} cores.py claim 2 mine --pid 123", f"{py} cores.py claim 2 mine note"):   # no pid, no note
+                    f"{py} cores.py cap 16", f"{py} cores.py claim --pid 1 4 other", f"{py} cores.py total"):
             self.assertEqual(wl.verdict(cmd, "mine"), {"gemini": False, "claude": False}, cmd)
         self.assertFalse(any(wl.verdict(f"{py} cores.py claim 4 mine").values()))   # no tree, no name of its own
         self.assertIsNone(wl.claude_refusal("cat cores.py", [], "mine"))

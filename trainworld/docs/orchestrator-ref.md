@@ -41,7 +41,7 @@ Anita + Fable 12-05:
   version.
 - **A worker stopped on a refused command**: clear the block ("Worker permissions" in docs/orchestrator.md, or run the step and leave its output where the worker can read it), then `claude_agent.py resume <name> [--note "what changed"]` (or `gemini_agent.py resume`): same session and tree, no new try.
 - **Files you fetch for a worker** (a download it may not run) go in `artifacts/trainworld/scratch/<agent>/fetched/`, which workers can read; never your own scratchpad, which they cannot. Not directly in `scratch/<agent>/`: a `.py` there is runnable (next line).
-- **Workers run their own repro scripts** (her 12-07): one read-only script directly in their scratch folder, run by full path with the venv's python (`worker_allowlist.py` allows only that form). Read-only is asked, not enforced, and the script is not in the landed diff.
+- **Workers run their own repro scripts** (her 12-07): read-only scripts in their scratch folder, run by full path with the venv's python (whose write guard keeps them to the tree, the scratch folder and the temp folder) or node. Read-only is asked, not enforced for node, and the script is not in the landed diff.
 - **Worktrees**: one per code agent (`checks/agent-tree.mjs new <name>`), removed when its agent is done (1.2 GB
   each).- **Overlap** (T-5761, `checks/overlap.mjs`): launch a writing tree with `--files` (the files or folders/ it will change); the
   launch refuses, naming the owner, when they meet another open tree's changed or declared files or the main tree's uncommitted

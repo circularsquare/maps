@@ -13,9 +13,9 @@ Invokes `claude -p` inside maps/.tw-trees/<tree> with isolated worker settings (
 `--disallowedTools`) so workers NEVER inherit `.claude/settings.json` or user-level grants. Mirrors `gemini_agent.py` /
 `agy_session.backstop_rules()`: the settings allow whole programs (read-only git, typecheck, read-only inspect tools, the
 venv's python, node, writes to the worker's scratch folder) and deny git mutations, aws/boto, raw cargo, port 8800, smoke,
-MCP, protected docs and the tree's links to shared folders; the `ops/tree_guard.py --worker` PreToolUse hook decides which
-python and node forms run (`worker_allowlist.claude_refusal`: ops/aws and orchestrator scripts, agent-tree, redirects,
-any case, without quotes or ".."), next to the `aws/guard.py` hook; with
+MCP, protected docs and the tree's links to shared folders; the `ops/tree_guard.py --worker` PreToolUse hook refuses
+writes into shared folders and the orchestrator's jobs inside those programs (`worker_allowlist.claude_refusal`), next to
+the `aws/guard.py` hook; with
 `--permission-mode acceptEdits` (never `--dangerously-skip-permissions`). Reuses `claude_audit.clean_env` (--account 2
 default -> ~/.claude-2) and `gemini_agent` game hosting (--game starts Vite + play.mjs outside claude and stops
 them in finally). Saves state and logs under `artifacts/trainworld/claude/agents/` and posts the final reply via
@@ -65,7 +65,7 @@ _GIT_DENY_SUBCOMMANDS = (
     "commit", "push", "pull", "fetch", "merge", "rebase", "reset", "stash",
     "checkout", "switch", "restore", "clean", "worktree", "cherry-pick", "revert",
     "am", "gc", "prune", "update-ref", "config", "remote", "submodule",
-    "filter-branch",   # not add: worker_allowlist._git_refusal allows it only during the tree's own stopped rebase
+    "filter-branch",
 )
 
 _PROTECTED_DIRS = {".git", ".agents", ".claude", *worker_allowlist.JUNCTIONS}
@@ -127,7 +127,7 @@ def worker_deny_rules(tree=None):
         "Bash(git * --textconv*)",
         "Bash(git * --no-index*)",
         "Bash(git * -O*)",
-        # AWS, raw cargo, process killers, port 8800, smoke, arbitrary exec (scripts and agent-tree: worker_allowlist.claude_refusal).
+        # AWS, raw cargo, process killers, port 8800, smoke, arbitrary exec (scripts: worker_allowlist.claude_refusal).
         "Bash(aws:*)",
         "Bash(*aws *)",
         "Bash(*boto3*)",

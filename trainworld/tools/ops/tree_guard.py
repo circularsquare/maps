@@ -1,10 +1,9 @@
 """PreToolUse hook (T-3665): refuse Edit/Write to the shared bookkeeping docs inside an agent tree or through its links
 to the main tree's shared folders (worker_allowlist.JUNCTIONS, T-5576), and any Bash `git rm` that git_rm_guard.py does
 not allow (T-5503). With --worker (claude_agent.py's workers, whose settings allow whole programs such as python and
-node) it also refuses a Bash command that worker_allowlist.claude_refusal refuses: a program or a python or node form a
-worker doesn't run, a refused script, a > redirect, Claude's deny rules again in any case and without quotes, any "..",
-and a figure diff writing outside the worker's tree (the hook's cwd) sim/target or scratch folder, and with --worker
-it refuses any call it can't read or check. The path checks are for writes: Read, Grep and Glob pass them.
+node) it also refuses a Bash command that worker_allowlist.claude_refusal refuses (a program not on the list, a write
+into a shared folder, an orchestrator job), and any call it can't read or check. The path checks are for writes: Read,
+Grep and Glob pass them.
 
 TASKS.md, DECISIONS.md, ARCHIVE.md and LINES.md are edited in the main tree only; an edit made under
 maps/.tw-trees/<name>/trainworld/ lands as a rebase conflict (27 such edits on 2026-11-17/18). Reads the hook JSON on
