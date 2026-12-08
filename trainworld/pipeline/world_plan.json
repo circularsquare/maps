@@ -17685,7 +17685,6 @@
     "built": "2026-12-08T01:48:18",
     "gated": "2026-11-28T00:45:53",
     "shipped": "2026-12-08T03:38:35",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 514.5,
@@ -419734,7 +419733,6 @@
     "built": "2026-12-08T01:48:01",
     "gated": "2026-11-28T00:45:54",
     "shipped": "2026-12-08T03:38:36",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 508.0,
@@ -419803,7 +419801,6 @@
     "built": "2026-12-08T01:47:46",
     "gated": "2026-11-28T00:45:55",
     "shipped": "2026-12-08T03:38:37",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 504.8,
@@ -419873,7 +419870,6 @@
     "built": "2026-12-08T01:47:50",
     "gated": "2026-11-28T00:45:56",
     "shipped": "2026-12-08T03:38:37",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 502.4,
@@ -419949,7 +419945,6 @@
     "built": "2026-12-08T01:48:32",
     "gated": "2026-11-28T00:45:57",
     "shipped": "2026-12-08T03:38:38",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 16.4,
@@ -420020,7 +420015,6 @@
     "built": "2026-12-08T01:48:43",
     "gated": "2026-11-28T00:45:58",
     "shipped": "2026-12-08T03:38:39",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 14.4,
@@ -420086,7 +420080,6 @@
     "built": "2026-12-08T01:48:42",
     "gated": "2026-11-28T00:45:59",
     "shipped": "2026-12-08T03:38:40",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 13.7,
@@ -420152,7 +420145,6 @@
     "built": "2026-12-08T01:49:00",
     "gated": "2026-11-28T00:46:00",
     "shipped": "2026-12-08T03:38:41",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 13.3,
@@ -420236,7 +420228,6 @@
     "built": "2026-12-08T01:49:40",
     "gated": "2026-11-28T00:46:01",
     "shipped": "2026-12-08T03:38:41",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 23.8,
@@ -420304,7 +420295,6 @@
     "built": "2026-12-08T01:49:40",
     "gated": "2026-11-28T00:46:02",
     "shipped": "2026-12-08T03:38:43",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 16.3,
@@ -420376,7 +420366,6 @@
     "built": "2026-12-08T01:49:39",
     "gated": "2026-11-28T00:46:03",
     "shipped": "2026-12-08T03:38:42",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 14.5,
@@ -420445,7 +420434,6 @@
     "built": "2026-12-08T01:49:48",
     "gated": "2026-11-28T00:46:04",
     "shipped": "2026-12-08T03:38:44",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 16.0,
@@ -420515,7 +420503,6 @@
     "built": "2026-12-08T02:28:28",
     "gated": "2026-11-28T00:46:05",
     "shipped": "2026-12-08T03:38:44",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 48.8,
@@ -420585,7 +420572,6 @@
     "built": "2026-12-08T02:27:39",
     "gated": "2026-11-28T08:16:53",
     "shipped": "2026-12-08T03:38:45",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 16.3,
@@ -420649,7 +420635,6 @@
     "built": "2026-12-08T02:36:10",
     "gated": "2026-11-28T00:46:06",
     "shipped": "2026-12-08T03:38:46",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 14.0,
@@ -420721,7 +420706,6 @@
     "built": "2026-12-08T02:36:02",
     "gated": "2026-11-28T00:46:06",
     "shipped": "2026-12-08T03:38:47",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 11.9,
@@ -420787,7 +420771,6 @@
     "built": "2026-12-08T02:28:24",
     "gated": "2026-11-28T00:46:07",
     "shipped": "2026-12-08T03:38:48",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 18.3,
@@ -420859,7 +420842,6 @@
     "built": "2026-12-08T02:29:11",
     "gated": "2026-11-28T00:46:08",
     "shipped": "2026-12-08T03:38:49",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 30.0,
@@ -420927,7 +420909,6 @@
     "built": "2026-12-08T02:29:14",
     "gated": "2026-11-28T00:46:09",
     "shipped": "2026-12-08T03:38:49",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 26.1,
@@ -420993,7 +420974,6 @@
     "built": "2026-12-08T02:30:05",
     "gated": "2026-11-28T00:46:10",
     "shipped": "2026-12-08T03:38:50",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 22.7,
@@ -421060,7 +421040,6 @@
     "built": "2026-12-08T02:29:53",
     "gated": "2026-11-28T00:46:11",
     "shipped": "2026-12-08T03:38:51",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 14.6,
@@ -421128,7 +421107,6 @@
     "built": "2026-12-08T02:30:58",
     "gated": "2026-11-28T00:46:12",
     "shipped": "2026-12-08T03:38:52",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 38.2,
@@ -421194,7 +421172,6 @@
     "built": "2026-12-08T02:30:50",
     "gated": "2026-11-28T00:46:13",
     "shipped": "2026-12-08T03:38:53",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 20.9,
@@ -421266,7 +421243,6 @@
     "built": "2026-12-08T02:33:19",
     "gated": "2026-11-28T00:46:14",
     "shipped": "2026-12-08T03:38:53",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 127.1,
@@ -421330,7 +421306,6 @@
     "built": "2026-12-08T02:31:26",
     "gated": "2026-11-28T00:46:14",
     "shipped": "2026-12-08T03:38:54",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 8.9,
@@ -421394,7 +421369,6 @@
     "built": "2026-12-08T02:31:50",
     "gated": "2026-11-28T00:46:15",
     "shipped": "2026-12-08T03:38:55",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 9.2,
@@ -421458,7 +421432,6 @@
     "built": "2026-12-08T02:32:13",
     "gated": "2026-11-28T00:46:16",
     "shipped": "2026-12-08T03:38:56",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 9.1,
@@ -421526,7 +421499,6 @@
     "built": "2026-12-08T02:32:41",
     "gated": "2026-11-28T08:19:07",
     "shipped": "2026-12-08T03:38:57",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 9.8,
@@ -421601,7 +421573,6 @@
     "built": "2026-12-08T02:33:09",
     "gated": "2026-11-28T00:46:17",
     "shipped": "2026-12-08T03:38:57",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 11.2,
@@ -421664,7 +421635,6 @@
     "built": "2026-12-08T02:33:37",
     "gated": "2026-11-28T00:46:18",
     "shipped": "2026-12-08T03:38:58",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 8.9,
@@ -421733,7 +421703,6 @@
     "built": "2026-12-08T02:33:50",
     "gated": "2026-11-28T00:46:19",
     "shipped": "2026-12-08T03:38:59",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 13.7,
@@ -421800,7 +421769,6 @@
     "built": "2026-12-08T02:34:08",
     "gated": "2026-11-28T00:46:20",
     "shipped": "2026-12-08T03:38:59",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 11.2,
@@ -421870,7 +421838,6 @@
     "built": "2026-12-08T02:34:46",
     "gated": "2026-11-28T00:46:21",
     "shipped": "2026-12-08T03:39:00",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 20.3,
@@ -421935,7 +421902,6 @@
     "built": "2026-12-08T02:34:40",
     "gated": "2026-11-28T00:46:22",
     "shipped": "2026-12-08T03:39:01",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 11.4,
@@ -422007,7 +421973,6 @@
     "built": "2026-12-08T02:35:29",
     "gated": "2026-11-28T00:46:23",
     "shipped": "2026-12-08T03:39:02",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 17.0,
@@ -422076,7 +422041,6 @@
     "built": "2026-12-08T02:35:22",
     "gated": "2026-11-28T00:46:24",
     "shipped": "2026-12-08T03:39:02",
-    "claim": "20261208-012817",
     "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 15.7,
