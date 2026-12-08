@@ -78,9 +78,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5812 [P2] {L:world-tooling} Browser gate tells a page flake from a data fault
   - Context: The gate browser check parked Yekaterinburg on one refused resource load (12-08) and 13 rows when its Vite died (12-07); neither was a data fault, and each costs a re-run and a join of hours. Diagnosis: artifacts/trainworld/review/yek-browser-park-2026-12-08.md.
   - Goal: A network error retries the city once in a fresh page and names its URL; a dead gate server says so instead of failing rows.
-- T-5864 [P2] {L:world-tooling} Rerunning a rebuild keeps rows already rebuilt for it
-  - Context: 12-08 17:06: Russia's rebuild job, restarted after a gate fault, reset all 174 rows to planned because of --rebuild T-5657, though 157 were already rebuilt for T-5657 that day; stopped and undone by hand.
-  - Goal: world_run --rebuild leaves a row rebuilt for the same task on today's code as built, so restarting a faulted rebuild job only gates, builds what is left and joins.
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -561,7 +558,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} {after:her OK on the design} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5837 [P1] {L:track-drawing} Built track keeps one copy of each sim rail (taking, 2026-12-08, agent t5837)
+- T-5837 [P1] {L:track-drawing} Built track keeps one copy of each sim rail
   - Context: Landing a of notes/T-5837-plan.md. EdgeRails carries the sim's slot order; DrawnEdge holds rails in slot order; the worker's edit patch carries the rails of changed pieces so clickMap.ts swaps them in; the parallelTracks fallback, offsetLaneLine and slotOrder over offsets go. One NYC perf_bench for memory. Opus, about 100 minutes.
   - Goal: Built and just-edited track is drawn and picked on the sim's own rails
 - T-5856 [P1] {L:track-drawing} {after:T-5837 and T-5846} Snap reach and node picks read the drawn rails
@@ -649,11 +646,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
-- T-5674 [P1] {L:track-rework} Writers decide which run stops at a station
+- T-5674 [P1] {L:track-rework} Writers decide which run stops at a station (taking, 2026-12-08, agent t5674n)
   - Context: autofill lists a station in a run only where a platform serves that way; one stale-split rule for edits and reloads. Flagged, about 75 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-2b
   - Goal: One rule for which run stops at a station
 - T-5675 [P1] {L:track-rework} {after:T-5674} Readers work from the runs
-  - Context: The chip, stand-ins, platform picks, one-way stops and service builder read the runs. About 70 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-3a
+  - Context: The chip, stand-ins, platform picks, one-way stops and service builder read the runs; also the readers T-5674's review named (paths.rs:393, lines.rs:707 and 1402, vias.rs:255, service/build.rs:126, autofill_in's match_run), then forward-run stand-ins at non-leg stations turn on and t4909 is rewritten (artifacts/trainworld/review/t5674-design3-2026-12-08.md). About 120 minutes.
   - Goal: Readers on runs, about -60 lines
 - T-5676 [P1] {L:track-rework} {after:T-5675} Load pass settles from the runs
   - Context: keep_plats becomes re-split, settle, and route once if still off path. About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-3b
@@ -775,9 +772,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5850 [P2] {L:checks} Resume notes collect earlier findings by task id
   - Context: Left from T-5845 (its notes' Not done section; close audit 12-08 evening): a resumed worker gets only the orchestrator's typed note; claude_agent.py and gemini_agent.py resume could add the same by-id collection brief.py now does.
   - Goal: A resumed worker sees reviews and diagnoses filed since its last run without retyped paths.
-- T-5851 [P1] {L:checks} Neon close check on every landing before archiving
-  - Context: Her yes 12-08 17:14 via the questions tab, after the evening close audit found 3 of 13 not as claimed: agent-tree.mjs finish runs one short read-only Neon check per --task (goal, newest report, notes, diff) answering done or not done: <item>; the archive line carries the answer; not done refuses unless --left or --rest. Replaces the every-10-landings close-audit job.
-  - Goal: No task is archived as done unless an outside check of its goal, report and diff says done.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
