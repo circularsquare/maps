@@ -275,8 +275,6 @@
         "run",
         "--rows",
         "mos,sai,nov,yek,vol,niz,sam,ros,che,kaz,vor,oms,sar,ufa,krs,mak,spl,keo,anb,buy,krc,prm,veh,pez,kov,pyt,stv,tve,yar,msx,tye,mto,bya,nok,prz,pev,rya,bey,kus,tav,ish,kgr,iva,kiv,chv,top,ask,irk,kvk,grz,stb,naz,lii,dze,ceg,ore,tli,lix,toy,vok,nos,alk,srb,kgn,khv,sml,blk,ses,gus,msk,kry,dyu,ory,pls,kba,zal,lyd,yos,vld,shs,res,gak,urb,krb,sov,tuk,alv,kmu,sug,zel,grl,vog,rjo,kls,bly,bok,khy,psk,vei,cek,yed,ors,boy,naf,sps,bez,nih,sek,noy,bgs,cbb,tys,nzr,mrs,siy,syz,ngi,bsk,yee,buv,bch,kst,sec,pto,skh,kmy,tga,kms,olh,uzh,nvo,krt,glz,syk,isi,khd,ryi,kuv,lgk,svt,vyb,try,dzn,nii,ksn,bzi,kme,src,knh,jac,tvr,iss,tsk,vey,nik,bbz,sld,skv,poy,ktc,ukh,kkm,okt,akh,tbo,kre,vex,sez,kny,nyb,xaa,sif,sel,kcx",
-        "--rebuild",
-        "T-5657",
         "--retry-unchanged",
         "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
         "--jobs",
@@ -295,11 +293,12 @@
       "when": "any",
       "need_gb": 2,
       "est_min": 300,
-      "note": "T-5657 maps-a4 12-08: RETRY 07:45: try 1 (05:29-07:23) stopped after 5 parks (mos yek sar spl keo: a sliver line from a GEOS difference, fixed in ec2d8c1c4; all 5 outlines build now); 11 rows built, kept; when night -> any since Russia sits unregistered in master until this lands (the day rule still waits for 6 free cores); first try's undo: restore.py T5657 20261208-052924; one run for mos-ru's res-9 gap (173 members, none with a res-9 copy since the 13:50 wipe, so the join needs them all) + khd as the 174th; the plan edit is already in world_plan.json (khd has 11 units incl. the 3 Kuril districts), so no plan job first; --rebuild backs up RU and the fixed neighbours first (pre-T5657), exit 3 names the restore.py undo; also does the work of t4876-mos-ru (nov,mos,prz,tye,mrs,sar), t3033-ru-k2-w1 (krs, planned, builds before uzh in plan order) and t3033-ru-k2-w2 (uzh); replaces those three and the held t5657-kurils-khd; NOT folded: t2297-ru(-plan) and t3033-ru-plan/w1/w2 (wait on Anita); downloads 10 Russian Geofabrik extracts; water mask 50 m for khd (~1.5-2 GB) | maps-a4 12-08 02:55: replaces t5657-kurils-khd, t4876-mos-ru, t3033-ru-k2-w1, t3033-ru-k2-w2 (held as folded); t2297-ru and t3033-ru-w1/w2 wait on Anita (changes map, Dagestan exclaves) and stay out.",
+      "note": "T-5657 maps-92 12-08 17:30: try 2 (10:22-16:40) faulted on the gate's 30 s page.goto (all 20 rows of regions 2-3 and mcu); try 3 (17:06) started unchanged with --rebuild, stopped 17:29 before any build and undone (restore.py T5657 20261208-170630). --rebuild dropped: 157 rows built, 14 planned, yek/iss/okt parked; the next run gates the built rows, builds the 14 and joins. | T-5657 maps-a4 12-08: RETRY 07:45: try 1 (05:29-07:23) stopped after 5 parks (mos yek sar spl keo: a sliver line from a GEOS difference, fixed in ec2d8c1c4; all 5 outlines build now); 11 rows built, kept; when night -> any since Russia sits unregistered in master until this lands (the day rule still waits for 6 free cores); first try's undo: restore.py T5657 20261208-052924; one run for mos-ru's res-9 gap (173 members, none with a res-9 copy since the 13:50 wipe, so the join needs them all) + khd as the 174th; the plan edit is already in world_plan.json (khd has 11 units incl. the 3 Kuril districts), so no plan job first; --rebuild backs up RU and the fixed neighbours first (pre-T5657), exit 3 names the restore.py undo; also does the work of t4876-mos-ru (nov,mos,prz,tye,mrs,sar), t3033-ru-k2-w1 (krs, planned, builds before uzh in plan order) and t3033-ru-k2-w2 (uzh); replaces those three and the held t5657-kurils-khd; NOT folded: t2297-ru(-plan) and t3033-ru-plan/w1/w2 (wait on Anita); downloads 10 Russian Geofabrik extracts; water mask 50 m for khd (~1.5-2 GB) | maps-a4 12-08 02:55: replaces t5657-kurils-khd, t4876-mos-ru, t3033-ru-k2-w1, t3033-ru-k2-w2 (held as folded); t2297-ru and t3033-ru-w1/w2 wait on Anita (changes map, Dagestan exclaves) and stay out.",
       "asked": {
         "on": "2026-12-07",
         "words": "we should add those minor islands near japan. that should be near top of build queue / kurils with sakhalin, izu with tokyo"
-      }
+      },
+      "hold": "waits for T-5812 (the gate's page-open timeout fix, her 12-08 17:20: fix first, never rerun unchanged) to land; maps-92 lifts it"
     },
     {
       "id": "t4686-ang-relax",
@@ -1235,7 +1234,11 @@
       "note": "sets the 20 rows it touches planned (dil, ipl, ang and mli among them; ang and mli shipped today) and drops tgn, lbn, fld, cbw, cve, pbm, cyr, sjv, none of them built; t4686-ph-build's --rows already match (66 rows). Hold lifted 11-30 after Anita's approval. notes/T-5056.md"
     },
     {
-      "id": "t4659-es", "asked": {"on": "2026-11-28", "words": "Madrid and Barcelona rebuilt with the new airport staff numbers (her ask of 11-28; her exact words weren't logged)"},
+      "id": "t4659-es",
+      "asked": {
+        "on": "2026-11-28",
+        "words": "Madrid and Barcelona rebuilt with the new airport staff numbers (her ask of 11-28; her exact words weren't logged)"
+      },
       "task": "T-4659",
       "what": "Madrid and Barcelona built again on today's code, then one join for Spain and a freeze",
       "kind": "rebuild",
