@@ -434317,6 +434317,9 @@
      "everyday": 1.5
     },
     "built": "2026-12-07T10:25:32"
+   },
+   "gate_relax": {
+    "drive_factor_median": "T-4686 / T-5718: Basco's outer islands (Batanes, Babuyan) have no roads of their own and snap across the sea to Batan's (factor median about 34); the shipped small-island rule, accepted for bsc, orchestrator call 12-07"
    }
   },
   {
