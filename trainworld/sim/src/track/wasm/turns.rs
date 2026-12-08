@@ -373,8 +373,11 @@ impl TrackApi {
             crate::track::net::LoopKind::Circle => return vec![],
             crate::track::net::LoopKind::Balloon => vec![*path.last().unwrap()],
             crate::track::net::LoopKind::None => {
-                let Some(back) = net.back_path(l).filter(|b| !b.is_empty()) else { return vec![] };
-                vec![*path.last().unwrap(), *back.last().unwrap()]
+                let mut v = vec![*path.last().unwrap()];
+                if let Some(a0) = net.back_path(l).and_then(|b| b.last().copied()).or_else(|| net.partner_entry(path[0])) {
+                    v.push(a0);
+                }
+                v
             }
         };
         let mut out: Vec<TurnNeed> = vec![];

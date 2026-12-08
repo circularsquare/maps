@@ -374,11 +374,14 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   An edit that changes a run's way moves each line it left running against it through its same stops
   (`route_hops`), in the same edit (`TrackWorld::way_reroutes`); one with no such way is left broken,
   never refused. Every two-way open rail line stores its return run once (`Network::line_back`, saved, set by `Op::Line`
-  so an undo puts it back) and `build_run` builds the return run from it (a loop that runs one way has no return run
-  and needs none). On load and reload (`Network::keep_backs`), any open two-way rail line saved without a return — or
-  with a stale one that fails the route check while the worked-out return passes — stores the return it runs now
-  (`back_run`: each track's **partner** lookup `Network::partner_back` where every step is a valid move or turn, else
-  the stops routed in reverse order via `back_run_of`), so loading moves no route. A stored return is judged as stored
+  so an undo puts it back); `back_run` reads only that store (and `None` for a line that runs once), and `build_run`
+  builds the return run from it (a part-built line takes the built slice of its stored return, else its partner tracks
+  where built, else `route_hops_t` over its return stops kept only where every entry is built; a loop that runs one way
+  has no return run and needs none). On load and reload
+  (`Network::keep_backs`), any two-way rail line saved without a return — or with a stale one that fails the route check
+  while the worked-out return passes — stores `runnable_back` (each track's **partner** lookup `Network::partner_back`
+  where every step is a valid move or turn, else the stops routed in reverse order via `back_run_with`), so loading
+  moves no route. A stored return is judged as stored
   by `check_line`; an edit that breaks it routes the line again in `rederive_ops`, while new track elsewhere never moves
   it, as for forward paths. A line with no way back is broken (`check_line`) and is looked for again after every
   edit (`Network::back_watch`, which also names the lines keeping a return over the touched pieces, since
@@ -2278,9 +2281,12 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   left to build is refused with the issue `NothingToConstruct` (T-849).
   **A partly built line** (T-3474, from CinnamonVII's PR 21; `Network::line_stretch`) runs the
   longest stretch of its plan whose consecutive stops are constructed, joined by constructed track,
-  with a constructed way back (ties to more stops, then the earlier stretch); its trains turn back at
+  with a constructed way back (ties to more stops, then the earlier stretch): back on the built slice
+  of its stored return between the stretch's end stops, or with no stored slice (such as a loop with
+  one lap) on the stretch's built partner tracks, else routed through its return stops (`route_hops_t`,
+  kept only where every entry is built). Its trains turn back at
   that stretch's end stations as at any line end, and its service, capacity, demand, upkeep share and
-  cars are that stretch's, as a line planned over it alone. An unbuilt station cuts the stretch there. A
+  cars are that stretch's. An unbuilt station cuts the stretch there. A
   loop's built arc is an open line, run both ways, until the loop is whole. With no two stops so joined
   the whole plan stays a preview. The rest of the plan stays the line's: stop edits, Construct and its
   price, and the line tool work on all of it, and the map draws it faded. A junction is paid when its third

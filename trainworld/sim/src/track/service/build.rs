@@ -338,10 +338,19 @@ fn build_on(net: &Network, l: u32, stops: &[u32], path: &[PathEntry], running: b
     }
     ls.kind = crate::track::net::stops_loop_kind(stops, net.line_balloon(l));
     ls.one_way = net.runs_once(l, stops, path);
-    ls.asymmetric = !ls.one_way && stops == net.line_stops(l) && path == net.line_path(l) && net.exact_asymmetric(l);
+    let whole = stops == net.line_stops(l) && path == net.line_path(l);
+    let back = if whole { net.back_run(l) } else { net.part_back(l, stops, path) };
+    ls.asymmetric = !ls.one_way
+        && net.exact_asymmetric(l)
+        && (whole
+            || back.as_ref().is_some_and(|(bs, _)| {
+                let picks = net.line_picks(l);
+                bs.len() != stops.len()
+                    || bs.iter().zip(stops.iter().rev()).any(|(&a, &s)| a != s && !picks.iter().any(|&(p, m)| p == s && m == a))
+            }));
     // T-3348: the platforms each run stops at
     let ways = net.way_stops(stops, path, net.line_rules(l), net.line_picks(l)).unwrap_or_default();
-    let back_st: &[u32] = if ls.asymmetric { net.line_back.get(l as usize).and_then(|b| b.as_ref()).map_or(&[], |b| &b.stops) } else { &[] };
+    let back_st: &[u32] = if ls.asymmetric { back.as_ref().map_or(&[], |b| &b.0) } else { &[] };
     let min_plat = stops.iter().chain(&ways.0).chain(&ways.1).chain(back_st).map(|&s| net.platform_len(s)).min().unwrap_or(0) as f64;
     let fit = (min_plat / CAR_LEN).floor().max(1.0) as u32;
     let want = net.line_cars[l as usize] as u32;
@@ -349,9 +358,6 @@ fn build_on(net: &Network, l: u32, stops: &[u32], path: &[PathEntry], running: b
     ls.train_len = ls.cars as f64 * CAR_LEN;
     let dwell = net.line_dwell[l as usize] as f64;
     let on = Served { stops, path, running, kind: ls.kind };
-    // T-3954: the whole plan's return is the line's own (kept where routed); a part of it is worked out
-    let whole = stops == net.line_stops(l) && path == net.line_path(l);
-    let back = if whole { net.back_run(l) } else { net.back_run_with(stops, path, net.line_rules(l), net.line_picks(l)) };
     let mut lent = [false, false];
     let first = build_run(net, l, &on, back.as_ref(), false, &mut lent, ls.train_len, dwell);
     // a loop that runs one way has no return run to build, whatever one-way track it goes round (T-3094);

@@ -420,7 +420,7 @@ impl Network {
                 end = next;
                 let (ss, sp) = (&stops[a..=b], &path[pos[a]..end]);
                 let once = self.runs_once(l, ss, sp);
-                if !once && !self.back_run_with(ss, sp, rules, self.line_picks(l)).is_some_and(|(_, back)| back.iter().all(|&p| built_entry(p))) {
+                if !once && self.part_back(l, ss, sp).is_none() {
                     continue;
                 }
                 let n = b - a + 1;
@@ -432,6 +432,46 @@ impl Network {
         best.map(|b| b.0)
     }
 
+    /// A partly built rail line's return run over its built stretch `stops` and `path` (T-5669):
+    /// 1. the slice of its stored return between `stops.last()` and `stops.first()`, where built;
+    /// 2. with no stored slice, the part's partner tracks where every entry is built;
+    /// 3. else `route_hops_t` over `back_own` of the part, kept only where every entry is built;
+    /// 4. else None (the stretch does not run and the plan previews).
+    pub(crate) fn part_back(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
+        if stops.len() < 2 || path.is_empty() {
+            return None;
+        }
+        let rules = self.line_rules(l);
+        let built_stop = |s: u32| self.node_ok(s) && self.station_built(s) && self.stop_platforms_built(l, s);
+        if let Some((b_stops, b_path)) = self.back_run(l) {
+            let same = |a: u32, b: u32| a == b || self.complex_of(b).contains(&a);
+            let (start, end) = (*stops.last().unwrap(), *stops.first().unwrap());
+            if let Some(i0) = b_stops.iter().position(|&s| same(s, start)) {
+                if let Some(i1) = b_stops[i0 + 1..].iter().position(|&s| same(s, end)).map(|k| i0 + 1 + k) {
+                    let sn = self.stop_nodes_for(&b_path, &b_stops);
+                    if let Some((at, _)) = self.match_run(&sn.nodes, &b_stops, &self.stop_turns(&sn, &b_path), rules.for_run(1), &sn.arr) {
+                        let (p0, p1) = (sn.path_from(at[i0]), sn.path_to(at[i1]));
+                        if p0 < p1 && b_path[p0..p1].iter().all(|&p| self.entry_built(p)) && b_stops[i0..=i1].iter().all(|&s| built_stop(s)) {
+                            return Some((b_stops[i0..=i1].to_vec(), b_path[p0..p1].to_vec()));
+                        }
+                    }
+                }
+            }
+        }
+        if let Ok((own, back)) = self.partner_back(stops, path, rules, self.line_picks(l)) {
+            if !back.is_empty() && back.iter().all(|&p| self.entry_built(p)) && own.iter().all(|&s| built_stop(s)) {
+                return Some((own, back));
+            }
+        }
+        let own = self.back_own(stops, path, rules, self.line_picks(l));
+        if let Ok(back) = self.route_hops_t(&own, rules.for_run(1), self.line_tram(l)) {
+            if !back.is_empty() && back.iter().all(|&p| self.entry_built(p)) && own.iter().all(|&s| built_stop(s)) {
+                return Some((own, back));
+            }
+        }
+        None
+    }
+
     /// T-3474: a line runs part of its plan only: its stretch is not the whole of it.
     pub fn stretch_is_part(&self, l: u32, s: &Stretch) -> bool {
         s.stop0 != 0 || s.stop1 as usize != self.line_stops(l).len() || s.path0 != 0 || s.path1 as usize != self.line_path(l).len()
@@ -441,9 +481,6 @@ impl Network {
     /// leg (T-3422): they must be constructed for it to run, as its path's are.
     pub fn back_only_edges(&self, l: u32) -> Vec<u32> {
         let path = self.line_path(l);
-        if self.line_runs_once(l) || (!self.exact_asymmetric(l) && self.partner_return(self.line_stops(l), path, self.line_rules(l), self.line_picks(l))) {
-            return vec![];
-        }
         let Some(back) = self.back_path(l) else { return vec![] };
         let mut out: Vec<u32> = back.iter().map(|&p| path_edge(p)).filter(|e| !path.iter().any(|&p| path_edge(p) == *e)).collect();
         out.sort_unstable();
@@ -485,7 +522,7 @@ impl Network {
     }
 
     /// T-3835: a loop's return run goes round once as run 0 does: its path run backward runs, or the
-    /// way back `back_run_of` finds turns back no more often than run 0's path and passes the first
+    /// way back `back_run_with` finds turns back no more often than run 0's path and passes the first
     /// stop no more often (no second lap).
     pub fn back_laps(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)]) -> bool {
         if self.partner_return(stops, path, rules, picks) {
@@ -513,14 +550,7 @@ impl Network {
             && !self.set_once(l, self.line_stops(l), self.line_path(l))
     }
 
-    /// The path of a line's return run (T-3094): its path run backward, or where that runs against a
-    /// one-way track, the route back through its run 1 stops (`back_run_of`, T-3348). None when
-    /// there is no way back.
-    pub fn back_path_of(&self, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Option<Vec<PathEntry>> {
-        self.back_run_of(stops, path, rules).map(|r| r.1)
-    }
-
-    /// Line `l`'s return path (`back_run`: the one it keeps, else worked out).
+    /// Line `l`'s stored return path (`back_run`).
     pub fn back_path(&self, l: u32) -> Option<Vec<PathEntry>> {
         self.back_run(l).map(|r| r.1)
     }

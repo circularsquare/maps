@@ -2232,3 +2232,45 @@ fn t5407_broken_exact_stop_removal_recovery_and_reach_invariant() {
         }
     }
 }
+
+/// T-5669: a part-built asymmetric exact line runs back on the built slice of its stored return,
+/// not on a worked-out symmetric return over the built stretch.
+#[test]
+fn a_part_built_asymmetric_exact_line_runs_back_on_its_stored_slice() {
+    use crate::track::wasm::test_util::{
+        at_node, ends, free,
+        scenes::{double_line, piece_near, station_named, TEMPLATE_SIDE},
+    };
+    let mut s = double_line();
+    // Extend double track past East as blueprint track and add a planned station Far.
+    assert_eq!(s.a.add_route(&ends(at_node(&s.a, s.east_end), free(4500.0, 0.0)), &[], 2, false), 0, "{}", s.a.issues());
+    let ext = piece_near(&s.a, 4200.0, 0.0);
+    assert_eq!(s.a.add_station_as(3, ext, 4200.0, 0.0, 120, "Far".into(), TEMPLATE_SIDE, 2, 4200.0, 0.0), 0, "{}", s.a.issues());
+    let far = station_named(&s.a, "Far");
+    let l = s.line;
+    assert_eq!(s.a.set_line_with_trains(l, &[s.west, s.mid, s.east, far], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
+    assert_eq!(set_exact_back_stops(&mut s.a, l, &[far, s.east, s.west]), 0, "{}", s.a.issues());
+
+    // Premise: part-built asymmetric exact line whose stored return skips Mid and whose built stretch is West..=East.
+    assert!(!s.a.line_broken(l), "premise: line is not broken");
+    assert!(!s.a.w.net.line_constructed(l), "premise: line has unbuilt Far extension");
+    assert!(s.a.w.net.exact_asymmetric(l), "premise: line is exact asymmetric");
+    let (stored_stops, stored_path) = s.a.w.net.back_run(l).expect("premise: stored return exists");
+    assert_eq!(stored_stops, vec![far, s.east, s.west], "premise: stored return skips Mid");
+    let stretch = s.a.w.net.line_stretch(l).expect("premise: built stretch exists");
+    assert_eq!(stretch.stops(s.a.w.net.line_stops(l)), &[s.west, s.mid, s.east], "premise: built stretch is West..=East");
+
+    // Behaviour: the part-built service runs West -> Mid -> East out and East -> West back on the stored return's slice.
+    let ls = &s.a.w.svc.lines[l as usize];
+    assert!(ls.ok && ls.running && ls.part.is_some(), "part-built line runs");
+    assert!(ls.asymmetric, "part-built service stays asymmetric");
+    assert_eq!(ls.stops, vec![s.west, s.mid, s.east]);
+    assert_eq!(ls.runs[0].stop_s.len(), 3, "forward run stops at West, Mid, East");
+    let run1_stops: Vec<u32> = (0..ls.run_stop_count(1)).filter_map(|k| ls.stop_node(1, k)).collect();
+    assert_eq!(run1_stops, vec![s.east, s.west], "return run follows stored slice (East, West), skipping Mid");
+    let run1_path = ls.runs[1].piece_path(&s.a.w.net);
+    assert!(!run1_path.is_empty());
+    assert!(run1_path.iter().all(|&p| s.a.w.net.entry_built(p)), "return slice stays on built track");
+    assert!(stored_path.windows(run1_path.len()).any(|w| w == run1_path.as_slice()), "return path is a slice of stored return");
+}

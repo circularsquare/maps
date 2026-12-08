@@ -840,15 +840,10 @@ impl Network {
         self.way_stops(stops, path, rules, picks).map_or_else(|| stops.to_vec(), |w| w.0)
     }
 
-    /// Run 1's stop nodes in its own order and its path (T-3094, T-3348): the partner lookup
+    /// Run 1's stop nodes in its own order and its path (T-3094, T-3348, T-3960): the partner lookup
     /// (`partner_back`) where it holds; else the route through them; failing that, the route through
     /// the line's own stops reversed. None when there is no way back. Worked out afresh each call; a
-    /// line's own return is `back_run`. With no picks (`back_run_with` takes a line's).
-    pub fn back_run_of(&self, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Option<(Vec<u32>, Vec<PathEntry>)> {
-        self.back_run_with(stops, path, rules, &[])
-    }
-
-    /// `back_run_of` with the stored picks `picks` (T-3960).
+    /// line's own return is `back_run`.
     pub fn back_run_with(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
         match self.partner_back(stops, path, rules, picks) {
             Ok(b) => Some(b),
@@ -1138,19 +1133,16 @@ impl Network {
         }
     }
 
-    /// Line `l`'s return run: its stored return (`line_back`), else worked out (`worked_back`).
-    /// None when the line runs once round (one-way loop, balloon, or ring with no stored lap 1: E9).
+    /// Line `l`'s stored return run (`line_back`).
+    /// None when the line runs once round (one-way loop, balloon, or ring with no stored lap 1: E9) or has none stored.
     pub fn back_run(&self, l: u32) -> Option<(Vec<u32>, Vec<PathEntry>)> {
         if self.line_runs_once(l) {
             return None;
         }
-        if let Some(b) = self.line_back.get(l as usize).and_then(|b| b.as_ref()) {
-            return Some((b.stops.clone(), b.path.clone()));
-        }
-        self.worked_back(l)
+        self.line_back.get(l as usize).and_then(|b| b.as_ref()).map(|b| (b.stops.clone(), b.path.clone()))
     }
 
-    /// Worked-out return run for line `l` ignoring `line_back` (for `back_run` fallback and `runnable_back` load fill).
+    /// Worked-out return run for line `l` ignoring `line_back` (for `runnable_back` load fill).
     fn worked_back(&self, l: u32) -> Option<(Vec<u32>, Vec<PathEntry>)> {
         if (self.line_exact[l as usize] || crate::track::runs::any_pinned(&self.line_runs[l as usize])) && self.line_runs.get(l as usize).is_some_and(|r| !r[1].is_empty()) {
             let (stops, path, rules) = (self.line_stops(l), self.line_path(l), self.line_rules(l));

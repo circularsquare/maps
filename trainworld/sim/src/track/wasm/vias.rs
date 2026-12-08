@@ -249,18 +249,13 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
     let had_back = !one_way_loop && (!closed(&d.stops) || !net.runs_once(id, &d.stops, &d.path));
     let fwd_visits: Option<Vec<u32>> = (after.is_some_and(|a| a.0 == 0 && a.2.is_some()) && !d.picks.is_empty())
         .then(|| net.fwd_stops_of(&d.stops, &d.path, d.rules(id), &d.picks));
+    let cur_back = (!one_way_loop).then(|| net.back_run(id)).flatten();
     let back_stops: Vec<u32> = if one_way_loop {
         vec![]
     } else {
-        net.back_run_with(&d.stops, &d.path, d.rules(id), &d.picks)
-            .map_or_else(|| d.stops.iter().rev().copied().collect(), |b| b.0)
+        cur_back.as_ref().map_or_else(|| d.stops.iter().rev().copied().collect(), |b| b.0.clone())
     };
-    let base_revs = net.path_reversals(&d.path).len()
-        + if one_way_loop {
-            0
-        } else {
-            net.back_run_with(&d.stops, &d.path, d.rules(id), &d.picks).map_or(0, |(_, bp)| net.path_reversals(&bp).len())
-        };
+    let base_revs = net.path_reversals(&d.path).len() + cur_back.as_ref().map_or(0, |(_, bp)| net.path_reversals(bp).len());
     let has_partner = net.via_has_partner(&v);
     let mut best: Option<(bool, f64, usize, Vec<Via>, Vec<PathEntry>, Via)> = None;
     let try_cands = |cands: Vec<(u8, u32, (u32, u32))>, best: &mut Option<(bool, f64, usize, Vec<Via>, Vec<PathEntry>, Via)>| {
@@ -338,7 +333,7 @@ fn via_slot_relaxed(net: &Network, id: u32, d: &LineData, v: Via, after: Option<
     let back_stops: Vec<u32> = if one_way_loop {
         vec![]
     } else {
-        net.back_run_with(&d.stops, &d.path, d.rules(id), &d.picks)
+        net.back_run(id)
             .map_or_else(|| d.stops.iter().rev().copied().collect(), |b| b.0)
     };
     let has_partner = net.via_has_partner(&v);

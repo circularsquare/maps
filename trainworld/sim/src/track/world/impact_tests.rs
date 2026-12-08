@@ -782,6 +782,7 @@ fn t5583_kept_return_back_before_routing_again() {
     assert_eq!(a.add_station_as(1, na, 200.0, 0.0, 120, "A".into(), 2, 1, 200.0, 0.0), 0, "{}", a.issue_text());
     assert_eq!(a.add_station_as(1, nb, 800.0, 0.0, 120, "B".into(), 2, 1, 800.0, 0.0), 0, "{}", a.issue_text());
     let l = make_line(&mut a, &[na, nb], "L");
+    a.allow_invariant_breaks();
     a.w.net.line_back[l as usize] = None;
     let keep = a.w.net.runnable_back(l);
     assert!(keep.is_some(), "setup: a runnable return to keep");
@@ -819,12 +820,13 @@ fn t5662_open_line_stores_return_on_load_flip_and_round_trip() {
     assert_eq!(a.add_station_as(1, na, 200.0, 0.0, 120, "A".into(), 2, 1, 200.0, 0.0), 0, "{}", a.issue_text());
     assert_eq!(a.add_station_as(1, nb, 800.0, 0.0, 120, "B".into(), 2, 1, 800.0, 0.0), 0, "{}", a.issue_text());
     let l = make_line(&mut a, &[na, nb], "L1");
+    a.allow_invariant_breaks();
     a.w.net.line_back[l as usize] = None;
     assert!(
         a.w.net.check_route_with(l, a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_runs_once(l), None, a.w.net.line_rules(l), a.w.net.line_picks(l)).is_ok(),
         "setup: line runs with worked-out return"
     );
-    let worked_out = a.w.net.back_run(l).map(|(stops, path)| RoutedBack { stops, path });
+    let worked_out = a.w.net.back_run_with(a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_rules(l), a.w.net.line_picks(l)).map(|(stops, path)| RoutedBack { stops, path });
     assert!(worked_out.is_some(), "setup: open line has a worked-out return");
 
     let bytes = a.save();
@@ -858,7 +860,7 @@ fn t5662_unrunnable_worked_out_return_stays_none_on_load() {
     let sb = add_st(&mut a, 800.0, 0.0, "B");
     let l = make_line(&mut a, &[sa, sb], "L1");
     a.w.net.line_back[l as usize] = None;
-    assert!(a.w.net.back_run(l).is_some(), "setup: worked-out return exists");
+    assert!(a.w.net.back_run_with(a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_rules(l), a.w.net.line_picks(l)).is_some(), "setup: worked-out return exists");
     assert!(a.w.net.check_line(l).is_err(), "setup: worked-out return fails runs_join");
 
     let bytes = a.save();

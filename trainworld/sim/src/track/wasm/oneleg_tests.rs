@@ -627,6 +627,7 @@ fn t3651_side_platforms_beside_passing_tracks() {
             let first = if a.w.net.route_hops_plain(&[t, n, q]).is_ok_and(|p| a.w.net.path_reversals(&p).is_empty()) { n } else { s };
             let bad = [t, first, q, if first == n { s } else { n }];
             let mut d = a.w.net.line_data(l).unwrap();
+            a.allow_invariant_breaks();
             d.path = a.w.net.route_hops_plain(&bad).unwrap();
             d.stops = bad.to_vec();
             d.back = None;
@@ -1003,7 +1004,7 @@ fn t4749_platform_buttons_turn_one_platform_each() {
 
 /// T-4045: `stop_tiers` on a line with one-way stations beside faster passing tracks (the path through
 /// `take_legs_with` and `back_run_memo`) matches the uncached scan both with a full tree cache and
-/// under a tight tree budget, and `back_run_memo` matches `back_run_of`.
+/// under a tight tree budget, and `back_run_memo` matches `back_run_with`.
 #[test]
 fn t4045_stop_tiers_memo_matches_uncached_on_oneway_bypass() {
     let (mut a, [ar, _lo, _e12, un], ns, ss) = pair_wide(true, 40.0, &[-400.0, 0.0, 400.0], &[-300.0, 100.0, 400.0]);
@@ -1019,8 +1020,8 @@ fn t4045_stop_tiers_memo_matches_uncached_on_oneway_bypass() {
     let mut memo = HopMemo::new();
     assert_eq!(
         back_run_memo(&a.w.net, a.w.net.line_stops(l), a.w.net.line_path(l), &mut memo, rules),
-        a.w.net.back_run_of(a.w.net.line_stops(l), a.w.net.line_path(l), rules),
-        "back_run_memo matches back_run_of"
+        a.w.net.back_run_with(a.w.net.line_stops(l), a.w.net.line_path(l), rules, &[]),
+        "back_run_memo matches back_run_with"
     );
 }
 
