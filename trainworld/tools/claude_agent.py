@@ -445,7 +445,7 @@ def run(a):
         changed_before = old.get("changed")
         state = {**gemini_agent.continued(old, a.note, gemini_agent.now()), "timeout": a.timeout}
         gemini_agent.set_aside(run_dir, len(state["continued"]),
-                               ("claude.json", "claude-stderr.txt", "claude-wrapup.json", "report.md"))
+                               ("claude.json", "claude-stderr.txt", "claude-wrapup.json", "report.md"), a.note)
     gemini_agent.save_json(state_path, state)
     runner_log = open(run_dir / "runner.txt", "a", encoding="utf-8")
 

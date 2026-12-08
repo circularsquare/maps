@@ -9,7 +9,7 @@
 
 resume continues the conversation of the latest run of <name> (as the write-up does, agy --conversation) in the same tree,
 model, effort, game and run folder, with the note as what changed (review findings, a new allow rule); one run record, so
-no new try (claude_agent.py resume works the same way).
+no new try (claude_agent.py resume works the same way). A resume with --note also starts the play.mjs call cap again.
 
 list shows live runs and runs started in the last 24 h (local time), oldest first; a "running" run whose runner process is
 gone shows as dead?. --all lists every run.
@@ -400,6 +400,9 @@ def prepare_run(a, tree, run_dir, state, state_path, say):
     return brief, game_text
 
 
+PLAY_COUNT = "play-count.txt"
+
+
 def worker_env(run_dir, tree, game, base=None, task=None):
     """TW_WORKER_RUN scopes agent_cargo.py's rerun count to this run; play.mjs counts a worker's calls in the file.
     TW_WORKER_TASK names the notes file agent_cargo.py's gates point to.
@@ -411,7 +414,7 @@ def worker_env(run_dir, tree, game, base=None, task=None):
     if task:
         env["TW_WORKER_TASK"] = task
     if game:
-        env["TW_PLAY_COUNT_FILE"] = str(Path(run_dir) / "play-count.txt")   # play.mjs caps a worker's calls (soft 3, hard 10)
+        env["TW_PLAY_COUNT_FILE"] = str(Path(run_dir) / PLAY_COUNT)   # play.mjs caps a worker's calls (soft 3, hard 10)
     return env
 
 
@@ -454,9 +457,10 @@ def continued(state, note, at):
             "continued": [*state.get("continued", []), {"at": at, "after": state.get("status"), "note": note}]}
 
 
-def set_aside(run_dir, n, names):
-    """Keep the earlier session's output, and clear the flag that would keep the resumed one unwarned."""
-    for name in names:
+def set_aside(run_dir, n, names, note):
+    """Keep the earlier session's output, and clear the flag that would keep the resumed one unwarned. A note means new
+    work from the orchestrator, so the game call count is set aside too (T-5818)."""
+    for name in (*names, PLAY_COUNT) if note else names:
         p = run_dir / name
         if p.exists():
             p.replace(run_dir / ("%s-%d%s" % (p.stem, n, p.suffix)))
@@ -557,7 +561,7 @@ def run(a):
         old = load_json(state_path, {})
         changed_before = old.get("changed")
         state = {**continued(old, a.note, now()), "timeout": a.timeout}
-        set_aside(run_dir, len(state["continued"]), ("agy.log", "report.md", "steps.txt"))
+        set_aside(run_dir, len(state["continued"]), ("agy.log", "report.md", "steps.txt"), a.note)
     save_json(state_path, state)
     runner_log = open(run_dir / "runner.txt", "a", encoding="utf-8")
 
