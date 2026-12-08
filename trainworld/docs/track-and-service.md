@@ -92,7 +92,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   (`docs/track-rules.md` R41), and lengthening a station's platform runs on across those joints the
   same way. A joint it cannot run on across (a different track kind, constructed beside blueprint, a
   sideways jog, a junction, or a track that ends there) stops the walk, and a platform that reaches
-  one is refused as "the end of a piece of track" (R42); a station clicked within 5 m of a bare end
+  one is refused as "the track changes partway along the platform" (R42); a station clicked within 5 m of a bare end
   of track goes on that end, its platform running back from it (T-3412). Bare-end and legacy node
   stations still join pieces with `unjoin_near` and check joints without a walk until T-5481 moves
   them onto pieces. A platform may not reach a

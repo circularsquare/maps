@@ -801,24 +801,14 @@ switch on, the track tool follows the real network the layer draws.
   the next junctions), then the nearest (`map/stationSnap.ts`). A spot that would be refused never
   wins over one that would be accepted; when none is accepted the ghost shows the first one's
   reason.
-- **Room along the track** [T-671, T-1870; `roomNear` in `map/stationSnap.ts`]: a spot refused only
-  for room (the platform would reach a loose end, `PlatformTooLong`; another station's platform,
-  `PlatformStation`; a junction, `PlatformJunction`; a joint that is not joined, `PlatformJoint`; or
-  the split would be within 5 m of a node, `SplitPoint`) on one side only is tried again at the
-  nearest spot with room: at a loose end, the end node (an end station); otherwise the spot moved
-  away along the track, through plain joints, until the platform is 2 m clear (the track model asks
-  1 m), or for a joint that is not joined, onto the joint itself when that is nearer (each tried in
-  turn, nearest first). It moves at most half the platform and 2 m, so a pointer on another station's platform
-  stays refused ("There is already a station here."), while one anywhere off it, or at a junction,
-  gets the nearest place that fits. Holding Ctrl (Cmd on a Mac) [T-4070, the same `noSnap` as the track tool and T-4069's
-  bus stops] turns this off: the station goes at the pointer's nearest point on the track or is refused with the
-  reason, and holding or letting go of Ctrl moves the ghost at once. Where the ghost was moved, the tag's last row is
-  "Ctrl+click to place without snapping" (not on touch); the pick between overlapping tracks stays. A spot whose platform would lie on a ramp (`PlatformNotLevel`, T-2268, T-1970)
-  slides along the track to the nearest level stretch that holds the platform with 2 m to spare each side, the
-  foot of the ramp or of the next one, at most 400 m (`levelNear`; `rampSpans` reads the ramps from the edge's
-  points); the ramp is not reshaped. Short of room at both ends, or any other refusal (water, a
-  crossing), stays and says why; of the room refusals the tag names one, in the order station,
-  junction, joint, track end (`describeIssues`).
+- **Where it lands** [T-5793; `docs/track-rules.md` R43, E14, E15]: a station goes at the clicked point of a
+  track under the pointer, or is refused there with the reason; nothing moves it along the track to a spot that
+  fits. A platform that would reach another station's platform, a junction, a place where the track changes
+  (`PlatformJoint`, R42) or the end of the track, or lie on a ramp (`PlatformNotLevel`; `rampSpans` reads the ramps
+  from the edge's points), is refused; of the room refusals the tag names one, in the order station, junction,
+  joint, track end (`describeIssues`). Two exceptions: a click within 5 m of a loose end, or up to 30 m past it
+  (above), puts an end station on that end (E14), and a click over another station's platform adds platforms to
+  that station (E15). Holding Ctrl (Cmd on a Mac) only turns off the snap past a loose end.
 - **Placement help** [T-312, T-412]: with the pointer snapped to track the tag says how far the
   spot is, in a straight line, from the station placed last in this session ("1.2 km from W 46th
   St"; nothing before the first), then roughly how many local trips there are within 1 km

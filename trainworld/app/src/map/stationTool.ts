@@ -30,7 +30,7 @@ import { stationOutside } from "./stationSide";
 import { splitsAt } from "./terminalBays";
 import { PLATFORM_POINTS, platformPoints, platformShape, platformStripPath, reversed, shapeFromPoints, shiftedPlatform, spanBox, spanForRun, stationPath, stationShape, waysFrom, worldLineToLocal, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
 import { placeAt } from "./screenPlace";
-import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, pointAlong, rampSpans, roomNear, type Candidate } from "./stationSnap";
+import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, pointAlong, rampSpans, type Candidate } from "./stationSnap";
 import { M_CROSSING, MARK_STRIDE } from "./markData";
 import { playBuild } from "./buildSound";
 import { SNAP_EDGE_PX, type Snap, type Spot, type Verdict, HOLD_AT, KNOWN_PX, PICK_KEEP_PX, LAYOUT_ISSUES, lengthOf } from "./toolParts";
@@ -213,7 +213,7 @@ export async function stationClick(tk: Tools, e: MapMouseEvent) {
   const shown = ahead(box ? { stations: [box] } : {}, { tries: true, atWord: (laid) => { const b = laid >= 0 && trying ? placedBox(tk, trying) : null; return b ? { stations: [b] } : null; } });
   let tried = 0;
   // T-5787: only try a worker-confirmed spot ahead of `tk.alts`, never an unconfirmed layout guess (`tk.guess`),
-  // so the sim alone decides whether a click near a joint fits before `roomSnap` slides a refusal.
+  // so the sim alone decides whether a click near a joint fits.
   const confirmed = tk.answer && tk.answer === v && v.ok && v.spot && !v.held ? v.spot : null;
   const tries = [...(confirmed ? [confirmed] : []), ...tk.alts];
   // T-4214: sent at once, its name after it (`nameLater`)
@@ -227,7 +227,7 @@ export async function stationClick(tk: Tools, e: MapMouseEvent) {
     trying = p;
     const a = await shown.send(() => edit(stationAt1(p), true, true, "click"));
     return a.ok ? null : a.issues;
-  }, (p) => roomSnap(tk, p), () => false);
+  }, () => false);
   if (!r.spot) shown.drop();
   naming.placed(!!r.spot);
   if (r.spot) placedSay(tk, toLngLat(r.spot.lx, r.spot.ly), naming.name);
@@ -901,14 +901,13 @@ function ghostReads(tk: Tools, h: Spot, w: NonNullable<ReturnType<typeof clickWo
   const known=(s:Spot)=>{ const r=answerAt(s); return r && r.pk===lateralKey(tk,s) ? r.issues : undefined; };
   const likely=(s:Spot)=>answerAt(s)?.issues;
   const cand=(s:Spot):Candidate=>s.kind==="node"?{kind:"node",node:s.node}:{kind:"edge",edge:s.edge,frac:fractionAlong(n.edgePts.get(s.edge)??[],s.lx,s.ly)};
-  const roomOf=(s:Spot)=>roomSnap(tk, s);
-  return {spots,platform,lay,id,tried,answerAt,pickEntryAt,known,likely,cand,roomOf};
+  return {spots,platform,lay,id,tried,answerAt,pickEntryAt,known,likely,cand};
 }
 
 /** The ghost's guess for the pointer's spots under `key`, from the answers kept and the layout. */
 function guessFor(tk: Tools, key: string, r: ReturnType<typeof ghostReads>): Verdict {
-  const {spots,platform,lay,id,pickEntryAt,likely,cand,roomOf}=r;
-  const g=likelyFirst(spots,(s)=>likely(s)||layoutIssues(cand(s),platform,lay),roomOf);
+  const {spots,platform,lay,id,pickEntryAt,likely,cand}=r;
+  const g=likelyFirst(spots,(s)=>likely(s)||layoutIssues(cand(s),platform,lay));
   const was=tk.shown, h=tk.hover;
   const nearShown = (maxPx: number) => {
     const at = was?.spot;
@@ -939,7 +938,7 @@ export function checkGhost(tk: Tools) {
   if (!h || h.kind==="free" || !w || !n) return;
   const key=tk.altsKey(h);
   if (key===tk.guess?.key) return;
-  const r=ghostReads(tk, h, w, n), {spots,platform,id,tried,known,cand,roomOf,lay}=r;
+  const r=ghostReads(tk, h, w, n), {spots,platform,id,tried,known,cand,lay}=r;
   const guess=guessFor(tk, key, r);
   tk.guess=guess;
   const one=tk.pickAt();
@@ -961,7 +960,7 @@ export function checkGhost(tk: Tools) {
       res(ok?null:issues);
     }));
   };
-  void firstAccepted(spots,trial,roomOf,()=>key!==tk.guess?.key).then(({spot,issues})=>{
+  void firstAccepted(spots,trial,()=>key!==tk.guess?.key).then(({spot,issues})=>{
     // T-4870, T-5163: even when a newer pointer move arrived while the worker was running, the callback has updated
     // `tried` — refresh the active guess immediately so the ghost snaps and highlights tracks while sliding
     if (key!==tk.guess?.key) return void refreshGuess(tk);
@@ -1029,29 +1028,4 @@ export function layout(tk: Tools, w: NonNullable<ReturnType<typeof world.peek>>)
     },
   });
   return tk.lay={...lay,version:w.version};
-}
-
-/** T-4070: the ghost is where the platform has room, not where the pointer is (so Ctrl would put it at the pointer) */
-export function slid(tk: Tools): boolean {
-  const v=tk.verdict();
-  return !tk.noSnap && !!v?.ok && !!v.spot && tk.alts.length>0 && !tk.alts.includes(v.spot);
-}
-
-/** The spots near an edge spot where the platform may have room (`roomNear`, T-671, T-1870); none with Ctrl held (T-4070):
- * the station goes where the pointer is or is refused. */
-export function roomSnap(tk: Tools, h: Spot): Spot[] {
-  const w=clickWorld(), net=tk.pickNet, pts=h.kind==="edge"?net?.edgePts.get(h.edge):null;
-  if (tk.noSnap || !w || !net || !pts || pts.length<6 || h.kind!=="edge") return [];
-  return roomNear({edge:h.edge,frac:fractionAlong(pts,h.lx,h.ly)},tk.platFor(h),layout(tk, w)).flatMap((c):Spot[]=>{
-    if (c.kind==="node") {
-      const node=w.nodes.get(c.node);
-      if (!node) return [];
-      const [lx,ly]=toLocal(node.lng,node.lat);
-      return [{kind:"node",node:c.node,lx,ly}];
-    }
-    const to=net.edgePts.get(c.edge);
-    if (!to) return [];
-    const [lx,ly]=pointAlong(to,c.frac);
-    return [{kind:"edge",edge:c.edge,lx,ly}];
-  });
 }

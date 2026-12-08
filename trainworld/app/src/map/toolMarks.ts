@@ -21,8 +21,7 @@ import { MODE_ICON_COLOURS } from "../game/palette";
 import { TRACK_SPECS } from "../game/trackKinds";
 import { logShare } from "./modeBar";
 import { NEAR_BAR_LO, NEAR_BAR_HI, BESIDE_PX, type Snap, tooFarText, withName } from "./toolParts";
-import { tripsNear, lastPlacedName, el, svgMark, stationGhost, stationRings, checkGhost, brtRoads, brtSpot, boxGhost, BRT_STATION_PLATFORM, pickWords, roadCheck, slid, mergeSpot } from "./stationTool";
-import { touchInput } from "./touch";
+import { tripsNear, lastPlacedName, el, svgMark, stationGhost, stationRings, checkGhost, brtRoads, brtSpot, boxGhost, BRT_STATION_PLATFORM, pickWords, roadCheck, mergeSpot } from "./stationTool";
 import { hidePortGhost, portMarks } from "./stationPort";
 import { freeGhost, freeHint, freeStarted } from "./stationFree";
 import type { Tools } from "./tools";
@@ -310,8 +309,6 @@ export function placeMarks(tk: Tools) {
     showTag(tk, ...withName(real, v.why), ...at!);
   } else if (t === "station" && h && h.kind !== "free") {
     const lines = helpLines(tk, h, real);
-    // T-4070: where the platform was moved along the track for room
-    if (slid(tk) && !touchInput.peek()) lines.push(row(tr("stopMarkers.addExact")));
     if (lines.length) showTag(tk, lines, false, ...at!);
     else tk.tag.style.display = "none";
   } else if (t === "track" && !tk.start && h?.kind === "node" && h.connect) {

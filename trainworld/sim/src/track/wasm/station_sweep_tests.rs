@@ -160,8 +160,8 @@ pub(super) fn sweep(a: &mut TrackApi, step: f64) -> Sweep {
             joints.dedup();
             let key = format!("{} | {}", why.replace('\n', "+"), joints.join(","));
             *out.raw.entry(key.clone()).or_default() += 1;
-            // the nearest spot within half a platform and 2 m that fits, for a refusal only for room
-            // (the station tool's `onlyRoomIssues`)
+            // the nearest spot within half a platform and 2 m that fits, for a refusal only for room: how many
+            // refusals a slide would rescue (the station tool slid this way until T-5793; it now refuses, R43)
             const ROOM: [&str; 5] = ["PlatformTooLong", "PlatformStation", "PlatformJunction", "PlatformJoint", "SplitPoint"];
             let mut slid = false;
             let mut d = if why.split('\n').all(|k| ROOM.contains(&k)) { 2.0 } else { f64::INFINITY };

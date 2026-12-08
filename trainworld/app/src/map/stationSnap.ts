@@ -1,6 +1,6 @@
-// Where the station tool puts a station (T-469, T-671, T-1870): which of several overlapping
-// tracks, and the nearest spot with room when the platform would not fit the pointer's. Pure, so
-// checks/t671-station-snap-check.mjs runs it without a browser.
+// Where the station tool puts a station (T-469, T-671): which of several overlapping tracks under the pointer, and
+// what the page can tell of why a spot would be refused. Pure, so checks/t671-station-snap-check.mjs runs it without
+// a browser.
 
 export interface SnapEdge { id: number; a: number; b: number; built: boolean; lengthM: number; platNext?: readonly [number, number] }
 interface SnapNode { platform: number; ports: number; bus?: true }
@@ -77,38 +77,28 @@ export function orderOverlapping(candidates: readonly Spot[], platform: number, 
   return candidates.map((_, i) => i).sort((a, b) => rank[a] - rank[b] || a - b);
 }
 
-/** The first of `spots`, in order, that `accepts` (the track model's own answer, asked one at a
- * time), or null with the first spot's refusal. A spot refused only for want of room along its
- * track is retried at `roomOf(spot)`. Stops early when `stale()`. */
-export async function firstAccepted<S>(spots: readonly S[], accepts: (s: S) => Promise<string[] | null>, roomOf: (s: S) => readonly S[], stale: () => boolean): Promise<{ spot: S | null; issues: string[] }> {
+/** The first of `spots` (the tracks under the pointer), in order, that `accepts` (the track model's own answer, asked
+ * one at a time), or null with the first spot's refusal: a spot that does not fit is never moved along its track
+ * (R43). Stops early when `stale()`. */
+export async function firstAccepted<S>(spots: readonly S[], accepts: (s: S) => Promise<string[] | null>, stale: () => boolean): Promise<{ spot: S | null; issues: string[] }> {
   let first: string[] = [];
   for (let i = 0; i < spots.length; i++) {
     const issues = await accepts(spots[i]);
     if (stale()) return { spot: null, issues: [] };
     if (issues === null) return { spot: spots[i], issues: [] };
     if (i === 0) first = issues;
-    if (onlyRoomIssues(issues)) {
-      for (const room of roomOf(spots[i])) {
-        if ((await accepts(room)) === null) return { spot: room, issues: [] };
-        if (stale()) return { spot: null, issues: [] };
-      }
-    }
   }
   return { spot: null, issues: first };
 }
 
 /** `firstAccepted` answered at once from `issuesOf` (T-695): the station tool's guess at what the
  * track model will take, so the ghost's first frame is where the click would put the station. */
-export function likelyFirst<S>(spots: readonly S[], issuesOf: (s: S) => string[], roomOf: (s: S) => readonly S[]): { spot: S | null; issues: string[] } {
+export function likelyFirst<S>(spots: readonly S[], issuesOf: (s: S) => string[]): { spot: S | null; issues: string[] } {
   let first: string[] = [];
   for (let i = 0; i < spots.length; i++) {
     const issues = issuesOf(spots[i]);
     if (!issues.length) return { spot: spots[i], issues: [] };
     if (i === 0) first = issues;
-    if (onlyRoomIssues(issues)) {
-      const room = roomOf(spots[i]).find((r) => !issuesOf(r).length);
-      if (room) return { spot: room, issues: [] };
-    }
   }
   return { spot: null, issues: first };
 }
@@ -184,78 +174,6 @@ function roomIssue(n: SnapNode | undefined): string {
   return "PlatformTooLong";
 }
 
-/** Metres spared beyond the 1 m the track model asks between a platform and what it reaches, so a
- * spot moved for room is not refused for rounding. */
-const ROOM_SPARE = 1;
-
-/** The spots near `c` where the platform may have room along the track (T-1870), nearest first.
- * When it would reach a station, junction or joint on one side only, the spot moves away along the
- * track by what is missing, at most half the platform and 2 m, so a spot on another station's
- * platform stays refused; a joint that was not joined through is also tried as the station's node;
- * when what it reaches is a loose end, that end's node (an end station, T-671). The caller asks the
- * layout and the worker which is taken. */
-export function roomNear(c: { edge: number; frac: number }, platform: number, lay: Layout): Candidate[] {
-  const { nodes, byId } = lay;
-  const e0 = byId.get(c.edge);
-  if (!e0) return [];
-  const mine = platform / 2, s0 = c.frac * e0.lengthM;
-  if (onRamp(lay, e0.id, s0 - mine, s0 + mine)) return levelNear(e0, s0, platform, lay);
-  const sides = ([[e0.a, s0], [e0.b, e0.lengthM - s0]] as const).map(([start, gap0]) => {
-    const { node, gap, reach, issue } = joinThrough(e0, start, gap0, mine + 2, lay);
-    return { node, gap, loose: issue === "PlatformTooLong" && nodes.has(node), joint: issue === "PlatformJoint", short: mine + reach + 1 + ROOM_SPARE - gap };
-  });
-  const [a, b] = sides;
-  // short by the track model's own rule, without the spare
-  const aShort = a.short > ROOM_SPARE, bShort = b.short > ROOM_SPARE;
-  if (aShort === bShort) return [];
-  const [from, toB] = aShort ? [a, true] : [b, false];
-  if (from.loose) return [{ kind: "node", node: from.node }];
-  if (from.short > mine + 1 + ROOM_SPARE) return [];
-  // a joint that is not joined takes a station itself, when nearer than the moved spot
-  const onJoint: Candidate[] = from.joint ? [{ kind: "node", node: from.node }] : [];
-  const moved = (): Candidate[] => {
-    // walk `from.short` metres towards the other side, across joints the sim lets platforms cross
-    let e = e0, s = s0 + (toB ? from.short : -from.short), node = toB ? e0.b : e0.a;
-    const seen = new Set([e.id]);
-    while (s < 0 || s > e.lengthM) {
-      const over = s < 0 ? -s : s - e.lengthM;
-      const nextId = e.platNext?.[node === e.a ? 0 : 1];
-      const next = nextId !== undefined && nextId >= 0 ? byId.get(nextId) : undefined;
-      if (!next || seen.has(next.id)) return [];
-      seen.add(next.id);
-      e = next;
-      [s, node] = e.a === node ? [over, e.b] : [e.lengthM - over, e.a];
-    }
-    return [{ kind: "edge", edge: e.id, frac: e.lengthM ? s / e.lengthM : 0 }];
-  };
-  return from.gap < from.short ? [...onJoint, ...moved()] : [...moved(), ...onJoint];
-}
-
-/** The most a station moves along the track to get off a ramp, m: a ramp of a high target speed is some hundreds of m. */
-const MAX_SLIDE = MAX_REACH;
-
-/** The spots on `e0` nearest `s0` where the platform is clear of its ramps (T-2268, T-1970), nearest first: the nearest
- * point of each level stretch long enough for it, the platform's reach and ROOM_SPARE from the ramp's foot, that the
- * layout has no other refusal for. A station is never placed on a ramp, and the ramp is not reshaped for it, so a
- * click on or beside one slides to the foot of it. */
-function levelNear(e0: SnapEdge, s0: number, platform: number, lay: Layout): Candidate[] {
-  const mine = platform / 2, clear = mine + 1 + ROOM_SPARE;
-  const stretches: [number, number][] = [];
-  let from = 0;
-  for (const [a, b] of [...(lay.rampsOn?.(e0.id) ?? [])].sort((x, y) => x[0] - y[0])) {
-    stretches.push([from, a]);
-    from = Math.max(from, b);
-  }
-  stretches.push([from, e0.lengthM]);
-  return stretches
-    .filter(([a, b]) => b - a >= 2 * clear)
-    .map(([a, b]) => Math.min(b - clear, Math.max(a + clear, s0)))
-    .filter((s) => Math.abs(s - s0) <= MAX_SLIDE)
-    .sort((x, y) => Math.abs(x - s0) - Math.abs(y - s0))
-    .map((s): Candidate => ({ kind: "edge", edge: e0.id, frac: e0.lengthM ? s / e0.lengthM : 0 }))
-    .filter((c) => layoutIssues(c, platform, lay).length === 0);
-}
-
 /** An edge a platform runs on past a joint: its id and the node it is entered from. */
 type Walked = readonly [edge: number, from: number];
 
@@ -300,15 +218,6 @@ function joinThrough(e0: SnapEdge, node: number, gap: number, reach: number, lay
   }
   const n = lay.nodes.get(node);
   return { node, gap, reach: n && n.platform > 0 ? reachOf(n) : 0, issue: roomIssue(n), via };
-}
-
-/** The refusals for want of room along the track: the platform would reach a loose end, another
- * station, a junction or a joint, or lie on a ramp, or have no room to spread, or the split would be within 5 m of a node. */
-const ROOM_ISSUES = new Set(["PlatformTooLong", "PlatformStation", "PlatformJunction", "PlatformJoint", "PlatformNotLevel", "SplitPoint", "NoRoomToSpread"]);
-
-/** A refusal only for want of room along the track. */
-export function onlyRoomIssues(issues: readonly string[]): boolean {
-  return issues.length > 0 && issues.every((i) => ROOM_ISSUES.has(i));
 }
 
 /** A step between two points that changes the height by more than this is on a ramp, m (`rampMarks`). */

@@ -46,7 +46,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   // only what is near the pointer (T-724); everything with the map pitched
   const at = pointerLocal(tk.overlay, px, py);
   // T-1870: a station goes on the track at the pointer, never pulled to a node within the radius
-  // (zoomed out that was a long stretch of track); `roomSnap` moves it where the platform needs room
+  // (zoomed out that was a long stretch of track), nor moved along it where it does not fit (R43)
   nodes &&= !station;
   // T-3889: tram track joins train track, so every track is a snap target whichever is picked
   const singleEndFan = !station && nodes && tool.peek() === "track" && singleTrack.peek();
@@ -206,12 +206,13 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   }
   // T-469, T-671, T-5787: what a click can place, in the order it is tried: the tracks within 4 px of the
   // nearest in orderOverlapping's order, then the rest by distance. Leave out any piece whose hit is clamped
-  // past its end unless it is the nearest, so a neighbour across a joint never steals a click onto the joint.
-  const close = near.filter((c, i) => i === 0 || (c.d <= near[0].d + OVERLAP_PX && c.pastEnd === 0));
+  // past its end unless it is the nearest: that hit is the piece's end, not the clicked point (R43).
+  const under = near.filter((c, i) => i === 0 || c.pastEnd === 0);
+  const close = under.filter((c) => c.d <= near[0].d + OVERLAP_PX);
   const closeSet = new Set(close);
   const spots = close.map((c) => { const h = c.hit as Extract<Snap, { kind: "edge" }>; return { edge: h.edge, frac: fractionAlong(n.edgePts.get(h.edge)!, h.lx, h.ly) }; });
   const order = close.length > 1 ? orderOverlapping(spots, tk.platFor(close[0].hit as Spot), w.edges, w.nodes, tk.lastStationTrack(), layout(tk, w)) : close.map((_, i) => i);
-  tk.alts = [...order.map((i) => close[i].hit as Spot), ...near.filter((c) => !closeSet.has(c)).slice(0, Math.max(0, 5 - close.length)).map((c) => c.hit as Spot)];
+  tk.alts = [...order.map((i) => close[i].hit as Spot), ...under.filter((c) => !closeSet.has(c)).slice(0, Math.max(0, 5 - close.length)).map((c) => c.hit as Spot)];
   return tk.alts[0];
 }
 

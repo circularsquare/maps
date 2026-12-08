@@ -360,8 +360,8 @@ export class Tools {
 
   // ---------------------------------------------------------------- snapping
 
-  /** T-1887: Ctrl (Cmd on a Mac) held: the track tool snaps to no track, node or beside spot. T-4070: the station tool
-   * moves no station along its track to where the platform has room (`roomSnap`). */
+  /** T-1887: Ctrl (Cmd on a Mac) held: the track tool snaps to no track, node or beside spot; the station tool does not
+   * put a click past a dead end onto that end (`danglingEndSnap`). */
   noSnap = false;
 
   /** Follow Ctrl or Cmd from a pointer or key event; a change redraws the ghost where the pointer is. */

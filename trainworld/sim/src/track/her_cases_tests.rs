@@ -142,18 +142,28 @@ fn her_r5_a_taken_waypoint_is_placed() {
     assert!(placed > 0, "some waypoint on L's own track is taken");
 }
 
-/// P1, her 12-07: a station "snaps away from where our cursor is ... near track joints".
+/// P1, her 12-07: a station "snaps away from where our cursor is ... near track joints". Her 12-08 call: a click lands
+/// where clicked or is refused with its reason (R43).
 #[test]
-#[ignore = "waiting on Anita's call on the refused-click room slide (notes/T-5773-check.md §3b): eased_joint's taper is a 4 m jog refused by R42"]
 fn her_p1_station_stays_where_clicked_near_a_joint() {
     let s = scenes::eased_joint();
     let mut a = s.a;
+    // premise: the 12 m to 4 m jog at the taper stops a platform's walk (R42), so a platform reaching it is refused
+    let which = if a.w.net.end_node(s.wide_piece, 0) == s.taper { 0 } else { 1 };
+    assert_eq!(a.w.net.end_node(s.wide_piece, which), s.taper);
+    assert_eq!(a.w.net.platform_continues_across(s.wide_piece, which), None, "the taper is a joint a platform cannot cross");
     // (the first click is far from any joint, so a miss there is the reading's, not the case's)
-    for (x, name) in [(1000.0, "Far"), (a.w.net.node_x[s.taper as usize] + 1.0, "Near")] {
-        let e = scenes::piece_near(&a, x, 0.0);
-        assert_eq!(a.add_station_as(3, e, x, 0.0, 120, name.into(), TEMPLATE_SIDE, 2, x, 0.0), 0, "{name}: {}", a.issue_text());
-        let m = scenes::station_named(&a, name);
-        let (sx, sy) = (a.w.net.node_x[m as usize], a.w.net.node_y[m as usize]);
-        assert!((sx - x).hypot(sy) < 0.5, "{name}: clicked at ({x}, 0), the station's middle is at ({sx:.1}, {sy:.1})");
-    }
+    let x = 1000.0;
+    let e = scenes::piece_near(&a, x, 0.0);
+    assert_eq!(a.add_station_as(3, e, x, 0.0, 120, "Far".into(), TEMPLATE_SIDE, 2, x, 0.0), 0, "Far: {}", a.issue_text());
+    let m = scenes::station_named(&a, "Far");
+    let (sx, sy) = (a.w.net.node_x[m as usize], a.w.net.node_y[m as usize]);
+    assert!((sx - x).hypot(sy) < 0.5, "Far: clicked at ({x}, 0), the station's middle is at ({sx:.1}, {sy:.1})");
+    let stations = |a: &TrackApi| (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0).count();
+    let before = stations(&a);
+    let x = a.w.net.node_x[s.taper as usize] + 1.0;
+    let e = scenes::piece_near(&a, x, 0.0);
+    assert_ne!(a.add_station_as(3, e, x, 0.0, 120, "Near".into(), TEMPLATE_SIDE, 2, x, 0.0), 0, "Near: 1 m past the taper is refused, not moved");
+    assert_eq!(a.issue_kinds(), "PlatformJoint");
+    assert_eq!(stations(&a), before, "Near: placed nowhere");
 }
