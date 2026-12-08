@@ -240,7 +240,10 @@ if (multi) {
 const BASE = process.env.BASE ?? 'http://localhost:6125';
 const WORKERS = process.env.WORKERS ?? '3';
 const { ctx, close } = await launchChrome({ prefix: join(process.env.PROFILE_DIR ?? tmpdir(), `tw-cb-${multi ? 'rows' : zones[0].id}-`), args: ['--enable-unsafe-swiftshader'] });
+// screenshots have no wait of their own, and Playwright's 30 s is short for a busy machine
+ctx.setDefaultTimeout(300000);
 const IGNORE = /favicon|openfreemap|AJAXError/;
+const NET_ERROR = /net::ERR_/;
 const topBar = (page) => page.evaluate(() => ({ city: document.querySelector('.topbar .city, .city')?.textContent ?? null, split: document.querySelector('.split-row')?.getAttribute('data-tip') ?? null }));
 // a condition, waited for at most `ms` (the fixed waits these replace, T-928): whether it held
 const settle = (page, fn, arg, ms) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
@@ -260,6 +263,8 @@ function within(p, dead, ms, what) {
 }
 const never = new Promise(() => {});
 const ZONE_LIMIT_MS = 1000 * Number(process.env.ZONE_LIMIT_S ?? 1500);
+// from the first request to the game ready: the gate's Vite compiles the app on its first load
+const NEW_GAME_MS = 240000;
 
 /** A new game (a sandbox when checking several zones, so later zones' lines are not short of money). */
 async function openPage() {
@@ -269,9 +274,20 @@ async function openPage() {
   dead.catch(() => {});
   page.on('crash', () => { page.__twStale = true; console.log('note: the page crashed'); crashed(Error('the page crashed')); });
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error' && !IGNORE.test(m.text())) errors.push(m.text()); });
-  await page.goto(`${BASE}/?debug=1&new=1${multi ? '&mode=sandbox' : ''}&opened=all&paused=1&demandWorkers=${WORKERS}&v=${Date.now()}`);
-  await within(page.waitForFunction(() => window.tw?.world.value && window.twDemand?.client && window.twDemand.view()?.round >= 0, undefined, { timeout: 240000 }), dead, 250000, 'a new game');
+  // Chrome's "Failed to load resource" text has no URL
+  page.on('console', m => { if (m.type() === 'error' && !IGNORE.test(m.text())) errors.push(NET_ERROR.test(m.text()) ? `${m.text()} (${m.location().url})` : m.text()); });
+  const url = `${BASE}/?debug=1&new=1${multi ? '&mode=sandbox' : ''}&opened=all&paused=1&demandWorkers=${WORKERS}&v=${Date.now()}`;
+  const load = async () => {
+    await page.goto(url, { timeout: 0 });
+    await page.waitForFunction(() => window.tw?.world.value && window.twDemand?.client && window.twDemand.view()?.round >= 0, undefined, { timeout: 0 });
+  };
+  try {
+    await within(load(), dead, NEW_GAME_MS, 'a new game');
+  } catch (e) {
+    await closePage({ page });
+    // pack_gate compares rows by the error's first line, and all rows failing alike is a run fault
+    throw Object.assign(Error(`opening ${url}: ${e.message.split('\n')[0]}`), { retry: true });
+  }
   return { page, errors, dead };
 }
 
@@ -399,7 +415,8 @@ let pass = true, cur = null, onPage = 0;
 for (const z of zones) {
   let result, lineName = null;
   const t = Date.now();
-  // a wait that timed out (the machine busy, T-788) or a crashed page is tried once more in a fresh page
+  // a page that did not open, a wait that timed out (the machine busy, T-788), a refused or dropped load or a
+  // crashed page is tried once more in a fresh page
   for (let tries = 1; tries <= 2; tries++) {
     result = { city: z.id, checks: [], tries };
     try {
@@ -411,14 +428,17 @@ for (const z of zones) {
       }
       onPage++;
       lineName = await within(checkZone(cur.page, cur.errors, z.id, z.C, z.out, result), cur.dead, ZONE_LIMIT_MS, `${z.id}'s checks`);
-      break;
+      if (tries > 1 || !result.errors.some(e => NET_ERROR.test(e))) break;
+      console.log(`note ${z.id}: a load failed, trying again in a fresh page: ${result.errors.find(e => NET_ERROR.test(e))}`);
+      await closePage(cur);
+      cur = null;
     } catch (e) {
       // the page may be half way through an edit: the next try or zone gets a fresh one
       result.error = String(e?.stack ?? e).slice(0, 2000);
       console.log('FAIL', z.id, result.error.split('\n')[0]);
       if (cur) await closePage(cur);
       cur = null;
-      if (!(e?.name === 'TimeoutError' || /TimeoutError|page crashed/.test(result.error))) break;
+      if (!(e?.retry || e?.name === 'TimeoutError' || /TimeoutError|page crashed|net::ERR_/.test(result.error))) break;
     }
   }
   result.seconds = Math.round((Date.now() - t) / 100) / 10;
