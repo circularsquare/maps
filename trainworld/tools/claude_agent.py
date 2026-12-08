@@ -19,8 +19,10 @@ any case, without quotes or ".."), next to the `aws/guard.py` hook; with
 `--permission-mode acceptEdits` (never `--dangerously-skip-permissions`). Reuses `claude_audit.clean_env` (--account 2
 default -> ~/.claude-2) and `gemini_agent` game hosting (--game starts Vite + play.mjs outside claude and stops
 them in finally). Saves state and logs under `artifacts/trainworld/claude/agents/` and posts the final reply via
-`reports.py add` (kind "claude"). At 5 minutes before the timeout, or when agent_cargo.py refuses a test run (T-5577), the
-session (started with its own --session-id) is ended and resumed with Read, Edit and Write for notes/<task>.md only, no Bash,
+`reports.py add` (kind "claude"). A refusal is the refused call's answer and the session goes on (T-5754); a report that
+arrives while sim/ changed since its last passing compile check goes back to the session (--resume) as the next prompt
+(gemini_agent.report_held, T-5755). Only the time limit or `stop` ends it: at 5 minutes before the timeout the session
+(started with its own --session-id) is ended and resumed with Read, Edit and Write for notes/<task>.md only, no Bash,
 for its notes and report.
 resume continues the session of the latest run of <name> once the orchestrator has cleared what stopped it: the same
 tree, model, account, game and run folder, with worker settings built afresh so a new allow rule applies. It stays one run
@@ -63,7 +65,7 @@ _GIT_DENY_SUBCOMMANDS = (
     "commit", "push", "pull", "fetch", "merge", "rebase", "reset", "stash",
     "checkout", "switch", "restore", "clean", "worktree", "cherry-pick", "revert",
     "am", "gc", "prune", "update-ref", "config", "remote", "submodule",
-    "filter-branch", "add",
+    "filter-branch",   # not add: worker_allowlist._git_refusal allows it only during the tree's own stopped rebase
 )
 
 _PROTECTED_DIRS = {".git", ".agents", ".claude", *worker_allowlist.JUNCTIONS}
@@ -231,7 +233,7 @@ Worker rules (read `trainworld/CLAUDE.md` sections, `SPEC.md`, `docs/`, or `wiki
 - One copy per rule; comments only for *why* (not *what* or history); nothing may open a window on Anita's screen (`CREATE_NO_WINDOW` / `windowsHide: true`).
 - If changing player-facing text, read `trainworld/CLAUDE.md` "Player text" and "Changelog" on demand.
 {game}
-- Cargo runs, checks and the test game claim their cores when they run, and wait when none are free. Don't run cores.py, tasks.py or handoff.py.
+- Cargo runs, checks and the test game claim their cores when they run, and wait when none are free. For the pipeline or a script that starts its own browser, claim by hand under your tree's name: `venv/Scripts/python.exe cores.py claim <1-8> {tree_name}`, then `release {tree_name}`. Don't run tasks.py or handoff.py.
 - TASKS.md, DECISIONS.md, ARCHIVE.md, LINES.md, TODO.md, notes/handoff.md, notes/asks.json, and CLAUDE.md/GEMINI.md
   are edited in the main tree only (tree_guard.py blocks them in your tree): say in your report what should change
   there. Detail goes in trainworld/notes/{note} in your tree (create if needed).
@@ -262,8 +264,8 @@ def _strip_marker(text, marker=MARK):
 
 def build_claude_cmd(claude_bin, model, effort="", settings_path=None, mcp_config_path=None, tree=None, session_id=None,
                      resume=False, notes_only=False):
-    """A worker session: new under session_id, or that conversation resumed. notes_only is the write-up (T-5577), with
-    the file tools and no Bash."""
+    """A worker session: new under session_id, or that conversation resumed. notes_only is the write-up at the time
+    limit (T-5577), with the file tools and no Bash."""
     # --setting-sources "" prevents inheriting .claude/settings.json, .claude/settings.local.json, and user settings.
     cmd = [
         claude_bin,
@@ -321,7 +323,7 @@ def run_until(cmd, prompt, tree, env, run_dir, until):
                 try:
                     return proc.wait(timeout=5), None
                 except subprocess.TimeoutExpired:
-                    why = gemini_agent.stop_reason(run_dir, until)
+                    why = gemini_agent.stop_reason(until)
                     if why:
                         gemini_agent.end_tree(proc.pid)
                         proc.wait(timeout=60)
@@ -351,6 +353,11 @@ def parse_result(rc, stdout, stderr):
         return True, cleaned, session_id, cost_usd, num_turns
     detail = cleaned or (stderr or "").strip()[-1500:] or "(no output)"
     return False, "Claude exited %s%s: %s" % (rc, " (is_error)" if is_error else "", detail[-1500:]), session_id, cost_usd, num_turns
+
+
+def _plus(total, more):
+    """A session's cost or turns summed over its claude -p calls; None while none reported one."""
+    return total if more is None else (total or 0) + more
 
 
 def _changed_file_count(tree):
@@ -475,17 +482,32 @@ def run(a):
         gemini_agent.save_json(mcp_path, EMPTY_MCP_CONFIG)
         session_id = state["session_id"] = session_id or str(uuid.uuid4())   # chosen here so a stopped session can be resumed
         gemini_agent.save_json(state_path, state)
-        cmd = build_claude_cmd(claude_bin, a.model, a.effort, settings_path=settings_path, mcp_config_path=mcp_path, tree=a.tree,
-                               session_id=session_id, resume=a.resume)
         say("%s claude -p (model=%s, account=%d, timeout=%dm)" % (
             "resuming" if a.resume else "starting", a.model, a.account, a.timeout))
 
         run_env = gemini_agent.worker_env(run_dir, tree, a.game, base=claude_audit.clean_env(a.account), task=a.task)
         run_env["TW_WORKER_DEADLINE"] = str(time.time() + a.timeout * 60)
         run_env["TW_WORKER_WARNED"] = str(run_dir / "warned.flag")
-        rc, why = run_until(cmd, prompt, tree, run_env, run_dir, gemini_agent.stop_at(t0, a.timeout))
-        out = log_path.read_text(encoding="utf-8", errors="replace")
-        err = (run_dir / "claude-stderr.txt").read_text(encoding="utf-8", errors="replace")
+        until, resume_now = gemini_agent.stop_at(t0, a.timeout), a.resume
+        while True:   # one session: a held report goes back to it as the next prompt (T-5755)
+            cmd = build_claude_cmd(claude_bin, a.model, a.effort, settings_path=settings_path, mcp_config_path=mcp_path,
+                                   tree=a.tree, session_id=session_id, resume=resume_now)
+            rc, why = run_until(cmd, prompt, tree, run_env, run_dir, until)
+            if why:
+                break
+            say("claude exited %s" % rc)
+            out = log_path.read_text(encoding="utf-8", errors="replace")
+            err = (run_dir / "claude-stderr.txt").read_text(encoding="utf-8", errors="replace")
+            done, text, sid, cost, turns = parse_result(rc, out, err)
+            cost_usd, num_turns, session_id = _plus(cost_usd, cost), _plus(num_turns, turns), sid or session_id
+            held = done and gemini_agent.report_held(tree, say)
+            if not held:
+                break
+            say("report held: %s" % held.splitlines()[0])
+            why = gemini_agent.stop_reason(until)   # run_until looks at the time only while a call runs
+            if why:
+                break
+            prompt, resume_now = gemini_agent.held_prompt(held), True
         if why:
             say("stopping for the write-up: %s" % why)
             note = gemini_agent.notes_file(tree, a.task, a.name)
@@ -499,22 +521,21 @@ def run(a):
                                     timeout=gemini_agent.WRAPUP_MIN * 60, creationflags=claude_audit.CREATE_NO_WINDOW)
                 claude_audit.write_utf8(run_dir / "claude-wrapup.json", wp.stdout or wp.stderr)
                 say("write-up exited %d" % wp.returncode)
-                done, wtext, _, cost_usd, num_turns = parse_result(wp.returncode, wp.stdout, wp.stderr)
+                done, wtext, _, cost, turns = parse_result(wp.returncode, wp.stdout, wp.stderr)
+                cost_usd, num_turns = _plus(cost_usd, cost), _plus(num_turns, turns)
             except subprocess.TimeoutExpired as ex:
                 done, wtext = False, "write-up timed out after %d min: %s" % (
                     gemini_agent.WRAPUP_MIN, _decode_partial(ex.stdout).strip()[-1500:])
-            status = "refused" if why.startswith("agent_cargo") else "timeout"
+            status = "timeout"
             text = wtext if done else "Stopped (%s); the write-up gave no report. %s" % (why, wtext)
         else:
-            say("claude exited %s" % rc)
-            done, text, sid, cost_usd, num_turns = parse_result(rc, out, err)
-            session_id = sid or session_id
             status = "done" if done else "failed"
     except Exception as ex:
         say("error: %s: %s" % (type(ex).__name__, ex))
         text = text or ("Failed before finishing: %s" % ex)
     finally:
         gemini_agent.close_game(tree, state.get("game"), say)
+        gemini_agent.release_cores(a.tree, say)
         state["changed"] = gemini_agent.all_changed(changed_before, run_history.changed_since(tree, before) if started else [])
         minutes = round((time.time() - t0) / 60)
         foot = "(Claude agent %s, %s, tree %s: %s. Log: %s)" % (

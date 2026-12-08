@@ -29,7 +29,7 @@ from pathlib import Path
 OVERRIDE = "TW_TEST_ROOT"
 _TESTING = False   # testroot.make() was called in this process: never the real tree again, even if the env var goes
 WORKER_TREE = "TW_WORKER_TREE"   # the runners set it beside TW_WORKER_RUN: the worker's tree, the only one it may write
-WORKER_FLAGS = ("TW_WORKER_STOP", "TW_WORKER_WARNED")   # files the runner names for the worker's tools to write
+WORKER_FLAGS = ("TW_WORKER_WARNED",)   # files the runner names for the worker's tools to write
 # Latched at import like _TESTING (T-5743): a worker's Python that clears the variables stays a worker run.
 _WORKER_RUN = os.environ.get("TW_WORKER_RUN", "")
 _WORKER_TREE = os.environ.get(WORKER_TREE, "")
@@ -40,7 +40,7 @@ BOOKKEEPING = ("trainworld/TASKS.md", "trainworld/DECISIONS.md", "trainworld/ARC
                "trainworld/CLAUDE.md", "CLAUDE.md", "GEMINI.md", ".agents", ".claude", ".git")
 # What a worker's Python writes in its tree's git dir (agent_cargo.py): never config.worktree, hooks or the index, which
 # git would act on in the orchestrator's own runs.
-GIT_DIR_FILES = ("tw-sim-tested", "tw-test-record.jsonl")
+GIT_DIR_FILES = ("tw-sim-tested", "tw-sim-checked", "tw-test-record.jsonl")
 
 
 class Refused(RuntimeError):
@@ -51,7 +51,7 @@ def _real_tree():
     return Path(os.path.abspath(__file__)).parents[1]
 
 
-def _git_dir(checkout):
+def git_dir(checkout):
     try:   # a worktree's .git is a file: "gitdir: <maps>/.git/worktrees/<name>"
         line = next(l for l in (checkout / ".git").read_text(encoding="utf-8").splitlines() if l.startswith("gitdir:"))
         return Path(os.path.abspath(line[7:].strip()))
@@ -61,7 +61,7 @@ def _git_dir(checkout):
 
 def _real_maps():
     tree = _real_tree().parent
-    git = _git_dir(tree)
+    git = git_dir(tree)
     return git.parents[2] if git.parent.name == "worktrees" else tree
 
 
@@ -208,7 +208,7 @@ def writable():
     out = temp + [_prefix(f, folder=False) for f in files] + [_prefix(seed / "readers")]
     tree = worker_tree()
     if tree:
-        out += [_prefix(tree), _prefix(scratch(tree))] + [_prefix(_git_dir(Path(tree)) / f, folder=False) for f in GIT_DIR_FILES]
+        out += [_prefix(tree), _prefix(scratch(tree))] + [_prefix(git_dir(Path(tree)) / f, folder=False) for f in GIT_DIR_FILES]
     return out
 
 

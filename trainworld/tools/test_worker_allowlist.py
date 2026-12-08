@@ -592,6 +592,71 @@ class RerunCap(unittest.TestCase):
         self.assertEqual(agent_cargo.run_key([]), "(full)")
 
 
+class Grants1207(Rooted):
+    """Anita's 12-07 grants, each with what it allows and what it still refuses."""
+    def test_git_add_only_the_own_conflicted_files_by_name(self):
+        """The one form: git add -- <file>..., each as git names a conflicted file of the worker's own tree during its
+        stopped rebase, resolving to that file inside the tree. A test per bypass of the 12-07 Neon review."""
+        tree = twpaths.maps() / ".tw-trees" / "mine"
+        (tree / ".git").mkdir(parents=True)
+        for rel in ("trainworld/sim/src/lib.rs", "trainworld/tools/x.py", "trainworld/TASKS.md"):
+            (tree / rel).parent.mkdir(parents=True, exist_ok=True)
+            (tree / rel).write_text("x", encoding="utf-8")
+        listed = ["trainworld/sim/src/lib.rs", "trainworld/tools/x.py", "trainworld/TASKS.md", "trainworld/gone.rs"]
+        add = "git add -- trainworld/sim/src/lib.rs trainworld/tools/x.py"
+        with mock.patch.object(wl, "conflicted", return_value=listed):
+            self.assertFalse(wl.verdict(add, "mine")["claude"])   # no rebase stopped
+            (tree / ".git" / "rebase-merge").mkdir()
+            self.assertTrue(wl.verdict(add, "mine")["claude"])
+            abs_tasks = (tree / "trainworld" / "TASKS.md").as_posix()
+            for cmd in ("git add trainworld/sim/src/lib.rs",                      # without --
+                        "git add -- trainworld", "git add -- trainworld/sim",     # a folder, no trailing slash
+                        f"git add -- {abs_tasks}", f"git add -- {wl._bash_path(abs_tasks)}",   # absolute paths
+                        "git add -- :.", "git add -- :(top).", "git add -- :/", "git add -- :(icase)trainworld/tasks.md",
+                        "git add -- :(literal)trainworld/TASKS.md",                # pathspec magic
+                        "git add -- TRAINW~1/sim/src/lib.rs", "git add -- trainworld/TASKS~1.MD",   # 8.3 short names
+                        "git add -- trainworld/TASKS.md",                         # conflicted but a protected doc
+                        "git add -- trainworld/gone.rs",                          # conflicted, no file
+                        "git add -- trainworld/sim/src/other.rs", "git add -- .", "git add -A", "git add --",
+                        "git add -- trainworld/*.rs", "git -C C:/x add y"):
+                self.assertFalse(wl.verdict(cmd, "mine")["claude"], cmd)
+            self.assertFalse(wl.verdict(add, "other")["claude"])   # another tree's stopped rebase is not this one's
+            self.assertFalse(wl.verdict(add, "mine")["gemini"])
+
+    def test_ruff_check_reads_tree_paths_with_no_option(self):
+        py = wl.VENV_PY
+        for cmd in (f"{py} -m ruff check trainworld/tools/ops/tree_guard.py", f"{py} -I -m ruff check trainworld/tools/tasks.py",
+                    "ruff check trainworld/tools/ops", "ruff check", f"{py} -m ruff check trainworld/tools trainworld/board"):
+            self.assertTrue(wl.verdict(cmd, "mine")["claude"], cmd)
+        self.assertTrue(wl.verdict(f"{py} -m ruff check trainworld/tools/agent_cargo.py", "mine")["gemini"])
+        for cmd in (f"{py} -m ruff check --fix trainworld/tools/ops/x.py", f"{py} trainworld/tools/ops/tree_guard.py",
+                    f"{py} -m unittest trainworld/tools/ops/test_x.py", f"{py} -m ruff check x && {py} trainworld/tools/ops/x.py",
+                    "ruff check -qo C:/Users/anita/projects/maps/cores.json trainworld/tools",   # clustered -o
+                    f"{py} -m ruff check -eo trainworld/x trainworld/tools", "ruff check -qw trainworld/tools",
+                    "ruff check --config x.toml trainworld/tools", "ruff check --cache-dir=c:/x trainworld",
+                    "ruff check C:/Users/anita/projects/maps/trainworld/tools",          # outside the tree
+                    "ruff check trainworld/.ruff_cache", "ruff check trainw~1/tools", "ruff format trainworld/tools",
+                    "ruff check --output-file=x trainworld", f"{py} -m ruff check --add-noqa trainworld"):
+            self.assertFalse(wl.verdict(cmd, "mine")["claude"], cmd)
+        for cmd in (f"{py} -m ruff check -o C:/x trainworld/tools", f"{py} -m ruff check --fix trainworld/tools",
+                    f"{py} -m ruff check --config x.toml trainworld", f"{py} -m ruff check C:/x"):
+            self.assertFalse(wl.verdict(cmd, "mine")["gemini"], cmd)
+
+    def test_cores_claim_and_release_under_the_own_name(self):
+        py = wl.VENV_PY
+        for cmd in (f"{py} cores.py claim 4 mine", f"{py} cores.py claim 4 mine --min 2 --timeout 600",
+                    f"{py} cores.py release mine", "python cores.py claim 2 mine"):
+            self.assertEqual(wl.verdict(cmd, "mine"), {"gemini": True, "claude": True}, cmd)
+        for cmd in (f"{py} cores.py claim 4 other", f"{py} cores.py claim 4 mine2", f"{py} cores.py release other",
+                    f"{py} cores.py cap 16", f"{py} cores.py claim --pid 1 4 other", f"{py} cores.py total",
+                    f"{py} cores.py claim 4 MINE", f"{py} cores.py release Mine",     # cores.py tells names apart by case
+                    f"{py} cores.py claim 16 mine", f"{py} cores.py claim 9 mine",    # more than 8
+                    f"{py} cores.py claim 2 mine --pid 123", f"{py} cores.py claim 2 mine note"):   # no pid, no note
+            self.assertEqual(wl.verdict(cmd, "mine"), {"gemini": False, "claude": False}, cmd)
+        self.assertFalse(any(wl.verdict(f"{py} cores.py claim 4 mine").values()))   # no tree, no name of its own
+        self.assertIsNone(wl.claude_refusal("cat cores.py", [], "mine"))
+
+
 class NoSite(Rooted):
     def test_python_dash_s_is_refused_by_both_runners_own_rule(self):
         deny = wl.agy_deny()

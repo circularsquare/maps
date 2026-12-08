@@ -106,7 +106,8 @@ class TestPlanTests(unittest.TestCase):
                      mock.patch.object(agent_cargo.win_pin, "release_claimed"), \
                      mock.patch.object(agent_cargo, "sim_tree", return_value="abc123"), \
                      mock.patch.object(agent_cargo, "sim_changed_files", return_value=[]), \
-                     mock.patch.object(agent_cargo, "write_tested") as m_write, \
+                     mock.patch.object(agent_cargo, "compile_check", return_value=0) as m_check, \
+                     mock.patch.object(agent_cargo, "write_stamp") as m_write, \
                      mock.patch.object(agent_cargo.subprocess, "run", return_value=done) as m_run, \
                      mock.patch("builtins.print"), \
                      self.assertRaises(SystemExit) as ex:
@@ -114,12 +115,44 @@ class TestPlanTests(unittest.TestCase):
             finally:
                 agent_cargo.SIM = orig_sim
         self.assertEqual(ex.exception.code, 0)
+        m_check.assert_called_once_with(())
         return m_write, [c.args[0] for c in m_run.call_args_list if c.args and c.args[0][:2] == ["cargo", "test"]]
 
     def test_main_full_run_stamps_tested(self):
         m_write, cmds = self._run_main(["test"])
-        m_write.assert_called_once_with("abc123")
+        m_write.assert_called_once_with(agent_cargo.TESTED, "abc123")
         self.assertEqual(cmds, [["cargo", "test", "--profile", "agent", "--lib", "--", "--test-threads=2"]])
+
+    def test_check_first_and_unclaimed(self):
+        """T-5753/T-5755: a compile error ends `test` before any claim or test build; `check` never claims, and stamps
+        tw-sim-checked (with the hash from before it ran) only when all of CHECKS passed with no extra arguments."""
+        testroot.make(self)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(agent_cargo, "SIM", tmp), \
+                mock.patch.object(agent_cargo, "claim") as claim, mock.patch.object(agent_cargo, "seed_target"), \
+                mock.patch.object(agent_cargo.win_pin, "pin_self"), mock.patch.object(agent_cargo, "cargo_exe", return_value="cargo"), \
+                mock.patch.object(agent_cargo, "sim_tree", return_value="abc123"), \
+                mock.patch.object(agent_cargo, "git_dir", return_value=None), \
+                mock.patch("sys.stderr", new_callable=io.StringIO), mock.patch("builtins.print"):
+            for argv, rcs, want_rc, stamped in ((["test"], [101], 101, False), (["check"], [0, 101], 101, False),
+                                                (["check", "--lib"], [0, 0, 0], 0, False), (["check"], [0, 0, 0], 0, True)):
+                stamp = Path(tmp, "target", agent_cargo.CHECKED)
+                stamp.unlink(missing_ok=True)
+                with self.subTest(argv=argv), mock.patch.object(agent_cargo.subprocess, "call", side_effect=rcs) as call, \
+                        mock.patch.object(agent_cargo.subprocess, "run") as run, self.assertRaises(SystemExit) as ex:
+                    agent_cargo.main(argv)
+                self.assertEqual(ex.exception.code, want_rc)
+                self.assertEqual(call.call_count, len(rcs))
+                self.assertEqual(call.call_args.kwargs["env"]["CARGO_BUILD_JOBS"], str(agent_cargo.CHECK_JOBS))
+                run.assert_not_called()
+                self.assertEqual(stamp.exists(), stamped, argv)
+            claim.assert_not_called()
+            self.assertTrue(agent_cargo.stamp_matches(agent_cargo.CHECKED, "abc123"))
+            for changed, want in (([], 0), (["trainworld/sim/src/lib.rs"], 0)):
+                with mock.patch.object(agent_cargo, "sim_changed_files", return_value=changed):
+                    self.assertEqual(agent_cargo.checked(), want)
+            with mock.patch.object(agent_cargo, "sim_changed_files", return_value=["trainworld/sim/src/lib.rs"]), \
+                    mock.patch.object(agent_cargo, "sim_tree", return_value="edited"):
+                self.assertEqual(agent_cargo.checked(), 1)
 
     def test_main_filtered_run_never_stamps_tested(self):
         base = ["cargo", "test", "--profile", "agent", "--lib"]

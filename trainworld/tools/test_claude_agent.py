@@ -8,6 +8,7 @@ import io
 import json
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout
 from datetime import datetime
@@ -145,6 +146,21 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
         alive = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True,
                                creationflags=subprocess.CREATE_NO_WINDOW).stdout
         self.assertNotIn(str(pid), alive)
+
+    def test_a_held_report_is_a_message_and_only_time_ends_the_session(self):
+        """T-5754/T-5755: agent_cargo.py checked exiting 1 holds the report with its text; any other failure of the
+        gate is logged and lets the report through; stop_reason knows only the time."""
+        import subprocess
+        said = []
+        for rc, out, want in ((0, "", None), (1, "sim/ changed; run check", "sim/ changed; run check"), (2, "boom", None)):
+            with mock.patch.object(claude_agent.gemini_agent.subprocess, "run",
+                                   return_value=subprocess.CompletedProcess([], rc, stdout=out, stderr="")) as run:
+                self.assertEqual(claude_agent.gemini_agent.report_held("C:/m/.tw-trees/mine", said.append), want)
+            self.assertEqual(run.call_args.args[0][-3:], ["--tree", "mine", "checked"])
+        self.assertEqual(len(said), 1)
+        self.assertIn("END OF REPORT", claude_agent.gemini_agent.held_prompt("x"))
+        self.assertIsNone(claude_agent.gemini_agent.stop_reason(time.time() + 60))
+        self.assertIn("timeout", claude_agent.gemini_agent.stop_reason(time.time() - 1))
 
     def test_worker_hooks_include_guards_only(self):
         hooks = claude_agent.worker_settings()["hooks"]

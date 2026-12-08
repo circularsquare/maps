@@ -18,8 +18,10 @@ start returns at once and the run goes on detached (one agy process, up to --tim
 maps/.tw-trees/<tree> (default: the name), made with agent-tree.mjs when --new-tree is given. With --task it marks
 the task on the board (tasks.py start). The run claims no cores of its own (T-5048): agent_cargo.py and the checks claim
 for what they run, and the --game test game claims 1 core only while it works (play.mjs, checks/cores.mjs).
-At 5 minutes before the timeout, or when agent_cargo.py refuses a test run (T-5577), the session is ended and the
-same conversation resumed as trainworld-scribe (file tools for notes/<task>.md only, no commands) for its notes and report.
+A refusal (a command rule, agent_cargo.py's gates) is the refused call's answer and the session goes on (T-5754); a
+report that arrives while sim/ changed since its last passing compile check (agent_cargo.py checked) goes back to the same
+session as a message (T-5755). Only the time limit or `stop` ends a session: at 5 minutes before the timeout the same
+conversation is resumed as trainworld-scribe (file tools for notes/<task>.md only, no commands) for its notes and report.
 The report, the agent's final answer (the last agent_response step in agy.log, without interim lines) plus one footer line
 (files changed, refused calls, log), lands in the agent report inbox (reports.py, kind "gemini"), so the board watch
 prints "agent report ... (gemini, ...)"; a run that fails or times out reports that too. Everything agy printed is in
@@ -161,7 +163,7 @@ This run:
   git grep -n -E "a|b" dir/ (single quotes work too; a | outside quotes is a pipe and is refused).
   Anything else is refused, and a refused command ends your turn; you will be told to carry on.
 {game}
-- Cargo runs, checks and the test game claim their cores when they run, and wait when none are free. Don't run cores.py, tasks.py or handoff.py.
+- Cargo runs, checks and the test game claim their cores when they run, and wait when none are free. For the pipeline or a script that starts its own browser, claim by hand under your tree's name: `venv/Scripts/python.exe cores.py claim <1-8> {tree_name}`, then `release {tree_name}`. Don't run tasks.py or handoff.py.
 - The file tools can't write to TASKS.md, DECISIONS.md, ARCHIVE.md, LINES.md, TODO.md, notes/handoff.md,
   notes/asks.json or the CLAUDE.md and GEMINI.md files: say in your report what should change there. Detail goes
   in trainworld/notes/{note} in your tree (create if needed).
@@ -401,11 +403,10 @@ def prepare_run(a, tree, run_dir, state, state_path, say):
 
 def worker_env(run_dir, tree, game, base=None, task=None):
     """TW_WORKER_RUN scopes agent_cargo.py's rerun count to this run; play.mjs counts a worker's calls in the file.
-    TW_WORKER_STOP is where agent_cargo.py says it refused a run (T-5577); TW_WORKER_TASK names the notes file it checks.
+    TW_WORKER_TASK names the notes file agent_cargo.py's gates point to.
     The write guard (twpaths.writable) lets the worker's Python change only its tree, scratch folder and a few shared files.
     The venv's Scripts come first on PATH, so a bare `python` is the venv's guarded one (worker_allowlist.BARE_PY)."""
-    env = dict(os.environ if base is None else base, TW_WORKER_RUN=Path(run_dir).name,
-               TW_WORKER_STOP=str(Path(run_dir) / STOP_FLAG), **{twpaths.WORKER_TREE: str(tree)})
+    env = dict(os.environ if base is None else base, TW_WORKER_RUN=Path(run_dir).name, **{twpaths.WORKER_TREE: str(tree)})
     path = [env.pop(k) for k in [k for k in env if k.upper() == "PATH"]]   # one entry: a base may spell it Path
     env["PATH"] = os.pathsep.join([worker_allowlist.venv_scripts(), *filter(None, path)])
     if task:
@@ -415,10 +416,9 @@ def worker_env(run_dir, tree, game, base=None, task=None):
     return env
 
 
-# T-5577: no worker ends without notes and a report. At WRAPUP_BEFORE_MIN before its timeout, or as soon as agent_cargo.py
-# refuses a test run (it writes STOP_FLAG), the runner ends the working session and resumes the same conversation for up to
-# WRAPUP_MIN minutes with file tools for its notes file only (no commands), asking for its notes and report. Then it ends.
-STOP_FLAG = "stop.flag"
+# T-5577: no worker ends without notes and a report. At WRAPUP_BEFORE_MIN before its timeout (the only end besides a stop,
+# T-5754) the runner ends the working session and resumes the same conversation for up to WRAPUP_MIN minutes with file
+# tools for its notes file only (no commands), asking for its notes and report. Then it ends.
 WRAPUP_BEFORE_MIN = 5
 WRAPUP_MIN = 8
 SCRIBE = "trainworld-scribe"
@@ -456,13 +456,12 @@ def continued(state, note, at):
 
 
 def set_aside(run_dir, n, names):
-    """Keep the earlier session's output, and clear the flags that would stop the resumed one or keep it unwarned."""
+    """Keep the earlier session's output, and clear the flag that would keep the resumed one unwarned."""
     for name in names:
         p = run_dir / name
         if p.exists():
             p.replace(run_dir / ("%s-%d%s" % (p.stem, n, p.suffix)))
-    for name in (STOP_FLAG, "warned.flag"):
-        (run_dir / name).unlink(missing_ok=True)
+    (run_dir / "warned.flag").unlink(missing_ok=True)
 
 
 def all_changed(before, now_changed):
@@ -495,15 +494,42 @@ def stop_at(t0, timeout_min):
     return t0 + max(timeout_min - WRAPUP_BEFORE_MIN, timeout_min / 2.0) * 60
 
 
-def stop_reason(run_dir, until):
-    """Why the working session should end now, or None: agent_cargo.py's refusal, or the wrap-up time."""
-    flag = Path(run_dir) / STOP_FLAG
-    if flag.exists():
-        first = (flag.read_text(encoding="utf-8", errors="replace").strip().splitlines() or ["refused"])[0]
-        return "agent_cargo.py refused a test run (%s)" % first.replace("refused: ", "", 1)
+def stop_reason(until):
+    """Why the working session should end now, or None: only the wrap-up time (T-5754)."""
     if time.time() >= until:
         return "about %d minutes were left before your timeout" % WRAPUP_BEFORE_MIN
     return None
+
+
+HELD_PROMPT = """Your report was not taken yet: {why}
+Carry on in this session, then reply with your report again, ending with the line {mark}."""
+
+
+def report_held(tree, say):
+    """Why a worker's report can't be taken yet (T-5755), or None: agent_cargo.py checked fails (exit 1) when sim/
+    changed since its last passing compile check. Any other failure of the gate is the runner's, logged and let through."""
+    try:
+        r = subprocess.run([sys.executable, str(HERE / "agent_cargo.py"), "--tree", Path(tree).name, "checked"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, **hidden())
+    except (OSError, subprocess.TimeoutExpired) as ex:
+        say("report gate: %s: %s" % (type(ex).__name__, ex))
+        return None
+    out = ((r.stdout or "") + (r.stderr or "")).strip()
+    if r.returncode == 1:
+        return out or "sim/ changed since its last passing compile check"
+    if r.returncode:
+        say("report gate exited %d: %s" % (r.returncode, out[-400:]))
+    return None
+
+
+def held_prompt(why):
+    return HELD_PROMPT.format(why=why, mark=MARK)
+
+
+def release_cores(tree_name, say):
+    """A worker claims by hand under its tree's name with no pid (worker_allowlist.cores_form): its claim ends with its run."""
+    code, out = sh([sys.executable, str(twpaths.maps() / "cores.py"), "release", tree_name], timeout=60)
+    say("cores.py release %s: %s" % (tree_name, out.strip()[-200:] or code))
 
 
 def wrapup_prompt(why, note_path):
@@ -567,14 +593,20 @@ def run(a):
 
         def check():
             if not why:
-                why.extend(filter(None, [stop_reason(run_dir, until)]))
+                why.extend(filter(None, [stop_reason(until)]))
             return bool(why)
         sess.stop_check = check
         state["agy_pid"] = sess.start()
         save_json(state_path, state)
         say("agy started, pid %s" % state["agy_pid"])
-        res, nudges = agy_session.work(sess, prompt, MARK, deadline)
-        say("work done: nudges %d, ended %s, conversation %s" % (nudges, sess.ended, sess.conversation))
+        while True:
+            res, nudges = agy_session.work(sess, prompt, MARK, deadline)
+            say("work done: nudges %d, ended %s, conversation %s" % (nudges, sess.ended, sess.conversation))
+            held = res is not None and MARK in (res.get("response") or "") and report_held(tree, say)
+            if not held:
+                break
+            say("report held: %s" % held.splitlines()[0])
+            prompt = held_prompt(held)
         if res is not None and MARK in (res.get("response") or ""):
             text, status = final_reply(run_dir / "agy.log", res, MARK), "done"
         elif sess.ended == "stopped" and sess.conversation:
@@ -589,7 +621,7 @@ def run(a):
                                        conversation=sess.conversation, cli_log=run_dir / "agy-cli.log", env=env)
             wrap.start()
             res2, _ = agy_session.work(wrap, wrapup_prompt(why[0], note), MARK, time.time() + WRAPUP_MIN * 60, max_nudges=2)
-            status = "refused" if why[0].startswith("agent_cargo") else "timeout"
+            status = "timeout"
             if res2 is not None and MARK in (res2.get("response") or ""):
                 text = final_reply(run_dir / "agy.log", res2, MARK)
             else:
@@ -619,6 +651,7 @@ def run(a):
             if s:
                 s.close()
         close_game(tree, state.get("game"), say)
+        release_cores(a.tree, say)
         state["changed"] = all_changed(changed_before, run_history.changed_since(tree, before) if started else [])
         minutes = round((time.time() - t0) / 60)
         foot = "(Gemini agent %s, %s, tree %s: %s. Log: %s)" % (a.name, a.model, a.tree,

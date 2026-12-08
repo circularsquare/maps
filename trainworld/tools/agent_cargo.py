@@ -1,8 +1,9 @@
 """Agents' fast Rust builds (T-3664): the `agent` cargo profile (sim/Cargo.toml: no LTO, incremental), with the
-cores claimed in the ledger for the run and released after.
+cores claimed in the ledger for the run and released after (not for `check`, below).
 
     python trainworld/tools/agent_cargo.py [--tree <name>] test [--demand|--all-features] [--verbose|-v|-q|--quiet]
-                                                   cargo test --profile agent --lib; also --features demand --lib when
+                                                   `check` first (T-5755: a compile error stops it in seconds, before any
+                                                   core claim), then cargo test --profile agent --lib; also --features demand --lib when
                                                    sim/src/demand or sim/Cargo.toml changed (or with --demand/--all-features);
                                                    summarizes passing output by default (full output in target/agent-test.log;
                                                    --verbose/-v streams full output)
@@ -18,7 +19,8 @@ cores claimed in the ledger for the run and released after.
                                                    run, the run after one with failing tests waits for a new "Before rerun N"
                                                    section in notes/<task>.md (what the worker thinks is wrong, what it
                                                    changed; a cause | count | what to do table past 10 failures), which the
-                                                   runner copies into the report
+                                                   runner copies into the report. A refusal is this command's output
+                                                   (exit 3), which says what to do first; the worker's session goes on (T-5754)
     python trainworld/tools/agent_cargo.py [--tree <name>] wasm [--demand|--all]
                                                    the tree's WASM bindings (only needed when running the game or typechecking
                                                    app/ against sim/ changes; skips demand WASM when demand/Cargo.toml untouched);
@@ -26,8 +28,13 @@ cores claimed in the ledger for the run and released after.
     python trainworld/tools/agent_cargo.py [--tree <name>] check
                                                    cargo check of everything the two suites and the two WASM modules compile (T-4996):
                                                    no code generation (lib tests after an edit: 17 s, where the test build takes
-                                                   minutes, T-5738): get the code compiling with it, then test;
-                                                   landing runs it when sim/ changed
+                                                   minutes, T-5738); `test` runs it first; landing runs it when sim/ changed.
+                                                   It claims no cores and so never waits for them (T-5753): CHECK_JOBS jobs at
+                                                   the below-normal priority of every agent build. A pass with no extra
+                                                   arguments stamps tw-sim-checked
+    python trainworld/tools/agent_cargo.py [--tree <name>] checked
+                                                   whether sim/ is as on the merge-base with master or as the last passing
+                                                   `check` saw it; a worker's runner asks it before taking a report (T-5755)
     python trainworld/tools/agent_cargo.py [--tree <name>] figures <args>
                                                    the figure diff: demand_mem (agent profile) on master's committed game json, e.g.
                                                    figures --zones nyc --save <save_net.py output> --rounds 3 --lines FILE (T-5046);
@@ -78,6 +85,9 @@ READER_STALE_SEC = 30 * 60
 # What `check` compiles: the track module's features with every target (lib, tests, bins), then the demand module's, then the
 # demand features with every target (the suites' second run, and the pipeline's bins).
 CHECKS = (["--all-targets"], ["--all-targets", "--features", "demand"], ["--lib", "--no-default-features", "--features", "demand"])
+# A check is mostly one crate's front end, seconds long: unclaimed, it shares the CPU rather than queueing behind full builds.
+CHECK_JOBS = 2
+TESTED, CHECKED = "tw-sim-tested", "tw-sim-checked"   # stamps: the sim/ hash the last passing full test / check ran on
 
 
 def _iso_now():
@@ -503,42 +513,44 @@ def git_dir():
         return None
 
 
-def tested_stamp():
-    """In the tree's git dir (never copied to another tree, never committed): the sim/ hash the last full `test` passed on."""
+def stamp_paths(name):
+    """Where stamp `name` is kept: the tree's git dir (never copied to another tree, never committed), then gitignored
+    sim/target/ when .git/worktrees is not writable (e.g. a sandbox)."""
     gd = git_dir()
-    return os.path.join(gd, "tw-sim-tested") if gd else None
+    return ([os.path.join(gd, name)] if gd else []) + [os.path.join(SIM, "target", name)]
 
 
-def tested_fallback_stamp():
-    """Fallback stamp in gitignored sim/target/ when .git/worktrees is not writable (e.g. sandbox)."""
-    return os.path.join(SIM, "target", "tw-sim-tested")
-
-
-def write_tested(sim_hash):
-    """Write the passing sim/ hash to tw-sim-tested (git dir first, sim/target/ fallback on permission error)."""
+def write_stamp(name, sim_hash):
+    """Write the passing sim/ hash to the first stamp path that takes it."""
     if not sim_hash:
         return False
-    primary = tested_stamp()
-    err = None
-    if primary:
+    errs = []
+    for p in stamp_paths(name):
         try:
-            with open(primary, "w", encoding="utf-8") as f:
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w", encoding="utf-8") as f:
                 f.write(sim_hash + "\n")
+            if errs:
+                print(f"note: could not write {'; '.join(errs)}; wrote {p}", file=sys.stderr)
             return True
         except OSError as e:
-            err = e
-    fallback = tested_fallback_stamp()
-    try:
-        os.makedirs(os.path.dirname(fallback), exist_ok=True)
-        with open(fallback, "w", encoding="utf-8") as f:
-            f.write(sim_hash + "\n")
-        if err is not None:
-            print(f"note: could not write {primary} ({err}); wrote stamp to {fallback}", file=sys.stderr)
-        return True
-    except OSError as e:
-        where = f"{primary} ({err}) or {fallback} ({e})" if primary else f"{fallback} ({e})"
-        print(f"warning: tests passed, but could not write tw-sim-tested stamp to {where}", file=sys.stderr)
-        return False
+            errs.append(f"{p} ({e})")
+    print(f"warning: the run passed, but could not write its {name} stamp to {' or '.join(errs)}", file=sys.stderr)
+    return False
+
+
+def stamp_matches(name, now):
+    """True when stamp `name` holds the sim/ hash `now`."""
+    for p in stamp_paths(name):
+        try:
+            with open(p, encoding="utf-8") as f:
+                if f.read().strip() == now:
+                    return True
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            print(f"warning: could not read {p} ({e})", file=sys.stderr)
+    return False
 
 
 def tested():
@@ -548,26 +560,25 @@ def tested():
         print("could not hash trainworld/sim/ (git failed or .git is unreadable); run\n"
               "  python trainworld/tools/agent_cargo.py test\nonce git is readable, then land again (--skip-checks only for a test already failing on master).")
         return 1
-    stamps = [p for p in (tested_stamp(), tested_fallback_stamp()) if p]
-    ok = False
-    unreadable = []
-    for p in stamps:
-        try:
-            with open(p, encoding="utf-8") as f:
-                if f.read().strip() == now:
-                    ok = True
-                    break
-        except FileNotFoundError:
-            pass
-        except OSError as e:
-            unreadable.append(f"{p}: {e}")
-    if ok:
+    if stamp_matches(TESTED, now):
         print("the full Rust tests passed on this sim/")
         return 0
-    if unreadable:
-        print(f"warning: could not read tw-sim-tested stamp ({'; '.join(unreadable)})", file=sys.stderr)
     print("the full Rust tests have not passed on this sim/ as it is now (never run, failed, or sim/ changed since). Run\n"
           "  python trainworld/tools/agent_cargo.py test\nin this tree, then land again (--skip-checks only for a test already failing on master).")
+    return 1
+
+
+def checked():
+    """T-5755: exit 0 when sim/ is as on the merge-base or the last passing `check` ran on it as it is now; else exit 1
+    saying what to run (a worker's runner hands that to the worker instead of taking its report)."""
+    if sim_changed_files() == []:
+        return 0
+    now = sim_tree()
+    if now and stamp_matches(CHECKED, now):
+        return 0
+    print("trainworld/sim/ changed since its last passing compile check. Run\n"
+          "  venv/Scripts/python.exe trainworld/tools/agent_cargo.py check\n"
+          "and fix what it finds (or undo the sim/ change you don't keep), then report again.")
     return 1
 
 
@@ -618,6 +629,20 @@ def claim(name):
         return max(1, min(WANT, int(last.split()[0])))
     except ValueError:
         return 1
+
+
+def compile_check(extra_args=()):
+    """`check`: cargo check of CHECKS on CHECK_JOBS jobs with no core claim; a whole pass (no extra arguments) stamps
+    CHECKED with the sim/ hash taken before it, so sim/ edited during the run leaves a stamp that no longer matches."""
+    env = _cargo_env(CHECK_JOBS)
+    checked_on = None if extra_args else sim_tree()
+    for extra in CHECKS:
+        rc = subprocess.call([cargo_exe(env), "check", "--profile", "agent"] + extra + list(extra_args), cwd=SIM, env=env)
+        if rc:
+            return rc
+    if checked_on:
+        write_stamp(CHECKED, checked_on)
+    return 0
 
 
 def _find_lld_link():
@@ -923,8 +948,10 @@ def rerun_gate(key, force=False, path=None):
     if n < RERUN_HARD or force:
         return n, None
     return n, (f"Not run: this would be run {n} of `agent_cargo.py test {key}` in a row without a pass (limit {RERUN_HARD}). "
-               "The same tests failing again with no change in between rarely pass, so more runs only cost time. "
-               "Write down the failing tests, what you tried, and the fixture or helper you lack, then report that.")
+               "The same tests failing again rarely pass on the next try, so more runs only cost time. "
+               f"Before any rerun of it: write the failing tests, what you tried and the fixture or helper you lack in "
+               f"trainworld/notes/{notes_name()}, then go on with the rest of your task (this filter starts again after a "
+               f"pass or {RERUN_WINDOW_MIN} minutes), and say in your report what is left.")
 
 
 # T-5577: tests a tree added or changed that keep failing. The record lives in the tree's git dir (outside target/, which
@@ -1164,7 +1191,7 @@ def streak_refusal(entries, files=None):
     if groups["master"]:
         out += ["Master tests your change broke: " + ", ".join(groups["master"]),
                 "  do not ignore these; report each so the orchestrator can fix or delete it."]
-    out.append(f"Then write what you learned in {note}, put it in your report, and end your run.")
+    out.append(f"Then write what you learned in {note} and run again; say in your report what you settled and why.")
     return "\n".join(out)
 
 
@@ -1238,18 +1265,6 @@ def note_refusal(entries, text):
                    "a table with the columns cause | count | what to do, one row per cause.")
     out.append("The orchestrator reads these sections with your report. Then run again.")
     return "\n".join(out)
-
-
-def stop_worker(text):
-    """Tell the launcher (claude_agent.py, gemini_agent.py) a gate refused, so it ends the worker's session for its write-up."""
-    flag = os.environ.get("TW_WORKER_STOP")
-    if not flag:
-        return
-    try:
-        with open(flag, "w", encoding="utf-8") as f:
-            f.write(text + "\n")
-    except OSError as e:
-        print(f"note: could not tell the launcher ({e})", file=sys.stderr)
 
 
 def parse_wasm_args(argv):
@@ -1548,7 +1563,7 @@ def main(argv=None):
     except ValueError as e:
         print(str(e), file=sys.stderr)
         sys.exit(2)
-    if not args or args[0] not in ("test", "check", "wasm", "cargo", "figures", "tested", "warm-seed"):
+    if not args or args[0] not in ("test", "check", "wasm", "cargo", "figures", "tested", "checked", "warm-seed"):
         sys.exit(__doc__)
     if tree_name is not None:
         try:
@@ -1566,6 +1581,8 @@ def main(argv=None):
     win_pin.pin_self()
     if cmd == "tested":
         sys.exit(tested())
+    if cmd == "checked":
+        sys.exit(checked())
     if cmd == "warm-seed":
         sys.exit(warm_seed(rest))
     force_demand = False
@@ -1590,15 +1607,12 @@ def main(argv=None):
         record = test_record()
         entries = read_runs(record)
         if not force:
-            # a streak refusal ends the worker's session for its write-up; a missing note only waits for the note
-            streak = streak_refusal(entries)
-            refusal = streak or note_refusal(entries, notes_text())
+            # either refusal is this run's answer and the worker's session goes on (T-5754)
+            refusal = streak_refusal(entries) or note_refusal(entries, notes_text())
             if refusal:
                 append_record(record, {"t": time.time(), "at": _iso_now(), "key": key, "refused": True,
                                        "run": os.environ.get("TW_WORKER_RUN", "")})
                 print(refusal, file=sys.stderr)
-                if streak:
-                    stop_worker(refusal)
                 sys.exit(3)
         settled = len(touched_streak(entries)) >= TOUCHED_STREAK   # past the gate with a full streak: all settled
     elif cmd == "wasm":
@@ -1607,8 +1621,14 @@ def main(argv=None):
         except ValueError as e:
             print(str(e), file=sys.stderr)
             sys.exit(2)
-    name = "rust-" + os.path.basename(TREE)
     seed_target(wasm=cmd == "wasm")
+    if cmd in ("check", "test"):
+        rc = compile_check(rest if cmd == "check" else ())
+        if rc and cmd == "test":
+            print("compile errors (above): no test was built or run", file=sys.stderr)
+        if rc or cmd == "check":
+            sys.exit(rc)
+    name = "rust-" + os.path.basename(TREE)
     jobs = claim(name)
     win_pin.pin_claimed(jobs)
     env = _cargo_env(jobs)
@@ -1675,14 +1695,9 @@ def main(argv=None):
                 print("filtered run: tw-sim-tested not stamped (landing needs a full `agent_cargo.py test`)")
             elif rc == 0:
                 if tested_on:
-                    write_tested(tested_on)
+                    write_stamp(TESTED, tested_on)
                 else:
                     print("warning: tests passed, but could not hash trainworld/sim/ to write tw-sim-tested", file=sys.stderr)
-        elif cmd == "check":
-            for extra in CHECKS:
-                rc = subprocess.call([cargo_exe(env), "check", "--profile", "agent"] + extra + rest, cwd=SIM, env=env)
-                if rc:
-                    break
         elif cmd == "wasm":
             built_from = sim_tree()   # before the build: sim/ edited while it runs leaves a stamp that no longer matches
             script, skip_note = wasm_script(force_demand, sim_changed_files(), demand_wasm_fresh())
