@@ -86,7 +86,7 @@ fn full_track_lists_the_edges_of_full_sections() {
 #[test]
 fn a_headway_at_the_track_limit_holds_no_train_out() {
     let (mut a, id) = four_minute_line();
-    let limit = &a.line_held(id)[7 * ROWS..7 * ROWS + 5];
+    let limit = &a.line_held(id)[8 * ROWS..8 * ROWS + 5];
     assert!((limit[0] - 240.0).abs() < 0.01, "the terminus limits the line to 4:00: {limit:?}");
     assert_eq!(limit[1], 3.0, "named as a terminus");
     let trip = a.w.svc.lines[id as usize].round_trip[0];
@@ -106,7 +106,7 @@ fn a_headway_at_the_track_limit_holds_no_train_out() {
     assert_eq!(s.trains[0], up - 1, "clamped at the limit");
     assert!(s.round_trip[0] / s.trains[0] as f64 >= 240.0 - 1e-6, "the real headway is just over the typed one");
     assert_eq!(s.trains[1], auto_trains(s.round_trip[1], 480), "a headway over the limit is untouched");
-    assert!(a.line_held(id)[..7 * ROWS].iter().all(|&v| v == 0.0), "no train held out: {:?}", a.line_held(id));
+    assert!(a.line_held(id)[..8 * ROWS].iter().all(|&v| v == 0.0), "no train held out: {:?}", a.line_held(id));
     assert_eq!(a.line_auto(id), vec![240.0, 480.0, 0.0], "the typed headway stays");
 
     // well under the limit the count is the player's, and the panel warns

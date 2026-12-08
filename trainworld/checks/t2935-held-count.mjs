@@ -33,10 +33,10 @@ function compare(a, id, what) {
   const b = bought(a, id), h = a.line_held(id), d = drawn(a, id);
   [0, 1, 2].forEach((lev) => {
     if (!d[lev]) return;
-    const panel = heldTrains(h[7 * lev]), out = b[lev] - d[lev];
+    const panel = heldTrains(h[8 * lev]), out = b[lev] - d[lev];
     const ok = panel === out;
     if (!ok) failed++;
-    console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}, ${['high', 'medium', 'low'][lev]}: bought ${b[lev]}, at most ${d[lev]} running, panel ${panel} (line_held ${h[7 * lev].toFixed(3)})`);
+    console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}, ${['high', 'medium', 'low'][lev]}: bought ${b[lev]}, at most ${d[lev]} running, panel ${panel} (line_held ${h[8 * lev].toFixed(3)})`);
   });
 }
 const byHand = (id, trains, what) => {

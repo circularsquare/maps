@@ -123,17 +123,17 @@ function waitSpotsFrom(d: Float64Array, v: Vehicle): Spot[] {
 /** Where full track holds a line's fleet back, per level (T-517): from `TrackApi.line_held`. */
 /** `row`: its row (T-3542: of `rows`, 3 to 5; high, medium, low for three) */
 interface Held { row: number; rows: number; wait: number; place: string; head: string; name: string; tail: string; at: { id: string; lng: number; lat: number } | null; tip: string }
-/** T-3542: `line_held` holds 13 numbers a row (`line_row_held` for four or five rows). */
-const rowsIn = (v: Float64Array) => Math.round(v.length / 13);
+/** T-3542: `line_held` holds 14 numbers a row (`line_row_held` for four or five rows). */
+const rowsIn = (v: Float64Array) => Math.round(v.length / 14);
 function heldFrom(v: Float64Array, vehicle: Vehicle): Held[] {
   const st = stationsNow();
   const out: Held[] = [], rows = rowsIn(v);
   for (let lev = 0; lev < rows; lev++) {
-    const [wait, kind, node, x, y, , most] = v.subarray(7 * lev, 7 * lev + 7);
+    const [wait, kind, node, x, y, , most, cross] = v.subarray(8 * lev, 8 * lev + 8);
     if (!(wait > 0)) continue;
     const s = (node >= 0 ? st.get(node) : undefined) ?? nearestStation(x, y);
     const name = s?.name ?? "";
-    out.push({ row: lev, rows, wait, place: fullTitle(kind, name, vehicle), ...fullParts(kind, name, vehicle), name, at: s ? { id: s.id, lng: s.lng, lat: s.lat } : null, tip: fullTip(kind, most, vehicle, hasUpgrade(node >= 0 ? st.get(node)?.upgrades : undefined, UPGRADE.terminal)) });
+    out.push({ row: lev, rows, wait, place: fullTitle(kind, name, vehicle), ...fullParts(kind, name, vehicle), name, at: s ? { id: s.id, lng: s.lng, lat: s.lat } : null, tip: fullTip(kind, most, vehicle, hasUpgrade(node >= 0 ? st.get(node)?.upgrades : undefined, UPGRADE.terminal), cross > 0) });
   }
   return out;
 }
@@ -143,10 +143,10 @@ function heldFrom(v: Float64Array, vehicle: Vehicle): Held[] {
 export function limitsFrom(v: Float64Array, vehicle: Vehicle): (Limit | null)[] {
   const st = stationsNow(), n = rowsIn(v);
   return Array.from({ length: n }, (_, lev) => {
-    const [s, kind, node, x, y] = v.subarray(7 * n + 5 * lev, 7 * n + 5 + 5 * lev);
+    const [s, kind, node, x, y] = v.subarray(8 * n + 5 * lev, 8 * n + 5 + 5 * lev);
     if (!(s > 0)) return null;
     const name = ((node >= 0 ? st.get(node) : undefined) ?? nearestStation(x, y))?.name ?? "";
-    const capS = v[12 * n + lev];
+    const capS = v[13 * n + lev];
     return { s, what: fullParts(kind, name, vehicle).head + name, capS: capS > 0 ? capS : s };
   });
 }

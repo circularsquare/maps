@@ -82,8 +82,8 @@ enum Tag {
     Section { first: u32, count: u32 },
     /// A terminus or junction move at `Resource::node`.
     Node,
-    /// A platform at `Resource::node`; `reverses` is never set now (T-3107: a turn holds no platform).
-    Platform { reverses: bool },
+    /// A terminus at `Resource::node`; `cross`: `CROSS_TURN_S` applied (another line runs through a platform track a turn stands on).
+    Terminus { cross: bool },
     /// A flat crossing of `Resource::edge` with `other`. `yields`: a tram route crossing a train route
     /// (T-3032): its non-owners, the train passes, load it but are never limited by it.
     Crossing { other: u32, yields: bool },
@@ -161,6 +161,9 @@ impl Capacity {
     pub fn limits(&self, r: usize) -> bool {
         !matches!(self.tag[r], Tag::Follow { .. } | Tag::Wait { .. })
     }
+
+    /// Whether `CROSS_TURN_S` applied to this turning resource.
+    pub fn cross_turn(&self, r: usize) -> bool { matches!(self.tag[r], Tag::Terminus { cross: true }) }
 
     /// The kind the app words alerts by (`ResKind as u8` for 0 to 5), finer where the cause differs:
     /// 7 track several lines run over, 11 a faster line held behind slower ones (T-1924; never a
@@ -695,7 +698,7 @@ pub(super) fn turn_places(net: &Network, n: u32) -> u8 {
     if net.station_upgrades(n) & upgrades::TERMINAL != 0 { tracks } else { tracks.div_ceil(2) }
 }
 
-type PlatUse = (u32, u8, u32, u8, i32, f64, f64, bool);
+type PlatUse = (u32, u8, u32, u8, i32, f64, f64);
 type TermUse = (u32, u32, u8, f64, f64, Option<u8>);
 /// What a train of line `l`'s run `r` turning at node `n` holds (SPEC 6.2), approaching from `at` over
 /// `arrive`: the pooled turnaround over `turn_places`, the same at a dead end and at a through station,
@@ -709,7 +712,7 @@ fn turn_at(net: &Network, n: u32, l: usize, r: u8, at: f64, arrive: Option<DEntr
 /// Platforms, termini and junction moves at the nodes `in_n` accepts, from the runs of `cand`
 /// (which must hold every running line through those nodes).
 fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32) -> bool, cap: &mut Capacity) {
-    let mut plat: Vec<PlatUse> = vec![]; // node, track, line, run, stop, at, occ, reverses here
+    let mut plat: Vec<PlatUse> = vec![]; // node, track, line, run, stop, at, occ
     let mut term: Vec<TermUse> = vec![]; // node, line, run, at, occ
     let mut moves: Vec<(u32, f64, f64, u32, u8, f64)> = vec![]; // node, pA, pB, line, run, at
     for (l, ls) in running(lines, cand) {
@@ -750,7 +753,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                         },
                     };
                     if stop >= 0 || end_back.is_some() || !overtake::passing_at(net, n, run.segs[k - 1]) {
-                        plat.push((n, track, l as u32, r as u8, stop, at, occ, false));
+                        plat.push((n, track, l as u32, r as u8, stop, at, occ));
                     }
                 }
                 if net.node_ports[n as usize].n >= 3 && !net.node_flying[n as usize] {
@@ -766,7 +769,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                 let side_in = net.d_arrive_side(p).unwrap_or(0);
                 let at = run.stop_s.last().unwrap() - hold_back(lines, l);
                 if let Some(sp) = net.stop_point_as(n, side_in, net.d_track(p.edge()), ls.running) {
-                    plat.push((n, sp.key, l as u32, r as u8, -1, at, dwell + net.node_margin_s(n as u32), false));
+                    plat.push((n, sp.key, l as u32, r as u8, -1, at, dwell + net.node_margin_s(n as u32)));
                 }
                 if net.node_ports[n as usize].n >= 3 && !net.node_flying[n as usize] {
                     let (pa, pb) = net.d_move_at(n, p, q);
@@ -780,14 +783,12 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
         }
     }
     plat.sort_by(|a, b| (a.0, a.1, a.2, a.3, a.4).cmp(&(b.0, b.1, b.2, b.3, b.4)));
-    let mut users: Vec<User>;
     let mut i = 0;
     while i < plat.len() {
         let end = plat[i..].partition_point(|x| (x.0, x.1) == (plat[i].0, plat[i].1)) + i;
-        users = plat[i..end].iter().map(|x| User { line: x.2, run: x.3, owner: true, occ: x.6, at: x.5, stop: x.4 }).collect();
+        let users: Vec<User> = plat[i..end].iter().map(|x| User { line: x.2, run: x.3, owner: true, occ: x.6, at: x.5, stop: x.4 }).collect();
         let n = plat[i].0 as usize;
-        let reverses = plat[i..end].iter().any(|x| x.7);
-        push_res(cap, ResKind::Platform, net.node_x[n], net.node_y[n], n as u32, u32::MAX, &users, Tag::Platform { reverses });
+        push_res(cap, ResKind::Platform, net.node_x[n], net.node_y[n], n as u32, u32::MAX, &users, Tag::Node);
         i = end;
     }
     term.sort_by(|a, b| (a.0, a.1, a.2).cmp(&(b.0, b.1, b.2)));
@@ -795,25 +796,22 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
     // Terminal's second place does not halve it); a partway reversal counts half each way, once per round trip (T-4178).
     let mut i = 0;
     while i < term.len() {
-        let end = term[i..].partition_point(|x| (x.0, x.1) == (term[i].0, term[i].1)) + i;
+        let end = term[i..].partition_point(|x| x.0 == term[i].0) + i;
         let n = term[i].0;
         let any = net.station_upgrades(n) & upgrades::TERMINAL != 0;
         let here = &plat[plat.partition_point(|x| x.0 < n)..plat.partition_point(|x| x.0 <= n)];
-        let k = (end - i) as f64;
-        for t in &mut term[i..end] {
-            if here.iter().any(|x| x.2 != t.1 && (any || t.5 == Some(x.1))) {
-                t.4 += CROSS_TURN_S;
+        let (mut cross, mut j) = (false, i);
+        while j < end {
+            let le = term[j..end].partition_point(|x| x.1 == term[j].1) + j;
+            let k = (le - j) as f64;
+            for t in &mut term[j..le] {
+                if here.iter().any(|x| x.2 != t.1 && (any || t.5 == Some(x.1))) { t.4 += CROSS_TURN_S; cross = true; }
+                t.4 /= k;
             }
-            t.4 /= k;
+            j = le;
         }
-        i = end;
-    }
-    let mut i = 0;
-    while i < term.len() {
-        let end = term[i..].partition_point(|x| x.0 == term[i].0) + i;
-        let n = term[i].0;
-        users = term[i..end].iter().map(|x| User { line: x.1, run: x.2, owner: true, occ: x.4, at: x.3, stop: -1 }).collect();
-        push_res(cap, ResKind::Terminus, net.node_x[n as usize], net.node_y[n as usize], n, u32::MAX, &users, Tag::Node);
+        let users: Vec<User> = term[i..end].iter().map(|x| User { line: x.1, run: x.2, owner: true, occ: x.4, at: x.3, stop: -1 }).collect();
+        push_res(cap, ResKind::Terminus, net.node_x[n as usize], net.node_y[n as usize], n, u32::MAX, &users, Tag::Terminus { cross });
         i = end;
     }
     moves.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)).then((a.3, a.4).cmp(&(b.3, b.4))));
@@ -1940,7 +1938,7 @@ impl Capacity {
                         false
                     }
                 }
-                Tag::Node | Tag::Platform { .. } => flag(&dn, self.res[r].node),
+                Tag::Node | Tag::Terminus { .. } => flag(&dn, self.res[r].node),
                 Tag::Crossing { other, .. } => flag(&he, self.res[r].edge) || flag(&he, other),
                 Tag::Follow { line } | Tag::Wait { line, .. } => flag(&follow, line) || !lines.get(line as usize).is_some_and(|l| l.running),
             };

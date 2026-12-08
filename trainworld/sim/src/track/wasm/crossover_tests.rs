@@ -1630,6 +1630,7 @@ fn t5228_third_track_bay_turnback_at_through_station() {
     let want_bay_occ = crate::track::upgrades::pooled_turn_s(180.0, crate::track::params::TERMINUS_MARGIN_S, crate::track::capacity::turn_places(&b.w.net, fb) as f64);
     assert_eq!(bay_users.len(), 2, "bay owners only: {bay_users:?}");
     assert!(bay_users.iter().all(|u| u.owner && (u.occ - want_bay_occ).abs() < 1e-9), "no crossing charge on own bay: {bay_users:?} vs {want_bay_occ}");
+    assert!(!cap.cross_turn(tr), "no cross_turn flag on own bay");
 
     // 3. Way B: 3-track corridor narrowed to 2-track east of Fulton (middle track deleted between Fulton and E),
     // N1 through on outer tracks, N and N2 short-turning from W onto Fulton's middle 3rd-track bay.

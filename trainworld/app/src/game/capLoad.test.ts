@@ -10,8 +10,8 @@ const same = (a: readonly number[] | null, b: readonly number[] | null) => JSON.
 
 /** a `line_held` answer of three rows: `cap` the capping headway per level, `limit` the line's limit (older answers) */
 function held(cap: number[], limit: number[] = [0, 0, 0]): () => Float64Array {
-  const d = new Float64Array(39);
-  for (let lev = 0; lev < 3; lev++) { d[36 + lev] = cap[lev]; d[21 + 5 * lev] = limit[lev]; }
+  const d = new Float64Array(42);
+  for (let lev = 0; lev < 3; lev++) { d[39 + lev] = cap[lev]; d[24 + 5 * lev] = limit[lev]; }
   return () => d;
 }
 const line = { loop: null, oneWay: false };

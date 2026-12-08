@@ -491,14 +491,15 @@ impl TrackApi {
     }
 
     /// Per level, where full track holds a line back (T-517): `[trains that wait, kind (ResKind
-    /// as u8), node or -1, x, y, trains an hour through it, the most it takes]`, all zero where the
+    /// as u8), node or -1, x, y, trains an hour through it, the most it takes, 1 when CROSS_TURN_S
+    /// applied to this turning resource]`, all zero where the
     /// line's whole fleet runs. Then per level what limits the line (T-679): `[shortest headway s
     /// with every other line as it runs (infinite with no room left), kind, node or -1, x, y]`,
     /// all zero where nothing does. Then per level the shortest headway a train count is capped by
     /// (T-3526): the same, but with single track's margin counted for a lone train too; 0 where
     /// nothing limits.
     pub fn line_held(&self, line: u32) -> Vec<f64> {
-        let mut out = vec![0.0; 13 * ROWS];
+        let mut out = vec![0.0; 14 * ROWS];
         let (net, cap) = (&self.w.net, &self.w.svc.cap);
         let l = line as usize;
         if l >= net.line_count() {
@@ -513,7 +514,7 @@ impl TrackApi {
         for row in 0..ROWS {
             let tph = paired[slot(row)].0;
             if paired[slot(row)].1 != u32::MAX {
-                out[12 * ROWS + row] = if tph > 0.0 { 3600.0 / tph } else { f64::INFINITY };
+                out[13 * ROWS + row] = if tph > 0.0 { 3600.0 / tph } else { f64::INFINITY };
             }
         }
         for row in 0..ROWS {
@@ -522,7 +523,7 @@ impl TrackApi {
                 continue;
             }
             let (kind, node, x, y) = self.limit_place(r);
-            out[7 * ROWS + 5 * row..7 * ROWS + 5 * row + 5].copy_from_slice(&[if tph > 0.0 { 3600.0 / tph } else { f64::INFINITY }, kind, node, x, y]);
+            out[8 * ROWS + 5 * row..8 * ROWS + 5 * row + 5].copy_from_slice(&[if tph > 0.0 { 3600.0 / tph } else { f64::INFINITY }, kind, node, x, y]);
         }
         let worst = cap.bottlenecks(net.line_count());
         for row in 0..ROWS {
@@ -534,12 +535,12 @@ impl TrackApi {
             }
             let res = &cap.res[r as usize];
             let tph = cap.trains(net, r as usize, lev);
-            out[7 * row..7 * row + 7].copy_from_slice(&[wait, cap.wire_kind(r as usize) as f64, if res.node == u32::MAX { -1.0 } else { res.node as f64 }, res.x, res.y, tph, tph / rho]);
+            out[8 * row..8 * row + 8].copy_from_slice(&[wait, cap.wire_kind(r as usize) as f64, if res.node == u32::MAX { -1.0 } else { res.node as f64 }, res.x, res.y, tph, tph / rho, cap.cross_turn(r as usize) as u8 as f64]);
         }
         out
     }
 
-    /// T-3542: `line_held` per row of the line in the day's order (`line_period_count` rows): `7 *
+    /// T-3542: `line_held` per row of the line in the day's order (`line_period_count` rows): `8 *
     /// n` held numbers, `5 * n` limit numbers, `n` capped headways, laid out as `line_held`'s. A row
     /// over several slots takes the slot that holds the most trains back, and the tightest limit.
     pub fn line_row_held(&self, line: u32) -> Vec<f64> {
@@ -548,7 +549,7 @@ impl TrackApi {
         let l = line as usize;
         let rows = net.row_slots(l);
         let n = rows.len();
-        let mut out = vec![0.0; 13 * n];
+        let mut out = vec![0.0; 14 * n];
         let cap = &self.w.svc.cap;
         let most = cap.line_limits(net)[l];
         let lone = net.line_trains[l].map_or(true, |t| t.iter().any(|&n| n <= 1));
@@ -564,7 +565,7 @@ impl TrackApi {
             if let Some((lev, wait, rho, r)) = held {
                 let res = &cap.res[r as usize];
                 let tph = cap.trains(net, r as usize, lev);
-                out[7 * row..7 * row + 7].copy_from_slice(&[wait, cap.wire_kind(r as usize) as f64, if res.node == u32::MAX { -1.0 } else { res.node as f64 }, res.x, res.y, tph, tph / rho]);
+                out[8 * row..8 * row + 8].copy_from_slice(&[wait, cap.wire_kind(r as usize) as f64, if res.node == u32::MAX { -1.0 } else { res.node as f64 }, res.x, res.y, tph, tph / rho, cap.cross_turn(r as usize) as u8 as f64]);
             }
         }
         out
@@ -577,7 +578,7 @@ impl TrackApi {
         if !net.line_ok(line) { return vec![] }
         let l = line as usize;
         let rows = net.row_slots(l);
-        let mut out = vec![0.0; 13 * rows.len()];
+        let mut out = vec![0.0; 14 * rows.len()];
         let most = self.w.weekend_limits(true)[l];
         let lone = net.line_trains[l].map_or(true, |t| t.iter().any(|&n| n <= 1));
         let paired = if lone { self.w.weekend_limits(false)[l] } else { most };
@@ -593,11 +594,11 @@ impl TrackApi {
         let limit_s = |tph: f64| if tph > 0.0 { 3600.0 / tph } else { f64::INFINITY };
         for (row, (_, slots)) in rows.iter().enumerate() {
             let tight = slots.iter().copied().filter(|&s| paired[s].1 != u32::MAX).map(|s| limit_s(paired[s].0)).fold(0.0, f64::max);
-            out[12 * n + row] = tight;
+            out[13 * n + row] = tight;
             if let Some(s) = slots.iter().copied().filter(|&s| most[s].1 != u32::MAX).max_by(|&a, &b| limit_s(most[a].0).total_cmp(&limit_s(most[b].0))) {
                 let (tph, r) = most[s];
                 let (kind, node, x, y) = self.limit_place(r);
-                out[7 * n + 5 * row..7 * n + 5 * row + 5].copy_from_slice(&[limit_s(tph), kind, node, x, y]);
+                out[8 * n + 5 * row..8 * n + 5 * row + 5].copy_from_slice(&[limit_s(tph), kind, node, x, y]);
             }
         }
     }

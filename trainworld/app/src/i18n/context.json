@@ -439,6 +439,7 @@
   "capacityKinds.terminusShort": "Names a full resource (turning at a station) in the hover of its dot on the map, lowercase: \"turning at 81% of capacity\".",
   "capacityKinds.terminusTitle": "Heads the alert about a full resource (turning), where capacityKinds.fullAt or fullNear fills in the place: \"Turning at Canal St is full\".",
   "capacityKinds.terminusCause": "Hover of a full resource (terminus): what limits it. First line, one sentence. vehicle: train or tram (a tram's track and stops have their own words).",
+  "capacityKinds.terminusCross": "Second sentence on the hover of a full resource (terminus) when another line continues through this station and lowers turning capacity. Joined after capacityKinds.terminusCause. vehicle: train or tram (a tram's stops have their own words).",
   "capacityKinds.terminusHelp": "Hover of a full resource (terminus): what to do about it. Last line, one sentence of advice. vehicle: train or tram (a tram's track and stops have their own words).",
   "capacityKinds.terminusHelpTerminal": "Hover of a full resource (turning) at a station that already has a terminal: what to do about it. Last line, one sentence of advice.",
   "capacityKinds.terminusFixTerminal": "Last line of the hover on a row of the Issues list (map's lower right): what to try about full turning at a station that already has a terminal. Starts with \"Try: \", the rest in lowercase.",

@@ -16,7 +16,7 @@ export function loweredCounts(st: Pick<LineStats, "loop" | "oneWay">, trains: re
   const d = held();
   const to = trains.map((n, lev) => {
     // T-3526: the headway the count is capped by, else (an older answer) the line's limit
-    const s = d[36 + lev] > 0 ? d[36 + lev] : d[21 + 5 * lev];
+    const s = d[39 + lev] > 0 ? d[39 + lev] : d[24 + 5 * lev];
     return s > 0 ? Math.min(n, trainCap(st, tripS[lev], s)) : n;
   }) as [number, number, number];
   return to.some((n, lev) => n !== trains[lev]) ? to : null;

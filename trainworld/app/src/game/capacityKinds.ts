@@ -27,12 +27,15 @@ type KindBase = "track" | "single" | "platform" | "terminus" | "junction" | "fla
 // and say tram for a tram's track (T-3067): every message takes the vehicle
 // and, for turning, the advice for a station that already has a terminal (T-3107: one doubles the
 // turns, so the advice there is to turn some elsewhere)
-const kind = (base: KindBase, prep: "at" | "near", ways: "each" | "both" | "") => (vehicle: Vehicle, terminal = false): CapacityKindText => ({
+const kind = (base: KindBase, prep: "at" | "near", ways: "each" | "both" | "") => (vehicle: Vehicle, terminal = false, cross = false): CapacityKindText => ({
   get name() { return t(`capacityKinds.${base}Name` as MessageKey, { vehicle }); }, // i18n-ignore
   get short() { return t(`capacityKinds.${base}Short` as MessageKey, { vehicle }); }, // i18n-ignore
   get title() { return t(`capacityKinds.${base}Title` as MessageKey, { vehicle }); }, // i18n-ignore
   prep, ways, // i18n-ignore
-  get cause() { return t(`capacityKinds.${base}Cause` as MessageKey, { vehicle }); }, // i18n-ignore
+  get cause() {
+    const s = t(`capacityKinds.${base}Cause` as MessageKey, { vehicle }); // i18n-ignore
+    return cross && base === "terminus" ? `${s} ${t("capacityKinds.terminusCross", { vehicle })}` : s;
+  },
   get help() { return t(`capacityKinds.${base}Help${terminal && base === "terminus" ? "Terminal" : ""}` as MessageKey, { vehicle }); }, // i18n-ignore
   get fix() { return t(`capacityKinds.${base}Fix${terminal && base === "terminus" ? "Terminal" : ""}` as MessageKey, { vehicle }); }, // i18n-ignore
 });
@@ -59,8 +62,8 @@ const KINDS = [
 KINDS[12] = kind("merge", "near", "");
 KINDS[14] = kind("terminusOne", "at", "");
 
-/** A kind's words for a train's or a tram's track; `terminal`: the station it is at has a terminal. */
-export const capacityKind = (kind: number, vehicle: Vehicle = "train", terminal = false): CapacityKindText => (KINDS[kind] ?? KINDS[0])(vehicle, terminal);
+/** A kind's words for a train's or a tram's track; `terminal`: the station has a terminal; `cross`: CROSS_TURN_S applied. */
+export const capacityKind = (kind: number, vehicle: Vehicle = "train", terminal = false, cross = false): CapacityKindText => (KINDS[kind] ?? KINDS[0])(vehicle, terminal, cross);
 
 /** "Turning on the platform at Nerul Village is full" */
 export const fullTitle = (kind: number, place: string, vehicle: Vehicle = "train") => { const p = fullParts(kind, place, vehicle); return p.head + place + p.tail; };
@@ -75,8 +78,8 @@ export function fullParts(kind: number, place: string, vehicle: Vehicle = "train
 }
 
 /** The hover of a full resource: what limits it, how many trains an hour it takes, what helps. */
-export function fullTip(kind: number, most: number, vehicle: Vehicle = "train", terminal = false): string {
-  const k = capacityKind(kind, vehicle, terminal);
+export function fullTip(kind: number, most: number, vehicle: Vehicle = "train", terminal = false, cross = false): string {
+  const k = capacityKind(kind, vehicle, terminal, cross);
   return t("capacityKinds.tip", { cause: k.cause, ways: k.ways || "none", most: Math.round(most), help: k.help, vehicle });
 }
 

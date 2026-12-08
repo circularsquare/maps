@@ -377,6 +377,7 @@ fn t5800_short_turn_beside_through_line() {
         assert_eq!(users.len(), 1, "{label}: owners only: {users:?}");
         assert!(users[0].owner && users[0].line == t, "{label}: {users:?}");
         assert!((users[0].occ - want_occ).abs() < 1e-9, "{label}: occ {} != {want_occ}", users[0].occ);
+        assert_eq!(cap.cross_turn(r), l_present, "{label}: cross_turn");
         let mut tph_t_only = w.net.line_tph.clone();
         if l_present {
             tph_t_only[s.line as usize] = [0.0; crate::track::params::SLOTS];
@@ -391,6 +392,7 @@ fn t5800_short_turn_beside_through_line() {
         let fr = fresh.res.iter().position(|r| r.node == s.mid && r.kind == ResKind::Terminus).unwrap();
         assert_eq!(fresh.users_of(fr).len(), 1, "{label}: global parity");
         assert!((fresh.users_of(fr)[0].occ - want_occ).abs() < 1e-9, "{label}: global occ parity");
+        assert_eq!(fresh.cross_turn(fr), l_present, "{label}: global cross_turn parity");
     };
 
     check(&s.a.w, pooled_turn_s(180.0, TERMINUS_MARGIN_S, 1.0) + CROSS_TURN_S, true, "plain beside L");

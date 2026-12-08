@@ -58,7 +58,7 @@ impl Capacity {
         let mut v: Vec<(u8, u32)> = vec![];
         match self.tag[r] {
             Tag::Section { first, count } => v.extend(self.key_pieces[first as usize..(first + count) as usize].iter().map(|&e| (EDGE, e))),
-            Tag::Node | Tag::Platform { .. } => v.push((NODE, self.res[r].node)),
+            Tag::Node | Tag::Terminus { .. } => v.push((NODE, self.res[r].node)),
             Tag::Crossing { other, .. } => v.extend([(EDGE, self.res[r].edge), (EDGE, other)]),
             Tag::Follow { line } | Tag::Wait { line, .. } => v.push((TAG, line)),
         }
