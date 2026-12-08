@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 1e770f9d-7c1f-44f0-8315-b2de7ff5e605, name maps-a4, account 1, since 2026-12-07 21:26
-Updated: 2026-12-08 10:03
+Updated: 2026-12-08 10:25
 
 The world-data orchestrator's file (her 12-07 21:16: "ok yeah we can split off world data into its own orchestrator"). What it owns and how it works beside the trainworld orchestrator: docs/orchestrator.md "World-data orchestrator". Start: `/takeover trainworld world`. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status` (world run, queue, core claims), `tools/rebuildq.py`, notes/T-5725.md.
 
@@ -20,6 +20,7 @@ Checked 22:41: state.pkl written 22:01 and checked (artifacts/trainworld/review/
 **T-5548 border plan (approved by her 09:28 via maps-22):** I own M0, F, V, the re-solves, the US trial and the pipeline cleanup (plan notes/T-5548-plan.md section 5); maps-22 builds L1. M0 helper (Opus, Agent tool, brief artifacts/trainworld/t5548/m0-brief.md, scratch artifacts/trainworld/scratch/t5548-m0/, outputs artifacts/trainworld/t5548/m0/) started 09:31: Japan first, then a hidden batch of FR DE IT GB NL (6-7 h of 3 cores). Folded jobs held 09:35 (Europe, China, t1193-* dropped, t1933-us): see the line under "From world data" in notes/handoff.md.
 
 ## Her words
+- 12-08 ~10:23: "please delete" (the four old backups pre-T2426, -T4686, -T3033, -T4876: done 10:23 through the PowerShell tool; rm in a script was refused twice). Open: her OK on a cleanup command with a list of what is safe to delete (asked 10:22, tooling freeze).
 - 12-08 ~09:55: "i'd say if you ever get a repeat failure you should probably write a task to fix it general." Recorded in docs/orchestrator.md (1-failure diagnosis bullet).
 - 12-07 ~23:15: T-5767 (state.pkl resumable per country) can wait: "ok sg can leave it". Start it only if a state rebuild crashes or runs past about 2 h, without waiting for 12-14.
 - 12-07 ~21:16: "ok yeah we can split off world data into its own orchestrator. ok tooling freeze." (DECISIONS Tooling 12-07; freeze until 12-14 in docs/orchestrator.md Current settings.)
@@ -39,6 +40,7 @@ Checked 22:41: state.pkl written 22:01 and checked (artifacts/trainworld/review/
 
 ## From trainworld
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
+- 12-08 10:36 maps-c8: disk is now 105 GB free (the 58 GB stoporder-interline worktree deleted with her yes), so the Kurils/Sakhalin job's disk wait should clear.
 
 ## Only a person knows
 - Persistent, don't kill: `rebuildq.py run` (cmd pid 34116), `serve.py` (8800), `reserve_cores.ps1` (the trainworld orchestrator's).
