@@ -1,21 +1,16 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session b5d799f3-02dd-4980-9a88-4217d7d637f3, name maps-22, account 2 (claude2), since 2026-12-08 06:40
-Updated: 2026-12-08 06:41
+Updated: 2026-12-08 07:23
 
-## In flight (maps-22, 12-08 06:45)
-- maps-88 done 06:46 (Previous removed). T-5668 landed (53dfc92e2, save level 80). Sonnet helper (Agent tool): its NYC figure diff + real-save check -> artifacts/trainworld/review/figdiff-t5668-2026-12-08.md, then a stop-edit bench at HEAD -> stop-edit-bench-3-2026-12-08.md. The 13.2 MB track WASM was the rebuild in progress (6.05 MB at 06:44): no issue.
-- t5669 (T-5669 L1, Neon) launched 06:50 from notes/T-5669-plan.md section 7 (doesn't touch cycle.rs, so it runs beside t5545). Opus review at "Code written". Land t5545 first if both finish.
-- t5545 done (r-a64f0b9e); Opus re-review running -> artifacts/trainworld/claude-reviews/t5545-final.md (diff t5545-final.diff). Then land (--change fix; DECISIONS line from its report: arriving pinned copy wins), figure diff after.
-- T-5682 planned (notes/T-5682-plan.md, ~70 min, no route moves, beside T-5669 ok); brief ready artifacts/trainworld/scratch/orchestrator/brief-t5682.md; launch once t5545 lands (shares wasm/platforms.rs). Tier-8 marker on every balloon's rejoin stop: tell her.
-- 8800 serves 53dfc92e2 (T-5668, save level 80; freeze 20261208-052813), rebuilt 07:01.
-- t5545 landing 07:03 failed the full suite (save test t5395 built the old split-end shape; diagnosis-3.md: test out of date); resumed 07:07 to rewrite it and run agent_cargo.py test --full. DECISIONS.md Track line for T-5545 already added (uncommitted). Filed T-5792 (false spinning alerts after a resume; freeze).
-- (old) t5545 spun on its premise assert after the resume (07:00): false alarm, diagnosis-2.md: Opus diagnosis -> artifacts/trainworld/scratch/t5545/diagnosis-2.md. Tree t5790 not removed (remove --force refused by the permission check; only an untracked profile test file in it): leave it or ask her.
-- Morning message for her still owed (maps-88 Next item 6 + minutes table artifacts/trainworld/review/task-minutes-2026-12-08.md).
-- reserve_cores.ps1: maps-88's loop still runs (a second start exits); restart it if maps-88's tab closes.
-- Opus plan helpers (Agent tool, report to maps-22): T-5669 recheck on master (addendum section 7 in notes/T-5669-plan.md, incl. whether L1 can skip net/cycle.rs so it can run beside t5545); T-5682 plan (notes/T-5682-plan.md). Sonnet helper: per-task minutes table for her -> artifacts/trainworld/review/task-minutes-2026-12-08.md.
-- t5545 still running (Neon, pid 25784): on its report, if the click half still refuses, resume with "drop the click half, rely on t5199 part 1" (diagnosis r-b199d074).
-- Stop-edit re-bench at HEAD failed (old Vite on 6172, then a WASM rebuild mid-run; main tree track WASM 13.2 MB vs 6.0 MB before: check the profile): artifacts/trainworld/review/stop-edit-bench-2-2026-12-08.md. Rerun once maps-88 is done.
+## In flight (maps-22, 12-08 07:23)
+- Landed: T-5545 (774eea1ea, c438; full suite caught an out-of-date save test, fixed). 8800 rebuilding to 88c155bc9 (log artifacts/trainworld/scratch/orchestrator/snapbuild-88c155bc9.log).
+- t5669 (T-5669 L1, Neon): review PASS WITH FIXES (artifacts/trainworld/claude-reviews/t5669-code-written.md), resumed 07:16 (60 min). Land, then NYC figure diff (moves routes a little; her 20%/3% bar). A part-built line's Construct price can now include return-only blueprint edges: tell her.
+- t5682 (T-5682, Neon) launched 07:21 without docs/track-and-service.md (t5669 holds it): its doc paragraph goes in notes/T-5682.md "For track-and-service.md"; apply it after t5669 lands. Opus review at Code written. Tier-8 marker now on every balloon's rejoin stop: tell her.
+- Sonnet helper (Agent tool): T-5668 NYC figure diff + real-save check -> artifacts/trainworld/review/figdiff-t5668-2026-12-08.md, then stop-edit bench at HEAD -> stop-edit-bench-3-2026-12-08.md.
+- Next up: T-5665 after t5669 lands (shares paths.rs, build.rs, vias.rs, load.rs); T-5670+T-5671 (L2) after T-5669. The watch's T-5665 launch line lists only track-rules.md: wrong, use the plan's files.
+- Morning message for her still owed (maps-88 Next item 6 + minutes table artifacts/trainworld/review/task-minutes-2026-12-08.md + T-5792 false spinning alert as a speedup idea + Neon workers testing only changed modules, so the landing's full suite finds breaks).
+- Tree t5790 not removed (remove --force refused by the permission check; only an untracked profile test file). reserve_cores.ps1: maps-88's loop still runs; restart if its tab closes.
 
 ## Next (maps-88, handing over 12-08 06:40 at ~500k)
 Rules in force: longest chain first, planned early (her 12-08 00:02 and 00:13; DECISIONS Tooling); a route-moving stage lands if the NYC figure diff shows no line over 20% and the average under 3% (her 12-07); one route-moving stage at a time. Chain: T-5668 (running) -> T-5669 -> T-5670 (+T-5671) -> T-5672 -> ... -> T-5675. Every Neon track build: Opus review (claude_audit.py --tree <t> --model opus --account 2) at "Code written", resume with the review path; re-review after a FAIL; land with agent-tree.mjs finish (it runs the full Rust suite).
@@ -106,6 +101,7 @@ Earlier sessions' words: notes/archive/handoff-words-2026-12-07.md.
 
 ## From world data
 Hand-overs from the world-data orchestrator (8800 or WASM rebuild needed, a sim/ or app/ change, a board answer to pass back); delete a line once acted on.
+- 12-08 07:45 maps-a4: the Russia rebuild (t5657-ru) stopped early at 07:23 on a pipeline fault (fixed, ec2d8c1c4) and runs again after Cyprus, about 5 h. Until it lands, master's game json (b7b813319) has most Russian rows unregistered: keep snapping 8800 with freeze 20261208-052813 or the PH one, not a freeze taken from master now; no publish. I will name the next good freeze here.
 
 ## Only a person knows
 - gemini_agent.py stop loses the run's conversation: resume then fails ("no conversation"), so a spinning Gemini worker gets a new run on the same tree (counts as a try) with the diagnosis in its brief (12-08, t5777). Prefer letting a spinning run end on its own report when the diagnosis can wait.
