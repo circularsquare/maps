@@ -120,6 +120,7 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
    `--coauthor` for a contributor's PR, `--and` for a round). Quote the final changelog ids it prints; check each change has its item, with an area. A
    moved item that repeats or contradicts an unpublished one: merge or hide it yourself (`changelog.py reword`,
    `hide`), tell her in one line, no question. A `WARNING overlap` names another board tree that changed the same files: tell its agent.
+   - The watch's `land together:` line names the finished, unread trees as one `--and` round: fill its placeholders.
    - After a failed WASM rebuild, an `npm run wasm` by hand, or a sim/ commit made outside a landing (a revert): `agent-tree.mjs wasm`.
    - **Merge window**: `agent-tree.mjs hold <name> "<why>"` keeps master still while a long merge is resolved (`release` ends it).
    - **What no gate catches**: a new header field or a new meaning of existing bytes adds `sim/save-levels/<task>.level` (a new block

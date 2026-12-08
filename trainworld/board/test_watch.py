@@ -74,6 +74,7 @@ class WatchTest(unittest.TestCase):
 
         with mock.patch.multiple(watch, time=clock, quiet_lines=lambda told: [], spinning_lines=spins,
                                  idle_line=lambda: None, busy_line=lambda *a: None, park_check=lambda: None, clash_lines=lambda told: [],
+                                 land_lines=lambda told: [],
                                  shared_check=lambda: [],
                                  stalled=mock.Mock(watch_lines=lambda told: [], queue_lines=lambda told: [])), \
                 mock.patch("builtins.print", lambda s, **k: out.append((round(clock.now - clock.start), s))):
@@ -158,6 +159,37 @@ class SharedTest(unittest.TestCase):
                 shutil.rmtree(dirs[i])
                 (line,) = watch.shared_check()
                 self.assertIn(f"({names[i]} ", line)
+
+
+class LandTest(unittest.TestCase):
+    def test_finished_unread_trees_are_offered_once_per_set_sim_free_first(self):
+        root = testroot.make(self)
+        box = watch.reports.Box(str(root))
+
+        def run(tree, text, status="done", changed=(), hour=10):
+            (root.parent / ".tw-trees" / tree).mkdir(parents=True, exist_ok=True)
+            d = root.parent / "artifacts" / "trainworld" / "claude" / "agents" / f"{tree}-{hour}"
+            d.mkdir(parents=True)
+            state = {"tree": tree, "task": f"T-{tree}", "status": status, "report": box.add(tree, text, kind="claude")["id"],
+                     "changed": list(changed), "started": f"2026-01-01 {hour}:00:00"}
+            (d / "state.json").write_text(json.dumps(state), encoding="utf-8")
+
+        told = set()
+        run("a", "done a", changed=["trainworld/sim/src/x.rs"])
+        run("b", "**Code written**: b")
+        run("c", "Timed out", status="timeout")
+        self.assertEqual(watch.land_lines(told), [])
+        run("d", "done d")
+        lock = root / "data" / "work" / "landing.lock"
+        lock.parent.mkdir(parents=True)
+        lock.write_text("{}", encoding="utf-8")
+        self.assertEqual(watch.land_lines(told), [])
+        lock.unlink()
+        (line,) = watch.land_lines(told)
+        self.assertRegex(line, r'finish d "<sentence>" --task T-d .* --and a "<sentence>" --task T-a ')
+        self.assertEqual(watch.land_lines(told), [])          # the same set again
+        run("d", "working", status="running", hour=11)
+        self.assertEqual((watch.land_lines(told), told), ([], set()))
 
 
 class SpinningTest(unittest.TestCase):

@@ -464,8 +464,12 @@ def sweep(box, sessions, since):
     return made
 
 
+def first_line(r):
+    return next((l.strip() for l in (r.get("text") or "").splitlines() if l.strip()), "")
+
+
 def line(r, width=110):
-    first = next((l.strip() for l in (r.get("text") or "").splitlines() if l.strip()), "")
+    first = first_line(r)
     head = f"{r['id']} {r.get('name') or '?'} {r.get('task') or ''} ({r.get('kind')}, session {str(r.get('session'))[:8]}, {r.get('at', '')[5:16].replace('T', ' ')}Z)"
     room = max(20, width - len(head) - 2)
     return f"{head}: {first[:room]}{'...' if len(first) > room else ''}"

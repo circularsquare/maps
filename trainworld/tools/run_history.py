@@ -132,7 +132,7 @@ def iso_epoch(s):
         return None
 
 
-def _all_runner_runs(root):
+def runner_runs(root):
     maps = os.path.dirname(os.path.abspath(root))
     out = []
     for kind in ("claude", "gemini"):
@@ -242,7 +242,7 @@ def _latest_runner(agent, runs):
 
 def run_folder(root, agent):
     """The name of the run folder behind a board row, which the runner hands its worker as TW_WORKER_RUN; "" for none."""
-    return (_latest_runner(agent, _all_runner_runs(root)) or {}).get("run", "")
+    return (_latest_runner(agent, runner_runs(root)) or {}).get("run", "")
 
 
 def stale_runner_agents(root, agents, alive_fn=None):
@@ -250,7 +250,7 @@ def stale_runner_agents(root, agents, alive_fn=None):
     Agents with no matching runner state.json (e.g. Claude subagents or freshly-launched rows) are never stale."""
     if not agents:
         return set()
-    runs = _all_runner_runs(root)
+    runs = runner_runs(root)
     check_alive = alive_fn or _pid_alive
     stale = set()
     for a in agents:
@@ -297,7 +297,7 @@ def folded_ids(root):
 def sources(root):
     """The files history() counts from, read once for a caller that asks about many tasks."""
     launches = jsonl(os.path.join(root, LAUNCHES))
-    runners, tokens = _marked(_all_runner_runs(root), jsonl(os.path.join(root, "notes", "agent-tokens.jsonl")), launches)
+    runners, tokens = _marked(runner_runs(root), jsonl(os.path.join(root, "notes", "agent-tokens.jsonl")), launches)
     return {"landings": jsonl(os.path.join(root, LANDINGS)), "runners": runners, "tokens": tokens,
             "launches": launches, "folds": folded_ids(root)}
 

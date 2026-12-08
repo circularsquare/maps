@@ -27,6 +27,9 @@ A "stalled:" line when something Anita asked for (a rebuild-queue job linked to 
 day (tools/stalled.py, T-5709; checked every 5 minutes), so the orchestrator puts it to her in her words.
 A "clash:" line when two open trees, or a tree and the main tree's uncommitted work, change the same file (checks/overlap.mjs,
 T-5761; checked every 5 minutes), once per file and set of owners.
+A "land together:" line, once per set, when two or more trees' latest runner runs are done with unread reports (not
+"Code written") and there is no landing.lock: one agent-tree.mjs finish --and round (land_lines; every 5 minutes and
+on an agent's report).
 A "missing:" line when a shared place (a folder in data/, notes/, TASKS.md) or entries directly in it totalling SHARED_MIN
 vanished or kept under a tenth of their size since the last listing (shared_check, T-5728; every 15 minutes and after each
 landing, notes/watch-shared.json), with the size and the biggest entries lost, so a deletion is measured in full at once.
@@ -59,6 +62,7 @@ sys.path.insert(0, str(HOME / "pipeline"))
 import reports  # noqa: E402
 import disk  # noqa: E402
 import freeze  # noqa: E402
+import run_history  # noqa: E402
 import stalled  # noqa: E402
 import tasks  # noqa: E402
 import twpaths  # noqa: E402
@@ -262,6 +266,28 @@ def clash_lines(told, root=None):
     return lines
 
 
+def land_lines(told):
+    """A "land together:" line for the trees that are finished and unread, sim/-free first as finish --and lands them;
+    told holds the line printed. A tree counts only by its latest run, so one resumed or reused is not finished."""
+    root = tw()
+    if (root / "data" / "work" / "landing.lock").exists():
+        return []
+    unread = {r["id"]: r for r in reports.Box(str(root)).unread()}
+    runs = sorted(run_history.runner_runs(str(root)), key=lambda s: run_history.latest_start(s) or 0)
+    sim = {s.get("tree") for s in runs if any(f.startswith("trainworld/sim/") for f in s.get("changed") or [])}
+    ready = [(t, s) for t, s in {s.get("tree"): s for s in runs}.items()
+             if s.get("status") == "done" and s.get("report") in unread
+             and not reports.first_line(unread[s["report"]]).lstrip("#* ").startswith("Code written")
+             and (root.parent / ".tw-trees" / t).is_dir()]
+    parts = [f'{t} "<sentence>" --task {s.get("task") or "<ids>"} --outcome "<outcome>" --change <kind>'
+             for t, s in sorted(ready, key=lambda x: (x[0] in sim, x[0]))]
+    now = {"land together: node trainworld/checks/agent-tree.mjs finish " + " --and ".join(parts)} if len(parts) > 1 else set()
+    new = list(now - told)
+    told.clear()
+    told.update(now)
+    return new
+
+
 def claims():
     """(claimed, cap) from cores.py list, or None"""
     maps = twpaths.maps()
@@ -438,7 +464,7 @@ def watch(inbox, idle, poll, box=None, session=None, dw=None):
     busy = {}
     agent_checks = [(quiet_lines, quiet_file(session)), (spinning_lines, quiet_file(session, "spinning")),
                     (stalled.watch_lines, quiet_file(session, "stalled")), (stalled.queue_lines, quiet_file(session, "queue")),
-                    (clash_lines, quiet_file(session, "clash"))]
+                    (clash_lines, quiet_file(session, "clash")), (land_lines, quiet_file(session, "land"))]
     agent_told = [load_told_file(f) for _, f in agent_checks]
     while True:
         nudge = False
@@ -481,6 +507,8 @@ def watch(inbox, idle, poll, box=None, session=None, dw=None):
             for l in lines:
                 print(l, flush=True)
             nudge = bool(lines)
+            if nudge:
+                next_quiet = 0.0   # a tree that just finished is offered for landing now, not minutes later
         if box is not None and (nudge or time.time() >= next_idle or time.time() >= next_floor):
             if time.time() >= next_idle:
                 last_idle = None
