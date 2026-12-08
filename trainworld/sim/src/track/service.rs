@@ -10,7 +10,7 @@ use super::capacity::Capacity;
 use super::derived::DEntry;
 use super::geom;
 use super::moves::{self, Move, MoveKind, Moves, Pair, Train};
-use super::net::{LoopKind, Network};
+use super::net::{path_dir, path_edge, LoopKind, Network};
 use super::params::*;
 use super::profile::{self, Hold, Profile};
 
@@ -115,6 +115,51 @@ impl Run {
     pub fn var_at(&self, lev: usize, place: u32) -> u8 {
         let p = &self.pattern[lev];
         p.binary_search_by_key(&place, |x| x.0).map_or(0, |i| p[i].1)
+    }
+
+    /// T-5801: where the platform at `self.nodes[k]` lies along this run (`(from, to)`, m from the run's start),
+    /// or `None` where this run's track has no platform there.
+    pub fn platform_span(&self, net: &Network, k: usize, running: bool) -> Option<(f64, f64)> {
+        if self.segs.is_empty() || k >= self.nodes.len() {
+            return None;
+        }
+        let n = self.nodes[k];
+        let plen = net.platform_len(n) as f64;
+        if plen <= 0.0 {
+            return None;
+        }
+        if k > 0 {
+            let p = self.segs[k - 1];
+            if !net.d_live(p.edge()) || (net.d_inner_to(p) && net.anchor_of(n).is_none()) {
+                return None;
+            }
+            let side_in = net.d_arrive_side(p).unwrap_or(0);
+            net.stop_point_as(n, side_in, net.d_track(p.edge()), running)?;
+        } else {
+            let q = self.segs[0];
+            if !net.d_live(q.edge()) {
+                return None;
+            }
+            let pe = net.d_pentry(q);
+            let side_in = net.port_side(path_edge(pe), path_dir(pe)).map_or(0, |s| 1 - s);
+            net.stop_point_as(n, side_in, net.d_track(q.edge()), running)?;
+        }
+        let s = self.node_s[k];
+        let ports = if running { net.built_ports(n) } else { net.node_ports[n as usize].n as usize };
+        let (from, to) = if ports == 1 {
+            if k == 0 { (s, s + plen) } else { (s - plen, s) }
+        } else {
+            let half = plen / 2.0;
+            (s - half, s + half)
+        };
+        Some((from.max(0.0), to.min(self.len)))
+    }
+
+    /// T-5801: every platform span along this run, sorted ascending by its near end.
+    pub fn platform_spans(&self, net: &Network, running: bool) -> Vec<(f64, f64)> {
+        let mut spans: Vec<(f64, f64)> = (0..self.nodes.len()).filter_map(|k| self.platform_span(net, k, running)).collect();
+        spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+        spans
     }
 }
 

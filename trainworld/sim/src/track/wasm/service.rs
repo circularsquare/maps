@@ -678,6 +678,34 @@ impl TrackApi {
         out
     }
 
+    /// T-5801: each running rail line's platform spans along its live runs, for the map's train guard:
+    /// `[rows, per (line, run) row (line * 2 + run): span count, from, to, ...]` in that run's offsets (m).
+    pub fn guard_platforms(&mut self) -> Vec<f64> {
+        self.kept_now();
+        self.kept.platforms()
+    }
+    /// `guard_platforms` worked out whole, for `kept_check`.
+    pub(super) fn guard_platforms_whole(&self) -> Vec<f64> {
+        let (net, lines) = (&self.w.net, &self.w.svc.lines);
+        let mut out = vec![(lines.len() * 2) as f64];
+        for (l, ls) in lines.iter().enumerate() {
+            let active = crate::track::capacity::line_active_rail(net, l, ls);
+            for r in 0..2 {
+                if !active || r >= ls.live_runs() {
+                    out.push(0.0);
+                    continue;
+                }
+                let spans = ls.runs[r].platform_spans(net, ls.running);
+                out.push(spans.len() as f64);
+                for (from, to) in spans {
+                    out.push(from);
+                    out.push(to);
+                }
+            }
+        }
+        out
+    }
+
     /// The flat junctions (no flyover, no station) and flat crossings a line's route passes, in
     /// route order (T-629): per mark `[4 junction | 5 crossing, the stop it follows, how far on
     /// to the next stop 0..1, x, y, number of other lines there, those lines' numbers]`. Other

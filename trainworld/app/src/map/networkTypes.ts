@@ -249,6 +249,8 @@ export interface NetworkBuffers {
   conflicts?: Float64Array;
   /** T-3202, for the train guard: `ClockState.singles` */
   singles?: Float64Array;
+  /** T-5801, for the train guard: `ClockState.platforms` */
+  platforms?: Float64Array;
   /** T-3297: the side trains keep to, 1 right of their travel, -1 left (`ClockState.rightHand`); absent: 1 */
   keep?: number;
   /** T-1029: the clock worker's number for this build, and `patch` when it was posted as changes to

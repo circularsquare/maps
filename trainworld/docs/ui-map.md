@@ -703,7 +703,9 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   own line's timetable, which can put a faster train inside a slower one on the same track (an
   edge in one direction). Each frame, for trains in or within 150 px of the view on lines that
   share track with another line, a train's front stays 30 m behind the back of the train ahead on
-  its track (their true lengths; zoomed out, lines sharing track are drawn side by side), and a
+  its track (their true lengths; a platform track another train is on counts as one block, so a
+  follower not already inside waits 30 m short of the platform's near end [T-5801]; zoomed out,
+  lines sharing track are drawn side by side), and a
   train does not move onto a merge while another is on it. Passing tracks are real track [T-3972],
   drawn like any other tracks of the piece. A held train is drawn late in its own run (`lag` per trip, an attribute on the
   GPU), so it keeps its stops and speeds and waits outside a station where the train ahead stands;

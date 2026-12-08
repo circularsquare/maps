@@ -2,7 +2,8 @@
 // through a slower one ahead of it on the same track. The guard holds such a train back on screen:
 // each frame, for the trains in or near the view on lines that share track with another line, a
 // train may come no closer than a small gap behind the back of the train ahead on its track, nor
-// onto a merge another train is on. Held trains are drawn late in their own run (`lag`, game
+// onto a platform track or merge another train is on (T-5801: a platform is one block, so a train
+// whose body overlaps it occupies back to its near end). Held trains are drawn late in their own run (`lag`, game
 // seconds, per trip of the renderer's buffer), so they keep their stops and speeds, and once clear
 // they make the lag up at LAG_DECAY, and at once in a stand of their own timetable once free: one held
 // behind a train standing out a timetabled wait would else stand its own copy of it too. Lengths are the trains' own: zoomed out, where a train is drawn
@@ -203,6 +204,11 @@ export class TrainGuard {
   singles = !perfOff("singleWait");
   /** the trips standing at their stop for single track this frame */
   private singleWait = new Set<number>();
+  /** T-5801: `NetworkBuffers.platforms` indexed by `line * 2 + run` -> first span offset & span count */
+  private platData: Float64Array | undefined = undefined;
+  private platStart = new Int32Array(0);
+  private platCount = new Int32Array(0);
+  private maxPlatSpan = 0;
 
   resetCounts() {
     this.conflictLongest = 0;
@@ -232,6 +238,7 @@ export class TrainGuard {
     this.lastPatched = false;
     this.tauCache.clear();
     this.singleCache.clear();
+    if (n.platforms !== this.platData) this.readPlatforms(n.platforms);
     const T = n.pathTable, E = n.pathEntry;
     const lines = (n.lineTable.length / 4) | 0;
     // a row of the path table past the lines is a return run's own way back, its line's (T-3250)
@@ -430,6 +437,53 @@ export class TrainGuard {
     if (sorted(this.kept.edgeLines) !== sorted(g.kept!.edgeLines)) bad.push("lines on edges");
     if (this.crossOn.size !== g.crossOn.size || this.moveIdx.size !== g.moveIdx.size) bad.push("conflicts");
     return bad.length ? bad.join(", ") : null;
+  }
+
+  /** T-5801, `ClockState.platforms`: index each `(line, run)` row's platform spans `[from, to]` in run offsets. */
+  private readPlatforms(data: Float64Array | undefined) {
+    this.platData = data;
+    this.maxPlatSpan = 0;
+    if (!data || data.length < 1) {
+      this.platStart = new Int32Array(0);
+      this.platCount = new Int32Array(0);
+      return;
+    }
+    const rows = data[0] | 0;
+    const start = new Int32Array(rows), count = new Int32Array(rows);
+    let k = 1, maxSpan = 0;
+    for (let r = 0; r < rows && k < data.length; r++) {
+      const c = data[k++] | 0;
+      start[r] = k;
+      count[r] = c;
+      for (let j = 0; j < c && k + j * 2 + 1 < data.length; j++) {
+        const span = data[k + j * 2 + 1] - data[k + j * 2];
+        if (span > maxSpan) maxSpan = span;
+      }
+      k += c * 2;
+    }
+    this.platStart = start;
+    this.platCount = count;
+    this.maxPlatSpan = maxSpan;
+  }
+
+  /** T-5801: the back of what a train of profile `p` covering `[back, front]` occupies on its track:
+   * `min(back, from)` for any platform span `[from, to]` of its `(line, run)` it overlaps, else `back`. */
+  private occupiedBack(p: number, back: number, front: number): number {
+    const P = this.platData;
+    if (!P) return back;
+    const row = profileLine(p) * 2 + profileRun(p);
+    if (row < 0 || row >= this.platCount.length) return back;
+    const count = this.platCount[row];
+    if (!count) return back;
+    const base = this.platStart[row];
+    let out = back;
+    for (let k = 0; k < count; k++) {
+      const from = P[base + k * 2];
+      if (from >= front) break;
+      const to = P[base + k * 2 + 1];
+      if (to > back && from < out) out = from;
+    }
+    return out;
   }
 
   /** T-3202, `ClockState.singles`: each line's runs over two-way single-track stretches (T-4460: by row, `singleRow`). */
@@ -743,7 +797,8 @@ export class TrainGuard {
         if (f.bays && f.bays[i * BAY_STRIDE + 2] >= 0 && tauOf[c] >= arriveS(n, p)) continue;
         const L = meta[p * 4 + 3], first = T[geo * 2], count = T[geo * 2 + 1];
         const was = prevS[i];
-        const a = Math.min(cs[c], Number.isNaN(was) ? cs[c] : was) - half[c], b = cs[c] + half[c] + gapM + 10;
+        const bodyBack = Math.min(cs[c], Number.isNaN(was) ? cs[c] : was) - half[c];
+        const a = this.occupiedBack(p, bodyBack, cs[c] + half[c]), b = cs[c] + half[c] + gapM + 10;
         // the entries in run 0's offsets [d0, d1]
         const d0 = run === 0 ? a : L - b, d1 = run === 0 ? b : L - a;
         let k = upper(PF, first, first + count, d0) - 1;
@@ -779,17 +834,28 @@ export class TrainGuard {
         for (const j of order) for (let q = 0; q < REG; q++) out.push(v[j * REG + q]);
         lists.push(out);
       }
-      // where a train on it has its back, clamped to the track's start; Infinity when it holds no one
-      const holds = (c: number, off: number, zone: number) => {
+      // where a train on it has its back (body alone, or extended to an occupied platform's near end),
+      // clamped to the track's start; Infinity when it holds no one
+      const holdsBody = (c: number, off: number, zone: number) => {
         const back = sNew[c] + off - half[c];
         return back < zone && back + 2 * half[c] > 0 ? Math.max(back, 0) : Infinity;
+      };
+      const holdsPlat = (c: number, off: number, zone: number) => {
+        const s = sNew[c], h = half[c];
+        const back = this.occupiedBack(f.trips[cand[c] * 2], s - h, s + h) + off;
+        return back < zone && s + off + h > 0 ? Math.max(back, 0) : Infinity;
       };
       for (let pass = 0; pass < 6; pass++) {
         let moved = false;
         lists.forEach((v) => {
-          let m = Infinity;
+          let mBody = Infinity, mPlat = Infinity;
           for (let j = 0; j < v.length; j += REG) {
             const c = v[j], off = v[j + 1], zone = v[j + 2];
+            const was = prevS[cand[c]];
+            const prevFront = (Number.isNaN(was) ? cs[c] : was) + off + half[c];
+            // T-5801: a follower whose front was already past the platform's near end last frame keeps
+            // the body cap (never moved backwards); every other follower waits before the platform.
+            const m = prevFront > mPlat ? mBody : Math.min(mBody, mPlat);
             if (m < Infinity) {
               const cap = m - gapM - off - half[c];
               if (sNew[c] > cap + 1e-6) {
@@ -797,7 +863,8 @@ export class TrainGuard {
                 moved = true;
               }
             }
-            m = Math.min(m, holds(c, off, zone));
+            mBody = Math.min(mBody, holdsBody(c, off, zone));
+            mPlat = Math.min(mPlat, holdsPlat(c, off, zone));
           }
         });
         if (!moved) break;
@@ -939,11 +1006,16 @@ export class TrainGuard {
       // where this one is past that already, its train length and the gap behind its back: the
       // following rule leaves out a train standing at an end, and the two would stand on one platform.
       // One waiting at the hold point ahead of it only keeps it that far behind
+      const was = Number.isNaN(prevS[i]) ? cs[c] : prevS[i];
       let other = false, behind = Infinity;
       const ahead = (x: number, holds: boolean) => {
         if (holds) other = true;
         const q = f.trips[cand[x] * 2];
-        behind = Math.min(behind, L - (meta[q * 4 + 3] - sNew[x] + half[x]) - GUARD_GAP_M - half[c]);
+        const bodyBack = sNew[x] - half[x];
+        const platBack = this.occupiedBack(q, bodyBack, sNew[x] + half[x]);
+        const platNear = L - (meta[q * 4 + 3] - platBack);
+        const bx = was + half[c] > platNear ? bodyBack : platBack;
+        behind = Math.min(behind, L - (meta[q * 4 + 3] - bx) - GUARD_GAP_M - half[c]);
       };
       for (let x = 0; x < cand.length; x++) {
         if (x === c || this.drop.has(cand[x]) || this.singleWait.has(cand[x])) continue;
@@ -951,7 +1023,6 @@ export class TrainGuard {
         else if (leftFrom(B[cand[x] * BAY_STRIDE]) === place && leaving(x)) other = true;
       }
       for (const x of going.get(place) ?? []) ahead(x, true);      for (const x of queued.get(place) ?? []) ahead(x, false);
-      const was = Number.isNaN(prevS[i]) ? cs[c] : prevS[i];
       // already over the crossover: it goes on, behind the one ahead
       const cap = other && was <= hold + 1 ? Math.min(hold, behind) : behind;
       if (sNew[c] > cap) {
@@ -1019,7 +1090,7 @@ export class TrainGuard {
       // clear (sx + h + after), since where it was last frame; and one whose hold point it reaches
       // before its back clears one it is at (so it does not go over that one only to stop on it)
       const a = Math.min(s, Number.isNaN(was) ? s : was) - h - CONFLICT_AFTER_M;
-      const b = s + 3 * h + 2 * CONFLICT_BEFORE_M + CONFLICT_AFTER_M + 1;
+      const b = s + 3 * h + 2 * CONFLICT_BEFORE_M + CONFLICT_AFTER_M + this.maxPlatSpan + 1;
       const d0 = run === 0 ? a : L - b, d1 = run === 0 ? b : L - a;
       let k = upper(PF, first, first + count, d0) - 1;
       if (k < first) k = first;
@@ -1065,7 +1136,10 @@ export class TrainGuard {
     // run (its train stood there before it, the last trip's end). One first looked at this frame
     // (come into view, zoomed in to, after a clock jump) takes its turn by its timetable like the
     // rest, so two found over one point are parted.
-    const overIt = (c: number, sx: number) => prevS[cand[c]] > sx - half[c] - CONFLICT_BEFORE_M + 2 * HOLD_TOL_M || this.tauAt(n, f.trips[cand[c] * 2], sx, half[c])[0] === 0;
+    const overIt = (c: number, sx: number) => {
+      const p = f.trips[cand[c] * 2], near = this.occupiedBack(p, sx, sx);
+      return prevS[cand[c]] > near - half[c] - CONFLICT_BEFORE_M + 2 * HOLD_TOL_M || this.tauAt(n, p, sx, half[c])[0] === 0;
+    };
     for (const v of regs.values()) for (let j = 0; j < v.length; j += 3) if (overIt(v[j], v[j + 2])) over.add(v[j]);
     // again while a pass held someone: one held at a conflict ahead stands longer over one behind
     // it, and the trains at that one see it so
@@ -1366,7 +1440,8 @@ export class TrainGuard {
     const tIn = this.tauCache.get(key * 2), tOut = this.tauCache.get(key * 2 + 1);
     if (tIn !== undefined && tOut !== undefined) return [tIn, tOut];
     const dur = n.meta[p * 4 + 2];
-    const sIn = sx - h - CONFLICT_BEFORE_M, sOut = sx + h + CONFLICT_AFTER_M;
+    const near = this.occupiedBack(p, sx, sx);
+    const sIn = near - h - CONFLICT_BEFORE_M, sOut = sx + h + CONFLICT_AFTER_M;
     // over it from the start of the run: from the trip's start, not when it leaves its first stop.
     // A timetabled hold for this conflict stands at the hold point (sim `HOLD_MARGIN_M`, to float32's
     // precision): HOLD_TOL_M keeps it out of the time over it

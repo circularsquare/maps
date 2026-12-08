@@ -633,6 +633,7 @@ function buildState(rowsOnly = false): ClockState {
   const flatLoads = perSlot((p) => markerRows(a.flat_loads_in(p)));
   const conflicts = a.guard_conflicts();
   const singles = a.guard_singles();
+  const platforms = rowsOnly ? undefined : a.guard_platforms();
   // T-3062: a flat crossing's level carries its tram tracks, for the mark's drawing (markData.ts)
   // T-5245: inactive/blueprint flat crossings ride with kind=3 so placing track can show them
   const info = markPoints(a.crossings_info(), 6), inactive = markPoints(a.inactive_crossings_info(), 6);
@@ -672,6 +673,7 @@ function buildState(rowsOnly = false): ClockState {
     crossings,
     conflicts,
     singles,
+    ...(platforms ? { platforms } : {}),
     wide: stateRows.wide,
     rightHand: a.right_hand(),
     cash: a.cash(),

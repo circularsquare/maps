@@ -720,6 +720,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
         let dwell = net.line_dwell[l] as f64;
         for (r, run) in ls.runs.iter().enumerate().take(ls.live_runs()) {
             let k_last = run.nodes.len() - 1;
+            let hold_at = |k: usize| run.platform_span(net, k, ls.running).map_or(run.node_s[k], |(f, _)| f) - hold_back(lines, l);
             for k in 1..k_last {
                 let n = run.nodes[k];
                 // at a cut inside a piece only an anchor's platform stands (T-4032, T-4035)
@@ -740,7 +741,6 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                 let side_in = net.d_arrive_side(run.segs[k - 1]).unwrap_or(0);
                 // T-3332: the track beside a one-track station's platform is plain track
                 if let Some(sp) = net.stop_point_as(n, side_in, net.d_track(run.segs[k - 1].edge()), ls.running) {
-                    let track = sp.key;
                     // T-3972: a stopping train holds its own platform track; one that does not stop runs past on
                     // another track its way where one parts from its own and meets it again (passing tracks,
                     // `overtake::passing_at`), else through the platform track
@@ -749,16 +749,16 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                         Some(j) => (j as i32, run.stop_s[j], dwell + net.node_margin_s(n as u32)),
                         None => match end_back {
                             Some((_, es)) => (-1, es, dwell + net.node_margin_s(n as u32)),
-                            None => (-1, run.node_s[k] - hold_back(lines, l), PASSING_S),
+                            None => (-1, hold_at(k), PASSING_S),
                         },
                     };
                     if stop >= 0 || end_back.is_some() || !overtake::passing_at(net, n, run.segs[k - 1]) {
-                        plat.push((n, track, l as u32, r as u8, stop, at, occ));
+                        plat.push((n, sp.key, l as u32, r as u8, stop, at, occ));
                     }
                 }
                 if net.node_ports[n as usize].n >= 3 && !net.node_flying[n as usize] {
                     let (pa, pb) = net.d_move_at(n, run.segs[k - 1], run.segs[k]);
-                    moves.push((n, pa, pb, l as u32, r as u8, run.node_s[k] - hold_back(lines, l)));
+                    moves.push((n, pa, pb, l as u32, r as u8, hold_at(k)));
                 }
             }
             let n = run.nodes[k_last];
@@ -767,13 +767,13 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                 // last entry into the first a junction move; the timing hold there is not counted
                 let (p, q) = (run.segs[k_last - 1], run.segs[0]);
                 let side_in = net.d_arrive_side(p).unwrap_or(0);
-                let at = run.stop_s.last().unwrap() - hold_back(lines, l);
+                let at = hold_at(k_last);
                 if let Some(sp) = net.stop_point_as(n, side_in, net.d_track(p.edge()), ls.running) {
                     plat.push((n, sp.key, l as u32, r as u8, -1, at, dwell + net.node_margin_s(n as u32)));
                 }
                 if net.node_ports[n as usize].n >= 3 && !net.node_flying[n as usize] {
                     let (pa, pb) = net.d_move_at(n, p, q);
-                    moves.push((n, pa, pb, l as u32, r as u8, run.node_s[k_last] - hold_back(lines, l)));
+                    moves.push((n, pa, pb, l as u32, r as u8, at));
                 }
             } else if in_n(n) {
                 let reach = net.platform_len(n) as f64;

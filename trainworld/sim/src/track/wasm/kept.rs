@@ -154,6 +154,8 @@ pub(super) struct Kept {
     node_moves: HashMap<u32, BTreeMap<(PathEntry, PathEntry), u32>>,
     pairs: BTreeMap<u32, Vec<[u32; 5]>>,
     pairs_dirty: Vec<u32>,
+    /// T-5801: per line, its live runs' platform spans (`Run::platform_spans`) for `guard_platforms`
+    plat_spans: Vec<[Vec<(f64, f64)>; 2]>,
     /// the lines whose weight or share units moved in this refresh: their every edge and stop has its share worked out
     /// again
     weighed: Vec<u32>,
@@ -191,7 +193,7 @@ pub(super) struct Kept {
 
 impl Default for Kept {
     fn default() -> Self {
-        Kept { edges: vec![], nodes: vec![], lines: vec![], extras: false, all: true, unnamed: None, mask: 0, e: vec![], n: vec![], money: vec![], l: vec![], track: Fx::default(), km: Fx::default(), stations: Fx::default(), count: 0, port_count: 0, own: Fx::default(), at_ports: Fx::default(), cost: [Fx::default(); 2], gen: 0, lines_gen: u64::MAX, fleet: [0; FLEETS], running: [0.0; DAY_ROWS * 5], limits: None, hours: vec![], share: vec![], rest: Fx::default(), unit_e: vec![], unit_n: vec![], unit_b: vec![], stop_at: HashMap::new(), in_use: vec![], node_moves: HashMap::new(), pairs: BTreeMap::new(), pairs_dirty: vec![], weighed: vec![], meta_rows: vec![], meta_slots: vec![], meta: vec![], meta_from: Some(0), ef: vec![], nf: vec![], flag_edges: vec![], flag_nodes: vec![], flags_all: true, out_upkeep: None, out_costs: None, out_shares: None, lanes: vec![], up: BTreeMap::new(), up_of: vec![], extra: vec![], extra_key: 0, members: vec![], empty: Fx::default() }
+        Kept { edges: vec![], nodes: vec![], lines: vec![], extras: false, all: true, unnamed: None, mask: 0, e: vec![], n: vec![], money: vec![], l: vec![], track: Fx::default(), km: Fx::default(), stations: Fx::default(), count: 0, port_count: 0, own: Fx::default(), at_ports: Fx::default(), cost: [Fx::default(); 2], gen: 0, lines_gen: u64::MAX, fleet: [0; FLEETS], running: [0.0; DAY_ROWS * 5], limits: None, hours: vec![], share: vec![], rest: Fx::default(), unit_e: vec![], unit_n: vec![], unit_b: vec![], stop_at: HashMap::new(), in_use: vec![], node_moves: HashMap::new(), pairs: BTreeMap::new(), pairs_dirty: vec![], plat_spans: vec![], weighed: vec![], meta_rows: vec![], meta_slots: vec![], meta: vec![], meta_from: Some(0), ef: vec![], nf: vec![], flag_edges: vec![], flag_nodes: vec![], flags_all: true, out_upkeep: None, out_costs: None, out_shares: None, lanes: vec![], up: BTreeMap::new(), up_of: vec![], extra: vec![], extra_key: 0, members: vec![], empty: Fx::default() }
     }
 }
 
@@ -330,6 +332,17 @@ fn line_units(w: &TrackWorld, l: usize, weight: f64) -> LineK {
     moves.sort_unstable();
     moves.dedup();
     LineK { edges, stops, road, used, moves, key: units_key(w, l, weight) }
+}
+
+/// T-5801: a line's platform spans per run (`[run 0, run 1]`), empty when not an active running rail line.
+fn line_plat_spans(w: &TrackWorld, l: usize) -> [Vec<(f64, f64)>; 2] {
+    let (n, svc) = (&w.net, &w.svc.lines);
+    let Some(s) = svc.get(l) else { return [vec![], vec![]] };
+    if !crate::track::capacity::line_active_rail(n, l, s) {
+        return [vec![], vec![]];
+    }
+    let live = s.live_runs();
+    std::array::from_fn(|r| if r < live { s.runs[r].platform_spans(n, s.running) } else { vec![] })
 }
 
 /// T-4299: an edge's list flags as the clock worker's rows read them (`off_edges`, `hsr_edges`, `oneway_edges`,
@@ -609,6 +622,7 @@ impl Kept {
         let (mut unit_edges, mut unit_nodes) = (edges, named_nodes);
         self.lines_moved(w, run_factor, &mut noted);
         self.lines_noted(w, &noted, &mut unit_edges, &mut unit_nodes);
+        self.platforms_noted(w, &noted, &nodes);
         self.meta_noted(w, &noted);
         let mut at = std::mem::take(&mut self.pairs_dirty);
         at.extend(&nodes);
@@ -687,6 +701,40 @@ impl Kept {
         self.pairs.clear();
         let nodes: Vec<u32> = self.node_moves.keys().copied().collect();
         self.pairs_at(&w.net, &nodes);
+        self.plat_spans = (0..w.svc.lines.len()).map(|l| line_plat_spans(w, l)).collect();
+    }
+
+    /// T-5801: recompute kept platform spans for lines in `noted` and rail lines touching any dirty node.
+    fn platforms_noted(&mut self, w: &TrackWorld, noted: &[u32], nodes: &[u32]) {
+        let n = &w.net;
+        let nl = w.svc.lines.len();
+        let old = self.plat_spans.len();
+        self.plat_spans.resize_with(nl, || [vec![], vec![]]);
+        let mut dirty: Vec<u32> = noted.iter().copied().filter(|&l| (l as usize) < nl).collect();
+        for l in old..nl {
+            dirty.push(l as u32);
+        }
+        for &v in nodes {
+            if n.node_ok(v) {
+                for &c in n.node_ports[v as usize].ends() {
+                    dirty.extend(n.lines_on_edge(c >> 1).iter().copied().filter(|&l| (l as usize) < nl));
+                }
+                if let Some((e, _)) = n.anchor_of(v) {
+                    dirty.extend(n.lines_on_edge(e).iter().copied().filter(|&l| (l as usize) < nl));
+                }
+            }
+            if let Some(e) = self.n.get(v as usize).and_then(|k| k.piece) {
+                dirty.extend(n.lines_on_edge(e).iter().copied().filter(|&l| (l as usize) < nl));
+            }
+            if let Some(ls) = self.stop_at.get(&v) {
+                dirty.extend(ls.iter().copied().filter(|&l| (l as usize) < nl));
+            }
+        }
+        dirty.sort_unstable();
+        dirty.dedup();
+        for l in dirty {
+            self.plat_spans[l as usize] = line_plat_spans(w, l as usize);
+        }
     }
 
     /// the crossing pairs at `nodes` from the moves through them (`capacity::move_conflicts`, node by node)
@@ -1316,6 +1364,21 @@ impl Kept {
         for p in self.pairs.values().flatten() {
             out.extend(p.iter().map(|&v| v as f64));
             out[k] += 1.0;
+        }
+        out
+    }
+
+    /// T-5801: `guard_platforms` from the kept per-line spans: `[rows, per (line, run) row: span count, from, to, ...]`.
+    pub(super) fn platforms(&self) -> Vec<f64> {
+        let mut out = vec![(self.plat_spans.len() * 2) as f64];
+        for runs in &self.plat_spans {
+            for spans in runs {
+                out.push(spans.len() as f64);
+                for &(from, to) in spans {
+                    out.push(from);
+                    out.push(to);
+                }
+            }
         }
         out
     }

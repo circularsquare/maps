@@ -96,7 +96,7 @@ try {
       if (Math.sign(cross(a, b, c)) !== Math.sign(cross(a, b, d)) && Math.sign(cross(c, d, a)) !== Math.sign(cross(c, d, b))) return 0;
       return Math.min(cl(a, c, d), cl(b, c, d), cl(c, a, b), cl(d, a, b));
     };
-    window.__probeReset = () => { window.__probe = { pairFrames: 0, frames: 0, framesWith: 0, events: new Map(), kinds: {} }; };
+    window.__probeReset = () => { window.__probe = { pairFrames: 0, frames: 0, framesWith: 0, events: new Map(), kinds: {}, platIn: 0, maxLag: 0, prevS: new Map() }; };
     window.__probeReset();
     window.__probeFrame = () => {
       const n = r.net, t = r.guard.lastTime;
@@ -137,7 +137,45 @@ try {
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         for (const s of segs) for (const q of s) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }
         const inView = x1 >= 0 && y1 >= 0 && x0 <= Wd && y0 <= Ht;
-        trains.push({ i, prof, line: at.line, run: at.run, edge, segs, w, banded, box: [x0 - w, y0 - w, x1 + w, y1 + w], standing, lag: r.tripLag(i), inView, ll: tw.toLngLat(at.x, at.y) });
+        const half = cars * 10;
+        const lag = r.tripLag(i);
+        if (lag < 1e8 && lag > P.maxLag) P.maxLag = lag;
+        const prev = P.prevS.get(i), drawnStopped = standing || (prev !== undefined && Math.abs(at.s - prev) < 0.1);
+        P.prevS.set(i, at.s);
+        trains.push({ i, prof, line: at.line, run: at.run, s: at.s, half, x: at.x, y: at.y, edge, segs, w, banded, box: [x0 - w, y0 - w, x1 + w, y1 + w], standing, drawnStopped, lag, inView, ll: tw.toLngLat(at.x, at.y) });
+      }
+      // T-5801: stopped on screen with front inside a platform span while another train on the same track is on that span
+      const platSpansOf = (line, run) => {
+        const pd = n.platforms;
+        if (!pd || pd.length < 1) return null;
+        const rows = pd[0] | 0, want = line * 2 + run;
+        if (want < 0 || want >= rows) return null;
+        let k = 1;
+        for (let rr = 0; rr < want && k < pd.length; rr++) k += 1 + (pd[k] | 0) * 2;
+        const cnt = pd[k++] | 0;
+        return [pd, k, cnt];
+      };
+      for (let a = 0; a < trains.length; a++) {
+        const A = trains[a];
+        if (!A.inView || !A.drawnStopped) continue;
+        const sp = platSpansOf(A.line, A.run);
+        if (!sp) continue;
+        const [pd, base, cnt] = sp, frontA = A.s + A.half;
+        let spanLen = 0;
+        for (let k = 0; k < cnt; k++) {
+          const from = pd[base + k * 2], to = pd[base + k * 2 + 1];
+          if (frontA > from + 2 && frontA < to - 2) { spanLen = to - from; break; }
+        }
+        if (!spanLen) continue;
+        const aSeg = A.segs[0], adx = aSeg[1][0] - aSeg[0][0], ady = aSeg[1][1] - aSeg[0][1], aL = Math.hypot(adx, ady) || 1;
+        for (let b = 0; b < trains.length; b++) {
+          if (b === a) continue;
+          const B = trains[b];
+          const bSeg = B.segs[0], bdx = bSeg[1][0] - bSeg[0][0], bdy = bSeg[1][1] - bSeg[0][1], bL = Math.hypot(bdx, bdy) || 1;
+          if ((adx * bdx + ady * bdy) / (aL * bL) <= 0.85) continue;
+          const dist = Math.hypot(B.x - A.x, B.y - A.y);
+          if (dist < spanLen + A.half + B.half) { P.platIn++; break; }
+        }
       }
       let any = 0;
       for (let a = 0; a < trains.length; a++) for (let b = a + 1; b < trains.length; b++) {
@@ -196,7 +234,7 @@ try {
       for (const e of evs) for (const k of e.kinds) byKind[k] = (byKind[k] ?? 0) + 1;
       const avg = (k) => ms.length ? +(ms.reduce((s, x) => s + x[k], 0) / ms.length).toFixed(3) : 0;
       const p95 = (k) => { const v = ms.map((x) => x[k]).sort((a, b) => a - b); return v.length ? +v[Math.floor(v.length * 0.95)].toFixed(3) : 0; };
-      return { err, gameMin: +((c.now() - t0) / 60).toFixed(1), frames: P.frames, framesWith: P.framesWith, pairFrames: P.pairFrames, events: evs.length, eventsByKind: byKind, pairFramesByKind: P.kinds, guardMsAvg: avg(0), guardMsP95: p95(0), guardedAvg: avg(1), heldAvg: avg(2), trips: r.tripCount, longest: evs.sort((a, b) => b.frames - a.frames).slice(0, 12).map((e) => ({ ...e, kinds: [...e.kinds] })) };
+      return { err, gameMin: +((c.now() - t0) / 60).toFixed(1), frames: P.frames, framesWith: P.framesWith, pairFrames: P.pairFrames, platIn: P.platIn, maxLag: Math.round(P.maxLag), events: evs.length, eventsByKind: byKind, pairFramesByKind: P.kinds, guardMsAvg: avg(0), guardMsP95: p95(0), guardedAvg: avg(1), heldAvg: avg(2), trips: r.tripCount, longest: evs.sort((a, b) => b.frames - a.frames).slice(0, 12).map((e) => ({ ...e, kinds: [...e.kinds] })) };
     }, [speed, mins]);
     // the notes' classes: an event counts once in each class it was in
     const cls = { same: 0, opposite: 0, alongside: 0, crossing: 0, band: 0, standingBoth: 0, oppositeMoving: 0 };
@@ -214,9 +252,10 @@ try {
     await writeFile(join(OUT, `overlaps-${file}.json`), JSON.stringify(out, null, 1));
     check(!res.err && res.frames > 50, `${game} ${tag}: probed ${res.frames} frames over ${res.gameMin} game min${res.err ? ': ' + res.err : ''}`);
     const base = BASELINE[tag];
-    const line = `${game} ${tag}: ${res.framesWith} of ${res.frames} frames with any, ${res.events} events; one track same way ${cls.same}, opposite ${cls.opposite} (${cls.oppositeMoving} moving); other track alongside ${cls.alongside}; crossing ${cls.crossing} (on bands ${cls.band}, both standing ${cls.standingBoth}); guard ${res.guardMsAvg} ms avg, p95 ${res.guardMsP95}`;
+    const line = `${game} ${tag}: ${res.framesWith} of ${res.frames} frames with any, ${res.events} events; one track same way ${cls.same}, opposite ${cls.opposite} (${cls.oppositeMoving} moving); other track alongside ${cls.alongside}; crossing ${cls.crossing} (on bands ${cls.band}, both standing ${cls.standingBoth}); platIn ${res.platIn}, maxLag ${res.maxLag} s; guard ${res.guardMsAvg} ms avg, p95 ${res.guardMsP95}`;
     console.log(line);
     if (base) for (const k of ['same', 'opposite', 'alongside', 'crossing']) check(cls[k] <= base[k] * 1.25 + 5, `${tag} ${k}: ${cls[k]} events against ${base[k]} at the baseline`);
+    if (tag === 'follow-z12.6') check(res.platIn === 0, `${tag} standing in occupied platform: ${res.platIn} frames`);
     for (const [k, e] of res.longest.slice(0, SHOTS).entries()) {
       await page.evaluate(([t, ll, z]) => { const tw = window.tw, c = tw.clock; c.setRunning(false); c.set(t); tw.map.jumpTo({ center: ll, zoom: Math.max(z, 15.5) }); }, [e.t, e.ll, zoom]);
       await page.waitForTimeout(1500);
@@ -260,11 +299,11 @@ try {
       const free = (p) => { const [x, y] = xy(p); return { kind: 'free', x, y, level: 0 }; };
       const log = [];
       const route = async (a, b, single = false, fromFree = false) => { log.push((await c.edit({ op: 'route', from: fromFree ? free(a) : { kind: 'node', node: near(a) }, to: free(b), pis: [], tracks: single ? 1 : 2 }))?.ok); await pause(300); };
-      const station = async (p, name = '') => { const r = await c.edit({ op: 'addStation', at: { kind: 'node', node: near(p) }, platform: 200, name }); log.push(r?.ok || `${name}: ${JSON.stringify(r?.issues ?? r)}`); await pause(200); };
-      // t1965: 8 km of double track, a station a km, a local at every one and an express at the ends
+      const station = async (p, name = '', platform = 200) => { const r = await c.edit({ op: 'addStation', at: { kind: 'node', node: near(p) }, platform, name }); log.push(r?.ok || `${name}: ${JSON.stringify(r?.issues ?? r)}`); await pause(200); };
+      // t1965: 8 km of double track, a station a km (280 m platforms: 120 m longer than an 8-car train, T-5801), a local at every one and an express at the ends
       await route(F[0], F[1], false, true);
       for (let k = 2; k < F.length; k++) await route(F[k - 1], F[k]);
-      for (const p of F) await station(p);
+      for (const p of F) await station(p, '', 280);
       // t3202: 2 km of single track, a station at each end
       await route(SA, SB, true, true);
       await station(SA, 'A');

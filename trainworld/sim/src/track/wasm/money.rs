@@ -231,9 +231,9 @@ impl TrackApi {
         let mut out = vec![];
         let same = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits());
         let near = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1e-6));
-        let (cross, meta, guards) = (self.crossings_whole(), self.profile_meta_whole(), self.guard_conflicts_whole());
+        let (cross, meta, guards, plats) = (self.crossings_whole(), self.profile_meta_whole(), self.guard_conflicts_whole(), self.guard_platforms_whole());
         let (k, h) = (&mut self.kept, &self.w);
-        let pairs: [(&str, Vec<f64>, Vec<f64>, Vec<f64>); 9] = [
+        let pairs: [(&str, Vec<f64>, Vec<f64>, Vec<f64>); 10] = [
             ("upkeep", k.upkeep(h), whole.upkeep(h), self_whole_upkeep(h)),
             ("costs", k.costs(h).to_vec(), whole.costs(h).to_vec(), { let (t, b) = h.net.total_and_built_cost(); vec![t, b] }),
             ("fleet", k.fleet().iter().map(|&x| x as f64).collect(), whole.fleet().iter().map(|&x| x as f64).collect(), cars_needed(h).iter().map(|&x| x as f64).collect()),
@@ -242,6 +242,7 @@ impl TrackApi {
             ("station upgrade upkeep", k.upgrade_upkeep(), whole.upgrade_upkeep(), upgrade_upkeep_whole(h)),
             ("crossings", k.crossings(h), whole.crossings(h), cross),
             ("guard conflicts", k.conflicts(h), whole.conflicts(h), guards),
+            ("guard platforms", k.platforms(), whole.platforms(), plats),
             ("profile meta", k.meta().iter().map(|&x| x as f64).collect(), whole.meta().iter().map(|&x| x as f64).collect(), meta.iter().map(|&x| x as f64).collect()),
         ];
         let flags = self.kept.flags_differ(&whole);

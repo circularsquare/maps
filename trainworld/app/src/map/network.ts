@@ -409,6 +409,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     pathLen: mb.pathLen,
     conflicts: s.conflicts,
     singles: s.singles,
+    platforms: s.platforms,
     keep: s.rightHand === false ? -1 : 1,
     turnbacks: sb.turnbacks,
     ...(mb.oneWay.length ? { oneWay: new Float32Array(mb.oneWay) } : {}),

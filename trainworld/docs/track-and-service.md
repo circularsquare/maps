@@ -1211,6 +1211,7 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   platform on its one track; trains on the other track hold nothing there. Where another constructed track runs the
   same way beside a station, parting before it and meeting after (`overtake::passing_at`, T-3972), a stopping train
   holds its own platform track for dwell + 60 s and a train that does not stop takes the free track and holds none.
+  A train held for a platform it does not stop at (or a junction move at a station) waits with its front 20 m short of the platform's near end (`Run::platform_span`, T-5801).
 - turning at a station (T-3107, Anita 2026-11-10: a dead end and a through station are the same to
   the game; no player text mentions a dead end): a train ending its line there or reversing partway
   holds one place for max(turnaround + 60 s, 240 s), pooled over the places the station has
