@@ -117,7 +117,8 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
    `hide`), tell her in one line, no question. A `WARNING overlap` names another board tree that changed the same files: tell its agent.
    - **Not done stops it** (T-5839): `--task` is refused before anything changes while the worker's report ends
      `Fate: left: ...` (older reports: a line starting "Not done") or the task's notes have a "not done" heading. Land with
-     `--left T-x "<what is left>"`, or file the rest and add `--rest T-y` (the archive line names it). A `--task`'s
+     `--left T-x "<what is left>"`, or file the rest and add `--rest T-y` (the archive line names it).
+   - **The close check** (T-5851): each `--task` then gets `tools/close_check.py`, Neon (Opus when Neon fails) reading goal, newest report, notes and diff; "not done: <item>" refuses the same way, both reviewers failing refuses unless `--no-close-check "<why>"`, and the answer ends the archive line. A `--task`'s
      notes with a `## Deletes` block are the `--deletes` file without the flag.
    - **A not-done refusal is answered, never routed around** (her 12-08, after T-5841 and T-5845): do the rest or file each unfinished item as its own task for --rest; never `tasks.py close` a landed code task. Where the left step is one only you can run, run it and resume the worker to check it and report `Fate: done`.
    - The watch's `land together:` line names the finished, unread trees as one `--and` round: fill its placeholders.
@@ -147,7 +148,7 @@ checks (smoke, perf_bench, strings) current meanwhile; after a big batch of land
 - Lost games: `tools/ops/restore_game.py`.
 - Daily: `tools/ops/check_resources.py` (read-only, about 2 minutes); every flagged line (OVER, HIGH, SOON, MISSING, STALE)
   goes in that day's report to her with what docs/ops-checks.md says to do.
-- **Recurring checks** (code health review, settings matrix, rule-file prune, the 6-hourly close audit by Neon): the table in tools/recurring.py; the hourly watchdog files each as a task when due. `venv\Scripts\python.exe trainworld/tools/recurring.py` lists them.
+- **Recurring checks** (code health review, settings matrix, rule-file prune): the table in tools/recurring.py; the hourly watchdog files each as a task when due. `venv\Scripts\python.exe trainworld/tools/recurring.py` lists them.
 
 ## Traps
 

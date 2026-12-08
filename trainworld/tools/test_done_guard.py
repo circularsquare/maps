@@ -36,8 +36,9 @@ class DoneGuard(unittest.TestCase):
         reports.Box(str(self.tw)).write({"id": f"r-{self.n}", "at": f"2026-12-08T10:00:0{self.n}Z", "name": name, "task": "T-7",
                                          "kind": kind, "text": text})
 
-    def done(self, rest=None, dry_run=False, tree=None):
-        a = argparse.Namespace(id="T-7", outcome="did it", notes=None, rest=rest, dry_run=dry_run, tree=tree)
+    def done(self, rest=None, dry_run=False, tree=None, close_check=None):
+        a = argparse.Namespace(id="T-7", outcome="did it", notes=None, rest=rest, dry_run=dry_run, tree=tree,
+                               close_check=close_check)
         buf = io.StringIO()
         with redirect_stdout(buf):
             code = tasks.finish(self.r, a, "done")
@@ -88,6 +89,10 @@ class DoneGuard(unittest.TestCase):
         code, out = self.done(rest="T-8")
         self.assertEqual(code, 0, out)
         self.assertIn("did it. Rest: T-8.", (self.tw / "ARCHIVE.md").read_text(encoding="utf-8"))
+
+    def test_close_check_sentence_ends_the_archive_line(self):
+        self.assertEqual(self.done(close_check="Close check (Neon): done")[0], 0)
+        self.assertIn("): did it. Close check (Neon): done.\n", (self.tw / "ARCHIVE.md").read_text(encoding="utf-8"))
 
     def test_rest_naming_a_closed_task_refused(self):
         self.report("Fate: left: y")

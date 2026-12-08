@@ -1,6 +1,7 @@
 """Task bookkeeping by command (T-3451 rec 3). Resolves the main tree's trainworld/ from anywhere (worktrees included):
   venv\Scripts\python.exe trainworld/tools/tasks.py start <ids...> --agent <name> [--model m] [--tree t] [--what "..."]
   venv\Scripts\python.exe trainworld/tools/tasks.py done <id> --outcome "..." [--notes notes/T-x.md] [--rest T-y,T-z] [--tree <dir>] [--dry-run]
+       [--close-check "<sentence>"]
   venv\Scripts\python.exe trainworld/tools/tasks.py close <id> --reason "..." [--notes notes/T-x.md] [--declined]
   venv\Scripts\python.exe trainworld/tools/tasks.py left <id> --context "..." [--title "..."] [--goal "..."] [--dry-run]
   venv\Scripts\python.exe trainworld/tools/tasks.py add <id> --line <slug> --title "..." --context "..." [--priority P3] [--goal "..."] [--need "..."] [--after "T-1 and T-2"] [--other "..."] [--section "..."] [--dry-run]
@@ -880,20 +881,28 @@ def bare(line):
     return re.sub(r"[*`]", "", line).lstrip("#->  \t").strip().lower()
 
 
-def open_work(r, tid, notes=None, tree=None):
-    """Why task tid is not done, one reason per finding with its file and line; [] when nothing says so. Reads the newest
-    worker report for the task (its Fate line; an older report without one: a line starting "Not done") and the headings
-    of notes/T-<id>.md and the --notes file (in the main tree, and in tree's trainworld/ when given)."""
+def newest_report(r, tid):
+    """(record, its path under r.root) of the newest worker report for task tid, or (None, None); a "Code written"
+    progress report doesn't count."""
     sys.path.insert(0, HERE)
     import reports
     box = reports.Box(r.root)
     recs = [x for x in box.all() if x.get("task") == tid and x.get("kind") in ("claude", "gemini")
             and not str(x.get("text", "")).lstrip().startswith("Code written")]
-    out = []
-    if recs:
-        rec = recs[-1]
-        where = os.path.join("notes", "agent-reports", "" if os.path.exists(os.path.join(box.dir, rec["id"] + ".json")) else "read",
+    if not recs:
+        return None, None
+    rec = recs[-1]
+    return rec, os.path.join("notes", "agent-reports", "" if os.path.exists(os.path.join(box.dir, rec["id"] + ".json")) else "read",
                              rec["id"] + ".json")
+
+
+def open_work(r, tid, notes=None, tree=None):
+    """Why task tid is not done, one reason per finding with its file and line; [] when nothing says so. Reads the newest
+    worker report for the task (its Fate line; an older report without one: a line starting "Not done") and the headings
+    of notes/T-<id>.md and the --notes file (in the main tree, and in tree's trainworld/ when given)."""
+    rec, where = newest_report(r, tid)
+    out = []
+    if rec:
         ls = [(n, bare(l)) for n, l in enumerate(str(rec.get("text", "")).split("\n"), 1)]
         fates = [(n, l) for n, l in ls if l.startswith("fate:")]
         if fates:
@@ -964,6 +973,8 @@ def finish(r, a, how):
         entry += f" {a.notes}."
     if getattr(a, "rest", None):
         entry += f" Rest: {', '.join(t.strip() for t in a.rest.split(',') if t.strip())}."
+    if getattr(a, "close_check", None):
+        entry += " " + a.close_check.strip().rstrip(".") + "."
     # archive first: a failure between the two writes leaves the task in both files, never in neither
     atext, aeol = read(r.archive)
     k = atext.find(ARCHIVE_ANCHOR)
@@ -1313,6 +1324,7 @@ def main():
     d.add_argument("--rest", help="open task ids that hold what is left, comma-separated: passes the not-done guard")
     d.add_argument("--tree", help="a worktree's folder whose trainworld/ notes the guard also reads (finish's check before landing)")
     d.add_argument("--dry-run", action="store_true", help="run the not-done guard and the --rest check only; change nothing")
+    d.add_argument("--close-check", help="close_check.py's sentence, ending the archive line (agent-tree.mjs finish)")
     c = sub.add_parser("close")
     c.add_argument("id")
     c.add_argument("--reason", required=True)

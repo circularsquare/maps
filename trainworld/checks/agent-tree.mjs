@@ -3,11 +3,13 @@
 //   node trainworld/checks/agent-tree.mjs list [--json]
 //   node trainworld/checks/agent-tree.mjs finish <name> "<one sentence>" (--task T-1,T-2 --outcome "..." [--notes notes/T-1.md] [--rest T-9]
 //        | --left T-3 "<context>" [--left-title "<title>"] [--left-goal "<goal>"] (repeatable) | --no-task)
-//        [--coauthor "Name <email>"] [--keep-tree] [--skip-checks] [--dry-run] [--log <file>]
+//        [--coauthor "Name <email>"] [--keep-tree] [--skip-checks] [--dry-run] [--log <file>] [--no-close-check "<why>"]
 //        [--change fix|feature|delete|refactor|docs|tooling] [--deletes <file with ## Deletes>]
 //        gates.mjs's gates (a --task's notes/T-<id>.md with a ## Deletes block is the --deletes file when none is given);
 //        each --task first passes tasks.py done --dry-run (T-5839: refused while its report or notes say not done, unless
-//        --rest names the open tasks holding the rest); each landing adds a row to notes/landings.jsonl (labelled by --change) with today's gross totals
+//        --rest names the open tasks holding the rest), then tools/close_check.py (T-5851: Neon, or Claude Opus when Neon
+//        fails, reads goal, report, notes and diff; "not done" refuses unless --rest; both failing refuses unless
+//        --no-close-check; its answer ends the archive line); each landing adds a row to notes/landings.jsonl (labelled by --change) with today's gross totals
 //        [--and <name2> "<one sentence>" <its own task options> ...]   a round: one WASM rebuild at the end
 //   node trainworld/checks/agent-tree.mjs land <name> "<one sentence>" [--dry-run] [--skip-checks]   land only (no changelog, tasks, removal)
 //   node trainworld/checks/agent-tree.mjs rebase <name> [--dry-run]   rebase onto master (commits dirty work as WIP, auto-settles safe conflicts; does not touch master)
@@ -1311,6 +1313,16 @@ function doneArgs(s, t, tree) {
   if (s.notes) a.push('--notes', s.notes);
   if (s.rest) a.push('--rest', s.rest);
   if (tree) a.push('--tree', tree, '--dry-run');
+  else if (s.closeCheck[t]) a.push('--close-check', s.closeCheck[t]);
+  return a;
+}
+
+// T-5851: an outside reviewer's done / not done for one --task, before landing; the archive line carries its sentence.
+function closeCheckArgs(s, t, tree) {
+  const a = [path.join(maps, 'trainworld', 'tools', 'close_check.py'), t, '--tree', tree];
+  if (s.notes) a.push('--notes', s.notes);
+  if (s.rest) a.push('--rest', s.rest);
+  if (s['no-close-check']) a.push('--skip', s['no-close-check']);
   return a;
 }
 
@@ -1318,7 +1330,7 @@ function doneArgs(s, t, tree) {
 function parseFinish(args) {
   const [name, ...rest] = args;
   const gate = {};   // GATE_FLAGS' options
-  const o = { name, keep: false, dry: false, coauthor: [], left: [], words: [], gate };
+  const o = { name, keep: false, dry: false, coauthor: [], left: [], words: [], gate, closeCheck: {} };
   const bad = (m) => { console.error(m); process.exit(2); };
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
@@ -1341,7 +1353,7 @@ function parseFinish(args) {
       if (i + 1 >= rest.length || !o.left.length) bad(`${a} needs a value and follows the --left it belongs to`);
       o.left[o.left.length - 1][a.slice(7)] = rest[++i];
     }
-    else if (['--task', '--outcome', '--notes', '--rest', '--log'].includes(a)) {
+    else if (['--task', '--outcome', '--notes', '--rest', '--log', '--no-close-check'].includes(a)) {
       if (i + 1 >= rest.length) bad(`${a} needs a value`);
       o[a.slice(2)] = rest[++i];
     } else if (GATE_FLAGS[a]) {
@@ -1358,7 +1370,7 @@ function parseFinish(args) {
   const who = `finish ${name}:`;
   if (!o.message) bad(`${who} needs a commit sentence`);
   if (o.tasks.length && !o.outcome) bad(`${who} --task needs --outcome "..."`);
-  if (o.rest && !o.tasks.length) bad(`${who} --rest goes with --task`);
+  for (const f of ['rest', 'no-close-check']) if (o[f] && !o.tasks.length) bad(`${who} --${f} goes with --task`);
   if (o.noTask && (o.tasks.length || o.left.length)) bad(`${who} --no-task is for a landing with no task: drop it, or drop --task and --left`);
   if (!o.tasks.length && !o.left.length && !o.noTask) {
     bad(`${who} needs the task's fate: --task T-1 --outcome "..." when it is done, --left T-1 "<what is done, what is left>" when the task stays open (its Context is rewritten), or --no-task for tooling with no task`);
@@ -1375,6 +1387,10 @@ function parseFinish(args) {
     if (isArchived(t)) continue;
     const r = spawnSync(pythonExe(), doneArgs(o, t, dir), { cwd: maps, encoding: 'utf8', windowsHide: true });   // not-done guard, --rest
     if (r.status !== 0) bad(`${who} --task ${t} refused: ${`${r.stdout ?? ''}${r.stderr ?? ''}`.trim()}`);
+    const c = spawnSync(pythonExe(), closeCheckArgs(o, t, dir), { cwd: maps, encoding: 'utf8', windowsHide: true });
+    if (c.status !== 0) bad(`${who} --task ${t} refused: ${`${c.stdout ?? ''}${c.stderr ?? ''}`.trim()}`);
+    o.closeCheck[t] = c.stdout.trim().split('\n').pop();
+    console.log(`${t}: ${o.closeCheck[t]}`);
   }
   return o;
 }
@@ -1535,7 +1551,7 @@ function finishRound(specs) {
     if (!st.landed) continue;
     if (!st.removed && !s.keep) todo.push(`node trainworld/checks/agent-tree.mjs remove ${s.name}`);
     for (const l of s.left.filter((l) => !st.leftDone.includes(l.id))) todo.push(`venv\\Scripts\\python.exe trainworld/tools/tasks.py left ${l.id} --context "..."`);
-    for (const t of s.tasks.filter((t) => !st.doneTasks.includes(t))) todo.push(`venv\\Scripts\\python.exe trainworld/tools/tasks.py done ${t} --outcome "..."`);
+    for (const t of s.tasks.filter((t) => !st.doneTasks.includes(t))) todo.push(`venv\\Scripts\\python.exe trainworld/tools/tasks.py done ${t} --outcome "..." --close-check "${s.closeCheck[t]}"`);
   }
   if (todo.length) console.error(`still to do by hand:\n  ${todo.join('\n  ')}`);
   if (!dry) console.error(`log: ${LOG}`);
