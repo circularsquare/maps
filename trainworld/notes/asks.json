@@ -19,5 +19,12 @@
     "text": "With no slide, the most common refused click would be a platform crossing the joint where a blueprint extension meets built track. Should platforms be allowed to cross that joint (a rule change: the station would be part built, part blueprint), or is a refusal fine there? I'd allow it, since T-5773 already lets platforms cross other joinable joints.",
     "since": "2026-12-08",
     "by": "maps-88"
+  },
+  {
+    "id": "a-2026-12-08-3",
+    "title": "Stop reorder: keep crossovers and detour check?",
+    "text": "Since last night's router change (T-5661), changing a line's stop order into one that turns back lays the turnback crossovers it needs right away, and runs the detour-offer check too. That makes 'stops order changed' on NYC about 1.1 s instead of 0.66 s. Options: keep both (correct routes and offers, the slower wait); skip the detour check on reorders (saves about 11 ms of the sim's ~120 ms); or don't lay turnbacks on a reorder (faster, but routes change and the line may stop until you add crossovers). I'd keep both: the wait is under the 'shows up' budget and both steps stop a line from silently running a worse route.",
+    "since": "2026-12-08",
+    "by": "maps-88"
   }
 ]

@@ -215,6 +215,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5783 [P2] {L:checks} Launch and add stop tripping on filing slips
   - Context: 12-07 23:46: tasks.py add --section 'Interface' refused (Someday repeats the top headings as subheadings), and three launches of the then-unfiled T-5782 each counted as a run, so the first real run hit the retry limit and a RECONSIDER line. Fix: --section matches top-level headings first; launch refuses an unfiled task before counting it.
   - Goal: A filing slip costs no retry count.
+- T-5791 [P2] {L:checks} Real-save invariant test finds its Tallinn save
+  - Context: t5531_real_saves_hold_invariants defaults its Tallinn path above the repo, so it doesn't resolve unless T5531_TALLINN is set (the T-5667 figure diff helper set it to artifacts/trainworld/tallinn-repro-day77.save). Point the default at that file, and fail rather than skip when a named save is missing.
+  - Goal: The real-save check always covers both NYC and Tallinn.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -628,10 +631,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5543 [P2] {L:track-rework} {after:T-5670} Allow reversing right past a switch on two-way track
   - Context: Anita 12-06: reversing right past a branch/crossover on two-way mainline makes sense (instead of driving all the way to the next dead-end spur). Queued after T-5472 so it lands once in the unified router.
   - Goal: Update R27 and route_cycle so a train can reverse immediately past a junction on two-way track.
-- T-5665 [P1] {L:track-rework} Built and asymmetric read the stored return
-  - Context: The 14 callers of exact_asymmetric and the built test read the stored runs; sync_back_vias goes. About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-6b
-  - Goal: Built and asymmetric read from the store, about -50 lines
-- T-5668 [P1] {L:track-rework} Runs once is read from the stored return
+- T-5665 [P1] {L:track-rework} Asymmetric reads the stored runs
+  - Context: Plan: notes/T-5665-plan.md (about 45 min, after T-5668; routes don't move). Which stations each run stops at is stored once, in line_runs (R18): exact_asymmetric reads only the runs (one helper runs::asymmetric), three readers switch to run 1's nodes, sync_back_vias goes. Built moves to T-5669.
+  - Goal: Asymmetric is read from the stored runs, about -25 lines
+- T-5668 [P1] {L:track-rework} Runs once is read from the stored return (taking, 2026-12-08, agent t5668)
   - Context: A line runs once if set one-way or a loop whose stored run 1 is empty (rule E10, row E9 lands here too). Plus the one-time crossover mend for old balloons behind a new save level (notes/T-5658-design.md). About 70 minutes.
   - Goal: Runs once read from the store
 - T-5669 [P1] {L:track-rework} {after:T-5668} The return is read only from the store
@@ -691,9 +694,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
-- T-5790 [P1] {L:track-rework} Stop reorder is as fast as before the router change (taking, 2026-12-08, agent t5790)
-  - Context: NYC edit_bench (artifacts/trainworld/review/stop-edit-bench-2026-12-08.md): stop reorder built 188 -> 312 ms and stops order changed 658 -> 1148 ms since T-5661 (open lines through the full-loop router; T-5772, T-5788, T-5662 also landed since). Other stop edits are not slower. Find which step pays it (one profile, not a sweep) and remove the repeat.
-  - Goal: Reordering stops waits no longer than on 12-07 (about 190 ms built).
+- T-5790 [P1] {L:track-rework} Decide what a stop reorder runs after the router change
+  - Context: Profiled on NYC (report r-402fdf68): no repeated search worth removing (1-3%). Stop reorder may be back near 188 ms since T-5667 (edit_bench at HEAD pending). Stops order changed ~120 ms native: turnback crossovers laid (~55 ms) plus the detour-offer check (11 ms), both added by T-5661. Waits on her call (a-2026-12-08-3).
+  - Goal: Reorder waits match what she decides is worth paying for.
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
@@ -701,7 +704,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split into stages T-5681..T-5687 (a design round, then six landings, one run each). Closes when T-5687 lands. Also covers T-5498's leftover (branch stop onto an exact line lands on the wrong leg). Plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md.
   - Goal: Delete the old router; fix T-5498's insert order; marker refresh on NYC no more than 10% slower.
   - Other: notes/T-5472-s3b.md
-- T-5545 [P1] {L:track-simplify} Pinned first stop stored opposite the train's side
+- T-5545 [P1] {L:track-simplify} Pinned first stop stored opposite the train's side (taking, 2026-12-08, agent t5545)
   - Context: Found by the T-5490 run 3 diagnosis (notes/T-5490-run3-diagnosis.md, bug E): with I2 on, 8 tests, mostly exact lines, store a run's pinned first stop on the opposite side from where the train stands (R22). Her 12-06: T-5490 Stage B switches those 8 tests off, each naming T-5545; fix after T-5472 rewrites that router code.
   - Goal: The first stop is stored on the side the train stands; the 8 tests pass with invariants on.
 - T-5599 [P2] {L:track-simplify} Move home-made track test setups onto the scene library
