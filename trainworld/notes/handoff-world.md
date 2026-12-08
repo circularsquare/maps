@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 1e770f9d-7c1f-44f0-8315-b2de7ff5e605, name maps-a4, account 1, since 2026-12-07 21:26
-Updated: 2026-12-08 11:40
+Updated: 2026-12-08 12:02
 
 The world-data orchestrator's file (her 12-07 21:16: "ok yeah we can split off world data into its own orchestrator"). What it owns and how it works beside the trainworld orchestrator: docs/orchestrator.md "World-data orchestrator". Start: `/takeover trainworld world`. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status` (world run, queue, core claims), `tools/rebuildq.py`, notes/T-5725.md.
 
@@ -24,6 +24,7 @@ Checked 22:41: state.pkl written 22:01 and checked (artifacts/trainworld/review/
 **11:31:** Russia retry: 18 rows built, no parks (mos, yek, sar built: the T-5657 fix holds); ETA likely 16:00-18:00. Angeles diagnosed (artifacts/trainworld/review/angeles-park-2026-12-08.md): no fault, pop_vs_fua 1.502 vs 1.5 (whole Pampanga units round a small 2015 FUA; pop_vs_ghsl, pop_vs_plan 0.92). Queued 11:40 right after Russia: t4686-ang-relax (set_ang_relax.py), t4686-ang-gate (no rebuild), t4686-ang-join (PH join, ~75 min); then t5609-iq, t4656-ma. L1 not landed yet.
 
 ## Her words
+- 12-08 ~11:58: "ok if 60 cities already pass this check maybe we can loosent he check in general bit" -> T-5810 (P2): 134 rows carry the same pop_vs_fua relax (DECISIONS 2026-10-19 "whole units only widen the playable area"); 63 gated rows over 1.5, 20 over 2, up to 38: raising the limit doesn't fit, dropping the upper limit for whole-unit rows does (lower limit 0.7 stays: a pack missing its city). Do after Russia (its run writes world_plan.json; the relax cleanup needs the plan lock): pack_gate.py change + a plan-lock queue job deleting the 134 relaxes, worker on <=2 cores.
 - 12-08 ~11:18: "i guess publishable snapshot does come frist." -> after Russia: t5609-iq (Iraq + Australia) and t4656-ma (Casablanca) run (holds lifted 11:20), TH and VN now wait for t4656-ma (after), Angeles looked at meanwhile (no cores); then the Japan fit, then the Japan rebuild (41 rows, Izu/Bonins + fit). NZ and KG stay held, last.
 - 12-08 ~11:12: "ya lets do border rule stuff first" + player priority (Japan ~70% of players; then Europe, China, Indonesia, Philippines, Korea, USA; outside East/SE Asia, US, Europe few players) -> docs/orchestrator.md World-data "Player priority". Plan after Russia: Japan fit; then the Japan rebuild (41 rows, Izu/Bonins + the fitted far_km in one go; test one hand-pack city first); Europe measuring NL, IT, FR; publish blockers IQ+AU and MA when cores allow; NZ and KG last.
 - 12-08 ~11:05: "i thought we were doing japan fit before ready queue?" -> order after Russia: Japan fit (needs maps-c8's L1 landed; --far-km bisect, at most 3 dry solves of ~30 min on 4 threads), then T-5795's check (2 cores), then the queue. NZ, IQ+AU, MA, KG held for it 11:10; lift them when the fit ends (or NZ alone if L1 is not in when Russia ends). Publishable (0 carried) needs Russia + IQ+AU + MA + a look at Angeles (parked, pop_vs_fua 1.50).
