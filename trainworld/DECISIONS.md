@@ -19,6 +19,8 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-08 (T-5796): A crossover stretched sideways by a later station spread keeps the speed it was laid with; the lie: a slightly sharper crossover runs at its old speed. Re-capping speed from the new gap would change how fast trains go, which is her call.
+- 2026-12-08 (T-5671): A two-way line loaded without a stored return gets the writer's return on load, its run 0 kept as saved: a line can't run both ways without one, so this completes missing data. Was: T-5420's load repair left such lines as saved.
 - 2026-12-08 (Anita, T-5790): A stop reorder into an order that turns back lays the turnback crossovers it needs and runs the detour-offer check, accepting "stops order changed" at about 1.1 s on NYC (0.66 s before T-5661). Ruled out: skipping either to save time.
 - 2026-12-08 (T-5545): When an open line's two copies of its end stop (or a balloon's first and closing stops) are pinned to different platforms, the arriving copy wins and both records take it: a train stands at one platform, and the router already ran it so. Was: a split-side exception kept both.
 - 2026-12-07 (Anita, T-5749): Dragging a curve's corner never makes the curve slower than it was before the drag; a drag may still widen it on its own, up to 160 km/h, even when the Build tab is slower (her "yeah can let it widen"). No click threshold on drag points: a press that moves nothing is a no-op in the sim instead. Was: a moved corner was laid for the Build tab's speed, so a few pixels' nudge took a 126 km/h curve to 75.

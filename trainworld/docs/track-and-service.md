@@ -1764,9 +1764,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   the stops at or before the point it rejoins again in reverse (the end stop not repeated), closing
   at the first stop, set one way. So the loop runs one way and the stem both ways. From an open line
   either end may be turned (the line is reversed for its first end); a balloon's first stop's end can
-  be turned later the same way, its stops from the first after the rejoin. Offered only when a rough
-  round trip (track time, dwells and turnarounds) is no slower than the line's now, with no more
-  reversals; the search is one Dijkstra per end, cut off at that budget. At an open line's terminus,
+  be turned later the same way, its stops from the first after the rejoin. Offered only when the
+  turned line, routed on existing track by the same router and writer as the click, costs no more
+  than the line now and has no more partway reversals; finding the loop is one search per end, cut
+  off at that budget. On a balloon, the open marker sits at its rejoin stop, read from the stored lap. At an open line's terminus,
   reversing in-place on a turnback crossover pays no mid-run reversal penalty (`Arrived::Terminus`),
   so a faster crossover always beats detouring around a far end loop (players who want a slower end
   loop can add a waypoint or exact stop).
