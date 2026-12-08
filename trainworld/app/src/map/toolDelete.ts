@@ -35,8 +35,9 @@ function stationMiddle(n: NonNullable<Tools["pickNet"]>, i: number): [number, nu
 /** What a click with the delete tool would remove: a station, a flyover, else a stretch of
  * track, else a bus line (train lines are removed from the Lines tab). In one-track mode (`oneTrack`,
  * toggled by Ctrl or the toolbar button), the drawn track under the pointer comes first, and a flyover, bus or
- * building is never picked; a station only off its tracks (its node, its platform). */
-export function deletePick(tk: Tools, px: number, py: number, oneTrack = false): (Removable & { lx: number; ly: number }) | null {
+ * building is never picked; a station only off its tracks (its node, its platform). A click again where the last took
+ * track and left it takes the next track under the pointer (`trackAt`, T-5823); `click`: this is the click. */
+export function deletePick(tk: Tools, px: number, py: number, oneTrack = false, click = false): (Removable & { lx: number; ly: number }) | null {
   const w = clickWorld();
   const n = tk.pickNet;
   if (!w || !n) return null;
@@ -51,7 +52,7 @@ export function deletePick(tk: Tools, px: number, py: number, oneTrack = false):
   // T-5206: hit-test the drawn track strokes (`n.track.seg`, blueprint-first) like `trackHover`,
   // so outer/shifted tracks off the unshifted centerline are pickable too.
   const drawnTrack = (): number => {
-    const edge = trackAt(tk.overlay, px, py);
+    const edge = trackAt(tk.overlay, px, py, () => true, click);
     const ed = edge >= 0 ? edgeOf(w, edge) : undefined;
     return ed && !edgeOff(ed) ? edge : -1;
   };
@@ -521,7 +522,7 @@ export function deleteClick(tk: Tools, e: MapMouseEvent): Promise<unknown> | und
   const ctrl = !!(e.originalEvent.ctrlKey || e.originalEvent.metaKey);
   const shift = !!e.originalEvent.shiftKey;
   const oneTrack = asksOneTrack(deleteMode.peek(), ctrl);
-  const h = deletePick(tk, e.point.x, e.point.y, oneTrack);
+  const h = deletePick(tk, e.point.x, e.point.y, oneTrack, true);
   if (!h) return;
   const rm = removalAt(tk, h, oneTrack, shift);
   const cw = clickWorld(), first = rm.kind === "track" ? rm.edge : rm.kind === "pieces" ? rm.edges[0] : undefined;

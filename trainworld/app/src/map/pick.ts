@@ -1,6 +1,7 @@
 // What is under the pointer. The network is on our own canvas, so MapLibre's queryRenderedFeatures
 // cannot see it; this projects the network with the overlay's camera. Within each layer the
-// last drawn object containing the pointer wins, matching the visible stacking.
+// last drawn object containing the pointer wins, matching the visible stacking, else the nearest within the slop
+// (track, thinner than the slop, the nearest; a click again steps through what is there, `trackTake`).
 // Trains beat stations (a train is drawn over the station it stands at; Anita, T-085) beat
 // lines beat junctions beat track (SPEC 8), blueprint track and its lines above built track and
 // its lines (T-695). Clicking the line already
@@ -131,14 +132,13 @@ const BAND_UNIT = BAND_RANGE / 32767, BAND_M_UNIT = BAND_M_RANGE / 32767;
 /** the largest band shift of a band array, line widths, and the largest metres, worked out once per array */
 const widestShift = new WeakMap<Int16Array, [number, number]>();
 
-/** Topmost segment of a stroke set within the slop: [index, squared px distance]. `band` and
+/** The segment of a stroke set under the pointer, topmost first, else the nearest within the slop: [index, squared px
+ * distance, whether it is drawn under the pointer]. `band` and
  * `slot`: line segments shifted sideways as the renderer draws lines sharing track side by side
- * (`Strokes.band`, `slot` CSS px a shift of one line width; T-1799): then the band under the pointer
- * wins, else the nearest within the slop. Also used by the track tooltip (trackHover.ts, T-157) to
+ * (`Strokes.band`, `slot` CSS px a shift of one line width; T-1799). Also used by the track tooltip (trackHover.ts, T-157) to
  * find the segment `pick` hit. `wide` and `widePx`: per segment, the drawn width as a multiple of
  * `widePx` (line widths by riders, T-227); a segment drawn wider than the slop is hit anywhere across it. The network's
- * track, once double track's two tracks are drawn apart (`laneRailPx`), takes the segment whose drawn track is nearest
- * the pointer instead (T-5460). */
+ * track, once double track's two tracks are drawn apart (`laneRailPx`), is near by its nearer drawn track (T-5460). */
 export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number, py: number, best: number, band?: Int16Array | null, slot = 0, accept?: (index: number) => boolean, wide?: Float32Array | null, widePx = 0, only?: Int32Array): [number, number, boolean?] {
   // T-180: a segment whose box, grown by the slop and its sideways shift (and a pixel to spare),
   // misses the pointer cannot be within the slop, so it is skipped before the exact sum: first in
@@ -151,7 +151,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
   if (!at && ov.globe) return [-1, best];
   const lx = at ? at[0] : 0, ly = at ? at[1] : 0, perPx = at ? at[2] : 0;
   const S = BAND_STRIDE, bands = band && slot > 0 && band.length >= count * S ? band : null;
-  // T-5460: the network's track with double track drawn apart: the nearest drawn track within the slop, not the topmost
+  // T-5460: the network's track with double track drawn apart: near by its nearer drawn track
   const T = ov.renderer.net?.track, rails = !bands && T?.seg === seg ? ov.renderer.laneRailPx : 0, lane = rails ? T!.lane : undefined;
   // CSS px a band's metre to its ribbon's middle is drawn (T-2132)
   const mPx = bands ? ov.renderer.bandMPx : 0, linePx = ov.renderer.bandPx;
@@ -213,24 +213,21 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
       dx = x1 - x0, dy = y1 - y0;
     }
     const d = segD2(px, py, x0, y0, x1, y1);
-    if (!bands) {
-      if (!(d < Math.max(best, half * half))) continue;
-      if (!rails) return [i, d];
-      // T-5460: parted double track is still hit anywhere across its pair, but ranks by its nearer drawn track, so a
-      // crossover drawn between the two is picked where it is the nearer
-      const l0 = lane ? lane[i * 2] / 255 : 1, l1 = lane ? lane[i * 2 + 1] / 255 : 1;
-      let r = d;
-      if (l0 > 0 || l1 > 0) {
-        const nx = dy / (Math.hypot(dx, dy) || 1), ny = -dx / (Math.hypot(dx, dy) || 1), a = rails * l0, b = rails * l1;
-        r = Math.min(segD2(px, py, x0 + nx * a, y0 + ny * a, x1 + nx * b, y1 + ny * b), segD2(px, py, x0 - nx * a, y0 - ny * a, x1 - nx * b, y1 - ny * b));
-      }
-      if (r < bestD) (bestI = i), (bestD = r);
-      continue;
+    if (!(d < Math.max(best, half * half))) continue;
+    // T-5460: parted double track is still hit anywhere across its pair, but ranks by its nearer drawn track, so a
+    // crossover drawn between the two is picked where it is the nearer
+    let near2 = d;
+    const l0 = rails && lane ? lane[i * 2] / 255 : 1, l1 = rails && lane ? lane[i * 2 + 1] / 255 : 1;
+    if (rails && (l0 > 0 || l1 > 0)) {
+      const nx = dy / (Math.hypot(dx, dy) || 1), ny = -dx / (Math.hypot(dx, dy) || 1), a = rails * l0, b = rails * l1;
+      near2 = Math.min(segD2(px, py, x0 + nx * a, y0 + ny * a, x1 + nx * b, y1 + ny * b), segD2(px, py, x0 - nx * a, y0 - ny * a, x1 - nx * b, y1 - ny * b));
     }
-    // the band under the pointer, topmost first; else the nearest (the third value: under it)
-    const bw = 0.5 * widePx * (wide ? wide[i] : 1) * (1 - Math.min(1, slot / Math.max(widePx, 1e-9)) * (bands[i * S + 2] + bands[i * S + 3]) / 65534);
-    if (d <= bw * bw) return [i, d, true];
-    if (d < Math.max(best, half * half) && d < bestD) (bestI = i), (bestD = d);
+    // the stroke drawn under the pointer, topmost first; else the nearest (the third value: under it). Bare track's
+    // drawn width is not known here, so it goes by its centre line: raised track clicked on is not lost to a tunnel
+    // drawn after it a few px off (T-5823)
+    const bw = 0.5 * widePx * (wide ? wide[i] : 1) * (bands ? 1 - Math.min(1, slot / Math.max(widePx, 1e-9)) * (bands[i * S + 2] + bands[i * S + 3]) / 65534 : 1);
+    if (near2 <= bw * bw) return [i, near2, true];
+    if (near2 < bestD) (bestI = i), (bestD = near2);
   }
   return bestI >= 0 ? [bestI, bestD] : [-1, best];
 }
@@ -308,19 +305,59 @@ function blueprintOf(s: { flags: Float32Array; count: number }): Int32Array {
   return had;
 }
 
-/** The piece of track under a screen point, blueprint first as it is drawn on top, or -1 (T-2951). */
-export function trackAt(ov: Overlay, px: number, py: number): number {
-  const n = ov.renderer.net;
-  if (!n || !ov.camMatrix) return -1;
+/** The track pieces within the slop of a screen point, in the order a click takes them: the move plan's, then
+ * blueprint, then built (as they are drawn over each other), each `topSeg`'s order; at most `max`. `over`: how many lead
+ * the list from the move plan and blueprint, drawn over built track and its lines. */
+function tracksNear(ov: Overlay, px: number, py: number, max: number): { edges: number[]; over: number } {
+  const n = ov.renderer.net, edges: number[] = [];
+  if (!n || !ov.camMatrix) return { edges, over: 0 };
   const reach = Math.max(SLOP_PX, ov.renderer.laneReachPx), slop = reach * reach + 1;
+  const take = (s: { seg: Float32Array; count: number; edge: Uint32Array | Int32Array | Float32Array | number[] }, only?: Int32Array) => {
+    while (edges.length < max) {
+      const [i] = topSeg(ov, s.seg, s.count, px, py, slop, undefined, 0, (j) => !edges.includes(s.edge[j]), null, 0, only);
+      if (i < 0) return;
+      edges.push(s.edge[i]);
+    }
+  };
   const mp = !hidden.blueprints ? ov.renderer.movePlanSrc : null;
-  if (mp) {
-    const [mi] = topSeg(ov, mp.seg, mp.count, px, py, slop);
-    if (mi >= 0) return mp.edge[mi];
-  }
-  let [ti] = ov.renderer.hasBlueprint ? topSeg(ov, n.track.seg, n.track.count, px, py, slop, undefined, 0, undefined, null, 0, blueprintOf(n.track)) : [-1];
-  if (ti < 0) [ti] = topSeg(ov, n.track.seg, n.track.count, px, py, slop);
-  return ti >= 0 ? n.track.edge[ti] : -1;
+  if (mp) take(mp);
+  if (ov.renderer.hasBlueprint) take(n.track, blueprintOf(n.track));
+  const over = edges.length;
+  take(n.track);
+  return { edges, over };
+}
+
+/** The place (local) of the last click that took track, and the piece it took (T-5823). */
+let lastTrack: { x: number; y: number; edge: number } | null = null;
+
+/** The piece of track a click at a screen point takes, or -1, and whether it is drawn over built track (`over`).
+ * T-5823 (her 12-08 call): a click again within CYCLE_PX of the last that took track, where that piece is `finished`
+ * (the tool has nothing more to do with it there: picked and not narrowing, or a delete that left it), takes the
+ * next piece of `tracksNear` after it, round to the first, so pieces drawn on top of each other are all reachable;
+ * where it is not finished, that piece again. Without `finished`, the first. `click`: this is the click, noted for the
+ * next. `stepped`: not the first. */
+function trackTake(ov: Overlay, px: number, py: number, finished?: (edge: number) => boolean, click = false): { edge: number; over: boolean; stepped: boolean } {
+  const back = finished && lastTrack ? ov.toScreen(lastTrack.x, lastTrack.y) : null;
+  const again = !!back && Math.hypot(px - back[0], py - back[1]) <= CYCLE_PX;
+  const { edges, over } = tracksNear(ov, px, py, again ? Infinity : 1);
+  const k = again ? edges.indexOf(lastTrack!.edge) : -1;
+  // the piece again while the tool still has something to do with it (a whole pick narrowing); past the last, the
+  // first again (for `pick`, the lines under the pointer first, T-1907)
+  const at = k < 0 ? 0 : !finished!(edges[k]) ? k : k + 1 < edges.length ? k + 1 : 0;
+  const edge = edges.length ? edges[at] : -1;
+  if (click) noteTrackClick(ov, px, py, edge);
+  return { edge, over: at < over, stepped: at > 0 };
+}
+
+function noteTrackClick(ov: Overlay, px: number, py: number, edge: number) {
+  const here = edge >= 0 ? ov.screenToLocal(px, py) : null;
+  lastTrack = here ? { x: here[0], y: here[1], edge } : null;
+}
+
+/** The piece of track under a screen point, blueprint first as it is drawn on top, or -1 (T-2951); with `finished`,
+ * a click again there steps on to the next piece under it (`trackTake`). */
+export function trackAt(ov: Overlay, px: number, py: number, finished?: (edge: number) => boolean, click = false): number {
+  return trackTake(ov, px, py, finished, click).edge;
 }
 
 /** T-1907: the different lines with a stroke within the slop, each with the segment found and its
@@ -385,8 +422,15 @@ function cycleShared(ov: Overlay, n: NetworkBuffers, px: number, py: number, slo
  * nearest, the larger by `size` (line number, segment) within 2 px, and a click with one of them
  * selected picks the next; after the last, the track, whose inspector lists them all (T-1907, which
  * replaced T-654's track first). `narrows`: whether a click on track under the pointer narrows the pick there (T-3950,
- * `map/trackPick.ts` `narrowsAt`), so a line on it is not picked yet. */
+ * `map/trackPick.ts` `narrowsAt`), so a line on it is not picked yet. A click again on the track selected, where it
+ * does not narrow, steps on to the next track under the pointer (`trackTake`). */
 export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, current: Selection = null, chooseShared = false, size?: (num: number, seg: number) => number, narrows?: (edge: number) => boolean): Selection {
+  const sel = pickHere(ov, px, py, trainsShown, current, chooseShared, size, narrows);
+  if (chooseShared) noteTrackClick(ov, px, py, sel?.kind === "track" ? sel.edge : -1);
+  return sel;
+}
+
+function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, current: Selection, chooseShared: boolean, size?: (num: number, seg: number) => number, narrows?: (edge: number) => boolean): Selection {
   const n = ov.renderer.net;
   if (!n || !ov.camMatrix) return null;
   const best = SLOP_PX * SLOP_PX + 1;
@@ -455,6 +499,13 @@ export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, 
     }
   }
 
+  // T-5823: a click again on the track selected, with nothing to narrow, steps on to the next track under the pointer
+  const sel = current?.kind === "track" ? current.edge : -1;
+  const finished = chooseShared && sel >= 0 ? (e: number) => e === sel && !narrows?.(e) : undefined;
+  let took: ReturnType<typeof trackTake> | undefined;
+  const track = () => (took ??= trackTake(ov, px, py, finished));
+  if (finished && track().stepped) return { kind: "track", edge: track().edge };
+
   // Height/speed views do not draw line strokes; their hidden line buffers cannot win a hit.
   // A selected line has a final highlight pass above the other line strokes; the repeat click that
   // goes from the line to its track holds even where that pass crosses another line.
@@ -470,15 +521,7 @@ export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, 
   const bp = ov.renderer.hasBlueprint;
   let li = bandPx > 0 && !selectedUnder ? -1 : selectedLi;
   if (li < 0 && bp && ov.renderer.slotPx) [li] = topSeg(ov, n.lines.seg, n.lines.count, px, py, slop, B, bandPx, undefined, wide, widePx, blueprintOf(n.lines));
-  if (li < 0 && bp) {
-    const [ti] = topSeg(ov, n.track.seg, n.track.count, px, py, slop, undefined, 0, undefined, null, 0, blueprintOf(n.track));
-    if (ti >= 0) return { kind: "track", edge: n.track.edge[ti] };
-  }
-  if (li < 0 && !hidden.blueprints && ov.renderer.movePlanSrc) {
-    const mp = ov.renderer.movePlanSrc;
-    const [ti] = topSeg(ov, mp.seg, mp.count, px, py, slop);
-    if (ti >= 0) return { kind: "track", edge: mp.edge[ti] };
-  }
+  if (li < 0 && (bp || (!hidden.blueprints && ov.renderer.movePlanSrc)) && track().over) return { kind: "track", edge: track().edge };
   if (li < 0 && ov.renderer.slotPx) [li] = topSeg(ov, n.lines.seg, n.lines.count, px, py, slop, B, bandPx, undefined, wide, widePx);
   const lineHit = li >= 0 ? String(n.lines.colour[li]) : null;
   // T-3950: 4 tracks picked whole under a line: a click on them again is the second click on track, which narrows the
@@ -502,8 +545,7 @@ export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, 
     }
   }
 
-  const [ti] = topSeg(ov, n.track.seg, n.track.count, px, py, slop);
-  if (ti >= 0) return { kind: "track", edge: n.track.edge[ti] };
+  if (track().edge >= 0) return { kind: "track", edge: track().edge };
   // a bus line has no strokes in the buffers (map/busLayer.ts); drawn under the track, so picked after it
   if (ov.renderer.busesShown) {
     // T-3890: a stop selects its own panel, a train station's stop the station (a street stop, which

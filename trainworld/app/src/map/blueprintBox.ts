@@ -35,14 +35,14 @@ import { drawnEach, isWideNarrowEdge, previewStrokes, slotLines, strokesFromEdge
 import { edgeOf } from "../game/worldDiff";
 import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Overlay } from "./overlay";
-import { SLOP_PX, topSeg } from "./pick";
+import { SLOP_PX, topSeg, trackAt } from "./pick";
 import { STATIONS_ZOOM } from "./stationGeometry";
 import { packToLngLat } from "../game/coords";
 import type { PreviewAnswer } from "../workers/clockClient";
 import { MARKS_ZOOM, NODE_HIT_PX } from "./dragHandles";
 import { marksLayer, onScreen, placeAt } from "./screenPlace";
 import { edgeOff, hidden, nodeOff, onBlueprintsHidden, stationOff } from "./visibility";
-import { clickTracks, onePick, pickAt, traceAt, trackUnder, type TrackPick } from "./trackPick";
+import { clickTracks, narrowsAt, onePick, pickAt, traceAt, trackUnder, type TrackPick } from "./trackPick";
 import { curveLabels, CurveLabelPool, rampLabels, slowestFirst } from "./trackTagRows";
 
 /** A click, not a drag: the pointer moved less than this (px). */
@@ -401,7 +401,7 @@ export class BlueprintBox {
     if (h && e.type === "pointerup") {
       this.dropHold();
       const [x, y] = this.point(e);
-      const hit = this.scoped(this.under(x, y), this.overlay.screenToLocal(x, y), oneAsked(false));
+      const hit = this.scoped(this.under(x, y, true), this.overlay.screenToLocal(x, y), oneAsked(false));
       if (hit.edges.length || hit.stations.length) this.toggle(hit);
       return true;
     }
@@ -534,7 +534,7 @@ export class BlueprintBox {
       return;
     }
     // a click: the piece under the pointer
-    const hit = this.under(x, y), ctrl = e.ctrlKey || e.metaKey;
+    const hit = this.under(x, y, true), ctrl = e.ctrlKey || e.metaKey;
     if (!hit.edges.length && !hit.stations.length) {
       if (!d.add) bpPicked.value = { edges: [], stations: [] };
       return;
@@ -582,7 +582,7 @@ export class BlueprintBox {
   /** T-3746: Shift+click while plain selecting, on the same pick by the tool's own rule (main.ts). False with
    * nothing under the point (px). */
   shiftClick(x: number, y: number, ctrl: boolean): boolean {
-    const hit = this.under(x, y);
+    const hit = this.under(x, y, true);
     if (!hit.edges.length && !hit.stations.length) return false;
     this.shiftAdd(hit, this.overlay.screenToLocal(x, y), ctrl);
     return true;
@@ -590,10 +590,8 @@ export class BlueprintBox {
 
   /** The track piece drawn under the point (px), even where a station is drawn over it. */
   trackAt(x: number, y: number): number | null {
-    const n = this.overlay.renderer.net;
-    if (!n) return null;
-    const [ti] = topSeg(this.overlay, n.track.seg, n.track.count, x, y, SLOP_PX * SLOP_PX + 1);
-    return ti < 0 ? null : n.track.edge[ti];
+    const edge = trackAt(this.overlay, x, y);
+    return edge < 0 ? null : edge;
   }
 
   /** Whether a station or track piece is under the point (px). */
@@ -682,8 +680,9 @@ export class BlueprintBox {
     return onlyOneKind(out);
   }
 
-  /** The station or track piece under a point (px), a station first, blueprint before constructed. */
-  private under(x: number, y: number): BpPicked {
+  /** The station or track piece under a point (px), a station first, blueprint before constructed. `click`: a click,
+   * which, again where the last took track the pick holds and does not narrow, takes the next track there (T-5823). */
+  private under(x: number, y: number, click = false): BpPicked {
     const n = this.overlay.renderer.net, w = world.peek();
     const none: BpPicked = { edges: [], stations: [] };
     if (!n || !w) return none;
@@ -692,8 +691,9 @@ export class BlueprintBox {
       const i = this.overlay.renderer.stationAt(x, y, (a, b) => this.overlay.toScreen(a, b), SLOP_PX);
       if (i >= 0) hits.push({ edges: [], stations: [Number(n.stationIds[i])] });
     }
-    const [ti] = topSeg(this.overlay, n.track.seg, n.track.count, x, y, SLOP_PX * SLOP_PX + 1);
-    if (ti >= 0) hits.push({ edges: [n.track.edge[ti]], stations: [] });
+    const at = this.overlay.screenToLocal(x, y), cur = bpPicked.peek();
+    const edge = trackAt(this.overlay, x, y, click ? (e) => cur.edges.includes(e) && !narrowsAt(cur, e, at) : undefined, click);
+    if (edge >= 0) hits.push({ edges: [edge], stations: [] });
     // a hit the mode leaves out (T-4330: blueprint under Built track only) is empty, so the next one under it counts
     const bp = hits.map(onlyOneKind).filter((h) => h.edges.length || h.stations.length);
     return bp.find((h) => !h.built) ?? bp[0] ?? none;

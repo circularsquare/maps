@@ -1140,7 +1140,12 @@ select tool's squares on selected points, which pass over the bubbles, their hov
 trains beneath, `map/endMarkers.ts`); the selected station (cut out of the bubbles); demand
 discs (commuter bubbles over longer-trip discs); capacity tags (under
 the discs; one that opens nothing selects what is under it); stations, so a station with a train on
-it is picked, not the train [T-1414]; trains (the selected one first), then lines, junctions and track; within a layer the last drawn wins; hidden layers do not
+it is picked, not the train [T-1414]; trains (the selected one first), then lines, junctions and track; within a layer what is drawn under the pointer
+wins, the last drawn where several are, else the nearest within 7 px (track, drawn thinner than that, always the
+nearest, measured to its drawn tracks once double track is drawn apart) [T-5823]. A click again on the same spot
+(within 6 px) on track already picked, with nothing left to narrow, takes the next track there, blueprint and built
+alike, in Select, Delete and the blueprint box, so track drawn exactly on top of other track can be reached; with lines
+there, past the last track the lines come round again. Hidden layers do not
 intercept. Station names, airport badges, attraction marks (T-263, docs/ui-demand-views.md
 "Attractions") and the stop editor's markers take no clicks: a click on
 one reaches what is under it (a badge sits on its airport's destination bubble; the stop markers' station

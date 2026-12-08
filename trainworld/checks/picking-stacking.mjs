@@ -14,9 +14,9 @@ class Element {
 }
 globalThis.location = { search: '' };
 globalThis.document = { visibilityState: 'visible', documentElement: { dataset: {}, style: { setProperty() {}, removeProperty() {} } }, addEventListener() {}, createElement: () => new Element(), createDocumentFragment: () => new Element(), fonts: { ready: Promise.resolve() } };
-const { NetworkRenderer, pick, discAt, startClock, CapacityMarkers, selection, tool, addFinder, startHover, HOME_ANCHOR, toLngLat } = await loadApp(`
+const { NetworkRenderer, pick, trackAt, discAt, startClock, CapacityMarkers, selection, tool, addFinder, startHover, HOME_ANCHOR, toLngLat } = await loadApp(`
   export { NetworkRenderer } from '@app/src/map/renderer.ts';
-  export { pick } from '@app/src/map/pick.ts';
+  export { pick, trackAt } from '@app/src/map/pick.ts';
   export { discAt } from '@app/src/map/demandHover.ts';
   export { startClock } from '@app/src/game/clock.ts';
   export { CapacityMarkers } from '@app/src/map/capacityMarkers.ts';
@@ -51,10 +51,37 @@ assert.equal(pick(ov, 0, 0, false).station, 'over', 'platforms: last station win
 ov.renderer.stationStyle = dotStyle;
 ov.renderer.net = { ...n, stationCount: 0 };
 assert.equal(pick(ov, 0, 0, false).line, '2', 'last line stroke wins');
-assert.equal(pick(ov, 0, 0, false, { kind: 'line', line: '2' }).edge, 20, 'selected line still cycles to track');
-assert.equal(pick(ov, 0, 0, false, { kind: 'line', line: '1' }).edge, 20, 'selected highlight pass beats later ordinary line strokes');
+// track strokes are thinner than the slop: the track under the pointer, not one drawn after it 3 px off (T-5823)
+assert.equal(pick(ov, 0, 0, false, { kind: 'line', line: '2' }).edge, 10, 'selected line still cycles to the track under the pointer');
+assert.equal(pick(ov, 0, 0, false, { kind: 'line', line: '1' }).edge, 10, 'selected highlight pass beats later ordinary line strokes');
+assert.equal(pick(ov, 0, 3, false, { kind: 'line', line: '2' }).edge, 20, 'and on the other track, that one');
 ov.renderer.slotPx = 0;
-assert.equal(pick(ov, 0, 0, false).edge, 20, 'hidden line strokes cannot win in height/speed mode');
+assert.equal(pick(ov, 0, 0, false).edge, 10, 'hidden line strokes cannot win in height/speed mode');
+// T-5823: Select (pick) and Delete (trackAt) take the same track, in either order drawn; on track drawn on top of
+// track, the last drawn first, and a click again there with it picked (nothing to narrow) the next, then round
+ov.screenToLocal = (x, y) => [x, y];
+for (const [ys, edges] of [[[0, 3], [10, 20]], [[3, 0], [20, 10]]]) {
+  ov.renderer.net = { ...n, stationCount: 0, track: strokes(ys, edges) };
+  for (const [y, want] of [[0, 10], [1, 10], [2, 20], [3, 20]]) {
+    assert.equal(pick(ov, 0, y, false).edge, want, `Select takes track ${want} at y ${y}, drawn ${edges}`);
+    assert.equal(trackAt(ov, 0, y), want, `Delete takes track ${want} at y ${y}, drawn ${edges}`);
+  }
+}
+ov.renderer.net = { ...n, stationCount: 0, track: strokes([0, 0, 0], [10, 20, 30]) };
+let sel = pick(ov, 0, 0, false, null, true);
+const seen = [sel.edge];
+for (let k = 0; k < 4; k++) seen.push((sel = pick(ov, 0.5, 0, false, sel, true)).edge);
+assert.deepEqual(seen, [30, 20, 10, 30, 20], 'Select: track drawn on top of track, the last drawn first, a click again the next, then round');
+sel = pick(ov, 20, 0, false, sel, true);
+assert.equal(sel.edge, 30, 'Select: a click elsewhere starts at the first again');
+assert.equal(pick(ov, 20, 0, false, sel, true, undefined, () => true).edge, 30, 'Select: a pick that narrows there does not step');
+sel = pick(ov, 20, 0, false, sel, true);
+assert.equal(sel.edge, 20, 'Select: once narrowed, the next');
+assert.equal(pick(ov, 20, 0, false, sel, true, undefined, () => true).edge, 20, 'Select: the next, while it narrows, stays');
+assert.deepEqual([0, 1, 2, 3].map(() => trackAt(ov, 0, 0, () => true, true)), [30, 20, 10, 30], 'Delete: a click again where the track stays takes the next');
+assert.equal(trackAt(ov, 0, 0, () => true), 20, 'Delete: the hover shows what the next click takes');
+assert.equal(trackAt(ov, 0, 0), 30, 'without a tool rule, the first');
+ov.renderer.net = { ...n, stationCount: 0 };
 assert.equal(pick(ov, 500, 500, true), null, 'empty map remains empty');
 const discs = F([0, 0, 10, 0, 0, 0, 1, 0, 3, 0, 4, 0, 0, 0, 1, 0]);
 // discAt takes the pointer on the ground and the discs' draw anchor (T-317)
