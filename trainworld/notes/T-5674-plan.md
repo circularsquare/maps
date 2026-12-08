@@ -208,3 +208,93 @@ T-5814 passes station complexes down as a `ComplexesOnce` (filled the first time
 
 ## T-5807 folded in (maps-dc 12-08)
 T-5807 (Auto stops stand at a complex station serving their way) needs no router change once this writer stores the serving station in `RunStop.node` (step 4): notes/T-5807-plan.md. This landing also rewords R23 in docs/track-rules.md (text in that plan, section 3: "An Auto stop may move to another platform of its station when the track there changes, and stands at another station of its complex that serves the way its run arrives where its own station does not."; code column runs.rs autofill, perdir.rs serving_station; drop "(target: T-5484)") and adds its router-side claim to the new runs_tests.rs test (that plan, section 7). About 10 minutes more.
+
+## Round 2 (design round after the review, 12-08)
+This is the Round 2 amendment to the T-5674 plan. Nothing was saved: writing files is turned off in this session, so the orchestrator needs to append this text to `trainworld/notes/T-5674-plan.md`.
+
+## Round 2 (Opus, 12-08): amendment after the t5674 review (findings 1-7) and the spin diagnosis
+
+The model holds: `autofill` is the one writer, and a line is stale when `resplit` would write something else. Three things change:
+- the order of choices inside `autofill`;
+- one accept rule for a re-split, in one function that both edits and reloads call;
+- tests that actually reach a stand-in.
+
+**1. Step 2 stays, narrowed: it ranks below the own platform and goes through `serving_station`'s own check.**
+
+For each interior station st and each run, in this order:
+1. A Pinned stop keeps the run's choice (player act, rank 1).
+2. If st's own platform serves the way the run arrives, list st. The player listed st, so standing at st carries out the player's act; a stand-in is an automatic substitute and ranks below it.
+3. Otherwise call `serving_station(st, th, taken, cx, prefer)`, where `prefer` is the stand-in this run already stores for st.
+   - It returns `prefer` if that station is still in `complexes_in(cx).members(st)`, has the same track family, serves `th` and is not in `taken`.
+   - Else it returns the nearest member that passes the same test.
+   - Else None, and the run passes st.
+
+Details:
+- `taken` starts as the line's stops plus every stand-in stored on either run. A stop's own `prefer` is checked against `taken` without itself. This fixes the missing `taken` check in finding 3.
+- The two fallback branches that copy old nodes (stop not on the through path, and no path info) also copy a stand-in only if it passes this check. There is no second validity test.
+
+Why keep step 2:
+- A stored stand-in and a freshly picked nearest one are both automatic choices. The stored one is the existing route (rank 2), so it beats "nearest" (rank 3).
+- Dropping step 2 would move other lines' stops on the next edit or reload whenever a nearer station joins the complex, which is exactly what rank 2 forbids.
+- The stand-in is stored once and checked on read by the same test that picks it, so it is not derived state being repaired.
+
+What the player sees:
+- A leg flipped to two-way brings the other way's trains back to their own station.
+- Unlinking a complex drops its stand-ins: the run takes a member still in the complex, else passes the station.
+- A station built into a complex fills only runs that had no stand-in; it never takes over a working one.
+- Old saves: stand-ins outside the complex (the old 300 m walk) go on the first load.
+
+**2. One accept rule for a re-split (findings 1, 2, 7).**
+
+A re-split only proposes new runs. Add one function beside `resplit`, called `resplit_routed`. It takes the line, the path to split on and the caller's route closure:
+1. candidate = `resplit(runs, path)`. If that is None, return None.
+2. Route the candidate on existing track with the caller's closure. The edit pass keeps its Bridged and lap-1 checks; load uses `on_track`. If routing fails, return None.
+3. If `resplit(candidate, routed run 0)` is still Some, route and split disagree: return None.
+4. Otherwise return the candidate and its cycle.
+
+How callers use it:
+- **On None:** the caller carries on as if no re-split had been asked. The line keeps its old runs and old route, and no op is pushed. If the edit itself broke those runs, the line is broken as today.
+- **Edit pass (`rederive_ops`):**
+  - Call it once before routing a Kept or RingLap1 line, on `d.path`.
+  - Call it once after the normal route of any line, on `cy.runs[0]`.
+  - Remove the bare `resplit` + `continue` pairs and the settle skip guarded by `resplit_changed`.
+- **Reload:**
+  - `keep_plats` no longer re-splits: delete that block, and its `line_picks` line goes with it.
+  - The fill loop in `world/load.rs` calls `resplit_routed` for every rail line, before its "stored return already passes" skip. On Some it applies the cycle and calls `set_line`, as the fill does now. This is the only reload path.
+
+The invariant becomes: `resplit(stored runs)` is None after every edit and reload, except on a line whose re-split was refused. Such a line keeps its stored runs and route, and is tried again on the next edit that touches it or the next reload.
+
+**3. Finding 6: refuse.**
+
+Pinning can't work here: a Pinned stop at a platform that doesn't serve the way breaks R24 and the line.
+- In `one_way_stop`'s (Some, None) arm, when `unserved_heading` is Some and `serving_station` returns None, refuse with `Issue::OneTrackStop { line, node: station }`.
+- Its existing text is "Trains stop here only going the other way." List it as a reused string.
+- `served_both_ways` returns `Option` and loses its `unwrap_or(station)`.
+
+**4. Tests.**
+
+Leg flip (`runs_tests.rs`, kerbside scene, left- and right-hand):
+- Setup: link N and S into one complex, assert as a premise that `members(N)` is {N, S}, and add line P-N-Q.
+- N's leg one-way: one run lists N, the other lists node S serving N.
+- Flipped to two-way: both runs list node N and no stand-in is left (the finding 3 case).
+- Flipped back: the stand-in at S returns.
+- Complex unlinked: the other run passes N.
+- At every step, for every line including P-N-S-Q, assert `!line_broken` (never skip a line) and that `resplit(stored runs, stored path)` is None.
+- Drop the two assertions on P-N-S-Q (`:482`, `:486`), as the spin diagnosis says; that line only has to stay unbroken.
+- T-5807's claim block (stand at W, `on_track` routes, I2 clean) can go in this test or stay its own test.
+
+Other tests:
+- **Pinned (finding 5):** call `autofill_in` on runs with E Pinned in run 1 and assert run 1 still lists node E, so W does not come back. Drop the assert that only exercises `settle_auto`.
+- **Reload (finding 1):** save a P-N-Q line whose runs predate the rule (N in both runs while its leg is one-way). After the load round trip, assert the line is routed, not broken, and `resplit` is None.
+- **Refused re-split (finding 2):** use t4715's builder with an extra complex member on a separate, unconnected track that serves the missing way. After an edit touching st, the line keeps its old runs, is not broken, and no op is pushed.
+
+**5. Docs.**
+- **R23:** "An Auto stop may move to another platform of its station when the track there changes. Where its own station does not serve the way its run arrives, it stands at a station of its complex that does: the one it stood at while that one still serves, else the nearest." Code: `runs.rs` `autofill`, `perdir.rs` `serving_station`. Check: `runs_tests.rs`, `wasm/stop_edit_tests.rs`.
+- **E11:** keep the text. Code: `runs.rs` `autofill`, `resplit_routed`. Check: `runs_tests.rs`.
+- **`track-and-service.md`:** replace "A stand-in already stored on a run is kept while it still serves that way (so lines already loaded with a stand-in keep it)" with: "A run stops at its own station wherever that station serves its way. Otherwise it keeps its stand-in while that station is still in the complex, still serves the way and is no other stop's stand-in, else it takes the nearest one that is. A re-split takes effect only where the line then routes on existing track and its new route splits it the same way; otherwise the line keeps its runs and route. Lines re-split on an edit touching their stops or stand-ins, and on reload. A click asking a stop to serve both ways where nothing in its complex serves the other way is refused."
+
+VERDICT: simplest (PASS for the plan with this amendment)
+VERDICT: edit time ok (a second route only for lines whose split changed, plus one `autofill` after routing; one `ComplexesOnce` per pass, as now)
+VERDICT: derived state: none new (the stored stand-in is checked on read by the same test that picks it; no repair step)
+VERDICT: visible: trains go back to their own station when the track there serves both ways again; stand-ins from old saves that sit outside a complex go on first load; a both-ways click with nothing serving is refused with the existing "Trains stop here only going the other way."
+VERDICT: gaps: a stand-in reachable only by a long detour is accepted (the NYC list of changed lines would show it); old saves whose passing loops are laid on load, after the fill loop, re-split on their next edit instead of on load
