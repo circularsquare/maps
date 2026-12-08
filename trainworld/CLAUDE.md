@@ -153,7 +153,7 @@ new standing process.
   | UI, text, CSS | typecheck + 1 screenshot (about 5 min); no benchmarks |
   | App logic | typecheck + 1 game run showing the fix; no benchmarks |
   | Edit speed | the above + 1 `edit_bench` run on NYC, new build only |
-  | Trip figures, sim | Rust tests; no figure diff in the tree: the orchestrator runs 1 on the real NYC save (total, lines that move most) at landing, beside it, not blocking it (her 12-07); a speedup adds 1 `perf_bench` NYC run |
+  | Trip figures, sim | Rust tests (the full suite, `agent_cargo.py test --full`, when the change moves routes or capacity: her 12-08); no figure diff in the tree: the orchestrator runs 1 on the real NYC save (total, lines that move most) at landing, beside it, not blocking it (her 12-07); a speedup adds 1 `perf_bench` NYC run |
   | Loading, memory | the above + 1 `perf_bench` NYC run, judged on bytes and memory first |
 
   The benchmark runs in this table are the orchestrator's call: a worker asks for them in its report, and the orchestrator starts a board worker (Sonnet, `claude_agent.py`) that runs them on the tree with the core hold (her 11-28; her 12-08: never from the orchestrator's own session), not a wait for a quiet machine:

@@ -19,6 +19,7 @@ Rules in force: docs/orchestrator.md "Choosing what to start" (blocker first). U
 9. Background: board watch Monitor (dies with maps-c8); reserve_cores.ps1 in maps-88's tab (hers).
 
 ## Her words (2026-12-08, maps-5d)
+- ~13:35: "workers on tasks that move routes or capacity can run full test suite" -> trainworld/CLAUDE.md budget table, "Trip figures, sim" row. Fable advice for the orchestrator: thinking aloud is not a start (orchestrator.md step 2), "what the player will see" in T-5822's plan check, waiting claims quote tool output (memory). Open: Fable changes 2 (T-5822 going) and 3 (questions tab, once-a-day rule changes) unanswered.
 - ~13:15: "could we spawn a fable review for general workflow over the past 12 hours ..." -> artifacts/trainworld/review/workflow-review-fable-2026-12-08.md.
 - ~13:08: "yes i'd like to lift it for 5818 and 5811. i think itll help a lot" (tooling freeze) -> both launched; T-5818 landed. T-5819, T-5820 wait for 12-14.
 - ~13:05: on world data cores: "they misinterpreted my message as granting them 3 when i was just asking. i told them to reduce to 6 total." -> docs/orchestrator.md world cap 6.

@@ -79,9 +79,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5812 [P2] {L:world-tooling} Browser gate tells a page flake from a data fault
   - Context: The gate browser check parked Yekaterinburg on one refused resource load (12-08) and 13 rows when its Vite died (12-07); neither was a data fault, and each costs a re-run and a join of hours. Diagnosis: artifacts/trainworld/review/yek-browser-park-2026-12-08.md.
   - Goal: A network error retries the city once in a fresh page and names its URL; a dead gate server says so instead of failing rows.
-- T-5817 [P1] {L:world-tooling} Joint solves stop when commuting totals settle
-  - Context: Every joint solve runs its full 300 steps: the stop rule (tol 1e-8) is never met, so Japan took 25 min where step ~100 may already be close. Her 12-08: half a percent is a reasonable threshold; 100-step solves in general probably.
-  - Goal: Joint solves stop once commuting between zones is within 0.5% of the final answer, about 3 times faster, after a Japan test confirms it.
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -657,7 +654,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
-- T-5543 [P2] {L:track-rework} Allow reversing right past a switch on two-way track (taking, 2026-12-08, agent t5543r3)
+- T-5543 [P2] {L:track-rework} Allow reversing right past a switch on two-way track
   - Context: Anita 12-06: reversing right past a branch/crossover on two-way mainline makes sense (instead of driving all the way to the next dead-end spur). Queued after T-5472 so it lands once in the unified router.
   - Goal: Update R27 and route_cycle so a train can reverse immediately past a junction on two-way track.
 - T-5674 [P1] {L:track-rework} {after:T-5814} Writers decide which run stops at a station
