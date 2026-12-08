@@ -90,7 +90,7 @@ fn swap_in(net: &Network, d: &mut LineData, s: u32, m: u32) {
     }
     // (from the line's stations, so a stop of one run only keeps its place)
     let order: Vec<u32> = d.stops.iter().map(|&x| sub(x)).collect();
-    d.runs = crate::track::runs::autofill(net, &d.runs, &order, d.one_way);
+    d.runs = crate::track::runs::autofill(net, &d.runs, &order, d.one_way, None);
     d.stops = order;
     d.only = d.only.iter().map(|&(a, k)| (sub(a), k)).collect();
 }

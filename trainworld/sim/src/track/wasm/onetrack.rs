@@ -256,7 +256,7 @@ impl TrackApi {
                 let back = net.line_back[l as usize].as_ref();
                 if net.check_route_with(l, &d.stops, &d.path, once, back, d.rules(l), &d.picks).is_ok() {
                     let old_runs = d.runs.clone();
-                    d.runs = crate::track::runs::autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(&d.path));
+                    d.runs = crate::track::runs::autofill(net, &d.runs, &d.stops, d.one_way, Some(&d.path));
                     d.sync_views(net);
                     let balloon = d.balloon();
                     crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), net.back_path(l).unwrap_or_default()], balloon);

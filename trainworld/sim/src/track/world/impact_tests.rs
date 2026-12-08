@@ -376,7 +376,7 @@ fn t5417_mended_and_undo_exact() {
     assert_eq!(a.set_line_with_trains(lb, &[], 4, 2, 1, 30.0, 180.0, 0, 0xff0000, "B".into()), 0, "{}", a.issue_text());
     let mut d = a.w.net.line_data(lb).unwrap();
     d.stops = vec![sa, sb];
-    d.runs = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &[sa, sb], false);
+    d.runs = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &[sa, sb], false, None);
     d.path.clear();
     a.w.apply(Op::Line { id: lb, data: Some(d) }).unwrap();
     assert!(a.line_broken(lb) && a.w.net.line_path(lb).is_empty(), "B starts broken with path = []");

@@ -109,7 +109,7 @@ impl CycleInput {
             return Self::of(net, id, d, true);
         }
         let mut d = d.clone();
-        d.runs = crate::track::runs::autofill(net, &d.runs, &d.stops, d.one_way);
+        d.runs = crate::track::runs::autofill(net, &d.runs, &d.stops, d.one_way, None);
         Self::of(net, id, &d, true)
     }
 

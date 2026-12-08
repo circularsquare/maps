@@ -146,6 +146,23 @@ impl Network {
         self.way_group(s, legs).into_iter().find(|&m| !skip.contains(&m) && self.serves_heading(m, th))
     }
 
+    /// Heading (radians, world frame) opposite `kept`'s way: `kept.side`, else `leg_heading`, else built platforms.
+    pub(crate) fn unserved_heading(&self, kept: crate::track::runs::RunStop) -> Option<f64> {
+        let m = kept.node;
+        if !self.node_ok(m) || !self.is_station(m) { return None; }
+        if kept.side < 2 { return Some(self.node_heading[m as usize] + if kept.side == 0 { PI } else { 0.0 }); }
+        self.leg_heading(m).map(|h| h + PI).or_else(|| match (self.serves_way(m, true), self.serves_way(m, false)) {
+            (true, false) => Some(self.node_heading[m as usize] + PI),
+            (false, true) => Some(self.node_heading[m as usize]),
+            _ => None,
+        })
+    }
+
+    /// Station serving `s` heading `th`: `s` itself when it serves that way, else its group's nearest not in `skip`, else `s`.
+    pub(crate) fn serving_station(&self, s: u32, th: f64, skip: &[u32]) -> u32 {
+        if self.serves_heading(s, th) { s } else { self.way_station(s, th, skip, true).unwrap_or(s) }
+    }
+
     /// Whether trains heading `th` (radians, world frame) through station `m` stop at its platform on their own track.
     fn serves_heading(&self, m: u32, th: f64) -> bool {
         let c = (th - self.node_heading[m as usize]).cos();

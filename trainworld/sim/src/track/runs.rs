@@ -299,23 +299,16 @@ fn share_new_end(runs: &mut Runs, ends_gone: [bool; 2]) {
     }
 }
 
-/// Pure simple-mode stop-list builder (notes/T-5416.md §1.4): builds `[run 0, run 1]` for station sequence
-/// `order`, preserving existing stops (Pinned or Auto) from `old`, splitting one-way leg / one-platform
-/// stations and stand-in picks via `smart_picks` + `way_stops`, and promoting any newly exposed terminus into run 1.
-pub fn autofill(net: &Network, old: &Runs, order: &[u32], one_way: bool) -> Runs {
-    autofill_with_path(net, old, order, one_way, None)
-}
-
-/// Fill an empty run 1 on a two-way line before writing a non-empty return lap (simple: `autofill_with_path`,
+/// Fill an empty run 1 on a two-way line before writing a non-empty return lap (simple: `autofill`,
 /// exact: reversed run 0 as Auto stops).
 pub(crate) fn seed_empty_lap1(net: &Network, d: &mut LineData, path_hint: &[PathEntry]) {
-    if !d.exact { d.runs = autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(path_hint)); }
+    if !d.exact { d.runs = autofill(net, &d.runs, &d.stops, d.one_way, Some(path_hint)); }
     else { d.runs[1] = d.runs[0].iter().rev().map(|s| RunStop { side: EXACT_ONLY, place: None, pin: Pin::Auto, ..*s }).collect(); }
 }
 
-/// `autofill` using a pre-computed forward path `path_hint` (e.g. from `edited_stops` / `legs::ordered`) when
-/// available so one-way split-leg stations are assigned to their own run without turning back.
-pub fn autofill_with_path(net: &Network, old: &Runs, order: &[u32], one_way: bool, path_hint: Option<&[PathEntry]>) -> Runs {
+/// Simple-mode stop-list builder (notes/T-5416.md §1.4): builds `[run 0, run 1]` for `order`, preserving
+/// existing stops from `old`, splitting one-way stations via `smart_picks` + `way_stops` (using `path_hint` when given).
+pub fn autofill(net: &Network, old: &Runs, order: &[u32], one_way: bool, path_hint: Option<&[PathEntry]>) -> Runs {
     let old_closed = exact_closed(&old[0]);
     let new_closed = stops_closed(order);
     let had_r1 = !old[1].is_empty();

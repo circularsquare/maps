@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::track::net::{path_key, with_part, CycleInput};
-use crate::track::runs::{autofill_with_path, seed_empty_lap1, settle_auto, split_stale, Runs};
+use crate::track::runs::{autofill, seed_empty_lap1, settle_auto, split_stale, Runs};
 
 /// Wire discriminant shared with `app/src/game/impact.ts`.
 #[repr(u8)]
@@ -258,7 +258,7 @@ impl TrackWorld {
             if matches!(why, Why::Edited | Why::Kept) {
                 let old_runs = d.runs.clone();
                 if why == Why::Kept && !d.exact && d.stops.iter().any(|&st| split_stale(net, &d.runs, st)) {
-                    d.runs = autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(&d.path));
+                    d.runs = autofill(net, &d.runs, &d.stops, d.one_way, Some(&d.path));
                 }
                 let bp = net.back_path(l).unwrap_or_default();
                 let balloon = d.balloon();
@@ -276,7 +276,7 @@ impl TrackWorld {
                 if !off && !ring_lap1 { continue; }
             }
             if lap1_only && !d.exact && d.stops.iter().any(|&st| split_stale(net, &d.runs, st)) {
-                d.runs = autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(&d.path));
+                d.runs = autofill(net, &d.runs, &d.stops, d.one_way, Some(&d.path));
             }
             let Some(cy) = CycleInput::filled(net, l, &d).and_then(|oc| {
                 let cr = oc.runs();
@@ -289,7 +289,7 @@ impl TrackWorld {
             let runs = cy.runs;
             let path_changed = runs[0] != d.path || runs[1] != old_back;
             if !d.exact && (d.runs[0].is_empty() || d.stops.iter().any(|&st| split_stale(net, &d.runs, st))) {
-                d.runs = autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(&runs[0]));
+                d.runs = autofill(net, &d.runs, &d.stops, d.one_way, Some(&runs[0]));
             }
             if d.runs[1].is_empty() && !runs[1].is_empty() {
                 seed_empty_lap1(net, &mut d, &runs[0]);

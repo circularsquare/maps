@@ -5,7 +5,7 @@ use super::crossovers::{CycleInput, EditKind, PendingLineEdit, PlacerOutcome};
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{Arrived, Candidates, PathEntry, path_dir, path_edge, path_key, EXACT_ONLY as ONLY};
-use crate::track::runs::{Pin, RunStop, Runs, autofill_with_path, exact_closed, exact_stops_has_new_dup, has_plat, matches_plat, remove_at};
+use crate::track::runs::{Pin, RunStop, Runs, autofill, exact_closed, exact_stops_has_new_dup, has_plat, matches_plat, remove_at};
 
 /// A `line_platforms` row's place where its platform names no track (a station by the node's axis, one platform a way).
 const NO_PLACE: f64 = 255.0;
@@ -416,13 +416,13 @@ pub(super) fn routes_simply(d: &LineData) -> bool {
     !d.exact && (0..2).all(|r| d.runs[r].iter().all(|s| !s.is_pinned() || (s.place.is_none() && !d.runs[1 - r].iter().any(|x| x.serves == s.serves))))
 }
 
-/// Order stops and split leg stations into the run along their leg (`edited_stops` + `autofill_with_path`), returning
+/// Order stops and split leg stations into the run along their leg (`edited_stops` + `autofill`), returning
 /// the updated line and the stop-to-stop path (which open lines discard after splitting).
 pub(super) fn simple_split(net: &Network, id: u32, d: &LineData) -> Option<(LineData, Vec<PathEntry>)> {
     let mut ld = d.clone();
     ld.sync_views(net);
     let (s, p) = super::lines::edited_stops(net, &ld.stops, ld.keeps_order(), ld.rules(id)).filter(|x| !x.1.is_empty())?;
-    ld.runs = autofill_with_path(net, &ld.runs, &s, ld.one_way, Some(&p));
+    ld.runs = autofill(net, &ld.runs, &s, ld.one_way, Some(&p));
     Some((ld, p))
 }
 
@@ -786,7 +786,7 @@ impl TrackApi {
                 .map(|pos| {
                     let mut next = order.clone();
                     next.insert(pos, station);
-                    crate::track::runs::autofill(&self.w.net, &d.runs, &next, d.one_way)
+                    autofill(&self.w.net, &d.runs, &next, d.one_way, None)
                 })
                 .collect();
             let pinned = |base: &Runs| -> Vec<Runs> {

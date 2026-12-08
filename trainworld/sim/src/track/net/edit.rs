@@ -361,11 +361,11 @@ impl Network {
                             && !crate::track::runs::any_pinned(&d.runs)
                             && d.runs[0].iter().map(|s| s.serves).ne(d.stops.iter().copied());
                         if empty || stale_clone {
-                            d.runs = crate::track::runs::autofill(self, &[vec![], vec![]], &d.stops, d.one_way);
+                            d.runs = crate::track::runs::autofill(self, &[vec![], vec![]], &d.stops, d.one_way, None);
                         }
                     } else if let Some(o) = &old {
                         if d.runs == o.runs && d.stops != o.stops {
-                            d.runs = crate::track::runs::autofill(self, &d.runs, &d.stops, d.one_way);
+                            d.runs = crate::track::runs::autofill(self, &d.runs, &d.stops, d.one_way, None);
                         }
                     }
                     d.sync_views(self);

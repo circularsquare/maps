@@ -296,7 +296,7 @@ pub(super) fn turn_data(net: &Network, line: u32, t: &Turn) -> Option<LineData> 
         return None;
     }
     let mut d = net.line_data(line)?;
-    d.runs = crate::track::runs::autofill(net, &d.runs, &t.stops, true);
+    d.runs = crate::track::runs::autofill(net, &d.runs, &t.stops, true, None);
     d.path = t.lap.clone();
     d.one_way = true;
     d.loop_kind = kind;

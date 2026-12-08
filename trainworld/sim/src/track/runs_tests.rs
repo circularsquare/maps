@@ -202,7 +202,7 @@ fn t5416_autofill_promotes_end_and_drop_station_dedups() {
         vec![RunStop::auto(a), RunStop::auto(b), RunStop::auto(c)],
         vec![RunStop::auto(c), RunStop::auto(a)],
     ];
-    let next = autofill(&t.w.net, &old, &[a, b], false);
+    let next = autofill(&t.w.net, &old, &[a, b], false, None);
     assert_eq!(next[0].iter().map(|s| s.node).collect::<Vec<_>>(), vec![a, b]);
     assert_eq!(next[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![b, a], "B promoted to run 1 terminus");
 

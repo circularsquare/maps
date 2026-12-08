@@ -1886,7 +1886,7 @@ impl TrackApi {
         }
         let mut d = d.clone();
         if d.runs[0].is_empty() {
-            d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &d.stops, d.one_way);
+            d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &d.stops, d.one_way, None);
         }
         if CycleInput::on_track(&self.w.net, id, &mut d) {
             Op::Line { id, data: Some(d) }

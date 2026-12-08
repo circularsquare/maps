@@ -332,3 +332,59 @@ fn t4715_staggered_tram_stops_y_branch_and_straight() {
         assert_eq!(a.w.net.line_stops(l), &[p, s_out, q], "right_hand={right_hand}: stops unchanged");
     }
 }
+
+/// T-5673: `serving_station` / `unserved_heading` picks the opposite leg's serving platform directly from the runs
+/// (Pinned on exact lines, Auto on simple lines), on both running sides (both merged branches) and with a blueprint
+/// platform on the kept leg, and re-serving moves no routes.
+#[test]
+fn t5673_reserve_writes_serving_platform_without_moving_routes() {
+    use crate::track::net::{with_face_plan, PlatformAt, StationData, FACE_BLUEPRINT, FACE_SIDES};
+    use crate::track::runs::{Pin, RunStop};
+    for right_hand in [true, false] {
+        let (mut a, [p0, p1, n, s]) = super::oneleg_tests::pair(right_hand, 40.0);
+        let th = a.w.net.unserved_heading(RunStop::auto(n)).expect("one-way leg has one unserved way");
+        assert_eq!(a.w.net.serving_station(n, th, &[p0, p1, n]), s);
+        assert_eq!(a.w.net.serving_station(s, th, &[p0, p1, n]), s, "own platform wins when it serves th");
+        assert_eq!(a.w.net.serving_station(n, th, &[p0, p1, n, s]), n, "falls back to station when taken");
+        assert_eq!(a.w.net.unserved_heading(RunStop::auto(p0)), None, "terminus does not serve one through-way");
+
+        // Exact line: shift-click re-serve writes `s` as Pinned without moving run 0's path.
+        let ex = super::oneleg_tests::new_line(&mut a, &[p0, p1]);
+        assert_eq!(a.set_line_exact(ex, true), 0);
+        assert_eq!(a.add_stop(ex, n), 0, "rh={right_hand}: {}", a.issues());
+        let ex_path = a.w.net.line_path(ex).to_vec();
+        assert_eq!(a.one_way_stop(ex, n), 0, "rh={right_hand}: {}", a.issues());
+        let added = a.w.net.line_runs[ex as usize].iter().flatten().find(|rs| rs.serves == n && rs.node == s).expect("serving platform written");
+        assert_eq!(added.pin, Pin::Pinned);
+        assert_eq!(a.w.net.line_path(ex), ex_path.as_slice(), "rh={right_hand}: exact re-serve moves no forward route");
+
+        // Simple line: toggling one-way off and back restores the exact same runs and paths.
+        let sim = super::oneleg_tests::new_line(&mut a, &[p0, p1]);
+        assert_eq!(a.add_stop(sim, n), 0, "rh={right_hand}: {}", a.issues());
+        let before_runs = a.w.net.line_runs[sim as usize].clone();
+        let before_fwd = a.w.net.line_path(sim).to_vec();
+        let before_back = a.w.net.back_path(sim);
+        assert_eq!(a.one_way_stop(sim, n), 0, "rh={right_hand}: {}", a.issues());
+        assert_eq!(a.one_way_stop(sim, n), 0, "rh={right_hand}: {}", a.issues());
+        let restored = a.w.net.line_runs[sim as usize].iter().flatten().find(|rs| rs.serves == n && rs.node == s).expect("simple re-serve writes serving platform");
+        assert_eq!(restored.pin, Pin::Auto);
+        assert_eq!(a.w.net.line_runs[sim as usize], before_runs, "rh={right_hand}: simple re-serve restores runs");
+        assert_eq!(a.w.net.line_path(sim), before_fwd.as_slice(), "rh={right_hand}: simple re-serve moves no forward route");
+        assert_eq!(a.w.net.back_path(sim), before_back, "rh={right_hand}: simple re-serve moves no return route");
+
+        // Blueprint platform on `n` while `s` is built: `unserved_heading` still resolves via `kept.side` / `leg_heading`.
+        let mut sd = a.w.net.station_data(n).unwrap();
+        for p in &mut sd.at.0 {
+            if let PlatformAt::On { face, .. } = p {
+                *face = with_face_plan(FACE_BLUEPRINT, (*face & FACE_SIDES).max(1));
+            }
+        }
+        a.w.apply(Op::Station { node: n, data: Some(StationData { ..sd }) }).unwrap();
+        assert!(a.w.net.has_blueprint_platforms(n), "rh={right_hand}: n platform is blueprint");
+        let bp_th = a.w.net.unserved_heading(RunStop::auto(n)).expect("blueprint leg resolves via leg_heading");
+        assert_eq!(a.w.net.serving_station(n, bp_th, &[p0, p1, n]), s, "rh={right_hand}: blueprint leg still picks built opposite leg");
+        assert_eq!(a.one_way_stop(sim, n), 0, "rh={right_hand}: drop stand-in on blueprint leg: {}", a.issues());
+        assert_eq!(a.one_way_stop(sim, n), 0, "rh={right_hand}: re-serve blueprint leg: {}", a.issues());
+        assert_eq!(stand_in_of(&a.w.net, sim), &[(n, s)], "rh={right_hand}: blueprint leg re-serve writes s");
+    }
+}
