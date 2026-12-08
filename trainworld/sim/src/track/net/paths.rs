@@ -2,7 +2,17 @@
 
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
+use crate::track::complexes::Complexes;
 use crate::track::platgoal::{Aim, HopEnds};
+
+/// Pre-matched stored return and complex table shared across every stop pair in `line_stretch`.
+struct StoredBack {
+    stops: Vec<u32>,
+    path: Vec<PathEntry>,
+    pos: Vec<usize>,
+    end_of: Vec<usize>,
+    cx: Complexes,
+}
 
 /// T-3975: penalty (s) added to each virtual same-piece track hop in the relaxed crossover search (`05-sim.md` 5),
 /// so virtual crossovers are used only when no real route serves and as few times as possible.
@@ -356,6 +366,12 @@ impl Network {
     /// stops are joined so (the whole plan is previewed), and for buses and ferries. A built arc of
     /// a loop is an open line, run both ways.
     pub fn line_stretch(&self, l: u32) -> Option<Stretch> {
+        self.line_stretch_with_back(l).map(|(s, _)| s)
+    }
+
+    /// `line_stretch` together with the return run accepted for a partly built two-way stretch, so
+    /// `service::build` does not scan complexes a second time.
+    pub(crate) fn line_stretch_with_back(&self, l: u32) -> Option<(Stretch, Option<(Vec<u32>, Vec<PathEntry>)>)> {
         let i = l as usize;
         if !self.line_ok(l) || self.line_bus[i].is_some() || self.line_ferry[i].is_some() {
             return None;
@@ -365,7 +381,7 @@ impl Network {
             return None;
         }
         if self.line_constructed(l) {
-            return Some(Stretch { stop0: 0, stop1: stops.len() as u32, path0: 0, path1: path.len() as u32 });
+            return Some((Stretch { stop0: 0, stop1: stops.len() as u32, path0: 0, path1: path.len() as u32 }, None));
         }
         let built_stop = |s: u32| self.node_ok(s) && self.station_built(s) && self.stop_platforms_built(l, s);
         let built_entry = |p: PathEntry| self.entry_built(p);
@@ -378,7 +394,8 @@ impl Network {
         let (at, _) = self.match_run(&sn.nodes, stops, &self.stop_turns(&sn, path), rules, &sn.arr)?;
         let pos: Vec<usize> = at.iter().map(|&k| sn.path_from(k)).collect();
         let end_of: Vec<usize> = at.iter().map(|&k| sn.path_to(k)).collect();
-        let mut best: Option<(Stretch, f64, usize)> = None;
+        let mut stored: Option<Option<StoredBack>> = None;
+        let mut best: Option<(Stretch, Option<(Vec<u32>, Vec<PathEntry>)>, f64, usize)> = None;
         for a in 0..stops.len() {
             if !built_stop(stops[a]) {
                 continue;
@@ -394,16 +411,35 @@ impl Network {
                 end = next;
                 let (ss, sp) = (&stops[a..=b], &path[pos[a]..end]);
                 let once = self.runs_once(l, ss, sp);
-                if !once && self.part_back(l, ss, sp).is_none() {
-                    continue;
-                }
+                let back = if once {
+                    None
+                } else {
+                    let sb = stored.get_or_insert_with(|| self.stored_back(l));
+                    let Some(got) = self.part_back(l, ss, sp, sb.as_ref()) else {
+                        continue;
+                    };
+                    Some(got)
+                };
                 let n = b - a + 1;
-                if best.map_or(true, |(_, been, m)| len > been + 1e-9 || ((len - been).abs() <= 1e-9 && n > m)) {
-                    best = Some((Stretch { stop0: a as u32, stop1: b as u32 + 1, path0: pos[a] as u32, path1: end as u32 }, len, n));
+                if best.as_ref().map_or(true, |(_, _, been, m)| len > been + 1e-9 || ((len - been).abs() <= 1e-9 && n > *m)) {
+                    best = Some((Stretch { stop0: a as u32, stop1: b as u32 + 1, path0: pos[a] as u32, path1: end as u32 }, back, len, n));
                 }
             }
         }
-        best.map(|b| b.0)
+        best.map(|(s, back, _, _)| (s, back))
+    }
+
+    fn stored_back(&self, l: u32) -> Option<StoredBack> {
+        let (stops, path) = self.back_run(l)?;
+        if stops.len() < 2 || path.is_empty() {
+            return None;
+        }
+        let sn = self.stop_nodes_for(&path, &stops);
+        let (at, _) = self.match_run(&sn.nodes, &stops, &self.stop_turns(&sn, &path), self.line_rules(l).for_run(1), &sn.arr)?;
+        let pos = at.iter().map(|&k| sn.path_from(k)).collect();
+        let end_of = at.iter().map(|&k| sn.path_to(k)).collect();
+        let cx = self.complexes(|_| true);
+        Some(StoredBack { stops, path, pos, end_of, cx })
     }
 
     /// A partly built rail line's return run over its built stretch `stops` and `path` (T-5669):
@@ -411,23 +447,19 @@ impl Network {
     /// 2. with no stored slice, or one not yet built, the part's partner tracks where every entry is built;
     /// 3. else `route_hops_t` over `back_own` of the part, kept only where every entry is built;
     /// 4. else None (the stretch does not run and the plan previews).
-    pub(crate) fn part_back(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
+    fn part_back(&self, l: u32, stops: &[u32], path: &[PathEntry], stored: Option<&StoredBack>) -> Option<(Vec<u32>, Vec<PathEntry>)> {
         if stops.len() < 2 || path.is_empty() {
             return None;
         }
         let rules = self.line_rules(l);
         let built_stop = |s: u32| self.node_ok(s) && self.station_built(s) && self.stop_platforms_built(l, s);
-        if let Some((b_stops, b_path)) = self.back_run(l) {
-            let same = |a: u32, b: u32| a == b || self.complex_of(b).contains(&a);
+        if let Some(sb) = stored {
             let (start, end) = (*stops.last().unwrap(), *stops.first().unwrap());
-            if let Some(i0) = b_stops.iter().position(|&s| same(s, start)) {
-                if let Some(i1) = b_stops[i0 + 1..].iter().position(|&s| same(s, end)).map(|k| i0 + 1 + k) {
-                    let sn = self.stop_nodes_for(&b_path, &b_stops);
-                    if let Some((at, _)) = self.match_run(&sn.nodes, &b_stops, &self.stop_turns(&sn, &b_path), rules.for_run(1), &sn.arr) {
-                        let (p0, p1) = (sn.path_from(at[i0]), sn.path_to(at[i1]));
-                        if p0 < p1 && b_path[p0..p1].iter().all(|&p| self.entry_built(p)) && b_stops[i0..=i1].iter().all(|&s| built_stop(s)) {
-                            return Some((b_stops[i0..=i1].to_vec(), b_path[p0..p1].to_vec()));
-                        }
+            if let Some(i0) = sb.stops.iter().position(|&s| sb.cx.same(s, start)) {
+                if let Some(i1) = sb.stops[i0 + 1..].iter().position(|&s| sb.cx.same(s, end)).map(|k| i0 + 1 + k) {
+                    let (p0, p1) = (sb.pos[i0], sb.end_of[i1]);
+                    if p0 < p1 && sb.path[p0..p1].iter().all(|&p| self.entry_built(p)) && sb.stops[i0..=i1].iter().all(|&s| built_stop(s)) {
+                        return Some((sb.stops[i0..=i1].to_vec(), sb.path[p0..p1].to_vec()));
                     }
                 }
             }

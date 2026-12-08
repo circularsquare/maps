@@ -317,19 +317,20 @@ fn build_line(net: &Network, l: u32) -> LineSvc {
     }
     // T-3474: a line not wholly constructed runs the stretch of its plan that is, and previews the
     // whole plan while none is; should that stretch not build, it previews as before
-    let stretch = net.line_stretch(l);
-    if let Some(s) = stretch.filter(|s| net.stretch_is_part(l, s)) {
-        let ls = build_on(net, l, s.stops(net.line_stops(l)), s.path(net.line_path(l)), true);
+    let stretch = net.line_stretch_with_back(l);
+    let running = stretch.is_some();
+    if let Some((s, back)) = stretch.filter(|(s, _)| net.stretch_is_part(l, s)) {
+        let ls = build_on(net, l, s.stops(net.line_stops(l)), s.path(net.line_path(l)), true, back);
         if ls.ok {
             return LineSvc { part: Some(s), ..ls };
         }
-        return build_on(net, l, net.line_stops(l), net.line_path(l), false);
+        return build_on(net, l, net.line_stops(l), net.line_path(l), false, None);
     }
-    build_on(net, l, net.line_stops(l), net.line_path(l), stretch.is_some())
+    build_on(net, l, net.line_stops(l), net.line_path(l), running, None)
 }
 
 /// A rail line's service over `stops` and `path` (its plan, or the part of it it runs).
-fn build_on(net: &Network, l: u32, stops: &[u32], path: &[PathEntry], running: bool) -> LineSvc {
+fn build_on(net: &Network, l: u32, stops: &[u32], path: &[PathEntry], running: bool, part_back: Option<(Vec<u32>, Vec<PathEntry>)>) -> LineSvc {
     let mut ls = LineSvc::default();
     ls.stops = stops.to_vec();
     if ls.stops.len() < 2 { return ls; }
@@ -339,7 +340,7 @@ fn build_on(net: &Network, l: u32, stops: &[u32], path: &[PathEntry], running: b
     ls.kind = crate::track::net::stops_loop_kind(stops, net.line_balloon(l));
     ls.one_way = net.runs_once(l, stops, path);
     let whole = stops == net.line_stops(l) && path == net.line_path(l);
-    let back = if whole { net.back_run(l) } else { net.part_back(l, stops, path) };
+    let back = if whole { net.back_run(l) } else { part_back };
     ls.asymmetric = !ls.one_way
         && net.exact_asymmetric(l)
         && (whole
