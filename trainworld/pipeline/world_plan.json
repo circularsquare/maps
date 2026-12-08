@@ -2374,7 +2374,7 @@
    "order": 12,
    "id": "mos",
    "name": "Moscow",
-   "status": "shipped",
+   "status": "parked",
    "region": "europe",
    "countries": [
     "RUS"
@@ -2436,25 +2436,22 @@
    "source": {
     "fua": [
      2262
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261019-090725",
-    "steps": {
-     "build": 219.2,
-     "places": 7.6,
-     "routes": 63.3,
-     "merge": 0.7,
-     "nocar": 1.3,
-     "everyday": 0.7
-    },
+    "run_batch": "20261208-052924",
     "built": "2026-10-19T09:25:33",
-    "gate": {
-     "warn": [
-      "fleet_range 1"
-     ]
+    "shipped": "2026-10-19T09:30:33",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 372.3
     },
-    "shipped": "2026-10-19T09:30:33"
+    "reason": "build failed: size)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\decorators.py\", line 77, in wrapped\n    return func(*args, **kwargs)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\set_operations.py\", line 74, in difference\n    return lib.difference_prec(a, b, grid_size, **kwargs)\nshapely.errors.GEOSException: IllegalArgumentException: Overlay input is mixed-dimension",
+    "parked": "2026-12-08T07:00:24",
+    "ran_on": "9df6a8ff2d7b83a3"
    }
   },
   {
@@ -2577,7 +2574,7 @@
    "order": 15,
    "id": "sai",
    "name": "Saint Petersburg",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -2611,7 +2608,8 @@
    "source": {
     "fua": [
      750
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261019-090725",
@@ -2627,7 +2625,9 @@
     "gate": {
      "warn": []
     },
-    "shipped": "2026-10-19T09:47:44"
+    "shipped": "2026-10-19T09:47:44",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -4845,7 +4845,7 @@
    "order": 47,
    "id": "nov",
    "name": "Novosibirsk",
-   "status": "shipped",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -4898,25 +4898,28 @@
       "50074027B48874583684365",
       "50074027B60293650992793"
      ]
-    }
+    },
+    "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
+    "run_batch": "20261208-052924",
+    "built": "2026-12-08T06:57:57",
+    "gated": "2026-11-04T05:23:14",
+    "shipped": "2026-11-04T13:10:43",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
     "steps": {
-     "build": 103.1,
-     "stations": 1.6,
+     "build": 233.6,
+     "stations": 1.0,
      "places": 4.6,
-     "routes": 62.6,
-     "merge": 2.2,
-     "nocar": 3.1,
-     "everyday": 1.9
+     "routes": 45.8,
+     "merge": 1.3,
+     "everyday": 1.4
     },
-    "built": "2026-11-04T03:42:54",
     "gate": {
      "warn": []
-    },
-    "gated": "2026-11-04T05:23:14",
-    "shipped": "2026-11-04T13:10:43"
+    }
    }
   },
   {
@@ -5687,7 +5690,7 @@
    "order": 57,
    "id": "yek",
    "name": "Yekaterinburg",
-   "status": "shipped",
+   "status": "parked",
    "region": "europe",
    "countries": [
     "RUS"
@@ -5742,26 +5745,23 @@
       "50074027B59260333720882",
       "50074027B80098888986721"
      ]
-    }
+    },
+    "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 80.7,
-     "stations": 1.7,
-     "places": 3.4,
-     "routes": 31.1,
-     "merge": 4.3,
-     "nocar": 5.1,
-     "everyday": 1.9
-    },
+    "run_batch": "20261208-052924",
     "built": "2026-11-04T03:42:07",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:12:50",
     "gated": "2026-11-04T05:52:52",
-    "shipped": "2026-11-04T13:10:44"
+    "shipped": "2026-11-04T13:10:44",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 336.70000000000005
+    },
+    "reason": "build failed: size)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\decorators.py\", line 77, in wrapped\n    return func(*args, **kwargs)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\set_operations.py\", line 74, in difference\n    return lib.difference_prec(a, b, grid_size, **kwargs)\nshapely.errors.GEOSException: IllegalArgumentException: Overlay input is mixed-dimension",
+    "parked": "2026-12-08T06:59:51",
+    "ran_on": "003066532f59d803"
    }
   },
   {
@@ -5940,7 +5940,7 @@
    "order": 61,
    "id": "vol",
    "name": "Volgograd",
-   "status": "shipped",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -5991,26 +5991,28 @@
       "50074027B3691210145247",
       "50074027B97827439207559"
      ]
-    }
+    },
+    "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
+    "run_batch": "20261208-052924",
+    "built": "2026-12-08T06:57:58",
+    "gated": "2026-11-04T05:53:09",
+    "shipped": "2026-11-04T13:10:44",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
     "steps": {
-     "build": 99.8,
-     "stations": 1.5,
-     "places": 3.6,
-     "routes": 62.3,
-     "merge": 2.6,
-     "nocar": 3.2,
-     "everyday": 1.9
+     "build": 223.8,
+     "stations": 1.4,
+     "places": 3.0,
+     "routes": 52.2,
+     "merge": 1.4,
+     "everyday": 1.2
     },
-    "built": "2026-11-04T03:42:53",
     "gate": {
      "warn": []
-    },
-    "parked": "2026-11-04T05:12:51",
-    "gated": "2026-11-04T05:53:09",
-    "shipped": "2026-11-04T13:10:44"
+    }
    }
   },
   {
@@ -6141,7 +6143,7 @@
    "order": 64,
    "id": "niz",
    "name": "Nizhny Novgorod",
-   "status": "shipped",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -6183,33 +6185,35 @@
       "50074027B75258204068388",
       "50074027B23588907409637"
      ]
-    }
+    },
+    "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
+    "run_batch": "20261208-052924",
+    "built": "2026-12-08T07:01:57",
+    "gated": "2026-11-04T05:52:53",
+    "shipped": "2026-11-04T13:10:45",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
     "steps": {
-     "build": 75.4,
-     "stations": 1.7,
-     "places": 5.0,
-     "routes": 28.6,
-     "merge": 1.3,
-     "nocar": 2.2,
-     "everyday": 2.1
+     "build": 202.4,
+     "stations": 1.2,
+     "places": 5.8,
+     "routes": 25.6,
+     "merge": 1.1,
+     "everyday": 1.3
     },
-    "built": "2026-11-04T03:41:53",
     "gate": {
      "warn": []
-    },
-    "parked": "2026-11-04T05:12:51",
-    "gated": "2026-11-04T05:52:53",
-    "shipped": "2026-11-04T13:10:45"
+    }
    }
   },
   {
    "order": 65,
    "id": "sam",
    "name": "Samara",
-   "status": "shipped",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -6256,33 +6260,35 @@
       "50074027B71986481877449",
       "50074027B162254919557"
      ]
-    }
+    },
+    "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
+    "run_batch": "20261208-052924",
+    "built": "2026-12-08T07:02:13",
+    "gated": "2026-11-04T05:52:53",
+    "shipped": "2026-11-04T13:10:45",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
     "steps": {
-     "build": 96.7,
-     "stations": 1.1,
-     "places": 2.5,
-     "routes": 35.4,
-     "merge": 2.6,
-     "nocar": 3.3,
-     "everyday": 3.1
+     "build": 214.0,
+     "stations": 1.3,
+     "places": 4.6,
+     "routes": 30.1,
+     "merge": 1.1,
+     "everyday": 1.4
     },
-    "built": "2026-11-04T03:42:20",
     "gate": {
      "warn": []
-    },
-    "parked": "2026-11-04T05:12:52",
-    "gated": "2026-11-04T05:52:53",
-    "shipped": "2026-11-04T13:10:45"
+    }
    }
   },
   {
    "order": 66,
    "id": "ros",
    "name": "Rostov-on-Don",
-   "status": "shipped",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -6332,26 +6338,28 @@
       "50074027B24471111608761",
       "50074027B53231036069281"
      ]
-    }
+    },
+    "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
+    "run_batch": "20261208-052924",
+    "built": "2026-12-08T07:04:01",
+    "gated": "2026-11-04T05:53:09",
+    "shipped": "2026-11-04T13:10:46",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
     "steps": {
-     "build": 85.6,
-     "stations": 1.2,
-     "places": 3.2,
-     "routes": 38.0,
-     "merge": 3.0,
-     "nocar": 2.8,
-     "everyday": 1.7
+     "build": 211.3,
+     "stations": 1.1,
+     "places": 4.0,
+     "routes": 29.2,
+     "merge": 0.9,
+     "everyday": 1.1
     },
-    "built": "2026-11-04T03:42:12",
     "gate": {
      "warn": []
-    },
-    "parked": "2026-11-04T05:12:52",
-    "gated": "2026-11-04T05:53:09",
-    "shipped": "2026-11-04T13:10:46"
+    }
    }
   },
   {
@@ -6421,7 +6429,7 @@
    "order": 68,
    "id": "che",
    "name": "Chelyabinsk",
-   "status": "shipped",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -6468,33 +6476,35 @@
       "50074027B43506275184231",
       "50074027B90016896372270"
      ]
-    }
+    },
+    "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
+    "run_batch": "20261208-052924",
+    "built": "2026-12-08T07:04:50",
+    "gated": "2026-11-04T05:52:54",
+    "shipped": "2026-11-04T13:10:46",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
     "steps": {
-     "build": 100.3,
-     "stations": 1.9,
-     "places": 5.1,
-     "routes": 41.1,
-     "merge": 2.0,
-     "nocar": 3.9,
-     "everyday": 2.0
+     "build": 226.4,
+     "stations": 1.1,
+     "places": 4.5,
+     "routes": 29.5,
+     "merge": 1.0,
+     "everyday": 1.1
     },
-    "built": "2026-11-04T03:42:37",
     "gate": {
      "warn": []
-    },
-    "parked": "2026-11-04T05:12:53",
-    "gated": "2026-11-04T05:52:54",
-    "shipped": "2026-11-04T13:10:46"
+    }
    }
   },
   {
    "order": 69,
    "id": "kaz",
    "name": "Kazan",
-   "status": "shipped",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -6544,26 +6554,28 @@
       "50074027B23135564614213",
       "50074027B850716987435"
      ]
-    }
+    },
+    "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
+    "run_batch": "20261208-052924",
+    "built": "2026-12-08T07:06:26",
+    "gated": "2026-11-04T05:52:54",
+    "shipped": "2026-11-04T13:10:47",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
     "steps": {
-     "build": 111.8,
-     "stations": 1.5,
-     "places": 4.0,
-     "routes": 52.1,
-     "merge": 2.7,
-     "nocar": 3.5,
-     "everyday": 1.7
+     "build": 225.4,
+     "stations": 1.0,
+     "places": 4.2,
+     "routes": 33.1,
+     "merge": 1.4,
+     "everyday": 1.1
     },
-    "built": "2026-11-04T03:42:53",
     "gate": {
      "warn": []
-    },
-    "parked": "2026-11-04T05:12:53",
-    "gated": "2026-11-04T05:52:54",
-    "shipped": "2026-11-04T13:10:47"
+    }
    }
   },
   {
@@ -6870,7 +6882,7 @@
    "order": 75,
    "id": "vor",
    "name": "Voronezh",
-   "status": "shipped",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -6905,23 +6917,27 @@
    "source": {
     "fua": [
      3560
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261019-090725",
+    "run_batch": "20261208-052924",
+    "built": "2026-12-08T07:05:47",
+    "shipped": "2026-10-19T09:30:33",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
     "steps": {
-     "build": 242.0,
-     "places": 1.4,
-     "routes": 7.3,
-     "merge": 0.7,
-     "nocar": 1.1,
-     "everyday": 0.9
+     "build": 182.7,
+     "stations": 1.1,
+     "places": 4.3,
+     "routes": 21.3,
+     "merge": 0.9,
+     "everyday": 1.1
     },
-    "built": "2026-10-19T09:25:54",
     "gate": {
      "warn": []
-    },
-    "shipped": "2026-10-19T09:30:33"
+    }
    }
   },
   {
@@ -6987,7 +7003,7 @@
    "order": 77,
    "id": "oms",
    "name": "Omsk",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -7035,7 +7051,8 @@
       "50074027B76055617717778",
       "50074027B11303742848027"
      ]
-    }
+    },
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -7054,14 +7071,16 @@
     },
     "parked": "2026-11-04T05:12:54",
     "gated": "2026-11-04T05:53:13",
-    "shipped": "2026-11-04T13:10:48"
+    "shipped": "2026-11-04T13:10:48",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
    "order": 78,
    "id": "sar",
    "name": "Saratov",
-   "status": "shipped",
+   "status": "parked",
    "region": "europe",
    "countries": [
     "RUS"
@@ -7118,35 +7137,30 @@
       "50074027B42088159596535",
       "50074027B43964217190383"
      ]
-    }
+    },
+    "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 116.8,
-     "stations": 2.5,
-     "places": 6.3,
-     "routes": 55.9,
-     "merge": 3.3,
-     "nocar": 3.5,
-     "everyday": 1.8
-    },
+    "run_batch": "20261208-052924",
     "built": "2026-11-04T03:43:10",
-    "gate": {
-     "warn": [
-      "pop_vs_fua 1.3364462251374487"
-     ]
-    },
-    "parked": "2026-11-04T05:12:54",
     "gated": "2026-11-04T05:52:54",
-    "shipped": "2026-11-04T13:10:48"
+    "shipped": "2026-11-04T13:10:48",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 375.0
+    },
+    "reason": "build failed: size)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\decorators.py\", line 77, in wrapped\n    return func(*args, **kwargs)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\set_operations.py\", line 74, in difference\n    return lib.difference_prec(a, b, grid_size, **kwargs)\nshapely.errors.GEOSException: IllegalArgumentException: Overlay input is mixed-dimension",
+    "parked": "2026-12-08T07:12:08",
+    "ran_on": "b160f369b2f85e76"
    }
   },
   {
    "order": 79,
    "id": "ufa",
    "name": "Ufa",
-   "status": "shipped",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -7189,28 +7203,30 @@
       "50074027B66246158599284",
       "50074027B1781761308143"
      ]
-    }
+    },
+    "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
+    "run_batch": "20261208-052924",
+    "built": "2026-12-08T07:09:49",
+    "gated": "2026-11-04T05:52:55",
+    "shipped": "2026-11-04T13:10:49",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
     "steps": {
-     "build": 75.7,
-     "stations": 1.8,
-     "places": 5.4,
-     "routes": 29.3,
-     "merge": 1.4,
-     "nocar": 2.7,
-     "everyday": 1.7
+     "build": 211.6,
+     "stations": 1.0,
+     "places": 3.5,
+     "routes": 22.8,
+     "merge": 1.0,
+     "everyday": 1.2
     },
-    "built": "2026-11-04T03:41:56",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.11409624016034788"
+      "top_zone_jobs_share 0.1368060131460658"
      ]
-    },
-    "parked": "2026-11-04T05:12:54",
-    "gated": "2026-11-04T05:52:55",
-    "shipped": "2026-11-04T13:10:49"
+    }
    }
   },
   {
@@ -7541,7 +7557,7 @@
    "order": 84,
    "id": "krs",
    "name": "Krasnoyarsk",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -7600,34 +7616,33 @@
     "rebuilt_for": "T-3033"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 86.6,
-     "stations": 2.0,
-     "places": 6.0,
-     "routes": 37.6,
-     "merge": 2.4,
-     "nocar": 3.2,
-     "everyday": 2.0
-    },
-    "built": "2026-11-04T03:47:36",
-    "gate": {
-     "warn": [
-      "pop_vs_fua 1.300387604223345",
-      "area_km2 43946.5106817516"
-     ]
-    },
-    "parked": "2026-11-04T05:12:55",
+    "run_batch": "20261208-052924",
+    "built": "2026-12-08T07:10:25",
     "gated": "2026-11-04T05:53:13",
     "shipped": "2026-11-04T13:10:49",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-052924",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 205.2,
+     "stations": 1.5,
+     "places": 4.0,
+     "routes": 25.0,
+     "merge": 1.0,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": [
+      "area_km2 40008.355184263695"
+     ]
+    }
    }
   },
   {
    "order": 85,
    "id": "mak",
    "name": "Makhachkala",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -7674,7 +7689,8 @@
       "50074027B63833693822647",
       "50074027B37686910938427"
      ]
-    }
+    },
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -7696,7 +7712,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:46",
-    "shipped": "2026-11-04T13:10:50"
+    "shipped": "2026-11-04T13:10:50",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -200926,7 +200944,7 @@
    "id": "spl",
    "name": "Sarapul",
    "kind": "zone",
-   "status": "shipped",
+   "status": "parked",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201019,28 +201037,23 @@
     "origin_was": [
      53.7998,
      56.4729
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 132.2,
-     "stations": 4.3,
-     "places": 3.9,
-     "routes": 118.7,
-     "merge": 5.1,
-     "nocar": 2.7,
-     "everyday": 2.0
-    },
+    "run_batch": "20261208-052924",
     "built": "2026-11-04T03:46:26",
-    "gate": {
-     "warn": [
-      "area_km2 42622.871027310226"
-     ]
-    },
-    "parked": "2026-11-04T05:12:55",
     "gated": "2026-11-04T05:52:55",
-    "shipped": "2026-11-04T13:10:50"
+    "shipped": "2026-11-04T13:10:50",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 363.20000000000005
+    },
+    "reason": "build failed: size)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\decorators.py\", line 77, in wrapped\n    return func(*args, **kwargs)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\set_operations.py\", line 74, in difference\n    return lib.difference_prec(a, b, grid_size, **kwargs)\nshapely.errors.GEOSException: IllegalArgumentException: Overlay input is mixed-dimension",
+    "parked": "2026-12-08T07:16:56",
+    "ran_on": "b671de64ac99bed0"
    }
   },
   {
@@ -201048,7 +201061,7 @@
    "id": "keo",
    "name": "Kemerovo",
    "kind": "zone",
-   "status": "shipped",
+   "status": "parked",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201127,29 +201140,23 @@
      "Yaysky District",
      "Chebulinsky District",
      "Izhmorsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 100.6,
-     "stations": 2.0,
-     "places": 4.1,
-     "routes": 67.3,
-     "merge": 4.2,
-     "nocar": 3.9,
-     "everyday": 1.7
-    },
+    "run_batch": "20261208-052924",
     "built": "2026-11-04T03:45:13",
-    "gate": {
-     "warn": [
-      "area_km2 62455.785919250244",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:12:56",
     "gated": "2026-11-04T05:53:13",
-    "shipped": "2026-11-04T13:10:51"
+    "shipped": "2026-11-04T13:10:51",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 331.0
+    },
+    "reason": "build failed: size)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\decorators.py\", line 77, in wrapped\n    return func(*args, **kwargs)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\set_operations.py\", line 74, in difference\n    return lib.difference_prec(a, b, grid_size, **kwargs)\nshapely.errors.GEOSException: IllegalArgumentException: Overlay input is mixed-dimension",
+    "parked": "2026-12-08T07:16:59",
+    "ran_on": "fb63ccc88a97a804"
    }
   },
   {
@@ -201157,7 +201164,7 @@
    "id": "anb",
    "name": "Anapa Urban Okrug",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201210,7 +201217,8 @@
      "городской округ Геленджик",
      "Bryukhovetsky District",
      "Kalininsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -201229,7 +201237,9 @@
     },
     "parked": "2026-11-04T05:12:56",
     "gated": "2026-11-04T05:53:10",
-    "shipped": "2026-11-04T13:10:51"
+    "shipped": "2026-11-04T13:10:51",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -201237,7 +201247,7 @@
    "id": "buy",
    "name": "Buinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201332,29 +201342,25 @@
     "origin_was": [
      48.2998,
      54.9793
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 170.9,
-     "stations": 1.9,
-     "places": 6.0,
-     "routes": 103.2,
-     "merge": 4.7,
-     "nocar": 3.2,
-     "everyday": 1.5
-    },
-    "built": "2026-11-04T03:47:08",
-    "gate": {
-     "warn": [
-      "area_km2 45624.52188206049",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:12:57",
+    "run_batch": "20261208-052924",
+    "built": "2026-12-08T07:23:31",
     "gated": "2026-11-04T05:52:56",
-    "shipped": "2026-11-04T13:10:52"
+    "shipped": "2026-11-04T13:10:52",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 320.1,
+     "stations": 1.1,
+     "places": 6.3,
+     "routes": 61.8,
+     "merge": 2.1,
+     "everyday": 1.0
+    }
    }
   },
   {
@@ -201362,7 +201368,7 @@
    "id": "krc",
    "name": "Krasnodar Municipality",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201409,7 +201415,8 @@
      "Krasnogvardeysky District",
      "Teuchezhsky District",
      "городской округ Адыгейск"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -201428,7 +201435,9 @@
     },
     "parked": "2026-11-04T05:12:57",
     "gated": "2026-11-04T05:53:10",
-    "shipped": "2026-11-04T13:10:52"
+    "shipped": "2026-11-04T13:10:52",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -201436,7 +201445,7 @@
    "id": "prm",
    "name": "Permsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201493,7 +201502,8 @@
      "Kishertsky District",
      "ЗАТО Звёздный",
      "Uinsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -201512,7 +201522,9 @@
     },
     "parked": "2026-11-04T05:12:58",
     "gated": "2026-11-04T05:52:56",
-    "shipped": "2026-11-04T13:10:53"
+    "shipped": "2026-11-04T13:10:53",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -201520,7 +201532,7 @@
    "id": "veh",
    "name": "Verkhnesaldinsky Urban Okrug",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201612,7 +201624,8 @@
      "городской округ Махнёвское",
      "Verkh-Neyvinsky",
      "городской округ Староуткин"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -201634,7 +201647,9 @@
     },
     "parked": "2026-11-04T05:12:58",
     "gated": "2026-11-04T05:52:56",
-    "shipped": "2026-11-04T13:10:53"
+    "shipped": "2026-11-04T13:10:53",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -201642,7 +201657,7 @@
    "id": "pez",
    "name": "Penza",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201733,7 +201748,8 @@
      "Issinsky District",
      "Maloserdobinsky District",
      "Vadinsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -201754,7 +201770,9 @@
     },
     "parked": "2026-11-04T05:12:59",
     "gated": "2026-11-04T05:52:57",
-    "shipped": "2026-11-04T13:10:54"
+    "shipped": "2026-11-04T13:10:54",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -201762,7 +201780,7 @@
    "id": "kov",
    "name": "Kovrov",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201839,7 +201857,8 @@
     "origin_was": [
      41.3061,
      56.362
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -201858,7 +201877,9 @@
     },
     "parked": "2026-11-04T05:12:59",
     "gated": "2026-11-04T05:52:57",
-    "shipped": "2026-11-04T13:10:54"
+    "shipped": "2026-11-04T13:10:54",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -201866,7 +201887,7 @@
    "id": "pyt",
    "name": "Pyatigorsk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201925,7 +201946,8 @@
      "Andropovsky District",
      "Novoselitsky District",
      "городской округ Лермонтов"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -201943,7 +201965,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:46",
-    "shipped": "2026-11-04T13:10:55"
+    "shipped": "2026-11-04T13:10:55",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -201951,7 +201975,7 @@
    "id": "stv",
    "name": "Stavropol",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202008,7 +202032,8 @@
      "Trunovsky District",
      "Apanasenkovsky District",
      "Turkmensky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -202026,7 +202051,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:47",
-    "shipped": "2026-11-04T13:10:55"
+    "shipped": "2026-11-04T13:10:55",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -202034,7 +202061,7 @@
    "id": "tve",
    "name": "Tver",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202151,7 +202178,8 @@
      "Molokovsky District",
      "Lesnoy District",
      "ЗАТО Солнечный"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -202173,7 +202201,9 @@
     },
     "parked": "2026-11-04T05:12:59",
     "gated": "2026-11-04T05:52:57",
-    "shipped": "2026-11-04T13:10:56"
+    "shipped": "2026-11-04T13:10:56",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -202181,7 +202211,7 @@
    "id": "yar",
    "name": "Yaroslavl",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202252,7 +202282,8 @@
      "Мышкинский район",
      "Большесельский район",
      "Брейтовский район"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -202271,7 +202302,9 @@
     },
     "parked": "2026-11-04T05:13:00",
     "gated": "2026-11-04T05:52:58",
-    "shipped": "2026-11-04T13:10:56"
+    "shipped": "2026-11-04T13:10:56",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -202279,7 +202312,7 @@
    "id": "msx",
    "name": "Miass",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202361,7 +202394,8 @@
      "Nyazepetrovsky District",
      "Karabash",
      "Uralsky"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -202381,7 +202415,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:14",
-    "shipped": "2026-11-04T13:10:57"
+    "shipped": "2026-11-04T13:10:57",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -202389,7 +202425,7 @@
    "id": "tye",
    "name": "Tyumensky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202440,7 +202476,8 @@
      "Uporovsky District",
      "Yalutorovsky District",
      "Yurginsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -202458,7 +202495,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:15",
-    "shipped": "2026-11-04T13:10:58"
+    "shipped": "2026-11-04T13:10:58",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -202466,7 +202505,7 @@
    "id": "mto",
    "name": "Magnitogorsk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202538,7 +202577,8 @@
      "ЗАТО Межгорье",
      "Zilairsky District",
      "Локомотивный городской окр"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -202559,7 +202599,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:15",
-    "shipped": "2026-11-04T13:10:58"
+    "shipped": "2026-11-04T13:10:58",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -202567,7 +202609,7 @@
    "id": "bya",
    "name": "Bryansk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202664,7 +202706,8 @@
      "Gordeyevsky District",
      "Zhiryatinsky District",
      "Rognedinsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -202682,7 +202725,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:16",
-    "shipped": "2026-11-04T13:10:59"
+    "shipped": "2026-11-04T13:10:59",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -202690,7 +202735,7 @@
    "id": "nok",
    "name": "Novokuznetsk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202743,7 +202788,8 @@
      "Prokopyevsky District",
      "Калтанский городской округ",
      "Краснобродский городской о"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -202761,7 +202807,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:16",
-    "shipped": "2026-11-04T13:11:00"
+    "shipped": "2026-11-04T13:11:00",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -202769,7 +202817,7 @@
    "id": "prz",
    "name": "Partizansk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202832,7 +202880,8 @@
     "origin_was": [
      133.1115,
      43.1148
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -202850,7 +202899,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:52",
-    "shipped": "2026-11-04T13:11:00"
+    "shipped": "2026-11-04T13:11:00",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -202858,7 +202909,7 @@
    "id": "pev",
    "name": "Pervomaysky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202923,7 +202974,8 @@
      "Kalmansky District",
      "Zalesovsky District",
      "ЗАТО Сибирский"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -202944,7 +202996,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:17",
-    "shipped": "2026-11-04T13:11:01"
+    "shipped": "2026-11-04T13:11:01",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -202952,7 +203006,7 @@
    "id": "rya",
    "name": "Ryazansky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -203041,7 +203095,8 @@
      "Chuchkovsky District",
      "Putyatinsky District",
      "Pitelinsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -203059,7 +203114,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:17",
-    "shipped": "2026-11-04T13:11:01"
+    "shipped": "2026-11-04T13:11:01",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -203067,7 +203124,7 @@
    "id": "bey",
    "name": "Belokalitvinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -203152,7 +203209,8 @@
      "Milyutinsky District",
      "Frolovsky District",
      "Sovetsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -203173,7 +203231,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:18",
-    "shipped": "2026-11-04T13:11:02"
+    "shipped": "2026-11-04T13:11:02",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -203181,7 +203241,7 @@
    "id": "kus",
    "name": "Kursk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -203278,7 +203338,8 @@
      "Khomutovsky District",
      "Konyshyovsky District",
      "Cheremisinovsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -203296,7 +203357,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:18",
-    "shipped": "2026-11-04T13:11:02"
+    "shipped": "2026-11-04T13:11:02",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -203304,7 +203367,7 @@
    "id": "tav",
    "name": "Tambov",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -203395,7 +203458,8 @@
      "Gavrilovsky District",
      "Umyotsky District",
      "Uvarovsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -203413,7 +203477,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:18",
-    "shipped": "2026-11-04T13:11:03"
+    "shipped": "2026-11-04T13:11:03",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -203421,7 +203487,7 @@
    "id": "ish",
    "name": "Ishimbaysky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -203484,7 +203550,8 @@
      "Arkhangelsky District",
      "Fyodorovsky District",
      "Burzyansky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -203502,7 +203569,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:19",
-    "shipped": "2026-11-04T13:11:04"
+    "shipped": "2026-11-04T13:11:04",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -203510,7 +203579,7 @@
    "id": "kgr",
    "name": "Kaliningrad",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -203585,7 +203654,8 @@
      "Мамоновский городской окру",
      "Yantarny",
      "Ладушкинский городской окр"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -203603,7 +203673,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:57",
-    "shipped": "2026-11-04T13:11:04"
+    "shipped": "2026-11-04T13:11:04",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -203611,7 +203683,7 @@
    "id": "iva",
    "name": "Ivanovo",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -203696,7 +203768,8 @@
      "Lukhsky District",
      "Pestyakovsky District",
      "Verkhnelandekhovsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -203714,7 +203787,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:19",
-    "shipped": "2026-11-04T13:11:05"
+    "shipped": "2026-11-04T13:11:05",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -203722,7 +203797,7 @@
    "id": "kiv",
    "name": "Kirovo-Chepetsk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -203825,7 +203900,8 @@
      "Arbazhsky District",
      "Sunsky District",
      "Pervomaysky"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -203846,7 +203922,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:20",
-    "shipped": "2026-11-04T13:11:05"
+    "shipped": "2026-11-04T13:11:05",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -203854,7 +203932,7 @@
    "id": "chv",
    "name": "Cherepovets",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -203925,7 +204003,8 @@
      "Vashkinsky District",
      "Ust-Kubinsky District",
      "Mezhdurechensky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -203946,7 +204025,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:20",
-    "shipped": "2026-11-04T13:11:06"
+    "shipped": "2026-11-04T13:11:06",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -203954,7 +204035,7 @@
    "id": "top",
    "name": "Tomsk municipal region",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204011,7 +204092,8 @@
      "Chainsky District",
      "Molchanovsky District",
      "Teguldetsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -204032,7 +204114,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:21",
-    "shipped": "2026-11-04T13:11:07"
+    "shipped": "2026-11-04T13:11:07",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -204040,7 +204124,7 @@
    "id": "ask",
    "name": "Astrakhan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204091,7 +204175,8 @@
      "Krasnoyarsky District",
      "Limansky District",
      "Yenotayevsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -204112,7 +204197,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:21",
-    "shipped": "2026-11-04T13:11:07"
+    "shipped": "2026-11-04T13:11:07",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -204120,7 +204207,7 @@
    "id": "irk",
    "name": "Irkutsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204167,7 +204254,8 @@
      "Dzhidinsky Rayon",
      "Zakamensky Rayon",
      "Tunkinsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -204188,7 +204276,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:22",
-    "shipped": "2026-11-04T13:11:08"
+    "shipped": "2026-11-04T13:11:08",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -204196,7 +204286,7 @@
    "id": "kvk",
    "name": "Kavkazsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204249,7 +204339,8 @@
      "Новопокровский район",
      "Krylovsky District",
      "Beloglinsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -204267,7 +204358,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:22",
-    "shipped": "2026-11-04T13:11:09"
+    "shipped": "2026-11-04T13:11:09",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -204275,7 +204368,7 @@
    "id": "grz",
    "name": "Groznensky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204320,7 +204413,8 @@
      "Nadterechny District",
      "Naursky District",
      "Sunzhensky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -204340,7 +204434,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:47",
-    "shipped": "2026-11-04T13:11:09"
+    "shipped": "2026-11-04T13:11:09",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -204348,7 +204444,7 @@
    "id": "stb",
    "name": "Starooskolsky Urban Okrug",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204405,7 +204501,8 @@
      "Rovensky District",
      "Veydelevsky District",
      "Krasnensky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -204423,7 +204520,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:23",
-    "shipped": "2026-11-04T13:11:10"
+    "shipped": "2026-11-04T13:11:10",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -204431,7 +204530,7 @@
    "id": "naz",
    "name": "Naberezhnye Chelny",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204478,7 +204577,8 @@
      "Sarmanovsky District",
      "Mendeleyevsky District",
      "Menzelinsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -204496,7 +204596,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:23",
-    "shipped": "2026-11-04T13:11:11"
+    "shipped": "2026-11-04T13:11:11",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -204504,7 +204606,7 @@
    "id": "lii",
    "name": "Liskinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204577,7 +204679,8 @@
      "Petropavlovsky District",
      "Vorobyovsky District",
      "Repyovsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -204597,7 +204700,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:23",
-    "shipped": "2026-11-04T13:11:11"
+    "shipped": "2026-11-04T13:11:11",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -204605,7 +204710,7 @@
    "id": "dze",
    "name": "Dzerzhinsk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204662,7 +204767,8 @@
      "Chkalovsky District",
      "Vachsky District",
      "Sosnovsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -204680,7 +204786,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:24",
-    "shipped": "2026-11-04T13:11:12"
+    "shipped": "2026-11-04T13:11:12",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -204688,7 +204796,7 @@
    "id": "ceg",
    "name": "Chegemsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204745,7 +204853,8 @@
      "Elbrussky District",
      "Chereksky District",
      "Leskensky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -204763,7 +204872,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:48",
-    "shipped": "2026-11-04T13:11:12"
+    "shipped": "2026-11-04T13:11:12",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -204771,7 +204882,7 @@
    "id": "ore",
    "name": "Orenburgsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204824,7 +204935,8 @@
      "Ileksky District",
      "Tyulgansky District",
      "Belyayevsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -204842,7 +204954,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:24",
-    "shipped": "2026-11-04T13:11:13"
+    "shipped": "2026-11-04T13:11:13",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -204850,7 +204964,7 @@
    "id": "tli",
    "name": "Talitsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204929,7 +205043,8 @@
     "origin_was": [
      63.7242,
      57.0094
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -204950,7 +205065,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:25",
-    "shipped": "2026-11-04T13:11:13"
+    "shipped": "2026-11-04T13:11:13",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -204958,7 +205075,7 @@
    "id": "lix",
    "name": "Lipetsk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205009,7 +205126,8 @@
      "Ertilsky District",
      "Dobrovsky District",
      "Verkhnekhavsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -205027,7 +205145,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:25",
-    "shipped": "2026-11-04T13:11:14"
+    "shipped": "2026-11-04T13:11:14",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -205035,7 +205155,7 @@
    "id": "toy",
    "name": "Tolyatti",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205074,7 +205194,8 @@
      "Stavropolsky District",
      "Zhigulyovsk",
      "Shigonsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -205092,7 +205213,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:26",
-    "shipped": "2026-11-04T13:11:15"
+    "shipped": "2026-11-04T13:11:15",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -205100,7 +205223,7 @@
    "id": "vok",
    "name": "Voskresensky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205147,7 +205270,8 @@
      "Shatursky District",
      "Elektrogorsk",
      "Roshal urban okrug"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -205165,7 +205289,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:26",
-    "shipped": "2026-11-04T13:11:15"
+    "shipped": "2026-11-04T13:11:15",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -205173,7 +205299,7 @@
    "id": "nos",
    "name": "Novocheboksarsk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205222,7 +205348,8 @@
      "Mariinsko-Posadsky District",
      "Krasnochetaysky District",
      "Krasnoarmeysky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -205241,7 +205368,9 @@
     },
     "parked": "2026-11-04T05:13:13",
     "gated": "2026-11-04T05:52:58",
-    "shipped": "2026-11-04T13:11:16"
+    "shipped": "2026-11-04T13:11:16",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -205249,7 +205378,7 @@
    "id": "alk",
    "name": "Aleksinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205310,7 +205439,8 @@
      "Arsenyevsky District",
      "Novogurovsky",
      "Slavny"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -205329,7 +205459,9 @@
     },
     "parked": "2026-11-04T05:13:14",
     "gated": "2026-11-04T05:52:59",
-    "shipped": "2026-11-04T13:11:16"
+    "shipped": "2026-11-04T13:11:16",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -205337,7 +205469,7 @@
    "id": "srb",
    "name": "Saransk Urban District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205414,7 +205546,8 @@
      "Kochkurovsky District",
      "Bolsheignatovsky District",
      "Kadoshkinsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -205433,7 +205566,9 @@
     },
     "parked": "2026-11-04T05:13:14",
     "gated": "2026-11-04T05:52:59",
-    "shipped": "2026-11-04T13:11:17"
+    "shipped": "2026-11-04T13:11:17",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -205441,7 +205576,7 @@
    "id": "kgn",
    "name": "Kurgan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205524,7 +205659,8 @@
      "Polovinsky District",
      "Zverinogolovsky District",
      "Chastoozersky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -205547,7 +205683,9 @@
     },
     "parked": "2026-11-04T05:13:15",
     "gated": "2026-11-04T05:52:59",
-    "shipped": "2026-11-04T13:11:18"
+    "shipped": "2026-11-04T13:11:18",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -205555,7 +205693,7 @@
    "id": "khv",
    "name": "Khabarovsk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205596,7 +205734,8 @@
      "imeni Lazo Rayon",
      "Bikinsky Rayon",
      "Vyazemsky Rayon"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -205617,7 +205756,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:52",
-    "shipped": "2026-11-04T13:11:18"
+    "shipped": "2026-11-04T13:11:18",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -205625,7 +205766,7 @@
    "id": "sml",
    "name": "Smolensk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205698,7 +205839,8 @@
      "Khislavichsky District",
      "Yershichsky District",
      "Glinkovsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -205717,7 +205859,9 @@
     },
     "parked": "2026-11-04T05:13:15",
     "gated": "2026-11-04T05:53:00",
-    "shipped": "2026-11-04T13:11:19"
+    "shipped": "2026-11-04T13:11:19",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -205725,7 +205869,7 @@
    "id": "blk",
    "name": "Belgorodsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205774,7 +205918,8 @@
      "Borisovsky District",
      "Ivnyansky District",
      "Krasnoyaruzhsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -205793,7 +205938,9 @@
     },
     "parked": "2026-11-04T05:13:15",
     "gated": "2026-11-04T05:53:00",
-    "shipped": "2026-11-04T13:11:19"
+    "shipped": "2026-11-04T13:11:19",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -205801,7 +205948,7 @@
    "id": "ses",
    "name": "Sergiyevo-Posadsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205842,7 +205989,8 @@
      "Solnechnogorsky District",
      "Dubna",
      "Taldomsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -205861,7 +206009,9 @@
     },
     "parked": "2026-11-04T05:13:16",
     "gated": "2026-11-04T05:53:01",
-    "shipped": "2026-11-04T13:11:20"
+    "shipped": "2026-11-04T13:11:20",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -205869,7 +206019,7 @@
    "id": "gus",
    "name": "Gudermessky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205920,7 +206070,8 @@
      "Shatoysky District",
      "Itum-Kalinsky District",
      "Sharoysky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -205940,7 +206091,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:48",
-    "shipped": "2026-11-04T13:11:21"
+    "shipped": "2026-11-04T13:11:21",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -205948,7 +206101,7 @@
    "id": "msk",
    "name": "Minusinsk Urban District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206015,7 +206168,8 @@
      "Karatuzsky Rayon",
      "Ordzhonikidzevsky Rayon",
      "Sorsk"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -206037,7 +206191,9 @@
     },
     "parked": "2026-11-04T05:13:16",
     "gated": "2026-11-04T05:53:14",
-    "shipped": "2026-11-04T13:11:21"
+    "shipped": "2026-11-04T13:11:21",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -206045,7 +206201,7 @@
    "id": "kry",
    "name": "Kurganinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206094,7 +206250,8 @@
     "origin_was": [
      40.6084,
      44.8734
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -206113,7 +206270,9 @@
     },
     "parked": "2026-11-04T05:13:17",
     "gated": "2026-11-04T05:53:10",
-    "shipped": "2026-11-04T13:11:22"
+    "shipped": "2026-11-04T13:11:22",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -206121,7 +206280,7 @@
    "id": "dyu",
    "name": "Dyurtyulinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206194,7 +206353,8 @@
     "origin_was": [
      54.8594,
      55.4882
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -206213,7 +206373,9 @@
     },
     "parked": "2026-11-04T05:13:17",
     "gated": "2026-11-04T05:53:01",
-    "shipped": "2026-11-04T13:11:23"
+    "shipped": "2026-11-04T13:11:23",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -206221,7 +206383,7 @@
    "id": "ory",
    "name": "Oryol",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206306,7 +206468,8 @@
      "Сосковский район",
      "Znamensky District",
      "Корсаковский район"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -206325,7 +206488,9 @@
     },
     "parked": "2026-11-04T05:13:18",
     "gated": "2026-11-04T05:53:01",
-    "shipped": "2026-11-04T13:11:23"
+    "shipped": "2026-11-04T13:11:23",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -206333,7 +206498,7 @@
    "id": "pls",
    "name": "Plesetsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206388,7 +206553,8 @@
     "origin_was": [
      40.291,
      62.7076
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -206410,7 +206576,9 @@
     },
     "parked": "2026-11-04T05:13:18",
     "gated": "2026-11-04T05:53:18",
-    "shipped": "2026-11-04T13:11:24"
+    "shipped": "2026-11-04T13:11:24",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -206418,7 +206586,7 @@
    "id": "kba",
    "name": "Kabansky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206477,7 +206645,8 @@
     "origin_was": [
      106.6492,
      52.0507
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -206499,7 +206668,9 @@
     },
     "parked": "2026-11-04T05:13:19",
     "gated": "2026-11-04T05:53:14",
-    "shipped": "2026-11-04T13:11:25"
+    "shipped": "2026-11-04T13:11:25",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -206507,7 +206678,7 @@
    "id": "zal",
    "name": "Zalari municipal region",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206578,7 +206749,8 @@
     "origin_was": [
      102.501,
      53.5548
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -206600,7 +206772,9 @@
     },
     "parked": "2026-11-04T05:13:19",
     "gated": "2026-11-04T05:53:15",
-    "shipped": "2026-11-04T13:11:25"
+    "shipped": "2026-11-04T13:11:25",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -206608,7 +206782,7 @@
    "id": "lyd",
    "name": "Lyudinovsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206679,7 +206853,8 @@
     "origin_was": [
      34.4405,
      53.8698
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -206700,7 +206875,9 @@
     },
     "parked": "2026-11-04T05:13:19",
     "gated": "2026-11-04T05:53:02",
-    "shipped": "2026-11-04T13:11:26"
+    "shipped": "2026-11-04T13:11:26",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -206708,7 +206885,7 @@
    "id": "yos",
    "name": "Yoshkar-Ola",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206771,7 +206948,8 @@
      "Kuzhenersky District",
      "Kilemarsky District",
      "Yurinsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -206790,7 +206968,9 @@
     },
     "parked": "2026-11-04T05:13:20",
     "gated": "2026-11-04T05:53:02",
-    "shipped": "2026-11-04T13:11:26"
+    "shipped": "2026-11-04T13:11:26",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -206798,7 +206978,7 @@
    "id": "vld",
    "name": "Vladikavkaz City District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206847,7 +207027,8 @@
      "Kirovsky District",
      "Digorsky District",
      "Irafsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -206865,7 +207046,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:49",
-    "shipped": "2026-11-04T13:11:27"
+    "shipped": "2026-11-04T13:11:27",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -206873,7 +207056,7 @@
    "id": "shs",
    "name": "Shakhty City District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206922,7 +207105,8 @@
      "Усть-Донецкий район",
      "Konstantinovsky District",
      "Vesyolovsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -206943,7 +207127,9 @@
     },
     "parked": "2026-11-04T05:13:20",
     "gated": "2026-11-04T05:53:11",
-    "shipped": "2026-11-04T13:11:28"
+    "shipped": "2026-11-04T13:11:28",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -206951,7 +207137,7 @@
    "id": "res",
    "name": "Resort Town of Sochi (municipal formation)",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206988,7 +207174,8 @@
      "Resort Town of Sochi (municipal formation)",
      "Tuapsinsky District",
      "Apsheronsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -207009,7 +207196,9 @@
     },
     "parked": "2026-11-04T05:13:21",
     "gated": "2026-11-04T05:53:11",
-    "shipped": "2026-11-04T13:11:28"
+    "shipped": "2026-11-04T13:11:28",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -207017,7 +207206,7 @@
    "id": "gak",
    "name": "Gatchinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207058,7 +207247,8 @@
      "Korotka District",
      "Laukaa District",
      "Volosovsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -207077,7 +207267,9 @@
     },
     "parked": "2026-11-04T05:13:21",
     "gated": "2026-11-04T05:53:19",
-    "shipped": "2026-11-04T13:11:29"
+    "shipped": "2026-11-04T13:11:29",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -207085,7 +207277,7 @@
    "id": "urb",
    "name": "urban okrug of Derbent",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207138,7 +207330,8 @@
      "Dokuzparinsky District",
      "Khivsky District",
      "Kurakhsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -207159,7 +207352,9 @@
     },
     "parked": "2026-11-04T05:19:19",
     "gated": "2026-11-04T05:53:21",
-    "shipped": "2026-11-04T13:11:29"
+    "shipped": "2026-11-04T13:11:29",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one town in its countryside: its centre is the zone's top job cell"
@@ -207170,7 +207365,7 @@
    "id": "krb",
    "name": "Karabudakhkentsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207229,7 +207424,8 @@
      "Charodinsky District",
      "Kulinsky District",
      "Agulsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -207247,7 +207443,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:49",
-    "shipped": "2026-11-04T13:11:30"
+    "shipped": "2026-11-04T13:11:30",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -207255,7 +207453,7 @@
    "id": "sov",
    "name": "Sarov",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207334,7 +207532,8 @@
      "Spassky District",
      "Bolshemurashkinsky District",
      "Diveyevsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -207353,7 +207552,9 @@
     },
     "parked": "2026-11-04T05:13:22",
     "gated": "2026-11-04T05:53:03",
-    "shipped": "2026-11-04T13:11:31"
+    "shipped": "2026-11-04T13:11:31",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -207361,7 +207562,7 @@
    "id": "tuk",
    "name": "Tuymazinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207414,7 +207615,8 @@
      "Blagovarsky District",
      "Bizhbulyaksky District",
      "Yermekeyevsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -207433,7 +207635,9 @@
     },
     "parked": "2026-11-04T05:13:22",
     "gated": "2026-11-04T05:53:03",
-    "shipped": "2026-11-04T13:11:31"
+    "shipped": "2026-11-04T13:11:31",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -207441,7 +207645,7 @@
    "id": "alv",
    "name": "Almetyevsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207490,7 +207694,8 @@
      "Muslyumovsky District",
      "Yutazinsky District",
      "Cheremshansky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -207509,7 +207714,9 @@
     },
     "parked": "2026-11-04T05:13:23",
     "gated": "2026-11-04T05:53:03",
-    "shipped": "2026-11-04T13:11:32"
+    "shipped": "2026-11-04T13:11:32",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -207517,7 +207724,7 @@
    "id": "kmu",
    "name": "Kolomna urban okrug",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207564,7 +207771,8 @@
      "городской округ Зарайск",
      "городской округ Озёры",
      "городской округ Серебряные"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -207583,7 +207791,9 @@
     },
     "parked": "2026-11-04T05:13:23",
     "gated": "2026-11-04T05:53:04",
-    "shipped": "2026-11-04T13:11:33"
+    "shipped": "2026-11-04T13:11:33",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -207591,7 +207801,7 @@
    "id": "sug",
    "name": "Surgut",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207634,7 +207844,8 @@
      "Nefteyugansky District",
      "Pyt-Yakh",
      "городской округ Когалым"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -207657,7 +207868,9 @@
     },
     "parked": "2026-11-04T05:13:23",
     "gated": "2026-11-04T05:53:04",
-    "shipped": "2026-11-04T13:11:34"
+    "shipped": "2026-11-04T13:11:34",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -207665,7 +207878,7 @@
    "id": "zel",
    "name": "Zelenodolsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207734,7 +207947,8 @@
      "Shemurshinsky District",
      "Poretsky District",
      "Shumerlinsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -207752,7 +207966,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:27",
-    "shipped": "2026-11-04T13:11:34"
+    "shipped": "2026-11-04T13:11:34",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -207760,7 +207976,7 @@
    "id": "grl",
    "name": "Gorno-Altaysk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207847,7 +208063,8 @@
     "origin_was": [
      85.9411,
      51.9536
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -207868,7 +208085,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:27",
-    "shipped": "2026-11-04T13:11:35"
+    "shipped": "2026-11-04T13:11:35",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -207876,7 +208095,7 @@
    "id": "vog",
    "name": "Volgodonsk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207933,7 +208152,8 @@
      "Дубовский район",
      "Remontnensky District",
      "Zavetinsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -207951,7 +208171,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:28",
-    "shipped": "2026-11-04T13:11:35"
+    "shipped": "2026-11-04T13:11:35",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -207959,7 +208181,7 @@
    "id": "rjo",
    "name": "Rajon Nischnekamsk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208008,7 +208230,8 @@
      "Rybno-Slobodsky District",
      "Alkeyevsky District",
      "Novosheshminsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -208026,7 +208249,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:28",
-    "shipped": "2026-11-04T13:11:36"
+    "shipped": "2026-11-04T13:11:36",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -208034,7 +208259,7 @@
    "id": "kls",
    "name": "Klinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208091,7 +208316,8 @@
      "Ugransky District",
      "Tyomkinsky District",
      "Voskhod, Moscow Oblast"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -208109,7 +208335,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:29",
-    "shipped": "2026-11-04T13:11:37"
+    "shipped": "2026-11-04T13:11:37",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -208117,7 +208345,7 @@
    "id": "bly",
    "name": "Balakovsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208182,7 +208410,8 @@
      "Krasnopartizansky District",
      "Mikhaylovsky",
      "Shikhany"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -208203,7 +208432,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:29",
-    "shipped": "2026-11-04T13:11:37"
+    "shipped": "2026-11-04T13:11:37",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -208211,7 +208442,7 @@
    "id": "bok",
    "name": "Borisoglebsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208281,7 +208512,8 @@
     "origin_was": [
      42.0871,
      51.3538
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -208301,7 +208533,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:30",
-    "shipped": "2026-11-04T13:11:38"
+    "shipped": "2026-11-04T13:11:38",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -208309,7 +208543,7 @@
    "id": "khy",
    "name": "Khasavyurtovsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208358,7 +208592,8 @@
      "Tarumovsky District",
      "Nogaysky District",
      "городской округ Южно-Сухок"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-055400",
@@ -208376,7 +208611,9 @@
      "warn": []
     },
     "gated": "2026-11-04T06:13:31",
-    "shipped": "2026-11-04T13:11:38"
+    "shipped": "2026-11-04T13:11:38",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -208384,7 +208621,7 @@
    "id": "psk",
    "name": "Pskov",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208467,7 +208704,8 @@
      "Plyussky District",
      "Krasnogorodsky District",
      "Usvyatsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -208488,7 +208726,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:30",
-    "shipped": "2026-11-04T13:11:39"
+    "shipped": "2026-11-04T13:11:39",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -208496,7 +208736,7 @@
    "id": "vei",
    "name": "Veliky Novgorod",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208571,7 +208811,8 @@
      "Volotovsky District",
      "Maryovsky District",
      "Poddorsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-055400",
@@ -208592,7 +208833,9 @@
      ]
     },
     "gated": "2026-11-04T06:13:32",
-    "shipped": "2026-11-04T13:11:40"
+    "shipped": "2026-11-04T13:11:40",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -208600,7 +208843,7 @@
    "id": "cek",
    "name": "Cherkessk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208655,7 +208898,8 @@
      "Abazinsky District",
      "Adyge-Khablsky District",
      "Nogaysky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -208673,7 +208917,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:50",
-    "shipped": "2026-11-04T13:11:40"
+    "shipped": "2026-11-04T13:11:40",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -208681,7 +208927,7 @@
    "id": "yed",
    "name": "Yeysky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208726,7 +208972,8 @@
      "Primorsko-Akhtarsky District",
      "Starominsky District",
      "Щербиновский район"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -208744,7 +208991,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:31",
-    "shipped": "2026-11-04T13:11:41"
+    "shipped": "2026-11-04T13:11:41",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -208752,7 +209001,7 @@
    "id": "ors",
    "name": "Orsk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208807,7 +209056,8 @@
      "Домбаровский район",
      "Svetlinsky District",
      "Komarovsky"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -208825,7 +209075,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:31",
-    "shipped": "2026-11-04T13:11:41"
+    "shipped": "2026-11-04T13:11:41",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -208833,7 +209085,7 @@
    "id": "boy",
    "name": "Botlikhsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208888,7 +209140,8 @@
     "origin_was": [
      46.2035,
      42.6691
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -208908,7 +209161,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:50",
-    "shipped": "2026-11-04T13:11:42"
+    "shipped": "2026-11-04T13:11:42",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -208916,7 +209171,7 @@
    "id": "naf",
    "name": "Naro-Fominsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208967,7 +209222,8 @@
      "Yukhnovsky District",
      "Iznoskovsky District",
      "городской округ Молодёжный"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -208985,7 +209241,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:31",
-    "shipped": "2026-11-04T13:11:42"
+    "shipped": "2026-11-04T13:11:42",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -208993,7 +209251,7 @@
    "id": "sps",
    "name": "Spassk-Dalny",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209054,7 +209312,8 @@
     "origin_was": [
      132.8134,
      44.5973
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -209074,7 +209333,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:53",
-    "shipped": "2026-11-04T13:11:43"
+    "shipped": "2026-11-04T13:11:43",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -209082,7 +209343,7 @@
    "id": "bez",
    "name": "Berezniki",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209145,7 +209406,8 @@
      "Kochyovsky District",
      "Yurlinsky District",
      "Kosinsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -209167,7 +209429,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:32",
-    "shipped": "2026-11-04T13:11:43"
+    "shipped": "2026-11-04T13:11:43",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -209175,7 +209439,7 @@
    "id": "nih",
    "name": "Nizhnevartovsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209227,7 +209491,8 @@
     "origin_was": [
      76.6617,
      61.9444
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -209249,7 +209514,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:32",
-    "shipped": "2026-11-04T13:11:44"
+    "shipped": "2026-11-04T13:11:44",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -209257,7 +209524,7 @@
    "id": "sek",
    "name": "Seryshevsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209324,7 +209591,8 @@
     "origin_was": [
      128.3724,
      51.0935
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -209345,7 +209613,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:53",
-    "shipped": "2026-11-04T13:11:45"
+    "shipped": "2026-11-04T13:11:45",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -209353,7 +209623,7 @@
    "id": "noy",
    "name": "Novomoskovsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209406,7 +209676,8 @@
      "Tyoplo-Ogaryovsky District",
      "Kurkinsky District",
      "Kamensky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -209424,7 +209695,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:33",
-    "shipped": "2026-11-04T13:11:45"
+    "shipped": "2026-11-04T13:11:45",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -209432,7 +209705,7 @@
    "id": "bgs",
    "name": "Buguruslan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209505,7 +209778,8 @@
     "origin_was": [
      52.4298,
      53.6532
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -209526,7 +209800,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:33",
-    "shipped": "2026-11-04T13:11:46"
+    "shipped": "2026-11-04T13:11:46",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -209534,7 +209810,7 @@
    "id": "cbb",
    "name": "Chita",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209579,7 +209855,8 @@
      "Petrovsk-Zabaykalsky Rayon",
      "Ulyotovsky District",
      "Gorny"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -209601,7 +209878,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:34",
-    "shipped": "2026-11-04T13:11:46"
+    "shipped": "2026-11-04T13:11:46",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -209609,7 +209888,7 @@
    "id": "tys",
    "name": "Tayshetsky Rayon",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209656,7 +209935,8 @@
     "origin_was": [
      97.9957,
      55.9392
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -209678,7 +209958,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:34",
-    "shipped": "2026-11-04T13:11:47"
+    "shipped": "2026-11-04T13:11:47",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -209686,7 +209968,7 @@
    "id": "nzr",
    "name": "Nazranovsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209735,7 +210017,8 @@
      "Malgobek",
      "городской округ Магас",
      "Dzheyrakhsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -209755,7 +210038,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:51",
-    "shipped": "2026-11-04T13:11:47"
+    "shipped": "2026-11-04T13:11:47",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -209763,7 +210048,7 @@
    "id": "mrs",
    "name": "Murmansk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209808,7 +210093,8 @@
      "Petsamo District",
      "ЗАТО Заозёрск",
      "Vidyayevo"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -209829,7 +210115,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:35",
-    "shipped": "2026-11-04T13:11:48"
+    "shipped": "2026-11-04T13:11:48",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -209837,7 +210125,7 @@
    "id": "siy",
    "name": "Shipunovsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209908,7 +210196,8 @@
     "origin_was": [
      82.261,
      52.2255
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -209929,7 +210218,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:35",
-    "shipped": "2026-11-04T13:11:48"
+    "shipped": "2026-11-04T13:11:48",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -209937,7 +210228,7 @@
    "id": "syz",
    "name": "Syzran",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209988,7 +210279,8 @@
      "Krasnoarmeysky District",
      "Pestravsky District",
      "Khvorostyansky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -210008,7 +210300,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:35",
-    "shipped": "2026-11-04T13:11:49"
+    "shipped": "2026-11-04T13:11:49",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -210016,7 +210310,7 @@
    "id": "ngi",
    "name": "Noginsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210053,7 +210347,8 @@
      "Noginsky District",
      "Elektrostal",
      "городской округ Черноголов"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -210071,7 +210366,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:36",
-    "shipped": "2026-11-04T13:11:50"
+    "shipped": "2026-11-04T13:11:50",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -210079,7 +210376,7 @@
    "id": "bsk",
    "name": "Balashovsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210136,7 +210433,8 @@
      "Romanovsky District",
      "Turkovsky District",
      "Baltaysky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -210154,7 +210452,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:36",
-    "shipped": "2026-11-04T13:11:50"
+    "shipped": "2026-11-04T13:11:50",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -210162,7 +210462,7 @@
    "id": "yee",
    "name": "Yelets",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210221,7 +210521,8 @@
      "Lev-Tolstovsky District",
      "Volovsky District",
      "Краснинский район"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -210239,7 +210540,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:37",
-    "shipped": "2026-11-04T13:11:51"
+    "shipped": "2026-11-04T13:11:51",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -210247,7 +210550,7 @@
    "id": "buv",
    "name": "Budyonnovsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210292,7 +210595,8 @@
      "Levokumsky District",
      "Arzgirsky District",
      "Stepnovsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -210310,7 +210614,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:51",
-    "shipped": "2026-11-04T13:11:51"
+    "shipped": "2026-11-04T13:11:51",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -210318,7 +210624,7 @@
    "id": "bch",
    "name": "Belorechensky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210361,7 +210667,8 @@
      "Giaginsky District",
      "Koshekhablsky District",
      "Shovgenovsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -210379,7 +210686,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:37",
-    "shipped": "2026-11-04T13:11:52"
+    "shipped": "2026-11-04T13:11:52",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -210387,7 +210696,7 @@
    "id": "kst",
    "name": "Kostroma",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210438,7 +210747,8 @@
      "Ostrovsky District",
      "Buysky District",
      "Susaninsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -210457,7 +210767,9 @@
     },
     "parked": "2026-11-04T05:13:36",
     "gated": "2026-11-04T05:53:04",
-    "shipped": "2026-11-04T13:11:52"
+    "shipped": "2026-11-04T13:11:52",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -210465,7 +210777,7 @@
    "id": "sec",
    "name": "Sergiyevsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210532,7 +210844,8 @@
     "origin_was": [
      51.2081,
      53.8994
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -210551,7 +210864,9 @@
     },
     "parked": "2026-11-04T05:13:37",
     "gated": "2026-11-04T05:53:05",
-    "shipped": "2026-11-04T13:11:53"
+    "shipped": "2026-11-04T13:11:53",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -210559,7 +210874,7 @@
    "id": "pto",
    "name": "Petroskoi District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210608,7 +210923,8 @@
      "Pitkäranta District",
      "Prääsä District",
      "Lahdenpohja District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -210631,7 +210947,9 @@
     },
     "parked": "2026-11-04T05:13:37",
     "gated": "2026-11-04T05:53:19",
-    "shipped": "2026-11-04T13:11:53"
+    "shipped": "2026-11-04T13:11:53",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -210639,7 +210957,7 @@
    "id": "skh",
    "name": "Shakhunya Urban Okrug",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210733,7 +211051,8 @@
      "Pavinsky District",
      "Oktyabrsky District",
      "Mezhevskoy District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -210755,7 +211074,9 @@
     },
     "parked": "2026-11-04T05:13:38",
     "gated": "2026-11-04T05:53:05",
-    "shipped": "2026-11-04T13:11:54"
+    "shipped": "2026-11-04T13:11:54",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -210763,7 +211084,7 @@
    "id": "kmy",
    "name": "Kamyshin",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210814,7 +211135,8 @@
      "Staropoltavsky District",
      "Olkhovsky District",
      "Rudnyansky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -210833,7 +211155,9 @@
     },
     "parked": "2026-11-04T05:13:38",
     "gated": "2026-11-04T05:53:11",
-    "shipped": "2026-11-04T13:11:54"
+    "shipped": "2026-11-04T13:11:54",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -210841,7 +211165,7 @@
    "id": "tga",
    "name": "Taganrog City District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210880,7 +211204,8 @@
      "Neklinovsky District",
      "Matveyevo-Kurgansky District",
      "Kuybyshevsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -210899,7 +211224,9 @@
     },
     "parked": "2026-11-04T05:13:39",
     "gated": "2026-11-04T05:53:12",
-    "shipped": "2026-11-04T13:11:55"
+    "shipped": "2026-11-04T13:11:55",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -210907,7 +211234,7 @@
    "id": "kms",
    "name": "Komsomolsk-on-Amur",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210948,7 +211275,8 @@
      "Solnechny Rayon",
      "Komsomolsky",
      "Nanaysky Rayon"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -210969,7 +211297,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:54",
-    "shipped": "2026-11-04T13:11:55"
+    "shipped": "2026-11-04T13:11:55",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -210977,7 +211307,7 @@
    "id": "olh",
    "name": "Olhava District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211020,7 +211350,8 @@
      "Boksitogorsky District",
      "Koskenala District",
      "Lotinapelto District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -211039,7 +211370,9 @@
     },
     "parked": "2026-11-04T05:13:39",
     "gated": "2026-11-04T05:53:20",
-    "shipped": "2026-11-04T13:11:56"
+    "shipped": "2026-11-04T13:11:56",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -211122,7 +211455,7 @@
    "id": "uzh",
    "name": "Uzhursky Rayon",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211179,7 +211512,8 @@
     "origin_was": [
      89.815,
      55.3083
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -211198,7 +211532,9 @@
     },
     "parked": "2026-11-04T05:13:40",
     "gated": "2026-11-04T05:53:15",
-    "shipped": "2026-11-04T13:11:57"
+    "shipped": "2026-11-04T13:11:57",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -211206,7 +211542,7 @@
    "id": "nvo",
    "name": "Novolyalinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211259,7 +211595,8 @@
      "Волчанский городской округ",
      "Гаринский городской округ",
      "Pelym"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -211282,7 +211619,9 @@
     },
     "parked": "2026-11-04T05:13:40",
     "gated": "2026-11-04T05:53:06",
-    "shipped": "2026-11-04T13:11:58"
+    "shipped": "2026-11-04T13:11:58",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -211290,7 +211629,7 @@
    "id": "krt",
    "name": "Karasuksky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211351,7 +211690,8 @@
      "Khabarsky District",
      "Burlinsky District",
      "Tabunsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -211375,7 +211715,9 @@
     },
     "parked": "2026-11-04T05:13:41",
     "gated": "2026-11-04T05:53:15",
-    "shipped": "2026-11-04T13:11:58"
+    "shipped": "2026-11-04T13:11:58",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -211383,7 +211725,7 @@
    "id": "glz",
    "name": "Glazov",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211444,7 +211786,8 @@
      "Nagorsky District",
      "Uninsky District",
      "Bogorodsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -211467,7 +211810,9 @@
     },
     "parked": "2026-11-04T05:13:41",
     "gated": "2026-11-04T05:53:06",
-    "shipped": "2026-11-04T13:11:59"
+    "shipped": "2026-11-04T13:11:59",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -211475,7 +211820,7 @@
    "id": "syk",
    "name": "Syktyvkar Urban Okrug",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211522,7 +211867,8 @@
      "Syktyvdinsky District",
      "Sysolsky District",
      "Koygorodsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -211544,7 +211890,9 @@
     },
     "parked": "2026-11-04T05:13:42",
     "gated": "2026-11-04T05:53:20",
-    "shipped": "2026-11-04T13:11:59"
+    "shipped": "2026-11-04T13:11:59",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -211552,7 +211900,7 @@
    "id": "isi",
    "name": "Ishimsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211609,7 +211957,8 @@
      "Berdyuzhsky District",
      "Sorokinsky District",
      "Armizonsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -211632,7 +211981,9 @@
     },
     "parked": "2026-11-04T05:13:42",
     "gated": "2026-11-04T05:53:06",
-    "shipped": "2026-11-04T13:12:00"
+    "shipped": "2026-11-04T13:12:00",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -211640,7 +211991,7 @@
    "id": "khd",
    "name": "Kholmsky District",
    "kind": "zone",
-   "status": "parked",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211701,7 +212052,8 @@
     "hand_edit": {
      "task": "T-5657",
      "why": "the inhabited Kurils (Kunashir, Shikotan, Iturup, Paramushir; Sakhalin Oblast, about 21,000 people) fold into the Sakhalin zone, no new zone (Anita 12-07)"
-    }
+    },
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261207-144517",
@@ -211712,7 +212064,9 @@
      "build": 3.5
     },
     "reason": "build failed: ile \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\plan_sources.py\", line 749, in state_units\n    st = load_state()\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\plan_sources.py\", line 579, in load_state\n    with open(WORK / \"state.pkl\", \"rb\") as f:\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\worldplan\\\\state.pkl'",
-    "parked": "2026-12-07T15:08:21"
+    "parked": "2026-12-07T15:08:21",
+    "claim": "20261208-052924",
+    "rebuilt_from": "parked"
    }
   },
   {
@@ -211720,7 +212074,7 @@
    "id": "ryi",
    "name": "Rybinsky Rayon",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211775,7 +212129,8 @@
     "origin_was": [
      94.7089,
      55.5482
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -211796,7 +212151,9 @@
     },
     "parked": "2026-11-04T05:13:43",
     "gated": "2026-11-04T05:53:16",
-    "shipped": "2026-11-04T13:12:01"
+    "shipped": "2026-11-04T13:12:01",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -211804,7 +212161,7 @@
    "id": "kuv",
    "name": "Kuybyshevsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211857,7 +212214,8 @@
      "Ubinsky District",
      "Ust-Tarksky District",
      "Severny District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -211881,7 +212239,9 @@
     },
     "parked": "2026-11-04T05:13:43",
     "gated": "2026-11-04T05:53:16",
-    "shipped": "2026-11-04T13:12:01"
+    "shipped": "2026-11-04T13:12:01",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -211889,7 +212249,7 @@
    "id": "lgk",
    "name": "Lagansky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211950,7 +212310,8 @@
     "origin_was": [
      47.3682,
      45.39
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -211975,7 +212336,9 @@
     },
     "parked": "2026-11-04T05:13:44",
     "gated": "2026-11-04T05:53:12",
-    "shipped": "2026-11-04T13:12:02"
+    "shipped": "2026-11-04T13:12:02",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -211983,7 +212346,7 @@
    "id": "svt",
    "name": "Sovetsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212022,7 +212385,8 @@
      "Yugorsk",
      "Kondinsky District",
      "городской округ Урай"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -212046,7 +212410,9 @@
     },
     "parked": "2026-11-04T05:13:44",
     "gated": "2026-11-04T05:53:07",
-    "shipped": "2026-11-04T13:12:02"
+    "shipped": "2026-11-04T13:12:02",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -212054,7 +212420,7 @@
    "id": "vyb",
    "name": "Vyborgsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212089,7 +212455,8 @@
     "unit_names": [
      "Vyborgsky District",
      "Käkisalmi District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -212110,7 +212477,9 @@
     },
     "parked": "2026-11-04T05:13:45",
     "gated": "2026-11-04T05:53:20",
-    "shipped": "2026-11-04T13:12:03"
+    "shipped": "2026-11-04T13:12:03",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -212118,7 +212487,7 @@
    "id": "try",
    "name": "Troitsky district",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212163,7 +212532,8 @@
      "Увельский район",
      "Troitsk",
      "Oktyabrsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -212182,7 +212552,9 @@
     },
     "parked": "2026-11-04T05:13:45",
     "gated": "2026-11-04T05:53:07",
-    "shipped": "2026-11-04T13:12:03"
+    "shipped": "2026-11-04T13:12:03",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -212190,7 +212562,7 @@
    "id": "dzn",
    "name": "Dzun-Khemchiksky Kozhuun",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212251,7 +212623,8 @@
     "origin_was": [
      91.5665,
      51.2863
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -212274,7 +212647,9 @@
     },
     "parked": "2026-11-04T05:13:46",
     "gated": "2026-11-04T05:53:16",
-    "shipped": "2026-11-04T13:12:04"
+    "shipped": "2026-11-04T13:12:04",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -212351,7 +212726,7 @@
    "id": "nii",
    "name": "Nizhneingashsky Rayon",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212414,7 +212789,8 @@
     "origin_was": [
      96.5458,
      56.2007
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-055400",
@@ -212435,7 +212811,9 @@
      ]
     },
     "gated": "2026-11-04T06:13:32",
-    "shipped": "2026-11-04T13:12:05"
+    "shipped": "2026-11-04T13:12:05",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -212443,7 +212821,7 @@
    "id": "ksn",
    "name": "Krasnokamsk District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212490,7 +212868,8 @@
      "Okhansky District",
      "Sivinsky District",
      "Bolshesosnovsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -212511,7 +212890,9 @@
     },
     "parked": "2026-11-04T05:13:46",
     "gated": "2026-11-04T05:53:08",
-    "shipped": "2026-11-04T13:12:06"
+    "shipped": "2026-11-04T13:12:06",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -212519,7 +212900,7 @@
    "id": "bzi",
    "name": "Borzinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212570,7 +212951,8 @@
      "Ononsky District",
      "Alexandrovo-Zavodsky District",
      "Aginsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -212593,7 +212975,9 @@
     },
     "parked": "2026-11-04T05:13:47",
     "gated": "2026-11-04T05:53:17",
-    "shipped": "2026-11-04T13:12:06"
+    "shipped": "2026-11-04T13:12:06",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -212601,7 +212985,7 @@
    "id": "kme",
    "name": "Kamensky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212658,7 +213042,8 @@
      "Krutikhinsky District",
      "Bayevsky District",
      "Suyetsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -212679,7 +213064,9 @@
     },
     "parked": "2026-11-04T05:13:47",
     "gated": "2026-11-04T05:53:17",
-    "shipped": "2026-11-04T13:12:07"
+    "shipped": "2026-11-04T13:12:07",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -212687,7 +213074,7 @@
    "id": "src",
    "name": "Serpukhovsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212726,7 +213113,8 @@
      "Serpukhovsky District",
      "Protvino urban okrug",
      "Pushchino"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -212747,7 +213135,9 @@
     },
     "parked": "2026-11-04T05:13:48",
     "gated": "2026-11-04T05:53:08",
-    "shipped": "2026-11-04T13:12:07"
+    "shipped": "2026-11-04T13:12:07",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -212755,7 +213145,7 @@
    "id": "knh",
    "name": "Kantalahti District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212800,7 +213190,8 @@
      "Olenegorsk",
      "Koutero District",
      "Polyarnye Zori Urban Okrug"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -212820,7 +213211,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:38",
-    "shipped": "2026-11-04T13:12:08"
+    "shipped": "2026-11-04T13:12:08",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -212898,7 +213291,7 @@
    "id": "jac",
    "name": "Jaama District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212935,7 +213328,8 @@
      "Jaama District",
      "Sosnovy Bor",
      "Slantsevsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -212953,7 +213347,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:39",
-    "shipped": "2026-11-04T13:12:09"
+    "shipped": "2026-11-04T13:12:09",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -212961,7 +213357,7 @@
    "id": "tvr",
    "name": "Tavrichesky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213010,7 +213406,8 @@
      "Russko-Polyansky District",
      "Odessky District",
      "Okoneshnikovsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -213028,7 +213425,9 @@
      "warn": []
     },
     "gated": "2026-11-04T05:23:39",
-    "shipped": "2026-11-04T13:12:09"
+    "shipped": "2026-11-04T13:12:09",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -213036,7 +213435,7 @@
    "id": "iss",
    "name": "Isilkulsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213081,7 +213480,8 @@
      "Nazyvayevsky District",
      "Poltavsky District",
      "Krutinsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -213103,7 +213503,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:40",
-    "shipped": "2026-11-04T13:12:10"
+    "shipped": "2026-11-04T13:12:10",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -213111,7 +213513,7 @@
    "id": "tsk",
    "name": "Tarsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213160,7 +213562,8 @@
      "Znamensky District",
      "Sedelnikovsky District",
      "Bolsheukovsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -213183,7 +213586,9 @@
     },
     "parked": "2026-11-04T05:13:51",
     "gated": "2026-11-04T05:53:18",
-    "shipped": "2026-11-04T13:12:10"
+    "shipped": "2026-11-04T13:12:10",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one town in its countryside: its centre is the zone's top job cell"
@@ -213194,7 +213599,7 @@
    "id": "vey",
    "name": "Velikoustyugsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213241,7 +213646,8 @@
      "Babushkinsky District",
      "Tarnogsky District",
      "Nyuksensky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -213262,7 +213668,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:40",
-    "shipped": "2026-11-04T13:12:11"
+    "shipped": "2026-11-04T13:12:11",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -213270,7 +213678,7 @@
    "id": "nik",
    "name": "Nizhneudinsky Rayon",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213309,7 +213717,8 @@
      "городской округ Тулун",
      "Kuytunsky District",
      "Tulunsky Rayon"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -213331,7 +213740,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:41",
-    "shipped": "2026-11-04T13:12:12"
+    "shipped": "2026-11-04T13:12:12",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -213339,7 +213750,7 @@
    "id": "bbz",
    "name": "Birobidzhan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213382,7 +213793,8 @@
      "Leninsky District",
      "Oktyabrsky District",
      "Birobidzhansky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -213402,7 +213814,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:55",
-    "shipped": "2026-11-04T13:12:12"
+    "shipped": "2026-11-04T13:12:12",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -213410,7 +213824,7 @@
    "id": "sld",
    "name": "Shilkinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213453,7 +213867,8 @@
      "Sretensky District",
      "Baleysky District",
      "Shelopuginsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -213475,7 +213890,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:41",
-    "shipped": "2026-11-04T13:12:13"
+    "shipped": "2026-11-04T13:12:13",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -213483,7 +213900,7 @@
    "id": "skv",
    "name": "Skovorodinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213534,7 +213951,8 @@
     "origin_was": [
      123.9355,
      53.9783
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -213556,7 +213974,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:56",
-    "shipped": "2026-11-04T13:12:13"
+    "shipped": "2026-11-04T13:12:13",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -213564,7 +213984,7 @@
    "id": "poy",
    "name": "Pozharsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213611,7 +214031,8 @@
     "origin_was": [
      134.3034,
      46.4472
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -213634,7 +214055,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:56",
-    "shipped": "2026-11-04T13:12:14"
+    "shipped": "2026-11-04T13:12:14",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -213642,7 +214065,7 @@
    "id": "ktc",
    "name": "Kotlassky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213683,7 +214106,8 @@
      "Kotlassky District",
      "Lensky District",
      "Vilegodsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -213703,7 +214127,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:41",
-    "shipped": "2026-11-04T13:12:14"
+    "shipped": "2026-11-04T13:12:14",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -213711,7 +214137,7 @@
    "id": "ukh",
    "name": "Ukhta Urban Okrug",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213746,7 +214172,8 @@
     "unit_names": [
      "Ukhta Urban Okrug",
      "Sosnogorsk Municipal District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -213766,7 +214193,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:42",
-    "shipped": "2026-11-04T13:12:15"
+    "shipped": "2026-11-04T13:12:15",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -213774,7 +214203,7 @@
    "id": "kkm",
    "name": "Kukmorsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213813,7 +214242,8 @@
      "Baltasinsky District",
      "Sabinsky District",
      "Tyulyachinsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -213833,7 +214263,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:42",
-    "shipped": "2026-11-04T13:12:15"
+    "shipped": "2026-11-04T13:12:15",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -213841,7 +214273,7 @@
    "id": "okt",
    "name": "Oktyabrsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213880,7 +214312,8 @@
     "origin_was": [
      65.6456,
      62.5458
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -213901,7 +214334,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:43",
-    "shipped": "2026-11-04T13:12:16"
+    "shipped": "2026-11-04T13:12:16",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -213909,7 +214344,7 @@
    "id": "akh",
    "name": "Akhtubinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213946,7 +214381,8 @@
      "Akhtubinsky District",
      "Znamensk",
      "Chernoyarsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -213968,7 +214404,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:43",
-    "shipped": "2026-11-04T13:12:16"
+    "shipped": "2026-11-04T13:12:16",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -213976,7 +214414,7 @@
    "id": "tbo",
    "name": "Tobolsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214011,7 +214449,8 @@
     "unit_names": [
      "городской округ Тобольск",
      "Tobolsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-055400",
@@ -214031,7 +214470,9 @@
      ]
     },
     "gated": "2026-11-04T06:13:33",
-    "shipped": "2026-11-04T13:12:17"
+    "shipped": "2026-11-04T13:12:17",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one town in its countryside: its centre is the zone's top job cell"
@@ -214042,7 +214483,7 @@
    "id": "kre",
    "name": "Krasnokamensky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214083,7 +214524,8 @@
      "Zabaykalsky District",
      "Nerchinsko-Zavodsky District",
      "Kalgansky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -214103,7 +214545,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:44",
-    "shipped": "2026-11-04T13:12:17"
+    "shipped": "2026-11-04T13:12:17",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -214111,7 +214555,7 @@
    "id": "vex",
    "name": "Velsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214152,7 +214596,8 @@
      "Verkhnetoyemsky District",
      "Shenkursky District",
      "Krasnoborsky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -214175,7 +214620,9 @@
     },
     "parked": "2026-11-04T05:13:56",
     "gated": "2026-11-04T05:53:21",
-    "shipped": "2026-11-04T13:12:18"
+    "shipped": "2026-11-04T13:12:18",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one town in its countryside: its centre is the zone's top job cell"
@@ -214186,7 +214633,7 @@
    "id": "sez",
    "name": "Segezhsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214227,7 +214674,8 @@
      "Kostamus City District",
      "Puutoisten District",
      "Mujejärvi District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -214249,7 +214697,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:44",
-    "shipped": "2026-11-04T13:12:18"
+    "shipped": "2026-11-04T13:12:18",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -214257,7 +214707,7 @@
    "id": "kny",
    "name": "Khanty-Mansiysk Urban Okrug",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214292,7 +214742,8 @@
     "unit_names": [
      "Khanty-Mansiysk Urban Okrug",
      "Khanty-Mansiysky District"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -214315,7 +214766,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:45",
-    "shipped": "2026-11-04T13:12:19"
+    "shipped": "2026-11-04T13:12:19",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -214323,7 +214776,7 @@
    "id": "nyb",
    "name": "Noyabrsk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214356,7 +214809,8 @@
     "zone": "T-723",
     "unit_names": [
      "Noyabrsk"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -214379,7 +214833,9 @@
     },
     "parked": "2026-11-04T05:13:57",
     "gated": "2026-11-04T05:53:08",
-    "shipped": "2026-11-04T13:12:20"
+    "shipped": "2026-11-04T13:12:20",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one town in its countryside: its centre is the zone's top job cell",
@@ -214391,7 +214847,7 @@
    "id": "xaa",
    "name": "Нижнеилимский район",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214426,7 +214882,8 @@
     "unit_names": [
      "Нижнеилимский район",
      "Усть-Кутский район"
-    ]
+    ],
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -214447,7 +214904,9 @@
      ]
     },
     "gated": "2026-11-04T05:23:45",
-    "shipped": "2026-11-04T13:12:20"
+    "shipped": "2026-11-04T13:12:20",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -252563,7 +253022,7 @@
    "id": "sif",
    "name": "Simferopol",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -252964,7 +253423,8 @@
     "hand": {
      "task": "T-2344",
      "why": "Crimea's one zone of 2.02M split in three by where its councils lie"
-    }
+    },
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-194048",
@@ -252982,7 +253442,9 @@
      "warn": []
     },
     "gated": "2026-11-04T20:34:01",
-    "shipped": "2026-11-04T22:20:07"
+    "shipped": "2026-11-04T22:20:07",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -252990,7 +253452,7 @@
    "id": "sel",
    "name": "Sevastopol",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -253087,7 +253549,8 @@
     "hand": {
      "task": "T-2344",
      "why": "Crimea's one zone of 2.02M split in three by where its councils lie"
-    }
+    },
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-194048",
@@ -253105,7 +253568,9 @@
      "warn": []
     },
     "gated": "2026-11-04T20:34:02",
-    "shipped": "2026-11-04T22:20:08"
+    "shipped": "2026-11-04T22:20:08",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
@@ -253113,7 +253578,7 @@
    "id": "kcx",
    "name": "Kerch",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -253326,7 +253791,8 @@
     "hand": {
      "task": "T-2344",
      "why": "Crimea's one zone of 2.02M split in three by where its councils lie"
-    }
+    },
+    "rebuilt_for": "T-5657"
    },
    "run": {
     "run_batch": "20261104-194048",
@@ -253344,7 +253810,9 @@
      "warn": []
     },
     "gated": "2026-11-04T20:34:02",
-    "shipped": "2026-11-04T22:20:08"
+    "shipped": "2026-11-04T22:20:08",
+    "claim": "20261208-052924",
+    "rebuilt_from": "shipped"
    }
   },
   {
