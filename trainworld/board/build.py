@@ -50,6 +50,7 @@ UNSORTED = "not-sorted"
 DONE_DAYS = 7
 TRACK_LINES = ("track-rework", "track-simplify")   # the track rework view (T-5782)
 TRACK_SINCE = "2026-12-07"   # the split plan; closed track tasks from then on show as done
+TRACK_COLS = 7               # 200 px cards: fits a 1600 px window
 CLOSED_RE = re.compile(r"^(.*?)\s*\((\d{4}-\d\d-\d\d)\):\s*(.*)$")   # an ARCHIVE.md entry: title (day): outcome
 
 TASK_RE = re.compile(r"^- (T-\d+)\b\s*(.*)$")
@@ -372,7 +373,7 @@ def main():
         "rebuildq": rebuild_queue(),
         "worktrees": worktrees(),
         "asks": read_asks(args.asks, warnings),
-        "track": track_view(task_out, Path(args.tasks).resolve().parent),
+        "track": track_view(task_out, Path(args.tasks).resolve().parent, Path(args.out).with_name("track-layout.json")),
         "warnings": warnings,
     }
     archive = archive_entries(notes_index)
@@ -431,9 +432,60 @@ def archive_entries(index):
     return out
 
 
-def track_view(task_out, root):
-    """The track rework tab: its lines, the open ones with a fresh plan (tasks.py's own check), and those closed since
-    TRACK_SINCE, oldest first."""
+def track_layout(task_out, layout):
+    """Gives each open track task a place in layout ({id: {row, col, after}}), moving only what must move: a task keeps
+    its place while its prerequisites are the ones it was placed with and it is below them all. Finished prerequisites
+    stay listed (tasks.py done strips their ids from {after:}) and no entry is dropped, so finishing moves nothing."""
+    opened = {tid: t for tid, t in task_out.items() if t["line"] in TRACK_LINES}
+
+    def num(tid):
+        return int(tid[2:])
+
+    after = {}
+    for tid, t in opened.items():
+        named = {i for a in t["after"] for i in re.findall(r"T-\d+", a) if i in opened and i != tid}
+        finished = {i for i in layout.get(tid, {}).get("after", []) if i not in task_out}
+        after[tid] = sorted(named | finished, key=num)
+    moving = {tid for tid in opened if layout.get(tid, {}).get("after") != after[tid]}
+    used = {(e["row"], e["col"]) for tid, e in layout.items() if tid not in moving}
+
+    depth = {}
+
+    def depth_of(tid, seen):
+        if tid not in depth:
+            if tid in seen:      # a cycle in the tags: break it rather than hang
+                return 0
+            seen.add(tid)
+            depth[tid] = max((depth_of(p, seen) + 1 for p in after[tid] if p in opened), default=0)
+        return depth[tid]
+
+    for tid in opened:
+        depth_of(tid, set())
+    arrowed = {tid for tid in opened if after[tid]} | {p for deps in after.values() for p in deps}
+
+    # tasks with no arrows first, then prerequisites before the tasks that wait on them
+    for tid in sorted(opened, key=lambda i: (i in arrowed, depth[i], TRACK_LINES.index(opened[i]["line"]),
+                                             opened[i]["pri"] or "P9", num(i))):
+        above = [layout[p] for p in after[tid] if p in layout]
+        row = max((e["row"] + 1 for e in above), default=0)
+        if tid not in moving:
+            if layout[tid]["row"] >= row:
+                continue
+            used.discard((layout[tid]["row"], layout[tid]["col"]))
+        want = max(above, key=lambda e: e["row"])["col"] if above else 0
+        while all((row, c) in used for c in range(TRACK_COLS)):
+            row += 1
+        col = min((c for c in range(TRACK_COLS) if (row, c) not in used), key=lambda c: (abs(c - want), c))
+        used.add((row, col))
+        layout[tid] = {"row": row, "col": col, "after": after[tid]}
+
+
+def track_view(task_out, root, layout_path):
+    """The track rework tab: its lines, the open ones with a fresh plan (tasks.py's own check), those closed since
+    TRACK_SINCE, oldest first, and every card's stored place (kept in layout_path from build to build)."""
+    layout = json.loads(read(layout_path) or "{}")
+    track_layout(task_out, layout)
+    write_json(str(layout_path), layout)
     r = task_tool.Root(str(root))
     planned = [tid for tid, t in task_out.items() if t["line"] in TRACK_LINES and not task_tool.plan_problem(r, tid)]
     done, seen = [], set()
@@ -445,11 +497,11 @@ def track_view(task_out, root):
         seen.add(t["id"])
         done.append({"id": t["id"], "pri": t["pri"], "line": line, "text": m.group(1),
                      "day": m.group(2), "outcome": m.group(3)})
-    return {"lines": list(TRACK_LINES), "since": TRACK_SINCE, "planned": planned, "done": done[::-1]}
+    return {"lines": list(TRACK_LINES), "since": TRACK_SINCE, "planned": planned, "done": done[::-1], "layout": layout}
 
 
 def write_json(path, obj):
-    tmp = Path(path + ".tmp")
+    tmp = Path(f"{path}.{os.getpid()}.tmp")   # builds can overlap, and the track layout can't be worked out again
     tmp.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     os.replace(tmp, path)
 

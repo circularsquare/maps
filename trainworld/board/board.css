@@ -936,13 +936,16 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .tv-key span { display: inline-flex; align-items: center; gap: 5px; }
 .tv-key i { width: 3px; height: 12px; border-radius: 1px; background: var(--c); }
 .tv-band { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px; align-items: start; margin-bottom: 10px; }
-.tv-past .card.task .ttl { -webkit-line-clamp: 1; color: var(--muted); }
+.card.tv-done { background: var(--soft); }
+.tv-done .name, .tv-done .ttl { color: var(--muted); }
 .tv-done.closed .ttl { font-style: italic; }
 #track .card.task .ttl { -webkit-line-clamp: 2; }
 #track .card.task .foot { display: none; }
 .tv-wrap { overflow-x: auto; padding-bottom: 8px; }
-.tv-graph { position: relative; display: grid; gap: 16px 14px; align-items: start; width: max-content; }
-.tv-graph > .card { position: relative; z-index: 1; }
+/* one row height, so a card that loses its tags on finishing doesn't shift the rows under it */
+.tv-graph { position: relative; display: grid; grid-auto-rows: 100px; gap: 16px 14px; width: max-content; }
+.tv-graph > .card { position: relative; z-index: 1; overflow: hidden; display: flex; flex-direction: column; }
+.tv-graph > .card > * { flex: none; }
 .tv-head { font-size: 12px; font-weight: 700; color: var(--muted); margin: 4px 0; }
 .tv-arrows { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; overflow: visible; }
 .tv-arrows path { fill: none; stroke: var(--muted); stroke-width: 1.2; opacity: 0.7; }

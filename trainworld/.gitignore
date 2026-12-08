@@ -9,6 +9,7 @@ data/packs/
 data/work/
 # the board: players' names and messages, Anita's comments, derived data (maps is public)
 board/data.json
+board/track-layout.json
 board/history.json
 board/line-counts.json
 notes/task-history-ids.json
