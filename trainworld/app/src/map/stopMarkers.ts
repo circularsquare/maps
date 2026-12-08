@@ -4,7 +4,7 @@
 // line colour at all (a plain grey ring, T-476). Stations a stop can be added at without changing
 // the line's path (on it, or past an end on track it can carry on over, T-237) are drawn on top, a
 // little smaller than the stops. The tiers are the clock worker's, from the line tool's own search
-// (`TrackApi::stop_tiers`). The rest sit behind, smaller and greyer still: either joined to the
+// (`TrackApi::marker_tiers`, followed by `TrackApi::loop_tiers` for loop offers). The rest sit behind, smaller and greyer still: either joined to the
 // route by track (a click adds the stop and the route changes) or not joined at all (a click says
 // why it cannot be added).
 //
@@ -106,16 +106,16 @@ export function sizeAt(zoom: number): number {
 }
 
 /**
- * The tiers as the clock worker works them out (`TrackApi::stop_tiers`, T-237): per station node
+ * The tiers as the clock worker works them out (`TrackApi::marker_tiers` + `TrackApi::loop_tiers`, T-237, T-5794): per station node
  * its tier, 0 on, 1 route, 2 reroute, 3 cut, 4 reverse, 5 close, 6 open, 7 turn, 8 unturn, 9 tram, 10 port, 11 oneWay, and for 4
  * the station trains would reverse at (T-797), from the same search a click makes, so a station past
- * an end that the line can carry on to is on route.
+ * an end that the line can carry on to is on route. Passing `into` overlays `loop_tiers` onto an existing map.
  */
-function tiersFrom(d: Float64Array, w: WorldView, revAt: Map<string, string>): Map<string, StopTier> {
+function tiersFrom(d: Float64Array, w: WorldView, revAt: Map<string, string>, into?: Map<string, StopTier>): Map<string, StopTier> {
   const names: StopTier[] = ["on", "route", "reroute", "cut", "reverse", "close", "open", "turn", "unturn", "tram", "port", "oneWay"];
   const byNum = new Map(w.save.stations.map((s) => [s.num, s.id]));
-  const out = new Map<string, StopTier>();
-  revAt.clear();
+  const out = into ?? new Map<string, StopTier>();
+  if (!into) revAt.clear();
   for (let i = 0; i + 2 < d.length; i += 3) {
     const id = byNum.get(d[i]);
     if (id === undefined) continue;
@@ -413,8 +413,9 @@ export class StopMarkers {
       // state of the same edit, ground landing) they stand whole, loops included (T-4223).
       const estimate = stopTiers(w, this.line);
       const stopsKey = planStopsOf(this.line).join();
+      const same = sameLine && this.fromWorker !== null && this.workerStops === stopsKey;
+      const prev = same ? this.fromWorker : null;
       if (sameLine && this.fromWorker) {
-        const same = this.workerStops === stopsKey;
         const stops = new Set(planStopsOf(this.line));
         for (const s of estimate.keys()) {
           const was = this.fromWorker.get(s);
@@ -426,16 +427,35 @@ export class StopMarkers {
       }
       this.tiers = estimate;
       this.applyGuesses();
-      // the clock worker's tiers, from the line tool's own search (T-237), replace this estimate
+      // the clock worker's tiers, from the line tool's own search (T-237), replace this estimate;
+      // send loop offers alongside (T-5794) so no click lands between them, while markers draw first
       const asked = ++this.asked;
-      void queryClock({ what: "stopTiers", line: id }).then((d) => {
+      const markersP = queryClock({ what: "markerTiers", line: id });
+      const loopsP = queryClock({ what: "loopTiers", line: id });
+      void markersP.then((d) => {
         if (!d || asked !== this.asked || world.peek() !== w || !this.line) return;
-        this.tiers = this.fromWorker = tiersFrom(d, w, this.revAt);
-        this.workerStops = stopsKey;
+        const base = tiersFrom(d, w, this.revAt);
+        const shown = new Map(base);
+        if (prev) {
+          for (const [s, t] of prev) {
+            if ((t === "close" || t === "turn" || t === "unturn") && shown.has(s)) shown.set(s, t);
+          }
+        }
+        this.tiers = this.fromWorker = shown;
+        // hold tiersFresh() false until loopTiers for this world lands too
+        this.workerStops = null;
         this.applyGuesses();
         this.place();
         this.overlay.invalidate();
-        this.loopWaited();
+        void loopsP.then((ld) => {
+          if (!ld || asked !== this.asked || world.peek() !== w || !this.line) return;
+          this.tiers = this.fromWorker = tiersFrom(ld, w, this.revAt, base);
+          this.workerStops = stopsKey;
+          this.applyGuesses();
+          this.place();
+          this.overlay.invalidate();
+          this.loopWaited();
+        });
       });
       this.place();
       // the network the renderer holds follows the world a moment later

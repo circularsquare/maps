@@ -31,6 +31,21 @@ pub(super) fn set_stops_data(net: &Network, id: u32, stops: &[u32]) -> Option<Li
     Some(d)
 }
 
+/// Loop offers for one line, computed once from the dry-run helpers in `route_search` (R36).
+struct LoopOffers {
+    turn_at: Vec<u32>,
+    unturn_at: Option<u32>,
+    can_close: bool,
+}
+
+fn loop_offers(net: &Network, line: u32) -> LoopOffers {
+    LoopOffers {
+        turn_at: turn_offers(net, line).into_iter().map(|t| t.branch).collect(),
+        unturn_at: unturn_at(net, line),
+        can_close: close_offer(net, line),
+    }
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     // ---- lines
@@ -746,6 +761,8 @@ impl TrackApi {
     /// (`open_loop`, T-3021), 9 a train line reaches it only over tram track (T-3889), 10 a ferry port (T-3911),
     /// 11 track joins it to the line but one-way track direction blocks it (T-5193). Worked out with
     /// `insert_stop`'s own search, so the markers say what a click does. Empty if the line is not there.
+    /// Invariant (T-5794, R36): `stop_tiers(n)` == `loop_tiers(n)` where `loop_tiers` lists `n`, else
+    /// `marker_tiers(n)`; all three share `tier_head` and `tiers_in`.
     pub fn stop_tiers(&self, line: u32) -> Vec<f64> {
         let net = &self.w.net;
         if !net.line_ok(line) {
@@ -755,7 +772,75 @@ impl TrackApi {
         self.stop_tiers_with(line, &mut memo)
     }
 
+    /// T-5794: station tiers without loop offers (no loop routing), so stop markers refresh without
+    /// waiting for `close_offer`/`turn_offers`. Overlay `loop_tiers(line)` to obtain `stop_tiers(line)`.
+    pub fn marker_tiers(&self, line: u32) -> Vec<f64> {
+        let net = &self.w.net;
+        if !net.line_ok(line) {
+            return vec![];
+        }
+        let mut memo = HopMemo::for_stop_scan(net, net.line_stops(line));
+        self.tiers_in(line, &mut memo, None)
+    }
+
+    /// T-5794 (R36): loop-offer tiers (5 close, 7 turn, 8 unturn) for `line`'s stops, using the
+    /// same `tier_head` precedence chain as `stop_tiers`.
+    pub fn loop_tiers(&self, line: u32) -> Vec<f64> {
+        let net = &self.w.net;
+        if !net.line_ok(line) {
+            return vec![];
+        }
+        let Some(line_d) = net.line_data(line) else { return vec![] };
+        let stops = net.line_stops(line);
+        let offers = loop_offers(net, line);
+        let mut seen = vec![];
+        let mut out = vec![];
+        for &n in stops.iter().chain(&offers.turn_at) {
+            if seen.contains(&n) || !net.node_ok(n) || net.platform_len(n) == 0 {
+                continue;
+            }
+            seen.push(n);
+            if let Some(tier @ (5.0 | 7.0 | 8.0)) = self.tier_head(&line_d, stops, n, Some(&offers)) {
+                out.extend([n as f64, tier, -1.0]);
+            }
+        }
+        out
+    }
+
     pub(super) fn stop_tiers_with(&self, line: u32, memo: &mut HopMemo) -> Vec<f64> {
+        let net = &self.w.net;
+        if !net.line_ok(line) {
+            return vec![];
+        }
+        let offers = loop_offers(net, line);
+        self.tiers_in(line, memo, Some(&offers))
+    }
+
+    /// Head of the `stop_tiers_with` precedence chain (port clash through `unturn_at`), shared by
+    /// `tiers_in` and `loop_tiers` so `stop_tiers` == `marker_tiers` overlaid with `loop_tiers`.
+    fn tier_head(&self, line_d: &LineData, stops: &[u32], n: u32, loops: Option<&LoopOffers>) -> Option<f64> {
+        let (turn_at, unturn_at, can_close) = match loops {
+            Some(l) => (l.turn_at.as_slice(), l.unturn_at, l.can_close),
+            None => (&[][..], None, false),
+        };
+        if self.port_clash(line_d, &[n]) {
+            Some(10.0)
+        } else if turn_at.contains(&n) && ((stops.first() != Some(&n) && stops.last() != Some(&n)) || closed(stops)) {
+            Some(7.0)
+        } else if stops.first() == Some(&n) && closed(stops) {
+            Some(6.0)
+        } else if (stops.first() == Some(&n) || stops.last() == Some(&n)) && can_close {
+            Some(5.0)
+        } else if turn_at.contains(&n) {
+            Some(7.0)
+        } else if unturn_at == Some(n) {
+            Some(8.0)
+        } else {
+            None
+        }
+    }
+
+    fn tiers_in(&self, line: u32, memo: &mut HopMemo, loops: Option<&LoopOffers>) -> Vec<f64> {
         let net = &self.w.net;
         if !net.line_ok(line) {
             return vec![];
@@ -768,26 +853,13 @@ impl TrackApi {
         let reach = reachable_from(net, stops);
         let base_tram = net.stops_tram(stops);
         let mut one_way_cache: Option<(Vec<bool>, bool)> = None;
-        let turn_at: Vec<u32> = turn_offers(net, line).into_iter().map(|t| t.branch).collect();
-        let unturn_at = unturn_at(net, line);
-        let can_close = close_offer(net, line);
         let mut out = vec![];
         for n in 0..net.node_count() as u32 {
             if !net.node_ok(n) || net.platform_len(n) == 0 {
                 continue;
             }
-            let (tier, at) = if self.port_clash(&line_d, &[n]) {
-                (10.0, -1.0)
-            } else if turn_at.contains(&n) && ((stops.first() != Some(&n) && stops.last() != Some(&n)) || closed(stops)) {
-                (7.0, -1.0)
-            } else if stops.first() == Some(&n) && closed(stops) {
-                (6.0, -1.0)
-            } else if (stops.first() == Some(&n) || stops.last() == Some(&n)) && can_close {
-                (5.0, -1.0)
-            } else if turn_at.contains(&n) {
-                (7.0, -1.0)
-            } else if unturn_at == Some(n) {
-                (8.0, -1.0)
+            let (tier, at) = if let Some(t) = self.tier_head(&line_d, stops, n, loops) {
+                (t, -1.0)
             } else if stops.contains(&n) || line_d.runs[1].iter().any(|s| s.node == n || s.serves == n) {
                 (0.0, -1.0)
             } else if let Some(t) = self.stand_in_tier_with(line, n, memo) {

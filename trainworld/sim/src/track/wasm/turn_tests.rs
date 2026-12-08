@@ -261,3 +261,68 @@ fn t5682_loop_marker_parity_on_teardrop_tail() {
     assert_eq!(s.a.w.net.line_stops(id), &open);
 }
 
+/// T-5794 (R36): `stop_tiers` equals `marker_tiers` overlaid with `loop_tiers` on `teardrop_tail`
+/// (tiers 7 and 8) and the ring fixture (tier 5 and closed tier 6).
+#[test]
+fn t5794_stop_tiers_equals_marker_tiers_overlaid_with_loop_tiers() {
+    fn tier_in(raw: &[f64], n: u32) -> Option<f64> {
+        raw.chunks_exact(3).find(|c| c[0] as u32 == n).map(|c| c[1])
+    }
+    fn assert_overlay_matches(a: &TrackApi, id: u32, label: &str) {
+        let full = a.stop_tiers(id);
+        let markers = a.marker_tiers(id);
+        let loops = a.loop_tiers(id);
+        for c in loops.chunks_exact(3) {
+            assert!(matches!(c[1], 5.0 | 7.0 | 8.0) && c[2] == -1.0, "{label}: unexpected loop_tiers triple {c:?}");
+        }
+        let loop_map: std::collections::HashMap<u32, (f64, f64)> =
+            loops.chunks_exact(3).map(|c| (c[0] as u32, (c[1], c[2]))).collect();
+        let mut overlaid = markers;
+        for c in overlaid.chunks_exact_mut(3) {
+            if let Some(&(tier, at)) = loop_map.get(&(c[0] as u32)) {
+                c[1] = tier;
+                c[2] = at;
+            }
+        }
+        assert_eq!(overlaid, full, "{label}: marker_tiers overlaid with loop_tiers must equal stop_tiers");
+    }
+
+    // 1. teardrop_tail: open (tier 7 at Mid) then turned into a balloon (tier 8 at Mid, tier 6 at First).
+    let mut s = super::test_util::scenes::teardrop_tail();
+    let id = s.a.new_line_id();
+    let open = [s.first, s.mid, s.k];
+    assert_eq!(s.a.set_line_with_trains(id, &open, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    if s.a.blueprint_cost() > 0.0 {
+        assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    }
+    assert_eq!(tier_in(&s.a.loop_tiers(id), s.mid), Some(7.0), "premise: teardrop_tail offers tier 7 at Mid");
+    assert_eq!(tier_in(&s.a.marker_tiers(id), s.mid), Some(0.0), "premise: marker_tiers omits tier 7");
+    assert_overlay_matches(&s.a, id, "teardrop_tail open");
+
+    assert_eq!(s.a.turn_end(id, s.mid), 0, "{}", s.a.issues());
+    if s.a.blueprint_cost() > 0.0 {
+        assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    }
+    assert_eq!(tier_in(&s.a.loop_tiers(id), s.mid), Some(8.0), "premise: turned teardrop_tail offers tier 8 at Mid");
+    assert_eq!(tier_in(&s.a.marker_tiers(id), s.first), Some(6.0), "premise: marker_tiers keeps closed tier 6");
+    assert_overlay_matches(&s.a, id, "teardrop_tail turned");
+
+    // 2. ring_fixture: open (tier 5 at both ends) then closed into a circle (tier 6 at first stop, empty loop_tiers).
+    let (w, ns) = crate::track::tests::ring_fixture();
+    let mut a = api(w);
+    let rid = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(rid, &ns[..4], 6, 4, 2, 30.0, 180.0, 0, 0, "R".into()), 0, "{}", a.issues());
+    let ring_loops = a.loop_tiers(rid);
+    assert_eq!(tier_in(&ring_loops, ns[0]), Some(5.0), "premise: ring offers tier 5 at first stop");
+    assert_eq!(tier_in(&ring_loops, ns[3]), Some(5.0), "premise: ring offers tier 5 at last stop");
+    assert_eq!(tier_in(&a.marker_tiers(rid), ns[0]), Some(0.0), "premise: marker_tiers omits tier 5");
+    assert_overlay_matches(&a, rid, "ring open");
+
+    let mut closed_stops = ns[..4].to_vec();
+    closed_stops.push(ns[0]);
+    assert_eq!(a.set_stops(rid, &closed_stops), 0, "{}", a.issues());
+    assert_eq!(a.line_loop(rid), 1, "premise: ring closed into a circle");
+    assert!(a.loop_tiers(rid).is_empty(), "premise: closed circle has no loop_tiers offers");
+    assert_overlay_matches(&a, rid, "ring closed");
+}
+
