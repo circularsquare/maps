@@ -261,8 +261,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found in T-5630's reviews (artifacts/trainworld/gemini/t5630/, notes/T-5630.md Left): a panic rebuild resets the money position to the rebuilt clock, skipping fares and costs for that stretch (predates T-5630); since T-5630 a driving-side flip also skips up to 250 ms (about 25 game minutes at 100x). A fix keeps fares and costs together.
   - Goal: Money for a rebuild's stretch is paid once, fares and costs alike.
 - T-4686 [P3] {L:region-redraws} {after:the rebuild queue} Australia and Philippines regroupings, shapes fixed, queued
-  - Context: Successor writing landed 12-07. Left: queue jobs t4686-ph-succ, t4686-au-succ, then (after t4659-es) again t4686-ph-build and t4686-au-build; Mapun route crash (no road network to snap to); bgc zmb dil tcb cct gate_relax at top_zone_jobs_share 0.20-0.23 (my call 12-07).
-  - Goal: Both regroupings built and shipped; Canberra, Iligan one piece each
+  - Context: Philippines shipped 12-08 05:28 (t4686-ph-join, 98 rows, Iligan one piece; sjt, tlb, bsc relaxed, artifacts/trainworld/review/ph-build-sjt-2026-12-08.md). Left: Australia, which rides in queue job t5609-iq with Iraq (60 rows, widened for res9).
+  - Goal: Australia's regrouping built and shipped; Canberra one piece
   - Other: notes/T-2094.md
 - T-4685 [P4] {L:region-redraws} Mirwah and Mehrabpur names in capitals
   - Context: From T-2251: zone names "MIRWAH" and "MEHRABPUR" show in raw capitals; six border towns' centres also sit just outside their outlines (points in notes/T-2251.md).
@@ -628,19 +628,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5543 [P2] {L:track-rework} {after:T-5670} Allow reversing right past a switch on two-way track
   - Context: Anita 12-06: reversing right past a branch/crossover on two-way mainline makes sense (instead of driving all the way to the next dead-end spur). Queued after T-5472 so it lands once in the unified router.
   - Goal: Update R27 and route_cycle so a train can reverse immediately past a junction on two-way track.
-- T-5661 [P1] {L:track-rework} Open simple lines use the full-loop router (taking, 2026-12-08, agent t5661)
-  - Context: Lines that are not loops go through the full-loop router instead of stop to stop; some routes may move. Flagged, about 75 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-3b
-  - Goal: Simple lines routed by the one router, about -60 lines
-- T-5662 [P1] {L:track-rework} {after:T-5619} Saves get every line its return on load
-  - Context: A fill pass after migrate_runs gives each two-way rail line without a return one. Only adds returns. About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-4a
-  - Goal: Every loaded line has a stored return
-- T-5665 [P1] {L:track-rework} {after:T-5667} Built and asymmetric read the stored return
+- T-5665 [P1] {L:track-rework} Built and asymmetric read the stored return
   - Context: The 14 callers of exact_asymmetric and the built test read the stored runs; sync_back_vias goes. About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-6b
   - Goal: Built and asymmetric read from the store, about -50 lines
-- T-5667 [P1] {L:track-rework} {after:T-5695 and T-5661} Loop lines go through the writer
-  - Context: The writer no longer skips closed stop lists; it tries two ways around, then one lap. Needs the balloon landing. About 70 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-3c
-  - Goal: Loop lines written by the one writer, about -50 lines
-- T-5668 [P1] {L:track-rework} {after:T-5662} Runs once is read from the stored return
+- T-5668 [P1] {L:track-rework} Runs once is read from the stored return
   - Context: A line runs once if set one-way or a loop whose stored run 1 is empty (rule E10, row E9 lands here too). Plus the one-time crossover mend for old balloons behind a new save level (notes/T-5658-design.md). About 70 minutes.
   - Goal: Runs once read from the store
 - T-5669 [P1] {L:track-rework} {after:T-5668} The return is read only from the store
@@ -697,24 +688,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5687 [P1] {L:track-rework} {after:T-5686} Delete the old stop router
   - Context: Old stop-to-stop search, memo, legs.rs and the line_ones and line_plats caches go. About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 37-4
   - Goal: Old router gone, about -900 lines over six stages
-- T-5695 [P1] {L:track-rework} Each run end's turnaround counted once (taking, 2026-12-08, agent t5695)
-  - Context: Stage A of notes/T-5695-plan.md (about 70 min): one Network::end_turns says which reversals are a run end's turn; service stands, capacity termini, dwell split, turn_count and cycle_cost read it. Moves figures, not routes: NYC figure diff at landing (20%/3%); one changelog fix item. Files: net/validate.rs, net/cycle.rs, service/build.rs, service.rs, capacity.rs, wasm.rs. Stage B: T-5788.
-  - Goal: A run end's turnaround is counted once by service, capacity and cost.
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
-- T-5773 [P1] {L:track-rework} Platforms run across joinable joints
-  - Context: Stage b of notes/T-5773-check.md (T-5722 landing 5, about 60 min plus a likely 40 min fix run): drop the joinable-joint refusal (net/stations.rs:1410), placement on the walk; rows R41 and R42; add the three t5603 money tests to the test list. After T-5777 (four shared files) and T-5787.
-  - Goal: Stations can sit across joints.
-- T-5777 [P1] {L:track-rework} Spread and station stretch read the platform walk
-  - Context: Stage B of notes/T-5772-plan.md (about 55 min): spread.rs station_plats and way_out onto platform_cover, then anchors_on renamed stops_cut_on. Also settle walk_inline (lanes_around, corridor_span): if it answers whether a platform continues across a joint, it goes through anchor_continues_across; if it answers a lanes question only, say so in the plan and leave it.
-  - Goal: One answer to which pieces a platform stands on, everywhere.
-- T-5787 [P1] {L:track-rework} Stations stay where clicked (taking, 2026-12-08, agent t5787)
-  - Context: Stage a of notes/T-5773-check.md, about 45 min: a click whose platform fits stays exactly where clicked (joint_at's move onto the joint node and split_plan's small snap go; her P1 case, test her_p1_station_stays_where_clicked_near_a_joint turns on). Files: wasm/stations.rs, stationSnap.ts, stationTool.ts, checks/t671-station-snap-check.mjs. A refused click keeps today's room slide until she answers whether it should go.
-  - Goal: A station clicked near a joint lands exactly at the cursor.
-- T-5788 [P1] {L:track-rework} {after:T-5695} A balloon's first stop is where trains stand
-  - Context: Stage B of notes/T-5695-plan.md (about 45 min): the balloon's first stop where trains stand, plus design test g (12 km stem, one try, then report); I2 scan of NYC and Tallinn. Files: runs.rs, invariants.rs, net/cycle.rs, wasm/polylines.rs and the 7 settle_auto callers; shares wasm/lines.rs with T-5661 (a rebase). T-5667 waits on it too.
-  - Goal: A balloon turning on track behind its first stop stands one turnaround.
+- T-5790 [P1] {L:track-rework} Stop reorder is as fast as before the router change (taking, 2026-12-08, agent t5790)
+  - Context: NYC edit_bench (artifacts/trainworld/review/stop-edit-bench-2026-12-08.md): stop reorder built 188 -> 312 ms and stops order changed 658 -> 1148 ms since T-5661 (open lines through the full-loop router; T-5772, T-5788, T-5662 also landed since). Other stop edits are not slower. Find which step pays it (one profile, not a sweep) and remove the repeat.
+  - Goal: Reordering stops waits no longer than on 12-07 (about 190 ms built).
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
@@ -722,18 +701,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split into stages T-5681..T-5687 (a design round, then six landings, one run each). Closes when T-5687 lands. Also covers T-5498's leftover (branch stop onto an exact line lands on the wrong leg). Plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md.
   - Goal: Delete the old router; fix T-5498's insert order; marker refresh on NYC no more than 10% slower.
   - Other: notes/T-5472-s3b.md
-- T-5545 [P1] {L:track-simplify} {after:T-5667} Pinned first stop stored opposite the train's side
+- T-5545 [P1] {L:track-simplify} Pinned first stop stored opposite the train's side
   - Context: Found by the T-5490 run 3 diagnosis (notes/T-5490-run3-diagnosis.md, bug E): with I2 on, 8 tests, mostly exact lines, store a run's pinned first stop on the opposite side from where the train stands (R22). Her 12-06: T-5490 Stage B switches those 8 tests off, each naming T-5545; fix after T-5472 rewrites that router code.
   - Goal: The first stop is stored on the side the train stands; the 8 tests pass with invariants on.
 - T-5599 [P2] {L:track-simplify} Move home-made track test setups onto the scene library
   - Context: Stage 1 landed (single_curve scene, invariants tests on scenes, 29 setup copies folded). Left: move the remaining home-made builders (runs_tests corridor, copy, stubturn, turns, trackedit, mend, plats quad, crossover-turnback), add a teardrop scene and a straight-single-meets-double scene; by file in notes/T-5599.md.
   - Goal: Track tests build their layouts from library scenes; raw-edit setups are gone or each names why it stays.
-- T-5612 [P2] {L:track-simplify} Scene where Construct joins a piece with a flat crossing
-  - Context: T-5603 r3 priced edits before the platform join, which fixes a flat crossing on a joined piece being charged twice, but its test (t5603_construct_joining_a_piece_with_a_flat_crossing_charges_nothing_for_it, move_plan_tests.rs) couldn't build a layout where Construct's join takes in the crossed piece; it is ignored naming this task. Add the library scene, then switch the test on.
-  - Goal: The flat-crossing charge after a join is tested on a library scene.
-- T-5619 [P1] {L:track-simplify} {after:T-5667} Lines wrap onto their next run with no stored move
-  - Context: Diagnosis 12-07 (notes/T-5619-diagnosis.md): I1 is right, check_line too lenient. 19 of 20 are a real writer gap: loop laps (balloons, teardrops) are routed stop to stop with no stored turn at the first stop. Fix the writer with the full-loop router after 72-3b, before 72-4a; 1 test needs allow_invariant_breaks.
-  - Goal: Loop lines store a closed lap at their first stop; the 20 tests run again.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -869,9 +842,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-5657 [P1] {L:world-rebuild} Fold the inhabited Kurils into the Sakhalin zone
   - Context: Plan-edit spec landed 12-07 (notes/T-5657/plan_edit_RUS_kurils.json: Kurils folded into khd, no new zones). Left: rebuild-queue jobs t5657-kurils-plan then t5657-kurils-khd.
   - Goal: The Kurils are in the Sakhalin zone with a ready rebuild-queue job.
-- T-5776 [P1] {L:world-rebuild} State build keeps every unit the plan rows hold
-  - Context: State.pkl rebuilt 12-07 22:01 lacks 331 ids plan rows hold (helper: artifacts/trainworld/t5776/, mapping.json, before_after.txt). Crimea 303: gb_units drops UKR units de_facto gives Russia, so taken_units(RUS) is empty. 28 coarser-where-missing ADM1 ids plus Callao: fill_gaps glues holes before the 90% coverage test. Also plan_edit kit paths still point at data/work/worldplan; extents.geojson missing. Estimate 90 min.
-  - Goal: A state build keeps every id a plan row holds and refuses to write otherwise; plan_edit reads data/built; state.pkl and extents rebuilt with no shipped row changed.
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
