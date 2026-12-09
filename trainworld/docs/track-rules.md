@@ -93,12 +93,12 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
-| R18 | A line is a closed stop list: run 0 out and run 1 back, each stop naming station, single track and side. An open line's two runs share each end as one stop, where the train stands having arrived. | rule | `net/cycle.rs` `CycleRuns`; `runs.rs` `share_ends`; `(target: T-5484)` one list | I1, I2 |
+| R18 | A line is a closed stop list: run 0 out and run 1 back, each stop naming station, single track and side. An open line's two runs share each end as one stop, where the train stands having arrived. | rule | `runs.rs` `Runs`, `RunStop`, `share_ends`; `net/cycle.rs` `CycleRuns` | I1, I2 |
 | R19 | Out-and-back is an editor shortcut that writes run 1 as run 0 reversed. | rule | `wasm/turns.rs` `CycleInput::of` | `net/cycle_tests.rs` |
 | R20 | A line's cycle is written by one writer, routed by one router and stored once. | rule | `net/cycle.rs` `route_cycle` + `apply_runs` | I1 |
 | R21 | The router takes the cheapest full cycle, counting running, dwell and turnaround time in seconds. | rule | `net/cycle.rs` `route_cycle`, `cycle_cost` | `net/cycle_tests.rs` |
 | R22 | A pinned stop keeps the station, track and side the player clicked and is never redirected (where two copies of one shared end hold conflicting pins, the arriving copy wins, R18). | rule | `runs.rs` `is_pinned`, `share_ends` | I2; `wasm/exact_tests.rs` |
-| R23 | An Auto stop may move to another platform of its station when the track there changes. | rule | `runs.rs` `RunStop`; `(target: T-5484)` | `wasm/stop_edit_tests.rs` |
+| R23 | An Auto stop may move to another platform of its station when the track there changes. | rule | `runs.rs` `settle_auto`; `net/cycle.rs` `Pass::stops` | `wasm/stop_edit_tests.rs` |
 | R44 | Where an Auto stop's own station does not serve the way its run arrives, it stands at the station of its complex it stood at while that one still serves, else the nearest. | rule | `runs.rs` `autofill`, `perdir.rs` `serving_station` | `runs_tests.rs`, `wasm/stand_in_tests.rs` `t4909_*` |
 | R45 | A tap on another node of a stop's station puts that node in the stop's place. | rule | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |
 | E17 | A tap on a node a run of the line already stands at takes the stop out. | exception to R45 | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |

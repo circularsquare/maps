@@ -1594,7 +1594,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   back stops at its first stop as at any end (T-4818); an end that was one keeps no pick when a stop past it is added. The leaving run's trains still start from that
   stop, where the arriving run's stand, so its timetable is timed from there (T-4810: a run's first and last stops are
   always where its profile starts and ends; a line out to a station on a loop that runs one way goes round it this way).
-- **One-way stops the player sets** (T-3711, Anita 2026-11-18; `LineData::ones`, `Network::one_stop_side`,
+- **One-way stops the player sets** (T-3711, Anita 2026-11-18; a pinned stop in one run (`RunStop`), `Network::one_stop_side`,
   `settle_ones` in `track/wasm/lines.rs`): a shift-click in the line tool makes a stop of an open rail line served one
   way only, at any plain station through which track runs both ways (not a one-way station, which is one already,
   nor one with its platform on one track). It is served once a round trip as a one-way station is (routing, passes,
@@ -1621,7 +1621,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   through station's two are one stop (it is served as any stop there) and either click takes it out. T-4773: where a
   side has two or more platforms (a station on 4 tracks, or 3 or more with platforms by track) it has a button for each,
   `line_platforms` giving each its key (`place`) and where it lies across the station (`across`); the one the line's pick
-  (`plats`) names is on. A click on another moves the pick (`move_pick`): the line is routed with its other picks as they
+  (`RunStop::place`) names is on. A click on another moves the pick (`move_pick`): the line is routed with its other picks as they
   are, and, trains keeping their track between stations, with only the new one where they leave no way to it (the
   other stops follow where the line then stops); neither reaching it, refused (`LinePath`; T-3975's crossover offer
   starts from this). The kept return goes, so it is routed to the pick. A line's end has buttons only on the side its
@@ -1629,8 +1629,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   weighed again on later edits as any one-way stop the player set (above), so a platform whose trains would have to
   turn back more is served by the other. T-5140: in exact stops mode, `by_track` through stations on multi-track bundles keep unassigned tracks flexible with `2n` buttons (`platform_sides_for`, `exact_places_for_side`); clicking an unassigned opposite-direction button adjusts that track along its corridor (`corridor_trace`, flipping when unoccupied and another track carries the opposite way, else upgrading to two-way) atomically in the same undoable edit, and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.
 - **Platform picks** (T-4772, T-4910, stage 2b of notes/T-4758.md; `track/platgoal.rs`): at a station whose platforms name
-  their tracks, a line keeps, per stop (or stand-in in `LineData::picks`, or exact return stop) and side its trains arrive
-  by where two or more platforms serve that way, the platform they stop at (`LineData::plats`, saved as the run stop's
+  their tracks, a line keeps, per stop (or stand-in (`RunStop::serves`), or exact return stop) and side its trains arrive
+  by where two or more platforms serve that way, the platform they stop at (the run stop's `place`, saved as the run stop's
   platform in `LRS1`; `LPF2` and `LPF1` are read from older saves). Its stored path wins: after every edit (`apply_runs`), a load and a
   running-side switch (`settle_lines`) the picks are set again from where the path and the return run stop, so a pick follows its line, and one whose platform no longer serves that way goes. A pick steers
   only a fresh route (a stop edit, a reroute): each hop arrives on a track with a platform serving the way it comes
