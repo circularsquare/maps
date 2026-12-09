@@ -454,3 +454,100 @@ fn t5685_click_path_is_the_commit() {
         assert_eq!(a.w.net.line_stops(ls), &[term[0], east_only, term[1]]);
     }
 }
+
+/// T-5970 (T-5498 P5, L2 of notes/T-5685-plan.md): clicking a branch station off the stem of a turned exact line
+/// places it on the way-out leg rather than the way-back leg.
+#[test]
+fn t5970_branch_stop_on_turned_exact_line_lands_on_way_out() {
+    use crate::track::wasm::test_util::{ends, free, scenes};
+    let (mut s, b) = super::turn_tests::teardrop();
+    s.a.set_auto_crossovers(true);
+    let stem = scenes::piece_near(&s.a, 1100.0, 0.0);
+    assert_eq!(s.a.add_route(&ends([2.0, stem as f64, 1100.0, 0.0, 0.0], free(1700.0, 1800.0)), &[], 2, false), 0, "{}", s.a.issues());
+    let branch_piece = scenes::piece_near(&s.a, 1450.0, 1050.0);
+    assert_eq!(
+        s.a.add_station_as(3, branch_piece, 1450.0, 1050.0, 120, "Branch".into(), scenes::TEMPLATE_SIDE, 2, 1450.0, 1050.0),
+        0,
+        "{}",
+        s.a.issues()
+    );
+    let branch = scenes::station_named(&s.a, "Branch");
+    // A branch line builds the turnback crossover at Branch (as `scenes::y_junction` does) so both stem legs route on existing track.
+    let bl = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(bl, &[s.first, branch], 6, 4, 2, 30.0, 180.0, 0, 0, "B".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+
+    let id = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(id, &[s.first, b, s.mid, s.k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    if s.a.blueprint_cost() > 0.0 {
+        assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    }
+    assert_eq!(s.a.turn_end(id, s.mid), 0, "{}", s.a.issues());
+    assert_eq!(s.a.w.net.line_stops(id), &[s.first, b, s.mid, s.k, s.mid, b, s.first]);
+    assert_eq!(s.a.set_line_exact(id, true), 0, "{}", s.a.issues());
+
+    let hover = s.a.click_path(id, branch);
+    assert!(hover.len() > 2, "hover draws the dry-run path for Branch");
+    let edges_before = s.a.w.net.edge_count();
+    assert_eq!(s.a.add_stop(id, branch), 0, "{}", s.a.issues());
+    assert_eq!(
+        s.a.w.net.line_stops(id),
+        &[s.first, branch, b, s.mid, s.k, s.mid, b, s.first],
+        "branch stop lands on the way-out leg of the turned exact line"
+    );
+    let runs = s.a.w.net.line_runs(id);
+    assert_eq!(runs[0].get(1).map(|rs| rs.node), Some(branch), "Branch sits in run 0's way-out half");
+    assert!(runs[1].is_empty(), "turned balloon keeps run 1 empty");
+    assert_eq!(s.a.w.net.edge_count(), edges_before, "click routes on existing track without laying new edges");
+    let committed: Vec<f64> = crate::track::net::app_path(s.a.w.net.line_path(id))
+        .into_iter()
+        .map(|p| (p >> 1) as f64)
+        .collect();
+    assert_eq!(&hover[2..], committed.as_slice(), "hover path matches committed path");
+}
+
+/// E23 (T-5970): on an exact line, `add_exact_stop_after` inserts the picked station right after the requested row
+/// even when another slot produces a strictly cheaper cycle.
+#[test]
+fn t5970_add_exact_stop_after_beats_cheaper_slot() {
+    use crate::track::wasm::test_util::{ends, free, scenes};
+    let (mut s, b) = super::turn_tests::teardrop();
+    s.a.set_auto_crossovers(true);
+    let stem = scenes::piece_near(&s.a, 1100.0, 0.0);
+    assert_eq!(s.a.add_route(&ends([2.0, stem as f64, 1100.0, 0.0, 0.0], free(1700.0, 1800.0)), &[], 2, false), 0, "{}", s.a.issues());
+    let branch_piece = scenes::piece_near(&s.a, 1450.0, 1050.0);
+    assert_eq!(
+        s.a.add_station_as(3, branch_piece, 1450.0, 1050.0, 120, "Branch".into(), scenes::TEMPLATE_SIDE, 2, 1450.0, 1050.0),
+        0,
+        "{}",
+        s.a.issues()
+    );
+    let branch = scenes::station_named(&s.a, "Branch");
+    let bl = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(bl, &[s.first, branch], 6, 4, 2, 30.0, 180.0, 0, 0, "B".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+
+    let id = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(id, &[s.first, b, s.mid, s.k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    if s.a.blueprint_cost() > 0.0 {
+        assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    }
+    assert_eq!(s.a.turn_end(id, s.mid), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_exact(id, true), 0, "{}", s.a.issues());
+
+    // Measure the cheapest cycle via plain click (Branch between First and B).
+    assert_eq!(s.a.add_stop(id, branch), 0, "{}", s.a.issues());
+    assert_eq!(s.a.w.net.line_stops(id), &[s.first, branch, b, s.mid, s.k, s.mid, b, s.first]);
+    let cheap_s = super::route_search::order_cost(&s.a.w.net, s.a.w.net.line_path(id));
+    assert_eq!(s.a.undo(), 0, "{}", s.a.issues());
+
+    // Add Branch after B (row 1): strictly more expensive (backtracks past the junction), yet obeyed (E23).
+    assert_eq!(s.a.add_exact_stop_after(id, 0, 1, branch, 2, 255), 0, "{}", s.a.issues());
+    assert_eq!(
+        s.a.w.net.line_stops(id),
+        &[s.first, b, branch, s.mid, s.k, s.mid, b, s.first],
+        "add_exact_stop_after puts Branch right after B even though after First is cheaper"
+    );
+    let after_s = super::route_search::order_cost(&s.a.w.net, s.a.w.net.line_path(id));
+    assert!(after_s > cheap_s + 1.0, "expected strictly costlier cycle ({after_s}s vs {cheap_s}s)");
+}

@@ -678,6 +678,7 @@ fn best_slot_among(net: &Network, old: &[u32], stations: &[u32], memo: &mut HopM
             let path = route_memo(net, &stops, memo, rules)?;
             Some((stops, path))
         };
+        let slots = slot_indices(old);
         let mut fallback_stations: Vec<u32> = vec![];
         for &station in stations {
             if !net.node_ok(station) || net.platform_len(station) == 0 {
@@ -687,7 +688,7 @@ fn best_slot_among(net: &Network, old: &[u32], stations: &[u32], memo: &mut HopM
                 fallback_stations.push(station);
                 continue;
             }
-            for slot in (0..=old.len()).rev() {
+            for &slot in &slots {
                 let Some((len, rev)) = base.score_slot(net, old, station, slot, memo, rules) else { continue };
                 if base_no_rev && one_track(station) && rev > 0 {
                     continue;
@@ -728,7 +729,7 @@ fn best_slot_among(net: &Network, old: &[u32], stations: &[u32], memo: &mut HopM
             return best;
         }
         for station in fallback_stations {
-            for slot in (0..=old.len()).rev() {
+            for &slot in &slots {
                 let mut stops = old.to_vec();
                 stops.insert(slot, station);
                 if let Some(path) = route_memo(net, &stops, memo, rules) {
@@ -806,20 +807,31 @@ pub(super) fn straighten(net: &Network, stops: &[u32], path: &[PathEntry], rules
     (net.path_reversals(&best.1).len() < turns && order_cost(net, &best.1) < order_cost(net, path) - 0.001).then_some(best)
 }
 
-/// Candidate stop orders placing `station` in each slot of `old`, in try order: open slots backwards, plus
-/// stem growth on a balloon (T-3122), plus the reversed lap on a circle (T-3840).
+fn insert_at(old: &[u32], slot: usize, station: u32) -> Vec<u32> {
+    let mut stops = old.to_vec();
+    stops.insert(slot, station);
+    stops
+}
+
+/// Candidate insertion slot indices in `old`, in canonical try order: open lines try append first, then
+/// interior slots `1..n` ascending, then prepend; closed loops try `1..n` ascending (so ties on a turned line's stem
+/// land on the way-out half).
+pub(super) fn slot_indices(old: &[u32]) -> Vec<usize> {
+    if closed(old) {
+        (1..old.len()).collect()
+    } else if old.is_empty() {
+        vec![0]
+    } else {
+        std::iter::once(old.len()).chain(1..old.len()).chain(std::iter::once(0)).collect()
+    }
+}
+
+/// Candidate stop orders placing `station` in each slot of `old`, in try order (`slot_indices`), followed by
+/// stem growth on a balloon (T-3122) or the reversed lap on a circle (T-3840).
 pub(super) fn slot_orders(old: &[u32], station: u32, balloon: bool) -> Vec<Vec<u32>> {
     // a loop takes new stops between its first stop and its closing one (T-798); a balloon also
     // past the stop it turns back at, which the new stop then is (T-3122: its stem grows)
-    let slots = if closed(old) { 1..=old.len() - 1 } else { 0..=old.len() };
-    let mut out: Vec<Vec<u32>> = slots
-        .rev()
-        .map(|slot| {
-            let mut stops = old.to_vec();
-            stops.insert(slot, station);
-            stops
-        })
-        .collect();
+    let mut out: Vec<Vec<u32>> = slot_indices(old).into_iter().map(|slot| insert_at(old, slot, station)).collect();
     if closed(old) && balloon {
         out.push(std::iter::once(station).chain(old.iter().copied()).chain(std::iter::once(station)).collect());
     }
@@ -827,11 +839,7 @@ pub(super) fn slot_orders(old: &[u32], station: u32, balloon: bool) -> Vec<Vec<u
     // station only the other way's track passes (one leg of a one-way pair) is one lap there, three this way
     if closed(old) && !balloon {
         let rev: Vec<u32> = old.iter().rev().copied().collect();
-        out.extend((1..=rev.len() - 1).rev().map(|slot| {
-            let mut stops = rev.clone();
-            stops.insert(slot, station);
-            stops
-        }));
+        out.extend((1..rev.len()).map(|slot| insert_at(&rev, slot, station)));
     }
     out
 }

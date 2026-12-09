@@ -2271,9 +2271,8 @@ pub(super) fn relaxed_insert_stops(net: &Network, old: &[u32], station: u32, rul
     if old.contains(&station) {
         return None;
     }
-    let slots = if closed(old) { 1..=old.len() - 1 } else { 0..=old.len() };
     let mut best: Option<(usize, f64, Vec<u32>)> = None;
-    for slot in slots.rev() {
+    for slot in super::route_search::slot_indices(old) {
         let mut stops = old.to_vec();
         stops.insert(slot, station);
         let tram = net.stops_tram(&stops);

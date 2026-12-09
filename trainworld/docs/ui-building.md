@@ -1215,7 +1215,8 @@ the line's order by hand (below); removing a stop otherwise leaves the others in
 `choose_runs` keep the player's click order first (a stop clicked after the last stop goes after it), then pick the
 position where the stops lie closest together along the path (`stop_spread`, T-1674, so a station on a stretch run out
 and back past a reversal is served on the pass leading on to the rest of the line), then the first candidate priced
-(nearest in a straight line on 4+ stop lines via `shortlist`).
+(`slot_orders` tries open-line append first, then earlier slots in run 0 ascending, then prepend, with balloon stem
+growth and reversed circle laps after, so a tie on a turned line's stem lands on the way-out half).
 
 **Stop order by hand** (T-2895, T-2920; `LineInspector.tsx`, `TrackApi::order_stops`, `TrackApi::order_gaps`): while a line's stops are
 edited, a press on a stop's row dragged more than 4 px (or held 350 ms on touch) moves the stop to the gap the drop line marks,
