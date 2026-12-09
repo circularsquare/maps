@@ -55,13 +55,11 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
   flags reset or redo (`--rebuild T-x` resets every row not yet `rebuilt_for` `T-x`).
 - Look at every run about 5 minutes, 1 hour and 3 hours in (her 12-08: "if you see something weird u should act"):
   its log and progress against where it should be by then.
-- A failure at any point inside the runner reaches whoever started the job at once (her 12-09: "a failure *at any point*
-  inside the runner should alert who staretd it. please."): while a queue job or world run is live, keep a background watch
-  that wakes you when the job's own log (`artifacts/trainworld/rebuildq/<id>-*.log`) gets its `rebuildq end` line or the
-  runner's log (`data/work/rebuildq/runner-stdout.log`) a STOP, and re-arm it after each wake (the runner's log alone
-  says only "nothing left to start" after a failure: jp-b1, 12-09). T-6002 replaces this with one supported watch. The timed looks are for progress, not for catching a fault. If whoever started a job is
-  gone, its failure is the world-data orchestrator's, else the trainworld orchestrator's (her 12-09: "if unclear, just
-  alert some orchestrator who can figure it out"); a session that finds a failure it didn't start acts on it or passes it on.
+- Every end inside the queue reaches the world-data orchestrator (else the trainworld one) as a message from `rebuildq`
+  at once (her 12-09: "a failure *at any point* inside the runner should alert who staretd it. please."; "if unclear,
+  just alert some orchestrator who can figure it out"). `handoff.py status` records your inbox: run it right after
+  claiming `notes/handoff-world.md`. The timed looks are for progress, not for catching a fault; a session that gets a
+  failure it didn't start acts on it or passes it on.
 - A live solve still at or over 0.5% (`intercity.SETTLED`) after `SOLVE_STEPS` fails without writing (`--dry` prints
   `WARN`); loosening `SETTLED` or raising `SOLVE_STEPS` waits on her word, and any solve or fit change reports the
   flow shift to her if it is big (her 12-08).

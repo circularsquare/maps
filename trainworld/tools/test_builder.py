@@ -77,6 +77,20 @@ class BuilderGuardTests(unittest.TestCase):
         self.assertEqual(self.decision("Write", agent="a2", transcript=other, file_path=str(self.tree / "a.py")), "deny")
         self.assertIsNone(self.call("SubagentHandback", agent="a2", transcript=other, message="started wrong"))
 
+    def test_reads_into_inbox_folder_are_refused(self):
+        import inbox
+        target = str(inbox.inbox_dir() / "inbox-world.json")
+        # Both bound and unbound builders must be denied Read, Grep, and Glob on the inbox folder.
+        self.assertEqual(self.decision("Read", file_path=target), "deny")
+        self.assertEqual(self.decision("Read", file_path=r"C:\Users\someone\.trainworld-inbox\inbox-world.json"), "deny")
+        self.assertEqual(self.decision("Grep", path=str(inbox.inbox_dir()), pattern="token"), "deny")
+        self.assertEqual(self.decision("Grep", path=str(self.maps.parent), pattern="token"), "deny")
+        self.assertEqual(self.decision("Grep", path=str(self.maps), glob="inbox-*.json", pattern="token"), "deny")
+        self.assertEqual(self.decision("Glob", path=str(self.maps), pattern="**/.trainworld-inbox/*"), "deny")
+        other = self.maps / "agent-a2.jsonl"
+        self.prompt("Fix the thing in .tw-trees/t1", other)
+        self.assertEqual(self.decision("Read", agent="a2", transcript=other, file_path=target), "deny")
+
     def test_allowed_bash_runs_from_the_tree_with_the_worker_env(self):
         v = self.call("Bash", command="git status --short", description="status", run_in_background=False)
         self.assertEqual(v[0], "allow")
@@ -85,6 +99,7 @@ class BuilderGuardTests(unittest.TestCase):
         head, export, cmd = new["command"].split("\n")
         self.assertEqual(head, f"cd {builder._bash_path(self.tree)} || exit 1")
         self.assertEqual(cmd, "git status --short")
+        self.assertIn("unset CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN;", export)
         self.assertIn("TW_WORKER_RUN=b1-20261209-120000", export)
         self.assertIn("TW_WORKER_TASK=T-1", export)
         self.assertIn("TW_WORKER_TREE=", export)

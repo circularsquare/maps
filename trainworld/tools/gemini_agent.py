@@ -449,6 +449,10 @@ def task_pool(task, explicit=None):
     return None
 
 
+# Inbox pipe/token env vars are the orchestrator's only; workers never inherit them (T-6002).
+STRIPPED_ENV = ("CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN")
+
+
 def worker_env(run_dir, tree, game, base=None, task=None, pool=None):
     """TW_WORKER_RUN scopes agent_cargo.py's rerun count to this run; play.mjs counts a worker's calls in the file.
     TW_WORKER_TASK names the notes file agent_cargo.py's gates point to; TW_CLAIM_PID anchors hand claims in cores.py so
@@ -457,6 +461,8 @@ def worker_env(run_dir, tree, game, base=None, task=None, pool=None):
     The venv's Scripts come first on PATH, so a bare `python` is the venv's guarded one (worker_allowlist.BARE_PY)."""
     env = dict(os.environ if base is None else base, TW_WORKER_RUN=Path(run_dir).name,
                TW_CLAIM_PID=str(os.getpid()), **{twpaths.WORKER_TREE: str(tree)})
+    for k in [k for k in env if k.upper() in STRIPPED_ENV]:
+        env.pop(k, None)
     if task:
         env["TW_WORKER_TASK"] = task
     p = task_pool(task, pool)
@@ -880,7 +886,8 @@ def spawn_detached(run_dir, args):
     # CREATE_NO_WINDOW, not DETACHED_PROCESS: a detached process has no console, so the venv's python.exe redirector and
     # every console program the run starts would each open a window on her screen; a hidden console is inherited.
     flags = 0x08000000 | 0x200 | 0x01000000  # CREATE_NO_WINDOW, CREATE_NEW_PROCESS_GROUP, CREATE_BREAKAWAY_FROM_JOB
-    kw = dict(cwd=str(twpaths.maps()), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, close_fds=True)
+    env = {k: v for k, v in os.environ.items() if k.upper() not in STRIPPED_ENV}
+    kw = dict(cwd=str(twpaths.maps()), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, close_fds=True, env=env)
     try:
         subprocess.Popen(args, creationflags=flags, **kw)
     except OSError:                       # a job that forbids breakaway: still detached from this console

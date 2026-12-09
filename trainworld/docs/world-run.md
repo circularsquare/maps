@@ -374,8 +374,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   freezes (`dropped`, `missing`, `unchecked`, `forced_live`, `pack_mismatch`), lost zones, or freezes whose manifest
   `pack_fit` is false unless `--force`.
   A run, join, market step or reseam freezes first, then syncs; at report end (`write_report`), and at the end of a
-  clean rebuild-queue job (`tools/rebuildq.py`, after its freeze; a refused freeze marks the job `not frozen` and sends
-  a `tell.py` message), `run_commit.commit` commits only dirty pipeline files (`PIPELINE_OUTPUTS`:
+  clean rebuild-queue job (`tools/rebuildq.py`, after its freeze; a refused freeze marks the job `not frozen`), `run_commit.commit` commits only dirty pipeline files (`PIPELINE_OUTPUTS`:
   `pipeline/world_plan.json`, `pipeline/borders.json`, `pipeline/zones_shipped.json`) from working copies and runs
   `sync` (which does nothing if no new passing freeze exists). A run that stops, faults, parks out, skips its freeze, or
   runs `--no-join` or `--build-only` commits only pipeline files, never game json; the working tree keeps its live game

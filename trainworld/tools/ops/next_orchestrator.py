@@ -14,6 +14,7 @@ Run it only after the role's handoff file (ROLES) is current; the new session cl
 """
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -39,15 +40,26 @@ APP_ACCOUNT = 1  # the login the app runs on (her 12-08); a session on the other
 class Role(NamedTuple):
     handoff: str   # its file under <project>/notes/
     takeover: str  # /takeover's args after the project
-    standby: str   # where its standby sessions list themselves, under <project>/notes/
     world: bool    # owns only the world lines' agents (tasks.WORLD_LINES); see docs/orchestrator-world.md
     name: str      # in sidebar titles (her 12-09): "standby: <name> A"
     working: str   # a working orchestrator's title, before its start hour (24 h)
 
 
 # Each orchestrator role (her 12-07: world data split off). orch_watchdog.py watches every one of them.
-ROLES = {"main": Role("handoff.md", "", "standby.txt", False, "{project}", "{project} orchestrator"),
-         "world": Role("handoff-world.md", "world", "standby-world.txt", True, "world data", "world data orch")}
+ROLES = {"main": Role("handoff.md", "", False, "{project}", "{project} orchestrator"),
+         "world": Role("handoff-world.md", "world", True, "world data", "world data orch")}
+ORCH_SESSION_RE = re.compile(r"^Orchestrator:\s+session\s+([^\s,]+)", re.M)
+UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
+
+
+def orchestrator_session(role, tw):
+    """The session UUID on `role`'s Orchestrator line under `tw`/notes/, or None."""
+    try:
+        text = (Path(tw) / "notes" / ROLES[role].handoff).read_text(encoding="utf-8")
+    except OSError:
+        return None
+    m = ORCH_SESSION_RE.search(text)
+    return m.group(1) if m and UUID_RE.fullmatch(m.group(1)) else None
 
 
 def takeover_args(project, role):
@@ -63,9 +75,8 @@ def brief(project, role, *, place, standby, hour):
         return (f"You are a standby {name} orchestrator. Run ListAgents to learn your own name and see the other "
                 f"standbys. Right away, move yourself to the top level (detach_session self) and rename yourself "
                 f"(set_session_title self) to 'standby: {name} A', or 'standby: {name} B' if a live session already "
-                f"has the A name. Append one line with your new name, your id and the date to "
-                f"{project}/notes/{r.standby} (create it if missing, no byte-order mark), then wait and do nothing "
-                f"else until a message asks you to run /takeover {args}.", f"standby: {name}")
+                f"has the A name. Then wait and do nothing else until a message asks you to run /takeover {args}.",
+                f"standby: {name}")
     # a start_session brief is read as a message, so it names the skill
     prompt = f"/takeover {args}" if place == "terminal" else \
         f"Please run /takeover {args} now (Skill takeover, args {args})."
@@ -131,8 +142,7 @@ def main():
     ap.add_argument("--model", default="opus")
     ap.add_argument("--advisor", help="advisor model, terminal only, e.g. fable (Anita 2026-11-16 trial)")
     ap.add_argument("--standby", action="store_true",
-                    help="a standby session that lists itself in its role's standby file (ROLES) and waits "
-                         "(Anita 2026-11-21)")
+                    help="a standby session that detaches, takes the A/B standby title, and waits (Anita 2026-11-21)")
     ap.add_argument("--no-code-mode", action="store_true",
                     help="terminal: start without Code Mode (on by default, Anita 2026-11-23: 'that is usual procedure now')")
     ap.add_argument("--new-window", action="store_true",

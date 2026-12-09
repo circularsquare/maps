@@ -1,4 +1,4 @@
-"""tools/stalled.py: which of her asks show, and in what words; and the queue's own failure lines.
+"""tools/stalled.py: which of her asks show, and in what words.
 
 Run from the maps root:
     venv\\Scripts\\python.exe -m unittest trainworld/tools/test_stalled.py
@@ -74,60 +74,9 @@ class Stalled(unittest.TestCase):
         self.assertIn('waiting behind "the big job", which is failed (exit 1)', why)
         self.assertIn("the queue runner is not running", why)
 
-    def test_watch_prints_an_ask_once(self):
-        self.state["jobs"]["es"] = {"status": "failed", "why": "exit 1"}
-        self.write([job("es", asked={"on": "2026-12-06", "words": "Spain please"})])
-        told = set()
-        stalled.items.__defaults__ = (NOW,)
-        try:
-            [line] = stalled.watch_lines(told)
-            self.assertTrue(line.startswith('stalled: her 12-06 (1 d ago): "Spain please"; failed: exit 1'))
-            self.assertEqual(stalled.watch_lines(told), [])
-            self.state["jobs"]["es"] = {"status": "done"}
-            self.write([job("es", asked={"on": "2026-12-06", "words": "Spain please"})])
-            self.assertEqual(stalled.watch_lines(told), [])
-            self.assertEqual(told, set())
-        finally:
-            stalled.items.__defaults__ = (None,)
-
     def test_check_refuses_a_malformed_asked(self):
         self.write([job("a", asked={"on": "11-28", "words": "x"})])
         self.assertEqual(rebuildq.check(), 1)
-
-
-class QueueLines(unittest.TestCase):
-    """T-5708: the queue's own failures reach the orchestrator through the watch."""
-    setUp, write = Stalled.setUp, Stalled.write
-
-    def end(self, jid, status, minute, why="", body=None):
-        log = self.logs / f"{jid}.log"
-        log.write_text(f"{body or 'ok'}\n2026-12-07T11:00:00 exit 1\n", encoding="utf-8")
-        self.state["jobs"][jid] = {"status": status, "why": why, "log": str(log), "ended": f"2026-12-07T11:{minute:02d}:00"}
-
-    def test_each_bad_end_once_then_three_alike(self):
-        self.end("kg", "faulted", 1, why="RUN FAULT, the run stops: sim/ did not compile (lib test)")
-        self.end("th", "failed", 2, why="exit 1", body="KeyError: 'th-12'")
-        self.write([job("kg"), job("th")])
-        told = set()
-        got = stalled.queue_lines(told, NOW)
-        self.assertIn('queue: "the kg job" faulted: RUN FAULT, the run stops: sim/ did not compile (lib test)', got)
-        self.assertIn('queue: "the th job" failed: KeyError: \'th-12\'', got)
-        self.assertIn("queue: jobs are ready and no runner is running (rebuildq.py run)", got)   # kg is ready again
-        self.assertEqual(stalled.queue_lines(told, NOW), [])
-        self.end("vn", "failed", 3, why="exit 1", body="KeyError: 'vn-7'")
-        self.end("kg", "failed", 4, why="exit 1", body="KeyError: 'kg-3'")
-        self.write([job("kg"), job("th"), job("vn")])
-        got = stalled.queue_lines(told, NOW)
-        self.assertTrue(any(l.startswith("queue: the last 3 jobs failed alike (KeyError: 'kg-3')") for l in got), got)
-
-    def test_old_stop_file_and_old_ends(self):
-        self.end("kg", "failed", 1, why="exit 1")
-        self.write([job("kg")])
-        rebuildq.STOP.write_text("2026-12-07T08:00:00 kg: RUN FAULT x", encoding="utf-8")
-        t = NOW.timestamp() - 3 * 3600
-        os.utime(rebuildq.STOP, (t, t))
-        got = stalled.queue_lines(set(), NOW + datetime.timedelta(days=2))
-        self.assertEqual(got, ["queue: stopped 51 h ago: 2026-12-07T08:00:00 kg: RUN FAULT x"])
 
 
 if __name__ == "__main__":

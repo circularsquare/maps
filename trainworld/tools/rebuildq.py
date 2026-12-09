@@ -2,7 +2,7 @@
 started one at a time when the core ledger has room, so free compute does queued work.
 
     venv\Scripts\python.exe trainworld/tools/rebuildq.py status [--json]   every job and why it is or isn't starting
-    venv\Scripts\python.exe trainworld/tools/rebuildq.py tick              start the top ready job if it may start now
+    venv\Scripts\python.exe trainworld/tools/rebuildq.py tick              start the top ready job if it may start now (hand tick does not reap spawn faults or .err files; use run)
     venv\Scripts\python.exe trainworld/tools/rebuildq.py run [--why W]     tick every minute until nothing is left to start
     venv\Scripts\python.exe trainworld/tools/rebuildq.py stop              the runner starts nothing more and ends (a job running finishes)
     venv\Scripts\python.exe trainworld/tools/rebuildq.py again <id> [--why W]
@@ -79,6 +79,7 @@ import subprocess
 import sys
 import time
 import types
+import uuid
 from pathlib import Path
 
 HERE = Path(os.path.abspath(__file__)).parent
@@ -91,6 +92,7 @@ MIN_FREE_GB = float(os.environ.get("REBUILDQ_MIN_FREE_GB", 60))
 FLOOR_GB = 5
 # a fault of the machinery the job runs on, not of the job (world_run.py prints RUN FAULT; a sim/ copy that won't build)
 FAULT = re.compile(r"RUN FAULT|did not compile|could not compile")
+EXIT_RE = re.compile(r" exit (-?\d+)\s*$")
 NIGHT = (22, 8)
 KINDS = ("rebuild", "check", "country")
 FIELDS = {"id", "task", "what", "cmd", "cores", "min", "writes", "locks", "backup", "kind", "when", "after",
@@ -107,6 +109,7 @@ sys.path.insert(0, str(_maps))
 import cores as ledger  # noqa: E402
 
 sys.path.insert(0, str(HERE))
+import inbox  # noqa: E402
 import tasks  # noqa: E402
 import twpaths  # noqa: E402
 
@@ -197,20 +200,46 @@ def unchanged(job, rec):
             f"or change its entry or rows, or say why with --why \"<diagnosis or T-id>\" ({simbin.WHY_MIN} characters or more)")
 
 
+def flag_value(argv, flag):
+    """Value following `flag` in `argv`, or None when `flag` is absent."""
+    if flag not in argv:
+        return None
+    i = argv.index(flag)
+    return (argv[i + 1:] or [""])[0]
+
+
+def log_reason(path):
+    """The line of a failed try's log that says why, shortened: a parked row, a problem world_run named, a refusal, a
+    server that did not start, an exception; else the last line before the exit."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            lines = [l.strip() for l in f if l.strip()]
+    except OSError:
+        return "its log is gone"
+    tests = (lambda l: ": PARKED: " in l, lambda l: ": FAILED (" in l, lambda l: l.startswith("problem: "),
+             lambda l: "refused" in l, lambda l: "did not start" in l, lambda l: re.match(r"\w*(Error|Exception)\b", l))
+    body = [l for l in lines if not EXIT_RE.search(l) and END not in l]
+    hit = next((l for t in tests for l in body if t(l)), body[-1] if body else "no output")
+    hit = re.sub(r"\([^()]{30,}\)", "(...)", hit.replace(": PARKED: ", " parked: ").replace(": FAILED (", " failed ("))
+    return hit[:140]
+
+
 def retry_why(argv):
     """--why's value (simbin.why_given), None when not given."""
-    i = argv.index("--why") if "--why" in argv else None
-    return simbin.why_given(None if i is None else (argv[i + 1:] or [""])[0], "--why")
+    return simbin.why_given(flag_value(argv, "--why"), "--why")
 
 
 def change_state(fn):
-    """Read, change and write the state under its lock (the runner and every job's process write it)."""
+    """Read, change and write the state under its lock, writing only when the serialised state changes."""
     q = paths()
     q.STATE_DIR.mkdir(parents=True, exist_ok=True)
     with shared_lock.held("rebuildq", "rebuildq state", root=q.TW):
         st = load_state()
+        before = json.dumps(st, indent=1, ensure_ascii=False)
         out = fn(st)
-        shared_lock.write_atomic(q.STATE, json.dumps(st, indent=1, ensure_ascii=False) + "\n")
+        after = json.dumps(st, indent=1, ensure_ascii=False)
+        if after != before:
+            shared_lock.write_atomic(q.STATE, after + "\n")
     return out
 
 
@@ -319,25 +348,129 @@ def top_ready(rows):
     return next((j for j, s, _ in rows if s == "ready"), None)
 
 
-def tick():
-    """Start the top ready job if it may start; returns what happened in a line."""
-    rows, st = snapshot()
+def event_reason(rec):
+    """Reason text for a job end: log_reason only for a failed job with a log (not a dead process); else rec['why']."""
+    status = rec.get("status")
+    why = rec.get("why") or ""
+    if status == "failed" and why != "its process died" and rec.get("log"):
+        return log_reason(rec["log"])
+    return why
 
-    def mark_dead(st):
-        # read again under the lock: a job's process records its end under it before it exits, so a running record
-        # whose process is gone here really died
-        for rec in st["jobs"].values():
-            if rec.get("status") == "running" and not pid_alive(rec.get("pid")):
-                rec.update(status="failed", why="its process died", ended=stamp())
-    change_state(mark_dead)
+
+MSG_PREFIX = inbox.MSG_PREFIX
+MSG_REASON_MAX = 300
+
+
+def _clip_reason(text):
+    """Single-line reason clipped to MSG_REASON_MAX chars so log output cannot inject multi-line text."""
+    return " ".join(str(text or "").split())[:MSG_REASON_MAX]
+
+
+def _task_of(jid):
+    """Task id for `jid` from rebuildq.json, or '-' if the queue file is missing or mid-edit."""
+    try:
+        for j in load_queue():
+            if j.get("id") == jid:
+                return j.get("task") or "-"
+    except (OSError, ValueError):
+        pass
+    return "-"
+
+
+def _job_msg(jid, job, rec, extra=""):
+    task = (job or {}).get("task") or "-"
+    status = rec.get("status") or ""
+    reason = _clip_reason(event_reason(rec))
+    status_part = f'{status}: "{reason}"' if reason else status
+    log_part = f" | log {rec['log']}" if rec.get("log") else ""
+    tail = f" | {extra}" if extra else ""
+    return f"{MSG_PREFIX} {jid} ({task}) {status_part}{log_part}{tail}"
+
+
+def mark_dead(st):
+    # read again under the lock: a job's process records its end under it before it exits, so a running record
+    # whose process is gone here really died. Returns [(jid, rec)] for newly marked dead jobs.
+    dead = []
+    for jid, rec in st["jobs"].items():
+        if rec.get("status") == "running" and not pid_alive(rec.get("pid")):
+            rec.update(status="failed", why="its process died", ended=stamp())
+            dead.append((jid, dict(rec)))
+    return dead
+
+
+def sweep_dead():
+    """Mark any dead running job processes once under the state lock and send one message for each."""
+    dead = change_state(mark_dead)
+    for jid, rec in dead:
+        inbox.send(_job_msg(jid, {"task": _task_of(jid)}, rec))
+    return dead
+
+
+def reap_spawned(spawned):
+    """Check exec Popen handles kept by `run`. A non-zero exit with no state record carrying its spawn token is a spawn
+    fault: mark the job faulted (last stderr line), write STOP, and message the active orchestrator. Exit 0 is a quiet
+    wait. Always deletes `exec-<id>.err` after reading it."""
+    q = paths()
+    for item in list(spawned):
+        jid, proc, err_path, token = item
+        rc = proc.poll()
+        if rc is None:
+            continue
+        spawned.remove(item)
+        last = f"exit {rc}"
+        if rc != 0:
+            try:
+                lines = [l.strip() for l in Path(err_path).read_text(encoding="utf-8", errors="replace").splitlines() if l.strip()]
+                if lines:
+                    last = lines[-1][:300]
+            except OSError:
+                pass
+        try:
+            Path(err_path).unlink(missing_ok=True)
+        except OSError:
+            pass
+        if rc == 0:
+            continue
+        why = f"exec crashed before it started: {last}"
+
+        def record_fault(st):
+            rec = st["jobs"].get(jid) or {}
+            if rec.get("spawn") == token:
+                return None
+            new_rec = {"status": "faulted", "rc": rc, "why": why, "ended": stamp(),
+                       **({"again": rec["again"]} if rec.get("again") else {})}
+            st["jobs"][jid] = new_rec
+            return dict(new_rec)
+
+        rec = change_state(record_fault)
+        if rec is not None:
+            q.STATE_DIR.mkdir(parents=True, exist_ok=True)
+            q.STOP.write_text(f"{stamp()} {jid}: {why}", encoding="utf-8")
+            inbox.send(_job_msg(jid, {"task": _task_of(jid)}, rec))
+
+
+def tick(spawned=None):
+    """Start the top ready job if it may start; returns what happened in a line."""
+    if spawned is not None:
+        reap_spawned(spawned)
+    sweep_dead()
+    rows, st = snapshot()
     job = top_ready(rows)
     if job is None:
         return "nothing ready"
     why = why_not(job, rows)
     if why:
         return f"{job['id']} waits: {why}"
-    subprocess.Popen([sys.executable, os.path.abspath(__file__), "exec", job["id"]], cwd=str(paths().MAPS), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     creationflags=NO_WINDOW if os.name == "nt" else 0)
+    q = paths()
+    q.STATE_DIR.mkdir(parents=True, exist_ok=True)
+    err_path = q.STATE_DIR / f"exec-{job['id']}.err"
+    token = uuid.uuid4().hex
+    argv = [sys.executable, os.path.abspath(__file__), "exec", job["id"], "--spawn", token]
+    with open(err_path, "wb") as errf:
+        proc = subprocess.Popen(argv, cwd=str(q.MAPS), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=errf, creationflags=NO_WINDOW if os.name == "nt" else 0)
+    if spawned is not None:
+        spawned.append((job["id"], proc, err_path, token))
     return f"started {job['id']}"
 
 
@@ -357,24 +490,38 @@ def leftover(rows):
 
 def run(why=None):
     q = paths()
-    if shared_lock.is_held("rebuildq-runner", root=q.TW):
-        print("a runner is already running")
-        return 1
-    if q.STOP.exists() and not retry(load_queue(), why):
-        return 1
-    q.STOP.unlink(missing_ok=True)
-    with shared_lock.held("rebuildq-runner", "rebuildq run", root=q.TW):
-        while True:
-            print(stamp(), tick(), flush=True)
-            rows, _ = snapshot()
-            if q.STOP.exists():
-                if not any(s == "running" for _, s, _ in rows):
-                    print(stamp(), "stopped")
+    verb, reason = "runner ended", None
+    try:
+        if shared_lock.is_held("rebuildq-runner", root=q.TW):
+            print("a runner is already running")
+            verb, reason = "runner not started", "refused: a runner is already running"
+            return 1
+        if q.STOP.exists() and not retry(load_queue(), why):
+            verb, reason = "runner not started", "refused: STOP file present and unchanged fault without --why"
+            return 1
+        q.STOP.unlink(missing_ok=True)
+        with shared_lock.held("rebuildq-runner", "rebuildq run", root=q.TW):
+            spawned = []
+            while True:
+                print(stamp(), tick(spawned=spawned), flush=True)
+                rows, _ = snapshot()
+                if q.STOP.exists():
+                    if not any(s == "running" for _, s, _ in rows):
+                        stop_text = q.STOP.read_text(encoding="utf-8", errors="replace").strip()
+                        reason = f"stopped: {stop_text}" if stop_text else "stopped"
+                        print(stamp(), "stopped")
+                        return 0
+                elif not leftover(rows):
+                    reason = "nothing left to start"
+                    print(stamp(), "nothing left to start")
                     return 0
-            elif not leftover(rows):
-                print(stamp(), "nothing left to start")
-                return 0
-            time.sleep(TICK_S)
+                time.sleep(TICK_S)
+    except BaseException as e:
+        reason = f"raised: {type(e).__name__}: {e}"
+        raise
+    finally:
+        if reason:
+            inbox.send(f'{MSG_PREFIX} {verb}: "{_clip_reason(reason)}"')
 
 
 def retry(jobs, why, forget=False):
@@ -445,7 +592,7 @@ def prune_backup(job, jobs, st, keep=KEEP_BACKUPS):
     return f"{dest.name} deleted"
 
 
-def exec_job(jid):
+def exec_job(jid, spawn=None):
     job = next((j for j in load_queue() if j["id"] == jid), None)
     if job is None:
         return f"no job {jid}"
@@ -458,6 +605,7 @@ def exec_job(jid):
         if old.get("status") == "running" and pid_alive(old.get("pid")):
             return False
         st["jobs"][jid] = {"status": "running", "pid": os.getpid(), "started": stamp(), "log": str(log),
+                           **({"spawn": spawn} if spawn else {}),
                            **({"again": old["again"]} if old.get("again") else {})}
         return True
     if not change_state(begin):
@@ -521,8 +669,6 @@ def exec_job(jid):
     status = "faulted" if why else "failed" if rc else "not frozen" if freeze_err else "done"
     if why:
         q.STOP.write_text(f"{stamp()} {jid}: {why} (see {log})", encoding="utf-8")
-    if freeze_err and not why and not rc:
-        tell_not_frozen(jid, job, freeze_err, log)
 
     fields = dict(status=status, rc=rc, ended=stamp(), why=why or freeze_err or (f"exit {rc}" if rc else ""))
     if status != "done" and on:
@@ -530,11 +676,24 @@ def exec_job(jid):
 
     def end(st):
         if (st["jobs"].get(jid) or {}).get("pid") != os.getpid():
-            return
+            return None
         st["jobs"][jid].update(fields)
         with open(log, "a", encoding="utf-8") as out:
             out.write(f"{stamp()}{END}{json.dumps(st['jobs'][jid], ensure_ascii=False)}\n")
-    change_state(end)
+        return dict(st["jobs"][jid])
+    rec = change_state(end)
+    if rec is not None:
+        extra = ""
+        try:
+            if not shared_lock.is_held("rebuildq-runner", root=q.TW):
+                try:
+                    ready = sum(1 for _, s, _ in snapshot()[0] if s == "ready")
+                    extra = f"no runner is running; {ready} jobs ready"
+                except (OSError, ValueError):
+                    extra = "no runner is running"
+        except OSError:
+            pass
+        inbox.send(_job_msg(jid, job, rec, extra))
     return f"{jid}: {status} {why or rc}"
 
 
@@ -545,21 +704,6 @@ def run_fault(log):
     except OSError:
         return None
     return next((ln.strip()[:300] for ln in text.splitlines() if FAULT.search(ln)), None)
-
-
-def tell_not_frozen(jid, job, err, log):
-    """T-5896 (E): notify the orchestrator via tell.py when a clean data job's freeze is refused or fails."""
-    q = paths()
-    tell = q.TW / "tools" / "tell.py"
-    if not tell.is_file():
-        return
-    msg = f"rebuildq job {jid} ({job.get('task', '')}) ended clean but freeze was refused: {err} (see {log})"
-    try:
-        subprocess.run([str(q.PY), str(tell), "send", msg, "--need", "--title", f"rebuildq {jid} not frozen",
-                        "--from", "rebuildq"], cwd=str(q.MAPS), capture_output=True,
-                       creationflags=NO_WINDOW if os.name == "nt" else 0, timeout=30)
-    except (OSError, subprocess.SubprocessError):
-        pass
 
 
 def finish_data(job, out, owned):
@@ -749,8 +893,8 @@ def main(argv):
         return 0 if retry([job], retry_why(argv), forget=True) else 1
     if cmd == "check":
         return check()
-    if cmd == "exec" and len(argv) == 2:
-        print(exec_job(argv[1]))
+    if cmd == "exec" and len(argv) >= 2:
+        print(exec_job(argv[1], spawn=flag_value(argv, "--spawn")))
         return 0
     print(__doc__)
     return 2

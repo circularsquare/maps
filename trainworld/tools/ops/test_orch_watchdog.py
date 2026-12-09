@@ -679,14 +679,15 @@ class RoleTests(unittest.TestCase):
         self.assertEqual(b("world", place="app", standby=False),
                          ("Please run /takeover trainworld world now (Skill takeover, args trainworld world).",
                           "world data orch 12"))
-        for role, name, file, args in (("main", "trainworld", "standby.txt", "trainworld"),
-                                       ("world", "world data", "standby-world.txt", "trainworld world")):
+        for role, name, args in (("main", "trainworld", "trainworld"),
+                                 ("world", "world data", "trainworld world")):
             prompt, title = b(role, place="app", standby=True)
             self.assertEqual(title, f"standby: {name}")
             for part in ("ListAgents", "detach_session self", f"'standby: {name} A'", f"'standby: {name} B'",
-                         f"trainworld/notes/{file} (create it if missing, no byte-order mark)",
                          f"asks you to run /takeover {args}."):
                 self.assertIn(part, prompt)
+            self.assertNotIn("standby.txt", prompt)
+            self.assertNotIn("standby-world.txt", prompt)
 
 
 class NextGeminiOrchCacheTests(unittest.TestCase):

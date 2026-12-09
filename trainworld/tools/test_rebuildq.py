@@ -280,5 +280,259 @@ class RealTreeRefused(unittest.TestCase):
                     fn()
 
 
+class DirectMessages(unittest.TestCase):
+    """T-6002: every queue end sends one direct message via inbox.send, plus spawn-token, write-on-change, and .err cleanup."""
+
+    def setUp(self):
+        from unittest import mock
+        self.root = testroot.make(self)
+        rebuildq.STATE_DIR.mkdir(parents=True, exist_ok=True)
+        self.jobs = [
+            {"id": "j1", "task": "T-1", "what": "one", "cmd": ["{py}", "x.py"], "cores": 1},
+            {"id": "j2", "task": "T-2", "what": "two", "cmd": ["{py}", "x.py"], "cores": 1},
+        ]
+        rebuildq.QUEUE.write_text(json.dumps({"jobs": self.jobs}), encoding="utf-8")
+        self.sent = []
+        p = mock.patch.object(rebuildq.inbox, "send", side_effect=lambda text, **kw: (self.sent.append(text), "world")[1])
+        p.start()
+        self.addCleanup(p.stop)
+
+    def write_state(self, st):
+        rebuildq.STATE.write_text(json.dumps(st), encoding="utf-8")
+
+    def _run_exec(self, job, printed, rc, freeze_err=None, queue=None):
+        import subprocess
+        from unittest import mock
+        real = subprocess.run
+
+        def fake_run(args, **kw):
+            if args[0] == "git":
+                return real(args, **kw)
+            if str(rebuildq.CORES) in map(str, args):
+                return subprocess.CompletedProcess(args, 0, stdout="1\n", stderr="")
+            kw["stdout"].write(printed + "\n")
+            return subprocess.CompletedProcess(args, rc)
+
+        with mock.patch.object(rebuildq.subprocess, "run", fake_run), \
+                mock.patch.object(rebuildq, "load_queue", return_value=queue or [job, *self.jobs[1:]]), \
+                mock.patch.object(rebuildq, "finish_data", return_value=freeze_err), \
+                mock.patch.dict(os.environ, {"TW_SIM_DIR": str(self.root / "sim")}):
+            return rebuildq.exec_job(job["id"])
+
+    def test_exec_end_sends_once(self):
+        # failed
+        self._run_exec(self.jobs[0], "KeyError: 'boom'", 1)
+        self.assertEqual(len(self.sent), 1)
+        self.assertTrue(self.sent[0].startswith('[rebuildq, automatic] j1 (T-1) failed: "KeyError: \'boom\'"'))
+        self.assertIn("| log ", self.sent[0])
+
+        # faulted
+        self.sent.clear()
+        self._run_exec(self.jobs[0], "RUN FAULT: sim/ did not compile", 2)
+        self.assertEqual(len(self.sent), 1)
+        self.assertTrue(self.sent[0].startswith('[rebuildq, automatic] j1 (T-1) faulted: "RUN FAULT: sim/ did not compile"'))
+
+        # not frozen
+        self.sent.clear()
+        data_job = {**self.jobs[0], "writes": ["packs"], "backup": False}
+        self._run_exec(data_job, "ok", 0, freeze_err="pack_fit is false")
+        self.assertEqual(len(self.sent), 1)
+        self.assertTrue(self.sent[0].startswith('[rebuildq, automatic] j1 (T-1) not frozen: "pack_fit is false"'))
+
+        # done
+        self.sent.clear()
+        self._run_exec(self.jobs[0], "ok", 0)
+        self.assertEqual(len(self.sent), 1)
+        self.assertTrue(self.sent[0].startswith("[rebuildq, automatic] j1 (T-1) done"))
+
+        # multi-line / >300-char reason clipped to one quoted line of at most 300 chars
+        self.sent.clear()
+        long_reason = "line1\nline2 " + ("x" * 400)
+        msg = rebuildq._job_msg("j1", self.jobs[0], {"status": "faulted", "why": long_reason})
+        self.assertNotIn("\n", msg)
+        self.assertTrue(msg.startswith('[rebuildq, automatic] j1 (T-1) faulted: "line1 line2 '))
+        quoted = msg.split('"', 2)[1]
+        self.assertEqual(len(quoted), 300)
+
+    def test_exec_end_notes_runner_gone(self):
+        # Runner lock not held -> message notes no runner + ready count (j2 is ready).
+        with rebuildq.shared_lock.held("rebuildq-runner", "test", root=self.root):
+            self._run_exec(self.jobs[0], "ok", 0)
+        self.assertNotIn("no runner is running", self.sent[-1])
+
+        self.sent.clear()
+        self._run_exec(self.jobs[0], "ok", 0)
+        self.assertIn("no runner is running; 1 jobs ready", self.sent[-1])
+
+    def test_run_sends_on_every_return(self):
+        from unittest import mock
+        # 1. nothing left to start
+        with mock.patch.object(rebuildq, "load_queue", return_value=[]):
+            self.assertEqual(rebuildq.run(), 0)
+        self.assertEqual(self.sent, ['[rebuildq, automatic] runner ended: "nothing left to start"'])
+
+        # 2. STOP written during tick
+        self.sent.clear()
+        def write_stop(spawned=None):
+            rebuildq.STOP.write_text("paused for maintenance", encoding="utf-8")
+            return "waits"
+        with mock.patch.object(rebuildq, "tick", side_effect=write_stop):
+            self.assertEqual(rebuildq.run(), 0)
+        self.assertEqual(self.sent, ['[rebuildq, automatic] runner ended: "stopped: paused for maintenance"'])
+
+        # 3. raised exception
+        self.sent.clear()
+        rebuildq.STOP.unlink(missing_ok=True)
+        with mock.patch.object(rebuildq, "tick", side_effect=RuntimeError("X")):
+            with self.assertRaises(RuntimeError):
+                rebuildq.run()
+        self.assertEqual(self.sent, ['[rebuildq, automatic] runner ended: "raised: RuntimeError: X"'])
+
+        # 4. refused: runner already running -> "runner not started" (not "runner ended")
+        self.sent.clear()
+        with rebuildq.shared_lock.held("rebuildq-runner", "test", root=self.root):
+            self.assertEqual(rebuildq.run(), 1)
+        self.assertEqual(len(self.sent), 1)
+        self.assertIn("runner not started", self.sent[0])
+        self.assertNotIn("runner ended", self.sent[0])
+        self.assertIn("already running", self.sent[0])
+
+        # 5. refused: STOP present and retry refused -> "runner not started" (not "runner ended")
+        self.sent.clear()
+        rebuildq.STOP.write_text("prior fault", encoding="utf-8")
+        with mock.patch.object(rebuildq, "retry", return_value=False):
+            self.assertEqual(rebuildq.run(), 1)
+        self.assertEqual(len(self.sent), 1)
+        self.assertIn("runner not started", self.sent[0])
+        self.assertNotIn("runner ended", self.sent[0])
+        self.assertIn("STOP", self.sent[0])
+
+    def test_dead_job_sent_once(self):
+        from unittest import mock
+        self.write_state({"jobs": {"j1": {"status": "running", "pid": 999999, "started": "2026-12-09T10:00:01"}}})
+        with mock.patch.object(rebuildq, "pid_alive", return_value=False), \
+                mock.patch.object(rebuildq, "why_not", return_value="waits"):
+            rebuildq.tick()
+            rebuildq.tick()
+        self.assertEqual(len(self.sent), 1)
+        self.assertIn('[rebuildq, automatic] j1 (T-1) failed: "its process died"', self.sent[0])
+
+        # sweep_dead() directly (as handoff.py status calls it) also marks and sends once.
+        self.sent.clear()
+        self.write_state({"jobs": {"j2": {"status": "running", "pid": 999999, "started": "2026-12-09T10:00:01"}}})
+        with mock.patch.object(rebuildq, "pid_alive", return_value=False):
+            rebuildq.sweep_dead()
+            rebuildq.sweep_dead()
+        self.assertEqual(len(self.sent), 1)
+        self.assertIn('[rebuildq, automatic] j2 (T-2) failed: "its process died"', self.sent[0])
+
+    def test_corrupt_queue_file_does_not_lose_end_messages(self):
+        from unittest import mock
+        # Corrupt rebuildq.json during sweep_dead -> still sends with task "-".
+        rebuildq.QUEUE.write_text("{half-written", encoding="utf-8")
+        self.write_state({"jobs": {"j1": {"status": "running", "pid": 999999, "started": "2026-12-09T10:00:01"}}})
+        with mock.patch.object(rebuildq, "pid_alive", return_value=False):
+            rebuildq.sweep_dead()
+        self.assertEqual(len(self.sent), 1)
+        self.assertIn('[rebuildq, automatic] j1 (-) failed: "its process died"', self.sent[0])
+
+        # Corrupt rebuildq.json during reap_spawned -> still sends with task "-".
+        self.sent.clear()
+        err = rebuildq.STATE_DIR / "exec-j2.err"
+        err.write_text("SyntaxError: bad\n", encoding="utf-8")
+        p = mock.Mock(pid=3333)
+        p.poll.return_value = 1
+        rebuildq.reap_spawned([("j2", p, err, "tok2")])
+        self.assertEqual(len(self.sent), 1)
+        self.assertIn('[rebuildq, automatic] j2 (-) faulted: "exec crashed before it started: SyntaxError: bad"', self.sent[0])
+
+        # snapshot() failing after exec_job's end() -> still sends done message.
+        self.sent.clear()
+        with mock.patch.object(rebuildq, "snapshot", side_effect=ValueError("corrupt queue")):
+            self._run_exec(self.jobs[0], "ok", 0)
+        self.assertEqual(len(self.sent), 1)
+        self.assertIn("[rebuildq, automatic] j1 (T-1) done", self.sent[0])
+        self.assertIn("no runner is running", self.sent[0])
+
+    def test_begun_job_killed_is_not_a_spawn_fault(self):
+        from unittest import mock
+        tok = "tok123"
+        self.write_state({"jobs": {"j1": {"status": "running", "pid": 222, "spawn": tok, "started": "2026-12-09T10:00:00"}}})
+        err = rebuildq.STATE_DIR / "exec-j1.err"
+        err.write_text("killed\n", encoding="utf-8")
+        proc = mock.Mock(pid=111)  # launcher pid != child pid 222
+        proc.poll.return_value = 1
+        spawned = [("j1", proc, err, tok)]
+        rebuildq.reap_spawned(spawned)
+        self.assertEqual(spawned, [])
+        self.assertFalse(err.exists())
+        self.assertFalse(rebuildq.STOP.exists())
+        self.assertEqual(self.sent, [])
+        self.assertEqual(rebuildq.load_state()["jobs"]["j1"]["status"], "running")
+        with mock.patch.object(rebuildq, "pid_alive", return_value=False), \
+                mock.patch.object(rebuildq, "why_not", return_value="waits"):
+            rebuildq.tick()
+        self.assertEqual(len(self.sent), 1)
+        self.assertIn("its process died", self.sent[0])
+
+    def test_crash_before_begin_is_a_fault(self):
+        from unittest import mock
+        # Exit 0: quiet wait, no message, .err deleted.
+        err0 = rebuildq.STATE_DIR / "exec-j0.err"
+        err0.write_text("no cores\n", encoding="utf-8")
+        p0 = mock.Mock(pid=1111)
+        p0.poll.return_value = 0
+        spawned = [("j0", p0, err0, "tok0")]
+        rebuildq.reap_spawned(spawned)
+        self.assertEqual(spawned, [])
+        self.assertFalse(err0.exists())
+        self.assertFalse(rebuildq.STOP.exists())
+        self.assertEqual(self.sent, [])
+
+        # Non-zero exit with no record carrying token -> faulted + STOP + one message + .err deleted + preserves `again`.
+        self.write_state({"jobs": {"j1": {"again": "my diagnosis"}}})
+        err1 = rebuildq.STATE_DIR / "exec-j1.err"
+        err1.write_text("Traceback...\nImportError: no module foo\n", encoding="utf-8")
+        p1 = mock.Mock(pid=2222)
+        p1.poll.return_value = 1
+        spawned = [("j1", p1, err1, "tok1")]
+        rebuildq.reap_spawned(spawned)
+        self.assertEqual(spawned, [])
+        self.assertFalse(err1.exists())
+        rec = rebuildq.load_state()["jobs"]["j1"]
+        self.assertEqual(rec["status"], "faulted")
+        self.assertEqual(rec["again"], "my diagnosis")
+        self.assertIn("ImportError: no module foo", rec["why"])
+        self.assertTrue(rebuildq.STOP.exists())
+        self.assertEqual(len(self.sent), 1)
+        self.assertIn('[rebuildq, automatic] j1 (T-1) faulted: "exec crashed before it started: ImportError: no module foo"', self.sent[0])
+
+    def test_exec_two_args_still_runs(self):
+        import subprocess
+        from unittest import mock
+        real = subprocess.run
+        def fake_run(args, **kw):
+            if args[0] == "git":
+                return real(args, **kw)
+            if str(rebuildq.CORES) in map(str, args):
+                return subprocess.CompletedProcess(args, 0, stdout="1\n", stderr="")
+            return subprocess.CompletedProcess(args, 0)
+        with mock.patch.object(rebuildq.subprocess, "run", fake_run), \
+                mock.patch.dict(os.environ, {"TW_SIM_DIR": str(self.root / "sim")}):
+            rc = rebuildq.main(["exec", "j1"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(rebuildq.load_state()["jobs"]["j1"]["status"], "done")
+        self.assertEqual(len(self.sent), 1)
+
+    def test_quiet_poll_does_not_write(self):
+        raw = '{"jobs":{"j1":{"status":"done","ended":"2026-12-09T10:00:00"}}}'
+        rebuildq.STATE.write_text(raw, encoding="utf-8")
+        os.utime(rebuildq.STATE, (1_700_000_000, 1_700_000_000))
+        before_mtime = rebuildq.STATE.stat().st_mtime
+        rebuildq.change_state(rebuildq.mark_dead)
+        self.assertEqual(rebuildq.STATE.stat().st_mtime, before_mtime)
+        self.assertEqual(rebuildq.STATE.read_text(encoding="utf-8"), raw)
+
+
 if __name__ == "__main__":
     unittest.main()

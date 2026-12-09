@@ -162,8 +162,9 @@ def bash_input(tool_input, run, state, tree):
     env = gemini_agent.worker_env(run, tree, True, base={}, task=state.get("task"))   # True: play.mjs counts calls
     env.pop("PATH", None)
     exports = " ".join(f"{k}={shlex.quote(v)}" for k, v in sorted(env.items()))
+    unsets = " ".join(gemini_agent.STRIPPED_ENV)
     venv = shlex.quote(_bash_path(worker_allowlist.venv_scripts()))
-    head = f"cd {shlex.quote(_bash_path(tree))} || exit 1\nexport {exports} PATH={venv}:\"$PATH\"\n"
+    head = f"cd {shlex.quote(_bash_path(tree))} || exit 1\nunset {unsets}; export {exports} PATH={venv}:\"$PATH\"\n"
     return {**tool_input, "command": head + (tool_input.get("command") or "")}
 
 
@@ -251,6 +252,24 @@ def _time_limit_min(run, state, now=None):
     return limit if (now - start) >= limit * 60 else None
 
 
+def read_refusal(data):
+    """Why a builder may not Read, Grep or Glob this target, or None: never the orchestrator's inbox folder."""
+    import inbox
+    ti = data.get("tool_input") or {}
+    idir = _local(inbox.inbox_dir())
+    maps = _local(twpaths.maps())
+    for key in ("file_path", "path", "pattern", "glob"):
+        raw = str(ti.get(key) or "")
+        if not raw:
+            continue
+        if inbox.INBOX_DIR_NAME in raw.replace("\\", "/").lower() or (key == "glob" and "inbox-" in raw.lower()):
+            return f"{raw} is inside the orchestrator's inbox folder, which workers may not read"
+        loc = _local(raw)
+        if loc and idir and (_under(loc, idir) is not None or (_under(idir, loc) is not None and (not maps or _under(loc, maps) is None))):
+            return f"{raw} is inside the orchestrator's inbox folder, which workers may not read"
+    return None
+
+
 def judge(data, log):
     """(decision, reason, updated input) for a builder's call, None for no decision (and for anyone else's call)."""
     if data.get("agent_type") != AGENT_TYPE:
@@ -259,6 +278,10 @@ def judge(data, log):
     ti = data.get("tool_input") or {}
     if name in QUIET_TOOLS:
         return None
+    if name in READS:
+        why = read_refusal(data)
+        if why:
+            return "deny", f"Refused: {why}.", None
     try:
         run, state, tree = bound_run(data)
     except Refused as e:

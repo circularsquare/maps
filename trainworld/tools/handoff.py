@@ -27,6 +27,7 @@ from datetime import date, datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import inbox  # noqa: E402
 import run_history  # noqa: E402
 import tasks  # noqa: E402
 import twpaths  # noqa: E402
@@ -465,6 +466,13 @@ def save_snapshot(path, snap):
         pass   # a sandboxed shell may not write there; the next status then compares with an older snapshot
 
 
+def _record_inbox(live_root):
+    try:
+        return inbox.record(live_root)
+    except Exception:  # noqa: BLE001 (bad UTF-8 or sandboxed shell must never crash handoff.py status)
+        return []
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -472,6 +480,12 @@ def main():
     sub.add_parser("status").add_argument("--wake", action="store_true", help="about 10 lines for a routine wakeup")
     a = ap.parse_args()
     main_tree, live_root = str(twpaths.maps()), str(twpaths.main())
+    unsent_inbox = _record_inbox(live_root)
+    try:
+        import rebuildq
+        rebuildq.sweep_dead()
+    except Exception:  # noqa: BLE001 (sandboxed status must never fail on queue state)
+        pass
     board = jload(os.path.join(live_root, "notes", "board-live.json"))
     if board:
         board["upnext"] = tasks.chain_first(board.get("upnext") or [], tasks.open_heads(tasks.Root(live_root)))
@@ -491,6 +505,9 @@ def main():
     save_snapshot(snapshot_path(main_tree), snap)
     if a.wake:
         out.insert(1, changes_line(prev, snap))
+        if unsent_inbox:
+            out.append("unsent queue messages:")
+            out += [f"  {ln}" for ln in unsent_inbox]
         section_actions(live_root, out)
         out.append(board_line(board))
         out.append("agent runs:")
@@ -502,6 +519,9 @@ def main():
         print("\n".join(out))
         return
     out.append(changes_line(prev, snap))
+    if unsent_inbox:
+        out.append("unsent queue messages:")
+        out += [f"  {ln}" for ln in unsent_inbox]
     section_actions(live_root, out)
     out.append("trees (.tw-trees):")
     section_trees(main_tree, board, out, procs)
