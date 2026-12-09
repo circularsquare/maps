@@ -34,7 +34,8 @@ Target **2.5–5 hours of continuous work** per session (Anita 11-30). Keep your
 4. **Count before each agent start**: what runs, the files those agents hold, what the cores are doing; how many is
    "Current settings" (reference "Running agents").
 5. **Commit at the end of a round** or when a snapshot build needs it, small changes folded together, not once per
-   bookkeeping edit.
+   bookkeeping edit. **Push once 50 commits are unpushed** (her 12-09; the Stop hook says when), with nothing
+   mid-landing; it needs no ask.
 6. **Short final messages**; the For you block carries new asks only (unanswered ones wait quietly in `asks.json`). Text written before a tool call in the same reply is hidden from her in focus mode, and a closing message the Stop hook blocks is still shown (her 11-28: "missing text is bad"): write no text before tool calls, one message at the end, and after a blocked close add only what is new.
 7. **Read only the verdict lines** of a review, report or diff and pass the path to the agent that acts on it; after a
    Gemini review, a diff's file list is enough.
