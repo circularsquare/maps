@@ -652,7 +652,7 @@ export function useLinePeriods(id: string, l: LineInput | undefined): { kind: nu
 
 /** T-820, T-2373, T-5572: the day's trips' riders aboard, each trip's averaged over its km as fares and
  * running costs are (`crowding` in boarding.rs), over what the trips hold at the vehicle's rated load
- * (T-2186: a train's 160 a car, so past 1 up to crush's 1.5; a bus's 53 of 80; a boat's 320 of 480);
+ * (T-2186: a train's 160 a car, so past 1 up to crush's 1.5; a Standard bus's 47 of 70; a boat's 320 of 480);
  * null with no trips. */
 function averageLoad(v: Float64Array, st: LineStats): number | null {
   const { rated, crush } = capacity(vehicleCars(st));

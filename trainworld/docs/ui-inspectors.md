@@ -457,7 +457,7 @@ Today for a running line:
   trip's riders aboard averaged over the km between its stops, the distance fares and running costs go by, not the
   minutes [T-5572], over the riders a vehicle holds at its rated load, 160 a car,
   over every trip of today's kind of day from `linePeriods`, so able to pass 100%, at most crush's 150% [T-2186];
-  one rule for trains, buses and boats [T-2373, T-2919]: a bus's rated load is 53 of 80 at crush and a
+  one rule for trains, buses and boats [T-2373, T-2919]: a Standard bus's rated load is 47 of 70 at crush and a
   boat's 320 of 480; `averageLoad` in `ui/inspector/schedule.tsx`; the hover says so),
   how many trains left full as "x/y" of the trips that
   reached a stop in the 24 hours (the fourth number from the end of each `past_day` block) [T-481]
@@ -743,7 +743,7 @@ buses: buses or a headway per demand level with the same hovers, the crowding do
 schedule panel button of a running line (its weekends, new bus lines' headways, departures board, timetable and chart,
 [ui-panels.md](ui-panels.md#schedule-panel), T-3703, T-4245; no chart toggle), the waiting
 spinner on a level with buses while demand loads, a Bus row picking the bus size, Standard or Articulated (T-5565,
-track-and-service.md 6.7), each option's hover its riders and, on a running line, what switching buys (the Boat row's
+track-and-service.md 6.7), each option's hover the most riders it holds ("Up to 70 riders", "Up to 120 riders", T-5950) and, on a running line, what switching buys (the Boat row's
 rule), the BRT row (T-3907, T-3944): an upgrade button as a station's
 (outlined when off, dashed while its lanes are in the blueprint, filled once built; a click puts them in the blueprint,
 takes them out, or takes built ones away with nothing refunded) and "BRT", with "Construct for $X" beside it while a
@@ -754,7 +754,7 @@ train stations met, the stops between folded into one row each ("8 street stops"
 west end on top) with its stop times (the time from the stop on top after each name, "12m30s").
 The counts block, headingless as the line panel's: riders by purpose, Changing to trains (riders a day changing between this bus and any rail
 line at the stations it meets; hidden while the riders are worked out again, as the purposes), the one-figure profit,
-average load (against its rated load, 53 a Standard bus, 80 an Articulated one) and Buses leaving full; no riders left at
+average load (against its rated load, 47 a Standard bus, 80 an Articulated one) and Buses leaving full; no riders left at
 platform, since a stop that is no station keeps no crowd. Under the stops the line panel's round trip block: running,
 dwell at stops (the line's dwell at each train station between the ends and 20 s at each other stop, both ways)
 and turning at the ends. No train kind, length, stop editor or related lines. The Money tab shows buses owned, needed and spare once there are any, and the same three rows for articulated buses
@@ -765,7 +765,7 @@ the Build tab's quote has rows for bus routes and new buses.
 ports (ui-building.md, "Drawing a ferry line"); Delete line removes it at once (its ports stay, its
 boats go to the depot, and it is undoable); while planned, Construct's hover gives the ports and the
 boats. Schedule in boats. Above the average speed, a Boat row picks the boat size, Small, Medium or Large (T-3892,
-track-and-service.md 6.9), each option's hover its riders and top speed and, on a running line, what switching buys
+track-and-service.md 6.9), each option's hover the most riders it takes and its top speed ("Up to 480 riders, 45 km/h", T-5950) and, on a running line, what switching buys
 (the train type's rule). The ports list, headed Ports, is a rail line's stops strip (T-2275): a
 port's dot, its name and the time from the port on top (north or west end on top), the bullets met and its
 boardings today (T-2919); in the Traffic view each stretch as wide as its
@@ -828,7 +828,7 @@ station's panel once it is a station's stop).
   against seats and crush: a bar running to crush (240 a car, 150%), with a tick at the seats and
   one at the rated load (160 a car, 100%), filled in the accent to 100% and in the warning orange (`--warn`)
   past it, and a state ("Empty", "Seats free", "Standing", "Crowded" past 100%, "Full" at crush)
-  [T-2186]; a bus's bar runs to its 80, its 100% tick at 53 (T-2919). Beside it the typical train this hour (the mean of its line's trains in the same
+  [T-2186]; a Standard bus's bar runs to its 70, its 100% tick at 47 (T-2919, T-5950). Beside it the typical train this hour (the mean of its line's trains in the same
   direction drawn this hour, on the same stretch). A train is never over full: whoever does not fit
   waits on the platform. A line with no figures yet says "Calculating" [T-324].
 - **Next stops** [T-868, `ui/inspector/TrainStops.tsx`]: under On board, the train's next four stops

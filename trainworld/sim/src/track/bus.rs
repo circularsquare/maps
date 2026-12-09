@@ -82,9 +82,9 @@ impl BusSize {
     pub fn from_code(c: u64) -> Option<BusSize> {
         BusSize::ALL.get(c as usize).copied()
     }
-    /// Riders a bus takes at crush: a third of a train car's, or half (the app's `BUSES`).
+    /// Riders a bus takes at crush: 7/24 of a train car's, or half (the app's `BUSES`).
     pub fn crush(self) -> f64 {
-        match self { BusSize::Standard => super::params::BUS_CRUSH, BusSize::Articulated => 1.5 * super::params::BUS_CRUSH }
+        match self { BusSize::Standard => super::params::BUS_CRUSH, BusSize::Articulated => 0.5 * super::boarding::CRUSH_PER_CAR }
     }
     /// The fleet its buses come from (`wasm::FLEETS`): Standard's is the one older saves' buses are in.
     pub fn fleet(self) -> usize {

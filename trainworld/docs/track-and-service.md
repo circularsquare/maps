@@ -3021,8 +3021,8 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   No accelerating drawn, no capacity, no holds.
 - **Trunk roads**: the route tool marks each stretch of route that lies on an OpenMapTiles `trunk` or `motorway` road (`RoadGraph.fastEdge`)
   (`K_TRUNK` in the point's kind, saved with it); a route from before T-2904 has no marks until it is redrawn.
-- **Riders**: a third of a train car (T-2919; Anita, 2026-11-09): 53 at the rated load, 80 at crush,
-  15 seats, so crowding is counted and shown as a train's (`BUS_CRUSH`, demand's `BUS_CARS`). **Bus sizes**
+- **Riders**: a Standard bus is 7/24 of a train car (T-2919, T-5950; Anita, 2026-12-09): 47 at the rated load, 70 at
+  crush, 13 seats, so crowding is counted and shown as a train's (`BUS_CRUSH`, demand's `BUS_CARS`). **Bus sizes**
   (T-5565, Anita 12-06, `bus::BusSize`): each bus line has one, chosen on its panel (the Bus row, Standard or
   Articulated, as a ferry's Boat row), any bus line, BRT included; a new line starts Standard. An Articulated bus is
   18 m, half a train car: 80 at the rated load, 120 at crush; same speed and stops. Choosing a size is one undoable

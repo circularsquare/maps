@@ -78,8 +78,8 @@ fn a_feeder_bus_stops_at_the_station_it_reaches_and_runs_at_its_speed() {
     assert_eq!(a.construct_line(b), 0, "{}", a.issues());
     let ls = &a.w.svc.lines[b as usize];
     assert!(ls.running);
-    // T-2919: a bus is a third of a train car, 80 at crush and rated at two thirds of it
-    assert!(ls.crush() == 80.0 && (ls.rated() - 160.0 / 3.0).abs() < 1e-9, "{} {}", ls.crush(), ls.rated());
+    // T-5950: a Standard bus is 70 at crush and rated at two thirds of it (T-2919)
+    assert!(ls.crush() == 70.0 && (ls.rated() - 140.0 / 3.0).abs() < 1e-9, "{} {}", ls.crush(), ls.rated());
     let buses = ls.trains[0];
     assert!(buses > 0 && a.fleet_bus() == buses && a.buses_needed() == buses);
     assert!((cash - a.cash() - (road / 1000.0 * BUS_ROUTE_COST_PER_KM + buses as f64 * BUS_PRICE)).abs() < 1e-6, "{} {}", cash - a.cash(), buses);
@@ -616,7 +616,7 @@ fn a_crowded_bus_stop_holds_a_bus_stops_crowd() {
     assert_eq!(a.set_auto_headway(b, 120, 900, 1800), 0, "{}", a.issues());
     let n = a.w.svc.lines[b as usize].runs[0].stop_s.len();
     assert!(n >= 3 && (0..n).all(|k| a.w.svc.lines[b as usize].waiting_cap(&a.w.net, 0, k) == BUS_STOP_WAITING), "{n} stops");
-    // run 0's riders board at its first stop for its last: 30 buses an hour of 80 full all morning
+    // run 0's riders board at its first stop for its last: 30 full buses an hour all morning
     let per_hour = [30.0 * BUS_CRUSH as f32, 100.0, 100.0, 100.0, 10.0];
     let (mut riders, mut come) = (vec![1.0f32; PERIODS], vec![]);
     riders.extend([b as f32, n as f32]);
@@ -640,7 +640,7 @@ fn a_crowded_bus_stop_holds_a_bus_stops_crowd() {
 }
 
 /// T-4052 stage 2: the riders full buses leave at a stop count once each, however many buses they miss, and riders
-/// turned away by a full stop are not counted. A bus every 2 minutes takes 50 at its first stop for its last, leaving
+/// turned away by a full stop are not counted. A bus every 2 minutes fills at its first stop for its last but for
 /// room for 30 at its second, where three times that come all morning: the stop holds 200, so a rider who joins waits
 /// through about six buses, and two in three who come are turned away. The past 24 hours' riders left at the stop are
 /// about the morning's boarders there (counting each bus's newcomers up to the queue it left, as before, made it 3x).
@@ -658,7 +658,7 @@ fn riders_left_at_a_bus_stop_count_once_each() {
         let hours = (h1 - h0) as f32;
         // the rest of the day, no more than the fewer buses then take
         let calm = [0.0, 100.0, 100.0, 20.0, 10.0][p] * hours;
-        let (first, second) = if p == 0 { (30.0 * 50.0 * hours, 30.0 * 30.0 * hours) } else { (calm, calm) };
+        let (first, second) = if p == 0 { (30.0 * (BUS_CRUSH as f32 - 30.0) * hours, 30.0 * 30.0 * hours) } else { (calm, calm) };
         let (mut on, mut off, mut came) = (vec![0.0f32; 2 * n], vec![0.0f32; 2 * n], vec![0.0f32; 2 * n]);
         (on[0], on[1], off[n - 1]) = (first, second, first + second);
         (came[0], came[1]) = (first, if p == 0 { 3.0 * second } else { second });

@@ -74,7 +74,7 @@ fn tram_sections_are_three_quarters_of_a_car() {
 }
 
 /// A tram along a corridor carries at least what the bus it replaces does when the two board alike: same
-/// stops, same trains an hour, same hop times; the bus is a third of a car, the tram two sections of three
+/// stops, same trains an hour, same hop times; the bus is a Standard one (`BUS_CARS`), the tram two sections of three
 /// quarters. Since T-3910 a tram trip pays the 2 + 2 boarding minutes at its ends and a bus trip none (T-3856), so
 /// with the cost on the tram carries less than the bus on this corridor, but still a good part of it.
 #[test]

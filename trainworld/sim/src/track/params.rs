@@ -285,8 +285,8 @@ pub const BRT_STATION_PLATFORM: u16 = 40;
 pub const BRT_STATION_STOP_S: f64 = 18.0;
 /// Street tram track's upkeep over double track's (its `TrackSpec::upkeep`).
 pub const STREET_TRAM_UPKEEP: f64 = 0.6;
-/// A bus's riders at crush: a third of a train car (T-2919; demand's `BUS_CARS`), 53 at the rated load.
-pub const BUS_CRUSH: f64 = 80.0;
+/// A Standard bus's riders at crush: 7/24 of a train car (T-5950, Anita 12-09; demand's `BUS_CARS`), 47 at the rated load.
+pub const BUS_CRUSH: f64 = 70.0;
 /// T-5565: an Articulated bus's price, US$M, and running cost per bus-km, real US$ (Anita 12-06; `bus::BusSize`).
 pub const ART_BUS_PRICE: f64 = 0.9;
 pub const ART_RUN_COST_BUS_KM: f64 = 8.0;

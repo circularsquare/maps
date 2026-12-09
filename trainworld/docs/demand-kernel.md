@@ -466,7 +466,7 @@ levels:
    **70% of the rated load** (112 a car) to the rated load (160, 100%), running on past it to
    crush (240, 150%; T-2186): 3 at 100%, 5.4 at 120%, 10.8 at 150% (Anita, T-710: riders mind
    crowding only near full; `crowd_start`, `Network::line_rated`). A bus is minded from 85% of its rated
-   load (45 aboard, `BUS_CROWD_START`, T-2922) over the same 30% of it a train's penalty rises across. **At most three rounds**
+   load (about 40 aboard a Standard bus, `BUS_CROWD_START`, T-2922) over the same 30% of it a train's penalty rises across. **At most three rounds**
    (T-022; one round leaves the segment that takes the overflow at its worst, notes/T-022.md).
    After them the riders are held to the trains' room (below). **Each period stops early once settled**
    (T-434, `kernel::settled`): a round is skipped when the round before moved the period's summed
@@ -483,7 +483,7 @@ levels:
    trains: an even headway at the period's frequency, riders arriving at each stop by the
    account's shape for the period (fastest mid-period, the busiest hour at the busiest-hour
    factor), each train letting off the stop's alighting share and taking riders up to crush (240
-   a car, 150% of rated; a bus a third of a car, 80; a boat two cars, 480), the
+   a car, 150% of rated; a Standard bus 7/24 of a car, 70; a boat two cars, 480), the
    rest waiting a headway more for the next train of the same line and direction. A queue left
    at the period's end clears at the trains' average spare room. The rider-minutes waited
    beyond the first train, over the stop's boardings, are that boarding's average extra wait

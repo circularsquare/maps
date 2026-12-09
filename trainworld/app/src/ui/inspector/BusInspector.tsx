@@ -16,6 +16,7 @@ import { count, distance, distUnit, duration, exact, metresFromShown, metresToSh
 import { moneyState } from "../../game/money";
 import { BOATS, boatOf, boatStock, type Boat } from "../../game/boats";
 import { BUSES, busSizeOf, busStock, type BusSize } from "../../game/buses";
+import { capacity } from "../../game/boarding";
 import { t } from "../../i18n";
 import { useToday } from "../../game/today";
 import { DEMAND_INDEX, type LineInput, type LineStats } from "../../game/types";
@@ -305,12 +306,12 @@ function ChangingToTrains({ l, bus }: { l: LineInput; bus: ClockBus }) {
 
 // ---------------------------------------------------------------- the panel
 
-/** T-3892: a ferry line's boat size, where a train line has its train type: each hover its riders and speed, and on
+/** T-3892: a ferry line's boat size, where a train line has its train type: each hover the most riders it takes (T-5950) and speed, and on
  * a running line what the switch buys beyond that size's spare boats (the old ones stay in the depot). */
 function BoatSize({ l, st, bus }: { l: LineInput; st: LineStats; bus: ClockBus }) {
   const m = moneyState.value, now = shown("line:" + l.num, "boat", boatOf(bus));
   const tip = (b: Boat) => {
-    let s = t("busInspector.boatTip", { riders: exact(BOATS[b].riders), speed: speed(BOATS[b].kmh) });
+    let s = t("busInspector.boatTip", { riders: exact(Math.round(capacity(BOATS[b].cars).crush)), speed: speed(BOATS[b].kmh) });
     const need = fleetOf(st);
     if (m && b !== now && st.status === "running" && need > 0) {
       const k = boatStock(m, b);
@@ -331,12 +332,12 @@ function BoatSize({ l, st, bus }: { l: LineInput; st: LineStats; bus: ClockBus }
   );
 }
 
-/** T-5565: a bus line's bus size, as a ferry line's boat size: each hover its riders, and on a running line what the
+/** T-5565: a bus line's bus size, as a ferry line's boat size: each hover the most riders it takes (T-5950), and on a running line what the
  * switch buys beyond that size's spare buses (the old ones stay in the depot). */
 function BusSizeRow({ l, st, bus }: { l: LineInput; st: LineStats; bus: ClockBus }) {
   const m = moneyState.value, now = shown("line:" + l.num, "size", busSizeOf(bus));
   const tip = (b: BusSize) => {
-    let s = t("busInspector.busSizeTip", { riders: exact(BUSES[b].riders) });
+    let s = t("busInspector.busSizeTip", { riders: exact(Math.round(capacity(BUSES[b].cars).crush)) });
     const need = fleetOf(st);
     if (m && b !== now && st.status === "running" && need > 0) {
       const k = busStock(m, b);

@@ -96,7 +96,7 @@ export interface SnapshotLine {
   /** a circle line (T-798): its last stop is its first and trains ride on round, standing this
    * long there, s; absent otherwise */
   wrapS?: number;
-  /** cars per train (20 m each); a bus line's 0.5, its 80 riders at crush; a ferry line's its boat's (1, 2 or 8,
+  /** cars per train (20 m each); a bus line's by its size (game/buses.ts `BUSES`); a ferry line's its boat's (1, 2 or 8,
    * sim `ferry::Boat::cars`) */
   cars: number;
   /** T-1464, a bus line: per stop, the stretch of route whose homes walk to the route and ride

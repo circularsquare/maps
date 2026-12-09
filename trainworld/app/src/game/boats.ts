@@ -6,12 +6,12 @@ import { MEDIUM, type Boat } from "./fareCurve";
 
 export { MEDIUM, type Boat };
 
-/** Per boat size, Small, Medium, Large: riders at 100% load, top speed in open water (km/h), its riders as
- * train cars' (demand's cars per boat, the sim's `Boat::cars`). The sim holds the rules; these are for text. */
-export const BOATS: readonly { riders: number; kmh: number; cars: number }[] = [
-  { riders: 160, kmh: 65, cars: 1 },
-  { riders: 320, kmh: 45, cars: 2 },
-  { riders: 1280, kmh: 45, cars: 8 },
+/** Per boat size, Small, Medium, Large: top speed in open water (km/h), its riders as train cars' (demand's cars per
+ * boat, the sim's `Boat::cars`; 240, 480 and 1,920 at crush). The sim holds the rules; these are for text. */
+export const BOATS: readonly { kmh: number; cars: number }[] = [
+  { kmh: 65, cars: 1 },
+  { kmh: 45, cars: 2 },
+  { kmh: 45, cars: 8 },
 ];
 
 /** A line's boat size from its row (Medium for a line with none). */

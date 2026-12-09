@@ -191,7 +191,7 @@ only reach stations on it. The city panel counts these trips as "No route" until
   up to an hour.
 - No more riders than the trains take: once the rest is worked out, everyone who would ride if
   the trains had room comes to the platform, and stays only if the trains due in the next 30
-  minutes have room for them (a train takes up to 150%, 240 a car; a bus 80, 150% of its 53; a boat 480); going along the
+  minutes have room for them (a train takes up to 150%, 240 a car; a Standard bus 70, 150% of its 47; a boat 480); going along the
   line, riders already aboard keep their places. The
   rest go by car or on foot instead, and pay no fare. A line short of trains so has full
   platforms and full trains all through the peak.
@@ -339,8 +339,8 @@ times unless the player sets another Bus multiple (on a BRT line 1.0 times, the 
 (since T-3856; before, every bus boarding added 4 perceived minutes). Two things count against a bus (since T-4224):
 each minute aboard feels like 1.1, and the wait feels like at least 2 minutes, however often it comes. A home
 1.5 km from a station walks 29 perceived minutes to it, or about 18 by bus. Trips by bus alone count
-as rail. A bus is a third of a train car: riders mind its crowding from 45 aboard, it is at 100% with 53
-and takes 80 at the most (a train car: 112, 160 and 240).
+as rail. A Standard bus is 7/24 of a train car: riders mind its crowding from about 40 aboard, it is at 100% with 47
+and takes 70 at the most (a train car: 112, 160 and 240).
 
 A ferry line (since T-2195) is a line like any other: people walk to its ports as to stations, wait
 half its headway, ride at the boats' own speed, change to and from trains as anywhere, and pay the

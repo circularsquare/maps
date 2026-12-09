@@ -6,14 +6,13 @@
 /// the one definition schedules and demand share.
 pub const PERIODS: usize = crate::track::params::PERIOD_HOURS.len();
 
-/// A bus line's cars in the network: a third of a train car, so 80 riders at crush as before and
-/// 53 at the rated load, crowding counted as on a train (T-2919; the snapshot's `BUS_DEMAND_CARS`,
-/// app/src/workers/clock.worker.ts).
-pub const BUS_CARS: f32 = 1.0 / 3.0;
+/// A Standard bus's cars in the network: its crush (`track::params::BUS_CRUSH`) as a share of a train car's, so its
+/// crowding counts as on a train (T-2919, T-5950; the app's `BUSES`).
+pub const BUS_CARS: f32 = crate::track::params::BUS_CRUSH as f32 / super::api::CRUSH_PER_CAR;
 /// T-5565: a bus's cars by its size (`track::bus::BusSize` code): Standard `BUS_CARS`, Articulated half a car (the
 /// app's `BUSES`).
 pub const BUS_SIZE_CARS: [f32; 2] = [BUS_CARS, 0.5];
-/// Where riders start to mind a crowded bus, as a share of its rated load (T-2922; 45 aboard). A
+/// Where riders start to mind a crowded bus, as a share of its rated load (T-2922; 39.7 aboard a Standard bus). A
 /// train's is `Params::crowd_start`, 0.7. A bus's is higher so that making it a third of a car
 /// (T-2919) moves its riders little (weekday bus riders -8.9%, not -14%): players tuned their bus
 /// lines to the old bus, minded from 56 and full at 80. The penalty then rises over the same share

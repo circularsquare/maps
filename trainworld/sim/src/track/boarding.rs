@@ -43,7 +43,7 @@ pub const GIVE_UP_S: f64 = 5400.0;
 /// another way. `WAITING_CAP` in app/src/game/boarding.ts.
 pub const WAITING_CAP: f64 = 5000.0;
 /// T-4052: the same at a bus stop, which has no platform: a bus's length of sidewalk (`BUS_LEN_M`) as deep,
-/// 200. A bus (80 at crush) never fills a platform's 5,000, so the stop would hold every rider the next
+/// 200. A bus (70 at crush) never fills a platform's 5,000, so the stop would hold every rider the next
 /// 30 minutes' buses take, dozens of busloads on a frequent line.
 pub const BUS_STOP_WAITING: f64 = super::bus::BUS_LEN_M * 5.0 / 0.3;
 /// T-4052: the same at a BRT station, along its platform (`BRT_STATION_PLATFORM`), about 667.

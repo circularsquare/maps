@@ -38,8 +38,8 @@ pub const TO_HOME: [f32; PERIODS] = [0.02, 0.18, 0.58, 0.16, 0.06];
 pub const PEAK_HOUR_FACTOR: [f32; PERIODS] = crate::track::params::PEAK_HOUR_FACTOR;
 /// A 20 m car (T-2186, notes/T-2147.md): its seats; its rated load, 100%, which crowding is
 /// counted against (a New York car at its planning guideline, Japan's 定員); and its crush load,
-/// 150% of rated, the most it takes (the queue, the wait for room, the boarding account). A bus
-/// is a third of a car in all three (`network::BUS_CARS`, T-2919).
+/// 150% of rated, the most it takes (the queue, the wait for room, the boarding account). A Standard bus
+/// is 7/24 of a car in all three (`network::BUS_CARS`, T-2919, T-5950).
 pub const SEATS_PER_CAR: f32 = 44.0;
 pub const RATED_PER_CAR: f32 = 160.0;
 pub const CRUSH_PER_CAR: f32 = 240.0;
