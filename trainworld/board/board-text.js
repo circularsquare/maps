@@ -249,15 +249,25 @@ function goNotes(name) {
   $('#panel').scrollTop = 0;
 }
 
+let archiveLoading = null;
+
 async function loadArchive() {
   if (ARCHIVE) return;
-  try {
-    const r = await fetch(`archive.json?t=${Date.now()}`, { cache: 'no-store' });
-    ARCHIVE = r.ok ? await r.json() : {};
-  } catch (e) {
-    ARCHIVE = {};
-  }
-  renderPanel();
+  if (archiveLoading) return archiveLoading;
+  const p = (async () => {
+    try {
+      const r = await fetch(`archive.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (archiveLoading === p) ARCHIVE = r.ok ? await r.json() : {};
+    } catch (e) {
+      if (archiveLoading === p) ARCHIVE = {};
+    }
+    if (archiveLoading !== p) return;
+    archiveLoading = null;
+    renderPanel();
+    if (view === 'board' && query()) renderDoneHits();
+  })();
+  archiveLoading = p;
+  return p;
 }
 
 function closedPanel(id) {
@@ -265,12 +275,11 @@ function closedPanel(id) {
   if (!ARCHIVE) return k.concat(el('p', { class: 'meta' }, 'Loading'));
   const a = ARCHIVE[id];
   if (!a) return k.concat(el('p', { class: 'meta' }, 'Not in the task files'));
-  const m = a.text.match(/\{L:([\w-]+)\}/);
-  const line = m && lineOf(m[1]);
+  const line = archiveLine(a);
   return k.concat(
     el('div', { class: 'meta' }, `Closed, in ${a.file}`, line ? ' · ' : null,
       line ? el('button', { class: 'link', type: 'button', onclick: () => openPanel({ kind: 'line', slug: line.slug }) }, line.name) : null),
-    el('div', { class: 'task-row closed', style: colour('done') }, el('div', { class: 'text' }, rich(a.text.replace(/\{(L|waits|after):[^}]*\}\s*/g, '')))),
+    el('div', { class: 'task-row closed', style: colour('done') }, el('div', { class: 'text' }, rich(stripTags(a.text)))),
     a.notes ? el('h3', {}, 'Notes') : null,
     a.notes ? notesBlock(a.notes, id) : null);
 }

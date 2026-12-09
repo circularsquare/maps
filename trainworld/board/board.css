@@ -955,3 +955,22 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .tv-run { color: var(--s-progress); font-weight: 700; }
 .tv-wait { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .card.dim { opacity: 0.3; }
+
+/* finished tasks matching board search (T-6003) */
+#done-hits { margin-top: 14px; }
+#done-hits .done-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+#done-hits h2.section { font-size: 14px; font-weight: 700; }
+#done-hits h2.section .n { color: var(--muted); font-weight: 400; font-size: 13px; }
+#done-hits .done-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; align-items: start; }
+.card.done-hit { background: var(--soft); }
+.card.done-hit .done-tag {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--s-done) 24%, transparent);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.card.done-hit .count { margin-left: auto; }

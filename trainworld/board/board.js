@@ -36,7 +36,7 @@ const notesOpen = new Set(); // task rows showing their notes
 const toolsOpen = new Set(); // task rows showing their priority and line selects
 let flashTask = null;       // the task a link just landed on, highlighted briefly
 let flashUntil = 0;
-let ARCHIVE = null;         // archive.json, loaded the first time a closed task is opened
+let ARCHIVE = null;         // archive.json, loaded on demand when a closed task is opened or board search has text
 let ARCHIVED = new Set();   // closed task numbers, from data.json
 const NOTES_CACHE = {};     // notes name -> {state: 'loading' | 'ok' | 'missing', text}
 let hashApplied = false;    // the URL hash is read once data.json is in (a task id needs it)
@@ -237,6 +237,7 @@ async function load(failed) {
   await loadLineCounts();
   ARCHIVED = new Set(DATA.archived || []);
   ARCHIVE = null;
+  archiveLoading = null;
   for (const k of Object.keys(NOTES_CACHE)) if (NOTES_CACHE[k].state !== 'loading') loadNotes(k, true);
   const first = !hashApplied;
   if (first) { hashApplied = true; applyHash(); }
@@ -453,7 +454,7 @@ function render() {
   buildView();
   renderTop();
   const req = view === 'requests', cl = view === 'changelog', trk = view === 'track';
-  for (const id of ['#strip', '#history', '#linecounts', '#grid-wrap']) $(id).hidden = view !== 'board';
+  for (const id of ['#strip', '#history', '#linecounts', '#grid-wrap', '#done-hits']) $(id).hidden = view !== 'board';
   $('#requests').hidden = !req; $('#changelog').hidden = !cl; $('#track').hidden = !trk;
   $('#search').placeholder = req ? 'Search requests' : cl ? 'Search the changelog' : trk ? 'Search track tasks' : 'Search lines and tasks';
   $('#v-board').setAttribute('aria-pressed', String(view === 'board'));
@@ -468,6 +469,7 @@ function render() {
     renderHistory();
     renderLineCounts();
     renderGrid();
+    renderDoneHits();
   }
   renderWarnings();
   renderPanel();
@@ -909,6 +911,65 @@ function taskCard(t, col) {
     el('div', { class: 'foot' }, line ? el('div', { class: 'sub' }, line.name) : null, runBadge(t)));
 }
 
+const DONE_LIMIT = 50;
+let doneAllQuery = null;    // query for which "Show all" was clicked; resets naturally when the query changes
+
+function stripTags(text) { return (text || '').replace(/\{(L|waits|after):[^}]*\}\s*/g, ''); }
+function archiveLine(a) {
+  const m = a.text.match(/\{L:([\w-]+)\}/);
+  return m ? lineOf(m[1]) : null;
+}
+
+function renderDoneHits() {
+  const box = $('#done-hits');
+  const q = query();
+  if (!q) { box.hidden = true; box.replaceChildren(); return; }
+  box.hidden = false;
+  if (!ARCHIVE) {
+    loadArchive();
+    box.replaceChildren(
+      el('div', { class: 'done-head' }, el('h2', { class: 'section' }, 'Finished tasks')),
+      el('p', { class: 'meta' }, 'Loading'));
+    return;
+  }
+  const hits = [];
+  for (const [id, a] of Object.entries(ARCHIVE)) {
+    if (DATA.tasks[id]) continue;
+    const line = archiveLine(a);
+    if (id.toLowerCase().includes(q) || a.text.toLowerCase().includes(q) || (line && line.name.toLowerCase().includes(q))) {
+      hits.push([id, a, line]);
+    }
+  }
+  const showAll = doneAllQuery === q || hits.length <= DONE_LIMIT;
+  const shown = showAll ? hits : hits.slice(0, DONE_LIMIT);
+  const count = showAll ? ` ${hits.length}` : ` ${shown.length} of ${hits.length}`;
+  box.replaceChildren(
+    el('div', { class: 'done-head' },
+      el('h2', { class: 'section' }, 'Finished tasks', el('span', { class: 'n' }, count)),
+      !showAll ? el('button', { class: 'link', type: 'button', onclick: () => { doneAllQuery = q; renderDoneHits(); } }, `Show all ${hits.length}`) : null),
+    hits.length
+      ? el('div', { class: 'done-list' }, shown.map(([id, a, line]) => doneHitCard(id, a, line)))
+      : el('p', { class: 'meta' }, 'No finished tasks match.'));
+}
+
+function doneHitCard(id, a, line) {
+  const isOpen = panel && panel.kind === 'closed' && panel.id === id;
+  const date = (a.text.match(/\((\d{4}-\d\d-\d\d)\)/) || [])[1];
+  const body = stripTags(a.text)
+    .replace(/^T-\d+\w*\s+/, '')
+    .replace(/^\[P[1-4]\]\s+/, '');
+  return el('button', {
+    class: 'card task done-hit' + (isOpen ? ' open' : ''), type: 'button',
+    style: colour('done'), 'data-task': id, onclick: () => goTask(id),
+  },
+  el('div', { class: 'row' },
+    el('div', { class: 'name' }, id),
+    el('span', { class: 'done-tag' }, 'Done'),
+    date ? el('div', { class: 'count' }, day(date)) : null),
+  el('div', { class: 'ttl' }, body),
+  line ? el('div', { class: 'foot' }, el('div', { class: 'sub' }, line.name)) : null);
+}
+
 function card(line, hits) {
   let count;
   if (line.status === 'done') count = line.done ? `Done ${day(line.done)}` : 'Done';
@@ -1225,7 +1286,7 @@ function waitingOn(t) {
       if (DATA.tasks[id]) title = DATA.tasks[id].text.replace(/\s*\(taking[^)]*\)\s*$/, '');
       else if (knownTask(id)) {
         done = true;
-        if (ARCHIVE) title = ((ARCHIVE[id] || {}).text || '').replace(/\{(L|waits|after):[^}]*\}\s*/g, '');
+        if (ARCHIVE) title = stripTags((ARCHIVE[id] || {}).text);
         else loadArchive();
       }
       items.push(el('div', { class: 'wait-item' }, taskLink(id), title ? ' ' : '', title ? rich(title) : '', done ? el('span', { class: 'meta' }, ' (done)') : ''));
