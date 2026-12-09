@@ -93,7 +93,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Fable review 12-09 section C: once builds end a gate chunk can be a whole region, and a no-result fault throws away the verdicts that exist.
   - Goal: Gate chunks have a fixed size and a fault keeps every verdict already written.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section C
-- T-5934 [P2] {L:world-tooling} Shared pipeline files are written staged, then swapped (taking, 2026-12-09, agent t5934)
+- T-5934 [P2] {L:world-tooling} Shared pipeline files are written staged, then swapped
   - Context: Fable review 12-09 section D1: drives caches, restore.py and other shared files are written in place, so a crash mid-write breaks every later run. state.pkl per country is T-5767.
   - Goal: Every shared pipeline file is written to a side copy and swapped in whole.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section D
@@ -705,9 +705,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5855 [P1] {L:track-rework} {after:T-5854} Last line row readers and run row cleanup
   - Context: Landing L4 of notes/T-5833-plan.md. networkMarks.ts pathTrack and pathLen and TrackInspector.tsx runsOnTrack read the rows; the faded and extra blocks leave line_run_rows, runRows.ts and their tests; line_run_rows stays the owner of which tracks a run takes; R37's Code column updated. Sonnet, about 50-60 minutes.
   - Goal: One copy of where a line is drawn, about -450 lines over the five landings
-- T-5863 [P1] {L:track-rework} Before beta, orphaned track tests, rule check, moot reports
-  - Context: Fable review 12-08 (artifacts/trainworld/review/track-rework-review-fable-2026-12-08.md section 4): switch back on the 14 track tests T-5599 turned off; turn on the track-rules check, renumber it under its 40-rule cap; recheck the six reports closed 12-07 as moot after the rework (boblovespi moved to T-5791, her 12-08).
-  - Goal: Nothing the rework was meant to fix is left untested or unchecked when beta starts.
 - T-5869 [P3] {L:track-rework} Flipping a leg back restores the stand-in
   - Context: Gap left by T-5674 (12-08, test t5674_resplit_invariant_across_leg_flips): flipping N's leg back from two-way to one-way leaves P-N-Q's stored forward path runnable by turning back at N, so the re-split is refused and the line keeps its two-way runs instead of the stand-in at S.
   - Goal: After a leg flips back, the line's runs are what autofill would write for the track
@@ -738,9 +735,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5892 [P2] {L:track-rework} One-way stop hover offers a half it doesn't have
   - Context: Her 12-08 (artifacts/trainworld/review/her-2026-12-08-2300/one-way-stop-boarding-only.png): a split station's stop shows one half dot, as one-way stops do, but its hover offers boarding only for the missing half. Not urgent.
   - Goal: A one-way stop's hover offers boarding or alighting only for the way that stops there
-- T-5917 [P1] {L:track-rework} {after:T-5863} Tests built on a scene keep the rule checks on
+- T-5917 [P1] {L:track-rework} Tests built on a scene keep the rule checks on
   - Context: scenes.rs switches the rule checks off for the rest of every test that builds a scene, since T-5490 (12-07), so about 100 track tests run their own edits unchecked. Steps and stop rule: notes/T-5863-plan.md section A. Neon, 60-90 min; after t5914 and t5475 land.
   - Goal: Every test edit on a scene is checked, as T-5490 meant, and each break is fixed, allowed on purpose, or filed
+  - Plan: notes/T-5863-plan.md section A (check notes/T-5863-check.md)
 - T-5919 [P2] {L:track-rework} {after:T-5916, T-5687 and T-5855} Recheck the six track reports closed 12-07 as moot
   - Context: Six player reports were closed on 12-07 as moot, expecting the track rework to fix them. Once T-5916, T-5687 and T-5855 land, recheck each in a game run (no code). notes/T-5863-plan.md section C. Sonnet, about 45 min.
   - Goal: Each of the six reports is confirmed fixed on master, or reopened with what still shows
@@ -751,7 +749,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5815 [P2] {L:track-simplify} One source for the held capacity row layout
   - Context: line_held's row layout is written out by hand in service.rs (three functions), LineInspector.tsx, capLoad.ts, capLoad.test.ts, checks/t2935-held-count.mjs and the Rust tests; T-5808 widened it and the check silently read the wrong field (review artifacts/trainworld/claude-reviews/t5808.md finding 2).
   - Goal: The row size and offsets come from one place, so widening the row can't leave a reader on the old layout.
-- T-5860 [P1] {L:track-simplify} Edit tools and readers find a station's home piece (taking, 2026-12-09, agent t5860)
+- T-5860 [P1] {L:track-simplify} Edit tools and readers find a station's home piece
   - Context: Landing 2 of notes/T-5481-design.md. Tool branches widen from anchor_of to home_of (onetrack, oneway, passing, platpic); place_slot, station_tracks, station_base_built, wants_loop and through_station read home_of; slots_moved stops renaming On keys; the four holds-slots guards test for Slot; train tracks match home tracks through stored links. Opus, about 80 minutes.
   - Goal: Every reader and edit tool works for a station stored on its home piece
 - T-5861 [P1] {L:track-simplify} {after:T-5860} Switch every station on track to its home piece

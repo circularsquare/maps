@@ -5,8 +5,9 @@ Updated: 2026-12-09 08:02
 
 ## Now (trainworld orchestrator 7 [134d0e], since 08:02)
 - Old session done (no Previous). Board watch running (Monitor), reserve_cores pid 14140 alive.
-- t5863: close check refused (trackplat_tests.rs switched wholly to api_rich, auto crossovers on too); resumed 08:15 to put it back on api_no_auto with auto_turnbacks only where needed. R2 doc line committed e0c89cd56. Land from its next report.
-- t5860 (Neon) building; Opus review at its Code written.
+- T-5863 landed 4fcb34927 (after one close-check round: fixture kept on api_no_auto).
+- t5860 (Neon) reported done 08:21 (filtered tests only); Opus review running -> artifacts/trainworld/claude-reviews/t5860-review-2026-12-09.md; resume t5860 with it (fix, full tests), then land.
+- Her 12-09 ~08:30: "please stop mentioning any 'waiting over a day' things that belong to world data" -> stalled.py lines out of handoff.py status and watch.py (aa0a5807f), orchestrator.md rule says world data runs it; world data orch told. She was upset I took 11 min to answer "what are the asks": answer her questions first, then work.
 - T-5861 plan chain (old scratchpad plan-chain.ps1, pid 28156; copy in my scratchpad) writing notes/T-5861-plan.md + -check.md: commit both, then upnext add.
 - 8800 rebuild at e0c89cd56 started 08:15 (log in my scratchpad snapbuild.log); then tell her what to try (T-5475 previews, T-5914 stations on split/join/delete, T-5532, T-5481 L1a, T-5680, T-5866, T-5678, T-5857).
 - Up next empty: T-5685, T-5878, T-5348/T-5486, T-5901/T-5910 all wait on her asks -5, -4, -7, -3.
