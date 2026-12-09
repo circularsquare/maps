@@ -51,7 +51,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
 | R1 | Every track is its own unit; a piece only groups side-by-side tracks for saving and drawing. | rule | `compile.rs` `compile_piece` | `wasm/quad_piece_tests.rs` |
-| R2 | A piece holds any number of tracks from one up to the track limit. | rule | `tracks.rs` `MAX_TRACKS` | none yet |
+| R2 | A piece holds any number of tracks from one up to the track limit. | rule | `tracks.rs` `MAX_TRACKS` | `wasm/addtrack_tests.rs` `t4024_side_and_refusals` |
 | R3 | A placed rail never moves when other track is laid, split, joined or branched beside it. | rule | `drawn.rs` `track_pos_at` | I3; `wasm/offset_tests.rs` `assert_rails_kept` |
 | R4 | A rail's drawn path depends only on the offset profile stored on its own track record. | rule | `drawn.rs` `track_off_at`, `ends.rs` `end_eases` | I3, I5 |
 | R5 | A new track starts exactly at the clicked end and finishes exactly on the rail it joins. | rule | `wasm/route.rs` | `wasm/connect_tests.rs`, `wasm/anchor_tests.rs` |
