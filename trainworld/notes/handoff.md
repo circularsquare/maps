@@ -1,7 +1,13 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 0dc5b27b-3feb-4519-9bb9-36a28a98c093, name trainworld orchestrator [9783fd], account 1, since 2026-12-08 22:20 (Claude desktop app)
+Orchestrator: session 0dc5b27b-3feb-4519-9bb9-36a28a98c093, name trainworld orchestrator 22 (was trainworld orchestrator [9783fd]), account 1, since 2026-12-08 22:20 (Claude desktop app)
 Updated: 2026-12-08 22:24 (maps-e4 done; Previous removed)
+
+## Now (desktop orchestrator, 12-08 22:32)
+- Running: t5676 (Neon, T-5676, started 22:25; T-5866 next, shares world/load.rs and track-and-service.md). fd5675 (Sonnet, T-5675 NYC figure diff vs fd5674's after point). t5835b (Sonnet, T-5835 NYC edit_bench on rebased t5835; then land T-5835; her 4-degree branch stays flat, and she doesn't want it dug into, 22:35). t5837b resumed (Sonnet, perf_bench compare dist/t5837-base vs dist/t5837; then land T-5837, discard edit-ledger run d66624a4+changes@20261209022210-19184).
+- 8800 snap8800 d1d9df651 20261208-215803 --broken-packs running in the background (log in my scratchpad); then tell her what to try.
+- reserve_cores.ps1 still pid 16284 from maps-e4's tab; restart if gone.
+- World orchestrator moving to the app too (she starts /takeover trainworld world there).
 
 ## Next (maps-e4, 12-08 22:24, handed over to the desktop session)
 Rules: docs/orchestrator.md "Choosing what to start" and Current settings. Background chains in the REPL: await every step inside one script and gate each step on the last one's exit code (a launch went onto maps-92's T-5883 after a failed add, 21:37).
@@ -13,6 +19,12 @@ Rules: docs/orchestrator.md "Choosing what to start" and Current settings. Backg
 6. reserve_cores.ps1 runs as a background task of maps-e4's tab; if that tab closes it may stop: check and restart it (docs/orchestrator.md "At takeover start").
    PATH: an old orchestrator shell's PATH is too long (~7.6k); from one, run agent-tree.mjs wasm/finish and snap8800 with an awk-deduped PATH. A fresh desktop session shouldn't need it.
 7. Filed tonight: T-5685, T-5875, T-5684, T-5876, T-5686, T-5683, T-5687 (T-5681's stages in order; asks -9 and -10 answered yes), T-5877, T-5878 (L1b-2; T-5853 after it), T-5880, T-5881 (T-5127 follow-ups), T-5887 (P3, local-language station bubbles). T-5835's try count decided (DECISIONS). World: maps-92 rebuilds pep, then Russia; the t5883/t5884 clash is passed to it.
+
+## Her words (2026-12-08, desktop orchestrator)
+- ~22:35: "ok whtever for flyovers its not that crucial to improve the number of cases we cover. dont have to go digging for more. / anything else that needs me? / also when starting a new orch lets name it trainworld orchestrator [time of day, for instance, "22" for 10PM]" -> no diagnosis of her 4-degree case; T-5835 lands as is. next_orchestrator.py titles successors "<project> orchestrator <start hour>"; this session renamed "trainworld orchestrator 22".
+- ~22:20: "ok hold on if u cant message the old orchestrator (in cli) i will have to let them know. letting them know now" -> she told maps-e4; it finished and removed Previous at 22:24.
+- ~22:25: "ok. will also need to hand off the world data orchestrator to move that onto desktop app as well. how should i do that? same as here?" -> new Code session in the app, maps folder, /takeover trainworld world; maps-92 is on account 1 so the new session messages it itself.
+- (relayed from the `hi` session, 21:00-22:15, verbatim) "account 1." / "ideally successors and stuff shoudl be configurable to start tabs in the desktop claude app yeah. is that doable?" / "yes we can move the watchdog into the app. scheduled task. overnight stalls do matter, want to avoid those / lets go ahead with the setting." / "default model is opus 5.5 high" / "could you spawn a neon to review these files before committing?" / "yeah fable only advises for now." (claude_agent.py stays Opus/Sonnet; Fable for designs and reviews only) / "ok can we start the first /takeover of trainworld?"
 
 ## Her words (2026-12-08, maps-e4)
 - ~20:53: "hoi just got home" -> gave the standalone summary maps-96 promised.

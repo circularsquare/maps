@@ -17,6 +17,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1]
@@ -116,7 +117,8 @@ def main():
                   f"until a message asks you to run /takeover {a.project}.")
     if not (MAPS / a.project / "notes" / "handoff.md").exists():
         raise SystemExit(f"no {a.project}/notes/handoff.md under {MAPS}")
-    title = f"{a.project} standby" if a.standby else f"{a.project} orchestrator"
+    # the start hour (24h) tells successive orchestrators apart in the sidebar: "trainworld orchestrator 22"
+    title = f"{a.project} standby" if a.standby else f"{a.project} orchestrator {time.localtime().tm_hour}"
     print(start(prompt, title, place=a.place, account=a.account, model=a.model, advisor=a.advisor,
                 new_window=a.new_window, code_mode=not a.no_code_mode, dry_run=a.dry_run))
 
