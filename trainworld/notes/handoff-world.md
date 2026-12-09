@@ -1,12 +1,17 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session d6d0ad1e-6b07-4dc5-8a87-9cee2d2e37f7, name World data orchestrator (successor), account 1, since 2026-12-09 09:29
-Previous: session dd47213f-2489-488a-ab7e-116e6a17d126, name world data orch, handed over 2026-12-09 09:29, finishing in-flight work (T-5931 landing)
-Updated: 2026-12-09 09:29
+Updated: 2026-12-09 09:37
 
 The world-data orchestrator's file (her 12-07 21:16: "ok yeah we can split off world data into its own orchestrator"). What it owns and how it works beside the trainworld orchestrator: docs/orchestrator.md "World-data orchestrator". Start: `/takeover trainworld world`. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status` (world run, queue, core claims), `tools/rebuildq.py`, notes/T-5725.md.
 
 ## Next
+**09:36 (World data orchestrator (successor) took over 09:29; old session done, T-5931 landed 4d3fae05b):**
+- **t5548s (Opus, claude_agent, tree t5548s, <=4 cores, up to 120 min):** her short-trips question 3 (city transit percent definition, any existing short-trip cut, threshold/fraction that cancels fix A's drop). Brief artifacts/trainworld/t5548/short-trips-brief.md; writes notes/T-5548.md section I. Questions 1 and 2 answered to her at 09:40 (fix A: load-time only; T-1092 found too few long outings, not too many).
+- **t5936 resumed 09:31**: add her self-cycling rule (start_session, never ask her), rebase on master, drop its handoff-world.md edits. Main orch 8 asks it keep master's new lines: orchestrator.md "Decide, as long as it's not extremely hard to reverse", "Her asks that fail or stall reach her" (now ours: stalled.py), the Up next line (UPNEXT_MIN), trainworld/CLAUDE.md "What waits for her word" and "Decided, then acknowledged"; their orchestrator-ref.md launch line is committed. After landing: apply the skill edits it lists (handoff SKILL cycling lines, publish SKILL line 16, takeover pointer), tell main orch.
+- **t5935**: Opus review 3 running (claude_audit pid 23416, out artifacts/trainworld/t5935/opus-review3.md). Land after t5936 (both edit orchestrator.md; t5935's core-pool line moves to orchestrator-world.md on rebase).
+- **T-5955 filed (P1)**, worker t5955 (Opus, tree t5955): watchdog + next_orchestrator.py for the world role. Main orch's tools: message it before landing.
+- **T-5932 waits for an agent slot** (7 on the board, her max): brief ready artifacts/trainworld/t5932/brief.md; launch line `tasks.py launch t5932 --task T-5932 --tree t5932 --model gemini-4-neon-medium --files "pipeline/world_run.py,pipeline/pack_gate.py,tools/" --trivial "..."` then `gemini_agent.py start t5932 --brief ... --task T-5932 --tree t5932` (tree exists; a stopped first start 09:34, r-2bc0235d: never chain the start after a launch with `;`). Then T-5933.
 **09:30 HAND-OVER (world data orch at 518k, cycling; her to start `/takeover trainworld world`):**
 - Landing in flight: **T-5931** (agent-tree finish t5931, background in the old session; check `git log` for "T-5931"; if not landed, rerun the finish line from the 08:55 note's pattern with --task T-5931 --change fix).
 - **t5935 (Neon) reported (r-b430b3ce)**: core pools (TW_CORE_POOL / cores.py --pool world, launchers set it for world tasks). Needs an Opus review (two before: artifacts/trainworld/t5935/opus-review*.md), then land. cores.py is shared by every project: untagged claims must behave as before.
