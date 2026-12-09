@@ -231,5 +231,55 @@ class SpinningTest(unittest.TestCase):
         self.assertEqual(watch.spinning_lines(told), [])
 
 
+class IdleTest(unittest.TestCase):
+    def test_start_ranks_planned_add_suggestions_by_chain_and_skips_overlap(self):
+        root = testroot.make(self)
+        (root / "TASKS.md").write_text(
+            "# Tasks\n\n"
+            "- T-5486 [P2] {L:x} Queued head. Open.\n"
+            "- T-5487 [P2] {L:x} {after:T-5486} Waits on queued. Open.\n"
+            "- T-5875 [P2] {L:x} Bigger chain outside Up next. Open.\n"
+            "- T-5876 [P2] {L:x} {after:T-5875} Chain 1. Open.\n"
+            "- T-5877 [P2] {L:x} {after:T-5876} Chain 2. Open.\n"
+            "- T-5878 [P2] {L:x} {after:T-5877} Chain 3. Open.\n"
+            "- T-5900 [P2] {L:x} Second planned add. Open.\n",
+            encoding="utf-8",
+        )
+        for tid, path in (("T-5486", "trainworld/tools/tasks.py"), ("T-5875", "trainworld/board/watch.py"),
+                          ("T-5900", "trainworld/board/build.py")):
+            (root / "notes" / f"{tid}-plan.md").write_text(f"Change {path}.\nVERDICT: simplest\n", encoding="utf-8")
+        (root / "notes" / "board-live.json").write_text(
+            json.dumps({"agents": [{"name": "a", "task": ""}], "upnext": ["T-5486"]}), encoding="utf-8")
+
+        with mock.patch.object(watch.tasks, "free_cores", return_value=(16, 12)), \
+                mock.patch.object(watch.tasks, "overlap_refusal", return_value="") as overlap:
+            line = watch.idle_line()
+            self.assertIn(
+                "start T-5875 (3 wait on it; not in Up next: tasks.py upnext add T-5875 first): "
+                "tasks.py launch t5875 --task T-5875 --tree t5875 --files trainworld/board/watch.py",
+                line,
+            )
+            self.assertTrue(line.endswith("; add T-5900 (tasks.py upnext add)"), line)
+
+            # When T-5875's planned file is held by another owner, start falls back to Up next's T-5486 and keeps T-5875 in add.
+            overlap.side_effect = lambda r, tree, files: "clash" if tree == "t5875" else ""
+            line = watch.idle_line()
+            self.assertIn(
+                "start T-5486 (1 wait on it): tasks.py launch t5486 --task T-5486 --tree t5486 "
+                "--files trainworld/tools/tasks.py",
+                line,
+            )
+            self.assertNotIn("not in Up next", line)
+            self.assertIn("; add T-5875, T-5900 (tasks.py upnext add)", line)
+
+            # When Up next is already at UPNEXT_MIN and the only add suggestion is picked for start, no bare refill tail shows.
+            overlap.side_effect = None
+            overlap.return_value = ""
+            with mock.patch.object(watch.tasks, "UPNEXT_MIN", 1):
+                line = watch.idle_line()
+                self.assertIn("start T-5875 (3 wait on it; not in Up next: tasks.py upnext add T-5875 first):", line)
+                self.assertNotIn("Up next has", line)
+
+
 if __name__ == "__main__":
     unittest.main()

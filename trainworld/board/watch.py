@@ -169,32 +169,55 @@ def idle_line():
     cap, free = tasks.free_cores(str(twpaths.maps()))
     head = f"idle: running {n} agents (target {tasks.TARGET_AGENTS})"
     cores = f", {free} of {cap} cores free" if free is not None else ""
-    return f"{head}{cores}; {next_launch(r, upnext)}{refill_line(r, upnext, others)}"
+    parts = refill_candidates(r, upnext, others)
+    picked, launch = next_launch(r, upnext, parts[3], heads=parts[0])
+    return f"{head}{cores}; {launch}{refill_line(r, upnext, others, skip={picked} if picked else (), parts=parts)}"
 
 
-def next_launch(r, upnext, tries=3):
-    """The launch line of the top Up next task whose planned files no other owner holds (checks/overlap.mjs)."""
-    for t in upnext[:tries]:
+def next_launch(r, upnext, planned=(), heads=None, tries=3):
+    """(picked_id_or_None, launch_line) for the top task in Up next + planned (chain_first) whose planned files no other
+    owner holds (checks/overlap.mjs)."""
+    heads = tasks.open_heads(r) if heads is None else heads
+    counts = tasks.waiting_counts(heads)
+    pool = tasks.chain_first(list(upnext) + list(planned), heads)
+    in_upnext = set(upnext)
+    for t in pool[:tries]:
         tree = "t" + t.split("-")[1]
         files = tasks.planned_paths(r, t)
         if not tasks.overlap_refusal(r, tree, files):
-            return f"start {t}: tasks.py launch {tree} --task {t} --tree {tree}" + (f" --files {','.join(files)}" if files else "")
-    return f"no free Up next task in the top {tries}: {', '.join(upnext[:tries])} meet running trees' files" if upnext else "Up next is empty"
+            notes = ([f"{counts[t]} wait on it"] if counts.get(t) else []) + (
+                [f"not in Up next: tasks.py upnext add {t} first"] if t not in in_upnext else [])
+            note = f" ({'; '.join(notes)})" if notes else ""
+            return t, (f"start {t}{note}: tasks.py launch {tree} --task {t} --tree {tree}"
+                       + (f" --files {','.join(files)}" if files else ""))
+    if pool:
+        return None, f"no free Up next task in the top {tries}: {', '.join(pool[:tries])} meet running trees' files"
+    return None, "Up next is empty"
 
 
-def refill_line(r, upnext, others):
-    """This orchestrator's ready tasks (no world-data line) that belong in Up next's first UPNEXT_MIN places and are not
-    in it, to add when planned, and its top UPNEXT_MIN unplanned ready tasks to plan. A queued task goes ahead on a tie,
-    so a full Up next names them only for a longer chain."""
+def refill_candidates(r, upnext, others):
+    """(heads, mine, lead, planned) for refill_line and next_launch: ready non-world tasks outside Up next that belong in
+    its first UPNEXT_MIN places, and the subset that already have a checked plan."""
     heads = tasks.open_heads(r)
     mine = [t for t in others if not tasks.world_task(heads[t])]
     lead = [t for t in tasks.chain_first(upnext + mine, heads)[:tasks.UPNEXT_MIN] if t not in upnext]
+    planned = [t for t in lead if not tasks.plan_problem(r, t)]
+    return heads, mine, lead, planned
+
+
+def refill_line(r, upnext, others, skip=(), parts=None):
+    """This orchestrator's ready tasks (no world-data line) that belong in Up next's first UPNEXT_MIN places and are not
+    in it, to add when planned, and its top UPNEXT_MIN unplanned ready tasks to plan. A queued task goes ahead on a tie,
+    so a full Up next names them only for a longer chain."""
+    heads, mine, lead, planned = refill_candidates(r, upnext, others) if parts is None else parts
     if len(upnext) >= tasks.UPNEXT_MIN and not lead:
         return ""
     unplanned = list(itertools.islice((t for t in tasks.chain_first(mine + after_running(heads, upnext + mine), heads)
                                        if tasks.plan_problem(r, t)), tasks.UPNEXT_MIN))
-    planned = [t for t in lead if not tasks.plan_problem(r, t)]
-    add = f"; add {', '.join(planned)} (tasks.py upnext add)" if planned else ""
+    rest = [t for t in planned if t not in skip]
+    if len(upnext) >= tasks.UPNEXT_MIN and not rest and not unplanned:
+        return ""
+    add = f"; add {', '.join(rest)} (tasks.py upnext add)" if rest else ""
     need = f"; plan needed: {', '.join(unplanned)}" if unplanned else ""
     return f"; Up next has {len(upnext)} startable (keep {tasks.UPNEXT_MIN}){add}{need}"
 
