@@ -4,12 +4,17 @@
         [--new-tree] [--timeout 90] [--model gemini-4-neon-medium] [--effort low|medium|high] [--trial]
         [--game <city|file.save>]
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py resume <name> [--note "what changed"] [--timeout 90]
+    venv\Scripts\python.exe trainworld/tools/gemini_agent.py say <name> "message"
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py list [--all]
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py stop <name>
 
 resume continues the conversation of the latest run of <name> (as the write-up does, agy --conversation) in the same tree,
 model, effort, game and run folder, with the note as what changed (review findings, a new allow rule); one run record, so
 no new try (claude_agent.py resume works the same way). A resume with --note also starts the play.mjs call cap again.
+
+say appends a message to <run dir>/messages.jsonl for a live run (status running and pid alive); the runner delivers
+unread messages at the next turn end (with CARRY_ON) or before taking a report (asking for the report again), without
+counting them as nudges. Messages still unread when the run ends appear in the report footer, and list shows "N unread".
 
 list shows live runs and runs started in the last 24 h (local time), oldest first; a "running" run whose runner process is
 gone shows as dead?. --all lists every run.
@@ -252,13 +257,15 @@ def final_reply(log_path, res, marker):
     return agy_session.reply_text(res, marker)
 
 
-def summary(sess, tree, minutes):
+def summary(sess, tree, minutes, undelivered=0):
     refused = sess.refused() if sess else []
     code, out = sh(["git", "-C", str(tree), "status", "--short"])
     changed = len([l for l in out.splitlines() if l.strip()]) if code == 0 else "?"
     parts = ["%s files changed in its tree" % changed, "%d min" % minutes, "%d turns" % (sess.turns if sess else 0)]
     if refused:
         parts.append("%d refused (%s)" % (len(refused), "; ".join(s["args"][:60] for s in refused[:4])))
+    if undelivered:
+        parts.append("%d message%s not delivered" % (undelivered, "" if undelivered == 1 else "s"))
     return ", ".join(parts)
 
 
@@ -553,6 +560,60 @@ def held_prompt(why):
     return HELD_PROMPT.format(why=why, mark=MARK)
 
 
+MESSAGES = "messages.jsonl"
+MESSAGE_PROMPT = ("Your report was not taken yet. Act on the message in this session, then reply with your report "
+                  "again, covering the whole task, ending with the line {mark}.")
+
+
+def messages(run_dir):
+    """Complete JSON lines in <run_dir>/messages.jsonl; a trailing line without a newline is still being written."""
+    try:
+        raw = (Path(run_dir) / MESSAGES).read_text(encoding="utf-8")
+    except OSError:
+        return []
+    out = []
+    for line in raw.splitlines(True):
+        if not line.endswith("\n"):
+            continue
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            pass
+    return out
+
+
+def unread(run_dir, state):
+    return messages(run_dir)[state.get("messages_delivered", 0):]
+
+
+def turn_end(reported, run_dir, state, state_path, sess, tree, say):
+    """Deliver waiting orchestrator messages and (at a report) hold for unchecked sim/ changes."""
+    held = report_held(tree, say) if reported else None
+    if held:
+        say("report held: %s" % held.splitlines()[0])
+    waiting = unread(run_dir, state)
+    if not waiting and not held:
+        return None
+    parts = []
+    if waiting:
+        start = state.get("messages_delivered", 0)
+        state["messages_delivered"] = start + len(waiting)
+        save_json(state_path, state)
+        for i, m in enumerate(waiting, start + 1):
+            text = m.get("text", "")
+            snippet = " ".join(text.splitlines())[:200]
+            sess.note("orchestrator message %d: %s" % (i, snippet))
+            parts.append("A message from the orchestrator (%s):\n%s" % (m.get("at", ""), text))
+        say("delivered %d message(s)" % len(waiting))
+    if held:
+        parts.append(held_prompt(held))
+    elif reported:
+        parts.append(MESSAGE_PROMPT.format(mark=MARK))
+    else:
+        parts.append(agy_session.CARRY_ON)
+    return "\n\n".join(parts)
+
+
 def release_cores(tree_name, say):
     """A worker claims by hand under its tree's name (worker_allowlist.py_runs): its claim ends with its run."""
     code, out = sh([sys.executable, str(twpaths.maps() / "cores.py"), "release", tree_name], timeout=60)
@@ -631,14 +692,11 @@ def run(a):
         state["agy_pid"] = sess.start()
         save_json(state_path, state)
         say("agy started, pid %s" % state["agy_pid"])
-        while True:
-            res, nudges = agy_session.work(sess, prompt, MARK, deadline)
-            say("work done: nudges %d, ended %s, conversation %s" % (nudges, sess.ended, sess.conversation))
-            held = res is not None and MARK in (res.get("response") or "") and report_held(tree, say)
-            if not held:
-                break
-            say("report held: %s" % held.splitlines()[0])
-            prompt = held_prompt(held)
+        res, nudges = agy_session.work(
+            sess, prompt, MARK, deadline,
+            after=lambda reported: turn_end(reported, run_dir, state, state_path, sess, tree, say),
+        )
+        say("work done: nudges %d, ended %s, conversation %s" % (nudges, sess.ended, sess.conversation))
         if res is not None and MARK in (res.get("response") or ""):
             text, status = final_reply(run_dir / "agy.log", res, MARK), "done"
         elif sess.ended == "stopped" and sess.conversation:
@@ -686,8 +744,10 @@ def run(a):
         release_cores(a.tree, say)
         state["changed"] = all_changed(changed_before, run_history.changed_since(tree, before) if started else [])
         minutes = round((time.time() - t0) / 60)
+        undelivered = len(unread(run_dir, state))
         foot = "(Gemini agent %s, %s, tree %s: %s. Log: %s)" % (a.name, a.model, a.tree,
-                                                                 summary(sess, tree, minutes), run_dir / "agy.log")
+                                                                 summary(sess, tree, minutes, undelivered),
+                                                                 run_dir / "agy.log")
         report = with_rerun_notes(text, notes_before, tree, a.task, a.name) + "\n\n" + foot
         (run_dir / "report.md").write_text(report + "\n", encoding="utf-8")
         if sess:
@@ -755,8 +815,10 @@ def list_runs(runs_dir, all_=False):
     if not all_ and len(rows) > LIST_CAP:
         left, rows = left + len(rows) - LIST_CAP, rows[-LIST_CAP:]
     for r in rows:
-        print("%-14s %-8s %s  tree %s  %s  %s" % (r.get("name"), r["state"], r.get("started", ""),
-                                                  r.get("tree"), r.get("task") or "", r.get("report") or ""))
+        n = len(unread(r["dir"], r)) if r.get("dir") else 0
+        tail = "  %d unread" % n if n else ""
+        print("%-14s %-8s %s  tree %s  %s  %s%s" % (r.get("name"), r["state"], r.get("started", ""),
+                                                    r.get("tree"), r.get("task") or "", r.get("report") or "", tail))
     if not rows:
         print("no runs" + ("" if all_ else " running or started in the last %d h" % RECENT_H))
     if left:
@@ -864,7 +926,29 @@ def stop(a):
     return stop_runs(runs_dir(), a.name, "gemini", "agy.log", "Gemini")
 
 
-def parse_agent_cli(description, default_model, model_choices=None, add_extra=None):
+def say_cmd(a):
+    """Leave a message for a running Gemini worker; delivered at its next turn end (or before its report is taken)."""
+    mine = [r for r in runs_in(runs_dir()) if r.get("name") == a.name]
+    if not mine:
+        print("no Gemini agent run named %s" % a.name)
+        return 1
+    r = max(mine, key=lambda r: run_history.latest_start(r) or 0)
+    live = r.get("status") == "running" and bool(r.get("pid")) and alive(r["pid"])
+    if not live:
+        st = "dead?" if r.get("status") == "running" else (r.get("status") or "unknown")
+        print('%s is not running (%s, run folder %s): use resume %s --note "..."' % (a.name, st, r["dir"], a.name))
+        return 1
+    run_dir = Path(r["dir"])
+    line = json.dumps({"at": now(), "text": a.text}, ensure_ascii=False) + "\n"
+    with open(run_dir / MESSAGES, "a", encoding="utf-8", newline="\n") as f:
+        f.write(line)
+    n = len(unread(run_dir, r))
+    print("message left for %s (%d unread); it is read when its current turn ends, at the latest before "
+          "its report is taken. Run folder: %s" % (a.name, n, run_dir))
+    return 0
+
+
+def parse_agent_cli(description, default_model, model_choices=None, add_extra=None, say=False):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -895,6 +979,10 @@ def parse_agent_cli(description, default_model, model_choices=None, add_extra=No
                                         help="every run, not only live ones and the last %d h" % RECENT_H)
     t = sub.add_parser("stop")
     t.add_argument("name")
+    if say:
+        y = sub.add_parser("say", help="leave a message for a running worker (read at its next turn end)")
+        y.add_argument("name")
+        y.add_argument("text")
     a = ap.parse_args()
     if a.cmd in ("start", "run"):
         a.tree = a.tree or a.name
@@ -918,6 +1006,7 @@ def main():
         __doc__,
         default_model="gemini-4-neon-medium",
         add_extra=lambda s: s.add_argument("--trial", action="store_true", help="a test run: not counted as a round"),
+        say=True,
     )
     if a.cmd in ("start", "run"):
         return start(a) if a.cmd == "start" else run(a)
@@ -925,6 +1014,8 @@ def main():
         return resume(a)
     if a.cmd == "stop":
         return stop(a)
+    if a.cmd == "say":
+        return say_cmd(a)
     list_runs(runs_dir(), a.all)
     return 0
 

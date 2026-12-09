@@ -328,12 +328,19 @@ CARRY_ON = ("Your turn ended before your closing line. If the system refused a t
 WRAP_UP = "Stop working now and give your final reply as the instructions say, with what you have."
 
 
-def work(session, prompt, marker, deadline, max_nudges=12):
+def work(session, prompt, marker, deadline, max_nudges=12, after=None):
     """Send prompt and keep the agent going until a reply contains marker. Returns (last result or None, nudges)."""
     res = session.turn(prompt, deadline)
     nudges = 0
-    while res is not None and marker not in (res.get("response") or ""):
-        if nudges >= max_nudges:
+    while res is not None:
+        reported = marker in (res.get("response") or "")
+        msg = after(reported) if after else None
+        if msg is not None:
+            if reported:
+                nudges = 0
+            res = session.turn(msg, deadline)
+            continue
+        if reported or nudges >= max_nudges:
             break
         nudges += 1
         res = session.turn(WRAP_UP if nudges == max_nudges else CARRY_ON, deadline)
