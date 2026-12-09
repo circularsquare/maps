@@ -1969,10 +1969,7 @@ fn t5418_side_joined(a: &mut TrackApi, e: u32, n: u32, side: crate::track::track
     d.tracks.recs_mut()[0].off = None;
     d.tracks.set_join(if d.a == n { 0 } else { 1 }, side);
     // (clearing `off` moves the laid single onto its centre line on purpose, 136.7 cm in scene 1; `set_join` alone moves no rail)
-    let was = a.w.invariants;
-    a.w.invariants = false;
-    a.w.apply(Op::Batch(Op::lay(e, d).to_vec())).unwrap();
-    a.w.invariants = was;
+    a.unchecked(|a| a.w.apply(Op::Batch(Op::lay(e, d).to_vec())).unwrap());
 }
 
 /// Add a point on piece `e` at chainage `s` (an `Op::Split`, one undoable edit).

@@ -7,7 +7,7 @@ use super::wasm::TrackApi;
 use super::world::{Dirty, Op, TrackWorld};
 
 // T-5583: every test edit and every world dropped asserts the rule checks while they are on (`invariants::on`), unless
-// the test breaks them on purpose (`allow_invariant_breaks`).
+// the test breaks them on purpose (`allow_invariant_breaks`) or a fixture's raw step (`unchecked`).
 impl TrackWorld {
     pub(crate) fn allow_invariant_breaks(&mut self) {
         self.invariants = false;
@@ -39,6 +39,16 @@ impl TrackWorld {
 impl TrackApi {
     pub(crate) fn allow_invariant_breaks(&mut self) {
         self.w.allow_invariant_breaks();
+    }
+
+    /// A fixture step that lays by a raw `Op` what no player tool can (an old save's shape, a raw relay): its rule
+    /// breaks are not the test's, and the checks are back on after it.
+    pub(crate) fn unchecked<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        self.w.test_noted_clean();
+        let was = std::mem::replace(&mut self.w.invariants, false);
+        let r = f(self);
+        self.w.invariants = was;
+        r
     }
 }
 

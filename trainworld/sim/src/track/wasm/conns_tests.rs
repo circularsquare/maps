@@ -39,7 +39,6 @@ fn id_of(a: &TrackApi, p: u32, slot: usize, n: u32) -> u32 {
 /// double with swapped ways (no move), a single meeting a double, and 4 tracks meeting 4. A second conversion finds
 /// nothing to do; an undo gives back the bytes; a save and load keep the moves and the ids.
 #[test]
-#[ignore = "T-5599: setup relays a drawn piece by raw edit (chain/lay), moving a rail"]
 fn t4826_converting_a_node_keeps_its_moves() {
     let (ab, ba) = (WAY_AB, WAY_BA);
     for (case, xm_ways, my_ways, loose) in [

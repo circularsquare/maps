@@ -29,11 +29,13 @@ fn triple() -> (TrackApi, [u32; 5], [u32; 2]) {
         assert_eq!(a.add_station(1, n, x, y, 200, "S".into()), 0, "{}", a.issues());
     }
     let ps = [piece(&a, ns[1], ns[2]), piece(&a, ns[2], ns[3])];
-    for p in ps {
-        let mut d = a.w.net.edge_data(p).unwrap();
-        d.tracks = Tracks::from_recs((0..3).map(|s| TrackRec { key: s as u8, way: [WAY_AB | WAY_BA, WAY_BA, WAY_AB][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
-        assert_eq!(a.run(Op::Edge { id: p, data: Some(d) }), 0, "{}", a.issues());
-    }
+    a.unchecked(|a| {
+        for p in ps {
+            let mut d = a.w.net.edge_data(p).unwrap();
+            d.tracks = Tracks::from_recs((0..3).map(|s| TrackRec { key: s as u8, way: [WAY_AB | WAY_BA, WAY_BA, WAY_AB][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
+            assert_eq!(a.run(Op::Edge { id: p, data: Some(d) }), 0, "{}", a.issues());
+        }
+    });
     assert!(a.w.net.edge_recs[ps[0] as usize].shares_a_way(true), "the two-way track runs with each of the others");
     (a, ns, ps)
 }
@@ -98,7 +100,6 @@ fn build(a: &mut TrackApi) {
 /// from it is refused; one on the east track stops and comes back on its partner; a path changing track inside the
 /// station is refused (no move does that at a plain joint).
 #[test]
-#[ignore = "T-5599: setup relays a drawn piece by raw edit (triple), moving a rail"]
 fn t4035_station_by_slot_on_three_tracks() {
     let (mut a, ns, ps) = triple();
     let m = ns[2];
@@ -110,6 +111,7 @@ fn t4035_station_by_slot_on_three_tracks() {
     build(&mut a);
     assert_eq!(a.w.net.station_tracks(m), 2, "priced on its two platforms' tracks");
     let like = {
+        a.auto_turnbacks = true;
         let id = a.new_line_id();
         assert_eq!(a.set_line_with_trains(id, &[ns[0], ns[4]], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
         id
@@ -143,7 +145,6 @@ fn t4035_station_by_slot_on_three_tracks() {
 /// At an anchor on X to M (no ports, its platforms on the west and east tracks): the same, the compile cutting every
 /// track there (the paths written in parts, T-4037); the stop's platform stands at the anchor.
 #[test]
-#[ignore = "T-5599: setup relays a drawn piece by raw edit (triple), moving a rail"]
 fn t4035_anchor_on_three_tracks() {
     let (mut a, ns, ps) = triple();
     let e = ps[0];
@@ -157,6 +158,7 @@ fn t4035_anchor_on_three_tracks() {
     assert_eq!(a.w.net.stops_cut_on(e).collect::<Vec<_>>(), vec![s]);
     build(&mut a);
     let like = {
+        a.auto_turnbacks = true;
         let id = a.new_line_id();
         assert_eq!(a.set_line_with_trains(id, &[ns[0], ns[4]], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
         id

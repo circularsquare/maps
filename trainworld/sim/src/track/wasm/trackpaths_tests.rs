@@ -40,7 +40,7 @@ pub(super) fn lay(a: &mut TrackApi, e: u32, ways: &[u8], loose: &[usize]) {
         .map(|(s, &way)| TrackRec { key: s as u8, way, partner: None, join: [if loose.contains(&s) { Join::Loose } else { Join::Auto }; 2], end: [0; 2], planned: false, held: false, set: true, off: None })
         .collect();
     d.tracks = Tracks::from_recs(recs);
-    assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+    a.unchecked(|a| assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues()));
 }
 
 fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
@@ -125,7 +125,6 @@ fn t4033_one_track_of_a_double_flipped_carries_a_line() {
 /// lie on tracks, T-4035), and a double laid again as single track keeps its line (the entries take the track
 /// that runs their way, `rekey_ops`).
 #[test]
-#[ignore = "T-5599: setup relays a drawn piece by raw edit (chain/lay), moving a rail"]
 fn t4033_stations_on_shared_ways_wait_and_relaid_tracks_keep_their_lines() {
     let (mut a, [w, x, m, _, e]) = chain();
     let xm = piece(&a, x, m);
@@ -137,7 +136,8 @@ fn t4033_stations_on_shared_ways_wait_and_relaid_tracks_keep_their_lines() {
     let l = line(&mut a, &[w, e]);
     let mut d = a.w.net.edge_data(xm).unwrap();
     d.tracks = Tracks::new(1);
-    assert_eq!(a.run(Op::Edge { id: xm, data: Some(d) }), 0, "{}", a.issues());
+    a.unchecked(|a| assert_eq!(a.run(Op::Edge { id: xm, data: Some(d) }), 0, "{}", a.issues()));
+    assert!(a.w.net.line_breaks(l).is_empty(), "{:?}", a.w.net.line_breaks(l));
     assert!(a.w.net.line_path(l).iter().all(|&p| a.w.net.entry_track(p).is_some()), "every entry names a valid track");
     assert!(a.w.net.line_path(l).iter().filter(|&&p| path_edge(p) == xm).all(|&p| a.w.net.track_of(p).is_some()), "relaid xm runs its way");
     assert!(!a.w.net.line_broken[l as usize] && a.w.net.check_line(l).is_ok());

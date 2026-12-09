@@ -18,12 +18,14 @@ fn junctions(a: &TrackApi) -> Vec<u32> {
 /// a join gives (T-4727).
 fn unjoin(a: &mut TrackApi) {
     let singles: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).collect();
-    for e in singles {
-        let d = a.w.net.edge_data(e).unwrap();
-        let mut tracks = d.tracks.cleared_at(0).cleared_at(1);
-        tracks.recs_mut()[0].off = None;
-        a.w.apply(Op::Edge { id: e, data: Some(EdgeData { tracks, ..d }) }).unwrap();
-    }
+    a.unchecked(|a| {
+        for e in singles {
+            let d = a.w.net.edge_data(e).unwrap();
+            let mut tracks = d.tracks.cleared_at(0).cleared_at(1);
+            tracks.recs_mut()[0].off = None;
+            a.w.apply(Op::Edge { id: e, data: Some(EdgeData { tracks, ..d }) }).unwrap();
+        }
+    });
 }
 
 /// A double main with a double Y to one side and a single branch to the other, the single branch
@@ -47,7 +49,6 @@ fn network(right_hand: bool, oneway: u8) -> TrackApi {
 /// from a to b carrying a to b with right-hand running, the one running a to b first in id order; single track's one
 /// on the centre line running its way.
 #[test]
-#[ignore = "T-5599: setup network() relays its singles by raw edit (unjoin), moving a rail"]
 fn t3137_tracks_by_running_side() {
     for right_hand in [true, false] {
         let a = network(right_hand, 0);
@@ -81,7 +82,6 @@ fn t3137_tracks_by_running_side() {
 /// Track ids stay put (T-3444 stage 3a1): an edit elsewhere keeps every piece's, a piece deleted and brought back by
 /// undo gets its own back, and single track made double keeps its block.
 #[test]
-#[ignore = "T-5599: setup network() relays its singles by raw edit (unjoin), moving a rail"]
 fn t3951_track_ids_stay_put() {
     let mut a = network(true, 0);
     let ids = |a: &TrackApi| -> Vec<(u32, Vec<u32>)> {
@@ -100,7 +100,7 @@ fn t3951_track_ids_stay_put() {
     let s = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).unwrap();
     let first = a.w.net.piece_tracks(s).next().unwrap();
     let d = a.w.net.edge_data(s).unwrap();
-    a.w.apply(Op::Edge { id: s, data: Some(EdgeData { tracks: Tracks::new(2), ..d }) }).unwrap();
+    a.unchecked(|a| a.w.apply(Op::Edge { id: s, data: Some(EdgeData { tracks: Tracks::new(2), ..d }) }).unwrap());
     let now: Vec<_> = a.w.net.piece_tracks(s).collect();
     assert_eq!((now.len(), now[0]), (2, first));
     assert!(ids(&a).iter().filter(|x| x.0 != s).all(|x| after.contains(x)));
@@ -109,10 +109,8 @@ fn t3951_track_ids_stay_put() {
 /// Routing, line checks and the badge read the table: a move taken out of it is no longer routed,
 /// a line through it is broken, and a junction whose only crossing move is gone loses its badge.
 #[test]
-#[ignore = "T-5599: setup network() relays its singles by raw edit (unjoin), moving a rail"]
 fn t3137_routing_reads_the_table() {
     let mut a = network(true, 0);
-    a.allow_invariant_breaks();
     let y = *junctions(&a).iter().find(|&&j| (a.w.net.node_x[j as usize] - 1500.0).abs() < 1.0).unwrap();
     let ends_ = |a: &TrackApi| -> Vec<u32> { (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n) && a.w.net.node_ports[n as usize].n == 1).collect() };
     for n in ends_(&a) {
@@ -134,6 +132,7 @@ fn t3137_routing_reads_the_table() {
     // the branch move out of the table, both ways: no route, the line broken, no crossing left
     let ports = a.w.net.node_ports[y as usize];
     let (i, j) = (ports.find(path_edge(p), 1 - path_dir(p)).unwrap(), ports.find(path_edge(q), path_dir(q)).unwrap());
+    a.allow_invariant_breaks();
     a.w.net.drop_moves(y, i, j);
     assert!(!a.w.net.move_ok(p, q));
     assert_eq!(a.w.net.route(&[w, b], crate::track::net::StopRules::NONE), None);
@@ -145,7 +144,6 @@ fn t3137_routing_reads_the_table() {
 /// Partners (T-3444 stage 3a2): a double's two tracks each other's, a two-way single its own, a one-way single none;
 /// on drawn quad each pair's own, never across the bundle's slots.
 #[test]
-#[ignore = "T-5599: setup network() relays its singles by raw edit (unjoin), moving a rail"]
 fn t3952_partners() {
     for oneway in [0, 1] {
         let a = network(true, oneway);
@@ -180,7 +178,6 @@ fn t3952_partners() {
 /// Line checks and routing read them: a line turning at a station is broken once that station's turns are out of the
 /// table, and a route that turns at a bare end is no longer found once that end's are.
 #[test]
-#[ignore = "T-5599: setup network() relays its singles by raw edit (unjoin), moving a rail"]
 fn t3952_turns_read_the_table() {
     for oneway in [0, 1] {
         let a = network(true, oneway);
@@ -202,7 +199,6 @@ fn t3952_turns_read_the_table() {
         }
     }
     let mut a = network(true, 0);
-    a.allow_invariant_breaks();
     let ends_ = |a: &TrackApi| -> Vec<u32> { (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n) && a.w.net.node_ports[n as usize].n == 1).collect() };
     for n in ends_(&a) {
         let (x, yy) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
@@ -224,6 +220,7 @@ fn t3952_turns_read_the_table() {
     let k = path.iter().position(|&p| a.w.net.path_nodes(p).1 == w).unwrap();
     assert!(a.w.net.turns_back(path[k], path[k + 1]) && a.w.net.turn_ok(path[k], path[k + 1]));
     assert!(a.w.net.check_line(l).is_ok());
+    a.allow_invariant_breaks();
     a.w.net.drop_turns(w);
     assert!(!a.w.net.turn_ok(path[k], path[k + 1]));
     assert!(a.w.net.check_line(l).is_err());
@@ -316,7 +313,6 @@ fn t3137_hand_made_flyover_runs_one_way_with_no_badge() {
 /// double, two-way single and one-way single track, either running side, an entry's partner entry is `p ^ 1` exactly
 /// where both run, and none otherwise; and each entry's span names the slot the save writes.
 #[test]
-#[ignore = "T-5599: setup network() relays its singles by raw edit (unjoin), moving a rail"]
 fn t3954_partner_is_reverse() {
     for right_hand in [true, false] {
         for oneway in [0, 1, 2] {
@@ -531,7 +527,6 @@ fn t3137_a_way_change_reroutes_a_line() {
 
 /// Joins and a way set to 3 survive a save; a save with none reads every way as both.
 #[test]
-#[ignore = "T-5599: setup network() relays its singles by raw edit (unjoin), moving a rail"]
 fn t3137_save_keeps_joins() {
     let mut a = api(true);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0);
@@ -585,7 +580,6 @@ fn t3137_flyover_legs_way_matches_their_flags() {
 /// away from each other flags b; one way through, or a station at b, does not. One-way branches off
 /// double track never flag a node, and bare ends never do.
 #[test]
-#[ignore = "T-5599: setup network() relays its singles by raw edit (unjoin), moving a rail"]
 fn t3164_one_way_pieces_no_train_can_use() {
     use crate::track::compile::{UNUSABLE_IN, UNUSABLE_OUT};
     for right_hand in [true, false] {

@@ -480,7 +480,6 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
 /// T-5244 (Stage 1): interior `ones` stops belong to whichever run naturally arrives on that side; `hop_want_side`
 /// must never force the outbound run to detour or fail when the return run serves the clicked platform.
 #[test]
-#[ignore = "T-5599: setup relays its turnaround loop single by raw edit, moving a rail"]
 fn t5244_interior_return_side_ones_never_forces_outbound_run() {
     // 1. Madara shape (no turnaround loop) & 2. Kaubamaja shape (one-way turnaround loop past E).
     // Straight 2-track bypass W - X - Y - E is faster than bowed 2-track branch X - M - Y, so `route_legs_with`
@@ -515,13 +514,15 @@ fn t5244_interior_return_side_ones_never_forces_outbound_run() {
                     "{}",
                     a.issues()
                 );
-                for e in e_start..a.w.net.edge_count() as u32 {
-                    if a.w.net.edge_ok(e) {
-                        let mut d = a.w.net.edge_data(e).unwrap();
-                        d.tracks = crate::track::tracks::Tracks::single(1, Default::default());
-                        a.w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+                a.unchecked(|a| {
+                    for e in e_start..a.w.net.edge_count() as u32 {
+                        if a.w.net.edge_ok(e) {
+                            let mut d = a.w.net.edge_data(e).unwrap();
+                            d.tracks = crate::track::tracks::Tracks::single(1, Default::default());
+                            a.w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+                        }
                     }
-                }
+                });
                 station(&mut a, k1);
                 Some(k1)
             } else {
