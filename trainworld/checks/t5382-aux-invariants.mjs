@@ -149,7 +149,7 @@ if (process.argv.includes('--game')) {
     const res = await page.evaluate(async () => {
       const c = window.twDemand?.client;
       if (!c) throw new Error('missing twDemand.client');
-      const solvedCities = [...c.opened].filter((x) => !x.startsWith('market:'));
+      const solvedCities = [...c.packs.opened].filter((x) => !x.startsWith('market:'));
       const activeCells = await c.queries.cityCells('bos');
       const activeModes = await c.queries.cellModes(true, 'bos');
       const bosPlaced = c.holding?.placed('bos');
@@ -177,8 +177,8 @@ if (process.argv.includes('--game')) {
 
       // Evict bos from aux and query its cells & bubbles on demand while panned away in Philadelphia
       c.workers[c.auxAt].postMessage({ kind: 'close', ids: ['bos'] });
-      c.auxOpen.delete('bos');
-      c.auxFetching.delete('bos');
+      c.packs.auxOpen.delete('bos');
+      c.packs.auxFetching.delete('bos');
       const offCells = await c.queries.cityCells('bos');
       const offModes = await c.queries.cellModes(true, 'bos');
 
@@ -191,7 +191,7 @@ if (process.argv.includes('--game')) {
         activeModesLen: activeModes?.homeRail?.length ?? 0,
         bareCity,
         bareIsBare: c.packs.isBare(bareCity),
-        bareInFetching: c.fetching.has(bareCity),
+        bareInFetching: c.packs.fetching.has(bareCity),
         bareCellsN: bareCells?.n ?? 0,
         bareModesLen: bareModes?.homeDrive?.length ?? 0,
         barePlaced,
@@ -199,7 +199,7 @@ if (process.argv.includes('--game')) {
         nowhere,
         offCellsN: offCells?.n ?? 0,
         offModesLen: offModes?.homeRail?.length ?? 0,
-        auxReopenedBos: c.auxOpen.has('bos'),
+        auxReopenedBos: c.packs.auxOpen.has('bos'),
       };
     });
 

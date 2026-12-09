@@ -139,7 +139,7 @@ export class DemandClientCache {
    * counts to its showing (`jobProgress`), the card going with it (`cacheDone`). Not with the old card. `on` false:
    * that read (any, for null) is no longer expected to show. */
   expectCache(log: object | null, on: boolean) {
-    const job = this.h.job;
+    const job = this.h.bars.job;
     if (!job || job.wait === null) return;
     if (on) { if (!perfOff("cacheCard")) job.viaCache = log!; }
     else if (job.viaCache && (!log || job.viaCache === log)) {
@@ -331,7 +331,7 @@ export class DemandClientCache {
    */
   async writeStandIn() {
     const slots = saveSlotsState.peek(), days = this.h.pub.days, svc = this.h.latest();
-    if (!this.cacheOn || !this.cacheWrites || !slots.writable || !slots.active || !svc || this.h.job || this.h.failed) return;
+    if (!this.cacheOn || !this.cacheWrites || !slots.writable || !slots.active || !svc || this.h.bars.job || this.h.failed) return;
     // (a final being kept is the newer, and what is shown is its network's already)
     if (this.finalsInFlight) return;
     // (only figures a final solve left: a cold load's estimates are not kept)
@@ -429,7 +429,7 @@ export class DemandClientCache {
    * load after an edit finds it ahead of its network too, not only a load with no edit since the last.
    */
   async netSaved(key: string, snap: NetworkSnapshot) {
-    if (!this.cacheOn || this.h.job) return;
+    if (!this.cacheOn || this.h.bars.job) return;
     const svc = serviceFromSnapshot(snap), svcKey = keyOf(svc);
     this.loadKey = { key, svcKey, snapshot: snap };
     const slots = saveSlotsState.peek(), kept = this.cachedHash;

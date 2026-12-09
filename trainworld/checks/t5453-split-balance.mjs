@@ -101,7 +101,7 @@ for (const [name, make] of saves) {
 {
   // A copy costs its held bytes and the working memory of solving it. Belgrade's zone holds 6 MB and its
   // solve takes about 650 MB on each worker solving it; counted by held bytes, Auto's cap let 3 copies through.
-  // The pool's room on an 8 GB budget and 3 workers (`DemandClient.planRoom`): Auto 25% of it less the workers'
+  // The pool's room on an 8 GB budget and 3 workers (`DemandClientMemory.planRoom`): Auto 25% of it less the workers'
   // floors, 1.36 GB; a count picked on the Cores slider, all of it less the page, 6.76 GB.
   const AUTO = 1.3625 * GB, MANUAL = 6.7625 * GB, n = 3;
   const units = [city('beg', 5.31e6, 0.7, 6), ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => city('rs' + i, 1.5e5, 0.0025, 2)), city(MARKET_UNIT, 0, 0.28, 300)];

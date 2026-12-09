@@ -73,10 +73,11 @@ try {
     // which publishing route ran when, for reading a dip against
     R.calls = [];
     const c = window.twDemand.client;
-    for (const m of ['publish', 'publishCluster', 'publishNewLines', 'publishFocus', 'publishRefine', 'fillNewZones', 'selectedRound', 'workerDied', 'dispatch', 'applyCache', 'dropEarly']) {
-      const f = c[m];
-      if (typeof f !== 'function') continue;
-      c[m] = function (...a) { R.calls.push([Math.round(performance.now() - R.t0), m, a[0]?.version ?? a[0]?.cities?.length ?? null, typeof a[1] === 'number' ? a[1] : (typeof a[3] === 'number' ? a[3] : null), a[2]?.local ? 'local' : '']); return f.apply(this, a); };
+    const owners = { pub: ['publish', 'publishCluster', 'publishNewLines', 'fillNewZones', 'selectedRound'], asides: ['publishFocus', 'publishRefine'], memCtrl: ['workerDied'], solver: ['dispatch'], cache: ['applyCache', 'dropEarly'] };
+    for (const [owner, ms] of Object.entries(owners)) for (const m of ms) {
+      const o = c[owner], f = o[m];
+      if (typeof f !== 'function') throw new Error(`twDemand.client.${owner}.${m} is gone: the publishing routes this check logs moved`);
+      o[m] = function (...a) { R.calls.push([Math.round(performance.now() - R.t0), m, a[0]?.version ?? a[0]?.cities?.length ?? null, typeof a[1] === 'number' ? a[1] : (typeof a[3] === 'number' ? a[3] : null), a[2]?.local ? 'local' : '']); return f.apply(this, a); };
     }
   });
   await install();
@@ -145,24 +146,24 @@ try {
         tw.map.jumpTo({ center: [first.lng, first.lat], zoom: 9.5 });
         await sleep(4000);
         const c = window.twDemand.client, id = activeCity.peek(), svc = c.latest();
-        out.note = `rough solve of ${id}, viewed ${c.viewedSet().has(id)}, open ${c.opened.has(id)}`;
+        out.note = `rough solve of ${id}, viewed ${c.packs.viewedSet().has(id)}, open ${c.packs.opened.has(id)}`;
         dm.demandByDay.value = dm.demandByDay.value.map((d) => ({ ...d, cities: new Map([...d.cities].filter(([k]) => k !== id)) }));
-        c.rough = null;
-        out.sent = c.roughSoon.length;
-        c.roughSoon(svc, c.solveNeed(svc));
+        c.solver.rough = null;
+        out.sent = c.solver.roughSoon.length;
+        c.solver.roughSoon(svc, c.packs.solveNeed(svc));
         out.rough = !!c.cur?.rough;
       } else if (name === 'roughView') {
         // the zone in view has no figures while a schedule edit waits for another pack: a rough solve of that zone alone
         const { CITIES } = await import('/src/game/cities.ts');
         const c = window.twDemand.client, a = w().save.stations.find((s) => s.id === byKm[0].stops[0]);
         const dist = (x) => (x.center[0] - a.lng) ** 2 + (x.center[1] - a.lat) ** 2;
-        const by = CITIES.filter((x) => !c.isOpen(x.id) && !c.fetching.has(x.id) && x.center).sort((p, q) => dist(p) - dist(q));
+        const by = CITIES.filter((x) => !c.packs.isOpen(x.id) && !c.packs.fetching.has(x.id) && x.center).sort((p, q) => dist(p) - dist(q));
         const [y, z] = by;
         out.note = `in view ${y.id}, waiting on ${z.id}`;
         tw.map.jumpTo({ center: y.center, zoom: 10 });
         await sleep(2500);
         out.active = (await import('/src/game/cities.ts')).activeCity.peek();
-        c.want(y.id, true); c.want(z.id, true);
+        c.packs.want(y.id, true); c.packs.want(z.id, true);
         const l = byKm[2];
         await tw.client.edit(headwayOp(l, 1.07));
         R.waitOpen = z.id;
@@ -171,9 +172,9 @@ try {
         // long): the nearest zone not open, opened in every worker
         const { CITIES } = await import('/src/game/cities.ts');
         const c = window.twDemand.client, a = w().save.stations.find((s) => s.id === byKm[0].stops[0]);
-        const by = CITIES.filter((x) => !c.isOpen(x.id) && !c.fetching.has(x.id) && x.center).sort((p, q) => ((p.center[0] - a.lng) ** 2 + (p.center[1] - a.lat) ** 2) - ((q.center[0] - a.lng) ** 2 + (q.center[1] - a.lat) ** 2));
+        const by = CITIES.filter((x) => !c.packs.isOpen(x.id) && !c.packs.fetching.has(x.id) && x.center).sort((p, q) => ((p.center[0] - a.lng) ** 2 + (p.center[1] - a.lat) ** 2) - ((q.center[0] - a.lng) ** 2 + (q.center[1] - a.lat) ** 2));
         out.note = `opened ${by[0]?.id}, near ${a.name}`;
-        c.want(by[0].id, true);
+        c.packs.want(by[0].id, true);
         R.waitOpen = by[0].id;
       } else if (name === 'restart' || name === 'restartEdit') {
         // every worker restarted to give back its memory (T-1205), as `memCheck` does; the same network is solved again from nothing
@@ -266,7 +267,7 @@ try {
       while (performance.now() - R.t0 < 420000) {
         const s = { t: Math.round(performance.now() - R.t0), busy: R.busy(), npend: lf.linesPending.value.size, lines: R.snap(), posted: R.postedCount };
         samples.push(s);
-        if (R.waitOpen && window.twDemand.client.isOpen(R.waitOpen)) { out.openedAt = s.t; R.waitOpen = null; }
+        if (R.waitOpen && window.twDemand.client.packs.isOpen(R.waitOpen)) { out.openedAt = s.t; R.waitOpen = null; }
         quiet = !s.busy && !s.npend && s.t > 10000 && !R.waitOpen ? quiet + 1 : 0;
         if (quiet > 60) break;
         await sleep(250);

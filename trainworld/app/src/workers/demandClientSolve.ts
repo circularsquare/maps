@@ -137,9 +137,9 @@ export class DemandClientSolve {
    * `s` was sent). Else a solve follows once they are open (`flush`), and `s`'s final is not its network's. */
   covers(s: Solve, need: Set<CityId>): boolean {
     const coarse = new Set(s.coarse ?? []);
-    return [...need].every((id) => this.h.opened.has(id) && s.cities.includes(id) && coarse.has(id) === (this.h.levels.levelPosted.get(id) === LOD_COARSE))
-      && this.h.packs.marketWanted.every((id) => this.h.opened.has(marketItem(id)) || !this.h.fetching.has(marketItem(id)))
-      && [...this.h.opened].every((item) => !isMarket(item) || s.markets.includes(marketZone(item)));
+    return [...need].every((id) => this.h.packs.opened.has(id) && s.cities.includes(id) && coarse.has(id) === (this.h.levels.levelPosted.get(id) === LOD_COARSE))
+      && this.h.packs.marketWanted.every((id) => this.h.packs.opened.has(marketItem(id)) || !this.h.packs.fetching.has(marketItem(id)))
+      && [...this.h.packs.opened].every((item) => !isMarket(item) || s.markets.includes(marketZone(item)));
   }
 
   /**
@@ -199,7 +199,7 @@ export class DemandClientSolve {
     const id = activeCity.peek();
     // (T-2045: during a game load the focus pool solves the zone in view, to its last round)
     // (T-3373 B: under `?split=1` the zone in view's holder solves it alone; `postSolve`)
-    if (this.h.asides.fpool?.alive || perfOff("rough") || !need?.has(id) || !this.h.packs.viewedSet().has(id) || this.h.ready !== this.h.workers.length || !this.h.opened.has(id)) return;
+    if (this.h.asides.fpool?.alive || perfOff("rough") || !need?.has(id) || !this.h.packs.viewedSet().has(id) || !this.h.memCtrl.allReady() || !this.h.packs.opened.has(id)) return;
     if (this.rough?.svc === svc && this.rough.id === id) return;
     // a zone with figures is solved rough only for lines new since them, which take its free-flow
     // round's figures as a whole solve's would (T-324); its other figures stay
@@ -237,11 +237,12 @@ export class DemandClientSolve {
     const { net, layout, ids } = packService(svc);
     const version = ++this.h.version;
     if (this.h.hold) this.h.hold.version = version;
-    const cities = CITIES.map((c) => c.id).filter((id) => this.h.opened.has(id));
+    const cities = CITIES.map((c) => c.id).filter((id) => this.h.packs.opened.has(id));
     // the load in hand ends with this solve if it covers every city of it the solves must (T-325:
     // a zone opened bare needs none)
     const need = this.h.packs.solveNeed(svc);
-    if (this.h.job && this.h.jobNeedsSolve(this.h.job) && this.h.job.cities.every((id) => cities.includes(id) || (need !== null && !need.has(id)))) this.h.job.version = version;
+    const job = this.h.bars.job;
+    if (job && this.h.jobNeedsSolve(job) && job.cities.every((id) => cities.includes(id) || (need !== null && !need.has(id)))) job.version = version;
     this.h.pub.keepShownSums(null);
     // T-232: a re-solve after an edit keeps the last final result shown until its own final round,
     // so the figures never step through the rounds; estimates show only where nothing final is
@@ -253,7 +254,7 @@ export class DemandClientSolve {
     const newZones = !showEstimates && unshown;
     // (T-2560: a cached result's network solved again after its card went, as under the card)
     const barrier = showEstimates || newZones || !!this.h.hold || svc === this.h.cacheSolve;
-    const markets = [...this.h.opened].filter(isMarket).map(marketZone);
+    const markets = [...this.h.packs.opened].filter(isMarket).map(marketZone);
     // T-3616: an edit's solve sent before the one in hand started its whole solve follows on from it
     const prev = this.h.cur;
     // (T-2188: an edit stopping the refresh begins its own)
@@ -451,7 +452,7 @@ export class DemandClientSolve {
       }
       for (const id of Object.keys(msg.cityInfo)) this.h.packs.openedBy(id, i);
       this.h.memCtrl.isReady.add(i);
-      if (++this.h.ready === this.h.workers.length) {
+      if (this.h.memCtrl.allReady()) {
         this.h.status = "ready";
         this.flush();
       }

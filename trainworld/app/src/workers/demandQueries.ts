@@ -230,7 +230,7 @@ export class DemandQueries {
     if (c === this.focusCity && frame === this.focusFrame) return;
     this.focusFrame = frame;
     // T-1533: the zone now in view, if its pack waits to open in a worker, opens next there
-    if (c !== this.focusCity && ((this.h.fetching.has(c) && !this.h.opened.has(c)) || (this.h.packs.fetchingBare.has(c) && !this.h.packs.bareOpen.has(c)))) for (const w of this.h.workers) w.postMessage({ kind: "first", id: c } satisfies ToDemand);
+    if (c !== this.focusCity && ((this.h.packs.fetching.has(c) && !this.h.packs.opened.has(c)) || (this.h.packs.fetchingBare.has(c) && !this.h.packs.bareOpen.has(c)))) for (const w of this.h.workers) w.postMessage({ kind: "first", id: c } satisfies ToDemand);
     this.focusCity = c;
     this.focusEpoch++;
     this.h.asides.wakeFocusAsks();
@@ -468,7 +468,7 @@ export class DemandQueries {
     this.syncFocus();
     const other = zone !== undefined && zone !== activeCity.peek() ? zone : undefined;
     // T-2045: a zone the focus pool holds and the main pool has not opened yet: its cells from there
-    const viaFocus = (id: CityId) => !this.h.opened.has(id) && !!this.h.asides.fpool?.open.includes(id);
+    const viaFocus = (id: CityId) => !this.h.packs.opened.has(id) && !!this.h.asides.fpool?.open.includes(id);
     // (T-4265, T-5382: when `!auxShared`, `whenAuxOpen` resolves immediately while releveling since aux keeps its copy,
     // and fetches the zone into aux on demand if it was not yet open there)
     const load = (id: CityId) => (viaFocus(id) ? Promise.resolve(true) : this.h.packs.whenAuxOpen(id, true)).then(async (ok): Promise<CityCells | null> => {
@@ -499,7 +499,7 @@ export class DemandQueries {
       const p = (this.cellsP = load(focus));
       p.then((v) => {
         if (!v) { if (this.cellsP === p) this.cellsP = null; }
-        else if (this.h.opened.has(focus) && worldFrameEpoch.peek() === frame) { this.dropCells(focus); this.otherCells.set(key, p); }
+        else if (this.h.packs.opened.has(focus) && worldFrameEpoch.peek() === frame) { this.dropCells(focus); this.otherCells.set(key, p); }
       });
     }
     return this.cellsP;
@@ -670,7 +670,7 @@ export class DemandQueries {
       // Read `placedHolders` instead of `solvingHolders` so bare/unsolved zones never get placed as phantom units.
       const bare = this.h.packs.isBare(city);
       const holder = bare ? undefined : this.h.placedHolders(city)[0];
-      const aux = bare || auxFirst || (!this.h.auxShared && this.h.auxOpen.has(city)) || holder === undefined;
+      const aux = bare || auxFirst || (!this.h.auxShared && this.h.packs.auxOpen.has(city)) || holder === undefined;
       const first = aux ? this.h.auxAt : holder;
       const second = aux ? holder : this.h.auxAt;
       const q: Promise<ZoneSq | null> = (async () => (await ask(first)) ?? (second !== undefined && second !== first ? await ask(second) : null))();
@@ -830,7 +830,7 @@ export class DemandQueries {
    * about before): `gone`, or (T-4501) a zone open in every worker answered from its bare copy, which the next solve
    * covers: the workers' answer is of the network before the line that reached it, and waits behind their pass */
   private lastLegs(id: CityId, version: number): boolean {
-    return this.h.pub.gone(id, version) || (this.h.packs.isBare(id) && this.h.fetching.has(id));
+    return this.h.pub.gone(id, version) || (this.h.packs.isBare(id) && this.h.packs.fetching.has(id));
   }
 
 
@@ -889,7 +889,7 @@ export class DemandQueries {
         }
       }
       if (!sums || mask !== ALL_PERIODS) return null;
-      if (!f && !this.h.auxShared && !this.h.auxOpen.has(city)) {
+      if (!f && !this.h.auxShared && !this.h.packs.auxOpen.has(city)) {
         if (!(await this.h.packs.whenAuxOpen(city))) return null;
         if (!stillShown(other, city, version, day)) return null;
       }

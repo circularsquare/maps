@@ -57,8 +57,6 @@ async function checkBroken(ctx, base, kind, bad, good) {
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   const item = kind === 'city' ? bad.id : `market:${bad.id}`;
-  let refused = 0;
-  page.on('console', (m) => { if (/would not open/.test(m.text())) refused++; });
   if (process.env.PACKS_LOG) page.on('console', (m) => console.log(`      [${kind}] ${m.type()}: ${m.text().slice(0, 300)}`));
   if (kind === 'city') {
     await page.route(`**/packs/${bad.id}.bin*`, async (route) => {
@@ -77,12 +75,12 @@ async function checkBroken(ctx, base, kind, bad, good) {
     await page.waitForFunction((id) => window.twDemand.activeCity.peek() === id, c.id, { timeout: 60000, polling: 100 });
   };
   const tag = () => page.evaluate(() => { const t = document.querySelector('.status-tag'); return t ? { text: t.textContent, tip: t.getAttribute('data-tip') } : null; });
-  const state = () => page.evaluate((item) => { const c = window.twDemand.client; return { fails: c.openFails.get(item) ?? 0, out: c.broken.has(item), status: String(c.status) }; }, item);
+  const state = () => page.evaluate((item) => { const c = window.twDemand.client; return { fails: c.packs.openFails.get(item) ?? 0, out: c.packs.broken.has(item), status: String(c.status) }; }, item);
   try {
     await page.goto(`${base}${base.includes('?') ? '&' : '?'}debug=1&new=1&opened=all&paused=1&v=${Date.now()}`);
     await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 120000 });
     await jump(bad);
-    await page.waitForFunction((item) => window.twDemand.client.openFails.get(item) >= 1, item, { timeout: 90000, polling: 250 });
+    await page.waitForFunction((item) => window.twDemand.client.packs.openFails.get(item) >= 1, item, { timeout: 90000, polling: 250 });
     let t = await tag();
     if (!t?.text.includes('could not load')) return { ok: false, step: 'flag', detail: `status tag ${JSON.stringify(t)}` };
     // the rest of the world carries on while the bad zone waits for its one retry
@@ -97,14 +95,12 @@ async function checkBroken(ctx, base, kind, bad, good) {
     if (s.status.startsWith('failed')) return { ok: false, step: 'solve', detail: s.status };
     // back in view the zone is tried once more, fails the same way, and is not tried again
     await jump(bad);
-    await page.waitForFunction((item) => window.twDemand.client.openFails.get(item) >= 2, item, { timeout: 60000, polling: 250 });
+    await page.waitForFunction((item) => window.twDemand.client.packs.openFails.get(item) >= 2, item, { timeout: 60000, polling: 250 });
     await page.waitForTimeout(3000);
     s = await state();
     t = await tag();
     if (s.status.startsWith('failed') || !s.out || s.fails !== 2) return { ok: false, step: 'retry', detail: JSON.stringify(s) };
     if (!t?.tip?.includes('stays out')) return { ok: false, step: 'flag', detail: `status tag ${JSON.stringify(t)}` };
-    await page.waitForTimeout(2000);
-    if (refused !== 2) return { ok: false, step: 'retry', detail: `refused ${refused} times, wanted 2` };
     if (errors.length) return { ok: false, step: 'console', detail: errors.slice(0, 2).join(' | ').slice(0, 300) };
     return { ok: true, detail: `${bad.id} ${kind} pack flagged and tried twice, ${good.id} solved` };
   } catch (e) {

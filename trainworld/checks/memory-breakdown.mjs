@@ -123,7 +123,7 @@ async function run(args) {
     assignRoles(ctx, demand?.mem);
     const extra = await page.evaluate(() => {
       const w = window.tw?.world?.value, log = window.twDemand?.log ?? [];
-      return { lines: w?.save?.lines?.length ?? 0, stations: w?.save?.stations?.length ?? 0, zonesOpen: window.twDemand?.client?.opened?.size ?? null, lastSolve: log.length ? { version: log.at(-1).version, snap: !!log.at(-1).snap, cities: log.at(-1).cities?.length } : null };
+      return { lines: w?.save?.lines?.length ?? 0, stations: w?.save?.stations?.length ?? 0, zonesOpen: window.twDemand?.client?.packs?.opened?.size ?? null, lastSolve: log.length ? { version: log.at(-1).version, snap: !!log.at(-1).snap, cities: log.at(-1).cities?.length } : null };
     }).catch(() => null);
     const s = { where, s: at(), ...(await chromeMemory(chrome.profile)), demand, ...extra, gfx: await graphics(page), naturalPage: natural.filter((h) => h.name === 'page').map((h) => [mb(h.used), mb(h.backing)])[0] };
     s.ctx = ctx.map(({ session, targetId, url, ...c }) => c);

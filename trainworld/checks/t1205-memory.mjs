@@ -67,7 +67,7 @@ try {
       const d = window.twDemand, v = d.view(), c = d.client;
       const station = window.tw.world.value.save.stations[37]?.id;
       const riders = station ? await d.stationRiders(station) : null;
-      return { version: v?.version, rail: Math.round(v?.railTripsPerDay ?? 0), status: String(c.status), workers: c.computeN, memory: c.memory(), station: !!riders, opened: [...c.opened], stations: window.tw.world.value.save.stations.length };
+      return { version: v?.version, rail: Math.round(v?.railTripsPerDay ?? 0), status: String(c.status), workers: c.computeN, memory: c.memory(), station: !!riders, opened: [...c.packs.opened], stations: window.tw.world.value.save.stations.length };
     });
     const r = { where, at: Number(secs()), chromeMB: chromeMB(profile), ...st };
     out.stops.push(r);
@@ -87,7 +87,7 @@ try {
     if (line === null) throw new Error(`no line built at ${at}`);
     lines.push(line);
   }
-  await page.waitForFunction((n) => window.twDemand.client.opened.size > n, first.opened.length, { timeout: 600000, polling: 1000 });
+  await page.waitForFunction((n) => window.twDemand.client.packs.opened.size > n, first.opened.length, { timeout: 600000, polling: 1000 });
   await final(first.version);
   const built = await state('lines built');
   const added = built.opened.filter((x) => !first.opened.includes(x));
@@ -114,12 +114,12 @@ try {
     return log;
   }, [lines, nums]);
   await page.evaluate((home) => { window.tw.map.jumpTo(home); }, home);
-  await page.waitForFunction((added) => { const r = window.twDemand.client.knownReach(); return !!r && ![...r].some((x) => added.includes(x)); }, added, { timeout: 600000, polling: 1000 }).catch(async (e) => {
+  await page.waitForFunction((added) => { const r = window.twDemand.client.packs.knownReach(); return !!r && ![...r].some((x) => added.includes(x)); }, added, { timeout: 600000, polling: 1000 }).catch(async (e) => {
     out.reachStuck = await page.evaluate((added) => {
-      const c = window.twDemand.client, svc = c.latest(), near = c.nearOf(svc);
+      const c = window.twDemand.client, svc = c.latest(), near = c.packs.nearOf(svc);
       const lls = []; for (let k = 0; k < near.ll.length; k += 2) lls.push([near.ll[k], near.ll[k + 1]]);
       const far = lls.filter(([lng, lat]) => lng > 125 && lat < 40);
-      return { reach: [...(c.knownReach() ?? [])].filter((x) => added.includes(x)), stations: window.tw.world.value.save.stations.length, svcStations: svc.stations.length, svcLines: svc.lines.length, near: near.near.filter((x) => added.includes(x)), eastOf125: far.slice(0, 10), waiting: !!c.waiting, lastKeyLen: c.lastKey.length };
+      return { reach: [...(c.packs.knownReach() ?? [])].filter((x) => added.includes(x)), stations: window.tw.world.value.save.stations.length, svcStations: svc.stations.length, svcLines: svc.lines.length, near: near.near.filter((x) => added.includes(x)), eastOf125: far.slice(0, 10), waiting: !!c.waiting, lastKeyLen: c.lastKey.length };
     }, added);
     console.log('      reach stuck: ' + JSON.stringify(out.reachStuck) + ' removed ' + JSON.stringify(out.removed));
     throw e;
@@ -127,10 +127,10 @@ try {
   await final(built.version);
   const undone = await state('undone');
   const before = restarts();
-  await page.waitForFunction((added) => added.every((x) => !window.twDemand.client.opened.has(x)), added, { timeout: 300000, polling: 1000 }).catch(async (e) => {
+  await page.waitForFunction((added) => added.every((x) => !window.twDemand.client.packs.opened.has(x)), added, { timeout: 300000, polling: 1000 }).catch(async (e) => {
     out.stuck = await page.evaluate((added) => {
-      const c = window.twDemand.client, keep = c.keepSet();
-      return { added: added.filter((x) => c.opened.has(x)), keep: added.filter((x) => keep?.has(x)), keepNull: keep === null, reach: [...(c.knownReach() ?? [])].filter((x) => added.includes(x)), nearby: [...window.twDemand.nearbyZones?.peek?.() ?? []], job: !!c.job, hold: !!c.hold, held: !!c.held, ready: c.ready, workers: c.workers.length, status: c.status, stations: window.tw.world.value.save.stations.length };
+      const c = window.twDemand.client, keep = c.packs.keepSet();
+      return { added: added.filter((x) => c.packs.opened.has(x)), keep: added.filter((x) => keep?.has(x)), keepNull: keep === null, reach: [...(c.packs.knownReach() ?? [])].filter((x) => added.includes(x)), nearby: [...window.twDemand.nearbyZones?.peek?.() ?? []], job: !!c.bars.job, hold: !!c.hold, held: !!c.packs.held, ready: c.memCtrl.isReady.size, workers: c.workers.length, status: c.status, stations: window.tw.world.value.save.stations.length };
     }, added);
     console.log('      stuck: ' + JSON.stringify(out.stuck));
     throw e;

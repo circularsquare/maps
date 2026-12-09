@@ -109,6 +109,7 @@ export class DemandClientMemory {
   pendingCloses: ({ ids: Map<CityId, number>; markets: Map<CityId, number> } | undefined)[] = [];
   /** the workers that have reported `ready` */
   isReady = new Set<number>();
+  allReady(): boolean { return this.isReady.size === this.h.workers.length; }
   /** a solve after a worker change has not published its final yet: questions wait
    * for it, since the new worker holds no earlier result (`target`) */
   refreshing = false;
@@ -204,9 +205,9 @@ export class DemandClientMemory {
     // (a download's replacement counts as planned: it neither stops the pool at a panic nor counts as one)
     this.respawn.set(i, { left: null, solving: false, planned: planned || download });
     this.pendingCloses[i] = undefined;
-    if (!this.h.auxShared && i === this.h.computeN) this.h.auxOpen.clear();
+    if (!this.h.auxShared && i === this.h.computeN) this.h.packs.auxOpen.clear();
     this.h.workers[i].terminate();
-    if (this.isReady.delete(i)) this.h.ready--;
+    this.isReady.delete(i);
     this.h.queries.endQueries();
     this.h.workers[i] = this.spawn(i, false);
   }
@@ -231,9 +232,9 @@ export class DemandClientMemory {
       const j = k === aux ? n : k;
       this.respawn.set(j, { left: null, solving: false, planned: false });
       this.pendingCloses[j] = undefined;
-      if (!this.h.auxShared && j === n) this.h.auxOpen.clear();
+      if (!this.h.auxShared && j === n) this.h.packs.auxOpen.clear();
       this.h.workers[j].terminate();
-      if (this.isReady.delete(j)) this.h.ready--;
+      this.isReady.delete(j);
       this.h.workers[j] = this.spawn(j, false);
     }
     if (!this.respawn.size) this.solveAgain();
@@ -274,7 +275,7 @@ export class DemandClientMemory {
    * copy; the browser's cache has them) and open it there. */
   async reopen(i: number) {
     const r = this.respawn.get(i)!, aux = i === this.h.computeN;
-    const items = aux ? [...this.h.auxFetching] : [...this.h.fetching].filter((x) => this.h.holds(i, x));
+    const items = aux ? [...this.h.packs.auxFetching] : [...this.h.packs.fetching].filter((x) => this.h.holds(i, x));
     const bare = i === this.h.auxAt ? [...this.h.packs.fetchingBare] : [];
     // the downloads of every replacement share REOPEN_FETCHES places (T-3604: all of them at once, in three
     // workers, ran the browser out of connections: ERR_INSUFFICIENT_RESOURCES, and the replacements never opened)
@@ -294,7 +295,7 @@ export class DemandClientMemory {
       ]);
       if (this.respawn.get(i) !== r || this.h.failed) return;
       // closed meanwhile: left out
-      const full = packs.filter((p) => (aux ? this.h.auxFetching.has(p.id) : this.h.fetching.has(p.id))), mk = intercity.filter((m) => this.h.fetching.has(marketItem(m.id)));
+      const full = packs.filter((p) => (aux ? this.h.packs.auxFetching.has(p.id) : this.h.packs.fetching.has(p.id))), mk = intercity.filter((m) => this.h.packs.fetching.has(marketItem(m.id)));
       const bares = barePacks.filter((p) => this.h.packs.fetchingBare.has(p.id));
       r.left = new Set([...full.map((p) => p.id as string), ...mk.map((m) => marketItem(m.id)), ...bares.map((p) => p.id as string)]);
       const w = this.h.workers[i];
@@ -313,14 +314,14 @@ export class DemandClientMemory {
     const r = this.respawn.get(i)!;
     r.left = null;
     r.solving = true;
-    if (!this.isReady.has(i)) { this.isReady.add(i); this.h.ready++; }
+    this.isReady.add(i);
     this.solveAgain();
   }
 
   /** The pool changed under a solve (`reopened`, `memoryShort`): once every worker is ready, the newest
    * network is solved again. */
   solveAgain() {
-    if (this.h.ready < this.h.workers.length) return;
+    if (!this.allReady()) return;
     this.h.status = "ready";
     this.h.packs.settleWaiters();
     this.refreshing = true;
@@ -350,7 +351,7 @@ export class DemandClientMemory {
     for (let i = 0; i < this.h.workers.length; i++) {
       this.respawn.set(i, { left: null, solving: false, planned: true });
       this.h.workers[i].terminate();
-      if (this.isReady.delete(i)) this.h.ready--;
+      this.isReady.delete(i);
       this.h.solver.heard[i] = undefined;
       this.h.solver.inUnit[i] = null;
       this.h.workers[i] = this.spawn(i, false);
@@ -382,7 +383,7 @@ export class DemandClientMemory {
     for (let i = 0; i < this.h.workers.length; i++) {
       this.respawn.set(i, { left: null, solving: false, planned: true });
       this.h.workers[i].terminate();
-      if (this.isReady.delete(i)) this.h.ready--;
+      this.isReady.delete(i);
       this.h.solver.heard[i] = undefined;
       this.h.solver.inUnit[i] = null;
       this.h.workers[i] = this.spawn(i, false);
@@ -462,9 +463,9 @@ export class DemandClientMemory {
    * during a solve, a load, an open or a question, nor while a worker is being replaced. */
   private quietIn(): number {
     const s = this.h.cur;
-    if (this.h.status !== "ready" || this.respawn.size || this.h.waiting || this.h.job || this.h.hold || this.h.ready < this.h.workers.length || this.h.queries.pendingQueries.size) return MEM_RETRY_MS;
+    if (this.h.status !== "ready" || this.respawn.size || this.h.waiting || this.h.bars.job || this.h.hold || !this.allReady() || this.h.queries.pendingQueries.size) return MEM_RETRY_MS;
     if (s && (s.published < ROUNDS || this.h.solver.doneBy.size < this.h.computeN || (!s.rough && s.refinedAt === undefined))) return MEM_RETRY_MS;
-    if (this.h.packs.fetchingUndecided.size || [...this.h.fetching].some((x) => !this.h.opened.has(x)) || [...this.h.packs.fetchingBare].some((x) => !this.h.packs.bareOpen.has(x)) || [...this.h.auxFetching].some((x) => !this.h.auxOpen.has(x))) return MEM_RETRY_MS;
+    if (this.h.packs.fetchingUndecided.size || [...this.h.packs.fetching].some((x) => !this.h.packs.opened.has(x)) || [...this.h.packs.fetchingBare].some((x) => !this.h.packs.bareOpen.has(x)) || [...this.h.packs.auxFetching].some((x) => !this.h.packs.auxOpen.has(x))) return MEM_RETRY_MS;
     return Math.max(0, this.lastStir + MEM_QUIET_MS - performance.now());
   }
 
@@ -648,7 +649,7 @@ export class DemandClientMemory {
     const closeIds = new Map<number, CityId[]>(), closeMarkets = new Map<number, CityId[]>();
     const fetchUnits: string[] = [];
     for (const { unit, remove, add } of changes) {
-      const items = unit === MARKET_UNIT ? [...this.h.fetching].filter(isMarket) : this.h.fetching.has(unit) ? [unit] : [];
+      const items = unit === MARKET_UNIT ? [...this.h.packs.fetching].filter(isMarket) : this.h.packs.fetching.has(unit) ? [unit] : [];
       if (!items.length) continue;
       for (const from of remove) {
         if (from >= this.h.computeN || respawning.has(from)) continue;
@@ -664,7 +665,7 @@ export class DemandClientMemory {
           else pend.ids.delete(unit as CityId);
         }
         for (const item of items) {
-          this.h.opened.delete(item);
+          this.h.packs.opened.delete(item);
           this.h.packs.packAcks.delete(item);
           this.h.packs.ackedBy[to]?.delete(item);
         }
@@ -684,12 +685,12 @@ export class DemandClientMemory {
     }
     if (deferAfter === undefined) this.flushPendingCloses(Infinity, respawning);
     this.recountAcks();
-    for (const [item, count] of this.h.packs.acks) if (count >= this.h.solvingHolders(item).length && !this.h.opened.has(item) && !this.h.packs.broken.has(item)) this.h.packs.openEverywhere(item);
+    for (const [item, count] of this.h.packs.acks) if (count >= this.h.solvingHolders(item).length && !this.h.packs.opened.has(item) && !this.h.packs.broken.has(item)) this.h.packs.openEverywhere(item);
     for (const unit of fetchUnits) {
       if (unit !== MARKET_UNIT) { this.h.packs.fetchCity(unit as CityId, "full"); continue; }
-      const items = [...this.h.fetching].filter(isMarket);
+      const items = [...this.h.packs.fetching].filter(isMarket);
       this.h.packs.resetMarketRows();
-      for (const item of items) { this.h.fetching.delete(item); this.h.packs.fetchMarket(marketZone(item)); }
+      for (const item of items) { this.h.packs.fetching.delete(item); this.h.packs.fetchMarket(marketZone(item)); }
     }
   }
 
@@ -721,11 +722,10 @@ export class DemandClientMemory {
     const auxReady = this.isReady.has(old);
     this.isReady = new Set([...this.isReady].filter((i) => i < n));
     if (auxReady) this.isReady.add(n);
-    this.h.ready = this.isReady.size;
     this.h.computeN = n;
     this.recountAcks();
     // (T-2867: in a load, what only the stopped workers were still opening is now open everywhere)
-    for (const [item, count] of this.h.packs.acks) if (count >= this.h.solvingHolders(item).length && !this.h.opened.has(item) && !this.h.packs.broken.has(item)) this.h.packs.openEverywhere(item);
+    for (const [item, count] of this.h.packs.acks) if (count >= this.h.solvingHolders(item).length && !this.h.packs.opened.has(item) && !this.h.packs.broken.has(item)) this.h.packs.openEverywhere(item);
     this.dealPeriods(n);
     setSolveWaves(Math.ceil(PERIODS.length / n));
     this.periodsOf.forEach((periods, i) => this.h.workers[i].postMessage({ kind: "periods", periods, ...(i < n ? this.marketsMsg(i) : {}), ...(i === n ? { groups: this.auxGroups() } : {}) } satisfies ToDemand));

@@ -133,7 +133,7 @@ export class DemandAside {
    * needs (one not open yet is refused by the plan, as one opened since the snapshot); null while its reach is not known */
   private asideCities(svc: Service): CityId[] | null {
     const need = this.h.packs.solveNeed(svc);
-    return need && CITIES.map((c) => c.id).filter((id) => this.h.opened.has(id) || need.has(id));
+    return need && CITIES.map((c) => c.id).filter((id) => this.h.packs.opened.has(id) || need.has(id));
   }
 
   /**

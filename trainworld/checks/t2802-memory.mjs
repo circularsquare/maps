@@ -53,7 +53,7 @@ try {
     if (!NOGC) await cdp.send('HeapProfiler.collectGarbage').catch(() => {});
     await new Promise((r) => setTimeout(r, 500));
     // each demand worker's WASM memory and its allocator's live and peak bytes, MB
-    const wasm = await page.evaluate(() => window.twDemand?.client?.mem?.map((m) => m && [m.wasm, ...(m.heap ?? [])].map((x) => Math.round(x / 1048576)).join('/'))).catch(() => null);
+    const wasm = await page.evaluate(() => window.twDemand?.client?.memCtrl?.mem?.map((m) => m && [m.wasm, ...(m.heap ?? [])].map((x) => Math.round(x / 1048576)).join('/'))).catch(() => null);
     const gfx = await graphics(page);
     const r = { where, ...(await chromeMemory(chrome.profile)), ctx: await contexts(raw, BASE, !NOGC), demandWasm: wasm, gfx };
     stages.push(r);

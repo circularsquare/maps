@@ -169,7 +169,6 @@ export class DemandClient {
     return this.solvingHolders(item).includes(i);
   }
 
-  ready = 0;
   version = 0;
   cur: Solve | null = null;
   /** a service waiting for the pool to start */
@@ -181,15 +180,6 @@ export class DemandClient {
   status = "loading";
   get failed() { return this.status.startsWith("failed"); }
 
-  // --- what is loaded (T-149) ---
-  /** city packs and the market ("market") being fetched or fetched */
-  fetching = new Set<string>();
-  opened = new Set<string>();
-  /** T-5382 Stage 1: solved zones fetched/open in the dedicated aux worker (on or near screen only; unused when `auxShared`) */
-  auxFetching = new Set<CityId>();
-  auxOpen = new Set<CityId>();
-  /** the load the percentage describes (LoadJob) */
-  job: LoadJob | null = null;
   /** a loaded game's clock hold: released when this version has its first estimate */
   hold: { version?: number } | null = null;
   /** T-2560: the network of a cached result whose hold went at the cache, until its solve's final or a newer
@@ -206,10 +196,10 @@ export class DemandClient {
     viewedSet: () => this.packs.viewedSet(),
     waiting: () => this.failed || this.packs.inGameLoad() || !!this.cacheSolve,
     clearSums: () => { this.queries.lastReg.clear(); this.queries.lastAir.clear(); },
-    isOpen: (id) => this.opened.has(id),
-    relevelable: (id) => this.opened.has(id) && this.fetching.has(id),
+    isOpen: (id) => this.packs.opened.has(id),
+    relevelable: (id) => this.packs.opened.has(id) && this.packs.fetching.has(id),
     reopen: (id) => {
-      this.opened.delete(id);
+      this.packs.opened.delete(id);
       this.packs.unack(id);
       this.packs.packAcks.delete(id);
       // (T-4265: the aux worker keeps its copy, fine at every level, and the cells come from it: only the squares, from a
@@ -239,15 +229,11 @@ export class DemandClient {
   get cacheLog() { return this.cache.cacheLog; }
   get cacheLogs() { return this.cache.cacheLogs; }
   get respawn() { return this.memCtrl.respawn; }
-  get openFails() { return this.packs.openFails; }
   /** T-1223, `?debug=1`: the fine set and levels, for checks. */
   lodState() { return this.levels.lodState(); }
   /** (the t3239 check asks it through twDemand.client) */
   marketTrip(...a: Parameters<DemandQueries["marketTrip"]>) { return this.queries.marketTrip(...a); }
   latest(): Service | null { return this.waiting?.svc ?? this.cur?.svc ?? null; }
-  knownReach() { return this.packs.knownReach(); }
-  isOpen(item: string) { return this.packs.isOpen(item); }
-  solveNeed(svc: Service | null) { return this.packs.solveNeed(svc); }
   netAhead(key: string, saved: boolean) {
     if (!saved) this.cache.netAhead(key);
     else if (this.lastSnap) void this.cache.netSaved(key, this.lastSnap);
@@ -255,11 +241,6 @@ export class DemandClient {
   memory() { return this.memCtrl.memory(); }
   running = () => this.memCtrl.running();
   capped = () => this.memCtrl.capped();
-
-  endJob() {
-    this.job = null;
-    this.bars.stopTick();
-  }
 
   constructor(_city: string) {
     effect(() => { activeCity.value; worldFrameEpoch.value; this.queries.syncFocus(); });
@@ -379,7 +360,7 @@ export class DemandClient {
     finalWorld.value = networkWorld.peek(); // (T-2658: nothing in it to solve)
     this.pub.uncovered = [];
     demandBehindFrom.value = null;
-    this.endJob();
+    this.bars.endJob();
     loadProgress.value = null;
     const held = !!this.hold || startup.peek() === "loading";
     this.hold = null;
@@ -502,7 +483,7 @@ export class DemandClient {
       if (cached) {
         // the load ends with the card, unremembered: its time says nothing of a load without the cache
         this.cacheSolve = cached;
-        this.endJob();
+        this.bars.endJob();
         if (clock?.held.peek()) endCardFull(loadProgress.peek()); // (T-2574)
         loadProgress.value = null;
         this.bars.zoneProgress();
@@ -518,7 +499,7 @@ export class DemandClient {
           }
         }
         // the load in hand ends with the card: the other zones show their own bars (`zoneProgress`)
-        this.endJob();
+        this.bars.endJob();
         loadProgress.value = null;
         this.bars.zoneProgress();
       }
@@ -541,7 +522,7 @@ export class DemandClient {
     const c = this.packs.selectedZone();
     if (c === this.selFirst) return;
     this.selFirst = c;
-    if (c && ((this.fetching.has(c) && !this.opened.has(c)) || (this.packs.fetchingBare.has(c) && !this.packs.bareOpen.has(c)))) for (const w of this.workers) w.postMessage({ kind: "first", id: c } satisfies ToDemand);
+    if (c && ((this.packs.fetching.has(c) && !this.packs.opened.has(c)) || (this.packs.fetchingBare.has(c) && !this.packs.bareOpen.has(c)))) for (const w of this.workers) w.postMessage({ kind: "first", id: c } satisfies ToDemand);
   }
   private selFirst: CityId | null = null;
 
@@ -562,7 +543,7 @@ export class DemandClient {
     for (const q of this.queries.pendingQueries.values()) q.done([]);
     this.queries.pendingQueries.clear();
     this.memCtrl.releaseRespawnWaits();
-    this.endJob();
+    this.bars.endJob();
     this.hold = null;
     this.cacheSolve = null;
     this.asides.endFocus();
@@ -670,9 +651,10 @@ export class DemandClient {
     this.levels.lodSoon();
     // T-840: the game's own load replaces what loaded before its network was known; a game loaded while
     // the last one's bar is up starts the bar over (T-884: not the pick's own wait, which goes on)
-    if (gameLoad && this.job) {
-      const same = this.job.wait === gameWait().seq;
-      this.job = { ...this.newJob(startup.peek() === "loading"), ...(same ? { best: this.job.best, anchor: this.job.anchor, since: this.job.since, shares: this.job.shares, viaCache: this.job.viaCache, cacheReadyAt: this.job.cacheReadyAt } : {}) };
+    const job = this.bars.job;
+    if (gameLoad && job) {
+      const same = job.wait === gameWait().seq;
+      this.bars.job = { ...this.newJob(startup.peek() === "loading"), ...(same ? { best: job.best, anchor: job.anchor, since: job.since, shares: job.shares, viaCache: job.viaCache, cacheReadyAt: job.cacheReadyAt } : {}) };
     }
     this.send(svc, performance.now());
     this.asides.focusSoon();

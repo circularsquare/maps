@@ -100,7 +100,7 @@ try {
       const c = window.twDemand?.client, map = window.tw?.map;
       const tms = Object.entries(map?.style?.tileManagers ?? {}).map(([id, m]) => [id, Object.keys(m._inViewTiles?._tiles ?? m._tiles ?? {}).length, (m._outOfViewCache ?? m._cache)?.order?.length ?? 0, m._maxTileCacheSize ?? (m._outOfViewCache ?? m._cache)?.max]).filter(([, a, b]) => a + b > 0);
       const canvases = [...document.querySelectorAll('canvas')].filter((x) => x.width * x.height > 40000).map((x) => [x.className || x.id, x.width, x.height]);
-      return { opened: c ? [...c.opened].length + '/' + (c.opened.size ? [...c.opened].slice(0, 12).join(',') : '') : null, wasmMB: c?.start.workers.map((w) => Math.round((w?.memBytes ?? 0) / 1048576)), tiles: tms, canvases, pixelRatio: map?.getPixelRatio?.(), dpr: devicePixelRatio, deviceMemory: navigator.deviceMemory };
+      return { opened: c ? [...c.packs.opened].length + '/' + (c.packs.opened.size ? [...c.packs.opened].slice(0, 12).join(',') : '') : null, wasmMB: c?.start.workers.map((w) => Math.round((w?.memBytes ?? 0) / 1048576)), tiles: tms, canvases, pixelRatio: map?.getPixelRatio?.(), dpr: devicePixelRatio, deviceMemory: navigator.deviceMemory };
     }).catch((e) => ({ evalError: String(e).slice(0, 200) }));
     const r = { where, heap, workers: page.workers().map((w) => w.url().replace(/^.*\/(.*?)(\?.*)?$/, '$1')), ...st, proc: await chromeMemory(chrome.profile) };
     stages.push(r);

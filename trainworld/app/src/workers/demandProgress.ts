@@ -56,10 +56,16 @@ export class DemandProgress {
   private progressTimer = 0;
   /** T-243: while a load runs the bar also moves with time, so progress is recomputed this often */
   private progressTick = 0;
+  /** the load the percentage describes */
+  job: LoadJob | null = null;
   /** the load's timer ends with it */
   stopTick() {
     clearInterval(this.progressTick);
     this.progressTick = 0;
+  }
+  endJob() {
+    this.job = null;
+    this.stopTick();
   }
 
   progressSoon() {
@@ -134,12 +140,12 @@ export class DemandProgress {
       return barPlace(p, f, bounded);
     };
     const sn = this.h.packs.solveNeed(this.h.latest());
-    for (const id of [...this.h.fetching, ...this.h.packs.fetchingBare, ...this.h.packs.fetchingUndecided]) {
+    for (const id of [...this.h.packs.fetching, ...this.h.packs.fetchingBare, ...this.h.packs.fetchingUndecided]) {
       if (isMarket(id) || shown.has(id) || next.has(id) || this.h.pub.unsettled?.has(id) || this.h.failed) continue;
       let f: number, bounded: number | null = null;
-      const ofJob = !!this.h.job?.cities.includes(id);
+      const ofJob = !!this.job?.cities.includes(id);
       if (ofJob) {
-        f = this.h.job!.best;
+        f = this.job!.best;
         steps.set(id, { step: load?.step ?? STAGE_TEXT.data, leftMs: load?.leftMs ?? null, at: now });
       } else {
         // (a zone a solve covers opens in every solving worker: their acks are its real progress)
@@ -147,7 +153,7 @@ export class DemandProgress {
         const covered = !!s && !s.rough && s.cities.includes(id);
         // T-4359: once open where the solves need it, it waits on the calculation, never on its packs (an edit's solve has no
         // `st`; its time left is its workers' units)
-        const calc = (toSolve && this.h.opened.has(id)) || (this.h.packs.isOpen(id) && !!st && covered);
+        const calc = (toSolve && this.h.packs.opened.has(id)) || (this.h.packs.isOpen(id) && !!st && covered);
         steps.set(id, !calc ? { step: STAGE_TEXT.data, leftMs: null, at: now } : covered && st ? solving : { step: STAGE_TEXT.demand, leftMs: covered ? units?.ms ?? null : null, at: now });
         let got = 0, total = 0, at = Infinity;
         for (const file of [`${id}.json`, `${id}.bin`]) {
@@ -214,7 +220,7 @@ export class DemandProgress {
     const preNet = gameLoadArmed() && !choosing.peek();
     if (known?.size === 0 && !preNet) {
       // T-318: nothing to load or solve (dead space); the load in hand, if any, finishes unseen
-      if (this.h.job) this.h.endJob();
+      if (this.job) this.endJob();
       loadProgress.value = null;
       return;
     }
@@ -223,8 +229,8 @@ export class DemandProgress {
     // T-325: a city the solves must cover is loaded when open in every worker; another, when open bare
     const sn = this.h.packs.solveNeed(this.h.latest());
     // (T-484: a pack waiting to be tried again counts as done: the load does not wait for it)
-    const loaded = (item: string) => this.h.packs.broken.has(item) || this.h.levels.releveling.has(item as CityId) || (isMarket(item) || sn === null || sn.has(item as CityId) ? this.h.opened.has(item) : this.h.packs.isOpen(item));
-    const marketsMissing = this.h.packs.marketWanted.map(marketItem).filter((item) => !this.h.opened.has(item));
+    const loaded = (item: string) => this.h.packs.broken.has(item) || this.h.levels.releveling.has(item as CityId) || (isMarket(item) || sn === null || sn.has(item as CityId) ? this.h.packs.opened.has(item) : this.h.packs.isOpen(item));
+    const marketsMissing = this.h.packs.marketWanted.map(marketItem).filter((item) => !this.h.packs.opened.has(item));
     // T-328: a zone the shown cached result covers has its figures; it loads unseen (T-347: not
     // while a game load's card is up, which counts everything to the fresh final)
     const cached = this.h.cache.cacheShown() && !this.h.hold ? this.h.cache.cachedCities : null;
@@ -233,16 +239,16 @@ export class DemandProgress {
     const missing = [...need].filter((id) => !loaded(id) && !cached?.has(id)).sort((a, b) => (a === viewed ? -1 : b === viewed ? 1 : 0));
     const atStartup = startup.peek() === "loading";
     const s = this.h.cur;
-    if (!this.h.job) {
+    if (!this.job) {
       // T-243: a loaded game whose cities are all open (a browser slot) still waits for its solve
       const heldSolve = !!this.h.hold && this.h.hold.version !== undefined && s?.version === this.h.hold.version && s.published < doneRound;
       if (!missing.length && !(atStartup && marketsMissing.length) && !heldSolve && !preNet) {
         if (!atStartup) loadProgress.value = null;
         return;
       }
-      this.h.job = { ...this.h.newJob(atStartup), version: heldSolve && !missing.length ? s!.version : undefined };
+      this.job = { ...this.h.newJob(atStartup), version: heldSolve && !missing.length ? s!.version : undefined };
     }
-    const job = this.h.job;
+    const job = this.job;
     // T-4362: a load holds what is wanted now. A zone the view has left (or a station no longer reaches) drops out of it, and
     // closes on its own timer as any other, instead of staying open until the load ends; with the reach unknown, nothing drops
     if (known) {
@@ -298,7 +304,7 @@ export class DemandProgress {
         if (first !== undefined) rememberSolve(Math.round(first), stops, finalMs, s.refinedAt !== undefined ? finalMs : undefined);
         if (s.refinedAt === undefined) this.timeRest = { version: s.version, stops, finalMs };
       }
-      this.h.endJob();
+      this.endJob();
       loadProgress.value = null;
       return;
     }

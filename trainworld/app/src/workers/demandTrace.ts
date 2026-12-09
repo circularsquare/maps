@@ -6,6 +6,7 @@
 import { demandHeld, demandScope, demandStep, demandUpdating, demandView, editHeld, editsSettling } from "../game/demand";
 import { setDemandSnapshot, snapshotWhy, trace } from "../game/freezeTrace";
 import { loadProgress, zoneLoads, zoneSteps } from "../game/loading";
+import type { DemandClient } from "./demandClient";
 import { netDigest, netDiff, type NetDigest } from "./netDigest";
 
 const epoch = (ms: number | undefined) => (ms === undefined ? undefined : Math.round(performance.timeOrigin + ms));
@@ -38,8 +39,8 @@ const tenths = (pct: number | null | undefined) => (pct === null || pct === unde
 
 /** T-4359: the load in hand (`job`): its cities, the solve it waits for against the newest, whether its packs are all in,
  * whether it is a game's load, its stage and bar */
-function loadOf(client: any) {
-  const j = client.job, p = loadProgress.peek();
+function loadOf(client: DemandClient) {
+  const j = client.bars.job, p = loadProgress.peek();
   if (!j) return null;
   return { cities: j.cities.slice(0, 8), n: j.cities.length, items: j.items.length, waitsFor: j.version ?? null, newest: client.cur?.version ?? null,
     packsIn: j.dataAt !== undefined, game: j.wait !== null, step: p?.step ?? null, pct: tenths(p ? p.fraction * 100 : null) };
@@ -54,7 +55,7 @@ function shownOf() {
     zones: [...zoneLoads.peek()].slice(0, 6).map(([id, f]) => `${id} ${tenths(f * 100)} ${steps.get(id)?.step ?? ""}`) };
 }
 
-export function startDemandTrace(client: any) {
+export function startDemandTrace(client: DemandClient) {
   const solves = new WeakMap<object, Set<string>>();
   const loads = new WeakMap<object, number>();
   let levels = new Map<string, number>();
@@ -64,8 +65,8 @@ export function startDemandTrace(client: any) {
     const now = performance.now();
     const w = client.waiting;
     if (w && w !== waiting) {
-      const need: Set<string> | null = client.solveNeed?.(w.svc) ?? null;
-      trace("dm-waiting", { t: epoch(w.arrivedAt), missing: need ? [...need].filter((id) => !client.opened.has(id)).slice(0, 12) : null });
+      const need: Set<string> | null = client.packs.solveNeed(w.svc);
+      trace("dm-waiting", { t: epoch(w.arrivedAt), missing: need ? [...need].filter((id) => !client.packs.opened.has(id)).slice(0, 12) : null });
     }
     waiting = w;
     for (const s of client.log as Solve[]) {
@@ -94,12 +95,12 @@ export function startDemandTrace(client: any) {
       }
     }
     if (marketMask.some(Boolean)) { const [asked, downloaded, open, closed] = marketMask; trace("dm-market-packs", { t: epoch(now), asked, downloaded, open, closed }); }
-    const lv = client.levelPosted as Map<string, number>;
+    const lv = client.levels.levelPosted;
     for (const [zone, level] of lv) if (levels.get(zone) !== level) trace("dm-level", { t: epoch(now), zone, level: level === 0 ? "fine" : "coarse", from: levels.has(zone) ? (levels.get(zone) === 0 ? "fine" : "coarse") : undefined });
     levels = new Map(lv);
     // T-4585: each demand cache read once settled (why it missed, or when it showed) and each write (or why none was made)
-    for (const c of [...(client.cacheLogs ?? []), client.cacheLog].filter(Boolean)) {
-      if (!c.miss && c.shownAt === undefined && !c.skip && !c.wrote) continue;
+    for (const c of [...client.cacheLogs, client.cacheLog]) {
+      if (!c || (!c.miss && c.shownAt === undefined && !c.skip && !c.wrote)) continue;
       const k = JSON.stringify([c.miss, c.missWhy, c.standIn, c.shownAt, c.skip, c.wrote?.at]);
       const seen = cacheSeen.get(c);
       if (seen === k) continue;
@@ -111,7 +112,7 @@ export function startDemandTrace(client: any) {
     const view = demandView.peek();
     const st = { calculating: demandUpdating.peek(), step: demandStep.peek().done + "/" + demandStep.peek().of, scope: demandScope.peek(),
       heldBehindFinal: !!editHeld.peek(), editsSettling: editsSettling.peek(), pausedHold: demandHeld.peek(), networkWaiting: !!w,
-      workersReady: client.ready + "/" + client.workers.length, solving: client.computeN, replacing: client.respawn.size,
+      workersReady: client.memCtrl.isReady.size + "/" + client.workers.length, solving: client.computeN, replacing: client.respawn.size,
       shownVersion: view?.version, shownFinal: !!view?.final, newest: client.cur?.version };
     const text = JSON.stringify(st);
     if (text !== state) { state = text; trace("dm-state", { t: epoch(now), ...st }); }
@@ -127,15 +128,16 @@ export function startDemandTrace(client: any) {
   // every network the clock sends, whether it changed anything demand reads (a train count does not: no pass follows),
   // and (T-4585) what sent it and what changed in it since the last network that changed (none after a game's load)
   let lastNet: NetDigest | null = null;
-  const submit = client.submitNetwork?.bind(client);
-  if (submit) client.submitNetwork = (snap: unknown) => {
+  const submit = client.submitNetwork.bind(client);
+  client.submitNetwork = (snap) => {
     const key = client.lastKey, at = epoch(performance.now()), why = snapshotWhy;
     const out = submit(snap);
     const changed = client.lastKey !== key;
     let diff: Record<string, unknown> | null = null;
-    if (changed) {
+    const net = client.latest();
+    if (changed && net) {
       try {
-        const d = netDigest(client.latest());
+        const d = netDigest(net);
         if (lastNet && why !== "load" && why !== "start") diff = netDiff(lastNet, d);
         lastNet = d;
       } catch { /* diagnostics must not affect play */ }
@@ -144,7 +146,7 @@ export function startDemandTrace(client: any) {
     return out;
   };
   setInterval(() => { try { sample(); } catch { /* diagnostics must not affect play */ } }, 250);
-  setDemandSnapshot(() => ({ at: epoch(performance.now()), state: JSON.parse(state || "null"), workers: client.memory?.(), solving: client.computeN,
-    zonesOpen: [...client.opened].filter((i: string) => !i.startsWith(MARKET)).length, marketPacksOpen: [...client.opened].filter((i: string) => i.startsWith(MARKET)).length,
-    levels: Object.fromEntries(client.levelPosted), recentPasses: (client.log as Solve[]).slice(-8).map(brief), load: loadOf(client), shown: shownOf() }));
+  setDemandSnapshot(() => ({ at: epoch(performance.now()), state: JSON.parse(state || "null"), workers: client.memory(), solving: client.computeN,
+    zonesOpen: [...client.packs.opened].filter((i) => !i.startsWith(MARKET)).length, marketPacksOpen: [...client.packs.opened].filter((i) => i.startsWith(MARKET)).length,
+    levels: Object.fromEntries(client.levels.levelPosted), recentPasses: (client.log as Solve[]).slice(-8).map(brief), load: loadOf(client), shown: shownOf() }));
 }
