@@ -749,8 +749,8 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   from body level 2 [T-3954], each path entry also names its track's slot in its bundle (a span of that track; the
   varint is slot + 1, plus 17 times the part of the track where a station off the track cuts it [T-4037]), and
   a line whose return run is routed keeps it (its stops and spans; body level 1 saves route it on load), and from
-  body level 3 each stop has its stored picks [T-3960]: 0 none stored (read as none), else 1
-  plus their count (one each way at most) and the stations a run its platform does not serve stops at. TWT6 (TWT5
+  body level 3 each stop has its stored picks [T-3960]: 1 plus their count. A save since T-5678 writes 1 (none), its
+  stand-ins being in the runs (`LRS1`); older saves' picks are read into the load table (0 also reads as none). TWT6 (TWT5
   byte for byte but for the magic, the Mercator frame) and older are the model from before the rework; its origin
   fields keep the game's home origin, unused by the frame, and its radii are ground metres. After the lines come optional trailing blocks (`sim/src/track/save.rs`): `LUI1` (custom
   badge symbols and the line-name counter, T-110/T-111), then, each only when there are any, `LNK1`

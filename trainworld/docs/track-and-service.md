@@ -1608,7 +1608,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   clicks, as any other stop's, except that a new one is put in with each side tried (`one_way_insert`, T-4678): the slot and side whose
   route, both runs, turns back fewest times, then costs least. So a stop on each leg of a split single goes in side by
   side, one run serving each, not at the line's start with the line running out and back over the same track. A stop at an end, or of a loop, is served as any stop while it is one. Shift-clicked
-  again, it is served both ways. Taken out, it loses the setting. Saved in `LOS1`. The case: legs that split and
+  again, it is served both ways. Taken out, it loses the setting. Saved in the runs (`LRS1`, a pinned stop); `LOS1` is read from older saves. The case: legs that split and
   join again with one leg two-way (a bypass joined to the far track, notes/T-3672.md), where a line listing both
   side platforms otherwise stops at the two-way one both ways and zigzags.
 - **Platform stops** (T-4749, Anita 2026-11-29: "one for each stoppable platform. each one should add a one-way stop";
@@ -1632,8 +1632,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   turn back more is served by the other. T-5140: in exact stops mode, `by_track` through stations on multi-track bundles keep unassigned tracks flexible with `2n` buttons (`platform_sides_for`, `exact_places_for_side`); clicking an unassigned opposite-direction button adjusts that track along its corridor (`corridor_trace`, flipping when unoccupied and another track carries the opposite way, else upgrading to two-way) atomically in the same undoable edit, and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.
 - **Platform picks** (T-4772, T-4910, stage 2b of notes/T-4758.md; `track/platgoal.rs`): at a station whose platforms name
   their tracks, a line keeps, per stop (or stand-in in `LineData::picks`, or exact return stop) and side its trains arrive
-  by where two or more platforms serve that way, the platform they stop at (`LineData::plats`, saved by dense node id in
-  `LPF2` after `LSS1`; legacy `LPF1` stays decoded for older saves). Its stored path wins: after every edit (`apply_runs`), a load and a
+  by where two or more platforms serve that way, the platform they stop at (`LineData::plats`, saved as the run stop's
+  platform in `LRS1`; `LPF2` and `LPF1` are read from older saves). Its stored path wins: after every edit (`apply_runs`), a load and a
   running-side switch (`settle_lines`) the picks are set again from where the path and the return run stop, so a pick follows its line, and one whose platform no longer serves that way goes. A pick steers
   only a fresh route (a stop edit, a reroute): each hop arrives on a track with a platform serving the way it comes
   in (`find_hop`'s aim; none serving that way, any track as before), at the pick where it can reach it within
