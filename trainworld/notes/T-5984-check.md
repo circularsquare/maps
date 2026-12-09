@@ -1,4 +1,4 @@
-1. VERDICT: simplest
+VERDICT: simplest
 2. edit time ok
 3. derived state: none
 4. visible: coarse zones stop tilting rail upward relative to fine, and fine-level low-sample cells (e.g. medical, small cells) also get full distance weighting so per-cell totals hold on average rather than exactly.
