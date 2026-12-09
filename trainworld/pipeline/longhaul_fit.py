@@ -14,8 +14,8 @@ weights summed over r5 cells), b_ij = 1 in one country, else b min(y_i/y_US, 1)^
 and 1 at 50, ont() 0 at 300 and 1 at 700. Fitted: Rt, G, D1, b, THo, eps_b; TH and eps_t on a grid.
 --form one is T-362's single-normaliser design, kept for comparison.
 
-Targets: NHTS 2017 all-mode non-commute trips by band (Northeast and US), residents' trips abroad
-(US by region from NTTO, Japan, the UK, India), the flights project's segment passengers between 48
+Targets: from survey_targets.json, NHTS 2017 trips by band (Northeast and US) and residents' trips abroad
+(US by region from NTTO, Japan, the UK, India); the flights project's segment passengers between 48
 metros over 1,000 km (x 0.6 for connections), NEC FUTURE 2012 pairs. FR24's raw rows are read offline and never written
 out; only model-against-target pair totals are. --write writes pipeline/longhaul.json; the full
 table goes to artifacts/trainworld/t376/fit_split.json."""
@@ -26,12 +26,12 @@ import numpy as np
 from scipy.optimize import least_squares
 
 sys.path.insert(0, str(Path(__file__).parent))
+import survey_targets as ST
 import world_field as W
 
 TW = Path(__file__).resolve().parents[1]
 OUT = TW.parent / "artifacts/trainworld/t376"
 PARAMS = Path(__file__).parent / "longhaul.json"
-NHTS = TW / "research/intercity/nhts_long.json"
 ROUTES = TW.parent / "flights/routes_fr24.json"
 R_GROUND, A_GROUND, ON0, ON1, D0, UREF, EPS = 0.107, 2.37, 25.0, 50.0, 25.0, 1e5, 0.7
 TH_GRID = [0.25, 0.5, 0.75]
@@ -42,15 +42,14 @@ TAIL_ON = (300.0, 700.0)
 NHTS_WEIGHT = 3.0  # the NHTS bands' weight against the flights pairs (a national survey against a judged 0.6)
 CONNECT = 0.6  # share of segment passengers flying only between the two metros (judgement)
 AIR_CLASS_WEIGHT = 3.0  # each flights distance class (1,000-2,500, 2,500-6,000, over 6,000 km) weighs ~3 bands
-# US residents' legs abroad a day a person, by region: NTTO 2019, ~99.7M outbound trips by 328M
-# residents (Mexico 39M, Canada 15M, Europe 18M, Asia and Oceania 8M, the rest 18M), two legs each
+# destination classes of the US outbound target; survey_targets' NTTO rows name them in `dest`
 REGIONS = ["home", "Canada, Mexico", "Europe", "Asia, Oceania", "elsewhere"]
-US_ABROAD = {1: 54.5e6, 2: 18.4e6, 3: 8.2e6, 4: 18.6e6}
-US_ABROAD = {c: v * 2 / 365 / 328e6 for c, v in US_ABROAD.items()}
-# residents' trips abroad a head a year, two legs each, a day: JNTO 2019 20.1M departures / 126M;
-# ONS Travel Trends 2019 93.1M visits abroad / 66.8M. An island with no near neighbours against one
-# beside Europe, so together they pin the border factor and the slope far out
-ABROAD = {"jp": 0.16 * 2 / 365, "gb": 1.39 * 2 / 365, "in": 0.02 * 2 / 365}  # India: 26.9M departures 2019
+# the model's departures are a weekday's, so survey_targets refuses its rows (all average-day) until
+# T-5960 moves the fit to the average day
+DAY = "weekday"
+# Japan (an island with no near neighbours) against the UK (beside Europe): together their trips abroad
+# pin the border factor and the slope far out
+ABROAD_FROM = ("JP", "GB", "IN")
 US_OVER_5000 = 0.0006  # legs a day over 5,000 km: roughly 0.1 overseas trips a head a year (judgement)
 TRIAL = {"R": R_GROUND, "k": 1e-4, "G": 1.0, "D1": 300.0, "TH": 0.5, "eps_t": 0.7, "b": 0.4}
 
@@ -86,6 +85,8 @@ NEC = [("New York", "Philadelphia", 57000, 0.0), ("New York", "Boston", 50000, 1
 
 # distance bands: NHTS's from 25 km, then one beyond 5,000; each split into fine log bins for the tail
 BANDS = np.array([25, 30, 40, 50, 60, 80, 100, 120, 150, 200, 250, 300, 400, 500, 700, 1000, 1500, 2500, 5000, 20040.0])
+# BANDS as survey_targets sees them: nothing departs under 25 km, and 20,040 km is the far side of the earth
+EDGES = [0.0, *BANDS[:-1].tolist(), None]
 FINE = np.unique(np.concatenate([np.exp(np.linspace(np.log(BANDS[b]), np.log(BANDS[b + 1]), 5 if b < 18 else 13))
                                  for b in range(len(BANDS) - 1)]))
 FINE_C = np.sqrt(FINE[:-1] * FINE[1:])
@@ -214,13 +215,26 @@ def precompute(F):
     return S
 
 
+def nhts(region, day=DAY):
+    """NHTS rates and sample counts for bands 50-60 ... 2500-5000 km; region None is the whole US."""
+    got = {r["band"][0]: r for r in ST.rows("US", "both", edges=EDGES, day=day, region=region)}
+    lows = BANDS[list(BANDS).index(50):-2]
+    return np.array([got[lo]["value"] for lo in lows]), np.array([got[lo]["n"] for lo in lows])
+
+
+def abroad(day=DAY):
+    """Residents' legs abroad a day: the US by destination class, and each of ABROAD_FROM in all."""
+    us = {REGIONS.index(r["dest"]): r["value"] for r in ST.rows("US", "international", edges=EDGES, day=day, by_dest=True)}
+    other = {}
+    for iso in ABROAD_FROM:
+        (r,) = ST.rows(iso, "international", edges=EDGES, day=day)
+        other[iso.lower()] = r["value"]
+    return us, other
+
+
 def targets():
-    nh = json.load(open(NHTS))
-    i50 = nh["edges_km"].index(50)
-    tg = {}
-    for reg in ("us", "ne"):
-        blk = nh["us" if reg == "us" else "northeast"]["noncommute"]
-        tg[reg] = (np.array(blk["rate"][i50:]), np.array(blk["n"][i50:]))  # bands 50-60 ... 2500-5000
+    tg = {"us": nhts(None), "ne": nhts("northeast")}
+    tg["us_abroad"], tg["abroad"] = abroad()
     fr = json.load(open(ROUTES, encoding="utf-8"))
     ap = {c: I for I, m in enumerate(METROS) for c in m[4].split()}
     nm = len(METROS)
@@ -302,14 +316,14 @@ class Model:
                     r.append(wblk * min(1.0, math.sqrt(n[b] / 100)) * math.log(mod[b] / tgt[b]))
                 rows.append(("nhts_" + reg, f"{lo:.0f}-{BANDS[self.i50 + b + 1]:.0f} km", mod[b], tgt[b]))
             if reg == "us":
-                for c, t in US_ABROAD.items():
+                for c, t in self.tg["us_abroad"].items():
                     m = (dep[:, :, c] + dep[:, :, c + len(REGIONS) - 1]).sum(1).mean()
                     r.append(1.0 * math.log(m / t))
                     rows.append(("us_abroad", REGIONS[c] + ", legs a day", m, t))
                 far = dep[:, NB - 1, :].sum(1).mean()
                 r.append(0.7 * math.log(far / US_OVER_5000))
                 rows.append(("us_abroad", "over 5,000 km, legs a day", far, US_OVER_5000))
-        for iso, t in ABROAD.items():  # other countries' residents abroad, all regions
+        for iso, t in self.tg["abroad"].items():  # other countries' residents abroad, all regions
             m = self.dep(self.S[iso], p, q)[0][:, :, 1:].sum((1, 2)).mean()
             r.append(1.0 * math.log(m / t))
             rows.append(("abroad", f"{iso.upper()} residents abroad, legs a day", m, t))

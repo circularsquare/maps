@@ -248,7 +248,8 @@ fn border_factor(rule: &Rule, a: &str, inc: f64, b: &str) -> f64 {
 /// T-276: the onset, where the market takes over from the local layer's outings (0 at
 /// `ONSET_KM`, 1 at twice it; everyday.rs tapers its outings by the complement).
 pub const ONSET_KM: f32 = 25.;
-/// T-276: the ground curve's power, fitted to NHTS 2017 (research/intercity/market_fit.py).
+/// T-276: the ground curve's power, fitted to NHTS 2017 (that fit script went in T-5976; its targets are
+/// pipeline/survey_targets.json).
 const DECAY_A: f64 = 2.37;
 /// Pairs with fewer trips a day each way are dropped, both directions together.
 const MIN_TRIPS: f64 = 0.01;

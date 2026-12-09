@@ -1,6 +1,6 @@
 """T-276: weekday trips per person by straight-line distance, non-commute and commute, 2017 NHTS.
 
-The regional market's trip rate, onset and distance curve are fitted to these (pipeline/market_fit.py).
+Evidence only: the fit targets live converted in pipeline/survey_targets.json, read by pipeline/longhaul_fit.py.
 
     python -I nhts_long.py <nhts csv dir> <out json>
 

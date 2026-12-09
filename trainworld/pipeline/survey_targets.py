@@ -1,0 +1,119 @@
+"""T-5976: the one reader of survey_targets.json, the survey figures every fit and check uses, stored once in
+the game's trip (one-way legs per resident, all ages, the average day of the year, straight-line km, one scope).
+
+    python pipeline/survey_targets.py compare <trip_bands.json> --country JP --scope domestic
+
+`rows()` refuses a row that doesn't count what its caller counts, naming the row and the field, so no
+caller converts a survey figure where it uses it. `compare` reads `trip_bands --json` output; it exits 1
+when the game is under a floor."""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+FILE = Path(__file__).with_name("survey_targets.json")
+SCOPES = ("domestic", "international", "both")
+
+
+class Mismatch(ValueError):
+    """A caller asked for survey rows that count something other than its own figure."""
+
+
+def load(path=FILE):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def label(r):
+    lo, hi = r["band"]
+    return f'{r["id"]} ({r["source"]}, {lo:g}{"+" if hi is None else f"-{hi:g}"} km)'
+
+
+def rows(country, scope, *, edges, modes="all", day="average", region=None, by_dest=False, data=None):
+    """The rows for one country (and region; None is the whole country) in the caller's scope.
+
+    `edges` are the caller's band edges, None last for an open top band; a row's band must be a run of
+    whole caller bands. A row whose modes differ from the caller's may only be a floor, and only of a
+    caller counting all of its modes. A row of one destination (`dest`) needs a caller split by
+    destination (`by_dest`)."""
+    if day != "average":
+        raise Mismatch(f"day: every survey row is the average day of the year, the caller counts {day}")
+    if scope not in SCOPES:
+        raise ValueError(f"scope {scope!r} is not one of {SCOPES}")
+    data = data or load()
+    mine = [r for r in data["targets"] if r["country"] == country and r.get("region") == region]
+    out = [r for r in mine if r["scope"] == scope]
+    where = country + (f" region {region}" if region else "")
+    if not out:
+        held = "; ".join(f'{label(r)} is {r["scope"]}' for r in mine)
+        raise Mismatch(f"scope: no {where} rows in scope {scope}" + (f" ({held})" if held else ""))
+    for r in out:
+        lo, hi = r["band"]
+        if lo not in edges or hi not in edges:
+            raise Mismatch(f"band: {label(r)} is not a run of the caller's bands, edges {edges}")
+        if r["modes"] != modes and not (r["bound"] == "floor" and within_modes(r["modes"], modes)):
+            raise Mismatch(f'modes: {label(r)} counts {r["modes"]}, the caller {modes}; only a floor of fewer modes may differ')
+        if "dest" in r and not by_dest:
+            raise Mismatch(f'dest: {label(r)} counts trips to {r["dest"]} only, the caller all destinations')
+    return out
+
+
+def within_modes(row, caller):
+    """Whether every mode a row counts is one the caller counts too."""
+    return caller == "all" or (row != "all" and set(row) <= set(caller))
+
+
+def edges_of(names):
+    """trip_bands' band names ("0-2" ... "300+") as edges, None for the open top."""
+    out = [float(names[0].split("-")[0])]
+    for n in names:
+        lo, _, hi = n.rstrip("+").partition("-")
+        if float(lo) != out[-1]:
+            raise ValueError(f"band {n} does not start where the one before it ends")
+        out.append(float(hi) if hi else None)
+    return out
+
+
+def counts(doc, country):
+    """The one count in a trip_bands file: its combined block, or its only pack."""
+    others = sorted({p["country"] for p in doc["packs"]} - {country})
+    if others:
+        raise Mismatch(f"country: the trip_bands file holds packs of {others}, the compare is {country}")
+    return doc["combined"] if len(doc["packs"]) > 1 else doc["packs"][0]
+
+
+def compare(doc, country, scope, data=None, out=print):
+    """Game against survey per row; True when every floor holds. Elsewhere (trips to unzoned cells) has
+    no band and no destination country, so each row prints it as its own unknown line."""
+    edges = edges_of(doc["bands"])
+    pk = counts(doc, country)
+    game = pk[scope]["per_resident"]["total"]
+    elsewhere = pk["both"]["totals_per_resident"]["elsewhere"]
+    ok = True
+    for r in rows(country, scope, edges=edges, day=doc["day"], data=data):
+        lo, hi = r["band"]
+        g = sum(game[edges.index(lo):edges.index(hi)])
+        v = r["value"]
+        verdict = ""
+        if r["bound"] == "floor":
+            verdict = "floor pass" if g >= v else "floor FAIL"
+            ok = ok and g >= v
+        out(f"{label(r):<44} game {g:.5f}  survey {v:.5f}  ratio {g / v:.2f}  {verdict}".rstrip())
+        share = f"{elsewhere / g:.1%} of the game figure" if g > 0 else "the game figure is 0"
+        out(f"{'':<44} unknown {elsewhere:.5f} elsewhere, {share}")
+    return ok
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("compare", help="game (trip_bands --json) against the survey rows")
+    c.add_argument("trip_bands_json")
+    c.add_argument("--country", required=True)
+    c.add_argument("--scope", required=True, choices=SCOPES)
+    a = ap.parse_args(argv)
+    doc = json.loads(Path(a.trip_bands_json).read_text(encoding="utf-8"))
+    return 0 if compare(doc, a.country, a.scope) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

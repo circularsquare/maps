@@ -346,7 +346,9 @@ big-data study 2017, China NBS 2024 communiqué, Russia RZD and Rosaviatsia, Tur
 Poland GUS overnight trips, Italy Isfort Audimob, for national 100-300 and 300 km+ rates; city pairs from CNMC
 (Spain), DB, PKP Intercity, FS, RFF/Setec, RZD, Cascetta & Coppola (Rome - Naples), Munich Airport. G UBA Texte
 51/2022 and the EsadeEcPol Spanish long-trip report (both refuse automated download); ? MiD 2017 has no published
-split over 100 km (microdata by application).
+split over 100 km (microdata by application). The figures a fit or check uses (Japan's FY2015 person-trip bands to 20
+km, from the H27 edition rather than COVID-era 2021, and FY2015 inter-regional floors, EMP 2019 over 500 km, trips abroad from JNTO, ONS, NTTO and India) sit once, converted to the
+game's trip with a card each, in `pipeline/survey_targets.json` (T-5976).
 
 ## Destinations
 
