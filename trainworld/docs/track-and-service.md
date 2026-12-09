@@ -2797,7 +2797,7 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   service span lets them (T-842b, docs/demand-kernel.md step 4): the shape at each moment is
   multiplied by the share of riders whose tolerance (30 minutes to 6 hours, log-uniform) covers the
   wait for the stop's next departure in a steady day, and scaled so the period's total is the same.
-  So nobody arrives hours before a peak-only line's next train or overnight before the first; a
+  So the only riders who come hours before a peak-only line's next train, or overnight before the first, are those who would wait that long; a
   stop with a train every half hour or better arrives by the plain shape exactly, and a period with no
   train due within 6 hours at all keeps the plain shape (demand sends it almost nobody).
 - **Each train, in the order it leaves each stop**: the line's share alighting there gets off
@@ -2867,7 +2867,9 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   the hour's riders left behind and longest wait, and the stretches at capacity (below). The
   renderer reads the train's load for the stretch it is drawn on (past the rated load a second
   band, packed to crush with a red edge, T-207, T-218, T-2186), and a platform's crowd at any moment is what the last train to stop
-  there left plus, once it has left, who has arrived since. While a train stands at a stop its
+  there left plus, once it has left, who has arrived since. The steady rate counts only inside the hour: after a
+  train that left before the hour (the first after a night or a peak-only line's gap), the hour also sends the riders
+  the account has waiting when it starts, and the crowd grows from those (T-5903, `hour::waiting_at_start`). While a train stands at a stop its
   riders move aboard evenly over the stand (T-1785): the platform falls linearly from the crowd it
   found to the one it leaves, and the train's load goes linearly from the stretch it came in on to
   the one it leaves on (held at the incoming until it stops). At its last stop everyone gets off as
@@ -2891,8 +2893,8 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   scaled to the arrivals the account has there minus the steady ones, which keeps their timing; a stretch between two
   departures with no pulse keeps the steady share alone. The
   account's loads, departures and riders left behind do not read the pulses, so they and
-  demand's crowding feedback stay one rule. The fares' timing within the hour (T-284) counts
-  the pulses with the steady arrivals.
+  demand's crowding feedback stay one rule. The fares' timing within the hour (T-284) reads
+  the same boarded count as the map (`boardedBy` in game/boarding.ts), pulses and steady arrivals together.
 - **Crowded stretches** (T-2236; `RunAccount::hour_loads`, `Boarding::stretch_hours`, `period_peaks`): per
   stretch between two stops, direction and hour of the day, the mean riders aboard the trains leaving its
   first stop in that hour; as a share of the line's rated load (`LineSvc::rated`, 160 a car; a bus's or
