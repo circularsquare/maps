@@ -409,13 +409,11 @@ def worker_env(run_dir, tree, game, base=None, task=None):
     The write guard (twpaths.writable) lets the worker's Python change only its tree, scratch folder and a few shared files.
     The venv's Scripts come first on PATH, so a bare `python` is the venv's guarded one (worker_allowlist.BARE_PY)."""
     env = dict(os.environ if base is None else base, TW_WORKER_RUN=Path(run_dir).name, **{twpaths.WORKER_TREE: str(tree)})
-    path = [env.pop(k) for k in [k for k in env if k.upper() == "PATH"]]   # one entry: a base may spell it Path
-    env["PATH"] = os.pathsep.join([worker_allowlist.venv_scripts(), *filter(None, path)])
     if task:
         env["TW_WORKER_TASK"] = task
     if game:
         env["TW_PLAY_COUNT_FILE"] = str(Path(run_dir) / PLAY_COUNT)   # play.mjs caps a worker's calls (soft 3, hard 10)
-    return env
+    return twpaths.dedupe_path(env, worker_allowlist.venv_scripts())
 
 
 # T-5577: no worker ends without notes and a report. At WRAPUP_BEFORE_MIN before its timeout (the only end besides a stop,

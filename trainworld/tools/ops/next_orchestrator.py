@@ -22,6 +22,7 @@ for _p in (str(MAPS), str(TOOLS)):
         sys.path.insert(0, _p)
 import claude2  # noqa: E402
 import claude_audit  # noqa: E402
+import twpaths  # noqa: E402
 
 
 def own_account():
@@ -73,7 +74,7 @@ def main():
     if not a.dry_run:
         # wt hands its caller's environment to the new tab; launched from inside a Claude session that carries
         # CLAUDECODE and friends, the new session counts itself a child and never registers as a messageable peer.
-        env = claude_audit.clean_env(a.account)
+        env = twpaths.dedupe_path(claude_audit.clean_env(a.account))
         env["CLAUDE_CODE_FORCE_SESSION_PERSISTENCE"] = "1"  # Anita 2026-11-16: keep transcripts
         if not a.no_code_mode:  # the filter above drops it with the rest; it is read at startup, terminal tabs only
             env["CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"] = "1"

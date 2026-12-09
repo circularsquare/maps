@@ -130,6 +130,17 @@ def is_main(path):
     return os.path.normcase(os.path.abspath(path)) == os.path.normcase(str(_real_maps() / "trainworld"))
 
 
+def dedupe_path(env, *prepend):
+    """Deduplicate PATH in env (case- and slash-insensitive, first copy kept) so nested shells stay under cmd's limit."""
+    seen = {}
+    for raw in filter(None, (*prepend, *(env.pop(k) for k in list(env) if k.upper() == "PATH"))):
+        for e in raw.split(os.pathsep):
+            if e:
+                seen.setdefault(e.replace("\\", "/").rstrip("/").lower(), e)
+    env["PATH"] = os.pathsep.join(seen.values())
+    return env
+
+
 def ledgers():
     """The shared core records: the ledger and its waiting list (cores.py), and the pinned cores (win_pin.py)."""
     m = maps()
