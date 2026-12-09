@@ -17,6 +17,7 @@ import collections
 
 import numpy as np
 import shapely
+from geom import overlay, unite
 from shapely import STRtree
 from shapely.geometry import LineString
 
@@ -61,7 +62,7 @@ def line_km(a, c, geod, fwd, dead, tree):
     line = LineString(np.column_stack([x, y]))
     out = {}
     for k in tree.query(line, predicate="intersects"):
-        f = line.intersection(dead[k]).length / line.length * km
+        f = overlay(line, "intersection", dead[k]).length / line.length * km
         if f > 0.5:
             out[int(k)] = f
     return km, out
@@ -153,7 +154,7 @@ def corridor_strip(routes, km, fwd):
         xy = np.array(pts)
         x, y = fwd.transform(xy[:, 0], xy[:, 1])
         lines.append(LineString(np.column_stack([x, y])))
-    return shapely.union_all([ln.buffer(km * 1000.0) for ln in lines])
+    return unite([ln.buffer(km * 1000.0) for ln in lines])
 
 
 def corridor_split(units, split_ids, strip, min_km2=5.0):
@@ -164,8 +165,8 @@ def corridor_split(units, split_ids, strip, min_km2=5.0):
         if uid not in split_ids:
             out.append((uid, name, g))
             continue
-        inside = g.intersection(strip)
-        rest = g.difference(strip)
+        inside = overlay(g, "intersection", strip)
+        rest = overlay(g, "difference", strip)
         if inside.area < min_km2 * 1e6:
             out.append((uid, name, g))
         elif rest.area < min_km2 * 1e6:
@@ -173,7 +174,7 @@ def corridor_split(units, split_ids, strip, min_km2=5.0):
             corridor.add(uid)
         else:
             parts = [p for p in shapely.get_parts(inside) if p.geom_type in ("Polygon", "MultiPolygon")]
-            out.append((f"{uid}~r", name, shapely.union_all(parts)))
+            out.append((f"{uid}~r", name, unite(parts)))
             out.append((uid, name, rest))
             corridor.add(f"{uid}~r")
     return out, corridor

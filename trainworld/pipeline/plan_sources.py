@@ -24,10 +24,11 @@ import pyogrio  # noqa: E402
 import requests  # noqa: E402
 import shapely  # noqa: E402
 from pyproj import Transformer  # noqa: E402
-from shapely import STRtree, contains_xy, make_valid, union_all  # noqa: E402
+from shapely import STRtree, contains_xy  # noqa: E402
 from shapely.geometry import shape  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # its siblings under -I too, as the rebuild queue runs it
+from geom import clip, overlay, polygonal, unite  # noqa: E402
 from country_rules import (  # noqa: E402
     ABSORB,
     ARCHETYPE,
@@ -148,16 +149,6 @@ def to_ll(g):
     if out.geom_type in ("Polygon", "MultiPolygon") and not out.is_valid:
         return polygonal(out)
     return out
-
-
-def polygonal(g):
-    """g's polygons as one valid shape. An invalid g is made valid one part at a time and the parts unioned:
-    make_valid of the whole leaves out the land where two parts overlap (T-5606, T-5609)."""
-    if g.geom_type in ("Polygon", "MultiPolygon") and g.is_valid:
-        return g
-    parts = [p for x in shapely.get_parts(shapely.get_parts(g)) for p in shapely.get_parts(shapely.get_parts(make_valid(x)))
-             if p.geom_type == "Polygon" and not p.is_empty]
-    return union_all(parts) if parts else shapely.Polygon()
 
 
 def ascii_name(s):
@@ -384,7 +375,7 @@ def plan_factors(pop, iso2, land=None):
         f"factors {np.percentile(f, 10):.2f}-{np.percentile(f, 90):.2f} (10-90%), {int((f < 0.5).sum())} under 0.5, "
         f"{int((f > 2).sum())} over 2")
     if land is not None:
-        geoms = [polygonal(g.intersection(land)) if not land.contains(g) else g for g in geoms]
+        geoms = [polygonal(overlay(g, "intersection", land)) if not land.contains(g) else g for g in geoms]
         for g in geoms:
             shapely.prepare(g)
     return list(zip(geoms, f.tolist()))
@@ -414,9 +405,9 @@ def ne_replace(rows, proj=None):
         if not path.exists():
             raise SystemExit(f"{path} missing (NE_REPLACE {c}): notes/T-4364/scripts/macau_outline.py --write makes it")
         gj = json.loads(path.read_text(encoding="utf-8"))
-        g = polygonal(union_all([shapely.make_valid(shape(f["geometry"])) for f in gj["features"] if f["geometry"]]))
+        g = polygonal(unite([shapely.make_valid(shape(f["geometry"])) for f in gj["features"] if f["geometry"]]))
         new[c] = polygonal(proj(g)) if proj else g
-    cut = union_all(list(new.values()))
+    cut = unite(list(new.values()))
     out, done = [], set()
     for c, g in rows:
         if c in new:
@@ -424,7 +415,7 @@ def ne_replace(rows, proj=None):
                 out.append((c, new[c]))
                 done.add(c)
         elif g.intersects(cut):
-            out.append((c, polygonal(shapely.make_valid(g).difference(cut))))
+            out.append((c, polygonal(overlay(shapely.make_valid(g), "difference", cut))))
         else:
             out.append((c, g))
     return out + [(c, g) for c, g in new.items() if c not in done]
@@ -436,8 +427,8 @@ def territory_whole(iso, cs=None):
     cs = countries() if cs is None else cs
     if iso in NE_PART:
         box = to_moll(shapely.box(*NE_PART[iso]).segmentize(0.1))
-        return polygonal(union_all([g for i, g in cs if i == NE_INSIDE[iso][0]]).intersection(box))
-    return union_all([g for i, g in cs if i == iso])
+        return polygonal(overlay(unite([g for i, g in cs if i == NE_INSIDE[iso][0]]), "intersection", box))
+    return unite([g for i, g in cs if i == iso])
 
 
 def territory_units(iso, whole=None):
@@ -474,18 +465,18 @@ def de_facto(iso, g):
         c, h = ne[i]
         if c in sides:
             box = sides[c]
-            other.append(h if box is None else h.intersection(to_moll(shapely.box(*box).segmentize(0.1))))
+            other.append(h if box is None else overlay(h, "intersection", to_moll(shapely.box(*box).segmentize(0.1))))
     if not other:
         return g
-    cut = union_all(other)
-    lost = g.intersection(cut).area
+    cut = unite(other)
+    lost = overlay(g, "intersection", cut).area
     if lost <= 0:
         return g
     if lost > 0.5 * g.area:
-        own = sum(g.intersection(ne[i][1]).area for i in tree.query(g, predicate="intersects") if ne[i][0] == iso)
+        own = sum(overlay(g, "intersection", ne[i][1]).area for i in tree.query(g, predicate="intersects") if ne[i][0] == iso)
         if own < lost and own < 0.1 * g.area:
             return None
-    return polygonal(g.difference(cut))
+    return polygonal(overlay(g, "difference", cut))
 
 
 _LEFT = {}
@@ -498,11 +489,11 @@ def left_out(iso, g):
     if iso not in _LEFT:
         path, share = LEFT_OUT[iso]
         gj = json.loads(path.read_text(encoding="utf-8"))
-        held = union_all([shapely.make_valid(to_moll(shape(f["geometry"]))) for f in gj["features"] if f["geometry"]])
+        held = unite([shapely.make_valid(to_moll(shape(f["geometry"]))) for f in gj["features"] if f["geometry"]])
         shapely.prepare(held)
         _LEFT[iso] = (held, share)
     held, share = _LEFT[iso]
-    return bool(g.intersects(held)) and g.intersection(held).area > share * g.area
+    return bool(g.intersects(held)) and overlay(g, "intersection", held).area > share * g.area
 
 
 def taken_by_other(iso):
@@ -555,7 +546,7 @@ def packs():
     for f in sorted(PACKS.glob("*.boundary.geojson")):
         pid = f.name.split(".")[0]
         gj = json.loads(f.read_text(encoding="utf-8"))
-        g = polygonal(union_all([polygonal(shape(ft["geometry"])) for ft in gj["features"]]))
+        g = polygonal(unite([polygonal(shape(ft["geometry"])) for ft in gj["features"]]))
         out[pid] = {"id": pid, "name": names.get(pid, pid), "geom": polygonal(to_moll(g)), "ll": g}
     return out
 
@@ -634,7 +625,7 @@ def absorb(iso, units):
             mine = cells[owner == j]
             if not len(mine):
                 continue
-            piece = polygonal(shapely.coverage_union_all(mine).intersection(z).intersection(units[j][2].buffer(km * 1e3)))
+            piece = polygonal(overlay(overlay(unite(mine, coverage=True), "intersection", z), "intersection", units[j][2].buffer(km * 1e3)))
             if not piece.is_empty:
                 add[j].append(piece)
                 got += piece.area
@@ -642,7 +633,7 @@ def absorb(iso, units):
     out = []
     for k in keep:
         uid, nm, g = units[k]
-        out.append((uid, nm, polygonal(union_all([g] + [p.buffer(1) for p in add[k]])) if add[k] else g))
+        out.append((uid, nm, polygonal(unite([g] + [p.buffer(1) for p in add[k]])) if add[k] else g))
     log(f"  {iso}: {len(gone)} '{name}' units split among {len(add)} others; {left / 1e6:,.0f} km2 beyond {km:.0f} km in no unit (T-2965)")
     return out
 
@@ -659,7 +650,7 @@ def far_parts(g, pop=None):
             groups.append([p])
         else:
             groups[k].append(p)
-    out = [polygonal(union_all(gr)) for gr in groups]
+    out = [polygonal(unite(gr)) for gr in groups]
     if pop is not None and len(out) > 1:
         out.sort(key=lambda c: -float(pop.inside(c)[2].sum()))
     return out
@@ -740,9 +731,9 @@ def state_lost(st, iso, have, pop=None):
         if uid in ids:
             continue
         near = tree.query(g, predicate="intersects") if tree is not None else []
-        if len(near) and g.difference(union_all([have[i][2] for i in near])).area < 0.5 * g.area:
+        if len(near) and overlay(g, "difference", unite([have[i][2] for i in near])).area < 0.5 * g.area:
             continue
-        on = [(ne[i][0], g.intersection(ne[i][1]).area) for i in netree.query(g, predicate="intersects")]
+        on = [(ne[i][0], overlay(g, "intersection", ne[i][1]).area) for i in netree.query(g, predicate="intersects")]
         own = sum(a for c, a in on if c == iso)
         if sum(a for c, a in on if c != iso) > 0.5 * g.area and own < 0.1 * g.area:
             continue
@@ -815,7 +806,7 @@ def fill_gaps(iso, units):
     own = [h for c, h in ne if c == iso]
     if not own or not units:
         return units
-    gaps = polygonal(union_all(own).difference(union_all([g for _, _, g in units])))
+    gaps = polygonal(overlay(unite(own), "difference", unite([g for _, _, g in units])))
     pieces = [p for p in shapely.get_parts(gaps) if p.area >= GAP_MIN_KM2 * 1e6]
     if not pieces:
         return units
@@ -829,8 +820,8 @@ def fill_gaps(iso, units):
         # may return an invalid shape, which intersection could refuse: then the whole buffer.
         if k not in halo:
             halo[k] = units[k][2].buffer(100)
-        c = shapely.clip_by_rect(halo[k], *(np.array(p.bounds) + [-1e3, -1e3, 1e3, 1e3]))
-        return p.boundary.intersection(c if c.is_valid else halo[k]).length
+        c = clip(halo[k], *(np.array(p.bounds) + [-1e3, -1e3, 1e3, 1e3]))
+        return overlay(p.boundary, "intersection", c if c.is_valid else halo[k]).length
 
     for p in pieces:
         near = tree.query(p, predicate="dwithin", distance=100.0)
@@ -845,7 +836,7 @@ def fill_gaps(iso, units):
     out = list(units)
     for k, ps in add.items():
         uid, name, g = out[k]
-        out[k] = (uid, name, polygonal(union_all([g] + [p.buffer(1) for p in ps])))
+        out[k] = (uid, name, polygonal(unite([g] + [p.buffer(1) for p in ps])))
     return out
 
 
@@ -968,7 +959,7 @@ def country_units(iso, meta, nuts, pop, need, whole=None):
                 if u[0] in ids:
                     continue
                 near = tree.query(u[2], predicate="intersects")
-                if not len(near) or u[2].difference(union_all([out[i][2] for i in near])).area >= 0.5 * u[2].area:
+                if not len(near) or overlay(u[2], "difference", unite([out[i][2] for i in near])).area >= 0.5 * u[2].area:
                     out.append(u)
                     at.append(chosen)
             return out, at
@@ -1002,7 +993,7 @@ def country_units(iso, meta, nuts, pop, need, whole=None):
                 for k, (uid, nm, g) in enumerate(raw):
                     over = [raw[j][2] for j in tree.query(g, predicate="intersects") if own[j] > own[k]]
                     if over:
-                        raw[k] = (uid, nm, polygonal(g.difference(union_all(over))))
+                        raw[k] = (uid, nm, polygonal(overlay(g, "difference", unite(over))))
                 own = [a for a, u in zip(own, raw) if not u[2].is_empty]
                 raw = [u for u in raw if not u[2].is_empty]
                 mine = [k for k, u in enumerate(raw) if u[0] not in given]
@@ -1070,8 +1061,8 @@ def load_nuts(europe):
                 parts = sorted(shapely.get_parts(geo[a]), key=lambda p: -p.area)
                 far = [p for p in parts[1:] if p.distance(parts[0]) > NUTS_STRAY_KM * 1e3]
                 if far:
-                    geo[a] = polygonal(union_all([p for p in parts if not any(p is q for q in far)]))
-                    geo[b] = polygonal(union_all([geo[b]] + far))
+                    geo[a] = polygonal(unite([p for p in parts if not any(p is q for q in far)]))
+                    geo[b] = polygonal(unite([geo[b]] + far))
         out[iso] = [(uid, name, geo[uid]) for uid, name, _ in us]
     return dict(out)
 
@@ -1114,11 +1105,11 @@ def land_pieces(nodes, others, reach_m=None):
             from shapely.ops import nearest_points
             line = shapely.LineString(nearest_points(geoms[a], geoms[b]))
             # lengths of the line's union with the land, so units that overlap (a city drawn inside its district) count once
-            over = shapely.union_all([line.intersection(others.geoms[int(k)]) for k in others.tree.query(line, predicate="intersects")
+            over = unite([overlay(line, "intersection", others.geoms[int(k)]) for k in others.tree.query(line, predicate="intersects")
                                       if others.keys[int(k)] not in mine] or [shapely.LineString()]).length
             # the share is of the line's stretch off the nodes' own land: a line to a far node of the same piece runs
             # mostly over that piece, which hid a unit ringed by another row's land (T-5059: Tigaon, Shamirpet)
-            own = shapely.union_all([line.intersection(geoms[int(k)]) for k in own_tree.query(line, predicate="intersects")]).length
+            own = unite([overlay(line, "intersection", geoms[int(k)]) for k in own_tree.query(line, predicate="intersects")]).length
             if over > 0 and over >= LAND_CROSS * max(d - own, 0.0):
                 continue
         root[find(a)] = find(b)
@@ -1138,7 +1129,7 @@ def bridge_metro(key, mine, free, others):
         pcs = land_pieces(nodes, others)
         if len(pcs) < 2:
             return add, []
-        sets = [shapely.union_all([nodes[i] for i in pc]) for pc in pcs]
+        sets = [unite([nodes[i] for i in pc]) for pc in pcs]
         cand = []
         for u in free:
             sh = u.share.get(key, 0.0)
@@ -1227,18 +1218,18 @@ def extracts(outline, ex, kids, tol=0.005):
     ref = outline.area
 
     def covers(ids, part):
-        return part.difference(union_all([ex[c]["geom"] for c in ids])).area <= tol * ref
+        return overlay(part, "difference", unite([ex[c]["geom"] for c in ids])).area <= tol * ref
 
     def grouping(c):
         if c not in _GROUPS:
             g = ex[c]["geom"]
             _GROUPS[c] = any(d != c and g.contains(ex[d]["geom"].representative_point())
-                             and ex[d]["geom"].difference(g).area <= 0.01 * ex[d]["geom"].area
+                             and overlay(ex[d]["geom"], "difference", g).area <= 0.01 * ex[d]["geom"].area
                              for d in kids.get(ex[c]["parent"], []))
         return _GROUPS[c]
 
     def greedy(pool, part):  # largest share of the part first
-        pool = sorted(pool, key=lambda c: -ex[c]["geom"].intersection(part).area)
+        pool = sorted(pool, key=lambda c: -overlay(ex[c]["geom"], "intersection", part).area)
         use = []
         for c in pool:
             use.append(c)
@@ -1246,12 +1237,12 @@ def extracts(outline, ex, kids, tol=0.005):
                 break
         out = []
         for c in use:
-            out += rec(c, part.intersection(ex[c]["geom"]))
+            out += rec(c, overlay(part, "intersection", ex[c]["geom"]))
         return out
 
     def rec(node, part):
         cs = [c for c in kids.get(node, []) if ex[c]["geom"].intersects(part)
-              and ex[c]["geom"].intersection(part).area > 1e-3 * ref]
+              and overlay(ex[c]["geom"], "intersection", part).area > 1e-3 * ref]
         whole = [rec(c, part) for c in cs if covers([c], part)]
         # siblings that group no other sibling (T-1015: US states, beside the us-midwest group)
         leaves = [c for c in cs if not ex[c]["multi"] and not grouping(c)]
@@ -1264,7 +1255,7 @@ def extracts(outline, ex, kids, tol=0.005):
                 return greedy(pool, part)
         return [node] if node is not None else cs
     got = sorted(set(rec(None, outline)) - {None})
-    keep = [a for a in got if not any(b != a and ex[a]["geom"].difference(ex[b]["geom"]).area <= 0.01 * ex[a]["geom"].area
+    keep = [a for a in got if not any(b != a and overlay(ex[a]["geom"], "difference", ex[b]["geom"]).area <= 0.01 * ex[a]["geom"].area
                                       for b in got)]
     # one smaller extract elsewhere in the tree covering it all (T-1015: Puerto Rico lies in
     # central-america's polygon, not north-america's, but has an extract of its own there)

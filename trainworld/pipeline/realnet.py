@@ -305,8 +305,8 @@ def boundary(pack="nyc"):
     g = json.load(open(os.path.join(PACKS, pack + ".boundary.geojson")))
     geoms = [shape(f["geometry"]) for f in g["features"]] if "features" in g else [shape(g)]
     geoms = [x if x.is_valid else x.buffer(0) for x in geoms]  # London's has a self-touching ring
-    from shapely import union_all
-    return union_all(geoms).buffer(0.01)  # ~1 km in degrees
+    from geom import unite
+    return unite(geoms).buffer(0.01)  # ~1 km in degrees
 
 
 def read(folder, name, **kw):
@@ -745,11 +745,11 @@ def cmd_net(city=None):
     merge_m = cfg.get("merge_m", MERGE_M)
     from shapely import prepared
     from shapely.geometry import Point
+    from geom import unite
     # `boundary`: False keeps every station; a list of packs keeps those within `boundary_km` of any
     bb = cfg.get("boundary", True)
     if isinstance(bb, list):
-        from shapely import union_all
-        bnd = prepared.prep(union_all([boundary(p).buffer(cfg.get("boundary_km", 0) / 111.0) for p in bb]))
+        bnd = prepared.prep(unite([boundary(p).buffer(cfg.get("boundary_km", 0) / 111.0) for p in bb]))
     else:
         bnd = prepared.prep(boundary(cfg["pack"])) if bb else None
 
@@ -1159,6 +1159,7 @@ def assign_levels(lines):
     (each line has its own track here; a same-level crossing would be a flat crossing). Returns
     the levels, the crossing line pairs and the crossing points left on one level."""
     from shapely import STRtree
+    from geom import overlay
     geoms = line_geoms(lines)
     tree = STRtree(geoms)
     cross = defaultdict(int)
@@ -1167,7 +1168,7 @@ def assign_levels(lines):
             j = int(j)
             if j <= i:
                 continue
-            x = g.intersection(geoms[j])
+            x = overlay(g, "intersection", geoms[j])
             n = len(getattr(x, "geoms", [x])) if not x.is_empty else 0
             if n:
                 cross[(i, j)] = n
@@ -1289,6 +1290,7 @@ def spread(lines):
     Only routed hops and the stations beside them move."""
     from shapely import STRtree
     from shapely.geometry import LineString
+    from geom import overlay
     geoms = line_geoms([{"nodes": l["nodes"], "hops": [h if h is not None else [] for h in l["hops"]]} for l in lines])
     near = [g.buffer(SLOT_NEAR) for g in geoms]
     tree = STRtree(geoms)
@@ -1297,7 +1299,7 @@ def spread(lines):
         for j in tree.query(b):
             j = int(j)
             if j != i:
-                shared[(i, j)] += geoms[j].intersection(b).length
+                shared[(i, j)] += overlay(geoms[j], "intersection", b).length
     nbr = defaultdict(list)
     for (i, j), s in shared.items():
         if s > 0:

@@ -26,6 +26,7 @@ from pathlib import Path
 
 # a script run as `python -I` has no script folder on sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from geom import overlay, unite  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 LIST = ROOT / "app/src/game/realms.json"
@@ -90,14 +91,13 @@ def load_list(path=LIST):
 def countries_ne(codes):
     """{alpha-2: shapely geometry} from Natural Earth admin 0, parts of one code dissolved."""
     import pyogrio
-    from shapely.ops import unary_union
     df = pyogrio.read_dataframe(f"zip://{NE}!ne_10m_admin_0_countries.shp", columns=["ISO_A2_EH", "ADM0_A3"])
     df["cc"] = [NE_FIX.get(a3, a2) for a2, a3 in zip(df["ISO_A2_EH"], df["ADM0_A3"])]
     out = {}
     for cc in codes:
         g = df[df["cc"] == cc].geometry
         if len(g):
-            out[cc] = unary_union(list(g)).buffer(0)
+            out[cc] = unite(list(g)).buffer(0)
         else:
             log(f"  warning: {cc} not in Natural Earth admin 0; no land for it")
     return out
@@ -117,7 +117,6 @@ def units_of(cc):
 def split_land(realms, split, land):
     """{realm id: geometry} for the realms of split countries: their units cut to the country's
     Natural Earth land; land no unit covers goes to the nearest of that country's realms."""
-    from shapely.ops import unary_union
     out = {}
     for cc in sorted(split):
         if cc not in land:
@@ -145,16 +144,16 @@ def split_land(realms, split, land):
             parts[rest[0]["id"]] = left
         else:
             for i in left:  # a unit mostly outside the country's land (Hong Kong, Taiwan) is another country's
-                if units[i][1].intersection(land[cc]).area > 0.5 * units[i][1].area:
+                if overlay(units[i][1], "intersection", land[cc]).area > 0.5 * units[i][1].area:
                     log(f"  warning: {cc} unit {units[i][0]} is in no realm; its land goes to the nearest")
         country = land[cc]
-        got = {rid: unary_union([units[i][1] for i in ix]).intersection(country) for rid, ix in parts.items()}
+        got = {rid: overlay(unite([units[i][1] for i in ix]), "intersection", country) for rid, ix in parts.items()}
         # land the units miss (slivers along the coast and borders), each piece to the realm of the
         # nearest unit part
         import shapely
         owner_of = [rid for rid, ix in parts.items() for i in ix for _ in getattr(units[i][1], "geoms", [units[i][1]])]
         tree = shapely.STRtree([p for ix in parts.values() for i in ix for p in getattr(units[i][1], "geoms", [units[i][1]])])
-        orphan = country.difference(unary_union(list(got.values())))
+        orphan = overlay(country, "difference", unite(list(got.values())))
         extra = {}
         pieces = [p for p in getattr(orphan, "geoms", [orphan]) if not p.is_empty and p.geom_type == "Polygon"]
         if pieces:
@@ -162,9 +161,9 @@ def split_land(realms, split, land):
             for a, b in zip(near[0], near[1]):
                 extra.setdefault(owner_of[b], []).append(pieces[a])
         for rid, ps in extra.items():
-            got[rid] = unary_union([got[rid]] + ps)
+            got[rid] = unite([got[rid]] + ps)
         for rid, g in got.items():
-            out[rid] = out[rid].union(g) if rid in out else g
+            out[rid] = overlay(out[rid], "union", g) if rid in out else g
     return out
 
 
@@ -236,7 +235,7 @@ def simplified(raw, tol):
             poly = Polygon([(x / zo.G - 180, y / zo.G - 90) for x, y in ring]).buffer(0)
             if poly.is_empty:
                 continue
-            geom = poly if geom is None else geom.symmetric_difference(poly)
+            geom = poly if geom is None else overlay(geom, "symmetric_difference", poly)
         if geom is not None and not geom.is_empty:
             out[rid] = geom
     return out
@@ -271,8 +270,7 @@ def build(reg_path=REG, out=OUT, dry=False, tol=TOL_M):
     for r in realms:
         whole = [land[cc] for cc in r.get("countries", []) if cc in land]
         if whole:
-            from shapely.ops import unary_union
-            g = unary_union(whole + ([raw[r["id"]]] if r["id"] in raw else []))
+            g = unite(whole + ([raw[r["id"]]] if r["id"] in raw else []))
             raw[r["id"]] = g
     zr = zone_realms(reg, realms, owner, split, raw)
     count = {}

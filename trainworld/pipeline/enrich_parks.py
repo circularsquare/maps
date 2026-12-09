@@ -50,6 +50,7 @@ from shapely import STRtree, points
 from shapely.geometry import Point
 from shapely.ops import transform
 
+from geom import clip, overlay, unite
 import build_city as b
 import packio
 import enrich_airports as air
@@ -204,7 +205,7 @@ def grown(g):
     piece and joined, the same set (a buffer distributes over a union), since GEOS nodes all of one
     multipolygon's offset curves together (Crystal River Preserve's 963 marsh islands passed 16 GB)."""
     if shapely.get_num_geometries(g) > 1:
-        return shapely.union_all(shapely.buffer(shapely.get_parts(g), NEAR_M, 8))
+        return unite(shapely.buffer(shapely.get_parts(g), NEAR_M, 8))
     return g.buffer(NEAR_M, 8)
 
 
@@ -241,20 +242,12 @@ def main(city="nyc", dry=False):
     land = transform(lambda x, y: xy(x, y), boundary)
 
     def land_near(g):
-        bx = (g.bounds[0] - 1000, g.bounds[1] - 1000, g.bounds[2] + 1000, g.bounds[3] + 1000)
-        try:
-            return shapely.clip_by_rect(land, *bx)
-        except shapely.errors.GEOSException:  # GEOS's clip can leave a 3-point ring (T-897, Baiquan)
-            return land.intersection(shapely.box(*bx))
-    near_a, geoms_a = near, np.array(geoms, dtype=object)
-    ring_m2 = np.empty(len(kept))
-    for i in range(0, len(kept), 1000):
-        s = slice(i, i + 1000)
         # T-425: only the land near the ring matters; an overlay with the whole outline costs tens of
         # ms a park on a long coastline, a rectangle clip about 4 ms. The 1 km margin keeps the clip's
         # cut edges clear of the ring, which makes the areas bit-identical to the unclipped overlay.
-        box_land = np.array([land_near(g) for g in near[s]], dtype=object)
-        ring_m2[s] = shapely.area(shapely.intersection(shapely.difference(near_a[s], geoms_a[s]), box_land))
+        return clip(land, g.bounds[0] - 1000, g.bounds[1] - 1000, g.bounds[2] + 1000, g.bounds[3] + 1000)
+    geoms_a = np.array(geoms, dtype=object)
+    ring_m2 = np.array([overlay(overlay(n, "difference", g), "intersection", land_near(n)).area for n, g in zip(near, geoms)])
     ring_km2 = np.maximum(ring_m2 / 1e6, 0.5)
     D = P / ring_km2
     draw = np.zeros(len(cells), np.float64)

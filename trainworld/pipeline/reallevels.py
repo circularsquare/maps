@@ -29,6 +29,7 @@ from collections import Counter, defaultdict
 import numpy as np
 from scipy.spatial import cKDTree
 
+from geom import overlay
 from realgraph import layer_of
 
 STEP = 10.0
@@ -211,7 +212,7 @@ def assign(model, graph, tram_edges=frozenset()):
             j = int(j)
             if j <= i or {edges[i]["a"], edges[i]["b"]} & {edges[j]["a"], edges[j]["b"]}:
                 continue
-            x = g.intersection(geoms[j])
+            x = overlay(g, "intersection", geoms[j])
             if x.is_empty or x.geom_type not in ("Point", "MultiPoint"):
                 continue
             for pt in getattr(x, "geoms", [x]):

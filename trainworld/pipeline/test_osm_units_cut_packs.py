@@ -1,5 +1,5 @@
 """T-5606: cut_packs cuts neighbouring packs out of a row's land even when the land or a pack's shape is invalid.
-T-5609: osm_units' two-shape GEOS calls answer for valid shapes GEOS refuses."""
+T-5609: another row's invalid unit is held as valid land."""
 import json
 import os
 import sys
@@ -72,30 +72,6 @@ class HeldInvalid(unittest.TestCase):
         land, names = ou.held_land(box(0, 0, 3, 1), [("B", g, tuple(rids))], box(0, 0, 1, 1), 0.0)
         self.assertEqual([n for n, _ in names], ["B"])
         self.assertAlmostEqual(land.symmetric_difference(box(0, 0, 1, 1)).area, 0, places=9)
-
-
-
-class NearlyCoincident(unittest.TestCase):
-    """T-5609: Al-Kut's outline and its neighbour Ali Al-Gharbi (row akl), both valid, clipped to 0.003 degree around
-    where GEOS 3.11 raised "side location conflict" on `g.intersects(whole)` in build."""
-    AKL = wkt.loads("POLYGON ((46.55116458871945 32.79077533709955, 46.553652114000045 32.79396247900007, "
-                    "46.553652114000045 32.79677533709955, 46.55650605203508 32.79677533709955, "
-                    "46.55650605203508 32.79077533709955, 46.55116458871945 32.79077533709955))")
-    AKX = wkt.loads("MULTIPOLYGON (((46.55050605203508 32.79077533709955, 46.55050605203508 32.79677533709955, "
-                    "46.55398191917566 32.79677533709955, 46.553030184894496 32.79077533709955, "
-                    "46.55050605203508 32.79077533709955)), ((46.55350605203508 32.79377533709955, "
-                    "46.553652114000045 32.79469615271703, 46.553652114000045 32.79396247900007, "
-                    "46.55350605203508 32.79377533709955)))")
-
-    def test_valid_shapes_geos_refuses_are_answered(self):
-        a, b = self.AKL, self.AKX
-        self.assertTrue(a.is_valid and b.is_valid)
-        with self.assertRaises(shapely.errors.GEOSException):
-            a.intersects(b)
-        self.assertTrue(ou._geos(a, "intersects", b))
-        self.assertAlmostEqual(ou._meet(a, b).area, a.intersection(b).area, places=9)
-        # an STRtree predicate query prepares its query shape, and the prepared intersects does not raise (so needs no retry)
-        self.assertEqual(shapely.STRtree([box(0, 0, 1, 1), b]).query(a, predicate="intersects").tolist(), [1])
 
 
 if __name__ == "__main__":

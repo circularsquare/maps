@@ -180,14 +180,15 @@ def burn_sea(water):
     import pyogrio
     import world_water as ww
     from scipy.ndimage import binary_opening
-    from shapely import clip_by_rect, simplify
+    from shapely import simplify
+    from geom import clip
     ocean = pyogrio.read_dataframe(ww.OCEAN, columns=[])
     geoms = list(simplify(ocean.geometry.values, 0.5 / (PER * ww.SUB)))
     T = ww.TILE
     ne = np.zeros_like(water)
     for s in range(int(SEA_SOUTH), 90, T):
         for w in range(-180, 180, T):
-            part = [g for g in (clip_by_rect(g, w - 1, s - 1, w + T + 1, s + T + 1) for g in geoms) if not g.is_empty]
+            part = [g for g in (clip(g, w - 1, s - 1, w + T + 1, s + T + 1) for g in geoms) if not g.is_empty]
             share = ww.draw_tile(w, s, PER, part)
             r0, c0 = (s + 90) * PER, (w + 180) * PER
             ne[r0:r0 + T * PER, c0:c0 + T * PER] = (share >= ww.SUB * ww.SUB // 2)[::-1]

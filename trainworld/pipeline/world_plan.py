@@ -39,10 +39,11 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 import numpy as np  # noqa: E402
 import pyogrio  # noqa: E402
 import shapely  # noqa: E402
-from shapely import STRtree, contains_xy, union_all  # noqa: E402
+from shapely import STRtree, contains_xy  # noqa: E402
 from shapely.geometry import mapping, shape  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # its siblings under -I too, as the rebuild queue runs it
+from geom import overlay, polygonal, unite  # noqa: E402
 from country_rules import (  # noqa: E402
     ABSORB as ABSORB,
     ALONE_MIN as ALONE_MIN,
@@ -115,7 +116,6 @@ from plan_sources import (  # noqa: E402
     make_id as make_id,
     ne_replace as ne_replace,
     packs as packs,
-    polygonal as polygonal,
     retired_ids as retired_ids,
     solve_region as solve_region,
     state_lost as state_lost,
@@ -227,7 +227,7 @@ def ucdb_metros(pop, uc, cen, uc_iso, fua, fgeom, isos=None, skip=(), census=())
     for ws in groups.values():
         ws.sort(key=lambda w: -w["pop"])
         fu = sorted({i for w in ws for i in w["fua"]})
-        area = polygonal(union_all([w["geom"] for w in ws] + [fgeom[i] for i in fu]))
+        area = polygonal(unite([w["geom"] for w in ws] + [fgeom[i] for i in fu]))
         out.append({"key": f"uc{ws[0]['uc']}", "name": ws[0]["name"], "iso": ws[0]["iso"], "region": "world",
                     "source": {"ucdb": [w["uc"] for w in ws], "fua": [int(fua.eFUA_ID[i]) for i in fu]},
                     "alt_names": [w["name"] for w in ws[1:]] + [fua.eFUA_name[i] for i in fu], "area": area})
@@ -294,7 +294,7 @@ def satellites(out, uc, cen, uc_iso, only=None, big_ids=None):
     for a, k in zip(pi, mi):
         if "ucdb" not in out[k]["source"] or ids[a] in out[k]["source"]["ucdb"]:
             own[int(k)].append(geom[a])
-    centres = [union_all(own[k]) if own[k] else shapely.Polygon() for k in range(len(out))]
+    centres = [unite(own[k]) if own[k] else shapely.Polygon() for k in range(len(out))]
     ctree = STRtree(centres)
     add = collections.defaultdict(list)
     for a in range(len(ids)):
@@ -309,7 +309,7 @@ def satellites(out, uc, cen, uc_iso, only=None, big_ids=None):
         out[k]["source"].setdefault("satellites", []).append(ids[a])
         out[k]["alt_names"].append(uc.GC_UCN_MAI_2025[a])
     for k, gs in add.items():
-        out[k]["area"] = polygonal(union_all([out[k]["area"]] + gs))
+        out[k]["area"] = polygonal(unite([out[k]["area"]] + gs))
     log(f"satellites: {sum(len(m['source'].get('satellites', [])) for m in out)} smaller centres join {len(add)} metros")
 
 
@@ -441,7 +441,7 @@ def split(us, taken, peak):
     ls = leaves(us, 0)
     if len(ls) == 1:
         return [us]
-    geo = [union_all([u.geom for u in l]).buffer(1500) for l in ls]
+    geo = [unite([u.geom for u in l]).buffer(1500) for l in ls]
     pp = [people(l, taken) for l in ls]
     free = set(range(len(ls)))
     pieces = []
@@ -458,7 +458,7 @@ def split(us, taken, peak):
             free.discard(i)
             piece.append(i)
             tot += pp[i]
-            g = g.union(geo[i])
+            g = overlay(g, "union", geo[i])
         pieces.append(piece)
     # a piece under MIN_POP joins the touching piece with the fewest people that still fits
     while True:
@@ -466,9 +466,9 @@ def split(us, taken, peak):
         small = [k for k in range(len(pieces)) if tot[k] < MIN_POP]
         moved = False
         for k in small:
-            g = union_all([geo[i] for i in pieces[k]])
+            g = unite([geo[i] for i in pieces[k]])
             nb = [j for j in range(len(pieces)) if j != k and tot[j] + tot[k] <= CAP
-                  and union_all([geo[i] for i in pieces[j]]).intersects(g)]
+                  and unite([geo[i] for i in pieces[j]]).intersects(g)]
             if nb:
                 j = min(nb, key=lambda j: tot[j])
                 pieces[j] += pieces[k]
@@ -515,8 +515,8 @@ def build(taken_ids=None, quiet=False):
                 need[iso].append(q["geom"])
     units, sources = [], {}
     for iso in sorted(need):
-        whole = union_all([g for i, g in ne if i == iso])
-        us, src = country_units(iso, meta, nuts, pop, union_all(need[iso]), whole)
+        whole = unite([g for i, g in ne if i == iso])
+        us, src = country_units(iso, meta, nuts, pop, unite(need[iso]), whole)
         if not us:
             log(f"  {iso}: no units")
             continue
@@ -564,10 +564,10 @@ def plan(st, taken):
 
 
 def outline_of(us, taken, before):
-    g = union_all([u.geom for u in us])
+    g = unite([u.geom for u in us])
     cut = [q["geom"] for q in taken.values() if q["geom"].intersects(g)] + [b for b in before if b.intersects(g)]
     if cut:
-        g = g.difference(union_all(cut))
+        g = overlay(g, "difference", unite(cut))
     return polygonal(g)
 
 
@@ -712,7 +712,7 @@ def overlaps(feats, pk):
     for i in range(len(feats)):
         for j in tree.query(gs[i], predicate="intersects"):
             if j != i:
-                worst = max(worst, gs[i].intersection(gs[j]).area / 1e6)
+                worst = max(worst, overlay(gs[i], "intersection", gs[j]).area / 1e6)
     return worst
 
 

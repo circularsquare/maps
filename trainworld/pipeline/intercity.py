@@ -27,6 +27,7 @@ import sys
 import time
 from pathlib import Path
 import numpy as np
+from geom import unite
 from build_city import R_EARTH
 import simbin
 
@@ -239,7 +240,7 @@ def outline(path):
     from shapely.geometry import shape
     fc = json.loads(Path(path).read_text(encoding="utf-8"))
     feats = fc["features"] if fc.get("type") == "FeatureCollection" else [fc]
-    return shapely.union_all([shapely.make_valid(shape(f["geometry"])) for f in feats])
+    return unite([shapely.make_valid(shape(f["geometry"])) for f in feats])
 
 
 def gap_km(a, b):

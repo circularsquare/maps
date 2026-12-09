@@ -40,6 +40,7 @@ import numpy as np
 import h3
 
 sys.path.insert(0, str(Path(__file__).parent))
+from geom import unite
 import world_field as W
 from read_pack import load_pack
 from build_city import R_EARTH
@@ -100,7 +101,7 @@ def site_tourism(cid, lon, lat, jobs):
         return out
     from shapely.geometry import shape
     g = json.loads(p.read_text(encoding="utf-8"))
-    own = shapely.union_all([shape(f.get("geometry", f)).buffer(0) for f in (g["features"] if g.get("type") == "FeatureCollection" else [g])])
+    own = unite([shape(f.get("geometry", f)).buffer(0) for f in (g["features"] if g.get("type") == "FeatureCollection" else [g])])
     for t, outline in towns:
         if not own.contains(shapely.Point(t["lon"], t["lat"])):
             continue

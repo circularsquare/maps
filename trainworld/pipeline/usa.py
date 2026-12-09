@@ -35,9 +35,10 @@ import numpy as np
 import pandas as pd
 import shapefile  # pyshp
 import shapely
-from shapely import make_valid, union_all
+from shapely import make_valid
 from shapely.geometry import mapping, shape
 
+from geom import unite
 import build_city as b
 import group_quarters
 import tiger_counties
@@ -176,7 +177,7 @@ def peopled(cid, counties, geom):
         return geom
     lat, lon = block_points(cid, counties)
     keep = [p for p in parts if shapely.contains_xy(p, lon, lat).any()]
-    return union_all(keep) if keep else geom
+    return unite(keep) if keep else geom
 
 
 def footprint_file(cid, counties):
@@ -208,7 +209,7 @@ def drawn(cid, counties):
         absent = [c for c in counties if c[:2] == st and c not in tiger]
         assert not absent, f"TIGER counties missing {absent}"
         geoms += [tiger[c] for c in counties if c[:2] == st]
-    return peopled(cid, counties, union_all(geoms)), (f"Census TIGER/Line 2020 counties tl_2020_us_county, dissolved, simplified "
+    return peopled(cid, counties, unite(geoms)), (f"Census TIGER/Line 2020 counties tl_2020_us_county, dissolved, simplified "
                               f"{tiger_counties.TOLERANCE_DEG} degrees (T-352): {len(counties)} counties")
 
 

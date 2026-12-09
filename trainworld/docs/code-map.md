@@ -563,6 +563,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `coarse_zones.py`, `merge_cells.py`: 4 km coarsening and final res-9 -> res-8 merge (`--undo`, `--through`)
 - `routes.py`, `parts_run.py`: routed walks/drives and land-part splits
 - `regions.py`, `gap_fill.py`, `boundary_spikes.py`: state regions, gap filling, boundary spikes
+- `geom.py`: every set operation on shapes (cut, union, box clip); `checks/gates.mjs` refuses a raw shapely call elsewhere in pipeline/
 - `enrich_all.py`, `enrich_airports.py`, `airport_jobs.py`, `airport_passengers.csv`: pack enrichments and airports
 - `enrich_everyday.py`, `everyday_rates.py`: everyday sectors and country survey outing rates
 - `enrich_medical.py`, `hospital_beds.py`, `hospital_beds.json`: medical POIs and pooled hospital beds

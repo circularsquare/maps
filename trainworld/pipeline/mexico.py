@@ -29,6 +29,7 @@ import shapely
 from shapely import make_valid
 from shapely.geometry import shape
 
+from geom import unite
 import build_city as b
 
 RAW_MX = os.path.join(b.RAW, "mexico")
@@ -421,7 +422,7 @@ def plan_everyday(city, lat, lon, jobs):
     import h3
     d = denue_cells()
     with open(os.path.join(b.PACKS, f"{city}.boundary.geojson"), encoding="utf-8") as f:
-        boundary = shapely.union_all([make_valid(shape(g["geometry"])) for g in json.load(f)["features"]])
+        boundary = unite([make_valid(shape(g["geometry"])) for g in json.load(f)["features"]])
     cells = np.fromiter((h3.str_to_int(h3.latlng_to_cell(a, o, 9)) for a, o in zip(lat, lon)), np.uint64, len(lat))
     placed, _, _ = _on_cells(d, list(DENUE_SECTORS), cells, np.asarray(lat, float), np.asarray(lon, float), boundary)
     return {k: (placed[k], f"INEGI DENUE ({d['edition']}) workers in SCIAN {' + '.join(c)}")
@@ -445,7 +446,7 @@ def _row_outline(row):
     gs = [make_valid(shape(f["geometry"])) for f in feats if f["properties"]["shapeID"] in want]
     if len(gs) != len(want):
         raise SystemExit(f"{row['id']}: {len(want) - len(gs)} units not in geoBoundaries MEX ADM2")
-    return shapely.union_all(gs).buffer(0)
+    return unite(gs).buffer(0)
 
 
 def stand_in_sig(boundary, origin):
@@ -474,7 +475,7 @@ def check(args):
         targets = []
         for e in ents:
             m = mun[mun.cvegeo.str[:2] == e]
-            g = shapely.union_all(m.geometry.values).buffer(0)
+            g = unite(m.geometry.values).buffer(0)
             targets.append((f"ent {e}", g, float(m["pop"].sum()), tuple(g.representative_point().coords[0])))
     else:
         rows, _ = plan_config.load()

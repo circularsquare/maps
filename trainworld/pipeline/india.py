@@ -16,9 +16,10 @@ import os
 import sys
 
 import shapely
-from shapely import make_valid, union_all
+from shapely import make_valid
 from shapely.geometry import mapping, shape
 
+from geom import overlay, unite
 import build_city as b
 import england
 
@@ -103,11 +104,11 @@ def units_file(city):
         if len(rows) != 1:
             raise SystemExit(f"{city}: {name}: {len(rows)} OSM relations at admin_level {lvl}")
         geoms[name] = (make_valid(rows.geometry.iloc[0]).buffer(0), f"OSM r{rows.osm_id.iloc[0]}")
-    w, s, e, n = union_all([g for g, _ in geoms.values()]).bounds
-    sea = union_all(osm_water.sea((w - 0.01, s - 0.01, e + 0.01, n + 0.01)))
+    w, s, e, n = unite([g for g, _ in geoms.values()]).bounds
+    sea = unite(osm_water.sea((w - 0.01, s - 0.01, e + 0.01, n + 0.01)))
     feats = []
     for name, (lvl, label, code, pop) in wanted.items():
-        g = geoms[name][0].difference(sea).buffer(0)
+        g = overlay(geoms[name][0], "difference", sea).buffer(0)
         if g.geom_type == "MultiPolygon":  # slivers left along the clipped shore
             g = shapely.MultiPolygon([p for p in g.geoms if p.area > 1e-6])
         feats.append({"type": "Feature", "properties": {"name": name, "label": label, "district": code, "pop2011": pop,
@@ -129,7 +130,7 @@ def boundary_file(city):
     """The units dissolved, for tier0's `boundary_file`; its path."""
     out = raw(f"{city}_outline.geojson")
     if not os.path.exists(out):
-        g = union_all([u[1] for u in units(city)]).buffer(0)
+        g = unite([u[1] for u in units(city)]).buffer(0)
         with open(out + ".part", "w", encoding="utf-8") as f:
             json.dump({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"city": city},
                                                                    "geometry": mapping(g)}]}, f)
@@ -144,7 +145,7 @@ def scaled_units(city):
         key = GROUPS.get(city, {}).get(p["name"], p["name"])
         if key in merged:
             q, h = merged[key]
-            merged[key] = ({**q, "pop": q["pop"] + p["pop"], "pop2011": q["pop2011"] + p["pop2011"]}, union_all([h, g]).buffer(0))
+            merged[key] = ({**q, "pop": q["pop"] + p["pop"], "pop2011": q["pop2011"] + p["pop2011"]}, unite([h, g]).buffer(0))
         else:
             merged[key] = ({**p, "name": key, "label": key if key != p["name"] else p["label"]}, g)
     return list(merged.values())
@@ -180,7 +181,7 @@ def plan_hooks(row):
 if __name__ == "__main__":
     city = sys.argv[1]
     us = units(city)
-    g = union_all([u[1] for u in us])
+    g = unite([u[1] for u in us])
     km2 = 111.32 * 110.57 * 0.945  # degrees squared to km2 near 19 N
     print(f"{city}: {len(us)} units, 2011 {sum(p['pop2011'] for p, _ in us):,}, grown {sum(p['pop'] for p, _ in us):,}, "
           f"outline {g.geom_type}, {len(getattr(g, 'geoms', [g]))} parts, about {g.area * km2:,.0f} km2, "

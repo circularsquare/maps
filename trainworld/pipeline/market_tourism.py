@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # a script run as `python -I` has no script folder on sys.path
 TABLE = Path(__file__).parent / "market_tourism.csv"
 OUT = Path(__file__).parent / "market_tourism.json"
 MUNI = ROOT / "data/raw/tier0/japan"
@@ -27,13 +28,13 @@ SIMPLIFY_DEG = 0.002
 def outlines():
     """{JIS code: shapely geometry} over every cached prefecture file."""
     from shapely.geometry import shape
-    from shapely.ops import unary_union
+    from geom import unite
     parts = {}
     for p in glob.glob(str(MUNI / "municipalities_*.geojson")):
         for f in json.loads(Path(p).read_text(encoding="utf-8"))["features"]:
             parts.setdefault(f["properties"]["code"], {}).setdefault(p, []).append(shape(f["geometry"]))
     # the same municipality sits in several cached sets; one set's features of each
-    return {c: unary_union(next(iter(v.values()))).buffer(0) for c, v in parts.items()}
+    return {c: unite(next(iter(v.values()))).buffer(0) for c, v in parts.items()}
 
 
 def rings(g):

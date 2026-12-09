@@ -6,7 +6,7 @@ A pipeline input, never shipped; `world_field.py` reads it.
 
 Writes data/built/world_field.npz (cells), world_field.countries.json, world_field.links.json.
 Sources and method: notes/archive/t0001-0499/T-375.md."""
-import gzip, json, os, shutil, sqlite3, time, urllib.parse, urllib.request
+import gzip, json, os, shutil, sqlite3, sys, time, urllib.parse, urllib.request
 os.environ.setdefault("OMP_NUM_THREADS", "3")
 from pathlib import Path
 import numpy as np
@@ -15,6 +15,9 @@ import h3.api.basic_int as h3i
 import pyogrio
 import shapely
 from shapely.strtree import STRtree
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # a script run as `python -I` has no script folder on sys.path
+from geom import clip, overlay  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data/raw/world_field"
@@ -159,11 +162,11 @@ def landmasses():
     west = np.nonzero(b[:, 0] <= -179.999)[0]; east = np.nonzero(b[:, 2] >= 179.999)[0]
     line_w, line_e = shapely.LineString([(-180, -90), (-180, 90)]), shapely.LineString([(180, -90), (180, 90)])
     for i in west:
-        si = polys[i].intersection(line_w)
+        si = overlay(polys[i], "intersection", line_w)
         if si.is_empty:
             continue
         for j in east:
-            sj = polys[j].intersection(line_e)
+            sj = overlay(polys[j], "intersection", line_e)
             if not sj.is_empty:
                 y0i, y1i = si.bounds[1], si.bounds[3]; y0j, y1j = sj.bounds[1], sj.bounds[3]
                 if min(y1i, y1j) - max(y0i, y0j) > -1e-6:
@@ -187,7 +190,7 @@ def subdivide(geoms, owner, maxv=400):
         else:
             ym = (y0 + y1) / 2; halves = [(x0, y0, x1, ym), (x0, ym, x1, y1)]
         for hb in halves:
-            c = shapely.clip_by_rect(g, *hb)
+            c = clip(g, *hb)
             for p in shapely.get_parts(c):
                 if p.geom_type == "Polygon" and p.area > 0:
                     stack.append((p, o))

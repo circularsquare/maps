@@ -16,12 +16,13 @@ import json
 import sys
 
 import numpy as np
-from shapely import make_valid, union_all
+from shapely import make_valid
 from shapely.geometry import shape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "pipeline"))
+from geom import unite  # noqa: E402
 import build_city as b  # noqa: E402
 import england  # noqa: E402
 import tier0  # noqa: E402
@@ -40,7 +41,7 @@ def main():
     origin = b.CITIES["lon"]["origin"]
     sig = dict(np.load(os.path.join(b.WORK, "lon.tier0_signals.npz")))
     with open(england.raw("lon_itl3.geojson"), encoding="utf-8") as f:
-        boundary = union_all([make_valid(shape(ft["geometry"])) for ft in json.load(f)["features"]])
+        boundary = unite([make_valid(shape(ft["geometry"])) for ft in json.load(f)["features"]])
     with open(england.raw("lad_dec2023_uk_bgc.geojson"), encoding="utf-8") as f:
         lads = [(ft["properties"]["LAD23NM"], make_valid(shape(ft["geometry"]))) for ft in json.load(f)["features"]]
     lads = [x for x in lads if boundary.contains(x[1].representative_point())]

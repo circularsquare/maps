@@ -29,6 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "pipeline"))
 sys.path.insert(0, HERE)
+from geom import unite  # noqa: E402
 import build_city as b  # noqa: E402
 from read_pack import load_pack  # noqa: E402
 
@@ -125,10 +126,10 @@ def setup_par():
 
 def setup_lon():
     import england
-    from shapely import make_valid, union_all
+    from shapely import make_valid
     from shapely.geometry import shape
     with open(england.raw("lon_itl3.geojson"), encoding="utf-8") as f:
-        boundary = union_all([make_valid(shape(ft["geometry"])) for ft in json.load(f)["features"]])
+        boundary = unite([make_valid(shape(ft["geometry"])) for ft in json.load(f)["features"]])
     with open(england.raw("lad_dec2023_uk_bgc.geojson"), encoding="utf-8") as f:
         lads = [(ft["properties"]["LAD23NM"], make_valid(shape(ft["geometry"]))) for ft in json.load(f)["features"]]
     lads = [x for x in lads if boundary.contains(x[1].representative_point())]

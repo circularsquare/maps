@@ -15,9 +15,10 @@ import sys
 
 import numpy as np
 import shapely
-from shapely import make_valid, union_all
+from shapely import make_valid
 from shapely.geometry import mapping, shape
 
+from geom import overlay, unite
 import build_city as b
 
 # id -> (states whose LGAs are all taken (OSM admin_level 4 name), extra LGAs by OSM name, probe box)
@@ -62,7 +63,7 @@ def units_file(city):
     import osm_water
     states, extra, _ = UNITS[city]
     df = _admin(city, ("4", "6"))
-    st = union_all([make_valid(g) for g in df[(df.admin_level == "4") & df["name"].isin(states)].geometry])
+    st = unite([make_valid(g) for g in df[(df.admin_level == "4") & df["name"].isin(states)].geometry])
     if st.is_empty:
         raise SystemExit(f"{city}: states {states} not found at admin_level 4")
     lga = df[df.admin_level == "6"]
@@ -74,10 +75,10 @@ def units_file(city):
     missing = set(extra) - {p[0] for p in picked}
     if missing:
         raise SystemExit(f"{city}: LGAs {sorted(missing)} not found at admin_level 6")
-    w, s, e, n = union_all([g for _, g, _ in picked]).bounds
-    sea = union_all(osm_water.sea((w - 0.01, s - 0.01, e + 0.01, n + 0.01)))
+    w, s, e, n = unite([g for _, g, _ in picked]).bounds
+    sea = unite(osm_water.sea((w - 0.01, s - 0.01, e + 0.01, n + 0.01)))
     for name, g, src in picked:
-        g = g.difference(sea).buffer(0)
+        g = overlay(g, "difference", sea).buffer(0)
         if g.geom_type == "MultiPolygon":  # slivers left along the clipped shore
             g = shapely.MultiPolygon([p for p in g.geoms if p.area > 1e-6])
         feats.append({"type": "Feature", "properties": {"name": name, "source": src}, "geometry": mapping(g)})
@@ -97,7 +98,7 @@ def boundary_file(city):
     """The units dissolved, for tier0's `boundary_file`; its path."""
     out = raw(f"{city}_outline.geojson")
     if not os.path.exists(out):
-        g = union_all([u[1] for u in units(city)]).buffer(0)
+        g = unite([u[1] for u in units(city)]).buffer(0)
         # holes are lagoon no LGA relation covers (Lagos: one by Ikorodu); the water mask has them
         g = shapely.MultiPolygon([shapely.Polygon(p.exterior) for p in getattr(g, "geoms", [g])])
         with open(out + ".part", "w", encoding="utf-8") as f:
@@ -111,7 +112,7 @@ def ghsl_by_unit(city):
     """GHSL people in each unit (pixel centres), before any build: the check T-292 proposed."""
     import tier0
     us = units(city)
-    g = union_all([u[1] for u in us])
+    g = unite([u[1] for u in us])
     arr, X0, Y0 = tier0.ghsl_window("pop", g.bounds)
     _, inv = tier0._moll()
     iy, ix = np.nonzero(arr > 0)
@@ -134,7 +135,7 @@ if __name__ == "__main__":
         sys.exit()
     city = sys.argv[1]
     us = units(city)
-    g = union_all([u[1] for u in us])
+    g = unite([u[1] for u in us])
     km2 = 111.32 * 110.57 * 0.994  # degrees squared to km2 near 6.5 N
     print(f"{city}: {len(us)} units, outline {g.geom_type}, {len(getattr(g, 'geoms', [g]))} parts, about {g.area * km2:,.0f} km2, "
           f"bounds {tuple(round(v, 3) for v in g.bounds)}")

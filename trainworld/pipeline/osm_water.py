@@ -124,11 +124,12 @@ def sea(bbox_ll):
     zip's order."""
     import pyogrio
     from shapely import box, make_valid
+    from geom import overlay
     df = pyogrio.read_dataframe(sea_fgb(), bbox=tuple(bbox_ll), columns=["zip_fid"])
     ext = box(*bbox_ll)
     out = []
     for g in df.geometry.to_numpy()[np.argsort(df["zip_fid"].to_numpy(), kind="stable")]:
-        g = make_valid(g).intersection(ext)
+        g = overlay(make_valid(g), "intersection", ext)
         if not g.is_empty:
             out.append(g)
     return out
@@ -247,6 +248,7 @@ def read_piers(extract):
 def _read_clipped(extracts, bbox_ll, ensure, path_of):
     import pyogrio
     from shapely import box, make_valid
+    from geom import overlay
     ext = box(*bbox_ll)
     out = []
     for e in extracts:
@@ -255,7 +257,7 @@ def _read_clipped(extracts, bbox_ll, ensure, path_of):
         for g in df.geometry.to_numpy():
             g = make_valid(g)
             if g.intersects(ext):
-                g = g.intersection(ext)
+                g = overlay(g, "intersection", ext)
                 if not g.is_empty:
                     out.append(g)
     return out
@@ -271,30 +273,12 @@ def piers(extracts, bbox_ll):
     return _read_clipped(extracts, bbox_ll, read_piers, piers_path)
 
 
-def _polygons(geom):
-    """Non-empty Polygon parts of a shapely geometry (drops lines/points left by difference)."""
-    import shapely
-    if geom is None or geom.is_empty:
-        return []
-    out = []
-    stack = [geom]
-    while stack:
-        g = stack.pop()
-        if g.is_empty:
-            continue
-        tid = shapely.get_type_id(g)
-        if tid == 3:  # Polygon
-            out.append(g)
-        elif tid in (6, 7):  # MultiPolygon, GeometryCollection
-            stack.extend(reversed(shapely.get_parts(g)))
-    return out
-
-
 def cut_piers(water_geoms, pier_geoms):
     """Subtract pier polygons from water polygons, keeping only non-empty Polygon parts.
     Water polygons that do not meet any pier pass through unchanged."""
-    from shapely import STRtree, make_valid, union_all
-    pier_polys = [p for g in pier_geoms if g is not None and not g.is_empty for p in _polygons(make_valid(g))]
+    from shapely import STRtree, make_valid
+    from geom import overlay, poly_parts, unite
+    pier_polys = [p for g in pier_geoms if g is not None and not g.is_empty for p in poly_parts(make_valid(g))]
     water_list = [w for w in water_geoms if w is not None and not w.is_empty]
     if not pier_polys or not water_list:
         return water_list
@@ -307,8 +291,8 @@ def cut_piers(water_geoms, pier_geoms):
         if len(hits) == 0:
             out.append(w)
             continue
-        cut = union_all([pier_polys[i] for i in hits])
-        out.extend(_polygons(w.difference(cut)))
+        cut = unite([pier_polys[i] for i in hits])
+        out.extend(poly_parts(overlay(w, "difference", cut)))
     return out
 
 

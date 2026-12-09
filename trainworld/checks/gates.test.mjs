@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { sourceGates, windowRisks } from './gates.mjs';
+import { rawShapeOps, sourceGates, windowRisks } from './gates.mjs';
 
 test('a process start without windowsHide, or DETACHED_PROCESS, is a window risk; prose and regex exec are not', () => {
   const js = (code) => windowRisks('trainworld/tools/x.mjs', code);
@@ -40,10 +40,25 @@ test('the gates refuse what a change adds to docs and process starts, not what m
 
   put('SPEC.md', `${long}one more line\n`);
   put('tools/x.mjs', 'spawn(a); // edited\n');
-  assert.match(gates('SPEC.md', 'tools/x.mjs'), /no new windows, docs ok/);
+  assert.match(gates('SPEC.md', 'tools/x.mjs'), /no new windows, no raw shape ops, docs ok/);
 
   put('docs/a.md', `## New\nUpdate: changed.\n${'y\n'.repeat(160)}`);
   assert.throws(() => gates('docs/a.md'), (e) => /\[update\]/.test(e.message) && /\[long-section\] \d+ lines under "New"/.test(e.message) && !/Old/.test(e.message));
   put('tools/x.mjs', 'spawn(a);\nspawn(b);\n');
   assert.throws(() => gates('tools/x.mjs'), /window[\s\S]*trainworld\/tools\/x\.mjs/);
+
+  put('pipeline/x.py', 'g = a.difference(b)\n');
+  put('pipeline/test_x.py', 'g = a.difference(b)\n');
+  assert.throws(() => gates('pipeline/x.py'), /raw shapely set operation[\s\S]*trainworld\/pipeline\/x\.py[\s\S]*geom\.py/);
+  assert.match(gates('pipeline/test_x.py'), /no raw shape ops/);
+});
+
+test('a raw shapely set operation counts; geom.py calls, set() methods, prose and strings do not', () => {
+  assert.equal(rawShapeOps('a.intersection(b); shapely.union_all(gs); unary_union(x); shapely.clip_by_rect(g, *b)'), 4);
+  assert.equal(rawShapeOps('f(x).union(y); shapely.difference(a, b)'), 2);
+  assert.equal(rawShapeOps('shapely.ops.unary_union(gs); sh.union_all(gs); gdf.union_all(); shapely.coverage_union(a, b)'), 4);
+  assert.equal(rawShapeOps('from shapely import difference\nfrom shapely.ops import unary_union, nearest_points'), 2);
+  assert.equal(rawShapeOps('overlay(a, "union", b); unite(gs); set().union(*xs); set(a).union(*xs); frozenset.union(a, b)'), 0);
+  assert.equal(rawShapeOps('from shapely import make_valid, Polygon'), 0);
+  assert.equal(rawShapeOps('# a.union(b)\ns = "x.difference(y)"'), 0);
 });

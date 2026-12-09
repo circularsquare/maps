@@ -17,9 +17,10 @@ import zipfile
 
 import pandas as pd
 import requests
-from shapely import make_valid, union_all
+from shapely import make_valid
 from shapely.geometry import mapping, shape
 
+from geom import unite
 import build_city as b
 import england
 
@@ -70,7 +71,7 @@ def departements_boundary(city, deps):
     cs = communes(deps)
     feats = []
     for dep in deps:
-        g = union_all([c[3] for c in cs if c[2] == dep]).buffer(0)
+        g = unite([c[3] for c in cs if c[2] == dep]).buffer(0)
         feats.append({"type": "Feature", "properties": {"code": dep}, "geometry": mapping(g)})
     with open(out + ".part", "w", encoding="utf-8") as f:
         json.dump({"type": "FeatureCollection", "features": feats}, f)

@@ -30,6 +30,7 @@ import shapely  # noqa: E402
 from scipy.sparse import coo_matrix  # noqa: E402
 from scipy.sparse.csgraph import connected_components  # noqa: E402
 
+from geom import unite  # noqa: E402
 import world_plan as wp  # noqa: E402
 
 BORDERS = wp.ROOT / "pipeline/borders.json"
@@ -46,7 +47,7 @@ def boundary(pid):
     feats = gj["features"] if gj.get("type") == "FeatureCollection" else [gj]
     parts = [shapely.make_valid(shapely.geometry.shape(f.get("geometry", f))) for f in feats]
     parts = [q for g in parts for q in shapely.get_parts(g) if q.geom_type in ("Polygon", "MultiPolygon")]
-    return wp.to_moll(shapely.union_all(parts) if len(parts) > 1 else parts[0])
+    return wp.to_moll(unite(parts) if len(parts) > 1 else parts[0])
 
 
 def urban_pixels(reg, pop):

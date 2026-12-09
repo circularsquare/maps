@@ -52,9 +52,10 @@ import h3
 import numpy as np
 import pandas as pd
 import shapely
-from shapely import STRtree, make_valid, union_all
+from shapely import STRtree, make_valid
 from shapely.geometry import Point, box, mapping, shape
 
+from geom import overlay, unite
 import arcgis
 import build_city as b
 import packio
@@ -129,7 +130,7 @@ def build_boundary(city, cfg):
     of Lake Ontario, not the provincial line in the lake)."""
     want = set(cds(cfg))
     geoms = [make_valid(shape(f["geometry"])) for f in csd_features() if f["properties"]["CSDUID"][:4] in want]
-    merged = union_all(geoms)
+    merged = unite(geoms)
 
     def rnd(c):
         if isinstance(c, (list, tuple)) and c and isinstance(c[0], (int, float)):
@@ -165,13 +166,13 @@ def water_source(bbox_ll):
         if f.get("geometry"):
             g = make_valid(shape(f["geometry"]))
             if g.intersects(ext):
-                geoms.append(g.intersection(ext))
+                geoms.append(overlay(g, "intersection", ext))
     # bounds first: make_valid on Ontario's far-north subdivisions (Hudson Bay shore) takes minutes
     land = [shape(f["geometry"]) for f in csd_features() if f.get("geometry")]
-    land = [make_valid(g).intersection(ext) for g in land if box(*g.bounds).intersects(ext)]
+    land = [overlay(make_valid(g), "intersection", ext) for g in land if box(*g.bounds).intersects(ext)]
     us, _ = water.read_shp(b.fetch(US_STATES_CB), bbox_ll)
-    land += [g.intersection(ext) for g in us if g.intersects(ext)]
-    sea = ext.difference(union_all(land))
+    land += [overlay(g, "intersection", ext) for g in us if g.intersects(ext)]
+    sea = overlay(ext, "difference", unite(land))
     if not sea.is_empty:
         geoms.append(sea)
     info = {"source": "StatCan lakes and rivers (Esri Canada's Water Bodies in Canada) + everything outside Ontario's "
@@ -214,7 +215,7 @@ def das(cfg):
     df["pop"] = df.geoid.map(pop).fillna(0.0)
     missing = int(df.geoid.map(pop).isna().sum())
     # census tracts (official CT polygons, a copy of lct_000b21a_e), by each DA's point
-    w, s, e, n = union_all(list(polys.values())).bounds
+    w, s, e, n = unite(list(polys.values())).bounds
     ct = arcgis.features(f"{SUB}ct_on_{'_'.join(cds(cfg))}", CT_LAYER, where="PRUID='35'", fields="CTUID,DGUID,FID", bbox=(w, s, e, n))
     ctg = [make_valid(shape(f["geometry"])) for f in ct]
     ctid = [f["properties"]["DGUID"] for f in ct]
@@ -326,7 +327,7 @@ def osm_places(city, boundary, extract=OSM_EXTRACT, cache=None, land_cap_m2=None
                     m2 = overpass.area_m2(g)
                 except shapely.errors.GEOSException:
                     # GDAL's OSM driver can return a ring of under four points (Texas, T-1065): its polygons only
-                    g = shapely.union_all([p for p in shapely.get_parts(shapely.make_valid(g))
+                    g = unite([p for p in shapely.get_parts(shapely.make_valid(g))
                                            if p.geom_type in ("Polygon", "MultiPolygon")])
                     if g.is_empty:
                         continue
@@ -1002,7 +1003,7 @@ def osm_caches(city, boundary, extract=OSM_EXTRACT):
         sites = [g for g in sites if g is not None]
         if sites:
             # building:levels and height come through other_tags, as Overpass gives them
-            d = read("multipolygons", columns=mcols, mask=union_all(sites).buffer(0.0005), where="building IS NOT NULL")
+            d = read("multipolygons", columns=mcols, mask=unite(sites).buffer(0.0005), where="building IS NOT NULL")
             _write(bld, _elements(d, ["building"]), extract)
             print(f"  extract: {len(d)} buildings on {len(sites)} hospital sites", flush=True)
         else:

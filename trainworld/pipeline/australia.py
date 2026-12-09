@@ -15,6 +15,7 @@ from shapely.geometry import shape
 from shapely.validation import make_valid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from geom import unite  # noqa: E402
 import arcgis  # noqa: E402
 
 G01_SA1 = "https://geo.abs.gov.au/arcgis/rest/services/Hosted/ABS_2021_Census_G01_SA1/FeatureServer/0"
@@ -63,11 +64,10 @@ def plan_hooks(row):
 
 if __name__ == "__main__":
     import json
-    from shapely.ops import unary_union
     city = sys.argv[1]
     import build_city as b
     with open(os.path.join(b.WORK, f"{city}.outline.geojson"), encoding="utf-8") as f:
-        g = unary_union([make_valid(shape(x["geometry"])) for x in json.load(f)["features"]])
+        g = unite([make_valid(shape(x["geometry"])) for x in json.load(f)["features"]])
     allu = sa1s(city, g.bounds)
     inside = [n for c, s, n in allu if g.contains(s.representative_point())]
     print(f"{city}: {len(inside):,} SA1s inside, {sum(inside):,.0f} census people")

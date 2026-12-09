@@ -1,5 +1,5 @@
-// T-5701: the source gates of a landing (2,000-line limit, no window on her screen, doc state when SPEC.md or docs/
-// change, ## Deletes when given), one copy for agent-tree.mjs and for a worker's run in its own tree before it reports.
+// T-5701: the source gates of a landing (2,000-line limit, no window on her screen, no raw shapely set operation in
+// pipeline/, doc state when SPEC.md or docs/ change, ## Deletes when given), one copy for agent-tree.mjs and for a worker's run in its own tree before it reports.
 // Reads only. --change only labels the landing's ledger row.
 // Run: node trainworld/checks/gates.mjs [--change fix|feature|delete|refactor|docs|tooling] [--deletes <file with ## Deletes>]
 
@@ -46,6 +46,34 @@ function windowGate(dir, files, into) {
   }
 }
 
+// T-5795: pipeline/geom.py owns every set operation on shapes, which keeps a rebuild from stopping on a GEOS refusal
+const SHAPE_SET_OPS = 'intersection|difference|union|symmetric_difference';
+const SHAPE_BULK_OPS = 'union_all|unary_union|coverage_union_all|coverage_union|intersection_all|symmetric_difference_all|clip_by_rect';
+const RAW_SHAPE_OP = new RegExp([
+  // any module or object's bulk union or clip: shapely.ops.unary_union, an alias's union_all, a GeoSeries' union_all
+  String.raw`(?<!\w)(?:${SHAPE_BULK_OPS})\(`,
+  // a two-shape method or module call; a Python set's own (set(..).union, frozenset.union) is let through
+  String.raw`(?<!\b(?:frozen)?set(?:\([^()]*\))?)\.(?:${SHAPE_SET_OPS})\(`,
+  // an import that would let a bare name run one: from shapely import difference
+  String.raw`\bfrom shapely(?:\.\w+)* import [^\n]*\b(?:${SHAPE_SET_OPS}|${SHAPE_BULK_OPS})\b`,
+].join('|'), 'g');
+const shapeOpFile = (f) => /^trainworld\/pipeline\/.*\.py$/.test(f) && !/(^|\/)(geom|test_[^/]*)\.py$/.test(f);
+
+// -> how many raw shapely set operations (or Python set methods, which read the same) the Python source holds
+export function rawShapeOps(text) {
+  return (text.replace(PY_QUOTED, "''").match(RAW_SHAPE_OP) ?? []).length;
+}
+
+// only what the change adds, as windowGate
+function shapeOpGate(dir, files, into) {
+  const bad = sourcePairs(dir, files, into, shapeOpFile).filter((p) => rawShapeOps(p.after) > rawShapeOps(p.before));
+  if (bad.length) {
+    throw new Error(`a raw shapely set operation in pipeline/, so nothing was landed or changed:\n${bad.map((p) => `  ${p.file}`).join('\n')}\n`
+      + 'Cut, join and clip shapes through pipeline/geom.py (overlay(a, op, b), unite(shapes), clip(g, *box), holds(a, pred, b));\n'
+      + 'it retries what GEOS refuses and keeps an area polygons only. A Python set uses | & - , or set(xs).union(*more).');
+  }
+}
+
 // -> whether SPEC.md or docs/ changed (and passed)
 function docGate(dir, files, into) {
   if (!files.some((f) => /^trainworld\/(SPEC\.md|docs\/[^/]*\.md)$/.test(f))) return false;
@@ -62,6 +90,7 @@ export function sourceGates(dir, files, into, gate) {
   const long = lineLimitIn(dir, files, into);
   if (long.length) throw new Error(lineLimitMessage(long));
   windowGate(dir, files, into);
+  shapeOpGate(dir, files, into);
   const docs = docGate(dir, files, into);
   if (gate?.deletes) {
     const file = [path.resolve(dir, gate.deletes), path.resolve(gate.deletes)].find((f) => fs.existsSync(f));
@@ -69,7 +98,7 @@ export function sourceGates(dir, files, into, gate) {
     const dbad = deletesIn(dir, files, into, fs.readFileSync(file, 'utf8'));
     if (dbad.length) throw new Error(`the deletes check failed, so nothing was landed or changed:\n${dbad.map((b) => `  ${b}`).join('\n')}`);
   }
-  return `line limit ok, no new windows${docs ? ', docs ok' : ''}${gate?.deletes ? ', deletes ok' : ''}`;
+  return `line limit ok, no new windows, no raw shape ops${docs ? ', docs ok' : ''}${gate?.deletes ? ', deletes ok' : ''}`;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

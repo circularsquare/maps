@@ -25,6 +25,7 @@ import os
 
 import shapefile  # pyshp
 import shapely
+from geom import overlay, unite
 from shapely.geometry import LineString, mapping, shape
 from shapely.strtree import STRtree
 
@@ -62,7 +63,7 @@ def _build(fetch, keep=_contiguous):
         polys.append(g)
         lines.extend(_rings(g))
     print(f"TIGER counties: {len(ids)} counties, {sum(len(l.coords) for l in lines):,} ring vertices", flush=True)
-    noded = shapely.unary_union(lines)  # one piece per segment: shared ones once
+    noded = unite(lines)  # one piece per segment: shared ones once
     merged = shapely.line_merge(noded)  # joined again wherever only two pieces meet
     edges = [shapely.simplify(e, TOLERANCE_DEG, preserve_topology=True) for e in merged.geoms]
     print(f"  noded into {len(edges):,} edges, "
@@ -74,10 +75,10 @@ def _build(fetch, keep=_contiguous):
         p = f.representative_point()
         hit = [j for j in tree.query(p, predicate="intersects")]
         if len(hit) > 1:  # the county polygons overlap there (Missouri River): the one it mostly lies in
-            hit.sort(key=lambda j: -f.intersection(polys[j]).area)
+            hit.sort(key=lambda j: -overlay(f, "intersection", polys[j]).area)
         if hit:
             by.setdefault(ids[hit[0]], []).append(f)
-    out = {cid: shapely.union_all(fs) for cid, fs in by.items()}
+    out = {cid: unite(fs) for cid, fs in by.items()}
     lost = sorted(set(ids) - set(out))
     print(f"  {len(faces):,} faces -> {len(out)} counties; without a face: {lost}", flush=True)
     # a county whose face did not close (simplifying a line can cross its neighbour's) is simplified
@@ -95,10 +96,10 @@ def unlap(out, lost):
     for cid in lost:
         rim = out[cid].buffer(2 * TOLERANCE_DEG)
         for k, g in out.items():
-            if k in lost or not g.intersects(out[cid]) or g.intersection(out[cid]).area < 0.5 * out[cid].area:
+            if k in lost or not g.intersects(out[cid]) or overlay(g, "intersection", out[cid]).area < 0.5 * out[cid].area:
                 continue
-            cut = g.difference(out[cid])
-            out[k] = shapely.union_all([p for p in getattr(cut, "geoms", [cut])
+            cut = overlay(g, "difference", out[cid])
+            out[k] = unite([p for p in getattr(cut, "geoms", [cut])
                                         if p.geom_type == "Polygon" and not p.within(rim)])
     return out
 

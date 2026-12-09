@@ -22,9 +22,10 @@ import sys
 
 import numpy as np
 import shapely
-from shapely import make_valid, union_all
+from shapely import make_valid
 from shapely.geometry import mapping, shape
 
+from geom import overlay, unite
 import build_city as b
 import england
 import tier0
@@ -100,7 +101,7 @@ def townships(boundary):
     share = np.ones(len(g))
     cut = np.flatnonzero(~shapely.contains(boundary, g))
     if len(cut):
-        part = [union_all([p for p in shapely.get_parts(shapely.intersection(x, boundary))
+        part = [unite([p for p in shapely.get_parts(overlay(x, "intersection", boundary))
                            if p.geom_type in ("Polygon", "MultiPolygon")]) for x in g[cut]]
         some = np.array([not p.is_empty for p in part])
         ppl = osm_units._people_many([g[i] for i in cut[some]] + [p for p, s in zip(part, some) if s])
@@ -168,7 +169,7 @@ def districts_file(city):
             rows = df[(df.admin_level == "8") & df["name"].isin(subs)]
             if len(rows) != len(subs):
                 raise SystemExit(f"{city}: {name}: {len(rows)} of {len(subs)} subdistricts found")
-            geoms[name] = union_all([make_valid(g).buffer(0) for g in rows.geometry]).buffer(0)
+            geoms[name] = unite([make_valid(g).buffer(0) for g in rows.geometry]).buffer(0)
             how[name] = f"OSM, its {len(subs)} admin_level 8 units"
     left = [n for n in wanted if n not in geoms]
     if len(left) > 1:
@@ -177,13 +178,13 @@ def districts_file(city):
         prov = df[df.admin_level == "4"]
         if len(prov) != 1:
             raise SystemExit(f"{city}: {len(prov)} admin_level 4 boundaries in the extract")
-        geoms[left[0]] = make_valid(prov.geometry.iloc[0]).buffer(0).difference(union_all(list(geoms.values())))
+        geoms[left[0]] = overlay(make_valid(prov.geometry.iloc[0]).buffer(0), "difference", unite(list(geoms.values())))
         how[left[0]] = "OSM, the province less the other districts"
-    w, s, e, n = union_all(list(geoms.values())).bounds
-    sea = union_all(osm_water.sea((w - 0.01, s - 0.01, e + 0.01, n + 0.01)))
+    w, s, e, n = unite(list(geoms.values())).bounds
+    sea = unite(osm_water.sea((w - 0.01, s - 0.01, e + 0.01, n + 0.01)))
     feats = []
     for name, (pinyin, pop) in wanted.items():
-        g = geoms[name].difference(sea).buffer(0)
+        g = overlay(geoms[name], "difference", sea).buffer(0)
         if g.geom_type == "MultiPolygon":  # slivers left along the clipped shore
             g = shapely.MultiPolygon([p for p in g.geoms if p.area > 1e-6])
         feats.append({"type": "Feature", "properties": {"name": name, "pinyin": pinyin, "pop": pop, "source": how[name]},
@@ -204,7 +205,7 @@ def boundary_file(city):
     """The districts dissolved, for tier0's `boundary_file`; its path."""
     out = raw(f"{city}_outline.geojson")
     if not os.path.exists(out):
-        g = union_all([d[1] for d in districts(city)]).buffer(0)
+        g = unite([d[1] for d in districts(city)]).buffer(0)
         with open(out + ".part", "w", encoding="utf-8") as f:
             json.dump({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"city": city},
                                                                    "geometry": mapping(g)}]}, f)
@@ -257,7 +258,7 @@ if __name__ == "__main__":
         sys.exit()
     city = sys.argv[1]
     ds = districts(city)
-    g = union_all([d[1] for d in ds])
+    g = unite([d[1] for d in ds])
     km2 = 111.32 * 110.57 * 0.855  # degrees squared to km2 near 31 N
     print(f"{city}: {len(ds)} districts, {sum(d[2] for d in ds):,} people, outline {g.geom_type}, "
           f"{len(getattr(g, 'geoms', [g]))} parts, about {g.area * km2:,.0f} km2, bounds {tuple(round(v, 3) for v in g.bounds)}")

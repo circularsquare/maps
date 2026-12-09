@@ -97,9 +97,9 @@ import h3
 import numpy as np
 import pandas as pd
 import shapely
-from shapely import make_valid, union_all
 from shapely.geometry import mapping, shape
 
+from geom import unite
 import build_city as b
 from country_rules import NATIONAL, NATIONAL_TERTIARY, WB_STANDIN
 import netget
@@ -528,7 +528,7 @@ def build_boundary(city, cfg):
     with open(cfg["boundary_file"]) as f:
         fc = json.load(f)
     feats = fc["features"] if "features" in fc else [fc]
-    merged = union_all([make_valid(shape(f["geometry"])) for f in feats])
+    merged = unite([shapely.make_valid(shape(f["geometry"])) for f in feats])
 
     def rnd(c):
         if isinstance(c, (list, tuple)) and c and isinstance(c[0], (int, float)):
@@ -742,7 +742,7 @@ def scale_to_units(out, boundary, units, epoch=2020, people=None):
     if not units:
         return []
     names = [u[0] for u in units]
-    geoms = np.array([make_valid(u[1]) for u in units], dtype=object)
+    geoms = np.array([shapely.make_valid(u[1]) for u in units], dtype=object)
     totals = np.array([float(u[2]) for u in units])
     whole, part = (people or (lambda g, i: ghsl_people(g, epoch, inside=i)))(geoms, boundary)
     shapely.prepare(boundary)

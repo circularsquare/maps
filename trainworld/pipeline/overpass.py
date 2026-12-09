@@ -101,7 +101,8 @@ def polygon(el):
     """A closed way's or a multipolygon relation's lon/lat polygon from `out geom`, else None.
     A relation needs `out geom` with body verbosity: `out geom tags` leaves out its members."""
     from shapely.geometry import Polygon
-    from shapely.ops import unary_union, polygonize
+    from shapely.ops import polygonize
+    from geom import overlay, unite
     from shapely.geometry import LineString
     from shapely import make_valid
     if el["type"] == "way":
@@ -116,13 +117,13 @@ def polygon(el):
                  for m in el.get("members", []) if m.get("role") in ("outer", "") and len(m.get("geometry") or []) >= 2]
         inner = [LineString([(v["lon"], v["lat"]) for v in m["geometry"]])
                  for m in el.get("members", []) if m.get("role") == "inner" and len(m.get("geometry") or []) >= 2]
-        polys = list(polygonize(unary_union(outer))) if outer else []
+        polys = list(polygonize(unite(outer))) if outer else []
         if not polys:
             return None
-        p = unary_union(polys)
-        holes = list(polygonize(unary_union(inner))) if inner else []
+        p = unite(polys)
+        holes = list(polygonize(unite(inner))) if inner else []
         if holes:
-            p = p.difference(unary_union(holes))
+            p = overlay(p, "difference", unite(holes))
         p = make_valid(p)
         return p if p.area > 0 else None
     return None

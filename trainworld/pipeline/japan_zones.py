@@ -32,6 +32,7 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from geom import overlay, unite  # noqa: E402
 import build_city as b  # noqa: E402
 import geofabrik  # noqa: E402
 import japan  # noqa: E402
@@ -70,7 +71,6 @@ GRID = [(pw, km) for pw in (1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4) for km in (16.0, 
 def _poly(region):
     """A Geofabrik region's .poly as a shapely geometry."""
     from shapely.geometry import Polygon
-    from shapely import union_all
     path = japan._get(geofabrik.url(f"asia/japan/{region}", ".poly"), os.path.join(b.RAW, "osm", f"asia_japan_{region}.poly"))
     rings, cur, hole = [], None, False
     for line in open(path, encoding="utf-8").read().splitlines()[1:]:
@@ -87,19 +87,17 @@ def _poly(region):
             continue
         x, y = t.split()[:2]
         cur.append((float(x), float(y)))
-    outer = union_all([Polygon(r) for h, r in rings if not h])
+    outer = unite([Polygon(r) for h, r in rings if not h])
     holes = [Polygon(r) for h, r in rings if h]
-    return outer.difference(union_all(holes)) if holes else outer
+    return overlay(outer, "difference", unite(holes)) if holes else outer
 
 
 def _unit_geom(u):
-    from shapely import union_all
-    return union_all([m[3] for m in japan.municipalities([u])]).buffer(0)
+    return unite([m[3] for m in japan.municipalities([u])]).buffer(0)
 
 
 def plan():
     import shapely
-    from shapely import union_all
     units = list(PREFS) + list(HOKKAIDO)
     geom = {u: _unit_geom(u) for u in units + METRO}
     simple = {u: g.simplify(0.002) for u, g in geom.items()}
@@ -125,8 +123,8 @@ def plan():
     out = {}
     for z, us in zones.items():
         us = sorted(us, key=lambda x: -pop[x])
-        g = union_all([geom[x] for x in us])
-        gs = union_all([simple[x] for x in us])
+        g = unite([geom[x] for x in us])
+        gs = unite([simple[x] for x in us])
         lead = us[0]
         zid = IDS[lead]
         name = PREFS.get(lead) or HOKKAIDO_ZONES[lead][0]

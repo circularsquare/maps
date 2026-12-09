@@ -39,9 +39,10 @@ import zipfile
 import numpy as np
 import pandas as pd
 import shapely
-from shapely import STRtree, make_valid, union_all
+from shapely import STRtree, make_valid
 from shapely.geometry import mapping
 
+from geom import clip, overlay, poly_parts, unite
 import build_city as b
 import england
 
@@ -218,13 +219,13 @@ def municipalities(prefs):
                 df.loc[merged, "name"] = df.loc[merged, "code"].map(CITY_OF_WARD).map(CITY_NAME)
                 df.loc[merged, "code"] = df.loc[merged, "code"].map(CITY_OF_WARD)
             named = df[~df.code.str.endswith("000")]
-            near = union_all([make_valid(x) for x in named.geometry if x is not None]).buffer(0.02)
+            near = unite([make_valid(x) for x in named.geometry if x is not None]).buffer(0.02)
             for code, g in df.groupby("code"):
-                geom = union_all([make_valid(x) for x in g.geometry if x is not None]).buffer(0)
+                geom = unite([make_valid(x) for x in g.geometry if x is not None]).buffer(0)
                 if code == OGASAWARA:
-                    geom = geom.intersection(BONIN)
+                    geom = overlay(geom, "intersection", BONIN)
                 if code.endswith("000"):  # land of no municipality (Tokyo Bay's landfill, far islets): only beside the rest
-                    geom = union_all([p for p in getattr(geom, "geoms", [geom]) if p.intersects(near)])
+                    geom = unite([p for p in getattr(geom, "geoms", [geom]) if p.intersects(near)])
                     if geom.is_empty:
                         continue
                 feats.append({"type": "Feature", "properties": {"code": code, "name": g.name.iloc[0], "pref": pref},
@@ -241,7 +242,7 @@ def municipalities(prefs):
 
 def _drop_far_islets(parts):
     """Parts under FAR_ISLET_KM2 farther than FAR_ISLET_KM from every larger part go."""
-    k = math.cos(math.radians(union_all(parts).centroid.y))
+    k = math.cos(math.radians(unite(parts).centroid.y))
     km2 = [q.area * 111.32 ** 2 * k for q in parts]
     big = [q for q, a in zip(parts, km2) if a >= FAR_ISLET_KM2]
     tree = STRtree(big)
@@ -270,7 +271,7 @@ def reclaim_coastal(city, prefs, geoms, sea=None, foreign=None, neighbours=(), c
     if not geoms:
         return list(geoms)
     geoms = list(geoms)
-    bounds = union_all(geoms).bounds
+    bounds = unite(geoms).bounds
     lat0 = (bounds[1] + bounds[3]) / 2
     if sea is None:
         sea = ou.sea_union(bounds, lat0)
@@ -280,21 +281,21 @@ def reclaim_coastal(city, prefs, geoms, sea=None, foreign=None, neighbours=(), c
         rbox = ou.reclaim_box(bounds, lat0)
         excl = [ou.foreign_land({"JPN"}, rbox)]
         if neighbours:
-            nb_geom = union_all([m[3] for m in municipalities(list(neighbours))])
+            nb_geom = unite([m[3] for m in municipalities(list(neighbours))])
             if not nb_geom.is_empty:
-                excl.append(ou._polys_in(nb_geom, rbox))
+                excl.append(clip(nb_geom, *rbox))
         excl = [g for g in excl if g is not None and not g.is_empty]
-        foreign = union_all(excl) if excl else None
+        foreign = unite(excl) if excl else None
     for j, piece in ou.reclaimed(geoms, sea, lat0, foreign):
         if cut_existing:
             rest = ou.cut_packs(piece, {city})
-            kept = [q for q in ou._poly_parts(rest) if ou.km2(q, lat0) >= ou.RECLAIM_MIN_KM2]
+            kept = [q for q in poly_parts(rest) if ou.km2(q, lat0) >= ou.RECLAIM_MIN_KM2]
             if not kept:
                 continue
-            piece = union_all(kept)
+            piece = unite(kept)
         print(f"  {city}: {prefs[j]} takes {ou.km2(piece, lat0):.1f} km2 of reclaimed land at "
               f"{piece.centroid.x:.3f}, {piece.centroid.y:.3f}", flush=True)
-        geoms[j] = ou._meet(geoms[j], piece, "union")
+        geoms[j] = overlay(geoms[j], "union", piece)
     return geoms
 
 
@@ -310,12 +311,12 @@ def boundary_file(city, prefs, far_islets=True, neighbours=None, refresh=False):
     ms = municipalities(prefs)
     geoms = []
     for p in prefs:
-        g = union_all([m[3] for m in ms if m[2] == p]).buffer(0)
+        g = unite([m[3] for m in ms if m[2] == p]).buffer(0)
         # N03 draws every pier, breakwater and rock apart: parts under about 0.02 km² go
         parts = [q for q in getattr(g, "geoms", [g]) if q.area >= MIN_PART_DEG2]
         if not far_islets:
             parts = _drop_far_islets(parts)
-        geoms.append(make_valid(union_all(parts)))
+        geoms.append(unite(parts))
     geoms = reclaim_coastal(city, prefs, geoms, neighbours=neighbours)
     feats = [{"type": "Feature", "properties": {"pref": p}, "geometry": mapping(g)} for p, g in zip(prefs, geoms)]
     with open(out + ".part", "w", encoding="utf-8") as f:
@@ -330,7 +331,7 @@ _LAND = {}
 def _land(prefs, neighbours):
     key = tuple(sorted(set(prefs) | set(neighbours)))
     if key not in _LAND:
-        _LAND[key] = union_all([m[3] for m in municipalities(list(key))])
+        _LAND[key] = unite([m[3] for m in municipalities(list(key))])
         shapely.prepare(_LAND[key])
     return _LAND[key]
 
@@ -799,7 +800,7 @@ def outline(city):
     with open(boundary_file(city, cfg["prefectures"], far_islets=cfg.get("kind") != "zone",
                             neighbours=cfg.get("neighbours"))) as f:
         fc = json.load(f)
-    merged = union_all([make_valid(shape(ft["geometry"])) for ft in fc["features"]])
+    merged = unite([make_valid(shape(ft["geometry"])) for ft in fc["features"]])
     for p in getattr(merged, "geoms", [merged]):
         ax.plot(*p.exterior.xy, color="k", lw=0.8)
         for r in p.interiors:
@@ -822,7 +823,7 @@ def fetch(city):
     municipalities(sorted(set(prefs) | set(nb)))
     from shapely.geometry import shape
     with open(boundary_file(city, prefs, far_islets=cfg.get("kind") != "zone", neighbours=nb)) as f:
-        bounds = union_all([shape(ft["geometry"]) for ft in json.load(f)["features"]]).bounds
+        bounds = unite([shape(ft["geometry"]) for ft in json.load(f)["features"]]).bounds
     for sid in (POP_MESH, JOBS_MESH):
         t = mesh_table(sid, first_meshes(bounds))
         print(f"{sid}: {len(t):,} meshes; columns {list(t.columns[:3])}; first column total {t.iloc[:, 0].sum():,.0f}", flush=True)

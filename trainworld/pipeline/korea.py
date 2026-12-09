@@ -22,9 +22,10 @@ import sys
 
 import numpy as np
 import shapely
-from shapely import make_valid, union_all
+from shapely import make_valid
 from shapely.geometry import mapping, shape
 
+from geom import overlay, unite
 import build_city as b
 import england
 
@@ -116,8 +117,8 @@ def districts_file(city):
     pts = np.array([make_valid(g).representative_point() for g in lower.geometry], dtype=object)
     in_prov = {sido: shapely.contains(p, pts) for sido, p in prov.items()}
     feats, missing = [], []
-    w, s, e, n = union_all(list(prov.values())).bounds
-    sea = union_all(osm_water.sea((w - 0.01, s - 0.01, e + 0.01, n + 0.01)))
+    w, s, e, n = unite(list(prov.values())).bounds
+    sea = unite(osm_water.sea((w - 0.01, s - 0.01, e + 0.01, n + 0.01)))
     for code, sido, name, pop in units(city):
         parts, srcs, latins = [], [], []
         for osm_name in REGIONS[city].get("osm_names", {}).get(code, [name.split()[-1]]):
@@ -138,7 +139,7 @@ def districts_file(city):
             latins.append(m.group(1) if m else osm_name)
         if not parts:
             continue
-        g = union_all(parts).buffer(0).difference(sea).buffer(0)
+        g = overlay(unite(parts).buffer(0), "difference", sea).buffer(0)
         if g.geom_type == "MultiPolygon":
             g = shapely.MultiPolygon([p for p in g.geoms if p.area > 1e-6])
         feats.append({"type": "Feature", "properties": {"code": code, "name": f"{SIDO[sido]} {name}",
@@ -164,7 +165,7 @@ def boundary_file(city):
     """The districts dissolved, for tier0's `boundary_file`; its path."""
     out = raw(f"{city}_outline.geojson")
     if not os.path.exists(out):
-        g = union_all([d[1] for d in districts(city)]).buffer(0)
+        g = unite([d[1] for d in districts(city)]).buffer(0)
         with open(out + ".part", "w", encoding="utf-8") as f:
             json.dump({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"city": city},
                                                                    "geometry": mapping(g)}]}, f)
@@ -202,7 +203,7 @@ if __name__ == "__main__":
         sys.exit()
     city = sys.argv[1]
     ds = districts(city)
-    g = union_all([d[1] for d in ds])
+    g = unite([d[1] for d in ds])
     km2 = 111.32 * 110.57 * 0.80  # degrees squared to km2 near 37 N
     print(f"{city}: {len(ds)} districts, {sum(d[2] for d in ds):,} people, outline {g.geom_type}, "
           f"{len(getattr(g, 'geoms', [g]))} parts, about {g.area * km2:,.0f} km2, bounds {tuple(round(v, 3) for v in g.bounds)}")

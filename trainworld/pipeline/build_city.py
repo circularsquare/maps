@@ -31,8 +31,9 @@ import pandas as pd
 import requests
 import shapefile  # pyshp
 from shapely.geometry import mapping, shape
-from shapely import make_valid, union_all
+from shapely import make_valid
 
+from geom import unite
 import airport_jobs
 from country_rules import PACK_COUNTRY
 import group_quarters
@@ -785,7 +786,7 @@ def build_boundary(city, cfg):
     tiger = tiger_counties.counties(fetch)
     absent = [c for c in cfg["counties"] if c not in tiger]
     assert not absent, f"TIGER counties missing {absent}"
-    drawn = union_all([tiger[c] for c in cfg["counties"]])
+    drawn = unite([tiger[c] for c in cfg["counties"]])
     path = fetch(COUNTIES)
     r = shapefile.Reader(path)
     fields = [f[0] for f in r.fields[1:]]
@@ -794,7 +795,7 @@ def build_boundary(city, cfg):
              if sr.record[gi] in cfg["counties"]]
     found = len(geoms)
     assert found == len(cfg["counties"]), f"found {found} of {len(cfg['counties'])} counties"
-    merged = union_all(geoms)
+    merged = unite(geoms)
 
     def rnd(c):
         if isinstance(c, (list, tuple)) and c and isinstance(c[0], (int, float)):

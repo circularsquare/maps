@@ -17,7 +17,8 @@ import numpy as np
 import shapefile  # pyshp
 import shapely
 from shapely.geometry import box, shape
-from shapely import make_valid, union_all
+from shapely import make_valid
+from geom import overlay, unite
 
 R_EARTH = 6371008.8
 TIGER_AREAWATER = "https://www2.census.gov/geo/tiger/TIGER2020/AREAWATER/tl_2020_{fips}_areawater.zip"
@@ -148,8 +149,8 @@ def water_geometries(bbox_ll, fetch, counties_zip):
         geoms += [g for g in gs if g.intersects(ext)]
     n_area = len(geoms)
     sgeoms, srecs = read_shp(fetch(TIGER_STATES), bbox_ll)
-    land_states = union_all([g.intersection(ext) for g in sgeoms])
-    sea = ext.difference(land_states)
+    land_states = unite([overlay(g, "intersection", ext) for g in sgeoms])
+    sea = overlay(ext, "difference", land_states)
     if not sea.is_empty:
         geoms.append(sea)
     info = {"counties": fips, "areawater_polygons": n_area,

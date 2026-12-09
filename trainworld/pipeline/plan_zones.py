@@ -14,10 +14,11 @@ from pathlib import Path
 import numpy as np
 import pyogrio
 import shapely
-from shapely import STRtree, contains_xy, union_all
+from shapely import STRtree, contains_xy
 from shapely.geometry import mapping, shape
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from geom import overlay, polygonal, unite  # noqa: E402
 import ground_detour  # noqa: E402
 from country_rules import (  # noqa: E402
     ABSORB,
@@ -80,7 +81,6 @@ from plan_sources import (  # noqa: E402
     make_id,
     ne_cached,
     packs,
-    polygonal,
     retired_ids,
     solve_region,
     state_lost,
@@ -182,7 +182,7 @@ def unit_borders(simple):
         for b in tree.query(near, predicate="intersects"):
             j = ids[b]
             if b > a:
-                ln = simple[i].boundary.intersection(simple[j].buffer(1000)).length
+                ln = overlay(simple[i].boundary, "intersection", simple[j].buffer(1000)).length
                 if ln > 0:
                     adj[i][j] = adj[j][i] = ln
     return adj
@@ -249,7 +249,7 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
     def geo(z):  # a zone's lead and unit count name its shape (a cut's halves drop theirs)
         k = (z, len(zones[z]))
         if k not in shapes:
-            shapes[k] = union_all([simple[i] for i in zones[z]])
+            shapes[k] = unite([simple[i] for i in zones[z]])
         return shapes[k]
 
     def nbrs(z):
@@ -315,7 +315,7 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         if cities and any(i in cities for i in zones[z]) and any(i in cities for i in zones[o]):
             return False, f"partner {r:.2f}, two cities"
         bigger = max((geo(z), geo(o)), key=lambda g: g.area)
-        c = hull(union_all([geo(z), geo(o)]))
+        c = hull(unite([geo(z), geo(o)]))
         if c >= min(COMPACT_HULL, hull(bigger) - COMPACT_SLACK):
             rise = mountains(z, o)
             if rise > MOUNTAIN_RISE:
@@ -332,16 +332,16 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         f["units"] = {}
         for b in (ftree.query(f["near"], predicate="intersects") if ftree else ()):
             i = free[b]
-            ln = simple[i].boundary.intersection(f["near"]).length
+            ln = overlay(simple[i].boundary, "intersection", f["near"]).length
             if ln > 0:
                 f["units"][i] = ln
     for f in fx:
         land = 0.0
         if f["units"]:
-            land = f["geom"].boundary.intersection(union_all([simple[i] for i in f["units"]]).buffer(1000)).length
+            land = overlay(f["geom"].boundary, "intersection", unite([simple[i] for i in f["units"]]).buffer(1000)).length
         for o in fx:
             if o is not f and o["geom"].intersects(f["near"]):
-                land += f["geom"].boundary.intersection(o["near"]).length
+                land += overlay(f["geom"].boundary, "intersection", o["near"]).length
         f["land"] = land
     fx = [f for f in fx if f["land"] > 0]
 
@@ -349,13 +349,13 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         c0, c1, c2, c3 = gq.bounds
         if c0 > b[2] or c2 < b[0] or c1 > b[3] or c3 < b[1] or not land or not gq.intersects(near):
             return False
-        return gq.intersection(hull).area >= WRAP_HULL * gq.area and gq.boundary.intersection(near).length >= WRAP_BORDER * land
+        return overlay(gq, "intersection", hull).area >= WRAP_HULL * gq.area and overlay(gq.boundary, "intersection", near).length >= WRAP_BORDER * land
 
     def wraps(z, o):
         """T-1005, T-1087: whether the union of z and o wraps another zone or a fixed area: half of its
         area in the union's convex hull, the union holding half of its border with zones and fixed
         areas (coast, dead space and other countries do not count)."""
-        return bool(wrapped_by(union_all([geo(z), geo(o)]), (z, o), first=True))
+        return bool(wrapped_by(unite([geo(z), geo(o)]), (z, o), first=True))
 
     def wrapped_by(m, skip=(), skip_f=None, first=False):
         """The zones (("z", lead)) and fixed areas (("f", index)) that shape m wraps, but those in `skip`
@@ -406,7 +406,7 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                 # gun round Gwangju built a ring that the cut then split between Mokpo and Muan)
                 cand = sorted(border, key=lambda o: (to.get(("z", o), 0.0), border[o]), reverse=True)
                 into = next((o for o in cand if not wraps(z, o)), cand[0])
-                km = ground_length(g.boundary.intersection(geo(into).buffer(1000))) / 1000
+                km = ground_length(overlay(g.boundary, "intersection", geo(into).buffer(1000))) / 1000
                 how = f"biggest partner{' that wraps nothing' if into != cand[0] else ''}, shared border {km:.0f} km"
             elif border:
                 c = centre(z)
@@ -489,7 +489,7 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         for a in range(len(shp)):
             for b in tree.query(nears[a], predicate="intersects"):
                 if b != a:
-                    nb[a][int(b)] = gs[b].boundary.intersection(nears[a]).length
+                    nb[a][int(b)] = overlay(gs[b].boundary, "intersection", nears[a]).length
         out = []
         for a, (t, k) in enumerate(shp):
             if t != "z":
@@ -499,7 +499,7 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                 land = sum(nb[x].get(b, 0.0) for x in nb[b])
                 if not land or not gs[b].area:
                     continue
-                ih = gs[b].intersection(hull).area / gs[b].area
+                ih = overlay(gs[b], "intersection", hull).area / gs[b].area
                 if ih >= WRAP_HULL and ln / land >= WRAP_BORDER:
                     out.append((ih + ln / land, k, shp[b]))
         return sorted(out, reverse=True)
@@ -540,7 +540,7 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                 continue
             if not (one_piece(arm, links) and one_piece(rest, links)):
                 continue
-            m = union_all([simple[i] for i in rest])
+            m = unite([simple[i] for i in rest])
             near = m.buffer(1000)
             if not wrapped(gb, land, m.convex_hull, near, near.bounds):
                 best = (n, sorted(rest, key=lambda i: i != z), arm)  # the rest keeps z's lead
@@ -552,16 +552,16 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         the arm touches it, it is the arm's biggest travel partner and the two wrap nothing b alone
         does not (Whistler and Pemberton to Vancouver); else ("z", o), a zone it touches whose union with
         it wraps nothing, its biggest partner first; else ("alone",) when it holds `alone_min`."""
-        ag = union_all([simple[i] for i in arm])
+        ag = unite([simple[i] for i in arm])
         to = travel(z, arm)
         if t == "f" and fx[b]["id"] in takers and any(fx[b]["units"].get(i, 0.0) > 0 for i in arm):
             if max(to, key=to.get, default=None) == ("f", fx[b]["id"]):
                 g = fx[b]["geom"]
-                if not wrapped_by(union_all([g, ag]), (z,), b) - wrapped_by(g, (z,), b):
+                if not wrapped_by(unite([g, ag]), (z,), b) - wrapped_by(g, (z,), b):
                     return ("f", b)
         near = {owner[j] for i in arm for j in adj[i] if j in owner and owner[j] != z}
         for o in sorted(near, key=lambda o: to.get(("z", o), 0.0), reverse=True):
-            if not wrapped_by(union_all([ag, geo(o)]), (z, o), first=True):
+            if not wrapped_by(unite([ag, geo(o)]), (z, o), first=True):
                 return ("z", o)
         if sum(by[i].free for i in arm) >= alone_min:
             return ("alone",)
@@ -1082,7 +1082,7 @@ def group_units(units, free, level, gap_m):
                 if by[i].parents:
                     first[tuple(by[i].parents[0])] += by[i].free
             g = Unit(par[0] if n == 0 else f"{par[0]}-{n + 1}", par[1], by[mem[0]].iso,
-                     polygonal(union_all([by[i].geom for i in mem])),
+                     polygonal(unite([by[i].geom for i in mem])),
                      ([first.most_common(1)[0][0]] if first else []) + [tuple(par)])
             px = [by[i].px for i in mem]
             g.px = tuple(np.concatenate([q[k] for q in px]) for k in range(3))
@@ -1129,7 +1129,7 @@ def metro_belts(flows, by, free, grow, areas, cap=CAP):
         cand = sorted((i for i, b in best.items() if b == a), key=lambda i: -by[i].free)
         if not cand:
             continue
-        reach = union_all([shp(i) for us in r["units"].values() for i in us if i in by]).buffer(1000)
+        reach = unite([shp(i) for us in r["units"].values() for i in us if i in by]).buffer(1000)
         n, added = r["people"], []
         while True:
             nxt = [i for i in cand if i not in added and reach.intersects(shp(i))]
@@ -1140,7 +1140,7 @@ def metro_belts(flows, by, free, grow, areas, cap=CAP):
                 if n + by[i].free <= cap:
                     added.append(i)
                     n += by[i].free
-            reach = union_all([reach] + [shp(i).buffer(1000) for i in nxt if i in added])
+            reach = unite([reach] + [shp(i).buffer(1000) for i in nxt if i in added])
         if added:
             out[a] = added
     return out
@@ -1198,12 +1198,12 @@ def metro_remnants(zby, free, members, by, grow, fixed, fixed_units, travel, lev
         """What row k grown by units `js` would wrap that k alone does not (Montreal's row already
         wraps Chambly): a key, or None."""
         r = shp[("f", k)]
-        m = union_all([r] + [shp[j] for j in js])
+        m = unite([r] + [shp[j] for j in js])
         hull, near = m.convex_hull, m.buffer(1000)
         was = None
 
         def wrapped(g, q, hull, near):
-            return g.intersection(hull).area >= WRAP_HULL * g.area and g.boundary.intersection(near).length >= WRAP_BORDER * land[q]
+            return overlay(g, "intersection", hull).area >= WRAP_HULL * g.area and overlay(g.boundary, "intersection", near).length >= WRAP_BORDER * land[q]
         for q, g in shp.items():
             if q == ("f", k) or q in js or not land.get(q) or not g.intersects(near) or not wrapped(g, q, hull, near):
                 continue
@@ -1237,7 +1237,7 @@ def metro_remnants(zby, free, members, by, grow, fixed, fixed_units, travel, lev
                         f"{names[w[1]] if isinstance(w, tuple) else zby[w].name}")
             return False
         for j in js:
-            shp[("f", k)] = union_all([shp[("f", k)], shp[j]])
+            shp[("f", k)] = unite([shp[("f", k)], shp[j]])
             for o, ln in adj.pop(j, {}).items():
                 adj[o].pop(j, None)
                 if o != ("f", k):
@@ -1293,7 +1293,7 @@ def mend_zones(groups, zby, pk, cap):
     def cut(i):
         g = zby[i].geom
         hit = [cuts[int(k)] for k in ctree.query(g, predicate="intersects")] if ctree is not None else []
-        return polygonal(g.difference(union_all(hit))) if hit else g
+        return polygonal(overlay(g, "difference", unite(hit))) if hit else g
     geo = {i: cut(i) for ids in groups.values() for i in ids}
     out = []
     for i, g in geo.items():  # a pack cutting through one unit leaves it in parts that no move of whole units mends
@@ -1312,12 +1312,12 @@ def mend_zones(groups, zby, pk, cap):
             groups[lead] = [i for i in groups[lead] if i not in pc]
             n = sum(zby[i].free for i in pc)
             tot[lead] -= n
-            g = union_all([geo[i] for i in pc]).buffer(TOUCH_M)
+            g = unite([geo[i] for i in pc]).buffer(TOUCH_M)
             best = None
             for other, oids in groups.items():
                 if other == lead or tot[other] + n > cap:
                     continue
-                b = g.intersection(union_all([geo[i] for i in oids if not geo[i].is_empty])).area if oids else 0.0
+                b = overlay(g, "intersection", unite([geo[i] for i in oids if not geo[i].is_empty])).area if oids else 0.0
                 if b > 0 and (best is None or b > best[0]):
                     best = (b, other)
             names = ", ".join(zby[i].name for i in pc[:3])
@@ -1339,7 +1339,7 @@ def cut_off(zunits, region, ids, dead=()):
     counts."""
     mine = set(ids)
     reg = {region[i] for i in ids}
-    g = union_all([u.geom for u in zunits if u.id in mine])
+    g = unite([u.geom for u in zunits if u.id in mine])
     return not any(u.id not in mine and u.id not in dead and region.get(u.id) in reg
                    and u.geom.distance(g) <= CUT_OFF_TOUCH_M for u in zunits)
 
@@ -1351,7 +1351,7 @@ def gap_picks(iso, units, by, dead, free, held, pk):
     cand = [(d["unit"], by[d["unit"]].geom) for d in dead if "per_km2" in d and d["unit"] in by]
     if not cand:
         return {}
-    box = union_all([g for _, g in cand]).buffer(gap_fill.PAIR_KM * 1000)
+    box = unite([g for _, g in cand]).buffer(gap_fill.PAIR_KM * 1000)
     built = [q["geom"] for q in pk.values() if q["geom"].intersects(box)]
     built += [u.geom for u in units if (u.id in held or u.id in set(free)) and u.geom.intersects(box)]
     land = [h for c, h in ne_cached()[0] if c != iso and h.intersects(box)]
@@ -1362,13 +1362,13 @@ def gap_picks(iso, units, by, dead, free, held, pk):
 def gap_join(iso, ids, by, kept):
     """The kept (built) zone row of the country whose units share the longest border with units `ids` (T-3287), or
     None."""
-    g = union_all([by[i].geom for i in ids])
+    g = unite([by[i].geom for i in ids])
     best = (0.0, None)
     for r in kept:
         mine = [by[i].geom for i in r["units"].get(iso, []) if i in by]
         if not mine:
             continue
-        km = g.boundary.intersection(union_all(mine).buffer(2500)).length / 1000
+        km = overlay(g.boundary, "intersection", unite(mine).buffer(2500)).length / 1000
         if km > best[0]:
             best = (km, r)
     return best[1]
@@ -1384,10 +1384,10 @@ def metro_fill(cand, geoms, metros, land):
     border, islands = {}, []
     for i in cand:
         near = simple[i].buffer(1000)
-        nb = [shapely.intersection(land[k], near) for k in (tree.query(near, predicate="intersects") if tree else ())]
-        nb += [shapely.intersection(simple[j], near) for j in cand if j != i and simple[j].intersects(near)]
+        nb = [overlay(land[k], "intersection", near) for k in (tree.query(near, predicate="intersects") if tree else ())]
+        nb += [overlay(simple[j], "intersection", near) for j in cand if j != i and simple[j].intersects(near)]
         nb = [g for g in nb if not g.is_empty and g.area > 0]
-        km = simple[i].boundary.intersection(union_all(nb).buffer(1000)).length if nb else 0.0
+        km = overlay(simple[i].boundary, "intersection", unite(nb).buffer(1000)).length if nb else 0.0
         if km > 0:
             border[i] = km
         else:
@@ -1401,7 +1401,7 @@ def metro_fill(cand, geoms, metros, land):
         for i, km in border.items():
             if i in out or mtree is None:
                 continue
-            share = {mtree_ids[b]: simple[i].boundary.intersection(grown[mtree_ids[b]]).length / km
+            share = {mtree_ids[b]: overlay(simple[i].boundary, "intersection", grown[mtree_ids[b]]).length / km
                      for b in mtree.query(simple[i], predicate="intersects")}
             k, f = max(share.items(), key=lambda kv: kv[1], default=(None, 0.0))
             if f >= METRO_FILL_SHARE:
@@ -1410,7 +1410,7 @@ def metro_fill(cand, geoms, metros, land):
             return out, islands
         out.update(new)
         for k in set(new.values()):
-            grown[k] = union_all([grown[k]] + [simple[i].buffer(1000) for i, kk in new.items() if kk == k])
+            grown[k] = unite([grown[k]] + [simple[i].buffer(1000) for i, kk in new.items() if kk == k])
 
 
 def metro_fill_picks(iso, by, empty, dead, rows, pk):
@@ -1421,19 +1421,19 @@ def metro_fill_picks(iso, by, empty, dead, rows, pk):
     ptree = STRtree([q["geom"] for q in pks]) if pks else None
 
     def in_pack(g):
-        return ptree is not None and sum(g.intersection(pks[k]["geom"]).area
+        return ptree is not None and sum(overlay(g, "intersection", pks[k]["geom"]).area
                                          for k in ptree.query(g, predicate="intersects")) >= 0.5 * g.area
     cand = [i for i in empty if not in_pack(by[i].geom)]
     cand += [d["unit"] for d in dead if ("per_km2" in d or "within_reach" in d) and d["unit"] in by]
     if not cand:
         return {}, []
-    box = union_all([by[i].geom.envelope for i in cand]).buffer(5000)
+    box = unite([by[i].geom.envelope for i in cand]).buffer(5000)
     metros = {}
     for r in rows:
         if r.get("kind") == "zone" or held_row(r) or iso not in (r.get("units") or {}):
             continue
         gs = [by[i].geom for i in r["units"][iso] if i in by] + ([pk[r["id"]]["geom"]] if r["id"] in pk else [])
-        g = union_all(gs) if gs else None
+        g = unite(gs) if gs else None
         if g is not None and g.intersects(box):
             metros[r["id"]] = g
     if not metros:
@@ -1442,8 +1442,8 @@ def metro_fill_picks(iso, by, empty, dead, rows, pk):
     land = [u.geom for i, u in by.items() if i not in mine and u.geom.intersects(box)]
     land += [q["geom"] for q in pks if q["geom"].intersects(box)]
     land += [h for c, h in ne_cached()[0] if c != iso and h.intersects(box)]
-    own = union_all([by[i].geom for i in cand])
-    land = [g for g in (shapely.intersection(g, box).difference(own) for g in land) if not g.is_empty and g.area > 0]
+    own = unite([by[i].geom for i in cand])
+    land = [g for g in (overlay(overlay(g, "intersection", box), "difference", own) for g in land) if not g.is_empty and g.area > 0]
     out, islands = metro_fill(cand, {i: by[i].geom for i in cand}, metros, land)
     return out, [i for i in islands if any(by[i].geom.distance(g) < 5000 for g in metros.values())]
 
@@ -1539,7 +1539,7 @@ def lost_cover(ext, before, pk_all, changes, pop):
             if g is None:
                 continue
             near = [feats[i] for i in tree.query(g, predicate="intersects")]
-            left = polygonal(g.difference(union_all(near))) if near else g
+            left = polygonal(overlay(g, "difference", unite(near))) if near else g
             if left is None or left.is_empty:
                 out.append((c["iso"], k, 0.0, 0))
                 continue
@@ -1686,7 +1686,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                 tree = STRtree([u.geom for u in units])
                 for uid, name, g in lost:
                     k = min(tree.query_nearest(g, all_matches=True),
-                            key=lambda k: -g.boundary.intersection(units[k].geom.buffer(100)).length)
+                            key=lambda k: -overlay(g.boundary, "intersection", units[k].geom.buffer(100)).length)
                     t = Unit(uid, name, iso, g, units[int(k)].parents)
                     t.pop = float(pop.inside(g)[2].sum())
                     units.append(t)
@@ -1806,10 +1806,10 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                 wp.measure(pop, cand)
                 picked = assign_free_metros(cand, [by[i] for i in free], [by[i].geom for i in held if i in by], pk, units)
                 for m, us, n in picked:
-                    g = polygonal(union_all([u.geom for u in us]))
+                    g = polygonal(unite([u.geom for u in us]))
                     cut = [q["geom"] for q in pk.values() if q["geom"].intersects(g)]
                     if cut:
-                        g = polygonal(g.difference(union_all(cut)))
+                        g = polygonal(overlay(g, "difference", unite(cut)))
                     ll = to_ll(g)
                     best = densest_free(us)
                     lon, lat = INV.transform(best[1], best[2])
@@ -1852,9 +1852,9 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
             """Unbuilt metro row k grown by units `add`, recorded under source[key]."""
             r = json.loads(json.dumps(grown[k][0] if k in grown else grow[k]))
             us = [by[i] for i in r["units"][iso]] + [by[i] for i in add]
-            g = polygonal(union_all([u.geom for u in us]))
+            g = polygonal(unite([u.geom for u in us]))
             cut = [q["geom"] for q in pk.values() if q["geom"].intersects(g)]
-            ll = to_ll(polygonal(g.difference(union_all(cut))) if cut else g)
+            ll = to_ll(polygonal(overlay(g, "difference", unite(cut))) if cut else g)
             had = r.get("source", {}).get(key, {}).get("units", [])
             r["units"][iso] = r["units"][iso] + add
             r["people"] = round(r["people"] + sum(by[i].free for i in add))
@@ -1905,7 +1905,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                 points[("pack", r["id"])] = (x, y, p)
                 fixed_units[r["id"]].append(("pack", r["id"]))
             else:
-                g = union_all([by[i].geom for i in mine if i in by])
+                g = unite([by[i].geom for i in mine if i in by])
                 px = [by[i].px for i in mine if i in by and by[i].px is not None] or [(np.zeros(0),) * 3]
                 x, y, p = (np.concatenate([q[k] for q in px]) for k in range(3))
             s = float(p.sum())
@@ -2029,10 +2029,10 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
         carry = carried_names(iso, list(old.values()), by, groups)
         for lead, ids in sorted(groups.items(), key=lambda kv: -sum(by[i].free for i in kv[1])):
             us = sorted((by[i] for i in ids), key=lambda u: -u.free)
-            g = polygonal(union_all([u.geom for u in us]))
+            g = polygonal(unite([u.geom for u in us]))
             cut = [q["geom"] for q in pk.values() if q["geom"].intersects(g)]
             if cut:
-                g = polygonal(g.difference(union_all(cut)))
+                g = polygonal(overlay(g, "difference", unite(cut)))
             ll = to_ll(g)
             best = densest_free(us)
             # the most populous unit with a name in Latin script (Taiwan's file has some in Chinese only); a
@@ -2114,9 +2114,9 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
             r = json.loads(json.dumps(next(x for x in rows if x["id"] == k)))
             joined_was[k] = list(r["units"][iso])
             us = [by[i] for i in r["units"][iso] if i in by] + [by[i] for i in add]
-            g = polygonal(union_all([u.geom for u in us] + ([pk[k]["geom"]] if k in pk else [])))
+            g = polygonal(unite([u.geom for u in us] + ([pk[k]["geom"]] if k in pk else [])))
             cut = [q["geom"] for pid, q in pk.items() if pid != k and q["geom"].intersects(g)]
-            ll = to_ll(polygonal(g.difference(union_all(cut))) if cut else g)
+            ll = to_ll(polygonal(overlay(g, "difference", unite(cut))) if cut else g)
             r["units"][iso] = r["units"][iso] + add
             r["people"] = round(r["people"] + sum(by[i].free for i in add))
             r["bbox"] = [round(v, 3) for v in ll.bounds]

@@ -23,9 +23,10 @@ import sys
 
 import numpy as np
 import shapely
-from shapely import make_valid, union_all
+from shapely import make_valid
 from shapely.geometry import mapping, shape
 
+from geom import overlay, unite
 import build_city as b
 import england
 import netget
@@ -84,7 +85,7 @@ def units_file(city):
     df = setores(city)
     feats = []
     for code, g in df.groupby("CD_MUN"):
-        geom = union_all(g.geometry.values).buffer(0)
+        geom = unite(g.geometry.values).buffer(0)
         feats.append({"type": "Feature", "properties": {"code": code, "name": g.NM_MUN.iloc[0], "pop": int(g.v0001.sum())},
                       "geometry": mapping(geom)})
     with open(out + ".part", "w", encoding="utf-8") as f:
@@ -102,7 +103,7 @@ def boundary_file(city):
     """The municipalities dissolved, for tier0's `boundary_file`; its path."""
     out = raw(city, row_caches.BR_OUTLINE.format(city))
     if not os.path.exists(out):
-        g = union_all([u[1] for u in units(city)]).buffer(0)
+        g = unite([u[1] for u in units(city)]).buffer(0)
         with open(out + ".part", "w", encoding="utf-8") as f:
             json.dump({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"city": city},
                                                                    "geometry": mapping(g)}]}, f)
@@ -148,7 +149,7 @@ def unit_states(units):
     out = set()
     for g in gs:
         for i in tree.query(g, predicate="intersects"):
-            if g.intersection(top[i]).area > 0.01 * g.area:
+            if overlay(g, "intersection", top[i]).area > 0.01 * g.area:
                 out.add(feats["ADM1"][i]["properties"]["shapeISO"][3:])
     return sorted(out)
 
@@ -560,7 +561,7 @@ def check(args):
         row = rows[rid]
         header, a = read_pack.load_pack(rid, packs=os.path.join(b.WORK, "res9"))
         with open(os.path.join(b.PACKS, f"{rid}.boundary.geojson"), encoding="utf-8") as f:
-            boundary = union_all([make_valid(shape(ft["geometry"])) for ft in json.load(f)["features"]]).buffer(0)
+            boundary = unite([make_valid(shape(ft["geometry"])) for ft in json.load(f)["features"]]).buffer(0)
         import h3
         ll = np.array([h3.cell_to_latlng(h3.int_to_str(int(c))) for c in a["h3"]])
         sig = {"h3": a["h3"].astype(np.uint64), "lat": ll[:, 0], "lon": ll[:, 1], "pop": a["pop"].astype(float)}
@@ -588,7 +589,7 @@ if __name__ == "__main__":
         sys.exit(0)
     city = sys.argv[1]
     us = units(city)
-    g = union_all([u[1] for u in us])
+    g = unite([u[1] for u in us])
     km2 = 111.32 * 110.57 * 0.917  # degrees squared to km2 near 23.5 S
     print(f"{city}: {len(us)} municipalities, census 2022 {sum(p['pop'] for p, _ in us):,}, outline {g.geom_type}, "
           f"{len(getattr(g, 'geoms', [g]))} parts, {sum(len(q.interiors) for q in getattr(g, 'geoms', [g]))} holes, "

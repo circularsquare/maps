@@ -40,8 +40,8 @@ import scipy
 import shapely
 from shapely import STRtree
 from shapely.geometry import LineString, Polygon, box
-from shapely.ops import unary_union
 
+from geom import clip, overlay, unite
 import osm_water
 
 REACH_M = 5000
@@ -98,8 +98,8 @@ def zone_polygon(rings):
     depth = [sum(1 for j in tree.query(rp, predicate="within") if j != i) for i, rp in enumerate(reps)]
     out = None
     for d in sorted(set(depth)):
-        level = unary_union([p for p, k in zip(polys, depth) if k == d])
-        out = level if out is None else (out.union(level) if d % 2 == 0 else out.difference(level))
+        level = unite([p for p, k in zip(polys, depth) if k == d])
+        out = level if out is None else (overlay(out, "union", level) if d % 2 == 0 else overlay(out, "difference", level))
     return out
 
 
@@ -220,7 +220,7 @@ def _tile_task(a):
         g = shapely.simplify(df.geometry.to_numpy(), SEA_TOL_M / 111000, preserve_topology=False)
         bad = ~shapely.is_valid(g)
         g[bad] = shapely.make_valid(g[bad])
-        g = only_polys(unary_union(shapely.clip_by_rect(g, x, y, x + 1, y + 1)))
+        g = only_polys(unite([clip(q, x, y, x + 1, y + 1) for q in g]))
         if not g.is_empty:
             g = only_polys(shapely.make_valid(shapely.transform(g, merc)))
             if not g.is_empty:
@@ -314,7 +314,7 @@ def _window_task(xy):
     if not geoms:
         return {}
     stree = STRtree(geoms)
-    S = only_polys(unary_union([shapely.clip_by_rect(geoms[i], *b) for i in sorted(stree.query(ext_m))]))
+    S = only_polys(unite([clip(geoms[i], *b) for i in sorted(stree.query(ext_m))]))
     if S.is_empty:
         return {}
     here = [int(i) for i in _near(b)]
@@ -330,20 +330,20 @@ def _finish_task(a):
     z, Lz = zid[i], _geom(i)
     kz = k[z]
     t = 300 * kz
-    w = [p for p in polys_of(unary_union([shapely.from_wkb(d) for d in pieces])) if p.distance(Lz) < 1.0 and p.area > (SAMPLE_M * kz) ** 2]
+    w = [p for p in polys_of(unite([shapely.from_wkb(d) for d in pieces])) if p.distance(Lz) < 1.0 and p.area > (SAMPLE_M * kz) ** 2]
     if not w:
         return None
-    w = unary_union(w)
-    grown = rings_of(only_polys(unary_union([Lz, w])))
+    w = unite(w)
+    grown = rings_of(only_polys(unite([Lz, w])))
     # into its own land by 2t but no nearer than t to another zone's, so that with the zone's own
     # boundary (within t of this outline) it leaves no gap at the coast
     band = w.buffer(2 * t, quad_segs=2)
     b = band.bounds
-    others = [shapely.clip_by_rect(_geom(int(j)), b[0] - t, b[1] - t, b[2] + t, b[3] + t) for j in _near(b) if int(j) != i]
-    band = band.intersection(Lz)
+    others = [clip(_geom(int(j)), b[0] - t, b[1] - t, b[2] + t, b[3] + t) for j in _near(b) if int(j) != i]
+    band = overlay(band, "intersection", Lz)
     if others:
-        band = band.difference(unary_union(others).buffer(t, quad_segs=2))
-    wf = only_polys(shapely.make_valid(unary_union([w, band]).simplify(t, preserve_topology=True)))
+        band = overlay(band, "difference", unite(others).buffer(t, quad_segs=2))
+    wf = only_polys(shapely.make_valid(unite([w, band]).simplify(t, preserve_topology=True)))
     return grown, rings_of(wf, holes=False)
 
 
@@ -493,45 +493,45 @@ def window(core, here, L, k, S, ext_m, samples=None):
     the zones whose boxes meet the extent, L their polygons, S the sea over the extent; samples: a dict the
     caller keeps from window to window, holding each zone's boundary points (they depend on the zone alone)."""
     core_m = merc_box(*core)
-    Lw = {z: only_polys(shapely.clip_by_rect(L[z], *ext_m.bounds)) for z in here}
+    Lw = {z: only_polys(clip(L[z], *ext_m.bounds)) for z in here}
     Lw = {z: g for z, g in Lw.items() if not g.is_empty}
     coastal = [z for z in Lw if shapely.dwithin(Lw[z], S, GAP_M * k[z])]
     if not coastal:
         return {}
     reach = []
     for z in coastal:
-        land = Lw[z].difference(S)
+        land = overlay(Lw[z], "difference", S)
         land = land if not land.is_empty else Lw[z]
         # the reach's edge is round anyway: its land a little simplified first, for speed
         reach.append(land.simplify(100 * k[z], preserve_topology=False).buffer(REACH_M * k[z], quad_segs=4))
-    Rfull = unary_union(reach).intersection(ext_m)
-    Lnear = unary_union(list(Lw.values()))
-    Rw = Rfull.difference(Lnear)
+    Rfull = overlay(unite(reach), "intersection", ext_m)
+    Lnear = unite(list(Lw.values()))
+    Rw = overlay(Rfull, "difference", Lnear)
     kk = float(np.mean([k[z] for z in coastal]))
     gap = GAP_M * kk
 
     # land no zone holds within reach, with its strips narrower than 2 * gap opened away
-    other = only_polys(Rw.difference(S))
-    other = only_polys(other.buffer(-gap, quad_segs=2).buffer(gap, quad_segs=2).intersection(Rw))
+    other = only_polys(overlay(Rw, "difference", S))
+    other = only_polys(overlay(other.buffer(-gap, quad_segs=2).buffer(gap, quad_segs=2), "intersection", Rw))
 
     # bays: sea the zones and their reach close in
-    holes = [Polygon(r) for p in polys_of(unary_union([Rfull, Lnear])) for r in p.interiors]
+    holes = [Polygon(r) for p in polys_of(unite([Rfull, Lnear])) for r in p.interiors]
     lat = float(unmerc(np.array(ext_m.centroid.coords))[0, 1])
     holes = [h for h in holes if h.area / scale(lat) ** 2 / 1e6 <= BAY_KM2]
     if holes and not other.is_empty:
         beside = other.buffer(1, quad_segs=1)
         shapely.prepare(beside)
-        holes = [h for h in holes if not beside.intersects(h.exterior) or h.exterior.intersection(beside).length <= 0.5 * h.exterior.length]
-    fills = polys_of(shapely.intersection(unary_union(holes), S)) if holes else []
+        holes = [h for h in holes if not beside.intersects(h.exterior) or overlay(h.exterior, "intersection", beside).length <= 0.5 * h.exterior.length]
+    fills = polys_of(overlay(unite(holes), "intersection", S)) if holes else []
 
     # the sea to share: within reach or in a bay, in no zone and not other land, in pieces that meet
     # the sea
-    C = unary_union([Rw.difference(other)] + fills)
+    C = unite([overlay(Rw, "difference", other)] + fills)
     shapely.prepare(S)
     cparts = [p for p in polys_of(C) if p.intersects(core_m) and S.intersects(p)]
     if not cparts:
         return {}
-    C = unary_union(cparts)
+    C = unite(cparts)
 
     # owners' points: zones' outlines and other land's edges, not on the window's edge; a point two
     # owners hold (a border between zones, on the same vertices) is left out
@@ -571,7 +571,7 @@ def window(core, here, L, k, S, ext_m, samples=None):
     for n, cell in cells.items():
         if not n:
             continue
-        g = only_polys(cell.intersection(C).intersection(core_m))
+        g = only_polys(overlay(overlay(cell, "intersection", C), "intersection", core_m))
         if not g.is_empty:
             out[names[n]] = g
     return out
@@ -624,7 +624,7 @@ def owner_cells(pts, own):
     for f, i in zip(faces, nearest):
         by.setdefault(int(own[i]), []).append(f)
     # the faces tile the frame, so each owner's are joined as a coverage
-    return {o: shapely.coverage_union_all(fs) for o, fs in by.items()}
+    return {o: unite(fs, coverage=True) for o, fs in by.items()}
 
 
 def rings_of(g, holes=True):

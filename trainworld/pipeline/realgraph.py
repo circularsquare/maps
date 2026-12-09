@@ -56,6 +56,7 @@ os.environ.setdefault("OMP_NUM_THREADS", "2")
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))  # a script run as `python -I` has no script folder on sys.path
 NORI = HERE.parents[1] / "noritetsu"
 OUT = HERE.parent / "data" / "packs" / "realgraph"
 # T-3790: outside data/packs, since a production build, freeze and deploy take every .rgr in realgraph/; read by
@@ -170,6 +171,7 @@ def extra_tile_pieces(path, kinds=("abandoned", "construction")):
     import mapbox_vector_tile
     from pmtiles.reader import MmapSource, all_tiles
     from shapely.geometry import LineString, box
+    from geom import overlay
     want = set(kinds)
     core = box(0, 0, TILE, TILE)
     out = []
@@ -189,7 +191,7 @@ def extra_tile_pieces(path, kinds=("abandoned", "construction")):
                 for ln in lines:
                     if len(ln) < 2:
                         continue
-                    c = LineString(ln).intersection(core)
+                    c = overlay(LineString(ln), "intersection", core)
                     for p in ([c] if c.geom_type == "LineString" else list(c.geoms) if c.geom_type in ("MultiLineString", "GeometryCollection") else []):
                         if p.geom_type != "LineString" or len(p.coords) < 2:
                             continue

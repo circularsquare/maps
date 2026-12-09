@@ -41,6 +41,7 @@ import pandas as pd
 import shapely
 from shapely import make_valid
 
+from geom import overlay, unite
 import build_city as b
 from country_rules import ADMIN_TOTALS_CONFIGS as CONFIGS
 
@@ -302,7 +303,7 @@ def outline(cid):
     from shapely.geometry import shape
     with open(os.path.join(b.WORK, f"{cid}.outline.geojson"), encoding="utf-8") as f:
         fc = json.load(f)
-    return shapely.union_all([make_valid(shape(ft["geometry"])) for ft in (fc["features"] if "features" in fc else [fc])])
+    return unite([make_valid(shape(ft["geometry"])) for ft in (fc["features"] if "features" in fc else [fc])])
 
 
 def dry_pack(iso, cid, epoch=2020, quiet=True):
@@ -383,7 +384,8 @@ def shipped(iso, prefixes=(), packs=b.PACKS):
             outlines += [shape(ft["geometry"]) for ft in json.load(f)["features"]]
     ea = lambda g: gpd.GeoSeries(g, crs=4326).to_crs(6933).area.to_numpy() / 1e6
     km2 = ea(u.geometry.to_numpy())
-    inside = ea(shapely.intersection(u.geometry.to_numpy(), shapely.union_all(make_valid(outlines)))) / km2
+    whole = unite(make_valid(outlines))
+    inside = ea([overlay(g, "intersection", whole) for g in u.geometry.to_numpy()]) / km2
     ratio = got / np.maximum(want, 1.0)
     out = [f"{iso}: {len(ids)} packs in {packs}, {total / 1e6:.2f}M people; {len(u)} units, totals {want.sum() / 1e6:.2f}M, "
            f"in the packs {got.sum() / 1e6:.2f}M"]

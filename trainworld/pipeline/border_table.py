@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from geom import overlay, unite
 import borders
 import country_rules
 import realms
@@ -35,7 +36,7 @@ def clip_overseas(cc, geom):
     if box is None:
         return geom
     import shapely
-    clipped = shapely.intersection(geom, shapely.box(*box))
+    clipped = overlay(geom, "intersection", shapely.box(*box))
     return None if clipped.is_empty else clipped
 
 
@@ -52,7 +53,7 @@ def land_pairs_from_records(records):
             continue
         by_cc.setdefault(cc, []).append(g)
     codes = sorted(by_cc)
-    geoms = [shapely.union_all(by_cc[c]) for c in codes]
+    geoms = [unite(by_cc[c]) for c in codes]
     tree = shapely.STRtree(geoms)
     left, right = tree.query(geoms, predicate="intersects")
     pairs = set()
