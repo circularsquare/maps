@@ -631,7 +631,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Beta save/delete isolation and demand-island union-find fix landed on master. Remaining: cut 0.4.7.2 hotfix and port BetaOptInRow when Anita approves beta launch.
   - Goal: 0.4.7.2 branch is ready to publish when Anita approves beta launch, with beta.json toggling the opt-in banner cleanly.
   - Other: notes/T-4706.md; notes/T-5217.md
-- T-5348 [P1] {L:track-rework} Use nearby crossover for turnback and accept passed-through platforms
+- T-5348 [P1] {L:track-rework} Use nearby crossover for turnback and accept passed-through platforms (taking, 2026-12-09, agent t5348)
   - Context: Her 8800 checks 12-08 fail: an existing crossover past the end stop is passed over for a new one. Cause: T-5415 removed the two-way-stub resolver; a stub turn's wrong-way leg runs to the next station, so a new crossover is cheaper. Simplest fix needs her word on R27. artifacts/trainworld/review/t5348-t5833-diagnosis-2026-12-08.md section A.
   - Goal: Line turns back at the nearby crossover and accepts adding a platform the line runs past.
   - Other: notes/repeats.md; artifacts/trainworld/t5348-bastioni-turnback.jpg, t5348-bastioni-no-route.jpg
@@ -724,7 +724,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5892 [P2] {L:track-rework} One-way stop hover offers a half it doesn't have
   - Context: Her 12-08 (artifacts/trainworld/review/her-2026-12-08-2300/one-way-stop-boarding-only.png): a split station's stop shows one half dot, as one-way stops do, but its hover offers boarding only for the missing half. Not urgent.
   - Goal: A one-way stop's hover offers boarding or alighting only for the way that stops there
-- T-5532 [P1] {L:track-simplify} Consolidate 5 track split and join remaps into one helper
+- T-5532 [P1] {L:track-simplify} Consolidate 5 track split and join remaps into one helper (taking, 2026-12-09, agent t5532)
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
@@ -894,19 +894,12 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-5277 [P3] {L:world-rebuild} {after:the rebuild queue} Group Caucasus into one realm and merge East Timor
   - Context: Anita 12-02 (low prio): combine Georgia, Armenia, and Azerbaijan into one Caucasus region/realm, and merge East Timor (Timor-Leste) into Java.
   - Goal: Georgia, Armenia, and Azerbaijan share one Caucasus realm and Timor-Leste is merged into Java.
-- T-5657 [P1] {L:world-rebuild} Fold the inhabited Kurils into the Sakhalin zone
-  - Context: Plan-edit spec landed 12-07 (notes/T-5657/plan_edit_RUS_kurils.json: Kurils folded into khd, no new zones). Left: rebuild-queue jobs t5657-kurils-plan then t5657-kurils-khd.
-  - Goal: The Kurils are in the Sakhalin zone with a ready rebuild-queue job.
 - T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve
   - Context: maps-a4 12-08 12:50, her "why do we need to rerun the entire russia run for one region?": rebuilding one member of a big unit (Yekaterinburg in Russia's 174) solves the whole unit from scratch, about 2 h on 4 cores. Solved members could start from the previous solve's factors (like --init for fixed packs) and converge in a few iterations.
   - Goal: Rebuilding one region of a big country takes minutes of solving, not hours.
 - T-5865 [P1] {L:world-rebuild} far_km edge cases and tests from the L1 review
   - Context: Neon review of T-5548 L1 (artifacts/trainworld/gemini/t5548-l1-review-2026-12-08.md, landed 3aaade236): far_km_of can't tell an explicit null from a missing key and accepts inf; Python reads decay_km_base null as None; joint_gravity and pack_gravity paths and the Python readers have no test that fails if broken.
   - Goal: far_km settings behave as documented and a broken path fails a test.
-- T-5913 [P1] {L:world-rebuild} Joint solves run until settled; merge check allows their error
-  - Context: Russia's join (t5657-ru) rerun on the new solve rule ships mos-ru; queued right after this landing
-  - Goal: Joint solves stop once within half a percent, read_pack's kept-jobs check allows the solve's own error, and Russia ships.
-  - Other: artifacts/trainworld/review/russia-xaa-merge-2026-12-09.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)

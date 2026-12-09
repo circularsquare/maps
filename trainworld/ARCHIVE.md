@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5913 [P1] {L:world-rebuild} Joint solves run until settled; merge check allows their error (2026-12-09): Russia's rerun on the new solve rule shipped mos-ru: solve settled in 2108 s, merge and re-gate passed, freeze 20261209-052059.
+- T-5657 [P1] {L:world-rebuild} Fold the inhabited Kurils into the Sakhalin zone (2026-12-09): Kurils folded into the Sakhalin zone (khd) and shipped with Russia's whole unit rebuild, freeze 20261209-052059 (12-09 05:22)
 - T-5484 [P1] {L:track-simplify} One closed stop list and delete perdir sync_views (Stage 4) (2026-12-09): Nine stages landed (T-5672 to T-5680): a line's runs are its only stored stop record. ones, picks, plats, line_picks, sync_views, smart_picks, autofill_with_path and tidy_picks are gone. way_stops and five helpers stay, to convert older saves' stand-ins once on load (Option A). The -700 line target was not met: about +5 to +25 net (most from T-5674's single stand-in writer). Rest: T-5687, T-5863.
 - T-5680 [P1] {L:track-rework} Delete the stored stop copies (2026-12-09): Stored stop copies deleted; full Rust tests 1686 passed; NYC and Tallinn real-save invariants hold; built as planned after the close check. Close check (Claude Opus): done.
 - T-5912 [P1] {L:checks} Freeing a route moves line money outside the kept money (2026-12-09): incremental-state-rows passes on master again (120 reads, 4 seeds); Neon review PASS; no player-visible money changed. Close check (Neon): done.
