@@ -2924,3 +2924,56 @@ fn selection_all_and_rail_match_selection() {
         }
     }
 }
+
+/// T-5849: `place_trip_bands` bins cross-pack commutes, cross-pack everyday outings, and resident
+/// long trips into exact straight-line bands, scales by `day_rate`, matches `trips_at` and
+/// `cw.daily` (catching any 2x unit error), and reports `cw.leaving_by`.
+#[test]
+fn place_trip_bands_counts_commutes_everyday_and_long_trips() {
+    use crate::demand::{
+        days::{day_rate, everyday as ev_purpose, AVERAGE, LONGER, WEEKDAY, WORK},
+        lengths::survey_band,
+    };
+    let mut packs = world_packs();
+    let mut p0: serde_json::Value = serde_json::from_str(&packs[0]).unwrap();
+    p0["commute_home"] = serde_json::json!([0]);
+    p0["commute_place"] = serde_json::json!([1]);
+    p0["commute_work"] = serde_json::json!([0]);
+    p0["commute_trips"] = serde_json::json!([500.]);
+    p0["everyday_home"] = serde_json::json!([0]);
+    p0["everyday_place"] = serde_json::json!([1]);
+    p0["everyday_zone"] = serde_json::json!([0]);
+    p0["everyday_kind"] = serde_json::json!([0]);
+    p0["everyday_trips"] = serde_json::json!([300.]);
+    p0["everyday_walk"] = serde_json::json!([0.0]);
+    packs[0] = p0.to_string();
+    let rows = rows_json(&packs);
+    let api = IntercityApi::new(&composition(&packs, Some(&rows))).unwrap();
+    let (h, w) = (api.m.places[0].off as usize, api.m.places[1].off as usize);
+    let b01 = survey_band(api.m.zone_km(&api.m.zones[h], &api.m.zones[w]) as f32);
+    for day in [WEEKDAY, AVERAGE] {
+        let got = api.place_trip_bands(0, day);
+        let want_c = 1000.0 * day_rate(day, WORK) as f64;
+        let want_e = 600.0 * day_rate(day, ev_purpose(0)) as f64;
+        assert!((got.commute[b01] - want_c).abs() < 1e-6, "day {day} commute: {} vs {want_c}", got.commute[b01]);
+        assert!((got.commute.iter().sum::<f64>() - want_c).abs() < 1e-6);
+        assert!((got.everyday[0][b01] - want_e).abs() < 1e-6, "day {day} errands: {} vs {want_e}", got.everyday[0][b01]);
+        assert!((got.everyday[1..].iter().flatten().sum::<f64>()).abs() < 1e-9);
+        let want_leaving = api.m.cw.leaving_by[0] * day_rate(day, LONGER) as f64;
+        assert!((got.unplaced_long - want_leaving).abs() <= 1e-9 * want_leaving.max(1.0));
+        // sum of resident long legs over all places equals cw.daily * day_rate (directly tests 1x vs 2x)
+        let all_long: f64 = (0..api.m.places.len()).map(|p| api.place_trip_bands(p, day).long.iter().sum::<f64>()).sum();
+        let want_daily = api.m.cw.daily * day_rate(day, LONGER) as f64;
+        assert!(want_daily > 0.0 && (all_long - want_daily).abs() <= 1e-4 * want_daily, "day {day}: {all_long} vs {want_daily}");
+    }
+    // 2-place check against `trips_at` for their corridor (each place has 1 zone, so no own-place pairs)
+    let two = vec![
+        zpack(0, (0.0, 50.0), "AA", 1.0, 0, &[(0.3, 0.3, 50000., 50000.)]),
+        zpack(1, (1.0, 50.0), "AA", 1.0, 0, &[(0.3, 0.3, 40000., 40000.)]),
+    ];
+    let api2 = IntercityApi::new(&composition(&two, Some(&rows_json(&two)))).unwrap();
+    let c01 = api2.m.corridor(0, 1);
+    let corr_trips = api2.m.trips_at(c01, 0, 1);
+    let pair_long = api2.place_trip_bands(0, WEEKDAY).long.iter().sum::<f64>() + api2.place_trip_bands(1, WEEKDAY).long.iter().sum::<f64>();
+    assert!(corr_trips > 0.0 && (pair_long - corr_trips).abs() <= 1e-4 * corr_trips, "{pair_long} vs {corr_trips}");
+}

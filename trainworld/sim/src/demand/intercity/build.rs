@@ -830,6 +830,14 @@ pub fn closed_borders(market: &serde_json::Value) -> Vec<String> {
     v.sort();
     v
 }
+/// T-5849: the world JSON string for `MarketPacks::new` from `registry.json` and `market-rows.json`.
+pub fn world_json(reg: &serde_json::Value, rows_by_id: &serde_json::Value) -> Result<String, String> {
+    let m = &reg["market"];
+    let places = m["places"].as_array().ok_or("registry missing market.places")?.len();
+    let cities = reg["cities"].as_array().ok_or("registry missing cities")?;
+    let rows: Vec<&serde_json::Value> = cities.iter().filter_map(|c| rows_by_id.get(c["id"].as_str()?)).collect();
+    Ok(serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": places, "rows": rows, "closed": closed_borders(m)}).to_string())
+}
 /// T-377: the registry rows of every place a composition holds (the world given without rows):
 /// what `bin/market_pack.rs` writes into the registry.
 pub fn world_rows(header: &str) -> Result<Vec<Row>, String> {

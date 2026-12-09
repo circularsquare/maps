@@ -32,7 +32,6 @@ use trainworld_sim::demand::clock::now_ms;
 use trainworld_sim::demand::everyday::EverydayApi;
 use trainworld_sim::demand::network::{RealNet, PERIODS};
 use trainworld_sim::demand::pack;
-use trainworld_sim::track::frame::Frame;
 
 fn r1(v: &[f64]) -> Vec<f64> {
     if std::env::args().any(|a| a == "--exact") {
@@ -88,13 +87,9 @@ fn main() {
     // the everyday layer takes the commutes' parameters and walk curve as they are now
     // T-263: the world's attractions (app/src/game/attractions.json) in the pack's frame
     let attractions: Vec<f32> = get("--attractions").map_or(vec![], |p| {
-        let v: Value = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        let rows = pack::parse_attractions(&std::fs::read_to_string(&p).unwrap()).unwrap();
         let hv: Value = serde_json::from_str(&h).unwrap();
-        let f = Frame::equirect(hv["origin"]["lon"].as_f64().unwrap(), hv["origin"]["lat"].as_f64().unwrap());
-        v["rows"].as_array().unwrap().iter().flat_map(|r| {
-            let (x, y) = f.from_lonlat(r[2].as_f64().unwrap(), r[3].as_f64().unwrap());
-            [x as f32, y as f32, r[4].as_f64().unwrap() as f32]
-        }).collect()
+        pack::project_attractions(&rows, hv["origin"]["lon"].as_f64().unwrap(), hv["origin"]["lat"].as_f64().unwrap(), f64::INFINITY)
     });
     let mut ev = if has("--no-everyday") { None } else { Some(EverydayApi::beside_with(&api, &h, &b, &attractions).unwrap()) };
     let t_open = now_ms() - t0;

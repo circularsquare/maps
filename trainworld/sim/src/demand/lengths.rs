@@ -226,6 +226,44 @@ pub fn trip_length_edges() -> Vec<f32> {
     LEN_EDGES_KM.to_vec()
 }
 
+/// T-5849: straight-line distance bands for comparing against national travel surveys
+/// (`0-2, 2-5, 5-10, 10-20, 20-50, 50-100, 100-300, 300+` km). Every edge is an exact edge of
+/// `LEN_EDGES_KM`.
+pub const SURVEY_BAND_EDGES_KM: [f32; N_SURVEY_BANDS - 1] = [2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 300.0];
+pub const N_SURVEY_BANDS: usize = 8;
+pub const SURVEY_BAND_NAMES: [&str; N_SURVEY_BANDS] = ["0-2", "2-5", "5-10", "10-20", "20-50", "50-100", "100-300", "300+"];
+
+/// The survey distance band of a straight-line distance in km (`[lo, hi)`).
+#[inline]
+pub fn survey_band(km: f32) -> usize {
+    SURVEY_BAND_EDGES_KM.partition_point(|&e| e <= km)
+}
+
+/// Fold `N_LEN` bins (`LEN_EDGES_KM`) into the `N_SURVEY_BANDS` survey bands, scaled by `factor`.
+pub fn fold_to_survey_bands(bins: &[f64], factor: f64, out: &mut [f64; N_SURVEY_BANDS]) {
+    debug_assert!(bins.len() >= N_LEN);
+    for (b, &v) in bins.iter().take(N_LEN).enumerate() {
+        let lo = if b == 0 { 0.0 } else { LEN_EDGES_KM[b - 1] };
+        out[survey_band(lo)] += factor * v;
+    }
+}
+
+impl super::everyday::EverydayApi {
+    /// T-5849: everyday outing legs a day kept in the pack per purpose (`everyday::KINDS` order),
+    /// folded into `SURVEY_BAND_EDGES_KM` (`2.0 * day_rate(day, everyday(k))` times `self.lens`).
+    /// Packs with fewer than `KIND_COUNT` purposes (e.g. no attractions in reach) leave absent kinds at 0.
+    pub fn outing_lengths(&self, day: usize) -> [[f64; N_SURVEY_BANDS]; super::everyday::KIND_COUNT] {
+        let mut out = [[0.0; N_SURVEY_BANDS]; super::everyday::KIND_COUNT];
+        for k in 0..self.totals.len().min(super::everyday::KIND_COUNT) {
+            let o = k * 6 * N_LEN;
+            if let Some(bins) = self.lens.get(o..o + N_LEN) {
+                fold_to_survey_bands(bins, 2.0 * super::days::day_rate(day, super::days::everyday(k)) as f64, &mut out[k]);
+            }
+        }
+        out
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -264,5 +302,26 @@ mod tests {
         k.add(60, 0, 1, 1, 1.0, &mut out);
         let km: f64 = out[N_LEN..].iter().sum();
         assert!((km - 60.0).abs() < 1e-3, "{km}");
+    }
+
+    #[test]
+    fn survey_bands_align_with_len_edges_and_conserve_sum() {
+        for &e in &SURVEY_BAND_EDGES_KM {
+            assert!(LEN_EDGES_KM.contains(&e), "survey band edge {e} not in LEN_EDGES_KM");
+        }
+        assert_eq!(survey_band(0.0), 0);
+        assert_eq!(survey_band(1.999), 0);
+        assert_eq!(survey_band(2.0), 1);
+        assert_eq!(survey_band(49.99), 4);
+        assert_eq!(survey_band(50.0), 5);
+        assert_eq!(survey_band(299.9), 6);
+        assert_eq!(survey_band(300.0), 7);
+        let bins: Vec<f64> = (0..N_LEN).map(|i| (i + 1) as f64).collect();
+        let mut out = [0.0; N_SURVEY_BANDS];
+        fold_to_survey_bands(&bins, 2.0, &mut out);
+        let want: f64 = 2.0 * bins.iter().sum::<f64>();
+        let got: f64 = out.iter().sum();
+        assert!((got - want).abs() < 1e-9, "{got} vs {want}");
+        assert!(out.iter().all(|&v| v > 0.0));
     }
 }

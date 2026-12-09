@@ -337,4 +337,15 @@ impl DemandApi {
     pub fn station_riders(&self, station: u32) -> Vec<f32> {
         self.station_riders_day(station, WEEKDAY as u32)
     }
+    /// Total residents of the pack (`city.pop`).
+    pub fn total_pop(&self) -> f64 {
+        self.city.pop.iter().map(|&p| p as f64).sum()
+    }
+    /// T-5849: commute legs a day kept in the pack, folded into `lengths::SURVEY_BAND_EDGES_KM`
+    /// (`2.0 * day_rate(day, WORK)` times `len_base().trips`).
+    pub fn commute_lengths(&self, day: usize) -> [f64; super::super::lengths::N_SURVEY_BANDS] {
+        let mut out = [0.0; super::super::lengths::N_SURVEY_BANDS];
+        super::super::lengths::fold_to_survey_bands(&self.len_base().trips, 2.0 * day_rate(day, WORK) as f64, &mut out);
+        out
+    }
 }

@@ -1242,3 +1242,24 @@ fn columns_pack_uses_integer_nonzero_for_subnormals() {
     assert!(od.iter().all(|v| v.to_bits() == 0));
     assert!(cols.rows.iter().all(|&r| !r));
 }
+
+/// T-5849: `outing_lengths` sums to `2 * totals[k] * day_rate` for every present purpose and
+/// returns zeros (without panicking) for absent purposes such as attractions when none are in reach.
+#[test]
+fn outing_lengths_match_two_times_totals_and_handle_missing_attractions() {
+    use crate::demand::days::{day_rate, everyday as ev_purpose, AVERAGE, WEEKDAY};
+    let (h, b) = fixture(4000.0);
+    let a = EverydayApi::new(&h, &b).unwrap();
+    assert!(a.totals.len() < KIND_COUNT, "fixture has fewer than {KIND_COUNT} purposes");
+    for day in [WEEKDAY, AVERAGE] {
+        let bands = a.outing_lengths(day);
+        for k in 0..a.totals.len() {
+            let got: f64 = bands[k].iter().sum();
+            let want = 2.0 * a.totals[k] * day_rate(day, ev_purpose(k)) as f64;
+            assert!((got - want).abs() <= 1e-6 * want.max(1.0), "day {day} kind {k}: {got} vs {want}");
+        }
+        for k in a.totals.len()..KIND_COUNT {
+            assert_eq!(bands[k], [0.0; super::super::lengths::N_SURVEY_BANDS], "absent kind {k} should be zero");
+        }
+    }
+}

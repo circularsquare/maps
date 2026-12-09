@@ -1869,3 +1869,17 @@ fn trips_towards_an_unsearched_station_are_counted() {
     assert!((dropped - logged).abs() <= 1e-3 * dropped, "counted {dropped}, logged {logged}");
     assert!(kernel::DROP_LOG.with(|l| l.borrow().iter().all(|e| e.0 != 0)), "station 0 was searched");
 }
+
+/// T-5849: `commute_lengths` sums to `2 * gr.total * day_rate(day, WORK)` on weekday and average day.
+#[test]
+fn commute_lengths_match_two_times_gravity_total() {
+    use crate::demand::days::{day_rate, AVERAGE, WEEKDAY, WORK};
+    let (api, _, _, _, _, _, _) = small();
+    assert!(api.total_pop() > 0.0);
+    for day in [WEEKDAY, AVERAGE] {
+        let bands = api.commute_lengths(day);
+        let got: f64 = bands.iter().sum();
+        let want = 2.0 * api.gr.total * day_rate(day, WORK) as f64;
+        assert!((got - want).abs() <= 1e-6 * want, "day {day}: {got} vs {want}");
+    }
+}

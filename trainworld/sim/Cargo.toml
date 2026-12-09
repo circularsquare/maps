@@ -117,6 +117,12 @@ name = "frontier"
 path = "src/bin/frontier.rs"
 required-features = ["demand"]
 
+# T-5849: a pack's trips per resident per day by straight-line distance band and trip kind.
+[[bin]]
+name = "trip_bands"
+path = "src/bin/trip_bands.rs"
+required-features = ["demand"]
+
 # T-3443: clippy (checks/lint.cmd) runs with -D warnings; the style and complexity groups are
 # allowed, they are mostly taste (index loops, chunks_exact, long argument lists).
 [lints.clippy]

@@ -30,7 +30,7 @@ use trainworld_sim::demand::alloc;
 use trainworld_sim::demand::api::{release_skims, DemandApi};
 use trainworld_sim::demand::clock::now_ms;
 use trainworld_sim::demand::everyday::EverydayApi;
-use trainworld_sim::demand::intercity::{closed_borders, IntercityApi, MarketPacks};
+use trainworld_sim::demand::intercity::{world_json, IntercityApi, MarketPacks};
 use trainworld_sim::demand::network::{RealNet, PERIODS};
 use trainworld_sim::demand::pack;
 use trainworld_sim::track::frame::Frame;
@@ -91,8 +91,7 @@ fn main() {
         let c = reg["cities"].as_array().unwrap().iter().find(|c| c["id"] == id).unwrap();
         (c["origin"]["lon"].as_f64().unwrap(), c["origin"]["lat"].as_f64().unwrap())
     };
-    let att: Value = serde_json::from_str(&std::fs::read_to_string(format!("{game}/attractions.json")).unwrap()).unwrap();
-    let att_rows: Vec<[f64; 3]> = att["rows"].as_array().unwrap().iter().map(|r| [r[2].as_f64().unwrap(), r[3].as_f64().unwrap(), r[4].as_f64().unwrap()]).collect();
+    let att_rows = pack::parse_attractions(&std::fs::read_to_string(format!("{game}/attractions.json")).unwrap()).unwrap();
     st.mark("registry, attractions read");
 
     // the zones, fine, each with its everyday layer
@@ -102,14 +101,7 @@ fn main() {
         let a = DemandApi::at_level(&h, &b, 0).unwrap();
         st.mark(&format!("{id}: commutes (DemandApi)"));
         let (lon0, lat0) = origin(id);
-        let f = Frame::equirect(lon0, lat0);
-        let mut near = vec![];
-        for r in &att_rows {
-            let (x, y) = f.from_lonlat(r[0], r[1]);
-            if x.abs() < 400_000.0 && y.abs() < 400_000.0 {
-                near.extend([x as f32, y as f32, r[2] as f32]);
-            }
-        }
+        let near = pack::project_attractions(&att_rows, lon0, lat0, 400_000.0);
         let e = EverydayApi::beside_with(&a, &h, &b, &near).ok();
         drop((h, b));
         st.mark(&format!("{id}: everyday (EverydayApi)"));
@@ -120,10 +112,8 @@ fn main() {
     let mut ic: Option<IntercityApi> = None;
     if !markets.is_empty() {
         let by_id: Value = serde_json::from_str(&std::fs::read_to_string(format!("{game}/market-rows.json")).unwrap()).unwrap();
-        let m = &reg["market"];
-        let rows: Vec<Value> = reg["cities"].as_array().unwrap().iter().filter_map(|c| by_id.get(c["id"].as_str()?).cloned()).collect();
-        let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows, "closed": closed_borders(m)}).to_string();
-        drop((by_id, rows));
+        let world = world_json(&reg, &by_id).unwrap();
+        drop(by_id);
         let mut h = MarketPacks::new(&world).unwrap();
         drop(world);
         st.mark("market: world rows (MarketPacks)");

@@ -1021,7 +1021,7 @@ pub struct EverydayApi {
     /// Each subzone's part of its zone for walks round water (T-700): its busiest one.
     sz_part: Vec<u8>,
     per: Vec<Option<Period>>,
-    totals: Vec<f64>,
+    pub(super) totals: Vec<f64>,
     /// Trips walking the whole way with no rail, by purpose (T-558); the
     /// parameters as at opening (`ep`).
     walks: Vec<f64>,
@@ -1036,7 +1036,7 @@ pub struct EverydayApi {
     /// trip kilometres by purpose, for `info` (summed once at opening, T-172)
     km: Vec<f64>,
     /// T-2365: `totals`, `walks` and `unrs` by length (`lengths::LenSums` each), purpose by purpose.
-    lens: Vec<f64>,
+    pub(super) lens: Vec<f64>,
     /// Optional enrollment budgets: school generation samples homes FROM each activity site.
     school_enrollment: Vec<f32>,
     university_enrollment: Vec<f32>,

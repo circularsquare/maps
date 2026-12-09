@@ -184,6 +184,7 @@ Native tools in `data/work/target` (demand bins take `--features demand`).
 - `realsave.rs`: real networks -> game `.save` files
 - `start_difficulty.rs`: trip density around start centres
 - `track_bench.rs`: synthetic 2,000 km edit benchmark
+- `trip_bands.rs`: trips per resident per day by straight-line distance band and kind
 - `zone_summary.rs`: pack sanity summary
 
 ## app/: the browser game

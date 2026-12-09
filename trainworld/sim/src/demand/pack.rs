@@ -501,6 +501,31 @@ pub fn load_raw(json_path: &str) -> Result<(String, Vec<u8>), String> {
     Ok((header, bin))
 }
 
+/// T-5849: parse `app/src/game/attractions.json` into `[lon, lat, annual_visits]` rows.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn parse_attractions(json: &str) -> Result<Vec<[f64; 3]>, String> {
+    let v: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    let rows = v["rows"].as_array().ok_or("attractions missing rows")?;
+    rows.iter()
+        .map(|r| Ok([r[2].as_f64().ok_or("bad attraction lon")?, r[3].as_f64().ok_or("bad attraction lat")?, r[4].as_f64().ok_or("bad attraction visits")?]))
+        .collect()
+}
+
+/// T-5849: project `[lon, lat, visits]` rows into a pack's equirectangular frame (`EverydayApi::beside_with`),
+/// skipping rows outside `max_m` on either axis when `max_m.is_finite()`.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn project_attractions(rows: &[[f64; 3]], lon0: f64, lat0: f64, max_m: f64) -> Vec<f32> {
+    let f = crate::track::frame::Frame::equirect(lon0, lat0);
+    let mut out = Vec::new();
+    for &[lon, lat, visits] in rows {
+        let (x, y) = f.from_lonlat(lon, lat);
+        if !max_m.is_finite() || (x.abs() < max_m && y.abs() < max_m) {
+            out.extend([x as f32, y as f32, visits as f32]);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
