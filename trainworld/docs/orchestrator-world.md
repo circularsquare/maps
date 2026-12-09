@@ -79,8 +79,8 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
 
 ## Cycling
 At about 500k, bring notes/handoff-world.md current and SendMessage a
-standby listed in `notes/standby-world.txt`, by its session id (docs/orchestrator.md "Two standbys always"), "Please run /takeover trainworld world now (Skill takeover, args
-trainworld world).", delete its line, and keep two standbys ("Two standbys always" in docs/orchestrator.md, which
+`standby: world data A` or `B` session from `list_sessions`, by its session id (docs/orchestrator.md "Two standbys always"), "Please run /takeover trainworld world now (Skill takeover, args
+trainworld world).", and keep two standbys ("Two standbys always" in docs/orchestrator.md, which
 holds for this role too: `next_orchestrator.py trainworld --role world --standby` prints the call). With none left,
 start your own successor: `next_orchestrator.py trainworld --role world --advisor fable` prints the app's
 `start_session` call (prompt `/takeover trainworld world`); make it. Never ask her to start it
