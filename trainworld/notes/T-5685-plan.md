@@ -19,8 +19,7 @@ Planned against master ace019054. This revises the first plan after its Neon che
     - Rank the orders by straight-line length: the sum of `passage_m` (net/costs.rs:420) over consecutive stops. Ties go in today's try order.
     - Price the first **K = 4**.
     - End slots, the balloon stem end and a reversed circle all come out of the same sum, so they need no special cases. A circle's two directions tie, so the 4 are the 2 nearest slots, each way round.
-- **Rank:** routed cost + each new partway reversal × max(`REVERSAL_INSERT_S` = 300 s, 2 × cost).
-  - Ties within 0.001 go to the smaller `stop_spread` (T-1674), then to the one tried first.
+- **Rank:** routed cycle cost in effective seconds only (no extra reversal charge; Anita 2026-12-09: real reversal time is already in the cycle cost). Ties: keeping the player's click order wins first (a stop clicked after the last stop goes after it), then `stop_spread` (orchestrator's call 12-09, after the ring tie), then the one tried first.
   - T-4715's refusal stays as a filter.
 - **Invariant:** every stop order a stop click writes is the one router's cheapest among its candidates (the pass, or the 4 straight-line-nearest slots). The path under the pointer is that winner as `route_existing` routes it, which is the function the commit uses.
 - **Why nothing simpler works:** (kept)
@@ -29,7 +28,7 @@ Planned against master ace019054. This revises the first plan after its Neon che
   - Dropping T-1899's charge fails `stops_along_a_way_round_run_straight`.
 - **Why a fixed shortlist, not "every slot if the probe allows":**
   - Every slot means one whole-line route per slot: about 50 per hover on NYC line 1. That is the pattern her 12-08 rule bans.
-  - A lower-bound cut-off doesn't help. On branch clicks the reversal charge lifts the best rank above every slot's bound, so every slot still gets priced.
+  - A lower-bound cut-off doesn't help. On branch or off-corridor clicks, the detour plus real reversal dwell/turnaround lifts the best cycle cost above many slots' straight-line bounds, so most slots still get priced.
   - The design already accepted a straight-line estimate that can miss the best slot (t5681-design:26).
 - **On the edge: K = 4 can miss the best slot** where the track runs far from the straight line. Hover and click still agree; the stop just lands in a slower slot.
 
@@ -84,7 +83,7 @@ Planned against master ace019054. This revises the first plan after its Neon che
 
 ## Steps (L1)
 
-1. **params.rs:** add `REVERSAL_INSERT_S = 300.0` (:592). (kept)
+1. **params.rs:** (dropped per Anita 2026-12-09: no `REVERSAL_INSERT_S` charge).
 2. **route_search.rs:**
    - Move `slot_orders` out of `best_slot_among` (:753-779).
    - New `shortlist(net, orders, k)`: a stable sort by straight-line sum, then the first k.
@@ -121,7 +120,7 @@ Planned against master ace019054. This revises the first plan after its Neon che
    - Budgets follow the file's rule (:9-12).
 6. **Tests:** `t5685_click_path_is_the_commit` on `y_fixture` (simple and exact), `detour_fixture`, `turn_tests::teardrop`, and `tests::scenes::four_track` (Express clicking B). Add a balloon stem-growth click for finding 4.
 7. **Docs:** as in the first plan, with two edits:
-   - R46 becomes: "A stop click puts a new station where the one router's cycle is cheapest among the four slots nearest in a straight line (or where the line already passes it), each new partway reversal counting at least 300 s or twice the cycle."
+   - R46 becomes: "A stop click places a station where the router's cycle costs least, breaking ties by click order (after the last stop), then stop spread."
    - Add an E row for K = 4.
 
 ## Readers (additions to the first plan's list, which the check confirmed)
@@ -142,7 +141,7 @@ symbols: turned_ones_insert
 
 ## What the player will see
 
-- **Where a clicked station goes:** where the round trip is quickest in time as trains run it. Turnarounds and reversals count, and each new reversal partway counts at least 300 s or twice the round trip.
+- **Where a clicked station goes:** where the round trip is quickest in time as trains run it. Turnarounds and real reversal times count (no extra reversal charge; ties break by click order after the last stop, then stop spread).
   - Only the four slots nearest in a straight line are compared, or the one place the line already passes.
   - Most clicks land as before.
   - Rarely, where the track runs far from the straight line, a station lands in a slower slot.
@@ -150,7 +149,7 @@ symbols: turned_ones_insert
   - It draws nothing where only new crossovers reach the station; the click still offers them.
   - Where the click lays turnback crossovers at a new end, the hover draws the path without them.
   - After a one-track-stop or no-way-back refusal, the hover still shows the existing-track path, as today.
-- **Platform clicks agree with marker clicks.** Both compare the same four slots, with the same reversal charge and tie-break. Before, platform clicks compared every slot on cost alone.
+- **Platform clicks:** simple-line platform clicks now compare the same four straight-line-nearest slots (`shortlist`); moving `pick_best_runs` onto `choose_runs` (sharing the tie-break) is deferred to L1b (T-5971).
 - **One-way station pairs:** clicking one side adds that side. Its partner on the other track is no longer swapped in when it runs better. The return run still picks the partner up where it serves the other way.
 - **Lines with one-way stops the player set:** serving them from the other run is now tried for the chosen slot only. Before, that could pick a different slot.
 - **Markers away from the pointer still come from the old search** until T-5875 and T-5683. (kept)

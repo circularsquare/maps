@@ -380,17 +380,20 @@ impl TrackApi {
             if !(0..self.w.net.line_count() as u32).any(|l| self.w.net.line_ok(l) && self.w.net.line_name[l as usize] == name) { return name; }
         }
     }
-    /// Try every insertion slot using the same turn-valid route as set_stops.
+    /// Try the shortlisted insertion slots on the one router.
     pub fn insert_stop(&self, line: u32, station: u32) -> Vec<f64> {
-        best_insert(&self.w.net, line, station, &mut HopMemo::new()).map_or(vec![], |(stops, _)| stops.iter().map(|&s| s as f64).collect())
+        self.best_runs(line, station, false).map_or(vec![], |(runs, ld)| {
+            ld.map_or_else(|| runs[0].iter().map(|s| s.serves).collect(), |ld| ld.stops)
+                .into_iter()
+                .map(|s| s as f64)
+                .collect()
+        })
     }
     /// T-4147: the edges (path order, one entry a path step, then the return run's, `drawn_edges`) the line's path would
-    /// take once `insert_stop`'s stops are set, read while the pointer is over the station so a click can draw them before the edit is applied.
-    /// Empty where there is nowhere to put it.
+    /// take once `add_stop` commits `station`, read while the pointer is over the station so a click can draw them before
+    /// the edit is applied. Empty where existing track cannot route it.
     pub fn insert_path(&self, line: u32, station: u32) -> Vec<f64> {
-        let net = &self.w.net;
-        let mut memo = HopMemo::new();
-        best_insert(net, line, station, &mut memo).map_or(vec![], |(stops, path)| drawn_edges_memo(net, line, &stops, &path, net.line_rules(line), &mut memo))
+        self.best_runs(line, station, false).and_then(|(_, ld)| ld).map_or(vec![], |ld| drawn_edges(&ld))
     }
     /// T-4097: the edges a plain click on `station` leaves the line's strokes drawing: `take_path` on one of its stops,
     /// else `insert_path`, as the worker's `toggleStop` tells them apart. Read in message order, so a read asked after a
@@ -438,12 +441,16 @@ impl TrackApi {
     /// stop to that node, or takes the stop out where it is in use (`Network::stand_in`). A line never turns round a loop by itself; the right click does that (T-3140, `turn_end`).
     /// 2 when there is nowhere to put it.
     pub fn add_stop(&mut self, id: u32, station: u32) -> u32 {
-        if !self.line_exact(id) {
+        let Some(d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+        if d.bus.is_some() || d.ferry.is_some() {
+            return self.refuse(Issue::LinePath { line: id });
+        }
+        if !d.exact {
             if let Some(r) = self.stand_in_tap(id, station) {
                 return r;
             }
         }
-        self.add_stop_with(id, station, None)
+        self.add_stop_with(id, station)
     }
     /// T-3711, the line tool's shift-click: `station` made a stop served one way only, the way that
     /// makes sense (`settle_ones`: the way the line goes there unless the other turns back less), put
@@ -1051,21 +1058,68 @@ impl TrackApi {
 }
 
 impl TrackApi {
-    /// `add_stop`: inserts `station` into `runs` via `autofill` and commits through `commit_runs`.
-    fn add_stop_with(&mut self, id: u32, station: u32, _force: Option<(u32, bool)>) -> u32 {
+    /// Candidate runs for clicking `station` onto rail line `id`, priced by `choose_runs` on the one router.
+    /// When `clicks` is false (hover), prices existing track only and returns the routed `LineData`.
+    fn best_runs(&self, id: u32, station: u32, clicks: bool) -> Option<(crate::track::runs::Runs, Option<LineData>)> {
+        let net = &self.w.net;
+        let d = net.line_data(id)?;
+        if d.bus.is_some() || d.ferry.is_some() || !net.is_station(station) || net.is_port(station) || d.stops.contains(&station) {
+            return None;
+        }
+        if d.stops.is_empty() {
+            let runs = crate::track::runs::autofill(net, &d.runs, &[station], d.one_way, None);
+            return Some((runs, None));
+        }
+        let orders = match stopped_at(net, id, &d, station) {
+            Some(pass) => vec![pass],
+            None => super::route_search::shortlist(net, super::route_search::slot_orders(&d.stops, station, d.balloon()), 4),
+        };
+        let cx = crate::track::complexes::ComplexesOnce::new();
+        let fill = |base: &crate::track::runs::Runs, order: &[u32]| {
+            let mut runs = crate::track::runs::autofill_in(net, base, order, d.one_way, None, &cx);
+            if d.exact {
+                // T-5122: on an exact line a click adds no stand-in on another leg: the run that can't reach the station passes it.
+                for (run, old) in runs.iter_mut().zip(&d.runs) {
+                    run.retain(|s| s.serves == s.node || old.contains(s));
+                }
+            }
+            runs
+        };
+        let cands: Vec<crate::track::runs::Runs> = orders.iter().map(|o| fill(&d.runs, o)).collect();
+        let one_track = net.way_limited(station) && !net.leg_stop(station);
+        let mut memo = HopMemo::new();
+        let (i, (p1, r1), ld) = super::platforms::choose_runs(net, id, &d, &cands, one_track, clicks, self.turnbacks_enabled(), &mut memo)?;
+        let best = cands[i].clone();
+        // On simple lines with player one-way stops, also try serving those stops from the other run on the winning slot.
+        if !d.exact {
+            if let Some(turned_base) = turned_ones(net, id, &d) {
+                let turned = fill(&turned_base, &orders[i]);
+                if let Some((_, (p2, r2), ld2)) =
+                    super::platforms::choose_runs(net, id, &d, std::slice::from_ref(&turned), one_track, clicks, self.turnbacks_enabled(), &mut memo)
+                {
+                    if super::platforms::beats_choice(net, id, &d, (p1, r1, ld.as_ref()), &mut None, (p2, r2, ld2.as_ref())) {
+                        return Some((turned, ld2));
+                    }
+                }
+            }
+        }
+        Some((best, ld))
+    }
+
+    /// `add_stop`: picks the winning runs via `best_runs` and commits through `commit_runs`.
+    fn add_stop_with(&mut self, id: u32, station: u32) -> u32 {
         let Some(before) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        let mut d = before.clone();
-        if self.port_clash(&d, &[station]) {
+        if self.port_clash(&before, &[station]) {
             return self.refuse(Issue::PortStop { line: id });
         }
-        let mut memo = HopMemo::new();
-        let Some((stops, _)) = best_insert(&self.w.net, id, station, &mut memo) else {
-            if self.train_kept_off(&d.stops, station) {
+        let Some((runs, _)) = self.best_runs(id, station, true) else {
+            if self.train_kept_off(&before.stops, station) {
                 return self.refuse(Issue::TramTrack { line: id });
             }
-            if let Some(stops) = crossovers::relaxed_insert_stops(&self.w.net, &d.stops, station, self.w.net.line_rules(id)) {
-                let mut cand = d;
+            if let Some(stops) = crossovers::relaxed_insert_stops(&self.w.net, &before.stops, station, self.w.net.line_rules(id)) {
+                let mut cand = before.clone();
                 cand.runs = crate::track::runs::autofill(&self.w.net, &cand.runs, &stops, cand.one_way, None);
+                super::platforms::settle_edit(&self.w.net, id, &mut cand, false);
                 let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: cand, allow_dup: false });
                 if let Some(code) = self.finish_placer(id, outcome) {
                     return code;
@@ -1078,27 +1132,9 @@ impl TrackApi {
             self.money_short = None;
             return 2;
         };
-        let (order, hint) = match edited_stops_memo(&self.w.net, &stops, d.keeps_order(), self.w.net.line_rules(id), &mut memo) {
-            Some((s, p)) => (s, Some(p)),
-            None => (stops, None),
-        };
-        d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &order, d.one_way, hint.as_deref().map(crate::track::runs::PathHint::Stops));
-        // a player's one-way stop is served one way, not a given one (as `one_way_stop` chose it): where the new stop
-        // fits better with those served the other way, they turn
-        if !d.exact {
-            if let Some(turned) = turned_ones_insert(&self.w.net, id, &before, station, &mut memo) {
-                d.runs = self.pick_best_runs(id, &before, vec![d.runs.clone(), turned], &[]).unwrap_or(d.runs);
-            }
-        }
-        if d.exact {
-            // T-5122: on an exact line a click adds no stand-in on another leg: the run that can't reach the station passes it.
-            for (run, old) in d.runs.iter_mut().zip(&before.runs) {
-                run.retain(|s| s.serves == s.node || old.contains(s));
-            }
-        }
-        match self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Add, false) {
+        match self.commit_runs(id, runs, vec![], crossovers::EditKind::Add, false) {
             Ok(code) => code,
-            Err(_) => self.refuse(Issue::LinePath { line: id }),
+            Err(why) => self.refuse_reach(id, why),
         }
     }
 
@@ -1290,9 +1326,9 @@ pub(super) fn edited_stops_memo(net: &Network, stops: &[u32], hand: bool, rules:
     Some((kept, path))
 }
 
-/// T-5416: simple line `d`'s runs with `station` added and every one-way stop the player set served by the other run,
-/// from its other side. None where it has none or the station has no place then.
-fn turned_ones_insert(net: &Network, id: u32, d: &LineData, station: u32, memo: &mut HopMemo) -> Option<crate::track::runs::Runs> {
+/// Simple line `d`'s runs with every one-way stop the player set moved to the other run, on its other side.
+/// None where `d` has no player one-way stops.
+fn turned_ones(net: &Network, id: u32, d: &LineData) -> Option<crate::track::runs::Runs> {
     use crate::track::runs::{Pin, RunStop};
     let ones = net.line_ones(id);
     let player_one = |s: &RunStop| s.pin == Pin::Pinned && s.place.is_none() && s.side < 2 && s.serves == s.node && ones.iter().any(|o| o.0 == s.node);
@@ -1308,11 +1344,7 @@ fn turned_ones_insert(net: &Network, id: u32, d: &LineData, station: u32, memo: 
             runs[1 - r].insert(pos, RunStop { side: 1 - s.side, ..*s });
         }
     }
-    let turned: Vec<(u32, u8)> = ones.iter().map(|&(x, w)| (x, if w < 2 { 1 - w } else { w })).collect();
-    let rules = net.line_rules(id).with_ones(&turned);
-    let (stops, _) = best_insert_with(net, id, station, memo, rules)?;
-    let (order, hint) = edited_stops_memo(net, &stops, d.keeps_order(), rules, memo)?;
-    Some(crate::track::runs::autofill(net, &runs, &order, d.one_way, Some(crate::track::runs::PathHint::Stops(&hint))))
+    Some(runs)
 }
 
 /// T-4678: where a station shift-clicked onto line `id` goes in as a one-way stop, and the side it is served by: of its
@@ -1350,6 +1382,12 @@ fn served_both_ways(net: &Network, d: &LineData, station: u32, kept: crate::trac
     };
     let pin = if d.exact { crate::track::runs::Pin::Pinned } else { crate::track::runs::Pin::Auto };
     Some(crate::track::runs::RunStop { node, side: crate::track::runs::EXACT_ONLY, place: None, pin, serves: station })
+}
+
+/// Edges drawn for a routed `LineData`: its forward path followed by its stored return (if any).
+fn drawn_edges(ld: &LineData) -> Vec<f64> {
+    let back = ld.back.as_ref().map_or(&[][..], |b| b.path.as_slice());
+    crate::track::net::app_path(&ld.path).into_iter().chain(crate::track::net::app_path(back)).map(|p| (p >> 1) as f64).collect()
 }
 
 /// T-4097: the edges line `line`'s strokes would draw run over `stops` and `path`: the path's, and its return run's where

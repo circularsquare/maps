@@ -7,13 +7,16 @@ use super::TrackApi;
 use crate::track::scans::{take, Scan, ALL};
 
 /// Each phase's most runs of each scan, in `ALL`'s order, each max(2n, n + 10) of the count n a passing run gave
-/// (2026-12-08: order 1 5 2 10 2 12, undo 0 3 0 1 2 0, drop end stop 1 5 0 6 2 7, service build 1 0 0 0 0 0). A change
+/// (2026-12-08: order 1 5 2 10 2 12, undo 0 3 0 1 2 0, drop end stop 1 5 0 6 2 7, service build 1 0 0 0 0 0;
+/// 2026-12-09: stop hover 0 0 0 0 0 4, stop click 1 6 0 6 4 11). A change
 /// that makes a figure fail on purpose resets it by the same rule, and its landing report gives the scan, the old and
 /// new count, and why the extra scans are real work and not a loop; a count that drops needs no change.
-const BUDGET: [(&str, [u32; ALL.len()]); 4] = [
+const BUDGET: [(&str, [u32; ALL.len()]); 6] = [
     ("order", [11, 15, 12, 20, 12, 24]),
     ("undo", [10, 13, 10, 11, 12, 10]),
     ("drop end stop", [11, 15, 10, 16, 12, 17]),
+    ("stop hover", [10, 10, 10, 10, 10, 14]),
+    ("stop click", [11, 16, 10, 16, 14, 22]),
     ("service build", [11, 10, 10, 10, 10, 10]),
 ];
 
@@ -61,6 +64,39 @@ fn edit_scans_real_nyc() {
     let t = std::time::Instant::now();
     assert_eq!(a.drop_stop(l, 0), 0, "{}", a.issue_text());
     check("drop end stop", t);
+
+    let mid = old[i];
+    let cur = a.line_stops(l);
+    let on_path: std::collections::HashSet<u32> = a
+        .w
+        .net
+        .line_path(l)
+        .iter()
+        .flat_map(|&p| {
+            let (u, v) = a.w.net.path_nodes(p);
+            [u, v]
+        })
+        .collect();
+    let mut near: Vec<u32> = (0..a.w.net.node_count() as u32)
+        .filter(|&n| a.w.net.is_station(n) && !a.w.net.is_port(n) && !cur.contains(&n) && !on_path.contains(&n))
+        .collect();
+    near.sort_by(|&p, &q| a.w.net.passage_m(mid, p).total_cmp(&a.w.net.passage_m(mid, q)).then(p.cmp(&q)));
+    let s = near
+        .into_iter()
+        .find(|&n| !a.insert_path(l, n).is_empty())
+        .expect("a station off line 1's path reachable on existing track");
+    assert_eq!(s, 38, "the NYC save changed: pick the station again");
+    take();
+
+    let t = std::time::Instant::now();
+    assert!(!a.insert_path(l, s).is_empty());
+    let hc = check("stop hover", t);
+    assert!(hc[Scan::RouteCycle as usize] >= 2, "stop hover must exercise shortlist, not stopped_at");
+
+    let t = std::time::Instant::now();
+    assert_eq!(a.add_stop(l, s), 0, "{}", a.issue_text());
+    assert_eq!(a.undo(), 0);
+    check("stop click", t);
 
     let t = std::time::Instant::now();
     a.w.svc.update_all(&a.w.net);

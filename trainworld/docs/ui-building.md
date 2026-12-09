@@ -1203,17 +1203,19 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
 
 [T-109 to T-112, T-233, T-237, T-239; `map/stopMarkers.ts`] A line is made from the Lines tab
 (New line, name it, click stations; [ui-inspectors.md](ui-inspectors.md)) and its stops edited from
-the line panel (Edit stops). Map clicks test every insertion position and take the cheapest valid
-route, keeping the existing stop order: its length, plus per reversal twice that length (at least
-5 km, `order_cost`), so stops that lie along one way through the track run straight along it unless
-that way is over three times as long (T-1899). Every stop edit of an open line whose route then
-reverses also tries its stops again one at a time in their order, as clicks would add them, and
+the line panel (Edit stops). Map clicks price the line's pass through the station (if it already passes it) or the
+four straight-line-nearest insertion slots on the one cycle router (`choose_runs`, `route_existing` + `line_cycle_cost`),
+keeping the existing stop order and picking the shortest routed cycle time in effective seconds (T-5685). The hover
+preview draws that winning routed path and its return (`insert_path`),
+drawing nothing where only new crossovers reach the station. Every stop edit of an open line whose route then
+reverses also tries its stops again one at a time via `best_slot` and `order_cost` (metres, each reversal counting
+twice the route's length, at least 5 km, `REVERSAL_INSERT_M`, T-1899, until T-5684) and
 takes that order when it reverses fewer times and costs less (`straighten`), unless the player set
-the line's order by hand (below); removing a stop otherwise leaves the others in order. Where several
-positions give the same path (a station on a stretch the line runs out and back over, past a
-reversal), the stop goes where the stops lie closest together along the path (least sum of
-distances between every two stops), so it is served on the pass that leads on to the rest of the
-line, whatever order the stations were clicked in (T-1674); a full tie goes to the later position.
+the line's order by hand (below); removing a stop otherwise leaves the others in order. Ties within 0.001 s in
+`choose_runs` keep the player's click order first (a stop clicked after the last stop goes after it), then pick the
+position where the stops lie closest together along the path (`stop_spread`, T-1674, so a station on a stretch run out
+and back past a reversal is served on the pass leading on to the rest of the line), then the first candidate priced
+(nearest in a straight line on 4+ stop lines via `shortlist`).
 
 **Stop order by hand** (T-2895, T-2920; `LineInspector.tsx`, `TrackApi::order_stops`, `TrackApi::order_gaps`): while a line's stops are
 edited, a press on a stop's row dragged more than 4 px (or held 350 ms on touch) moves the stop to the gap the drop line marks,
@@ -1227,7 +1229,7 @@ others. An order with no route is refused, the list as it was, with "No track jo
 "Trains can't get from {a} to {b} without turning back at a junction." for the first two stops in a row
 with no route between them (`order_fault`). While such a line's stops are edited the Stops heading has
 a **Sort stops** button (hover "Put the stops in the order with the shortest route"; `sortStops`,
-`sort_stops`): the stops, each station once, go in again one at a time as clicks would add them, that
+`sort_stops`): the stops, each station once, go in again one at a time via `best_slot` and `order_cost`, that
 order is taken when its route costs less, and the line follows the game's order again; one undo.
 
 **Exact stops** (T-4896, T-3981, T-5122, T-5143, T-5416; `ExactStops.tsx`, `exactRows.ts`, `map/stopMarkers.ts`, `map/stopCircleLayout.ts`, `TrackApi::set_line_exact`, notes/T-3980.md, notes/T-3981.md, notes/T-5122.md, notes/T-5143.md, notes/T-5416.md): while a rail line's stops are
@@ -1362,7 +1364,7 @@ running line's trains stop at then wins over one they do; then the nearest.
   stops rotated: `[A, B, C, D, A]` opened at C is `[D, A, B, C]`); any other loop, a turned line, loses its way
   back (`openLoop`). The closing stop's cross
   in the stop list also opens it ("Open the loop"). New stops on a loop go between its first stop and the
-  closing one (`best_insert`); on a turned line's stem, on both passes.
+  closing one (`slot_orders`); on a turned line's stem, on both passes.
 - **Loops at an end** (T-3021; track-and-service.md 6.3 "Turning around a loop at an end"): the stop
   before a loop of track at an end of the line (the last stop at or before where the loop rejoins
   the line; the end stop itself when the loop has no stop of its line) says "Right click to loop back here"

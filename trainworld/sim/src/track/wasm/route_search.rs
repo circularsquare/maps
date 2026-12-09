@@ -235,7 +235,7 @@ fn stored_back(d: &LineData) -> Option<&crate::track::net::RoutedBack> {
 }
 
 /// Effective-seconds cost of `d` under the one cycle coster (R21).
-fn line_cycle_cost(net: &Network, id: u32, d: &LineData) -> Option<f64> {
+pub(super) fn line_cycle_cost(net: &Network, id: u32, d: &LineData) -> Option<f64> {
     let inp = crate::track::net::CycleInput::filled(net, id, d)?;
     let back = net.return_path(&d.stops, &d.path, stored_back(d).map(|b| b.path.as_slice()));
     net.cycle_cost(&inp.runs(), &[d.path.clone(), back])
@@ -262,7 +262,7 @@ pub(super) fn close_offer(net: &Network, line: u32) -> bool {
     let mut s = stops.to_vec();
     s.push(stops[0]);
     let Some(d) = super::lines::set_stops_data(net, line, &s) else { return false };
-    let Some(ld) = super::platforms::route_existing(net, line, &d) else { return false };
+    let Some(ld) = super::platforms::route_existing(net, line, &d, false) else { return false };
     if ld.path.is_empty() || net.cycle_gap(&[&ld.path]).is_some() || ld.loop_kind != LoopKind::Circle {
         return false;
     }
@@ -321,7 +321,7 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
         }
         let t = Turn { stops: every_pass(net, &stops, &lap), lap, branch };
         let d = turn_data(net, line, &t)?;
-        let ld = super::platforms::route_existing(net, line, &d)?;
+        let ld = super::platforms::route_existing(net, line, &d, false)?;
         if ld.path.is_empty() || net.cycle_gap(&[&ld.path]).is_some() || run0_partway_reversals(net, &ld) > old_rev {
             return None;
         }
@@ -756,31 +756,11 @@ fn best_slot_among(net: &Network, old: &[u32], stations: &[u32], memo: &mut HopM
         }
         return best;
     }
-    // a loop takes new stops between its first stop and its closing one (T-798); a balloon also
-    // past the stop it turns back at, which the new stop then is (T-3122: its stem grows)
-    let slots = if closed(old) { 1..=old.len() - 1 } else { 0..=old.len() };
     let balloon = closed(old) && rules.line.is_some_and(|l| net.line_balloon(l));
     let mut tries: Vec<(u32, Vec<u32>)> = vec![];
     for &station in stations {
-        tries.extend(slots.clone().rev().map(|slot| {
-            let mut stops = old.to_vec();
-            stops.insert(slot, station);
-            (station, stops)
-        }));
-        if balloon {
-            tries.push((station, std::iter::once(station).chain(old.iter().copied()).chain(std::iter::once(station)).collect()));
-        }
-    }
-    // T-3840: a circle goes round the other way too (after the same way, so a tie keeps its direction): a
-    // station only the other way's track passes (one leg of a one-way pair) is one lap there, three this way
-    if closed(old) && !balloon {
-        let rev: Vec<u32> = old.iter().rev().copied().collect();
-        for &station in stations {
-            tries.extend((1..=rev.len() - 1).rev().map(|slot| {
-                let mut stops = rev.clone();
-                stops.insert(slot, station);
-                (station, stops)
-            }));
+        for stops in slot_orders(old, station, balloon) {
+            tries.push((station, stops));
         }
     }
     for (station, stops) in tries {
@@ -826,10 +806,62 @@ pub(super) fn straighten(net: &Network, stops: &[u32], path: &[PathEntry], rules
     (net.path_reversals(&best.1).len() < turns && order_cost(net, &best.1) < order_cost(net, path) - 0.001).then_some(best)
 }
 
+/// Candidate stop orders placing `station` in each slot of `old`, in try order: open slots backwards, plus
+/// stem growth on a balloon (T-3122), plus the reversed lap on a circle (T-3840).
+pub(super) fn slot_orders(old: &[u32], station: u32, balloon: bool) -> Vec<Vec<u32>> {
+    // a loop takes new stops between its first stop and its closing one (T-798); a balloon also
+    // past the stop it turns back at, which the new stop then is (T-3122: its stem grows)
+    let slots = if closed(old) { 1..=old.len() - 1 } else { 0..=old.len() };
+    let mut out: Vec<Vec<u32>> = slots
+        .rev()
+        .map(|slot| {
+            let mut stops = old.to_vec();
+            stops.insert(slot, station);
+            stops
+        })
+        .collect();
+    if closed(old) && balloon {
+        out.push(std::iter::once(station).chain(old.iter().copied()).chain(std::iter::once(station)).collect());
+    }
+    // T-3840: a circle goes round the other way too (after the same way, so a tie keeps its direction): a
+    // station only the other way's track passes (one leg of a one-way pair) is one lap there, three this way
+    if closed(old) && !balloon {
+        let rev: Vec<u32> = old.iter().rev().copied().collect();
+        out.extend((1..=rev.len() - 1).rev().map(|slot| {
+            let mut stops = rev.clone();
+            stops.insert(slot, station);
+            stops
+        }));
+    }
+    out
+}
+
+/// First `k` candidate stop orders by straight-line length (`passage_m` summed over consecutive stops),
+/// preserving try order on ties (millimetre-quantised so reversed circle laps tie identically).
+pub(super) fn shortlist(net: &Network, orders: Vec<Vec<u32>>, k: usize) -> Vec<Vec<u32>> {
+    if orders.len() <= k {
+        return orders;
+    }
+    let mut scored: Vec<(f64, Vec<u32>)> = orders
+        .into_iter()
+        .map(|o| {
+            let sum: f64 = o
+                .windows(2)
+                .map(|w| if net.node_ok(w[0]) && net.node_ok(w[1]) { net.passage_m(w[0], w[1]) } else { f64::INFINITY })
+                .sum();
+            let key = if sum.is_finite() { (sum * 1000.0).round() } else { f64::INFINITY };
+            (key, o)
+        })
+        .collect();
+    scored.sort_by(|a, b| a.0.total_cmp(&b.0));
+    scored.truncate(k);
+    scored.into_iter().map(|(_, o)| o).collect()
+}
+
 /// The sum of the distances along `path` between every two of `stops`, as the line's trains run
 /// it: smaller when a stop on a stretch run out and back is served on the pass nearer the rest
 /// of the line (T-1674). Infinite if the stops do not match the path.
-fn stop_spread(net: &Network, stops: &[u32], path: &[PathEntry], rules: StopRules) -> f64 {
+pub(super) fn stop_spread(net: &Network, stops: &[u32], path: &[PathEntry], rules: StopRules) -> f64 {
     if path.is_empty() {
         return 0.0;
     }

@@ -197,6 +197,46 @@ pub fn exact_stops_has_new_dup(net: &Network, old: &Runs, new: &Runs) -> bool {
     })
 }
 
+impl Network {
+    /// Whether `d` introduces a refused duplicate same-platform stop on exact rail line `id`.
+    pub fn new_dup_refused(&self, id: u32, d: &LineData, allow_dup: bool) -> bool {
+        if !d.exact || d.bus.is_some() || d.ferry.is_some() || allow_dup {
+            return false;
+        }
+        static EMPTY: Runs = [Vec::new(), Vec::new()];
+        let old = if self.line_ok(id) { self.line_runs(id) } else { &EMPTY };
+        exact_stops_has_new_dup(self, old, &d.runs)
+    }
+}
+
+/// E21: when a shared end of an open two-way line becomes a through stop, its departing copy turns Auto so the router
+/// settles it, while the arriving copy keeps its pin.
+pub fn free_passed_ends(old: &Runs, new: &mut Runs) {
+    if exact_closed(&old[0]) || exact_closed(&new[0]) || old[0].len() < 2 || old[1].len() < 2 || new[0].len() < 2 || new[1].len() < 2 {
+        return;
+    }
+    for (arr_r, dep_r) in [(0, 1), (1, 0)] {
+        let arr = *old[arr_r].last().unwrap();
+        let dep = old[dep_r][0];
+        if arr.node != dep.node {
+            continue;
+        }
+        if new[arr_r].last().is_some_and(|s| s.node == dep.node) && new[dep_r][0].node == dep.node {
+            continue;
+        }
+        if !new[arr_r].iter().any(|s| s.same_plat(&arr)) {
+            continue;
+        }
+        let end = new[dep_r].len() - 1;
+        for s in &mut new[dep_r][1..end] {
+            if s.same_plat(&dep) {
+                *s = RunStop { side: EXACT_ONLY, place: None, pin: Pin::Auto, ..*s };
+                break;
+            }
+        }
+    }
+}
+
 /// Whether stored stop `s` matches platform `(station, side, place)` (`place == 255` means no specific place).
 pub fn matches_plat(net: &Network, s: &RunStop, station: u32, side: u8, place: u32, first_place: Option<u8>) -> bool {
     if s.node != station {

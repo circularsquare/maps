@@ -1867,14 +1867,11 @@ impl TrackApi {
             }
         };
         let is_rail = d.bus.is_none() && d.ferry.is_none();
-        if kind == EditKind::Add && d.exact && is_rail && !allow_dup {
-            let old_runs = self.w.net.line_data(id).map(|o| o.runs).unwrap_or_default();
-            if crate::track::net::exact_stops_has_new_dup(&self.w.net, &old_runs, &d.runs) {
-                if let Some(inv) = pre_inv {
-                    self.w.unsketch(inv);
-                }
-                return Err(Issue::LinePath { line: id });
+        if kind == EditKind::Add && self.w.net.new_dup_refused(id, &d, allow_dup) {
+            if let Some(inv) = pre_inv {
+                self.w.unsketch(inv);
             }
+            return Err(Issue::LinePath { line: id });
         }
         self.w.net.fit_kind(id, &mut d);
         if let Some(inv) = pre_inv {
@@ -2303,14 +2300,13 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
         PendingLineEdit::Line { id, data, allow_dup } => {
             let mut d = data.clone();
             if super::platforms::routes_simply(&d) {
-                if let Some((ld, _)) = super::platforms::simple_split(net, *id, &d) {
+                if let Some((ld, _)) = super::platforms::simple_split(net, *id, &d, &mut super::route_search::HopMemo::new()) {
                     d = ld;
                 }
             }
-            let old_runs = net.line_data(*id).map(|o| o.runs).unwrap_or_default();
             let runs = CycleInput::route(net, *id, &d)?;
             d.back = CycleInput::apply_runs(net, *id, &mut d, runs);
-            if d.exact && !*allow_dup && crate::track::net::exact_stops_has_new_dup(net, &old_runs, &d.runs) {
+            if net.new_dup_refused(*id, &d, *allow_dup) {
                 return None;
             }
             if super::platforms::runs_turn_back_past_end(net, *id, &d) {

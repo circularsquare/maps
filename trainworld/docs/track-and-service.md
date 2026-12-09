@@ -1616,8 +1616,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   `TrackApi::platform_stop`, `line_platforms` in `track/wasm/platforms.rs`): the line tool's platform buttons (ui-building.md)
   turn one platform of a station on or off for an open rail line, the others as they were. A through station that can
   be a one-way stop the player sets has two, one per side its trains arrive by; a one-way station or a one-track
-  station on double track one. Off to on: a station no stop goes in as itself (never another of its group, unlike a
-  plain click) as a one-way stop the player set by that side, or for a one-platform station a stop with no pick; a
+  station on double track one. Off to on: a station not on the line goes in as itself (comparing the four
+  straight-line-nearest slots in simple mode, or every single-run slot in exact mode, priced by `pick_best_runs` on
+  lowest `route_cycle` cost then first; moving onto `choose_runs` is T-5971) as a
+  one-way stop the player set by that side, or for a one-platform station a stop with no pick; a
   station already stopped at the other way (another stop's pick) becomes a stop served both ways. On to off: a through
   station served both ways becomes a one-way stop served by the other side; a stop's only platform goes, and its pick,
   if it has one, becomes the stop served one way; a pick is dropped, its stop served one way. At the line's ends a
@@ -1654,7 +1656,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   stop time, path or demand array, and switching back restores the line's data exactly. What exact changes is that
   the line keeps the order it has (`LineData::keeps_order`: no stop edit or reroute pass puts its stops in a straighter
   one), as a line ordered by hand does. No bus or ferry line is exact; a copy of an exact line is. The line
-  panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). Left for later (T-3981, T-4897, T-2920):
+  panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). When a stop edit extends an open line
+  past a shared end, the arriving copy keeps its pin and the departing copy turns Auto so the router settles it
+  (`runs::free_passed_ends`, E21, T-5685). Left for later (T-3981, T-4897, T-2920):
   clicks on a stop point's circle, two runs that share no order (demand packs them as two one-way lines), a station
   stopped at twice.
 - **Waypoints** (T-4929, T-5175, notes/T-4929.md, notes/T-5175.md; `track/vias.rs`, `LineData::vias`): a rail line may
@@ -1723,7 +1727,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   rail line even if a train turned back there or the line stops running (`drop_stop` and `end_line_at` do
   not apply to bus or ferry lines; `end_line_at` requires an interior stop on a 3+ stop rail line).
   A line with one stop or none is inactive: no route, no trains, nothing refused (T-1242).
-  **Reversing partway** (T-797, notes/T-797.md; T-5543; T-5348): a line's path may turn back at a stop, at a
+
+#### Reversals and loops
+
+- **Reversing partway** (T-797, notes/T-797.md; T-5543; T-5348): a line's path may turn back at a stop, at a
   track end (a node with one edge end, such as a headshunt; or one with one constructed edge end and
   only blueprint beyond, so blueprint drawn on from an end never moves a running line's turn there,
   T-3541), by a stub move (at a stop or track end), at a lent turn point, or in a shunt right past a
@@ -1746,8 +1753,11 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   route search may reverse at a hop's first stop for the line's dwell and `TURN_MIN_S` (60 s), or at
   a track end on the way, or in a shunt, for `TURN_MIN_S` (T-5415, `docs/track-rules.md` R21/R28: effective seconds only,
   no fixed reversal penalty; a hop given only the side it arrived by never reverses there); stop-insertion
-  ordering separately counts each reversal as twice the route's length, at least 5 km (`order_cost`,
-  `REVERSAL_INSERT_M`, T-1899), so a straighter stop order wins unless over three times as long. A reversing train
+  pricing (`choose_runs`, T-5685) compares the line's pass through the station or the four straight-line-nearest slots on
+  the one cycle router (`route_existing` + `line_cycle_cost`), ranking by routed cycle time in effective seconds alone
+  (real reversal dwell and turnaround are already in that time, with no extra reversal charge in `choose_runs`; on
+  simple lines, `simple_split` → `straighten` still applies T-1899's metres charge — twice the route's length, at least
+  5 km, `order_cost` / `REVERSAL_INSERT_M` — before pricing, until T-5684). A reversing train
   stands the line's turnaround there, not its dwell; its middle stands d short of the node on
   arrival and leaves from d past it in the run's unfolded offsets (`Run::jump`, the same place on
   the ground; d is half the train at a through station, half the platform at a dead end, half the
@@ -1784,7 +1794,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   **Only the right click turns an end** (T-3140, `TrackApi::add_stop`, the line tool's click): a click puts
   the station in where `insert_stop` puts it and never turns the line around a loop or sets it one way, so
   a line clicked onto a loop runs out onto it and back (both ways). A balloon's stem still grows past its
-  turning stop (`best_slot` tries the station before the first stop and after the last there), so a loop
+  turning stop (`slot_orders` tries the station before the first stop and after the last there, and `settle_edit`
+  clears the loop kind during pricing as the commit does), so a loop
   turned early keeps working as the stem is clicked. A stem with a loop at each end becomes a circle round
   both with a right click on each.
   **A one-way circle's lone branch is its end** (T-3141, `Network::branch_end`, run by `set_line` on every

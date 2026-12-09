@@ -280,3 +280,143 @@ fn t5545_open_line_end_is_one_stop_on_removal_and_click() {
     assert_eq!(after[1][0], *after[0].last().unwrap(), "refusal keeps the end's two copies equal: {after:?}");
     assert_eq!(s.a.check_invariants_lines(&[l]), "", "no I2 break after refused click");
 }
+
+/// T-5685: `insert_path` and `insert_stop` price the same candidates with `route_existing` as `add_stop` commits,
+/// including simple and exact lines, detours, teardrops, passed stations (`four_track`), balloon stem growth, and
+/// extending an exact line past a shared end (`single_loop`).
+#[test]
+fn t5685_click_path_is_the_commit() {
+    let committed_edges = |a: &TrackApi, id: u32| -> Vec<f64> {
+        let net = &a.w.net;
+        let back = net.line_back[id as usize].as_ref().map_or(&[][..], |b| b.path.as_slice());
+        crate::track::net::app_path(net.line_path(id))
+            .into_iter()
+            .chain(crate::track::net::app_path(back))
+            .map(|p| (p >> 1) as f64)
+            .collect()
+    };
+    let check_click = |a: &mut TrackApi, id: u32, s: u32, tag: &str| -> bool {
+        let hover = a.insert_path(id, s);
+        let hover_stops: Vec<u32> = a.insert_stop(id, s).iter().map(|&x| x as u32).collect();
+        let edges_before = a.w.net.edge_count();
+        let code = a.add_stop(id, s);
+        if hover.is_empty() {
+            assert!(
+                code != 0 || a.crossover_offer.is_some() || a.w.net.edge_count() > edges_before,
+                "{tag}: empty hover must refuse, offer crossovers, or lay track"
+            );
+            false
+        } else {
+            assert_eq!(code, 0, "{tag}: {}", a.issues());
+            assert_eq!(a.w.net.line_stops(id), hover_stops.as_slice(), "{tag}: stops match");
+            // Plan Finding 6: when a new end lays turnback crossovers (T-5875), hover drew existing track only.
+            if a.w.net.edge_count() == edges_before {
+                assert_eq!(committed_edges(a, id), hover, "{tag}: hover path matches committed path");
+            }
+            true
+        }
+    };
+
+    // 1. y_fixture (simple and exact)
+    {
+        let (w, [s0, s1, t, _, _, b1, b2, b3]) = y_fixture();
+        let mut a = api();
+        a.w = w;
+        let id = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(id, &[s0, t], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        for s in [b3, b1, b2, s1] {
+            check_click(&mut a, id, s, &format!("y_fixture simple s={s}"));
+        }
+        assert_eq!(a.w.net.line_stops(id), &[s0, s1, t, b1, b2, b3]);
+    }
+    {
+        let (w, [s0, s1, t, _, _, b1, b2, b3]) = y_fixture();
+        let mut a = api();
+        a.w = w;
+        let id = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(id, &[s0, t], 6, 4, 2, 30.0, 180.0, 0, 0, "LE".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_exact(id, true), 0, "{}", a.issues());
+        let t_r0_before = *a.w.net.line_runs(id)[0].last().unwrap();
+        assert!(t_r0_before.is_pinned());
+        for s in [b3, b1, b2, s1] {
+            check_click(&mut a, id, s, &format!("y_fixture exact s={s}"));
+        }
+        assert_eq!(a.w.net.line_stops(id), &[s0, s1, t, b1, b2, b3]);
+        let runs = a.w.net.line_runs(id);
+        let t_r0_after = runs[0].iter().find(|s| s.node == t).expect("t in run 0");
+        assert_eq!(t_r0_after.side, t_r0_before.side, "run 0's t keeps its pinned side");
+        assert!(t_r0_after.is_pinned(), "run 0's t stays pinned");
+        assert!(runs[1].iter().any(|s| s.node == t), "t is in run 1");
+        assert!(a.line_reversals(id).is_empty(), "no reversals");
+    }
+
+    // 2. detour_fixture
+    {
+        let (w, [sa, x1, x2, sb]) = detour_fixture();
+        let mut a = api();
+        a.w = w;
+        let id = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(id, &[sa, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        for s in [x1, x2] {
+            assert!(check_click(&mut a, id, s, &format!("detour s={s}")), "detour s={s}: non-empty hover");
+        }
+        let stops = a.w.net.line_stops(id);
+        assert!(stops.contains(&x1) && stops.contains(&x2), "detour stops include x1 and x2: {stops:?}");
+        assert!(a.line_reversals(id).is_empty());
+    }
+
+    // 3. turn_tests::teardrop
+    {
+        let (mut s, b) = super::turn_tests::teardrop();
+        let id = s.a.new_line_id();
+        assert_eq!(s.a.set_line_with_trains(id, &[s.first, s.mid], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+        assert!(check_click(&mut s.a, id, b, "teardrop B"), "teardrop B: non-empty hover");
+        assert!(s.a.w.net.line_stops(id).contains(&b), "teardrop stops include B");
+    }
+
+    // 4. tests::scenes::four_track (Express clicking B)
+    {
+        let mut ft = crate::track::wasm::test_util::scenes::four_track();
+        check_click(&mut ft.a, ft.express, ft.st_b, "four_track Express B");
+        assert_eq!(ft.a.w.net.line_stops(ft.express), &[ft.st_a, ft.st_b, ft.st_c]);
+    }
+
+    // 5. Balloon stem-growth click (settle_edit during pricing matches commit)
+    {
+        let (w, [a_st, m, _, k]) = crate::track::tests::balloon_fixture();
+        let mut a = api();
+        a.w = w;
+        let id = crate::track::tests::line(&mut a.w, &[m, k, m], [6.0, 4.0, 2.0]);
+        assert_eq!(a.line_loop(id), 2, "premise: balloon");
+        assert!(check_click(&mut a, id, a_st, "balloon stem growth A"), "balloon stem growth A: non-empty hover");
+        assert_eq!(a.w.net.line_stops(id), &[a_st, m, k, m, a_st]);
+        assert_eq!(a.w.net.line_loop(id), crate::track::net::LoopKind::Balloon, "still a balloon after stem growth");
+    }
+
+    // 6. single_loop: extend past East (one-platform single-track end), set exact, click new station (E21)
+    {
+        use crate::track::wasm::test_util::{at_node, ends, free, node_near, scenes};
+        let mut sl = scenes::single_loop();
+        let end_node = node_near(&sl.a, 6000.0, 0.0);
+        assert_eq!(sl.a.add_route(&ends(at_node(&sl.a, end_node), free(8000.0, 0.0)), &[], 1, false), 0, "{}", sl.a.issues());
+        let piece = scenes::piece_near(&sl.a, 7700.0, 0.0);
+        assert_eq!(
+            sl.a.add_station_as(3, piece, 7700.0, 0.0, crate::track::params::PLATFORM_MIN, "Far".into(), scenes::TEMPLATE_SINGLE, 0, 7700.0, -10.0),
+            0,
+            "{}",
+            sl.a.issues()
+        );
+        let far = scenes::station_named(&sl.a, "Far");
+        assert_eq!(sl.a.construct_all(), 0, "{}", sl.a.issues());
+        assert_eq!(sl.a.set_line_exact(sl.line, true), 0, "{}", sl.a.issues());
+        let east_r0_before = *sl.a.w.net.line_runs(sl.line)[0].last().unwrap();
+        assert!(east_r0_before.is_pinned());
+        assert!(check_click(&mut sl.a, sl.line, far, "single_loop exact Far"), "single_loop exact Far: non-empty hover");
+        assert_eq!(sl.a.w.net.line_stops(sl.line), &[sl.west, sl.loop_station, sl.east, far], "Far committed as new end");
+        let runs = sl.a.w.net.line_runs(sl.line);
+        let east_r0_after = runs[0].iter().find(|s| s.node == sl.east).expect("East in run 0");
+        assert_eq!(east_r0_after.side, east_r0_before.side, "East keeps its pinned side in run 0");
+        assert!(east_r0_after.is_pinned(), "East stays pinned in run 0");
+        assert!(runs[1].iter().any(|s| s.node == sl.east), "East is in run 1");
+    }
+}
