@@ -631,7 +631,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Beta save/delete isolation and demand-island union-find fix landed on master. Remaining: cut 0.4.7.2 hotfix and port BetaOptInRow when Anita approves beta launch.
   - Goal: 0.4.7.2 branch is ready to publish when Anita approves beta launch, with beta.json toggling the opt-in banner cleanly.
   - Other: notes/T-4706.md; notes/T-5217.md
-- T-5348 [P1] {L:track-rework} Use nearby crossover for turnback and accept passed-through platforms (taking, 2026-12-09, agent t5348)
+- T-5348 [P1] {L:track-rework} Use nearby crossover for turnback and accept passed-through platforms
   - Context: Her 8800 checks 12-08 fail: an existing crossover past the end stop is passed over for a new one. Cause: T-5415 removed the two-way-stub resolver; a stub turn's wrong-way leg runs to the next station, so a new crossover is cheaper. Simplest fix needs her word on R27. artifacts/trainworld/review/t5348-t5833-diagnosis-2026-12-08.md section A.
   - Goal: Line turns back at the nearby crossover and accepts adding a platform the line runs past.
   - Other: notes/repeats.md; artifacts/trainworld/t5348-bastioni-turnback.jpg, t5348-bastioni-no-route.jpg
@@ -645,7 +645,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5475 [P1] {L:track-simplify} Make edit previews dry runs of the edit (Stage 7)
   - Context: Post-T-5414 refresh in notes/T-5475.md: caught cycle_on_track trial_check + clear_redo redo-stack hazard; zero deletes.mjs collisions; crosses.rs shrinks ~35-45L.
   - Goal: Make edit previews sim dry runs, measure click-to-word latency, reuse dry-run output for draw-ahead, and delete redundant TS editGuess.ts guessers.
-- T-5481 [P1] {L:track-simplify} {after:T-5532} Station place typed, home piece lookup, end stations carried
+- T-5481 [P1] {L:track-simplify} Station place typed, home piece lookup, end stations carried (taking, 2026-12-09, agent t5481)
   - Context: Landing 1 of notes/T-5481-design.md. mid becomes Where (about 56 sites); home_of(n); validate accepts an end On; split, join, anchor_follow_ops and DeleteEdge carry an end station with T-5532's helper, and the delete hand-over writes each line as turned_ops does. Nothing writes an End yet. Opus, about 90 minutes; if the type change fills the run, it lands alone.
   - Goal: Stations on a joint or track end can be stored on one home piece
 - T-5486 [P1] {L:track-simplify} Isolate auto-laid crossovers into a separate post-search proposer
@@ -724,9 +724,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5892 [P2] {L:track-rework} One-way stop hover offers a half it doesn't have
   - Context: Her 12-08 (artifacts/trainworld/review/her-2026-12-08-2300/one-way-stop-boarding-only.png): a split station's stop shows one half dot, as one-way stops do, but its hover offers boarding only for the missing half. Not urgent.
   - Goal: A one-way stop's hover offers boarding or alighting only for the way that stops there
-- T-5532 [P1] {L:track-simplify} Consolidate 5 track split and join remaps into one helper
-  - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
-  - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
   - Context: Stages in run order (artifacts/trainworld/review/t5681-design-2026-12-08.md): T-5685, T-5875, T-5684, T-5876, T-5686, T-5683, T-5687, one landing each. Closes when T-5687 lands; follow-ups T-5486 (route_runs) and T-5877. Also covers T-5498's leftover (branch stop onto an exact line lands on the wrong leg). Plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md.
   - Goal: Delete the old router; fix T-5498's insert order; marker refresh on NYC no more than 10% slower.
@@ -746,6 +743,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5914 [P1] {L:track-simplify} {after:T-5481} End stations carried across split, join, re-lay and delete
   - Context: Landing 1b of notes/T-5481-plan.md. T-5532's remap gains the End arm (split, join) and a Hand variant: a delete hands the station to the piece in line, with keys matched through the joint and Frozen told. anchor_follow_ops re-lays it. Nothing writes an End yet. Neon, about 95 minutes.
   - Goal: A station stored on its home piece stays on the same tracks through a split, a join, a track count change and a delete of its piece
+- T-5915 [P1] {L:track-simplify} {after:T-5475} Drop the page's edit guesses the worker answers in time
+  - Context: Stage 2 of T-5475 (gate notes/T-5475-s2.md). First measure click-to-word on NYC for each guess kind in editGuess.ts (lineGuess, stationGuess, pieceGuess, linkGuess, groupGuess, busGuess); a kind answered within two frames goes.
+  - Goal: The page shows an edit from the worker's answer, keeping only the guesses it needs for speed
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
