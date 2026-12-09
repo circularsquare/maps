@@ -25,7 +25,7 @@ startable tasks; stored as board-live.json "upnext_short" with the ready tasks, 
 set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the takeover and snap8800.py call it).
 launch <name> [--task T-1,T-2 | --no-task "<why>"] [--tree t] [--files a,b/] [--model m] [--what "..."] [--trivial "<why>"] [--diagnosis "..."]: the orchestrator's one call when it
 starts an agent: puts it on the board and, with --task, marks those tasks as start does. A writing launch with --tree is refused when
-a task has no passing plan check (plan_problem, same rule as upnext add; --trivial "<why>" passes and is stored on the row; --design/--review exempt), or when
+a task has no passing plan check (plan_problem, same rule as upnext add; --trivial "<why>" passes and is stored on the row; --design/--review exempt) or its plan is not committed at HEAD (uncommitted_plan_error), or when
 checks/overlap.mjs finds its --files (stored on the board row) meet another open tree's changed or declared files or the main tree's
 uncommitted ones, or, with no --files, another owner holds a shared hotspot file (T-5761). A launch with no --task takes
 the open task whose number its name or tree carries, else goes ahead untasked with a warning (--no-task "<why>" is stored on the row). The agent runs start only for another task it picks up. Each launch is a row in
@@ -61,6 +61,7 @@ import subprocess
 import sys
 import time
 from datetime import date, datetime, timezone
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -352,6 +353,56 @@ def plan_problem(r, tid):
     return None
 
 
+def uncommitted_plan_error(root, paths):
+    """Error naming any existing file in paths that is untracked or differs from HEAD in root's git repo, or None.
+    Returns None when root is not inside a git repo (a --root test copy without git)."""
+    existing = [os.path.abspath(p) for p in paths if os.path.exists(p)]
+    if not existing:
+        return None
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        top_r = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"],
+                               capture_output=True, text=True, encoding="utf-8", timeout=15, creationflags=flags)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if top_r.returncode != 0 or not top_r.stdout.strip():
+        return None
+    top = Path(top_r.stdout.strip()).resolve()
+    rels = []
+    for p in existing:
+        try:
+            rel = Path(p).resolve().relative_to(top).as_posix()
+        except ValueError:
+            continue
+        if rel not in rels:
+            rels.append(rel)
+    if not rels:
+        return None
+    try:
+        st = subprocess.run(["git", "-C", str(top), "status", "--porcelain", "-z", "--untracked-files=all", "--", *rels],
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15, creationflags=flags)
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"could not check git status of plan files: {e}"
+    if st.returncode != 0:
+        return f"could not check git status of plan files: {(st.stderr or st.stdout).strip()}"
+    dirty = []
+    parts = st.stdout.split("\0")
+    i = 0
+    while i < len(parts):
+        entry = parts[i]
+        i += 1
+        if len(entry) < 4:
+            continue
+        if entry[0] in ("R", "C"):   # -z appends the original path as a second NUL-terminated field
+            i += 1
+        path = entry[3:]
+        if path not in dirty:
+            dirty.append(path)
+    if not dirty:
+        return None
+    return f"plan is not committed at HEAD: commit {', '.join(dirty)} first"
+
+
 def warn_old_plan(r, ids):
     """A caution, never a refusal (her 12-08): a plan whose newest file was last saved over PLAN_OLD_DAYS ago may
     no longer fit the code."""
@@ -596,6 +647,9 @@ def cmd_launch(r, a):
         for t in ids:
             if why := plan_problem(r, t):
                 print(f"Not launched: {t}: {why} (run the plan check first, or relaunch with --trivial \"<why>\" for a simple task)")
+                return 2
+            if why := uncommitted_plan_error(r.root, plan_files(r, t, task_block(r, t))):
+                print(f"Not launched: {t}: {why}")
                 return 2
     if (ids or a.tree) and not readonly:
         warn_landed_in_pieces(r, ids)

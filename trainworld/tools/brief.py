@@ -7,7 +7,7 @@ name), quoted exactly; "tooling" for work with no game runs. --ids: task ids the
 repeat. --todo copies the matching short-term item of TODO.md word for word, its indented lines too.
 Reads TASKS.md, notes, TODO.md and the board from the main tree (a worktree has no board); pastes no task block.
 Collects what is filed under the task id (T-5845), so no path has to be retyped: its plan (approved only with a passing
-check, else "draft plan" and a warning on stderr), plans its entry names or its {after:} task has, earlier reviews and
+check, else "draft plan" and a warning on stderr; refused if uncommitted), plans its entry names or its {after:} task has, earlier reviews and
 diagnoses in artifacts/trainworld/, its notes/repeats.md entry, and her words on it in notes/handoff.md.
 Prints the orchestrator's launch line (tasks.py launch <tree> --task <id> ...) to stderr; the brief tells the agent its task is already marked.
 --root <dir> reads another copy of trainworld/ (for testing)."""
@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import twpaths  # noqa: E402
 from reports import REPORT_LINES  # noqa: E402
-from tasks import AFTER_TAG, PLAN_VERDICT, Root, plan_files  # noqa: E402
+from tasks import AFTER_TAG, PLAN_VERDICT, Root, plan_files, uncommitted_plan_error  # noqa: E402
 from worker_allowlist import scratch_dir  # noqa: E402
 CHANGES = ("fix", "feature", "delete", "refactor", "docs", "tooling")   # checks/gates.mjs's; test_brief.py holds them equal
 KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim": "Trip figures, sim", "loading": "Loading, memory"}
@@ -213,9 +213,16 @@ def plan_lines(live, tid, block):
     """Its own plan (approved only when its check passed: T-5835's rejected first plan sat at the same path), then the
     plans its TASKS entry names and its {after:} tasks' plans (stage tasks share another task's plan)."""
     plan, check = f"notes/{tid}-plan.md", f"notes/{tid}-check.md"
+    after = [t for m in AFTER_TAG.finditer(block) for t in re.findall(r"T-\d+", m.group(1))]
+    shared = [p for p in dict.fromkeys(re.findall(r"notes/(T-\d+)-plan\.md", block) + after)
+              if p != tid and os.path.exists(os.path.join(live, "notes", f"{p}-plan.md"))][:FILED_CAP]
+    cited = [os.path.join(live, plan), os.path.join(live, check)]
+    cited += [os.path.join(live, "notes", f"{p}-{s}.md") for p in shared for s in ("plan", "check")]
+    if why := uncommitted_plan_error(live, cited):
+        sys.exit(why)
     out = []
     drafts = []
-    if os.path.exists(os.path.join(live, plan)):   # the plan is newer than the task text (T-5836 built its own fix without it)
+    if os.path.exists(os.path.join(live, plan)):
         if plan_checked(live, tid):
             out.append(f"Plan: build trainworld/{plan} as written; it is approved and newer than the task text. Where the code "
                        f"disagrees with it, stop and report rather than build a fix of your own. Fix every gap its check lists "
@@ -224,9 +231,6 @@ def plan_lines(live, tid, block):
             drafts.append(tid)
             out.append(f"Plan: trainworld/{plan} is a draft plan, not approved (no passing check in trainworld/{check}): read it, "
                        "and where it disagrees with the task text or the code, stop and report.")
-    after = [t for m in AFTER_TAG.finditer(block) for t in re.findall(r"T-\d+", m.group(1))]
-    shared = [p for p in dict.fromkeys(re.findall(r"notes/(T-\d+)-plan\.md", block) + after)
-              if p != tid and os.path.exists(os.path.join(live, "notes", f"{p}-plan.md"))][:FILED_CAP]
     if shared:
         drafts += [p for p in shared if not plan_checked(live, p)]
         out.append("Other plans this task shares or follows (read what touches it): " + ", ".join(

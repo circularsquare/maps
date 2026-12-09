@@ -6,15 +6,22 @@ Run from the maps root:
 import argparse
 import contextlib
 import io
+import json
 import os
 import re
+import subprocess
 import sys
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import brief  # noqa: E402
+import tasks  # noqa: E402
 import testroot  # noqa: E402
+
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 ROOT = os.path.dirname(HERE)
 
@@ -142,6 +149,108 @@ class LineLimitWarning(unittest.TestCase):
 
     def test_nothing_mentioned_no_warning(self):
         self.assertEqual(brief.line_limit_warning(ROOT, ["no paths here", ""]), [])
+
+
+class CommittedPlan(unittest.TestCase):
+    """Both brief.py and tasks.py launch refuse an untracked or modified plan/check file (T-5908)."""
+
+    def setUp(self):
+        self.root = testroot.make(self)
+        self.maps = self.root.parent
+        self.git("init", "-q", "-b", "master")
+        self.git("config", "user.email", "t@example.com")
+        self.git("config", "user.name", "t")
+        (self.maps / ".gitignore").write_text("/artifacts/trainworld/\n", encoding="utf-8")
+        (self.root / "TASKS.md").write_text(
+            "# Tasks\n\n- T-100 [P1] {L:checks} The task\n  - Context: see notes/T-80-plan.md\n"
+            "- T-200 [P1] {L:checks} Shared artifact plan\n  - Context: Plan: artifacts/trainworld/review/shared.md.\n",
+            encoding="utf-8",
+        )
+        (self.root / "notes" / "board-live.json").write_text(json.dumps({"agents": [], "upnext": []}), encoding="utf-8")
+        self.git("add", ".gitignore", "trainworld/TASKS.md")
+        self.git("commit", "-q", "-m", "base")
+        self.r = tasks.Root(str(self.root))
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", str(self.maps), *args], check=True, capture_output=True, creationflags=NO_WINDOW)
+
+    def write(self, rel, body, base=None):
+        p = (base or self.root) / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(body, encoding="utf-8")
+        return p
+
+    def build_brief(self, tid="T-100"):
+        a = argparse.Namespace(task=tid, kind="tooling", model="m", tree="t100", port=6100, ids="none", decisions=None,
+                               invariant=False, todo=None, change=None)
+        with contextlib.redirect_stderr(io.StringIO()):
+            return brief.build(a, str(self.root))
+
+    def launch(self, tid="T-100", tree="t100"):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), mock.patch.object(tasks, "overlap_refusal", return_value=""):
+            code = tasks.cmd_launch(self.r, SimpleNamespace(
+                names=[tree], task=tid, tree=tree, model=None, what=None, diagnosis=None))
+        return code, buf.getvalue()
+
+    def test_refuses_untracked_and_modified_plan_or_check(self):
+        self.write("notes/T-100-plan.md", "plan\n")
+        self.write("notes/T-100-check.md", "VERDICT: simplest\n")
+        # both untracked
+        with self.assertRaises(SystemExit) as cm:
+            self.build_brief()
+        self.assertIn("commit ", str(cm.exception))
+        self.assertIn("trainworld/notes/T-100-plan.md", str(cm.exception))
+        code, out = self.launch()
+        self.assertEqual(code, 2)
+        self.assertIn("commit ", out)
+        self.assertIn("trainworld/notes/T-100-plan.md", out)
+
+        # plan committed, check still untracked
+        self.git("add", "trainworld/notes/T-100-plan.md")
+        self.git("commit", "-q", "-m", "plan")
+        with self.assertRaises(SystemExit) as cm:
+            self.build_brief()
+        self.assertIn("commit trainworld/notes/T-100-check.md first", str(cm.exception))
+        code, out = self.launch()
+        self.assertEqual(code, 2)
+        self.assertIn("commit trainworld/notes/T-100-check.md first", out)
+
+        # both committed: brief and launch both pass
+        self.git("add", "trainworld/notes/T-100-check.md")
+        self.git("commit", "-q", "-m", "check")
+        self.assertIn("Plan: build trainworld/notes/T-100-plan.md as written", self.build_brief())
+        code, out = self.launch()
+        self.assertEqual(code, 0, out)
+        tasks.release(self.r, {"t100"}, match_tree=False)
+
+        # unstaged edit to plan: refused
+        self.write("notes/T-100-plan.md", "plan v2\n")
+        with self.assertRaises(SystemExit) as cm:
+            self.build_brief()
+        self.assertIn("commit trainworld/notes/T-100-plan.md first", str(cm.exception))
+        code, out = self.launch()
+        self.assertEqual(code, 2)
+        self.assertIn("commit trainworld/notes/T-100-plan.md first", out)
+
+        # staged but not committed edit to plan: still refused
+        self.git("add", "trainworld/notes/T-100-plan.md")
+        with self.assertRaises(SystemExit) as cm:
+            self.build_brief()
+        self.assertIn("commit trainworld/notes/T-100-plan.md first", str(cm.exception))
+        self.assertEqual(self.launch()[0], 2)
+
+        # committed again, but shared plan is untracked: brief refuses
+        self.git("commit", "-q", "-m", "plan v2")
+        self.write("notes/T-80-plan.md", "shared\n")
+        with self.assertRaises(SystemExit) as cm:
+            self.build_brief()
+        self.assertIn("commit trainworld/notes/T-80-plan.md first", str(cm.exception))
+
+    def test_gitignored_artifact_plan_allowed(self):
+        self.write("artifacts/trainworld/review/shared.md", "plan\nVERDICT: simplest\n", base=self.maps)
+        code, out = self.launch(tid="T-200", tree="t200")
+        self.assertEqual(code, 0, out)
 
 
 if __name__ == "__main__":
