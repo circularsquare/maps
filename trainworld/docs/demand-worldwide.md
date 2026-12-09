@@ -885,8 +885,11 @@ notes/T-420.md has the tables.
 - **Everyday samples** (T-397, T-1874; demand-sources.md 4.1). A cell's everyday trips go to a
   few sampled cells: one per 8 trips, 2 to 16, and a school's or university's homes one per 30,
   2 to 100, each sample's share varied by a seeded factor (uniform 0.5-1.5) and the cell's total
-  kept. A method with no data of its own, so it carries over as it is. Why it may not: a site far
-  bigger than New York's largest campuses still has 100 homes, each standing for a wider area.
+  kept. Each sample is weighed by its own cells' distance at the purpose's decay, each part (local,
+  central) keeping its total (T-5953; not airports or attractions). A method with no data of its
+  own, so it carries over as it is. Why it may not: a site far bigger than New York's largest
+  campuses still has 100 homes, each standing for a wider area; and a cell with few samples (a
+  zone opened coarse, 1 to 8) gets less of the weighing, so its everyday trips run a little longer.
 - **Social destinations** are population, leisure jobs and parks (46 / 46 / 8%, T-196). ATUS 2023
   puts only 23% of US leisure outings at someone else's home against the model's 46% population
   draw (the population draw also stands for neighbourhood leisure LODES misses), worth a look

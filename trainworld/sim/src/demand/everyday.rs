@@ -244,6 +244,12 @@ fn social_leisure(commutes: &DemandApi, a: &[f32], leisure: &[f32]) -> Vec<f32> 
 fn site_anchored(kind: usize) -> bool {
     kind == 2 || kind == 3
 }
+/// T-5953: whether a purpose's samples are weighed by their cells' own distance (`Sampler::sample`).
+/// Not airports' and attractions': each site keeps its total through `airport_draw`, and the
+/// weighing would move trips between sites.
+fn weighed_by_cells(kind: usize) -> bool {
+    kind != AIRPORT && kind != ATTRACTION
+}
 
 fn unit(mut x: u32) -> f64 {
     x ^= x >> 16;
@@ -261,7 +267,7 @@ fn cell_seed(h3: u64, kind: usize, salt: u32) -> u32 {
 }
 
 /// T-1874: sample `slot`'s size before its cell's samples are scaled back to their total
-/// (`EverydayApi::norm`), uniform 0.5-1.5, so a site's homes or a home's outings are not all
+/// (`EverydayApi::share`), uniform 0.5-1.5, so a site's homes or a home's outings are not all
 /// one size.
 fn spread(seed: u32, slot: usize) -> f32 {
     0.5 + unit(seed ^ 0x5bd1_e995 ^ (slot as u32 + 1).wrapping_mul(0x68e3_1da4)) as f32
@@ -289,13 +295,25 @@ struct Sampler<'a> {
     /// T-3502: per destination zone, the purpose's reach there (`fade_to`); empty for
     /// `local_share`'s
     reach: &'a [f32],
+    /// T-5953: the zones, `zones`' positions as the tables take them (`DecayTable::places`), and
+    /// the local and central draws' tables; None for a purpose not `weighed_by_cells`
+    z: &'a Zones,
+    zx: &'a [i32],
+    zy: &'a [i32],
+    local: Option<&'a DecayTable>,
+    central: Option<&'a DecayTable>,
 }
 
 impl Sampler<'_> {
-    /// Each cell's stratified destinations for one origin zone, from that zone's `cdf` over
-    /// `zones`, into `out` (this purpose's slice of the destinations).
+    /// Each cell's stratified destinations for one origin zone `oz`, from that zone's `cdf` over
+    /// `zones`, into `out` (this purpose's slice of the destinations), and each kept sample's
+    /// share of its cell's trips into `share` (the same slice of `EverydayApi::share`).
+    /// T-5953: the zone was drawn at its centre's distance, so within each part (local, central) a
+    /// sample is weighed by its own cells' decay over the zone pair's; each part keeps its `spread`
+    /// total, so the cell sends as many trips as before.
     #[inline(never)]
-    fn sample(&self, cells: &[usize], cdf: &[f64], total: f64, out: &mut [u32]) {
+    fn sample(&self, oz: usize, cells: &[usize], cdf: &[f64], total: f64, out: &mut [u32], share: &mut [f32]) {
+        let nz = self.zones.len();
         for &c in cells {
             let row = self.row[c];
             if row == NONE {
@@ -305,11 +323,19 @@ impl Sampler<'_> {
             let n_k = self.first[row as usize + 1] as usize - self.base - at;
             let seed = cell_seed(self.h3[c], self.kind, self.salt);
             let offset = unit(seed);
+            // per part, local then central: the spread sum and the spread x weight sum
+            let mut parts = [(0.0f64, 0.0f64); 2];
+            // the first central sample: targets rise with k, and the cdf runs local then central
+            let mut split = n_k;
             for k in 0..n_k {
                 let target = (k as f64 + offset) / n_k as f64 * total;
                 // a cdf with central draws runs over `zones` twice, local then central
-                let j = cdf.partition_point(|&v| v <= target).min(cdf.len() - 1);
-                let z = self.zones[j % self.zones.len()];
+                let jz = cdf.partition_point(|&v| v <= target).min(cdf.len() - 1);
+                let central = jz >= nz;
+                if central {
+                    split = split.min(k);
+                }
+                let z = self.zones[jz % nz];
                 let target = unit(seed.wrapping_add((k as u32 + 1).wrapping_mul(0x85ebca6b))) * self.mass[z];
                 let j = self.cell_cdf[z].partition_point(|&v| v <= target).min(self.members[z].len() - 1);
                 let d = self.members[z][j];
@@ -318,6 +344,27 @@ impl Sampler<'_> {
                 // Excluded trips vanish, including from all-mode denominators. No replacement.
                 if distance >= MIN_DISTANCE_M && kept > 0.0 {
                     out[at + k] = d as u32;
+                    let w = match if central { self.central } else { self.local } {
+                        Some(t) => ((-distance as f64 / t.decay_m as f64).exp() / t.at(self.z, oz, self.zx, self.zy, jz % nz) as f64) as f32,
+                        None => 1.0,
+                    };
+                    share[at + k] = w;
+                    let s = spread(seed, k) as f64;
+                    let p = &mut parts[central as usize];
+                    p.0 += s;
+                    p.1 += s * w as f64;
+                }
+            }
+            let spread_sum = parts[0].0 + parts[1].0;
+            if spread_sum <= 0.0 {
+                continue;
+            }
+            let kept = (at..at + n_k).filter(|&i| out[i] != NONE).count();
+            let norm = (kept as f64 / spread_sum) as f32;
+            for k in 0..n_k {
+                if out[at + k] != NONE {
+                    let (s, sw) = parts[(k >= split) as usize];
+                    share[at + k] = spread(seed, k) * (share[at + k] as f64 * s / sw) as f32 * norm / n_k as f32;
                 }
             }
         }
@@ -382,99 +429,8 @@ impl PairIndex {
     }
 }
 
-/// exp(-d / decay) between two zone centres by their grid offset (T-172). Zones of one square
-/// (the same zone, or zones a region border splits, T-162) are 0.52 of a zone apart. With blocks
-/// (T-852) a table by `Gravity`'s layout (`kernel::pair_decay`, `kernel::PairKey`).
-struct DecayTable {
-    span: usize,
-    v: Vec<f32>,
-    layout: Option<PairKey>,
-}
-
-impl DecayTable {
-    fn new(z: &Zones, decay: f32) -> DecayTable {
-        if z.mixed() {
-            return DecayTable { span: 0, v: pair_decay(z, |d_km| (-d_km * 1000.0 / decay).exp()), layout: Some(PairKey::of(z)) };
-        }
-        let (gx, gy, zone_m) = (&z.gx, &z.gy, z.zone_m);
-        let range = |g: &[i32]| g.iter().max().zip(g.iter().min()).map_or(1, |(a, b)| (a - b) as usize + 1);
-        let (wx, wy) = (range(gx), range(gy));
-        let mut v = vec![0.0; wx * wy];
-        for ax in 0..wx {
-            for ay in 0..wy {
-                let (dx, dy) = (ax as f32 * zone_m, ay as f32 * zone_m);
-                let d = if ax == 0 && ay == 0 { 0.52 * zone_m } else { (dx * dx + dy * dy).sqrt() };
-                v[ax * wy + ay] = (-d / decay).exp();
-            }
-        }
-        DecayTable { span: wy, v, layout: None }
-    }
-    /// The listed zones' positions as `cdf` takes them.
-    fn places(&self, z: &Zones, zones: &[usize]) -> (Vec<i32>, Vec<i32>) {
-        match &self.layout {
-            Some(g) => (zones.iter().map(|&k| g.key(z, k)).collect(), vec![]),
-            None => (zones.iter().map(|&k| z.gx[k]).collect(), zones.iter().map(|&k| z.gy[k]).collect()),
-        }
-    }
-    /// The running sum of `mass` x decay from zone `o` to each listed zone (`places`), into
-    /// `cdf`; returns the total. Kept out of line: a browser optimises a WebAssembly function only
-    /// between calls (no on-stack replacement), so this one is fast after the first few origins
-    /// while one long loop inside the constructor would stay in the baseline compiler throughout.
-    #[inline(never)]
-    fn cdf(&self, z: &Zones, o: usize, zx: &[i32], zy: &[i32], mass: &[f64], cdf: &mut Vec<f64>) -> f64 {
-        cdf.clear();
-        let mut total = 0.0;
-        if let Some(g) = &self.layout {
-            let base = g.base(z, o);
-            for k in 0..zx.len() {
-                total += mass[k] * self.v[(base + zx[k]) as usize] as f64;
-                cdf.push(total);
-            }
-            return total;
-        }
-        let (gx, gy) = (z.gx[o], z.gy[o]);
-        for k in 0..zx.len() {
-            let o = (zx[k] - gx).unsigned_abs() as usize * self.span + (zy[k] - gy).unsigned_abs() as usize;
-            total += mass[k] * self.v[o] as f64;
-            cdf.push(total);
-        }
-        total
-    }
-}
-
-/// T-3502: `DecayTable::cdf` with each listed zone's own table (`which`, into `tables`, all built
-/// on the same zones), for airports whose decay lengths differ.
-#[inline(never)]
-fn cdf_each(tables: &[DecayTable], which: &[u8], z: &Zones, o: usize, zx: &[i32], zy: &[i32], mass: &[f64], cdf: &mut Vec<f64>) -> f64 {
-    cdf.clear();
-    let mut total = 0.0;
-    for k in 0..zx.len() {
-        let t = &tables[which[k] as usize];
-        let at = match &t.layout {
-            Some(g) => (g.base(z, o) + zx[k]) as usize,
-            None => (zx[k] - z.gx[o]).unsigned_abs() as usize * t.span + (zy[k] - z.gy[o]).unsigned_abs() as usize,
-        };
-        total += mass[k] * t.v[at] as f64;
-        cdf.push(total);
-    }
-    total
-}
-
-/// T-1092: `cdf` (the local draw, summing to `local`) becomes the mixture, a share `q` drawn
-/// from `central` (summing to `tc`) appended after it, over the same zones; returns its total. A
-/// part with nothing in reach leaves the other the whole draw.
-fn mix_central(cdf: &mut Vec<f64>, local: f64, central: &[f64], tc: f64, q: f64) -> f64 {
-    let (wl, wc) = match (local > 0.0, tc > 0.0) {
-        (true, true) => ((1.0 - q) / local, q / tc),
-        (true, false) => (1.0 / local, 0.0),
-        (false, true) => (0.0, 1.0 / tc),
-        (false, false) => return 0.0,
-    };
-    cdf.iter_mut().for_each(|v| *v *= wl);
-    let base = local * wl;
-    cdf.extend(central.iter().map(|&v| base + v * wc));
-    base + tc * wc
-}
+mod zone_draw;
+use zone_draw::{cdf_each, mix_central, DecayTable};
 
 /// T-142: each airport cell's daily trips divided by its draw, the decay-weighted origin weight
 /// around it (sum over zones of their origin weight x decay to the airport's zone), as the mass
@@ -1069,9 +1025,9 @@ pub struct EverydayApi {
     /// Per purpose, where each `live` cell's samples start in `destinations`, and one more entry
     /// (`Sampling::count` of them, T-397).
     first: Vec<Vec<u32>>,
-    /// Per purpose and `live` cell, its drawn samples' count over their `spread` sum: the cell's
+    /// Per destination sample, its share of its fixed cell's trips (`Sampler::sample`): a cell's
     /// samples keep the total equal shares gave them (T-1874).
-    norm: Vec<Vec<f32>>,
+    share: Vec<f32>,
     /// The last `owner` answer: the sample loops go in order, so the next is that one or close.
     at: std::cell::Cell<(usize, usize)>,
     /// `Params::everyday_rate` as at opening: the samples and totals were drawn with it.
@@ -1291,10 +1247,7 @@ impl EverydayApi {
         }
         let (kind, i) = self.owner(k);
         let fixed = self.live[kind][i] as usize;
-        let at = self.first[kind][i] as usize;
-        let per = self.first[kind][i + 1] as usize - at;
-        let seed = cell_seed(self.engine.city.h3[fixed], kind, self.engine.lod.sampling.salt);
-        let share = spread(seed, k - at) * self.norm[kind][i] / per as f32;
+        let share = self.share[k];
         Some(if site_anchored(kind) { (kind, d as usize, fixed, share) } else { (kind, fixed, d as usize, share) })
     }
     /// Sample `k`'s purpose and its fixed cell's index in `live`.
@@ -1784,10 +1737,10 @@ impl EverydayApi {
     pub(crate) fn mem_into(&self, r: &mut super::mem::Report, at: &str) {
         use super::mem::{self, vb};
         self.engine.mem_into(r, &format!("{at}engine: "), false);
-        r.add(format!("{at}samples: destinations"), vb(&self.destinations));
+        r.add(format!("{at}samples: destinations, share"), vb(&self.destinations) + vb(&self.share));
         r.add(format!("{at}samples: pairs (Pair)"), vb(&self.pairs));
         r.add(format!("{at}samples: edge_pair"), vb(&self.edge_pair));
-        r.add(format!("{at}samples: live, first, norm, kept"), [&self.live, &self.first].iter().map(|v| vb(*v) + v.iter().map(vb).sum::<usize>()).sum::<usize>() + vb(&self.norm) + self.norm.iter().map(vb).sum::<usize>() + vb(&self.kept) + self.kept.iter().map(vb).sum::<usize>());
+        r.add(format!("{at}samples: live, first, kept"), [&self.live, &self.first].iter().map(|v| vb(*v) + v.iter().map(vb).sum::<usize>()).sum::<usize>() + vb(&self.kept) + self.kept.iter().map(vb).sum::<usize>());
         r.add(format!("{at}per cell and zone (sz_part, airports, attractions, enrollment)"), vb(&self.sz_part) + vb(&self.wplace) + vb(&self.wpark) + vb(&self.school_enrollment) + vb(&self.university_enrollment) + vb(&self.airport_origin) + vb(&self.airport_visitor) + vb(&self.airport_scale) + vb(&self.airport_reach) + vb(&self.attraction_origin) + vb(&self.attraction_scale) + vb(&self.attractions));
         let (mut net, mut g, mut l, mut parts, mut rest) = (0, 0, 0, 0, 0);
         for p in self.per.iter().flatten() {
@@ -1989,6 +1942,7 @@ impl EverydayApi {
             start.push(at);
         }
         let mut destinations = vec![NONE; start[kinds]];
+        let mut share = vec![0.0f32; start[kinds]];
         let mut row = vec![NONE; n];
         for (kind, weights) in weights.into_iter().enumerate() {
             let mut mass = vec![0.0; nz];
@@ -2022,12 +1976,14 @@ impl EverydayApi {
                 }
             }
             let q = if has_central(kind) { engine.base.everyday_central_share.clamp(0.0, 1.0) as f64 } else { 0.0 };
+            let ctable = (q > 0.0).then(|| DecayTable::new(&engine.z, engine.base.everyday_central_m));
             let mut central = (q > 0.0).then(|| {
                 let z = &engine.z;
                 let land = |k: usize| (z.ncell[k].max(1) as f32 * CELL_KM2).min(z.square_km2(k)) as f64;
                 let cmass: Vec<f64> = zones.iter().map(|&k| mass[k] * mass[k] / land(k)).collect();
-                (DecayTable::new(z, engine.base.everyday_central_m), cmass, Vec::with_capacity(zones.len()))
+                (cmass, Vec::with_capacity(zones.len()))
             });
+            let weighed = weighed_by_cells(kind);
             let budget = budget_of(kind);
             row.fill(NONE);
             for (i, &c) in live[kind].iter().enumerate() {
@@ -2047,8 +2003,14 @@ impl EverydayApi {
                 cell_cdf: &cell_cdf,
                 members: &members,
                 reach: if far { &airport_reach } else { &[] },
+                z: &engine.z,
+                zx: &zx,
+                zy: &zy,
+                local: weighed.then_some(&table),
+                central: if weighed { ctable.as_ref() } else { None },
             };
             let out = &mut destinations[start[kind]..start[kind + 1]];
+            let out_share = &mut share[start[kind]..start[kind + 1]];
             let mut cdf = Vec::with_capacity(zones.len());
             for oz in 0..nz {
                 // a zone with nothing to send needs no destinations
@@ -2056,8 +2018,8 @@ impl EverydayApi {
                     continue;
                 }
                 let mut total = if far { cdf_each(&each.0, &each.1, &engine.z, oz, &zx, &zy, &zmass, &mut cdf) } else { table.cdf(&engine.z, oz, &zx, &zy, &zmass, &mut cdf) };
-                if let Some((ctable, cmass, ccdf)) = central.as_mut() {
-                    let tc = ctable.cdf(&engine.z, oz, &zx, &zy, cmass, ccdf);
+                if let (Some(ct), Some((cmass, ccdf))) = (&ctable, central.as_mut()) {
+                    let tc = ct.cdf(&engine.z, oz, &zx, &zy, cmass, ccdf);
                     total = mix_central(&mut cdf, total, ccdf, tc, q);
                 }
                 match kind {
@@ -2066,28 +2028,10 @@ impl EverydayApi {
                     _ => {}
                 }
                 if total > 0.0 {
-                    s.sample(&members[oz], &cdf, total, out);
+                    s.sample(oz, &members[oz], &cdf, total, out, out_share);
                 }
             }
         }
-        let norm: Vec<Vec<f32>> = (0..kinds)
-            .map(|kind| {
-                (0..live[kind].len())
-                    .map(|i| {
-                        let at = first[kind][i] as usize;
-                        let seed = cell_seed(engine.city.h3[live[kind][i] as usize], kind, sampling.salt);
-                        let (mut n, mut sum) = (0.0f64, 0.0f64);
-                        for k in at..first[kind][i + 1] as usize {
-                            if destinations[k] != NONE {
-                                n += 1.0;
-                                sum += spread(seed, k - at) as f64;
-                            }
-                        }
-                        if sum > 0.0 { (n / sum) as f32 } else { 1.0 }
-                    })
-                    .collect()
-            })
-            .collect();
         let kept = (0..kinds)
             .map(|k| pack::zone_shares(header, bin, &format!("everyday_kept_{}", KINDS[k]), nz).map(Option::unwrap_or_default))
             .collect::<Result<Vec<_>, _>>()?;
@@ -2122,7 +2066,7 @@ impl EverydayApi {
             start,
             live,
             first,
-            norm,
+            share,
             at: std::cell::Cell::new((0, 0)),
             rate,
             kept,

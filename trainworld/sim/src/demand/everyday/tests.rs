@@ -52,6 +52,13 @@ fn decay_table_with_blocks() {
             mass[j] * m
         }).sum();
         assert!((got / want - 1.0).abs() < 1e-5, "{got} vs {want}");
+        // T-5953: `at` reads the table as `cdf` does
+        let ones = vec![1.0; z.n];
+        t.cdf(&z, o, &zx, &zy, &ones, &mut cdf);
+        for k in 0..z.n {
+            let step = cdf[k] - if k == 0 { 0.0 } else { cdf[k - 1] };
+            assert!((t.at(&z, o, &zx, &zy, k) as f64 - step).abs() < 1e-6, "{o} {k}");
+        }
     }
 }
 fn network(a: &mut EverydayApi, distance: f32, tph: [f32; 3]) {
@@ -962,6 +969,79 @@ fn central_destinations_reach_a_dense_centre() {
     // its centre shows with the central draw alone
     let ((_, f0), (_, f1)) = (far(&off, 1), far(&open(1.0), 1));
     assert!(f0 < 0.01 && f1 > 0.3, "social to the centre: {f0} without, {f1} all central");
+}
+
+/// T-5953: within each part (local, central) a sample's share over its spread follows its own
+/// cells' decay, every cell keeps its trips, and airports and attractions are not weighed.
+#[test]
+fn outings_weigh_samples_by_their_cells_distance() {
+    // a home at x = 0 and two equal errand cells in the next 2 km square, 2.1 and 3.9 km out,
+    // each also a terminal and an attraction
+    let x = vec![0.0f32, 2100.0, 3900.0];
+    let errands = vec![0.0f32, 10.0, 10.0];
+    let n = x.len();
+    let city = pack::City {
+        name: "two".into(),
+        h3: (1..=n as u64).collect(),
+        x: x.clone(),
+        y: vec![100.0; n],
+        pop: vec![1000.0, 0.0, 0.0],
+        jobs: errands.clone(),
+        region: vec![],
+        gravity: None,
+    };
+    let (h, b) = pack::write(&city);
+    let (h, b) = with_array(&h, b, "errand_jobs", &errands);
+    let (h, b) = with_array(&h, b, "leisure_jobs", &errands);
+    let (h, b) = with_array(&h, b, "airport_trips", &[0.0, 50.0, 50.0]);
+    let year = 3_650_000.0;
+    let open = |share: f32| {
+        let mut api = DemandApi::new(&h, &b).unwrap();
+        api.params_mut().set_extra("central_share", share).unwrap();
+        EverydayApi::beside_with(&api, &h, &b, &[2100.0, 100.0, year, 3900.0, 100.0, year]).unwrap()
+    };
+    // per kept sample of `kind`: its cell's index in `live`, its destination, its share and its
+    // share over its spread
+    let samples = |a: &EverydayApi, kind: usize| -> Vec<(usize, usize, f64, f64)> {
+        let mut out = vec![];
+        for i in 0..a.live[kind].len() {
+            let at = a.first[kind][i] as usize;
+            let seed = cell_seed(a.engine.city.h3[a.live[kind][i] as usize], kind, a.engine.lod.sampling.salt);
+            for k in at..a.first[kind][i + 1] as usize {
+                if a.destinations[k] != NONE {
+                    out.push((i, a.destinations[k] as usize, a.share[k] as f64, a.share[k] as f64 / spread(seed, k - at) as f64));
+                }
+            }
+        }
+        out
+    };
+    let a = open(CENTRAL_SHARE);
+    for kind in [0, 1, AIRPORT, ATTRACTION] {
+        let s = samples(&a, kind);
+        assert!(!s.is_empty(), "purpose {kind} has samples");
+        for i in 0..a.live[kind].len() {
+            let count = (a.first[kind][i + 1] - a.first[kind][i]) as f64;
+            let mine: Vec<_> = s.iter().filter(|t| t.0 == i).collect();
+            let sum: f64 = mine.iter().map(|t| t.2).sum();
+            assert!((sum - mine.len() as f64 / count).abs() < 1e-6, "purpose {kind} cell {i}: {sum} of {} / {count}", mine.len());
+            // airports and attractions: one weight for all of a cell's samples, as before
+            if kind == AIRPORT || kind == ATTRACTION {
+                assert!(mine.iter().all(|t| (t.3 / mine[0].3 - 1.0).abs() < 1e-6), "purpose {kind}: {mine:?}");
+            }
+        }
+    }
+    // one part at a time: the near cell's samples weigh e^(1.8 km / L) the far one's
+    let (local, central) = (a.engine.base.everyday_decay_m[0] as f64, a.engine.base.everyday_central_m as f64);
+    for (share, decay) in [(0.0, local), (1.0, central)] {
+        let s = samples(&open(share), 0);
+        let at = |d: usize| {
+            let w: Vec<f64> = s.iter().filter(|t| t.1 == d).map(|t| t.3).collect();
+            assert!(!w.is_empty() && w.iter().all(|v| (v / w[0] - 1.0).abs() < 1e-5), "cell {d}: {w:?}");
+            w[0]
+        };
+        let ratio = at(1) / at(2);
+        assert!((ratio / (1800.0 / decay).exp() - 1.0).abs() < 1e-4, "central share {share}: {ratio}");
+    }
 }
 
 /// T-142: every registered pack's everyday layer opens; prints its opening time and, per
