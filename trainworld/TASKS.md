@@ -75,7 +75,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5812 [P2] {L:world-tooling} Browser gate tells a page flake from a data fault
   - Context: A gate whose Vite dies mid-batch still parks the rows after it; it should say the server died and leave them built (her 12-07 case of 13 rows).
   - Goal: A network error retries the city once in a fresh page and names its URL; a dead gate server says so instead of failing rows.
-- T-5883 [P2] {L:world-tooling} A city keeps its gate result when a run stops (taking, 2026-12-08, agent t5883)
+- T-5883 [P2] {L:world-tooling} A city keeps its gate result when a run stops
   - Context: Her 12-08: "we should keep a city's check result when a run stops." A run stopped before its join leaves gated rows built, so the next run checks every city again: Russia 12-08 redid 126 cities' checks (65 min), and a stop for her restart would have redone it again.
   - Goal: A gated row keeps its result; the next run checks it again only when its pack or the game code changed. The gate log times each check.
 - T-5884 [P2] {L:world-tooling} The browser check runs on a sample of cities (taking, 2026-12-08, agent t5884)
@@ -663,10 +663,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
-- T-5675 [P1] {L:track-rework} Readers work from the runs
-  - Context: The chip, stand-ins, platform picks, one-way stops and service builder read the runs; also the readers T-5674's review named (paths.rs:393, lines.rs:707 and 1402, vias.rs:255, service/build.rs:126, autofill_in's match_run) (artifacts/trainworld/review/t5674-design3-2026-12-08.md). Mechanical: no rule changes; forward-run stand-ins are T-5866. About 80 minutes.
-  - Goal: Readers on runs, about -60 lines
-- T-5676 [P1] {L:track-rework} {after:T-5675} Load pass settles from the runs
+- T-5676 [P1] {L:track-rework} Load pass settles from the runs
   - Context: keep_plats becomes re-split, settle, and route once if still off path. About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-3b
   - Goal: Load settles from runs, about -60 lines
 - T-5677 [P1] {L:track-rework} {after:T-5676} Older saves convert through one table
@@ -699,7 +696,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
   - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it (the Delete tool leaves stop editing, which builds it). Plan after T-5486's proposer split. notes/T-5834.md
   - Goal: While editing stops, a player can click a proposed auto crossover to drop it, and it stays dropped.
-- T-5835 [P2] {L:track-rework} Auto flyovers with 5% ramps that retry after late refusals
+- T-5835 [P2] {L:track-rework} Auto flyovers with 5% ramps that retry after late refusals (taking, 2026-12-08, agent t5835)
   - Context: Her 12-08 ~16:20: allow 5% ramps (200 m forced today; use the track tool's grade rule). ~16:22: investigate the three refusals after the search picks its fastest shape, each dropping the flyover with no retry: far-junction split fails, far junction at another level, the edit fails its checks. artifacts/trainworld/review/t5835-4deg-refusal-2026-12-08.md; plan notes/T-5835-plan.md.
   - Goal: Auto flyovers take the fastest shape that actually fits, trying the next spot or speed before giving up, with ramps up to 5%.
 - T-5852 [P1] {L:track-rework} Branch and pair rows join the line spines
@@ -717,7 +714,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5863 [P1] {L:track-rework} {after:T-5680} Before beta, orphaned track tests, rule check, moot reports
   - Context: Fable review 12-08 (artifacts/trainworld/review/track-rework-review-fable-2026-12-08.md section 4): switch back on the 14 track tests T-5599 turned off; turn on the track-rules check, renumber it under its 40-rule cap; recheck the six reports closed 12-07 as moot after the rework; add the boblovespi NYC save to the standing real-save test.
   - Goal: Nothing the rework was meant to fix is left untested or unchecked when beta starts.
-- T-5866 [P1] {L:track-rework} {after:T-5675} Forward runs stand in at non-leg stations
+- T-5866 [P1] {L:track-rework} Forward runs stand in at non-leg stations
   - Context: Split from T-5675 (her 12-08 ~17:50; Fable sizing review). A rule change, priced as two runs: once every reader reads the stored runs (T-5675), turn on forward-run stand-ins at stations that aren't one-way leg pairs and rewrite t4909 (artifacts/trainworld/review/t5674-design3-2026-12-08.md points 2-4).
   - Goal: A line's forward run can stand in at another station of the complex, and the stop list, clicks and trains agree
 - T-5869 [P3] {L:track-rework} Flipping a leg back restores the stand-in
