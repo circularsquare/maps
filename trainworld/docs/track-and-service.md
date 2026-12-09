@@ -357,7 +357,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   station on such a joint does the same. A one-track station keeps its platform on its track, its way (`StationData::one`) turned where the track
   now runs only the other way. A station whose every track runs the same one way is a one-way station (`leg_heading`),
   served once a round trip. A single track joined to such a double reads the joined track's real way (`join_away` /
-  `link_vote`, and `join_for_end` when set one way), with `way_lines` checking lines on affected singles in the same
+  `link_vote`, and `join_for_end` when set one way), with the edit's own line pass (T-5417) checking lines on affected singles in the same
   edit (T-4039). Removing one track names it by slot and keeps the other's way; a station at an end whose platforms named their tracks by slot goes by its node's axis, both platforms on the one track (T-4765), as it does where Rebuild makes the piece single (T-4770). T-4797, T-5041: on a piece of 3 or more (or taking 2 out at once) the others keep their keys, ways and joins (`Tracks::without`); a station at an end whose platforms name their slots keeps every surviving platform, slots past the removed one moving down and the removed track's platform going (one left with none takes a platform on the nearest track), and a line's platform pick follows its platform or is dropped (`removed_slot_stations`).
   **3+ tracks from what they connect to** (T-4775, `bundle_ways.rs`): a track of a piece of 3 or more the player gave no
   way (`TrackRec::set` off; the switch, Reverse and an old save's pin set it, way 0 "Use automatic way" clears it) takes
@@ -518,7 +518,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   from the nearest other track within 40 m of the first piece's middle, the left where neither side has any. Its
   way: the other way from the track beside it, so a double becomes A B A then A B A B (the running side's 4, its
   ways back to 0); beside two-way single track both take the running side's ways (lines that ran the other way are
-  moved or the edit refused naming one, `way_lines`). Partners by the bracket rule (A B A leaves it unpaired). Its
+  moved or reported broken by the edit's own line pass (T-5417)). Partners by the bracket rule (A B A leaves it unpaired). Its
   ends are `Join::Loose` at the segment's two end nodes and `Auto` at the joints inside it, so the new tracks carry
   on from piece to piece and connect to nothing else: connecting is the player's. **Connecting** (T-4067): single
   track drawn from or to a node, the pointer on a track there that connects to nothing across it (or one already
@@ -540,7 +540,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   tracks keep running. Two-way single track given a second keeps running both ways until then (T-4520,
   `TrackRec::held`): its record holds the way it takes once the new track is built, the compile lays it both ways as
   its own partner, so its lines keep their paths and returns; Construct lays both by the running side and moves the
-  lines that ran the other way onto the new track (`way_lines`), refused naming one left with no way. The add is
+  lines that ran the other way onto the new track (the edit's own line pass, T-5417), reporting one left with no way as broken. The add is
   refused where that move would be (the new track loose at junctions), as on blueprint track. A station by its node's
   axis there is priced on its built tracks until then (`station_price_built`); a station off the track keeps its
   platforms on the built tracks (`anchor_at` lays none on a planned one), is priced as Construct will lay them
@@ -1118,7 +1118,7 @@ way follows its track), and platforms are laid with `anchor_at` (each on a track
 where that does, else the nearest that does; T-4691) when two stand on one built track of more (a passing loop
 spreading onto two tracks), a multi-platform station is reduced to one usable track (staying a passing place with both
 platforms on the remaining track, matching node stations), or no platform's track survives; Add a track, Construct and
-a way change plan their lines with the platforms moved so (`way_lines`, T-4628). Removing one makes the
+a way change plan their lines with the platforms moved so (the edit's own line pass, T-5417). Removing one makes the
 two parts either side one again on every line over the piece, and removing a piece removes its anchors. Dragged
 alone, an anchor slides along its piece to the nearest point, never past another station on it nor nearer the
 piece's ends than a platform may come; a constructed one stays. An edit that would leave a platform off its piece's
