@@ -85,9 +85,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Fable D2 left: data/work/res9 and the joint and cross-everyday files move to data/built behind one path helper (about 15 modules plus backup.py and restore.py; a data move under the packs lock), so a data/work wipe can't reach them. Russia's rows' solve_region is set by a queue job with Russia's next run.
   - Goal: A wipe of data/work can no longer lose res-9 copies or joint files; every reader finds them through one path helper.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
-- T-5976 [P1] {L:world-tooling} {after:T-5975} Every survey target stored once, converted to the game's trip
-  - Context: Her 12-09: one trip definition (a one-way trip, all residents, average day of the year, with its scope named: domestic, international or both), each survey converted once. Cards: artifacts/trainworld/targets/ (card-fields.md, cards-sources.md, compare.md).
-  - Goal: One targets file holds each survey's figures converted to that trip with their card; fit scripts read only it and refuse a target whose scope or modes don't match.
+- T-6000 [P1] {L:world-tooling} A queue job's failure wakes the orchestrator that started it
+  - Context: Her 12-09 ask after jp-all faulted unseen for 6 minutes: 'a failure at any point inside the runner should alert who staretd it.' Today each session hand-writes a log watch (docs/orchestrator-world.md Runs). One supported way: rebuildq.py watch, which blocks until the next stop, fault or failure line and prints it.
+  - Goal: Orchestrators run one rebuildq.py watch in the background and are woken by every queue failure; the hand-written watch line in the doc goes.
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.

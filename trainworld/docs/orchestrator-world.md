@@ -55,6 +55,10 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
   flags reset or redo (`--rebuild T-x` resets every row not yet `rebuilt_for` `T-x`).
 - Look at every run about 5 minutes, 1 hour and 3 hours in (her 12-08: "if you see something weird u should act"):
   its log and progress against where it should be by then.
+- A failure at any point inside the runner reaches whoever started the job at once (her 12-09: "a failure *at any point*
+  inside the runner should alert who staretd it. please."): while a queue job or world run is live, keep a background watch
+  on the runner's log (`data/work/rebuildq/runner-stdout.log`) that wakes you on its first stop, fault or failure line,
+  and re-arm it after each wake. The timed looks are for progress, not for catching a fault.
 - A live solve still at or over 0.5% (`intercity.SETTLED`) after `SOLVE_STEPS` fails without writing (`--dry` prints
   `WARN`); loosening `SETTLED` or raising `SOLVE_STEPS` waits on her word, and any solve or fit change reports the
   flow shift to her if it is big (her 12-08).
