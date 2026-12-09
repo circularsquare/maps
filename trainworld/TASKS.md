@@ -81,7 +81,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: A hand commit by an orchestrator can still change a world game file; the next sync puts master back to the freeze's copy. The git pre-commit hook was dropped on purpose (it would run on every commit in the maps repo); only worth adding if a stray commit reaches an 8800 build
   - Goal: agent-tree finish and the orchestrators' commits refuse a change to a world game file, naming the queue job route instead.
   - Other: artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 6; plan notes/T-5894.md
-- T-5932 [P2] {L:world-tooling} A gate fault costs one small chunk, not a region
+- T-5932 [P2] {L:world-tooling} A gate fault costs one small chunk, not a region (taking, 2026-12-09, agent t5932)
   - Context: Fable review 12-09 section C: once builds end a gate chunk can be a whole region, and a no-result fault throws away the verdicts that exist.
   - Goal: Gate chunks have a fixed size and a fault keeps every verdict already written.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section C
@@ -92,7 +92,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5935 [P1] {L:world-tooling} World data always gets its 6-core allowance
   - Context: Her 12-09: 'you can use the full 6. you're always allowed to use your core allowance, thats how it works now'. The queue held 6 more cores free by day (RESERVE_DAY, her 12-07), so world data rarely reached its 6.
   - Goal: A queue job starts whenever it fits inside world data's 6 cores and the shared cap, day or night.
-- T-5955 [P1] {L:world-tooling} A stalled world-data orchestrator gets a successor without her (taking, 2026-12-09, agent t5955)
+- T-5955 [P1] {L:world-tooling} A stalled world-data orchestrator gets a successor without her
   - Context: Her 12-09: 'i dont want a standby, i want a guarantee that it'll happen or a reason it's not possible.' Today next_orchestrator.py can't start the world role and the hourly watchdog (orch_watchdog.py) reads only handoff.md's Orchestrator line, so a world session that stalls, dies or runs out of account starts nobody.
   - Goal: The hourly watchdog also watches handoff-world.md and starts '/takeover trainworld world' for a stalled world orchestrator; a test shows stale starts one, fresh starts none.
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
@@ -390,6 +390,10 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Your TODO.md, 11-20, from player suggestions: "mechanics like “service suspended during random severe weather”? in outback or snowy places lol". Design for you first.
 - T-5650 [P3] {L:demand-ideas} Trip circles view around a point
   - Context: Report 1796640375 (kaz_lightnovel): show where trips go in 1-2 km and 5 km circles around a point. Info display only; fits the demand view.
+- T-5958 [P3] {L:demand-ideas} Weekend and holiday long trips lean towards resort towns
+  - Context: Her 12-09 yes ('can do whenever'), option O3 of the Japan tourism look: weekends scale every long trip alike, and the holiday lean reads attractions.json, not the resort table. Weekday untouched, so T-5548's fit holds.
+  - Goal: Saturday, Sunday and holiday long trips to resort towns rise above weekday ones, reading the resort table too.
+  - Other: artifacts/trainworld/review/japan-tourism-2026-12-09.md option O3
 - T-3077 [P2] {L:world-rebuild} {after:next data batch} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
@@ -620,7 +624,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5899 [P2] {L:buses} Buses carry too many riders against rail
   - Context: Her call on rule A (buses pay the 2+2 boarding minutes trains pay) once T-5901 fixes the rider count
   - Goal: Find which demand rule makes a slow bus this strong, and propose a fix to her
-- T-5950 [P1] {L:buses} Standard bus holds 70 riders packed (taking, 2026-12-09, agent t5950)
+- T-5950 [P1] {L:buses} Standard bus holds 70 riders packed
   - Context: Your 12-09: lower the standard bus from 80 to 70 packed ('realistic relative to irl'); crowding penalty keeps its share of the bus; costs unchanged. Partly offsets T-5901 for frequent buses. About 20 min.
   - Goal: A standard bus holds 70 packed; the crowding penalty starts at the same share as before; costs stay
 - T-5954 [P2] {L:buses} {after:T-5950} Bus figure shift on NYC and Belgrade after this round
@@ -648,7 +652,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Beta save/delete isolation and demand-island union-find fix landed on master. Remaining: cut 0.4.7.2 hotfix and port BetaOptInRow when Anita approves beta launch.
   - Goal: 0.4.7.2 branch is ready to publish when Anita approves beta launch, with beta.json toggling the opt-in banner cleanly.
   - Other: notes/T-4706.md; notes/T-5217.md
-- T-5348 [P1] {L:track-rework} Use nearby crossover for turnback and accept passed-through platforms (taking, 2026-12-09, agent t5348)
+- T-5348 [P1] {L:track-rework} Use nearby crossover for turnback and accept passed-through platforms
   - Context: Her 8800 checks 12-08 fail: an existing crossover past the end stop is passed over for a new one. Cause: T-5415 removed the two-way-stub resolver; a stub turn's wrong-way leg runs to the next station, so a new crossover is cheaper. Simplest fix needs her word on R27. artifacts/trainworld/review/t5348-t5833-diagnosis-2026-12-08.md section A.
   - Goal: Line turns back at the nearby crossover and accepts adding a platform the line runs past.
   - Other: notes/repeats.md; artifacts/trainworld/t5348-bastioni-turnback.jpg, t5348-bastioni-no-route.jpg
@@ -669,7 +673,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: App slice done: removed track leaves the selection bar and panel at the confirm. Left: the 4-track pair crossing and OneWayReach error in sim, after T-5414. Notes: notes/T-5499.md.
   - Goal: Fix 4-track junction pair matching, misleading OneWayReach message (issues.ts), and post-undo UI refresh.
   - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
-- T-5529 [P2] {L:track-rework} Fix left-hand line breaking on one-way to two-way toggle
+- T-5529 [P2] {L:track-rework} Fix left-hand line breaking on one-way to two-way toggle (taking, 2026-12-09, agent t5529)
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
 - T-5683 [P1] {L:track-rework} {after:T-5686 and her yes on markers} Stop markers read the stored cycle
@@ -679,8 +683,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 3 of T-5681's design (artifacts/trainworld/review/t5681-design-2026-12-08.md): edited_stops becomes edited_order at every commit; sort_stops and T-1899's straighten use best_runs; bus and ferry lines keep their stops; the load re-sort (saves.rs:152, straighten_legs) goes. Rule change, about 110 minutes, Opus. NYC figure diff at landing.
   - Goal: Sort stops and reorders give the quickest round trip, and lines no longer re-sort when a save loads
 - T-5685 [P1] {L:track-rework} Stop clicks priced by the one router
-  - Context: Stage 1 of T-5681's design (artifacts/trainworld/review/t5681-design-2026-12-08.md): price_runs and best_runs; add_stop, insert_stop, insert_path and click_path read best_runs; add_stop refuses bus and ferry lines; turned_ones_insert goes. Rule change, about 120 minutes, Opus. A 15-minute timing probe on NYC line 2 runs first.
-  - Goal: A stop click goes where the round trip is quickest as trains run it, and T-5498's branch stop lands on the right leg
+  - Context: Stage 1 of T-5681's design (artifacts/trainworld/review/t5681-design-2026-12-08.md): price_runs and best_runs; add_stop, insert_stop, insert_path and click_path read best_runs; add_stop refuses bus and ferry lines; turned_ones_insert goes. Rule change, about 100 minutes, Neon (plan L1; split L1a/L1b in the plan if it outgrows one run). T-5498's branch stop is T-5957.
+  - Goal: A stop click goes where the round trip is quickest as trains run it
 - T-5686 [P1] {L:track-rework} {after:T-5876} Shift-click, drag hints and no-room clicks on the pricer
   - Context: Stage 5 of T-5681's design (artifacts/trainworld/review/t5681-design-2026-12-08.md): one_way_insert, order_gaps, order_fault and the no-room path price through price_runs; no_route gets a directed reach walk; relaxed_insert_stops goes. Mechanical, about 80 minutes (100 if the probe forces gap-under-pointer hints), Neon. May go before T-5684 if T-5676 is late.
   - Goal: Shift-click, the panel's drag colours and needs-crossovers clicks match what the edit builds
@@ -705,12 +709,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5869 [P3] {L:track-rework} Flipping a leg back restores the stand-in
   - Context: Gap left by T-5674 (12-08, test t5674_resplit_invariant_across_leg_flips): flipping N's leg back from two-way to one-way leaves P-N-Q's stored forward path runnable by turning back at N, so the re-split is refused and the line keeps its two-way runs instead of the stand-in at S.
   - Goal: After a leg flips back, the line's runs are what autofill would write for the track
-- T-5870 [P2] {L:track-rework} Part-built line keeps its return from part_back (taking, 2026-12-09, agent t5870)
+- T-5870 [P2] {L:track-rework} Part-built line keeps its return from part_back
   - Context: Found by the T-5833 design round (artifacts/trainworld/review/t5833-design2-2026-12-08.md): when a stretch covers the whole plan but its return came from part_back step 2 or 3, service/build.rs:329 drops that return and :349-350 runs the stored return, which can include blueprint track; the spine then shows rows running and blueprint at once.
   - Goal: A part-built line's trains run the return part_back picked, never blueprint track
-- T-5871 [P2] {L:track-rework} Planned platform edits settle the lines stopping there
-  - Context: Gap named by T-5675's revised plan (12-08): an edit to planned track leaves the stored runs of lines stopping there unsettled, so line_places still has to work stops out from the path instead of reading the runs.
-  - Goal: After any platform edit, the lines stopping there have settled runs and line_places can go
 - T-5875 [P1] {L:track-rework} {after:T-5685} Hover marker and stand-in swap from the click's dry run
   - Context: Stage 2 of T-5681's design (artifacts/trainworld/review/t5681-design-2026-12-08.md): click_path also returns the tier and reversal station; lineToolAhead.ts and stopMarkers.ts lay the hovered tier over the bulk; stand_in_path prices a swap as one candidate; drawn_edges_memo goes. Mechanical, about 75 minutes, Neon.
   - Goal: The marker under the pointer and the stand-in swap preview show exactly what the click does
@@ -720,7 +721,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5877 [P2] {L:track-rework} {after:T-5685} Waypoint slots and part-built returns on the one router
   - Context: Follow-up from T-5681's design (artifacts/trainworld/review/t5681-design-2026-12-08.md, "Kept after the chain"): via_slot (wasm/vias.rs) priced by price_runs; part_back's fallback (paths.rs) goes. After it and T-5486, find_hop, route_hops_t, route_exact_hops, route_hops_relaxed, order_cost and perdir.rs' route_legs family go. About 75 minutes.
   - Goal: Waypoint slots and part-built returns priced by the one router, so the last hop search can go
-- T-5878 [P1] {L:track-rework} Pair rows keep the double-track look (taking, 2026-12-09, agent t5878)
+- T-5878 [P1] {L:track-rework} Pair rows keep the double-track look
   - Context: Second half of landing L1b of notes/T-5833-plan.md, split off T-5852 by its plan (notes/T-5852-plan.md, 'L1b-2'): where a line uses double track both ways it is sent as one row on the middle of the two rails, proven to cover both rails. If the proof fails at some zoom, the question goes to her. About 70-80 minutes.
   - Goal: Double track a line uses both ways is sent as one pair row that covers both rails at every zoom
 - T-5880 [P3] {L:track-rework} Station removed beside an extension keeps the old ease
@@ -732,10 +733,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5892 [P2] {L:track-rework} One-way stop hover offers a half it doesn't have
   - Context: Her 12-08 (artifacts/trainworld/review/her-2026-12-08-2300/one-way-stop-boarding-only.png): a split station's stop shows one half dot, as one-way stops do, but its hover offers boarding only for the missing half. Not urgent.
   - Goal: A one-way stop's hover offers boarding or alighting only for the way that stops there
-- T-5917 [P1] {L:track-rework} Tests built on a scene keep the rule checks on (taking, 2026-12-09, agent t5917)
-  - Context: scenes.rs switches the rule checks off for the rest of every test that builds a scene, since T-5490 (12-07), so about 100 track tests run their own edits unchecked. Steps and stop rule: notes/T-5863-plan.md section A. Neon, 60-90 min; after t5914 and t5475 land.
-  - Goal: Every test edit on a scene is checked, as T-5490 meant, and each break is fixed, allowed on purpose, or filed
-  - Plan: notes/T-5863-plan.md section A (check notes/T-5863-check.md)
 - T-5919 [P2] {L:track-rework} {after:T-5916, T-5687 and T-5855} Recheck the six track reports closed 12-07 as moot
   - Context: Six player reports were closed on 12-07 as moot, expecting the track rework to fix them. Once T-5916, T-5687 and T-5855 land, recheck each in a game run (no code). notes/T-5863-plan.md section C. Sonnet, about 45 min.
   - Goal: Each of the six reports is confirmed fixed on master, or reopened with what still shows
@@ -749,7 +746,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stages in run order (artifacts/trainworld/review/t5681-design-2026-12-08.md): T-5685, T-5875, T-5684, T-5876, T-5686, T-5683, T-5687, one landing each. Closes when T-5687 lands; follow-ups T-5486 (route_runs) and T-5877. Also covers T-5498's leftover (branch stop onto an exact line lands on the wrong leg). Plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md.
   - Goal: Delete the old router; fix T-5498's insert order; marker refresh on NYC no more than 10% slower.
   - Other: notes/T-5472-s3b.md
-- T-5815 [P2] {L:track-simplify} One source for the held capacity row layout
+- T-5815 [P2] {L:track-simplify} One source for the held capacity row layout (taking, 2026-12-09, agent t5815)
   - Context: line_held's row layout is written out by hand in service.rs (three functions), LineInspector.tsx, capLoad.ts, capLoad.test.ts, checks/t2935-held-count.mjs and the Rust tests; T-5808 widened it and the check silently read the wrong field (review artifacts/trainworld/claude-reviews/t5808.md finding 2).
   - Goal: The row size and offsets come from one place, so widening the row can't leave a reader on the old layout.
 - T-5861 [P1] {L:track-simplify} Switch every station on track to its home piece
@@ -808,7 +805,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5909 [P2] {L:checks} Figures that must agree are checked on real saves
   - Context: Her 12-09 after T-5901 (panel riders 628k vs demand 238k went unnoticed): list figure pairs that must agree or differ by a known amount (line riders vs demand plus own turned-away, boardings vs alightings, line sums vs city totals, fares vs income); check them on the real saves weekly (tools/recurring.py) and at every publish. Design first.
   - Goal: A figure that drifts from its source fails a standing check, with the pair and the gap named
-- T-5952 [P2] {L:checks} Checks read pack fields from their owner
+- T-5952 [P2] {L:checks} Checks read pack fields from their owner (taking, 2026-12-09, agent t5952)
   - Context: Follow-up to the T-5895 trial, your 12-09 yes: the ~15 checks and demandTrace.ts read the pack fields (fetching, opened, aux sets, ready, job) from their owner, freeing about 150 uses. Opus builds, Neon reviews.
   - Goal: No check or trace reads pack fields from the shared hub; nothing a player sees changes
 
@@ -848,7 +845,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Countries solved in turn leave a held neighbour off its own margins: after the GB re-solve, Ireland's bod moved 28% and mis 3% on their row sums (notes/T-928.md section 3). Each country rebuild in the queue solves with its neighbours held.
   - Goal: Border zones keep their commuters within 5% when a neighbour is solved again.
   - Other: notes/someday.md
-- T-5548 [P1] {L:borders} Fit trips at each distance to national travel surveys (taking, 2026-12-09, agent t5548s)
+- T-5548 [P1] {L:borders} Fit trips at each distance to national travel surveys (taking, 2026-12-09, agent t5548k)
   - Context: Fix A is T-5953 (trainworld orchestrator). Left: fix B (Japan's commute curve: flat 0, pow 1.0, km 10) awaits a test joint solve and her yes; then the Japan rebuild (41 rows, with Izu and the Bonins), then Europe and China.
   - Goal: Game trips per person in each distance band within about 20% of each surveyed country's travel survey, with no zone-line cut.
   - Other: notes/T-4053.md
@@ -921,6 +918,14 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-5865 [P1] {L:world-rebuild} far_km edge cases and tests from the L1 review
   - Context: Neon review of T-5548 L1 (artifacts/trainworld/gemini/t5548-l1-review-2026-12-08.md, landed 3aaade236): far_km_of can't tell an explicit null from a missing key and accepts inf; Python reads decay_km_base null as None; joint_gravity and pack_gravity paths and the Python readers have no test that fails if broken.
   - Goal: far_km settings behave as documented and a broken path fails a test.
+- T-5959 [P1] {L:world-rebuild} Japan's resort towns get published visitors at their own spot
+  - Context: Her 12-09: 'we should never be fitting total trips to trips made by rail anywhere.' T-3280's beta 4 was held so Hakone's all-mode trips stay under the Hakone Tozan's riders alone (9,144 vs ~58,000 visits a day), and merged towns spread the weight by jobs (Kinosaki lands on Toyooka, Miyajima on Hatsukaichi).
+  - Goal: Beta refitted against all-mode published visitors; the ~15 merged towns carry the resort's own point; ships in the Japan rebuild with the 12 market files that lost zone_tw.
+  - Other: artifacts/trainworld/review/japan-tourism-2026-12-09.md
+- T-5960 [P2] {L:world-rebuild} Long-trip pull refitted on all-mode figures only
+  - Context: T-5957 sweep: T-3254's pull (window 300-700 km, gamma 0.6, China 0.6, Russia and Turkey left out, cross-border 0.25) and the long-haul tail were held under rail-only, rail + air or air-only counts, so the game runs low on 250-700 km pairs (Berlin - Munich 9.1k vs 18k by rail and air alone).
+  - Goal: Every target row says which modes it counts; partial-mode figures are floors only; the pull and tail refitted against all-mode limits.
+  - Other: artifacts/trainworld/review/t5957-mode-mismatch-2026-12-09.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
