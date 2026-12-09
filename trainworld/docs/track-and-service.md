@@ -1128,7 +1128,7 @@ piece nothing cuts; a run maps each entry to the one derived edge it names, and 
 an anchor is a node of every path through it and stops are matched on a path's own nodes. At a cut a train runs
 straight on into the next part of its track, or, at a stop there, turns back onto the same part on any track of the
 piece running the other way, as at a station node; it never turns back at a cut it only passes, and the side it
-arrives on is its direction along the piece. `TrackRemap` (`world/remap.rs`) writes a path in parts at a new cut and takes one away, as it carries every path, platform, waypoint and stop across a split or a join. The app is sent a path's parts run in a row as one entry. An old save's station node that joins two pieces
+arrives on is its direction along the piece. `TrackRemap` (`world/remap.rs`) writes a path in parts at a new cut and takes one away, as it carries every path, platform, waypoint and stop across a split or a join, and hands a station on a deleted piece to the piece in line. The app is sent a path's parts run in a row as one entry. An old save's station node that joins two pieces
 becomes an anchor on the joined piece as the save loads (`TrackWorld::merge_old_stations`, `legacy::station_merge_within`):
 the pieces join as `unjoin_near` joins them, only where the joined length is within 1 mm of the two pieces', the node
 keeps its id (so the fare zone, links, kept stops and every other record keyed by it stay) and every line over the

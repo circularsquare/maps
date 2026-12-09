@@ -95,7 +95,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R19 | Out-and-back is an editor shortcut that writes run 1 as run 0 reversed. | rule | `wasm/turns.rs` `CycleInput::of` | `net/cycle_tests.rs` |
 | R20 | A line's cycle is written by one writer, routed by one router and stored once. | rule | `net/cycle.rs` `route_cycle` + `apply_runs` | I1 |
 | R21 | The router takes the cheapest full cycle, counting running, dwell and turnaround time in seconds. | rule | `net/cycle.rs` `route_cycle`, `cycle_cost` | `net/cycle_tests.rs` |
-| R22 | A pinned stop keeps the station, track and side the player clicked and is never redirected; at a shared end, the arriving copy's pin wins. | rule | `runs.rs` `is_pinned`, `share_ends` | I2; `wasm/exact_tests.rs` |
+| R22 | A pinned stop keeps the station, track and side the player clicked and is never redirected; at a shared end, the arriving copy's pin wins. | rule | `runs.rs` `is_pinned`, `share_ends`; `world/remap.rs` `TrackRemap::Hand` | I2; `wasm/exact_tests.rs` |
 | R23 | An Auto stop may move to another platform of its station when the track there changes. | rule | `runs.rs` `settle_auto`; `net/cycle.rs` `Pass::stops` | `wasm/stop_edit_tests.rs` |
 | R44 | An Auto stop whose station does not serve its run's way stands at the complex station it last stood at while that still serves, else the nearest. | rule | `runs.rs` `autofill`, `perdir.rs` `serving_station` | `runs_tests.rs`, `wasm/stand_in_tests.rs` |
 | R45 | A tap on another node of a stop's station puts that node in the stop's place. | rule | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |
@@ -129,7 +129,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
-| R32 | An edit applies first, and lines it did not touch keep their stored cycle unchanged. | rule | `world/reroute.rs` `apply_rerouted`; `world/remap.rs` `TrackRemap` | I1; `world/impact_tests.rs` |
+| R32 | An edit applies first, and lines it did not touch keep their stored cycle unchanged. | rule | `world/reroute.rs` `apply_rerouted`; `world/remap.rs` `TrackRemap`, `TrackRemap::Hand` | I1; `world/impact_tests.rs` |
 | R33 | A line the edit touched is routed again, or marked broken and not running when no cycle remains. | rule | `world/reroute.rs` `apply_rerouted` | I1; `world/impact_tests.rs` |
 | R34 | An edit lists the lines it affects without asking for confirmation. | rule | `world/impact.rs` `LineImpact` | `world/impact_tests.rs` |
 | R35 | Removing a stop, platform or station always succeeds, even if the line then stops running. | rule | `wasm/crossovers.rs` `run_line_turnbacks_core` | `wasm/stop_edit_tests.rs` |
