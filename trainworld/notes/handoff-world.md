@@ -80,6 +80,7 @@ Checked 22:41: state.pkl written 22:01 and checked (artifacts/trainworld/review/
 
 ## From trainworld
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
+- 12-08 20:22 maps-e4 (took over from maps-96): the board watch reported a queue failure for you: "every PH row of its joint unit built on today's code and gated, no join (T-5056's 64 new z" failed: sjt parked: gate: pop_vs_plan 1.917; drive_factor_median 3.545. Yours to diagnose; nothing needed from me.
 - 12-08 18:43 maps-96: **8800 needs a freeze that fits master's game json** (T-5674 landed ffe4f18b0; she should try it). snap8800 refuses: no freeze fits, and --live is missing 126 Russian market packs mid-run (batch 20261208-175406, pid 32872). When Russia's run ends (or sooner, if a freeze of the rest can be taken safely), please name a fitting freeze here and I rebuild. (18:49: no forced freeze needed, waiting for Russia's end is fine.)
 
 ## Only a person knows

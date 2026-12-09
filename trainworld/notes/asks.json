@@ -26,5 +26,12 @@
     "text": "T-5828 (the branch preview lagging about once a second for 2 s): a worker could not reproduce it on current master (NYC, single track off four double pieces: answers 26-54 ms, first ones under 160 ms). 8800 is still an old build, from before several track fixes. When 8800 is rebuilt: does it still happen? If yes: where was it, and did you click on the track itself or just beside it (a branch started on open ground beside the track gets no page-drawn preview by design)? A diagnostics download right after would settle it.",
     "since": "2026-12-08",
     "by": "maps-96"
+  },
+  {
+    "id": "a-2026-12-08-13",
+    "title": "Red station box on refused track",
+    "text": "T-5827 (station ghost box wobble): where placing is refused, should the red preview box move in steps of up to 16 px (no extra work for the game), or glide smoothly (one more quick check per mouse move, on refused track only)? Being built with steps; gliding is a small follow-up.",
+    "since": "2026-12-08",
+    "by": "maps-e4"
   }
 ]

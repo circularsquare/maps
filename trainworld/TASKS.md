@@ -561,7 +561,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} {after:her OK on the design} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5837 [P1] {L:track-drawing} Built track keeps one copy of each sim rail (taking, 2026-12-08, agent t5837n)
+- T-5837 [P1] {L:track-drawing} Built track keeps one copy of each sim rail
   - Context: Landing a of notes/T-5837-plan.md. EdgeRails carries the sim's slot order; DrawnEdge holds rails in slot order; the worker's edit patch carries the rails of changed pieces so clickMap.ts swaps them in; the parallelTracks fallback, offsetLaneLine and slotOrder over offsets go. One NYC perf_bench for memory. Opus, about 100 minutes.
   - Goal: Built and just-edited track is drawn and picked on the sim's own rails
 - T-5856 [P1] {L:track-drawing} {after:T-5837} Snap reach and node picks read the drawn rails
@@ -608,10 +608,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Report 1796042211 (11-30): bus lines are drawn shifted against the rail in the schematic.
 - T-5651 [P3] {L:schematic-layout} Export the metro map as an image
   - Context: Report 1796587414 (Miguel): export the metro map as an image, from the schematic. Does not change play.
-- T-5127 [P1] {L:track-rework} Island station tracks pinch when the dead end is extended
-  - Context: Her 8800 check 12-08: spread looks right at the dead end, but extending the track past it pinches both tracks at the platform end (pad 20261208-144413-d064.png). Likely the 3 m dead-end inset leaves no room for the rejoin S (spread.rs:1149-1161); confirm on one small case first. artifacts/trainworld/review/8800-test-questions-2026-12-08.md section 4.
-  - Goal: Extending track past a dead-end island station keeps both tracks spread along the platform.
-  - Other: notes/repeats.md
 - T-5217 [P2] {L:releases} {after:her OK to launch the beta} Prepare 0.4.7.2 changelog opt-in banner gated by beta.json
   - Context: Beta save/delete isolation and demand-island union-find fix landed on master. Remaining: cut 0.4.7.2 hotfix and port BetaOptInRow when Anita approves beta launch.
   - Goal: 0.4.7.2 branch is ready to publish when Anita approves beta launch, with beta.json toggling the opt-in banner cleanly.
@@ -638,7 +634,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Delete views stops/picks/plats, sync_views, smart_picks, way_stops, tidy_picks, and old autofill_with_path; net <= -700 non-test Rust lines.
 - T-5486 [P1] {L:track-simplify} {after:T-5484} Isolate auto-laid crossovers into a separate post-search proposer
   - Context: Post-T-5414 refresh in notes/T-5486.md: caught Cycle::laid grep conflict, confirmed wasm/crossovers.rs 0 net lines, updated R30/D1 checklist.
-  - Goal: Remove auto-crossover logic from validators and after-edit passes; invoke proposer only after plain cycle search fails.
+  - Goal: Remove auto-crossover logic from validators and after-edit passes; invoke proposer only after plain cycle search fails; route_runs goes (T-5681 design, "Kept after the chain").
 - T-5489 [P3] {L:track-simplify} {after:0.5} Move off bundled centerlines to single-rail track primitives
   - Context: Fable 2026-12-05 post-0.5 follow-up ({after:0.5}): move off bundled centerlines to single-rail primitives.
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
@@ -649,7 +645,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
-- T-5675 [P1] {L:track-rework} Readers work from the runs (taking, 2026-12-08, agent t5675)
+- T-5675 [P1] {L:track-rework} Readers work from the runs
   - Context: The chip, stand-ins, platform picks, one-way stops and service builder read the runs; also the readers T-5674's review named (paths.rs:393, lines.rs:707 and 1402, vias.rs:255, service/build.rs:126, autofill_in's match_run) (artifacts/trainworld/review/t5674-design3-2026-12-08.md). Mechanical: no rule changes; forward-run stand-ins are T-5866. About 80 minutes.
   - Goal: Readers on runs, about -60 lines
 - T-5676 [P1] {L:track-rework} {after:T-5675} Load pass settles from the runs
@@ -664,24 +660,21 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5680 [P1] {L:track-rework} {after:T-5678} Delete the stored stop copies
   - Context: The fields ones, picks, plats and their sync go. About 70 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-5b
   - Goal: Stored copies gone, about -450 lines
-- T-5681 [P1] {L:track-rework} {after:T-5675} Design round after the stop list lands
-  - Context: Your 12-07 calls: no second search; reuse the one router, possibly split into a cheap part for the simple cases and a costlier part run only when needed ("should try to keep it simple"). Re-plans T-5683 to T-5686 that way and deletes the old stop router without a new module. Needs T-5484 landed. About 30 minutes.
-  - Goal: A plan for stop clicks, markers and reorder hints on the one router, no second search
-- T-5683 [P1] {L:track-rework} {after:T-5681} New stop scan used by reorder hints
-  - Context: New module wasm/insert.rs; order_gaps and order_fault are its first users. About 65 minutes, to confirm. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 37-2a
-  - Goal: Stop scan module with first users
-- T-5684 [P1] {L:track-rework} {after:T-5683} Whole stop lists ordered by the scan
-  - Context: The scan orders whole lists (sort_stops, set_stops, straighten); straighten_legs goes. About 75 minutes, to confirm. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 37-2b
-  - Goal: Whole-list ordering on the scan
-- T-5685 [P1] {L:track-rework} {after:T-5684} Stop markers and clicks use the scan together
-  - Context: Markers and stop clicks switch to the scan in one landing, with a parity test and new rule R42. Over one run: about 100 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 37-3a
-  - Goal: Markers and clicks share one scan
-- T-5686 [P1] {L:track-rework} {after:T-5685} Shift-click and turned inserts use the scan
-  - Context: one_way_insert, turned_ones_insert and relaxed_insert_stops move to the scan. About 70 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 37-3b
-  - Goal: Last insert paths on the scan
-- T-5687 [P1] {L:track-rework} {after:T-5686} Delete the old stop router
-  - Context: Old stop-to-stop search, memo, legs.rs and the line_ones and line_plats caches go. About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 37-4
-  - Goal: Old router gone, about -900 lines over six stages
+- T-5683 [P1] {L:track-rework} {after:T-5686 and her yes on markers} Stop markers read the stored cycle
+  - Context: Stage 6 of T-5681's design (artifacts/trainworld/review/t5681-design-2026-12-08.md): tiers_in drops best_insert; tier 1 from T-5675's run_nodes; three walks per refresh; stopMarkers.ts' own estimate goes; the best_insert family, hop memos, PathTree and wasm/legs.rs go. Mechanical, about 90 minutes, Neon. Her yes: ask a-2026-12-08-9.
+  - Goal: Markers refresh from the stored cycle; reversal and no-route notes on joined stations show on hover only
+- T-5684 [P1] {L:track-rework} {after:T-5875 and T-5676} Whole stop lists by the one router, no load re-sort
+  - Context: Stage 3 of T-5681's design (artifacts/trainworld/review/t5681-design-2026-12-08.md): edited_stops becomes edited_order at every commit; sort_stops and T-1899's straighten use best_runs; bus and ferry lines keep their stops; the load re-sort (saves.rs:152, straighten_legs) goes. Rule change, about 110 minutes, Opus. NYC figure diff at landing.
+  - Goal: Sort stops and reorders give the quickest round trip, and lines no longer re-sort when a save loads
+- T-5685 [P1] {L:track-rework} {after:T-5866} Stop clicks priced by the one router
+  - Context: Stage 1 of T-5681's design (artifacts/trainworld/review/t5681-design-2026-12-08.md): price_runs and best_runs; add_stop, insert_stop, insert_path and click_path read best_runs; add_stop refuses bus and ferry lines; turned_ones_insert goes. Rule change, about 120 minutes, Opus. A 15-minute timing probe on NYC line 2 runs first.
+  - Goal: A stop click goes where the round trip is quickest as trains run it, and T-5498's branch stop lands on the right leg
+- T-5686 [P1] {L:track-rework} {after:T-5876} Shift-click, drag hints and no-room clicks on the pricer
+  - Context: Stage 5 of T-5681's design (artifacts/trainworld/review/t5681-design-2026-12-08.md): one_way_insert, order_gaps, order_fault and the no-room path price through price_runs; no_route gets a directed reach walk; relaxed_insert_stops goes. Mechanical, about 80 minutes (100 if the probe forces gap-under-pointer hints), Neon. May go before T-5684 if T-5676 is late.
+  - Goal: Shift-click, the panel's drag colours and needs-crossovers clicks match what the edit builds
+- T-5687 [P1] {L:track-rework} {after:T-5683 and T-5680} Delete the rest of the stop router
+  - Context: Stage 7 of T-5681's design (artifacts/trainworld/review/t5681-design-2026-12-08.md): run-once lines (one-way loops, balloons) route with CycleInput::on_track on load; bench.rs and lanes_parity move to route_cycle; route, route_hops and the rest of paths.rs' hop search, and the line_ones and line_plats caches go. Delete, about 70 minutes, Neon.
+  - Goal: No stop router beside the one router, except route_runs (T-5486) and waypoint slots (T-5877)
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
@@ -694,7 +687,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5852 [P1] {L:track-rework} Branch and pair rows join the line spines
   - Context: Landing L1b of notes/T-5833-plan.md. Turnback legs, stub turns, balloons, terminal platform rows and alt ends become branches ending on a spine node or track end; pair and hidden rows; the stride reaches its final width. strokeWidth.test.ts must prove a pair stroke covers its rail, else stop and ask her. Opus, about 70-90 minutes.
   - Goal: Everything a line's trains do off its spine is sent as rows that join it
-- T-5853 [P1] {L:track-rework} {after:T-5852} Worker keeps each line's rows from one changed set
+- T-5853 [P1] {L:track-rework} {after:T-5878} Worker keeps each line's rows from one changed set
   - Context: Landing L2 of notes/T-5833-plan.md. take_changed_lines replaces dirty_lines, take_moved_lines and the railReach lines; line_stamp also hashes the vertices of the line's pieces; clockMain.ts keeps a per-line lineRails cache; dev I5 compares it with a fresh read. Nothing new is drawn. One NYC edit_bench. Sonnet, about 60-75 minutes.
   - Goal: An edit re-reads only the lines it touched, and a stale cache fails loudly
 - T-5854 [P1] {L:track-rework} {after:T-5853} Map draws line strokes straight from the sim's rows
@@ -718,11 +711,29 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5871 [P2] {L:track-rework} Planned platform edits settle the lines stopping there
   - Context: Gap named by T-5675's revised plan (12-08): an edit to planned track leaves the stored runs of lines stopping there unsettled, so line_places still has to work stops out from the path instead of reading the runs.
   - Goal: After any platform edit, the lines stopping there have settled runs and line_places can go
+- T-5875 [P1] {L:track-rework} {after:T-5685} Hover marker and stand-in swap from the click's dry run
+  - Context: Stage 2 of T-5681's design (artifacts/trainworld/review/t5681-design-2026-12-08.md): click_path also returns the tier and reversal station; lineToolAhead.ts and stopMarkers.ts lay the hovered tier over the bulk; stand_in_path prices a swap as one candidate; drawn_edges_memo goes. Mechanical, about 75 minutes, Neon.
+  - Goal: The marker under the pointer and the stand-in swap preview show exactly what the click does
+- T-5876 [P1] {L:track-rework} {after:T-5684} One-way stations placed by the one router
+  - Context: Stage 4 of T-5681's design (artifacts/trainworld/review/t5681-design-2026-12-08.md): autofill's no-hint net.route becomes CycleInput::route of the order without way-limited stations; edited_order places one-way stations where those runs pass; legs::sorted and legs::straightened go. One skeleton route per stop edit, on lines with one-way stations only. Rule change, about 110 minutes, Opus.
+  - Goal: One-way stations go where the quickest trip puts them, with no metre-based ordering left
+- T-5877 [P2] {L:track-rework} {after:T-5685} Waypoint slots and part-built returns on the one router
+  - Context: Follow-up from T-5681's design (artifacts/trainworld/review/t5681-design-2026-12-08.md, "Kept after the chain"): via_slot (wasm/vias.rs) priced by price_runs; part_back's fallback (paths.rs) goes. After it and T-5486, find_hop, route_hops_t, route_exact_hops, route_hops_relaxed, order_cost and perdir.rs' route_legs family go. About 75 minutes.
+  - Goal: Waypoint slots and part-built returns priced by the one router, so the last hop search can go
+- T-5878 [P1] {L:track-rework} {after:T-5852} Pair rows keep the double-track look
+  - Context: Second half of landing L1b of notes/T-5833-plan.md, split off T-5852 by its plan (notes/T-5852-plan.md, 'L1b-2'): where a line uses double track both ways it is sent as one row on the middle of the two rails, proven to cover both rails. If the proof fails at some zoom, the question goes to her. About 70-80 minutes.
+  - Goal: Double track a line uses both ways is sent as one pair row that covers both rails at every zoom
+- T-5880 [P3] {L:track-rework} Station removed beside an extension keeps the old ease
+  - Context: Found by T-5127's builder (12-08), not yet confirmed: track laid onto a station's pushed-aside rails stores an ease from the station's S; deleting or re-spreading that station afterwards may leave the extension's stored ease stale. Confirm on a small case first. About 45 minutes.
+  - Goal: Deleting or re-spreading a station leaves no stale ease on track laid past it
+- T-5881 [P3] {L:track-rework} Route preview samples rails through RailAt chainages
+  - Context: Named by T-5127's builder (12-08): the route preview (wasm/draw.rs ease_spans) collects ease and linked-end spans itself, a second copy of what polylines.rs reads through RailAt; push speed is also carried by both end-target pickers (route.rs end_target_offs, ends.rs end_target). About 60 minutes.
+  - Goal: One reader of rail ease spans for the preview and the built track
 - T-5532 [P1] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
 - T-5537 [P1] {L:track-simplify} {after:T-5484} Move stop insertion and markers onto one router
-  - Context: Split into stages T-5681..T-5687 (a design round, then six landings, one run each). Closes when T-5687 lands. Also covers T-5498's leftover (branch stop onto an exact line lands on the wrong leg). Plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md.
+  - Context: Stages in run order (artifacts/trainworld/review/t5681-design-2026-12-08.md): T-5685, T-5875, T-5684, T-5876, T-5686, T-5683, T-5687, one landing each. Closes when T-5687 lands; follow-ups T-5486 (route_runs) and T-5877. Also covers T-5498's leftover (branch stop onto an exact line lands on the wrong leg). Plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md.
   - Goal: Delete the old router; fix T-5498's insert order; marker refresh on NYC no more than 10% slower.
   - Other: notes/T-5472-s3b.md
 - T-5815 [P2] {L:track-simplify} One source for the held capacity row layout
@@ -778,6 +789,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5850 [P2] {L:checks} Resume notes collect earlier findings by task id
   - Context: Left from T-5845 (its notes' Not done section; close audit 12-08 evening): a resumed worker gets only the orchestrator's typed note; claude_agent.py and gemini_agent.py resume could add the same by-id collection brief.py now does.
   - Goal: A resumed worker sees reviews and diagnoses filed since its last run without retyped paths.
+- T-5879 [P1] {L:checks} Worker commands run with a deduplicated PATH
+  - Context: Repeat of T-5872 (12-08): npm run check fails in worker trees with 'tsc' is not recognized, because worker_env (gemini_agent.py:411-413, used by claude_agent.py too) copies the orchestrator's long PATH and npm's .bin entries push it past cmd.exe's limit. Diagnosis: artifacts/trainworld/review/worker-tsc-diagnosis-2026-12-08.md. About 20 minutes.
+  - Goal: One dedupe_path helper used by worker_env, next_orchestrator.py and agent_cargo's _cargo_env, so every worker command finds its tools
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
@@ -820,9 +834,6 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Split from T-4053 (her 12-06): the combined re-solve with T-5547 counts and T-5548 factors, then the check against published counts.
   - Goal: Those crossings within 25% of published counts.
   - Other: notes/T-4053.md
-- T-5874 [P1] {L:borders} trip_bands counts residents from pop, not commute homes (taking, 2026-12-08, agent t5874)
-  - Context: maps-92 12-08 19:50: trip_bands' residents column (total_pop() in sim/src/bin/trip_bands.rs and DemandApi::total_pop) sums commute_home, not the pack's pop array, so per_resident is commuters' rate, 2.7x too high on Japan (tyo 13.6M vs 39.8M people). T-5849's review missed it. About 15 minutes.
-  - Goal: residents is the pack's population and per_resident is trips per person
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
