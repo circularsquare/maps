@@ -7,8 +7,8 @@ claude_agent.py runners with their pids, audits from the process list), her unha
 uncommitted trainworld paths in the main tree, open asks, unread agent reports (tools/reports.py), core claims, a running
 world run, the unpublished changelog count. notes/handoff.md keeps only the plan, her words and judgement; this prints
 the rest. Both modes print each tree's health (T-5502): runs and agent hours on it (tools/run_history.py), trainworld files
-changed, commits behind master, and a RETRY LIMIT mark once tasks.py launch would need --diagnosis for it. Both modes
-list what she asked for that failed or has waited over a day, in her words, with why (tools/stalled.py, T-5709).
+changed, commits behind master, and a RETRY LIMIT mark once tasks.py launch would need --diagnosis for it. Her stalled
+rebuild-queue asks are world data's (tools/stalled.py, run by the world-data orchestrator), so they are not listed here.
 --wake prints about 10 lines plus one per tree for a routine wakeup (T-5500): what changed since the last status, the board
 count, agent runs, landing, tree health, unread reports and asks. Both modes write only that snapshot (artifacts/trainworld/orchestrator/).
 A check that can't tell says unknown, never none or down: a sandboxed shell can't list processes or reach localhost.
@@ -28,11 +28,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import run_history  # noqa: E402
-import stalled  # noqa: E402
 import tasks  # noqa: E402
 import twpaths  # noqa: E402
-
-STALLED_HEAD = "her asks failed or waiting over a day (put each to her: her words, how long, why; tools/stalled.py):"
 
 
 def run(cmd, cwd=None, timeout=8):
@@ -502,8 +499,6 @@ def main():
         out.append("tree health (runs, agent hours, files changed, commits behind):")
         section_health(live_root, main_tree, board, out)
         out.append(f"{len(unread)} unread report(s) (reports.py list); {len(jload(os.path.join(live_root, 'notes', 'asks.json')) or [])} open ask(s)")
-        out.append(STALLED_HEAD)
-        out += stalled.lines(cap=3)
         print("\n".join(out))
         return
     out.append(changes_line(prev, snap))
@@ -521,8 +516,6 @@ def main():
     section_uncommitted(main_tree, out)
     out.append("open asks:")
     section_asks(live_root, out)
-    out.append(STALLED_HEAD)
-    out += stalled.lines()
     out.append("unread agent reports (from sessions other than the current orchestrator):")
     section_reports(live_root, out)
     out.append("core claims:")

@@ -23,8 +23,6 @@ for 45 minutes (tasks.py quiet_minutes, T-4665; checked every 5 minutes), and ag
 Beside it, a "spinning:" line when a board agent's current run has run one agent_cargo.py test filter 3 times in a row
 without a pass (its tree's target/agent-cargo-runs.jsonl, tasks.py spinning), and again at the 6th (refused) or for another
 filter.
-A "stalled:" line when something Anita asked for (a rebuild-queue job linked to her words) first fails or waits over a
-day (tools/stalled.py, T-5709; checked every 5 minutes), so the orchestrator puts it to her in her words.
 A "clash:" line when two open trees, or a tree and the main tree's uncommitted work, change the same file (checks/overlap.mjs,
 T-5761; checked every 5 minutes), once per file and set of owners.
 A "land together:" line, once per set, when two or more trees' latest runner runs are done with unread reports (not
@@ -34,9 +32,7 @@ A "missing:" line when a shared place (a folder in data/, notes/, TASKS.md) or e
 vanished or kept under a tenth of their size since the last listing (shared_check, T-5728; every 15 minutes and after each
 landing, notes/watch-shared.json), with the size and the biggest entries lost, so a deletion is measured in full at once.
 Freezes gone by freeze.py's rotation don't count (rotated_away, T-5778).
-A "queue:" line, once each, when a queue job ends failed or faulted (its description and the log's reason), when the
-last 3 jobs failed alike, when jobs are ready with no runner, and when a STOP file is over 2 hours old (stalled.py
-queue_lines, T-5708); the orchestrator tells her.
+The rebuild queue's failures and her stalled queue asks (tools/stalled.py) are world data's, so the watch prints neither.
 Once an hour it runs `checks/agent-tree.mjs park` (a tree with no live agent and nothing written in its Rust build
 folder for 6 hours loses it) and prints a line only when a tree was parked.
 It also prints a line for each unread agent report (tools/reports.py, T-3668) that another session's agent
@@ -64,7 +60,6 @@ import reports  # noqa: E402
 import disk  # noqa: E402
 import freeze  # noqa: E402
 import run_history  # noqa: E402
-import stalled  # noqa: E402
 import tasks  # noqa: E402
 import twpaths  # noqa: E402
 
@@ -496,7 +491,6 @@ def watch(inbox, idle, poll, box=None, session=None, dw=None):
     next_park = time.time() + PARK_EVERY
     busy = {}
     agent_checks = [(quiet_lines, quiet_file(session)), (spinning_lines, quiet_file(session, "spinning")),
-                    (stalled.watch_lines, quiet_file(session, "stalled")), (stalled.queue_lines, quiet_file(session, "queue")),
                     (clash_lines, quiet_file(session, "clash")), (land_lines, quiet_file(session, "land"))]
     agent_told = [load_told_file(f) for _, f in agent_checks]
     while True:
