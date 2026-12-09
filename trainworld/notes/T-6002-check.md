@@ -1,3 +1,6 @@
+VERDICT: simplest
+(Neon check of 12-09 16:30, verdict lines below unchanged; its PASS WITH FIXES gaps were folded into T-6002-plan.md by the planner at 16:45.)
+
 1. **VERDICT: simplest**
    Storing every end (job and runner) once in `data/work/rebuildq/state.json` with `ended` and `by`, folding `start` into `watch`, and deleting the dead `stalled.py` watch paths plus `tell_not_frozen` is the smallest model that works without adding files or a second notice channel.
 
