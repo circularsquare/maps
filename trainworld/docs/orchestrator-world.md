@@ -32,6 +32,7 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
 - Board workers run through claude_agent.py or gemini_agent.py (`reports.py list`); helpers through claude_audit.py
   or gemini_audit.py, off the board, reporting to you.
 - Both talk to Anita, each about its own area.
+- **Demand discussions are the world orchestrator's** (her 12-09): it talks demand questions and acks through with her and settles them; a change to the game's code goes to the trainworld orchestrator to build and land, with the landing's figure check.
 
 ## Choosing world work
 - Player priority (her 12-08: "like 70% of players just play in japan"): Japan, then Europe, China, Indonesia, the
