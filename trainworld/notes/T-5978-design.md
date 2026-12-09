@@ -1,136 +1,143 @@
-# T-5978 design round after two failed runs (2026-12-09, revised after Fable's review)
+# T-5978 design round after two failed runs (2026-12-09, revised for her answers)
 
 Read: the T-5978 plan, check, both reviews, spin diagnosis, run-2 brief, the tree's notes (reruns 1-19) and diff
-(uncommitted, base 8d0fefa00, 20 behind master); master 2945fe360 `Pass::new`/`Pass::stops` (cycle.rs:430-445,
-:580-594), `stand_at` and `autofill_in` (runs.rs:46-64, :366-406). Fable's review:
-artifacts/trainworld/review/t5978-design-fable-2026-12-09.md. Her 12-09 on the direction: "yeah that seems like a
-strict improvement. lets do it".
+(uncommitted, base 8d0fefa00, 20 behind master); Fable's review (artifacts/trainworld/review/t5978-design-fable-2026-12-09.md);
+master 2945fe360 `Pass::new`/`Pass::stops` (cycle.rs:430-445, :580-594), `stand_at`, `autofill_in`, `settle_auto`
+(runs.rs:46-64, :366-406, :592-632), `set_line_exact` (lines.rs:147-172), `served_both_ways` (lines.rs:1366-1376).
+
+Her 12-09 answers: "in exact mode always stay fixed... if that's not possible, the line just breaks"; "in nonexact
+mode whatever"; "they should unambiguously follow from our track model".
 
 ## 1. What the player sees as broken
 
 Her 12-09 call: a station on a joint where the track count changes stays there with its platforms on one piece (its
-home piece), instead of being refused or shoved onto the wider piece. That switch is T-5861; T-5978 is its groundwork
-on master: a platform dragged to another track at a track-end station does nothing (`platpic.rs:276` reads the move as
-a removal); one function picks a home (`home_at`); lines through homed stations route as through slot stations.
-T-5978 itself changes nothing a player sees. The hold fault in section 2 is live on master today at stations placed
-mid-track (they already store a platform): a player can lose a turn offer or get an extra reversal there now.
+home piece). That switch is T-5861; T-5978 is its groundwork on master: a platform dragged to another track at a
+track-end station does nothing (`platpic.rs:276` reads the move as a removal); one function picks a home (`home_at`);
+lines through homed stations route as through slot stations. T-5978 itself changes nothing a player sees. The fault
+below is live on master at stations placed mid-track: a line can lose a turn offer or gain an extra reversal there.
 
 ## 2. Why two routes failed
 
-- **Shared premise:** the six tests' expected routes are right for homed stations, so the router must change. The
-  plan's step 5 tie-break (same fixture with slot stations) never ran. Homing makes a station `by_track`, so
-  `settle_auto` stores a platform on every Auto stop there, and B5's hold now covers stations the by-axis form left free.
-- **Run 1: the hold is the bug.** It deleted `held` for every line (against precedence rule 2 and DECISIONS 12-04 B5),
-  then scoped it to "the edited line" inside routines that can't tell whose edit it was (track edits, detours and
-  load mending run them too): t5009 broke, and the worker started cutting by station shape.
-- **Run 2: the stale hold bites only where crossovers were laid.** Turn offers and stop inserts lay none; to get t5356
-  green it kept crossovers whenever the free cycle beat the held cost (`turns.rs:247-249`), for every caller: t5009 red.
-- **The root, traced for two of the six** (`both_ends_turn`, `branch_stops_go_in_route_order`): an Auto stop's pick is
-  stored per stop as (arrival side, platform) (`RunStop`, runs.rs:26-35). On a new stop list `pick_from` copies the
-  first old stop at the same station (runs.rs:384-397); `Pass::new` makes it a pinned (side, place) (cycle.rs:439) and
-  `stand_at` refuses any other side (runs.rs:57-60); the held search wins if it closes at all (cycle.rs:852). Where the
-  station is now passed the other way, the held side is stale. t4860 has another cause (section 5); t5356 is
-  "apparently" (rerun 8); `a_click_never_turns...` and `one_way_passaround_via...` have no result since run 2.
+- **Shared premise:** the six tests' routes are right for homed stations, so the router must change; the plan's slot
+  tie-break never ran. Homing makes a station `by_track`, so `settle_auto` stores a platform on its Auto stops, and
+  B5's hold (12-04: an Auto stop with a platform routes as if Pinned first) reaches stations it never covered.
+- **Run 1** deleted the hold for every line, then scoped it to "the edited line" inside routines that can't tell whose
+  edit it was. **Run 2** fixed only edits that lay crossovers and loosened `lay_input` for every caller. Both broke t5009.
+- **The root (traced for `both_ends_turn` and `branch_stops_go_in_route_order`):** a pick is stored per stop as
+  (arrival side, platform). On a new stop list `autofill` copies the first old stop at the same station; the hold
+  enforces it, side included (`stand_at`, runs.rs:57-60), and a held cycle wins if it closes at all (cycle.rs:852).
+  Where the station is now passed the other way, the side is stale. t4860 has another cause (section 5).
 
-## 3. Simplest model
+## 3. One rule, from the model
 
-- **T-5978: no routing change.** Invariant: a homed station answers every reader as the slot station on the same
-  tracks does. Tests that fail with slot stations too stay unhomed in T-5978.
-- **The hold task (new, before T-5861): store once.** A stored (side, platform) pair stays true about the station
-  wherever autofill copies it; only its position goes stale. So the hold reads the pairs by (station, arrival side)
-  and stops holding the side. **Smaller version, picked:** the pairs come from the list `route_cycle` is given (the
-  autofilled one). Autofill still decides which picks survive: it drops run 1's on an open-to-loop turn
-  (runs.rs:399-406) and `keep_role` clears an end that became a middle stop; those stops are free.
-- **Invariant (stated as weak as it is):** for each (station, arrival side) pick the new stop list carries over, a
-  rerouted cycle arriving at that station from that side stops at one of the platforms carried for that side, unless
-  no cycle closes that way (then all free, as B5 today). Which side a station is arrived at is the new route's.
-- **The key is a set, per pass, from arriving stops only.** Allowed platforms are a set per (station, side): a dead-end
-  or reversing station has both runs arriving from one side, often on different platforms (runs.rs:159, :172), and
-  a station passed twice the same way has two. Built per `Pass` (an open line's two runs together, or one loop lap,
-  searched alone at cycle.rs:775), so lap 1 of a ring is not pinned to lap 0's platform. Built from stops 1 onward
-  (as the layers already skip at :433): a circle's first stop stores the side it leaves by (paths.rs:1085).
-- **The 0.05 s lean in the held pass.** Today the held arm sets no `pref` (cycle.rs:440). Held stops get
-  `pref = (side, place)` of their own copied pick, so within the set each stop leans to its old platform.
-- **Touches:** `Layer::Stop` (cycle.rs:324-329) gains the per-side set in place of the held `pinned`; `Pass::new`
-  builds it; `Pass::stops` (cycle.rs:580-594) checks it after `stand_at` and applies the lean. `Stand`, `stand_at` and
-  `settle_auto` stay as they are (`settle_auto` shares `Stand`). **Must not touch:** `world/impact.rs`,
-  `crossovers.rs:2160` `write_cycle_runs(l, false, ..)`, `lay_input`'s `mark_closed`/`unlay_to` guard (t5009),
-  hard-first-then-free, `without_plats` (cycle.rs:210-220), `autofill`.
-- **What players lose against B5** (B5 held the direction too): a train may come through a station the other way
-  whenever that is cheaper, by any amount, and then takes that side's remembered platform, else the cheapest; a
-  double-track terminus whose trains turn beyond the platform, or a side with no carried pick, can swap platform; at
-  a reversing station the two runs may swap within the set when cheaper (the lean only settles ties); after an
-  open-to-loop turn the return direction's platforms are free.
-- **Her three answers each flip one default** (asked separately):
-  - Platform may change when the direction through a station reverses. Default yes. "No" means `Pass::stops` keeps
-    today's per-stop side for stops whose station the old list passed the same way (a second arm, costed then).
-  - Reversing and dead-end stations may swap platforms. Default yes (the set). "Keep fixed" means a station whose stops
-    all arrive from one side keeps each stop's own pick as today; arrival side can't go stale there.
-  - Loops: smaller version first. "Keep the return's platforms" means the larger version: read the pairs from the
-    line's stored runs before the list is rebuilt, with a `CycleInput` field `without_plats` clears (about +30 min).
-- **Guard test:** one test that fails when the hold goes (`t5416_auto_not_wiped` allows C to move, runs_tests.rs:69-72).
-  Shape: a line settles at a 4-track station; an unrelated edit (a track edit elsewhere, rerouting it through
-  impact.rs) makes another platform there cheaper. Assert first that the free route (`without_plats`) moves the stop,
-  then that the line keeps its platform.
-- **Rules.** track-rules.md, under Line routing after E23 (T-5970's), numbered at landing:
-  `| E24 | On existing track, an Auto stop arriving from a side its station has carried platform picks for stops at one of them while any cycle closes that way, leaning to its own. | exception to R21 | net/cycle.rs Pass::new, Pass::stops | <guard test> |`
-  DECISIONS (Track), replacing 12-04's B5 clause: "2026-12-09 (Anita, T-5978 design): Auto stops' held picks are keyed
-  by station and arrival side, as a set per side read from the picks the new stop list carries over; the arrival
-  side is no longer held. Supersedes the 12-04 B5 per-stop hold. notes/T-5978-design.md". Mark :71's B5 clause
-  superseded; fix `wasm/platforms.rs:450`'s comment if it no longer reads true.
-- **Before building, the hold task records** for each of the six which stop is stale and how; a test with no stale
-  side gets its own diagnosis first, not this fix.
+**The rule.** Precedence tier 1 is the player's act and tier 3 the cheapest automatic choice. A line's stops are one or
+the other, by the line's mode:
+- **Exact line: every stop is Pinned (R22), station, side and platform.** What the player set, or what the stop first
+  ran at, is kept at any cost. A route that can't keep it leaves the line broken, never a silent move.
+- **Non-exact line: every stop is Auto (tier 3).** Nothing is held. The cheapest cycle decides side and platform; the
+  existing 0.05 s lean (`AUTO_MOVE_TIE_S`) keeps a tie where it was, so nothing flaps.
+
+**Her three cases follow:** a reroute that passes a station the other way, a reversing or dead-end station, and an
+open line turned into a loop are each "fixed, or broken" on an exact line and "cheapest" on a non-exact one. No case
+needs its own rule, and the per-side key, the sets and the smaller/larger versions of the earlier draft all go.
+
+**What it means for B5's hold: it disappears.** It was a third kind of stop, Auto but held as if Pinned, which the two
+modes leave no room for. On non-exact lines only the lean remains, and the lean is already in the free pass. The stale
+side stops mattering: a wrong copied side now costs 0.05 s, not a reversal.
+
+**What exact mode lacks today:**
+- **Direction is already pinned with the platform:** `set_line_exact` settles then pins every stop (lines.rs:155-167),
+  and `stand_at` refuses another side. A pin that can't be honoured makes `route_cycle` fail, so `check_line` errs and
+  `line_broken` is set (derive.rs:304): the line shows broken. That is her rule already.
+- **Gap 1, blank pins.** Stops added to an exact line by a station click are Pinned with no side or platform
+  (`served_both_ways`, lines.rs:1374; `stop_passed`, :284), and `settle_auto` never writes a Pinned stop (runs.rs:591).
+  They float on every reroute. Fix: `settle_auto` fills a Pinned stop's blank side and platform once, from the route
+  that first serves it, and never overwrites a set one. Check T-5416's one-way stops (Pinned, side set, platform
+  blank: A4/RC4) still pass; on an exact line their platform also gets fixed, which her rule asks for.
+- **Gap 2, the loop turn.** Turning an open line into a loop refills it from run 0's old stops only (runs.rs:399-406),
+  so a return visit gets a fresh unpinned stop (runs.rs:395) even on an exact line. Fix: in that branch a visit with no
+  unused run-0 stop takes the first unused run-1 stop at that station. On an exact line the turn then keeps the return
+  platforms or isn't offered; on a non-exact line the copied pick only steers the lean.
+
+**Conflicts with what is written:**
+- **DECISIONS.md:71 (12-04, B5)** "existing Auto platform picks route hard-first with soft fallback rather than a 0.05 s
+  tie-break": reversed for non-exact lines. A non-exact line rerouted after someone else's track edit can now move a
+  stop to another platform for a gain over 0.05 s, which B5 was written to stop. Her "whatever" covers it, but her
+  three questions were about the edited line's own reroutes, so the orchestrator should tell her this case in one line.
+- **notes/T-5416.md section 1.5 "Auto stops stay put"** and `wasm/platforms.rs:450`'s comment: rewritten.
+- **Precedence rule 2 "other lines' routes"**: still holds where it is enforced, in which lines `world/impact.rs`
+  reroutes after an edit (and Bridged's 1 s bar). Rule 2 then means "not rerouted", not "rerouted with old platforms".
+- **R23** ("an Auto stop may move ... when the track there changes") is too narrow: it moves whenever its line is
+  rerouted. **R22** gains the blank-fill. No row says B5, so none is deleted.
+
+**Touches:** `net/cycle.rs` (the `held`/`hard` arms of `route_cycle`, `route_one`, `search_one`, `Pass::new` go;
+prefs stay), `runs.rs` `settle_auto` (fill blanks) and `autofill_in`'s loop branch (run-1 fallback). **Not:**
+`Stand`, `stand_at`, `world/impact.rs`, `crossovers.rs:2160`, `lay_input` (its `mark_closed` guard now compares free with
+free, which was run 2's mismatch), `without_plats`.
+
+**Risk:** t5009 encodes "no crossover laid only to move platforms" (tier 3, fewest crossovers). Run 1 broke it by
+clearing places (losing the lean too), not by dropping the hold. It is the hold task's first check.
 
 ## 4. The tests
 
 - **Right as written, by intent:** `a_click_never_turns...`, `branch_stops...`, `one_way_passaround_via...`, `t4860...`,
-  `t5009...` (what a player sees: stop order, no reversal, exact mode accepted, platforms after narrowing). t5009 went
-  red only from code outside the plan. Delete none.
-- **`both_ends_turn`:** the failure is real (no west-end turn), but `(7, 7)` pins tier numbers, an internal; rewrite
-  to "both ends are offered a turn" only if a later change moves the tier and nothing else.
-- **`t5356_relaxing_bundle_track...`:** add the premise (l's return runs on `ba_slot`) as its own assert first.
-- **The six** are candidates for the hold task's proof, two of them traced. T-5875 rewrote `branch_stops...` and
-  `turn_tests` on master (insert_stop became add_stop): every result is re-taken on current master.
+  `t5009...`. Delete none. `both_ends_turn`'s `(7, 7)` pins tier numbers (internal); rewrite only if just the tier moves.
+  `t5356_relaxing_bundle_track...` gets its premise (l's return on `ba_slot`) as its own assert first.
+- Five of the six are non-exact lines, so with the hold gone homed and unhomed should differ by the lean only: they are
+  the hold task's proof. t4860 is an exact line and stays with its own task. T-5875 rewrote `branch_stops...` and
+  `turn_tests` on master, so every result is re-taken there.
+- **Guard tests (hold task):** an exact line with a station-click stop keeps that stop's side and platform after a
+  track edit makes another cheaper, and shows broken when an edit removes that platform's way in; an exact line turned
+  into a loop keeps its return platforms. Each asserts first that a non-exact copy of the line does move.
 
-## 5. Tree: restart from master, and the split
+## 5. Tree, split and tasks
 
-- **Restart** (tree 20 commits behind, test edits on T-5875's old code). Carry a patch of: `platpic.rs` End move;
-  `HomePick`/`home_pick`/`home_at` and the `net.rs` re-export; `home_stations` with its assert; the three platpic home
-  shapes; `side_arriving_tracks` as a pure fold of `side_places`/`platform_ways`/`side_stops`, `stub` flag removed;
-  the `loops.rs` End arm. Drop `turns.rs`, and `paths.rs`/`exact_plat_exists`'s stub arrivals.
-- **The restart builder (Sonnet) stops at a table.** Apply the patch; run the six homed with slot and with home
-  stations; record slot result, home result and first failing assert per test in notes/T-5978.md; run
-  `agent_cargo.py test --full` (three readers live on master are rewritten) and `gates.mjs --change fix`, both on
-  record. No fixes: any red after that is a new brief. Homing calls land only in tests green homed. Also lands: the
-  DECISIONS entry and R47 row from the plan.
-- **t4860 is its own task, before T-5861:**
+- **T-5978 restart from master** (tree 20 behind, test edits on T-5875's old code). Carry a patch of: `platpic.rs` End
+  move; `HomePick`/`home_pick`/`home_at` and the `net.rs` re-export; `home_stations` with its assert; the three platpic
+  home shapes; `side_arriving_tracks` as a pure fold of `side_places`/`platform_ways`/`side_stops`, `stub` flag
+  removed; the `loops.rs` End arm. Drop `turns.rs` and the stub arrivals in `paths.rs`/`exact_plat_exists`.
+  Sonnet builder: apply, run the six homed with slot and with home stations, record slot, home and first failing
+  assert per test in notes/T-5978.md, run `agent_cargo.py test --full` and `gates.mjs --change fix` (both on record),
+  and stop. No fixes; homing calls land only in tests green homed. Also lands the DECISIONS entry and R47 row from the
+  plan. About 50 min.
+- **Hold task (new, P1, after T-5970 and T-5971, before T-5861):**
+  - Title: Exact stops stay fixed and other stops follow the cheapest route
+  - Context: From notes/T-5978-design.md, her 12-09 answers. B5's hold goes: non-exact stops route free with the 0.05 s
+    lean. Exact stops added by a station click get their side and platform at first route, and a loop turn keeps an
+    exact line's return pins. Rewrites DECISIONS 12-04 B5 and R23, extends R22. Neon, Opus review, about 70 min.
+  - Goal: An exact line never changes a stop's platform or direction by itself, and breaks instead; a non-exact line
+    always takes its cheapest route, and turns ends and adds stops without stale reversals
+- **t4860 task (new, P1, before T-5861):**
   - Title: Exact stops accept a platform a train reaches by a stub turn
   - Context: From notes/T-5978-design.md. R27 stub turns let a train arrive on a passing loop's outward track;
     `settle_auto` stores that platform but `exact_plat_exists` (platgoal.rs) rejects it, so `set_line_exact` refuses
-    (t4860 homed). The checker gets its own named question ("platforms reachable arriving from this side"), not a
-    bool on the R17 helper. Changes exact picks at mid-track stations on master. Neon, about 45 min.
+    (t4860 homed). The checker gets its own named question ("platforms reachable arriving from this side"), not a bool
+    on the R17 helper. Changes exact picks at mid-track stations on master. Neon, about 45 min.
   - Goal: Exact mode accepts every platform the router itself stops a train at
-- **Cost:** restart about 50 min (Sonnet); hold task about 90 min (Neon, Opus review; full suite, NYC figure diff);
-  t4860 about 45 min (own NYC diff). About 185 min over three landings; the first two, about 140 min, are the fix.
+- **Drafts for the hold task.** DECISIONS (Track): "2026-12-09 (Anita, T-5978 design): an exact line's stops keep the
+  side and platform the player set or they first ran at, at any cost, and the line breaks if they can't; a non-exact
+  line's stops go where its cheapest cycle stops, leaning 0.05 s to where they were. Supersedes 12-04's B5 hold."
+  Rows: R22 becomes "A pinned stop keeps the station, track and side the player clicked, or that it first ran at, and
+  is never redirected; ..." (rest as now); R23 becomes "An Auto stop goes where its line's cheapest cycle stops,
+  leaning to the platform it has."
+- **Cost:** restart 50 + hold 70 + t4860 45 = about 165 min over three landings. The hold task and t4860 each get the
+  full suite and their own NYC figure diff (the hold one will move platforms on many lines).
 
 ## 6. For Anita
 
-A line remembers which platform it uses at each station, so trains don't hop platforms for a second's gain when
-something nearby changes. Today that memory is kept per stop, together with which way the train came through. When
-you turn a line's end into a loop or add a stop that changes the order, the game copies the old memory onto the new
-list by guessing, then obeys it even where the train now comes through the other way: an extra reversal, or no turn
-offered at all. This already happens at stations placed mid-track, and joint stations (your 12-09 call) would hit it
-much more. T-5978 lands only its simple parts first (dragging a platform at a station at a track end, and choosing
-which piece a joint station sits on). The fix changes the memory to "at this station, a train going this way uses
-this platform". It no longer says which way the train has to come through; the new route decides that. A train still
-going the same way keeps its platform. A train that now comes through the other way takes the platform remembered
-for that way, or the cheapest one if there is none. Two landings, about 140 minutes together, plus a small separate
-fix (about 45 minutes); all before the joint-station switch, which now waits for two stop-click fixes already in
-progress.
+A line remembers which platform it uses at each station. Today that memory sits on each stop with the direction the
+train came through, and when you turn a line into a loop or add a stop, the game copies it onto the new stop list by
+guessing and then obeys the guess, even where the train now comes through the other way: an extra reversal, or a turn
+not offered. This already happens at stations placed mid-track. Following your answers, it becomes one rule. On an
+exact line every stop keeps the platform and direction you set, or that it first ran at; if a change makes that
+impossible, the line shows as broken instead of quietly moving. On a non-exact line nothing is held: the line takes
+its quickest route, and only stays put when there is no difference. One visible change: a non-exact line rerouted
+after a track edit elsewhere may now move to a quicker platform at a station, which an older rule prevented. Three
+landings, about 165 minutes together, all before the joint-station switch, which waits for two stop-click fixes
+already in progress.
 
 ## 7. Order
 
-T-5978 restart (needs no wait: no `platforms.rs`, `route_search.rs` or `lines.rs`; whichever of it and T-5970 lands
-second reruns stop_edit_tests), T-5970, T-5971, the hold task (it changes which stop orders price cheapest, which both
-decide, and its NYC diff should measure against their settled clicks), the t4860 task (any time before T-5861; its own
-NYC diff), T-5861.
+T-5978 restart (no `platforms.rs`, `route_search.rs` or `lines.rs`; whichever of it and T-5970 lands second reruns
+stop_edit_tests), T-5970, T-5971, the hold task (it changes where exact and non-exact stops go, which both decide; its
+NYC diff should measure against their settled clicks), the t4860 task (any time before T-5861), T-5861.
