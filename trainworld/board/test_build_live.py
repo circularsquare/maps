@@ -152,7 +152,11 @@ class BoardSelfHealTests(unittest.TestCase):
         self.assertEqual(data["live"]["builds"]["8800"], "live8800")
         self.assertEqual([a["name"] for a in data["live"]["agents"]], ["sub-1"])
         self.assertEqual((data["tasks"]["T-2"]["runs"], data["tasks"]["T-2"]["hours"]), (1, 0.0))
+        self.assertEqual(data["tasks"]["T-2"]["launches"], 1)
+        self.assertTrue(data["tasks"]["T-2"]["first_launch"])
         self.assertNotIn("runs", data["tasks"]["T-1"])
+        self.assertNotIn("launches", data["tasks"]["T-1"])
+        self.assertNotIn("first_launch", data["tasks"]["T-1"])
 
     def test_refresh_board_skips_non_main_root(self):
         with mock.patch.object(tasks.subprocess, "Popen") as popen:

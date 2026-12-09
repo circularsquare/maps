@@ -104,12 +104,16 @@ function icon(name) {
 function priBadge(p) {
   return p && PRI_RANK[p] ? el('span', { class: `pri ${p.toLowerCase()}` }, p) : el('span', { class: 'pri none' }, 'no priority');
 }
-/** the task's agent runs and hours; marked from the 3rd run (past the retry limit) and harder from the 5th (one short of the ceiling) */
+/** when the task first launched and how many launches it has had; warn/high colours follow the retry count (3rd / 5th run) */
 function runBadge(t) {
   const free = Object.entries(t.readonly || {}).map(([kind, n]) => `${n} ${kind}`).join(', ');
-  if (!t.runs && !free) return null;
+  if (!t.runs && !t.launches && !free) return null;
   const level = t.runs >= 5 ? ' high' : t.runs >= 3 ? ' warn' : '';
-  const text = [t.runs ? `run ${t.runs} · ${t.hours.toFixed(1)} h` : '', free ? `${free} not counted` : ''];
+  const age = t.first_launch ? ago(t.first_launch) : '';
+  const main = t.launches
+    ? [age ? `started ${age} ago` : '', `${t.launches} ${t.launches === 1 ? 'launch' : 'launches'}`].filter(Boolean).join(' · ')
+    : (t.runs ? `run ${t.runs} · ${t.hours.toFixed(1)} h` : '');
+  const text = [main, free ? `${free} not counted` : ''];
   return el('span', { class: `runs${level}` }, text.filter(Boolean).join(' · '));
 }
 /** text with its P1..P4 shown as pills, the rest as rich text */

@@ -308,7 +308,9 @@ def partial_landing_count(root, task):
 
 
 def history(root, tasks=(), tree=None, now=None, src=None):
-    """{"runs", "hours", "launches", "readonly"} for the given task ids and/or tree; "readonly" is {kind: launches}."""
+    """{"runs", "hours", "launches", "all_launches", "first_launch", "readonly"} for the given task ids and/or tree;
+    "readonly" is {kind: launches}, "all_launches" counts all non-readonly launches (stopped and no-try included),
+    and "first_launch" is the earliest ISO timestamp among them."""
     src = sources(root) if src is None else src
     now = time.time() if now is None else now
     tasks = {t for t in tasks if t}
@@ -344,18 +346,31 @@ def history(root, tasks=(), tree=None, now=None, src=None):
         done += 1
         secs += (r.get("minutes") or 0) * 60
     launches, readonly = {}, {}
+    all_launches, first_launch, first_epoch = 0, None, None
     for j, r in enumerate(src["launches"]):
-        if not hit(r, r.get("tasks") or [], [r.get("tree"), r.get("name")], iso_epoch(r.get("t"))):
+        at = iso_epoch(r.get("t"))
+        if not hit(r, r.get("tasks") or [], [r.get("tree"), r.get("name")], at):
             continue
         kind = readonly_kind(r)
         if kind:
             readonly[kind] = readonly.get(kind, 0) + 1
-        elif j not in no_try:
-            launches[j] = r
+        else:
+            all_launches += 1
+            if at is not None and (first_epoch is None or at < first_epoch):
+                first_epoch, first_launch = at, r.get("t")
+            if j not in no_try:
+                launches[j] = r
     keys = list(launches)
     for k in _stopped_launches(list(launches.values()), stopped):
         del launches[keys[k]]
-    return {"runs": max(done, len(launches)), "hours": round(secs / 3600, 2), "launches": len(launches), "readonly": readonly}
+    return {
+        "runs": max(done, len(launches)),
+        "hours": round(secs / 3600, 2),
+        "launches": len(launches),
+        "all_launches": all_launches,
+        "first_launch": first_launch,
+        "readonly": readonly,
+    }
 
 
 def append(path, row):

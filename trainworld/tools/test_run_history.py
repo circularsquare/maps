@@ -93,6 +93,8 @@ class History(Fixture):
         h = run_history.history(str(self.root), ["T-1"], "fix-a")
         self.assertEqual(h["runs"], 3)
         self.assertEqual(h["launches"], 1)
+        self.assertEqual(h["all_launches"], 3)
+        self.assertIsNotNone(h["first_launch"])
         self.assertAlmostEqual(h["hours"], 1.0, delta=0.05)
 
     def test_review_launch_excludes_runner_state_json(self):
@@ -102,6 +104,8 @@ class History(Fixture):
         h = run_history.history(str(self.root), ["T-1"], "fix-a")
         self.assertEqual(h["runs"], 1)
         self.assertEqual(h["launches"], 1)
+        self.assertEqual(h["all_launches"], 1)
+        self.assertIsNotNone(h["first_launch"])
         self.assertAlmostEqual(h["hours"], 0.25, delta=0.05)
 
     def test_in_session_run_takes_its_launch_rows_kind(self):

@@ -405,7 +405,7 @@ a.task:hover, button.link:hover { text-decoration: underline; }
 .card.task .ttl { margin-top: 1px; font-size: 13px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .card.task .foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; margin-top: 2px; }
 .card.task .sub { flex: 1 1 60px; min-width: 0; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card.task .foot .runs { margin-left: auto; }
+.card.task .foot .runs { margin-left: auto; flex: 0 1 auto; white-space: normal; text-align: right; }
 .card .queued { font-size: 12px; color: var(--accent); margin-top: 2px; }
 
 /* side panel */

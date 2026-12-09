@@ -325,6 +325,10 @@ def main():
         h = run_history.history(str(live_root), [t["id"]], src=run_sources)
         if h["runs"]:
             t["runs"], t["hours"] = h["runs"], h["hours"]
+        if h["all_launches"]:
+            t["launches"] = h["all_launches"]
+        if h["first_launch"]:
+            t["first_launch"] = h["first_launch"]
         if h["readonly"]:
             t["readonly"] = h["readonly"]
         slug = t["lines"][0] if t["lines"] else None
