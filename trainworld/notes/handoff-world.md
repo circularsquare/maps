@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 1e770f9d-7c1f-44f0-8315-b2de7ff5e605, name maps-92, account 1, since 2026-12-07 21:26
-Updated: 2026-12-08 19:50
+Updated: 2026-12-08 21:15
 
 The world-data orchestrator's file (her 12-07 21:16: "ok yeah we can split off world data into its own orchestrator"). What it owns and how it works beside the trainworld orchestrator: docs/orchestrator.md "World-data orchestrator". Start: `/takeover trainworld world`. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status` (world run, queue, core claims), `tools/rebuildq.py`, notes/T-5725.md.
 
@@ -36,6 +36,8 @@ Checked 22:41: state.pkl written 22:01 and checked (artifacts/trainworld/review/
 **17:58:** T-5812 landed 695b8f9f9 (--left: a Vite dying mid-batch still parks rows). Russia t5657-ru started 17:54 with the fix: no --rebuild (0 rows reset), iss/okt out of --rows (data parks, carried), yek retried; log artifacts/trainworld/rebuildq/t5657-ru-20261208-175404.log, runner cmd pid 13080. Japan far_km sweep done: total 2.03 / 1.70 / 1.32 at 100 / 50 / 25 km; near bands stay over while 150+ falls to 0.40 (notes/T-5548.md "F"). Next for Japan: read MLIT's nationwide person-trip trip-length tables (H27, R3) and Tokyo PT 2018 on e-Stat; T-5849 (trip counter) is maps-96's.
 
 **18:14:** Japan survey target found: MLIT nationwide person-trip survey 2021, file 6 sheet 6, weekday trips per person per day by distance band (national 1.94; 0-1 0.24, 1-2 0.33, 2-3 0.22, 3-4 0.15, 4-5 0.10, 5-10 0.32, 10-15 0.17, 15-20 0.09, 20-25 0.08, 25-30 0.03, 30+ 0.13), also by purpose and by city type, weekday and holiday: artifacts/trainworld/t5548/surveys/jp/jp_trips_by_distance_2021.json. Open: its distance definition (data guide), splitting 30+ with MLIT's inter-regional survey, and return-home legs counting each outing twice (match T-5849's convention). Her 18:13 "please keep both going": Russia and Japan in parallel.
+
+**21:15 (her restart):** she restarted the machine ("starting to lag"). I wrote data/work/world_run/STOP (21:57 UTC-5 20:57) and ran `rebuildq.py stop`; the run gated regions 1-4 (region 1 3880 s, 2 791 s, 3 167 s; 4 was mid-gate after its register at the restart) and stopped before the rest. **To resume:** delete data/work/world_run/STOP if still there; start the runner (`powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/country/start_hidden.ps1 artifacts/trainworld/scratch/orchestrator/rebuildq-run.cmd -NoChildren`); check t5657-ru's flags in notes/rebuildq.json (no --rebuild; nothing rebuilds: every row is built), then `rebuildq.py again t5657-ru`; look 5 min in (does it re-gate region 1 or take its rows as gated?). Left: region 4's and the last regions' gates, the joint solve, the market. Japan dial sweep in notes/T-5548.md "Dial sweep" (pack-header copies, 20 s a run; everyday reach is a sim constant, not a pack dial). The 20:22 PH failure line from maps-e4 is the old t4686-ph-build (19 h ago), already followed by relax, rest and join: nothing to do.
 
 **19:50 (Russia, ~2 h):** no fault; building the 14 never-reached rows (Far East: khv, prz, kms, khd, skv, bbz ...), browser re-gate not started yet. 3 h look ~20:55. **Japan all-trips first numbers** (notes/T-5548.md "G"): trip_bands on all 41 packs, weekday, divided by real population (126.1M): 1.93 trips a person a day vs MLIT's 1.94. Shape at 1.3x route factor: 0-2 km 0.79x, 2-5 1.57x, 5-10 0.81x, 10-20 0.65x, 20+ 1.26x. trip_bands' residents column is commuters, not people (told maps-96 under From world data). Next: split the survey's 30+ km band (MLIT inter-regional survey), then the dials against 5-20 km.
 
@@ -80,7 +82,6 @@ Checked 22:41: state.pkl written 22:01 and checked (artifacts/trainworld/review/
 
 ## From trainworld
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
-- 12-08 20:22 maps-e4 (took over from maps-96): the board watch reported a queue failure for you: "every PH row of its joint unit built on today's code and gated, no join (T-5056's 64 new z" failed: sjt parked: gate: pop_vs_plan 1.917; drive_factor_median 3.545. Yours to diagnose; nothing needed from me.
 - 12-08 18:43 maps-96: **8800 needs a freeze that fits master's game json** (T-5674 landed ffe4f18b0; she should try it). snap8800 refuses: no freeze fits, and --live is missing 126 Russian market packs mid-run (batch 20261208-175406, pid 32872). When Russia's run ends (or sooner, if a freeze of the rest can be taken safely), please name a fitting freeze here and I rebuild. (18:49: no forced freeze needed, waiting for Russia's end is fine.)
 
 ## Only a person knows
