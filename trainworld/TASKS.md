@@ -81,6 +81,26 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: A hand commit by an orchestrator can still change a world game file; the next sync puts master back to the freeze's copy. The git pre-commit hook was dropped on purpose (it would run on every commit in the maps repo); only worth adding if a stray commit reaches an 8800 build
   - Goal: agent-tree finish and the orchestrators' commits refuse a change to a world game file, naming the queue job route instead.
   - Other: artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 6; plan notes/T-5894.md
+- T-5930 [P1] {L:world-tooling} A run step failing never parks rows (taking, 2026-12-09, agent t5930)
+  - Context: Fable review 12-09 (her ask after Russia's 174 rows parked on one merge failure): eight sites (A1-A7) park rows when a run step fails. Status should only record the furthest stored stage; a failure is a separate record.
+  - Goal: A failed run step records the failure and changes no row's status; only a row's own gate or re-gate FAIL parks it.
+  - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section A
+- T-5931 [P1] {L:world-tooling} {after:T-5930} A parked row keeps its pack and progress
+  - Context: Fable review 12-09 item A8: parking erases progress, so a wrong park costs a rebuild and a download.
+  - Goal: A parked row keeps its pack and a built hash, so getting it back costs a re-gate, not a rebuild.
+  - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md item A8
+- T-5932 [P2] {L:world-tooling} A gate fault costs one small chunk, not a region
+  - Context: Fable review 12-09 section C: once builds end a gate chunk can be a whole region, and a no-result fault throws away the verdicts that exist.
+  - Goal: Gate chunks have a fixed size and a fault keeps every verdict already written.
+  - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section C
+- T-5934 [P2] {L:world-tooling} Shared pipeline files are written staged, then swapped (taking, 2026-12-09, agent t5934)
+  - Context: Fable review 12-09 section D1: drives caches, restore.py and other shared files are written in place, so a crash mid-write breaks every later run. state.pkl per country is T-5767.
+  - Goal: Every shared pipeline file is written to a side copy and swapped in whole.
+  - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section D
+- T-5933 [P2] {L:world-tooling} {after:T-5930} Joint solves run staged and are kept once they pass
+  - Context: Fable review 12-09 section B: the solve changes live packs in place and a failure discards a finished solve; res9 and joint files sit where a wipe reaches them; Russia is one 174-city unit (federal-district split drafted 12-08).
+  - Goal: A joint solve runs in a staged copy swapped in when its re-gate passes, a finished solve is kept for a rerun, and Russia solves by federal district.
+  - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -642,9 +662,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P3] {L:track-simplify} {after:v0.5} Redesign multi-platform terminal and parallel-track lines post-0.5
   - Context: Anita 12-04: dropped phantom-service-line parallel-tracks UI for v0.5; revisit unifying Terminal multi-platform turns (2/3/4+ platforms) and parallel-track alternating paths into one clean system post-0.5.
   - Goal: Unified post-0.5 design where a single line's departures cleanly alternate across multiple platforms or parallel tracks without phantom service line hacks.
-- T-5475 [P1] {L:track-simplify} Make edit previews dry runs of the edit (Stage 7) (taking, 2026-12-09, agent t5475)
-  - Context: Post-T-5414 refresh in notes/T-5475.md: caught cycle_on_track trial_check + clear_redo redo-stack hazard; zero deletes.mjs collisions; crosses.rs shrinks ~35-45L.
-  - Goal: Make edit previews sim dry runs, measure click-to-word latency, reuse dry-run output for draw-ahead, and delete redundant TS editGuess.ts guessers.
 - T-5486 [P1] {L:track-simplify} Isolate auto-laid crossovers into a separate post-search proposer
   - Context: Post-T-5414 refresh in notes/T-5486.md: caught Cycle::laid grep conflict, confirmed wasm/crossovers.rs 0 net lines, updated R30/D1 checklist.
   - Goal: Remove auto-crossover logic from validators and after-edit passes; invoke proposer only after plain cycle search fails; route_runs goes (T-5681 design, "Kept after the chain").
@@ -724,9 +741,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5917 [P1] {L:track-rework} {after:T-5863} Tests built on a scene keep the rule checks on
   - Context: scenes.rs switches the rule checks off for the rest of every test that builds a scene, since T-5490 (12-07), so about 100 track tests run their own edits unchecked. Steps and stop rule: notes/T-5863-plan.md section A. Neon, 60-90 min; after t5914 and t5475 land.
   - Goal: Every test edit on a scene is checked, as T-5490 meant, and each break is fixed, allowed on purpose, or filed
-- T-5918 [P1] {L:track-rework} The track rules check blocks a landing
-  - Context: checks/track-rules.mjs only prints a line at landing; it waited on T-5484, closed 12-09. Fix the rules page's row issues and broken links, then make the check refuse a landing. Tooling, but a net delete under the freeze. notes/T-5863-plan.md section B. Neon, 35-45 min.
-  - Goal: A landing that breaks a track rule row or link is refused with the row named
 - T-5919 [P2] {L:track-rework} {after:T-5916, T-5687 and T-5855} Recheck the six track reports closed 12-07 as moot
   - Context: Six player reports were closed on 12-07 as moot, expecting the track rework to fix them. Once T-5916, T-5687 and T-5855 land, recheck each in a game run (no code). notes/T-5863-plan.md section C. Sonnet, about 45 min.
   - Goal: Each of the six reports is confirmed fixed on master, or reopened with what still shows
@@ -737,7 +751,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5815 [P2] {L:track-simplify} One source for the held capacity row layout
   - Context: line_held's row layout is written out by hand in service.rs (three functions), LineInspector.tsx, capLoad.ts, capLoad.test.ts, checks/t2935-held-count.mjs and the Rust tests; T-5808 widened it and the check silently read the wrong field (review artifacts/trainworld/claude-reviews/t5808.md finding 2).
   - Goal: The row size and offsets come from one place, so widening the row can't leave a reader on the old layout.
-- T-5860 [P1] {L:track-simplify} {after:T-5914} Edit tools and readers find a station's home piece
+- T-5860 [P1] {L:track-simplify} Edit tools and readers find a station's home piece (taking, 2026-12-09, agent t5860)
   - Context: Landing 2 of notes/T-5481-design.md. Tool branches widen from anchor_of to home_of (onetrack, oneway, passing, platpic); place_slot, station_tracks, station_base_built, wants_loop and through_station read home_of; slots_moved stops renaming On keys; the four holds-slots guards test for Slot; train tracks match home tracks through stored links. Opus, about 80 minutes.
   - Goal: Every reader and edit tool works for a station stored on its home piece
 - T-5861 [P1] {L:track-simplify} {after:T-5860} Switch every station on track to its home piece
@@ -746,13 +760,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5862 [P1] {L:track-simplify} {after:T-5861} Delete slot stations and the station turning code
   - Context: Landing 4 of notes/T-5481-design.md, pure deletion. Slot, Turned, turn_old_axes, axis_relay_ops, axis_slots, axis_swap, shift_slot_stations, the by-slot and by-axis branches of the five edit tools, and the save writer's slot form. Check whether StationData::one can read its way from the platforms, else leave it to T-5656. Sonnet, about 60 minutes.
   - Goal: One way to save a platform, its track, and no code that turns or mirrors a station
-- T-5914 [P1] {L:track-simplify} End stations carried across split, join, re-lay and delete (taking, 2026-12-09, agent t5914)
-  - Context: Landing 1b of notes/T-5481-plan.md. T-5532's remap gains the End arm (split, join) and a Hand variant: a delete hands the station to the piece in line, with keys matched through the joint and Frozen told. anchor_follow_ops re-lays it. Nothing writes an End yet. Neon, about 95 minutes.
-  - Goal: A station stored on its home piece stays on the same tracks through a split, a join, a track count change and a delete of its piece
-- T-5915 [P1] {L:track-simplify} {after:T-5475} Drop the page's edit guesses the worker answers in time
+- T-5915 [P1] {L:track-simplify} Drop the page's edit guesses the worker answers in time
   - Context: Stage 2 of T-5475 (gate notes/T-5475-s2.md). First measure click-to-word on NYC for each guess kind in editGuess.ts (lineGuess, stationGuess, pieceGuess, linkGuess, groupGuess, busGuess); a kind answered within two frames goes.
   - Goal: The page shows an edit from the worker's answer, keeping only the guesses it needs for speed
-- T-5916 [P1] {L:track-simplify} {after:T-5486, T-5475 and T-5685} Edits that close no cycle lay crossovers before routing
+- T-5916 [P1] {L:track-simplify} {after:T-5486 and T-5685} Edits that close no cycle lay crossovers before routing
   - Context: Landing 2 of notes/T-5486-plan.md. route_runs writes a stop-to-stop path from the old hop router that lay_line then repairs; it goes, with the turnbacks-off pass of pick_best_runs. The plan settles write_cycle_runs on an empty path, Terminal scissors before a path exists, and removals that keep running. Opus plan, then Neon, about 110 min.
   - Goal: A line's stored path is only ever a cycle the one router found, and removing an end stop still leaves the line running where a turnback fits
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
@@ -839,7 +850,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Countries solved in turn leave a held neighbour off its own margins: after the GB re-solve, Ireland's bod moved 28% and mis 3% on their row sums (notes/T-928.md section 3). Each country rebuild in the queue solves with its neighbours held.
   - Goal: Border zones keep their commuters within 5% when a neighbour is solved again.
   - Other: notes/someday.md
-- T-5548 [P1] {L:borders} Fit trips at each distance to national travel surveys
+- T-5548 [P1] {L:borders} Fit trips at each distance to national travel surveys (taking, 2026-12-09, agent t5548j)
   - Context: Her 12-08: no cut at zone lines; fit all trips by distance, ignoring zones, to national travel surveys (Japan, England, France, Germany, Netherlands, US). Commute falloff is one dial; one-way flow second order.
   - Goal: Game trips per person in each distance band within about 20% of each surveyed country's travel survey, with no zone-line cut.
   - Other: notes/T-4053.md
