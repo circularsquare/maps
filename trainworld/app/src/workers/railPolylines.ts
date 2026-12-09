@@ -1,9 +1,13 @@
 // T-5473: the sim's drawn geometry (`TrackApi.rail_polylines`, `line_polylines`, `stop_stand_points`; the layouts in
 // notes/T-5473-s5a.md) read for the clock worker: every rail, a line's entries over single-lead crossovers, and the
 // rows the I5 invariant checks.
+import { HALF_GAP_M } from "../map/trackStrokes";
+import { mercK } from "../game/frame";
 
 /** Numbers per rail row, line entry row and stand row, and per point (`TrackApi.polyline_strides`). */
-export const RAIL_STRIDE = 11, LINE_STRIDE = 16, STAND_STRIDE = 16, PT_STRIDE = 3;
+export const RAIL_STRIDE = 11, LINE_STRIDE = 17, STAND_STRIDE = 16, PT_STRIDE = 3;
+/** A `line_polylines` row's flag: a forward spine row drawn for both runs on the middle of its double (sim `LINE_PAIR`). */
+export const LINE_PAIR = 128;
 /** A rail row's kind: a piece's track, or a single-lead link */
 export const RAIL_TRACK = 0, RAIL_LEAD = 1;
 
@@ -45,8 +49,9 @@ export function railsByPiece(buf: Float64Array): Map<number, PlaneRails> {
 
 /** One `line_polylines` row: its line, run (0 forward spine, 1 return spine) and entry, piece and track key, way along
  * it (0 a to b), the piece's window (m from a), flags (1 moved a, 2 moved b, 4 faded, 8 blueprint, 16 turn, 32
- * terminal, 64 alt), app_entry index (-1 on branches), stop-to-stop stretch, start/end node ids, branch (-1 on spines,
- * per-line id from 0 on branches), and its points in travel order. */
+ * terminal, 64 alt, 128 pair), app_entry index (-1 on branches), stop-to-stop stretch, start/end node ids, branch (-1 on
+ * spines, per-line id from 0 on branches), `drawnBy` (T-5878: a return row drawn by its line's pair row, that run-0
+ * entry, with no points of its own; else -1), and its points in travel order. */
 export interface LineEntryRow {
   line: number;
   run: number;
@@ -62,13 +67,14 @@ export interface LineEntryRow {
   nodeA: number;
   nodeB: number;
   branch: number;
+  drawnBy: number;
   pts: Float64Array;
 }
 
 export function lineEntryRows(buf: Float64Array): LineEntryRow[] {
   const out: LineEntryRow[] = [], p = packed(buf, LINE_STRIDE);
   for (let k = 0; k < p.n; k++) {
-    const r = p.row(k), first = buf[r + 14], count = buf[r + 15];
+    const r = p.row(k), first = buf[r + 15], count = buf[r + 16];
     out.push({
       line: buf[r],
       run: buf[r + 1],
@@ -84,6 +90,7 @@ export function lineEntryRows(buf: Float64Array): LineEntryRow[] {
       nodeA: buf[r + 11],
       nodeB: buf[r + 12],
       branch: buf[r + 13],
+      drawnBy: buf[r + 14],
       pts: buf.subarray(p.pt(first), p.pt(first + count)),
     });
   }
@@ -123,9 +130,22 @@ export interface I5Break { inv: "I5"; line: number; node: number | null; detail:
 
 /** I5 over `line_polylines` (`lines`) and `stop_stand_points` (`stands`): consecutive entries of one chain (same line,
  * run and branch) that end and start more than `I5_JOIN_M` apart, branches with neither end node on a spine of their
- * line, and stand points more than `I5_STAND_M` off every polyline of their line. */
+ * line, and stand points more than `I5_STAND_M` off every polyline of their line. A pair row and the return row it draws
+ * (T-5878, track-rules E19) lie on their double's middle, so each may be half the pitch further off; a return row it
+ * draws counts as its points reversed. */
 export function i5Breaks(lines: Float64Array, stands: Float64Array): I5Break[] {
   const rows = lineEntryRows(lines), out: I5Break[] = [], byLine = new Map<number, LineEntryRow[]>();
+  const pairs = new Map<string, LineEntryRow>();
+  for (const q of rows) if (q.flags & LINE_PAIR) pairs.set(`${q.line}:${q.entry}`, q);
+  // (in plane units at plane y: the sim's points are Mercator metres)
+  const slack = (q: LineEntryRow, y: number) => (q.flags & LINE_PAIR || q.drawnBy >= 0 ? HALF_GAP_M * mercK(y) : 0);
+  // a row's first and last point as drawn
+  const ends = (q: LineEntryRow): [number, number, number, number] | null => {
+    const d = q.drawnBy >= 0 ? pairs.get(`${q.line}:${q.drawnBy}`) : q;
+    if (!d || d.pts.length < 3) return null;
+    const n = d.pts.length - 3, e: [number, number, number, number] = [d.pts[0], d.pts[1], d.pts[n], d.pts[n + 1]];
+    return d === q ? e : [e[2], e[3], e[0], e[1]];
+  };
   const spineNodes = new Map<number, Set<number>>();
   const branches: { line: number; run: number; branch: number; firstA: number; lastB: number }[] = [];
   for (let k = 0; k < rows.length; k++) {
@@ -144,9 +164,10 @@ export function i5Breaks(lines: Float64Array, stands: Float64Array): I5Break[] {
     }
     const p = rows[k - 1];
     if (!p || p.line !== q.line || p.run !== q.run || p.branch !== q.branch || q.entry !== p.entry + 1) continue;
-    if (p.pts.length < 3 || q.pts.length < 3) continue;
-    const n = p.pts.length - 3, gap = Math.hypot(p.pts[n] - q.pts[0], p.pts[n + 1] - q.pts[1]);
-    if (gap > I5_JOIN_M) out.push({ inv: "I5", line: q.line, node: p.nodeB, detail: `run ${q.run} entries ${p.entry} -> ${q.entry} (pieces ${p.piece} -> ${q.piece}) drawn ${gap.toFixed(1)} m apart` }); // i18n-ignore: dev only
+    const pe = ends(p), qe = ends(q);
+    if (!pe || !qe) continue;
+    const gap = Math.hypot(pe[2] - qe[0], pe[3] - qe[1]);
+    if (gap > I5_JOIN_M + Math.max(slack(p, pe[3]), slack(q, pe[3]))) out.push({ inv: "I5", line: q.line, node: p.nodeB, detail: `run ${q.run} entries ${p.entry} -> ${q.entry} (pieces ${p.piece} -> ${q.piece}) drawn ${gap.toFixed(1)} m apart` }); // i18n-ignore: dev only
   }
   for (const b of branches) {
     const nodes = spineNodes.get(b.line);
@@ -155,7 +176,7 @@ export function i5Breaks(lines: Float64Array, stands: Float64Array): I5Break[] {
     }
   }
   for (const s of standRows(stands)) {
-    const d = Math.min(...(byLine.get(s.line) ?? []).map((r) => distTo(s.x, s.y, r.pts)));
+    const d = Math.min(...(byLine.get(s.line) ?? []).map((r) => distTo(s.x, s.y, r.pts) - slack(r, s.y)));
     if (!(d <= I5_STAND_M)) out.push({ inv: "I5", line: s.line, node: s.node, detail: `run ${s.run} stop ${s.stop} stands ${Number.isFinite(d) ? d.toFixed(1) : "?"} m off its line (piece ${s.piece})` }); // i18n-ignore: dev only
   }
   return out;

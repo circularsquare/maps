@@ -130,24 +130,44 @@ fn row_pts<'a>(row: &[f64], pts: &'a [[f64; 2]]) -> &'a [[f64; 2]] {
     &pts[first..first + count]
 }
 
+/// T-5878 (track-rules E19): how far a pair row, on its double's middle, lies from either of its rails, m.
+const PAIR_COVER_M: f64 = TRACK_PITCH_M / 2.0;
+
+/// A `line_polylines` row's points as drawn: a return row a pair row draws (`drawn_by`, column 14) is that run-0 row's
+/// points reversed.
+fn drawn_pts(row: &[f64], rows: &[&[f64]], pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    if row[14] < 0.0 {
+        return row_pts(row, pts).to_vec();
+    }
+    let by = rows.iter().find(|r| r[0] == row[0] && r[1] == 0.0 && r[13] == -1.0 && r[2] == row[14]).expect("the pair row a hidden row names");
+    row_pts(by, pts).iter().rev().copied().collect()
+}
+
+/// How much further off its rail, in plane units at plane `y`, I5 lets a row lie: a pair row and a row it draws lie on
+/// their double's middle.
+fn slack(net: &Network, row: &[f64], y: f64) -> f64 {
+    if row[8] as u32 & LINE_PAIR != 0 || row[14] >= 0.0 { PAIR_COVER_M * net.k_at(y) } else { 0.0 }
+}
+
 /// I5's join half over every line of `a`: the entries checked, and each pair of consecutive entries of one chain (same
-/// line, run and branch) whose polylines are more than `JOIN_M` apart, as text.
+/// line, run and branch) whose polylines are more than `JOIN_M` (plus a pair row's `slack`) apart, as text.
 pub(crate) fn join_gaps(a: &TrackApi) -> (usize, Vec<String>) {
     let lv = a.line_polylines();
     let (rows, pts) = unpack(&lv, LINE_STRIDE);
     let (mut joins, mut gaps) = (0, vec![]);
-    for r in &rows {
-        assert!(row_pts(r, &pts).len() >= 2, "entry {r:?}");
+    let drawn: Vec<Vec<[f64; 2]>> = rows.iter().map(|r| drawn_pts(r, &rows, &pts)).collect();
+    for (r, d) in rows.iter().zip(&drawn) {
+        assert!(d.len() >= 2, "entry {r:?}");
     }
-    for w in rows.windows(2) {
-        let (p, q) = (w[0], w[1]);
+    for k in 1..rows.len() {
+        let (p, q) = (rows[k - 1], rows[k]);
         if p[0] != q[0] || p[1] != q[1] || p[13] != q[13] {
             continue;
         }
         assert_eq!(q[2], p[2] + 1.0, "entries in order");
-        let (end, start) = (*row_pts(p, &pts).last().unwrap(), row_pts(q, &pts)[0]);
+        let (end, start) = (*drawn[k - 1].last().unwrap(), drawn[k][0]);
         let gap = (end[0] - start[0]).hypot(end[1] - start[1]);
-        if gap > JOIN_M {
+        if gap > JOIN_M + slack(&a.w.net, p, end[1]).max(slack(&a.w.net, q, end[1])) {
             gaps.push(format!("line {} run {} branch {} entry {} -> {} (pieces {} -> {}): {gap:.2} m apart", p[0], p[1], p[13], p[2], q[2], p[3], q[3]));
         }
         joins += 1;
@@ -210,10 +230,10 @@ pub(crate) fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
         let mine: Vec<&[f64]> = stands.iter().copied().filter(|s| s[0] == l as f64).collect();
         let want: usize = ls.runs.iter().take(ls.live_runs()).filter(|r| !r.segs.is_empty()).map(|r| r.stop_s.len()).sum();
         assert_eq!(mine.len(), want, "{label}: line {l}: a stand point per stop of each run");
-        let polys: Vec<&[[f64; 2]]> = rows.iter().filter(|r| r[0] == l as f64).map(|r| row_pts(r, &pts)).collect();
+        let polys: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && !row_pts(r, &pts).is_empty()).collect();
         for s in mine {
             let p = [s[12], s[13]];
-            let d = polys.iter().map(|q| dist_to(p, q)).fold(f64::INFINITY, f64::min);
+            let d = polys.iter().map(|r| dist_to(p, row_pts(r, &pts)) - slack(net, r, p[1])).fold(f64::INFINITY, f64::min);
             assert!(d <= STAND_M, "{label}: line {l} run {} stop {}: stands {d} m off its line", s[1], s[2]);
             let on_rail = all_rails.iter().map(|q| dist_to(p, q)).fold(f64::INFINITY, f64::min);
             assert!(on_rail <= JOIN_M, "{label}: line {l} run {} stop {}: stands {on_rail} m off any rail", s[1], s[2]);
@@ -222,7 +242,7 @@ pub(crate) fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
             if s[9] >= 0.0 {
                 let via = rows.iter().find(|r| r[0] == l as f64 && r[1] == s[8] && r[2] == s[9] && r[13] == -1.0).expect("stand's entry");
                 assert_eq!((via[3], via[4]), (s[10], s[11]), "{label}: stand on its entry's track");
-                assert!(dist_to(p, row_pts(via, &pts)) <= JOIN_M, "{label}: stand on its entry");
+                assert!(dist_to(p, &drawn_pts(via, &rows, &pts)) <= JOIN_M + slack(net, via, p[1]), "{label}: stand on its entry");
             }
         }
     }
@@ -339,7 +359,7 @@ fn run_on_end_stand_faces_the_way_the_run_leaves() {
     let lv = a.line_polylines_of(&[l]);
     let (rows, pts) = unpack(&lv, LINE_STRIDE);
     let first = rows.iter().find(|r| r[1] == 1.0 && r[2] == 0.0 && r[13] == -1.0).expect("run 1's first entry");
-    let p = row_pts(first, &pts);
+    let p = drawn_pts(first, &rows, &pts);
     let (dx, dy) = (p[1][0] - p[0][0], p[1][1] - p[0][1]);
     assert!(s[14] * dx + s[15] * dy > 0.0, "faces the way run 1 leaves: {s:?} {p:?}");
     check_i5(&a, "run-on end");
@@ -918,6 +938,51 @@ fn t5852_terminal_and_alt_branches_join_spines() {
     assert!(alt.iter().any(|r| r[1] == 0.0) && alt.iter().any(|r| r[1] == 1.0), "alt rows on both runs: {alt:?}");
     assert!(alt.iter().all(|r| r[2] == 0.0 && r[9] == -1.0 && r[13] >= 0.0), "each alt row is entry 0 of its own branch");
     check_i5(a, "t5852-double-line");
+}
+
+/// T-5878 (E19): on `double_line()`, the line's plain two-way double between stations is sent as pair rows on the middle
+/// of the two rails, each with one hidden return row naming it, and I5 holds with the pair allowance.
+#[test]
+fn t5878_two_way_double_pairs_its_plain_rows() {
+    use crate::track::wasm::test_util::scenes::double_line;
+    let s = double_line();
+    let a = &s.a;
+    let net = &a.w.net;
+    let lv = a.line_polylines_of(&[s.line]);
+    let (rows, pts) = unpack(&lv, LINE_STRIDE);
+    let rv = a.rail_polylines();
+    let (rails, rpts) = unpack(&rv, RAIL_STRIDE);
+    let pairs: Vec<&[f64]> = rows.iter().copied().filter(|r| r[8] as u32 & LINE_PAIR != 0).collect();
+    assert!(!pairs.is_empty(), "pair rows on the plain double");
+    for p in &pairs {
+        assert!(p[1] == 0.0 && p[13] == -1.0 && p[14] == -1.0, "a pair row is a forward spine row: {p:?}");
+        let hidden: Vec<&[f64]> = rows.iter().copied().filter(|r| r[14] == p[2]).collect();
+        assert_eq!(hidden.len(), 1, "one hidden row per pair row {p:?}: {hidden:?}");
+        let h = hidden[0];
+        assert!(h[1] == 1.0 && h[16] == 0.0 && h[3] == p[3] && h[4] != p[4] && h[5] != p[5] && (h[6] - p[6]).abs() < 1e-3 && (h[7] - p[7]).abs() < 1e-3, "hidden row {h:?} for {p:?}");
+        let piece_rails: Vec<&[[f64; 2]]> = rails.iter().filter(|r| r[5] == RAIL_TRACK && r[0] == p[3]).map(|r| row_pts(r, &rpts)).collect();
+        assert_eq!(piece_rails.len(), 2, "a double's two rails");
+        for q in row_pts(p, &pts) {
+            for rail in &piece_rails {
+                let d = dist_to(*q, rail) / net.k_at(q[1]);
+                assert!((d - PAIR_COVER_M).abs() < 0.01, "pair point {q:?} lies {d} m from a rail of piece {}", p[3]);
+            }
+        }
+    }
+    check_i5(a, "t5878-double-line");
+}
+
+/// T-5878 (E19): a double whose tracks run ways of their own is drawn track by track, so no row pairs.
+#[test]
+fn t5878_double_with_own_ways_pairs_nothing() {
+    let (a, l) = drawn_crossover();
+    let net = &a.w.net;
+    let lv = a.line_polylines_of(&[l]);
+    let (rows, _) = unpack(&lv, LINE_STRIDE);
+    let doubles: Vec<&[f64]> = rows.iter().copied().filter(|r| r[13] == -1.0 && net.edge_tracks[r[3] as usize] == 2).collect();
+    assert!(!doubles.is_empty() && doubles.iter().all(|r| net.drawn_by_track(r[3] as u32)), "premise: every double the line runs is drawn track by track");
+    assert!(rows.iter().all(|r| r[8] as u32 & LINE_PAIR == 0 && r[14] == -1.0), "no pair or hidden rows");
+    check_i5(&a, "t5878-own-ways");
 }
 
 /// T-5852: a node-station terminus with continuing track past it emits a terminal platform branch reaching `half` m

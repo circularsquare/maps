@@ -375,6 +375,12 @@ fn t5531_real_saves_hold_invariants() {
         let again = load_breaks(&b);
         let running = a.rail_lines().filter(|&l| !a.w.net.line_broken[l as usize]).count();
         eprintln!("T5531 {name}: {} breaks on load, {} after a round trip; {running} running, mended {}, stopped {:?}; save {} bytes, same={same}, diff_at={diff_at:?}, copies={copies}, cache_drift={cache_drift:?}", breaks.len(), again.len(), a.mend.mended.len(), a.mend.stopped, s1.len());
+        // T-5878: how much of the one-stroke double a line runs is sent as pair rows (the rest stays on its rails)
+        let lv = a.line_polylines();
+        let (n, stride) = (lv[0] as usize, super::polylines::LINE_STRIDE);
+        let one_stroke: Vec<&[f64]> = lv[1..1 + n * stride].chunks(stride).filter(|r| r[1] == 0.0 && r[13] == -1.0 && a.w.net.edge_tracks[r[3] as usize] == 2 && !a.w.net.drawn_by_track(r[3] as u32)).collect();
+        let paired = one_stroke.iter().filter(|r| r[8] as u32 & super::polylines::LINE_PAIR != 0).count();
+        eprintln!("T5531 {name}: pairs {paired} of {} run-0 spine rows on one-stroke doubles", one_stroke.len());
         for x in breaks.iter().take(40) {
             eprintln!("  {x}");
         }

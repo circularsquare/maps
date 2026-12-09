@@ -342,6 +342,10 @@ void main() {
         : bpTrack ? u_bp.x * tw * tk + extra + (u_casing > 0.0 ? 2.0 * u_bp.y : 0.0)
         : bpLine ? u_bp.x * tw * tk * bandW + extra + cas
         : u_width.x * wmul * bandWidth(lineK, bandOut) * muteW + extra + cas) + grow;
+      // T-5878 (Anita 12-09): a Traffic view line on both tracks of a double, alone on them, spans the two tracks, so the
+      // thinnest lines' stroke down the double's middle (the sim's pair row) still reaches the rows on each track it meets;
+      // a muted line keeps its share of that (T-2058's thinning), and blueprint keeps its own width
+      if (trafficLine && !shared && !bpLine) w = max(w, lfw * G * muteW + extra + cas);
     }
     // T-2126: a band of shared track a pixel narrower in colour than its slot, the casing showing between
     // (none for a line easing out of the ribbon to its full width)
