@@ -187,8 +187,19 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   --market`; the browser check needs them; only the rows within reach of the new packs are
   worked out again, T-929, and only the joint and everyday files with pairs from the new packs
   read, T-1976), a snapshot of every registered pack taken first, and
-  gated with `--browser --since` on the runner's own Vite, started after the registration (it
-  reads the registry once): every row's figures first, then the rows split in plan order over
+  gated with `--browser --since --sample <batch>` on the runner's own Vite, started after the registration (it
+  reads the registry once): every row's figures first, then the **browser check on a sample** (T-5884,
+  `pack_gate.browser_sample`, from the pack headers): about a tenth of the gate's rows (`BROWSER_SAMPLE`), at least 1
+  and at most 1 + a tenth, besides every row whose browser check failed in an earlier run's results, which is always
+  checked (Anita 12-08); the special rows first in this order (the most people, T-2040; a row of a country with no
+  other registered zone; a row with 1% or more of its people off its first land part, the pack's `parts`), then rows in an order seeded by the batch id, so a rerun of a
+  batch picks the same; the cap counts the other rows only. A sampled row whose figures fail (it parks on them) gives its
+  place to the next row that reads. The gate log names the picks and why; every other row's browser check SKIPs "not sampled".
+  Of about 690 browser results to 12-08 three failed: Sainshand twice (no school trips on its made-up line, relaxed)
+  and a dead Vite. The figure checks keep the one test of the row's own that it caught pack-wide,
+  `every_purpose_trips` (social and every purpose the pack has sites of have outings in the rates test, no browser);
+  Sainshand's school_rate 0.21 passes it, as a purpose missing from the line alone only a solve on the line shows.
+  The sampled rows split in plan order over
   three browser sessions at once (T-928, T-965; `city-browser.mjs` with `ROWS`, 8 zones a page
   load, a 180 s solve wait, a zone whose wait timed out or whose page crashed tried once more in a
   fresh page). A zone over 20M people gets a session of its own (`pack_gate.BIG_ZONE_PEOPLE`): the
@@ -198,7 +209,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   its stuck zone is tried once alone (failed if it sticks alone too) and its later zones go on in a
   fresh session. **In chunks** (T-1978): while the region builds, its built rows are gated whenever
   `GATE_CHUNK` (10, `TW_GATE_CHUNK`; 0 gates once after the builds) wait, each chunk with its own
-  snapshot, register and Vite (logs `region<k>.<n>.*`, the first `region<k>.*`), one chunk at a
+  snapshot, register and Vite on the run's one app copy (logs `region<k>.<n>.*`, the first `region<k>.*`), one chunk at a
   time; the rest once the builds end. A pack that ships stays registered and its row is `gated` from that moment
   (T-5883), with its verdict's time (`run.gated`) and the sha256 of its `.json` and `.bin` (`run.gate_sha`, as merge_cells
   stamps them): whatever ends the run after (a stop, ctrl-c, a run fault, a join fault), it is not gated again unless
@@ -210,16 +221,22 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   T-1743, T-1986; reading all 2,000 market packs takes about 30 s), or the next `market_pack`
   refuses them. That heal runs after the registry lock is let go, so `market_zones.py` itself also adds every
   zone naming a place no registered zone holds to the zones it rewrites, under the lock (T-2776, a scan of
-  about 9 s): a register racing another region's unregister no longer parks. The browser check serves a copy of app/ made after the
-  registration (T-2298; `world_run.freeze_app`, a temp folder copying `app/` and `sim/save-levels/`, with `node_modules` and every other top-level folder
-  (`simbin.beside`, T-5711; the sim copy links the same way) as junctions, removed when the gate's Vite stops; an import that Vite cannot resolve stops the gate at once as a run
-  fault, the rows staying built), so a WASM or UI landing in the tree mid-gate changes nothing under it; the next chunk's copy takes
-  the new app, once no landing is merging and no WASM rebuild after a sim/ landing is under way (T-4571, T-4881). Nothing
-  needs holding still for it.
-  **When the browser check breaks** (T-2399): after the first 3 rows (of more than 3) have failed the same way with none
+  about 9 s): a register racing another region's unregister no longer parks. **One app a run** (T-2298, T-5885): the browser
+  check serves a copy of app/ made once, at the run's start (`world_run.freeze_app`, `simbin.freeze_app`, after `freeze_sim`; it waits then, and only
+  then, while a landing merges or a WASM rebuild after a sim/ landing is under way, T-4571, T-4881), a temp folder copying
+  `app/` (65 MB, no `node_modules` or `dist`) and `sim/save-levels/`, with `node_modules` and every other top-level folder
+  (`simbin.beside`, T-5711; the sim copy links the same way) as junctions, so `data/packs` is the live one; removed when the
+  run ends. Before each chunk's Vite starts, `start_vite` copies the zones' game json (`freeze.GAME`: the registry the chunk
+  just registered into, the market rows, zone names and aliases) into the copy, under the `registry` lock a register or
+  unregister writes them under (other json stays frozen with the app code that reads it), since the app imports
+  registry.json and a Vite reads it once. So no landing mid-run changes the page and no gate waits for one; a landing
+  reaches the next run. An import that Vite cannot resolve stops the gate at once as a run fault, the rows staying built.
+  Not a `vite build`: a build bundles registry.json (`cities.ts`, `saveFile.ts` import it) and copies only the registry's packs
+  into `dist/packs`, so it could not see a chunk's new packs (notes/T-5884.md).
+  **When the browser check breaks** (T-2399): after the first 3 sampled rows (of more than 3) have failed the same way with none
   passing (`pack_gate.BROWSER_SAME_FAIL`; the same way is the failed checks and the error's first line, ids and numbers
-  taken out), the rest of the chunk is not run; and a chunk of 3 or more rows all failing one way is a run fault, not
-  parks: the rows stay `built`. Rows all failing one way, 1 or 2 of them too, have the same check run on `mcu`, already
+  taken out), the rest of the chunk's sample is not run; and 3 or more sampled rows all failing one way is a run fault, not
+  parks: the rows stay `built`. Sampled rows all failing one way, 1 or 2 of them too, have the same check run on `mcu`, already
   shipped (`pack_gate.CONTROL_ZONE`, `GATE_CONTROL_ZONE`; T-5708): if it fails too, the gate ends with no verdict, a
   run fault; if it passes, 1 or 2 rows park. `checks/smoke.mjs` runs the same check on one small zone (`mcu`, Macau;
   `SMOKE_ZONE`, `SMOKE_NO_ZONE`; `pack_gate.py <id> --browser-only` by hand, BASE the Vite), so run smoke after an app change
@@ -239,7 +256,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   to res-9, `intercity.py --solve <members> --fixed <neighbours> --name <unit>` on every core of
   `--jobs`, with four times the step limit for a unit of over 100 packs, merged again) and gated
   again on what the solve writes only (`pack_gate.py --joint`, T-930): `read_pack` (its gravity check
-  included), `joint_borders`, `mean_commute_km`, the rates (`school_rate`, `university_rate`, `everyday_purposes`: a solve rewrites
+  included), `joint_borders`, `mean_commute_km`, the rates (`school_rate`, `university_rate`, `everyday_purposes`, `every_purpose_trips`: a solve rewrites
   the `everyday_kept_*` arrays they read), every other pack against the snapshot taken before the
   solve, and each member against it too, only its gravity allowed to change (`own_pack_unchanged`). The
   checks of a pack's own build (water, stations, people, jobs, routes, schools, hospitals, OSM signals)

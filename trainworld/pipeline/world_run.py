@@ -142,8 +142,8 @@ class RunFault(Exception):
 
 def browser_fault(results):
     """T-2399: the message when 3 or more gated rows' browser checks all failed the same way (results: {id: the
-    gate's result}), which says the app or the check is broken, not the rows; None otherwise."""
-    sigs = {i: (r.get("browser") or {}).get("sig") for i, r in results.items()}
+    gate's result; a row not sampled has no `pass`, T-5884), which says the app or the check is broken, not the rows."""
+    sigs = {i: b.get("sig") for i, r in results.items() if "pass" in (b := r.get("browser") or {})}
     if len(sigs) >= 3 and all(sigs.values()) and len(set(sigs.values())) == 1:
         return f"the browser check failed the same way on all {len(sigs)} rows ({next(iter(sigs.values()))}), so the app or the check is at fault"
     return None
@@ -454,7 +454,7 @@ class Run(Rebuild):
         self.streak = (None, 0)  # T-775: the last park's reason, as compared, and how many in a row
         self.stopping = False
         self.vite = None
-        self.frozen = None  # the gate's copy of app/ (freeze_app, T-2298)
+        self.frozen = None  # the run's copy of app/ every gate serves (freeze_app, T-2298, T-5885)
         self.frozen_sim = None  # the run's copy of sim/ (freeze_sim, T-5050)
         self.code = None  # simbin.code_on at the run's start (may_start), in each park's stamp: a fix landing mid-run was not tried
         self.everyday = None  # the gate's rates test, built once a run (build_everyday)
@@ -915,6 +915,8 @@ class Run(Rebuild):
         gated = []
         try:
             self.freeze_sim()
+            if self.browser and rows and not self.o.get("build_only"):
+                self.freeze_app()
             self.everyday = None if self.o.get("build_only") else self.build_everyday()
             self.country_inputs(rows)
             gated = ready + self.run_regions(regs)
@@ -943,6 +945,8 @@ class Run(Rebuild):
             print(f"\nRUN FAULT, the run stops (no row parked for it): {x}", flush=True)
         finally:
             self.drop_frozen_sim()
+            self.stop_vite()  # one still serving the app copy would keep it from going
+            self.drop_frozen()
         self.write_report(t0, stopped=self.stop_asked())
 
     def join_only(self):
@@ -1510,9 +1514,7 @@ class Run(Rebuild):
         env = {"TW_EVERYDAY_EXE": str(self.everyday)} if self.everyday else {}
         # a region gate of 100+ rows can sit quiet longer than the default while others share the machine (T-1308)
         env["TW_QUIET_S"] = str(max(int(os.environ.get("TW_QUIET_S", QUIET_S)), 30 * len(ids)))
-        if self.browser:
-            env.update(BASE=self.start_vite(L), WORKERS="1")
-        args = ids + ["--since", str(snap), "--out", str(gd)] + (["--browser"] if self.browser else [])
+        args = ids + ["--since", str(snap), "--out", str(gd)] + (["--browser", "--sample", self.batch] if self.browser else [])
         rows = {r["id"]: r for r in self.rows()}
         for i in ids:
             log = self.logs / f"{i}.build.log"
@@ -1521,7 +1523,8 @@ class Run(Rebuild):
                 log = self.logs.parent / made / f"{i}.build.log"
             args += ["--log", f"{i}={log}"]
             (gd / f"{i}.json").unlink(missing_ok=True)
-        try:
+        try:  # a Vite that fails to start, or anything after it, is stopped here
+            env.update({"BASE": self.start_vite(L), "WORKERS": "1"} if self.browser else {})
             ok, _, tail = self.step("pack_gate", args, f"{L}.gate.log", env=env, abort=self.vite_error if self.browser else None)
             broken = self.vite_error() if self.browser else None
         finally:
@@ -1582,7 +1585,13 @@ class Run(Rebuild):
         log = open(f"{L}.vite.log", "a", encoding="utf-8")
         flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
         self.vite_log = (log.name, os.path.getsize(log.name))  # appended to: an earlier gate's errors don't count
-        env = dict(os.environ, TW_APP_DIR=str(self.freeze_app(L)))
+        # T-5885: the run's app copy with the zones' json as the registry lock's writers left it (freeze.GAME: the app
+        # imports registry.json, which a Vite reads once); other json stays frozen with the code reading it
+        app, game = self.freeze_app(), run_commit()
+        with self.held("registry", f"the game json for {Path(L).name}"):
+            for src in (p for p in (self.root / game.GAME_DIR / g for g in game.freeze.GAME) if p.exists()):
+                shutil.copyfile(src, app.parent / game.GAME_DIR / src.name)
+        env = dict(os.environ, TW_APP_DIR=str(app))
         self.vite = subprocess.Popen(["node", str(REAL / "checks/dev-nowatch.mjs"), str(self.port)], cwd=str(MAPS),
                                      stdout=log, stderr=subprocess.STDOUT, creationflags=flags, env=env)
         base = f"http://localhost:{self.port}"
@@ -1601,24 +1610,16 @@ class Run(Rebuild):
                 time.sleep(1)
         raise RunFault(f"Vite on {self.port} did not answer in 2 minutes")
 
-    def freeze_app(self, L):
-        """T-2298: serve a copy of app/ made after registration so mid-gate WASM/UI landings cannot change the page
-        (waits on landing.lock and WASM rebuilds: T-4571, T-4881). Every other folder is linked beside it (simbin.beside);
-        sim/save-levels is copied alongside app/ so saveLevel() stays frozen with its WASM (T-5534)."""
-        import tempfile
-        shared().wait_app(REAL)
-        self.drop_frozen()
-        src = self.root / "app"
-        top = Path(tempfile.mkdtemp(prefix="tw-frozen-"))
-        shutil.copytree(src, top / "app", ignore=shutil.ignore_patterns("node_modules", "dist"))
-        shutil.copytree(self.root / "sim" / "save-levels", top / "sim" / "save-levels")
-        try:
-            simbin_mod().link_into(self.root, top, ["app/node_modules", *simbin_mod().beside(self.root, "app", "sim")])
-        except OSError as x:
-            raise RunFault(f"the gate's app copy: {x}")
-        self.frozen = top
-        print(f"    the gate's app/ is frozen at {top / 'app'}", flush=True)
-        return top / "app"
+    def freeze_app(self):
+        """T-2298, T-5885: the app/ copy every gate serves (simbin.freeze_app), made once at the run's start: no landing changes it."""
+        if self.frozen is None:
+            shared().wait_app(REAL)
+            try:
+                self.frozen = simbin_mod().freeze_app(self.root)
+            except OSError as x:
+                raise RunFault(f"the gate's app copy: {x}")
+            print(f"    the gate's app/ is frozen at {self.frozen / 'app'}", flush=True)
+        return self.frozen / "app"
 
     def drop_frozen(self):
         top, self.frozen = self.frozen, None
@@ -1639,7 +1640,6 @@ class Run(Rebuild):
                 self.vite.terminate()
             self.vite.wait(timeout=30)
         self.vite = None
-        self.drop_frozen()
 
     # ---------------------------------------------------------------- joint gravity and the market
 

@@ -1,7 +1,7 @@
 """The pack gate (T-538, stage 6 of notes/T-535.md): run on a finished pack, it decides ship or park
 by numeric thresholds, so a city is built with no agent judgement.
 
-    python checks/pack_gate.py <id> [<id> ...] [--all] [--browser] [--no-rust] [--log <id>=<build log>]
+    python checks/pack_gate.py <id> [<id> ...] [--all] [--browser] [--sample <seed>] [--no-rust] [--log <id>=<build log>]
                                [--since <snapshot.json>] [--out <dir>] [--work <dir of joint reports>]
     python checks/pack_gate.py <id> ... --joint --since <snapshot.json>   the re-gate after a joint solve:
                                only the checks of what the solve writes, each pack held to the snapshot (T-930)
@@ -17,7 +17,8 @@ pack ships when nothing FAILs and parks otherwise. One summary line a pack, and 
 in <out>/<id>.json (default ../artifacts/trainworld/pack_gate/), which the runner (T-540) reads. It exits 1
 when a pack asked for parks or is not in the registry (T-5736).
 `--browser` runs checks/city-browser.mjs on a row made here (BASE: the Vite to use, default
-http://localhost:6125); with several ids, the packs' rows split over BROWSER_SESSIONS (3) browser
+http://localhost:6125) for a sample of the ids (browser_sample: about a tenth, special rows first, the rest picked
+by `--sample`'s seed, the world run's batch; the others SKIP "not sampled", T-5884); the packs' rows split over BROWSER_SESSIONS (3) browser
 sessions at once (T-928, T-965), after all the figures; a zone over 20M people alone, a stuck session
 stopped after BROWSER_STALL_S (T-2040). Thresholds are THRESHOLDS below; how they were set, notes/T-538.md.
 """
@@ -480,6 +481,7 @@ def figures(city, reg, logs):
     if "school_enrollment" in a:
         out["top_school_cell_pupils"] = float(a["school_enrollment"].max())
     out["university_enrollment"] = float(a["university_enrollment"].astype(np.float64).sum()) if "university_enrollment" in a else 0.0
+    out["sites"] = purpose_sites(a)
     if "drive_near" in a:
         q = a["drive_near"].astype(np.float64)
         q = q[q < 255]
@@ -601,11 +603,31 @@ def joint_borders(city, header, work=None):
             "detail": "; ".join(dict.fromkeys(bad))[:300] or "+".join(group) + ": " + ", ".join(sorted(known))}
 
 
+def purpose_sites(a):
+    """{purpose: the pack's sites of it} for the purposes REACH_ARRAYS names."""
+    return {p: float(a[k].astype(np.float64).sum()) if k in a else 0.0 for p, k in REACH_ARRAYS.items()}
+
+
+RATE_OF = {"shopping": "errands"}  # the rates line's name of a REACH_ARRAYS purpose where it differs
+
+
+def every_purpose_trips(f, r):
+    """T-5884: social and every purpose the pack has sites of (`f["sites"]`, purpose_sites) have outings in the rates
+    test: the browser check's every-purpose test, pack-wide and with no browser. It cannot see a purpose missing
+    only from the test line (Sainshand: school 0 on its line, school_rate 0.21)."""
+    if f.get("sites") is None:
+        return skip("every_purpose_trips", "no site figures")
+    want = ["social"] + [p for p, s in f["sites"].items() if s > 0]
+    none = [p for p in want if not r.get(RATE_OF.get(p, p), 0) > 0]
+    return {"name": "every_purpose_trips", "status": "FAIL" if none else "PASS", "value": len(want) - len(none),
+            "detail": f"no outings of {', '.join(none)}, which the pack has sites of" if none else ", ".join(want)}
+
+
 def rate_checks(city, f, rates, why="Rust check not run"):
-    """The three rates checks of the rates test's line for `city`; `rates` None skips them with `why`."""
+    """The rates checks of the rates test's line for `city`; `rates` None skips them with `why`."""
     c = []
     if rates is None:
-        for n in ("school_rate", "university_rate", "everyday_purposes"):
+        for n in ("school_rate", "university_rate", "everyday_purposes", "every_purpose_trips"):
             c.append(skip(n, why))
     elif city not in rates:
         c.append({"name": "everyday_rates", "status": "FAIL", "value": None, "detail": "every_pack_everyday gave no line"})
@@ -620,6 +642,7 @@ def rate_checks(city, f, rates, why="Rust check not run"):
         else:
             c.append(judge("university_rate", r["university"]))
         c.append(judge("everyday_purposes", r["purposes"]))
+        c.append(every_purpose_trips(f, r))
     return c
 
 
@@ -643,6 +666,8 @@ def checks_of(city, f, rates, browser, changed, joint=None):
     c.extend(rate_checks(city, f, rates))
     if browser is None:
         c.append(skip("browser", "not asked (--browser)"))
+    elif not browser:  # a sampled row has its row's figures, so one missing its result FAILs below
+        c.append(skip("browser", "not sampled"))
     else:
         bad = [k["name"] for k in browser.get("checks", []) if not k["ok"]]
         ok = browser.get("pass", False)
@@ -723,17 +748,13 @@ def joint_figures(city, reg, rated=False):
     out = {"read_pack": fig_read_pack(city), "kind": reg.get("kind", "city")}
     with open(os.path.join(PACKS, f"{city}.json"), encoding="utf-8") as fh:
         header = json.load(fh)
-    if rated:
-        out["university_enrollment"] = university_sites(city)
+    if rated:  # what tells a pack with no sites of a purpose from a rate of 0 (rate_checks)
+        a = load(city)[1]
+        out["university_enrollment"] = float(a["university_enrollment"].astype(np.float64).sum()) if "university_enrollment" in a else 0.0
+        out["sites"] = purpose_sites(a)
     out["mean_commute_km"] = header["gravity"].get("mean_trip_km")
     out["gate_relax"] = (plan_row(city, header) or {}).get("gate_relax") or {}
     return out, header
-
-
-def university_sites(city):
-    """The pack's university enrollment, which tells a pack with no sites from a rate of 0 (rate_checks)."""
-    a = load(city)[1]
-    return float(a["university_enrollment"].astype(np.float64).sum()) if "university_enrollment" in a else 0.0
 
 
 def joint_checks_of(city, f, own, changed, joint, rates, before=None):
@@ -1131,6 +1152,66 @@ def browser_run(rows, out_dir, stall_s=None, script=None):
     return out
 
 
+# T-5884: the browser check opens about this share of a gate's rows, at least 1 and at most 1 + this share, its
+# special rows first (browser_sample); of about 690 rows checked to 12-08 3 failed, one of them a row's own fault
+BROWSER_SAMPLE = float(os.environ.get("BROWSER_SAMPLE", 0.1))
+PARTS_OFF_SHARE = 0.01  # a row with this share of its people off its first land part (the pack's `parts`)
+HISTORY = os.path.join(os.path.dirname(OUT), "world_run", "*", "gate")  # every run's gate results
+
+
+def browser_before(city):
+    """Whether a gate's browser check of the row failed before, in any run's results (HISTORY)."""
+    for p in glob.glob(os.path.join(HISTORY, f"{city}.json")):
+        with contextlib.suppress(OSError, ValueError), open(p, encoding="utf-8") as fh:
+            if (json.load(fh).get("browser") or {}).get("pass") is False:
+                return True
+    return False
+
+
+def browser_sample(ids, reg, seed):
+    """{id: why it is sampled} of the rows `ids`, from their pack headers: every row whose browser check failed before,
+    then the special rows in this order (each list once, the most people first in it), then rows in an order seeded by
+    `seed` and the id, so a rerun of a batch picks the same; besides the failed ones, about BROWSER_SAMPLE of the rows,
+    at least 1, at most 1 + BROWSER_SAMPLE of them. A header that does not read gives no special row."""
+    head = {}
+    for i in ids:
+        with contextlib.suppress(OSError, ValueError), open(os.path.join(PACKS, f"{i}.json"), encoding="utf-8") as fh:
+            head[i] = json.load(fh)
+    ids = sorted(ids, key=lambda i: (-float((head.get(i, {}).get("totals") or {}).get("pop") or 0), i))
+    # rows whose check failed before are always checked, outside the cap (Anita 12-08: 3 of about 690)
+    failed = {i: "its browser check failed before" for i in ids if browser_before(i)}
+    rest = len(ids) - len(failed)
+    most = int(1 + BROWSER_SAMPLE * rest)
+    want = min(most, max(1, round(BROWSER_SAMPLE * rest)))
+    country = {i: reg[i].get("country") or head.get(i, {}).get("country") for i in ids}
+    had = {c.get("country") for i, c in reg.items() if i not in country}
+    new, seen = [], set()
+    for i in ids:
+        if country[i] and country[i] not in had | seen:
+            new.append(i)
+            seen.add(country[i])
+
+    def off_first(i):
+        people = (head.get(i, {}).get("parts") or {}).get("people") or [0]
+        return sum(people[1:]) / max(sum(people), 1.0)
+    special = [([i for i in ids if i not in failed][:1], "the most people"),
+               (new, "a country new to the registry"),
+               ((i for i in ids if off_first(i) >= PARTS_OFF_SHARE), "land parts the network cannot cross")]
+    out = {}
+    for rows, why in special:
+        for i in rows:
+            if len(out) >= most:
+                break
+            if i not in failed:
+                out.setdefault(i, why)
+    for i in sorted(ids, key=lambda i: hashlib.sha1(f"{seed} {i}".encode()).hexdigest()):
+        if len(out) >= want:
+            break
+        if i not in failed:
+            out.setdefault(i, "random")
+    return {**failed, **out}
+
+
 # Rows all failing one way may be the rows or the app (Spain's 2 rows, under BROWSER_SAME_FAIL, parked for an app copy
 # missing a file), so a shipped zone checked the same way tells them apart; smoke.mjs uses the same zone
 CONTROL_ZONE = os.environ.get("GATE_CONTROL_ZONE", "mcu")
@@ -1336,19 +1417,28 @@ def run(city, reg, logs, rates, opts):
 
 
 def run_many(ids, reg, logs, rates, opts):
-    """T-928, --browser: every pack's figures and test row, then the browser check for them all (browser_run), then
-    each verdict. Yields (id, result). A check at fault (control_fault) ends the gate with no verdict: the rows are
-    not to blame."""
-    ready, rows, extra = {}, [], {}
-    for city in ids:
+    """T-928, --browser: every pack's figures, then the browser check for a sample of them (browser_sample, T-5884;
+    browser_run), then each verdict. Yields (id, result). A check at fault (control_fault) ends the gate with no
+    verdict: the rows are not to blame."""
+    sample = browser_sample(ids, reg, opts.get("sample") or "")
+    print(f"browser: {len(sample)} of {len(ids)} rows sampled: " + ", ".join(f"{c} ({why})" for c, why in sample.items()), flush=True)
+    ready, rows, extra, lost = {}, [], {}, []
+    # the sampled rows first: one whose figures fail (it parks on them) gives its place to the next row that reads
+    for city in [*sample, *(i for i in ids if i not in sample)]:
         got = prepare(city, reg[city], logs)
         if isinstance(got, dict):
             ready[city] = got
+            if sample.pop(city, None):
+                lost.append(city)
             continue
         f, header, a = got
-        with timed(city, "browser_row"):
-            row, extra[city] = browser_row(city, header, a, f, reg[city], opts["out"])
-        if row:
+        if lost and city not in sample:
+            sample[city] = f"in place of {lost.pop(0)}, whose figures failed"
+            print(f"browser: {city} sampled, {sample[city]}", flush=True)
+        if city in sample:
+            with timed(city, "browser_row"):
+                row, extra[city] = browser_row(city, header, a, f, reg[city], opts["out"])
+            extra[city]["sampled"] = sample[city]
             rows.append(row)
         f.pop("mask", None)  # the mask and arrays only make the row; a region's worth would stay in memory
         ready[city] = (f, header)
@@ -1366,7 +1456,7 @@ def run_many(ids, reg, logs, rates, opts):
         if isinstance(got, dict):
             yield city, got
             continue
-        br = dict(extra[city], **seen[city]) if city in seen else extra[city]
+        br = dict(extra.get(city, {}), **seen.get(city, {}))  # {}: not sampled
         yield city, verdict_of(city, reg[city], got[0], got[1], rates, br, opts)
 
 
@@ -1443,7 +1533,7 @@ def main(argv):
     if argv and argv[0] == "stations":
         return write_stations(argv[1], opt("--extracts").split(","))
     reg = registry()
-    valued = {i for i, x in enumerate(argv) if i and argv[i - 1] in ("--log", "--since", "--out", "--work", "--rates-before")}
+    valued = {i for i, x in enumerate(argv) if i and argv[i - 1] in ("--log", "--since", "--out", "--work", "--rates-before", "--sample")}
     ids = list(reg) if "--all" in argv else [x for i, x in enumerate(argv) if not x.startswith("--") and i not in valued]
     if not ids:
         raise SystemExit(__doc__)
@@ -1457,7 +1547,7 @@ def main(argv):
     rates = None if "--no-rust" in argv else joint_rates(ids) if joint else everyday_rates(ids)
     for i in ids:  # one Rust run for every pack
         SECONDS.setdefault(i, {})["everyday_rates"] = (time.perf_counter() - t) / len(ids)
-    opts = {"browser": "--browser" in argv, "since": opt("--since"), "out": out, "work": opt("--work"), "joint": joint,
+    opts = {"browser": "--browser" in argv, "since": opt("--since"), "out": out, "work": opt("--work"), "joint": joint, "sample": opt("--sample"),
             "before": read_json(opt("--rates-before")) if opt("--rates-before") and os.path.exists(opt("--rates-before")) else {}}
     lines = []
     short = [i for i in ids if i not in reg]

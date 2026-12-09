@@ -79,13 +79,30 @@ class FreezeAppTests(unittest.TestCase):
             root = Path(tmp)
             levels = make_tree(root)
             run = world_run.Run({"jobs": 1, "root": str(root)})
-            fake_shared = mock.Mock()
+            fake_shared = mock.MagicMock()  # its held() is a context manager
             with mock.patch.object(world_run, "shared", return_value=fake_shared):
-                frozen_app = run.freeze_app("test")
+                game = root / "app" / "src" / "game"
+                game.mkdir(parents=True)
+                frozen_app = run.freeze_app()
+                (game / "registry.json").write_text('{"cities": ["new"]}', encoding="utf-8")
+                (game / "flags.json").write_text("{}", encoding="utf-8")
+                # T-5885: each gate's Vite serves the run's one copy, with the registry as the gate left it
+                vite = mock.Mock()
+                vite.poll.return_value = None
+                with mock.patch.object(world_run.subprocess, "Popen", return_value=vite) as popen, \
+                        mock.patch("urllib.request.urlopen"), mock.patch.object(world_run.time, "sleep"), \
+                        mock.patch.object(run, "check_port"):
+                    run.start_vite(root / "region1")
+                popen.call_args.kwargs["stdout"].close()
+                self.assertEqual(popen.call_args.kwargs["env"]["TW_APP_DIR"], str(frozen_app))
+                self.assertEqual(fake_shared.held.call_args.args[0], "registry")  # copied as no register writes it
+                self.assertEqual(run.freeze_app(), frozen_app)
             try:
                 top = run.frozen
                 self.assertEqual(frozen_app, top / "app")
                 fake_shared.wait_app.assert_called_once_with(world_run.REAL)
+                self.assertEqual((frozen_app / "src" / "game" / "registry.json").read_text(encoding="utf-8"), '{"cities": ["new"]}')
+                self.assertFalse((frozen_app / "src" / "game" / "flags.json").exists())  # app code stays as frozen
                 self.assertFalse((frozen_app / "dist").exists())
                 self.assertEqual((frozen_app / "node_modules" / "keep.txt").read_text(encoding="utf-8"), "nm")
                 self.assertEqual((top / "data" / "packs" / "keep.bin").read_text(encoding="utf-8"), "pack")

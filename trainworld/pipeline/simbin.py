@@ -109,6 +109,22 @@ def freeze_sim(root, say=None):
     return top, top / "sim"
 
 
+def freeze_app(root):
+    """T-2298, T-5534: copy `root/app` (without node_modules and dist) and sim/save-levels, which saveLevel() reads
+    beside its WASM, into a temp folder with node_modules and every other folder of `root` linked beside them. Returns
+    the folder (drop_linked removes it). The caller waits out landings and WASM rebuilds first (shared_lock.wait_app)."""
+    root = Path(root).resolve()
+    top = Path(tempfile.mkdtemp(prefix="tw-frozen-"))
+    try:
+        shutil.copytree(root / "app", top / "app", ignore=shutil.ignore_patterns("node_modules", "dist"))
+        shutil.copytree(root / "sim" / "save-levels", top / "sim" / "save-levels")
+        link_into(root, top, ["app/node_modules", *beside(root, "app", "sim")])
+    except BaseException:
+        drop_linked(top)
+        raise
+    return top
+
+
 def drop_frozen_sim(top):
     drop_linked(top)
 
