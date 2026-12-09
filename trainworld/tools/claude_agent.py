@@ -28,6 +28,8 @@ resume continues the session of the latest run of <name> once the orchestrator h
 tree, model, account, game and run folder, with worker settings built afresh so a new allow rule applies. It stays one run
 record (state.json "continued"), so run_history.py counts no new try. It refuses while any process still has the session id
 in its command line. stop ends the runner's whole process tree. Stdlib only.
+Since 12-09 a Claude builder is a tw-builder subagent of the orchestrator (builder.py), with these same rules; this runner
+is the fallback.
 """
 import json
 import os
@@ -246,6 +248,12 @@ The brief:
 """
 
 
+def worker_prompt(name, tree, tree_name, task, brief, game_text):
+    """The worker rules and the brief, as a claude -p worker and a tw-builder (builder.py) get them."""
+    return PROMPT.format(name=name, tree=tree, tree_name=tree_name, mark=MARK, brief=brief, game=game_text,
+                         note=(task + ".md") if task else "T-xxxx.md", report_lines=reports.REPORT_LINES)
+
+
 def _decode_partial(raw):
     if raw is None:
         return ""
@@ -389,16 +397,7 @@ def _dry_run(a, tree):
     claude_bin = claude_audit.find_claude("claude")
     brief = Path(a.brief).read_text(encoding="utf-8", errors="replace")
     game_text = gemini_agent.GAME_TEXT.format(what=a.game, port=6100) if a.game else gemini_agent.GAME_NONE
-    prompt = PROMPT.format(
-        name=a.name,
-        tree=tree,
-        tree_name=a.tree,
-        mark=MARK,
-        brief=brief,
-        game=game_text,
-        note=(a.task + ".md") if a.task else "T-xxxx.md",
-        report_lines=reports.REPORT_LINES,
-    )
+    prompt = worker_prompt(a.name, tree, a.tree, a.task, brief, game_text)
     dry_dir = runs_dir() / f"{a.name}-dry-run"
     settings_path = dry_dir / "worker-settings.json"
     mcp_path = dry_dir / "mcp-empty.json"
@@ -467,16 +466,7 @@ def run(a):
         if a.resume:
             prompt = gemini_agent.resume_prompt(a, game_text)
         else:
-            prompt = PROMPT.format(
-                name=a.name,
-                tree=tree,
-                tree_name=a.tree,
-                mark=MARK,
-                brief=brief,
-                game=game_text,
-                note=(a.task + ".md") if a.task else "T-xxxx.md",
-                report_lines=reports.REPORT_LINES,
-            )
+            prompt = worker_prompt(a.name, tree, a.tree, a.task, brief, game_text)
         settings_path = run_dir / "worker-settings.json"
         mcp_path = run_dir / "mcp-empty.json"
         gemini_agent.save_json(settings_path, worker_settings(tree))

@@ -75,6 +75,18 @@ class QuietMinutesTests(unittest.TestCase):
             self.assertLess(tasks.quiet_minutes(r, live), 5)
             self.assertGreater(tasks.quiet_minutes(r, dead), tasks.STALE_MIN)
 
+    def test_builder_guard_log_keeps_live(self):
+        """A tw-builder's sign of life is its guard.log (builder.py writes a line per tool call)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            live = {"name": "b1", "task": "", "tree": "b1", "started": _iso_ago(60)}
+            r, _ = _make_root(tmp, [live])
+            self.assertGreater(tasks.quiet_minutes(r, live), tasks.STALE_MIN)
+            run = Path(tmp) / "artifacts" / "trainworld" / "claude" / "builders" / "b1-20261209-120000"
+            run.mkdir(parents=True)
+            (run / "state.json").write_text(json.dumps({"name": "b1", "tree": "b1"}), encoding="utf-8")
+            (run / "guard.log").write_text("Read allow x\n", encoding="utf-8")
+            self.assertLess(tasks.quiet_minutes(r, live), 5)
+
     def test_check_and_watch_integration(self):
         with tempfile.TemporaryDirectory() as tmp:
             live = {"name": "purpose-fix", "task": "", "tree": "purpose-fix", "started": _iso_ago(2)}

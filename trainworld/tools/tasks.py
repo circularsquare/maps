@@ -1148,13 +1148,22 @@ def agent_keys(desc, prompt=""):
     return keys
 
 
-def gemini_mtime(r, ag):
-    """Newest write time (epoch s) of a Gemini agent's run logs (artifacts/trainworld/gemini/agents/<name>-*), or None."""
+# The run logs that show an agent at work: a Gemini run's, and a builder's guard.log (a line per tool call, builder.py).
+RUN_LOGS = ((("gemini", "agents"), ("agy.log", "agy-cli.log", "runner.txt")), (("claude", "builders"), ("guard.log",)))
+
+
+def run_log_mtime(r, ag):
+    """Newest write time (epoch s) of a board agent's run logs (RUN_LOGS, under artifacts/trainworld/), or None."""
+    seen = [m for where, logs in RUN_LOGS for m in (_runs_mtime(r, ag, where, logs),) if m is not None]
+    return max(seen, default=None)
+
+
+def _runs_mtime(r, ag, where, logs):
     name = ag.get("name") or ""
     tree = ag.get("tree") or ""
     if not name and not tree:
         return None
-    runs_dir = os.path.join(os.path.dirname(r.root), "artifacts", "trainworld", "gemini", "agents")
+    runs_dir = os.path.join(os.path.dirname(r.root), "artifacts", "trainworld", *where)
     if not os.path.isdir(runs_dir):
         return None
     prefixes = tuple(x + "-" for x in (name, tree) if x)
@@ -1182,7 +1191,7 @@ def gemini_mtime(r, ag):
             matched = any(re.fullmatch(re.escape(x) + r"-\d{8}-\d{4,6}", entry) for x in (name, tree) if x)
         if not matched:
             continue
-        for fn in ("agy.log", "agy-cli.log", "runner.txt"):
+        for fn in logs:
             try:
                 m = os.path.getmtime(os.path.join(run_dir, fn))
             except OSError:
@@ -1216,14 +1225,15 @@ def tree_mtime(r, ag):
 
 
 def quiet_minutes(r, ag):
-    """Minutes since a board agent last showed life: its start, its Gemini run log, or a file changed in its tree.
-    None when none of them can be read. The tree costs a git call (about 0.5 s), so it is asked only when the start and
-    log are already older than STALE_MIN; an agent that is not quiet gets their age, an upper bound of the true one."""
+    """Minutes since a board agent last showed life: its start, its run log (a Gemini run's, a builder's guard.log), or a
+    file changed in its tree. None when none of them can be read. The tree costs a git call (about 0.5 s), so it is asked
+    only when the start and log are already older than STALE_MIN; an agent that is not quiet gets their age, an upper
+    bound of the true one."""
     try:
         started = datetime.strptime(ag.get("started", ""), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
     except ValueError:
         started = None
-    seen = [x for x in (started, gemini_mtime(r, ag)) if x is not None]
+    seen = [x for x in (started, run_log_mtime(r, ag)) if x is not None]
     if not seen or (time.time() - max(seen)) / 60 > STALE_MIN:
         seen += [x for x in (tree_mtime(r, ag),) if x is not None]
     return (time.time() - max(seen)) / 60 if seen else None

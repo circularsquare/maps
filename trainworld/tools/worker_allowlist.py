@@ -71,7 +71,7 @@ REFUSED_SCRIPTS = ("tasks.py", "handoff.py", "reports.py", "asks.py", "tell.py",
                    "run_history.py", "gemini_agent.py", "gemini_audit.py", "claude_agent.py", "claude_audit.py",
                    "claude_play.py", "chain.py", "rebuildq.py", "scratch_sweep.py", "deploy.py", "r2_purge.py",
                    "restart_serve.py", "serve.py", "brief.py", "verdict.py", "packzip.py", "keep_assets.py",
-                   "snap_wasm.py", "setbuilt.py", "restore.py", "export.py",
+                   "snap_wasm.py", "setbuilt.py", "restore.py", "export.py", "builder.py",
                    *BENCHES, "fps_bench.mjs", "convert_legacy_saves.mjs")
 REFUSED_DIRS = ("ops", "aws")
 # A refused name or folder is refused only where it is run, after an interpreter: reading or grepping tasks.py is fine.
@@ -438,19 +438,21 @@ def _patch_paths(path):
     return out
 
 
-def _patch_refusal(path):
-    """Why applying the patch file is refused, or None: it writes only what the worker's file tools may write, so nothing
-    in the bookkeeping docs, .git or the folders linked into every tree (gemini_agent.PROTECTED)."""
+def protected_path(p):
+    """Whether a path from a tree's root is one a worker never writes: a bookkeeping doc, .git, .claude, a folder linked
+    into every tree (gemini_agent.PROTECTED), or one that climbs out with "..". For git apply and builder.py's edits."""
     import gemini_agent   # loaded already wherever claude_refusal runs (tree_guard imports claude_agent)
+    steps = [s for s in p.replace("\\", "/").lower().split("/") if s not in ("", ".")]
+    p = "/".join(steps)
+    return ".." in steps or any(p == q.lower() or p.startswith(q.lower() + "/") for q in gemini_agent.PROTECTED)
+
+
+def _patch_refusal(path):
+    """Why applying the patch file is refused, or None: it writes only what the worker's file tools may write."""
     paths = _patch_paths(path)
     if not paths:
         return f"git apply: can't read a file in the patch {path}"
-
-    def touches(p):
-        steps = [s for s in p.replace("\\", "/").lower().split("/") if s not in ("", ".")]
-        p = "/".join(steps)
-        return ".." in steps or any(p == q.lower() or p.startswith(q.lower() + "/") for q in gemini_agent.PROTECTED)
-    bad = sorted(p for p in paths if touches(p))
+    bad = sorted(p for p in paths if protected_path(p))
     return f"git apply: the patch touches {', '.join(bad)}, which a worker doesn't write" if bad else None
 
 
@@ -505,12 +507,31 @@ def _part_refusal(raw, full, part, tree, rules):
     return "an option that writes a file or runs a program" if _INSPECT_WRITES.match(part) else None
 
 
+# What Claude Code strips before it matches a Bash rule (its docs, "Wrappers"); unlike _WRAPPERS, no VAR=value prefix.
+_CLAUDE_WRAPPERS = r"^(((timeout|time|nice|nohup|stdbuf|command|builtin|noglob)( -\S+| [0-9.]+[a-z]?)*) )+"
+
+
+def claude_rules_refusal(cmd, allow, deny):
+    """Why Claude Code's own match of a worker's Bash rules refuses cmd, or None: as Claude Code splits a compound
+    command, every part must match an allow rule (wrappers stripped) and none a deny rule (a deny beats an allow), case
+    and quotes as typed. builder.py applies it for a tw-builder, where no settings file holds the worker's rules."""
+    parts, why = _split(cmd)
+    if why:
+        return f"refused: {why} in a worker command ({cmd})"
+    allowed = [_claude_rule_regex(r[5:-1]) for r in allow if r.startswith("Bash(")]
+    denied = [_claude_rule_regex(r[5:-1]) for r in deny if r.startswith("Bash(")]
+    for raw in parts:
+        bare = re.sub(_CLAUDE_WRAPPERS, "", raw)
+        if any(r.fullmatch(p) for r in denied for p in (raw, bare)):
+            return f"refused: a worker's deny rule matches it ({raw})"
+        if not any(r.fullmatch(bare) for r in allowed):
+            return f"refused: no rule of a worker's allows it ({raw})"
+    return None
+
+
 def claude_ok(cmd, allow, deny, tree=None):
-    """Approximates Claude Code's Bash rule match (_claude_rule_regex; a deny beats an allow) plus the
-    tree_guard.py --worker hook."""
-    def hits(rules):
-        return any(r.startswith("Bash(") and _claude_rule_regex(r[5:-1]).fullmatch(cmd) for r in rules)
-    return hits(allow) and not hits(deny) and not claude_refusal(cmd, deny, tree)
+    """Claude Code's Bash rule match (claude_rules_refusal) plus the tree_guard.py --worker hook."""
+    return not claude_rules_refusal(cmd, allow, deny) and not claude_refusal(cmd, deny, tree)
 
 
 def agy_ok(cmd, allow, deny):

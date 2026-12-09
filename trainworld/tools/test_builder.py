@@ -1,0 +1,178 @@
+"""Unit tests for builder.py, the guard of tw-builder subagents: they get exactly a claude_agent.py worker's permissions.
+
+Run from the maps root:
+    venv\\Scripts\\python.exe -m unittest trainworld/tools/test_builder.py
+"""
+import argparse
+import io
+import json
+import re
+import sys
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+TOOLS = Path(__file__).resolve().parent
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
+
+import builder  # noqa: E402
+import claude_agent  # noqa: E402
+import gemini_agent  # noqa: E402
+import testroot  # noqa: E402
+import worker_allowlist  # noqa: E402
+
+AGENT_FILE = TOOLS.parents[1] / ".claude" / "agents" / "tw-builder.md"
+
+
+class BuilderGuardTests(unittest.TestCase):
+    def setUp(self):
+        self.maps = testroot.make(self).parent
+        self.tree = self.maps / ".tw-trees" / "t1"
+        (self.tree / "trainworld" / "app").mkdir(parents=True)
+        (self.tree / ".git").write_text("gitdir: x\n", encoding="utf-8")
+        self.run = builder.runs_dir() / "b1-20261209-120000"
+        self.run.mkdir(parents=True)
+        (self.run / "state.json").write_text(json.dumps({"name": "b1", "tree": "t1", "task": "T-1"}), encoding="utf-8")
+        self.transcript = self.maps / "agent-a1.jsonl"
+        self.prompt(builder.agent_prompt(self.run, self.tree))
+
+    def prompt(self, text, path=None):
+        lines = [{"type": "user", "message": {"role": "user", "content": text}},
+                 {"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}]
+        (path or self.transcript).write_text("".join(json.dumps(e) + "\n" for e in lines), encoding="utf-8")
+
+    def call(self, tool, agent="a1", agent_type="tw-builder", transcript=None, **tool_input):
+        data = {"session_id": "s1", "agent_id": agent, "agent_type": agent_type, "tool_name": tool,
+                "tool_input": tool_input, "agent_transcript_path": str(transcript or self.transcript)}
+        return builder.judge(data, [])
+
+    def decision(self, *a, **k):
+        v = self.call(*a, **k)
+        return v[0] if v else None
+
+    def test_other_agents_and_the_orchestrator_get_no_decision(self):
+        for agent_type in ("general-purpose", None):
+            self.assertIsNone(self.call("Bash", agent_type=agent_type, command="rm -rf trainworld"))
+            self.assertIsNone(self.call("Edit", agent_type=agent_type, file_path="C:/x/y.py"))
+
+    def test_unbound_builder_only_reads(self):
+        other = self.maps / "agent-a2.jsonl"
+        self.prompt("Fix the thing in .tw-trees/t1", other)
+        self.assertEqual(self.decision("Read", agent="a2", transcript=other, file_path="C:/x/prompt.md"), "allow")
+        v = self.call("Bash", agent="a2", transcript=other, command="git status")
+        self.assertEqual(v[0], "deny")
+        self.assertIn("Builder run", v[1])
+        self.assertEqual(self.decision("Write", agent="a2", transcript=other, file_path=str(self.tree / "a.py")), "deny")
+        self.assertIsNone(self.call("SubagentHandback", agent="a2", transcript=other, message="started wrong"))
+
+    def test_allowed_bash_runs_from_the_tree_with_the_worker_env(self):
+        v = self.call("Bash", command="git status --short", description="status", run_in_background=False)
+        self.assertEqual(v[0], "allow")
+        new = v[2]
+        self.assertEqual((new["description"], new["run_in_background"]), ("status", False))
+        head, export, cmd = new["command"].split("\n")
+        self.assertEqual(head, f"cd {builder._bash_path(self.tree)} || exit 1")
+        self.assertEqual(cmd, "git status --short")
+        self.assertIn("TW_WORKER_RUN=b1-20261209-120000", export)
+        self.assertIn("TW_WORKER_TASK=T-1", export)
+        self.assertIn("TW_WORKER_TREE=", export)
+        self.assertIn(f"PATH={builder._bash_path(worker_allowlist.venv_scripts())}:\"$PATH\"", export)
+        for ok in ("npm run check --prefix trainworld/app", "venv/Scripts/python.exe trainworld/tools/agent_cargo.py check",
+                   "node trainworld/checks/wait.mjs a.log done 60", "git diff --stat && git log --oneline -3",
+                   "timeout 60 npm run check --prefix trainworld/app 2>&1"):
+            self.assertEqual(self.decision("Bash", command=ok), "allow", ok)
+
+    def test_refused_bash_as_a_worker_is_refused(self):
+        for bad in ("git commit -m x", "git status && git push", "git stash", "rm -rf trainworld", "curl https://x",
+                    "venv/Scripts/python.exe trainworld/tools/tasks.py list", "python trainworld/tools/builder.py new x",
+                    "node -e 1", "cat a > b", "aws s3 ls", "cd trainworld && git status", "git -c core.x=1 status",
+                    "cargo test", "node trainworld/checks/smoke.mjs", "X=1 node trainworld/checks/x.mjs"):
+            v = self.call("Bash", command=bad)
+            self.assertEqual(v[0], "deny", bad)
+            self.assertIsNone(v[2])
+
+    def test_edits_only_in_the_tree_and_scratch(self):
+        scratch = worker_allowlist.scratch_dir("t1")
+        for path in (self.tree / "trainworld" / "app" / "a.ts", f"{scratch}/shot.png",
+                     builder._bash_path(self.tree / "trainworld" / "notes" / "T-1.md")):
+            self.assertEqual(self.decision("Edit", file_path=str(path)), "allow", path)
+        for path in (self.tree / "trainworld" / "TASKS.md", self.tree / "trainworld" / "CLAUDE.md",
+                     self.tree / ".claude" / "settings.json", self.tree / ".git" / "config",
+                     self.tree / "trainworld" / "data" / "x.json", self.tree / "venv" / "a.py",
+                     self.maps / "trainworld" / "app" / "a.ts", self.maps / ".tw-trees" / "t2" / "a.ts",
+                     worker_allowlist.scratch_dir("t2") + "/a.png", "trainworld/app/a.ts"):
+            self.assertEqual(self.decision("Write", file_path=str(path)), "deny", path)
+
+    def test_tools_a_worker_lacks_are_refused(self):
+        for tool in (*claude_agent.DISALLOWED_TOOLS, "Skill", "Monitor", "mcp__x__y", "EnterWorktree"):
+            self.assertEqual(self.decision(tool), "deny", tool)
+        for tool in builder.QUIET_TOOLS:
+            self.assertIsNone(self.call(tool), tool)
+
+    def test_a_run_belongs_to_one_builder(self):
+        self.assertEqual(self.decision("Bash", command="git status"), "allow")
+        twin = self.maps / "agent-a3.jsonl"
+        self.prompt(builder.agent_prompt(self.run, self.tree), twin)
+        v = self.call("Bash", agent="a3", transcript=twin, command="git status")
+        self.assertEqual(v[0], "deny")
+        self.assertIn("builder a1's", v[1])
+        self.assertEqual(self.decision("Bash", command="git log"), "allow")
+
+    def test_report_held_while_sim_is_unchecked(self):
+        with mock.patch.object(gemini_agent, "report_held", return_value="sim/ changed since its last passing check"):
+            v = self.call("SubagentHandback", message="done")
+        self.assertEqual(v[0], "deny")
+        self.assertIn("sim/ changed", v[1])
+        with mock.patch.object(gemini_agent, "report_held", return_value=None):
+            self.assertEqual(self.decision("SubagentHandback", message="done"), "allow")
+
+    def run_hook(self, payload):
+        out = io.StringIO()
+        stdin = mock.Mock()
+        stdin.buffer.read.return_value = payload.encode("utf-8")
+        with mock.patch.object(sys, "stdin", stdin), redirect_stdout(out):
+            builder.hook()
+        return json.loads(out.getvalue())["hookSpecificOutput"] if out.getvalue().strip() else None
+
+    def test_hook_fails_closed_for_builders_only(self):
+        call = {"agent_id": "a1", "agent_type": "tw-builder", "tool_name": "Bash", "tool_input": {"command": "git status"},
+                "agent_transcript_path": str(self.transcript)}
+        self.assertEqual(self.run_hook(json.dumps(call))["permissionDecision"], "allow")
+        self.assertIn("git status", (self.run / builder.LOG).read_text(encoding="utf-8"))
+        with mock.patch.object(builder, "bound_run", side_effect=RuntimeError("boom")):
+            out = self.run_hook(json.dumps(call))
+            self.assertEqual((out["permissionDecision"], "boom" in out["permissionDecisionReason"]), ("deny", True))
+            self.assertIsNone(self.run_hook(json.dumps({**call, "agent_type": "Explore"})))
+        self.assertEqual(self.run_hook("not json")["permissionDecision"], "deny")
+
+    def test_new_writes_the_run_and_prints_the_agent_call(self):
+        brief = self.maps / "brief.md"
+        brief.write_text("Do T-2.\n", encoding="utf-8")
+        a = argparse.Namespace(name="b2", brief=str(brief), task=None, tree="t1", new_tree=False, model="sonnet")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(builder.new(a), 0)
+        run = next(builder.runs_dir().glob("b2-*"))
+        prompt = (run / "prompt.md").read_text(encoding="utf-8")
+        self.assertIn("Worker rules", prompt)
+        self.assertTrue(prompt.rstrip().endswith("Do T-2."))
+        self.assertIn(builder.GAME, prompt)
+        self.assertIn(f"Builder run: {run.name}", out.getvalue())
+        self.assertIn("subagent_type: tw-builder", out.getvalue())
+        self.assertEqual(json.loads((run / "state.json").read_text(encoding="utf-8"))["kind"], "builder")
+        self.assertTrue(Path(worker_allowlist.scratch_dir("t1")).is_dir())
+
+    def test_agent_file_matches_the_worker_rules(self):
+        text = AGENT_FILE.read_text(encoding="utf-8")
+        head, body = text.split("\n---\n", 1)
+        tools = re.search(r"^disallowedTools: (.*)$", head, re.M).group(1)
+        self.assertEqual([t.strip() for t in tools.split(",")], claude_agent.DISALLOWED_TOOLS)
+        self.assertIn(claude_agent.SYSTEM_PROMPT, body)
+        self.assertRegex(head, r"trainworld/tools/builder\.py hook\"\n *timeout: \d+\n *onFailure: block")
+        self.assertRegex(head, rf"(?m)^name: {builder.AGENT_TYPE}$")
+
+
+if __name__ == "__main__":
+    unittest.main()
