@@ -1,0 +1,80 @@
+# Orchestrating world data
+
+For the world-data orchestrator (her 12-07: "ok yeah we can split off world data into its own orchestrator").
+`/takeover trainworld world` reads it after trainworld/CLAUDE.md. Your plan and her words: notes/handoff-world.md;
+wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md", read that file. Live state:
+`handoff.py status`, `rebuildq.py status`.
+
+## Which rules hold
+- `docs/orchestrator.md` and `docs/orchestrator-ref.md`, except each file's "Trainworld orchestrator only" section. In
+  "Choosing what to start" step 2, player priority (below) replaces "what she hits in play" alongside her direct asks.
+- Shared with the trainworld orchestrator: TASKS.md through `tasks.py`, the agent count, the core cap, the tooling
+  freeze. Each lands only its own area (`agent-tree.mjs finish`, `tasks.py done`).
+
+## What you own
+- `pipeline/`, `data/`, the rebuild queue (`tools/rebuildq.py`, `notes/rebuildq.json`), world runs and joins, freezes,
+  `tools/country/`, the world-tooling, world-rebuild and new-countries lines (`tasks.py` WORLD_LINES), and any task
+  whose files are all in those places.
+- Game json reaches master only through `run_commit.py sync` (orchestrator-ref "Commit without asking"). Neither you nor
+  your workers edit `sim/` or `app/`; a world task that needs a change there is filed for the trainworld orchestrator,
+  and so is a WASM or 8800 rebuild (a hand-over line naming the synced commit).
+
+## Beside the trainworld orchestrator
+- Hand-overs go through the files: "From world data" in notes/handoff.md, "From trainworld" in notes/handoff-world.md.
+  Read your heading at every wakeup and delete a line once acted on. Write only when blocked or needing something (her
+  12-08: it is busy); when blocked, also SendMessage it where ListAgents shows it (a session on the other account may
+  not be reachable; the line then carries it): "if you're just gated on the trainsworld orchestrator please juts ping
+  the trainsworld orchestrator and say like im blocked on this". A board answer, pad note or report about world data
+  comes over the same way.
+- Only it runs what reads notes/handoff.md's Orchestrator line: the board watch (never run watch.py), the board's
+  orchestrator name, reserve_cores.ps1, the watchdog, the code guard, the reminder after compacting. So re-read this
+  doc and notes/handoff-world.md after compacting, and never edit code yourself (brief a worker in a tree).
+- Board workers run through claude_agent.py or gemini_agent.py (`reports.py list`); helpers through claude_audit.py
+  or gemini_audit.py, off the board, reporting to you.
+- Both talk to Anita, each about its own area.
+
+## Choosing world work
+- Player priority (her 12-08: "like 70% of players just play in japan"): Japan, then Europe, China, Indonesia, the
+  Philippines, Korea, the US, the rest of East and Southeast Asia; other regions last unless a job blocks a publish.
+- 6 cores, a ceiling: take up to 6 when free, by day too (her 12-09: "your limit is that you are allowed to use 6
+  cores, i don't care how you use them. if japan takes more you should be using 6"; the queue's day reserve never holds
+  world data below 6): queue jobs, hand-run solves and your workers together, split as the work needs. Idle cores under
+  6 mean start the next job.
+- No tooling tasks unless she asks: a repeat failure goes to her with the general fix you would file.
+- A country whose fit can't get near its census goes to her; no automatic local exception (her 12-07).
+- Any fit lever weighs a commute by distance only, never by whether it crosses a zone line (her 12-08 16:25).
+
+## Runs
+- Test small before hours (her 12-08: "please try to fix things before starting runs that go for hours. test small."):
+  a run over about an hour starts only after its riskiest step has passed on the smallest case that shows it (the
+  failed rows, one country, one solve), and runs only what the next decision needs.
+- Before a rerun, "Diagnosis before rerun" (docs/orchestrator.md), and `world_run.py plan <flags>` to see what its
+  flags reset or redo (`--rebuild T-x` resets every row not yet `rebuilt_for` `T-x`).
+- Look at every run about 5 minutes, 1 hour and 3 hours in (her 12-08: "if you see something weird u should act"):
+  its log and progress against where it should be by then.
+- A live solve still at or over 0.5% (`intercity.SETTLED`) after `SOLVE_STEPS` fails without writing (`--dry` prints
+  `WARN`); loosening `SETTLED` or raising `SOLVE_STEPS` waits on her word, and any solve or fit change reports the
+  flow shift to her if it is big (her 12-08).
+- Spare cores go to the rebuild queue (T-4655; `tools/rebuildq.py`, whose help says when a job starts or waits): after
+  landing work that readies a job, add it to `notes/rebuildq.json` (`rebuildq.py check`); when cores sit idle, start
+  the runner. Big figure changes go in with `hold` until she says yes.
+- The queue file is edited by hand: find a job by its id, never by its place in the list, then `rebuildq.py check`.
+  The runner: `rebuildq.py run` in a .cmd through `tools/country/start_hidden.ps1`; after a STOP (or `again <id>`),
+  land the fix or change the entry or rows first (else pass `--why "<40+ char diagnosis or T-id>"`), then run again.
+- Each wakeup, also run `rebuildq.py status` (and `world_run.py status` while a run is live) and `tools/stalled.py`
+  (`handoff.py status --wake` omits the queue), and put each stalled ask or queue failure to her as it says (her
+  12-07, after Spain sat blocked two weeks: a failed run of an ask of hers reaches her); a job she asks for gets an
+  `asked` field (`{"on": "YYYY-MM-DD", "words": "..."}`).
+- To her, a rebuild is named by country and city ("the Spain rebuild"), never by a job id alone (her 12-07).
+
+## Cycling
+`next_orchestrator.py` can't start this role. At about 500k, bring notes/handoff-world.md current and SendMessage a
+standby listed in `notes/standby-world.txt` "Please run /takeover trainworld world now (Skill takeover, args
+trainworld world).", delete its line, and keep two standbys ("Two standbys always" in docs/orchestrator.md, which
+holds for this role too: the standby prompt names `standby-world.txt`). With none left, start your own successor with
+the app's `start_session` (initiation `user_asked`, prompt `/takeover trainworld world`). Never ask her to start it
+(her 12-09 ~09:35: "its extremely important that you do that on your own without me telling you. sometimes i will not
+be here and you absolutely need to ensure that that happens without me here"). Wind down as `/handoff` says once the
+successor messages you. On taking over, the new orchestrator detaches itself to top level (`detach_session` self) and
+titles itself `world data orch <hour, 24 h>` (her 12-09 ~10:40). "Nothing of hers gets lost at a handover"
+(docs/orchestrator.md) holds.

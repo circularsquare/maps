@@ -45,7 +45,7 @@ EXCLUDE = [
     # the maps tree's own tooling, the friend's AWS account, her server and admin plumbing
     "tools/aws/", "tools/ops/", "tools/analytics/", "tools/feedback-inbox/", "tools/deploy.py", "tools/keep_assets.py",
     "tools/r2_purge.py", "tools/snap_wasm.py",
-    "docs/aws.md", "docs/orchestrator.md", "docs/orchestrator-ref.md", "docs/ops-checks.md",
+    "docs/aws.md", "docs/orchestrator*.md", "docs/ops-checks.md",
     # one-offs and agent plumbing in checks/
     "checks/fixtures/", "checks/t3302-player-saves.mjs",   # fixtures are saves a player sent us
     "checks/agent-tree.mjs", "checks/dev-nowatch.mjs", "checks/snapbuild*.cmd", "checks/smoke8800.cmd",
