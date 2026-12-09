@@ -619,7 +619,7 @@ def _add_claude_args(s):
 
 def main():
     a = gemini_agent.parse_agent_cli(
-        __doc__, default_model="opus", model_choices=("opus", "sonnet"), add_extra=_add_claude_args,
+        __doc__, default_model="opus", model_choices=("opus", "sonnet", "claude-fable-5-2"), add_extra=_add_claude_args,
     )
     if a.cmd in ("start", "run"):
         return start(a) if a.cmd == "start" else run(a)

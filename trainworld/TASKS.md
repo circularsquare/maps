@@ -77,13 +77,18 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5885 [P2] {L:world-tooling} The browser check serves one game build per run
   - Context: Serve one built game for the whole run instead of a Vite dev server per chunk. The copy made at the run's start already ends the waits on landings; what is left saves about 6 s a chunk and needs app/ to fetch the registry (notes/T-5884.md)
   - Goal: A run builds the game once at its start and every browser check serves that build, so no gate waits on a landing.
-- T-5890 [P2] {L:world-tooling} A join keeps the units it solved before a fault
-  - Context: A join solves its units one by one; a fault in unit k leaves earlier units solved but nothing records it, so the rerun solves every unit again (Japan, Europe and China have several units).
-  - Goal: A rerun skips each unit solved since with unchanged inputs and solves only the rest.
-- T-5894 [P1] {L:world-tooling} Master's world game files match shipped packs (taking, 2026-12-08, agent t5894)
-  - Context: Her 12-08 23:40 (via the trainworld orchestrator): 'yes keep half finished world data files off master until packs match'. Russia's faulted run left market-rows.json ahead of the pack freeze, so 8800 needed a broken-packs build. Related: T-5712.
-  - Goal: The game json a run writes under app/src/game reaches master only with the packs and freeze it describes; a faulted or stopped run leaves master's copies unchanged.
-  - Other: artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 6
+- T-5896 [P1] {L:world-tooling} A stopped or failed run commits no world game files (taking, 2026-12-08, agent t5896)
+  - Context: Her 12-08 ~23:55: 'lets just not commit world data files when stopped or failed'. Every run end commits the game json today, so a stop or fault puts half a run on master (b7b813319, 201eceb5b). Stage S2 of T-5894's plan.
+  - Goal: Game json under app/src/game reaches master only from a run that froze, from the freeze's copies; a stop or fault commits only pipeline files.
+  - Other: artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 6; plan notes/T-5894.md
+- T-5897 [P2] {L:world-tooling} One list of world game files, checked at freeze
+  - Context: Stage S1 of T-5894's plan: freeze.GAME misses local-splits, realms, start-difficulty, country income and zone successors, and a freeze made after a fault is not checked against its packs (tonight's 20261208-215803).
+  - Goal: freeze.GAME lists every game file the pipeline writes, and a freeze whose game files do not fit its packs is refused.
+  - Other: artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 6; plan notes/T-5894.md
+- T-5898 [P2] {L:world-tooling} {after:T-5896} Landings that change world game files by hand are refused
+  - Context: Stage S3 of T-5894's plan: a landing or hand commit can still change registry, market rows or zone names outside a freeze. Deliberate edits need a queue job that runs a script and freezes.
+  - Goal: agent-tree finish and the orchestrators' commits refuse a change to a world game file, naming the queue job route instead.
+  - Other: artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 6; plan notes/T-5894.md
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -237,9 +242,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5804 [P2] {L:checks} One approved cleanup command for freeing disk
   - Context: Her 12-08, after the auto-mode check refused deleting a 58 GB helper worktree until she said yes: a preapproved list of cases where deleting is fine. Likely one tools/ops script that deletes only listed kinds (link-free scratch worktrees, dead trees' build folders, shipped raw downloads), checks links first, and is allowed in settings. Tooling freeze ends 12-14.
   - Goal: Freeing disk from known throwaway places never waits on a permission prompt or on her.
-- T-5813 [P1] {L:checks} Count whole-world scans per edit on the real NYC save (taking, 2026-12-08, agent t5813)
-  - Context: Native Rust test in the normal suite: loads T-007-real-nyc.save, makes edit_bench's two slow stop edits and a full service build, counts calls of complex_of and the other whole-world functions, fails over a stored budget. Would have caught T-5669. Survey section 4. About 45-60 min.
-  - Goal: An edit that starts scanning the whole world per stop fails the tests before it lands.
 - T-5820 [P2] {L:checks} Toolbar and panel steps in game checks wait and verify
   - Context: About 200 of Gemini's 315 missed game calls 12-01 to 12-08 were toolbar and panel steps: button not found, track tool not in hand, panel never opened (artifacts/trainworld/review/click-miss-count-2026-12-08.md). T-5811 covers only map pieces.
   - Goal: Each toolbar or panel step in checks/lib/play.mjs waits for its control and says which step failed.
@@ -353,6 +355,9 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Stage 1 pipeline and realsave tram track support landed with 1503+1774 Rust tests and 3/3 pipeline tests, remaining: rebuild and ship real-network tram saves plus junction helper and stop spacing.
   - Goal: Real network saves build tram lines as tram track, with a both-ways junction helper and stops about every N m along a new tram line, each if players want it.
   - Other: notes/T-2921.md (stage 3), notes/T-3069.md
+- T-5900 [P1] {L:trams} Hotfix 0.4.7.3 for one-way tram stops (taking, 2026-12-08, agent t5900)
+  - Context: Her 12-09 (Discord: Demi, opa; artifacts/trainworld/scratch/tram-oneway/fetched/demi-report.png): live 0.4.7.2 (1270443ae) still adds undeletable stations near one-way tram stops (fixed on master 11-29 as T-4714, never backported) and sometimes ignores shift-click for one-way (T-4817, 11-29). Backport both onto 1270443ae; publish waits for her word.
+  - Goal: Live players can build one-way tram stops without stray undeletable stations, and shift-click makes a stop one-way
 - T-3070 [P3] {L:demand-ideas} {after:her OK on the design} Trips between two destinations
   - Context: Your 2026-11-10: "do we have a framework for destination -> destination trips?" Airports already do this; everyday trips are home-based only. A demand change, design first.
   - Goal: A design for destination to destination trips, for you to approve.
@@ -571,7 +576,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} {after:her OK on the design} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5856 [P1] {L:track-drawing} Snap reach and node picks read the drawn rails
+- T-5856 [P1] {L:track-drawing} Snap reach and node picks read the drawn rails (taking, 2026-12-08, agent t5856)
   - Context: Landing b of notes/T-5837-plan.md plus T-5843. snapIndex.ts lays each piece's drawn rails; reach is edgePx plus laneOffPx; the node pad comes from drawn rail ends; outerTracks and spreadMost go. In the same trackSnap.ts: pickNodeTrack and wideByNode at a plain double node (Neon finding 2, t5836-review2). One NYC edit_bench. Sonnet, about 75 minutes.
   - Goal: The track tool finds eased leads and snaps to nothing between parted tracks at a node
 - T-5857 [P1] {L:track-drawing} Station faces and spans use the sim's per-track offsets
@@ -597,6 +602,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-3934, 11-21: mode choice runs over groups of homes, and every bus stop splits them (about 130 s of Tokyo's 1,050 s). Grouping by stretch of line instead of exact stop.
   - Goal: About 6% off Tokyo and 10-15% off Taipei's calculating time with riders per line within 1-2%. 2-3 h.
   - Other: notes/T-3934.md
+- T-5899 [P2] {L:buses} Buses carry too many riders against rail (taking, 2026-12-08, agent t5899)
+  - Context: Her 12-09 Delhi save (artifacts/trainworld/scratch/bus-ridership/fetched/): BRT Bus 7 (29 km/h, half Line 6's length, fare 1.0x, similar stop count) carries 626k against orange Line 6's 1.37M (60 km/h), both circumferential, neither at capacity. She feels buses shouldn't be this good. Investigation first; a demand rule change waits for her word.
+  - Goal: Find which demand rule makes a slow bus this strong, and propose a fix to her
 - T-3377 [P3] {L:open-source} {after:her OK on the design} Mod support beyond forks
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
@@ -619,7 +627,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Beta save/delete isolation and demand-island union-find fix landed on master. Remaining: cut 0.4.7.2 hotfix and port BetaOptInRow when Anita approves beta launch.
   - Goal: 0.4.7.2 branch is ready to publish when Anita approves beta launch, with beta.json toggling the opt-in banner cleanly.
   - Other: notes/T-4706.md; notes/T-5217.md
-- T-5348 [P1] {L:track-rework} Use nearby crossover for turnback and accept passed-through platforms
+- T-5348 [P1] {L:track-rework} Use nearby crossover for turnback and accept passed-through platforms (taking, 2026-12-08, agent t5348)
   - Context: Her 8800 checks 12-08 fail: an existing crossover past the end stop is passed over for a new one. Cause: T-5415 removed the two-way-stub resolver; a stub turn's wrong-way leg runs to the next station, so a new crossover is cheaper. Simplest fix needs her word on R27. artifacts/trainworld/review/t5348-t5833-diagnosis-2026-12-08.md section A.
   - Goal: Line turns back at the nearby crossover and accepts adding a platform the line runs past.
   - Other: notes/repeats.md; artifacts/trainworld/t5348-bastioni-turnback.jpg, t5348-bastioni-no-route.jpg
@@ -652,7 +660,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
-- T-5677 [P1] {L:track-rework} Older saves convert through one table
+- T-5677 [P1] {L:track-rework} Older saves convert through one table (taking, 2026-12-08, agent t5677)
   - Context: A load-only table holds old one-way stops, stand-ins and picks; migrate_runs turns it into runs, frame conversion leaves converting to the load. Flagged, about 75 minutes. Also T-5675's close check: keep_backs drops saved picks on pre-level-72 saves before migrate_runs (artifacts/trainworld/review/close-check-T-5675-2026-12-08.md). Input (her 12-08): notes/T-5481-design.md, so the table is written once for T-5861. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-4a
   - Goal: Older saves keep their stops through load
 - T-5678 [P1] {L:track-rework} {after:T-5677} Saves stop writing the copies
@@ -682,9 +690,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
   - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it (the Delete tool leaves stop editing, which builds it). Plan after T-5486's proposer split. notes/T-5834.md
   - Goal: While editing stops, a player can click a proposed auto crossover to drop it, and it stays dropped.
-- T-5852 [P1] {L:track-rework} Branch and pair rows join the line spines (taking, 2026-12-08, agent t5852)
-  - Context: Landing L1b of notes/T-5833-plan.md. Turnback legs, stub turns, balloons, terminal platform rows and alt ends become branches ending on a spine node or track end; pair and hidden rows; the stride reaches its final width. strokeWidth.test.ts must prove a pair stroke covers its rail, else stop and ask her. Opus, about 70-90 minutes.
-  - Goal: Everything a line's trains do off its spine is sent as rows that join it
 - T-5853 [P1] {L:track-rework} {after:T-5878} Worker keeps each line's rows from one changed set
   - Context: Landing L2 of notes/T-5833-plan.md. take_changed_lines replaces dirty_lines, take_moved_lines and the railReach lines; line_stamp also hashes the vertices of the line's pieces; clockMain.ts keeps a per-line lineRails cache; dev I5 compares it with a fresh read. Nothing new is drawn. One NYC edit_bench. Sonnet, about 60-75 minutes.
   - Goal: An edit re-reads only the lines it touched, and a stale cache fails loudly
@@ -718,7 +723,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5877 [P2] {L:track-rework} {after:T-5685} Waypoint slots and part-built returns on the one router
   - Context: Follow-up from T-5681's design (artifacts/trainworld/review/t5681-design-2026-12-08.md, "Kept after the chain"): via_slot (wasm/vias.rs) priced by price_runs; part_back's fallback (paths.rs) goes. After it and T-5486, find_hop, route_hops_t, route_exact_hops, route_hops_relaxed, order_cost and perdir.rs' route_legs family go. About 75 minutes.
   - Goal: Waypoint slots and part-built returns priced by the one router, so the last hop search can go
-- T-5878 [P1] {L:track-rework} {after:T-5852} Pair rows keep the double-track look
+- T-5878 [P1] {L:track-rework} Pair rows keep the double-track look
   - Context: Second half of landing L1b of notes/T-5833-plan.md, split off T-5852 by its plan (notes/T-5852-plan.md, 'L1b-2'): where a line uses double track both ways it is sent as one row on the middle of the two rails, proven to cover both rails. If the proof fails at some zoom, the question goes to her. About 70-80 minutes.
   - Goal: Double track a line uses both ways is sent as one pair row that covers both rails at every zoom
 - T-5880 [P3] {L:track-rework} Station removed beside an extension keeps the old ease
@@ -790,9 +795,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5850 [P2] {L:checks} Resume notes collect earlier findings by task id
   - Context: Left from T-5845 (its notes' Not done section; close audit 12-08 evening): a resumed worker gets only the orchestrator's typed note; claude_agent.py and gemini_agent.py resume could add the same by-id collection brief.py now does.
   - Goal: A resumed worker sees reviews and diagnoses filed since its last run without retyped paths.
-- T-5893 [P1] {L:checks} Fewer gates, her 12-08 answers (taking, 2026-12-08, agent t5893)
-  - Context: Her answers to six gate changes (artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md section 8, her words there): close_check.py also asks the other model what was added after the Code written review; merge the retry and 1-failure rules; complexity message to one summary line; end the rule-proposals trial; three doc deletions.
-  - Goal: One review at Code written plus a close check that reads what came after it, and the docs carry her five rule changes
+- T-5895 [P2] {L:checks} Fable simplification trial on the demand client
+  - Context: Her 12-08 ('lets try out that fable simplification and see how they do'): one Fable builder pass on app/src/workers/demandClient*.ts and siblings, each piece of state owned by the module that uses it; brief in artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md section 7.
+  - Goal: Fewer lines and fewer this.h. reads in the demand client, same behaviour, and a verdict on whether Fable builder passes are worth it
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
