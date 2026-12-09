@@ -294,7 +294,7 @@ export function spanForRun(bySlot: readonly number[], a: number, b: number): Pla
 }
 
 /** T-4857, T-5063: boxes over the tracks `slots` (from the left looking a to b) of a piece whose tracks lie `bySlot` m
- * left of its centre line (`slotOffsets`), one box per contiguous run of slots so uncovered middle tracks stay bare. */
+ * left of its centre line (`station_slot_offs`), one box per contiguous run of slots so uncovered middle tracks stay bare. */
 export function platformSpans(bySlot: readonly number[], slots: readonly number[] | undefined): PlatformSpan[] {
   if (!slots?.length) return [];
   const valid: number[] = [];

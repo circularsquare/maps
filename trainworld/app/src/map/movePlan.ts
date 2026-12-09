@@ -29,15 +29,19 @@ export function parseMovePlan(rows?: Float64Array, spreads?: Float64Array): Move
     k += n * 3;
     edges.set(id, { id, root, off, tracks, kind, pts });
   }
-  for (let i = 0; i < nodeCount && k + 7 < rows.length; i++) {
-    const id = rows[k], root = rows[k + 1], off = rows[k + 2] !== 0, x = rows[k + 3], y = rows[k + 4], level = rows[k + 5], heading = rows[k + 6], platformLen = rows[k + 7];
-    k += 8;
-    nodes.set(id, { id, root, off, x, y, level, heading, platformLen });
+  for (let i = 0; i < nodeCount && k + 8 < rows.length; i++) {
+    const id = rows[k], root = rows[k + 1], off = rows[k + 2] !== 0, x = rows[k + 3], y = rows[k + 4], level = rows[k + 5], heading = rows[k + 6], platformLen = rows[k + 7], nOff = rows[k + 8];
+    k += 9;
+    const slotOffs = Array.from(rows.subarray(k, k + nOff));
+    k += nOff;
+    nodes.set(id, { id, root, off, x, y, level, heading, platformLen, slotOffs });
   }
-  for (let i = 0; i < anchorCount && k + 9 < rows.length; i++) {
-    const id = rows[k], root = rows[k + 1], off = rows[k + 2] !== 0, piece = rows[k + 3], mid = rows[k + 4], x = rows[k + 5], y = rows[k + 6], level = rows[k + 7], heading = rows[k + 8], platformLen = rows[k + 9];
-    k += 10;
-    anchors.set(id, { id, root, off, piece, mid, x, y, level, heading, platformLen });
+  for (let i = 0; i < anchorCount && k + 10 < rows.length; i++) {
+    const id = rows[k], root = rows[k + 1], off = rows[k + 2] !== 0, piece = rows[k + 3], mid = rows[k + 4], x = rows[k + 5], y = rows[k + 6], level = rows[k + 7], heading = rows[k + 8], platformLen = rows[k + 9], nOff = rows[k + 10];
+    k += 11;
+    const slotOffs = Array.from(rows.subarray(k, k + nOff));
+    k += nOff;
+    anchors.set(id, { id, root, off, piece, mid, x, y, level, heading, platformLen, slotOffs });
   }
   const spMap = new Map<number, number[]>();
   if (spreads) {
@@ -295,7 +299,7 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
   }
   const stEntries: { id: number; lx: number; ly: number; flag: number; sh: PlatformShape; half: number }[] = [];
 
-  const addStation = (id: number, x: number, y: number, heading: number, platformLen: number, off: boolean, piece?: number) => {
+  const addStation = (id: number, x: number, y: number, heading: number, platformLen: number, off: boolean, slotOffs: number[], piece?: number) => {
     if (!(platformLen > 0)) return;
     const [lng, lat] = packToLngLat(x, y);
     const [lx, ly] = toLocal(lng, lat);
@@ -326,10 +330,8 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
     const idx = existingIdx.get(id);
     const oldFlag = idx !== undefined && net ? Math.round(net.stations[idx * 3 + 2]) : 0;
     const carry = oldFlag & (ST_TRAM | ST_ONE | ST_ONE_NEG | ST_ONE_MID);
-    const plannedSpread = slotPiece !== undefined ? (plan.spreads.get(slotPiece) ?? laidEdge?.spread) : undefined;
-    const spans = laidEdge
-      ? stationSpans({ a: laidEdge.a, offsets: laidEdge.offsets, tracks: laidEdge.tracks, spread: plannedSpread, lengthM: laidEdge.lengthM }, edgePts, laidNode?.slots, lx, ly, (oldFlag & ST_SPAN) !== 0, piece === undefined && ways.length ? { node: id, first: ways[0] } : undefined)
-      : [];
+    const end = piece === undefined && ways.length && laidEdge && edgePts ? { first: ways[0], pts: edgePts, atA: laidEdge.a === id } : undefined;
+    const spans = stationSpans(slotOffs, laidNode?.slots, (oldFlag & ST_SPAN) !== 0, end);
     for (const span of spans.length ? spans : [null]) {
       const { sh, half } = spanBox(sh0, perM, span);
       const flag = 2 | 4 | (off ? ST_OFF : 0) | (span ? (carry & ST_TRAM) | spanFlags(span) : carry);
@@ -340,12 +342,12 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
   const seenStations = new Set<number>();
   for (const a of plan.anchors.values()) {
     seenStations.add(a.id);
-    addStation(a.id, a.x, a.y, a.heading, a.platformLen, a.off, a.piece);
+    addStation(a.id, a.x, a.y, a.heading, a.platformLen, a.off, a.slotOffs, a.piece);
   }
   for (const n of plan.nodes.values()) {
     if (n.platformLen > 0 && !seenStations.has(n.id)) {
       seenStations.add(n.id);
-      addStation(n.id, n.x, n.y, n.heading, n.platformLen, n.off);
+      addStation(n.id, n.x, n.y, n.heading, n.platformLen, n.off, n.slotOffs);
     }
   }
 

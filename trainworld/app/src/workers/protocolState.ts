@@ -265,6 +265,8 @@ export interface ClockNode {
   /** T-4857, T-5063: an anchor's non-blueprint platform slots, from the left looking a to b (`TrackApi.station_slots`),
    * drawn as one box per contiguous run (`anchorSpans` / `platformSpans`) */
   slots?: number[];
+  /** Drawn lateral offsets (m, left looking a to b) of every slot of `anchor` / `slotsOn` at the station (`TrackApi.station_slot_offs`) */
+  slotOffs?: number[];
   /** T-5066: on a constructed anchor, the slots of platforms added as blueprint (`TrackApi.station_planned_slots`),
    * drawn as blueprint boxes beside the built station until Construct */
   plannedSlots?: number[];

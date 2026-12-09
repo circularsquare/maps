@@ -23,7 +23,7 @@ import { type ClockEdge, type ClockNode, type RoadStationAt, type StationBox } f
 import { PICK_COL, PICK_HDR, STATION_PICK_HEADER, STATION_PICK_STRIDE } from "../workers/infoRows";
 import { kAtY, toLngLat, toLocal } from "./geo";
 import { nodesNear } from "./snapIndex";
-import { anchorAt, isWideNarrowEdge, oneSideAlong, slotOffsets, stationSpans } from "./trackStrokes";
+import { drawnEach, oneSideAlong, standardLayout, stationSpans } from "./trackStrokes";
 import { type TrackEdge, type TrackNode } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
@@ -494,19 +494,15 @@ function pickSpans(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[]
     else if (st === 2) hasHave = true;
   }
   if (!slots.length) return { runs: [], offs: [], faces: [], each: false };
-  const frac = anchorAt(e, tk.pickNet?.edgePts.get(h.edge), h.lx, h.ly);
-  const curOffs = slotOffsets(e, frac);
-  // T-4827: more rows than the piece has tracks (across pieces beside it); T-4991: platforms would push tracks apart
+  // T-4827: more rows than the piece has tracks (across pieces beside it)
   const across = pick[PICK_HDR.count] > e.tracks;
-  const apart = pick[PICK_HDR.count] === e.tracks && curOffs.some((o, i) => Math.abs(o - offs[i]) > 0.01);
-  const spread = apart || (!!e.spread?.length && slotOffsets(e).some((o, i) => Math.abs(o - curOffs[i]) > 0.01));
-  const wide = isWideNarrowEdge(e);
   const subset = slots.length < offs.length;
-  // T-5126, T-5253: plain 1-track and unspread, unshifted full 2-track non-merge pieces use the standard full box
-  if (e.tracks < 3 && !across && !spread && !wide && !subset && !(hasNew && hasHave)) {
-    return { runs: [], offs: curOffs, faces, each: false };
+  const baseEach = drawnEach(e, tk.pickNet?.edgeDraw?.get(h.edge));
+  // T-5126, T-5253: plain 1-track and standard 4 m full 2-track non-merge pieces use the standard full box
+  if (!across && standardLayout(offs) && !subset && !(hasNew && hasHave)) {
+    return { runs: [], offs, faces, each: baseEach };
   }
-  const useOffs = across || apart ? offs : curOffs;
+  const each = across || subset || (hasNew && hasHave) || baseEach;
   const runs: PickRun[] = [];
   if (!hasNew || !hasHave) {
     let start = slots[0], prev = slots[0];
@@ -514,23 +510,23 @@ function pickSpans(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[]
       const s = slots[i];
       if (s === prev) continue;
       if (s !== prev + 1) {
-        runs.push({ span: spanForRun(useOffs, start, prev), have: !hasNew, lo: start, hi: prev });
+        runs.push({ span: spanForRun(offs, start, prev), have: !hasNew, lo: start, hi: prev });
         start = s;
       }
       prev = s;
     }
-    runs.push({ span: spanForRun(useOffs, start, prev), have: !hasNew, lo: start, hi: prev });
-    return { runs, offs: useOffs, faces, each: true };
+    runs.push({ span: spanForRun(offs, start, prev), have: !hasNew, lo: start, hi: prev });
+    return { runs, offs, faces, each };
   }
   for (let a = 0; a < states.length; ) {
     const st = states[a];
     if (st !== 1 && st !== 2) { a++; continue; }
     let b = a;
     while (b + 1 < states.length && states[b + 1] === st) b++;
-    runs.push({ span: spanForRun(useOffs, a, b), have: st === 2, lo: a, hi: b });
+    runs.push({ span: spanForRun(offs, a, b), have: st === 2, lo: a, hi: b });
     a = b + 1;
   }
-  return { runs, offs: useOffs, faces, each: true };
+  return { runs, offs, faces, each };
 }
 
 /** T-5069, T-5063: replace the single ghost box with per-run boxes (blue for new platforms, lighter blue for existing
@@ -725,7 +721,9 @@ export function placedBox(tk: Tools, p: Exclude<Snap,{kind:"free"}>): StationBox
   // (T-4857, T-5063, T-5429: one box per contiguous run of tracks on pieces of 3 or more / spread / wide, as the map spans it)
   const slotPiece=node.anchor??node.slotsOn;
   const ae=slotPiece!==undefined?w.edges.find((e)=>e.id===slotPiece):undefined;
-  const spans=stationSpans(ae,slotPiece!==undefined?tk.pickNet?.edgePts.get(slotPiece):undefined,node.slots,lx,ly,false,node.anchor===undefined?{node:node.id,first:b.ways[0]}:undefined);
+  const slotPts=slotPiece!==undefined?tk.pickNet?.edgePts.get(slotPiece):undefined;
+  const end=node.anchor===undefined&&ae&&slotPts?{first:b.ways[0],pts:slotPts,atA:ae.a===node.id}:undefined;
+  const spans=stationSpans(node.slotOffs,node.slots,false,end);
   const one=!spans.length && st?.one===1 && st.oneHeading!==undefined ? oneSideAlong(st.oneHeading,rightHand.peek()===false,sh.ax,sh.ay) : 0;
   const side=one||b.outside?.(sh)||0;
   return {lx:x,ly:y,ways:b.ways,perM:b.perM,plat:node.platform,side,tram:!!node.kind||!!node.brtStation,mid:!one&&side!==0,...(spans.length?{spans}:{}),...(way?{way}:{})};

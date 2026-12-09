@@ -443,8 +443,11 @@ impl TrackApi {
             let len = net.edge_len[l.piece as usize];
             let at = |c: f64| geom::pos_at(net.edge_pieces(l.piece), c.clamp(0.0, len));
             let k = net.k_at(at(mid).1);
-            // T-5090: arrow ends stay at each track's current (pre-spread) drawn position; the 7th value keeps the post-spread offset (T-4991, T-5126) for the ghost box
+            // arrow ends stay at each track's current (pre-spread) drawn position; the 7th value is the track's
+            // offset as drawn there (eased, ramped, then pushed) for the ghost box (`wedge::station_pick_wedge` writes
+            // the wedge's side of the same column)
             let own = net.track_off_at(l.piece, l.key, mid) * k;
+            let ease = own / k - net.spread_push_at(l.piece, l.key, mid, &[]) - net.edge_recs[l.piece as usize].slot_off_m(l.slot);
             let pushed: f64 = shifts.iter().filter(|p| p.0 == l.piece && p.1 == l.key).map(|p| p.2).sum();
             let post_push = self.pushed_at_excluding(l.piece, l.key, mid, &joined_nodes) + pushed;
             let ci = match ends_cache.iter().position(|c| c.0 == l.piece && c.1 == mid.to_bits() && c.2 == plat) {
@@ -481,7 +484,7 @@ impl TrackApi {
                 pb.1,
                 way as f64,
                 state,
-                l.off / kh + if l.turned { -post_push } else { post_push },
+                l.off / kh + if l.turned { -(ease + post_push) } else { ease + post_push },
                 face as f64,
             ];
             out.extend(row);

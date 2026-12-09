@@ -887,3 +887,104 @@ fn t5852_node_station_terminus_emits_terminal_branch() {
     assert!((west_end[0] / k - 940.0).abs() < 1.0, "West terminal row reaches 940: {}", west_end[0] / k);
     check_i5(&a, "t5852-node-terminus");
 }
+
+/// T-5857 (R37): `station_slot_offs` and `station_pick`'s offset column match the drawn rails from `rail_polylines_of`
+/// within 1 cm on eased track, node stations, and pushed-apart four-track stations.
+#[test]
+fn t5857_station_offsets_are_the_drawn_rails() {
+    use crate::track::params::PLATFORM_MIN;
+    use crate::track::wasm::stations::{STATION_PICK_HEADER, STATION_PICK_STRIDE, TEMPLATE_SIDE};
+    use crate::track::wasm::test_util::scenes::{eased_joint, four_track, node_station};
+
+    // 1. Eased double (12 m narrowing to 4 m): pick and placed station offsets match the drawn rails
+    let ej = eased_joint();
+    let mut a = ej.a;
+    let piece = ej.narrow_piece;
+    let len = a.w.net.edge_len[piece as usize];
+    // TAPER_M = 40 m and platform_clear(PLATFORM_MIN=60) = 31 m, so sample just past 31 m where the taper is still > 0.5 m off +-2 m.
+    let plat = PLATFORM_MIN;
+    let s_mid = (311..400)
+        .map(|i| i as f64 * 0.1)
+        .find(|&s| {
+            s <= len - 31.1 && {
+                let offs = a.w.net.slot_offs_at(piece, s);
+                offs.len() == 2 && (offs[0] - offs[1]).abs() > 5.0 && (offs[0] - offs[1]).abs() < 11.0
+            }
+        })
+        .expect("an eased chainage on narrow_piece clear of the taper joint with spacing between 5 and 11 m");
+    let (mx, my, th) = crate::track::geom::pos_at(a.w.net.edge_pieces(piece), s_mid);
+    let pick = a.station_pick(piece, mx, my, plat, TEMPLATE_SIDE, 2, mx, my);
+    assert!(!pick.is_empty(), "station_pick accepted on eased double at s={s_mid}");
+    let pick_offs: Vec<f64> = pick[STATION_PICK_HEADER..].chunks(STATION_PICK_STRIDE).map(|r| r[6]).collect();
+    assert_eq!(pick_offs.len(), 2, "two pick rows: {pick_offs:?}");
+
+    let before: std::collections::BTreeSet<u32> = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n)).collect();
+    let r = a.add_station_as(3, piece, mx, my, plat, "Eased".into(), TEMPLATE_SIDE, 2, mx, my);
+    assert_eq!(r, 0, "place eased station: {}", a.issues());
+    let st = (0..a.w.net.node_count() as u32)
+        .find(|&n| a.w.net.node_ok(n) && !before.contains(&n) && a.w.net.platform_len(n) > 0)
+        .expect("placed eased station");
+    let st_offs = a.station_slot_offs(st);
+    assert_eq!(st_offs.len(), 2, "two slot offsets: {st_offs:?}");
+    assert!(
+        (st_offs[0] - 2.0).abs() > 0.5 && (st_offs[1] + 2.0).abs() > 0.5,
+        "eased station offsets differ from +-2 m by >0.5 m: {st_offs:?}"
+    );
+    for (slot, (&so, &po)) in st_offs.iter().zip(&pick_offs).enumerate() {
+        assert!((so - po).abs() < 0.01, "slot {slot}: station_slot_offs {so} vs pick {po}");
+    }
+    let assert_offs_match_rails = |api: &TrackApi, station: u32, label: &str| {
+        let offs = api.station_slot_offs(station);
+        let (st_piece, st_s) = api.w.net.slot_place(station).expect("slot_place for station");
+        let (cx, cy, cth) = crate::track::geom::pos_at(api.w.net.edge_pieces(st_piece), st_s);
+        let (tx, ty) = (cth.cos(), cth.sin());
+        let (nx, ny) = (-cth.sin(), cth.cos());
+        let k = api.w.net.k_at(cy);
+        let rv = api.rail_polylines_of(&[st_piece]);
+        let (rrows, rpts) = unpack(&rv, RAIL_STRIDE);
+        assert_eq!(rrows.len(), offs.len(), "{label}: rail polyline count matches slot count");
+        for row in &rrows {
+            let slot = row[3] as usize;
+            let seg = row_pts(row, &rpts);
+            let mut lat = None;
+            for w in seg.windows(2) {
+                let d0 = (w[0][0] - cx) * tx + (w[0][1] - cy) * ty;
+                let d1 = (w[1][0] - cx) * tx + (w[1][1] - cy) * ty;
+                if (d0 <= 0.0 && d1 >= 0.0) || (d0 >= 0.0 && d1 <= 0.0) {
+                    let t = if (d1 - d0).abs() < 1e-12 { 0.0 } else { -d0 / (d1 - d0) };
+                    let px = w[0][0] + (w[1][0] - w[0][0]) * t;
+                    let py = w[0][1] + (w[1][1] - w[0][1]) * t;
+                    lat = Some(((px - cx) * nx + (py - cy) * ny) / k);
+                    break;
+                }
+            }
+            let rail_off = lat.expect("rail crosses station middle");
+            assert!(
+                (offs[slot] - rail_off).abs() < 0.01,
+                "{label} slot {slot}: station_slot_offs {} vs drawn rail {rail_off}",
+                offs[slot]
+            );
+        }
+    };
+    let _ = th;
+    assert_offs_match_rails(&a, st, "eased_joint");
+
+    // 2. Node station: Mid has 3 offsets equal to slot_offs_at(xm, end)
+    let ns = node_station();
+    let (ns_e, ns_s) = ns.a.w.net.slot_place(ns.mid).expect("slot_place for Mid");
+    let ns_offs = ns.a.station_slot_offs(ns.mid);
+    assert_eq!(ns_offs.len(), 3, "Mid has 3 slot offsets: {ns_offs:?}");
+    let expected_ns = ns.a.w.net.slot_offs_at(ns.xm, if ns_e == ns.xm { ns_s } else { ns.a.w.net.edge_len[ns.xm as usize] });
+    for (i, (&got, &exp)) in ns_offs.iter().zip(&expected_ns).enumerate() {
+        assert!((got - exp).abs() < 1e-9, "node_station Mid slot {i}: {got} vs {exp}");
+    }
+
+    // 3. Four-track pushed-apart station: B's offsets equal slot_offs_at(main, mid) and match drawn rails
+    let ft = four_track();
+    let (ft_e, ft_s) = ft.a.w.net.slot_place(ft.st_b).expect("slot_place for B");
+    assert_eq!(ft_e, ft.main);
+    let ft_offs = ft.a.station_slot_offs(ft.st_b);
+    let expected_ft = ft.a.w.net.slot_offs_at(ft.main, ft_s);
+    assert_eq!(ft_offs, expected_ft, "four_track B offsets match slot_offs_at(main, mid)");
+    assert_offs_match_rails(&ft.a, ft.st_b, "four_track B");
+}

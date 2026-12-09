@@ -556,6 +556,10 @@ impl Network {
         let e = c >> 1;
         Some((e, if c & 1 == 0 { 0.0 } else { self.edge_len[e as usize] }))
     }
+    /// Drawn lateral offsets (m, left looking a to b) of every slot of station `n`'s piece at the station (`slot_place`).
+    pub fn station_slot_offs(&self, n: u32) -> Vec<f64> {
+        self.slot_place(n).map_or(vec![], |(e, s)| self.slot_offs_at(e, s))
+    }
     /// T-5429: the slot on piece `e` (from the left looking a to b) of station `n`'s platform at `a`, one named on another
     /// piece ending at `n` through the node's axis slots (validate.rs: the pieces at a by-track node have as many
     /// tracks); None where it has none on `e`.

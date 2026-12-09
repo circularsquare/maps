@@ -28,7 +28,6 @@ import {
 } from "./networkTypes";
 import { oneWayTrackChevrons } from "./oneWayMarks";
 import { platformSpans, runsAgainst, type PlatformSpan } from "./stationGeometry";
-import { fractionAlong } from "./stationSnap";
 import { F_MEMBER } from "./strokeSlots";
 
 /** Stroke segments into typed arrays that grow by doubling (number[] pushes cost ~25 ms for a
@@ -414,14 +413,6 @@ export const NO_TRACKS: number[] = [];
  * b) and the length of the S before `from` and of the S after `to` (shares of the piece). */
 export const SPREAD_N = 6;
 
-/** T-4828: how far track `t`'s station platforms push it aside at `at` (a share of its piece from a), m left looking a to
- * b: the pushes whose platforms hold `at` (a station's box sits on its platforms; the S beyond them is the sim's to draw) */
-function platformPush(spread: readonly number[], t: number, at: number): number {
-  let o = 0;
-  for (let k = 0; k + SPREAD_N - 1 < spread.length; k += SPREAD_N) if (spread[k] === t && at >= spread[k + 1] - 1e-9 && at <= spread[k + 2] + 1e-9) o += spread[k + 3];
-  return o;
-}
-
 /** T-5121: whether a single-track piece eases as one full-length smooth S (crossover or parting S): both ends sit on
  * opposite sides of its base offset `offs[0]`. */
 export const isFullS = (offs: readonly number[]) => offs.length === 3 && (offs[1] - offs[0]) * (offs[2] - offs[0]) < -1e-6;
@@ -465,14 +456,14 @@ export const parallelTracks = (pts: Float32Array, offs: readonly number[]): Floa
   Array.from({ length: offs.length / 3 }, (_, t) => (offs[t * 3] ? shifted(pts, () => offs[t * 3]) : pts));
 
 /** T-4847: the tracks of `offs` (`offsetsOf`, the sim's id order) by slot, from the left looking a to b (internal to
- * `slotOffsets` until T-5857 deletes both). */
+ * `slotOffsets` until T-5858 deletes both). */
 const slotOrder = (offs: readonly number[]) => Array.from({ length: offs.length / 3 }, (_, t) => t).sort((p, q) => offs[q * 3] - offs[p * 3]);
 
-/** T-4847: each track's offset from piece `e`'s centre line, m left looking a to b, by slot from the left; T-4828: `at`
- * (a share of the piece from a) where its stations push them aside (`ClockEdge.spread`), else their own. */
-export function slotOffsets(e: { offsets?: number[]; tracks: number; spread?: number[]; lengthM?: number }, at?: number): number[] {
-  const offs = offsetsOf(e), sp = at !== undefined && e.spread?.length ? e.spread : null;
-  return slotOrder(offs).map((t) => offs[t * 3] + (sp ? platformPush(sp, t, at!) : 0));
+/** T-4847: each track's base offset from piece `e`'s centre line, m left looking a to b, by slot from the left
+ * (base-only until T-5858 deletes it with `slotOrder`). */
+export function slotOffsets(e: { offsets?: number[]; tracks: number }): number[] {
+  const offs = offsetsOf(e);
+  return slotOrder(offs).map((t) => offs[t * 3]);
 }
 
 /** Whether the track in `slot` of piece `e` connects to nothing at its end b (`atB`) or a (`ClockEdge.loose`, which is
@@ -525,59 +516,45 @@ export function centerOffsetM(e: Pick<ClockEdge, "offsets" | "tracks"> | undefin
   return Number.isFinite(lo) ? (lo + hi) * 0.5 : 0;
 }
 
-/** Whether piece `e` (with < 3 tracks) has non-standard track offsets (shifted single track, or double track not
- * symmetric at ±2 m). Shared by `anchorSpans` and `stationTool.ts` `pickSpans`. */
-export function isWideNarrowEdge(e: Pick<ClockEdge, "offsets" | "tracks">): boolean {
-  if (!e.offsets?.length || e.tracks >= 3) return false;
-  return e.tracks === 1
-    ? Math.abs(e.offsets[0]) > 0.01
-    : Math.abs(e.offsets[0] + e.offsets[3]) > 0.01 || Math.abs(Math.abs(e.offsets[0] - e.offsets[3]) - 4) > 0.01;
+/** Whether a piece's drawn per-slot offsets are a standard unshifted single or symmetric `2 * HALF_GAP_M` double. */
+export function standardLayout(offs: readonly number[]): boolean {
+  if (offs.length === 1) return Math.abs(offs[0]) <= 0.01;
+  if (offs.length === 2) {
+    return Math.abs(offs[0] + offs[1]) <= 0.01 && Math.abs(Math.abs(offs[0] - offs[1]) - 2 * HALF_GAP_M) <= 0.01;
+  }
+  return false;
 }
 
-/** T-4857, T-5063: where an anchor's box(es) lie across its piece `e` (`platformSpans`), one per contiguous run of
- * `slots` (`ClockNode.slots`); empty for plain 1-track and unspread, unshifted 2-track anchors (which use the standard
- * station box / one-track bar) unless `force` is set (e.g. blueprint additions beside a built station, or `plannedSlots`).
- * T-4828: `at`, the anchor's share of the way along the piece from a, where its tracks are pushed apart (`anchorAt`). */
+/** T-4857, T-5063: where an anchor's box(es) lie across its piece (`platformSpans`), one per contiguous run of `slots`
+ * (`ClockNode.slots`) using the sim's drawn per-slot offsets (`ClockNode.slotOffs`); empty for a standard 1-track or
+ * symmetric 4 m 2-track layout (which uses the standard station box / one-track bar) unless `force` is set. */
 export function anchorSpans(
-  e: Pick<ClockEdge, "offsets" | "tracks" | "spread" | "lengthM"> | undefined,
+  offs: readonly number[] | undefined,
   slots: readonly number[] | undefined,
-  at?: number,
   force = false,
 ): PlatformSpan[] {
-  if (!e || !slots?.length) return [];
-  const curOffs = slotOffsets(e, at);
-  if (!force && e.tracks < 3) {
-    const spread = !!e.spread?.length && at !== undefined && slotOffsets(e).some((o, i) => Math.abs(o - curOffs[i]) > 0.01);
-    if (!spread && !isWideNarrowEdge(e)) return [];
-  }
-  return platformSpans(curOffs, slots);
+  if (!offs?.length || !slots?.length) return [];
+  if (!force && standardLayout(offs)) return [];
+  return platformSpans(offs, slots);
 }
 
-/** T-5429: `anchorSpans` of a station's `slots` across piece `e` (drawn along `pts`, a to b), the piece they count on
- * (`ClockNode.anchor`, else `slotsOn`), the station at local (x, y). `end`, for a station at a track end `node` of `e`:
- * the way its box is laid out along from there (`platformShape`'s first); where that runs against `e` its spans mirror. */
+/** T-5429: `anchorSpans` of a station's `slots` using its sim per-slot offsets `offs`. `end`, for a station at a track
+ * end of its `slotsOn` piece: the way its box is laid out along from there (`platformShape`'s first) against `pts`;
+ * where that runs against the piece its spans mirror. */
 export function stationSpans(
-  e: Pick<ClockEdge, "a" | "offsets" | "tracks" | "spread" | "lengthM"> | undefined,
-  pts: ArrayLike<number> | undefined,
+  offs: readonly number[] | undefined,
   slots: readonly number[] | undefined,
-  x: number,
-  y: number,
   force: boolean,
-  end?: { node: number; first: ArrayLike<number> },
+  end?: { first: ArrayLike<number>; pts: ArrayLike<number>; atA: boolean },
 ): PlatformSpan[] {
-  const spans = anchorSpans(e, slots, anchorAt(e, pts, x, y), force);
-  return end && e && pts && spans.length && runsAgainst(end.first, pts, e.a === end.node) ? spans.map((s) => ({ ...s, off: -s.off })) : spans;
+  const spans = anchorSpans(offs, slots, force);
+  return end && spans.length && runsAgainst(end.first, end.pts, end.atA) ? spans.map((s) => ({ ...s, off: -s.off })) : spans;
 }
 
-/** T-4828: an anchor at local point (x, y)'s share of the way along its piece `e` from a (`anchorSpan`), where the piece
- * is pushed apart at stations; undefined where it is not (the share would change nothing). */
-export const anchorAt = (e: Pick<ClockEdge, "spread"> | undefined, pts: ArrayLike<number> | undefined, x: number, y: number): number | undefined =>
-  e?.spread?.length && pts && pts.length >= 6 ? fractionAlong(pts, x, y) : undefined;
-
-/** T-4828: whether piece `e` is drawn track by track where a single track or the tracks of a double would be one stroke:
- * 3 tracks or more, or its tracks pushed apart at a station (`ClockEdge.spread`). A tool outlining its tracks
- * (`slotLines`) draws each then. */
-export const drawnEach = (e: Pick<ClockEdge, "tracks" | "spread">): boolean => e.tracks > 2 || !!e.spread?.length;
+/** Whether piece `e` is drawn track by track rather than as one stroke: 3+ tracks, station spread, or a double whose
+ * drawn edge (`DrawnEdge.lane`) draws its two rails apart (`lane === 0`). The drawn edge decides for doubles. */
+export const drawnEach = (e: Pick<ClockEdge, "tracks" | "spread">, d?: DrawnEdge): boolean =>
+  e.tracks > 2 || !!e.spread?.length || (e.tracks === 2 && d?.lane === 0);
 
 /** T-5473: the network the page draws, and (T-5837) a reader for `clickMap`'s patched view when edits are ahead of it */
 let shownNet: Pick<NetworkBuffers, "edgePts" | "edgeDraw"> | undefined;

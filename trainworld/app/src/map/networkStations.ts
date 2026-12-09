@@ -52,10 +52,8 @@ import { stationOutside } from "./stationSide";
 import type { singleSplitEnds } from "./terminalBays";
 import {
   StrokeBuilder,
-  anchorAt,
   drawnEach,
   oneSideAlong,
-  slotOffsets,
   stationSpans,
 } from "./trackStrokes";
 
@@ -288,7 +286,7 @@ export function buildStations(
   lap: (k: string) => void,
 ): StationsBuildResult {
   const { at: nodeEnds, edgeEnds } = side;
-  const { edgePts, fresh, gone, rowsNew, keptEdge } = eb;
+  const { edgePts, edgeDraw, fresh, gone, rowsNew, keptEdge } = eb;
   const { countsWas, counted } = lb;
   const onEdge = counted.counts;
   const served = counted.served;
@@ -441,8 +439,11 @@ export function buildStations(
     // T-4857, T-5063, T-5429: one box per contiguous run of slots on 3+-track / spread / wide / planned pieces, for any
     // station whose platforms name their tracks (an anchor, or a node station by slot along `slotsOn`)
     const slotPiece = piece ?? n.slotsOn;
+    const slotEdge = slotPiece !== undefined ? edgeEnds.get(slotPiece) : undefined;
+    const slotPts = slotPiece !== undefined ? edgePts.get(slotPiece) : undefined;
+    const end = piece === undefined && ids.length && slotEdge && slotPts ? { first: way(n.id, ids[first]), pts: slotPts, atA: slotEdge.a === n.id } : undefined;
     const spans = slotPiece !== undefined && (piece !== undefined || ids.length)
-      ? stationSpans(edgeEnds.get(slotPiece), edgePts.get(slotPiece), n.slots, p[0], p[1], !!n.plannedSlots?.length, piece === undefined ? { node: n.id, first: way(n.id, ids[first]) } : undefined)
+      ? stationSpans(n.slotOffs, n.slots, !!n.plannedSlots?.length, end)
       : [];
     const sameSpans = (a: readonly PlatformSpan[] | undefined, b: readonly PlatformSpan[]) => {
       const na = a?.length ?? 0;
@@ -576,8 +577,7 @@ export function buildStations(
     const piece = n.anchor !== undefined && edgeEnds.has(n.anchor) ? n.anchor : undefined;
     const pe0 = piece !== undefined ? edgeEnds.get(piece) : undefined;
     if (pe0 && n.faces?.length) {
-      const p = nodeLocal.get(n.id) ?? toLocal(n.lng, n.lat);
-      const offs = slotOffsets(pe0, anchorAt(pe0, edgePts.get(piece!), p[0], p[1]));
+      const offs = n.slotOffs ?? [];
       const nTracks = offs.length;
       if (nTracks > 0) {
         const faceOf = new Uint8Array(nTracks);
@@ -589,7 +589,7 @@ export function buildStations(
           const u = ((faceOf[0] >> 2) & 3) || ((faceOf[0] >> 4) & 3);
           faceOf[0] = (flags & ST_ONE_NEG) !== 0 ? (1 | (u << 2)) : (2 | (u << 4));
         }
-        const each = drawnEach(pe0);
+        const each = drawnEach(pe0, edgeDraw.get(piece!));
         const perM = 1 / Math.cos(n.lat * Math.PI / 180);
         const pack = (mode: number, u0: number, u1: number) => mode | ((u0 & 3) << 3) | ((u1 & 3) << 5);
         const spans = stationsSeen.get(n.id)?.spans;
@@ -665,11 +665,8 @@ export function buildStations(
     };
     const trackShiftM = (idx: number, slot: number): number => {
       const n = st[idx];
-      const pe = n.anchor !== undefined ? edgeEnds.get(n.anchor) : undefined;
-      if (!pe) return 0;
-      const p = nodeLocal.get(n.id) ?? toLocal(n.lng, n.lat);
-      const offs = slotOffsets(pe, anchorAt(pe, edgePts.get(n.anchor!), p[0], p[1]));
-      if (slot < 0 || slot >= offs.length) return 0;
+      const offs = n.slotOffs;
+      if (!offs || slot < 0 || slot >= offs.length) return 0;
       const boxOff = stationsSeen.get(n.id)?.spans?.[0]?.off ?? 0;
       return offs[slot] - boxOff;
     };
@@ -710,7 +707,8 @@ export function buildStations(
           ? shapeFromPoints(worldLineToLocal(n.line, n.x, n.y, p[0], p[1], (x, y) => toLocal(...packToLngLat(x, y))), halfM)
           : { mx: 0, my: 0, ax: Math.cos(n.heading) * halfM, ay: -Math.sin(n.heading) * halfM, phi: 0 })
       : platformShape(ids.map((id) => way(n.id, id)), 0, halfM);
-    for (const span of stationSpans(pe0, pts, n.plannedSlots, p[0], p[1], true, n.anchor === undefined ? { node: n.id, first: way(n.id, ids[0]) } : undefined)) {
+    const end = n.anchor === undefined && pts.length ? { first: way(n.id, ids[0]), pts, atA: pe0.a === n.id } : undefined;
+    for (const span of stationSpans(n.slotOffs, n.plannedSlots, true, end)) {
       const { sh, half } = spanBox(sh0, perM, span);
       planBoxes.push({ lx: p[0], ly: p[1], flag: 2 | spanFlags(span) | (n.kind || n.brtStation ? ST_TRAM : 0), sh, half });
     }

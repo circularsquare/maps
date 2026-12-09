@@ -98,7 +98,7 @@ impl TrackApi {
     /// station it would add a platform to (-1 for a new one), the track count, then per track from the left looking
     /// a to b its platform's two ends (x0, y0, x1, y1, world frame, T-5090: at the track's current pre-spread drawn
     /// position), its way (1 a to b, 2 b to a, 3 both), 0 where it gets no platform, 1 a new one, 2 one the station
-    /// has, and its offset left of the hovered piece's centre line (m; T-4991: where its platforms would push it, for
+    /// has, and its offset left of the hovered piece's centre line (m; as drawn there: eased, ramped, then pushed, for
     /// the ghost box). Where the window covers pieces beside, the rows are every track side by side across those
     /// pieces. Empty where nothing would be placed on the piece (refused, a node).
     #[allow(clippy::too_many_arguments)]
@@ -139,6 +139,12 @@ impl TrackApi {
             }
         }
         out
+    }
+
+    /// Drawn lateral offsets (m, left looking a to b) of every slot of station `node`'s piece at the station
+    /// (`Network::station_slot_offs`), in slot order; empty for any other node.
+    pub fn station_slot_offs(&self, node: u32) -> Vec<f64> {
+        self.w.net.station_slot_offs(node)
     }
 
     /// T-4857, T-5063, T-5429: the slots (from the left looking a to b along `station_slot_place`'s piece,

@@ -206,6 +206,8 @@ export interface TrackNode {
   placeSlots?: number[];
   /** T-4857: on a piece of 3 tracks or more, the slots its platforms are on (`ClockNode.slots`) */
   slots?: number[];
+  /** Drawn lateral offsets (m, left looking a to b) of every slot of `anchor` / `slotsOn` at the station (`ClockNode.slotOffs`) */
+  slotOffs?: number[];
 }
 
 export interface Save {
@@ -478,6 +480,7 @@ export interface MovePlanNode {
   level: Level;
   heading: number;
   platformLen: number;
+  slotOffs: number[];
 }
 
 export interface MovePlanAnchor {
@@ -492,6 +495,7 @@ export interface MovePlanAnchor {
   level: Level;
   heading: number;
   platformLen: number;
+  slotOffs: number[];
 }
 
 export interface MovePlanView {

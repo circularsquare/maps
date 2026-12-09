@@ -486,8 +486,8 @@ impl TrackApi {
     /// Empty when `MovePlan` is empty. Otherwise:
     /// `[group_count, edge_count, node_count, anchor_count,
     ///   per planned edge: id, group_root, off (1/0), tracks, kind, sample_count, ...samples (x, y, z),
-    ///   per planned node: id, group_root, off (1/0), x, y, level, heading, platform_len,
-    ///   per planned anchor: id, group_root, off (1/0), piece, mid, x, y, level, heading, platform_len]`.
+    ///   per planned node: id, group_root, off (1/0), x, y, level, heading, platform_len, slot_offs_count, ...slot_offs,
+    ///   per planned anchor: id, group_root, off (1/0), piece, mid, x, y, level, heading, platform_len, slot_offs_count, ...slot_offs]`.
     pub fn move_plan_rows(&mut self) -> Vec<f64> {
         let groups = self.w.net.move_plan.groups(&self.w.net);
         if groups.is_empty() {
@@ -516,16 +516,13 @@ impl TrackApi {
 
         self.try_with_planned_view(true, |this| {
             let net = &this.w.net;
-            let mut out = vec![
-                groups.len() as f64,
-                edge_group.len() as f64,
-                node_group.len() as f64,
-                anchor_group.len() as f64,
-            ];
+            let mut out = vec![groups.len() as f64, 0.0, 0.0, 0.0];
+            let (mut n_edges, mut n_nodes, mut n_anchors) = (0usize, 0usize, 0usize);
             for (&e, &(root, off)) in &edge_group {
                 if !net.edge_ok(e) {
                     continue;
                 }
+                n_edges += 1;
                 let ei = e as usize;
                 let mut pts = vec![];
                 render_samples(net.edge_pieces(e), net.edge_vert(e), &mut pts);
@@ -543,7 +540,9 @@ impl TrackApi {
                 if !net.node_ok(n) {
                     continue;
                 }
+                n_nodes += 1;
                 let ni = n as usize;
+                let offs = net.station_slot_offs(n);
                 out.extend([
                     n as f64,
                     root as f64,
@@ -553,19 +552,23 @@ impl TrackApi {
                     net.node_level[ni].levels(),
                     net.node_heading[ni],
                     net.platform_len(n) as f64,
+                    offs.len() as f64,
                 ]);
+                out.extend(offs);
             }
             for (&m, &(root, off)) in &anchor_group {
                 if !net.node_ok(m) {
                     continue;
                 }
                 let Some((piece, mid)) = net.anchor_of(m) else { continue };
+                n_anchors += 1;
                 let mi = m as usize;
                 let (x, y, heading) = if net.edge_ok(piece) {
                     geom::pos_at(net.edge_pieces(piece), mid.clamp(0.0, net.edge_len[piece as usize]))
                 } else {
                     (net.node_x[mi], net.node_y[mi], net.node_heading[mi])
                 };
+                let offs = net.station_slot_offs(m);
                 out.extend([
                     m as f64,
                     root as f64,
@@ -577,8 +580,13 @@ impl TrackApi {
                     net.node_level[mi].levels(),
                     heading,
                     net.platform_len(m) as f64,
+                    offs.len() as f64,
                 ]);
+                out.extend(offs);
             }
+            out[1] = n_edges as f64;
+            out[2] = n_nodes as f64;
+            out[3] = n_anchors as f64;
             Ok(out)
         })
         .unwrap_or_default()

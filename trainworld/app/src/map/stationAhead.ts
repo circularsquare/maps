@@ -56,7 +56,9 @@ export function drawnBox(n: NetworkBuffers, node: number, changes: { plat?: numb
   // (T-4857, T-5063, T-5429: one box per contiguous run of tracks on pieces of 3 or more / spread / wide)
   const slotPiece = nd.anchor ?? nd.slotsOn;
   const ae = slotPiece !== undefined ? w.edges.find((e) => e.id === slotPiece) : undefined;
-  const spans = stationSpans(ae, slotPiece !== undefined ? n.edgePts.get(slotPiece) : undefined, nd.slots, n.stations[i * 3], n.stations[i * 3 + 1], (f & ST_SPAN) !== 0, piece ? undefined : { node, first: ways[0] });
+  const slotPts = slotPiece !== undefined ? n.edgePts.get(slotPiece) : undefined;
+  const end = !piece && ae && slotPts ? { first: ways[0], pts: slotPts, atA: ae.a === node } : undefined;
+  const spans = stationSpans(nd.slotOffs, nd.slots, (f & ST_SPAN) !== 0, end);
   return { lx: n.stations[i * 3], ly: n.stations[i * 3 + 1], ways, perM: 1 / Math.cos((nd.lat * Math.PI) / 180), plat: changes.plat ?? nd.platform, side: changes.side ?? side, tram: (f & ST_TRAM) !== 0, mid: changes.mid ?? ((f & ST_ONE_MID) !== 0), built: changes.built ?? ((f & ST_BLUEPRINT) === 0), ...(spans.length ? { spans } : {}) };
 }
 

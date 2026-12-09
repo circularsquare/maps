@@ -31,7 +31,7 @@ import type { ClockClient } from "../workers/clockClient";
 import { effect } from "@preact/signals";
 import { toLocal } from "./geo";
 import { isNodeInMovePlan, nodeHandleLocal, plannedNodeLocal, plannedNodePack } from "./movePlan";
-import { drawnEach, isWideNarrowEdge, previewStrokes, slotLines, strokesFromEdges } from "./trackStrokes";
+import { drawnEach, midOf, previewStrokes, slotLines, strokesFromEdges } from "./trackStrokes";
 import { edgeOf } from "../game/worldDiff";
 import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Overlay } from "./overlay";
@@ -302,8 +302,9 @@ export class BlueprintBox {
     const pickedLines = (e: number, whole = false) => {
       const a = n?.edgePts.get(e), s = whole ? undefined : side.get(e), row = wv && edgeOf(wv, e);
       if (!a) return null;
-      const each = row && (s !== undefined || row.tracks === 1 || drawnEach(row) || isWideNarrowEdge(row)) ? slotLines(a, row) : null;
-      const all = each ?? [a], spans = whole ? [] : parts.get(e) ?? [];
+      const d = n?.edgeDraw?.get(e);
+      const each = row && (s !== undefined || row.tracks === 1 || drawnEach(row, d)) ? slotLines(a, row) : null;
+      const all = each ?? [d ? midOf(d) : a], spans = whole ? [] : parts.get(e) ?? [];
       const on: Float32Array[] = [], off: Float32Array[] = [];
       all.forEach((l, k) => {
         if (s !== undefined && each && k !== s) return void off.push(l);

@@ -3,7 +3,7 @@
 // exception is a box beside a track it has no platform on (`hemmed`), which keeps its true width so that track stays
 // bare. The shader's rule is run from its own source, not a copy. Run with: npx vite-node src/map/stationWidth.test.ts
 import { BOX_HW_GLSL, BOX_WIDTH_ZOOM, boxHalfPx, boxHalfPxAtBoxZoom, boxKind, platformSpans, spanFlags, stationRing, TRAM_BOX, ST_TRAM, type StationStyle } from "./stationGeometry";
-import { anchorSpans, slotOffsets } from "./trackStrokes";
+import { anchorSpans } from "./trackStrokes";
 import { interp } from "./gl";
 import { LINE_PX } from "./rendererParts";
 import { unitPerPxAt } from "./geo";
@@ -22,25 +22,27 @@ const body = BOX_HW_GLSL.slice(BOX_HW_GLSL.indexOf("{") + 1, BOX_HW_GLSL.lastInd
   .replace(/max\(/g, "Math.max(");
 const glslHw = new Function("truePx", "perLoc", "flags", "boxes", "u_fixed", "u_ring", body) as (t: number, p: number, f: number, b: boolean, fx: { x: number; y: number }, r: number) => number;
 
-/** pieces as `slotOffsets` sees them: tracks, `offsets` (m, 3 numbers a track) and the slots' offsets at the station */
-function pieces(): { name: string; tracks: number; offsets?: number[]; spread?: boolean }[] {
-  const out: { name: string; tracks: number; offsets?: number[]; spread?: boolean }[] = [];
-  for (let tracks = 1; tracks <= 5; tracks++) out.push({ name: `${tracks} standard`, tracks });
-  out.push({ name: "1 shifted", tracks: 1, offsets: [3, 0, 0] });
-  out.push({ name: "2 shifted", tracks: 2, offsets: [5, 0, 0, 1, 0, 0] });
-  out.push({ name: "2 wide", tracks: 2, offsets: [4, 0, 0, -4, 0, 0] });
-  out.push({ name: "2 pushed apart beside another station", tracks: 2, offsets: [9, 0, 0, 1, 0, 0] });
-  out.push({ name: "4 pushed apart", tracks: 4, offsets: [9, 0, 0, 5, 0, 0, -5, 0, 0, -9, 0, 0] });
+/** pieces as `station_slot_offs` gives them: drawn per-slot offsets (m, left to right) at the station */
+function pieces(): { name: string; offs: number[] }[] {
+  const out: { name: string; offs: number[] }[] = [];
+  for (let tracks = 1; tracks <= 5; tracks++) {
+    out.push({ name: `${tracks} standard`, offs: Array.from({ length: tracks }, (_, k) => ((tracks - 1) / 2 - k) * 4) });
+  }
+  out.push({ name: "1 shifted", offs: [3] });
+  out.push({ name: "2 shifted", offs: [5, 1] });
+  out.push({ name: "2 wide", offs: [4, -4] });
+  out.push({ name: "2 pushed apart beside another station", offs: [9, 1] });
+  out.push({ name: "4 pushed apart", offs: [9, 5, -5, -9] });
   return out;
 }
 
 let checked = 0;
 for (const p of pieces()) {
-  const bySlot = slotOffsets({ tracks: p.tracks, offsets: p.offsets });
+  const bySlot = p.offs;
   const n = bySlot.length;
   for (let mask = 1; mask < 1 << n; mask++) {
     const slots = [...Array(n).keys()].filter((s) => mask & (1 << s));
-    const forced = anchorSpans({ tracks: p.tracks, offsets: p.offsets, lengthM: 300 }, slots, undefined, true);
+    const forced = anchorSpans(bySlot, slots, true);
     const spans = platformSpans(bySlot, slots);
     assert(forced.length === spans.length, `${p.name} ${slots}: anchorSpans and platformSpans disagree`);
     for (const span of spans) {

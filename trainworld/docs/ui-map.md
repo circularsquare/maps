@@ -559,12 +559,12 @@ number) and shows n as its symbol.
   platform, following the track's centre line sampled at 13 points (`platformShape`,
   `PLATFORM_POINTS`; straight on past an edge that stops short), flat-ended, centred on the station
   node, or at a dead end running from the node along the track. A station inside a piece of 3 tracks or more (or whose
-  tracks are shifted or pushed apart by station spread), and its ghost, lie over the tracks it has platforms on (would
+  tracks as drawn are shifted, eased or pushed apart by station spread), and its ghost, lie over the tracks it has platforms on (would
   have, for the ghost), drawing one separate box per contiguous run of covered tracks so uncovered middle tracks stay
   bare (e.g. tracks 1-2 and 4-5 on a 5-track piece leave track 3 visible, keeping one station label, dot, and click
-  target; T-5063): each box spans its run's track offsets plus 4 m past an outer side's track centre, or at most half
+  target; T-5063): each box spans its run's drawn track offsets from `station_slot_offs` plus 4 m past an outer side's track centre, or at most half
   the gap to an adjacent uncovered track so bare tracks stay clear of the box edge (`SPAN_RIM_M`, `spanForRun`, T-5191;
-  `station_slots`, `platformSpans`, `anchorSpans`, `ST_SPAN`, T-4857). Such a box is never narrower than the normal box
+  `station_slots`, `platformSpans`, `anchorSpans`, `ST_SPAN`, T-4857), and platform faces sit beside each track wherever the piece is drawn track by track (`drawnEach`). Such a box is never narrower than the normal box
   below, so side-by-side and pushed-apart stations keep the normal width (T-5438), except a box with a track of its piece
   right beside it that has no platform there (`hemmed`, `ST_HEMMED`): that one keeps its true width, with no tram
   share and on screen never narrower than the rim plus 1 px (T-4874; `boxHalfPx` and its shader twin). The normal
