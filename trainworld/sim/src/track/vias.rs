@@ -251,8 +251,9 @@ impl Network {
             return vec![];
         }
         let (stops, path) = (self.line_stops(l), self.line_path(l));
-        let sn = self.stop_nodes_for(path, stops);
-        let matched = (stops.len() >= 2).then(|| self.match_run(&sn.nodes, stops, &self.stop_turns(&sn, path), self.line_rules(l), &sn.arr)).flatten();
+        let fwd = crate::track::runs::run_nodes(self.line_runs(l), stops, 0);
+        let sn = self.stop_nodes_for(path, &fwd);
+        let matched = (fwd.len() >= 2).then(|| self.match_run(&sn.nodes, &fwd, &self.stop_turns(&sn, path), self.line_rules(l), &sn.arr)).flatten();
         let Some((at0, _)) = matched else { return vias.iter().copied().filter(|v| self.via_live(v)).collect() };
         let resolve = |v: &Via, st: &[u32], p: &[PathEntry], at: &[usize]| -> Option<(usize, Via)> {
             let t = self.via_target(v.hop_via());

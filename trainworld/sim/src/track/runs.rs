@@ -385,13 +385,17 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
                 routed_p.as_deref()
             }
         };
-        path0.and_then(|p0| {
-            let sn = net.stop_nodes_for(p0, order);
+        let match_path = |p0: &[PathEntry], ms: &[u32]| {
+            let sn = net.stop_nodes_for(p0, ms);
             let turns = net.stop_turns(&sn, p0);
-            let (at, stopped) = net.match_run(&sn.nodes, order, &turns, rules, &sn.arr)?;
+            let (at, stopped) = net.match_run(&sn.nodes, ms, &turns, rules, &sn.arr)?;
             let legs = net.legs(order, rules.ones);
             let rev_turns = net.path_turns(&sn, p0);
-            Some((sn, at, stopped, legs, rev_turns))
+            Some((sn, at, stopped, legs, rev_turns, ms.to_vec()))
+        };
+        path0.and_then(|p0| {
+            let fwd = path_hint.filter(|p| !p.is_empty()).map(|_| run_nodes_of(old0, order, false));
+            fwd.as_deref().filter(|f| *f != order).and_then(|f| match_path(p0, f)).or_else(|| match_path(p0, order))
         })
     } else {
         None
@@ -434,10 +438,10 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
             [Some(old0.iter().find(|s| s.serves == st).map_or(st, |s| s.node)), None]
         } else if player_one(old1, old0, st) {
             [None, Some(old1.iter().find(|s| s.serves == st).map_or(st, |s| s.node))]
-        } else if let Some((ref sn, ref at, ref stopped, ref legs, ref rev_turns)) = path_info {
+        } else if let Some((ref sn, ref at, ref stopped, ref legs, ref rev_turns, ref match_stops)) = path_info {
             if legs[j] {
                 if let Some(h) = net.leg_heading(st) {
-                    let other_r = usize::from(stopped[j]);
+                    let other_r = usize::from(stopped[j] && match_stops[j] == st);
                     let mut c = [None, None];
                     c[1 - other_r] = Some(pinned_in(1 - other_r, st).unwrap_or(st));
                     c[other_r] = pinned_in(other_r, st).or_else(|| pick_alt(st, h + PI, stored_stand_in(other_r, st), None, &mut taken, &mut claimed));
@@ -451,8 +455,13 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
                 let has_old_si = old_runs.iter().any(|r| r.iter().any(|s| s.serves == st && s.node != st));
                 let on_thru = stopped[j] && net.node_ok(st) && (net.way_limited(st) || has_old_si) && k > 0 && k < last_sn && !rev_turns.contains(&k);
                 if let Some(side) = on_thru.then(|| net.arrive_side(sn.arr[k - 1])).flatten() {
-                    let own = net.own_ways(st, sn.arr[k - 1], sn.arr[k]);
-                    let th0 = net.node_heading[st as usize] + if side == 0 { 0.0 } else { PI };
+                    let at_node = match_stops[j];
+                    let th0 = net.node_heading[at_node as usize] + if side == 0 { 0.0 } else { PI };
+                    let own = if at_node == st {
+                        net.own_ways(st, sn.arr[k - 1], sn.arr[k])
+                    } else {
+                        [net.serves_heading(st, th0), net.serves_heading(st, th0 + PI)]
+                    };
                     let headings = [th0, th0 + PI];
                     let mut c = [None, None];
                     for r in 0..2 {
@@ -595,6 +604,51 @@ pub fn ones_of(net: &Network, runs: &Runs, one_way: bool) -> Vec<(u32, u8)> {
         }
     }
     ones
+}
+
+/// For each stop `j` in `stops`, the serving node of the next `RunStop` in `run` (matched in reverse when `rev`, as
+/// `runs[1]` is stored reversed relative to `stops`) with `serves == stops[j]`, or `None` when the run passes it.
+fn run_nodes_opt_of(run: &[RunStop], stops: &[u32], rev: bool) -> Vec<Option<u32>> {
+    let n = run.len();
+    let item = |idx: usize| if rev { &run[n - 1 - idx] } else { &run[idx] };
+    let mut k = 0usize;
+    let mut out = Vec::with_capacity(stops.len());
+    for &st in stops {
+        if let Some(idx) = (k..n).find(|&idx| item(idx).serves == st) {
+            out.push(Some(item(idx).node));
+            k = idx + 1;
+        } else {
+            out.push(None);
+        }
+    }
+    out
+}
+
+fn run_nodes_of(run: &[RunStop], stops: &[u32], rev: bool) -> Vec<u32> {
+    run_nodes_opt_of(run, stops, rev).into_iter().zip(stops).map(|(m, &s)| m.unwrap_or(s)).collect()
+}
+
+/// For each stop `j` in `stops`, `Some(node)` of the next `RunStop` in `runs[r]` with `serves == stops[j]`, else `None`.
+/// `r == 1` matches `runs[1]` in reverse so indices align with `stops`.
+pub fn run_nodes_opt(runs: &Runs, stops: &[u32], r: usize) -> Vec<Option<u32>> {
+    run_nodes_opt_of(&runs[r], stops, r == 1)
+}
+
+/// For each stop `j` in `stops`, the node `runs[r]` stops at (`run_nodes_opt`), or `stops[j]` where the run passes it.
+pub fn run_nodes(runs: &Runs, stops: &[u32], r: usize) -> Vec<u32> {
+    run_nodes_of(&runs[r], stops, r == 1)
+}
+
+/// Every `(node, side, place)` stored on `runs` with `side < 2` and a platform, first per `(node, side)`.
+pub fn runs_places(runs: &Runs) -> Vec<(u32, u8, u8)> {
+    let mut out: Vec<(u32, u8, u8)> = vec![];
+    for s in runs.iter().flatten() {
+        let Some(place) = s.place.filter(|_| s.side < 2) else { continue };
+        if !out.iter().any(|x| x.0 == s.node && x.1 == s.side) {
+            out.push((s.node, s.side, place));
+        }
+    }
+    out
 }
 
 /// Stand-in `(serves, node)` pairs derived from `runs`.
@@ -770,13 +824,14 @@ impl LineData {
     }
 
     /// The stop-node list for `RoutedBack::stops` paired with `r1`: exact lines use run 1's actual stop nodes;
-    /// simple lines use `back_way_stops` so `service` and `validate` keep `back.stops.len() == self.stops.len()`
-    /// with passed one-way stops at their mirrored indices.
-    pub fn routed_back_stops(&self, net: &Network, id: u32) -> Vec<u32> {
+    /// simple lines read `run_nodes(&self.runs, &self.stops, 1)` reversed so `service` and `validate` keep
+    /// `back.stops.len() == self.stops.len()` with passed one-way stops at their mirrored indices.
+    pub fn routed_back_stops(&self, net: &Network, _id: u32) -> Vec<u32> {
         if self.exact || self.path.is_empty() || self.stops.is_empty() || self.asymmetric(net) {
             self.runs[1].iter().map(|s| s.node).collect()
         } else {
-            let b = net.back_way_stops(&self.stops, &self.path, self.rules(id), &self.picks);
+            let mut b = run_nodes(&self.runs, &self.stops, 1);
+            b.reverse();
             if exact_closed(&self.runs[0]) && !self.runs[1].is_empty() && self.runs[1].len() < b.len() { self.runs[1].iter().map(|s| s.node).collect() } else { b }
         }
     }
@@ -787,16 +842,16 @@ impl Network {
     /// `mid_batch`: inside `Op::Batch`, before `derive` rebuilds `stop_points` for a freshly split piece,
     /// `side_places` may be 0 for a while, so a by-track station with 3+ places counts as multi until then.
     pub(crate) fn runs_plats(&self, runs: &Runs, mid_batch: bool) -> Vec<(u32, u8, u8)> {
-        let mut plats: Vec<(u32, u8, u8)> = vec![];
-        for s in runs.iter().flatten() {
-            let Some(place) = s.place.filter(|_| s.side < 2 && self.node_ok(s.node)) else { continue };
-            let sp_len = self.side_places(s.node, s.side).len();
-            let multi = sp_len >= 2 || (mid_batch && sp_len == 0 && self.by_track(s.node) && self.station_places(s.node).len() >= 3);
-            if multi && !plats.iter().any(|x| x.0 == s.node && x.1 == s.side) {
-                plats.push((s.node, s.side, place));
-            }
-        }
-        plats
+        runs_places(runs)
+            .into_iter()
+            .filter(|&(node, side, _)| {
+                if !self.node_ok(node) {
+                    return false;
+                }
+                let sp_len = self.side_places(node, side).len();
+                sp_len >= 2 || (mid_batch && sp_len == 0 && self.by_track(node) && self.station_places(node).len() >= 3)
+            })
+            .collect()
     }
 
     /// Re-derive `line_plats` and `line_ones` for every live non-share rail line at the end of every `derive` (real or

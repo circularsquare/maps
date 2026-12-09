@@ -488,6 +488,28 @@ fn t5674_resplit_invariant_across_leg_flips() {
                 let stale = resplit(net, net.line_runs(l), net.line_exact[l as usize], net.line_stops(l), net.line_one_way[l as usize], Some(net.line_path(l)), &cx);
                 assert!(stale.is_none(), "rh={right_hand} {tag} line {l} resplit not None: {stale:?}\nstored={:?}", net.line_runs(l));
             }
+            // T-5675: readers agree with stored runs — chip `at` matches stored stand-in, service run 0's stop node equals `run_nodes`.
+            let runs = a.w.net.line_runs(l_pnq);
+            let stops = a.w.net.line_stops(l_pnq);
+            let fwd_expected = run_nodes(runs, stops, 0);
+            let svc_run0 = &a.w.svc.lines[l_pnq as usize].runs[0];
+            assert_eq!(svc_run0.stop_idx.len(), fwd_expected.len(), "rh={right_hand} {tag}: service run 0 stop count");
+            for (j, &exp) in fwd_expected.iter().enumerate() {
+                if !svc_run0.passes(j) {
+                    assert_eq!(svc_run0.nodes[svc_run0.stop_idx[j] as usize], exp, "rh={right_hand} {tag}: service run 0 stop {j} == run_nodes");
+                }
+            }
+            let chip = a.line_stop_picks(l_pnq);
+            let has_si = runs.iter().flatten().any(|rs| rs.node == s && rs.serves == n);
+            if has_si {
+                assert!(chip.len() >= 4, "rh={right_hand} {tag}: chip present when stand-in stored: {chip:?}");
+                let (at0, at1) = (chip[2] as u32, chip[3] as u32);
+                let mut pair = [at0, at1];
+                pair.sort_unstable();
+                let mut want = [n, s];
+                want.sort_unstable();
+                assert_eq!(pair, want, "rh={right_hand} {tag}: chip at = [N, S] when stand-in stored: {chip:?}");
+            }
         };
         let has_stand_in = |a: &TrackApi| {
             let runs = a.w.net.line_runs(l_pnq);

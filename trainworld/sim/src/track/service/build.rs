@@ -54,7 +54,7 @@ fn span_of(x: &Run, segs: &[DEntry], off: &[f64], len: f64, touched: &dyn Fn(DEn
 /// One run of the stops and path its trains run (`line`: the whole plan, or the part of it a
 /// partly built line runs, T-3474).
 struct Served<'a> {
-    stops: &'a [u32],
+    fwd_stops: &'a [u32],
     path: &'a [PathEntry],
     running: bool,
     kind: LoopKind,
@@ -72,7 +72,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
         stops.clone()
     } else {
         psegs = path.to_vec();
-        net.fwd_stops_of(on.stops, path, net.line_rules(l), net.line_picks(l))
+        on.fwd_stops.to_vec()
     };
     let back_path: &[PathEntry] = back.map_or(&[], |b| &b.1);
     let came_in = crate::track::runs::came_in(on.kind, usize::from(rev), [path, back_path]).map(|(_, p)| p);
@@ -326,45 +326,50 @@ fn build_line(net: &Network, l: u32, cx: &ComplexesOnce) -> LineSvc {
     // whole plan while none is; should that stretch not build, it previews as before
     let stretch = net.line_stretch_with_back(l, cx);
     let running = stretch.is_some();
+    let all_stops = net.line_stops(l);
     if let Some((s, back)) = stretch.filter(|(s, _)| net.stretch_is_part(l, s)) {
-        let ls = build_on(net, l, s.stops(net.line_stops(l)), s.path(net.line_path(l)), true, back);
+        let ls = build_on(net, l, s.stop0 as usize..s.stop1 as usize, s.path(net.line_path(l)), true, back);
         if ls.ok {
             return LineSvc { part: Some(s), ..ls };
         }
-        return build_on(net, l, net.line_stops(l), net.line_path(l), false, None);
+        return build_on(net, l, 0..all_stops.len(), net.line_path(l), false, None);
     }
-    build_on(net, l, net.line_stops(l), net.line_path(l), running, None)
+    build_on(net, l, 0..all_stops.len(), net.line_path(l), running, None)
 }
 
-/// A rail line's service over `stops` and `path` (its plan, or the part of it it runs).
-fn build_on(net: &Network, l: u32, stops: &[u32], path: &[PathEntry], running: bool, part_back: Option<(Vec<u32>, Vec<PathEntry>)>) -> LineSvc {
+/// A rail line's service over `stop_range` of its stops and `path` (its plan, or the part of it it runs).
+fn build_on(net: &Network, l: u32, stop_range: std::ops::Range<usize>, path: &[PathEntry], running: bool, part_back: Option<(Vec<u32>, Vec<PathEntry>)>) -> LineSvc {
+    let all_stops = net.line_stops(l);
+    let stops = &all_stops[stop_range.clone()];
     let mut ls = LineSvc::default();
     ls.stops = stops.to_vec();
     if ls.stops.len() < 2 { return ls; }
+    let all_fwd = crate::track::runs::run_nodes(net.line_runs(l), all_stops, 0);
+    let fwd_stops = &all_fwd[stop_range];
     if !net.line_only(l).is_empty() {
         ls.only = stops.iter().map(|&s| net.stop_only(l, s)).collect();
     }
     ls.kind = crate::track::net::stops_loop_kind(stops, net.line_balloon(l));
     ls.one_way = net.runs_once(l, stops, path);
-    let whole = stops == net.line_stops(l) && path == net.line_path(l);
+    let whole = stops == all_stops && path == net.line_path(l);
     let back = if whole { net.back_run(l) } else { part_back };
     ls.asymmetric = !ls.one_way
         && net.exact_asymmetric(l)
         && (whole
             || back.as_ref().is_some_and(|(bs, _)| {
-                let picks = net.line_picks(l);
+                let picks = crate::track::runs::picks_of(net.line_runs(l));
                 bs.len() != stops.len()
                     || bs.iter().zip(stops.iter().rev()).any(|(&a, &s)| a != s && !picks.iter().any(|&(p, m)| p == s && m == a))
             }));
     // T-3348: the platforms each run stops at
-    let ways = net.way_stops(stops, path, net.line_rules(l), net.line_picks(l)).unwrap_or_default();
+    let run_nodes_used = net.line_runs(l).iter().flatten().filter(|rs| stops.contains(&rs.serves)).map(|rs| rs.node);
     let back_st: &[u32] = if ls.asymmetric { back.as_ref().map_or(&[], |b| &b.0) } else { &[] };
-    let fit = net.cars_fit(stops.iter().chain(&ways.0).chain(&ways.1).chain(back_st).copied());
+    let fit = net.cars_fit(stops.iter().copied().chain(run_nodes_used).chain(back_st.iter().copied()));
     let want = net.line_cars[l as usize] as u32;
     ls.cars = if want == 0 { fit } else { want.min(fit) };
     ls.train_len = ls.cars as f64 * CAR_LEN;
     let dwell = net.line_dwell[l as usize] as f64;
-    let on = Served { stops, path, running, kind: ls.kind };
+    let on = Served { fwd_stops, path, running, kind: ls.kind };
     let mut lent = [false, false];
     let first = build_run(net, l, &on, back.as_ref(), false, &mut lent, ls.train_len, dwell);
     // a loop that runs one way has no return run to build, whatever one-way track it goes round (T-3094);

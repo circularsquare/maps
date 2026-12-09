@@ -266,8 +266,8 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
     let target = net.via_target(v.hop_via());
     let one_way_loop = closed(&d.stops) && d.one_way;
     let had_back = !one_way_loop && (!closed(&d.stops) || !net.runs_once(id, &d.stops, &d.path));
-    let fwd_visits: Option<Vec<u32>> = (after.is_some_and(|a| a.0 == 0 && a.2.is_some()) && !d.picks.is_empty())
-        .then(|| net.fwd_stops_of(&d.stops, &d.path, d.rules(id), &d.picks));
+    let fwd_visits: Option<Vec<u32>> = (after.is_some_and(|a| a.0 == 0 && a.2.is_some()) && !crate::track::runs::picks_of(&d.runs).is_empty())
+        .then(|| crate::track::runs::run_nodes(&d.runs, &d.stops, 0));
     let cur_back = (!one_way_loop).then(|| net.back_run(id)).flatten();
     let back_stops: Vec<u32> = if one_way_loop {
         vec![]
@@ -341,8 +341,8 @@ fn via_slot_relaxed(net: &Network, id: u32, d: &LineData, v: Via, after: Option<
     let tram = net.stops_tram(&d.stops);
     let one_way_loop = closed(&d.stops) && d.one_way;
     let had_back = !one_way_loop && (!closed(&d.stops) || !net.runs_once(id, &d.stops, &d.path));
-    let fwd_visits: Option<Vec<u32>> = (after.is_some_and(|a| a.0 == 0 && a.2.is_some()) && !d.picks.is_empty())
-        .then(|| net.fwd_stops_of(&d.stops, &d.path, d.rules(id), &d.picks));
+    let fwd_visits: Option<Vec<u32>> = (after.is_some_and(|a| a.0 == 0 && a.2.is_some()) && !crate::track::runs::picks_of(&d.runs).is_empty())
+        .then(|| crate::track::runs::run_nodes(&d.runs, &d.stops, 0));
     let back_stops: Vec<u32> = if one_way_loop {
         vec![]
     } else {

@@ -400,13 +400,25 @@ impl TrackWorld {
             if lines.is_empty() {
                 continue;
             }
+            // Callers (`passing_ops`, `construct`) run right after a raw `apply_and_derive`, before the edit pass settles
+            // `Auto` stops; settle a scratch copy of each stopping line's runs so `runs_places` reflects the new track.
+            let settled: std::collections::HashMap<u32, Vec<(u32, u8, u8)>> = lines
+                .iter()
+                .copied()
+                .filter(|&l| net.line_stops(l).contains(&n))
+                .map(|l| {
+                    let mut runs = net.line_runs(l).clone();
+                    crate::track::runs::settle_auto(net, &mut runs, &[net.line_path(l).to_vec(), net.back_path(l).unwrap_or_default()], net.line_balloon(l));
+                    (l, crate::track::runs::runs_places(&runs))
+                })
+                .collect();
             for side in 0..2u8 {
                 let Some(outer) = outer_for(n, side) else { continue };
                 let mut stopping: Vec<(u32, u8)> = vec![];
                 let mut has_through = false;
                 for &l in &lines {
-                    if net.line_stops(l).contains(&n) {
-                        if let Some(&(_, _, cur)) = net.line_places(l).iter().find(|x| x.0 == n && x.1 == side) {
+                    if let Some(places) = settled.get(&l) {
+                        if let Some(&(_, _, cur)) = places.iter().find(|x| x.0 == n && x.1 == side) {
                             stopping.push((l, cur));
                         }
                     } else {

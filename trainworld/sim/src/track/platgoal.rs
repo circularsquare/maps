@@ -50,28 +50,6 @@ pub fn picks_at(rules: StopRules, n: u32) -> [Option<u8>; 2] {
     a
 }
 
-/// Where a rail line's runs stop (`Network::stops_at`): each run's stations in run 0's order (`way_stops`), and the
-/// platforms both runs stop at where a way has two or more (`run_plats`).
-#[derive(Clone, Debug, PartialEq)]
-pub struct StopsAt {
-    fwd: Vec<u32>,
-    back: Vec<u32>,
-    plats: Vec<(u32, u8, u8)>,
-}
-
-impl StopsAt {
-    /// The first of the line's stops whose trains stop at another station or platform in `now` (a stop whose
-    /// platforms are no longer told apart there counts as none moved).
-    pub fn moved_at(&self, now: &StopsAt) -> Option<u32> {
-        let station = |a: &[u32], b: &[u32]| a.iter().zip(b).find(|x| x.0 != x.1).map(|x| *x.0);
-        let platform = self.plats.iter().find(|x| now.plats.iter().any(|y| (y.0, y.1) == (x.0, x.1) && y.2 != x.2)).map(|x| x.0);
-        if self.fwd.len() != now.fwd.len() || self.back.len() != now.back.len() {
-            return self.fwd.first().copied();
-        }
-        station(&self.fwd, &now.fwd).or_else(|| station(&self.back, &now.back)).or(platform)
-    }
-}
-
 /// Where a hop's search ends at its stop `to` (`Network::find_hop`, `PathTree::path`): fed each entry settled (`tick`)
 /// and each arrival at `to` (`offer`) in time order, it says when the search may stop, and `finish` names the arrival.
 pub(crate) struct Aim {
@@ -380,21 +358,6 @@ impl Network {
         out
     }
 
-    /// T-4772: where a rail line over `stops` and `path` stops, its return run `back` (run 1's stops and path) where it
-    /// has one; None where no stop could move to another station or platform (none way-limited, none whose platforms name
-    /// their tracks), as `way_stops`' fast path.
-    pub fn stops_at(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)], back: Option<(Vec<u32>, Vec<PathEntry>)>) -> Option<StopsAt> {
-        if !stops.iter().any(|&s| self.node_ok(s) && (self.way_limited(s) || self.by_track(s) || self.has_sister_pick(picks, stops, s))) {
-            return None;
-        }
-        let (fwd, back_stops) = self.way_stops(stops, path, rules, picks)?;
-        let mut plats = self.run_plats(&fwd, path, rules, back.as_ref().and_then(|b| b.1.last().copied()));
-        if let Some((own, b)) = back {
-            plats.extend(self.run_plats(&own, &b, rules, path.last().copied()).into_iter().map(|(s, side, p)| (s, side + 2, p)));
-        }
-        Some(StopsAt { fwd, back: back_stops, plats })
-    }
-
     /// `path_serves` (a one-way station's stop passed on its own platform, or a one-way stop the player set arrived at
     /// by its side), and where the line has a pick there for the way `path` arrives, on that platform: a one-way
     /// station is routed through as a stop of its own (`route_legs_with`) when the route through the rest passes it on
@@ -450,7 +413,8 @@ impl Network {
     /// reconcile after an edit and a load sets (notes/T-4758.md "The path wins"). On a 1-stop line with no path yet,
     /// keep valid picks for that stop (T-5140: picking a track on stop #1 of an exact line sticks).
     pub fn plats_now(&self, l: u32) -> Vec<(u32, u8, u8)> {
-        let picks = self.line_picks(l);
+        let runs = self.line_runs(l);
+        let picks = crate::track::runs::picks_of(runs);
         if self.line_ok(l) && self.line_stops(l).len() == 1 && self.line_path(l).is_empty() && !self.line_plats(l).is_empty() {
             let kept: Vec<(u32, u8, u8)> = self
                 .line_plats(l)
@@ -461,39 +425,32 @@ impl Network {
                     sp.len() > 1 && sp.contains(&place)
                 })
                 .collect();
-            return super::net::tidy_plats(&kept, self.line_stops(l), picks);
+            return super::net::tidy_plats(&kept, self.line_stops(l), &picks);
         }
-        let out: Vec<(u32, u8, u8)> = self.line_places(l).into_iter().filter(|&(s, side, _)| self.side_places(s, side).len() > 1).collect();
-        if self.exact_asymmetric(l) {
-            let all: Vec<u32> = self.line_stops(l).iter().copied().chain(self.line_runs[l as usize][1].iter().map(|s| s.node)).collect();
-            return super::net::tidy_plats(&out, &all, picks);
-        }
-        super::net::tidy_plats(&out, self.line_stops(l), picks)
-    }
-
-    /// Where rail line `l`'s path and its return run stop at stations whose platforms name their tracks (`run_places`),
-    /// run 0's first, the first for each station and side.
-    pub fn line_places(&self, l: u32) -> Vec<(u32, u8, u8)> {
-        if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
-            return vec![];
-        }
-        let (stops, path, rules, picks) = (self.line_stops(l), self.line_path(l), self.line_rules(l), self.line_picks(l));
+        let (stops, path, rules) = (self.line_stops(l), self.line_path(l), self.line_rules(l));
         let back_by_track = self.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.stops.iter().any(|&s| self.node_ok(s) && self.by_track(s)));
         let pick_by_track = picks.iter().any(|&(_, m)| self.node_ok(m) && self.by_track(m));
-        if !back_by_track && !pick_by_track && !stops.iter().any(|&s| self.node_ok(s) && self.by_track(s)) {
-            return vec![];
-        }
-        let fwd_stops = (!picks.is_empty()).then(|| self.way_stops(stops, path, rules, picks).map(|(fwd, _)| fwd)).flatten();
-        let back = (!self.runs_once(l, stops, path)).then(|| self.back_run(l)).flatten();
-        let mut out = self.run_places(fwd_stops.as_deref().unwrap_or(stops), path, rules, back.as_ref().and_then(|b| b.1.last().copied()));
-        if let Some((own, back)) = back {
-            for x in self.run_places(&own, &back, rules, path.last().copied()) {
-                if !out.iter().any(|y| (y.0, y.1) == (x.0, x.1)) {
-                    out.push(x);
+        let places = if !back_by_track && !pick_by_track && !stops.iter().any(|&s| self.node_ok(s) && self.by_track(s)) {
+            vec![]
+        } else {
+            let fwd_stops = crate::track::runs::run_nodes(runs, stops, 0);
+            let back = (!self.runs_once(l, stops, path)).then(|| self.back_run(l)).flatten();
+            let mut out = self.run_places(&fwd_stops, path, rules, back.as_ref().and_then(|b| b.1.last().copied()));
+            if let Some((own, back)) = back {
+                for x in self.run_places(&own, &back, rules, path.last().copied()) {
+                    if !out.iter().any(|y| (y.0, y.1) == (x.0, x.1)) {
+                        out.push(x);
+                    }
                 }
             }
+            out
+        };
+        let out: Vec<(u32, u8, u8)> = places.into_iter().filter(|&(s, side, _)| self.side_places(s, side).len() > 1).collect();
+        if self.exact_asymmetric(l) {
+            let all: Vec<u32> = self.line_stops(l).iter().copied().chain(self.line_runs[l as usize][1].iter().map(|s| s.node)).collect();
+            return super::net::tidy_plats(&out, &all, &picks);
         }
-        out
+        super::net::tidy_plats(&out, self.line_stops(l), &picks)
     }
 
     /// Whether the station platform `(station, side, place)` itself still exists and serves `side`.

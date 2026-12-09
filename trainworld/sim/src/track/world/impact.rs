@@ -16,8 +16,9 @@ pub struct LineImpact { pub line: u32, pub kind: Impact, pub at: u32 }
 
 /// `Kept`: a line that still runs, given only its return (`line_back`, or `back_run` for an open line with none) and its Auto stops afresh, never run 0.
 /// `RingLap1`: a both-ways ring with no stored lap 1 after a track edit, routed by the writer to regain lap 1 when track allows (E13).
+/// `Settle`: a valid untouched-route line whose stop station was edited, settled in place without emitting `Rerouted` or blocking `Bridged`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Why { Edited, Broken, Bridged, Kept, RingLap1 }
+pub(super) enum Why { Edited, Broken, Bridged, Kept, RingLap1, Settle }
 
 /// Pre-edit snapshot of live non-share rail lines (P is only known after pass 3).
 pub(super) struct Frozen {
@@ -44,7 +45,7 @@ impl Frozen {
             broken.push(brk);
             stops.push(if ok { net.line_stops(l).to_vec() } else { vec![] });
             plats.push(if ok && !brk { line_plats_snap(net, l) } else { vec![] });
-            picks.push(if ok && !brk { net.line_picks(l).to_vec() } else { vec![] });
+            picks.push(if ok && !brk { crate::track::runs::picks_of(net.line_runs(l)) } else { vec![] });
             vias.push(if ok { net.line_vias(l).len() } else { 0 });
             backs.push((ok && !brk).then(|| net.back_path(l).unwrap_or_default()));
         }
@@ -198,24 +199,31 @@ impl TrackWorld {
         pool.sort_unstable();
         pool.dedup();
         let mut affected = vec![];
+        let mut settle_cands = vec![];
         for &l in &pool {
             let was_brk = was.broken.get(l as usize).copied().unwrap_or(false);
             if info.lines.binary_search(&l).is_ok() {
                 affected.push((l, if info.track_or_station && !net.line_path(l).is_empty() && net.check_line(l).is_err() { Why::Broken } else { Why::Edited }));
             } else if was_brk {
                 if allow_mend { affected.push((l, Why::Broken)); }
-            } else if net.check_line(l).is_err() {
-                affected.push((l, Why::Broken));
             } else {
                 let touched_stop = net.line_stops(l).iter().any(|st| nodes.binary_search(st).is_ok())
                     || net.line_runs(l).iter().flatten().any(|s| s.node != s.serves && nodes.binary_search(&s.node).is_ok());
                 let stale = touched_stop
                     && resplit(net, net.line_runs(l), net.line_exact[l as usize], net.line_stops(l), net.line_one_way[l as usize], Some(net.line_path(l)), cx).is_some();
-                let unkept = info.unkept.binary_search(&l).is_ok() && net.line_back[l as usize].is_none();
-                if stale || unkept || reroutes_off_path(net, l, net.line_runs(l), [net.line_path(l), &net.back_path(l).unwrap_or_default()]) {
+                if stale {
                     affected.push((l, Why::Kept));
-                } else if info.track_or_station && net.ring_needs_lap1(l) {
-                    affected.push((l, Why::RingLap1));
+                } else if net.check_line(l).is_err() {
+                    affected.push((l, Why::Broken));
+                } else {
+                    let unkept = info.unkept.binary_search(&l).is_ok() && net.line_back[l as usize].is_none();
+                    if unkept || reroutes_off_path(net, l, net.line_runs(l), [net.line_path(l), &net.back_path(l).unwrap_or_default()]) {
+                        affected.push((l, Why::Kept));
+                    } else if info.track_or_station && net.ring_needs_lap1(l) {
+                        affected.push((l, Why::RingLap1));
+                    } else if touched_stop {
+                        settle_cands.push(l);
+                    }
                 }
             }
         }
@@ -238,6 +246,11 @@ impl TrackWorld {
             }
             pool.sort_unstable();
             pool.dedup();
+        }
+        for l in settle_cands {
+            if !affected.iter().any(|x| x.0 == l) {
+                affected.push((l, Why::Settle));
+            }
         }
         pool.extend(net.line_broken.iter().zip(&was.broken).enumerate().filter(|(_, (&now, &prev))| now && !prev).map(|(l, _)| l as u32));
         pool.sort_unstable();
@@ -286,14 +299,14 @@ impl TrackWorld {
                     continue;
                 }
             }
-            if matches!(why, Why::Edited | Why::Kept) {
+            if matches!(why, Why::Edited | Why::Kept | Why::Settle) {
                 let old_runs = d.runs.clone();
                 let bp = net.back_path(l).unwrap_or_default();
                 let balloon = d.balloon();
                 settle_auto(net, &mut d.runs, &[d.path.clone(), bp.clone()], balloon);
                 // (a kept line still off its path once settled routes again below; these ops stand where that finds no
                 // route, and its ops, coming later, win where it does)
-                let off = why == Why::Kept && reroutes_off_path(net, l, &d.runs, [&d.path, &bp]);
+                let off = why == Why::Kept && (reroutes_off_path(net, l, &d.runs, [&d.path, &bp]) || net.check_line(l).is_err());
                 let ring_lap1 = track_or_station && net.ring_needs_lap1(l);
                 if ring_lap1 && !off { lap1_only = true; }
                 if d.runs != old_runs {
@@ -303,7 +316,19 @@ impl TrackWorld {
                 if why == Why::Kept && bp != old_back { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }
                 if !off && !ring_lap1 { continue; }
             }
-            let Some((mut runs, ())) = route_once(&d, lap1_only) else { continue };
+            let Some((mut runs, ())) = route_once(&d, lap1_only) else {
+                if why == Why::Bridged {
+                    let old_runs = d.runs.clone();
+                    let bp = net.back_path(l).unwrap_or_default();
+                    let balloon = d.balloon();
+                    settle_auto(net, &mut d.runs, &[d.path.clone(), bp], balloon);
+                    if d.runs != old_runs {
+                        d.sync_views(net);
+                        ops.push(Op::Line { id: l, data: Some(d) });
+                    }
+                }
+                continue;
+            };
             if !d.exact && d.runs[0].is_empty() {
                 d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, Some(&runs[0]), cx);
             } else if let Some((cand, runs2, ())) = resplit_routed(net, &d, Some(&runs[0]), cx, |ld| route_once(ld, lap1_only)) {
@@ -342,7 +367,7 @@ impl TrackWorld {
             } else if !now_brk && was_brk {
                 rows.push(LineImpact { line: l, kind: Impact::Mended, at: 0 });
             } else if !now_brk && !was_brk && !rows.iter().any(|r| r.line == l && r.kind == Impact::Bridged) {
-                let (now_plats, now_picks, mut seen) = (line_plats_snap(net, l), net.line_picks(l), vec![]);
+                let (now_plats, now_picks, mut seen) = (line_plats_snap(net, l), crate::track::runs::picks_of(net.line_runs(l)), vec![]);
                 for &(st, _, _) in &was.plats[li] {
                     // (a side left with one platform has none other to move to: its places were only renumbered)
                     if now_stops.contains(&st) && !seen.contains(&st) && now_plats.iter().any(|x| x.0 == st) {

@@ -296,10 +296,9 @@ impl Network {
             return true;
         }
         let rules = self.line_rules(l);
-        let picks = self.line_picks(l);
         let circle = stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle;
         let nodes: Vec<u32> = std::iter::once(self.path_nodes(path[0]).0).chain(path.iter().map(|&p| self.path_nodes(p).1)).collect();
-        let fwd_stops = self.fwd_stops_of(stops, path, rules, picks);
+        let fwd_stops = crate::track::runs::run_nodes(self.line_runs(l), stops, 0);
         let turns = self.stop_reversals(&fwd_stops, path);
         let Some((at, _)) = self.match_run(&nodes, &fwd_stops, &turns, rules, path) else { return true };
         let idx: Vec<u32> = at.iter().map(|&k| k as u32).collect();
@@ -388,7 +387,8 @@ impl Network {
             return None;
         }
         // T-4036: on the stop nodes (a stop may be an anchor), places as path indices
-        let (pos, end_of) = self.stop_places(l, 0, stops, path)?;
+        let fwd = crate::track::runs::run_nodes(self.line_runs(l), stops, 0);
+        let (pos, end_of) = self.stop_places(l, 0, &fwd, path)?;
         let mut stored: Option<Option<StoredBack>> = None;
         let mut best: Option<(Stretch, Option<(Vec<u32>, Vec<PathEntry>)>, f64, usize)> = None;
         let beats = |len: f64, n: usize, best: Option<(f64, usize)>| best.is_none_or(|(been, m)| len > been + 1e-9 || ((len - been).abs() <= 1e-9 && n > m));

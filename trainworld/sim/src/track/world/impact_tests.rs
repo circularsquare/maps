@@ -800,7 +800,7 @@ fn t5662_open_line_stores_return_on_load_flip_and_round_trip() {
     let worked_out = a.w.net.partner_back(a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_rules(l), a.w.net.line_picks(l)).ok().map(|(stops, path)| RoutedBack { stops, path });
     assert!(worked_out.is_some(), "setup: open line has a partner return");
     assert!(
-        a.w.net.check_route_with(l, a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_runs_once(l), worked_out.as_ref(), a.w.net.line_rules(l), a.w.net.line_picks(l)).is_ok(),
+        a.w.net.check_route_with(l, a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_runs_once(l), worked_out.as_ref(), a.w.net.line_rules(l), a.w.net.line_runs(l)).is_ok(),
         "setup: line runs with partner return"
     );
 

@@ -377,7 +377,7 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
             let (wrap_prev, wrap_next) = (wrap.last().copied(), wrap.first().copied());
             let fwd_stops;
             let win_stops: &[u32] = if r == 0 {
-                fwd_stops = net.fwd_stops_of(&s.stops, &s.path, net.line_rules(l), net.line_picks(l));
+                fwd_stops = crate::track::runs::run_nodes(net.line_runs(l), &s.stops, 0);
                 &fwd_stops
             } else {
                 &s.stops

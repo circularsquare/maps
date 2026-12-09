@@ -1080,7 +1080,9 @@ fn t5420_cycle_routed_return_kept_on_one_way_legs() {
             let mut d = a.w.net.line_data(l).unwrap();
             if !super::crossovers::CycleInput::on_track(&a.w.net, l, &mut d) { continue; }
             let Some(back) = d.back.clone() else { continue };
-            assert_eq!(back.stops, a.w.net.back_way_stops(&d.stops, &d.path, d.rules(l), &stand_in_of(&a.w.net, l)), "{what}");
+            let mut want = crate::track::runs::run_nodes(&d.runs, &d.stops, 1);
+            want.reverse();
+            assert_eq!(back.stops, want, "{what}");
             assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "{what}: {}", a.issues());
             assert_eq!(a.w.net.line_back[l as usize].as_ref(), Some(&back), "{what}: written");
             // another line's edit at the same end station reroutes the lines there

@@ -53,13 +53,13 @@ impl TrackWorld {
         let cx = crate::track::complexes::ComplexesOnce::new();
         for l in 0..self.net.line_count() as u32 {
             if !self.net.line_ok(l) || self.net.is_bus(l) || self.net.is_ferry(l) { continue; }
-            let (stops, path, rules, picks) = (self.net.line_stops(l), self.net.line_path(l), self.net.line_rules(l), self.net.line_picks(l));
+            let (stops, path, rules, runs) = (self.net.line_stops(l), self.net.line_path(l), self.net.line_rules(l), self.net.line_runs(l));
             if path.is_empty() || self.net.set_once(l, stops, path) { continue; }
             if self.net.line_back[l as usize].is_some()
-                && self.net.check_route_with(l, stops, path, false, self.net.line_back[l as usize].as_ref(), rules, picks).is_ok()
+                && self.net.check_route_with(l, stops, path, false, self.net.line_back[l as usize].as_ref(), rules, runs).is_ok()
             { continue; }
             // Only fill when run 0 itself passes (otherwise leave broken / for way repairs).
-            if self.net.check_route_with(l, stops, path, true, None, rules, picks).is_err() { continue; }
+            if self.net.check_route_with(l, stops, path, true, None, rules, runs).is_err() { continue; }
             let (saved_stops, saved_path) = (stops.to_vec(), path.to_vec());
             let Some(mut d) = self.net.line_data(l) else { continue };
             if !d.exact && (d.runs[0].is_empty() || d.runs[1].is_empty()) {
@@ -71,7 +71,7 @@ impl TrackWorld {
             }
             if super::net::CycleInput::on_track(&self.net, l, &mut d) && d.back.is_some()
                 && d.path == saved_path && d.stops == saved_stops
-                && self.net.check_route_with(l, &d.stops, &d.path, false, d.back.as_ref(), d.rules(l), &d.picks).is_ok()
+                && self.net.check_route_with(l, &d.stops, &d.path, false, d.back.as_ref(), d.rules(l), &d.runs).is_ok()
                 && self.net.set_line(l, Some(d)).is_ok()
             { fill_ops = true; }
         }
@@ -94,7 +94,7 @@ impl TrackWorld {
                 && !self.net.line_path(l).is_empty() && !self.net.set_once(l, self.net.line_stops(l), self.net.line_path(l))
                 && !self.net.line_exact.get(l as usize).copied().unwrap_or(false)
                 && !runs[1].is_empty() && !crate::track::runs::exact_closed(&runs[0]);
-            if !open || (self.net.line_broken[l as usize] && self.net.path_runs(self.net.line_path(l))) { continue; }
+            if !open { continue; }
             let Some(d) = self.net.line_data(l) else { continue };
             let hit = crate::track::runs::resplit_routed(&self.net, &d, Some(&d.path), &cx, |trial| {
                 let mut t = trial.clone();
@@ -102,7 +102,7 @@ impl TrackWorld {
                     .then(|| ([t.path.clone(), t.back.as_ref().map_or_else(Vec::new, |b| b.path.clone())], t))
             });
             if let Some((_, _, routed)) = hit {
-                if self.net.check_route_with(l, &routed.stops, &routed.path, false, routed.back.as_ref(), routed.rules(l), &routed.picks).is_ok()
+                if self.net.check_route_with(l, &routed.stops, &routed.path, false, routed.back.as_ref(), routed.rules(l), &routed.runs).is_ok()
                     && self.net.set_line(l, Some(routed)).is_ok()
                 { resplit_ops = true; }
             }

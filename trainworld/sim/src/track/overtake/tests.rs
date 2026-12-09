@@ -478,18 +478,18 @@ fn construct_preserves_lone_stopping_line_and_existing_picks() {
     assert_eq!(a.add_passing_tracks(&[mid]), 0, "{}", a.issue_text());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
     // Player explicitly moves local back to the inner platform at mid (T-4772)
-    let outer_place = a.w.net.line_places(local).iter().find(|x| x.0 == mid && x.1 == 0).unwrap().2;
+    let outer_place = crate::track::runs::runs_places(a.w.net.line_runs(local)).iter().find(|x| x.0 == mid && x.1 == 0).unwrap().2;
     let inner_place = a.w.net.side_places(mid, 0).into_iter().find(|&p| p != outer_place).unwrap();
     assert_eq!(a.platform_stop(local, mid, 0, inner_place as u32), 0, "{}", a.issue_text());
     // Without a through line (remove express), Construct at n[4] leaves the lone stopping line on its inner platform
     assert_eq!(a.remove_line(express), 0, "{}", a.issue_text());
     let other = n[4];
     assert_eq!(a.add_passing_tracks(&[other]), 0, "{}", a.issue_text());
-    let inner_other = a.w.net.line_places(local).iter().find(|x| x.0 == other && x.1 == 0).unwrap().2;
+    let inner_other = crate::track::runs::runs_places(a.w.net.line_runs(local)).iter().find(|x| x.0 == other && x.1 == 0).unwrap().2;
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
-    let place_other = a.w.net.line_places(local).iter().find(|x| x.0 == other && x.1 == 0).unwrap().2;
+    let place_other = crate::track::runs::runs_places(a.w.net.line_runs(local)).iter().find(|x| x.0 == other && x.1 == 0).unwrap().2;
     assert_eq!(place_other, inner_other, "lone stopping line without through line stays on its inner platform");
-    let place_mid = a.w.net.line_places(local).iter().find(|x| x.0 == mid && x.1 == 0).unwrap().2;
+    let place_mid = crate::track::runs::runs_places(a.w.net.line_runs(local)).iter().find(|x| x.0 == mid && x.1 == 0).unwrap().2;
     assert_eq!(place_mid, inner_place, "existing explicit platform pick at mid kept across later Construct");
 }
 

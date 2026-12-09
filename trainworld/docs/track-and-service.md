@@ -910,7 +910,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   track rebuilt double makes it an ordinary station; double rebuilt single keeps it one-track (no
   passing). Demand: a pass boards,
   alights and changes nobody (`span` -1 for that route node, demand-kernel.md 4.3). A station of the
-  same complex, or within 300 m, on the other way's track makes the pass a stop there instead (6.3
+  same complex on the other way's track makes the pass a stop there instead (6.3
   "Per-direction stops").
 - **Station buildings** (T-2217, `track/building.rs`, `wasm/buildings.rs`, `game/buildings.ts`;
   design notes/T-2208.md 3): an outline of 3 to 24 corners the player draws round stations. Its
@@ -1559,7 +1559,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   run stops at already (the stop's pick in use) takes the stop out, as a tap on the stop does. The markers' tiers read the same. A save from before stored picks takes the ones the old rule gives (`old_picks`: no one-way
   station, picked or picking), so it runs as it did. Capacity, boarding, money and the stop ways read each run's own
   stations; a stop served both ways this way has no half dot. A click adding a one-track station (`best_slot`) also
-  tries the others of its group that do, and keeps the one whose route costs least (the clicked one on a tie).
+  tries the others of its complex that do, and keeps the one whose route costs least (the clicked one on a tie).
   Demand follows: the snapshot gives a line's run stations where they differ (`stops` from
   `TrackApi::line_fwd_stops`, `backStops` from `line_back_stops`), demand's route node stands at that station
   (`demand::Network::back_stops`, `set_back_stops`), so its riders board and alight there and it counts as the

@@ -30,13 +30,8 @@ impl TrackApi {
     /// refused.
     pub fn set_stop_pick(&mut self, id: u32, stop: u32, heading: f64, at: u32) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if d.bus.is_some() || d.ferry.is_some() || !d.stops.contains(&stop) {
+        if d.bus.is_some() || d.ferry.is_some() || !d.stops.contains(&stop) || !self.w.net.serves_heading(at, heading) {
             return self.refuse(Issue::LinePath { line: id });
-        }
-        let Some(picks) = self.w.net.picks_with(id, stop, heading, at) else { return self.refuse(Issue::LinePath { line: id }) };
-        let sorted = |p: &[(u32, u32)]| { let mut v = p.to_vec(); v.sort(); v };
-        if sorted(&picks) == sorted(&d.picks) {
-            return 1;
         }
         // T-5416 §1.6: set the stop's `node` (keeping `serves`) and `pin = Pinned` in the run matching `heading`.
         let ways = self.w.net.stop_ways(id);
@@ -45,6 +40,9 @@ impl TrackApi {
             .find(|w| d.stops.get(w.index) == Some(&stop))
             .map(|w| if (w.heading - heading).cos() >= 0.0 { 0usize } else { 1usize })
             .unwrap_or(1);
+        if d.runs[run_idx].iter().any(|rs| rs.serves == stop && rs.node == at) {
+            return 1;
+        }
         let mut updated = false;
         for rs in &mut d.runs[run_idx] {
             if rs.serves == stop {

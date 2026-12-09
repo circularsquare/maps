@@ -572,7 +572,8 @@ impl TrackApi {
     }
     /// T-3711: the stations of a line's one-way stops the player set.
     pub fn line_one_stops(&self, id: u32) -> Vec<u32> {
-        self.w.net.line_ones(id).iter().map(|x| x.0).collect()
+        let one_way = self.w.net.line_one_way.get(id as usize).copied().unwrap_or(false);
+        crate::track::runs::ones_of(&self.w.net, self.w.net.line_runs(id), one_way).into_iter().map(|x| x.0).collect()
     }
     /// T-4013, T-4333: set per-direction boarding-only / disembarking-only on a rail or bus line's stop `station`
     /// (`kind` is `pack_only(run0, run1)`, each 2-bit half 0 both, 1 `BOARD_ONLY`, 2 `ALIGHT_ONLY`; 0 clears both),
@@ -702,9 +703,10 @@ impl TrackApi {
         if stops.len() < 2 || path.is_empty() {
             return vec![];
         }
-        let sn = net.stop_nodes_for(path, stops);
+        let fwd = crate::track::runs::run_nodes(&d.runs, stops, 0);
+        let sn = net.stop_nodes_for(path, &fwd);
         let must = net.stop_turns(&sn, path);
-        let Some((at, _)) = net.match_run(&sn.nodes, stops, &must, d.rules(line), &sn.arr) else {
+        let Some((at, _)) = net.match_run(&sn.nodes, &fwd, &must, d.rules(line), &sn.arr) else {
             return vec![];
         };
         let mut out = vec![];
@@ -712,7 +714,7 @@ impl TrackApi {
             let mut seen = vec![];
             let (lo, hi) = (at[gap], at[gap + 1]);
             for &n in sn.nodes.get(lo + 1..hi).unwrap_or(&[]) {
-                if net.is_station(n) && n != stops[gap] && n != stops[gap + 1] && !seen.contains(&n) {
+                if net.is_station(n) && n != stops[gap] && n != stops[gap + 1] && n != fwd[gap] && n != fwd[gap + 1] && !seen.contains(&n) {
                     seen.push(n);
                     out.extend([gap as f64, n as f64]);
                 }
@@ -1324,8 +1326,9 @@ fn turned_ones_insert(net: &Network, id: u32, d: &LineData, station: u32, memo: 
 fn one_way_insert(net: &Network, id: u32, station: u32) -> Option<(Vec<u32>, Vec<PathEntry>, u8)> {
     let mut best: Option<(usize, f64, Vec<u32>, Vec<PathEntry>, u8)> = None;
     let mut memo = HopMemo::new();
+    let one_way = net.line_one_way.get(id as usize).copied().unwrap_or(false);
     for side in [0u8, 1] {
-        let mut ones = net.line_ones(id).to_vec();
+        let mut ones = crate::track::runs::ones_of(net, net.line_runs(id), one_way);
         ones.push((station, side));
         let rules = net.line_rules(id).with_ones(&ones);
         let Some((stops, path)) = best_insert_with(net, id, station, &mut memo, rules) else { continue };
@@ -1397,9 +1400,10 @@ fn stopped_at(net: &Network, id: u32, d: &LineData, station: u32) -> Option<Vec<
     if d.bus.is_some() || d.ferry.is_some() || !net.is_station(station) {
         return None;
     }
-    let sn = net.stop_nodes_for(&d.path, &d.stops);
+    let fwd = crate::track::runs::run_nodes(&d.runs, &d.stops, 0);
+    let sn = net.stop_nodes_for(&d.path, &fwd);
     let must = net.stop_turns(&sn, &d.path);
-    let at = net.match_run(&sn.nodes, &d.stops, &must, d.rules(id), &sn.arr)?.0;
+    let at = net.match_run(&sn.nodes, &fwd, &must, d.rules(id), &sn.arr)?.0;
     sn.nodes.iter().enumerate().filter(|&(k, &n)| n == station && !at.contains(&k)).find_map(|(k, _)| {
         let pos = at.iter().filter(|&&a| a < k).count();
         let mut stops = d.stops.clone();
@@ -1407,7 +1411,9 @@ fn stopped_at(net: &Network, id: u32, d: &LineData, station: u32) -> Option<Vec<
             return None;
         }
         stops.insert(pos, station);
-        net.match_run(&sn.nodes, &stops, &must, d.rules(id), &sn.arr).map(|_| stops)
+        let mut fwd2 = fwd.clone();
+        fwd2.insert(pos, station);
+        net.match_run(&sn.nodes, &fwd2, &must, d.rules(id), &sn.arr).map(|_| stops)
     })
 }
 
