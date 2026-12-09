@@ -15,7 +15,7 @@ Logs, check outputs and images go in `../artifacts/trainworld/` (from the maps r
   copy's `data`/`app` junctions and the paths it will write; after it, report `status`'s shipped and parked
   counts with causes (T-613).
 - While a join runs, nothing else writes `data/packs`, any country's included: each
-  unit's re-gate compares every registered pack against its snapshot and parks the unit on any change.
+  unit's re-gate compares every other registered pack against its snapshot and ends with no verdict (a run fault, restoring the unit and parking nothing) on any change.
 - Anything that writes `data/packs`, `data/terrain` or `data/terrain-world-v2` (or the old `data/terrain-world`) replaces the file (write `<name>.part`,
   then `os.replace`) and never rewrites it in place (`open(..., "wb")` on the pack itself, `r+b`, `np.save` onto it).
   Freezes (`pipeline/freeze.py`), 8800's snapbuild and terrain-world in every build hold those files as hard links, so
@@ -46,7 +46,7 @@ to 7 and 11 of `docs/adding-a-city-by-hand.md` for it, with the gate (its sectio
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py join --reseam      the solves again where a seamless factor moved
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py run --rows ist --rebuild T-4659   shipped rows built again on today's code
 
-A parked row in `--rows` is skipped while nothing changed since it parked (code or its plan row), unless `--retry-unchanged "<why>"` (T-5719).
+A parked or failed row is skipped while nothing changed since it failed (code or its plan row), unless `--retry-unchanged "<why>"` (T-5719).
 `--rows a,b` or `--countries GB,PT` instead of `--limit`; `--jobs N` the cores in all (default 2,
 up to 12 on an overnight run Anita approves). A run builds `--workers` rows at once (default N),
 each step of a build on one thread, since a build step keeps about 0.9 of a core busy whatever
@@ -96,8 +96,8 @@ for it (`tools/rebuildq.py`) takes `"locks": "own"` and `"backup": false`.
   start while `packs` is held. A run waiting for a lock prints so after 5 seconds, and `status`
   lists who holds what. A gate check comparing other packs against its snapshot skips packs no
   longer registered (another run's park or rebuild).
-- **Three parks in a row on one reason stop the run** (T-775): the reason with the row's id taken
-  out (and, for a failed step, its numbers), so a code fault does not park a whole country; rows
+- **Three failures or parks in a row on one reason stop the run** (T-775): the reason with the row's id taken
+  out (and, for a failed step, its numbers), so a code fault does not fail a whole country; rows
   failing a gate check on their own values do not count as one reason.
 
 - **Zone rows** (whole-country cover, T-723, docs/zones.md 2): `world_plan.py zones --countries ES`
@@ -172,13 +172,13 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   `build_city`, `pack_gate stations` (the gate's station file, `docs/adding-a-city-by-hand.md` 8), `places`,
   with `--coarse T` `coarse_zones` (4 km blocks in thin country, T-852; off by default),
   `routes --keep-pbf`, `merge_cells` (which runs `read_pack`'s checks on its output before it
-  replaces the pack, and fails the step otherwise), `everyday_rates`, each its own process
-  and log; a failed step runs once more after a minute (a timed-out one does not), then the row
-  parks. A step whose log has not grown for 20 minutes (`QUIET_S`; `TW_QUIET_S` to change it; a region's gate gets at least 30 s a row, and its
+  replaces the pack, and fails the step otherwise; over several ids it keeps going past a failing pack and names every failed id), `everyday_rates`, each its own process
+  and log; a failed step runs once more after a minute (a timed-out one does not), then records
+  `run.failed` (stage, reason, `ran_on`) without changing the row's status (T-5930). A step whose log has not grown for 20 minutes (`QUIET_S`; `TW_QUIET_S` to change it; a region's gate gets at least 30 s a row, and its
   browser check prints each row's result as it lands, T-1308) dumps
   every thread's stack into its log, again after each further 20 silent minutes, and the runner
   prints a line saying so. A build that leaves any of its id's caches (`pipeline/row_caches.py`, which their writers
-  name them from) older than its own start parks, naming the files: it read an earlier row's
+  name them from) older than its own start records `run.failed`, naming the files: it read an earlier row's
   (`reused_caches`, T-2437). Status `built`.
 - **Gate**: the rates test the gate runs (`every_pack_everyday`) is built once at
   the run's start from the sim the gate reads (`TW_SIM_DIR`, else the tree's sim/) and copied to
@@ -248,7 +248,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   or a join that faulted, leaves the gated rows registered and `gated`, as `--no-join` does; `join`, or a run
   whose `--rows` or `--countries` take them, joins them with no gate. A gated row whose `.json` or `.bin` no longer
   has its `gate_sha` (or that has none) goes out of the registry and back to `built` first, and is gated again; one the
-  registry lost since is registered again with its market pack, as its gate did (a sim/ that does not compile there is
+  registry lost since is registered again with its market pack, as its gate did (a register failure there is
   a run fault, the rows staying gated; so is a solve whose max column error is still over `intercity.SETTLED` at its
   step cap or out of time, the unit restored before anything merges, T-5913; intercity itself writes no pack,
   commutes or report from an unsettled solve). A unit's successful solve and re-gate stamps `gate_sha` again on every gated
@@ -261,16 +261,16 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   again on what the solve writes only (`pack_gate.py --joint`, T-930): `read_pack` (its gravity check
   included), `joint_borders`, `mean_commute_km`, the rates (`school_rate`, `university_rate`, `everyday_purposes`, `every_purpose_trips`: a solve rewrites
   the `everyday_kept_*` arrays they read), every other pack against the snapshot taken before the
-  solve, and each member against it too, only its gravity allowed to change (`own_pack_unchanged`). The
+  solve (computed once for the gate: any change ends the gate with no verdict, a run fault), and each member against it too, only its gravity allowed to change (`own_pack_unchanged`). The
   checks of a pack's own build (water, stations, people, jobs, routes, schools, hospitals, OSM signals)
   are not run again: the pack is held unchanged, and they read files beside it that may be newer than
   its build (a water cache rebuilt since failed Kuala Terengganu, T-3656). The browser check is not part of it. The rates run on
   the test binary the run built, before the solve too: a rate already outside its range then is a WARN, only a
   rate the solve pushed out FAILs (`TW_EVERYDAY_EXE`; `join` and `join --reseam` build it before taking the packs lock, a failed build leaves
-  them SKIP with the reason, never a build per gate). A member missing from the snapshot gets the whole gate. A FAIL restores
-  every member from the backup taken before. When only new packs FAIL,
-  they park and the group is solved once more without them (a FAIL then parks every new pack of
-  that solve); when an older member FAILs, every new pack parks (T-773). A unit's fixed list is
+  them SKIP with the reason, never a build per gate). A member missing from the snapshot gets the whole gate. A non-zero exit of
+  `merge_cells` or `intercity` (or pre-solve `pack_gate rates`) is a run fault (restoring every member and leaving every new pack gated). A re-gate FAIL restores
+  every member from the backup taken before. When only new packs FAIL their own checks,
+  only those park and the group is solved once more without them (if the second solve still fails on some new packs, only those park and the passing ones stay gated with a report problem); when an older member FAILs, a report problem leaves every new pack gated without stopping other units or the queue (T-5930). A unit's fixed list is
   cut to the packs registered when that unit runs, so a unit that parked earlier takes no later
   unit with it, and the market step leaves out commutes naming packs that left (T-997). Then `register.py
   <shipped and changed> --market --trips` (its zone files over `--jobs` processes from 100 zones, T-2627) (or `market_zones.py --rows`
@@ -437,8 +437,11 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
 ### Status, stopping and faults
 
 - **Status** is each row's `status` in `pipeline/world_plan.json` (`planned`, `built`, `gated`,
-  `shipped`, `parked`) with a `run` record: batch, seconds a step, gate warnings, a parked row's
-  reason, the claiming run while one runs it (`claim`). A
+  `shipped`, `parked`), recording only the furthest stage whose output is stored; `parked` is set only by a
+  gate or re-gate FAIL on the row's own checks (T-5930). A run-step failure (extract download/read, build step,
+  missing output file) is recorded on `run.failed` (stage, reason, `ran_on`) without changing `status`, or
+  raised as a run fault. The `run` record also holds batch, seconds a step, gate warnings, a parked row's
+  reason, and the claiming run while one runs it (`claim`). A
   batch's report (shipped, parked with reasons, warnings, times: a region's download, read,
   builds, gate and `gate_after_builds`, the gate's wall after its builds) and every log go to
   `../artifacts/trainworld/world_run/<batch>/`.
@@ -457,12 +460,14 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
   put back from a backup (which keeps file times) or written since is left. The rows are judged again under the plan
   lock before it writes; it records the verdict's time, warnings and the files' hash as a gate would. For rows a run
   stopped or faulted on before this rule; `--dry` lists what it would do.
-- **Run faults** stop the run and park nothing for them (T-764, T-773, T-5050): a `TW_SIM_DIR` (or frozen) copy whose
+- **Run faults** stop the run and park nothing for them (T-764, T-773, T-5050, T-5930): a `TW_SIM_DIR` (or frozen) copy whose
   `data/packs` or `app/src/game/registry.json` beside it is not this tree's (a missing `data` or
   `app` junction is made again to this tree's and named in the report's notes, T-779; checked
   at the start, before and after each gate, and before each joint solve), a Cargo/rustc compile error in any step
-  (`build_everyday`, a row build, `register`, a joint solve or the market step; T-5050), a gate or re-gate
-  that leaves a row with no result file (the gate itself died; a pack's own error is a FAIL in its
+  (`build_everyday`, a row build, `register`, a joint solve or the market step; T-5050), a gate snapshot or `register`
+  failure, `@groups` failure, a non-zero exit of `merge_cells`, `intercity` or pre-solve `pack_gate rates` during a join,
+  a registered pack outside the gate changing since its snapshot (`other_packs_unchanged`, checked once for the
+  gate), a gate or re-gate that leaves a row with no result file (the gate itself died; a pack's own error is a FAIL in its
   result), and a browser check that failed the same way on 3 or more rows of a chunk. The rows of the chunk at fault
   stay `built`, rows gated before it stay `gated` and registered, the run's downloads stay on disk and a joint group is
   restored; fix the fault and run again. The

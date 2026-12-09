@@ -19,7 +19,9 @@ def text(report, rows, jobs):
             r, run = rows[i], rows[i].get("run", {})
             st = run.get("steps", {})
             t = f"build {sum(st.values()) / 60:.1f} min ({', '.join(f'{k} {v:.0f}s' for k, v in st.items())})" if st else ""
-            extra = "; " + run.get("reason", "") if res == "parked" else \
+            f = run.get("failed")
+            extra = f"; FAILED ({f.get('stage', '?')}): {f.get('reason', '')}" if f else \
+                "; " + run.get("reason", "") if res == "parked" else \
                 "; WARN " + ", ".join(run["gate"]["warn"]) if run.get("gate", {}).get("warn") else ""
             lines.append(f"  {i} {r['name']} ({r.get('iso2')}, {r['people'] / 1e6:.2f}M): {t}{extra}")
     for rr in report["regions"]:
@@ -28,7 +30,7 @@ def text(report, rows, jobs):
         lines.append(f"joint solve and market, once for the batch: {report['join_seconds'] / 60:.1f} min")
     if report.get("seamless_stale", {}).get("packs"):
         lines.append(f"seamless factor: packs solved at an old one (join --reseam --ids): {','.join(report['seamless_stale']['packs'])}")
-    lines += [f"skipped, unchanged since parked (--retry-unchanged \"<why>\" builds it): {i}; {w[:200]}" for i, w in report.get("skipped", {}).items()]
+    lines += [f"skipped, unchanged since failure (--retry-unchanged \"<why>\" builds it): {i}; {w[:200]}" for i, w in report.get("skipped", {}).items()]
     lines += ["note: " + p for p in report.get("notes", [])]
     lines += ["problem: " + p for p in report.get("problems", [])]
     return "\n".join(lines)
@@ -43,11 +45,13 @@ def status(root, real):
     print(f"STOP file: {stop}{' (present: the next run will not start)' if stop.exists() else ''}")
     print(dict(collections.Counter(r["status"] for r in rows)))
     for r in sorted(rows, key=lambda r: r["order"]):
-        if r["status"] in ("built", "gated", "shipped", "parked"):
-            claim = (r.get("run") or {}).get("claim")
+        run = r.get("run") or {}
+        f = run.get("failed")
+        if r["status"] in ("built", "gated", "shipped", "parked") or f:
+            claim = run.get("claim")
             live = claim and shared_lock.is_held(f"batch-{claim}", root or real)
-            print(f"  {r['order']:>4} {r['id']} {r['name']}: {r['status']}"
-                  f"{'; ' + r.get('run', {}).get('reason', '') if r['status'] == 'parked' else ''}"
+            why = f"; {run.get('reason', '')}" if r["status"] == "parked" else f"; FAILED ({f.get('stage', '?')}): {f.get('reason', '')}" if f else ""
+            print(f"  {r['order']:>4} {r['id']} {r['name']}: {r['status']}{why}"
                   f"{'; claimed by run ' + claim if live else ''}")
     locks = sorted((Path(root or real) / "data/work/world_run/locks").glob("*.lock"))
     if root:

@@ -617,6 +617,27 @@ def registered():
     return [c["id"] for c in reg["cities"] if os.path.exists(os.path.join(PACKS, f"{c['id']}.bin"))]
 
 
+def run_many(ids, undo_mode=False, force=False, stats=False, child=None, floor=None):
+    """Run merge or --undo over `ids`, keeping going past a failing pack so one bad id never hides the rest."""
+    failed = {}
+    for cid in ids:
+        try:
+            if undo_mode:
+                undo(cid, force=force)
+            else:
+                run(cid, stats=stats, child=child, floor=floor)
+        except (Exception, SystemExit) as x:
+            if isinstance(x, SystemExit) and x.code in (0, None):
+                continue
+            failed[cid] = str(x) or type(x).__name__
+            print(f"FAILED {cid}: {failed[cid]}", flush=True)
+    if failed:
+        mode = "undo" if undo_mode else "merge"
+        print(f"merge_cells {mode}: {len(failed)} of {len(ids)} failed ({' '.join(failed)}): "
+              + "; ".join(f"{c}: {e}" for c, e in failed.items()), flush=True)
+    return failed
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     child = floor = None
@@ -646,8 +667,5 @@ if __name__ == "__main__":
         sys.exit("--child is for --stats")
     if floor is not None and "--stats" not in args and floor != (FLOOR or 0):
         sys.exit("--floor other than FLOOR is for --stats: nocar.py remerges by FLOOR")
-    for cid in ids:
-        if "--undo" in args:
-            undo(cid, force="--force" in args)
-        else:
-            run(cid, stats="--stats" in args, child=child, floor=floor)
+    if run_many(ids, undo_mode="--undo" in args, force="--force" in args, stats="--stats" in args, child=child, floor=floor):
+        sys.exit(1)

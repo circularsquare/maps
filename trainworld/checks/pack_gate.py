@@ -646,7 +646,7 @@ def rate_checks(city, f, rates, why="Rust check not run"):
     return c
 
 
-def checks_of(city, f, rates, browser, changed, joint=None):
+def checks_of(city, f, rates, browser, joint=None):
     c = []
     if joint is not None:
         c.append(joint)
@@ -675,11 +675,6 @@ def checks_of(city, f, rates, browser, changed, joint=None):
         note = "; not required of the test line: " + ", ".join(f"{k} ({v})" for k, v in un.items()) if un else ""
         c.append({"name": "browser", "status": "PASS" if ok else "FAIL", "value": None,
                   "detail": (f"{len(browser.get('checks', []))} checks" if ok else f"failed: {bad or browser.get('error', 'no result')}") + note})
-    if changed is None:
-        c.append(skip("other_packs_unchanged", "no snapshot (--since)"))
-    else:
-        c.append({"name": "other_packs_unchanged", "status": "FAIL" if changed else "PASS", "value": len(changed),
-                  "detail": "; ".join(changed[:10]) or None})
     pop = f["pop"]
     c.append(judge("pop_vs_plan", pop / f["plan_people"]) if f.get("plan_people") else skip("pop_vs_plan", "no world plan row"))
     fua = f.get("fua")
@@ -757,15 +752,13 @@ def joint_figures(city, reg, rated=False):
     return out, header
 
 
-def joint_checks_of(city, f, own, changed, joint, rates, before=None):
+def joint_checks_of(city, f, own, joint, rates, before=None):
     """`own`: what of the pack itself changed since the snapshot outside the gravity. The rates read
     `everyday_kept_*`, which every solve rewrites (T-3682)."""
     rp = f["read_pack"]
     c = [joint, {"name": "read_pack", "status": "PASS" if rp["ok"] else "FAIL", "value": None, "detail": rp["detail"]},
          {"name": "own_pack_unchanged", "status": "FAIL" if own else "PASS", "value": len(own),
           "detail": ", ".join(own[:10]) or "only its gravity changed"},
-         {"name": "other_packs_unchanged", "status": "FAIL" if changed else "PASS", "value": len(changed),
-          "detail": "; ".join(changed[:10]) or None},
          judge("mean_commute_km", f["mean_commute_km"])]
     rc = rate_checks(city, f, rates, "no built rates test (TW_EVERYDAY_EXE): the solve's everyday_kept_* rates were not checked")
     # a rate that was already out of range before the solve is not the solve's doing (an older member against
@@ -1326,20 +1319,21 @@ def snapshot(path):
     print(f"snapshot of {len(snap)} packs -> {path}")
 
 
-def changed_since(city, header, path):
-    snap = read_json(path)
-    group = set((header.get("gravity", {}).get("joint") or {}).get("packs", []))
+def other_packs_changed(ids, path):
+    """Registered packs outside `ids` whose files changed since snapshot `path` (computed once per gate: a changed
+    pack elsewhere is a gate fault with no verdict, never a per-row park)."""
+    if not path:
+        return []
+    snap, now, stats, skip_ids = read_json(path), registry(), pack_stats(), set(ids)
     bad = []
-    now = registry()
-    stats = pack_stats()
     for other, before in snap.items():
         # a pack taken out of the registry since (another run's park or rebuild, T-786) is no concern of this gate
-        if other == city or other not in now:
+        if other in skip_ids or other not in now:
             continue
         if f"{other}.json" not in stats:
             bad.append(f"{other} gone")
             continue
-        diff = changed_items(other, before, other in group, stats)
+        diff = changed_items(other, before, False, stats)
         if diff:
             bad.append(f"{other}: {', '.join(diff[:6])}")
     return bad
@@ -1374,11 +1368,9 @@ def prepare(city, reg, logs):
 
 
 def verdict_of(city, reg, f, header, rates, br, opts):
-    with timed(city, "other_packs_unchanged"):
-        changed = changed_since(city, header, opts["since"]) if opts["since"] else None
     with timed(city, "joint_borders"):
         jb = joint_borders(city, header, opts.get("work"))
-    checks = checks_of(city, f, rates, br, changed, jb)
+    checks = checks_of(city, f, rates, br, jb)
     verdict = "park" if any(c["status"] == "FAIL" for c in checks) else "ship"
     # the bytes judged (world_run's gate_record.pack_sha): a later reader trusts the verdict only for these (T-5883)
     sha = {}
@@ -1394,13 +1386,12 @@ def run_joint(city, reg, rates, opts):
     try:
         f, header = joint_figures(city, reg, rates is not None)
         own = changed_items(city, read_json(opts["since"])[city], True)
-        changed = changed_since(city, header, opts["since"])
     except Exception as e:
         import traceback
         traceback.print_exc()
         return {"city": city, "verdict": "park", "checks": [{"name": "figures", "status": "FAIL", "value": None,
                                                              "detail": f"{type(e).__name__}: {e}"}]}
-    checks = joint_checks_of(city, f, own, changed, joint_borders(city, header, opts.get("work")), rates, opts.get("before"))
+    checks = joint_checks_of(city, f, own, joint_borders(city, header, opts.get("work")), rates, opts.get("before"))
     return {"city": city, "kind": reg.get("kind", "city"), "gated": datetime.datetime.now().isoformat(timespec="seconds"),
             "verdict": "park" if any(c["status"] == "FAIL" for c in checks) else "ship", "checks": checks, "joint": True}
 
@@ -1554,7 +1545,12 @@ def main(argv):
     for city in short:
         print(f"{city}: not in the registry", flush=True)
     ids = [i for i in ids if i in reg]
-    for city, r in (run_many(ids, reg, logs, rates, opts) if opts["browser"] else ((c, run(c, reg[c], logs, rates, opts)) for c in ids)):
+    rows_out = list(run_many(ids, reg, logs, rates, opts) if opts["browser"] else ((c, run(c, reg[c], logs, rates, opts)) for c in ids))
+    if ids and opts["since"]:
+        changed = other_packs_changed(ids, opts["since"])
+        if changed:
+            raise SystemExit(f"other packs changed since snapshot, no verdict: {'; '.join(changed[:10])}")
+    for city, r in rows_out:
         if r["verdict"] != "ship":
             short.append(city)
         for c in r["checks"]:

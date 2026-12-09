@@ -260,9 +260,9 @@ def ran_on(root, *entries, code=None):
     return hashlib.sha1(text.encode()).hexdigest()[:16]
 
 
-def unchanged(root, rec, *entries):
+def unchanged(root, rec, *entries, code=None):
     """Whether a failure's record (`rec`, its ran_on kept) ran on what `entries` and the code are now."""
-    return bool((rec or {}).get("ran_on")) and rec["ran_on"] == ran_on(root, *entries)
+    return bool((rec or {}).get("ran_on")) and rec["ran_on"] == ran_on(root, *entries, code=code)
 
 
 def why_given(why, flag):

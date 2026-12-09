@@ -74,11 +74,11 @@ def plain_reason(path):
             lines = [l.strip() for l in f if l.strip()]
     except OSError:
         return "its log is gone"
-    tests = (lambda l: ": PARKED: " in l, lambda l: l.startswith("problem: "), lambda l: "refused" in l,
-             lambda l: "did not start" in l, lambda l: re.match(r"\w*(Error|Exception)\b", l))
+    tests = (lambda l: ": PARKED: " in l, lambda l: ": FAILED (" in l, lambda l: l.startswith("problem: "),
+             lambda l: "refused" in l, lambda l: "did not start" in l, lambda l: re.match(r"\w*(Error|Exception)\b", l))
     body = [l for l in lines if not EXIT_RE.search(l) and rebuildq.END not in l]
     hit = next((l for t in tests for l in body if t(l)), body[-1] if body else "no output")
-    hit = re.sub(r"\([^()]{30,}\)", "(...)", hit.replace(": PARKED: ", " parked: "))
+    hit = re.sub(r"\([^()]{30,}\)", "(...)", hit.replace(": PARKED: ", " parked: ").replace(": FAILED (", " failed ("))
     return hit[:140]
 
 

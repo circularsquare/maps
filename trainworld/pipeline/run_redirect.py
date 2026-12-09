@@ -1,0 +1,91 @@
+"""Scratch-tree import redirection (`world_run.py --root`), split out of world_run.py."""
+import importlib.abc
+import importlib.machinery
+import json
+import os
+import sys
+from pathlib import Path, PurePath
+
+HERE = Path(os.path.dirname(os.path.abspath(__file__)))
+REAL = HERE.parent
+
+
+def _norm(p):
+    return os.path.normcase(os.path.normpath(str(p)))
+
+
+class Redirect:
+    """Points every loaded pipeline module's paths into data/packs, data/work, app/ and the world
+    plan of this tree at a scratch tree instead; the tree root itself too, so paths a module joins
+    at run time land there. Module constants, and function defaults, are rewritten as each module
+    finishes loading."""
+    KEEP = {("osm_units", "PACKS")}  # the real packs, which a new outline is cut along
+
+    def __init__(self, root):
+        self.root = os.path.normpath(str(root))
+        self.rootn = _norm(root)
+        r = os.path.normpath(str(REAL))
+        self.real = _norm(r)
+        self.prefixes = [(_norm(os.path.join(r, *p.split("/"))), os.path.join(self.root, *p.split("/")))
+                         for p in ("data/packs", "data/work", "app", "pipeline/world_plan.json", "pipeline/borders.json")]
+        self.code = [_norm(HERE), _norm(REAL / "checks")]
+
+    def value(self, v):
+        if isinstance(v, (str, PurePath)) and len(str(v)) >= len(self.real):
+            o = os.path.normpath(str(v))
+            s = os.path.normcase(o)
+            new = None
+            if s == self.rootn or s.startswith(self.rootn + os.sep):
+                return v  # already in the scratch tree (a scratch tree inside data/work, say)
+            if s == self.real:
+                new = self.root
+            else:
+                for src, dst in self.prefixes:
+                    if s == src or s.startswith(src + os.sep):
+                        new = dst + o[len(src):]
+                        break
+            if new is not None:
+                return type(v)(new) if isinstance(v, PurePath) else new
+        elif isinstance(v, tuple):
+            return tuple(self.value(x) for x in v)
+        return v
+
+    def module(self, m):
+        for k, v in list(vars(m).items()):
+            if k.startswith("__") or (m.__name__, k) in self.KEEP:
+                continue
+            if callable(v) and getattr(v, "__module__", None) == m.__name__ and hasattr(v, "__defaults__"):
+                if v.__defaults__:
+                    v.__defaults__ = self.value(v.__defaults__)
+                if v.__kwdefaults__:
+                    v.__kwdefaults__ = {a: self.value(x) for a, x in v.__kwdefaults__.items()}
+                continue
+            nv = self.value(v)
+            if nv is not v:
+                setattr(m, k, nv)
+        if m.__name__ == "intercity" and isinstance(getattr(m, "REGISTRY", None), dict):
+            m.REGISTRY = json.loads((Path(self.root) / "app/src/game/registry.json").read_text(encoding="utf-8"))
+
+    def ours(self, origin):
+        o = _norm(origin)
+        return any(o.startswith(c + os.sep) for c in self.code)
+
+    def install(self):
+        red = self
+
+        class Finder(importlib.abc.MetaPathFinder):
+            def find_spec(self, name, path, target=None):
+                spec = importlib.machinery.PathFinder.find_spec(name, path)
+                if spec is None or not spec.origin or not red.ours(spec.origin) or spec.loader is None:
+                    return None
+                run = spec.loader.exec_module
+
+                def exec_module(module, run=run):
+                    run(module)
+                    red.module(module)
+                spec.loader.exec_module = exec_module
+                return spec
+        sys.meta_path.insert(0, Finder())
+        for name, m in list(sys.modules.items()):
+            if name != "__main__" and getattr(m, "__file__", None) and self.ours(m.__file__):
+                self.module(m)
