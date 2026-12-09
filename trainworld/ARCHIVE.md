@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5833 [P1] {L:track-rework} Both directions of each line sent as one spine (2026-12-08): line_polylines sends both spines; a row runs when its d_entry is one any live run takes; via from the same lookup; Stretch and part_back back to master; balloons and turned lines covered; node-equality checks dropped per design2 (true by construction) Close check (Neon): done.
+- T-5849 [P1] {L:borders} Count the game's trips per person by distance band (2026-12-08): trip_bands bin: trips per resident per day in 8 straight-line bands by kind (commute, everyday by purpose, long); per-kind totals equal the pack's own; review fixes in. Close check (Neon): done.
+- T-5674 [P1] {L:track-rework} Writers decide which run stops at a station (2026-12-08): autofill_in sole stand-in writer; resplit behind the asymmetric guard, one try, old runs kept on refusal; keep_stand_in, smart_picks, split_stale, match_run_by_station gone; reader moves to T-5675, forward-run stand-ins to T-5866. Close check (Neon): done.
 - T-5867 [P1] {L:checks} A stopped Neon run can be resumed (2026-12-08): gemini_agent.py saves state.conversation on agy's init/result event; run()'s finally no longer overwrites it. Close check (Neon): done.
 - T-5846 [P1] {L:checks} Edit bench crashes before timing in a worker tree (2026-12-08): edit_bench serves its own tree when no --url is given; pickFreePort moved to checks/lib.mjs. Close check (Neon): done.
 - T-5842 [P2] {L:checks} Close audit (2026-12-08): closed without code: The 17:00 evening close audit covered it (artifacts/trainworld/review/close-audit-2026-12-08-evening.md); the recurring sweep is replaced by T-5851's close check on every landing.

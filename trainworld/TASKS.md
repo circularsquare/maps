@@ -168,8 +168,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Opus review (t4442-later-clicks.md) found clockPatch.ts movedPaths approximates mirror status via runRows.back, which can disagree on mirror-status edits.
   - Goal: Expose single WASM reader from runrows.rs:74 so clockPatch.ts reads current mirror status directly.
 - T-5828 [P2] {L:edit-speed} Ghost lags when branching single track off double
-  - Context: Her 8800 test of T-5278 12-08: branching a single track off a double, the ghost updates about once a second for about 2 s, then is smooth once it settles on the track to branch from.
+  - Context: Retest on a rebuilt 8800; if it still lags, her case (where, on the track or beside it) and a diagnostics download decide the fix; plan notes/T-5828-plan.md
   - Goal: The branch ghost follows the pointer from the first move on NYC.
+- T-5873 [P3] {L:edit-speed} Edit bench's ghost trail reads the drawn ghost
+  - Context: Found by T-5828 (12-08): tools/edit_bench.mjs takes the ghost's end from showPreview, i.e. worker answers, so ghosts the page draws between answers are missed and lag figures can be wrong. Tooling freeze until 12-14.
+  - Goal: The ghost-lag figure matches what the player sees on screen
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -558,7 +561,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} {after:her OK on the design} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5837 [P1] {L:track-drawing} Built track keeps one copy of each sim rail
+- T-5837 [P1] {L:track-drawing} Built track keeps one copy of each sim rail (taking, 2026-12-08, agent t5837n)
   - Context: Landing a of notes/T-5837-plan.md. EdgeRails carries the sim's slot order; DrawnEdge holds rails in slot order; the worker's edit patch carries the rails of changed pieces so clickMap.ts swaps them in; the parallelTracks fallback, offsetLaneLine and slotOrder over offsets go. One NYC perf_bench for memory. Opus, about 100 minutes.
   - Goal: Built and just-edited track is drawn and picked on the sim's own rails
 - T-5856 [P1] {L:track-drawing} {after:T-5837} Snap reach and node picks read the drawn rails
@@ -646,10 +649,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
-- T-5674 [P1] {L:track-rework} Writers decide which run stops at a station (taking, 2026-12-08, agent t5674n)
-  - Context: autofill lists a station in a run only where a platform serves that way; one stale-split rule for edits and reloads. Flagged, about 75 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-2b
-  - Goal: One rule for which run stops at a station
-- T-5675 [P1] {L:track-rework} {after:T-5674} Readers work from the runs
+- T-5675 [P1] {L:track-rework} Readers work from the runs (taking, 2026-12-08, agent t5675)
   - Context: The chip, stand-ins, platform picks, one-way stops and service builder read the runs; also the readers T-5674's review named (paths.rs:393, lines.rs:707 and 1402, vias.rs:255, service/build.rs:126, autofill_in's match_run) (artifacts/trainworld/review/t5674-design3-2026-12-08.md). Mechanical: no rule changes; forward-run stand-ins are T-5866. About 80 minutes.
   - Goal: Readers on runs, about -60 lines
 - T-5676 [P1] {L:track-rework} {after:T-5675} Load pass settles from the runs
@@ -685,16 +685,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
-- T-5833 [P1] {L:track-rework} Both directions of each line sent as one spine (taking, 2026-12-08, agent t5833r)
-  - Context: Landing L1a of notes/T-5833-plan.md. line_polylines sends both spines in full, each row with its start and end node; one reversal helper for both route_search.rs sites; I5 joins spine rows by node; LINE_STRIDE and lineEntryRows change in the same landing. The map is unchanged. Opus, about 70-90 minutes.
-  - Goal: The sim sends every line's two directions as unbroken spines, joined by node
 - T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
   - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it (the Delete tool leaves stop editing, which builds it). Plan after T-5486's proposer split. notes/T-5834.md
   - Goal: While editing stops, a player can click a proposed auto crossover to drop it, and it stays dropped.
 - T-5835 [P2] {L:track-rework} Auto flyovers with 5% ramps that retry after late refusals
   - Context: Her 12-08 ~16:20: allow 5% ramps (200 m forced today; use the track tool's grade rule). ~16:22: investigate the three refusals after the search picks its fastest shape, each dropping the flyover with no retry: far-junction split fails, far junction at another level, the edit fails its checks. artifacts/trainworld/review/t5835-4deg-refusal-2026-12-08.md; plan notes/T-5835-plan.md.
   - Goal: Auto flyovers take the fastest shape that actually fits, trying the next spot or speed before giving up, with ramps up to 5%.
-- T-5852 [P1] {L:track-rework} {after:T-5833} Branch and pair rows join the line spines
+- T-5852 [P1] {L:track-rework} Branch and pair rows join the line spines
   - Context: Landing L1b of notes/T-5833-plan.md. Turnback legs, stub turns, balloons, terminal platform rows and alt ends become branches ending on a spine node or track end; pair and hidden rows; the stride reaches its final width. strokeWidth.test.ts must prove a pair stroke covers its rail, else stop and ask her. Opus, about 70-90 minutes.
   - Goal: Everything a line's trains do off its spine is sent as rows that join it
 - T-5853 [P1] {L:track-rework} {after:T-5852} Worker keeps each line's rows from one changed set
@@ -712,6 +709,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5866 [P1] {L:track-rework} {after:T-5675} Forward runs stand in at non-leg stations
   - Context: Split from T-5675 (her 12-08 ~17:50; Fable sizing review). A rule change, priced as two runs: once every reader reads the stored runs (T-5675), turn on forward-run stand-ins at stations that aren't one-way leg pairs and rewrite t4909 (artifacts/trainworld/review/t5674-design3-2026-12-08.md points 2-4).
   - Goal: A line's forward run can stand in at another station of the complex, and the stop list, clicks and trains agree
+- T-5869 [P3] {L:track-rework} Flipping a leg back restores the stand-in
+  - Context: Gap left by T-5674 (12-08, test t5674_resplit_invariant_across_leg_flips): flipping N's leg back from two-way to one-way leaves P-N-Q's stored forward path runnable by turning back at N, so the re-split is refused and the line keeps its two-way runs instead of the stand-in at S.
+  - Goal: After a leg flips back, the line's runs are what autofill would write for the track
+- T-5870 [P2] {L:track-rework} Part-built line keeps its return from part_back
+  - Context: Found by the T-5833 design round (artifacts/trainworld/review/t5833-design2-2026-12-08.md): when a stretch covers the whole plan but its return came from part_back step 2 or 3, service/build.rs:329 drops that return and :349-350 runs the stored return, which can include blueprint track; the spine then shows rows running and blueprint at once.
+  - Goal: A part-built line's trains run the return part_back picked, never blueprint track
+- T-5871 [P2] {L:track-rework} Planned platform edits settle the lines stopping there
+  - Context: Gap named by T-5675's revised plan (12-08): an edit to planned track leaves the stored runs of lines stopping there unsettled, so line_places still has to work stops out from the path instead of reading the runs.
+  - Goal: After any platform edit, the lines stopping there have settled runs and line_places can go
 - T-5532 [P1] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
@@ -772,6 +778,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5850 [P2] {L:checks} Resume notes collect earlier findings by task id
   - Context: Left from T-5845 (its notes' Not done section; close audit 12-08 evening): a resumed worker gets only the orchestrator's typed note; claude_agent.py and gemini_agent.py resume could add the same by-id collection brief.py now does.
   - Goal: A resumed worker sees reviews and diagnoses filed since its last run without retyped paths.
+- T-5872 [P2] {L:checks} Gemini workers can build their tree WASM (taking, 2026-12-08, agent t5872)
+  - Context: Root cause (12-08, maps-96): the launching session's PATH was ~7,300 characters with many duplicates; agent_cargo.py prepends .cargo/bin and npm adds node_modules/.bin dirs, and through cmd.exe wasm-pack is then not found. Same command with PATH deduplicated works. Fix: agent_cargo.py (and the worker launchers) drop duplicate PATH entries before spawning.
+  - Goal: agent_cargo.py wasm finds wasm-pack whatever the launching shell's PATH holds
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
@@ -814,10 +823,9 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Split from T-4053 (her 12-06): the combined re-solve with T-5547 counts and T-5548 factors, then the check against published counts.
   - Goal: Those crossings within 25% of published counts.
   - Other: notes/T-4053.md
-- T-5849 [P1] {L:borders} Count the game's trips per person by distance band (taking, 2026-12-08, agent t5849)
-  - Context: T-5548 now fits all trips by distance to travel surveys (her 12-08). The game needs a native tool counting trips per resident per day by straight-line distance band and trip kind.
-  - Goal: One command gives a pack's trips per resident per day in bands 0-2, 2-5, 5-10, 10-20, 20-50, 50-100, 100-300, 300+ km, by kind.
-  - Other: notes/T-5548-plan.md
+- T-5874 [P1] {L:borders} trip_bands counts residents from pop, not commute homes (taking, 2026-12-08, agent t5874)
+  - Context: maps-92 12-08 19:50: trip_bands' residents column (total_pop() in sim/src/bin/trip_bands.rs and DemandApi::total_pop) sums commute_home, not the pack's pop array, so per_resident is commuters' rate, 2.7x too high on Japan (tyo 13.6M vs 39.8M people). T-5849's review missed it. About 15 minutes.
+  - Goal: residents is the pack's population and per_resident is trips per person
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
