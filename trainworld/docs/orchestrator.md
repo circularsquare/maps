@@ -79,6 +79,8 @@ Up next holds 4 ready tasks, each planned and simplicity-checked (orchestrator-r
 
 ## Her standing calls
 
+- **Say what each filed task is** (her 12-09): when you file a task, the same message to her says in plain words what it is and why, not only its id.
+
 - **Name the model at every start** (her 12-08): whenever you start an agent on a task, tell her in that message which model it runs on (Neon, Opus, Sonnet, Fable) and, when it isn't the default in "Current settings", why.
 
 - **Process questions** (her 12-08): her questions about how we work go to the questions tab, not the orchestrator that lands track (`notes/questions-tab.txt` holds its name; a new one opens with `venv\Scripts\python.exe artifacts/trainworld/scratch/orchestrator/open_questions_tab.py`). A rule changes only when she asks.

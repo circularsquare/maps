@@ -319,7 +319,9 @@ def build(a, root):
     if kind in (KINDS["sim"], KINDS["loading"]):   # the rows with Rust tests: the review lands before the full test loop
         L.append("Code written first: once your change compiles (agent_cargo.py check) and one filtered test of your own case "
                  "passes, stop before agent_cargo.py test and end your run with a short report whose first line is \"Code written\" "
-                 "(what you changed, the test you ran), ending with the usual last line. The orchestrator reviews your tree's "
+                 "(what you changed, the test you ran), ending with the usual last line. A test your plan names keeps the "
+                 "expected results the plan gives it: if one fails, leave its expected results as they are; "
+                 "stop and report \"Code written\" with the failure. The orchestrator reviews your tree's "
                  "diff at once and resumes you with the findings; then fix them, run agent_cargo.py test (the tests of the modules "
                  "you changed; the landing runs them all) and the gates, and report.")
     L.append(gate_line(a, kind))
