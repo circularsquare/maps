@@ -157,6 +157,7 @@ artifacts/trainworld/T-4120/.
 - 2026-12-03 (Anita + Fable, T-5401/T-5348/T-5393/T-5349): Strict rule precedence across track, turnbacks, exact stops, and line drawing: explicit player act > existing rails/routes staying put > cheapest automatic choice (shortest turn, fewest new crossovers) > visual looks. notes/track-rule-precedence.md
 
 ## Stations
+- 2026-12-09 (T-5860, replacing T-4877 for home-piece stations): A home-piece station (`Where::End`) stays on its joint when a track is added beside it, skipping `Issue::StationClear` instead of moving off the joint; `StationClear` existed only because `Slot` platforms could not hold across differing track counts. notes/T-5860-plan.md
 - 2026-12-02 (Anita): Removing a platform that a line stops at is allowed and removes that stop from the line (instead of refusing).
 - 2026-12-02 (Anita, T-5166): Same-platform island transfers take 0 minutes (replacing 2 minutes) to reward complex layouts. Connecting two facing side-platform stations may join them into one trapezoidal/tapering island platform (min 5 m width, lengthwise overlap with standard side width on overhangs), replacing the disabled draw-platform tool.
 - 2026-11-30 (Anita, T-5066, T-5067, T-5063): Side-by-side station clicks snap and merge only when aligned within 12% of platform length (otherwise staying separate), adding extra platforms on a built station as priced blueprints paid at Construct; non-adjacent platform groups draw separate boxes so bare middle tracks stay visible. notes/T-5041.md
