@@ -422,8 +422,7 @@
         "t4686-ang-gate"
       ],
       "est_min": 90,
-      "note": "maps-a4 12-08: t4686-ph-join took 74 min (04:14-05:28) for 98 rows",
-      "hold": "folded: yek gated from batch 20261208-175406 (mark-gated 12-08 22:50) and joins in t5657-ru"
+      "note": "maps-a4 12-08: t4686-ph-join took 74 min (04:14-05:28) for 98 rows"
     },
     {
       "id": "t5657-yek-gate",
@@ -460,7 +459,7 @@
       ],
       "est_min": 15,
       "note": "maps-a4 12-08 12:40: t5657-ru joins without yek (parked rows are left out); this and t5657-yek-join ship it; test small: if this parks again, stop and diagnose, no join",
-      "hold": "folded: yek gated from batch 20261208-175406 (mark-gated 12-08 22:50) and joins in t5657-ru"
+      "hold": "folded: yek gated from batch 20261208-175406 (mark-gated 12-08 22:50) and joined and shipped in t5657-ru (12-09 05:22)"
     },
     {
       "id": "t5657-yek-join",
@@ -491,7 +490,8 @@
         "t5657-yek-gate"
       ],
       "est_min": 150,
-      "note": "maps-a4 12-08: a publish blocker (yek carried until it ships); the mos-ru unit has 174 members"
+      "note": "maps-a4 12-08: a publish blocker (yek carried until it ships); the mos-ru unit has 174 members",
+      "hold": "folded: yek gated from batch 20261208-175406 (mark-gated 12-08 22:50) and joined and shipped in t5657-ru (12-09 05:22)"
     },
     {
       "id": "t4647-uz",
