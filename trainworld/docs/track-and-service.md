@@ -1959,7 +1959,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   limit allows: it refuses a rise at that and clamps a typed number to it (ui-inspectors.md; T-3165),
   so one train is held and shows as such; a count past it is lowered when a game loads and otherwise
   kept until it is lowered. The limit the count is held to counts single track's margin even for a
-  lone train (`line_held`'s last three figures, `line_limits_lone`; T-3526), so a line of one train is
+  lone train (`line_held`'s capped headway, `line_limits_lone`; T-3526), so a line of one train is
   capped by what two would meet, not by its lone figure (T-3201).
   Every edit that changes the line, its track or shared track settles the counts
   again (`TrackWorld::settle_train_counts`: count from the round trip, settle the rates, repeat up

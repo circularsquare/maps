@@ -6,7 +6,7 @@
 // the load's solve over.
 
 import type { TrackApi } from "../wasm/track/sim";
-import { LINE_INFO_STRIDE } from "../workers/infoRows";
+import { HELD_COL, HELD_STRIDE, LINE_COL, LINE_INFO_STRIDE } from "../workers/infoRows";
 import { trainCap, type LineStats } from "./types";
 
 /** A hand-set line's counts lowered to their caps, from `held` (`TrackApi.line_held`, asked only for a line of more
@@ -15,8 +15,9 @@ export function loweredCounts(st: Pick<LineStats, "loop" | "oneWay">, trains: re
   if (trains.every((n) => n <= 1)) return null;
   const d = held();
   const to = trains.map((n, lev) => {
+    const o = lev * HELD_STRIDE;
     // T-3526: the headway the count is capped by, else (an older answer) the line's limit
-    const s = d[39 + lev] > 0 ? d[39 + lev] : d[24 + 5 * lev];
+    const s = d[o + HELD_COL.capS] > 0 ? d[o + HELD_COL.capS] : d[o + HELD_COL.limitS];
     return s > 0 ? Math.min(n, trainCap(st, tripS[lev], s)) : n;
   }) as [number, number, number];
   return to.some((n, lev) => n !== trains[lev]) ? to : null;
@@ -30,14 +31,14 @@ export function lowerOverCap(a: CapApi): boolean {
   const li = a.lines_info();
   let lowered = false;
   for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
-    const id = li[i];
+    const id = li[i + LINE_COL.id];
     // T-3542: a line of four or five rows keeps its counts (a three-row edit would set its midday and afternoon to the
     // morning's); a headway line is capped by the sim (`auto_counts`/`trim_auto`), never switched off headways
     if (a.line_period_count(id) > 3 || a.line_auto(id).length === 3) continue;
-    const trains = [li[i + 13], li[i + 14], li[i + 15]];
+    const trains = [li[i + LINE_COL.trains], li[i + LINE_COL.trains + 1], li[i + LINE_COL.trains + 2]];
     const loopKind = a.line_loop(id);
     const loop = loopKind === 1 ? "circle" : loopKind === 2 ? "balloon" : null; // i18n-ignore
-    const to = loweredCounts({ loop, oneWay: a.line_one_way(id) }, trains, [li[i + 10], li[i + 11], li[i + 12]], () => a.line_held(id));
+    const to = loweredCounts({ loop, oneWay: a.line_one_way(id) }, trains, [li[i + LINE_COL.roundTrip], li[i + LINE_COL.roundTrip + 1], li[i + LINE_COL.roundTrip + 2]], () => a.line_held(id));
     if (to && a.set_train_counts_unrecorded(id, ...to) === 0) lowered = true;
   }
   return lowered;

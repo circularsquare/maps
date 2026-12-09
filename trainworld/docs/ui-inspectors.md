@@ -381,7 +381,7 @@ shows an earlier edit's figures [T-1276]; each button's hover names the train
   depot, or frees [T-631]; a line whose track holds it just over the headway set shows the headway
   it runs at, muted, left of the stepper, with a hover naming what limits it as the capacity alerts
   name it ("Terminus at West takes one train every 4m00s at most, so 8 trains run every 4m07s",
-  from the tail of `TrackApi.line_held`) [T-679]; a headway shorter than that limit, or by hand more
+  from `TrackApi.line_held`) [T-679]; a headway shorter than that limit, or by hand more
   trains than fit, is red, with the same hover; an edit refused for cash shakes its control for
   300 ms and paints the level's train count red until the cash covers it or another edit to the
   line goes through (`refusedForCash` in `game/world.ts`) [T-625]; hovering High, Medium or Low gives that

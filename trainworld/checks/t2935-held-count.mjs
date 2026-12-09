@@ -8,7 +8,9 @@ import { gunzipSync } from 'node:zlib';
 import init, { TrackApi } from '../app/src/wasm/track/sim.js';
 import { loadApp, REAL_SAVE } from './lib.mjs';
 
-const { heldTrains } = await loadApp('src/game/capacityKinds.ts');
+const { heldTrains, HELD_STRIDE, HELD_COL, LINE_INFO_STRIDE, LINE_COL } = await loadApp(
+  "export { heldTrains } from '@app/src/game/capacityKinds.ts'; export { HELD_STRIDE, HELD_COL, LINE_INFO_STRIDE, LINE_COL } from '@app/src/workers/infoRows.ts';",
+);
 await init({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 const raw = gunzipSync(readFileSync(REAL_SAVE));
 const n = raw.readUInt32LE(4);
@@ -16,7 +18,7 @@ const fresh = () => { const a = new TrackApi(-73.985, 40.758, true); if (!a.load
 
 const [E, F, FIVE] = [15, 16, 4];
 const DAY = 86400 * 10, STEP = 127;
-const bought = (a, id) => { const li = a.lines_info(); for (let i = 0; i < li.length; i += 22) if (li[i] === id) return [...li.subarray(i + 13, i + 16)]; };
+const bought = (a, id) => { const li = a.lines_info(); for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) if (li[i + LINE_COL.id] === id) return [...li.subarray(i + LINE_COL.trains, i + LINE_COL.trains + 3)]; };
 /** per level, the most trains of `id` drawn at one moment of a day, moments with another level's trains left out */
 function drawn(a, id) {
   const most = [0, 0, 0];
@@ -33,10 +35,11 @@ function compare(a, id, what) {
   const b = bought(a, id), h = a.line_held(id), d = drawn(a, id);
   [0, 1, 2].forEach((lev) => {
     if (!d[lev]) return;
-    const panel = heldTrains(h[8 * lev]), out = b[lev] - d[lev];
+    const wait = h[lev * HELD_STRIDE + HELD_COL.wait];
+    const panel = heldTrains(wait), out = b[lev] - d[lev];
     const ok = panel === out;
     if (!ok) failed++;
-    console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}, ${['high', 'medium', 'low'][lev]}: bought ${b[lev]}, at most ${d[lev]} running, panel ${panel} (line_held ${h[8 * lev].toFixed(3)})`);
+    console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}, ${['high', 'medium', 'low'][lev]}: bought ${b[lev]}, at most ${d[lev]} running, panel ${panel} (line_held ${wait.toFixed(3)})`);
   });
 }
 const byHand = (id, trains, what) => {

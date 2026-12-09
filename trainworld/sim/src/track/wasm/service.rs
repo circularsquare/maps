@@ -3,6 +3,11 @@
 use super::*;
 use crate::track::timing::PROFILE_VARS;
 
+/// Row layout for `line_held`, `line_row_held` and `line_row_limits_rest`; mirrored by `HELD_COL` in `app/src/workers/infoRows.ts`.
+pub(super) const HELD_STRIDE: usize = 13;
+pub(super) const HELD_LIMIT: usize = 7;
+pub(super) const HELD_CAP: usize = 12;
+
 #[wasm_bindgen]
 impl TrackApi {
     // ---- service
@@ -490,71 +495,37 @@ impl TrackApi {
         (cap.wire_kind(r as usize) as f64, if res.node == u32::MAX { -1.0 } else { res.node as f64 }, res.x, res.y)
     }
 
-    /// Per level, where full track holds a line back (T-517): `[trains that wait, kind (ResKind
-    /// as u8), node or -1, x, y, trains an hour through it, the most it takes, 1 when CROSS_TURN_S
-    /// applied to this turning resource]`, all zero where the
-    /// line's whole fleet runs. Then per level what limits the line (T-679): `[shortest headway s
-    /// with every other line as it runs (infinite with no room left), kind, node or -1, x, y]`,
-    /// all zero where nothing does. Then per level the shortest headway a train count is capped by
-    /// (T-3526): the same, but with single track's margin counted for a lone train too; 0 where
-    /// nothing limits.
+    /// Per level (high, medium, low), `HELD_STRIDE` numbers each: held `[wait, kind, node or -1,
+    /// x, y, capacity tph, cross-turn flag]` (0 when nothing waits), limit `[shortest headway s
+    /// with other lines as they run (inf when full), kind, node or -1, x, y]` (0 when unblocked),
+    /// and capped headway (single-track margin included for a lone train too; 0 when unblocked).
     pub fn line_held(&self, line: u32) -> Vec<f64> {
-        let mut out = vec![0.0; 14 * ROWS];
-        let (net, cap) = (&self.w.net, &self.w.svc.cap);
+        let net = &self.w.net;
         let l = line as usize;
         if l >= net.line_count() {
-            return out;
+            return vec![0.0; ROWS * HELD_STRIDE];
         }
-        let most = cap.line_limits(net)[l];
-        // the lone case only differs for a line with one train or none
-        let lone = net.line_trains[l].map_or(true, |t| t.iter().any(|&n| n <= 1));
-        let paired = if lone { cap.line_limits_lone(net, false)[l] } else { most };
-        // per row (high, medium, low), each from its slot
-        let slot = |row: usize| net.row_slot(l, row);
-        for row in 0..ROWS {
-            let tph = paired[slot(row)].0;
-            if paired[slot(row)].1 != u32::MAX {
-                out[13 * ROWS + row] = if tph > 0.0 { 3600.0 / tph } else { f64::INFINITY };
-            }
-        }
-        for row in 0..ROWS {
-            let (tph, r) = most[slot(row)];
-            if r == u32::MAX {
-                continue;
-            }
-            let (kind, node, x, y) = self.limit_place(r);
-            out[8 * ROWS + 5 * row..8 * ROWS + 5 * row + 5].copy_from_slice(&[if tph > 0.0 { 3600.0 / tph } else { f64::INFINITY }, kind, node, x, y]);
-        }
-        let worst = cap.bottlenecks(net.line_count());
-        for row in 0..ROWS {
-            let lev = slot(row);
-            let (rho, r) = worst[l][lev];
-            let wait = self.waiting(line, lev);
-            if rho < FULL_RHO || r == u32::MAX || wait <= 0.0 {
-                continue;
-            }
-            let res = &cap.res[r as usize];
-            let tph = cap.trains(net, r as usize, lev);
-            out[8 * row..8 * row + 8].copy_from_slice(&[wait, cap.wire_kind(r as usize) as f64, if res.node == u32::MAX { -1.0 } else { res.node as f64 }, res.x, res.y, tph, tph / rho, cap.cross_turn(r as usize) as u8 as f64]);
-        }
-        out
+        let rows: Vec<_> = (0..ROWS).map(|r| (r, vec![net.row_slot(l, r)])).collect();
+        self.held_rows(line, &rows)
     }
 
-    /// T-3542: `line_held` per row of the line in the day's order (`line_period_count` rows): `8 *
-    /// n` held numbers, `5 * n` limit numbers, `n` capped headways, laid out as `line_held`'s. A row
+    /// T-3542: `line_held` per row of the line in the day's order (`line_period_count` rows). A row
     /// over several slots takes the slot that holds the most trains back, and the tightest limit.
     pub fn line_row_held(&self, line: u32) -> Vec<f64> {
         let net = &self.w.net;
         if !net.line_ok(line) { return vec![] }
+        self.held_rows(line, &net.row_slots(line as usize))
+    }
+
+    fn held_rows(&self, line: u32, rows: &[(usize, Vec<usize>)]) -> Vec<f64> {
+        let (net, cap) = (&self.w.net, &self.w.svc.cap);
         let l = line as usize;
-        let rows = net.row_slots(l);
-        let n = rows.len();
-        let mut out = vec![0.0; 14 * n];
-        let cap = &self.w.svc.cap;
+        let mut out = vec![0.0; HELD_STRIDE * rows.len()];
         let most = cap.line_limits(net)[l];
+        // the lone case only differs for a line with one train or none
         let lone = net.line_trains[l].map_or(true, |t| t.iter().any(|&n| n <= 1));
         let paired = if lone { cap.line_limits_lone(net, false)[l] } else { most };
-        self.row_limits(&rows, &most, &paired, &mut out);
+        self.row_limits(rows, &most, &paired, &mut out);
         let worst = cap.bottlenecks(net.line_count());
         for (row, (_, slots)) in rows.iter().enumerate() {
             let held = slots.iter().copied().filter_map(|s| {
@@ -565,20 +536,21 @@ impl TrackApi {
             if let Some((lev, wait, rho, r)) = held {
                 let res = &cap.res[r as usize];
                 let tph = cap.trains(net, r as usize, lev);
-                out[8 * row..8 * row + 8].copy_from_slice(&[wait, cap.wire_kind(r as usize) as f64, if res.node == u32::MAX { -1.0 } else { res.node as f64 }, res.x, res.y, tph, tph / rho, cap.cross_turn(r as usize) as u8 as f64]);
+                let base = row * HELD_STRIDE;
+                out[base..base + HELD_LIMIT].copy_from_slice(&[wait, cap.wire_kind(r as usize) as f64, if res.node == u32::MAX { -1.0 } else { res.node as f64 }, res.x, res.y, tph / rho, cap.cross_turn(r as usize) as u8 as f64]);
             }
         }
         out
     }
 
-    /// T-4728: `line_row_held`'s limit numbers and capped headways on weekends, with every other line's weekend rate
-    /// (`TrackWorld::weekend_limits`), in its layout with the held numbers 0. What a weekend count is capped by.
+    /// T-4728: `line_row_held`'s limit and capped headway on weekends, with every other line's
+    /// weekend rate (`TrackWorld::weekend_limits`), held numbers 0. What a weekend count is capped by.
     pub fn line_row_limits_rest(&self, line: u32) -> Vec<f64> {
         let net = &self.w.net;
         if !net.line_ok(line) { return vec![] }
         let l = line as usize;
         let rows = net.row_slots(l);
-        let mut out = vec![0.0; 14 * rows.len()];
+        let mut out = vec![0.0; HELD_STRIDE * rows.len()];
         let most = self.w.weekend_limits(true)[l];
         let lone = net.line_trains[l].map_or(true, |t| t.iter().any(|&n| n <= 1));
         let paired = if lone { self.w.weekend_limits(false)[l] } else { most };
@@ -586,19 +558,19 @@ impl TrackApi {
         out
     }
 
-    /// The limit numbers of `line_row_held`'s layout for `rows` (`Network::row_slots`) into `out`: per row the tightest limit's
-    /// headway and place, then the shortest headway a train count is capped by. A row over several slots takes the tightest.
+    /// Writes the limit and capped headway of each row (`Network::row_slots`) into `out`. A row
+    /// over several slots takes the tightest.
     fn row_limits(&self, rows: &[(usize, Vec<usize>)], most: &[(f64, u32); SLOTS], paired: &[(f64, u32); SLOTS], out: &mut [f64]) {
-        let n = rows.len();
         // a limit's shortest headway, longest first: infinite for a full stretch
         let limit_s = |tph: f64| if tph > 0.0 { 3600.0 / tph } else { f64::INFINITY };
         for (row, (_, slots)) in rows.iter().enumerate() {
+            let base = row * HELD_STRIDE;
             let tight = slots.iter().copied().filter(|&s| paired[s].1 != u32::MAX).map(|s| limit_s(paired[s].0)).fold(0.0, f64::max);
-            out[13 * n + row] = tight;
+            out[base + HELD_CAP] = tight;
             if let Some(s) = slots.iter().copied().filter(|&s| most[s].1 != u32::MAX).max_by(|&a, &b| limit_s(most[a].0).total_cmp(&limit_s(most[b].0))) {
                 let (tph, r) = most[s];
                 let (kind, node, x, y) = self.limit_place(r);
-                out[8 * n + 5 * row..8 * n + 5 * row + 5].copy_from_slice(&[limit_s(tph), kind, node, x, y]);
+                out[base + HELD_LIMIT..base + HELD_CAP].copy_from_slice(&[limit_s(tph), kind, node, x, y]);
             }
         }
     }

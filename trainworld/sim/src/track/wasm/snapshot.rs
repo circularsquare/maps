@@ -721,6 +721,19 @@ mod drawn_tests {
             let rest = src.split_once(&needle).unwrap_or_else(|| panic!("missing `{needle}`")).1;
             rest.split(';').next().unwrap().trim().parse::<f64>().unwrap_or_else(|e| panic!("bad `{name}`: {e}"))
         };
+        let parse_col = |src: &str, obj: &str, key: &str| -> usize {
+            let needle = format!("export const {obj} = {{");
+            let body = src.split_once(&needle).unwrap_or_else(|| panic!("missing `{needle}`")).1
+                .split_once('}').unwrap_or_else(|| panic!("unclosed `{obj}`")).0;
+            body.lines()
+                .map(|l| l.split("//").next().unwrap())
+                .flat_map(|l| l.split(','))
+                .find_map(|entry| {
+                    let (k, v) = entry.split_once(':')?;
+                    (k.trim() == key).then(|| v.trim().parse::<usize>().unwrap_or_else(|e| panic!("bad `{obj}.{key}`: {e}")))
+                })
+                .unwrap_or_else(|| panic!("missing `{key}` in `{obj}`"))
+        };
 
         let info_rows = include_str!("../../../../app/src/workers/infoRows.ts");
         assert_eq!(parse_const(info_rows, "EDGE_INFO_STRIDE") as usize, EDGE_INFO_STRIDE);
@@ -728,6 +741,9 @@ mod drawn_tests {
         assert_eq!(parse_const(info_rows, "LINE_INFO_STRIDE") as usize, LINE_INFO_STRIDE);
         assert_eq!(parse_const(info_rows, "STATION_PICK_HEADER") as usize, super::stations::STATION_PICK_HEADER);
         assert_eq!(parse_const(info_rows, "STATION_PICK_STRIDE") as usize, super::stations::STATION_PICK_STRIDE);
+        assert_eq!(parse_const(info_rows, "HELD_STRIDE") as usize, super::service::HELD_STRIDE);
+        assert_eq!(parse_col(info_rows, "HELD_COL", "limitS"), super::service::HELD_LIMIT, "update HELD_COL in app/src/workers/infoRows.ts");
+        assert_eq!(parse_col(info_rows, "HELD_COL", "capS"), super::service::HELD_CAP, "update HELD_COL in app/src/workers/infoRows.ts");
 
         let track_price = include_str!("../../../../app/src/ui/trackPrice.ts");
         assert_eq!(parse_const(track_price, "BASE_M_PER_KM"), crate::track::params::BASE_COST_PER_KM);
@@ -753,6 +769,8 @@ mod drawn_tests {
         assert!(a.edges_info().len() >= EDGE_INFO_STRIDE && a.edges_info().len() % EDGE_INFO_STRIDE == 0);
         assert!(a.nodes_info().len() >= 2 * NODE_INFO_STRIDE && a.nodes_info().len() % NODE_INFO_STRIDE == 0);
         assert_eq!(a.lines_info().len(), LINE_INFO_STRIDE);
+        assert_eq!(a.line_held(l).len(), ROWS * super::service::HELD_STRIDE);
+        assert_eq!(a.line_row_held(l).len() % super::service::HELD_STRIDE, 0);
         let e = (0..a.w.net.edge_count() as u32)
             .filter(|&e| a.w.net.edge_ok(e))
             .min_by(|&p, &q| a.w.net.project(p, 1500.0, 0.0).1.total_cmp(&a.w.net.project(q, 1500.0, 0.0).1))

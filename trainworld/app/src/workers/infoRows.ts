@@ -1,5 +1,5 @@
 // Packed Float64Array row layouts shared between Rust WASM (`sim/src/track/wasm/snapshot.rs`,
-// `stations.rs`) and TypeScript callers. Checked against Rust constants by cargo tests.
+// `stations.rs`, `service.rs`) and TypeScript callers. Checked against Rust constants by cargo tests.
 
 /** `TrackApi::edges_info` / `edges_info_of`: 10 numbers per live edge. */
 export const EDGE_INFO_STRIDE = 10;
@@ -67,4 +67,22 @@ export const PICK_COL = {
   state: 5,
   off: 6,
   face: 7,
+} as const;
+
+/** `TrackApi::line_held` / `line_row_held` / `line_row_limits_rest`: 13 numbers per row; columns in `HELD_COL`. */
+export const HELD_STRIDE = 13;
+export const HELD_COL = {
+  wait: 0,
+  kind: 1,
+  node: 2,
+  x: 3,
+  y: 4,
+  most: 5,
+  cross: 6,
+  limitS: 7,
+  limitKind: 8,
+  limitNode: 9,
+  limitX: 10,
+  limitY: 11,
+  capS: 12,
 } as const;

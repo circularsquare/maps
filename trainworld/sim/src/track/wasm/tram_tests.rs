@@ -353,10 +353,9 @@ fn a_weekend_limit_counts_the_other_lines_weekend_trains() {
     assert!(rest.0 > week.0 + 0.5, "the crossing's weekend limit {rest:?} is over its weekday limit {week:?}");
     // what the panel reads: the weekend row's headway is shorter than the weekday row's
     let (held, lim) = (a.line_row_held(east), a.line_row_limits_rest(east));
-    let n = held.len() / 14;
     assert_eq!(lim.len(), held.len());
-    assert!(lim[8 * n] < held[8 * n], "weekend headway limit {} s, weekday {} s", lim[8 * n], held[8 * n]);
-    assert!(lim[..8 * n].iter().all(|&x| x == 0.0), "no held numbers");
+    assert!(lim[service::HELD_LIMIT] < held[service::HELD_LIMIT], "weekend headway limit {} s, weekday {} s", lim[service::HELD_LIMIT], held[service::HELD_LIMIT]);
+    assert!(lim.chunks(service::HELD_STRIDE).all(|r| r[..service::HELD_LIMIT].iter().all(|&x| x == 0.0)), "no held numbers");
 }
 
 /// T-3894: a line with no trains in a period holds no share of a flat crossing in it: it neither fills the crossing

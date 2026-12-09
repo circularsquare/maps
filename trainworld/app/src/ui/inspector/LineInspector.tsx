@@ -33,6 +33,7 @@ const BROKEN_TEXT: Record<BrokenReason, MessageKey> = {
   noTurn: "lineInspector.brokenNoTurn",
 };
 import { gameStamp, queryClock } from "../../workers/clockClient";
+import { HELD_COL, HELD_STRIDE } from "../../workers/infoRows";
 import { shown as pendingShown } from "../../game/pending";
 import { noteHeadwayLimits, edit, linesAt, say, stationNames, stationsById, stationsByNum, stepLineCars, pendingCars, world, linesById, linesByNum, queueStopEdit, rowCount, fleetOf, lineIndicesAt } from "../../game/world";
 import { CUTS_DEFAULT, periodAt, rowAt } from "../../game/periods";
@@ -123,14 +124,20 @@ function waitSpotsFrom(d: Float64Array, v: Vehicle): Spot[] {
 /** Where full track holds a line's fleet back, per level (T-517): from `TrackApi.line_held`. */
 /** `row`: its row (T-3542: of `rows`, 3 to 5; high, medium, low for three) */
 interface Held { row: number; rows: number; wait: number; place: string; head: string; name: string; tail: string; at: { id: string; lng: number; lat: number } | null; tip: string }
-/** T-3542: `line_held` holds 14 numbers a row (`line_row_held` for four or five rows). */
-const rowsIn = (v: Float64Array) => Math.round(v.length / 14);
+const rowsIn = (v: Float64Array) => Math.round(v.length / HELD_STRIDE);
 function heldFrom(v: Float64Array, vehicle: Vehicle): Held[] {
   const st = stationsNow();
   const out: Held[] = [], rows = rowsIn(v);
   for (let lev = 0; lev < rows; lev++) {
-    const [wait, kind, node, x, y, , most, cross] = v.subarray(8 * lev, 8 * lev + 8);
+    const o = lev * HELD_STRIDE;
+    const wait = v[o + HELD_COL.wait];
     if (!(wait > 0)) continue;
+    const kind = v[o + HELD_COL.kind];
+    const node = v[o + HELD_COL.node];
+    const x = v[o + HELD_COL.x];
+    const y = v[o + HELD_COL.y];
+    const most = v[o + HELD_COL.most];
+    const cross = v[o + HELD_COL.cross];
     const s = (node >= 0 ? st.get(node) : undefined) ?? nearestStation(x, y);
     const name = s?.name ?? "";
     out.push({ row: lev, rows, wait, place: fullTitle(kind, name, vehicle), ...fullParts(kind, name, vehicle), name, at: s ? { id: s.id, lng: s.lng, lat: s.lat } : null, tip: fullTip(kind, most, vehicle, hasUpgrade(node >= 0 ? st.get(node)?.upgrades : undefined, UPGRADE.terminal), cross > 0) });
@@ -138,15 +145,19 @@ function heldFrom(v: Float64Array, vehicle: Vehicle): Held[] {
   return out;
 }
 
-/** What limits a line per row (T-679, `Limit`); null where nothing does. From the tail of
- * `TrackApi.line_held` (`line_row_held`). */
+/** What limits a line per row (T-679, `Limit`); null where nothing does. From `TrackApi.line_held` (`line_row_held`). */
 export function limitsFrom(v: Float64Array, vehicle: Vehicle): (Limit | null)[] {
   const st = stationsNow(), n = rowsIn(v);
   return Array.from({ length: n }, (_, lev) => {
-    const [s, kind, node, x, y] = v.subarray(8 * n + 5 * lev, 8 * n + 5 + 5 * lev);
+    const o = lev * HELD_STRIDE;
+    const s = v[o + HELD_COL.limitS];
     if (!(s > 0)) return null;
+    const kind = v[o + HELD_COL.limitKind];
+    const node = v[o + HELD_COL.limitNode];
+    const x = v[o + HELD_COL.limitX];
+    const y = v[o + HELD_COL.limitY];
     const name = ((node >= 0 ? st.get(node) : undefined) ?? nearestStation(x, y))?.name ?? "";
-    const capS = v[13 * n + lev];
+    const capS = v[o + HELD_COL.capS];
     return { s, what: fullParts(kind, name, vehicle).head + name, capS: capS > 0 ? capS : s };
   });
 }
