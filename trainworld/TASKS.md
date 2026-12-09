@@ -778,9 +778,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5850 [P2] {L:checks} Resume notes collect earlier findings by task id
   - Context: Left from T-5845 (its notes' Not done section; close audit 12-08 evening): a resumed worker gets only the orchestrator's typed note; claude_agent.py and gemini_agent.py resume could add the same by-id collection brief.py now does.
   - Goal: A resumed worker sees reviews and diagnoses filed since its last run without retyped paths.
-- T-5872 [P2] {L:checks} Gemini workers can build their tree WASM (taking, 2026-12-08, agent t5872)
-  - Context: Root cause (12-08, maps-96): the launching session's PATH was ~7,300 characters with many duplicates; agent_cargo.py prepends .cargo/bin and npm adds node_modules/.bin dirs, and through cmd.exe wasm-pack is then not found. Same command with PATH deduplicated works. Fix: agent_cargo.py (and the worker launchers) drop duplicate PATH entries before spawning.
-  - Goal: agent_cargo.py wasm finds wasm-pack whatever the launching shell's PATH holds
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

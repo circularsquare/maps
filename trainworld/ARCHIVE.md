@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5872 [P2] {L:checks} Gemini workers can build their tree WASM (2026-12-08): _cargo_env dedupes PATH (case-insensitive, first kept) after prepending .cargo/bin. Close check (Neon): done.
 - T-5833 [P1] {L:track-rework} Both directions of each line sent as one spine (2026-12-08): line_polylines sends both spines; a row runs when its d_entry is one any live run takes; via from the same lookup; Stretch and part_back back to master; balloons and turned lines covered; node-equality checks dropped per design2 (true by construction) Close check (Neon): done.
 - T-5849 [P1] {L:borders} Count the game's trips per person by distance band (2026-12-08): trip_bands bin: trips per resident per day in 8 straight-line bands by kind (commute, everyday by purpose, long); per-kind totals equal the pack's own; review fixes in. Close check (Neon): done.
 - T-5674 [P1] {L:track-rework} Writers decide which run stops at a station (2026-12-08): autofill_in sole stand-in writer; resplit behind the asymmetric guard, one try, old runs kept on refusal; keep_stand_in, smart_picks, split_stale, match_run_by_station gone; reader moves to T-5675, forward-run stand-ins to T-5866. Close check (Neon): done.
