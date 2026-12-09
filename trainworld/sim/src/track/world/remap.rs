@@ -7,7 +7,7 @@ use crate::track::runs::RunStop;
 use crate::track::tracks::{Tracks, MAX_TRACKS};
 use crate::track::vias::Via;
 
-/// One piece carried onto a joined piece, with its offset, cut base, track-key map and anchor stations.
+/// One piece carried onto a joined piece, with its offset, cut base, track-key map, anchor cut count and stations.
 #[derive(Clone, Debug, PartialEq)]
 pub struct JoinPart {
     pub(crate) piece: u32,
@@ -16,13 +16,20 @@ pub struct JoinPart {
     pub(crate) off: f64,
     pub(crate) base: u32,
     pub(crate) keys: [u8; MAX_TRACKS],
+    pub(crate) cuts: u32,
     pub(crate) stations: Vec<u32>,
 }
 
 impl JoinPart {
     pub(crate) fn new(net: &Network, onto: &Tracks, piece: u32, flip: bool, off: f64, base: u32) -> Self {
         let len = net.edge_len[piece as usize];
-        let stations: Vec<u32> = net.stops_cut_on(piece).collect();
+        let mut stations: Vec<u32> = net.stops_cut_on(piece).collect();
+        let cuts = stations.len() as u32;
+        for n in net.homed_ends(piece) {
+            if !stations.contains(&n) {
+                stations.push(n);
+            }
+        }
         let mut keys = std::array::from_fn(|i| i as u8);
         let recs = &net.edge_recs[piece as usize];
         for r in recs.recs() {
@@ -30,7 +37,7 @@ impl JoinPart {
                 *slot = onto.joined_key(recs, r.key, flip);
             }
         }
-        Self { piece, flip, len, off, base, keys, stations }
+        Self { piece, flip, len, off, base, keys, cuts, stations }
     }
 
     pub(crate) fn key(&self, k: u8) -> u8 {
@@ -39,6 +46,7 @@ impl JoinPart {
 }
 
 /// How one structural edit renames pieces, track keys, parts and chainage.
+#[derive(Clone, Debug)]
 pub(crate) enum TrackRemap {
     Split { edge: u32, new_edge: u32, len1: f64, c: u32 },
     #[cfg_attr(not(any(test, feature = "track-api")), allow(dead_code))]
@@ -46,13 +54,49 @@ pub(crate) enum TrackRemap {
     #[cfg_attr(not(any(test, feature = "track-api")), allow(dead_code))]
     Uncut { edge: u32, k: u32 },
     Join { onto: u32, parts: Vec<JoinPart> },
+    /// T-5914: station at `node` handed from deleted home piece `from` (`End(end)`) to `to` (if any), with `flip`
+    /// where both pieces meet at the same end and therefore run opposite ways.
+    Hand { node: u32, from: u32, end: u8, to: Option<(u32, u8)>, flip: bool, keys: [Option<u8>; MAX_TRACKS] },
 }
 
 impl TrackRemap {
+    /// Build a `Hand` remap for station `node` whose home piece `from` is about to be deleted (while `from` is live).
+    pub(crate) fn hand(net: &Network, node: u32, from: u32) -> Self {
+        let end = match net.home_of(node) {
+            Some((p, Where::End(i))) if p == from => i,
+            _ => u8::from(net.edge_b[from as usize] == node),
+        };
+        let to = net.node_ports.get(node as usize).and_then(|p| {
+            p.ends()
+                .iter()
+                .copied()
+                .map(|c| (c >> 1, (c & 1) as u8))
+                .find(|&(o, w)| o != from && net.edge_ok(o) && net.end_node(o, u32::from(w)) == node)
+        });
+        let flip = to.is_some_and(|(_, w)| end == w);
+        let mut keys = [None; MAX_TRACKS];
+        if let Some((to_edge, to_end)) = to {
+            let c_from = from << 1 | u32::from(end);
+            let c_to = to_edge << 1 | u32::from(to_end);
+            let to_recs = net.edge_recs[to_edge as usize].recs();
+            for (s, r) in net.edge_recs[from as usize].recs().iter().enumerate() {
+                if let Some(mate) = net.home_mate(node, c_from, s, c_to) {
+                    if let Some(tr) = to_recs.get(mate) {
+                        if let Some(slot) = keys.get_mut(r.key as usize) {
+                            *slot = Some(tr.key);
+                        }
+                    }
+                }
+            }
+        }
+        Self::Hand { node, from, end, to, flip, keys }
+    }
+
     fn has_piece(&self, piece: u32) -> bool {
         match self {
             Self::Split { edge, .. } | Self::Cut { edge, .. } | Self::Uncut { edge, .. } => piece == *edge,
             Self::Join { parts, .. } => parts.iter().any(|p| p.piece == piece),
+            Self::Hand { .. } => false,
         }
     }
 
@@ -83,10 +127,11 @@ impl TrackRemap {
                 let pe = path_edge(p);
                 let Some(part) = parts.iter().find(|x| x.piece == pe) else { return (p, None) };
                 let j = path_part(p);
-                let cuts = part.stations.len() as u32;
+                let cuts = part.cuts;
                 let np = part.base + if part.flip { cuts.saturating_sub(j) } else { j };
                 (entry_part(*onto, part.key(path_key(p)), np, path_dir(p) ^ part.flip as u32), None)
             }
+            Self::Hand { .. } => (p, None),
         }
     }
 
@@ -121,15 +166,44 @@ impl TrackRemap {
         }
     }
 
+    /// One end-station place `(piece, key, End(i))` remapped as `(new_piece, new_key, new_along, flipped)`.
+    fn end(&self, piece: u32, key: u8, i: u8) -> Option<(u32, u8, Where, bool)> {
+        match self {
+            Self::Split { edge, new_edge, .. } if piece == *edge && i == 1 => {
+                Some((*new_edge, key, Where::End(1), false))
+            }
+            Self::Join { onto, parts } => {
+                let (idx, p) = parts.iter().enumerate().find(|(_, p)| p.piece == piece)?;
+                let j = i ^ p.flip as u8;
+                let along = if (idx == 0 && j == 0) || (idx + 1 == parts.len() && j == 1) {
+                    Where::End(j)
+                } else {
+                    Where::Mid(p.off + f64::from(j) * p.len)
+                };
+                Some((*onto, p.key(key), along, p.flip))
+            }
+            Self::Hand { from, end, to, flip, keys, .. } if piece == *from && i == *end => {
+                let (to_edge, to_end) = (*to)?;
+                let nk = keys.get(key as usize).copied().flatten()?;
+                Some((to_edge, nk, Where::End(to_end), *flip))
+            }
+            _ => None,
+        }
+    }
+
     /// A platform carried across the remap; returns whether it changed.
     pub(crate) fn platform(&self, a: &mut PlatformAt) -> bool {
-        let PlatformAt::On { piece, key, along: Where::Mid(mid), face } = a else { return false };
-        let Some((np, nk, nm, flip)) = self.place(*piece, *key, *mid) else { return false };
+        let PlatformAt::On { piece, key, along, face } = a else { return false };
+        let mapped = match *along {
+            Where::Mid(mid) => self.place(*piece, *key, mid).map(|(np, nk, nm, flip)| (np, nk, Where::Mid(nm), flip)),
+            Where::End(i) => self.end(*piece, *key, i),
+        };
+        let Some((np, nk, na, flip)) = mapped else { return false };
         let nf = if flip { net::spread_face_swap(*face) } else { *face };
-        if np == *piece && nk == *key && nm == *mid && nf == *face {
+        if np == *piece && nk == *key && na == *along && nf == *face {
             return false;
         }
-        (*piece, *key, *mid, *face) = (np, nk, nm, nf);
+        (*piece, *key, *along, *face) = (np, nk, na, nf);
         true
     }
 
@@ -144,26 +218,31 @@ impl TrackRemap {
         true
     }
 
-    /// A run stop carried across a join; returns whether it changed.
+    /// Rename `(side, place)` for a stop at `node` (`side < 2`), shared by `stop` and `Frozen::carry`.
+    pub(crate) fn stop_place(&self, node: u32, side: u8, place: Option<u8>) -> Option<(u8, Option<u8>)> {
+        if side >= 2 {
+            return None;
+        }
+        match self {
+            Self::Join { parts, .. } => {
+                let p = parts.iter().find(|p| p.stations.contains(&node))?;
+                Some((side ^ p.flip as u8, place.map(|k| p.key(k))))
+            }
+            Self::Hand { node: n, flip, keys, .. } if *n == node => {
+                Some((side ^ *flip as u8, place.and_then(|k| keys.get(k as usize).copied().flatten())))
+            }
+            _ => None,
+        }
+    }
+
+    /// A run stop carried across a join or hand-over; returns whether it changed.
     pub(crate) fn stop(&self, s: &mut RunStop) -> bool {
-        let Self::Join { parts, .. } = self else { return false };
-        if s.side >= 2 {
+        let Some((ns, np)) = self.stop_place(s.node, s.side, s.place) else { return false };
+        if ns == s.side && np == s.place {
             return false;
         }
-        let Some(p) = parts.iter().find(|p| p.stations.contains(&s.node)) else { return false };
-        let mut changed = false;
-        if p.flip {
-            s.side ^= 1;
-            changed = true;
-        }
-        if let Some(k) = s.place {
-            let nk = p.key(k);
-            if nk != k {
-                s.place = Some(nk);
-                changed = true;
-            }
-        }
-        changed
+        (s.side, s.place) = (ns, np);
+        true
     }
 
     /// Every reference on a line carried across the remap; returns whether anything changed.
@@ -201,12 +280,13 @@ impl TrackRemap {
         if net.line_vias(l).iter().any(|v| self.has_piece(v.piece)) {
             return true;
         }
-        if let Self::Join { parts, .. } = self {
-            if net.line_runs(l).iter().flatten().any(|s| s.side < 2 && parts.iter().any(|p| p.stations.contains(&s.node))) {
-                return true;
+        match self {
+            Self::Join { parts, .. } => {
+                net.line_runs(l).iter().flatten().any(|s| s.side < 2 && parts.iter().any(|p| p.stations.contains(&s.node)))
             }
+            Self::Hand { node, .. } => net.line_runs(l).iter().flatten().any(|s| s.node == *node),
+            _ => false,
         }
-        false
     }
 
     /// `Op::Station` for each station in `nodes` whose platforms changed.

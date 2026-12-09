@@ -1004,7 +1004,7 @@ fn one_track_ops(net: &Network, cand: &[u32], w: Want, ops: &mut Vec<Op>) {
         s.one = 0;
         if let Some((ae, mid)) = net.anchor_of(n) {
             let th = geom::pos_at(net.edge_pieces(ae), mid.clamp(0.0, net.edge_len[ae as usize])).2;
-            let mut at = net.anchor_laid_on(wide, th, ae, mid, 0, false);
+            let mut at = net.anchor_laid_on(wide, th, ae, crate::track::net::Where::Mid(mid), 0, false);
             Network::keep_faces(&s.at, &mut at);
             s.at = at;
         } else if !s.at.is_empty() {

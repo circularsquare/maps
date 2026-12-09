@@ -64,6 +64,24 @@ impl Frozen {
             p.sort_unstable();
         }
     }
+
+    /// T-5914: the platforms the lines stopped at, as named after `remaps` (e.g. a deleted home piece handing its
+    /// station over), so a stop that stays on its track is not read as moved.
+    pub(super) fn carry(&mut self, remaps: &[super::remap::TrackRemap]) {
+        if remaps.is_empty() {
+            return;
+        }
+        for p in &mut self.plats {
+            for x in p.iter_mut() {
+                for r in remaps {
+                    if let Some((ns, np)) = r.stop_place(x.0, x.1, Some(x.2)) {
+                        (x.1, x.2) = (ns, np.unwrap_or(u8::MAX));
+                    }
+                }
+            }
+            p.sort_unstable();
+        }
+    }
 }
 
 fn is_rail_parent(net: &Network, l: u32) -> bool {

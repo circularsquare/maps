@@ -10,7 +10,8 @@ fn join_part(piece: u32, flip: bool, len: f64, off: f64, base: u32, swap_01: boo
         keys[0] = 1;
         keys[1] = 0;
     }
-    JoinPart { piece, flip, len, off, base, keys, stations }
+    let cuts = stations.len() as u32;
+    JoinPart { piece, flip, len, off, base, keys, cuts, stations }
 }
 
 #[test]
@@ -151,4 +152,82 @@ fn join_turns_stops_at_its_stations() {
     let mut oob = RunStop { node: 101, side: 0, place: Some(MAX_TRACKS as u8), pin: Pin::Pinned, serves: 101 };
     assert!(join.stop(&mut oob));
     assert_eq!((oob.side, oob.place), (1, Some(MAX_TRACKS as u8)));
+}
+
+#[test]
+fn end_station_carried_by_split_and_join() {
+    let split = TrackRemap::Split { edge: 7, new_edge: 8, len1: 120.0, c: 0 };
+
+    let mut p0 = PlatformAt::On { piece: 7, key: 0, along: Where::End(0), face: FACE_LEFT };
+    assert!(!split.platform(&mut p0));
+    assert_eq!(p0, PlatformAt::On { piece: 7, key: 0, along: Where::End(0), face: FACE_LEFT });
+
+    let mut p1 = PlatformAt::On { piece: 7, key: 1, along: Where::End(1), face: FACE_RIGHT };
+    assert!(split.platform(&mut p1));
+    assert_eq!(p1, PlatformAt::On { piece: 8, key: 1, along: Where::End(1), face: FACE_RIGHT });
+
+    // Join of two parts: part 10 (not flipped, first) + part 20 (flipped, last, keys 0<->1, end station 201 at End(0)).
+    // Part 20's End(0) is at the outer b-end of onto (j = 0 ^ 1 = 1), so it becomes End(1) on onto with key mapped,
+    // face swapped, and a stop at 201 flipped once.
+    let mut p20 = join_part(20, true, 200.0, 300.0, 0, true, vec![201]);
+    p20.cuts = 0;
+    let join = TrackRemap::Join {
+        onto: 10,
+        parts: vec![join_part(10, false, 300.0, 0.0, 0, false, vec![]), p20],
+    };
+
+    let mut end_plat = PlatformAt::On { piece: 20, key: 0, along: Where::End(0), face: FACE_LEFT };
+    assert!(join.platform(&mut end_plat));
+    assert_eq!(end_plat, PlatformAt::On { piece: 10, key: 1, along: Where::End(1), face: FACE_RIGHT });
+
+    let mut stop = RunStop { node: 201, side: 0, place: Some(0), pin: Pin::Pinned, serves: 201 };
+    assert!(join.stop(&mut stop));
+    assert_eq!((stop.side, stop.place), (1, Some(1)));
+}
+
+#[test]
+fn hand_maps_keys_and_flips_once() {
+    let mut keys_same = [None; MAX_TRACKS];
+    keys_same[0] = Some(2);
+    keys_same[1] = Some(3);
+    let hand_same = TrackRemap::Hand { node: 50, from: 10, end: 1, to: Some((20, 0)), flip: false, keys: keys_same };
+
+    let mut p = PlatformAt::On { piece: 10, key: 0, along: Where::End(1), face: FACE_LEFT };
+    assert!(hand_same.platform(&mut p));
+    assert_eq!(p, PlatformAt::On { piece: 20, key: 2, along: Where::End(0), face: FACE_LEFT });
+
+    let mut unmapped = PlatformAt::On { piece: 10, key: 4, along: Where::End(1), face: FACE_LEFT };
+    assert!(!hand_same.platform(&mut unmapped));
+
+    let mut s = RunStop { node: 50, side: 0, place: Some(1), pin: Pin::Pinned, serves: 50 };
+    assert!(hand_same.stop(&mut s));
+    assert_eq!((s.side, s.place), (0, Some(3)));
+
+    let mut dropped = RunStop { node: 50, side: 1, place: Some(4), pin: Pin::Auto, serves: 50 };
+    assert!(hand_same.stop(&mut dropped));
+    assert_eq!((dropped.side, dropped.place), (1, None));
+
+    // Path and via are left untouched by Hand.
+    let path = [entry_part(10, 0, 0, 0)];
+    assert_eq!(hand_same.path(&path), path);
+    let mut v = Via { piece: 10, key: 0, s: 50.0, hop: (1, 2), hop_idx: 0, run: 0 };
+    assert!(!hand_same.via(&mut v));
+
+    // Flipped hand-over: both pieces end at node 50 (end=1, to_end=1), so side flips once and face swaps.
+    let mut keys_flip = [None; MAX_TRACKS];
+    keys_flip[0] = Some(1);
+    keys_flip[1] = Some(0);
+    let hand_flip = TrackRemap::Hand { node: 50, from: 10, end: 1, to: Some((20, 1)), flip: true, keys: keys_flip };
+
+    let mut pf = PlatformAt::On { piece: 10, key: 0, along: Where::End(1), face: FACE_LEFT };
+    assert!(hand_flip.platform(&mut pf));
+    assert_eq!(pf, PlatformAt::On { piece: 20, key: 1, along: Where::End(1), face: FACE_RIGHT });
+
+    let mut sf = RunStop { node: 50, side: 0, place: Some(0), pin: Pin::Pinned, serves: 50 };
+    assert!(hand_flip.stop(&mut sf));
+    assert_eq!((sf.side, sf.place), (1, Some(1)));
+
+    let mut sf2 = RunStop { node: 50, side: 2, place: Some(0), pin: Pin::Pinned, serves: 50 };
+    assert!(!hand_flip.stop(&mut sf2));
+    assert_eq!((sf2.side, sf2.place), (2, Some(0)));
 }

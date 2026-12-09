@@ -90,6 +90,9 @@ impl TrackWorld {
         });
         let laid = rerouted.then(|| marked(&op));
         let (mut inv, mut t, mut der) = self.apply_and_derive_with(op, watch, !trial)?;
+        if let Some((frozen, _)) = pre.as_mut() {
+            frozen.carry(&t.handed);
+        }
         // T-5474 (R4): the ends of the track the edit laid (T-5724: as the code laying it marked them) are stored where
         // they meet the rails across, in the same edit; undo and redo put back the records as they were
         if let Some(laid) = laid {
@@ -223,24 +226,30 @@ impl TrackWorld {
     /// (`anchor_laid`, `planned`: those still in the blueprint too, as Construct will leave them).
     pub(super) fn anchor_follow_ops(&self, der: &super::net::Derived, planned: bool) -> Vec<Op> {
         let net = &self.net;
-        if net.dedges_empty() {
-            return vec![];
-        }
+        let has_anchors = !net.dedges_empty();
         let mut ops = vec![];
         for &e in der.edges.iter().filter(|&&e| net.edge_ok(e)) {
-            for m in net.stops_cut_on(e) {
-                let (Some((_, mid)), Some(nd)) = (net.anchor_of(m), net.node_data(m)) else { continue };
-                let s = mid.clamp(0.0, net.edge_len[e as usize]);
-                let (x, y, _) = super::geom::pos_at(net.edge_pieces(e), s);
-                let level = super::cost::level_of(super::geom::height_at(net.edge_vert(e), s));
-                if (x - nd.x).hypot(y - nd.y) > 0.05 || level != nd.level {
-                    ops.push(Op::Node { id: m, data: Some(NodeData { x: quant(x), y: quant(y), level, ..nd }) });
+            if has_anchors {
+                for m in net.stops_cut_on(e) {
+                    let (Some((_, mid)), Some(nd)) = (net.anchor_of(m), net.node_data(m)) else { continue };
+                    let s = mid.clamp(0.0, net.edge_len[e as usize]);
+                    let (x, y, _) = super::geom::pos_at(net.edge_pieces(e), s);
+                    let level = super::cost::level_of(super::geom::height_at(net.edge_vert(e), s));
+                    if (x - nd.x).hypot(y - nd.y) > 0.05 || level != nd.level {
+                        ops.push(Op::Node { id: m, data: Some(NodeData { x: quant(x), y: quant(y), level, ..nd }) });
+                    }
+                    // T-4037: its piece laid again with other tracks (single or double, a rebuild, Construct giving a held
+                    // track its own way): its platforms go where its way puts them on the tracks there now (T-4520: on the
+                    // tracks trains run on, so one in the blueprint gets a platform once built)
+                    let Some(d) = net.station_data(m) else { continue };
+                    if let Some(at) = net.anchor_followed(e, super::net::Where::Mid(mid), d.one, &d.at, planned) {
+                        ops.push(Op::Station { node: m, data: Some(StationData { at, ..d }) });
+                    }
                 }
-                // T-4037: its piece laid again with other tracks (single or double, a rebuild, Construct giving a held
-                // track its own way): its platforms go where its way puts them on the tracks there now (T-4520: on the
-                // tracks trains run on, so one in the blueprint gets a platform once built)
-                let Some(d) = net.station_data(m) else { continue };
-                if let Some(at) = net.anchor_followed(e, mid, d.one, &d.at, planned) {
+            }
+            for m in net.homed_ends(e) {
+                let (Some((_, w)), Some(d)) = (net.home_of(m), net.station_data(m)) else { continue };
+                if let Some(at) = net.anchor_followed(e, w, d.one, &d.at, planned) {
                     ops.push(Op::Station { node: m, data: Some(StationData { at, ..d }) });
                 }
             }
@@ -410,6 +419,7 @@ pub(super) fn merge_derived(t: &mut super::net::Touch, der: &mut super::net::Der
     t.keeps.extend(t2.keeps);
     t.station_places.extend(t2.station_places);
     t.bus_routes.extend(t2.bus_routes);
+    t.handed.extend(t2.handed);
     der.crossings.extend(der2.crossings);
 }
 

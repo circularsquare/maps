@@ -605,3 +605,127 @@ fn t5481_validate_takes_a_station_on_its_home_piece() {
         assert!(err.iter().any(|i| matches!(i, Issue::Tracks { .. })), "{label}: {err:?}");
     }
 }
+
+/// T-5914 (L1b of T-5481): deleting the home piece of an `End` station hands it to the piece in line with keys
+/// matched through the joint. Line stops keep their physical track (flipping side once when the two pieces meet
+/// end-to-end), `edit_impact()` stays empty, and undo restores the exact save bytes.
+#[test]
+fn t5481_deleting_the_home_piece_hands_the_station_on() {
+    use super::trackpaths_tests::{api, ends, free, node_near};
+    use crate::track::net::{PlatformAt, PlatformsAt, StationData, Where};
+
+    let mut tested_flip = [false; 2];
+    for east_from_east in [false, true] {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let m = node_near(&a, 2000.0, 0.0);
+        if east_from_east {
+            assert_eq!(a.add_route(&ends(free(4000.0, 0.0), [1.0, m as f64, 0.0, 0.0, 0.0]), &[], 2, false), 0, "{}", a.issues());
+        } else {
+            assert_eq!(a.add_route(&ends([1.0, m as f64, 0.0, 0.0, 0.0], free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        }
+        let far = node_near(&a, 4000.0, 0.0);
+        let west = (0..a.w.net.edge_count() as u32)
+            .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_b[e as usize] == m && a.w.net.edge_a[e as usize] != far)
+            .expect("west piece into M");
+        let east0 = (0..a.w.net.edge_count() as u32)
+            .find(|&e| a.w.net.edge_ok(e) && e != west)
+            .expect("east piece");
+        // Place a crossover well clear of M's 200 m terminus reach so deleting west does not hit PlatformJunction.
+        a.set_route_join(&[2800.0, 2.0, 3000.0, -2.0]);
+        assert_eq!(
+            a.add_route(&ends([2.0, east0 as f64, 2800.0, 0.0, 0.0], [2.0, east0 as f64, 3000.0, 0.0, 0.0]), &[], 1, false),
+            0,
+            "{}",
+            a.issues()
+        );
+        a.set_route_join(&[]);
+        let (east, expected_end) = a.w.net.node_ports[m as usize]
+            .ends()
+            .iter()
+            .map(|&c| (c >> 1, (c & 1) as u8))
+            .find(|&(e, _)| e != west)
+            .expect("east piece at M");
+        let flip = expected_end == 1;
+        tested_flip[usize::from(flip)] = true;
+
+        let west_keys: Vec<u8> = a.w.net.edge_recs[west as usize].recs().iter().map(|r| r.key).collect();
+        let m_st = StationData {
+            platform: 200,
+            name: "M".into(),
+            named: false,
+            built: false,
+            off: false,
+            upgrades: 0,
+            berth: None,
+            day: 0,
+            one: 0,
+            fare: 0,
+            own: String::new(),
+            road: None,
+            at: PlatformsAt(west_keys.iter().map(|&key| PlatformAt::On { piece: west, key, along: Where::End(1), face: 0 }).collect()),
+            id: None,
+        };
+        let far_st = StationData { name: "E".into(), at: PlatformsAt::default(), ..m_st.clone() };
+        assert_eq!(a.run(Op::Station { node: m, data: Some(m_st) }), 0, "{}", a.issues());
+        assert_eq!(a.run(Op::Station { node: far, data: Some(far_st) }), 0, "{}", a.issues());
+        let l = line(&mut a, &[m, far]);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert!(!a.line_broken(l) && a.w.net.check_line(l).is_ok(), "line valid before delete");
+
+        let sides_before: Vec<u8> = a.w.net.line_runs(l).iter().flatten().filter(|r| r.node == m).map(|r| r.side).collect();
+        assert!(!sides_before.is_empty(), "L stops at M");
+        let north_offs = |a: &TrackApi, piece: u32, runs_west: bool| -> Vec<f32> {
+            let sign = if runs_west { -1.0 } else { 1.0 };
+            a.w.net
+                .node_platforms(m)
+                .filter_map(|p| match p.1.at() {
+                    Some(PlatformAt::On { piece: pe, key, .. }) if pe == piece => {
+                        a.w.net.piece_tracks(pe).map(|t| a.w.net.track(t)).find(|t| t.key == key).map(|t| t.off * sign)
+                    }
+                    _ => None,
+                })
+                .collect()
+        };
+        let offs_before = north_offs(&a, west, false);
+        assert_eq!(offs_before.len(), 2, "two platforms on west: {offs_before:?}");
+        assert_ne!(offs_before[0], offs_before[1], "distinct tracks before delete: {offs_before:?}");
+        let before_at = a.w.net.station_data(m).unwrap().at;
+        let before_bytes = a.save();
+
+        // Delete the west (home) piece: M hands over to the east piece, keeping each platform on its physical track.
+        assert_eq!(a.run(Op::DeleteEdge { id: west }), 0, "flip={flip}: {}", a.issues());
+        assert_eq!(a.w.net.home_of(m), Some((east, Where::End(expected_end))), "flip={flip}");
+        assert_eq!(north_offs(&a, east, flip), offs_before, "platforms stay on the same physical tracks (flip={flip})");
+        assert!(!a.line_broken(l) && a.w.net.check_line(l).is_ok(), "line runs after delete (flip={flip})");
+        let sides_after: Vec<u8> = a.w.net.line_runs(l).iter().flatten().filter(|r| r.node == m).map(|r| r.side).collect();
+        let expected_sides: Vec<u8> = sides_before.iter().map(|&s| if flip && s < 2 { s ^ 1 } else { s }).collect();
+        assert_eq!(sides_after, expected_sides, "sides after delete (flip={flip})");
+        assert!(a.edit_impact().is_empty(), "impact (flip={flip}): {:?}", a.edit_impact());
+
+        // Undo restores both the exact save bytes and the `Where::End` platforms.
+        assert_eq!(a.undo(), 0, "undo (flip={flip}): {}", a.issues());
+        assert_eq!(a.w.net.station_data(m).unwrap().at, before_at, "undo restores End platforms (flip={flip})");
+        assert_eq!(a.save(), before_bytes, "undo restores exact bytes (flip={flip})");
+    }
+    assert_eq!(tested_flip, [true, true], "must cover both same-way and flipped hand-over");
+
+    // Wider home (2 tracks) handed to single track: deleting the home re-lays both platforms as a passing place on east.
+    let (mut a, m) = node_station(1, 0, vec![]);
+    let west = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_b[e as usize] == m)
+        .expect("west 2-track home");
+    let east = a.w.net.node_ports[m as usize].ends().iter().map(|&c| c >> 1).find(|&e| e != west).expect("east 1-track");
+    let west_keys: Vec<u8> = a.w.net.edge_recs[west as usize].recs().iter().map(|r| r.key).collect();
+    let d = a.w.net.station_data(m).unwrap();
+    let at = PlatformsAt(west_keys.iter().map(|&key| PlatformAt::On { piece: west, key, along: Where::End(1), face: 0 }).collect());
+    assert_eq!(a.run(Op::Station { node: m, data: Some(StationData { at, ..d }) }), 0, "{}", a.issues());
+    assert_eq!(a.run(Op::DeleteEdge { id: west }), 0, "{}", a.issues());
+    let single_key = a.w.net.edge_recs[east as usize].recs()[0].key;
+    let relaid: Vec<_> = a.w.net.node_platforms(m).filter_map(|p| p.1.at()).collect();
+    assert_eq!(relaid.len(), 2, "passing place on 1-track east: {relaid:?}");
+    assert!(
+        relaid.iter().all(|p| matches!(*p, PlatformAt::On { piece, key, along: Where::End(0), .. } if piece == east && key == single_key)),
+        "both platforms on east's single track as End(0): {relaid:?}"
+    );
+}

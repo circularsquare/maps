@@ -46,7 +46,7 @@ fn t4675_one_way_single_gets_one_platform() {
         let d = a.w.net.station_data(m).unwrap();
         // the platform is where Construct leaves it: no re-lay (its way is the track's)
         let (_, mid) = a.w.net.anchor_of(m).unwrap();
-        assert!(a.w.net.anchor_followed(e, mid, d.one, &d.at, true).is_none(), "settled ({dir})");
+        assert!(a.w.net.anchor_followed(e, crate::track::net::Where::Mid(mid), d.one, &d.at, true).is_none(), "settled ({dir})");
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         assert_eq!(a.w.net.station_data(m).unwrap().at, d.at);
     }
@@ -105,7 +105,7 @@ fn t4691_station_on_own_way_piece_takes_the_track_under_it() {
                 assert_eq!(slots(&b, m, e), vec![if left > 0.0 { 0 } else { 1 }], "rh {rh}, swapped {swapped}, pointer {left} m left");
                 let (_, mid) = b.w.net.anchor_of(m).unwrap();
                 let d = b.w.net.station_data(m).unwrap();
-                assert!(b.w.net.anchor_followed(e, mid, d.one, &d.at, true).is_none(), "settled");
+                assert!(b.w.net.anchor_followed(e, crate::track::net::Where::Mid(mid), d.one, &d.at, true).is_none(), "settled");
             }
         }
     }
@@ -298,7 +298,7 @@ fn t4774_track_count() {
         );
     }
     let (_, mid) = b.w.net.anchor_of(m).unwrap();
-    assert!(b.w.net.anchor_followed(e, mid, 0, &d.at, true).is_none(), "settled");
+    assert!(b.w.net.anchor_followed(e, crate::track::net::Where::Mid(mid), 0, &d.at, true).is_none(), "settled");
     assert_eq!(b.construct_all(), 0, "{}", b.issues());
     assert_eq!(slots(&b, m, e), [1, 2, 3, 4], "kept at Construct");
 

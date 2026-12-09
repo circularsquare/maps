@@ -2363,3 +2363,71 @@ fn t5481_home_station_swung_across_north_south_never_turns() {
         assert!(!der.turned.contains(&east), "der.turned must never hold a home-piece station: {:?}", der.turned);
     }
 }
+
+/// T-5914 (L1b of T-5481): a station stored on its home piece (`Where::End(1)`) is carried across split, join and
+/// track-count re-lay, keeping its tracks, line and empty edit impact; undo restores the exact save bytes.
+#[test]
+fn t5481_home_station_carried_by_split_join_and_relay() {
+    use crate::track::net::{PlatformAt, PlatformsAt, StationData, Where};
+    use crate::track::tracks::Tracks;
+    use crate::track::world::Op;
+
+    let s = crate::track::wasm::test_util::scenes::node_station();
+    let (mut a, east, l) = (s.a, s.east, s.line);
+    // Lengthen East's piece past the crossover so add_point_middle stays clear of East's platform.
+    assert_eq!((a.move_node(east, 9000.0, 0.0), a.construct_all()), (0, 0), "{}", a.issue_text());
+    let into = |a: &crate::track::wasm::TrackApi| a.w.net.node_ports[east as usize].end[0] >> 1;
+    let e0 = into(&a);
+    assert_eq!(a.w.net.edge_b[e0 as usize], east, "piece runs into East");
+    let keys: Vec<u8> = a.w.net.edge_recs[e0 as usize].recs().iter().map(|r| r.key).collect();
+    let d = a.w.net.station_data(east).unwrap();
+    let at = PlatformsAt(keys.iter().map(|&key| PlatformAt::On { piece: e0, key, along: Where::End(1), face: 0 }).collect());
+    assert_eq!(a.run(Op::Station { node: east, data: Some(StationData { at, ..d }) }), 0, "{}", a.issue_text());
+
+    let seen = |a: &crate::track::wasm::TrackApi| {
+        let net = &a.w.net;
+        let e = into(a);
+        let mut plats: Vec<f32> = net.node_platforms(east).filter_map(|p| p.1.at()).map(|at| t5600_off(a, east, e, at)).collect();
+        plats.sort_by(f32::total_cmp);
+        let sides: Vec<u8> = net.line_runs(l).iter().flatten().filter(|r| r.node == east).map(|r| r.side).collect();
+        (plats, sides, !a.line_broken(l) && net.check_line(l).is_ok())
+    };
+    let at_start = seen(&a);
+    let before_at = a.w.net.station_data(east).unwrap().at;
+    let before_bytes = a.save();
+
+    // 1. Split East's home piece: platforms move to the new piece as End(1), on the same tracks, L running, no impact.
+    assert_eq!(a.add_point_middle(e0), 0, "{}", a.issue_text());
+    let e1 = into(&a);
+    assert_ne!(e1, e0, "split creates a new piece ending at East");
+    assert_eq!(a.w.net.home_of(east), Some((e1, Where::End(1))));
+    assert_eq!(seen(&a), at_start, "after split");
+    assert!(a.edit_impact().is_empty(), "split impact: {:?}", a.edit_impact());
+
+    // 2. Join back across the split point: platforms return onto the joined piece as End(1), on the same tracks.
+    let (join_ops, _) = a.w.unjoin_near(e0, a.w.net.edge_len[e0 as usize], 100.0).expect("join across split point");
+    assert_eq!(a.run(Op::Batch(join_ops)), 0, "{}", a.issue_text());
+    let e2 = into(&a);
+    assert_eq!(a.w.net.home_of(east), Some((e2, Where::End(1))));
+    assert_eq!(seen(&a), at_start, "after join");
+    assert!(a.edit_impact().is_empty(), "join impact: {:?}", a.edit_impact());
+
+    // 3. Make East's piece single: anchor_follow_ops re-lays both platforms on the one track as a passing place.
+    let mut ed = a.w.net.edge_data(e2).unwrap();
+    ed.tracks = Tracks::new(1);
+    assert_eq!(a.run(Op::Edge { id: e2, data: Some(ed) }), 0, "{}", a.issue_text());
+    let single_key = a.w.net.edge_recs[e2 as usize].recs()[0].key;
+    let relaid: Vec<_> = a.w.net.node_platforms(east).filter_map(|p| p.1.at()).collect();
+    assert_eq!(relaid.len(), 2, "passing place has 2 platforms: {relaid:?}");
+    assert!(
+        relaid.iter().all(|p| matches!(*p, PlatformAt::On { piece, key, along: Where::End(1), .. } if piece == e2 && key == single_key)),
+        "both platforms on the one track as End(1): {relaid:?}"
+    );
+
+    // 4. Undo all three edits restores both the `Where::End` platforms and the exact save bytes.
+    for step in ["relay", "join", "split"] {
+        assert_eq!(a.undo(), 0, "undo {step}: {}", a.issue_text());
+    }
+    assert_eq!(a.w.net.station_data(east).unwrap().at, before_at, "undo restores End platforms");
+    assert_eq!(a.save(), before_bytes, "undo restores exact bytes");
+}

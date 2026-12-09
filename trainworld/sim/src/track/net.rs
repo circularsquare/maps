@@ -1122,6 +1122,8 @@ pub struct Touch {
     /// T-5170: pieces whose stored station spreads changed since the last derive (old and new push pieces), so lines
     /// running on them are re-timed.
     pub spread_edges: Vec<u32>,
+    /// T-5914: home-piece station hand-overs applied by `Op::DeleteEdge`, so `Frozen` renames its platform picks.
+    pub(crate) handed: Vec<super::world::TrackRemap>,
 }
 
 /// What `derive` rebuilt.

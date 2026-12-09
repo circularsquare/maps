@@ -883,6 +883,7 @@ impl TrackWorld {
                 second.a = node;
                 // T-4037: the anchors on the piece by their records (a batch's ops before this one are not derived)
                 let anchors = n.anchors_by_record(edge);
+                let ends: Vec<u32> = n.homed_ends(edge).collect();
                 let has_spread = n.stations.iter().flatten().any(|st| st.spread.iter().any(|p| p.piece == edge));
                 let has_ease = !n.edge_recs[edge as usize].eases().is_empty();
                 // where the split falls on the piece (its geometry does not change; lengths are derived later)
@@ -907,7 +908,7 @@ impl TrackWorld {
                 // follow: the c-th part, cut by the split, is the first half's last and the second's first
                 let c = anchors.iter().filter(|a| a.1 < len1).count() as u32;
                 let remap = TrackRemap::Split { edge, new_edge, len1, c };
-                let mut ops = remap.station_ops(n, anchors.iter().map(|a| a.0));
+                let mut ops = remap.station_ops(n, anchors.iter().map(|a| a.0).chain(ends));
                 ops.extend(spread_ops);
                 carry_lines(n, &mut ops, &[], std::slice::from_ref(&remap));
                 match self.apply_raw(Op::Batch(ops)) {
@@ -922,6 +923,7 @@ impl TrackWorld {
                 if !n.edge_ok(id) {
                     return Err(Issue::NoSuchEdge { edge: id });
                 }
+                let hands: Vec<TrackRemap> = n.homed_ends(id).map(|m| TrackRemap::hand(n, m, id)).collect();
                 let pruned: Vec<(u32, Vec<super::net::Push>, Vec<super::net::Push>)> = n
                     .stations
                     .iter()
@@ -935,7 +937,7 @@ impl TrackWorld {
                         Some((leader, st.spread.clone(), next))
                     })
                     .collect();
-                // T-5417: DeleteEdge only deletes the piece and prunes spreads; lines are re-derived in the single pass.
+                // T-5417: DeleteEdge deletes the piece and prunes spreads; lines are re-derived in the single pass.
                 let mut inv = vec![Op::Edge { id, data: n.set_edge(id, None)? }];
                 for (leader, _, next) in &pruned {
                     self.net.set_station_spread(*leader, next.clone());
@@ -943,7 +945,31 @@ impl TrackWorld {
                 for (leader, was, _) in pruned {
                     inv.push(Op::Spread { node: leader, pushes: was });
                 }
-                Op::Batch(inv)
+                let inv = Op::Batch(inv);
+                if hands.is_empty() {
+                    inv
+                } else {
+                    let n = &self.net;
+                    let mut ops = Vec::new();
+                    for hand in &hands {
+                        if let TrackRemap::Hand { node, .. } = *hand {
+                            if let (Some(d), Some(at)) = (n.station_data(node), n.handed_at(node, hand)) {
+                                ops.push(Op::Station { node, data: Some(StationData { at, ..d }) });
+                            }
+                        }
+                    }
+                    carry_lines(n, &mut ops, &[], &hands);
+                    match self.apply_raw(Op::Batch(ops)) {
+                        Ok(inv2) => {
+                            self.net.touch.handed.extend(hands);
+                            Op::Batch(vec![inv2, inv])
+                        }
+                        Err(e) => {
+                            let _ = self.apply_raw(inv);
+                            return Err(e);
+                        }
+                    }
+                }
             }
             Op::Batch(ops) => {
                 let mut inv = Vec::with_capacity(ops.len());

@@ -437,12 +437,12 @@ pub fn merge_ops(net: &Network, m: &Merge) -> Vec<Op> {
     let (keep, gone, n) = (m.keep, m.gone, m.node);
     let (first_piece, first_flip, second_piece, second_flip) = if m.before { (gone, m.flip, keep, false) } else { (keep, false, gone, m.flip) };
     let first = super::world::JoinPart::new(net, &m.joined.tracks, first_piece, first_flip, 0.0, 0);
-    let second = super::world::JoinPart::new(net, &m.joined.tracks, second_piece, second_flip, first.len, first.stations.len() as u32 + 1);
+    let second = super::world::JoinPart::new(net, &m.joined.tracks, second_piece, second_flip, first.len, first.cuts + 1);
     let remap = super::world::TrackRemap::Join { onto: keep, parts: vec![first, second] };
     let mut ops = vec![Op::Edge { id: gone, data: None }, Op::Edge { id: keep, data: Some(m.joined.clone()) }];
     ops.extend(remap.carried_stations(net));
     if let Some(mut sd) = net.station_data(n) {
-        sd.at = net.anchor_laid_on(&m.joined.tracks, m.th, keep, m.mid, sd.one, false);
+        sd.at = net.anchor_laid_on(&m.joined.tracks, m.th, keep, super::net::Where::Mid(m.mid), sd.one, false);
         ops.push(Op::Station { node: n, data: Some(sd) });
     }
     super::world::carry_lines(net, &mut ops, &[], std::slice::from_ref(&remap));

@@ -199,7 +199,7 @@ impl TrackWorld {
             .map(|(q, flip)| {
                 let p = JoinPart::new(net, &d.tracks, q, flip, off, base);
                 off += p.len;
-                base += p.stations.len() as u32;
+                base += p.cuts;
                 p
             })
             .collect();

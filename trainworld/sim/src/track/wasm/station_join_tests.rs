@@ -334,7 +334,7 @@ fn t5066_face_blueprint_distinct_from_prefaces_and_preserved_by_anchor_followed(
     if let PlatformAt::On { key, .. } = &mut at[other] {
         *key = 99;
     }
-    let followed = a.w.net.anchor_followed(e, 2000.0, 0, &at, false).expect("re-laid");
+    let followed = a.w.net.anchor_followed(e, crate::track::net::Where::Mid(2000.0), 0, &at, false).expect("re-laid");
     assert!(followed.iter().any(|p| matches!(*p, PlatformAt::On { face, .. } if face_blueprint(face))), "blueprint bit preserved: {:?}", followed);
 }
 

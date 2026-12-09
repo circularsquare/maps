@@ -521,6 +521,24 @@ impl Network {
         (!wrong).then_some(beside)
     }
 
+    /// T-5914: the slot of edge end `c_to` at node `n` that track `slot` of edge end `c_from` carries on onto.
+    /// Uses `joint_slot` when both pieces have the same track count, otherwise the first `linked_ends` partner on `c_to`.
+    pub fn home_mate(&self, n: u32, c_from: u32, slot: usize, c_to: u32) -> Option<usize> {
+        let (ef, wf) = (c_from >> 1, (c_from & 1) as usize);
+        let (et, wt) = (c_to >> 1, (c_to & 1) as usize);
+        if !self.edge_ok(ef) || !self.edge_ok(et)
+            || self.end_node(ef, wf as u32) != n
+            || self.end_node(et, wt as u32) != n
+        {
+            return None;
+        }
+        if self.edge_recs[ef as usize].recs().len() == self.edge_recs[et as usize].recs().len() {
+            self.joint_slot(ef, wf, et, wt, slot)
+        } else {
+            self.linked_ends(c_from, slot).into_iter().find(|&(c, _)| c == c_to).map(|(_, s)| s)
+        }
+    }
+
     /// T-5169: whether track `slot` of piece `e` (its end `end`, 0 a, 1 b) connects to any track across the node there
     /// (`connector`). False at a dead end, a loose end, or a track with no saved partner across a converted node.
     pub fn has_track_partner(&self, e: u32, end: usize, slot: usize) -> bool {

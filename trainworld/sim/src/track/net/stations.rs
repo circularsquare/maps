@@ -310,7 +310,7 @@ impl Network {
     pub fn station_tracks(&self, n: u32) -> u8 {
         if let Some((e, mid)) = self.anchor_of(n).filter(|a| self.edge_planned(a.0)) {
             let at = self.platforms_at(n);
-            let at = self.anchor_followed(e, mid, self.station_one(n), &at, true).unwrap_or(at);
+            let at = self.anchor_followed(e, Where::Mid(mid), self.station_one(n), &at, true).unwrap_or(at);
             let mut keys: Vec<u8> = vec![];
             for a in at.all() {
                 if let PlatformAt::On { key, .. } = a {
@@ -378,6 +378,46 @@ impl Network {
             _ => None,
         })
     }
+    /// Station `n`'s home piece and end index when every platform of `n` is `On { piece: h, along: End(end), .. }`
+    /// on one live piece ending at `n` (one source of truth for `homed_ends` and `validate`).
+    pub fn home_end(&self, n: u32) -> Option<(u32, u8)> {
+        let (h, Where::End(end)) = self.home_of(n)? else { return None };
+        if end > 1 || !self.edge_ok(h) || self.end_node(h, u32::from(end)) != n {
+            return None;
+        }
+        self.node_platforms(n)
+            .all(|(_, q)| matches!(q.at(), Some(PlatformAt::On { piece, along: Where::End(e_i), .. }) if piece == h && e_i == end))
+            .then_some((h, end))
+    }
+    /// T-5914: stations at piece `e`'s two ends whose home piece is `e` (`Where::End(i)` matching that end).
+    /// Reads records only, so it works inside a batch before `derive`.
+    pub fn homed_ends(&self, e: u32) -> impl Iterator<Item = u32> + '_ {
+        (0u8..2).filter_map(move |i| {
+            if !self.edge_ok(e) {
+                return None;
+            }
+            let n = self.end_node(e, u32::from(i));
+            (self.home_end(n) == Some((e, i))).then_some(n)
+        })
+    }
+    /// T-5914: platforms of station `m` after its home piece is deleted and handed over by `hand`.
+    /// Carries every platform through `hand.platform` (leaving unmapped ones on the deleted piece so `anchor_followed`
+    /// drops them, re-lays an empty survivor set, or makes a passing place on single track), or clears where `to` is `None`.
+    pub(crate) fn handed_at(&self, m: u32, hand: &crate::track::world::TrackRemap) -> Option<PlatformsAt> {
+        let crate::track::world::TrackRemap::Hand { node, to, .. } = *hand else { return None };
+        if m != node {
+            return None;
+        }
+        let d = self.station_data(m)?;
+        let Some((to_edge, to_end)) = to else {
+            return Some(PlatformsAt::default());
+        };
+        let mut at = d.at;
+        for a in at.all_mut() {
+            let _ = hand.platform(a);
+        }
+        Some(self.anchor_followed(to_edge, Where::End(to_end), d.one, &at, false).unwrap_or(at))
+    }
     /// T-4035: station `n` is an anchor (a station off the track: no ports, its platforms on a piece's tracks): that
     /// piece and the platforms' middle there, m.
     pub fn anchor_of(&self, n: u32) -> Option<(u32, f64)> {
@@ -394,15 +434,15 @@ impl Network {
     /// on, so none on a track still in the blueprint, which gets its platform once built (`anchor_follow_ops`) unless
     /// the station tool put one there (T-4849, `template_at`).
     pub fn anchor_at(&self, e: u32, mid: f64, one: u8) -> PlatformsAt {
-        self.anchor_laid(e, mid, one, false)
+        self.anchor_laid(e, Where::Mid(mid), one, false)
     }
-    /// T-4037, T-4517, T-5041: where an anchor on piece `e` (middle `mid`, platforms `at` for `one`) puts its platforms
-    /// when the piece is laid again, or None where they stay. Surviving tracks keep their platforms and faces; a drawn
-    /// passing loop (two platforms on one built track) spreads onto two tracks once more usable tracks exist (`planned`
-    /// counts blueprint tracks as built for Construct pricing); a multi-platform station reduced to one usable track
-    /// becomes a passing place on that track (`anchor_laid` with `one = 0`, matching node stations); if no platform's
-    /// track survives, re-lays with `anchor_laid`.
-    pub(crate) fn anchor_followed(&self, e: u32, mid: f64, one: u8, at: &PlatformsAt, planned: bool) -> Option<PlatformsAt> {
+    /// T-4037, T-4517, T-5041: where an anchor or home-piece station on piece `e` (at `w`, platforms `at` for `one`)
+    /// puts its platforms when the piece is laid again, or None where they stay. Surviving tracks keep their platforms
+    /// and faces; a drawn passing loop (two platforms on one built track) spreads onto two tracks once more usable
+    /// tracks exist (`planned` counts blueprint tracks as built for Construct pricing); a multi-platform station
+    /// reduced to one usable track becomes a passing place on that track (`anchor_laid` with `one = 0`, matching node
+    /// stations); if no platform's track survives, re-lays with `anchor_laid`.
+    pub(crate) fn anchor_followed(&self, e: u32, w: Where, one: u8, at: &PlatformsAt, planned: bool) -> Option<PlatformsAt> {
         if !self.edge_ok(e) {
             return None;
         }
@@ -433,7 +473,7 @@ impl Network {
             return None;
         }
         let out = if doubled {
-            let mut laid = self.anchor_laid(e, mid, 0, planned);
+            let mut laid = self.anchor_laid(e, w, 0, planned);
             Self::keep_faces(at, &mut laid);
             laid
         } else {
@@ -449,13 +489,13 @@ impl Network {
                 });
             }
             if kept.is_empty() {
-                let mut laid = self.anchor_laid(e, mid, one, planned);
+                let mut laid = self.anchor_laid(e, w, one, planned);
                 Self::keep_faces(at, &mut laid);
                 laid
             } else if usable_n == 1 && at.len() >= 2 && kept.len() < 2 {
                 // Multi-platform station reduced to one usable track: keep it as a passing place (both platforms on
                 // the surviving track, matching node stations' `axis_relay_ops`).
-                let mut laid = self.anchor_laid(e, mid, 0, planned);
+                let mut laid = self.anchor_laid(e, w, 0, planned);
                 Self::keep_faces(at, &mut laid);
                 laid
             } else {
@@ -465,18 +505,19 @@ impl Network {
         (&out != at).then_some(out)
     }
     /// `anchor_at`, with `planned` over every track of `e` as Construct leaves them (those still in the blueprint too).
-    pub fn anchor_laid(&self, e: u32, mid: f64, one: u8, planned: bool) -> PlatformsAt {
+    pub fn anchor_laid(&self, e: u32, w: Where, one: u8, planned: bool) -> PlatformsAt {
         if !self.edge_ok(e) {
             return PlatformsAt::default();
         }
-        let th = geom::pos_at(self.edge_pieces(e), mid.clamp(0.0, self.edge_len[e as usize])).2;
-        self.anchor_laid_on(&self.edge_recs[e as usize], th, e, mid, one, planned)
+        let s = w.s(self.edge_len[e as usize]).clamp(0.0, self.edge_len[e as usize]);
+        let th = geom::pos_at(self.edge_pieces(e), s).2;
+        self.anchor_laid_on(&self.edge_recs[e as usize], th, e, w, one, planned)
     }
-    /// `anchor_laid` for a piece's tracks `tracks` that run at heading `th` where the platforms' middle is (the
+    /// `anchor_laid` for a piece's tracks `tracks` that run at heading `th` where the platforms sit (the
     /// old-save converter lays them on a piece not yet recorded). On a piece with ways of its own (T-4038) the running
     /// side's track may run the other way, so a platform goes on the track running its way nearest the running side's
     /// (the running side's own where it does), and on the running side's where no track runs that way.
-    pub fn anchor_laid_on(&self, tracks: &super::super::tracks::Tracks, th: f64, e: u32, mid: f64, one: u8, planned: bool) -> PlatformsAt {
+    pub fn anchor_laid_on(&self, tracks: &super::super::tracks::Tracks, th: f64, e: u32, w: Where, one: u8, planned: bool) -> PlatformsAt {
         let mut at = vec![];
         let recs: Vec<&super::super::tracks::TrackRec> = tracks.recs().iter().filter(|r| planned || !r.planned).collect();
         let n = recs.len();
@@ -484,7 +525,7 @@ impl Network {
             return PlatformsAt(at);
         }
         let ab = if self.right_hand { n - 1 } else { 0 };
-        let along = one_for_travel(th);
+        let along = if matches!(w, Where::End(_)) { 1 } else { one_for_travel(th) };
         let slots = if along == 1 { [ab, n - 1 - ab] } else { [n - 1 - ab, ab] };
         // the ways as the tracks run now: a track held until Construct runs both (`Tracks::holds`), one taking its way
         // from what it connects to by that (T-4775)
@@ -498,7 +539,7 @@ impl Network {
                 // platform k carries trains along the node's axis (0) or against it
                 let need = Self::platform_way(along, k);
                 let i = (0..n).filter(|&j| runs(recs[j]) & need != 0).min_by_key(|&j| (j.abs_diff(d), j)).unwrap_or(d);
-                at.push(PlatformAt::On { piece: e, key: recs[i].key, along: Where::Mid(mid), face: 0 });
+                at.push(PlatformAt::On { piece: e, key: recs[i].key, along: w, face: 0 });
             }
         }
         PlatformsAt(at)
@@ -590,7 +631,25 @@ impl Network {
             !(built_only && matches!(x.1.at(), Some(PlatformAt::On { face, .. }) if face_blueprint(face)))
                 && match x.1.at() {
                     Some(PlatformAt::Slot(s)) => at == Some(s),
-                    Some(PlatformAt::On { piece, key, .. }) => piece == tr.piece && key == tr.key,
+                    Some(PlatformAt::On { piece, key, along, .. }) => {
+                        if piece == tr.piece {
+                            key == tr.key
+                        } else if let Where::End(end) = along {
+                            self.edge_ok(piece)
+                                && self.edge_ok(tr.piece)
+                                && self.node_ports.get(n as usize)
+                                    .and_then(|p| p.ends().iter().copied().find(|&c| (c >> 1) == tr.piece))
+                                    .is_some_and(|c_tr| {
+                                        let Some(s_tr) = self.edge_recs[tr.piece as usize].slot_of(tr.key) else { return false };
+                                        let c_home = piece << 1 | u32::from(end);
+                                        self.home_mate(n, c_tr, s_tr as usize, c_home)
+                                            .and_then(|ms| self.edge_recs[piece as usize].recs().get(ms))
+                                            .is_some_and(|r| r.key == key)
+                                    })
+                        } else {
+                            false
+                        }
+                    }
                     None => false,
                 }
         }).map(|x| x.0)
