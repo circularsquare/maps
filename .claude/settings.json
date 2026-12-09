@@ -123,6 +123,8 @@
     "deny": [
       "Bash(git worktree remove*)",
       "Bash(git * worktree remove*)",
+      "Bash(git worktree add*)",
+      "Bash(git * worktree add*)",
       "Bash(git push*--force*)",
       "Bash(git * push*--force*)",
       "Bash(git push* -f*)",
@@ -145,6 +147,8 @@
       "Bash(git * filter-branch*)",
       "PowerShell(git worktree remove*)",
       "PowerShell(git * worktree remove*)",
+      "PowerShell(git worktree add*)",
+      "PowerShell(git * worktree add*)",
       "PowerShell(git push*--force*)",
       "PowerShell(git * push*--force*)",
       "PowerShell(git push* -f*)",
@@ -164,7 +168,10 @@
       "PowerShell(git clean -*)",
       "PowerShell(git * clean -*)",
       "PowerShell(git filter-branch*)",
-      "PowerShell(git * filter-branch*)"
+      "PowerShell(git * filter-branch*)",
+      "PowerShell(*Start-Process*claude_audit*)",
+      "PowerShell(*Start-Process*gemini_audit*)",
+      "PowerShell(*Start-Process*plan-chain*)"
     ],
     "additionalDirectories": [
       "C:\\Users\\anita\\projects",
