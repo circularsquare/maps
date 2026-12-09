@@ -2,6 +2,7 @@
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { PERIODS } from "../game/periods";
+import { boardedBy, QUEUE_STRIDE, readBoardHour } from "../game/boarding";
 import { loanDrain } from "../game/loan";
 import { foldLedger } from "./ledgerFold";
 import { kindOfIn, rowOfDay, rowOfIn, type DayRow } from "../game/holidayCalendar";
@@ -647,29 +648,22 @@ function shareAt(h: number, s: number): number {
   return c[Math.max(0, Math.min(3600, Math.floor(s)))];
 }
 
-/** T-284: when hour `epoch`'s fares are paid, from its slice of the boarding account
- * (game/boarding.ts `readBoardHour` has the layout): each train leaving a platform in the hour
- * takes the riders waiting less those it leaves behind, and the hour's fares are paid in
- * proportion as they board. Only the timing within the hour comes from here. */
+/** T-284: when hour `epoch`'s fares are paid, from its slice of the boarding account: each train
+ * leaving a platform in the hour takes the riders the map draws it taking (game/boarding.ts
+ * `boardedBy`), and the hour's fares are paid in proportion as they board. Only the timing within
+ * the hour comes from here. */
 export function shapeHour(epoch: number, b: Float32Array) {
   const h = Math.round(epoch / 3600);
   for (const k of hourShape.keys()) if (k < cs.partHour - 1) hourShape.delete(k);
-  const nt = b[0], nl = b[1], nq = b[2], ne = b[3], S = 12;
-  const q0 = 5 + 2 * nt + nl, e0 = q0 + nq * S, p0 = e0 + ne * 2;
+  const hb = readBoardHour(epoch, b);
   const bins = new Float64Array(3600);
   let total = 0;
-  for (let q = 0; q < nq; q++) {
-    const Q = q0 + q * S, rate = b[Q + 4], first = b[Q + 8], n = b[Q + 9];
-    let p = b[Q + 10];
-    const pEnd = p + b[Q + 11];
-    for (let j = first + 1; j < first + n; j++) {
-      const t = b[e0 + j * 2];
-      const tPrev = b[e0 + (j - 1) * 2], leftPrev = b[e0 + (j - 1) * 2 + 1];
-      // riders changing from other lines' trains since the train before (T-554)
-      let changed = 0;
-      for (; p < pEnd && b[p0 + p * 2] <= t; p++) if (b[p0 + p * 2] > tPrev) changed += b[p0 + p * 2 + 1];
+  for (let q = 0; q < hb.queueCount; q++) {
+    const first = hb.queues[q * QUEUE_STRIDE + 8], end = first + hb.queues[q * QUEUE_STRIDE + 9];
+    for (let e = first + 1; e < end; e++) {
+      const t = hb.events[e * 2];
       if (!(t >= 0 && t < 3600)) continue;
-      const w = Math.max(0, leftPrev + rate * Math.max(0, t - tPrev) + changed - b[e0 + j * 2 + 1]);
+      const w = boardedBy(hb, q, e);
       bins[Math.floor(t)] += w;
       total += w;
     }

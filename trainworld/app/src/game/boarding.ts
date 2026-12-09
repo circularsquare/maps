@@ -14,7 +14,7 @@ import { profileLine, profileRun } from "../map/profiles";
 export const accountVersion = signal(0);
 
 /** Numbers per platform in an hour's slice (`QUEUE_STRIDE` in boarding.rs). */
-export const QUEUE_STRIDE = 12;
+export const QUEUE_STRIDE = 13;
 
 /** Demand's riders as `TrackApi.set_riders` reads them: the busiest-hour factors, then per line
  * its id, stop count and, per period, boardings then alightings at each route node. Null while a
@@ -70,7 +70,8 @@ export interface BoardHour {
   loads: Float32Array;
   /** per platform QUEUE_STRIDE numbers: node, line, run, offset along run 0 (m), riders arriving
    * steadily a second at mid-hour, riders left behind this hour, longest wait this hour (s),
-   * riders arriving this hour, first event, events, first pulse, pulses */
+   * riders arriving this hour, first event, events, first pulse, pulses, riders waiting when the hour starts
+   * (T-5903, `grownAt`) */
   queues: Float32Array;
   queueCount: number;
   /** per train leaving a platform: seconds from `epoch`, riders it left there */
@@ -152,10 +153,20 @@ export function lastStopped(h: BoardHour, q: number, t: number): number {
   return lo;
 }
 
-/** Riders at platform `q` at `t` (>= its departure) after event `e`'s train left. */
+/** Riders at platform `q` at `t` (>= its departure) after event `e`'s train left. The hour's steady rate grows the
+ * crowd only inside the hour: after a train that left before it, the crowd starts from the account's own count when
+ * the hour starts (T-5903), so a night without trains is not drawn at the rate of the hour that ends it. */
 function grownAt(h: BoardHour, q: number, e: number, t: number): number {
-  const t0 = h.events[e * 2];
-  return Math.min(WAITING_CAP, h.events[e * 2 + 1] + (t - t0) * h.queues[q * QUEUE_STRIDE + 4] + pulsesBetween(h, q, t0, t));
+  const b = q * QUEUE_STRIDE, t0 = h.events[e * 2], from = Math.max(0, t0);
+  const base = t0 < 0 ? h.queues[b + 12] : h.events[e * 2 + 1];
+  return Math.min(WAITING_CAP, base + Math.max(0, t - from) * h.queues[b + 4] + pulsesBetween(h, q, from, t));
+}
+
+/** Riders event `e`'s train took at platform `q`: the crowd grown since the train before it left, less those it left;
+ * 0 for the platform's first event, whose train before it is not in the hour. */
+export function boardedBy(h: BoardHour, q: number, e: number): number {
+  if (e <= h.queues[q * QUEUE_STRIDE + 8]) return 0;
+  return Math.max(0, grownAt(h, q, e - 1, h.events[e * 2]) - h.events[e * 2 + 1]);
 }
 
 /** Riders waiting at platform `q` at `t` seconds from the hour's epoch: those the last train to
@@ -307,7 +318,7 @@ export function trainStands(h: BoardHour, trips: Float32Array, nexts: Float32Arr
     // the next trip: the other run's, at any slot and variant
     const j = tripAt.get(`${line * 2 + run}|${Math.round(next)}`);
     if (j !== undefined && h.offs[j * 2] >= 0) out[i * 4 + 2] = h.offs[j * 2];
-    out[i * 4 + 3] = Math.max(0, waitingAt(h, q, stop - 1e-3) + Q[b + 4] * (h.events[e * 2] - stop) + pulsesBetween(h, q, stop, h.events[e * 2]) - h.events[e * 2 + 1]);
+    out[i * 4 + 3] = boardedBy(h, q, e);
   }
   return out;
 }

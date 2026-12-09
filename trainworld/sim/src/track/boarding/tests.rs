@@ -1117,6 +1117,44 @@ fn a_new_lines_platforms_fill_from_when_its_trains_start() {
 }
 
 #[test]
+fn a_night_with_no_trains_draws_the_crowd_the_first_train_finds() {
+    // T-5903: no trains 00:00-06:00; the crowd drawn at A as the first train leaves is the one the account boards on it,
+    // not the hour's steady rate over the whole night
+    let mut w = world();
+    let (a, b_, c) = (node(&mut w, 0.0, 0.0, 0), node(&mut w, 3000.0, 0.0, 0), node(&mut w, 6000.0, 0.0, 0));
+    edge(&mut w, a, b_, &[], 0).unwrap();
+    edge(&mut w, b_, c, &[], 0).unwrap();
+    for n in [a, b_, c] {
+        station(&mut w, n, 200);
+    }
+    let l = headway_line(&mut w, &[a, b_, c], [6.0, 3.0, 0.0]);
+    let mut b = Boarding::default();
+    b.set_riders(&riders(l, [500.0, 200.0, 500.0, 200.0, 100.0]));
+    let at = |b: &mut Boarding, epoch: f64| {
+        let out = b.hour(&w.net, &w.svc, epoch);
+        let (nt, nl, nq) = (out[0] as usize, out[1] as usize, out[2] as usize);
+        let q0 = 5 + 2 * nt + nl;
+        let ev = out[q0 + nq * QUEUE_STRIDE..].to_vec();
+        let q = out[q0..q0 + nq * QUEUE_STRIDE].chunks(QUEUE_STRIDE).find(|q| q[0] as u32 == a && q[2] == 0.0).unwrap().to_vec();
+        (q, ev)
+    };
+    let mut epoch = 2.0 * DAY + 5.0 * 3600.0;
+    let (mut q, mut ev) = at(&mut b, epoch);
+    // the first event inside the hour: the second of the platform's, its first being the last train before
+    if q[9] < 3.0 || ev[(q[8] as usize + 1) * 2] >= 3600.0 {
+        epoch += 3600.0;
+        (q, ev) = at(&mut b, epoch);
+    }
+    let e = &ev[q[8] as usize * 2..(q[8] + q[9]) as usize * 2];
+    assert!(e[0] < 0.0, "the last train before the hour left before it: {}", e[0]);
+    let t = e[2];
+    let found = b.trip_account(l, 0, epoch + t as f64).unwrap()[0] + e[3];
+    let drawn = q[12] + q[4] * t;
+    assert!(q[12] > 0.0, "riders wait when the hour starts");
+    assert!((drawn - found).abs() <= 0.1 * found, "drawn {drawn} at {t} s, the account's {found}");
+}
+
+#[test]
 fn a_long_lines_opening_day_runs_as_full_as_the_next() {
     // T-848: 11 stops 10 km apart, opened at 07:20; each stop's riders ride one stop, half a
     // train's room a train at 4 an hour, so on a steady day nobody is left behind

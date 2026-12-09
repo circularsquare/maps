@@ -47,6 +47,15 @@ pub(super) struct HourKept {
     lines: Vec<Option<LineHour>>,
 }
 
+/// T-5903: the riders on a platform when the hour at `local` starts, as the account has them: when its last train left
+/// before the hour (`ev`, the platform's events), what that train left plus the account's arrivals since; else none.
+/// The hour's steady rate then grows the drawn crowd only inside the hour, so a night without trains is not drawn at
+/// the rate of the hour that ends it.
+pub(super) fn waiting_at_start(arr: &Arrivals, local: f64, ev: &[f32]) -> f64 {
+    let t0 = ev[0] as f64;
+    if t0 < 0.0 { ev[1] as f64 + (arr.cum(local) - arr.cum(local + t0)).max(0.0) } else { 0.0 }
+}
+
 /// T-1793: a platform's pulses scaled so the crowd a train finds is what the account boards. Between two departures (cut
 /// at the hour's two ends too, so either hour's array draws the same crowd there) the account has `arr.cum` riders
 /// arrive, and the drawn crowd gains the steady rate plus the pulses, which land as the feeding trains do. A window whose
@@ -248,6 +257,7 @@ impl Boarding {
                     (events.len() / 2 - start) as f32,
                     p0 as f32,
                     (pulses.len() - p0) as f32,
+                    waiting_at_start(arr, epoch, &events[start * 2..]) as f32,
                 ]);
             }
         }

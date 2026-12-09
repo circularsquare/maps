@@ -15,7 +15,7 @@
 
 import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
-import { pulsesBetween, QUEUE_STRIDE, stoppedAt, tripLoad, waitingAt, type BoardHour } from "../game/boarding";
+import { boardedBy, QUEUE_STRIDE, stoppedAt, tripLoad, waitingAt, type BoardHour } from "../game/boarding";
 import { clock } from "../game/clock";
 import { display } from "../game/ui";
 import type { LineInput, StationInput } from "../game/types";
@@ -81,7 +81,7 @@ export function boardedAt(b: BoardHour, q: number, t: number): { boarded: number
   // the crowd just before it stopped (T-1123: it boards as the train stops)
   const stop = e < end ? Math.min(t, stoppedAt(b, e)) : t;
   const waiting = waitingAt(b, q, stop - 1e-3);
-  const boarded = e < end ? Math.max(0, waiting + Q[o + 4] * Math.max(0, E[e * 2] - stop) + pulsesBetween(b, q, stop, E[e * 2]) - E[e * 2 + 1]) : 0;
+  const boarded = e < end ? boardedBy(b, q, e) : 0;
   const p = e - 1;
   if (p < first) return { boarded, waited: 0, left: 0 };
   const gap = Math.max(0, stop - E[p * 2]), left = E[p * 2 + 1];

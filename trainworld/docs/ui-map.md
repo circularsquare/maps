@@ -812,7 +812,7 @@ track, "Stations", T-658c; at a passing station the island inside its outer trac
 fills as one. A side fills from the middle outwards by its riders' share of the room
 (`platformRoom`, [track-and-service.md](track-and-service.md) 6.6: 1,250 a side on 150 m), full to
 both ends at that or more. A side is red instead of grey once it is full [T-559]; the red stays inside the box like the grey (T-713). A standing train covers the box's middle; from zoom 16 the sides show beside it. The crowd
-grows between trains at the steady arrival rate, jumps as riders changing from another line's train
+grows between trains at the hour's steady arrival rate, from the account's own crowd when the hour starts [T-5903], jumps as riders changing from another line's train
 reach it [T-554], and while one of its own trains stands there [T-1123] falls evenly over the stand
 to the riders that train will leave behind, as the train's gauge fills alike [T-1785], growing again
 once it has left; worked out on the main thread at most once a

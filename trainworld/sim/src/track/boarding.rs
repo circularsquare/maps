@@ -977,11 +977,12 @@ impl Boarding {
     /// A queue is one platform: one stop of one direction of one line: node, line, run, its
     /// offset along run 0 (m), riders arriving steadily a second at the middle of the hour,
     /// riders left behind by a full train this hour, the longest wait for a train leaving this
-    /// hour (s), riders arriving this hour, first event, event count, first pulse, pulse count.
+    /// hour (s), riders arriving this hour, first event, event count, first pulse, pulse count,
+    /// then the riders waiting when the hour starts (T-5903: `hour::waiting_at_start`).
     /// Its events are the trains leaving it from the last one before the hour to the first one
     /// after: seconds from `epoch`, and riders left on the platform as it went. Its pulses are
     /// riders changing from other lines' trains (`pulses`): seconds from `epoch` and riders.
-    /// Between two events, the crowd grows at the steady rate plus the pulses.
+    /// Inside the hour, the crowd grows at the steady rate plus the pulses.
     pub fn hour(&mut self, net: &Network, svc: &Service, epoch: f64) -> Vec<f32> {
         self.ensure(net, svc);
         self.hour_blocks(net, svc, epoch, &svc.trips(net, epoch, epoch + 3600.0), None)
@@ -1109,6 +1110,7 @@ impl Boarding {
                         (events.len() / 2 - start) as f32,
                         p0 as f32,
                         (pulses.len() - p0) as f32,
+                        hour::waiting_at_start(arr, epoch, &events[start * 2..]) as f32,
                     ]);
                 }
             }
@@ -1609,7 +1611,7 @@ impl Boarding {
     }
 }
 
-pub const QUEUE_STRIDE: usize = 12;
+pub const QUEUE_STRIDE: usize = 13;
 /// Numbers per period in `Boarding::line_periods` (T-491).
 pub const PERIOD_STRIDE: usize = 11;
 
