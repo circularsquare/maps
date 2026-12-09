@@ -6,18 +6,19 @@ import { type MapMouseEvent } from "maplibre-gl";
 import { settleNewLineColour } from "../game/lineColour";
 import { exactRowAdd, lineDraft, newLine, tool, viaTap } from "../game/ui";
 import { pointerLocal } from "./pick";
-import { edgesNear } from "./snapIndex";
+import { edgePad, edgesNear } from "./snapIndex";
 import { clickWorld } from "./clickMap";
 import { edit, queueStopEdit, refusalText, say, sendStopEdit } from "../game/world";
 import { gameStamp, type EditAnswer } from "../workers/clockClient";
 import type { EditOp } from "../workers/protocol";
 import { planStopsOf } from "../game/types";
-import { slotLines } from "./trackStrokes";
+import { railHit, slotLines } from "./trackStrokes";
 import { type StopTier } from "./stopMarkers";
 import { nearestOn } from "./stationSnap";
 import { touchInput } from "./touch";
 import { guessRow, settleRow } from "../game/stopRowGuess";
 import { TRACK_EDGE_PX } from "./toolParts";
+import { edgeById } from "./trackSnap";
 import type { Tools } from "./tools";
 
 export function lineClick(tk: Tools, e: MapMouseEvent) {
@@ -106,16 +107,27 @@ export function viaTrack(tk: Tools, px: number, py: number): { edge: number; slo
   if (!tk.stops?.hasLine() || !w || !n || !at) return null;
   // each track as drawn, within the pointer's usual reach of it (`snap` measures from a piece's centre line, which an
   // outer track of 3 or 4 is further than that from)
-  const unit = at[2] / 1.25, reach = TRACK_EDGE_PX + tk.outerTracks(w).max * tk.pxPerMetre(at[0], at[1]);
-  let best = TRACK_EDGE_PX * unit, hit: { edge: number; slot: number; at: number } | null = null;
-  for (const { edge } of edgesNear(n, at[0], at[1], reach * at[2]) ?? [...n.edgePts.keys()].map((edge) => ({ edge }))) {
-    const e = w.edges.find((x) => x.id === edge), pts = n.edgePts.get(edge);
+  const unit = at[2] / 1.25, laneOffPx = tk.overlay.renderer.laneOffPx;
+  const reach = (TRACK_EDGE_PX + laneOffPx) * at[2] + edgePad(n);
+  const byId = edgeById(tk, w);
+  let best = Infinity, hit: { edge: number; slot: number; at: number } | null = null;
+  for (const { edge } of edgesNear(n, at[0], at[1], reach) ?? [...n.edgePts.keys()].map((edge) => ({ edge }))) {
+    const e = byId.get(edge), pts = n.edgePts.get(edge);
     if (!e || !pts || pts.length < 6) continue;
+    const r = railHit(pts, e, at[0], at[1], unit, laneOffPx);
+    if (!r || r.px > TRACK_EDGE_PX || r.px >= best) continue;
+    best = r.px;
     const lines = e.tracks >= 2 ? slotLines(pts, e) : [pts];
-    lines.forEach((l, slot) => {
-      const [frac, d] = nearestOn(l, at[0], at[1]);
-      if (d < best) [best, hit] = [d, { edge, slot, at: frac }];
-    });
+    let slot = Math.min(r.slot, lines.length - 1);
+    let frac = nearestOn(lines[slot], at[0], at[1])[0];
+    if (r.same && lines.length > 1) {
+      let bestRail = Infinity;
+      lines.forEach((l, s) => {
+        const [f, d] = nearestOn(l, at[0], at[1]);
+        if (d < bestRail) [bestRail, slot, frac] = [d, s, f];
+      });
+    }
+    hit = { edge, slot, at: frac };
   }
   return hit;
 }

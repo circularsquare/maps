@@ -67,7 +67,7 @@ import { freeCancel, freeStarted } from "./stationFree";
 import { clearDelHover, deleteHover, deleteClick } from "./toolDelete";
 import { dropClicks, startClickWait, tryClicks, waitClick, waitSpin, type WaitingClick } from "./toolWait";
 import { drawBand, placeMarks } from "./toolMarks";
-import { besideFor, joinPoint, outerTracks, pxPerMetre, snap, trackEndPts, tramSpot } from "./trackSnap";
+import { besideFor, joinPoint, pxPerMetre, snap, trackEndPts, tramSpot } from "./trackSnap";
 import { cameraMoved, clearPreview, clickEnd, drawOnward, dropRun, endNode, ghostStrokes, ownTrackOut, realReq, requestPreview, schedulePaint, segmentClick, showPreview, standIn, straight, streetMove, streetReq, takeBackSegment, tooFar, trackClick, waitFrom, waiting } from "./trackDraw";
 import { addVia, autoFast, dropVia, lineClick, loopStop, moveVia, noteFast, platformStop, queueStop, toggle, toggleStop, viaTrack } from "./lineTool";
 
@@ -405,10 +405,8 @@ export class Tools {
   snap(px: number, py: number, lngLat: { lng: number; lat: number }, nodes = true): Snap { return snap(this, px, py, lngLat, nodes); }
   joinPoint(hit: Extract<Spot, { kind: "node" }>, px: number, py: number): { pick?: RouteTrackPick; dot?: [number, number]; dots?: [number, number][]; connect?: true } | undefined { return joinPoint(this, hit, px, py); }
   edgeById_: { edges: unknown; map: Map<number, TrackEdge> } | null = null;
-  nodeWideEdges_: { edges: unknown; at: Map<number, TrackEdge[]> } | null = null;
-  trackEndPts(n: NonNullable<Tools["pickNet"]>, e: TrackEdge, node: number): { x: number; y: number; slot: number; idx: number; s: number }[] { return trackEndPts(n, e, node); }
-  outerTracks_: { edges: unknown; byEdge: Map<number, number>; max: number } | null = null;
-  outerTracks(w: NonNullable<ReturnType<typeof world.peek>>): { byEdge: Map<number, number>; max: number } { return outerTracks(this, w); }
+  edgesAt_: { edges: unknown; at: Map<number, TrackEdge[]> } | null = null;
+  trackEndPts(n: NonNullable<Tools["pickNet"]>, e: Pick<TrackEdge, "id" | "a" | "lengthM">, node: number): { x: number; y: number; slot: number; idx: number; s: number }[] { return trackEndPts(n, e, node); }
   pxPerMetre(lx: number, ly: number): number { return pxPerMetre(this, lx, ly); }
   doubleIndex: { edges: unknown; ids: Set<number>; byNode: Map<number, number[]>; loose: Map<number, { edge: number; fromA: boolean }>; singles: Set<number> } | null = null;
   /** T-4105: set while Auto's probe snaps, so the nearest track of either kind answers */

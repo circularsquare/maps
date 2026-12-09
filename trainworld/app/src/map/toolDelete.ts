@@ -15,7 +15,7 @@ import { edgeOf } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { clickWorld } from "./clickMap";
 import { toLocal } from "./geo";
-import { midOf, strokesFromDrawn } from "./trackStrokes";
+import { drawnLines, strokesFromDrawn } from "./trackStrokes";
 import { fractionAlong } from "./stationSnap";
 import { touchInput } from "./touch";
 import { buildingAtPack } from "../game/buildingView";
@@ -481,14 +481,9 @@ function drawGone(tk: Tools, rm: Removal | null, key: string, gone: Gone | null,
       const trackPts = d ? d.rails[slot] : pts;
       if (trackPts && trackPts.length >= 6) strokes.push(cut(trackPts, 0));
     } else if (d) {
-      if (d.rails.length === 2 && d.lane !== 0) {
-        const mid = midOf(d);
-        if (mid.length >= 6) strokes.push(cut(mid, d.lane));
-      } else if (d.rails.length === 1) {
-        if (d.rails[0]?.length >= 6) strokes.push(cut(d.rails[0], d.lane));
-      } else {
-        for (const l of d.rails) if (l.length >= 6) strokes.push(cut(l, 0));
-      }
+      const lines = drawnLines(d);
+      const lane = lines.length === 1 ? d.lane : 0;
+      for (const l of lines) if (l.length >= 6) strokes.push(cut(l, lane));
     } else {
       strokes.push(cut(pts, 0));
     }

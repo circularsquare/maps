@@ -32,6 +32,11 @@ r = railHit(plainPts, plain, 0, -0.4, perPx, 3);
 assert(r && r.slot === 0 && near(r.y, -0.5) && !r.same, `parted 3 px either side of y=1: the left track: ${JSON.stringify(r)}`);
 r = railHit(plainPts, plain, 0, 2.2, perPx, 3);
 assert(r && r.slot === 1 && near(r.y, 2.5) && !r.same, `parted 3 px either side of y=1: the right track: ${JSON.stringify(r)}`);
+// probed at its end vertex (pickNodeTrack's query): one stroke gives same, parted gives that end's slot
+r = railHit(plainPts, plain, -50, -1, perPx, 0);
+assert(r && r.same && near(r.x, -50) && near(r.y, 1), `one-stroke end vertex with laneOffPx 0 gives same on the stroke: ${JSON.stringify(r)}`);
+r = railHit(plainPts, plain, -50, -1, perPx, 3);
+assert(r && !r.same && r.slot === 0 && near(r.x, -50) && near(r.y, -0.5), `one-stroke end vertex with laneOffPx 3 gives that end's slot: ${JSON.stringify(r)}`);
 
 // a single drawn off its centre line (eased into a lead): hit where it is drawn
 const leadPts = line(0), lead = { id: 3, tracks: 1 };
@@ -47,4 +52,4 @@ setPatchedNetReader(() => patchedView);
 r = railHit(patchPts, patchEdge, 0, -7.5, perPx, 0);
 setPatchedNetReader(undefined);
 assert(r && r.slot === 0 && near(r.y, -8) && near(r.px, 1) && !r.same, `patched view overrides shownNet: ${JSON.stringify(r)}`);
-console.log("railHit: 8 cases hit the track as drawn; ok");
+console.log("railHit: 10 cases hit the track as drawn; ok");

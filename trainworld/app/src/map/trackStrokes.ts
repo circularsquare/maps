@@ -422,13 +422,6 @@ function platformPush(spread: readonly number[], t: number, at: number): number 
   return o;
 }
 
-/** T-4828: the furthest piece `e`'s stations push any of its tracks aside, m; 0 for none */
-export const spreadMost = (e: { spread?: readonly number[] }): number => {
-  let m = 0;
-  for (let k = 0; e.spread && k + SPREAD_N - 1 < e.spread.length; k += SPREAD_N) m = Math.max(m, Math.abs(e.spread[k + 3]));
-  return m;
-};
-
 /** T-5121: whether a single-track piece eases as one full-length smooth S (crossover or parting S): both ends sit on
  * opposite sides of its base offset `offs[0]`. */
 export const isFullS = (offs: readonly number[]) => offs.length === 3 && (offs[1] - offs[0]) * (offs[2] - offs[0]) < -1e-6;
@@ -601,7 +594,7 @@ const drawnAs = (pts: Float32Array, e: Pick<ClockEdge, "id">): DrawnEdge | undef
 };
 
 const midCache = new WeakMap<DrawnEdge, Float32Array>();
-/** T-5837: cached midpoint polyline of a one-stroke double's two sim rails (for `railHit` and `toolDelete`). */
+/** T-5837: cached midpoint polyline of a one-stroke double's two sim rails (read through `drawnLines`). */
 export function midOf(d: DrawnEdge): Float32Array {
   let m = midCache.get(d);
   if (!m) {
@@ -616,6 +609,12 @@ export function midOf(d: DrawnEdge): Float32Array {
   }
   return m;
 }
+
+/** Whether a piece is drawn as a single double-track stroke whose two lanes part on screen (`laneOffPx`). */
+export const oneStroke = (d: DrawnEdge | undefined): boolean => !!d && d.rails.length === 2 && d.lane !== 0;
+
+/** The polylines a piece is drawn with: its one-stroke midpoint when `oneStroke`, else its sim rails. */
+export const drawnLines = (d: DrawnEdge | undefined): Float32Array[] => (!d ? [] : oneStroke(d) ? [midOf(d)] : d.rails);
 
 /** T-3956, T-4847, T-5837: each track of piece `e` as the sim drew it along `pts` (x, y, z triples), in slot order
  * from the left; `[pts]` for a plain single track or busway. */
@@ -647,19 +646,19 @@ export interface RailHit { x: number; y: number; slot: number; px: number; same:
 export function railHit(pts: Float32Array, e: Pick<ClockEdge, "id" | "offsets" | "tracks" | "spread">, x: number, y: number, perPx: number, laneOffPx: number): RailHit | null {
   if (pts.length < 6 || !(perPx > 0 && Number.isFinite(perPx))) return null;
   const d = drawnAs(pts, e);
-  const stroke = e.tracks === 2 && d && d.rails.length === 2 && d.lane !== 0 ? { pts: midOf(d), lane: d.lane } : null;
-  if (stroke) {
-    const [cx, cy, , k] = nearestPoint(stroke.pts, x, y), p = stroke.pts;
+  if (e.tracks === 2 && oneStroke(d)) {
+    const p = drawnLines(d)[0], laneOf = d!.lane;
+    const [cx, cy, , k] = nearestPoint(p, x, y);
     const dx = p[k + 3] - p[k], dy = p[k + 4] - p[k + 1], l = Math.hypot(dx, dy) || 1;
     const f = Math.min(1, Math.hypot(cx - p[k], cy - p[k + 1]) / l), i = k / 3;
-    const lane = typeof stroke.lane === "number" ? stroke.lane : stroke.lane[i] + (stroke.lane[Math.min(i + 1, stroke.lane.length - 1)] - stroke.lane[i]) * f;
+    const lane = typeof laneOf === "number" ? laneOf : laneOf[i] + (laneOf[Math.min(i + 1, laneOf.length - 1)] - laneOf[i]) * f;
     // (slot 0 the left track, as `shifted` lays it: local y runs south)
     const off = (lane / 255) * laneOffPx * perPx, ox = (dy / l) * off, oy = (-dx / l) * off;
     const d0 = Math.hypot(x - cx - ox, y - cy - oy), d1 = Math.hypot(x - cx + ox, y - cy + oy), slot = d0 <= d1 ? 0 : 1;
     const s = slot === 0 ? 1 : -1;
     return { x: cx + s * ox, y: cy + s * oy, slot, px: Math.min(d0, d1) / perPx, same: 2 * off < perPx };
   }
-  const lines = slotLines(pts, e);
+  const lines = d ? drawnLines(d) : [pts];
   let bx = 0, by = 0, bd = Infinity, slot = -1, next = -1, nextD = Infinity;
   for (let t = 0; t < lines.length; t++) {
     const [qx, qy, qd] = nearestPoint(lines[t], x, y);

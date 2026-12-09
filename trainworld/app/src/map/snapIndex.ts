@@ -11,7 +11,7 @@ import { timed } from "../game/stepTimes";
 import type { WorldView } from "../game/types";
 import { CellLevels } from "./cellIndex";
 import { anchor, toLocal } from "./geo";
-import type { NetworkBuffers } from "./networkTypes";
+import type { DrawnEdge, NetworkBuffers } from "./networkTypes";
 
 type Node = WorldView["nodes"] extends Map<number, infer N> ? N : never;
 
@@ -171,8 +171,67 @@ interface EdgeNear {
 
 /** the segments of some edges (ascending by id) in a grid: segment i is edge `edges[seg[2i]]`'s from its point `seg[2i + 1]` */
 interface Segs { edges: [number, Float32Array][]; seg: Int32Array; levels: CellLevels }
-/** a network's edge grid: `base` with the edges in `gone` passed over and `top` laid over it */
-interface EdgeGrid { base: Segs; gone: ReadonlySet<number>; top: Segs | null }
+/** a network's edge grid: `base` with the edges in `gone` passed over and `top` laid over it, plus `pad` (local units),
+ * an upper bound on how far any sim rail lies from its piece's centre line */
+interface EdgeGrid { base: Segs; gone: ReadonlySet<number>; top: Segs | null; pad: number }
+
+/** Squared distance from (x, y) to segment (x0, y0)-(x1, y1). */
+function segDist2(x: number, y: number, x0: number, y0: number, x1: number, y1: number): number {
+  const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy;
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / l2)) : 0;
+  const px = x0 + t * dx - x, py = y0 + t * dy - y;
+  return px * px + py * py;
+}
+
+/** Upper bound on how far `rail` lies from `centre` (local units), walking forward along `centre`'s segments
+ * (advancing while the next segment is no farther from the current rail vertex). */
+function farOff(rail: Float32Array, centre: Float32Array): number {
+  const rn = Math.floor(rail.length / 3), cn = Math.floor(centre.length / 3);
+  if (!rn || !cn) return 0;
+  if (cn === 1) {
+    let maxD2 = 0;
+    const cx = centre[0], cy = centre[1];
+    for (let i = 0; i < rn; i++) {
+      const dx = rail[i * 3] - cx, dy = rail[i * 3 + 1] - cy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > maxD2) maxD2 = d2;
+    }
+    return Math.sqrt(maxD2);
+  }
+  const lastSeg = cn - 2;
+  let maxD2 = 0, ci = 0;
+  for (let i = 0; i < rn; i++) {
+    const rx = rail[i * 3], ry = rail[i * 3 + 1];
+    let d2 = segDist2(rx, ry, centre[ci * 3], centre[ci * 3 + 1], centre[(ci + 1) * 3], centre[(ci + 1) * 3 + 1]);
+    while (ci < lastSeg) {
+      const nd2 = segDist2(rx, ry, centre[(ci + 1) * 3], centre[(ci + 1) * 3 + 1], centre[(ci + 2) * 3], centre[(ci + 2) * 3 + 1]);
+      if (nd2 <= d2) { d2 = nd2; ci++; } else break;
+    }
+    if (d2 > maxD2) maxD2 = d2;
+  }
+  return Math.sqrt(maxD2);
+}
+
+function padOf(centre: Float32Array, d: DrawnEdge | undefined): number {
+  if (!d) return 0;
+  let m = 0;
+  for (const rail of d.rails) {
+    const p = farOff(rail, centre);
+    if (p > m) m = p;
+  }
+  return m;
+}
+
+function wholePad(n: NetworkBuffers): number {
+  const draw = n.edgeDraw;
+  if (!draw) return 0;
+  let m = 0;
+  for (const [id, pts] of n.edgePts) {
+    const p = padOf(pts, draw.get(id));
+    if (p > m) m = p;
+  }
+  return m;
+}
 
 function segsOf(edges: [number, Float32Array][], now: boolean): Segs {
   let count = 0;
@@ -217,7 +276,7 @@ function edgeGridOf(n: NetworkBuffers): EdgeGrid {
   return timed("grid.edges", () => {
     const p = pendingCarry.get(n);
     pendingCarry.delete(n);
-    const g = (p && layEdges(p.from, n, p.touched)) ?? { base: segsOf([...n.edgePts], false), gone: NONE, top: null };
+    const g = (p && layEdges(p.from, n, p.touched)) ?? { base: segsOf([...n.edgePts], false), gone: NONE, top: null, pad: wholePad(n) };
     edgeGrids.set(n, g);
     return g;
   });
@@ -229,11 +288,19 @@ function layEdges(g: EdgeGrid, n: NetworkBuffers, touched: ReadonlySet<number>):
   const gone = new Set(g.gone), top: [number, Float32Array][] = [];
   for (const id of touched) gone.add(id);
   for (const e of g.top?.edges ?? []) if (!touched.has(e[0])) top.push(e);
-  for (const id of touched) { const pts = n.edgePts.get(id); if (pts) top.push([id, pts]); }
+  let pad = g.pad;
+  for (const id of touched) {
+    const pts = n.edgePts.get(id);
+    if (pts) {
+      top.push([id, pts]);
+      const p = padOf(pts, n.edgeDraw?.get(id));
+      if (p > pad) pad = p;
+    }
+  }
   top.sort((a, b) => a[0] - b[0]);
   const t = top.length ? segsOf(top, true) : null;
   if (t && t.levels.count > LAID_MAX) return null;
-  return { base: g.base, gone, top: t };
+  return { base: g.base, gone, top: t, pad };
 }
 
 function edgesIn(g: EdgeGrid, lx: number, ly: number, reach: number): EdgeNear[] | null {
@@ -266,13 +333,19 @@ export function edgesNear(n: NetworkBuffers, lx: number, ly: number, reach: numb
   return edgesIn(edgeGridOf(n), lx, ly, reach);
 }
 
+/** Upper bound (local units) on how far any sim rail in `n` lies from its piece's centre line. */
+export function edgePad(n: NetworkBuffers): number {
+  return edgeGridOf(n).pad;
+}
+
 /** DEV (`?patch=check`): a laid grid's answers against a grid of every edge, at each laid edge's points and some others */
 function checkEdgeGrid(n: NetworkBuffers) {
   const g = edgeGridOf(n);
   if (g.gone === NONE && !g.top) return;
   const all = [...n.edgePts];
   if (all.some(([id], i) => i > 0 && !(all[i - 1][0] < id))) console.error("T-4284 check: the network's edges are not in ascending ids, which the edge grid's order takes");
-  const whole: EdgeGrid = { base: segsOf(all, true), gone: NONE, top: null };
+  const whole: EdgeGrid = { base: segsOf(all, true), gone: NONE, top: null, pad: wholePad(n) };
+  if (g.pad < whole.pad) console.error("T-5856 check: the laid edge grid's pad is below a whole build's");
   const at: [number, number][] = [];
   for (const [, pts] of g.top?.edges ?? []) for (let k = 0; k + 2 < pts.length; k += 3 * Math.max(1, Math.floor(pts.length / 24))) at.push([pts[k], pts[k + 1]]);
   for (let e = 0; e < all.length; e += Math.max(1, Math.floor(all.length / 32))) { const pts = all[e][1]; if (pts.length >= 2) at.push([pts[0], pts[1]]); }
