@@ -16,6 +16,7 @@ Anita + Fable 12-05:
 5. **No catch-all tasks (Anita 12-06):** Each task is one bounded piece of work with a clear end condition; close it when that scope lands rather than reusing it as a multi-day bucket across unrelated cleanup waves.
 6. **Post-release ideas are P3 with `{after:0.5}`** (no multi-task chains).
 7. **One `## Deletes` spec file per landing or stage** (`notes/T-x-s1.md`..`-sk.md` checked against the previous stage commit; union block in `notes/T-x.md`, which finish takes as `--deletes` by itself).
+8. **No speed-for-memory swaps unasked** (her 12-09): don't file a task whose goal is saving memory if it could cost a non-negligible slowdown, or one whose goal is saving time if it has a substantial memory cost. Such an idea goes to her as a question instead.
 
 ## Running agents
 
