@@ -43,6 +43,7 @@ from shapely import STRtree, contains_xy  # noqa: E402
 from shapely.geometry import mapping, shape  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # its siblings under -I too, as the rebuild queue runs it
+import shared_lock  # noqa: E402
 from geom import overlay, polygonal, unite  # noqa: E402
 from country_rules import (  # noqa: E402
     ABSORB as ABSORB,
@@ -672,13 +673,12 @@ def write(st, out, feats, dropped):
            + [d for d in old.get("dropped", []) if d.get("country") in FUA_COUNTRIES]}
     if "zones" in old:
         doc["zones"] = old["zones"]
-    OUT.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    WORK.mkdir(parents=True, exist_ok=True)
+    shared_lock.write_atomic(OUT, json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
     ext = WORK / "extents.geojson"
     if zone_rows and ext.exists():
         zids = {r["id"] for r in zone_rows}
         feats = feats + [f for f in json.loads(ext.read_text(encoding="utf-8"))["features"] if f["properties"]["id"] in zids]
-    ext.write_text(json.dumps({"type": "FeatureCollection", "features": feats}), encoding="utf-8")
+    shared_lock.write_atomic(ext, json.dumps({"type": "FeatureCollection", "features": feats}))
     regions = collections.Counter(r["region"] for r in out)
     log(f"{len(out)} planned metros ({dict(regions)}), {len(dropped)} dropped; {OUT}")
 
@@ -928,12 +928,8 @@ def plan_metros(isos3):
         drop = {r["id"] for r in mine} | {f["properties"]["id"] for f in feats}
         ext["features"] = [f for f in ext["features"] if f["properties"]["id"] not in drop] + feats
         log(f"{iso}: {len(out)} metro rows, {sum(r['people'] for r in out) / 1e6:.1f}M people; {len(dropped)} dropped")
-    tmp = ext_path.with_suffix(".geojson.part")
-    tmp.write_text(json.dumps(ext), encoding="utf-8")
-    os.replace(tmp, ext_path)
-    tmp = OUT.with_suffix(".json.part")
-    tmp.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp, OUT)
+    shared_lock.write_atomic(ext_path, json.dumps(ext))
+    shared_lock.write_atomic(OUT, json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
     log(f"written {OUT}")
 
 
@@ -960,8 +956,7 @@ def main(argv):
         if lack:
             raise SystemExit("state.pkl not written: rows hold units this state lacks (T-5776): " + "; ".join(
                 f"{iso} {len(ids)} ({', '.join(ids[:5])}{' ...' if len(ids) > 5 else ''})" for iso, ids in lack.items()))
-        WORK.mkdir(parents=True, exist_ok=True)
-        cache.write_bytes(pickle.dumps({k: v for k, v in st.items() if k != "pop"}))
+        shared_lock.write_atomic(cache, pickle.dumps({k: v for k, v in st.items() if k != "pop"}))
     if argv and argv[0] == "row":
         return test_row(st, argv[1], argv[2])
     rows, dropped = plan(st, st["packs"])
@@ -992,7 +987,6 @@ def main(argv):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)  # logs go to cp1252 files under -I; unit names are not
-    import shared_lock
     if sys.argv[1:2] in (["zones"], ["airports"]):  # zones takes the lock only to write (T-1088), airports never writes the plan
         main(sys.argv[1:])
     else:  # a replan rewrites the plan whole while runners set row statuses (T-786)

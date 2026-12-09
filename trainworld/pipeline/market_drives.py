@@ -57,6 +57,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 TW = HERE.parent
 sys.path.insert(0, str(HERE))
+import shared_lock  # noqa: E402
 
 PER = 60
 H, W = 180 * PER, 360 * PER
@@ -240,19 +241,14 @@ def fetch_ferries():
             log(f"car ferries: QLever said {r.status_code}; again in 30 s")
             time.sleep(30)
         r.raise_for_status()
-        FERRIES_SRC.parent.mkdir(parents=True, exist_ok=True)
-        tmp = FERRIES_SRC.with_suffix(".tmp")
-        tmp.write_bytes(r.content)  # UTF-8; r.text would guess Latin-1 from the bare content type
-        os.replace(tmp, FERRIES_SRC)
+        shared_lock.write_atomic(FERRIES_SRC, r.content)  # UTF-8; r.text would guess Latin-1 from the bare content type
     ids = list(EXTRA_WAYS)
     if not FERRIES_EXTRA.exists() or json.loads(FERRIES_EXTRA.read_text(encoding="utf-8"))["ids"] != ids:
         q = "[out:json][timeout:120];way(id:" + ",".join(map(str, ids)) + ");out geom;"
         lines = [[[p["lon"], p["lat"]] for p in e["geometry"]] for e in overpass.query("car ferry ways", q)["elements"]] if ids else []
         if len(lines) != len(ids):
             raise RuntimeError(f"Overpass returned {len(lines)} of the {len(ids)} extra car ferry ways")
-        tmp = FERRIES_EXTRA.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"ids": ids, "lines": lines}), encoding="utf-8")
-        os.replace(tmp, FERRIES_EXTRA)
+        shared_lock.write_atomic(FERRIES_EXTRA, json.dumps({"ids": ids, "lines": lines}))
 
 
 def carries_cars(motorcar, motor_vehicle, vehicle, access, km):
@@ -325,7 +321,11 @@ def ferry_cells(work: Path):
             ok = (r >= 0) & (r < H)
             cells.append(r[ok] * W + c[ok])
     out = np.unique(np.concatenate(cells)) if cells else np.zeros(0, np.int64)
-    np.save(path, out)
+    with shared_lock.staged(path) as part:
+        with open(part, "wb") as f:
+            np.save(f, out)
+            f.flush()
+            os.fsync(f.fileno())
     log(f"car ferries: {len(lines)} lines over {len(out)} cells")
     return path
 
@@ -396,19 +396,22 @@ def make_slope(work: Path, jobs: int):
                 todo.append((bc, br, sb))
     del water
     log(f"slope: {len(todo)} blocks of {sb} degrees on {jobs} cores")
-    tmp = work / "slope60.tmp.npy"
-    out = np.lib.format.open_memmap(tmp, mode="w+", dtype=np.uint8, shape=(H, W))
-    done = 0
-    with ProcessPoolExecutor(jobs) as ex:
-        for f in as_completed([ex.submit(slope_block, t) for t in todo]):
-            bc, br, a = f.result()
-            out[br * sb * PER:(br + 1) * sb * PER, bc * sb * PER:(bc + 1) * sb * PER] = a
-            done += 1
-            if done % 50 == 0:
-                log(f"slope: {done}/{len(todo)}")
-    out.flush()
-    del out
-    os.replace(tmp, path)
+    with shared_lock.staged(path, suffix=".npy") as tmp:
+        out = np.lib.format.open_memmap(tmp, mode="w+", dtype=np.uint8, shape=(H, W))
+        try:
+            done = 0
+            with ProcessPoolExecutor(jobs) as ex:
+                for f in as_completed([ex.submit(slope_block, t) for t in todo]):
+                    bc, br, a = f.result()
+                    out[br * sb * PER:(br + 1) * sb * PER, bc * sb * PER:(bc + 1) * sb * PER] = a
+                    done += 1
+                    if done % 50 == 0:
+                        log(f"slope: {done}/{len(todo)}")
+            out.flush()
+        finally:
+            if getattr(out, "_mmap", None) is not None:
+                out._mmap.close()
+            del out
     return path
 
 
@@ -700,7 +703,12 @@ def zone_centres(rows, work: Path, packs: Path, jobs: int):
     """{place: (lon list, lat list, hash)} of each place's market zones, cached by file in the work
     folder (zones.json)."""
     cpath = work / "zones.json"
-    old = json.loads(cpath.read_text(encoding="utf-8")) if cpath.exists() else {}
+    old = {}
+    if cpath.exists():
+        try:
+            old = json.loads(cpath.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            log(f"zones: ignoring unreadable {cpath.name} ({e})")
     out, todo = {}, []
     for k in rows:
         f = packs / f"{k}.market.json"
@@ -717,9 +725,7 @@ def zone_centres(rows, work: Path, packs: Path, jobs: int):
         with ProcessPoolExecutor(jobs) as ex:
             for k, z in ex.map(read_zones, todo, chunksize=16):
                 out[k] = z
-        tmp = cpath.with_suffix(".tmp")
-        tmp.write_text(json.dumps(out), encoding="utf-8")
-        os.replace(tmp, cpath)
+        shared_lock.write_atomic(cpath, json.dumps(out))
     bad = [k for k in out if len(out[k]["lon"]) != rows[k].get("zones", len(out[k]["lon"]))]
     if bad:
         log(f"zones: {len(bad)} packs whose zones differ from their row, no zone detours: {' '.join(sorted(bad)[:20])}")
@@ -740,12 +746,20 @@ def build(a):
         water = read_water()
         log(f"water: {burn_sea(water)} sea cells burnt in")
         n = burn_links(water)
-        np.save(work / WATER_FILE, water)
+        with shared_lock.staged(work / WATER_FILE) as part:
+            with open(part, "wb") as f:
+                np.save(f, water)
+                f.flush()
+                os.fsync(f.fileno())
         (work / "water_burnt.npy").unlink(missing_ok=True)
         log(f"water: {n} fixed links burnt in")
     if not (work / "grip4.npz").exists():
         hw, pri, tot = read_grip(Path(a.grip))
-        np.savez(work / "grip4.npz", tp1=hw, tp2=pri, total=tot)
+        with shared_lock.staged(work / "grip4.npz") as part:
+            with open(part, "wb") as f:
+                np.savez(f, tp1=hw, tp2=pri, total=tot)
+                f.flush()
+                os.fsync(f.fileno())
     tg = targets_of(rows)
     npairs = sum(len(v) for v in tg.values()) // 2
     log(f"{npairs} place pairs within {MAX_KM:.0f} km on one landmass")
@@ -756,10 +770,13 @@ def build(a):
     for k, r in rows.items():
         f = cdir / f"{k}.json"
         if f.exists():
-            c = json.loads(f.read_text(encoding="utf-8"))
-            old += c.get("recipe") != recipe
-            if c.get("recipe") == recipe and abs(c["lon"] - r["lon"]) < 1e-7 and abs(c["lat"] - r["lat"]) < 1e-7:
-                cache[k] = c["res"]
+            try:
+                c = json.loads(f.read_text(encoding="utf-8"))
+                old += c.get("recipe") != recipe
+                if c.get("recipe") == recipe and abs(c["lon"] - r["lon"]) < 1e-7 and abs(c["lat"] - r["lat"]) < 1e-7:
+                    cache[k] = c["res"]
+            except (OSError, ValueError, KeyError, TypeError) as e:
+                log(f"drives cache: ignoring unreadable {f.name} ({e})")
     # a new recipe re-searches every place, hours; inside a run's step (a join, its time limit an hour) that spent the
     # hour and wrote nothing, every join, until the full build ran
     if old and os.environ.get("TW_STEP_LOG"):
@@ -798,7 +815,10 @@ def build(a):
                 out, key, ns, shape, secs = f.result()
                 for sid, res in out.items():
                     r = rows[sid]
-                    (cdir / f"{sid}.json").write_text(json.dumps({"recipe": recipe, "lon": r["lon"], "lat": r["lat"], "res": res}), encoding="utf-8")
+                    shared_lock.write_atomic(
+                        cdir / f"{sid}.json",
+                        json.dumps({"recipe": recipe, "lon": r["lon"], "lat": r["lat"], "res": res}),
+                    )
                     cache[sid] = res
                 done += ns
                 log(f"tile {key}: {ns} places, window {shape[0]}x{shape[1]}, {secs} s ({done}/{len(run)})")
@@ -864,10 +884,7 @@ def write_table(rows, tg, cache, out: Path, zone_q=ZONE_Q_MIN):
         buf += struct.pack("<HHH", a, o, len(zq))
         for zk, qt, qk in zq:
             buf += struct.pack("<Hbb", zk, qt, qk)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_suffix(".tmp")
-    tmp.write_bytes(bytes(buf))
-    os.replace(tmp, out)
+    shared_lock.write_atomic(out, buf)
     log(f"wrote {out}: {stats['pairs']} pairs ({stats['ferry']} with a ferry, {stats['missing']} unrouted), "
         f"{stats['zones']} zone detours in {len(groups)} groups ({stats.get('dense', 0)} dense), {len(buf) / 1e6:.2f} MB")
 

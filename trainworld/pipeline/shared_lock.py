@@ -23,6 +23,7 @@ use, always taken in this order when nested:
 """
 import contextlib
 import datetime
+import glob
 import json
 import os
 import sys
@@ -135,12 +136,8 @@ def is_held(name, root=None):
         os.close(fd)
 
 
-def write_atomic(path, text):
-    """Write a text file whole or not at all, so a reader never sees half of it. Windows refuses the
-    rename while another process has the file open; that is brief, so it is tried again."""
-    path = Path(path)
-    part = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.part")
-    part.write_text(text, encoding="utf-8")
+def replace_atomic(part, path):
+    """Swap `part` into `path` with os.replace, retrying briefly while Windows has `path` open."""
     for k in range(80):
         try:
             os.replace(part, path)
@@ -149,6 +146,57 @@ def write_atomic(path, text):
             if k == 79:
                 raise
             time.sleep(0.25)
+
+
+def _sweep_stale_parts(path, suffix):
+    """Remove orphaned side files for `path` left behind by dead processes (e.g. a hard kill)."""
+    prefix = f"{path.name}."
+    tail = f".part{suffix}"
+    me = os.getpid()
+    for sib in path.parent.glob(f"{glob.escape(prefix)}*{glob.escape(tail)}"):
+        mid = sib.name[len(prefix):-len(tail)]
+        pid_s = mid.split(".", 1)[0]
+        if pid_s.isdigit():
+            pid = int(pid_s)
+            if pid != me and not pid_alive(pid):
+                try:
+                    sib.unlink(missing_ok=True)
+                except OSError:
+                    pass
+
+
+@contextlib.contextmanager
+def staged(path, suffix=""):
+    """Yield a side path in `path`'s folder; swap it in with os.replace on clean exit, or remove it on error."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _sweep_stale_parts(path, suffix)
+    part = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.part{suffix}")
+    try:
+        yield part
+        replace_atomic(part, path)
+    except BaseException:
+        try:
+            part.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
+def write_atomic(path, data):
+    """Write a text or binary file whole or not at all, so a reader never sees half of it. Windows refuses the
+    rename while another process has the file open; that is brief, so it is tried again."""
+    with staged(path) as part:
+        if isinstance(data, (bytes, bytearray, memoryview)):
+            with open(part, "wb") as f:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+        else:
+            with open(part, "w", encoding="utf-8") as f:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
 
 
 def read_json(path):

@@ -17,6 +17,8 @@ import shutil
 import sys
 
 TW = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(TW, "pipeline"))
+import shared_lock  # noqa: E402
 
 
 def main():
@@ -39,9 +41,8 @@ def main():
             n += 1
             if a.go:
                 dst = os.path.join(tw, os.path.relpath(p, src))
-                os.makedirs(os.path.dirname(dst), exist_ok=True)
-                shutil.copy2(p, dst + ".part")
-                os.replace(dst + ".part", dst)
+                with shared_lock.staged(dst) as part:
+                    shutil.copy2(p, part)
     print(n, "files", "restored" if a.go else "to restore")
     held = {os.path.basename(p) for p in glob.glob(os.path.join(src, "data", "work", "*.joint_*.json"))}
     for pat in ("*.joint_commutes.json", "*.joint_report.json", "*.joint_dump.json"):
