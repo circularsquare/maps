@@ -29,10 +29,12 @@ These steps live here; other files point to them.
 
 ## Shape
 
-**With a state command (trainworld):** up to ~240 lines (`tasks.py check` warns past that), holding only what no command can print: the plan, her
+**With a state command (trainworld):** up to ~192 lines for notes/handoff.md and ~144 for notes/handoff-world.md (`tasks.py check` warns past that), holding only what no command can print: the plan, her
 words and judgement. Live state (trees, agents, uncommitted paths, builds, asks, runs, core claims) comes from the
 command; don't copy it in. Open asks are never written here: `trainworld/tools/asks.py add|answer|list` is their
 only editor, and an ask she answers is `asks.py answer <id> --note "..."` in the same turn.
+The Next section says only what is true now. Rewrite it in place: when something is done, delete or rewrite its
+line; never add a dated entry on top of older ones. History lives in git and ARCHIVE.md.
 
     # Orchestrator handoff, <project>
 
