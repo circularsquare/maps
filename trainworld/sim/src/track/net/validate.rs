@@ -635,12 +635,15 @@ impl Network {
                 continue;
             }
             let off_stop = !stops.contains(&node);
-            // (a shunt is no fresh tail turn, but a turn point a run end may lend its turnaround to, as the router)
+            // (a fresh reversal off the stops — shunt, track end, or stored non-stop station — is the run end's turn)
             let shunt = self.shunt_at(stops, path, k);
-            if fresh && !shunt && off_stop && (self.turn_end(node) || self.platform_len(node) > 0) {
+            if fresh && off_stop && (shunt || self.turn_end(node) || self.platform_len(node) > 0) {
                 out.push(k);
                 fresh = false;
-                lend_start = false;
+                if lend_start {
+                    lent[0] = true;
+                    lend_start = false;
+                }
                 continue;
             }
             fresh = false;

@@ -1351,12 +1351,20 @@ fn t5208_mid_corridor_terminus_distant_turnback_and_aggressive_short_turn() {
     assert_eq!(a.set_line_with_trains(l1, &[na, ne], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", a.issues());
     assert_eq!(singles(&a).len(), 2, "L1 lays crossovers at A and E");
 
-    // Line 2 terminates at C (sandwiched tightly between B and D): must succeed via distant turnback at E!
-    // (T-5294 dropped: A reuses its existing trailing crossover; C gets 0 and reuses distant E.)
+    // Line 2 terminates at C (sandwiched tightly between B and D): must succeed without cramming a crossover into the
+    // 10 m gap at C. Under R27 (T-5348), L2 no longer turns at non-stop station E, and L1's arrival crossover at E is
+    // < shunt_m from E, so L2 lays a crossover in the open stretch past D (never in 1000..1260).
     let l2 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l2, &[na, nc], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(l2));
-    assert_eq!(singles(&a).len(), 2, "no crossover crammed into 10 m gap at C; A reuses its crossover and C reuses distant E");
+    assert_eq!(singles(&a).len(), 3, "A reuses its crossover; C lays one in open room past D");
+    assert!(
+        singles(&a).iter().all(|&s| {
+            let x = 0.5 * (a.w.net.node_x[a.w.net.edge_a[s as usize] as usize] + a.w.net.node_x[a.w.net.edge_b[s as usize] as usize]);
+            !(1000.0..=1260.0).contains(&x)
+        }),
+        "no crossover crammed into 10 m gap at C"
+    );
 
     // 2. When C DOES have tight room (30 m between B and C: B at 1000, C at 1150, D at 1280) AND E has a distant
     // turnback, Line 2 still aggressively builds a short-turn crossover on C's arrival side!

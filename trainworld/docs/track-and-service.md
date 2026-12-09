@@ -1722,18 +1722,24 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   rail line even if a train turned back there or the line stops running (`drop_stop` and `end_line_at` do
   not apply to bus or ferry lines; `end_line_at` requires an interior stop on a 3+ stop rail line).
   A line with one stop or none is inactive: no route, no trains, nothing refused (T-1242).
-  **Reversing partway** (T-797, notes/T-797.md; T-5543): a line's path may turn back at a stop, at a
+  **Reversing partway** (T-797, notes/T-797.md; T-5543; T-5348): a line's path may turn back at a stop, at a
   track end (a node with one edge end, such as a headshunt; or one with one constructed edge end and
   only blueprint beyond, so blueprint drawn on from an end never moves a running line's turn there,
-  T-3541), by a stub move, or in a shunt right past a non-station switch (`shunt.rs`): the path runs
-  on through the switch onto built two-way track `h` (never a busway, nor tram track from rail) and
-  back, `[a, h, h back, b]`, reversing E = the longest train its stops' platforms take + 40 m in from
-  the switch; `h` and its way back each run E, drawn, timed and booked on `h`'s track. None where `h`'s
-  part (to its first station or node) is shorter than E, ends at a track end, or ends at a stop of the
-  run; nowhere else. A station at a track end that is no stop of the line is turned at the same
-  way, without stopping (T-3595: so building on from a loose end a line turns at, to a station, never
-  leaves it nowhere to turn; Network::turn_end). An edit that builds past a line's track end
-  routes the line again through its same stops in the same edit, never with more turns back.
+  T-3541), by a stub move (at a stop or track end), at a lent turn point, or in a shunt right past a
+  non-station switch (`shunt.rs`): the path runs on through the switch onto built two-way or one-way
+  2+ track `h` (never a busway, nor tram track from rail; one-way first-leg entries/exits live in
+  `StubTurns::shunt_in` and `shunt_out`) and back, walking straight through plain joints (`shunt_walk`,
+  `shunt_span`, `shunt_len_at`) until accumulated length reaches E = the longest train its stops'
+  platforms take + 40 m; intermediate plain-joint pieces run whole and the reversal pair runs the
+  remaining stretch, drawn, timed and booked on those tracks. The first reversal after a run end's stop
+  is that stop's turn and costs nothing more (including a fresh shunt); a shunt runs against a track's
+  way only between that reversal and the crossover next to it (`wrong_cost` skips the crossover move of
+  a shunt). None where the stretch before a switch, station, or track end is shorter than E, ends at a
+  track end, or ends at a stop of the run; nowhere else. A station at a track end that is no stop of the
+  line is turned at the same way, without stopping (T-3595: so building on from a loose end a line turns
+  at, to a station, never leaves it nowhere to turn; Network::turn_end). An edit that builds past a
+  line's track end routes the line again through its same stops in the same edit, never with more turns
+  back.
   Nothing stores it: a reversal is two path entries arriving at and leaving a node on the same
   side, and stops are matched to the path so every reversal that is not a `free_turn` falls on one. The
   route search may reverse at a hop's first stop for the line's dwell and `TURN_MIN_S` (60 s), or at

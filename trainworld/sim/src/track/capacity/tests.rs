@@ -365,8 +365,9 @@ fn opposite_short_turns_share_one_pool_at_a_station() {
     let far = *w.net.line_stops(through).last().unwrap();
     w.apply(Op::Line { id: through, data: None }).unwrap();
     let opposite = line(&mut w, &[far, b], [8.0, 0.0, 0.0]);
-    let (r, _) = turn_pool(&w, b);
     let cap = &w.svc.cap;
+    let r = cap.res.iter().enumerate().find(|(r, x)| x.node == b && x.kind == ResKind::Terminus && cap.wire_kind(*r) == 3).unwrap().0;
+    assert_eq!(cap.res.iter().enumerate().filter(|(r, x)| x.node == b && x.kind == ResKind::Terminus && cap.wire_kind(*r) != 3).count(), 0, "no other turning kind");
     assert!(cap.delay[r][0] > 0.0, "16 an hour on one platform are over");
     for id in [short, opposite] { assert!(cap.users_of(r).iter().any(|u| u.line == id && u.owner)); }
     same_as_global(&w, "opposite reversals");

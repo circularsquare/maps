@@ -93,8 +93,11 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
     for (i, &p) in run.segs.iter().enumerate() {
         let e = net.d_piece(p.edge());
         let leg = shunt_leg(shunts.iter().copied(), i);
-        let len = if leg.is_some() { shunt_m } else { net.d_len(p) };
-        let (w0, w1, whole) = shunt_window(net.d_window(p.edge()), p.dir(), leg, shunt_m);
+        let len = match leg {
+            Some(into) => net.shunt_len_at(shunt_m, &psegs, if into { i + 1 } else { i }).unwrap_or(shunt_m),
+            None => net.d_len(p),
+        };
+        let (w0, w1, whole) = shunt_window(net.d_window(p.edge()), p.dir(), leg, len);
         run.seg_off.push(s);
         // T-817: the lowest of the curve's speed, the track's cap and the trains' top speed; T-3027:
         // and a ramp's; T-4940: and its track's S at a station that spreads it

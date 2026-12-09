@@ -266,7 +266,7 @@ fn teardrop_cycle(s: &crate::track::wasm::test_util::scenes::TeardropTail, two_w
 
 /// Each step of lap `r` one a train makes, its last into its first too (I1 on the lap alone).
 fn closes(net: &Network, r: &[PathEntry]) -> bool {
-    r.windows(2).chain([[r[r.len() - 1], r[0]].as_slice()]).all(|w| net.steps_on(w[0], w[1]))
+    !r.is_empty() && (1..r.len()).all(|k| net.steps_on_at(r, k)) && net.steps_on(r[r.len() - 1], r[0])
 }
 
 /// On the teardrop one way, balloon mode turns on the tail behind
@@ -480,9 +480,11 @@ fn t5672_stand_at_unifies_router_settle_and_cost() {
             cy_lap.runs[0].windows(2).any(|w| tnet.turns_back(w[0], w[1]) && tnet.path_nodes(w[0]).1 == s.mid),
             "balloon reverses at serves (Mid): {cy_lap:?}"
         );
+        let priced = tnet.cycle_cost(&cr_lap, &cy_lap.runs).unwrap();
         assert!(
-            (tnet.cycle_cost(&cr_lap, &cy_lap.runs).unwrap() - cy_lap.cost_s).abs() < 1e-6,
-            "cycle_cost matches router when stand-in mid stop reverses at serves"
+            (priced - cy_lap.cost_s).abs() < 1e-6,
+            "cycle_cost ({priced}) matches router ({}) when stand-in mid stop reverses at serves: {cy_lap:?}",
+            cy_lap.cost_s
         );
         cy_lap
     };

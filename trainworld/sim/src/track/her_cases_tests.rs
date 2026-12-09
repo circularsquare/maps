@@ -188,3 +188,214 @@ fn her_p1_station_stays_where_clicked_near_a_joint() {
     assert_eq!(a.issue_kinds(), "PlatformJoint");
     assert_eq!(stations(&a), before, "Near: placed nowhere");
 }
+
+/// T-5348 (her 12-08 Cromakill): a terminus on double track with a crossover past the platform and track continuing
+/// on to another station shunts `shunt_m` past the crossover instead of laying a new arrival-side crossover.
+#[test]
+fn her_t5348_turn_past_crossover() {
+    use super::net::{path_edge, CycleInput};
+    use super::wasm::test_util::draw_xo;
+
+    let singles = |a: &TrackApi| -> Vec<u32> {
+        let net = &a.w.net;
+        (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1).collect()
+    };
+    let check_shunts = |a: &TrackApi, l: u32, drawn: &[u32], extra_singles: usize, one_way: bool, label: &str| {
+        let net = &a.w.net;
+        assert!(!a.line_broken(l), "{label}: line runs");
+        let back = net.line_back[l as usize].as_ref().expect("return run");
+        let stops = [net.line_stops(l).to_vec(), back.stops.clone()];
+        let paths = [net.line_path(l).to_vec(), back.path.clone()];
+        let used_edges: Vec<u32> = paths.iter().flatten().map(|&p| path_edge(p)).collect();
+        for &s in drawn {
+            assert!(
+                used_edges.contains(&s),
+                "{label}: drawn crossover {s} not used; drawn={drawn:?}, all_singles={:?}, used_edges={used_edges:?}, path0_len={}, path1_len={}",
+                singles(a),
+                paths[0].len(),
+                paths[1].len(),
+            );
+        }
+        assert_eq!(singles(a).len(), drawn.len() + extra_singles, "{label}: no new crossover laid");
+        let e = net.shunt_m(net.line_stops(l));
+        let ls = a.w.svc.lines[l as usize].clone();
+        for r in 0..2 {
+            let revs = net.path_reversals(&paths[r]);
+            assert_eq!(revs.len(), 1, "{label} run {r}: one reversal ({revs:?})");
+            let k = revs[0];
+            assert!(net.shunt_at(&stops[r], &paths[r], k), "{label} run {r}: reversal is a shunt");
+            let run = &ls.runs[r];
+            let at = run.shunts.first().map(|&x| x as usize).expect("run shunts");
+            assert!((run.seg_len(at - 1) - e).abs() < 1e-6 && (run.seg_len(at) - e).abs() < 1e-6, "{label} run {r}: both legs E={e}");
+            let (w0, w1, _) = run.window(net, at);
+            assert!((w1 - w0 - e).abs() < 1e-6, "{label} run {r}: way back drawn over E={e}: {w0}..{w1}");
+        }
+        let ci = CycleInput::line(net, l).expect("CycleInput");
+        let cr = ci.runs();
+        let priced = net.cycle_cost(&cr, &paths).expect("cycle_cost");
+        let cy = net.route_cycle(&cr, None).expect("route_cycle");
+        assert!((cy.cost_s - priced).abs() < 1e-6, "{label}: route_cycle {} != cycle_cost {priced}", cy.cost_s);
+        if one_way {
+            let clean = (0..net.edge_count() as u32)
+                .all(|edge| !net.edge_ok(edge) || net.edge_tracks[edge as usize] < 2 || net.piece_tracks(edge).all(|t| net.track(t).way != 3));
+            assert!(clean, "{label}: no_two_way_double");
+        }
+    };
+
+    // Layouts 1-4: double track 0..6000, stations PW(400), W(2100), E(3900), PE(5600), crossovers 100 m past W & E.
+    for (label, two_way, facing, branch) in [
+        ("one-way facing", false, true, false),
+        ("one-way trailing", false, false, false),
+        ("one-way facing + branch", false, true, true),
+        ("two-way facing", true, true, false),
+    ] {
+        let mut a = api_rich();
+        a.set_auto_crossovers(true);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(6000.0, 0.0)].concat(), &[], 2, false), 0, "{label}: {}", a.issue_text());
+        for (x, name) in [(400.0, "PW"), (2100.0, "W"), (3900.0, "E"), (5600.0, "PE")] {
+            let e = scenes::piece_near(&a, x, 0.0);
+            assert_eq!(a.add_station(3, e, x, 0.0, 120, name.into()), 0, "{label} {name}: {}", a.issue_text());
+        }
+        if facing {
+            draw_xo(&mut a, 1940.0, 2.0, 1830.0, -2.0);
+            draw_xo(&mut a, 4060.0, -2.0, 4170.0, 2.0);
+        } else {
+            draw_xo(&mut a, 1830.0, 2.0, 1940.0, -2.0);
+            draw_xo(&mut a, 4170.0, -2.0, 4060.0, 2.0);
+        }
+        let drawn = singles(&a);
+        assert_eq!(drawn.len(), 2, "{label}: two drawn crossovers");
+        if two_way {
+            let wt = scenes::piece_near(&a, 1000.0, 0.0);
+            let et = scenes::piece_near(&a, 5000.0, 0.0);
+            assert_eq!(a.set_tracks_way(&[wt, wt, et, et], &[0, 1, 0, 1], &[3, 3, 3, 3]), 0, "{label} two-way tails: {}", a.issue_text());
+        }
+        if branch {
+            let eb = scenes::piece_near(&a, 4700.0, 0.0);
+            assert_eq!(a.add_route(&ends([2.0, eb as f64, 4700.0, 0.0, 0.0], free(5200.0, 400.0)), &[], 1, false), 0, "{label} east branch: {}", a.issue_text());
+            let wb = scenes::piece_near(&a, 1300.0, 0.0);
+            assert_eq!(a.add_route(&ends([2.0, wb as f64, 1300.0, 0.0, 0.0], free(800.0, 400.0)), &[], 1, false), 0, "{label} west branch: {}", a.issue_text());
+        }
+        assert_eq!(a.construct_all(), 0, "{label}: {}", a.issue_text());
+        let (w, es) = (node_near(&a, 2100.0, 0.0), node_near(&a, 3900.0, 0.0));
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{label}: {}", a.issue_text());
+        check_shunts(&a, l, &drawn, if branch { 2 } else { 0 }, !two_way, label);
+    }
+
+    // Layout 5: one-way trailing with stop 0 turnless (on one-way single track), pinning a fresh shunt after a turnless stop 0.
+    {
+        let label = "one-way trailing + stop 0 turnless";
+        let mut a = api_rich();
+        a.set_auto_crossovers(true);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(5600.0, 0.0)].concat(), &[], 2, false), 0, "{label}: {}", a.issue_text());
+        for (x, name) in [(300.0, "PW"), (1800.0, "E"), (5200.0, "PE")] {
+            let e = scenes::piece_near(&a, x, 0.0);
+            assert_eq!(a.add_station(3, e, x, 0.0, 120, name.into()), 0, "{label} {name}: {}", a.issue_text());
+        }
+        draw_xo(&mut a, 1530.0, 2.0, 1640.0, -2.0);
+        draw_xo(&mut a, 3670.0, -2.0, 3560.0, 2.0);
+        let drawn = singles(&a);
+        assert_eq!(drawn.len(), 2, "{label}: two crossovers");
+        let mid = scenes::piece_near(&a, 2900.0, 0.0);
+        let pts = [2.0, mid as f64, 2400.0, -2.0, 0.0, 2.0, mid as f64, 3400.0, -2.0, 0.0];
+        assert_eq!(a.add_route(&pts, &[2650.0, -250.0, 0.0, 0.0, 3150.0, -250.0, 0.0, 0.0], 1, false), 0, "{label} siding: {}", a.issue_text());
+        let siding = singles(&a).into_iter().find(|s| !drawn.contains(s)).expect("siding single");
+        assert_eq!(a.set_edge_oneway(siding, 1), 0, "{label} oneway: {}", a.issue_text());
+        let (wx, wy, _) = geom::pos_at(a.w.net.edge_pieces(siding), a.w.net.edge_len[siding as usize] * 0.5);
+        assert_eq!(a.add_station_as(3, siding, wx, wy, 120, "W".into(), TEMPLATE_SINGLE, 0, wx, wy - 10.0), 0, "{label} W: {}", a.issue_text());
+        assert_eq!(a.construct_all(), 0, "{label}: {}", a.issue_text());
+        let (w, es) = (scenes::station_named(&a, "W"), scenes::station_named(&a, "E"));
+        assert!(a.w.net.turnless(w), "{label}: stop 0 W is turnless");
+        let before = singles(&a).len();
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{label}: {}", a.issue_text());
+        check_shunts(&a, l, &drawn, before - drawn.len(), true, label);
+    }
+}
+
+/// T-5348 (her 12-09): a plain joint (piece boundary with no switch, station, or track end) inside `shunt_m` past a
+/// crossover must not end the room a shunt needs; the shunt walks through it and reverses `shunt_m` past the switch.
+#[test]
+fn her_t5348_shunt_through_plain_joint() {
+    use super::net::{path_edge, CycleInput};
+    use super::wasm::test_util::draw_xo;
+
+    let singles = |a: &TrackApi| -> Vec<u32> {
+        let net = &a.w.net;
+        (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1).collect()
+    };
+
+    for (label, facing, branch) in [
+        ("one-way facing through plain joint", true, false),
+        ("one-way trailing through plain joint + branch", false, true),
+    ] {
+        let mut a = api_rich();
+        a.set_auto_crossovers(true);
+        // Three contiguous double-track pieces with plain joints at x=1750 and x=4250 (80 m past crossovers at 1830/4170,
+        // strictly inside shunt_m = 160 m).
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(1750.0, 0.0)].concat(), &[], 2, false), 0, "{label} p1: {}", a.issue_text());
+        let jw = node_near(&a, 1750.0, 0.0);
+        assert_eq!(a.add_route(&ends([1.0, jw as f64, 1750.0, 0.0, 0.0], free(4250.0, 0.0)), &[], 2, false), 0, "{label} p2: {}", a.issue_text());
+        let je = node_near(&a, 4250.0, 0.0);
+        assert_eq!(a.add_route(&ends([1.0, je as f64, 4250.0, 0.0, 0.0], free(6000.0, 0.0)), &[], 2, false), 0, "{label} p3: {}", a.issue_text());
+        for (x, name) in [(400.0, "PW"), (2100.0, "W"), (3900.0, "E"), (5600.0, "PE")] {
+            let e = scenes::piece_near(&a, x, 0.0);
+            assert_eq!(a.add_station(3, e, x, 0.0, 120, name.into()), 0, "{label} {name}: {}", a.issue_text());
+        }
+        if facing {
+            draw_xo(&mut a, 1940.0, 2.0, 1830.0, -2.0);
+            draw_xo(&mut a, 4060.0, -2.0, 4170.0, 2.0);
+        } else {
+            draw_xo(&mut a, 1830.0, 2.0, 1940.0, -2.0);
+            draw_xo(&mut a, 4170.0, -2.0, 4060.0, 2.0);
+        }
+        let drawn = singles(&a);
+        assert_eq!(drawn.len(), 2, "{label}: two drawn crossovers");
+        if branch {
+            let eb = scenes::piece_near(&a, 4800.0, 0.0);
+            assert_eq!(a.add_route(&ends([2.0, eb as f64, 4800.0, 0.0, 0.0], free(5200.0, 400.0)), &[], 1, false), 0, "{label} east branch: {}", a.issue_text());
+            let wb = scenes::piece_near(&a, 1200.0, 0.0);
+            assert_eq!(a.add_route(&ends([2.0, wb as f64, 1200.0, 0.0, 0.0], free(800.0, 400.0)), &[], 1, false), 0, "{label} west branch: {}", a.issue_text());
+        }
+        assert_eq!(a.construct_all(), 0, "{label}: {}", a.issue_text());
+        // Verify both plain joints survived and sit ~80 m past the crossovers (< shunt_m = 160 m).
+        assert!(a.w.net.plain_joint_other(jw, scenes::piece_near(&a, 1790.0, 0.0)).is_some(), "{label}: west plain joint live");
+        assert!(a.w.net.plain_joint_other(je, scenes::piece_near(&a, 4210.0, 0.0)).is_some(), "{label}: east plain joint live");
+        let before = singles(&a).len();
+        let (w, es) = (node_near(&a, 2100.0, 0.0), node_near(&a, 3900.0, 0.0));
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{label}: {}", a.issue_text());
+        let net = &a.w.net;
+        assert!(!a.line_broken(l), "{label}: line runs");
+        assert_eq!(net.line_breaks(l), vec![], "{label}: all invariants hold");
+        assert_eq!(singles(&a).len(), before, "{label}: no new crossover laid");
+        let back = net.line_back[l as usize].as_ref().expect("return run");
+        let paths = [net.line_path(l).to_vec(), back.path.clone()];
+        let used: Vec<u32> = paths.iter().flatten().map(|&p| path_edge(p)).collect();
+        for &s in &drawn {
+            assert!(used.contains(&s), "{label}: drawn crossover {s} used");
+        }
+        let e = net.shunt_m(net.line_stops(l));
+        let ls = a.w.svc.lines[l as usize].clone();
+        for r in 0..2 {
+            let revs = net.path_reversals(&paths[r]);
+            assert_eq!(revs.len(), 1, "{label} run {r}: one reversal");
+            let k = revs[0];
+            assert_eq!(net.shunt_span(&paths[r], k), Some(2), "{label} run {r}: shunt spans 2 pieces across plain joint");
+            let run = &ls.runs[r];
+            let at = run.shunts.first().map(|&x| x as usize).expect("run shunts");
+            let in_len = run.seg_len(at - 2) + run.seg_len(at - 1);
+            let out_len = run.seg_len(at) + run.seg_len(at + 1);
+            assert!((in_len - e).abs() < 1e-3 && (out_len - e).abs() < 1e-3, "{label} run {r}: total shunt legs = E ({e}), got {in_len}/{out_len}");
+            let rem = net.shunt_len_at(e, &paths[r], k).unwrap();
+            let (w0, w1, _) = run.window(net, at);
+            assert!((w1 - w0 - rem).abs() < 1e-6, "{label} run {r}: reversal leg drawn over rem={rem}: {w0}..{w1}");
+        }
+        let ci = CycleInput::line(net, l).expect("CycleInput");
+        let cr = ci.runs();
+        let priced = net.cycle_cost(&cr, &paths).expect("cycle_cost");
+        let cy = net.route_cycle(&cr, None).expect("route_cycle");
+        assert!((cy.cost_s - priced).abs() < 1e-6, "{label}: route_cycle {} != cycle_cost {priced}", cy.cost_s);
+    }
+}

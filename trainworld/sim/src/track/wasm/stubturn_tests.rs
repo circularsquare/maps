@@ -51,7 +51,9 @@ pub(crate) fn continuous(net: &Network, cy: &Cycle) -> bool {
         cy.laid.iter().any(|c| [p, q].iter().all(|&x| path_edge(x) == c.piece && path_part(x) == c.part) && (keys == [c.a_key, c.b_key] || keys == [c.b_key, c.a_key]))
     };
     let all: Vec<PathEntry> = cy.runs.iter().flatten().copied().collect();
-    !all.is_empty() && all.windows(2).chain([[*all.last().unwrap(), all[0]].as_slice()]).all(|w| net.steps_on(w[0], w[1]) || crosses(w[0], w[1]))
+    !all.is_empty()
+        && (1..all.len()).all(|k| net.steps_on_at(&all, k) || crosses(all[k - 1], all[k]))
+        && (net.steps_on(*all.last().unwrap(), all[0]) || crosses(*all.last().unwrap(), all[0]))
 }
 
 /// A stub turn's wrong-way leg.

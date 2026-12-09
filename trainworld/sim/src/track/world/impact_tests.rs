@@ -697,6 +697,8 @@ fn t5496_removal_report_parity() {
 }
 
 /// T-5583: a 4-track corridor with by-track 2-platform stations A, B, C and line L through them (exact: `exact`).
+/// Crossovers between the inner and outer eastbound tracks around B let L reach B's outer track when `move_off` moves
+/// B's platform there (without needing an out-of-order stub turn at C/A).
 fn plats4(exact: bool) -> (TrackApi, u32, [u32; 3]) {
     let mut a = api();
     a.set_auto_crossovers(false);
@@ -707,6 +709,8 @@ fn plats4(exact: bool) -> (TrackApi, u32, [u32; 3]) {
         assert_eq!(a.add_station_as(3, e, x, 0.0, 120, name.into(), 0, 2, x, 0.0), 0, "{name}: {}", a.issue_text());
         st[i] = st_near(&a, x, 0.0);
     }
+    crate::track::wasm::test_util::draw_xo(&mut a, 1200.0, -2.0, 1320.0, -6.0);
+    crate::track::wasm::test_util::draw_xo(&mut a, 2680.0, -6.0, 2800.0, -2.0);
     let l = make_line(&mut a, &st, "L");
     if exact {
         assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issue_text());

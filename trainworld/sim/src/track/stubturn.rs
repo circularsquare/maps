@@ -28,7 +28,13 @@ use super::net::{entry, path_dir, path_edge, path_key, path_part, with_part, Net
 pub struct StubTurns {
     /// Each move a stub turn makes that no node table holds (into W, along it, the turn at R, out of it), sorted.
     moves: Vec<(PathEntry, PathEntry)>,
-    /// Each wrong-way entry W runs on and its track, sorted.
+    /// Facing first-leg wrong-way entries `(inn, p0)` from a crossover/Y single onto a one-way 2+ track piece, read
+    /// only by `shunts_from` (entering a shunt) and `wrong_cost`.
+    shunt_in: Vec<(PathEntry, PathEntry)>,
+    /// Trailing first-leg wrong-way exits `(flip(p0), out)` from a one-way 2+ track piece onto a crossover/Y single,
+    /// read only by `shunt_ok`, `cycle::next` (stepping out of a shunt's way back), `steps_on_at`, and `wrong_cost`.
+    shunt_out: Vec<(PathEntry, PathEntry)>,
+    /// Each wrong-way entry W runs on (or a shunt reverses on) and its track, sorted.
     legs: Vec<(PathEntry, TrackId)>,
     /// Each stub turn's move between W and its crossover (out of W, or into it for the far flavour) and its W, sorted.
     /// Keyed there, not at R: walks from two crossovers can share R's turn and differ in length.
@@ -77,6 +83,10 @@ impl Network {
         }
         st.moves.sort_unstable();
         st.moves.dedup();
+        st.shunt_in.sort_unstable();
+        st.shunt_in.dedup();
+        st.shunt_out.sort_unstable();
+        st.shunt_out.dedup();
         st.legs.sort_unstable();
         st.legs.dedup_by_key(|x| x.0);
         st.wrong.sort_unstable_by(|a, b| a.0.cmp(&b.0));
@@ -85,12 +95,57 @@ impl Network {
 
     /// The stub turns through single `s`'s end `w` (X), onto track end `c`'s track `slot` linked to it there.
     fn stub_at(&self, s: u32, w: u32, c: u32, slot: usize, st: &mut StubTurns) {
-        let Some(walk) = self.stub_walk(c >> 1, c & 1, self.edge_recs[(c >> 1) as usize].recs()[slot].key) else { return };
-        let Some(tracks) = walk.iter().map(|&p| self.key_track(p)).collect::<Option<Vec<_>>>() else { return };
+        let (e, end) = (c >> 1, c & 1);
+        if !self.edge_ok(e) || self.edge_tracks[e as usize] < 2 {
+            return;
+        }
+        let rec_key = self.edge_recs[e as usize].recs()[slot].key;
+        let p0 = with_part(entry(e, rec_key, end), self.enter_part(e, end));
+        if self.key_track(p0).is_none() {
+            return;
+        }
         let runs = |p: PathEntry| self.track_of(p).is_some();
         let key = self.edge_recs[s as usize].recs()[0].key;
         let part = self.enter_part(s, w);
         let (out, inn) = (with_part(entry(s, key, w), part), with_part(entry(s, key, 1 - w), part));
+        // T-5348: first-leg wrong-way move for a shunt past this switch, even when `stub_walk` stops at a branch or
+        // another crossover. Facing (`shunt_in`) and trailing (`shunt_out`) stay apart so a shunt's way back never
+        // exits onto a facing wrong-way leg (e.g. at a Y junction). Plain-joint continuations also register their
+        // wrong-way legs in `legs` so a shunt crossing a plain joint resolves `entry_track` on every piece.
+        let mut push_plain_legs = |start: PathEntry, flip_leg: bool| {
+            let mut cur = start;
+            let mut seen = vec![];
+            loop {
+                let ce = path_edge(cur);
+                if !self.edge_ok(ce) || self.edge_tracks[ce as usize] < 2 || seen.contains(&ce) {
+                    break;
+                }
+                let Some(t) = self.key_track(cur) else { break };
+                let leg = if flip_leg { flip(cur) } else { cur };
+                if runs(leg) {
+                    break;
+                }
+                st.legs.push((leg, t));
+                seen.push(ce);
+                if self.at_cut(cur) {
+                    break;
+                }
+                let n = self.path_nodes(cur).1;
+                let Some((o, which)) = self.plain_joint_other(n, ce) else { break };
+                let Some(slot_c) = self.edge_recs[ce as usize].slot_of(path_key(cur)) else { break };
+                let Some(s2) = self.joint_slot(ce, 1 - path_dir(cur) as usize, o, which as usize, slot_c as usize) else { break };
+                cur = with_part(entry(o, self.edge_recs[o as usize].recs()[s2].key, which), self.enter_part(o, which));
+            }
+        };
+        if runs(p0) && !runs(flip(p0)) && runs(out) {
+            st.shunt_out.push((flip(p0), out));
+            push_plain_legs(p0, true);
+        } else if runs(flip(p0)) && !runs(p0) && runs(inn) {
+            st.shunt_in.push((inn, p0));
+            push_plain_legs(p0, false);
+        }
+        let Some(walk) = self.stub_walk(e, end, rec_key) else { return };
+        let Some(tracks) = walk.iter().map(|&p| self.key_track(p)).collect::<Option<Vec<_>>>() else { return };
         let last = *walk.last().expect("a walk holds its first leg");
         // (W may be two-way in part: only its one-way pieces are wrong-way legs)
         let legs: Vec<(PathEntry, TrackId)> = walk.iter().copied().zip(tracks).filter(|x| !runs(x.0) || !runs(flip(x.0))).collect();
@@ -183,6 +238,45 @@ impl Network {
     /// Whether a stub turn runs from entry `p` into `q` (into W, along it, turning at R, or out of it).
     pub fn stub_move_ok(&self, p: PathEntry, q: PathEntry) -> bool {
         self.stubs.moves.binary_search(&(p, q)).is_ok()
+    }
+
+    /// Whether `(p, q)` is a facing first-leg wrong-way entry into a shunt.
+    pub fn stub_shunt_in_ok(&self, p: PathEntry, q: PathEntry) -> bool {
+        self.stubs.shunt_in.binary_search(&(p, q)).is_ok()
+    }
+
+    /// Facing first-leg wrong-way entries reachable from `p` for entering a shunt (`shunts_from`).
+    pub fn stub_shunt_in(&self, p: PathEntry) -> impl Iterator<Item = PathEntry> + '_ {
+        let m = &self.stubs.shunt_in;
+        m[m.partition_point(|x| x.0 < p)..].iter().take_while(move |x| x.0 == p).map(|x| x.1)
+    }
+
+    /// Whether `(p, q)` is a trailing first-leg wrong-way exit out of a shunt's way back.
+    pub fn stub_shunt_out_ok(&self, p: PathEntry, q: PathEntry) -> bool {
+        self.stubs.shunt_out.binary_search(&(p, q)).is_ok()
+    }
+
+    /// Trailing first-leg wrong-way exits reachable from `p` (a shunt's wrong-way way back).
+    pub fn stub_shunt_out(&self, p: PathEntry) -> impl Iterator<Item = PathEntry> + '_ {
+        let m = &self.stubs.shunt_out;
+        m[m.partition_point(|x| x.0 < p)..].iter().take_while(move |x| x.0 == p).map(|x| x.1)
+    }
+
+    /// Total `wrong_s` over a run's moves, skipping the first-leg moves into and out of each shunt (`shunt::Network::shunts`).
+    pub fn wrong_cost(&self, e: f64, stops: &[u32], path: &[PathEntry]) -> f64 {
+        let sh: Vec<(usize, usize)> = self
+            .shunts(e, stops, path)
+            .into_iter()
+            .map(|k| (k, self.shunt_span(path, k).unwrap_or(1)))
+            .collect();
+        (0..path.len().saturating_sub(1))
+            .filter(|&i| {
+                let (p, q) = (path[i], path[i + 1]);
+                !sh.iter().any(|&(k, m)| (i + m + 1 == k && self.stub_shunt_in_ok(p, q)) || (i == k + m - 1 && self.stub_shunt_out_ok(p, q)))
+            })
+            .filter_map(|i| self.stub_w(path[i], path[i + 1]))
+            .map(|w| wrong_s(w.len))
+            .sum()
     }
 
     /// The entries a stub turn runs on into from entry `p`.
