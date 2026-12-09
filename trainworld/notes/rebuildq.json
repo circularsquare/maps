@@ -704,6 +704,40 @@
       "note": "replaces t4405-tyo (her 12-07 Izu/Bonins ask); tyo ships with its own gravity alone (no cross-pack commutes) until jp-all's join; check gravity.decay_pow 1.0, decay_km 10, no decay_flat_km in data/packs/tyo.json; notes/T-5548.md K"
     },
     {
+      "id": "jp-prep",
+      "asked": {
+        "on": "2026-12-09",
+        "words": "yes you may run teh rest of japan without waiting for me."
+      },
+      "task": "T-5548",
+      "what": "Japan's OSM station caches built for the seven regions outside Kanto, so jp-b1..b5's station steps find them",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/osm_features.py",
+        "asia/japan/hokkaido",
+        "asia/japan/tohoku",
+        "asia/japan/chubu",
+        "asia/japan/kansai",
+        "asia/japan/chugoku",
+        "asia/japan/shikoku",
+        "asia/japan/kyushu"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "osm"
+      ],
+      "when": "any",
+      "need_gb": 6,
+      "after": [
+        "jp-test"
+      ],
+      "est_min": 40,
+      "note": "jp-b1 failed 12-09 15:37: no station cache for asia/japan/hokkaido; only Kanto had one (diagnosis artifacts/trainworld/review/jp-b1-diagnosis-2026-12-09.md); skips any extract whose caches exist"
+    },
+    {
       "id": "jp-b1",
       "asked": {
         "on": "2026-12-09",
@@ -722,7 +756,7 @@
       "when": "any",
       "need_gb": 4,
       "after": [
-        "jp-test"
+        "jp-prep"
       ],
       "cmd": [
         "{py}",

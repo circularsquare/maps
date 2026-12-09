@@ -1,1 +1,2 @@
 standby: world data B  local_a454c191-4b06-4b10-9bd7-93079df745d6  2026-12-09
+standby: world data A  local_165ab8c4-25b1-4ff5-bc44-481ebea505a7  2026-12-09
