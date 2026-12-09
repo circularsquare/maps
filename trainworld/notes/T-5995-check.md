@@ -1,0 +1,14 @@
+VERDICT: simplest
+edit time ok
+derived state: none
+visible: as asked
+gaps: `ruff check` on `gemini_agent.py` is refused for a Gemini worker by `worker_allowlist.py:235` (`agy_deny()` matches `REFUSED_SCRIPTS` with no `-m ruff check` exemption; Claude's `_RUN_REFUSED` at line 315 exempts it), and folding `run()`'s held-report loop into `work()` without resetting `nudges` changes T-5755's nudge budget after a held report. Readers and callers are otherwise complete and nothing else breaks.
+
+Findings for the planner:
+
+- **T-5755 held-report loop fold risk**: Folding `gemini_agent.py:634-641`'s `while True` loop into `agy_session.work(..., after=None)` is safe for T-5755 *if* `work()` resets `nudges = 0` when `reported` is True and `after(True)` returns a prompt. Today, each held report calls `agy_session.work(...)` fresh with `nudges = 0`. Without resetting `nudges`, a worker that already hit `nudges == max_nudges` (or 11) before its first `END OF REPORT` gets zero (or one `WRAP_UP`) `CARRY_ON` nudges while fixing `sim/`, and will exit "Stopped without a report" on the first non-marker turn after `held_prompt`. Also ensure `work()` checks `after(reported)` *before* `if reported: break` and *before* `if nudges >= max_nudges: break`.
+- **Done command (`ruff check`)**: [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L184) requires `venv\Scripts\python.exe -m ruff check ...` (bare `ruff check` is not allowed for Gemini), and [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L235) (`agy_deny()`) refuses any python command whose arguments name `gemini_agent.py` (`REFUSED_SCRIPTS`), so `venv\Scripts\python.exe -m ruff check trainworld/tools/agy_session.py trainworld/tools/gemini_agent.py` is refused for a Gemini worker (allowed for Claude). Use `venv\Scripts\python.exe -m ruff check trainworld/tools` (or run on a Claude builder). The `unittest` command (`test_gemini_agent.py`, `test_claude_agent.py`, `test_orch_status.py`, `test_builder.py`) and `node trainworld/checks/gates.mjs --change tooling` are allowed for both workers.
+- **Minor implementation details**:
+  - In `turn_end(True)`, call `report_held(tree, say)` *before* `unread(run_dir, state)` so any message sent during the up-to-300 s `agent_cargo.py checked` call rides along in the same turn, and keep `say("report held: ...")` for `runner.txt`.
+  - In `say_cmd`, guard `alive(r["pid"])` with `bool(r.get("pid"))` as [gemini_agent.py](file:///C:/Users/anita/projects/maps/trainworld/tools/gemini_agent.py#L742) (`run_rows`) does, avoiding `TypeError` on a state file without `pid`.
+  - Bumping `messages_delivered` before `session.turn(msg, deadline)` means an immediate `OSError` on `stdin.write` (`sess.ended == "exited"`) marks an undelivered message as delivered; bumping after `stdin.write` (or leaving as-is since it's a tiny race) is worth deciding.
