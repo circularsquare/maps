@@ -713,6 +713,21 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: One-way stations go where the quickest trip puts them, with no metre-based ordering left
 - T-5877 [P2] {L:track-rework} {after:T-5685} Waypoint slots and part-built returns on the one router
   - Context: Follow-up from T-5681's design (artifacts/trainworld/review/t5681-design-2026-12-08.md, "Kept after the chain"): via_slot (wasm/vias.rs) priced by price_runs; part_back's fallback (paths.rs) goes. After it and T-5486, find_hop, route_hops_t, route_exact_hops, route_hops_relaxed, order_cost and perdir.rs' route_legs family go. About 75 minutes.
+  - Plan: notes/T-5685-plan.md (landing L2)
+- T-5971 [P1] {L:track-rework} Platform clicks priced on the one router's shortlist
+  - Context: Split from T-5685 (plan line 81 L1b; notes/T-5685-design-2.md item 6; review artifacts/trainworld/claude-reviews/t5685-review-2026-12-09.md fix 7): plan_click and pick_best_runs move onto choose_runs; terminus candidates 2 and 3 are tried only when candidate 1 does not price; the platforms.rs:1031 duplicate copy goes. About 50-70 min.
+  - Goal: Platform and marker clicks pick their slot by the same shortlist and duplicate check as a stop click, so every click commits what it was priced as.
+  - Other: notes/T-5685-design-2.md
+  - Plan: notes/T-5685-plan.md (landing L1b)
+- T-5986 [P2] {L:track-rework} First turn past a run's end counted as partway
+  - Context: Found 12-09 while explaining T-5685's ring (artifacts/trainworld/review/t5685-ring-reversal-2026-12-09.md): net/validate.rs:625-640 forgives a run's first turn only before the run passes any stop, so turning at an old turnback at a stop counts as partway. DECISIONS 12-09 (T-5348) says the first reversal past a run end is free.
+  - Goal: Reversal counts match the DECISIONS rule, so no check or price treats a line's end turn-back as a partway reversal.
+- T-5988 [P2] {L:track-rework} A shared end's pin stored once, on the arriving copy
+  - Context: Review fix 7 of T-5685 (12-09): when a shared end becomes a through stop, T-5685's free_passed_ends (E21) turns the departing copy back to Auto while the arriving copy keeps its pin, a repair after each edit. Storing the pin once removes that step.
+  - Goal: A shared end's pin lives in one place, so no edit has to repair the second copy (E21's free_passed_ends goes).
+- T-5996 [P2] {L:track-rework} Docs say station on one-way track, not one-way station
+  - Context: Her 12-09 ('yeah sure'): the docs' 'one-way station' (every track runs one way) read to her as a stop where trains stop going one way, which the docs call a one-way stop. Rename the track case to 'station on one-way track' in docs, wiki, SPEC, DECISIONS and code comments. No behaviour or player text change.
+  - Goal: No doc, wiki or code comment says 'one-way station'; the track case reads 'station on one-way track'.
   - Goal: Waypoint slots and part-built returns priced by the one router, so the last hop search can go
 - T-5878 [P1] {L:track-rework} Pair rows keep the double-track look
   - Context: Second half of landing L1b of notes/T-5833-plan.md, split off T-5852 by its plan (notes/T-5852-plan.md, 'L1b-2'): where a line uses double track both ways it is sent as one row on the middle of the two rails, proven to cover both rails. If the proof fails at some zoom, the question goes to her. About 70-80 minutes.
@@ -801,9 +816,35 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5909 [P2] {L:checks} Figures that must agree are checked on real saves
   - Context: Her 12-09 after T-5901 (panel riders 628k vs demand 238k went unnoticed): list figure pairs that must agree or differ by a known amount (line riders vs demand plus own turned-away, boardings vs alightings, line sums vs city totals, fares vs income); check them on the real saves weekly (tools/recurring.py) and at every publish. Design first.
   - Goal: A figure that drifts from its source fails a standing check, with the pair and the gap named
-- T-5952 [P2] {L:checks} Checks read pack fields from their owner (taking, 2026-12-09, agent t5952)
-  - Context: Follow-up to the T-5895 trial, your 12-09 yes: the ~15 checks and demandTrace.ts read the pack fields (fetching, opened, aux sets, ready, job) from their owner, freeing about 150 uses. Opus builds, Neon reviews.
-  - Goal: No check or trace reads pack fields from the shared hub; nothing a player sees changes
+- T-5977 [P2] {L:checks} Held-count check reads rows from the period slot
+  - Context: Found while landing T-5815 (artifacts/trainworld/review/t5815-t2935-diagnosis-2026-12-09.md): checks/t2935-held-count.mjs:27 buckets trips by profile_index % 3, wrong since T-3542 gave the index SLOTS and PROFILE_VARS (11-18). Busy lines print nothing and small lines compare against bogus counts.
+  - Goal: The check takes the row from the app's own profile decode (slot, then PERIOD_ROW), so it compares held trains on every line again.
+- T-5979 [P1] {L:checks} A stuck worker run ends instead of looping
+  - Context: 12-09: a worker relaunched in a half-made worktree had its report held 658 times over 86 minutes (the report gate loops with no cap). Neon's fix (artifacts/trainworld/review/three-proposals-neon-2026-12-09.md): end the run on the second hold with the report and reason; prepare_run refuses a tree without agent-tree.mjs's setup-complete marker.
+  - Goal: A run never holds a report more than twice, and no run starts in a half-made worktree; tests show both.
+- T-5997 [P1] {L:checks} Watch says start for an add that outranks Up next (taking, 2026-12-09, agent t5997)
+  - Context: Her 12-09 'yess rank the add suggestions': the idle line's 'add T-5853, T-5875, ...' hint was unranked and easy to skip, so T-5875 (6 tasks waiting on it) never reached Up next and T-5486 started first.
+  - Goal: The idle line ranks its add suggestions by tasks waiting, and says 'start <id> (N wait on it)' when one outranks the Up next head.
+- T-5990 [P3] {L:demand-simplification} One purpose table for every demand layer
+  - Context: Facts about each trip purpose sit in about 21 places across sim, app and pipeline, including three hand-kept lists of which purposes cross a zone line, and errands is called shopping in the app. Fable and Carbon reviews 12-09.
+  - Goal: One 9-row purpose table that sim, app and pipeline read; no figure change.
+  - Other: notes/demand-simplification.md
+- T-5991 [P3] {L:demand-simplification} {after:T-5990} One in-zone mode choice, the trip explorer included
+  - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
+  - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
+  - Other: notes/demand-simplification.md
+- T-5992 [P3] {L:demand-simplification} {after:T-5990} One choice for commutes and outings across a zone line
+  - Context: Cross-line commutes and outings each have their own copy in the market; the outings copy inverts an already-reduced walk share, so short cross-line walks give rail too much.
+  - Goal: One cross-line pair choice; short cross-line walks get the same walk share as commutes.
+  - Other: notes/demand-simplification.md
+- T-5993 [P3] {L:demand-simplification} {after:T-5990} One tally layout for demand totals and counters
+  - Context: Market totals are position-coded lists, the trip counter has its own tallies, and weekend no-way and per-place outing counts are scaled by blended ratios instead of each purpose's.
+  - Goal: One flat purpose-by-mode layout for summaries, market tallies and trip_bands; weekend figures scaled per purpose.
+  - Other: notes/demand-simplification.md
+- T-5994 [P3] {L:demand-simplification} {after:T-5990} Outings across a zone line drawn by the local code
+  - Context: cross.rs redoes the outing draw at zone centres, so fix A did not reach it, and it counts theme-park staff as social destinations twice.
+  - Goal: One shared draw; the staff double count gone. Ships with a market rebuild.
+  - Other: notes/demand-simplification.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
@@ -1139,6 +1180,9 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Goal: A reload shows the fresh solve's estimates.
   - Other: notes/someday.md
 
+- T-5987 [P4] {L:map-look} Buses on a rail line's street drawn beside it
+  - Context: After T-5647 (12-09) a bus on the same street as a rail line is drawn along it in the schematic, mostly hidden under it. Her 12-09: 'we can file buses drawing beside rail line as p4, i do want it but its not high prio'.
+  - Goal: In the schematic, a bus that shares a street with a rail line is drawn beside the rail line, visible.
 ### Interface
 - T-750 [P4] {L:real-networks} Add a real network to a running sandbox
   - Context: You want it, not urgent.
