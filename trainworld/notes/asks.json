@@ -1,12 +1,5 @@
 [
   {
-    "id": "a-2026-12-08-11",
-    "title": "Track chip: own station group only",
-    "text": "T-5675: the stop list's track chip, one-way clicks and taps offer only stations of the stop's own station group, no longer any station within 300 m (matches the rule T-5674 landed). Building now; landing waits for your yes.",
-    "since": "2026-12-08",
-    "by": "maps-96"
-  },
-  {
     "id": "a-2026-12-08-12",
     "title": "Branch ghost lag: where and how",
     "text": "T-5828 (the branch preview lagging about once a second for 2 s): a worker could not reproduce it on current master (NYC, single track off four double pieces: answers 26-54 ms, first ones under 160 ms). 8800 is still an old build, from before several track fixes. When 8800 is rebuilt: does it still happen? If yes: where was it, and did you click on the track itself or just beside it (a branch started on open ground beside the track gets no page-drawn preview by design)? A diagnostics download right after would settle it.",
