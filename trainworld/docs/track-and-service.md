@@ -1549,10 +1549,11 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   stop's complex whose platform its trains pass on their own track running roughly its way (within 60 degrees), that
   is no stop of the line and no other stop's stand-in (`serving_station`). So a click on either leg of a split takes
   the other leg's station in the complex for the other way; where no station of the complex serves that way, that run
-  passes the station. A run stops at its own station wherever that station serves its way. Otherwise it keeps its
-  stand-in while that station is still in the complex, still serves the way and is no other stop's stand-in, else it
-  takes the nearest one that is. A re-split takes effect only where the line then routes on existing track and its new
-  route splits it the same way; otherwise the line keeps its runs and route. Lines re-split on an edit touching their
+  passes the station. A run stops at its own station wherever that station serves its way, where that adds no partway
+  reversal. Otherwise it keeps its stand-in while that station is still in the complex, still serves the way and is no
+  other stop's stand-in, else it takes the nearest one that is. A re-split takes effect only where the line then routes
+  on existing track, its new route splits it the same way, and it reverses partway no more often than before;
+  otherwise the line keeps its runs and route. Lines re-split on an edit touching their
   stops or stand-ins, and on reload. A click asking a stop to serve both ways where nothing in its complex serves the
   other way is refused. A stand-in that becomes a stop of the line is dropped (two stations listed are two stops,
   T-3605), and one whose station goes or no longer serves that way is re-split in the same edit, the run passing where
