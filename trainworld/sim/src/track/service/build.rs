@@ -4,7 +4,7 @@ use super::{LineSvc, Run, Service, ServiceDirty, Span};
 use crate::track::capacity;
 use crate::track::derived::DEntry;
 use crate::track::geom;
-use crate::track::net::{LoopKind, Network, PathEntry};
+use crate::track::net::{LoopKind, Network, PathEntry, Stretch};
 use crate::track::compile::TrackId;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::params::*;
@@ -327,38 +327,37 @@ fn build_line(net: &Network, l: u32, cx: &ComplexesOnce) -> LineSvc {
     }
     // T-3474: a line not wholly constructed runs the stretch of its plan that is, and previews the
     // whole plan while none is; should that stretch not build, it previews as before
-    let stretch = net.line_stretch_with_back(l, cx);
-    let running = stretch.is_some();
-    let all_stops = net.line_stops(l);
-    if let Some((s, back)) = stretch.filter(|(s, _)| net.stretch_is_part(l, s)) {
-        let ls = build_on(net, l, s.stop0 as usize..s.stop1 as usize, s.path(net.line_path(l)), true, back);
+    if let Some((part, back)) = net.line_stretch_with_back(l, cx) {
+        let ls = build_on(net, l, part, true, back);
         if ls.ok {
-            return LineSvc { part: Some(s), ..ls };
+            return ls;
         }
-        return build_on(net, l, 0..all_stops.len(), net.line_path(l), false, None);
     }
-    build_on(net, l, 0..all_stops.len(), net.line_path(l), running, None)
+    build_on(net, l, None, false, net.back_run(l))
 }
 
-/// A rail line's service over `stop_range` of its stops and `path` (its plan, or the part of it it runs).
-fn build_on(net: &Network, l: u32, stop_range: std::ops::Range<usize>, path: &[PathEntry], running: bool, part_back: Option<(Vec<u32>, Vec<PathEntry>)>) -> LineSvc {
+/// A rail line's service over `part` of its plan (or its whole plan when `part` is `None`),
+/// using the return `back` as given by the caller.
+fn build_on(net: &Network, l: u32, part: Option<Stretch>, running: bool, back: Option<(Vec<u32>, Vec<PathEntry>)>) -> LineSvc {
     let all_stops = net.line_stops(l);
-    let stops = &all_stops[stop_range.clone()];
-    let mut ls = LineSvc::default();
+    let all_path = net.line_path(l);
+    let (stop0, stops, path) = match part {
+        Some(s) => (s.stop0 as usize, &all_stops[s.stop0 as usize..s.stop1 as usize], s.path(all_path)),
+        None => (0, all_stops, all_path),
+    };
+    let mut ls = LineSvc { part, ..Default::default() };
     ls.stops = stops.to_vec();
     if ls.stops.len() < 2 { return ls; }
     let all_fwd = crate::track::runs::run_nodes(net.line_runs(l), all_stops, 0);
-    let fwd_stops = &all_fwd[stop_range];
+    let fwd_stops = &all_fwd[stop0..stop0 + stops.len()];
     if !net.line_only(l).is_empty() {
         ls.only = stops.iter().map(|&s| net.stop_only(l, s)).collect();
     }
     ls.kind = crate::track::net::stops_loop_kind(stops, net.line_balloon(l));
     ls.one_way = net.runs_once(l, stops, path);
-    let whole = stops == all_stops && path == net.line_path(l);
-    let back = if whole { net.back_run(l) } else { part_back };
     ls.asymmetric = !ls.one_way
         && net.exact_asymmetric(l)
-        && (whole
+        && (part.is_none()
             || back.as_ref().is_some_and(|(bs, _)| {
                 let picks = crate::track::runs::picks_of(net.line_runs(l));
                 bs.len() != stops.len()

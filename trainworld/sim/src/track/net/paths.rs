@@ -364,12 +364,16 @@ impl Network {
     /// stops are joined so (the whole plan is previewed), and for buses and ferries. A built arc of
     /// a loop is an open line, run both ways.
     pub fn line_stretch(&self, l: u32) -> Option<Stretch> {
-        self.line_stretch_with_back(l, &ComplexesOnce::new()).map(|(s, _)| s)
+        self.line_stretch_with_back(l, &ComplexesOnce::new()).map(|(s, _)| {
+            s.unwrap_or(Stretch { stop0: 0, stop1: self.line_stops(l).len() as u32, path0: 0, path1: self.line_path(l).len() as u32 })
+        })
     }
 
-    /// `line_stretch` together with the return run accepted for a partly built two-way stretch, so
-    /// `service::build` does not scan complexes a second time; `cx` the complexes its caller holds.
-    pub(crate) fn line_stretch_with_back(&self, l: u32, cx: &ComplexesOnce) -> Option<(Stretch, Option<(Vec<u32>, Vec<PathEntry>)>)> {
+    /// The single owner of what a running rail line runs: `(part, back)`, where `part` is `None` for a
+    /// constructed line (it runs all of its plan) and `Some(stretch)` otherwise, and `back` is the
+    /// return run 1 takes (the stored return when constructed, `part_back`'s pick for a part, `None`
+    /// when it runs once). `cx` is the complexes its caller holds.
+    pub(crate) fn line_stretch_with_back(&self, l: u32, cx: &ComplexesOnce) -> Option<(Option<Stretch>, Option<(Vec<u32>, Vec<PathEntry>)>)> {
         let i = l as usize;
         if !self.line_ok(l) || self.line_bus[i].is_some() || self.line_ferry[i].is_some() {
             return None;
@@ -379,7 +383,7 @@ impl Network {
             return None;
         }
         if self.line_constructed(l) {
-            return Some((Stretch { stop0: 0, stop1: stops.len() as u32, path0: 0, path1: path.len() as u32 }, None));
+            return Some((None, self.back_run(l)));
         }
         let built_stop = |s: u32| self.node_ok(s) && self.station_built(s) && self.stop_platforms_built(l, s);
         let built_entry = |p: PathEntry| self.entry_built(p);
@@ -431,7 +435,7 @@ impl Network {
                 break;
             }
         }
-        best.map(|(s, back, _, _)| (s, back))
+        best.map(|(s, back, _, _)| (Some(s), back))
     }
 
     /// Stop places `(pos, end_of)` along `path` as path indices for line `l` run `r` (`0` forward, `1` return),
@@ -489,11 +493,6 @@ impl Network {
             }
         }
         None
-    }
-
-    /// T-3474: a line runs part of its plan only: its stretch is not the whole of it.
-    pub fn stretch_is_part(&self, l: u32, s: &Stretch) -> bool {
-        s.stop0 != 0 || s.stop1 as usize != self.line_stops(l).len() || s.path0 != 0 || s.path1 as usize != self.line_path(l).len()
     }
 
     /// The edges only a rail line's return run takes, round one-way track such as a flyover's other

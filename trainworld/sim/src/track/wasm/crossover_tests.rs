@@ -575,6 +575,10 @@ fn t5176_one_platform_terminus_orients_crossover_onto_served_platform() {
             assert!(used_edges.contains(&xo), "{label}: crossover {xo} must be traversed by fwd or back");
         }
 
+        // Finalize builds both blueprint crossovers on built host track so the line runs over them.
+        let res = a.finalize_line_crossovers(l);
+        assert_eq!(res[0], 2.0, "{label}: finalize should build both crossovers: {res:?}");
+
         // Verify each 1-platform terminus stub: only its served platform slot is two-way (`way == 3`),
         // `drawn_by_track` is true, and every PathEntry & line_run_rows entry on the stub uses only that served track.
         let rr = a.line_run_rows(l);
@@ -621,10 +625,7 @@ fn t5176_one_platform_terminus_orients_crossover_onto_served_platform() {
             }
         }
 
-        // Finalize builds both crossovers on built host track; deleting both succeeds and breaks the line (T-5830),
-        // and undo restores both crossovers and the running line.
-        let res = a.finalize_line_crossovers(l);
-        assert_eq!(res[0], 2.0, "{label}: finalize should build both crossovers: {res:?}");
+        // Deleting both built crossovers succeeds and breaks the line (T-5830), and undo restores them.
         assert_eq!(a.delete_pieces(&xs, &[]), 0, "{label}: deleting turnback crossovers succeeds: {}", a.issues());
         assert!(a.line_broken(l), "{label}: line breaks without its turnback crossovers");
         assert_eq!(a.undo(), 0, "{label}: undo restores crossovers");

@@ -257,7 +257,11 @@ impl TrackApi {
         let mut edges: Vec<u32> = net.line_path(line).iter().map(|&p| crate::track::net::path_edge(p)).collect();
         edges.extend(net.back_only_edges(line));
         edges.extend(self.line_crossovers(line));
-        Some((edges, net.line_stops(line).to_vec(), vec![]))
+        let mut stops = net.line_stops(line).to_vec();
+        if let Some((back_stops, _)) = net.back_run(line) {
+            stops.extend(back_stops);
+        }
+        Some((edges, stops, vec![]))
     }
 
     pub(super) fn construct_ops(&self, edges: &[u32], stations: &[u32], buses: &[u32]) -> Vec<Op> {

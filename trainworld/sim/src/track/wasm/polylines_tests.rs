@@ -787,6 +787,69 @@ fn t5833_one_way_double_auto_blueprint_crossover_spines_join_before_and_after_co
     check_i5(&a, "t5833-after-construct");
 }
 
+/// T-5870: a line whose stops and outward path are all built while its stored return still crosses
+/// blueprint track keeps `part_back`'s built return and stays partly built until the rest is constructed.
+#[test]
+fn t5870_whole_outward_built_blueprint_return_keeps_part_back() {
+    let mut a = TrackApi::new(-73.985, 40.758, false);
+    a.set_cash(1e10);
+    a.set_auto_crossovers(true);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(6000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    for (i, x) in [800.0, 3000.0, 5200.0].into_iter().enumerate() {
+        let e = edge_over(&a, x);
+        assert_eq!(a.add_station(3, e, x, 0.0, 200, format!("S{i}")), 0, "station {i}: {}", a.issues());
+    }
+    assert_eq!(a.construct_all(), 0, "construct base track and stations: {}", a.issues());
+    let st: Vec<u32> = [800.0, 3000.0, 5200.0].into_iter().map(|x| station_at(&a, x)).collect();
+    let l = line(&mut a, &st);
+
+    // Construct only the blueprint single-track pieces on the outward path, leaving return-only blueprint crossovers.
+    let mut outward_bp: Vec<u32> = a
+        .w
+        .net
+        .line_path(l)
+        .iter()
+        .map(|&p| path_edge(p))
+        .filter(|&e| a.w.net.edge_tracks[e as usize] == 1 && !a.w.net.edge_built[e as usize])
+        .collect();
+    outward_bp.sort_unstable();
+    outward_bp.dedup();
+    assert!(!outward_bp.is_empty(), "premise: outward path has at least one blueprint single-track crossover");
+    assert_eq!(a.construct(&outward_bp, &[]), 0, "construct outward blueprint pieces: {}", a.issues());
+
+    let whole = crate::track::net::Stretch {
+        stop0: 0,
+        stop1: a.w.net.line_stops(l).len() as u32,
+        path0: 0,
+        path1: a.w.net.line_path(l).len() as u32,
+    };
+    assert!(!a.w.net.line_constructed(l), "premise: line is not wholly constructed while return crosses blueprint");
+    assert_eq!(a.w.net.line_stretch(l), Some(whole), "premise: built stretch covers the whole outward plan");
+    let (_, back_path) = a.w.net.back_run(l).expect("premise: line has a stored return");
+    assert!(back_path.iter().any(|&p| !a.w.net.entry_built(p)), "premise: stored return still has an unbuilt entry");
+
+    let ls = &a.w.svc.lines[l as usize];
+    assert!(ls.ok && ls.running && ls.part == Some(whole), "line runs as partly built with whole outward stretch: ok={} running={} part={:?}", ls.ok, ls.running, ls.part);
+    assert!(
+        ls.runs[1].segs.iter().all(|&x| a.w.net.entry_built(a.w.net.d_path_entry(x))),
+        "every run-1 entry must be built"
+    );
+    let lv = a.line_polylines();
+    let (rows, _) = unpack(&lv, LINE_STRIDE);
+    assert!(
+        rows.iter().filter(|r| r[0] == l as f64 && r[8] as u32 & LINE_FADED == 0).all(|r| r[8] as u32 & LINE_BLUEPRINT == 0),
+        "no unfaded polyline row is blueprint"
+    );
+    check_i5(&a, "t5870-before-construct");
+
+    assert_eq!(a.construct_all(), 0, "construct remaining crossovers: {}", a.issues());
+    let ls_after = &a.w.svc.lines[l as usize];
+    assert!(a.w.net.line_constructed(l) && ls_after.running && ls_after.part.is_none(), "line wholly constructed after construct_all");
+    let expected_back: Vec<DEntry> = a.w.net.back_run(l).unwrap().1.iter().map(|&p| a.w.net.d_entry(p).unwrap()).collect();
+    assert_eq!(ls_after.runs[1].segs, expected_back, "run 1 uses stored return once constructed");
+    check_i5(&a, "t5870-after-construct");
+}
+
 /// T-5833 (L1a): a rail line that never runs (all blueprint track and stations) still emits both spines,
 /// all rows flagged faded and blueprint, joining within 0.5 m.
 #[test]

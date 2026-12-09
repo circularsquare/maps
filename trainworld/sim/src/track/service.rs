@@ -174,8 +174,8 @@ pub struct LineSvc {
     /// The stops these profiles were built for (a change wakes demand): the part of the plan its
     /// trains run (`part`), else the whole plan.
     pub stops: Vec<u32>,
-    /// T-3474: where the line runs only part of its plan (`Network::line_stretch`), that part; None
-    /// when it runs or previews all of it.
+    /// T-3474: while its plan is not wholly constructed, the part its trains run (all of the plan
+    /// when only its return is unbuilt); None for a constructed line or a preview.
     pub part: Option<super::net::Stretch>,
     /// A loop (T-798): each run goes from the first stop round to it again, and its trains take
     /// that run's next departure there.
