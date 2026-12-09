@@ -550,6 +550,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5464 [P1] {L:map-look} {after:core cleanup, her 12-05 hold} Fix thin split lines around bare single tram track
   - Context: Held until after core cleanup (Anita 12-05, a-2026-12-05-2). Cause found: lineBands gives the loop's 2 lines outer slots of a 3-line ribbon and swaps order at joint 46->48.
   - Goal: Fix lineBands line order and fit/snap for a single-track loop off a shared ribbon, so a track's own lines sit side by side with no bare track between.
+- T-5887 [P3] {L:map-look} Station bubbles sometimes show a phrase in the local language
+  - Context: Her 12-08 ~22:00: 'add local language speech bubbles occasionally to the emoji bubbles at stations.' Now and then a rider bubble at a station shows a short phrase in the place's own language instead of an emoji. Needs a phrase list per language and a way to pick the language from where the station is.
+  - Goal: Riders at stations occasionally speak a short phrase in the local language
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
@@ -567,7 +570,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} {after:her OK on the design} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5837 [P1] {L:track-drawing} Built track keeps one copy of each sim rail (taking, 2026-12-08, agent t5837b)
+- T-5837 [P1] {L:track-drawing} Built track keeps one copy of each sim rail
   - Context: Landing a of notes/T-5837-plan.md. EdgeRails carries the sim's slot order; DrawnEdge holds rails in slot order; the worker's edit patch carries the rails of changed pieces so clickMap.ts swaps them in; the parallelTracks fallback, offsetLaneLine and slotOrder over offsets go. One NYC perf_bench for memory. Opus, about 100 minutes.
   - Goal: Built and just-edited track is drawn and picked on the sim's own rails
 - T-5856 [P1] {L:track-drawing} {after:T-5837} Snap reach and node picks read the drawn rails
