@@ -704,14 +704,23 @@
       "note": "replaces t4405-tyo (her 12-07 Izu/Bonins ask); tyo ships with its own gravity alone (no cross-pack commutes) until jp-all's join; check gravity.decay_pow 1.0, decay_km 10, no decay_flat_km in data/packs/tyo.json; notes/T-5548.md K"
     },
     {
-      "id": "jp-all",
+      "id": "jp-b1",
       "asked": {
         "on": "2026-12-09",
         "words": "yes you may run teh rest of japan without waiting for me."
       },
       "task": "T-5548",
-      "what": "Japan built again, all 41 packs of the tyo-jp unit (tyo from jp-test, the other 40 here), each gated, then the JP joint solve with no cut between Japanese packs, the market and a freeze: ships the Izu Islands and the Bonins, Japan's commute curve (T-5548 B), no cut and the resort towns (T-5959) together",
+      "what": "Japan built again, part 1: spk, fuk, ngo, osa, hij, sdj, aom, iwt, each gated (no join; jp-join joins all 41)",
       "kind": "rebuild",
+      "cores": 6,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "when": "any",
+      "need_gb": 4,
       "after": [
         "jp-test"
       ],
@@ -1101,8 +1110,36 @@
         "{py}",
         "-I",
         "trainworld/checks/pack_gate.py",
-        "iwt",
-        "--then",
+        "iwt"
+      ],
+      "est_min": 200,
+      "note": "split from jp-all, which faulted at spawn (WinError 206: one command line past Windows' limit); her 12-09 yes, no hold"
+    },
+    {
+      "id": "jp-b2",
+      "asked": {
+        "on": "2026-12-09",
+        "words": "yes you may run teh rest of japan without waiting for me."
+      },
+      "task": "T-5548",
+      "what": "Japan built again, part 2: akt, ygt, fks, tcg, gnm, nig, tym, isk, each gated (no join; jp-join joins all 41)",
+      "kind": "rebuild",
+      "cores": 6,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "when": "any",
+      "need_gb": 4,
+      "after": [
+        "jp-b1"
+      ],
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/chain.py",
         "{py}",
         "-I",
         "trainworld/pipeline/build_city.py",
@@ -1485,8 +1522,36 @@
         "{py}",
         "-I",
         "trainworld/checks/pack_gate.py",
-        "isk",
-        "--then",
+        "isk"
+      ],
+      "est_min": 200,
+      "note": "split from jp-all, which faulted at spawn (WinError 206: one command line past Windows' limit); her 12-09 yes, no hold"
+    },
+    {
+      "id": "jp-b3",
+      "asked": {
+        "on": "2026-12-09",
+        "words": "yes you may run teh rest of japan without waiting for me."
+      },
+      "task": "T-5548",
+      "what": "Japan built again, part 3: fki, yns, ngn, szo, shg, wky, ttr, smn, each gated (no join; jp-join joins all 41)",
+      "kind": "rebuild",
+      "cores": 6,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "when": "any",
+      "need_gb": 4,
+      "after": [
+        "jp-b2"
+      ],
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/chain.py",
         "{py}",
         "-I",
         "trainworld/pipeline/build_city.py",
@@ -1869,8 +1934,36 @@
         "{py}",
         "-I",
         "trainworld/checks/pack_gate.py",
-        "smn",
-        "--then",
+        "smn"
+      ],
+      "est_min": 200,
+      "note": "split from jp-all, which faulted at spawn (WinError 206: one command line past Windows' limit); her 12-09 yes, no hold"
+    },
+    {
+      "id": "jp-b4",
+      "asked": {
+        "on": "2026-12-09",
+        "words": "yes you may run teh rest of japan without waiting for me."
+      },
+      "task": "T-5548",
+      "what": "Japan built again, part 4: oky, ymg, tks, kgw, ehm, kch, sag, ngs, each gated (no join; jp-join joins all 41)",
+      "kind": "rebuild",
+      "cores": 6,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "when": "any",
+      "need_gb": 4,
+      "after": [
+        "jp-b3"
+      ],
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/chain.py",
         "{py}",
         "-I",
         "trainworld/pipeline/build_city.py",
@@ -2253,8 +2346,36 @@
         "{py}",
         "-I",
         "trainworld/checks/pack_gate.py",
-        "ngs",
-        "--then",
+        "ngs"
+      ],
+      "est_min": 200,
+      "note": "split from jp-all, which faulted at spawn (WinError 206: one command line past Windows' limit); her 12-09 yes, no hold"
+    },
+    {
+      "id": "jp-b5",
+      "asked": {
+        "on": "2026-12-09",
+        "words": "yes you may run teh rest of japan without waiting for me."
+      },
+      "task": "T-5548",
+      "what": "Japan built again, part 5: kmm, oit, mzk, kgs, oka, kmk, tkc, osh, each gated (no join; jp-join joins all 41)",
+      "kind": "rebuild",
+      "cores": 6,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "when": "any",
+      "need_gb": 4,
+      "after": [
+        "jp-b4"
+      ],
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/chain.py",
         "{py}",
         "-I",
         "trainworld/pipeline/build_city.py",
@@ -2637,8 +2758,36 @@
         "{py}",
         "-I",
         "trainworld/checks/pack_gate.py",
-        "osh",
-        "--then",
+        "osh"
+      ],
+      "est_min": 200,
+      "note": "split from jp-all, which faulted at spawn (WinError 206: one command line past Windows' limit); her 12-09 yes, no hold"
+    },
+    {
+      "id": "jp-join",
+      "asked": {
+        "on": "2026-12-09",
+        "words": "yes you may run teh rest of japan without waiting for me."
+      },
+      "task": "T-5548",
+      "what": "Japan's joint solve of all 41 packs with no cut between Japanese packs, the market and a freeze: ships the Izu Islands and the Bonins, Japan's commute curve (T-5548 B), no cut and the resort towns (T-5959)",
+      "kind": "rebuild",
+      "cores": 6,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "when": "any",
+      "need_gb": 4,
+      "after": [
+        "jp-b5"
+      ],
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/chain.py",
         "{py}",
         "-I",
         "trainworld/pipeline/world_run.py",
@@ -2649,16 +2798,7 @@
         "--jobs",
         "{cores}"
       ],
-      "cores": 6,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "when": "any",
-      "need_gb": 4,
-      "est_min": 900,
+      "est_min": 90,
       "note": "her 12-09 yes, no hold; the cheap header re-solve (T-5999) can't join: the 40 packs have no res-9 copy since the 12-07 wipe, so each is built again (its merge makes one); every member of tyo-jp is in --ids; join --reseam rewrites the two JP seamless pairs at 1.0, as landed; notes/T-5548.md K"
     },
     {
