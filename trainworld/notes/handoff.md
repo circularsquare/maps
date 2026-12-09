@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session c773b8c9-c961-44b6-9a82-c309be29fcb9, name maps-e4, account 2 (claude2), since 2026-12-08 20:06
-Updated: 2026-12-08 21:11
+Updated: 2026-12-08 21:16
 
 ## Next (maps-e4, 12-08 20:56)
 Rules: docs/orchestrator.md "Choosing what to start" and Current settings (Neon builds track rework and tooling; Opus plans, designs, reviews; name the model at every start). Plan check by the other model before launch. A worker that stops on a gap its plan didn't cover gets a design round. Background chains in the REPL: await every step inside one script (a .then after the script returns can't make calls), and give long $ calls a .timeout().
@@ -11,13 +11,14 @@ Rules: docs/orchestrator.md "Choosing what to start" and Current settings (Neon 
 3. t5837 (T-5837 landing a): review fixes done, typecheck clean (I ran it), game run passed (artifacts/trainworld/review/t5837-spread.png); report says Fate: left only for the typecheck I ran: land with that noted. Bench worker t5837b (Sonnet) crashed in perf_bench build ('vite' not recognized, same PATH cause): resume it after T-5879 lands; it must not run reports.py (orchestrator-only).
 4. t5675 (Neon): review fixes DONE 21:09 (r-1cf884a4, Fate: done): full tests 1672 passed; real saves hold (NYC 0 breaks on load, 109 lines running). LANDING WAITS FOR HER YES on ask a-2026-12-08-11 (explained to her 21:00 in plain words). At landing: NYC figure diff by a Sonnet board worker beside it; then T-5866 and T-5676 can go to Up next.
 5. Plans passed checks: T-5866 (after T-5675; visible items to her), T-5676 (after T-5675), T-5852 (Up next; overlaps t5675 polylines.rs and t5837 railPolylines.ts). T-5878 filed (L1b-2, after T-5852); T-5853 now after T-5878.
-6. Up next: T-5852, T-5813, T-5348 (all overlap t5675), T-5835 (free after T-5127, but its visible change waits for her: one 8-try count across speeds may leave crowded junctions flat).
+6. Up next: T-5852, T-5813, T-5348 (all overlap t5675). Running: t5835 (Neon, T-5835 flyovers, started 21:14; stops at Code written for an Opus review; then an edit_bench run), t5882 (Opus, T-5882 red box glides, started 21:15), t5837b (Sonnet bench, resumed 21:11).
 7. T-5681 closed; stages filed (T-5685, T-5875, T-5684, T-5876, T-5686, T-5683, T-5687, follow-up T-5877). The design (its PASS line is the designer's; Fable's file is FAIL on the first version) goes to her as a whole before T-5685 builds.
 8. 8800 still 909d07446: rebuild when maps-92 names a freeze (Russia run ends ~22:00-23:00). Then tell her what to try: T-5674, T-5127, T-5827, her T-5828 retest.
 9. Background: board watch Monitor b0p40venl (re-arm at expiry); reserve_cores.ps1 task ben99b3a6. Questions tab maps-4f. World orchestrator maps-92 (account 1).
 
 ## Her words (2026-12-08, maps-e4)
 - ~20:53: "hoi just got home" -> gave the standalone summary maps-96 promised.
+- ~21:15 her replies: (1) "what is a 'track chip'? and are you saying before, stations autolinked at 300m or less?" -> explained again. (2) T-5866 "i also do not understand this. your changelog item is like not human readable" -> plain rewrite. (3) T-5835 tries "this seems like something you should be able to decide" -> decided shared 8 (DECISIONS), t5835 Neon started 21:14. (4) red box "i still want it to glide. but i feel like that should be the default... how did we do it before?" -> ask -13 answered glide; T-5882 (Opus t5882) started 21:15. (5) markers/drag colours "what is a 'marker'?... what is a drag color and what is 'the gap under your pointer'" + "seems mostly fine to me" (T-5681 design) -> explained; -9/-10 re-asked. (6) rule proposal "do we really need everything to be a rule? why are you launching unchecked plans? you are the one launching these" -> struck. (7) T-5840 "is this affecting live players?" -> no: live v0.4.7.1 writes level 41, server knows 49.
 - ~21:00: "please elaborate on all the questions with more context." -> each of the seven questions explained (T-5675 chip, T-5866, T-5835 tries, T-5827 red box, T-5681 design with asks -9/-10, rule proposal, T-5840 deploy).
 - ~20:55: "oh id actually like to try migrating to claude desktop app." -> handoff made current; she starts /takeover trainworld in the desktop app (Code, folder C:\Users\anita\projects\maps); maps-e4 finishes its main-tree WASM rebuild and winds down. If the trial works, docs/orchestrator.md "Successor" (Windows Terminal tab) changes on her word. A fresh session also clears the long PATH.
 
