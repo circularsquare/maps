@@ -3,7 +3,7 @@
 use super::*;
 use super::draw::TEMPLATE_SIDE;
 use crate::track::perdir::StandIn;
-use crate::track::wasm::test_util::stand_in_of;
+use crate::track::wasm::test_util::{ones_at, plat_of, stand_in_of};
 
 /// An old two-pair quad 4 km long along y = 0 whose pairs meet again past each end (a hub at x = -400 and 4400, a
 /// double on to a terminal at x = -1200 and 5200): the api, the two pairs' pieces, the terminals' nodes and the plane scale.
@@ -86,6 +86,8 @@ fn readers_agree(a: &TrackApi, l: u32, tag: &str) {
     assert_eq!(a.line_fwd_stops(l), want_fwd, "{tag}: line_fwd_stops");
     let want_bwd = if bwd == stops { vec![] } else { bwd.clone() };
     assert_eq!(a.line_back_stops(l), want_bwd, "{tag}: line_back_stops");
+    assert_eq!(n.line_ones(l), ones_at(n, l).as_slice(), "{tag}: line_ones cache == ones_at");
+    assert_eq!(n.line_plats(l), plat_of(n, l).as_slice(), "{tag}: line_plats cache == plat_of");
     assert!(!a.line_polylines_of(&[l]).is_empty(), "{tag}: line is drawn");
 }
 

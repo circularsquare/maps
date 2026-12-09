@@ -615,11 +615,11 @@ impl Network {
             || (0..self.node_count() as u32).any(|n| self.node_ok(n) && self.platform_len(n) > 0 && self.way_limited(n))
     }
 
-    /// T-3348: line `l` stops at a station whose platform serves one way, so a run may stop at a station beside it
-    /// (`way_stops`, its stored pick, which an edit near may take away, `TrackWorld::pick_ops`), and an edit anywhere
+    /// T-3348: line `l` stops at a station whose platform serves one way, or has a stand-in stop in its runs
+    /// (which an edit near may take away, `TrackWorld::pick_ops`), and an edit anywhere
     /// near may add or take one: such a line's runs are rebuilt after every edit.
     pub fn way_beside(&self, l: u32) -> bool {
-        !self.line_picks(l).is_empty() || self.line_stops(l).iter().any(|&s| self.node_ok(s) && self.way_limited(s))
+        self.line_runs(l).iter().flatten().any(|s| s.serves != s.node) || self.line_stops(l).iter().any(|&s| self.node_ok(s) && self.way_limited(s))
     }
 
     /// T-3474: `line_runs_once` for the part of the plan its trains run: a loop's built arc runs

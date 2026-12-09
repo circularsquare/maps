@@ -113,7 +113,6 @@ impl Network {
             line_runs: vec![],
             line_vias: vec![],
             line_ones: vec![],
-            line_picks: vec![],
             line_plats: vec![],
             load_table: LoadTable::default(),
             line_only: vec![],
@@ -512,7 +511,6 @@ impl Network {
         self.line_runs.push([vec![], vec![]]);
         self.line_vias.push(vec![]);
         self.line_ones.push(vec![]);
-        self.line_picks.push(vec![]);
         self.line_plats.push(vec![]);
         self.line_only.push(vec![]);
         self.line_back.push(None);
@@ -629,9 +627,6 @@ impl Network {
                 runs: self.line_runs[i].clone(),
                 vias: self.line_vias[i].clone(),
                 back: self.line_back[i].clone(),
-                ones: self.line_ones[i].clone(),
-                picks: self.line_picks[i].clone(),
-                plats: self.line_plats[i].clone(),
                 only: self.line_only[i].clone(),
                 one_way: self.line_one_way[i],
                 loop_kind: self.line_kind[i],
@@ -971,19 +966,15 @@ impl Network {
     pub fn line_keeps_order(&self, l: u32) -> bool {
         self.line_hand[l as usize] || self.line_exact[l as usize]
     }
-    /// T-3711: a line's one-way stops the player set (`LineData::ones`).
+    /// Read cache of the runs' one-way stops (`write_line_views`), until T-5687.
     pub fn line_ones(&self, l: u32) -> &[(u32, u8)] {
         self.line_ones.get(l as usize).map_or(&[], |v| &v[..])
-    }
-    /// T-3960: a line's stored way picks (`LineData::picks`).
-    pub fn line_picks(&self, l: u32) -> &[(u32, u32)] {
-        self.line_picks.get(l as usize).map_or(&[], |v| &v[..])
     }
     /// T-4771: a line's one-way stops and platform picks as routing reads them (`StopRules`).
     pub fn line_rules(&self, l: u32) -> super::StopRules<'_> {
         super::StopRules { ones: self.line_ones(l), plats: self.line_plats(l), vias: self.line_vias(l), line: Some(l), run: 0 }
     }
-    /// T-4771: a line's platform picks (`LineData::plats`).
+    /// Read cache of the runs' platform picks (`write_line_views`), until T-5687.
     pub fn line_plats(&self, l: u32) -> &[(u32, u8, u8)] {
         self.line_plats.get(l as usize).map_or(&[], |v| &v[..])
     }

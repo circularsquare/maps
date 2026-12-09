@@ -1130,7 +1130,7 @@ fn t5197_split_and_anchor_preserve_line_back() {
 }
 
 /// T-5202: exact-stop protection is scoped to lines affected by the edit and newly broken stop points.
-/// An unrelated exact line with pre-existing stale `line_plats` or `line_picks` must never block a track split
+/// An unrelated exact line with pre-existing stale `line_plats` must never block a track split
 /// or crossover on another corridor, while real exact-stop lines on the edited track remain protected.
 #[test]
 fn t5202_exact_stop_check_scoped_to_affected_lines() {
@@ -1172,9 +1172,8 @@ fn t5202_exact_stop_check_scoped_to_affected_lines() {
     assert_eq!(t.set_line_exact(l2, true), 0, "{}", t.issues());
 
     // Inject pre-existing stale/mismatched exact stop data on unrelated Line l1:
-    // a bogus platform key at B1 and a stale stand-in pick referencing a dead node.
+    // a bogus platform key at B1.
     t.w.net.line_plats[l1 as usize].push((b1, 0, 99));
-    t.w.net.line_picks[l1 as usize].push((a1, 9999));
 
     // 1. Placing a crossover on Corridor 2 (between B2 and C2) MUST succeed despite l1's stale stop points.
     let edge_near = |api: &TrackApi, x: f64, y: f64| {
@@ -1550,7 +1549,7 @@ fn t5244_review_rename_preserves_stops_when_exact_stops_shorter() {
     assert_eq!(a.set_line_with_trains(l, &[na, nb, nc], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
 
-    // T-5416 §1.3: `runs` is the single source of truth; `set_line` derives `stops` from `runs[0]` via `sync_views`.
+    // T-5416 §1.3: `runs` is the single source of truth; `set_line` derives `stops` from `runs[0]` via `sync_stops`.
     a.w.net.line_runs[l as usize][0].retain(|s| s.node != nb);
     a.w.net.line_runs[l as usize][1].retain(|s| s.node != nb);
     if let Some(b) = &mut a.w.net.line_back[l as usize] {
@@ -1918,7 +1917,7 @@ fn t5393_exact_loop_closure_by_node_only() {
     assert!(crate::track::net::exact_closed(ex0), "exact_closed recognizes through-running loop");
     assert_ne!(ex0.first(), ex0.last(), "through-running loop first (leave side) != last (arrive side)");
     assert!(!crate::track::net::exact_stops_has_new_dup(&t.w.net, &[vec![], vec![]], &d.runs), "closed loop is not a dup");
-    let rerouted = t.w.net.route_exact_hops(ex0, d.rules(l).for_run(0), false, crate::track::net::Arrived::None).unwrap();
+    let rerouted = t.w.net.route_exact_hops(ex0, t.w.net.line_rules(l).for_run(0), false, crate::track::net::Arrived::None).unwrap();
     assert!(
         t.w.net.closes_on_track(rerouted[0], *rerouted.last().unwrap()),
         "route_exact_hops preserves same-track loop closure"

@@ -147,8 +147,6 @@ fn follows(net: &Network, l: u32, d: &LineData, pieces: &[u32], at: &[u32]) -> b
     let kept = |p: &[PathEntry]| { let mut v: Vec<PathEntry> = p.iter().filter(|&&p| !pieces.contains(&path_edge(p))).map(|&p| with_part(p, 0)).collect(); v.dedup(); v };
     let bare = |x: &LineData| {
         let mut b = LineData { path: vec![], back: None, ..x.clone() };
-        b.plats.iter_mut().filter(|p| at.contains(&p.0)).for_each(|p| (p.1, p.2) = (0, 0));
-        b.ones.iter_mut().filter(|o| at.contains(&o.0)).for_each(|o| o.1 = 0);
         b.runs.iter_mut().flatten().filter(|s| at.contains(&s.node)).for_each(|s| (s.side, s.place) = (0, None));
         b
     };
@@ -310,7 +308,7 @@ impl TrackWorld {
                 let ring_lap1 = track_or_station && net.ring_needs_lap1(l);
                 if ring_lap1 && !off { lap1_only = true; }
                 if d.runs != old_runs {
-                    d.sync_views(net);
+                    d.sync_stops(net);
                     ops.push(Op::Line { id: l, data: Some(d.clone()) });
                 }
                 if why == Why::Kept && bp != old_back { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }
@@ -323,7 +321,7 @@ impl TrackWorld {
                     let balloon = d.balloon();
                     settle_auto(net, &mut d.runs, &[d.path.clone(), bp], balloon);
                     if d.runs != old_runs {
-                        d.sync_views(net);
+                        d.sync_stops(net);
                         ops.push(Op::Line { id: l, data: Some(d) });
                     }
                 }

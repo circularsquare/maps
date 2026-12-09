@@ -787,11 +787,8 @@ fn t5583_exact_line_off_path_stays() {
 fn partner_back_of(net: &Network, l: u32, path: &[PathEntry]) -> Result<(Vec<u32>, Vec<PathEntry>), Vec<u32>> {
     let stops = net.line_stops(l);
     let runs = net.line_runs(l);
-    let (fwd, mut bwd) = if !runs[0].is_empty() || !runs[1].is_empty() {
-        (crate::track::runs::run_nodes(runs, stops, 0), crate::track::runs::run_nodes(runs, stops, 1))
-    } else {
-        net.way_stops(stops, path, net.line_rules(l), net.line_picks(l)).unwrap_or_else(|| (stops.to_vec(), stops.to_vec()))
-    };
+    let fwd = crate::track::runs::run_nodes(runs, stops, 0);
+    let mut bwd = crate::track::runs::run_nodes(runs, stops, 1);
     bwd.reverse();
     net.partner_back(stops, path, net.line_rules(l), [&fwd, &bwd])
 }

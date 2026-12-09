@@ -46,7 +46,7 @@ fn only_heading(net: &Network, s: u32) -> Option<f64> {
 }
 
 /// The sides of station `s` with a button each: a through station's two (`can_one_stop`; the port side its trains
-/// arrive by, as `LineData::ones`), else a station's only platform where it serves one way.
+/// arrive by), else a station's only platform where it serves one way.
 fn platform_sides(net: &Network, s: u32) -> &'static [u8] {
     if !net.node_ok(s) || !net.is_station(s) || net.is_port(s) || net.trackless(s) {
         &[]
@@ -171,9 +171,10 @@ impl TrackApi {
         if d.bus.is_some() || d.ferry.is_some() || closed(&d.stops) {
             return vec![];
         }
+        let plats = net.line_plats(line);
         let mut out = vec![];
         for s in 0..net.node_count() as u32 {
-            station_platforms(net, &d, s, &mut out);
+            station_platforms(net, &d, plats, s, &mut out);
         }
         out
     }
@@ -188,7 +189,7 @@ impl TrackApi {
                 return vec![];
             }
             let mut buf = vec![];
-            station_platforms(net, &d, station, &mut buf);
+            station_platforms(net, &d, net.line_plats(line), station, &mut buf);
             buf
         };
         let mut out = Vec::with_capacity(rows.len() / 6 * 5);
@@ -385,11 +386,12 @@ fn route_runs(net: &Network, id: u32, d: &LineData, no_plats: bool) -> Option<[V
         }
     }
     let mut ld = d.clone();
-    ld.sync_views(net);
+    ld.sync_stops(net);
     let nodes = |r: usize| -> Vec<u32> { ld.runs[r].iter().map(|s| s.node).collect() };
     let (r0_nodes, r1_nodes) = (nodes(0), nodes(1));
     let tram = net.stops_tram(&r0_nodes) || net.stops_tram(&r1_nodes) || net.path_tram(&ld.path);
-    let base = ld.rules(id);
+    let rr = ld.run_rules(net);
+    let base = ld.rules(&rr, id);
     let rules = if no_plats { StopRules { plats: &[], ..base } } else { base };
     let route = |r: usize, n: &[u32], arrived: Arrived| {
         if ld.runs[r].iter().any(RunStop::is_pinned) {
@@ -410,8 +412,8 @@ fn route_runs(net: &Network, id: u32, d: &LineData, no_plats: bool) -> Option<[V
     Some([p0, p1])
 }
 
-/// Whether `d` is a simple line its stops and `ones` describe: no Pinned stop but a player's one-way stop (one run
-/// only, no platform), which `rules().ones` carries.
+/// Whether `d` is a simple line its stops and one-way stops describe: no Pinned stop but a player's one-way stop (one
+/// run only, no platform), which `StopRules::ones` carries.
 pub(super) fn routes_simply(d: &LineData) -> bool {
     !d.exact && (0..2).all(|r| d.runs[r].iter().all(|s| !s.is_pinned() || (s.place.is_none() && !d.runs[1 - r].iter().any(|x| x.serves == s.serves))))
 }
@@ -420,8 +422,9 @@ pub(super) fn routes_simply(d: &LineData) -> bool {
 /// the updated line and the stop-to-stop path (which open lines discard after splitting).
 pub(super) fn simple_split(net: &Network, id: u32, d: &LineData) -> Option<(LineData, Vec<PathEntry>)> {
     let mut ld = d.clone();
-    ld.sync_views(net);
-    let (s, p) = super::lines::edited_stops(net, &ld.stops, ld.keeps_order(), ld.rules(id)).filter(|x| !x.1.is_empty())?;
+    ld.sync_stops(net);
+    let rr = ld.run_rules(net);
+    let (s, p) = super::lines::edited_stops(net, &ld.stops, ld.keeps_order(), ld.rules(&rr, id)).filter(|x| !x.1.is_empty())?;
     ld.runs = autofill(net, &ld.runs, &s, ld.one_way, Some(crate::track::runs::PathHint::Stops(&p)));
     Some((ld, p))
 }
@@ -497,7 +500,7 @@ impl TrackApi {
         }
         d.path = vec![];
         d.back = None;
-        d.sync_views(net);
+        d.sync_stops(net);
         vec![Op::Line { id, data: Some(d) }]
     }
 
@@ -558,7 +561,7 @@ impl TrackApi {
             // Fallback: commit not-running line so removal never refuses.
             d.path = vec![];
             d.back = None;
-            d.sync_views(&self.w.net);
+            d.sync_stops(&self.w.net);
             let mut all = pre_ops;
             all.push(Op::Line { id, data: Some(d) });
             let op = if all.len() == 1 { all.pop().unwrap() } else { Op::Batch(all) };
@@ -572,7 +575,7 @@ impl TrackApi {
         if d.runs[0].len() < 2 && d.runs[1].len() < 2 && one_station {
             d.path = vec![];
             d.back = None;
-            d.sync_views(&self.w.net);
+            d.sync_stops(&self.w.net);
             return match mode {
                 Commit::Dry => Ok(0),
                 Commit::Real => {
@@ -787,7 +790,7 @@ impl TrackApi {
         // a leg's station is a platform of its own: no pick on the other leg (T-4749)
         let one_side = side < 2 || self.w.net.leg_stop(station);
         if !d.exact && !on_line {
-            // the line's stations, run-1-only ones included (`sync_views`)
+            // the line's stations, run-1-only ones included (`sync_stops`)
             let order = &d.stops;
             let cx = crate::track::complexes::ComplexesOnce::new();
             let bases: Vec<Runs> = (0..=order.len())
@@ -1075,7 +1078,7 @@ impl TrackApi {
     }
 }
 
-fn station_platforms(net: &Network, d: &LineData, s: u32, out: &mut Vec<f64>) {
+fn station_platforms(net: &Network, d: &LineData, plats: &[(u32, u8, u8)], s: u32, out: &mut Vec<f64>) {
     let n = d.stops.len();
     for &side in platform_sides_for(net, s, d.exact) {
         let Some(h) = heading(net, s, side) else { continue };
@@ -1109,11 +1112,11 @@ fn station_platforms(net: &Network, d: &LineData, s: u32, out: &mut Vec<f64>) {
             continue;
         }
         let end = d.stops.iter().position(|&x| x == s).is_some_and(|k| k == 0 || k + 1 == n);
-        if end && !d.plats.iter().any(|x| x.0 == s && x.1 == side) {
+        if end && !plats.iter().any(|x| x.0 == s && x.1 == side) {
             continue;
         }
         for p in places {
-            out.extend(row(on && d.plats.contains(&(s, side, p)), p as f64, net.place_slot(s, p) as f64));
+            out.extend(row(on && plats.contains(&(s, side, p)), p as f64, net.place_slot(s, p) as f64));
         }
     }
 }

@@ -120,9 +120,8 @@ impl Turned {
         Some(Op::Station { node: self.node, data: Some(d) })
     }
 
-    /// A line's run stops at it turned. In an edit only `runs`: `ones` and `plats` are views `set_line` rebuilds from
-    /// them (`sync_views`), and `LineData::ones_flipped` with `plats_moved` would leave a `plats` entry's side unturned
-    /// beside its mirrored place.
+    /// A line's run stops at it turned. In an edit only `runs`: `line_ones` and `line_plats` are read caches `set_line`
+    /// rebuilds from them (`write_line_views`).
     fn runs(&self, runs: &mut crate::track::runs::Runs) -> bool {
         let mut any = false;
         for s in runs.iter_mut().flatten().filter(|s| s.node == self.node && s.side < 2) {

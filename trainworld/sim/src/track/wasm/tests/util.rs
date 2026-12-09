@@ -116,16 +116,15 @@ pub(crate) fn strip_lrs1(bytes: &[u8]) -> Vec<u8> {
     }
 }
 
+/// Line `l`'s pre-LRS1 `SavedStops` row, derived from its runs.
+pub(crate) fn saved_row(net: &Network, l: u32) -> SavedStops {
+    SavedStops { ones: ones_at(net, l), picks: stand_in_of(net, l), plats: plat_of(net, l) }
+}
+
 /// `a`'s game as a save from before stored runs held it.
 pub(crate) fn older_save(a: &mut TrackApi) -> Vec<u8> {
     a.w.net.load_table.lines = (0..a.w.net.line_count() as u32)
-        .map(|l| {
-            if a.w.net.line_ok(l) {
-                SavedStops { ones: ones_at(&a.w.net, l), picks: stand_in_of(&a.w.net, l), plats: plat_of(&a.w.net, l) }
-            } else {
-                SavedStops::default()
-            }
-        })
+        .map(|l| if a.w.net.line_ok(l) { saved_row(&a.w.net, l) } else { SavedStops::default() })
         .collect();
     let bytes = a.save();
     a.w.net.load_table = Default::default();

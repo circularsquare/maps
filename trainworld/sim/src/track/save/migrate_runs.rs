@@ -187,7 +187,7 @@ impl Network {
             let pin = if self.line_exact[i] { Pin::Pinned } else { Pin::Auto };
             let own;
             let saved = if stored {
-                own = SavedStops { ones: vec![], picks: self.line_picks[i].clone(), plats: self.line_plats[i].clone() };
+                own = SavedStops { ones: vec![], picks: crate::track::runs::picks_of(&self.line_runs[i]), plats: self.line_plats[i].clone() };
                 &own
             } else {
                 table.lines.get(i).unwrap_or(&empty)

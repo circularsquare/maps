@@ -70,7 +70,10 @@ impl TrackWorld {
             }
             if super::net::CycleInput::on_track(&self.net, l, &mut d) && d.back.is_some()
                 && d.path == saved_path && d.stops == saved_stops
-                && self.net.check_route_with(l, &d.stops, &d.path, false, d.back.as_ref(), d.rules(l), &d.runs).is_ok()
+                && {
+                    let rr = d.run_rules(&self.net);
+                    self.net.check_route_with(l, &d.stops, &d.path, false, d.back.as_ref(), d.rules(&rr, l), &d.runs).is_ok()
+                }
                 && self.net.set_line(l, Some(d)).is_ok()
             { fill_ops = true; }
         }
@@ -145,9 +148,11 @@ impl TrackWorld {
                             .then(|| ([t.path.clone(), t.back.as_ref().map_or_else(Vec::new, |b| b.path.clone())], t))
                     });
                     if let Some((_, _, routed)) = hit {
-                        if self.net.check_route_with(l, &routed.stops, &routed.path, false, routed.back.as_ref(), routed.rules(l), &routed.runs).is_ok()
-                            && self.net.set_line(l, Some(routed)).is_ok()
-                        {
+                        let ok = {
+                            let rr = routed.run_rules(&self.net);
+                            self.net.check_route_with(l, &routed.stops, &routed.path, false, routed.back.as_ref(), routed.rules(&rr, l), &routed.runs).is_ok()
+                        };
+                        if ok && self.net.set_line(l, Some(routed)).is_ok() {
                             any = true;
                             continue;
                         }
@@ -173,7 +178,10 @@ impl TrackWorld {
                 let Some(mut d) = self.net.line_data(l) else { continue };
                 if super::net::CycleInput::on_track(&self.net, l, &mut d)
                     && (d.path.as_slice() != self.net.line_path(l) || d.runs != self.net.line_runs[i] || d.back != self.net.line_back[i])
-                    && self.net.check_route_with(l, &d.stops, &d.path, self.net.set_once(l, &d.stops, &d.path), d.back.as_ref(), d.rules(l), &d.runs).is_ok()
+                    && {
+                        let rr = d.run_rules(&self.net);
+                        self.net.check_route_with(l, &d.stops, &d.path, self.net.set_once(l, &d.stops, &d.path), d.back.as_ref(), d.rules(&rr, l), &d.runs).is_ok()
+                    }
                     && self.net.set_line(l, Some(d)).is_ok()
                 {
                     any = true;

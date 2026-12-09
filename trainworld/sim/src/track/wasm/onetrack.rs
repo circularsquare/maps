@@ -213,7 +213,6 @@ impl TrackApi {
                         && !net.is_bus(l)
                         && !net.is_ferry(l)
                         && (net.line_stops(l).contains(&node)
-                            || net.line_picks(l).iter().any(|x| x.0 == node || x.1 == node)
                             || net.line_runs(l).iter().any(|r| r.iter().any(|s| s.node == node || s.serves == node))
                             || net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.stops.contains(&node)))
                 })
@@ -257,9 +256,9 @@ impl TrackApi {
                 let back = net.line_back[l as usize].as_ref();
                 let old_runs = d.runs.clone();
                 let next_runs = crate::track::runs::autofill_in(net, &d.runs, &d.stops, d.one_way, Some(crate::track::runs::PathHint::Run0(&d.path)), &cx);
-                if net.check_route_with(l, &d.stops, &d.path, once, back, d.rules(l), &next_runs).is_ok() {
+                if net.check_route_with(l, &d.stops, &d.path, once, back, net.line_rules(l), &next_runs).is_ok() {
                     d.runs = next_runs;
-                    d.sync_views(net);
+                    d.sync_stops(net);
                     let balloon = d.balloon();
                     let back_path = net.back_path(l).unwrap_or_default();
                     crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), back_path.clone()], balloon);
@@ -301,7 +300,8 @@ impl TrackApi {
                     Some(ld) if ld.path.is_empty() => true,
                     Some(ld) => {
                         let once = net.runs_once_with(l, &ld.stops, &ld.path, ld.back.is_some());
-                        net.check_route_with(l, &ld.stops, &ld.path, once, ld.back.as_ref(), ld.rules(l), &ld.runs).is_err()
+                        let rr = ld.run_rules(net);
+                        net.check_route_with(l, &ld.stops, &ld.path, once, ld.back.as_ref(), ld.rules(&rr, l), &ld.runs).is_err()
                     }
                 }
             };

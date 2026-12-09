@@ -368,7 +368,7 @@ impl Network {
                             d.runs = crate::track::runs::autofill(self, &d.runs, &d.stops, d.one_way, None);
                         }
                     }
-                    d.sync_views(self);
+                    d.sync_stops(self);
                 }
                 let kind = if is_rail && stops_closed(&d.stops) { d.loop_kind } else { LoopKind::None };
                 if kind == LoopKind::Balloon {
@@ -411,13 +411,6 @@ impl Network {
                 self.line_exact[i] = is_exact;
                 self.line_runs[i] = if is_rail { d.runs } else { [vec![], vec![]] };
                 self.line_vias[i] = if !is_rail { vec![] } else { d.vias };
-                self.line_ones[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { d.ones.iter().copied().filter(|x| all.contains(&x.0)).collect() };
-                self.line_picks[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { crate::track::perdir::tidy_picks(&d.picks, &d.stops, &self.line_ones[i]) };
-                self.line_plats[i] = if d.bus.is_some() || d.ferry.is_some() {
-                    vec![]
-                } else {
-                    super::tidy_plats(&d.plats, &all, &self.line_picks[i])
-                };
                 self.line_only[i] = if d.ferry.is_some() {
                     vec![]
                 } else if d.bus.is_some() {
@@ -426,6 +419,12 @@ impl Network {
                     d.only.iter().copied().filter(|x| super::only_valid(x.1) && all.contains(&x.0)).collect()
                 };
                 self.line_one_way[i] = d.one_way;
+                if is_rail {
+                    self.write_line_views(i, true);
+                } else {
+                    self.line_ones[i].clear();
+                    self.line_plats[i].clear();
+                }
                 self.line_kind[i] = kind;
                 self.line_limit[i] = d.limit;
                 self.line_fare_dist[i] = d.fare_dist;
@@ -460,7 +459,6 @@ impl Network {
                 self.line_runs[i] = [vec![], vec![]];
                 self.line_vias[i].clear();
                 self.line_ones[i].clear();
-                self.line_picks[i].clear();
                 self.line_plats[i].clear();
                 self.line_only[i].clear();
                 if self.line_back[i].take().is_some() {

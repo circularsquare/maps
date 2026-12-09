@@ -1258,7 +1258,6 @@ impl TrackApi {
             .filter(|&l| {
                 net.line_ok(l)
                     && (net.line_stops(l).iter().any(|s| st.binary_search(s).is_ok())
-                        || net.line_picks(l).iter().any(|x| st.binary_search(&x.0).is_ok() || st.binary_search(&x.1).is_ok())
                         || net.line_runs(l).iter().any(|r| r.iter().any(|s| st.binary_search(&s.node).is_ok() || st.binary_search(&s.serves).is_ok()))
                         || net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.stops.iter().any(|s| st.binary_search(s).is_ok())))
             })

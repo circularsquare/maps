@@ -97,7 +97,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         }
         // T-3959, T-3960 (body level 3): per stop its stored picks: 0 none stored (read as none), else 1 + their
         // count (one each way at most) and those stations; more is a later build's.
-        let mut line_picks: Vec<(u32, u32)> = vec![];
+        let mut saved_picks: Vec<(u32, u32)> = vec![];
         if picks {
             for k in 0..stops.len() {
                 match r.u()? {
@@ -105,7 +105,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                     c @ 1..=3 => {
                         for _ in 1..c {
                             let m = r.u()? as u32;
-                            line_picks.push((stops[k], if (m as usize) < n_nodes { m } else { *dead_node.get_or_insert_with(|| net.alloc_node()) }));
+                            saved_picks.push((stops[k], if (m as usize) < n_nodes { m } else { *dead_node.get_or_insert_with(|| net.alloc_node()) }));
                         }
                     }
                     _ => unknown += 1,
@@ -113,7 +113,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
         }
         net.load_table.lines.resize_with((id as usize + 1).max(net.load_table.lines.len()), Default::default);
-        net.load_table.lines[id as usize].picks = line_picks;
+        net.load_table.lines[id as usize].picks = saved_picks;
         let path = path_in(&mut r, &mut net, n_edges, &mut dead_edge, spans, &mut unknown)?;
         // T-3954: the return run the line keeps (body level 2)
         let back = if spans && r.u()? == 1 {
@@ -129,7 +129,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         } else {
             None
         };
-        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], back })).map_err(|e| format!("{e:?}"))?;
+        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], back })).map_err(|e| format!("{e:?}"))?;
         // Leave `line_runs` empty until `LXS2`/`LRS1` decodes it or `migrate_runs()` derives it on load.
         net.line_runs[id as usize] = [vec![], vec![]];
     }

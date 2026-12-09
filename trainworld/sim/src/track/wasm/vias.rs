@@ -276,6 +276,7 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
     };
     let base_revs = net.path_reversals(&d.path).len() + cur_back.as_ref().map_or(0, |(_, bp)| net.path_reversals(bp).len());
     let has_partner = net.via_has_partner(&v);
+    let rr = d.run_rules(net);
     let mut best: Option<(bool, f64, usize, Vec<Via>, [Vec<PathEntry>; 2], Via)> = None;
     let try_cands = |cands: Vec<(u8, u32, (u32, u32))>, best: &mut Option<(bool, f64, usize, Vec<Via>, [Vec<PathEntry>; 2], Via)>| {
         for (run, hop_idx, hop) in cands {
@@ -307,7 +308,7 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
                 {
                     continue;
                 }
-                let rules = StopRules { vias: &cand.vias, plats: &[], ..d.rules(id) };
+                let rules = StopRules { vias: &cand.vias, plats: &[], ..d.rules(&rr, id) };
                 let r = run as usize;
                 let hit = net.path_hits_vias_in_hop(&inp.runs[r], &runs[r], if r == 0 { rules } else { rules.for_run(1) }, hop_idx, &targets);
                 if !hit {
@@ -350,6 +351,7 @@ fn via_slot_relaxed(net: &Network, id: u32, d: &LineData, v: Via, after: Option<
             .map_or_else(|| d.stops.iter().rev().copied().collect(), |b| b.0)
     };
     let has_partner = net.via_has_partner(&v);
+    let rr = d.run_rules(net);
     let mut best: Option<(usize, usize, f64, Vec<Via>, Via)> = None;
     let try_cands = |cands: Vec<(u8, u32, (u32, u32))>, best: &mut Option<(usize, usize, f64, Vec<Via>, Via)>| {
         for (run, hop_idx, hop) in cands {
@@ -370,7 +372,7 @@ fn via_slot_relaxed(net: &Network, id: u32, d: &LineData, v: Via, after: Option<
                 let mut vias = d.vias.clone();
                 vias.insert(pos, placed);
                 // T-5049: ignore stale platform picks when planning a waypoint on another track (same as `Aim::new`).
-                let rules = StopRules { vias: &vias, plats: &[], ..d.rules(id) };
+                let rules = StopRules { vias: &vias, plats: &[], ..d.rules(&rr, id) };
                 let Ok(fwd_hops) = net.route_hops_relaxed(&d.stops, rules, tram) else { continue };
                 let rev_hops = if one_way_loop {
                     if run == 1 {

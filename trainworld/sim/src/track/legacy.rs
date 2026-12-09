@@ -277,7 +277,7 @@ pub struct Merge {
     pub th: f64,
 }
 
-/// T-3961: the station nodes a line turns back at, closes its loop at, or has a one-way stop at (`LineData::ones`):
+/// T-3961: the station nodes a line turns back at, closes its loop at, or has a one-way stop at (`line_ones`):
 /// these stay nodes (turning back at an anchor has its own tests, not a conversion's).
 pub fn line_pins(net: &Network) -> HashSet<u32> {
     let mut pins = HashSet::new();

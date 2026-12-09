@@ -1,10 +1,10 @@
 //! T-5416: single per-run stop list (`RunStop`, `Pin::Auto` vs `Pin::Pinned`) for every rail line,
-//! and the sole writer (`LineData::sync_views`) of the derived `stops`/`ones`/`picks`/`plats` views.
+//! and the sole writer (`LineData::sync_stops`) of the derived `stops` view.
 
 use std::f64::consts::PI;
 
 use super::complexes::ComplexesOnce;
-use super::net::{LineData, Network, PathEntry};
+use super::net::{LineData, Network, PathEntry, RunRules};
 
 /// Whether a station-id slice forms a closed loop.
 pub fn stops_closed(s: &[u32]) -> bool {
@@ -790,9 +790,9 @@ pub fn share_ends(runs: &mut Runs, kind: crate::track::net::LoopKind) {
 }
 
 impl LineData {
-    /// Sole writer of the derived `stops`, `ones`, `picks` and `plats` views from `self.runs`
-    /// (notes/T-5416.md §1.3). Called by `Network::set_line` for every non-share rail line.
-    pub fn sync_views(&mut self, net: &Network) {
+    /// Sole writer of the derived `stops` view from `self.runs`.
+    /// Called by `Network::set_line` for every non-share rail line.
+    pub fn sync_stops(&mut self, net: &Network) {
         share_ends(&mut self.runs, self.loop_kind);
         let mut stops: Vec<u32> = self.runs[0].iter().map(|s| s.serves).collect();
         stops.dedup();
@@ -820,10 +820,14 @@ impl LineData {
             }
         }
         self.stops = stops;
+    }
 
-        self.ones = ones_of(net, &self.runs, self.one_way);
-        self.picks = picks_of(&self.runs);
-        self.plats = net.runs_plats(&self.runs, true);
+    /// Derive owned `ones` and `plats` from `self.runs` for one `StopRules` borrow.
+    pub fn run_rules(&self, net: &Network) -> RunRules {
+        RunRules {
+            ones: ones_of(net, &self.runs, self.one_way),
+            plats: net.runs_plats(&self.runs, true),
+        }
     }
 
     fn asymmetric(&self, net: &Network) -> bool {
@@ -861,7 +865,13 @@ impl Network {
             .collect()
     }
 
-    /// Re-derive `line_plats`, `line_ones`, and `line_picks` for every live non-share rail line at the end of every
+    /// Sole writer of the `line_plats` and `line_ones` read caches from `line_runs`.
+    pub(crate) fn write_line_views(&mut self, i: usize, mid_batch: bool) {
+        self.line_plats[i] = self.runs_plats(&self.line_runs[i], mid_batch);
+        self.line_ones[i] = ones_of(self, &self.line_runs[i], self.line_one_way[i]);
+    }
+
+    /// Re-derive the `line_plats` and `line_ones` read caches for every live non-share rail line at the end of every
     /// `derive` (real or trial), so batch edits, sketches and undos never keep them worked out from mid-batch track
     /// and stations.
     pub(crate) fn refresh_line_views(&mut self) {
@@ -870,9 +880,7 @@ impl Network {
             if !self.line_ok(l) || self.line_bus[i].is_some() || self.line_ferry[i].is_some() {
                 continue;
             }
-            self.line_plats[i] = self.runs_plats(&self.line_runs[i], false);
-            self.line_ones[i] = ones_of(self, &self.line_runs[i], self.line_one_way[i]);
-            self.line_picks[i] = crate::track::perdir::tidy_picks(&picks_of(&self.line_runs[i]), self.line_stops(l), &self.line_ones[i]);
+            self.write_line_views(i, false);
         }
     }
 }

@@ -348,9 +348,6 @@ impl TrackApi {
             d.path = d.path.iter().map(|&p| with_piece(p, ids.edge[&path_edge(p)])).collect();
             // T-4929: a waypoint's piece and the stops of its hop; one whose piece is not in the copy is left out
             d.vias = d.vias.iter().filter_map(|v| Some(crate::track::vias::Via { piece: *ids.edge.get(&v.piece)?, hop: (*ids.node.get(&v.hop.0)?, *ids.node.get(&v.hop.1)?), ..*v })).collect();
-            for (n, _) in &mut d.ones { *n = ids.node[n]; }
-            d.picks = d.picks.into_iter().filter_map(|(a, b)| Some((*ids.node.get(&a)?, *ids.node.get(&b)?))).collect();
-            d.plats = d.plats.into_iter().filter_map(|(n, s, p)| ids.node.get(&n).map(|&m| (m, s, p))).collect();
             d.only = d.only.into_iter().filter_map(|(n, k)| ids.node.get(&n).map(|&m| (m, k))).collect();
             for run in &mut d.runs {
                 *run = run

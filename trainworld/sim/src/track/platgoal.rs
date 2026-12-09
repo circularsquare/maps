@@ -1,6 +1,6 @@
 //! T-4772 (stage 2b of notes/T-4758.md): routing aims at platforms. Where a station's platforms name their tracks, a
 //! hop of a line arrives on a track with a platform serving the way it comes in: the line's pick there
-//! (`LineData::plats`) where it has one and can reach it, else the first platform reached, platforms reached within
+//! (`RunStop::place`, cached in `line_plats`) where it has one and can reach it, else the first platform reached, platforms reached within
 //! `PLAT_TIE_S` of it counting as equally quick (the one fewest lines' picks use, then the one nearest the running side).
 //! A pick it cannot reach gives way to the serving platform reached nearest it, and a station with no serving platform
 //! reachable to the first arrival, as before. A line's stored path wins: its picks follow where it stops (the load's settle, `settle_lines`).

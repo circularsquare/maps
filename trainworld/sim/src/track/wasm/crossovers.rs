@@ -2358,8 +2358,8 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
             }
             let (inp, runs) = super::vias::route_via_cand(net, *id, &d, true)?;
             let r = relocated.run as usize;
-            let rules = StopRules { plats: &[], ..d.rules(*id) };
-            let rules = if r == 0 { rules } else { rules.for_run(1) };
+            let rr = d.run_rules(net);
+            let rules = StopRules { plats: &[], ..d.rules(&rr, *id) }.for_run(relocated.run);
             if runs[r].is_empty() || !net.path_hits_via_in_hop(&inp.runs[r], &runs[r], rules, relocated.hop_idx, net.via_target(relocated.hop_via())) {
                 return None;
             }

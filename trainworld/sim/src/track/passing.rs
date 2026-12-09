@@ -474,7 +474,7 @@ impl TrackWorld {
             if !moved_any {
                 continue;
             }
-            d.sync_views(net);
+            d.sync_stops(net);
             if !crate::track::net::CycleInput::on_track(net, l, &mut d) {
                 continue;
             }

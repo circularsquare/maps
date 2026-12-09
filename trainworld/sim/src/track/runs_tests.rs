@@ -1,10 +1,10 @@
-//! T-5416: unit and property tests for `runs.rs`, `autofill`, `settle_auto`, `sync_views`,
+//! T-5416: unit and property tests for `runs.rs`, `autofill`, `settle_auto`, `sync_stops`,
 //! one-run clicks, removals, `LRS1` save/migration, and Group B unification invariants.
 
 use super::*;
 use crate::track::net::PlatformAt;
 use crate::track::save::{decode_read, encode};
-use crate::track::wasm::test_util::{api_rich as api, draw_xo, ones_at, plat_of, scenes};
+use crate::track::wasm::test_util::{api_rich as api, draw_xo, ones_at, plat_of, saved_row, scenes};
 use crate::track::wasm::{PlatReach, TrackApi};
 
 fn has_offer(t: &TrackApi) -> bool {
@@ -171,11 +171,8 @@ fn t5416_views_derive_from_runs_and_edge_cases() {
     assert_eq!(t.set_line_with_trains(l, &[a, b, c], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
     let d = t.w.net.line_data(l).unwrap();
     let mut expected = d.clone();
-    expected.sync_views(&t.w.net);
+    expected.sync_stops(&t.w.net);
     assert_eq!(d.stops, expected.stops);
-    assert_eq!(d.ones, expected.ones);
-    assert_eq!(d.picks, expected.picks);
-    assert_eq!(d.plats, expected.plats);
 
     // Run-1-only station keeps its entry in `ones`.
     assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
@@ -183,14 +180,16 @@ fn t5416_views_derive_from_runs_and_edge_cases() {
     let d2 = t.w.net.line_data(l).unwrap();
     assert!(!d2.runs[0].iter().any(|s| s.node == b));
     assert!(d2.runs[1].iter().any(|s| s.node == b));
-    assert!(d2.ones.iter().any(|&(n, _)| n == b), "run-1-only station kept in ones: {:?}", d2.ones);
+    let ones2 = t.w.net.line_ones(l);
+    assert_eq!(ones2, ones_at(&t.w.net, l).as_slice());
+    assert!(ones2.iter().any(|&(n, _)| n == b), "run-1-only station kept in ones: {ones2:?}");
 
     // One-way line has empty `ones`.
     let mut d_ow = d.clone();
     d_ow.one_way = true;
     d_ow.runs[1].clear();
-    d_ow.sync_views(&t.w.net);
-    assert!(d_ow.ones.is_empty(), "one-way line has empty ones");
+    d_ow.sync_stops(&t.w.net);
+    assert!(d_ow.run_rules(&t.w.net).ones.is_empty(), "one-way line has empty ones");
 }
 
 #[test]
@@ -343,12 +342,9 @@ fn t5416_migrated_one_way_stop_is_pinned_without_place() {
 
     // A pre-LRS1 save puts its stop blocks in `load_table`: fill the row from the views and derive runs again.
     let i = l as usize;
+    let row = saved_row(&t.w.net, l);
     t.w.net.load_table.lines.resize_with(i + 1, Default::default);
-    t.w.net.load_table.lines[i] = crate::track::net::SavedStops {
-        ones: t.w.net.line_ones[i].clone(),
-        picks: t.w.net.line_picks[i].clone(),
-        plats: t.w.net.line_plats[i].clone(),
-    };
+    t.w.net.load_table.lines[i] = row;
     t.w.net.line_runs[i] = [vec![], vec![]];
     t.w.net.migrate_runs();
     let kept: Vec<&RunStop> = t.w.net.line_runs(l).iter().flatten().filter(|s| s.serves == b).collect();
@@ -376,12 +372,9 @@ fn t5677_migrate_runs_fills_partner_return_before_keep_backs() {
         t.w.net.partner_back(t.w.net.line_stops(l), t.w.net.line_path(l), t.w.net.line_rules(l), [&fwd, &bwd]).is_ok(),
         "single-track line has a partner return"
     );
+    let row = saved_row(&t.w.net, l);
     t.w.net.load_table.lines.resize_with(i + 1, Default::default);
-    t.w.net.load_table.lines[i] = crate::track::net::SavedStops {
-        ones: t.w.net.line_ones[i].clone(),
-        picks: t.w.net.line_picks[i].clone(),
-        plats: t.w.net.line_plats[i].clone(),
-    };
+    t.w.net.load_table.lines[i] = row;
     t.w.net.line_runs[i] = [vec![], vec![]];
     t.w.net.line_back[i] = None;
     assert!(t.w.net.migrate_runs(), "migrate_runs reports conversion");

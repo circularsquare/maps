@@ -139,7 +139,7 @@ impl CycleInput {
         let is_loop = exact_closed(&d.runs[0]);
         if is_loop && d.loop_kind == LoopKind::None && !runs[0].is_empty() && net.cycle_gap(&[&runs[0]]).is_none() {
             d.path = runs[0].clone();
-            d.sync_views(net);
+            d.sync_stops(net);
             if let Some((stops, path)) = net.branch_end(d) {
                 if d.runs[0].len() == stops.len() && d.runs[0].len() >= 3 {
                     if let Some(i) = d.runs[0][..d.runs[0].len() - 1].iter().position(|s| s.serves == stops[0]) {
@@ -167,7 +167,7 @@ impl CycleInput {
         crate::track::runs::settle_auto(net, &mut d.runs, &runs, balloon);
         let [r0, r1] = runs;
         d.path = r0;
-        d.sync_views(net);
+        d.sync_stops(net);
         (!balloon && !r1.is_empty() && net.runs_gap(is_loop, [&d.path, &r1]).is_none())
             .then(|| RoutedBack { stops: d.routed_back_stops(net, l), path: r1 })
     }

@@ -40,24 +40,6 @@ pub enum StandIn {
     Swap(u32),
 }
 
-/// T-3960: the first station stop `s`'s stored picks (`LineData::picks`) name, if any.
-pub fn pick_of(picks: &[(u32, u32)], s: u32) -> Option<u32> {
-    picks.iter().find(|x| x.0 == s).map(|x| x.1)
-}
-
-/// T-3960: `picks` as a line keeps them: at most two (one each way) per stop of `stops` that is not a one-way stop the
-/// player set (`ones`, served one way by her word), none naming a stop of the line (two stations listed are two
-/// stops, T-3605).
-pub fn tidy_picks(picks: &[(u32, u32)], stops: &[u32], ones: &[(u32, u8)]) -> Vec<(u32, u32)> {
-    let mut out: Vec<(u32, u32)> = vec![];
-    for &(s, m) in picks {
-        if s != m && stops.contains(&s) && !stops.contains(&m) && !ones.iter().any(|x| x.0 == s) && !out.contains(&(s, m)) && out.iter().filter(|x| x.0 == s).count() < 2 {
-            out.push((s, m));
-        }
-    }
-    out
-}
-
 impl Network {
     /// Station `n`'s platform serves one way only: on one-way single track, or a one-track station
     /// on double track (T-3332). T-4770: on track that all runs one way, or by slot with a side trains arrive by and no
@@ -233,7 +215,7 @@ impl Network {
     }
 
     /// T-3711: the side of station `s` (its port side) trains arrive by where a line's one-way stop
-    /// the player set (`ones`, `LineData::ones`) serves them; None where `s` is none, its side is not
+    /// the player set (`ones`) serves them; None where `s` is none, its side is not
     /// fixed yet, or the station is a one-way station already (its track says the way) or no plain
     /// two-port station.
     pub fn one_stop_side(&self, ones: &[(u32, u8)], s: u32) -> Option<u8> {
@@ -752,7 +734,7 @@ impl Network {
             return match (along, against) {
                 (false, false) => None,
                 // run 1 alone: its pick (T-4938: a sister-node pick overrides `s` even when `s` serves that way too;
-                // a player-set one-way stop keeps no picks, `tidy_picks`)
+                // a player-set one-way stop keeps no stand-in picks)
                 (false, true) if !rules.ones.iter().any(|x| x.0 == s) => Some(StandIn::Pick { stop: s, heading: th + PI }),
                 (false, true) => None,
                 _ => Some(StandIn::Swap(s)),
@@ -877,22 +859,16 @@ impl Network {
                 self.line_runs[i][1].clear();
                 continue;
             }
-            let (stops, path, rules, picks) = (self.line_stops(l), self.line_path(l), self.line_rules(l), self.line_picks(l));
+            let (stops, path, rules) = (self.line_stops(l), self.line_path(l), self.line_rules(l));
             if path.is_empty() {
                 continue;
             }
             let closed = crate::track::net::stops_closed(stops);
             let once = self.set_once(l, stops, path);
             let partner = || -> Option<RoutedBack> {
-                let (fwd, bwd) = if !self.line_runs[i][0].is_empty() || !self.line_runs[i][1].is_empty() {
-                    let mut b = crate::track::runs::run_nodes(&self.line_runs[i], stops, 1);
-                    b.reverse();
-                    (crate::track::runs::run_nodes(&self.line_runs[i], stops, 0), b)
-                } else {
-                    let (f, mut b) = self.way_stops(stops, path, rules, picks).unwrap_or_else(|| (stops.to_vec(), stops.to_vec()));
-                    b.reverse();
-                    (f, b)
-                };
+                let mut bwd = crate::track::runs::run_nodes(&self.line_runs[i], stops, 1);
+                bwd.reverse();
+                let fwd = crate::track::runs::run_nodes(&self.line_runs[i], stops, 0);
                 let b = self.partner_offer(l, stops, path, rules, [&fwd, &bwd])?;
                 let ex1 = &self.line_runs[i][1];
                 let has_pin = crate::track::runs::any_pinned(&self.line_runs[i]);
@@ -901,7 +877,8 @@ impl Network {
                         return None;
                     }
                     if has_pin {
-                        let derived = self.derive_run_exact_stops(&b.stops, &b.path, rules.for_run(1), crate::track::runs::Pin::Pinned, picks, path.last().copied());
+                        let picks = crate::track::runs::picks_of(&self.line_runs[i]);
+                        let derived = self.derive_run_exact_stops(&b.stops, &b.path, rules.for_run(1), crate::track::runs::Pin::Pinned, &picks, path.last().copied());
                         if derived.len() != ex1.len() || !derived.iter().zip(ex1).all(|(a, b)| a.same_plat(b)) {
                             return None;
                         }

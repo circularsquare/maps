@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::save::{LEVEL, LOOPS_LEVEL, OLD_CYCLES};
-use crate::track::wasm::test_util::{api_rich as api, auto_off, free, node_near};
+use crate::track::wasm::test_util::{api_rich as api, auto_off, free, node_near, ones_at, plat_of};
 
 fn edges(a: &TrackApi) -> usize {
     (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).count()
@@ -368,13 +368,17 @@ fn t5531_real_saves_hold_invariants() {
         let same = s1 == s2;
         let diff_at = (!same).then(|| s1.iter().zip(s2.iter()).position(|(x, y)| x != y).unwrap_or(s1.len().min(s2.len())));
         let copies = crate::track::save::decode(&s1).unwrap().load_table.lines.iter().any(|r| *r != Default::default());
+        let cache_drift: Vec<u32> = a
+            .rail_lines()
+            .filter(|&l| a.w.net.line_ones(l) != ones_at(&a.w.net, l).as_slice() || a.w.net.line_plats(l) != plat_of(&a.w.net, l).as_slice())
+            .collect();
         let again = load_breaks(&b);
         let running = a.rail_lines().filter(|&l| !a.w.net.line_broken[l as usize]).count();
-        eprintln!("T5531 {name}: {} breaks on load, {} after a round trip; {running} running, mended {}, stopped {:?}; save {} bytes, same={same}, diff_at={diff_at:?}, copies={copies}", breaks.len(), again.len(), a.mend.mended.len(), a.mend.stopped, s1.len());
+        eprintln!("T5531 {name}: {} breaks on load, {} after a round trip; {running} running, mended {}, stopped {:?}; save {} bytes, same={same}, diff_at={diff_at:?}, copies={copies}, cache_drift={cache_drift:?}", breaks.len(), again.len(), a.mend.mended.len(), a.mend.stopped, s1.len());
         for x in breaks.iter().take(40) {
             eprintln!("  {x}");
         }
-        if !breaks.is_empty() || !again.is_empty() || !same || copies {
+        if !breaks.is_empty() || !again.is_empty() || !same || copies || !cache_drift.is_empty() {
             bad.push(name);
         }
     }

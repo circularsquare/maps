@@ -44,9 +44,10 @@ impl TrackApi {
             StandIn::Swap(s) => {
                 let mut d = net.line_data(line)?;
                 swap_in(net, &mut d, s, station);
+                let rr = d.run_rules(net);
                 let mut memo = HopMemo::new();
-                let (stops, path) = edited_stops_memo(net, &d.stops, d.hand, d.rules(line), &mut memo)?;
-                drawn_edges_memo(net, line, &stops, &path, d.rules(line), &mut memo)
+                let (stops, path) = edited_stops_memo(net, &d.stops, d.hand, d.rules(&rr, line), &mut memo)?;
+                drawn_edges_memo(net, line, &stops, &path, d.rules(&rr, line), &mut memo)
             }
         })
     }
@@ -66,8 +67,9 @@ impl TrackApi {
             StandIn::Swap(s) => {
                 let mut d = net.line_data(line)?;
                 swap_in(net, &mut d, s, n);
+                let rr = d.run_rules(net);
                 memo.try_station(n);
-                if edited_stops_memo(net, &d.stops, d.hand, d.rules(line), memo).is_some() { 2.0 } else { 3.0 }
+                if edited_stops_memo(net, &d.stops, d.hand, d.rules(&rr, line), memo).is_some() { 2.0 } else { 3.0 }
             }
         })
     }
