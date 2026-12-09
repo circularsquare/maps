@@ -106,8 +106,7 @@ fn line_plats_snap(net: &Network, l: u32) -> Vec<(u32, u8, u8)> {
 
 /// `lines`: the lines the player edits, not those an op only carries along with the track under them (`follows`).
 /// `laid`: the pieces there before that it grows, by a track or by joining a track end that had none (a passing loop
-/// doubled and joined up), not those it only re-sends. `hosts`: the pieces it splits. `unkept`: carried lines whose kept return the op drops (`outer_plat_ops` moving a stop to
-/// a passing platform), routed again as `Why::Kept` so the return follows the run's new places.
+/// doubled and joined up), not those it only re-sends. `hosts`: the pieces it splits. `unkept`: carried lines whose kept return the op drops, routed again as `Why::Kept` so the return follows the run's new places.
 #[derive(Clone)]
 pub(super) struct OpInfo { pub(super) lines: Vec<u32>, pub(super) adds_track: bool, pub(super) track_or_station: bool, pub(super) new_edges: Vec<u32>, pub(super) laid: Vec<u32>, pub(super) hosts: Vec<u32>, pub(super) unkept: Vec<u32>, pub(super) pairs: Vec<u32> }
 

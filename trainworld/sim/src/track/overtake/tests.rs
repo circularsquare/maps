@@ -444,6 +444,13 @@ fn passing_tracks_where_express_never_catches_local_change_nothing() {
     }
 }
 
+/// T-5871: assert line `l`'s stored runs are already settled against its path and back path.
+fn assert_settled(w: &TrackWorld, l: u32) {
+    let mut runs = w.net.line_runs(l).clone();
+    crate::track::runs::settle_auto(&w.net, &mut runs, &[w.net.line_path(l).to_vec(), w.net.back_path(l).unwrap_or_default()], w.net.line_balloon(l));
+    assert_eq!(&runs, w.net.line_runs(l), "line {l} runs not settled");
+}
+
 /// T-3972: on constructed track, adding passing tracks puts them in the blueprint and immediately stops re-offering
 /// them in `passing_cost` and `add_passing_tracks`; after Construct, the local stops on the outer
 /// platform track while the express stays on the inner through track.
@@ -454,10 +461,14 @@ fn passing_tracks_not_reoffered_and_local_moves_to_outer() {
     let mid = n[2];
     assert!(a.passing_cost(&[mid]).is_finite());
     assert_eq!(a.add_passing_tracks(&[mid]), 0, "{}", a.issue_text());
+    assert_settled(&a.w, local);
+    assert_settled(&a.w, express);
     assert_eq!(a.station_passing_state(mid), 1, "planned in blueprint");
     assert!(a.passing_cost(&[mid]).is_nan(), "passing_cost NaN while planned");
     assert_ne!(a.add_passing_tracks(&[mid]), 0, "second click refused while planned");
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    assert_settled(&a.w, local);
+    assert_settled(&a.w, express);
     assert_eq!(a.station_passing_state(mid), 2, "built after Construct");
     assert!(a.passing_cost(&[mid]).is_nan(), "passing_cost NaN after Construct");
     // local and express arrive at mid on different tracks (local on outer, express on inner)
@@ -477,6 +488,8 @@ fn construct_preserves_lone_stopping_line_and_existing_picks() {
     // Build passing tracks at mid (express passes through, so local moves to outer)
     assert_eq!(a.add_passing_tracks(&[mid]), 0, "{}", a.issue_text());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    assert_settled(&a.w, local);
+    assert_settled(&a.w, express);
     // Player explicitly moves local back to the inner platform at mid (T-4772)
     let outer_place = crate::track::runs::runs_places(a.w.net.line_runs(local)).iter().find(|x| x.0 == mid && x.1 == 0).unwrap().2;
     let inner_place = a.w.net.side_places(mid, 0).into_iter().find(|&p| p != outer_place).unwrap();
@@ -487,6 +500,7 @@ fn construct_preserves_lone_stopping_line_and_existing_picks() {
     assert_eq!(a.add_passing_tracks(&[other]), 0, "{}", a.issue_text());
     let inner_other = crate::track::runs::runs_places(a.w.net.line_runs(local)).iter().find(|x| x.0 == other && x.1 == 0).unwrap().2;
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    assert_settled(&a.w, local);
     let place_other = crate::track::runs::runs_places(a.w.net.line_runs(local)).iter().find(|x| x.0 == other && x.1 == 0).unwrap().2;
     assert_eq!(place_other, inner_other, "lone stopping line without through line stays on its inner platform");
     let place_mid = crate::track::runs::runs_places(a.w.net.line_runs(local)).iter().find(|x| x.0 == mid && x.1 == 0).unwrap().2;
@@ -675,6 +689,8 @@ fn t4858_reverse_drawn_express_uses_inner_through_track() {
 fn t4858_shared_stop_at_passing_station_separates_local_to_outer() {
     let (mut w, n, local, express) = shinkansen();
     set_passing(&mut w, &n[1..6], true);
+    assert_settled(&w, local);
+    assert_settled(&w, express);
     let d = n[3];
     for r in 0..2 {
         let track_of = |l: u32| {

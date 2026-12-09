@@ -1466,7 +1466,7 @@ impl TrackWorld {
 /// Whether `op` can change costs outside `Network::partial_cost` (passages, buses, buildings, stations, deletions, or spreads).
 fn has_other_cost_op(op: &Op) -> bool {
     match op {
-        Op::Node { data: Some(_), .. } | Op::Edge { data: Some(_), .. } | Op::Split { .. } | Op::Conns { .. } | Op::Laid(_) => false,
+        Op::Node { data: Some(_), .. } | Op::Edge { data: Some(_), .. } | Op::Split { .. } | Op::Conns { .. } | Op::Laid(_) | Op::Outer { .. } => false,
         Op::Batch(v) => v.iter().any(has_other_cost_op),
         _ => true,
     }

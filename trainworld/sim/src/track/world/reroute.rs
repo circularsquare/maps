@@ -88,7 +88,7 @@ impl TrackWorld {
             let info = pre_info.unwrap_or_else(|| impact::op_info(&self.net, &op));
             (impact::Frozen::capture(&self.net, &info, manual_xo), info)
         });
-        let laid = rerouted.then(|| marked(&op));
+        let (laid, outer) = rerouted.then(|| marked(&op)).map_or((None, [vec![], vec![]]), |(l, o)| (Some(l), o));
         let (mut inv, mut t, mut der) = self.apply_and_derive_with(op, watch, !trial)?;
         if let Some((frozen, _)) = pre.as_mut() {
             frozen.carry(&t.handed);
@@ -162,7 +162,19 @@ impl TrackWorld {
                     inv = Op::Batch(vec![inv2, inv]);
                 }
             }
-            let aff_ids: Vec<u32> = affected.iter().map(|x| x.0).collect();
+            let mut aff_ids: Vec<u32> = affected.iter().map(|x| x.0).collect();
+            for (i, stations) in outer.iter().enumerate().filter(|(_, s)| !s.is_empty()) {
+                let oops = self.outer_plat_ops(stations, i == 1);
+                if !oops.is_empty() {
+                    aff_ids.extend(oops.iter().filter_map(|o| match *o { Op::Line { id, .. } => Some(id), _ => None }));
+                    if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(oops), watch, !trial) {
+                        merge_derived(&mut t, &mut der, t2, der2);
+                        inv = Op::Batch(vec![inv2, inv]);
+                    }
+                }
+            }
+            aff_ids.sort_unstable();
+            aff_ids.dedup();
             let vops = self.via_ops(&aff_ids);
             if !vops.is_empty() {
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(vops), watch, !trial) {
@@ -377,21 +389,20 @@ impl TrackWorld {
     }
 }
 
-/// T-5724: what `op` marks laid (`Op::Laid`), put together.
-fn marked(op: &Op) -> LaidEnds {
-    fn walk(op: &Op, laid: &mut LaidEnds) {
+/// T-5724, T-5871: what `op` marks laid (`Op::Laid`) and outer-platform stations (`Op::Outer`, by `through`), put together.
+fn marked(op: &Op) -> (LaidEnds, [Vec<u32>; 2]) {
+    fn walk(op: &Op, laid: &mut LaidEnds, outer: &mut [Vec<u32>; 2]) {
         match op {
-            Op::Laid(l) => {
-                laid.ends.extend(&l.ends);
-                laid.joints.extend(&l.joints);
-            }
-            Op::Batch(v) => v.iter().for_each(|o| walk(o, laid)),
+            Op::Laid(l) => { laid.ends.extend(&l.ends); laid.joints.extend(&l.joints); }
+            Op::Outer { stations, through } => outer[usize::from(*through)].extend(stations),
+            Op::Batch(v) => v.iter().for_each(|o| walk(o, laid, outer)),
             _ => {}
         }
     }
-    let mut laid = LaidEnds::default();
-    walk(op, &mut laid);
-    laid
+    let (mut laid, mut outer) = (LaidEnds::default(), [vec![], vec![]]);
+    walk(op, &mut laid, &mut outer);
+    outer.iter_mut().for_each(|v| { v.sort_unstable(); v.dedup(); });
+    (laid, outer)
 }
 
 

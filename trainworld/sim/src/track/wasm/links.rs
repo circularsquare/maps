@@ -222,11 +222,7 @@ impl TrackApi {
             ops.extend(conns);
         }
         if !pass_st.is_empty() {
-            if let Ok((inv, _, _)) = self.w.apply_and_derive(Op::Batch(ops.clone())) {
-                let moved = self.w.outer_plat_ops(&pass_st, true);
-                let _ = self.w.apply_and_derive(inv);
-                ops.extend(moved);
-            }
+            ops.push(Op::Outer { stations: pass_st, through: true });
         }
         Ok(Op::Batch(ops))
     }

@@ -216,11 +216,7 @@ impl TrackWorld {
         let more = match self.passing_parts(n, &parts, free) {
             Ok(mut more) => {
                 if !built_planned {
-                    if let Ok((inv2, _, _)) = self.apply_and_derive(Op::Batch(more.clone())) {
-                        let moved = self.outer_plat_ops(&[n], false);
-                        let _ = self.apply_and_derive(inv2);
-                        more.extend(moved);
-                    }
+                    more.push(Op::Outer { stations: vec![n], through: false });
                 }
                 Ok(more)
             }
@@ -349,6 +345,8 @@ impl TrackWorld {
     /// platform pick onto the outer passing platforms (when another line passes through without stopping, or—when
     /// `!require_through`, i.e. the passing button itself—it is the sole stopping line on that side) so drawn trains
     /// match the timetable (express through on the inner track, local stopping on the outer).
+    /// T-5871: runs as a step of `apply_rerouted_inner` after the edit pass has settled `Auto` stops, so it reads the
+    /// lines' stored `runs` directly.
     pub(crate) fn outer_plat_ops(&self, stations: &[u32], require_through: bool) -> Vec<Op> {
         let net = &self.net;
         let outer_for = |n: u32, side: u8| -> Option<u8> {
@@ -400,25 +398,13 @@ impl TrackWorld {
             if lines.is_empty() {
                 continue;
             }
-            // Callers (`passing_ops`, `construct`) run right after a raw `apply_and_derive`, before the edit pass settles
-            // `Auto` stops; settle a scratch copy of each stopping line's runs so `runs_places` reflects the new track.
-            let settled: std::collections::HashMap<u32, Vec<(u32, u8, u8)>> = lines
-                .iter()
-                .copied()
-                .filter(|&l| net.line_stops(l).contains(&n))
-                .map(|l| {
-                    let mut runs = net.line_runs(l).clone();
-                    crate::track::runs::settle_auto(net, &mut runs, &[net.line_path(l).to_vec(), net.back_path(l).unwrap_or_default()], net.line_balloon(l));
-                    (l, crate::track::runs::runs_places(&runs))
-                })
-                .collect();
             for side in 0..2u8 {
                 let Some(outer) = outer_for(n, side) else { continue };
                 let mut stopping: Vec<(u32, u8)> = vec![];
                 let mut has_through = false;
                 for &l in &lines {
-                    if let Some(places) = settled.get(&l) {
-                        if let Some(&(_, _, cur)) = places.iter().find(|x| x.0 == n && x.1 == side) {
+                    if net.line_stops(l).contains(&n) {
+                        if let Some(&(_, _, cur)) = crate::track::runs::runs_places(net.line_runs(l)).iter().find(|x| x.0 == n && x.1 == side) {
                             stopping.push((l, cur));
                         }
                     } else {
@@ -456,10 +442,6 @@ impl TrackWorld {
         let mut ops = vec![];
         for (l, picks) in by_line {
             let Some(mut d) = net.line_data(l) else { continue };
-            // (a piece rewrite, as laying passing tracks is, can renumber a station's sides under the runs: the picks
-            // name the sides the line's routes arrive by now)
-            let balloon = d.balloon();
-            crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), net.back_path(l).unwrap_or_default()], balloon);
             let mut moved_any = false;
             for &(n, side, place) in &picks {
                 for run in &mut d.runs {
