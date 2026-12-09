@@ -523,7 +523,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 - `agent_cargo.py`, `snap_wasm.py`, `win_pin.py`: per-tree Cargo/WASM runner, the full (shipped) WASM builder that marks `app/src/wasm/full.json` (landings build light), Windows spawn-time core/IO pinning
 - `gemini_agent.py`, `gemini_audit.py`, `claude_agent.py`, `claude_audit.py`, `claude_play.py`, `agy_session.py`: unattended Gemini/Claude agents, cross-model audits, and MCP playtest runner
 - `rebuildq.py`, `chain.py`, `filelock.py`, `scratch_sweep.py`, `test_quiet.py`: rebuild queue, chained jobs, locks, scratch sweep, quiet tests
-- `stalled.py`: queue jobs Anita asked for that failed or waited over a day, in her words (handoff.py status, watch.py)
+- `stalled.py`: queue jobs Anita asked for that failed or waited over a day, in her words (the world-data orchestrator runs it)
 - `twpaths.py` (`checks/twpaths.mjs` its twin), `testroot.py`: the maps root, main tree, shared data and own tree, asked at each use (refused to a test without its own root, and the main tree to a worker run); a test's own root
 - `mcp_server.mjs`: local stdio MCP server for `window.trainsworld.bridge`
 

@@ -86,6 +86,8 @@ class UpnextShort(unittest.TestCase):
         _, upnext, others, _ = tasks.start_candidates(self.r)
         line = watch.refill_line(self.r, upnext, others)
         self.assertIn("add T-2 (tasks.py upnext add)", line)
+        with mock.patch.object(tasks, "UPNEXT_MIN", 4):
+            line = watch.refill_line(self.r, upnext, others)
         self.assertTrue(line.endswith("plan needed: T-1, T-4, T-5, T-6"), line)   # T-3 is world data's; UPNEXT_MIN 4
 
     def test_add_needs_plan(self):

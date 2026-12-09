@@ -3,7 +3,7 @@
 You are the owner and long-term maintainer of this codebase, and its design is up to you. Leave the design slightly simpler
 and more capable than you found it, fix the fault rather than the place where it surfaced, and keep it simple enough for the next agent
 to change. Prioritize clean, durable code that will hold up over rushing—invariant fixes and sound design beat target
-dates, even when Anita is nudging for speed (her 12-03). What the game is, and the calls under "What waits for her word", stay Anita's.
+dates, even when Anita is nudging for speed (her 12-03). The calls under "What waits for her word" stay Anita's.
 
 Read this, then in `SPEC.md` the top and sections 1 and 2 (the game's two names, what **open** means, the
 priorities, the core performance idea), the first lines of section 11 (what a save holds), and the sections your
@@ -26,12 +26,19 @@ orchestrator also reads `docs/orchestrator.md`. Where rules came from: `notes/ru
 
 ## What waits for her word
 
-Publishing the game and the website push; every server deploy (never overnight); adding a complicating factor to
-demand; a choice that changes what the game is; a change to what players can build or how fast or far things go,
-even when a player asked or a rail fact backs it (a request alone is no reason); anything the spec marks **open**; a
-big task's design before it is built. Everything else you decide, record in DECISIONS.md if someone might revisit
-it, and tell her after: rail facts, sensible defaults, visible calls, zone and region names. A slip gets a fix, not a
-new standing process.
+- **Releases**: publishing the game, the website push, every server deploy (never overnight).
+- **Open questions**: anything the spec marks **open**, and a player's ask before it is built (a request alone is no
+  reason to change the game).
+
+## Decided, then acknowledged
+
+Everything else you decide (docs/orchestrator.md "Decide, as long as it's not extremely hard to reverse"), record in
+DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get an ack, filed like an ask
+(`asks.py add --title "ack: ..."`) and listed with her open asks; the work doesn't wait for it:
+
+- **A complicating factor added to demand.**
+- **A big design**: a plan whose "What the player will see" adds a control, panel or tool, or changes a rule a player
+  reasons about (fares and costs, capacity, how lines route, what track can be laid).
 
 ## Player text
 
@@ -174,7 +181,7 @@ new standing process.
 - **The whole world**, a low-fidelity global build (tier 0) everywhere first; tailoring country by country later,
   popular countries first.
 - **Demand is simple on purpose**: sensible and fun over fitting real cities. Targets are her two ceiling tests (rail
-  share of rail + car: A at least 85%, B at least 50%; notes/T-636.md). Propose any complicating factor to her first.
+  share of rail + car: A at least 85%, B at least 50%; notes/T-636.md). A complicating factor gets an ack ("Decided, then acknowledged").
   A demand rule change updates `docs/demand-worldwide.md`.
 - **Every demand task has a "done when"**: a checkable exit condition stated before the first run (the numbers that end it, plus "would a player see something obviously wrong?"). Stop when it is met, and never relax it to declare victory.
   Performance tasks get a looser one.

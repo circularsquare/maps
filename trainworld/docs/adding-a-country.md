@@ -344,8 +344,8 @@ Done when: `world_run.py status` shows the country's gated rows shipped.
   (batch, PIDs, log, restart, next step) and hand back; a fresh agent takes the next stage.
 - A fault in shared pipeline code needing more than a small fix, or a third of the rows parked on one
   reason: stop the run (STOP file), file the task, hand back.
-- A join unit's solve passing two hours, or a choice that changes what the game is: hand back with the
-  question. Rail facts, zone shapes and names are yours to decide.
+- A join unit's solve passing two hours, or a choice reaching past this country (a new kind of data, a rule other
+  countries would follow): hand back with the question. Rail facts, zone shapes and names are yours to decide.
 
 ## Notes template
 
