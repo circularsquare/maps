@@ -690,7 +690,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
   - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it (the Delete tool leaves stop editing, which builds it). Plan after T-5486's proposer split. notes/T-5834.md
   - Goal: While editing stops, a player can click a proposed auto crossover to drop it, and it stays dropped.
-- T-5835 [P2] {L:track-rework} Auto flyovers with 5% ramps that retry after late refusals (taking, 2026-12-08, agent t5835)
+- T-5835 [P2] {L:track-rework} Auto flyovers with 5% ramps that retry after late refusals
   - Context: Her 12-08 ~16:20: allow 5% ramps (200 m forced today; use the track tool's grade rule). ~16:22: investigate the three refusals after the search picks its fastest shape, each dropping the flyover with no retry: far-junction split fails, far junction at another level, the edit fails its checks. artifacts/trainworld/review/t5835-4deg-refusal-2026-12-08.md; plan notes/T-5835-plan.md.
   - Goal: Auto flyovers take the fastest shape that actually fits, trying the next spot or speed before giving up, with ramps up to 5%.
 - T-5852 [P1] {L:track-rework} Branch and pair rows join the line spines

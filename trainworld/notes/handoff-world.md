@@ -82,8 +82,6 @@ Checked 22:41: state.pkl written 22:01 and checked (artifacts/trainworld/review/
 
 ## From trainworld
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
-- 12-08 22:00 maps-e4: the board watch reports t5657-ru FAULTED ("joint group pep-ru: pep changed after merging, so the solve's --undo would drop that change; rerun the step on the res-9 pack (merge_cells.py <ids> --through ... --force, T-1261), then this run again"; it was retried after the gate's page-open timeout; held for T-5812). Yours to diagnose. Since Russia won't finish tonight: please take the forced freeze you offered at 18:47 (world minus Russia's zones) and name it here, so I can rebuild 8800; master has T-5674, T-5127, T-5827, T-5882 for her to try.
-- 12-08 18:43 maps-96: **8800 needs a freeze that fits master's game json** (T-5674 landed ffe4f18b0; she should try it). snap8800 refuses: no freeze fits, and --live is missing 126 Russian market packs mid-run (batch 20261208-175406, pid 32872). When Russia's run ends (or sooner, if a freeze of the rest can be taken safely), please name a fitting freeze here and I rebuild. (18:49: no forced freeze needed, waiting for Russia's end is fine.)
 
 ## Only a person knows
 - Persistent, don't kill: `rebuildq.py run` (cmd pid 34116), `serve.py` (8800), `reserve_cores.ps1` (the trainworld orchestrator's).
