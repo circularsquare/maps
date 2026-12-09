@@ -163,7 +163,7 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   | Trip figures, sim | Rust tests (the full suite, `agent_cargo.py test --full`, when the change moves routes or capacity: her 12-08); no figure diff in the tree: the orchestrator runs 1 on the real NYC save (total, lines that move most) at landing, beside it, not blocking it (her 12-07); a speedup adds 1 `perf_bench` NYC run |
   | Loading, memory | the above + 1 `perf_bench` NYC run, judged on bytes and memory first |
 
-  The benchmark runs in this table are the orchestrator's call: a worker asks for them in its report, and the orchestrator starts a board worker (Sonnet, `claude_agent.py`) that runs them on the tree with the core hold (her 11-28; her 12-08: never from the orchestrator's own session), not a wait for a quiet machine:
+  The benchmark runs in this table are the orchestrator's call: a worker asks for them in its report, and the orchestrator starts a builder (Sonnet, `builder.py new`) that runs them on the tree with the core hold (her 11-28; her 12-08: never from the orchestrator's own session), not a wait for a quiet machine:
   `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Run "node trainworld/tools/perf_bench.mjs run ..."`
   (same for `edit_bench.mjs`).  No standing checks in your tree, except the save checks near a change to how saves are written or loaded. A standing check
   only for a bug that really happened and could quietly come back; first grep `checks/INDEX.md`. End your report with
