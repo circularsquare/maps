@@ -6,8 +6,10 @@ Run from the maps root:
 import argparse
 import io
 import json
+import os
 import re
 import sys
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -17,11 +19,19 @@ TOOLS = Path(__file__).resolve().parent
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
+import agent_cargo  # noqa: E402
 import builder  # noqa: E402
 import claude_agent  # noqa: E402
 import gemini_agent  # noqa: E402
+import reports  # noqa: E402
+import run_history  # noqa: E402
 import testroot  # noqa: E402
 import worker_allowlist  # noqa: E402
+
+BOARD = TOOLS.parent / "board"
+if str(BOARD) not in sys.path:
+    sys.path.insert(0, str(BOARD))
+import watch  # noqa: E402
 
 AGENT_FILE = TOOLS.parents[1] / ".claude" / "agents" / "tw-builder.md"
 
@@ -161,8 +171,127 @@ class BuilderGuardTests(unittest.TestCase):
         self.assertIn(builder.GAME, prompt)
         self.assertIn(f"Builder run: {run.name}", out.getvalue())
         self.assertIn("subagent_type: tw-builder", out.getvalue())
-        self.assertEqual(json.loads((run / "state.json").read_text(encoding="utf-8"))["kind"], "builder")
+        state = json.loads((run / "state.json").read_text(encoding="utf-8"))
+        self.assertEqual((state["kind"], state["timeout"]), ("builder", builder.DEFAULT_TIMEOUT))
         self.assertTrue(Path(worker_allowlist.scratch_dir("t1")).is_dir())
+
+    def test_subagent_stop_keeps_builder_on_board_but_releases_plain_subagent(self):
+        tw = self.maps / "trainworld"
+        (tw / "TASKS.md").write_text(
+            "## P1\n\n"
+            "- T-1 [P1] builder task (taking, 2026-12-09, agent b1)\n"
+            "- T-2 [P1] plain task (taking, 2026-12-09, agent p1)\n",
+            encoding="utf-8",
+        )
+        board_path = tw / "notes" / "board-live.json"
+        board_path.write_text(json.dumps({"agents": [
+            {"name": "b1", "task": "T-1", "tree": "t1"},
+            {"name": "p1", "task": "T-2", "tree": "t2"},
+        ]}), encoding="utf-8")
+        box = reports.Box(str(tw))
+        box.register("sess-12345678")
+
+        def run_stop(agent_id, desc, agent_type):
+            tr = self.maps / f"agent-{agent_id}.jsonl"
+            tr.write_text(
+                json.dumps({"type": "user", "message": {"role": "user", "content": desc}}) + "\n",
+                encoding="utf-8",
+            )
+            tr.with_suffix(".meta.json").write_text(
+                json.dumps({"description": desc, "agentType": agent_type, "spawnDepth": 1}),
+                encoding="utf-8",
+            )
+            payload = json.dumps({
+                "session_id": "sess-12345678",
+                "agent_id": agent_id,
+                "agent_transcript_path": str(tr),
+                "last_assistant_message": "Code written.\nEND OF REPORT",
+            })
+            stdin = mock.Mock()
+            stdin.buffer.read.return_value = payload.encode("utf-8")
+            with mock.patch.object(sys, "argv", ["reports.py", "--root", str(tw), "hook"]), \
+                    mock.patch.object(sys, "stdin", stdin), \
+                    mock.patch("tasks.refresh_board"):
+                self.assertEqual(reports.main(), 0)
+
+        run_stop("a-builder", "b1: T-1", builder.AGENT_TYPE)
+        agents = [a["name"] for a in json.loads(board_path.read_text(encoding="utf-8"))["agents"]]
+        self.assertEqual(agents, ["b1", "p1"])
+        self.assertIn("(taking, 2026-12-09, agent b1)", (tw / "TASKS.md").read_text(encoding="utf-8"))
+
+        run_stop("a-plain", "p1: T-2", "general-purpose")
+        agents = [a["name"] for a in json.loads(board_path.read_text(encoding="utf-8"))["agents"]]
+        self.assertEqual(agents, ["b1"])
+        tasks_text = (tw / "TASKS.md").read_text(encoding="utf-8")
+        self.assertIn("(taking, 2026-12-09, agent b1)", tasks_text)
+        self.assertNotIn("agent p1", tasks_text)
+
+    def test_spinning_sees_builder_run_folder_and_builder_is_not_stale(self):
+        tw = self.maps / "trainworld"
+        now_local = time.strftime("%Y-%m-%d %H:%M:%S")
+        (self.run / "state.json").write_text(
+            json.dumps({"name": "b1", "kind": "builder", "started": now_local, "tree": "t1", "task": "T-1"}),
+            encoding="utf-8",
+        )
+        row = {"name": "b1", "task": "T-1", "tree": "t1", "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        self.assertEqual(run_history.run_folder(str(tw), row), self.run.name)
+        self.assertEqual(run_history.stale_runner_agents(str(tw), [row]), set())
+
+        (tw / "notes" / "board-live.json").write_text(json.dumps({"agents": [row]}), encoding="utf-8")
+        log = agent_cargo.runs_log(str(self.tree / "trainworld" / "sim"))
+        told = set()
+        with mock.patch.dict(os.environ, {"TW_WORKER_RUN": self.run.name}):
+            for _ in range(2):
+                agent_cargo.log_run(log, "foo", 101, 1.0)
+            self.assertEqual(watch.spinning_lines(told, str(tw)), [])
+            agent_cargo.log_run(log, "foo", 101, 1.0)
+            (line,) = watch.spinning_lines(told, str(tw))
+        self.assertTrue(line.startswith("spinning: b1 (T-1) ran `agent_cargo.py test foo` 3 times"))
+
+    def test_time_limit_enforces_wrapup_and_resets_after_handback(self):
+        def fmt(epoch):
+            return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(epoch))
+
+        t0 = 1765290000.0
+        (self.run / "state.json").write_text(
+            json.dumps({"name": "b1", "kind": "builder", "started": fmt(t0), "tree": "t1", "task": "T-1", "timeout": 30}),
+            encoding="utf-8",
+        )
+        note = gemini_agent.notes_file(self.tree, "T-1", "b1")
+
+        # Under limit: Bash allowed
+        with mock.patch.object(builder.time, "time", return_value=t0 + 29 * 60):
+            self.assertEqual(self.decision("Bash", command="git status"), "allow")
+
+        # Past limit: Bash and non-note edits refused with wrap-up text; reads, note edit, and handback (ignoring report_held) allowed
+        with mock.patch.object(builder.time, "time", return_value=t0 + 31 * 60):
+            v = self.call("Bash", command="git status")
+            self.assertEqual(v[0], "deny")
+            self.assertIn("your time limit of 30 min is up", v[1])
+            self.assertEqual(self.decision("Edit", file_path=str(self.tree / "trainworld" / "app" / "a.ts")), "deny")
+            self.assertEqual(self.decision("Read", file_path=str(note)), "allow")
+            self.assertEqual(self.decision("Edit", file_path=str(note)), "allow")
+            self.assertEqual(self.decision("Write", file_path=builder._bash_path(note)), "allow")
+            with mock.patch.object(gemini_agent, "report_held", return_value="sim/ changed"):
+                self.assertEqual(self.decision("SubagentHandback", message="wrapup"), "allow")
+
+        # First call immediately after SubagentHandback allow (last line of guard.log): fresh clock, allowed
+        (self.run / builder.LOG).write_text(f"{fmt(t0 + 31 * 60)} SubagentHandback allow \n", encoding="utf-8")
+        with mock.patch.object(builder.time, "time", return_value=t0 + 40 * 60):
+            self.assertEqual(self.decision("Bash", command="git status"), "allow")
+
+        # Busy resumed session (>8 KB after handback): still anchored at first call after handback, not state.started
+        resumed_at = t0 + 40 * 60
+        filler = "".join(f"{fmt(resumed_at + i)} Read allow {'x' * 120}\n" for i in range(100))
+        (self.run / builder.LOG).write_text(
+            f"{fmt(t0 + 31 * 60)} SubagentHandback allow \n" + filler,
+            encoding="utf-8",
+        )
+        self.assertGreater((self.run / builder.LOG).stat().st_size, 8192)
+        with mock.patch.object(builder.time, "time", return_value=resumed_at + 20 * 60):
+            self.assertEqual(self.decision("Bash", command="git status"), "allow")
+        with mock.patch.object(builder.time, "time", return_value=resumed_at + 31 * 60):
+            self.assertEqual(self.decision("Bash", command="git status"), "deny")
 
     def test_agent_file_matches_the_worker_rules(self):
         text = AGENT_FILE.read_text(encoding="utf-8")

@@ -132,11 +132,14 @@ def iso_epoch(s):
         return None
 
 
-def runner_runs(root):
+RUNNER_DIRS = (("claude", "agents"), ("gemini", "agents"))
+
+
+def runner_runs(root, where=RUNNER_DIRS):
     maps = os.path.dirname(os.path.abspath(root))
     out = []
-    for kind in ("claude", "gemini"):
-        for p in glob.glob(os.path.join(maps, "artifacts", "trainworld", kind, "agents", "*", "state.json")):
+    for parts in where:
+        for p in glob.glob(os.path.join(maps, "artifacts", "trainworld", *parts, "*", "state.json")):
             try:
                 with open(p, encoding="utf-8") as f:
                     out.append({**json.load(f), "run": os.path.basename(os.path.dirname(p)), "dir": os.path.dirname(p)})
@@ -241,8 +244,8 @@ def _latest_runner(agent, runs):
 
 
 def run_folder(root, agent):
-    """The name of the run folder behind a board row, which the runner hands its worker as TW_WORKER_RUN; "" for none."""
-    return (_latest_runner(agent, runner_runs(root)) or {}).get("run", "")
+    """The name of the run folder behind a board row, which the runner or builder hands its worker as TW_WORKER_RUN; "" for none."""
+    return (_latest_runner(agent, runner_runs(root, (*RUNNER_DIRS, ("claude", "builders")))) or {}).get("run", "")
 
 
 def stale_runner_agents(root, agents, alive_fn=None):

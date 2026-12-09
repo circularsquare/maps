@@ -3,7 +3,7 @@ the orchestrator can message them while they run), with the permissions a claude
 functions (claude_agent's worker rules, tree_guard.py --worker, worker_allowlist). Run from the maps root:
 
     venv\\Scripts\\python.exe trainworld/tools/builder.py new <name> --brief <file> --task T-1234 [--tree <tree>] [--new-tree]
-        [--model opus|sonnet|fable]
+        [--model opus|sonnet|fable] [--timeout 90]
         makes the run folder artifacts/trainworld/claude/builders/<name>-<time>/ (state.json, brief.md, prompt.md: the
         worker rules and the brief) and prints the Agent call that starts the builder. tasks.py launch comes first, as
         for any agent.
@@ -20,6 +20,8 @@ of its own transcript), and the run to that one agent (agent.txt, written once).
     folder or into a file a worker doesn't write (worker_allowlist.protected_path).
   - SubagentHandback (the report) is held while sim/ changed since its last passing compile check, as a worker's report
     is (gemini_agent.report_held).
+  - Past `--timeout` minutes (default 90; clock resets after an allowed SubagentHandback), only reads, edits to the
+    run's notes file, and SubagentHandback (without `report_held`) are allowed; other calls get the wrap-up prompt.
   - Tools that run and write nothing (QUIET_TOOLS) get no decision; every other tool is refused.
 Each verdict is a line of the run's guard.log, which the board watch also reads as the builder's sign of life
 (tasks.quiet_minutes). Resume and mid-run messages are SendMessage to the builder's agent id; a builder ends with the
@@ -41,6 +43,7 @@ sys.path.insert(0, str(HERE))
 import twpaths  # noqa: E402   (the heavier modules load only for a builder's call)
 
 AGENT_TYPE = "tw-builder"
+DEFAULT_TIMEOUT = 90
 RUN_LINE = re.compile(r"^Builder run: ([\w.-]+)[ \t]*$", re.M)
 READS = ("Read", "Grep", "Glob")
 EDITS = ("Edit", "Write", "MultiEdit")
@@ -201,6 +204,47 @@ def edit_refusal(data, tree):
     return f"{raw} is outside your tree {tree} and your scratch folder {worker_allowlist.scratch_dir(tree.name)}"
 
 
+def _parse_local(s):
+    try:
+        return time.mktime(time.strptime(str(s or ""), "%Y-%m-%d %H:%M:%S"))
+    except (ValueError, OverflowError):
+        return None
+
+
+def _session_start(run, state, now):
+    """Epoch seconds when the current builder session began: first guard.log line after the last
+    `SubagentHandback allow` (or `now` if that handback is the last line, i.e. first call after resume),
+    else state['started']."""
+    try:
+        lines = (run / LOG).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        lines = []
+    handback_idx = None
+    for i, line in enumerate(lines):
+        parts = line.split(None, 4)
+        if len(parts) >= 4 and parts[2] == "SubagentHandback" and parts[3] == "allow":
+            handback_idx = i
+    if handback_idx is not None:
+        for line in lines[handback_idx + 1:]:
+            t = _parse_local(line[:19])
+            if t is not None:
+                return t
+        return now
+    return _parse_local(state.get("started"))
+
+
+def _time_limit_min(run, state, now=None):
+    """The timeout in minutes when this session has reached its limit, else None."""
+    limit = state.get("timeout")
+    if not limit or limit <= 0:
+        return None
+    now = time.time() if now is None else now
+    start = _session_start(run, state, now)
+    if start is None:
+        return None
+    return limit if (now - start) >= limit * 60 else None
+
+
 def judge(data, log):
     """(decision, reason, updated input) for a builder's call, None for no decision (and for anyone else's call)."""
     if data.get("agent_type") != AGENT_TYPE:
@@ -220,6 +264,16 @@ def judge(data, log):
     log.append(run)
     if name in READS:
         return "allow", "", None
+    limit = _time_limit_min(run, state)
+    if limit is not None:
+        import gemini_agent
+        note = gemini_agent.notes_file(tree, state.get("task"), state.get("name"))
+        if name == "SubagentHandback":
+            return "allow", "", None
+        if name in EDITS and (p := _local(ti.get("file_path"))) and p == _local(note):
+            why = edit_refusal(data, tree)
+            return ("deny", f"Refused: {why}.", None) if why else ("allow", "", None)
+        return "deny", gemini_agent.wrapup_prompt(f"your time limit of {limit} min is up", note), None
     if name == "Bash":
         why = bash_refusal(data, tree)
         return ("deny", f"{why}. Don't work around it: stop and say which command and why you need it.", None) if why \
@@ -300,7 +354,7 @@ def new(a):
     run = runs_dir() / f"{a.name}-{time.strftime('%Y%m%d-%H%M%S')}"
     run.mkdir(parents=True)
     state = {"name": a.name, "kind": "builder", "started": gemini_agent.now(), "tree": a.tree, "task": a.task,
-             "model": a.model}
+             "model": a.model, "timeout": getattr(a, "timeout", DEFAULT_TIMEOUT)}
     state_path = run / "state.json"
     prep = argparse.Namespace(new_tree=a.new_tree, tree=a.tree, task=a.task, name=a.name, model=a.model, brief=a.brief,
                               game=None, timeout=None)
@@ -328,6 +382,7 @@ def main():
     n.add_argument("--tree")
     n.add_argument("--new-tree", action="store_true")
     n.add_argument("--model", default="opus", choices=MODELS)
+    n.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT)
     sub.add_parser("hook")
     a = ap.parse_args()
     a.tree = a.tree or a.name

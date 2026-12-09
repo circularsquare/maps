@@ -13,8 +13,9 @@ orchestrator is current reads it, not only the session that started the agent. R
   venv\Scripts\python.exe trainworld/tools/reports.py add --name <agent> --text-file <f> [--task T-1] [--kind gemini]
                                                         keep a report that no hook sees (gemini_agent.py calls Box.add)
 
-The hook also takes the agent off the board and clears its taking marks (tasks.py release; the board agent is found by the
-name its description starts with, the --agent or worktree its brief names, else the one agent on its task) and adds the agent's tokens to notes/agent-tokens.jsonl (tools/agent_tokens.py).
+The hook also takes the agent off the board and clears its taking marks (tasks.py release; except tw-builder subagents,
+which stay on the board until their tree lands or is released; the board agent is found by the name its description
+starts with, the --agent or worktree its brief names, else the one agent on its task) and adds the agent's tokens to notes/agent-tokens.jsonl (tools/agent_tokens.py).
 The hook (registered in .claude/settings.json) fires when any subagent of any maps session stops. It keeps only
 top-level agents of a session that orchestrates trainworld: one registered by `watch.py --session`, or named on
 notes/handoff.md's Orchestrator or Previous line. The reports are the agent's successful SubagentHandback
@@ -514,9 +515,14 @@ def main():
             if reason:
                 print(json.dumps({"decision": "block", "reason": reason}))
                 return 0                         # the rewrite reaches us on the next stop
+            if HERE not in sys.path:
+                sys.path.insert(0, HERE)
+            import builder
+            is_builder = meta_for(data.get("agent_transcript_path") or "").get("agentType") == builder.AGENT_TYPE
             for rec in from_stop(box, data):
                 box.write(rec)
-                box.release_from_board(rec.get("board"))   # its report is in: it leaves the board, marks cleared
+                if not is_builder:                 # a builder's report is a pause; landing or release takes it off
+                    box.release_from_board(rec.get("board"))
             try:
                 import agent_tokens                  # tokens per finished agent (T-4600), notes/agent-tokens.jsonl
                 agent_tokens.add_from_stop(box, data)
