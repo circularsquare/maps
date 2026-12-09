@@ -87,19 +87,24 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
 - **Resort towns** (T-3280, Anita 2026-11-12, a local factor for Japan): 79 Japanese resort municipalities
   (hot spring, mountain, lake and heritage towns: Hakone, Atami, Ito, Kusatsu, Karuizawa, Nikko, Beppu,
   Noboribetsu and the like) carry their published visitors a year (`pipeline/market_tourism.csv`, each row its
-  prefecture's tourism report and year, mostly 2023). A town's visits a day times **beta 4** count as that
+  prefecture's tourism report and year, mostly 2023). A town's visits a day times **beta 13** count as that
   many more people in the ground attraction (`a_j`) of the pack's sites inside its N03 outline, shared by their
   jobs (`market_zones.py` `site_tourism`, a zone file's `zone_tw`, added by intercity `build.rs` times the
-  income factor); the tail's attraction takes none. The world field counts the same people in the r5 cell of
-  each town's point, so every origin's normalisers carry it: departures are kept and only where they go moves
-  (Shinjuku's zone -0.8%, Tokyo - Osaka -0.1%). Beta is fitted under the rail counts: Hakone's five zones
-  1,090 -> 9,144 trips a weekday each way against the Hakone Tozan's about 22,500 riders a day (8.22M in
-  FY2017, so at most about 11,000 arrivals), Atami 1,746 -> 3,498 against JR East's 7,506 non-season boardings
-  a day there (FY2023); beta 5 would put Hakone at its bound. Trips from abroad see the towns too (one rule);
-  their zone files are not rebuilt for it, so their departures run up to 0.06% over (Jeju) until their next
-  rebuild. Counts are mostly summed visits (延べ), the
-  same basis as Hakone's and Atami's, which beta was fitted on. `pipeline/market_tourism.py` rebuilds the
-  outlines from the table. Measured: notes/T-3280.md "Stage 2".
+  income factor); the tail's attraction takes none. Where a merged municipality's resort lies away from its
+  jobs (19 rows: Kinosaki and Izushi in Toyooka, Miyajima in Hatsukaichi, Toshogu, Kinugawa and Chuzenji in
+  Nikko, Ikaho in Shibukawa, Hongu in Tanabe, Shuzenji in Izu, Kirishima Onsen and the like), the row's
+  `spots` name the resort's own places and only the sites within **3 km** (`spot_km`) of one share it
+  (T-5959). The world field counts the same people in the r5 cell of each town's point (its first spot, else
+  a point inside its outline), so every origin's normalisers carry it: departures are kept and only where they
+  go moves (Shinjuku's zone -3%). Beta is fitted on all modes (Anita 2026-12-09: never total trips against one
+  railway's riders): each town's arrivals into the zones carrying it, a weekday each way, against its visits a
+  day times 0.8 (the share assumed to come from 25 km or more, Hakone's survey, notes/T-3280.md) over 1.167
+  (an average day's long trips over a weekday's); 13 is the median of the 78 towns' own fits (quartiles 6 -
+  19), so Hakone 3,038 -> 32,556 against 36,638, Atami 2,586 -> 9,511 against 11,199. Towns that are cities
+  too (Kamakura, Otaru, Aizuwakamatsu) already run over on their own people. Trips from abroad see the towns
+  too (one rule); their zone files are not rebuilt for it, so their departures run a little over until their
+  next rebuild. Counts are mostly summed visits (延べ). `pipeline/market_tourism.py` rebuilds the outlines and
+  points from the table. Measured: notes/T-3280.md "Stage 2", notes/T-5959.md.
 - **Pairs**: places whose centres are under **250 km** apart pair 6 km zone to 6 km zone at their
   own distance; farther places pair at the distance between the places' centres, so their 6 km
   pairs add up to the places' trips exactly, each end's share by its zones' departures over the

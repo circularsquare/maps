@@ -1,5 +1,6 @@
 """T-3280: the resort towns' table is cited and matches the config file, and a town's attraction is shared over
-the sites inside its outline by their jobs (else its nearest site), only in the pack whose outline holds it."""
+the sites inside its outline by their jobs (else its nearest site), only in the pack whose outline holds it;
+T-5959: a town with spots, only over its sites near them."""
 import csv
 import json
 import unittest
@@ -7,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
+import market_tourism as T
 import market_zones as M
 
 HERE = Path(__file__).parent
@@ -24,6 +26,7 @@ class Table(unittest.TestCase):
             self.assertNotIn(r["year"][-4:], ("2020", "2021", "2022"), r["name"])
         self.assertEqual([t["code"] for t in cfg["towns"]], [r["code"] for r in rows])
         self.assertEqual([t["visitors"] for t in cfg["towns"]], [int(r["visitors"]) for r in rows])
+        self.assertEqual([t.get("spots", []) for t in cfg["towns"]], [T.spots(r["spots"]) for r in rows])
 
 
 class Sites(unittest.TestCase):
@@ -42,6 +45,15 @@ class Sites(unittest.TestCase):
         tw = M.site_tourism("tyo", lon, lat, jobs)  # Hakone's square lies in the Tokyo pack's outline
         self.assertAlmostEqual(tw.sum(), 2.0 * 1000)
         np.testing.assert_allclose(tw, [500.0, 1500.0, 0.0, 0.0])
+
+    def test_a_town_with_spots_takes_only_its_sites_near_them(self):
+        # T-5959: the square's job centre (139.08) is 6 km from the spot, so only the two sites by it share
+        M.TOURISM["spot_km"] = 1.0
+        M.TOURISM["towns"][0]["spots"] = [[139.02, 35.22]]
+        lon = np.array([139.02, 139.025, 139.08, 139.2])
+        lat = np.array([35.22, 35.22, 35.28, 35.22])
+        jobs = np.array([10.0, 30.0, 1000.0, 500.0])
+        np.testing.assert_allclose(M.site_tourism("tyo", lon, lat, jobs), [500.0, 1500.0, 0.0, 0.0])
 
     def test_nearest_site_when_none_inside_and_none_in_another_pack(self):
         tw = M.site_tourism("tyo", np.array([139.3, 139.6]), np.array([35.3, 35.6]), np.array([1.0, 1.0]))

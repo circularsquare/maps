@@ -5,11 +5,14 @@
 
 `market_tourism.csv` is the hand table: one row per municipality (its JIS code), its visitors a year from its
 prefecture's tourism report (or the town's own where the prefecture has no municipal table), with the year, what
-the count is, the URL and the page or table. This script adds each town's outline (KSJ N03 2025, as cached by
-pipeline/japan.py under data/raw/tier0/japan/, simplified to about 200 m) and a point inside it, and keeps the
-config keys of market_tourism.json (`on`, `beta`, the notes) as they are. market_zones.py reads the file: each
-town's visits a day times `beta` join the long-trip attraction of the pack's sites inside its outline, by their
-jobs (docs/regional.md 5.1 "Resort towns").
+the count is, the URL and the page or table, and (T-5959) its `spots`: where a merged municipality's resort lies
+away from where its jobs are, the resort's own places as `name lon lat` separated by `;` (Kinosaki Onsen in
+Toyooka). This script adds each town's outline (KSJ N03 2025, as cached by pipeline/japan.py under
+data/raw/tier0/japan/, simplified to about 200 m) and its point (its first spot, else a point inside the
+outline), and keeps the config keys of market_tourism.json (`on`, `beta`, `spot_km`, the notes) as they are.
+market_zones.py reads the file: each town's visits a day times `beta` join the long-trip attraction of the
+pack's sites inside its outline (within `spot_km` of a spot, where it has spots), by their jobs
+(docs/regional.md 5.1 "Resort towns").
 """
 import csv
 import glob
@@ -44,8 +47,18 @@ def rings(g):
     return [[r(p.exterior.coords)] + [r(h.coords) for h in p.interiors] for p in polys]
 
 
+def spots(cell):
+    """A row's `spots` cell as [[lon, lat], ...] (empty for none)."""
+    out = []
+    for s in filter(None, (p.strip() for p in cell.split(";"))):
+        _, lon, lat = s.rsplit(" ", 2)
+        out.append([float(lon), float(lat)])
+    return out
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    from shapely.geometry import Point
     cfg = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {"task": "T-3280", "on": False, "beta": 0.0}
     shapes = outlines()
     towns, total = [], 0.0
@@ -55,12 +68,20 @@ def main():
             if g is None:
                 raise SystemExit(f"{r['code']} {r['name']}: no N03 outline cached")
             s = g.simplify(SIMPLIFY_DEG, preserve_topology=True)
-            pt = s.representative_point()
-            towns.append({"code": r["code"], "name": r["name_en"], "visitors": int(r["visitors"]), "year": r["year"],
-                          "lon": round(pt.x, 4), "lat": round(pt.y, 4), "shape": rings(s)})
+            sp = spots(r["spots"])
+            for lon, lat in sp:
+                if not s.contains(Point(lon, lat)):
+                    raise SystemExit(f"{r['code']} {r['name']}: spot {lon} {lat} outside the town's outline")
+            pt = Point(*sp[0]) if sp else s.representative_point()
+            town = {"code": r["code"], "name": r["name_en"], "visitors": int(r["visitors"]), "year": r["year"],
+                    "lon": round(pt.x, 4), "lat": round(pt.y, 4), "shape": rings(s)}
+            if sp:
+                town["spots"] = sp
+            towns.append(town)
             total += int(r["visitors"])
     cfg["towns"] = towns
-    print(f"{len(towns)} towns, {total / 1e6:.1f}M visitors a year, beta {cfg.get('beta')}, on {cfg.get('on')}")
+    print(f"{len(towns)} towns ({sum('spots' in t for t in towns)} with spots), {total / 1e6:.1f}M visitors a year, "
+          f"beta {cfg.get('beta')}, spot_km {cfg.get('spot_km')}, on {cfg.get('on')}")
     if "--dry" not in sys.argv:
         part = OUT.with_suffix(".json.part")
         part.write_text(json.dumps(cfg, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")

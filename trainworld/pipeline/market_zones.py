@@ -92,7 +92,8 @@ def town_people(t):
 def site_tourism(cid, lon, lat, jobs):
     """T-3280: each site's share of the resort towns' attraction (`town_people`), for the towns whose point lies in
     this pack's outline: a town's sites inside its outline by their jobs (where its hotels and shops are), else
-    its nearest site."""
+    its nearest site. T-5959: a town with spots (a merged municipality's resort, Kinosaki in Toyooka) takes only
+    its sites within `spot_km` of one of them."""
     import shapely
     out = np.zeros(len(lon))
     towns = town_shapes()
@@ -106,6 +107,8 @@ def site_tourism(cid, lon, lat, jobs):
         if not own.contains(shapely.Point(t["lon"], t["lat"])):
             continue
         inside = shapely.contains_xy(outline, lon, lat)
+        if "spots" in t:
+            inside &= np.min([W.km(x, y, lon, lat) for x, y in t["spots"]], axis=0) <= TOURISM["spot_km"]
         w = np.where(inside, jobs, 0.0)
         if w.sum() <= 0:
             w = np.where(inside, 1.0, 0.0)
