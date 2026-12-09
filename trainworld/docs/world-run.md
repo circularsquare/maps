@@ -326,33 +326,46 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   from the rows: it also holds the fixed neighbours the join rewrote (T-2702's first retry missed tug).
 - **Start tiers** (T-3619): the join does not rescore starts, and a start missing from `app/src/game/start-difficulty.json`
   shows as hard. After a join, `venv\Scripts\python.exe trainworld\pipeline\start_difficulty.py --fresh --jobs N`
-  (claim N cores; docs/zones.md "Start tiers").
-- **Run commit** (T-4760): a run, join, market step and reseam commit the tracked game json they wrote when they end, and a
-  freeze commits it first, so the main tree's json is dirty only while a run is going and a freeze always matches a commit.
-  `pipeline/run_commit.py` holds the one list of files (`OUTPUTS`: the four `freeze.GAME` files, `realms.json`,
-  `start-difficulty.json`, `countryIncome.json`, `zone-successors.json`, `pipeline/world_plan.json`, `borders.json`,
-  `pipeline/zones_shipped.json`) and commits
-  the changed ones with explicit paths and one sentence ("<batch>: the game json the run wrote (...)"), holding `data/work/landing.lock` so it
-  never meets a landing's merge (it waits up to 30 minutes for a live landing). It leaves the files dirty, and says so in the
-  run's report, when another run is live (the last run to end commits them all), HEAD is not master, a merge window is open,
-  or a zone once shipped is lost (below); `python -I pipeline/run_commit.py [label] [--force] [--dry]` commits by hand after
-  that. A zone being rebuilt stops neither a commit nor a freeze: before committing it rewrites `pipeline/zones_shipped.json`, the list
-  of every zone id ever shipped less those a successor resolves, so the id stays remembered in git once HEAD's registry
-  drops it (T-5705). A `--root` scratch run
-  never commits. A rebuild-queue job that ends clean after writing data commits the same way, and freezes when it ran under the packs lock
-  (`tools/rebuildq.py`); a failed job's json stays dirty for a person to judge. `start_difficulty.py` and `zone_successors.py`,
-  run by hand, leave their file dirty: `run_commit.py` commits them, or the next run does.
-- **Freeze** (T-928): a join with no market failure and no other run live ends with
+  (claim N cores; docs/zones.md "Start tiers"). Both `start_difficulty.py` and `zone_successors.py` write working game
+  files (`freeze.GAME`); their output reaches master at the next freeze + sync (or run them as a rebuild-queue job that
+  freezes).
+
+#### Freeze, run commit and clean up
+
+- **Run commit** (T-4760, T-5896, T-5897, T-5898): one writer for master's world game json (`freeze.GAME`:
+  `registry.json`, `market-rows.json`, `zone-aliases.json`, `zone-names.json`, `local-splits.json`, `realms.json`,
+  `start-difficulty.json`, `countryIncome.json`, `zone-successors.json`). Master's copy of each file changes only from
+  a freeze's own copies, via `run_commit.sync` (`python -I pipeline/run_commit.py sync [label] [--freeze STAMP] [--root
+  DIR] [--force] [--dry]`): it picks the newest passing freeze (noting any unverified newer ones it skipped; `--freeze`
+  or `--force` overrides), hashes `data/frozen/<stamp>/game/*` into git, writes a tree from HEAD in a temporary index,
+  commits, moves master by compare-and-swap under `data/work/landing.lock` (retrying on a racing hand commit and waiting
+  up to 30 minutes for a live landing), and resets only those paths in the main index (`git reset -q HEAD --`) without
+  touching the working tree. It is idempotent (healing any stale staged index entries on no-op calls, unless a merge,
+  cherry-pick or revert is in progress), writes `pipeline/zones_shipped.json` in the same commit, and refuses forced
+  freezes (`dropped`, `missing`, `unchecked`, `forced_live`, `pack_mismatch`), lost zones, or freezes whose manifest
+  `pack_fit` is false unless `--force`.
+  A run, join, market step or reseam freezes first, then syncs; at report end (`write_report`), and at the end of a
+  clean rebuild-queue job (`tools/rebuildq.py`, after its freeze; a refused freeze marks the job `not frozen` and sends
+  a `tell.py` message), `run_commit.commit` commits only dirty pipeline files (`PIPELINE_OUTPUTS`:
+  `pipeline/world_plan.json`, `pipeline/borders.json`, `pipeline/zones_shipped.json`) from working copies and runs
+  `sync` (which does nothing if no new passing freeze exists). A run that stops, faults, parks out, skips its freeze, or
+  runs `--no-join` or `--build-only` commits only pipeline files, never game json; the working tree keeps its live game
+  json as scratch for the next run. A merge window or skipped freeze records a report note. Landings (`agent-tree.mjs`)
+  refuse direct edits to `freeze.GAME` files, naming the pipeline / rebuild-queue route; any stray hand commit is
+  overwritten by the next sync. A `--root` scratch run never commits. A failed rebuild-queue job commits nothing.
+- **Freeze** (T-928, T-5897): a join with no market failure and no other run live ends with
   `pipeline/freeze.py`, which hard-links every file a production build copies from data/packs (the routed drives' table
-  included, T-2054) into
+  included, T-2054) and copies every `freeze.GAME` file into
   `data/frozen/<stamp>/` (seconds, no space; the newest three kept, and the newest publishable one, so freezes carrying zones never leave
-  nothing to publish). A publish during a later
+  nothing to publish), checks that the frozen game json fits its own packs and `market-drives.bin`
+  (`pack_integrity.check`, recording `pack_fit` in `manifest.json` and refusing mismatches unless `--force`), then syncs
+  master's game json from that freeze (`run_commit.sync`). A publish during a later
   batch builds on it (`freeze.py build`, then `tools/deploy.py --dist`), so it never waits for one.
-  Every zone id ever shipped (`zones_shipped.json`, HEAD's registry and the newest freeze's with its carried zones:
+  Every zone id ever shipped (`zones_shipped.json` and the newest freeze's registry with its carried zones:
   `freeze.baseline`) that the working registry lacks is followed through `zone-successors.json` (`freeze.classify`,
   T-5705): ending at a registered zone or an entry of none it is resolved; ending at a plan row being rebuilt (units,
   not shipped) it is pending; else (a shipped row the registry lacks, no row and no entry, a loop) it is lost. A freeze
-  and a commit refuse lost ids (if dropping a zone is intended, run `pipeline/zone_successors.py` first). A freeze
+  refuses lost ids (if dropping a zone is intended, run `pipeline/zone_successors.py` first). A freeze
   carries pending ones (T-5705 S3): it stays the working state, so its game json is still the commit's and 8800 moves,
   and beside it `carried/` holds each pending zone's five files, hard-linked from the newest freeze holding them (its
   `packs/` or `carried/`; a link outlives that freeze's rotation), and `carried/entries.json` its registry, market-row, name and

@@ -172,7 +172,7 @@ def ended_from_logs():
             rec = json.loads(line.split(END, 1)[1]) if line else {}
         except ValueError:
             rec = {}
-        if rec.get("status") in ("failed", "faulted"):
+        if rec.get("status") in ("failed", "faulted", "not frozen"):
             out[jid] = rec
     return out
 
@@ -255,7 +255,7 @@ def job_status(job, st, taken=frozenset()):
     s = rec.get("status")
     if s == "running":
         return ("running", "") if pid_alive(rec.get("pid")) else ("failed", "its process died")
-    if s in ("done", "failed"):
+    if s in ("done", "failed", "not frozen"):
         return s, rec.get("why", "")
     if job.get("hold"):
         return "waits", job["hold"]
@@ -432,7 +432,7 @@ def prune_backup(job, jobs, st, keep=KEEP_BACKUPS):
     task = job.get("task") or job["id"]
     for j in jobs:
         if j["id"] != job["id"] and (j.get("task") or j["id"]) == task and \
-                (st["jobs"].get(j["id"]) or {}).get("status") not in ("done", "failed"):
+                (st["jobs"].get(j["id"]) or {}).get("status") not in ("done", "failed", "not frozen"):
             return f"{dest.name} kept: {j['id']} of the same task has not ended"
     newest = sorted((d for d in paths().WORK.glob("pre-*") if d.is_dir()), key=lambda d: d.stat().st_mtime, reverse=True)[:keep]
     if dest in newest:
@@ -470,7 +470,7 @@ def exec_job(jid):
         change_state(unstart)
         return f"{jid}: no cores ({r.stderr.strip()})"
     granted = int(r.stdout.strip().splitlines()[-1])
-    rc, why, on = None, "", None
+    rc, why, on, freeze_err = None, "", None, None
     try:
         with open(log, "w", encoding="utf-8", errors="replace") as out, contextlib.ExitStack() as hold:
             out.write(f"{stamp()} rebuildq {jid} ({job.get('task', '')}): {job['what']}; {granted} cores\n")
@@ -501,7 +501,7 @@ def exec_job(jid):
                                 env=env, creationflags=NO_WINDOW if os.name == "nt" else 0).returncode
             out.write(f"{stamp()} exit {rc}\n")
             if rc == 0 and job.get("writes") and job.get("kind") != "check":
-                finish_data(job, out, owned=writes_packs(job) and job.get("locks", "packs") == "packs")
+                freeze_err = finish_data(job, out, owned=writes_packs(job) and job.get("locks", "packs") == "packs")
             if rc == 0 and writes_packs(job) and job.get("backup", True):
                 what = prune_backup(job, load_queue(), load_state())
                 if what:
@@ -513,11 +513,13 @@ def exec_job(jid):
                        creationflags=NO_WINDOW if os.name == "nt" else 0)
 
     why = why or (run_fault(log) if rc else "")
-    status = "faulted" if why else "failed" if rc else "done"
+    status = "faulted" if why else "failed" if rc else "not frozen" if freeze_err else "done"
     if why:
         q.STOP.write_text(f"{stamp()} {jid}: {why} (see {log})", encoding="utf-8")
+    if freeze_err and not why and not rc:
+        tell_not_frozen(jid, job, freeze_err, log)
 
-    fields = dict(status=status, rc=rc, ended=stamp(), why=why or (f"exit {rc}" if rc else ""))
+    fields = dict(status=status, rc=rc, ended=stamp(), why=why or freeze_err or (f"exit {rc}" if rc else ""))
     if status != "done" and on:
         fields["ran_on"] = on
 
@@ -540,26 +542,44 @@ def run_fault(log):
     return next((ln.strip()[:300] for ln in text.splitlines() if FAULT.search(ln)), None)
 
 
+def tell_not_frozen(jid, job, err, log):
+    """T-5896 (E): notify the orchestrator via tell.py when a clean data job's freeze is refused or fails."""
+    q = paths()
+    tell = q.TW / "tools" / "tell.py"
+    if not tell.is_file():
+        return
+    msg = f"rebuildq job {jid} ({job.get('task', '')}) ended clean but freeze was refused: {err} (see {log})"
+    try:
+        subprocess.run([str(q.PY), str(tell), "send", msg, "--need", "--title", f"rebuildq {jid} not frozen",
+                        "--from", "rebuildq"], cwd=str(q.MAPS), capture_output=True,
+                       creationflags=NO_WINDOW if os.name == "nt" else 0, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def finish_data(job, out, owned):
-    """T-4760: a job that wrote data and ended clean commits the tracked game json it left (pipeline/run_commit.py; left
-    alone while a world run is live, which commits it at its own end), then freezes the packs when it wrote any: the main
-    tree's json is dirty only while something runs. A failed job leaves its json for a person to judge. owned: this process
-    holds the packs lock; a job that takes it itself (light_pass, a join) freezes as it always did."""
+    """T-4760, T-5896: a job that wrote data and ended clean freezes first (when it held the packs lock and no run is
+    live; a job that takes the packs lock itself, like light_pass or a join, freezes on its own), then commits dirty
+    pipeline files and syncs master's game json from the newest passing freeze (run_commit.commit). Returns the freeze
+    error string when the freeze was refused or failed, else None."""
     def say(s):
         out.write(f"{stamp()} {s.strip()}\n")
     tw = paths().TW
+    freeze_err = None
+    if owned and not freeze.live_runs(tw):
+        try:
+            freeze.freeze(tw, f"rebuildq {job['id']}", locked=True)
+        except SystemExit as x:
+            freeze_err = str(x)[:300]
+            say(f"not frozen: {x}")
+        except Exception as e:  # noqa: BLE001
+            freeze_err = f"{type(e).__name__}: {e}"[:300]
+            say(f"freeze failed: {freeze_err}")
     what, problem = run_commit.commit(tw, f"rebuildq {job['id']} ({job.get('task', '')})", say=say)
     say(f"run commit: {what}")
     if problem:
         say(f"PROBLEM: {problem}")
-        return
-    if owned and not freeze.live_runs(tw):
-        try:
-            freeze.freeze(tw, f"rebuildq {job['id']}", locked=True)
-        except SystemExit as x:     # a freeze that refuses says why; the job itself ended clean
-            say(f"not frozen: {x}")
-        except Exception as e:  # noqa: BLE001
-            say(f"freeze failed: {type(e).__name__}: {e}")
+    return freeze_err
 
 
 def run_owns_packs_but_packs():

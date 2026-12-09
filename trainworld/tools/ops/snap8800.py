@@ -2,20 +2,20 @@
 then writes the new build id to notes/board-live.json (tasks.py set --build). While it builds it holds
 trainworld/data/work/snapbuild.lock ({pid, since}): the build hard-links data/packs into dist, so a pack writer
 (tools/rebuildq.py) does not start meanwhile. A second build refuses while the first one's owner lives (T-4760).
-With no freeze given while a world run, light pass or freeze owns data/packs (rebuildq's rule), the newest freeze in
-data/frozen is used when its game json (freeze.GAME) is the commit's, so its packs fit the build's registry (Gemini's
-point 5, T-4760); when it is older, nothing is built and the message says so: name a freeze, or --live for the live packs.
+With no freeze given (and without --live), snap8800 builds on the newest freeze in data/frozen whose game json
+(freeze.GAME) equals the commit's (T-5896: master's game json is synced from the newest freeze, while live data/packs
+may hold an in-progress, stopped or faulted run). If freezes exist and none matches, nothing is built and the message
+says so (sync master with run_commit.py sync, name a freeze, or pass --live).
 
 A named freeze whose registry lacks a zone the commit ships (and its zone-successors.json does not name) is refused too.
 
-T-5435: the build bundles the commit's registry.json and market-rows.json over the packs it links (the live data/packs
-or the freeze's), so a build whose zones those packs do not fit (pack_integrity.py) is refused, naming the zones;
---broken-packs builds anyway.
+T-5435: the build bundles the commit's registry.json and market-rows.json over the packs it links (the freeze's or
+live data/packs), so a build whose zones those packs do not fit (pack_integrity.py) is refused, naming the zones.
 
 T-5436: a successful build then asks checks/load-invariants.mjs whether its load invariants are due on it
 (T-5478: and checks/walk.mjs whether a camera walk is).
 
-Usage: venv\Scripts\python.exe trainworld/tools/ops/snap8800.py <commit> [<freeze> | --live] [--broken-packs] [--log <file>]
+Usage: venv\Scripts\python.exe trainworld/tools/ops/snap8800.py <commit> [<freeze> | --live] [--log <file>]
 """
 import datetime
 import json
@@ -122,44 +122,49 @@ def main(argv):
         log = argv[i + 1]
         argv = argv[:i] + argv[i + 2:]
     live = "--live" in argv
-    broken_ok = "--broken-packs" in argv
-    argv = [a for a in argv if a not in ("--live", "--broken-packs")]
+    argv = [a for a in argv if a != "--live"]
     if not argv or len(argv) > 2 or (live and len(argv) > 1):
         print(__doc__)
         return 2
     if len(argv) == 1 and not live:
         owner = rebuildq.run_owns_packs()
-        if owner:
-            fs = freeze.freezes(MAPS / "trainworld")
+        fs = freeze.freezes(MAPS / "trainworld")
+        match = next((p for p in fs if not unlike(p, argv[0])), None)
+        if match is not None:
+            argv = [argv[0], match.name]
+            print(f"building with freeze {match.name} (its game json matches {argv[0][:9]})")
+        elif owner or fs:
+            prefix = f"{owner}; " if owner else ""
             if not fs:
-                print(f"{owner}, and data/frozen has no freeze: 8800 not rebuilt (name a freeze, --live, or wait for the run)")
-                return 1
-            off = unlike(fs[0], argv[0])
-            if off:
-                print(f"{owner}; the newest freeze, {fs[0].name}, has other {', '.join(off)} than {argv[0][:9]}, so its packs would not "
-                      f"fit the build's registry: 8800 not rebuilt. Name a freeze that fits, --live for the live packs, or wait for the run")
-                return 1
-            argv = [argv[0], fs[0].name]
-            print(f"{owner}: building with the newest freeze, {fs[0].name} (its game json is {argv[0][:9]}'s)")
+                print(f"{prefix}data/frozen has no freeze: 8800 not rebuilt (name a freeze, --live, or wait for the run)")
+            else:
+                off = unlike(fs[0], argv[0])
+                print(f"{prefix}no freeze in data/frozen matches {argv[0][:9]}'s game json (newest {fs[0].name} differs in "
+                      f"{', '.join(off)}): 8800 not rebuilt. Sync master (venv\\Scripts\\python.exe "
+                      f"trainworld/pipeline/run_commit.py sync), name a freeze, or pass --live")
+            return 1
+    frozen_path = None
     if len(argv) == 2:  # a named freeze: its registry must not lack a zone the commit ships (T-4767)
-        reg = json.loads((freeze.pick(MAPS / "trainworld", argv[1]) / "game/registry.json").read_text(encoding="utf-8"))
+        frozen_path = freeze.pick(MAPS / "trainworld", argv[1])
+        reg = json.loads((frozen_path / "game/registry.json").read_text(encoding="utf-8"))
         table = freeze.git_json(MAPS / "trainworld", argv[0], "app/src/game/zone-successors.json") or {}
         problem = freeze.lacks_message(freeze.unshipped({c["id"] for c in reg["cities"]}, MAPS / "trainworld", argv[0], table),
                                        f"freeze {argv[1]}'s registry", f"{argv[0][:9]}")
         if problem:
             print(f"8800 not rebuilt: {problem}; or name another freeze, or --live")
             return 1
-    packs = freeze.pick(MAPS / "trainworld", argv[1]) / "packs" if len(argv) == 2 else MAPS / "trainworld" / "data" / "packs"
-    reg, rows = pack_integrity.load_game(argv[0], repo=MAPS / "trainworld")
-    fit = pack_integrity.check(reg, rows, packs, MAPS / "trainworld" / "data" / "packs" / "market-drives.bin")
-    if not fit.ok():
-        print(f"{argv[0][:9]}'s registry.json and market-rows.json do not fit {packs}: {fit.short()}")
-        print("\n".join(fit.lines()))
-        if not broken_ok:
-            print("8800 not rebuilt: restore the packs, commit the game json that fits them, or name a freeze that fits; "
-                  "--broken-packs builds anyway")
+    packs = frozen_path / "packs" if frozen_path else MAPS / "trainworld" / "data" / "packs"
+    man = json.loads((frozen_path / "manifest.json").read_text(encoding="utf-8")) if frozen_path else {}
+    # C (T-5897): trust manifest pack_fit when the commit's game json equals the freeze's; run pack_integrity otherwise
+    if not (frozen_path and man.get("pack_fit") is True and not unlike(frozen_path, argv[0])):
+        reg, rows = pack_integrity.load_game(argv[0], repo=MAPS / "trainworld")
+        fit = pack_integrity.check(reg, rows, packs, packs / "market-drives.bin")
+        if not fit.ok():
+            print(f"{argv[0][:9]}'s registry.json and market-rows.json do not fit {packs}: {fit.short()}")
+            print("\n".join(fit.lines()))
+            print("8800 not rebuilt: sync master (venv\\Scripts\\python.exe trainworld/pipeline/run_commit.py sync), "
+                  "name a freeze that fits, or pass --live")
             return 1
-        print("--broken-packs: building anyway; the zones above will be broken in it")
     script = "snapbuild.cmd" if len(argv) == 1 else "snapbuild-frozen.cmd"
     cmd = ["cmd", "/c", str(Path("trainworld") / "checks" / script), *argv]
     lock = MAPS / "trainworld" / "data" / "work" / "snapbuild.lock"

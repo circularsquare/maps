@@ -1,24 +1,23 @@
-"""T-4760: a world run or rebuild job commits the tracked game json it wrote when it ends, so the main tree's json is
-dirty only while a run is going.
+"""T-4760, T-5896: one writer for master's world game json, plus pipeline-file commits.
 
-    python -I pipeline/run_commit.py [label] [--root DIR] [--force] [--dry]    commit what is dirty now (by hand: after a
-                                                                               window ended, or a run that was killed)
+    python -I pipeline/run_commit.py sync [label] [--root DIR] [--force] [--dry]  set master's game json to the newest
+                                                                                  freeze's copies (by blob, without
+                                                                                  touching the working tree)
+    python -I pipeline/run_commit.py [label] [--root DIR] [--force] [--dry]       commit dirty pipeline files and sync
 
-OUTPUTS is the one list of tracked files the pipeline writes. world_run.py calls commit() at the start of its freeze (so a
-freeze always matches a commit) and at the end of a run, a join, a market step and a reseam; tools/rebuildq.py after a job
-that wrote data and ended clean. It commits the changed files of the list with explicit paths and one sentence
-(docs/orchestrator-ref.md "Commit without asking"), under data/work/landing.lock, the file landings take (an exclusive create of
-{pid, since}), so it never meets a landing's merge. Nothing is committed (the files stay dirty, and it says why):
+Invariant (T-5896): master's copy of each game file the pipeline writes (freeze.GAME) changes only from a freeze's own
+copies, via `sync`. `sync` hashes each `data/frozen/<stamp>/game/*` file into git, writes a tree from HEAD with those
+blobs in a temporary index, commits, moves master by compare-and-swap under data/work/landing.lock, and refreshes only
+those paths in the main index. The working tree is never touched: live game json stays the run's scratch, and a stopped,
+faulted, parked-out, --no-join or --build-only run commits only PIPELINE_OUTPUTS (world_plan.json, borders.json), never
+game json. `sync` is idempotent: when master already matches the newest freeze, it does nothing.
 
-- another world run is live (its rows may be registered and not yet joined): the last run to end commits them all;
-- HEAD is not master (a tree), or a merge window (agent-tree.mjs hold) is open, since master is to stand still in one;
-- the registry lacks a zone once shipped that is lost: no successor chain ends at a registered zone, an entry of none or
-  a plan row being rebuilt (freeze.classify, T-5705); a zone being rebuilt (pending) passes, as zones_shipped.json keeps
-  its id after the commit drops it from HEAD. Commit by hand with --force once the loss is meant;
-- landing.lock stays held by a live landing for 30 minutes.
+Before syncing, `sync` writes pipeline/zones_shipped.json (every id once shipped from freeze.baseline less those a
+successor resolves, against the freeze's registry) and includes it in the same commit, so HEAD's registry and
+zones_shipped.json move together.
 
-Before committing it writes pipeline/zones_shipped.json (in OUTPUTS): every id once shipped (freeze.baseline) less those
-a successor resolves, so the ids a freeze or commit must account for stay in git after HEAD's registry drops them.
+Nothing is committed (and it says why) when HEAD is not master (unless --force), a merge window (agent-tree.mjs hold)
+is open, zones_shipped.json cannot be read, or landing.lock stays held by a live landing for 30 minutes.
 """
 import contextlib
 import datetime
@@ -26,6 +25,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -35,16 +35,17 @@ import freeze  # noqa: E402
 import shared_lock  # noqa: E402
 
 GAME_DIR = "app/src/game"
-OUTPUTS = (*(f"{GAME_DIR}/{g}" for g in freeze.GAME),
-           f"{GAME_DIR}/realms.json", f"{GAME_DIR}/start-difficulty.json", f"{GAME_DIR}/countryIncome.json",
-           f"{GAME_DIR}/zone-successors.json", "pipeline/world_plan.json", "pipeline/borders.json", freeze.SHIPPED)
+GAME_OUTPUTS = tuple(f"{GAME_DIR}/{g}" for g in freeze.GAME)
+PIPELINE_OUTPUTS = ("pipeline/world_plan.json", "pipeline/borders.json", freeze.SHIPPED)
+# T-5897 (S1): one list of every tracked file the pipeline writes (simbin.code_on ignores these).
+OUTPUTS = (*GAME_OUTPUTS, *PIPELINE_OUTPUTS)
 WAIT_S = 30 * 60
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
-def git(repo, *args):
+def git(repo, *args, env=None):
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", creationflags=NO_WINDOW)
+                          errors="replace", env=env, creationflags=NO_WINDOW)
 
 
 class Refused(Exception):
@@ -108,72 +109,322 @@ def dirty(repo, rels):
     return changed, new
 
 
-def commit(root, label, ignore=(), force=False, dry=False, say=None, wait_s=WAIT_S):
-    """Commits root's changed OUTPUTS. Returns (what happened, problem): problem is None when nothing is wrong (committed, or
-    nothing to commit, or left for the last run to end), else why the files stay dirty. ignore: lock stems of this process's own
-    run, which don't count as another live run."""
-    say = say or (lambda m: print(m, flush=True))
+def _repo_info(root):
     root = Path(root).resolve()
     top = git(root, "rev-parse", "--show-toplevel")
     if top.returncode:
-        return "not a git tree", None
+        return None
     repo = Path(top.stdout.strip()).resolve()
-    sub = root.relative_to(repo).as_posix()
-    rels = [f"{sub}/{o}" if sub != "." else o for o in OUTPUTS if (root / o).exists()]
-    changed, _ = dirty(repo, rels)
-    if not changed:
-        return "nothing to commit", None
-    names = [Path(p).name for p in changed]
+    return root, repo, root.relative_to(repo).as_posix()
+
+
+def _rel(sub, path):
+    return f"{sub}/{path}" if sub != "." else path
+
+
+def _head_blob(repo, rev, repo_rel):
+    r = git(repo, "rev-parse", "--verify", f"{rev}:{repo_rel}")
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def _hash_blob(repo, repo_rel, abs_path, write=False):
+    args = ["hash-object", *(("-w",) if write else ()), "--path", repo_rel, str(abs_path)]
+    r = git(repo, *args)
+    if r.returncode:
+        raise RuntimeError(f"git hash-object failed for {repo_rel}: {(r.stderr or r.stdout).strip()[-200:]}")
+    return r.stdout.strip()
+
+
+def _freeze_diffs(repo, sub, rev, latest):
+    """[(repo_rel, abs_path)] of freeze.GAME files in `latest` whose blob differs from `rev`."""
+    out = []
+    for g in freeze.GAME:
+        src = latest / "game" / g
+        if not src.is_file():
+            continue
+        rel = _rel(sub, f"{GAME_DIR}/{g}")
+        if _hash_blob(repo, rel, src) != _head_blob(repo, rev, rel):
+            out.append((rel, src))
+    return out
+
+
+def _refresh_index(repo, rels):
+    """Reset ONLY the main index entries for `rels` to HEAD (never touches the working tree). Returns error or None."""
+    if not rels:
+        return None
+    r = None
+    for _ in range(6):
+        r = git(repo, "reset", "-q", "HEAD", "--", *rels)
+        if r.returncode == 0 or "index.lock" not in r.stderr:
+            break
+        time.sleep(2)
+    return None if (r and r.returncode == 0) else (r.stderr or r.stdout).strip()[-300:]
+
+
+def _repair_staged(repo, rels):
+    """If a previous sync moved HEAD but failed to refresh the main index, heal those staged entries now."""
+    r = git(repo, "diff", "--cached", "--name-only", "--", *rels)
+    if r.returncode == 0 and r.stdout.strip():
+        return _refresh_index(repo, rels)
+    return None
+
+
+def _git_in_progress(repo):
+    """Return ref name if a merge, cherry-pick or revert is in progress on `repo`, else None."""
+    for ref in ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"):
+        if git(repo, "rev-parse", "--verify", "-q", ref).returncode == 0:
+            return ref
+    return None
+
+
+def _freeze_problem(latest, root):
+    """Why `latest` may not be synced to master without --force, or None when it is safe to sync."""
+    man = json.loads((latest / "manifest.json").read_text(encoding="utf-8"))
+    reasons = []
+    if man.get("forced_live"):
+        reasons.append("frozen with --force while a run was live")
+    if man.get("dropped"):
+        reasons.append(f"dropped {len(man['dropped'])} lost zone(s)")
+    if man.get("missing"):
+        reasons.append(f"missing {len(man['missing'])} pack file(s)")
+    if man.get("unchecked"):
+        reasons.append("baseline was unreadable at freeze time")
+    fit_ok, fit_lines = freeze.fit_ok(latest)
+    if not fit_ok:
+        reasons.append(f"pack mismatch ({'; '.join(fit_lines[:3])})" if fit_lines else "pack mismatch")
+    reg_path = latest / "game/registry.json"
+    if reg_path.is_file():
+        reg = json.loads(reg_path.read_text(encoding="utf-8"))
+        have = {c["id"] for c in reg["cities"]}
+        base = freeze.baseline(root)
+        got = freeze.classify(have, root, base)
+        lost_msg = freeze.shipped_message(got and got[1], f"freeze {latest.name}", base)
+        if lost_msg:
+            reasons.append(lost_msg)
+    if not reasons:
+        return None
+    return f"freeze {latest.name} not synced: {'; '.join(reasons)} (run_commit.py sync --force overrides)"
+
+
+def _select_freeze(root, stamp=None, force=False):
+    """(freeze_path, skipped[(name, reason)], error). With no stamp and no --force, picks the newest freeze that passes
+    _freeze_problem, recording any newer ones it skipped."""
+    fs = freeze.freezes(root)
+    if not fs:
+        return None, [], None
+    if stamp is not None:
+        for p in fs:
+            if p.name == stamp:
+                prob = None if force else _freeze_problem(p, root)
+                return (None, [], prob) if prob else (p, [], None)
+        return None, [], f"no freeze {stamp} in {freeze.frozen_dir(root)}"
+    if force:
+        return fs[0], [], None
+    skipped = []
+    for p in fs:
+        prob = _freeze_problem(p, root)
+        if prob is None:
+            return p, skipped, None
+        skipped.append((p.name, prob))
+    return None, skipped, f"no passing freeze in {freeze.frozen_dir(root)} (newest {skipped[0][0]}: {skipped[0][1]})"
+
+
+def sync(root, label=None, force=False, dry=False, say=None, wait_s=WAIT_S, stamp=None):
+    """T-5896: set master's freeze.GAME files to the newest passing (or named) freeze's copies, by blob, without
+    touching the working tree. Idempotent: returns ('nothing to sync', None) when master already matches. Never raises."""
+    say = say or (lambda m: print(m, flush=True))
+    try:
+        return _sync(root, label, force, dry, say, wait_s, stamp)
+    except Refused as x:
+        say(f"  game json not synced: {x}")
+        if "merge window" in str(x):
+            return "not synced (merge window)", None
+        return "not synced", str(x)
+    except Exception as e:  # noqa: BLE001 — never crash write_report or rebuildq
+        msg = f"sync failed: {type(e).__name__}: {e}"
+        say(f"  {msg}")
+        return "not synced", msg
+
+
+def _skip_note(skipped):
+    return f" (skipped {', '.join(s for s, _ in skipped)})" if skipped else ""
+
+
+def _sync(root, label, force, dry, say, wait_s, stamp):
+    info = _repo_info(root)
+    if info is None:
+        return "not a git tree", None
+    root, repo, sub = info
     branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
     if branch != "master" and not force:
-        return f"not committed: {repo} is on {branch}, not master", None
-    others = [s for s in freeze.live_runs(root) if s not in ignore]
-    if others:
-        say(f"  game json not committed yet ({', '.join(names)}): {' '.join(others)} live; the last run to end commits it")
-        return "left for the live run", None
-    try:
-        with landing_lock(root, f"run commit {label}", wait_s=wait_s):
-            with shared_lock.held("registry", "run_commit", root=root), shared_lock.held("plan", "run_commit", root=root):
-                changed, new = dirty(repo, rels)  # again, under the locks
-                if not changed:
-                    return "nothing to commit", None
-                reg = shared_lock.read_json(root / GAME_DIR / "registry.json")
+        return f"not synced: {repo} is on {branch}, not master", None
+    in_prog = _git_in_progress(repo)
+    if in_prog:
+        return "not synced", f"a git operation is in progress on master ({in_prog} exists)"
+    latest, skipped, err = _select_freeze(root, stamp=stamp, force=force)
+    if err:
+        return "not synced", err
+    if latest is None:
+        return "no freeze to sync", None
+    if skipped:
+        say(f"  sync skipped unverified freeze(s): {'; '.join(f'{n} ({r})' for n, r in skipped)}")
+    sync_rels = [_rel(sub, f"{GAME_DIR}/{g}") for g in freeze.GAME] + [_rel(sub, freeze.SHIPPED)]
+    note = _skip_note(skipped)
+    if not _freeze_diffs(repo, sub, "HEAD", latest):
+        if not dry:
+            idx_err = _repair_staged(repo, sync_rels)
+            if idx_err:
+                return f"nothing to sync{note}; index not refreshed", f"main index refresh failed: {idx_err}"
+        return f"nothing to sync{note}", None
+    with landing_lock(root, f"sync {label or latest.name}", wait_s=wait_s):
+        with shared_lock.held("plan", "run_commit", root=root):
+            latest, skipped, err = _select_freeze(root, stamp=stamp, force=force)
+            if err:
+                return "not synced", err
+            if latest is None:
+                return "no freeze to sync", None
+            note = _skip_note(skipped)
+            ref = git(repo, "symbolic-ref", "-q", "HEAD").stdout.strip()
+            if not ref:
+                return "not synced", "HEAD is detached"
+            in_prog = _git_in_progress(repo)
+            if in_prog:
+                return "not synced", f"a git operation is in progress on master ({in_prog} exists)"
+            reg_path = latest / "game/registry.json"
+            if reg_path.is_file():
+                reg = json.loads(reg_path.read_text(encoding="utf-8"))
                 have = {c["id"] for c in reg["cities"]}
                 base = freeze.baseline(root)
                 got = freeze.classify(have, root, base)
-                lost = freeze.shipped_message(got and got[1], "registry.json", base)
-                if lost and not force:
-                    return "not committed", f"{lost}; the files stay dirty (python -I pipeline/run_commit.py {label!r} --force commits them)"
+                if got is None and not force:
+                    return "not synced", freeze.shipped_message(None, "sync", base)
                 if got is not None and not dry:
-                    # pending and lost ids stay in the list, so a commit that drops them from HEAD still remembers them
                     keep = {*have, *got[0], *got[1]}
                     freeze.write_shipped(root, {**{z: r for z, r in base.items() if z in keep}, **freeze.registry_rows([reg])})
-                    changed, new = dirty(repo, rels)
-                names = [Path(p).name for p in changed]
-                msg = f"{label}: the game json the run wrote ({', '.join(names)})"
+            shipped_path = root / freeze.SHIPPED
+            shipped_rel = _rel(sub, freeze.SHIPPED)
+            for attempt in range(3):  # retry compare-and-swap if a hand commit moved HEAD
+                head_sha = git(repo, "rev-parse", "HEAD").stdout.strip()
+                updates = _freeze_diffs(repo, sub, head_sha, latest)
+                if not updates:
+                    if not dry:
+                        idx_err = _repair_staged(repo, sync_rels)
+                        if idx_err:
+                            return f"nothing to sync{note}; index not refreshed", f"main index refresh failed: {idx_err}"
+                    return f"nothing to sync{note}", None
+                if shipped_path.is_file() and _hash_blob(repo, shipped_rel, shipped_path) != _head_blob(repo, head_sha, shipped_rel):
+                    updates.append((shipped_rel, shipped_path))
+                names = [Path(rel).name for rel, _ in updates]
+                tag = label or latest.name
+                msg = f"{tag}: sync game json from freeze {latest.name} ({', '.join(names)})"
                 if dry:
-                    return f"would commit: {msg}", None
-                if new:
-                    git(repo, "add", "--", *new)
-                for attempt in range(6):  # another process's git may hold index.lock for a moment
-                    r = git(repo, "commit", "-m", msg, "--", *changed)
-                    if r.returncode == 0 or "index.lock" not in r.stderr:
-                        break
-                    time.sleep(2)
-                if r.returncode:
-                    return "not committed", f"git commit failed: {(r.stderr or r.stdout).strip()[-300:]}"
-                h = git(repo, "rev-parse", "--short", "HEAD").stdout.strip()
-                say(f"  committed {h}: {msg}")
-                return f"committed {h}", None
+                    return f"would sync: {msg}{note}", None
+                blobs = [(rel, _hash_blob(repo, rel, src, write=True)) for rel, src in updates]
+                cacheinfo = [arg for rel, sha in blobs for arg in ("--cacheinfo", f"100644,{sha},{rel}")]
+                with tempfile.TemporaryDirectory() as td:
+                    env = {**os.environ, "GIT_INDEX_FILE": str(Path(td) / "index")}
+                    for args in (("read-tree", head_sha), ("update-index", "--add", *cacheinfo)):
+                        r = git(repo, *args, env=env)
+                        if r.returncode:
+                            return "not synced", f"git {args[0]} failed: {(r.stderr or r.stdout).strip()[-300:]}"
+                    wt = git(repo, "write-tree", env=env)
+                    if wt.returncode:
+                        return "not synced", f"git write-tree failed: {(wt.stderr or wt.stdout).strip()[-300:]}"
+                    tree_sha = wt.stdout.strip()
+                if tree_sha == git(repo, "rev-parse", f"{head_sha}^{{tree}}").stdout.strip():
+                    return f"nothing to sync{note}", None
+                ct = git(repo, "commit-tree", tree_sha, "-p", head_sha, "-m", msg)
+                if ct.returncode:
+                    return "not synced", f"git commit-tree failed: {(ct.stderr or ct.stdout).strip()[-300:]}"
+                new_sha = ct.stdout.strip()
+                ur = git(repo, "update-ref", "-m", msg, ref, new_sha, head_sha)
+                if ur.returncode == 0:
+                    h = git(repo, "rev-parse", "--short", new_sha).stdout.strip() or new_sha[:9]
+                    idx_err = _refresh_index(repo, [rel for rel, _ in blobs])
+                    if idx_err:
+                        return f"synced {h}{note}; index not refreshed", f"committed {h} but main index refresh failed: {idx_err}"
+                    say(f"  synced {h}: {msg}{note}")
+                    return f"synced {h}{note}", None
+                if attempt == 2:
+                    return "not synced", f"git update-ref failed after 3 attempts: {(ur.stderr or ur.stdout).strip()[-300:]}"
+                time.sleep(0.5)
+    return "not synced", "update-ref loop exited unexpectedly"
+
+
+def commit_pipeline(root, label, force=False, dry=False, say=None, wait_s=WAIT_S):
+    """Commit root's dirty PIPELINE_OUTPUTS only (never app/src/game/*) under landing.lock and the plan lock. Never raises."""
+    say = say or (lambda m: print(m, flush=True))
+    try:
+        return _commit_pipeline(root, label, force, dry, say, wait_s)
     except Refused as x:
-        say(f"  game json not committed: {x}")
-        return "not committed", None if "merge window" in str(x) else str(x)
+        say(f"  pipeline files not committed: {x}")
+        if "merge window" in str(x):
+            return "not committed (merge window)", None
+        return "not committed", str(x)
+    except Exception as e:  # noqa: BLE001 — never crash write_report or rebuildq
+        msg = f"pipeline commit failed: {type(e).__name__}: {e}"
+        say(f"  {msg}")
+        return "not committed", msg
+
+
+def _commit_pipeline(root, label, force, dry, say, wait_s):
+    info = _repo_info(root)
+    if info is None:
+        return "not a git tree", None
+    root, repo, sub = info
+    rels = [_rel(sub, o) for o in PIPELINE_OUTPUTS if (root / o).exists()]
+    changed, _ = dirty(repo, rels)
+    if not changed:
+        return "nothing to commit", None
+    branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+    if branch != "master" and not force:
+        return f"not committed: {repo} is on {branch}, not master", None
+    with landing_lock(root, f"run commit {label}", wait_s=wait_s):
+        with shared_lock.held("plan", "run_commit", root=root):
+            changed, new = dirty(repo, rels)  # again, under the locks
+            if not changed:
+                return "nothing to commit", None
+            names = [Path(p).name for p in changed]
+            msg = f"{label}: pipeline files ({', '.join(names)})"
+            if dry:
+                return f"would commit: {msg}", None
+            if new:
+                git(repo, "add", "--", *new)
+            for attempt in range(6):  # another process's git may hold index.lock for a moment
+                r = git(repo, "commit", "-m", msg, "--", *changed)
+                if r.returncode == 0 or "index.lock" not in r.stderr:
+                    break
+                time.sleep(2)
+            if r.returncode:
+                return "not committed", f"git commit failed: {(r.stderr or r.stdout).strip()[-300:]}"
+            h = git(repo, "rev-parse", "--short", "HEAD").stdout.strip()
+            say(f"  committed {h}: {msg}")
+            return f"committed {h}", None
+
+
+def commit(root, label, force=False, dry=False, say=None, wait_s=WAIT_S):
+    """Commit root's dirty pipeline files and sync master's game json to the newest freeze (no-op if already in sync).
+    Never commits working copies of app/src/game/*."""
+    say = say or (lambda m: print(m, flush=True))
+    pw, pp = commit_pipeline(root, label, force=force, dry=dry, say=say, wait_s=wait_s)
+    sw, sp = sync(root, label, force=force, dry=dry, say=say, wait_s=wait_s)
+    probs = [p for p in (pp, sp) if p]
+    parts = [w for w in (pw, sw) if w not in ("nothing to commit", "nothing to sync", "no freeze to sync")]
+    return ("; ".join(parts) if parts else "nothing to commit"), ("; ".join(probs) if probs else None)
 
 
 def main(argv):
-    root = Path(argv[argv.index("--root") + 1]) if "--root" in argv else freeze.ROOT
-    pos = [a for i, a in enumerate(argv) if not a.startswith("--") and not (i and argv[i - 1] == "--root")]
-    what, problem = commit(root, pos[0] if pos else "run outputs", force="--force" in argv, dry="--dry" in argv)
+    def opt(flag, default=None):
+        return argv[argv.index(flag) + 1] if flag in argv else default
+    root = Path(opt("--root", freeze.ROOT))
+    stamp = opt("--freeze")
+    valued = {i for i, a in enumerate(argv) if i and argv[i - 1] in ("--root", "--freeze")}
+    pos = [a for i, a in enumerate(argv) if not a.startswith("--") and i not in valued]
+    force, dry = "--force" in argv, "--dry" in argv
+    if pos and pos[0] == "sync":
+        what, problem = sync(root, pos[1] if len(pos) > 1 else None, force=force, dry=dry, stamp=stamp)
+    else:
+        what, problem = commit(root, pos[0] if pos else "run outputs", force=force, dry=dry)
     print(what + (f"\nPROBLEM: {problem}" if problem else ""))
     sys.exit(2 if problem else 0)
 

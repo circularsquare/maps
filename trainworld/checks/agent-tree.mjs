@@ -304,28 +304,31 @@ function changes(dir, into = 'master') {
 // T-2631: the tree's data/ is the main tree's, and it is built from master's app/src/game/*.json (registry,
 // market rows, realms ...); a tree whose copies differ runs with packs its json does not match, and a refused
 // market pack is only a console warning. Warns, never stops: the tree may have changed one on purpose.
+// T-5898 (S3): compare only with the main tree's working copy (master lags behind the live scratch during a run).
 const GAME_JSON = 'trainworld/app/src/game';
+let _worldGameSet = null;
+function worldGameFiles() {
+  if (_worldGameSet) return _worldGameSet;
+  const r = execFileSync(pythonExe(), ['-I', path.join(here, 'trainworld', 'pipeline', 'freeze.py'), 'game-files'],
+    { encoding: 'utf8', windowsHide: true });
+  _worldGameSet = new Set(JSON.parse(r));
+  return _worldGameSet;
+}
 function warnGameJson(dir, when, copied = [], ref = 'master') {
   const rels = git(maps, 'ls-tree', '--name-only', ref, `${GAME_JSON}/`).split('\n').filter((f) => f.endsWith('.json'));
   const behind = [];
   for (const rel of rels) {
     const mine = path.join(dir, rel);
     if (!fs.existsSync(mine)) { behind.push(`${rel} (missing in the tree)`); continue; }
-    // git show gives LF, a checkout may be CRLF
     const lf = (b) => Buffer.from(b.toString('latin1').replace(/\r\n/g, '\n'), 'latin1');
     const have = lf(fs.readFileSync(mine));
-    let committed = null;
-    try { committed = execFileSync('git', ['-C', maps, 'show', `${ref}:${rel}`], { maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { /* not committed */ }
     const main = path.join(maps, rel);
     const live = fs.existsSync(main) ? lf(fs.readFileSync(main)) : null;
-    const notes = [];
-    if (committed && !copied.includes(rel) && !have.equals(lf(committed))) notes.push("differs from master's committed copy");
-    if (live && !have.equals(live)) notes.push("differs from the main tree's working copy");
-    if (notes.length) behind.push(`${path.basename(rel)} ${notes.join(' and ')}`);
+    if (live && !copied.includes(rel) && !have.equals(live)) behind.push(`${path.basename(rel)} differs from the main tree's working copy`);
   }
   if (!behind.length) return;
-  warn(`WARNING: ${when}, app/src/game json in ${path.basename(dir)} is out of step with master:\n  ${behind.join('\n  ')}\n` +
-    `The tree shares master's data/packs, so a page here may refuse a market pack ("demand: market pack X would not open") and run with no regional market; smoke fails on that.\n` +
+  warn(`WARNING: ${when}, app/src/game json in ${path.basename(dir)} is out of step with the main tree:\n  ${behind.join('\n  ')}\n` +
+    `The tree shares the main tree's data/packs, so a page here may refuse a market pack ("demand: market pack X would not open") and run with no regional market; smoke fails on that.\n` +
     `Unless you changed these on purpose, copy the main tree's version of each (the packs were built for it).`);
 }
 
@@ -750,6 +753,14 @@ function preflight(dir, skip = []) {
   const { tw, other } = changes(dir);
   if (other.length) return { error: `changes outside trainworld/, land them by hand:\n  ${other.join('\n  ')}` };
   const own = tw.filter((f) => !drop.has(f));
+  const gameEdits = own.filter((f) => worldGameFiles().has(f));
+  if (gameEdits.length) {
+    return {
+      error: `refused: a landing may not edit world game files directly (master's copies come only from freezes via run_commit.py sync):\n` +
+        `  ${gameEdits.join('\n  ')}\n` +
+        `Make the change through a pipeline step or a rebuild-queue job (tools/rebuildq.py) that writes the file and freezes.`,
+    };
+  }
   const blockers = mainBlockers(own, maps);
   if (blockers.length) return { error: blockerMessage(blockers, maps) };
   if (own.length) return { tw: own };
@@ -889,7 +900,6 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, sk
   if (pre.error) fail(pre.error);
   const tw = pre.tw;
   const mainWasm = wantsMainWasm(tw, skipChecks);
-  warnGameJson(dir, 'land');
   commitWipAndFlattenMerges(dir);
   // T-4880: the commit is built on the master it was rebased onto and checked against (base), never on whatever master is by
   // then. A commit landing on master in between (the orchestrator's, while the checks ran: 2026-11-30, 214f80b0b) would otherwise

@@ -6,6 +6,7 @@ import io
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -22,7 +23,15 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def city(zid, x):
-    return {"id": zid, "name": zid.upper(), "origin": {"lon": x, "lat": 0.0}, "center": [x, 0.0]}
+    return {"id": zid, "name": zid.upper(), "place": x, "origin": {"lon": x, "lat": 0.0}, "center": [x, 0.0]}
+
+
+def make_drives(ids):
+    b = bytearray(b"TWD1") + struct.pack("<I", len(ids))
+    for z in ids:
+        enc = z.encode("utf-8")
+        b += struct.pack("<B", len(enc)) + enc
+    return bytes(b + struct.pack(f"<{len(ids)}H", *([0] * len(ids))) + struct.pack("<I", 0))
 
 
 class Root:
@@ -57,10 +66,17 @@ class Root:
         (self.p / rel).write_text(json.dumps(obj), encoding="utf-8")
 
     def registry(self, ids):
+        order = [z for z in "abcdefgh" if z in ids]
         self.write("app/src/game/registry.json", {"cities": [city(z, i) for i, z in enumerate("abcdefgh") if z in ids]})
-        for z in ids:
+        self.write("app/src/game/market-rows.json", {z: {"zone": z, "place": i, "zones": 0, "lon": i, "lat": 0.0}
+                                                     for i, z in enumerate("abcdefgh") if z in ids})
+        for i, z in enumerate("abcdefgh"):
+            if z not in ids:
+                continue
             for x in freeze.ZONE_FILES:
-                (self.p / "data/packs" / (z + x)).write_text("{}", encoding="utf-8")
+                body = json.dumps({"zone": z, "place": i, "zones": []}) if x == ".market.json" else "{}"
+                (self.p / "data/packs" / (z + x)).write_text(body, encoding="utf-8")
+        (self.p / "data/packs/market-drives.bin").write_bytes(make_drives(order))
 
     def plan(self, rows):
         self.write("pipeline/world_plan.json", {"metros": [{"id": z, "status": s, "units": {"u": 1}} for z, s in rows.items()]})
@@ -70,6 +86,9 @@ class Root:
 
     def commit(self, force=False):
         return run_commit.commit(self.p, "test", force=force, say=lambda m: None)
+
+    def sync(self, force=False):
+        return run_commit.sync(self.p, "test", force=force, say=lambda m: None)
 
     def freeze(self, force=False):
         """Renamed to a stamp of its own in order, as freezes a test makes can share a second."""
@@ -97,27 +116,31 @@ class FreezeBaseline(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_pending_row_passes_commit_and_freeze_carries_it(self):
+    def test_pending_row_passes_freeze_and_sync_carries_it(self):
         self.r.registry(["a", "b", "c"])  # d's rebuild unregistered it
         self.r.plan({"a": "shipped", "b": "shipped", "c": "shipped", "d": "built"})
         self.assertEqual(self.r.classify(), (["d"], []))
+        # T-5896: committing before a freeze commits only pipeline files, never working registry.json
         what, problem = self.r.commit()
         self.assertIsNone(problem, what)
-        self.assertTrue(what.startswith("committed"), what)
-        self.assertNotIn('"d"', self.r.git("show", "HEAD:./app/src/game/registry.json"))
-        self.assertIn("d", json.loads(self.r.git("show", f"HEAD:./{freeze.SHIPPED}")), "the git list keeps the id HEAD dropped")
+        self.assertIn('"d"', self.r.git("show", "HEAD:./app/src/game/registry.json"))
         carried = carried_by(self.r.freeze())
         self.assertEqual(carried["d"]["status"], "built")
         self.assertFalse(carried["d"]["files"], "in no freeze before, so a record only")
+        what, problem = self.r.sync()
+        self.assertIsNone(problem, what)
+        self.assertTrue(what.startswith("synced"), what)
+        self.assertNotIn('"d"', self.r.git("show", "HEAD:./app/src/game/registry.json"))
+        self.assertIn("d", json.loads(self.r.git("show", f"HEAD:./{freeze.SHIPPED}")), "the git list keeps the id HEAD dropped")
 
-    def test_lost_refuses_commit_and_freeze(self):
+    def test_lost_refuses_freeze_and_leaves_head_untouched(self):
         self.r.registry(["a", "b", "c"])  # d's row says shipped: plan and registry disagree
         self.assertEqual(self.r.classify(), ([], ["d"]))
-        what, problem = self.r.commit()
-        self.assertEqual(what, "not committed")
-        self.assertIn("once shipped that no successor or plan row being rebuilt accounts for: D (d)", problem)
         with self.assertRaises(SystemExit):
             self.r.freeze()
+        what, problem = self.r.commit()
+        self.assertIsNone(problem, what)
+        self.assertIn('"d"', self.r.git("show", "HEAD:./app/src/game/registry.json"), "no freeze -> HEAD keeps d")
 
     def test_successor_chains(self):
         self.r.registry(["a", "b"])
@@ -132,23 +155,25 @@ class FreezeBaseline(unittest.TestCase):
     def test_resolved_ids_leave_the_list(self):
         self.r.registry(["a", "b", "c"])
         self.r.successors({"d": "a"})
-        self.assertIsNone(self.r.commit()[1])
+        self.r.freeze()
+        self.assertIsNone(self.r.sync()[1])
         self.assertNotIn("d", json.loads(self.r.git("show", f"HEAD:./{freeze.SHIPPED}")))
 
     def test_forced_freeze_then_normal_one_still_carries(self):
         self.r.registry(["a", "b", "c"])
         self.r.plan({"a": "shipped", "b": "shipped", "c": "shipped", "d": "parked"})
-        self.assertIsNone(self.r.commit()[1])  # HEAD drops d
         self.assertIn("d", carried_by(self.r.freeze(force=True)))  # the newest freeze's registry lacks d too
+        self.assertIsNone(self.r.sync()[1])  # HEAD drops d
         self.assertNotIn("d", freeze.registry_rows([freeze.git_json(self.r.p, "HEAD", "app/src/game/registry.json")]))
         self.assertEqual(list(carried_by(self.r.freeze())), ["d"])
 
     def test_unreadable_list_refuses(self):
         self.r.registry(["a", "b", "c"])
         self.r.successors({"d": "a"})
+        self.r.freeze()  # freeze exists before zones_shipped.json disappears
         (self.r.p / freeze.SHIPPED).unlink()
         self.assertIsNone(self.r.classify())
-        self.assertEqual(self.r.commit()[0], "not committed")
+        self.assertEqual(self.r.sync()[0], "not synced")
         with self.assertRaises(SystemExit):
             self.r.freeze()
 
@@ -171,8 +196,6 @@ class Scratch(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.r = Root(self.tmp.name)
-        self.r.write("app/src/game/market-rows.json", {})
-        (self.r.p / "data/packs/market-drives.bin").write_bytes(b"\0")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -221,7 +244,7 @@ class Publishable(Scratch):
 
     def test_no_drives_refuses_and_old_freezes_count_by_files(self):
         (self.r.p / "data/packs/market-drives.bin").unlink()
-        path = self.frozen(publishable=None)  # a pre-S2 manifest: no `carried`, the field ignored
+        path = self.frozen(force=True, publishable=None, pack_mismatch=[])  # a pre-S2 manifest: no `carried`, the field ignored
         self.assertEqual(freeze.publishable_at(path), ["it has no intercity drive table (market-drives.bin)"])
         self.assertIn("no intercity drive table", self.refused_build(path))
 
@@ -327,11 +350,9 @@ class Carry(Scratch):
 
     def setUp(self):
         super().setUp()
-        self.r.write("app/src/game/market-rows.json", {z: {"zone": z} for z in "abcd"})
         (self.r.p / "data/packs/d.json").write_text('{"v": "shipped"}', encoding="utf-8")
         self.first = self.frozen()
         self.r.registry(["a", "b", "c"])  # d parked: unregistered, its pack rebuilt in place
-        self.r.write("app/src/game/market-rows.json", {z: {"zone": z} for z in "abc"})
         self.r.plan({"a": "shipped", "b": "shipped", "c": "shipped", "d": "parked"})
         new = self.r.p / "data/packs/d.json.part"
         new.write_text('{"v": "rebuilt"}', encoding="utf-8")
@@ -352,7 +373,7 @@ class Carry(Scratch):
         self.assertEqual(((last / "carried/d.json").stat().st_ino, (last / "carried/d.json").read_text(encoding="utf-8")), (ino, '{"v": "shipped"}'))
         self.assertEqual(freeze.check(last), [])
         entries = freeze.game_entries(last)
-        self.assertEqual((entries["market-rows.json"]["d"], entries["registry.json"]["d"]["name"]), ({"zone": "d"}, "D"))
+        self.assertEqual((entries["market-rows.json"]["d"]["zone"], entries["registry.json"]["d"]["name"]), ("d", "D"))
         self.assertNotIn('"d"', (last / "game/registry.json").read_text(encoding="utf-8"), "nothing carried is in the working state")
         self.assertIn("d", freeze.baseline(self.r.p))
 
@@ -369,7 +390,7 @@ class Carry(Scratch):
         self.r.plan({"a": "shipped", "b": "shipped", "c": "shipped", "d": "parked"})
         path = self.frozen()
         self.assertTrue(carried_by(path)["d"]["files"])
-        self.assertEqual(freeze.game_entries(path)["market-rows.json"]["d"], {"zone": "d"})
+        self.assertEqual(freeze.game_entries(path)["market-rows.json"]["d"]["zone"], "d")
 
     def test_carried_freeze_is_not_publishable_and_not_built(self):
         path = self.frozen()
@@ -378,9 +399,9 @@ class Carry(Scratch):
         self.assertIn("not publishable: D is parked", self.refused_build(path))
 
     def test_carried_freeze_matches_its_commit(self):
-        self.assertIsNone(self.r.commit()[1])
         path = self.frozen()
         self.assertIn("d", carried_by(path))
+        self.assertIsNone(self.r.sync()[1])
         sys.path.insert(0, str(Path(__file__).parents[1] / "tools/ops"))
         import snap8800
         with mock.patch.object(snap8800, "MAPS", self.r.p.parent):

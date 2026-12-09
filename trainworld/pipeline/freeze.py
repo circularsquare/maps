@@ -19,7 +19,7 @@ pipeline writer replaces a file (a .part renamed over it) and none rewrites one 
 would show a writer that did. Links need the volume data/packs is on (NTFS: no space, seconds).
 
 The runner freezes at the end of every run whose join ended clean, holding the packs lock
-(`--locked`), after committing the game json it wrote (run_commit.py, T-4760), so a freeze matches a commit. By hand, a freeze takes the packs and registry locks, waits for gates under way and
+(`--locked`), then syncs master's game json from the freeze's copies (run_commit.py sync, T-5896), so master matches the newest freeze. By hand, a freeze takes the packs and registry locks, waits for gates under way and
 refuses while a run is live, unless --force. The newest KEEP freezes stay, and the newest publishable one. A registered zone
 missing a file stops the freeze (it would not be a good state). So does a registry lacking a zone ever shipped
 (T-5705, `classify`) whose successor chain (zone-successors.json) ends neither at a registered zone or an entry of
@@ -60,7 +60,10 @@ import shared_lock  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 MAPS = ROOT.parent
 KEEP = 3
-GAME = ("registry.json", "market-rows.json", "zone-aliases.json", "zone-names.json")
+CARRIED_GAME = ("registry.json", "market-rows.json", "zone-aliases.json", "zone-names.json")
+# T-5897 (S1): one list of every app/src/game file the pipeline writes; frozen, synced to master, and overlaid on builds.
+GAME = (*CARRIED_GAME, "local-splits.json", "realms.json", "start-difficulty.json",
+        "countryIncome.json", "zone-successors.json")
 ZONE_FILES = (".json", ".bin", ".boundary.geojson", ".places.json", ".market.json")
 SHIPPED = "pipeline/zones_shipped.json"
 
@@ -140,15 +143,15 @@ def registry_rows(regs):
 
 
 def baseline(root):
-    """T-5705: id -> {name, center} of every zone ever shipped: pipeline/zones_shipped.json (in git: it remembers an id a
-    commit dropped mid-rebuild), HEAD's registry (a landing commits registry.json without run_commit) and the newest
-    freeze's registry with its carried zones. None when the file or HEAD's registry cannot be read: the callers refuse
-    then, as a check that skips itself checks nothing."""
-    rows, head = read_shipped(root), git_json(root, "HEAD", "app/src/game/registry.json")
-    if rows is None or head is None:
+    """T-5705, T-5896: id -> {name, center} of every zone ever shipped: pipeline/zones_shipped.json (in git: it remembers
+    an id a freeze dropped mid-rebuild) and the newest freeze's registry with its carried zones (master equals the newest
+    freeze via run_commit.sync). None when zones_shipped.json cannot be read: the callers refuse then, as a check that
+    skips itself checks nothing."""
+    rows = read_shipped(root)
+    if rows is None:
         return None
     fs = freezes(root)
-    return {**rows, **registry_rows([head, *[freeze_cities(p) for p in fs[:1]]])}
+    return {**rows, **registry_rows([freeze_cities(p) for p in fs[:1]])}
 
 
 def freeze_cities(path):
@@ -156,7 +159,7 @@ def freeze_cities(path):
     return {"cities": list(game_entries(path, ("registry.json",))["registry.json"].values())}
 
 
-def game_entries(path, files=GAME):
+def game_entries(path, files=CARRIED_GAME):
     """{game file: {zone id: entry}} of the freeze at `path`, its carried zones' entries included."""
     out = {}
     for g in files:
@@ -166,6 +169,30 @@ def game_entries(path, files=GAME):
     f = Path(path) / "carried/entries.json"
     carried = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
     return {g: {**out[g], **carried.get(g, {})} for g in files}
+
+
+def pack_fit(path):
+    """T-5897 (S1): pack_integrity.check on a freeze directory's own game/ and packs/ (including its market-drives.bin)."""
+    ops = str(ROOT / "tools/ops")
+    if ops not in sys.path:
+        sys.path.insert(0, ops)
+    import pack_integrity
+    path = Path(path)
+    reg = json.loads((path / "game/registry.json").read_text(encoding="utf-8"))
+    rows_f = path / "game/market-rows.json"
+    rows = json.loads(rows_f.read_text(encoding="utf-8")) if rows_f.is_file() else {}
+    return pack_integrity.check(reg, rows, path / "packs", path / "packs/market-drives.bin")
+
+
+def fit_ok(path):
+    """T-5897 (S1): (ok, lines) for a freeze's pack fit. Trusts manifest `pack_fit` when present (written at freeze
+    time; freeze.check catches any later mutation), falling back to pack_fit() only for older manifests."""
+    path = Path(path)
+    man = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+    if "pack_fit" in man:
+        return bool(man["pack_fit"]), list(man.get("pack_mismatch") or [])
+    fit = pack_fit(path)
+    return fit.ok(), fit.lines()
 
 
 def seed_shipped(root):
@@ -288,6 +315,10 @@ def publishable(man, cities):
     why += [f"{names[z].get('name') or z}{' in ' + names[z]['country'] if names[z].get('country') else ''} lacks "
             f"{', '.join(fs)}" for z, fs in lacks.items()]
     why += [f"{f} is missing" for f in other]
+    if man.get("forced_live"):
+        why.append("frozen with --force while a run was live")
+    if man.get("pack_mismatch"):
+        why.extend(man["pack_mismatch"])
     if "packs/market-drives.bin" not in man["files"]:
         why.append("it has no intercity drive table (market-drives.bin)")
     return why
@@ -343,12 +374,12 @@ def freeze(root=ROOT, label="", force=False, locked=False):
             while any(shared_lock.is_held(p.stem, root) for p in locks.glob("gate-*.lock")):
                 time.sleep(5)  # a gate under way registers packs it may yet park
             with shared_lock.held("registry", "freeze.py", root=root):
-                return _freeze(root, label, force)
+                return _freeze(root, label, force, forced_live=bool(runs))
     with shared_lock.held("registry", "freeze.py", root=root):
-        return _freeze(root, label, force)
+        return _freeze(root, label, force, forced_live=False)
 
 
-def _freeze(root, label, force):
+def _freeze(root, label, force, forced_live=False):
     t0 = time.time()
     files, missing = build_files(root)
     have = {c["id"] for c in shared_lock.read_json(root / "app/src/game/registry.json")["cities"]}
@@ -368,7 +399,7 @@ def _freeze(root, label, force):
     (tmp / "packs").mkdir(parents=True)
     (tmp / "game").mkdir()
     packs = root / "data/packs"
-    man = {"stamp": stamp, "label": label, "made": made, "missing": missing,
+    man = {"stamp": stamp, "label": label, "made": made, "missing": missing, "forced_live": forced_live,
            **lacking_record(got and ([], lost), root, base), "files": {}}
     man["carried"] = carry(tmp, pending, zone_states((pending, []), root, base), freezes(root), man)
     for rel in files:
@@ -383,6 +414,16 @@ def _freeze(root, label, force):
             shutil.copy2(src, tmp / "game" / g)
             st = (tmp / "game" / g).stat()
             man["files"]["game/" + g] = [st.st_size, st.st_mtime_ns]
+    # T-5897 (S1): a freeze's game files must fit its own packs and drives table
+    fit = pack_fit(tmp)
+    man["pack_fit"] = fit.ok()
+    man["pack_mismatch"] = fit.lines()
+    if not fit.ok():
+        if not force:
+            shutil.rmtree(tmp, ignore_errors=True)
+            sys.exit(f"not frozen: game json does not fit its packs ({fit.short()}):\n" + "\n".join(fit.lines()) +
+                     "\nFinish the join or run world_run.py join --market-only (--force freezes anyway)")
+        print(f"forced: pack integrity mismatch: {'; '.join(fit.lines())}", flush=True)
     cities = json.loads((tmp / "game/registry.json").read_text(encoding="utf-8"))["cities"]
     why = publishable(man, cities)
     man["zones"], man["publishable"] = len(cities), not why
@@ -407,7 +448,7 @@ def carry(part, pending, states, fs, man):
     (part / "carried").mkdir()
     olds = [json.loads((p / "manifest.json").read_text(encoding="utf-8")).get("carried") or {} for p in fs]
     every = [game_entries(p) for p in fs] if pending else []
-    out, entries = {}, {g: {} for g in GAME}
+    out, entries = {}, {g: {} for g in CARRIED_GAME}
     for z in pending:
         srcs = [next((s for p in fs for s in (p / "packs" / (z + x), p / "carried" / (z + x)) if s.is_file()), None)
                 for x in ZONE_FILES]
@@ -416,7 +457,7 @@ def carry(part, pending, states, fs, man):
             st = (part / "carried" / s.name).stat()
             man["files"]["carried/" + s.name] = [st.st_size, st.st_mtime_ns]
         out[z] = {**states[z], "since": next((o[z]["since"] for o in olds if z in o), man["made"]), "files": all(srcs)}
-        for g in GAME:
+        for g in CARRIED_GAME:
             got = next((e[g][z] for e in every if z in e[g]), None)
             if got is not None:
                 entries[g][z] = got
@@ -574,6 +615,8 @@ def main(argv):
         bad = check(p)
         print(f"{p.name}: " + ("as frozen" if not bad else f"{len(bad)} changed: " + "; ".join(bad[:10])))
         sys.exit(1 if bad else 0)
+    elif cmd == "game-files":
+        print(json.dumps([f"trainworld/app/src/game/{g}" for g in GAME]))
     elif cmd == "build":
         p = pick(root, pos[1] if len(pos) > 1 else None)
         build(p, Path(opt("--tree", MAPS / ".tw-snap")), Path(opt("--out", MAPS / "artifacts/trainworld/publish" / p.name / "dist")))

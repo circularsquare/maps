@@ -1932,23 +1932,21 @@ class Run(Rebuild):
         print(f"  ids from {p}: {len(ids)}", flush=True)
         return ids
 
-    def commit_outputs(self):
-        """T-4760: the tracked game json this run wrote, committed in the main tree (pipeline/run_commit.py: explicit paths, one
-        sentence, under landing.lock), so the tree's json is dirty only while a run is going. Left for the last run to end while
-        another is live; a scratch tree has no commit. A refusal (a zone HEAD ships lost, a git failure) is a report problem and
-        the files stay dirty."""
+    def commit_outputs(self, sync_only=False):
+        """T-4760, T-5896: commit pipeline files and sync master's game json from the newest freeze (run_commit.py)."""
         if self.scratch:
             return
-        _, problem = run_commit().commit(self.root, self.batch, ignore={f"batch-{self.batch}"})
+        fn = run_commit().sync if sync_only else run_commit().commit
+        what, problem = fn(self.root, self.batch)
         if problem and problem not in self.report.get("problems", []):
             self.problem(problem)
             print(f"PROBLEM: {problem}", flush=True)
+        elif "merge window" in what or "skipped " in what:
+            self.problem(f"run commit note: {what}", note=True)
 
     def freeze(self):
-        """T-928: the state this join left, frozen for publishing (pipeline/freeze.py), unless its
-        market step failed or another run is live (its rows may be registered and not yet joined). The json it ships is
-        committed first (T-4760), so a freeze always matches a commit."""
-        self.commit_outputs()
+        """T-928, T-5896: freeze the state this join left (pipeline/freeze.py), unless its market step failed or another
+        run is live, then sync master's game json from the freeze's copies."""
         others = [p.stem for p in (self.work / "world_run/locks").glob("batch-*.lock")
                   if p.stem != f"batch-{self.batch}" and shared().is_held(p.stem, self.root)]
         why = ("the market step failed" if any(p.startswith("market step failed") for p in self.report.get("problems", [])) else
@@ -1959,8 +1957,10 @@ class Run(Rebuild):
         ok, _, res = self.step("freeze", ["--label", self.batch, "--locked"], self.logs / "freeze.log", threads=1)
         if not ok:
             self.problem(f"freeze failed: {str(res)[-300:]}")
-        elif isinstance(res, dict) and res.get("carried"):  # zones being rebuilt elsewhere; Run.end judges this run's own rows
+            return
+        if isinstance(res, dict) and res.get("carried"):  # zones being rebuilt elsewhere; Run.end judges this run's own rows
             self.problem(f"frozen, {res['carried']}: not publishable until they ship (freeze.py list)", note=True)
+        self.commit_outputs(sync_only=True)
 
     def live_unit(self, u):
         """T-997: the unit with its fixed list cut to the packs registered now. The lists are made

@@ -103,10 +103,9 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
    own Vite.
 2. **Commit without asking**: explicit `trainworld/` paths (and root `serve.py` for board changes), one plain sentence
    (`git commit -m "..." -- <paths>`, `git add` new files first). Check the staged diff of shared docs right before.
-   Push maps master a couple of times a session. Runs, joins and queue jobs commit their own game json (`pipeline/run_commit.py`); commit it by hand only when a report says it was left dirty.
+   Push maps master a couple of times a session. Runs, joins and queue jobs sync master's game json from the newest passing freeze (`pipeline/run_commit.py sync`); sync by hand (`run_commit.py sync [--freeze STAMP]`) only when a report says sync was skipped or refused (never commit working game json by hand; `agent-tree.mjs` refuses direct edits to `freeze.GAME` files, and the next sync overwrites any stray commit).
 3. **Rebuild 8800**: `venv\Scripts\python.exe trainworld/tools/ops/snap8800.py <hash> --log <scratch>\snapbuild.log`
-   from the maps root, once after a round of landings, no smoke needed, no prompt. When packs are busy it says what to
-   pass (a freeze or `--live`). A load-invariants failure after a build comes as a `tell.py` message (`load-invariants.mjs status`).
+   from the maps root, once after a round of landings, no smoke needed, no prompt. By default it builds on the freeze matching the commit's game json (using that freeze's own packs and `market-drives.bin`); if none matches, sync master (`run_commit.py sync`), name a freeze, or pass `--live`. A load-invariants failure after a build comes as a `tell.py` message (`load-invariants.mjs status`).
 4. **A landing's commit is on master before its WASM rebuild** (landing.lock is let go then): start the trees that wait on it at once, not after the rebuild (her 12-07). A new tree copies whatever bindings the main tree has; its worker builds its own (`agent_cargo.py wasm`) before a game run.
 5. **Land and archive a tree**: `node trainworld/checks/agent-tree.mjs finish <name> "<sentence>" --task T-1,T-2
    --outcome "..." --change <kind>` (its header lists every option, the checks it runs and what it refuses; `--dry-run` first when unsure,
