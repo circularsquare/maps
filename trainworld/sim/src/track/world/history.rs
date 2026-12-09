@@ -623,16 +623,6 @@ impl TrackWorld {
             .collect();
         let lines = self.put_rates(&set);
         self.put_phases(&set);
-        // as the settle before the run left them (a rebuilt service starts from the counts set)
-        for &l in &lines {
-            let i = l as usize;
-            if self.net.line_trains[i].is_some() {
-                let t = self.net.slot_trains(i);
-                if let Some(s) = self.svc.lines.get_mut(i) {
-                    s.trains = t;
-                }
-            }
-        }
         self.net.rest_solved = solved;
         if rest_none {
             self.svc_rest = None;
@@ -1322,10 +1312,7 @@ impl TrackWorld {
                 // switch to headways keeps its counts, T-752, until a settle steps it)
                 Some((_, l)) => {
                     // as a settle leaves every line's (a rebuilt service starts from the counts set)
-                    for id in (0..self.net.line_count()).filter(|&i| self.net.line_ok(i as u32) && self.net.line_trains[i].is_some() && self.net.daily_of(i).is_none()) {
-                        let t = self.net.slot_trains(id);
-                        if let Some(s) = self.svc.lines.get_mut(id) { s.trains = t; }
-                    }
+                    self.trains_from_counts();
                     self.sync_daily_rates();
                     self.svc.note_changed(l);
                     l.clone()

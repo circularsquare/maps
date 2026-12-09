@@ -492,8 +492,18 @@ impl TrackWorld {
     }
 
     /// The lines `settle_counts`, `auto_counts` and `trim_auto` work on: running with trains set, not daily.
-    fn settled_line(&self, l: usize) -> bool {
-        self.net.line_ok(l as u32) && self.net.line_trains[l].is_some() && self.net.daily_of(l).is_none() && self.svc.lines[l].ok
+    pub(crate) fn settled_line(&self, l: usize) -> bool {
+        self.net.line_ok(l as u32) && self.net.line_trains[l].is_some() && self.net.daily_of(l).is_none() && self.svc.lines.get(l).is_some_and(|s| s.ok)
+    }
+
+    /// The one writer of a settled line's service trains: its counts, noting each line it moves. Any other line keeps
+    /// what its build or its departures (`sync_daily_rates`) gave it.
+    pub(super) fn trains_from_counts(&mut self) {
+        let moved: Vec<u32> = (0..self.net.line_count()).filter(|&l| self.settled_line(l) && self.svc.lines[l].trains != self.net.slot_trains(l)).map(|l| l as u32).collect();
+        for &l in &moved {
+            self.svc.lines[l as usize].trains = self.net.slot_trains(l as usize);
+        }
+        self.svc.note_changed(&moved);
     }
 
     /// The settle without `pace_merges`.
@@ -999,10 +1009,7 @@ impl TrackWorld {
                 }
             }
         }
-        // (the lines whose count moved are noted: the service updates above name only the lines whose rates moved)
-        let trains_moved: Vec<u32> = all.iter().copied().filter(|&id| self.svc.lines[id as usize].trains != self.net.slot_trains(id as usize)).collect();
-        for &id in &all { self.svc.lines[id as usize].trains = self.net.slot_trains(id as usize); }
-        self.svc.note_changed(&trains_moved);
+        self.trains_from_counts();
         // a line out of scope keeps what an earlier settle kept it by
         let mut kept = std::mem::take(&mut self.net.settle_kept);
         kept.retain(|e| !self.in_scope(e.0 as usize));

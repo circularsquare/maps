@@ -766,6 +766,24 @@ fn delete_edge_breaks_or_reroutes_and_undo_restores() {
     assert_eq!(w.net.line_path(b), &path_b[..]);
 }
 
+/// T-5912: an undo puts a settled state back without settling, and only the lines a settle works on get their trains
+/// from the counts: a broken line keeps its build's, so nothing moves its money unnoted.
+#[test]
+fn undo_leaves_a_broken_lines_trains_alone() {
+    let (mut w, a, b, _) = y_junction([10.0, 6.0, 3.0], false);
+    w.apply(Op::DeleteEdge { id: 1 }).unwrap();
+    let bi = b as usize;
+    assert!(w.net.line_broken[bi] && !w.svc.lines[bi].ok && w.net.line_trains[bi].is_some());
+    let broken = w.svc.lines[bi].trains;
+    let (trains, tph) = (w.net.line_trains[a as usize].unwrap(), w.net.line_tph[a as usize]);
+    w.apply(Op::TrainCounts { id: a, trains: Some([trains[0] * 2, trains[1], trains[2]]), tph: slots_to_rows(tph) }).unwrap();
+    w.undo().unwrap().unwrap();
+    assert_eq!(w.svc.lines[bi].trains, broken);
+    for l in (0..w.net.line_count()).filter(|&l| w.settled_line(l)) {
+        assert_eq!(w.svc.lines[l].trains, w.net.slot_trains(l), "line {l}");
+    }
+}
+
 /// Read the New York pack's water mask, if the pack is there (it is generated, not checked in).
 pub fn nyc_water() -> Option<RunMask> {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../data/packs/");

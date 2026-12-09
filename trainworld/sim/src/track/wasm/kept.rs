@@ -84,7 +84,17 @@ struct NodeK {
 /// What a line's money reads of it, compared at every refresh: a change names it.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct LineMoney {
-    key: [u64; MONEY_KEY],
+    /// its service's ok, running, bus, ferry and live-runs bits
+    flags: u64,
+    cars: u32,
+    trains: [u32; SLOTS],
+    /// floats as their bits, so a comparison is exact
+    round_trip: [u64; SLOTS],
+    /// (not its local time: the kept running costs are every line's, `running_cost_period`)
+    run_len: u64,
+    run_factor: u64,
+    /// a line in the network: its ok and fleet-kind bits, `trains_of` and `line_tph` (as bits)
+    net: Option<(u64, Option<[u32; 5]>, [u32; SLOTS])>,
     /// trains a day, weighting its share of the upkeep (`line_upkeep_periods`)
     weight: f64,
 }
@@ -115,7 +125,7 @@ pub(super) struct Kept {
     extras: bool,
     all: bool,
     /// what the state's full read last found moved with nothing naming it, for `TrackApi::kept_check`
-    unnamed: Option<&'static str>,
+    unnamed: Option<String>,
     /// the water mask the parts were worked out under
     mask: u32,
     e: Vec<EdgeK>,
@@ -254,42 +264,20 @@ fn node_now(n: &Network, i: usize) -> NodeK {
     NodeK { kind, station: upkeep, ups, port: n.station_berth(v).is_some(), own, cost: [sum(t), sum(b)], faced: station && n.station_faced(v), piece: n.anchor_of(v).map(|a| a.0) }
 }
 
-/// the numbers in a line's money key (`line_money`)
-const MONEY_KEY: usize = 3 * SLOTS + 11;
-
-/// what a line's money reads of it, each number whole (its key), and its weight for the shares at `slot_hours`
+/// what a line's money reads of it, and its weight for the shares at `slot_hours`
 fn line_money(w: &TrackWorld, run_factor: &[f64], slot_hours: &[f64; SLOTS], l: usize) -> LineMoney {
     let (n, s) = (&w.net, &w.svc.lines[l]);
-    let mut key = [0u64; MONEY_KEY];
-    let mut k = 0;
-    let mut put = |x: u64| {
-        key[k] = x;
-        k += 1;
-    };
-    put(s.ok as u64 | (s.running as u64) << 1 | (s.bus.is_some() as u64) << 2 | (s.ferry as u64) << 3 | (s.live_runs() as u64) << 4);
-    put(s.cars as u64);
-    for x in s.trains {
-        put(x as u64);
+    let in_net = l < n.line_count();
+    LineMoney {
+        flags: s.ok as u64 | (s.running as u64) << 1 | (s.bus.is_some() as u64) << 2 | (s.ferry as u64) << 3 | (s.live_runs() as u64) << 4,
+        cars: s.cars,
+        trains: s.trains,
+        round_trip: s.round_trip.map(f64::to_bits),
+        run_len: s.runs[0].len.to_bits(),
+        run_factor: run_factor.get(l).copied().unwrap_or(1.0).to_bits(),
+        net: in_net.then(|| (n.line_ok(l as u32) as u64 | (fleet_kind(n, l) as u64) << 1, n.trains_of(l), n.line_tph[l].map(f32::to_bits))),
+        weight: if !s.running || !in_net { 0.0 } else { n.slots().map(|k| n.line_tph[l][k] as f64 * slot_hours[k]).sum() },
     }
-    for x in s.round_trip {
-        put(x.to_bits());
-    }
-    // (not its local time: the kept running costs are every line's, `running_cost_period`)
-    put(s.runs[0].len.to_bits());
-    put(run_factor.get(l).copied().unwrap_or(1.0).to_bits());
-    if l < n.line_count() {
-        put(n.line_ok(l as u32) as u64 | (fleet_kind(n, l) as u64) << 1);
-        let t = n.trains_of(l);
-        put(t.is_some() as u64);
-        for x in t.unwrap_or_default() {
-            put(x as u64);
-        }
-        for x in n.line_tph[l] {
-            put(x.to_bits() as u64);
-        }
-    }
-    let weight = if !s.running || l >= n.line_count() { 0.0 } else { n.slots().map(|k| n.line_tph[l][k] as f64 * slot_hours[k]).sum() };
-    LineMoney { key, weight }
 }
 
 /// line `l`'s share units: the edges of its plan (where `lines_on_edge` lists it) and, while it weighs, the stations it is
@@ -520,7 +508,7 @@ impl Kept {
     }
 
     /// what the state's full read found moved that nothing named, since the last call
-    pub(super) fn take_unnamed(&mut self) -> Option<&'static str> {
+    pub(super) fn take_unnamed(&mut self) -> Option<String> {
         self.unnamed.take()
     }
 
@@ -551,7 +539,7 @@ impl Kept {
             if !full {
                 return;
             }
-            self.unnamed = if self.money_moved(w, run_factor) { Some("a line's money") } else if self.extras_moved(n) { Some("the passages or buildings") } else { return };
+            self.unnamed = if let Some(what) = self.money_moved(w, run_factor) { Some(what) } else if self.extras_moved(n) { Some("the passages or buildings".into()) } else { return };
         }
         self.gen += 1;
         edges.sort_unstable();
@@ -856,10 +844,19 @@ impl Kept {
         self.port_count += sign * (k.kind == 2) as i64;
     }
 
-    /// whether any line's money numbers moved since they were last worked out (a pass over the lines)
-    fn money_moved(&self, w: &TrackWorld, run_factor: &[f64]) -> bool {
+    /// which line's money numbers moved since they were last worked out, if any (a pass over the lines)
+    fn money_moved(&self, w: &TrackWorld, run_factor: &[f64]) -> Option<String> {
+        if w.svc.lines.len() != self.money.len() {
+            return Some(format!("line count ({}->{})", self.money.len(), w.svc.lines.len()));
+        }
         let sh = self.slot_hours(&w.net);
-        w.svc.lines.len() != self.money.len() || (0..w.svc.lines.len()).any(|l| line_money(w, run_factor, &sh, l) != self.money[l])
+        for l in 0..w.svc.lines.len() {
+            let now = line_money(w, run_factor, &sh, l);
+            if now != self.money[l] {
+                return Some(format!("line {l}'s money ({:?} -> {now:?})", self.money[l]));
+            }
+        }
+        None
     }
 
     fn slot_hours(&self, n: &Network) -> [f64; SLOTS] {

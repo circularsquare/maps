@@ -563,9 +563,9 @@ impl TrackWorld {
     }
 
     /// T-5116: set each exact daily line's slot rates (`line_tph`) and physical fleet (`ls.trains`)
-    /// from its explicit daily departure lists. Returns the lines whose rates moved.
+    /// from its explicit daily departure lists, noting each line either moved on. Returns the lines whose rates moved.
     pub(super) fn sync_daily_rates(&mut self) -> Vec<u32> {
-        let mut moved = vec![];
+        let (mut moved, mut noted) = (vec![], vec![]);
         let ps = self.net.period_slot();
         for l in 0..self.net.line_count() {
             let Some(daily) = self.net.daily_of(l).cloned() else { continue };
@@ -575,14 +575,21 @@ impl TrackWorld {
             let ls = &self.svc.lines[l];
             let lead = (0.25 * (ls.runs[0].prof[MEDIUM].duration + ls.runs[1].prof[MEDIUM].duration)).clamp(0.0, 2.0 * 3600.0);
             let tph = daily.slot_tph(WEEKDAYS, ls.one_way, lead, &ps);
-            if self.net.line_tph[l] != tph {
+            let rate_moved = self.net.line_tph[l] != tph;
+            if rate_moved {
                 self.net.line_tph[l] = tph;
                 moved.push(l as u32);
             }
             let trip_len = [ls.trip_len(&self.net, l as u32, 0, MEDIUM), ls.trip_len(&self.net, l as u32, 1, MEDIUM)];
             let fleet = daily.fleet_needed(WEEKDAYS, trip_len, ls.one_way, ls.is_loop());
-            self.svc.lines[l].trains = std::array::from_fn(|s| if tph[s] > 0.0 { fleet } else { 0 });
+            let trains = std::array::from_fn(|s| if tph[s] > 0.0 { fleet } else { 0 });
+            let trains_moved = self.svc.lines[l].trains != trains;
+            self.svc.lines[l].trains = trains;
+            if rate_moved || trains_moved {
+                noted.push(l as u32);
+            }
         }
+        self.svc.note_changed(&noted);
         moved
     }
 
