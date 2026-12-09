@@ -111,3 +111,7 @@ VERDICT: PASS gaps: cycle.rs:874 booking, the cycle.rs:720 reuse guard and the e
 
 ## Plan check gaps for the build (notes/T-5348-check.md)
 Step 2 must not leak free wrong-way bridges between two crossovers on one piece; add explicit edge_tracks >= 2 and runs guards on the fallback.
+
+## Amendment 2026-12-09 (her ask, after the Code written review)
+
+Anita (12-09): a plain joint, where one track piece continues into the next with no switch, must not end the room a shunt needs, since piece boundaries are invisible to players. The shunt's room is walked along the track through plain joints until a switch, a station or a track end (shunt_walk, shunt_span, shunt_len_at, shunt_plain_next), with the test her_t5348_shunt_through_plain_joint. A junction close past the switch still blocks (T-5951, after 0.5).
