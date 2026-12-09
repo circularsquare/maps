@@ -522,7 +522,9 @@ impl Network {
     }
 
     /// T-5914: the slot of edge end `c_to` at node `n` that track `slot` of edge end `c_from` carries on onto.
-    /// Uses `joint_slot` when both pieces have the same track count, otherwise the first `linked_ends` partner on `c_to`.
+    /// Uses `joint_slot` when both pieces have the same track count; otherwise among connected partners on `c_to`
+    /// (`connector`, so converted pairs and unconverted `Auto` joints both work), takes first one running away from `n`,
+    /// else the first.
     pub fn home_mate(&self, n: u32, c_from: u32, slot: usize, c_to: u32) -> Option<usize> {
         let (ef, wf) = (c_from >> 1, (c_from & 1) as usize);
         let (et, wt) = (c_to >> 1, (c_to & 1) as usize);
@@ -535,7 +537,26 @@ impl Network {
         if self.edge_recs[ef as usize].recs().len() == self.edge_recs[et as usize].recs().len() {
             self.joint_slot(ef, wf, et, wt, slot)
         } else {
-            self.linked_ends(c_from, slot).into_iter().find(|&(c, _)| c == c_to).map(|(_, s)| s)
+            let p = self.node_ports.get(n as usize)?;
+            let ends = self.node_ends(n);
+            let mine = ends.iter().position(|x| x.edge == ef && x.w == wf && x.slot == slot)?;
+            let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
+            let connect = self.connector(n, p, &at, true);
+            let away = if wt == 0 { WAY_AB } else { WAY_BA };
+            let ways = self.slot_ways(et);
+            let mut first = None;
+            for (y, x) in ends.iter().enumerate() {
+                if x.edge != et || x.w != wt || !connect(mine, y) {
+                    continue;
+                }
+                if first.is_none() {
+                    first = Some(x.slot);
+                }
+                if ways.get(x.slot).is_some_and(|&w| w & away != 0) {
+                    return Some(x.slot);
+                }
+            }
+            first
         }
     }
 

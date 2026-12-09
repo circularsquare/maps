@@ -2,7 +2,6 @@
 //! way (T-3059): the same edges, nodes and stations, so lines, names and everything keyed by id stay.
 
 use super::*;
-use crate::track::net::PlatformAt;
 
 /// What a pick of edges can change: the ops to apply, and the picked edges the track model would refuse.
 pub(super) struct Plan {
@@ -477,16 +476,10 @@ fn fewer_gone(net: &Network, w: Want, e: u32) -> Vec<u8> {
         if net.platform_len(m) == 0 || !net.by_track(m) || net.anchor_of(m).is_some() {
             continue;
         }
-        let p = &net.node_ports[m as usize];
-        let Some(k) = p.find(e, which) else { continue };
-        let as_is = (p.side[k] == 1) == (which == 0);
-        if let Some(sd) = net.station_data(m) {
-            for a in sd.at.all() {
-                if let PlatformAt::Slot(s) = *a {
-                    let slot = if as_is { s as usize } else { n.saturating_sub(1 + s as usize) };
-                    if slot < n {
-                        plats[slot] += 1;
-                    }
+        for t in net.piece_tracks(e) {
+            if net.platform_on(m, t).is_some() {
+                if let Some(s) = recs.iter().position(|r| r.key == net.track(t).key) {
+                    plats[s] += 1;
                 }
             }
         }
@@ -1000,11 +993,16 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
 /// both tracks (on double track made single it stays one-track: a stop where trains cannot pass). Put into
 /// `ops`' own op for the station where it has one.
 fn one_track_ops(net: &Network, cand: &[u32], w: Want, ops: &mut Vec<Op>) {
-    let to_both = |n: u32, s: &mut StationData, wide: &Tracks| {
+    let to_both = |n: u32, s: &mut StationData, e: u32, wide: &Tracks| {
         s.one = 0;
-        if let Some((ae, mid)) = net.anchor_of(n) {
-            let th = geom::pos_at(net.edge_pieces(ae), mid.clamp(0.0, net.edge_len[ae as usize])).2;
-            let mut at = net.anchor_laid_on(wide, th, ae, crate::track::net::Where::Mid(mid), 0, false);
+        if let Some((ae, wh)) = net.home_of(n) {
+            if ae != e && cand.contains(&ae) && net.edge_data(ae).is_some_and(|d| d.tracks.n() == 1 && wider_ok(net, &d, w, ae)) {
+                return;
+            }
+            let len = net.edge_len[ae as usize];
+            let th = geom::pos_at(net.edge_pieces(ae), wh.s(len).clamp(0.0, len)).2;
+            let tracks = if ae == e { wide } else { &net.edge_recs[ae as usize] };
+            let mut at = net.anchor_laid_on(tracks, th, ae, wh, 0, false);
             Network::keep_faces(&s.at, &mut at);
             s.at = at;
         } else if !s.at.is_empty() {
@@ -1022,14 +1020,14 @@ fn one_track_ops(net: &Network, cand: &[u32], w: Want, ops: &mut Vec<Op>) {
             for op in ops.iter_mut() {
                 if let Op::Station { node, data: Some(s) } = op {
                     if *node == n {
-                        to_both(n, s, &wide);
+                        to_both(n, s, e, &wide);
                         found = true;
                     }
                 }
             }
             if !found {
                 if let Some(mut s) = net.station_data(n) {
-                    to_both(n, &mut s, &wide);
+                    to_both(n, &mut s, e, &wide);
                     ops.push(Op::Station { node: n, data: Some(s) });
                 }
             }

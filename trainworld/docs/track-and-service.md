@@ -1089,7 +1089,7 @@ they run (T-4757): every slot as the same slot where the pieces have one count, 
 onto every track across whose way fits (single track meeting double). No track change appears there without a crossover. A station whose platforms go by its node's axis (one on a node: the station
 tool's at a track end or a joint) may have no piece there running two tracks one way; one whose platforms name their tracks (T-4035: by
 slot across the node, both pieces then the same count, or on a piece's tracks for a station off the track, an
-anchor) may, and a track with no platform there runs past it: a line stopping there from that track is refused, as
+anchor, or on its home piece's tracks for a station on a joint or track end (`Where::End`, T-5481), whose pieces may then differ in count: a train on the other piece stops at the platform of the home track its stored link leads to (`home_track`; at a count change the one running away from the node first), and no link means no platform for it) may, and a track with no platform there runs past it: a line stopping there from that track is refused, as
 at a one-track station. A station is a record with an id of its own (`StationId`, T-4043) and one or more stop nodes;
 lines, links, demand rows, platform ids and the app still name it by a stop node, a field set through one stop node is
 every one's, and a station left with none is freed. Join to station (T-3964, `join_station`) puts every stop node of

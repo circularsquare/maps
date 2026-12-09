@@ -1156,7 +1156,6 @@ impl TrackApi {
 
     fn one_way_station_tracks(&self, node: u32, tram: bool) -> Vec<crate::track::compile::TrackId> {
         use crate::track::compile::TrackId;
-        use crate::track::net::PlatformAt;
         let net = &self.w.net;
         if !net.node_ok(node) {
             return vec![];
@@ -1166,14 +1165,7 @@ impl TrackApi {
             if tr.piece == u32::MAX || net.edge_barred(tr.piece, tram) {
                 return false;
             }
-            if !net.by_track(node) {
-                return true;
-            }
-            net.node_platforms(node).any(|(_, p)| match p.at() {
-                Some(PlatformAt::On { piece, key, .. }) => piece == tr.piece && key == tr.key,
-                Some(PlatformAt::Slot(s)) => net.axis_slot(node, t) == Some(s),
-                None => true,
-            })
+            !net.by_track(node) || net.platform_on(node, t).is_some()
         };
         if let Some((e, _)) = net.anchor_of(node) {
             net.piece_tracks(e).filter(|&t| serves(t)).collect()

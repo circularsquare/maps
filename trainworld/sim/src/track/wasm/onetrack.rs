@@ -123,8 +123,8 @@ impl TrackApi {
     /// `anchor_at` keeping surviving faces; pinned node stations update their slot list; by-axis stations set `one`.
     fn station_for_one(&self, node: u32, old: &StationData, one: u8) -> StationData {
         use crate::track::net::{PlatformAt, PlatformsAt};
-        if let Some((e, mid)) = self.w.net.anchor_of(node) {
-            let mut at = self.w.net.anchor_at(e, mid, one);
+        if let Some((e, w)) = self.w.net.home_of(node) {
+            let mut at = self.w.net.anchor_laid(e, w, one, false);
             crate::track::net::Network::keep_faces(&old.at, &mut at);
             return StationData { one, at, ..old.clone() };
         }

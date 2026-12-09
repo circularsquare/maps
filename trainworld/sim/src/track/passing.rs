@@ -274,12 +274,12 @@ impl TrackWorld {
         }
         ops.push(Op::Laid(crate::track::ends::LaidEnds::of(parts)));
         let mut at = sd.at.clone();
-        match net.anchor_of(n) {
-            Some((e, mid)) => {
+        match net.home_of(n) {
+            Some((e, w)) => {
                 let Some((_, keys, _, _)) = laid.iter().find(|x| x.0 == e) else { return Err(here) };
                 // each new platform faces the old one beside it where that faces it (an island), else away from it; none
-                // where the station's platforms take no room
-                let faced = net.station_faced(n);
+                // where the station's platforms take no room (or at a home-piece node station, which has no faces)
+                let faced = matches!(w, Where::Mid(_)) && net.station_faced(n);
                 let face_of = |key: u8| {
                     at.all().find_map(|p| match *p {
                         PlatformAt::On { piece, key: k, face, .. } if piece == e && k == key => Some(face),
@@ -295,7 +295,7 @@ impl TrackWorld {
                     let toward = if first { FACE_RIGHT } else { FACE_LEFT };
                     let island = beside.and_then(face_of).is_some_and(|f| f & if first { FACE_LEFT } else { FACE_RIGHT } != 0);
                     let face = if !faced { 0 } else if island { toward } else { (FACE_LEFT | FACE_RIGHT) ^ toward };
-                    extra.push(PlatformAt::On { piece: e, key, along: Where::Mid(mid), face });
+                    extra.push(PlatformAt::On { piece: e, key, along: w, face });
                 }
                 at.extend(extra);
             }

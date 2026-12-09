@@ -78,7 +78,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
 | R14 | A station sits on one or more adjacent single tracks, such as the middle two of a quad. | rule | `wasm/stations.rs` `anchor_plan` | `wasm/trackplat_tests.rs` |
-| R15 | A platform serves the tracks it touches. | rule | `net/stations.rs` `platform_tracks_of` | `wasm/platpic_tests.rs` |
+| R15 | A platform serves the tracks it touches. | rule | `net/stations.rs` `platform_tracks_of`, `net/stations.rs` `home_track` | `wasm/platpic_tests.rs` |
 | R16 | Choosing island, side or one-side platforms shifts the station's own tracks to make room. | rule | `net/spread.rs` `station_spread` | `wasm/spread_tests.rs` |
 | R17 | A platform serves one direction only when every track it touches runs one way. | rule | `net/stations.rs` `platform_one_way` | `wasm/onetrack_tests.rs` |
 | R41 | A platform runs on across a joint where all its tracks continue in line onto one piece of the same kind and building state. | rule | `Network::platform_walk`, `net/stations.rs` `anchor_continues_across` | `wasm/lanes_tests.rs` `t5603_a_joint_made_joinable_under_a_platform_stays_in_the_edit`, `t5602_drawn_loop_at_an_offset_joint_is_laid_on_load`, `t5418_unjoinable_inline_node` |

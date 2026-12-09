@@ -45,7 +45,7 @@ pub fn wants_loop(net: &Network, n: u32) -> bool {
     }
     let single = |e: u32| net.edge_ok(e) && net.edge_recs[e as usize].n() == 1;
     let two_way = |e: u32| single(e) && !crossover(net, e) && net.edge_kind[e as usize] != TrackKind::Busway && !matches!(net.edge_way(e), 1 | 2);
-    match net.anchor_of(n) {
+    match net.home_of(n) {
         Some((e, _)) => two_way(e),
         None => {
             let ends = net.node_ports[n as usize].ends();

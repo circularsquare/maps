@@ -316,7 +316,7 @@ impl Network {
 
     /// A platform key of station `n` as a place across its tracks, to tell how near two platforms are.
     pub fn place_slot(&self, n: u32, place: u8) -> i32 {
-        match self.anchor_of(n) {
+        match self.home_of(n) {
             Some((e, _)) => self.edge_recs.get(e as usize).and_then(|r| r.slot_of(place)).map_or(place as i32, |s| s as i32),
             None => place as i32,
         }
@@ -420,7 +420,7 @@ impl Network {
         if side >= 2 || !self.node_ok(s) || !self.by_track(s) {
             return None;
         }
-        if let Some((e, _)) = self.anchor_of(s).filter(|a| self.edge_ok(a.0)) {
+        if let Some((e, _)) = self.home_of(s).filter(|a| self.edge_ok(a.0)) {
             let slot = self.edge_recs[e as usize].slot_of(place)? as usize;
             return Some((e, slot, if side == 0 { WAY_AB } else { WAY_BA }));
         }

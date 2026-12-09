@@ -954,7 +954,7 @@ impl TrackApi {
                 let n = net.edge_recs[e as usize].recs().len();
                 for w in 0..2u32 {
                     let m = net.end_node(e, w);
-                    if !is_staying_node_station(net, m, &st) || !net.by_track(m) {
+                    if !is_staying_node_station(net, m, &st) || !net.slot_station(m) {
                         continue;
                     }
                     let p = &net.node_ports[m as usize];
@@ -1323,9 +1323,8 @@ fn node_station_has_slot(net: &Network, m: u32, e: u32, which: u32, slot: u8) ->
     let p = &net.node_ports[m as usize];
     let Some(k) = p.find(e, which) else { return true };
     if net.by_track(m) {
-        let as_is = (p.side[k] == 1) == (which == 0);
-        let axis_s = if as_is { slot } else { (n - 1) as u8 - slot };
-        return net.node_platforms(m).any(|(_, q)| matches!(q.at(), Some(PlatformAt::Slot(s)) if s == axis_s));
+        let key = net.edge_recs[e as usize].recs()[slot as usize].key;
+        return net.piece_tracks(e).find(|&t| net.track(t).key == key).is_some_and(|t| net.platform_on(m, t).is_some());
     }
     let one = net.station_one(m);
     if one == 0 || n == 1 {
@@ -1469,7 +1468,7 @@ fn shift_slot_stations(net: &Network, kept: &[(u32, Vec<u8>)], single: &[u32], r
     nodes.sort_unstable();
     nodes.dedup();
     let mut shifts = vec![];
-    for m in nodes.into_iter().filter(|m| !single.contains(m) && removed_st.binary_search(m).is_err() && net.platform_len(*m) > 0 && net.by_track(*m) && net.anchor_of(*m).is_none()) {
+    for m in nodes.into_iter().filter(|m| !single.contains(m) && removed_st.binary_search(m).is_err() && net.platform_len(*m) > 0 && net.slot_station(*m)) {
         let Some(sd) = net.station_data(m) else { continue };
         let p = &net.node_ports[m as usize];
         let Some(k) = (0..p.n as usize).find(|&k| kept.iter().any(|x| x.0 == p.end[k] >> 1)) else { continue };

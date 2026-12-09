@@ -4,7 +4,7 @@
 
 use super::draw::{TEMPLATE_ISLAND, TEMPLATE_SIDE, TEMPLATE_SINGLE};
 use super::*;
-use crate::track::net::{face_planned, spread_face_swap, PlatformAt, FACE_LEFT, FACE_RIGHT};
+use crate::track::net::{face_planned, spread_face_swap, PlatformAt, Where, FACE_LEFT, FACE_RIGHT};
 use crate::track::tracks::MAX_TRACKS;
 
 impl TrackApi {
@@ -27,12 +27,15 @@ impl TrackApi {
         for &m in &nodes {
             for (_, p) in net.node_platforms(m) {
                 match p.at() {
-                    Some(PlatformAt::On { piece, key, along, face }) if net.edge_ok(piece) => {
-                        first = first.or(Some((piece, along.s(net.edge_len[piece as usize]))));
+                    Some(PlatformAt::On { piece, key, along: Where::Mid(mid), face }) if net.edge_ok(piece) => {
+                        first = first.or(Some((piece, mid)));
                         plats.push((piece, key, face_planned(face)));
                     }
-                    Some(PlatformAt::Slot(s)) if !slots.contains(&(m, s)) => slots.push((m, s)),
-                    Some(PlatformAt::Slot(_)) => {}
+                    Some(PlatformAt::On { key, along: Where::End(_), .. }) | Some(PlatformAt::Slot(key)) => {
+                        if !slots.contains(&(m, key)) {
+                            slots.push((m, key));
+                        }
+                    }
                     _ => by_node += 1,
                 }
             }

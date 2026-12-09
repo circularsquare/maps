@@ -356,9 +356,8 @@ impl PlatformsAt {
     /// (`LineData::plats_moved`), so a pick and its platform never part.
     pub fn slots_moved(&mut self, to: impl Fn(u8) -> u8) {
         for a in self.all_mut() {
-            match a {
-                PlatformAt::Slot(s) => *s = to(*s),
-                PlatformAt::On { key, .. } => *key = to(*key),
+            if let PlatformAt::Slot(s) = a {
+                *s = to(*s);
             }
         }
     }

@@ -181,13 +181,17 @@ impl TrackApi {
         let net = &self.w.net;
         let Some(old) = net.station_data(at).filter(|d| d.berth.is_none() && d.road.is_none()) else { return vec![] };
         let anchor = net.anchor_of(at).map(|x| x.0);
+        let home = net.home_of(at).map(|x| x.0);
         let key = |e: u32, s: u8| net.edge_recs[e as usize].recs()[s as usize].key;
         // where track `s` of piece `e` is at the station, as its platforms name tracks (None: it does not reach it)
         let place = |e: u32, s: u8| -> Option<PlatformAt> {
-            if anchor == Some(e) {
+            if home == Some(e) {
                 return old.at.iter().copied().find(|q| matches!(q, PlatformAt::On { piece, key: k, .. } if *piece == e && *k == key(e, s)));
             }
-            net.piece_tracks(e).find(|&x| net.track(x).key == key(e, s)).and_then(|x| net.axis_slot(at, x)).map(PlatformAt::Slot)
+            if net.slot_station(at) {
+                return net.piece_tracks(e).find(|&x| net.track(x).key == key(e, s)).and_then(|x| net.axis_slot(at, x)).map(PlatformAt::Slot);
+            }
+            None
         };
         let mut left = old.at.clone();
         for t in targets.iter() {
@@ -284,7 +288,7 @@ impl TrackApi {
 pub(super) fn axis_relay_ops(net: &crate::track::net::Network, mut nodes: Vec<u32>, ops: &mut Vec<Op>) {
     nodes.sort_unstable();
     nodes.dedup();
-    for m in nodes.into_iter().filter(|&m| net.by_track(m) && net.anchor_of(m).is_none()) {
+    for m in nodes.into_iter().filter(|&m| net.slot_station(m)) {
         let mine = ops.iter_mut().find_map(|o| match o {
             Op::Station { node, data: Some(s) } if *node == m => Some(s),
             _ => None,
@@ -616,7 +620,7 @@ impl TrackApi {
         nodes.sort_unstable();
         nodes.dedup();
         let mut shifts = vec![];
-        for m in nodes.into_iter().filter(|m| !single.contains(m) && net.platform_len(*m) > 0 && net.by_track(*m) && net.anchor_of(*m).is_none()) {
+        for m in nodes.into_iter().filter(|m| !single.contains(m) && net.platform_len(*m) > 0 && net.slot_station(*m)) {
             let Some(sd) = net.station_data(m) else { continue };
             let p = &net.node_ports[m as usize];
             let Some(k) = (0..p.n as usize).find(|&k| kept.iter().any(|x| x.0 == p.end[k] >> 1)) else { continue };

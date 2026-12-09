@@ -322,7 +322,7 @@ impl TrackApi {
             let counts: Vec<usize> = p.ends().iter().map(|&c| net.edge_recs[(c >> 1) as usize].recs().len() + at_slot.iter().any(|x| x.0 == c >> 1) as usize).collect();
             let clear = Issue::StationClear { node: m, piece: p.end[k] >> 1 };
             let differ = counts.windows(2).any(|w| w[0] != w[1]);
-            let at = if net.by_track(m) {
+            let at = if net.slot_station(m) {
                 if differ {
                     return Err(clear);
                 }
@@ -332,6 +332,8 @@ impl TrackApi {
                     shifted.push(m);
                 }
                 at
+            } else if net.by_track(m) {
+                continue;
             } else if shares {
                 // T-4770: a one-platform station too, on its one platform's track
                 self.pinned_at(m, &counts, moved).ok_or(clear)?
@@ -409,14 +411,11 @@ impl TrackApi {
                     continue;
                 }
                 let p = &net.node_ports[m as usize];
-                let Some(k) = (0..p.n as usize).find(|&k| p.end[k] >> 1 == e) else { continue };
-                let covered = if !net.by_track(m) {
-                    true
-                } else {
-                    let as_is = (p.side[k] == 1) == (p.end[k] & 1 == 0);
-                    let axis_slot = if as_is { outer_slot } else { n - 1 - outer_slot } as u8;
-                    net.node_platforms(m).any(|(_, q)| matches!(q.at(), Some(PlatformAt::Slot(sl)) if sl == axis_slot))
-                };
+                if !p.ends().iter().any(|&c| c >> 1 == e) {
+                    continue;
+                }
+                let covered = !net.by_track(m)
+                    || net.piece_tracks(e).find(|&t| net.track(t).key == outer_key).is_some_and(|t| net.platform_on(m, t).is_some());
                 if covered {
                     need_strip = true;
                     break;

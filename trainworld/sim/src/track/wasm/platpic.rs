@@ -209,7 +209,7 @@ impl TrackApi {
         if up > 3 || down > 3 || up + down == 0 {
             return self.refuse(Issue::NoSuchNode { node });
         }
-        if let Some((piece, mid)) = net.anchor_of(node) {
+        if let Some((piece, w)) = net.home_of(node) {
             if !net.edge_ok(piece) {
                 return self.refuse(Issue::NoSuchNode { node });
             }
@@ -219,15 +219,21 @@ impl TrackApi {
             if old.at.all().any(|q| matches!(q, PlatformAt::On { piece: pe, key: pk, .. } if *pe == piece && *pk == key)) {
                 return self.refuse(Issue::PlatformsThere { node });
             }
-            let new = face_from_picture(net, piece, mid, right, up, down);
-            let face = if old.built {
-                with_face_plan(FACE_BLUEPRINT | (new & !FACE_SIDES), new & FACE_SIDES)
-            } else {
-                new
+            let face = match w {
+                Where::Mid(mid) => {
+                    let new = face_from_picture(net, piece, mid, right, up, down);
+                    if old.built {
+                        with_face_plan(FACE_BLUEPRINT | (new & !FACE_SIDES), new & FACE_SIDES)
+                    } else {
+                        new
+                    }
+                }
+                Where::End(_) => 0,
             };
             let mut at = old.at.clone();
-            at.push(PlatformAt::On { piece, key, along: Where::Mid(mid), face });
-            return self.run(Op::Station { node, data: Some(StationData { at, one: 0, ..old }) });
+            at.push(PlatformAt::On { piece, key, along: w, face });
+            let op = Op::Station { node, data: Some(StationData { at, one: 0, ..old }) };
+            return if matches!(w, Where::End(_)) && old.built { self.run_charged(op) } else { self.run(op) };
         }
         if net.by_track(node) {
             let Some((piece, _)) = self.node_place(node) else {
@@ -294,6 +300,9 @@ impl TrackApi {
         let Some((piece, key, along, face)) = on else {
             return self.refuse(Issue::NoSuchNode { node });
         };
+        if matches!(along, Where::End(_)) && target_key.is_none() {
+            return self.refuse(Issue::NoSuchNode { node });
+        }
         let next_key = target_key.unwrap_or(key);
         let moved_track = next_key != key;
         if moved_track && net.edge_recs[piece as usize].slot_of(next_key).is_none() {
@@ -301,7 +310,6 @@ impl TrackApi {
         }
         // T-5431: the station's platform already on the track it moves to trades tracks with it
         let there = old.at.all().position(|q| moved_track && matches!(q, PlatformAt::On { piece: pe, key: pk, .. } if *pe == piece && *pk == next_key));
-        let new = face_from_picture(net, piece, along.s(net.edge_len[piece as usize]), right, up, down);
         let idx = net.node_platforms(node).position(|x| x.0 == id);
         let with_face = |base: &StationData, k: u8, f: u16| -> Option<StationData> {
             let i = idx?;
@@ -312,6 +320,16 @@ impl TrackApi {
             *d.at.get_mut(i)? = PlatformAt::On { piece, key: k, along, face: f };
             Some(d)
         };
+        if matches!(along, Where::End(_)) {
+            if !moved_track {
+                return 0;
+            }
+            let Some(d) = with_face(&old, next_key, 0) else {
+                return self.refuse(Issue::NoSuchNode { node });
+            };
+            return self.run_station_platform_edit(node, d, false);
+        }
+        let new = face_from_picture(net, piece, along.s(net.edge_len[piece as usize]), right, up, down);
         let hold = |laid: u16| {
             let uses = [false, true].iter().fold(laid, |f, &r| {
                 let bit = if r { FACE_RIGHT } else { FACE_LEFT };
@@ -426,9 +444,9 @@ impl TrackApi {
         across <= LEVEL_WITH_M && along <= net.platform_len(a).max(net.platform_len(b)) as f64 / 2.0
     }
 
-    /// The piece a station stands on and its chainage there: an anchor's, else its first piece end's.
+    /// The piece a station stands on and its chainage there: its `slot_place`, else its first piece end's.
     fn station_place(&self, n: u32) -> Option<(u32, f64)> {
-        self.w.net.anchor_of(n).or_else(|| self.node_place(n))
+        self.w.net.slot_place(n).or_else(|| self.node_place(n))
     }
 
     fn node_place(&self, n: u32) -> Option<(u32, f64)> {
@@ -619,7 +637,7 @@ impl TrackApi {
         if !looped {
             for r in &mut rows {
                 let at = net.platform(PlatformId(r.platform.max(0.0) as u32)).filter(|_| r.platform >= 0.0).and_then(|p| match p.at() {
-                    Some(PlatformAt::On { piece, key, along, face }) => Some((piece, key, along.s(net.edge_len[piece as usize]), face)),
+                    Some(PlatformAt::On { piece, key, along: Where::Mid(mid), face }) => Some((piece, key, mid, face)),
                     _ => None,
                 });
                 if let Some((piece, key, mid, face)) = at {

@@ -679,8 +679,8 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
 
 /// Active station capacity follows constructed track; planned extensions cannot add platforms.
 pub(super) fn active_node_tracks(net: &Network, node: u32) -> u8 {
-    // T-4035: an anchor's are its piece's
-    if let Some((e, _)) = net.anchor_of(node) {
+    // T-4035: an anchor's or home-piece station's are its piece's
+    if let Some((e, _)) = net.home_of(node) {
         return if net.edge_built.get(e as usize) == Some(&true) { net.built_tracks(e) } else { 1 };
     }
     net.node_ports[node as usize].ends().iter().filter_map(|&p| {

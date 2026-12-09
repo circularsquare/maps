@@ -2431,3 +2431,95 @@ fn t5481_home_station_carried_by_split_join_and_relay() {
     assert_eq!(a.w.net.station_data(east).unwrap().at, before_at, "undo restores End platforms");
     assert_eq!(a.save(), before_bytes, "undo restores exact bytes");
 }
+
+/// T-5860: at an even joint whose tracks carry on slot to slot, a home-piece station (`Where::End(1)`) gives every
+/// reader the exact same answer as the same station stored by `PlatformAt::Slot`, leaving L running and `edit_impact()` empty.
+#[test]
+fn t5860_home_station_reads_as_its_slot_station() {
+    use crate::track::net::{PlatformAt, PlatformsAt, StationData, Where};
+    use crate::track::world::Op;
+
+    let s = crate::track::wasm::test_util::scenes::node_station();
+    let (mut a, mid, xm, l) = (s.a, s.mid, s.xm, s.line);
+    assert_eq!(a.w.net.edge_b[xm as usize], mid, "xm runs into Mid");
+    assert!(a.w.net.slot_station(mid), "Mid starts as a Slot station");
+
+    let record = |a: &mut crate::track::wasm::TrackApi| {
+        let net = &a.w.net;
+        let line_stops = net.line_stops(l).to_vec();
+        let fwd = net.line_path(l).to_vec();
+        let rev_stops: Vec<u32> = line_stops.iter().copied().rev().collect();
+        let back = net.return_path(&line_stops, &fwd, None);
+        let mut stops = vec![];
+        let mut passes = vec![];
+        for (st, path) in [(&line_stops[..], &fwd[..]), (&rev_stops[..], &back[..])] {
+            let sn = net.stop_nodes_for(path, st);
+            let (at, _) = net.match_run(&sn.nodes, st, &net.stop_turns(&sn, path), Default::default(), &sn.arr).expect("match_run");
+            let idx: Vec<u32> = at.iter().map(|&k| k as u32).collect();
+            passes.push(net.run_passes(path, &idx, false));
+            for (&s, &k) in st.iter().zip(&at) {
+                if s == mid {
+                    let p = sn.arr[k - 1];
+                    let side_in = net.arrive_side(p).expect("arrive_side");
+                    let t = net.entry_track(p).expect("entry_track");
+                    let sp = net.stop_point(mid, side_in, t).expect("stop point at Mid");
+                    let at_p = net.platform(sp.platform).and_then(|q| q.at()).expect("platform at");
+                    stops.push((t5600_off(a, mid, xm, at_p).to_bits(), sp.key));
+                }
+            }
+        }
+        let side_offs = |side: u8| -> Vec<u32> {
+            let mut v: Vec<f32> = net
+                .side_places(mid, side)
+                .into_iter()
+                .map(|place| {
+                    let at = if net.home_of(mid).is_some() {
+                        PlatformAt::On { piece: xm, key: place, along: Where::End(1), face: 0 }
+                    } else {
+                        PlatformAt::Slot(place)
+                    };
+                    t5600_off(a, mid, xm, at)
+                })
+                .collect();
+            v.sort_by(f32::total_cmp);
+            v.into_iter().map(f32::to_bits).collect()
+        };
+        let mut pways: Vec<(f32, u8)> = net
+            .platform_ways(mid)
+            .into_iter()
+            .map(|(pid, w)| (t5600_off(a, mid, xm, net.platform(pid).unwrap().at().unwrap()), w))
+            .collect();
+        pways.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
+        let pways_bits: Vec<(u32, u8)> = pways.into_iter().map(|(o, w)| (o.to_bits(), w)).collect();
+        let sides = [side_offs(0), side_offs(1)];
+        let tracks = net.station_tracks(mid);
+        let price = net.station_build_price(mid).to_bits();
+        let upkeep: Vec<u64> = a.upkeep().into_iter().map(f64::to_bits).collect();
+        (stops, sides, pways_bits, tracks, price, upkeep, passes)
+    };
+
+    let before = record(&mut a);
+    assert!(!before.0.is_empty(), "L stops at Mid");
+    assert_eq!(before.3, 2, "Mid has 2 platform tracks on 3 tracks before restating");
+
+    // Restate Mid as End(1) on xm with the keys at the old slots.
+    let old_d = a.w.net.station_data(mid).unwrap();
+    let at = PlatformsAt(
+        old_d
+            .at
+            .all()
+            .map(|&q| {
+                let s = a.w.net.slot_on(mid, xm, q).expect("slot on xm");
+                let key = a.w.net.edge_recs[xm as usize].recs()[s as usize].key;
+                PlatformAt::On { piece: xm, key, along: Where::End(1), face: 0 }
+            })
+            .collect(),
+    );
+    assert_eq!(a.run(Op::Station { node: mid, data: Some(StationData { at, ..old_d }) }), 0, "{}", a.issue_text());
+    assert_eq!(a.w.net.home_of(mid), Some((xm, Where::End(1))));
+    assert!(!a.w.net.slot_station(mid));
+
+    assert_eq!(record(&mut a), before, "home-piece station reads identically to slot station");
+    assert!(!a.line_broken(l) && a.w.net.check_line(l).is_ok(), "L runs after restating Mid");
+    assert!(a.edit_impact().is_empty(), "edit_impact empty: {:?}", a.edit_impact());
+}

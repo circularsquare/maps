@@ -771,8 +771,8 @@ impl Network {
         if !(self.beside_planned(n) || self.has_blueprint_platforms(n as u32)) || self.station_berth(n as u32).is_some() || self.station_road(n as u32).is_some() || self.station_one(n as u32) != 0 {
             return self.station_base_price(n, wet);
         }
-        // T-4520: an anchor on the tracks its platforms are on now (`station_tracks` prices where Construct lays them)
-        if self.anchor_of(n as u32).is_some() {
+        // T-4520: an anchor or home-piece station on the tracks its platforms are on now (`station_tracks` prices where Construct lays them)
+        if self.home_of(n as u32).is_some() {
             return cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.priced_tracks(n, self.platform_tracks_now(n as u32).max(1), true), wet());
         }
         if self.by_track(n as u32) {
