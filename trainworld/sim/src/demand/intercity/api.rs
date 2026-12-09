@@ -82,6 +82,9 @@ impl IntercityApi {
     /// inter-city long trips (via `zone_row_each` for open places, `zone_place_eachway` ×
     /// `place_residents` for closed near places, and `directed` at `pr().km` for closed far
     /// places), plus the game's `leaving_by[place]` for trips to unzoned world cells.
+    ///
+    /// T-5975: each leg's scope (`SCOPES`) is read from the two places' rows' country codes, so
+    /// Hong Kong and Shenzhen count as two countries. Elsewhere has no destination, so no scope.
     pub fn place_trip_bands(&self, place: usize, day: usize) -> PlaceTripBands {
         use super::super::{days::day_rate, lengths::survey_band};
         let mut out = PlaceTripBands::default();
@@ -89,6 +92,8 @@ impl IntercityApi {
         if place >= m.places.len() || !m.places[place].has {
             return out;
         }
+        let home = m.places[place].country;
+        let scope = |q: usize| usize::from(m.places[q].country != home);
         let zone_to_gid_km = |h: usize, gid: usize| -> f64 {
             let c = m.comp_of_gid[gid];
             if c != u32::MAX {
@@ -103,7 +108,7 @@ impl IntercityApi {
                 continue;
             }
             let d = zone_to_gid_km(h as usize, w as usize);
-            out.commute[survey_band(d as f32)] += cw * n as f64;
+            out.commute[scope(m.gid_place[w as usize] as usize)][survey_band(d as f32)] += cw * n as f64;
         }
         let ew: [f64; KIND_COUNT] = std::array::from_fn(|k| 2.0 * day_rate(day, everyday_purpose(k)) as f64);
         for ep in &m.everyday {
@@ -112,7 +117,7 @@ impl IntercityApi {
             }
             let d = zone_to_gid_km(ep.h as usize, ep.a as usize);
             let k = ep.kind as usize;
-            out.everyday[k][survey_band(d as f32)] += ew[k] * ep.trips as f64;
+            out.everyday[scope(m.gid_place[ep.a as usize] as usize)][k][survey_band(d as f32)] += ew[k] * ep.trips as f64;
         }
         let lw = day_rate(day, LONGER) as f64;
         let p_span = m.place_spans().into_iter().find(|&(p, _, _)| p == place).map(|(_, lo, hi)| (lo, hi));
@@ -124,7 +129,7 @@ impl IntercityApi {
                         let zb = &m.zones[b];
                         let r = m.pr(place, zb.place);
                         let d = if r.near { m.zone_km(&m.zones[a], zb) } else { r.km };
-                        out.long[survey_band(d as f32)] += lw * (2.0 * t * res);
+                        out.long[scope(zb.place)][survey_band(d as f32)] += lw * (2.0 * t * res);
                     },
                     |_p, _lump| {},
                 );
@@ -143,7 +148,7 @@ impl IntercityApi {
                         let za = &m.zones[a];
                         let t = m.zone_place_eachway(za, q);
                         if t > 0.0 {
-                            out.long[b] += lw * (2.0 * t * m.place_residents(za, q));
+                            out.long[scope(q)][b] += lw * (2.0 * t * m.place_residents(za, q));
                         }
                     }
                     continue;
@@ -152,23 +157,26 @@ impl IntercityApi {
             let ql = &m.places[q];
             let ab = m.directed(place, q, pl.g, pl.t, ql.a, ql.ta, r.km);
             if ab > 0.0 {
-                out.long[survey_band(r.km as f32)] += lw * ab;
+                out.long[scope(q)][survey_band(r.km as f32)] += lw * ab;
             }
         }
-        out.unplaced_long = lw * m.cw.leaving_by[place];
+        out.elsewhere = lw * m.cw.leaving_by[place];
         out
     }
 }
 
-/// T-5849: a place's regional-market resident trip legs a day by straight-line distance band
-/// (`lengths::SURVEY_BAND_EDGES_KM`).
+/// T-5975: the scopes of `PlaceTripBands`' first index.
+pub const SCOPES: [&str; 2] = ["domestic", "international"];
+
+/// T-5849: a place's regional-market resident trip legs a day by scope (`SCOPES`) and
+/// straight-line distance band (`lengths::SURVEY_BAND_EDGES_KM`).
 #[derive(Clone, Debug, Default)]
 pub struct PlaceTripBands {
-    pub commute: [f64; super::super::lengths::N_SURVEY_BANDS],
-    pub everyday: [[f64; super::super::lengths::N_SURVEY_BANDS]; KIND_COUNT],
-    pub long: [f64; super::super::lengths::N_SURVEY_BANDS],
-    /// Long-trip departures to unzoned parts of the world field (no distance band).
-    pub unplaced_long: f64,
+    pub commute: [[f64; super::super::lengths::N_SURVEY_BANDS]; 2],
+    pub everyday: [[[f64; super::super::lengths::N_SURVEY_BANDS]; KIND_COUNT]; 2],
+    pub long: [[f64; super::super::lengths::N_SURVEY_BANDS]; 2],
+    /// Long-trip departures to unzoned parts of the world field (no distance band, no scope).
+    pub elsewhere: f64,
 }
 
 /// T-373: the 2 km zones of a group's sites (`city`, whose `jobs` are attractions) with their

@@ -2927,7 +2927,8 @@ fn selection_all_and_rail_match_selection() {
 
 /// T-5849: `place_trip_bands` bins cross-pack commutes, cross-pack everyday outings, and resident
 /// long trips into exact straight-line bands, scales by `day_rate`, matches `trips_at` and
-/// `cw.daily` (catching any 2x unit error), and reports `cw.leaving_by`.
+/// `cw.daily` (catching any 2x unit error), and reports `cw.leaving_by`; T-5975: each leg in the
+/// scope of its two places' countries.
 #[test]
 fn place_trip_bands_counts_commutes_everyday_and_long_trips() {
     use crate::demand::{
@@ -2951,21 +2952,53 @@ fn place_trip_bands_counts_commutes_everyday_and_long_trips() {
     let api = IntercityApi::new(&composition(&packs, Some(&rows))).unwrap();
     let (h, w) = (api.m.places[0].off as usize, api.m.places[1].off as usize);
     let b01 = survey_band(api.m.zone_km(&api.m.zones[h], &api.m.zones[w]) as f32);
+    let all_long = |api: &IntercityApi, p: usize, day: usize| -> f64 { api.place_trip_bands(p, day).long.iter().flatten().sum() };
     for day in [WEEKDAY, AVERAGE] {
         let got = api.place_trip_bands(0, day);
         let want_c = 1000.0 * day_rate(day, WORK) as f64;
         let want_e = 600.0 * day_rate(day, ev_purpose(0)) as f64;
-        assert!((got.commute[b01] - want_c).abs() < 1e-6, "day {day} commute: {} vs {want_c}", got.commute[b01]);
-        assert!((got.commute.iter().sum::<f64>() - want_c).abs() < 1e-6);
-        assert!((got.everyday[0][b01] - want_e).abs() < 1e-6, "day {day} errands: {} vs {want_e}", got.everyday[0][b01]);
-        assert!((got.everyday[1..].iter().flatten().sum::<f64>()).abs() < 1e-9);
+        assert!((got.commute[0][b01] - want_c).abs() < 1e-6, "day {day} commute: {} vs {want_c}", got.commute[0][b01]);
+        assert!((got.commute.iter().flatten().sum::<f64>() - want_c).abs() < 1e-6);
+        assert!((got.everyday[0][0][b01] - want_e).abs() < 1e-6, "day {day} errands: {} vs {want_e}", got.everyday[0][0][b01]);
+        assert!((got.everyday.iter().flatten().flatten().sum::<f64>() - want_e).abs() < 1e-6);
         let want_leaving = api.m.cw.leaving_by[0] * day_rate(day, LONGER) as f64;
-        assert!((got.unplaced_long - want_leaving).abs() <= 1e-9 * want_leaving.max(1.0));
-        // sum of resident long legs over all places equals cw.daily * day_rate (directly tests 1x vs 2x)
-        let all_long: f64 = (0..api.m.places.len()).map(|p| api.place_trip_bands(p, day).long.iter().sum::<f64>()).sum();
+        assert!((got.elsewhere - want_leaving).abs() <= 1e-9 * want_leaving.max(1.0));
+        // T-5975: place 2 alone is in another country, so place 0's international long trips are
+        // all in place 2's band, and its domestic ones (places 1 and 3, near) are not
+        let b02 = survey_band(api.m.pr(0, 2).km as f32);
+        let intl: f64 = got.long[1].iter().sum();
+        assert!(intl > 0.0 && got.long[1][b02] == intl, "day {day}: international {:?}", got.long[1]);
+        assert!(got.long[0].iter().sum::<f64>() > got.long[0][b02], "day {day}: domestic {:?}", got.long[0]);
+        // sum of resident long legs over all places and both scopes equals cw.daily * day_rate (directly tests 1x vs 2x)
+        let all: f64 = (0..api.m.places.len()).map(|p| all_long(&api, p, day)).sum();
         let want_daily = api.m.cw.daily * day_rate(day, LONGER) as f64;
-        assert!(want_daily > 0.0 && (all_long - want_daily).abs() <= 1e-4 * want_daily, "day {day}: {all_long} vs {want_daily}");
+        assert!(want_daily > 0.0 && (all - want_daily).abs() <= 1e-4 * want_daily, "day {day}: {all} vs {want_daily}");
     }
+    // T-5975: with place 1 in another country, place 0's commute and errand to it are wholly international
+    packs[1] = packs[1].replace(r#""country":"AA""#, r#""country":"CC""#);
+    let rows_cc = rows_json(&packs);
+    let api_cc = IntercityApi::new(&composition(&packs, Some(&rows_cc))).unwrap();
+    let got = api_cc.place_trip_bands(0, WEEKDAY);
+    let (want_c, want_e) = (1000.0 * day_rate(WEEKDAY, WORK) as f64, 600.0 * day_rate(WEEKDAY, ev_purpose(0)) as f64);
+    assert!((got.commute[1][b01] - want_c).abs() < 1e-6, "international commute: {}", got.commute[1][b01]);
+    assert!((got.everyday[1][0][b01] - want_e).abs() < 1e-6, "international errands: {}", got.everyday[1][0][b01]);
+    assert_eq!(got.commute[0].iter().sum::<f64>(), 0.0);
+    assert_eq!(got.everyday[0].iter().flatten().sum::<f64>(), 0.0);
+    // T-5975: with places 1 (near, AA) and 2 (far, BB) closed, place 0's international long trips
+    // are exactly its far-rule trips to place 2, and its closed near trips to place 1 are domestic
+    let packs = world_packs();
+    let rows = rows_json(&packs);
+    let shut = IntercityApi::new(&composition(&[packs[0].clone(), packs[3].clone()], Some(&rows))).unwrap();
+    let m = &shut.m;
+    assert!(!m.places[1].open && !m.places[2].open && m.places[1].has && m.places[2].has);
+    let got = shut.place_trip_bands(0, WEEKDAY);
+    let (p0, p2, r02) = (&m.places[0], &m.places[2], m.pr(0, 2));
+    let want_intl = day_rate(WEEKDAY, LONGER) as f64 * m.directed(0, 2, p0.g, p0.t, p2.a, p2.ta, r02.km);
+    let b02 = survey_band(r02.km as f32);
+    assert!(want_intl > 0.0 && (got.long[1][b02] - want_intl).abs() <= 1e-9 * want_intl, "{} vs {want_intl}", got.long[1][b02]);
+    assert_eq!(got.long[1].iter().sum::<f64>(), got.long[1][b02]);
+    let b01 = survey_band(m.pr(0, 1).km as f32);
+    assert!(m.pr(0, 1).near && got.long[0][b01] > 0.0, "closed near domestic: {:?}", got.long[0]);
     // 2-place check against `trips_at` for their corridor (each place has 1 zone, so no own-place pairs)
     let two = vec![
         zpack(0, (0.0, 50.0), "AA", 1.0, 0, &[(0.3, 0.3, 50000., 50000.)]),
@@ -2974,6 +3007,7 @@ fn place_trip_bands_counts_commutes_everyday_and_long_trips() {
     let api2 = IntercityApi::new(&composition(&two, Some(&rows_json(&two)))).unwrap();
     let c01 = api2.m.corridor(0, 1);
     let corr_trips = api2.m.trips_at(c01, 0, 1);
-    let pair_long = api2.place_trip_bands(0, WEEKDAY).long.iter().sum::<f64>() + api2.place_trip_bands(1, WEEKDAY).long.iter().sum::<f64>();
+    let pair_long = all_long(&api2, 0, WEEKDAY) + all_long(&api2, 1, WEEKDAY);
+    assert_eq!(api2.place_trip_bands(0, WEEKDAY).long[1].iter().sum::<f64>(), 0.0, "both places are AA");
     assert!(corr_trips > 0.0 && (pair_long - corr_trips).abs() <= 1e-4 * corr_trips, "{pair_long} vs {corr_trips}");
 }

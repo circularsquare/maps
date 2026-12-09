@@ -1,12 +1,14 @@
 //! T-5849: count the game's trips per resident per day by straight-line distance band and trip kind.
 //!
 //!   cargo run --release --features demand --bin trip_bands -- [--root DIR] [--packs-dir DIR]
-//!       [--day weekday|average|saturday|sunday] [--csv | --json] [--no-market] PACK [PACK ...]
+//!       [--day average|weekday|saturday|sunday] [--csv | --json] [--no-market] PACK [PACK ...]
 //!
-//! Each PACK is a pack id (e.g. `tyo`, `nyc`) or a path to `<id>.json`. Reports resident trip legs
-//! per person per day in straight-line distance bands `0-2, 2-5, 5-10, 10-20, 20-50, 50-100,
-//! 100-300, 300+` km, split by kind (in-pack + cross-pack commutes, each everyday purpose, and
-//! regional-market long trips). Respects `TW_GAME_JSON` for registry/market-rows/attractions.
+//! Each PACK is a pack id (e.g. `tyo`, `nyc`) or a path to `<id>.json`. Reports one-way resident
+//! trips per person per day (the average day by default) in straight-line distance bands `0-2,
+//! 2-5, 5-10, 10-20, 20-50, 50-100, 100-300, 300+` km, split by kind (in-pack + cross-pack
+//! commutes, each everyday purpose, and regional-market long trips) and scope (T-5975: domestic,
+//! international, and both, which adds the unbanded trips to elsewhere). Respects `TW_GAME_JSON`
+//! for registry/market-rows/attractions.
 
 use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -14,13 +16,46 @@ use std::path::Path;
 use trainworld_sim::demand::{
     api::DemandApi,
     days::{day_rate, everyday as everyday_purpose, AVERAGE, SATURDAY, SUNDAY, WEEKDAY, WORK},
-    everyday::{EverydayApi, KINDS, KIND_COUNT},
-    intercity::{self, IntercityApi, MarketPacks, PlaceTripBands},
+    everyday::{EverydayApi, KINDS},
+    intercity::{self, IntercityApi, MarketPacks, PlaceTripBands, SCOPES},
     lengths::{N_SURVEY_BANDS, SURVEY_BAND_NAMES},
     pack,
 };
 
 type Bands = [f64; N_SURVEY_BANDS];
+
+/// One (kind, part, scope)'s trips by band: every counted leg sits in exactly one cell, so every
+/// printed figure is a sum of cells.
+struct Cell {
+    kind: &'static str,
+    part: &'static str,
+    scope: usize,
+    bands: Bands,
+}
+
+/// A figure each view prints: its name, its table label, and the cells it sums.
+type Figure = (String, String, Box<dyn Fn(&Cell) -> bool>);
+
+fn figures() -> Vec<Figure> {
+    let fig = |name: &str, label: &str, f: Box<dyn Fn(&Cell) -> bool>| -> Figure { (name.to_string(), label.to_string(), f) };
+    let mut out = vec![
+        fig("commute", "commute", Box::new(|c| c.kind == "commute")),
+        fig("commute_local", "  local", Box::new(|c| c.kind == "commute" && c.part == "local")),
+        fig("commute_cross", "  cross", Box::new(|c| c.kind == "commute" && c.part == "cross")),
+        fig("everyday", "everyday", Box::new(|c| c.kind != "commute" && c.kind != "long")),
+    ];
+    for &name in &KINDS {
+        out.push(fig(name, &format!("  {name}"), Box::new(move |c| c.kind == name)));
+    }
+    out.push(fig("long", "long", Box::new(|c| c.kind == "long")));
+    out.push(fig("total", "total", Box::new(|_| true)));
+    out
+}
+
+/// The scopes each pack is shown in: one of `SCOPES`, or both (`None`).
+fn views() -> Vec<(&'static str, Option<usize>)> {
+    SCOPES.iter().enumerate().map(|(s, &n)| (n, Some(s))).chain([("both", None)]).collect()
+}
 
 #[derive(Default)]
 struct PackCounts {
@@ -28,145 +63,130 @@ struct PackCounts {
     place: Option<usize>,
     country: String,
     pop: f64,
-    commute_local: Bands,
-    commute_cross: Bands,
-    everyday_local: [Bands; KIND_COUNT],
-    everyday_cross: [Bands; KIND_COUNT],
-    long: Bands,
-    unplaced_long: f64,
+    cells: Vec<Cell>,
+    /// Long trips to unzoned world cells: no band, no scope, so only in "both".
+    elsewhere: f64,
     // layer reference totals (legs/day) for stderr verification
     layer_commute_local: f64,
     layer_everyday_local: f64,
 }
 
 impl PackCounts {
-    fn commute(&self) -> Bands {
-        add_bands(&self.commute_local, &self.commute_cross)
+    fn add(&mut self, kind: &'static str, part: &'static str, scope: usize, bands: &Bands) {
+        match self.cells.iter_mut().find(|c| c.kind == kind && c.part == part && c.scope == scope) {
+            Some(c) => (0..N_SURVEY_BANDS).for_each(|b| c.bands[b] += bands[b]),
+            None => self.cells.push(Cell { kind, part, scope, bands: *bands }),
+        }
     }
-    fn everyday_kind(&self, k: usize) -> Bands {
-        add_bands(&self.everyday_local[k], &self.everyday_cross[k])
-    }
-    fn everyday_all(&self) -> Bands {
-        let mut out = [0.0; N_SURVEY_BANDS];
-        for k in 0..KIND_COUNT {
-            for b in 0..N_SURVEY_BANDS {
-                out[b] += self.everyday_local[k][b] + self.everyday_cross[k][b];
+    fn add_market(&mut self, t: &PlaceTripBands) {
+        for s in 0..SCOPES.len() {
+            self.add("commute", "cross", s, &t.commute[s]);
+            for (k, &name) in KINDS.iter().enumerate() {
+                self.add(name, "cross", s, &t.everyday[s][k]);
             }
+            self.add("long", "market", s, &t.long[s]);
+        }
+        self.elsewhere += t.elsewhere;
+    }
+    fn sum(&self, f: impl Fn(&Cell) -> bool) -> Bands {
+        let mut out = [0.0; N_SURVEY_BANDS];
+        for c in self.cells.iter().filter(|c| f(c)) {
+            (0..N_SURVEY_BANDS).for_each(|b| out[b] += c.bands[b]);
         }
         out
     }
-    fn total(&self) -> Bands {
-        let c = self.commute();
-        let e = self.everyday_all();
-        std::array::from_fn(|b| c[b] + e[b] + self.long[b])
+    fn in_view(scope: Option<usize>, f: &dyn Fn(&Cell) -> bool) -> impl Fn(&Cell) -> bool + '_ {
+        move |c| f(c) && scope.map_or(true, |s| c.scope == s)
+    }
+    /// The unbanded trips a figure adds in a view: elsewhere, in both's long and total.
+    fn unbanded(&self, name: &str, scope: Option<usize>) -> f64 {
+        if scope.is_none() && (name == "long" || name == "total") {
+            self.elsewhere
+        } else {
+            0.0
+        }
+    }
+    fn per(&self, x: f64) -> f64 {
+        if self.pop > 0.0 {
+            x / self.pop
+        } else {
+            0.0
+        }
     }
     fn add_from(&mut self, other: &PackCounts) {
         self.pop += other.pop;
-        for b in 0..N_SURVEY_BANDS {
-            self.commute_local[b] += other.commute_local[b];
-            self.commute_cross[b] += other.commute_cross[b];
-            self.long[b] += other.long[b];
-            for k in 0..KIND_COUNT {
-                self.everyday_local[k][b] += other.everyday_local[k][b];
-                self.everyday_cross[k][b] += other.everyday_cross[k][b];
-            }
+        for c in &other.cells {
+            self.add(c.kind, c.part, c.scope, &c.bands);
         }
-        self.unplaced_long += other.unplaced_long;
+        self.elsewhere += other.elsewhere;
         self.layer_commute_local += other.layer_commute_local;
         self.layer_everyday_local += other.layer_everyday_local;
     }
     fn to_json(&self) -> Value {
-        let per = |v: &Bands| -> Vec<f64> { v.iter().map(|&x| if self.pop > 0.0 { x / self.pop } else { 0.0 }).collect() };
-        let sum_per = |v: &Bands| -> f64 { if self.pop > 0.0 { v.iter().sum::<f64>() / self.pop } else { 0.0 } };
-        let c = self.commute();
-        let e = self.everyday_all();
-        let t = self.total();
-        let mut by_kind = serde_json::Map::new();
-        let mut sums = serde_json::Map::new();
-        let mut put = |name: &str, v: &Bands| {
-            by_kind.insert(name.to_string(), json!(per(v)));
-            sums.insert(name.to_string(), json!(sum_per(v)));
-        };
-        put("commute", &c);
-        put("commute_local", &self.commute_local);
-        put("commute_cross", &self.commute_cross);
-        put("everyday", &e);
-        for (k, &name) in KINDS.iter().enumerate() {
-            put(name, &self.everyday_kind(k));
-        }
-        put("long", &self.long);
-        put("total", &t);
-        json!({
+        let mut doc = json!({
             "id": self.id,
             "place": self.place,
             "country": self.country,
             "pop": self.pop.round(),
-            "per_resident": by_kind,
-            "totals_per_resident": sums,
-            "unplaced_long_per_resident": if self.pop > 0.0 { self.unplaced_long / self.pop } else { 0.0 },
-        })
+        });
+        for (view, scope) in views() {
+            let mut by_kind = serde_json::Map::new();
+            let mut sums = serde_json::Map::new();
+            for (name, _, f) in figures() {
+                let v = self.sum(Self::in_view(scope, &*f));
+                by_kind.insert(name.clone(), json!(v.iter().map(|&x| self.per(x)).collect::<Vec<_>>()));
+                sums.insert(name.clone(), json!(self.per(v.iter().sum::<f64>() + self.unbanded(&name, scope))));
+            }
+            if scope.is_none() {
+                sums.insert("elsewhere".to_string(), json!(self.per(self.elsewhere)));
+            }
+            doc[view] = json!({ "per_resident": by_kind, "totals_per_resident": sums });
+        }
+        doc
     }
     fn print_csv_rows(&self) {
         let place_s = self.place.map_or_else(String::new, |p| p.to_string());
-        let emit = |kind: &str, part: &str, v: &Bands| {
-            for (b, &trips) in v.iter().enumerate() {
-                let per = if self.pop > 0.0 { trips / self.pop } else { 0.0 };
-                println!("{},{place_s},{},{:.0},{kind},{part},{},{trips:.3},{per:.6}", self.id, self.country, self.pop, SURVEY_BAND_NAMES[b]);
-            }
+        let row = |kind: &str, part: &str, scope: &str, band: &str, trips: f64| {
+            println!("{},{place_s},{},{:.0},{kind},{part},{scope},{band},{trips:.3},{:.6}", self.id, self.country, self.pop, self.per(trips));
         };
-        emit("commute", "local", &self.commute_local);
-        emit("commute", "cross", &self.commute_cross);
-        for (k, &name) in KINDS.iter().enumerate() {
-            emit(name, "local", &self.everyday_local[k]);
-            emit(name, "cross", &self.everyday_cross[k]);
+        for c in &self.cells {
+            for (b, &trips) in c.bands.iter().enumerate() {
+                row(c.kind, c.part, SCOPES[c.scope], SURVEY_BAND_NAMES[b], trips);
+            }
         }
-        emit("long", "market", &self.long);
+        row("long", "elsewhere", "unknown", "none", self.elsewhere);
     }
     fn print_table(&self, day_name: &str) {
-        println!("{} (pop {:.0}, day {day_name}; trips/resident/day):", self.id, self.pop);
-        print!("{:<15}", "kind");
-        for name in SURVEY_BAND_NAMES {
-            print!(" {:>8}", name);
-        }
-        println!(" {:>8}", "sum");
-        let row = |label: &str, v: &Bands| {
-            print!("{:<15}", label);
-            let mut s = 0.0;
-            for &x in v {
-                let p = if self.pop > 0.0 { x / self.pop } else { 0.0 };
-                s += p;
-                print!(" {:>8.4}", p);
+        for (view, scope) in views() {
+            println!("{} {view} (pop {:.0}, day {day_name}; one-way trips/resident/day):", self.id, self.pop);
+            print!("{:<15}", "kind");
+            for name in SURVEY_BAND_NAMES {
+                print!(" {:>8}", name);
             }
-            println!(" {:>8.4}", s);
-        };
-        row("commute", &self.commute());
-        row("  local", &self.commute_local);
-        row("  cross", &self.commute_cross);
-        row("everyday", &self.everyday_all());
-        for (k, &name) in KINDS.iter().enumerate() {
-            row(&format!("  {name}"), &self.everyday_kind(k));
-        }
-        row("long", &self.long);
-        row("total", &self.total());
-        if self.unplaced_long > 0.0 && self.pop > 0.0 {
-            println!("  (unplaced long trips to unzoned world: {:.4}/resident/day)", self.unplaced_long / self.pop);
+            println!(" {:>8}", "sum");
+            for (name, label, f) in figures() {
+                if name == "total" && scope.is_none() {
+                    println!("{:<15}{:>w$} {:>8.4}", "  elsewhere", "",self.per(self.elsewhere), w = 9 * N_SURVEY_BANDS);
+                }
+                print!("{:<15}", label);
+                for x in self.sum(Self::in_view(scope, &*f)) {
+                    print!(" {:>8.4}", self.per(x));
+                }
+                println!(" {:>8.4}", self.per(self.sum(Self::in_view(scope, &*f)).iter().sum::<f64>() + self.unbanded(&name, scope)));
+            }
         }
     }
     fn print_stderr_check(&self) {
-        let cl: f64 = self.commute_local.iter().sum();
-        let cc: f64 = self.commute_cross.iter().sum();
-        let el: f64 = self.everyday_local.iter().flatten().sum();
-        let ec: f64 = self.everyday_cross.iter().flatten().sum();
-        let lg: f64 = self.long.iter().sum();
+        let total = |f: &dyn Fn(&Cell) -> bool| -> f64 { self.sum(f).iter().sum() };
+        let (cl, cc) = (total(&|c| c.kind == "commute" && c.part == "local"), total(&|c| c.kind == "commute" && c.part == "cross"));
+        let el = total(&|c| c.kind != "commute" && c.kind != "long" && c.part == "local");
+        let ec = total(&|c| c.kind != "commute" && c.kind != "long" && c.part == "cross");
+        let (lg, intl) = (total(&|c| c.kind == "long"), total(&|c| c.scope == 1));
         eprintln!(
-            "{}: pop {:.0}; commute local {:.0} (layer {:.0}), cross {:.0}; everyday local {:.0} (layer {:.0}), cross {:.0}; long {:.0} (unplaced {:.0})",
-            self.id, self.pop, cl, self.layer_commute_local, cc, el, self.layer_everyday_local, ec, lg, self.unplaced_long
+            "{}: pop {:.0}; commute local {:.0} (layer {:.0}), cross {:.0}; everyday local {:.0} (layer {:.0}), cross {:.0}; long {:.0} (elsewhere {:.0}); international {:.0}",
+            self.id, self.pop, cl, self.layer_commute_local, cc, el, self.layer_everyday_local, ec, lg, self.elsewhere, intl
         );
     }
-}
-
-fn add_bands(a: &Bands, b: &Bands) -> Bands {
-    std::array::from_fn(|i| a[i] + b[i])
 }
 
 fn parse_day(s: &str) -> Result<(usize, &'static str), String> {
@@ -258,10 +278,11 @@ fn count_local(id: &str, path: &str, day: usize, attractions_ll: &[[f64; 3]]) ->
         id: id.to_owned(),
         country: hv["country"].as_str().unwrap_or("").to_owned(),
         pop: d.total_pop(),
-        commute_local: d.commute_lengths(day),
         layer_commute_local: 2.0 * d.info()[2] * day_rate(day, WORK) as f64,
         ..Default::default()
     };
+    // a pack's own commutes and outings stay in its one country
+    out.add("commute", "local", 0, &d.commute_lengths(day));
     if h.contains("\"errand_jobs\"") {
         let attr = if attractions_ll.is_empty() {
             vec![]
@@ -270,7 +291,9 @@ fn count_local(id: &str, path: &str, day: usize, attractions_ll: &[[f64; 3]]) ->
             pack::project_attractions(attractions_ll, lon0, lat0, f64::INFINITY)
         };
         let e = EverydayApi::beside_with(&d, &h, &b, &attr)?;
-        out.everyday_local = e.outing_lengths(day);
+        for (k, bands) in e.outing_lengths(day).iter().enumerate() {
+            out.add(KINDS[k], "local", 0, bands);
+        }
         out.layer_everyday_local = e
             .info()
             .chunks_exact(3)
@@ -287,7 +310,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut root = concat!(env!("CARGO_MANIFEST_DIR"), "/..").to_string();
     let mut packs_dir: Option<String> = None;
-    let mut day_arg = "weekday".to_string();
+    let mut day_arg = "average".to_string();
     let mut fmt = "table";
     let mut no_market = false;
     let mut inputs: Vec<String> = vec![];
@@ -316,7 +339,7 @@ fn main() {
         i += 1;
     }
     if inputs.is_empty() {
-        eprintln!("usage: trip_bands [--root DIR] [--packs-dir DIR] [--day weekday|average|saturday|sunday] [--csv | --json] [--no-market] PACK [PACK ...]");
+        eprintln!("usage: trip_bands [--root DIR] [--packs-dir DIR] [--day average|weekday|saturday|sunday] [--csv | --json] [--no-market] PACK [PACK ...]");
         std::process::exit(2);
     }
     let (day, day_name) = parse_day(&day_arg).unwrap_or_else(|e| {
@@ -364,11 +387,7 @@ fn main() {
                     counts.country = cc.clone();
                 }
             }
-            let PlaceTripBands { commute, everyday, long, unplaced_long } = mctx.api.place_trip_bands(place, day);
-            counts.commute_cross = commute;
-            counts.everyday_cross = everyday;
-            counts.long = long;
-            counts.unplaced_long = unplaced_long;
+            counts.add_market(&mctx.api.place_trip_bands(place, day));
         }
         counts.print_stderr_check();
         results.push(counts);
@@ -395,7 +414,7 @@ fn main() {
             println!("{}", serde_json::to_string_pretty(&doc).unwrap());
         }
         "csv" => {
-            println!("pack,place,country,residents,kind,part,band,trips,per_resident");
+            println!("pack,place,country,residents,kind,part,scope,band,trips,per_resident");
             for r in &results {
                 r.print_csv_rows();
             }
