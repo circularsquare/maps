@@ -7,15 +7,16 @@
                    session reply again, and that reply buries its last message to Anita): it is held in the state dir and
                    given at the next PostToolUse or UserPromptSubmit (T-4563)
     prompt         (UserPromptSubmit) gives a held note, if any
-    agent-guard    refuses the Agent tool to trainworld's orchestrators (helpers start through claude_audit.py),
-                   and stops a handed-over orchestrator of any project from starting new agents
+    agent-guard    stops a handed-over orchestrator of any project from starting new agents
     post           (PostToolUse) the read-code reminder, and a
                    subagent's one note when its context passes 400k (T-4600)
     code-guard     (PreToolUse on edits and shell) refuses an orchestrator's edits to code under
                    app/, sim/, pipeline/, checks/ of trainworld and isochrone: brief an agent instead.
                    Anything else (notes, docs, tasks, tools) stays open. Its subagents (same session_id,
                    payload carries agent_id) may Edit/Write only .md/.txt files, a project's notes/ or docs/,
-                   artifacts/ and paths outside maps; their shell commands are not judged.
+                   artifacts/ and paths outside maps; of their shell commands only a recursive copy is refused
+                   (her 12-09, after a helper copied 58 GB). Builders (agent_type tw-builder) are judged by
+                   trainworld/tools/builder.py, the hook in .claude/agents/tw-builder.md, instead.
                    Fails open on any internal error.
 
 The skills that use this are .claude/skills/takeover and .claude/skills/handoff.
@@ -434,14 +435,64 @@ def _subagent_may_edit(path):
     return p.lower().endswith(OPEN_SUFFIXES) or bool(SUBAGENT_OPEN.match(p))
 
 
+# A recursive copy: robocopy, xcopy, rsync, cp -r/-R/-a/--recursive, Copy-Item -Recurse, shutil.copytree.
+RECURSIVE_COPY = re.compile(
+    r"(?:^|[\s;&|(`])(?:robocopy|xcopy|rsync)(?:\.exe)?\b"
+    r"|(?:^|[\s;&|(`])cp\s+(?:[^;&|\n]*\s)?(?:-[a-zA-Z]*[rRa][a-zA-Z]*|--recursive|--archive)\b"
+    r"|\b(?:Copy-Item|copy|cpi)\b[^;&|\n]*\s-r(?:e(?:c(?:u(?:r(?:se?)?)?)?)?)?\b"
+    r"|\bcopytree\b",
+    re.I)
+
+
+def _orchestrator_session(sid):
+    """sid is on an Orchestrator line: any project's notes/handoff.md, or trainworld's world-data handoff."""
+    if any(sid in orch for _, _, orch, _, _ in handoffs()):
+        return True
+    for path in TRAINWORLD_HANDOFFS:
+        try:
+            m = re.search(r"^Orchestrator:(.*)$", path.read_text(encoding="utf-8", errors="replace"), re.M)
+        except OSError:
+            continue
+        if m and sid in m.group(1):
+            return True
+    return False
+
+
+def copy_guard(data):
+    """An orchestrator's subagent never copies a folder (her 12-09, after a measuring helper copied 58 GB):
+    copies of game data or saves are a board worker's, in its own tree. Builders (tw-builder) answer to
+    their own guard. True when it refused."""
+    ti = data.get("tool_input") or {}
+    if not data.get("agent_id") or data.get("agent_type") == "tw-builder":
+        return False
+    if data.get("tool_name") not in ("Bash", "PowerShell") or not isinstance(ti, dict):
+        return False
+    if not RECURSIVE_COPY.search(_mask_quotes(ti.get("command") or "")):
+        return False
+    if not _orchestrator_session(data.get("session_id", "")):
+        return False
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason":
+            "An orchestrator's helper doesn't copy folders (Anita 12-09, after a helper copied 58 GB): copying "
+            "game data or saves is a builder's job, in its own tree. Read files where they are, or say in your "
+            "report what you would need copied and why.",
+    }}))
+    return True
+
+
 def code_guard(data):
-    """PreToolUse: refuse an orchestrator's own edits to code, and its subagents' edits outside notes. Anything
-    unexpected allows."""
+    """PreToolUse: refuse an orchestrator's own edits to code, its subagents' edits outside notes, and its
+    subagents' recursive copies. Anything unexpected allows. A builder (tw-builder) writes code in its own tree, by
+    its own guard (trainworld/tools/builder.py)."""
     sub = bool(data.get("agent_id"))
     sid = data.get("session_id", "")
     name = data.get("tool_name", "")
     ti = data.get("tool_input") or {}
-    if not sid or not isinstance(ti, dict):
+    if not sid or not isinstance(ti, dict) or data.get("agent_type") == "tw-builder":
+        return
+    if copy_guard(data):
         return
     if name in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         path = ti.get("file_path") or ti.get("notebook_path") or ""
@@ -479,21 +530,6 @@ def agent_guard(data):
     desc = ((data.get("tool_input") or {}).get("description") or "").strip().lower()
     if not sid:
         return
-    for path in TRAINWORLD_HANDOFFS:
-        try:
-            m = re.search(r"^Orchestrator:(.*)$", path.read_text(encoding="utf-8", errors="replace"), re.M)
-        except OSError:
-            continue
-        if m and sid in m.group(1):
-            print(json.dumps({"hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason":
-                    "An orchestrator's helpers start only through the read-only audit tools (her 12-08): "
-                    "claude_audit.py --out <file>, or gemini_audit.py. Work that builds, runs the game, measures "
-                    "or deletes is a board worker: claude_agent.py or gemini_agent.py in its own tree.",
-            }}))
-            return
     if desc.startswith("in-flight"):
         return
     for project, path, orch, prev, _ in handoffs():
