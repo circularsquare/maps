@@ -673,7 +673,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: App slice done: removed track leaves the selection bar and panel at the confirm. Left: the 4-track pair crossing and OneWayReach error in sim, after T-5414. Notes: notes/T-5499.md.
   - Goal: Fix 4-track junction pair matching, misleading OneWayReach message (issues.ts), and post-undo UI refresh.
   - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
-- T-5529 [P2] {L:track-rework} Fix left-hand line breaking on one-way to two-way toggle (taking, 2026-12-09, agent t5529)
+- T-5529 [P2] {L:track-rework} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
 - T-5683 [P1] {L:track-rework} {after:T-5686 and her yes on markers} Stop markers read the stored cycle
@@ -742,6 +742,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5956 [P2] {L:track-rework} Ring lines settle when their first lap fails to route
   - Context: From T-5871's Opus review (finding 2): a ring line whose lap-1 route fails in an edit isn't settled the way a bridged line is (rederive_ops).
   - Goal: Ring lines' stored runs are settled after a track edit even when their first lap can't route
+- T-5970 [P1] {L:track-rework} {after:T-5685} Branch stop on an exact line lands on its leg
+  - Context: T-5498's leftover, the second landing of notes/T-5685-plan.md (L2): a stop added on a branch of an exact line lands on the wrong leg. About 40 minutes, Neon.
+  - Goal: A branch stop added to an exact line lands on the leg the player clicked
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
   - Context: Stages in run order (artifacts/trainworld/review/t5681-design-2026-12-08.md): T-5685, T-5875, T-5684, T-5876, T-5686, T-5683, T-5687, one landing each. Closes when T-5687 lands; follow-ups T-5486 (route_runs) and T-5877. Also covers T-5498's leftover (branch stop onto an exact line lands on the wrong leg). Plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md.
   - Goal: Delete the old router; fix T-5498's insert order; marker refresh on NYC no more than 10% slower.
