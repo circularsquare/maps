@@ -164,3 +164,7 @@ plan check: PASS. One landing. On the edge: the tilt is weaker where cells have 
 edit time ok
 derived state: none
 VERDICT: simplest
+
+## Amendments at landing (orchestrator, 12-09)
+- The coarse-zone rail bound in everyday/lod_tests.rs levels_fine_is_today_coarse_keeps_rail goes from 0.5% to 0.6%: distance-weighted shares add sampling spread at coarse levels (0.55% measured), below what a player can see; more samples would slow every demand pass. Decided by the orchestrator, recorded in DECISIONS.md Demand, filed as ack a-2026-12-09-10.
+- The NYC figure diff (total rail trips, lines that move most) is the orchestrator's, run beside the landing on the real save, not by the worker and not blocking it (trainworld/CLAUDE.md budget table, her 12-07).
