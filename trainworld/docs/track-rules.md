@@ -96,7 +96,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R20 | A line's cycle is written by one writer, routed by one router and stored once. | rule | `net/cycle.rs` `route_cycle` + `apply_runs` | I1 |
 | R21 | The router takes the cheapest full cycle, counting running, dwell and turnaround time in seconds. | rule | `net/cycle.rs` `route_cycle`, `cycle_cost` | `net/cycle_tests.rs` |
 | R22 | A pinned stop keeps the station, track and side the player clicked and is never redirected; at a shared end, the arriving copy's pin wins. | rule | `runs.rs` `is_pinned`, `share_ends`; `world/remap.rs` `TrackRemap::Hand` | I2; `wasm/exact_tests.rs` |
-| R23 | An Auto stop may move to another platform of its station when the track there changes. | rule | `runs.rs` `settle_auto`; `net/cycle.rs` `Pass::stops` | `wasm/stop_edit_tests.rs` |
+| R23 | An Auto stop may move to another platform of its station when the track there changes. | rule | `runs.rs` `settle_auto`; `net/cycle.rs` `Pass::stops`; `world/impact.rs` `rederive_ops`; `passing.rs` `outer_plat_ops` | `wasm/stop_edit_tests.rs`, `overtake/tests.rs` |
 | R44 | An Auto stop whose station does not serve its run's way stands at the complex station it last stood at while that still serves, else the nearest. | rule | `runs.rs` `autofill`, `perdir.rs` `serving_station` | `runs_tests.rs`, `wasm/stand_in_tests.rs` |
 | R45 | A tap on another node of a stop's station puts that node in the stop's place. | rule | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |
 | E17 | A tap on a node a run of the line already stands at takes the stop out. | exception to R45 | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |

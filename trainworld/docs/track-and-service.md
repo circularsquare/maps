@@ -972,7 +972,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     bridge hand-drawn separate passing sidings and two-piece quad detours up to 8 segments / 5 km where the slower run
     stops inside and rejoins the same track, T-4858). Straightest-first move ordering within each port keeps through
     trains on the inner track in both directions, `outer_plat_ops` separates strictly slower stopping lines onto outer
-    platforms at shared-stop passing stations, and the map's `trainGuard` keys occupancy by track so trains on separate
+    platforms at shared-stop passing stations as a step of the edit that lays or builds the passing tracks, once it has
+    settled the lines' stops, and the map's `trainGuard` keys occupancy by track so trains on separate
     tracks of the same piece pass freely. Old saves' `PASSING` bit is
     cleared on load and laid free as real track where it fits (`TrackWorld::lay_old_passing`). A tram stop has the
     terminal too (T-3574, Anita 2026-11-17), at the tram kind's level table instead of rail's (the terminal US$37.5M
