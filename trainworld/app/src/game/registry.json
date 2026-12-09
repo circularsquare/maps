@@ -37610,6 +37610,10 @@
       {
         "name": "Yekaterinburg",
         "regionName": "Yekaterinburg region"
+      },
+      {
+        "name": "Petropavlovsk-Kamchatsky",
+        "regionName": "Petropavlovsk-Kamchatsky region"
       }
     ],
     "rule": {
@@ -101237,32 +101241,6 @@
       "realm": "ru-east"
     },
     {
-      "id": "pep",
-      "name": "Petropavlovsk-Kamchatsky",
-      "kind": "zone",
-      "origin": {
-        "lon": 158.6403,
-        "lat": 53.0546
-      },
-      "center": [
-        158.6403,
-        53.0546
-      ],
-      "zoom": 10.5,
-      "utcOffset": 12,
-      "market": -1,
-      "box": [
-        155.979,
-        50.846,
-        162.188,
-        55.185
-      ],
-      "place": 5684,
-      "country": "RU",
-      "localTrips": 767838.0,
-      "realm": "ru-east"
-    },
-    {
       "id": "xad",
       "name": "городской округ Норильск",
       "kind": "zone",
@@ -164036,6 +164014,30 @@
         57.731
       ],
       "place": 9397,
+      "country": "RU"
+    },
+    {
+      "id": "pep",
+      "name": "Petropavlovsk-Kamchatsky",
+      "kind": "zone",
+      "origin": {
+        "lon": 158.6403,
+        "lat": 53.0546
+      },
+      "center": [
+        158.6403,
+        53.0546
+      ],
+      "zoom": 10.5,
+      "utcOffset": 12,
+      "market": -1,
+      "box": [
+        155.979,
+        50.846,
+        162.188,
+        55.185
+      ],
+      "place": 9398,
       "country": "RU"
     }
   ]
