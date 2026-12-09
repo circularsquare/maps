@@ -1634,9 +1634,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
 - **Platform picks** (T-4772, T-4910, stage 2b of notes/T-4758.md; `track/platgoal.rs`): at a station whose platforms name
   their tracks, a line keeps, per stop (or stand-in in `LineData::picks`, or exact return stop) and side its trains arrive
   by where two or more platforms serve that way, the platform they stop at (`LineData::plats`, saved by dense node id in
-  `LPF2` after `LSS1`; legacy `LPF1` stays decoded for older saves). Its stored path wins: after every edit, a load and a
-  running-side switch the picks are set again from where the path and the return run stop (`plat_ops`,
-  `keep_plats`), so a pick follows its line, and one whose platform no longer serves that way goes. A pick steers
+  `LPF2` after `LSS1`; legacy `LPF1` stays decoded for older saves). Its stored path wins: after every edit (`apply_runs`), a load and a
+  running-side switch (`settle_lines`) the picks are set again from where the path and the return run stop, so a pick follows its line, and one whose platform no longer serves that way goes. A pick steers
   only a fresh route (a stop edit, a reroute): each hop arrives on a track with a platform serving the way it comes
   in (`find_hop`'s aim; none serving that way, any track as before), at the pick where it can reach it within
   `PLAT_REACH_S` (120 s) of its first arrival there, else the serving platform reached nearest the pick, else the

@@ -975,7 +975,7 @@ fn t5170_stored_spreads_lss1_round_trip_legacy_load_and_rejects_bad() {
     }
 }
 
-/// T-4910: a platform pick at a stand-in node with 2 platforms a side is kept by `plats_now`/`tidy_plats`,
+/// T-4910: a platform pick at a stand-in node with 2 platforms a side is kept through `settle_lines`/`tidy_plats`,
 /// movable with `platform_stop`, saved by dense node id in `LPF2` (after `LSS1`), survives load and frame
 /// conversion, and round-trips save -> load -> save byte for byte.
 #[test]
@@ -1031,7 +1031,7 @@ fn t4910_standin_platform_pick_survives_save_load_and_round_trips() {
     let places = a.w.net.side_places(stand_in, 1);
     assert_eq!(places.len(), 2);
     let initial = plat_of(&a.w.net, l).iter().find(|x| x.0 == stand_in && x.1 == 1).map(|x| x.2);
-    let first_place = initial.expect("stand-in platform pick kept by plats_now");
+    let first_place = initial.expect("stand-in platform pick kept in runs");
     let other_place = *places.iter().find(|&&p| p != first_place).unwrap();
     // (read from the runs as stored: a decode leaves the platforms a side has to the derive)
     let picked = |net: &crate::track::net::Network| net.line_runs(l).iter().flatten().any(|s| (s.node, s.side, s.place) == (stand_in, 1, Some(other_place)));

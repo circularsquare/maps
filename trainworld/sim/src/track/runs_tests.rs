@@ -677,3 +677,63 @@ fn t5674_refused_resplit_keeps_old_runs_and_route() {
     let impact = s.a.w.take_impact();
     assert!(impact.is_empty(), "no line impact emitted for refused re-split: {impact:?}");
 }
+
+#[test]
+fn t5676_load_settles_auto_stops() {
+    let mut s = scenes::four_track();
+    let b_places = s.a.w.net.side_places(s.st_b, 0);
+    assert!(b_places.len() >= 2, "four_track B side 0 has >= 2 platforms: {b_places:?}");
+
+    let express_runs = s.a.w.net.line_runs(s.express).clone();
+    let express_path = s.a.w.net.line_path(s.express).to_vec();
+    let express_back = s.a.w.net.back_path(s.express);
+
+    // Move Local's Auto stop at B to the other platform on its side and flip run 0's first-stop side (T-5527 shape).
+    let (b_idx, b_side, b_place) = {
+        let r0 = &s.a.w.net.line_runs(s.local)[0];
+        let idx = r0.iter().position(|rs| rs.node == s.st_b).expect("Local stops at B");
+        assert!(!r0[idx].is_pinned(), "Local's B stop is Auto");
+        assert!(!r0[0].is_pinned() && r0[0].side < 2, "run 0 first stop is Auto with side");
+        (idx, r0[idx].side, r0[idx].place)
+    };
+    let b_side_places = s.a.w.net.side_places(s.st_b, b_side);
+    let alt = b_side_places.iter().copied().find(|&p| Some(p) != b_place).expect("alt platform at B");
+    {
+        let r0 = &mut s.a.w.net.line_runs[s.local as usize][0];
+        r0[b_idx].place = Some(alt);
+        r0[0].side ^= 1;
+    }
+
+    s.a.w.reload();
+
+    let net = &s.a.w.net;
+    let runs = net.line_runs(s.local);
+    let back = net.back_path(s.local).unwrap_or_default();
+    let paths: [&[PathEntry]; 2] = [net.line_path(s.local), &back];
+    let ins = run_ins(runs, paths, net.line_balloon(s.local)).map(|x| x.map(|(_, p)| p));
+    for r in 0..2 {
+        let path = paths[r];
+        let run = &runs[r];
+        let (side0, place0) = net.start_stand(ins[r], path).expect("start_stand");
+        assert_eq!((run[0].side, run[0].place), (side0, place0), "run {r} stop 0 matches start_stand");
+        let mut pi = 0usize;
+        for k in 1..run.len() {
+            let rs = &run[k];
+            let stand = rs.stand();
+            let (idx, (node, side, place)) = if k + 1 == run.len() {
+                let p = *path.last().unwrap();
+                stand_at(net, &stand, p).map(|at| (path.len() - 1, at))
+            } else {
+                (pi..path.len()).find_map(|idx| stand_at(net, &stand, path[idx]).map(|at| (idx, at)))
+            }
+            .unwrap_or_else(|| panic!("run {r} stop {k} stands on path"));
+            pi = idx + 1;
+            assert_eq!((rs.node, rs.side, rs.place), (node, side, place), "run {r} stop {k} matches stand_at");
+        }
+    }
+    assert!(net.line_breaks(s.local).is_empty(), "no breaks on Local: {:?}", net.line_breaks(s.local));
+    assert_eq!(net.line_runs(s.express), &express_runs, "Express runs unchanged");
+    assert_eq!(net.line_path(s.express), express_path.as_slice(), "Express path unchanged");
+    assert_eq!(net.back_path(s.express), express_back, "Express back unchanged");
+    assert!(!s.a.w.settle_lines(), "second settle_lines is a no-op");
+}

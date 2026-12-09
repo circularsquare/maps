@@ -168,7 +168,7 @@ impl Network {
     ///
     /// T-5533: a save from before full cycles (`cycle_lenient`) holds the runs its own build derived; where an exact
     /// line's stops no longer stand where its path stops (I2: a run-on end stored as the side it leaves by, before
-    /// T-5467), they are derived again as above. Auto stops follow the path in `keep_plats`.
+    /// T-5467), they are derived again as above. Auto stops follow the path in the load's settle pass.
     pub fn migrate_runs(&mut self) {
         for l in 0..self.line_count() as u32 {
             let i = l as usize;

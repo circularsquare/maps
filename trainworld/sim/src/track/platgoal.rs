@@ -3,7 +3,7 @@
 //! (`LineData::plats`) where it has one and can reach it, else the first platform reached, platforms reached within
 //! `PLAT_TIE_S` of it counting as equally quick (the one fewest lines' picks use, then the one nearest the running side).
 //! A pick it cannot reach gives way to the serving platform reached nearest it, and a station with no serving platform
-//! reachable to the first arrival, as before. A line's stored path wins: its picks follow where it stops (`plats_now`).
+//! reachable to the first arrival, as before. A line's stored path wins: its picks follow where it stops (the load's settle, `settle_lines`).
 //!
 //! Everything here goes by the single track a train arrives on and the platform beside it (`stop_point`); the key a
 //! pick names a platform by is read in `platform_place` alone, and a track's place across the tracks beside it in
@@ -409,50 +409,6 @@ impl Network {
             || self.run_plats(stops, path, rules, None).iter().all(|&(s, side, place)| picks_at(rules, s)[side as usize].map_or(true, |p| p == place || !self.side_places(s, side).contains(&p)))
     }
 
-    /// Line `l`'s platform picks as its path and its return run stop now (`run_plats`), run 0's first: what the
-    /// reconcile after an edit and a load sets (notes/T-4758.md "The path wins"). On a 1-stop line with no path yet,
-    /// keep valid picks for that stop (T-5140: picking a track on stop #1 of an exact line sticks).
-    pub fn plats_now(&self, l: u32) -> Vec<(u32, u8, u8)> {
-        let runs = self.line_runs(l);
-        let picks = crate::track::runs::picks_of(runs);
-        if self.line_ok(l) && self.line_stops(l).len() == 1 && self.line_path(l).is_empty() && !self.line_plats(l).is_empty() {
-            let kept: Vec<(u32, u8, u8)> = self
-                .line_plats(l)
-                .iter()
-                .copied()
-                .filter(|&(s, side, place)| {
-                    let sp = self.side_places(s, side);
-                    sp.len() > 1 && sp.contains(&place)
-                })
-                .collect();
-            return super::net::tidy_plats(&kept, self.line_stops(l), &picks);
-        }
-        let (stops, path, rules) = (self.line_stops(l), self.line_path(l), self.line_rules(l));
-        let back_by_track = self.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.stops.iter().any(|&s| self.node_ok(s) && self.by_track(s)));
-        let pick_by_track = picks.iter().any(|&(_, m)| self.node_ok(m) && self.by_track(m));
-        let places = if !back_by_track && !pick_by_track && !stops.iter().any(|&s| self.node_ok(s) && self.by_track(s)) {
-            vec![]
-        } else {
-            let fwd_stops = crate::track::runs::run_nodes(runs, stops, 0);
-            let back = (!self.runs_once(l, stops, path)).then(|| self.back_run(l)).flatten();
-            let mut out = self.run_places(&fwd_stops, path, rules, back.as_ref().and_then(|b| b.1.last().copied()));
-            if let Some((own, back)) = back {
-                for x in self.run_places(&own, &back, rules, path.last().copied()) {
-                    if !out.iter().any(|y| (y.0, y.1) == (x.0, x.1)) {
-                        out.push(x);
-                    }
-                }
-            }
-            out
-        };
-        let out: Vec<(u32, u8, u8)> = places.into_iter().filter(|&(s, side, _)| self.side_places(s, side).len() > 1).collect();
-        if self.exact_asymmetric(l) {
-            let all: Vec<u32> = self.line_stops(l).iter().copied().chain(self.line_runs[l as usize][1].iter().map(|s| s.node)).collect();
-            return super::net::tidy_plats(&out, &all, &picks);
-        }
-        super::net::tidy_plats(&out, self.line_stops(l), &picks)
-    }
-
     /// Whether the station platform `(station, side, place)` itself still exists and serves `side`.
     pub fn exact_plat_exists(&self, (st, side, place): (u32, u8, u8)) -> bool {
         self.node_ok(st) && self.is_station(st) && self.side_places(st, side).contains(&place)
@@ -476,46 +432,6 @@ impl Network {
         let as_is = (p.side[k] == 1) == (c & 1 == 0);
         let slot = if as_is { place as usize } else { n.checked_sub(1 + place as usize)? };
         (slot < n).then_some((e, slot, if c & 1 == 0 { WAY_BA } else { WAY_AB }))
-    }
-
-    /// T-4772 / T-5416 §1.6: write each rail line's picked `(side, place)` into its Auto `RunStop`s and sync `line_plats`.
-    pub fn keep_plats(&mut self) -> bool {
-        let mut any = false;
-        for l in 0..self.line_count() as u32 {
-            let i = l as usize;
-            if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
-                continue;
-            }
-            let now = self.plats_now(l);
-            for &(st, side, place) in &now {
-                for run in &mut self.line_runs[i] {
-                    for rs in run.iter_mut() {
-                        if rs.node == st && !rs.is_pinned() && (rs.side == side || rs.side == crate::track::runs::EXACT_ONLY) {
-                            if rs.side != side || rs.place != Some(place) {
-                                rs.side = side;
-                                rs.place = Some(place);
-                                any = true;
-                            }
-                        }
-                    }
-                }
-            }
-            // T-5533 (I2): the picks reach only a side's stops where it has two platforms or more; a line some of whose
-            // stops still stand nowhere its path or return run stops has every Auto stop stood where they stop
-            if self.stops_off_path(l) {
-                let mut runs = self.line_runs[i].clone();
-                crate::track::runs::settle_auto(self, &mut runs, &[self.line_path(l).to_vec(), self.back_path(l).unwrap_or_default()], self.line_balloon(l));
-                if runs != self.line_runs[i] {
-                    self.line_runs[i] = runs;
-                    any = true;
-                }
-            }
-            if !self.line_exact.get(i).copied().unwrap_or(false) && self.line_plats.get(i).is_some_and(|v| *v != now) {
-                self.line_plats[i] = now;
-                any = true;
-            }
-        }
-        any
     }
 
     /// A loop's closing arrival `last` at its first stop, where trains leave on `first`: at a station with two or more

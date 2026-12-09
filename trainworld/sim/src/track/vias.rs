@@ -242,7 +242,7 @@ impl Network {
     }
 
     /// The waypoints line `l` keeps after an edit, read from its stored path and return run ("the path wins", as
-    /// `plats_now`): each on the exact hop and run its path passes it in, in running order; one its run's path no
+    /// `settle_lines`): each on the exact hop and run its path passes it in, in running order; one its run's path no
     /// longer passes goes. Where the path does not match its stops (a broken line) they stay as they are but those
     /// whose track is gone.
     pub fn vias_now(&self, l: u32) -> Vec<Via> {

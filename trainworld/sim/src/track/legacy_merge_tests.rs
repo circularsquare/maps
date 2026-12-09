@@ -197,7 +197,7 @@ fn t3961_merge_keeps_rates_by_slot() {
     }
     let was: Vec<[u32; SLOTS]> = split.net.line_tph.iter().map(|r| r.map(f32::to_bits)).collect();
     assert_eq!(split.merge_old_stations().0, 1);
-    split.net.keep_plats();
+    split.settle_lines();
     let now: Vec<[u32; SLOTS]> = split.net.line_tph.iter().map(|r| r.map(f32::to_bits)).collect();
     assert_eq!(now, was);
 }

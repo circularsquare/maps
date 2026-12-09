@@ -85,31 +85,11 @@ impl TrackWorld {
             // T-3972: and one saved with passing tracks gets them as real track
             self.lay_old_passing();
         }
-        // T-5674: re-split open simple lines on reload through the same routed accept rule as edits,
-        // after legacy station/loop/passing upgrades have laid their track.
-        let (mut resplit_ops, cx) = (false, crate::track::complexes::ComplexesOnce::new());
-        for l in 0..self.net.line_count() as u32 {
-            let runs = &self.net.line_runs[l as usize];
-            let open = self.net.line_ok(l) && !self.net.is_bus(l) && !self.net.is_ferry(l)
-                && !self.net.line_path(l).is_empty() && !self.net.set_once(l, self.net.line_stops(l), self.net.line_path(l))
-                && !self.net.line_exact.get(l as usize).copied().unwrap_or(false)
-                && !runs[1].is_empty() && !crate::track::runs::exact_closed(&runs[0]);
-            if !open { continue; }
-            let Some(d) = self.net.line_data(l) else { continue };
-            let hit = crate::track::runs::resplit_routed(&self.net, &d, Some(&d.path), &cx, |trial| {
-                let mut t = trial.clone();
-                super::net::CycleInput::on_track(&self.net, l, &mut t)
-                    .then(|| ([t.path.clone(), t.back.as_ref().map_or_else(Vec::new, |b| b.path.clone())], t))
-            });
-            if let Some((_, _, routed)) = hit {
-                if self.net.check_route_with(l, &routed.stops, &routed.path, false, routed.back.as_ref(), routed.rules(l), &routed.runs).is_ok()
-                    && self.net.set_line(l, Some(routed)).is_ok()
-                { resplit_ops = true; }
-            }
+        if self.settle_lines() {
+            self.net.touch_all();
+            let t = self.net.take_touch();
+            self.net.derive(&t);
         }
-        if resplit_ops { self.net.touch_all(); let t = self.net.take_touch(); self.net.derive(&t); }
-        // T-4772 / T-5416: update Auto stops' `(side, place)` to match routed paths on load.
-        self.net.keep_plats();
         // T-5170: older saves without `LSS1` compute and store every faced station's spread once on load
         if !self.net.spreads_known {
             self.net.init_legacy_spreads();
@@ -144,6 +124,64 @@ impl TrackWorld {
             self.place_weekend(&all);
         }
         self.retime();
+    }
+
+    /// One load pass per rail line: re-split open simple lines through the routed accept rule,
+    /// settle Auto stops onto where the stored path and return stand, and route once through the
+    /// writer if the line is still off its path (skipping lenient saves that `mend_old_cycles` handles).
+    pub(crate) fn settle_lines(&mut self) -> bool {
+        let (mut any, cx) = (false, crate::track::complexes::ComplexesOnce::new());
+        for l in 0..self.net.line_count() as u32 {
+            let i = l as usize;
+            let runs = &self.net.line_runs[i];
+            let open = self.net.line_ok(l) && !self.net.is_bus(l) && !self.net.is_ferry(l)
+                && !self.net.line_path(l).is_empty() && !self.net.set_once(l, self.net.line_stops(l), self.net.line_path(l))
+                && !self.net.line_exact.get(i).copied().unwrap_or(false)
+                && !runs[1].is_empty() && !crate::track::runs::exact_closed(&runs[0]);
+            if open {
+                if let Some(d) = self.net.line_data(l) {
+                    let hit = crate::track::runs::resplit_routed(&self.net, &d, Some(&d.path), &cx, |trial| {
+                        let mut t = trial.clone();
+                        super::net::CycleInput::on_track(&self.net, l, &mut t)
+                            .then(|| ([t.path.clone(), t.back.as_ref().map_or_else(Vec::new, |b| b.path.clone())], t))
+                    });
+                    if let Some((_, _, routed)) = hit {
+                        if self.net.check_route_with(l, &routed.stops, &routed.path, false, routed.back.as_ref(), routed.rules(l), &routed.runs).is_ok()
+                            && self.net.set_line(l, Some(routed)).is_ok()
+                        {
+                            any = true;
+                            continue;
+                        }
+                    }
+                }
+            }
+            if !self.net.invariant_line(l) {
+                continue;
+            }
+            let mut runs = self.net.line_runs[i].clone();
+            let paths = [self.net.line_path(l).to_vec(), self.net.back_path(l).unwrap_or_default()];
+            crate::track::runs::settle_auto(&self.net, &mut runs, &paths, self.net.line_balloon(l));
+            crate::track::runs::share_ends(&mut runs, self.net.line_kind[i]);
+            if runs != self.net.line_runs[i] {
+                if let Some(mut d) = self.net.line_data(l) {
+                    d.runs = runs;
+                    if self.net.set_line(l, Some(d)).is_ok() {
+                        any = true;
+                    }
+                }
+            }
+            if self.net.stops_off_path(l) && !self.net.cycle_lenient {
+                let Some(mut d) = self.net.line_data(l) else { continue };
+                if super::net::CycleInput::on_track(&self.net, l, &mut d)
+                    && (d.path.as_slice() != self.net.line_path(l) || d.runs != self.net.line_runs[i] || d.back != self.net.line_back[i])
+                    && self.net.check_route_with(l, &d.stops, &d.path, self.net.set_once(l, &d.stops, &d.path), d.back.as_ref(), d.rules(l), &d.runs).is_ok()
+                    && self.net.set_line(l, Some(d)).is_ok()
+                {
+                    any = true;
+                }
+            }
+        }
+        any
     }
 
     /// T-5600: a save below `save::AXIS_LEVEL` stored its platform slots and stop sides at each node against the
@@ -634,8 +672,6 @@ impl TrackWorld {
                 rekeyed |= self.net.set_line(l, Some(d)).is_ok();
             }
         }
-        // T-4772: picks follow the entries onto their tracks
-        rekeyed |= self.net.keep_plats();
         if rekeyed {
             self.net.line_back.iter_mut().for_each(|b| *b = None);
             self.reload();
