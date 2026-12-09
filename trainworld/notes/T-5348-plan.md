@@ -115,3 +115,7 @@ Step 2 must not leak free wrong-way bridges between two crossovers on one piece;
 ## Amendment 2026-12-09 (her ask, after the Code written review)
 
 Anita (12-09): a plain joint, where one track piece continues into the next with no switch, must not end the room a shunt needs, since piece boundaries are invisible to players. The shunt's room is walked along the track through plain joints until a switch, a station or a track end (shunt_walk, shunt_span, shunt_len_at, shunt_plain_next), with the test her_t5348_shunt_through_plain_joint. A junction close past the switch still blocks (T-5951, after 0.5).
+
+## Amendment 2026-12-09 (design round, notes/T-5348-design.md)
+
+At one of the line's own stops passed out of order, a train doesn't reverse there except as a track end (paid) or a lend (free), as on two-way track: step 1 removes the stub turn there (keeps: the turn at the stop a train is calling at, track ends, lends). The t5583 fixture's drawn crossovers keep that test's claim; the out-of-order turn is not restored.
