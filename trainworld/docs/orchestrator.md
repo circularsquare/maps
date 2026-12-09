@@ -17,6 +17,7 @@ rules came from: `notes/rule-history.md`.
   - **Hydrogen vs Sonnet:** try Hydrogen (`gemini-4-hydrogen-medium`) on trivial edits only when needed; default coding work stays on Opus.
 - **Tooling freeze** (her 12-07, until 12-14): a tooling change only if it deletes more than it adds or closes a real data-loss risk. Filed tooling tasks that fail that wait (T-5757, T-5752, T-5760).
 - **Core cap:** changes only on Anita's explicit word (`cores.py cap`).
+- **Where orchestrator sessions run** (her 12-08): the Claude desktop app, account 1 (`PLACE`, `APP_ACCOUNT` in `tools/ops/next_orchestrator.py`; successors, the questions tab and the watchdog follow them). App sessions have no Code Mode REPL and no advisor: background work runs as background shell commands and Monitor, and Fable runs as a review (`claude_audit.py --model claude-fable-5-2`). Sessions message only sessions on their own account.
 - **`8800` rebuilds** (Anita 12-05): never held behind automated browser checks; real-browser playtesting runs alongside.
 
 ## Your own context
@@ -110,12 +111,19 @@ Up next holds 4 ready tasks, each planned and simplicity-checked (orchestrator-r
 - **Nothing of hers gets lost at a handover** (her 12-07, after six answers were missed): write her words into the handoff's "Her words" as they come, not at the end. When you hand over, SendMessage the successor every decision, answer and request she gave this session, verbatim, even what you think is already recorded; repeat it rather than assume it got through.
 
 Successor: if `notes/standby.txt` lists a standby session (pre-started by her
-in Code Mode on claude2; her messenger tab is never one), check it in `ListAgents`, SendMessage it "Please run /takeover trainworld now (Skill takeover,
+on the orchestrator's account; her messenger tab is never one), check it in `ListAgents`, SendMessage it "Please run /takeover trainworld now (Skill takeover,
 args trainworld).", and delete its line once it answers. Otherwise `venv\Scripts\python.exe
-trainworld/tools/ops/next_orchestrator.py trainworld --advisor fable` (a Windows Terminal tab in Code Mode). The same
-when she asks for a handover: she wants it in Windows Terminal, not the VS Code panel. The successor starts on this session's
-account by default; `--account 1|2` picks the other login when this one runs low (notes/T-4424.md, T-4581.md).
-Switch the hourly orchestrator watchdog off with `schtasks /Change /TN "trainworld orchestrator watchdog" /DISABLE` (`/ENABLE` turns it on); its last run is in `%TEMP%\claude-orchestrator\watchdog.json`.
+trainworld/tools/ops/next_orchestrator.py trainworld --advisor fable`, which starts it where "Current settings" says.
+In the app it prints the `start_session` call to make (her 12-08 standing ask: successors start in the app); make it.
+The app then wakes you each time the successor ends a turn: once handed over, answer each with one word and no tool
+calls. The same when she asks for a handover. A terminal successor starts on this session's account by default;
+`--account 1|2` picks the other login when this one runs low (notes/T-4424.md, T-4581.md); the other account than the
+app's always starts in the terminal.
+**Watchdog**, two hourly runs of `tools/ops/orch_watchdog.py` (its top says which stall each takes): the app's scheduled
+task "trainworld orchestrator watchdog" (`--app`) takes over a stall in the app itself, and the Windows task of the same
+name keeps Gemini stalls, the app's account running out, and app stalls once the app has been closed for 2 hours
+(a terminal tab). Pause the app's in its Scheduled list; the Windows one with `schtasks /Change /TN "trainworld
+orchestrator watchdog" /DISABLE` (`/ENABLE` turns it on). Their last lines are in `%TEMP%\claude-orchestrator\watchdog.json` (`last_run` the Windows one, `app_last_line` the app's).
 
 ### Switching between Claude and Gemini orchestrators
 
@@ -140,4 +148,4 @@ Since 12-07 (her: "ok yeah we can split off world data into its own orchestrator
 - **At most 6 cores in all** (her 12-08: "ur capped at 4 indefinitely", raised to 6 total later on 12-08): queue jobs, hand-run solves and the world-data orchestrator's own workers together never claim more than 6; one long job at a time beside at most 2 cores of hand-run work.
 - **Test small before hours** (her 12-08: "please try to fix things before starting runs that go for hours. test small. please dont waste hueg chunks of time."): a run of more than about an hour starts only after its riskiest step has passed on the smallest case that shows it (the failed rows alone, one country, one solve), and it runs only what the next decision needs (no second copy of a check that already passed). A failed run is never started again unchanged (her 12-08: "ur not supposed to try things twice without changing anything"): name the fix or the changed input first, and check what the rerun's flags will redo (a `--rebuild` job rebuilds every row again). Every run started gets a look about 5 minutes in, about 1 hour in and about 3 hours in (her 12-08: "if you see something weird u should act"): its log and progress against what it should be doing at that point.
 - **Only the trainworld orchestrator gets** what reads `notes/handoff.md`'s Orchestrator line: the board watch (it stops at once for any other session, so the world orchestrator never runs `watch.py`), the board's orchestrator name, `reserve_cores.ps1`, the hourly watchdog, the code guard and the reminder after a compaction. So the world orchestrator re-reads `notes/handoff-world.md` after compacting and doesn't edit code itself. Its board workers run through `claude_agent.py` or `gemini_agent.py`, whose reports land in the inbox (`reports.py list`); its helpers start through `claude_audit.py`, kept off the board, and report to it directly. The trainworld orchestrator leaves inbox reports on world tasks unread, and hands over (never restarts) a world worker that its watch calls quiet or stalled.
-- **Cycling:** `next_orchestrator.py` can't start this role. At about 500k, bring `notes/handoff-world.md` current and ask Anita to open a Windows Terminal tab in the maps root and type `claude --model opus "/takeover trainworld world"` (or `/takeover trainworld world` in a new Code Mode tab).
+- **Cycling:** `next_orchestrator.py` can't start this role. At about 500k, bring `notes/handoff-world.md` current and ask Anita to start `/takeover trainworld world` in a new Code session in the app, maps folder (or a Windows Terminal tab in the maps root: `claude --model opus "/takeover trainworld world"`).

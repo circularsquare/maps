@@ -1,23 +1,38 @@
 """Hourly watchdog for the trainworld orchestrator (T-4582, T-5308; Anita 2026-11-28: "maybe hourly").
 
-    venv\Scripts\pythonw.exe trainworld/tools/ops/orch_watchdog.py [--dry-run] [--now ISO] [--handoff F] [--board F]
-                             [--projects DIR ...] [--agy-brain DIR] [--reports DIR] [--tw-root DIR] [--state F]
+    venv\Scripts\pythonw.exe trainworld/tools/ops/orch_watchdog.py [--app] [--place app|terminal] [--dry-run] [--now ISO]
+                             [--handoff F] [--board F] [--projects DIR ...] [--agy-brain DIR] [--reports DIR]
+                             [--tw-root DIR] [--state F]
 
-Run by the Windows scheduled task "trainworld orchestrator watchdog" (pythonw: no window). Reads the Orchestrator
+Two hourly runs share the work while next_orchestrator.PLACE is "app" (her 12-08: successors in the Claude app,
+overnight stalls matter):
+  --app   the Claude app's scheduled task "trainworld orchestrator watchdog". A Claude stall whose successor can run
+          on the app's account is its own: it writes the Stalled: line and ends with "take over now", and that
+          app session runs /takeover itself. Everything else it leaves to the Windows task. It files no recurring checks.
+  (none)  the Windows scheduled task. It handles Gemini stalls, a successor on the other account (the app's account
+          is out of usage, so the app task can't even run), and app stalls too once no --app run has been seen for
+          APP_SILENT_H hours (the app closed), starting those in a terminal tab.
+With PLACE "terminal" the Windows task does everything, as before. Reads the Orchestrator
 line of notes/handoff.md, finds that session's transcript, and starts a successor when the session is stalled:
   Claude orchestrator (next_orchestrator.py):
     (a) its last assistant entry is an API error naming a usage or spend limit -> successor on the OTHER account;
     (b) neither its transcript nor its subagents' transcripts were written for 60 minutes while notes/board-live.json
-        lists agents -> successor on the SAME account.
+        lists agents -> successor on the SAME account (PLACE "app": the app's account, unless that one is out of
+        usage).
   Antigravity / Gemini orchestrator (gemini-orch; next_gemini_orch.py trainworld):
     (a) its transcript ends in an unanswered/waiting tool call (e.g. hung BypassSandbox modal) for >=15 minutes;
     (b) its transcript was unwritten for >=25 minutes while agents, unread reports, or landings are active.
 It skips (stamping why in the state file) when the target Claude account's newest main transcript ends in a limit error
-whose reset time has not passed (no parseable time: out for 5 hours), or when it already started one for this session
-or within the last 3 hours. On a stall it writes a "Stalled:" line under the Orchestrator line of handoff.md and in
-handoff-log.md. Every run (but --dry-run) first files the recurring checks that are due as tasks (tools/recurring.py;
-its line goes in the state file as "recurring"). A run that is not a stall writes only the one-line stamp in %TEMP%\claude-orchestrator\watchdog.json.
-Switch off: schtasks /Change /TN "trainworld orchestrator watchdog" /DISABLE  (on again: /ENABLE).
+whose reset time has not passed (no parseable time: out for 5 hours), or when it started one within the last 3 hours
+(after that, the same session still on the Orchestrator line means that start never took: it starts one more, and
+after MAX_STARTS starts for one session it only stamps that it gave up).
+On a stall it writes a "Stalled:" line under the Orchestrator line of handoff.md and in handoff-log.md. Every Windows
+run (but --dry-run) first files the recurring checks that are due as tasks (tools/recurring.py; its line goes in the
+state file as "recurring"). The two runs take turns on %TEMP%\claude-orchestrator\watchdog.json (a lock beside it):
+each run's one-line stamp goes there, the Windows run's as "last_run", the app's as "app_last_line", with
+"app_last_run" the time of the app's latest run.
+Switch off: schtasks /Change /TN "trainworld orchestrator watchdog" /DISABLE  (on again: /ENABLE); the app's task is
+paused in the app's Scheduled list.
 """
 from __future__ import annotations
 
@@ -36,7 +51,10 @@ MAPS = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(MAPS))
 sys.path.insert(0, str(MAPS / "trainworld" / "pipeline"))
 sys.path.insert(0, str(MAPS / "trainworld" / "tools"))
+sys.path.insert(0, str(MAPS / "trainworld" / "tools" / "ops"))
 import claude2  # noqa: E402
+import next_orchestrator  # noqa: E402
+from filelock import FileLock  # noqa: E402
 import recurring  # noqa: E402
 import shared_lock  # noqa: E402
 import tasks  # noqa: E402
@@ -45,6 +63,9 @@ QUIET_MIN = 60
 AGY_QUIET_MIN = 25
 AGY_TOOL_HANG_MIN = 15
 MIN_GAP_H = 3
+MAX_STARTS = 2  # starts for one stalled session: the first, and one retry once MIN_GAP_H has passed
+APP_SILENT_H = 2  # the Windows task takes over app stalls once the app's hourly run has been missing this long
+TAKE_OVER = "take over now"  # the app task's prompt looks for this in the last line
 OUT_DEFAULT_H = 5
 UTC = dt.timezone.utc
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -330,6 +351,9 @@ def _insert_stalled_line(handoff_path, log_path, hand, match_start, sid, line):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
+    ap.add_argument("--app", action="store_true", help="the Claude app's hourly run (see the top of this file)")
+    ap.add_argument("--place", choices=("app", "terminal"), default=next_orchestrator.PLACE,
+                    help="where successors start (default: next_orchestrator.PLACE)")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--now", help="ISO time to act as (tests)")
     ap.add_argument("--handoff", default=str(MAPS / "trainworld/notes/handoff.md"))
@@ -344,6 +368,24 @@ def main(argv=None):
                     help="trainworld root for landing.lock / wasm-rebuild checks")
     ap.add_argument("--state", default=os.path.join(tempfile.gettempdir(), "claude-orchestrator", "watchdog.json"))
     a = ap.parse_args(argv)
+    # the app's run and the Windows task share the state file: one run at a time, and a whole-file replace
+    with FileLock(a.state + ".lock", timeout=600, stale=900):
+        return _run(a)
+
+
+def account_out(n, proj_dirs, now):
+    """When account n's newest main transcript ends in a usage limit that has not reset yet: the reset time."""
+    tpd = account_dir_for(n, proj_dirs)
+    nm = newest_main(tpd) if tpd else None
+    tl = limit_error(nm) if nm else None
+    if tl:
+        until = reset_time(*tl)
+        if until > now:
+            return until
+    return None
+
+
+def _run(a):
     now = parse_ts(a.now) if a.now else dt.datetime.now(UTC)
     proj_dirs = a.projects or claude2.project_dirs()
     try:
@@ -352,19 +394,25 @@ def main(argv=None):
         state = {}
 
     def stamp(msg):
-        state["last_run"] = f"{now:%Y-%m-%d %H:%M}Z {msg}"
-        say(state["last_run"])
+        key = "app_last_line" if a.app else "last_run"
+        state[key] = f"{now:%Y-%m-%d %H:%M}Z {msg}"
+        say(state[key])
         if not a.dry_run:
             os.makedirs(os.path.dirname(a.state), exist_ok=True)
-            with open(a.state, "w") as f:
+            tmp = a.state + ".tmp"
+            with open(tmp, "w") as f:
                 json.dump(state, f)
-        return state["last_run"]
+            os.replace(tmp, a.state)
+        return state[key]
 
-    try:
-        state["recurring"] = "; ".join(recurring.run(tasks.Root(a.tw_root), now, file=not a.dry_run))
-    except (Exception, SystemExit) as e:  # a held tasks lock or a bad TASKS.md must not stop the stall check
-        state["recurring"] = f"failed: {e}"
-    say("recurring:", state["recurring"])
+    if a.app:
+        state["app_last_run"] = f"{now:%Y-%m-%dT%H:%M:%S}Z"
+    else:
+        try:
+            state["recurring"] = "; ".join(recurring.run(tasks.Root(a.tw_root), now, file=not a.dry_run))
+        except (Exception, SystemExit) as e:  # a held tasks lock or a bad TASKS.md must not stop the stall check
+            state["recurring"] = f"failed: {e}"
+        say("recurring:", state["recurring"])
 
     hand = Path(a.handoff).read_text(encoding="utf-8")
     m = re.search(r"^Orchestrator:\s+session\s+([^\s,]+)(?:,\s*name\s+([^\s,]+))?(?:,\s*account\s+(\d))?", hand, re.M)
@@ -405,33 +453,61 @@ def main(argv=None):
                 agents = []
             quiet = (now - newest_write(path)).total_seconds() / 60
             if agents and quiet >= QUIET_MIN:
-                reason, target = f"quiet for {int(quiet)} minutes with {len(agents)} agents listed", acct
+                reason = f"quiet for {int(quiet)} minutes with {len(agents)} agents listed"
+                # in the app unless the app's account is out of usage (then its runs can't happen at all)
+                app_ok = a.place == "app" and not account_out(next_orchestrator.APP_ACCOUNT, proj_dirs, now)
+                target = next_orchestrator.APP_ACCOUNT if app_ok else acct
     if not reason:
         return stamp("ok")
 
-    if state.get("started_for") == sid:
-        return stamp(f"stalled ({reason}); already started a successor for {sid}")
+    # Who acts: an app stall (a Claude successor the app's account can run) is the --app run's; the rest, and app
+    # stalls while the app's runs have been missing APP_SILENT_H hours, are the Windows task's (terminal tabs).
+    app_stall = not is_gemini and a.place == "app" and target == next_orchestrator.APP_ACCOUNT
+    if a.app and not app_stall:
+        return stamp(f"stalled ({reason}); left to the Windows watchdog")
+    if not a.app and app_stall:
+        seen_app = state.get("app_last_run")
+        silent_h = (now - parse_ts(seen_app)).total_seconds() / 3600 if seen_app else None
+        if silent_h is not None and silent_h < APP_SILENT_H:
+            return stamp(f"stalled ({reason}); left to the app watchdog (last ran {silent_h:.1f} h ago)")
+
+    # A successor claims the Orchestrator line within minutes, so the same session still named there MIN_GAP_H after
+    # a start means that start never took (a tab that died, an app run that didn't take over): start once more, then
+    # leave it to her (MAX_STARTS) rather than open a session every few hours.
+    same = state.get("started_for") == sid
+    if same and state.get("started_count", 1) >= MAX_STARTS:
+        return stamp(f"stalled ({reason}); gave up after {MAX_STARTS} starts for {sid}, none took over")
     if state.get("last_start"):
         since = (now - parse_ts(state["last_start"])).total_seconds() / 3600
         if since < MIN_GAP_H:
+            if state.get("started_for") == sid:
+                return stamp(f"stalled ({reason}); already started a successor for {sid} {since:.1f} h ago")
             return stamp(f"stalled ({reason}); skipped, last start {since:.1f} h ago")
     if not is_gemini:
-        tpd = account_dir_for(target, proj_dirs)
-        nm = newest_main(tpd) if tpd else None
-        tl = limit_error(nm) if nm else None
-        if tl:
-            until = reset_time(*tl)
-            if until > now:
-                return stamp(f"stalled ({reason}); skipped, account {target} is out until {until:%Y-%m-%d %H:%M}Z")
+        until = account_out(target, proj_dirs, now)
+        if until:
+            return stamp(f"stalled ({reason}); skipped, account {target} is out until {until:%Y-%m-%d %H:%M}Z")
+
+    def record_start():
+        state["started_count"] = state.get("started_count", 1) + 1 if same else 1
+        state["last_start"], state["started_for"] = f"{now:%Y-%m-%dT%H:%M:%S}Z", sid
 
     seen = f"{now:%Y-%m-%d %H:%M} UTC"
     line = f"Stalled: session {sid}, name {name}, {reason}, seen {seen} by the watchdog"
+    if a.app:
+        if a.dry_run:
+            say("would write:", line)
+            return stamp(f"dry run: stalled ({reason}); would {TAKE_OVER}")
+        _insert_stalled_line(a.handoff, a.log, hand, m.start(), sid, line)
+        record_start()
+        return stamp(f"stalled ({reason}); {TAKE_OVER}: this app session is the successor for {sid}")
     if is_gemini:
         cmd = [str(MAPS / "venv/Scripts/python.exe"), str(MAPS / "trainworld/tools/ops/next_gemini_orch.py"),
                "trainworld"] + (["--dry-run"] if a.dry_run else [])
     else:
         cmd = [str(MAPS / "venv/Scripts/python.exe"), str(MAPS / "trainworld/tools/ops/next_orchestrator.py"),
-               "trainworld", "--advisor", "fable", "--account", str(target)] + (["--dry-run"] if a.dry_run else [])
+               "trainworld", "--advisor", "fable", "--account", str(target), "--place", "terminal"] \
+            + (["--dry-run"] if a.dry_run else [])
     if a.dry_run:
         say("would write:", line)
         say("would run:", " ".join(cmd))
@@ -440,7 +516,7 @@ def main(argv=None):
     r = subprocess.run(cmd, cwd=str(MAPS), capture_output=True, text=True, creationflags=CREATE_NO_WINDOW)
     if r.returncode:
         return stamp(f"stalled ({reason}); start failed: {(r.stdout + r.stderr).strip()[-200:]}")
-    state["last_start"], state["started_for"] = f"{now:%Y-%m-%dT%H:%M:%S}Z", sid
+    record_start()
     if is_gemini:
         return stamp(f"started a Gemini successor for {sid}")
     return stamp(f"started a successor on account {target} for {sid}")

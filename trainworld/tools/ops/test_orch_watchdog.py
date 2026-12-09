@@ -375,7 +375,7 @@ class ClaudeWatchdogRegressionTests(unittest.TestCase):
             self.assertIn(f"started a successor on account 2 for {sid}", stamp)
             cmd = fake_run.call_args.args[0]
             self.assertTrue(cmd[1].endswith("next_orchestrator.py"))
-            self.assertEqual(cmd[2:], ["trainworld", "--advisor", "fable", "--account", "2"])
+            self.assertEqual(cmd[2:], ["trainworld", "--advisor", "fable", "--account", "2", "--place", "terminal"])
 
     def test_claude_quiet_60m_with_agents_stalls_same_account(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -402,7 +402,147 @@ class ClaudeWatchdogRegressionTests(unittest.TestCase):
 
             self.assertIn(f"started a successor on account 1 for {sid}", stamp)
             cmd = fake_run.call_args.args[0]
-            self.assertEqual(cmd[2:], ["trainworld", "--advisor", "fable", "--account", "1"])
+            self.assertEqual(cmd[2:], ["trainworld", "--advisor", "fable", "--account", "1", "--place", "terminal"])
+
+
+class AppWatchdogTests(unittest.TestCase):
+    """PLACE "app" (her 12-08): the app's hourly run takes over app stalls itself; the Windows task keeps the rest."""
+
+    def _run(self, fx, *extra, state=None):
+        if state is not None:
+            fx.state.write_text(json.dumps(state), encoding="utf-8")
+        fake_run = mock.Mock(return_value=subprocess.CompletedProcess([], 0, stdout="", stderr=""))
+        with mock.patch.object(claude2, "ACCOUNTS", [str(fx.claude_acct1), str(fx.claude_acct2)]), \
+                mock.patch.object(orch_watchdog.next_orchestrator, "APP_ACCOUNT", 1), \
+                mock.patch.object(subprocess, "run", fake_run):
+            stamp = orch_watchdog.main(fx.argv() + ["--place", "app"] + list(extra))
+        return stamp, fake_run
+
+    def _quiet(self, fx, sid, acct=1):
+        fx.set_handoff(f"# Handoff\n\nOrchestrator: session {sid}, name maps-c9, account {acct}, since 2026-12-03 10:00\n")
+        fx.set_board(agents=[{"name": "w1"}])
+        fx.write_claude_transcript(sid, [{"type": "assistant", "timestamp": _iso_before(65),
+                                          "message": {"content": [{"type": "text", "text": "Working."}]}}],
+                                   acct=acct, mtime_ago_min=65)
+
+    def _limited(self, fx, sid, acct):
+        fx.set_handoff(f"Orchestrator: session {sid}, name maps-c9, account {acct}, since 2026-12-03 10:00\n")
+        fx.write_claude_transcript(sid, [{"type": "assistant", "timestamp": _iso_before(5), "isApiErrorMessage": True,
+                                          "message": {"content": [{"type": "text", "text": "You've hit your usage limit"}]}}],
+                                   acct=acct, mtime_ago_min=5)
+
+    def test_app_run_takes_over_a_quiet_stall_itself(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _Fixture(tmp)
+            sid = "aaaa0001-2222-3333-4444-555555555555"
+            self._quiet(fx, sid)
+            stamp, fake_run = self._run(fx, "--app")
+            self.assertIn(orch_watchdog.TAKE_OVER, stamp)
+            fake_run.assert_not_called()
+            self.assertIn(f"Stalled: session {sid},", fx.handoff.read_text(encoding="utf-8"))
+            state = json.loads(fx.state.read_text())
+            self.assertEqual(state["started_for"], sid)
+            self.assertNotIn("recurring", state)
+            stamp, _ = self._run(fx, "--app")  # the next hour: already handled
+            self.assertIn("already started a successor", stamp)
+            self.assertNotIn(orch_watchdog.TAKE_OVER, stamp)
+
+    def test_app_run_moves_a_quiet_account_2_terminal_orchestrator_into_the_app(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _Fixture(tmp)
+            sid = "aaaa0002-2222-3333-4444-555555555555"
+            self._quiet(fx, sid, acct=2)
+            stamp, _ = self._run(fx, "--app")
+            self.assertIn(orch_watchdog.TAKE_OVER, stamp)
+
+    def test_windows_task_leaves_an_app_stall_while_the_app_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _Fixture(tmp)
+            sid = "aaaa0003-2222-3333-4444-555555555555"
+            self._quiet(fx, sid)
+            stamp, fake_run = self._run(fx, state={"app_last_run": _iso_before(30)})
+            self.assertIn("left to the app watchdog", stamp)
+            fake_run.assert_not_called()
+            self.assertNotIn("Stalled:", fx.handoff.read_text(encoding="utf-8"))
+
+    def test_windows_task_starts_a_terminal_successor_when_the_app_is_silent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _Fixture(tmp)
+            sid = "aaaa0004-2222-3333-4444-555555555555"
+            self._quiet(fx, sid)
+            stamp, fake_run = self._run(fx, state={"app_last_run": _iso_before(150)})
+            self.assertIn(f"started a successor on account 1 for {sid}", stamp)
+            self.assertEqual(fake_run.call_args.args[0][-2:], ["--place", "terminal"])
+
+    def test_app_account_out_of_usage_goes_to_the_windows_task(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _Fixture(tmp)
+            sid = "aaaa0005-2222-3333-4444-555555555555"
+            self._limited(fx, sid, acct=1)
+            stamp, fake_run = self._run(fx, "--app")
+            self.assertIn("left to the Windows watchdog", stamp)
+            fake_run.assert_not_called()
+            stamp, fake_run = self._run(fx)
+            self.assertIn(f"started a successor on account 2 for {sid}", stamp)
+
+    def test_a_start_that_never_took_is_retried_after_the_gap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _Fixture(tmp)
+            sid = "aaaa0007-2222-3333-4444-555555555555"
+            self._quiet(fx, sid)
+            started = (NOW - dt.timedelta(hours=4)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            stamp, _ = self._run(fx, "--app", state={"started_for": sid, "last_start": started})
+            self.assertIn(orch_watchdog.TAKE_OVER, stamp)
+            self.assertEqual(json.loads(fx.state.read_text())["started_count"], 2)
+            state = json.loads(fx.state.read_text())
+            state["last_start"] = started  # four hours on again, still not taken over: no third start
+            stamp, fake_run = self._run(fx, "--app", state=state)
+            self.assertIn("gave up after 2 starts", stamp)
+            self.assertNotIn(orch_watchdog.TAKE_OVER, stamp)
+            fake_run.assert_not_called()
+
+    def test_quiet_account_2_restarts_on_account_2_while_account_1_is_out(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _Fixture(tmp)
+            sid = "aaaa0008-2222-3333-4444-555555555555"
+            self._quiet(fx, sid, acct=2)
+            fx.write_claude_transcript("bbbb0008-2222-3333-4444-555555555555",
+                                       [{"type": "assistant", "timestamp": _iso_before(5), "isApiErrorMessage": True,
+                                         "message": {"content": [{"type": "text", "text": "You've hit your usage limit"}]}}],
+                                       acct=1, mtime_ago_min=5)
+            stamp, fake_run = self._run(fx, state={"app_last_run": _iso_before(30)})
+            self.assertIn(f"started a successor on account 2 for {sid}", stamp)
+            self.assertEqual(fake_run.call_args.args[0][-4:], ["--account", "2", "--place", "terminal"])
+
+    def test_app_run_leaves_a_gemini_stall_to_the_windows_task(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _Fixture(tmp)
+            sid = "aaaa0009-2222-3333-4444-555555555555"
+            fx.set_handoff(f"Orchestrator: session {sid}, name gemini-orch, since 2026-12-03 10:00\n")
+            fx.set_board(agents=[{"name": "w1"}])
+            fx.write_agy_transcript(sid, [{"type": "PLANNER_RESPONSE", "created_at": _iso_before(40)}], mtime_ago_min=40)
+            stamp, fake_run = self._run(fx, "--app")
+            self.assertIn("left to the Windows watchdog", stamp)
+            fake_run.assert_not_called()
+
+    def test_windows_run_keeps_the_app_runs_time(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _Fixture(tmp)
+            fx.set_handoff("# Handoff\n\nno orchestrator line\n")
+            self._run(fx, "--app")
+            self._run(fx)
+            state = json.loads(fx.state.read_text())
+            self.assertEqual(state["app_last_run"], "2026-12-03T14:00:00Z")
+            self.assertIn("last_run", state)
+            self.assertIn("app_last_line", state)
+
+    def test_terminal_place_keeps_the_same_account(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = _Fixture(tmp)
+            sid = "aaaa0006-2222-3333-4444-555555555555"
+            self._quiet(fx, sid, acct=2)
+            stamp, fake_run = self._run(fx, "--place", "terminal")
+            self.assertIn(f"started a successor on account 2 for {sid}", stamp)
 
 
 class NextGeminiOrchCacheTests(unittest.TestCase):

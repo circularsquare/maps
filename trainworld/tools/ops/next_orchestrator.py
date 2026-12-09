@@ -1,11 +1,15 @@
-"""Start the next orchestrator in a new Windows Terminal tab (Anita 2026-11-16: orchestrators restart themselves
-at ~500k tokens; she works in Windows Terminal).
+"""Start the next orchestrator (Anita 2026-11-16: orchestrators restart themselves at ~500k tokens), in the Claude
+desktop app or in a Windows Terminal tab, as PLACE below says.
 
-    venv\Scripts\python.exe trainworld/tools/ops/next_orchestrator.py <project> [--model opus] [--advisor fable] [--account 1|2] [--dry-run]
+    venv\Scripts\python.exe trainworld/tools/ops/next_orchestrator.py <project> [--place app|terminal] [--model opus]
+        [--advisor fable] [--account 1|2] [--standby] [--new-window] [--dry-run]
 
-Opens a tab in her most recent Terminal window, in the maps root, running `claude --model <model> "/takeover <project>"`.
-Without --account the tab starts on the account of the session running this script (its CLAUDE_CONFIG_DIR; unset
-is account 1). --account 1|2 overrides, e.g. to move to the other login when this one runs low (see claude2.py).
+app: run from inside an app session, it prints the start_session call that session makes (a script can't start an
+app session itself). Run from anywhere else, or with --account other than APP_ACCOUNT (the app's login), it starts a
+terminal tab instead.
+terminal: a tab in her most recent Terminal window, in the maps root, running `claude --model <model> "<prompt>"`.
+Without --account a terminal tab starts on the account of the session running this script (its CLAUDE_CONFIG_DIR;
+unset is account 1). --account 1|2 overrides, e.g. to move to the other login when this one runs low (see claude2.py).
 Run it only after notes/handoff.md is current; the new session claims the file and messages the old one.
 """
 import argparse
@@ -24,6 +28,11 @@ import claude2  # noqa: E402
 import claude_audit  # noqa: E402
 import twpaths  # noqa: E402
 
+# Where orchestrator sessions start (her 12-08): "app" (the Claude desktop app) or "terminal" (Windows Terminal).
+# docs/orchestrator.md "Current settings" points here; the watchdog and open_questions_tab.py read it too.
+PLACE = "app"
+APP_ACCOUNT = 1  # the login the app runs on (her 12-08); a session on the other account goes to the terminal
+
 
 def own_account():
     """(account number, why) for the session running this script, from CLAUDE_CONFIG_DIR as it was inherited."""
@@ -37,49 +46,79 @@ def own_account():
     return 1, f"CLAUDE_CONFIG_DIR={env} matches no known account"
 
 
+def in_app():
+    return os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "claude-desktop"
+
+
+def start(prompt, title, *, place, account, model="opus", advisor=None, new_window=False, code_mode=True,
+          name=None, dry_run=False):
+    """Start one session where `place` says; returns what was done, as one line."""
+    if place == "app" and account != APP_ACCOUNT:
+        print(f"the app runs on account {APP_ACCOUNT}, not {account}: starting a terminal tab instead")
+        place = "terminal"
+    if place == "app" and in_app():
+        return ("in the app: start it with your start_session tool (initiation user_asked, context fresh, "
+                f"use_worktree false, model {model}, title \"{title}\"), prompt: {prompt}")
+    if place == "app":
+        # a claude://code/new link did nothing when tried (12-08), so outside an app session this opens a terminal tab
+        print("not inside an app session, which is the only place an app session can be started from: "
+              "starting a terminal tab instead")
+        place = "terminal"
+    wt = shutil.which("wt") or shutil.which("wt.exe")
+    if not wt:
+        raise SystemExit("Windows Terminal (wt.exe) not found")
+    cmd = [wt, "-w", "new" if new_window else "0", "new-tab", "--title", title, "-d", str(MAPS),
+           "claude", "--model", model] + (["--advisor", advisor] if advisor else []) \
+        + (["--name", name] if name else []) + [prompt]
+    print(" ".join(cmd) + (f"  [CLAUDE_CONFIG_DIR={claude2.ACCOUNTS[1]}]" if account == 2 else ""))
+    if dry_run:
+        return "dry run"
+    # wt hands its caller's environment to the new tab; launched from inside a Claude session that carries
+    # CLAUDECODE and friends, the new session counts itself a child and never registers as a messageable peer.
+    env = twpaths.dedupe_path(claude_audit.clean_env(account))
+    env["CLAUDE_CODE_FORCE_SESSION_PERSISTENCE"] = "1"  # Anita 2026-11-16: keep transcripts
+    if code_mode:  # the filter above drops it with the rest; it is read at startup, terminal tabs only
+        env["CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"] = "1"
+    subprocess.Popen(cmd, cwd=str(MAPS), env=env)
+    return "started"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("project")
+    ap.add_argument("--place", choices=("app", "terminal"), default=PLACE, help=f"where it starts (default {PLACE})")
     ap.add_argument("--model", default="opus")
-    ap.add_argument("--advisor", help="advisor model for that session only, e.g. fable (Anita 2026-11-16 trial)")
+    ap.add_argument("--advisor", help="advisor model, terminal only, e.g. fable (Anita 2026-11-16 trial)")
     ap.add_argument("--standby", action="store_true",
-                    help="open a standby tab that lists itself in <project>/notes/standby.txt and waits (Anita 2026-11-21)")
+                    help="a standby session that lists itself in <project>/notes/standby.txt and waits (Anita 2026-11-21)")
     ap.add_argument("--no-code-mode", action="store_true",
-                    help="start without Code Mode (on by default, Anita 2026-11-23: 'that is usual procedure now')")
+                    help="terminal: start without Code Mode (on by default, Anita 2026-11-23: 'that is usual procedure now')")
     ap.add_argument("--new-window", action="store_true",
-                    help="open it in a new Terminal window instead of a tab in the latest one (her 11-24: a frozen window)")
+                    help="terminal: open it in a new Terminal window instead of a tab in the latest one (her 11-24: a frozen window)")
     ap.add_argument("--account", type=int, choices=(1, 2),
-                    help="which Claude login the new session runs on (1: ~/.claude; 2: ~/.claude-2); default: this session's")
+                    help="which Claude login the new session runs on (1: ~/.claude; 2: ~/.claude-2); default: the "
+                         "app's in the app, this session's in the terminal")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     if a.account:
         why = "--account given"
+    elif a.place == "app":
+        a.account, why = APP_ACCOUNT, "the app's login"
     else:
         a.account, why = own_account()
     print(f"account {a.account} ({why})")
-    prompt = f"/takeover {a.project}"
+    # a start_session brief is read as a message, so it names the skill
+    prompt = f"/takeover {a.project}" if a.place == "terminal" else \
+        f"Please run /takeover {a.project} now (Skill takeover, args {a.project})."
     if a.standby:
         prompt = (f"You are a standby {a.project} orchestrator. Run ListAgents to learn your own name, append one line "
                   f"with your name and the date to {a.project}/notes/standby.txt, then wait and do nothing else "
                   f"until a message asks you to run /takeover {a.project}.")
     if not (MAPS / a.project / "notes" / "handoff.md").exists():
         raise SystemExit(f"no {a.project}/notes/handoff.md under {MAPS}")
-    wt = shutil.which("wt") or shutil.which("wt.exe")
-    if not wt:
-        raise SystemExit("Windows Terminal (wt.exe) not found")
     title = f"{a.project} standby" if a.standby else f"{a.project} orchestrator"
-    cmd = [wt, "-w", "new" if a.new_window else "0", "new-tab", "--title", title, "-d", str(MAPS),
-           "claude", "--model", a.model] + (["--advisor", a.advisor] if a.advisor else []) + [prompt]
-    print(" ".join(cmd) + (f"  [CLAUDE_CONFIG_DIR={claude2.ACCOUNTS[1]}]" if a.account == 2 else ""))
-    if not a.dry_run:
-        # wt hands its caller's environment to the new tab; launched from inside a Claude session that carries
-        # CLAUDECODE and friends, the new session counts itself a child and never registers as a messageable peer.
-        env = twpaths.dedupe_path(claude_audit.clean_env(a.account))
-        env["CLAUDE_CODE_FORCE_SESSION_PERSISTENCE"] = "1"  # Anita 2026-11-16: keep transcripts
-        if not a.no_code_mode:  # the filter above drops it with the rest; it is read at startup, terminal tabs only
-            env["CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"] = "1"
-        subprocess.Popen(cmd, cwd=str(MAPS), env=env)
-        print("started")
+    print(start(prompt, title, place=a.place, account=a.account, model=a.model, advisor=a.advisor,
+                new_window=a.new_window, code_mode=not a.no_code_mode, dry_run=a.dry_run))
 
 
 if __name__ == "__main__":
