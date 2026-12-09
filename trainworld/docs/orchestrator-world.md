@@ -29,7 +29,8 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
 - Only it runs what reads notes/handoff.md's Orchestrator line: the board watch (never run watch.py), the board's
   orchestrator name, reserve_cores.ps1, the code guard, the reminder after compacting. So re-read this
   doc and notes/handoff-world.md after compacting, and never edit code yourself (brief a worker in a tree).
-- Board workers run through claude_agent.py or gemini_agent.py (`reports.py list`); helpers are Agent-tool subagents
+- Builders are tw-builder subagents started through builder.py (claude_agent.py is the fallback), or Gemini ones
+  through gemini_agent.py (`reports.py list`); helpers are Agent-tool subagents
   (orchestrator-ref.md "Helpers"), off the board, reporting to you.
 - Both talk to Anita, each about its own area.
 - **Demand discussions are the world orchestrator's** (her 12-09): it talks demand questions and acks through with her and settles them; a change to the game's code goes to the trainworld orchestrator to build and land, with the landing's figure check.
@@ -40,7 +41,8 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
 - 6 cores, a ceiling: take up to 6 when free, by day too (her 12-09: "your limit is that you are allowed to use 6
   cores, i don't care how you use them. if japan takes more you should be using 6"; the queue's day reserve never holds
   world data below 6): queue jobs, hand-run solves and your workers together, split as the work needs. Idle cores under
-  6 mean start the next job.
+  6 mean start the next job. `cores.py` holds world claims to 6 (the `world` pool: queue jobs, world runs and world
+  workers join it themselves; a hand claim joins with `--pool world`).
 - No tooling tasks unless she asks: a repeat failure goes to her with the general fix you would file.
 - A country whose fit can't get near its census goes to her; no automatic local exception (her 12-07).
 - Any fit lever weighs a commute by distance only, never by whether it crosses a zone line (her 12-08 16:25).
