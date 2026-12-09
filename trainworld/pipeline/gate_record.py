@@ -16,6 +16,35 @@ def pack_sha(packs, cid):
             for ext in ("json", "bin") for p in [Path(packs) / f"{cid}.{ext}"]}
 
 
+def built_ok(packs, cid):
+    return all((Path(packs) / f"{cid}{x}").exists() for x in (".json", ".bin", ".boundary.geojson", ".places.json"))
+
+
+def built_record(packs, row, keep=False):
+    """T-5931: the pack hash and build-input stamp of a built or parked row (`keep`: keep existing stamps if present)."""
+    import simbin
+    cid, run = row["id"], row.get("run") or {}
+    sha = (run.get("built_sha") if keep else None) or (pack_sha(packs, cid) if built_ok(packs, cid) else None)
+    on = (run.get("built_on") if keep else None) or (simbin.row_inputs(row) if sha else None)
+    return {"built_sha": sha, "built_on": on}
+
+
+def needs_build(row, packs):
+    """Whether `row` must build (and download/read extracts) rather than go straight to the gate (T-5931): planned,
+    pack missing on disk, built_sha missing (on a parked row), or build inputs changed since built_on. A pack whose
+    bytes changed on disk (regate_changed, merge_cells --through --force) goes straight to the gate to be judged."""
+    import simbin
+    st, cid, run = row["status"], row["id"], row.get("run") or {}
+    if st in ("gated", "shipped", "held"):
+        return False
+    if st == "planned" or not built_ok(packs, cid):
+        return True
+    on = run.get("built_on")
+    if st == "parked":
+        return not run.get("built_sha") or on != simbin.row_inputs(row)
+    return bool(on) and on != simbin.row_inputs(row)
+
+
 def record(packs, cid, when, warns):
     """The run-record fields of a ship verdict given at `when`."""
     return {"gated": when, "gate": {"warn": warns}, "gate_sha": pack_sha(packs, cid)}
@@ -59,7 +88,7 @@ def marks(gate_dir, rows, packs, claimed, want=None):
             why[i] = "not a plan row"
         elif res.get("verdict") != "ship" or not when:
             why[i] = f"verdict {res.get('verdict')}"
-        elif r["status"] != "built":
+        elif r["status"] not in ("built", "parked"):
             why[i] = f"now {r['status']}"
         elif claimed(r):
             why[i] = f"claimed by live run {claimed(r)}"
@@ -77,7 +106,7 @@ def mark(plan_path, packs, gate_dir, claimed, registered, want=None, dry=False, 
     for i, w in sorted(why.items()):
         print(f"  {i}: left as is: {w}")
     for i, (when, _) in sorted(found.items()):
-        print(f"  {i} {rows[i]['name']}: built -> gated (verdict {when}{'' if i in registered else '; not registered: the join registers it again'})")
+        print(f"  {i} {rows[i]['name']}: {rows[i]['status']} -> gated (verdict {when}{'' if i in registered else '; not registered: the join registers it again'})")
     print(f"batch {batch}: {len(found)} rows {'would be ' if dry else ''}set gated, {len(why)} left as is", flush=True)
     if dry or not found:
         return
@@ -87,6 +116,9 @@ def mark(plan_path, packs, gate_dir, claimed, registered, want=None, dry=False, 
         for r in doc["metros"]:
             if r.get("id") in now and r.get("units"):
                 r["status"] = "gated"
-                r.setdefault("run", {}).update(record(packs, r["id"], *now[r["id"]]))
+                rec = r.setdefault("run", {})
+                for k in ("reason", "parked", "ran_on", "failed"):
+                    rec.pop(k, None)
+                rec.update(record(packs, r["id"], *now[r["id"]]))
         shared_lock.write_atomic(plan_path, json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
     print(f"batch {batch}: {len(now)} rows set gated{f' ({len(found) - len(now)} changed meanwhile, left)' if len(now) < len(found) else ''}", flush=True)

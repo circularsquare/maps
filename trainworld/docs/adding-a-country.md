@@ -20,7 +20,7 @@ output go in `artifacts/trainworld/`. `<kit>` is your own scratchpad folder; `<t
 | `setup_sim.py <kit> [make\|check\|refresh\|remove]` | HEAD's `sim/` in `<kit>\simroot\sim`, with `data` and `app` junctions to this tree's |
 | `backup.py <task> <stage> <CC,CC\|all> [--dry]` | the shared files and the countries' packs, to `data/work/pre-<task>/<stage>/` |
 | `restore.py <task> <stage> [--go]` | puts a backup back (lists without `--go`) |
-| `setbuilt.py <ids> [<check> "<reason>"] [--dry]` | parked rows back to built, optionally relaxing one gate check; `--hold "<reason>"` holds planned or parked rows instead (no run or join takes them) |
+| `setbuilt.py <ids> [<check> "<reason>"] [--dry]` | relaxes one gate check on plan rows, or (with no check) stamps `built_sha`/`built_on` onto legacy parked rows whose pack is on disk (parked rows keep their pack and re-gate directly on `run --rows`, T-5931); `--hold "<reason>"` / `--unhold` holds or unholds planned/parked rows |
 | `stale.py [--cmd <file>]` | market packs naming a place with no pack; writes the .cmd that rewrites them |
 | `<tw>\checks\market_check.py [--save f] [--against f] [--cells]` (in `checks`, not `<tc>`) | every registered market pack read: array lengths, commute and outing indexes, zones against the file's own sites (and cells); run before and after a join, about 2 minutes, exit 1 on any problem |
 | `start_hidden.ps1 <cmd>` | starts a .cmd detached, no window; prints its PID and its children |
@@ -283,8 +283,8 @@ Read the batch report and `world_run.py status`. For each parked row:
 | a build step error | an old cache (ZeroDivisionError in `osm_signal_line`): delete it. "Failed to open dataset": memory, rerun with fewer jobs. "park location coverage below 85%" now means 2.0 or more of park draw off the cells (T-1738): look at the build log's omitted places. Else a code fault: leave parked, file a task |
 | anything else | leave parked, file a task with the reason |
 
-Relax with `<tc>\setbuilt.py <ids> <check> "<reason>"` (it sets the rows built; `--dry` first shows
-what it would change), all at once, then one rerun (`run --rows <ids> --no-join`, detached, one wait as in
+Relax with `<tc>\setbuilt.py <ids> <check> "<reason>"` (`--dry` first shows
+what it would change; parked rows keep their pack and re-gate without rebuilding, T-5931), all at once, then one rerun (`run --rows <ids> --no-join`, detached, one wait as in
 5). A row that parks again stays parked with a task.
 
 Done when: every row is gated, dead space, or parked with a filed task.

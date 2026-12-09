@@ -67,9 +67,10 @@ nothing). It refuses the whole call if any row is gated, held, claimed by a live
 from the registry (a row a failed run left built is built afresh, T-5711); otherwise it backs up the shared files and the packs of every country the rows' joint solve
 touches (`tools/country/backup.py T123 <batch>`; Istanbul's is about 2 GB, Beijing with Guangzhou 3.6 GB), then sets
 the rows planned and claims them in one plan write, so no other run or replan takes them in between. A retry of the
-same task resets only what the last try did not rebuild (T-5889): every row the claim takes is marked
-`source.rebuilt_for` (a row planned already too), and a row built, gated or shipped since keeps its status (shipped
-ones are left out, built ones gated, gated ones joined) and is never refused as gated. The backup covers only the
+same task resets only what the last try did not rebuild (T-5889, T-5931): every row the claim takes is marked
+`source.rebuilt_for` (a row planned already too), and a row built, gated, shipped, or parked with its pack and inputs
+intact since keeps its status (shipped ones are left out, built and parked ones gated, gated ones joined) and is never
+refused as gated. The backup covers only the
 rows the claim sets planned (none: no backup and no undo). The code is `pipeline/rebuild.py`. The build replaces
 the old pack in data/packs; the newest freeze keeps it, unpublished, until the new one gates ("Freeze" below); the run
 joins and freezes as any run does. It exits 3 (not 1, "Done means shipped" below) when
@@ -165,11 +166,12 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   one deep (T-1980): each runs in its own thread holding its extracts' locks; region k+1 downloads
   and reads once region k's builds have started (never two reads ahead: each GDAL read commits about
   6 GB, T-1080), and builds once region k's builds are done, while k's last gate chunk runs.
-- **Per row**: a `planned` or `parked` row (new, its units changed, or parked before or after a build) first loses the
+- **Per row**: a row that needs a build (`planned`, missing its pack on disk, a `parked` row with no `run.built_sha`,
+  or whose build inputs changed since `run.built_on`, T-5931) first loses the
   per-city caches named after its id, which an earlier row of that id or its old outline left (T-1743, T-891, T-2437):
   `data/raw/tier0/osm_jobs_<id>`, `osm_education_<id>`, `lsoa2021_bgc_<id>.json`, `data/raw/<id>/<id>_plan_setores.gpkg`, `osm_*_<id>.json.gz` (older ones `.json`) in
   `data/raw/t142b` and `t196`, `osm_places_<id>.json`, `data/work/<id>`'s outline, units and tier 0 signals. Then
-  `build_city`, `pack_gate stations` (the gate's station file, `docs/adding-a-city-by-hand.md` 8), `places`,
+  `build_city`, `pack_gate stations` (the gate's station and water-points files, `docs/adding-a-city-by-hand.md` 8, T-5931), `places`,
   with `--coarse T` `coarse_zones` (4 km blocks in thin country, T-852; off by default),
   `routes --keep-pbf`, `merge_cells` (which runs `read_pack`'s checks on its output before it
   replaces the pack, and fails the step otherwise; over several ids it keeps going past a failing pack and names every failed id), `everyday_rates`, each its own process
@@ -179,7 +181,11 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   every thread's stack into its log, again after each further 20 silent minutes, and the runner
   prints a line saying so. A build that leaves any of its id's caches (`pipeline/row_caches.py`, which their writers
   name them from) older than its own start records `run.failed`, naming the files: it read an earlier row's
-  (`reused_caches`, T-2437). Status `built`.
+  (`reused_caches`, T-2437). Status `built`, with `run.built_sha` (the sha256 of its `.json` and `.bin`) and
+  `run.built_on` (the stamp of its own build inputs, less `gate_relax`, `order` and `hold_reason`). A parked row keeps
+  its pack, `built_sha` and `built_on` (T-5931), so after a relax, threshold change or gate fix, `run --rows` re-gates
+  that pack without rebuilding or downloading; it rebuilds only when its pack is missing, `built_sha` is missing, its
+  build inputs changed, or `--rebuild` is given.
 - **Gate**: the rates test the gate runs (`every_pack_everyday`) is built once at
   the run's start from the sim the gate reads (`TW_SIM_DIR`, else the tree's sim/) and copied to
   `data/work/world_run/everyday-<batch>.exe`, so a change to sim/ mid-run recompiles nothing
@@ -388,7 +394,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 - **Clean up** (T-5888): a run's downloads stay until its rows are done, so a run stopped or faulted, and the next
   run, read them again instead of downloading (Russia's extracts take about 25 minutes). At the end of
   a run or a `join`, the `.osm.pbf` files and the OSM caches runs made (`made.json`) of each extract whose rows asked
-  of it all ended shipped or parked go (`osm_sweep.finished`), unless a rebuild-queue job yet to end clean names a row
+  of it all ended shipped or parked with `built_sha` (no longer needing a build, T-5931) go (`osm_sweep.finished`), unless a rebuild-queue job yet to end clean names a row
   using it, a row using it is claimed by another live run, or a run holds it; each is judged again holding its extract
   lock, so no run starts reading it meanwhile. A `--root` scratch run never deletes an extract a row of the real plan
   uses. Caches on disk before any run, and the small `.admin.fgb`, stay. `--keep-downloads` keeps them all.

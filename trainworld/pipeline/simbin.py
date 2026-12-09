@@ -260,6 +260,11 @@ def ran_on(root, *entries, code=None):
     return hashlib.sha1(text.encode()).hexdigest()[:16]
 
 
+def row_inputs(row):
+    """T-5931: a stamp of a plan row's own build inputs (less status, run, gate_relax, order and hold_reason)."""
+    return ran_on(None, {k: v for k, v in row.items() if k not in ("gate_relax", "order", "hold_reason")}, code="")
+
+
 def unchanged(root, rec, *entries, code=None):
     """Whether a failure's record (`rec`, its ran_on kept) ran on what `entries` and the code are now."""
     return bool((rec or {}).get("ran_on")) and rec["ran_on"] == ran_on(root, *entries, code=code)

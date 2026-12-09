@@ -118,11 +118,25 @@ def queue(main_tw):
     return jobs, read(Path(main_tw) / "data/work/rebuildq/state.json").get("jobs", {})
 
 
-def finished(run_rows, rows, main_tw, busy=lambda r: False):
-    """T-5888: the extracts of a run's rows (`run_rows`: every row it was asked for, as the plan has them now) whose
-    rows of the run all ended shipped or parked, unless a queue job yet to end clean may build a row using the extract
-    or a row using it is claimed by another live run (`busy(row)`). A run's downloads stay on disk until then, so a run
-    stopped or faulted, and the next one, read them again instead of downloading."""
+def _done_building(r, packs=None):
+    """Whether `r` no longer needs its extract's downloads to finish: shipped, or parked and not needing a build
+    (gate_record.needs_build when `packs` is given, T-5931)."""
+    if r["status"] == "shipped":
+        return True
+    if r["status"] != "parked":
+        return False
+    if packs is not None:
+        import gate_record
+        return not gate_record.needs_build(r, packs)
+    return bool((r.get("run") or {}).get("built_sha"))
+
+
+def finished(run_rows, rows, main_tw, busy=lambda r: False, packs=None):
+    """T-5888, T-5931: the extracts of a run's rows (`run_rows`: every row it was asked for, as the plan has them now)
+    whose rows of the run all no longer need to build (shipped, or parked with pack and inputs intact), unless a queue
+    job yet to end clean may build a row using the extract or a row using it is claimed by another live run
+    (`busy(row)`). A run's downloads stay on disk until then, so a run stopped or faulted, and the next one, read them
+    again instead of downloading."""
     named, anything = queued_rows(rows, *queue(main_tw))
     if anything:
         return []
@@ -133,7 +147,7 @@ def finished(run_rows, rows, main_tw, busy=lambda r: False):
     for r in rows:
         for e in r.get("extracts", []):
             users.setdefault(e, []).append(r)
-    return sorted(e for e, rs in mine.items() if all(r["status"] in ("shipped", "parked") for r in rs)
+    return sorted(e for e, rs in mine.items() if all(_done_building(r, packs) for r in rs)
                   and not any(u["id"] in named or busy(u) for u in users.get(e, [])))
 
 

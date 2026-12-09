@@ -1,17 +1,19 @@
-"""Set parked plan rows back to built, so the next run gates them again, optionally relaxing one
-gate check on them with a reason (docs/adding-a-country.md 6).
+"""Relax a gate check on plan rows with a reason, stamp legacy parked rows' packs, or hold/unhold rows
+(docs/adding-a-country.md 6).
 
     setbuilt.py <ids> [<check> "<reason>"] [--dry] [--tw <trainworld folder>]
 
     setbuilt.py abc,def drive_factor_median "delta town, roads wind round the channels"
     setbuilt.py @ids.txt top_zone_jobs_share "under 0.2M, one big employer" --dry
+    setbuilt.py abc,def                                  # stamp built_sha/built_on onto legacy parked rows
 
-<ids> is a comma list, or @file (ids separated by commas or white space). A row is set to built only
-if it is parked and its pack (data/packs/<id>.json and .bin) is on disk; its run reason is cleared.
-With <check> and <reason> the row's `gate_relax[<check>]` is set to the reason (that check's FAIL then
-counts as a WARN), whatever the row's status. Rows not in the plan are listed. The plan is written
-under the `plan` lock, atomically. --dry prints the same lines and writes nothing (no lock taken).
-Then rerun the rows: `world_run.py run --rows <ids> --no-join`.
+<ids> is a comma list, or @file (ids separated by commas or white space). With <check> and <reason>,
+sets each row's `gate_relax[<check>]` to the reason (that check's FAIL then counts as a WARN), leaving
+its status unchanged: parked rows keep their pack and built_sha (T-5931) and re-gate directly on
+`world_run.py run --rows <ids> --no-join`. With no <check>, stamps `built_sha` and `built_on` onto
+parked rows whose pack is on disk (for legacy rows parked before T-5931), still keeping status parked.
+Rows not in the plan are listed. The plan is written under the `plan` lock, atomically. --dry prints
+the same lines and writes nothing (no lock taken).
 
     setbuilt.py <ids> --hold "<reason, with its task id>" [--dry]
 
@@ -27,6 +29,7 @@ import sys
 sys.stdout.reconfigure(encoding="utf-8")
 TW = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(TW, "pipeline"))
+import gate_record  # noqa: E402
 import shared_lock  # noqa: E402
 
 
@@ -37,9 +40,10 @@ def read_ids(text):
     return [i for i in re.split(r"[,\s]+", text) if i]
 
 
-def apply(doc, ids, relax, tw, say=print, hold=None, unhold=False):
+def apply(doc, ids, relax, tw=None, say=print, hold=None, unhold=False):
     seen = set()
     changed = 0
+    packs = os.path.join(tw or TW, "data", "packs")
     for r in doc["metros"]:
         if r.get("id") in ids and r.get("units") and unhold:
             seen.add(r["id"])
@@ -56,18 +60,17 @@ def apply(doc, ids, relax, tw, say=print, hold=None, unhold=False):
             if will:
                 r["status"], r["hold_reason"] = "held", hold
                 changed += 1
+        elif r.get("id") in ids and r.get("units") and relax:
+            seen.add(r["id"])
+            say(f"{r['id']} {r['status']}; relax {relax[0]}")
+            r.setdefault("gate_relax", {})[relax[0]] = relax[1]
+            changed += 1
         elif r.get("id") in ids and r.get("units"):
             seen.add(r["id"])
-            ok = all(os.path.exists(os.path.join(tw, "data", "packs", f"{r['id']}.{e}")) for e in ("json", "bin"))
-            will = ok and r["status"] == "parked"
-            say(f"{r['id']} {r['status']}" + (" -> built" if will else "" if ok else " (pack missing, left)")
-                + (f"; relax {relax[0]}" if relax else ""))
-            if relax:
-                r.setdefault("gate_relax", {})[relax[0]] = relax[1]
-                changed += 1
+            will = r["status"] == "parked" and gate_record.built_ok(packs, r["id"])
+            say(f"{r['id']} {r['status']}" + (" (stamped built_sha/built_on)" if will else " (left: not parked or pack missing)"))
             if will:
-                r["status"] = "built"
-                (r.get("run") or {}).pop("reason", None)
+                r.setdefault("run", {}).update(gate_record.built_record(packs, r))
                 changed += 1
     missing = sorted(ids - seen)
     if missing:

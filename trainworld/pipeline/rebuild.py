@@ -13,10 +13,11 @@ class Rebuild:
     REBUILD_FROM = ("shipped", "parked", "planned", "built")
 
     def rebuilt_already(self, r):
-        """T-5889: a row a `--rebuild T-x` set planned (or found planned) that has been built since (built, gated or
-        shipped, with source.rebuilt_for T-x): a retry of the same task keeps its status instead of resetting it."""
+        """T-5889, T-5931: a row a `--rebuild T-x` set planned (or found planned) that has been built since (built,
+        gated, shipped, or parked with its pack and inputs intact, with source.rebuilt_for T-x): a retry of the same
+        task keeps its status instead of resetting it."""
         return bool(self.o.get("rebuild")) and (r.get("source") or {}).get("rebuilt_for") == self.o["rebuild"] \
-            and r["status"] in ("built", "gated", "shipped")
+            and (r["status"] in ("built", "gated", "shipped") or (r["status"] == "parked" and not self.needs_build(r)))
 
     def resets(self, r):
         """A --rebuild row the claim sets planned (so the backup covers it): not planned, not rebuilt for it already."""
@@ -50,7 +51,7 @@ class Rebuild:
         done = [r for r in rows if r["id"] in want and self.rebuilt_already(r)]
         if done and not self.report.get("rebuilt_already"):
             self.report["rebuilt_already"] = [r["id"] for r in done]
-            print(f"--rebuild {self.o['rebuild']}: already rebuilt for it, status kept (shipped left out, built gated, gated joined): "
+            print(f"--rebuild {self.o['rebuild']}: already rebuilt for it, status kept (shipped left out, built/parked gated, gated joined): "
                   + " ".join(f"{r['id']} {r['status']}" for r in done), flush=True)
         return self.skip_unchanged([r for r in rows if r["id"] in want and not (r in done and r["status"] == "shipped")])
 

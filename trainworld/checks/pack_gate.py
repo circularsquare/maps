@@ -205,13 +205,15 @@ def fig_read_pack(city):
         return {"ok": False, "detail": f"{type(e).__name__}: {e}"}
 
 
-def water_polygons(header, outline):
-    """OSM inland water polygons inside the outline, from the extracts' water caches, or None
-    when no cache is on disk (deleted after a batch, docs/adding-a-city-by-hand.md 11)."""
+def water_points_path(city):
+    return os.path.join(WORK, f"{city}.water_points.json")
+
+
+def _water_polygons_from(exs, outline):
+    """OSM inland water polygons inside `outline` from `exs`' water caches, or (None, exs) when none is on disk."""
     import pyogrio
     import shapely
     import osm_water
-    exs = (header.get("water") or {}).get("extracts") or (header.get("routes") or {}).get("extracts") or []
     have = [e for e in exs if os.path.exists(osm_water.water_path(e))]
     if not have:
         return None, exs
@@ -238,15 +240,17 @@ def water_polygons(header, outline):
     return geoms, have
 
 
-def water_points(header, mask, outline):
-    """T-424: one point a polygon, its polylabel in pack metres, where the polygon is at least
-    2 x WATER_MIN_RADIUS_M across; the share of them the mask calls water."""
+def water_polygons(header, outline):
+    """OSM inland water polygons inside the outline, from the extracts' water caches, or None
+    when no cache is on disk (deleted after a batch, docs/adding-a-city-by-hand.md 11)."""
+    exs = (header.get("water") or {}).get("extracts") or (header.get("routes") or {}).get("extracts") or []
+    return _water_polygons_from(exs, outline)
+
+
+def _sample_water_points(polys, lon0, lat0):
+    """Polylabel sample points (local x_m, y_m, radius_m) for the largest water polygons around (lon0, lat0)."""
     import shapely
     from shapely.ops import polylabel
-    polys, exs = water_polygons(header, outline)
-    if polys is None:
-        return {"skip": f"no OSM water cache for {', '.join(exs) or 'its extracts'}"}
-    lon0, lat0 = header["origin"]["lon"], header["origin"]["lat"]
     k = math.cos(math.radians(lat0))
 
     def local(p):
@@ -261,12 +265,54 @@ def water_points(header, mask, outline):
         r = p.exterior.distance(q) if not p.interiors else p.boundary.distance(q)
         if r >= WATER_MIN_RADIUS_M:
             pts.append((q.x, q.y, r))
-    if len(pts) < 3:
-        return {"skip": f"{len(pts)} water polygons {2 * WATER_MIN_RADIUS_M:.0f} m across in the outline"}
-    xy = np.array(pts)
+    return pts
+
+
+def write_water_points(city, extracts, outline=None):
+    """T-5931: sample OSM water polylabels [lon, lat, r_m] to data/work/<city>.water_points.json at build time while
+    .water.fgb is on disk, so re-gating a parked row after the sweep never skips water_points_in_water."""
+    outline = outline if outline is not None else boundary(city)
+    polys, exs = _water_polygons_from(extracts, outline)
+    if polys is None:
+        return None
+    c = outline.centroid
+    lon0, lat0 = c.x, c.y
+    k = math.cos(math.radians(lat0))
+    rows = [[round(lon0 + math.degrees(x / (R_EARTH * k)), 6), round(lat0 + math.degrees(y / R_EARTH), 6), round(r, 1)]
+            for x, y, r in _sample_water_points(polys, lon0, lat0)]
+    doc = {"city": city, "extracts": list(exs), "points": rows}
+    tmp = water_points_path(city) + ".part"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False)
+    os.replace(tmp, water_points_path(city))
+    print(f"{city}: {len(rows)} water points in the outline -> {water_points_path(city)}", flush=True)
+    return rows
+
+
+def water_points(header, mask, outline, city=None, row=None):
+    """T-424, T-5931: one point a polygon, its polylabel in pack metres, where the polygon is at least
+    2 x WATER_MIN_RADIUS_M across; the share of them the mask calls water. Reads data/work/<city>.water_points.json
+    when present so re-gating after extract sweep still checks water; a parked row missing both file and cache FAILs."""
+    if city and os.path.exists(water_points_path(city)):
+        with open(water_points_path(city), encoding="utf-8") as f:
+            doc = json.load(f)
+        rows, exs = doc["points"], doc.get("extracts", [])
+        if len(rows) < 3:
+            return {"skip": f"{len(rows)} water polygons {2 * WATER_MIN_RADIUS_M:.0f} m across in the outline"}
+        sx, sy = to_xy(header, [p[0] for p in rows], [p[1] for p in rows])
+        xy = np.column_stack([sx, sy, [p[2] for p in rows]])
+    else:
+        polys, exs = water_polygons(header, outline)
+        if polys is None:
+            msg = f"no OSM water cache for {', '.join(exs) or 'its extracts'}"
+            return {"fail": f"no water_points file or {msg}"} if (row or {}).get("status") == "parked" else {"skip": msg}
+        pts = _sample_water_points(polys, header["origin"]["lon"], header["origin"]["lat"])
+        if len(pts) < 3:
+            return {"skip": f"{len(pts)} water polygons {2 * WATER_MIN_RADIUS_M:.0f} m across in the outline"}
+        xy = np.array(pts)
     wet = mask.at(xy[:, 0], xy[:, 1])
     lo, la = lonlat(header, xy[~wet, 0], xy[~wet, 1])
-    return {"value": float(wet.mean()), "n": len(pts), "extracts": exs, "points": xy,
+    return {"value": float(wet.mean()), "n": len(xy), "extracts": exs, "points": xy,
             "dry": [[round(float(a), 5), round(float(b), 5), round(float(r))] for a, b, r in zip(lo, la, xy[~wet, 2])]}
 
 
@@ -510,7 +556,7 @@ def figures(city, reg, logs):
     out["outline"] = outline
     if mask is not None:
         with timed(city, "water_points_in_water"):
-            out["water"] = water_points(header, mask, outline)
+            out["water"] = water_points(header, mask, outline, city=city, row=row)
         try:
             with timed(city, "stations_on_land"):
                 st = stations(city, outline, header)
@@ -655,6 +701,8 @@ def checks_of(city, f, rates, browser, joint=None):
     w = f.get("water")
     if w is None:
         c.append(skip("water_points_in_water", "no water mask"))
+    elif "fail" in w:
+        c.append({"name": "water_points_in_water", "status": "FAIL", "value": None, "detail": w["fail"]})
     elif "skip" in w:
         c.append(skip("water_points_in_water", w["skip"]))
     else:
@@ -1522,7 +1570,9 @@ def main(argv):
             json.dump(joint_rates(argv[1].split(",")) or {}, fh)
         return
     if argv and argv[0] == "stations":
-        return write_stations(argv[1], opt("--extracts").split(","))
+        exs = opt("--extracts").split(",")
+        write_water_points(argv[1], exs)
+        return write_stations(argv[1], exs)
     reg = registry()
     valued = {i for i, x in enumerate(argv) if i and argv[i - 1] in ("--log", "--since", "--out", "--work", "--rates-before", "--sample")}
     ids = list(reg) if "--all" in argv else [x for i, x in enumerate(argv) if not x.startswith("--") and i not in valued]

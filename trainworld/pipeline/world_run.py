@@ -23,14 +23,15 @@ agent judgement (docs/world-run.md "Running the pipeline"; design notes/T-535.md
                               files and the packs of every country their joint solve touches are
                               backed up (tools/country/backup.py T123 <batch>), and the rows set
                               planned and claimed in one plan write, so no other run or replan
-                              takes them between. A row built, gated or shipped since a --rebuild of
-                              the same task set it planned (source.rebuilt_for, T-5889) keeps its
-                              status: a retry builds only what the last try did not. Builds replace
+                              takes them between. A row built, gated, shipped, or parked with its
+                              pack intact since a --rebuild of the same task set it planned
+                              (source.rebuilt_for, T-5889, T-5931) keeps its status: a retry builds
+                              only what the last try did not. Builds replace
                               the old pack; the newest freeze keeps it, unpublished, until the new
                               one gates (freeze.py carried/). The run exits 3 if any of them ends
                               unshipped (restore.py names the undo). With `plan`, what it would do;
                               nothing written.
-             --retry-unchanged "<why>"  build a parked --rows row unchanged since it parked (T-5719), else skipped
+             --retry-unchanged "<why>"  retry a parked or failed --rows row unchanged since it failed (T-5719), else skipped
              --origins f.json with --rebuild, {id: [lon, lat]}: those rows' new origins, set in the
                               same plan write (old kept as source.origin_was; T-1765,
                               checks/zone_new_origins.py --out makes one)
@@ -510,13 +511,11 @@ class Run(Rebuild):
         """T-5888: the extracts this run reads (a row to build; `reset` rows are built afresh) and those of rows other
         live runs claim and still build, against osm_sweep.KEEP_MAX before anything is downloaded or reset: SystemExit
         naming them (dry: the message returned) when they would take the downloads kept on disk past it."""
-        def reads(r):
-            return r["status"] in ("planned", "parked") or (r["status"] == "built" and not self.built_ok(r["id"]))
-        mine = {e for r in rows if r["id"] in reset or reads(r) for e in r["extracts"]}
+        mine = {e for r in rows if r["id"] in reset or self.needs_build(r) for e in r["extracts"]}
         if not mine:
             return None
         import geofabrik
-        why = osm_sweep.over_cap(OSM, mine, {e for r in self.rows() if self.claimed(r) and reads(r) for e in r["extracts"]}, geofabrik.size)
+        why = osm_sweep.over_cap(OSM, mine, {e for r in self.rows() if self.claimed(r) and self.needs_build(r) for e in r["extracts"]}, geofabrik.size)
         if why and not dry:
             raise SystemExit(f"refused, nothing changed: {why}")
         return why
@@ -684,14 +683,11 @@ class Run(Rebuild):
                     print(f"  {cur['id']} {cur['name']}: {cur['status']} -> planned, rebuilt for {self.o['rebuild']}", flush=True)
                     cur["run"]["rebuilt_from"] = cur["status"]
                     cur["status"] = "planned"
-                    # the dict handed back is the pre-claim copy: build_row reads its status to clear the row's old
-                    # caches, so it must say planned too (T-2578: Tijuana, shipped, kept its Nov 5 caches and parked)
-                    r["status"] = "planned"
                 if r["id"] in origins and cur["origin"] != origins[r["id"]]:
                     cur.setdefault("source", {})["origin_was"] = cur["origin"]
                     cur["origin"] = origins[r["id"]]
                     print(f"  {cur['id']}: origin {cur['source']['origin_was']} -> {cur['origin']}", flush=True)
-                keep.append(r)
+                keep.append(cur)
             shared().write_atomic(self.plan_path, json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
         return keep
 
@@ -1041,7 +1037,7 @@ class Run(Rebuild):
         once for the run's countries before any build: 9 builds asking the World Bank at once had it
         reset them (Australia, 8 rows rebuilt). A failure only says so; each build asks again, with
         retries."""
-        isos = sorted({r["iso2"] for r in rows if r.get("iso2")})
+        isos = sorted({r["iso2"] for r in rows if r.get("iso2") and self.needs_build(r)})
         if not isos:
             return
         ok, secs, tail = self.step("netget", isos, self.logs / "country-inputs.log", threads=1, quiet=True)
@@ -1104,7 +1100,7 @@ class Run(Rebuild):
         """One region, holding its extracts (T-786: another run sharing one waits, and a run's end deletes none
         another holds; data/raw is this tree's in a scratch run too)."""
         with contextlib.ExitStack() as st:
-            for e in sorted({e for r in reg for e in r["extracts"]}):
+            for e in sorted({e for r in reg if self.needs_build(r) for e in r["extracts"]}):
                 st.enter_context(self.held("extract-" + e.replace("/", "_"), f"region {k}", root=REAL))
             return self.region_held(k, reg, *turns)
 
@@ -1122,7 +1118,7 @@ class Run(Rebuild):
             print(f"  unregistering {stale}: not shipped", flush=True)
             self.unregister(stale)
         # downloads and reads, once a region, while the region before builds (T-1980)
-        already = [r["id"] for r in reg if r["status"] == "built" and self.built_ok(r["id"])]
+        already = [r["id"] for r in reg if not self.needs_build(r)]
         todo = [r for r in reg if r["id"] not in already]
         if todo:
             while not self.wait_or_stop(may_read):
@@ -1131,19 +1127,20 @@ class Run(Rebuild):
                 return []
             t = time.time()
             # osm_units' outline reads the admin relations, unless the country module draws its own
+            bexs = sorted({e for r in todo for e in r["extracts"]})
             admin = {e for r in todo if r.get("module") not in MODULE_OUTLINES for e in r["extracts"]}
-            before = {e: self.caches(e) for e in exs}
-            failed = self.downloads(exs, admin)
+            before = {e: self.caches(e) for e in bexs}
+            failed = self.downloads(bexs, admin)
             rr["seconds"]["download"] = round(time.time() - t)
             t = time.time()
-            for e in exs:
+            for e in bexs:
                 if e in failed:
                     continue
                 with self.slots_held(1, first=True):  # a read is one core, taken from the builds under way
                     ok, _, tail = self.step("@read_extract", [e] + (["--admin"] if e in admin else []), f"{L}.read.log", threads=2)
                 if not ok:
                     failed[e] = tail
-            self.made({e: sorted(set(self.caches(e)) - set(before[e])) for e in exs})
+            self.made({e: sorted(set(self.caches(e)) - set(before[e])) for e in bexs})
             rr["seconds"]["read"] = round(time.time() - t)
             for r in todo:
                 bad = [e for e in r["extracts"] if e in failed]
@@ -1253,7 +1250,10 @@ class Run(Rebuild):
         return next(r["status"] for r in self.rows() if r["id"] == cid)
 
     def built_ok(self, cid):
-        return all((self.packs / f"{cid}{x}").exists() for x in (".json", ".bin", ".boundary.geojson", ".places.json"))
+        return gate_record.built_ok(self.packs, cid)
+
+    def needs_build(self, r):
+        return gate_record.needs_build(r, self.packs)
 
     def downloads(self, exs, admin):
         """Each extract whose caches are not all on disk, unless its .osm.pbf is: four tries."""
@@ -1291,12 +1291,10 @@ class Run(Rebuild):
         if self.stop_asked():
             return
         print(f"  {cid} {r['name']}: building", flush=True)
-        # a parked row is built afresh too: one parked before its build (an extract that failed to read) kept an
-        # earlier row's caches of its id, and Brazil's sudeste rows shipped with European jobs and terrain (T-2437)
-        if r["status"] in ("planned", "parked") or not self.built_ok(cid):
-            self.clear_row_caches(cid)
+        # every row that actually builds clears its old caches first (T-2437)
+        self.clear_row_caches(cid)
         self.set_row(cid, "planned", run_batch=self.batch, reason=None, failed=None, steps=None, gate=None, gated=None,
-                     gate_sha=None, parked=None, ran_on=None, again=self.o.get("retry_unchanged"))
+                     gate_sha=None, built_sha=None, built_on=None, parked=None, ran_on=None, again=self.o.get("retry_unchanged"))
         L = self.logs / cid
         steps, t0 = {}, time.time()
         ex = ",".join(r["extracts"])
@@ -1332,7 +1330,7 @@ class Run(Rebuild):
             self.set_row(cid, steps=steps)
             self.fail_row(cid, "build:caches", f"built on caches older than its build, an earlier row's of its id: {', '.join(old)[:300]}")
             return
-        self.set_row(cid, "built", failed=None, steps=steps, built=datetime.datetime.now().isoformat(timespec="seconds"))
+        self.set_row(cid, "built", failed=None, steps=steps, built=datetime.datetime.now().isoformat(timespec="seconds"), **gate_record.built_record(self.packs, r))
         with self.lock:
             self.streak = (None, 0)
         self.rec(cid, name=r["name"], build_s=round(time.time() - t0), steps=steps)
@@ -1393,10 +1391,12 @@ class Run(Rebuild):
             self._streak(cid, reason)
 
     def park(self, cid, reason, gate=None, streak=True):
-        """Park a row on its own gate or re-gate check FAIL only (T-5930)."""
+        """Park a row on its own gate or re-gate check FAIL only (T-5930); keeps its pack and built_sha (T-5931)."""
+        row = next(r for r in self.rows() if r["id"] == cid)
         self.set_row(cid, "parked", reason=reason, failed=None, gate=gate, gate_sha=None,
                      parked=datetime.datetime.now().isoformat(timespec="seconds"),
-                     ran_on=simbin_mod().ran_on(self.root, next(r for r in self.rows() if r["id"] == cid), code=self.code))
+                     ran_on=simbin_mod().ran_on(self.root, row, code=self.code),
+                     **gate_record.built_record(self.packs, row, keep=True))
         self.rec(cid, result="parked", reason=reason)
         print(f"  {cid}: PARKED: {reason[:300]}", flush=True)
         if streak:
@@ -1492,7 +1492,7 @@ class Run(Rebuild):
             if res["verdict"] == "ship":
                 shipped.append(i)
                 # T-5883: gated from here, whatever stops the run later; gated again only once its pack changes
-                self.set_row(i, "gated", failed=None, **gate_record.record(self.packs, i, res["gated"], warns))
+                self.set_row(i, "gated", failed=None, reason=None, parked=None, ran_on=None, **gate_record.record(self.packs, i, res["gated"], warns))
                 self.rec(i, result="gated")
                 self.streak = (None, 0)
             else:
@@ -2030,7 +2030,7 @@ class Run(Rebuild):
         again holding its extract lock, so no run starts reading it while it goes."""
         def finished():
             now = {r["id"]: r for r in self.rows()}
-            return osm_sweep.finished([now[i] for i in asked if i in now], list(now.values()), osm_sweep.main_tree(REAL), self.claimed)
+            return osm_sweep.finished([now[i] for i in asked if i in now], list(now.values()), osm_sweep.main_tree(REAL), self.claimed, self.packs)
         real = {e for r in shared().read_json(REAL / "pipeline/world_plan.json")["metros"] for e in r.get("extracts", [])} if self.scratch else set()
         gone = []
         for e in [e for e in finished() if e not in real]:
