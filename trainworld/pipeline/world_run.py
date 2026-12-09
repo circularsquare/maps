@@ -2083,9 +2083,9 @@ def parse(argv):
 
 
 if __name__ == "__main__":
+    os.environ.setdefault("TW_CORE_POOL", "world")
     if len(sys.argv) > 1 and sys.argv[1] == "step":
-        step_main(sys.argv[2:])
-        sys.exit()
+        sys.exit(step_main(sys.argv[2:]))
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     opts = parse(sys.argv[2:])

@@ -175,6 +175,84 @@ class Rules(unittest.TestCase):
         self.assertFalse(rebuildq.STOP.exists())
 
 
+class WorldAllowance(unittest.TestCase):
+    """T-5935: world data always gets its pool allowance (6) day and night, capped only by pool claims and the shared cap."""
+
+    def setUp(self):
+        from unittest import mock
+        import collections
+        self.root = testroot.make(self)
+        rebuildq.STATE_DIR.mkdir(parents=True)
+        usage = collections.namedtuple("usage", "total used free")
+        for obj, name, val in ((rebuildq.ledger, "load_waiting", []),
+                               (rebuildq.shutil, "disk_usage", usage(0, 0, 200e9))):
+            p = mock.patch.object(obj, name, return_value=val)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def why(self, job, cap, claims):
+        from unittest import mock
+        with mock.patch.object(rebuildq.ledger, "load", return_value=(cap, claims)), \
+                mock.patch.object(rebuildq.ledger, "prune", side_effect=lambda cs: (cs, [])):
+            return rebuildq.why_not(job, [])
+
+    def test_world_2_job_4_starts_even_with_no_extra_reserve(self):
+        claims = [{"name": "t5548j", "cores": 2, "pool": "world"}, {"name": "t5900", "cores": 4}]
+        # cap 10: 6 claimed (2 world + 4 unpooled), 4 free; job wants 4 -> fits both world pool (4 left) and cap (4 free)
+        self.assertIsNone(self.why({"id": "j", "cores": 4}, cap=10, claims=claims))
+
+    def test_world_4_job_4_waits_even_with_cap_free(self):
+        claims = [{"name": "t5548j", "cores": 2, "pool": "world"}, {"name": "rust-t5548j", "cores": 2, "pool": "world"}]
+        got = self.why({"id": "j", "cores": 4}, cap=16, claims=claims)
+        self.assertIsNotNone(got)
+        self.assertIn("world pool uses 4 of 6", got)
+
+    def test_cap_full_waits(self):
+        claims = [{"name": "cargo-t1", "cores": 6}, {"name": "t5900", "cores": 2}]
+        got = self.why({"id": "j", "cores": 4}, cap=10, claims=claims)
+        self.assertIsNotNone(got)
+        self.assertIn("2 of cap 10 free", got)
+
+    def test_exec_job_sets_world_pool_env(self):
+        import subprocess
+        from unittest import mock
+        job = {"id": "j", "task": "T-1", "what": "x", "cmd": ["{py}", "x.py"], "cores": 6, "min": 2}
+        seen_envs = []
+
+        real = subprocess.run
+
+        def fake_run(args, **kw):
+            if args[0] == "git":
+                return real(args, **kw)
+            seen_envs.append((list(map(str, args)), kw.get("env") or {}))
+            if str(rebuildq.CORES) in map(str, args):
+                return subprocess.CompletedProcess(args, 0, stdout="4\n", stderr="")
+            return subprocess.CompletedProcess(args, 0)
+
+        with mock.patch.object(rebuildq.subprocess, "run", fake_run), \
+                mock.patch.object(rebuildq, "load_queue", return_value=[job]), \
+                mock.patch.dict(os.environ, {"TW_SIM_DIR": str(self.root / "sim")}):
+            rebuildq.exec_job("j")
+        claim_env = next(e for a, e in seen_envs if "claim" in a)
+        job_env = next(e for a, e in seen_envs if "x.py" in a)
+        self.assertEqual(claim_env.get(rebuildq.ledger.POOL_ENV), "world")
+        self.assertEqual(job_env.get(rebuildq.ledger.POOL_ENV), "world")
+
+    def test_check_refuses_min_above_world_pool(self):
+        from unittest import mock
+        script = self.root / "x.py"
+        script.write_text("", encoding="utf-8")
+        ok = {"id": "ok", "what": "x", "cmd": ["{py}", str(script)], "cores": 8, "min": 4}
+        bad_min = {"id": "badmin", "what": "x", "cmd": ["{py}", str(script)], "cores": 8, "min": 7}
+        bad_cores = {"id": "badcores", "what": "x", "cmd": ["{py}", str(script)], "cores": 8}
+        with mock.patch.object(rebuildq, "load_queue", return_value=[ok]):
+            self.assertEqual(rebuildq.check(), 0)
+        with mock.patch.object(rebuildq, "load_queue", return_value=[bad_min]):
+            self.assertEqual(rebuildq.check(), 1)
+        with mock.patch.object(rebuildq, "load_queue", return_value=[bad_cores]):
+            self.assertEqual(rebuildq.check(), 1)
+
+
 class RealTreeRefused(unittest.TestCase):
     """T-5715: no path into the real main tree while a test or a worker run is going."""
 

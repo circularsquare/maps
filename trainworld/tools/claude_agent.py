@@ -438,6 +438,7 @@ def run(a):
         "effort": a.effort or None,
         "timeout": a.timeout,
         "game_arg": a.game,
+        "pool": getattr(a, "pool", None),
     }
     changed_before = []
     if a.resume:
@@ -485,7 +486,8 @@ def run(a):
         say("%s claude -p (model=%s, account=%d, timeout=%dm)" % (
             "resuming" if a.resume else "starting", a.model, a.account, a.timeout))
 
-        run_env = gemini_agent.worker_env(run_dir, tree, a.game, base=claude_audit.clean_env(a.account), task=a.task)
+        run_env = gemini_agent.worker_env(run_dir, tree, a.game, base=claude_audit.clean_env(a.account),
+                                          task=a.task, pool=getattr(a, "pool", None))
         run_env["TW_WORKER_DEADLINE"] = str(time.time() + a.timeout * 60)
         run_env["TW_WORKER_WARNED"] = str(run_dir / "warned.flag")
         until, resume_now = gemini_agent.stop_at(t0, a.timeout), a.resume

@@ -230,6 +230,7 @@ class Run:
         self.step("freeze", self.tw("freeze", "--locked"))  # this run holds the packs lock
 
     def go(self, start):
+        os.environ.setdefault("TW_CORE_POOL", "world")
         sys.path.insert(0, str(HERE))
         import shared_lock
         # waits until all jobs are free (a claim is never granted past the cap); exits if none come. A parent that
@@ -256,6 +257,7 @@ class Run:
 
 
 if __name__ == "__main__":
+    os.environ.setdefault("TW_CORE_POOL", "world")
     args = sys.argv[1:]
     if args[:1] == ["trips"]:  # the trips step, in its own process
         import shared_lock

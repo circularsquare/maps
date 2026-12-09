@@ -80,6 +80,7 @@ import agy_session  # noqa: E402
 import git_rm_guard  # noqa: E402
 import reports  # noqa: E402
 import run_history  # noqa: E402
+import tasks  # noqa: E402
 import twpaths  # noqa: E402
 import win_pin  # noqa: E402
 import worker_allowlist  # noqa: E402
@@ -403,14 +404,38 @@ def prepare_run(a, tree, run_dir, state, state_path, say):
 PLAY_COUNT = "play-count.txt"
 
 
-def worker_env(run_dir, tree, game, base=None, task=None):
+def task_pool(task, explicit=None):
+    """Core pool for a worker run: explicit --pool, else 'world' when any task id is on tasks.WORLD_LINES."""
+    if explicit:
+        return explicit
+    if not task:
+        return None
+    try:
+        r = tasks.Root(str(twpaths.main()))
+        for tid in (t.strip() for t in str(task).split(",") if t.strip()):
+            block = tasks.task_block(r, tid)
+            if block and tasks.world_task(block.splitlines()[0]):
+                return "world"
+    except (OSError, twpaths.Refused):
+        pass
+    return None
+
+
+def worker_env(run_dir, tree, game, base=None, task=None, pool=None):
     """TW_WORKER_RUN scopes agent_cargo.py's rerun count to this run; play.mjs counts a worker's calls in the file.
-    TW_WORKER_TASK names the notes file agent_cargo.py's gates point to.
+    TW_WORKER_TASK names the notes file agent_cargo.py's gates point to; TW_CLAIM_PID anchors hand claims in cores.py so
+    child claims nest inside them; TW_CORE_POOL tags world workers' claims under cores.py POOLS.
     The write guard (twpaths.writable) lets the worker's Python change only its tree, scratch folder and a few shared files.
     The venv's Scripts come first on PATH, so a bare `python` is the venv's guarded one (worker_allowlist.BARE_PY)."""
-    env = dict(os.environ if base is None else base, TW_WORKER_RUN=Path(run_dir).name, **{twpaths.WORKER_TREE: str(tree)})
+    env = dict(os.environ if base is None else base, TW_WORKER_RUN=Path(run_dir).name,
+               TW_CLAIM_PID=str(os.getpid()), **{twpaths.WORKER_TREE: str(tree)})
     if task:
         env["TW_WORKER_TASK"] = task
+    p = task_pool(task, pool)
+    if p:
+        env["TW_CORE_POOL"] = p
+    else:
+        env.pop("TW_CORE_POOL", None)
     if game:
         env["TW_PLAY_COUNT_FILE"] = str(Path(run_dir) / PLAY_COUNT)   # play.mjs caps a worker's calls (soft 3, hard 10)
     return twpaths.dedupe_path(env, worker_allowlist.venv_scripts())
@@ -436,6 +461,7 @@ with the line {mark}."""
 
 RESUME_PROMPT = """The orchestrator has resumed you. {changed}
 Carry on with your task from where you stopped, in the same tree and under the same worker rules, with {timeout} minutes.
+Your cores.py claim ended with the last session; claim again before heavy work.
 {game}
 When you're done, reply with your report: {report_lines}, covering the whole task, and end it with the line {mark}."""
 
@@ -553,7 +579,7 @@ def run(a):
     state_path = run_dir / "state.json"
     state = {"name": a.name, "pid": os.getpid(), "status": "running", "started": now(), "tree": a.tree,
              "task": a.task, "model": a.model, "trial": a.trial, "effort": a.effort or None, "timeout": a.timeout,
-             "game_arg": a.game}
+             "game_arg": a.game, "pool": getattr(a, "pool", None)}
     changed_before = []
     if a.resume:
         old = load_json(state_path, {})
@@ -583,7 +609,7 @@ def run(a):
             name=a.name, tree=tree, tree_name=a.tree, mark=MARK, brief=brief, game=game_text,
             py_commands="\n".join("    " + l for l in worker_allowlist.prompt_lines(a.tree)),
             note=(a.task + ".md") if a.task else "T-xxxx.md", report_lines=reports.REPORT_LINES)
-        env = worker_env(run_dir, tree, a.game, task=a.task)
+        env = worker_env(run_dir, tree, a.game, task=a.task, pool=getattr(a, "pool", None))
         def on_conversation(cid):
             state["conversation"] = cid
             save_json(state_path, state)
@@ -768,6 +794,8 @@ def run_args(script, a, run_dir):
         args.append("--new-tree")
     if a.game:
         args += ["--game", a.game]
+    if getattr(a, "pool", None):
+        args += ["--pool", a.pool]
     return args
 
 
@@ -798,8 +826,8 @@ def resume_run(a, runs_dir, script, label, key, extra=lambda r: [], held=lambda 
     win_pin.pin_self()
     run_dir = Path(r["dir"])
     again = argparse.Namespace(name=a.name, brief=str(run_dir / "brief.md"), tree=r["tree"], task=r.get("task"),
-                               model=r["model"], effort=r.get("effort"), game=r.get("game_arg"), new_tree=False,
-                               timeout=a.timeout or r.get("timeout") or 90)
+                               model=r["model"], effort=r.get("effort"), game=r.get("game_arg"), pool=r.get("pool"),
+                               new_tree=False, timeout=a.timeout or r.get("timeout") or 90)
     spawn_detached(run_dir, run_args(script, again, run_dir) + extra(r) + ["--resume"] +
                    (["--note=" + a.note] if a.note else []))
     print("resumed %s agent %s in tree %s, up to %d min; its report arrives in the inbox (reports.py list). "
@@ -853,6 +881,7 @@ def parse_agent_cli(description, default_model, model_choices=None, add_extra=No
         s.add_argument("--effort", default="", choices=("", "low", "medium", "high"),
                        help="reasoning effort (omitted unless passed)")
         s.add_argument("--game", help="a city id (nyc) or .save path: a game is opened for the agent before the run (play.mjs)")
+        s.add_argument("--pool", help="core pool for cores.py (e.g. world; auto-set for tasks.WORLD_LINES)")
         if add_extra:
             add_extra(s)
         s.add_argument("--run-dir", help=argparse.SUPPRESS)
@@ -875,6 +904,12 @@ def parse_agent_cli(description, default_model, model_choices=None, add_extra=No
             ap.error("no brief file at %s" % a.brief)
         if a.timeout <= 0:
             ap.error("--timeout must be positive")
+        if a.pool:
+            if str(TW.parent) not in sys.path:
+                sys.path.append(str(TW.parent))
+            import cores as _cores
+            if a.pool not in _cores.POOLS:
+                ap.error("unknown --pool %r (known: %s)" % (a.pool, ", ".join(sorted(_cores.POOLS))))
     return a
 
 

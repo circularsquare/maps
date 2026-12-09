@@ -46,7 +46,8 @@ A job starts only when all of these hold (status prints the first that doesn't):
   - no claim is waiting in cores.py (cores-waiting.json): claims coming in stop new starts; a running job finishes
   - the disk keeps MIN_FREE_GB free beyond the job's need_gb, a packs writer's room to rewrite packs; FLOOR_GB for any
     other job (REBUILDQ_MIN_FREE_GB overrides MIN_FREE_GB, for tests)
-  - the ledger has the job's cores free and RESERVE_DAY (RESERVE_NIGHT at night) more, for agents' checks
+  - the job's cores fit inside the world pool (cores.py POOLS["world"]) and the ledger has them free under the shared
+    cap (no extra reserve, day or night)
   - a packs writer: no world run owns data/packs (no batch-*, gate-* or packs lock held) and 8800 isn't building
     (data/work/snapbuild.lock, snap8800.py)
   - nothing running shares one of its writes tags
@@ -85,7 +86,7 @@ _maps = HERE.parents[1]
 CORES = _maps / "cores.py"      # this tree's copy; any copy uses the main tree's ledger
 ROOT_PATHS = ("MAPS", "TW", "QUEUE", "WORK", "STATE_DIR", "STATE", "STOP", "LOGS", "PY")
 TICK_S = int(os.environ.get("REBUILDQ_TICK", 60))
-RESERVE_DAY, RESERVE_NIGHT = 6, 2   # her 12-07: track work comes first by day
+WORLD_POOL = "world"            # pool name in cores.py POOLS (6 cores, day and night)
 MIN_FREE_GB = float(os.environ.get("REBUILDQ_MIN_FREE_GB", 60))
 FLOOR_GB = 5
 # a fault of the machinery the job runs on, not of the job (world_run.py prints RUN FAULT; a sim/ copy that won't build)
@@ -303,11 +304,14 @@ def why_not(job, rows):
             return "8800 is building (snapbuild.lock)"
     cap, claims = ledger.load()
     claims, _ = ledger.prune(claims)
+    pool_cap = ledger.POOLS[WORLD_POOL]
+    pool_held = ledger.claimed(claims, WORLD_POOL)
     free = cap - ledger.claimed(claims)
-    reserve = RESERVE_NIGHT if is_night() else RESERVE_DAY
     need = job.get("min", job["cores"])
-    if free - need < reserve:
-        return f"{free} of cap {cap} free; it needs {need} and leaves {reserve} for others"
+    if need > pool_cap - pool_held:
+        return f"{WORLD_POOL} pool uses {pool_held} of {pool_cap}; it needs {need}"
+    if need > free:
+        return f"{free} of cap {cap} free; it needs {need}"
     return None
 
 
@@ -462,9 +466,10 @@ def exec_job(jid):
     def unstart(st):
         st["jobs"].pop(jid, None)
     name = f"rq-{jid}"
+    pool_env = {**os.environ, ledger.POOL_ENV: WORLD_POOL}
     r = subprocess.run([sys.executable, str(CORES), "claim", str(job["cores"]), name, "--pid", str(os.getpid()),
                         "--min", str(job.get("min", job["cores"])), "--timeout", "0", f"rebuildq {jid}: {job['what']}"[:120]],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", env=pool_env,
                        creationflags=NO_WINDOW if os.name == "nt" else 0)
     if r.returncode != 0:
         change_state(unstart)
@@ -488,7 +493,7 @@ def exec_job(jid):
                 out.write(f"{stamp()} backup {dest}: {what}\n")
             cmd = [str(a).replace("{py}", str(q.PY)).replace("{cores}", str(granted)).replace("{maps}", str(q.MAPS))
                    for a in job["cmd"]]
-            env = {**os.environ, "TW_CORES": str(granted), "REBUILDQ_JOB": jid, "PYTHONUNBUFFERED": "1"}
+            env = {**pool_env, "TW_CORES": str(granted), "REBUILDQ_JOB": jid, "PYTHONUNBUFFERED": "1"}
             if not env.get("TW_SIM_DIR"):
                 sim = hold.enter_context(simbin.frozen_sim(q.TW, say=lambda s: out.write(f"{stamp()} {s.strip()}\n")))
                 if sim is not None:
@@ -708,6 +713,10 @@ def check():
             bad.append(f"{jid}: asked is {{\"on\": \"YYYY-MM-DD\", \"words\": \"her words\"}}")
         if isinstance(j.get("cores"), int) and j["cores"] > ledger.MACHINE:
             bad.append(f"{jid}: {j['cores']} cores")
+        low = j.get("min", j.get("cores"))
+        world_cap = ledger.POOLS[WORLD_POOL]
+        if isinstance(low, int) and low > world_cap:
+            bad.append(f"{jid}: min {low} is above the {WORLD_POOL} pool's {world_cap} cores (can never start)")
     for j in jobs:
         for a in j.get("after", []):
             if a not in seen:
