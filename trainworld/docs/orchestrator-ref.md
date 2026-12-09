@@ -7,14 +7,13 @@ when. Knobs (agent counts, model split, scope) live only in `docs/orchestrator.m
 
 Anita + Fable 12-05:
 
-1. **One ID = one landing on master that something else can wait for.** Sequential stages done by one agent chain or landing together share an ID, with the plan in `notes/T-x-plan.md`.
+1. **One ID = one landing on master that something else can wait for.**
 2. **Open a new ID only when** it can run in another lane concurrently, lands separately with another task waiting on it, or needs its own decision from Anita or its own save review.
-3. **Progress on a staged ID goes in its `Context`** (`"Stage k of n done, -N lines; next: ..."`). `Goal` holds the end target.
-4. **`{after:}` only names a task that lands on master by itself.** Max 1 hop of waiting for P1 tasks; a longer chain is one task with stages. Exception (12-07): the stages of a split plan are their own tasks chained by `{after:}`, since tries are counted per task and each stage is one landing.
-5. **Never file half a layer.** An export goes with its first consumer (and done test).
-6. **No catch-all tasks (Anita 12-06):** Each task is one bounded piece of work with a clear end condition; close it when that scope lands rather than reusing it as a multi-day bucket across unrelated cleanup waves. Use `--left` only for remaining stages of that same bounded plan (not unrelated new waves, which get their own ID).
-7. **Post-release ideas are P3 with `{after:0.5}`** (no multi-task chains).
-8. **One `## Deletes` spec file per landing or stage** (`notes/T-x-s1.md`..`-sk.md` checked against the previous stage commit; union block in `notes/T-x.md`, which finish takes as `--deletes` by itself).
+3. **`{after:}` only names a task that lands on master by itself.** Max 1 hop of waiting for P1 tasks; a longer chain is one task with stages. Exception (12-07): the stages of a split plan are their own tasks chained by `{after:}`, since tries are counted per task and each stage is one landing.
+4. **Never file half a layer.** An export goes with its first consumer (and done test).
+5. **No catch-all tasks (Anita 12-06):** Each task is one bounded piece of work with a clear end condition; close it when that scope lands rather than reusing it as a multi-day bucket across unrelated cleanup waves.
+6. **Post-release ideas are P3 with `{after:0.5}`** (no multi-task chains).
+7. **One `## Deletes` spec file per landing or stage** (`notes/T-x-s1.md`..`-sk.md` checked against the previous stage commit; union block in `notes/T-x.md`, which finish takes as `--deletes` by itself).
 
 ## Running agents
 
@@ -27,7 +26,6 @@ Anita + Fable 12-05:
   4. Does the player see anything her words didn't ask for? "visible: as asked" or "visible: <one sentence>", which goes to her before launch.
   5. "gaps: none" or "gaps: ..." over: every reader of each thing the change moves or shares, found by a search and pasted in, and its one owner (her 12-07, after T-5722 lost two runs to six disagreeing readers); the done command and whether this worker may run it (`tools/worker_allowlist.py "<command>"`); what breaks (tests and callers, from the readers); the fixture to copy from the scene library, or "if it doesn't reproduce in 2 runs, stop and report the shape you need"; and when the change adds a step after an edit, each place that prices or charges that edit (her 12-07, after T-5603).
 - **A task is one landing** (her 12-07, 12-08: a ~1,000-minute task means ~10 runs; "a task should be a one stage thing. if it takes multiple sessions to complete that just means the task was mis-sized"): when filing a task and again before launching it, estimate its minutes from similar finished tasks (`tools/agent_tokens.py stats`, `run_history.py`). Over about 150 minutes (two 90-minute runs) it is filed as separate tasks before it starts, each one landing that keeps master working; never as stages of one task. Structural track work gets the split from Fable, as part of its plan. Say the estimate in the task's Context. A task that still needs a second run was mis-sized: say so to her.
-- **Size tasks to one agent context, at most 500k tokens, no minimum** (her 11-28, 11-30): split bigger work before it starts (each stage its own id and report); brief.py's size line says "split it" when similar agents ran past 500k. An agent that compacts was given too much.
 - **Model**: "Current settings". Agents don't call the advisor unless the brief says so; log each of your advisor calls in notes/handoff-log.md (what was asked, whether it changed anything).
 - **Briefs**: generate with `venv\Scripts\python.exe trainworld/tools/brief.py` (usage in its help; pass a TODO.md short-term item verbatim with `--todo`). It collects what is filed under the task id (its plan, approved only with a passing check, plans its entry names or its `{after:}` task has, reviews and diagnoses with the id in their file names, its repeats.md entry, her words on it in handoff.md): file them by id rather than retyping paths; its edit-time line reads question 2 below. TaskStop leftover background work once a report is in.
 - **UI briefs** ask the agent to judge its own screenshots (gaps above and below anything added); look at the one
@@ -118,7 +116,7 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
    - **Not done stops it** (T-5839): `--task` is refused before anything changes while the worker's report ends
      `Fate: left: ...` (older reports: a line starting "Not done") or the task's notes have a "not done" heading. Land with
      `--left T-x "<what is left>"`, or file the rest and add `--rest T-y` (the archive line names it).
-   - **The close check** (T-5851): each `--task` then gets `tools/close_check.py`, Neon (Opus when Neon fails) reading goal, newest report, notes and diff; "not done: <item>" refuses the same way, both reviewers failing refuses unless `--no-close-check "<why>"`, and the answer ends the archive line. A `--task`'s
+   - **The close check** (T-5851, T-5893): each `--task` then gets `tools/close_check.py`, Neon (Opus when Neon fails) reading goal, newest report, notes and diff; when the task had a "Code written" review, it runs on the other model than the builder (Opus for Neon work) and also checks what was added after that review for new special cases, changed rules, or unplanned additions. "not done: <item>" refuses the same way, both reviewers failing refuses unless `--no-close-check "<why>"`, and the answer ends the archive line. A `--task`'s
      notes with a `## Deletes` block are the `--deletes` file without the flag.
    - **A not-done refusal is answered, never routed around** (her 12-08, after T-5841 and T-5845): do the rest or file each unfinished item as its own task for --rest; never `tasks.py close` a landed code task. Where the left step is one only you can run, run it and resume the worker to check it and report `Fate: done`.
    - The watch's `land together:` line names the finished, unread trees as one `--and` round: fill its placeholders.

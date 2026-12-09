@@ -6,7 +6,9 @@ newest worker report, its notes and the tree's diff, and answers "done" or "not 
 
 agent-tree.mjs finish runs it per --task before landing (also in a dry run). It writes the tree's diff against its merge
 base with master (game json left out) to artifacts/trainworld/gemini/close-<tree>-<id>.patch and the brief beside it,
-asks Neon (gemini_audit.py) and, when Neon fails or its quota is out, Claude Opus (claude_audit.py) once; the answer is
+asks Neon (gemini_audit.py) and, when Neon fails or its quota is out, Claude Opus (claude_audit.py) once — or the other
+model than the builder (Opus first for Gemini-built work) when the task had a "Code written" review, adding the question
+of whether anything added after that review is a new special case, a changed rule, or not in the plan. The answer is
 in artifacts/trainworld/review/close-check-<id>-<date>.md. Exit 0: the last line printed is the sentence for tasks.py
 done --close-check. Exit 1 refuses: the answer is "not done" and --rest names no open task holding the rest, or both
 reviewers failed (then --skip "<why>" lands it, the reason in the archive line).
@@ -16,17 +18,20 @@ import os
 import re
 import subprocess
 import sys
-from datetime import date
+from datetime import date, datetime, timezone
+import glob
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import reports  # noqa: E402
 import tasks  # noqa: E402
 import twpaths  # noqa: E402
 
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 ANSWER = re.compile(r"^(done|not done: .+)$")
 TIMEOUT = "10m"
+PATCH_SPEC = ["--", "trainworld", ":(exclude,glob)trainworld/app/src/game/*.json"]
 
 
 def git(tree, *args):
@@ -34,14 +39,71 @@ def git(tree, *args):
                           creationflags=CREATE_NO_WINDOW, check=True).stdout
 
 
-def write_patch(tree, path):
-    """The tree's changes under trainworld/ against its merge base with master, committed or not (game json left out:
-    new copies them from the main tree); returns the untracked files, which a diff doesn't show."""
-    spec = ["--", "trainworld", ":(exclude,glob)trainworld/app/src/game/*.json"]
-    base = git(tree, "merge-base", "master", "HEAD").strip()
+def write_patch(tree, path, rev=None):
+    """The tree's changes under trainworld/ against rev (default: merge base with master), committed or not (game json
+    left out: new copies them from the main tree); returns the untracked files, which a diff doesn't show."""
+    base = rev or git(tree, "merge-base", "master", "HEAD").strip()
+    diff = git(tree, "diff", base, *PATCH_SPEC)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(git(tree, "diff", base, *spec))
-    return git(tree, "ls-files", "--others", "--exclude-standard", *spec).split()
+        f.write(diff)
+    return git(tree, "ls-files", "--others", "--exclude-standard", *PATCH_SPEC).split(), bool(diff.strip())
+
+
+def _is_code_written(rec):
+    lines = [ln for ln in str(rec.get("text", "")).splitlines() if ln.strip()]
+    return bool(lines and tasks.bare(lines[0]).startswith("code written"))
+
+
+def _newest_file(paths, after_ts=None):
+    hits = [(os.path.getmtime(p), p) for p in paths if os.path.isfile(p)]
+    if not hits:
+        return None
+    if after_ts is not None:
+        later = [h for h in hits if h[0] >= after_ts]
+        if later:
+            hits = later
+    return max(hits)[1]
+
+
+def code_written_info(r, tid, tree, maps):
+    """When tid had a 'Code written' stop/review, return (builder, rev, review_patch); else None.
+    Uses existing records only (no new store): the worker's Code written report (or *code-written*.md review file)
+    against the tree's git log, or the review's saved patch file when the worker did not commit."""
+    name = os.path.basename(os.path.normpath(tree))
+    recs = [x for x in reports.Box(r.root).all() if x.get("task") == tid and x.get("kind") in ("claude", "gemini")]
+    cw = [x for x in recs if _is_code_written(x)]
+    final = [x for x in recs if not _is_code_written(x)]
+    art = os.path.join(maps, "artifacts", "trainworld")
+    cw_file = None
+    if not cw:
+        pats = [os.path.join(art, d, f"*{k}*code-written*.md")
+                for d in ("claude-reviews", "review") for k in (name, tid, tid.lower())]
+        cw_file = _newest_file([p for pat in pats for p in glob.glob(pat)])
+        if not cw_file:
+            return None
+    builder = (final[-1] if final else cw[-1]).get("kind") if (final or cw) else (
+        "gemini" if os.path.basename(os.path.dirname(cw_file)) == "claude-reviews" else None)
+    reviewed_at = cw[-1].get("at") if cw else datetime.fromtimestamp(
+        os.path.getmtime(cw_file), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    base = git(tree, "merge-base", "master", "HEAD").strip()
+    rev = git(tree, "rev-list", "-1", f"--before={reviewed_at}", f"{base}..HEAD").strip() if reviewed_at else ""
+    review_patch = None
+    if not rev:
+        after_dt = reports.parse_t(reviewed_at) if reviewed_at else None
+        patch_pats = [
+            os.path.join(art, "claude-reviews", f"diff-{name}-*.patch"),
+            os.path.join(art, "gemini", f"diff-{name}-*.patch"),
+            os.path.join(art, "gemini", f"{name}-diff*.patch"),
+            os.path.join(art, "gemini", f"{tid}-diff*.patch"),
+        ]
+        cand = [p for pat in patch_pats for p in glob.glob(pat) if not os.path.basename(p).startswith("close-")]
+        review_patch = _newest_file(cand, after_dt.timestamp() if after_dt else None)
+    return builder, rev or None, review_patch
+
+
+def reviewers_for(builder, has_cw):
+    """For post-'Code written' checks, ask the other model than the builder (Opus for Gemini-built work)."""
+    return list(reversed(REVIEWERS)) if (has_cw and builder == "gemini") else list(REVIEWERS)
 
 
 def task_lines(r, tid):
@@ -54,20 +116,37 @@ def task_lines(r, tid):
     return [block[0]] + [ln.strip() for ln in block[1:] if ln.strip().startswith("- Goal:")]
 
 
-def write_brief(r, tid, tree, notes, patch, untracked, path):
+def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None):
     _, report = tasks.newest_report(r, tid)
     names = {f"notes/{tid}.md"} | ({notes.replace(os.sep, "/")} if notes else set())
+    if post_review:
+        names.add(f"notes/{tid}-plan.md")
     note_files = [os.path.normpath(os.path.join(root, n)) for n in sorted(names) for root in (os.path.join(tree, "trainworld"), r.root)
                   if os.path.exists(os.path.join(root, n))]
+    extra = []
+    if post_review:
+        rev, after_patch, has_after, review_patch = post_review
+        if rev:
+            extra.append(f'Changes after the "Code written" review (since commit {rev[:9]}): '
+                         + (after_patch if has_after else "none (working tree matches reviewed commit)."))
+        elif review_patch:
+            extra.append(f'Diff read by the "Code written" review: {review_patch} '
+                         f"(compare with the landing's diff above to see only what came after)")
+        else:
+            extra.append('No commit or patch from the "Code written" review was found; compare the landing\'s diff against the plan.')
     text = "\n".join([
         f"Close check for {tid}: is this task done as its goal says, on the evidence below? Read-only; change nothing.",
         "", "The task in TASKS.md:", *(f"    {ln}" for ln in task_lines(r, tid)), "",
         f"Newest worker report: {os.path.join(r.root, report) if report else 'none'}",
         f"Notes: {', '.join(note_files) or 'none'}",
         f"The landing's diff (the worktree {tree} against its merge base with master): {patch}",
+        *extra,
         *([f"New files not in the diff (read them in the tree): {', '.join(untracked)}"] if untracked else []), "",
         "Check the goal item by item against the diff and the files it touches; the report's claims count only where "
         "the diff or the files bear them out. Keep the answer short: a few lines of evidence, then the closing line.",
+        *(["Also check what was added after the \"Code written\" review: is any of it a new special case, a changed "
+           "rule, or something the plan did not have? If so, answer \"not done: <the first such addition, in one line>\" "
+           "instead of \"done\"."] if post_review else []),
         "The last line of your answer, before any end marker, must be exactly one of:",
         "done",
         "not done: <the first missing item, in one line>",
@@ -118,17 +197,28 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
     os.makedirs(gem, exist_ok=True)
     patch = os.path.join(gem, f"close-{name}-{tid}.patch")
     brief = os.path.join(gem, f"close-{name}-{tid}-brief.md")
-    write_brief(r, tid, tree, notes, patch, write_patch(tree, patch), brief)
+    untracked, _ = write_patch(tree, patch)
+    cw = code_written_info(r, tid, tree, maps)
+    post_review = None
+    if cw:
+        builder, rev, review_patch = cw
+        after_patch, has_after = None, False
+        if rev:
+            after_patch = os.path.join(gem, f"close-{name}-{tid}-after.patch")
+            _, has_after = write_patch(tree, after_patch, rev=rev)
+        post_review = (rev, after_patch, has_after, review_patch)
+    write_brief(r, tid, tree, notes, patch, untracked, brief, post_review=post_review)
     stem = os.path.join(maps, "artifacts", "trainworld", "review", f"close-check-{tid}-{(today or date.today()).isoformat()}")
+    order = list(reviewers) if reviewers is not None else reviewers_for(cw[0] if cw else None, cw is not None)
     failed = []
-    for who, run in reviewers or REVIEWERS:
+    for who, run in order:
         out = f"{stem}{'-' + who.split()[-1].lower() if failed else ''}.md"
         why = run(brief, patch, out)
         ans = None if why else answer_of(out)
         if ans is None:
             failed.append(f"{who}: {why or f'no done / not done line at the end of {out}'}")
             continue
-        by = who if not failed else f"{who}, Neon failed"
+        by = who if not failed else f"{who}, {order[0][0]} failed"
         if ans == "done":
             return 0, f"Close check ({by}): done."
         if rest:

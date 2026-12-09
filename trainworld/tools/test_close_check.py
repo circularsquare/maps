@@ -3,10 +3,11 @@
 Run from the maps root:
     venv\\Scripts\\python.exe -m unittest trainworld/tools/test_close_check.py
 """
+import os
 import subprocess
 import sys
 import unittest
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
@@ -15,6 +16,7 @@ if str(TOOLS) not in sys.path:
 
 import testroot  # noqa: E402
 import close_check  # noqa: E402
+import reports  # noqa: E402
 import tasks  # noqa: E402
 
 TASKS_MD = "# Tasks\n\n## Interface\n\n- T-7 [P2] {L:checks} Some task\n  - Context: x.\n  - Goal: The thing works.\n"
@@ -58,10 +60,15 @@ class CloseCheck(unittest.TestCase):
         (self.tree / "trainworld" / "notes" / "T-7.md").write_text("# T-7\n", encoding="utf-8")
         self.log = []
 
-    def git(self, *args):
-        subprocess.run(["git", "-C", str(self.tree), *args], check=True, capture_output=True)
+    def git(self, *args, env=None):
+        subprocess.run(["git", "-C", str(self.tree), *args], check=True, capture_output=True, env=env)
 
-    def check(self, reviewers, rest=None, skip=None):
+    def commit(self, msg, iso_time):
+        env = dict(os.environ, GIT_AUTHOR_DATE=iso_time, GIT_COMMITTER_DATE=iso_time)
+        self.git("add", ".")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", msg, env=env)
+
+    def check(self, reviewers=None, rest=None, skip=None):
         return close_check.check(self.r, "T-7", str(self.tree), rest=rest, skip=skip, reviewers=reviewers,
                                  maps=str(self.maps), today=date(2026, 12, 8))
 
@@ -100,6 +107,60 @@ class CloseCheck(unittest.TestCase):
         self.log.clear()
         code, msg = self.check([("Neon", failing(self.log))], skip="agy down all evening")
         self.assertEqual((code, msg, self.log), (0, "Close check skipped: agy down all evening.", []))
+
+    def test_code_written_uses_commit_and_other_model(self):
+        self.git("checkout", "-q", "-b", "tw/t7")
+        (self.tree / "trainworld" / "notes" / "T-7-plan.md").write_text("# Plan\n", encoding="utf-8")
+        self.commit("at code written", "2026-12-08T10:00:00Z")
+        (self.tree / "trainworld" / "a.py").write_text("x = 3\n", encoding="utf-8")
+        reports.Box(str(self.tw)).write({"id": "r-1", "at": "2026-12-08T10:00:05Z", "name": "t7", "task": "T-7",
+                                         "kind": "gemini", "text": "**Code written**\ncompiles"})
+        self.assertEqual([w for w, _ in close_check.reviewers_for("gemini", True)], ["Claude Opus", "Neon"])
+        self.assertEqual([w for w, _ in close_check.reviewers_for("claude", True)], ["Neon", "Claude Opus"])
+        self.assertEqual([w for w, _ in close_check.reviewers_for("gemini", False)], ["Neon", "Claude Opus"])
+
+        orig = close_check.REVIEWERS
+        close_check.REVIEWERS = [("Neon", answering("done", self.log)), ("Claude Opus", answering("done", self.log))]
+        try:
+            code, msg = self.check()
+        finally:
+            close_check.REVIEWERS = orig
+        self.assertEqual((code, msg), (0, "Close check (Claude Opus): done."))
+        brief = Path(self.log[0][0]).read_text(encoding="utf-8")
+        after = self.maps / "artifacts" / "trainworld" / "gemini" / "close-t7-T-7-after.patch"
+        self.assertIn(str(after), brief)
+        self.assertIn("T-7-plan.md", brief)
+        self.assertIn("new special case, a changed rule, or something the plan did not have", brief)
+        after_diff = after.read_text(encoding="utf-8")
+        self.assertIn("+x = 3", after_diff)
+        self.assertNotIn("+x = 1", after_diff)
+
+    def test_code_written_uncommitted_uses_review_patch_and_fallback_name(self):
+        rev_dir = self.maps / "artifacts" / "trainworld" / "claude-reviews"
+        rev_dir.mkdir(parents=True)
+        rev_patch = rev_dir / "diff-t7-20261208-100100.patch"
+        rev_patch.write_text("diff --git a/trainworld/a.py b/trainworld/a.py\n", encoding="utf-8")
+        reports.Box(str(self.tw)).write({"id": "r-1", "at": "2026-12-08T10:00:00Z", "name": "t7", "task": "T-7",
+                                         "kind": "gemini", "text": "Code written\ncompiles"})
+        code, msg = self.check([("Claude Opus", failing(self.log)), ("Neon", answering("done", self.log))])
+        self.assertEqual((code, msg), (0, "Close check (Neon, Claude Opus failed): done."))
+        brief = Path(self.log[0][0]).read_text(encoding="utf-8")
+        self.assertIn(str(rev_patch), brief)
+
+    def test_code_written_review_file_mtime_against_log(self):
+        self.git("checkout", "-q", "-b", "tw/t7")
+        self.commit("at code written", "2026-12-08T10:00:00Z")
+        (self.tree / "trainworld" / "a.py").write_text("x = 4\n", encoding="utf-8")
+        rev_dir = self.maps / "artifacts" / "trainworld" / "claude-reviews"
+        rev_dir.mkdir(parents=True)
+        cw_md = rev_dir / "t7-code-written.md"
+        cw_md.write_text("VERDICT: PASS\n", encoding="utf-8")
+        ts = datetime(2026, 12, 8, 10, 5, 0, tzinfo=timezone.utc).timestamp()
+        os.utime(cw_md, (ts, ts))
+        builder, rev, patch = close_check.code_written_info(self.r, "T-7", str(self.tree), str(self.maps))
+        self.assertEqual(builder, "gemini")
+        self.assertTrue(rev)
+        self.assertIsNone(patch)
 
 
 if __name__ == "__main__":
