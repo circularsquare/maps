@@ -297,7 +297,8 @@
       "asked": {
         "on": "2026-12-07",
         "words": "we should add those minor islands near japan. that should be near top of build queue / kurils with sakhalin, izu with tokyo"
-      }
+      },
+      "hold": "her 12-08 ~22:10: no runs until partial runs keep their progress (T-5883, T-5888, T-5889 land; worker t5883). Then: pep added to --rows (no res-9 copy since the 13:50 wipe, the 21:54 join fault), tonight's gate verdicts adopted, rerun"
     },
     {
       "id": "t4686-ang-relax",

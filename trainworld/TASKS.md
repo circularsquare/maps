@@ -75,15 +75,24 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5812 [P2] {L:world-tooling} Browser gate tells a page flake from a data fault
   - Context: A gate whose Vite dies mid-batch still parks the rows after it; it should say the server died and leave them built (her 12-07 case of 13 rows).
   - Goal: A network error retries the city once in a fresh page and names its URL; a dead gate server says so instead of failing rows.
-- T-5883 [P2] {L:world-tooling} A city keeps its gate result when a run stops
+- T-5883 [P2] {L:world-tooling} A city keeps its gate result when a run stops (taking, 2026-12-08, agent t5883)
   - Context: Her 12-08: "we should keep a city's check result when a run stops." A run stopped before its join leaves gated rows built, so the next run checks every city again: Russia 12-08 redid 126 cities' checks (65 min), and a stop for her restart would have redone it again.
   - Goal: A gated row keeps its result; the next run checks it again only when its pack or the game code changed. The gate log times each check.
-- T-5884 [P2] {L:world-tooling} The browser check runs on a sample of cities
+- T-5884 [P2] {L:world-tooling} The browser check runs on a sample of cities (taking, 2026-12-08, agent t5884)
   - Context: Her 12-08: a random 10% plus any expected to be special, at least 1 and under 1 + 10% of the rows. Of about 690 saved browser results 3 failed: one real (Sainshand, no school trips on the test line, twice), one a dead server.
   - Goal: The browser check opens about a tenth of the rows; the trip-kinds test moves into the figure checks, which run with no browser.
 - T-5885 [P2] {L:world-tooling} The browser check serves one game build per run
   - Context: Her 12-08 yes. Each gate chunk copies app/, starts its own Vite and first waits for any landing or WASM rebuild to end (Russia waited twice on 12-08 for landings).
   - Goal: A run builds the game once at its start and every browser check serves that build, so no gate waits on a landing.
+- T-5888 [P2] {L:world-tooling} A run keeps its map downloads until its cities ship
+  - Context: Each region deletes its OSM downloads when its builds and gates end, before the join; a run that faults or stops downloads them again (Russia 12-08: 3 GB, about 25 min). Her 12-08: no runs until partial runs keep their progress.
+  - Goal: Downloads stay until the run ships its rows; a rerun after a fault or stop downloads nothing again. The report gives the peak disk this costs.
+- T-5889 [P2] {L:world-tooling} A rebuild job run again keeps rows it already rebuilt
+  - Context: --rebuild resets every --rows row to planned on each try, so a retry rebuilds rows the same task already rebuilt (Russia 12-08 17:06: 174 rows reset, about 5 h, undone by hand with restore.py).
+  - Goal: A --rebuild try resets only the rows not rebuilt for that task since its first try; a retry of a long rebuild redoes nothing finished.
+- T-5890 [P2] {L:world-tooling} A join keeps the units it solved before a fault
+  - Context: A join solves its units one by one; a fault in unit k leaves earlier units solved but nothing records it, so the rerun solves every unit again (Japan, Europe and China have several units).
+  - Goal: A rerun skips each unit solved since with unchanged inputs and solves only the rest.
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -661,7 +670,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: keep_plats becomes re-split, settle, and route once if still off path. About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-3b
   - Goal: Load settles from runs, about -60 lines
 - T-5677 [P1] {L:track-rework} {after:T-5676} Older saves convert through one table
-  - Context: A load-only table holds old one-way stops, stand-ins and picks; migrate_runs turns it into runs, frame conversion leaves converting to the load. Flagged, about 75 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-4a
+  - Context: A load-only table holds old one-way stops, stand-ins and picks; migrate_runs turns it into runs, frame conversion leaves converting to the load. Flagged, about 75 minutes. Also T-5675's close check: keep_backs drops saved picks on pre-level-72 saves before migrate_runs (artifacts/trainworld/review/close-check-T-5675-2026-12-08.md). plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-4a
   - Goal: Older saves keep their stops through load
 - T-5678 [P1] {L:track-rework} {after:T-5677} Saves stop writing the copies
   - Context: New saves write neither LOS1, LPF2 nor per-stop picks; byte round trip must hold. About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-4b
