@@ -1,12 +1,22 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 6ae2a4d5-06c2-4c09-9537-34082f1e4cdf, name trainworld standby [4b8ee1], account 1, since 2026-12-09 00:55 (Claude desktop app)
-Updated: 2026-12-09 00:55 (local time is UTC-5; the times "02:00"/"02:20" in Next below were written about 1.5 h ahead of the clock)
+Orchestrator: session 3824a28b-12c8-4811-bb3b-fb14489fec4a, name trainworld orchestrator 7 [134d0e], account 1, since 2026-12-09 08:02 (Claude desktop app)
+Updated: 2026-12-09 08:02
+
+## Now (trainworld orchestrator 7 [134d0e], since 08:02)
+- Old session done (no Previous). Board watch running (Monitor), reserve_cores pid 14140 alive.
+- t5863: close check refused (trackplat_tests.rs switched wholly to api_rich, auto crossovers on too); resumed 08:15 to put it back on api_no_auto with auto_turnbacks only where needed. R2 doc line committed e0c89cd56. Land from its next report.
+- t5860 (Neon) building; Opus review at its Code written.
+- T-5861 plan chain (old scratchpad plan-chain.ps1, pid 28156; copy in my scratchpad) writing notes/T-5861-plan.md + -check.md: commit both, then upnext add.
+- 8800 rebuild at e0c89cd56 started 08:15 (log in my scratchpad snapbuild.log); then tell her what to try (T-5475 previews, T-5914 stations on split/join/delete, T-5532, T-5481 L1a, T-5680, T-5866, T-5678, T-5857).
+- Up next empty: T-5685, T-5878, T-5348/T-5486, T-5901/T-5910 all wait on her asks -5, -4, -7, -3.
 
 ## Next (trainworld standby [4b8ee1], handing over at 500k, 12-09 07:15)
+Successor: the app refused an automatic start from an event turn; proposed as a card "trainworld orchestrator 7" (task_7c3c87ac) for Anita to start. Until then I keep handling reports lightly.
 In flight (adopt from the board; each lands from its next report):
-- t5914 (Neon, T-5914 = T-5481 L1b): Fate left only because it hit the 6-run test cap; my `agent_cargo.py --tree t5914 test --force` run is going (output artifacts/trainworld/scratch/t5914/orchestrator-test-run.txt). If it passes: resume t5914 to record it and report Fate done; then Opus review at Code written (none yet), then land; apply its pending doc edits from its notes/T-5914.md. Then T-5860 (plan committed, PASS) into Up next and launch (Neon).
-- t5475 (Neon, T-5475): resumed with Opus review finding 1 (a delete preview leaves the kept money flag changed; review artifacts/trainworld/claude-reviews/t5475-review-2026-12-09.md); land from its report, apply its pending doc edits (notes/T-5475.md). Clash with t5914 on wasm/rebuild.rs (t5475's is comment only): second lander rebases. After it lands: T-5863 (Up next, Neon, brief via brief.py) can launch.
+- 08:05: T-5475 landed c32262ba3 (--rest T-5915), T-5914 landed 905c8372d (docs committed). t5860 (Neon, T-5860) started 08:05; Opus review at its Code written. t5863 (Neon, T-5863) resumed with Opus review finding 1 (a wrap turned checks off around the edit under test). Rebuild 8800 after the next landing.
+- (older) t5914 (Neon, T-5914 = T-5481 L1b): Fate left only because it hit the 6-run test cap; my forced test run passed (194 passed, 0 failed); t5914 reported done (r-a1069dc7); 07:55 landing stopped on the rebase conflict with T-5475 (landed c32262ba3); its doc text is already committed on master; t5914 resumed to settle the conflict, then land again. 07:45 review fixes in, Fate done (r-43982dca, 194 passed): land right after t5475 (rebase over its shared files), applying notes/T-5914.md's pending doc edits; then T-5860. Its Opus review (artifacts/trainworld/claude-reviews/t5914-review-2026-12-09.md) PASS WITH FIXES: findings 1 (handed_at drops unmapped platforms) and 2 (key-matching test) sent back to t5914; finding 3 is the docs, mine at landing from notes/T-5914.md. If its test cap refuses, run `agent_cargo.py --tree t5914 test --force` yourself; then Opus review at Code written (none yet), then land; apply its pending doc edits from its notes/T-5914.md. Then T-5860 (plan committed, PASS) into Up next and launch (Neon).
+- t5475 (Neon, T-5475): Fate done 07:35 (1,165 tests, review fix in), landing started (scratchpad finish5475.txt), doc text applied and committed after it. Then T-5863 can launch; t5914 lands second and rebases. Earlier: resumed with Opus review finding 1 (a delete preview leaves the kept money flag changed; review artifacts/trainworld/claude-reviews/t5475-review-2026-12-09.md); land from its report, apply its pending doc edits (notes/T-5475.md). Clash with t5914 on wasm/rebuild.rs, world/ops.rs and world/reroute.rs (both changed them, 12-09 07:30): land whichever reports first; the second rebases (agent-tree.mjs rebase, then resume its worker to settle the conflicts and rerun its tests). After it lands: T-5863 (Up next, Neon, brief via brief.py) can launch.
 - t5348 (Neon, T-5348): done, full tests pass; held for her answer a-2026-12-09-7 (lines that turn back the wrong way re-route past the nearest crossover; short track lays a new one or, with auto crossovers off, the line breaks). On her yes: land with an NYC figure diff beside it; R27 text in its notes. T-5486 (plan PASS, ~65 min) launches after it lands.
 - t5901 (Opus, T-5901): done, held for her answer a-2026-12-09-3 (Delhi Bus 7 238k -> 687k). Belgrade before/after below: fix lowers fares 7% there. t5910 (Opus, T-5910 loop double count): steps 2-4 done, holds; after T-5901 lands, resume to rebase and do steps 1 and 5.
 - t5878 (Opus, T-5878): stopped at plan step 1, needs her answer a-2026-12-09-4 (pair rows in the Traffic view). Renumber its E17 to E19 (E17/E18 now taken by T-5866).
@@ -34,6 +44,8 @@ Landed 12-08 evening to 12-09 02:00: T-5675, T-5837, T-5835, T-5676, T-5813, T-5
 5. Background jobs of mine at handover: the board watch Monitor (session-bound, ends with this session); claude_audit for t5348's review (writes the file above, nobody else reads it). reserve_cores.ps1 pid 16284 was maps-e4's: check it still runs, else start it (docs/orchestrator.md "At takeover start").
 
 ## Her words (2026-12-09, trainworld standby [4b8ee1])
+- (relayed at handover, verbatim) ~09:00: "hi gm, hows it going?" -> morning summary sent by the old session; open asks -3, -4, -5, -7.
+- (relayed) "wait, why are you waiting on me to start the next orchestrator? did you just wait all night rather than starting it?" / "ok thats a big problem yes you absolutely absolutely need to be able to start the next successor. how can we ensure thats allowed" -> old session started standby "trainworld-standby-2" (local_c26dcc96) on her turn (line in notes/standby.txt) and proposed to her: keep a standby topped up whenever she talks to an orchestrator, terminal fallback (next_orchestrator.py) when none is left. On her yes: write it into docs/orchestrator.md "Your own cycling".
 - ~01:15: "heading to bed now. thanks ❤️" -> overnight: no server deploys, no publish; keep landing and planning.
 - ~01:10, on T-5895 (+10.5% trips calculated, baseline swung 11.5 -> 84.1 s): "yea that sounds like noise ia gree. can land it." -> landing t5895. Follow-up a-2026-12-08-14 (Fable) is answerable now with the verdict.
 
