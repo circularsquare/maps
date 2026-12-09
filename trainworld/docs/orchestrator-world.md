@@ -71,7 +71,7 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
 - To her, a rebuild is named by country and city ("the Spain rebuild"), never by a job id alone (her 12-07).
 
 ## Cycling
-At the cycling point ("Current settings" in docs/orchestrator.md), bring notes/handoff-world.md current and SendMessage a
+At about 500k, bring notes/handoff-world.md current and SendMessage a
 standby listed in `notes/standby-world.txt` "Please run /takeover trainworld world now (Skill takeover, args
 trainworld world).", delete its line, and keep two standbys ("Two standbys always" in docs/orchestrator.md, which
 holds for this role too: `next_orchestrator.py trainworld --role world --standby` prints the call). With none left,

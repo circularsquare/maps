@@ -18,9 +18,7 @@ Shared by both orchestrators (`trainworld` and `trainworld world`), except "Trai
   - **Fable writing code** (her 12-08 ~23:55): `claude_agent.py --model claude-fable-5-2` can build, but Fable advises (designs, reviews) unless she asks for a Fable builder.
   - **Hydrogen vs Sonnet:** try Hydrogen (`gemini-4-hydrogen-medium`) on trivial edits only when needed; default coding work stays on Opus.
 - **Tooling freeze** (her 12-07, until 12-14): a tooling change only if it deletes more than it adds or closes a real data-loss risk. Filed tooling tasks that fail that wait (T-5757, T-5752, T-5760).
-- **Core cap:** changes only on Anita's explicit word (`cores.py cap`).
-- **Cycling point** (her 12-09: "lower the world data handoff cap by 40% and the main orchestrator handoff cap by 20%"): the trainworld orchestrator starts its successor at about 400k tokens, the world-data orchestrator at about 300k (other projects 500k). The stop hook (`.claude/hooks/orchestrator.py`) says when.
-- **Where orchestrator sessions run** (her 12-08): the Claude desktop app, account 1. App sessions have no Code Mode REPL and no advisor: background work runs as background shell commands and Monitor, and Fable runs as a review (`claude_audit.py --model claude-fable-5-2`). Sessions message only sessions on their own account.
+- **Core cap:** changes only on Anita's explicit word (`cores.py cap`).- **Where orchestrator sessions run** (her 12-08): the Claude desktop app, account 1. App sessions have no Code Mode REPL and no advisor: background work runs as background shell commands and Monitor, and Fable runs as a review (`claude_audit.py --model claude-fable-5-2`). Sessions message only sessions on their own account.
 
 ## Your own context
 
