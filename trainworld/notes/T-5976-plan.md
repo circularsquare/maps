@@ -57,7 +57,7 @@ From `agent_tokens.py stats`: Tooling has a median of 12 min and Trip figures a 
 
 ## Files, tests, done
 
-- `--files`: trainworld/pipeline/survey_targets.json, trainworld/pipeline/survey_targets.py, trainworld/pipeline/test_survey_targets.py, trainworld/pipeline/longhaul_fit.py, trainworld/research/intercity/nhts_long.py, trainworld/research/intercity/market_fit.py, trainworld/research/intercity/market_fit.json, trainworld/docs/code-map.md, trainworld/docs/data-register.md. The `DECAY_A` comment in `sim/src/demand/intercity.rs` (pointing at the deleting commit, decision 4) is landed by the world-data builder.
+- `--files`: trainworld/pipeline/survey_targets.json, trainworld/pipeline/survey_targets.py, trainworld/pipeline/test_survey_targets.py, trainworld/pipeline/longhaul_fit.py, trainworld/research/intercity/nhts_long.py, trainworld/research/intercity/market_fit.py, trainworld/research/intercity/market_fit.json, trainworld/docs/code-map.md, trainworld/docs/data-register.md, trainworld/sim/src/demand/intercity.rs (only the `DECAY_A` comment, naming T-5976, decision 4).
 - Tests: `test_survey_targets.py` checks:
   - one refusal each for scope, modes on a non-floor, day, and an off-edge band;
   - that every row's source exists;
