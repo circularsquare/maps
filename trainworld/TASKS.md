@@ -853,6 +853,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
 
 ### Europe's next rebuild (T-1189's Europe replan ran without these, T-2302, 2026-11-05)
+- T-5998 [P2] {L:borders} Trips leaving the country are split by destination country
+  - Context: T-5976 (landed b4fa86db7) prints trips whose destination country is not on record as one 'unknown' line; T-5975 measured these 'elsewhere' trips at 5.2% of Japan's long trips and 16.4% of France's. World data's 12-09 call: split them by destination country, no guessing; the market rows need a rebuild to carry the country.
+  - Goal: Every elsewhere trip carries its destination country, so survey compares split domestic from international exactly; the unknown line is zero or sized and explained.
+  - Other: notes/T-5976.md
 - T-771 [P4] {L:census-totals} {after:Europe rebuild} Spain module from phone trip tables and INE grid
   - Context: Spain would use the ministry's phone trip tables and INE's grid.
   - Goal: Spain's trips fitted to the transport ministry's phone counts; Madrid, Barcelona, Valencia, Seville, Malaga and the 40 zones rebuilt.
