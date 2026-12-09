@@ -133,16 +133,15 @@ class RunNoPark(unittest.TestCase):
         self.assertEqual(self.statuses()["t9a"], "built")
         self.assertEqual(self.row_of("t9a")["run"]["failed"]["stage"], "join")
 
-    def test_presolve_rates_failure_raises_runfault_before_backup(self):
+    def test_presolve_rates_failure_raises_runfault_and_drops_the_stage(self):
         r = self.setup_rows([("t9a", "gated")])
         r.everyday = Path("fake_everyday.exe")
         calls = [(True, 0, "ok"), (False, 1, "rates timed out")]
-        with mock.patch.object(r, "step", side_effect=calls), \
-                mock.patch.object(world_run.unit_record, "drop") as drop, contextlib.redirect_stdout(io.StringIO()):
+        with mock.patch.object(r, "step", side_effect=calls), contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(world_run.RunFault) as ctx:
                 r.solve({"name": "u1", "members": ["t9a"], "fixed": []}, ["t9a"], self.root / "L")
         self.assertIn("pre-solve rates failed", str(ctx.exception))
-        drop.assert_not_called()
+        self.assertFalse(world_run.solve_stage.path(self.root, "u1").exists())
         self.assertEqual(self.statuses()["t9a"], "gated")
 
     def test_a4_a5_groups_snapshot_register_fail_raise_runfault_no_park(self):

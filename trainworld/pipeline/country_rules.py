@@ -370,7 +370,37 @@ SOLVE_REGIONS = {"CHN": {"Beijing Municipality": "jingjinji", "Tianjin Municipal
                                                     "Rio Granda do Norte", "Ceara", "Piaui", "Maranhao")},
                          **{s: "norte" for s in ("Para", "Amazonas", "Acre", "Rondonia", "Roraima", "Amapa", "Tocantins")},
                          **{s: "centro-oeste" for s in ("Goias", "Distrito Federal", "Mato Grosso",
-                                                        "Mato Grosso do Sul")}}}
+                                                        "Mato Grosso do Sul")}},
+                 # Russia by federal district as Geofabrik cuts its extracts (Buryatia and Zabaykalsky with Siberia),
+                 # so no solve covers the whole country (T-5933: one unit of 174 packs)
+                 "RUS": {**{s: "central" for s in (
+                             "Belgorod Oblast", "Bryansk Oblast", "Ivanovo Oblast", "Kaluga Oblast", "Kostroma Oblast",
+                             "Kursk Oblast", "Lipetsk Oblast", "Moscow", "Moscow Oblast", "Oryol Oblast", "Ryazan Oblast",
+                             "Smolensk Oblast", "Tambov Oblast", "Tula Oblast", "Tver Oblast", "Vladimir Oblast",
+                             "Voronezh Oblast", "Yaroslavl Oblast")},
+                         **{s: "northwestern" for s in (
+                             "Arkhangelsk Oblast", "Komi Republic", "Leningrad oblast", "Murmansk Oblast",
+                             "Nenets Autonomous Okrug", "Novgorod Oblast", "Pskov Oblast", "Republic of Karelia",
+                             "Saint Petersburg", "Vologda Oblast")},
+                         **{s: "siberian" for s in (
+                             "Altai Krai", "Altai Republic", "Buryatia", "Irkutsk Oblast", "Kemerovo Oblast", "Khakassia",
+                             "Krasnoyarsk Krai", "Novosibirsk Oblast", "Omsk Oblast", "Tomsk Oblast", "Tuva", "Zabaykalsky Krai")},
+                         **{s: "ural" for s in (
+                             "Chelyabinsk Oblast", "Khanty-Mansiysk Autonomous Okrug – Ugra", "Kurgan Oblast",
+                             "Sverdlovsk Oblast", "Tyumen Oblast", "Yamalo-Nenets Autonomous Okrug")},
+                         **{s: "south" for s in (
+                             "Adygea", "Astrakhan Oblast", "Kalmykia", "Krasnodar Krai", "Rostov Oblast", "Volgograd Oblast")},
+                         **{s: "volga" for s in (
+                             "Bashkortostan", "Chuvashia", "Kirov Oblast", "Mari El", "Nizhny Novgorod Oblast",
+                             "Orenburg Oblast", "Penza Oblast", "Perm Krai", "Republic of Mordovia", "Samara Oblast",
+                             "Saratov Oblast", "Tatarstan", "Udmurtia", "Ulyanovsk Oblast")},
+                         **{s: "north-caucasus" for s in (
+                             "Chechnya", "Dagestan", "Ingushetia", "Kabardino-Balkaria", "Karachay-Cherkessia",
+                             "North Ossetia–Alania", "Stavropol Krai")},
+                         **{s: "far-eastern" for s in (
+                             "Amur Oblast", "Chukotka Autonomous Okrug", "Jewish Autonomous Oblast", "Kamchatka Krai",
+                             "Khabarovsk Krai", "Magadan Oblast", "Primorsky Krai", "Sakha Republic", "Sakhalin Oblast")},
+                         "Kaliningrad": "kaliningrad"}}
 
 # What a city in each country can have (docs/data-register.md "Countries and their procedure");
 # every other country is archetype D. England's module covers England's ITL3 units only.

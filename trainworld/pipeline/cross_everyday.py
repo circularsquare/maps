@@ -21,6 +21,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import packio
+import shared_lock
 import simbin
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,9 +34,11 @@ def run_unit(members, fixed, name, root=ROOT, work=None, dry=False):
     work = Path(work or root / "data/work")
     # a dry run's file is not one market_zones.py reads
     out = work / f"{name}.cross_everyday{'.dry' if dry else ''}.json"
-    simbin.run(ROOT, "cross_everyday", ["--root", str(root), "--packs-dir", str(root / "data/packs"),
-               "--threads", os.environ.get("OMP_NUM_THREADS", "2"), "--packs", ",".join(members),
-               "--fixed", ",".join(fixed), "--out", str(out)])
+    # the binary writes in place, and the file may be a hard link (a solve stage, a freeze)
+    with shared_lock.staged(out) as part:
+        simbin.run(ROOT, "cross_everyday", ["--root", str(root), "--packs-dir", str(root / "data/packs"),
+                   "--threads", os.environ.get("OMP_NUM_THREADS", "2"), "--packs", ",".join(members),
+                   "--fixed", ",".join(fixed), "--out", str(part)])
     if dry:
         return out
     write_kept(out, root)
@@ -96,8 +99,7 @@ def write_kept(path, root=ROOT):
             out = packio.replace_cell_arrays(h, buf, keep, per="zone")
             packio.write(stem, h, bytes(out))
         if stamped:
-            with open(res9 / f"{cid}.merged.json", "w") as f:
-                json.dump(mc.stamp(str(packs), cid), f)
+            shared_lock.write_atomic(res9 / f"{cid}.merged.json", json.dumps(mc.stamp(str(packs), cid)))
         print(f"{cid}: kept shares for {len(k['zone'])} of {k['zones']} zones", flush=True)
 
 

@@ -14,8 +14,11 @@ Logs, check outputs and images go in `../artifacts/trainworld/` (from the maps r
   log path, liveness check and restart command into the task's notes before waiting. Before it, check the
   copy's `data`/`app` junctions and the paths it will write; after it, report `status`'s shipped and parked
   counts with causes (T-613).
-- While a join runs, nothing else writes `data/packs`, any country's included: each
-  unit's re-gate compares every other registered pack against its snapshot and ends with no verdict (a run fault, restoring the unit and parking nothing) on any change.
+- While a join runs, nothing else writes `data/packs`, any country's included (the packs lock). A unit's solve and
+  re-gate run in its stage, so its re-gate's check of every other registered pack against its snapshot sees only the
+  stage's packs: it catches a solve that wrote a pack it should not, not another writer. Another writer is caught
+  only on a file the solve also changed, by the swap's conflict check (nothing goes live, the unit is solved again); a
+  live change to a fixed pack mid-solve goes unseen until the next solve of the unit.
 - Anything that writes `data/packs`, `data/terrain` or `data/terrain-world-v2` (or the old `data/terrain-world`) replaces the file (write `<name>.part`,
   then `os.replace`) and never rewrites it in place (`open(..., "wb")` on the pack itself, `r+b`, `np.save` onto it).
   Freezes (`pipeline/freeze.py`), 8800's snapbuild and terrain-world in every build hold those files as hard links, so
@@ -261,7 +264,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   has its `gate_sha` (or that has none) goes out of the registry and back to `built` first, and is gated again; one the
   registry lost since is registered again with its market pack, as its gate did (a register failure there is
   a run fault, the rows staying gated; so is a solve whose max column error is still over `intercity.SETTLED` at its
-  step cap or out of time, the unit restored before anything merges, T-5913; intercity itself writes no pack,
+  step cap or out of time, the stage dropped before anything merges, T-5913; intercity itself writes no pack,
   commutes or report from an unsettled solve). A unit's successful solve and re-gate stamps `gate_sha` again on every gated
   member): a pack with no country in its header (tor, lon, par, sao) takes the registry's
   `country`. Each solve unit a gated pack joined (a group, or one country's part of a group
@@ -279,8 +282,8 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   the test binary the run built, before the solve too: a rate already outside its range then is a WARN, only a
   rate the solve pushed out FAILs (`TW_EVERYDAY_EXE`; `join` and `join --reseam` build it before taking the packs lock, a failed build leaves
   them SKIP with the reason, never a build per gate). A member missing from the snapshot gets the whole gate. A non-zero exit of
-  `merge_cells` or `intercity` (or pre-solve `pack_gate rates`) is a run fault (restoring every member and leaving every new pack gated). A re-gate FAIL restores
-  every member from the backup taken before. When only new packs FAIL their own checks,
+  `merge_cells` or `intercity` (or the snapshot or pre-solve `pack_gate rates`) is a run fault (the stage dropped, every new pack left gated). A re-gate FAIL drops
+  the stage. When only new packs FAIL their own checks,
   only those park and the group is solved once more without them (if the second solve still fails on some new packs, only those park and the passing ones stay gated with a report problem); when an older member FAILs, a report problem leaves every new pack gated without stopping other units or the queue (T-5930). A unit's fixed list is
   cut to the packs registered when that unit runs, so a unit that parked earlier takes no later
   unit with it, and the market step leaves out commutes naming packs that left (T-997). Then `register.py
@@ -310,10 +313,22 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   only near them until it is rerun).
   Status `shipped`; a shipped row's build hand-offs (`data/work/<id>.cells.*`, `walk_zone.u8*`) are deleted
   then, since nothing reads them after (T-2554).
-- **A unit solved before a fault is kept** (T-5890, `pipeline/unit_record.py`): a join's passed solve records the unit's members, fixed packs and their packs' sha256 in
-  `data/work/world_run/solved_units.json`; a later join skips a unit whose record matches and none of whose members `seam_record` finds stale (it still
-  counts in the market step). Any solve starting (`--reseam`'s too; it never skips) drops the records naming its members, and a join drops its members' records once its rows ship. The solve's code isn't recorded,
-  so a fix landed between a fault and the rerun keeps the units solved before it; deleting the file solves them all.
+- **A joint solve runs in a stage** (T-5933, `pipeline/solve_stage.py`): the snapshot, pre-solve rates, `merge_cells
+  --undo`, `intercity --solve`, the merge and the re-gate all run in `data/built/solve/<unit>/tree/` (TW_RUN_ROOT), a
+  hard link of every file in `data/packs`, `data/work`, `data/work/res9` and the `*.json` of `app/src/game` and
+  `pipeline`. Every writer replaces a file, never writes it in place, so the live files stay as they were until the
+  re-gate passes; then the files the solve replaced, added or removed (by file id against the links' manifest) are
+  swapped in, and the tree goes. A fault, a FAIL or a kill before the swap changes nothing live. If another writer
+  changed one of those live files since, nothing goes live and the stage is dropped: a fresh solve's run faults and
+  the next run solves again, a kept stage's is solved again at once. A swap cut short (its stage left "passed") is
+  finished by the next run while the unit's fixed packs are unchanged; otherwise it is solved again.
+- **A unit solved before a fault is kept** (T-5890, T-5933): the stage's `stage.json` holds the unit's members, fixed
+  packs and their packs' sha256, and how far it got. A stage left solved (a re-gate crash or a kill after the solve) is
+  re-gated by the next solve of the unit while those live packs are unchanged and its seamless factors are
+  `borders.json`'s now, not solved again; a swapped one makes a later join skip the unit while its packs are the ones it
+  left and none of its members `seam_record` finds stale (it still counts in the market step). Any solve starting drops
+  the stages naming its members, and a join or `--reseam` (which never skips) drops its members' stages when it ends. The solve's code isn't recorded,
+  so a fix landed between a fault and the rerun keeps the units solved before it; deleting `data/built/solve/` solves them all.
 - **A join costs its groups** (T-2702): a join solves every solve unit a gated pack joined whole (a country's part of
   a group, its neighbours fixed), so 4 rebuilt rows in Mexico cost all Mexico's solve (55 min of the 460 min of that
   join). Batch small fixes in a big country with its next rebuild.
@@ -323,7 +338,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   packs' solves are stale. `join --reseam` runs `seams.py` and solves again every unit holding a registered pack
   of a moved pair or a pack whose record is stale (T-4692, below), with the market step and freeze after (`--ids a,b` names the packs instead: a solve that failed,
   or the ids a join listed; `--dry` prints the moved pairs and the units, writing nothing). A unit that fails is
-  restored and named in the problems; nothing parks. `borders.json` is written before the solves, so a second
+  not kept and is named in the problems; nothing parks. `borders.json` is written before the solves, so a second
   `--reseam` finds nothing moved: retry with `--ids`. Cost: every unit it touches solves whole, as in "A join
   costs its groups", so batch it with a country's rebuild.
 - **Seamless factors a pack was solved at** (T-4692): `joint_gravity` writes the seamless factors it read into each solved
@@ -480,8 +495,8 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
   a registered pack outside the gate changing since its snapshot (`other_packs_unchanged`, checked once for the
   gate), a gate or re-gate that leaves a row with no result file (the gate itself died; a pack's own error is a FAIL in its
   result), and a browser check that failed the same way on 3 or more rows of a chunk. The rows of the chunk at fault
-  stay `built`, rows gated before it stay `gated` and registered, the run's downloads stay on disk and a joint group is
-  restored; fix the fault and run again. The
+  stay `built`, rows gated before it stay `gated` and registered, the run's downloads stay on disk and a joint group's
+  live packs are as they were (a solve that finished is kept in its stage); fix the fault and run again. The
   runner exits with code 2 and the report's `fault` says what happened.
 - **Done means shipped** (T-5736): `run`, `join`, `join --market-only` and `join --reseam` exit 0 only when they did what
   they were asked, so a queue job (`tools/rebuildq.py`) or a script that runs them is never told done when it isn't.
@@ -490,7 +505,7 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
   with `--countries`, those another live run claims; for `join`, every gated row, claimed or not) ended short of shipped
   (`gated` with `--no-join`, `built` with `--build-only`), or the report has a problem: a step the run was asked to run
   that did not do its part (the market step, routed drives, the corridor file, the commit, the freeze, a solve again
-  restored, a market pack heal, three rows parking on one reason, a `--reseam --ids` id not registered). What does not
+  not kept, a market pack heal, three rows parking on one reason, a `--reseam --ids` id not registered). What does not
   leave the asked work undone is a note (`note:` lines: a sim copy unlike HEAD, a junction made again, country inputs
   not fetched, `seams.py` failing in a join, seamless pairs outside its solves, and a freeze carrying zones being rebuilt,
   parked or planned: "frozen, carried N (oldest D days)"; a row of the run's own left unshipped is caught as a row

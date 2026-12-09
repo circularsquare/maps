@@ -47,6 +47,7 @@ import numpy as np
 
 import packio
 import read_pack
+import shared_lock
 from read_pack import PACKS, ROOT, load_pack
 
 WORK = os.path.join(ROOT, "data", "work", "res9")
@@ -552,8 +553,7 @@ def run(city, stats=False, child=None, floor=None):
                  f"the merged one in {staged}")
     for ext in (".bin", ".json"):
         os.replace(os.path.join(staged, city + ext), os.path.join(PACKS, city + ext))
-    with open(os.path.join(WORK, f"{city}.merged.json"), "w") as f:
-        json.dump(stamp(PACKS, city), f)
+    shared_lock.write_atomic(os.path.join(WORK, f"{city}.merged.json"), json.dumps(stamp(PACKS, city)))
     print(f"{line}; .bin {size9 / 1e6:.2f} -> {size / 1e6:.2f} MB", flush=True)
     return info
 

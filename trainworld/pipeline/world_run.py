@@ -63,7 +63,7 @@ each registered with its market pack against a snapshot taken before the chunk (
 the hash of its .json and .bin, T-5883, or "parked" with the failing checks, unregistered again).
 The next region downloads and reads while this one builds (T-1980, one ahead). After the last
 region, seams.py (the seamless pairs of the registered packs, T-2112), then the joint gravity groups the batch's gated packs joined, one solve a group for the whole
-batch (T-723), the group re-gated after it (a FAIL restores the group and parks its new packs);
+batch (T-723), the group re-gated after it, both in its stage (solve_stage.py; a FAIL leaves the live packs and parks its new ones);
 then market_zones and local trips, the routed drives of the new places (market_drives.py, T-2054), and
 a freeze of the data for publishing (pipeline/freeze.py,
 T-928), status "shipped". Last, the downloads of each extract whose rows of the run all shipped or
@@ -111,7 +111,7 @@ import gate_record  # noqa: E402
 import osm_sweep  # noqa: E402
 import row_caches  # noqa: E402
 import run_report  # noqa: E402
-import unit_record  # noqa: E402
+import solve_stage  # noqa: E402
 from gate_record import pack_sha  # noqa: E402
 from rebuild import Rebuild  # noqa: E402
 from run_redirect import Redirect  # noqa: E402
@@ -542,7 +542,7 @@ class Run(Rebuild):
                  RAYON_NUM_THREADS=str(t), CARGO_BUILD_JOBS=str(t), PYTHONIOENCODING="utf-8", **(env or {}))
         if self.frozen_sim and "TW_SIM_DIR" not in e:
             e["TW_SIM_DIR"] = str(self.frozen_sim / "sim")
-        if self.scratch:
+        if self.scratch and not (env or {}).get("TW_RUN_ROOT"):  # a solve's step runs in its stage
             e["TW_RUN_ROOT"] = str(self.root)
         log = Path(log)
         e["TW_STEP_LOG"] = str(log)
@@ -1608,14 +1608,19 @@ class Run(Rebuild):
         old = seam_record.stale_ids(seam_record.check(self.packs, self.root / "pipeline/borders.json"))
         return sorted(set(self.pair_ids(moved or [])) | (set(old) & set(order)), key=order.index)
 
+    def groups(self, ids, log):
+        """The solve units holding `ids` (@groups); a failure is a run fault."""
+        ok, _, out = self.step("@groups", ids, log, threads=1)
+        if not ok or not isinstance(out, list):
+            raise RunFault(f"joint gravity groups failed for {' '.join(ids)}: {str(out)[-300:]}")
+        return out
+
     def join(self, shipped, L):
         changed = set(shipped)
         solved, joined = set(), set()
         moved = self.seams(L) if shipped else None
         if shipped:
-            ok, _, groups = self.step("@groups", shipped, f"{L}.groups.log", threads=1)
-            if not ok or not isinstance(groups, list):
-                raise RunFault(f"joint gravity groups failed for {' '.join(shipped)}: {str(groups)[-300:]}")
+            groups = self.groups(shipped, f"{L}.groups.log")
             # T-786: a solve unit is one country's packs of a group, its neighbours within the cut fixed
             # (intercity.solve_units); units solve in turn, so a later one sees an earlier one's factors
             for u in groups:
@@ -1625,16 +1630,9 @@ class Run(Rebuild):
                     continue
                 u = self.live_unit(u)
                 joined |= set(g)
-                if unit_record.done(self.root, u):
-                    print(f"  joint group {u['name']}: solved before with these packs (solved_units.json), not again", flush=True)
-                    parked, retry, held = [], [], []
-                else:
-                    parked, retry, held = self.solve(u, new, L)
+                parked, retry, held = self.solve(u, new, L)
                 if retry:  # only some new members failed: the group again without them, once (T-773)
-                    ok, _, again = self.step("@groups", retry, f"{L}.groups-again.log", threads=1)
-                    if not ok or not isinstance(again, list):
-                        raise RunFault(f"joint gravity groups failed for {' '.join(retry)}: {str(again)[-300:]}")
-                    for u2 in again:
+                    for u2 in self.groups(retry, f"{L}.groups-again.log"):
                         joined |= set(u2["members"])
                         p2, _, h2 = self.solve(self.live_unit(u2), [i for i in u2["members"] if i in retry], L, again=True)
                         parked += p2
@@ -1670,7 +1668,7 @@ class Run(Rebuild):
             self.rec(i, result="shipped")
             self.drop_handoffs(i)
             print(f"  {i}: SHIPPED", flush=True)
-        unit_record.drop(self.root, joined)
+        solve_stage.drop(self.root, joined)
         # the coarse zone outlines (T-800), realms (T-975), search aliases (T-836) and the far-town name index (T-4004):
         # a failure only leaves the old file and warns
         for name, args, tag, what in (("zone_outlines", ["--jobs", str(self.jobs)], "outlines", "coarse zone outlines"),
@@ -1685,17 +1683,16 @@ class Run(Rebuild):
 
     def resolve(self, ids, L):
         """T-2112: every solve unit holding `ids` solved again with no new member (shipped packs whose seamless
-        pair moved), then the market step for the units that held. A unit that fails is restored and named in
+        pair moved), then the market step for the units that held. A unit that fails is not kept and is named in
         the report's problems; nothing parks or unregisters."""
-        ok, _, groups = self.step("@groups", ids, f"{L}.groups.log", threads=1)
-        if not ok or not isinstance(groups, list):
-            raise RunFault(f"joint gravity groups failed for {' '.join(ids)}: {str(groups)[-300:]}")
+        groups = self.groups(ids, f"{L}.groups.log")
         changed = set()
         for u in groups:
             before = len(self.report.get("problems", []))
             self.solve(self.live_unit(u), [], L)
             if len(self.report.get("problems", [])) == before:
                 changed |= set(u["members"]) | set(u.get("fixed", []))
+        solve_stage.drop(self.root, [i for u in groups for i in u["members"]])  # a reseam never skips a unit
         order = [c["id"] for c in self.registry()["cities"]]
         self.market_step(sorted((i for i in changed if i in order), key=order.index), L)
 
@@ -1906,95 +1903,108 @@ class Run(Rebuild):
         return {**u, "fixed": fixed}
 
     def solve(self, u, new, L, again=False):
-        """One solve unit's joint solve (`u`: name, members, fixed): members back to res-9, solved
-        with the fixed packs held at their factors, merged again, re-gated (gravity may change in
-        the members only). Returns (parked, rest). A FAIL restores every member; when only new
-        members FAIL, those park and `rest` (the other new ones) go to a second solve without them;
-        when an older member FAILs, or on the second solve, every new member parks. A re-gate that
-        leaves a member without a result is a run fault (T-773)."""
+        """One solve unit's joint solve (`u`: name, members, fixed) in its stage (solve_stage.py), swapped in only when its
+        re-gate passes; a kept stage is taken up, not solved again, and a join's unit swapped since is skipped (a reseam's
+        never). Returns (parked, retry, held) as solve_failed; a member left without a re-gate result is a run fault (T-773)."""
         g, fixed, name = u["members"], u.get("fixed", []), u["name"]
+        if new and solve_stage.done(self.root, u):
+            print(f"  joint group {name}: solved before with these packs ({solve_stage.path(self.root, name)}), not again", flush=True)
+            return [], [], []
         tag = f"{L}.group-{name}" + ("-again" if again else "")
         print(f"  joint group {name}{' again' if again else ''}: {' '.join(g)} (new: {' '.join(new)})"
               f"{'; fixed: ' + ' '.join(fixed) if fixed else ''}", flush=True)
         self.check_sim()
-        stale = [i for i in g if self.stale_stamp(i)]
-        if stale:
-            raise RunFault(f"joint group {name}: {' '.join(stale)} changed after merging, so the solve's --undo would "
-                           f"drop that change; rerun the step on the res-9 pack (merge_cells.py <ids> --through "
-                           f"\"<module> {{id}} <args>\" --force, T-1261), then this run again")
-        # the re-gate compares against the packs just before this solve (an earlier group's solve changed its own)
-        snap = Path(f"{tag}.snapshot.json")
-        ok, _, tail = self.step("pack_gate", ["snapshot", str(snap)], f"{tag}.log", threads=1)
-        if not ok:
-            raise RunFault(f"joint group {name}: snapshot failed ({str(tail)[-300:]}); the group is untouched (see {tag}.log)")
-        env = {"TW_QUIET_S": str(max(int(os.environ.get("TW_QUIET_S", QUIET_S)), 30 * len(g)))}
-        if self.everyday:
-            env["TW_EVERYDAY_EXE"] = str(self.everyday)
-        # the rates before the solve: a member already outside them is not the solve's doing (T-3682)
-        before = Path(f"{tag}.rates-before.json")
-        before.unlink(missing_ok=True)
-        if self.everyday:
-            ok, _, tail = self.step("pack_gate", ["rates", ",".join(g), "--to", str(before)], f"{tag}.log", env=env)
-            if not ok:
-                raise RunFault(f"joint group {name}: pre-solve rates failed ({str(tail)[-300:]}); the group is untouched (see {tag}.log)")
-        bak = Path(f"{tag}-backup")
-        unit_record.drop(self.root, g)  # this solve's packs, passed or restored, are not the recorded ones
-        unit_record.backup(self.root, g, bak)
-        steps = [("merge_cells", g + ["--undo"]),
-                 ("intercity", ["--solve", ",".join(g), "--name", name] + (["--fixed", ",".join(fixed)] if fixed else [])),
-                 ("merge_cells", g)]
-        bad = {}
+        # every step runs in the stage, which has no sim/ or cargo target of its own
+        env = {"TW_RUN_ROOT": str(solve_stage.tree(self.root, name)), "TW_SIM_DIR": str(self.sim_dir() or self.root / "sim"),
+               "TW_CARGO_TARGET_DIR": os.environ.get("TW_CARGO_TARGET_DIR") or str(self.work / "target"),
+               "TW_QUIET_S": str(max(int(os.environ.get("TW_QUIET_S", QUIET_S)), 30 * len(g))), **({"TW_EVERYDAY_EXE": str(self.everyday)} if self.everyday else {})}
+        state = solve_stage.kept(self.root, u)
+        if state:
+            print(f"  joint group {name}: {state} in its stage before ({solve_stage.path(self.root, name)}), not solved again", flush=True)
+        else:
+            self.solve_staged(u, new, tag, env)
+        if state != "passed" and (bad := self.regate(u, new, tag, env)):
+            return self.solve_failed(u, new, tag, bad, again)
+        try:
+            n = solve_stage.swap(self.root, u)
+        except OSError as x:
+            if state and isinstance(x, solve_stage.Conflict):  # a kept stage older than a live change: it is dropped, so solve afresh
+                print(f"  joint group {name}: its kept stage is out of date ({x}); solved again", flush=True)
+                return self.solve(u, new, L, again)
+            raise RunFault(f"joint group {name}: its passed solve did not all go live ({x}); the next run finishes or redoes it")
+        print(f"  joint group {name}: passed, {n} files live", flush=True)
+        for i in set(g) & {r["id"] for r in self.rows() if r["status"] == "gated"}:  # the re-gate is their verdict now: a fault later leaves them gated as solved
+            self.set_row(i, gate_sha=pack_sha(self.packs, i))
+        return [], [], []
+
+    def solve_staged(self, u, new, tag, env):
+        """`u`'s stage made, its snapshot and pre-solve rates taken and the solve run in it, recorded "solved"; a fault drops it."""
+        g, fixed, name = u["members"], u.get("fixed", []), u["name"]
+        try:
+            solve_stage.make(self.root, u)
+        except OSError as x:
+            raise RunFault(f"joint group {name}: its stage was not made ({x}); the live packs are untouched")
         import intercity
-        try:  # a fault restores the unit and parks nothing
-            for mod, args in steps:
-                # nothing else runs during the join: each step takes every core, and a big unit's solve the long limit
-                solo = mod == "intercity"
-                ok, _, tail = self.step(mod, args, f"{tag}.log", big=solo and len(g) > 100)
-                if not ok:
-                    self.check_sim()  # intercity builds from the sim copy
-                    err = step_compile_error(f"{tag}.log", tail)
-                    why = (f"{mod} failed because sim/ did not compile ({err})" if err else
-                           f"{mod} {tail}" if solo and str(tail).startswith("stopped after") else
-                           next((ln for ln in str(tail).splitlines() if intercity.UNSETTLED in ln), None) or
-                           f"{mod} failed: {str(tail)[-300:]}")
-                    raise RunFault(f"joint group {name}: {why}; the group is restored and its new packs ({' '.join(new)}) "
-                                   f"stay registered for the next run (see {tag}.log)")
-            gd = Path(f"{tag}-gate")
-            for i in g:
-                (gd / f"{i}.json").unlink(missing_ok=True)
-            # T-930: only what the solve writes; the rest was gated with each member's own build
-            # the rates read the everyday_kept_* arrays the solve just wrote (T-3682); with no built test they SKIP
-            ok, _, tail = self.step("pack_gate", g + ["--joint", "--since", str(snap), "--out", str(gd), "--rates-before", str(before)],
-                                    f"{tag}.gate.log", env=env)
-            self.check_sim()  # the junctions going during the re-gate leave its rates test reading nothing (T-613)
-            none = [i for i in g if not (gd / f"{i}.json").exists()]
-            if none:
-                raise RunFault(f"joint group {g[0]}: the re-gate {'crashed' if not ok else 'ended'} with no result for "
-                               f"{' '.join(none)} ({str(tail)[-300:]}); the group is restored and its new packs "
-                               f"({' '.join(new)}) stay built and registered for the next run (see {tag}.gate.log)")
-            for i in g:
-                res = json.loads((gd / f"{i}.json").read_text(encoding="utf-8"))
-                if res["verdict"] != "ship":
-                    bad[i] = ", ".join(f"{c['name']} {c.get('value')}" for c in res["checks"] if c["status"] == "FAIL")
-        except RunFault:
-            unit_record.restore(self.root, g, bak)
-            raise
+        # the re-gate's baseline: the packs just before this solve, and the rates (a member already outside them is not its doing, T-3682)
+        rates = [("pre-solve rates", "pack_gate", ["rates", ",".join(g), "--to", str(solve_stage.rates_before(self.root, name))])] if self.everyday else []
+        steps = [("snapshot", "pack_gate", ["snapshot", str(solve_stage.snapshot(self.root, name))]), *rates, ("merge_cells", "merge_cells", g + ["--undo"]),
+                 ("intercity", "intercity", ["--solve", ",".join(g), "--name", name] + (["--fixed", ",".join(fixed)] if fixed else [])),
+                 ("merge_cells", "merge_cells", g)]
+        for what, mod, args in steps:
+            # nothing else runs during the join: each step takes every core, and a big unit's solve the long limit
+            solo = mod == "intercity"
+            ok, _, tail = self.step(mod, args, f"{tag}.log", threads=1 if what == "snapshot" else None, env=env,
+                                    big=solo and len(g) > 100)
+            if not ok:
+                solve_stage.drop(self.root, [], name=name)
+                self.check_sim()  # intercity builds from the sim copy
+                err = step_compile_error(f"{tag}.log", tail)
+                why = (f"{what} failed because sim/ did not compile ({err})" if err else
+                       f"{what} {tail}" if solo and str(tail).startswith("stopped after") else
+                       next((ln for ln in str(tail).splitlines() if intercity.UNSETTLED in ln), None) or
+                       f"{what} failed: {str(tail)[-300:]}")
+                raise RunFault(f"joint group {name}: {why}; the live packs are untouched and its new packs "
+                               f"({' '.join(new)}) stay registered for the next run (see {tag}.log)")
+        solve_stage.mark(self.root, name, "solved")
+
+    def regate(self, u, new, tag, env):
+        """The re-gate of `u`'s solved stage (`env` runs in it): {member: its FAILs} for the members that did not
+        pass. No result for a member is a run fault, which keeps the stage solved for the next run."""
+        g, name, gd = u["members"], u["name"], Path(f"{tag}-gate")
+        for i in g:
+            (gd / f"{i}.json").unlink(missing_ok=True)
+        # T-930: only what the solve writes; the rest was gated with each member's own build
+        # the rates read the everyday_kept_* arrays the solve just wrote (T-3682); with no built test they SKIP
+        ok, _, tail = self.step("pack_gate", g + ["--joint", "--since", str(solve_stage.snapshot(self.root, name)), "--out", str(gd),
+                                                  "--rates-before", str(solve_stage.rates_before(self.root, name))],
+                                f"{tag}.gate.log", env=env)
+        self.check_sim()  # the junctions going during the re-gate leave its rates test reading nothing (T-613)
+        none = [i for i in g if not (gd / f"{i}.json").exists()]
+        if none:
+            raise RunFault(f"joint group {name}: the re-gate {'crashed' if not ok else 'ended'} with no result for "
+                           f"{' '.join(none)} ({str(tail)[-300:]}); the live packs are untouched, the solve is kept for "
+                           f"the next run and its new packs ({' '.join(new)}) stay registered (see {tag}.gate.log)")
+        res = {i: json.loads((gd / f"{i}.json").read_text(encoding="utf-8")) for i in g}
+        bad = {i: ", ".join(f"{c['name']} {c.get('value')}" for c in r["checks"] if c["status"] == "FAIL")
+               for i, r in res.items() if r["verdict"] != "ship"}
         if not bad:
-            gated = {r["id"] for r in self.rows() if r["status"] == "gated"}
-            for i in set(g) & gated:  # the re-gate is their verdict now: a fault later leaves them gated as solved
-                self.set_row(i, gate_sha=pack_sha(self.packs, i))
-            if new:  # a join's rerun after a fault skips this unit (T-5890); a reseam never skips
-                unit_record.record(self.root, u)
-            return [], [], []
-        unit_record.restore(self.root, g, bak)
+            solve_stage.mark(self.root, name, "passed")
+        return bad
+
+    def solve_failed(self, u, new, tag, bad, again):
+        """A re-gate FAIL of `u`: its stage dropped, the live packs as they were. (parked, retry, held): when only new
+        members FAIL, those park and `retry` (the other new ones) go to a second solve without them; when an older
+        member FAILs, every new member is held gated; on the second solve the FAILed new members park, the rest held."""
+        g, name = u["members"], u["name"]
+        solve_stage.drop(self.root, [], name=name)
         fail = "after the joint solve " + "; ".join(f"{i}: {v}" for i, v in bad.items())
         if not new:  # a solve of shipped packs again (resolve): nothing to park, so say it
             self.problem(
-                f"joint group {name} ({' '.join(g)}) solved again and restored: {fail[:300]} "
+                f"joint group {name} ({' '.join(g)}) solved again and not kept: {fail[:300]} "
                 f"(again: world_run.py join --reseam --ids {','.join(g)})")
             return [], [], []
         if not (set(bad) <= set(new)):  # an older member failed: never park new rows or halt the queue for it (T-5930)
-            self.problem(f"joint group {name} ({' '.join(g)}): older member(s) failed re-gate ({fail[:300]}); restored, "
+            self.problem(f"joint group {name} ({' '.join(g)}): older member(s) failed re-gate ({fail[:300]}); not kept, "
                          f"{' '.join(new)} left gated (see {tag}.gate.log)")
             return [], [], list(new)
         parked = [i for i in new if i in bad]
@@ -2005,19 +2015,9 @@ class Run(Rebuild):
         if again:
             if rest:  # second solve failed on some new members: never park or ship the passing ones (T-5930)
                 self.problem(f"joint group {name} ({' '.join(g)}): second solve failed on {' '.join(parked)} (parked); "
-                             f"restored, {' '.join(rest)} left gated (see {tag}.gate.log)")
+                             f"not kept, {' '.join(rest)} left gated (see {tag}.gate.log)")
             return parked, [], rest
         return parked, rest, []
-
-    def stale_stamp(self, cid):
-        """merge_cells.stale without numpy: a merged pack whose bytes are not the ones merge_cells
-        stamped (T-1261)."""
-        if "merged" not in json.loads((self.packs / f"{cid}.json").read_text(encoding="utf-8")):
-            return False
-        p = self.work / f"res9/{cid}.merged.json"
-        if not p.exists():
-            return True
-        return json.loads(p.read_text()) != pack_sha(self.packs, cid)
 
     # ---------------------------------------------------------------- clean up and report
 
