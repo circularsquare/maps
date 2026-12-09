@@ -204,31 +204,16 @@ impl TrackApi {
     }
 
     /// T-4877 / T-5417: `clear_station_ops`' line ops, on the net with the move made (`m` now an anchor on `w`, the line
-    /// records as they were): a line over `w` has its path in parts at the new cut (`cut_path`), with its kept return;
+    /// records as they were): a line over `w` has its path in parts at the new cut (`TrackRemap::Cut`), with its kept return;
     /// the single affected-line pass reroutes or reports any line whose cycle no longer passes. The one-way stops at `m`
     /// turn with its platforms where the node's heading and the piece's run opposite ways.
     fn clear_lines(&mut self, m: u32, w: u32, flipped: bool) -> Result<Vec<Op>, Issue> {
         let net = &self.w.net;
         let Some((_, k)) = net.cut_at(m) else { return Err(Issue::PlatformJoint { node: m }) };
-        let over = |path: &[PathEntry]| path.iter().any(|&p| path_edge(p) == w);
         let mut out: Vec<Op> = vec![];
-        for l in 0..net.line_count() as u32 {
-            if !net.line_ok(l) || net.line_bus.get(l as usize).is_some_and(|b| b.is_some()) || net.line_ferry.get(l as usize).is_some_and(|f| f.is_some()) {
-                continue;
-            }
-            let Some(mut d) = net.line_data(l) else { continue };
-            let stops = d.stops.contains(&m);
-            if !stops && !over(&d.path) && !d.back.as_ref().is_some_and(|b| over(&b.path)) {
-                continue;
-            }
-            if flipped {
-                d.ones_flipped(|n| n == m);
-            }
-            d.path = net.cut_path(&d.path, w, k);
-            if let Some(b) = &mut d.back {
-                b.path = net.cut_path(&b.path, w, k);
-            }
-            out.push(Op::Line { id: l, data: Some(d) });
+        crate::track::world::carry_lines(net, &mut out, &[], &[crate::track::world::TrackRemap::Cut { edge: w, k }]);
+        if flipped {
+            crate::track::world::ones_flipped(net, &mut out, |n| n == m);
         }
         Ok(out)
     }

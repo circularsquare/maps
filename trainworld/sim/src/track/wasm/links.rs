@@ -1285,33 +1285,10 @@ impl TrackApi {
         let net = &self.w.net;
         let mut cuts: Vec<(u32, u32)> = st.iter().filter_map(|&n| net.cut_at(n)).filter(|c| gone.binary_search(&c.0).is_err()).collect();
         cuts.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
-        for l in (0..net.line_count() as u32).filter(|&l| !cuts.is_empty() && net.line_ok(l)) {
-            let i = ops.iter().rposition(|o| matches!(o, Op::Line { id, data: Some(_) } if *id == l));
-            let Some(mut d) = (match i.map(|i| &ops[i]) {
-                Some(Op::Line { data, .. }) => data.clone(),
-                _ => net.line_data(l),
-            }) else { continue };
-            let path = cuts.iter().fold(d.path.clone(), |p, &(e, k)| net.uncut_path(&p, e, k));
-            let fwd_changed = path != d.path;
-            let mut back_changed = false;
-            if let Some(b) = &mut d.back {
-                let bpath = cuts.iter().fold(b.path.clone(), |p, &(e, k)| net.uncut_path(&p, e, k));
-                if bpath != b.path {
-                    b.path = bpath;
-                    back_changed = true;
-                }
-            }
-            if fwd_changed {
-                d.path = path;
-            }
-            if fwd_changed || back_changed {
-                let op = Op::Line { id: l, data: Some(d) };
-                match i {
-                    Some(idx) => ops[idx] = op,
-                    None => ops.push(op),
-                }
-            }
-        }
+        let remaps: Vec<_> = cuts.into_iter().map(|(edge, k)| crate::track::world::TrackRemap::Uncut { edge, k }).collect();
+        let mut uncut = vec![];
+        crate::track::world::carry_lines(net, &mut uncut, &ops, &remaps);
+        ops.extend(uncut);
         ops.extend(st.iter().map(|&node| Op::Station { node, data: None }));
         ops.extend(tail);
 

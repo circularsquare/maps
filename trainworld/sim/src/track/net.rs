@@ -352,25 +352,13 @@ impl PlatformAt {
 
 impl PlatformsAt {
     /// T-4771 (T-4758's `slots_moved`): each platform's place renamed by `to`, the platform staying on its track (a track
-    /// added beside shifting slots, pieces joined giving their tracks other keys). The edit renames the line picks naming
-    /// them by the same map (`LineData::plats_moved`), so a pick and its platform never part.
+    /// added or removed beside shifting slots). The edit renames the line picks naming them by the same map
+    /// (`LineData::plats_moved`), so a pick and its platform never part.
     pub fn slots_moved(&mut self, to: impl Fn(u8) -> u8) {
         for a in self.all_mut() {
             match a {
                 PlatformAt::Slot(s) => *s = to(*s),
                 PlatformAt::On { key, .. } => *key = to(*key),
-            }
-        }
-    }
-    /// Each platform on a piece `len` m long carried onto `piece`, which joins it `off` m along and runs against it
-    /// where `flip`: the same place, on the same sides of its track (its keys renamed by `slots_moved`).
-    pub fn carried_onto(&mut self, piece: u32, off: f64, len: f64, flip: bool) {
-        for a in self.all_mut() {
-            if let PlatformAt::On { piece: p, mid, face, .. } = a {
-                (*p, *mid) = (piece, off + if flip { len - *mid } else { *mid });
-                if flip {
-                    *face = spread::swap_face(*face);
-                }
             }
         }
     }
@@ -410,7 +398,7 @@ pub enum PlatformAt {
 
 /// T-3976, T-5656: a platform edge on the left of its track (`PlatformAt::On`'s `face`), looking along its own piece's
 /// drawn direction (a to b), so no reshape of the piece moves it to the other side; only a join that runs the piece the
-/// other way swaps it (`PlatformsAt::carried_onto`). Two faces on one track are both bits.
+/// other way swaps it (`TrackRemap::platform`). Two faces on one track are both bits.
 pub const FACE_LEFT: u16 = 1;
 /// T-3976: a platform edge on the right of its track, as `FACE_LEFT`.
 pub const FACE_RIGHT: u16 = 2;
@@ -682,8 +670,9 @@ impl LineData {
         any
     }
 
-    /// T-4819: its one-way stops at the stations `flipped` names, anchors whose piece now runs against the one they were
-    /// on, served from the same side of the track: a side at an anchor is a way along its piece. True where any changed.
+    /// T-4819: its one-way stops at the stations `flipped` names, anchors whose piece runs opposite the station's
+    /// previous axis (`clear_lines`), served from the same side of the track: a side at an anchor is a way along its
+    /// piece. Joins flip stop sides in `TrackRemap::stop`. True where any changed.
     pub fn ones_flipped(&mut self, flipped: impl Fn(u32) -> bool) -> bool {
         let mut any = false;
         for run in &mut self.runs {

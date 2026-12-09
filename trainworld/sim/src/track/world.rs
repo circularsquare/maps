@@ -4,7 +4,9 @@
 
 use crate::track::net::PathEntry;
 use super::capacity::ResKind;
-use super::net::{path_dir, path_edge, path_part, with_part, with_piece, EdgeData, Extra, Issue, LineData, Network, NodeData, PlatformAt, RoutedBack, StationData, Weekend};
+use super::net::{path_edge, EdgeData, Extra, Issue, LineData, Network, NodeData, PlatformAt, StationData, Weekend};
+#[cfg(test)]
+use super::net::RoutedBack;
 use super::lv::Lv;
 use super::moves::Move;
 use super::params::*;
@@ -21,11 +23,16 @@ mod impact;
 pub(crate) mod join;
 mod load;
 mod ops;
+mod remap;
 mod reroute;
 mod settle;
 
 pub use impact::{to_triples as impact_triples, Impact, LineImpact};
-pub(crate) use ops::{edge_set_in, last_line, last_line_mut, merge_dirty, ones_flipped, ones_flipped_after, plats_renamed, plats_renamed_after};
+pub(crate) use ops::{edge_set_in, merge_dirty, ones_flipped, plats_renamed};
+#[cfg(test)]
+pub(crate) use ops::last_line_mut;
+pub use remap::JoinPart;
+pub(crate) use remap::{carry_lines, TrackRemap};
 use ops::{merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rates_moved, sets_rates, SPLIT_NONE};
 use reroute::{merge_derived, same_issue};
 pub use settle::{auto_trains, clamp_auto, fleet_for, SETTLE_UPDATES};
@@ -94,8 +101,7 @@ pub enum Op {
     /// batch compose sequentially instead of overwriting each other); inverse restores each changed station via `Op::Spread`.
     JoinSpread {
         target: u32,
-        /// `(old_piece, flip, old_len, offset_on_target, key_map: Vec<(old_key, new_key)>)`
-        parts: Vec<(u32, bool, f64, f64, Vec<(u8, u8)>)>,
+        parts: Vec<JoinPart>,
     },
     /// T-5724: the track ends the edit lays, marked by the code that lays them, as the network holds them once the
     /// batch is applied: a forward edit stores them meeting the rails across their nodes (`TrackWorld::end_ops`).

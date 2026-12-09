@@ -2,7 +2,6 @@
 
 use super::*;
 use crate::track::geom::Pi;
-use crate::track::net::Tracks;
 
 /// An edge's vertices: its a node, its PIs, its b node; `moved` puts one node somewhere else.
 pub(crate) fn vertices_of(net: &Network, d: &EdgeData, moved: &[(u32, f64, f64)]) -> Vec<Pi> {
@@ -194,110 +193,25 @@ impl TrackWorld {
             }
         }
         let joined = EdgeData { a, b, tracks, pis: pis[1..pis.len() - 1].to_vec(), built: d.built, off: d.off, thru: vec![], kind: d.kind, sep: d.sep, limit: d.limit, ramp: d.ramp, day: sides.iter().flatten().fold(d.day, |day, m| crate::track::net::earliest_day(day, m.2.day)), bundle: d.bundle };
-        // each part's direction that runs the joined edge's way, and its tracks
-        let mut forward: Vec<(u32, u32, &Tracks)> = vec![(e, 0, &d.tracks)];
-        forward.extend(sides[0].iter().map(|(o, which, od)| (*o, if *which == 1 { 0 } else { 1 }, &od.tracks)));
-        forward.extend(sides[1].iter().map(|(o, which, od)| (*o, if *which == 0 { 0 } else { 1 }, &od.tracks)));
-        // T-4037: the pieces in the joined edge's order, each whether it runs against it, its tracks, where it starts
-        // along the joined edge and the joined edge's part its first part becomes (the cuts before it)
-        let mut order: Vec<(u32, bool, &Tracks, f64, u32)> = vec![];
         let (mut off, mut base) = (0.0, 0);
-        let pieces = sides[0].iter().rev().map(|(o, which, od)| (*o, *which == 0, &od.tracks)).chain([(e, false, &d.tracks)]).chain(sides[1].iter().map(|(o, which, od)| (*o, *which == 1, &od.tracks)));
-        for (q, flip, recs) in pieces {
-            order.push((q, flip, recs, off, base));
-            off += net.edge_len[q as usize];
-            base += net.stops_cut_on(q).count() as u32;
-        }
-        // slot i carries on as slot i along the joined edge (T-4033: the track keeps its place)
-        let joined_key = |recs: &Tracks, key: u8, flip: bool| d.tracks.joined_key(recs, key, flip);
-        let mut ops = vec![Op::Edge { id: e, data: Some(joined) }];
-        // anchors on the pieces go along with them, at the same place, their tracks renamed
-        let mut renamed: Vec<(u32, bool, &Tracks)> = vec![];
-        for &(q, flip, recs, off, _) in &order {
-            let len = net.edge_len[q as usize];
-            for m in net.stops_cut_on(q) {
-                let Some(was) = net.station_data(m) else { continue };
-                let mut sd = was.clone();
-                sd.at.slots_moved(|k| joined_key(recs, k, flip));
-                sd.at.carried_onto(e, off, len, flip);
-                renamed.push((m, flip, recs));
-                if sd != was {
-                    ops.push(Op::Station { node: m, data: Some(sd) });
-                }
-            }
-        }
-        // T-5170: carry stored spread pushes across the joined pieces onto `e` at apply time (so multiple joins in one
-        // batch compose sequentially without overwriting each other).
-        let parts: Vec<(u32, bool, f64, f64, Vec<(u8, u8)>)> = order
-            .iter()
-            .map(|&(p, flip, recs, off, _)| {
-                let map = recs.recs().iter().map(|r| (r.key, joined_key(recs, r.key, flip))).collect();
-                (p, flip, net.edge_len[p as usize], off, map)
+        let pieces = sides[0].iter().rev().map(|(o, which, _)| (*o, *which == 0)).chain([(e, false)]).chain(sides[1].iter().map(|(o, which, _)| (*o, *which == 1)));
+        let parts: Vec<JoinPart> = pieces
+            .map(|(q, flip)| {
+                let p = JoinPart::new(net, &d.tracks, q, flip, off, base);
+                off += p.len;
+                base += p.stations.len() as u32;
+                p
             })
             .collect();
+        let remap = TrackRemap::Join { onto: e, parts: parts.clone() };
+        let mut ops = vec![Op::Edge { id: e, data: Some(joined) }];
+        ops.extend(remap.carried_stations(net));
         ops.push(Op::JoinSpread { target: e, parts });
         for &(o, which, _) in sides.iter().flatten() {
             ops.push(Op::Edge { id: o, data: None });
             ops.push(Op::Node { id: net.end_node(o, which), data: None });
         }
-        let on_forward = |piece: u32| forward.iter().any(|f| f.0 == piece);
-        let over = |path: &[PathEntry], vias: &[crate::track::vias::Via]| path.iter().any(|&p| on_forward(path_edge(p))) || vias.iter().any(|v| on_forward(v.piece));
-        let joined_path = |from: &[PathEntry]| {
-            let mut path: Vec<PathEntry> = vec![];
-            for &p in from {
-                let pe = path_edge(p);
-                match forward.iter().find(|f| f.0 == pe) {
-                    Some(&(_, fwd, recs)) => {
-                        let key = joined_key(recs, crate::track::net::path_key(p), fwd == 1);
-                        // T-4037: its part counted along the joined edge
-                        let &(_, flip, _, _, base) = order.iter().find(|x| x.0 == pe).unwrap();
-                        let (j, c) = (path_part(p), net.stops_cut_on(pe).count() as u32);
-                        let part = base + if flip { c.saturating_sub(j) } else { j };
-                        let step = crate::track::net::entry_part(e, key, part, if path_dir(p) == fwd { 0 } else { 1 });
-                        if path.last() != Some(&step) {
-                            path.push(step);
-                        }
-                    }
-                    None => path.push(p),
-                }
-            }
-            path
-        };
-        for l in 0..net.line_count() as u32 {
-            if !net.line_ok(l) {
-                continue;
-            }
-            let back_over = |b: &Option<RoutedBack>| b.as_ref().is_some_and(|b| over(&b.path, &[]));
-            let mut ld = match last_line(prior, l) {
-                Some(Some(ld)) => {
-                    if !over(&ld.path, &ld.vias) && !back_over(&ld.back) {
-                        continue;
-                    }
-                    ld.clone()
-                }
-                None if over(net.line_path(l), net.line_vias(l)) || back_over(&net.line_back[l as usize]) => net.line_data(l)?,
-                _ => continue,
-            };
-            // T-4929: its waypoints on those pieces go along with them, at the same place on their track
-            for v in ld.vias.iter_mut() {
-                if let Some(&(_, flip, recs, off, _)) = order.iter().find(|x| x.0 == v.piece) {
-                    let len = net.edge_len[v.piece as usize];
-                    (v.key, v.s, v.piece) = (joined_key(recs, v.key, flip), (off + if flip { len - v.s as f64 } else { v.s as f64 }) as f32, e);
-                }
-            }
-            ld.path = joined_path(&ld.path);
-            if let Some(b) = &mut ld.back {
-                b.path = joined_path(&b.path);
-            }
-            ops.push(Op::Line { id: l, data: Some(ld) });
-        }
-        // T-4771: a line's platform pick at one of those anchors names its track as the platforms now do, its side along
-        // the joined edge
-        plats_renamed_after(net, &mut ops, prior, |m, side, k| match renamed.iter().find(|x| x.0 == m) {
-            Some(&(_, flip, recs)) => (side ^ flip as u8, joined_key(recs, k, flip)),
-            None => (side, k),
-        });
-        ones_flipped_after(net, &mut ops, prior, |m| renamed.iter().any(|x| x.0 == m && x.1));
+        carry_lines(net, &mut ops, prior, std::slice::from_ref(&remap));
         debug_assert!(!ops.iter().any(|o| matches!(o, Op::Edge { id, .. } if taken(*id))), "a join writes or deletes a piece the batch already set");
         Some((ops, before))
     }

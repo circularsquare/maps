@@ -51,32 +51,23 @@ pub(crate) fn edge_set_in(ops: &[Op], e: u32) -> bool {
 /// T-4771: `ops`, an edit renaming platforms (`PlatformsAt::slots_moved`), with every line's platform picks renamed by the
 /// same map `to` (`LineData::plats_moved`, `lines_renamed`).
 pub(crate) fn plats_renamed(net: &Network, ops: &mut Vec<Op>, to: impl Fn(u32, u8, u8) -> (u8, u8)) {
-    plats_renamed_after(net, ops, &[], to);
-}
-
-/// `plats_renamed` for `ops` applied after `prior` (`lines_renamed`).
-pub(crate) fn plats_renamed_after(net: &Network, ops: &mut Vec<Op>, prior: &[Op], to: impl Fn(u32, u8, u8) -> (u8, u8)) {
     lines_renamed(
         net,
         ops,
-        prior,
+        &[],
         |l| !net.line_plats(l).is_empty() || net.line_runs(l).iter().any(|r| r.iter().any(|s| s.side < 2 && s.place.is_some())),
         |d| d.plats_moved(&to),
     );
 }
 
-/// T-4819: `ops`, an edit joining pieces, with every line's one-way stops at the anchors `flipped` names (on a piece
-/// that ran against the joined one) turned with their piece (`LineData::ones_flipped`), as `plats_renamed` does picks.
+/// T-4819: `ops`, an edit moving a node station onto a piece (`clear_lines`), with every line's one-way stops at the
+/// anchors `flipped` names (where the piece runs opposite the node's axis) turned with their piece
+/// (`LineData::ones_flipped`), as `plats_renamed` does picks. Joins flip stop sides in `TrackRemap::stop`.
 pub(crate) fn ones_flipped(net: &Network, ops: &mut Vec<Op>, flipped: impl Fn(u32) -> bool) {
-    ones_flipped_after(net, ops, &[], flipped);
-}
-
-/// `ones_flipped` for `ops` applied after `prior` (`lines_renamed`).
-pub(crate) fn ones_flipped_after(net: &Network, ops: &mut Vec<Op>, prior: &[Op], flipped: impl Fn(u32) -> bool) {
     lines_renamed(
         net,
         ops,
-        prior,
+        &[],
         |l| net.line_ones(l).iter().any(|x| x.1 < 2 && flipped(x.0)) || net.line_runs(l).iter().any(|r| r.iter().any(|s| s.side < 2 && flipped(s.node))),
         |d| d.ones_flipped(&flipped),
     );
@@ -169,7 +160,7 @@ pub(super) fn turned_ops(net: &Network, turned: &[Turned]) -> Vec<Op> {
 /// `ops` with `rename` applied to each line `has` names: in the batch's own op for the line where it has one, so its
 /// other changes stay, else in an op of its own after the rest where `rename` changed it. `ops` apply after `prior` (ops
 /// of the same edit), so a line `prior` sets is renamed from what `prior` leaves it, never from the network as it was.
-fn lines_renamed(net: &Network, ops: &mut Vec<Op>, prior: &[Op], has: impl Fn(u32) -> bool, rename: impl Fn(&mut LineData) -> bool) {
+pub(super) fn lines_renamed(net: &Network, ops: &mut Vec<Op>, prior: &[Op], has: impl Fn(u32) -> bool, rename: impl Fn(&mut LineData) -> bool) {
     for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l)) {
         let earlier = last_line(prior, l);
         if earlier.is_none() && !has(l) {
@@ -709,7 +700,7 @@ impl TrackWorld {
                 let reversed = !gone && {
                     let new = data.as_ref().map_or(&[][..], |d| &d.stops[..]);
                     let old = if self.net.line_ok(id) { self.net.line_stops(id) } else { &[] };
-                    old.len() >= 2 && old.iter().eq(new.iter().rev())
+                    old.len() >= 2 && old != new && old.iter().eq(new.iter().rev())
                 };
                 let new_moves: Option<Vec<Move>> = if was_moves.is_empty() {
                     None
@@ -796,24 +787,24 @@ impl TrackWorld {
             Op::JoinSpread { target, parts } => {
                 let mut changes: Vec<(u32, Vec<super::net::Push>, Vec<super::net::Push>)> = vec![];
                 for st in n.stations.iter().flatten() {
-                    if !st.spread.iter().any(|p| parts.iter().any(|x| x.0 == p.piece)) {
+                    if !st.spread.iter().any(|p| parts.iter().any(|x| x.piece == p.piece)) {
                         continue;
                     }
                     let Some(&leader) = st.nodes.first() else { continue };
                     let mut next: Vec<super::net::Push> = Vec::with_capacity(st.spread.len());
                     for &p in &st.spread {
-                        let Some((_, flip, len_q, off, key_map)) = parts.iter().find(|x| x.0 == p.piece) else {
+                        let Some(part) = parts.iter().find(|x| x.piece == p.piece) else {
                             next.push(p);
                             continue;
                         };
-                        let key = key_map.iter().find(|&&(ok, _)| ok == p.key).map_or(p.key, |&(_, nk)| nk);
-                        let np = if !*flip {
-                            super::net::Push { piece: target, key, s: [*off + p.s[0], *off + p.s[1]], d: p.d, l: p.l, v: p.v }
+                        let key = part.key(p.key);
+                        let np = if !part.flip {
+                            super::net::Push { piece: target, key, s: [part.off + p.s[0], part.off + p.s[1]], d: p.d, l: p.l, v: p.v }
                         } else {
                             super::net::Push {
                                 piece: target,
                                 key,
-                                s: [*off + (*len_q - p.s[1]), *off + (*len_q - p.s[0])],
+                                s: [part.off + (part.len - p.s[1]), part.off + (part.len - p.s[0])],
                                 d: -p.d,
                                 l: [p.l[1], p.l[0]],
                                 v: [p.v[1], p.v[0]],
@@ -913,57 +904,10 @@ impl TrackWorld {
                 // those past where it fell (a split snaps its place) go to the second half, and a path's parts
                 // follow: the c-th part, cut by the split, is the first half's last and the second's first
                 let c = anchors.iter().filter(|a| a.1 < len1).count() as u32;
-                let mut ops = vec![];
-                for &(m, mid) in anchors.iter().filter(|a| a.1 >= len1) {
-                    let Some(mut d) = n.station_data(m) else { continue };
-                    for a in d.at.all_mut() {
-                        if let PlatformAt::On { piece, mid: x, .. } = a {
-                            (*piece, *x) = (new_edge, mid - len1);
-                        }
-                    }
-                    ops.push(Op::Station { node: m, data: Some(d) });
-                }
-                // T-5170: the stored spread pushes, sliced above, after the stations
+                let remap = TrackRemap::Split { edge, new_edge, len1, c };
+                let mut ops = remap.station_ops(n, anchors.iter().map(|a| a.0));
                 ops.extend(spread_ops);
-                // T-5197: split forward and return (`line_back`) paths together, including lines using `edge` only on
-                // their return run.
-                let split_path = |entries: &[PathEntry]| -> Vec<PathEntry> {
-                    let mut path = Vec::with_capacity(entries.len() + 1);
-                    for &p in entries {
-                        let j = path_part(p);
-                        if path_edge(p) != edge || j < c {
-                            path.push(p);
-                        } else if j > c {
-                            path.push(with_part(with_piece(p, new_edge), j - c));
-                        } else {
-                            // both halves keep the piece's records, so the track keeps its key
-                            let second = with_part(with_piece(p, new_edge), 0);
-                            path.extend(if path_dir(p) == 0 { [p, second] } else { [second, p] });
-                        }
-                    }
-                    path
-                };
-                for l in (0..n.line_count() as u32).filter(|&l| n.line_ok(l)) {
-                    let fwd_uses = n.line_path(l).iter().any(|&p| path_edge(p) == edge);
-                    let back_uses = n.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.path.iter().any(|&p| path_edge(p) == edge));
-                    if !fwd_uses && !back_uses {
-                        continue;
-                    }
-                    let mut d = n.line_data(l).unwrap();
-                    if fwd_uses {
-                        d.path = split_path(&d.path);
-                    }
-                    // T-4929 / T-5417: waypoints past where it fell go to the second half (run 0 or run 1)
-                    for v in d.vias.iter_mut().filter(|v| v.piece == edge && v.s as f64 >= len1) {
-                        (v.piece, v.s) = (new_edge, v.s - len1 as f32);
-                    }
-                    if back_uses {
-                        if let Some(b) = &mut d.back {
-                            b.path = split_path(&b.path);
-                        }
-                    }
-                    ops.push(Op::Line { id: l, data: Some(d) });
-                }
+                carry_lines(n, &mut ops, &[], std::slice::from_ref(&remap));
                 match self.apply_raw(Op::Batch(ops)) {
                     Ok(inv2) => Op::Batch(vec![inv2, inv]),
                     Err(e) => {

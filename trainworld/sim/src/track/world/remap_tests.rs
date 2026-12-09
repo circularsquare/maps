@@ -1,0 +1,154 @@
+use super::*;
+use crate::track::net::{entry_part, PlatformAt, FACE_LEFT, FACE_RIGHT};
+use crate::track::runs::{Pin, RunStop};
+use crate::track::tracks::MAX_TRACKS;
+use crate::track::vias::Via;
+
+fn join_part(piece: u32, flip: bool, len: f64, off: f64, base: u32, swap_01: bool, stations: Vec<u32>) -> JoinPart {
+    let mut keys = std::array::from_fn(|i| i as u8);
+    if swap_01 {
+        keys[0] = 1;
+        keys[1] = 0;
+    }
+    JoinPart { piece, flip, len, off, base, keys, stations }
+}
+
+#[test]
+fn split_and_cut_share_the_part_rule() {
+    let other = entry_part(99, 0, 0, 0);
+    let fwd = [other, entry_part(5, 1, 0, 0), entry_part(5, 1, 1, 0), entry_part(5, 1, 2, 0)];
+    let rev = [entry_part(5, 0, 2, 1), entry_part(5, 0, 1, 1), entry_part(5, 0, 0, 1), other];
+
+    let split = TrackRemap::Split { edge: 5, new_edge: 12, len1: 100.0, c: 1 };
+    assert_eq!(
+        split.path(&fwd),
+        vec![other, entry_part(5, 1, 0, 0), entry_part(5, 1, 1, 0), entry_part(12, 1, 0, 0), entry_part(12, 1, 1, 0)]
+    );
+    assert_eq!(
+        split.path(&rev),
+        vec![entry_part(12, 0, 1, 1), entry_part(12, 0, 0, 1), entry_part(5, 0, 1, 1), entry_part(5, 0, 0, 1), other]
+    );
+
+    let cut = TrackRemap::Cut { edge: 5, k: 1 };
+    assert_eq!(
+        cut.path(&fwd),
+        vec![other, entry_part(5, 1, 0, 0), entry_part(5, 1, 1, 0), entry_part(5, 1, 2, 0), entry_part(5, 1, 3, 0)]
+    );
+    assert_eq!(
+        cut.path(&rev),
+        vec![entry_part(5, 0, 3, 1), entry_part(5, 0, 2, 1), entry_part(5, 0, 1, 1), entry_part(5, 0, 0, 1), other]
+    );
+}
+
+#[test]
+fn cut_then_uncut_gives_the_path_back() {
+    let fwd = vec![entry_part(3, 0, 0, 0), entry_part(3, 0, 1, 0)];
+    let rev = vec![entry_part(3, 1, 1, 1), entry_part(3, 1, 0, 1)];
+
+    let c1 = TrackRemap::Cut { edge: 3, k: 1 };
+    let c0 = TrackRemap::Cut { edge: 3, k: 0 };
+    let u1 = TrackRemap::Uncut { edge: 3, k: 2 };
+    let u0 = TrackRemap::Uncut { edge: 3, k: 0 };
+
+    for orig in [&fwd, &rev] {
+        let cut_once = c1.path(orig);
+        assert_eq!(TrackRemap::Uncut { edge: 3, k: 1 }.path(&cut_once), *orig);
+
+        // Two cuts (k=1 then k=0 leaves cuts at 0 and 2); descending uncuts (2 then 0) restore the original.
+        let cut_twice = c0.path(&cut_once);
+        let restored = [u1.path(&cut_twice)].into_iter().fold(cut_twice, |_, p| u0.path(&p));
+        assert_eq!(restored, *orig);
+    }
+}
+
+#[test]
+fn join_flipped_maps_part_key_dir_and_merges_the_joint() {
+    // Part 10 (flipped, cuts=2, base=0, keys 0<->1) followed by part 20 (not flipped, cuts=1, base=2, identity keys).
+    let join = TrackRemap::Join {
+        onto: 20,
+        parts: vec![
+            join_part(10, true, 300.0, 0.0, 0, true, vec![101, 102]),
+            join_part(20, false, 200.0, 300.0, 2, false, vec![201]),
+        ],
+    };
+    // Running along joined edge (dir 0) means dir 1 on flipped part 10 (parts 2 -> 1 -> 0), then dir 0 on part 20 (parts 0 -> 1).
+    // Part 10 part 0 and part 20 part 0 both map to (onto=20, key=0, part=2, dir=0) and merge across the joint.
+    let path = [
+        entry_part(10, 1, 2, 1),
+        entry_part(10, 1, 1, 1),
+        entry_part(10, 1, 0, 1),
+        entry_part(20, 0, 0, 0),
+        entry_part(20, 0, 1, 0),
+    ];
+    assert_eq!(
+        join.path(&path),
+        vec![
+            entry_part(20, 0, 0, 0),
+            entry_part(20, 0, 1, 0),
+            entry_part(20, 0, 2, 0),
+            entry_part(20, 0, 3, 0),
+        ]
+    );
+}
+
+#[test]
+fn place_moves_waypoints_and_platforms() {
+    let split = TrackRemap::Split { edge: 7, new_edge: 8, len1: 120.0, c: 0 };
+
+    let mut v_below = Via { piece: 7, key: 1, s: 50.0, hop: (1, 2), hop_idx: 0, run: 0 };
+    assert!(!split.via(&mut v_below));
+    assert_eq!((v_below.piece, v_below.s), (7, 50.0));
+
+    let mut v_at = Via { piece: 7, key: 1, s: 120.0, hop: (1, 2), hop_idx: 0, run: 0 };
+    assert!(split.via(&mut v_at));
+    assert_eq!((v_at.piece, v_at.key, v_at.s), (8, 1, 0.0));
+
+    let mut v_above = Via { piece: 7, key: 1, s: 175.0, hop: (1, 2), hop_idx: 0, run: 0 };
+    assert!(split.via(&mut v_above));
+    assert_eq!((v_above.piece, v_above.key, v_above.s), (8, 1, 55.0));
+
+    let mut p_above = PlatformAt::On { piece: 7, key: 0, mid: 150.0, face: FACE_LEFT };
+    assert!(split.platform(&mut p_above));
+    assert_eq!(p_above, PlatformAt::On { piece: 8, key: 0, mid: 30.0, face: FACE_LEFT });
+
+    let join = TrackRemap::Join {
+        onto: 20,
+        parts: vec![join_part(10, true, 300.0, 50.0, 0, true, vec![101])],
+    };
+    let mut p_join = PlatformAt::On { piece: 10, key: 0, mid: 80.0, face: FACE_LEFT };
+    assert!(join.platform(&mut p_join));
+    assert_eq!(p_join, PlatformAt::On { piece: 20, key: 1, mid: 270.0, face: FACE_RIGHT });
+
+    let mut v_join = Via { piece: 10, key: 1, s: 80.0, hop: (1, 2), hop_idx: 0, run: 0 };
+    assert!(join.via(&mut v_join));
+    assert_eq!((v_join.piece, v_join.key, v_join.s), (20, 0, 270.0));
+}
+
+#[test]
+fn join_turns_stops_at_its_stations() {
+    let join = TrackRemap::Join {
+        onto: 20,
+        parts: vec![join_part(10, true, 300.0, 0.0, 0, true, vec![101])],
+    };
+
+    let mut s0 = RunStop { node: 101, side: 0, place: Some(0), pin: Pin::Pinned, serves: 101 };
+    assert!(join.stop(&mut s0));
+    assert_eq!((s0.side, s0.place), (1, Some(1)));
+
+    let mut s1 = RunStop { node: 101, side: 1, place: Some(1), pin: Pin::Auto, serves: 101 };
+    assert!(join.stop(&mut s1));
+    assert_eq!((s1.side, s1.place), (0, Some(0)));
+
+    let mut s2 = RunStop { node: 101, side: 2, place: Some(0), pin: Pin::Pinned, serves: 101 };
+    assert!(!join.stop(&mut s2));
+    assert_eq!((s2.side, s2.place), (2, Some(0)));
+
+    let mut other = RunStop { node: 999, side: 0, place: Some(0), pin: Pin::Pinned, serves: 999 };
+    assert!(!join.stop(&mut other));
+    assert_eq!((other.side, other.place), (0, Some(0)));
+
+    // Out-of-bounds u8 key stays untouched rather than panicking.
+    let mut oob = RunStop { node: 101, side: 0, place: Some(MAX_TRACKS as u8), pin: Pin::Pinned, serves: 101 };
+    assert!(join.stop(&mut oob));
+    assert_eq!((oob.side, oob.place), (1, Some(MAX_TRACKS as u8)));
+}

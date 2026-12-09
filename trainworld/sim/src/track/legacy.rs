@@ -3,7 +3,7 @@
 //! `realsave`, which lays its bundles by the same run rule (`lay_bundles`).
 
 use super::geom;
-use super::net::{entry_part, path_dir, path_edge, path_key, path_part, Bundle, EdgeData, Network, PathEntry, Tracks};
+use super::net::{Bundle, EdgeData, Network, Tracks};
 use super::world::Op;
 use std::collections::{HashMap, HashSet};
 
@@ -431,76 +431,20 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
 /// pieces joined (`gone` removed, `keep` the joined piece), the anchors already on them carried along as
 /// `unjoin_near` carries them, the station on the joined piece at `mid` (its node and id kept, so every record keyed
 /// by the node stays), and every line over the pieces written in parts, the part after the station a cut later
-/// (`derived::cut_path`'s numbering). A line's kept return follows its path. Lines are read from their records, so the
+/// (`TrackRemap`). A line's kept return follows its path. Lines are read from their records, so the
 /// ops of merges on other pieces may be applied before it, each in turn.
 pub fn merge_ops(net: &Network, m: &Merge) -> Vec<Op> {
     let (keep, gone, n) = (m.keep, m.gone, m.node);
-    let (lk, lg) = (net.edge_len[keep as usize], net.edge_len[gone as usize]);
-    // the two pieces in the joined piece's order: (piece, runs against it, chainage of its start, its tracks, its cuts)
-    let piece = |q: u32, flip: bool, off: f64| (q, flip, off, net.edge_recs[q as usize].clone(), net.stops_cut_on(q).count() as u32);
-    let order = if m.before { [piece(gone, m.flip, 0.0), piece(keep, false, lg)] } else { [piece(keep, false, 0.0), piece(gone, m.flip, lk)] };
-    let joined_key = |from: &Tracks, key: u8, flip: bool| m.joined.tracks.joined_key(from, key, flip);
+    let (first_piece, first_flip, second_piece, second_flip) = if m.before { (gone, m.flip, keep, false) } else { (keep, false, gone, m.flip) };
+    let first = super::world::JoinPart::new(net, &m.joined.tracks, first_piece, first_flip, 0.0, 0);
+    let second = super::world::JoinPart::new(net, &m.joined.tracks, second_piece, second_flip, first.len, first.stations.len() as u32 + 1);
+    let remap = super::world::TrackRemap::Join { onto: keep, parts: vec![first, second] };
     let mut ops = vec![Op::Edge { id: gone, data: None }, Op::Edge { id: keep, data: Some(m.joined.clone()) }];
-    // anchors on the pieces go along with them, at the same place, their tracks renamed
-    let mut renamed: Vec<(u32, bool, &Tracks)> = vec![];
-    for (q, flip, off, recs, _) in &order {
-        let len = net.edge_len[*q as usize];
-        for a in net.stops_cut_on(*q) {
-            let Some(was) = net.station_data(a) else { continue };
-            let mut sd = was.clone();
-            sd.at.slots_moved(|k| joined_key(recs, k, *flip));
-            sd.at.carried_onto(keep, *off, len, *flip);
-            renamed.push((a, *flip, recs));
-            if sd != was {
-                ops.push(Op::Station { node: a, data: Some(sd) });
-            }
-        }
-    }
+    ops.extend(remap.carried_stations(net));
     if let Some(mut sd) = net.station_data(n) {
         sd.at = net.anchor_laid_on(&m.joined.tracks, m.th, keep, m.mid, sd.one, false);
         ops.push(Op::Station { node: n, data: Some(sd) });
     }
-    // the part of the joined piece an old entry's part is: along its own piece's direction, then the joined one's;
-    // the second piece's parts follow the first's and the station's cut
-    let bases = [0, order[0].4 + 1];
-    let remap = |path: &[PathEntry]| -> Vec<PathEntry> {
-        path.iter()
-            .map(|&p| {
-                let pe = path_edge(p);
-                let Some(k) = order.iter().position(|o| o.0 == pe) else { return p };
-                let (_, flip, _, ref recs, cuts) = order[k];
-                let j = path_part(p);
-                let part = bases[k] + if flip { cuts.saturating_sub(j) } else { j };
-                entry_part(keep, joined_key(recs, path_key(p), flip), part, if path_dir(p) == flip as u32 { 0 } else { 1 })
-            })
-            .collect()
-    };
-    let over = |path: &[PathEntry]| path.iter().any(|&p| path_edge(p) == keep || path_edge(p) == gone);
-    for l in 0..net.line_count() as u32 {
-        if !net.line_ok(l) {
-            continue;
-        }
-        let Some(mut d) = net.line_data(l) else { continue };
-        let own = over(&d.path);
-        let back_over = d.back.as_ref().is_some_and(|b| over(&b.path));
-        if !own && !back_over {
-            continue;
-        }
-        if own {
-            d.path = remap(&d.path);
-        }
-        if back_over {
-            if let Some(b) = &mut d.back {
-                b.path = remap(&b.path);
-            }
-        }
-        ops.push(Op::Line { id: l, data: Some(d) });
-    }
-    // T-4771: and the line picks at those anchors, as `unjoin_near` renames them
-    super::world::plats_renamed(net, &mut ops, |a, side, k| match renamed.iter().find(|x| x.0 == a) {
-        Some(&(_, flip, recs)) => (side ^ flip as u8, joined_key(recs, k, flip)),
-        None => (side, k),
-    });
-    super::world::ones_flipped(net, &mut ops, |a| renamed.iter().any(|x| x.0 == a && x.1));
+    super::world::carry_lines(net, &mut ops, &[], std::slice::from_ref(&remap));
     ops
 }

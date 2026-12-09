@@ -75,6 +75,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `vias.rs`: rail line waypoints and routed hops
 - `ways.rs`: inferred single-track ways and side flips
 - `world.rs`: `TrackWorld`, edit ops, undo/redo, dirty tracking
+- `world/remap.rs`: `TrackRemap` and `JoinPart` carrying paths, platforms, waypoints and run stops across splits, joins and anchor cuts
 
 ### src/track/wasm/
 

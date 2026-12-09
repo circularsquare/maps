@@ -244,47 +244,6 @@ impl Network {
         self.cuts_of(e).iter().position(|c| c.2 == n).map(|k| (e, k as u32))
     }
 
-    /// T-4037: `path` with an entry over piece `e` named in parts after a new cut, the `k`-th along it, is made
-    /// there: the part it cuts becomes its two parts in running order, the later parts move up by one. How a station
-    /// placed on a piece rewrites the paths over it.
-    pub fn cut_path(&self, path: &[PathEntry], e: u32, k: u32) -> Vec<PathEntry> {
-        let mut out = Vec::with_capacity(path.len() + 1);
-        for &p in path {
-            let j = path_part(p);
-            if path_edge(p) != e || j < k {
-                out.push(p);
-            } else if j > k {
-                out.push(with_part(p, j + 1));
-            } else if path_dir(p) == 0 {
-                out.extend([p, with_part(p, k + 1)]);
-            } else {
-                out.extend([with_part(p, k + 1), p]);
-            }
-        }
-        out
-    }
-
-    /// T-4037: `cut_path` undone: `path` with the `k`-th cut along piece `e` gone (its anchor removed): the two parts
-    /// either side of it are one again, the later parts move down by one. A path that turned back at the cut keeps
-    /// the turn, inside a part now, which the line check refuses.
-    pub fn uncut_path(&self, path: &[PathEntry], e: u32, k: u32) -> Vec<PathEntry> {
-        let mut out: Vec<PathEntry> = Vec::with_capacity(path.len());
-        for &p in path {
-            let j = path_part(p);
-            if path_edge(p) != e || j <= k {
-                if !(path_edge(p) == e && j == k && out.last() == Some(&p)) {
-                    out.push(p);
-                }
-                continue;
-            }
-            let q = with_part(p, j - 1);
-            if !(j == k + 1 && out.last() == Some(&q)) {
-                out.push(q);
-            }
-        }
-        out
-    }
-
     // ---- derived edges
 
     /// The track derived edge `d` is part of.

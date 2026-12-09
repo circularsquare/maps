@@ -40,28 +40,17 @@ fn fixture(single: bool, curved: bool) -> (TrackWorld, u32, f64) {
 
 /// T-4035: an anchor at node `m` (no ports): a station whose platforms, `len` m, lie on piece `e`'s tracks of `keys`
 /// (at most two) with their middle at chainage `mid`. T-4037: in the same edit the paths of the lines over the piece
-/// (both runs, as the game's `anchor_plan` cuts them) are written in parts at the new cut (`cut_path`), as a split
+/// (both runs, as the game's `anchor_plan` cuts them) are written in parts at the new cut (`TrackRemap::Cut`), as a split
 /// rewrites them.
 pub(crate) fn anchor(w: &mut TrackWorld, m: u32, e: u32, mid: f64, keys: &[u8], len: u16) -> Result<(), String> {
-    use crate::track::net::{path_edge, PlatformAt, PlatformsAt, StationData};
+    use crate::track::net::{PlatformAt, PlatformsAt, StationData};
     let at: Vec<PlatformAt> = keys.iter().map(|&key| PlatformAt::On { piece: e, key, mid, face: 0 }).collect();
     let one = if keys.len() == 1 { 1 } else { 0 };
     let data = StationData { platform: len, name: format!("S{m}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: PlatformsAt(at), id: None };
     let net = &w.net;
     let k = net.stops_cut_on(e).filter(|&a| net.anchor_of(a).is_some_and(|x| x.1 < mid)).count() as u32;
     let mut ops = vec![Op::Station { node: m, data: Some(data) }];
-    let over = |p: &[crate::track::net::PathEntry]| p.iter().any(|&p| path_edge(p) == e);
-    for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l)) {
-        let mut d = net.line_data(l).unwrap();
-        if !over(&d.path) && !d.back.as_ref().is_some_and(|b| over(&b.path)) {
-            continue;
-        }
-        d.path = net.cut_path(&d.path, e, k);
-        if let Some(b) = &mut d.back {
-            b.path = net.cut_path(&b.path, e, k);
-        }
-        ops.push(Op::Line { id: l, data: Some(d) });
-    }
+    crate::track::world::carry_lines(net, &mut ops, &[], &[crate::track::world::TrackRemap::Cut { edge: e, k }]);
     let op = if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) };
     w.apply(op).map(|_| ()).map_err(|e| format!("{e:?}"))
 }

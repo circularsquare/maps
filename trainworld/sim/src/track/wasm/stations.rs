@@ -989,31 +989,8 @@ impl TrackApi {
         };
         let data = StationData { at: PlatformsAt(plats), one: 0, ..st.clone() };
         let k = net.stops_cut_on(e).filter(|&a| net.anchor_of(a).is_some_and(|x| x.1 < mid)).count() as u32;
-        // T-4827: a line an earlier anchor of the same edit cut (`prior`) is cut again from that.
-        // T-5197: cut and restore `line_back` alongside forward `path` (including lines using `e` only on return).
-        let over = |p: &[PathEntry]| p.iter().any(|&p| crate::track::net::path_edge(p) == e);
         let mut line_ops: Vec<Op> = vec![];
-        for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l)) {
-            let earlier_line = prior.iter().rev().find_map(|o| match o {
-                Op::Line { id, data: Some(d) } if *id == l => Some(d.clone()),
-                _ => None,
-            });
-            let Some(mut d) = earlier_line.or_else(|| net.line_data(l)) else { continue };
-            let fwd_over = over(&d.path);
-            let back_over = d.back.as_ref().is_some_and(|b| over(&b.path));
-            if !fwd_over && !back_over {
-                continue;
-            }
-            if fwd_over {
-                d.path = net.cut_path(&d.path, e, k);
-            }
-            if back_over {
-                if let Some(b) = &mut d.back {
-                    b.path = net.cut_path(&b.path, e, k);
-                }
-            }
-            line_ops.push(Op::Line { id: l, data: Some(d) });
-        }
+        crate::track::world::carry_lines(net, &mut line_ops, prior, &[crate::track::world::TrackRemap::Cut { edge: e, k }]);
         Ok((nd, data, line_ops))
     }
 
