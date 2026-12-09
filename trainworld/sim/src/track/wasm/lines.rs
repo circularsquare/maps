@@ -290,7 +290,7 @@ impl TrackApi {
                 .unwrap_or(stops);
             d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &order, d.one_way, None);
         }
-        match self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Add, false, super::platforms::Commit::Real) {
+        match self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Add, false) {
             Ok(code) => code,
             Err(_) => self.refuse(Issue::LinePath { line: id }),
         }
@@ -313,7 +313,7 @@ impl TrackApi {
                 crate::track::runs::remove_at(&mut d.runs, 0, i);
             }
         }
-        self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Removal, true, super::platforms::Commit::Real).unwrap_or(0)
+        self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Removal, true).unwrap_or(0)
     }
     /// Rename or recolour a line; its path stays.
     pub fn set_line_look(&mut self, id: u32, name: String, colour: u32) -> u32 {
@@ -408,7 +408,7 @@ impl TrackApi {
             return self.refuse(Issue::LinePath { line: id });
         }
         d.runs = removal_runs(&self.w.net, id, &d, |s| s.node != station && s.serves != station);
-        self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Removal, true, super::platforms::Commit::Real).unwrap_or(0)
+        self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Removal, true).unwrap_or(0)
     }
     /// T-4097: the edges (path order) the line's path would take once `take_stop` takes `station` out, read while the
     /// pointer is over the stop so a click can draw them before the edit is applied (`insert_path`'s twin). Empty where
@@ -480,7 +480,7 @@ impl TrackApi {
             if net.can_one_stop(station) {
                 (rs.pin, rs.place) = (crate::track::runs::Pin::Pinned, None);
             }
-            return self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Add, false, super::platforms::Commit::Real).unwrap_or_else(|_| self.refuse(Issue::LinePath { line: id }));
+            return self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Add, false).unwrap_or_else(|_| self.refuse(Issue::LinePath { line: id }));
         }
         match (in0, in1) {
             (Some(i0), Some(i1)) => {
@@ -496,7 +496,7 @@ impl TrackApi {
                         let kept = &mut d.runs[kr][ki];
                         (kept.pin, kept.place) = (crate::track::runs::Pin::Pinned, None);
                     }
-                    return self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Removal, true, super::platforms::Commit::Real).unwrap_or(0);
+                    return self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Removal, true).unwrap_or(0);
                 }
                 if is_end || self.line_stop_ways(id).chunks_exact(2).any(|c| c[0] as u32 == station) {
                     return 0;
@@ -523,7 +523,7 @@ impl TrackApi {
                 let (k0, k1) = (keep_in(0), keep_in(1));
                 // the way the line goes there, unless the other way turns back less (a tie keeps run 0)
                 let runs = self.pick_best_runs(id, &d, vec![k0.clone(), k1], &[]).unwrap_or(k0);
-                self.commit_runs(id, runs, vec![], crossovers::EditKind::Removal, true, super::platforms::Commit::Real).unwrap_or(0)
+                self.commit_runs(id, runs, vec![], crossovers::EditKind::Removal, true).unwrap_or(0)
             }
             (Some(i), None) | (None, Some(i)) => {
                 let kept_r = usize::from(in0.is_none());
@@ -535,7 +535,7 @@ impl TrackApi {
                 };
                 d.runs[other_r].insert(pos, added);
                 if !d.exact { d.runs[kept_r][i].pin = crate::track::runs::Pin::Auto; }
-                self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Add, false, super::platforms::Commit::Real)
+                self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Add, false)
                     .unwrap_or_else(|_| self.refuse(Issue::LinePath { line: id }))
             }
             (None, None) => {
@@ -566,7 +566,7 @@ impl TrackApi {
                     let pin = if net.can_one_stop(station) { crate::track::runs::Pin::Pinned } else { crate::track::runs::Pin::Auto };
                     d.runs[0].insert(idx, crate::track::runs::RunStop { node: station, side, place: None, pin, serves: station });
                 }
-                match self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Add, false, super::platforms::Commit::Real) {
+                match self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Add, false) {
                     Ok(code) => code,
                     Err(_) => self.refuse(Issue::LinePath { line: id }),
                 }
@@ -897,7 +897,7 @@ impl TrackApi {
         let Some(d) = turn_offers(&self.w.net, id).into_iter().find(|t| t.branch == station).and_then(|t| turn_data(&self.w.net, id, &t)) else {
             return self.refuse(Issue::LinePath { line: id });
         };
-        self.commit_line_in(id, d, vec![], crossovers::EditKind::Add, false, super::platforms::Commit::Real, true)
+        self.commit_line_in(id, d, vec![], crossovers::EditKind::Add, false, true)
             .unwrap_or_else(|why| self.refuse_reach(id, why))
     }
     /// T-3021: a loop line back to the open line it was made from: its stops up to where they start
@@ -910,7 +910,7 @@ impl TrackApi {
         let open = d.stops[..=open_prefix(&d.stops)].to_vec();
         d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &open, false, None);
         d.one_way = false;
-        self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Removal, true, super::platforms::Commit::Real).unwrap_or(0)
+        self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Removal, true).unwrap_or(0)
     }
     /// T-2981: whether a line is a loop that runs one way, round in the direction it was drawn.
     pub fn line_one_way(&self, line: u32) -> bool {
@@ -932,7 +932,7 @@ impl TrackApi {
             }
             d.back = None;
             if !d.path.is_empty() {
-                if let Ok(code) = self.commit_line(id, d.clone(), vec![], crossovers::EditKind::Add, true, super::platforms::Commit::Real) {
+                if let Ok(code) = self.commit_line(id, d.clone(), vec![], crossovers::EditKind::Add, true) {
                     return code;
                 }
             }
@@ -1096,14 +1096,14 @@ impl TrackApi {
                 run.retain(|s| s.serves == s.node || old.contains(s));
             }
         }
-        match self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Add, false, super::platforms::Commit::Real) {
+        match self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Add, false) {
             Ok(code) => code,
             Err(_) => self.refuse(Issue::LinePath { line: id }),
         }
     }
 
     fn commit_stop_edit(&mut self, id: u32, d: LineData, allow_dup: bool, stops: Option<&[u32]>) -> u32 {
-        match self.commit_line(id, d, vec![], crossovers::EditKind::Add, allow_dup, super::platforms::Commit::Real) {
+        match self.commit_line(id, d, vec![], crossovers::EditKind::Add, allow_dup) {
             Ok(code) => code,
             Err(super::platforms::PlatReach::NoRoom(from, to)) => self.refuse(Issue::NoRoomForCrossovers { line: id, from, to }),
             Err(_) => if let Some(s) = stops { self.no_route(id, s) } else { self.refuse(Issue::LinePath { line: id }) },

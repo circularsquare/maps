@@ -28,7 +28,7 @@ impl TrackApi {
     fn swap_stop(&mut self, id: u32, s: u32, m: u32) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         swap_in(&self.w.net, &mut d, s, m);
-        match self.commit_line(id, d, vec![], crossovers::EditKind::Add, false, super::platforms::Commit::Real) {
+        match self.commit_line(id, d, vec![], crossovers::EditKind::Add, false) {
             Ok(code) => code,
             Err(_) => self.refuse(Issue::LinePath { line: id }),
         }

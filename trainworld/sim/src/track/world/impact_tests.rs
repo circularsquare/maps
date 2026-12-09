@@ -291,7 +291,7 @@ fn t5417_broken_reported() {
 
     // Single-track reduction preview returns B's row (not empty!)
     let rem_rows = a.track_removal_lines(&[e], &[0], &[]);
-    assert_eq!(rem_rows, vec![lb as f64, 0.0, 1.0, 0.0], "removal_lines_for returns B's Broken row");
+    assert_eq!(rem_rows, vec![lb as f64, 0.0, 1.0, 0.0], "track_removal_lines returns B's Broken row");
 
     // Deleting track under B succeeds and reports Broken
     let snap = line_snap(&a.w, lb);
@@ -405,7 +405,7 @@ fn t5417_final_applies() {
     assert_eq!(a.edit_impact(), vec![lb as f64, Impact::Broken as u8 as f64, 0.0]);
 }
 
-/// 13. Trial previews (`trial_impact` and `trial_light`) never clobber a committed edit's `edit_impact()`.
+/// 13. Trial previews (`TrackApi::dry` and `trial_light`) never clobber a committed edit's `edit_impact()`.
 #[test]
 fn t5417_trial_keeps_report() {
     let mut a = api();
@@ -418,13 +418,13 @@ fn t5417_trial_keeps_report() {
     assert_eq!(a.delete_track(e, 0), 0, "{}", a.issue_text());
     let committed = a.edit_impact();
     assert_eq!(committed, vec![lb as f64, Impact::Broken as u8 as f64, 0.0]);
-    let _ = a.w.trial_impact(Op::Batch(vec![]));
+    let _ = a.dry(true, |a| a.run_free(Op::Batch(vec![]), false));
     let _ = a.w.trial_light(Op::Batch(vec![]), |_| ());
     assert_eq!(a.edit_impact(), committed, "trials did not clobber committed report");
 }
 
 /// 14. Seeded property test: lines without a row stay frozen, every `line_broken` flip has a `Broken`/`Mended` row,
-/// and `trial_impact(op)` equals committed `edit_impact()`.
+/// and a dry run equals committed `edit_impact()`.
 #[test]
 fn t5417_no_silent_change() {
     let mut rng = 0x5417_u64;
@@ -462,13 +462,13 @@ fn t5417_no_silent_change() {
             }
             _ => Op::Station { node: s1, data: None },
         };
-        let trial = a.w.trial_impact(op.clone());
+        let trial = a.dry(true, |a| a.run_free(op.clone(), false));
         let snaps: Vec<_> = lines.iter().map(|&l| line_snap(&a.w, l)).collect();
         let (was, routes): (_, Vec<_>) = (live_nodes(&a.w), lines.iter().map(|&l| route(&a.w, l)).collect());
         let r = a.run_free(op, false);
-        if let Ok(trial_rows) = trial {
+        if trial.value == 0 {
             assert_eq!(r, 0, "case {case}: trial ok => commit ok: {}", a.issue_text());
-            assert_eq!(a.edit_impact(), impact_triples(&trial_rows), "case {case}: trial_impact == edit_impact");
+            assert_eq!(a.edit_impact(), impact_triples(&trial.rows), "case {case}: dry run == edit_impact");
             let imp = a.edit_impact();
             for (i, &l) in lines.iter().enumerate() {
                 let after = line_snap(&a.w, l);
@@ -486,7 +486,7 @@ fn t5417_no_silent_change() {
     }
 }
 
-/// 15. `removal_lines_for` compat adapter parity with `trial_impact` triples (`LostStop`, `Broken`, `LostVias`).
+/// 15. `removal_lines` compat adapter parity with `edit_impact` triples (`LostStop`, `Broken`, `LostVias`).
 #[test]
 fn t5417_removal_rows_parity() {
     let mut a = api();

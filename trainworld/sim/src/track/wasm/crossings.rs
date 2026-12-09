@@ -126,9 +126,9 @@ impl TrackApi {
 
     /// T-4024: `add_track`'s plan. Each segment is tried alone (its tracks and stations), so one that cannot take a
     /// track is skipped with its reason; the segments that can then go in one edit, with the lines that ran on a
-    /// track whose way changed (two-way single track made double) moved or the edit refused naming one, as a way
-    /// change is (`way_lines`). T-4520: on constructed track that track runs both ways until Construct (held), so its
-    /// lines stay where they are, and the refusal is the one the way change would give at Construct.
+    /// track whose way changed (two-way single track made double) moved or reported broken by the edit's own line pass
+    /// (T-5417). T-4520: on constructed track that track runs both ways until Construct (held), so its lines stay where
+    /// they are, and the impact is what the way change would give at Construct.
     pub(super) fn add_track_plan(&mut self, edges: &[u32], side: i32) -> Result<AddPlan, Issue> {
         let (mut p, moves) = self.with_clear(|a| a.add_track_plan_on(edges, side))?;
         p.ops.splice(0..0, moves);
@@ -149,7 +149,7 @@ impl TrackApi {
             0 => self.roomier_left(first),
             s => s > 0,
         };
-        let (mut ops, mut pieces, mut why, mut done, mut shifted) = (vec![], vec![], None, 0, vec![]);
+        let (mut ops, mut why, mut done, mut shifted) = (vec![], None, 0, vec![]);
         for (run, nodes) in &segs {
             let lft = if run[0].0 == first { left } else { left == self.same_way(first, run[0].0) };
             let sides: &[bool] = if side == 0 { &[lft, !lft] } else { &[lft] };
@@ -160,7 +160,6 @@ impl TrackApi {
                     Ok((seg, moved)) => match self.w.trial(Op::Batch(seg.clone())) {
                         Ok(_) => {
                             done += 1;
-                            pieces.extend(run.iter().map(|r| r.0));
                             ops.extend(seg);
                             shifted.extend(moved);
                             accepted = true;
@@ -191,7 +190,7 @@ impl TrackApi {
         }
         // T-4771: the line picks at stations whose slots moved past the new track move with their platforms
         crate::track::world::plats_renamed(&self.w.net, &mut ops, |m, side, s| (side, if shifted.contains(&m) { s + 1 } else { s }));
-        let (op, _) = self.way_lines(ops, pieces, false, false)?;
+        let op = self.way_op(ops);
         Ok(AddPlan { ops: vec![op], done, total, why })
     }
 

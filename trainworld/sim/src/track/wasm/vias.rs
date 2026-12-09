@@ -147,8 +147,7 @@ impl TrackApi {
         if self.count_matching_vias(id, None, key, xy) > prev_matches {
             return 0;
         }
-        let _ = self.step(false);
-        self.w.clear_redo();
+        self.take_back();
         self.placed_turnbacks = tb_before;
         self.crossover_offer = None;
         self.refuse(Issue::LinePath { line: id })

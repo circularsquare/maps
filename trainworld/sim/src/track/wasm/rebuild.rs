@@ -433,7 +433,7 @@ fn joined_to(net: &Network, c: u32, to: impl Fn(u32) -> bool) -> bool {
 }
 
 /// T-3321, T-5009, T-5220: wider track reduced to fewer tracks (`n > t`). What keeps a piece from going single is
-/// `single_refusal`'s; a reduction of 3+ tracks also refuses when it would leave a line with no way (`way_lines`).
+/// `single_refusal`'s; a reduction of 3+ tracks runs through the edit's own line pass (T-5417).
 fn fewer_ok(d: &EdgeData, w: Want) -> bool {
     w.tracks.is_some_and(|t| d.tracks.n() > t)
 }

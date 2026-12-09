@@ -568,8 +568,6 @@ impl TrackApi {
             let st = plan.stations;
             let r = self.run_answered(Op::Batch(plan.ops));
             if r == 0 {
-                self.w.net.links.retain(|&[a, b]| st.binary_search(&a).is_err() && st.binary_search(&b).is_err());
-                self.kept.note_extras();
                 self.removal_done = plan.took;
                 return 0;
             }
@@ -591,7 +589,7 @@ impl TrackApi {
 
     /// T-4627: `removal_lines` for `delete_parts`.
     pub fn removal_parts_lines(&mut self, edges: &[u32], parts: &[u32], stations: &[u32]) -> Vec<f64> {
-        flat_rows(self.parts_removal_rows(edges, parts, stations))
+        flat_rows(self.removal_rows(stations, |a| a.delete_parts(edges, parts, stations)))
     }
 
     /// `removal_lines` for `delete_track_parts` (removing specific track slots).
@@ -600,12 +598,12 @@ impl TrackApi {
     }
 
     /// Removal preview report: `[1.0]` when the edit would be refused, else `[0.0]` followed per affected line by
-    /// `[line, loses, eff, vias, n, lost_0, ..., lost_{n-1}]`. Uses `station_track_rows` when `slots` is non-empty.
+    /// `[line, loses, eff, vias, n, lost_0, ..., lost_{n-1}]`. Runs `delete_station_track` when `slots` is non-empty.
     pub fn removal_report(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], stations: &[u32], at: u32) -> Vec<f64> {
         let rows = if slots.is_empty() {
-            self.parts_removal_rows(edges, parts, stations)
+            self.removal_rows(stations, |a| a.delete_parts(edges, parts, stations))
         } else {
-            self.station_track_rows(edges, slots, parts, at)
+            self.removal_rows(&[], |a| a.delete_station_track(edges, slots, parts, at))
         };
         let Some(rows) = rows else { return vec![1.0] };
         let mut out = vec![0.0];
@@ -624,39 +622,29 @@ impl TrackApi {
 }
 
 impl TrackApi {
-    /// Removal preview rows for whole-piece, part-scoped, and station removals, mirroring `delete_parts`'s `plain` retry.
-    fn parts_removal_rows(&mut self, edges: &[u32], parts: &[u32], stations: &[u32]) -> Option<Vec<RemovalRow>> {
-        let targets = self.whole_remove_targets(edges, parts, stations).ok()?;
-        for &plain in &[false, true] {
-            let plan = match self.plan_removal(&targets, stations, true, plain) {
-                Ok(p) => p,
-                Err(_) => return None,
-            };
-            let rows = self.removal_rows(Op::Batch(plan.ops), &plan.stations);
-            self.release(&plan.fresh.0, &plan.fresh.1);
-            if rows.is_some() || plain || plan.stations.is_empty() {
-                return rows;
-            }
-        }
-        unreachable!()
-    }
-
-    /// Dry-run `op` through the edit's own affected-line pass and collect `RemovalRow`s; `None` if refused.
-    /// Callers release fresh IDs on every path.
-    pub(super) fn removal_rows(&mut self, op: Op, stations: &[u32]) -> Option<Vec<RemovalRow>> {
+    /// Run `edit` in dry mode and collect `RemovalRow`s; `None` if refused.
+    pub(super) fn removal_rows(&mut self, stations: &[u32], edit: impl FnOnce(&mut Self) -> u32) -> Option<Vec<RemovalRow>> {
+        let mut st = stations.to_vec();
+        st.sort_unstable();
+        st.dedup();
         // (the pass is rail's: a bus or ferry line stopping at a removed station loses the stop, broken or not, as before)
         let net = &self.w.net;
         let others: Vec<(u32, Vec<u32>)> = (0..net.line_count() as u32)
             .filter(|&l| net.line_ok(l) && (net.is_bus(l) || net.is_ferry(l)))
             .filter_map(|l| {
-                let lost: Vec<u32> = net.line_stops(l).iter().copied().filter(|s| stations.binary_search(s).is_ok()).collect();
+                let lost: Vec<u32> = net.line_stops(l).iter().copied().filter(|s| st.binary_search(s).is_ok()).collect();
                 (!lost.is_empty()).then_some((l, lost))
             })
             .collect();
-        let (rows, others_broken) = self
-            .w
-            .trial_impact_with(op, |w| others.iter().map(|(l, _)| w.net.line_broken.get(*l as usize).copied().unwrap_or(false)).collect::<Vec<_>>())
-            .ok()?;
+        let out = self.dry(true, |a| {
+            let r = edit(a);
+            let broken: Vec<bool> = others.iter().map(|(l, _)| a.w.net.line_broken.get(*l as usize).copied().unwrap_or(false)).collect();
+            (r, broken)
+        });
+        if out.value.0 != 0 {
+            return None;
+        }
+        let (rows, others_broken) = (out.rows, out.value.1);
         use crate::track::world::Impact;
         let mut lines: Vec<u32> = rows.iter().map(|r| r.line).chain(others.iter().map(|(l, _)| *l)).collect();
         lines.sort_unstable();

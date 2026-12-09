@@ -316,33 +316,19 @@ impl TrackWorld {
         (edges, nodes)
     }
 
+    /// Apply `op` as a checked trial without touching history or services, returning its inverse and impact rows.
+    /// The caller unsketches the inverse and restores `net.line_broken` when `mend` is true.
+    pub(crate) fn dry_apply(&mut self, op: Op, mend: bool) -> Result<(Op, Vec<LineImpact>), Vec<Issue>> {
+        self.apply_checked_inner(op, true, Some(mend)).map(|(inv, _, _, rows)| (inv, rows))
+    }
+
     /// Validate `op` against all track rules without pricing the whole network before and after,
     /// then roll back (for fast hover previews that ignore cost).
     pub fn trial_check<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<T, Vec<Issue>> {
-        let (inv, _t, _der, _) = self.apply_checked_inner(op, true, Some(false))?;
+        let (inv, _) = self.dry_apply(op, false)?;
         let value = inspect(self);
-        let _ = self.apply_and_derive_trial(inv);
+        self.unsketch(inv);
         Ok(value)
-    }
-
-    /// T-5417: run `op` through the exact same single affected-line pass as a real edit, roll back, and return its
-    /// impact rows without touching `self.impact`.
-    pub(crate) fn trial_impact(&mut self, op: Op) -> Result<Vec<LineImpact>, Vec<Issue>> {
-        self.trial_impact_with(op, |_| ()).map(|(rows, ())| rows)
-    }
-
-    /// `trial_impact`, and what `inspect` reads of the edited state (`removal_rows`: bus and ferry lines).
-    pub(crate) fn trial_impact_with<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<(Vec<LineImpact>, T), Vec<Issue>> {
-        let broken = self.net.line_broken.clone();
-        let out = self.apply_checked_inner(op, true, Some(true)).map(|(inv, _t, _der, rows)| {
-            let value = inspect(self);
-            let _ = self.apply_and_derive_trial(inv);
-            (rows, value)
-        });
-        for (slot, was) in self.net.line_broken.iter_mut().zip(broken) {
-            *slot = was;
-        }
-        out
     }
 
     /// Inspect the derived constructed state, then restore it without spending or undo edits.
@@ -448,7 +434,7 @@ impl TrackWorld {
         let again = op.clone();
         let plan = super::ops::plan_spread_edits(&self.net, &op);
         let (mut inv, mut t, mut der) = self.apply_and_derive_trial(op)?;
-        let spread_issues = self.apply_spread_updates(plan.clone(), &[], true, &mut inv, &mut t, &mut der);
+        let spread_issues = self.apply_spread_updates(plan.clone(), &[], true, false, &mut inv, &mut t, &mut der);
         if !spread_issues.is_empty() {
             self.unsketch(inv);
             return Err(spread_issues);
@@ -464,7 +450,7 @@ impl TrackWorld {
             return Err(added);
         }
         let (mut inv, mut t, mut der) = self.apply_and_derive_trial(again)?;
-        let _ = self.apply_spread_updates(plan, &[], true, &mut inv, &mut t, &mut der);
+        let _ = self.apply_spread_updates(plan, &[], true, false, &mut inv, &mut t, &mut der);
         Ok(inv)
     }
     /// T-4980: unchecked `sketch`, also returning its `Derived` (for callers reading derived ways before unsketching).
@@ -487,7 +473,6 @@ impl TrackWorld {
             Err(_) => inv,
         })
     }
-    #[cfg(feature = "track-api")]
     pub(crate) fn unsketch(&mut self, inv: Op) {
         let _ = self.apply_and_derive_trial(inv);
     }
@@ -1081,8 +1066,8 @@ impl TrackWorld {
         self.apply_checked_inner(op, checked, None)
     }
 
-    /// `trial`: None for a real edit, else a trial rolled back by the caller, which mends lines broken before it only
-    /// where `Some(true)` (`trial_impact`; T-5417: hover previews skip routing every broken line).
+    /// `trial`: None for a real edit, else a trial rolled back by the caller (`dry_apply`), which mends lines broken
+    /// before it only where `Some(true)` (T-5417: hover previews skip routing every broken line).
     fn apply_checked_inner(&mut self, op: Op, checked: bool, trial: Option<bool>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<LineImpact>), Vec<Issue>> {
         let probe = if checked { crate::track::invariants::EditProbe::before(&self.net, &op, trial.is_some(), (self.undo.len(), self.redo.len()), self as *const TrackWorld as usize) } else { None };
         let r = self.apply_checked_core(op, checked, trial);
@@ -1114,7 +1099,7 @@ impl TrackWorld {
         let t2 = self.net.take_touch();
         let watch = !trial || mend;
         let der2 = if watch { self.net.derive(&t2) } else { self.net.derive_trial(&t2) };
-        self.note_lines_with(&t2, &der2, watch);
+        if !trial { self.note_lines_with(&t2, &der2, watch); }
         let before = self.check(&t, &der, op_lines.as_deref());
         let added: Vec<Issue> = issues.into_iter().filter(|i| !before.iter().any(|b| same_issue(i, b))).collect();
         if !added.is_empty() {

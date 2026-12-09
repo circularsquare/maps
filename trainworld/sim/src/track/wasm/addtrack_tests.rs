@@ -712,7 +712,7 @@ fn quote_then_paid(a: &mut TrackApi) -> (Vec<f64>, f64, f64) {
 /// a pending move group beside blueprint, and a running line made longer by Construct, whose extra cars it buys.
 #[test]
 fn t5441_the_quote_is_what_construct_all_charges() {
-    // a held track: the line's return moves onto the new track (`way_lines`)
+    // a held track: the line's return moves onto the new track in the edit's own line pass
     let mut a = api(true);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
     let (w, e) = (node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 0.0));

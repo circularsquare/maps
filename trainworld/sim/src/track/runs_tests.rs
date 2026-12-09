@@ -136,6 +136,80 @@ fn t5416_can_equals_click_and_dry_is_clean() {
 }
 
 #[test]
+fn t5475_previews_leave_the_game_as_it_was() {
+    for tracks in [1u8, 2] {
+        let (mut t, st, l, x_mid) = if tracks == 1 {
+            let s = scenes::single_loop();
+            (s.a, vec![s.west, s.loop_station, s.east], s.line, 1500.0)
+        } else {
+            let (mut t, st) = corridor(2, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C"), (3500.0, "D")]);
+            let l = t.new_line_id();
+            assert_eq!(t.set_line_with_trains(l, &[st[0], st[1], st[3]], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+            // A second line broken before the previews so mending trials and `line_broken` restore are exercised.
+            let broken = t.new_line_id();
+            assert_eq!(t.add_route(&crate::track::wasm::test_util::ends(crate::track::wasm::test_util::free(0.0, 1000.0), crate::track::wasm::test_util::free(2000.0, 1000.0)), &[], 2, false), 0, "{}", t.issue_text());
+            let b_edge = scenes::piece_near(&t, 1000.0, 1000.0);
+            assert_eq!(t.add_station_as(3, b_edge, 400.0, 1000.0, 120, "X".into(), 0, 2, 400.0, 1000.0), 0, "{}", t.issue_text());
+            assert_eq!(t.add_station_as(3, b_edge, 1600.0, 1000.0, 120, "Y".into(), 0, 2, 1600.0, 1000.0), 0, "{}", t.issue_text());
+            let (sx, sy) = (scenes::station_named(&t, "X"), scenes::station_named(&t, "Y"));
+            assert_eq!(t.set_line_with_trains(broken, &[sx, sy], 4, 2, 0, 30.0, 180.0, 0, 0, "B".into()), 0, "{}", t.issue_text());
+            assert_eq!(t.set_line_exact(broken, true), 0, "{}", t.issue_text());
+            let b_mid = scenes::piece_near(&t, 1000.0, 1000.0);
+            assert_eq!(t.delete_track(b_mid, 0), 0, "{}", t.issue_text());
+            assert!(t.line_broken(broken), "second line must be broken before previews");
+            (t, st, l, 2000.0)
+        };
+        assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
+        // Leave a real edit on the redo stack so any preview that clears redo is caught.
+        assert_eq!(t.remove_exact_stop(l, 0, 2), 0, "{}", t.issue_text());
+        assert_eq!(t.undo(), 0, "{}", t.issue_text());
+        assert!(t.can_redo(), "redo stack non-empty before previews");
+
+        // Prime kept so any preview that dirties `kept` (including `kept.extras`) bumps `kept_gen()`.
+        let _ = t.kept_gen();
+        let snap = |t: &mut TrackApi| {
+            (t.save(), t.can_undo(), t.can_redo(), t.issue_text(), has_offer(t), t.removal_done(), t.kept_gen(), t.w.net.line_broken.clone())
+        };
+        let before = snap(&mut t);
+        let check = |t: &mut TrackApi, what: &str| assert_eq!(snap(t), before, "tracks={tracks}: {what} changed game state");
+
+        let mut any_off_line_reachable = false;
+        for &s in &st {
+            let reach = t.platform_reach(l, s);
+            if !t.w.net.line_stops(l).contains(&s) && reach.chunks_exact(3).any(|c| c[0] == 1.0) {
+                any_off_line_reachable = true;
+            }
+            check(&mut t, "platform_reach");
+        }
+        if tracks == 2 {
+            assert!(any_off_line_reachable, "at least one off-line platform must be reachable");
+        }
+        let e = scenes::piece_near(&t, x_mid, 0.0);
+        let rem_piece = t.removal_report(&[e], &[], &[], &[], u32::MAX);
+        assert!(rem_piece.first() == Some(&0.0) && rem_piece.len() > 1, "tracks={tracks}: whole-piece removal_report should succeed and name affected lines: {rem_piece:?}");
+        check(&mut t, "removal_report whole piece");
+        let rem_station = t.removal_report(&[], &[], &[], &[st[1]], u32::MAX);
+        assert!(rem_station.first() == Some(&0.0) && rem_station.len() > 1, "tracks={tracks}: station removal_report should succeed and name affected lines: {rem_station:?}");
+        check(&mut t, "removal_report station");
+        let rem_slot = t.removal_report(&[e], &[0], &[], &[], u32::MAX);
+        if tracks == 2 {
+            assert!(rem_slot.first() == Some(&0.0) && rem_slot.len() > 1, "slot removal_report should succeed and name affected lines: {rem_slot:?}");
+        }
+        check(&mut t, "removal_report slot");
+        if tracks == 2 {
+            let way = t.track_way_effects(&[e], &[0], &[1]);
+            assert!(!way.is_empty(), "track_way_effects should name affected lines");
+            check(&mut t, "track_way_effects");
+        } else {
+            let ow = t.oneway_effects_many(&[e], &[1]);
+            assert!(!ow.is_empty(), "oneway_effects_many should name affected lines");
+            check(&mut t, "oneway_effects_many");
+        }
+        assert_eq!(t.redo(), 0, "tracks={tracks}: redo still works after previews: {}", t.issue_text());
+    }
+}
+
+#[test]
 fn t5416_removal_never_refuses() {
     for &exact in &[false, true] {
         let (mut t, st) = corridor(2, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C")]);

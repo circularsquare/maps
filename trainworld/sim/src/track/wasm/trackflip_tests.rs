@@ -98,7 +98,7 @@ fn t4038_one_track_reversed_its_lines_moved_and_undone() {
         let fx = a.track_way_effects(&[xm], &[s], &[WAY_AB]);
         let named: Vec<(u32, bool)> = fx.chunks(3).map(|c| (c[0] as u32, c[1] == 1.0)).collect();
         assert!(named.contains(&(east, true)) && named.contains(&(west, true)), "both lines move, neither refuses: {named:?}");
-        let (_, rows) = a.oneway_plan(&[(xm, s, WAY_AB)], true).unwrap();
+        let rows = a.dry(true, |a| a.set_tracks_way(&[xm], &[s], &[WAY_AB])).rows;
         assert_eq!(a.set_tracks_way(&[xm], &[s], &[WAY_AB]), 0, "{}", a.issues());
         assert_eq!(a.edit_impact(), crate::track::world::impact_triples(&rows), "trial impact matches committed impact");
         for p in [xm, my] {
@@ -866,9 +866,8 @@ fn t4039_legacy_joined_single_follows_doubles_own_ways() {
 }
 
 /// T-4039: flipping a double's track that changes a joined single's inferred way checks lines on that single in the
-/// same edit (`way_lines`): `track_way_effects` names them, `set_tracks_way` refuses with `OneWayNoWay` when a line
-/// has no other way (leaving nothing changed), and reroutes it when another way exists. Tested for both legacy
-/// `Join::Left`/`Join::Right` and modern `Join::Link`, on both running sides.
+/// same edit: `track_way_effects` names them, `set_tracks_way` handles a line with no other way, and reroutes it when
+/// another way exists. Tested for both legacy `Join::Left`/`Join::Right` and modern `Join::Link`, on both running sides.
 #[test]
 fn t4039_flip_double_checks_lines_on_joined_single() {
     for legacy in [false, true] {

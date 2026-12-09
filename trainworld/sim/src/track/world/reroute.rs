@@ -4,25 +4,25 @@ use crate::track::ends::LaidEnds;
 
 impl TrackWorld {
     pub(crate) fn apply_and_derive(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
-        self.apply_and_derive_with(op, true)
+        self.apply_and_derive_with(op, true, true)
     }
 
     pub(crate) fn apply_and_derive_trial(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
-        self.apply_and_derive_with(op, false)
+        self.apply_and_derive_with(op, false, false)
     }
 
-    fn apply_and_derive_with(&mut self, op: Op, check_back_watch: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
+    pub(super) fn apply_and_derive_with(&mut self, op: Op, check_back_watch: bool, note: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
         let inv = match self.apply_raw(op) {
             Ok(i) => i,
             Err(e) => {
                 let t = self.net.take_touch();
-                self.note_lines(&t, &Default::default());
+                if note { self.note_lines(&t, &Default::default()); }
                 return Err(vec![e]);
             }
         };
         let t = self.net.take_touch();
         let der = if check_back_watch { self.net.derive(&t) } else { self.net.derive_trial(&t) };
-        self.note_lines_with(&t, &der, check_back_watch);
+        if note { self.note_lines_with(&t, &der, check_back_watch); }
         Ok((inv, t, der))
     }
 
@@ -89,13 +89,13 @@ impl TrackWorld {
             (impact::Frozen::capture(&self.net, &info, manual_xo), info)
         });
         let laid = rerouted.then(|| marked(&op));
-        let (mut inv, mut t, mut der) = self.apply_and_derive_with(op, watch)?;
+        let (mut inv, mut t, mut der) = self.apply_and_derive_with(op, watch, !trial)?;
         // T-5474 (R4): the ends of the track the edit laid (T-5724: as the code laying it marked them) are stored where
         // they meet the rails across, in the same edit; undo and redo put back the records as they were
         if let Some(laid) = laid {
             let ops = self.end_ops(&laid);
             if !ops.is_empty() {
-                if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch) {
+                if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
                     merge_derived(&mut t, &mut der, t2, der2);
                     inv = Op::Batch(vec![inv2, inv]);
                 }
@@ -108,7 +108,7 @@ impl TrackWorld {
             let turned: Vec<Turned> = der.turned.iter().map(|&n| Turned::new(&self.net, n)).collect();
             let ops = super::ops::turned_ops(&self.net, &turned);
             if !ops.is_empty() {
-                if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch) {
+                if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
                     merge_derived(&mut t, &mut der, t2, der2);
                     inv = Op::Batch(vec![inv2, inv]);
                     frozen.turn(&turned);
@@ -126,7 +126,7 @@ impl TrackWorld {
             })
             .collect();
         if !ops.is_empty() {
-            if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch) {
+            if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
                 merge_derived(&mut t, &mut der, t2, der2);
                 inv = Op::Batch(vec![inv2, inv]);
             }
@@ -135,14 +135,14 @@ impl TrackWorld {
         // edited (or track count changed on a piece already carrying a spread). Undo, redo, and rollbacks (`!rerouted`)
         // restore exact stored spreads via recorded `Op::Spread` ops without recalculating.
         let spread_issues = match spread_plan {
-            Some(plan) => self.apply_spread_updates(plan, &followed_stations, true, &mut inv, &mut t, &mut der),
+            Some(plan) => self.apply_spread_updates(plan, &followed_stations, true, !trial, &mut inv, &mut t, &mut der),
             None => vec![],
         };
         // T-4033: a line's entries on a piece whose tracks were laid again (single doubled, a double made single, the
         // running side flipped) take the track that now runs their way, in the same edit
         let ops = if rerouted { self.rekey_ops(&der) } else { vec![] };
         if !ops.is_empty() {
-            if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch) {
+            if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
                 merge_derived(&mut t, &mut der, t2, der2);
                 inv = Op::Batch(vec![inv2, inv]);
             }
@@ -154,7 +154,7 @@ impl TrackWorld {
             let (affected, pool) = self.affected_lines(&info, &t, &der, &frozen, manual_xo, allow_mend, &cx);
             let (ops, mut pass_rows) = self.rederive_ops(&affected, &frozen, info.track_or_station, &cx);
             if !ops.is_empty() {
-                if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch) {
+                if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
                     merge_derived(&mut t, &mut der, t2, der2);
                     inv = Op::Batch(vec![inv2, inv]);
                 }
@@ -162,7 +162,7 @@ impl TrackWorld {
             let aff_ids: Vec<u32> = affected.iter().map(|x| x.0).collect();
             let vops = self.via_ops(&aff_ids);
             if !vops.is_empty() {
-                if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(vops), watch) {
+                if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(vops), watch, !trial) {
                     merge_derived(&mut t, &mut der, t2, der2);
                     inv = Op::Batch(vec![inv2, inv]);
                 }

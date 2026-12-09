@@ -99,6 +99,8 @@ pub struct TrackApi {
     placed_turnbacks: HashMap<(u32, u32), crossovers::TurnbackRecord>,
     /// T-3975: pending crossover offer when a line edit failed for want of crossovers.
     crossover_offer: Option<crossovers::CrossoverOffer>,
+    /// T-5475: active during a dry run (`edits::dry`), holding the rollback stack for trial commits.
+    dry: Option<edits::DryRun>,
     /// T-3092: the crossing legs of the flyovers the last route asked about lays, each with its ramps.
     route_legs: Vec<(Vec<Pi>, geom::Ramps)>,
     /// T-5770: per-track platform polylines of the last station preview (`preview_platform_way`).
@@ -392,6 +394,7 @@ impl TrackApi {
             auto_crossovers: true,
             placed_turnbacks: HashMap::new(),
             crossover_offer: None,
+            dry: None,
             route_legs: vec![],
             preview_way: vec![],
             route_flyover_edges: vec![],

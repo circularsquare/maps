@@ -33,13 +33,6 @@ impl PlatReach {
     }
 }
 
-/// Whether `commit_runs` commits to the world (`Real`) or only checks without touching state (`Dry`).
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Commit {
-    Real,
-    Dry,
-}
-
 /// The way trains run at a one-way or one-track station (radians, world frame), as `line_stop_ways` draws it.
 fn only_heading(net: &Network, s: u32) -> Option<f64> {
     net.leg_heading(s).or_else(|| net.one_side(s).map(|w| net.node_heading[s as usize] + if w == 0 { 0.0 } else { PI }))
@@ -277,7 +270,7 @@ impl TrackApi {
     pub fn platform_stop(&mut self, id: u32, station: u32, side: u32, place: u32) -> u32 {
         let side = side.min(ONLY as u32) as u8;
         match self.plan_click(id, station, side, place) {
-            Ok((runs, pre_ops, kind)) => match self.commit_runs(id, runs, pre_ops, kind, false, Commit::Real) {
+            Ok((runs, pre_ops, kind)) => match self.commit_runs(id, runs, pre_ops, kind, false) {
                 Ok(code) => code,
                 Err(why) => self.refuse_reach(id, why),
             },
@@ -295,7 +288,7 @@ impl TrackApi {
         if !remove_at(&mut d.runs, run as usize, idx as usize) {
             return self.refuse(Issue::LinePath { line: id });
         }
-        self.commit_runs(id, d.runs, vec![], EditKind::Removal, true, Commit::Real).unwrap_or(0)
+        self.commit_runs(id, d.runs, vec![], EditKind::Removal, true).unwrap_or(0)
     }
 
     /// T-5263 / T-5416 §2.1: insert `(station, side, place)` into exact-mode line `id` right after `(run, after_idx)`,
@@ -324,7 +317,7 @@ impl TrackApi {
             vec![]
         };
         d.runs[r].insert(pos, RunStop::pinned(station, side_u8, place_opt));
-        match self.commit_runs(id, d.runs, way_ops, EditKind::Add, true, Commit::Real) {
+        match self.commit_runs(id, d.runs, way_ops, EditKind::Add, true) {
             Ok(code) => code,
             Err(why) => self.refuse_reach(id, why),
         }
@@ -504,7 +497,7 @@ impl TrackApi {
         vec![Op::Line { id, data: Some(d) }]
     }
 
-    /// T-5416 §2: the single commit path for every rail stop edit (`Real` or `Dry`).
+    /// T-5416 §2: the single commit path for every rail stop edit.
     pub(super) fn commit_runs(
         &mut self,
         id: u32,
@@ -512,20 +505,18 @@ impl TrackApi {
         pre_ops: Vec<Op>,
         kind: EditKind,
         allow_dup: bool,
-        mode: Commit,
     ) -> Result<u32, PlatReach> {
         let Some(mut d) = self.w.net.line_data(id) else { return Err(PlatReach::NoRoute) };
         d.runs = runs;
-        self.commit_line(id, d, pre_ops, kind, allow_dup, mode)
+        self.commit_line(id, d, pre_ops, kind, allow_dup)
     }
 
     /// `commit_runs` for line data `d` whose other kept settings (`only`) changed with its runs.
-    pub(super) fn commit_line(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool, mode: Commit) -> Result<u32, PlatReach> {
-        self.commit_line_in(id, d, pre_ops, kind, allow_dup, mode, false)
+    pub(super) fn commit_line(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool) -> Result<u32, PlatReach> {
+        self.commit_line_in(id, d, pre_ops, kind, allow_dup, false)
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn commit_line_in(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool, mode: Commit, keep_kind: bool) -> Result<u32, PlatReach> {
+    pub(super) fn commit_line_in(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool, keep_kind: bool) -> Result<u32, PlatReach> {
         if d.bus.is_some() || d.ferry.is_some() {
             return Err(PlatReach::NoRoute);
         }
@@ -536,9 +527,6 @@ impl TrackApi {
             d.loop_kind = crate::track::net::LoopKind::None;
         }
         if kind == EditKind::Removal {
-            if mode == Commit::Dry {
-                return Ok(0);
-            }
             let pre_inv = if pre_ops.is_empty() {
                 None
             } else {
@@ -576,15 +564,10 @@ impl TrackApi {
             d.path = vec![];
             d.back = None;
             d.sync_stops(&self.w.net);
-            return match mode {
-                Commit::Dry => Ok(0),
-                Commit::Real => {
-                    let mut all = pre_ops;
-                    all.push(Op::Line { id, data: Some(d) });
-                    let op = if all.len() == 1 { all.pop().unwrap() } else { Op::Batch(all) };
-                    Ok(self.run(op))
-                }
-            };
+            let mut all = pre_ops;
+            all.push(Op::Line { id, data: Some(d) });
+            let op = if all.len() == 1 { all.pop().unwrap() } else { Op::Batch(all) };
+            return Ok(self.run(op));
         }
 
         // EditKind::Add: cheapest cycle on existing track (`route_on_track`, falling back to per-run `route_runs`);
@@ -597,25 +580,14 @@ impl TrackApi {
         }
         let mut refused = None;
         if let Some(ld) = routed_existing {
-            match mode {
-                Commit::Dry => match self.validate_line_turnbacks_dry(id, ld, pre_ops.clone(), allow_dup, EditKind::Add) {
-                    Ok(()) => return Ok(0),
-                    Err(Issue::OneTrackStop { .. } | Issue::NoWayBack { .. }) => {}
-                    Err(why) => return Err(reach_of(why)),
-                },
-                Commit::Real => {
-                    let before_hops = self.snapshot_line_hops(id);
-                    let r = self.run_line_turnbacks_kind(id, ld, pre_ops.clone(), allow_dup, EditKind::Add);
-                    if r == 0 {
-                        self.check_detour_offer(id, &before_hops);
-                        return Ok(0);
-                    }
-                    if !self.issues.iter().any(|i| matches!(i, Issue::OneTrackStop { .. } | Issue::NoWayBack { .. })) {
-                        return Ok(r);
-                    }
-                    refused = Some(r);
-                }
+            let r = self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, ld, pre_ops.clone(), allow_dup, EditKind::Add));
+            if r == 0 {
+                return Ok(0);
             }
+            if !self.issues.iter().any(|i| matches!(i, Issue::OneTrackStop { .. } | Issue::NoWayBack { .. })) {
+                return Ok(r);
+            }
+            refused = Some(r);
         }
 
         // Needs crossovers: plan through `plan_crossovers_for_edit_inner` while `pre_ops` is sketched.
@@ -628,16 +600,11 @@ impl TrackApi {
         let res = match (outcome, offer_opt) {
             (PlacerOutcome::Offer, Some(mut offer)) => {
                 offer.pre_ops = pre_ops.clone();
-                match mode {
-                    Commit::Dry => self.validate_offer_dry(offer).map(|()| 0).map_err(reach_of),
-                    Commit::Real => {
-                        self.crossover_offer = Some(offer);
-                        let code = self
-                            .finish_placer(id, PlacerOutcome::Offer)
-                            .unwrap_or_else(|| self.refuse(Issue::LinePath { line: id }));
-                        Ok(code)
-                    }
-                }
+                self.crossover_offer = Some(offer);
+                let code = self
+                    .finish_placer(id, PlacerOutcome::Offer)
+                    .unwrap_or_else(|| self.refuse(Issue::LinePath { line: id }));
+                Ok(code)
             }
             (PlacerOutcome::NoRoom { from, to }, _) => Err(PlatReach::NoRoom(from, to)),
             _ => Err(PlatReach::NoRoute),
@@ -649,11 +616,13 @@ impl TrackApi {
         }
     }
 
-    /// T-5416 §2.2: true read-only dry-run of `platform_stop`, sharing `plan_click` + `commit_runs(..., Commit::Dry)`.
+    /// T-5416 §2.2 / T-5475: a dry run of `platform_stop`.
     pub(crate) fn can_platform_stop(&mut self, id: u32, station: u32, side: u8, place: u32) -> PlatReach {
-        match self.plan_click(id, station, side, place) {
-            Ok((runs, pre, kind)) => self.commit_runs(id, runs, pre, kind, false, Commit::Dry).err().unwrap_or(PlatReach::Ok),
-            Err(why) => why,
+        let out = self.dry(false, |a| a.platform_stop(id, station, side as u32, place));
+        if out.value == 0 || out.offer {
+            PlatReach::Ok
+        } else {
+            out.issues.into_iter().next().map_or(PlatReach::NoRoute, reach_of)
         }
     }
 
@@ -1069,7 +1038,7 @@ impl TrackApi {
         }
         let edges: Vec<u32> = pieces.iter().map(|x| x.0).collect();
         let mut ops: Vec<Op> = pieces.into_iter().map(|(pid, d)| Op::Edge { id: pid, data: Some(d) }).collect();
-        if let Ok((st_ops, _)) = self.way_station_ops(&ops, &edges) {
+        if let Ok(st_ops) = self.way_station_ops(&ops, &edges) {
             ops.extend(st_ops);
         }
         let conns = self.way_conns(&ops);

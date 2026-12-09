@@ -67,7 +67,7 @@ impl TrackApi {
                 serves: stop,
             });
         }
-        match self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Add, false, super::platforms::Commit::Real) {
+        match self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Add, false) {
             Ok(code) => code,
             Err(_) => self.refuse(Issue::LinePath { line: id }),
         }

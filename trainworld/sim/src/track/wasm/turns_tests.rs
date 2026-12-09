@@ -250,7 +250,7 @@ fn t5415_crossover_past_junction() {
 }
 
 /// Test 6: one line edit gives the same crossovers from every entry point: the edit (`run_line_turnbacks`), its dry run
-/// (`validate_line_turnbacks_dry`, laying nothing) and an old save's load (`mend_old_cycles`).
+/// (laying nothing) and an old save's load (`mend_old_cycles`).
 #[test]
 fn t5415_same_choice_every_entry() {
     let (mut a, _, _) = double_line(true, 0);
@@ -263,7 +263,8 @@ fn t5415_same_choice_every_entry() {
     assert!(!edit.is_empty());
 
     let d = a.w.net.line_data(0).unwrap();
-    assert!(a.validate_line_turnbacks_dry(0, d, vec![], false, EditKind::Add).is_ok(), "{}", a.issues());
+    let out = a.dry(false, |a| a.run_line_turnbacks_kind(0, d, vec![], false, EditKind::Add));
+    assert_eq!(out.value, 0, "{:?}", out.issues);
     assert_eq!(places(&a), edit, "the dry run lays nothing more");
 
     let (mut bare, _, _) = double_line(false, 0);

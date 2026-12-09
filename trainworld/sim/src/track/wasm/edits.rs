@@ -42,7 +42,6 @@ impl TrackApi {
     /// refused if the cash is short.
     pub(crate) fn run(&mut self, op: Op) -> u32 {
         self.crossover_offer = None;
-        self.pay_owed();
         // T-3889: a stop edit may make a line a tram line or a train line
         let op = match op {
             Op::Line { id, data: Some(mut d) } => {
@@ -51,6 +50,8 @@ impl TrackApi {
             }
             op => op,
         };
+        if self.dry.is_some() { return self.dry_commit(op); }
+        self.pay_owed();
         let fleet = self.fleet;
         let at = self.edit_start();
         let before = self.w.svc.before_edit(&self.w.net, at);
@@ -73,6 +74,7 @@ impl TrackApi {
     /// $220 on her Asia save), which made it a paid edit, answered only with its rows.
     pub(super) fn run_answered(&mut self, op: Op) -> u32 {
         self.crossover_offer = None;
+        if self.dry.is_some() { return self.dry_commit(op); }
         if self.join {
             return self.unrefused(|a| a.run(op));
         }
@@ -97,6 +99,7 @@ impl TrackApi {
     /// waits in `owed_pending` for the next edit's result or `settle_owed`. Run first in every edit, undo, redo, trial
     /// with services and reload, so each reads, pays and undoes as on the whole path.
     pub(super) fn pay_owed(&mut self) {
+        debug_assert!(self.dry.is_none(), "a commit point without the dry guard");
         while self.pay_owed_step() {}
     }
 
@@ -241,6 +244,7 @@ impl TrackApi {
 
     /// `run_unrecorded`; `with_edit`: taken back with the player's edit before it (`apply_off_history`).
     pub(super) fn run_off_history(&mut self, op: Op, with_edit: bool) -> u32 {
+        if self.dry.is_some() { return self.dry_commit(op); }
         self.pay_owed();
         let fleet = self.fleet;
         let at = self.edit_start();
@@ -268,6 +272,7 @@ impl TrackApi {
     /// Run `op` with an explicit construction charge `charge` (trains still priced as usual), final or undoable.
     pub(super) fn run_priced(&mut self, op: Op, charge: f64, final_: bool) -> u32 {
         self.crossover_offer = None;
+        if self.dry.is_some() { return self.dry_commit(op); }
         self.pay_owed();
         let fleet = self.fleet;
         let at = self.edit_start();
@@ -283,6 +288,7 @@ impl TrackApi {
 
     /// A final, charged edit (see the module comment), trains included.
     pub(super) fn run_charged(&mut self, op: Op) -> u32 {
+        if self.dry.is_some() { return self.dry_commit(op); }
         self.pay_owed();
         let fleet = self.fleet;
         let at = self.edit_start();
@@ -323,6 +329,7 @@ impl TrackApi {
     /// `before`: the services before the edit, for the trains running on (`note_changes`); None for an answered edit,
     /// whose services and trains are owed (`run_answered`).
     pub(super) fn settle(&mut self, r: Result<(EditResult, f64), ChargeError>, before: Option<&crate::track::service::Before>) -> u32 {
+        debug_assert!(self.dry.is_none(), "a commit point without the dry guard");
         self.last_trains = 0.0;
         if let (Ok(_), Some(before)) = (&r, before) {
             self.w.svc.note_changes(&self.w.net, before, self.edit_at);
@@ -1112,6 +1119,11 @@ impl TrackApi {
     }
     pub(super) fn step(&mut self, redo: bool) -> u32 {
         self.crossover_offer = None;
+        if let Some(d) = self.dry.as_mut() {
+            debug_assert!(!redo);
+            if let Some(inv) = d.undo.pop() { self.w.unsketch(inv); }
+            return 0;
+        }
         self.pay_owed();
         let fleet = self.fleet;
         let at = self.edit_start();
@@ -1150,7 +1162,69 @@ pub(super) fn lane_of(tracks: u8) -> u8 {
     }
 }
 
+/// Active state for a dry run (`TrackApi::dry`): each trial commit pushes its inverse here.
+pub(super) struct DryRun { mend: bool, undo: Vec<Op> }
+
+/// What a dry run (`TrackApi::dry`) returned and observed before rolling back.
+pub(crate) struct DryOut<T> {
+    pub(crate) value: T,
+    pub(crate) issues: Vec<Issue>,
+    pub(crate) rows: Vec<crate::track::world::LineImpact>,
+    pub(crate) offer: bool,
+}
+
 impl TrackApi {
+    /// T-5475: run `f` in dry mode so every commit point applies a checked trial instead of a real edit,
+    /// then unsketch every trial commit in reverse order and restore every field mutated outside commits.
+    pub(crate) fn dry<T>(&mut self, mend: bool, f: impl FnOnce(&mut Self) -> T) -> DryOut<T> {
+        debug_assert!(self.dry.is_none(), "nested dry run");
+        let saved = (
+            std::mem::take(&mut self.issues),
+            std::mem::take(&mut self.impact),
+            self.money_short.take(),
+            self.crossover_offer.take(),
+            std::mem::take(&mut self.removal_done),
+            self.placed_turnbacks.clone(),
+            self.w.net.line_broken.clone(),
+        );
+        self.dry = Some(DryRun { mend, undo: vec![] });
+        let value = f(self);
+        let (out_issues, rows, offer) = (std::mem::take(&mut self.issues), std::mem::take(&mut self.impact), self.crossover_offer.is_some());
+        for inv in self.dry.take().unwrap().undo.into_iter().rev() { self.w.unsketch(inv); }
+        (self.issues, self.impact, self.money_short, self.crossover_offer, self.removal_done, self.placed_turnbacks) =
+            (saved.0, saved.1, saved.2, saved.3, saved.4, saved.5);
+        for (slot, was) in self.w.net.line_broken.iter_mut().zip(saved.6) { *slot = was; }
+        DryOut { value, issues: out_issues, rows, offer }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn kept_gen(&mut self) -> u64 { self.kept_now(); self.kept.gen }
+
+    fn dry_commit(&mut self, op: Op) -> u32 {
+        let mend = self.dry.as_ref().unwrap().mend;
+        match self.w.dry_apply(op, mend) {
+            Ok((inv, rows)) => {
+                self.dry.as_mut().unwrap().undo.push(inv);
+                self.issues.clear();
+                self.impact = rows;
+                self.money_short = None;
+                0
+            }
+            Err(e) => {
+                let n = e.len() as u32;
+                self.impact.clear();
+                self.issues = e;
+                n.max(1)
+            }
+        }
+    }
+
+    /// Take back the edit just made without leaving it on the redo stack (in dry mode, undo the trial commit).
+    pub(super) fn take_back(&mut self) {
+        let _ = self.step(false);
+        if self.dry.is_none() { self.w.clear_redo(); }
+    }
+
     /// T-4272: `f` with no limit on what it may spend: a station or a track delete is never refused for money.
     pub(super) fn unrefused(&mut self, f: impl FnOnce(&mut Self) -> u32) -> u32 {
         let was = std::mem::replace(&mut self.unlimited, true);

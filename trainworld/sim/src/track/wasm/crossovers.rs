@@ -1815,10 +1815,13 @@ impl TrackApi {
     /// T-5055: after a rail line edit succeeds, checks changed hops for a long way around (`>= 1.5x` length or `>= 2 min`
     /// slower) and stores a detour crossover offer when one fits.
     pub(super) fn run_line_turnbacks(&mut self, id: u32, d: LineData) -> u32 {
-        let is_rail = d.bus.is_none() && d.ferry.is_none();
-        let before_hops = if is_rail { self.snapshot_line_hops(id) } else { HashSet::new() };
-        let r = self.run_line_turnbacks_inner(id, d, vec![], false);
-        if r == 0 && is_rail {
+        self.with_detour_offer(id, |a| a.run_line_turnbacks_inner(id, d, vec![], false))
+    }
+
+    pub(super) fn with_detour_offer(&mut self, id: u32, f: impl FnOnce(&mut Self) -> u32) -> u32 {
+        let before_hops = if self.dry.is_none() { self.snapshot_line_hops(id) } else { HashSet::new() };
+        let r = f(self);
+        if r == 0 && self.dry.is_none() {
             self.check_detour_offer(id, &before_hops);
         }
         r
@@ -1829,7 +1832,7 @@ impl TrackApi {
     }
 
     pub(super) fn run_line_turnbacks_kind(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind) -> u32 {
-        match self.run_line_turnbacks_core(id, d, pre_ops, allow_dup, kind, false) {
+        match self.run_line_turnbacks_core(id, d, pre_ops, allow_dup, kind) {
             Ok(r) => r,
             Err(issue) => self.refuse(issue),
         }
@@ -1854,12 +1857,7 @@ impl TrackApi {
         }
     }
 
-    /// T-5348 / T-5416: read-only dry-run of `run_line_turnbacks_core` without mutating world state, `placed_turnbacks`, or `issues`.
-    pub(super) fn validate_line_turnbacks_dry(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind) -> Result<(), Issue> {
-        self.run_line_turnbacks_core(id, d, pre_ops, allow_dup, kind, true).map(|_| ())
-    }
-
-    fn run_line_turnbacks_core(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind, dry_run: bool) -> Result<u32, Issue> {
+    fn run_line_turnbacks_core(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind) -> Result<u32, Issue> {
         let pre_inv = if pre_ops.is_empty() {
             None
         } else {
@@ -1889,18 +1887,10 @@ impl TrackApi {
         let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.clone()) };
         let removal = kind == EditKind::Removal;
         let broken = |w: &crate::track::world::TrackWorld| !removal && w.net.line_ok(id) && w.net.line_exact[id as usize] && w.net.line_broken[id as usize];
-        let run_dry = |this: &mut Self, op: Op| -> Result<u32, Issue> {
-            match this.w.trial_check(op, broken) {
-                Ok(true) => Err(Issue::LinePath { line: id }),
-                Ok(false) => Ok(0),
-                Err(mut v) => Err(v.swap_remove(0)),
-            }
-        };
         let commit = |this: &mut Self, op: Op, free: bool| -> Result<u32, Issue> {
             let r = if free { this.run_free(op, false) } else { this.run(op) };
             if r == 0 && broken(&this.w) {
-                let _ = this.step(false);
-                this.w.clear_redo();
+                this.take_back();
                 return Err(Issue::LinePath { line: id });
             }
             Ok(r)
@@ -1911,7 +1901,7 @@ impl TrackApi {
         let base_inv = if enabled { self.w.sketch(base_op.clone(), false).ok() } else { None };
         let Some(base_inv) = base_inv else {
             let base_op = if is_rail && !enabled { self.cycle_on_track(id, base_op) } else { base_op };
-            return if dry_run { run_dry(self, base_op) } else { commit(self, base_op, had_pre) };
+            return commit(self, base_op, had_pre);
         };
         let mut laid = Laid { sketched: vec![base_inv], ..Laid::default() };
         let no_room = self.lay_line(id, false, MidRun::UntilClosed, refuse_room, &mut laid).err();
@@ -1922,15 +1912,10 @@ impl TrackApi {
             return Err(Issue::NoRoomForCrossovers { line: id, from, to });
         }
         if laid.ops.is_empty() {
-            return if dry_run { run_dry(self, base_op) } else { commit(self, base_op, had_pre) };
+            return commit(self, base_op, had_pre);
         }
         let mut all = base_ops;
         all.extend(laid.ops);
-        if dry_run {
-            let res = run_dry(self, Op::Batch(all));
-            self.release(&laid.nodes, &laid.edges);
-            return if res == Ok(0) { res } else { run_dry(self, base_op) };
-        }
         // (blueprint turnback splits and rejoins on constructed track are never charged, as `run_answered`)
         match commit(self, Op::Batch(all), true) {
             Ok(0) => {
@@ -2418,7 +2403,7 @@ impl TrackApi {
         outcome
     }
 
-    /// Read-only planner for `Commit::Dry`: returns `(PlacerOutcome, Option<CrossoverOffer>)` without touching `self.crossover_offer`.
+    /// Read-only crossover planner: returns `(PlacerOutcome, Option<CrossoverOffer>)` without touching `self.crossover_offer`.
     pub(super) fn plan_crossovers_for_edit_inner(&mut self, edit: PendingLineEdit) -> (PlacerOutcome, Option<CrossoverOffer>) {
         let (id, d, via) = match &edit {
             PendingLineEdit::Line { id, data, .. } | PendingLineEdit::Detour { id, data, .. } => (*id, data, false),
@@ -2469,25 +2454,14 @@ impl TrackApi {
     /// T-3975 / T-5049: apply the pending crossover offer together with its line edit (and any turnback crossovers) in one
     /// undoable edit, without charging construction for blueprint crossovers on constructed track.
     pub(super) fn apply_crossover_offer(&mut self) -> u32 {
-        match self.apply_crossover_offer_core(false) {
+        let Some(offer) = self.crossover_offer.take() else { return 1 };
+        match self.apply_offer_inner(offer) {
             Ok(r) => r,
             Err(issue) => self.refuse(issue),
         }
     }
 
-    /// T-5348 / T-5416: read-only dry-run of a `CrossoverOffer` without mutating `crossover_offer`, world state, `placed_turnbacks`, or `issues`.
-    pub(super) fn validate_offer_dry(&mut self, offer: CrossoverOffer) -> Result<(), Issue> {
-        self.apply_offer_inner(offer, true).map(|_| ())
-    }
-
-    fn apply_crossover_offer_core(&mut self, dry_run: bool) -> Result<u32, Issue> {
-        let Some(offer) = self.crossover_offer.take() else {
-            return if dry_run { Err(Issue::LinePath { line: 0 }) } else { Ok(1) };
-        };
-        self.apply_offer_inner(offer, dry_run)
-    }
-
-    fn apply_offer_inner(&mut self, offer: CrossoverOffer, dry_run: bool) -> Result<u32, Issue> {
+    fn apply_offer_inner(&mut self, offer: CrossoverOffer) -> Result<u32, Issue> {
         let line = offer.line;
         let abort = |this: &mut Self, mut laid: Laid| -> Result<u32, Issue> {
             this.unsketch_laid(&mut laid);
@@ -2525,23 +2499,13 @@ impl TrackApi {
         }
         self.unsketch_laid(&mut laid);
         let broken = |w: &crate::track::world::TrackWorld| w.net.line_ok(line) && w.net.line_exact[line as usize] && w.net.line_broken[line as usize];
-        if dry_run {
-            let res = self.w.trial_check(Op::Batch(std::mem::take(&mut laid.ops)), broken);
-            self.release(&laid.nodes, &laid.edges);
-            return match res {
-                Ok(true) => Err(Issue::LinePath { line }),
-                Ok(false) => Ok(0),
-                Err(mut v) => Err(v.swap_remove(0)),
-            };
-        }
         let r = self.run_free(Op::Batch(std::mem::take(&mut laid.ops)), false);
         if r != 0 {
             self.release(&laid.nodes, &laid.edges);
             return Ok(r);
         }
         if broken(&self.w) {
-            let _ = self.step(false);
-            self.w.clear_redo();
+            self.take_back();
             self.release(&laid.nodes, &laid.edges);
             return Err(Issue::LinePath { line });
         }
@@ -2552,8 +2516,7 @@ impl TrackApi {
                 (p.0 - xy.0).hypot(p.1 - xy.1) < 2.0
             });
             if !survived {
-                let _ = self.step(false);
-                self.w.clear_redo();
+                self.take_back();
                 return Err(Issue::LinePath { line: *id });
             }
         }

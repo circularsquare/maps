@@ -79,10 +79,8 @@ impl TrackApi {
 
     /// T-4038: `oneway_effects_many` for `set_tracks_way`.
     pub fn track_way_effects(&mut self, edges: &[u32], slots: &[u8], ways: &[u8]) -> Vec<f64> {
-        let set = zip3(edges, slots, ways);
-        let plan = self.oneway_plan(&set, true);
-        self.release_way_plan(&plan);
-        effect_rows(plan)
+        let out = self.dry(true, |a| a.set_tracks_way(edges, slots, ways));
+        if out.value == 0 { effect_rows(&out.rows) } else { vec![] }
     }
 
     /// T-4038: `oneway_reach` for `set_tracks_way`: the pieces the tracks `slots[k]` of `edges[k]` spread to.
@@ -154,9 +152,9 @@ impl TrackApi {
         }
     }
 
-    /// T-5430: what `delete_station_track` would do to lines, as `track_removal_lines`: dry-run of the exact edit op.
+    /// T-5430: what `delete_station_track` would do to lines, as `track_removal_lines`: a dry run of the edit.
     pub fn station_track_removal_lines(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], at: u32) -> Vec<f64> {
-        super::links::flat_rows(self.station_track_rows(edges, slots, parts, at))
+        super::links::flat_rows(self.removal_rows(&[], |a| a.delete_station_track(edges, slots, parts, at)))
     }
 }
 
@@ -172,18 +170,6 @@ impl TrackApi {
         let plan = self.plan_removal(&targets, &[], false, false);
         self.w.unsketch(inv);
         Ok((pre, plan?))
-    }
-
-    /// Removal preview rows for `delete_station_track`, dry-running the same `Op::Batch([pre, plan.ops])`.
-    pub(super) fn station_track_rows(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], at: u32) -> Option<Vec<super::links::RemovalRow>> {
-        match self.track_plan(edges, slots, parts, at) {
-            Ok((pre, plan)) => {
-                let rows = self.removal_rows(Op::Batch([pre, plan.ops].concat()), &plan.stations);
-                self.release(&plan.fresh.0, &plan.fresh.1);
-                rows
-            }
-            Err(_) => None,
-        }
     }
 
     /// T-5430: a track removed at station `at` goes through it, as any track without a platform there does
@@ -286,10 +272,8 @@ impl TrackApi {
 
     /// `oneway_effects` for `set_edges_oneway`: each line once, however many of the pieces it uses.
     pub fn oneway_effects_many(&mut self, edges: &[u32], dirs: &[u8]) -> Vec<f64> {
-        let set: Vec<(u32, u8, u8)> = edges.iter().zip(dirs).map(|(&e, &d)| (e, 0, d)).collect();
-        let plan = self.oneway_plan(&set, false);
-        self.release_way_plan(&plan);
-        effect_rows(plan)
+        let out = self.dry(true, |a| a.set_edges_oneway(edges, dirs));
+        if out.value == 0 { effect_rows(&out.rows) } else { vec![] }
     }
 }
 
@@ -320,14 +304,10 @@ fn zip3(edges: &[u32], slots: &[u8], ways: &[u8]) -> Vec<(u32, u8, u8)> {
     edges.iter().zip(slots).zip(ways).map(|((&e, &s), &w)| (e, s, w)).collect()
 }
 
-/// A way change's edit and the lines it affects (`way_lines`, T-5417).
-pub(super) type WayPlan = (Op, Vec<crate::track::world::LineImpact>);
-
 /// Stage-1 compat adapter (notes/T-5417.md §3): maps `LineImpact` rows to the old 3-number wire format
 /// `[line, kind (0 broken, 1 rerouted, 2 stop moved), station]`. Deleted in T-5417b.
-pub(super) fn effect_rows(plan: Result<WayPlan, Issue>) -> Vec<f64> {
+pub(super) fn effect_rows(rows: &[crate::track::world::LineImpact]) -> Vec<f64> {
     use crate::track::world::Impact;
-    let Ok((_, rows)) = plan else { return vec![] };
     let mut out = vec![];
     let mut lines: Vec<u32> = rows.iter().map(|r| r.line).collect();
     lines.sort_unstable();
@@ -504,10 +484,10 @@ impl TrackApi {
 
     /// T-4877 / T-5417: a way plan (`oneway_plan`) made an edit of one undoable batch: the nodes it made new (a station's
     /// joint, `with_clear`) are released where it does not go through.
-    pub(super) fn run_way_plan(&mut self, plan: Result<WayPlan, Issue>) -> u32 {
-        let fresh = plan.as_ref().map_or(vec![], |p| self.fresh_nodes(std::slice::from_ref(&p.0)));
+    pub(super) fn run_way_plan(&mut self, plan: Result<Op, Issue>) -> u32 {
+        let fresh = plan.as_ref().map_or(vec![], |op| self.fresh_nodes(std::slice::from_ref(op)));
         let r = match plan {
-            Ok((op, _)) => self.run_free(op, false),
+            Ok(op) => self.run_free(op, false),
             Err(i) => self.refuse(i),
         };
         if r != 0 {
@@ -516,28 +496,19 @@ impl TrackApi {
         r
     }
 
-    /// T-4877: the nodes a way plan made new, released: it is only looked at (the effects), not made.
-    pub(super) fn release_way_plan(&mut self, plan: &Result<WayPlan, Issue>) {
-        if let Ok(p) = plan {
-            let fresh = self.fresh_nodes(std::slice::from_ref(&p.0));
-            self.release(&fresh, &[]);
-        }
-    }
-
     /// The edges' new data and the lines it changes, each with the path through its stops that does not
     /// run against it (None: it has no way). A line that goes both ways runs every track it uses
     /// both ways, so setting track one way changes any line over it: its forward path moves
     /// off an entry against the flag, and its return run takes its own way back
     /// (`Network::back_path_of`). A loop that runs one way only needs its path to avoid the flag.
     /// `set` is (piece, slot, way), single track only unless `tracks` (`spread_ways`); one op per piece.
-    pub(super) fn oneway_plan(&mut self, set: &[(u32, u8, u8)], tracks: bool) -> Result<WayPlan, Issue> {
-        let ((op, rows), made) = self.with_clear(|a| a.oneway_plan_on(set, tracks))?;
+    pub(super) fn oneway_plan(&mut self, set: &[(u32, u8, u8)], tracks: bool) -> Result<Op, Issue> {
+        let (op, made) = self.with_clear(|a| a.oneway_plan_on(set, tracks))?;
         // T-4877: a station that could not stay where pieces of two track counts meet moves first (`with_clear`)
-        let op = if made.is_empty() { op } else { Op::Batch(made.into_iter().chain([op]).collect()) };
-        Ok((op, rows))
+        Ok(if made.is_empty() { op } else { Op::Batch(made.into_iter().chain([op]).collect()) })
     }
 
-    fn oneway_plan_on(&mut self, set: &[(u32, u8, u8)], tracks: bool) -> Result<WayPlan, Issue> {
+    fn oneway_plan_on(&mut self, set: &[(u32, u8, u8)], tracks: bool) -> Result<Op, Issue> {
         let net = &self.w.net;
         let mut pieces: Vec<(u32, EdgeData)> = vec![];
         for (edge, slot, way) in spread_ways(net, set, tracks)? {
@@ -555,16 +526,13 @@ impl TrackApi {
                 d.tracks.set_slot_way(slot as usize, way, net.right_hand);
             }
         }
-        let mut edges: Vec<u32> = pieces.iter().map(|x| x.0).collect();
+        let edges: Vec<u32> = pieces.iter().map(|x| x.0).collect();
         let mut ops: Vec<Op> = pieces.into_iter().map(|(id, d)| Op::Edge { id, data: Some(d) }).collect();
         // (on each piece's final tracks: two tracks swapped in one call pass through A A;
         //  T-4980: sketch them with way_conns so voted ways from connections are derived too)
-        let (stations, voted_edges) = self.way_station_ops(&ops, &edges)?;
-        edges.extend(voted_edges);
-        edges.sort_unstable();
-        edges.dedup();
+        let stations = self.way_station_ops(&ops, &edges)?;
         ops.extend(stations);
-        self.way_lines(ops, edges, false, true)
+        Ok(self.way_op(ops))
     }
 
     /// T-4770 (T-4758 stage 1), T-4980: the station ops a change of the ways of `edge_ops` makes, reading derived ways
@@ -573,17 +541,15 @@ impl TrackApi {
     /// takes them by slot on the tracks they serve today where a piece there gets ways of its own (by the axis a platform
     /// would follow its side onto the other track); moved (`Issue::StationClear`, T-4877) onto the piece with more tracks
     /// where it cannot (`pinned_at`) and a piece there runs two tracks one way. By-track stations stay on their tracks
-    /// (their derived `station_one` follows the track's new way automatically). Also returns `der.ways` (all pieces whose
-    /// derived ways changed).
-    pub(super) fn way_station_ops(&mut self, edge_ops: &[Op], edited: &[u32]) -> Result<(Vec<Op>, Vec<u32>), Issue> {
+    /// (their derived `station_one` follows the track's new way automatically).
+    pub(super) fn way_station_ops(&mut self, edge_ops: &[Op], edited: &[u32]) -> Result<Vec<Op>, Issue> {
         if edge_ops.is_empty() {
-            return Ok((vec![], vec![]));
+            return Ok(vec![]);
         }
         let mut sketch_ops = edge_ops.to_vec();
         sketch_ops.extend(self.way_conns(edge_ops));
         let (inv, der) = self.w.sketch_der(Op::Batch(sketch_ops)).map_err(|mut v| v.swap_remove(0))?;
-        let der_ways = der.ways;
-        let mut changed: Vec<u32> = edited.iter().chain(&der_ways).copied().filter(|&e| self.w.net.edge_ok(e) && self.w.net.edge_recs[e as usize].n() > 1).collect();
+        let mut changed: Vec<u32> = edited.iter().chain(&der.ways).copied().filter(|&e| self.w.net.edge_ok(e) && self.w.net.edge_recs[e as usize].n() > 1).collect();
         changed.sort_unstable();
         changed.dedup();
         struct StationInfo {
@@ -635,7 +601,7 @@ impl TrackApi {
                 ops.push(Op::Station { node: m, data: Some(sd) });
             }
         }
-        Ok((ops, der_ways))
+        Ok(ops)
     }
 
     /// T-4797, T-5041: the station ops for tracks taken out of pieces that keep two or more (`kept`: piece, the slots
@@ -679,14 +645,11 @@ impl TrackApi {
         Ok(shifts)
     }
 
-    /// T-5417: build the way-change op (`ops` + `way_conns`) and compute its impact through the single pass
-    /// (`trial_impact`). Lines left with no way are reported as `Impact::Broken` instead of refused.
-    pub(super) fn way_lines(&mut self, mut ops: Vec<Op>, _edges: Vec<u32>, _planned: bool, _keep: bool) -> Result<WayPlan, Issue> {
+    /// Build the way-change op (`ops` + `way_conns`) without running a trial; the edit's own pass computes impact.
+    pub(super) fn way_op(&self, mut ops: Vec<Op>) -> Op {
         let conns = self.way_conns(&ops);
         ops.extend(conns);
-        let op = if ops.len() == 1 { ops.remove(0) } else { Op::Batch(ops) };
-        let rows = self.w.trial_impact(op.clone()).map_err(|mut v| v.swap_remove(0))?;
-        Ok((op, rows))
+        if ops.len() == 1 { ops.remove(0) } else { Op::Batch(ops) }
     }
 }
 

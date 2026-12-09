@@ -265,11 +265,13 @@ impl TrackWorld {
     /// T-5170: recompute and store station spreads for platform edits in `plan` (refreshing affected already-spread
     /// neighbors' S lengths on their existing pieces only, never re-spreading them against newly drawn track). Returns
     /// `NoRoomToSpread` issues only for real platform edits (and nearby stations' held-until-Construct spreads).
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn apply_spread_updates(
         &mut self,
         plan: SpreadPlan,
         followed_stations: &[u32],
         validate: bool,
+        note: bool,
         inv: &mut Op,
         t: &mut super::net::Touch,
         der: &mut super::net::Derived,
@@ -396,7 +398,7 @@ impl TrackWorld {
         process_full(&self.net, &soft, false, &[], &mut done, &mut spread_ops, &mut seamed_neighbors, &mut spread_issues);
 
         if !spread_ops.is_empty() {
-            if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(spread_ops)) {
+            if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(spread_ops), true, note) {
                 merge_derived(t, der, t2, der2);
                 *inv = Op::Batch(vec![inv2, std::mem::replace(inv, Op::Batch(vec![]))]);
             }
@@ -443,7 +445,7 @@ impl TrackWorld {
                 }
             }
             if !adj_ops.is_empty() && spread_issues.is_empty() {
-                if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(adj_ops)) {
+                if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(adj_ops), true, note) {
                     merge_derived(t, der, t2, der2);
                     *inv = Op::Batch(vec![inv2, std::mem::replace(inv, Op::Batch(vec![]))]);
                 }
