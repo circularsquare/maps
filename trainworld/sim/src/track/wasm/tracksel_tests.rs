@@ -56,8 +56,13 @@ fn leg_ways(a: &TrackApi, x: f64, y: f64) -> Vec<u8> {
         .collect()
 }
 
+fn reversals(a: &TrackApi, l: u32) -> usize {
+    let net = &a.w.net;
+    net.runs_partway_reversals(net.line_runs(l), [net.line_path(l), &net.back_path(l).unwrap_or_default()], net.line_balloon(l))
+}
+
 /// T-3662: switching one kerbside piece of a leg both ways takes the whole leg with it, out to the split, and every
-/// line on the scene still runs (or the switch is refused naming the line it would break, never accepted quietly).
+/// line on the scene still runs without adding partway reversals.
 #[test]
 fn t3662_one_kerbside_piece_switched() {
     for right_hand in [true, false] {
@@ -65,20 +70,30 @@ fn t3662_one_kerbside_piece_switched() {
         let lines = [line(&mut a, &[p, q]), line(&mut a, &[p, n, s, q]), line(&mut a, &[p, n]), line(&mut a, &[s, q])];
         let what = format!("right hand {right_hand}");
         assert_eq!(leg_ways(&a, 2500.0, 30.0).len(), 1, "{what}: the leg is one piece, its stop on it (T-4037)");
+        let before: Vec<_> = lines
+            .iter()
+            .map(|&l| {
+                let net = &a.w.net;
+                (net.line_runs(l).clone(), net.line_path(l).to_vec(), net.back_path(l).unwrap_or_default(), net.line_balloon(l))
+            })
+            .collect();
         let piece = edge_near(&a, 2500.0, 30.0);
-        let r = a.set_edge_oneway(piece, 3);
-        let net = &a.w.net;
-        if r == 0 {
-            assert_eq!(leg_ways(&a, 2500.0, 30.0), vec![0], "{what}: the whole leg both ways");
-            for l in lines {
-                // Under T-5417 a way change may break a line rather than refuse; unbroken lines must pass check_line.
-                assert_eq!(net.line_broken[l as usize], net.check_line(l).is_err(), "{what}: line {l} broken matches check_line, {:?}", net.check_line(l));
-            }
-        } else {
-            assert!(matches!(a.issues[..], [Issue::OneWayNoWay { .. }]), "{what}: {}", a.issues());
-            assert!(lines.iter().all(|&l| !net.line_broken[l as usize]), "{what}: nothing broken");
+        assert_eq!(a.set_edge_oneway(piece, 3), 0, "{what}: {}", a.issues());
+        assert_eq!(leg_ways(&a, 2500.0, 30.0), vec![0], "{what}: the whole leg both ways");
+        for (&l, (runs, path, back, balloon)) in lines.iter().zip(&before) {
+            let net = &a.w.net;
+            assert!(!net.line_broken[l as usize], "{what}: line {l} broken, check_line: {:?}, runs: {:?}", net.check_line(l), net.line_runs(l));
+            assert!(net.check_line(l).is_ok(), "{what}: line {l} check_line: {:?}", net.check_line(l));
+            let was = net.runs_partway_reversals(runs, [path.as_slice(), back.as_slice()], *balloon);
+            let now = reversals(&a, l);
+            assert!(now <= was, "{what}: line {l} reversals went from {was} to {now}, runs: {:?}", a.w.net.line_runs(l));
         }
-        eprintln!("{what}: switch {r} {}", a.issues());
+        assert!(
+            a.w.net.line_runs(lines[1]).iter().all(|r| !(r.iter().any(|x| x.serves == n) && r.iter().any(|x| x.serves == s))),
+            "{what}: line {} stops at both N and S in one run: {:?}",
+            lines[1],
+            a.w.net.line_runs(lines[1])
+        );
     }
 }
 

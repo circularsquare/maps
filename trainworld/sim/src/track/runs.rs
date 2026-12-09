@@ -708,22 +708,33 @@ pub(crate) fn resplit(net: &Network, runs: &Runs, exact: bool, stops: &[u32], on
     (!(same(&next[0], &runs[0]) && same(&next[1], &runs[1]))).then_some(next)
 }
 
-/// Propose a re-split of `d` on `path`, route the candidate with `route`, settle it, and accept it only when routing
-/// succeeds and the routed run 0 splits the settled candidate the same way; otherwise returns `None` and the caller
-/// keeps the old runs.
+/// Propose a re-split of `d` on `base`, route the candidate with `route`, settle it, and accept it only when routing
+/// succeeds, the settled candidate reverses partway no more often than `base` (when `base` still runs), and the routed
+/// run 0 splits the settled candidate the same way; otherwise returns `None` and the caller keeps the old runs.
 pub(crate) fn resplit_routed<T>(
     net: &Network,
     d: &LineData,
-    path: Option<&[PathEntry]>,
+    base: Option<[&[PathEntry]; 2]>,
     cx: &ComplexesOnce,
     mut route: impl FnMut(&LineData) -> Option<([Vec<PathEntry>; 2], T)>,
 ) -> Option<(Runs, [Vec<PathEntry>; 2], T)> {
-    let cand = resplit(net, &d.runs, d.exact, &d.stops, d.one_way, path, cx)?;
+    let cand = resplit(net, &d.runs, d.exact, &d.stops, d.one_way, base.map(|b| b[0]), cx)?;
     let mut trial = d.clone();
     trial.runs = cand.clone();
     let (cy_runs, extra) = route(&trial)?;
     let mut settled = cand.clone();
     settle_auto(net, &mut settled, &cy_runs, d.balloon());
+    if let Some(base) = base {
+        let base_runs = !base[0].is_empty()
+            && net.path_runs(base[0])
+            && (d.runs[1].is_empty() || (!base[1].is_empty() && net.path_runs(base[1])));
+        if base_runs
+            && net.runs_partway_reversals(&settled, [&cy_runs[0], &cy_runs[1]], d.balloon())
+                > net.runs_partway_reversals(&d.runs, base, d.balloon())
+        {
+            return None;
+        }
+    }
     resplit(net, &settled, d.exact, &d.stops, d.one_way, Some(&cy_runs[0]), cx).is_none().then_some((cand, cy_runs, extra))
 }
 

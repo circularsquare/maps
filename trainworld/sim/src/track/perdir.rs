@@ -653,7 +653,8 @@ impl Network {
     pub fn stop_ways(&self, l: u32) -> Vec<StopWay> {
         let (stops, path, rules, runs) = (self.line_stops(l), self.line_path(l), self.line_rules(l), self.line_runs(l));
         let picks = crate::track::runs::picks_of(runs);
-        if path.is_empty() || !stops.iter().any(|&s| self.node_ok(s) && (self.way_limited(s) || self.has_sister_pick(&picks, stops, s))) {
+        let has_pick = |s: u32| picks.iter().any(|&(a, b)| a == s && !stops.contains(&b));
+        if path.is_empty() || !stops.iter().any(|&s| self.node_ok(s) && (self.way_limited(s) || has_pick(s))) {
             return vec![];
         }
         let fwd_opt = crate::track::runs::run_nodes_opt(runs, stops, 0);
@@ -673,7 +674,7 @@ impl Network {
                 let Some(h) = self.leg_heading(s).filter(|_| !rules.ones.iter().any(|x| x.0 == s)) else { continue };
                 if stopped[j] && fwd_opt[j] == Some(s) { h } else { h + PI }
             } else {
-                if !stopped[j] || (!self.way_limited(s) && !self.has_sister_pick(&picks, stops, s)) || k == 0 || k >= last || rev.contains(&k) {
+                if !stopped[j] || (!self.way_limited(s) && !has_pick(s)) || k == 0 || k >= last || rev.contains(&k) {
                     continue;
                 }
                 let Some(side) = self.arrive_side(sn.arr[k - 1]) else { continue };

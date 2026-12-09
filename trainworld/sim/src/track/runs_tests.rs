@@ -604,9 +604,10 @@ fn kerbside_complex(right_hand: bool) -> (TrackApi, [u32; 4]) {
     (a, [p, q, n, s])
 }
 
-/// T-5674 (Round 2): on `kerbside` (both running hands, N and S in one complex), P-N-Q stands at S for the opposite
-/// run while N's leg is one-way, returns to N in both runs when flipped to two-way, regains S when flipped back, and
-/// passes N in the other run when the complex is separated; every line stays unbroken and `resplit` is None at every step.
+/// T-5674 (Round 2) / T-5529 (E20): on `kerbside` (both running hands, N and S in one complex), P-N-Q stands at S for
+/// the opposite run while N's leg is one-way, keeps S when flipped to two-way where reaching N needs a partway reversal
+/// (E20), holds through the flip back, and passes N in the other run when the complex is separated; every line stays
+/// unbroken and `resplit_routed` is None at every step.
 #[test]
 fn t5674_resplit_invariant_across_leg_flips() {
     for right_hand in [true, false] {
@@ -623,8 +624,14 @@ fn t5674_resplit_invariant_across_leg_flips() {
             for &l in &lines {
                 let net = &a.w.net;
                 assert!(!net.line_broken[l as usize], "rh={right_hand} {tag} line {l} broken: {:?}", net.check_line(l));
-                let stale = resplit(net, net.line_runs(l), net.line_exact[l as usize], net.line_stops(l), net.line_one_way[l as usize], Some(net.line_path(l)), &cx);
-                assert!(stale.is_none(), "rh={right_hand} {tag} line {l} resplit not None: {stale:?}\nstored={:?}", net.line_runs(l));
+                let d = net.line_data(l).expect("live line");
+                let bp = net.back_path(l).unwrap_or_default();
+                let stale = resplit_routed(net, &d, Some([&d.path, &bp]), &cx, |trial| {
+                    let mut t = trial.clone();
+                    crate::track::net::CycleInput::on_track(net, l, &mut t)
+                        .then(|| ([t.path.clone(), t.back.as_ref().map_or_else(Vec::new, |b| b.path.clone())], ()))
+                });
+                assert!(stale.is_none(), "rh={right_hand} {tag} line {l} resplit_routed not None: {:?}\nstored={:?}", stale.map(|x| x.0), net.line_runs(l));
             }
             // T-5675: readers agree with stored runs — chip `at` matches stored stand-in, service run 0's stop node equals `run_nodes`.
             let runs = a.w.net.line_runs(l_pnq);
@@ -660,22 +667,17 @@ fn t5674_resplit_invariant_across_leg_flips() {
 
         let piece = scenes::piece_near(&a, 2500.0, 30.0);
         let orig_way = a.w.net.edge_way(piece);
+        let before_two_way = a.w.net.line_runs(l_pnq).clone();
         assert_eq!(a.set_edge_oneway(piece, 3), 0, "rh={right_hand}: {}", a.issue_text());
         check_all(&a, "two-way");
-        assert_eq!(has_stand_in(&a), (2, 0), "rh={right_hand}: two-way leg returns both runs to N with no stand-in");
+        assert_eq!(has_stand_in(&a), (1, 1), "rh={right_hand}: E20 keeps stand-in S where reaching N needs a partway reversal");
+        assert_eq!(a.w.net.line_runs(l_pnq), &before_two_way, "rh={right_hand}: E20 keeps stored runs unchanged across two-way toggle");
 
         let before_back = a.w.net.line_runs(l_pnq).clone();
         assert_eq!(a.set_edge_oneway(piece, orig_way), 0, "rh={right_hand}: {}", a.issue_text());
-        if right_hand {
-            // North leg runs westbound (run 1): the stored path still runs via a turnback at N, so re-split refuses and keeps the runs.
-            for &l in &lines {
-                assert!(!a.w.net.line_broken[l as usize], "rh={right_hand} back-to-one-way line {l} broken: {:?}", a.w.net.check_line(l));
-            }
-            assert_eq!(a.w.net.line_runs(l_pnq), &before_back, "rh={right_hand}: flipped back keeps runs when stored path still runs via turnback");
-        } else {
-            check_all(&a, "back-to-one-way");
-            assert_eq!(has_stand_in(&a), (1, 1), "rh={right_hand}: one-way leg restores stand-in S");
-        }
+        check_all(&a, "back-to-one-way");
+        assert_eq!(a.w.net.line_runs(l_pnq), &before_back, "rh={right_hand}: flipped back keeps runs unchanged");
+        assert_eq!(has_stand_in(&a), (1, 1), "rh={right_hand}: one-way leg keeps stand-in S");
 
         assert_eq!(a.separate(n, s, &[n, s]), 0, "rh={right_hand}: {}", a.issue_text());
         check_all(&a, "separated");
