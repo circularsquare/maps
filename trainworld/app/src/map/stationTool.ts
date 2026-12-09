@@ -901,8 +901,8 @@ function ghostReads(tk: Tools, h: Spot, w: NonNullable<ReturnType<typeof clickWo
     const joined=!!r.pick && r.pick.length>=STATION_PICK_HEADER && r.pick[PICK_HDR.joined]>=0;
     return !joined && d<=PICK_KEEP_PX && r.pk===lateralKey(tk,s) ? r : undefined;
   };
-  // (T-3963, T-4849, T-5163: an answer stands for the lateral lane it was asked on; sliding along a refused track
-  // keeps hitting `known`, while moving laterally across tracks immediately re-checks)
+  // (T-3963, T-4849, T-5163: an answer stands for the lateral lane it was asked on; moving laterally across tracks
+  // immediately re-checks)
   const known=(s:Spot)=>{ const r=answerAt(s); return r && r.pk===lateralKey(tk,s) ? r.issues : undefined; };
   const likely=(s:Spot)=>answerAt(s)?.issues;
   const cand=(s:Spot):Candidate=>s.kind==="node"?{kind:"node",node:s.node}:{kind:"edge",edge:s.edge,frac:fractionAlong(n.edgePts.get(s.edge)??[],s.lx,s.ly)};
@@ -946,10 +946,11 @@ export function checkGhost(tk: Tools) {
   tk.guess=guess;
   const one=tk.pickAt();
   const atOf=(s:Spot)=>s.kind==="node"?{kind:"node" as const,node:s.node,...one}:{kind:"edge" as const,edge:s.edge,...tk.pack(s.lx,s.ly),...one};
-  // a track the worker refused a few px away, on the same lateral lane, is not asked again, so while the
-  // pointer moves each new spot's answer gets further down the list
+  // the first spot's answer is the box drawn when every spot is refused, so it is asked at each spot as an accepted
+  // one is (T-5882); a later track refused a few px away on the same lateral lane is not asked again, so each move
+  // costs one check whether the track is refused or accepted
   const trial=(s:Spot)=>{
-    const k=known(s);
+    const k=s===spots[0]?undefined:known(s);
     if (k) return Promise.resolve(k);
     const pk=lateralKey(tk, s);
     return new Promise<string[]|null>((res)=>tk.client.checkStation(atOf(s),platform,(ok,issues,_cost,pick,way)=>{
