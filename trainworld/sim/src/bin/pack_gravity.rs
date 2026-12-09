@@ -6,7 +6,7 @@
 //!       [--zone-m 2000] [--decay-km K] [--decay-pow A] [--decay-flat-km D] [--border-factor F]
 //!       [--tol 1e-4] [--coarse UNDER --ends FILE] [--threads 1]
 //!       (defaults: kernel::Params; the border factor's is 1, no effect; the flat near end's is
-//!       `kernel::flat_near_km` of the curve, T-1091)
+//!       `kernel::flat_near_km` of the curve and the header's country, T-1091)
 //!
 //! `--threads` (T-3473): the balance's passes over this many threads, same result to the bit; sized to
 //! the caller's core claim, one by default.
@@ -111,7 +111,7 @@ fn main() {
     } else {
         kernel::build_zones(&city, p.zone_m)
     };
-    p.decay_flat_km = flat.unwrap_or_else(|| kernel::flat_near_km(p.decay_km, p.decay_pow));
+    p.decay_flat_km = flat.unwrap_or_else(|| kernel::flat_near_km(p.decay_km, p.decay_pow, hv["country"].as_str().unwrap_or("")));
     if let Some(under) = coarse {
         let path = ends_path.as_ref().expect("--coarse needs --ends");
         let raw = std::fs::read(path).unwrap_or_else(|e| panic!("{path}: {e}"));

@@ -94,10 +94,15 @@ DECAY_KM_US = 30.0
 # Japan's telework share of the workers not at home, outside the three big metros: MLIT 2024, 16.8%
 # of employed, at 2 days in 5 (research/japan.md)
 TELEWORK_JP = 0.168 * 0.4
+# Every Japanese pack's commute curve (T-5548 B, Anita 2026-12-09), (pow, km), with no flat near end
+# (kernel::flat_near_km takes none for Japan): set against MLIT's travel survey by straight-line
+# distance, where the census-fitted curves (pow 1.2-2.2, km 16-160, held flat inside 2 km) sent 1.78x
+# the survey's commutes at 2-5 km and 0.72x at 10-20 km (notes/T-5548.md H, J)
+DECAY_JP = (1.0, 10.0)
 
 
 def _japan_metro(cid, origin, prefectures, neighbours, water_extracts, extract, boundary_notes, region_name,
-                 telework, decay, **extra):
+                 telework, **extra):
     """A Japanese metro's config (T-420, T-431, T-432): Japan's census inputs (pipeline/japan.py)
     over CITIES[cid]'s prefectures, read when each input runs."""
     def units():
@@ -123,7 +128,7 @@ def _japan_metro(cid, origin, prefectures, neighbours, water_extracts, extract, 
         "iso2": "JP",
         "telework": telework,
         "at_home": lambda lat, lon: __import__("japan").at_home_share(lat, lon, units()),
-        "decay_pow": decay[0], "decay_km": decay[1],
+        "decay_pow": DECAY_JP[0], "decay_km": DECAY_JP[1],
         **extra,
         "region_name": region_name,
         "latin_names": True,
@@ -459,10 +464,6 @@ CITIES = {
         # telework survey has 37.5% of Greater Tokyo's employed teleworking, judged at 2 days in 5
         # (research/japan.md)
         telework=0.15,
-        # fitted on the 2020 census municipality flows with this pack's own homes and jobs
-        # (curves/t420_curve.py); flat from power 1.85 (London's) to 2.3, and only the steep end keeps
-        # the census's 33.5% working in their own municipality
-        decay=(2.2, 80.0),
         od_share={"RJAA": 0.8},  # Narita's transfer passengers, judgement
     ),
     # T-431: Keihanshin, four prefectures whole (notes/archive/t0001-0499/T-431.md)
@@ -474,9 +475,6 @@ CITIES = {
         # at home by municipality of work (table 4, T-465); MLIT 2024 telework, Kinki 24.4% of
         # employed, 2 days in 5 as Tokyo
         telework=0.098,
-        # Tokyo's curve: ties the best fit on the 2020 census flows with this pack's margins (17.7%
-        # misplaced, curves/t420_curve.py) and keeps the census's 41% in their own municipality
-        decay=(2.2, 80.0),
     ),
     # T-431: Chukyo, three prefectures whole; Mie is in Geofabrik's Kansai, so features from both
     # extracts (osm_features.read keeps an object in both once)
@@ -488,20 +486,16 @@ CITIES = {
         # at home by municipality of work (table 4, T-465); MLIT 2024 telework, Chukyo 19.6% of
         # employed, 2 days in 5 as Tokyo
         telework=0.078,
-        # Tokyo's curve: ties the best fit on the 2020 census flows with this pack's margins (12.6%
-        # misplaced, curves/t420_curve.py) and keeps the census's 51% in their own municipality
-        decay=(2.2, 80.0),
     ),
     # T-432: Japan's regional metros, whole prefectures (Sapporo: Ishikari subprefecture), Tokyo's
-    # inputs; telework is MLIT's 2024 share outside the three big metros (TELEWORK_JP); curves in
-    # notes/archive/t0001-0499/T-432.md
+    # inputs; telework is MLIT's 2024 share outside the three big metros (TELEWORK_JP); their census
+    # curve fits (DECAY_JP replaced them) in notes/archive/t0001-0499/T-432.md
     "fuk": _japan_metro(
         "fuk", (130.4207, 33.5897),  # Hakata Station
         ["40"],  # Fukuoka
         ["35", "41", "43", "44"],  # Yamaguchi over the Kanmon strait, Saga, Kumamoto, Oita
         ["asia/japan/kyushu", "asia/japan/chugoku"], "asia/japan/kyushu", "notes/archive/t0001-0499/T-432.md", "Fukuoka",
         telework=TELEWORK_JP,  # census at home 8.6%
-        decay=(2.0, 32.0),  # fitted, curves/t420_curve.py
     ),
     "spk": _japan_metro(
         "spk", (141.3508, 43.0687),  # Sapporo Station
@@ -510,9 +504,6 @@ CITIES = {
         ["01-kamikawa", "01-rumoi", "01-tokachi", "01-oshima", "01-hiyama"],
         ["asia/japan/hokkaido"], "asia/japan/hokkaido", "notes/T-3688.md", "Sapporo",
         telework=TELEWORK_JP,  # census at home 8.5%
-        # the zone rule (japan_zones.fit) on the pack's census flows: misplaced 10.2% (lowest 9.9%), own
-        # municipality 56.5% against the census's 56.3% (notes/T-3688.md)
-        decay=(2.2, 160.0),
     ),
     "sdj": _japan_metro(
         "sdj", (140.8824, 38.2601),  # Sendai Station
@@ -520,7 +511,6 @@ CITIES = {
         ["03", "05", "06", "07"],  # Iwate, Akita, Yamagata, Fukushima
         ["asia/japan/tohoku"], "asia/japan/tohoku", "notes/archive/t0001-0499/T-432.md", "Sendai",
         telework=TELEWORK_JP,  # census at home 9.5%
-        decay=(1.8, 50.0),  # fitted, curves/t420_curve.py
     ),
     "hij": _japan_metro(
         "hij", (132.4757, 34.3975),  # Hiroshima Station
@@ -528,7 +518,6 @@ CITIES = {
         ["31", "32", "33", "35", "38"],  # Tottori, Shimane, Okayama, Yamaguchi, Ehime over the straits
         ["asia/japan/chugoku", "asia/japan/shikoku"], "asia/japan/chugoku", "notes/archive/t0001-0499/T-432.md", "Hiroshima",
         telework=TELEWORK_JP,  # census at home 8.2%
-        decay=(1.9, 32.0),  # fitted, curves/t420_curve.py
     ),
     # T-276: a non-city zone (docs/zones.md 2): one county between two city zones. Same sources and
     # cells as a city; `kind` "zone" in the registry. Windham, New London and Litchfield went into
@@ -546,8 +535,7 @@ CITIES = {
 
 def _japan_zone(zid, z):
     """T-420 stage 3: a Japanese prefecture zone (or merged Hokkaido subprefectures) from
-    pipeline/japan_zones.json, Japan's inputs as the metro packs'; the curve is the zone's own fit
-    (japan_zones.fit) on the census flows."""
+    pipeline/japan_zones.json, Japan's inputs and curve (DECAY_JP) as the metro packs'."""
     units, nb = z["units"], z["neighbours"]
     return {
         "tier0": True, "kind": "zone", "name": z["name"],
@@ -566,7 +554,7 @@ def _japan_zone(zid, z):
         "iso2": "JP",
         "telework": TELEWORK_JP,
         "at_home": lambda lat, lon: __import__("japan").at_home_share(lat, lon, units),
-        "decay_pow": z.get("decay_pow", 2.2), "decay_km": z.get("decay_km", 80.0),
+        "decay_pow": DECAY_JP[0], "decay_km": DECAY_JP[1],
         "region_name": z["name"],
         "utc_offset": 9,
         "latin_names": True,

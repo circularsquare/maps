@@ -374,14 +374,14 @@ notes/T-420.md has the tables.
   inside each mesh by tier 0's proxy and scaled per municipality to the 2020 census's employed
   people by place of work (the economic census counts dispatched and multiple jobholders and no
   farms).
-- **Curve**: fitted on the census's municipality flows with the pack's own margins; only the steep
-  end keeps the census's share working in their own municipality: d^-2.2 exp(-d/80 km).
-  Keihanshin's and Chukyo's flows fit it as well as any other (T-431), so it is Japan's metro
-  curve. The regional metros fit a little flatter and shorter, each its own (T-432): Fukuoka
-  d^-2.0 exp(-d/32), Sendai d^-1.8 exp(-d/50), Hiroshima d^-1.9 exp(-d/32); Sapporo ties Tokyo's
-  curve and keeps it. Each non-city zone fits its own over a fixed grid (power 1.2-2.4, length
-  16-160 km; `japan_zones.fit`) on its at-home-corrected margins: most fit flatter and shorter
-  still (d^-1.4 exp(-d/16) the commonest).
+- **Curve**: one for every Japanese pack, d^-1.0 exp(-d/10 km) with no flat near end
+  (`build_city.DECAY_JP`, T-5548 B, Anita 2026-12-09), set against MLIT's travel survey by
+  straight-line distance band: the census fits below sent 1.78x the survey's commutes at 2-5 km
+  and 0.72x at 10-20 km (notes/T-5548.md H, J). Before it, each pack's own fit on the census's
+  municipality flows with its own margins: Tokyo d^-2.2 exp(-d/80 km), which Keihanshin, Chukyo
+  and Sapporo shared (T-431); Fukuoka d^-2.0 exp(-d/32), Sendai d^-1.8 exp(-d/50), Hiroshima
+  d^-1.9 exp(-d/32) (T-432); each non-city zone over a grid (power 1.2-2.4, length 16-160 km),
+  most d^-1.4 exp(-d/16) (its `curve_fit` in pipeline/japan_zones.json).
 - **Work from home**, per cell: the census's share working at home in the cell's municipality of
   work (table 4; 0.5% in Chiyoda, 21% in Suginami: shopkeepers and farmers work at home in the
   suburbs, office workers do not, T-465), then MLIT's 2024 telework survey share of the region's
@@ -444,8 +444,8 @@ notes/T-420.md has the tables.
   everything under 4 km in one), so nothing fitted its near end; extended inward from there, the
   steep ones kept two to three times the census's walking commutes in the home square (London
   18.5% walking against the census's 9.4%, Tokyo 23.9% against 7.5%). So a job in the home square
-  weighs as one in the next square: f(d) = f(max(d, 2 km)), one rule for every non-US pack
-  (`kernel::flat_near_km`). The US curve, fitted on LODES block pairs, matches short commutes
+  weighs as one in the next square: f(d) = f(max(d, 2 km)), one rule for every pack but the US
+  and (since T-5548) Japanese ones (`kernel::flat_near_km`). The US curve, fitted on LODES block pairs, matches short commutes
   already (3.2% in the home square against LODES's 3.5%) and keeps its near end. Why it may not
   carry over: where the units are small enough to see the near end (Japan's municipalities, the
   Mumbai and Sao Paulo surveys' bands), the flows want more short commutes than the flat end gives

@@ -62,8 +62,10 @@ levels:
    municipality or commune pairs, or on distance bands, or borrowed from those) is held flat inside
    2 km, f(d) = f(max(d, 2 km)) (`kernel::Curve`, `FLAT_NEAR_KM`), so a job in the home square (its
    own pair 1.04 km) weighs as one in the next square; pairs 2 km apart and more are as before. The
-   US curve, fitted on LODES block pairs, keeps its near end (`kernel::flat_near_km`: none on the
-   US curve, 2 km on any other). A pack carries its value in its gravity block (`decay_flat_km`;
+   US curve, fitted on LODES block pairs, keeps its near end, and so does every Japanese pack
+   (T-5548 B, Anita 2026-12-09: Japan's curve is set against MLIT's survey by straight-line
+   distance, near end included) (`kernel::flat_near_km`: none on the US curve or a pack of
+   country JP, 2 km on any other). A pack carries its value in its gravity block (`decay_flat_km`;
    absent, none), and every reader of the curve takes it from there: the runtime's table
    (`DemandApi::new` copies it into `Params::decay_flat_km`; `kernel::gravity` with no shipped
    factors uses the same), the joint solve and `read_pack.check_gravity`. A pack is solved with

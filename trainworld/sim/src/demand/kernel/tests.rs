@@ -2520,13 +2520,16 @@ fn mixed_zones() {
 
 /// T-1091: the flat near end weighs a job in the home square as one in the next square and
 /// leaves pairs 2 km apart and more as they were; a block's pairs take the mean over its
-/// squares of the flat curve; the US curve takes none; a pack solved with it keeps fewer
+/// squares of the flat curve; the US curve and Japanese packs take none; a pack solved with it keeps fewer
 /// commutes at home and opens from its factors only for the same flat near end.
 #[test]
 fn flat_near_end() {
     let (mut city, z0, z) = mixed_city();
-    assert_eq!(flat_near_km(US_DECAY_KM, US_DECAY_POW), 0.0);
-    assert_eq!(flat_near_km(80.0, 1.8), FLAT_NEAR_KM);
+    assert_eq!(flat_near_km(US_DECAY_KM, US_DECAY_POW, "US"), 0.0);
+    assert_eq!(flat_near_km(80.0, 1.8, "KR"), FLAT_NEAR_KM);
+    assert_eq!(flat_near_km(10.0, 1.0, "FR"), FLAT_NEAR_KM);
+    // T-5548 B: none on any Japanese pack, whatever its curve
+    assert_eq!((flat_near_km(10.0, 1.0, "JP"), flat_near_km(80.0, 2.2, "jp")), (0.0, 0.0));
     let c = Curve { km: 16.0, pow: 1.4, flat_km: FLAT_NEAR_KM };
     let c0 = Curve { flat_km: 0.0, ..c };
     let (f, d) = decay_table(z0.w, z0.h, z0.zone_m, c);

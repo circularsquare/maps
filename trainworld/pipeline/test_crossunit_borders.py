@@ -270,7 +270,7 @@ class UnifiedBordersTests(unittest.TestCase):
         self.assertEqual(borders.national("JP", "KR", b), 0.05)
         self.assertEqual(borders.national("US", "US", b), 1.0)
         self.assertEqual(b["admin1_default"]["US"], 0.23)
-        self.assertEqual(b["admin1_default"]["JP"], 0.5)
+        self.assertEqual(b["admin1_default"]["JP"], 1.0)
 
     def test_longhaul_open_area_and_border_floors(self):
         rule = borders.load_longhaul()

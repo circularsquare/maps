@@ -46,7 +46,7 @@
 //! balance, listed with the cross-pack commutes, their own pack's included.
 //!
 //! T-1091: every solved pack's curve is held flat inside `kernel::flat_near_km` of it (none on the
-//! US curve; `--flat-km D` for trials, 0 none), written to its gravity block; a fixed pack keeps its
+//! US curve nor in Japan, T-5548; `--flat-km D` for trials, 0 none), written to its gravity block; a fixed pack keeps its
 //! own. So rerunning a join applies the rule to the packs it solves.
 //!
 //! The balance (T-297) runs per group of packs joined by any pair within the cut, each to `--tol`
@@ -144,7 +144,7 @@ fn main() {
         // T-5548: a solved pack's curve takes its country's far end; a fixed one keeps the length it was solved at
         let far_km = if fixed { None } else { far_end::far_km_of(&borders, get("--far-km").as_deref(), &country) };
         let (base_km, km) = if fixed { (pg.decay_km, pg.decay_km) } else { far_end::pack_decay_km(&hv["gravity"], far_km) };
-        let flat_km = if fixed { pg.flat_km } else { get("--flat-km").map_or_else(|| kernel::flat_near_km(base_km, pg.decay_pow), |v| v.parse().unwrap()) };
+        let flat_km = if fixed { pg.flat_km } else { get("--flat-km").map_or_else(|| kernel::flat_near_km(base_km, pg.decay_pow, &country), |v| v.parse().unwrap()) };
         let curve = kernel::Curve { km, flat_km, ..pg.curve() };
         let (ftab, dtab) = kernel::decay_tables(&z, curve);
         let ids: Vec<String> = hv["regions"]["ids"].as_array().map(|a| a.iter().map(|v| v.as_str().unwrap_or("").to_string()).collect()).unwrap_or_else(|| vec!["".into()]);

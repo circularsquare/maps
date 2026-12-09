@@ -766,7 +766,7 @@ mod tests {
         assert_eq!(border(&b, "JP", "JP"), 1.0);
         assert_eq!(border(&b, "FI", "FI"), 1.0);
         assert_eq!(b["admin1_default"]["US"].as_f64(), Some(0.23));
-        assert_eq!(b["admin1_default"]["JP"].as_f64(), Some(0.5));
+        assert_eq!(b["admin1_default"]["JP"].as_f64(), Some(1.0));
         assert_eq!(b["pack_line_default"].as_f64(), Some(0.5));
     }
 }

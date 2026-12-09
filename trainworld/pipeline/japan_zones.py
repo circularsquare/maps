@@ -1,9 +1,8 @@
-"""T-420 stage 3: Japan's prefecture zones, planned, fitted and built as one batch.
+"""T-420 stage 3: Japan's prefecture zones, planned and built as one batch.
 
     python pipeline/japan_zones.py plan               write pipeline/japan_zones.json (needs the fetched inputs)
-    python pipeline/japan_zones.py build <id>         one zone: outline, curve, pack, places, routes, merge, checks
+    python pipeline/japan_zones.py build <id>         one zone: outline, pack, places, routes, merge, checks
     python pipeline/japan_zones.py run [<id> ...] [--jobs 3]    build zones in parallel, one process each
-    python pipeline/japan_zones.py fold               the fitted curves into japan_zones.json
 
 **Zones.** Every prefecture outside the seven metro packs is one zone. Hokkaido is its four
 standard regions (T-3688): Sapporo's pack takes Ishikari, Shiribeshi, Sorachi, Iburi and Hidaka,
@@ -16,9 +15,9 @@ scaled to the census's workers by place of work, P29 schools, OSM from the Geofa
 extract whose .poly holds the outline (water from every region near the box). Work at home: the
 census's at-home share by municipality of work plus MLIT's 16.8% telework outside the three big
 metros at 2 days in 5 (`wfh` in the JSON is the zone's mean, for reference). The
-curve is fitted on the census's municipality flows with the pack's own margins over a fixed grid
-(fit below), the lowest misplaced share, ties within 0.3 points going to the own-municipality
-share closest to the census's. A box over 150M pixels at 25 m takes 50 m water pixels.
+curve is Japan's (build_city.DECAY_JP, T-5548); `curve_fit` in the JSON keeps each zone's census fit
+it replaced (T-420, T-463: the lowest misplaced share of municipality flows on a grid of curves).
+A box over 150M pixels at 25 m takes 50 m water pixels.
 """
 import os
 os.environ.setdefault("OMP_NUM_THREADS", "1")
@@ -65,7 +64,6 @@ METRO = ["08", "11", "12", "13", "14", "26", "27", "28", "29", "21", "23", "24",
          "01-ishikari", "01-shiribeshi", "01-sorachi", "01-iburi", "01-hidaka"]
 REGIONS = ["hokkaido", "tohoku", "kanto", "chubu", "kansai", "chugoku", "shikoku", "kyushu"]
 TELEWORK = b.TELEWORK_JP
-GRID = [(pw, km) for pw in (1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4) for km in (16.0, 32.0, 50.0, 80.0, 160.0)]
 
 
 def _poly(region):
@@ -151,12 +149,11 @@ def plan():
               f"{px / 1e6:.0f}M px at 25 m, wfh {out[zid]['wfh']}, neighbours {nb}", flush=True)
     doc = {"task": "T-420 stage 3", "rule": __doc__.split("**Zones.**")[1].split("**Per zone.**")[0].strip(),
            "unit_population": {u: round(p) for u, p in pop.items()}, "zones": out}
-    if os.path.exists(OUT):  # keep fitted curves
+    if os.path.exists(OUT):  # keep the census fits' records
         old = json.load(open(OUT, encoding="utf-8"))["zones"]
         for zid, z in out.items():
-            for k in ("decay_pow", "decay_km", "curve_fit"):
-                if k in old.get(zid, {}):
-                    z[k] = old[zid][k]
+            if "curve_fit" in old.get(zid, {}):
+                z["curve_fit"] = old[zid]["curve_fit"]
     with open(OUT + ".part", "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
     os.replace(OUT + ".part", OUT)
@@ -174,93 +171,12 @@ def prefetch_ghsl():
         print(f"{zid}: GHSL tiles cached", flush=True)
 
 
-def miss(a, c):
-    a, c = np.asarray(a, float), np.asarray(c, float)
-    return 0.5 * float(np.abs(a / a.sum() - c / c.sum()).sum())
-
-
-def fit(zid, cfg, boundary, sig):
-    """The zone's curve on the census's municipality flows with the pack's own margins (as
-    curves/t420_curve.py, pack margins only, GRID): (pow, km, record)."""
-    import england
-    import tier0
-    units, nb = cfg["prefectures"], cfg["neighbours"]
-    lon0, lat0 = cfg["origin"]
-    sx = b.R_EARTH * np.radians(sig["lon"] - lon0) * np.cos(np.radians(lat0))
-    sy = b.R_EARTH * np.radians(sig["lat"] - lat0)
-    ms = japan.municipalities(units)
-    nl = len(ms)
-    ci = {m[0]: i for i, m in enumerate(ms)}
-    li, near = england.cell_units(sig["lat"], sig["lon"], [(m[0], m[3]) for m in ms])
-    pop, _ = japan.mesh_population(zid, boundary, sig, units, nb)
-    jobs, _ = japan.census_jobs(zid, boundary, sig, tier0.jobs_from(sig, 1.0), units, nb)
-    h = cfg["at_home"](sig["lat"], sig["lon"])
-    work_c = jobs * (1 - h) * (1 - cfg["telework"])
-    home_c = pop * work_c.sum() / pop.sum()
-    li = np.where(li < 0, 0, li)
-    for u, p in near.items():
-        li[p] = u
-    fl = japan.flows(units)
-    fl = fl[fl.h.isin(ci) & fl.w.isin(ci)]
-    zone, gx, gy = tier0.zones_of(sx, sy)
-    nz = len(gx)
-    d = tier0.zone_distances(gx, gy)
-    h_i, w_i, n = fl.h.map(ci).to_numpy(), fl.w.map(ci).to_numpy(), fl.n.to_numpy(float)
-    Cl = np.zeros((nl, nl))
-    np.add.at(Cl, (h_i, w_i), n)
-    H = np.bincount(zone, weights=home_c, minlength=nz)
-    J = np.bincount(zone, weights=work_c, minlength=nz)
-    P = np.zeros((nz, nl)); Q = np.zeros((nz, nl))
-    np.add.at(P, (zone, li), home_c); np.add.at(Q, (zone, li), work_c)
-    P /= np.maximum(P.sum(1, keepdims=True), 1e-12)
-    Q /= np.maximum(Q.sum(1, keepdims=True), 1e-12)
-    own_census = float(np.trace(Cl) / Cl.sum())
-    rows = []
-    for pw, km in GRID:
-        T = tier0.gravity(H, J, d, pw, km)
-        C = P.T @ T.astype(np.float64) @ Q
-        mean, _ = tier0.trip_stats(T, d)
-        rows.append({"pow": pw, "km": km, "misplaced": miss(C, Cl), "own": float(np.trace(C) / C.sum()), "mean_km": mean})
-    lo = min(r["misplaced"] for r in rows)
-    best = min((r for r in rows if r["misplaced"] <= lo + 0.003), key=lambda r: abs(r["own"] - own_census))
-    rec = {"commuters": float(n.sum()), "municipalities": nl, "zones": nz, "own_census": own_census,
-           "best": {k: round(v, 4) for k, v in best.items()}, "lowest_misplaced": round(lo, 4)}
-    print(f"curve: {n.sum():,.0f} census commuters with both ends inside, {nl} municipalities, {nz} zones; census own "
-          f"{own_census:.1%}; chosen d^-{best['pow']} exp(-d/{best['km']:g}) misplaced {best['misplaced']:.1%} "
-          f"(lowest {lo:.1%}), own {best['own']:.1%}, mean {best['mean_km']:.2f} km", flush=True)
-    return best["pow"], best["km"], rec
-
-
 def build(zid):
     """One zone, start to finish, in this process and its children; stops at the first failure."""
     import tier0
     t0 = time.time()
     cfg = b.CITIES[zid]
     japan.outline(zid)
-    boundary = tier0.build_boundary(zid, cfg)
-    memo = {}
-    orig = tier0.build_water
-
-    def water_once(c, bd):
-        if "m" not in memo:
-            memo["m"] = orig(c, bd)
-        return memo["m"]
-    tier0.build_water = water_once
-    curve = os.path.join(b.WORK, f"{zid}.jp_curve.json")
-    if "decay_pow" in json.load(open(OUT, encoding="utf-8"))["zones"][zid]:
-        pass
-    elif os.path.exists(curve):
-        c = json.load(open(curve))
-        cfg["decay_pow"], cfg["decay_km"] = c["pow"], c["km"]
-    else:
-        cache = os.path.join(b.WORK, f"{zid}.tier0_signals.npz")
-        mask = None if os.path.exists(cache) else water_once(cfg, boundary)[0]
-        sig = tier0.signals(zid, cfg, boundary, mask)
-        pw, km, rec = fit(zid, cfg, boundary, sig)
-        cfg["decay_pow"], cfg["decay_km"] = pw, km
-        with open(curve, "w") as f:
-            json.dump({"pow": pw, "km": km, **rec}, f, indent=1)
-    print(f"[{zid}] curve d^-{cfg['decay_pow']} exp(-d/{cfg['decay_km']}) at {time.time() - t0:.0f} s", flush=True)
     tier0.main(zid)
     print(f"[{zid}] pack at {time.time() - t0:.0f} s", flush=True)
     ex = cfg["extract"] if isinstance(cfg["extract"], list) else [cfg["extract"]]
@@ -295,21 +211,6 @@ def run(ids, jobs):
             print(line, flush=True)
 
 
-def fold():
-    """Each zone's fitted curve (data/work/<id>.jp_curve.json) into japan_zones.json."""
-    doc = json.load(open(OUT, encoding="utf-8"))
-    for zid, z in doc["zones"].items():
-        p = os.path.join(b.WORK, f"{zid}.jp_curve.json")
-        if os.path.exists(p):
-            c = json.load(open(p))
-            z["decay_pow"], z["decay_km"] = c["pow"], c["km"]
-            z["curve_fit"] = {"misplaced": c["best"]["misplaced"], "own": c["best"]["own"], "own_census": round(c["own_census"], 4),
-                              "commuters": round(c["commuters"]), "mean_km": c["best"]["mean_km"]}
-    with open(OUT + ".part", "w", encoding="utf-8") as f:
-        json.dump(doc, f, ensure_ascii=False, indent=1)
-    os.replace(OUT + ".part", OUT)
-
-
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     cmd, args = sys.argv[1], sys.argv[2:]
@@ -323,5 +224,3 @@ if __name__ == "__main__":
         jobs = int(args[args.index("--jobs") + 1]) if "--jobs" in args else 3
         ids = [a for a in args if not a.startswith("--") and not a.isdigit()] or list(json.load(open(OUT, encoding="utf-8"))["zones"])
         run(ids, jobs)
-    elif cmd == "fold":
-        fold()

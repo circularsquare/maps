@@ -713,9 +713,12 @@ pub const US_DECAY_POW: f32 = 0.8;
 pub const FLAT_NEAR_KM: f32 = 2.0;
 
 /// The flat near end a pack solved now takes for its curve (T-1091): none on the US curve, which
-/// was fitted at block level, `FLAT_NEAR_KM` on any other.
-pub fn flat_near_km(decay_km: f32, decay_pow: f32) -> f32 {
-    if (decay_km - US_DECAY_KM).abs() < 1e-6 && (decay_pow - US_DECAY_POW).abs() < 1e-6 {
+/// was fitted at block level, nor on Japan's (T-5548 B, Anita 2026-12-09: set against the travel
+/// survey's straight-line trip lengths, where the flat end piled commutes up at 2-5 km),
+/// `FLAT_NEAR_KM` on any other. `country`: the pack header's, any case.
+pub fn flat_near_km(decay_km: f32, decay_pow: f32, country: &str) -> f32 {
+    let us_curve = (decay_km - US_DECAY_KM).abs() < 1e-6 && (decay_pow - US_DECAY_POW).abs() < 1e-6;
+    if us_curve || country.eq_ignore_ascii_case("JP") {
         0.0
     } else {
         FLAT_NEAR_KM
