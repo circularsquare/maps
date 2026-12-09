@@ -190,6 +190,37 @@ def source_sha(root, name):
     return h.hexdigest()
 
 
+def vs_head(sim, tree):
+    """T-775: each file where the sim copy `sim` is not HEAD's sim/ of the tree `tree` ("<path> <how>", saying when the
+    tree's own sim/ has the copy's version: a change not yet committed); raises OSError when git cannot list HEAD."""
+    import hashlib
+    sim = Path(sim)
+    out = subprocess.run(["git", "-C", str(tree), "ls-tree", "-r", "HEAD", "sim"], capture_output=True, text=True)
+    if out.returncode != 0:
+        raise OSError(f"git ls-tree failed: {out.stderr.strip()[:200]}")
+
+    def blob(data):
+        return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+    head = {ln.split("\t", 1)[1]: ln.split("\t", 1)[0].split()[2] for ln in out.stdout.splitlines()}
+    diff = []
+    for rel, sha in head.items():
+        p = sim / rel[len("sim/"):]
+        if not p.exists():
+            diff.append((rel, "missing in the copy"))
+        elif sha not in (blob(d := p.read_bytes()), blob(d.replace(b"\r\n", b"\n"))):
+            diff.append((rel, "differs"))
+    for top, dirs, files in os.walk(sim):
+        if Path(top) == sim:
+            dirs[:] = [d for d in dirs if d not in ("target", "pkg")]  # build output
+        diff += [(rel, "not in HEAD") for f in files for rel in ["sim/" + (Path(top) / f).relative_to(sim).as_posix()] if rel not in head]
+    out = []
+    for rel, what in diff:
+        t, c = Path(tree) / rel, sim / rel[len("sim/"):]
+        same = t.exists() and c.exists() and t.read_bytes() == c.read_bytes()
+        out.append(f"{rel} {what}{' (as in the tree: not committed yet)' if same else ''}")
+    return out
+
+
 CODE = ("pipeline", "sim", "app", "checks", "tools")
 WHY_MIN = 40  # a retry of an unchanged failure names its diagnosis or task (rebuildq --why, world_run --retry-unchanged)
 

@@ -52,6 +52,96 @@ class RebuildRows(unittest.TestCase):
         self.assertIn("mad: claimed by live run 20261207-1", str(e.exception))
         self.assertIn("sev: gated (join it first)", str(e.exception))
 
+    def test_a_retry_keeps_rows_already_rebuilt_for_the_task(self):
+        """T-5889: the 12-08 retry of --rebuild T-5657 set 174 rows planned again, 5 h of builds."""
+        with self.run.held("plan", "test"):
+            doc = self.run.plan_doc()
+            for r in doc["metros"]:
+                r["source"] = {"rebuilt_for": "T-5711" if r["id"] != "bar" else "T-1"}
+            world_run.shared().write_atomic(self.run.plan_path, json.dumps(doc))
+        rows = self.take("mad,bar,vlc,sev")  # sev gated for T-5711: no refusal, joined
+        self.assertEqual([r["id"] for r in rows], ["mad", "bar", "sev"])  # vlc shipped for it: left out
+        self.run.claim(rows)
+        plan = {r["id"]: r["status"] for r in self.run.rows()}
+        self.assertEqual(plan, {"mad": "built", "bar": "planned", "vlc": "shipped", "sev": "gated"})
+
+    def test_a_row_planned_already_is_stamped_and_not_backed_up(self):
+        """A row planned before the first try is marked for the task too, so its retry keeps it once built; a planned row
+        is never in the backup, which covers what the claim resets."""
+        with self.run.held("plan", "test"):
+            doc = self.run.plan_doc()
+            doc["metros"].append(row("gra", "planned", 5))
+            world_run.shared().write_atomic(self.run.plan_path, json.dumps(doc))
+        rows = self.take("gra,bar")
+        self.assertEqual([r["id"] for r in rows if self.run.resets(r)], ["bar"])
+        self.run.claim(rows)
+        self.assertEqual({r["id"]: r["source"]["rebuilt_for"] for r in self.run.rows() if r["id"] in ("gra", "bar")},
+                         {"gra": "T-5711", "bar": "T-5711"})
+        self.run.set_row("gra", "gated")
+        self.assertTrue(self.run.rebuilt_already(next(r for r in self.run.rows() if r["id"] == "gra")))
+
+
+class GatedRows(unittest.TestCase):
+    """T-5883: a gated row stays gated until its own pack changes."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        (root / "pipeline").mkdir()
+        (root / "data/packs").mkdir(parents=True)
+        for i in ("a", "b"):
+            (root / f"data/packs/{i}.json").write_text("{}", encoding="utf-8")
+            (root / f"data/packs/{i}.bin").write_bytes(b"x")
+        rows = [row("a", "gated", 1), row("b", "gated", 2)]
+        for r in rows:
+            r["run"] = {"gate_sha": world_run.pack_sha(root / "data/packs", r["id"])}
+        (root / "pipeline" / "world_plan.json").write_text(json.dumps({"metros": rows}), encoding="utf-8")
+        self.root, self.run = root, world_run.Run({"jobs": 1, "root": str(root), "rows": "a,b"})
+
+    def test_only_a_changed_pack_goes_back_to_built_and_out_of_the_registry(self):
+        (self.root / "data/packs/b.bin").write_bytes(b"y")
+        self.assertEqual([r["id"] for r in self.run.select()], ["a", "b"])  # --rows takes gated rows to the join
+        gone = []
+        with mock.patch.object(self.run, "unregister", side_effect=gone.extend):
+            self.assertEqual(self.run.regate_changed(["a", "b"]), ["b"])
+        self.assertEqual(gone, ["b"])
+        self.assertEqual({r["id"]: r["status"] for r in self.run.rows()}, {"a": "gated", "b": "built"})
+
+    def test_no_hash_counts_as_changed(self):
+        self.run.set_row("a", gate_sha=None)
+        with mock.patch.object(self.run, "unregister"):
+            self.assertEqual(self.run.regate_changed(["a", "b"]), ["a"])
+
+
+class Cap(unittest.TestCase):
+    """T-5888: the OSM downloads kept at once never pass osm_sweep.KEEP_MAX."""
+
+    def test_over_cap_names_the_extracts_and_counts_what_is_on_disk(self):
+        import osm_sweep
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        osm = Path(tmp.name)
+        (osm / "old.osm.pbf").write_bytes(b"x" * 1000)
+        for c in osm_sweep.CACHES:
+            (osm / f"done{c}").write_bytes(b"x" * 100)
+        with mock.patch.object(osm_sweep, "KEEP_MAX", 1000 + 600 + 2200):
+            self.assertIsNone(osm_sweep.over_cap(osm, ["a/new", "done"], [], lambda e: 1000))
+            why = osm_sweep.over_cap(osm, ["a/new", "done"], ["b/other"], lambda e: 1000)
+        self.assertIn("a/new 0.00 GB", why)
+        self.assertIn("other live runs' b/other", why)
+        self.assertIn("Split the run by region", why)
+        self.assertIn("size unknown", osm_sweep.over_cap(osm, ["a/new"], [], lambda e: None))
+
+    def test_finished_keeps_an_extract_a_live_run_or_an_unfinished_asked_row_uses(self):
+        import osm_sweep
+        rows = [{"id": "a", "status": "shipped", "extracts": ["e1"]}, {"id": "b", "status": "planned", "extracts": ["e1"]},
+                {"id": "c", "status": "shipped", "extracts": ["e2"]}]
+        with mock.patch.object(osm_sweep, "queue", return_value=([], {})):
+            self.assertEqual(osm_sweep.finished([rows[0], rows[2]], rows, None), ["e1", "e2"])
+            self.assertEqual(osm_sweep.finished([rows[0], rows[2]], rows, None, busy=lambda r: r["id"] == "b"), ["e2"])
+            self.assertEqual(osm_sweep.finished(rows, rows, None), ["e2"])  # b asked of this run, unfinished
+
 
 class UnchangedParks(unittest.TestCase):
     """T-5719: a parked row is not built again while nothing changed since it parked (Mapun parked three times)."""

@@ -10,8 +10,12 @@ agent judgement (docs/world-run.md "Running the pipeline"; design notes/T-535.md
                                                                shipped packs whose seamless factor moved (T-2112)
     python -I pipeline/world_run.py status                     rows by status, parked reasons, locks
     python -I pipeline/world_run.py sweep-osm [--dry-run]      delete the OSM downloads of fully shipped extracts
+    python -I pipeline/world_run.py mark-gated --batch B [--rows a,b] [--dry]
+                                                               built rows batch B's gate shipped, their packs no
+                                                               newer than the verdict, set gated (T-5883)
 
-    select   --rows a,b,c  (in plan order, any status but shipped or gated) | --countries GB,PT |
+    select   --rows a,b,c  (in plan order, any status but shipped; gated ones go straight to the join) |
+             --countries GB,PT (planned, built and gated rows) |
              --limit N (the next N planned or half-done rows in plan order; default 10)
              --rows a,b,c --rebuild T-123  shipped (parked, built) rows built again on today's code
                               (T-4659, T-5711): the whole call is refused if any row is gated, held,
@@ -19,10 +23,13 @@ agent judgement (docs/world-run.md "Running the pipeline"; design notes/T-535.md
                               files and the packs of every country their joint solve touches are
                               backed up (tools/country/backup.py T123 <batch>), and the rows set
                               planned and claimed in one plan write, so no other run or replan
-                              takes them between. Builds replace the old pack; the newest freeze keeps
-                              it, unpublished, until the new one gates (freeze.py carried/). The
-                              run exits 3 if any of them ends unshipped (restore.py names the undo).
-                              With `plan`, what it would do; nothing written.
+                              takes them between. A row built, gated or shipped since a --rebuild of
+                              the same task set it planned (source.rebuilt_for, T-5889) keeps its
+                              status: a retry builds only what the last try did not. Builds replace
+                              the old pack; the newest freeze keeps it, unpublished, until the new
+                              one gates (freeze.py carried/). The run exits 3 if any of them ends
+                              unshipped (restore.py names the undo). With `plan`, what it would do;
+                              nothing written.
              --retry-unchanged "<why>"  build a parked --rows row unchanged since it parked (T-5719), else skipped
              --origins f.json with --rebuild, {id: [lon, lat]}: those rows' new origins, set in the
                               same plan write (old kept as source.origin_was; T-1765,
@@ -33,11 +40,11 @@ agent judgement (docs/world-run.md "Running the pipeline"; design notes/T-535.md
              --port P         the runner's own Vite for the gate's browser check (default 6360);
                               runners at once need a port each
              --no-browser     gate without the browser check
-             --no-join        stop after the regions: gated rows stay registered, status "gated",
-                              for one `join` once every parallel run is done (T-786)
+             --no-join        stop after the regions, gated rows registered, for one `join` once
+                              every parallel run is done (T-786)
              --build-only     download, read and build only: rows stay "built", for a later run
                               to gate (once a rented machine's wave, T-1065)
-             --keep-downloads keep the region's .osm.pbf and OSM caches
+             --keep-downloads keep the run's .osm.pbf and OSM caches
              --coarse T       4 km blocks where every 2 km zone makes under T trip ends a weekday
                               (T-852, coarse_zones.py, a step before routes); off by default
              --root DIR       a scratch tree instead of this one (below)
@@ -51,20 +58,24 @@ see the solve's changes.
 A run goes a region at a time: rows sharing a Geofabrik extract, chained, in plan order. For each:
 download (or reuse) and read its extracts, then per row build_city, places, routes, merge_cells,
 everyday_rates (status "built"); meanwhile the gate on the built rows in chunks (T-1978),
-each registered with its market pack against a snapshot taken before the chunk (status "shipped",
-or "parked" with the failing checks, unregistered again); then the region's downloads are deleted.
+each registered with its market pack against a snapshot taken before the chunk (status "gated" with
+the hash of its .json and .bin, T-5883, or "parked" with the failing checks, unregistered again).
 The next region downloads and reads while this one builds (T-1980, one ahead). After the last
 region, seams.py (the seamless pairs of the registered packs, T-2112), then the joint gravity groups the batch's gated packs joined, one solve a group for the whole
 batch (T-723), the group re-gated after it (a FAIL restores the group and parks its new packs);
 then market_zones and local trips, the routed drives of the new places (market_drives.py, T-2054), and
 a freeze of the data for publishing (pipeline/freeze.py,
-T-928). Status and a record of
+T-928), status "shipped". Last, the downloads of each extract whose rows of the run all shipped or
+parked are deleted (T-5888). A run whose extracts would take the OSM downloads kept on disk past
+osm_sweep.KEEP_MAX (10 GB) is refused at its start, before anything is downloaded or reset: split it
+by region. Status and a record of
 times live in each row of pipeline/world_plan.json; a report a batch goes to
 ../artifacts/trainworld/world_run/<batch>/.
 
 Stop: ctrl-c, or create trainworld/data/work/world_run/STOP (`status` and the run's first line print
-the path; with --root, that tree's). The city under way finishes its steps first; gating and joining
-wait for the next run, which takes up rows where they were. A run fault (the TW_SIM_DIR copy without
+the path; with --root, that tree's). The city under way finishes its steps first; the rows a gate
+shipped stay gated, whatever ends the run, and the next run (or `join`) takes up rows where they were:
+built ones are gated, gated ones joined, unless their pack changed since its verdict. A run fault (the TW_SIM_DIR copy without
 its `data`/`app` junctions, a gate or re-gate that leaves no result) stops the run without parking
 anything for it. A step whose log has not grown for QUIET_S dumps its stack into its log. The run
 ends by printing `status`, then exits 0 only if it did what it was asked (Run.end, T-5736): 2 a run fault, 1 a row asked
@@ -80,7 +91,6 @@ off, since Vite serves only this tree.
 import ast
 import contextlib
 import datetime
-import hashlib
 import importlib
 import importlib.abc
 import importlib.machinery
@@ -98,8 +108,12 @@ from pathlib import Path, PurePath
 
 HERE = Path(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, str(HERE))
+import gate_record  # noqa: E402
 import osm_sweep  # noqa: E402
 import row_caches  # noqa: E402
+import run_report  # noqa: E402
+from gate_record import pack_sha  # noqa: E402
+from rebuild import Rebuild  # noqa: E402
 REAL = HERE.parent
 MAPS = REAL.parent
 OSM = REAL / "data/raw/osm"
@@ -414,7 +428,7 @@ def preview(ids):
 
 # ================================================================ the run, in the parent
 
-class Run:
+class Run(Rebuild):
     def __init__(self, opts):
         self.o = opts
         self.root = Path(opts["root"]).resolve() if opts.get("root") else REAL
@@ -541,6 +555,70 @@ class Run:
     def stop_asked(self):
         return self.stopping or self.stop_file.exists()
 
+    # ---------------------------------------------------------------- gated rows (T-5883)
+
+    def regate_changed(self, ids):
+        """Of these gated rows, those whose pack changed since their verdict (gate_record.changed) go back to `built`,
+        to be gated again; returns them."""
+        rows = {r["id"]: r for r in self.rows()}
+        moved = gate_record.changed(rows, self.packs, ids)
+        if moved:  # out of the registry too: no join, seams or freeze may take a pack no verdict judged
+            self.unregister(moved)
+        for i in moved:
+            self.set_row(i, "built", gated=None, gate_sha=None)
+            print(f"  {i}: its pack changed since its gate ({rows[i]['run'].get('gated')}); back to built, to be gated again", flush=True)
+        return moved
+
+    def register_gated(self, ids, L):
+        """The rows to join, under the packs lock: gated rows the registry lost since their gate (a restore, a hand
+        unregister) registered again with their market packs, as the gate did; one that will not register goes back to
+        `built`; a sim/ that does not compile is a run fault, the rows staying gated. Their verdict stands: the gate
+        judged the pack, which is unchanged (regate_changed)."""
+        have = {c["id"] for c in self.registry()["cities"]}
+        gone = [i for i in ids if i not in have]
+        if gone:
+            log = f"{L}.register-gated.log"
+            ok, _, tail = self.step("register", gone + ["--market"], log)
+            if ok:
+                print(f"  gated, registered again: {' '.join(gone)}", flush=True)
+            else:
+                self.unregister(gone)
+                err = step_compile_error(log, tail)
+                if err:
+                    raise RunFault(f"register: sim/ did not compile ({err}); {' '.join(gone)} stay gated (see {log})")
+                for i in gone:
+                    self.set_row(i, "built", gated=None, gate_sha=None)
+                print(f"  gated but not registered, and register failed: {' '.join(gone)} back to built ({str(tail)[-200:]})", flush=True)
+                ids = [i for i in ids if i not in gone]
+        return ids
+
+    def disk_cap(self, rows, reset, dry=False):
+        """T-5888: the extracts this run reads (a row to build; `reset` rows are built afresh) and those of rows other
+        live runs claim and still build, against osm_sweep.KEEP_MAX before anything is downloaded or reset: SystemExit
+        naming them (dry: the message returned) when they would take the downloads kept on disk past it."""
+        def reads(r):
+            return r["status"] in ("planned", "parked") or (r["status"] == "built" and not self.built_ok(r["id"]))
+        mine = {e for r in rows if r["id"] in reset or reads(r) for e in r["extracts"]}
+        if not mine:
+            return None
+        import geofabrik
+        why = osm_sweep.over_cap(OSM, mine, {e for r in self.rows() if self.claimed(r) and reads(r) for e in r["extracts"]}, geofabrik.size)
+        if why and not dry:
+            raise SystemExit(f"refused, nothing changed: {why}")
+        return why
+
+    def mark_gated(self):
+        """`mark-gated --batch B [--rows a,b] [--dry]`: built rows batch B's gate shipped, set gated (gate_record.mark)."""
+        b = self.o.get("batch") or ""
+        if not b:
+            raise SystemExit("mark-gated needs --batch <batch>")
+        main = osm_sweep.main_tree(REAL).parent / "artifacts/trainworld/world_run"  # a worktree's batches are the main tree's
+        gd = next((p for p in (self.logs.parent / b / "gate", main / b / "gate") if p.is_dir()), None)
+        if gd is None:
+            raise SystemExit(f"no gate results for batch {b} under {self.logs.parent}")
+        gate_record.mark(self.plan_path, self.packs, gd, self.claimed, {c["id"] for c in self.registry()["cities"]},
+                         set(self.o["rows"].split(",")) if self.o.get("rows") else None, self.o.get("dry"), b)
+
     # ---------------------------------------------------------------- one step
 
     def step(self, name, args, log, threads=None, env=None, quiet=False, big=False, limit=None, abort=None):
@@ -631,12 +709,10 @@ class Run:
             missing = [w for w in want if w not in {r["id"] for r in rows}]
             if missing:
                 raise SystemExit(f"not plan rows: {missing}")
-            gated = [r["id"] for r in rows if r["id"] in want and r["status"] == "gated"]
-            if gated:
-                print(f"gated, for `join`: {' '.join(gated)}")
-            pick = [r for r in rows if r["id"] in want and r["status"] not in ("shipped", "gated")]
+            pick = [r for r in rows if r["id"] in want and r["status"] != "shipped"]
         else:
-            pick = [r for r in rows if r["status"] in ("planned", "built")]
+            # gated rows go straight to the run's join (T-5883); --limit alone leaves them to `join`
+            pick = [r for r in rows if r["status"] in ("planned", "built") + (("gated",) if self.o.get("countries") else ())]
             if self.o.get("countries"):
                 cs = set(self.o["countries"].split(","))
                 pick = [r for r in pick if r.get("iso2") in cs]
@@ -659,65 +735,6 @@ class Run:
         self.report["skipped"].update({i: run.get("reason", "") for i, run in same.items()})
         return [r for r in rows if r["id"] not in same]
 
-    REBUILD_FROM = ("shipped", "parked", "planned", "built")
-
-    def rebuild_rows(self, rows, busy):
-        """T-4659: the --rows of a --rebuild, in plan order, or SystemExit naming every row refused. A claimed row
-        belongs to its live run and a gated one to the join; one a failed run left built is built afresh (T-5711). A
-        shipped row the registry lacks means plan and registry disagree, which a rebuild would hide."""
-        if not self.o.get("rows") or self.o.get("countries") or self.o.get("limit"):
-            raise SystemExit("--rebuild takes --rows only (an explicit list), never --countries or --limit")
-        want = self.o["rows"].split(",")
-        by = {r["id"]: r for r in rows}
-        reg = {c["id"] for c in self.registry()["cities"]}
-        bad = [f"{w}: not a plan row" for w in want if w not in by]
-        for w in want:
-            r = by.get(w)
-            if r is None:
-                continue
-            if w in busy:
-                bad.append(f"{w}: claimed by live run {busy[w]}")
-            elif r["status"] not in self.REBUILD_FROM:
-                bad.append(f"{w}: {r['status']}" + (" (join it first)" if r["status"] == "gated" else ""))
-            elif r["status"] == "shipped" and w not in reg:
-                bad.append(f"{w}: shipped but not in the registry")
-        bad += [f"{w}: in --origins but not in --rows" for w in self.new_origins() if w not in want]
-        if bad:
-            raise SystemExit("--rebuild refused, nothing changed: " + "; ".join(bad))
-        return self.skip_unchanged([r for r in rows if r["id"] in want])
-
-    def new_origins(self):
-        """T-1765: --origins f.json, {id: [lon, lat]}: the origin each rebuilt row takes, set in the claim's plan
-        write (the old one kept as source.origin_was), so a refused or unstarted run leaves the plan as it was."""
-        if not self.o.get("origins"):
-            return {}
-        d = json.loads(Path(self.o["origins"]).read_text(encoding="utf-8"))
-        bad = [k for k, v in d.items() if not (isinstance(v, list) and len(v) == 2 and -180 <= v[0] <= 180 and -90 <= v[1] <= 90)]
-        if bad:
-            raise SystemExit(f"--origins: not [lon, lat]: {bad}")
-        return d
-
-    def rebuild_backup(self, ids, dry=False):
-        """T-4659: backup.py of the shared files and of every country the rows' joint solve touches (its
-        units' members and fixed neighbours, intercity.solve_units), under data/work/pre-<task>/<batch>/.
-        Returns the restore command."""
-        ok, _, groups = self.step("@groups", ids, self.work / "world_run" / f"rebuild-{self.batch}.groups.log", threads=1, quiet=True)
-        if not ok or not isinstance(groups, list):
-            raise SystemExit(f"--rebuild: the rows' solve units could not be read, nothing changed: {str(groups)[-300:]}")
-        country = {c["id"]: c.get("country") for c in self.registry()["cities"]}
-        iso = {r["id"]: r.get("iso2") for r in self.rows()}
-        touch = set(ids) | {i for u in groups for i in u.get("members", []) + u.get("fixed", [])}
-        cs = sorted({country.get(i) or iso.get(i) for i in touch} - {None})
-        tag = self.o["rebuild"].replace("-", "")
-        tool = REAL / "tools/country/backup.py"
-        cmd = [sys.executable, "-I", str(tool), tag, self.batch, ",".join(cs), "--tw", str(self.root)] + (["--dry"] if dry else [])
-        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
-        print(f"  backup of {','.join(cs)}: {(r.stdout + r.stderr).strip()[-300:]}", flush=True)
-        if r.returncode:
-            raise SystemExit("--rebuild: the backup failed, nothing changed")
-        return f"venv\\Scripts\\python.exe -I trainworld\\tools\\country\\restore.py {tag} {self.batch} --go"
-
     def claim(self, rows):
         """Mark the rows as this run's, under the plan lock; rows another live run claimed in the
         meantime are dropped. Returns the rows kept. With --rebuild, every row not planned is set planned
@@ -733,14 +750,16 @@ class Run:
                     print(f"  {r['id']}: claimed by {self.claimed(cur)} meanwhile, left out", flush=True)
                     continue
                 cur.setdefault("run", {})["claim"] = self.batch
-                if self.o.get("rebuild") and cur["status"] != "planned":
+                reset = self.resets(cur)
+                if self.o.get("rebuild") and not self.rebuilt_already(cur):
+                    cur.setdefault("source", {})["rebuilt_for"] = self.o["rebuild"]  # a row planned already too (T-5889)
+                if reset:
                     print(f"  {cur['id']} {cur['name']}: {cur['status']} -> planned, rebuilt for {self.o['rebuild']}", flush=True)
                     cur["run"]["rebuilt_from"] = cur["status"]
                     cur["status"] = "planned"
                     # the dict handed back is the pre-claim copy: build_row reads its status to clear the row's old
                     # caches, so it must say planned too (T-2578: Tijuana, shipped, kept its Nov 5 caches and parked)
                     r["status"] = "planned"
-                    cur.setdefault("source", {})["rebuilt_for"] = self.o["rebuild"]
                 if r["id"] in origins and cur["origin"] != origins[r["id"]]:
                     cur.setdefault("source", {})["origin_was"] = cur["origin"]
                     cur["origin"] = origins[r["id"]]
@@ -786,9 +805,13 @@ class Run:
             origins = self.new_origins()
             for r in rows:
                 print(f"--rebuild {self.o['rebuild']}: {r['id']} {r['name']} {r['status']}"
-                      f"{' -> planned' if r['status'] != 'planned' else ''}"
+                      f"{' (kept: rebuilt for it already)' if self.rebuilt_already(r) else ' -> planned' if r['status'] != 'planned' else ''}"
                       f"{'; origin ' + str(r['origin']) + ' -> ' + str(origins[r['id']]) if r['id'] in origins else ''}")
-            self.rebuild_backup([r["id"] for r in rows], dry=True)
+            reset = [r["id"] for r in rows if self.resets(r)]
+            if reset:
+                self.rebuild_backup(reset, dry=True)
+        why = self.disk_cap(rows, [r["id"] for r in rows if self.resets(r)], dry=True)
+        print(f"OSM downloads: {why or 'within the cap'}")
         regs = self.regions(rows)
         print(f"{len(rows)} rows in {len(regs)} regions; jobs {self.jobs}: {self.workers} at a time, {self.threads} threads each; "
               f"browser check {'on, Vite on ' + str(self.port) if self.browser else 'off'}; root {self.root}")
@@ -848,9 +871,15 @@ class Run:
         with self.start():
             rows = self.select()
             asked = asked or [r["id"] for r in rows] + self.left_out
-            if self.o.get("rebuild"):
-                undo = self.rebuild_backup([r["id"] for r in rows])
+            reset = [r["id"] for r in rows if self.resets(r)]
+            self.disk_cap(rows, reset)
+            if reset:
+                undo = self.rebuild_backup(reset)
             rows = self.claim(rows)
+            moved = self.regate_changed([r["id"] for r in rows if r["status"] == "gated"])
+            for r in rows:
+                if r["id"] in moved:
+                    r["status"] = "built"
             if rows:
                 try:
                     self.run_rows(rows)
@@ -861,15 +890,25 @@ class Run:
             return self.end(asked, want)
         print()
         status(self.root)
-        if "fault" not in self.report and not self.o.get("keep_downloads") and not self.scratch:
-            osm_sweep.run(self.rows(), REAL, OSM, go=True)
+        self.clean_up(asked)
         self.end(asked, want, undo)
+
+    def clean_up(self, asked):
+        """A run's or join's end (T-5888): its finished extracts' downloads, then the sweep of fully shipped ones."""
+        if not self.o.get("keep_downloads"):
+            self.clean_finished(asked)
+            if "fault" not in self.report and not self.scratch:
+                osm_sweep.run(self.rows(), REAL, OSM, go=True)
 
     def run_rows(self, rows):
         signal.signal(signal.SIGINT, self.on_ctrl_c)
         t0 = time.time()
+        # T-5883: rows gated earlier (their packs unchanged since, regate_changed) go straight to the join
+        ready = [r["id"] for r in rows if r["status"] == "gated"]
+        rows = [r for r in rows if r["status"] != "gated"]
         regs = self.regions(rows)
-        print(f"batch {self.batch}: {len(rows)} rows in {len(regs)} regions; jobs {self.jobs} ({self.workers} x {self.threads}); "
+        print(f"batch {self.batch}: {len(rows)} rows in {len(regs)} regions{f', {len(ready)} gated before' if ready else ''}; "
+              f"jobs {self.jobs} ({self.workers} x {self.threads}); "
               f"{'no joint solve (--no-join); ' if self.o.get('no_join') else ''}"
               f"logs {self.logs}; to stop, create {self.stop_file}", flush=True)
         self.sim_vs_head()
@@ -878,30 +917,25 @@ class Run:
             self.freeze_sim()
             self.everyday = None if self.o.get("build_only") else self.build_everyday()
             self.country_inputs(rows)
-            gated = self.run_regions(regs)
+            gated = ready + self.run_regions(regs)
             if self.o.get("build_only"):
                 built = [i for i in self.report["rows"] if self.status(i) == "built"]
                 print(f"  built, for a run to gate: {' '.join(built) or 'none'}", flush=True)
-            elif self.o.get("no_join"):
-                # T-786: the regions of several runs at once, then one `join` for them all
-                for i in gated:
-                    self.set_row(i, "gated", gated=datetime.datetime.now().isoformat(timespec="seconds"))
-                    self.rec(i, result="gated")
-                if gated:
-                    print(f"  gated, for `world_run.py join`: {' '.join(gated)}", flush=True)
             # one joint solve a group for the whole batch, after every region (T-723: a covered country's
-            # group re-solved after each of its regions was most of the join's time)
-            elif not self.stop_asked() and (gated or any(self.report["rows"].get(i, {}).get("result") == "parked"
-                                                         for i in self.report["rows"])):
+            # group re-solved after each of its regions was most of the join's time); with --no-join (T-786) one
+            # `join` after several runs' regions instead
+            elif not self.o.get("no_join") and not self.stop_asked() and (
+                    gated or any(self.report["rows"].get(i, {}).get("result") == "parked" for i in self.report["rows"])):
                 t = time.time()
                 with self.held("packs", "joint solve"):
                     self.wait_gates()
-                    self.join(gated, self.logs / "join")
-                    self.freeze()
+                    gated = self.register_gated(gated, self.logs / "join")
+                    if gated or any(v.get("result") == "parked" for v in self.report["rows"].values()):
+                        self.join(gated, self.logs / "join")
+                        self.freeze()
                 self.report["join_seconds"] = round(time.time() - t)
             elif gated:
-                print(f"  stopped before the joint solve: {' '.join(gated)} stay registered and built; the next run gates them again",
-                      flush=True)
+                print(f"  gated, for `world_run.py join` (or a run with these rows): {' '.join(gated)}", flush=True)
         except RunFault as x:
             self.stop_vite()
             self.report["fault"] = str(x)
@@ -930,8 +964,11 @@ class Run:
         asked = [r["id"] for r in rows]  # a row another live run claims is asked too: this join does not ship it
         with self.start():
             ids = [r["id"] for r in self.claim(rows)]
+            moved = self.regate_changed(ids)
+            ids = [i for i in ids if i not in moved]
             if not ids:
-                print("nothing to join: every gated row is claimed by another live run")
+                self.unclaim()
+                print("nothing to join: every gated row is claimed by another live run, or its pack changed since its gate")
                 return self.end(asked)
             t0 = time.time()
             print(f"batch {self.batch}: the joint solve for {len(ids)} gated rows ({' '.join(ids)}); jobs {self.jobs}; logs {self.logs}",
@@ -943,12 +980,7 @@ class Run:
                 self.everyday = self.build_everyday()  # the re-gate's rates test (T-3682); built before the packs lock is held
                 with self.held("packs", "joint solve"):
                     self.wait_gates()
-                    have = {c["id"] for c in self.registry()["cities"]}
-                    gone = [i for i in ids if i not in have]
-                    for i in gone:  # gated but no longer registered: gate it again
-                        self.set_row(i, "built")
-                        print(f"  {i}: gated but not registered; back to built for the next run", flush=True)
-                    ids = [i for i in ids if i in have]
+                    ids = self.register_gated(ids, self.logs / "join")
                     if ids:
                         self.join(ids, self.logs / "join")
                         self.freeze()
@@ -961,6 +993,7 @@ class Run:
             self.write_report(t0, join=True)
             print()
             status(self.root)
+        self.clean_up(asked)
         self.end(asked)
 
     def sim_vs_head(self):
@@ -971,43 +1004,15 @@ class Run:
         sim = os.environ.get("TW_SIM_DIR")
         if not sim:
             return
-        import hashlib
-        sim = Path(sim)
-        out = subprocess.run(["git", "-C", str(REAL), "ls-tree", "-r", "HEAD", "sim"], capture_output=True, text=True)
-        if out.returncode != 0:
-            self.problem(f"sim copy not checked: git ls-tree failed: {out.stderr.strip()[:200]}", note=True)
+        try:
+            notes = simbin_mod().vs_head(sim, REAL)
+        except OSError as x:
+            self.problem(f"sim copy not checked: {x}", note=True)
             return
-
-        def blob(data):
-            return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
-        head, diff = {}, []
-        for ln in out.stdout.splitlines():
-            meta, rel = ln.split("\t", 1)
-            head[rel] = meta.split()[2]
-        for rel, sha in head.items():
-            p = sim / rel[len("sim/"):]
-            if not p.exists():
-                diff.append((rel, "missing in the copy"))
-                continue
-            data = p.read_bytes()
-            if blob(data) != sha and blob(data.replace(b"\r\n", b"\n")) != sha:
-                diff.append((rel, "differs"))
-        for top, dirs, files in os.walk(sim):
-            if Path(top) == sim:
-                dirs[:] = [d for d in dirs if d not in ("target", "pkg")]  # build output
-            for f in files:
-                rel = "sim/" + (Path(top) / f).relative_to(sim).as_posix()
-                if rel not in head:
-                    diff.append((rel, "not in HEAD"))
-        if not diff:
+        if not notes:
             print(f"sim copy {sim}: same as HEAD's sim/", flush=True)
             return
-        notes = []
-        for rel, what in diff:
-            tree = REAL / rel
-            same = tree.exists() and (sim / rel[len("sim/"):]).exists() and tree.read_bytes() == (sim / rel[len("sim/"):]).read_bytes()
-            notes.append(f"{rel} {what}{' (as in the tree: not committed yet)' if same else ''}")
-        msg = f"sim copy {sim} is not HEAD's sim/ in {len(diff)} files: " + "; ".join(notes[:10])
+        msg = f"sim copy {sim} is not HEAD's sim/ in {len(notes)} files: " + "; ".join(notes[:10])
         print("  " + msg, flush=True)
         self.problem(msg, note=True)
 
@@ -1165,8 +1170,8 @@ class Run:
         return ev.wait(secs) or self.stop_asked()
 
     def region(self, k, reg, turns):
-        """One region, holding its extracts (T-786: another run sharing one waits, since a region
-        deletes its downloads and caches at the end; data/raw is this tree's in a scratch run too)."""
+        """One region, holding its extracts (T-786: another run sharing one waits, and a run's end deletes none
+        another holds; data/raw is this tree's in a scratch run too)."""
         with contextlib.ExitStack() as st:
             for e in sorted({e for r in reg for e in r["extracts"]}):
                 st.enter_context(self.held("extract-" + e.replace("/", "_"), f"region {k}", root=REAL))
@@ -1179,7 +1184,8 @@ class Run:
         self.report["regions"].append(rr)
         print(f"region {k}: {' '.join(ids)} ({', '.join(exs)})", flush=True)
         L = self.logs / f"region{k}"
-        # a row left registered by a run that died mid-gate is taken out first
+        # a row registered with no ship verdict (a run that died mid-gate, or a gated row whose pack changed since) is
+        # taken out first; a gated row never reaches a region (run_rows)
         stale = [i for i in ids if i in {c["id"] for c in self.registry()["cities"]}]
         if stale:
             print(f"  unregistering {stale}: not shipped", flush=True)
@@ -1246,9 +1252,6 @@ class Run:
                 rr["seconds"]["gate_after_builds"] = round(time.time() - t)
         if self.stop_asked():
             print("  stopped: the region's built rows not gated yet are gated by the next run", flush=True)
-            return shipped
-        if not self.o.get("keep_downloads"):
-            rr["deleted"] = self.clean(exs)
         return shipped
 
     def gate_chunks(self, k, ids, built, done, kick, rr):
@@ -1360,7 +1363,8 @@ class Run:
         # earlier row's caches of its id, and Brazil's sudeste rows shipped with European jobs and terrain (T-2437)
         if r["status"] in ("planned", "parked"):
             self.clear_row_caches(cid)
-        self.set_row(cid, run_batch=self.batch, reason=None, steps=None, gate=None, parked=None, ran_on=None, again=self.o.get("retry_unchanged"))
+        self.set_row(cid, run_batch=self.batch, reason=None, steps=None, gate=None, gated=None, gate_sha=None, parked=None, ran_on=None,
+                     again=self.o.get("retry_unchanged"))
         L = self.logs / cid
         steps, t0 = {}, time.time()
         ex = ",".join(r["extracts"])
@@ -1432,7 +1436,7 @@ class Run:
     STREAK = 3
 
     def park(self, cid, reason, gate=None, streak=True):
-        self.set_row(cid, "parked", reason=reason, gate=gate, parked=datetime.datetime.now().isoformat(timespec="seconds"),
+        self.set_row(cid, "parked", reason=reason, gate=gate, gate_sha=None, parked=datetime.datetime.now().isoformat(timespec="seconds"),
                      ran_on=simbin_mod().ran_on(self.root, next(r for r in self.rows() if r["id"] == cid), code=self.code))
         self.rec(cid, result="parked", reason=reason)
         print(f"  {cid}: PARKED: {reason[:300]}", flush=True)
@@ -1549,7 +1553,9 @@ class Run:
             self.rec(i, warns=warns)
             if res["verdict"] == "ship":
                 shipped.append(i)
-                self.set_row(i, gate={"warn": warns})
+                # T-5883: gated from here, whatever stops the run later; gated again only once its pack changes
+                self.set_row(i, "gated", **gate_record.record(self.packs, i, res["gated"], warns))
+                self.rec(i, result="gated")
                 self.streak = (None, 0)
             else:
                 self.park(i, "gate: " + "; ".join(fails)[:600], gate={"fail": fails, "warn": warns})
@@ -2034,6 +2040,9 @@ class Run:
             if bad:
                 fail = "after the joint solve " + "; ".join(f"{i}: {v}" for i, v in bad.items())
         if fail is None:
+            gated = {r["id"] for r in self.rows() if r["status"] == "gated"}
+            for i in set(g) & gated:  # the re-gate is their verdict now: a fault later leaves them gated as solved
+                self.set_row(i, gate_sha=pack_sha(self.packs, i))
             return [], []
         self.restore(g, bak)
         if not new:  # a solve of shipped packs again (resolve): nothing to park, so say it
@@ -2057,9 +2066,7 @@ class Run:
         p = self.work / f"res9/{cid}.merged.json"
         if not p.exists():
             return True
-        got = {f"{ext}_sha256": hashlib.sha256((self.packs / f"{cid}.{ext}").read_bytes()).hexdigest()
-               for ext in ("json", "bin")}
-        return json.loads(p.read_text()) != got
+        return json.loads(p.read_text()) != pack_sha(self.packs, cid)
 
     def group_files(self, g):
         out = []
@@ -2095,14 +2102,27 @@ class Run:
 
     # ---------------------------------------------------------------- clean up and report
 
-    def clean(self, exs):
-        """The region's .osm.pbf files, and the OSM caches runs made (those there before stay; the
-        small .admin.fgb stays too)."""
-        gone = osm_sweep.remove(OSM, exs, self.made())
-        self.made(drop=exs)
+    def clean_finished(self, asked):
+        """T-5888: at the end, the .osm.pbf files and the OSM caches runs made (those there before stay, and the small
+        .admin.fgb) of each extract whose rows asked of this run all ended shipped or parked (osm_sweep.finished): a run
+        stopped or faulted keeps them for the next, as does an extract a run holds, a live run's row or a queued job
+        uses, and in a scratch tree one any row of the real plan uses (data/raw is the real tree's). Each is judged
+        again holding its extract lock, so no run starts reading it while it goes."""
+        def finished():
+            now = {r["id"]: r for r in self.rows()}
+            return osm_sweep.finished([now[i] for i in asked if i in now], list(now.values()), osm_sweep.main_tree(REAL), self.claimed)
+        real = {e for r in shared().read_json(REAL / "pipeline/world_plan.json")["metros"] for e in r.get("extracts", [])} if self.scratch else set()
+        gone = []
+        for e in [e for e in finished() if e not in real]:
+            lock = "extract-" + e.replace("/", "_")
+            if shared().is_held(lock, REAL):
+                continue
+            with self.held(lock, "clean up", root=REAL):
+                if e in finished():
+                    gone += osm_sweep.remove(OSM, [e], self.made())
+                    self.made(drop=[e])
         if gone:
-            print(f"  deleted {', '.join(gone)}", flush=True)
-        return gone
+            print(f"  downloads of the run's finished extracts deleted: {', '.join(gone)}", flush=True)
 
     def write_report(self, t0, join=False, stopped=False):
         """The batch's end: its time since t0 (a join's all join time), the run commit, then report.txt and report.json."""
@@ -2110,37 +2130,7 @@ class Run:
         if join:
             self.report["join_seconds"] = self.report["seconds"]
         self.commit_outputs()
-        rows = {r["id"]: r for r in self.rows()}
-        lines = [f"world_run batch {self.batch}: {self.report['seconds'] / 60:.0f} minutes, jobs {self.jobs}"
-                 f"{', STOPPED early' if self.report['stopped'] else ''}"]
-        for res in ("shipped", "gated", "parked", "built", "planned"):
-            ids = [i for i in self.report["rows"] if rows.get(i, {}).get("status") == res]
-            ids += [i for rr in self.report["regions"] for i in rr["rows"] if rows.get(i, {}).get("status") == res and i not in ids]
-            if not ids:
-                continue
-            lines.append(f"{res}: {len(ids)}")
-            for i in ids:
-                r, run = rows[i], rows[i].get("run", {})
-                st = run.get("steps", {})
-                t = f"build {sum(st.values()) / 60:.1f} min ({', '.join(f'{k} {v:.0f}s' for k, v in st.items())})" if st else ""
-                extra = ""
-                if res == "parked":
-                    extra = "; " + run.get("reason", "")
-                elif run.get("gate", {}).get("warn"):
-                    extra = "; WARN " + ", ".join(run["gate"]["warn"])
-                lines.append(f"  {i} {r['name']} ({r.get('iso2')}, {r['people'] / 1e6:.2f}M): {t}{extra}")
-        for rr in self.report["regions"]:
-            lines.append(f"region {rr['n']} ({', '.join(rr['extracts'])}): " +
-                         ", ".join(f"{k} {v / 60:.1f} min" for k, v in rr["seconds"].items()) +
-                         (f"; deleted {len(rr.get('deleted', []))} files" if rr.get("deleted") else ""))
-        if "join_seconds" in self.report:
-            lines.append(f"joint solve and market, once for the batch: {self.report['join_seconds'] / 60:.1f} min")
-        if self.report.get("seamless_stale", {}).get("packs"):
-            lines.append(f"seamless factor: packs solved at an old one (join --reseam --ids): {','.join(self.report['seamless_stale']['packs'])}")
-        lines += [f"skipped, unchanged since parked (--retry-unchanged \"<why>\" builds it): {i}; {w[:200]}" for i, w in self.report.get("skipped", {}).items()]
-        lines += ["note: " + p for p in self.report.get("notes", [])]
-        lines += ["problem: " + p for p in self.report.get("problems", [])]
-        text = "\n".join(lines)
+        text = run_report.text(self.report, {r["id"]: r for r in self.rows()}, self.jobs)
         print("\n" + text, flush=True)
         self.logs.mkdir(parents=True, exist_ok=True)
         (self.logs / "report.txt").write_text(text + "\n", encoding="utf-8")
@@ -2148,28 +2138,7 @@ class Run:
 
 
 def status(root):
-    import collections
-    plan = Path(root or REAL) / "pipeline/world_plan.json"
-    rows = [r for r in json.loads(plan.read_text(encoding="utf-8"))["metros"] if r.get("units")]
-    stop = Path(root or REAL) / "data/work/world_run/STOP"
-    print(f"STOP file: {stop}{' (present: the next run will not start)' if stop.exists() else ''}")
-    print(dict(collections.Counter(r["status"] for r in rows)))
-    sl = shared()
-    for r in sorted(rows, key=lambda r: r["order"]):
-        if r["status"] in ("built", "gated", "shipped", "parked"):
-            claim = (r.get("run") or {}).get("claim")
-            live = claim and sl.is_held(f"batch-{claim}", root or REAL)
-            print(f"  {r['order']:>4} {r['id']} {r['name']}: {r['status']}"
-                  f"{'; ' + r.get('run', {}).get('reason', '') if r['status'] == 'parked' else ''}"
-                  f"{'; claimed by run ' + claim if live else ''}")
-    # T-786: locks held now (runs at once): which run holds what
-    locks = sorted((Path(root or REAL) / "data/work/world_run/locks").glob("*.lock"))
-    if root:
-        locks += sorted((REAL / "data/work/world_run/locks").glob("extract-*.lock"))
-    for p in locks:
-        if sl.is_held(p.stem, p.parents[4]):
-            w = sl.who(p.stem, p.parents[4]) or {}
-            print(f"lock {p.stem}: held by pid {w.get('pid')} ({w.get('what')}) since {w.get('since')}")
+    run_report.status(root, REAL)
 
 
 def parse(argv):
@@ -2179,7 +2148,7 @@ def parse(argv):
              "--reseam": "reseam", "--dry": "dry", "--dry-run": "dry_run"}
     valued = {"--ids": "ids", "--from-log": "from_log", "--rows": "rows", "--countries": "countries", "--limit": "limit", "--jobs": "jobs",
               "--port": "port", "--root": "root", "--workers": "workers", "--coarse": "coarse", "--rebuild": "rebuild",
-              "--origins": "origins", "--retry-unchanged": "retry_unchanged"}
+              "--origins": "origins", "--retry-unchanged": "retry_unchanged", "--batch": "batch"}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -2207,6 +2176,8 @@ if __name__ == "__main__":
         Run(opts).go()
     elif cmd == "join":
         Run(opts).join_only()
+    elif cmd == "mark-gated":
+        Run(opts).mark_gated()
     elif cmd == "status":
         status(opts.get("root"))
     elif cmd == "sweep-osm":

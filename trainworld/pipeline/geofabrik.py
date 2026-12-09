@@ -65,6 +65,15 @@ def _head(url):
         return 0, url
 
 
+def size(extract):
+    """Bytes of the extract's .osm.pbf (a HEAD's Content-Length, nothing downloaded); None when unknown."""
+    try:
+        r = requests.head(url(extract), headers=UA, timeout=60, allow_redirects=True)
+        return int(r.headers["Content-Length"])
+    except (requests.RequestException, RuntimeError, KeyError, ValueError):
+        return None
+
+
 def _dated_fallback(final):
     """A -latest link redirects to today's dated file before it is published: the newest earlier day's file."""
     m = re.match(r"(.*-)(\d{6})(\.osm\.pbf)$", final)

@@ -103,7 +103,29 @@ LINE_KM = 24.0                # ... and the line no longer than this (a new game
 LINE_MIN = 5                 # fewer: a made-up line of 9 stops 1.2 km apart on the most populous heading
 REACH_M = 1500.0              # a purpose is required of the test line when the pack has sites this near a station (T-615)
 REACH_ARRAYS = {"shopping": "errand_jobs", "school": "school_enrollment", "medical": "medical_visits"}
-GRAVITY_ONLY = {"zone_row", "zone_col", "zone_home", "zone_work"} | {f"everyday_kept_{p}" for p in ("errands", "medical", "school", "social", "university")}  # what a group re-solve may change (T-1175's cross_everyday writes the kept shares)
+SECONDS = {}  # T-5883: {pack: {check: seconds}}, in each result json and totalled at a gate's end
+
+
+@contextlib.contextmanager
+def timed(city, name):
+    t = time.perf_counter()
+    try:
+        yield
+    finally:
+        s = SECONDS.setdefault(city, {})
+        s[name] = s.get(name, 0.0) + time.perf_counter() - t
+
+
+def seconds_summary(cities):
+    """Each check's total seconds over these packs, slowest first."""
+    tot = {}
+    for c in cities:
+        for k, v in SECONDS.get(c, {}).items():
+            tot[k] = tot.get(k, 0.0) + v
+    return "seconds by check: " + ", ".join(f"{k} {v:.0f}" for k, v in sorted(tot.items(), key=lambda x: -x[1]))
+
+
+GRAVITY_ONLY = {"zone_row","zone_col", "zone_home", "zone_work"} | {f"everyday_kept_{p}" for p in ("errands", "medical", "school", "social", "university")}  # what a group re-solve may change (T-1175's cross_everyday writes the kept shares)
 
 
 # ---------------------------------------------------------------- reading a pack
@@ -428,9 +450,11 @@ def osm_signal(city, header, logs):
 
 def figures(city, reg, logs):
     """Every figure of one pack, or a reason it could not be read."""
-    import shapely
-    out = {"read_pack": fig_read_pack(city), "kind": reg.get("kind", "city")}
-    header, a = load(city)
+    import shapely  # noqa: F401
+    with timed(city, "read_pack"):
+        out = {"read_pack": fig_read_pack(city), "kind": reg.get("kind", "city")}
+    with timed(city, "load"):
+        header, a = load(city)
     out["header"] = header
     src = {s.get("what"): s.get("name", "") for s in header.get("sources", [])}
     out["proxy_jobs"] = src.get("jobs", "").startswith("tier 0 proxy")
@@ -461,25 +485,33 @@ def figures(city, reg, logs):
         q = q[q < 255]
         out["drive_factor_median"] = float(np.median(np.exp(q / 64.0))) if len(q) else None
         out["road_snap_median_m"] = header["routes"]["drive"].get("snap_median_m")
-    out["hospital"] = hospital_beds(city, header)
-    out["osm"] = osm_signal(city, header, logs)
-    outline = boundary(city)
-    of = outline_figures(header, a, outline)
+    with timed(city, "largest_hospital_beds"):
+        out["hospital"] = hospital_beds(city, header)
+    with timed(city, "osm_signals"):
+        out["osm"] = osm_signal(city, header, logs)
+    with timed(city, "outline"):
+        outline = boundary(city)
+        of = outline_figures(header, a, outline)
     out.update({k: v for k, v in of.items() if k != "moll"})
-    out["ghsl"] = ghsl_inside(of["moll"])
+    with timed(city, "pop_vs_ghsl"):
+        out["ghsl"] = ghsl_inside(of["moll"])
     out["pop"] = pop.sum()
     row = plan_row(city, header)
     out["plan_people"] = row.get("people") if row else None
     out["gate_relax"] = (row or {}).get("gate_relax") or {}
     if reg.get("kind") != "zone":
-        out["fua"] = fua_people(of["moll"], row)
-    mask = Mask(header, a) if header.get("water") else None
+        with timed(city, "pop_vs_fua"):
+            out["fua"] = fua_people(of["moll"], row)
+    with timed(city, "water_mask"):
+        mask = Mask(header, a) if header.get("water") else None
     out["mask"] = mask
     out["outline"] = outline
     if mask is not None:
-        out["water"] = water_points(header, mask, outline)
+        with timed(city, "water_points_in_water"):
+            out["water"] = water_points(header, mask, outline)
         try:
-            st = stations(city, outline, header)
+            with timed(city, "stations_on_land"):
+                st = stations(city, outline, header)
         except SystemExit as e:  # no station file or cache on disk: the check skips
             st, out["stations_error"] = [], str(e)
         out["stations"] = st
@@ -1261,11 +1293,19 @@ def prepare(city, reg, logs):
 
 
 def verdict_of(city, reg, f, header, rates, br, opts):
-    changed = changed_since(city, header, opts["since"]) if opts["since"] else None
-    checks = checks_of(city, f, rates, br, changed, joint_borders(city, header, opts.get("work")))
+    with timed(city, "other_packs_unchanged"):
+        changed = changed_since(city, header, opts["since"]) if opts["since"] else None
+    with timed(city, "joint_borders"):
+        jb = joint_borders(city, header, opts.get("work"))
+    checks = checks_of(city, f, rates, br, changed, jb)
     verdict = "park" if any(c["status"] == "FAIL" for c in checks) else "ship"
+    # the bytes judged (world_run's gate_record.pack_sha): a later reader trusts the verdict only for these (T-5883)
+    sha = {}
+    for x in ("json", "bin"):
+        with open(os.path.join(PACKS, f"{city}.{x}"), "rb") as fh:
+            sha[f"{x}_sha256"] = hashlib.sha256(fh.read()).hexdigest()
     return {"city": city, "kind": reg.get("kind", "city"), "gated": datetime.datetime.now().isoformat(timespec="seconds"),
-            "verdict": verdict, "checks": checks, "browser": br}
+            "verdict": verdict, "checks": checks, "browser": br, "pack_sha": sha}
 
 
 def run_joint(city, reg, rates, opts):
@@ -1287,7 +1327,8 @@ def run_joint(city, reg, rates, opts):
 def run(city, reg, logs, rates, opts):
     # a pack not in the snapshot (registered after it) has nothing to be held to: the whole gate
     if opts.get("joint") and city in read_json(opts["since"]):
-        return run_joint(city, reg, rates, opts)
+        with timed(city, "joint_checks"):
+            return run_joint(city, reg, rates, opts)
     got = prepare(city, reg, logs)
     if isinstance(got, dict):
         return got
@@ -1305,14 +1346,18 @@ def run_many(ids, reg, logs, rates, opts):
             ready[city] = got
             continue
         f, header, a = got
-        row, extra[city] = browser_row(city, header, a, f, reg[city], opts["out"])
+        with timed(city, "browser_row"):
+            row, extra[city] = browser_row(city, header, a, f, reg[city], opts["out"])
         if row:
             rows.append(row)
         f.pop("mask", None)  # the mask and arrays only make the row; a region's worth would stay in memory
         ready[city] = (f, header)
     t0 = datetime.datetime.now()
     seen = browser_run(rows, opts["out"]) if rows else {}
-    print(f"browser: {len(rows)} packs in {min(BROWSER_SESSIONS, len(rows))} sessions, {(datetime.datetime.now() - t0).total_seconds():.0f} s", flush=True)
+    took = (datetime.datetime.now() - t0).total_seconds()
+    for r in rows:  # the sessions share the packs, so each gets its share of the wall
+        SECONDS.setdefault(r["id"], {})["browser"] = took / len(rows)
+    print(f"browser: {len(rows)} packs in {min(BROWSER_SESSIONS, len(rows))} sessions, {took:.0f} s", flush=True)
     fault = control_fault(seen, reg, logs, opts["out"])
     if fault:
         raise SystemExit(f"browser check at fault, no verdict for {' '.join(seen)}: {fault}")
@@ -1408,7 +1453,10 @@ def main(argv):
     joint = "--joint" in argv
     if joint and (not opt("--since") or "--browser" in argv):
         raise SystemExit("--joint needs --since <the snapshot before the solve> and takes no --browser")
+    t = time.perf_counter()
     rates = None if "--no-rust" in argv else joint_rates(ids) if joint else everyday_rates(ids)
+    for i in ids:  # one Rust run for every pack
+        SECONDS.setdefault(i, {})["everyday_rates"] = (time.perf_counter() - t) / len(ids)
     opts = {"browser": "--browser" in argv, "since": opt("--since"), "out": out, "work": opt("--work"), "joint": joint,
             "before": read_json(opt("--rates-before")) if opt("--rates-before") and os.path.exists(opt("--rates-before")) else {}}
     lines = []
@@ -1423,12 +1471,14 @@ def main(argv):
             v = c.get("value")
             vs = f"{v:.4g}" if isinstance(v, (int, float)) else ""
             print(f"  {c['status']:4} {c['name']} {vs} {c.get('detail') or ''}".rstrip(), flush=True)
+        r["seconds"] = {k: round(v, 2) for k, v in SECONDS.get(city, {}).items()}
         with open(os.path.join(out, f"{city}.json"), "w", encoding="utf-8") as f:
             json.dump(r, f, indent=1, default=clean, ensure_ascii=False)
         lines.append(summary(r))
         print(lines[-1], flush=True)
     if len(lines) > 1:
         print("\n".join(["", "summary:"] + lines))
+    print(seconds_summary(ids), flush=True)
     # T-5736: a gate asked for packs passes only when each ships, so a chain or queue job stops at a PARK; world_run
     # reads each verdict from its file instead
     if short:

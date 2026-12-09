@@ -93,7 +93,7 @@ class RunEnd(unittest.TestCase):
         mock.patch.object(self.run, "claimed", side_effect=lambda r: "other" if r["id"] == "adj" else None).start()
         self.addCleanup(mock.patch.stopall)
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(self.run.select(), [])
+            self.assertEqual([r["id"] for r in self.run.select()], ["khd"])  # gated: to the run's join (T-5883)
         self.assertEqual(self.run.left_out, ["adj"])
 
 
