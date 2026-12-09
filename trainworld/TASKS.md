@@ -642,12 +642,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P3] {L:track-simplify} {after:v0.5} Redesign multi-platform terminal and parallel-track lines post-0.5
   - Context: Anita 12-04: dropped phantom-service-line parallel-tracks UI for v0.5; revisit unifying Terminal multi-platform turns (2/3/4+ platforms) and parallel-track alternating paths into one clean system post-0.5.
   - Goal: Unified post-0.5 design where a single line's departures cleanly alternate across multiple platforms or parallel tracks without phantom service line hacks.
-- T-5475 [P1] {L:track-simplify} Make edit previews dry runs of the edit (Stage 7)
+- T-5475 [P1] {L:track-simplify} Make edit previews dry runs of the edit (Stage 7) (taking, 2026-12-09, agent t5475)
   - Context: Post-T-5414 refresh in notes/T-5475.md: caught cycle_on_track trial_check + clear_redo redo-stack hazard; zero deletes.mjs collisions; crosses.rs shrinks ~35-45L.
   - Goal: Make edit previews sim dry runs, measure click-to-word latency, reuse dry-run output for draw-ahead, and delete redundant TS editGuess.ts guessers.
-- T-5481 [P1] {L:track-simplify} Station place typed, home piece lookup, end stations carried (taking, 2026-12-09, agent t5481)
-  - Context: Landing 1 of notes/T-5481-design.md. mid becomes Where (about 56 sites); home_of(n); validate accepts an end On; split, join, anchor_follow_ops and DeleteEdge carry an end station with T-5532's helper, and the delete hand-over writes each line as turned_ops does. Nothing writes an End yet. Opus, about 90 minutes; if the type change fills the run, it lands alone.
-  - Goal: Stations on a joint or track end can be stored on one home piece
 - T-5486 [P1] {L:track-simplify} Isolate auto-laid crossovers into a separate post-search proposer
   - Context: Post-T-5414 refresh in notes/T-5486.md: caught Cycle::laid grep conflict, confirmed wasm/crossovers.rs 0 net lines, updated R30/D1 checklist.
   - Goal: Remove auto-crossover logic from validators and after-edit passes; invoke proposer only after plain cycle search fails; route_runs goes (T-5681 design, "Kept after the chain").
@@ -724,6 +721,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5892 [P2] {L:track-rework} One-way stop hover offers a half it doesn't have
   - Context: Her 12-08 (artifacts/trainworld/review/her-2026-12-08-2300/one-way-stop-boarding-only.png): a split station's stop shows one half dot, as one-way stops do, but its hover offers boarding only for the missing half. Not urgent.
   - Goal: A one-way stop's hover offers boarding or alighting only for the way that stops there
+- T-5917 [P1] {L:track-rework} {after:T-5863} Tests built on a scene keep the rule checks on
+  - Context: scenes.rs switches the rule checks off for the rest of every test that builds a scene, since T-5490 (12-07), so about 100 track tests run their own edits unchecked. Steps and stop rule: notes/T-5863-plan.md section A. Neon, 60-90 min; after t5914 and t5475 land.
+  - Goal: Every test edit on a scene is checked, as T-5490 meant, and each break is fixed, allowed on purpose, or filed
+- T-5918 [P1] {L:track-rework} The track rules check blocks a landing
+  - Context: checks/track-rules.mjs only prints a line at landing; it waited on T-5484, closed 12-09. Fix the rules page's row issues and broken links, then make the check refuse a landing. Tooling, but a net delete under the freeze. notes/T-5863-plan.md section B. Neon, 35-45 min.
+  - Goal: A landing that breaks a track rule row or link is refused with the row named
+- T-5919 [P2] {L:track-rework} {after:T-5916, T-5687 and T-5855} Recheck the six track reports closed 12-07 as moot
+  - Context: Six player reports were closed on 12-07 as moot, expecting the track rework to fix them. Once T-5916, T-5687 and T-5855 land, recheck each in a game run (no code). notes/T-5863-plan.md section C. Sonnet, about 45 min.
+  - Goal: Each of the six reports is confirmed fixed on master, or reopened with what still shows
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
   - Context: Stages in run order (artifacts/trainworld/review/t5681-design-2026-12-08.md): T-5685, T-5875, T-5684, T-5876, T-5686, T-5683, T-5687, one landing each. Closes when T-5687 lands; follow-ups T-5486 (route_runs) and T-5877. Also covers T-5498's leftover (branch stop onto an exact line lands on the wrong leg). Plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md.
   - Goal: Delete the old router; fix T-5498's insert order; marker refresh on NYC no more than 10% slower.
@@ -740,7 +746,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5862 [P1] {L:track-simplify} {after:T-5861} Delete slot stations and the station turning code
   - Context: Landing 4 of notes/T-5481-design.md, pure deletion. Slot, Turned, turn_old_axes, axis_relay_ops, axis_slots, axis_swap, shift_slot_stations, the by-slot and by-axis branches of the five edit tools, and the save writer's slot form. Check whether StationData::one can read its way from the platforms, else leave it to T-5656. Sonnet, about 60 minutes.
   - Goal: One way to save a platform, its track, and no code that turns or mirrors a station
-- T-5914 [P1] {L:track-simplify} {after:T-5481} End stations carried across split, join, re-lay and delete
+- T-5914 [P1] {L:track-simplify} End stations carried across split, join, re-lay and delete (taking, 2026-12-09, agent t5914)
   - Context: Landing 1b of notes/T-5481-plan.md. T-5532's remap gains the End arm (split, join) and a Hand variant: a delete hands the station to the piece in line, with keys matched through the joint and Frozen told. anchor_follow_ops re-lays it. Nothing writes an End yet. Neon, about 95 minutes.
   - Goal: A station stored on its home piece stays on the same tracks through a split, a join, a track count change and a delete of its piece
 - T-5915 [P1] {L:track-simplify} {after:T-5475} Drop the page's edit guesses the worker answers in time
