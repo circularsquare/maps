@@ -3,7 +3,7 @@
 // `trackStrokes.ts`, and `networkEval.ts`, never pulling worker-only modules (`lineBands`,
 // `corridors`, `facilityPlace`, `buildingNet`, `terminalBays`) into the UI bundle.
 
-import type { ClockState, EdgeRails } from "../workers/protocol";
+import type { ClockState, EdgeRails, LineRails } from "../workers/protocol";
 import { newEdgeBoxes, type EdgeBoxes } from "./buildingNet";
 import { newFacilityCache, type FacilityCache } from "./facilityPlace";
 import { anchor } from "./geo";
@@ -33,6 +33,7 @@ import { strokeRuns } from "./networkEval";
 import {
   buildLines,
   buildSpeeds,
+  drawnRailsOf,
   writesOf,
   type LineCounts,
   type LineEntry,
@@ -40,7 +41,6 @@ import {
   type LineSpeeds,
   type SampleTables,
 } from "./networkLines";
-import { buildTerminalLineStrokes, type TerminalExtraCache } from "./terminalLineStrokes";
 import { buildMarks, type OneWayCache, type RepeatCacheEntry } from "./networkMarks";
 import {
   buildStations,
@@ -113,9 +113,10 @@ export interface NetCache {
   stArr: StationArrCache | null;
   /** T-4153 stage 10: the train samples' tables as the last finished build left them */
   tables: SampleTables | null;
-  /** T-4153: per edge the lines whose rows (`edgeRows`, those of the last build) use it, plan, run or way back */
+  /** T-4153: per edge the lines whose rows (`edgeRows`, those of the last build, and T-5854 the drawn rows they were
+   * indexed with) use it, plan, run, way back or a drawn row's piece */
   edgeLines: Map<number, Set<number>>;
-  edgeRows: Map<number, ClockState["lines"][number]>;
+  edgeRows: Map<number, { row: ClockState["lines"][number]; rails: LineRails | undefined }>;
   /** the nodes a line's edge ends at, and the edges and counts they are from */
   lined: { side: EdgeSide; counts: Map<number, number>; lined: Set<number> } | null;
   nodes: { rows: readonly ClockState["nodes"][number][]; idx?: Int32Array; st?: ClockState["nodes"][number][]; jn?: ClockState["nodes"][number][]; stationIds?: string[] } | null;
@@ -125,13 +126,11 @@ export interface NetCache {
   oneWay: OneWayCache | null;
   /** T-3966: per line, the piece its run goes over twice (`repeatedEdge`) and the row it is of */
   repeats: Map<number, RepeatCacheEntry>;
-  /** T-5350: cached extra strokes for 2-platform Terminal scissors termini */
-  termExtra: TerminalExtraCache | null;
   serial: number;
   last: { serial: number; track: EdgeEntry[]; lines: { strokes: Strokes | LineStrokes }[]; trackCount: number; lineCount: number; pts: Map<number, Float32Array> } | null;
 }
 
-export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map(), stations: new Map(), speeds: new Map(), trains: new Map(), samples: new Map(), passages: new Map(), facilities: newFacilityCache(), bands: newBandState(), side: null, lineRows: new Map(), bandIn: new Map(), counts: null, ways: null, lined: null, nodeSlots: new Map(), bldBoxes: newEdgeBoxes(), turnStrokes: null, outside: new Map(), stArr: null, tables: null, edgeLines: new Map(), edgeRows: new Map(), nodes: null, loop: null, oneWay: null, repeats: new Map(), termExtra: null, serial: 0, last: null });
+export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map(), stations: new Map(), speeds: new Map(), trains: new Map(), samples: new Map(), passages: new Map(), facilities: newFacilityCache(), bands: newBandState(), side: null, lineRows: new Map(), bandIn: new Map(), counts: null, ways: null, lined: null, nodeSlots: new Map(), bldBoxes: newEdgeBoxes(), turnStrokes: null, outside: new Map(), stArr: null, tables: null, edgeLines: new Map(), edgeRows: new Map(), nodes: null, loop: null, oneWay: null, repeats: new Map(), serial: 0, last: null });
 
 /**
  * T-1170: the cache's pieces moved to a new draw anchor, so the next build reuses them rather than
@@ -144,7 +143,6 @@ export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map()
  */
 export function shiftNetCache(cache: NetCache, was: ReadonlyMap<number, Float32Array>, given: ReadonlyMap<number, Float32Array>, rails: ReadonlyMap<number, EdgeRails>, dx: number, dy: number) {
   cache.oneWay = null;
-  cache.termExtra = null;
   cache.bandIn.clear();
   const moved = new Map<TrackStrokes, TrackStrokes>();
   // (T-4187: packed again, so the moved segments do not leave the old ones held in the piece's buffer)
@@ -325,35 +323,34 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     if (lb.laid) netWork.laidAll++;
   }
   // T-4153: each edge's lines, patched where a line's row changed
-  const el = diff ? cache.edgeLines : new Map<number, Set<number>>(), er = diff ? cache.edgeRows : new Map<number, ClockState["lines"][number]>();
-  const rowEdges = (l: ClockState["lines"][number]) => {
+  const el = diff ? cache.edgeLines : new Map<number, Set<number>>(), er = diff ? cache.edgeRows : new Map<number, { row: ClockState["lines"][number]; rails: LineRails | undefined }>();
+  const rowEdges = ({ row: l, rails }: { row: ClockState["lines"][number]; rails: LineRails | undefined }) => {
     const out = new Set<number>();
     for (const p of l.planPath ?? l.path) out.add(p >> 1);
     for (const p of l.path) out.add(p >> 1);
     for (const p of backPathOf(l.runRows)) out.add(p >> 1);
+    // (T-5854: branch rows, turn legs and terminal platforms, lie on pieces off the paths)
+    if (rails) for (const q of rails.rows) out.add(q.piece);
     return out;
   };
-  const unput = (id: number, row: ClockState["lines"][number]) => { for (const e of rowEdges(row)) { const v = el.get(e); if (v) { v.delete(id); if (!v.size) el.delete(e); } } };
-  const put = (id: number, row: ClockState["lines"][number]) => { for (const e of rowEdges(row)) { let v = el.get(e); if (!v) el.set(e, (v = new Set())); v.add(id); } };
+  type Indexed = { row: ClockState["lines"][number]; rails: LineRails | undefined };
+  const unput = (id: number, was: Indexed) => { for (const e of rowEdges(was)) { const v = el.get(e); if (v) { v.delete(id); if (!v.size) el.delete(e); } } };
+  const put = (id: number, now: Indexed) => { for (const e of rowEdges(now)) { let v = el.get(e); if (!v) el.set(e, (v = new Set())); v.add(id); } };
   for (const l of lb.allLines) {
-    const was = er.get(l.id);
-    if (was === l) continue;
+    const was = er.get(l.id), rails = drawnRailsOf(s.render, l);
+    if (was && was.row === l && was.rails === rails) continue;
     if (was) unput(l.id, was);
-    put(l.id, l);
-    er.set(l.id, l);
+    const now = { row: l, rails };
+    put(l.id, now);
+    er.set(l.id, now);
   }
   if (er.size > lb.allLines.length) {
     const now = new Set(lb.allLines.map((l) => l.id));
-    for (const [id, row] of [...er]) if (!now.has(id)) { unput(id, row); er.delete(id); }
+    for (const [id, was] of [...er]) if (!now.has(id)) { unput(id, was); er.delete(id); }
   }
   cache.edgeLines = el;
   cache.edgeRows = er;
-  const edgeMeta = new Map<number, { built: boolean; off: boolean }>();
-  for (const e of s.edges) edgeMeta.set(e.id, { built: e.built, off: !!e.off });
-  const termExtra = buildTerminalLineStrokes(lb.allLines, eb.edgesSeen, edgeMeta, cache.termExtra);
-  cache.termExtra = termExtra;
-  const lineParts: { strokes: Strokes | LineStrokes }[] = termExtra ? [...lb.lineParts, termExtra.piece] : lb.lineParts;
-  const lineCount = lb.lineCount + (termExtra ? termExtra.piece.strokes.count : 0);
+  const lineParts = lb.lineParts, lineCount = lb.lineCount;
   const serial = ++cache.serial, last = cache.last;
   const patch: NetPatch | undefined = last ? {
     base: last.serial,

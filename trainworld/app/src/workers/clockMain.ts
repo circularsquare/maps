@@ -12,8 +12,8 @@ import { terminalEnds } from "../map/terminalBays";
 import { packCross } from "../map/markData";
 import { alignList, StateRows, upgradesOf, type RowEnv } from "./stateRows";
 import { PlatformLines } from "./platformLines";
-import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, EdgeRails } from "./protocol";
-import { linesById, railReach, railsByPiece, type PlaneRails } from "./railPolylines";
+import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, EdgeRails, LineRails } from "./protocol";
+import { lineRailsOf, linesById, railReach, railsByPiece, type PlaneRails } from "./railPolylines";
 import { publishSlots, saves } from "./slots";
 import { META_PER_LINE, profileOf } from "../map/profiles";
 import { buildSnapshot, busRow, complexInputs, complexOfNodes, demandState, forgetKeeps, groundK, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
@@ -88,8 +88,11 @@ let railStale: Set<number> | null = null;
 /** the rows the rails were last read beside: a piece whose row changed (its tracks, its stations' spreads) reads again */
 let railRows: readonly ClockEdge[] = [];
 /** T-5853: the sim's drawn rows (`line_polylines`) per rail line, re-read for the lines whose row changed in the reads since. */
-let lineRails = new Map<number, Float64Array>();
+const lineRails = new Map<number, Float64Array>();
 let lineRailsRead = -1;
+/** T-5854: `lineRails` as the map draws them, at the draw anchor `lineRailsAt` */
+const lineRailsDrawn = new Map<number, LineRails>();
+let lineRailsAt: Anchor | null = null;
 /** T-4075: each line's run 0 bends (`bendsOf`), made with its `lineMerc` */
 const lineBends = new Map<number, Float32Array>();
 /** How far (ground m) a train may be drawn off its track between two samples before the interval is cut (T-4075) */
@@ -478,7 +481,7 @@ function mercOf(p: Float64Array): Float64Array {
 export const planeToLocal = (p: Float64Array): Float32Array => localOf(mercOf(p), 3);
 
 const putRails = (piece: number, r: PlaneRails) => {
-  railMerc.set(piece, { tracks: r.tracks.map(mercOf), order: r.order, leads: r.leads.map(mercOf), leadBuilt: r.leadBuilt });
+  railMerc.set(piece, { tracks: r.tracks.map(mercOf), keys: r.keys, order: r.order, leads: r.leads.map(mercOf), leadBuilt: r.leadBuilt });
   railDrawn.delete(piece);
 };
 
@@ -513,23 +516,33 @@ function railLists(a: TrackApi, edges: readonly ClockEdge[]): (EdgeRails | undef
   return edges.map((e) => {
     let d = railDrawn.get(e.id);
     const m = d ? undefined : railMerc.get(e.id);
-    if (m) railDrawn.set(e.id, (d = { tracks: m.tracks.map((p) => localOf(p, 3)), order: m.order, leads: m.leads.map((p) => localOf(p, 3)), leadBuilt: m.leadBuilt }));
+    if (m) railDrawn.set(e.id, (d = { tracks: m.tracks.map((p) => localOf(p, 3)), keys: m.keys, order: m.order, leads: m.leads.map((p) => localOf(p, 3)), leadBuilt: m.leadBuilt }));
     return d;
   });
 }
 
-function lineLists(a: TrackApi) {
+/** T-5854: each line's rows read again (a line whose rows are as they were keeps its array, which the drawn lines are
+ * kept by), and the rows in local units at the draw anchor, made again for a line whose array changed */
+function lineLists(a: TrackApi): ReadonlyMap<number, LineRails> {
   const since = stateRows.changedSince(lineRailsRead, 2);
-  if (!since) lineRails = linesById(a.line_polylines());
-  else if (since.size) {
+  const put = (id: number, buf: Float64Array | undefined) => {
+    if (!buf) lineRails.delete(id);
+    else if (!sameBytes(lineRails.get(id), buf)) lineRails.set(id, buf);
+  };
+  if (!since) {
+    const got = linesById(a.line_polylines());
+    for (const id of lineRails.keys()) if (!got.has(id)) lineRails.delete(id);
+    for (const [id, buf] of got) put(id, buf);
+  } else if (since.size) {
     const got = linesById(a.line_polylines_of(Uint32Array.from(since)));
-    for (const id of since) {
-      const buf = got.get(id);
-      if (buf) lineRails.set(id, buf);
-      else lineRails.delete(id);
-    }
+    for (const id of since) put(id, got.get(id));
   }
   lineRailsRead = stateRows.readNumber;
+  if (lineRailsAt !== anchor()) (lineRailsDrawn.clear(), (lineRailsAt = anchor()));
+  for (const id of lineRailsDrawn.keys()) if (!lineRails.has(id)) lineRailsDrawn.delete(id);
+  for (const [id, buf] of lineRails) if (lineRailsDrawn.get(id)?.key !== buf) lineRailsDrawn.set(id, lineRailsOf(buf, planeToLocal));
+  // (a copy: a network build part way through when the next state is read keeps the rows it began with)
+  return new Map(lineRailsDrawn);
 }
 
 /** T-5853: the kept drawn rows per rail line, or null while behind the model. */
@@ -592,10 +605,8 @@ function buildState(rowsOnly = false): ClockState {
   platformLines.setLines(lines, stateRows.changes(2), (id) => stateRows.lineNow(id));
   if (postCfg.patchMode === "check") { const bad = platformLines.differs(edges, lines); if (bad.length) console.error(`T-4291 check: the platforms' ${bad.join(", ")} from changes differ from whole ones`); }
   const tq3 = performance.now(); cs.timing.sLines = tq3 - tq2;
-  if (!rowsOnly) {
-    lineLists(a);
-    cs.timing.sLineRails = performance.now() - tq3;
-  }
+  const lineRailsNow = rowsOnly ? undefined : lineLists(a);
+  if (!rowsOnly) cs.timing.sLineRails = performance.now() - tq3;
   const w = stateRows.work;
   cs.timing.sFold = w.foldMs;
   cs.timing.nEdges = w.edges; cs.timing.nNodes = w.nodes; cs.timing.nLines = w.lines; cs.timing.nBuses = w.buses; cs.timing.nRegions = w.leaves; cs.timing.nLeft = w.left;
@@ -724,6 +735,7 @@ function buildState(rowsOnly = false): ClockState {
       edgeParts: drawn,
       edgeSpeedParts: speedParts,
       edgeRails: rails,
+      ...(lineRailsNow ? { lineRails: lineRailsNow } : {}),
       phases,
       ...(rowsOnly ? {} : { tables: new Map(stateRows.phaseTablesLaid) }),
       meta,

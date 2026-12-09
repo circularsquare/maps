@@ -484,8 +484,16 @@ export interface FerryRow {
 }
 
 /** T-5473: a piece's rails (`rail_polylines`, local units, x, y, height each, a to b): per track in id order (`offsets`'
- * order) its points, per slot from the left its track's index in them (the sim's slot), and its single-lead links' */
-export interface EdgeRails { tracks: Float32Array[]; order: number[]; leads: Float32Array[]; leadBuilt: boolean[] }
+ * order) its points and its key (T-5854: a line row names its track by key), per slot from the left its track's index in
+ * them (the sim's slot), and its single-lead links' */
+export interface EdgeRails { tracks: Float32Array[]; keys: number[]; order: number[]; leads: Float32Array[]; leadBuilt: boolean[] }
+
+/** T-5854: one `line_polylines` row as the map draws it (workers/railPolylines.ts `LineEntryRow`), its points in local
+ * units, x, y, height each, a to b (none on a return row its pair row draws) */
+export interface DrawnLineRow { run: number; entry: number; piece: number; key: number; dir: number; from: number; to: number; flags: number; appEntry: number; stretch: number; branch: number; drawnBy: number; pts: Float32Array }
+/** T-5854: a rail line's drawn rows; `key` the clock worker's kept buffer they were read from, the same array while the
+ * line's rows are, at whatever draw anchor */
+export interface LineRails { key: Float64Array; rows: readonly DrawnLineRow[] }
 
 /** Everything drawn, in local units (map/geo.ts). */
 export interface ClockRender {
@@ -497,6 +505,8 @@ export interface ClockRender {
   /** T-5473: each edge's tracks as the sim draws them (`TrackApi.rail_polylines`), in `ClockState.edges` order (clock
    * worker only; the same object while the piece's rails are); absent: drawn on its centre line */
   edgeRails?: (EdgeRails | undefined)[];
+  /** T-5854: each rail line's drawn rows by line id (clock worker only); absent: lines drawn on their pieces */
+  lineRails?: ReadonlyMap<number, LineRails>;
   /** keyframes (notes/T-040.md): phases (t, s, v, a), per profile (first, count, trip s, length
    * m), run 0 of each line resampled (x, y, local units), per line id (first sample, count,
    * length m, step m) */

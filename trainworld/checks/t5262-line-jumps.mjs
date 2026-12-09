@@ -99,7 +99,7 @@ function buildNet(api) {
   const rawRails = railsByPiece(api.rail_polylines());
   const edgeRails = read.edges.map((e) => {
     const r = e.kind === 4 ? undefined : rawRails.get(e.id);
-    return r ? { tracks: r.tracks.map(localPts), order: r.order, leads: r.leads.map(localPts), leadBuilt: r.leadBuilt } : undefined;
+    return r ? { tracks: r.tracks.map(localPts), keys: r.keys, order: r.order, leads: r.leads.map(localPts), leadBuilt: r.leadBuilt } : undefined;
   });
   const state = {
     edges: read.edges,

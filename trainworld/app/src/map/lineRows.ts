@@ -1,10 +1,9 @@
 import { ROW, type RunRows } from "./runRows";
 
 /**
- * T-4812 (stage 2 of T-4809): what a line's strokes are drawn from, worked out from the rows of each run the sim sends
- * (`ClockLine.runRows`, `runRows.ts`): per entry of the line's path, the window of its piece it runs, its track, the stops
- * it passes inside it (where its stroke is cut, and the stretch each part is in), and which tracks of its piece some run
- * takes (whether a double is drawn as one stroke).
+ * T-4812 (stage 2 of T-4809): the rows of each run the sim sends (`ClockLine.runRows`, `runRows.ts`) against the line's
+ * path: per entry, the window of its piece it runs, its track, and the stops it passes inside it. (T-5854: line strokes
+ * are drawn from `ClockRender.lineRails`; the marks' path tables read these until T-5855.)
  */
 
 /** One entry of a path as its rows tell it */
@@ -67,18 +66,12 @@ export function entryOf(rows: readonly number[], first: Int32Array, k: number): 
   return { lo, hi, track: track0, pair: rows[from * ROW + 6], cuts: cuts.length ? cuts : null, stretch, tracks: multiTrack ? tracks : null, from, to };
 }
 
-/** a line's runs as its rows follow its path */
+/** a line's runs as its rows follow its path (until T-5855, for the marks' path tables alone) */
 export interface LineRows {
   /** per entry of the plan's path: the rows of the part its trains run, else of the plan outside it (faded) */
   entries: EntryRow[];
   /** per entry of the return run's own path (`ClockLine.back`) */
   back: EntryRow[];
-  /** per entry of the plan's path, its window (`ClockLine.windows`' format: from, to; empty where every entry runs its whole piece) */
-  windows: number[];
-  /** the tracks some run takes, each way: `(piece * 64 + track) * 2 + dir` */
-  taken: Set<number>;
-  /** the rows, as a cache key: both runs' and the faded plan's, with -1 between */
-  key: number[];
 }
 
 /** The rows of a line against its plan's path (`runStart`, `runEnd` the part its trains run) and return run; null where
@@ -94,10 +87,7 @@ export function lineRows(rr: RunRows | undefined, planPath: readonly number[], r
   const entries: EntryRow[] = [];
   for (let k = 0; k < planPath.length; k++) entries.push(k >= runStart && k < runEnd ? entryOf(rr.own, f0, k - runStart) : entryOf(rr.faded, ff, k < runStart ? k : k - (runEnd - runStart)));
   const backE: EntryRow[] = f1 ? back.map((_, j) => entryOf(rr.back, f1, j)) : [];
-  const taken = new Set<number>();
-  for (const rows of [rr.own, rr.back]) for (let i = 0; i < rows.length; i += ROW) taken.add((rows[i] * 64 + rows[i + 1]) * 2 + rows[i + 4]);
-  const windows = entries.some((e) => e.lo > 0 || e.hi < 1) ? entries.flatMap((e) => [e.lo, e.hi]) : [];
-  return { entries, back: backE, taken, windows, key: [...rr.own, -1, ...rr.back, -1, ...rr.faded, -1, rr.mirror ? 1 : 0] };
+  return { entries, back: backE };
 }
 
 /** T-4814: per entry of run 0's `path`, its window `[lo, hi]` from `rr.own`, or empty where every entry runs its whole piece
@@ -118,44 +108,4 @@ export function runWindowsOf(rr: RunRows | undefined, path: readonly number[]): 
     out.push(lo, hi);
   }
   return any ? out : [];
-}
-
-/** T-4813: a part of a piece's window (fractions from its end a) and the stroke segment that draws it */
-export interface Cover {
-  lo: number;
-  hi: number;
-  stroke: number;
-}
-
-const COVER_EPS = 1e-3;
-
-/** The window `a`..`b` of an entry whose first stroke is `first`, as its strokes cover it: one, or one per part where
- * stops cut it (`cuts`, fractions of the window along the entry's travel direction; `strokes` one more than they are) */
-export function entryCover(a: number, b: number, rev: boolean, cuts: readonly number[] | null, strokes: readonly number[] | null, first: number): Cover[] {
-  if (!cuts || !strokes) return [{ lo: a, hi: b, stroke: first }];
-  const f = [0, ...cuts, 1], span = b - a, out: Cover[] = [];
-  for (let i = 0; i + 1 < f.length; i++) out.push({ lo: rev ? b - f[i + 1] * span : a + f[i] * span, hi: rev ? b - f[i] * span : a + f[i + 1] * span, stroke: strokes[i] });
-  return out;
-}
-
-/** The strokes under a run's entry over the window `a`..`b` of its piece, in its travel direction: `stroke` per part and the
- * fractions along the window where it changes (`at`, one fewer). A part no stroke covers takes `fallback`. */
-export function strokesAlong(cover: readonly Cover[], a: number, b: number, rev: boolean, fallback: number): { at: number[]; stroke: number[] } {
-  const span = b - a;
-  if (!(span > 0)) return { at: [], stroke: [fallback] };
-  const inner: number[] = [];
-  for (const c of cover) for (const x of [c.lo, c.hi]) if (x > a + COVER_EPS && x < b - COVER_EPS) inner.push(x);
-  inner.sort((x, y) => x - y);
-  const marks = [a];
-  for (const x of inner) if (x - marks[marks.length - 1] > COVER_EPS) marks.push(x);
-  marks.push(b);
-  const stroke: number[] = [], change: number[] = [];
-  for (let i = 0; i + 1 < marks.length; i++) {
-    const mid = (marks[i] + marks[i + 1]) / 2, c = cover.find((v) => v.lo - COVER_EPS <= mid && mid <= v.hi + COVER_EPS), s = c ? c.stroke : fallback;
-    if (stroke.length && stroke[stroke.length - 1] === s) continue;
-    if (stroke.length) change.push(marks[i]);
-    stroke.push(s);
-  }
-  if (!rev) return { at: change.map((x) => (x - a) / span), stroke };
-  return { at: change.map((x) => (b - x) / span).reverse(), stroke: stroke.reverse() };
 }

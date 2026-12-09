@@ -46,9 +46,6 @@ export class StrokeBuilder {
   lane = new Uint8Array(0);
   /** `Strokes.band`, only when built with `withStretch` (line strokes) */
   band = new Int16Array(0);
-  /** T-4153: whether the last `add` ended on a point near the last one kept, so its last segment took its distance
-   * along from `dist` (as float32) */
-  popped = false;
   /** `minSeg`: points closer than this (plane m) to the last one kept are dropped (`MIN_SEG_M`). T-4187: `track`, a kept
    * piece of track, whose colour, edge and flags are one value each, and `oneColour`, a kept line's piece, whose colour is:
    * kept by the piece, not per segment (`TrackStrokes`, `LineStrokes`) */
@@ -85,7 +82,6 @@ export class StrokeBuilder {
   add(pts: ArrayLike<number>, colour: number, edge: number, flags: number, reverse = false, dist0 = 0, stretch?: number, lane: number | ArrayLike<number> = 255, band?: ArrayLike<number>, ease?: Uint8Array, from?: number[]): number {
     const n = pts.length / 3;
     let d = dist0;
-    this.popped = false;
     this.grow(this.count + Math.max(0, n - 1));
     if (stretch !== undefined && this.withStretch) this.stretch.fill(stretch, this.count, this.count + Math.max(0, n - 1));
     const first = this.count, ms = this.minSeg;
@@ -101,7 +97,6 @@ export class StrokeBuilder {
         from?.pop();
         d = this.dist[this.count];
         i = s;
-        this.popped = true;
       }
       const x0 = pts[i * 3], y0 = pts[i * 3 + 1], x1 = pts[j * 3], y1 = pts[j * 3 + 1];
       const c = this.count++, lo = Math.min(i, j), hi = Math.max(i, j);
@@ -134,31 +129,6 @@ export class StrokeBuilder {
       s = i;
       i = j;
     }
-    return d;
-  }
-  /** T-4153: segments `a0` to `a1` of `src`, which one `add` made (`popped` as it left it), added again from
-   * `dist0` on, on `stretch`, their distances along worked out as `add` works them out */
-  copy(src: LineStrokes, a0: number, a1: number, dist0: number, popped: boolean, stretch: number): number {
-    const c0 = this.count, m = a1 - a0;
-    this.grow(c0 + m);
-    this.seg.set(src.seg.subarray(a0 * 4, a1 * 4), c0 * 4);
-    if (!this.oneColour) this.colour.set(src.colour!.subarray(a0, a1), c0);
-    this.edge.set(src.edge.subarray(a0, a1), c0);
-    this.level.set(src.level.subarray(a0, a1), c0);
-    this.flags.set(src.flags.subarray(a0, a1), c0);
-    this.lane.set(src.lane!.subarray(a0 * 2, a1 * 2), c0 * 2);
-    if (this.withStretch) {
-      this.stretch.fill(stretch, c0, c0 + m);
-      this.band.set(src.band!.subarray(a0 * BAND_STRIDE, a1 * BAND_STRIDE), c0 * BAND_STRIDE);
-    }
-    const seg = this.seg;
-    let d = dist0;
-    for (let c = c0; c < c0 + m; c++) {
-      if (popped && c === c0 + m - 1) d = Math.fround(d);
-      this.dist[c] = d;
-      d += Math.hypot(seg[c * 4 + 2] - seg[c * 4], seg[c * 4 + 3] - seg[c * 4 + 1]);
-    }
-    this.count = c0 + m;
     return d;
   }
   build(): Strokes {

@@ -179,7 +179,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   place them along that row as a run 0 of its own. A line that ends or turns at a station placed on a piece without
   splitting it (T-4037) is drawn only to that station's middle, as at a station between two pieces, and its trains'
   lanes and the Speed view's fastest train read that stretch of the piece alone (`ClockLine.windows`,
-  `TrackApi::line_path_windows`). Where the return run is no mirror of the path (a loop terminal, where trains carry on round the loop; a one-way ring), the parts of a piece only it runs, which the path's stroke does not cover, are stroked as well, from the sim's rows of each run (`ClockLine.runRows`, `map/runRows.ts` `rowsLeft`, T-4812); the return run's train samples walk its own rows at their true lengths (its windows of each piece) and take the stroke under where they run, run 0's or a part's only it runs (`lineRows.ts` `strokesAlong`, T-4813). Lines sharing the piece still leave its room in their ribbon past the station (bands
+  `TrackApi::line_path_windows`). A rail line's strokes are the rows the sim draws it with (`line_polylines`, both spines in full and the branches its trains take off them; `ClockRender.lineRails`, `networkLines.ts` `rowStrokes`, T-5854): one stroke per row along the row's own points, in its band where it shares track; a return row paired with a forward row (track-rules E19), or on the same track over the same window as one (single track), takes that row's stroke; a run that passes a piece twice is drawn twice. The return run's train samples take the stroke of the return spine's row under where they run (`backStroke`), or the first stroke on the piece where the run does not lie along its spine. A line the sim sends no rows for (a bus, a ferry, a plan it cannot draw) is stroked on whole pieces. Lines sharing the piece still leave its room in their ribbon past the station (bands
   are laid out over whole pieces). A line that passes through a station placed on a piece (T-4644) has that piece's stroke cut at the station into one stroke per stretch (`ClockLine.stopS`, the stop's metres along the run), so the Traffic view's widths by stretch change there; a train sample on such a piece takes the stroke, and so the stretch, of the part it is on (the return run's too, cut by `stopS[1]`). A line cut to a region (`diagram/cut.ts`) places a stop beside the track by its metres, and its run takes the whole piece the stop is on.
 - **Single-lead crossovers** [T-3161, `leadStrokes` in `map/networkEdges.ts`, from `TrackApi::rail_polylines` kind 1]: close in
   only, where single track that runs both ways joins one track of double track at a junction, the link the move
@@ -204,9 +204,9 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
 - **Close in, trains keep to their side** [T-319, T-3297]: each line's run 0 is drawn on the track on the
   game's running side of its direction (the right, or the left where trains keep left) and run 1 on the other; on a
   piece drawn track by track (three or more tracks, or a double running ways of its own), on the track it runs on
-  (T-4034, T-4038, above). On a double drawn as one stroke that the runs a line serves take one way only (a return run
-  of its own elsewhere, a loop run one way), the line is drawn on that way's track alone, the one on the running side
-  (T-4677, `rowSides`). Under a line's two tracks is a band as wide as the pair or its traffic
+  (T-4034, T-4038, above). On a double drawn as one stroke, a line's row on one of its tracks is drawn
+  on that track (folded onto the ribbon's middle until the tracks part), and a line run both ways over a plain double
+  is one row on the middle of the two (track-rules E19, T-5854). Under a line's two tracks is a band as wide as the pair or its traffic
   width, whichever is wider, in the line colour mixed 60% towards the casing, over one casing
   band (Anita, 2026-10-19: the tracks over the traffic width). Bare track is two grey tracks as
   much thinner than 2.4 m as it is thinner than a line; blueprint track is two blueprint tracks,

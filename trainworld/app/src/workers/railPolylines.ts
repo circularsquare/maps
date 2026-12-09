@@ -4,11 +4,13 @@
 import { HALF_GAP_M } from "../map/trackStrokes";
 import { mercK } from "../game/frame";
 import { sameBytes } from "../same";
+import type { LineRails } from "./protocol";
 
 /** Numbers per rail row, line entry row and stand row, and per point (`TrackApi.polyline_strides`). */
 export const RAIL_STRIDE = 11, LINE_STRIDE = 17, STAND_STRIDE = 16, PT_STRIDE = 3;
-/** A `line_polylines` row's flag: a forward spine row drawn for both runs on the middle of its double (sim `LINE_PAIR`). */
-export const LINE_PAIR = 128;
+/** `line_polylines` row flags (the sim's `LINE_*`): faded (no train runs it yet), blueprint, a turn leg off the spines, a
+ * terminal platform past a spine's end, an alt end, and a forward spine row drawn for both runs on the middle of its double */
+export const LINE_FADED = 4, LINE_BLUEPRINT = 8, LINE_TURN = 16, LINE_TERMINAL = 32, LINE_ALT = 64, LINE_PAIR = 128;
 /** A rail row's kind: a piece's track, or a single-lead link */
 export const RAIL_TRACK = 0, RAIL_LEAD = 1;
 
@@ -24,10 +26,10 @@ export function packed(buf: Float64Array, stride: number) {
   return { n, row: (k: number) => 1 + k * stride, pt: (i: number) => p0 + i * PT_STRIDE };
 }
 
-/** A piece's rails in the sim's plane (x, y, height each, a to b): its tracks in id order (`ClockEdge.offsets`' order),
- * `order`: per slot from the left looking a to b (the sim's), its track's index in them, and its single-lead links,
- * each with whether it is built (both its pieces are). */
-export interface PlaneRails { tracks: Float64Array[]; order: number[]; leads: Float64Array[]; leadBuilt: boolean[] }
+/** A piece's rails in the sim's plane (x, y, height each, a to b): its tracks in id order (`ClockEdge.offsets`' order)
+ * and their keys, `order`: per slot from the left looking a to b (the sim's), its track's index in them, and its
+ * single-lead links, each with whether it is built (both its pieces are). */
+export interface PlaneRails { tracks: Float64Array[]; keys: number[]; order: number[]; leads: Float64Array[]; leadBuilt: boolean[] }
 
 /** `rail_polylines` by piece. */
 export function railsByPiece(buf: Float64Array): Map<number, PlaneRails> {
@@ -35,7 +37,7 @@ export function railsByPiece(buf: Float64Array): Map<number, PlaneRails> {
   for (let k = 0; k < p.n; k++) {
     const r = p.row(k), piece = buf[r], first = buf[r + 9], count = buf[r + 10];
     let v = out.get(piece);
-    if (!v) out.set(piece, (v = { tracks: [], order: [], leads: [], leadBuilt: [] }));
+    if (!v) out.set(piece, (v = { tracks: [], keys: [], order: [], leads: [], leadBuilt: [] }));
     const pts = buf.slice(p.pt(first), p.pt(first + count));
     if (buf[r + 5] === RAIL_LEAD) (v.leads.push(pts), v.leadBuilt.push(buf[r + 7] === 1));
     else {
@@ -43,6 +45,7 @@ export function railsByPiece(buf: Float64Array): Map<number, PlaneRails> {
       if (slot >= 0) v.order[slot] = v.tracks.length;
       else if (import.meta.env.DEV) console.error(`T-5837: rail_polylines piece ${piece} track ${v.tracks.length} has slot ${slot}`); // i18n-ignore: dev only
       v.tracks.push(pts);
+      v.keys.push(buf[r + 2]);
     }
   }
   return out;
@@ -127,6 +130,20 @@ export function linesDiffer(kept: ReadonlyMap<number, Float64Array>, fresh: Read
   for (const [id, b] of fresh) if (!sameBytes(kept.get(id), b)) out.push(id);
   for (const id of kept.keys()) if (!fresh.has(id)) out.push(id);
   return out;
+}
+
+/** T-5854: one line's packed rows (`linesById`) as the map draws them, each row's points made local by `local` and laid a
+ * to b (the sim sends them in travel order). */
+export function lineRailsOf(buf: Float64Array, local: (p: Float64Array) => Float32Array): LineRails {
+  const rows = lineEntryRows(buf).map(({ pts, run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy }) => {
+    let ab = pts;
+    if (dir === 1 && pts.length > PT_STRIDE) {
+      ab = new Float64Array(pts.length);
+      for (let i = 0, j = pts.length - PT_STRIDE; j >= 0; i += PT_STRIDE, j -= PT_STRIDE) ab.set(pts.subarray(j, j + PT_STRIDE), i);
+    }
+    return { run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy, pts: local(ab) };
+  });
+  return { key: buf, rows };
 }
 
 /** One `stop_stand_points` row: where a run's train stands at a stop, on entry `viaEntry` of run `viaRun`. */
