@@ -388,6 +388,7 @@ impl Network {
         }
         // T-4036: on the stop nodes (a stop may be an anchor), places as path indices
         let fwd = crate::track::runs::run_nodes(self.line_runs(l), stops, 0);
+        let bwd = crate::track::runs::run_nodes(self.line_runs(l), stops, 1);
         let (pos, end_of) = self.stop_places(l, 0, &fwd, path)?;
         let mut stored: Option<Option<StoredBack>> = None;
         let mut best: Option<(Stretch, Option<(Vec<u32>, Vec<PathEntry>)>, f64, usize)> = None;
@@ -420,7 +421,8 @@ impl Network {
                     None
                 } else {
                     let sb = stored.get_or_insert_with(|| self.stored_back(l));
-                    let Some(got) = self.part_back(l, ss, sp, sb.as_ref(), cx) else {
+                    let part_bwd: Vec<u32> = bwd[a..=b].iter().rev().copied().collect();
+                    let Some(got) = self.part_back(l, ss, sp, [&fwd[a..=b], &part_bwd], sb.as_ref(), cx) else {
                         continue;
                     };
                     Some(got)
@@ -455,9 +457,9 @@ impl Network {
     /// A partly built rail line's return run over its built stretch `stops` and `path` (T-5669):
     /// 1. the slice of its stored return between `stops.last()` and `stops.first()`, where built;
     /// 2. with no stored slice, or one not yet built, the part's partner tracks where every entry is built;
-    /// 3. else `route_hops_t` over `back_own` of the part, kept only where every entry is built;
+    /// 3. else `route_hops_t` over run 1's nodes for the part, kept only where every entry is built;
     /// 4. else None (the stretch does not run and the plan previews).
-    fn part_back(&self, l: u32, stops: &[u32], path: &[PathEntry], stored: Option<&StoredBack>, cx: &ComplexesOnce) -> Option<(Vec<u32>, Vec<PathEntry>)> {
+    fn part_back(&self, l: u32, stops: &[u32], path: &[PathEntry], nodes: [&[u32]; 2], stored: Option<&StoredBack>, cx: &ComplexesOnce) -> Option<(Vec<u32>, Vec<PathEntry>)> {
         if stops.len() < 2 || path.is_empty() {
             return None;
         }
@@ -475,15 +477,15 @@ impl Network {
                 }
             }
         }
-        if let Ok((own, back)) = self.partner_back(stops, path, rules, self.line_picks(l)) {
+        if let Ok((own, back)) = self.partner_back(stops, path, rules, nodes) {
             if !back.is_empty() && back.iter().all(|&p| self.entry_built(p)) && own.iter().all(|&s| built_stop(s)) {
                 return Some((own, back));
             }
         }
-        let own = self.back_own(stops, path, rules, self.line_picks(l));
-        if let Ok(back) = self.route_hops_t(&own, rules.for_run(1), self.line_tram(l)) {
+        let own = nodes[1];
+        if let Ok(back) = self.route_hops_t(own, rules.for_run(1), self.line_tram(l)) {
             if !back.is_empty() && back.iter().all(|&p| self.entry_built(p)) && own.iter().all(|&s| built_stop(s)) {
-                return Some((own, back));
+                return Some((own.to_vec(), back));
             }
         }
         None

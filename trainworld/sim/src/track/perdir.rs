@@ -792,19 +792,11 @@ impl Network {
         picks.iter().find(|x| x.0 == s && self.serves_heading(x.1, th)).map(|x| x.1)
     }
 
-    /// Run 1's own stop nodes in its order: run 1's `way_stops`, reversed.
-    pub(crate) fn back_own(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)]) -> Vec<u32> {
-        let mut own = self.way_stops(stops, path, rules, picks).map_or_else(|| stops.to_vec(), |w| w.1);
-        own.reverse();
-        own
-    }
-
     /// T-3954 (05-sim section 6): the return run as a lookup, no search: the forward path mapped entry by entry,
     /// backward, onto each track's partner (`partner_entry`), where every entry has one and the result stops at run
-    /// 1's own stops in order. Else (Err) those stops.
-    pub fn partner_back(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)]) -> Result<(Vec<u32>, Vec<PathEntry>), Vec<u32>> {
-        let rs: Vec<u32> = stops.iter().rev().copied().collect();
-        let own = self.back_own(stops, path, rules, picks);
+    /// 1's own stops in order (`nodes = [run 0 in stop order, run 1 in run 1's order]`). Else (Err) run 1's stops.
+    pub fn partner_back(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, nodes: [&[u32]; 2]) -> Result<(Vec<u32>, Vec<PathEntry>), Vec<u32>> {
+        let [fwd_nodes, own] = nodes;
         // T-4024: a partner may end loose where its pair runs on (an added track), so a step onto or off a track with
         // a loose end (T-4067: or one linked by hand) must be a move or a turn its node holds (only such steps are
         // asked: old saves have no such end, so their returns stay as they were)
@@ -816,17 +808,16 @@ impl Network {
         // path run backward (the same track) will not do
         let legs = self.legs(stops, rules.ones);
         let legs_on = stops.iter().zip(&legs).all(|(&s, &l)| !l || self.path_serves(path, s, rules.ones));
-        // (an empty path has no stops to move, so `own == rs`)
         if let Some(back) = back.filter(|_| legs_on) {
-            let fits = own == rs || {
-                let sn = self.stop_nodes_for(&back, &own);
-                self.match_run(&sn.nodes, &own, &self.stop_turns(&sn, &back), rules, &sn.arr).is_some()
+            let fits = (own.len() == fwd_nodes.len() && own.iter().zip(fwd_nodes.iter().rev()).all(|(a, b)| a == b)) || {
+                let sn = self.stop_nodes_for(&back, own);
+                self.match_run(&sn.nodes, own, &self.stop_turns(&sn, &back), rules, &sn.arr).is_some()
             };
             // T-4772: and it stops at run 1's platform picks, else it is routed to them; T-4776: and on a platform wherever
             // one serves its way, but where run 0 passes too (the line is refused then, `check_one_track`)
             let on_platforms = || {
-                let missed = self.platform_misses(&own, &back, rules);
-                missed.is_empty() || { let fwd = self.platform_misses(stops, path, rules); missed.iter().all(|s| fwd.contains(s)) }
+                let missed = self.platform_misses(own, &back, rules);
+                missed.is_empty() || { let fwd = self.platform_misses(fwd_nodes, path, rules); missed.iter().all(|s| fwd.contains(s)) }
             };
             // T-5175: explicit return-run waypoints (`run == 1`) must be passed in their own hops, else route run 1.
             let back_vias_ok = || {
@@ -836,8 +827,8 @@ impl Network {
                 if own.len() < 2 || back.is_empty() {
                     return false;
                 }
-                let sn = self.stop_nodes_for(&back, &own);
-                let Some((at, _)) = self.match_run(&sn.nodes, &own, &self.stop_turns(&sn, &back), rules.for_run(1), &sn.arr) else {
+                let sn = self.stop_nodes_for(&back, own);
+                let Some((at, _)) = self.match_run(&sn.nodes, own, &self.stop_turns(&sn, &back), rules.for_run(1), &sn.arr) else {
                     return false;
                 };
                 rules.vias.iter().filter(|v| v.run == 1 && self.via_live(v)).all(|v| {
@@ -850,20 +841,20 @@ impl Network {
                     back[a..b].iter().any(|&p| self.via_hits(target, p))
                 })
             };
-            if fits && self.run_at_picks(&own, &back, rules) && on_platforms() && back_vias_ok() {
-                return Ok((own, back));
+            if fits && self.run_at_picks(own, &back, rules) && on_platforms() && back_vias_ok() {
+                return Ok((own.to_vec(), back));
             }
         }
-        Err(own)
+        Err(own.to_vec())
     }
 
     /// Partner return candidate for line `l` before run-1 comparison and route checks: none when `l` is set to run once,
     /// `partner_back` fails, or a closed loop's mapped lap leaves a cycle gap.
-    pub(crate) fn partner_offer(&self, l: u32, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)]) -> Option<RoutedBack> {
+    pub(crate) fn partner_offer(&self, l: u32, stops: &[u32], path: &[PathEntry], rules: StopRules, nodes: [&[u32]; 2]) -> Option<RoutedBack> {
         if self.set_once(l, stops, path) {
             return None;
         }
-        let (own, bp) = self.partner_back(stops, path, rules, picks).ok()?;
+        let (own, bp) = self.partner_back(stops, path, rules, nodes).ok()?;
         let b = RoutedBack { stops: own, path: bp };
         if crate::track::net::stops_closed(stops) && self.cycle_gap(&[&b.path]).is_some() {
             return None;
@@ -893,7 +884,16 @@ impl Network {
             let closed = crate::track::net::stops_closed(stops);
             let once = self.set_once(l, stops, path);
             let partner = || -> Option<RoutedBack> {
-                let b = self.partner_offer(l, stops, path, rules, picks)?;
+                let (fwd, bwd) = if !self.line_runs[i][0].is_empty() || !self.line_runs[i][1].is_empty() {
+                    let mut b = crate::track::runs::run_nodes(&self.line_runs[i], stops, 1);
+                    b.reverse();
+                    (crate::track::runs::run_nodes(&self.line_runs[i], stops, 0), b)
+                } else {
+                    let (f, mut b) = self.way_stops(stops, path, rules, picks).unwrap_or_else(|| (stops.to_vec(), stops.to_vec()));
+                    b.reverse();
+                    (f, b)
+                };
+                let b = self.partner_offer(l, stops, path, rules, [&fwd, &bwd])?;
                 let ex1 = &self.line_runs[i][1];
                 let has_pin = crate::track::runs::any_pinned(&self.line_runs[i]);
                 if !ex1.is_empty() && (self.line_exact[i] || has_pin || crate::track::runs::asymmetric(self, &self.line_runs[i], self.line_exact[i], stops, path, self.line_one_way[i])) {

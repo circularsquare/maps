@@ -422,7 +422,7 @@ pub(super) fn simple_split(net: &Network, id: u32, d: &LineData) -> Option<(Line
     let mut ld = d.clone();
     ld.sync_views(net);
     let (s, p) = super::lines::edited_stops(net, &ld.stops, ld.keeps_order(), ld.rules(id)).filter(|x| !x.1.is_empty())?;
-    ld.runs = autofill(net, &ld.runs, &s, ld.one_way, Some(&p));
+    ld.runs = autofill(net, &ld.runs, &s, ld.one_way, Some(crate::track::runs::PathHint::Stops(&p)));
     Some((ld, p))
 }
 

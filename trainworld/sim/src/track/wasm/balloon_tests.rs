@@ -219,7 +219,7 @@ fn t5695_run_end_turnaround_counted_once() {
     };
     let cy = a.w.net.route_cycle(&cr, None).expect("tail-turning balloon lap");
     let lap = cy.runs[0].clone();
-    let runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &stops, true, Some(&lap));
+    let runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &stops, true, Some(crate::track::runs::PathHint::Stops(&lap)));
     let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "B".into(), colour: 0, stops: stops.clone(), path: lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![], back: None };
     a.w.net.set_line(id, Some(d.clone())).unwrap();
     a.w.reload();
@@ -284,7 +284,7 @@ fn t5695_run_end_turnaround_counted_once() {
     };
     let cy = a.w.net.route_cycle(&cr_open, None).expect("open cycle turning on tail behind First");
     assert!((a.w.net.cycle_cost(&cr_open, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "tail-turn open cycle_cost matches router");
-    let runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &[s.first, s.mid], false, Some(&cy.runs[0]));
+    let runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &[s.first, s.mid], false, Some(crate::track::runs::PathHint::Run0(&cy.runs[0])));
     let mut d = LineData {
         rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "O".into(), colour: 0,
         stops: vec![s.first, s.mid], path: cy.runs[0].clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
@@ -360,7 +360,7 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
         };
         let cy = a.w.net.route_cycle(&cr, None).expect("balloon lap");
         let lap = cy.runs[0].clone();
-        let mut runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], stops, true, Some(&lap));
+        let mut runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], stops, true, Some(crate::track::runs::PathHint::Stops(&lap)));
         crate::track::runs::settle_auto(&a.w.net, &mut runs_data, &[lap.clone(), vec![]], true);
         let d = LineData {
             rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: name.into(), colour: 0,

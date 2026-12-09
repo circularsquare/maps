@@ -401,7 +401,7 @@ fn find_hop_repeat_segment_guard_blocks_giant_loop() {
 }
 
 /// T-5175 (Finding 1): a return-run (`run == 1`) waypoint next to a picked stand-in station on a line whose partner
-/// return stops at the stand-in (`back_own != stops.rev()`) must not be dropped by `LRW2` and must round-trip
+/// return stops at the stand-in (run 1's own stops != `stops.rev()`) must not be dropped by `LRW2` and must round-trip
 /// with identical `line_vias`, `Via::hop`, and saved bytes.
 #[test]
 fn lrw2_round_trips_return_via_beside_picked_station() {

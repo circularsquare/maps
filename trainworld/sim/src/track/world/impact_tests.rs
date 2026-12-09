@@ -784,6 +784,18 @@ fn t5583_exact_line_off_path_stays() {
     assert_eq!(route(&a.w, l), before);
 }
 
+fn partner_back_of(net: &Network, l: u32, path: &[PathEntry]) -> Result<(Vec<u32>, Vec<PathEntry>), Vec<u32>> {
+    let stops = net.line_stops(l);
+    let runs = net.line_runs(l);
+    let (fwd, mut bwd) = if !runs[0].is_empty() || !runs[1].is_empty() {
+        (crate::track::runs::run_nodes(runs, stops, 0), crate::track::runs::run_nodes(runs, stops, 1))
+    } else {
+        net.way_stops(stops, path, net.line_rules(l), net.line_picks(l)).unwrap_or_else(|| (stops.to_vec(), stops.to_vec()))
+    };
+    bwd.reverse();
+    net.partner_back(stops, path, net.line_rules(l), [&fwd, &bwd])
+}
+
 /// T-5662: an open two-way rail line loaded with no stored return stores the worked-out return,
 /// and keeps a stored return across a left/right flip and a save round trip.
 #[test]
@@ -797,7 +809,7 @@ fn t5662_open_line_stores_return_on_load_flip_and_round_trip() {
     let l = make_line(&mut a, &[na, nb], "L1");
     a.allow_invariant_breaks();
     a.w.net.line_back[l as usize] = None;
-    let worked_out = a.w.net.partner_back(a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_rules(l), a.w.net.line_picks(l)).ok().map(|(stops, path)| RoutedBack { stops, path });
+    let worked_out = partner_back_of(&a.w.net, l, a.w.net.line_path(l)).ok().map(|(stops, path)| RoutedBack { stops, path });
     assert!(worked_out.is_some(), "setup: open line has a partner return");
     assert!(
         a.w.net.check_route_with(l, a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_runs_once(l), worked_out.as_ref(), a.w.net.line_rules(l), a.w.net.line_runs(l)).is_ok(),
@@ -814,7 +826,7 @@ fn t5662_open_line_stores_return_on_load_flip_and_round_trip() {
     assert!(broken.is_empty() && !b.line_broken(l), "flip leaves line running");
     let flipped = b.w.net.line_back[l as usize].clone();
     assert!(flipped.is_some(), "flip refills stored return");
-    let expected_flipped = b.w.net.partner_back(b.w.net.line_stops(l), b.w.net.line_path(l), b.w.net.line_rules(l), b.w.net.line_picks(l)).ok().map(|(stops, path)| RoutedBack { stops, path });
+    let expected_flipped = partner_back_of(&b.w.net, l, b.w.net.line_path(l)).ok().map(|(stops, path)| RoutedBack { stops, path });
     assert_eq!(flipped, expected_flipped, "flip stores the partner return");
 
     let bytes2 = b.save();
@@ -846,7 +858,7 @@ fn t5671_line_with_no_cycle_stays_broken_on_load() {
     a.w.net.line_back[l as usize] = None;
     let mut d = a.w.net.line_data(l).unwrap();
     assert!(!a.w.net.line_path(l).is_empty(), "premise: line has a forward path");
-    assert!(a.w.net.partner_back(a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_rules(l), a.w.net.line_picks(l)).is_err(), "premise: partner_back errs");
+    assert!(partner_back_of(&a.w.net, l, a.w.net.line_path(l)).is_err(), "premise: partner_back errs");
     assert!(!CycleInput::on_track(&a.w.net, l, &mut d), "premise: CycleInput::on_track finds no cycle");
 
     let bytes = a.save();
@@ -866,7 +878,7 @@ fn t5668_ring_with_partner_return_loaded_with_none() {
     let stops = [ns[0], ns[1], ns[2], ns[3], ns[0]];
     let l = crate::track::tests::line(&mut a.w, &stops, [8.0, 4.0, 2.0]);
     let lap0 = a.w.net.line_path(l).to_vec();
-    let partner = a.w.net.partner_back(a.w.net.line_stops(l), &lap0, a.w.net.line_rules(l), a.w.net.line_picks(l))
+    let partner = partner_back_of(&a.w.net, l, &lap0)
         .map(|(stops, path)| RoutedBack { stops, path })
         .expect("setup: partner return exists");
     a.w.net.line_back[l as usize] = None;
@@ -931,7 +943,7 @@ fn t5668_ring_without_partner_return_loaded_with_none_and_stale_lap1_drops() {
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[s0, s1, s2, s0], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
-    assert!(a.w.net.partner_back(a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_rules(l), a.w.net.line_picks(l)).is_err(), "setup: partner lookup fails");
+    assert!(partner_back_of(&a.w.net, l, a.w.net.line_path(l)).is_err(), "setup: partner lookup fails");
     a.w.net.line_back[l as usize] = None;
     a.w.net.line_runs[l as usize][1].clear();
     let bytes = a.save();
@@ -999,7 +1011,7 @@ fn t5671_open_line_without_partner_return_loaded_with_none_gets_writers_return()
     let s0 = add_st(&mut a, 1000.0, 0.0, "S0");
     let s1 = add_st(&mut a, 5000.0, 0.0, "S1");
     let l = make_line(&mut a, &[s0, s1], "L");
-    assert!(a.w.net.partner_back(a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_rules(l), a.w.net.line_picks(l)).is_err(), "premise: partner lookup fails");
+    assert!(partner_back_of(&a.w.net, l, a.w.net.line_path(l)).is_err(), "premise: partner lookup fails");
     let saved_path = a.w.net.line_path(l).to_vec();
     let saved_stops = a.w.net.line_stops(l).to_vec();
     a.allow_invariant_breaks();

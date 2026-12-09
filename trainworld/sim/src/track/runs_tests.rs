@@ -253,6 +253,16 @@ fn t5416_delete_platform_drops_pinned_and_keeps_auto() {
     assert_eq!(t.set_line_with_trains(l_auto, &[a, b, c], 4, 2, 0, 30.0, 180.0, 0, 0, "Auto".into()), 0, "{}", t.issue_text());
 
     let pin_b0 = t.w.net.line_runs(l_pin)[0].iter().find(|s| s.node == b).unwrap().place.unwrap();
+    let alt_b0 = t.w.net.side_places(b, 0).into_iter().find(|&p| p != pin_b0).unwrap();
+    let y_of = |a: &TrackApi, x: f64, key: u8| {
+        let e = scenes::piece_near(a, x, 0.0);
+        let (s, _) = a.w.net.project(e, x, 0.0);
+        a.w.net.track_pos_at(e, key, s).1
+    };
+    let (y0, y1) = (y_of(&t, 1100.0, pin_b0), y_of(&t, 1300.0, alt_b0));
+    draw_xo(&mut t, 1100.0, y0, 1300.0, y1);
+    let (y2, y3) = (y_of(&t, 2300.0, alt_b0), y_of(&t, 2500.0, pin_b0));
+    draw_xo(&mut t, 2300.0, y2, 2500.0, y3);
     let pin_before = t.w.net.line_runs(l_pin).clone();
     let auto_before = t.w.net.line_runs(l_auto).clone();
 
@@ -263,12 +273,30 @@ fn t5416_delete_platform_drops_pinned_and_keeps_auto() {
     assert_eq!(t.set_platform_edges(b, plat_id, 0.0, 0, 0), 0, "{}", t.issue_text());
 
     assert!(!t.w.net.line_runs(l_pin)[0].iter().any(|s| s.node == b && s.place == Some(pin_b0)), "Pinned stop at deleted platform was dropped");
-    assert!(t.w.net.line_runs(l_auto)[0].iter().any(|s| s.node == b), "Auto stop at B stayed and re-settled");
+    assert!(t.w.net.line_runs(l_auto)[0].iter().any(|s| s.node == b && s.place == Some(alt_b0)), "Auto stop at B stayed and re-settled to alt platform");
+    assert!(t.w.net.line_breaks(l_auto).is_empty(), "Auto line holds I1/I2 after re-settling: {:?}", t.w.net.line_breaks(l_auto));
 
     // One undo restores the platform and both lines.
     assert_eq!(t.undo(), 0, "{}", t.issue_text());
     assert_eq!(t.w.net.line_runs(l_pin), &pin_before);
     assert_eq!(t.w.net.line_runs(l_auto), &auto_before);
+
+    // Without crossovers to the other eastbound track, removing B's platform has no route to re-settle onto, so the
+    // Auto stop at B is dropped cleanly with no I1/I2 breaks, and one undo restores it.
+    let (mut t2, st2) = corridor(4, &[(600.0, "A"), (1800.0, "B"), (3000.0, "C")]);
+    let (a2, b2, c2) = (st2[0], st2[1], st2[2]);
+    let l2 = t2.new_line_id();
+    assert_eq!(t2.set_line_with_trains(l2, &[a2, b2, c2], 4, 2, 0, 30.0, 180.0, 0, 0, "AutoNoXo".into()), 0, "{}", t2.issue_text());
+    let b2_place = t2.w.net.line_runs(l2)[0].iter().find(|s| s.node == b2).unwrap().place.unwrap();
+    let l2_before = t2.w.net.line_runs(l2).clone();
+    let plat2 = t2.w.net.node_platforms(b2).find_map(|(id, p)| {
+        matches!(p.at(), Some(PlatformAt::On { key, .. }) if key == b2_place).then_some(id.0)
+    }).unwrap();
+    assert_eq!(t2.set_platform_edges(b2, plat2, 0.0, 0, 0), 0, "{}", t2.issue_text());
+    assert!(!t2.w.net.line_runs(l2)[0].iter().any(|s| s.node == b2), "Auto stop at B dropped when no route reaches alt platform");
+    assert!(t2.w.net.line_breaks(l2).is_empty(), "Auto line holds I1/I2 after dropping B: {:?}", t2.w.net.line_breaks(l2));
+    assert_eq!(t2.undo(), 0, "{}", t2.issue_text());
+    assert_eq!(t2.w.net.line_runs(l2), &l2_before);
 }
 
 #[test]
@@ -341,8 +369,11 @@ fn t5677_migrate_runs_fills_partner_return_before_keep_backs() {
     let l = t.new_line_id();
     assert_eq!(t.set_line_with_trains(l, &[a, b], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
     let i = l as usize;
+    let fwd = run_nodes(t.w.net.line_runs(l), t.w.net.line_stops(l), 0);
+    let mut bwd = run_nodes(t.w.net.line_runs(l), t.w.net.line_stops(l), 1);
+    bwd.reverse();
     assert!(
-        t.w.net.partner_back(t.w.net.line_stops(l), t.w.net.line_path(l), t.w.net.line_rules(l), t.w.net.line_picks(l)).is_ok(),
+        t.w.net.partner_back(t.w.net.line_stops(l), t.w.net.line_path(l), t.w.net.line_rules(l), [&fwd, &bwd]).is_ok(),
         "single-track line has a partner return"
     );
     t.w.net.load_table.lines.resize_with(i + 1, Default::default);
@@ -644,7 +675,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
                 rs.pin = Pin::Pinned;
             }
         }
-        let refilled = autofill_in(net, &pinned_runs, &d.stops, d.one_way, Some(&cy.runs[0]), &cx);
+        let refilled = autofill_in(net, &pinned_runs, &d.stops, d.one_way, Some(PathHint::Run0(&cy.runs[0])), &cx);
         assert!(refilled[1].iter().any(|rs| rs.node == e_st && rs.serves == e_st), "rh={right_hand}: Pinned E kept by autofill_in: {refilled:?}");
         assert!(refilled[1].iter().all(|rs| rs.node != w_st), "rh={right_hand}: W does not come back: {refilled:?}");
     }

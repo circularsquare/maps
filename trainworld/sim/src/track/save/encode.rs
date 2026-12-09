@@ -1046,7 +1046,7 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
                     let e = edge_id.get(v.piece as usize).copied().filter(|&e| e != u32::MAX && net.edge_ok(v.piece))?;
                     let slot = net.edge_recs[v.piece as usize].slot_of(v.key)?;
                     let idx = v.hop_idx as usize;
-                    // `back_stops` and `back_own` have matching length and positions even when `line_back` is `None`
+                    // `back_stops` and run 1's own stops have matching length and positions even when `line_back` is `None`
                     // and a return stop uses a picked stand-in station (`M` vs `S`), so write `idx` by position
                     // whenever it is in range and keep the pair search only as an out-of-range fallback.
                     let k = if idx + 1 < back_stops.len() {

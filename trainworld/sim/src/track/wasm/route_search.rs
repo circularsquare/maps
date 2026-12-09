@@ -168,10 +168,10 @@ fn route_hops_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: Stop
 
 /// `Network::back_run_of` sharing `memo`'s hop searches when the partner lookup falls back to routing (T-4045).
 pub(super) fn back_run_memo(net: &Network, stops: &[u32], path: &[PathEntry], memo: &mut HopMemo, rules: StopRules) -> Option<(Vec<u32>, Vec<PathEntry>)> {
-    match net.partner_back(stops, path, rules, &[]) {
+    let rs: Vec<u32> = stops.iter().rev().copied().collect();
+    match net.partner_back(stops, path, rules, [stops, &rs]) {
         Ok(b) => Some(b),
         Err(own) => {
-            let rs: Vec<u32> = stops.iter().rev().copied().collect();
             let back_rules = rules.for_run(1);
             let tram = net.stops_tram(stops) || net.path_tram(path);
             if let Some(p) = route_hops_memo(net, &own, memo, back_rules, tram) {
@@ -334,26 +334,27 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
         if !cur.balloon() {
             return vec![];
         }
-        let n = stops.len();
-        let sn = net.stop_nodes_for(path, stops);
-        let Some((at, _)) = net.match_run(&sn.nodes, stops, &net.stop_turns(&sn, path), net.line_rules(line).with_ones(&[]), &sn.arr) else {
+        let fwd = crate::track::runs::run_nodes(&cur.runs, stops, 0);
+        let n = fwd.len();
+        let sn = net.stop_nodes_for(path, &fwd);
+        let Some((at, _)) = net.match_run(&sn.nodes, &fwd, &net.stop_turns(&sn, path), net.line_rules(line).with_ones(&[]), &sn.arr) else {
             return vec![];
         };
-        let Some((round, k)) = net.loop_back(path, false, sn.path_from(at[open_prefix(stops)]), old_cost, tram) else {
+        let Some((round, k)) = net.loop_back(path, false, sn.path_from(at[open_prefix(&fwd)]), old_cost, tram) else {
             return vec![];
         };
         let k = sn.at[k];
         let Some(f) = (1..n).find(|&i| at[i] > k) else { return vec![] };
-        let mut new: Vec<u32> = (f..n).filter(|&i| at[i] > k).map(|i| stops[i]).collect();
-        new.push(stops[f]);
+        let mut new: Vec<u32> = (f..n).filter(|&i| at[i] > k).map(|i| fwd[i]).collect();
+        new.push(fwd[f]);
         let j = sn.path_from(at[f]);
         let mut lap = path[j..].to_vec();
         lap.extend(round);
         lap.extend_from_slice(&path[sn.path_from(k)..j]);
-        return accept(new, lap, stops[f]).into_iter().collect();
+        return accept(new, lap, fwd[f]).into_iter().collect();
     }
 
-    let open_end = |end_stops: &[u32], end_path: &[PathEntry], way_back: Option<&[PathEntry]>, run: u8| -> Option<Turn> {
+    let open_end = |end_stops: &[u32], back_nodes: &[u32], end_path: &[PathEntry], way_back: Option<&[PathEntry]>, run: u8| -> Option<Turn> {
         let n = end_stops.len();
         if n < 2 || end_path.is_empty() {
             return None;
@@ -367,7 +368,7 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
         let at = net.match_run(&sn.nodes, end_stops, &net.stop_turns(&sn, end_path), net.line_rules(line).for_run(run), &sn.arr)?.0;
         let branch = (0..n).rev().find(|&i| at[i] <= k)?;
         let mut new = end_stops.to_vec();
-        new.extend((0..n - 1).rev().filter(|&i| at[i] <= k).map(|i| end_stops[i]));
+        new.extend((0..n - 1).rev().filter(|&i| at[i] <= k).map(|i| back_nodes[i]));
         match way_back.zip(last).and_then(|(b, l)| b.iter().rposition(|&p| net.steps_on(l, p)).map(|i| &b[i..])) {
             Some(t) => lap.extend_from_slice(t),
             None => lap.extend(end_path[..pk].iter().rev().map(|&p| net.reverse_entry(p))),
@@ -375,11 +376,15 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
         accept(new, lap, end_stops[branch])
     };
 
+    let fwd_nodes = crate::track::runs::run_nodes(&cur.runs, stops, 0);
     let real_back = stored_back(&cur);
-    let back_stops: Vec<u32> = real_back.map_or_else(|| stops.iter().rev().copied().collect(), |b| b.stops.clone());
+    let r1_in_order = if real_back.is_some() { crate::track::runs::run_nodes(&cur.runs, stops, 1) } else { fwd_nodes.clone() };
+    let back_stops: Vec<u32> = real_back.map_or_else(|| fwd_nodes.iter().rev().copied().collect(), |b| b.stops.clone());
     let back_path = net.return_path(stops, path, real_back.map(|b| b.path.as_slice()));
-    let mut out: Vec<Turn> = open_end(stops, path, real_back.map(|b| b.path.as_slice()), 0).into_iter().collect();
-    out.extend(open_end(&back_stops, &back_path, real_back.is_some().then_some(path.as_slice()), 1));
+    let fwd_rev: Vec<u32> = fwd_nodes.iter().rev().copied().collect();
+    let r1_return: &[u32] = if real_back.is_some() && !net.exact_asymmetric(line) && fwd_rev.len() == back_stops.len() { &fwd_rev } else { &back_stops };
+    let mut out: Vec<Turn> = open_end(&fwd_nodes, &r1_in_order, path, real_back.map(|b| b.path.as_slice()), 0).into_iter().collect();
+    out.extend(open_end(&back_stops, r1_return, &back_path, real_back.is_some().then_some(path.as_slice()), 1));
     if out.len() == 2 && out[0].branch == out[1].branch {
         out.pop();
     }
@@ -401,13 +406,14 @@ pub(super) fn unturn_at(net: &Network, line: u32) -> Option<u32> {
     if !closed(stops) || net.line_loop(line) != LoopKind::Balloon || path.is_empty() {
         return None;
     }
-    let sn = net.stop_nodes_for(path, stops);
-    let at = net.match_run(&sn.nodes, stops, &net.stop_turns(&sn, path), net.line_rules(line).with_ones(&[]), &sn.arr)?.0;
-    // Skip any turnaround tail behind `stops[0]` before the outbound stem begins.
-    let start = (at[0]..at[1]).rfind(|&k| sn.nodes[k] == stops[0]).unwrap_or(at[0]);
+    let fwd = crate::track::runs::run_nodes(net.line_runs(line), stops, 0);
+    let sn = net.stop_nodes_for(path, &fwd);
+    let at = net.match_run(&sn.nodes, &fwd, &net.stop_turns(&sn, path), net.line_rules(line).with_ones(&[]), &sn.arr)?.0;
+    // Skip any turnaround tail behind `fwd[0]` before the outbound stem begins.
+    let start = (at[0]..at[1]).rfind(|&k| sn.nodes[k] == fwd[0]).unwrap_or(at[0]);
     let mut seen: HashMap<u32, usize> = HashMap::new();
     let first_k = (start..sn.nodes.len()).find_map(|k| seen.insert(sn.nodes[k], k))?;
-    (0..stops.len()).rev().find(|&i| at[i] <= first_k).map(|i| stops[i])
+    (0..fwd.len()).rev().find(|&i| at[i] <= first_k).map(|i| fwd[i])
 }
 
 /// T-3122: a loop's stops with a stop at every pass of its path over a station it stops at (a

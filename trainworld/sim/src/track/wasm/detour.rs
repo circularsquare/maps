@@ -69,7 +69,8 @@ impl TrackApi {
         }
         let Some(d) = net.line_data(id) else { return out };
         let rules = d.rules(id);
-        out.extend(split_run_hops(net, &d.stops, &d.path, rules));
+        let fwd = crate::track::runs::run_nodes(&d.runs, &d.stops, 0);
+        out.extend(split_run_hops(net, &fwd, &d.path, rules));
         if !(closed(&d.stops) && d.one_way) {
             if let Some((back_stops, back_path)) = net.back_run(id) {
                 out.extend(split_run_hops(net, &back_stops, &back_path, rules.for_run(1)));

@@ -314,7 +314,7 @@ fn line_spines(net: &Network, l: u32) -> [Option<DrawnSpine>; 2] {
         let tracks = d_entries.iter().map(|&d| net.d_track(d.edge())).collect();
         Some(DrawnSpine { stops, path, d_entries, tracks, stretches })
     };
-    let fwd = build(0, net.line_stops(l).to_vec(), net.line_path(l).to_vec());
+    let fwd = build(0, crate::track::runs::run_nodes(net.line_runs(l), net.line_stops(l), 0), net.line_path(l).to_vec());
     let back = if fwd.is_some() { net.back_run(l).and_then(|(s, p)| build(1, s, p)) } else { None };
     [fwd, back]
 }
@@ -387,14 +387,7 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
             let mine = &s.tracks;
             let wrap = sp[1 - r].as_ref().map_or(mine, |o| &o.tracks);
             let (wrap_prev, wrap_next) = (wrap.last().copied(), wrap.first().copied());
-            let fwd_stops;
-            let win_stops: &[u32] = if r == 0 {
-                fwd_stops = crate::track::runs::run_nodes(net.line_runs(l), &s.stops, 0);
-                &fwd_stops
-            } else {
-                &s.stops
-            };
-            let wins = net.line_windows(l, win_stops, &s.path);
+            let wins = net.line_windows(l, &s.stops, &s.path);
             let app_entries = spine_app_entries(&s.path);
             let last_k = s.path.len() - 1;
             for (k, &p) in s.path.iter().enumerate() {

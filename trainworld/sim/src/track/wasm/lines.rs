@@ -27,7 +27,7 @@ pub(super) fn set_stops_data(net: &Network, id: u32, stops: &[u32]) -> Option<Li
     let mut d = net.line_data(id)?;
     let (order, hint) = edited_stops(net, stops, d.keeps_order(), d.rules(id)).map_or_else(|| (distinct_stops(stops), None), |(s, p)| (s, Some(p)));
     let old_runs = if d.exact { [vec![], vec![]] } else { d.runs.clone() };
-    d.runs = crate::track::runs::autofill(net, &old_runs, &order, d.one_way, hint.as_deref());
+    d.runs = crate::track::runs::autofill(net, &old_runs, &order, d.one_way, hint.as_deref().map(crate::track::runs::PathHint::Stops));
     Some(d)
 }
 
@@ -53,7 +53,7 @@ impl TrackApi {
     #[allow(clippy::too_many_arguments)]
     pub fn set_line_with_trains(&mut self, id: u32, stops: &[u32], high: u32, medium: u32, low: u32, dwell_s: f32, turnaround_s: f32, cars: u8, colour: u32, name: String) -> u32 {
         let (order, hint) = edited_stops(&self.w.net, stops, false, StopRules::NONE).map_or_else(|| (distinct_stops(stops), None), |(s, p)| (s, Some(p)));
-        let runs = crate::track::runs::autofill(&self.w.net, &[vec![], vec![]], &order, false, hint.as_deref());
+        let runs = crate::track::runs::autofill(&self.w.net, &[vec![], vec![]], &order, false, hint.as_deref().map(crate::track::runs::PathHint::Stops));
         let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if order.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops: order, path: vec![], dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs, vias: vec![], back: None };
         // T-3542: a line of four or five rows runs its high count at midday and in the afternoon too
         d.x = Extra::of_high(&d);
@@ -89,7 +89,7 @@ impl TrackApi {
         }
         d.hand = true;
         let (order, hint) = edited_stops(&self.w.net, stops, true, d.rules(id)).map_or_else(|| (stops.to_vec(), None), |(s, p)| (s, Some(p)));
-        d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &order, d.one_way, hint.as_deref());
+        d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &order, d.one_way, hint.as_deref().map(crate::track::runs::PathHint::Stops));
         self.commit_stop_edit(id, d, true, Some(stops))
     }
     /// T-2895: back to the game's own order. An open line's stops, each station once, go in again
@@ -120,7 +120,7 @@ impl TrackApi {
                 best.filter(|b| repeats || order_cost(net, &b.1) < order_cost(net, &d.path) - 0.001).map(|(s, p)| (s, Some(p)))
             };
             if let Some((order, hint)) = new_order {
-                d.runs = crate::track::runs::autofill(net, &d.runs, &order, d.one_way, hint.as_deref());
+                d.runs = crate::track::runs::autofill(net, &d.runs, &order, d.one_way, hint.as_deref().map(crate::track::runs::PathHint::Stops));
             }
         }
         if d.bus.is_some() || d.ferry.is_some() {
@@ -513,7 +513,7 @@ impl TrackApi {
                     }
                     k.sync_views(net);
                     if let Some((order, path)) = edited_stops(net, &k.stops, k.keeps_order(), k.rules(id)) {
-                        k.runs = crate::track::runs::autofill(net, &k.runs, &order, k.one_way, Some(&path));
+                        k.runs = crate::track::runs::autofill(net, &k.runs, &order, k.one_way, Some(crate::track::runs::PathHint::Stops(&path)));
                     }
                     k.runs
                 };
@@ -550,7 +550,7 @@ impl TrackApi {
                 let inner = stops.len() > 2 && stops.first() != Some(&station) && stops.last() != Some(&station);
                 if !d.exact && net.can_one_stop(station) && inner {
                     // the run arriving from `side` on the route `one_way_insert` found keeps it, Pinned (§1.2)
-                    let mut runs = crate::track::runs::autofill(net, &d.runs, &stops, d.one_way, Some(&path));
+                    let mut runs = crate::track::runs::autofill(net, &d.runs, &stops, d.one_way, Some(crate::track::runs::PathHint::Stops(&path)));
                     let along = path.iter().any(|&p| net.path_nodes(p).1 == station && net.arrive_side(p) == Some(side));
                     let r = if along { 0 } else { 1 };
                     if let Some(i) = runs[r].iter().position(|s| s.serves == station) {
@@ -1079,7 +1079,7 @@ impl TrackApi {
             Some((s, p)) => (s, Some(p)),
             None => (stops, None),
         };
-        d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &order, d.one_way, hint.as_deref());
+        d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &order, d.one_way, hint.as_deref().map(crate::track::runs::PathHint::Stops));
         // a player's one-way stop is served one way, not a given one (as `one_way_stop` chose it): where the new stop
         // fits better with those served the other way, they turn
         if !d.exact {
@@ -1316,7 +1316,7 @@ fn turned_ones_insert(net: &Network, id: u32, d: &LineData, station: u32, memo: 
     let rules = d.rules(id).with_ones(&turned);
     let (stops, _) = best_insert_with(net, id, station, memo, rules)?;
     let (order, hint) = edited_stops_memo(net, &stops, d.keeps_order(), rules, memo)?;
-    Some(crate::track::runs::autofill(net, &runs, &order, d.one_way, Some(&hint)))
+    Some(crate::track::runs::autofill(net, &runs, &order, d.one_way, Some(crate::track::runs::PathHint::Stops(&hint))))
 }
 
 /// T-4678: where a station shift-clicked onto line `id` goes in as a one-way stop, and the side it is served by: of its
@@ -1390,7 +1390,7 @@ pub(super) fn removal_runs(net: &Network, l: u32, d: &LineData, keep: impl Fn(&c
 /// A simple line `d`'s runs (as `old`) filled for its stations `order`, ordered as a stop edit orders them.
 fn refill(net: &Network, l: u32, d: &LineData, old: &crate::track::runs::Runs, order: &[u32]) -> crate::track::runs::Runs {
     let edited = edited_stops(net, order, d.keeps_order(), d.rules(l));
-    crate::track::runs::autofill(net, old, edited.as_ref().map_or(order, |(s, _)| s), d.one_way, edited.as_ref().map(|(_, p)| p.as_slice()))
+    crate::track::runs::autofill(net, old, edited.as_ref().map_or(order, |(s, _)| s), d.one_way, edited.as_ref().map(|(_, p)| crate::track::runs::PathHint::Stops(p.as_slice())))
 }
 
 /// T-1791, T-2920: a line's stops with a station its path passes put in, the path untouched. Also

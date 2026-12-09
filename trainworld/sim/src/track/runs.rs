@@ -302,20 +302,28 @@ fn share_new_end(runs: &mut Runs, ends_gone: [bool; 2]) {
     }
 }
 
+/// Which stop list a path hint in `autofill` / `autofill_in` was routed for:
+/// `Run0` goes through run 0's stand-ins; `Stops` (`edited_stops`) goes through `order`.
+#[derive(Clone, Copy)]
+pub enum PathHint<'a> {
+    Run0(&'a [PathEntry]),
+    Stops(&'a [PathEntry]),
+}
+
 /// Fill an empty run 1 on a two-way line before writing a non-empty return lap (simple: `autofill_in`,
 /// exact: reversed run 0 as Auto stops).
 pub(crate) fn seed_empty_lap1(net: &Network, d: &mut LineData, path_hint: &[PathEntry], cx: &ComplexesOnce) {
-    if !d.exact { d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, Some(path_hint), cx); }
+    if !d.exact { d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, Some(PathHint::Run0(path_hint)), cx); }
     else { d.runs[1] = d.runs[0].iter().rev().map(|s| RunStop { side: EXACT_ONLY, place: None, pin: Pin::Auto, ..*s }).collect(); }
 }
 
 /// Simple-mode stop-list builder: builds `[run 0, run 1]` for `order`, preserving existing stops from `old`
 /// and deciding which run stops at each station via `own_ways` and `serving_station`.
-pub fn autofill(net: &Network, old: &Runs, order: &[u32], one_way: bool, path_hint: Option<&[PathEntry]>) -> Runs {
+pub fn autofill(net: &Network, old: &Runs, order: &[u32], one_way: bool, path_hint: Option<PathHint<'_>>) -> Runs {
     autofill_in(net, old, order, one_way, path_hint, &ComplexesOnce::new())
 }
 
-pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: bool, path_hint: Option<&[PathEntry]>, cx: &ComplexesOnce) -> Runs {
+pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: bool, path_hint: Option<PathHint<'_>>, cx: &ComplexesOnce) -> Runs {
     let old_closed = exact_closed(&old[0]);
     let new_closed = stops_closed(order);
     let had_r1 = !old[1].is_empty();
@@ -378,11 +386,12 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
             }
         }
         let rules = crate::track::net::StopRules { ones: &old_ones, ..crate::track::net::StopRules::NONE };
-        let path0 = match path_hint {
-            Some(p) if !p.is_empty() => Some(p),
+        let (path0, use_run0) = match path_hint {
+            Some(PathHint::Run0(p)) if !p.is_empty() => (Some(p), true),
+            Some(PathHint::Stops(p)) if !p.is_empty() => (Some(p), false),
             _ => {
                 routed_p = net.route(order, rules);
-                routed_p.as_deref()
+                (routed_p.as_deref(), false)
             }
         };
         let match_path = |p0: &[PathEntry], ms: &[u32]| {
@@ -394,7 +403,7 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
             Some((sn, at, stopped, legs, rev_turns, ms.to_vec()))
         };
         path0.and_then(|p0| {
-            let fwd = path_hint.filter(|p| !p.is_empty()).map(|_| run_nodes_of(old0, order, false));
+            let fwd = use_run0.then(|| run_nodes_of(old0, order, false));
             fwd.as_deref().filter(|f| *f != order).and_then(|f| match_path(p0, f)).or_else(|| match_path(p0, order))
         })
     } else {
@@ -417,10 +426,10 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
         }
     }
     let mut claimed: Vec<(u32, u32)> = vec![];
-    let pick_alt = |st: u32, th: f64, prefer: Option<u32>, on_path: Option<&[u32]>, taken: &mut Vec<u32>, claimed: &mut Vec<(u32, u32)>| -> Option<u32> {
+    let pick_alt = |st: u32, th: f64, prefer: Option<u32>, taken: &mut Vec<u32>, claimed: &mut Vec<(u32, u32)>| -> Option<u32> {
         let own_ok = prefer.filter(|&p| !order.contains(&p) && !claimed.iter().any(|&(sv, n)| n == p && sv != st));
         let skip: Vec<u32> = taken.iter().copied().filter(|&m| Some(m) != own_ok).collect();
-        let m = net.serving_station(st, th, &skip, cx, own_ok).filter(|&m| m != st && on_path.is_none_or(|ns| ns.contains(&m)))?;
+        let m = net.serving_station(st, th, &skip, cx, own_ok).filter(|&m| m != st)?;
         if !taken.contains(&m) {
             taken.push(m);
         }
@@ -444,7 +453,7 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
                     let other_r = usize::from(stopped[j] && match_stops[j] == st);
                     let mut c = [None, None];
                     c[1 - other_r] = Some(pinned_in(1 - other_r, st).unwrap_or(st));
-                    c[other_r] = pinned_in(other_r, st).or_else(|| pick_alt(st, h + PI, stored_stand_in(other_r, st), None, &mut taken, &mut claimed));
+                    c[other_r] = pinned_in(other_r, st).or_else(|| pick_alt(st, h + PI, stored_stand_in(other_r, st), &mut taken, &mut claimed));
                     c
                 } else {
                     [Some(pinned_in(0, st).unwrap_or(st)), Some(pinned_in(1, st).unwrap_or(st))]
@@ -470,9 +479,7 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
                         } else if own[r] {
                             c[r] = Some(st);
                         } else {
-                            // Run 0 takes another station only where its path passes it in stop order (until T-5866).
-                            let on_path = (r == 0).then(|| &sn.nodes[at[j - 1]..=at[j + 1]]);
-                            c[r] = pick_alt(st, headings[r], stored_stand_in(r, st), on_path, &mut taken, &mut claimed);
+                            c[r] = pick_alt(st, headings[r], stored_stand_in(r, st), &mut taken, &mut claimed);
                         }
                     }
                     // A station neither run reaches on the track there still stays a stop: run 0 crosses over to it.
@@ -695,7 +702,7 @@ pub(crate) fn resplit(net: &Network, runs: &Runs, exact: bool, stops: &[u32], on
     if same_serves && !stops[1..stops.len() - 1].iter().any(|&st| net.node_ok(st) && net.way_limited(st)) {
         return None;
     }
-    let hint = path.filter(|p| net.path_runs(p));
+    let hint = path.filter(|p| net.path_runs(p)).map(PathHint::Run0);
     let next = autofill_in(net, runs, stops, one_way, hint, cx);
     let same = |a: &[RunStop], b: &[RunStop]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.serves == y.serves && x.node == y.node);
     (!(same(&next[0], &runs[0]) && same(&next[1], &runs[1]))).then_some(next)

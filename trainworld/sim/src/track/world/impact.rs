@@ -4,7 +4,7 @@
 use super::*;
 use crate::track::net::{path_key, with_part, CycleInput};
 use crate::track::complexes::ComplexesOnce;
-use crate::track::runs::{autofill_in, resplit, resplit_routed, seed_empty_lap1, settle_auto, Runs};
+use crate::track::runs::{autofill_in, resplit, resplit_routed, seed_empty_lap1, settle_auto, PathHint, Runs};
 
 /// Wire discriminant returned by `TrackApi::edit_impact` (`to_triples`).
 #[repr(u8)]
@@ -330,7 +330,7 @@ impl TrackWorld {
                 continue;
             };
             if !d.exact && d.runs[0].is_empty() {
-                d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, Some(&runs[0]), cx);
+                d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, Some(PathHint::Run0(&runs[0])), cx);
             } else if let Some((cand, runs2, ())) = resplit_routed(net, &d, Some(&runs[0]), cx, |ld| route_once(ld, lap1_only)) {
                 d.runs = cand;
                 runs = runs2;

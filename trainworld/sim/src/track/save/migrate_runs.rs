@@ -156,17 +156,19 @@ impl Network {
             }
             return ([r0, r1], None);
         }
-        let fwd_stops = (!picks.is_empty()).then(|| self.way_stops(stops, path, rules, picks).map(|(fwd, _)| fwd)).flatten();
+        let way = (!picks.is_empty()).then(|| self.way_stops(stops, path, rules, picks)).flatten();
+        let fwd_nodes: &[u32] = way.as_ref().map_or(stops, |(f, _)| f.as_slice());
+        let bwd_nodes: Vec<u32> = way.as_ref().map_or_else(|| stops.iter().rev().copied().collect(), |(_, b)| b.iter().rev().copied().collect());
         let (back, from_partner) = if self.set_once(l, stops, path) {
             (None, false)
         } else if let Some((s, p)) = self.back_run(l) {
             (Some(RoutedBack { stops: s, path: p }), false)
-        } else if let Some(b) = self.partner_offer(l, stops, path, rules, picks) {
+        } else if let Some(b) = self.partner_offer(l, stops, path, rules, [fwd_nodes, &bwd_nodes]) {
             (Some(b), true)
         } else {
             (None, false)
         };
-        let run0 = self.derive_run_exact_stops(fwd_stops.as_deref().unwrap_or(stops), path, rules.for_run(0), pin, picks, back.as_ref().and_then(|b| b.path.last().copied()));
+        let run0 = self.derive_run_exact_stops(fwd_nodes, path, rules.for_run(0), pin, picks, back.as_ref().and_then(|b| b.path.last().copied()));
         let run1 = back.as_ref().map_or_else(Vec::new, |b| self.derive_run_exact_stops(&b.stops, &b.path, rules.for_run(1), pin, picks, path.last().copied()));
         ([run0, run1], if from_partner { back } else { None })
     }
