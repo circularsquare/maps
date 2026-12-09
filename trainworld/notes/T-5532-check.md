@@ -1,0 +1,7 @@
+VERDICT: simplest
+edit time ok
+derived state: none
+visible: as asked
+gaps: (1) `joined_key` has a second caller the plan missed — [corridor.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/corridor.rs#L371) (`joined_eases`), so `JoinPart::new` is not its sole owner after; (2) [net.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net.rs#L413) mentions `PlatformsAt::carried_onto` in `FACE_LEFT`'s doc comment and is missing from Step 9, which would make the plan's own done grep (`rg "...|carried_onto|..." trainworld/sim/src`) fail; (3) `carry_lines` should early-return when `remaps.is_empty()` (for [links.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/links.rs#L1288) when `cuts` is empty) and `JoinPart` key lookups should use `.get(k as usize).copied().unwrap_or(k)` to avoid out-of-bounds indexing on `u8` keys. All other readers (`cut_path`, `uncut_path`, `carried_onto`, `slots_moved`, `plats_renamed[_after]`, `ones_flipped[_after]`, `lines_renamed`, `last_line`, `Op::JoinSpread`) match `git grep`; done commands (`agent_cargo.py test`, `gates.mjs --change refactor`, `rg`) are allowed by [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py); no callers break outside the planned sites and empty-write test asserts; fixture [plats_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/plats_tests.rs#L121-L153) is valid; no pricing step is added.
+
+PASS WITH FIXES
