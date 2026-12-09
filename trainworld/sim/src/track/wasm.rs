@@ -99,8 +99,8 @@ pub struct TrackApi {
     placed_turnbacks: HashMap<(u32, u32), crossovers::TurnbackRecord>,
     /// T-3975: pending crossover offer when a line edit failed for want of crossovers.
     crossover_offer: Option<crossovers::CrossoverOffer>,
-    /// T-3092: the crossing legs of the flyovers the last route asked about lays, each J3 to J2.
-    route_legs: Vec<Vec<Pi>>,
+    /// T-3092: the crossing legs of the flyovers the last route asked about lays, each with its ramps.
+    route_legs: Vec<(Vec<Pi>, geom::Ramps)>,
     /// T-5770: per-track platform polylines of the last station preview (`preview_platform_way`).
     preview_way: Vec<f64>,
     /// T-5171: extra edges laid by `with_flyovers` (the split half and crossing leg) for unified route preview.

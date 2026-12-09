@@ -112,8 +112,8 @@ pub fn at_level(t: &[f64; LEVELS], level: i8) -> f64 {
 /// Height between levels, m.
 pub const LEVEL_H: f64 = 8.0;
 pub const MAX_GRADE: f64 = 0.04;
-/// Ramp length per level of height change, m (8 m at 4%): every ramp before T-3027, and the ramps
-/// laid by tools other than the drawing tool (a flyover's, T-3120).
+/// Ramp length per level of height change, m (8 m at 4%): every ramp before T-3027, and the
+/// default stored as 0 off high-speed track.
 pub const RAMP_PER_LEVEL: f64 = LEVEL_H / MAX_GRADE;
 /// T-3027 (Anita, 2026-11-20): a ramp's speed limit, km/h per metre of ramp per level, so 200 m a
 /// level is 160 and 400 m is 320. The lie: real ramps this short would need vertical curves good

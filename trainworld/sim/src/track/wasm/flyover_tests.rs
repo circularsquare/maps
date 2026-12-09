@@ -497,3 +497,76 @@ fn t5246_auto_flyover_only_for_two_from_two_branches() {
         }
     }
 }
+
+/// T-5835: automatic flyovers use 5% ramps (160 m) at <=128 km/h and follow `ramp_for` above
+/// (200 m -> stored 0 on regular rail at 160 km/h).
+#[test]
+fn t5835_five_percent_ramps_and_speed_rule() {
+    let leg_edge = |a: &TrackApi| -> u32 {
+        let net = &a.w.net;
+        alive(a)
+            .into_iter()
+            .find(|&e| net.edge_tracks[e as usize] == 1 && net.edge_vert(e).iter().any(|v| v[1] >= LEVEL_H - 0.01))
+            .expect("expected a ramped crossing leg")
+    };
+    // 5 degrees at 80 km/h: stored ramp is 160 (5%) and takes less main ahead than the old 200 m ramps (~670 m)
+    let mut a = api();
+    a.set_flyover_speed(FLYOVER_KMH);
+    let th = 5.0f64.to_radians();
+    assert_eq!(flyover_y(&mut a, 0.0, 1.0, (1000.0 + 3500.0 * th.cos(), 3500.0 * th.sin())), 0, "{}", a.issues());
+    assert_eq!(a.route_flyovers_flat(), 0);
+    let js80 = junctions(&a);
+    assert_eq!(js80.len(), 2);
+    let k = a.w.net.k_at(0.0);
+    let ahead80 = js80.iter().map(|&j| (a.w.net.node_x[j as usize] - 1000.0) / k).fold(0.0f64, f64::max);
+    assert!(ahead80 < 600.0, "5% ramps should take less main ahead than 200 m ramps (~670 m), got {ahead80:.1} m");
+    let leg80 = leg_edge(&a);
+    assert_eq!(a.w.net.edge_ramp[leg80 as usize], 160, "80 km/h flyover should store 160 m (5%) ramps");
+    assert!(js80.iter().all(|&j| !junction_crosses(&a.w.net, j)));
+    // 160 km/h target where 160 km/h fits: stored ramp is 0 (200 m on regular rail)
+    let mut b = api();
+    b.set_design_speed(160.0);
+    b.set_flyover_speed(160.0);
+    let th15 = 15.0f64.to_radians();
+    assert_eq!(flyover_y(&mut b, 0.0, 1.0, (1000.0 + 5000.0 * th15.cos(), 5000.0 * th15.sin())), 0, "{}", b.issues());
+    assert_eq!(b.route_flyovers_flat(), 0);
+    assert_eq!(junctions(&b).len(), 2);
+    let leg160 = leg_edge(&b);
+    assert_eq!(b.w.net.edge_ramp[leg160 as usize], 0, "160 km/h regular flyover should store 0 (200 m)");
+    // Nested check claim: route_op_placed's op passes full sketch(all, true) on the plain world
+    let mut c = api();
+    c.set_flyover_speed(FLYOVER_KMH);
+    assert_eq!(c.add_route(&ends(free(-3000.0, 0.0), free(5000.0, 0.0)), &[], 2, false), 0, "{}", c.issues());
+    let e = *alive(&c).iter().find(|&&e| c.w.net.project(e, 1000.0, 0.0).1 < 1.0).unwrap();
+    c.set_route_ramp(true);
+    let (op, _, nn, ne) = c.route_op_placed(&ends([2.0, e as f64, 1000.0, 0.0, 0.0], free(1000.0 + 3500.0 * th.cos(), 3500.0 * th.sin())), &[], 2, true).unwrap();
+    assert_eq!(c.route_flyovers_flat(), 0);
+    let inv = c.w.sketch(op, true).expect("nested-checked flyover must pass full sketch on plain world");
+    c.w.unsketch(inv);
+    c.release(&nn, &ne);
+}
+
+/// T-5835: when the first J3 spot that fits lands on the branch's own ramp or elevated section,
+/// the spot filter skips it and lays a flyover at the next ground-level spot instead of going flat.
+#[test]
+fn t5835_spot_filter_skips_branch_ramp_and_viaduct() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(-3000.0, 0.0), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = *alive(&a).iter().find(|&&e| a.w.net.project(e, 1000.0, 0.0).1 < 1.0).unwrap();
+    a.set_route_ramp(true);
+    // 30-degree branch that ramps up to level 1 around 400-600 m out (where the first J3 lands) and returns to ground
+    let pis = [1350.0, 200.0, 0.0, 0.0, 1650.0, 375.0, 0.0, 1.0, 2050.0, 605.0, 0.0, 0.0];
+    let to = ends([2.0, e as f64, 1000.0, 0.0, 0.0], free(3600.0, 1500.0));
+    assert_eq!(a.add_route(&to, &pis, 2, true), 0, "{}", a.issues());
+    assert_eq!(a.route_flyovers_flat(), 0, "should retry past branch ramp instead of going flat");
+    let js = junctions(&a);
+    assert_eq!(js.len(), 2, "expected J and J3: {js:?}");
+    let net = &a.w.net;
+    for &j in &js {
+        assert!(!junction_crosses(net, j), "moves cross at {j}");
+        assert_eq!(net.node_level[j as usize], Lv::GROUND, "junction {j} should be at ground level");
+    }
+    // J3 must be past the elevated stretch (PI3 at x=2050), confirming the ramp/viaduct spots were skipped
+    let j3_x = js.iter().map(|&j| net.node_x[j as usize]).fold(f64::MIN, f64::max);
+    assert!(j3_x > 2050.0, "expected J3 past branch ramp/viaduct (x > 2050), got {j3_x:.1}");
+}

@@ -97,14 +97,8 @@ impl Network {
         // T-3106: street tram track runs at ground level over the bridge its street has
         let street = self.edge_kind[e as usize] == TrackKind::StreetTram;
         for w in self.edge_water(e).iter().filter(|_| !street) {
-            // Ground level over water: anything nearer the ground than half a level.
-            let mut s = w[0];
-            while s <= w[1] {
-                if geom::low_over_water(vert, s) {
-                    out.push(Issue::GroundOverWater { edge: e, s });
-                    break;
-                }
-                s += WATER_STEP / 2.0;
+            if let Some(s) = geom::low_wet(vert, &[*w]) {
+                out.push(Issue::GroundOverWater { edge: e, s });
             }
         }
         if !self.edge_water(e).is_empty() && self.bridged_water_through(e) > WATER_SPAN_MAX {

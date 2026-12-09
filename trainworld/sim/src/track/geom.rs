@@ -750,6 +750,20 @@ pub fn low_over_water(vert: &[[f64; 2]], s: f64) -> bool {
     h < LEVEL_H / 2.0 || h < LEVEL_H - 0.01 && !on_ramp(vert, s, s)
 }
 
+/// First chainage in `wet` where `vert` is too near the ground over water, in steps of `WATER_STEP / 2.0`.
+pub fn low_wet(vert: &[[f64; 2]], wet: &[[f64; 2]]) -> Option<f64> {
+    for w in wet {
+        let mut s = w[0];
+        while s <= w[1] {
+            if low_over_water(vert, s) {
+                return Some(s);
+            }
+            s += WATER_STEP / 2.0;
+        }
+    }
+    None
+}
+
 /// True if any part of `[s0, s1]` is on a ramp.
 pub fn on_ramp(vert: &[[f64; 2]], s0: f64, s1: f64) -> bool {
     vert.windows(2).any(|w| w[0][1] != w[1][1] && w[1][0] > s0 + 1e-6 && w[0][0] < s1 - 1e-6)

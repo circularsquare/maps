@@ -3,6 +3,9 @@
 use super::*;
 use crate::track::compile::NodeTracks;
 
+/// Distance out from a node at which `derive_node` samples each port's lateral offset to rank ends on a side, m.
+pub(crate) const RANK_D: f64 = 200.0;
+
 impl Network {
     /// What a fitted shape's price reads along it: the spans over water, the terrain's, and (`on_roads`, track that
     /// crosses roads at ground level) the roads it crosses (T-4542: also for Double up's price, `pair_price`).
@@ -342,7 +345,7 @@ impl Network {
             if pcs.is_empty() {
                 continue;
             }
-            let d = len.min(200.0);
+            let d = len.min(RANK_D);
             let (px, py, _) = if which == 0 { geom::pos_at(pcs, d) } else { geom::pos_at(pcs, len - d) };
             lat[k] = hc * (py - ny) - hs * frame::wrap_dx(px - nx);
         }

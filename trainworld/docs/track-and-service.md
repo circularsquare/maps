@@ -239,9 +239,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   stay on +3 to -3. **Ramp
   length per level** is the piece's (`EdgeData::ramp`, saved in `LRA1`): the drawing tool's is the
   target max speed's (`ramp_for`: 200 m at 160, 400 m at 320 on high-speed track; ordinary track at
-  most its 160's 200 m, tram track 100 m), stored as 0 where it is 200 m off high-speed track. Other
-  tools' ramps are 200 m (a flyover's) or the piece's own (a rebuild's, a split's, a bridge laid
-  again). Level is set per PI, at the level selected when it was clicked; a ramp is centred
+  most its 160's 200 m, tram track 100 m), stored as 0 where it is 200 m off high-speed track.
+  Automatic flyovers follow the same rule (`ramp_for` at each aimed speed, capped at the track's
+  speed cap, down to the 160 m / 5% floor); other tools keep the piece's own (a rebuild's, a split's,
+  a bridge laid again). Level is set per PI, at the level selected when it was clicked; a ramp is centred
   between vertices of different levels. A ramp longer than its leg spreads into the legs either
   side at its two levels, as near its centre as they allow, so it starts sooner and a corner
   inside it is part way up (T-1895). Where those legs together are too short it takes all they
@@ -614,9 +615,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   between the main and the plain leg to J3. Into J3 it runs along the route, 12 m from the plain leg
   before it, in an S of two equal curves (T-3117, T-3120). On a high-speed route both legs are
   one-way single high-speed track, the only single high-speed track there is (T-3170). Its two
-  ramps set the least length: each needs 200 m (4%) and 14.5 m level each side of the main, plus 20
-  m for the ramp to clear a curve (`RAMP_ROOM`, 234.5 m), so the leg crosses at least that far along
-  it from J, and J3 is at least that far again on. **Flyover target max speed** (the track bar's
+  ramps follow the track tool's grade rule (`ramp_for` at the aimed speed, capped at the track's
+  speed cap, down to 160 m / 5% at 128 km/h and below) and set the least length: each needs the
+  ramp plus 14.5 m level each side of the main and 20 m for the ramp to clear a curve
+  (`ramp_room`, 194.5 m at 5%; 234.5 m at 160 km/h), and the J end also clears `RANK_D + shore`
+  (214.5 m) so `derive_node` ranks the leg on the main's far side. **Flyover target max speed** (the track bar's
   Advanced row, 80 km/h by default; T-3169): every curve of the leg, the jog and the S at J3 too, is
   at least the radius for that speed, or for the target max speed where that is lower (the route's
   own curves hold it to that), where the room allows; where it does not, the leg aims 20 km/h
@@ -630,20 +633,22 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   anything from 80 degrees down to parallel with it (T-3188), J3 then 24 m or more off the main.
   Curves are as wide as their legs hold up to the target max speed's radius, and the
   ramps run through them (`geom::vertical`, T-1895). Measured on a route drawn as one curve at
-  160 km/h: a 30-degree branch takes about 520 m of the main at 80 km/h (450 m as tight as it goes,
-  1.45 km at 100), a 60-degree one 840 m at 80 (450 m tight; over 80 does not fit); a branch at 3 to
-  12 degrees 500-950 m. Which direction crosses comes from
+  160 km/h: a 30-degree branch takes about 519 m of the main at 80 km/h (424 m as tight as it goes,
+  1.45 km at 100), a 60-degree one 842 m at 80 (392 m tight; over 80 does not fit); a branch at 3 to
+  12 degrees 477-889 m at 80 km/h. Which direction crosses comes from
   the running side: the move toward the branch crosses when the branch leaves on the side away from
   it. At J and J3 every move then merges or diverges, so no crossing resource is made, and each
   direction routes over its own leg (one-way track, below). Each leg is set one way and joins, at J and
   at J3, the track that runs its way (T-3137), so its run's own way is the one it is set to. The legs are ordinary track, priced as
   such; J3 is a junction and priced as one. The leg is drawn in the preview after a gap
   (`preview_route`), and undo takes the whole route. **No room:** the junction stays flat and the
-  drawing tag says "No room for a flyover here" (`route_flyovers_flat`): no J3 with a leg that fits
-  within 3 km of J and before 50 m from the route's far end (or a station's platform less 40 m), the main ahead too
-  short for the crossing (a station's platform, junction, crossover or track end within 40 m of
-  it), no ramps that fit either way, a move crossing another at J or J3, or the edit's checks
-  failing with the leg. A route the checks refuse anyway gets no note; single, quad and
+  drawing tag says "No room for a flyover here" (`route_flyovers_flat`) when no candidate fits
+  within 8 ramp tries across every speed (`RAMP_TRIES`): no J3 with a leg that fits within 3 km of
+  J and before 50 m from the route's far end (or a station's platform less 40 m), J3 landing on the
+  branch's own ramp or another level or snapping away, the main ahead too short for the crossing (a
+  station's platform, junction, crossover or track end within 40 m of it), no ramps that fit either
+  way (including low over water), a move crossing another at J or J3, or the edit's checks failing
+  with the leg (all judged per candidate, so a failed spot or shape tries the next). A route the checks refuse anyway gets no note; single, quad and
   tram routes and junctions on single track stay flat with none. Each end of a
   route that makes a junction gets its own flyover where it fits. The junction inspector's
   flyover flag stays as the fix for a junction already built: bought there

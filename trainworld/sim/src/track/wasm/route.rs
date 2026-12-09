@@ -1667,7 +1667,7 @@ impl TrackApi {
                     across_multi.push((e, which, -cos));
                 }
             } else {
-                let d = len.min(200.0);
+                let d = len.min(crate::track::net::RANK_D);
                 let (x, y, _) = if which == 0 { geom::pos_at(pcs, d) } else { geom::pos_at(pcs, len - d) };
                 same_side.push((e, which, left_of(x, y), net.edge_recs[e as usize].n() >= 2));
             }

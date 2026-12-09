@@ -1032,16 +1032,7 @@ impl TrackWorld {
         super::cost::water_spans(f.len, |s| { let (x, y, _) = super::geom::pos_at(&f.pieces, s); (x, y) }, self.net.water_mask.as_ref(), &mut wet);
         let ground = self.ground_of(&f);
         let c = super::cost::track_cost_t(f.len, &f.vert, &wet, &ground, tracks, kind);
-        let ground_wet = wet.iter().any(|w| {
-            let mut s = w[0];
-            while s <= w[1] {
-                if super::geom::low_over_water(&f.vert, s) {
-                    return true;
-                }
-                s += WATER_STEP / 2.0;
-            }
-            false
-        });
+        let ground_wet = super::geom::low_wet(&f.vert, &wet).is_some();
         let ok = f.issues.is_empty() && !ground_wet;
         (f, c, ok)
     }

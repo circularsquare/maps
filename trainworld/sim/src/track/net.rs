@@ -1707,7 +1707,7 @@ mod store;
 mod stations;
 mod edit;
 mod derive;
-pub(crate) use derive::end_side;
+pub(crate) use derive::{end_side, RANK_D};
 mod validate;
 mod costs;
 mod paths;

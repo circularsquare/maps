@@ -395,8 +395,8 @@ impl TrackApi {
         self.preview_leg_rows.clear();
         if out.len() > 5 {
             let cap = self.route_kind_of(tracks).v_cap();
-            for leg in &self.route_legs {
-                let f = geom::with_ramps(Ramps::exact(RAMP_PER_LEVEL), || self.w.net.fit(leg));
+            for (leg, ramps) in &self.route_legs {
+                let f = geom::with_ramps(*ramps, || self.w.net.fit(leg));
                 let mut rows = vec![];
                 vertex_rows(&f, leg, &mut rows, cap, false);
                 if let Some(slow) = rows.chunks_exact(4).filter(|r| r[2] > 0.0).min_by(|a, b| a[3].total_cmp(&b[3])) {
@@ -1011,7 +1011,7 @@ pub(super) fn leaving(net: &Network, r: &Resolved, out: &[Pi]) -> (f64, f64) {
     let mine = match f.pieces.is_empty() {
         true => out[1..].iter().map(|p| left_of(p.x, p.y)).find(|l| l.abs() > 0.5).unwrap_or(0.0),
         false => {
-            let (x, y, _) = geom::pos_at(&f.pieces, f.len.min(200.0));
+            let (x, y, _) = geom::pos_at(&f.pieces, f.len.min(crate::track::net::RANK_D));
             left_of(x, y)
         }
     };
