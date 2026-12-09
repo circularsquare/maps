@@ -103,12 +103,17 @@ impl Network {
         self.track(t).way == WAY_AB | WAY_BA && self.side_join_applies(c)
     }
 
-    /// Where track end `x` of node `n` should meet across it (node frame), None where it stays.
-    fn end_target(&self, n: u32, x: usize, ends: &HashSet<u32>, owed: &Owed) -> Option<f64> {
+    /// Where track end `x` of node `n` should meet across it `(offset in node frame, station push speed)`, None where it stays.
+    fn end_target(&self, n: u32, x: usize, ends: &HashSet<u32>, owed: &Owed) -> Option<(f64, Option<f64>)> {
         let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
         let (j, t) = (nt.ends[x].port as usize, nt.ends[x].track);
         let (c, tr) = (p.end[j], self.track(t));
         let at = |q: usize, u: TrackId| self.port_sign(n, q) * self.end_off(u, (p.end[q] & 1) as usize, owed);
+        let push_v = |q: usize, u: TrackId| {
+            let tr = self.track(u);
+            let s = if p.end[q] & 1 == 0 { 0.0 } else { self.edge_len[tr.piece as usize] };
+            self.push_v_at(tr.piece, tr.key, s)
+        };
         let count = |q: usize| self.edge_tracks[(p.end[q] >> 1) as usize];
         let cands = self.reached(n, x);
         let mine = at(j, t);
@@ -121,10 +126,12 @@ impl Network {
             let picked = (0..p.n as usize)
                 .filter(|&q| p.side[q] != p.side[j] && count(q) >= 2)
                 .flat_map(|q| self.piece_tracks(p.end[q] >> 1).map(move |u| (q, u)))
-                .map(|(q, u)| side * at(q, u))
-                .reduce(|a, b| if left { a.max(b) } else { a.min(b) })
-                .unwrap_or(if left { TRACK_PITCH_M / 2.0 } else { -TRACK_PITCH_M / 2.0 });
-            return Some(side * picked);
+                .map(|(q, u)| (side * at(q, u), q, u))
+                .reduce(|a, b| if (left && b.0 > a.0) || (!left && b.0 < a.0) { b } else { a });
+            return Some(match picked {
+                Some((val, q, u)) => (side * val, push_v(q, u)),
+                None => (side * if left { TRACK_PITCH_M / 2.0 } else { -TRACK_PITCH_M / 2.0 }, None),
+            });
         }
         let q = self.straightest(n, j, cands.iter().map(|c| c.0))?;
         let on_q: Vec<TrackId> = cands.iter().filter(|c| c.0 == q).map(|c| c.1).collect();
@@ -140,12 +147,14 @@ impl Network {
             let none = Owed::new();
             let stored = |o: TrackId| self.port_sign(n, j) * self.end_off(o, (c & 1) as usize, &none);
             let kept = count(j) >= 2 && count(q) == 1 && self.leads_off(p.end[q], u) && self.piece_tracks(p.end[j] >> 1).any(|o| (stored(o) - onto).abs() <= MEET_M);
-            (!kept).then_some(onto)
+            (!kept).then_some((onto, push_v(q, u)))
         } else if count(q) == count(j) {
             let r = ranked(j).iter().position(|v| v.0 == t)?;
-            ranked(q).get(r).map(|v| v.1)
+            ranked(q).get(r).map(|&(u, off)| (off, push_v(q, u)))
         } else if count(j) == 1 && !ends.contains(&p.end[q]) {
-            on_q.iter().map(|&u| at(q, u)).min_by(|a, b| (a - mine).abs().total_cmp(&(b - mine).abs()))
+            on_q.iter()
+                .map(|&u| (at(q, u), push_v(q, u)))
+                .min_by(|a, b| (a.0 - mine).abs().total_cmp(&(b.0 - mine).abs()))
         } else {
             None
         }
@@ -161,6 +170,7 @@ impl Network {
         nodes.sort_unstable();
         nodes.dedup();
         let mut owed = Owed::new();
+        let mut owed_v: HashMap<(u32, u8), [Option<f64>; 2]> = HashMap::new();
         for n in nodes {
             let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
             let single = |x: usize| self.edge_tracks[(p.end[nt.ends[x].port as usize] >> 1) as usize] == 1;
@@ -170,10 +180,14 @@ impl Network {
                 if !ends.contains(&p.end[j]) {
                     continue;
                 }
-                let Some(v) = self.end_target(n, x, &ends, &owed) else { continue };
+                let Some((v, pv)) = self.end_target(n, x, &ends, &owed) else { continue };
                 let (t, w) = (nt.ends[x].track, (p.end[j] & 1) as usize);
                 let by = self.port_sign(n, j) * v - self.end_off(t, w, &owed);
-                owed.entry((p.end[j] >> 1, self.track(t).key)).or_insert([0.0; 2])[w] += by;
+                let id = (p.end[j] >> 1, self.track(t).key);
+                owed.entry(id).or_insert([0.0; 2])[w] += by;
+                if pv.is_some() {
+                    owed_v.entry(id).or_insert([None; 2])[w] = pv;
+                }
             }
         }
         let mut pieces: Vec<u32> = owed.keys().map(|k| k.0).chain(laid.joints.iter().map(|j| j.0).filter(|&e| live(e))).collect();
@@ -199,7 +213,8 @@ impl Network {
                         *r = kept;
                     }
                 }
-                let rlen = taper_lens(n, d, len);
+                let pv = owed_v.get(&(e, key)).copied().unwrap_or([None; 2]);
+                let rlen = taper_lens(n, d, len, pv);
                 if d.iter().any(|v| v.abs() > 1e-4) && rlen.iter().any(|&r| r > 1e-6) {
                     recs.push(TrackEase::from_m(key, d, [0.0, len], rlen, Shape::of(n)));
                 }

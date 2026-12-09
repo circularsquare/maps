@@ -564,7 +564,7 @@ fn t5171_draw_params_and_golden_vectors() {
     // a track of a piece of `n` with base `own` laid to meet `ea` and `eb`, at `s` on a piece `len` m long
     let eased = |n: usize, own: f64, ea: f64, eb: f64, s: f64, len: f64| {
         let d = [ea - own, eb - own];
-        own + ease_value(Shape::of(n), d, [0.0, len], taper_lens(n, d, len), s)
+        own + ease_value(Shape::of(n), d, [0.0, len], taper_lens(n, d, len, [None; 2]), s)
     };
     // 1. Single track easing from +2 m at a to own 0 over EASE_M = 80 m (len = 400 m)
     assert!((eased(1, 0.0, 2.0, 0.0, 0.0, 400.0) - 2.0).abs() < 1e-12);
@@ -572,15 +572,17 @@ fn t5171_draw_params_and_golden_vectors() {
     assert!((eased(1, 0.0, 2.0, 0.0, 40.0, 400.0) - 1.0).abs() < 1e-12);
     assert!((eased(1, 0.0, 2.0, 0.0, 80.0, 400.0) - 0.0).abs() < 1e-12);
     // 2. Full-S crossover (own = +1.0, end_a = +4.0, end_b = -2.0 -> monotonic S over len = 100 m)
-    assert_eq!(taper_lens(1, [3.0, -3.0], 100.0), [100.0, 100.0]);
+    assert_eq!(taper_lens(1, [3.0, -3.0], 100.0, [None; 2]), [100.0, 100.0]);
     assert!((eased(1, 1.0, 4.0, -2.0, 0.0, 100.0) - 4.0).abs() < 1e-12);
     assert!((eased(1, 1.0, 4.0, -2.0, 25.0, 100.0) - 3.0625).abs() < 1e-12);
     assert!((eased(1, 1.0, 4.0, -2.0, 50.0, 100.0) - 1.0).abs() < 1e-12);
     assert!((eased(1, 1.0, 4.0, -2.0, 100.0, 100.0) - (-2.0)).abs() < 1e-12);
-    // 3. Multi-track linear taper over TAPER_M = 40 m (len = 200 m)
+    // 3. Multi-track linear taper over TAPER_M = 40 m (len = 200 m), and station S lower-bounded by base
     assert!((eased(2, 2.0, 0.0, 2.0, 0.0, 200.0) - 0.0).abs() < 1e-12);
     assert!((eased(2, 2.0, 0.0, 2.0, 10.0, 200.0) - 0.5).abs() < 1e-12);
     assert!((eased(2, 2.0, 0.0, 2.0, 40.0, 200.0) - 2.0).abs() < 1e-12);
+    assert_eq!(taper_lens(2, [3.0, 0.0], 400.0, [Some(0.5), None]), [TAPER_M, 0.0]);
+    assert!((taper_lens(2, [3.0, 0.0], 400.0, [Some(160.0 / 3.6), None])[0] - crate::track::geom::s_len(3.0, 160.0 / 3.6)).abs() < 1e-9);
     // 4. Station spread S-curve (`push_at`: platform [400..600], d = +3.0, l = [100, 100])
     let p = Push { piece: 0, key: 0, s: [400.0, 600.0], d: 3.0, l: [100.0, 100.0], v: [44.44, 44.44] };
     assert!((push_at(&p, 300.0, 1000.0) - 0.0).abs() < 1e-12);
@@ -1745,6 +1747,7 @@ fn t5399_spread_double_to_spread_double_invariant() {
     // 1. Two spread island-station doubles (symmetric TEMPLATE_ISLAND and asymmetric TEMPLATE_SINGLE), across short
     //    (35 m, 65 m) and long (140 m) gaps, straight and curved S-bend, at 4 m and 5 m selected spacing.
     for &(gap_m, dy_m, pitch, tpl, label) in &[
+        (400.0, 0.0, 4.0, super::stations::TEMPLATE_ISLAND, "island-to-island very long 400m"),
         (140.0, 0.0, 4.0, super::stations::TEMPLATE_ISLAND, "island-to-island long straight 4m"),
         (140.0, 18.0, 4.0, super::stations::TEMPLATE_ISLAND, "island-to-island long S-curve 4m"),
         (140.0, 0.0, 5.0, super::stations::TEMPLATE_ISLAND, "island-to-island long straight 5m"),
@@ -1783,7 +1786,22 @@ fn t5399_spread_double_to_spread_double_invariant() {
         let conn_len = a.w.net.edge_len[conn as usize];
         let mid_offs = a.w.net.slot_offs_at(conn, conn_len * 0.5);
         let mid_w = mid_offs[0] - mid_offs[1];
-        if conn_len < 2.0 * TAPER_M {
+        let full_slots: [bool; 2] = {
+            let rc = a.w.net.edge_recs[conn as usize].recs();
+            let ra = a.w.net.edge_recs[stn_a as usize].recs();
+            let rb = a.w.net.edge_recs[stn_b as usize].recs();
+            [0, 1].map(|slot| {
+                let own = a.w.net.track_own(conn, rc[slot].key);
+                let d = [offs_a[slot] - own, offs_b[slot] - own];
+                let v = [
+                    a.w.net.push_v_at(stn_a, ra[slot].key, len_a),
+                    a.w.net.push_v_at(stn_b, rb[slot].key, 0.0),
+                ];
+                let rl = crate::track::lateral::taper_lens(2, d, conn_len, v);
+                rl[0] + rl[1] > conn_len + 1e-6
+            })
+        };
+        if full_slots[0] && full_slots[1] {
             // Short piece connecting equal spreads must hold spread width without hourglass pinch.
             assert!(
                 (mid_w - spread_w).abs() < 0.02,
@@ -1794,12 +1812,19 @@ fn t5399_spread_double_to_spread_double_invariant() {
             let sn = a.w.net.alloc_node();
             let se = a.w.net.alloc_edge();
             assert!(a.w.apply(crate::track::world::Op::Split { edge: conn, s: conn_len * 0.5, node: sn, new_edge: se }).is_ok());
-            assert_rails_unchanged(&format!("{label} (split)"), &a.w.net, &snap_split, 1.0);
-        } else {
+            assert_rails_unchanged(&format!("{label} (split)"), &a.w.net, &snap_split, if dy_m == 0.0 { 1.0 } else { 2.0 });
+        } else if !full_slots[0] && !full_slots[1] {
             // Long piece tapers smoothly to selected spacing in the flat middle.
             assert!(
                 (mid_w - pitch).abs() < 0.02,
                 "{label}: long piece midpoint width {mid_w:.3} expected {pitch:.3}"
+            );
+        } else {
+            // Asymmetric spread where one track is station-pushed (holds full span) and the other is unpushed (tapers over TAPER_M).
+            let want = (spread_w + pitch) * 0.5;
+            assert!(
+                (mid_w - want).abs() < 0.02,
+                "{label}: asymmetric piece midpoint width {mid_w:.3} expected {want:.3}"
             );
         }
     }

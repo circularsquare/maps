@@ -712,19 +712,6 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, 
         }
         let has_spread = !busway && spreads.pieces.contains(&e);
         let eases = if busway { &[][..] } else { net.edge_recs[ei].eases() };
-        let has_ease = !eases.is_empty();
-        let moves = !busway && has_ease;
-        let reach = if n == 1 {
-            let (_, o, end) = trs[0];
-            if (end[0] - o) * (end[1] - o) < -1e-6 { len } else { EASE_M.min(len) }
-        } else {
-            trs.iter()
-                .fold(0.0f64, |acc, &(_, o, end)| {
-                    let rl = crate::track::lateral::taper_lens(n as usize, [end[0] - o, end[1] - o], len);
-                    acc.max(rl[0]).max(rl[1])
-                })
-                .max(1.0)
-        };
         let mut zones: Vec<f64> = vec![];
         if has_spread {
             for &(_, p) in &spreads.pushes {
@@ -747,7 +734,24 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, 
                 }
             }
         }
-        let in_s = |s: f64| {
+        let linked = if busway { [None; 2] } else { net.linked_end_offs(e) };
+        if linked.iter().any(Option::is_some) {
+            let (key, own, _) = trs[0];
+            let base = |k: usize| {
+                let es = k as f64 * len;
+                net.track_ease_off(e, key, own, es) + net.spread_push_at(e, key, es, &[])
+            };
+            let d = [0, 1].map(|k| linked[k].map_or(0.0, |v| v - base(k)));
+            let rl = crate::track::lateral::taper_lens(n as usize, d, len, [None; 2]);
+            for (span, on) in [((0.0, rl[0]), rl[0] > 0.0), ((len - rl[1], len), rl[1] > 0.0)] {
+                if on && span.0 < span.1 {
+                    ease_spans.push(span);
+                    zones.extend([span.0, span.1]);
+                }
+            }
+        }
+        let has_ease = !ease_spans.is_empty() || !eases.is_empty();
+        let varies = |s: f64| {
             (has_spread
                 && spreads
                     .pushes
@@ -755,11 +759,10 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, 
                     .any(|&(_, p)| p.piece == e && ((s > p.s[0] - p.l[0] && s < p.s[0]) || (s > p.s[1] && s < p.s[1] + p.l[1]))))
                 || ease_spans.iter().any(|&(a, b)| s > a && s < b)
         };
-        let varies = |s: f64| (moves && (s < reach || s > len - reach)) || ((has_spread || has_ease) && in_s(s));
         let zone_in = |s0: f64, s1: f64| zones.iter().any(|&z| z > s0 + 1e-6 && z < s1 - 1e-6);
         let off_at = |t: usize, s: f64| net.track_off_at(e, trs[t].0, s);
         let mut ss = render_chainages(pcs, vert);
-        if (moves || has_spread) && len > 0.0 {
+        if (has_ease || has_spread) && len > 0.0 {
             let mut extra = vec![];
             for w in ss.windows(2) {
                 let (s0, s1) = (w[0], w[1]);

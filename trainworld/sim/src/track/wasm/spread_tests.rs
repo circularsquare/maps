@@ -1334,6 +1334,69 @@ fn t5127_dead_end_double_track_island_station_spreads_tracks() {
     assert!(d.issues().contains("NoRoomToSpread"), "{}", d.issues());
 }
 
+#[test]
+fn t5127_extending_past_dead_end_island_station_keeps_station_s() {
+    let mut a = api();
+    let e = route(&mut a, 2);
+    let len = a.w.net.edge_len[e as usize];
+    let nb = a.w.net.edge_b[e as usize];
+    assert_eq!(a.add_station_as(1, nb, 0.0, 0.0, 200, "East".into(), TEMPLATE_ISLAND, 2, len, 0.0), 0, "{}", a.issues());
+    let se = a.last_stations()[0];
+    let v_push = a.w.net.station_spread(se).unwrap()[0].v[1];
+    let want_s = geom::s_len(3.0, v_push);
+
+    let (nx, ny) = (a.w.net.node_x[nb as usize], a.w.net.node_y[nb as usize]);
+    assert_eq!(a.add_route(&[1.0, nb as f64, nx, ny, 0.0, 0.0, 0.0, nx + 600.0, ny, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let ext = a.route_pieces[0];
+    let k0 = a.w.net.edge_recs[e as usize].recs()[0].key;
+    let k1 = a.w.net.edge_recs[e as usize].recs()[1].key;
+    let ek0 = a.w.net.edge_recs[ext as usize].recs()[0].key;
+    let ek1 = a.w.net.edge_recs[ext as usize].recs()[1].key;
+
+    // 1. ±5 m along the whole platform
+    for step in 0..=20 {
+        let s = len - 200.0 + step as f64 * 10.0;
+        assert!(near(a.w.net.track_off_at(e, k0, s), 5.0), "s={s}");
+        assert!(near(a.w.net.track_off_at(e, k1, s), -5.0), "s={s}");
+    }
+    // 2. Rails meet at the joint within 1 mm
+    assert!((a.w.net.track_off_at(e, k0, len) - a.w.net.track_off_at(ext, ek0, 0.0)).abs() < 1e-3);
+    assert!((a.w.net.track_off_at(e, k1, len) - a.w.net.track_off_at(ext, ek1, 0.0)).abs() < 1e-3);
+    // 3. No 40 m pinch: still > 8 m apart 40 m past the joint (linear taper over ~147 m gives ~8.37 m vs 4.0 m before)
+    let w40 = a.w.net.track_off_at(ext, ek0, 40.0) - a.w.net.track_off_at(ext, ek1, 40.0);
+    assert!(w40 > 8.3, "expected wide spacing at 40 m, got {w40:.3}");
+    // 4. 4 m spacing reached no sooner than s_len(3, v)
+    let w_before = a.w.net.track_off_at(ext, ek0, want_s - 5.0) - a.w.net.track_off_at(ext, ek1, want_s - 5.0);
+    let w_after = a.w.net.track_off_at(ext, ek0, want_s + 1.0) - a.w.net.track_off_at(ext, ek1, want_s + 1.0);
+    assert!(w_before > 4.1, "narrowed too soon at {:.1} m: {w_before:.3}", want_s - 5.0);
+    assert!((w_after - 4.0).abs() < 1e-3, "expected 4 m after S at {:.1} m, got {w_after:.3}", want_s + 1.0);
+
+    // 4b. Rebuilding eases via ends.rs (`end_eases`) also uses the station's S length
+    a.w.net.edge_recs[ext as usize].set_eases(vec![]);
+    let rebuilt = a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&[ext]));
+    let (_, recs) = rebuilt.iter().find(|&&(id, _)| id == ext).expect("end_eases rebuilds ext");
+    assert_eq!(recs.len(), 2, "{recs:?}");
+    for r in recs {
+        assert!((r.len_m()[0] - want_s).abs() < 1e-3, "end_eases len {} vs want_s {want_s}", r.len_m()[0]);
+    }
+
+    // 5. Short extension (< s_len(3, v)) clamps ramp to piece length so far end meets base spacing with no step
+    let mut b = api();
+    let eb = route(&mut b, 2);
+    let len_b = b.w.net.edge_len[eb as usize];
+    let nbb = b.w.net.edge_b[eb as usize];
+    assert_eq!(b.add_station_as(1, nbb, 0.0, 0.0, 200, "East".into(), TEMPLATE_ISLAND, 2, len_b, 0.0), 0, "{}", b.issues());
+    let (bx, by) = (b.w.net.node_x[nbb as usize], b.w.net.node_y[nbb as usize]);
+    assert_eq!(b.add_route(&[1.0, nbb as f64, bx, by, 0.0, 0.0, 0.0, bx + 80.0, by, 0.0], &[], 2, false), 0, "{}", b.issues());
+    let short_ext = b.route_pieces[0];
+    let short_len = b.w.net.edge_len[short_ext as usize];
+    let sk0 = b.w.net.edge_recs[short_ext as usize].recs()[0].key;
+    let sk1 = b.w.net.edge_recs[short_ext as usize].recs()[1].key;
+    assert!((b.w.net.track_off_at(short_ext, sk0, 0.0) - 5.0).abs() < 1e-3);
+    assert!((b.w.net.track_off_at(short_ext, sk0, short_len) - 2.0).abs() < 1e-3);
+    assert!((b.w.net.track_off_at(short_ext, sk1, short_len) - (-2.0)).abs() < 1e-3);
+}
+
 /// T-4941 (g4d): Add a track, Remove track, rebuild and one-track switches preserve surviving tracks' platform faces so
 /// spread stations keep their spread instead of silently dropping faces to 0.
 #[test]

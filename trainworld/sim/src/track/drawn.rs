@@ -19,7 +19,7 @@ pub(crate) fn end_ramp(n: usize, len: f64, ends: [Option<f64>; 2], base: impl Fn
     if d[0] == 0.0 && d[1] == 0.0 {
         return 0.0;
     }
-    ease_value(Shape::of(n), d, [0.0, len], taper_lens(n, d, len), s)
+    ease_value(Shape::of(n), d, [0.0, len], taper_lens(n, d, len, [None; 2]), s)
 }
 
 /// A drawn lead link: along `piece`, from its end `end` (0 a, 1 b) at `node`, from the track at offset `from`
@@ -55,6 +55,26 @@ impl Network {
             .filter(|(n, p)| p.piece == e && p.key == key && !exclude.contains(n))
             .map(|(_, p)| push_at(p, sc, len))
             .sum()
+    }
+
+    /// Speed (m/s) of the station spread push moving track `key` of piece `e` at chainage `s`, if any.
+    pub fn push_v_at(&self, e: u32, key: u8, s: f64) -> Option<f64> {
+        if !self.edge_ok(e) {
+            return None;
+        }
+        let len = self.edge_len[e as usize];
+        let sc = s.clamp(0.0, len);
+        let spreads = self.spread_all();
+        if !spreads.pieces.contains(&e) {
+            return None;
+        }
+        spreads
+            .pushes
+            .iter()
+            .filter(|(_, p)| p.piece == e && p.key == key && push_at(p, sc, len).abs() > 1e-6)
+            .map(|(_, p)| if sc <= 0.5 * (p.s[0] + p.s[1]) { p.v[0] } else { p.v[1] })
+            .filter(|&v| v > 0.0)
+            .reduce(f64::max)
     }
 
     /// Track `key`'s eased offset (without station spreads) at chainage `s` on piece `e`: base `own` and its stored profile.
