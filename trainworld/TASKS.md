@@ -85,9 +85,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Fable D2 left: data/work/res9 and the joint and cross-everyday files move to data/built behind one path helper (about 15 modules plus backup.py and restore.py; a data move under the packs lock), so a data/work wipe can't reach them. Russia's rows' solve_region is set by a queue job with Russia's next run.
   - Goal: A wipe of data/work can no longer lose res-9 copies or joint files; every reader finds them through one path helper.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
-- T-6000 [P1] {L:world-tooling} A queue job's failure wakes the orchestrator that started it
-  - Context: Her 12-09 ask after jp-all faulted unseen for 6 minutes: 'a failure at any point inside the runner should alert who staretd it.' Today each session hand-writes a log watch (docs/orchestrator-world.md Runs). One supported way: rebuildq.py watch, which blocks until the next stop, fault or failure line and prints it.
-  - Goal: Every queue failure reaches someone at once: the session that started the job, else the world-data orchestrator, else the trainworld orchestrator (her 12-09: "if unclear, just alert some orchestrator who can figure it out"); the hand-written watch line goes.
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
