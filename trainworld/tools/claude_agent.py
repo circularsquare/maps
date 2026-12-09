@@ -481,6 +481,7 @@ def run(a):
         run_env["TW_WORKER_DEADLINE"] = str(time.time() + a.timeout * 60)
         run_env["TW_WORKER_WARNED"] = str(run_dir / "warned.flag")
         until, resume_now = gemini_agent.stop_at(t0, a.timeout), a.resume
+        holds = []
         while True:   # one session: a held report goes back to it as the next prompt (T-5755)
             cmd = build_claude_cmd(claude_bin, a.model, a.effort, settings_path=settings_path, mcp_config_path=mcp_path,
                                    tree=a.tree, session_id=session_id, resume=resume_now)
@@ -496,6 +497,11 @@ def run(a):
             if not held:
                 break
             say("report held: %s" % held.splitlines()[0])
+            holds.append(held)
+            if len(holds) >= gemini_agent.MAX_HOLDS:
+                say("report held %d times; ending run" % len(holds))
+                text, done = gemini_agent.held_stop_report(text, held), False
+                break
             why = gemini_agent.stop_reason(until)   # run_until looks at the time only while a call runs
             if why:
                 break

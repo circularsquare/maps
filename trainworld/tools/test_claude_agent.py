@@ -291,6 +291,43 @@ class ResumeTests(unittest.TestCase):
         row = {"name": "fix-a", "started": datetime.fromtimestamp(run_history.latest_start(again)).astimezone().isoformat()}
         self.assertEqual(run_history.run_folder(str(self.root), row), self.dir.name)
 
+    def test_second_hold_ends_claude_run_with_report_and_reason(self):
+        run_dir = claude_agent.runs_dir() / "fix-a-held"
+        run_dir.mkdir(parents=True)
+        calls = []
+
+        def fake_run_until(_cmd, _prompt, _tree, _env, rdir, _until):
+            calls.append(1)
+            payload = {"type": "result", "subtype": "success", "is_error": False,
+                       "result": "worker report #%d\nFate: done" % len(calls), "session_id": "sid-held",
+                       "total_cost_usd": 0.1, "num_turns": 1}
+            (rdir / "claude.json").write_text(json.dumps(payload), encoding="utf-8")
+            (rdir / "claude-stderr.txt").write_text("", encoding="utf-8")
+            return 0, None
+
+        a = argparse.Namespace(name="fix-a", brief="b.md", task="T-1", tree="fix-a", new_tree=False, model="sonnet",
+                               account=2, effort="", game=None, timeout=30, dry_run=False, run_dir=str(run_dir),
+                               resume=False, note=None, pool=None)
+        with mock.patch.object(claude_agent.win_pin, "pin_self"), \
+                mock.patch.object(claude_agent.claude_audit, "find_claude", return_value="claude"), \
+                mock.patch.object(claude_agent.claude_audit, "clean_env", return_value={}), \
+                mock.patch.object(gemini_agent, "prepare_run", return_value=("Do T-1.", gemini_agent.GAME_NONE)), \
+                mock.patch.object(claude_agent.run_history, "tree_snapshot", return_value={}), \
+                mock.patch.object(claude_agent.run_history, "changed_since", return_value=[]), \
+                mock.patch.object(claude_agent, "run_until", side_effect=fake_run_until), \
+                mock.patch.object(gemini_agent, "report_held", return_value="sim/ changed since check"), \
+                mock.patch.object(gemini_agent, "close_game"), \
+                mock.patch.object(gemini_agent, "release_cores"), \
+                mock.patch.object(gemini_agent, "sh", return_value=(0, "")):
+            rc = claude_agent.run(a)
+        self.assertEqual(rc, 1)
+        self.assertEqual(len(calls), gemini_agent.MAX_HOLDS)
+        state = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))
+        self.assertEqual(state["status"], "failed")
+        report = (run_dir / "report.md").read_text(encoding="utf-8")
+        self.assertIn("worker report #2", report)
+        self.assertIn("sim/ changed since check", report)
+
 
 if __name__ == "__main__":
     unittest.main()

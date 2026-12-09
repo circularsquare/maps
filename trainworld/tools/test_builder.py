@@ -133,8 +133,14 @@ class BuilderGuardTests(unittest.TestCase):
     def test_report_held_while_sim_is_unchecked(self):
         with mock.patch.object(gemini_agent, "report_held", return_value="sim/ changed since its last passing check"):
             v = self.call("SubagentHandback", message="done")
-        self.assertEqual(v[0], "deny")
-        self.assertIn("sim/ changed", v[1])
+            self.assertEqual(v[0], "deny")
+            self.assertIn("sim/ changed", v[1])
+            # Second hold in the same session lets the handback through so a stuck builder ends instead of looping.
+            self.assertEqual(self.decision("SubagentHandback", message="done"), "allow")
+        # After an allowed handback (resumed session), the hold budget starts fresh.
+        builder.write_log(self.run, "SubagentHandback allow done")
+        with mock.patch.object(gemini_agent, "report_held", return_value="sim/ changed"):
+            self.assertEqual(self.decision("SubagentHandback", message="done"), "deny")
         with mock.patch.object(gemini_agent, "report_held", return_value=None):
             self.assertEqual(self.decision("SubagentHandback", message="done"), "allow")
 
@@ -161,8 +167,13 @@ class BuilderGuardTests(unittest.TestCase):
         brief = self.maps / "brief.md"
         brief.write_text("Do T-2.\n", encoding="utf-8")
         a = argparse.Namespace(name="b2", brief=str(brief), task=None, tree="t1", new_tree=False, model="sonnet")
+        bad = io.StringIO()
+        with redirect_stdout(bad):
+            self.assertEqual(builder.new(a), 1)
+        self.assertIn("half-made", bad.getvalue())
+        self.assertEqual(list(builder.runs_dir().glob("b2-*")), [])
         out = io.StringIO()
-        with redirect_stdout(out):
+        with mock.patch.object(gemini_agent, "tree_unready", return_value=None), redirect_stdout(out):
             self.assertEqual(builder.new(a), 0)
         run = next(builder.runs_dir().glob("b2-*"))
         prompt = (run / "prompt.md").read_text(encoding="utf-8")

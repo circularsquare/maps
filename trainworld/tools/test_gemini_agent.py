@@ -6,7 +6,9 @@ Run from the maps root:
 import argparse
 import io
 import json
+import subprocess
 import sys
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -27,6 +29,8 @@ class FakeSession:
         self.sent = []
         self.notes = []
         self.turns = 0
+        self.ended = None
+        self.stop_check = None
 
     def turn(self, text, deadline):
         self.sent.append(text)
@@ -143,6 +147,90 @@ class DeliveryTests(unittest.TestCase):
             self.assertNotIn("message", gemini_agent.summary(sess, self.root, 5, 0))
             self.assertIn("1 message not delivered", gemini_agent.summary(sess, self.root, 5, 1))
             self.assertIn("2 messages not delivered", gemini_agent.summary(sess, self.root, 5, 2))
+
+    def test_second_hold_ends_run_with_report_and_reason(self):
+        holds = []
+        sess = FakeSession([
+            "first report\n" + gemini_agent.MARK,
+            "second report\n" + gemini_agent.MARK,
+            "never reached\n" + gemini_agent.MARK,
+        ])
+        self.append_msg("do not deliver on 2nd hold")
+        with mock.patch.object(gemini_agent, "report_held", return_value="sim/ changed since check"):
+            res, nudges = agy_session.work(
+                sess, "initial", gemini_agent.MARK, 0,
+                after=lambda reported: gemini_agent.turn_end(
+                    reported, self.run_dir, self.state, self.state_path, sess, self.root, self.said.append,
+                    until=time.time() + 600, holds=holds,
+                ),
+            )
+        self.assertEqual(len(sess.sent), 2)
+        self.assertEqual(len(holds), gemini_agent.MAX_HOLDS)
+        self.assertEqual(res["response"], "second report\n" + gemini_agent.MARK)
+        self.assertEqual(nudges, 0)
+        combined = gemini_agent.held_stop_report(agy_session.reply_text(res, gemini_agent.MARK), holds[-1])
+        self.assertIn("second report", combined)
+        self.assertIn("sim/ changed since check", combined)
+        self.assertTrue(any("ending run" in line for line in self.said))
+
+    def test_stop_reason_during_hold_stops_session_without_another_turn(self):
+        holds = []
+        why = []
+        sess = FakeSession(["first report\n" + gemini_agent.MARK, "never sent\n" + gemini_agent.MARK])
+        sess.stop_check = lambda: why.append("timeout") or True
+        self.append_msg("late message")
+        with mock.patch.object(gemini_agent, "report_held", return_value="sim/ unchecked"):
+            res, _ = agy_session.work(
+                sess, "initial", gemini_agent.MARK, 0,
+                after=lambda reported: gemini_agent.turn_end(
+                    reported, self.run_dir, self.state, self.state_path, sess, self.root, self.said.append,
+                    until=time.time() - 1, holds=holds,
+                ),
+            )
+        self.assertEqual(len(sess.sent), 1)
+        self.assertEqual(sess.ended, "stopped")
+        self.assertEqual(why, ["timeout"])
+        self.assertEqual(self.state.get("messages_delivered", 0), 0)
+        self.assertIsNotNone(res)
+
+
+class PrepareRunTreeTests(unittest.TestCase):
+    def setUp(self):
+        self.root = testroot.make(self)
+        self.maps = self.root.parent
+        self.run_dir = gemini_agent.runs_dir() / "w1-1"
+        self.run_dir.mkdir(parents=True)
+        self.state_path = self.run_dir / "state.json"
+        self.state = {"name": "w1", "tree": "wt1"}
+        self.brief = self.maps / "brief.md"
+        self.brief.write_text("Do T-1.\n", encoding="utf-8")
+        self.git("init", "-q", "-b", "master")
+        self.git("config", "user.email", "t@example.com")
+        self.git("config", "user.name", "t")
+        (self.maps / "a.txt").write_text("one\n", encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "base")
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", str(self.maps), *args], check=True, capture_output=True, **gemini_agent.hidden())
+
+    def prep(self, tree_name):
+        a = argparse.Namespace(new_tree=False, tree=tree_name, task=None, name="w1", model="m",
+                               brief=str(self.brief), game=None, timeout=30)
+        return gemini_agent.prepare_run(a, self.maps / ".tw-trees" / tree_name, self.run_dir,
+                                        self.state, self.state_path, lambda _m: None)
+
+    def test_refuses_missing_and_half_made_worktree_and_accepts_finished(self):
+        with self.assertRaisesRegex(RuntimeError, "no tree at"):
+            self.prep("wt1")
+        tree = self.maps / ".tw-trees" / "wt1"
+        self.git("worktree", "add", "-q", "-b", "tw/wt1", str(tree), "master")
+        with self.assertRaisesRegex(RuntimeError, "half-made.*" + gemini_agent.TREE_MARKER):
+            self.prep("wt1")
+        (self.maps / ".git" / "worktrees" / "wt1" / gemini_agent.TREE_MARKER).write_text("{}", encoding="utf-8")
+        brief, _ = self.prep("wt1")
+        self.assertEqual(brief, "Do T-1.\n")
+        self.assertEqual((self.run_dir / "brief.md").read_text(encoding="utf-8"), "Do T-1.\n")
 
 
 class SayAndListTests(unittest.TestCase):

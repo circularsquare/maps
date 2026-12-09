@@ -211,21 +211,27 @@ def _parse_local(s):
         return None
 
 
-def _session_start(run, state, now):
-    """Epoch seconds when the current builder session began: first guard.log line after the last
-    `SubagentHandback allow` (or `now` if that handback is the last line, i.e. first call after resume),
-    else state['started']."""
+def _session_lines(run):
+    """guard.log lines since the last `SubagentHandback allow`, plus whether there was one."""
     try:
         lines = (run / LOG).read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
-        lines = []
+        return [], False
     handback_idx = None
     for i, line in enumerate(lines):
         parts = line.split(None, 4)
         if len(parts) >= 4 and parts[2] == "SubagentHandback" and parts[3] == "allow":
             handback_idx = i
-    if handback_idx is not None:
-        for line in lines[handback_idx + 1:]:
+    return (lines[handback_idx + 1:], True) if handback_idx is not None else (lines, False)
+
+
+def _session_start(run, state, now):
+    """Epoch seconds when the current builder session began: first guard.log line after the last
+    `SubagentHandback allow` (or `now` if that handback is the last line, i.e. first call after resume),
+    else state['started']."""
+    lines, had_handback = _session_lines(run)
+    if had_handback:
+        for line in lines:
             t = _parse_local(line[:19])
             if t is not None:
                 return t
@@ -284,7 +290,14 @@ def judge(data, log):
     if name == "SubagentHandback":
         import gemini_agent
         held = gemini_agent.report_held(tree, lambda m: write_log(run, f"report gate: {m}"))
-        return ("deny", gemini_agent.held_prompt(held), None) if held else ("allow", "", None)
+        if not held:
+            return "allow", "", None
+        prior = sum(1 for ln in _session_lines(run)[0] if " report held: " in ln)
+        write_log(run, f"report held: {held.splitlines()[0]}")
+        if prior + 1 >= gemini_agent.MAX_HOLDS:
+            write_log(run, f"report held {prior + 1} times; allowing handback")
+            return "allow", "", None
+        return "deny", gemini_agent.held_prompt(held), None
     return "deny", f"Refused: {name} is not a builder's tool (builder.py QUIET_TOOLS lists the ones that run nothing).", None
 
 
@@ -348,8 +361,8 @@ def new(a):
     import claude_agent
     import gemini_agent
     tree = trees_dir() / a.tree
-    if not a.new_tree and not (tree / ".git").exists():
-        print(f"no tree at {tree} (make it with agent-tree.mjs new, or pass --new-tree)")
+    if not a.new_tree and (why := gemini_agent.tree_unready(tree)):
+        print(why)
         return 1
     run = runs_dir() / f"{a.name}-{time.strftime('%Y%m%d-%H%M%S')}"
     run.mkdir(parents=True)

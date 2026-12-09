@@ -379,6 +379,26 @@ def close_game(tree, game, say):
         say("vite stop failed: %s" % ex)
 
 
+TREE_MARKER = "tw-copied-game-json.json"   # written last by agent-tree.mjs new (overlap.mjs's setup-complete marker)
+
+
+def tree_unready(tree):
+    """Why a tree cannot run a worker yet, or None if agent-tree.mjs new finished it."""
+    if not (tree / ".git").exists():
+        return "no tree at %s (make it with agent-tree.mjs new, or pass --new-tree)" % tree
+    try:
+        r = subprocess.run(["git", "-C", str(tree), "rev-parse", "--absolute-git-dir"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, **hidden())
+    except (OSError, subprocess.TimeoutExpired):
+        r = None
+    git_dir = r.stdout.strip() if r and r.returncode == 0 else ""
+    if not git_dir or not (Path(git_dir) / TREE_MARKER).is_file():
+        return ("tree at %s is half-made (missing %s from agent-tree.mjs new; "
+                "remove with agent-tree.mjs remove --force %s and remake with agent-tree.mjs new)"
+                % (tree, TREE_MARKER, Path(tree).name))
+    return None
+
+
 def prepare_run(a, tree, run_dir, state, state_path, say):
     """Create/check tree, mark task on the board, copy brief, and open --game if requested."""
     if a.new_tree:
@@ -386,8 +406,9 @@ def prepare_run(a, tree, run_dir, state, state_path, say):
         say("agent-tree new: exit %d\n%s" % (code, out))
         if code != 0:
             raise RuntimeError("agent-tree.mjs new %s failed: %s" % (a.tree, out.strip()[-300:]))
-    if not (tree / ".git").exists():
-        raise RuntimeError("no tree at %s (make it with agent-tree.mjs new, or pass --new-tree)" % tree)
+    why = tree_unready(tree)
+    if why:
+        raise RuntimeError(why)
     if a.task:
         code, out = sh([str(twpaths.maps() / "venv" / "Scripts" / "python.exe"), str(TW / "tools" / "tasks.py"), "start", a.task, "--agent", a.name,
                         "--model", a.model, "--tree", a.tree])
@@ -535,8 +556,15 @@ def stop_reason(until):
     return None
 
 
+MAX_HOLDS = 2
 HELD_PROMPT = """Your report was not taken yet: {why}
 Carry on in this session, then reply with your report again, ending with the line {mark}."""
+
+
+def held_stop_report(report_text, why):
+    head = "Report held %d times (run ended): %s" % (MAX_HOLDS, why)
+    body = (report_text or "").strip()
+    return "%s\n\n%s" % (head, body) if body else head
 
 
 def report_held(tree, say):
@@ -586,13 +614,23 @@ def unread(run_dir, state):
     return messages(run_dir)[state.get("messages_delivered", 0):]
 
 
-def turn_end(reported, run_dir, state, state_path, sess, tree, say):
-    """Deliver waiting orchestrator messages and (at a report) hold for unchecked sim/ changes."""
+def turn_end(reported, run_dir, state, state_path, sess, tree, say, until=None, holds=None):
+    """Deliver waiting orchestrator messages and (at a report) hold for unchecked sim/ changes (capped at MAX_HOLDS)."""
     held = report_held(tree, say) if reported else None
     if held:
         say("report held: %s" % held.splitlines()[0])
+        if holds is not None:
+            holds.append(held)
+            if len(holds) >= MAX_HOLDS:
+                say("report held %d times; ending run" % len(holds))
+                return None
     waiting = unread(run_dir, state)
     if not waiting and not held:
+        return None
+    if until is not None and stop_reason(until):
+        if getattr(sess, "stop_check", None):
+            sess.stop_check()
+        sess.ended = "stopped"
         return None
     parts = []
     if waiting:
@@ -692,13 +730,16 @@ def run(a):
         state["agy_pid"] = sess.start()
         save_json(state_path, state)
         say("agy started, pid %s" % state["agy_pid"])
+        holds = []
         res, nudges = agy_session.work(
             sess, prompt, MARK, deadline,
-            after=lambda reported: turn_end(reported, run_dir, state, state_path, sess, tree, say),
+            after=lambda reported: turn_end(reported, run_dir, state, state_path, sess, tree, say,
+                                            until=until, holds=holds),
         )
         say("work done: nudges %d, ended %s, conversation %s" % (nudges, sess.ended, sess.conversation))
-        if res is not None and MARK in (res.get("response") or ""):
-            text, status = final_reply(run_dir / "agy.log", res, MARK), "done"
+        if len(holds) >= MAX_HOLDS:
+            report = final_reply(run_dir / "agy.log", res, MARK) if res is not None else ""
+            text, status = held_stop_report(report, holds[-1]), "failed"
         elif sess.ended == "stopped" and sess.conversation:
             say("stopping for the write-up: %s" % why[0])
             sess.close()
@@ -717,6 +758,8 @@ def run(a):
             else:
                 text = "Stopped (%s); the write-up gave no report (%s). Its last words: %s" % (
                     why[0], wrap.ended or "no closing line", (wrap.partial or sess.partial).strip()[-1500:])
+        elif res is not None and sess.ended != "stopped" and MARK in (res.get("response") or ""):
+            text, status = final_reply(run_dir / "agy.log", res, MARK), "done"
         elif sess.ended == "timeout":
             text, status = "Timed out after %d min. Its last words: %s" % (a.timeout, sess.partial.strip()[-1500:]), "timeout"
         else:

@@ -240,6 +240,9 @@ class Session:
         """Send one user message; return its result event, or None if agy exited or the deadline passed first."""
         if self.ended:
             return None
+        if self.stop_check and self.stop_check():
+            self.ended = "stopped"
+            return None
         self.note("user message (%d chars)" % len(text))
         self.partial = ""
         try:
