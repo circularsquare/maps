@@ -16,6 +16,7 @@ I've finished reading the code. The plan is below for the orchestrator to save a
 - **The order has to change.** Once the stop data moves to the table, `keep_backs` can no longer run before `migrate_runs`. It would judge an older save's returns with empty runs and empty copies. Today's T-5675 close-check gap is the picks-only version of that problem.
   - So `migrate_runs` goes first.
   - A line the save stored no return for takes the partner return as both its run 1 and its stored return. That is what `keep_backs` used to hand it before `migrate_runs` ran.
+  - `migrate_runs` stores that offer only when it passes `check_route_with`; otherwise run 1 stays empty and no return is stored, as on master (Opus review finding 3, 12-09: `keep_backs`' open-line branch keeps an existing return without checking it, so an unchecked offer would survive where master stored none). The two checks judge different returns: this one a return the load writes, `keep_backs`' one a return the save stored. Moving both into `keep_backs` would drop modern saves' stored returns on broken open lines (worker t5677, 12-09), so the offer is checked where it is made.
   - `keep_backs` then checks every return against the real runs.
 - **Names:** `LoadTable { lines: Vec<SavedStops> }` and `SavedStops { ones, picks, plats }`, on the field `Network::load_table`. Don't add any new name that starts with `old_` or `legacy_` or ends in `_old`/`_new`: `deletes.mjs` (line 16) flags those as rename dodges.
 
