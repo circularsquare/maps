@@ -676,7 +676,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5529 [P2] {L:track-rework} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
-- T-5683 [P1] {L:track-rework} {after:T-5686 and her yes on markers} Stop markers read the stored cycle
+- T-5683 [P1] {L:track-rework} {after:T-5686} Stop markers read the stored cycle
   - Context: Stage 6 of T-5681's design (artifacts/trainworld/review/t5681-design-2026-12-08.md): tiers_in drops best_insert; tier 1 from T-5675's run_nodes; three walks per refresh; stopMarkers.ts' own estimate goes; the best_insert family, hop memos, PathTree and wasm/legs.rs go. Mechanical, about 90 minutes, Neon. Her yes: ask a-2026-12-08-9.
   - Goal: Markers refresh from the stored cycle; reversal and no-route notes on joined stations show on hover only
 - T-5684 [P1] {L:track-rework} {after:T-5875} Whole stop lists by the one router, no load re-sort
