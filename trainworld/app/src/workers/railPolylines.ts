@@ -3,6 +3,7 @@
 // rows the I5 invariant checks.
 import { HALF_GAP_M } from "../map/trackStrokes";
 import { mercK } from "../game/frame";
+import { sameBytes } from "../same";
 
 /** Numbers per rail row, line entry row and stand row, and per point (`TrackApi.polyline_strides`). */
 export const RAIL_STRIDE = 11, LINE_STRIDE = 17, STAND_STRIDE = 16, PT_STRIDE = 3;
@@ -94,6 +95,37 @@ export function lineEntryRows(buf: Float64Array): LineEntryRow[] {
       pts: buf.subarray(p.pt(first), p.pt(first + count)),
     });
   }
+  return out;
+}
+
+/** `line_polylines` split into one packed `[n, rows, points]` buffer per line, each row's `first` rebased to its own points. */
+export function linesById(buf: Float64Array): Map<number, Float64Array> {
+  const out = new Map<number, Float64Array>(), p = packed(buf, LINE_STRIDE);
+  const FIRST = LINE_STRIDE - 2, COUNT = LINE_STRIDE - 1;
+  for (let k0 = 0; k0 < p.n; ) {
+    const line = buf[p.row(k0)];
+    let k1 = k0 + 1;
+    while (k1 < p.n && buf[p.row(k1)] === line) k1++;
+    const n = k1 - k0;
+    const baseFirst = buf[p.row(k0) + FIRST];
+    const endPt = buf[p.row(k1 - 1) + FIRST] + buf[p.row(k1 - 1) + COUNT];
+    const ptCount = endPt - baseFirst;
+    const sub = new Float64Array(1 + n * LINE_STRIDE + ptCount * PT_STRIDE);
+    sub[0] = n;
+    sub.set(buf.subarray(p.row(k0), p.row(k1)), 1);
+    if (baseFirst !== 0) for (let i = 0; i < n; i++) sub[1 + i * LINE_STRIDE + FIRST] -= baseFirst;
+    if (ptCount > 0) sub.set(buf.subarray(p.pt(baseFirst), p.pt(endPt)), 1 + n * LINE_STRIDE);
+    out.set(line, sub);
+    k0 = k1;
+  }
+  return out;
+}
+
+/** Line ids whose packed rows differ between `kept` and `fresh` under `sameBytes` (missing on either side counts as different). */
+export function linesDiffer(kept: ReadonlyMap<number, Float64Array>, fresh: ReadonlyMap<number, Float64Array>): number[] {
+  const out: number[] = [];
+  for (const [id, b] of fresh) if (!sameBytes(kept.get(id), b)) out.push(id);
+  for (const id of kept.keys()) if (!fresh.has(id)) out.push(id);
   return out;
 }
 

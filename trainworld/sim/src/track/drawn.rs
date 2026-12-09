@@ -50,9 +50,10 @@ impl Network {
             return 0.0;
         }
         spreads
-            .pushes
+            .on(e)
             .iter()
-            .filter(|(n, p)| p.piece == e && p.key == key && !exclude.contains(n))
+            .map(|&i| &spreads.pushes[i])
+            .filter(|(n, p)| p.key == key && !exclude.contains(n))
             .map(|(_, p)| push_at(p, sc, len))
             .sum()
     }
@@ -69,9 +70,10 @@ impl Network {
             return None;
         }
         spreads
-            .pushes
+            .on(e)
             .iter()
-            .filter(|(_, p)| p.piece == e && p.key == key && push_at(p, sc, len).abs() > 1e-6)
+            .map(|&i| &spreads.pushes[i])
+            .filter(|(_, p)| p.key == key && push_at(p, sc, len).abs() > 1e-6)
             .map(|(_, p)| if sc <= 0.5 * (p.s[0] + p.s[1]) { p.v[0] } else { p.v[1] })
             .filter(|&v| v > 0.0)
             .reduce(f64::max)

@@ -140,10 +140,19 @@ impl Leg {
 pub struct Spreads {
     pub pushes: Vec<(u32, Push)>,
     pub pieces: std::collections::HashSet<u32>,
+    /// Indices into `pushes` by piece, in push order.
+    pub by_piece: std::collections::HashMap<u32, Vec<usize>>,
     /// T-5170: owners in `pushes` whose live pushes span 2 or more distinct pieces (for O(1) fast path in `stored_spread_group`).
     pub multi_piece_owners: Vec<u32>,
     /// T-4940: per track (piece, key), the stretches of it its S hold trains to: chainage from, to, m/s.
     pub slow: std::collections::HashMap<(u32, u8), Vec<(f64, f64, f64)>>,
+}
+
+impl Spreads {
+    /// Indices into `pushes` for piece `e`, in push order.
+    pub fn on(&self, e: u32) -> &[usize] {
+        self.by_piece.get(&e).map_or(&[], Vec::as_slice)
+    }
 }
 
 /// A face's left and right swapped (the other way along its track), each edge keeping its use (T-3977), its planned
@@ -421,8 +430,9 @@ impl Network {
                 if f == 0 || !spreads.pieces.contains(&pe) {
                     continue;
                 }
-                for &(o, p) in &spreads.pushes {
-                    if o < m && p.piece == pe && p.s[1] > mid - half + 1e-6 && p.s[0] < mid + half - 1e-6 && !cands.contains(&o) {
+                for &i in spreads.on(pe) {
+                    let (o, p) = spreads.pushes[i];
+                    if o < m && p.s[1] > mid - half + 1e-6 && p.s[0] < mid + half - 1e-6 && !cands.contains(&o) {
                         cands.push(o);
                     }
                 }
@@ -1614,6 +1624,7 @@ impl Network {
                         out.slow.entry((p.piece, p.key)).or_default().push((a, b, v));
                     }
                 }
+                out.by_piece.entry(p.piece).or_default().push(out.pushes.len());
                 out.pushes.push((leader, p));
             }
             if multi_piece {

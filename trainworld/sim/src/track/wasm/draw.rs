@@ -699,10 +699,9 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, 
         let eases = if busway { &[][..] } else { net.edge_recs[ei].eases() };
         let mut zones: Vec<f64> = vec![];
         if has_spread {
-            for &(_, p) in &spreads.pushes {
-                if p.piece == e {
-                    zones.extend([p.s[0] - p.l[0], p.s[0], p.s[1], p.s[1] + p.l[1]]);
-                }
+            for &i in spreads.on(e) {
+                let (_, p) = spreads.pushes[i];
+                zones.extend([p.s[0] - p.l[0], p.s[0], p.s[1], p.s[1] + p.l[1]]);
             }
         }
         // each ramp where its record counts (a seam where joined records meet is a point of its own)
@@ -738,10 +737,10 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, 
         let has_ease = !ease_spans.is_empty() || !eases.is_empty();
         let varies = |s: f64| {
             (has_spread
-                && spreads
-                    .pushes
-                    .iter()
-                    .any(|&(_, p)| p.piece == e && ((s > p.s[0] - p.l[0] && s < p.s[0]) || (s > p.s[1] && s < p.s[1] + p.l[1]))))
+                && spreads.on(e).iter().any(|&i| {
+                    let p = &spreads.pushes[i].1;
+                    (s > p.s[0] - p.l[0] && s < p.s[0]) || (s > p.s[1] && s < p.s[1] + p.l[1])
+                }))
                 || ease_spans.iter().any(|&(a, b)| s > a && s < b)
         };
         let zone_in = |s0: f64, s1: f64| zones.iter().any(|&z| z > s0 + 1e-6 && z < s1 - 1e-6);

@@ -4,10 +4,10 @@
 
 import type { InvariantBreak } from "./protocolState";
 import { cs, send } from "./clockState";
-import { game } from "./clockMain";
+import { game, keptLineRails } from "./clockMain";
 import { followUp } from "./clockFollowUp";
 import { isPanic, MODEL_RESTORED, panicState, quiet, recover } from "./clockPanic";
-import { i5Breaks } from "./railPolylines";
+import { i5Breaks, linesById, linesDiffer } from "./railPolylines";
 
 const TICK_MS = 200;
 /** lines a tick: 5 a second idle; the sweep after a game opens goes through them all within a few seconds */
@@ -34,7 +34,14 @@ function post(json: string) {
 
 /** T-5473 I5 (drawn equals routed) over every line's drawn polylines and stand points */
 function checkDrawn(model: NonNullable<typeof cs.api>) {
-  const breaks = i5Breaks(model.line_polylines(), model.stop_stand_points());
+  const fresh = model.line_polylines();
+  const breaks = i5Breaks(fresh, model.stop_stand_points());
+  const kept = keptLineRails(model);
+  if (kept) {
+    for (const line of linesDiffer(kept, linesById(fresh))) {
+      breaks.push({ inv: "I5", line, node: null, detail: "kept drawn rows differ from the sim's" }); // i18n-ignore: dev only
+    }
+  }
   if (breaks.length) send({ kind: "invariants", breaks: breaks.map((b) => ({ ...b, name: model.line_name(b.line) })) });
 }
 

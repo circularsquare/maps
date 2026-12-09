@@ -13,7 +13,7 @@ import { packCross } from "../map/markData";
 import { alignList, StateRows, upgradesOf, type RowEnv } from "./stateRows";
 import { PlatformLines } from "./platformLines";
 import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, EdgeRails } from "./protocol";
-import { railReach, railsByPiece, type PlaneRails } from "./railPolylines";
+import { linesById, railReach, railsByPiece, type PlaneRails } from "./railPolylines";
 import { publishSlots, saves } from "./slots";
 import { META_PER_LINE, profileOf } from "../map/profiles";
 import { buildSnapshot, busRow, complexInputs, complexOfNodes, demandState, forgetKeeps, groundK, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
@@ -87,6 +87,9 @@ const railDrawn = new Map<number, EdgeRails>();
 let railStale: Set<number> | null = null;
 /** the rows the rails were last read beside: a piece whose row changed (its tracks, its stations' spreads) reads again */
 let railRows: readonly ClockEdge[] = [];
+/** T-5853: the sim's drawn rows (`line_polylines`) per rail line, re-read for the lines whose row changed in the reads since. */
+let lineRails = new Map<number, Float64Array>();
+let lineRailsRead = -1;
 /** T-4075: each line's run 0 bends (`bendsOf`), made with its `lineMerc` */
 const lineBends = new Map<number, Float32Array>();
 /** How far (ground m) a train may be drawn off its track between two samples before the interval is cut (T-4075) */
@@ -515,6 +518,26 @@ function railLists(a: TrackApi, edges: readonly ClockEdge[]): (EdgeRails | undef
   });
 }
 
+function lineLists(a: TrackApi) {
+  const since = stateRows.changedSince(lineRailsRead, 2);
+  if (!since) lineRails = linesById(a.line_polylines());
+  else if (since.size) {
+    const got = linesById(a.line_polylines_of(Uint32Array.from(since)));
+    for (const id of since) {
+      const buf = got.get(id);
+      if (buf) lineRails.set(id, buf);
+      else lineRails.delete(id);
+    }
+  }
+  lineRailsRead = stateRows.readNumber;
+}
+
+/** T-5853: the kept drawn rows per rail line, or null while behind the model. */
+export function keptLineRails(a: TrackApi): ReadonlyMap<number, Float64Array> | null {
+  if (stateRows.readNumber !== lineRailsRead || a.peek_changed_lines().length > 0) return null;
+  return lineRails;
+}
+
 /** owned clockMain state: view bounds (T-4113), frame-conversion flag (T-308), and draw-anchor shift state (T-1170) */
 export const mainState = {
   view: undefined as [number, number, number, number] | undefined,
@@ -569,6 +592,10 @@ function buildState(rowsOnly = false): ClockState {
   platformLines.setLines(lines, stateRows.changes(2), (id) => stateRows.lineNow(id));
   if (postCfg.patchMode === "check") { const bad = platformLines.differs(edges, lines); if (bad.length) console.error(`T-4291 check: the platforms' ${bad.join(", ")} from changes differ from whole ones`); }
   const tq3 = performance.now(); cs.timing.sLines = tq3 - tq2;
+  if (!rowsOnly) {
+    lineLists(a);
+    cs.timing.sLineRails = performance.now() - tq3;
+  }
   const w = stateRows.work;
   cs.timing.sFold = w.foldMs;
   cs.timing.nEdges = w.edges; cs.timing.nNodes = w.nodes; cs.timing.nLines = w.lines; cs.timing.nBuses = w.buses; cs.timing.nRegions = w.leaves; cs.timing.nLeft = w.left;

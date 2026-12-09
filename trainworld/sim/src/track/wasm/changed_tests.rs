@@ -301,3 +301,44 @@ fn a_station_on_a_lines_track_moves_its_runs_only_around_it() {
     let spans = a.take_moved_spans();
     assert!(spans.chunks(6).all(|s| moved.contains(&(s[0] as u32))), "{spans:?} of {moved:?}");
 }
+
+/// T-5853: a line whose drawn rows (`line_polylines_of`) move is in `take_changed_lines()`, and a rename that leaves
+/// them equal lists nothing.
+#[test]
+fn drawn_rows_that_move_list_their_line() {
+    let mut s = crate::track::wasm::test_util::scenes::double_line();
+    let line = s.line;
+    s.a.take_changed_lines();
+
+    // shortening East's platform moves the line's terminal rows (charged/final on a built station)
+    let before = s.a.line_polylines_of(&[line]);
+    assert_eq!(s.a.set_station_props(s.east, 100, "East".into()), 0, "{}", s.a.issues());
+    let after = s.a.line_polylines_of(&[line]);
+    assert_ne!(before, after, "shortening East's platform should move drawn rows");
+    let changed = s.a.take_changed_lines();
+    assert!(changed.contains(&line), "expected {line} in {changed:?}");
+
+    // a blueprint station on the line's track spreads it and is undoable
+    let pre_add = after;
+    assert_eq!(s.a.add_station(2, s.main, 900.0, 0.0, 120, "Extra".into()), 0, "{}", s.a.issues());
+    let after = s.a.line_polylines_of(&[line]);
+    assert_ne!(pre_add, after, "adding a station should move drawn rows");
+    let changed = s.a.take_changed_lines();
+    assert!(changed.contains(&line), "expected {line} in {changed:?}");
+
+    // undo restores them and lists the line again
+    assert_eq!(s.a.undo(), 0, "{}", s.a.issues());
+    let after = s.a.line_polylines_of(&[line]);
+    assert_eq!(after, pre_add, "undo should restore drawn rows");
+    let changed = s.a.take_changed_lines();
+    assert!(changed.contains(&line), "expected {line} in {changed:?}");
+
+    // renaming Mid without changing its length leaves drawn rows equal and lists nothing
+    let mid_len = s.a.w.net.platform_len(s.mid);
+    let before = after;
+    assert_eq!(s.a.set_station_props(s.mid, mid_len, "Mid Renamed".into()), 0, "{}", s.a.issues());
+    let after = s.a.line_polylines_of(&[line]);
+    assert_eq!(before, after, "renaming Mid should not move drawn rows");
+    let changed = s.a.take_changed_lines();
+    assert!(changed.is_empty(), "expected no changed lines on rename, got {changed:?}");
+}

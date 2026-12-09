@@ -341,7 +341,7 @@ Web first, so it can be shared as a link.
   last before the alike end, the edges an edit touched counted unlike), only the samples and bends there are taken
   again (`run_polyline_range`, `run_bends_range`) and the rest kept, after the stretch moved along the track by the
   run's length change (a few mm for a station on its track); a run is sampled whole once those changes add up
-  past 5 cm (`DRIFT_MAX_M`), when the count of samples changes, or with no stretch known [T-4281, T-4149]. Each state names what it holds that the last one posted did not (`ClockState.touched`: the rows
+  past 5 cm (`DRIFT_MAX_M`), when the count of samples changes, or with no stretch known [T-4281, T-4149]. Each rail line's drawn rows (`line_polylines`) are kept per line in the worker and read again only for the lines whose row changed in the reads since. That includes every noted line whose rows moved, because a line's stamp hashes them; a line the sim does not note is caught only by the dev sweep's compare. A whole read reads them all, and the dev invariant sweep compares them with a fresh read [T-5853]. Each state names what it holds that the last one posted did not (`ClockState.touched`: the rows
   changed or gone, the lines whose run samples or bends differ from the last network's, compared only for
   the lines sampled again, and those whose phase tables differ from the last posted, T-4280), the one list a
   reader patches by (T-4149). The

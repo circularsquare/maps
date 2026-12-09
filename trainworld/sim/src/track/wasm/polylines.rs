@@ -54,7 +54,7 @@ impl<'a> RailAt<'a> {
     pub(super) fn new(net: &'a Network, spreads: &'a Spreads, t: TrackId) -> Self {
         let tr = net.track(t);
         let (e, own) = (tr.piece, tr.off as f64);
-        let pushes = if spreads.pieces.contains(&e) { (0..spreads.pushes.len()).filter(|&i| spreads.pushes[i].1.piece == e && spreads.pushes[i].1.key == tr.key).collect() } else { vec![] };
+        let pushes = if spreads.pieces.contains(&e) { spreads.on(e).iter().copied().filter(|&i| spreads.pushes[i].1.key == tr.key).collect() } else { vec![] };
         let ends = net.linked_end_offs(e);
         let plain = pushes.is_empty() && !net.edge_recs[e as usize].has_ease(tr.key) && !ends.iter().any(Option::is_some);
         RailAt { net, spreads, e, key: tr.key, own, ends, pushes, plain }
