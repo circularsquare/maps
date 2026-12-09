@@ -1144,7 +1144,9 @@ one, T-3297). `(edge, direction)` is the segment in SPEC 2.1's keyframes; on dou
 direction names the track, and a track section's capacity is keyed by the track. At a node, every
 edge end leaves along the node's heading or its reverse. That heading, the node's **axis**, is the mean line of where
 all its ends leave, pointed east (northward where it runs due north-south, as `one_for_travel`), so which piece is
-numbered first never turns it (T-5600, `derive_node`); the ends leaving along it are its side 1. Everything that goes
+numbered first never turns it (T-5600, `derive_node`); the ends leaving along it are its side 1. A station stored on
+its home piece (`Where::End`) instead points that axis line the way its home piece runs, so no reshape turns it and
+`turned_ops` never touches it (T-5481). Everything that goes
 "by its node's axis" (platforms by slot, counted from the axis's left, and a stop's side at a node) is stored against
 it; a save from before (level 75 or lower) read the lowest-numbered end's way out, and is turned once on load at each
 station where the two point opposite ways (`turn_old_axes`). Each end's tracks lie across the node about
