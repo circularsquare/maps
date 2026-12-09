@@ -1,1 +1,1 @@
-standby: world data A [e09caa] 2026-12-09
+standby: world data A  local_b29e2455-742a-4644-97d4-2873507ea692  2026-12-09

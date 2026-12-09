@@ -58,7 +58,9 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
 - A failure at any point inside the runner reaches whoever started the job at once (her 12-09: "a failure *at any point*
   inside the runner should alert who staretd it. please."): while a queue job or world run is live, keep a background watch
   on the runner's log (`data/work/rebuildq/runner-stdout.log`) that wakes you on its first stop, fault or failure line,
-  and re-arm it after each wake. The timed looks are for progress, not for catching a fault.
+  and re-arm it after each wake. The timed looks are for progress, not for catching a fault. If whoever started a job is
+  gone, its failure is the world-data orchestrator's, else the trainworld orchestrator's (her 12-09: "if unclear, just
+  alert some orchestrator who can figure it out"); a session that finds a failure it didn't start acts on it or passes it on.
 - A live solve still at or over 0.5% (`intercity.SETTLED`) after `SOLVE_STEPS` fails without writing (`--dry` prints
   `WARN`); loosening `SETTLED` or raising `SOLVE_STEPS` waits on her word, and any solve or fit change reports the
   flow shift to her if it is big (her 12-08).

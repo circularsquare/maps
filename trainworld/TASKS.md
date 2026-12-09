@@ -87,7 +87,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
 - T-6000 [P1] {L:world-tooling} A queue job's failure wakes the orchestrator that started it
   - Context: Her 12-09 ask after jp-all faulted unseen for 6 minutes: 'a failure at any point inside the runner should alert who staretd it.' Today each session hand-writes a log watch (docs/orchestrator-world.md Runs). One supported way: rebuildq.py watch, which blocks until the next stop, fault or failure line and prints it.
-  - Goal: Orchestrators run one rebuildq.py watch in the background and are woken by every queue failure; the hand-written watch line in the doc goes.
+  - Goal: Every queue failure reaches someone at once: the session that started the job, else the world-data orchestrator, else the trainworld orchestrator (her 12-09: "if unclear, just alert some orchestrator who can figure it out"); the hand-written watch line goes.
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
