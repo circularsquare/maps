@@ -154,10 +154,11 @@ shares: each takes a factor uniform in 0.5-1.5, seeded from the cell's H3 index,
 the sample's place, and the drawn samples are scaled together so the cell's total is what equal
 shares gave (T-1874). **Each sample is then weighed by its own cells' distance** (T-5953): the zone
 was drawn at its centre's distance, so a sample's share is multiplied by exp(-cell distance/scale)
-over the zone pair's value, and each part (local, central) is scaled back to its own total, so the
-cell sends as many trips as before and they end nearer home. Airports and attractions are not
-weighed: each site keeps its own total. A part with one sample gets no weighing and one with two
-about half of it, so a zone opened coarse keeps its everyday trips a little longer. This is an approximation to
+over the zone pair's value, and divided by that part's (local, central) mean weight over 16 draws
+of its own (T-5984), so the cell sends as many trips as before on average and they end nearer
+home. The mean never comes from the cell's own samples, so a cell's expected trips to each
+destination are the same at any sample count: a zone opened coarse only adds noise. Airports and
+attractions are not weighed: each site keeps its own total exactly. This is an approximation to
 continuous demand, not sampled individual travellers. It is stable across networks and reloads.
 **The draw runs over the home's own pack**; the part of it that would land in a neighbouring pack
 (the same rule over both packs' zones, worked out offline) travels in the regional layer instead,

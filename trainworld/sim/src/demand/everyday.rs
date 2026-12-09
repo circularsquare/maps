@@ -8,7 +8,7 @@ use super::{
     kernel::*,
     lengths::{add_in, len_bin, scale_to, N_LEN},
     network::PERIODS,
-    pack,
+    pack::{self, City},
     trip::ATTRACTION_REACH_M,
 };
 use crate::track::params::PERIOD_HOURS;
@@ -284,9 +284,7 @@ struct Sampler<'a> {
     /// this purpose's `first`, less `base` (where its slice starts in `destinations`)
     first: &'a [u32],
     base: usize,
-    h3: &'a [u64],
-    x: &'a [f32],
-    y: &'a [f32],
+    city: &'a City,
     /// the zones with any attraction, their mass and each one's cells' running mass
     zones: &'a [usize],
     mass: &'a [f64],
@@ -304,16 +302,21 @@ struct Sampler<'a> {
     central: Option<&'a DecayTable>,
 }
 
+/// T-5984: the draws each part's mean weight comes from (`Sampler::sample`), at every level.
+const NORM_DRAWS: usize = 16;
+
 impl Sampler<'_> {
     /// Each cell's stratified destinations for one origin zone `oz`, from that zone's `cdf` over
     /// `zones`, into `out` (this purpose's slice of the destinations), and each kept sample's
-    /// share of its cell's trips into `share` (the same slice of `EverydayApi::share`).
-    /// T-5953: the zone was drawn at its centre's distance, so within each part (local, central) a
-    /// sample is weighed by its own cells' decay over the zone pair's; each part keeps its `spread`
-    /// total, so the cell sends as many trips as before.
+    /// share of its cell's trips into `share` (the same slice of `EverydayApi::share`): its weight
+    /// (`draw`) over its part's (local, central) mean weight. T-5984: that mean is over `NORM_DRAWS`
+    /// draws of its own, never the cell's samples, so a cell's expected trips to each destination
+    /// are the same at any sample count; its total holds on average.
     #[inline(never)]
     fn sample(&self, oz: usize, cells: &[usize], cdf: &[f64], total: f64, out: &mut [u32], share: &mut [f32]) {
-        let nz = self.zones.len();
+        // a cdf with central draws runs over `zones` twice, local then central
+        let mid = if cdf.len() > self.zones.len() { cdf[self.zones.len() - 1] } else { total };
+        let zone_at = |target: f64| cdf.partition_point(|&v| v <= target).min(cdf.len() - 1);
         for &c in cells {
             let row = self.row[c];
             if row == NONE {
@@ -321,53 +324,52 @@ impl Sampler<'_> {
             }
             let at = self.first[row as usize] as usize - self.base;
             let n_k = self.first[row as usize + 1] as usize - self.base - at;
-            let seed = cell_seed(self.h3[c], self.kind, self.salt);
-            let offset = unit(seed);
-            // per part, local then central: the spread sum and the spread x weight sum
-            let mut parts = [(0.0f64, 0.0f64); 2];
-            // the first central sample: targets rise with k, and the cdf runs local then central
-            let mut split = n_k;
+            let seed = cell_seed(self.city.h3[c], self.kind, self.salt);
+            let target = |k: usize| (k as f64 + unit(seed)) / n_k as f64 * total;
+            // per part, local then central: whether it kept a sample
+            let (mut parts, mut kept, mut spread_sum) = ([false; 2], 0, 0.0);
             for k in 0..n_k {
-                let target = (k as f64 + offset) / n_k as f64 * total;
-                // a cdf with central draws runs over `zones` twice, local then central
-                let jz = cdf.partition_point(|&v| v <= target).min(cdf.len() - 1);
-                let central = jz >= nz;
-                if central {
-                    split = split.min(k);
-                }
-                let z = self.zones[jz % nz];
-                let target = unit(seed.wrapping_add((k as u32 + 1).wrapping_mul(0x85ebca6b))) * self.mass[z];
-                let j = self.cell_cdf[z].partition_point(|&v| v <= target).min(self.members[z].len() - 1);
-                let d = self.members[z][j];
-                let distance = ((self.x[c] - self.x[d]).powi(2) + (self.y[c] - self.y[d]).powi(2)).sqrt();
-                let kept = if self.reach.is_empty() { local_share(distance) } else { fade_to(distance, self.reach[z]) };
-                // Excluded trips vanish, including from all-mode denominators. No replacement.
-                if distance >= MIN_DISTANCE_M && kept > 0.0 {
-                    out[at + k] = d as u32;
-                    let w = match if central { self.central } else { self.local } {
-                        Some(t) => ((-distance as f64 / t.decay_m as f64).exp() / t.at(self.z, oz, self.zx, self.zy, jz % nz) as f64) as f32,
-                        None => 1.0,
-                    };
-                    share[at + k] = w;
-                    let s = spread(seed, k) as f64;
-                    let p = &mut parts[central as usize];
-                    p.0 += s;
-                    p.1 += s * w as f64;
+                if let Some((d, w)) = self.draw(oz, c, zone_at(target(k)), seed, k) {
+                    (out[at + k], share[at + k]) = (d as u32, w);
+                    parts[(target(k) >= mid) as usize] = true;
+                    (kept, spread_sum) = (kept + 1, spread_sum + spread(seed, k) as f64);
                 }
             }
-            let spread_sum = parts[0].0 + parts[1].0;
-            if spread_sum <= 0.0 {
-                continue;
-            }
-            let kept = (at..at + n_k).filter(|&i| out[i] != NONE).count();
-            let norm = (kept as f64 / spread_sum) as f32;
+            // over the part's kept draws only, as its samples' trips are; unweighed purposes' is 1
+            let mean = [(0.0, mid, parts[0], 0x2545_f491), (mid, total, parts[1], 0x1b87_3593)].map(|(lo, hi, any, mix)| {
+                let (seed, draws) = (seed ^ mix, if any && self.local.is_some() { NORM_DRAWS } else { 0 });
+                let jz = |m: usize| zone_at(lo + (m as f64 + unit(seed)) / NORM_DRAWS as f64 * (hi - lo));
+                let (sum, n) = (0..draws).filter_map(|m| self.draw(oz, c, jz(m), seed, m)).fold((0.0, 0), |(s, n), (_, w)| (s + w as f64, n + 1));
+                if n == 0 { 1.0 } else { sum / n as f64 }
+            });
+            let norm = (kept as f64 / spread_sum) as f32 / n_k as f32;
             for k in 0..n_k {
                 if out[at + k] != NONE {
-                    let (s, sw) = parts[(k >= split) as usize];
-                    share[at + k] = spread(seed, k) * (share[at + k] as f64 * s / sw) as f32 * norm / n_k as f32;
+                    share[at + k] = spread(seed, k) * (share[at + k] as f64 / mean[(target(k) >= mid) as usize]) as f32 * norm;
                 }
             }
         }
+    }
+
+    /// The cell draw `k` of `seed` picks in zone `jz` of the cdf, and its weight (T-5953: its own
+    /// distance's decay over the zone pair's); None for a trip excluded by distance, which
+    /// vanishes, all-mode denominators included, with no replacement.
+    #[inline]
+    fn draw(&self, oz: usize, c: usize, jz: usize, seed: u32, k: usize) -> Option<(usize, f32)> {
+        let nz = self.zones.len();
+        let z = self.zones[jz % nz];
+        let target = unit(seed.wrapping_add((k as u32 + 1).wrapping_mul(0x85ebca6b))) * self.mass[z];
+        let d = self.members[z][self.cell_cdf[z].partition_point(|&v| v <= target).min(self.members[z].len() - 1)];
+        let distance = ((self.city.x[c] - self.city.x[d]).powi(2) + (self.city.y[c] - self.city.y[d]).powi(2)).sqrt();
+        let kept = if self.reach.is_empty() { local_share(distance) } else { fade_to(distance, self.reach[z]) };
+        if !(distance >= MIN_DISTANCE_M && kept > 0.0) {
+            return None;
+        }
+        let w = match if jz >= nz { self.central } else { self.local } {
+            Some(t) => ((-distance as f64 / t.decay_m as f64).exp() / t.at(self.z, oz, self.zx, self.zy, jz % nz) as f64) as f32,
+            None => 1.0,
+        };
+        Some((d, w))
     }
 }
 
@@ -1026,7 +1028,7 @@ pub struct EverydayApi {
     /// (`Sampling::count` of them, T-397).
     first: Vec<Vec<u32>>,
     /// Per destination sample, its share of its fixed cell's trips (`Sampler::sample`): a cell's
-    /// samples keep the total equal shares gave them (T-1874).
+    /// samples keep the total equal shares gave them on average (exactly where not weighed).
     share: Vec<f32>,
     /// The last `owner` answer: the sample loops go in order, so the next is that one or close.
     at: std::cell::Cell<(usize, usize)>,
@@ -1995,9 +1997,7 @@ impl EverydayApi {
                 row: &row,
                 first: &first[kind],
                 base: start[kind],
-                h3: &engine.city.h3,
-                x: &engine.city.x,
-                y: &engine.city.y,
+                city: &engine.city,
                 zones: &zones,
                 mass: &mass,
                 cell_cdf: &cell_cdf,

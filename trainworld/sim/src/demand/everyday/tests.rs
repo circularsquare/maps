@@ -1,5 +1,5 @@
 use super::*;
-use crate::demand::lod::Sampling;
+use crate::demand::lod::{self, Lod, Sampling};
 use crate::demand::network::{route_nodes, RealNet};
 fn fixture(distance: f32) -> (String, Vec<u8>) {
     fixture_of(distance, 100.0)
@@ -946,8 +946,9 @@ fn central_destinations_reach_a_dense_centre() {
     let (h, b) = pack::write(&city);
     let (h, b) = with_array(&h, b, "errand_jobs", &errands);
     let (h, b) = with_array(&h, b, "leisure_jobs", &errands);
-    let open = |share: f32| {
+    let open = |share: f32, salt: u32| {
         let mut api = DemandApi::new(&h, &b).unwrap();
+        api.lod.sampling.salt = salt;
         api.params_mut().set_extra("central_share", share).unwrap();
         EverydayApi::beside(&api, &h, &b).unwrap()
     };
@@ -961,22 +962,22 @@ fn central_destinations_reach_a_dense_centre() {
         }
         (all, far / all)
     };
-    let (off, on) = (open(0.0), open(CENTRAL_SHARE));
-    let ((t0, f0), (t1, f1)) = (far(&off, 0), far(&on, 0));
-    assert!((t0 - t1).abs() < 1e-3 * t0, "the outings are conserved: {t0} {t1}");
+    // the outings are conserved on average over draws (`Sampler::sample`: a cell's own total is noisy)
+    let outings = |share: f32| (0..64).map(|salt| far(&open(share, salt), 0).0).sum::<f64>();
+    let (t0, t1) = (outings(0.0), outings(CENTRAL_SHARE));
+    assert!((t0 - t1).abs() < 0.03 * t0, "the outings are conserved: {t0} {t1}");
+    let (off, on) = (open(0.0, 0), open(CENTRAL_SHARE, 0));
+    let ((_, f0), (_, f1)) = (far(&off, 0), far(&on, 0));
     assert!(f0 < 0.01 && f1 > 0.08 && f1 < 0.2, "errands to the centre: {f0} without, {f1} with");
     // social: half its attraction is residents, all at home (under 150 m, dropped), so
     // its centre shows with the central draw alone
-    let ((_, f0), (_, f1)) = (far(&off, 1), far(&open(1.0), 1));
+    let ((_, f0), (_, f1)) = (far(&off, 1), far(&open(1.0, 0), 1));
     assert!(f0 < 0.01 && f1 > 0.3, "social to the centre: {f0} without, {f1} all central");
 }
 
-/// T-5953: within each part (local, central) a sample's share over its spread follows its own
-/// cells' decay, every cell keeps its trips, and airports and attractions are not weighed.
-#[test]
-fn outings_weigh_samples_by_their_cells_distance() {
-    // a home at x = 0 and two equal errand cells in the next 2 km square, 2.1 and 3.9 km out,
-    // each also a terminal and an attraction
+/// A home of `pop` at x = 0 and two equal errand cells in the next 2 km square, 2.1 and 3.9 km
+/// out, each also a terminal and an attraction; opened at `lod` with central share `share`.
+fn two_cells(pop: f32) -> impl Fn(f32, Lod) -> EverydayApi {
     let x = vec![0.0f32, 2100.0, 3900.0];
     let errands = vec![0.0f32, 10.0, 10.0];
     let n = x.len();
@@ -985,7 +986,7 @@ fn outings_weigh_samples_by_their_cells_distance() {
         h3: (1..=n as u64).collect(),
         x: x.clone(),
         y: vec![100.0; n],
-        pop: vec![1000.0, 0.0, 0.0],
+        pop: vec![pop, 0.0, 0.0],
         jobs: errands.clone(),
         region: vec![],
         gravity: None,
@@ -995,11 +996,20 @@ fn outings_weigh_samples_by_their_cells_distance() {
     let (h, b) = with_array(&h, b, "leisure_jobs", &errands);
     let (h, b) = with_array(&h, b, "airport_trips", &[0.0, 50.0, 50.0]);
     let year = 3_650_000.0;
-    let open = |share: f32| {
+    move |share: f32, lod: Lod| {
         let mut api = DemandApi::new(&h, &b).unwrap();
+        api.lod = lod;
         api.params_mut().set_extra("central_share", share).unwrap();
         EverydayApi::beside_with(&api, &h, &b, &[2100.0, 100.0, year, 3900.0, 100.0, year]).unwrap()
-    };
+    }
+}
+
+/// T-5953: within each part (local, central) a sample's share over its spread follows its own
+/// cells' decay, and airports and attractions are not weighed: their cells keep their trips.
+#[test]
+fn outings_weigh_samples_by_their_cells_distance() {
+    let two = two_cells(1000.0);
+    let open = |share: f32| two(share, Lod::of(lod::FINE).unwrap());
     // per kept sample of `kind`: its cell's index in `live`, its destination, its share and its
     // share over its spread
     let samples = |a: &EverydayApi, kind: usize| -> Vec<(usize, usize, f64, f64)> {
@@ -1019,15 +1029,12 @@ fn outings_weigh_samples_by_their_cells_distance() {
     for kind in [0, 1, AIRPORT, ATTRACTION] {
         let s = samples(&a, kind);
         assert!(!s.is_empty(), "purpose {kind} has samples");
-        for i in 0..a.live[kind].len() {
+        for i in (0..a.live[kind].len()).filter(|_| kind == AIRPORT || kind == ATTRACTION) {
             let count = (a.first[kind][i + 1] - a.first[kind][i]) as f64;
             let mine: Vec<_> = s.iter().filter(|t| t.0 == i).collect();
             let sum: f64 = mine.iter().map(|t| t.2).sum();
             assert!((sum - mine.len() as f64 / count).abs() < 1e-6, "purpose {kind} cell {i}: {sum} of {} / {count}", mine.len());
-            // airports and attractions: one weight for all of a cell's samples, as before
-            if kind == AIRPORT || kind == ATTRACTION {
-                assert!(mine.iter().all(|t| (t.3 / mine[0].3 - 1.0).abs() < 1e-6), "purpose {kind}: {mine:?}");
-            }
+            assert!(mine.iter().all(|t| (t.3 / mine[0].3 - 1.0).abs() < 1e-6), "purpose {kind}: {mine:?}");
         }
     }
     // one part at a time: the near cell's samples weigh e^(1.8 km / L) the far one's
@@ -1041,6 +1048,34 @@ fn outings_weigh_samples_by_their_cells_distance() {
         };
         let ratio = at(1) / at(2);
         assert!((ratio / (1800.0 / decay).exp() - 1.0).abs() < 1e-4, "central share {share}: {ratio}");
+    }
+}
+
+/// T-5984: a cell's expected errand and social trips to each destination are the same at any
+/// sample count: coarse's one sample a purpose against fine's three or four, over draws.
+#[test]
+fn trips_per_destination_hold_at_any_sample_count() {
+    let two = two_cells(100.0);
+    let draws = 1000;
+    // per purpose, each cell's share of the home's trips, averaged over draws
+    let mean = |level: u32, samples: std::ops::RangeInclusive<usize>| {
+        let mut out = [[0.0f64; 3]; 2];
+        for salt in 0..draws {
+            let a = two(CENTRAL_SHARE, Lod { sampling: Sampling { salt, ..Lod::of(level).unwrap().sampling }, ..Lod::of(level).unwrap() });
+            for kind in 0..2 {
+                assert!(samples.contains(&(a.start[kind + 1] - a.start[kind])), "level {level} purpose {kind}");
+                for k in (a.start[kind]..a.start[kind + 1]).filter(|&k| a.destinations[k] != NONE) {
+                    out[kind][a.destinations[k] as usize] += a.share[k] as f64 / draws as f64;
+                }
+            }
+        }
+        out
+    };
+    let (fine, coarse) = (mean(lod::FINE, 3..=4), mean(lod::COARSE, 1..=1));
+    for kind in 0..2 {
+        for d in 1..3 {
+            assert!((coarse[kind][d] / fine[kind][d] - 1.0).abs() < 0.1, "purpose {kind} cell {d}: coarse {:.4}, fine {:.4}", coarse[kind][d], fine[kind][d]);
+        }
     }
 }
 
