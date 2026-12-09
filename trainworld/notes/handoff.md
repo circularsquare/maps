@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session c773b8c9-c961-44b6-9a82-c309be29fcb9, name maps-e4, account 2 (claude2), since 2026-12-08 20:06
-Updated: 2026-12-08 21:53
+Updated: 2026-12-08 22:05
 
 ## Next (maps-e4, 12-08 20:56)
 Rules: docs/orchestrator.md "Choosing what to start" and Current settings (Neon builds track rework and tooling; Opus plans, designs, reviews; name the model at every start). Plan check by the other model before launch. A worker that stops on a gap its plan didn't cover gets a design round. Background chains in the REPL: await every step inside one script (a .then after the script returns can't make calls), and give long $ calls a .timeout().
@@ -13,7 +13,7 @@ Rules: docs/orchestrator.md "Choosing what to start" and Current settings (Neon 
 3. t5837 (T-5837 landing a): code done and rebased; edit_bench on the tree (r-7f45cf3c): mostly faster or flat vs the 12-06 baseline; slower: group look rows 49->287 ms, merge rows 55->106, delete line gone 229->343 (old baseline, one sample, other landings mixed in). Fair perf_bench compare still owed: build master's dist (perf_bench.mjs build <master> --label t5837-master; workers can't build a commit), then a Sonnet worker runs compare against perfbench/dist/t5837. Then land T-5837 (its Fate: left was only my typecheck, done). Discard edit-ledger run d66624a4+changes@20261209022210-19184.
 4. t5675 (Neon): HER YES IS IN (~21:50, ask -11 answered). Landing refused by the close check (artifacts/trainworld/review/close-check-T-5675-2026-12-08.md: dead stops_at/StopsAt/moved_at not deleted; fwd_stops_of readers in paths.rs, vias.rs, platgoal.rs). Resumed 21:52 to finish the plan's Deletes or record the kept readers; land from its next report (finish with the awk-deduped PATH from an old shell). At landing: NYC figure diff by a Sonnet board worker beside it; then T-5866 (her yes ~21:30) and T-5676 go to Up next and launch (Neon), plus T-5813 and T-5348 (no longer overlap).
 5. Plans passed checks: T-5866 (after T-5675; visible items to her), T-5676 (after T-5675), T-5852 (Up next; overlaps t5675 polylines.rs and t5837 railPolylines.ts). T-5878 filed (L1b-2, after T-5852); T-5853 now after T-5878.
-6. Up next: T-5852, T-5813, T-5348 (all overlap t5675). Running: t5835 (Neon, T-5835 flyovers): stopped on the plan's stop rule (crossing check depends on leg shape), Opus design round revised the plan 21:33 (check: two gaps for the builder), resumed 21:33 with her 4-degree diagnostics case for a before/after; stops at Code written for an Opus review. t5882 (Opus, T-5882 red box glides, started 21:15). t5837b (Sonnet bench).
+6. Up next: T-5852, T-5813, T-5348 (all overlap t5675). Running: t5835 (Neon, T-5835 flyovers): Code written 21:57 (r-d255fdca); Opus review -> artifacts/trainworld/claude-reviews/t5835-review-2026-12-08.md; then gemini_agent.py resume t5835 with the review path, full tests, and ask for the NYC edit_bench (a Sonnet board worker; rebase the tree first).
 7. T-5681 closed; stages filed (T-5685, T-5875, T-5684, T-5876, T-5686, T-5683, T-5687, follow-up T-5877). The design (its PASS line is the designer's; Fable's file is FAIL on the first version) goes to her as a whole before T-5685 builds.
 8. 8800 still 909d07446: rebuild when maps-92 names a freeze (Russia run ends ~22:00-23:00). Then tell her what to try: T-5674, T-5127, T-5827, her T-5828 retest.
 9. Background: board watch Monitor b0p40venl (re-arm at expiry); reserve_cores.ps1 task ben99b3a6. Questions tab maps-4f. World orchestrator maps-92 (account 1).
