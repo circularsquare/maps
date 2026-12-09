@@ -112,7 +112,13 @@ networks"). The rail lines alone make the graph, so a network's rail layout is t
 - **Thin, after the layout.** Once a region is laid out, the page sends the layout worker the bus and ferry lines of that
   region (a line goes with the region holding most of the stations it stops at, else most of its stops within 0.05
   degrees of the region's stations' box; `thinInputs` in view.ts), in its graph's metres. Each route is carried through
-  the map the carry made (`carryMap`; past the lattice as The rubber sheet's Past the lattice says), moved so it meets the pill of every station it stops at (a ferry port within 400 m
+  the map the carry made (`carryMap`; past the lattice as The rubber sheet's Past the lattice says), moved to agree
+  with the rail drawing (`railMap`, T-5647: the carry meets each station only roughly, so a bus ran a pitch or more off
+  the rail it follows or crosses). The drawing's difference from the carry is sampled at each station and along each
+  hop's ground track (every 100 m, at most 64 times a hop) and taken as straight between samples; a place takes each
+  such piece within 1.5 km at its nearest point, weighted 1/(d²+1) − 1/(1.5 km)², so a place on a hop's track goes to the
+  hop as drawn and a place over 1.5 km from all rail keeps the carry. Two hops on one ground track drawn apart (an
+  express over a local) share it, so a bus there goes between them. Built once per layout. The route is then moved so it meets the pill of every station it stops at (a ferry port within 400 m
   of a station drawn there counts as that station) and every other stop's own carried place (a ferry's route ends at its
   berth, its port is on land), the moves between two stops blended along the way; fitted with runs at 0, 45 and 90
   degrees between the stations (within 2 pitches, a ferry 4, corners rounded at 2 pitches), and posted back. Nothing is

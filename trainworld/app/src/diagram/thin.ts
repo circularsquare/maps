@@ -1,12 +1,14 @@
 // T-3360: bus and ferry lines on the network diagram, drawn last as thin lines fitted into the layout the rail lines
 // set (docs/ui-diagram.md "Buses and ferries"). They pull on nothing: each route is carried through the map the sheet
-// carried with the stations (sheetLines.ts `carryMap`), moved so it meets the drawn pill of each station it stops at,
-// and fitted with runs at 0, 45 and 90 degrees between those stations. Runs in the layout worker. Pure: no DOM.
+// carried with the stations (sheetLines.ts `carryMap`) as moved onto the rail drawing (`railMap`), moved so it meets
+// the drawn pill of each station it stops at, and fitted with runs at 0, 45 and 90 degrees between those stations. Runs
+// in the layout worker. Pure: no DOM.
 
 import { fitOcti, rounded } from "./borders";
-import { simplifyLine } from "./graph";
+import { simplifyLine, type DiagramGraph } from "./graph";
 import type { CarryMap } from "./sheetThin";
 import type { DiagramLayout } from "./layout";
+import { carryMap, hopPts, type Carry, type SheetLines } from "./sheetLines";
 import { STUB, stubEnd, type Drawing, type V } from "./draw";
 import type { DiagramWater } from "./water";
 import { toCoast, waterGrid, waterPath, wetAt } from "./ferryWater";
@@ -126,6 +128,103 @@ function nearestOn(p: ArrayLike<number>, x: number, y: number, from: number): [n
   }
   return [bi, bt, best];
 }
+
+/** the rail drawing moves the carried map within this of its stations and hop tracks, metres */
+const RAIL_FIX_M = 1500;
+/** a hop's track sampled every this many metres, at most RAIL_SAMPLES times */
+const RAIL_STEP_M = 100, RAIL_SAMPLES = 64;
+
+/** each hop as drawn, x, y pairs in pitches (`k` layout units a pitch) from its lower node, and its strokes; keyed
+ * lower node * n + higher (n the graph's nodes) */
+export function drawnHops(layout: DiagramLayout, n: number, k: number): Map<number, { pts: number[]; k: number }> {
+  const out = new Map<number, { pts: number[]; k: number }>();
+  for (const pc of layout.pieces) for (let q = 0; q + 1 < pc.nodes.length; q++) {
+    const a = pc.nodes[q], b = pc.nodes[q + 1], pts: number[] = [];
+    for (let v = pc.at[q]; v <= pc.at[q + 1]; v++) pts.push(pc.verts[v * 2] / k, pc.verts[v * 2 + 1] / k);
+    if (a > b) { const r: number[] = []; for (let i = pts.length - 2; i >= 0; i -= 2) r.push(pts[i], pts[i + 1]); out.set(b * n + a, { pts: r, k: pc.strokes.length }); }
+    else out.set(a * n + b, { pts, k: pc.strokes.length });
+  }
+  return out;
+}
+
+const cumOf = (p: ArrayLike<number>) => { const c = [0]; for (let q = 2; q < p.length; q += 2) c.push(c[c.length - 1] + Math.hypot(p[q] - p[q - 2], p[q + 1] - p[q - 1])); return c; };
+const alongAt = (p: ArrayLike<number>, cum: number[], s: number): [number, number] => {
+  let lo = 0, hi = cum.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (cum[mid] < s) lo = mid; else hi = mid; }
+  const f = (s - cum[lo]) / (cum[hi] - cum[lo] || 1);
+  return [p[2 * lo] + f * (p[2 * hi] - p[2 * lo]), p[2 * lo + 1] + f * (p[2 * hi + 1] - p[2 * lo + 1])];
+};
+
+/** T-5647: the carried map moved to agree with the rail drawing, which the carry meets only roughly (a station weighs
+ * little against the land in it). The drawing's difference from the carry is measured at each station and along each
+ * hop's track, and taken as straight between samples; a place takes each such piece within RAIL_FIX_M at its nearest
+ * point, weighted 1/(d²+1) − 1/RAIL_FIX_M², as riverRoute.ts moves a river onto the hops it crosses. Pieces, not points:
+ * between two samples of its own hop a place is nearer them than another hop's samples. `real` the graph with ground
+ * places; pitches per graph metre place. */
+export function railMap(lines: SheetLines, real: DiagramGraph): CarryMap {
+  const had = railMaps.get(lines.carry);
+  if (had) return had;
+  const base = carryMap(lines.carry), { layout, k } = lines, n = real.key.length, R = RAIL_FIX_M, hops = drawnHops(layout, n, k);
+  /** per sample: ground place, difference */
+  const sample = (x: number, y: number, tx: number, ty: number) => { const [px, py] = base.at(x, y); return [x, y, tx - px, ty - py]; };
+  const cells = new Map<number, number[]>(), key = (i: number, j: number) => i * 1048576 + j, pcs: number[] = [];
+  /** a piece from sample p to q, listed in every cell its box covers: a point of it within R of a place is in one of
+   * the 3×3 cells round that place's, however long the piece (a country's hop of over 64 × R) */
+  const add = (p: number[], q: number[]) => {
+    const id = pcs.length / 8;
+    pcs.push(...p, ...q);
+    for (let i = Math.floor(Math.min(p[0], q[0]) / R); i <= Math.floor(Math.max(p[0], q[0]) / R); i++) for (let j = Math.floor(Math.min(p[1], q[1]) / R); j <= Math.floor(Math.max(p[1], q[1]) / R); j++) {
+      const c = key(i, j);
+      let v = cells.get(c);
+      if (!v) cells.set(c, (v = []));
+      v.push(id);
+    }
+  };
+  const st = Array.from({ length: n }, (_, i) => sample(real.x[i], real.y[i], layout.x[i] / k, layout.y[i] / k));
+  for (const s of st) add(s, s);
+  for (let e = 0; e < real.ea.length; e++) {
+    const a = real.ea[e], b = real.eb[e], hp = hops.get(Math.min(a, b) * n + Math.max(a, b));
+    if (!hp) continue;
+    const g = hopPts(real, e), gc = cumOf(g), gl = gc[gc.length - 1], dc = cumOf(hp.pts), dl = dc[dc.length - 1];
+    const m = Math.min(RAIL_SAMPLES, Math.max(1, Math.ceil(gl / RAIL_STEP_M)));
+    let last = st[a];
+    for (let j = 1; j <= m; j++) {
+      const [x, y] = alongAt(g, gc, (gl * j) / m), [tx, ty] = alongAt(hp.pts, dc, (a < b ? j / m : 1 - j / m) * dl);
+      const s = j === m ? st[b] : sample(x, y, tx, ty);
+      add(last, s), (last = s);
+    }
+  }
+  const grid = new Map<number, Int32Array>(), v = Float64Array.from(pcs);
+  for (const [c, ids] of cells) grid.set(c, Int32Array.from(ids));
+  /** per piece, the last query that read it (a piece in two of the 3×3 cells counts once) */
+  const seen = new Uint32Array(pcs.length / 8);
+  let query = 0;
+  const map: CarryMap = {
+    at(x, y) {
+      const [px, py] = base.at(x, y), ci = Math.floor(x / R), cj = Math.floor(y / R);
+      let sx = 0, sy = 0, sw = 1 / (R * R);
+      query++;
+      for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
+        const ids = grid.get(key(i, j));
+        if (ids) for (const id of ids) {
+          if (seen[id] === query) continue;
+          seen[id] = query;
+          const q = id * 8, ax = v[q], ay = v[q + 1], dx = v[q + 4] - ax, dy = v[q + 5] - ay, l2 = dx * dx + dy * dy;
+          const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
+          const d2 = (ax + dx * t - x) ** 2 + (ay + dy * t - y) ** 2;
+          if (d2 >= R * R) continue;
+          const w = 1 / (d2 + 1) - 1 / (R * R);
+          (sx += w * (v[q + 2] + (v[q + 6] - v[q + 2]) * t)), (sy += w * (v[q + 3] + (v[q + 7] - v[q + 3]) * t)), (sw += w);
+        }
+      }
+      return [px + sx / sw, py + sy / sw];
+    },
+  };
+  railMaps.set(lines.carry, map);
+  return map;
+}
+/** each carry's rail map, made with its first thin lines (a new layout is a new carry) */
+const railMaps = new WeakMap<Carry, CarryMap>();
 
 /** The lines `ins` drawn on a layout: `map` the carried map (pitches per graph metre place), `K` layout units a pitch. */
 export function thinLines(ins: readonly ThinIn[], map: CarryMap, K: number, layout: DiagramLayout, d: Drawing): ThinDrawn[] {

@@ -20,10 +20,10 @@ import { placeCityNames, type CityNames, type ZoneLabel } from "../diagram/cityN
 import { groundSea, realWater, setChamferSolver, type ChamferSolver, type GroundSea, type RealWater, type WaterMask } from "../diagram/waterReal";
 import type { DiagramWater } from "../diagram/water";
 import { rubberSheet, setSheetWasm, sheetWarp, type Sheet, type SheetWasm } from "../diagram/sheet";
-import { carryMap, riverCellM, setCarrySolver, setGridWasm, SHEET_LINES, sheetLayout, sheetLines, sheetMap, type CarrySolverMaker, type GridWasm, type SheetLines } from "../diagram/sheetLines";
+import { riverCellM, setCarrySolver, setGridWasm, SHEET_LINES, sheetLayout, sheetLines, sheetMap, type CarrySolverMaker, type GridWasm, type SheetLines } from "../diagram/sheetLines";
 import { setThinWasm, type ThinWasm } from "../diagram/sheetThin";
 import { wasmCarrySolver, wasmChamferSolver, wasmGridWasm, wasmLsqrSolver, wasmSepSolver, wasmSheetWasm, wasmThinWasm } from "../diagram/carryWasm";
-import { thinLines, type ThinDrawn, type ThinIn } from "../diagram/thin";
+import { railMap, thinLines, type ThinDrawn, type ThinIn } from "../diagram/thin";
 import { fetchRange, packHeader } from "./rangeFetch";
 
 /** per graph node: its name, and its width in CSS px on one line and on two (0 where not split) */
@@ -114,10 +114,11 @@ const keep = (zones: ZoneOutlines) => {
 self.onmessage = async (e: MessageEvent<ToDiagram>) => {
   const m = e.data;
   if (m.kind === "thin") {
-    // fitted into the layout as drawn, from the map carried with its stations; nothing is laid out again
+    // fitted into the layout as drawn, from the map carried with its stations moved onto the rail drawing; nothing is
+    // laid out again
     const s = shown.get(m.seq);
     if (!s) return;
-    const t0 = performance.now(), thin = thinLines(m.lines, carryMap(s.sheet.lines.carry), s.sheet.lines.k, s.layout, s.d);
+    const t0 = performance.now(), thin = thinLines(m.lines, railMap(s.sheet.lines, s.sheet.real), s.sheet.lines.k, s.layout, s.d);
     (self as unknown as Worker).postMessage({ kind: "thin", seq: m.seq, thin, ask: m.ask, ms: performance.now() - t0 } satisfies FromDiagram);
     return;
   }

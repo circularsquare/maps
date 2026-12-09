@@ -85,7 +85,7 @@ export const riverCellM = (g: DiagramGraph) => (cityMap(g) ? 25 : 0);
 
 /** a map under 600 km across (its stations' box), as sheet.ts tells a city map from a country's */
 /** hop e's track on the ground, x, y pairs (its two stations where it has none) */
-const hopPts = (g: DiagramGraph, e: number): ArrayLike<number> =>
+export const hopPts = (g: DiagramGraph, e: number): ArrayLike<number> =>
   g.hop && g.hopAt && g.hopAt[e + 1] - g.hopAt[e] >= 2 ? g.hop.subarray(g.hopAt[e] * 2, g.hopAt[e + 1] * 2) : [g.x[g.ea[e]], g.y[g.ea[e]], g.x[g.eb[e]], g.y[g.eb[e]]];
 
 function cityMap(g: DiagramGraph): boolean {
