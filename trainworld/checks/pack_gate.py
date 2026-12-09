@@ -1608,8 +1608,10 @@ def main(argv):
             vs = f"{v:.4g}" if isinstance(v, (int, float)) else ""
             print(f"  {c['status']:4} {c['name']} {vs} {c.get('detail') or ''}".rstrip(), flush=True)
         r["seconds"] = {k: round(v, 2) for k, v in SECONDS.get(city, {}).items()}
-        with open(os.path.join(out, f"{city}.json"), "w", encoding="utf-8") as f:
+        dst = os.path.join(out, f"{city}.json")
+        with open(dst + ".part", "w", encoding="utf-8") as f:
             json.dump(r, f, indent=1, default=clean, ensure_ascii=False)
+        os.replace(dst + ".part", dst)
         lines.append(summary(r))
         print(lines[-1], flush=True)
     if len(lines) > 1:

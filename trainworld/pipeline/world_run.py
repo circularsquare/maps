@@ -130,10 +130,10 @@ STEP_LIMIT_S = {"build_city": 5400, "routes": 3600, "pack_gate": 5400, "intercit
 MARKET_BASE_S, MARKET_S_PER_ZONE = 1800, 2  # the join's market step: 1800 s plus 2 s per registered zone (T-2627)
 DRIVES_S = 3600  # the join's routed drives (T-2054): minutes for a country; routing every place, after a recipe change, is longer
 BIG_PEOPLE = 15e6
-# T-1978: while a region builds, its built rows are gated in chunks of at least this many (each
-# chunk pays a snapshot, a register and a Vite start, about 2 minutes); the rest once its builds
-# end. 0: one gate after the builds. A chunk takes GATE_SLOTS of the run's build slots.
-GATE_CHUNK = int(os.environ.get("TW_GATE_CHUNK", 10))
+# T-1978, T-5932: a region's built rows are gated in chunks of at most this many (while building once
+# GATE_CHUNK wait, and in chunks of GATE_CHUNK after builds end so a fault costs one small chunk;
+# at least 1). A chunk takes GATE_SLOTS of the run's build slots.
+GATE_CHUNK = max(1, int(os.environ.get("TW_GATE_CHUNK", 10)))
 GATE_SLOTS = 2
 
 
@@ -1184,9 +1184,8 @@ class Run(Rebuild):
         return shipped
 
     def gate_chunks(self, k, ids, built, done, kick, rr):
-        """T-1978: the region's built rows gated in chunks (plan order within each) while its later
-        rows build: a chunk once GATE_CHUNK rows wait, the rest when the builds are done (`kick` is
-        set at each build's end). Returns the rows that ship."""
+        """T-1978, T-5932: gate the region's built rows in chunks of at most GATE_CHUNK (plan order),
+        both while later rows build and after builds end. Returns the rows that ship."""
         try:
             return self._gate_chunks(k, ids, built, done, kick, rr)
         except BaseException:
@@ -1202,14 +1201,15 @@ class Run(Rebuild):
                 ready = [i for i in ids if i in built and i not in gated]
             if self.stop_asked() or (finished and not ready):
                 return shipped
-            if ready and (finished or (GATE_CHUNK and len(ready) >= GATE_CHUNK)):
+            if ready and (finished or len(ready) >= GATE_CHUNK):
+                chunk = ready[:GATE_CHUNK]
                 n += 1
                 L = self.logs / (f"region{k}" if n == 1 else f"region{k}.{n}")
                 t = time.time()
                 with self.gate_turn, self.slots_held(GATE_SLOTS, first=True):
-                    print(f"  region {k} gate{'' if n == 1 else ' ' + str(n)}: {len(ready)} rows{'' if finished else ' (builds go on)'}", flush=True)
-                    shipped += self.gate(ready, L)
-                gated |= set(ready)
+                    print(f"  region {k} gate{'' if n == 1 else ' ' + str(n)}: {len(chunk)} rows{'' if finished else ' (builds go on)'}", flush=True)
+                    shipped += self.gate(chunk, L)
+                gated |= set(chunk)
                 rr["seconds"]["gate"] += round(time.time() - t)
                 rr["gate_chunks"] = n
                 continue
@@ -1458,34 +1458,30 @@ class Run(Rebuild):
                 log = self.logs.parent / made / f"{i}.build.log"
             args += ["--log", f"{i}={log}"]
             (gd / f"{i}.json").unlink(missing_ok=True)
-        try:  # a Vite that fails to start, or anything after it, is stopped here
-            env.update({"BASE": self.start_vite(L), "WORKERS": "1"} if self.browser else {})
-            ok, _, tail = self.step("pack_gate", args, f"{L}.gate.log", env=env, abort=self.vite_error if self.browser else None)
-            broken = self.vite_error() if self.browser else None
-        finally:
-            self.stop_vite()
-        try:
+        try:  # any fault before verdicts unregisters the whole chunk and stops Vite
+            try:
+                env.update({"BASE": self.start_vite(L), "WORKERS": "1"} if self.browser else {})
+                ok, _, tail = self.step("pack_gate", args, f"{L}.gate.log", env=env, abort=self.vite_error if self.browser else None)
+                broken = self.vite_error() if self.browser else None
+            finally:
+                self.stop_vite()
             self.check_sim()  # the junctions went during the gate (T-613): its rates test read nothing
             if broken:
                 raise RunFault(f"the gate's Vite: {broken}; the rows stay built for the next run (see {L}.vite.log)")
+            results = {}
+            for i in ids:
+                with contextlib.suppress(OSError, ValueError):
+                    res = json.loads((gd / f"{i}.json").read_text(encoding="utf-8"))
+                    if isinstance(res, dict) and "verdict" in res and "checks" in res:
+                        results[i] = res
+            # T-2399: a browser check failing the same way on every row (3 or more) is the check or the app, not the rows
+            if self.browser and (fault := browser_fault(results)):
+                raise RunFault(f"{fault}; the rows stay built for the next run (see {L}.gate.log, and run checks/smoke.mjs)")
         except RunFault:
             self.unregister(ids)
             raise
-        # a pack's own error is a FAIL in its result: no result means the gate itself died (T-773)
-        none = [i for i in ids if not (gd / f"{i}.json").exists()]
-        if none:
-            self.unregister(ids)
-            raise RunFault(f"the gate {'crashed' if not ok else 'ended'} with no result for {' '.join(none)} "
-                           f"({str(tail)[-300:]}); the region's rows stay built for the next run (see {L}.gate.log)")
-        # T-2399: a browser check failing the same way on every row (3 or more) is the check or the app, not the rows
-        fault = browser_fault({i: json.loads((gd / f"{i}.json").read_text(encoding="utf-8")) for i in ids}) if self.browser else None
-        if fault:
-            self.unregister(ids)
-            raise RunFault(f"{fault}; the rows stay built for the next run (see {L}.gate.log, and run checks/smoke.mjs)")
         shipped = []
-        for i in ids:
-            p = gd / f"{i}.json"
-            res = json.loads(p.read_text(encoding="utf-8"))
+        for i, res in results.items():
             fails = [f"{c['name']} {c.get('value')} {c.get('detail') or ''}".strip() for c in res["checks"] if c["status"] == "FAIL"]
             warns = [f"{c['name']} {c.get('value')}" for c in res["checks"] if c["status"] == "WARN"]
             self.rec(i, warns=warns)
@@ -1497,12 +1493,15 @@ class Run(Rebuild):
                 self.streak = (None, 0)
             else:
                 self.park(i, "gate: " + "; ".join(fails)[:600], gate={"fail": fails, "warn": warns})
-        parked = [i for i in ids if i not in shipped]
-        if parked:
-            self.unregister(parked)
+        if drop := [i for i in ids if i not in shipped]:
+            self.unregister(drop)
+        # a pack's own error is a FAIL in its result: no result means the gate itself died (T-773); verdicts written before it stand
+        if none := [i for i in ids if i not in results]:
+            raise RunFault(f"the gate {'crashed' if not ok else 'ended'} with no result for {' '.join(none)} "
+                           f"({str(tail)[-300:]}); the rest stay built for the next run (see {L}.gate.log)")
         return shipped
 
-    def check_port(self):
+    def check_port(self, fault=False):
         """T-1079, T-1986: a server already on the gate's port would answer the gate's poll and be taken
         for the runner's own Vite (37 US rows parked on another session's), so a run stops here, at its
         start as well as before each gate."""
@@ -1512,11 +1511,11 @@ class Run(Rebuild):
                 socket.create_connection((host, self.port), timeout=2).close()
             except OSError:
                 continue
-            raise SystemExit(f"port {self.port} is already taken (another session's Vite?); pick a free one with --port")
+            raise (RunFault if fault else SystemExit)(f"port {self.port} is already taken (another session's Vite?); pick a free one with --port")
 
     def start_vite(self, L):
         import urllib.request
-        self.check_port()
+        self.check_port(fault=True)
         log = open(f"{L}.vite.log", "a", encoding="utf-8")
         flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
         self.vite_log = (log.name, os.path.getsize(log.name))  # appended to: an earlier gate's errors don't count

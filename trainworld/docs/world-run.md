@@ -214,12 +214,17 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   (`BROWSER_STALL_S`; each wait in `city-browser.mjs` prints first and is at most 300 s) is stopped:
   its stuck zone is tried once alone (failed if it sticks alone too) and its later zones go on in a
   fresh session. **In chunks** (T-1978): while the region builds, its built rows are gated whenever
-  `GATE_CHUNK` (10, `TW_GATE_CHUNK`; 0 gates once after the builds) wait, each chunk with its own
+  `GATE_CHUNK` (10, `TW_GATE_CHUNK`, at least 1) wait, capped at `GATE_CHUNK` rows per chunk even
+  after builds end (T-5932), each chunk with its own
   snapshot, register and Vite on the run's one app copy (logs `region<k>.<n>.*`, the first `region<k>.*`), one chunk at a
-  time; the rest once the builds end. A pack that ships stays registered and its row is `gated` from that moment
+  time (a rerun of 100 already-built rows therefore pays about 10 Vite starts and snapshots instead of 1, roughly 2
+  minutes each, buying the bounded fault). A pack that ships stays registered and its row is `gated` from that moment
   (T-5883), with its verdict's time (`run.gated`) and the sha256 of its `.json` and `.bin` (`run.gate_sha`, as merge_cells
   stamps them): whatever ends the run after (a stop, ctrl-c, a run fault, a join fault), it is not gated again unless
-  those files change. Each result json carries `seconds` (each check's, the browser check's and the rates' a share of
+  those files change. Because `pack_gate` writes verdict files only at the end (after the `other_packs_changed` check), a
+  gate fault costs its chunk (at most `GATE_CHUNK` rows); earlier chunks stay `gated`, and if a process dies during the
+  verdict write loop any complete verdict file already written is still applied while the rest stay `built` (T-5932). A
+  Vite or port failure before verdicts unregisters the chunk and faults with a report. Each result json carries `seconds` (each check's, the browser check's and the rates' a share of
   their one run), and the gate's log ends with `seconds by check:`, the totals slowest first. One that parks is taken out again
   with its market pack, its market place left unused (place ids are positions), and its failing
   checks are its reason. Whenever the runner takes packs out of the registry, every registered
