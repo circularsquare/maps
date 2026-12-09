@@ -114,6 +114,10 @@ T-5685's, unchanged; E23 writes down what Add a stop after already does. Tell he
 
 - **T-5970:** wasm/route_search.rs (`slot_orders` only), wasm/stop_edit_tests.rs; docs/track-rules.md (R46, E23),
   docs/ui-building.md, changelog/next.json. Not lines.rs once reverted.
+  - **Amended 12-09 after the Code-written review** (artifacts/trainworld/review/t5970-code-written-opus-run3-2026-12-09.md):
+    the new tie order is one slot-order helper shared by `slot_orders`, `best_slot_among`'s open-line loops
+    (route_search.rs) and the copy in crossovers.rs `relaxed_insert_stops`, so every caller tries slots in the same
+    order (one copy per rule). Without it the open-line fast path kept the old order.
 - **T-5971:** wasm/platforms.rs (`route_on_track_in`, `plan_click` steps 3-4, `pick_best_runs`), wasm/exact_tests.rs,
   docs/track-and-service.md. No route_search.rs, no track-rules.md diff.
 - **Circles task:** wasm/platforms.rs (`plan_click`), wasm/exact_tests.rs. After T-5971. **Hover tag:** wasm/lines.rs
