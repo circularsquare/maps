@@ -48,7 +48,7 @@ trainworld/) has a heading saying "not done" (T-5839), unless --rest names open 
 gets "Rest: T-y."); --dry-run runs only that guard, without the lock. close --declined (closed on her no) also dismisses the player-request groups whose
 match is the task (board/requests.py dismiss), so a later report of the same ask joins that group instead of a new task.
 check: badly formed task lines, an {after:} naming a task that is no longer open, tags naming a line not in LINES.md, taking marks with no agent on the board, duplicate
-ids, an open task a commit did a part of ("T-1 part ...", "T-1 stage 2 ...") over a day ago whose lines in TASKS.md have not changed since, board agents whose task is not marked, board agents with no tree edit and no log write for 45 minutes, a long handoff.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
+ids, an open task a commit did a part of ("T-1 part ...", "T-1 stage 2 ...") over a day ago whose lines in TASKS.md have not changed since, board agents whose task is not marked, board agents with no tree edit and no log write for 45 minutes, a long handoff.md or handoff-world.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
 anything; older long DECISIONS.md entries are one uncounted line (DECISIONS_LEGACY_BEFORE), listed with check --all.
 --root <dir> runs on another copy of trainworld/ (for testing)."""
 import argparse
@@ -94,7 +94,8 @@ RETRY_RUNS, DIAGNOSIS_MIN_CHARS = 2, 40
 HARD_RETRY_RUNS = 6
 PIECES_WARN = 2   # launch warns once this many landings have left the task open
 PLAN_OLD_DAYS = 2   # upnext add and launch caution over a plan older than this
-HANDOFF_LINES = 240   # check flags a longer notes/handoff.md (Anita 12-05: up to ~240 lines)
+HANDOFF_LINES = 192   # check flags a longer notes/handoff.md (Anita 12-09, -20%)
+HANDOFF_WORLD_LINES = 144   # check flags a longer notes/handoff-world.md (Anita 12-09, -40%)
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
 # The lines whose tasks the world-data orchestrator owns (docs/orchestrator-world.md "What you own" names them)
 WORLD_LINES = ("world-tooling", "world-rebuild", "new-countries")
@@ -160,6 +161,7 @@ class Root:
         self.lines = os.path.join(root, "LINES.md")
         self.live = os.path.join(root, "notes", "board-live.json")
         self.handoff = os.path.join(root, "notes", "handoff.md")
+        self.handoff_world = os.path.join(root, "notes", "handoff-world.md")
         self.decisions = os.path.join(root, "DECISIONS.md")
         self.lock = os.path.join(root, "notes", "tasks.lock")
 
@@ -1365,10 +1367,14 @@ def cmd_check(r, a):
         quiet = quiet_minutes(r, ag)
         if quiet is not None and quiet > STALE_MIN:
             problems.append(f"board-live.json: agent '{name}' changed no file in its tree and wrote no log for {int(quiet)} min; if it has finished, tasks.py release {name}")
-    if os.path.exists(r.handoff):
-        n = len(read(r.handoff)[0].split("\n"))
-        if n > HANDOFF_LINES:
-            problems.append(f"notes/handoff.md is {n} lines (keep it to about 80-{HANDOFF_LINES})")
+    for name, path, cap in (
+        ("notes/handoff.md", r.handoff, HANDOFF_LINES),
+        ("notes/handoff-world.md", r.handoff_world, HANDOFF_WORLD_LINES),
+    ):
+        if os.path.exists(path):
+            n = len(read(path)[0].split("\n"))
+            if n > cap:
+                problems.append(f"{name} is {n} lines (keep it to about 80-{cap})")
     legacy = 0
     if os.path.exists(r.decisions):
         for n, l in enumerate(read(r.decisions)[0].split("\n"), 1):
