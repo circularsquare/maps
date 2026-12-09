@@ -131,7 +131,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
-| R32 | An edit applies first, and lines it did not touch keep their stored cycle unchanged. | rule | `world/reroute.rs` `apply_rerouted` | I1; `world/impact_tests.rs` |
+| R32 | An edit applies first, and lines it did not touch keep their stored cycle unchanged. | rule | `world/reroute.rs` `apply_rerouted`; `world/remap.rs` `TrackRemap` | I1; `world/impact_tests.rs` |
 | R33 | A line the edit touched is routed again, or marked broken and not running when no cycle remains. | rule | `world/reroute.rs` `apply_rerouted` | I1; `world/impact_tests.rs` |
 | R34 | An edit lists the lines it affects without asking for confirmation. | rule | `world/impact.rs` `LineImpact` | `world/impact_tests.rs` |
 | R35 | Removing a stop, platform or station always succeeds, even if the line then stops running. | rule | `wasm/crossovers.rs` `run_line_turnbacks_core` | `wasm/stop_edit_tests.rs` |
