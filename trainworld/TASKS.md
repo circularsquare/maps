@@ -65,10 +65,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5779 [P3] {L:world-tooling} Register step's zone summary uses more than one core
   - Context: Spain's market-only join 12-07 (batch 20261207-221455) spent 46 of its 64 min in register, mostly zone_summary over all 4,826 packs on one core; every join pays it. Tooling freeze: after 12-14. Estimate 45 min.
   - Goal: zone_summary in register runs on the job's granted cores and only re-reads packs that changed; the next join's register step under 10 min.
-- T-5795 [P2] {L:world-tooling} One owner for pipeline polygon cuts, raw GEOS calls refused
-  - Context: Six pipeline fixes since 11-20 each patched one GEOS failure where it surfaced (T-3455, T-5606, T-5609, T-5626, T-5766, T-5657); each time a long rebuild parked rows and stopped. About 100 raw shapely set operations remain in pipeline/.
-  - Goal: One module owns polygon set operations, all pipeline polygon cuts go through it, and a gate refuses new raw calls, so a rebuild never stops on this again.
-  - Other: notes/T-5795.md
 - T-5810 [P2] {L:world-tooling} No upper population limit for whole-unit rows
   - Context: pop_vs_fua fails a pack holding over 1.5x its 2015 urban area. Rows built from whole admin units do so by design (DECISIONS 2026-10-19), so 134 rows carry the same one-off relax; Angeles parked at 1.502 on 12-08.
   - Goal: Whole-unit rows have no upper limit on this check (the lower one stays), the 134 copied relaxes go, and no row parks on it again.
@@ -84,6 +80,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5890 [P2] {L:world-tooling} A join keeps the units it solved before a fault
   - Context: A join solves its units one by one; a fault in unit k leaves earlier units solved but nothing records it, so the rerun solves every unit again (Japan, Europe and China have several units).
   - Goal: A rerun skips each unit solved since with unchanged inputs and solves only the rest.
+- T-5894 [P1] {L:world-tooling} Master's world game files match shipped packs (taking, 2026-12-08, agent t5894)
+  - Context: Her 12-08 23:40 (via the trainworld orchestrator): 'yes keep half finished world data files off master until packs match'. Russia's faulted run left market-rows.json ahead of the pack freeze, so 8800 needed a broken-packs build. Related: T-5712.
+  - Goal: The game json a run writes under app/src/game reaches master only with the packs and freeze it describes; a faulted or stopped run leaves master's copies unchanged.
+  - Other: artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 6
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
