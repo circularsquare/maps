@@ -588,9 +588,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} {after:her OK on the design} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5856 [P1] {L:track-drawing} Snap reach and node picks read the drawn rails (taking, 2026-12-09, agent t5856)
-  - Context: Landing b of the T-5837 chain; build notes/T-5856-plan.md (approved), which supersedes T-5837-plan.md lines 50-53. The grid keeps centre lines with one pad on EdgeGrid that layEdges only raises; reach for track and station tools is (accept px + laneOffPx) * at[2] + pad; pickNodeTrack asks railHit at the chosen end; edgesAt has no filter. Neon, about 80 minutes.
-  - Goal: The track tool finds eased leads and snaps to nothing between parted tracks at a node
 - T-5857 [P1] {L:track-drawing} Station faces and spans use the sim's per-track offsets
   - Context: Landing c of notes/T-5837-plan.md. Platform-way rows gain a slot column (PLAT_STRIDE 4 to 5); platformLines keeps off_at_s as ClockNode.slotOffs; every stationSpans caller passes it; pickSpans uses the pick rows' off; slotOffsets, platformPush, anchorAt and isWideNarrowEdge go. Shares files with T-5827. Opus, flagged, about 110 minutes.
   - Goal: Station boxes on eased track have their faces on the tracks as drawn
@@ -617,7 +614,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5899 [P2] {L:buses} Buses carry too many riders against rail
   - Context: Her call on rule A (buses pay the 2+2 boarding minutes trains pay) once T-5901 fixes the rider count
   - Goal: Find which demand rule makes a slow bus this strong, and propose a fix to her
-- T-5901 [P1] {L:buses} Line riders count only what demand put on the line
+- T-5901 [P1] {L:buses} Line riders count only what demand put on the line (taking, 2026-12-09, agent t5901)
   - Context: Found by T-5899 on her Delhi save: Bus 7's panel shows 628k riders where demand puts 238k (Line 6: 1.37M shown, 1.59M demand). The panel counts riders who come to a stop from a pass before crowding; trips a full radial line turns away still reach a feeder with room. Inflates line and station rider counts and crowding figures; shares and money already read demand (artifacts/trainworld/review/t5901-which-numbers-2026-12-09.md). notes/T-5899.md.
   - Goal: A line's counted riders exceed demand's only by riders its own full vehicles turned away
 - T-3377 [P3] {L:open-source} {after:her OK on the design} Mod support beyond forks
@@ -642,7 +639,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Beta save/delete isolation and demand-island union-find fix landed on master. Remaining: cut 0.4.7.2 hotfix and port BetaOptInRow when Anita approves beta launch.
   - Goal: 0.4.7.2 branch is ready to publish when Anita approves beta launch, with beta.json toggling the opt-in banner cleanly.
   - Other: notes/T-4706.md; notes/T-5217.md
-- T-5348 [P1] {L:track-rework} Use nearby crossover for turnback and accept passed-through platforms (taking, 2026-12-08, agent t5348)
+- T-5348 [P1] {L:track-rework} Use nearby crossover for turnback and accept passed-through platforms
   - Context: Her 8800 checks 12-08 fail: an existing crossover past the end stop is passed over for a new one. Cause: T-5415 removed the two-way-stub resolver; a stub turn's wrong-way leg runs to the next station, so a new crossover is cheaper. Simplest fix needs her word on R27. artifacts/trainworld/review/t5348-t5833-diagnosis-2026-12-08.md section A.
   - Goal: Line turns back at the nearby crossover and accepts adding a platform the line runs past.
   - Other: notes/repeats.md; artifacts/trainworld/t5348-bastioni-turnback.jpg, t5348-bastioni-no-route.jpg
@@ -675,7 +672,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
-- T-5677 [P1] {L:track-rework} Older saves convert through one table
+- T-5677 [P1] {L:track-rework} Older saves convert through one table (taking, 2026-12-09, agent t5677)
   - Context: A load-only table holds old one-way stops, stand-ins and picks; migrate_runs turns it into runs, frame conversion leaves converting to the load. Flagged, about 75 minutes. Also T-5675's close check: keep_backs drops saved picks on pre-level-72 saves before migrate_runs (artifacts/trainworld/review/close-check-T-5675-2026-12-08.md). Input (her 12-08): notes/T-5481-design.md, so the table is written once for T-5861. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-4a
   - Goal: Older saves keep their stops through load
 - T-5678 [P1] {L:track-rework} {after:T-5677} Saves stop writing the copies
@@ -816,9 +813,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5895 [P2] {L:checks} Fable simplification trial on the demand client
   - Context: Her 12-08 ('lets try out that fable simplification and see how they do'): one Fable builder pass on app/src/workers/demandClient*.ts and siblings, each piece of state owned by the module that uses it; brief in artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md section 7.
   - Goal: Fewer lines and fewer this.h. reads in the demand client, same behaviour, and a verdict on whether Fable builder passes are worth it
-- T-5908 [P1] {L:checks} Briefs refuse a plan that isn't committed (taking, 2026-12-09, agent t5908)
-  - Context: Repeat failure (T-5836 earlier, T-5856 on 12-09): brief.py reads the plan from the main tree's working copy, the worker's tree is made from committed master, so the worker never sees its plan and builds an older design. Diagnosis: artifacts/trainworld/review/t5856-diagnosis-2026-12-09.md. Tooling freeze: closes a repeat failure.
-  - Goal: A brief or launch whose plan file isn't committed is refused with a message naming the commit to make
+- T-5909 [P2] {L:checks} Figures that must agree are checked on real saves
+  - Context: Her 12-09 after T-5901 (panel riders 628k vs demand 238k went unnoticed): list figure pairs that must agree or differ by a known amount (line riders vs demand plus own turned-away, boardings vs alightings, line sums vs city totals, fares vs income); check them on the real saves weekly (tools/recurring.py) and at every publish. Design first.
+  - Goal: A figure that drifts from its source fails a standing check, with the pair and the gap named
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
