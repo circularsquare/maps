@@ -9,3 +9,5 @@
    - **Fixtures:** `standin_plat_scene()` (T-5677), `scenes::double_line()`, `stand_in_of`/`plat_of`/`ones_at` ([util.rs:90-109](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/tests/util.rs#L90-L109)), and `load_real` ([mend_tests.rs:331](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend_tests.rs#L331)) all exist, with the 2-run stop rule stated.
 
 PASS
+
+VERDICT: simplest
