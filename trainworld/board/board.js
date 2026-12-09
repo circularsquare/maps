@@ -629,21 +629,34 @@ function renderStrip() {
   strip.replaceChildren();
   const row = (label, ...kids) => el('div', { class: 'srow' }, el('span', { class: 'slab' }, label), el('div', { class: 'sitems' }, ...kids));
 
-  // agents on the same task doing the same thing share one item
+  // agents on the same task doing the same thing in the same stage share one item
+  const running = live.running || live.agents || [];
   const groups = [];
-  for (const a of live.agents) {
+  for (const a of running) {
+    const stage = a.stage || 'building';
+    const stageLabel = a.stage_label || (stage === 'building' ? 'Building' : stage);
     const doing = a.doing || a.what || '';
-    const g = !a.task ? null : groups.find((x) => x.task === a.task && x.doing === doing && x.tree === a.tree && x.readonly === a.readonly);
+    const g = !a.task ? null : groups.find((x) => x.task === a.task && x.stage === stage && x.doing === doing && x.tree === a.tree && x.readonly === a.readonly);
     if (g) g.names.push(a.name);
-    else groups.push({ task: a.task, doing, tree: a.tree, readonly: a.readonly, started: a.started, names: [a.name] });
+    else groups.push({ task: a.task, topic: a.topic || '', stage, stageLabel, doing, tree: a.tree, readonly: a.readonly, started: a.started, reported: a.reported || '', age: a.age || '', names: [a.name] });
   }
-  strip.append(row(`Agents ${live.agents.length}${live.orchestrator ? `, ${live.orchestrator}` : ''}`,
-    groups.length ? groups.map((g) => el('span', { class: 'sitem agent' },
-      el('b', {}, g.names.join(', ')), ' ', taskLink(g.task),
-      g.doing ? el('span', { class: 'doing' }, ' ', rich(g.doing)) : null,
-      g.tree ? el('span', { class: 'time' }, ` in ${g.tree}`) : null,
-      g.readonly ? el('span', { class: 'time' }, ` ${g.readonly}, not counted`) : null,
-      g.started ? el('span', { class: 'time' }, ` ${ago(g.started)}`) : null))
+  strip.append(row(`Running now ${running.length}${live.orchestrator ? `, ${live.orchestrator}` : ''}`,
+    groups.length ? groups.map((g) => {
+      const badge = el('span', { class: `stage st-${g.stage}` }, g.stageLabel);
+      const timing = g.stage === 'between' && g.reported
+        ? el('span', { class: 'time' }, ` reported ${ago(g.reported)}`)
+        : (g.started ? el('span', { class: 'time' }, ` ${ago(g.started)}`) : (g.age ? el('span', { class: 'time' }, ` ${g.age}`) : null));
+      if (g.stage === 'helper' && !g.task) {
+        return el('span', { class: 'sitem agent' }, badge, ' ', el('b', {}, `helper: ${g.topic || g.names.join(', ')}`), timing);
+      }
+      return el('span', { class: 'sitem agent' },
+        badge, ' ',
+        el('b', {}, g.names.join(', ')), ' ', taskLink(g.task),
+        g.doing ? el('span', { class: 'doing' }, ' ', rich(g.doing)) : null,
+        g.tree ? el('span', { class: 'time' }, ` in ${g.tree}`) : null,
+        g.readonly ? el('span', { class: 'time' }, ` ${g.readonly}, not counted`) : null,
+        timing);
+    })
       : el('span', { class: 'quiet' }, 'None running')));
 
   const wt = DATA.worktrees || [];

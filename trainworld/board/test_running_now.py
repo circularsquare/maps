@@ -1,0 +1,245 @@
+"""Unit tests for T-6008: twboard 'running now' 8 stages and display-only guarantee.
+
+Run from the maps root:
+    venv\\Scripts\\python.exe -m unittest trainworld/board/test_running_now.py
+"""
+import io
+import json
+import os
+import subprocess
+import sys
+import time
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+BOARD = Path(__file__).resolve().parent
+TOOLS = BOARD.parent / "tools"
+CHECKS = BOARD.parent / "checks"
+for p in (str(BOARD), str(TOOLS)):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+import build  # noqa: E402
+import helpers as board_helpers  # noqa: E402
+import tasks  # noqa: E402
+import testroot  # noqa: E402
+import watch  # noqa: E402
+
+LOCAL = "%Y-%m-%d %H:%M:%S"
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+OVERLAP = CHECKS / "overlap.mjs"
+
+
+class RunningNowTests(unittest.TestCase):
+    def setUp(self):
+        self.root = testroot.make(self)
+        self.maps = self.root.parent
+        (self.root / "TASKS.md").write_text(
+            "# Tasks\n\n"
+            "- T-101 [P2] {L:x} Building task. (taking, 2026-12-09, agent t101)\n"
+            "- T-102 [P2] {L:x} Between runs task. (taking, 2026-12-09, agent t102)\n"
+            "- T-103 [P2] {L:x} Under review task. (taking, 2026-12-09, agent t103)\n"
+            "- T-104 [P2] {L:x} Diagnosis task.\n"
+            "- T-105 [P2] {L:x} Landing task. (taking, 2026-12-09, agent t105)\n"
+            "- T-106 [P2] {L:x} Measuring task. (taking, 2026-12-09, agent t106)\n"
+            "- T-107 [P2] {L:x} Planning task.\n"
+            "- T-108 [P2] {L:x} {waits:anita} Waiting on Anita task.\n"
+            "- T-109 [P2] {L:x} {after:T-101} Waiting on task.\n"
+            "- T-110 [P2] {L:x} Released task with open tree.\n",
+            encoding="utf-8",
+        )
+        (self.root / "LINES.md").write_text("## Ops {area:ops}\n- x | X | about\n", encoding="utf-8")
+        self.tasks_by_id = {t["id"]: t for t in build.parse_tasks((self.root / "TASKS.md").read_text(encoding="utf-8"))}
+
+    def _write_state(self, kind, name, tree, task, status="done", pid=99999999, offset_s=-600, ended_offset_s=-120):
+        d = self.maps / "artifacts" / "trainworld" / kind / "agents" / f"{name}-{time.time_ns()}"
+        d.mkdir(parents=True)
+        t0 = time.time() + offset_s
+        st = {"name": name, "tree": tree, "task": task, "status": status,
+              "started": time.strftime(LOCAL, time.localtime(t0)), "pid": pid}
+        if status != "running" and ended_offset_s is not None:
+            st["ended"] = time.strftime(LOCAL, time.localtime(time.time() + ended_offset_s))
+        (d / "state.json").write_text(json.dumps(st), encoding="utf-8")
+        return d
+
+    def test_all_eight_stages_precedence_and_exclusions(self):
+        alive_pid = os.getpid()
+        dead_pid = 99999999
+
+        # Stage 1: live worker on T-101
+        self._write_state("gemini", "t101", "t101", "T-101", status="running", pid=alive_pid)
+        # Stage 2: dropped board-live.json row on T-102 (reported, not released)
+        self._write_state("gemini", "t102", "t102", "T-102", status="done", pid=dead_pid, offset_s=-900, ended_offset_s=-180)
+        # Stage 3: process-list review on T-103 (close_check + child gemini_audit collapse to one item, beat between)
+        self._write_state("gemini", "t103", "t103", "T-103", status="done", pid=dead_pid)
+        # Stage 4: diagnosis helper on T-104
+        board_helpers.add(self.root, "diag-104", "diagnosis", task="T-104", doing="checking trace")
+        # Stage 5: landing.lock (plain {pid, since}) + agent-tree.mjs finish t105 in procs
+        self._write_state("gemini", "t105", "t105", "T-105", status="done", pid=dead_pid)
+        lock = self.root / "data" / "work" / "landing.lock"
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        lock.write_text(json.dumps({"pid": alive_pid, "since": "2026-12-09T16:00:00Z"}), encoding="utf-8")
+        # Stage 6: measuring via cores claim on t106
+        self._write_state("gemini", "t106", "t106", "T-106", status="done", pid=dead_pid)
+        cores_data = {
+            "claims": [
+                {"name": "benchhold", "cores": 4, "pid": alive_pid, "age": "2m",
+                 "note": "bench hold: node trainworld/tools/perf_bench.mjs run dist --label t106"},
+                {"name": "rust-t101", "cores": 3, "pid": alive_pid, "age": "1m", "note": "Rust build"},
+            ],
+        }
+        # Stage 7: planning helper on T-107 (no tree)
+        board_helpers.add(self.root, "plan-107", "planning", task="T-107", doing="writing T-107-plan.md")
+        # Stage 8: helper not tied to a task
+        board_helpers.add(self.root, "helper-zone", "helper", topic="why zone opening is slower")
+
+        # Released task T-110 has open worktree + done state.json, but NO board-live.json row -> must NOT show
+        self._write_state("gemini", "t110", "t110", "T-110", status="done", pid=dead_pid)
+        # Dropped board rows on waiting/closed tasks -> must NOT show
+        self._write_state("gemini", "t108", "t108", "T-108", status="done", pid=dead_pid)
+        self._write_state("gemini", "t109", "t109", "T-109", status="done", pid=dead_pid)
+        self._write_state("gemini", "t999", "t999", "T-999", status="done", pid=dead_pid)
+
+        raw_agents = [
+            {"name": "t101", "task": "T-101", "tree": "t101", "started": "2026-12-09T15:50:00Z"},
+            {"name": "t102", "task": "T-102", "tree": "t102", "started": "2026-12-09T15:40:00Z"},
+            {"name": "t103", "task": "T-103", "tree": "t103", "started": "2026-12-09T15:30:00Z"},
+            {"name": "t105", "task": "T-105", "tree": "t105", "started": "2026-12-09T15:20:00Z"},
+            {"name": "t106", "task": "T-106", "tree": "t106", "started": "2026-12-09T15:10:00Z"},
+            {"name": "t108", "task": "T-108", "tree": "t108", "started": "2026-12-09T15:00:00Z"},
+            {"name": "t109", "task": "T-109", "tree": "t109", "started": "2026-12-09T15:00:00Z"},
+            {"name": "t999", "task": "T-999", "tree": "t999", "started": "2026-12-09T15:00:00Z"},
+        ]
+        live_agents = build.filter_live_agents(raw_agents, root=self.root, alive_fn=lambda p: p == alive_pid)
+        wt = [{"name": "maps", "main": True}] + [{"name": n, "main": False} for n in ("t101", "t102", "t103", "t105", "t106", "t110")]
+        procs = [
+            f"{alive_pid} node trainworld/checks/agent-tree.mjs finish t105 --task t-105",
+            "4101 python trainworld/tools/close_check.py t-103 --tree c:/maps/.tw-trees/t103",
+            "4102 python trainworld/tools/gemini_audit.py --brief artifacts/trainworld/gemini/close-t103-t-103-brief.md",
+        ]
+
+        running = build.build_running(
+            live_agents, raw_agents, self.tasks_by_id, wt, cores_data,
+            root=self.root, alive_fn=lambda p: p == alive_pid, procs=procs,
+        )
+        by_task = {r["task"]: r for r in running if r.get("task")}
+        helpers_only = [r for r in running if not r.get("task")]
+
+        # Single collapsed review item for T-103 (close_check + child gemini_audit)
+        self.assertEqual(sum(1 for r in running if r.get("task") == "T-103"), 1)
+
+        self.assertEqual(by_task["T-101"]["stage"], "building")
+        self.assertEqual(by_task["T-102"]["stage"], "between")
+        self.assertTrue(by_task["T-102"].get("reported"))
+        self.assertEqual(by_task["T-103"]["stage"], "review")
+        self.assertEqual(by_task["T-104"]["stage"], "diagnosis")
+        self.assertEqual(by_task["T-105"]["stage"], "landing")
+        self.assertEqual(by_task["T-106"]["stage"], "measuring")
+        self.assertEqual(by_task["T-107"]["stage"], "planning")
+
+        self.assertEqual(len(helpers_only), 1)
+        self.assertEqual(helpers_only[0]["stage"], "helper")
+        self.assertEqual(helpers_only[0]["topic"], "why zone opening is slower")
+
+        for excluded in ("T-108", "T-109", "T-110", "T-999"):
+            self.assertNotIn(excluded, by_task)
+
+    def test_figures_from_process_list_is_measuring(self):
+        procs = ["5001 python trainworld/tools/agent_cargo.py --tree t106 figures --zones nyc"]
+        running = build.build_running([], [], self.tasks_by_id, [{"name": "t106", "main": False}], None,
+                                      root=self.root, procs=procs)
+        self.assertEqual([(r["task"], r["stage"]) for r in running], [("T-106", "measuring")])
+
+    def test_landing_lock_without_identifiable_tree_emits_nothing(self):
+        lock = self.root / "data" / "work" / "landing.lock"
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        lock.write_text(json.dumps({"pid": os.getpid(), "since": "2026-12-09T16:00:00Z"}), encoding="utf-8")
+        running = build.build_running([], [], self.tasks_by_id, [], None,
+                                      root=self.root, alive_fn=lambda p: p == os.getpid(), procs=[])
+        self.assertEqual(running, [])
+
+    def test_helpers_cli_add_list_end(self):
+        with redirect_stdout(io.StringIO()):
+            rc = board_helpers.main(["add", "p1", "--stage", "planning", "--task", "T-107", "--root", str(self.root)])
+        self.assertEqual(rc, 0)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            board_helpers.main(["list", "--json", "--root", str(self.root)])
+        rows = json.loads(buf.getvalue())
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["name"], rows[0]["stage"], rows[0]["task"]), ("p1", "planning", "T-107"))
+        with redirect_stdout(io.StringIO()):
+            rc = board_helpers.main(["end", "p1", "--root", str(self.root)])
+        self.assertEqual(rc, 0)
+        self.assertEqual(board_helpers.load(self.root), [])
+
+    def test_display_only_watch_count_and_overlap_unchanged(self):
+        """Her condition: watch's agent count (idle_line), start_candidates, and overlap.mjs give identical answers."""
+        def git(*args):
+            subprocess.run(["git", "-C", str(self.maps), *args] if args[0] != "-C" else ["git", *args],
+                           check=True, capture_output=True, creationflags=NO_WINDOW)
+
+        git("init", "-q", "-b", "master")
+        git("config", "user.email", "t@example.com")
+        git("config", "user.name", "t")
+        (self.root / "tools").mkdir(parents=True, exist_ok=True)
+        (self.root / "tools" / "a.py").write_text("one\n", encoding="utf-8")
+        (self.root / "tools" / "b.py").write_text("one\n", encoding="utf-8")
+        git("add", "-A")
+        git("commit", "-q", "-m", "base")
+        t101 = self.maps / ".tw-trees" / "t101"
+        git("worktree", "add", "-q", "-b", "tw/t101", str(t101), "master")
+        (self.maps / ".git" / "worktrees" / "t101" / "tw-copied-game-json.json").write_text("{}", encoding="utf-8")
+        (t101 / "trainworld" / "tools" / "a.py").write_text("edited\n", encoding="utf-8")
+
+        r = tasks.Root(str(self.root))
+        r.save_board({"agents": [{"name": "t101", "tree": "t101", "task": "T-101"}], "upnext": ["T-102"]})
+
+        def snapshot():
+            with mock.patch.object(watch, "tw", return_value=self.root), \
+                    mock.patch.object(watch.twpaths, "maps", return_value=self.maps), \
+                    mock.patch.object(tasks, "free_cores", return_value=(16, 12)):
+                agents, upnext, others, _ = tasks.start_candidates(r)
+                idle = watch.idle_line()
+            ov_clash = subprocess.run(
+                ["node", str(OVERLAP), "--json", "--maps", str(self.maps)],
+                capture_output=True, text=True, creationflags=NO_WINDOW,
+            )
+            ov_launch_ok = subprocess.run(
+                ["node", str(OVERLAP), "launch", "t102", "--files", "tools/b.py", "--maps", str(self.maps)],
+                capture_output=True, text=True, creationflags=NO_WINDOW,
+            )
+            ov_launch_hit = subprocess.run(
+                ["node", str(OVERLAP), "launch", "t102", "--files", "tools/a.py", "--maps", str(self.maps)],
+                capture_output=True, text=True, creationflags=NO_WINDOW,
+            )
+            return (
+                len(agents), upnext, others, idle,
+                (ov_clash.returncode, ov_clash.stdout),
+                (ov_launch_ok.returncode, ov_launch_ok.stdout),
+                (ov_launch_hit.returncode, ov_launch_hit.stdout),
+            )
+
+        before = snapshot()
+
+        # Add display-only helper rows + landing.lock + finished runner state
+        board_helpers.add(self.root, "diag-1", "diagnosis", task="T-104")
+        board_helpers.add(self.root, "plan-1", "planning", task="T-107")
+        board_helpers.add(self.root, "help-1", "helper", topic="why zone opening is slower")
+        lock = self.root / "data" / "work" / "landing.lock"
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        lock.write_text(json.dumps({"pid": os.getpid(), "since": "2026-12-09T16:00:00Z"}), encoding="utf-8")
+        self._write_state("gemini", "t102", "t102", "T-102", status="done", pid=99999999)
+
+        after = snapshot()
+        self.assertEqual(before, after)
+        self.assertEqual(before[0], 1)
+        self.assertIn("idle: running 1 agents", before[3])
+        self.assertEqual(before[5][0], 0)
+        self.assertEqual(before[6][0], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

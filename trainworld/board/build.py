@@ -20,6 +20,8 @@ HERE = Path(__file__).resolve().parent
 TW = HERE.parent
 sys.path.insert(0, str(TW / "tools"))
 
+import handoff  # noqa: E402
+import helpers as board_helpers  # noqa: E402
 import run_history  # noqa: E402
 import tasks as task_tool  # noqa: E402
 import twpaths  # noqa: E402
@@ -240,6 +242,309 @@ def filter_live_agents(agents, root=TW, alive_fn=None):
     return [a for a in agents if a.get("name") not in stale]
 
 
+# Approved 8-stage display list (notes/T-6008.md), ordered from highest to lowest precedence.
+STAGES = (
+    ("landing", "Landing"),
+    ("measuring", "Measuring"),
+    ("review", "Under review"),
+    ("building", "Building"),
+    ("diagnosis", "Diagnosis or design"),
+    ("planning", "Planning"),
+    ("between", "Between runs"),
+    ("helper", "Helper"),
+)
+STAGE_LABEL = dict(STAGES)
+STAGE_RANK = {k: i for i, (k, _) in enumerate(STAGES)}
+TASK_TOKEN_RE = re.compile(r"\bT-\d+\b")
+
+
+def process_lines():
+    """Lower-cased '<pid> <command line>' lines, delegating to handoff.process_lines()."""
+    return handoff.process_lines()
+
+
+def _local_to_iso(s):
+    ts = run_history.local_epoch(s)
+    return dt.datetime.fromtimestamp(ts, tz=dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if ts else ""
+
+
+def _is_waiting(tasks_by_id, tid):
+    t = tasks_by_id.get(tid)
+    return bool(t and (t.get("waits") or t.get("after")))
+
+
+def _task_for_tree(tree, raw_agents, tasks_by_id):
+    tl = (tree or "").lower()
+    if not tl:
+        return ""
+    for a in raw_agents or []:
+        if (a.get("tree") or a.get("name") or "").lower() == tl and a.get("task"):
+            return str(a["task"])
+    m = re.match(r"^t(\d+)\b", tl)
+    if m and f"T-{m.group(1)}" in tasks_by_id:
+        return f"T-{m.group(1)}"
+    return ""
+
+
+def _landing_items(root, alive_fn, procs, raw_agents, tasks_by_id):
+    lock_path = Path(root) / "data" / "work" / "landing.lock"
+    try:
+        lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(lock, dict) or lock.get("until") or not lock.get("pid") or not alive_fn(lock["pid"]):
+        return []
+    tree = str(lock.get("tree") or "").strip()
+    if not tree and procs:
+        pid_prefix = f"{lock['pid']} "
+        for line in procs:
+            if line.startswith(pid_prefix) and "agent-tree.mjs" in line:
+                m = re.search(r"agent-tree\.mjs\s+(?:finish|land)\s+([\w.-]+)", line)
+                if m and not m.group(1).startswith("-"):
+                    tree = m.group(1)
+                    break
+    if not tree:
+        return []
+    return [{
+        "name": f"landing-{tree}",
+        "task": _task_for_tree(tree, raw_agents, tasks_by_id),
+        "tree": tree,
+        "stage": "landing",
+        "stage_label": STAGE_LABEL["landing"],
+        "doing": "landing",
+        "started": str(lock.get("since") or ""),
+    }]
+
+
+def _review_items(procs, raw_agents, tasks_by_id):
+    """Stage 3 (Under review): read live claude_audit.py, gemini_audit.py, close_check.py from the process list."""
+    if not procs:
+        return []
+    out = []
+    for script, label in (
+        ("close_check.py", "close check"),
+        ("claude_audit.py", "Claude review"),
+        ("gemini_audit.py", "Gemini review"),
+    ):
+        groups = {}
+        for p in procs:
+            pid, _, cmd = p.partition(" ")
+            if script in cmd and pid.isdigit() and "handoff.py" not in cmd:
+                groups.setdefault(cmd[cmd.index(script):], []).append(pid)
+        for cmd, pids in groups.items():
+            m_tree = re.search(r"(?:--tree\s+|\.tw-trees/)([\w.-]+)", cmd)
+            tree = m_tree.group(1) if m_tree else ""
+            m_tid = re.search(r"\bt-(\d+)\b", cmd)
+            task = f"T-{m_tid.group(1)}" if m_tid else _task_for_tree(tree, raw_agents, tasks_by_id)
+            out.append({
+                "name": f"{script[:-3]}-{pids[0]}",
+                "task": task,
+                "tree": tree,
+                "stage": "review",
+                "stage_label": STAGE_LABEL["review"],
+                "doing": label,
+                "started": "",
+            })
+    return out
+
+
+def _measuring_items(cores_data, procs, open_trees, raw_agents, tasks_by_id):
+    out = []
+    for c in (cores_data or {}).get("claims") or []:
+        cname = str(c.get("name") or "")
+        note = str(c.get("note") or "")
+        nl, cl = note.lower(), cname.lower()
+        is_measure = (
+            nl.startswith("bench hold:") or cl == "benchhold"
+            or nl.startswith("edit_bench") or cl.startswith("editbench")
+            or nl.startswith("perf_bench") or cl.startswith("perfbench")
+        )
+        if not is_measure:
+            continue
+        tree = ""
+        hay = f"{cname} {note}"
+        for pat in (r"--label\s+([\w.-]+)", r"--build\s+([\w.-]+)", r"\.tw-trees[/\\]([\w.-]+)"):
+            m = re.search(pat, hay)
+            if m:
+                tree = m.group(1)
+                break
+        if not tree:
+            for tl, tn in open_trees.items():
+                if re.search(rf"(?<![\w-]){re.escape(tl)}(?![\w-])", hay.lower()):
+                    tree = tn
+                    break
+        if not tree:
+            m = re.search(r"\b(t\d{3,})\b", hay.lower())
+            if m:
+                tree = m.group(1)
+        m_tid = TASK_TOKEN_RE.search(hay)
+        task = m_tid.group(0) if m_tid else _task_for_tree(tree, raw_agents, tasks_by_id)
+        out.append({
+            "name": cname or "measure",
+            "task": task,
+            "tree": tree,
+            "stage": "measuring",
+            "stage_label": STAGE_LABEL["measuring"],
+            "doing": note or cname,
+            "age": str(c.get("age") or ""),
+        })
+    # Figure diffs run via agent_cargo.py figures (no edit to agent_cargo.py needed)
+    if procs:
+        seen_cmds = set()
+        for p in procs:
+            pid, _, cmd = p.partition(" ")
+            if not pid.isdigit() or "agent_cargo.py" not in cmd or not re.search(r"\bfigures\b", cmd):
+                continue
+            tail = cmd[cmd.index("agent_cargo.py"):]
+            if tail in seen_cmds:
+                continue
+            seen_cmds.add(tail)
+            m_tree = re.search(r"(?:--tree\s+|\.tw-trees/)([\w.-]+)", cmd)
+            tree = m_tree.group(1) if m_tree else ""
+            m_tid = re.search(r"\bt-(\d+)\b", cmd)
+            task = f"T-{m_tid.group(1)}" if m_tid else _task_for_tree(tree, raw_agents, tasks_by_id)
+            out.append({
+                "name": f"figures-{tree or pid}",
+                "task": task,
+                "tree": tree,
+                "stage": "measuring",
+                "stage_label": STAGE_LABEL["measuring"],
+                "doing": "figure diff",
+                "started": "",
+            })
+    return out
+
+
+def _helper_items(root, tasks_by_id):
+    out = []
+    for h in board_helpers.load(root):
+        stage = h.get("stage")
+        if stage not in STAGE_LABEL:
+            continue
+        task = str(h.get("task") or "")
+        tree = str(h.get("tree") or "")
+        if stage == "helper":
+            out.append({
+                "name": h["name"],
+                "task": "",
+                "topic": str(h.get("topic") or h.get("doing") or h["name"]),
+                "tree": tree,
+                "stage": "helper",
+                "stage_label": STAGE_LABEL["helper"],
+                "doing": str(h.get("doing") or ""),
+                "started": str(h.get("started") or ""),
+            })
+            continue
+        if task:
+            tids = TASK_TOKEN_RE.findall(task)
+            if tids and not any(tid in tasks_by_id for tid in tids):
+                continue
+        out.append({
+            "name": h["name"],
+            "task": task,
+            "topic": str(h.get("topic") or ""),
+            "tree": tree,
+            "stage": stage,
+            "stage_label": STAGE_LABEL[stage],
+            "doing": str(h.get("doing") or ""),
+            "started": str(h.get("started") or ""),
+        })
+    return out
+
+
+def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_data, root=TW, alive_fn=None, procs=None):
+    """Display-only unified list of everything being worked on across the 8 approved stages (T-6008)."""
+    check_alive = alive_fn or run_history._pid_alive
+    if procs is None:
+        procs = process_lines() or []
+    open_trees = {
+        w["name"].lower(): w["name"]
+        for w in (worktrees_list or [])
+        if w.get("name") and not w.get("main") and w["name"] != "_seed"
+    }
+
+    items = []
+    items.extend(_landing_items(root, check_alive, procs, raw_agents, tasks_by_id))
+    items.extend(_measuring_items(cores_data, procs, open_trees, raw_agents, tasks_by_id))
+    items.extend(_review_items(procs, raw_agents, tasks_by_id))
+    items.extend(_helper_items(root, tasks_by_id))
+
+    # Stage 1 (Building) from live board agents
+    live_names = set()
+    for a in live_agents or []:
+        live_names.add(a.get("name"))
+        ro = a.get("readonly")
+        stage = "review" if ro == "review" else ("diagnosis" if ro == "design" else "building")
+        item = {
+            "name": str(a.get("name") or ""),
+            "task": str(a.get("task") or ""),
+            "tree": str(a.get("tree") or ""),
+            "stage": stage,
+            "stage_label": STAGE_LABEL[stage],
+            "doing": str(a.get("doing") or a.get("what") or ""),
+            "started": str(a.get("started") or ""),
+        }
+        if ro:
+            item["readonly"] = ro
+        items.append(item)
+
+    # Stage 2 (Between runs): board-live.json rows that filter_live_agents dropped (launched, not released/landed)
+    dropped = [a for a in (raw_agents or []) if a.get("name") not in live_names]
+    if dropped:
+        runs = run_history.runner_runs(str(root))
+        for a in dropped:
+            task = str(a.get("task") or "")
+            tids = TASK_TOKEN_RE.findall(task)
+            if tids and not any(tid in tasks_by_id and not _is_waiting(tasks_by_id, tid) for tid in tids):
+                continue
+            latest = run_history._latest_runner(a, runs)
+            reported = _local_to_iso((latest or {}).get("ended") or (latest or {}).get("started")) or str(a.get("started") or "")
+            items.append({
+                "name": str(a.get("name") or ""),
+                "task": task,
+                "tree": str(a.get("tree") or ""),
+                "stage": "between",
+                "stage_label": STAGE_LABEL["between"],
+                "doing": str(a.get("doing") or a.get("what") or ""),
+                "started": str(a.get("started") or ""),
+                "reported": reported,
+            })
+
+    # Deduplicate by task/tree, keeping the highest-precedence stage per work unit
+    by_key = {}
+    for it in items:
+        tids = TASK_TOKEN_RE.findall(it.get("task") or "")
+        if it["stage"] == "helper" and not tids:
+            key = ("helper", it["name"])
+        elif tids:
+            key = ("task", tids[0])
+        elif it.get("tree"):
+            key = ("tree", it["tree"].lower())
+        else:
+            key = ("name", it["name"])
+        by_key.setdefault(key, []).append(it)
+
+    out = []
+    for group in by_key.values():
+        best_rank = min(STAGE_RANK[it["stage"]] for it in group)
+        fallback_tree = next((it.get("tree") for it in group if it.get("tree")), "")
+        best_items = [it for it in group if STAGE_RANK[it["stage"]] == best_rank]
+        if best_items[0]["stage"] != "building":
+            best_items = [best_items[0]]
+        seen_names = set()
+        for it in best_items:
+            sig = (it["stage"], it["name"])
+            if sig in seen_names:
+                continue
+            seen_names.add(sig)
+            if not it.get("tree") and fallback_tree:
+                it = {**it, "tree": fallback_tree}
+            out.append(it)
+
+    out.sort(key=lambda it: (STAGE_RANK[it["stage"]], it.get("started") or it.get("reported") or "", it["name"]))
+    return out
+
+
 def worktrees():
     """git worktrees: [{name (folder), branch, date (last commit, ISO), main}]; [] if git fails."""
     try:
@@ -294,11 +599,21 @@ def main():
         warnings.append("board-live.json does not parse")
     live_path = Path(args.live).resolve()
     live_root = live_path.parents[1] if live_path.parent.name == "notes" else live_path.parent
-    agents = filter_live_agents(live.get("agents") or [], root=live_root)
-    busy = {}
+    raw_agents = live.get("agents") or []
+    agents = filter_live_agents(raw_agents, root=live_root)
+    wt = worktrees()
+    co = cores()
+    tasks_by_id = {t["id"]: t for t in tasks}
+    running = build_running(agents, raw_agents, tasks_by_id, wt, co, root=live_root)
+    busy, task_stage = {}, {}
     for a in agents:
-        for tid in re.findall(r"T-\d+", str(a.get("task", ""))):
+        for tid in TASK_TOKEN_RE.findall(str(a.get("task", ""))):
             busy.setdefault(tid, a.get("name"))
+    for it in running:
+        for tid in TASK_TOKEN_RE.findall(str(it.get("task", ""))):
+            if it["stage"] == "between" and not _is_waiting(tasks_by_id, tid):
+                busy.setdefault(tid, it.get("name"))
+            task_stage.setdefault(tid, (it["stage"], it["stage_label"]))
 
     by_slug = {}
     for ln in lines:
@@ -322,6 +637,8 @@ def main():
         # a P4 task nobody is on and nobody waits on is parked: it is left out of the open counts
         t["p4"] = t["pri"] == "P4" and t["status"] in ("ready", "after")
         t["agent"] = busy.get(t["id"]) or t["taker"]
+        if t["status"] == "progress" and t["id"] in task_stage:
+            t["stage"], t["stage_label"] = task_stage[t["id"]]
         h = run_history.history(str(live_root), [t["id"]], src=run_sources)
         if h["runs"]:
             t["runs"], t["hours"] = h["runs"], h["hours"]
@@ -372,10 +689,10 @@ def main():
         "tasks": task_out,
         "upnext": [i for i in task_tool.chain_first(live.get("upnext") or [], task_tool.heads_of(tasks_text)) if i in task_out],
         "live": {"updated": live.get("updated"), "orchestrator": live.get("orchestrator"),
-                 "builds": builds, "agents": agents, "runs": live.get("runs") or []},
-        "cores": cores(),
+                 "builds": builds, "agents": agents, "running": running, "runs": live.get("runs") or []},
+        "cores": co,
         "rebuildq": rebuild_queue(),
-        "worktrees": worktrees(),
+        "worktrees": wt,
         "asks": read_asks(args.asks, warnings),
         "track": track_view(task_out, Path(args.tasks).resolve().parent, Path(args.out).with_name("track-layout.json")),
         "warnings": warnings,

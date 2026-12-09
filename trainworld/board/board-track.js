@@ -34,13 +34,18 @@ function trackMinutes(t) {
 function trackCard(t, m, q) {
   const state = trackState(t);
   const card = taskCard(t, state);
-  const agent = state === 'progress' && DATA.live.agents.find((a) => a.name === t.agent);
+  const running = DATA.live.running || DATA.live.agents || [];
+  const agent = state === 'progress' && (running.find((a) => ((a.task || '').match(/\bT-\d+\b/g) || []).includes(t.id)) || running.find((a) => a.name === t.agent));
   const min = trackMinutes(t);
   const planned = m.tr.planned.includes(t.id);
+  const runText = agent
+    ? (agent.stage === 'between' && agent.reported ? `between runs, reported ${ago(agent.reported)}`
+      : `${(agent.stage_label || 'running').toLowerCase()}${agent.started ? ` ${ago(agent.started)}` : ''}`)
+    : null;
   card.append(...[el('div', { class: 'tv-tags' },
     el('span', { class: `tv-plan${planned ? ' yes' : ''}` }, planned ? 'Planned' : 'No plan'),
     min ? el('span', {}, `about ${min} min`) : null,
-    agent && agent.started ? el('span', { class: 'tv-run' }, `running ${ago(agent.started)}`) : null),
+    runText ? el('span', { class: 'tv-run' }, runText) : null),
   m.waits[t.id].length ? el('div', { class: 'tv-wait' }, `after ${m.waits[t.id].join(', ')}`) : null].filter(Boolean));
   if (q && !taskHits(t, q)) card.classList.add('dim');
   return card;
