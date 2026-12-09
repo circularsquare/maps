@@ -4,7 +4,9 @@ import type { CityId } from "../game/cities";
 import { buildChanged } from "../game/staleBuild";
 import { demandView } from "../game/demand";
 import { demandNote } from "./demandTrace";
-import { memBudget } from "./deviceMemory";
+import { postAttractions } from "./demandAttractions";
+import { demandMaxMemory, heapStep, memBudget } from "./deviceMemory";
+import { SUM_FLAGS } from "./exactSum";
 import { liveBytes, outsideWasmBytes } from "./liveMemory";
 import { isMemoryFailure } from "../game/loadText";
 import { AWAY_MAX_WAIT_MS, AWAY_PAST_BUDGET, AWAY_SMALL_BUDGET, awayIn } from "../game/playerAway";
@@ -13,7 +15,7 @@ import { lastWait, sameSize } from "../game/loadBar";
 import { PERIODS } from "../game/periods";
 import { perfOff } from "../perfFlags";
 import { LOD_FINE } from "./demandLod";
-import type { Heap, ToDemand } from "./demandProtocol";
+import type { FromDemand, Heap, ToDemand } from "./demandProtocol";
 import { MARKET_UNIT, type RedealChange } from "./demandPlan";
 import type { DemandClient } from "./demandClient";
 import { fetchMarketDrives } from "../game/marketRule";
@@ -23,12 +25,14 @@ import { isMarket, marketItem, marketZone, PACE_SOLVE_MS, ROUNDS, setSolveWaves,
 import {
   busiestShare,
   coresByRule,
+  coresPicked,
   EDIT_SERIAL,
   GROW_GAP_MS,
   GROW_ROOM,
   lastCoresMem,
   LOAD_SERIAL,
   MARKET_ROWS,
+  marketsOfWorkers,
   MAX_RESPAWNS,
   mb,
   MEM_BASE,
@@ -94,7 +98,81 @@ export class DemandClientMemory {
   /** the last edit's wait to its final, ms, and the solving workers it ran on */
   editTimed: { ms: number; workers: number } | null = null;
 
+  /** T-3932: the Cores slider's pick when the pool started (`coresPicked`): what this pool goes by until the next load,
+   * whatever the slider says meanwhile */
+  readonly picked = coresPicked();
+  periodsOf: number[][] = [];
+  /** T-1607: the periods whose market each solving worker solves in a solve with the barrier */
+  marketsOf: number[][] = [];
+  /** T-3373 B stage 8: closes from a between-solve re-deal held until a newer solve's final is on screen,
+   * so questions about the solve on screen still reach its old holders (value = version of the solve before the re-deal) */
+  pendingCloses: ({ ids: Map<CityId, number>; markets: Map<CityId, number> } | undefined)[] = [];
+  /** the workers that have reported `ready` */
+  isReady = new Set<number>();
+  /** a solve after a worker change has not published its final yet: questions wait
+   * for it, since the new worker holds no earlier result (`target`) */
+  refreshing = false;
+  /** T-3313: the last worker panic or replacement, for a feedback report */
+  lastTrouble = "";
+  private stallSent = false;
+
   constructor(private readonly h: DemandClient) {}
+
+  marketsMsg(i: number) { const m = this.marketsOf[i] ?? []; return { markets: m, share: this.marketsOf.some((qs, j) => qs.join() !== this.periodsOf[j]?.join()) }; }
+  /** each worker's periods for `n` solving workers (the aux worker none). T-3373 B (`?split=1`): every solving
+   * worker solves every period of what it holds, the market with its cities (no T-1607 sharing) */
+  dealPeriods(n: number) {
+    const all = PERIODS.map((_, q) => q);
+    this.periodsOf = [...Array.from({ length: n }, (_, i) => (this.h.holding ? all : periodsOfWorker(i, n))), []];
+    this.marketsOf = this.h.holding ? this.periodsOf.slice(0, n) : marketsOfWorkers(n);
+  }
+  /** the aux worker's groups: each solving worker's periods (T-325); under the split one group of all */
+  auxGroups(): number[][] {
+    return this.h.holding ? [PERIODS.map((_, q) => q)] : this.periodsOf.slice(0, this.h.computeN);
+  }
+  /** per-worker and total-pool WASM room for `planHolding` on `n` solving workers */
+  planRoom(n: number): { room: number; totalRoom: number } {
+    const room = 3.5 * 2 ** 30 - MEM_BASE;
+    const budget = memBudget();
+    this.h.holding!.capped =shareCapped(this.picked);
+    const totalRoom = shareCapped(this.picked)
+      ? Math.max(0, solvingShare() * budget - n * (MEM_WORKER + MEM_BASE))
+      : Math.max(2 * 2 ** 30, budget - MEM_OTHER - n * (MEM_WORKER + MEM_BASE));
+    return { room, totalRoom };
+  }
+  /** Worker `i`, its WASM started at once; packs follow as they arrive (T-149). Messages from a
+   * worker replaced (T-1174) or retired (T-1205) since are dropped; the aux worker's index moves
+   * when the pool shrinks. */
+  spawn(i: number, warmEveryday: boolean): Worker {
+    const n = this.h.computeN;
+    const w = new Worker(new URL("./demand.worker.ts", import.meta.url), { type: "module" });
+    const at = () => this.h.workers.indexOf(w);
+    w.onmessage = (e: MessageEvent<FromDemand>) => { const j = at(); if (j >= 0) this.h.solver.receive(j, e.data); };
+    // an uncaught WASM trap is a panic as `dead` reports one
+    // (T-2478: a worker whose script did not download has an error with no message; T-2704: such a
+    // worker, which never said anything, is tried again)
+    let heard = false;
+    w.addEventListener("message", () => { heard = true; }, { once: true });
+    w.onerror = (e) => {
+      const j = at();
+      if (j < 0) return;
+      if (!e.message && !heard) return this.scriptFailed(j);
+      // i18n-ignore
+      if (/RuntimeError|unreachable|recursive use of an object/.test(e.message ?? "") || isMemoryFailure(e.message ?? "")) this.workerDied(j, e.message);
+      else this.h.fail(`worker ${j}: ${e.message || "its code could not be downloaded"}`); // i18n-ignore
+    };
+    w.onmessageerror = () => { const j = at(); if (j >= 0) this.h.fail(`worker ${j}: a message could not be read`); }; // i18n-ignore
+    // T-325: the aux worker is told every solving worker's periods, for the zones it holds bare
+    const msg: ToDemand = { kind: "init", packs: [], periods: this.periodsOf[i], ...(i < n ? this.marketsMsg(i) : {}), aux: i === n, warmEveryday, ...(i === n ? { groups: this.auxGroups() } : {}), ...(this.h.auxShared && i === 0 ? { bareToo: true, groups: this.auxGroups() } : {}), heapStep: heapStep(), maxMemory: demandMaxMemory(i === n), attractionsFollow: true, ...SUM_FLAGS };
+    w.postMessage(msg);
+    postAttractions(w);
+    // T-3781, dev server only: `?debugStall=i` has worker i's first solve wait forever (a replacement does not)
+    if (import.meta.env.DEV && Number(new URLSearchParams(location.search).get("debugStall") ?? -1) === i && !this.stallSent) {
+      this.stallSent = true;
+      w.postMessage({ kind: "debugPanic", when: "stall" } satisfies ToDemand);
+    }
+    return w;
+  }
 
   /** a replacement whose solve waits for a game load's network (`held`) is no sign that a fresh worker fails */
   respawnTrusted(r: { held?: boolean }) { return !!r.held && gameLoadArmed(); }
@@ -116,7 +194,7 @@ export class DemandClientMemory {
   workerDied(i: number, why: string, planned = false, download = false) {
     if (this.h.failed) return;
     demandNote("worker-restart", { worker: i, planned, download, why }); // T-4206
-    if (!planned) this.h.lastTrouble = `worker ${i}${download ? " download" : ""}: ${why}`; // i18n-ignore
+    if (!planned) this.lastTrouble = `worker ${i}${download ? " download" : ""}: ${why}`; // i18n-ignore
     if (!planned && !download && this.h.computeN > 1 && isMemoryFailure(why)) return this.memoryShort(i, why);
     const panicked = [...this.respawn.values()].some((r) => !r.planned && !this.respawnTrusted(r));
     if (!planned && !download && (panicked || this.respawns >= MAX_RESPAWNS)) return this.h.fail(`worker ${i}: ${why}`); // i18n-ignore
@@ -125,12 +203,12 @@ export class DemandClientMemory {
     else { console.warn(`demand: worker ${i} panicked, replaced: ${why}`); this.respawns++; }
     // (a download's replacement counts as planned: it neither stops the pool at a panic nor counts as one)
     this.respawn.set(i, { left: null, solving: false, planned: planned || download });
-    this.h.pendingCloses[i] = undefined;
+    this.pendingCloses[i] = undefined;
     if (!this.h.auxShared && i === this.h.computeN) this.h.auxOpen.clear();
     this.h.workers[i].terminate();
-    if (this.h.isReady.delete(i)) this.h.ready--;
-    this.h.endQueries();
-    this.h.workers[i] = this.h.spawn(i, false);
+    if (this.isReady.delete(i)) this.h.ready--;
+    this.h.queries.endQueries();
+    this.h.workers[i] = this.spawn(i, false);
   }
 
   /** T-2867: worker `i` could not get memory, however much the machine has (a 32-bit browser's address space, a
@@ -152,11 +230,11 @@ export class DemandClientMemory {
       if (k >= n && k !== aux) continue; // (stopped with the shrink)
       const j = k === aux ? n : k;
       this.respawn.set(j, { left: null, solving: false, planned: false });
-      this.h.pendingCloses[j] = undefined;
+      this.pendingCloses[j] = undefined;
       if (!this.h.auxShared && j === n) this.h.auxOpen.clear();
       this.h.workers[j].terminate();
-      if (this.h.isReady.delete(j)) this.h.ready--;
-      this.h.workers[j] = this.h.spawn(j, false);
+      if (this.isReady.delete(j)) this.h.ready--;
+      this.h.workers[j] = this.spawn(j, false);
     }
     if (!this.respawn.size) this.solveAgain();
   }
@@ -197,7 +275,7 @@ export class DemandClientMemory {
   async reopen(i: number) {
     const r = this.respawn.get(i)!, aux = i === this.h.computeN;
     const items = aux ? [...this.h.auxFetching] : [...this.h.fetching].filter((x) => this.h.holds(i, x));
-    const bare = i === this.h.auxAt ? [...this.h.fetchingBare] : [];
+    const bare = i === this.h.auxAt ? [...this.h.packs.fetchingBare] : [];
     // the downloads of every replacement share REOPEN_FETCHES places (T-3604: all of them at once, in three
     // workers, ran the browser out of connections: ERR_INSUFFICIENT_RESOURCES, and the replacements never opened)
     const stale = () => this.respawn.get(i) !== r || this.h.failed;
@@ -217,7 +295,7 @@ export class DemandClientMemory {
       if (this.respawn.get(i) !== r || this.h.failed) return;
       // closed meanwhile: left out
       const full = packs.filter((p) => (aux ? this.h.auxFetching.has(p.id) : this.h.fetching.has(p.id))), mk = intercity.filter((m) => this.h.fetching.has(marketItem(m.id)));
-      const bares = barePacks.filter((p) => this.h.fetchingBare.has(p.id));
+      const bares = barePacks.filter((p) => this.h.packs.fetchingBare.has(p.id));
       r.left = new Set([...full.map((p) => p.id as string), ...mk.map((m) => marketItem(m.id)), ...bares.map((p) => p.id as string)]);
       const w = this.h.workers[i];
       const corridors = mk.length && this.h.packs.corridorFile ? this.h.packs.corridorFile.slice() : undefined;
@@ -235,7 +313,7 @@ export class DemandClientMemory {
     const r = this.respawn.get(i)!;
     r.left = null;
     r.solving = true;
-    if (!this.h.isReady.has(i)) { this.h.isReady.add(i); this.h.ready++; }
+    if (!this.isReady.has(i)) { this.isReady.add(i); this.h.ready++; }
     this.solveAgain();
   }
 
@@ -245,12 +323,12 @@ export class DemandClientMemory {
     if (this.h.ready < this.h.workers.length) return;
     this.h.status = "ready";
     this.h.packs.settleWaiters();
-    this.h.refreshing = true;
-    if (this.h.waiting) this.h.flush(true);
+    this.refreshing = true;
+    if (this.h.waiting) this.h.solver.flush(true);
     // (T-4199: a game load's network on its way is solved when it comes, as `flush` sends nothing until then)
     else if (gameLoadArmed()) { for (const r of this.respawn.values()) r.held = true; this.releaseRespawnWaits(); }
     // (T-3373 B: a shrink moves packs, which open again before the solve can cover them)
-    else if (this.h.cur && this.h.holding) { this.h.waiting = { svc: this.h.cur.svc, arrivedAt: performance.now() }; this.h.flush(true); }
+    else if (this.h.cur && this.h.holding) { this.h.waiting = { svc: this.h.cur.svc, arrivedAt: performance.now() }; this.h.solver.flush(true); }
     else if (this.h.cur) this.h.solver.dispatch(this.h.cur.svc, performance.now());
     else { this.respawn.clear(); this.releaseRespawnWaits(); }
   }
@@ -263,19 +341,19 @@ export class DemandClientMemory {
     if (this.stuckRestarted || this.h.failed || !this.h.workers.length || [...this.respawn.values()].some((r) => !this.respawnTrusted(r))) return false;
     this.stuckRestarted = performance.now();
     const quiet = this.h.diagnosis();
-    this.h.lastTrouble = `stuck, workers restarted: ${quiet}`.slice(0, 600); // i18n-ignore
+    this.lastTrouble = `stuck, workers restarted: ${quiet}`.slice(0, 600); // i18n-ignore
     console.warn("demand: nothing moved while loading, restarting the workers:", quiet); // i18n-ignore
     this.h.asides.endFocus();
     this.h.asides.endAside();
-    this.h.endQueries();
-    this.h.pendingCloses.length = 0;
+    this.h.queries.endQueries();
+    this.pendingCloses.length = 0;
     for (let i = 0; i < this.h.workers.length; i++) {
       this.respawn.set(i, { left: null, solving: false, planned: true });
       this.h.workers[i].terminate();
-      if (this.h.isReady.delete(i)) this.h.ready--;
-      this.h.heard[i] = undefined;
-      this.h.inUnit[i] = null;
-      this.h.workers[i] = this.h.spawn(i, false);
+      if (this.isReady.delete(i)) this.h.ready--;
+      this.h.solver.heard[i] = undefined;
+      this.h.solver.inUnit[i] = null;
+      this.h.workers[i] = this.spawn(i, false);
     }
     return true;
   }
@@ -289,7 +367,7 @@ export class DemandClientMemory {
     console.warn("demand: a save found no memory; the workers are replaced"); // i18n-ignore
     this.h.asides.endFocus();
     this.h.asides.endAside();
-    this.h.endQueries();
+    this.h.queries.endQueries();
     if (this.h.computeN > 1 && !this.respawn.size) {
       const n = Math.floor(this.h.computeN / 2);
       this.poolN = Math.min(this.poolN, n);
@@ -297,17 +375,17 @@ export class DemandClientMemory {
       this.shrink(n, "a save found no memory", new Set(Array.from({ length: n }, (_, j) => j))); // i18n-ignore
     }
     if (this.h.holding) {
-      const { room, totalRoom } = this.h.planRoom(this.h.computeN);
+      const { room, totalRoom } = this.planRoom(this.h.computeN);
       this.applyRedeal(this.h.holding.redealPlan(this.h.computeN, room, totalRoom, (w) => periodsOfWorker(w, this.h.computeN)), new Set(Array.from({ length: this.h.computeN }, (_, j) => j)));
     }
-    this.h.pendingCloses.length = 0;
+    this.pendingCloses.length = 0;
     for (let i = 0; i < this.h.workers.length; i++) {
       this.respawn.set(i, { left: null, solving: false, planned: true });
       this.h.workers[i].terminate();
-      if (this.h.isReady.delete(i)) this.h.ready--;
-      this.h.heard[i] = undefined;
-      this.h.inUnit[i] = null;
-      this.h.workers[i] = this.h.spawn(i, false);
+      if (this.isReady.delete(i)) this.h.ready--;
+      this.h.solver.heard[i] = undefined;
+      this.h.solver.inUnit[i] = null;
+      this.h.workers[i] = this.spawn(i, false);
     }
     if (demandView.peek()?.final) memoryResolve.value = true;
   }
@@ -377,16 +455,16 @@ export class DemandClientMemory {
   /** a solve's rounds are still out with the solving workers */
   solving(): boolean {
     const s = this.h.cur;
-    return !!s && (s.published < ROUNDS || this.h.doneBy.size < this.h.computeN);
+    return !!s && (s.published < ROUNDS || this.h.solver.doneBy.size < this.h.computeN);
   }
 
   /** ms until nothing is in flight and the network has been still for MEM_QUIET_MS (0: now). Never
    * during a solve, a load, an open or a question, nor while a worker is being replaced. */
   private quietIn(): number {
     const s = this.h.cur;
-    if (this.h.status !== "ready" || this.respawn.size || this.h.waiting || this.h.job || this.h.hold || this.h.ready < this.h.workers.length || this.h.pendingQueries.size) return MEM_RETRY_MS;
-    if (s && (s.published < ROUNDS || this.h.doneBy.size < this.h.computeN || (!s.rough && s.refinedAt === undefined))) return MEM_RETRY_MS;
-    if (this.h.fetchingUndecided.size || [...this.h.fetching].some((x) => !this.h.opened.has(x)) || [...this.h.fetchingBare].some((x) => !this.h.bareOpen.has(x)) || [...this.h.auxFetching].some((x) => !this.h.auxOpen.has(x))) return MEM_RETRY_MS;
+    if (this.h.status !== "ready" || this.respawn.size || this.h.waiting || this.h.job || this.h.hold || this.h.ready < this.h.workers.length || this.h.queries.pendingQueries.size) return MEM_RETRY_MS;
+    if (s && (s.published < ROUNDS || this.h.solver.doneBy.size < this.h.computeN || (!s.rough && s.refinedAt === undefined))) return MEM_RETRY_MS;
+    if (this.h.packs.fetchingUndecided.size || [...this.h.fetching].some((x) => !this.h.opened.has(x)) || [...this.h.packs.fetchingBare].some((x) => !this.h.packs.bareOpen.has(x)) || [...this.h.auxFetching].some((x) => !this.h.auxOpen.has(x))) return MEM_RETRY_MS;
     return Math.max(0, this.lastStir + MEM_QUIET_MS - performance.now());
   }
 
@@ -442,7 +520,7 @@ export class DemandClientMemory {
     if (n > n0 && gap > 0) this.memSoon(gap);
     else if (n > n0) this.grow(n, `about ${mb(this.growPer)} MB a solving worker, room for ${n} in ${mb(GROW_ROOM * this.solvingRoom())} MB`, restarting); // i18n-ignore
     else if (this.h.holding && n0 > 1 && restarting.size === n0) {
-      const { room, totalRoom } = this.h.planRoom(n0);
+      const { room, totalRoom } = this.planRoom(n0);
       this.applyRedeal(this.h.holding.redealPlan(n0, room, totalRoom, (w) => periodsOfWorker(w, n0)), restarting);
     }
     // (the aux worker has moved to the end of the grown pool)
@@ -462,7 +540,7 @@ export class DemandClientMemory {
 
   /** what the solving workers may take together: `SOLVING_SHARE` of the budget, or all of it with the share off */
   private solvingRoom(): number {
-    return shareCapped(this.h.picked) ? solvingShare() * memBudget() : memBudget();
+    return shareCapped(this.picked) ? solvingShare() * memBudget() : memBudget();
   }
 
   /** T-1366: the solving workers the pool may have now, `computeN` or more, up to its size at the start
@@ -470,15 +548,15 @@ export class DemandClientMemory {
    * or needs, a new worker opening all they hold; `restarting`, about to restart, as its need. Room: GROW_ROOM
    * of `capPool`'s two limits, so a pool grown is a step away from being cut again. */
   private growTo(restarting: Set<number>): number {
-    const n0 = this.h.computeN, max = Math.min(this.poolN, poolSize(this.h.picked));
-    if (n0 >= max || this.respawn.size || perfOff("cap") || perfOff("grow") || !shareCapped(this.h.picked)) return n0;
+    const n0 = this.h.computeN, max = Math.min(this.poolN, poolSize(this.picked));
+    if (n0 >= max || this.respawn.size || perfOff("cap") || perfOff("grow") || !shareCapped(this.picked)) return n0;
     const held = (i: number) => { const need = this.needOf(i); return need === null ? null : restarting.has(i) ? need : Math.max(need, this.mem[i]?.wasm ?? 0); };
     let per = 0, sum = 0;
     for (let i = 0; i < n0; i++) { const h = held(i); if (h === null) return n0; per = Math.max(per, h); sum += h; }
     this.growPer = per;
     const js = this.pageOther === null ? MEM_WORKER : 0, other = this.pageOther ?? this.otherGuess();
     const aux = (held(n0) ?? 0) + js, budget = memBudget();
-    const share = shareCapped(this.h.picked) ? solvingShare() * budget : Infinity;
+    const share = shareCapped(this.picked) ? solvingShare() * budget : Infinity;
     // (T-3373 B, `?split=1`: existing workers hold `sum` of WASM; each new worker adds its WASM floor and JS)
     const pool = (k: number, perJs: number) => (this.h.holding ? sum + (k - n0) * (SPLIT_EXTRA - MEM_WORKER) + k * perJs : k * (per + perJs));
     let n = n0;
@@ -493,26 +571,26 @@ export class DemandClientMemory {
   private grow(n: number, why: string, restarting: ReadonlySet<number> = new Set()) {
     const old = this.h.computeN, add = n - old;
     console.info(`demand: ${old} solving workers to ${n}: ${why}`);
-    for (const list of [this.h.workers, this.h.ackedBy, this.h.pendingCloses, this.h.start.workers, this.mem, this.restarted] as unknown[][]) {
+    for (const list of [this.h.workers, this.h.packs.ackedBy, this.pendingCloses, this.h.start.workers, this.mem, this.restarted] as unknown[][]) {
       while (list.length < old + 1) list.push(undefined);
       list.splice(old, 0, ...new Array(add).fill(undefined));
     }
-    if (this.h.isReady.delete(old)) this.h.isReady.add(n);
+    if (this.isReady.delete(old)) this.isReady.add(n);
     this.h.computeN = n;
-    this.h.dealPeriods(n);
+    this.dealPeriods(n);
     setSolveWaves(Math.ceil(PERIODS.length / n));
-    this.h.periodsOf.forEach((periods, i) => { if (i < old || i === n) this.h.workers[i].postMessage({ kind: "periods", periods, ...(i < n ? this.h.marketsMsg(i) : {}), ...(i === n ? { groups: this.h.auxGroups() } : {}) } satisfies ToDemand); });
+    this.periodsOf.forEach((periods, i) => { if (i < old || i === n) this.h.workers[i].postMessage({ kind: "periods", periods, ...(i < n ? this.marketsMsg(i) : {}), ...(i === n ? { groups: this.auxGroups() } : {}) } satisfies ToDemand); });
     for (let i = old; i < n; i++) {
       this.respawn.set(i, { left: null, solving: false, planned: true });
-      this.h.workers[i] = this.h.spawn(i, false);
+      this.h.workers[i] = this.spawn(i, false);
     }
     if (this.h.holding) {
       const respawning = new Set([...restarting, ...Array.from({ length: add }, (_, k) => old + k)]);
-      const { room, totalRoom } = this.h.planRoom(n);
+      const { room, totalRoom } = this.planRoom(n);
       this.applyRedeal(this.h.holding.redealPlan(n, room, totalRoom, (w) => periodsOfWorker(w, n)), respawning);
     }
-    this.h.endQueries();
-    this.h.refreshing = true;
+    this.h.queries.endQueries();
+    this.refreshing = true;
     this.poolChangedAt = performance.now();
     this.grew = true;
   }
@@ -522,7 +600,7 @@ export class DemandClientMemory {
    * holds every open zone and the market, so a worker less saves its whole need, at a slower solve; no
    * figure changes. T-1366: `memCheck` grows it back (`growTo`). */
   capPool() {
-    if (this.h.computeN <= 1 || this.respawn.size || perfOff("cap") || !shareCapped(this.h.picked)) return;
+    if (this.h.computeN <= 1 || this.respawn.size || perfOff("cap") || !shareCapped(this.picked)) return;
     let per = 0, sum = 0;
     for (let i = 0; i < this.h.computeN; i++) { per = Math.max(per, this.needOf(i) ?? 0); sum += this.needOf(i) ?? 0; }
     if (!per) return;
@@ -530,7 +608,7 @@ export class DemandClientMemory {
     const js = this.pageOther === null ? MEM_WORKER : 0, other = this.pageOther ?? this.otherGuess();
     const aux = (this.needOf(this.h.computeN) ?? 0) + js, budget = memBudget();
     let n = this.h.computeN;
-    const share = shareCapped(this.h.picked) ? solvingShare() * budget : Infinity;
+    const share = shareCapped(this.picked) ? solvingShare() * budget : Infinity;
     // (T-3373 B, `?split=1`: a cut moves the stopped workers' units to the rest, which then hold what all held: a
     // worker less saves only its JS heap)
     const pool = (k: number, perJs: number) => (this.h.holding ? sum + k * perJs : k * (per + perJs));
@@ -545,18 +623,18 @@ export class DemandClientMemory {
    * test, the aux worker (`auxWasm` bytes of WASM) counted as it counts it: a pool it would cut after the load's
    * first final is solved again whole on the rest, every question waiting for that (minutes on a big save). */
   capAhead(perWorker: number, auxWasm: number) {
-    if (this.h.computeN <= 1 || this.respawn.size || perfOff("cap") || !shareCapped(this.h.picked) || this.solving()) return;
+    if (this.h.computeN <= 1 || this.respawn.size || perfOff("cap") || !shareCapped(this.picked) || this.solving()) return;
     const aux = auxWasm * MEM_NEED[0] + MEM_BASE + MEM_WORKER;
     const byBudget = poolIn(perWorker, this.h.computeN, memBudget() - Math.max(MEM_OTHER, outsideWasmBytes(perWorker - MEM_WORKER, auxWasm)) - aux);
-    const n = Math.min(this.h.computeN, byBudget, shareCapped(this.h.picked) ? workersFor(perWorker, this.h.picked) : Infinity);
+    const n = Math.min(this.h.computeN, byBudget, shareCapped(this.picked) ? workersFor(perWorker, this.picked) : Infinity);
     if (n < this.h.computeN) { this.shrink(n, `about ${mb(perWorker)} MB a solving worker by the save's zones`); noteLoadWorkers(n); } // i18n-ignore (T-3933: a planned cut is what the load runs)
   }
 
   private recountAcks() {
-    this.h.acks.clear();
-    for (let i = 0; i < this.h.ackedBy.length; i++) {
-      for (const item of this.h.ackedBy[i] ?? []) {
-        if (this.h.holds(i, item)) this.h.acks.set(item, (this.h.acks.get(item) ?? 0) + 1);
+    this.h.packs.acks.clear();
+    for (let i = 0; i < this.h.packs.ackedBy.length; i++) {
+      for (const item of this.h.packs.ackedBy[i] ?? []) {
+        if (this.h.holds(i, item)) this.h.packs.acks.set(item, (this.h.packs.acks.get(item) ?? 0) + 1);
       }
     }
   }
@@ -574,21 +652,21 @@ export class DemandClientMemory {
       if (!items.length) continue;
       for (const from of remove) {
         if (from >= this.h.computeN || respawning.has(from)) continue;
-        for (const item of items) this.h.ackedBy[from]?.delete(item);
+        for (const item of items) this.h.packs.ackedBy[from]?.delete(item);
         if (unit === MARKET_UNIT) (closeMarkets.get(from) ?? closeMarkets.set(from, []).get(from)!).push(...items.map(marketZone));
         else (closeIds.get(from) ?? closeIds.set(from, []).get(from)!).push(unit as CityId);
       }
       let needFetch = false;
       for (const to of add) {
-        const pend = this.h.pendingCloses[to];
+        const pend = this.pendingCloses[to];
         if (pend) {
           if (unit === MARKET_UNIT) for (const item of items) pend.markets.delete(marketZone(item));
           else pend.ids.delete(unit as CityId);
         }
         for (const item of items) {
           this.h.opened.delete(item);
-          this.h.packAcks.delete(item);
-          this.h.ackedBy[to]?.delete(item);
+          this.h.packs.packAcks.delete(item);
+          this.h.packs.ackedBy[to]?.delete(item);
         }
         if (!respawning.has(to)) needFetch = true;
       }
@@ -597,7 +675,7 @@ export class DemandClientMemory {
     for (const w of new Set([...closeIds.keys(), ...closeMarkets.keys()])) {
       const ids = closeIds.get(w) ?? [], markets = closeMarkets.get(w) ?? [];
       if (deferAfter !== undefined) {
-        const p = (this.h.pendingCloses[w] ??= { ids: new Map(), markets: new Map() });
+        const p = (this.pendingCloses[w] ??= { ids: new Map(), markets: new Map() });
         for (const id of ids) p.ids.set(id, deferAfter);
         for (const id of markets) p.markets.set(id, deferAfter);
       } else {
@@ -606,7 +684,7 @@ export class DemandClientMemory {
     }
     if (deferAfter === undefined) this.flushPendingCloses(Infinity, respawning);
     this.recountAcks();
-    for (const [item, count] of this.h.acks) if (count >= this.h.holdersOf(item).length && !this.h.opened.has(item) && !this.h.packs.broken.has(item)) this.h.packs.openEverywhere(item);
+    for (const [item, count] of this.h.packs.acks) if (count >= this.h.solvingHolders(item).length && !this.h.opened.has(item) && !this.h.packs.broken.has(item)) this.h.packs.openEverywhere(item);
     for (const unit of fetchUnits) {
       if (unit !== MARKET_UNIT) { this.h.packs.fetchCity(unit as CityId, "full"); continue; }
       const items = [...this.h.fetching].filter(isMarket);
@@ -617,14 +695,14 @@ export class DemandClientMemory {
 
   /** T-3373 B stage 8: send deferred re-deal closes queued before `beforeVersion`, once a newer solve is on screen. */
   flushPendingCloses(beforeVersion = Infinity, skip?: ReadonlySet<number>) {
-    for (let w = 0; w < this.h.pendingCloses.length; w++) {
-      const p = this.h.pendingCloses[w];
+    for (let w = 0; w < this.pendingCloses.length; w++) {
+      const p = this.pendingCloses[w];
       if (!p) continue;
-      if (skip?.has(w) || w >= this.h.computeN) { this.h.pendingCloses[w] = undefined; continue; }
+      if (skip?.has(w) || w >= this.h.computeN) { this.pendingCloses[w] = undefined; continue; }
       const ids: CityId[] = [], markets: CityId[] = [];
       for (const [id, v] of p.ids) if (v < beforeVersion) { p.ids.delete(id); if (!this.h.holds(w, id)) ids.push(id); }
       for (const [id, v] of p.markets) if (v < beforeVersion) { p.markets.delete(id); if (!this.h.holds(w, marketItem(id))) markets.push(id); }
-      if (!p.ids.size && !p.markets.size) this.h.pendingCloses[w] = undefined;
+      if (!p.ids.size && !p.markets.size) this.pendingCloses[w] = undefined;
       if (ids.length || markets.length) {
         this.h.workers[w]?.postMessage({ kind: "close", ids, ...(markets.length ? { markets } : {}) } satisfies ToDemand);
       }
@@ -639,20 +717,20 @@ export class DemandClientMemory {
     this.poolChangedAt = performance.now();
     if (this.grew) this.growGap *= 2; // (T-1366: grown too soon)
     for (let k = n; k < old; k++) this.h.workers[k].terminate();
-    for (const list of [this.h.workers, this.h.ackedBy, this.h.pendingCloses, this.h.start.workers, this.mem, this.restarted] as unknown[][]) list.splice(n, cut);
-    const auxReady = this.h.isReady.has(old);
-    this.h.isReady = new Set([...this.h.isReady].filter((i) => i < n));
-    if (auxReady) this.h.isReady.add(n);
-    this.h.ready = this.h.isReady.size;
+    for (const list of [this.h.workers, this.h.packs.ackedBy, this.pendingCloses, this.h.start.workers, this.mem, this.restarted] as unknown[][]) list.splice(n, cut);
+    const auxReady = this.isReady.has(old);
+    this.isReady = new Set([...this.isReady].filter((i) => i < n));
+    if (auxReady) this.isReady.add(n);
+    this.h.ready = this.isReady.size;
     this.h.computeN = n;
     this.recountAcks();
     // (T-2867: in a load, what only the stopped workers were still opening is now open everywhere)
-    for (const [item, count] of this.h.acks) if (count >= this.h.holdersOf(item).length && !this.h.opened.has(item) && !this.h.packs.broken.has(item)) this.h.packs.openEverywhere(item);
-    this.h.dealPeriods(n);
+    for (const [item, count] of this.h.packs.acks) if (count >= this.h.solvingHolders(item).length && !this.h.opened.has(item) && !this.h.packs.broken.has(item)) this.h.packs.openEverywhere(item);
+    this.dealPeriods(n);
     setSolveWaves(Math.ceil(PERIODS.length / n));
-    this.h.periodsOf.forEach((periods, i) => this.h.workers[i].postMessage({ kind: "periods", periods, ...(i < n ? this.h.marketsMsg(i) : {}), ...(i === n ? { groups: this.h.auxGroups() } : {}) } satisfies ToDemand));
-    this.h.endQueries();
-    this.h.refreshing = true;
+    this.periodsOf.forEach((periods, i) => this.h.workers[i].postMessage({ kind: "periods", periods, ...(i < n ? this.marketsMsg(i) : {}), ...(i === n ? { groups: this.auxGroups() } : {}) } satisfies ToDemand));
+    this.h.queries.endQueries();
+    this.refreshing = true;
     // T-3373 B: what only the stopped workers held goes to a survivor, downloaded again (unless respawning); the next solve waits for it
     if (this.h.holding) this.applyRedeal(this.h.holding.shrinkPlan(n), respawning);
     // T-3868: only a game already solved is solved again; a load's cut (`capAhead` on every big save) frees nothing
@@ -679,12 +757,12 @@ export class DemandClientMemory {
   running = () => this.h.computeN;
   /** T-3932: the solving workers running when memory (Auto's limit or a real out-of-memory) holds the pool below
    * what Auto or the player's pick asked for; null otherwise */
-  capped = (): number | null => (workersAsked() === null && this.h.computeN < (this.h.picked ?? coresByRule()) ? this.h.computeN : null);
+  capped = (): number | null => (workersAsked() === null && this.h.computeN < (this.picked ?? coresByRule()) ? this.h.computeN : null);
 
   /** What Auto gives this game: the pool's own count while it started on Auto, else stage A's rule for solving
    * workers the size of its own (`workersFor`, as a load's `capAhead` judges them). */
   autoCores(): number {
-    if (this.h.picked === null) return this.h.computeN;
+    if (this.picked === null) return this.h.computeN;
     let per = 0, sum = 0;
     for (let i = 0; i < this.h.computeN; i++) { const n = this.needOf(i) ?? 0; per = Math.max(per, n); sum += n; }
     const one = this.h.holding ? Math.max(per, sum - (this.h.computeN - 1) * MEM_BASE) : per;

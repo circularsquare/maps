@@ -24,9 +24,8 @@
 //   boundary; game/demand.ts keeps the last finished result until every period of the new one
 //   has landed, then swaps it in whole (free flow first, again after each crowding round).
 
-import { batch, effect } from "@preact/signals";
-import { activeCity, cityById, HOME_CITY, viewedZone, worldFrameEpoch, type CityId } from "../game/cities";
-import { footprintOf, servedShare } from "./cityReach";
+import { effect } from "@preact/signals";
+import { activeCity, HOME_CITY, viewedZone, worldFrameEpoch, type CityId } from "../game/cities";
 import type { FrameSpec } from "../game/frame";
 import { rushRun } from "../game/days";
 import { display, marketOff, selection, shownDay, tool } from "../game/ui";
@@ -35,8 +34,6 @@ import {
   demandByDay,
   figuresKept,
   intercityDemand,
-  mainDemandByDay,
-  type DayDemand,
   demandStep,
   demandUpdating,
   marketComing,
@@ -54,13 +51,10 @@ import {
   demandHeld,
 } from "../game/demand";
 import { DemandAside } from "./demandAside";
-import { postAttractions } from "./demandAttractions";
-import { periodsOfWorker } from "./demandPack";
 import { ShownStore } from "./demandShown";
 import { tracing } from "../game/freezeTrace";
 import { startDemandTrace } from "./demandTrace";
-import { addressLimited, demandMaxMemory, heapStep, memBudget, phoneLoad } from "./deviceMemory";
-import { isMemoryFailure } from "../game/loadText";
+import { addressLimited, phoneLoad } from "./deviceMemory";
 import { watchPlayer } from "../game/playerAway";
 import {
   endCardFull,
@@ -85,14 +79,13 @@ import { clock } from "../game/clock";
 import { PERIODS } from "../game/periods";
 import { perfOff } from "../perfFlags";
 import { nearbyZones, zonesLoadForView } from "../game/zones";
-import { COARSE_SHARE, GB_PER_MTRIPS, LOD_COARSE, VIEW_SETTLE_MS } from "./demandLod";
+import { VIEW_SETTLE_MS } from "./demandLod";
 import { DemandLod } from "./demandLodState";
 import { world } from "../game/world";
 import { trackZones } from "../game/trackZones";
-import type { BareFigures, FromDemand, ToDemand } from "./demandProtocol";
-import { SPLIT, SUM_FLAGS } from "./exactSum";
+import type { ToDemand } from "./demandProtocol";
+import { SPLIT } from "./exactSum";
 import { Holding, MARKET_UNIT, type SavedCosts } from "./demandPlan";
-import type { Box } from "./demandClusters";
 import { setMarketTripQuery, setTripQuery } from "../game/trip";
 import type { NetworkSnapshot } from "./protocol";
 import { borderRatios, bordersJson, bordersPending } from "../game/borderTable";
@@ -108,18 +101,11 @@ import {
   forgetPoolCapAtLeave,
   keyOf,
   marketsOfWorkers,
-  MEM_BASE,
-  MEM_OTHER,
-  MEM_WORKER,
   poolBytes,
   poolSize,
   rememberPoolCap,
   serviceFromSnapshot,
-  shareCapped,
-  solvingShare,
   STATE_HOLD_MS,
-  UNIT_QUIET_FIRST_MS,
-  UNIT_QUIET_SLACK,
   workersFor,
   type CoresEstimate,
   type Download,
@@ -158,115 +144,39 @@ export class DemandClient {
   /** The pool's workers that solve periods, then one more with none (`aux`, demand.worker.ts), except on a phone. */
   workers: Worker[] = [];
   computeN = 0;
-  /** T-3932: the Cores slider's pick when the pool started (`coresPicked`): what this pool goes by until the next load,
-   * whatever the slider says meanwhile */
-  readonly picked = coresPicked();
   readonly newGame = NEW_GAME;
   /** T-4103: a phone's pool of one solving worker has no aux worker: worker 0 holds the zones open bare and answers
    * the aux worker's questions between its populations (65-80 MB less; never with `?split=1`) */
   auxShared = false;
   /** the worker that holds the zones open bare and answers the aux worker's questions */
   get auxAt(): number { return this.auxShared ? 0 : this.computeN; }
-  periodsOf: number[][] = [];
-  /** T-1607: the periods whose market each solving worker solves in a solve with the barrier */
-  marketsOf: number[][] = [];
-  marketsMsg(i: number) { const m = this.marketsOf[i] ?? []; return { markets: m, share: this.marketsOf.some((qs, j) => qs.join() !== this.periodsOf[j]?.join()) }; }
-  /** each worker's periods for `n` solving workers (the aux worker none). T-3373 B (`?split=1`): every solving
-   * worker solves every period of what it holds, the market with its cities (no T-1607 sharing) */
-  dealPeriods(n: number) {
-    const all = PERIODS.map((_, q) => q);
-    this.periodsOf = [...Array.from({ length: n }, (_, i) => (this.holding ? all : periodsOfWorker(i, n))), []];
-    this.marketsOf = this.holding ? this.periodsOf.slice(0, n) : marketsOfWorkers(n);
-  }
-  /** the aux worker's groups: each solving worker's periods (T-325); under the split one group of all */
-  auxGroups(): number[][] {
-    return this.holding ? [PERIODS.map((_, q) => q)] : this.periodsOf.slice(0, this.computeN);
-  }
 
   // --- T-3373 B stage 3/8: who holds what (`?split=1`; `?split=all` and off: every worker) ---
   /** each unit's solving holders and per-period solvers under `?split=1`; null otherwise */
   holding: Holding | null = SPLIT === "plan" ? new Holding(1) : null;
-  /** T-3373 B stage 8: accumulated market open ms and WASM delta on one worker during a load */
-  mktOpenMs = 0;
-  mktMem = 0;
-  /** each city pack's cells' box (from a worker's `opened`), which workers not holding it join clusters by */
-  boxes = new Map<CityId, Box>();
-  /** each city pack's everyday purposes (from a solving worker's `opened`; the aux worker opens none) */
-  kinds = new Map<CityId, number>();
-  /** estimated WASM bytes for `unit` before its open is measured */
-  estUnitMem(unit: string): number {
-    if (unit === MARKET_UNIT) return 0.29 * 2 ** 30;
-    const trips = cityById(unit as CityId)?.localTrips ?? 1;
-    const scale = this.levels.levelFor(unit as CityId) === LOD_COARSE ? COARSE_SHARE : 1;
-    return GB_PER_MTRIPS * (trips / 1e6) * scale * 2 ** 30;
-  }
-  /** per-worker and total-pool WASM room for `planHolding` on `n` solving workers */
-  planRoom(n: number): { room: number; totalRoom: number } {
-    const room = 3.5 * 2 ** 30 - MEM_BASE;
-    const budget = memBudget();
-    this.holding!.capped =shareCapped(this.picked);
-    const totalRoom = shareCapped(this.picked)
-      ? Math.max(0, solvingShare() * budget - n * (MEM_WORKER + MEM_BASE))
-      : Math.max(2 * 2 ** 30, budget - MEM_OTHER - n * (MEM_WORKER + MEM_BASE));
-    return { room, totalRoom };
-  }
-  /** a zone's cost for `holding` before its passes are measured: its local trips that `svc`'s stations can serve
-   * (`servedShare`; all of them while its footprint or the network is not in) */
-  guessTrips(id: CityId, svc: Service | null): number {
-    const trips = cityById(id)?.localTrips ?? 1, f = svc && footprintOf(id);
-    return f ? trips * servedShare(f, this.packs.nearOf(svc).ll) : trips;
-  }
   /** the solving workers holding `item` (a zone, or "market:<id>"), placing it if it has no holder yet */
   solvingHolders(item: string): number[] {
     if (!this.holding) return Array.from({ length: this.computeN }, (_, i) => i);
     const unit = isMarket(item) ? MARKET_UNIT : item;
-    return this.holding.holders(unit, isMarket(item) ? () => 1 : () => this.guessTrips(item as CityId, this.latest()), this.estUnitMem(unit));
+    return this.holding.holders(unit, isMarket(item) ? () => 1 : () => this.packs.guessTrips(item as CityId, this.latest()), this.packs.estUnitMem(unit));
   }
   /** solving workers already holding `item` (read-only; never places an unplaced/bare unit in `holding`) */
   placedHolders(item: string): readonly number[] {
     if (!this.holding) return Array.from({ length: this.computeN }, (_, i) => i);
     return this.holding.placedHolders(isMarket(item) ? MARKET_UNIT : item) ?? [];
   }
-  /** the workers a solving item is posted to and must be acknowledged by: its solving holders (on a phone
-   * with `auxShared`, worker 0 is also `auxAt`; on desktop the dedicated aux worker opens only near-screen zones) */
-  holdersOf(item: string): number[] {
-    return this.solvingHolders(item);
-  }
   holds(i: number, item: string): boolean {
     return this.solvingHolders(item).includes(i);
   }
 
-  /** every worker's bubble sums for a round of the newest solve, sent unasked (T-119): `version:round:city:day`; and
-   * (T-4265) each zone's of the final it shows, until a newer final of it (`keepShownSums`) */
-  pushed = new Map<string, { mask: number; sums: Float32Array; everyday: Float32Array | null }[]>();
   ready = 0;
-  /** demand_periods() from the first worker: PERIOD_STRIDE numbers per period */
-  periodTable: number[] = [];
   version = 0;
   cur: Solve | null = null;
-  /** T-392: zones whose shown figures come from a cluster published ahead of a newer solve's final
-   * (the version they came from); questions about them go to that solve */
-  cityVersion = new Map<CityId, number>();
   /** a service waiting for the pool to start */
   waiting: { svc: Service; arrivedAt: number } | null = null;
   lastKey = "";
-  /** T-2409: the edits' networks no final has covered yet, oldest first, with the game minute each came */
-  uncovered: { svc: Service; minute: number }[] = [];
   readonly log: Solve[] = [];
-  nextQuery = 1;
-  pendingQueries = new Map<number, { left: number; replies: Reply[]; done: (r: Reply[]) => void; focus?: boolean }>();
-  /** T-285: the last queries' timings (epoch ms): sent, and per reply its worker, when the worker
-   * took it up, how long it took, when it landed here (window.twDemand.client.qlog, ?debug=1) */
-  qlog: { id: number; kind: string; sent: number; replies: { w: number; start: number; ms: number; at: number }[] }[] = [];
 
-  focusEpoch = 0;
-  focusCity = activeCity.peek();
-  private focusFrame = worldFrameEpoch.peek();
-  /** T-260 `day_factors()` from the first worker: load factor per kind of day, purpose and
-   * period, then each day's trip rate per purpose (sim/src/demand/days.rs) */
-  dayTable: number[] = [];
-  /** `airport_visitors()` from the first worker, for the questions */
-  airportVisitors = 0;
   readonly start: { packMs?: number; postMs?: number; workers: { wasmMs: number; openMs: number; warmMs: number; memBytes: number; maxMemBytes?: number }[]; loads: LoadLog[] } = { workers: [], loads: [] };
   status = "loading";
   get failed() { return this.status.startsWith("failed"); }
@@ -274,36 +184,10 @@ export class DemandClient {
   // --- what is loaded (T-149) ---
   /** city packs and the market ("market") being fetched or fetched */
   fetching = new Set<string>();
-  downloads = new Map<string, Download>();
-  /** workers that have opened each item, and the items every worker has opened */
-  acks = new Map<string, number>();
-  /** T-1174: the items each worker has acknowledged (`acks` counts each worker once, since a
-   * replacement reopens what its worker held) and the workers that have reported `ready` */
-  ackedBy: Set<string>[] = [];
-  /** T-3373 B stage 8: closes from a between-solve re-deal held until a newer solve's final is on screen,
-   * so questions about the solve on screen still reach its old holders (value = version of the solve before the re-deal) */
-  pendingCloses: ({ ids: Map<CityId, number>; markets: Map<CityId, number> } | undefined)[] = [];
-  isReady = new Set<number>();
-  /** T-1195: workers that have opened each item inside a batch still opening (`packOpened`) */
-  packAcks = new Map<string, number>();
   opened = new Set<string>();
-  /** T-325: cities fetched to open bare (the aux worker only), and those open so, with their figures */
-  fetchingBare = new Set<CityId>();
   /** T-5382 Stage 1: solved zones fetched/open in the dedicated aux worker (on or near screen only; unused when `auxShared`) */
   auxFetching = new Set<CityId>();
   auxOpen = new Set<CityId>();
-  /** T-351: cities fetched before the reach was known, decided (bare or every worker) once downloaded */
-  fetchingUndecided = new Set<CityId>();
-  bareOpen = new Map<CityId, BareFigures>();
-  /** T-301: the figures of zones open bare and closed since, still shown (no station reaches them) */
-  bareKept = new Map<CityId, BareFigures>();
-  /** T-4625: per zone, the solve whose figures shown could not be drawn (the zone's stations changed under a whole
-   * solve running: no worker holds that layout); the zone's bubbles come from a bare copy until the solve shown changes */
-  unreadable = new Map<CityId, number>();
-  /** bytes of each item, the weight of its opening in the percentage */
-  bytes = new Map<string, number>();
-  onOpen: { item: string; f: (ok: boolean) => void }[] = [];
-  onAuxOpen: { item: CityId; bareOk?: boolean; f: (ok: boolean) => void }[] = [];
   /** the load the percentage describes (LoadJob) */
   job: LoadJob | null = null;
   /** a loaded game's clock hold: released when this version has its first estimate */
@@ -311,30 +195,6 @@ export class DemandClient {
   /** T-2560: the network of a cached result whose hold went at the cache, until its solve's final or a newer
    * network: that solve keeps the hold's barrier, and the levels of detail wait for it */
   cacheSolve: Service | null = null;
-  /** T-421: a game load's zones still without their final after its card went at the view's */
-  unsettled: Set<CityId> | null = null;
-  /** T-2658: the world version each network was last given at */
-  netWorld = new WeakMap<Service, number>();
-  /** a network's place in the order networks came in (`submitNetwork`), for "the side job's network or a newer one" */
-  netSeq = new WeakMap<Service, number>();
-  private netCount = 0;
-  /** T-2188: when the player's last edit reached the pool (`submitNetwork`), performance.now() */
-  editAt = 0;
-  /** solving workers that have sent `done` for the solve in hand */
-  doneBy = new Set<number>();
-  /** a solve after a worker change has not published its final yet: questions wait
-   * for it, since the new worker holds no earlier result (`target`) */
-  refreshing = false;
-  /** T-3313: the last worker panic or replacement, for a feedback report */
-  lastTrouble = "";
-  /** T-3781: each worker's last message (when, its kind), and the barrier solve period it started and has not
-   * sent the result of; the status a failure replaced */
-  heard: ({ at: number; kind: string } | undefined)[] = [];
-  inUnit: ({ version: number; round: number; period: number; at: number } | null | undefined)[] = [];
-  /** T-4343: the longest period any worker has solved on this page, start to result, ms, and the solve the last one
-   * to end was of */
-  unitMsMax = 0;
-  unitTimedIn = -1;
   private statusBefore = "";
   /** T-4220: the figures on screen as the solving workers hold them (`shown`), until a final replaces them */
   readonly shownSnap = new ShownStore();
@@ -351,7 +211,7 @@ export class DemandClient {
     reopen: (id) => {
       this.opened.delete(id);
       this.packs.unack(id);
-      this.packAcks.delete(id);
+      this.packs.packAcks.delete(id);
       // (T-4265: the aux worker keeps its copy, fine at every level, and the cells come from it: only the squares, from a
       // solving worker's, go)
       if (this.auxShared) this.queries.dropCells(id);
@@ -371,23 +231,13 @@ export class DemandClient {
   readonly solver = new DemandClientSolve(this);
 
   // --- Forwarding properties and methods read by checks / debug / trace ---
-  get asideLog() { return this.asides.asideLog; }
-  get flog() { return this.asides.flog; }
-  get fdlog() { return this.asides.fdlog; }
-  get fopened() { return this.asides.fopened; }
-  get fretiredAt() { return this.asides.fretiredAt; }
   get frefine() { return this.asides.frefine; }
   /** (the checks leave the focus solves out of the log by this) */
   get fversions() { return this.asides.fversions; }
-  asidePlan() { return this.asides.asidePlan(); }
-  aside() { return this.asides.aside(); }
-  /** the last bar's parts: each step's expected ms and share done (window.twDemand.client.barParts with ?debug=1) */
-  get barParts() { return this.bars.barParts; }
   get cacheWrites() { return this.cache.cacheWrites; }
   set cacheWrites(v: boolean) { this.cache.cacheWrites = v; }
   get cacheLog() { return this.cache.cacheLog; }
   get cacheLogs() { return this.cache.cacheLogs; }
-  get aheadLog() { return this.cache.aheadLog; }
   get respawn() { return this.memCtrl.respawn; }
   get openFails() { return this.packs.openFails; }
   /** T-1223, `?debug=1`: the fine set and levels, for checks. */
@@ -398,24 +248,13 @@ export class DemandClient {
   knownReach() { return this.packs.knownReach(); }
   isOpen(item: string) { return this.packs.isOpen(item); }
   solveNeed(svc: Service | null) { return this.packs.solveNeed(svc); }
-  flush(force = false) { this.solver.flush(force); }
-  stationsAhead(frame: FrameSpec, xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
-    this.packs.stationsAhead(frame, xy, fine, built, costs);
-  }
   netAhead(key: string, saved: boolean) {
     if (!saved) this.cache.netAhead(key);
     else if (this.lastSnap) void this.cache.netSaved(key, this.lastSnap);
   }
-  retryBroken() { this.packs.retryBroken(); }
-  restartStuck() { return this.memCtrl.restartStuck(); }
-  restartForSave() { this.memCtrl.restartForSave(); }
   memory() { return this.memCtrl.memory(); }
   running = () => this.memCtrl.running();
   capped = () => this.memCtrl.capped();
-  autoCores() { return this.memCtrl.autoCores(); }
-  coresEstimate(n: number) { return this.memCtrl.coresEstimate(n); }
-  legsKey(zone: CityId = activeCity.peek()) { return this.pub.legsKey(zone); }
-  oldestDownload() { return this.packs.oldestDownload(); }
 
   endJob() {
     this.job = null;
@@ -423,10 +262,10 @@ export class DemandClient {
   }
 
   constructor(_city: string) {
-    effect(() => { activeCity.value; worldFrameEpoch.value; this.syncFocus(); });
+    effect(() => { activeCity.value; worldFrameEpoch.value; this.queries.syncFocus(); });
     // T-2045: a zone newly in view during a game load is solved first, in the focus pool
     effect(() => { activeCity.value; viewedZone.value; zonesLoadForView.value; this.asides.focusSoon(); });
-    const n = (this.computeN = this.memCtrl.poolN = poolSize(this.picked));
+    const n = (this.computeN = this.memCtrl.poolN = poolSize(this.memCtrl.picked));
     // the memory floor is recorded by an estimate, which only runs once Settings is open: also when the page goes
     const noteMem = () => { if (this.computeN > 0) this.memCtrl.coresEstimate(this.computeN); };
     document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && noteMem());
@@ -439,10 +278,10 @@ export class DemandClient {
     if (new URLSearchParams(location.search).has("debug")) console.info(`demand workers: ${n} (threads ${navigator.hardwareConcurrency}, memory ${(navigator as { deviceMemory?: number }).deviceMemory ?? "not reported"})`);
     // (phones run 1 solving worker with a shared aux worker, T-4103: no split needed there)
     this.holding = this.holding && !(n === 1 && phoneLoad()) ? new Holding(n) : null;
-    this.dealPeriods(n);
+    this.memCtrl.dealPeriods(n);
     // (a pool of one stays one: `growTo` grows to `poolN` at most)
     this.auxShared = n === 1 && phoneLoad() && !this.holding;
-    for (let i = 0; i < n + (this.auxShared ? 0 : 1); i++) this.workers.push(this.spawn(i, i === 0 && n > 1));
+    for (let i = 0; i < n + (this.auxShared ? 0 : 1); i++) this.workers.push(this.memCtrl.spawn(i, i === 0 && n > 1));
     if (this.packs.viewHeld) setTimeout(() => this.packs.releaseView(), 10_000);
     const openRest = () => { if (!this.packs.stateHold) return; this.packs.stateHold = false; this.packs.aheadHold.release(); this.packs.releaseHeld(); this.packs.postMarkets(); };
     onFirstState(openRest);
@@ -524,40 +363,6 @@ export class DemandClient {
     return { kind: "view", day: shownDay.value, zones: display.value.commuters ? [activeCity.value, ...nearbyZones.value] : [] };
   }
 
-  /** Worker `i`, its WASM started at once; packs follow as they arrive (T-149). Messages from a
-   * worker replaced (T-1174) or retired (T-1205) since are dropped; the aux worker's index moves
-   * when the pool shrinks. */
-  spawn(i: number, warmEveryday: boolean): Worker {
-    const n = this.computeN;
-    const w = new Worker(new URL("./demand.worker.ts", import.meta.url), { type: "module" });
-    const at = () => this.workers.indexOf(w);
-    w.onmessage = (e: MessageEvent<FromDemand>) => { const j = at(); if (j >= 0) this.solver.receive(j, e.data); };
-    // an uncaught WASM trap is a panic as `dead` reports one
-    // (T-2478: a worker whose script did not download has an error with no message; T-2704: such a
-    // worker, which never said anything, is tried again)
-    let heard = false;
-    w.addEventListener("message", () => { heard = true; }, { once: true });
-    w.onerror = (e) => {
-      const j = at();
-      if (j < 0) return;
-      if (!e.message && !heard) return this.memCtrl.scriptFailed(j);
-      // i18n-ignore
-      if (/RuntimeError|unreachable|recursive use of an object/.test(e.message ?? "") || isMemoryFailure(e.message ?? "")) this.memCtrl.workerDied(j, e.message);
-      else this.fail(`worker ${j}: ${e.message || "its code could not be downloaded"}`); // i18n-ignore
-    };
-    w.onmessageerror = () => { const j = at(); if (j >= 0) this.fail(`worker ${j}: a message could not be read`); }; // i18n-ignore
-    // T-325: the aux worker is told every solving worker's periods, for the zones it holds bare
-    const msg: ToDemand = { kind: "init", packs: [], periods: this.periodsOf[i], ...(i < n ? this.marketsMsg(i) : {}), aux: i === n, warmEveryday, ...(i === n ? { groups: this.auxGroups() } : {}), ...(this.auxShared && i === 0 ? { bareToo: true, groups: this.auxGroups() } : {}), heapStep: heapStep(), maxMemory: demandMaxMemory(i === n), attractionsFollow: true, ...SUM_FLAGS };
-    w.postMessage(msg);
-    postAttractions(w);
-    // T-3781, dev server only: `?debugStall=i` has worker i's first solve wait forever (a replacement does not)
-    if (import.meta.env.DEV && Number(new URLSearchParams(location.search).get("debugStall") ?? -1) === i && !this.stallSent) {
-      this.stallSent = true;
-      w.postMessage({ kind: "debugPanic", when: "stall" } satisfies ToDemand);
-    }
-    return w;
-  }
-  private stallSent = false;
 
   /** T-318: a network is in hand and neither the view nor any station needs a pack: nothing to
    * load or solve. The clock's hold goes, and no card or status says "Loading data". A waiting
@@ -572,7 +377,7 @@ export class DemandClient {
     demandUpdating.value = false; // a waiting network stays: it is solved when the view or a station needs a pack
     marketComing.value = false;
     finalWorld.value = networkWorld.peek(); // (T-2658: nothing in it to solve)
-    this.uncovered = [];
+    this.pub.uncovered = [];
     demandBehindFrom.value = null;
     this.endJob();
     loadProgress.value = null;
@@ -582,28 +387,18 @@ export class DemandClient {
     if (held && trackZones.peek().built.size) this.packs.ensure(); // T-1047
   }
 
-  /** T-4343: the quiet the loading card's watchdog allows while a solving worker is inside a period: a worker says
-   * nothing from a period's start to its result, and on a big save solved on one worker a period runs for minutes
-   * (past 8 on a 0.4.6 player's laptop), so a quiet that long is the work. UNIT_QUIET_SLACK times the longest period
-   * this page has timed once one of this solve's has ended (an earlier solve's may have taken a millisecond), else
-   * UNIT_QUIET_FIRST_MS; 0 when no worker is inside one of this solve's. */
-  unitQuietMs(): number {
-    const v = this.cur?.version;
-    if (!this.inUnit.some((u, i) => u && i < this.computeN && u.version === v)) return 0;
-    return this.unitTimedIn === v ? UNIT_QUIET_SLACK * this.unitMsMax : UNIT_QUIET_FIRST_MS;
-  }
 
   /** T-3313: where the pool stands, one line for a feedback report: the newest solve's age and how far it got,
    * the last step, the oldest download in flight and what is still being fetched (seconds) */
   diagnosis(): string {
     const now = performance.now(), s = (t: number | undefined) => (t === undefined ? "-" : Math.round((now - t) / 1000) + "s");
     const c = this.cur, v = demandView.peek(), oldest = this.packs.oldestDownload();
-    const open = [...this.downloads].filter(([, d]) => d.end === undefined).map(([f, d]) => `${f} ${Math.round(d.got / 1024)}k ${s(d.at)}`);
+    const open = [...this.packs.downloads].filter(([, d]) => d.end === undefined).map(([f, d]) => `${f} ${Math.round(d.got / 1024)}k ${s(d.at)}`);
     // T-3781: while round 0 is not published, the periods of it that came; each worker's last message and the
     // period it is in (a barrier solve's `unit` not yet ended by its result)
     const r0 = c && c.published < 0 ? c.byRound[0].map((r, q) => (r ? q : -1)).filter((q) => q >= 0) : null;
     const who = this.workers.map((_, k) => {
-      const h = this.heard[k], u = this.inUnit[k];
+      const h = this.solver.heard[k], u = this.solver.inUnit[k];
       return `w${k} ${h ? `${h.kind} ${s(h.at)}` : "silent"}${u ? ` in r${u.round} p${u.period} ${s(u.at)}` : ""}`;
     });
     const parts = [
@@ -622,7 +417,7 @@ export class DemandClient {
       oldest === null ? "" : `oldest download ${s(oldest)}`, // i18n-ignore
       open.length ? `downloading ${open.slice(0, 6).join(", ")}` : "",
       `workers ${this.workers.length}, replaced ${this.memCtrl.respawns}`, // i18n-ignore
-      this.lastTrouble ? `last trouble ${this.lastTrouble.slice(0, 200)}` : "", // i18n-ignore
+      this.memCtrl.lastTrouble ? `last trouble ${this.memCtrl.lastTrouble.slice(0, 200)}` : "", // i18n-ignore
       this.packs.failWhy.size ? `zones failed ${[...this.packs.failWhy].slice(0, 4).map(([z, w]) => `${z}: ${w.slice(0, 100)}`).join(" | ")}` : "", // i18n-ignore
     ];
     return parts.filter(Boolean).join("; ");
@@ -717,9 +512,9 @@ export class DemandClient {
           const aheadDone = s.ahead && (s.clusterRes?.get(s.ahead.key)?.published ?? -1) >= HOLD_ROUND ? new Set(s.ahead.cities) : null;
           const rest = s.cities.filter((id) => (solving?.has(id) ?? true) && !aheadDone?.has(id));
           if (rest.length) {
-            this.unsettled = new Set(rest);
+            this.pub.unsettled = new Set(rest);
             // their bars start from their own solve's share (the card's load ended without them)
-            for (const id of this.unsettled) this.bars.zonePlaces.delete(id);
+            for (const id of this.pub.unsettled) this.bars.zonePlaces.delete(id);
           }
         }
         // the load in hand ends with the card: the other zones show their own bars (`zoneProgress`)
@@ -739,26 +534,6 @@ export class DemandClient {
     }
   }
 
-  /**
-   * A change of focus ends the old city's cached answers and rejects its late replies. Checked by
-   * every query as well as by the effect on `activeCity`: effects run in no useful order, so a view
-   * that reacts to the same change could otherwise read the old city's cached cells (T-118: the
-   * commuter bubbles showed New York's cells for a Philadelphia selection).
-   */
-  syncFocus() {
-    const c = activeCity.peek();
-    const frame = worldFrameEpoch.peek();
-    if (c === this.focusCity && frame === this.focusFrame) return;
-    this.focusFrame = frame;
-    // T-1533: the zone now in view, if its pack waits to open in a worker, opens next there
-    if (c !== this.focusCity && ((this.fetching.has(c) && !this.opened.has(c)) || (this.fetchingBare.has(c) && !this.bareOpen.has(c)))) for (const w of this.workers) w.postMessage({ kind: "first", id: c } satisfies ToDemand);
-    this.focusCity = c;
-    this.focusEpoch++;
-    this.asides.wakeFocusAsks();
-    this.queries.cellsP = null;
-    this.queries.modesP = null;
-    this.queries.purposeP.clear();
-  }
 
   /** T-2453: a zone newly shown in the city view, if its pack waits to open in a worker, opens next
    * there after the zone in view's (the workers keep earlier `first` packs ahead of it) */
@@ -766,7 +541,7 @@ export class DemandClient {
     const c = this.packs.selectedZone();
     if (c === this.selFirst) return;
     this.selFirst = c;
-    if (c && ((this.fetching.has(c) && !this.opened.has(c)) || (this.fetchingBare.has(c) && !this.bareOpen.has(c)))) for (const w of this.workers) w.postMessage({ kind: "first", id: c } satisfies ToDemand);
+    if (c && ((this.fetching.has(c) && !this.opened.has(c)) || (this.packs.fetchingBare.has(c) && !this.packs.bareOpen.has(c)))) for (const w of this.workers) w.postMessage({ kind: "first", id: c } satisfies ToDemand);
   }
   private selFirst: CityId | null = null;
 
@@ -782,10 +557,10 @@ export class DemandClient {
     demandUpdating.value = false;
     marketComing.value = false;
 
-    this.onOpen.splice(0).forEach(w => w.f(false));
-    this.onAuxOpen.splice(0).forEach(w => w.f(false));
-    for (const q of this.pendingQueries.values()) q.done([]);
-    this.pendingQueries.clear();
+    this.packs.onOpen.splice(0).forEach(w => w.f(false));
+    this.packs.onAuxOpen.splice(0).forEach(w => w.f(false));
+    for (const q of this.queries.pendingQueries.values()) q.done([]);
+    this.queries.pendingQueries.clear();
     this.memCtrl.releaseRespawnWaits();
     this.endJob();
     this.hold = null;
@@ -794,37 +569,13 @@ export class DemandClient {
     this.asides.endAside();
     this.asides.dropSide();
     this.shownSnap.clear(this.version); // (T-4220)
-    this.pushed.clear();
+    this.pub.pushed.clear();
     zoneLoads.value = new Map();
     console.error("demand:", why);
     loadFailed(why, false, updated);
   }
 
-  /** Questions waiting on a worker's answer end empty, as at a failure; the views ask again. */
-  endQueries() {
-    for (const q of this.pendingQueries.values()) q.done([]);
-    this.pendingQueries.clear();
-    this.queries.endRows();
-    this.queries.modesP = null;
-    this.queries.purposeP.clear();
-    this.queries.aheadP.clear();
-  }
 
-  /** T-4220 (notes/T-4220.md, "Stage 7"): the figures every publish merges into and writes, the main pool's (with T-2045's
-   * and T-2605's put in). What is shown is these with a side job's over them (`sideOver`), so a side job's figures never
-   * become the main pool's and go the moment they stop being wanted. */
-  mainDays: DayDemand[] = demandByDay.peek();
-  get days(): DayDemand[] {
-    return this.mainDays;
-  }
-  set days(days: DayDemand[]) {
-    this.mainDays = days;
-    // (T-4307: what is kept, money, points, achievements, stars and the boarding account, reads the main pool's alone)
-    batch(() => {
-      mainDemandByDay.value = days;
-      demandByDay.value = this.asides.sideOver(days);
-    });
-  }
 
   /** T-1174, dev server only (`?debug=1`, `twDemand.client.debugPanic`): make worker `i` panic. */
   debugPanic(i = 0, when: "now" | "solve" = "now", oom = false) {
@@ -883,7 +634,7 @@ export class DemandClient {
     if (this.failed) { finalWorld.value = wv; return; }
     if (key === this.lastKey) {
       const same = this.latest();
-      if (same) this.netWorld.set(same, wv);
+      if (same) this.pub.netWorld.set(same, wv);
       if (same && !this.waiting && this.cur?.svc === same && demandView.peek()?.final && demandView.peek()?.version === this.cur.version) finalWorld.value = wv;
       // nothing demand reads changed: the solve in hand (or waiting) is the loaded game's; stations
       // built or removed on no line may reach other zones (T-2410)
@@ -896,20 +647,20 @@ export class DemandClient {
       return;
     }
     this.lastKey = key;
-    this.netWorld.set(svc, wv);
-    this.netSeq.set(svc, ++this.netCount); // (T-4220)
+    this.pub.netWorld.set(svc, wv);
+    this.asides.netSeq.set(svc, ++this.asides.netCount); // (T-4220)
     // T-2560: an edit after the cache's card went is an edit like any other
     this.cacheSolve = null;
     this.memCtrl.lastStir = performance.now();
-    if (!gameLoad) { this.editAt = this.memCtrl.lastStir; this.cache.noteEdit(); }
-    if (gameLoad) this.uncovered = [];
-    else this.uncovered.push({ svc, minute: clock.minute.peek() });
-    if (this.uncovered.length > 50) this.uncovered.splice(1, 1); // (the oldest's minute is what counts)
-    demandBehindFrom.value = this.uncovered[0]?.minute ?? null;
+    if (!gameLoad) { this.pub.editAt = this.memCtrl.lastStir; this.cache.noteEdit(); }
+    if (gameLoad) this.pub.uncovered = [];
+    else this.pub.uncovered.push({ svc, minute: clock.minute.peek() });
+    if (this.pub.uncovered.length > 50) this.pub.uncovered.splice(1, 1); // (the oldest's minute is what counts)
+    demandBehindFrom.value = this.pub.uncovered[0]?.minute ?? null;
     // T-2045: the focus pool is a game load's; an edit's network ends it (T-4220: the side pool stays for the edit)
     if (!gameLoad) this.asides.endFocus();
     else { this.asides.endAside(); this.asides.dropSide(); if (svc.stations.length) this.asides.startFocus(); }
-    if (gameLoad) { this.shownSnap.clear(this.version); this.pushed.clear(); } // (T-4220, T-4265: another game's figures)
+    if (gameLoad) { this.shownSnap.clear(this.version); this.pub.pushed.clear(); } // (T-4220, T-4265: another game's figures)
     demandUpdating.value = true;
     demandStep.value = { done: 0, of: 1 }; // T-1790: no count until the solve's own steps are known
     // T-1223: a game loaded with no stations ahead makes its fine set afresh; an edit marks its zones
@@ -982,15 +733,15 @@ export function demandWorkersWasmMB(): { solving: number[]; aux: number } | null
   const m = client.memory();
   return { solving: m.filter((x) => !x.aux).map((x) => x.wasm), aux: m.filter((x) => x.aux).reduce((a, x) => a + x.wasm, 0) };
 }
-export const coresEstimate = (n: number): CoresEstimate | null => client?.coresEstimate(n) ?? null;
+export const coresEstimate = (n: number): CoresEstimate | null => client?.memCtrl.coresEstimate(n) ?? null;
 /** the solving workers running now, null before the pool starts */
 export const coresRunning = (): number | null => client?.running() ?? null;
 /** the solving workers running when memory holds the pool below what Auto or the player's pick asked for, else null */
 export const coresCapped = (): number | null => client?.capped() ?? null;
 /** the solving workers Auto gives: the game in hand's (`autoCores`), before one the device's */
-export const coresAuto = (): number => client?.autoCores() ?? poolSize(null);
+export const coresAuto = (): number => client?.memCtrl.autoCores() ?? poolSize(null);
 /** the slider's pick differs from the one the pool started with: it applies from the next load */
-export const coresChanged = (): boolean => !!client && client.picked !== coresPicked();
+export const coresChanged = (): boolean => !!client && client.memCtrl.picked !== coresPicked();
 
 /** T-351: the page starts a new game (`?new=1`, or the start menu's New game, T-677): no stations,
  * so the viewed zone opens bare from the start. */
@@ -1005,15 +756,15 @@ export function startDemand(city = HOME_CITY, newGame = false) {
   SAVED_GAME = !newGame;
   const c = (client = new DemandClient(city));
   onLoadStop((why) => c.fail(why));
-  onLoadStuck(() => c.restartStuck()); // T-3781
-  setDownloadProbe(() => c.oldestDownload()); // T-2756
-  setUnitQuietProbe(() => c.unitQuietMs()); // T-4343
+  onLoadStuck(() => c.memCtrl.restartStuck()); // T-3781
+  setDownloadProbe(() => c.packs.oldestDownload()); // T-2756
+  setUnitQuietProbe(() => c.solver.unitQuietMs()); // T-4343
   setTripQuery((from, to, purpose) => c.queries.trip(from, to, purpose)); // T-195
   setMarketTripQuery((end, cells, far, farGid, near) => c.queries.marketTrip(end, cells, far, farGid, near)); // T-866, T-885
   setRowsSource((key, place) => c.queries.corridorRows(key, place)); // T-2136
   setEverydaySource((place) => c.queries.everydayPartners(place)); // T-4610
   setZoneSource((place, x, y, max) => c.queries.zoneNear(place, x, y, max)); // T-4753
-  setDemandQueries({ transfers: (members) => c.queries.transfers(members), platformTransfers: () => c.queries.platformTransfers(), cityCells: (city) => c.queries.cityCells(city), cellModes: (purpose, city, terminals) => c.queries.purposeModes(purpose ?? "all", city, terminals), stationRiders: (id, top, members) => c.queries.stationRiders(id, top, members), flows: (end, cells) => c.queries.flows(end, cells), intercitySelection: (end, cells, still) => c.queries.intercitySelection(end, cells, still), intercityStation: (id, members) => c.queries.intercityStation(id, members), tripLengths: (zone) => c.queries.tripLengths(zone), legsKey: (zone) => c.legsKey(zone), askedStale: (p) => c.queries.askedStale(p) });
+  setDemandQueries({ transfers: (members) => c.queries.transfers(members), platformTransfers: () => c.queries.platformTransfers(), cityCells: (city) => c.queries.cityCells(city), cellModes: (purpose, city, terminals) => c.queries.purposeModes(purpose ?? "all", city, terminals), stationRiders: (id, top, members) => c.queries.stationRiders(id, top, members), flows: (end, cells) => c.queries.flows(end, cells), intercitySelection: (end, cells, still) => c.queries.intercitySelection(end, cells, still), intercityStation: (id, members) => c.queries.intercityStation(id, members), tripLengths: (zone) => c.queries.tripLengths(zone), legsKey: (zone) => c.pub.legsKey(zone), askedStale: (p) => c.queries.askedStale(p) });
   if (tracing()) startDemandTrace(c); // T-4206
   if (new URLSearchParams(location.search).get("debug") === "1") (window as any).twDemand = { addressLimited, poolSize, marketOff, cores: { max: coresMax, auto: coresAuto, running: coresRunning, changed: coresChanged, estimate: coresEstimate }, client: c, log: c.log, days: () => demandByDay.peek(), start: c.start, resubmit: () => c.resubmit(), view: () => demandView.peek(), cities: () => cityDemandViews.peek(), nearby: () => nearbyZones.peek(), intercity: () => intercityDemand.peek(), activeCity, cellModes: () => c.queries.cellModes(), stationRiders: (id: string) => c.queries.stationRiders(id), cityCells: () => c.queries.cityCells(), flows: (end: "home" | "work", cells: Uint32Array) => c.queries.flows(end, cells), intercitySelection: (end: "home" | "work", cells: Uint32Array) => c.queries.intercitySelection(end, cells), intercityStation: (id: string) => c.queries.intercityStation(id), transfers: (members: string[]) => c.queries.transfers(members), trip: (from: [number, number], to: [number, number], purpose?: number) => c.queries.trip(from, to, purpose), tripLengths: (zone?: CityId) => c.queries.tripLengths(zone) };
   return c;
@@ -1021,7 +772,7 @@ export function startDemand(city = HOME_CITY, newGame = false) {
 
 /** T-889: a loading save's built stations (clockClient's onStationsAhead). */
 export function stationsAhead(frame: FrameSpec, xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
-  client?.stationsAhead(frame, xy, fine, built, costs);
+  client?.packs.stationsAhead(frame, xy, fine, built, costs);
 }
 
 /** T-1539: a loading save's network key (clockClient's onNetAhead); T-5453: `saved`, the game just written's. */
@@ -1036,10 +787,10 @@ export function submitNetwork(snap: NetworkSnapshot) {
 
 /** T-3869: a save that found no memory has the workers replaced (clockClient's onSaveRoom). */
 export function saveRoom() {
-  client?.restartForSave();
+  client?.memCtrl.restartForSave();
 }
 
 /** T-3628: try the packs that failed to download again now (the tab came back, the browser went online). */
 export function retryPackDownloads() {
-  client?.retryBroken();
+  client?.packs.retryBroken();
 }

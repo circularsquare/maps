@@ -30,7 +30,7 @@ import { packService, periodsOfWorker, PERIOD_STRIDE } from "./demandPack";
 import { GROW_ROOM, MEM_BASE, MEM_WORKER } from "./demandClientCores";
 import type { DemandClient, Result, Service, Solve } from "./demandClient";
 
-/** T-4220 (?debug=1, `twDemand.client.asideLog`): a side job decided. `version` its own, `on` the running whole solve's,
+/** T-4220 (?debug=1, `twDemand.client.asides.asideLog`): a side job decided. `version` its own, `on` the running whole solve's,
  * `held` whether its network was held behind that solve (else that solve's own); `at` and `endAt` performance.now() */
 export interface AsideLog {
   version: number; on: number; gen: number; held: boolean; at: number; endAt?: number;
@@ -57,6 +57,9 @@ const ASIDE_START_MS = 1500;
 const ASIDE_FAILS = 2;
 
 export class DemandAside {
+  /** a network's place in the order networks came in (`submitNetwork`), for "the side job's network or a newer one" */
+  netSeq = new WeakMap<Service, number>();
+  netCount = 0;
   constructor(private h: DemandClient) {}
 
   /**
@@ -121,7 +124,7 @@ export class DemandAside {
     clearTimeout(this.asideTimer);
     this.asideTimer = 0;
     if (this.asideJob || !this.asideWanted()) return;
-    const wait = this.h.editAt + ASIDE_QUIET_MS - performance.now();
+    const wait = this.h.pub.editAt + ASIDE_QUIET_MS - performance.now();
     if (wait > 0) this.asideTimer = window.setTimeout(() => this.asideSoon(), wait + 5);
     else this.asideGo();
   }
@@ -129,7 +132,7 @@ export class DemandAside {
   /** T-4220: the zones the main pool's solve of `svc` would cover, in the registry's order: those open and those it
    * needs (one not open yet is refused by the plan, as one opened since the snapshot); null while its reach is not known */
   private asideCities(svc: Service): CityId[] | null {
-    const need = this.h.solveNeed(svc);
+    const need = this.h.packs.solveNeed(svc);
     return need && CITIES.map((c) => c.id).filter((id) => this.h.opened.has(id) || need.has(id));
   }
 
@@ -217,7 +220,7 @@ export class DemandAside {
     let results = 0;
     // (each cluster's periods, by its zones)
     const got = new Map<string, (Result | undefined)[]>();
-    this.asideSeq = this.h.netSeq.get(svc) ?? -1;
+    this.asideSeq = this.netSeq.get(svc) ?? -1;
     const done = await this.asideAsk(pool, (p) => p.asideSolve({ kind: "solve", version, net, ids, rounds: ROUNDS, ...(perfOff("chunks") ? { exactMarket: true } : {}), ...(perfOff("farChunks") ? { nearChunks: true } : {}), ...(perfOff("periods") ? { fresh: true } : {}), aside: { gen, cities, shown: now } }), (m) => {
       if (m.kind === "asideDone" && m.version === version) return m;
       if (m.kind === "result" && m.version === version && m.cluster?.aside) {
@@ -250,7 +253,7 @@ export class DemandAside {
   private asideNothing(svc: Service) {
     this.asideNone.add(svc);
     const o = this.side;
-    if (o && (this.h.netSeq.get(svc) ?? -1) > o.seq) this.dropOverlay();
+    if (o && (this.netSeq.get(svc) ?? -1) > o.seq) this.dropOverlay();
   }
 
   /** T-4220: a side job decided, its log entry ended (on the dev server, the console's line) */
@@ -283,13 +286,13 @@ export class DemandAside {
    * pool's. Resolves why nothing was shown, or "".
    */
   private asideShow(ent: AsideLog, svc: Service, shown: AsideShown, plan: AsideAnswer, got: Map<string, (Result | undefined)[]>): Promise<string> {
-    const seq = this.h.netSeq.get(svc) ?? -1, game = gameLoadSeq.peek();
+    const seq = this.netSeq.get(svc) ?? -1, game = gameLoadSeq.peek();
     const { net, layout } = packService(svc);
     return new Promise<string>((done) => this.h.pub.inOrder(async () => {
       let why = "";
       try {
         // i18n-ignore (the dev log's)
-        const gone = () => (game !== gameLoadSeq.peek() ? "another game" : this.h.latest() !== svc ? "a newer network came" : !this.h.days[0]?.view ? "nothing on screen" : "");
+        const gone = () => (game !== gameLoadSeq.peek() ? "another game" : this.h.latest() !== svc ? "a newer network came" : !this.h.pub.days[0]?.view ? "nothing on screen" : "");
         if ((why = gone())) return;
         const off = new Uint32Array(net.lineN.length + 1);
         for (let l = 0; l < net.lineN.length; l++) off[l + 1] = off[l] + net.lineN[l];
@@ -312,10 +315,10 @@ export class DemandAside {
         // i18n-ignore
         if (!keep.length) return void (why = clusters.length ? "the main pool showed its network first" : "no cluster whole");
         const ids = new Set(layout.map((l) => l.id));
-        this.side = { svc, seq, game, version: ent.version, removed: new Set([...this.h.days[0].view!.lines.keys()].filter((id) => !ids.has(id))), clusters: keep };
-        this.h.days = this.h.mainDays;
-        const under = this.h.mainDays[0].view!;
-        linesSettled(keep.flatMap((c) => (c.ests[0].view ? [...this.sideTakes(c, under, c.ests[0].view)] : [])), this.h.netWorld.get(svc) ?? -1);
+        this.side = { svc, seq, game, version: ent.version, removed: new Set([...this.h.pub.days[0].view!.lines.keys()].filter((id) => !ids.has(id))), clusters: keep };
+        this.h.pub.days = this.h.pub.mainDays;
+        const under = this.h.pub.mainDays[0].view!;
+        linesSettled(keep.flatMap((c) => (c.ests[0].view ? [...this.sideTakes(c, under, c.ests[0].view)] : [])), this.h.pub.netWorld.get(svc) ?? -1);
         ent.shown = keep.length;
       } finally {
         done(why);
@@ -394,7 +397,7 @@ export class DemandAside {
    * newer one, the side pool ends too (`asideIdle` keeps it through an older final, for an edit made during the next
    * whole solve). */
   sideCovered(s: Solve, zones: readonly CityId[] | null) {
-    const seq = this.h.netSeq.get(s.svc) ?? -1;
+    const seq = this.netSeq.get(s.svc) ?? -1;
     if (!zones) this.coveredAll = Math.max(this.coveredAll, seq);
     else for (const id of zones) this.coveredAt.set(id, Math.max(this.coveredAt.get(id) ?? -1, seq));
     const o = this.side;
@@ -406,7 +409,7 @@ export class DemandAside {
     }
     // (T-4307: the job in hand's figures could then never be shown: a hung or slow one ends here too)
     const job = this.asideJob;
-    if (seq >= (job ? this.h.netSeq.get(job.svc) ?? -1 : this.asideSeq)) this.endAside();
+    if (seq >= (job ? this.netSeq.get(job.svc) ?? -1 : this.asideSeq)) this.endAside();
   }
   /** the newest network a final of the main pool has been shown for in any of `zones` */
   private coveredFrom(zones: readonly CityId[]): number {
@@ -417,13 +420,13 @@ export class DemandAside {
    * screen (the edit there undone) is of an edit the player no longer has: it goes, and the main pool's figures show */
   private sideFresh(svc: Service, plan: AsideAnswer) {
     const o = this.side;
-    if (!o || (this.h.netSeq.get(svc) ?? -1) <= o.seq) return;
+    if (!o || (this.netSeq.get(svc) ?? -1) <= o.seq) return;
     const fresh = new Set(plan.fresh.map((z) => z.id));
     const keep = o.clusters.filter((c) => c.fresh.every((id) => fresh.has(id)));
     if (keep.length === o.clusters.length) return;
     o.clusters = keep;
     if (!keep.length) this.side = null;
-    this.h.days = this.h.mainDays;
+    this.h.pub.days = this.h.pub.mainDays;
   }
 
   /** T-4220: another game: the side job's figures and what the main pool has shown go */
@@ -439,7 +442,7 @@ export class DemandAside {
   dropOverlay() {
     if (!this.side) return;
     this.side = null;
-    this.h.days = this.h.mainDays;
+    this.h.pub.days = this.h.pub.mainDays;
   }
 
   /** T-4220: the side pool, started if it is not running (T-2605's refine aside ends: its zone's figures stay shown until
@@ -452,7 +455,7 @@ export class DemandAside {
       message: (_, msg) => this.atake?.(msg),
       opened: (id) => { this.aopening.get(id)?.(); this.aopening.delete(id); },
       // i18n-ignore
-      failed: (why) => { console.warn(`demand: the side pool stopped (${why})`); this.h.lastTrouble = `side pool stopped: ${why}`; this.asideBroken = true; this.asideFails++; this.endAside(); },
+      failed: (why) => { console.warn(`demand: the side pool stopped (${why})`); this.h.memCtrl.lastTrouble = `side pool stopped: ${why}`; this.asideBroken = true; this.asideFails++; this.endAside(); },
     }, this.h.viewMsg(), false, ASIDE_MAX_ZONES));
   }
 
@@ -523,7 +526,7 @@ export class DemandAside {
    * pack (`OPEN_CITY_MS`, `OPEN_MS_PER_MB`), one after another in its one worker */
   private asideOpenMs(zones: { id: CityId; level: number }[]): number {
     const p = this.apool;
-    return zones.reduce((ms, { id, level }) => (p?.open.includes(id) && this.alevel.get(id) === level ? ms : ms + OPEN_CITY_MS + OPEN_MS_PER_MB.city * (this.h.bytes.get(id) ?? GUESS_BYTES) / 1e6), 0);
+    return zones.reduce((ms, { id, level }) => (p?.open.includes(id) && this.alevel.get(id) === level ? ms : ms + OPEN_CITY_MS + OPEN_MS_PER_MB.city * (this.h.packs.bytes.get(id) ?? GUESS_BYTES) / 1e6), 0);
   }
 
   /** T-4220: the main pool's expected ms to the edit's lines: the running whole solve's time left, and for a network held
@@ -531,7 +534,7 @@ export class DemandAside {
   private asideMainMs(s: Solve, held: boolean, plan: AsideAnswer): number | null {
     const left = unitsLeft(s, this.h.computeN, performance.now());
     if (left === null || !held || plan.ms === null || !plan.periods.length) return left;
-    const most = Math.max(...this.h.periodsOf.slice(0, this.h.computeN).map((qs) => plan.periods.filter((q) => qs.includes(q)).length));
+    const most = Math.max(...this.h.memCtrl.periodsOf.slice(0, this.h.computeN).map((qs) => plan.periods.filter((q) => qs.includes(q)).length));
     return left + plan.ms * most / plan.periods.length;
   }
 
@@ -554,7 +557,7 @@ export class DemandAside {
   }
 
   /**
-   * T-4220 stage 3, dev server only (`?debug=1`, `twDemand.client.asidePlan()`): the side job's plan for the newest
+   * T-4220 stage 3, dev server only (`?debug=1`, `twDemand.client.asides.asidePlan()`): the side job's plan for the newest
    * network against the snapshot held, in the side pool, logged and returned.
    */
   async asidePlan(): Promise<AsideAnswer | null> {
@@ -576,7 +579,7 @@ export class DemandAside {
   }
 
   /**
-   * T-4220 stage 4, dev server only (`?debug=1`, `twDemand.client.aside()`): a side job for the newest network against the
+   * T-4220 stage 4, dev server only (`?debug=1`, `twDemand.client.asides.aside()`): a side job for the newest network against the
    * snapshot held, in the side pool: planned, its fresh zones opened there at the level the snapshot's solve held them
    * (refused when the main pool holds one at another level now), then solved, whatever the start rule would say. Logs
    * `T4220 aside ...` and returns the plan, its end (`asideDone`), its results by period and bubble sums, and from those
@@ -615,7 +618,7 @@ export class DemandAside {
       const res = PERIODS.map((_, q) => rs.find((r) => r.period === q));
       if (res.some((r) => !r)) continue;
       const own = new Set(rs[0].cluster!.lines);
-      const [d] = dayViews({ version, round: ROUNDS, final: true, layout: layout.filter((_, i) => own.has(i)), res: res.map((r) => dayResultOf(r!)), dayTable: this.h.dayTable, peakHourFactor: PERIODS.map((_, q) => this.h.periodTable[q * PERIOD_STRIDE + 5] ?? 1), solved: [], places: INTERCITY_PLACES.length, days: [0], noCorridors: true });
+      const [d] = dayViews({ version, round: ROUNDS, final: true, layout: layout.filter((_, i) => own.has(i)), res: res.map((r) => dayResultOf(r!)), dayTable: this.h.solver.dayTable, peakHourFactor: PERIODS.map((_, q) => this.h.solver.periodTable[q * PERIOD_STRIDE + 5] ?? 1), solved: [], places: INTERCITY_PLACES.length, days: [0], noCorridors: true });
       for (const [id, l] of d.view.lines) lines[id] = l.ridersPerDay;
       for (const [id, st] of d.view.stations) stations[id] = st.boardings;
     }
@@ -661,7 +664,7 @@ export class DemandAside {
   refineAside() {
     const id = activeCity.peek(), s = this.h.cur, svc = this.h.latest();
     if (this.h.levels.lod !== "auto" || this.h.failed || this.h.hold || gameLoadArmed() || this.asideJob || this.asideTimer || (this.fpool?.alive && !this.frefine)) return;
-    if (!s || !svc || !this.h.solver.firm() || !this.h.solveNeed(svc)?.has(id)) return;
+    if (!s || !svc || !this.h.solver.firm() || !this.h.packs.solveNeed(svc)?.has(id)) return;
     // the zone gone fine, which the solve in hand covers coarse; or an edit of the zone held behind that solve
     const relevel = this.h.levels.levelPosted.has(id) && this.h.levels.levelFor(id) === LOD_FINE && s.cities.includes(id) && this.coarseIn(s, id);
     const edit = svc !== s.svc && this.asideNone.has(svc) && this.side?.svc !== svc && (this.h.levels.edited.get(id) ?? -Infinity) > Date.now() - (performance.now() - s.arrivedAt);
@@ -713,7 +716,7 @@ export class DemandAside {
     this.fpool = new FocusPool(n, Array.from({ length: n }, (_, i) => periodsOfWorker(i, n)), {
       message: (i, msg) => this.focusMessage(i, msg),
       opened: (id) => { (this.fopened ??= new Map()).set(id, performance.now()); this.focusSoon(); },
-      failed: (why) => { console.warn(`demand: the focus pool stopped (${why})`); this.h.lastTrouble = `focus pool stopped: ${why}`; this.endFocus(); }, // i18n-ignore
+      failed: (why) => { console.warn(`demand: the focus pool stopped (${why})`); this.h.memCtrl.lastTrouble = `focus pool stopped: ${why}`; this.endFocus(); }, // i18n-ignore
     }, this.h.viewMsg(), perfOff("focusAux"));
   }
 
@@ -737,7 +740,7 @@ export class DemandAside {
    * the workers' solve with no round of it; `fsent` is woken when a focus solve is sent or the pool ends */
   focusComing(): boolean {
     const id = activeCity.peek(), svc = this.h.latest(), s = this.h.cur;
-    if (!this.fpool?.alive || !this.h.cache.cacheShown() || this.focusAsked(id) || !svc || !this.h.solveNeed(svc)?.has(id)) return false;
+    if (!this.fpool?.alive || !this.h.cache.cacheShown() || this.focusAsked(id) || !svc || !this.h.packs.solveNeed(svc)?.has(id)) return false;
     const a = s?.ahead?.cities.includes(id) ? s.clusterRes?.get(s.ahead.key)?.published ?? -1 : -1;
     return !(s && s.svc === svc && Math.max(s.published, a) >= 0);
   }
@@ -758,7 +761,7 @@ export class DemandAside {
     this.fpool = this.fsolve = this.frefine = null;
     this.fpushed.clear();
     this.ffetching.clear();
-    for (const [id, q] of this.h.pendingQueries) if (q.focus) { this.h.pendingQueries.delete(id); q.done([]); }
+    for (const [id, q] of this.h.queries.pendingQueries) if (q.focus) { this.h.queries.pendingQueries.delete(id); q.done([]); }
     this.wakeFocusAsks();
   }
 
@@ -779,7 +782,7 @@ export class DemandAside {
     if (dv?.version === CACHE_VERSION) {
       if (s.svc !== this.h.log.find((x) => x.version === CACHE_VERSION)?.svc) return;
       const id = f?.cities[0] ?? activeCity.peek(), a = s.ahead?.cities.includes(id) ? s.clusterRes?.get(s.ahead.key)?.published ?? -1 : -1;
-      const asked = f && f.svc === s.svc && (f.published < 0 || [...this.h.pendingQueries.values()].some((q) => q.focus));
+      const asked = f && f.svc === s.svc && (f.published < 0 || [...this.h.queries.pendingQueries.values()].some((q) => q.focus));
       if (asked && Math.max(s.published, a) < 0) return;
       this.fretiredAt = performance.now();
       return this.stopFocusPool();
@@ -813,7 +816,7 @@ export class DemandAside {
     const view = viewedZone.peek() && zonesLoadForView.peek() ? activeCity.peek() : null;
     const sel = early || !svc || perfOff("focusSelected") || this.h.cache.cacheShown() ? null : this.h.packs.selectedZone();
     if (!sel) return view;
-    const need = this.h.solveNeed(svc);
+    const need = this.h.packs.solveNeed(svc);
     if (view && need?.has(view) && !this.fshown.has(view)) return view;
     const f = this.fsolve;
     if (f?.svc === svc && f.cities[0] === sel) return sel;
@@ -835,7 +838,7 @@ export class DemandAside {
     const svc = early ? null : this.h.latest();
     const id = this.focusTarget(svc, early);
     if (!id) return;
-    if (!(svc ? this.h.solveNeed(svc) : early ? this.h.packs.reachedSet(a!.svc) : null)?.has(id)) return;
+    if (!(svc ? this.h.packs.solveNeed(svc) : early ? this.h.packs.reachedSet(a!.svc) : null)?.has(id)) return;
     if (focusZones.peek().get(id) || (this.fsolve?.cities[0] === id && this.fsolve.svc === svc)) return;
     if (!p.holds(id)) {
       if (this.ffetching.has(id)) return;
@@ -923,16 +926,16 @@ export class DemandAside {
         return void this.retireFocus();
       }
       // (the load's own solve further on than a round before the last, or landed)
-      if (!this.fpool || (!final && w && !w.rough && w.svc === s.svc && w.published > round) || (w && this.h.cityVersion.get(id) === w.version)) return void this.retireFocus();
+      if (!this.fpool || (!final && w && !w.rough && w.svc === s.svc && w.published > round) || (w && this.h.pub.cityVersion.get(id) === w.version)) return void this.retireFocus();
       const ests = await this.h.pub.daysOf(s, lines, round, false, res, true);
       if (!this.fpool) return;
-      const shown = this.h.days[0].view;
+      const shown = this.h.pub.days[0].view;
       const alone = !shown || (shown.version === s.version);
-      const days = alone ? await this.h.pub.daysOf(s, s.layout, round, false, res) : this.withZone(this.h.days, ests, [id], false, new Set(s.layout.map((l) => l.id)));
+      const days = alone ? await this.h.pub.daysOf(s, s.layout, round, false, res) : this.withZone(this.h.pub.days, ests, [id], false, new Set(s.layout.map((l) => l.id)));
       if (!this.fpool) return;
       // (before the figures go out: the bubbles' effect asks at once where they come from, T-2508)
       this.fshown.set(id, { s, ests, round });
-      this.h.days = days;
+      this.h.pub.days = days;
       focusZones.value = new Map(focusZones.peek()).set(id, final);
       if (!alone) this.h.pub.askTurn(); // T-2453
       const l = this.flog.find((x) => x.version === s.version);
@@ -951,10 +954,10 @@ export class DemandAside {
   private publishRefine(s: Solve, round: number, res: Result[]) {
     const id = s.cities[0], final = round >= ROUNDS;
     this.h.pub.inOrder(async () => {
-      if (this.frefine !== id || !this.h.days[0]?.view) return;
+      if (this.frefine !== id || !this.h.pub.days[0]?.view) return;
       // (the main pool's own solve of the network, sent since, has shown the zone)
       const w = this.h.cur;
-      if (w && w.svc === s.svc && w.version > s.version && (this.h.cityVersion.get(id) === w.version || w.published >= ROUNDS)) return void this.endFocus();
+      if (w && w.svc === s.svc && w.version > s.version && (this.h.pub.cityVersion.get(id) === w.version || w.published >= ROUNDS)) return void this.endFocus();
       // (T-2793: only lines the shown figures have none for: on any other, its stops changed or not, its riders from
       // this zone alone would read far below the shown ones)
       const dv = demandView.peek();
@@ -963,7 +966,7 @@ export class DemandAside {
       if (this.frefine !== id) return;
       const ests = lines.length ? days : days.map((d) => (d.view ? { ...d, view: { ...d.view, lines: new Map(), stations: new Map(), purposes: new Map() } } : d));
       this.fshown.set(id, { s, ests, round });
-      this.h.days = this.withZone(this.h.days, ests, [id], false, new Set(s.layout.map((l) => l.id)), true);
+      this.h.pub.days = this.withZone(this.h.pub.days, ests, [id], false, new Set(s.layout.map((l) => l.id)), true);
       focusZones.value = new Map(focusZones.peek()).set(id, final);
       this.h.pub.askTurn();
       const l = this.flog.find((x) => x.version === s.version);

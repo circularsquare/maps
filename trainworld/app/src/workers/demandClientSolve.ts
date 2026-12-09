@@ -27,6 +27,7 @@ import { isQuery, type FromDemand, type SplitPlan, type ToDemand } from "./deman
 import { addParts } from "./demandSums";
 import { MARKET_UNIT } from "./demandPlan";
 import { MARKET } from "./demandCache";
+import type { Box } from "./demandClusters";
 import { packService, PERIOD_STRIDE } from "./demandPack";
 import { EARLY_ROUND, isMarket, marketItem, marketZone, ROUNDS, unitsLeft } from "./demandLoadModel";
 import type { DemandClient } from "./demandClient";
@@ -36,6 +37,8 @@ import {
   LOCAL_CHAIN_MS,
   LOCAL_SHARE,
   RESTART_SHARE,
+  UNIT_QUIET_FIRST_MS,
+  UNIT_QUIET_SLACK,
   type Reply,
   type Result,
   type Service,
@@ -45,7 +48,40 @@ import {
 export class DemandClientSolve {
   private rough: { svc: Service; id: CityId } | null = null;
 
+  /** each city pack's cells' box (from a worker's `opened`), which workers not holding it join clusters by */
+  boxes = new Map<CityId, Box>();
+  /** each city pack's everyday purposes (from a solving worker's `opened`; the aux worker opens none) */
+  kinds = new Map<CityId, number>();
+  /** demand_periods() from the first worker: PERIOD_STRIDE numbers per period */
+  periodTable: number[] = [];
+  /** T-260 `day_factors()` from the first worker: load factor per kind of day, purpose and
+   * period, then each day's trip rate per purpose (sim/src/demand/days.rs) */
+  dayTable: number[] = [];
+  /** `airport_visitors()` from the first worker, for the questions */
+  airportVisitors = 0;
+  /** solving workers that have sent `done` for the solve in hand */
+  doneBy = new Set<number>();
+  /** T-3781: each worker's last message (when, its kind), and the barrier solve period it started and has not
+   * sent the result of */
+  heard: ({ at: number; kind: string } | undefined)[] = [];
+  inUnit: ({ version: number; round: number; period: number; at: number } | null | undefined)[] = [];
+  /** T-4343: the longest period any worker has solved on this page, start to result, ms, and the solve the last one
+   * to end was of */
+  unitMsMax = 0;
+  unitTimedIn = -1;
+
   constructor(private readonly h: DemandClient) {}
+
+  /** T-4343: the quiet the loading card's watchdog allows while a solving worker is inside a period: a worker says
+   * nothing from a period's start to its result, and on a big save solved on one worker a period runs for minutes
+   * (past 8 on a 0.4.6 player's laptop), so a quiet that long is the work. UNIT_QUIET_SLACK times the longest period
+   * this page has timed once one of this solve's has ended (an earlier solve's may have taken a millisecond), else
+   * UNIT_QUIET_FIRST_MS; 0 when no worker is inside one of this solve's. */
+  unitQuietMs(): number {
+    const v = this.h.cur?.version;
+    if (!this.inUnit.some((u, i) => u && i < this.h.computeN && u.version === v)) return 0;
+    return this.unitTimedIn === v ? UNIT_QUIET_SLACK * this.unitMsMax : UNIT_QUIET_FIRST_MS;
+  }
 
   /** Send the waiting service when everything it needs is open; or solve again for a city opened
    * since the newest solve (the viewed city after a pan). */
@@ -79,7 +115,7 @@ export class DemandClientSolve {
     // T-325: a solve waits for, and covers, the cities stations reach and those opened in every
     // worker; a zone opened bare is never waited for and starts no solve
     if (this.h.waiting) {
-      const need = this.h.solveNeed(this.h.waiting.svc);
+      const need = this.h.packs.solveNeed(this.h.waiting.svc);
       if (need && this.h.packs.allOpen(need)) {
         const w = this.h.waiting;
         this.h.waiting = null;
@@ -88,7 +124,7 @@ export class DemandClientSolve {
       return;
     }
     const s = this.h.cur;
-    const need = s && this.h.solveNeed(s.svc);
+    const need = s && this.h.packs.solveNeed(s.svc);
     if (!s || !need || !this.h.packs.allOpen(need)) return;
     // a city opened since the newest solve (also one that finished loading after the view moved
     // away again: it is open, so solve it rather than leave its load unfinished)
@@ -196,7 +232,7 @@ export class DemandClientSolve {
 
   dispatch(svc: Service, arrivedAt: number, refresh = false) {
     this.h.memCtrl.capPool();
-    this.h.doneBy.clear();
+    this.doneBy.clear();
     this.h.pub.clearRefreshTimer();
     const { net, layout, ids } = packService(svc);
     const version = ++this.h.version;
@@ -204,7 +240,7 @@ export class DemandClientSolve {
     const cities = CITIES.map((c) => c.id).filter((id) => this.h.opened.has(id));
     // the load in hand ends with this solve if it covers every city of it the solves must (T-325:
     // a zone opened bare needs none)
-    const need = this.h.solveNeed(svc);
+    const need = this.h.packs.solveNeed(svc);
     if (this.h.job && this.h.jobNeedsSolve(this.h.job) && this.h.job.cities.every((id) => cities.includes(id) || (need !== null && !need.has(id)))) this.h.job.version = version;
     this.h.pub.keepShownSums(null);
     // T-232: a re-solve after an edit keeps the last final result shown until its own final round,
@@ -288,7 +324,7 @@ export class DemandClientSolve {
     const cities = s.cities.map((id) => {
       const hs = this.h.solvingHolders(id);
       const sv = this.h.holding!.solver(id);
-      return { id, box: this.h.boxes.get(id) ?? null, by: hs[0], ...(sv && hs.length > 1 ? { solver: [...sv] } : {}), kinds: this.h.kinds.get(id) ?? 0 };
+      return { id, box: this.boxes.get(id) ?? null, by: hs[0], ...(sv && hs.length > 1 ? { solver: [...sv] } : {}), kinds: this.kinds.get(id) ?? 0 };
     });
     const mhs = s.markets.length ? this.h.solvingHolders(MARKET) : [];
     const msv = s.markets.length ? this.h.holding.solver(MARKET_UNIT) : undefined;
@@ -308,13 +344,13 @@ export class DemandClientSolve {
   /** A question's answer (from either pool): true if `msg` is one. */
   reply(i: number, msg: FromDemand): msg is Reply {
     if (!isQuery(msg)) return false;
-    const w = this.h.pendingQueries.get(msg.id);
+    const w = this.h.queries.pendingQueries.get(msg.id);
     if (!w) return true;
     const t = msg as { qStart?: number; qMs?: number };
-    this.h.qlog.find((q) => q.id === msg.id)?.replies.push({ w: i, start: t.qStart ?? 0, ms: t.qMs ?? 0, at: performance.timeOrigin + performance.now() });
+    this.h.queries.qlog.find((q) => q.id === msg.id)?.replies.push({ w: i, start: t.qStart ?? 0, ms: t.qMs ?? 0, at: performance.timeOrigin + performance.now() });
     w.replies.push(msg);
     if (--w.left === 0) {
-      this.h.pendingQueries.delete(msg.id);
+      this.h.queries.pendingQueries.delete(msg.id);
       w.done(w.replies);
       // (T-2533: a moment for the questions that follow from this one, a far end's spread after its sums)
       if (w.focus && this.h.cache.cacheShown()) { clearTimeout(this.h.asides.retireTimer); this.h.asides.retireTimer = window.setTimeout(() => this.h.asides.retireFocus(), 1500); }
@@ -344,13 +380,13 @@ export class DemandClientSolve {
   }
 
   receive(i: number, msg: FromDemand) {
-    this.h.heard[i] = { at: performance.now(), kind: msg.kind };
+    this.heard[i] = { at: performance.now(), kind: msg.kind };
     if (msg.kind === "failed") return isMemoryFailure(msg.error) ? this.h.memCtrl.workerDied(i, msg.error) : this.h.fail(`worker ${i}: ${msg.error}`); // i18n-ignore
     // i18n-ignore
     if (msg.kind === "dead") return this.h.memCtrl.workerDied(i, `${msg.error}${msg.panic ? ` (${msg.panic})` : ""}, ${Math.round(msg.memBytes / 2 ** 20)} MB of WASM memory`);
     if (msg.kind === "packOpened") {
       const item = msg.market ? marketItem(msg.id) : msg.id;
-      if (i < this.h.computeN && this.h.holds(i, item)) this.h.packAcks.set(item, (this.h.packAcks.get(item) ?? 0) + 1);
+      if (i < this.h.computeN && this.h.holds(i, item)) this.h.packs.packAcks.set(item, (this.h.packs.packAcks.get(item) ?? 0) + 1);
       markStep();
       return this.h.bars.progressSoon();
     }
@@ -358,13 +394,13 @@ export class DemandClientSolve {
     if (this.reply(i, msg)) return;
     markAlive(); // T-950: (not a query's answer, which an idle worker gives while another is stuck)
     markStep();
-    if (msg.kind === "unit") { this.h.inUnit[i] = { version: msg.version, round: msg.round, period: msg.period, at: performance.now() }; return; }
+    if (msg.kind === "unit") { this.inUnit[i] = { version: msg.version, round: msg.round, period: msg.period, at: performance.now() }; return; }
     if (msg.kind === "shown") return this.shownIn(i, msg.version, msg.snap);
     if (msg.kind === "asidePlan" || msg.kind === "asideDone") return; // (a focus pool's alone)
     if (msg.kind === "result") {
-      const u = this.h.inUnit[i];
-      if (u) { this.h.unitMsMax = Math.max(this.h.unitMsMax, performance.now() - u.at); this.h.unitTimedIn = u.version; }
-      this.h.inUnit[i] = null;
+      const u = this.inUnit[i];
+      if (u) { this.unitMsMax = Math.max(this.unitMsMax, performance.now() - u.at); this.unitTimedIn = u.version; }
+      this.inUnit[i] = null;
     }
     if (msg.kind === "loads" && msg.to) {
       // T-3373 B: on to the cluster's other holders
@@ -382,21 +418,21 @@ export class DemandClientSolve {
     }
     if (msg.kind === "loads") {
       // T-1607: on to the worker solving the period's other side
-      const to = msg.side === "cities" ? this.h.marketsOf.findIndex((qs) => qs.includes(msg.period)) : this.h.periodsOf.findIndex((qs, j) => j < this.h.computeN && qs.includes(msg.period));
+      const to = msg.side === "cities" ? this.h.memCtrl.marketsOf.findIndex((qs) => qs.includes(msg.period)) : this.h.memCtrl.periodsOf.findIndex((qs, j) => j < this.h.computeN && qs.includes(msg.period));
       if (to >= 0 && to !== i) this.h.workers[to].postMessage(msg, [msg.loads.buffer]);
       return;
     }
     if (msg.kind === "sums") {
       // (T-2532: an edit's local result's apart, `cellModes` taking them until its whole solve's are all in)
       const key = `${msg.version}:${msg.round}:${msg.city}:${msg.day ?? 0}${msg.local ? ":local" : ""}`;
-      const list = this.h.pushed.get(key);
+      const list = this.h.pub.pushed.get(key);
       if (list) list.push({ mask: msg.mask, sums: msg.sums, everyday: msg.everyday });
       // (T-4265: or the final shown's, as a zone off screen's come after its results, when the next solve went at that final)
-      else if (this.h.cur && (msg.version === this.h.cur.version || (msg.round >= ROUNDS && msg.version === this.h.pub.shownOf(msg.city)))) this.h.pushed.set(key, [{ mask: msg.mask, sums: msg.sums, everyday: msg.everyday }]);
+      else if (this.h.cur && (msg.version === this.h.cur.version || (msg.round >= ROUNDS && msg.version === this.h.pub.shownOf(msg.city)))) this.h.pub.pushed.set(key, [{ mask: msg.mask, sums: msg.sums, everyday: msg.everyday }]);
       // (T-4277: a final's, kept through the next solve, added into one as soon as it is whole: those that come after the
       // next solve went would otherwise be held a solving worker's copy each until its end)
-      const kept = msg.round >= ROUNDS ? this.h.pushed.get(key) : undefined;
-      if (kept && kept.length > 1 && everyPeriodOnce(kept)) this.h.pushed.set(key, [mergeSums(kept)]);
+      const kept = msg.round >= ROUNDS ? this.h.pub.pushed.get(key) : undefined;
+      if (kept && kept.length > 1 && everyPeriodOnce(kept)) this.h.pub.pushed.set(key, [mergeSums(kept)]);
       return;
     }
     if (msg.kind === "ready") {
@@ -406,15 +442,15 @@ export class DemandClientSolve {
       if (i === 0) { this.h.packs.worker0Ready = true; this.h.packs.releaseHeld(); }
       if (!periodsMatch(msg.periods, PERIOD_STRIDE))
         console.error("demand: game/periods.ts disagrees with sim/src/track/params.rs PERIOD_HOURS / PERIOD_ROW", msg.periods);
-      if (!this.h.periodTable.length && i < this.h.computeN) this.h.periodTable = msg.periods;
-      if (!this.h.dayTable.length && i < this.h.computeN) this.h.dayTable = msg.days;
-      if (!this.h.airportVisitors && i < this.h.computeN) this.h.airportVisitors = msg.airportVisitors;
+      if (!this.periodTable.length && i < this.h.computeN) this.periodTable = msg.periods;
+      if (!this.dayTable.length && i < this.h.computeN) this.dayTable = msg.days;
+      if (!this.airportVisitors && i < this.h.computeN) this.airportVisitors = msg.airportVisitors;
       if (this.h.memCtrl.respawn.has(i)) {
         this.h.workers[i].postMessage(this.h.viewMsg()); // a replacement's (T-1904; outside any effect)
         return void this.h.memCtrl.reopen(i);
       }
       for (const id of Object.keys(msg.cityInfo)) this.h.packs.openedBy(id, i);
-      this.h.isReady.add(i);
+      this.h.memCtrl.isReady.add(i);
       if (++this.h.ready === this.h.workers.length) {
         this.h.status = "ready";
         this.flush();
@@ -441,9 +477,9 @@ export class DemandClientSolve {
           this.h.holding.noteMeasured(cIds[0], { open: msg.openMs, ...(deltaMem > 0 ? { mem: deltaMem } : {}) });
         } else if (msg.markets.length && !cIds.length) {
           if (i === (this.h.holding.placed(MARKET_UNIT) ?? i)) {
-            this.h.mktOpenMs += msg.openMs;
-            this.h.mktMem += deltaMem;
-            this.h.holding.noteMeasured(MARKET_UNIT, { open: this.h.mktOpenMs, ...(this.h.mktMem > 0 ? { mem: this.h.mktMem } : {}) });
+            this.h.packs.mktOpenMs += msg.openMs;
+            this.h.packs.mktMem += deltaMem;
+            this.h.holding.noteMeasured(MARKET_UNIT, { open: this.h.packs.mktOpenMs, ...(this.h.packs.mktMem > 0 ? { mem: this.h.packs.mktMem } : {}) });
           }
         } else if (cIds.length > 1) {
           const totalT = cIds.reduce((s, id) => s + Math.max(1, cityById(id as CityId)?.localTrips ?? 1), 0);
@@ -466,8 +502,8 @@ export class DemandClientSolve {
         this.h.checkHold();
         return;
       }
-      for (const [id, box] of Object.entries(msg.boxes ?? {})) this.h.boxes.set(id, box);
-      for (const [id, k] of Object.entries(msg.kinds ?? {})) this.h.kinds.set(id, k);
+      for (const [id, box] of Object.entries(msg.boxes ?? {})) this.boxes.set(id, box);
+      for (const [id, k] of Object.entries(msg.kinds ?? {})) this.kinds.set(id, k);
       for (const id of Object.keys(msg.cityInfo)) this.h.packs.openedBy(id, i);
       for (const id of msg.markets) this.h.packs.openedBy(marketItem(id), i);
       if (left && !left.size) this.h.memCtrl.reopened(i);
@@ -496,7 +532,7 @@ export class DemandClientSolve {
     if (!s || msg.version !== s.version) return; // superseded
     if (msg.kind === "done") {
       this.h.memCtrl.noteMem(i, msg.memBytes, msg.heap, true);
-      if (i < this.h.computeN) this.h.doneBy.add(i);
+      if (i < this.h.computeN) this.doneBy.add(i);
       // T-1174: a replacement that has seen a solve through is trusted again
       const r = this.h.memCtrl.respawn.get(i);
       if (r?.solving) {
@@ -518,7 +554,7 @@ export class DemandClientSolve {
           }
         }
         (s.localHeld ??= [])[i] = !!msg.localHeld;
-        if (this.h.doneBy.size >= this.h.computeN) {
+        if (this.doneBy.size >= this.h.computeN) {
           this.h.pub.solveDone(s);
           this.h.queries.staleDone();
         }
@@ -640,7 +676,7 @@ export class DemandClientSolve {
       // T-327: every worker has the round, so the next may start
       if (round < ROUNDS) for (const w of this.h.workers.slice(0, this.h.computeN)) w.postMessage({ kind: "go", version: s.version, round: round + 1, group: s.ahead ? 1 : 0 } satisfies ToDemand);
       this.h.pub.publish(s, round);
-      if (round === ROUNDS && !s.rough) { this.h.refreshing = false; memoryResolve.value = false; this.h.memCtrl.lastStir = performance.now(); this.h.memCtrl.memSoon(); void this.h.memCtrl.measurePage(); }
+      if (round === ROUNDS && !s.rough) { this.h.memCtrl.refreshing = false; memoryResolve.value = false; this.h.memCtrl.lastStir = performance.now(); this.h.memCtrl.memSoon(); void this.h.memCtrl.measurePage(); }
       if (round > 0) s.byRound[round - 1] = []; // release previous typed-array snapshots
     }
     this.h.bars.progress();

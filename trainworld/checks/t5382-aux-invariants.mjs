@@ -106,7 +106,7 @@ import { layoutAt, layoutKeep, layoutMatches } from '../app/src/workers/demandLa
 
   const dp = read('demandClientPacks.ts');
   const when = method(dp, '  whenAuxOpen(');
-  assert.match(when, /if \(bareOk && this\.h\.bareOpen\.has\(id\)\) return Promise\.resolve\(true\);/, 'whenAuxOpen shortcuts on bareOpen only when bareOk');
+  assert.match(when, /if \(bareOk && this\.bareOpen\.has\(id\)\) return Promise\.resolve\(true\);/, 'whenAuxOpen shortcuts on bareOpen only when bareOk');
   assert.match(when, /\(this\.auxMiss\.get\(id\)\?\.until \?\? 0\) <= performance\.now\(\)\) this\.fetchAux\(id\);/, 'whenAuxOpen respects the auxMiss backoff');
   assert.match(when, /if \(!this\.auxComing\(id, bareOk\)\) return Promise\.resolve\(false\);\s*return new Promise/, 'whenAuxOpen waits only for a download under way');
   assert.match(method(dp, '  settleWaiters('), /!this\.auxComing\(w\.item, w\.bareOk\)\) w\.f\(open\)/, 'settleWaiters ends waits nothing will settle');

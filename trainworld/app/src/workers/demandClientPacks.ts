@@ -11,7 +11,8 @@ import { refusedWhy } from "../game/loadText";
 import { demandIdle, gameLoadArmed, markAlive, markStep, startup, zoneFailures } from "../game/loading";
 import { perfOff } from "../perfFlags";
 import { marketZonesNear } from "./demandClusters";
-import { citiesReached, footprintOf, loadFootprints, REACH_M, zonesNearStations, type Footprint } from "./cityReach";
+import { citiesReached, footprintOf, loadFootprints, REACH_M, servedShare, zonesNearStations, type Footprint } from "./cityReach";
+import { COARSE_SHARE, GB_PER_MTRIPS, LOD_COARSE } from "./demandLod";
 import { nearbyZones, zoneAt, zonesLoadForView } from "../game/zones";
 import { packToLngLat } from "../game/coords";
 import { addOpened } from "../game/openedZones";
@@ -149,8 +150,48 @@ export class DemandClientPacks {
   /** T-4051: the last market batch's time from its download to open in every worker, after the load (none before) */
   marketOpenMs = 0;
 
+  /** T-3373 B stage 8: accumulated market open ms and WASM delta on one worker during a load */
+  mktOpenMs = 0;
+  mktMem = 0;
+  downloads = new Map<string, Download>();
+  /** workers that have opened each item, and the items every worker has opened */
+  acks = new Map<string, number>();
+  /** T-1174: the items each worker has acknowledged (`acks` counts each worker once, since a
+   * replacement reopens what its worker held) */
+  ackedBy: Set<string>[] = [];
+  /** T-1195: workers that have opened each item inside a batch still opening (`packOpened`) */
+  packAcks = new Map<string, number>();
+  /** T-325: cities fetched to open bare (the aux worker only), and those open so, with their figures */
+  fetchingBare = new Set<CityId>();
+  /** T-351: cities fetched before the reach was known, decided (bare or every worker) once downloaded */
+  fetchingUndecided = new Set<CityId>();
+  bareOpen = new Map<CityId, BareFigures>();
+  /** T-301: the figures of zones open bare and closed since, still shown (no station reaches them) */
+  bareKept = new Map<CityId, BareFigures>();
+  /** T-4625: per zone, the solve whose figures shown could not be drawn (the zone's stations changed under a whole
+   * solve running: no worker holds that layout); the zone's bubbles come from a bare copy until the solve shown changes */
+  unreadable = new Map<CityId, number>();
+  /** bytes of each item, the weight of its opening in the percentage */
+  bytes = new Map<string, number>();
+  onOpen: { item: string; f: (ok: boolean) => void }[] = [];
+  onAuxOpen: { item: CityId; bareOk?: boolean; f: (ok: boolean) => void }[] = [];
+
   constructor(private readonly h: DemandClient, savedGame: boolean) {
     this.viewHeld = savedGame;
+  }
+
+  /** estimated WASM bytes for `unit` before its open is measured */
+  estUnitMem(unit: string): number {
+    if (unit === MARKET_UNIT) return 0.29 * 2 ** 30;
+    const trips = cityById(unit as CityId)?.localTrips ?? 1;
+    const scale = this.h.levels.levelFor(unit as CityId) === LOD_COARSE ? COARSE_SHARE : 1;
+    return GB_PER_MTRIPS * (trips / 1e6) * scale * 2 ** 30;
+  }
+  /** a zone's cost for `holding` before its passes are measured: its local trips that `svc`'s stations can serve
+   * (`servedShare`; all of them while its footprint or the network is not in) */
+  guessTrips(id: CityId, svc: Service | null): number {
+    const trips = cityById(id)?.localTrips ?? 1, f = svc && footprintOf(id);
+    return f ? trips * servedShare(f, this.nearOf(svc).ll) : trips;
   }
 
   resetMarketRows() {
@@ -174,7 +215,7 @@ export class DemandClientPacks {
     if (t !== "track" && t !== "station" && t !== "blueprint") return;
     const svc = this.h.latest(), id = activeCity.peek();
     if (this.h.hold || !svc || svc.stations.length || !viewedZone.peek() || this.h.failed) return;
-    if (!this.h.fetchingBare.has(id) || this.h.fetching.has(id) || this.h.fetchingUndecided.has(id)) return;
+    if (!this.fetchingBare.has(id) || this.h.fetching.has(id) || this.fetchingUndecided.has(id)) return;
     this.prefetched.add(id);
     this.fetchCity(id, "full");
   }
@@ -189,8 +230,8 @@ export class DemandClientPacks {
   stationsAhead(frame: FrameSpec, xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
     // T-1223: a game loading: its fine set is made afresh, from the save's list if it has one
     this.h.levels.lodReset(fine, built);
-    this.h.mktOpenMs = 0;
-    this.h.mktMem = 0;
+    this.mktOpenMs = 0;
+    this.mktMem = 0;
     this.h.holding?.seed(costs);
     queueMicrotask(() => this.releaseView()); // after the camera's move to the save's view, which follows this call
     if (this.h.failed || xy.length < 2) { this.ahead = null; return; }
@@ -222,14 +263,14 @@ export class DemandClientPacks {
       const mktZones = marketOff() ? [] : [...new Set([...reached, ...this.nearOf(svc).markets])];
       // T-3373 B stage 8: plan the save's units (with copies of dominant cities / market) before packs open
       if (this.h.holding && this.h.computeN > 1 && zones.length) {
-        const specs: { id: string; trips?: number; mem?: number }[] = zones.map((id) => ({ id, trips: this.h.guessTrips(id, svc), mem: this.h.estUnitMem(id) }));
-        if (mktZones.length) specs.push({ id: MARKET_UNIT, mem: this.h.estUnitMem(MARKET_UNIT) });
-        const { room, totalRoom } = this.h.planRoom(this.h.computeN);
+        const specs: { id: string; trips?: number; mem?: number }[] = zones.map((id) => ({ id, trips: this.guessTrips(id, svc), mem: this.estUnitMem(id) }));
+        if (mktZones.length) specs.push({ id: MARKET_UNIT, mem: this.estUnitMem(MARKET_UNIT) });
+        const { room, totalRoom } = this.h.memCtrl.planRoom(this.h.computeN);
         const changes = this.h.holding.planAll(specs, this.h.computeN, room, totalRoom, (w) => periodsOfWorker(w, this.h.computeN));
         this.h.memCtrl.applyRedeal(changes, new Set());
       }
       const fetchZone = (id: CityId) => {
-        if (this.h.fetching.has(id) || this.h.fetchingUndecided.has(id)) return;
+        if (this.h.fetching.has(id) || this.fetchingUndecided.has(id)) return;
         this.prefetched.add(id);
         this.fetchCity(id, "full");
       };
@@ -396,20 +437,20 @@ export class DemandClientPacks {
 
   /** Open in every worker, or bare in the aux worker (T-325). */
   isOpen(item: string): boolean {
-    return this.h.opened.has(item) || this.h.bareOpen.has(item as CityId);
+    return this.h.opened.has(item) || this.bareOpen.has(item as CityId);
   }
 
   /** T-325: `city` is answered by the aux worker's bare copy: open bare, and the figures it shows are no solve's that
    * covers it (`solvedShown`; a city reached since stays bare until one is). */
   isBare(city: CityId): boolean {
-    return this.h.bareOpen.has(city) && !this.solvedShown(city);
+    return this.bareOpen.has(city) && !this.solvedShown(city);
   }
   /** T-4501: zone `id` shows the figures of a solve that covers it: the focus pool's (T-2045), its cluster's final
    * (T-392) or the solve shown's */
   solvedShown(id: CityId): boolean {
     if (this.h.asides.fpool?.alive && this.h.asides.fshown.has(id)) return true;
-    if (this.h.unreadable.get(id) === this.h.pub.shownOf(id)) return false;
-    if (this.h.cityVersion.has(id)) return true;
+    if (this.unreadable.get(id) === this.h.pub.shownOf(id)) return false;
+    if (this.h.pub.cityVersion.has(id)) return true;
     const v = demandView.peek()?.version;
     return !!this.h.log.find((s) => s.version === v)?.cities.includes(id);
   }
@@ -461,7 +502,7 @@ export class DemandClientPacks {
     this.ensureAux();
     this.bareForBubbles();
     this.openCrossed(reached);
-    this.h.flush();
+    this.h.solver.flush();
     this.h.bars.progress();
     this.sweep();
     this.noteMarkets();
@@ -501,11 +542,11 @@ export class DemandClientPacks {
     this.keptAtSweep = keep;
     const last = (id: string) => this.lastNeeded.get(id) ?? 0;
     // a zone open bare and in every worker whose shown solve covers it: the bare copy answers nothing
-    const redundant = [...this.h.bareOpen.keys()].filter((id) => this.h.opened.has(id) && !this.isBare(id));
+    const redundant = [...this.bareOpen.keys()].filter((id) => this.h.opened.has(id) && !this.isBare(id));
     if (redundant.length) this.closeBare(redundant);
-    const inFlight = (id: CityId) => this.h.fetchingUndecided.has(id) || (this.h.fetching.has(id) && !this.h.opened.has(id)) || (this.h.fetchingBare.has(id) && !this.h.bareOpen.has(id));
+    const inFlight = (id: CityId) => this.fetchingUndecided.has(id) || (this.h.fetching.has(id) && !this.h.opened.has(id)) || (this.fetchingBare.has(id) && !this.bareOpen.has(id));
     const spare = CITIES.map((c) => c.id)
-      .filter((id) => !keep.has(id) && (this.h.opened.has(id) || this.h.bareOpen.has(id)) && !inFlight(id))
+      .filter((id) => !keep.has(id) && (this.h.opened.has(id) || this.bareOpen.has(id)) && !inFlight(id))
       .sort((a, b) => last(b) - last(a));
     const full: CityId[] = [], bare: CityId[] = [];
     let next = Infinity;
@@ -519,7 +560,7 @@ export class DemandClientPacks {
     this.stillWanted(this.lastDrawn, this.drawnAtSweep, drawn, now);
     this.drawnAtSweep = drawn;
     const drawnAt = (id: CityId) => this.lastDrawn.get(id) ?? 0;
-    [...this.h.bareOpen.keys()].filter((id) => this.h.opened.has(id) && keep.has(id) && !drawn.has(id)).sort((a, b) => drawnAt(b) - drawnAt(a)).forEach((id, i) => {
+    [...this.bareOpen.keys()].filter((id) => this.h.opened.has(id) && keep.has(id) && !drawn.has(id)).sort((a, b) => drawnAt(b) - drawnAt(a)).forEach((id, i) => {
       if (i >= KEEP_SPARE || now - drawnAt(id) >= CLOSE_MS) bare.push(id);
       else next = Math.min(next, drawnAt(id) + CLOSE_MS);
     });
@@ -559,7 +600,7 @@ export class DemandClientPacks {
 
   /** T-4433: the bare copies of zones solve `s` covers (a round of it is about to be shown) */
   closeCovered(s: Solve) {
-    const ids = [...this.h.bareOpen.keys()].filter((id) => this.h.opened.has(id) && s.cities.includes(id));
+    const ids = [...this.bareOpen.keys()].filter((id) => this.h.opened.has(id) && s.cities.includes(id));
     if (ids.length) this.closeBare(ids);
   }
 
@@ -574,9 +615,9 @@ export class DemandClientPacks {
   private closeBare(ids: CityId[]) {
     this.h.workers[this.h.auxAt].postMessage({ kind: "close", ids, bare: true } satisfies ToDemand);
     for (const id of ids) {
-      this.h.bareKept.set(id, this.h.bareOpen.get(id)!);
-      this.h.bareOpen.delete(id);
-      this.h.fetchingBare.delete(id);
+      this.bareKept.set(id, this.bareOpen.get(id)!);
+      this.bareOpen.delete(id);
+      this.fetchingBare.delete(id);
       this.h.queries.dropCells(id);
       this.logLoad(id, true, "closedAt");
     }
@@ -589,7 +630,7 @@ export class DemandClientPacks {
       this.h.auxOpen.delete(id);
       this.h.auxFetching.delete(id);
       this.h.queries.dropCells(id);
-      this.h.onAuxOpen = this.h.onAuxOpen.filter((w) => (w.item === id ? (w.f(false), false) : true));
+      this.onAuxOpen = this.onAuxOpen.filter((w) => (w.item === id ? (w.f(false), false) : true));
     }
   }
 
@@ -600,7 +641,7 @@ export class DemandClientPacks {
    */
   private closeFull(ids: CityId[], markets: CityId[]) {
     for (const w of this.h.workers) w.postMessage({ kind: "close", ids, ...(markets.length ? { markets } : {}) } satisfies ToDemand);
-    for (const p of this.h.pendingCloses) {
+    for (const p of this.h.memCtrl.pendingCloses) {
       if (!p) continue;
       for (const id of ids) p.ids.delete(id);
       for (const id of markets) p.markets.delete(id);
@@ -609,13 +650,13 @@ export class DemandClientPacks {
     for (const id of items) {
       this.h.opened.delete(id);
       this.unack(id);
-      this.h.packAcks.delete(id);
+      this.packAcks.delete(id);
       this.h.fetching.delete(id);
       this.h.auxOpen.delete(id as CityId);
       this.h.auxFetching.delete(id as CityId);
-      this.h.onAuxOpen = this.h.onAuxOpen.filter((w) => (w.item === id ? (w.f(false), false) : true));
+      this.onAuxOpen = this.onAuxOpen.filter((w) => (w.item === id ? (w.f(false), false) : true));
       this.prefetched.delete(id as CityId);
-      this.h.cityVersion.delete(id as CityId);
+      this.h.pub.cityVersion.delete(id as CityId);
       this.h.levels.levelPosted.delete(id as CityId);
       this.h.levels.releveling.delete(id as CityId);
       this.h.queries.dropCells(id);
@@ -623,7 +664,7 @@ export class DemandClientPacks {
     }
     if (this.h.holding) {
       for (const id of ids) this.h.holding.drop(id);
-      if (markets.length && ![...this.h.fetching].some(isMarket)) { this.h.holding.drop(MARKET_UNIT); this.h.mktOpenMs = 0; this.h.mktMem = 0; }
+      if (markets.length && ![...this.h.fetching].some(isMarket)) { this.h.holding.drop(MARKET_UNIT); this.mktOpenMs = 0; this.mktMem = 0; }
     }
     for (const s of this.h.log) {
       s.cities = s.cities.filter((id) => !ids.includes(id));
@@ -636,7 +677,7 @@ export class DemandClientPacks {
         s.plan = { cities, market, ...(marketSolver ? { marketSolver } : {}), active: active.length ? active : [0] };
       }
     }
-    const alsoBare = ids.filter((id) => this.h.bareOpen.has(id));
+    const alsoBare = ids.filter((id) => this.bareOpen.has(id));
     if (alsoBare.length) this.closeBare(alsoBare);
     this.noteMarkets();
   }
@@ -658,12 +699,12 @@ export class DemandClientPacks {
    */
   private openCrossed(reached: Set<CityId> | null) {
     if (!reached || !this.nearbyOpen()) return;
-    const busy = (id: CityId) => this.h.fetchingUndecided.has(id) || (this.h.fetchingBare.has(id) && !this.h.bareOpen.has(id));
-    if ([...this.h.fetchingBare, ...this.h.fetchingUndecided].some(busy)) return;
+    const busy = (id: CityId) => this.fetchingUndecided.has(id) || (this.fetchingBare.has(id) && !this.bareOpen.has(id));
+    if ([...this.fetchingBare, ...this.fetchingUndecided].some(busy)) return;
     const c = viewCentre.peek() ?? [0, 0], k = Math.cos((c[1] * Math.PI) / 180);
     let best: CityId | null = null, bd = Infinity;
     for (const id of trackZones.peek().built) {
-      if (reached.has(id) || this.broken.has(id) || this.isOpen(id) || this.h.bareKept.has(id) || this.h.fetching.has(id)) continue;
+      if (reached.has(id) || this.broken.has(id) || this.isOpen(id) || this.bareKept.has(id) || this.h.fetching.has(id)) continue;
       const z = cityById(id);
       const d = z ? ((z.center[0] - c[0]) * k) ** 2 + (z.center[1] - c[1]) ** 2 : Infinity;
       if (best === null || d < bd) { best = id; bd = d; }
@@ -674,10 +715,10 @@ export class DemandClientPacks {
   /** Fetch `id` to open in every worker (`full`), bare in the aux worker (false), or (null: the
    * reach is not known yet) either, decided once downloaded; unless already. */
   private want(id: CityId, full: boolean | null) {
-    if (this.h.fetching.has(id) || this.h.fetchingUndecided.has(id) || this.broken.has(id)) return;
+    if (this.h.fetching.has(id) || this.fetchingUndecided.has(id) || this.broken.has(id)) return;
     if (full) this.fetchCity(id, "full");
-    else if (full === null) this.fetchCity(id, this.h.fetchingBare.has(id) ? "full" : "undecided");
-    else if (!this.h.fetchingBare.has(id)) this.fetchCity(id, "bare");
+    else if (full === null) this.fetchCity(id, this.fetchingBare.has(id) ? "full" : "undecided");
+    else if (!this.fetchingBare.has(id)) this.fetchCity(id, "bare");
   }
 
   /** Download one pack file, tried again after a failure (T-484: a server restarting or a pack
@@ -746,7 +787,7 @@ export class DemandClientPacks {
     const r = await patientFetch(file === MARKET_ROWS ? file : dataUrl(file), high ? { priority: "high" } as RequestInit : undefined);
     if (!r.ok) throw new Error(`${r.status} ${r.url}`);
     const d: Download = { got: 0, total: Number(r.headers.get("Content-Length")) || 0, at: performance.now() };
-    this.h.downloads.set(file, d);
+    this.downloads.set(file, d);
     if (!r.body) {
       const b = new Uint8Array(await r.arrayBuffer());
       d.got = d.total = b.length;
@@ -783,10 +824,10 @@ export class DemandClientPacks {
     const fp = this.h.asides.fpool;
     if (open.pack && fp?.alive && open.pack.id === activeCity.peek() && !fp.holds(open.pack.id)) fp.post({ ...open.pack, bin: open.pack.bin.slice(0) });
     // T-3373 B: to the item's holders and the aux worker (every worker unless `?split=1`); skip holders that already acked it (re-deal adding a copy)
-    const rawTo = this.h.holdersOf(open.pack ? open.pack.id : MARKET);
+    const rawTo = this.h.solvingHolders(open.pack ? open.pack.id : MARKET);
     const need = (i: number) => {
-      if (open.pack) return !this.h.ackedBy[i]?.has(open.pack.id);
-      if (open.intercity) return open.intercity.some((m) => !this.h.ackedBy[i]?.has(marketItem(m.id)));
+      if (open.pack) return !this.ackedBy[i]?.has(open.pack.id);
+      if (open.intercity) return open.intercity.some((m) => !this.ackedBy[i]?.has(marketItem(m.id)));
       return true;
     };
     const filtered = this.h.holding ? rawTo.filter(need) : rawTo;
@@ -831,8 +872,8 @@ export class DemandClientPacks {
    * again for every worker (the page keeps no copy). */
   fetchCity(id: CityId, mode: "full" | "bare" | "undecided") {
     if (mode === "full") { this.h.fetching.add(id); this.h.solvingHolders(id); } // (T-3373 B: placed in the order asked)
-    else if (mode === "bare") this.h.fetchingBare.add(id);
-    else this.h.fetchingUndecided.add(id);
+    else if (mode === "bare") this.fetchingBare.add(id);
+    else this.fetchingUndecided.add(id);
     const log: LoadLog = { item: id, requestedAt: performance.now(), ...(mode === "bare" ? { bare: true } : {}) };
     this.h.start.loads.push(log);
     this.downloadPack(id).then(([header, bin]) => {
@@ -842,16 +883,16 @@ export class DemandClientPacks {
       // else in every worker (a save's network comes after its viewed pack)
       let bare = mode === "bare";
       if (mode === "undecided") {
-        this.h.fetchingUndecided.delete(id);
+        this.fetchingUndecided.delete(id);
         const reached = this.knownReach();
         bare = reached !== null && !reached.has(id) && !this.h.fetching.has(id);
-        if (bare) { log.bare = true; this.h.fetchingBare.add(id); }
+        if (bare) { log.bare = true; this.fetchingBare.add(id); }
         else {
           if (reached === null && !this.h.fetching.has(id)) this.unknownReach.add(id);
           this.h.fetching.add(id);
         }
       }
-      this.h.bytes.set(id, bin.byteLength);
+      this.bytes.set(id, bin.byteLength);
       const own = bin.byteOffset === 0 && bin.byteLength === bin.buffer.byteLength ? bin.buffer as ArrayBuffer : bin.slice().buffer;
       const pack = { id, header: new TextDecoder().decode(header), bin: own };
       // T-328: hashed before the bytes go to the workers (WebCrypto copies them at the call)
@@ -862,7 +903,7 @@ export class DemandClientPacks {
         // (`newZones` made it round by round: 125 s against 35 for Medellin on a big save)
         if (this.bareFirst(id)) {
           const copy = own.slice(0);
-          this.h.fetchingBare.add(id);
+          this.fetchingBare.add(id);
           this.h.start.loads.push({ item: id, requestedAt: log.requestedAt, downloadedAt: log.downloadedAt, bare: true });
           this.h.workers[this.h.auxAt].postMessage({ kind: "open", packs: [{ ...pack, bin: copy }], bare: true, ...(this.firstZones().includes(id) ? { first: true } : {}) } satisfies ToDemand, [copy]);
         }
@@ -889,7 +930,7 @@ export class DemandClientPacks {
    * bubbles want a bare copy again (`bubblesBare`); never a loading save's, whose packs open ahead of its network and so
    * of the load's hold (`stationsAhead`, T-4433) */
   private bareFirst(id: CityId): boolean {
-    return (this.bareAfterFinal() && !cityDemandViews.peek().has(id) && !this.h.bareOpen.has(id) && !this.h.bareKept.has(id)) || this.bubblesBare(id);
+    return (this.bareAfterFinal() && !cityDemandViews.peek().has(id) && !this.bareOpen.has(id) && !this.bareKept.has(id)) || this.bubblesBare(id);
   }
   private bareAfterFinal(): boolean {
     return !this.inGameLoad() && !!demandView.peek()?.final;
@@ -966,25 +1007,25 @@ export class DemandClientPacks {
       this.lastAux.set(id, performance.now());
       return Promise.resolve(true);
     }
-    if (bareOk && this.h.bareOpen.has(id)) return Promise.resolve(true);
+    if (bareOk && this.bareOpen.has(id)) return Promise.resolve(true);
     if (this.h.fetching.has(id) && (this.auxMiss.get(id)?.until ?? 0) <= performance.now()) this.fetchAux(id);
     if (!this.auxComing(id, bareOk)) return Promise.resolve(false);
-    return new Promise((f) => this.h.onAuxOpen.push({ item: id, bareOk, f }));
+    return new Promise((f) => this.onAuxOpen.push({ item: id, bareOk, f }));
   }
   /** a `whenAuxOpen` wait for `id` is settled by a download under way, and by nothing else */
   private auxComing(id: CityId, bareOk?: boolean) {
-    return this.h.auxFetching.has(id) || (!!bareOk && this.h.fetchingBare.has(id));
+    return this.h.auxFetching.has(id) || (!!bareOk && this.fetchingBare.has(id));
   }
 
   /** T-4625: zone `id`'s figures of solve `version` could not be drawn, though its newer solve is under way (`gone`): its
    * bubbles come from a bare copy, no rail, until that solve lands */
   markUnreadable(id: CityId, version: number) {
-    if (!this.h.pub.gone(id, version) || this.h.unreadable.get(id) === this.h.pub.shownOf(id)) return;
+    if (!this.h.pub.gone(id, version) || this.unreadable.get(id) === this.h.pub.shownOf(id)) return;
     const shown = this.h.pub.shownOf(id);
     if (shown === undefined || shown !== version) return;
-    this.h.unreadable.set(id, shown);
+    this.unreadable.set(id, shown);
     if (this.bubblesBare(id)) this.fetchCity(id, "bare");
-    else if (this.h.bareOpen.has(id)) demandAskTurn.value++;
+    else if (this.bareOpen.has(id)) demandAskTurn.value++;
   }
   /**
    * T-4501: zone `id`'s bubbles are drawn and a station reaches it whose figures shown are no solve's covering it
@@ -994,7 +1035,7 @@ export class DemandClientPacks {
    * a restarted edit its final: minutes on a big save on one solving worker). `?perfOff=bubblesBare` off.
    */
   private bubblesBare(id: CityId): boolean {
-    if (perfOff("bubblesBare") || !this.bareAfterFinal() || this.h.bareOpen.has(id) || this.h.fetchingBare.has(id) || this.broken.has(id)) return false;
+    if (perfOff("bubblesBare") || !this.bareAfterFinal() || this.bareOpen.has(id) || this.fetchingBare.has(id) || this.broken.has(id)) return false;
     if ((this.bareMiss.get(id)?.until ?? 0) > performance.now()) return false;
     return this.drawnZones().includes(id) && !this.solvedShown(id);
   }
@@ -1008,7 +1049,7 @@ export class DemandClientPacks {
    * again at the first `ensure` after BROKEN_RETRY_MS (each miss the next wait) */
   private bareMissed(id: CityId, why: string) {
     missed(id, why);
-    this.h.fetchingBare.delete(id);
+    this.fetchingBare.delete(id);
     this.settleWaiters();
     const tries = (this.bareMiss.get(id)?.tries ?? 0) + 1;
     this.bareMiss.set(id, { tries, until: performance.now() + BROKEN_RETRY_MS[Math.min(tries, BROKEN_RETRY_MS.length) - 1] });
@@ -1024,7 +1065,7 @@ export class DemandClientPacks {
     Promise.all([this.download(`${id}.market.json`), this.marketRows()]).then(([bytes, rows]) => {
       log.downloadedAt = performance.now();
       this.recovered(item);
-      this.h.bytes.set(item, bytes.byteLength);
+      this.bytes.set(item, bytes.byteLength);
       // T-279: the routed drives change the market's figures as its packs do
       if (this.h.cache.cacheOn) {
         const h = this.h.cache.packHashOf(item);
@@ -1045,7 +1086,7 @@ export class DemandClientPacks {
     if (this.marketsDownloading.size || !this.marketsHeld.length) return;
     // T-1533: and after the city packs still downloading or held: a worker composing a big game's
     // market (a minute for China's 370) would hold up the zone in view's pack and its rough solve
-    if (this.held?.length || this.stateHold || [...this.h.fetching].some((id) => !isMarket(id) && !this.h.bytes.has(id))) return;
+    if (this.held?.length || this.stateHold || [...this.h.fetching].some((id) => !isMarket(id) && !this.bytes.has(id))) return;
     // (one closed or given up on meanwhile is not sent)
     const held = this.marketsHeld.filter((m) => this.h.fetching.has(marketItem(m.id)));
     this.marketsHeld = [];
@@ -1071,14 +1112,14 @@ export class DemandClientPacks {
     if (this.h.failed) return;
     missed(item, why);
     this.h.fetching.delete(item);
-    this.h.fetchingBare.delete(item as CityId);
+    this.fetchingBare.delete(item as CityId);
     this.h.auxFetching.delete(item as CityId);
     this.h.auxOpen.delete(item as CityId);
-    this.h.fetchingUndecided.delete(item as CityId);
+    this.fetchingUndecided.delete(item as CityId);
     this.prefetched.delete(item as CityId);
     this.h.levels.releveling.delete(item as CityId);
-    this.h.onOpen = this.h.onOpen.filter((w) => (w.item === item ? (w.f(false), false) : true));
-    this.h.onAuxOpen = this.h.onAuxOpen.filter((w) => (w.item === item ? (w.f(false), false) : true));
+    this.onOpen = this.onOpen.filter((w) => (w.item === item ? (w.f(false), false) : true));
+    this.onAuxOpen = this.onAuxOpen.filter((w) => (w.item === item ? (w.f(false), false) : true));
     const tries = (this.broken.get(item)?.tries ?? 0) + 1;
     const wait = BROKEN_RETRY_MS[Math.min(tries, BROKEN_RETRY_MS.length) - 1];
     const timer = retry ? setTimeout(() => {
@@ -1110,7 +1151,7 @@ export class DemandClientPacks {
       for (const w of this.h.workers) w.postMessage({ kind: "close", ids: r.market ? [] : [r.id], ...(r.market ? { markets: [r.id] } : {}) } satisfies ToDemand);
       this.h.opened.delete(item);
       this.unack(item);
-      this.h.packAcks.delete(item);
+      this.packAcks.delete(item);
     }
     this.unreachable(item, r.id, `${r.market ? "market pack" : "city pack"} ${r.id} would not open: ${r.error}`, fails < 2); // i18n-ignore
   }
@@ -1154,13 +1195,13 @@ export class DemandClientPacks {
       return;
     }
     if (this.broken.has(item)) return; // T-492: another worker could not open it
-    const by = (this.h.ackedBy[i] ??= new Set());
+    const by = (this.ackedBy[i] ??= new Set());
     if (by.has(item)) return;
     by.add(item);
     if (!this.h.holds(i, item)) return; // (T-3373 B: a worker that no longer holds it, after a shrink)
-    const n = (this.h.acks.get(item) ?? 0) + 1;
-    this.h.acks.set(item, n);
-    if (n >= this.h.holdersOf(item).length) this.openEverywhere(item);
+    const n = (this.acks.get(item) ?? 0) + 1;
+    this.acks.set(item, n);
+    if (n >= this.h.solvingHolders(item).length) this.openEverywhere(item);
   }
 
   /** Every worker that should holds `item` (T-3373 B: its holders and the aux worker under `?split=1`). */
@@ -1182,15 +1223,15 @@ export class DemandClientPacks {
   /** T-325: the aux worker opened zones bare: their figures and city views. */
   bareOpened(figures: Record<CityId, BareFigures>) {
     for (const [id, f] of Object.entries(figures)) {
-      this.h.bareOpen.set(id, f);
-      this.h.bareKept.delete(id);
+      this.bareOpen.set(id, f);
+      this.bareKept.delete(id);
       this.bareMiss.delete(id);
       if (this.openFails.delete(id)) this.recovered(id);
       this.logLoad(id, true, "openedAt");
     }
     this.h.pub.addBareViews();
     // (T-4501: a zone reached since the solve shown, whose bubbles asked and found nothing, asks again)
-    if (this.drawnZones().some((id) => id in figures && (this.h.fetching.has(id) || this.h.unreadable.has(id)))) demandAskTurn.value++;
+    if (this.drawnZones().some((id) => id in figures && (this.h.fetching.has(id) || this.unreadable.has(id)))) demandAskTurn.value++;
     this.settleWaiters();
     if (trackZones.peek().built.size) this.ensure(); // T-1047: the next zone track crosses
   }
@@ -1198,23 +1239,23 @@ export class DemandClientPacks {
   /** Resolve `whenOpen` waits for items now open (bare ones need only the aux worker). */
   settleWaiters() {
     const all = this.h.ready === this.h.workers.length;
-    this.h.onOpen = this.h.onOpen.filter((w) => ((this.h.opened.has(w.item) && all) || this.h.bareOpen.has(w.item) ? (w.f(true), false) : true));
-    this.h.onAuxOpen = this.h.onAuxOpen.filter((w) => {
-      const open = this.h.auxOpen.has(w.item) || (!!w.bareOk && this.h.bareOpen.has(w.item));
+    this.onOpen = this.onOpen.filter((w) => ((this.h.opened.has(w.item) && all) || this.bareOpen.has(w.item) ? (w.f(true), false) : true));
+    this.onAuxOpen = this.onAuxOpen.filter((w) => {
+      const open = this.h.auxOpen.has(w.item) || (!!w.bareOk && this.bareOpen.has(w.item));
       if (open || !this.auxComing(w.item, w.bareOk)) w.f(open);
       return !open && this.auxComing(w.item, w.bareOk);
     });
   }
 
   unack(item: string) {
-    this.h.acks.delete(item);
-    for (const by of this.h.ackedBy) by?.delete(item);
+    this.acks.delete(item);
+    for (const by of this.ackedBy) by?.delete(item);
   }
 
   whenOpen(item: string): Promise<boolean> {
     if (this.h.failed) return Promise.resolve(false);
-    if ((this.h.opened.has(item) && this.h.ready === this.h.workers.length) || this.h.bareOpen.has(item as CityId)) return Promise.resolve(true);
-    return new Promise((f) => this.h.onOpen.push({ item, f }));
+    if ((this.h.opened.has(item) && this.h.ready === this.h.workers.length) || this.bareOpen.has(item as CityId)) return Promise.resolve(true);
+    return new Promise((f) => this.onOpen.push({ item, f }));
   }
 
   closeStrays() {
@@ -1248,7 +1289,7 @@ export class DemandClientPacks {
     const markets = [...this.h.opened].filter(isMarket).map(marketZone).filter((id) => !want.has(id));
     if (zones.length || markets.length) this.closeFull(zones, markets);
     const viewed = this.viewedSet(), near = nearbyZones.peek();
-    const bare = [...this.h.bareOpen.keys()].filter((id) => !reached.has(id) && !viewed.has(id) && !near.includes(id));
+    const bare = [...this.bareOpen.keys()].filter((id) => !reached.has(id) && !viewed.has(id) && !near.includes(id));
     if (bare.length) this.closeBare(bare);
     if (!this.h.auxShared) {
       const auxKeep = this.auxKeepSet();

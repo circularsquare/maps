@@ -168,7 +168,7 @@ export class DemandClientCache {
       }
       // the zones this solve will cover
       await loadFootprints(this.h.packs.nearOf(svc).near);
-      const need = this.h.solveNeed(svc);
+      const need = this.h.packs.solveNeed(svc);
       // T-2588: ahead of the network, a zone opened before the reach was known that this network neither
       // reaches nor views is not counted: closeStrays closes it before the load's solve
       if (ahead && need) {
@@ -254,7 +254,7 @@ export class DemandClientCache {
       for (const w of this.h.workers) w.postMessage({ kind: "solve", version, ...(({ net, ids }) => ({ net, ids }))(packService(this.h.cur.svc)), rounds: ROUNDS, only: [] } satisfies ToDemand);
     }
     demandUpdating.value = true;
-    this.h.days = days;
+    this.h.pub.days = days;
     // T-5453: the levels its figures were solved at, which a stand-in's may not be this solve's
     this.cachedCoarse = coarseOf(stored.packs ?? {}).filter((id) => own.has(id));
     this.h.levels.lodShown(cities, this.cachedCoarse);
@@ -265,7 +265,7 @@ export class DemandClientCache {
   }
 
   cacheShown(): boolean {
-    return this.h.days[0]?.view?.version === CACHE_VERSION;
+    return this.h.pub.days[0]?.view?.version === CACHE_VERSION;
   }
 
   /** A final result landed: keep it beside the save (not from a test page or a tab without the slot). */
@@ -279,7 +279,7 @@ export class DemandClientCache {
     const slots = saveSlotsState.peek();
     const skip = (why: string) => void ((this.cacheLog ??= { at: performance.now() }).skip = why);
     if (!this.cacheOn || !this.cacheWrites || !slots.writable || !slots.active) return skip("off");
-    const days = this.h.days;
+    const days = this.h.pub.days;
     if (days.some((d) => d.view?.version !== s.version)) return skip("days");
     // (the last asked writes: one asked before it can finish its reads after it, T-4266)
     const seq = ++this.cacheSeq;
@@ -291,7 +291,7 @@ export class DemandClientCache {
     const stored = toStored(days, sent.cities, canon);
     const [hash, key] = await Promise.all([sha256(canon.text), this.keyFor(sent.cities, sent.markets, s.coarse ?? [])]);
     // the bubbles, when they were asked for this result (the day shown, every purpose, the viewed zone)
-    const m = this.h.queries.modesP, city = this.h.focusCity;
+    const m = this.h.queries.modesP, city = this.h.queries.focusCity;
     const cm = m && m.version === s.version ? await m.p : null;
     // T-1539: the network the loaded save worked out, so the next load of it shows this at once
     const lk = this.loadKey;
@@ -330,7 +330,7 @@ export class DemandClientCache {
    * network once. Lines and stations the network no longer has, and lines whose stops changed in number, are left out.
    */
   async writeStandIn() {
-    const slots = saveSlotsState.peek(), days = this.h.days, svc = this.h.latest();
+    const slots = saveSlotsState.peek(), days = this.h.pub.days, svc = this.h.latest();
     if (!this.cacheOn || !this.cacheWrites || !slots.writable || !slots.active || !svc || this.h.job || this.h.failed) return;
     // (a final being kept is the newer, and what is shown is its network's already)
     if (this.finalsInFlight) return;
@@ -453,6 +453,6 @@ export class DemandClientCache {
     this.cachedStandIn = false;
     this.cachedCoarse = [];
     this.cachedLocal = false;
-    this.h.days = DEMAND_DAYS.map(() => ({ view: null, cities: new Map(), intercity: null }));
+    this.h.pub.days = DEMAND_DAYS.map(() => ({ view: null, cities: new Map(), intercity: null }));
   }
 }

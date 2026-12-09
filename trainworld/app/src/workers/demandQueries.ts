@@ -207,7 +207,46 @@ export type SumsParts = { mask: number; sums: Float32Array; everyday: Float32Arr
 /** The views' questions (T-078): each asked of the workers holding the figures, of the solve and round the view shows
  * (`target`, `viaRound`), and the sums worker that works out what comes back. */
 export class DemandQueries {
+  nextQuery = 1;
+  pendingQueries = new Map<number, { left: number; replies: Reply[]; done: (r: Reply[]) => void; focus?: boolean }>();
+  /** T-285: the last queries' timings (epoch ms): sent, and per reply its worker, when the worker
+   * took it up, how long it took, when it landed here (window.twDemand.client.queries.qlog, ?debug=1) */
+  qlog: { id: number; kind: string; sent: number; replies: { w: number; start: number; ms: number; at: number }[] }[] = [];
+  focusEpoch = 0;
+  focusCity = activeCity.peek();
+  private focusFrame = worldFrameEpoch.peek();
+
   constructor(private h: DemandClient) {}
+
+  /**
+   * A change of focus ends the old city's cached answers and rejects its late replies. Checked by
+   * every query as well as by the effect on `activeCity`: effects run in no useful order, so a view
+   * that reacts to the same change could otherwise read the old city's cached cells (T-118: the
+   * commuter bubbles showed New York's cells for a Philadelphia selection).
+   */
+  syncFocus() {
+    const c = activeCity.peek();
+    const frame = worldFrameEpoch.peek();
+    if (c === this.focusCity && frame === this.focusFrame) return;
+    this.focusFrame = frame;
+    // T-1533: the zone now in view, if its pack waits to open in a worker, opens next there
+    if (c !== this.focusCity && ((this.h.fetching.has(c) && !this.h.opened.has(c)) || (this.h.packs.fetchingBare.has(c) && !this.h.packs.bareOpen.has(c)))) for (const w of this.h.workers) w.postMessage({ kind: "first", id: c } satisfies ToDemand);
+    this.focusCity = c;
+    this.focusEpoch++;
+    this.h.asides.wakeFocusAsks();
+    this.cellsP = null;
+    this.modesP = null;
+    this.purposeP.clear();
+  }
+  /** Questions waiting on a worker's answer end empty, as at a failure; the views ask again. */
+  endQueries() {
+    for (const q of this.pendingQueries.values()) q.done([]);
+    this.pendingQueries.clear();
+    this.endRows();
+    this.modesP = null;
+    this.purposeP.clear();
+    this.aheadP.clear();
+  }
 
   /** T-378: the corridor book last sent, whose rows hold the shares of the longer trips not by rail
    * by plane and by car (`ownModes`) */
@@ -243,10 +282,10 @@ export class DemandQueries {
   /** Send `make(id)` to the given workers (all solving workers by default) and collect their replies. */
   private ask(make: (id: number) => Query, only?: number[], transfer: Transferable[] = [], zone?: CityId, t?: Target, toFocus = false): Promise<Reply[]> {
     let which = only ?? this.h.workers.slice(0, this.h.computeN).map((_, i) => i);
-    this.h.syncFocus();
-    const id = this.h.nextQuery++;
+    this.syncFocus();
+    const id = this.nextQuery++;
     // `zone`: a nearby zone's question (T-276), about that zone whatever the focus does meanwhile
-    const city = zone ?? activeCity.peek(), epoch = this.h.focusEpoch;
+    const city = zone ?? activeCity.peek(), epoch = this.focusEpoch;
     const q = make(id);
     // T-2045: a question about a focus solve goes to the focus pool, the same worker index (the aux's
     // to its aux, any other to its solving workers)
@@ -263,12 +302,12 @@ export class DemandQueries {
     }
     const workers = pool?.workers ?? this.h.workers;
     return new Promise((done) => {
-      this.h.pendingQueries.set(id, { left: which.length, replies: [], done: replies => {
+      this.pendingQueries.set(id, { left: which.length, replies: [], done: replies => {
         if (t?.late) t.late.n += replies.filter((r) => (r as { stale?: boolean }).stale).length;
-        done(zone !== undefined || epoch === this.h.focusEpoch ? (route ? covered(replies, route.need) : replies) : []);
+        done(zone !== undefined || epoch === this.focusEpoch ? (route ? covered(replies, route.need) : replies) : []);
       }, focus: !!pool });
-      this.h.qlog.push({ id, kind: q.kind, sent: performance.timeOrigin + performance.now(), replies: [] });
-      if (this.h.qlog.length > 200) this.h.qlog.shift();
+      this.qlog.push({ id, kind: q.kind, sent: performance.timeOrigin + performance.now(), replies: [] });
+      if (this.qlog.length > 200) this.qlog.shift();
       // T-260: the kind of day shown; each answer weighs its periods by it
       const round = t?.round ?? demandView.peek()?.round ?? -1;
       for (const i of which) workers[i].postMessage({...q, city, round, day: shownDay.peek(), ...(t?.wait ? { wait: true } : {})}, transfer);
@@ -326,10 +365,10 @@ export class DemandQueries {
     const published = ahead ?? s?.published ?? -1;
     // nothing shown yet (startup, no cache): asked of round 0, whose answer is in hand when it shows
     if (!dv) return s && published < 0 ? { version: s.version, round: 0, view: s.version, wait: true, solve: s, shown: -1 } : null;
-    const cv = this.h.cityVersion.get(zone);
+    const cv = this.h.pub.cityVersion.get(zone);
     if (s && cv === s.version) return { version: cv, round: ROUNDS, view: dv.version, wait: false, solve: s };
     // T-1205: after a worker change the shown result is not in every worker: asked of the new final
-    if (s && this.h.refreshing && dv.version !== s.version && published < ROUNDS) return { version: s.version, round: ROUNDS, view: dv.version, wait: true, solve: s, shown: -1 };
+    if (s && this.h.memCtrl.refreshing && dv.version !== s.version && published < ROUNDS) return { version: s.version, round: ROUNDS, view: dv.version, wait: true, solve: s, shown: -1 };
     const cached = dv.version === CACHE_VERSION && this.h.log[0]?.version === CACHE_VERSION && this.h.log[0].svc === s?.svc;
     // T-2453 (`anyShown`): or a solve with the barrier, for a zone it covers that shows no settled
     // figures, whatever the view is of (during a game load, the game before's final with the load's
@@ -426,7 +465,7 @@ export class DemandQueries {
   }
 
   cityCells(zone?: CityId): Promise<CityCells | null> {
-    this.h.syncFocus();
+    this.syncFocus();
     const other = zone !== undefined && zone !== activeCity.peek() ? zone : undefined;
     // T-2045: a zone the focus pool holds and the main pool has not opened yet: its cells from there
     const viaFocus = (id: CityId) => !this.h.opened.has(id) && !!this.h.asides.fpool?.open.includes(id);
@@ -482,12 +521,12 @@ export class DemandQueries {
     // `zone`: a nearby zone's legs (T-276), not cached here (map/commuterView.ts keeps its build)
     const other = zone !== undefined && zone !== activeCity.peek() ? zone : undefined;
     if (purpose === "all") return this.cellModes(true, other);
-    this.h.syncFocus();
+    this.syncFocus();
     const version = demandView.peek()?.version;
     if (version === undefined) return Promise.resolve(null);
     const round = demandView.peek()?.round ?? 0;
     const day = shownDay.peek();
-    const src = this.h.cityVersion.get(other ?? activeCity.peek()); // T-392, as in cellModes
+    const src = this.h.pub.cityVersion.get(other ?? activeCity.peek()); // T-392, as in cellModes
     const shown = src !== undefined ? shownTarget(src, ROUNDS, version) : shownTarget(version, round);
     // (T-4501: and by whether the zone's bare copy answers, which can open while the first ask waits on a busy worker)
     const city = other ?? activeCity.peek(), bare = this.h.packs.isBare(city);
@@ -586,7 +625,7 @@ export class DemandQueries {
       at.forEach((c, i) => {
         const rail = Math.max(0, s[3 * i + 1]), walk = Math.max(0, s[3 * i + 2]);
         const v = [rail, walk, Math.max(0, s[3 * i] - rail - walk)];
-        for (let b = 0; b < 3; b++) { addAir(modes, n, (o + b) * n + c, v[b], flip, this.h.airportVisitors); put.push((o + b) * n + c); add.push(v[b]); }
+        for (let b = 0; b < 3; b++) { addAir(modes, n, (o + b) * n + c, v[b], flip, this.h.solver.airportVisitors); put.push((o + b) * n + c); add.push(v[b]); }
       });
     });
     if (keep === undefined) return;
@@ -599,7 +638,7 @@ export class DemandQueries {
   lastAir = new Map<string, { n: number; at: Int32Array; add: Float64Array }>();
   private addLastAir(modes: Float32Array, city: CityId, flip: boolean) {
     const last = this.lastAir.get(`${city}:${shownDay.peek()}`);
-    if (last && last.n === modes.length) for (let i = 0; i < last.at.length; i++) addAir(modes, modes.length / 8, last.at[i], last.add[i], flip, this.h.airportVisitors);
+    if (last && last.n === modes.length) for (let i = 0; i < last.at.length; i++) addAir(modes, modes.length / 8, last.at[i], last.add[i], flip, this.h.solver.airportVisitors);
   }
 
   /** T-3503: the trips with other places added to a zone's legs of every purpose (`everydayToo`) or
@@ -705,7 +744,7 @@ export class DemandQueries {
         const legs = sum[o], rail = Math.max(0, sum[o + 1]), walk = Math.max(0, sum[o + 2]), none = Math.max(0, sum[o + 3]);
         if (!(legs > 0)) continue;
         // (T-3987: what has no way, no car between two landmasses, is the eighth block, not driving)
-        const v = [f * rail, f * walk, f * Math.max(0, legs - rail - walk - none), f * none], moved = visitors && end === 0 ? this.h.airportVisitors : 0;
+        const v = [f * rail, f * walk, f * Math.max(0, legs - rail - walk - none), f * none], moved = visitors && end === 0 ? this.h.solver.airportVisitors : 0;
         for (let m = 0; m < 4; m++) {
           const at = m < 3 ? b + m : 6 + end, to = m < 3 ? b + 3 + m : 7;
           modes[at * n + c] += (1 - moved) * v[m];
@@ -719,7 +758,7 @@ export class DemandQueries {
    * solving worker's periods, or for a zone open bare the aux worker's; cached per zone, solve,
    * round and day; null while not known. */
   tripLengths(zone?: CityId, ahead?: Target): Promise<TripLengths | null> {
-    this.h.syncFocus();
+    this.syncFocus();
     if (!ahead && this.h.memCtrl.reopening()) return new Promise<void>((r) => this.h.memCtrl.respawnWaits.push(r)).then(() => this.tripLengths(zone)); // (T-3492, as `viaRound`)
     const dv = demandView.peek();
     if (!dv && !ahead) return Promise.resolve(null);
@@ -796,7 +835,7 @@ export class DemandQueries {
 
 
   cellModes(everydayToo = true, zone?: CityId): Promise<CellModes | null> {
-    this.h.syncFocus();
+    this.syncFocus();
     // `zone`: a nearby zone's legs (T-276), not cached here
     const other = zone !== undefined && zone !== activeCity.peek() ? zone : undefined;
     const version = demandView.peek()?.version;
@@ -807,7 +846,7 @@ export class DemandQueries {
     const f = this.h.asides.fpool?.alive ? this.h.asides.fshown.get(other ?? activeCity.peek()) : undefined;
     const round = f ? f.round : demandView.peek()?.round ?? 0;
     // T-392: a zone shown from a cluster solved ahead of its solve's final is asked about there
-    const src = f ? f.s.version : this.h.cityVersion.get(other ?? activeCity.peek());
+    const src = f ? f.s.version : this.h.pub.cityVersion.get(other ?? activeCity.peek());
     const shown = f ? shownTarget(f.s.version, f.round, version) : src !== undefined ? shownTarget(src, ROUNDS, version) : shownTarget(version, round);
     // (T-4501: and by whether the zone's bare copy answers, which can open while the first ask waits on a busy worker)
     const bare = this.h.packs.isBare(other ?? activeCity.peek());
@@ -831,12 +870,12 @@ export class DemandQueries {
       // (T-2532: an edit's local result's, until its whole solve's are all in)
       // (T-3373 B: under the split, the zone's solving holders alone send theirs)
       // (T-4265: whole when they hold every period once: a final's kept since may be of a pool of another size)
-      const full = (k: string) => { const l = (f ? this.h.asides.fpushed : this.h.pushed).get(k); return l && everyPeriodOnce(l) ? l : undefined; };
+      const full = (k: string) => { const l = (f ? this.h.asides.fpushed : this.h.pub.pushed).get(k); return l && everyPeriodOnce(l) ? l : undefined; };
       const sent = full(`${at.version}:${at.round}:${city}:${day}`) ?? full(`${at.version}:${at.round}:${city}:${day}:local`);
       const parts: { mask: number; sums: Float32Array | null; everyday: Float32Array | null }[] = sent ? sent : (await this.ask((id) => ({ kind: "subSums", id, version: at.version }), undefined, [], other, other === undefined ? this.liveAt(at) : at)).map((r) => (r.kind === "subSums" ? r : { mask: 0, sums: null, everyday: null }));
       // (T-3493: a zone's final asked for is kept for the next whole solve, whose figures it shows until its own final: the
       // workers send only the zones on screen's sums, not every zone's, so a zone first shown after the final has none)
-      if (!sent && !f && at.round >= ROUNDS && parts.every((r) => r.sums) && everyPeriodOnce(parts)) this.h.pushed.set(`${at.version}:${at.round}:${city}:${day}`, [mergeSums(parts as SumsParts[])]);
+      if (!sent && !f && at.round >= ROUNDS && parts.every((r) => r.sums) && everyPeriodOnce(parts)) this.h.pub.pushed.set(`${at.version}:${at.round}:${city}:${day}`, [mergeSums(parts as SumsParts[])]);
       // in worker (period) order, not arrival order, so the same result gives the same bubbles to
       // the bit (T-328: the cached bubbles are compared with the fresh ones)
       for (const r of [...parts].sort((a, b) => a.mask - b.mask)) {
@@ -1051,7 +1090,7 @@ export class DemandQueries {
     // T-979: a zone still opening is waited for (a bare one would otherwise be asked of workers
     // that never hold it); a zone open bare has no rounds, and only the aux worker holds it
     const city = activeCity.peek();
-    if (!this.h.isOpen(city)) return this.h.packs.whenOpen(city).then((ok) => (ok && activeCity.peek() === city ? this.trip(from, to, purpose) : null));
+    if (!this.h.packs.isOpen(city)) return this.h.packs.whenOpen(city).then((ok) => (ok && activeCity.peek() === city ? this.trip(from, to, purpose) : null));
     if (this.h.packs.isBare(city)) {
       const dv = demandView.peek();
       return dv ? this.tripAt(shownTarget(dv.version, dv.round), from, to, purpose, true) : Promise.resolve(null);
