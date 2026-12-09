@@ -154,8 +154,8 @@ shares: each takes a factor uniform in 0.5-1.5, seeded from the cell's H3 index,
 the sample's place, and the drawn samples are scaled together so the cell's total is what equal
 shares gave (T-1874). **Each sample is then weighed by its own cells' distance** (T-5953): the zone
 was drawn at its centre's distance, so a sample's share is multiplied by exp(-cell distance/scale)
-over the zone pair's value, and divided by that part's (local, central) mean weight over 16 draws
-of its own (T-5984), so the cell sends as many trips as before on average and they end nearer
+over the zone pair's value, and divided by that part's (local, central) mean weight over 8 draws
+of its own (T-5984, T-6007), so the cell sends as many trips as before on average and they end nearer
 home. The mean never comes from the cell's own samples, so a cell's expected trips to each
 destination are the same at any sample count: a zone opened coarse only adds noise. Airports and
 attractions are not weighed: each site keeps its own total exactly. This is an approximation to

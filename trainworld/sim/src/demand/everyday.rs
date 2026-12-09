@@ -303,7 +303,7 @@ struct Sampler<'a> {
 }
 
 /// T-5984: the draws each part's mean weight comes from (`Sampler::sample`), at every level.
-const NORM_DRAWS: usize = 16;
+const NORM_DRAWS: usize = 8;
 
 impl Sampler<'_> {
     /// Each cell's stratified destinations for one origin zone `oz`, from that zone's `cdf` over

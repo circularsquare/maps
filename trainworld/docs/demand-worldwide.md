@@ -886,7 +886,7 @@ notes/T-420.md has the tables.
   few sampled cells: one per 8 trips, 2 to 16, and a school's or university's homes one per 30,
   2 to 100, each sample's share varied by a seeded factor (uniform 0.5-1.5) and the cell's total
   kept. Each sample is weighed by its own cells' distance at the purpose's decay, over its part's
-  (local, central) mean weight from 16 draws of its own, so each part keeps its total on average
+  (local, central) mean weight from 8 draws of its own, so each part keeps its total on average
   and a cell's expected trips to each destination do not depend on its sample count (T-5953,
   T-5984; not airports or attractions). A method with no data of its own, so it carries over as
   it is. Why it may not: a site far bigger than New York's largest campuses still has 100 homes,
