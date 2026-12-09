@@ -14,7 +14,7 @@ import { F_BLUEPRINT } from "./networkTypes";
 import { assignPeerClearance, BUNDLES_SCALES, CELL_KEY_STRIDE, CHEVRON_STRIDE, PeerGrid, rankGroup, sampleOneWayTracks, SINGLES_SCALES, STOP_CELL, stopGridFlat, trainChevrons, type OneWayTrack, type StopGrid } from "./oneWayMarks";
 import { defaultWayFor } from "../game/trackShare";
 import { backPathOf } from "./runRows";
-import { HALF_GAP_M, slotOrder } from "./trackStrokes";
+import { HALF_GAP_M } from "./trackStrokes";
 
 export interface OneWayEdgeCache {
   /** Exact float64 chevron data (stride CHEVRON_STRIDE) with final peerM. */
@@ -164,7 +164,7 @@ function buildOneWayTrack(
       const bpCode = e.built ? 0 : e.off ? 2 : 1;
       out.push({ pts: c.lpts, way: e.oneWay as 1 | 2, sepM: 1e9, bpCode, edgeId: e.id, speed: e.vminKmh });
     } else if (e.tracks >= 2) {
-      const order = slotOrder(c.offs);
+      const order = c.order;
       for (let slot = 0; slot < e.tracks; slot++) {
         const way = e.ways?.[slot] || defaultWayFor(slot, e.tracks, rightHand);
         if (way !== 1 && way !== 2) continue;

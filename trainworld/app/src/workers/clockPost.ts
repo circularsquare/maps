@@ -3,7 +3,7 @@
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { anchor, EARTH_C, makeAnchor, toMerc01, type Anchor } from "../map/geo";
 import { drawSetSince, pointsSetSince, writesOf } from "../map/network";
-import type { DrawnEdge, NetworkBuffers } from "../map/networkTypes";
+import { DrawMap, type DrawnEdge, type NetworkBuffers } from "../map/networkTypes";
 import { fault } from "../map/selfTest";
 import { besideSamples } from "../map/corridors";
 import { sameCorridor } from "../map/lineBands";
@@ -16,7 +16,7 @@ import { NO_CITIES } from "./saveFile";
 import { StateRows, weekendsOf } from "./stateRows";
 import type { ClockEdge, ClockLine, ClockNode, ClockState, EditTouched, MoneyPatch, MoneyState } from "./protocol";
 import { diffValue } from "./valuePatch";
-import { sameBytes } from "../same";
+import { sameBytes, sameNumbers } from "../same";
 import { complexOfNodes } from "./clockDemand";
 import { diagramIn, drawnAllMoved, edgeMerc, pathsAllMoved, pathsMoved, pathsPosted, rowEnv, stateRows } from "./clockMain";
 import { cs, send } from "./clockState";
@@ -163,7 +163,7 @@ type SameField = (typeof SAME_FIELDS)[number];
  * `SAME_FIELDS` array and its edges' points) and the rows of the last state, by id. Cleared to post
  * the next state whole. */
 export const posted = {
-  net: null as null | { serial: number; anchor: number; pts: Map<number, Float32Array>; draw?: Map<number, DrawnEdge> },
+  net: null as null | { serial: number; anchor: number; pts: Map<number, Float32Array>; draw?: ReadonlyMap<number, DrawnEdge> },
   arrays: new Map<string, ArrayBufferView>(),
   /** T-4153 stage 12: per array kept by reference, how many times its maker had written it in place when it was posted
    * (map/network.ts `writesOf`) */
@@ -276,17 +276,17 @@ export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): Network
     if (n.edgeDraw?.size) {
       let ptsLen = 0, laneLen = 0;
       for (const d of n.edgeDraw.values()) {
-        for (const p of d.pts) ptsLen += p.length;
+        for (const p of d.rails) ptsLen += p.length;
         if (typeof d.lane !== "number") laneLen += d.lane.length;
       }
       const allPts = new Float32Array(ptsLen), allLane = laneLen ? new Uint8Array(laneLen) : null;
       const mineDraw = new Map<number, DrawnEdge>();
       let pa = 0, la = 0;
       for (const [id, d] of n.edgeDraw) {
-        const dp = d.pts.map((p) => { allPts.set(p, pa); const s = allPts.subarray(pa, pa + p.length); pa += p.length; return s; });
+        const dp = d.rails.map((p) => { allPts.set(p, pa); const s = allPts.subarray(pa, pa + p.length); pa += p.length; return s; });
         let dl: number | Uint8Array = d.lane;
         if (typeof d.lane !== "number") { allLane!.set(d.lane, la); dl = allLane!.subarray(la, la + d.lane.length); la += d.lane.length; }
-        mineDraw.set(id, { pts: dp, lane: dl });
+        mineDraw.set(id, { rails: dp, order: d.order.slice(), lane: dl });
       }
       out.edgeDraw = mineDraw;
     } else delete out.edgeDraw;
@@ -328,7 +328,7 @@ export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): Network
     if (draw === wasDraw) {
       delete out.edgeDraw;
     } else {
-      const cloneDraw = (d: DrawnEdge): DrawnEdge => ({ pts: d.pts.map((p) => p.slice()), lane: typeof d.lane === "number" ? d.lane : d.lane.slice() });
+      const cloneDraw = (d: DrawnEdge): DrawnEdge => ({ rails: d.rails.map((p) => p.slice()), order: d.order.slice(), lane: typeof d.lane === "number" ? d.lane : d.lane.slice() });
       const changedDraw = new Map<number, DrawnEdge>(), goneDraw = new Set<number>();
       if (!draw) {
         for (const id of wasDraw!.keys()) goneDraw.add(id);
@@ -352,6 +352,8 @@ export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): Network
     }
     out.patch = patch;
   }
+  // T-5837: now that `wasDraw` has been diffed, fold `n.edgeDraw`'s O(|dirty|) delta into its base Map
+  if (n.edgeDraw instanceof DrawMap) n.edgeDraw.commit();
   posted.net = { serial: n.serial!, anchor: anchorNow, pts, draw: n.edgeDraw };
   if (postCfg.patchMode === "check") checkPosted(n, out);
   return out;
@@ -389,9 +391,10 @@ function checkNet(n: NetworkBuffers, full: NetworkBuffers) {
       const x = a as Map<number, Float32Array>, y = b as Map<number, Float32Array>;
       if (x.size !== y.size || [...x.keys()].join() !== [...y.keys()].join() || [...y].some(([id, p]) => !sameBytes(x.get(id), p))) bad.push(k);
     } else if (k === "edgeDraw") {
-      const x = a as Map<number, DrawnEdge> | undefined, y = b as Map<number, DrawnEdge> | undefined;
+      const x = a as ReadonlyMap<number, DrawnEdge> | undefined, y = b as ReadonlyMap<number, DrawnEdge> | undefined;
       const sameDrawn = (u: DrawnEdge | undefined, v: DrawnEdge) =>
-        !!u && u.pts.length === v.pts.length && u.pts.every((p, i) => sameBytes(p, v.pts[i])) &&
+        !!u && u.rails.length === v.rails.length && u.rails.every((p, i) => sameBytes(p, v.rails[i])) &&
+        sameNumbers(u.order, v.order) &&
         (typeof v.lane === "number" ? u.lane === v.lane : typeof u.lane !== "number" && sameBytes(u.lane, v.lane));
       if ((x?.size ?? 0) !== (y?.size ?? 0) || (y && [...y].some(([id, d]) => !sameDrawn(x?.get(id), d)))) bad.push(k);
     } else if (b && typeof b === "object" && "seg" in b) for (const f of Object.keys(b)) cmp(`${k}.${f}`, (a as any)?.[f], (b as any)[f]);

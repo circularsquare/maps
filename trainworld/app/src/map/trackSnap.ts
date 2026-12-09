@@ -12,7 +12,7 @@ import { type RouteTrackPick } from "../workers/protocol";
 import { kAtY, toLocal } from "./geo";
 import { LANE_PART_PX } from "./rendererParts";
 import { type TrackEdge } from "../game/types";
-import { isFullS, nearestPoint, offsetsOf, railHit, slotLines, slotOrder, spreadMost } from "./trackStrokes";
+import { isFullS, nearestPoint, offsetsOf, railHit, spreadMost } from "./trackStrokes";
 import { trackDir } from "../game/oneTrack";
 import { fractionAlong, orderOverlapping } from "./stationSnap";
 import { BESIDE_PX, DEAD_PX, OVERLAP_PX, SNAP_EDGE_PX, STATION_END_SIDE_M, STATION_END_SNAP_M, TRACK_EDGE_PX, TRACK_NODE_PX, BESIDE_SPACING_M, type Snap, type Spot } from "./toolParts";
@@ -499,14 +499,20 @@ export function trackEndPts(n: NonNullable<Tools["pickNet"]>, e: TrackEdge, node
   const pts = n.edgePts.get(e.id);
   if (!pts || pts.length < 6) return [];
   const fromA = e.a === node, s = fromA ? 0 : e.lengthM;
-  const lines = slotLines(pts, e);
-  const order = slotOrder(offsetsOf(e));
+  const d = n.edgeDraw?.get(e.id);
+  const lines = d ? d.rails : [pts];
+  const order = d?.order;
   const out: { x: number; y: number; slot: number; idx: number; s: number }[] = [];
   for (let slot = 0; slot < lines.length; slot++) {
     const l = lines[slot];
     if (l.length < 6) continue;
+    const idx = order ? order[slot] : slot;
+    if (idx === undefined) {
+      if (import.meta.env.DEV) console.error(`T-5837: trackEndPts missing slot ${slot} in order for piece ${e.id}`); // i18n-ignore: dev only
+      continue;
+    }
     const k = fromA ? 0 : l.length - 3;
-    out.push({ x: l[k], y: l[k + 1], slot, idx: order[slot] ?? slot, s });
+    out.push({ x: l[k], y: l[k + 1], slot, idx, s });
   }
   return out;
 }

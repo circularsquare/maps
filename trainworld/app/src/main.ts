@@ -416,10 +416,10 @@ demandClick = views.click;
 demandHover = views.hover;
 let trackSoon = false;
 // T-4214: an edit's edges laid on the network the tools pick on, when it is drawn at the patch's anchor
-client.onPatch = (set, gone, order, at) => {
+client.onPatch = (set, gone, order, at, draw) => {
   const n = renderer.net;
   if (!n || (n.anchor?.version ?? 0) !== at) return false;
-  patchClickNet(n, order, set, gone);
+  patchClickNet(n, order, set, gone, draw);
   // (stage E: what is drawn ahead from that map, once the patch's rows are laid too)
   queueMicrotask(aheadMapMoved);
   return true;

@@ -7,7 +7,7 @@ import type { Loan } from "../game/loan";
 import type { FareArea } from "../game/fareCurve";
 import type { Vehicle } from "../game/vehicle";
 import type { Achieved, DayLedger, GameMode, GuideSave, HourLedger, NewHeadways, SaveSlot, SlotBackup } from "./saveFile";
-import type { NetworkBuffers } from "../map/networkTypes";
+import type { DrawnEdge, NetworkBuffers } from "../map/networkTypes";
 import type { PlatformSpan } from "../map/stationGeometry";
 import type { RunRows } from "../map/runRows";
 import type { DiagramGraph } from "../diagram/graph";
@@ -482,8 +482,8 @@ export interface FerryRow {
 }
 
 /** T-5473: a piece's rails (`rail_polylines`, local units, x, y, height each, a to b): per track in id order (`offsets`'
- * order) its points, and its single-lead links' */
-export interface EdgeRails { tracks: Float32Array[]; leads: Float32Array[]; leadBuilt: boolean[] }
+ * order) its points, per slot from the left its track's index in them (the sim's slot), and its single-lead links' */
+export interface EdgeRails { tracks: Float32Array[]; order: number[]; leads: Float32Array[]; leadBuilt: boolean[] }
 
 /** Everything drawn, in local units (map/geo.ts). */
 export interface ClockRender {
@@ -493,7 +493,7 @@ export interface ClockRender {
   /** each edge's geometry speed limit km/h per segment, indexed as its vertices */
   edgeSpeedParts?: (Float32Array | undefined)[];
   /** T-5473: each edge's tracks as the sim draws them (`TrackApi.rail_polylines`), in `ClockState.edges` order (clock
-   * worker only; the same object while the piece's rails are); absent: drawn on its centre line by `offsets` */
+   * worker only; the same object while the piece's rails are); absent: drawn on its centre line */
   edgeRails?: (EdgeRails | undefined)[];
   /** keyframes (notes/T-040.md): phases (t, s, v, a), per profile (first, count, trip s, length
    * m), run 0 of each line resampled (x, y, local units), per line id (first sample, count,
@@ -691,7 +691,7 @@ export interface NewPiece { edge: number; pts: Float32Array; tracks: number; kin
  * (workers/clockPatch.ts): rows as the next state's, each live edge's points in local units at draw anchor `anchor`
  * (its version), and the ids gone. The page patches the map its tools click on with it until the next state. */
 /** `lines`: the paths of lines whose path the edits moved (a station on their track splits an edge), as their rows have them */
-export interface MapPatch { edges: ClockEdge[]; nodes: ClockNode[]; goneEdges: number[]; goneNodes: number[]; pts: Float32Array[]; anchor: number; lines?: PatchLine[]; goneLines?: number[]; newLines?: ClockLine[] }
+export interface MapPatch { edges: ClockEdge[]; nodes: ClockNode[]; goneEdges: number[]; goneNodes: number[]; pts: Float32Array[]; draw?: (DrawnEdge | null)[]; anchor: number; lines?: PatchLine[]; goneLines?: number[]; newLines?: ClockLine[] }
 export interface PatchLine { id: number; path: number[]; planPath?: number[]; back?: number[]; broken?: true; ok?: boolean; running?: boolean; clearPlan?: true }
 /** T-4145: what an applied edit changed, as the page draws it (ids are the ones drawn now unless said); every part optional */
 export interface EditWord {

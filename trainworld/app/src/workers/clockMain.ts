@@ -471,8 +471,11 @@ function mercOf(p: Float64Array): Float64Array {
   }
   return m;
 }
+/** sim plane points (x, y, height each) to local units at the current draw anchor */
+export const planeToLocal = (p: Float64Array): Float32Array => localOf(mercOf(p), 3);
+
 const putRails = (piece: number, r: PlaneRails) => {
-  railMerc.set(piece, { tracks: r.tracks.map(mercOf), leads: r.leads.map(mercOf), leadBuilt: r.leadBuilt });
+  railMerc.set(piece, { tracks: r.tracks.map(mercOf), order: r.order, leads: r.leads.map(mercOf), leadBuilt: r.leadBuilt });
   railDrawn.delete(piece);
 };
 
@@ -507,7 +510,7 @@ function railLists(a: TrackApi, edges: readonly ClockEdge[]): (EdgeRails | undef
   return edges.map((e) => {
     let d = railDrawn.get(e.id);
     const m = d ? undefined : railMerc.get(e.id);
-    if (m) railDrawn.set(e.id, (d = { tracks: m.tracks.map((p) => localOf(p, 3)), leads: m.leads.map((p) => localOf(p, 3)), leadBuilt: m.leadBuilt }));
+    if (m) railDrawn.set(e.id, (d = { tracks: m.tracks.map((p) => localOf(p, 3)), order: m.order, leads: m.leads.map((p) => localOf(p, 3)), leadBuilt: m.leadBuilt }));
     return d;
   });
 }
@@ -895,7 +898,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   for (const k of SAME_FIELDS) { const v = out[k]; if (v) bufs.add(v.buffer); }
   for (const v of out.edgePts.values()) bufs.add(v.buffer);
   if (out.edgeDraw) for (const d of out.edgeDraw.values()) {
-    for (const p of d.pts) bufs.add(p.buffer);
+    for (const p of d.rails) bufs.add(p.buffer);
     if (typeof d.lane !== "number") bufs.add(d.lane.buffer);
   }
   if (out.patch) for (const v of [out.patch.track, out.patch.lines, out.patch.edgeIds]) bufs.add(v.buffer);

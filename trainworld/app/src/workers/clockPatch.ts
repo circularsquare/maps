@@ -10,7 +10,9 @@
 import type { TrackApi } from "../wasm/track/sim";
 import { anchor } from "../map/geo";
 import type { MapPatch } from "./protocol";
-import { drawnEdgeNow, rowEnv, rowsCanGo, stateRows } from "./clockMain";
+import { drawnEdge, isApart } from "../map/networkEdges";
+import { drawnEdgeNow, planeToLocal, rowEnv, rowsCanGo, stateRows } from "./clockMain";
+import { railsByPiece } from "./railPolylines";
 import { posted } from "./clockPost";
 import { send } from "./clockState";
 import { EDGE_INFO_STRIDE } from "./infoRows";
@@ -53,12 +55,26 @@ export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: 
   for (const l of moved.lines) patchedLines.add(l.id);
   for (const id of moved.goneLines) patchedLines.add(id);
   for (const l of moved.newLines) patchedLines.add(l.id);
+  const pts = edges.map((e) => drawnEdgeNow(api, e.id).slice());
+  // T-5837: rails for the touched pieces so tools pick/delete on the sim's drawn rails before the full network arrives
+  // (railReach node neighbours wait for the network right after)
+  const rawRails = edges.length ? railsByPiece(api.rail_polylines_of(Uint32Array.from(liveE))) : undefined;
+  const draw = edges.map((e, i) => {
+    if (e.kind === 4) return null;
+    const r = rawRails?.get(e.id);
+    if (!r || r.tracks.length !== e.tracks) {
+      if (import.meta.env.DEV) console.error(`T-5837: patch piece ${e.id} missing sim rails (got ${r?.tracks.length ?? "none"}, expected ${e.tracks})`); // i18n-ignore: dev only
+      return null;
+    }
+    return drawnEdge(isApart(e), pts[i], r.tracks.map(planeToLocal), r.order);
+  });
   built++;
   return {
     edges, nodes,
     goneEdges,
     goneNodes: Array.from(nodeIds).filter((id) => !liveN.has(id)),
-    pts: edges.map((e) => drawnEdgeNow(api, e.id).slice()),
+    pts,
+    draw,
     anchor: anchor().version,
     ...(moved.lines.length ? { lines: moved.lines } : {}),
     ...(moved.goneLines.length ? { goneLines: moved.goneLines } : {}),

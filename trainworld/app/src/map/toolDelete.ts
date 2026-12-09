@@ -15,7 +15,7 @@ import { edgeOf } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { clickWorld } from "./clickMap";
 import { toLocal } from "./geo";
-import { drawnEach, offsetLaneLine, slotLines, strokesFromDrawn } from "./trackStrokes";
+import { midOf, strokesFromDrawn } from "./trackStrokes";
 import { fractionAlong } from "./stationSnap";
 import { touchInput } from "./touch";
 import { buildingAtPack } from "../game/buildingView";
@@ -478,24 +478,19 @@ function drawGone(tk: Tools, rm: Removal | null, key: string, gone: Gone | null,
       // (T-5430: the same track on the piece beyond a station it goes through, its slots reversed where the piece is)
       const own = cw && edgeOf(cw, rm.edge), ahead = !own || id === rm.edge || own.b === row.a || own.a === row.b;
       const slot = ahead ? rm.slot : row.tracks - 1 - rm.slot;
-      const trackPts = d && d.pts.length > 1
-        ? d.pts[slot]
-        : row.tracks === 2 && row.kind !== 4 && (d || !drawnEach(row))
-          ? offsetLaneLine(d ? d.pts[0] : pts, d ? d.lane : 255, slot === 0 ? 1 : -1)
-          : d
-            ? d.pts[0]
-            : slotLines(pts, row)[slot];
+      const trackPts = d ? d.rails[slot] : pts;
       if (trackPts && trackPts.length >= 6) strokes.push(cut(trackPts, 0));
     } else if (d) {
-      if (d.pts.length > 1) {
-        for (const l of d.pts) if (l.length >= 6) strokes.push(cut(l, 0));
-      } else if (d.pts[0]?.length >= 6) {
-        strokes.push(cut(d.pts[0], d.lane));
+      if (d.rails.length === 2 && d.lane !== 0) {
+        const mid = midOf(d);
+        if (mid.length >= 6) strokes.push(cut(mid, d.lane));
+      } else if (d.rails.length === 1) {
+        if (d.rails[0]?.length >= 6) strokes.push(cut(d.rails[0], d.lane));
+      } else {
+        for (const l of d.rails) if (l.length >= 6) strokes.push(cut(l, 0));
       }
-    } else if (drawnEach(row)) {
-      for (const l of slotLines(pts, row)) strokes.push(cut(l, 0));
     } else {
-      strokes.push(cut(pts, row.tracks === 2 && row.kind !== 4 ? 255 : 0));
+      strokes.push(cut(pts, 0));
     }
   }
   timed("hover.preview", () => tk.overlay.renderer.setPreview(strokes.length ? strokesFromDrawn(strokes, true, false) : null));

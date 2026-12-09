@@ -20,8 +20,9 @@ export function packed(buf: Float64Array, stride: number) {
 }
 
 /** A piece's rails in the sim's plane (x, y, height each, a to b): its tracks in id order (`ClockEdge.offsets`' order),
- * and its single-lead links, each with whether it is built (both its pieces are). */
-export interface PlaneRails { tracks: Float64Array[]; leads: Float64Array[]; leadBuilt: boolean[] }
+ * `order`: per slot from the left looking a to b (the sim's), its track's index in them, and its single-lead links,
+ * each with whether it is built (both its pieces are). */
+export interface PlaneRails { tracks: Float64Array[]; order: number[]; leads: Float64Array[]; leadBuilt: boolean[] }
 
 /** `rail_polylines` by piece. */
 export function railsByPiece(buf: Float64Array): Map<number, PlaneRails> {
@@ -29,10 +30,15 @@ export function railsByPiece(buf: Float64Array): Map<number, PlaneRails> {
   for (let k = 0; k < p.n; k++) {
     const r = p.row(k), piece = buf[r], first = buf[r + 9], count = buf[r + 10];
     let v = out.get(piece);
-    if (!v) out.set(piece, (v = { tracks: [], leads: [], leadBuilt: [] }));
+    if (!v) out.set(piece, (v = { tracks: [], order: [], leads: [], leadBuilt: [] }));
     const pts = buf.slice(p.pt(first), p.pt(first + count));
     if (buf[r + 5] === RAIL_LEAD) (v.leads.push(pts), v.leadBuilt.push(buf[r + 7] === 1));
-    else v.tracks.push(pts);
+    else {
+      const slot = buf[r + 3];
+      if (slot >= 0) v.order[slot] = v.tracks.length;
+      else if (import.meta.env.DEV) console.error(`T-5837: rail_polylines piece ${piece} track ${v.tracks.length} has slot ${slot}`); // i18n-ignore: dev only
+      v.tracks.push(pts);
+    }
   }
   return out;
 }

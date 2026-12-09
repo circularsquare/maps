@@ -40,7 +40,7 @@ import { applyLinePatch } from "./clockPatchLines";
 import { ChargeShareTracker } from "./clockShares";
 import { anchorVersion } from "../map/anchorVersion";
 import { mergeNet } from "../map/networkEval";
-import type { NetworkBuffers } from "../map/networkTypes";
+import type { DrawnEdge, NetworkBuffers } from "../map/networkTypes";
 import { setDrawParams } from "../map/trackStrokes";
 import { bandTry } from "../perfFlags";
 import { anchor, anchorWanted, EARTH_C, HOME_ANCHOR, makeAnchor, setAnchor, type Anchor } from "../map/geo";
@@ -368,7 +368,7 @@ export class ClockClient {
   onState: (s: ClockState) => void = () => {};
   /** T-4214: lay an edit's edges on the network the tools pick on (map/clickMap.ts), the `order`th message to arrive; false
    * when it cannot be (no network drawn, or drawn at another anchor) */
-  onPatch: (set: Map<number, Float32Array>, gone: number[], order: number, anchor: number) => boolean = () => false;
+  onPatch: (set: Map<number, Float32Array>, gone: number[], order: number, anchor: number, draw?: Map<number, DrawnEdge | null>) => boolean = () => false;
   /** T-2159: the network diagram's graph, while the diagram is shown (diagram/view.ts) */
   /** T-3409: `cut`: the graphs are of the chosen cities alone; `whole`: the whole network's too, when a share asked */
   onDiagram: (graphs: DiagramGraph[], cut: boolean, whole?: DiagramGraph[]) => void = () => {};
@@ -792,7 +792,13 @@ export class ClockClient {
     // nothing on the map moved (a group or look edit): the tools' map holds the edit as it is
     if (!(p.edges.length + p.nodes.length + p.goneEdges.length + p.goneNodes.length + (p.lines?.length ?? 0) + (p.goneLines?.length ?? 0) + (p.newLines?.length ?? 0))) return true;
     // (a station's name alone moves no edge: the drawn network's points stand)
-    if ((p.edges.length || p.goneEdges.length) && !timed("patch.onPatch", () => this.onPatch(new Map(p.edges.map((e, i) => [e.id, p.pts[i]])), p.goneEdges, order, p.anchor))) return false;
+    if ((p.edges.length || p.goneEdges.length) && !timed("patch.onPatch", () => this.onPatch(
+      new Map(p.edges.map((e, i) => [e.id, p.pts[i]])),
+      p.goneEdges,
+      order,
+      p.anchor,
+      p.draw ? new Map(p.edges.map((e, i) => [e.id, p.draw![i]])) : undefined,
+    ))) return false;
     this.patchLog.push({ order, p });
     timed("patch.layPatch", () => this.layPatch(p));
     return true;

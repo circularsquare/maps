@@ -337,12 +337,6 @@ export function strokesFromDrawn(parts: readonly { pts: Float32Array; lane: numb
   return b.build();
 }
 
-/** T-5146: one track of a single-stroke double-track polyline (`side`: +1 left / slot 0, -1 right / slot 1), offset by
- * `±(lane/255) * HALF_GAP_M` perpendicular to the centreline, matching the track shader's two lanes. */
-export function offsetLaneLine(pts: Float32Array, lane: number | Uint8Array, side: 1 | -1): Float32Array {
-  return shifted(pts, (i) => side * ((typeof lane === "number" ? lane : lane[i]) / 255) * HALF_GAP_M);
-}
-
 /** T-4148: edges the track model added, as the strokes the network will lay for them (blueprint, their kind's look, double
  * track's lanes), for drawing them ahead of it; `pts` are local units, x, y, z each */
 export function strokesFromPieces(pieces: readonly { edge: number; pts: Float32Array; tracks: number; kind: number }[]): Strokes {
@@ -477,9 +471,9 @@ export function shifted(pts: Float32Array, off: (i: number) => number): Float32A
 export const parallelTracks = (pts: Float32Array, offs: readonly number[]): Float32Array[] =>
   Array.from({ length: offs.length / 3 }, (_, t) => (offs[t * 3] ? shifted(pts, () => offs[t * 3]) : pts));
 
-/** T-4847: the tracks of `offs` (`offsetsOf`, the sim's id order) by slot, from the left looking a to b (TWT7's order,
- * as `OneTrack.slot` and `TrackEdge.ways` count them): the left one has the largest offset. */
-export const slotOrder = (offs: readonly number[]) => Array.from({ length: offs.length / 3 }, (_, t) => t).sort((p, q) => offs[q * 3] - offs[p * 3]);
+/** T-4847: the tracks of `offs` (`offsetsOf`, the sim's id order) by slot, from the left looking a to b (internal to
+ * `slotOffsets` until T-5857 deletes both). */
+const slotOrder = (offs: readonly number[]) => Array.from({ length: offs.length / 3 }, (_, t) => t).sort((p, q) => offs[q * 3] - offs[p * 3]);
 
 /** T-4847: each track's offset from piece `e`'s centre line, m left looking a to b, by slot from the left; T-4828: `at`
  * (a share of the piece from a) where its stations push them aside (`ClockEdge.spread`), else their own. */
@@ -489,9 +483,21 @@ export function slotOffsets(e: { offsets?: number[]; tracks: number; spread?: nu
 }
 
 /** Whether the track in `slot` of piece `e` connects to nothing at its end b (`atB`) or a (`ClockEdge.loose`, which is
- * in `offsets`' order). */
-export const looseAt = (e: { offsets?: number[]; tracks: number; loose?: number[] }, slot: number, atB: boolean) =>
-  !!e.loose && !!((e.loose[slotOrder(offsetsOf(e))[slot]] ?? 0) & (atB ? 2 : 1));
+ * in `offsets`' order), using the sim's slot order from `shownNet` (matching `world.peek()`). */
+export const looseAt = (e: { id: number; tracks: number; loose?: number[] }, slot: number, atB: boolean) => {
+  if (!e.loose) return false;
+  const d = shownNet?.edgeDraw?.get(e.id);
+  if (!d) {
+    if (import.meta.env.DEV && e.tracks > 1) console.error(`T-5837: looseAt missing DrawnEdge for piece ${e.id}`); // i18n-ignore: dev only
+    return !!((e.loose[slot] ?? 0) & (atB ? 2 : 1));
+  }
+  const idx = d.order[slot];
+  if (idx === undefined) {
+    if (import.meta.env.DEV) console.error(`T-5837: looseAt missing slot ${slot} in order for piece ${e.id}`); // i18n-ignore: dev only
+    return false;
+  }
+  return !!((e.loose[idx] ?? 0) & (atB ? 2 : 1));
+};
 
 /** T-5247: centre polyline of parallel `member` preview parts (midpoint of all tracks when equal length). */
 function centerOfParts(parts: readonly Float32Array[]): Float32Array | undefined {
@@ -580,31 +586,41 @@ export const anchorAt = (e: Pick<ClockEdge, "spread"> | undefined, pts: ArrayLik
  * (`slotLines`) draws each then. */
 export const drawnEach = (e: Pick<ClockEdge, "tracks" | "spread">): boolean => e.tracks > 2 || !!e.spread?.length;
 
-/** T-5473: the network the page draws, whose pieces' rails (`NetworkBuffers.edgeDraw`, the sim's) `slotLines` reads */
+/** T-5473: the network the page draws, and (T-5837) a reader for `clickMap`'s patched view when edits are ahead of it */
 let shownNet: Pick<NetworkBuffers, "edgePts" | "edgeDraw"> | undefined;
+let patchedNetOf: (() => Pick<NetworkBuffers, "edgePts" | "edgeDraw"> | null | undefined) | undefined;
 export function putShownNet(n: Pick<NetworkBuffers, "edgePts" | "edgeDraw">) { shownNet = n; }
+export function setPatchedNetReader(fn: (() => Pick<NetworkBuffers, "edgePts" | "edgeDraw"> | null | undefined) | undefined) { patchedNetOf = fn; }
 
-/** T-5836: piece `e`'s tracks as the page draws them along `pts` (`NetworkBuffers.edgeDraw`), undefined where they are
- * plain (`edgePts` itself) or the page draws another network */
-const drawnAs = (pts: Float32Array, e: Pick<ClockEdge, "id">): DrawnEdge | undefined =>
-  shownNet?.edgePts.get(e.id) === pts ? shownNet.edgeDraw?.get(e.id) : undefined;
+/** T-5836, T-5837: piece `e`'s sim rails along `pts` (`NetworkBuffers.edgeDraw`), undefined for plain singles/busways
+ * or another network */
+const drawnAs = (pts: Float32Array, e: Pick<ClockEdge, "id">): DrawnEdge | undefined => {
+  const p = patchedNetOf?.();
+  if (p?.edgePts.get(e.id) === pts) return p.edgeDraw?.get(e.id);
+  return shownNet?.edgePts.get(e.id) === pts ? shownNet.edgeDraw?.get(e.id) : undefined;
+};
 
-const slotLinesCache = new WeakMap<Float32Array, { e: unknown; d: DrawnEdge | undefined; lines: Float32Array[] }>();
+const midCache = new WeakMap<DrawnEdge, Float32Array>();
+/** T-5837: cached midpoint polyline of a one-stroke double's two sim rails (for `railHit` and `toolDelete`). */
+export function midOf(d: DrawnEdge): Float32Array {
+  let m = midCache.get(d);
+  if (!m) {
+    const [p, q] = d.rails;
+    if (p && q && p.length === q.length) {
+      m = new Float32Array(p.length);
+      for (let k = 0; k < p.length; k++) m[k] = (p[k] + q[k]) * 0.5;
+    } else {
+      m = p;
+    }
+    midCache.set(d, m);
+  }
+  return m;
+}
 
-/** T-3956, T-4847: each track of piece `e` alone as it is drawn along its centre line `pts` (x, y, z triples), by slot
- * from the left: one track picked is outlined, and found under the pointer, on its own track whatever the count.
- * T-5473: the sim's rails where the page draws the piece along `pts` (`putShownNet`), eased, held and pushed aside at
- * stations; else each track at its own offset (`parallelTracks`). */
-export function slotLines(pts: Float32Array, e: Pick<ClockEdge, "id" | "offsets" | "tracks">): Float32Array[] {
-  const d = drawnAs(pts, e);
-  const hit = slotLinesCache.get(pts);
-  if (hit && hit.e === e && hit.d === d) return hit.lines;
-  const offs = offsetsOf(e), order = slotOrder(offs);
-  const lines = d && d.pts.length === order.length ? d.pts
-    : d && d.pts.length === 1 && order.length === 2 ? [offsetLaneLine(d.pts[0], d.lane, 1), offsetLaneLine(d.pts[0], d.lane, -1)]
-    : ((tr) => order.map((t) => tr[t]))(parallelTracks(pts, offs));
-  slotLinesCache.set(pts, { e, d, lines });
-  return lines;
+/** T-3956, T-4847, T-5837: each track of piece `e` as the sim drew it along `pts` (x, y, z triples), in slot order
+ * from the left; `[pts]` for a plain single track or busway. */
+export function slotLines(pts: Float32Array, e: Pick<ClockEdge, "id">): Float32Array[] {
+  return drawnAs(pts, e)?.rails ?? [pts];
 }
 
 /** The point on polyline `pts` (x, y, z triples) nearest (x, y), how far off it is, in local units, and where in `pts`
@@ -631,7 +647,7 @@ export interface RailHit { x: number; y: number; slot: number; px: number; same:
 export function railHit(pts: Float32Array, e: Pick<ClockEdge, "id" | "offsets" | "tracks" | "spread">, x: number, y: number, perPx: number, laneOffPx: number): RailHit | null {
   if (pts.length < 6 || !(perPx > 0 && Number.isFinite(perPx))) return null;
   const d = drawnAs(pts, e);
-  const stroke = e.tracks !== 2 ? null : d ? (d.pts.length === 1 ? { pts: d.pts[0], lane: d.lane } : null) : drawnEach(e) ? null : { pts, lane: 255 };
+  const stroke = e.tracks === 2 && d && d.rails.length === 2 && d.lane !== 0 ? { pts: midOf(d), lane: d.lane } : null;
   if (stroke) {
     const [cx, cy, , k] = nearestPoint(stroke.pts, x, y), p = stroke.pts;
     const dx = p[k + 3] - p[k], dy = p[k + 4] - p[k + 1], l = Math.hypot(dx, dy) || 1;

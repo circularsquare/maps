@@ -111,14 +111,61 @@ export interface WedgeDraw {
   flags: number;
 }
 
-/** T-5146: an edge's rendered track polylines (`EdgeEntry`'s `lpts`, `more` in slot order, and `lane`), kept on
- * `NetworkBuffers.edgeDraw` when they differ from plain `edgePts` (shifted, split, tapered, or drawn track-by-track). */
+/** T-5146, T-5837: an edge's sim rails in slot order, slot-to-id `order`, and single-stroke `lane`, kept on
+ * `NetworkBuffers.edgeDraw` for every piece with more than one track or with a rail off its centre line (shifted,
+ * eased, or single-track split). Plain singles and busways use `edgePts` alone. */
 export interface DrawnEdge {
-  /** Rendered polylines (x, y, z triples): in slot order (left to right looking a->b) when drawn track-by-track
-   * (`pts.length > 1`), else `[lpts]` for a single-stroke piece (1-track, unspread 2-track, or busway). */
-  pts: Float32Array[];
-  /** Per-vertex or uniform lane width (0 single track to 255 double) for a single-stroke piece; 0 when track-by-track. */
+  /** Sim rail polylines (x, y, z triples) in slot order (left to right looking a->b), or `[lpts]` for a shifted/split single. */
+  rails: Float32Array[];
+  /** Per slot from the left looking a->b (the sim's), its track's index in `ClockEdge.offsets` / `loose` (id order). */
+  order: number[];
+  /** Per-vertex or uniform lane width (0 single track to 255 double) for a single-stroke double or split single; 0 when track-by-track or plain shifted single. */
   lane: number | Uint8Array;
+}
+
+/** T-5837: O(|delta|) read-only overlay over a base `edgeDraw` map, avoiding whole-map copies on every edit.
+ * `delta` maps changed edge ids to their new `DrawnEdge` and removed/plain ids to `undefined`. */
+export class DrawMap implements ReadonlyMap<number, DrawnEdge> {
+  constructor(
+    readonly base: ReadonlyMap<number, DrawnEdge> | undefined,
+    private readonly delta: Map<number, DrawnEdge | undefined>,
+  ) {}
+  get hasDelta(): boolean { return this.delta.size > 0; }
+  get(id: number): DrawnEdge | undefined {
+    return this.delta.has(id) ? this.delta.get(id) : this.base?.get(id);
+  }
+  has(id: number): boolean {
+    return this.delta.has(id) ? this.delta.get(id) !== undefined : !!this.base?.has(id);
+  }
+  get size(): number {
+    let n = this.base?.size ?? 0;
+    for (const [id, v] of this.delta) {
+      const had = !!this.base?.has(id);
+      if (v !== undefined && !had) n++;
+      else if (v === undefined && had) n--;
+    }
+    return n;
+  }
+  /** Fold this overlay's delta into its underlying mutable `Map` in O(|delta|) once the prior snapshot is retired. */
+  commit(): Map<number, DrawnEdge> {
+    const target = this.base instanceof DrawMap ? this.base.commit() : this.base instanceof Map ? this.base : new Map<number, DrawnEdge>();
+    for (const [id, v] of this.delta) {
+      if (v !== undefined) target.set(id, v);
+      else target.delete(id);
+    }
+    this.delta.clear();
+    return target;
+  }
+  *entries(): MapIterator<[number, DrawnEdge]> {
+    if (this.base) for (const [id, v] of this.base) if (!this.delta.has(id)) yield [id, v];
+    for (const [id, v] of this.delta) if (v !== undefined) yield [id, v];
+  }
+  *keys(): MapIterator<number> { for (const [id] of this.entries()) yield id; }
+  *values(): MapIterator<DrawnEdge> { for (const [, v] of this.entries()) yield v; }
+  [Symbol.iterator](): MapIterator<[number, DrawnEdge]> { return this.entries(); }
+  forEach(fn: (v: DrawnEdge, k: number, m: ReadonlyMap<number, DrawnEdge>) => void) {
+    for (const [k, v] of this.entries()) fn(v, k, this);
+  }
 }
 
 /** T-5063: additional platform boxes for stations whose platforms span non-adjacent slot runs (`spans.slice(1)`):
@@ -228,9 +275,9 @@ export interface NetworkBuffers {
   oneWayTrack?: Float32Array;
   /** per edge id: local polyline (x, y, z triples), for snapping and picking */
   edgePts: Map<number, Float32Array>;
-  /** T-5146: per edge id whose rendered track polylines differ from plain `edgePts` (shifted, split, tapered, or drawn
-   * track-by-track): its `DrawnEdge`, for tools outlining drawn track (e.g. removal ghost). Absent for plain edges. */
-  edgeDraw?: Map<number, DrawnEdge>;
+  /** T-5146, T-5837: per edge id with >1 track or a rail off its centre line: its `DrawnEdge` (sim rails in slot
+   * order). Absent for plain singles and busways. */
+  edgeDraw?: ReadonlyMap<number, DrawnEdge>;
   /** The draw anchor every position here is relative to (T-307, geo.ts): the clock worker's when
    * it built them. Absent (a synthetic network): the current one. */
   anchor?: Anchor;

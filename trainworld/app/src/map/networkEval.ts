@@ -5,7 +5,7 @@
 import { bandShiftAt } from "./bandConstants";
 import { anchor, kAtY } from "./geo";
 import { TAIL_N, tailAt, tailBase } from "./lineTails";
-import { SPEED_LEVEL, type NetworkBuffers, type Strokes } from "./networkTypes";
+import { DrawMap, SPEED_LEVEL, type DrawnEdge, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { META_PER_LINE, profileLine, profileRun } from "./profiles";
 import { PLATFORM_POINTS, type PlatformShape } from "./stationGeometry";
 import { planStrokes } from "./strokePost";
@@ -62,6 +62,8 @@ export function mergeNet(prev: NetworkBuffers | null, n: NetworkBuffers, service
   // T-4401: written only once `n` is drawn: until then the page still draws `prev` and reads its arrays (a state is
   // held for its trips, T-648, or staged until a train count takes effect, T-1071), and what the renderer makes of
   // them meanwhile (a zoom band's simplified copy) is carried into later networks. `prev`'s own write goes first.
+  const deltaDraw = n.edgeDraw, goneDraw = p.edgeDrawGone;
+  const drawChanged = !!(deltaDraw || goneDraw?.length);
   const before = prev.unwritten, check = n.checkStrokes ? `${p.modes.track}/${p.modes.lines}` : null;
   let done = false;
   n.unwritten = () => {
@@ -71,15 +73,22 @@ export function mergeNet(prev: NetworkBuffers | null, n: NetworkBuffers, service
     before?.();
     track.write();
     lines.write();
+    if (drawChanged) {
+      const base = prev.edgeDraw instanceof Map ? prev.edgeDraw : new Map(prev.edgeDraw);
+      if (goneDraw) for (const id of goneDraw) base.delete(id);
+      if (deltaDraw) for (const [id, d] of deltaDraw) base.set(id, d);
+      n.edgeDraw = base.size ? base : undefined;
+    }
     if (check) checkMergedStrokes(n, check);
   };
   for (const k of p.same) (n as unknown as Record<string, unknown>)[k] = from[k];
   n.edgePts = pts;
-  if (n.edgeDraw || p.edgeDrawGone?.length) {
-    const draw = new Map(prev.edgeDraw);
-    if (p.edgeDrawGone) for (const id of p.edgeDrawGone) draw.delete(id);
-    if (n.edgeDraw) for (const [id, d] of n.edgeDraw) draw.set(id, d);
-    n.edgeDraw = draw.size ? draw : undefined;
+  if (drawChanged) {
+    // T-5837: O(|dirty|) overlay while `prev` is still drawn; `n.unwritten` folds it into `prev.edgeDraw` in place at `netIn`
+    const overlay = new Map<number, DrawnEdge | undefined>();
+    if (goneDraw) for (const id of goneDraw) overlay.set(id, undefined);
+    if (deltaDraw) for (const [id, d] of deltaDraw) overlay.set(id, d);
+    n.edgeDraw = new DrawMap(prev.edgeDraw, overlay);
   } else {
     n.edgeDraw = prev.edgeDraw;
   }

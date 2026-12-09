@@ -8,7 +8,8 @@
 // Pairs: whatever reads `clickNet` (`Tools.pickNet`) reads `clickWorld`; whatever reads the renderer's network reads
 // `world`. notes/T-4214.md "Stage C".
 
-import type { NetworkBuffers } from "./networkTypes";
+import { DrawMap, type DrawnEdge, type NetworkBuffers } from "./networkTypes";
+import { setPatchedNetReader } from "./trackStrokes";
 import type { WorldView } from "../game/types";
 import { world } from "../game/world";
 import { carryEdgeGrid, edgesNear } from "./snapIndex";
@@ -25,11 +26,14 @@ export function setClickWorld(w: WorldView | null) {
   patchedWorld = w;
 }
 
-interface Patch { order: number; set: Map<number, Float32Array>; gone: number[] }
+interface Patch { order: number; set: Map<number, Float32Array>; gone: number[]; draw?: Map<number, DrawnEdge | null> }
 let patches: Patch[] = [];
 /** the drawn network the view was made on, and the view */
 let on: NetworkBuffers | null = null;
 let view: NetworkBuffers | null = null;
+/** T-5837: O(|touched|) overlay of patched `DrawnEdge`s over `drawn.edgeDraw` (undefined = removed/plain) */
+let drawOverlay = new Map<number, DrawnEdge | undefined>();
+setPatchedNetReader(() => view);
 /** every edge a patch still laid on sets or takes out */
 let touched = new Set<number>();
 /** the points of the edges a patch still laid on took out, as they were before it */
@@ -45,10 +49,10 @@ export const clickPatched = (edge: number) => !!view && touched.has(edge);
 
 /** Lay a patch on: `set` the edges (local units, at the drawn network's anchor) and `gone` those taken out; `order` its
  * place in message arrival (`ClockClient.orderOf`). */
-export function patchClickNet(drawn: NetworkBuffers, order: number, set: Map<number, Float32Array>, gone: number[]) {
+export function patchClickNet(drawn: NetworkBuffers, order: number, set: Map<number, Float32Array>, gone: number[], draw?: Map<number, DrawnEdge | null>) {
   const had = clickNet(drawn) ?? drawn;
   fresh = { order, edges: new Map([...set].filter(([id]) => !had.edgePts.has(id))) };
-  patches.push({ order, set, gone });
+  patches.push({ order, set, gone, draw });
   rebuild(drawn, [patches[patches.length - 1]]);
 }
 
@@ -63,6 +67,7 @@ export function clickNetIn(drawn: NetworkBuffers | null, order: number) {
   if (!patches.length && !view) return;
   patches = patches.filter((p) => p.order > order);
   on = view = null;
+  drawOverlay = new Map();
   touched = new Set();
   gonePts = new Map();
   if (drawn && patches.length) rebuild(drawn, patches);
@@ -74,6 +79,7 @@ export function clickNetClear() {
   fresh = null;
   patches = [];
   on = view = null;
+  drawOverlay = new Map();
   touched = new Set();
   gonePts = new Map();
 }
@@ -94,13 +100,17 @@ function lastId(m: Map<number, Float32Array>): number {
 function rebuild(drawn: NetworkBuffers, more: Patch[]) {
   const from = on === drawn && view ? view : drawn;
   const set = new Map<number, Float32Array>(), gone = new Set<number>();
+  if (on !== drawn) drawOverlay = new Map();
   for (const p of more) {
     for (const id of p.gone) {
       const was = set.get(id) ?? from.edgePts.get(id);
       if (was) gonePts.set(id, was);
-      gone.add(id); set.delete(id); touched.add(id);
+      gone.add(id); set.delete(id); drawOverlay.set(id, undefined); touched.add(id);
     }
-    for (const [id, pts] of p.set) { set.set(id, pts); gone.delete(id); touched.add(id); }
+    for (const [id, pts] of p.set) {
+      set.set(id, pts); gone.delete(id); touched.add(id);
+      drawOverlay.set(id, p.draw?.get(id) ?? undefined);
+    }
   }
   const fresh = [...set.keys()].filter((id) => !from.edgePts.has(id)).sort((a, b) => a - b);
   // T-4284: a copy with the patch's edges set and taken out, when its new edges come after the rest in id order (the
@@ -123,16 +133,7 @@ function rebuild(drawn: NetworkBuffers, more: Patch[]) {
   }
   if (fresh.length) lastIds.set(pts, Math.max(lastId(from.edgePts), fresh[fresh.length - 1]));
   else if (lastIds.has(from.edgePts)) lastIds.set(pts, lastIds.get(from.edgePts)!);
-  let edgeDraw = from.edgeDraw;
-  if (edgeDraw) {
-    let copied = false;
-    for (const id of [...set.keys(), ...gone]) {
-      if (!edgeDraw.has(id)) continue;
-      if (!copied) { edgeDraw = new Map(edgeDraw); copied = true; }
-      edgeDraw.delete(id);
-    }
-    if (copied && !edgeDraw.size) edgeDraw = undefined;
-  }
+  const edgeDraw = drawOverlay.size ? new DrawMap(drawn.edgeDraw, drawOverlay) : drawn.edgeDraw;
   const v: NetworkBuffers = { ...from, edgePts: pts, edgeDraw };
   // (the snap grid laid over by the edges the patches set or took out: worked out on first use)
   edgesNear(from, 0, 0, 1);

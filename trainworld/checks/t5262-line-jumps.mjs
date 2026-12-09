@@ -32,6 +32,7 @@ const app = await loadApp(`
   export { F_HOLE } from '@app/src/map/strokeSlots.ts';
   export { F_TURNBACK } from '@app/src/map/networkTypes.ts';
   export { backPathOf } from '@app/src/map/runRows.ts';
+  export { railsByPiece } from '@app/src/workers/railPolylines.ts';
 `);
 
 const {
@@ -49,6 +50,7 @@ const {
   F_HOLE,
   F_TURNBACK,
   backPathOf,
+  railsByPiece,
 } = app;
 
 // Keep app drawing constants synced with WASM
@@ -76,8 +78,7 @@ const rowEnv = {
 };
 
 /** Build ClockState + NetworkBuffers from a TrackApi instance. */
-function edgeLocalPts(api, id) {
-  const raw = api.edge_render(id);
+function localPts(raw) {
   const out = new Float32Array(raw.length);
   for (let i = 0; i + 2 < raw.length; i += 3) {
     const [lng, lat] = frame.toLonLat(raw[i], raw[i + 1]);
@@ -94,7 +95,12 @@ function buildNet(api) {
   const rows = new StateRows();
   const read = rows.read(api, rowEnv, frame, new Map());
   const maxLine = read.lines.reduce((m, l) => Math.max(m, l.id), 0);
-  const edgeParts = read.edges.map((e) => edgeLocalPts(api, e.id));
+  const edgeParts = read.edges.map((e) => localPts(api.edge_render(e.id)));
+  const rawRails = railsByPiece(api.rail_polylines());
+  const edgeRails = read.edges.map((e) => {
+    const r = e.kind === 4 ? undefined : rawRails.get(e.id);
+    return r ? { tracks: r.tracks.map(localPts), order: r.order, leads: r.leads.map(localPts), leadBuilt: r.leadBuilt } : undefined;
+  });
   const state = {
     edges: read.edges,
     nodes: read.nodes,
@@ -108,6 +114,7 @@ function buildNet(api) {
       samples: new Float32Array(0),
       lineTable: new Float32Array((maxLine + 1) * 8),
       edgeParts,
+      edgeRails,
     },
     complexOf: new Map(),
     buildingLL: [],

@@ -171,13 +171,14 @@ export function shiftNetCache(cache: NetCache, was: ReadonlyMap<number, Float32A
     const lpts = c.lpts !== c.pts ? shift(c.lpts) : pts;
     // T-5473: the sim's rails as read at the new anchor where they are the ones the piece was made from
     const railsNow = rg && rg.tracks.length === c.rails.length ? rg.tracks : c.rails.map((p) => (p === c.pts ? pts : shift(p)));
+    const order = rg && rg.order.length === c.order.length ? rg.order : c.order;
     const ramps = c.ramps.length ? c.ramps.slice() : NO_RAMPS;
     for (let k = 0; k + 1 < ramps.length; k += MARK_STRIDE) { ramps[k] = Math.fround(ramps[k] + dx); ramps[k + 1] = Math.fround(ramps[k + 1] + dy); }
     // (its speeds out of the old strokes' buffer, `keepTrack`, so that is let go)
     const speed = c.speed.buffer === c.strokes.seg.buffer ? c.speed.slice() : c.speed;
     // T-4034: a piece drawn track by track has its other tracks' points moved too (a line's ribbon is laid along them)
     const more = c.more?.map((m) => ({ ...m, pts: shift(m.pts) }));
-    cache.edges.set(id, { ...c, given: g, pts, lpts, ...(more ? { more } : {}), railsGiven: rg, rails: railsNow, sides: undefined, strokes: strokes(c.strokes), ramps, speed });
+    cache.edges.set(id, { ...c, given: g, pts, lpts, ...(more ? { more } : {}), railsGiven: rg, rails: railsNow, order, sides: undefined, strokes: strokes(c.strokes), ramps, speed });
   }
   const lines = new Map<LineEntry, LineEntry>();
   for (const [id, c] of cache.lines) {
