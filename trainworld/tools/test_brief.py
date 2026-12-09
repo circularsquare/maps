@@ -56,9 +56,9 @@ class FiledUnderTheId(unittest.TestCase):
         p.write_text(body, encoding="utf-8")
         return p
 
-    def brief(self, kind="tooling"):
+    def brief(self, kind="tooling", her_words=None):
         a = argparse.Namespace(task="T-100", kind=kind, model="m", tree="t100", port=6100, ids="none", decisions=None,
-                               invariant=False, todo=None, change=None)
+                               her_words=her_words, invariant=False, todo=None, change=None)
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             out = brief.build(a, str(self.root))
@@ -82,7 +82,8 @@ class FiledUnderTheId(unittest.TestCase):
         self.assertIn("draft plan", self.brief()[0])
         self.write("notes/T-100-check.md", "# Check\nVERDICT: simplest\nedit time ok\n")
         out, err = self.brief()
-        self.assertIn("Plan: build trainworld/notes/T-100-plan.md as written; it is approved", out)
+        self.assertIn("Plan: trainworld/notes/T-100-plan.md is approved and newer than the task text.", out)
+        self.assertIn("take the route that keeps the settled parts", out)
         self.assertIn("Fix every gap its check lists (trainworld/notes/T-100-check.md)", out)
         self.assertEqual(err, "")
 
@@ -126,11 +127,40 @@ class FiledUnderTheId(unittest.TestCase):
         self.write("notes/handoff.md", "# Handoff\n\n## Next\n1. T-100 running.\n\n## Her words (12-08)\n" + words
                    + "- ~15:00: \"about T-1000\"\n")
         out = self.brief()[0]
-        self.assertIn("Her words on T-100 (trainworld/notes/handoff.md, newest first):\n- ~16:00:", out)
+        self.assertIn("Her words on T-100 (trainworld/notes/handoff.md, newest first):\n- ~16:00: \"word 0\"\n", out)
         self.assertIn("word 4", out)
         self.assertNotIn("word 5", out)
+        self.assertNotIn("-> T-100", out)
         self.assertNotIn("T-100 running", out)
         self.assertNotIn("T-1000", out)
+        # --her-words replaces the handoff.md scrape
+        out_flag = self.brief(her_words=["exact quote"])[0]
+        self.assertIn("Her words on T-100: exact quote\n", out_flag)
+        self.assertNotIn("word 0", out_flag)
+
+        # multi-" -> " line stays intact (not mangled)
+        self.write("notes/handoff.md", "# Handoff\n\n## Her words (12-09)\n- ~16:00: \"yes\" -> T-100 -> notes/T-100-check.md\n")
+        self.assertIn("- ~16:00: \"yes\" -> T-100 -> notes/T-100-check.md", self.brief()[0])
+
+    def test_opens_with_purpose_and_has_simpler_and_settled_fate_lines(self):
+        self.write("LINES.md", "# Lines\n\n- checks | Tool checks | Desc.\n")
+        self.write("CLAUDE.md", "| Kind of change | In your tree |\n|---|---|\n| Trip figures, sim | Rust tests |\n")
+        self.write("TASKS.md", "# Tasks\n\n- T-100 [P1] {L:checks} {after:T-90} The task\n"
+                               "  - Context: why this matters\n"
+                               "  - Goal: what is true when done\n"
+                               "- T-101 [P2] {L:checks} {after:T-100} Next step\n")
+        out = self.brief()[0]
+        lines = out.splitlines()
+        self.assertTrue(lines[0].startswith("Task T-100: The task."))
+        self.assertEqual(lines[1], "Context: why this matters")
+        self.assertEqual(lines[2], "Goal: what is true when done")
+        self.assertEqual(lines[3], "Part of: line checks (Tool checks); waited on by T-101.")
+        self.assertTrue(lines[4].startswith("Kind: Tooling."))
+        self.assertIn("a settled part or goal item didn't land, it is `Fate: left`", out)
+        self.assertIn("'Simpler than the plan: no'", out)
+        # Named-test strictness in Code written first stays unchanged
+        sim_out = self.brief(kind="sim")[0]
+        self.assertIn("A test your plan names keeps the expected results the plan gives it", sim_out)
 
     def test_edit_time_line_reads_the_plan_checks_question(self):
         line = brief.edit_time_line(ROOT, brief.KINDS["edit"])
@@ -219,7 +249,7 @@ class CommittedPlan(unittest.TestCase):
         # both committed: brief and launch both pass
         self.git("add", "trainworld/notes/T-100-check.md")
         self.git("commit", "-q", "-m", "check")
-        self.assertIn("Plan: build trainworld/notes/T-100-plan.md as written", self.build_brief())
+        self.assertIn("Plan: trainworld/notes/T-100-plan.md is approved", self.build_brief())
         code, out = self.launch()
         self.assertEqual(code, 0, out)
         tasks.release(self.r, {"t100"}, match_tree=False)

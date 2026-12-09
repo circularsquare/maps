@@ -1,11 +1,11 @@
-"""The orchestrator's brief for a code agent, about 15 lines, from where the facts already live (T-4421). Run from the maps root:
+"""The orchestrator's brief for a code agent, about 20 lines, from where the facts already live (T-4421). Run from the maps root:
   venv\Scripts\python.exe trainworld/tools/brief.py <task id> --kind <row> --model <m> --tree <name> --port <n> --ids <ids>
-      [--decisions "..."] [--todo "<text in the TODO.md short-term item>"] [--change <c>] [--out <file>]
+      [--decisions "..."] [--her-words "..."] [--todo "<text in the TODO.md short-term item>"] [--change <c>] [--out <file>]
 --change: what you will land with, for the brief's gates line (--kind tooling implies --change tooling).
 --kind: a row of the measuring budget table in trainworld/CLAUDE.md (ui, logic, edit, sim, loading, or any part of the row's
-name), quoted exactly; "tooling" for work with no game runs. --ids: task ids the agent may file ("none"). --decisions may
-repeat. --todo copies the matching short-term item of TODO.md word for word, its indented lines too.
-Reads TASKS.md, notes, TODO.md and the board from the main tree (a worktree has no board); pastes no task block.
+name), quoted exactly; "tooling" for work with no game runs. --ids: task ids the agent may file ("none"). --decisions and
+--her-words may repeat (--her-words replaces the handoff.md scrape). --todo copies the matching short-term item of TODO.md word for word, its indented lines too.
+Reads TASKS.md, LINES.md, notes, TODO.md and the board from the main tree (a worktree has no board); opens with the task's Context, Goal, line/chain and her words.
 Collects what is filed under the task id (T-5845), so no path has to be retyped: its plan (approved only with a passing
 check, else "draft plan" and a warning on stderr; refused if uncommitted), plans its entry names or its {after:} task has, earlier reviews and
 diagnoses in artifacts/trainworld/, its notes/repeats.md entry, and her words on it in notes/handoff.md.
@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import twpaths  # noqa: E402
 from reports import REPORT_LINES  # noqa: E402
-from tasks import AFTER_TAG, PLAN_VERDICT, Root, plan_files, uncommitted_plan_error  # noqa: E402
+from tasks import AFTER_TAG, HEAD, LTAG, PLAN_VERDICT, Root, plan_files, uncommitted_plan_error  # noqa: E402
 from worker_allowlist import scratch_dir  # noqa: E402
 CHANGES = ("fix", "feature", "delete", "refactor", "docs", "tooling")   # checks/gates.mjs's; test_brief.py holds them equal
 KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim": "Trip figures, sim", "loading": "Loading, memory"}
@@ -205,6 +205,48 @@ def line_limit_warning(root, sources):
     return out
 
 
+def line_title(live, slug):
+    for l in text(os.path.join(live, "LINES.md")).split("\n"):
+        if l.startswith(f"- {slug} |"):
+            parts = [p.strip() for p in l[2:].split("|")]
+            if len(parts) >= 2 and parts[1]:
+                return f"{slug} ({parts[1]})"
+    return slug
+
+
+def waiting_on(live, tid):
+    """Open task ids whose {after:...} tag names tid, in TASKS.md order."""
+    out = []
+    for l in text(os.path.join(live, "TASKS.md")).split("\n"):
+        hm = HEAD.match(l)
+        if not hm or hm.group(1) == tid:
+            continue
+        am = AFTER_TAG.search(hm.group(3))
+        if am and tid in re.findall(r"T-\d+", am.group(1)):
+            out.append(hm.group(1))
+    return out
+
+
+def purpose_lines(live, tid, block):
+    """Context, Goal, and place in the chain (line and waiting tasks) from TASKS.md/LINES.md."""
+    lines = block.split("\n")
+    head = lines[0] if lines else ""
+    out = []
+    for l in lines[1:]:
+        s = l.strip()
+        if s.startswith(("- Context:", "- Goal:")):
+            out.append(s[2:])
+    parts = []
+    if m := LTAG.search(head):
+        parts.append(f"line {line_title(live, m.group(1).strip())}")
+    if deps := waiting_on(live, tid):
+        shown = ", ".join(deps[:FILED_CAP]) + (f" (+{len(deps) - FILED_CAP} more)" if len(deps) > FILED_CAP else "")
+        parts.append(f"waited on by {shown}")
+    if parts:
+        out.append("Part of: " + "; ".join(parts) + ".")
+    return out
+
+
 def plan_checked(live, pid):
     return PLAN_VERDICT.search(text(os.path.join(live, "notes", f"{pid}-check.md"))) is not None
 
@@ -224,9 +266,11 @@ def plan_lines(live, tid, block):
     drafts = []
     if os.path.exists(os.path.join(live, plan)):
         if plan_checked(live, tid):
-            out.append(f"Plan: build trainworld/{plan} as written; it is approved and newer than the task text. Where the code "
-                       f"disagrees with it, stop and report rather than build a fix of your own. Fix every gap its check lists "
-                       f"(trainworld/{check}).")
+            out.append(f"Plan: trainworld/{plan} is approved and newer than the task text. Its model and invariant, its readers and "
+                       f"owners, its Deletes list and what the player will see are settled. Its steps and line numbers were written "
+                       f"without a compiler: where the code disagrees with them, take the route that keeps the settled parts and say "
+                       f"in your report what you changed and why. Stop and report when a settled part can't hold, or a test the plan "
+                       f"names fails. Fix every gap its check lists (trainworld/{check}).")
         else:
             drafts.append(tid)
             out.append(f"Plan: trainworld/{plan} is a draft plan, not approved (no passing check in trainworld/{check}): read it, "
@@ -260,13 +304,18 @@ def repeat_lines(live, tid):
             "before any new fix.\n" + s.strip() for s in sections if names(tid, s)]
 
 
-def her_word_lines(live, tid):
-    """Lines under notes/handoff.md's "Her words" headings that name the task, as they are."""
+def her_word_lines(live, tid, explicit=None):
+    """Her words on tid: passed with --her-words, else lines under notes/handoff.md's "Her words" headings that name
+    the task (dropping a single trailing " -> ..." action clause so process chatter stays out)."""
+    if explicit:
+        return [f"Her words on {tid}: {w}" for w in explicit]
     out, inside = [], False
     for l in text(os.path.join(live, "notes", "handoff.md")).split("\n"):
         if l.startswith("#"):
             inside = l.lstrip("#").strip().lower().startswith("her words")
         elif inside and l.strip() and names(tid, l):
+            if l.count(" -> ") == 1:
+                l = l.split(" -> ", 1)[0].rstrip()
             out.append(l)
     return [f"Her words on {tid} (trainworld/notes/handoff.md, newest first):"] + out[:FILED_CAP] if out else []
 
@@ -294,11 +343,12 @@ def build(a, root):
     title, notes = task_info(live, a.task, root)
     kind, row = budget_row(root, a.kind)
     tree_path = f"C:/Users/anita/projects/maps/.tw-trees/{a.tree}"
-    L = [f"Task {a.task}: {title}. Grep trainworld/TASKS.md for {a.task}; notes: {notes}.",
-         f"Kind: {kind}. Budget, from the table in trainworld/CLAUDE.md: {kind} | {row}. Add no measuring beyond it.",
-         "Start from the code (CLAUDE.md \"Read before you run\"): state the general rule/invariant before editing, grep for EVERY caller, reader, and sibling of the field, rule, or action you are changing (list them in your plan so none stay on the old rule), and unify/simplify instead of stacking special-case branches. If you delete, rename, or move an exported symbol or file, grep trainworld/docs/ and trainworld/wiki/ to update references before reporting. Read trainworld/CLAUDE.md first; it has the rules, which this brief doesn't repeat."]
     block = task_block(live, a.task)
-    L += plan_lines(live, a.task, block) + finding_lines(live, a.task) + repeat_lines(live, a.task) + her_word_lines(live, a.task)
+    L = [f"Task {a.task}: {title}. Grep trainworld/TASKS.md for {a.task}; notes: {notes}."]
+    L += purpose_lines(live, a.task, block) + her_word_lines(live, a.task, getattr(a, "her_words", None))
+    L += [f"Kind: {kind}. Budget, from the table in trainworld/CLAUDE.md: {kind} | {row}. Add no measuring beyond it.",
+          "Start from the code (CLAUDE.md \"Read before you run\"): state the general rule/invariant before editing, grep for EVERY caller, reader, and sibling of the field, rule, or action you are changing (list them in your plan so none stay on the old rule), and unify/simplify instead of stacking special-case branches. If you delete, rename, or move an exported symbol or file, grep trainworld/docs/ and trainworld/wiki/ to update references before reporting. Read trainworld/CLAUDE.md first; it has the rules, which this brief doesn't repeat."]
+    L += plan_lines(live, a.task, block) + finding_lines(live, a.task) + repeat_lines(live, a.task)
     L += edit_time_line(root, kind)
     if a.invariant:
         L.append("INVARIANT FIX (Anita keyword): (1) state the underlying invariant from the code before editing, "
@@ -333,9 +383,10 @@ def build(a, root):
                                                          "the orchestrator files it.")
     L.append(f"Task ids you may file: {a.ids}.{filing} The orchestrator's launch already marked {a.task} on the board for you, and it marks {a.task} "
              f"done or left from your report: end it (before any END OF REPORT line) with one line, `Fate: done` or `Fate: left: <what is left, one line>`. "
-             f"If any gate or test you ran fails, or a planned step didn't land, it is `Fate: left`. Don't run tasks.py, and don't commit.")
+             f"If any gate or test you ran fails, or a settled part or goal item didn't land, it is `Fate: left`. Don't run tasks.py, and don't commit.")
     L.append("If a command you need is refused, please don't work around it (another spelling, a helper script): stop and tell me which command and why you need it; I'll either allow it or suggest another way, then resume you where you were.")
     L.append("In your report, one short line each: the ways your change adds complexity (a new special case, stored value, step after edits, rule, exception or copy of a rule) and the ways it removes some, then the net.")
+    L.append("One line in your report: 'Simpler than the plan: no', or the simpler way you see (a different model, fewer files). Build the plan either way unless a settled part can't hold.")
     L.append(f"Report in {REPORT_LINES}, any question for Anita on a line starting \"Ask Anita:\"; detail goes in notes/{a.task}.md. Stop your Vite and any background command before your final report.")
     return "\n".join(L) + "\n"
 
@@ -356,6 +407,7 @@ def main():
     ap.add_argument("--port", required=True, type=int)
     ap.add_argument("--ids", required=True)
     ap.add_argument("--decisions", action="append")
+    ap.add_argument("--her-words", action="append")
     ap.add_argument("--invariant", action="store_true")
     ap.add_argument("--todo")
     ap.add_argument("--change", choices=CHANGES)
