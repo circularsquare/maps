@@ -22,13 +22,22 @@ prints the number granted as its last line (the waiting line goes to stderr), so
                    nothing.  Always check the exit code.
     --timeout 0    do not wait: grant or fail at once.
 
-A claim never waits on itself: the claim being replaced (same name) counts as free.  A claim whose
-process (--pid, else this one) descends from a process holding a claim is inside that claim: it is
-granted that claim's count at once and adds nothing to the ledger, so its release finds nothing.
+A claim never waits on itself: the claim being replaced (same name) counts as free and is replaced
+rather than nested into, even if an ancestor holds that name.  A claim whose process (--pid, else
+this one) descends from a process holding a differently named claim is inside that claim: it is
+granted that claim's count at once and adds nothing to the ledger (unless it enters a pool its
+enclosing claim is not in, in which case it is capped to the pool and recorded as nested so the
+pool counts it without double-counting the shared cap), so its release finds nothing.
 
 A claim that has to wait is listed in cores-waiting.json beside the ledger (name, cores, the waiting
 process's pid) until it is granted or gives up, so a filler of spare cores (trainworld/tools/rebuildq.py)
 can see that someone wants cores and start nothing new.  `list` prints each as "waiting for n: name".
+
+Pools: `--pool <name>` or `TW_CORE_POOL` in the environment (e.g. `world`) tags the claim with that pool
+and caps it under POOLS (6 cores for `world`, T-5935) as well as the shared cap, under the ledger lock; an
+unknown pool name is refused.  A claim with no pool behaves without any pool cap.  When `--pid` is omitted
+and `TW_CLAIM_PID` names an ancestor pid (set by an agent launcher), the claim is recorded under that pid so
+child claims nest inside it via `enclosing()`.  `list` shows each claim's `[pool]` and active pool totals.
 
     python cores.py total [--since EPOCH]   exit 0 if claimed <= cap (and, with --since, the ledger
                    was never seen over the cap since then), else exit 3: a timing run calls it
@@ -64,6 +73,9 @@ def waiting_path():
 MACHINE = 16
 DEFAULT_CAP = 10
 NO_PID_HOURS = 6
+POOL_ENV = "TW_CORE_POOL"
+CLAIM_PID_ENV = "TW_CLAIM_PID"
+POOLS = {"world": 6}            # per-pool core allowance; her 12-09: world data always gets its 6 cores
 
 
 def open_process(pid):
@@ -244,13 +256,25 @@ def set_waiting(name, cores, on):
     os.replace(tmp, waiting)
 
 
-def claimed(claims):
-    return sum(int(c.get("cores", 0)) for c in claims)
+def claimed(claims, pool=None):
+    if pool is None:
+        return sum(int(c.get("cores", 0)) for c in claims if not c.get("nested"))
+    return sum(int(c.get("cores", 0)) for c in claims if c.get("pool") == pool)
 
 
-def enclosing(claims, pid):
+def claim_pid(pid, pool, chain):
+    """The pid to record on a claim: explicit --pid, else TW_CLAIM_PID for pooled claims when in chain."""
+    if pid is not None:
+        return pid
+    if pool is None:
+        return None
+    raw = os.environ.get(CLAIM_PID_ENV, "").strip()
+    return int(raw) if raw.isdigit() and int(raw) in chain else None
+
+
+def enclosing(claims, pid, chain=None):
     """The claims of the nearest ancestor of pid that holds any."""
-    for up in ancestors(pid):
+    for up in (ancestors(pid) if chain is None else chain):
         held = [c for c in claims if c.get("pid") == up]
         if held:
             return held
@@ -285,36 +309,62 @@ def cmd_list():
         total = claimed(claims)
         for c in claims:
             pid = f"pid {c['pid']}" if c.get("pid") else "no pid"
-            print(f"{c['name']:24} {c['cores']:>2} {'core ' if c['cores'] == 1 else 'cores'} {pid:12} {age(c):>7}  {c.get('note', '')}")
+            pool = f"[{c['pool']}] " if c.get("pool") else ""
+            print(f"{c['name']:24} {c['cores']:>2} {'core ' if c['cores'] == 1 else 'cores'} {pid:12} {age(c):>7}  {pool}{c.get('note', '')}")
         if not claims:
             print("no claims")
         for w in load_waiting():
             print(f"waiting for {w['cores']}: {w['name']} (pid {w['pid']}, {age(w)})")
         over = f"  (over by {total - cap})" if total > cap else ""
-        print(f"claimed {total} of cap {cap} (machine {MACHINE}), free {max(0, cap - total)}{over}")
+        pools = "".join(f", {p} {claimed(claims, p)}/{lim}" for p, lim in POOLS.items() if claimed(claims, p))
+        print(f"claimed {total} of cap {cap} (machine {MACHINE}), free {max(0, cap - total)}{over}{pools}")
     update(change)
 
 
-def cmd_claim(n, name, pid, note, low, timeout):
+def cmd_claim(n, name, pid, note, low, timeout, pool=None):
+    pool = (pool if pool is not None else os.environ.get(POOL_ENV, "")).strip() or None
+    if pool is not None and pool not in POOLS:
+        sys.exit(f"unknown pool {pool!r}; known: {', '.join(sorted(POOLS))}")
+    pool_cap = POOLS.get(pool)
+
     def change(cap, claims):
-        outer = enclosing(claims, pid or os.getpid())
-        if outer:
+        chain = list(ancestors(pid or os.getpid()))
+        record_pid = claim_pid(pid, pool, chain)
+        others = [c for c in claims if c["name"] != name]     # a claim never waits on its own
+        outer = enclosing(others, pid or os.getpid(), chain)
+        if pid is None and record_pid is not None:            # separate hand claims from a worker never nest in each other
+            outer = [c for c in outer if c.get("pid") != record_pid]
+        if outer and (pool_cap is None or all(c.get("pool") == pool for c in outer)):
             print(f"inside the claim of {', '.join(c['name'] for c in outer)}: no claim of its own")
             return claimed(outer), None
-        want = min(n, cap)          # asking for more than the cap could never be granted
+        nested = bool(outer)
+        want = min(n, cap) if pool_cap is None else min(n, cap, pool_cap)
+        if nested:
+            want = min(want, claimed(outer))
         need = min(low, want)
-        others = [c for c in claims if c["name"] != name]     # a claim never waits on its own
         held = claimed(others)
-        free = max(0, cap - held)
-        if free < need:
+        free = claimed(outer) if nested else max(0, cap - held)
+        pool_held = claimed(others, pool) if pool_cap is not None else 0
+        pool_free = max(0, pool_cap - pool_held) if pool_cap is not None else free
+        avail = min(free, pool_free)
+        if avail < need:
             set_waiting(name, need, True)
+            if pool_cap is not None and pool_free < need and free >= need:
+                return None, f"waiting for {need} cores: pool {pool} cap {pool_cap}, claimed {pool_held}"
             return None, f"waiting for {need} cores: cap {cap}, claimed {held}"
         set_waiting(name, need, False)
-        granted = min(want, free)
-        claims[:] = others + [{"name": name, "cores": granted, "pid": pid, "note": note,
-                               "t": int(time.time())}]
+        granted = min(want, avail)
+        entry = {"name": name, "cores": granted, "pid": record_pid, "note": note, "t": int(time.time())}
+        if pool:
+            entry["pool"] = pool
+        if nested:
+            entry["nested"] = True
+        claims[:] = others + [entry]
         if granted < n:
-            print(f"asked for {n}, cap is {cap} and others hold {held}: granted {granted}")
+            if pool_cap is not None and pool_free < min(n, cap, free):
+                print(f"asked for {n}, pool {pool} cap is {pool_cap} and others hold {pool_held}: granted {granted}")
+            else:
+                print(f"asked for {n}, cap is {cap} and others hold {held}: granted {granted}")
         return granted, None
     start = last_said = time.time()
     said = None
@@ -389,6 +439,13 @@ def main():
             sys.exit("--pid needs a process id")
         pid = number(args[i + 1], "--pid")
         del args[i:i + 2]
+    pool = None
+    if "--pool" in args:
+        i = args.index("--pool")
+        if i + 1 >= len(args):
+            sys.exit("--pool needs a name")
+        pool = args[i + 1]
+        del args[i:i + 2]
     opts = {}
     for flag in ("--min", "--timeout", "--since"):
         if flag in args:
@@ -408,7 +465,7 @@ def main():
         low = opts.get("--min", n)
         if low < 1:
             sys.exit("--min is at least 1")
-        return cmd_claim(n, args[2], pid, args[3] if len(args) == 4 else "", low, opts.get("--timeout", 1800))
+        return cmd_claim(n, args[2], pid, args[3] if len(args) == 4 else "", low, opts.get("--timeout", 1800), pool=pool)
     if args[:1] == ["release"] and len(args) == 2:
         return cmd_release(args[1])
     if args[:1] == ["cap"] and len(args) in (1, 2):
