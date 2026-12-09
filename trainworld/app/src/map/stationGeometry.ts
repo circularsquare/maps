@@ -172,6 +172,12 @@ export function shapeFromPoints(pts: ArrayLike<number>, half: number, fallbackDi
   return { mx, my, ax: tx * half, ay: ty * half, phi, pts };
 }
 
+/** A box's line: the sim's platform way (`way`, offsets from the box's spot) where it has one, else the track from the
+ * spot each way (`ways`, a node spot). */
+export function boxLineShape(way: ArrayLike<number> | undefined, ways: ArrayLike<number>[], half: number): PlatformShape {
+  return way && way.length >= 2 * PLATFORM_POINTS ? shapeFromPoints(way, half) : platformShape(ways, 0, half);
+}
+
 /** Packed row stride of `TrackApi::platform_way`: `[key, off_at_s, first_pt, pt_count]`. */
 export const PLATFORM_WAY_STRIDE = 4;
 

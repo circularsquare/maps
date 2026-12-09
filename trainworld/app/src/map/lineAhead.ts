@@ -11,7 +11,7 @@ import { F_BLUEPRINT, F_BUSWAY, F_FADED, F_HSR, F_OFF, F_PLACEMENT, F_SPLIT, F_T
 import { F_MEMBER } from "./strokeSlots";
 import { CHEVRON_STRIDE, oneWayTrackRuns, type OneWayEdge } from "./oneWayMarks";
 import { fractionAlong } from "./stationSnap";
-import { platformPoints, platformShape, PLATFORM_POINTS, shapeFromPoints, spanBox, spanFlags, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_TRAM } from "./stationGeometry";
+import { boxLineShape, platformPoints, PLATFORM_POINTS, spanBox, spanFlags, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_TRAM } from "./stationGeometry";
 import type { EdgeLook, StationBox } from "../workers/protocol";
 
 /** what a line's strokes show of it: whether its trains run, high speed or tram trains */
@@ -288,7 +288,7 @@ export function standInStations(boxes: readonly StationBox[]): RawStations {
   const st = new Float32Array(Math.max(1, m) * 3), axis = new Float32Array(Math.max(1, m) * 2), shape = new Float32Array(Math.max(1, m) * 4), line = new Float32Array(Math.max(1, m) * P2);
   flat.forEach(({ b, span }, i) => {
     const halfM = b.plat / 2 * b.perM;
-    const sh0 = b.way && b.way.length >= 2 * PLATFORM_POINTS ? shapeFromPoints(b.way, halfM) : platformShape(b.ways, 0, halfM);
+    const sh0 = boxLineShape(b.way, b.ways, halfM);
     const { sh, half } = spanBox(sh0, b.perM, span);
     // as network.ts flags a station: 2 blueprint, 4 a line through it
     st.set([b.lx, b.ly, (b.built ? 0 : 2) | 4 | (b.side ? ST_ONE | (b.side < 0 ? ST_ONE_NEG : 0) : 0) | (b.mid ? ST_ONE_MID : 0) | (b.tram ? ST_TRAM : 0) | spanFlags(span)], i * 3);

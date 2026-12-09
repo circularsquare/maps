@@ -28,7 +28,7 @@ import { type TrackEdge, type TrackNode } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
 import { splitsAt } from "./terminalBays";
-import { PLATFORM_POINTS, platformPoints, platformShape, platformStripPath, reversed, shapeFromPoints, shiftedPlatform, spanBox, spanForRun, stationPath, stationShape, waysFrom, worldLineToLocal, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
+import { boxLineShape, PLATFORM_POINTS, platformPoints, platformShape, platformStripPath, reversed, shapeFromPoints, shiftedPlatform, spanBox, spanForRun, stationPath, stationShape, waysFrom, worldLineToLocal, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
 import { placeAt } from "./screenPlace";
 import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, pointAlong, rampSpans, type Candidate } from "./stationSnap";
 import { M_CROSSING, MARK_STRIDE } from "./markData";
@@ -397,8 +397,7 @@ export function placePending(tk: Tools) {
 export function ghostShape(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, plat: number, side: number, tram: boolean, mid = false, span: PlatformSpan | null = null, way?: ArrayLike<number>) {
   const style = { ...tk.overlay.renderer.stationStyle, boxes: true };
   const halfM = plat / 2 * perM;
-  const sh0 = way && way.length >= 2 * PLATFORM_POINTS ? shapeFromPoints(way, halfM) : platformShape(ways, 0, halfM);
-  const { sh, half } = spanBox(sh0, perM, span);
+  const { sh, half } = spanBox(boxLineShape(way, ways, halfM), perM, span);
   return stationShape(lx, ly, sh, half, (x, y) => tk.screen(x, y), style, false, side, { tram, mid, hemmed: !!span?.hemmed });
 }
 
@@ -410,10 +409,9 @@ export function ghostPath(tk: Tools, el: SVGPathElement, shape: StationShape) {
   el.style.strokeWidth = `${ring}px`;
 }
 
-/** T-5067: when `pick` snaps or merges onto an existing station, return the point on `h.edge` aligned with that
- * station's actual middle rather than the cursor; otherwise `h` unchanged. `pickAt`: where `pick` was computed (T-5163),
- * so a reused guess pick from an earlier spot along the track does not pin the ghost back to that spot. */
-export function mergeSpot(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[] | undefined, pickAt?: [number, number]): Exclude<Snap, { kind: "free" }> {
+/** T-5067: when `pick` (computed at `h`) snaps or merges onto an existing station, return the point on `h.edge`
+ * aligned with that station's actual middle; otherwise `h` unchanged. */
+function mergeSpot(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[] | undefined): Exclude<Snap, { kind: "free" }> {
   if (!pick || pick.length < STATION_PICK_HEADER + STATION_PICK_STRIDE || h.kind !== "edge") return h;
   const pts = tk.pickNet?.edgePts.get(h.edge);
   if (!pts || pts.length < 6) return h;
@@ -427,12 +425,11 @@ export function mergeSpot(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: n
     }
   }
   // beside_level snapping to a built station (pick[0] === -1): read the snapped middle from the first picked track
-  const ox = pickAt ? pickAt[0] : h.lx, oy = pickAt ? pickAt[1] : h.ly;
   for (let k = STATION_PICK_HEADER; k + STATION_PICK_STRIDE - 1 < pick.length; k += STATION_PICK_STRIDE) {
     if (pick[k + PICK_COL.state] === 1) {
       const [frac] = nearestOn(pts, (pick[k + PICK_COL.x0] + pick[k + PICK_COL.x1]) / 2, (pick[k + PICK_COL.y0] + pick[k + PICK_COL.y1]) / 2);
       const [lx, ly] = pointAlong(pts, frac);
-      if (Math.hypot(lx - ox, ly - oy) > 0.5 * kAtY(oy)) return { kind: "edge", edge: h.edge, lx, ly };
+      if (Math.hypot(lx - h.lx, ly - h.ly) > 0.5 * kAtY(h.ly)) return { kind: "edge", edge: h.edge, lx, ly };
       break;
     }
   }
@@ -447,12 +444,22 @@ function mergePlat(h: Exclude<Snap, { kind: "free" }>, pick: number[] | undefine
   return node && node.anchor === h.edge && node.platform > 0 ? node.platform : fallback;
 }
 
+/** T-5827: where the ghost's box for spot `h` sits. On a piece it is the sim's platform way drawn at the spot that
+ * answer was asked for (`pickAt`), or the middle of the station it merges into; null before the track has an answer.
+ * A node spot's box is laid along the track from the node. */
+export function boxSpot(tk: Tools, h: Exclude<Snap, { kind: "free" }>, v: Verdict | null): Exclude<Snap, { kind: "free" }> | null {
+  if (h.kind === "node") return h;
+  if (!v || v.spot !== h || !v.way || !v.pickAt) return null;
+  const at = { kind: "edge" as const, edge: h.edge, lx: v.pickAt[0], ly: v.pickAt[1] };
+  return v.ok ? mergeSpot(tk, at, v.pick) : at;
+}
+
 export function stationGhost(tk: Tools, h: Exclude<Snap,{kind:"free"}>) {
   const v=tk.verdict(), here=v?.spot===h, pick=here ? v.pick : undefined, way=here ? v.way : undefined;
-  const at=v?.ok && here ? mergeSpot(tk, h, pick, v.pickAt) : h;
-  const b=boxParts(tk, at);
+  const at=boxSpot(tk, h, v);
+  const b=at && boxParts(tk, at);
   tk.lastBoxAt=b?h:null;
-  if (!b) return;
+  if (!at || !b) return;
   const plat=v?.ok && here ? mergePlat(h, pick, tk.platFor(h)) : tk.platFor(h);
   const { runs, offs, faces, each } = pickSpans(tk, at, pick);
   const span=runs.length ? runs[0].span : null;
@@ -463,9 +470,7 @@ export function stationGhost(tk: Tools, h: Exclude<Snap,{kind:"free"}>) {
     mergeBoxes(tk, at, b, runs, shape, plat, way);
   }
   ghostPlatforms(tk, at, b, runs, offs, faces, each, multi, shape, plat, way);
-  const halfM = plat / 2 * b.perM;
-  const baseSh = way && way.length >= 2 * PLATFORM_POINTS ? shapeFromPoints(way, halfM) : platformShape(b.ways, 0, halfM);
-  pickPreview(tk, pick, shape, at, baseSh);
+  pickPreview(tk, pick, shape, at, boxLineShape(way, b.ways, plat / 2 * b.perM));
 }
 
 type PickRun = { span: PlatformSpan; have: boolean; lo: number; hi: number };
@@ -574,8 +579,7 @@ function ghostPlatforms(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNul
     else tk.ghost.appendChild(g);
   }
   g.style.display = "";
-  const halfM = plat / 2 * b.perM;
-  const baseSh = way && way.length >= 2 * PLATFORM_POINTS ? shapeFromPoints(way, halfM) : platformShape(b.ways, 0, halfM);
+  const baseSh = boxLineShape(way, b.ways, plat / 2 * b.perM);
   const [cx, cy] = tk.screen(h.lx + baseSh.mx, h.ly + baseSh.my);
   const [ex, ey] = tk.screen(h.lx + baseSh.mx + baseSh.ax, h.ly + baseSh.my + baseSh.ay);
   const pxPerM = plat > 0 ? Math.hypot(ex - cx, ey - cy) / (plat / 2) : 0;
@@ -886,14 +890,15 @@ function ghostReads(tk: Tools, h: Spot, w: NonNullable<ReturnType<typeof clickWo
     const r=tried.get(id(s));
     return r && distPx(r,s)<=KNOWN_PX ? r : undefined;
   };
-  // T-5163, T-5253: keep a non-joined `pick` (accepted or refused) further along the same track & lateral lane (`PICK_KEEP_PX`)
-  // so sliding fast along a bundle or into a refused zone never drops its hovered shape or track highlights between worker replies
+  // T-5163, T-5253, T-5827: keep a non-joined answer's box and picked tracks (accepted or refused, drawn where they were asked)
+  // further along the same track & lateral lane (`PICK_KEEP_PX`), so sliding fast along a bundle or into a refused zone never
+  // drops them between worker replies
   const pickEntryAt=(s:Spot)=>{
     const r=tried.get(id(s));
-    if (!r || !r.pick) return undefined;
+    if (!r || !(r.pick || r.way)) return undefined;
     const d=distPx(r,s);
     if (d<=KNOWN_PX) return r;
-    const joined=r.pick.length>=STATION_PICK_HEADER && r.pick[PICK_HDR.joined]>=0;
+    const joined=!!r.pick && r.pick.length>=STATION_PICK_HEADER && r.pick[PICK_HDR.joined]>=0;
     return !joined && d<=PICK_KEEP_PX && r.pk===lateralKey(tk,s) ? r : undefined;
   };
   // (T-3963, T-4849, T-5163: an answer stands for the lateral lane it was asked on; sliding along a refused track
@@ -906,7 +911,7 @@ function ghostReads(tk: Tools, h: Spot, w: NonNullable<ReturnType<typeof clickWo
 
 /** The ghost's guess for the pointer's spots under `key`, from the answers kept and the layout. */
 function guessFor(tk: Tools, key: string, r: ReturnType<typeof ghostReads>): Verdict {
-  const {spots,platform,lay,id,pickEntryAt,likely,cand}=r;
+  const {spots,platform,lay,pickEntryAt,likely,cand}=r;
   const g=likelyFirst(spots,(s)=>likely(s)||layoutIssues(cand(s),platform,lay));
   const was=tk.shown, h=tk.hover;
   const nearShown = (maxPx: number) => {
@@ -917,9 +922,7 @@ function guessFor(tk: Tools, key: string, r: ReturnType<typeof ghostReads>): Ver
   };
   const target=g.spot??spots[0];
   const pe=target?pickEntryAt(target):undefined;
-  const keepWas=!pe && was?.pick && was.spot && target && id(was.spot)===id(target) && nearShown(PICK_KEEP_PX);
-  const way=pe?.way??(keepWas?was!.way:undefined);
-  const guess:Verdict={key,spot:target,ok:!!g.spot,why:g.spot?"":describeIssues(g.issues,undefined,undefined,true)||tr("tools.cannotPlace"),pick:pe?.pick??(keepWas?was!.pick:undefined),pickAt:pe?[pe.lx,pe.ly]:(keepWas?was!.pickAt:undefined),...(way?{way}:{})};
+  const guess:Verdict={key,spot:target,ok:!!g.spot,why:g.spot?"":describeIssues(g.issues,undefined,undefined,true)||tr("tools.cannotPlace"),pick:pe?.pick,pickAt:pe?[pe.lx,pe.ly]:undefined,...(pe?.way?{way:pe.way}:{})};
   if (spots.length<HOLD_AT || (g.spot?likely(g.spot)===null:spots.every((s)=>likely(s)))) {
     // Keep a prior refusal red while sliding along an unconfirmed spot so the ghost does not flicker blue-red between worker replies.
     if (guess.ok && g.spot && likely(g.spot)===undefined && was && !was.ok && nearShown(PICK_KEEP_PX)) {
@@ -943,7 +946,6 @@ export function checkGhost(tk: Tools) {
   tk.guess=guess;
   const one=tk.pickAt();
   const atOf=(s:Spot)=>s.kind==="node"?{kind:"node" as const,node:s.node,...one}:{kind:"edge" as const,edge:s.edge,...tk.pack(s.lx,s.ly),...one};
-  const picks=new Map<string,{pick?:number[];way?:Float32Array;lx:number;ly:number}>();
   // a track the worker refused a few px away, on the same lateral lane, is not asked again, so while the
   // pointer moves each new spot's answer gets further down the list
   const trial=(s:Spot)=>{
@@ -951,12 +953,12 @@ export function checkGhost(tk: Tools) {
     if (k) return Promise.resolve(k);
     const pk=lateralKey(tk, s);
     return new Promise<string[]|null>((res)=>tk.client.checkStation(atOf(s),platform,(ok,issues,_cost,pick,way)=>{
-      if (pick || way) picks.set(id(s),{pick,way,lx:s.lx,ly:s.ly});
-      // refusals the layout explains depend on the spot; the layout finds those itself, and a split
-      // refused where the layout finds no room is by a node, not on a ramp (T-1870)
+      // refusals the layout explains depend on the spot; the layout finds those itself, so they are kept without a
+      // verdict (the box and picked tracks still stand), and a split refused where the layout finds no room is by a
+      // node, not on a ramp (T-1870)
       const byNode=issues.includes("SplitPoint") && layoutIssues(cand(s),platform,lay).length>0;
-      if (ok || !issues.every((i)=>LAYOUT_ISSUES.has(i) || (i==="SplitPoint" && byNode))) tried.set(id(s),{issues:ok?null:issues,lx:s.lx,ly:s.ly,pick,way,pk});
-      else tried.delete(id(s));
+      const stands=ok || !issues.every((i)=>LAYOUT_ISSUES.has(i) || (i==="SplitPoint" && byNode));
+      tried.set(id(s),{issues:ok?null:stands?issues:undefined,lx:s.lx,ly:s.ly,pick,way,pk});
       res(ok?null:issues);
     }));
   };
@@ -966,7 +968,7 @@ export function checkGhost(tk: Tools) {
     if (key!==tk.guess?.key) return void refreshGuess(tk);
     const why=spot?"":describeIssues(issues,undefined,undefined,true)||tr("tools.cannotPlace");
     const ansSpot=spot??(guess.held?spots[0]:guess.spot);
-    const entry=ansSpot?(picks.get(id(ansSpot))??tried.get(id(ansSpot))):undefined;
+    const entry=ansSpot?tried.get(id(ansSpot)):undefined;
     tk.answer={key,spot:ansSpot,ok:!!spot,why,pick:entry?.pick,pickAt:entry?[entry.lx,entry.ly]:undefined,...(entry?.way?{way:entry.way}:{})};
     if (tool.peek()==="station" && (tk.answer.ok!==guess.ok || tk.answer.why!==guess.why || tk.answer.spot!==guess.spot || tk.answer.held!==guess.held || tk.answer.pick!==guess.pick || tk.answer.way!==guess.way)) tk.place();
   });

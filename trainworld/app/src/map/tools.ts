@@ -768,9 +768,9 @@ export class Tools {
   answer: Verdict | null = null;
   /** what the ghost last showed (null: nothing) */
   shown: Verdict | null = null;
-  /** the worker's last answer for each track or node (null: taken) and where it was tried, for
-   * this network and platform length (T-695) */
-  tried: { scope: string; at: Map<string, { issues: string[] | null; lx: number; ly: number; pick?: number[]; way?: Float32Array; pk?: string }> } = { scope: "", at: new Map() };
+  /** the worker's last answer for each track or node (null: taken; undefined: refused for what the layout finds at
+   * each spot itself) and where it was tried, for this network and platform length (T-695) */
+  tried: { scope: string; at: Map<string, { issues?: string[] | null; lx: number; ly: number; pick?: number[]; way?: Float32Array; pk?: string }> } = { scope: "", at: new Map() };
   /** the track's layout as `layoutIssues` reads it, for the world it was made from, with the flat
    * crossings on each edge from the map's marks */
   lay: (Layout & { version: number }) | null = null;

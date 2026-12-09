@@ -21,7 +21,7 @@ import { MODE_ICON_COLOURS } from "../game/palette";
 import { TRACK_SPECS } from "../game/trackKinds";
 import { logShare } from "./modeBar";
 import { NEAR_BAR_LO, NEAR_BAR_HI, BESIDE_PX, type Snap, tooFarText, withName } from "./toolParts";
-import { tripsNear, lastPlacedName, el, svgMark, stationGhost, stationRings, checkGhost, brtRoads, brtSpot, boxGhost, BRT_STATION_PLATFORM, pickWords, roadCheck, mergeSpot } from "./stationTool";
+import { tripsNear, lastPlacedName, el, svgMark, stationGhost, stationRings, checkGhost, brtRoads, brtSpot, boxGhost, BRT_STATION_PLATFORM, pickWords, roadCheck, boxSpot } from "./stationTool";
 import { hidePortGhost, portMarks } from "./stationPort";
 import { freeGhost, freeHint, freeStarted } from "./stationFree";
 import type { Tools } from "./tools";
@@ -267,9 +267,10 @@ export function placeMarks(tk: Tools) {
   const hb = t === "track" && h?.kind === "free" ? tk.hoverBeside : null;
   tk.ring.className = "snap-ring" + (t !== "track" ? "" : hb ? " beside" : h?.kind === "edge" ? " branch" : h?.kind === "node" ? " join" : ""); // i18n-ignore: diagnostics, not shown to players
   if ((t === "track" || t === "station") && h && h.kind !== "free" && !(t === "track" && endPick)) {
-    tk.ring.style.display = "";
+    // (a station shows its box, or nothing before its track's first answer, never the snap ring)
+    tk.ring.style.display = t === "station" ? "none" : "";
     if (t === "station") {
-      stationRings(tk, mergeSpot(tk, h, v?.ok && v.spot === h ? v.pick : undefined, v?.ok && v.spot === h ? v.pickAt : undefined));
+      stationRings(tk, boxSpot(tk, h, v) ?? h);
       stationGhost(tk, h);
     } else put(tk.ring, h.lx, h.ly, ...(h.kind === "node" && h.dot ? h.dot : [0, 0]));
   } else if (hb) {

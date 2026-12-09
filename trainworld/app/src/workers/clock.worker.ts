@@ -1153,13 +1153,15 @@ function stationPickLocal(v: Float64Array): number[] | undefined {
 function platformWayLocal(raw: Float64Array): Float32Array | undefined {
   const ptBase = 1 + Math.round(raw[0] ?? 0) * PLATFORM_WAY_STRIDE;
   if (raw.length <= ptBase + 1) return undefined;
-  const wl = platformWayLine(raw, 0, 0, groundK(raw[ptBase + 1]));
+  // T-5827: offsets from a point of the way itself, as world positions (millions of m) lose 0.5 m in float32
+  const cx = raw[ptBase], cy = raw[ptBase + 1];
+  const wl = platformWayLine(raw, cx, cy, groundK(cy));
   if (!wl) return undefined;
   const midIdx = ((PLATFORM_POINTS - 1) >> 1) * 2;
-  const [mx, my] = packLocal(wl[midIdx], wl[midIdx + 1]);
+  const [mx, my] = packLocal(cx + wl[midIdx], cy + wl[midIdx + 1]);
   const out = new Float32Array(wl.length);
   for (let i = 0; i < wl.length; i += 2) {
-    const [qx, qy] = packLocal(wl[i], wl[i + 1]);
+    const [qx, qy] = packLocal(cx + wl[i], cy + wl[i + 1]);
     out[i] = qx - mx;
     out[i + 1] = qy - my;
   }
