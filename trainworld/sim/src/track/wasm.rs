@@ -542,6 +542,8 @@ pub(crate) mod stubturn_tests;
 #[cfg(test)]
 mod wrongway_tests;
 #[cfg(test)]
+mod scan_tests;
+#[cfg(test)]
 pub(crate) mod balloon_tests;
 mod bus;
 mod keeps;

@@ -931,6 +931,8 @@ impl Network {
     /// closes so, and moves only where it does not. With candidates it is free to move (no crossover is laid just to
     /// keep it).
     pub fn route_cycle(&self, c: &CycleRuns, cands: Option<&mut Candidates>) -> Option<Cycle> {
+        #[cfg(test)]
+        crate::track::scans::note(crate::track::scans::Scan::RouteCycle);
         let held = cands.is_none() && c.exact.iter().any(|r| r.iter().any(|s| !s.is_pinned() && s.side < 2 && s.place.is_some()));
         self.route_cycle_in(c, cands, CYCLE_SETTLE_MAX, held)
     }

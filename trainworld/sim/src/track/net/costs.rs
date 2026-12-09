@@ -247,6 +247,8 @@ impl Network {
     /// node or the mask is new (`node_is_wet`; `total_cost` and `built_cost` ask every time, and the
     /// rows check compares them with this) (T-1540).
     pub fn total_and_built_cost(&self) -> (f64, f64) {
+        #[cfg(test)]
+        crate::track::scans::note(crate::track::scans::Scan::TotalCost);
         let (mut t, mut b) = (0.0, 0.0);
         for e in 0..self.edge_count() {
             if self.edge_alive[e] {

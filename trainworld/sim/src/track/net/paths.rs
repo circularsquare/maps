@@ -607,6 +607,8 @@ impl Network {
     /// track, a double running one way, the odd track of three: `partner_entry` gives none) or a station whose platform
     /// serves one way (`way_limited`, so `way_beside`).
     pub(crate) fn any_one_way(&self) -> bool {
+        #[cfg(test)]
+        crate::track::scans::note(crate::track::scans::Scan::AnyOneWay);
         (0..self.edge_count() as u32).any(|e| self.edge_ok(e) && self.piece_tracks(e).any(|t| self.track(t).partner.is_none()))
             || (0..self.node_count() as u32).any(|n| self.node_ok(n) && self.platform_len(n) > 0 && self.way_limited(n))
     }
@@ -1049,6 +1051,8 @@ impl Network {
     /// `route_hops` for a tram line's stops or a train line's (`tram`, T-3889: the whole line's, which
     /// `stops` may be only part of).
     pub fn route_hops_t(&self, stops: &[u32], rules: StopRules, tram: bool) -> Result<Vec<PathEntry>, usize> {
+        #[cfg(test)]
+        crate::track::scans::note(crate::track::scans::Scan::RouteHops);
         if let Some(p) = self.route_legs_t(stops, rules, tram) {
             return Ok(p);
         }

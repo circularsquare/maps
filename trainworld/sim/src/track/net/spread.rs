@@ -1584,6 +1584,8 @@ impl Network {
         if let Some(s) = self.spread_index.borrow().as_ref() {
             return s.clone();
         }
+        #[cfg(test)]
+        crate::track::scans::note(crate::track::scans::Scan::SpreadAll);
         let mut out = Spreads::default();
         for st in self.stations.iter().flatten() {
             if st.spread.is_empty() {

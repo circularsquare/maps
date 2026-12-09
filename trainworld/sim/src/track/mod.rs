@@ -106,6 +106,30 @@ pub mod ways;
 pub mod wasm;
 pub mod world;
 
+/// T-5813: how often each whole-world function did its work on this thread, so a test can hold an edit to a budget
+/// that does not grow with stops, pairs or lines (thread-local: cargo runs tests side by side).
+#[cfg(test)]
+pub(crate) mod scans {
+    use std::cell::Cell;
+
+    #[derive(Clone, Copy, Debug)]
+    pub(crate) enum Scan { Complexes, AnyOneWay, RouteHops, SpreadAll, TotalCost, RouteCycle }
+    pub(crate) const ALL: [Scan; 6] = [Scan::Complexes, Scan::AnyOneWay, Scan::RouteHops, Scan::SpreadAll, Scan::TotalCost, Scan::RouteCycle];
+
+    thread_local! {
+        static COUNTS: [Cell<u32>; ALL.len()] = const { [const { Cell::new(0) }; ALL.len()] };
+    }
+
+    pub(crate) fn note(s: Scan) {
+        COUNTS.with(|c| c[s as usize].set(c[s as usize].get() + 1));
+    }
+
+    /// The counts since the last `take`, by `Scan as usize`, and zeroed.
+    pub(crate) fn take() -> [u32; ALL.len()] {
+        COUNTS.with(|c| std::array::from_fn(|i| c[i].replace(0)))
+    }
+}
+
 #[cfg(test)]
 mod frame_tests;
 #[cfg(test)]

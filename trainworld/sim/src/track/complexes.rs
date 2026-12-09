@@ -48,21 +48,6 @@ impl Complexes {
     }
 }
 
-#[cfg(test)]
-thread_local! {
-    static COMPLEX_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-#[cfg(test)]
-pub(crate) fn complex_calls_reset() {
-    COMPLEX_CALLS.with(|c| c.set(0));
-}
-
-#[cfg(test)]
-pub(crate) fn complex_calls() -> usize {
-    COMPLEX_CALLS.with(|c| c.get())
-}
-
 /// A station's platform as the rule reads it: its drawn centre line and the straight segment of its length along
 /// its heading through the node (the rule before T-1859, kept so no complex it made splits).
 pub(crate) struct Shape {
@@ -132,7 +117,7 @@ impl Network {
     /// buildings among them.
     pub fn complexes(&self, keep: impl Fn(u32) -> bool) -> Complexes {
         #[cfg(test)]
-        COMPLEX_CALLS.with(|c| c.set(c.get() + 1));
+        crate::track::scans::note(crate::track::scans::Scan::Complexes);
         let stations: Vec<u32> = (0..self.node_count() as u32).filter(|&m| self.is_station(m) && keep(m)).collect();
         let n = stations.len();
         let shapes: Vec<Shape> = stations.iter().map(|&m| self.complex_shape(m)).collect();

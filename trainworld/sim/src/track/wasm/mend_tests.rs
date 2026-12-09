@@ -328,7 +328,7 @@ fn save_net(path: &str) -> Option<(u32, Vec<u8>)> {
 }
 
 /// A game save at `path` loaded at its header level as the game loads it, None where there is no such file.
-fn load_real(path: &str) -> Option<TrackApi> {
+pub(crate) fn load_real(path: &str) -> Option<TrackApi> {
     let (level, raw) = save_net(path)?;
     let c = TrackApi::convert_save_frame(&raw, 2);
     let bytes = if c.is_empty() { raw } else { c };

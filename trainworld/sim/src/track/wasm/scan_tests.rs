@@ -1,0 +1,68 @@
+//! T-5813: each edit on the real NYC save runs each whole-world scan a fixed number of times, however many stops,
+//! pairs or lines it has: the regression T-5669 brought (a scan inside a loop over stops) fails here in seconds,
+//! naming the scan, where edit_bench takes half an hour.
+
+use super::mend::mend_tests::load_real;
+use super::TrackApi;
+use crate::track::scans::{take, Scan, ALL};
+
+/// Each phase's most runs of each scan, in `ALL`'s order, each max(2n, n + 10) of the count n a passing run gave
+/// (2026-12-08: order 1 5 2 10 2 12, undo 0 3 0 1 2 0, drop end stop 1 5 0 6 2 7, service build 1 0 0 0 0 0). A change
+/// that makes a figure fail on purpose resets it by the same rule, and its landing report gives the scan, the old and
+/// new count, and why the extra scans are real work and not a loop; a count that drops needs no change.
+const BUDGET: [(&str, [u32; ALL.len()]); 4] = [
+    ("order", [11, 15, 12, 20, 12, 24]),
+    ("undo", [10, 13, 10, 11, 12, 10]),
+    ("drop end stop", [11, 15, 10, 16, 12, 17]),
+    ("service build", [11, 10, 10, 10, 10, 10]),
+];
+
+/// Wall-time backstop per phase: 5x the passing run's (0.02-0.13 s), at least 10 s, since tests run side by side.
+const MOST_SECS: f64 = 10.0;
+
+fn check(phase: &str, t: std::time::Instant) -> [u32; ALL.len()] {
+    let (counts, secs) = (take(), t.elapsed().as_secs_f64());
+    eprintln!("T5813 {phase}: {secs:.2} s, {:?}", ALL.iter().map(|&s| (s, counts[s as usize])).collect::<Vec<_>>());
+    let budget = BUDGET.iter().find(|b| b.0 == phase).expect("a budget row per phase").1;
+    for &s in &ALL {
+        let (n, most) = (counts[s as usize], budget[s as usize]);
+        assert!(n <= most, "{phase}: {s:?} ran {n} times, budget {most}: a whole-world scan now runs in a loop over stops, pairs or lines: find the loop");
+    }
+    assert!(secs <= MOST_SECS, "{phase}: {secs:.2} s, budget {MOST_SECS} s");
+    counts
+}
+
+#[test]
+fn edit_scans_real_nyc() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../T-007-real-nyc.save");
+    let mut a: TrackApi = load_real(path).expect("the NYC save is tracked in git");
+    // the game sets cash from the save's header; an edit here only needs it not to refuse for money
+    a.set_cash(1e9);
+    // the line edit_bench edits: the rail line with the most stops, lowest id on a tie
+    let l = a.rail_lines().max_by_key(|&l| (a.line_stops(l).len(), std::cmp::Reverse(l))).unwrap();
+    let old = a.line_stops(l);
+    assert_eq!((l, old.len()), (1, 49), "the NYC save changed: pick the line again");
+
+    take();
+    let t = std::time::Instant::now();
+    let i = old.len() >> 1;
+    let mut order = old.clone();
+    order.swap(i, i + 1);
+    assert!(a.order_fault(&order).is_empty());
+    assert_eq!(a.order_stops(l, &order), 0, "{}", a.issue_text());
+    assert_eq!(a.line_stops(l), order);
+    assert!(check("order", t)[Scan::Complexes as usize] > 0, "the edit's complex scan counted on this thread");
+
+    let t = std::time::Instant::now();
+    a.undo();
+    assert_eq!(a.line_stops(l), old);
+    check("undo", t);
+
+    let t = std::time::Instant::now();
+    assert_eq!(a.drop_stop(l, 0), 0, "{}", a.issue_text());
+    check("drop end stop", t);
+
+    let t = std::time::Instant::now();
+    a.w.svc.update_all(&a.w.net);
+    check("service build", t);
+}
