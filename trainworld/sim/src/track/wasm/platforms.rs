@@ -5,7 +5,7 @@ use super::crossovers::{CycleInput, EditKind, PendingLineEdit, PlacerOutcome};
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{Arrived, Candidates, PathEntry, path_dir, path_edge, path_key, EXACT_ONLY as ONLY};
-use crate::track::runs::{Pin, RunStop, Runs, autofill, exact_closed, exact_stops_has_new_dup, has_plat, matches_plat, remove_at};
+use crate::track::runs::{Pin, RunStop, Runs, autofill, exact_closed, has_plat, matches_plat, remove_at};
 
 /// A `line_platforms` row's place where its platform names no track (a station by the node's axis, one platform a way).
 const NO_PLACE: f64 = 255.0;
@@ -432,19 +432,24 @@ fn route_on_track_in(net: &Network, id: u32, d: &LineData, memo: &mut super::rou
     let nodes = |runs: &Runs| runs.each_ref().map(|r| r.iter().map(|s| s.node).collect::<Vec<u32>>());
     let old = net.line_data(id);
     let moved = old.as_ref().is_some_and(|o| nodes(&o.runs) == nodes(&d.runs));
-    let same_stops = old.as_ref().is_some_and(|o| {
-        let mut after = d.clone();
-        after.sync_stops(net);
-        let has_new = d.runs.iter().flatten().any(|s| !o.runs.iter().flatten().any(|x| x.node == s.node));
-        let kept_o: Vec<u32> = o.stops.iter().copied().filter(|s| after.stops.contains(s)).collect();
-        let kept_a: Vec<u32> = after.stops.iter().copied().filter(|s| o.stops.contains(s)).collect();
-        !has_new && kept_o == kept_a
-    });
     let now = old.as_ref().filter(|_| moved).map_or(0, |o| {
         let back = net.back_path(id).unwrap_or_default();
         net.runs_partway_reversals(&o.runs, [net.line_path(id), &back], o.balloon())
     });
-    let split = if !same_stops && routes_simply(d) { simple_split(net, id, d, memo).map(|(ld, _)| ld) } else { None };
+    let split = if routes_simply(d)
+        && !old.as_ref().is_some_and(|o| {
+            let mut after = d.clone();
+            after.sync_stops(net);
+            let has_new = d.runs.iter().flatten().any(|s| !o.runs.iter().flatten().any(|x| x.node == s.node));
+            let kept_o: Vec<u32> = o.stops.iter().copied().filter(|s| after.stops.contains(s)).collect();
+            let kept_a: Vec<u32> = after.stops.iter().copied().filter(|s| o.stops.contains(s)).collect();
+            !has_new && kept_o == kept_a
+        })
+    {
+        simple_split(net, id, d, memo).map(|(ld, _)| ld)
+    } else {
+        None
+    };
     let base = split.as_ref().unwrap_or(d);
     let fits = |rs: &[Vec<PathEntry>; 2]| !moved || net.runs_partway_reversals(&base.runs, [&rs[0], &rs[1]], base.balloon()) <= now;
     // Auto stops held where they are first, then free (notes/T-5416.md §1.5 B5)
@@ -924,7 +929,14 @@ impl TrackApi {
             // the line's stations, run-1-only ones included (`sync_stops`)
             let order = &d.stops;
             let cx = crate::track::complexes::ComplexesOnce::new();
-            let orders = super::route_search::shortlist(&self.w.net, super::route_search::slot_orders(order, station, d.balloon()), 4);
+            // Keep the pass-through slot first, then fill to 4 nearest: unlike a plain stop click, the pass-through
+            // may arrive the wrong way for the clicked platform.
+            let mut orders: Vec<Vec<u32>> = super::lines::stopped_at(&self.w.net, id, &d, station).into_iter().collect();
+            let rest: Vec<Vec<u32>> = super::route_search::slot_orders(order, station, d.balloon())
+                .into_iter()
+                .filter(|o| !orders.contains(o))
+                .collect();
+            orders.extend(super::route_search::shortlist(&self.w.net, rest, 4usize.saturating_sub(orders.len())));
             let bases: Vec<Runs> = orders
                 .into_iter()
                 .map(|next| crate::track::runs::autofill_in(&self.w.net, &d.runs, &next, d.one_way, None, &cx))
@@ -942,9 +954,16 @@ impl TrackApi {
                     })
                     .collect()
             };
-            // the cheapest insert served both ways is where the station goes (§2.1 step 5), pinned there; other inserts
-            // only where the clicked platform can't be reached there
-            let at = self.pick_best_runs(id, &d, bases.clone(), &pre_ops);
+            // the cheapest insert served both ways is where the station goes (§2.1 step 5), pinned in the priced stop
+            // order (`routed.stops` after `simple_split`); other inserts only where the clicked platform can't be
+            // reached there
+            let at = self.with_pre_ops(&pre_ops, |net, tb| {
+                let mut memo = super::route_search::HopMemo::new();
+                choose_runs(net, id, &d, &bases, false, tb, &mut memo).map(|(i, _, ld)| {
+                    ld.map(|routed| crate::track::runs::autofill_in(net, &d.runs, &routed.stops, d.one_way, None, &cx))
+                        .unwrap_or_else(|| bases[i].clone())
+                })
+            });
             if let Some(best) = at.and_then(|b| self.pick_best_runs(id, &d, pinned(&b), &pre_ops)) {
                 return Ok((best, pre_ops, EditKind::Add));
             }
@@ -968,27 +987,51 @@ impl TrackApi {
             return Err(PlatReach::NoRoute);
         }
 
-        // 4. Add into ONE run (exact mode, or simple mode adding the opposite side to a one-way stop).
+        // 4. Add into ONE run (exact mode, or simple mode adding the opposite side to a one-way stop), shortlisted
+        // per run to pass-through slots plus straight-line-nearest slots (E22).
         let no_adj = |run: &[RunStop], pos: usize| -> bool {
             (pos == 0 || run[pos - 1].node != station) && (pos == run.len() || run[pos].node != station)
         };
-        let mut cands: Vec<Runs> = vec![];
-        for pos in 0..=d.runs[0].len() {
-            if no_adj(&d.runs[0], pos) {
-                let mut r0 = d.runs[0].clone();
-                r0.insert(pos, new_stop);
-                cands.push([r0, d.runs[1].clone()]);
-            }
-        }
-        if !d.one_way {
-            for pos in 0..=d.runs[1].len() {
-                if no_adj(&d.runs[1], pos) {
-                    let mut r1 = d.runs[1].clone();
-                    r1.insert(pos, new_stop);
-                    cands.push([d.runs[0].clone(), r1]);
+        let shortlist_run = |r: usize, path: &[PathEntry]| -> Vec<Runs> {
+            let nodes: Vec<u32> = d.runs[r].iter().map(|s| s.node).collect();
+            let pass = super::lines::passed_slots(&self.w.net, id, path, &nodes, station);
+            let mut kept: Vec<usize> = vec![];
+            let mut rest: Vec<(usize, Vec<u32>)> = vec![];
+            for pos in 0..=d.runs[r].len() {
+                if !no_adj(&d.runs[r], pos) {
+                    continue;
+                }
+                if pass.contains(&pos) {
+                    kept.push(pos);
+                } else {
+                    let mut order = nodes.clone();
+                    order.insert(pos, station);
+                    rest.push((pos, order));
                 }
             }
-            // Broken-line exception (§2.1 step 3): shared-terminus pair candidates when recovering a broken line.
+            let surv = super::route_search::shortlist(
+                &self.w.net,
+                rest.iter().map(|(_, o)| o.clone()).collect(),
+                4usize.saturating_sub(kept.len()),
+            );
+            for o in surv {
+                if let Some((pos, _)) = rest.iter().find(|(_, ro)| ro == &o) {
+                    kept.push(*pos);
+                }
+            }
+            kept.into_iter()
+                .map(|pos| {
+                    let mut next = d.runs.clone();
+                    next[r].insert(pos, new_stop);
+                    next
+                })
+                .collect()
+        };
+        let mut cands = shortlist_run(0, &d.path);
+        if !d.one_way {
+            let back = self.w.net.back_path(id).unwrap_or_default();
+            cands.extend(shortlist_run(1, &back));
+            // Broken-line exception (§2.1 step 3): shared-terminus pair candidates stay outside the per-run shortlist.
             if d.path.is_empty() && !d.runs[1].is_empty() {
                 if no_adj(&d.runs[0], 0) && no_adj(&d.runs[1], d.runs[1].len()) {
                     let mut r0 = d.runs[0].clone();
@@ -1007,62 +1050,62 @@ impl TrackApi {
             }
         }
         // Terminus-extension candidates: when adding a new station past a shared terminus (`r0.last() == r1.first()` or
-        // `r0.first() == r1.last()`), extend that terminus into `new_stop` (keeping the former terminus in both runs, or
-        // in whichever run its platform serves), scored alongside single-run inserts so an existing-track extension beats a
-        // crossover-requiring backtrack. They are scored first, so a station past an end that costs the same as an
-        // insert before the end becomes the line's new end.
-        let inserts = cands.len();
+        // `r0.first() == r1.last()`), extend that terminus into `new_stop`. Per end, candidate 1 (keeping the former
+        // terminus in both runs; E21 frees its departing copy) is tried first; candidates 2 and 3 (keeping the former
+        // terminus in one run only) are included only when that end's candidate 1 does not price at all (design-2:90).
+        let mut end_exts: Vec<(Runs, [Runs; 2])> = vec![];
         if !on_line && !d.one_way && !d.runs[0].is_empty() && !d.runs[1].is_empty() {
             if d.runs[0].last().zip(d.runs[1].first()).is_some_and(|(a, b)| a.node == b.node)
                 && no_adj(&d.runs[0], d.runs[0].len())
                 && (d.runs[1].len() < 2 || d.runs[1][1].node != station)
             {
-                let mut r0 = d.runs[0].clone();
-                let mut r1 = d.runs[1].clone();
-                r0.push(new_stop);
-                r1.insert(0, new_stop);
-                cands.push([r0, r1]);
-                let mut r0 = d.runs[0].clone();
-                let mut r1 = d.runs[1].clone();
-                r0.push(new_stop);
-                r1[0] = new_stop;
-                cands.push([r0, r1]);
-                let mut r0b = d.runs[0].clone();
-                let mut r1b = d.runs[1].clone();
-                *r0b.last_mut().unwrap() = new_stop;
-                r1b.insert(0, new_stop);
-                cands.push([r0b, r1b]);
+                let mut kb = d.runs.clone();
+                kb[0].push(new_stop);
+                kb[1].insert(0, new_stop);
+                let mut ow0 = d.runs.clone();
+                ow0[0].push(new_stop);
+                ow0[1][0] = new_stop;
+                let mut ow1 = d.runs.clone();
+                *ow1[0].last_mut().unwrap() = new_stop;
+                ow1[1].insert(0, new_stop);
+                end_exts.push((kb, [ow0, ow1]));
             }
             if d.runs[0].first().zip(d.runs[1].last()).is_some_and(|(a, b)| a.node == b.node)
                 && no_adj(&d.runs[0], 0)
                 && (d.runs[1].len() < 2 || d.runs[1][d.runs[1].len() - 2].node != station)
             {
-                let mut r0 = d.runs[0].clone();
-                let mut r1 = d.runs[1].clone();
-                r0.insert(0, new_stop);
-                r1.push(new_stop);
-                cands.push([r0, r1]);
-                let mut r0 = d.runs[0].clone();
-                let mut r1 = d.runs[1].clone();
-                r0.insert(0, new_stop);
-                *r1.last_mut().unwrap() = new_stop;
-                cands.push([r0, r1]);
-                let mut r0b = d.runs[0].clone();
-                let mut r1b = d.runs[1].clone();
-                r0b[0] = new_stop;
-                r1b.push(new_stop);
-                cands.push([r0b, r1b]);
+                let mut kb = d.runs.clone();
+                kb[0].insert(0, new_stop);
+                kb[1].push(new_stop);
+                let mut ow0 = d.runs.clone();
+                ow0[0].insert(0, new_stop);
+                *ow0[1].last_mut().unwrap() = new_stop;
+                let mut ow1 = d.runs.clone();
+                ow1[0][0] = new_stop;
+                ow1[1].push(new_stop);
+                end_exts.push((kb, [ow0, ow1]));
             }
         }
-        cands.rotate_left(inserts);
-        // Filter out candidates that would accidentally close a two-way line into a loop or add a duplicate.
+        // Filter out candidates that would accidentally close a two-way line into a loop (duplicate platforms are
+        // refused in `choose_runs` via `new_dup_refused`).
         let had_r1 = !d.runs[1].is_empty();
-        cands.retain(|ex| {
-            !(had_r1 && exact_closed(&ex[0]))
-                && (!d.exact || !exact_stops_has_new_dup(&self.w.net, &d.runs, ex))
-        });
+        let not_closed = |ex: &Runs| !(had_r1 && exact_closed(&ex[0]));
+        cands.retain(not_closed);
 
-        if let Some(best) = self.pick_best_runs(id, &d, cands, &pre_ops) {
+        let best = self.with_pre_ops(&pre_ops, |net, tb| {
+            let mut memo = super::route_search::HopMemo::new();
+            let mut all: Vec<Runs> = vec![];
+            for (kb, ow) in end_exts {
+                if not_closed(&kb) && choose_runs(net, id, &d, std::slice::from_ref(&kb), false, tb, &mut memo).is_some() {
+                    all.push(kb);
+                } else {
+                    all.extend(ow.into_iter().filter(not_closed));
+                }
+            }
+            all.extend(cands);
+            choose_runs(net, id, &d, &all, false, tb, &mut memo).map(|(i, _, _)| all.swap_remove(i))
+        });
+        if let Some(best) = best {
             return Ok((best, pre_ops, EditKind::Add));
         }
 
@@ -1095,56 +1138,29 @@ impl TrackApi {
         freed.flatten()
     }
 
-    /// Score candidate `Runs` by `route_cycle(...).cost_s`: existing track first, then `propose_cycle`.
-    pub(super) fn pick_best_runs(&mut self, id: u32, d0: &LineData, cands: Vec<Runs>, pre_ops: &[Op]) -> Option<Runs> {
-        if cands.is_empty() {
-            return None;
-        }
+    fn with_pre_ops<T>(&mut self, pre_ops: &[Op], f: impl FnOnce(&Network, bool) -> T) -> T {
         let pre_inv = if pre_ops.is_empty() {
             None
         } else {
             self.w.sketch(Op::Batch(pre_ops.to_vec()), false).ok()
         };
-        let mut best: Option<(f64, Runs)> = None;
-        for cand in &cands {
-            let mut ld = d0.clone();
-            ld.runs = cand.clone();
-            if let Some(inp) = CycleInput::of(&self.w.net, id, &ld, false) {
-                if let Some(cy) = self.w.net.route_cycle(&inp.runs()) {
-                    if best.as_ref().is_none_or(|b| cy.cost_s < b.0) {
-                        best = Some((cy.cost_s, cand.clone()));
-                    }
-                }
-            }
-        }
-        if best.is_none() && !self.turnbacks_enabled() {
-            for cand in &cands {
-                let mut ld = d0.clone();
-                ld.runs = cand.clone();
-                let Some([p0, p1]) = route_runs(&self.w.net, id, &ld, true) else { continue };
-                let cost = (p0.len() + p1.len()) as f64;
-                if best.as_ref().is_none_or(|b| cost < b.0) {
-                    best = Some((cost, cand.clone()));
-                }
-            }
-        }
-        if best.is_none() {
-            for cand in &cands {
-                let mut ld = d0.clone();
-                ld.runs = cand.clone();
-                if let Some(inp) = CycleInput::of(&self.w.net, id, &ld, false) {
-                    if let Some(p) = self.w.net.propose_cycle(&inp.runs(), &mut Candidates::default()) {
-                        if best.as_ref().is_none_or(|b| p.cycle.cost_s < b.0) {
-                            best = Some((p.cycle.cost_s, cand.clone()));
-                        }
-                    }
-                }
-            }
-        }
+        let out = f(&self.w.net, self.turnbacks_enabled());
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);
         }
-        best.map(|(_, r)| r)
+        out
+    }
+
+    /// Score candidate `Runs` on the one router (`choose_runs` + `beats_choice`), with `pre_ops` sketched.
+    pub(super) fn pick_best_runs(&mut self, id: u32, d0: &LineData, mut cands: Vec<Runs>, pre_ops: &[Op]) -> Option<Runs> {
+        if cands.is_empty() {
+            return None;
+        }
+        let best = self.with_pre_ops(pre_ops, |net, tb| {
+            let mut memo = super::route_search::HopMemo::new();
+            choose_runs(net, id, d0, &cands, false, tb, &mut memo).map(|(i, _, _)| i)
+        });
+        best.map(|i| cands.swap_remove(i))
     }
 
     /// T-5140: compute track-way ops along `track_trace` when a click targets a flexible track at

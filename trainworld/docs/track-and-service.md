@@ -1616,9 +1616,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   `TrackApi::platform_stop`, `line_platforms` in `track/wasm/platforms.rs`): the line tool's platform buttons (ui-building.md)
   turn one platform of a station on or off for an open rail line, the others as they were. A through station that can
   be a one-way stop the player sets has two, one per side its trains arrive by; a one-way station or a one-track
-  station on double track one. Off to on: a station not on the line goes in as itself (comparing the four
-  straight-line-nearest slots in simple mode, or every single-run slot in exact mode, priced by `pick_best_runs` on
-  lowest `route_cycle` cost then first; moving onto `choose_runs` is T-5971) as a
+  station on double track one. Off to on: a station not on the line goes in as itself (comparing slots where the line
+  passes the station, then the straight-line nearest up to four — per run in exact mode — priced through `choose_runs`
+  on the one router; on an exact line, clicking a platform past a shared end keeps the old end served both ways via
+  E21, falling back to serving the old end one way only when keeping both runs cannot route at all) as a
   one-way stop the player set by that side, or for a one-platform station a stop with no pick; a
   station already stopped at the other way (another stop's pick) becomes a stop served both ways. On to off: a through
   station served both ways becomes a one-way stop served by the other side; a stop's only platform goes, and its pick,

@@ -1423,28 +1423,51 @@ fn refill(net: &Network, l: u32, d: &LineData, old: &crate::track::runs::Runs, o
     crate::track::runs::autofill(net, old, edited.as_ref().map_or(order, |(s, _)| s), d.one_way, edited.as_ref().map(|(_, p)| crate::track::runs::PathHint::Stops(p.as_slice())))
 }
 
+/// Positions in `nodes` where `path` already passes `station` without stopping (E22 pass-through), and where
+/// inserting `station` still matches `path` without adding an unstopped reversal.
+pub(super) fn passed_slots(net: &Network, id: u32, path: &[PathEntry], nodes: &[u32], station: u32) -> Vec<usize> {
+    if path.is_empty() || nodes.len() < 2 {
+        return vec![];
+    }
+    let sn = net.stop_nodes_for(path, nodes);
+    let must = net.stop_turns(&sn, path);
+    let rules = net.line_rules(id);
+    let Some((at, _)) = net.match_run(&sn.nodes, nodes, &must, rules, &sn.arr) else {
+        return vec![];
+    };
+    let mut out = vec![];
+    for (k, &n) in sn.nodes.iter().enumerate() {
+        if n != station || at.contains(&k) {
+            continue;
+        }
+        let pos = at.iter().filter(|&&a| a < k).count();
+        if pos == 0 || pos >= nodes.len() || nodes[pos - 1] == station || nodes[pos] == station || out.contains(&pos) {
+            continue;
+        }
+        let mut nodes2 = nodes.to_vec();
+        nodes2.insert(pos, station);
+        if net.match_run(&sn.nodes, &nodes2, &must, rules, &sn.arr).is_some() {
+            out.push(pos);
+        }
+    }
+    out
+}
+
 /// T-1791, T-2920: a line's stops with a station its path passes put in, the path untouched. Also
 /// accepts a station that is already a stop elsewhere when the path passes it again without
 /// stopping. None if not passed without stopping, or the path would turn back where no stop is.
-fn stopped_at(net: &Network, id: u32, d: &LineData, station: u32) -> Option<Vec<u32>> {
+pub(super) fn stopped_at(net: &Network, id: u32, d: &LineData, station: u32) -> Option<Vec<u32>> {
     if d.bus.is_some() || d.ferry.is_some() || !net.is_station(station) {
         return None;
     }
     let fwd = crate::track::runs::run_nodes(&d.runs, &d.stops, 0);
-    let sn = net.stop_nodes_for(&d.path, &fwd);
-    let must = net.stop_turns(&sn, &d.path);
-    let rules = net.line_rules(id);
-    let at = net.match_run(&sn.nodes, &fwd, &must, rules, &sn.arr)?.0;
-    sn.nodes.iter().enumerate().filter(|&(k, &n)| n == station && !at.contains(&k)).find_map(|(k, _)| {
-        let pos = at.iter().filter(|&&a| a < k).count();
-        let mut stops = d.stops.clone();
-        if pos == 0 || pos == stops.len() || stops[pos - 1] == station || stops[pos] == station {
+    passed_slots(net, id, &d.path, &fwd, station).into_iter().find_map(|pos| {
+        if pos == 0 || pos >= d.stops.len() || d.stops[pos - 1] == station || d.stops[pos] == station {
             return None;
         }
+        let mut stops = d.stops.clone();
         stops.insert(pos, station);
-        let mut fwd2 = fwd.clone();
-        fwd2.insert(pos, station);
-        net.match_run(&sn.nodes, &fwd2, &must, rules, &sn.arr).map(|_| stops)
+        Some(stops)
     })
 }
 

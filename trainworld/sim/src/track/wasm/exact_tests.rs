@@ -299,23 +299,28 @@ fn t5122_exact_manual_rules_and_simple_termini() {
     assert_eq!(on_sides(&t, l, a_n).len(), 1, "start terminus lights 1 platform");
     assert_eq!(on_sides(&t, l, b_n).len(), 1, "far terminus lights 1 platform");
 
-    // extending past B by clicking C's eastbound platform (side 0) must not implicitly add B's westbound platform
+    // T-5971 / E21: extending past B by clicking C's eastbound platform keeps B served both ways (run 0 keeps its
+    // pinned eastbound platform, run 1 settles on westbound).
     let c_side = on_sides(&t, l, b_n)[0];
     assert_eq!(t.platform_stop(l, c_n, c_side as u32, 255), 0, "{}", t.issues());
-    assert_eq!(on_sides(&t, l, b_n), vec![c_side], "former terminus B keeps only 1 platform");
+    assert_eq!(on_sides(&t, l, b_n).len(), 2, "former terminus B stays served both ways via E21");
+    assert!(on_sides(&t, l, b_n).contains(&c_side), "former terminus B keeps its pinned eastbound platform");
     assert_eq!(on_sides(&t, l, c_n), vec![c_side], "new terminus C lights 1 platform");
-    // manual click on B's opposite platform adds it
+    // manual click on B's opposite platform toggles it off, and clicking again adds it back
     assert_eq!(t.platform_stop(l, b_n, (1 - c_side) as u32, 255), 0, "{}", t.issues());
-    assert_eq!(on_sides(&t, l, b_n).len(), 2, "B now serves both ways after manual click");
+    assert_eq!(on_sides(&t, l, b_n), vec![c_side], "manual click removes B's westbound platform");
+    assert_eq!(t.platform_stop(l, b_n, (1 - c_side) as u32, 255), 0, "{}", t.issues());
+    assert_eq!(on_sides(&t, l, b_n).len(), 2, "B serves both ways again after manual click");
 
     // stale one-way entry at a terminus: click off B's eastbound platform (leaving westbound in ones),
-    // remove C so B becomes terminus lighting eastbound, then extend to C again -> B keeps lit eastbound
+    // remove C so B becomes terminus lighting eastbound, then extend to C again -> B keeps lit eastbound (both ways)
     assert_eq!(t.platform_stop(l, b_n, c_side as u32, 255), 0, "{}", t.issues());
     assert_eq!(on_sides(&t, l, b_n), vec![1 - c_side], "B now serves westbound only");
     assert_eq!(t.take_stop(l, c_n), 0, "{}", t.issues());
     assert_eq!(on_sides(&t, l, b_n), vec![c_side], "B as terminus lights eastbound despite stale ones");
     assert_eq!(t.platform_stop(l, c_n, c_side as u32, 255), 0, "{}", t.issues());
-    assert_eq!(on_sides(&t, l, b_n), vec![c_side], "extending past B keeps lit eastbound, not stale westbound");
+    assert_eq!(on_sides(&t, l, b_n).len(), 2, "extending past B serves B both ways");
+    assert!(on_sides(&t, l, b_n).contains(&c_side), "extending past B keeps lit eastbound, not stale westbound");
 
     // T-5244 Stage 3 / T-5263: even with Terminal upgrade at C, exact-mode line_platforms lights only stored exact stops
     // (1 platform for a single visit, never duplicating a stop number across an unused platform).
@@ -2304,4 +2309,120 @@ fn t5665_asymmetric_reads_stored_runs_without_line_back() {
     assert!(t.w.net.exact_asymmetric(l), "simple line stays asymmetric without line_back");
     assert!(!t.w.net.line_constructed(l), "simple line without line_back is not constructed");
     t.w.net.line_back[l as usize] = saved_simple_back;
+}
+
+/// T-5971: clicking a platform past a shared end on an exact line prices on `choose_runs` with E21 freeing the old
+/// end's departing copy, so:
+/// 1. When candidate 1 routes (same outbound track at Far), the old end stays served both ways (run 0 keeps its pinned
+///    platform, run 1 takes the return side) with no partway reversals.
+/// 2. When that end's candidate 1 cannot route at all (one-platform former terminus `OnePlat`, refused by
+///    `new_dup_refused`), per-end gating includes that end's one-way terminus candidates and Candidate 2 wins: Far
+///    becomes the new end, OnePlat stays in run 0 only, and there are no partway reversals.
+#[test]
+fn t5971_platform_click_past_end_keeps_old_end_both_ways() {
+    use crate::track::wasm::test_util::{
+        at_node, ends, free,
+        scenes::{double_line, piece_near, station_named, TEMPLATE_SIDE},
+    };
+    let setup = || {
+        let mut s = double_line();
+        assert_eq!(s.a.add_route(&ends(at_node(&s.a, s.east_end), free(4500.0, 0.0)), &[], 2, false), 0, "{}", s.a.issues());
+        let ext = piece_near(&s.a, 4200.0, 0.0);
+        assert_eq!(s.a.add_station_as(3, ext, 4200.0, 0.0, 120, "Far".into(), TEMPLATE_SIDE, 2, 4200.0, 0.0), 0, "{}", s.a.issues());
+        let far = station_named(&s.a, "Far");
+        let l = s.line;
+        assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
+        let east_r0 = *s.a.w.net.line_runs(l)[0].last().expect("premise: East is run 0's end");
+        assert_eq!(east_r0.node, s.east);
+        (s, l, far, east_r0)
+    };
+
+    // Case 1: outbound track at Far (same side & track as East's arrival) -> Candidate 1 wins, East served both ways.
+    {
+        let (mut s, l, far, east_r0) = setup();
+        let plats = s.a.line_platforms(l);
+        let (far_side, far_place) = plats
+            .chunks_exact(6)
+            .find(|p| p[0] as u32 == far && p[1] as u8 == east_r0.side && Some(p[4] as u8) == east_r0.place)
+            .map(|p| (p[1] as u32, p[4] as u32))
+            .expect("Far has an outbound platform on the same track");
+
+        assert_eq!(s.a.platform_stop(l, far, far_side, far_place), 0, "{}", s.a.issues());
+        assert!(!s.a.line_broken(l), "line runs after extending past East by platform click");
+        assert_eq!(
+            s.a.line_stops(l),
+            vec![s.west, s.mid, s.east, far],
+            "runs={:?} offer={:?}",
+            s.a.w.net.line_runs(l),
+            s.a.crossover_offer_info()
+        );
+
+        let runs = s.a.w.net.line_runs(l);
+        let r0_east = runs[0].iter().find(|st| st.node == s.east).expect("East stays in run 0");
+        let r1_east = runs[1].iter().find(|st| st.node == s.east).expect("East stays in run 1 (served both ways)");
+        assert_eq!(r0_east.side, east_r0.side, "run 0's East keeps its pinned side");
+        assert_eq!(r0_east.place, east_r0.place, "run 0's East keeps its pinned place");
+        assert_ne!(r1_east.side, east_r0.side, "run 1's East settles on the return side");
+        let back = s.a.w.net.back_path(l).unwrap_or_default();
+        assert_eq!(
+            s.a.w.net.runs_partway_reversals(runs, [s.a.w.net.line_path(l), &back], false),
+            0,
+            "no partway reversals"
+        );
+    }
+
+    // Case 2: former terminus has only ONE platform (outbound track only) -> Candidate 1 cannot route without
+    // duplicating run 0's platform (`new_dup_refused`), so one-way terminus Candidate 2 wins: Far becomes the new end,
+    // OnePlat stays in run 0 only, and there are no partway reversals.
+    {
+        let mut a = api();
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4500.0, 0.0)), &[], 2, true), 0, "{}", a.issues());
+        let e = piece_near(&a, 1500.0, 0.0);
+        assert_eq!(a.add_station_as(3, e, 300.0, 0.0, 120, "West".into(), TEMPLATE_SIDE, 2, 300.0, 0.0), 0, "{}", a.issues());
+        assert_eq!(a.add_station_as(3, e, 1500.0, 0.0, 120, "Mid".into(), TEMPLATE_SIDE, 2, 1500.0, 0.0), 0, "{}", a.issues());
+        let e2 = piece_near(&a, 2700.0, 0.0);
+        // Single platform on the south (outbound, y < 0) track only.
+        assert_eq!(
+            a.add_station_as(3, e2, 2700.0, 0.0, 120, "OnePlat".into(), crate::track::wasm::stations::TEMPLATE_SINGLE, 1, 2700.0, -6.0),
+            0,
+            "{}",
+            a.issues()
+        );
+        let e3 = piece_near(&a, 4200.0, 0.0);
+        assert_eq!(a.add_station_as(3, e3, 4200.0, 0.0, 120, "Far".into(), TEMPLATE_SIDE, 2, 4200.0, 0.0), 0, "{}", a.issues());
+        let (west, mid, one_plat, far) = (
+            station_named(&a, "West"),
+            station_named(&a, "Mid"),
+            station_named(&a, "OnePlat"),
+            station_named(&a, "Far"),
+        );
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[west, mid, one_plat], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+        let end_r0 = *a.w.net.line_runs(l)[0].last().expect("premise: OnePlat is run 0's end");
+        assert_eq!(end_r0.node, one_plat);
+
+        let plats = a.line_platforms(l);
+        let (far_side, far_place) = plats
+            .chunks_exact(6)
+            .find(|p| p[0] as u32 == far && p[1] as u8 == end_r0.side && Some(p[4] as u8) == end_r0.place)
+            .map(|p| (p[1] as u32, p[4] as u32))
+            .expect("Far has an outbound platform on the same track");
+
+        assert_eq!(a.platform_stop(l, far, far_side, far_place), 0, "{}", a.issues());
+        assert!(!a.line_broken(l), "line runs after extending past OnePlat by platform click");
+        let runs = a.w.net.line_runs(l);
+        assert_eq!(runs[0].last().map(|st| st.node), Some(far), "Far becomes run 0's new end: {runs:?}");
+        assert_eq!(runs[1].first().map(|st| st.node), Some(far), "Far becomes run 1's new end: {runs:?}");
+        assert_eq!(a.line_stops(l), vec![west, mid, one_plat, far]);
+        assert!(runs[0].iter().any(|st| st.node == one_plat), "OnePlat is kept in run 0: {runs:?}");
+        assert!(runs[1].iter().all(|st| st.node != one_plat), "OnePlat is dropped from run 1 (one-way fallback): {runs:?}");
+        let back = a.w.net.back_path(l).unwrap_or_default();
+        assert_eq!(
+            a.w.net.runs_partway_reversals(runs, [a.w.net.line_path(l), &back], false),
+            0,
+            "no partway reversals on one-way terminus fallback"
+        );
+    }
 }
