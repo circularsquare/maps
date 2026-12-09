@@ -77,15 +77,15 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5885 [P2] {L:world-tooling} The browser check serves one game build per run
   - Context: Serve one built game for the whole run instead of a Vite dev server per chunk. The copy made at the run's start already ends the waits on landings; what is left saves about 6 s a chunk and needs app/ to fetch the registry (notes/T-5884.md)
   - Goal: A run builds the game once at its start and every browser check serves that build, so no gate waits on a landing.
-- T-5896 [P1] {L:world-tooling} A stopped or failed run commits no world game files (taking, 2026-12-09, agent t5896)
+- T-5896 [P1] {L:world-tooling} A stopped or failed run commits no world game files
   - Context: Her 12-08 ~23:55: 'lets just not commit world data files when stopped or failed'. Every run end commits the game json today, so a stop or fault puts half a run on master (b7b813319, 201eceb5b). Stage S2 of T-5894's plan.
   - Goal: Game json under app/src/game reaches master only from a run that froze, from the freeze's copies; a stop or fault commits only pipeline files.
   - Other: artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 6; plan notes/T-5894.md
-- T-5897 [P2] {L:world-tooling} One list of world game files, checked at freeze (taking, 2026-12-09, agent t5896)
+- T-5897 [P2] {L:world-tooling} One list of world game files, checked at freeze
   - Context: Stage S1 of T-5894's plan: freeze.GAME misses local-splits, realms, start-difficulty, country income and zone successors, and a freeze made after a fault is not checked against its packs (tonight's 20261208-215803).
   - Goal: freeze.GAME lists every game file the pipeline writes, and a freeze whose game files do not fit its packs is refused.
   - Other: artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 6; plan notes/T-5894.md
-- T-5898 [P2] {L:world-tooling} {after:T-5896} Landings that change world game files by hand are refused (taking, 2026-12-09, agent t5896)
+- T-5898 [P2] {L:world-tooling} {after:T-5896} Landings that change world game files by hand are refused
   - Context: Stage S3 of T-5894's plan: a landing or hand commit can still change registry, market rows or zone names outside a freeze. Deliberate edits need a queue job that runs a script and freezes.
   - Goal: agent-tree finish and the orchestrators' commits refuse a change to a world game file, naming the queue job route instead.
   - Other: artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 6; plan notes/T-5894.md
@@ -588,7 +588,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} {after:her OK on the design} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5856 [P1] {L:track-drawing} Snap reach and node picks read the drawn rails
+- T-5856 [P1] {L:track-drawing} Snap reach and node picks read the drawn rails (taking, 2026-12-09, agent t5856)
   - Context: Landing b of the T-5837 chain; build notes/T-5856-plan.md (approved), which supersedes T-5837-plan.md lines 50-53. The grid keeps centre lines with one pad on EdgeGrid that layEdges only raises; reach for track and station tools is (accept px + laneOffPx) * at[2] + pad; pickNodeTrack asks railHit at the chosen end; edgesAt has no filter. Neon, about 80 minutes.
   - Goal: The track tool finds eased leads and snaps to nothing between parted tracks at a node
 - T-5857 [P1] {L:track-drawing} Station faces and spans use the sim's per-track offsets
@@ -675,7 +675,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
-- T-5677 [P1] {L:track-rework} Older saves convert through one table (taking, 2026-12-08, agent t5677)
+- T-5677 [P1] {L:track-rework} Older saves convert through one table
   - Context: A load-only table holds old one-way stops, stand-ins and picks; migrate_runs turns it into runs, frame conversion leaves converting to the load. Flagged, about 75 minutes. Also T-5675's close check: keep_backs drops saved picks on pre-level-72 saves before migrate_runs (artifacts/trainworld/review/close-check-T-5675-2026-12-08.md). Input (her 12-08): notes/T-5481-design.md, so the table is written once for T-5861. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-4a
   - Goal: Older saves keep their stops through load
 - T-5678 [P1] {L:track-rework} {after:T-5677} Saves stop writing the copies
@@ -816,6 +816,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5895 [P2] {L:checks} Fable simplification trial on the demand client
   - Context: Her 12-08 ('lets try out that fable simplification and see how they do'): one Fable builder pass on app/src/workers/demandClient*.ts and siblings, each piece of state owned by the module that uses it; brief in artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md section 7.
   - Goal: Fewer lines and fewer this.h. reads in the demand client, same behaviour, and a verdict on whether Fable builder passes are worth it
+- T-5908 [P1] {L:checks} Briefs refuse a plan that isn't committed (taking, 2026-12-09, agent t5908)
+  - Context: Repeat failure (T-5836 earlier, T-5856 on 12-09): brief.py reads the plan from the main tree's working copy, the worker's tree is made from committed master, so the worker never sees its plan and builds an older design. Diagnosis: artifacts/trainworld/review/t5856-diagnosis-2026-12-09.md. Tooling freeze: closes a repeat failure.
+  - Goal: A brief or launch whose plan file isn't committed is refused with a message naming the commit to make
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
