@@ -24,6 +24,10 @@ the registry, "parked" failed the runner's gate, "held" waits on Anita) is the p
 2026-10-22 (T-940); `world_run.py status` is current. Calibration counts gathered for T-509 are
 loose checks only since T-636 (Anita, 2026-10-17): no country constant comes from them.
 
+**No COVID-era travel figures** (Anita, 2026-12-09: "i dont like covid data. can we avoid those wehenever possible?"):
+travel surveys, commuting counts, ridership and visitor figures from 2020-2022 are used only when no edition from before
+2020 or after 2022 exists, and the cell and the source's card say so. Population counts of those years are not affected.
+
 ## Countries and their procedure
 
 | Country | Packs | Archetype | Notes |
