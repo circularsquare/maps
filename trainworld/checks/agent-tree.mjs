@@ -46,7 +46,6 @@ import { pinSelf } from './cores.mjs';
 import { changedFiles } from './line-limit.mjs';
 import { CHANGELOG, MAIN, blockerMessage, clashLine, clashes, copiedAsMain, copiedFile, copiedUnedited, mainBlockers, owners, sha, treeFiles } from './overlap.mjs';
 import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './landings.mjs';
-import { trackRulesLine } from './track-rules.mjs';
 import { GATE_FLAGS, gateProblem, sourceGates } from './gates.mjs';
 import { parseDeletes } from './deletes.mjs';
 import { maps as twMaps } from './twpaths.mjs';
@@ -611,11 +610,7 @@ function ruffOwn(dir, tw, ruff, into) {
 }
 function quickChecks(dir, into = 'master', { bootSmoke = true, gate = null } = {}) {
   const { tw } = changes(dir, into);
-  let simple = sourceGates(dir, tw, into, gate);
-  // T-5492: report-only, never blocks a landing. `--enforce` (and a gate here) switch on after T-5484 lands.
-  if (tw.some((f) => f.startsWith('trainworld/sim/src/track/') || f === 'trainworld/docs/track-rules.md')) {
-    simple += `, ${trackRulesLine(path.join(dir, 'trainworld'))}`;
-  }
+  const simple = sourceGates(dir, tw, into, gate);
   const touched =(folder, ext) => tw.some((f) => f.startsWith(`trainworld/${folder}/`) && (!ext || f.endsWith(ext)));
   const root = path.join(dir, 'trainworld');
   const steps = [];

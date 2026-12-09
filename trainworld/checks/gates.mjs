@@ -1,5 +1,5 @@
 // T-5701: the source gates of a landing (2,000-line limit, no window on her screen, no raw shapely set operation in
-// pipeline/, doc state when SPEC.md or docs/ change, ## Deletes when given), one copy for agent-tree.mjs and for a worker's run in its own tree before it reports.
+// pipeline/, doc state when SPEC.md or docs/ change, track rules when track/app/rules change, ## Deletes when given), one copy for agent-tree.mjs and for a worker's run in its own tree before it reports.
 // Reads only. --change only labels the landing's ledger row.
 // Run: node trainworld/checks/gates.mjs [--change fix|feature|delete|refactor|docs|tooling] [--deletes <file with ## Deletes>]
 
@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { changedFiles, lineLimitIn, lineLimitMessage, sourcePairs } from './line-limit.mjs';
 import { deletesIn } from './deletes.mjs';
+import { checkDoc } from './track-rules.mjs';
 import { pythonExe } from './cores.mjs';
 
 export const CHANGES = ['fix', 'feature', 'delete', 'refactor', 'docs', 'tooling'];
@@ -85,6 +86,19 @@ function docGate(dir, files, into) {
   return true;
 }
 
+// -> whether track code, app code or docs/track-rules.md changed (and passed)
+function trackRulesGate(dir, files) {
+  if (!files.some((f) => /^trainworld\/(sim\/src\/track\/|app\/src\/|docs\/track-rules\.md$)/.test(f))) return false;
+  const root = path.join(dir, 'trainworld');
+  const docFile = path.join(root, 'docs', 'track-rules.md');
+  const bad = fs.existsSync(docFile) ? checkDoc(fs.readFileSync(docFile, 'utf8'), root) : ['docs/track-rules.md missing'];
+  if (bad.length) {
+    throw new Error(`the track rules check failed, so nothing was landed or changed:\n${bad.map((m) => `  ${m}`).join('\n')}\n`
+      + 'A row is one sentence of at most 30 words with at most one condition, and its Code and Check name files and symbols that exist.');
+  }
+  return true;
+}
+
 // -> the summary line; throws on a failed gate. gate: GATE_FLAGS' options, or null (no ## Deletes check).
 export function sourceGates(dir, files, into, gate) {
   const long = lineLimitIn(dir, files, into);
@@ -92,13 +106,14 @@ export function sourceGates(dir, files, into, gate) {
   windowGate(dir, files, into);
   shapeOpGate(dir, files, into);
   const docs = docGate(dir, files, into);
+  const trackRules = trackRulesGate(dir, files);
   if (gate?.deletes) {
     const file = [path.resolve(dir, gate.deletes), path.resolve(gate.deletes)].find((f) => fs.existsSync(f));
     if (!file) throw new Error(`--deletes ${gate.deletes}: no such file`);
     const dbad = deletesIn(dir, files, into, fs.readFileSync(file, 'utf8'));
     if (dbad.length) throw new Error(`the deletes check failed, so nothing was landed or changed:\n${dbad.map((b) => `  ${b}`).join('\n')}`);
   }
-  return `line limit ok, no new windows, no raw shape ops${docs ? ', docs ok' : ''}${gate?.deletes ? ', deletes ok' : ''}`;
+  return `line limit ok, no new windows, no raw shape ops${docs ? ', docs ok' : ''}${trackRules ? ', track rules ok' : ''}${gate?.deletes ? ', deletes ok' : ''}`;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

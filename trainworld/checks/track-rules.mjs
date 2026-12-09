@@ -1,5 +1,4 @@
-// T-5492: mechanical check of docs/track-rules.md's Part B rows. Report-only until T-5484 lands; --enforce makes
-// row-quality failures and broken Code/Check links exit 1.
+// Mechanical check of docs/track-rules.md's Part B rows; enforced by gates.mjs on landings that touch track, app or the rules page.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,8 +6,6 @@ import { fileURLToPath } from 'node:url';
 const TW = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DOC = path.join(TW, 'docs', 'track-rules.md');
 const MAX_WORDS = 30;
-const KINDS = ['rules', 'exceptions', 'divergences'];
-const ID_KIND = { R: 'rules', E: 'exceptions', D: 'divergences' };
 
 const cells = (line) => line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
 
@@ -22,12 +19,6 @@ export function parseDoc(text) {
   return rows;
 }
 
-export function countRows(rows) {
-  const counts = { rules: 0, exceptions: 0, divergences: 0 };
-  for (const r of rows) counts[ID_KIND[r.id[0]]]++;
-  return counts;
-}
-
 // Row quality: one short plain sentence with at most one condition, and a kind that matches the id and names a real parent.
 export function rowIssues(rows) {
   const ids = new Set(rows.map((r) => r.id));
@@ -39,7 +30,7 @@ export function rowIssues(rows) {
     // R1 uses one ';' to join two halves of a single statement, so a second ';' is what counts as stuffing.
     if (/\.\s+[A-Z]/.test(r.rule) || (r.rule.match(/;/g) ?? []).length > 1) bad('rule is more than one sentence');
     if ((r.rule.match(/\b(when|if|unless)\b/gi) ?? []).length > 1) bad('rule has more than one condition');
-    const kind = /^exception to (R\d+)$/.exec(r.kind);
+    const kind = /^exception to ([RD]\d+)$/.exec(r.kind);
     const okKind = r.id[0] === 'R' ? r.kind === 'rule' : r.id[0] === 'D' ? r.kind === 'divergence' : !!kind;
     if (!okKind) bad(`kind "${r.kind}" does not fit the id`);
     else if (kind && !ids.has(kind[1])) bad(`parent ${kind[1]} does not exist`);
@@ -49,8 +40,9 @@ export function rowIssues(rows) {
 
 function resolveFile(root, name) {
   const cand = name === 'walk.mjs' ? [path.join(root, 'checks', 'walk.mjs')]
-    : name.startsWith('app/') ? [path.join(root, 'app', 'src', name.slice(4)), path.join(root, name)]
-      : [path.join(root, 'sim', 'src', 'track', name)];
+    : name.startsWith('checks/') ? [path.join(root, name)]
+      : name.startsWith('app/') ? [path.join(root, 'app', 'src', name.slice(4)), path.join(root, name)]
+        : [path.join(root, 'sim', 'src', 'track', name)];
   return cand.find((f) => fs.existsSync(f) && fs.statSync(f).isFile()) ?? null;
 }
 
@@ -80,27 +72,15 @@ export function brokenLinks(rows, root = TW) {
 
 export function checkDoc(text, root = TW) {
   const rows = parseDoc(text);
-  const counts = countRows(rows);
-  const issues = rowIssues(rows);
-  const broken = brokenLinks(rows, root);
-  if (!rows.length) issues.push('no rule rows found');
-  const line = `track-rules: ${KINDS.map((k) => `${counts[k]} ${k}`).join(', ')}; ${issues.length} row issues, ${broken.length} broken links`;
-  return { counts, issues, broken, line };
-}
-
-// One line for agent-tree finish.
-export function trackRulesLine(root = TW) {
-  const docFile = path.join(root, 'docs', 'track-rules.md');
-  if (!fs.existsSync(docFile)) return 'track-rules: docs/track-rules.md missing';
-  return checkDoc(fs.readFileSync(docFile, 'utf8'), root).line;
+  return rows.length ? [...rowIssues(rows), ...brokenLinks(rows, root)] : ['no rule rows found'];
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const fi = args.indexOf('--file');
   const file = fi >= 0 ? path.resolve(args[fi + 1] ?? '') : DOC;
-  const r = checkDoc(fs.readFileSync(file, 'utf8'));
-  console.log(r.line);
-  for (const m of [...r.issues, ...r.broken]) console.log(`  ${m}`);
-  process.exit(args.includes('--enforce') && (r.issues.length || r.broken.length) ? 1 : 0);
+  const bad = checkDoc(fs.readFileSync(file, 'utf8'));
+  console.log(bad.length ? `track-rules: ${bad.length} problem(s)` : 'track-rules: ok');
+  for (const m of bad) console.log(`  ${m}`);
+  process.exit(bad.length ? 1 : 0);
 }

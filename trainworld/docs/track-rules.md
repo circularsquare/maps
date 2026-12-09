@@ -1,9 +1,7 @@
-# Track rules (target)
+# Track rules
 
-This page is the target model of track, stations and lines: the rules the deletion stages (T-5472 Stages 1-3, T-5484
-Stage 4, T-5473 Stage 5, T-5474 Stage 6, T-5475 Stage 7, T-5486) shrink the code toward. Rows marked `(target: T-…)`
-become true when that stage lands; every other row names code that exists today. `docs/track-and-service.md` section
-6.1 is the detail behind these rows. The invariants `I0`-`I4` land with T-5477 and `I5` with T-5473.
+This page is the model of track, stations and lines. Rows marked `(target: T-…)` become true when that stage lands;
+every other row names code that exists today. `docs/track-and-service.md` section 6.1 is the detail behind these rows.
 
 **Core principle (Anita, 2026-12-05).** Follow standard rail sims (NIMBY Rails, Transport Fever 2) and physical
 reality closely. Every place we differ is a planned divergence with its own row; there are no unplanned ones.
@@ -46,7 +44,7 @@ crossovers the cheapest cycle needs. Those two auto-laid crossover rules — the
 ## Part B: The rules table
 
 Each row is one plain sentence of at most 30 words with at most one condition. `exception to Rn` names its parent rule.
-Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
+Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `checks/`.
 
 ### Track placement, offsets and spread
 
@@ -63,7 +61,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | E1 | A station's spread moves that station's own tracks apart. | exception to R3 | `net/spread.rs` `station_spread` | `wasm/spread_tests.rs`, I3 |
 | E2 | The move tool moves the track the player picked. | exception to R3 | `wasm/move_plan.rs` | `wasm/move_plan_tests.rs` |
 | E3 | Deleting a track removes that rail. | exception to R3 | `wasm/oneway.rs` `delete_track` | `wasm/trackedit_tests.rs` |
-| E16 | A single track's end linked onto a track of a wider piece is drawn where that track is drawn. | exception to R4 | `drawn.rs` `linked_end_offs`, `track_off_at` | `wasm/polylines_tests.rs` `t5796_*` |
+| E16 | A single track's end linked onto a track of a wider piece is drawn where that track is drawn. | exception to R4 | `drawn.rs` `linked_end_offs`, `track_off_at` | `wasm/polylines_tests.rs` |
 
 ### Switches, crossings and levels
 
@@ -83,8 +81,8 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | R15 | A platform serves the tracks it touches. | rule | `net/stations.rs` `platform_tracks_of` | `wasm/platpic_tests.rs` |
 | R16 | Choosing island, side or one-side platforms shifts the station's own tracks to make room. | rule | `net/spread.rs` `station_spread` | `wasm/spread_tests.rs` |
 | R17 | A platform serves one direction only when every track it touches runs one way. | rule | `net/stations.rs` `platform_one_way` | `wasm/onetrack_tests.rs` |
-| R41 | A platform runs on across a joint where all its tracks continue in line onto one piece of the same kind and building state. | rule | `Network::platform_walk`, `net/stations.rs` `anchor_continues_across` | `wasm/lanes_tests.rs` `t5603_a_joint_made_joinable_under_a_platform_stays_in_the_edit`, `t5602_drawn_loop_at_an_offset_joint_is_laid_on_load`, `t5418_unjoinable_inline_node`, `t5610_*` |
-| R42 | A station is refused where its platform would reach a joint it cannot run on across. (Bare-end and legacy node stations still join pieces with `unjoin_near` and refuse joints without a walk until T-5481 moves them onto pieces.) | rule | `Network::platform_clear`, `net/stations.rs` `check_anchor` | `wasm/lanes_tests.rs` `t5418_unjoinable_inline_node` |
+| R41 | A platform runs on across a joint where all its tracks continue in line onto one piece of the same kind and building state. | rule | `Network::platform_walk`, `net/stations.rs` `anchor_continues_across` | `wasm/lanes_tests.rs` `t5603_a_joint_made_joinable_under_a_platform_stays_in_the_edit`, `t5602_drawn_loop_at_an_offset_joint_is_laid_on_load`, `t5418_unjoinable_inline_node` |
+| R42 | A station is refused where its platform would reach a joint it cannot run on across. | rule | `Network::platform_clear`, `net/stations.rs` `check_anchor`; `world/join.rs` `unjoin_near` (bare-end and node stations until T-5861) | `wasm/lanes_tests.rs` `t5418_unjoinable_inline_node` |
 | R43 | A station click places the station at the clicked point of a track under the pointer, or is refused with its reason. | rule | `app/src/map/stationTool.ts` click (`firstAccepted` over `tk.alts`), `wasm/stations.rs` `anchor_plan` | `her_cases_tests.rs` `her_p1_station_stays_where_clicked_near_a_joint`, `wasm/station_sweep_tests.rs` `t5787_station_stays_where_clicked_near_a_joint`; `checks/t671-station-snap-check.mjs` |
 | E14 | A click within 5 m of a loose track end, or up to 30 m past it, places an end station on that end. | exception to R43 | `wasm/stations.rs` `bare_end_at`, `anchor_clear_of`; `app/src/map/trackSnap.ts` `danglingEndSnap` | `wasm/tests/reach_tests.rs` `a_station_near_a_bare_end_goes_on_the_end_and_a_junction_still_refuses` |
 | E15 | A click over another station's platform adds platforms to that station at its middle. | exception to R43 | `wasm/stations.rs` `anchor_joined`, `beside_level` | `wasm/station_join_tests.rs` `t5067_merge_only_within_twelve_percent_and_snap_pick_to_station` |
@@ -93,13 +91,13 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
-| R18 | A line is a closed stop list: run 0 out and run 1 back, each stop naming station, single track and side. An open line's two runs share each end as one stop, where the train stands having arrived. | rule | `runs.rs` `Runs`, `RunStop`, `share_ends`; `net/cycle.rs` `CycleRuns` | I1, I2 |
+| R18 | A line is a closed stop list of run 0 out and run 1 back, each stop naming station, single track and side; an open line's runs share each end. | rule | `runs.rs` `Runs`, `RunStop`, `share_ends`; `net/cycle.rs` `CycleRuns` | I1, I2 |
 | R19 | Out-and-back is an editor shortcut that writes run 1 as run 0 reversed. | rule | `wasm/turns.rs` `CycleInput::of` | `net/cycle_tests.rs` |
 | R20 | A line's cycle is written by one writer, routed by one router and stored once. | rule | `net/cycle.rs` `route_cycle` + `apply_runs` | I1 |
 | R21 | The router takes the cheapest full cycle, counting running, dwell and turnaround time in seconds. | rule | `net/cycle.rs` `route_cycle`, `cycle_cost` | `net/cycle_tests.rs` |
-| R22 | A pinned stop keeps the station, track and side the player clicked and is never redirected (where two copies of one shared end hold conflicting pins, the arriving copy wins, R18). | rule | `runs.rs` `is_pinned`, `share_ends` | I2; `wasm/exact_tests.rs` |
+| R22 | A pinned stop keeps the station, track and side the player clicked and is never redirected; at a shared end, the arriving copy's pin wins. | rule | `runs.rs` `is_pinned`, `share_ends` | I2; `wasm/exact_tests.rs` |
 | R23 | An Auto stop may move to another platform of its station when the track there changes. | rule | `runs.rs` `settle_auto`; `net/cycle.rs` `Pass::stops` | `wasm/stop_edit_tests.rs` |
-| R44 | Where an Auto stop's own station does not serve the way its run arrives, it stands at the station of its complex it stood at while that one still serves, else the nearest. | rule | `runs.rs` `autofill`, `perdir.rs` `serving_station` | `runs_tests.rs`, `wasm/stand_in_tests.rs` `t4909_*` |
+| R44 | An Auto stop whose station does not serve its run's way stands at the complex station it last stood at while that still serves, else the nearest. | rule | `runs.rs` `autofill`, `perdir.rs` `serving_station` | `runs_tests.rs`, `wasm/stand_in_tests.rs` |
 | R45 | A tap on another node of a stop's station puts that node in the stop's place. | rule | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |
 | E17 | A tap on a node a run of the line already stands at takes the stop out. | exception to R45 | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |
 | E18 | At a through stop, a tap on a node serving only the return run's way makes it that run's stand-in. | exception to R45 | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |
@@ -118,14 +116,14 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
-| R27 | A train turns back only at a track end, through a crossover, by a stub move, or in a shunt right past a switch onto built two-way track behind it, reversing its train length + 40 m in. | rule | `stubturn.rs` `stub_turns_into`; `shunt.rs` `shunt_at`, `shunt_m` | `wasm/stubturn_tests.rs`, `her_cases_tests.rs` |
+| R27 | A train turns back only at a track end, a crossover, a stub move, or by shunting train length + 40 m onto built two-way track past a switch. | rule | `stubturn.rs` `stub_turns_into`; `shunt.rs` `shunt_at`, `shunt_m` | `wasm/stubturn_tests.rs`, `her_cases_tests.rs` |
 | R28 | Turning back takes at least the minimum turnaround time. | rule | `params.rs` `TURN_MIN_S` | `timing/tests.rs` |
 | R29 | A train never turns back at a waypoint. | rule | `net/paths.rs` `find_hop` | `wasm/vias_tests.rs` |
 | R30 | An existing crossover wins unless a new one makes the cycle more than 20 seconds faster. | rule | `net/cycle.rs` `cands` | `net/cycle_tests.rs` |
 | R31 | No track's direction changes to let a train turn. | rule | `wasm/turns.rs` `lay_turn` | `wasm/wrongway_tests.rs` |
 | D1 | When plain search finds no cycle, a separate proposer lays the crossovers the cheapest cycle needs. | divergence | `wasm/turns.rs` `lay_turn`; `(target: T-5486)` proposer | `wasm/turns_tests.rs`; walk.mjs |
 | D2 | A Terminal station always gets arrival-side scissors, whatever the cycle needs. | divergence | `wasm/turns.rs` `ensure_terminal_scissors` | `wasm/crossover_tests.rs`, `wasm/turns_tests.rs` |
-| E7 | Short throat turn legs leave track sections so the station's Turning resource alone sets the turn's rate (30 tph at Terminals, 15 tph at plain ends; +25 s per turn when standing on another line's platform track). | exception to R27 | `capacity.rs`, `throat.rs` | `capacity/tests.rs`, `stubturn_tests.rs` |
+| E7 | Short throat turn legs leave track sections, so the station's Turning resource sets the turn's rate: 30 tph at Terminals, 15 at plain ends, +25 s on another line's platform. | exception to R27 | `capacity.rs`, `throat.rs` | `capacity/tests.rs`, `wasm/stubturn_tests.rs` |
 
 ### Track edits under lines
 
@@ -151,5 +149,5 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 ## Part C: Keeping the table
 
 - **Rows change only with behaviour.** A bug fix makes the code match an existing row and does not touch this page.
-- **Enforcement.** The row check (`checks/track-rules.mjs`: every row's shape, and its Code and Check must resolve) switches
-  on in `agent-tree.mjs finish` after T-5484. Until then this page is a target, not a gate.
+- **Enforcement.** `checks/gates.mjs` runs `checks/track-rules.mjs` (row shape, and every Code and Check link resolves)
+  whenever track code, app code, or this page changes, and refuses a landing on any problem.
