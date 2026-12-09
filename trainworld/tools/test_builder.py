@@ -103,6 +103,7 @@ class BuilderGuardTests(unittest.TestCase):
         self.assertIn("TW_WORKER_RUN=b1-20261209-120000", export)
         self.assertIn("TW_WORKER_TASK=T-1", export)
         self.assertIn("TW_WORKER_TREE=", export)
+        self.assertNotIn("TW_WORKER_QUESTION=", export)
         self.assertIn(f"PATH={builder._bash_path(worker_allowlist.venv_scripts())}:\"$PATH\"", export)
         for ok in ("npm run check --prefix trainworld/app", "venv/Scripts/python.exe trainworld/tools/agent_cargo.py check",
                    "node trainworld/checks/wait.mjs a.log done 60", "git diff --stat && git log --oneline -3",

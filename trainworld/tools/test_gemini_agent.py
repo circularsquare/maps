@@ -6,6 +6,7 @@ Run from the maps root:
 import argparse
 import io
 import json
+import os
 import subprocess
 import sys
 import time
@@ -20,7 +21,10 @@ if str(TOOLS) not in sys.path:
 
 import agy_session  # noqa: E402
 import gemini_agent  # noqa: E402
+import inbox  # noqa: E402
+import question  # noqa: E402
 import testroot  # noqa: E402
+import twpaths  # noqa: E402
 
 
 class FakeSession:
@@ -286,6 +290,207 @@ class SayAndListTests(unittest.TestCase):
                 mock.patch.object(sys, "stderr", io.StringIO()):
             with self.assertRaises(SystemExit):
                 gemini_agent.parse_agent_cli("", "opus")
+
+
+class QuestionTests(unittest.TestCase):
+    def setUp(self):
+        self.root = testroot.make(self)
+        self.run_dir = gemini_agent.runs_dir() / "t1-1"
+        self.run_dir.mkdir(parents=True)
+        self.state_path = self.run_dir / "state.json"
+        self.state = {"name": "t1", "pid": 123, "status": "running", "started": "2026-12-09 10:00:00", "tree": "t1"}
+        gemini_agent.save_json(self.state_path, self.state)
+        self.said = []
+        self.sent = []
+
+    def make_args(self, name="t1", task="T-1", pool=None):
+        return argparse.Namespace(name=name, task=task, pool=pool)
+
+    def write_q(self, n, text="which option should I take: (a) keep X or (b) drop X? I would pick (a)"):
+        gemini_agent.save_json(self.run_dir / question.QUESTION, {"n": n, "at": "2026-12-09 10:05:00", "text": text})
+
+    def append_msg(self, text, at="2026-12-09 10:06:00"):
+        with open(self.run_dir / gemini_agent.MESSAGES, "a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps({"at": at, "text": text}) + "\n")
+
+    def fake_send(self, msg, roles=inbox.ROLES_ORDER):
+        self.sent.append((msg, roles))
+        return roles[0]
+
+    def test_question_sent_once_to_trainworld_first(self):
+        self.write_q(1)
+        a = self.make_args()
+        until = time.time() + 3600
+        sess = FakeSession([])
+        with mock.patch.object(inbox, "send", side_effect=self.fake_send):
+            gemini_agent.pump_question(self.run_dir, self.state, self.state_path, a, until, self.said.append, sess=sess)
+            gemini_agent.pump_question(self.run_dir, self.state, self.state_path, a, until, self.said.append, sess=sess)
+        self.assertEqual(len(self.sent), 1)
+        msg, roles = self.sent[0]
+        self.assertEqual(roles, ("main", "world"))
+        self.assertTrue(msg.startswith('[question, automatic] t1 (T-1): "'))
+        self.assertIn('gemini_agent.py say t1 "<answer>"', msg)
+        saved = gemini_agent.load_json(self.state_path, {})
+        self.assertEqual(saved["questions"][0]["sent_to"], "main")
+        self.assertTrue(any("question 1: sent to main" in n for n in sess.notes))
+
+    def test_world_task_question_goes_to_world_first(self):
+        self.write_q(1)
+        a = self.make_args(pool="world")
+        until = time.time() + 3600
+        with mock.patch.object(inbox, "send", side_effect=self.fake_send):
+            gemini_agent.pump_question(self.run_dir, self.state, self.state_path, a, until, self.said.append)
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(self.sent[0][1], ("world", "main"))
+
+    def test_say_after_question_is_the_reply(self):
+        self.append_msg("earlier note", at="10:01")
+        self.write_q(1)
+        a = self.make_args()
+        until = time.time() + 3600
+        sess = FakeSession([])
+        with mock.patch.object(inbox, "send", side_effect=self.fake_send):
+            gemini_agent.pump_question(self.run_dir, self.state, self.state_path, a, until, self.said.append, sess=sess)
+            self.append_msg("pick option (b)", at="10:06")
+            gemini_agent.pump_question(self.run_dir, self.state, self.state_path, a, until, self.said.append, sess=sess)
+        rep = gemini_agent.load_json(self.run_dir / question.REPLY, {})
+        self.assertEqual(rep["n"], 1)
+        self.assertIn("earlier note", rep["text"])
+        self.assertIn("pick option (b)", rep["text"])
+        self.assertIn("Carry on with your task in this session.", rep["text"])
+        self.assertEqual(self.state["messages_delivered"], 2)
+        self.assertEqual(self.state["questions"][0]["reply"], "answer")
+        self.assertIsNone(gemini_agent.turn_end(False, self.run_dir, self.state, self.state_path, sess, self.root, self.said.append))
+
+    def test_old_message_alone_is_not_an_answer(self):
+        self.append_msg("earlier note", at="10:01")
+        self.write_q(1)
+        a = self.make_args()
+        until = time.time() + 3600
+        with mock.patch.object(inbox, "send", side_effect=self.fake_send):
+            gemini_agent.pump_question(self.run_dir, self.state, self.state_path, a, until, self.said.append)
+            gemini_agent.pump_question(self.run_dir, self.state, self.state_path, a, until, self.said.append)
+        self.assertFalse((self.run_dir / question.REPLY).exists())
+        self.assertNotIn("reply", self.state["questions"][0])
+
+    def test_no_answer_after_wait_or_before_wrapup(self):
+        self.write_q(1)
+        a = self.make_args()
+        t0 = 1_700_000_000.0
+        until = t0 + 3600
+        with mock.patch.object(inbox, "send", side_effect=self.fake_send), \
+                mock.patch.object(gemini_agent.time, "time", return_value=t0):
+            gemini_agent.pump_question(self.run_dir, self.state, self.state_path, a, until, self.said.append)
+        with mock.patch.object(gemini_agent.time, "time", return_value=t0 + question.WAIT_MIN * 60 + 1):
+            gemini_agent.pump_question(self.run_dir, self.state, self.state_path, a, until, self.said.append)
+        rep = gemini_agent.load_json(self.run_dir / question.REPLY, {})
+        self.assertEqual(rep["n"], 1)
+        self.assertEqual(rep["text"], question.NO_ANSWER)
+        self.assertEqual(self.state["questions"][0]["reply"], "none")
+
+        # Separate run: until is 2 minutes away (< END_BEFORE_S) -> skips inbox.send and replies NO_ANSWER at once.
+        self.sent.clear()
+        self.state["questions"] = []
+        self.write_q(2)
+        with mock.patch.object(inbox, "send", side_effect=self.fake_send), \
+                mock.patch.object(gemini_agent.time, "time", return_value=t0):
+            gemini_agent.pump_question(self.run_dir, self.state, self.state_path, a, t0 + 120, self.said.append)
+        self.assertEqual(self.sent, [])
+        rep2 = gemini_agent.load_json(self.run_dir / question.REPLY, {})
+        self.assertEqual(rep2["n"], 2)
+        self.assertEqual(rep2["text"], question.NO_ANSWER)
+        self.assertEqual(self.state["questions"][0]["reply"], "none")
+
+    def test_new_question_replaces_waiting_one(self):
+        self.write_q(1, "first question that is long enough to pass")
+        a = self.make_args()
+        until = time.time() + 3600
+        with mock.patch.object(inbox, "send", side_effect=self.fake_send):
+            gemini_agent.pump_question(self.run_dir, self.state, self.state_path, a, until, self.said.append)
+            self.write_q(2, "second question replacing the first one now")
+            gemini_agent.pump_question(self.run_dir, self.state, self.state_path, a, until, self.said.append)
+        rep = gemini_agent.load_json(self.run_dir / question.REPLY, {})
+        self.assertEqual(rep["n"], 1)
+        self.assertIn("Replaced", rep["text"])
+        self.assertEqual(self.state["questions"][0]["reply"], "replaced")
+        self.assertEqual(len(self.sent), 2)
+        self.assertIn("replaces earlier question", self.sent[1][0])
+        saved = gemini_agent.load_json(self.state_path, {})
+        self.assertEqual(saved["questions"][1]["sent_to"], "main")
+
+    def test_question_round_trip(self):
+        q_path = self.run_dir / question.QUESTION
+        env = dict(os.environ, **{twpaths.WORKER_QUESTION: str(q_path)})
+        proc = subprocess.Popen(
+            [sys.executable, str(TOOLS / "question.py"),
+             "trial: which colour should I report, blue or green? I would pick blue."],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+            **gemini_agent.hidden(),
+        )
+        try:
+            deadline = time.time() + 10
+            while not q_path.exists() and time.time() < deadline:
+                time.sleep(0.05)
+            self.assertTrue(q_path.exists(), "question.py did not write question.json in time")
+            a = self.make_args()
+            until = time.time() + 3600
+            with mock.patch.object(inbox, "send", side_effect=self.fake_send):
+                gemini_agent.pump_question(self.run_dir, self.state, self.state_path, a, until, self.said.append)
+                self.append_msg("green", at="10:07")
+                gemini_agent.pump_question(self.run_dir, self.state, self.state_path, a, until, self.said.append)
+            out, err = proc.communicate(timeout=10)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+        self.assertEqual(proc.returncode, 0, err)
+        self.assertIn("green", out)
+        self.assertIn("Carry on with your task in this session.", out)
+
+    def test_question_refused_outside_a_run(self):
+        env = {k: v for k, v in os.environ.items() if k != twpaths.WORKER_QUESTION}
+        r = subprocess.run([sys.executable, str(TOOLS / "question.py"), "is this question long enough to ask?"],
+                           env=env, capture_output=True, text=True, encoding="utf-8", timeout=10,
+                           **gemini_agent.hidden())
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("only inside a Gemini worker run", r.stdout)
+
+        env2 = dict(env, **{twpaths.WORKER_QUESTION: str(self.run_dir / question.QUESTION)})
+        r2 = subprocess.run([sys.executable, str(TOOLS / "question.py"), "too short"],
+                            env=env2, capture_output=True, text=True, encoding="utf-8", timeout=10,
+                            **gemini_agent.hidden())
+        self.assertEqual(r2.returncode, 2)
+        self.assertIn("say what is unclear", r2.stdout)
+
+    def test_worker_env_question_only_for_gemini_run(self):
+        q_path = self.run_dir / question.QUESTION
+        env_with = gemini_agent.worker_env(self.run_dir, self.root / "t1", None, base={}, question=q_path)
+        self.assertEqual(env_with.get(twpaths.WORKER_QUESTION), str(q_path))
+        env_without = gemini_agent.worker_env(self.run_dir, self.root / "t1", None,
+                                              base={twpaths.WORKER_QUESTION: str(q_path)})
+        self.assertNotIn(twpaths.WORKER_QUESTION, env_without)
+
+    def test_list_say_summary_and_continued_with_questions(self):
+        self.state["questions"] = [{"n": 1, "asked": "2026-12-09 10:05:00", "asked_at": time.time(), "seen": 0}]
+        gemini_agent.save_json(self.state_path, self.state)
+
+        buf = io.StringIO()
+        with mock.patch.object(gemini_agent, "alive", return_value=True), redirect_stdout(buf):
+            gemini_agent.list_runs(gemini_agent.runs_dir())
+        self.assertIn("  question waiting", buf.getvalue())
+
+        buf = io.StringIO()
+        with mock.patch.object(gemini_agent, "alive", return_value=True), redirect_stdout(buf):
+            rc = gemini_agent.say_cmd(argparse.Namespace(name="t1", text="go with option a"))
+        self.assertEqual(rc, 0)
+        self.assertIn("a question is waiting, so it gets this within 5 seconds as its answer", buf.getvalue())
+
+        sess = FakeSession([])
+        with mock.patch.object(gemini_agent, "sh", return_value=(0, "")):
+            s = gemini_agent.summary(sess, self.root, 5, 0, [{"n": 1, "reply": "answer"}, {"n": 2, "reply": "none"}])
+        self.assertIn("2 questions (1 answered)", s)
+
+        reopened = gemini_agent.continued(self.state, "resuming", "2026-12-09 11:00:00")
+        self.assertNotIn("questions", reopened)
 
 
 if __name__ == "__main__":

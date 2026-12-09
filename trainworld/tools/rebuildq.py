@@ -357,7 +357,7 @@ def event_reason(rec):
     return why
 
 
-MSG_PREFIX = inbox.MSG_PREFIX
+MSG_PREFIX = "[rebuildq, automatic]"
 MSG_REASON_MAX = 300
 
 

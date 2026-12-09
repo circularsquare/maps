@@ -116,6 +116,13 @@ class WriteGuard(unittest.TestCase):
                              TW_WORKER_RUN="run-a", TW_WORKER_TREE=str(self.base / "tree"))
         self.assertEqual(got, ["ok", "ok", "refused", "refused"])
 
+    def test_a_worker_run_writes_its_question_file(self):
+        got = self.run_child([("write", "outside/question.json"), ("write", "outside/question.json.tmp"),
+                              ("write", "outside/reply.json")],
+                             TW_WORKER_RUN="run-a", TW_WORKER_TREE=str(self.base / "tree"),
+                             TW_WORKER_QUESTION=str(self.base / "outside" / "question.json"))
+        self.assertEqual(got, ["ok", "ok", "refused"])
+
     def test_python_m_unittest_is_a_test_and_importing_unittest_is_not(self):
         probe = ("import sys, unittest\nsys.path.insert(0, %r)\nimport twpaths\n"
                  "class T(unittest.TestCase):\n    def test(self): print('IN_TEST', twpaths.in_test())\n"

@@ -137,7 +137,7 @@ class Inbox(unittest.TestCase):
         self.assertEqual(json.loads(lines[0]), {"type": "auth", "token": "tok-m"})
         content = json.loads(lines[1])["message"]["content"]
         self.assertIn("[rebuildq, automatic] j1 failed", content)
-        self.assertIn(inbox.FALLBACK_NOTE, content)
+        self.assertIn(inbox.FALLBACK_NOTE.format("world-data"), content)
 
         # Both pipes missing -> appends to inbox-unsent.jsonl.
         (self.idir / "inbox-main.json").write_text(json.dumps({
@@ -212,7 +212,7 @@ class Inbox(unittest.TestCase):
         self.assertEqual(lock_held_during_post, [False])
         lines = pipe.read_text(encoding="utf-8").splitlines()
         content = json.loads(lines[1])["message"]["content"]
-        self.assertTrue(content.startswith(inbox.MSG_PREFIX))
+        self.assertTrue(content.startswith(inbox.BACKLOG_HEAD))
         self.assertIn("[rebuildq, automatic] j1 failed", content)
         self.assertIn("[rebuildq, automatic] j2 faulted", content)
 
@@ -260,6 +260,29 @@ class Inbox(unittest.TestCase):
             "CLAUDE_CODE_MESSAGING_TOKEN": "tok-w",
         }):
             self.assertEqual(handoff._record_inbox(self.root), [])
+
+    def test_send_roles_order(self):
+        world_pipe = self.make_pipe_file("pipe-world.bin")
+        main_pipe = self.make_pipe_file("pipe-main.bin")
+        (self.idir / "inbox-world.json").write_text(json.dumps({
+            "sid": self.W, "pipe": str(world_pipe), "token": "tok-w", "at": "2026-12-09T10:00:00",
+        }), encoding="utf-8")
+        (self.idir / "inbox-main.json").write_text(json.dumps({
+            "sid": self.T, "pipe": str(main_pipe), "token": "tok-m", "at": "2026-12-09T10:00:00",
+        }), encoding="utf-8")
+        # Both live with ("main", "world") -> main answers with no fallback note.
+        self.assertEqual(inbox.send("[question, automatic] t1 (T-1): \"hi\"", roles=("main", "world")), "main")
+        content = json.loads(main_pipe.read_text(encoding="utf-8").splitlines()[1])["message"]["content"]
+        self.assertEqual(content, '[question, automatic] t1 (T-1): "hi"')
+        self.assertEqual(world_pipe.read_bytes(), b"")
+
+        # Stale main -> falls back to world, note names "trainworld".
+        (self.idir / "inbox-main.json").write_text(json.dumps({
+            "sid": self.X, "pipe": str(main_pipe), "token": "tok-old", "at": "2026-12-09T10:00:00",
+        }), encoding="utf-8")
+        self.assertEqual(inbox.send("[question, automatic] t1 (T-1): \"hi\"", roles=("main", "world")), "world")
+        content_w = json.loads(world_pipe.read_text(encoding="utf-8").splitlines()[1])["message"]["content"]
+        self.assertIn(inbox.FALLBACK_NOTE.format("trainworld"), content_w)
 
 
 if __name__ == "__main__":

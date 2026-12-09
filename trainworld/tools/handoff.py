@@ -506,7 +506,7 @@ def main():
     if a.wake:
         out.insert(1, changes_line(prev, snap))
         if unsent_inbox:
-            out.append("unsent queue messages:")
+            out.append("unsent messages:")
             out += [f"  {ln}" for ln in unsent_inbox]
         section_actions(live_root, out)
         out.append(board_line(board))
@@ -520,7 +520,7 @@ def main():
         return
     out.append(changes_line(prev, snap))
     if unsent_inbox:
-        out.append("unsent queue messages:")
+        out.append("unsent messages:")
         out += [f"  {ln}" for ln in unsent_inbox]
     section_actions(live_root, out)
     out.append("trees (.tw-trees):")

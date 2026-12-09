@@ -18,9 +18,10 @@ sys.path.insert(0, str(HERE))
 import shared_lock  # noqa: E402
 import twpaths  # noqa: E402
 
-MSG_PREFIX = "[rebuildq, automatic]"
+BACKLOG_HEAD = "[inbox, automatic] unsent messages:"
 ROLES_ORDER = ("world", "main")
-FALLBACK_NOTE = "the world-data orchestrator's inbox did not answer; pass it on if it isn't yours"
+NAMES = {"world": "world-data", "main": "trainworld"}
+FALLBACK_NOTE = "the {} orchestrator's inbox did not answer; pass it on if it isn't yours"
 INBOX_DIR_NAME = ".trainworld-inbox"
 PIPE_PREFIX = "\\\\.\\pipe\\"
 
@@ -79,13 +80,13 @@ def _next_orch():
     return next_orchestrator
 
 
-def send(text, tw=None):
-    """Send `text` to the world-data inbox, else the trainworld inbox (skipping stale sids that no longer match the
-    handoff file), else append to inbox-unsent.jsonl. Never raises: on total failure, prints to stderr."""
+def send(text, tw=None, roles=ROLES_ORDER):
+    """Send `text` to the first live inbox in `roles` (skipping stale sids that no longer match the handoff file),
+    else append to inbox-unsent.jsonl. Never raises: on total failure, prints to stderr."""
     try:
         tw = Path(tw) if tw is not None else twpaths.main()
         no = _next_orch()
-        for role in ROLES_ORDER:
+        for role in roles:
             try:
                 active = no.orchestrator_session(role, tw)
                 if not active:
@@ -96,7 +97,7 @@ def send(text, tw=None):
                 pipe, token = rec["pipe"], rec["token"]
                 if not pipe or not token:
                     continue
-                msg = text if role == "world" else f"{text} | {FALLBACK_NOTE}"
+                msg = text if role == roles[0] else f"{text} | {FALLBACK_NOTE.format(NAMES.get(roles[0], roles[0]))}"
                 _post(pipe, token, msg)
                 return role
             except (OSError, ValueError, KeyError, TypeError):
@@ -165,7 +166,7 @@ def record(tw=None):
             sending.unlink(missing_ok=True)
             return []
         try:
-            _post(pipe, token, f"{MSG_PREFIX} unsent queue messages:\n" + "\n".join(lines))
+            _post(pipe, token, f"{BACKLOG_HEAD}\n" + "\n".join(lines))
         except OSError:
             return lines
         # Truncate before unlink so even if unlink fails on Windows, the backlog cannot be sent twice.
