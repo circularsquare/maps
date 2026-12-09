@@ -38,11 +38,14 @@ GROUP_GAP_KM = 50.0
 # joint_gravity's cut for pairs across packs: a neighbouring country's pack this near takes part in a
 # country's solve, held at its factors (T-786)
 CUT_KM = 150.0
-SOLVE_STEPS = 100  # joint solve step cap (T-5817)
-SETTLED = 0.005  # a joint solve's max column error above this is reported as not settled (T-5817)
+# a joint solve stops once its max column error is under SETTLED (about her 12-08 "half a percent", T-5817); one
+# still over it at SOLVE_STEPS writes nothing that merges (T-5913: Russia's 174 packs needed 141 steps)
+SOLVE_STEPS = 300
+SETTLED = 0.005
+UNSETTLED = "joint solve not settled"
 # solve regions balanced with no fixed neighbours (T-998): Xinjiang's columns never settle while any of
-# the huge packs around it (Golmud, Lhasa, Shigatse, Zhangye, Alxa) is held at its own factors; its few commutes with them
-# come from their regions' solves
+# the huge packs around it (Golmud, Lhasa, Shigatse, Zhangye, Alxa) is held at its own factors (4e-2 after 150
+# steps), so held it would only stop at the cap; its few commutes with them come from their regions' solves
 SOLVE_ALONE = {"CN-xinjiang"}
 # a time guard on one solve (a country's packs since T-786): about 6x Japan's 68k zones (notes/archive/t0500-0999/T-539.md)
 MAX_GROUP_ZONES = 400_000
@@ -105,23 +108,61 @@ def solve_group(ids, name, root=ROOT, work=None, dry=False, fixed=(), new=(), ho
         extra += ["--fixed", ",".join(fixed)]
         if hold_report:
             extra += ["--hold-report", str(hold_report)] + (["--new", ",".join(new)] if new else [])
-    # the best step is kept; tol 1e-8 is never met, and Japan's between-pack total at 100 steps is within
-    # 0.005% of 300 (T-5817, notes/T-5817.md), so the cap is SOLVE_STEPS and a solve still off by more than
-    # SETTLED (a column error, about her 12-08 "half a percent") says so
+    # joint_gravity's --tol is the max column error it reports (the best step is kept); only a settled solve's
+    # report, packs and commutes stay (T-5913), and a dry one's report is its own
     report = work / f"{name}.joint_report.json"
-    simbin.run(ROOT, "joint_gravity", ["--root", str(root), "--threads", os.environ.get("OMP_NUM_THREADS", "3"), "--max-iters", str(SOLVE_STEPS),
-               "--packs", ",".join(ids), "--out", str(out), "--report", str(report), *extra])
-    r = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-    err = r.get("max_error")
-    if err is not None:
-        print(f"  {name}: {r.get('iterations')} steps, max error {err:.1e}" +
-              (f"; WARN not settled (over {SETTLED:.1%}): solve again with more steps before trusting pair figures" if err > SETTLED else ""), flush=True)
+    trial = report.with_suffix(".dry.json" if dry else ".unsettled.json")
+    trial.unlink(missing_ok=True)
+    held = hold([] if dry else [root / f"data/packs/{i}{e}" for i in ids for e in (".json", ".bin")] + [out])
+    try:
+        simbin.run(ROOT, "joint_gravity", ["--root", str(root), "--threads", os.environ.get("OMP_NUM_THREADS", "3"), "--max-iters", str(SOLVE_STEPS),
+                   "--tol", str(SETTLED), "--packs", ",".join(ids), "--out", str(out), "--report", str(trial), *extra])
+        r = json.loads(trial.read_text(encoding="utf-8")) if trial.exists() else {}
+        err = r.get("max_error")
+        if err is None:
+            sys.exit(f"{name}: joint_gravity wrote no max_error to {trial}")
+        print(f"  {name}: {r.get('iterations')} steps, max error {err:.1e}", flush=True)
+        if err >= SETTLED:
+            msg = (f"{UNSETTLED}: {name} is off by {err:.1e} after {r.get('iterations')} steps, over {SETTLED:.1%} "
+                   f"(intercity.SETTLED); more steps (intercity.SOLVE_STEPS) or a looser SETTLED on Anita's word")
+            if not dry:
+                sys.exit(msg + f"; nothing written but {trial.name}")
+            print("  WARN " + msg, flush=True)
+    except BaseException:
+        put_back(held)
+        raise
+    for _, h in held:
+        if h:
+            h.unlink()
     if not dry:
+        os.replace(trial, report)
         files = joint_files(work)
         for p, f in files.items():
             if any(q != p and g["t"] > f["t"] and covers(g, f) for q, g in files.items()):
                 print(f"removed {p.name}: a newer solve covers every pair of packs it covered")
                 p.unlink()
+
+
+def hold(paths):
+    """A hard link beside each existing file: joint_gravity writes a .part and renames it over the file, so the
+    link keeps the old bytes for put_back without a copy. [(path, link or None)]."""
+    out = []
+    for p in paths:
+        h = p.with_name(p.name + ".held")
+        h.unlink(missing_ok=True)
+        if p.exists():
+            os.link(p, h)
+        out.append((p, h if p.exists() else None))
+    return out
+
+
+def put_back(held):
+    """Each held file as it was before the solve; one that did not exist goes."""
+    for p, h in held:
+        if h is None:
+            p.unlink(missing_ok=True)
+        elif h.exists():
+            os.replace(h, p)
 
 
 def joint_files(work):

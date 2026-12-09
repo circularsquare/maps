@@ -2008,46 +2008,45 @@ class Run(Rebuild):
                  ("intercity", ["--solve", ",".join(g), "--name", name] + (["--fixed", ",".join(fixed)] if fixed else [])),
                  ("merge_cells", g)]
         fail, bad = None, {}
-        for mod, args in steps:
-            # nothing else runs during the join: each step takes every core, and a big unit's solve the long limit
-            solo = mod == "intercity"
-            ok, _, tail = self.step(mod, args, f"{tag}.log", big=solo and len(g) > 100)
-            if not ok:
-                try:
+        import intercity
+        try:  # a fault restores the unit and parks nothing
+            for mod, args in steps:
+                # nothing else runs during the join: each step takes every core, and a big unit's solve the long limit
+                solo = mod == "intercity"
+                ok, _, tail = self.step(mod, args, f"{tag}.log", big=solo and len(g) > 100)
+                if not ok:
                     self.check_sim()  # intercity builds from the sim copy
-                except RunFault:
-                    unit_record.restore(self.root, g, bak)
-                    raise
-                err = step_compile_error(f"{tag}.log", tail)
-                if err:
-                    unit_record.restore(self.root, g, bak)
-                    raise RunFault(f"joint group {name}: {mod} failed because sim/ did not compile ({err}); "
-                                   f"the group is restored and its new packs ({' '.join(new)}) stay registered for the next run (see {tag}.log)")
-                fail = f"{mod} failed: {str(tail)[-300:]}"
-                break
-        if fail is None:
-            gd = Path(f"{tag}-gate")
-            # T-930: only what the solve writes; the rest was gated with each member's own build
-            # the rates read the everyday_kept_* arrays the solve just wrote (T-3682); with no built test they SKIP
-            ok, _, tail = self.step("pack_gate", g + ["--joint", "--since", str(snap), "--out", str(gd), "--rates-before", str(before)],
-                                    f"{tag}.gate.log", env=env)
-            try:
+                    err = step_compile_error(f"{tag}.log", tail)
+                    # a solve that did not settle, or ran out of time settling, is no pack's fault either (T-5913)
+                    why = (f"{mod} failed because sim/ did not compile ({err})" if err else
+                           f"{mod} {tail}" if solo and str(tail).startswith("stopped after") else
+                           next((ln for ln in str(tail).splitlines() if intercity.UNSETTLED in ln), None))
+                    if why:
+                        raise RunFault(f"joint group {name}: {why}; the group is restored and its new packs ({' '.join(new)}) "
+                                       f"stay registered for the next run (see {tag}.log)")
+                    fail = f"{mod} failed: {str(tail)[-300:]}"
+                    break
+            if fail is None:
+                gd = Path(f"{tag}-gate")
+                # T-930: only what the solve writes; the rest was gated with each member's own build
+                # the rates read the everyday_kept_* arrays the solve just wrote (T-3682); with no built test they SKIP
+                ok, _, tail = self.step("pack_gate", g + ["--joint", "--since", str(snap), "--out", str(gd), "--rates-before", str(before)],
+                                        f"{tag}.gate.log", env=env)
                 self.check_sim()  # the junctions going during the re-gate leave its rates test reading nothing (T-613)
-            except RunFault:
-                unit_record.restore(self.root, g, bak)
-                raise
-            none = [i for i in g if not (gd / f"{i}.json").exists()]
-            if none:
-                unit_record.restore(self.root, g, bak)
-                raise RunFault(f"joint group {g[0]}: the re-gate {'crashed' if not ok else 'ended'} with no result for "
-                               f"{' '.join(none)} ({str(tail)[-300:]}); the group is restored and its new packs "
-                               f"({' '.join(new)}) stay built and registered for the next run (see {tag}.gate.log)")
-            for i in g:
-                res = json.loads((gd / f"{i}.json").read_text(encoding="utf-8"))
-                if res["verdict"] != "ship":
-                    bad[i] = ", ".join(f"{c['name']} {c.get('value')}" for c in res["checks"] if c["status"] == "FAIL")
-            if bad:
-                fail = "after the joint solve " + "; ".join(f"{i}: {v}" for i, v in bad.items())
+                none = [i for i in g if not (gd / f"{i}.json").exists()]
+                if none:
+                    raise RunFault(f"joint group {g[0]}: the re-gate {'crashed' if not ok else 'ended'} with no result for "
+                                   f"{' '.join(none)} ({str(tail)[-300:]}); the group is restored and its new packs "
+                                   f"({' '.join(new)}) stay built and registered for the next run (see {tag}.gate.log)")
+                for i in g:
+                    res = json.loads((gd / f"{i}.json").read_text(encoding="utf-8"))
+                    if res["verdict"] != "ship":
+                        bad[i] = ", ".join(f"{c['name']} {c.get('value')}" for c in res["checks"] if c["status"] == "FAIL")
+                if bad:
+                    fail = "after the joint solve " + "; ".join(f"{i}: {v}" for i, v in bad.items())
+        except RunFault:
+            unit_record.restore(self.root, g, bak)
+            raise
         if fail is None:
             gated = {r["id"] for r in self.rows() if r["status"] == "gated"}
             for i in set(g) & gated:  # the re-gate is their verdict now: a fault later leaves them gated as solved

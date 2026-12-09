@@ -249,12 +249,15 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   whose `--rows` or `--countries` take them, joins them with no gate. A gated row whose `.json` or `.bin` no longer
   has its `gate_sha` (or that has none) goes out of the registry and back to `built` first, and is gated again; one the
   registry lost since is registered again with its market pack, as its gate did (a sim/ that does not compile there is
-  a run fault, the rows staying gated). A unit's successful solve and re-gate stamps `gate_sha` again on every gated
+  a run fault, the rows staying gated; so is a solve whose max column error is still over `intercity.SETTLED` at its
+  step cap or out of time, the unit restored before anything merges, T-5913; intercity itself writes no pack,
+  commutes or report from an unsettled solve). A unit's successful solve and re-gate stamps `gate_sha` again on every gated
   member): a pack with no country in its header (tor, lon, par, sao) takes the registry's
   `country`. Each solve unit a gated pack joined (a group, or one country's part of a group
   spanning countries with its neighbours held fixed, docs/zones.md 4) is solved once (members back
   to res-9, `intercity.py --solve <members> --fixed <neighbours> --name <unit>` on every core of
-  `--jobs`, with four times the step limit for a unit of over 100 packs, merged again) and gated
+  `--jobs`, with four times the step's time limit for a unit of over 100 packs, until its max column error is
+  under `SETTLED`, merged again) and gated
   again on what the solve writes only (`pack_gate.py --joint`, T-930): `read_pack` (its gravity check
   included), `joint_borders`, `mean_commute_km`, the rates (`school_rate`, `university_rate`, `everyday_purposes`, `every_purpose_trips`: a solve rewrites
   the `everyday_kept_*` arrays they read), every other pack against the snapshot taken before the
