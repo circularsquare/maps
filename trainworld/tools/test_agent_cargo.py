@@ -591,6 +591,21 @@ class LldLinkTests(unittest.TestCase):
         self.assertNotIn(LINKER_VAR, self._env({"TW_NO_LLD": "1"}))
         self.assertEqual(self._env({LINKER_VAR: "link.exe"})[LINKER_VAR], "link.exe")
 
+    def test_cargo_env_deduplicates_path(self):
+        sep = os.pathsep
+        cargo_bin = os.path.join("C:\\Users\\test", ".cargo", "bin")
+        raw = sep.join([
+            "C:\\Tools\\Bin",
+            cargo_bin.upper() + "\\",
+            "",
+            "c:\\tools\\bin\\",
+            "C:/Tools/Bin/",
+            "C:\\Windows\\System32",
+            "c:\\windows\\system32",
+        ])
+        env = self._env({"USERPROFILE": "C:\\Users\\test", "PATH": raw})
+        self.assertEqual(env["PATH"].split(sep), [cargo_bin, "C:\\Tools\\Bin", "C:\\Windows\\System32"])
+
 
 class SeedCopyTests(unittest.TestCase):
     def test_parts_never_include_debug(self):

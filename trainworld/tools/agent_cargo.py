@@ -659,7 +659,16 @@ def _cargo_env(jobs, target_dir=None):
     s = str(jobs)
     env = dict(os.environ, CARGO_BUILD_JOBS=s, BINARYEN_CORES=s, RAYON_NUM_THREADS=s, RUST_TEST_THREADS=s)
     cargo_bin = os.path.join(os.environ.get("USERPROFILE", ""), ".cargo", "bin")
-    env["PATH"] = cargo_bin + os.pathsep + env.get("PATH", "")
+    # Deduplicate PATH so nested worker shells don't push it past cmd.exe's limit and hide wasm-pack.
+    seen, path_parts = set(), []
+    for entry in (cargo_bin + os.pathsep + env.get("PATH", "")).split(os.pathsep):
+        if not entry:
+            continue
+        key = entry.replace("\\", "/").rstrip("/").lower()
+        if key not in seen:
+            seen.add(key)
+            path_parts.append(entry)
+    env["PATH"] = os.pathsep.join(path_parts)
     if target_dir:
         env["CARGO_TARGET_DIR"] = target_dir
     # Host target only, so wasm builds and RUSTFLAGS (the seed's fingerprints) are untouched. TW_NO_LLD=1 opts out.
