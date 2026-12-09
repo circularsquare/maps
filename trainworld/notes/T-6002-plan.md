@@ -1,110 +1,102 @@
-# T-6002 plan: every queue end wakes the session responsible for it
+# T-6002 plan: every queue end is a message to the active orchestrator
 
-Revision 4, after the Opus review FAIL (artifacts/trainworld/t6002/opus-review.md, 12 findings) and the Neon check of revision 3 (notes/T-6002-check.md). The builder resumes tree t6002.
-- Revision 2 matched ends against a `--since` time stamp and counted a session as live when it was on an Orchestrator line.
-- Revision 3 put a told mark on each end and worked out "settled" from a registry of armed watches. That flipped settled ends back whenever a watch exited or a session handed over, which re-fired old ends.
-- Revision 4 stores `settled` on the end itself, at the re-arm, and deletes the watch registry.
+Revision 5. This is Anita's call (12-09): a direct message, sent at once, to whoever the handoff files record as the active orchestrator. There is no aliveness check, no grace period and no watch.
+- Revisions 2 to 4 (a background watch, told and settled marks, the watchdog change) are dropped.
+- The builder resumes tree t6002. What its diff loses is listed below.
 
 ## What the player will see
 
 Nothing. This changes the rebuild queue's tooling and the orchestrators' rules only.
 
-## Simplest model: each end is one record, told once and settled when its session re-arms
+## Simplest model: the process that sees an end sends one message
 
-- **The invariant.** Every end inside the queue is one record in `data/work/rebuildq/state.json`. A record carries `ended`, `by` (the runner's starter) and, once a watch prints it, `told: {sid, at}`.
-  - The ends covered: a job's end of any kind, a job or runner process gone, the runner's own end (nothing left, STOP, raised), and a spawn fault.
-  - An end is **settled** when the session it was told to arms a watch again. Re-arming is the proof that the session woke.
-  - That arm writes `settled: <stamp>` on every end with `told.sid == me` and no `settled`, under the lock. It is stored once and never cleared, so a watch exiting or a handover can't un-settle anything.
-  - Every end is printed by some watch until it is settled. There is no `state["watches"]` at all.
-- **Kept from revision 2 as built:**
-  - `run --by` with `state["runner"]`, and `start` running on as the watch.
-  - UUID-only ids, refused with a message naming the Orchestrator line.
-  - `mark_dead` covering jobs and the runner; `rec["why"]` kept for faulted, not frozen and dead ends.
-  - `status` showing the runner record.
-  - `tell_not_frozen` deleted; stalled.py's dead watch code, `STOP_H` and docstrings deleted.
-- **The watch.** `rebuildq.py watch --me <uuid>` polls every `TICK_S`. It never exits on an idle queue, and the re-arm is the same fixed command every time.
-  - At arm, under the lock, it settles this session's told ends (above). Then it polls.
-  - Each poll, under one lock:
-    1. `mark_dead`;
-    2. pick every end that is untold and `owner(by) == me`, plus, whatever its owner, every untold end whose `ended` is more than `GRACE_MIN` (10) ago and every told, unsettled end whose `told.at` is more than `GRACE_MIN` ago;
-       - Grace runs from `told.at` for a told end, so a re-told end isn't taken from the session it was just told to while that session re-arms.
-       - Stamps stay naive local time like every other queue stamp. A DST fall-back can delay a fallback by up to an hour once a year, which is accepted.
-    3. set `told = {me, now}` on each;
-    4. print one line each (`... | fallback: <sid8> did not pick it up in 10 min` when it is not this session's own), then the fixed re-arm line, and exit 0.
-  - Two watches can't print the same end, because the second sees it told under the lock.
-  - `--since` is gone, and with it the same-second and DST gaps (finding 7) and `start`'s since taken before launch.
-- **Owner.** `owner(by)` is `by` if `by` is on an Orchestrator line, else the world-data orchestrator, else the trainworld one.
-  - `orchestrator_session()` returns None unless the token matches `UUID_RE`, so a `local_...`, "(none)" or a typo on the world line falls back to the trainworld orchestrator (finding 3).
-  - Liveness no longer depends on the line: a dead owner's ends reach the other orchestrator's watch after 10 minutes, with no watchdog and no transcript reads.
-- **Every orchestrator keeps a watch armed at all times**, world and trainworld alike, so the fallback always has someone. It costs one state.json read a minute.
-- **All watches dead.** `stalled.py lines()` (run at each wakeup) adds `queue: <id> <status> <ended>: told to <sid8|nobody>, not picked up` for each end left unsettled past `GRACE_MIN`.
-  - `orch_watchdog.py`'s world check becomes `(agents or rebuildq.unsettled()) and quiet >= QUIET_MIN`. `unsettled()` applies `GRACE_MIN` itself, the same rule the watch uses: one function serves both.
-  - Finding 4 stays closed without a watch registry. A healthy orchestrator's ends are told within a minute by its own armed watch and settled when it re-arms, so `unsettled()` is empty for it except within the grace window, and the watchdog also needs 60 quiet minutes. A live queue alone never counts.
-  - The live-queue condition (`unwatched`) is **deleted**. A healthy orchestrator quietly waiting on a long job settles its ends by re-arming and never counts as busy, and a queue the trainworld orchestrator started doesn't count against the world one (findings 1 and 4).
-  - With both sessions dead, the first unsettled end makes the world orchestrator busy, and it gets a successor within about 1-2 hours. That successor's watch prints the end as owner, since the dead session is no longer on the line, or as fallback.
-  - The call is wrapped: an exception is stamped as `queue check failed: X` and counts as no unsettled ends, and the `agents` check still runs, so neither role's run aborts (finding 8).
-- **Ends from before this landing.** A record with no `by` key was written by old code and counts as told, so the first watch doesn't print the whole history.
-  - New exec code writes `by` even when it is None, so ends from a pre-landing runner's later spawns go to the world-data orchestrator.
-  - Only jobs whose exec process started before the landing are missed. The landing orchestrator keeps its hand-written watch until those end.
+- **The invariant.** Each queue process sends exactly one message when its unit ends:
+  - `exec_job`, when its job ends, whatever the status: done, failed, faulted or not frozen;
+  - `run()`, when it returns, for any reason: nothing left to start, stopped (STOP), raised (the exception), refused because a runner is already running, refused over STOP without a why;
+  - the runner's `tick`, for what it finds: a job process that died (`mark_dead`) and a spawn fault (an exec that crashed before `begin()`).
+  - Nothing else reports an end. A message is sent to whoever is the orchestrator now, so no starter or `by` is recorded.
+- **Where a message goes**: `inbox.send(text)` in a new `tools/inbox.py`, about 50 lines.
+  1. Try the world-data orchestrator's inbox, then the trainworld orchestrator's.
+  2. Each inbox is `data/work/inbox-<role>.json`, holding `{sid, pipe, token, at}`. It is untracked (`data/` is gitignored, checked with `git check-ignore`), and she OK'd keeping the token there.
+  3. A send opens the pipe `r+b` and writes, in one write, `{"type":"auth","token":T}\n{"type":"user","message":{"role":"user","content":TEXT}}\n` (the tested probe's format).
+  4. A missing file, or an OSError on opening or writing, moves on to the next inbox.
+  5. When both fail, the message is appended to `data/work/inbox-unsent.jsonl`.
+  - The text is one line: `rebuildq: <id> (<task>) <status>: <why> | log <path>`.
+    - `why` is `rec["why"]` for faulted, not frozen and dead ends; `rebuildq.log_reason(log)` for failed; and the runner's reason for the runner.
+    - Sent to the trainworld inbox, it adds "the world-data orchestrator's inbox did not answer; pass it on if it isn't yours".
+    - When an exec ends and the runner lock is no longer held, its message adds "no runner is running; N jobs ready". That covers a runner killed while a job ran.
+- **Recording the inbox.** `inbox.record()` runs inside `handoff.py status`, both modes, at the top.
+  - Both orchestrators already run that at takeover and at every wakeup, from their own shell. Its environment has `CLAUDE_CODE_SESSION_ID`, `CLAUDE_CODE_MESSAGING_SOCKET` and `CLAUDE_CODE_MESSAGING_TOKEN`; a subagent's shell carries its parent's, checked in a helper.
+  - For each role in `next_orchestrator.ROLES` whose Orchestrator line names this session id (`orchestrator_session`, UUID only, already in the tree), it writes that role's inbox file atomically.
+  - A session on no line records nothing. A Gemini worker has no such variables, so it records nothing either.
+  - Rewriting the file at each wakeup keeps it current if the app restarts with a new pipe.
+  - `record()` then flushes `inbox-unsent.jsonl` to the inbox it just recorded, as one message, and deletes the file. If that send fails, status prints the backlog lines. So stalled.py needs nothing new, and the backlog is seen at the next wakeup of either orchestrator.
+  - The one-line rule: takeover step 2 runs `handoff.py status` before the claim, so orchestrator-world.md and orchestrator.md each get "run `handoff.py status` again right after claiming the file: it records your inbox". No skill edit.
+- **Kept fixes from revisions 2-4** (Opus review findings 2, 9 and 10, and 11):
+  - spawn token: `tick` passes `--spawn <uuid4 hex>` and `begin()` stores `spawn`. The reap faults only a handle that exited non-zero with no record carrying its token, never by pid, and then writes STOP. `--spawn` is optional, so a hand `exec <id>` still works.
+  - write-on-change: `change_state` writes only when `json.dumps(st)` differs before and after `fn`.
+  - the reap deletes `exec-<id>.err` once it has read it.
+  - module-level `mark_dead`, which returns the newly dead ids so `tick` sends once each.
+  - `log_reason` and `EXIT_RE` moved from stalled.py; `tell_not_frozen` deleted; stalled.py's dead `queue_lines`, `watch_lines`, `tell_new`, `end_reason`, `STOP_H` and old docstrings deleted.
+  - the standby-file removal in next_orchestrator.py and test_orch_watchdog.py `test_briefs_and_titles_by_role`. It finishes master's 0caef23cb and is named in the commit.
 
-**Findings 2-12, settled**, each with the test that fails while the bug is there:
+**Removed from tree t6002's diff** (as built in r-cf17a162; anything built since from revisions 3 and 4 goes too):
+- **rebuildq.py:**
+  - `start`, run.cmd writing and the lock wait;
+  - `watch` and `--since`; `state["watches"]`; `unwatched()`;
+  - `owner()` and `check_session` (`--by`/`--me` UUID checks);
+  - `run --by`, `by` on job records, and `tick(by)` / `exec --by`;
+  - `state["runner"]`, the runner's part of `mark_dead`, and the runner record in `status` / `status --json` (`runner_record`);
+  - any told or settled code.
+- **orch_watchdog.py:** the `unwatched` hunk and its test in test_orch_watchdog.py. orch_watchdog.py then has no T-6002 change.
+- **test_rebuildq.py:** the `Watch` class (10 tests). `run(by=...)` at line 154 goes back to `run()`.
+- **Docs:** the start/watch rule lines. orchestrator-world.md Runs lines 58-64 become two lines: "Every end inside the queue reaches the world-data orchestrator (else the trainworld one) as a message from rebuildq at once (her 12-09 words kept). `handoff.py status` records your inbox: run it right after claiming." Lines 72-73 keep the .cmd and start_hidden runner start, unchanged. orchestrator.md:158 gets the record line only.
 
-| # | Fix | Test (fails with the bug) |
-|---|---|---|
-| 1 | told and settled marks; `unsettled()` in the watchdog; fallback after `GRACE_MIN` | `test_dead_owner_end_reaches_other_watch_after_grace`: an end owned by W, no watch of W, queue idle. T's watch prints nothing at 9 min and prints it as fallback at 11 min. `test_told_not_rearmed_is_retold`: told to W, W never re-arms, so T prints it after grace; W re-arms, so it is settled and nothing prints. `test_retold_end_waits_grace_from_told`: an end that ended 30 min ago and was told to T 2 min ago is not printed by W |
-| 2 | `tick` passes `--spawn <token>` (uuid4 hex), and `begin()` stores `spawn`. `--by` and `--spawn` are optional, so a hand `exec <id>` with 2 arguments still works (`test_exec_two_args_still_runs`). Reap writes a fault only for a handle with a non-zero exit **and no record carrying its token**, never comparing pids (the venv launcher pid is not the child's) | `test_begun_job_killed_is_not_a_spawn_fault`: a begun record with pid 222 and token t, a handle with pid 111, token t, `poll()` 1. The result is no faulted record and no STOP; `mark_dead` gives "its process died". `test_crash_before_begin_is_a_fault`: no record with the token, `poll()` 1, so it is faulted with the stderr line, and STOP is written |
-| 3 | `orchestrator_session` checks `UUID_RE` | `test_non_uuid_world_line_falls_back_to_trainworld`: the world line `session local_abc`, `by=X`, so T's watch prints it |
-| 4 | `unwatched` deleted; the watchdog counts unsettled ends only | `test_queue_started_by_T_does_not_make_W_busy`: a runner with `by=T` live and no ends, so `unsettled()` is empty; the watchdog test with that state says "ok" |
-| 5 | gone with the watch registry: `settled` is stored on the end at arm, and no pid of a watch is kept | `test_settled_stays_settled`: W told X, W re-arms (X settled), W's watch then exits on a new end Y, and W never re-arms again (a handover). T's watch after grace prints Y and never X |
-| 6 | `start` prints `start_hidden.ps1`'s `pid N rc R`. With `rc != 0` it fails at once; otherwise it waits up to 120 s through `runner_up()`, a helper patched in tests in place of counting `is_held` calls (finding 12). On "did not start" it still continues as the watch, so a late runner is watched | `test_start_wmi_refusal_shown`: stub output `pid 0 rc 9`, so it prints rc 9 and doesn't wait. `test_start_late_runner_still_watched`: `runner_up` False, so the watch is still registered |
-| 7 | `--since` deleted | `test_same_second_ends_both_printed`: two ends with the same `ended`, the second written after the first watch exits; the re-armed watch prints it |
-| 8 | the watch catches, prints `watch raised X; re-arm: <cmd>` and re-raises; the watchdog wraps `unsettled()` | `test_watch_raise_prints_rearm` (patched `change_state` raises); `test_watchdog_survives_unsettled_raising` in test_orch_watchdog.py: both roles stamped |
-| 9 | `change_state` writes only when `json.dumps(st)` after `fn(st)` differs from `json.dumps` of what it loaded. It compares the serialised state, not the file's text, so a fixture with other indentation doesn't force a write. Every writer gains | `test_quiet_poll_does_not_write`: state.json's mtime and bytes are unchanged after a poll with nothing to do |
-| 10 | reap deletes `exec-<id>.err` after reading it, whether the exit was 0 or a fault | in `test_crash_before_begin_is_a_fault` and an exit-0 case: the .err is gone |
-| 11 | keep the standby-file code removal in next_orchestrator.py: it finishes master's 0caef23cb, which removed the files and doc lines. The landing report and commit name it | none needed |
-| 12 | the tests above replace `test_unwatched...` and the `is_held`-counting start test; the settling at arm is exercised through `watch()`, not by writing `settled` by hand | (this row) |
+**Readers:**
+- **Unaffected:** `osm_sweep.py:118` reads only `jobs`. `board/build.py:216` reads `status --json` (back to its old shape). `stalled.py` uses `log_reason`.
+- `handoff.py` gains the `inbox.record()` call; `next_orchestrator.orchestrator_session` is used by it.
+- Inbox files are read only by `inbox.py`.
+- docs/world-run.md:377: the tell.py clause stays cut.
 
-**Readers** (grep: rebuildq, state.json, watches, unwatched, told, Orchestrator:):
-- **Unaffected:** `osm_sweep.py:118` reads only `jobs`. `board/build.py:216` reads `status --json`. `stalled.py` reads through `snapshot()`, and gains its unsettled line.
-- **`orch_watchdog.py:506`:** `unwatched` becomes `unsettled`.
-- **Deleted from the tree's revision 2 code:** `state["watches"]`, its `finally` pop, `unwatched()` and the `--since` handling. A state.json that already has a `watches` key from tree testing is ignored, and the builder drops it at its next write.
-- **Docs:**
-  - docs/orchestrator-world.md Runs: the hand-written watch rule (lines 58-64) and the .cmd line (72-73) become 3 lines: `start --by`; a watch always armed, re-armed after each wake; whose an end is.
-  - docs/orchestrator.md:158: the trainworld orchestrator also keeps `watch --me <its uuid>` armed, as the fallback.
-  - docs/world-run.md:377: the tell.py clause is cut.
+## Same tree, one landing, about 40-55 min
 
-## Same tree, one landing, about 45-60 min more
-
-- Less code than revision 2: `--since`, `unwatched`, its live-queue logic and the watch registry go.
-- Added: the told and settled marks, `--spawn`, the grace fallback, the write-on-change in `change_state`, `runner_up` and about 13 tests.
-- Revision 2 took about 85 min; this one is under 150 in total, so it stays one landing.
+Mostly deletions in the tree. Added:
+- inbox.py, about 50 lines, with `test_inbox.py`;
+- the `send` calls at three ends (exec end, run's `finally` and refusals, tick's reap and `mark_dead`);
+- the `record()` call in handoff.py.
 
 ## Files, tests, done
 
-- `--files` as before: trainworld/tools/rebuildq.py, trainworld/tools/stalled.py, trainworld/tools/test_rebuildq.py, trainworld/tools/test_stalled.py, trainworld/tools/ops/next_orchestrator.py, trainworld/tools/ops/orch_watchdog.py, trainworld/tools/ops/test_orch_watchdog.py, trainworld/docs/orchestrator-world.md, trainworld/docs/orchestrator.md, trainworld/docs/world-run.md.
-- **Tests:** the table above, plus the revision 2 tests the review passed: owner order, `mark_dead` marking once, the runner dying, `run` recording stopped and raised, `local_` refused, `status`. Also `test_legacy_record_without_by_is_told` and a stalled.py `unsettled line` test.
-- **Done command** (a worker may run it): `venv\Scripts\python.exe -m unittest trainworld/tools/test_rebuildq.py trainworld/tools/test_stalled.py`, then `node trainworld/checks/gates.mjs --change tooling`.
+- `--files`: trainworld/tools/inbox.py, trainworld/tools/test_inbox.py, trainworld/tools/rebuildq.py, trainworld/tools/test_rebuildq.py, trainworld/tools/stalled.py, trainworld/tools/test_stalled.py, trainworld/tools/handoff.py, trainworld/tools/ops/next_orchestrator.py, trainworld/tools/ops/orch_watchdog.py (reverted to master), trainworld/tools/ops/test_orch_watchdog.py, trainworld/docs/orchestrator-world.md, trainworld/docs/orchestrator.md, trainworld/docs/world-run.md.
+- **Tests** (each fails with its bug present):
+  - `test_inbox.py`:
+    - `test_record_only_for_the_line_session`: env sid on the world line writes inbox-world.json; a sid on no line writes nothing;
+    - `test_send_payload_one_write`: the "pipe" is a temp file, and its bytes are exactly the auth line plus the user line;
+    - `test_send_falls_back_then_unsent`: a world pipe that is missing goes to main; both missing appends to inbox-unsent.jsonl;
+    - `test_record_flushes_unsent`: the backlog is sent and the file deleted.
+  - `test_rebuildq.py` (inbox.send patched to a list):
+    - `test_exec_end_sends_once` for failed, faulted and done; `test_exec_end_notes_runner_gone` when the lock isn't held;
+    - `test_run_sends_on_every_return`: nothing left, STOP, raised, already running, STOP refused;
+    - `test_dead_job_sent_once`: two ticks give one message;
+    - spawn: `test_begun_job_killed_is_not_a_spawn_fault`, `test_crash_before_begin_is_a_fault` (faulted, STOP, one message, .err gone), `test_exec_two_args_still_runs`;
+    - `test_quiet_poll_does_not_write`.
+  - `test_stalled.py` as revision 2 left it.
+- **Done command** (a worker may run it; `worker_allowlist.py` allows it for both runners): `venv\Scripts\python.exe -m unittest trainworld/tools/test_rebuildq.py trainworld/tools/test_stalled.py trainworld/tools/test_inbox.py`, then `node trainworld/checks/gates.mjs --change tooling`.
 - **At landing, the orchestrator:**
-  1. runs `venv\Scripts\python.exe -m unittest trainworld/tools/ops/test_orch_watchdog.py`, which workers may not run;
-  2. arms `watch --me <uuid>` and keeps its hand-written watch until the jobs already in flight end;
-  3. tells the trainworld orchestrator to arm its own watch;
-  4. once the runner has ended, starts it again only with `start --by`;
-  5. deletes the two hand-written .cmd files (artifacts/trainworld/rebuildq/runner.cmd, artifacts/trainworld/scratch/orchestrator/rebuildq-run.cmd).
+  1. runs `venv\Scripts\python.exe -m unittest trainworld/tools/ops/test_orch_watchdog.py` (the standby test only);
+  2. runs `handoff.py status`, and checks that inbox-world.json names it and that one test send arrives;
+  3. tells the trainworld orchestrator to run `handoff.py status` once;
+  4. keeps its hand-written watch until the exec processes started before the landing have ended. Their ends use the old code and send nothing; later ends do, even from the old runner, because exec loads the new file;
+  5. deletes artifacts/trainworld/rebuildq/runner.cmd, the stale one that logs to runner.log.
 
 ## Plan check answers
 
-- VERDICT: simplest. One record per end, with `told` and `settled` stored on it, and a re-arm settles. No time-stamp matching, no watch registry, no live-queue rule and no transcript reads.
+- VERDICT: simplest. The process that sees an end sends one message to the orchestrator on record. There is no watch, no marks, no starter field and no watchdog change; the only state added is two inbox files.
 - Edit time ok: tooling only.
-- Derived state: none. `told` and `settled` are stored once under the lock, and neither is ever cleared.
+- Derived state: the inbox files copy a session's pipe and token. They are rewritten at every `handoff.py status`, and a stale one fails to open and falls through to the next inbox. That is cheaper than any liveness rule.
 - Visible: as asked (nothing).
 - Gaps:
-  - Ends of exec processes started before the landing (no `by` key) are left to the hand-written watch.
-  - A session busy in one foreground step for more than 10 minutes may be told twice: the fallback watch fires too. That is harmless, and the line says why.
+  - Between a new orchestrator's claim and its first `handoff.py status`, messages go to the old session, which passes them on (the existing rule).
+  - Whether an idle, unloaded app session's pipe still accepts a message is untested. The landing's test send is on a live session only. If it fails, the trainworld inbox and the unsent backlog catch it.
+  - A reboot that kills the runner, the exec and the sessions sends nothing. `rebuildq.py status` at the next wakeup shows "its process died".
   - A world run started outside the queue is not covered.
-
-Neon check of revision 3 (notes/T-6002-check.md, FAIL "simpler exists"): adopted. `settled` is stored at the re-arm and `watches` is deleted. Its three small points are settled above:
-- grace runs from `told.at` for a told end and from `ended` for an untold one;
-- `unsettled()` applies the grace itself, and the watchdog keeps its `agents` check when that call raises;
-- write-on-change compares the serialised state.
-
-Its two test asks are in: `test_settled_stays_settled` and `test_exec_two_args_still_runs`.
