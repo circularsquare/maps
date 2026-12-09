@@ -1554,14 +1554,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   stops or stand-ins, and on reload. A click asking a stop to serve both ways where nothing in its complex serves the
   other way is refused. A stand-in that becomes a stop of the line is dropped (two stations listed are two stops,
   T-3605), and one whose station goes or no longer serves that way is re-split in the same edit, the run passing where
-  none is left. The line still lists one stop; its return run goes round by the other station; ends and stops where
-  trains turn back keep their own. Run 0 takes another station only where its path passes it. A tap on another stop
+  none is left. The line still lists one stop; the run its station doesn't serve goes round by the other station; ends and stops where
+  trains turn back keep their own. A tap on another stop
   node of the stop's own station (T-4909, `Network::stand_in`; a station beside it is a stop of
-  its own) adds no stop: where
-  it serves the way run 0 goes, it takes the stop's place in the line's stops and run 0's path is routed through it (the
+  its own) adds no stop: a node a run stops at already takes the stop out, as a tap on the stop does; where it serves only run 1's way (unless the stop is a player-set one-way stop), it is that run's pick even when the stop's own node also serves that way (T-4938: a stored pick naming a sister node of the same station overrides the stop's own node in `way_stops`); where it serves the way run 0 goes, it takes the stop's place in the line's stops and run 0's path is routed through it (the
   stop's picks and boarding-only following, its platform pick and one-way setting going; the old node becomes run 1's pick where it
-  serves that way); where it serves only run 1's way (unless the stop is a player-set one-way stop), it is that run's pick even when the stop's own node also serves that way (T-4938: a stored pick naming a sister node of the same station overrides the stop's own node in `way_stops`); a node a
-  run stops at already (the stop's pick in use) takes the stop out, as a tap on the stop does. The markers' tiers read the same. A save from before stored picks gets its stand-ins from the load's settle (R44), so it runs as it did. Capacity, boarding, money and the stop ways read each run's own
+  serves that way). The markers' tiers read the same. A save from before stored picks gets its stand-ins from the load's settle (R44), including run 0's stand-ins at stations whose listed platform serves only the return direction. Capacity, boarding, money and the stop ways read each run's own
   stations; a stop served both ways this way has no half dot. A click adding a one-track station (`best_slot`) also
   tries the others of its complex that do, and keeps the one whose route costs least (the clicked one on a tie).
   Demand follows: the snapshot gives a line's run stations where they differ (`stops` from

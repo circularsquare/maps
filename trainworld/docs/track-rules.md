@@ -99,7 +99,10 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | R21 | The router takes the cheapest full cycle, counting running, dwell and turnaround time in seconds. | rule | `net/cycle.rs` `route_cycle`, `cycle_cost` | `net/cycle_tests.rs` |
 | R22 | A pinned stop keeps the station, track and side the player clicked and is never redirected (where two copies of one shared end hold conflicting pins, the arriving copy wins, R18). | rule | `runs.rs` `is_pinned`, `share_ends` | I2; `wasm/exact_tests.rs` |
 | R23 | An Auto stop may move to another platform of its station when the track there changes. | rule | `runs.rs` `RunStop`; `(target: T-5484)` | `wasm/stop_edit_tests.rs` |
-| R44 | Where an Auto stop's own station does not serve the way its run arrives, it stands at the station of its complex it stood at while that one still serves, else the nearest. | rule | `runs.rs` `autofill`, `perdir.rs` `serving_station` | `runs_tests.rs` |
+| R44 | Where an Auto stop's own station does not serve the way its run arrives, it stands at the station of its complex it stood at while that one still serves, else the nearest. | rule | `runs.rs` `autofill`, `perdir.rs` `serving_station` | `runs_tests.rs`, `wasm/stand_in_tests.rs` `t4909_*` |
+| R45 | A tap on another node of a stop's station puts that node in the stop's place. | rule | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |
+| E17 | A tap on a node a run of the line already stands at takes the stop out. | exception to R45 | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |
+| E18 | At a through stop, a tap on a node serving only the return run's way makes it that run's stand-in. | exception to R45 | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |
 | R24 | A train stops only at a platform serving the track and direction it arrives on. | rule | `runs.rs` `stand_at`, `net/paths.rs` `find_hop_strict` (until T-5685) | I2 |
 | R25 | A train passes each waypoint in order, on the waypoint's own track. | rule | `vias.rs` `vias_now` | `wasm/vias_tests.rs` |
 | R26 | A tram line runs only on tram track, and a train line never does. | rule | `world/reroute.rs` `check` | `wasm/tram_tests.rs` |
