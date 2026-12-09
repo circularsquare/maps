@@ -168,6 +168,9 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   (same for `edit_bench.mjs`).  No standing checks in your tree, except the save checks near a change to how saves are written or loaded. A standing check
   only for a bug that really happened and could quietly come back; first grep `checks/INDEX.md`. End your report with
   one line: benchmark runs and minutes of game checks used.
+- **Odd old numbers** (her 12-09, after T-5685's 45-minute reversal charge turned out to be an old ranking trick): if an
+  old number or penalty looks like it could be a mistake or has no basis in reality, mention it in your report so it can
+  be looked into; it may be one.
 - **Unit tests** (Node or cargo) only when they save more time than they cost (her 11-28): a rule likely to break again
   and slow to check any other way. Not for code unlikely to be broken. One-off check scripts go in your scratchpad, never
   checks/.
