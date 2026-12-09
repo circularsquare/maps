@@ -2,7 +2,7 @@
 //! turnaround to a turn point next to them: the Tallinn tram loop and Heathrow T4.
 
 use super::*;
-use super::stubturn_tests::{api, continuous, cycle, cycle_back};
+use super::stubturn_tests::{api, continuous, cycle, propose, propose_back};
 use crate::track::net::{Cycle, Network, PathEntry, RoutedBack, StopRules};
 use crate::track::tests::{edge, node, single, station as node_station, world};
 
@@ -87,11 +87,11 @@ fn t5426_tallinn_balloon_first_two_stops() {
     let (a, [p, pu, s, end]) = tallinn(false, Some(1500.0), 5000.0);
     let net = &a.w.net;
     assert!(net.turnless(p) && net.turnless(pu) && !net.turnless(s) && net.turn_end(end));
-    assert!(cycle(&a, &[p, pu], false).is_none(), "no crossover drawn: no way back");
-    let cy = cycle(&a, &[p, pu], true).expect("a candidate at Suur-Paala");
+    assert!(cycle(&a, &[p, pu]).is_none(), "no crossover drawn: no way back");
+    let cy = propose(&a, &[p, pu]).expect("a candidate at Suur-Paala");
     assert_eq!(cy.laid.len(), 1);
-    assert_eq!(cycle_turns(net, &cy), [s]);
-    assert!(continuous(net, &cy));
+    assert_eq!(cycle_turns(net, &cy.cycle), [s]);
+    assert!(continuous(net, &cy.cycle, &cy.laid));
 }
 
 /// Tallinn with a two-way trunk: Suur-Paala's own turnback serves the loop (`match_lent`'s case), nothing laid.
@@ -99,18 +99,17 @@ fn t5426_tallinn_balloon_first_two_stops() {
 fn t5426_tallinn_two_way_trunk_lent_turn() {
     let (a, [p, pu, s, _]) = tallinn(true, Some(1500.0), 5000.0);
     let net = &a.w.net;
-    let cy = cycle(&a, &[p, pu], false).expect("lent turn at Suur-Paala");
-    assert!(cy.laid.is_empty());
+    let cy = cycle(&a, &[p, pu]).expect("lent turn at Suur-Paala");
     assert_eq!(cycle_turns(net, &cy), [s]);
-    assert!(continuous(net, &cy));
+    assert!(continuous(net, &cy, &[]));
 }
 
 /// A one-way trunk with no station before its track end: the candidate is laid, the cycle turns at the end.
 #[test]
 fn t5426_tallinn_dead_end_trunk() {
     let (a, [p, pu, _, end]) = tallinn(false, None, 1000.0);
-    assert!(cycle(&a, &[p, pu], false).is_none());
-    let cy = cycle(&a, &[p, pu], true).expect("a candidate on the dead-end trunk");
+    assert!(cycle(&a, &[p, pu]).is_none());
+    let cy = propose(&a, &[p, pu]).expect("a candidate on the dead-end trunk");
     assert_eq!(cy.laid.len(), 1);
     assert!(a.w.net.turn_end(end));
 }
@@ -122,16 +121,16 @@ fn t5426_heathrow_t4() {
     let (a, [hc, t4, t23]) = heathrow();
     let net = &a.w.net;
     assert!(net.turnless(t4) && !net.turnless(hc) && !net.turnless(t23));
-    assert!(cycle(&a, &[t4, t23], false).is_none());
-    let cy = cycle(&a, &[t4, t23], true).expect("two laid crossovers");
+    assert!(cycle(&a, &[t4, t23]).is_none());
+    let cy = propose(&a, &[t4, t23]).expect("two laid crossovers");
     assert_eq!(cy.laid.len(), 2);
-    assert_eq!(cycle_turns(net, &cy), [t23, hc]);
-    assert!(continuous(net, &cy));
+    assert_eq!(cycle_turns(net, &cy.cycle), [t23, hc]);
+    assert!(continuous(net, &cy.cycle, &cy.laid));
     // (a line drops a one-way stop from the run that cannot serve it, `CycleInput::of`)
-    assert!(cycle(&a, &[hc, t4, t23], true).is_none(), "T4 is never served westbound");
-    let cy = cycle_back(&a, &[hc, t4, t23], &[t23, hc], true).expect("HC and T23 turn at their stops");
-    assert_eq!(cycle_turns(net, &cy), [t23, hc]);
-    assert!(continuous(net, &cy));
+    assert!(propose(&a, &[hc, t4, t23]).is_none(), "T4 is never served westbound");
+    let cy = propose_back(&a, &[hc, t4, t23], &[t23, hc]).expect("HC and T23 turn at their stops");
+    assert_eq!(cycle_turns(net, &cy.cycle), [t23, hc]);
+    assert!(continuous(net, &cy.cycle, &cy.laid));
 }
 
 /// Section 3.4 / 3.6: run 1 of `[T4, T23]` reverses at HC, no stop of it: matched only while T4 cannot turn a train and
@@ -139,8 +138,8 @@ fn t5426_heathrow_t4() {
 #[test]
 fn t5426_lent_reversal_only_from_turnless_end() {
     let (mut a, [hc, t4, t23]) = heathrow();
-    let cy = cycle(&a, &[t4, t23], true).expect("two laid crossovers");
-    let back = &cy.runs[1];
+    let cy = propose(&a, &[t4, t23]).expect("two laid crossovers");
+    let back = &cy.cycle.runs[1];
     let matched = |a: &TrackApi| {
         let net = &a.w.net;
         let sn = net.stop_nodes_for(back, &[t23, t4]);
@@ -165,14 +164,14 @@ fn t5426_heathrow_bare_west_end_lent_turn() {
     let (a, [hc, t4, t23]) = heathrow_with(false);
     let net = &a.w.net;
     assert!(net.turnless(t4) && !net.is_station(hc));
-    assert!(cycle(&a, &[t4, t23], false).is_none(), "one-way trunk: no way back without crossovers");
-    let cy = cycle(&a, &[t4, t23], true).expect("lent turn at the west end");
+    assert!(cycle(&a, &[t4, t23]).is_none(), "one-way trunk: no way back without crossovers");
+    let cy = propose(&a, &[t4, t23]).expect("lent turn at the west end");
     assert_eq!(cy.laid.len(), 2);
-    let turns = cycle_turns(net, &cy);
+    let turns = cycle_turns(net, &cy.cycle);
     assert_eq!(turns.len(), 2);
     assert_eq!(turns[0], t23);
     assert!(net.turn_end(turns[1]));
-    assert!(continuous(net, &cy));
+    assert!(continuous(net, &cy.cycle, &cy.laid));
 }
 
 /// Section 3.6 / 3.7: the line `[P, Pu]` on Tallinn with a two-way trunk is made whole, and kept on the cycle's return
@@ -183,7 +182,7 @@ fn t5426_tallinn_line_runs() {
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[p, pu], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(l) && a.w.net.check_line(l).is_ok(), "{:?}", a.w.net.check_line(l));
-    let cy = cycle(&a, &[p, pu], false).expect("lent turn at Suur-Paala");
+    let cy = cycle(&a, &[p, pu]).expect("lent turn at Suur-Paala");
     assert_eq!(a.w.net.line_path(l), &cy.runs[0][..], "run 0 round the loop");
     let back = RoutedBack { stops: vec![pu, p], path: cy.runs[1].clone() };
     let mut d = a.w.net.line_data(l).unwrap();
@@ -217,7 +216,7 @@ fn t5695_run_end_turnaround_counted_once() {
         fresh: &[],
         lap: LapRules { mode: LapMode::Balloon, no_partway: false },
     };
-    let cy = a.w.net.route_cycle(&cr, None).expect("tail-turning balloon lap");
+    let cy = a.w.net.route_cycle(&cr).expect("tail-turning balloon lap");
     let lap = cy.runs[0].clone();
     let runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &stops, true, Some(crate::track::runs::PathHint::Stops(&lap)));
     let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "B".into(), colour: 0, stops: stops.clone(), path: lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![], back: None };
@@ -247,7 +246,7 @@ fn t5695_run_end_turnaround_counted_once() {
     let (mut a, [p, pu, sp, _]) = tallinn(true, Some(1500.0), 5000.0);
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[p, pu], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-    let cy = cycle(&a, &[p, pu], false).expect("lent turn at Suur-Paala");
+    let cy = cycle(&a, &[p, pu]).expect("lent turn at Suur-Paala");
     let mut d = a.w.net.line_data(l).unwrap();
     d.back = Some(RoutedBack { stops: vec![pu, p], path: cy.runs[1].clone() });
     a.w.apply(Op::Line { id: l, data: Some(d.clone()) }).unwrap();
@@ -282,7 +281,7 @@ fn t5695_run_end_turnaround_counted_once() {
         fresh: &[],
         lap: LapRules::default(),
     };
-    let cy = a.w.net.route_cycle(&cr_open, None).expect("open cycle turning on tail behind First");
+    let cy = a.w.net.route_cycle(&cr_open).expect("open cycle turning on tail behind First");
     assert!((a.w.net.cycle_cost(&cr_open, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "tail-turn open cycle_cost matches router");
     let runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &[s.first, s.mid], false, Some(crate::track::runs::PathHint::Run0(&cy.runs[0])));
     let mut d = LineData {
@@ -329,7 +328,7 @@ fn t5695_run_end_turnaround_counted_once() {
         fresh: &[],
         lap: LapRules::default(),
     };
-    let cy = a.w.net.route_cycle(&cr_neg, None).expect("cycle reversing at tail_end after First");
+    let cy = a.w.net.route_cycle(&cr_neg).expect("cycle reversing at tail_end after First");
     assert!(cy.runs[0].iter().any(|&p| a.w.net.path_nodes(p).1 == s.tail_end), "run 0 reverses at tail_end after First");
     assert!(a.w.net.end_turns(&stops, &cy.runs[0], LoopKind::None, None).is_empty(), "passing First clears fresh: tail_end is partway");
     assert!((a.w.net.cycle_cost(&cr_neg, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "negative-case cycle_cost matches router");
@@ -358,7 +357,7 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
             fresh: &[],
             lap: LapRules { mode: LapMode::Balloon, no_partway: false },
         };
-        let cy = a.w.net.route_cycle(&cr, None).expect("balloon lap");
+        let cy = a.w.net.route_cycle(&cr).expect("balloon lap");
         let lap = cy.runs[0].clone();
         let mut runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], stops, true, Some(crate::track::runs::PathHint::Stops(&lap)));
         crate::track::runs::settle_auto(&a.w.net, &mut runs_data, &[lap.clone(), vec![]], true);

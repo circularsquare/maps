@@ -51,7 +51,7 @@ impl Frozen {
         }
         let cycle_s = (0..n as u32)
             .filter(|&l| manual_xo && live[l as usize] && !broken[l as usize] && net.line_back[l as usize].is_none() && net.line_path(l).iter().any(|&p| info.hosts.contains(&path_edge(p))))
-            .map(|l| (l, net.line_data(l).and_then(|d| CycleInput::filled(net, l, &d)).and_then(|oc| net.route_cycle(&oc.runs(), None)).map_or(f64::INFINITY, |cy| cy.cost_s)))
+            .map(|l| (l, net.line_data(l).and_then(|d| CycleInput::filled(net, l, &d)).and_then(|oc| net.route_cycle(&oc.runs())).map_or(f64::INFINITY, |cy| cy.cost_s)))
             .collect();
         Self { live, broken, stops, plats, picks, vias, backs, cycle_s }
     }
@@ -290,7 +290,7 @@ impl TrackWorld {
             let route_once = |ld: &LineData, lap1: bool| {
                 CycleInput::filled(net, l, ld).and_then(|oc| {
                     let cr = oc.runs();
-                    let cy = net.route_cycle(&cr, None)?;
+                    let cy = net.route_cycle(&cr)?;
                     let old_s = || was.cycle_s.iter().find(|x| x.0 == l).map(|x| x.1).or_else(|| net.cycle_cost(&cr, &[ld.path.clone(), old_back.clone()]));
                     if why == Why::Bridged && !old_s().is_some_and(|old_s| cy.cost_s + 1.0 <= old_s) { return None; }
                     if lap1 && cy.runs[1].is_empty() { return None; }

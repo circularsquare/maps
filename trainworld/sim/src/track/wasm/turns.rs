@@ -1,15 +1,16 @@
 //! T-5415b (notes/T-5415.md sections 1, 3 and 4.4): where a rail line's crossovers come from.
 //!
 //! **The rule.** A line runs its cheapest full cycle (`Network::route_cycle`), and the crossovers laid for it are
-//! exactly the candidates that cycle uses, each where the placer finds room nearest the spot the search priced; a
-//! candidate the placer refuses is disabled and the cycle searched again. No track's way changes: a train turns on
-//! one-way double track through a stub turn (`stubturn.rs`). The one obligation outside that ranking is Rule 1: at a
-//! Terminal terminus both legs of the arrival-side scissors, whether or not the cycle crosses them. A line keeps its own
-//! routed runs where they already join into one cycle, and otherwise takes the cycle's, so no run jumps tracks.
+//! exactly the candidates proposed by `Network::propose_cycle`, each where the placer finds room nearest the spot the
+//! search priced; a candidate the placer refuses is disabled and the cycle searched again. No track's way changes: a
+//! train turns on one-way double track through a stub turn (`stubturn.rs`). The one obligation outside that ranking is
+//! Rule 1: at a Terminal terminus both legs of the arrival-side scissors, whether or not the cycle crosses them. A line
+//! keeps its own routed runs where they already join into one cycle, and otherwise takes the cycle's, so no run jumps
+//! tracks.
 
 use super::*;
 pub(in crate::track::wasm) use crate::track::net::CycleInput;
-use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, Through};
+use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, Proposal, Through};
 
 /// Crossovers sketched for one edit and not yet committed: the ops, their inverses, what they allocated, each one's
 /// record, single, preview and spec.
@@ -88,11 +89,11 @@ impl TrackApi {
         }
     }
 
-    /// Lay candidate `c` of cycle `cy`: a turnback behind where the train arrives at its stop, or a crossover from the
+    /// Lay candidate `c` of proposal `cy`: a turnback behind where the train arrives at its stop, or a crossover from the
     /// start of the part it is crossed in; Err with the stops either side where the placer finds no room, Ok laying
     /// nothing where `cy`'s path does not cross `c`, else Ok with the stop a turnback was laid for.
-    pub(super) fn lay_candidate(&mut self, c: Candidate, cy: &Cycle, built: bool, out: &mut Laid) -> Result<Option<u32>, (u32, u32)> {
-        let all: Vec<PathEntry> = cy.runs.iter().flatten().copied().collect();
+    pub(super) fn lay_candidate(&mut self, c: Candidate, cy: &Proposal, built: bool, out: &mut Laid) -> Result<Option<u32>, (u32, u32)> {
+        let all: Vec<PathEntry> = cy.cycle.runs.iter().flatten().copied().collect();
         let keys = |p: PathEntry, q: PathEntry| [path_key(p), path_key(q)];
         let at = (0..all.len()).find(|&i| {
             let (p, q) = (all[i], all[(i + 1) % all.len()]);
@@ -226,7 +227,7 @@ impl TrackApi {
         for _ in 0..LAY_ROUNDS {
             let fresh: Vec<(u32, Option<u32>)> = out.singles.iter().map(|&s| (s, turned_at.iter().find(|x| x.0 == s).map(|x| x.1))).collect();
             let runs = CycleRuns { fresh: &fresh, ..inp.runs() };
-            if let Some(ex) = self.w.net.route_cycle(&runs, None) {
+            if let Some(ex) = self.w.net.route_cycle(&runs) {
                 if ex.cost_s < best_closed - 1e-3 {
                     best_closed = ex.cost_s;
                     mark_closed = out.mark();
@@ -235,13 +236,13 @@ impl TrackApi {
                     cands.turns_only = true;
                 }
             }
-            let Some(cy) = self.w.net.route_cycle(&runs, Some(&mut cands)) else {
+            let Some(p) = self.w.net.propose_cycle(&runs, &mut cands) else {
                 if best_closed.is_finite() && out.singles.len() > mark_closed[5] {
                     self.unlay_to(out, mark_closed);
                 }
                 return refused.map_or(Ok(()), Err);
             };
-            let Some(&c) = cy.laid.first() else {
+            let Some(&c) = p.laid.first() else {
                 if best_closed.is_finite() && out.singles.len() > mark_closed[5] {
                     self.unlay_to(out, mark_closed);
                 }
@@ -254,7 +255,7 @@ impl TrackApi {
                 continue;
             }
             let mark = out.mark();
-            match self.lay_candidate(c, &cy, built, out) {
+            match self.lay_candidate(c, &p, built, out) {
                 // (not found on the cycle's path: searching again would offer it again every round)
                 Ok(_) if out.mark() == mark => cands.disabled.push(c),
                 Ok(stop) => {
@@ -328,7 +329,7 @@ impl TrackApi {
     /// allows, the rest left to `check_detour_offer`), then write its runs as one cycle where they do not already join.
     /// Err as `lay_input`, only where `refuse`.
     pub(in crate::track::wasm) fn lay_line(&mut self, l: u32, built: bool, mid: MidRun, refuse: bool, out: &mut Laid) -> Result<(), (u32, u32)> {
-        let existing = CycleInput::line(&self.w.net, l).and_then(|inp| self.w.net.route_cycle(&inp.runs(), None));
+        let existing = CycleInput::line(&self.w.net, l).and_then(|inp| self.w.net.route_cycle(&inp.runs()));
         if !existing.as_ref().is_some_and(|cy| self.cycle_has_terminal_scissors(cy)) {
             self.ensure_terminal_scissors(l, built, out);
         }
@@ -357,7 +358,7 @@ impl TrackApi {
 
     /// Whether live line `l` closes a cycle on existing track now.
     pub(super) fn line_cycle_closes(&self, l: u32) -> bool {
-        CycleInput::line(&self.w.net, l).is_some_and(|inp| self.w.net.route_cycle(&inp.runs(), None).is_some())
+        CycleInput::line(&self.w.net, l).is_some_and(|inp| self.w.net.route_cycle(&inp.runs()).is_some())
     }
 
     /// The turns at each run end of rail line `l` on a piece of 2+ tracks: the track it arrives on and the nearest

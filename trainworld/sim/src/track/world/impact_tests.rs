@@ -157,7 +157,7 @@ fn line4_fixture() -> (TrackApi, u32, u32, u32) {
         fresh: &[],
         lap: Default::default(),
     };
-    let cy = a.w.net.route_cycle(&cr, None).expect("L4 closes through the far loop");
+    let cy = a.w.net.route_cycle(&cr).expect("L4 closes through the far loop");
     let [r0, r1] = cy.runs;
     d.path = r0;
     let bk = RoutedBack { stops: vec![se, sw], path: r1 };

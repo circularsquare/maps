@@ -233,7 +233,7 @@ fn her_t5348_turn_past_crossover() {
         let ci = CycleInput::line(net, l).expect("CycleInput");
         let cr = ci.runs();
         let priced = net.cycle_cost(&cr, &paths).expect("cycle_cost");
-        let cy = net.route_cycle(&cr, None).expect("route_cycle");
+        let cy = net.route_cycle(&cr).expect("route_cycle");
         assert!((cy.cost_s - priced).abs() < 1e-6, "{label}: route_cycle {} != cycle_cost {priced}", cy.cost_s);
         if one_way {
             let clean = (0..net.edge_count() as u32)
@@ -395,7 +395,7 @@ fn her_t5348_shunt_through_plain_joint() {
         let ci = CycleInput::line(net, l).expect("CycleInput");
         let cr = ci.runs();
         let priced = net.cycle_cost(&cr, &paths).expect("cycle_cost");
-        let cy = net.route_cycle(&cr, None).expect("route_cycle");
+        let cy = net.route_cycle(&cr).expect("route_cycle");
         assert!((cy.cost_s - priced).abs() < 1e-6, "{label}: route_cycle {} != cycle_cost {priced}", cy.cost_s);
     }
 }

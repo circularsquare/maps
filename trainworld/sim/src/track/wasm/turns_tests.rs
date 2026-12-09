@@ -127,11 +127,11 @@ fn no_two_way_double(a: &TrackApi) -> bool {
 fn cheapest_over_candidates(a: &TrackApi, l: u32) {
     let net = &a.w.net;
     let inp = CycleInput::line(net, l).expect("a rail line");
-    let with = net.route_cycle(&inp.runs(), Some(&mut Candidates::default())).expect("a cycle with candidates");
-    match net.route_cycle(&inp.runs(), None) {
+    let with = net.propose_cycle(&inp.runs(), &mut Candidates::default()).expect("a cycle with candidates");
+    match net.route_cycle(&inp.runs()) {
         Some(ex) => {
-            assert!(with.cost_s <= ex.cost_s + 1e-6, "with candidates {} > existing {}", with.cost_s, ex.cost_s);
-            assert!(with.laid.is_empty() || with.cost_s < ex.cost_s, "a candidate that saves nothing: {with:?} vs {ex:?}");
+            assert!(with.cycle.cost_s <= ex.cost_s + 1e-6, "with candidates {} > existing {}", with.cycle.cost_s, ex.cost_s);
+            assert!(with.laid.is_empty() || with.cycle.cost_s < ex.cost_s, "a candidate that saves nothing: {with:?} vs {ex:?}");
         }
         None => assert!(!with.laid.is_empty(), "no existing cycle, so the cycle needs a candidate"),
     }
@@ -326,8 +326,8 @@ fn t5415_via_and_circle() {
     assert_eq!(c.set_line_with_trains(0, &[s, b, t, s], 4, 2, 0, 30.0, 180.0, 0, 0, "Ring".into()), 0, "{}", c.issues());
     assert_eq!(c.set_line_one_way(0, true), 0, "{}", c.issues());
     let inp = CycleInput::line(&c.w.net, 0).expect("a rail line");
-    let cy = c.w.net.route_cycle(&inp.runs(), None).expect("the circle closes on existing track");
-    assert!(cy.laid.is_empty() && c.w.net.path_reversals(&cy.runs[0]).is_empty(), "{cy:?}");
+    let cy = c.w.net.route_cycle(&inp.runs()).expect("the circle closes on existing track");
+    assert!(c.w.net.path_reversals(&cy.runs[0]).is_empty(), "{cy:?}");
     assert!(singles(&c).is_empty(), "nothing laid for the circle");
 }
 

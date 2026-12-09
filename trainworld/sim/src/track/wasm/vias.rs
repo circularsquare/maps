@@ -246,12 +246,12 @@ pub(super) fn route_via_cand(net: &Network, id: u32, d: &LineData, free_plats: b
     let inp = CycleInput::filled(net, id, d)?;
     let inp = if free_plats { inp.without_plats() } else { inp };
     let mut cr = inp.runs();
-    let cy = net.route_cycle(&cr, None).or_else(|| {
+    let cy = net.route_cycle(&cr).or_else(|| {
         if !cr.lap.no_partway {
             return None;
         }
         cr.lap.no_partway = false;
-        net.route_cycle(&cr, None)
+        net.route_cycle(&cr)
     })?;
     Some((inp, cy.runs))
 }

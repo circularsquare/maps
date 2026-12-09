@@ -2,7 +2,7 @@
 //! `stubturn::wrong_s`, in place of the 450 m cap; a crossover laid in the same plan turns another station's trains
 //! only within `NEW_XO_REUSE_MAX_M` (Anita's Option 2).
 
-use super::stubturn_tests::{api, continuous, cycle, double, draw_xo, edge_at, node_near, station, wrong_way};
+use super::stubturn_tests::{api, continuous, cycle, double, draw_xo, edge_at, node_near, propose, station, wrong_way};
 use super::*;
 use crate::track::net::{path_edge, CycleRuns, Network, TurnCosts};
 use crate::track::stubturn::wrong_s;
@@ -35,9 +35,9 @@ fn t5424_wrong_way_cost_scales_past_throat() {
         let (a, w, es, _) = behind_e(d);
         let len = w_len_at(&a.w.net, es).expect("a stub turn at E");
         assert!((wrong_s(len) - cost).abs() < 0.5, "{d}: W {len} m, wrong_s {}", wrong_s(len));
-        let cy = cycle(&a, &[w, es], true).expect("a cycle");
+        let cy = propose(&a, &[w, es]).expect("a cycle");
         assert_eq!(cy.laid.is_empty(), drawn, "{d}: {cy:?}");
-        assert!(continuous(&a.w.net, &cy), "{d}");
+        assert!(continuous(&a.w.net, &cy.cycle, &cy.laid), "{d}");
     }
 }
 
@@ -48,11 +48,11 @@ fn t5424_slow_drawn_xo() {
     for (d, drawn) in [(600.0, true), (800.0, false)] {
         let (mut a, w, es, xo) = behind_e(d);
         assert_eq!(a.set_edges_limit(&[xo], 40), 0, "{}", a.issues());
-        let off = cycle(&a, &[w, es], false).expect("a cycle");
+        let off = cycle(&a, &[w, es]).expect("a cycle");
         assert!(off.runs.iter().flatten().any(|&p| path_edge(p) == xo), "{d}: existing track turns E on the drawn crossover");
-        let cy = cycle(&a, &[w, es], true).expect("a cycle");
+        let cy = propose(&a, &[w, es]).expect("a cycle");
         assert_eq!(cy.laid.is_empty(), drawn, "{d}: {cy:?}");
-        assert!(continuous(&a.w.net, &cy), "{d}");
+        assert!(continuous(&a.w.net, &cy.cycle, &cy.laid), "{d}");
     }
 }
 
@@ -73,8 +73,8 @@ fn t5424_drawn_xo_honoured_on_tram() {
     draw_xo(&mut a, 2200.0, -2.0, 2050.0, 2.0);
     let back = [es, w];
     let c = CycleRuns { runs: [&[w, es], &back], vias: [&[], &[]], one_way: false, tram: true, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[], lap: Default::default() };
-    let cy = a.w.net.route_cycle(&c, Some(&mut Default::default())).expect("a cycle");
-    assert!(cy.laid.is_empty() && continuous(&a.w.net, &cy), "{cy:?}");
+    let cy = a.w.net.propose_cycle(&c, &mut Default::default()).expect("a cycle");
+    assert!(cy.laid.is_empty() && continuous(&a.w.net, &cy.cycle, &cy.laid), "{cy:?}");
 }
 
 /// Finding 5424-4: only W's one-way pieces are wrong-way legs. W runs 1,000 m from its crossover to E, 700 m of it on
@@ -104,7 +104,7 @@ fn t5424_no_distant_wrong_way_with_tail() {
     let (w, es) = (station(&mut a, 800.0, "W"), station(&mut a, 3000.0, "E"));
     draw_xo(&mut a, 1000.0, 2.0, 1150.0, -2.0);
     let far = draw_xo(&mut a, 3200.0, -2.0, 3350.0, 2.0);
-    let cy = cycle(&a, &[w, es], false).expect("a cycle");
+    let cy = cycle(&a, &[w, es]).expect("a cycle");
     let net = &a.w.net;
     assert!(cy.runs.iter().flatten().any(|&p| path_edge(p) == far), "E turns on its tail's crossover: {cy:?}");
     let all: Vec<_> = cy.runs.iter().flatten().copied().collect();

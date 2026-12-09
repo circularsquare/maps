@@ -2,7 +2,7 @@
 //! crossovers, run by the route search and the line check, read by the path readers and capacity.
 
 use super::*;
-use crate::track::net::{path_dir, path_edge, path_key, path_part, with_part, Candidates, Cycle, CycleRuns, Network, PathEntry, TurnCosts};
+use crate::track::net::{path_dir, path_edge, path_key, path_part, with_part, Candidate, Candidates, Cycle, CycleRuns, Network, PathEntry, Proposal, TurnCosts};
 pub(crate) use crate::track::wasm::test_util::{api_no_auto as api, draw_xo, edge_at};
 use crate::track::wasm::test_util::{free, scenes};
 
@@ -31,24 +31,36 @@ pub(crate) fn station(a: &mut TrackApi, x: f64, name: &str) -> u32 {
     node_near(a, x)
 }
 
-/// The cheapest cycle out over `stops` and back, existing track only or with candidates.
-pub(crate) fn cycle(a: &TrackApi, stops: &[u32], cands: bool) -> Option<Cycle> {
+/// The cheapest cycle out over `stops` and back on existing track.
+pub(crate) fn cycle(a: &TrackApi, stops: &[u32]) -> Option<Cycle> {
     let back: Vec<u32> = stops.iter().rev().copied().collect();
-    cycle_back(a, stops, &back, cands)
+    cycle_back(a, stops, &back)
 }
 
 /// `cycle` with run 1 over `back` (its travel order), as a line serving a one-way stop on one run only has it.
-pub(crate) fn cycle_back(a: &TrackApi, stops: &[u32], back: &[u32], cands: bool) -> Option<Cycle> {
+pub(crate) fn cycle_back(a: &TrackApi, stops: &[u32], back: &[u32]) -> Option<Cycle> {
     let c = CycleRuns { runs: [stops, back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[], lap: Default::default() };
-    a.w.net.route_cycle(&c, cands.then(Candidates::default).as_mut())
+    a.w.net.route_cycle(&c)
 }
 
-/// Every step of the cycle a move, turn or stub turn a train makes, or a crossing of a candidate it lays (two entries
+/// The cheapest proposed cycle out over `stops` and back with candidate crossovers.
+pub(crate) fn propose(a: &TrackApi, stops: &[u32]) -> Option<Proposal> {
+    let back: Vec<u32> = stops.iter().rev().copied().collect();
+    propose_back(a, stops, &back)
+}
+
+/// `propose` with run 1 over `back` (its travel order).
+pub(crate) fn propose_back(a: &TrackApi, stops: &[u32], back: &[u32]) -> Option<Proposal> {
+    let c = CycleRuns { runs: [stops, back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[], lap: Default::default() };
+    a.w.net.propose_cycle(&c, &mut Candidates::default())
+}
+
+/// Every step of the cycle a move, turn or stub turn a train makes, or a crossing of a candidate in `laid` (two entries
 /// of that candidate's piece and part, on its two tracks), the cycle closing onto its first entry.
-pub(crate) fn continuous(net: &Network, cy: &Cycle) -> bool {
+pub(crate) fn continuous(net: &Network, cy: &Cycle, laid: &[Candidate]) -> bool {
     let crosses = |p: PathEntry, q: PathEntry| {
         let keys = [path_key(p), path_key(q)];
-        cy.laid.iter().any(|c| [p, q].iter().all(|&x| path_edge(x) == c.piece && path_part(x) == c.part) && (keys == [c.a_key, c.b_key] || keys == [c.b_key, c.a_key]))
+        laid.iter().any(|c| [p, q].iter().all(|&x| path_edge(x) == c.piece && path_part(x) == c.part) && (keys == [c.a_key, c.b_key] || keys == [c.b_key, c.a_key]))
     };
     let all: Vec<PathEntry> = cy.runs.iter().flatten().copied().collect();
     !all.is_empty()
@@ -84,8 +96,8 @@ fn t5415_stub_turn_arrival_side() {
     let (mut a, w, es) = arrival_pair();
     let ways = all_ways(&a);
     assert!(!a.w.net.stub_moves().is_empty(), "both crossovers make stub turns");
-    let cy = cycle(&a, &[w, es], false).expect("a cycle over the stubs");
-    assert!(cy.laid.is_empty() && continuous(&a.w.net, &cy), "{cy:?}");
+    let cy = cycle(&a, &[w, es]).expect("a cycle over the stubs");
+    assert!(continuous(&a.w.net, &cy, &[]), "{cy:?}");
     assert!(cy.runs[1].iter().any(|&p| wrong_way(&a.w.net, p)), "run 1 starts back down E's stub");
     assert!(cy.runs[0].iter().any(|&p| wrong_way(&a.w.net, p)), "run 0 starts back down W's stub");
     let l = a.new_line_id();
@@ -113,8 +125,8 @@ fn t5415_stub_turn_far_side_tail() {
     let (w, es) = (station(&mut a, 800.0, "W"), station(&mut a, 3000.0, "E"));
     draw_xo(&mut a, 1000.0, 2.0, 1150.0, -2.0);
     let far = draw_xo(&mut a, 3550.0, -2.0, 3700.0, 2.0);
-    let cy = cycle(&a, &[w, es], false).expect("a cycle over the far stub");
-    assert!(cy.laid.is_empty() && continuous(&a.w.net, &cy), "{cy:?}");
+    let cy = cycle(&a, &[w, es]).expect("a cycle over the far stub");
+    assert!(continuous(&a.w.net, &cy, &[]), "{cy:?}");
     assert!(cy.runs[1].iter().any(|&p| path_edge(p) == far), "run 1 turns through the far crossover");
     assert!(cy.runs[1].iter().any(|&p| wrong_way(&a.w.net, p)), "on the tail against its way");
 }
@@ -127,9 +139,9 @@ fn t5415_stub_turn_facing_manual() {
     let (w, es) = (station(&mut a, 800.0, "W"), station(&mut a, 3000.0, "E"));
     draw_xo(&mut a, 1000.0, 2.0, 1150.0, -2.0);
     let facing = draw_xo(&mut a, 2600.0, -2.0, 2750.0, 2.0);
-    let cy = cycle(&a, &[w, es], false).expect("a cycle over the facing crossover");
+    let cy = cycle(&a, &[w, es]).expect("a cycle over the facing crossover");
     assert!(cy.runs[0].iter().any(|&p| path_edge(p) == facing), "run 0 takes the facing crossover");
-    assert!(continuous(&a.w.net, &cy));
+    assert!(continuous(&a.w.net, &cy, &[]));
 }
 
 /// Test 4: a line through E to F never runs wrong-way over E's stub: its only wrong-way legs are F's own.
@@ -138,7 +150,7 @@ fn t5415_no_through_traffic_on_stub() {
     let (mut a, w, _) = arrival_pair();
     let f = station(&mut a, 3800.0, "F");
     draw_xo(&mut a, 3700.0, -2.0, 3550.0, 2.0);
-    let cy = cycle(&a, &[w, f], false).expect("a cycle W to F");
+    let cy = cycle(&a, &[w, f]).expect("a cycle W to F");
     let net = &a.w.net;
     assert!(cy.runs.iter().flatten().filter(|&&p| wrong_way(net, p)).all(|&p| {
         let n = net.path_nodes(p).0;
@@ -152,10 +164,10 @@ fn t5415_no_through_traffic_on_stub() {
 fn t5415_two_way_unchanged() {
     let mut a = double(4000.0, true);
     let (w, es) = (station(&mut a, 800.0, "W"), station(&mut a, 3000.0, "E"));
-    for cands in [false, true] {
-        let cy = cycle(&a, &[w, es], cands).expect("two-way track turns in place");
-        assert!(cy.laid.is_empty() && continuous(&a.w.net, &cy), "{cands}: {cy:?}");
-    }
+    let cy = cycle(&a, &[w, es]).expect("two-way track turns in place");
+    assert!(continuous(&a.w.net, &cy, &[]), "plain: {cy:?}");
+    let p = propose(&a, &[w, es]).expect("two-way track turns in place");
+    assert!(p.laid.is_empty() && continuous(&a.w.net, &p.cycle, &p.laid), "propose: {p:?}");
 }
 
 /// Test 6: leftover split nodes from a deleted crossover cut the crossover's host and the stub into pieces; the stub
@@ -170,7 +182,7 @@ fn t5415_split_host_stub() {
     let net = &a.w.net;
     let xo = (0..net.edge_count() as u32).find(|&e| net.is_crossover_single(e) && (net.node_x[net.edge_a[e as usize] as usize] - 2600.0).abs() < 200.0).expect("E's crossover");
     assert!(net.crossover_host_chain(xo).is_some_and(|c| c.len() >= 2), "its host is split: {:?}", net.crossover_host_chain(xo));
-    let cy = cycle(&a, &[w, es], false).expect("the stub through inline nodes");
+    let cy = cycle(&a, &[w, es]).expect("the stub through inline nodes");
     assert!(cy.runs[1].iter().filter(|&&p| wrong_way(net, p)).count() >= 2, "W's legs cross the split: {cy:?}");
 }
 
@@ -186,7 +198,7 @@ fn t5415_leftover_split_room() {
         assert_eq!(a.delete_edge(tmp), 0, "{}", a.issues());
     }
     far_reuse_only(&a, w, es);
-    let cy = cycle(&a, &[w, es], true).expect("a candidate across the split");
+    let cy = propose(&a, &[w, es]).expect("a candidate across the split");
     let [c] = cy.laid[..] else { panic!("one candidate: {cy:?}") };
     // (it spans only the tightest S, which fits the last piece; how fast an S it lays is the merged corridor's to say)
     assert!(c.s0_dm >= 0 && c.s1_dm as f64 <= a.w.net.edge_len[c.piece as usize] * 10.0 + 1.0, "{c:?}");
@@ -228,8 +240,8 @@ fn t5415_stub_two_way_in_part() {
     assert!(ways.iter().any(|w| w.1 == [3, 3]) && ways.iter().filter(|w| w.0 > 2500.0).any(|w| w.1 != [3, 3]), "only the middle piece two-way: {ways:?}");
     assert!(net.stub_moves().iter().any(|&(p, q)| net.path_nodes(p).1 == es && net.turns_back(p, q)), "the stub turns at E");
     assert!(net.stub_moves().iter().flat_map(|&(p, q)| [p, q]).all(|p| path_edge(p) != mid || !wrong_way(net, p)), "no leg on the two-way piece");
-    let cy = cycle(&a, &[w, es], false).expect("a cycle over the stub");
-    assert!(cy.runs[1].iter().any(|&p| wrong_way(net, p)) && continuous(net, &cy), "{cy:?}");
+    let cy = cycle(&a, &[w, es]).expect("a cycle over the stub");
+    assert!(cy.runs[1].iter().any(|&p| wrong_way(net, p)) && continuous(net, &cy, &[]), "{cy:?}");
 }
 
 /// `use_dirs` records the directions used on each key (bit 0 a to b, bit 1 b to a).
@@ -315,7 +327,7 @@ fn t5415_stub_stops_at_corridor_break() {
 /// Section 2.6 of notes/T-5424-T-5426.md: with no turnback near E, existing track turns E only by running back about
 /// 1,850 m wrong-way to W's crossover (`wrong_s` about 62 s): the cycle costs at least that on top.
 fn far_reuse_only(a: &TrackApi, w: u32, es: u32) {
-    let cy = cycle(a, &[w, es], false).expect("E turns through W's crossover");
+    let cy = cycle(a, &[w, es]).expect("E turns through W's crossover");
     let net = &a.w.net;
     let run: f64 = cy.runs.iter().flatten().map(|&p| net.entry_time(p)).sum();
     let floor = run + 2.0 * 180.0 + crate::track::stubturn::wrong_s(1800.0);
@@ -330,12 +342,12 @@ fn t5415_candidates_disabled_are_not_laid() {
     let (w, es) = (station(&mut a, 800.0, "W"), station(&mut a, 3000.0, "E"));
     draw_xo(&mut a, 1000.0, 2.0, 1150.0, -2.0);
     far_reuse_only(&a, w, es);
-    let cy = cycle(&a, &[w, es], true).expect("a candidate at E");
+    let cy = propose(&a, &[w, es]).expect("a candidate at E");
     assert_eq!(cy.laid.len(), 1, "{cy:?}");
     let back: Vec<u32> = vec![es, w];
     let c = CycleRuns { runs: [&[w, es], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[], lap: Default::default() };
     let mut off = Candidates { disabled: cy.laid.clone(), ..Candidates::default() };
-    let again = a.w.net.route_cycle(&c, Some(&mut off));
+    let again = a.w.net.propose_cycle(&c, &mut off);
     assert!(again.is_none_or(|x| !x.laid.contains(&cy.laid[0])));
 }
 

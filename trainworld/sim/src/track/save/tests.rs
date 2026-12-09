@@ -2109,7 +2109,7 @@ fn t5729_balloon_flag_stored_saved_and_migrated() {
         fresh: &[],
         lap: LapRules { mode: LapMode::Balloon, no_partway: false },
     };
-    let cy = a.w.net.route_cycle(&runs, None).expect("tail-turning balloon lap");
+    let cy = a.w.net.route_cycle(&runs).expect("tail-turning balloon lap");
     let lap = cy.runs[0].clone();
     assert!(!a.w.net.turns_back(*lap.last().unwrap(), lap[0]), "tail-turning lap closes carrying straight on");
     let runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &stops, true, Some(crate::track::runs::PathHint::Stops(&lap)));
@@ -2121,7 +2121,7 @@ fn t5729_balloon_flag_stored_saved_and_migrated() {
     // Rerouting and `cycle_cost` through `CycleInput::line` use the stored balloon flag (Balloon mode, 180 s turnaround).
     let inp = crate::track::net::CycleInput::line(&a.w.net, id).expect("cycle input");
     assert_eq!(inp.runs().lap.mode, LapMode::Balloon);
-    let routed = a.w.net.route_cycle(&inp.runs(), None).expect("rerouted balloon");
+    let routed = a.w.net.route_cycle(&inp.runs()).expect("rerouted balloon");
     let cost = a.w.net.cycle_cost(&inp.runs(), &routed.runs).expect("cycle cost");
     let run_s: f64 = routed.runs[0].iter().map(|&p| a.w.net.entry_time(p)).sum();
     assert!((cost - run_s - 180.0).abs() < 1e-6, "balloon cycle_cost {cost} vs run {run_s} + 180");

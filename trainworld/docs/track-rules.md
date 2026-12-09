@@ -36,8 +36,8 @@ editor convenience that writes run 1 as run 0 reversed; it is not a second model
 **Editing and turnbacks.** An edit is applied first. Lines it did not touch keep their stored cycle unchanged; lines it
 touched are routed again, or marked broken and not running when no cycle exists. Edits never ask for confirmation; they
 report the affected lines. A train turns back only where real track lets it: at a track end, through a crossover, or by a
-stub move. When no cycle exists on existing track, a separate proposer runs after the plain search and lays the
-crossovers the cheapest cycle needs. Those two auto-laid crossover rules — the proposer (`D1`) and Terminal scissors (`D2`) — are the only crossover divergences.
+stub move. A separate proposer runs after the plain search: it lays the crossovers the cheapest cycle needs where none
+closes on existing track, or one that makes it more than 20 s faster (`R30`). Those two auto-laid crossover rules — the proposer (`D1`) and Terminal scissors (`D2`) — are the only crossover divergences.
 
 **Two-way rings (`D3`).** A ring set both ways runs two independent laps in one line, one each way around: the third planned divergence.
 
@@ -123,9 +123,9 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R27 | A train turns back at the stop it is calling at, track end, lent turn point, or shunting train length + 40 m past a switch (two-way or one-way). | rule | `shunt.rs` `shunt_back`, `shunt_m`, `shunt_walk`, `shunt_span`, `steps_on_at`; `compile.rs` `shunts_from`, `shunt_ok`; `stubturn.rs` `stub_at`, `stub_shunt_in`, `stub_shunt_out`, `wrong_cost`; `net/cycle.rs` `next`, `search`; `net/validate.rs` `end_turns_on` | `her_cases_tests.rs`, `wasm/stubturn_tests.rs`, `wasm/turns_tests.rs` |
 | R28 | Turning back takes at least the minimum turnaround time. | rule | `params.rs` `TURN_MIN_S` | `timing/tests.rs` |
 | R29 | A train never turns back at a waypoint. | rule | `net/paths.rs` `find_hop` | `wasm/vias_tests.rs` |
-| R30 | An existing crossover wins unless a new one makes the cycle more than 20 seconds faster. | rule | `net/cycle.rs` `cands` | `net/cycle_tests.rs` |
+| R30 | An existing crossover wins unless a new one makes the cycle more than 20 seconds faster. | rule | `net/propose.rs` `cands` | `net/cycle_tests.rs` |
 | R31 | No track's direction changes to let a train turn. | rule | `wasm/turns.rs` `lay_turn` | `wasm/wrongway_tests.rs` |
-| D1 | When plain search finds no cycle, a separate proposer lays the crossovers the cheapest cycle needs. | divergence | `wasm/turns.rs` `lay_turn`; `(target: T-5486)` proposer | `wasm/turns_tests.rs`; walk.mjs |
+| D1 | A separate proposer lays the crossovers the cheapest cycle needs when none closes on existing track, or one saves more than 20 s. | divergence | `net/propose.rs` `propose_cycle`; `wasm/turns.rs` `lay_input`, `lay_turn` | `wasm/turns_tests.rs`; walk.mjs |
 | D2 | A Terminal station always gets arrival-side scissors, whatever the cycle needs. | divergence | `wasm/turns.rs` `ensure_terminal_scissors` | `wasm/crossover_tests.rs`, `wasm/turns_tests.rs` |
 | E7 | Short throat turn legs leave track sections, so the station's Turning resource sets the turn's rate: 30 tph at Terminals, 15 at plain ends, +25 s on another line's platform. | exception to R27 | `capacity.rs`, `throat.rs` | `capacity/tests.rs`, `wasm/stubturn_tests.rs` |
 

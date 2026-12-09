@@ -5,7 +5,7 @@
 //! after a rail edit succeeds), never on track-edit reroutes of other lines. Always produces an offer
 //! (`saved_s > 0`, never silently auto-built) so the player can build the crossover(s) or keep the longer route.
 //! T-5415: the long way round is measured on the line's whole cycle (`route_cycle`), as it stands against the cheapest
-//! one with the crossovers it could lay, so the detour and the turnbacks are priced by one rule.
+//! proposed cycle (`propose_cycle`), so the detour and the turnbacks are priced by one rule.
 
 use super::*;
 use crate::track::net::{Candidates, Cycle};
@@ -92,10 +92,10 @@ impl TrackApi {
             return;
         }
         let Some(inp) = CycleInput::line(net, id) else { return };
-        let Some(now) = net.route_cycle(&inp.runs(), None) else { return };
-        let Some(best) = net.route_cycle(&inp.runs(), Some(&mut Candidates::default())).filter(|c| !c.laid.is_empty()) else { return };
+        let Some(now) = net.route_cycle(&inp.runs()) else { return };
+        let Some(best) = net.propose_cycle(&inp.runs(), &mut Candidates::default()).filter(|p| !p.laid.is_empty()) else { return };
         let len = |c: &Cycle| c.runs.iter().flatten().map(|&p| net.entry_len(p)).sum::<f64>();
-        if !is_detour(len(&now), now.cost_s, len(&best), best.cost_s) {
+        if !is_detour(len(&now), now.cost_s, len(&best.cycle), best.cycle.cost_s) {
             return;
         }
         let via_xys = d.vias.iter().map(|v| net.edge_ok(v.piece).then(|| net.via_xy(v))).collect();
@@ -108,7 +108,7 @@ impl TrackApi {
             self.w.net.fit_kind(lid, &mut ld);
             self.w.sketch(Op::Line { id: lid, data: Some(ld) }, true).ok()
         });
-        let after = verified.as_ref().and_then(|_| CycleInput::line(&self.w.net, id)).and_then(|inp| self.w.net.route_cycle(&inp.runs(), None));
+        let after = verified.as_ref().and_then(|_| CycleInput::line(&self.w.net, id)).and_then(|inp| self.w.net.route_cycle(&inp.runs()));
         let saved_s = after.map_or(0.0, |a| now.cost_s - a.cost_s);
         let price: f64 = laid.singles.iter().map(|&s| self.w.net.edge_cost[s as usize]).sum();
         if let Some(inv) = verified {

@@ -730,7 +730,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
         assert!(CycleInput::on_track(net, l, &mut d), "rh={right_hand}: routes on existing track");
         let ci = CycleInput::of(net, l, &d, true).unwrap();
         let cr = ci.runs();
-        let cy = net.route_cycle(&cr, None).expect("cycle");
+        let cy = net.route_cycle(&cr).expect("cycle");
         let cost = net.cycle_cost(&cr, &cy.runs).expect("cycle_cost");
         assert!((cost - cy.cost_s).abs() < 1e-6, "rh={right_hand}: cycle_cost {cost} != cost_s {}", cy.cost_s);
         let violations = net.line_breaks(l);

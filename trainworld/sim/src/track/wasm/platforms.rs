@@ -530,8 +530,7 @@ pub(super) fn beats_choice(
 }
 
 /// Score candidate `Runs` on the one router: existing track first (`route_existing_in` + `line_cycle_cost`, ranked by
-/// `beats_choice`), then for clicks only: `route_runs` when turnbacks are off, then `route_cycle` with candidate
-/// crossovers.
+/// `beats_choice`), then for clicks only: `route_runs` when turnbacks are off, then `propose_cycle`.
 pub(super) fn choose_runs(
     net: &Network,
     id: u32,
@@ -612,12 +611,12 @@ pub(super) fn choose_runs(
             continue;
         }
         if let Some(inp) = CycleInput::of(net, id, &ld, false) {
-            if let Some(cy) = net.route_cycle(&inp.runs(), Some(&mut Candidates::default())) {
-                if base_no_rev && net.runs_partway_reversals(&ld.runs, [&cy.runs[0], &cy.runs[1]], ld.balloon()) > 0 {
+            if let Some(p) = net.propose_cycle(&inp.runs(), &mut Candidates::default()) {
+                if base_no_rev && net.runs_partway_reversals(&ld.runs, [&p.cycle.runs[0], &p.cycle.runs[1]], ld.balloon()) > 0 {
                     continue;
                 }
-                if best3.as_ref().is_none_or(|b| cy.cost_s < b.1) {
-                    best3 = Some((i, cy.cost_s));
+                if best3.as_ref().is_none_or(|b| p.cycle.cost_s < b.1) {
+                    best3 = Some((i, p.cycle.cost_s));
                 }
             }
         }
@@ -1100,7 +1099,7 @@ impl TrackApi {
         freed.flatten()
     }
 
-    /// Score candidate `Runs` by `route_cycle(...).cost_s`: existing track first, then with candidate crossovers.
+    /// Score candidate `Runs` by `route_cycle(...).cost_s`: existing track first, then `propose_cycle`.
     pub(super) fn pick_best_runs(&mut self, id: u32, d0: &LineData, cands: Vec<Runs>, pre_ops: &[Op]) -> Option<Runs> {
         if cands.is_empty() {
             return None;
@@ -1115,7 +1114,7 @@ impl TrackApi {
             let mut ld = d0.clone();
             ld.runs = cand.clone();
             if let Some(inp) = CycleInput::of(&self.w.net, id, &ld, false) {
-                if let Some(cy) = self.w.net.route_cycle(&inp.runs(), None) {
+                if let Some(cy) = self.w.net.route_cycle(&inp.runs()) {
                     if best.as_ref().is_none_or(|b| cy.cost_s < b.0) {
                         best = Some((cy.cost_s, cand.clone()));
                     }
@@ -1138,9 +1137,9 @@ impl TrackApi {
                 let mut ld = d0.clone();
                 ld.runs = cand.clone();
                 if let Some(inp) = CycleInput::of(&self.w.net, id, &ld, false) {
-                    if let Some(cy) = self.w.net.route_cycle(&inp.runs(), Some(&mut Candidates::default())) {
-                        if best.as_ref().is_none_or(|b| cy.cost_s < b.0) {
-                            best = Some((cy.cost_s, cand.clone()));
+                    if let Some(p) = self.w.net.propose_cycle(&inp.runs(), &mut Candidates::default()) {
+                        if best.as_ref().is_none_or(|b| p.cycle.cost_s < b.0) {
+                            best = Some((p.cycle.cost_s, cand.clone()));
                         }
                     }
                 }
