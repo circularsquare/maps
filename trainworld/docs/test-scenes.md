@@ -9,9 +9,9 @@ its own setup.
 - **Laid only with the player's tools**: the route tool at the final track count, the station tool (`add_station_as`
   with a template), lines, construct, upgrades bought as the player buys them. No raw `Op` edits, no retracking a laid
   piece.
-- **Rule checks as it is built**: every edit runs with I3 (placed rails never move) and I4 (preview equals edit) noted,
-  and at the end each scene line must run (not broken) and pass I1 (its cycle closes) and I2 (its stops are where its
-  trains stand), with nothing noted (I0, I3, I4). The rules: `track/invariants.rs`. A scene the tools refuse, or that
+- **Rule checks as it is built, and after**: every edit, the scene's and the test's own, runs with I3 (placed rails
+  never move) and I4 (preview equals edit) noted; when the scene is finished each scene line must run (not broken) and
+  pass I1 (its cycle closes) and I2 (its stops are where its trains stand), with nothing noted (I0, I3, I4). The rules: `track/invariants.rs`. A scene the tools refuse, or that
   breaks a rule, fails naming the step.
 - **Built, with money no object** (`api_rich`), right-hand running, auto crossovers on. `straight` alone is left as a
   blueprint, for the test to finish (lines, crossovers, construct).

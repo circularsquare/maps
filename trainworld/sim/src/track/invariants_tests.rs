@@ -41,8 +41,8 @@ impl TrackApi {
         self.w.allow_invariant_breaks();
     }
 
-    /// A fixture step that lays by a raw `Op` what no player tool can (an old save's shape, a raw relay): its rule
-    /// breaks are not the test's, and the checks are back on after it.
+    /// A fixture step that lays by a raw `Op` what no player tool can (an old save's shape, a raw relay), or the raw
+    /// edits a probe judges by hand: its rule breaks are not the test's, and the checks are back on after it.
     pub(crate) fn unchecked<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
         self.w.test_noted_clean();
         let was = std::mem::replace(&mut self.w.invariants, false);
@@ -187,8 +187,6 @@ fn i0_notes_a_dead_derived_id() {
 #[test]
 fn i3_i4_quiet_on_valid_edits() {
     let (mut t, l, _) = scene_line(2, false);
-    invariants::set_on(true);
-    let _ = invariants::take_noted();
     let e = longest(&t);
     let _ = t.preview_add_track(&[e], 1);
     assert_eq!(t.add_track(&[e], 1), 0, "{}", t.issue_text());
@@ -196,7 +194,6 @@ fn i3_i4_quiet_on_valid_edits() {
     assert_eq!(t.w.net.edge_tracks[e as usize], 3);
     assert_eq!(t.add_station_as(3, e, 900.0, 0.0, 120, "M".into(), 0, 3, 900.0, 0.0), 0, "{}", t.issue_text());
     let json = t.check_invariants_lines(&[l]);
-    invariants::set_on(false);
     assert_eq!(json, "");
 }
 
@@ -212,15 +209,12 @@ fn i3_catches_moved_rails() {
     let (two, three) = (laid(2), laid(3));
     let e = (0..two.w.net.edge_count() as u32).find(|&e| two.w.net.edge_ok(e)).unwrap();
     assert_eq!(two.w.net.edge_vert(e), three.w.net.edge_vert(e), "laid alike");
-    invariants::set_on(true);
-    let _ = invariants::take_noted();
     let p = EditProbe::before(&two.w.net, &Op::Edge { id: e, data: None }, false, (0, 0), 0).unwrap();
     p.after(&two.w.net, &Ok::<(), Vec<Issue>>(()), &[e]);
     assert_eq!(invariants::take_noted().0, vec![], "nothing moved");
     let p = EditProbe::before(&two.w.net, &Op::Edge { id: e, data: None }, false, (0, 0), 0).unwrap();
     p.after(&three.w.net, &Ok::<(), Vec<Issue>>(()), &[e]);
     let (b, _) = invariants::take_noted();
-    invariants::set_on(false);
     assert!(b.len() == 1 && b[0].inv == "I3" && b[0].detail.contains(&format!("piece {e}")), "{b:?}");
 }
 
@@ -232,8 +226,6 @@ fn i4_catches_preview_and_edit_apart() {
     let op = Op::Link { pair: [1, 2], on: true };
     let ok = Ok::<(), Vec<Issue>>(());
     let refused = Err::<(), Vec<Issue>>(vec![Issue::BridgeNoRoom]);
-    invariants::set_on(true);
-    let _ = invariants::take_noted();
     let run = |trial: bool, rev: (usize, usize), r: &Result<(), Vec<Issue>>| EditProbe::before(net, &op, trial, rev, 0).unwrap().after(net, r, &[]);
     run(true, (3, 0), &refused);
     run(false, (3, 0), &refused);
@@ -245,7 +237,6 @@ fn i4_catches_preview_and_edit_apart() {
     run(true, (4, 0), &ok);
     run(false, (4, 0), &refused);
     let (b, _) = invariants::take_noted();
-    invariants::set_on(false);
     assert!(b.len() == 1 && b[0].inv == "I4" && b[0].detail == "preview went ahead, edit refused BridgeNoRoom", "{b:?}");
 }
 
@@ -254,7 +245,9 @@ fn i4_catches_preview_and_edit_apart() {
 fn off_keeps_nothing() {
     let (t, _, _) = scene_line(2, false);
     invariants::set_on(false);
-    assert!(EditProbe::before(&t.w.net, &Op::Link { pair: [1, 2], on: true }, true, (0, 0), 0).is_none());
+    let probe = EditProbe::before(&t.w.net, &Op::Link { pair: [1, 2], on: true }, true, (0, 0), 0);
+    invariants::set_on(true);
+    assert!(probe.is_none());
 }
 
 /// I1 on a double-track line that turns on crossovers laid past each end: the cycle closes through them, nothing breaks.
@@ -363,13 +356,12 @@ fn i3_on_split_then_delete_or_downgrade() {
             }
             _ => Op::DeleteEdge { id: new_edge },
         };
-        invariants::set_on(true);
         let p = EditProbe::before(&t.w.net, &Op::Batch(vec![split.clone(), then(&t.w.net, e)]), false, (0, 0), 0).unwrap();
-        invariants::set_on(false);
-        t.w.apply(split).unwrap();
-        let op = then(&t.w.net, new_edge);
-        t.w.apply(op).unwrap();
-        let _ = invariants::take_noted();
+        t.unchecked(|t| {
+            t.w.apply(split).unwrap();
+            let op = then(&t.w.net, new_edge);
+            t.w.apply(op).unwrap();
+        });
         let live: Vec<u32> = (0..t.w.net.edge_count() as u32).filter(|&e| t.w.net.edge_ok(e)).collect();
         p.after(&t.w.net, &Ok::<(), Vec<Issue>>(()), &live);
         let (b, _) = invariants::take_noted();
@@ -389,14 +381,13 @@ fn i3_quiet_on_middle_window_split() {
     let (n2, e2) = (t.w.net.alloc_node(), t.w.net.alloc_edge());
     let s1 = Op::Split { edge: e, s: len / 2.0, node: n1, new_edge: e1 };
     let s2 = Op::Split { edge: e, s: len / 4.0, node: n2, new_edge: e2 };
-    invariants::set_on(true);
     let batch = Op::Batch(vec![s1.clone(), s2.clone(), Op::DeleteEdge { id: e2 }]);
     let p = EditProbe::before(&t.w.net, &batch, false, (0, 0), 0).unwrap();
-    invariants::set_on(false);
-    t.w.apply(s1).unwrap();
-    t.w.apply(s2).unwrap();
-    t.w.apply(Op::DeleteEdge { id: e2 }).unwrap();
-    let _ = invariants::take_noted();
+    t.unchecked(|t| {
+        t.w.apply(s1).unwrap();
+        t.w.apply(s2).unwrap();
+        t.w.apply(Op::DeleteEdge { id: e2 }).unwrap();
+    });
     let live: Vec<u32> = (0..t.w.net.edge_count() as u32).filter(|&e| t.w.net.edge_ok(e)).collect();
     p.after(&t.w.net, &Ok::<(), Vec<Issue>>(()), &live);
     let (b, _) = invariants::take_noted();

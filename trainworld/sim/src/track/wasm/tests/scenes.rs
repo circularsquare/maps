@@ -3,7 +3,6 @@
 //! its named handles instead of building its own.
 
 use super::{api_rich, at_node, ends, free, node_near};
-use crate::track::invariants;
 use crate::track::params::PLATFORM_MIN;
 use crate::track::upgrades::TERMINAL;
 pub(crate) use crate::track::wasm::stations::{TEMPLATE_ISLAND, TEMPLATE_SIDE, TEMPLATE_SINGLE};
@@ -21,8 +20,6 @@ impl Build {
     }
 
     fn on(a: TrackApi, scene: &'static str) -> Self {
-        invariants::set_on(true);
-        let _ = invariants::take_noted();
         Self { a, scene }
     }
 
@@ -78,7 +75,6 @@ impl Build {
             assert!(!self.a.line_broken(l) && self.a.w.net.invariant_line(l), "scene {}: line {} does not run", self.scene, self.a.line_name(l));
         }
         let breaks = self.a.check_invariants_lines(&self.a.invariant_lines());
-        invariants::set_on(false);
         assert_eq!(breaks, "", "scene {}: rule checks", self.scene);
         self.a
     }

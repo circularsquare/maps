@@ -2001,7 +2001,6 @@ fn t5600_cutting_pieces_at_a_node_station_never_turns_it() {
 /// rides in the Construct's own inverse; Construct clears the undo history, so nothing is undone after it.
 #[test]
 fn t5655_swinging_a_terminus_across_north_south_keeps_its_tracks() {
-    use crate::track::invariants;
     let s = crate::track::wasm::test_util::scenes::node_station();
     let (mut a, east, l) = (s.a, s.east, s.line);
     let into = |a: &crate::track::wasm::TrackApi| a.w.net.node_ports[east as usize].end[0] >> 1;
@@ -2016,17 +2015,12 @@ fn t5655_swinging_a_terminus_across_north_south_keeps_its_tracks() {
     };
     let at_start = seen(&a);
     assert_eq!((at_start.0.len(), at_start.1, at_start.2), (2, true, true), "{at_start:?}");
-    invariants::set_on(true);
-    let _ = invariants::take_noted();
     for (x, y, h) in [(8000.0, 1500.0, -81.0), (8500.0, 1500.0, 81.0)] {
         assert_eq!((a.move_node(east, x, y), a.construct_all()), (0, 0), "{}", a.issue_text());
         assert!((a.w.net.node_heading[east as usize].to_degrees() - h).abs() < 1.0, "East's axis {}", a.w.net.node_heading[east as usize].to_degrees());
         assert_eq!(seen(&a), at_start, "East at ({x}, {y})");
         assert!(a.edit_impact().is_empty(), "L is carried along, not affected: {:?}", a.edit_impact());
     }
-    let (noted, _) = invariants::take_noted();
-    invariants::set_on(false);
-    assert!(noted.is_empty(), "{noted:?}");
     let moved = a.save();
     assert_eq!(a.undo(), 1, "Construct is final (SPEC 6.4): nothing to undo");
     assert_eq!(a.save(), moved);
@@ -2415,7 +2409,7 @@ fn t5481_home_station_carried_by_split_join_and_relay() {
     // 3. Make East's piece single: anchor_follow_ops re-lays both platforms on the one track as a passing place.
     let mut ed = a.w.net.edge_data(e2).unwrap();
     ed.tracks = Tracks::new(1);
-    assert_eq!(a.run(Op::Edge { id: e2, data: Some(ed) }), 0, "{}", a.issue_text());
+    assert_eq!(a.unchecked(|a| a.run(Op::Edge { id: e2, data: Some(ed) })), 0, "{}", a.issue_text());
     let single_key = a.w.net.edge_recs[e2 as usize].recs()[0].key;
     let relaid: Vec<_> = a.w.net.node_platforms(east).filter_map(|p| p.1.at()).collect();
     assert_eq!(relaid.len(), 2, "passing place has 2 platforms: {relaid:?}");
@@ -2425,7 +2419,8 @@ fn t5481_home_station_carried_by_split_join_and_relay() {
     );
 
     // 4. Undo all three edits restores both the `Where::End` platforms and the exact save bytes.
-    for step in ["relay", "join", "split"] {
+    assert_eq!(a.unchecked(|a| a.undo()), 0, "undo relay: {}", a.issue_text());
+    for step in ["join", "split"] {
         assert_eq!(a.undo(), 0, "undo {step}: {}", a.issue_text());
     }
     assert_eq!(a.w.net.station_data(east).unwrap().at, before_at, "undo restores End platforms");
