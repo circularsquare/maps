@@ -520,21 +520,26 @@ export const STATE = {
     }
     return out;
   },
-  /** T-5901: per line by name, the panel's riders today (game/today.ts `today`), demand's riders a day, and the riders
-   * demand's hold turned away at its stops over the day (`arrive` less `board`, every period) */
+  /** T-5901: per line by name, the panel's riders over the past 24 hours (game/today.ts `today`), demand's riders a day,
+   * and the riders demand's hold turned away at its stops over the day (`arrive` less `board`, every period).
+   * T-5910: demand is read for the kind of day the panel counted (`kinds`: yesterday's and today's at the line, as
+   * `dayNote` works it out), not the day shown in the top bar; null when the 24 hours span two kinds of day */
   ridersVsDemand: async () => {
-    const v = window.twDemand?.view?.();
-    if (!v) return null;
-    const { today } = await import('/src/game/today.ts');
-    const shown = today.value, names = new Map(window.tw.world.value.save.lines.map((l) => [String(l.id), l.name]));
+    const d = window.twDemand, w = window.tw.world.value;
+    if (!d?.days || !w) return null;
+    const [{ today }, { kindIn, lineCountry }, { lineSeconds }] = await Promise.all([import('/src/game/today.ts'), import('/src/game/holidays.ts'), import('/src/game/clock.ts')]);
+    const shown = today.value, days = d.days();
     const out = {};
-    for (const [id, l] of v.lines ?? new Map()) {
+    for (const l of w.save.lines) {
+      const c = lineCountry(l.stops), day = Math.floor(lineSeconds(w.lineStats[l.id]) / 86400);
+      const kinds = [kindIn(c, day - 1), kindIn(c, day)];
+      const dl = kinds[0] === kinds[1] ? days[kinds[1]]?.view?.lines?.get(l.id) : null;
       let turned = 0;
-      for (let q = 0; q < (l.board?.length ?? 0); q++) {
-        const b = l.board[q], a = l.arrive?.[q];
+      for (let q = 0; q < (dl?.board?.length ?? 0); q++) {
+        const b = dl.board[q], a = dl.arrive?.[q];
         if (a) for (let k = 0; k < b.length; k++) turned += Math.max(0, a[k] - b[k]);
       }
-      out[names.get(String(id)) ?? String(id)] = { panel: Math.round(shown.get(String(id))?.riders ?? 0), demand: Math.round(l.ridersPerDay), turned: Math.round(turned) };
+      out[l.name ?? String(l.id)] = { panel: Math.round(shown.get(String(l.id))?.riders ?? 0), demand: dl ? Math.round(dl.ridersPerDay) : null, turned: dl ? Math.round(turned) : null, kinds };
     }
     return out;
   },

@@ -269,7 +269,8 @@ fn rush_days_read_their_own_account_or_a_weekdays_and_a_sundays() {
 }
 
 /// T-798: on a circle 0-1-2-3-4-5-0, riders from 4 to 1 ride on through the first stop: the
-/// train leaves it with them aboard, and they count as boarding there again.
+/// train leaves it with them aboard. The account's own total books them as boarding there again;
+/// the past 24 hours (the line panel's riders) count each of them once, where they first boarded.
 #[test]
 fn a_circle_carries_its_riders_round_through_the_first_stop() {
     let (mut w, ns) = crate::track::tests::ring_fixture();
@@ -306,6 +307,11 @@ fn a_circle_carries_its_riders_round_through_the_first_stop() {
     // demand's riders board once at 4 and once more, staying aboard, at the first stop
     let day = 100.0 * 24.0;
     assert!((ra.boarded - 2.0 * day).abs() < 0.02 * day, "{}", ra.boarded);
+    let v = b.past_day(&w.svc, 2.0 * DAY + 12.0 * 3600.0);
+    assert!((v[3] - day).abs() < 0.02 * day, "{} {day}", v[3]);
+    let spans = v[7] as usize;
+    let stops = &v[8 + 2 * spans..8 + 2 * spans + n];
+    assert!((stops[4] - day).abs() < 0.02 * day && stops[0].abs() < 0.02 * day, "{stops:?}");
 }
 
 #[test]

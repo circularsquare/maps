@@ -2789,7 +2789,8 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   switch to another line. On a circle (T-798) the last stop lets off only its share; the riders
   staying aboard join the first stop's queue when their train arrives there, ahead of later
   arrivals, so they leave on that run's next departure, normally the same train after its hold (a
-  second pass of the account). In the books they leave and board again there.
+  second pass of the account). They are not arrivals there, so the line's riders count each of
+  them once, where they first boarded.
 - **Riders go another way** (T-1067, T-1255, T-4052; `WAIT_FOR_ROOM_S`, `GIVE_UP_S`, `LineSvc::waiting_cap`): a
   rider comes and waits only for a train with room within 30 minutes. As each train leaves, one
   platform side (a direction of a line at a stop) holds whoever this train and every train due in
