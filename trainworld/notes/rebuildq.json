@@ -631,13 +631,13 @@
       "note": "first in the queue on purpose: the new recipe (v10) makes a join's market_drives step re-search every place (5,027) inside its own time limit, so no join should run before this does; replaces data/packs/market-drives.bin; measured tables: about 75 pairs change in the Plata tile, 17 in the New York tile (Norfolk +2.3% minutes at most); notes/T-3532.md"
     },
     {
-      "id": "t4405-tyo",
+      "id": "jp-test",
       "asked": {
         "on": "2026-12-07",
         "words": "also we should add those minor islands near japan. that should be near top of build queue i think"
       },
-      "task": "T-4405",
-      "what": "Greater Tokyo built again with Tokyo's Izu Islands and the Bonins, then stations, places, routes, merge, everyday rates, gate, the JP join and a freeze",
+      "task": "T-5548",
+      "what": "Greater Tokyo built again (Izu Islands and the Bonins, T-4405; Japan's commute curve, T-5548 B) and gated, no join: the small case before jp-all",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -689,17 +689,7 @@
         "{py}",
         "-I",
         "trainworld/checks/pack_gate.py",
-        "tyo",
-        "--then",
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "join",
-        "--reseam",
-        "--ids",
-        "tyo",
-        "--jobs",
-        "{cores}"
+        "tyo"
       ],
       "cores": 4,
       "min": 2,
@@ -708,11 +698,10 @@
         "registry"
       ],
       "locks": "own",
-      "when": "night",
+      "when": "any",
       "need_gb": 4,
-      "est_min": 240,
-      "note": "hand-pack chain as t1933-us; old tyo caches deleted 12-07 11:35 by maps-7f; the build fetches N03_13 and the island census meshes itself; tyo water mask stays 25 m (Neon: ~2.5-3.5 GB peak); afterwards japan.py outline tyo shows Izu to Aogashima and the Bonins, nothing south of 26.4 N",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 41 (group, members); 40 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "est_min": 180,
+      "note": "replaces t4405-tyo (her 12-07 Izu/Bonins ask); tyo ships with its own gravity alone (no cross-pack commutes) until jp-all's join; check gravity.decay_pow 1.0, decay_km 10, no decay_flat_km in data/packs/tyo.json; notes/T-5548.md K"
     },
     {
       "id": "t4710-ferries",

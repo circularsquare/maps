@@ -81,20 +81,13 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: A hand commit by an orchestrator can still change a world game file; the next sync puts master back to the freeze's copy. The git pre-commit hook was dropped on purpose (it would run on every commit in the maps repo); only worth adding if a stray commit reaches an 8800 build
   - Goal: agent-tree finish and the orchestrators' commits refuse a change to a world game file, naming the queue job route instead.
   - Other: artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 6; plan notes/T-5894.md
-- T-5932 [P2] {L:world-tooling} A gate fault costs one small chunk, not a region (taking, 2026-12-09, agent t5932)
-  - Context: Fable review 12-09 section C: once builds end a gate chunk can be a whole region, and a no-result fault throws away the verdicts that exist.
-  - Goal: Gate chunks have a fixed size and a fault keeps every verdict already written.
-  - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section C
-- T-5933 [P2] {L:world-tooling} Joint solves run staged and are kept once they pass
-  - Context: Fable review 12-09 section B: the solve changes live packs in place and a failure discards a finished solve; res9 and joint files sit where a wipe reaches them; Russia is one 174-city unit (federal-district split drafted 12-08).
-  - Goal: A joint solve runs in a staged copy swapped in when its re-gate passes, a finished solve is kept for a rerun, and Russia solves by federal district.
+- T-5933 [P2] {L:world-tooling} Res-9 and joint files move out of data/work
+  - Context: Fable D2 left: data/work/res9 and the joint and cross-everyday files move to data/built behind one path helper (about 15 modules plus backup.py and restore.py; a data move under the packs lock), so a data/work wipe can't reach them. Russia's rows' solve_region is set by a queue job with Russia's next run.
+  - Goal: A wipe of data/work can no longer lose res-9 copies or joint files; every reader finds them through one path helper.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
-- T-5935 [P1] {L:world-tooling} World data always gets its 6-core allowance
-  - Context: Her 12-09: 'you can use the full 6. you're always allowed to use your core allowance, thats how it works now'. The queue held 6 more cores free by day (RESERVE_DAY, her 12-07), so world data rarely reached its 6.
-  - Goal: A queue job starts whenever it fits inside world data's 6 cores and the shared cap, day or night.
-- T-5955 [P1] {L:world-tooling} A stalled world-data orchestrator gets a successor without her
-  - Context: Her 12-09: 'i dont want a standby, i want a guarantee that it'll happen or a reason it's not possible.' Today next_orchestrator.py can't start the world role and the hourly watchdog (orch_watchdog.py) reads only handoff.md's Orchestrator line, so a world session that stalls, dies or runs out of account starts nobody.
-  - Goal: The hourly watchdog also watches handoff-world.md and starts '/takeover trainworld world' for a stalled world orchestrator; a test shows stale starts one, fresh starts none.
+- T-5976 [P1] {L:world-tooling} {after:T-5975} Every survey target stored once, converted to the game's trip
+  - Context: Her 12-09: one trip definition (a one-way trip, all residents, average day of the year, with its scope named: domestic, international or both), each survey converted once. Cards: artifacts/trainworld/targets/ (card-fields.md, cards-sources.md, compare.md).
+  - Goal: One targets file holds each survey's figures converted to that trip with their card; fit scripts read only it and refuse a target whose scope or modes don't match.
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -848,8 +841,8 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Countries solved in turn leave a held neighbour off its own margins: after the GB re-solve, Ireland's bod moved 28% and mis 3% on their row sums (notes/T-928.md section 3). Each country rebuild in the queue solves with its neighbours held.
   - Goal: Border zones keep their commuters within 5% when a neighbour is solved again.
   - Other: notes/someday.md
-- T-5548 [P1] {L:borders} Fit trips at each distance to national travel surveys (taking, 2026-12-09, agent t5548k)
-  - Context: Fix A is T-5953 (trainworld orchestrator). Left: fix B (Japan's commute curve: flat 0, pow 1.0, km 10) awaits a test joint solve and her yes; then the Japan rebuild (41 rows, with Izu and the Bonins), then Europe and China.
+- T-5548 [P1] {L:borders} Fit trips at each distance to national travel surveys
+  - Context: fix B and no cut are in the sources; left: the Japan rebuild (jp-test: Tokyo with Izu and the Bonins; then the other 40 packs re-solved and joined), then Europe and China
   - Goal: Game trips per person in each distance band within about 20% of each surveyed country's travel survey, with no zone-line cut.
   - Other: notes/T-4053.md
 - T-5549 [P1] {L:borders} {after:T-5548} Re-solve Europe, Japan and China border trips
@@ -921,9 +914,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-5865 [P1] {L:world-rebuild} far_km edge cases and tests from the L1 review
   - Context: Neon review of T-5548 L1 (artifacts/trainworld/gemini/t5548-l1-review-2026-12-08.md, landed 3aaade236): far_km_of can't tell an explicit null from a missing key and accepts inf; Python reads decay_km_base null as None; joint_gravity and pack_gravity paths and the Python readers have no test that fails if broken.
   - Goal: far_km settings behave as documented and a broken path fails a test.
-- T-5959 [P1] {L:world-rebuild} Japan's resort towns get published visitors at their own spot
-  - Context: Her 12-09: 'we should never be fitting total trips to trips made by rail anywhere.' T-3280's beta 4 was held so Hakone's all-mode trips stay under the Hakone Tozan's riders alone (9,144 vs ~58,000 visits a day), and merged towns spread the weight by jobs (Kinosaki lands on Toyooka, Miyajima on Hatsukaichi).
-  - Goal: Beta refitted against all-mode published visitors; the ~15 merged towns carry the resort's own point; ships in the Japan rebuild with the 12 market files that lost zone_tw.
+- T-5959 [P1] {L:world-rebuild} Resort weights reach the game with the Japan rebuild
+  - Context: Ships with the Japan rebuild (the market files are rebuilt there); the 12 Japanese market files that lost their resort weight in the 12-07 loss get it back then.
+  - Goal: Players see two to three times the long trips into Hakone, Atami, Kusatsu, Kinosaki and Miyajima once the Japan rebuild ships.
   - Other: artifacts/trainworld/review/japan-tourism-2026-12-09.md
 - T-5960 [P2] {L:world-rebuild} Long-trip pull refitted on all-mode figures only
   - Context: T-5957 sweep: T-3254's pull (window 300-700 km, gamma 0.6, China 0.6, Russia and Turkey left out, cross-border 0.25) and the long-haul tail were held under rail-only, rail + air or air-only counts, so the game runs low on 250-700 km pairs (Berlin - Munich 9.1k vs 18k by rail and air alone).

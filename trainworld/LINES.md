@@ -47,6 +47,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - route-choice | Walking and route choice | How riders pick between walking, changing lines and the train, including reports of odd walks.
 - ridership-checks | Checks against real ridership | Comparing the game's riders with real counts in Japan, New York and elsewhere.
 - demand-ideas | Demand model ideas | Bigger changes to how trips are made, most parked or waiting for her call.
+- demand-simplification | Demand simplification | One copy of each step after trips are made: purposes, mode choice, tallies, shared draws.
 
 ## Schematic {area:schematic}
 
