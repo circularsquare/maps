@@ -854,18 +854,18 @@ impl Network {
             .collect()
     }
 
-    /// Re-derive `line_plats` and `line_ones` for every live non-share rail line at the end of every `derive` (real or
-    /// trial), so batch edits, sketches and undos never keep them worked out from mid-batch track and stations. A line
-    /// with no runs is skipped: on load its saved views are still the input `migrate_runs` reads.
+    /// Re-derive `line_plats`, `line_ones`, and `line_picks` for every live non-share rail line at the end of every
+    /// `derive` (real or trial), so batch edits, sketches and undos never keep them worked out from mid-batch track
+    /// and stations.
     pub(crate) fn refresh_line_views(&mut self) {
         for i in 0..self.line_count() {
             let l = i as u32;
-            let no_runs = self.line_runs[i].iter().all(Vec::is_empty);
-            if no_runs || !self.line_ok(l) || self.line_bus[i].is_some() || self.line_ferry[i].is_some() {
+            if !self.line_ok(l) || self.line_bus[i].is_some() || self.line_ferry[i].is_some() {
                 continue;
             }
             self.line_plats[i] = self.runs_plats(&self.line_runs[i], false);
             self.line_ones[i] = ones_of(self, &self.line_runs[i], self.line_one_way[i]);
+            self.line_picks[i] = crate::track::perdir::tidy_picks(&picks_of(&self.line_runs[i]), self.line_stops(l), &self.line_ones[i]);
         }
     }
 }

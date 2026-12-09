@@ -216,8 +216,8 @@ fn old_crossovers_stay_out_of_bundles_through_a_frame_conversion() {
     }
 }
 
-/// T-3960: a line's stored picks read back as written, a stop written with none stored (a 4a1 save) leaves the
-/// line to the old rule, and a later build's code is counted as unread.
+/// T-3960 / T-5677: a line's stored picks read back into `load_table`, code 0 reads as none, and a later build's code
+/// is counted as unread.
 #[test]
 fn stored_picks_read_back_and_a_later_code_is_unread() {
     let mut net = varied(FrameKind::Merc, true);
@@ -229,8 +229,7 @@ fn stored_picks_read_back_and_a_later_code_is_unread() {
     net.line_picks[l as usize] = vec![(2, 7)];
     let one = encode(&net);
     let (back, unread) = decode_read(&one).unwrap();
-    assert_eq!((back.line_picks(l), unread), (&[(2, 7)][..], 0));
-    assert!(back.picks_due.is_empty());
+    assert_eq!((back.load_table.lines[l as usize].picks.as_slice(), unread), (&[(2, 7)][..], 0));
     // the first byte the two differ at is stop 2's count: 1 (none) against 2 (one)
     let at = (0..none.len()).find(|&i| none[i] != one[i]).unwrap();
     assert_eq!((none[at], one[at]), (1, 2));
@@ -238,7 +237,7 @@ fn stored_picks_read_back_and_a_later_code_is_unread() {
     zero[at - 1] = 0;
     zero[at] = 0;
     let (back, unread) = decode_read(&zero).unwrap();
-    assert_eq!((back.line_picks(l), unread), (&[][..], 0));
+    assert_eq!((back.load_table.lines[l as usize].picks.as_slice(), unread), (&[][..], 0));
     let mut later = none;
     later[at] = 4;
     assert_eq!(decode_read(&later).unwrap().1, 1, "a code past this build's");
@@ -975,19 +974,14 @@ fn t5170_stored_spreads_lss1_round_trip_legacy_load_and_rejects_bad() {
     }
 }
 
-/// T-4910: a platform pick at a stand-in node with 2 platforms a side is kept through `settle_lines`/`tidy_plats`,
-/// movable with `platform_stop`, saved by dense node id in `LPF2` (after `LSS1`), survives load and frame
-/// conversion, and round-trips save -> load -> save byte for byte.
-#[test]
-fn t4910_standin_platform_pick_survives_save_load_and_round_trips() {
+/// Shared setup for stand-in + platform-pick save/load tests (T-4910, T-5677).
+fn standin_plat_scene() -> (crate::track::wasm::TrackApi, u32, u32, u32, u8) {
     use crate::track::wasm::test_util::{plat_of, stand_in_of};
     use crate::track::wasm::TrackApi;
 
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.set_cash(1e9);
     a.set_route_tangent(true);
-    // Double-track eastbound/westbound main piece at y = 0, and parallel piece at y = 60 widened to 4 tracks
-    // between 3-piece junctions so both westbound tracks reach hub_w and hub_e.
     assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issue_kinds());
     let e_main = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
     let (a0, b0) = (a.w.net.edge_a[e_main as usize], a.w.net.edge_b[e_main as usize]);
@@ -1013,7 +1007,6 @@ fn t4910_standin_platform_pick_survives_save_load_and_round_trips() {
     for t in [t0, t1] {
         assert_eq!(a.add_station(1, t, 0.0, 0.0, 200, format!("T{t}")), 0, "{}", a.issue_kinds());
     }
-    // Single-track station (TEMPLATE_SINGLE = 2) on e_main serving only eastbound (side 0), and 4-platform station on e_quad (2 per side).
     let k = a.w.net.k_at(0.0);
     assert_eq!(a.add_station_as(3, e_main, 2000.0, 0.0, 200, "East".into(), 2, 1, 2000.0, -2.0 * k), 0, "{}", a.issue_kinds());
     let s_east = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.anchor_of(n).is_some_and(|x| x.0 == e_main)).unwrap();
@@ -1022,23 +1015,29 @@ fn t4910_standin_platform_pick_survives_save_load_and_round_trips() {
     assert_eq!(a.w.net.side_places(stand_in, 1).len(), 2, "stand-in has 2 westbound platforms");
     assert_eq!(a.w.net.side_places(s_east, 0).len(), 1, "s_east serves eastbound");
     assert!(a.w.net.side_places(s_east, 1).is_empty(), "s_east does not serve westbound");
-
-    // Create a line stopping at [t0, s_east, t1]: run 1 uses `stand_in` as stand-in on side 1.
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[t0, s_east, t1], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_kinds());
     assert_eq!(a.w.net.line_stops(l), &[t0, s_east, t1]);
     assert_eq!(stand_in_of(&a.w.net, l), &[(s_east, stand_in)]);
     let places = a.w.net.side_places(stand_in, 1);
-    assert_eq!(places.len(), 2);
-    let initial = plat_of(&a.w.net, l).iter().find(|x| x.0 == stand_in && x.1 == 1).map(|x| x.2);
-    let first_place = initial.expect("stand-in platform pick kept in runs");
+    let first_place = plat_of(&a.w.net, l).iter().find(|x| x.0 == stand_in && x.1 == 1).map(|x| x.2).expect("stand-in platform pick kept in runs");
     let other_place = *places.iter().find(|&&p| p != first_place).unwrap();
-    // (read from the runs as stored: a decode leaves the platforms a side has to the derive)
-    let picked = |net: &crate::track::net::Network| net.line_runs(l).iter().flatten().any(|s| (s.node, s.side, s.place) == (stand_in, 1, Some(other_place)));
-
-    // Move the stand-in's platform pick to the other westbound platform via platform_stop.
     assert_eq!(a.platform_stop(l, stand_in, 1, other_place as u32), 0, "{}", a.issue_kinds());
     assert!(plat_of(&a.w.net, l).contains(&(stand_in, 1, other_place)), "pick moved on stand-in: {:?}", plat_of(&a.w.net, l));
+    (a, l, s_east, stand_in, other_place)
+}
+
+/// T-4910: a platform pick at a stand-in node with 2 platforms a side is kept through `settle_lines`/`tidy_plats`,
+/// movable with `platform_stop`, saved by dense node id in `LPF2` (after `LSS1`), survives load and frame
+/// conversion, and round-trips save -> load -> save byte for byte.
+#[test]
+fn t4910_standin_platform_pick_survives_save_load_and_round_trips() {
+    use crate::track::wasm::test_util::plat_of;
+    use crate::track::wasm::TrackApi;
+
+    let (a, l, _, stand_in, other_place) = standin_plat_scene();
+    // (read from the runs as stored: a decode leaves the platforms a side has to the derive)
+    let picked = |net: &crate::track::net::Network| net.line_runs(l).iter().flatten().any(|s| (s.node, s.side, s.place) == (stand_in, 1, Some(other_place)));
 
     // Encode writes LPF2 (after LSS1) and no LPF1, decodes cleanly with 0 unread, and round-trips bit-for-bit.
     let raw = encode(&a.w.net);
@@ -1114,7 +1113,7 @@ fn t4910_legacy_lpf1_decodes_and_upgrades_to_lpf2() {
     for lv in [67, LEVEL] {
         let (back, unread) = decode_read_at(&old_bytes, lv).unwrap();
         assert_eq!(unread, 0, "legacy LPF1 unread at level {lv}");
-        assert_eq!(back.line_plats(l), &want[..], "legacy LPF1 picks restored at level {lv}");
+        assert_eq!(back.load_table.lines[l as usize].plats.as_slice(), &want[..], "legacy LPF1 picks restored at level {lv}");
         assert_eq!(encode(&back), upgraded, "re-encodes to LPF2 identically at level {lv}");
     }
 }
@@ -1175,7 +1174,7 @@ fn t4910_lpf2_malformed_entries_counted_unread_and_truncated_refused() {
     let valid = with_lpf2(&[(0, &[(0, 0, 0)])]);
     let (ok_net, ok_unread) = decode_read(&valid).unwrap();
     assert_eq!(ok_unread, 0);
-    assert_eq!(ok_net.line_plats(0), &[(0, 0, 0)]);
+    assert_eq!(ok_net.load_table.lines[0].plats.as_slice(), &[(0, 0, 0)]);
 
     for (what, bytes, want_unread) in [
         ("line out of range", with_lpf2(&[(5, &[(0, 0, 0)])]), 1),
@@ -1191,9 +1190,9 @@ fn t4910_lpf2_malformed_entries_counted_unread_and_truncated_refused() {
         let (back, unread) = decode_read(&bytes).unwrap();
         assert_eq!(unread, want_unread, "{what}");
         if what == "duplicate (node, side)" {
-            assert_eq!(back.line_plats(0), &[(0, 0, 0)], "{what}: first kept");
+            assert_eq!(back.load_table.lines[0].plats.as_slice(), &[(0, 0, 0)], "{what}: first kept");
         } else {
-            assert!(back.line_plats(0).is_empty(), "{what}: no pick stored");
+            assert!(back.load_table.lines[0].plats.is_empty(), "{what}: no pick stored");
         }
     }
     assert!(decode_read(&valid[..valid.len() - 1]).is_err(), "truncated LPF2 refused");
@@ -1259,7 +1258,7 @@ fn t5005_ltw1_with_lpf2_twin_picks_loads_with_zero_unread() {
     assert_eq!(unread, 0);
     assert!(decoded.line_ok(l) && !decoded.line_ok(t));
     assert_eq!(decoded.line_trains[l as usize], Some([6, 4, 2]), "parent trains scaled 2x");
-    assert_eq!(decoded.line_plats(l), &want_l_plats[..]);
+    assert_eq!(decoded.load_table.lines[l as usize].plats.as_slice(), &want_l_plats[..]);
 
     // Full load keeps the plain whole line and parent picks.
     let mut b = TrackApi::new(-73.985, 40.758, true);
@@ -1275,7 +1274,7 @@ fn t5005_ltw1_with_lpf2_twin_picks_loads_with_zero_unread() {
 }
 
 /// T-5395 (1): `convert_frame` converts in place, preserving every non-geometric block (`LEX1`, `LMV1`, `LOF1`,
-/// `LPD1`, `LHR1`, `LOR1`, `LMP1`, `picks_due`, phases, splits, pace) while re-projecting coordinates and rescaling
+/// `LPD1`, `LHR1`, `LOR1`, `LMP1`, `load_table`, phases, splits, pace) while re-projecting coordinates and rescaling
 /// piece-chainage quantities across frame conversions.
 #[test]
 fn t5395_convert_frame_preserves_all_non_geometric_blocks() {
@@ -1350,7 +1349,7 @@ fn t5395_convert_frame_preserves_all_non_geometric_blocks() {
     net.line_pace_rest.resize(net.line_count(), [0.0; SLOTS]);
     net.line_pace_rest[l0] = [600.0, 700.0, 900.0, 750.0, 660.0];
 
-    // picks_due (only persisted when stops.len() > 2) and LRW1 waypoint on first hop
+    // LRW1 waypoint on first hop and a load_table row surviving frame conversion
     let e0 = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e)).unwrap();
     let k0 = net.edge_recs[e0 as usize].recs()[0].key;
     let mut d0 = net.line_data(0).unwrap();
@@ -1359,7 +1358,8 @@ fn t5395_convert_frame_preserves_all_non_geometric_blocks() {
     d0.weekend.share = 50;
     d0.vias = vec![Via { piece: e0, key: k0, s: 250.0, hop: (0, 1), hop_idx: 0, run: 0 }];
     net.set_line(0, Some(d0)).unwrap();
-    net.picks_due.push(0);
+    net.load_table.lines.resize_with(1, Default::default);
+    net.load_table.lines[0].ones = vec![(1, 0)];
 
     // LMP1: pending move_plan (node, edge, off root)
     let n0 = 0u32;
@@ -1420,7 +1420,7 @@ fn t5395_convert_frame_preserves_all_non_geometric_blocks() {
         assert_eq!(got.line_x[l0], orig.line_x[l0], "{label}: LPD1 line_x");
         assert_eq!(got.line_rank, orig.line_rank, "{label}: LOR1 line_rank");
         assert_eq!(got.node_rank, orig.node_rank, "{label}: LOR1 node_rank");
-        assert_eq!(got.picks_due, orig.picks_due, "{label}: picks_due");
+        assert_eq!(got.load_table.lines[l0], orig.load_table.lines[l0], "{label}: load_table");
         assert_eq!(got.line_phase[l0], orig.line_phase[l0], "{label}: LPH1 line_phase");
         assert_eq!(got.line_split[l0], orig.line_split[l0], "{label}: LSP1 line_split");
         assert_eq!(got.line_pace[l0], orig.line_pace[l0], "{label}: LPC1 line_pace");
@@ -1483,7 +1483,8 @@ fn t5395_keyed_piece_skips_dead_piece_preserves_faces_and_picks() {
         vec![RunStop::pinned(1, 0, None), RunStop::pinned(0, 0, Some(k1_1))],
     ];
     net.set_line(0, Some(ld)).unwrap();
-    net.line_plats[0] = vec![(0, 0, k1_1)];
+    net.load_table.lines.resize_with(1, Default::default);
+    net.load_table.lines[0].plats = vec![(0, 0, k1_1)];
 
     // Delete e0: its PlatformAt::On stays on station 0 as an orphaned platform waiting by the axis, ahead of e1.
     net.set_edge(e0, None).unwrap();
@@ -1507,7 +1508,7 @@ fn t5395_keyed_piece_skips_dead_piece_preserves_faces_and_picks() {
         })
         .collect();
     assert_eq!(back_faces, vec![FACE_LEFT, FACE_RIGHT], "e1 faces preserved");
-    assert_eq!(back.line_plats(0).len(), 1, "LPF2 pick preserved");
+    assert_eq!(back.load_table.lines[0].plats.len(), 1, "LPF2 pick preserved");
     assert_eq!(back.line_runs(0)[0][0].place, Some(back.edge_recs[0].recs()[1].key), "LRS1 place preserved");
     assert_eq!(back.line_runs(0)[1].last().unwrap().place, back.line_runs(0)[0][0].place, "shared end is one stop after reload");
     let back_bytes = encode(&back);
@@ -2208,4 +2209,74 @@ fn t5667_balloon_load_clears_lap1_and_runs1() {
     assert_eq!(api.w.net.line_kind[id as usize], LoopKind::Balloon);
     assert!(api.w.net.line_back[id as usize].is_none(), "load clears balloon's stale line_back");
     assert!(api.w.net.line_runs[id as usize][1].is_empty(), "load clears balloon's stale runs[1]");
+}
+
+/// T-5677: pre-LRS1 saves convert stand-ins, platform picks, and one-way stops (including with no stored return)
+/// through `load_table` into `line_runs`, emptying `load_table` on load.
+#[test]
+fn t5677_older_save_keeps_its_stops_through_load() {
+    use crate::track::net::Pin;
+    use crate::track::wasm::test_util::{plat_of, stand_in_of};
+    use crate::track::wasm::TrackApi;
+
+    // 1. Stand-in and platform pick on a pre-LRS1 save.
+    let (a, l, _, _, _) = standin_plat_scene();
+    let want_picks = stand_in_of(&a.w.net, l);
+    let want_plats = plat_of(&a.w.net, l);
+    let stripped = strip_lrs1(&encode(&a.w.net));
+    assert!(!stripped.windows(4).any(|w| w == b"LRS1"));
+    let mut loaded = TrackApi::new(-73.985, 40.758, true);
+    assert!(loaded.load(&stripped));
+    assert_eq!(stand_in_of(&loaded.w.net, l), want_picks);
+    assert_eq!(plat_of(&loaded.w.net, l), want_plats);
+    assert!(loaded.w.net.line_back[l as usize].is_some(), "return kept after load");
+    assert!(loaded.w.net.check_line(l).is_ok(), "line runs after load");
+    assert!(loaded.w.net.load_table.lines.is_empty(), "load_table emptied after load");
+
+    // 2. One-way stop on a double-track line.
+    let mut s = crate::track::wasm::test_util::scenes::double_line();
+    assert_eq!(s.a.one_way_stop(s.line, s.mid), 0, "{}", s.a.issue_kinds());
+    let before_mid: Vec<_> = s.a.w.net.line_runs(s.line).iter().flatten().filter(|x| x.serves == s.mid).copied().collect();
+    assert_eq!(before_mid.len(), 1, "mid served in one run before save");
+    let want_side = before_mid[0].side;
+    let want_picks2 = stand_in_of(&s.a.w.net, s.line);
+    let want_plats2 = plat_of(&s.a.w.net, s.line);
+    let stripped2 = strip_lrs1(&encode(&s.a.w.net));
+    assert!(!stripped2.windows(4).any(|w| w == b"LRS1"));
+    let mut loaded2 = TrackApi::new(-73.985, 40.758, true);
+    assert!(loaded2.load(&stripped2));
+    assert_eq!(stand_in_of(&loaded2.w.net, s.line), want_picks2);
+    assert_eq!(plat_of(&loaded2.w.net, s.line), want_plats2);
+    assert!(loaded2.w.net.check_line(s.line).is_ok(), "one-way line runs after load");
+    assert!(loaded2.w.net.load_table.lines.is_empty(), "load_table emptied after load");
+    let after_mid: Vec<_> = loaded2.w.net.line_runs(s.line).iter().flatten().filter(|x| x.serves == s.mid).copied().collect();
+    assert_eq!(after_mid.len(), 1, "mid served in one run after load");
+    assert_eq!((after_mid[0].pin, after_mid[0].side), (Pin::Pinned, want_side));
+}
+
+/// T-5677: `convert_frame` preserves `load_table` stop blocks across Lcc -> Merc round-trip for a pre-LRS1 save.
+#[test]
+fn t5677_frame_conversion_keeps_an_older_saves_stops() {
+    use crate::track::wasm::test_util::{plat_of, stand_in_of};
+    use crate::track::wasm::TrackApi;
+
+    let (a, l, _, _, _) = standin_plat_scene();
+    let stripped = strip_lrs1(&encode(&a.w.net));
+    let (direct_dec, direct_unread) = decode_read(&stripped).unwrap();
+    assert_eq!(direct_unread, 0);
+
+    let lcc = convert_frame(&stripped, FrameKind::Lcc).unwrap();
+    let back_merc = convert_frame(&lcc, FrameKind::Merc).unwrap();
+    let (conv_dec, conv_unread) = decode_read(&back_merc).unwrap();
+    assert_eq!(conv_unread, 0);
+    assert_eq!(conv_dec.load_table.lines, direct_dec.load_table.lines, "load_table rows match direct decode");
+
+    let mut direct_api = TrackApi::new(-73.985, 40.758, true);
+    assert!(direct_api.load(&stripped));
+    let mut conv_api = TrackApi::new(-73.985, 40.758, true);
+    assert!(conv_api.load(&back_merc));
+    assert_eq!(stand_in_of(&conv_api.w.net, l), stand_in_of(&direct_api.w.net, l));
+    assert_eq!(plat_of(&conv_api.w.net, l), plat_of(&direct_api.w.net, l));
+    assert_eq!(conv_api.w.net.line_runs(l), direct_api.w.net.line_runs(l));
+    assert!(conv_api.w.net.load_table.lines.is_empty());
 }

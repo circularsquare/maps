@@ -115,7 +115,7 @@ impl Network {
             line_ones: vec![],
             line_picks: vec![],
             line_plats: vec![],
-            picks_due: vec![],
+            load_table: LoadTable::default(),
             line_only: vec![],
             line_back: vec![],
             line_one_way: vec![],

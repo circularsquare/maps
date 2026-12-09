@@ -95,17 +95,14 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             let s = prev as u32;
             stops.push(if (s as usize) < n_nodes { s } else { *dead_node.get_or_insert_with(|| net.alloc_node()) });
         }
-        // T-3959, T-3960 (body level 3): per stop its stored picks: 0 none stored (a save from 4a1, read by the old
-        // rule, `keep_old_picks`), else 1 + their count (one each way at most) and those stations; more is a later
-        // build's
+        // T-3959, T-3960 (body level 3): per stop its stored picks: 0 none stored (read as none), else 1 + their
+        // count (one each way at most) and those stations; more is a later build's.
         let mut line_picks: Vec<(u32, u32)> = vec![];
-        let mut stored = false;
         if picks {
             for k in 0..stops.len() {
                 match r.u()? {
                     0 => {}
                     c @ 1..=3 => {
-                        stored = true;
                         for _ in 1..c {
                             let m = r.u()? as u32;
                             line_picks.push((stops[k], if (m as usize) < n_nodes { m } else { *dead_node.get_or_insert_with(|| net.alloc_node()) }));
@@ -115,9 +112,8 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 }
             }
         }
-        if !stored && stops.len() > 2 {
-            net.picks_due.push(id);
-        }
+        net.load_table.lines.resize_with((id as usize + 1).max(net.load_table.lines.len()), Default::default);
+        net.load_table.lines[id as usize].picks = line_picks;
         let path = path_in(&mut r, &mut net, n_edges, &mut dead_edge, spans, &mut unknown)?;
         // T-3954: the return run the line keeps (body level 2)
         let back = if spans && r.u()? == 1 {
@@ -133,11 +129,9 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         } else {
             None
         };
-        let line_picks_saved = line_picks.clone();
-        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), ones: vec![], picks: line_picks, plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], back })).map_err(|e| format!("{e:?}"))?;
-        // Leave `line_runs` empty until `LXS2`/`LRS1` decodes it or `migrate_runs()` derives it on load, and preserve decoded picks.
+        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], back })).map_err(|e| format!("{e:?}"))?;
+        // Leave `line_runs` empty until `LXS2`/`LRS1` decodes it or `migrate_runs()` derives it on load.
         net.line_runs[id as usize] = [vec![], vec![]];
-        net.line_picks[id as usize] = line_picks_saved;
     }
     net.next_line_number = n_lines as u32 + 1;
     if r.0.get(r.1..r.1 + 4) == Some(b"LUI1") {
@@ -474,8 +468,9 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 let side = if raw_side < 2 { raw_side as u8 } else { crate::track::net::ONE_UNSETTLED };
                 if i < n_lines && net.line_bus[i].is_none() && net.line_ferry[i].is_none() {
                     if let Some(&s) = net.line_stops(i as u32).get(j) {
-                        if !net.line_ones[i].iter().any(|x| x.0 == s) {
-                            net.line_ones[i].push((s, side));
+                        let ones = &mut net.load_table.lines[i].ones;
+                        if !ones.iter().any(|x| x.0 == s) {
+                            ones.push((s, side));
                         }
                     }
                 }
@@ -794,7 +789,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 // a rail line's stop, on a side 0 or 1, its place on a track there, the first for that station and side
                 let s = (i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none()).then(|| net.line_stops(i as u32).get(j).copied()).flatten();
                 match s.filter(|_| side < 2).and_then(|s| Some((s, plat_place(&net, s, slot)?))) {
-                    Some((s, place)) if !net.line_plats[i].iter().any(|x| (x.0, x.1) == (s, side as u8)) => net.line_plats[i].push((s, side as u8, place)),
+                    Some((s, place)) if !net.load_table.lines[i].plats.iter().any(|x| (x.0, x.1) == (s, side as u8)) => net.load_table.lines[i].plats.push((s, side as u8, place)),
                     _ => unknown += 1,
                 }
             }
@@ -1118,18 +1113,18 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                     // T-5005: LTW1 saves wrote LPF2 picks for hidden twin rows; drop without counting unread.
                     continue;
                 }
-                // T-4910: a rail line's stop, stand-in (`line_picks`), or exact return stop (`line_back`),
+                // T-4910: a rail line's stop, stand-in (`load_table` picks), or exact return stop (`line_back`),
                 // on side 0 or 1, its place on a track there, the first for that station and side.
                 let s = rail
                     .then(|| u32::try_from(node).ok().filter(|&n| (n as usize) < n_nodes && net.is_station(n)))
                     .flatten()
                     .filter(|&n| {
                         net.line_stops(i as u32).contains(&n)
-                            || net.line_picks(i as u32).iter().any(|x| x.1 == n)
+                            || net.load_table.lines.get(i).is_some_and(|row| row.picks.iter().any(|x| x.1 == n))
                             || (net.line_exact[i] && net.line_back[i].as_ref().is_some_and(|b| b.stops.contains(&n)))
                     });
                 match s.filter(|_| side < 2).and_then(|s| Some((s, plat_place(&net, s, slot)?))) {
-                    Some((s, place)) if !net.line_plats[i].iter().any(|x| (x.0, x.1) == (s, side as u8)) => net.line_plats[i].push((s, side as u8, place)),
+                    Some((s, place)) if !net.load_table.lines[i].plats.iter().any(|x| (x.0, x.1) == (s, side as u8)) => net.load_table.lines[i].plats.push((s, side as u8, place)),
                     _ => unknown += 1,
                 }
             }

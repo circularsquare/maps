@@ -313,12 +313,52 @@ fn t5416_migrated_one_way_stop_is_pinned_without_place() {
     assert_eq!(t.platform_stop(l, b, 1, b_s1 as u32), 0, "{}", t.issue_text());
     assert!(ones_at(&t.w.net, l).iter().any(|&(n, sd)| n == b && sd == 0), "B one way: {:?}", ones_at(&t.w.net, l));
 
-    // A pre-LRS1 save keeps only the views (`stops`/`ones`/`plats`/`path`): derive the runs from them again.
-    t.w.net.line_runs[l as usize] = [vec![], vec![]];
+    // A pre-LRS1 save puts its stop blocks in `load_table`: fill the row from the views and derive runs again.
+    let i = l as usize;
+    t.w.net.load_table.lines.resize_with(i + 1, Default::default);
+    t.w.net.load_table.lines[i] = crate::track::net::SavedStops {
+        ones: t.w.net.line_ones[i].clone(),
+        picks: t.w.net.line_picks[i].clone(),
+        plats: t.w.net.line_plats[i].clone(),
+    };
+    t.w.net.line_runs[i] = [vec![], vec![]];
     t.w.net.migrate_runs();
     let kept: Vec<&RunStop> = t.w.net.line_runs(l).iter().flatten().filter(|s| s.serves == b).collect();
     assert_eq!(kept.len(), 1, "{:?}", t.w.net.line_runs(l));
     assert!(kept[0].pin == Pin::Pinned && kept[0].place.is_none() && kept[0].side == 0, "{:?}", kept[0]);
+}
+
+/// T-5677: a pre-LRS1 line with no stored return takes its partner return as both run 1 and `line_back` during
+/// `migrate_runs`, before `keep_backs` runs.
+#[test]
+fn t5677_migrate_runs_fills_partner_return_before_keep_backs() {
+    let mut t = api();
+    assert_eq!(t.add_route(&[0.0, 0.0, 200.0, 0.0, 0.0, 0.0, 0.0, 800.0, 0.0, 0.0], &[], 1, false), 0, "{}", t.issue_text());
+    let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
+    let (a, b) = (t.w.net.edge_a[e as usize], t.w.net.edge_b[e as usize]);
+    assert_eq!(t.add_station_as(1, a, 200.0, 0.0, 120, "A".into(), 2, 1, 200.0, 0.0), 0, "{}", t.issue_text());
+    assert_eq!(t.add_station_as(1, b, 800.0, 0.0, 120, "B".into(), 2, 1, 800.0, 0.0), 0, "{}", t.issue_text());
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a, b], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+    let i = l as usize;
+    assert!(
+        t.w.net.partner_back(t.w.net.line_stops(l), t.w.net.line_path(l), t.w.net.line_rules(l), t.w.net.line_picks(l)).is_ok(),
+        "single-track line has a partner return"
+    );
+    t.w.net.load_table.lines.resize_with(i + 1, Default::default);
+    t.w.net.load_table.lines[i] = crate::track::net::SavedStops {
+        ones: t.w.net.line_ones[i].clone(),
+        picks: t.w.net.line_picks[i].clone(),
+        plats: t.w.net.line_plats[i].clone(),
+    };
+    t.w.net.line_runs[i] = [vec![], vec![]];
+    t.w.net.line_back[i] = None;
+    assert!(t.w.net.migrate_runs(), "migrate_runs reports conversion");
+    assert!(t.w.net.load_table.lines.is_empty(), "load_table emptied");
+    assert!(t.w.net.line_back[i].is_some(), "partner return stored by migrate_runs before keep_backs");
+    assert!(!t.w.net.line_runs[i][1].is_empty(), "run 1 derived from partner return");
+    let _ = t.w.net.keep_backs();
+    assert!(t.w.net.check_line(l).is_ok(), "line runs after keep_backs");
 }
 
 /// T-5416b: what the app reads while an exact line is built by platform clicks from 0 stops (A side 0, A side 1, then

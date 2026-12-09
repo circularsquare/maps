@@ -133,17 +133,12 @@ impl Turned {
         any
     }
 
-    /// Line `l` as stored in `net` turned in place, outside any edit (a load): its runs and its views of them, `ones`
-    /// and `plats`, which a save from before runs holds as its own until `migrate_runs` reads them. True where any
-    /// changed.
+    /// Line `l` turned in place on load: its runs and its `load_table` row (`ones`, `plats`). True where any changed.
     pub(super) fn stored_line(&self, net: &mut Network, l: usize) -> bool {
         let mut any = self.runs(&mut net.line_runs[l]);
-        for x in net.line_ones[l].iter_mut().filter(|x| x.0 == self.node && x.1 < 2) {
-            x.1 ^= 1;
-            any = true;
-        }
-        for x in net.line_plats[l].iter_mut() {
-            any |= self.plat(x);
+        if let Some(row) = net.load_table.lines.get_mut(l) {
+            for x in row.ones.iter_mut().filter(|x| x.0 == self.node && x.1 < 2) { x.1 ^= 1; any = true; }
+            for x in row.plats.iter_mut() { any |= self.plat(x); }
         }
         any
     }

@@ -12,6 +12,14 @@ use super::{
     MAGIC_TWT7, OFFSET_BODY_LEVEL, PART_STEP, SET_BIT, SET_BODY_LEVEL,
 };
 
+/// Stop copies (`ones`, `picks`, `plats`) for `l`: `load_table` while present, else the derived views (until T-5678).
+fn stop_copies(net: &Network, l: u32) -> (&[(u32, u8)], &[(u32, u32)], &[(u32, u8, u8)]) {
+    match net.load_table.lines.get(l as usize) {
+        Some(row) => (&row.ones, &row.picks, &row.plats),
+        None => (net.line_ones(l), net.line_picks(l), net.line_plats(l)),
+    }
+}
+
 /// A line's path: its count, then per entry the piece as a delta from the last and its direction, and with `spans`
 /// (TWT7 body level 2, T-3954) the slot + 1 of the track it runs on (`compile::TrackSpan`, 0 on a piece no longer
 /// there), plus 17 times its part (T-4037, `net::path_part`: 0 on a piece no anchor cuts, so every older save's
@@ -105,14 +113,9 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
         // T-3959, T-3960 (body level 3): per stop its stored picks, 1 + their count (none: its own platform both ways),
         // then each station a run its platform does not serve stops at (0, none stored, is only read)
         if !old {
-            // a line whose save stored none, written again before a load gave it the old rule's (a frame converted)
-            let due = net.picks_due.contains(&l);
+            let (_, picks, _) = stop_copies(net, l);
             for &s in &d.stops {
-                if due {
-                    w.u(0);
-                    continue;
-                }
-                let ms: Vec<u32> = d.picks.iter().filter(|x| x.0 == s).filter_map(|x| node_id.get(x.1 as usize).copied().filter(|&v| v != u32::MAX)).collect();
+                let ms: Vec<u32> = picks.iter().filter(|x| x.0 == s).filter_map(|x| node_id.get(x.1 as usize).copied().filter(|&v| v != u32::MAX)).collect();
                 w.u(1 + ms.len() as u64);
                 for v in ms {
                     w.u(v as u64);
@@ -456,7 +459,8 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
     // T-3711: after LWE1; each one-way stop as its place in the line's stops, so no node ids
     let ones: Vec<(usize, Vec<(usize, u8)>)> = lines.iter().enumerate().filter_map(|(i, &l)| {
         let st = net.line_stops(l);
-        let v: Vec<(usize, u8)> = net.line_ones(l).iter().filter_map(|&(s, w)| st.iter().position(|&x| x == s).map(|j| (j, w))).collect();
+        let (line_ones, _, _) = stop_copies(net, l);
+        let v: Vec<(usize, u8)> = line_ones.iter().filter_map(|&(s, w)| st.iter().position(|&x| x == s).map(|j| (j, w))).collect();
         (!v.is_empty()).then_some((i, v))
     }).collect();
     if !ones.is_empty() {
@@ -1125,10 +1129,9 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
         .filter(|(_, &l)| net.line_bus[l as usize].is_none() && net.line_ferry[l as usize].is_none())
         .filter_map(|(i, &l)| {
             let st = net.line_stops(l);
-            let picks = net.line_picks(l);
+            let (_, picks, line_plats) = stop_copies(net, l);
             let back = net.line_exact[l as usize].then(|| net.line_back[l as usize].as_ref()).flatten();
-            let v: Vec<(u32, u8, u8)> = net
-                .line_plats(l)
+            let v: Vec<(u32, u8, u8)> = line_plats
                 .iter()
                 .filter_map(|&(s, side, place)| {
                     let on_line = st.contains(&s) || picks.iter().any(|x| x.1 == s) || back.is_some_and(|b| b.stops.contains(&s));

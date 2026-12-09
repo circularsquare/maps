@@ -42,12 +42,11 @@ impl TrackWorld {
         }
         // T-3974: a save's old crossover diagonals are plain pieces from here (limited to 50 km/h as loaded)
         self.net.loaded_crossovers.clear();
-        // T-3954: a save from before kept returns (or a line that kept none) routes them once here
-        self.net.keep_old_picks();
-        let mut fill_ops = self.net.keep_backs();
-        // T-5416: migrate pre-level-72 saves (without `LRS1`) into `line_runs` before `merge_old_stations`
-        // (which emits `Op::Line` and calls `sync_views`).
-        self.net.migrate_runs();
+        // T-5416 / T-5677: migrate pre-level-72 saves (without `LRS1`) from `load_table` into `line_runs` before
+        // `keep_backs` judges stored returns against the real runs and before `merge_old_stations` emits `Op::Line`.
+        let mut fill_ops = self.net.migrate_runs();
+        // T-3954: a save from before kept returns (or a line that kept none) checks and fills partner returns here
+        fill_ops |= self.net.keep_backs();
         // T-5668 / T-5671: a two-way rail line (open or both-ways ring) still with no passing stored return
         // after `keep_backs`'s partner lookup takes the writer's cycle (`on_track`).
         let cx = crate::track::complexes::ComplexesOnce::new();
@@ -187,7 +186,7 @@ impl TrackWorld {
     /// T-5600: a save below `save::AXIS_LEVEL` stored its platform slots and stop sides at each node against the
     /// outward bearing of its lowest end. Where the axis from all its ends (`derive_node`, just derived) points the
     /// other way, everything stored by it at a station turns (`Turned`), so each stays on its physical track and side,
-    /// before anything reads them (picks, kept returns, `migrate_runs`, `merge_old_stations`). Not an edit: no undo, and
+    /// before anything reads them (`migrate_runs`, `keep_backs`, `merge_old_stations`). Not an edit: no undo, and
     /// nothing is charged. Counts in `Network::axes_turned`.
     fn turn_old_axes(&mut self) {
         let mut found = [0u32; 2];

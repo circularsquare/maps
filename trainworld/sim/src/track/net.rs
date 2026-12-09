@@ -533,6 +533,20 @@ pub struct RoutedBack {
     pub path: Vec<PathEntry>,
 }
 
+/// Stop blocks decoded from an older save (`LOS1`, per-stop picks, `LPF1`/`LPF2`) for one line.
+#[derive(Clone, Default, Debug, PartialEq)]
+pub struct SavedStops {
+    pub ones: Vec<(u32, u8)>,
+    pub picks: Vec<(u32, u32)>,
+    pub plats: Vec<(u32, u8, u8)>,
+}
+
+/// Filled by `decode`, flipped by the axis turn (until T-5861), taken by `migrate_runs`, written back by `encode` while present.
+#[derive(Clone, Default, Debug, PartialEq)]
+pub struct LoadTable {
+    pub lines: Vec<SavedStops>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct LineData {
     pub name: String,
@@ -1269,8 +1283,7 @@ pub struct Network {
     pub line_picks: Vec<Vec<(u32, u32)>>,
     /// T-4771: per line, its platform picks (`LineData::plats`).
     pub line_plats: Vec<Vec<(u32, u8, u8)>>,
-    /// T-3960: lines a load read no stored picks for, given the old rule's by `keep_old_picks`; not saved.
-    pub picks_due: Vec<u32>,
+    pub load_table: LoadTable,
     /// T-4013: per line, its boarding-only and getting-off-only stops (`LineData::only`).
     pub line_only: Vec<Vec<(u32, u8)>>,
     /// T-3954 (05-sim section 6): per rail line, its return run where the partner lookup fails, routed once and kept

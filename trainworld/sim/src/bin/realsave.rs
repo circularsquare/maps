@@ -519,8 +519,6 @@ fn main() {
             n_live += 1;
         }
     }
-    // T-3960: its lines' picks as the rule from before stored picks gives them (`keep_old_picks`, at the load below)
-    net.picks_due = (0..net.line_count() as u32).filter(|&l| net.line_ok(l)).collect();
     let net = save::decode(&save::convert_frame(&save::encode(&net), FrameKind::Merc).expect("the save converts to the game's frame")).unwrap();
     let merc_frame = net.frame();
     let local = |x: f64, y: f64| {
@@ -824,7 +822,6 @@ mod tests {
         };
         let rail_l = add_line(&mut net, 0.0, TrackKind::Regular, 6, "M1");
         let tram_l = add_line(&mut net, 200.0, TrackKind::Tram, 2, "T1");
-        net.picks_due = vec![rail_l, tram_l];
         let merc = save::decode(&save::convert_frame(&save::encode(&net), FrameKind::Merc).unwrap()).unwrap();
         let mut w = TrackWorld::new(merc);
         let (merged, _) = w.merge_old_stations();

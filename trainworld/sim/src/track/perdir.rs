@@ -136,12 +136,6 @@ impl Network {
         out
     }
 
-    /// The station of `s`'s group (`way_group`) where a run heading `th` (radians, world frame) at
-    /// `s` stops: the nearest whose platform its trains pass on their own track, none of `skip`.
-    pub(crate) fn way_station(&self, s: u32, th: f64, skip: &[u32], legs: bool, cx: &ComplexesOnce) -> Option<u32> {
-        self.way_group(s, legs, cx).into_iter().find(|&m| !skip.contains(&m) && self.serves_heading(m, th))
-    }
-
     /// Heading (radians, world frame) opposite `kept`'s way: `kept.side`, else `leg_heading`, else built platforms.
     pub(crate) fn unserved_heading(&self, kept: crate::track::runs::RunStop) -> Option<f64> {
         let m = kept.node;
@@ -793,24 +787,6 @@ impl Network {
             .map(|x| x.1)
     }
 
-    /// T-3960: the rule from before stored picks (T-3348, T-3605), which a save that stored none is read by: per
-    /// stop a run cannot stop at, the nearest station of its group (`way_group`, no one-way station) whose platform
-    /// that run's trains pass on their own track, none a stop of the line.
-    pub fn old_picks(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, cx: &ComplexesOnce) -> Vec<(u32, u32)> {
-        let mut out: Vec<(u32, u32)> = vec![];
-        let _ = self.way_runs(stops, path, rules, &[], |s, th| {
-            if self.leg_heading(s).is_some() {
-                return None;
-            }
-            let m = self.way_station(s, th, stops, false, cx)?;
-            if !out.contains(&(s, m)) {
-                out.push((s, m));
-            }
-            Some(m)
-        });
-        out
-    }
-
     /// T-3960: of `picks`, the station stop `s` has for a run heading `th` (radians, world frame): one serving that way.
     fn pick_for(&self, picks: &[(u32, u32)], s: u32, th: f64) -> Option<u32> {
         picks.iter().find(|x| x.0 == s && self.serves_heading(x.1, th)).map(|x| x.1)
@@ -881,18 +857,18 @@ impl Network {
         Err(own)
     }
 
-    /// T-3960: the lines a load found no stored picks for (`picks_due`: a save from before them) take the picks the
-    /// rule of that time gives (`old_picks`), so they run as they did; with no undo, before their returns are kept.
-    pub fn keep_old_picks(&mut self) {
-        // (picks change no complex)
-        let cx = ComplexesOnce::new();
-        for l in std::mem::take(&mut self.picks_due) {
-            if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
-                continue;
-            }
-            let picks = self.old_picks(self.line_stops(l), self.line_path(l), self.line_rules(l), &cx);
-            self.line_picks[l as usize] = tidy_picks(&picks, self.line_stops(l), self.line_ones(l));
+    /// Partner return candidate for line `l` before run-1 comparison and route checks: none when `l` is set to run once,
+    /// `partner_back` fails, or a closed loop's mapped lap leaves a cycle gap.
+    pub(crate) fn partner_offer(&self, l: u32, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)]) -> Option<RoutedBack> {
+        if self.set_once(l, stops, path) {
+            return None;
         }
+        let (own, bp) = self.partner_back(stops, path, rules, picks).ok()?;
+        let b = RoutedBack { stops: own, path: bp };
+        if crate::track::net::stops_closed(stops) && self.cycle_gap(&[&b.path]).is_some() {
+            return None;
+        }
+        Some(b)
     }
 
     /// Load fill (partner pass): drop a failing stored return where a one-way/ring line still runs once or
@@ -917,26 +893,19 @@ impl Network {
             let closed = crate::track::net::stops_closed(stops);
             let once = self.set_once(l, stops, path);
             let partner = || -> Option<RoutedBack> {
-                if once {
-                    return None;
-                }
-                let (own, bp) = self.partner_back(stops, path, rules, picks).ok()?;
+                let b = self.partner_offer(l, stops, path, rules, picks)?;
                 let ex1 = &self.line_runs[i][1];
                 let has_pin = crate::track::runs::any_pinned(&self.line_runs[i]);
                 if !ex1.is_empty() && (self.line_exact[i] || has_pin || crate::track::runs::asymmetric(self, &self.line_runs[i], self.line_exact[i], stops, path, self.line_one_way[i])) {
-                    if own.len() != ex1.len() || own.iter().zip(ex1).any(|(&s, x)| s != x.node) {
+                    if b.stops.len() != ex1.len() || b.stops.iter().zip(ex1).any(|(&s, x)| s != x.node) {
                         return None;
                     }
                     if has_pin {
-                        let derived = self.derive_run_exact_stops(&own, &bp, rules.for_run(1), crate::track::runs::Pin::Pinned, picks, path.last().copied());
+                        let derived = self.derive_run_exact_stops(&b.stops, &b.path, rules.for_run(1), crate::track::runs::Pin::Pinned, picks, path.last().copied());
                         if derived.len() != ex1.len() || !derived.iter().zip(ex1).all(|(a, b)| a.same_plat(b)) {
                             return None;
                         }
                     }
-                }
-                let b = RoutedBack { stops: own, path: bp };
-                if closed && self.cycle_gap(&[&b.path]).is_some() {
-                    return None;
                 }
                 self.check_route_with(l, stops, path, false, Some(&b), rules, &self.line_runs[i]).is_ok().then_some(b)
             };

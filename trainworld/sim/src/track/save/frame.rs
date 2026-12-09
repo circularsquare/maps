@@ -7,7 +7,7 @@ use super::{decode, encode};
 
 /// Re-express a save's network in another frame (T-125). Converts in place so every non-geometric
 /// block (schedules, phases, splits, paces, offsets, moves, ranks, rows/hours, daily schedules,
-/// shares, exact stops, picks_due, move_plan off-set) is preserved automatically. Every plane
+/// shares, exact stops, an older save's stop blocks (the load table), move_plan off-set) is preserved automatically. Every plane
 /// coordinate goes through longitude and latitude onto the 1 mm grid, and piece-chainage quantities
 /// (anchor mids, stored spread pushes, stored track eases, rail waypoints, move_plan anchors) rescale
 /// by each piece's new-to-old length ratio.

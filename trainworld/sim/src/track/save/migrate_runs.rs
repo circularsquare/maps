@@ -1,7 +1,6 @@
-//! T-5416: load-time migration of pre-level-72 saves (without `LRS1`) into `Network::line_runs`.
-//! Runs once from `TrackWorld::reload_with` right after `keep_backs`, before `merge_old_stations`.
+//! T-5416 / T-5677: load-time migration of pre-level-72 saves from `load_table` into `line_runs`, before `keep_backs`.
 
-use crate::track::net::{EXACT_ONLY, Network, PathEntry, Pin, RunStop, Runs, StopRules};
+use crate::track::net::{EXACT_ONLY, Network, PathEntry, Pin, RoutedBack, RunStop, Runs, SavedStops, StopRules};
 use crate::track::runs::stops_closed;
 
 impl Network {
@@ -88,26 +87,32 @@ impl Network {
         out
     }
 
-    /// Derive `[run0, run1]` `RunStop` lists for live rail line `l` from its legacy `stops`/`path`/`back`/`ones`/`picks`/`plats`.
-    /// A simple line's one-way stops the player set (`ones`) become the Pinned stop of the run that keeps them.
-    fn derive_legacy_runs(&self, l: u32, pin: Pin) -> Runs {
-        let mut runs = self.derive_legacy_runs_raw(l, pin);
+    /// Derive `[run0, run1]` for rail line `l` from `saved` stop blocks, plus any passing partner return when none was stored.
+    fn derive_legacy_runs(&self, l: u32, pin: Pin, saved: &SavedStops) -> (Runs, Option<RoutedBack>) {
+        let (mut runs, offered) = self.derive_legacy_runs_raw(l, pin, saved);
         if pin == Pin::Auto {
-            for &(st, sd) in self.line_rules(l).ones {
+            for &(st, sd) in &saved.ones {
                 let has = [0, 1].map(|r| runs[r].iter().any(|x| x.serves == st));
-                if sd >= 2 || has[0] == has[1] || !self.can_one_stop(st) {
-                    continue;
-                }
+                if sd >= 2 || has[0] == has[1] || !self.can_one_stop(st) { continue; }
                 for x in runs[if has[0] { 0 } else { 1 }].iter_mut().filter(|x| x.serves == st) {
                     (x.side, x.place, x.pin) = (sd, None, Pin::Pinned);
                 }
             }
         }
-        runs
+        if let Some(ref b) = offered {
+            let rules = StopRules { ones: &saved.ones, plats: &saved.plats, vias: self.line_vias(l), line: Some(l), run: 0 };
+            if self.check_route_with(l, self.line_stops(l), self.line_path(l), false, Some(b), rules, &runs).is_err() {
+                runs[1].clear();
+                return (runs, None);
+            }
+        }
+        (runs, offered)
     }
 
-    fn derive_legacy_runs_raw(&self, l: u32, pin: Pin) -> Runs {
-        let (stops, path, rules, picks) = (self.line_stops(l), self.line_path(l), self.line_rules(l), self.line_picks(l));
+    fn derive_legacy_runs_raw(&self, l: u32, pin: Pin, saved: &SavedStops) -> (Runs, Option<RoutedBack>) {
+        let (stops, path) = (self.line_stops(l), self.line_path(l));
+        let rules = StopRules { ones: &saved.ones, plats: &saved.plats, vias: self.line_vias(l), line: Some(l), run: 0 };
+        let picks = saved.picks.as_slice();
         if path.is_empty() {
             let mut r0 = self.derive_run_exact_stops(stops, path, rules.for_run(0), pin, picks, None);
             let once = self.line_one_way[l as usize] || stops_closed(stops) || stops.len() < 2;
@@ -149,43 +154,48 @@ impl Network {
                     }
                 }
             }
-            return [r0, r1];
+            return ([r0, r1], None);
         }
         let fwd_stops = (!picks.is_empty()).then(|| self.way_stops(stops, path, rules, picks).map(|(fwd, _)| fwd)).flatten();
-        let back = (!self.runs_once(l, stops, path)).then(|| self.back_run(l)).flatten();
-        let run0 = self.derive_run_exact_stops(fwd_stops.as_deref().unwrap_or(stops), path, rules.for_run(0), pin, picks, back.as_ref().and_then(|b| b.1.last().copied()));
-        let run1 = match back {
-            Some((own, b)) => self.derive_run_exact_stops(&own, &b, rules.for_run(1), pin, picks, path.last().copied()),
-            None => vec![],
+        let (back, from_partner) = if self.set_once(l, stops, path) {
+            (None, false)
+        } else if let Some((s, p)) = self.back_run(l) {
+            (Some(RoutedBack { stops: s, path: p }), false)
+        } else if let Some(b) = self.partner_offer(l, stops, path, rules, picks) {
+            (Some(b), true)
+        } else {
+            (None, false)
         };
-        [run0, run1]
+        let run0 = self.derive_run_exact_stops(fwd_stops.as_deref().unwrap_or(stops), path, rules.for_run(0), pin, picks, back.as_ref().and_then(|b| b.path.last().copied()));
+        let run1 = back.as_ref().map_or_else(Vec::new, |b| self.derive_run_exact_stops(&b.stops, &b.path, rules.for_run(1), pin, picks, path.last().copied()));
+        ([run0, run1], if from_partner { back } else { None })
     }
 
-    /// T-5416: populate `line_runs` once on load for every rail line decoded without `LRS1`.
-    /// - Exact with `LXS2`: already populated by `decode.rs` with `Pin::Pinned`, skipped here.
-    /// - Exact with only `LXS1`: derived and marked `Pin::Pinned`.
-    /// - Simple: derived and marked `Pin::Auto`, preserving saved `plats` and `picks` (`serves`).
-    ///
-    /// T-5533: a save from before full cycles (`cycle_lenient`) holds the runs its own build derived; where an exact
-    /// line's stops no longer stand where its path stops (I2: a run-on end stored as the side it leaves by, before
-    /// T-5467), they are derived again as above. Auto stops follow the path in the load's settle pass.
-    pub fn migrate_runs(&mut self) {
+    /// T-5416 / T-5677: take `load_table` and populate `line_runs` for every rail line decoded without `LRS1` (and
+    /// lenient exact lines whose stops are off path, T-5533). Returns whether any line was converted.
+    pub fn migrate_runs(&mut self) -> bool {
+        let table = std::mem::take(&mut self.load_table);
+        let empty = SavedStops::default();
+        let mut changed = false;
         for l in 0..self.line_count() as u32 {
             let i = l as usize;
-            if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || self.line_stops(l).is_empty() {
-                continue;
-            }
+            if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || self.line_stops(l).is_empty() { continue; }
             let stored = !self.line_runs[i][0].is_empty() || !self.line_runs[i][1].is_empty();
-            if stored && !(self.cycle_lenient && self.line_exact[i] && self.stops_off_path(l)) {
-                continue;
-            }
-            // (an exact line's one-way stops are a view of its runs, `refresh_line_views`: the stale runs' go with them)
-            if stored {
-                self.line_ones[i].clear();
-            }
+            if stored && !(self.cycle_lenient && self.line_exact[i] && self.stops_off_path(l)) { continue; }
             let pin = if self.line_exact[i] { Pin::Pinned } else { Pin::Auto };
-            self.line_runs[i] = self.derive_legacy_runs(l, pin);
+            let own;
+            let saved = if stored {
+                own = SavedStops { ones: vec![], picks: self.line_picks[i].clone(), plats: self.line_plats[i].clone() };
+                &own
+            } else {
+                table.lines.get(i).unwrap_or(&empty)
+            };
+            let (runs, offered) = self.derive_legacy_runs(l, pin, saved);
+            self.line_runs[i] = runs;
+            if offered.is_some() { self.line_back[i] = offered; }
+            changed = true;
         }
         self.refresh_line_views();
+        changed
     }
 }

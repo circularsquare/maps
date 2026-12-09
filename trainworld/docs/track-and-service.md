@@ -1561,8 +1561,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   it serves the way run 0 goes, it takes the stop's place in the line's stops and run 0's path is routed through it (the
   stop's picks and boarding-only following, its platform pick and one-way setting going; the old node becomes run 1's pick where it
   serves that way); where it serves only run 1's way (unless the stop is a player-set one-way stop), it is that run's pick even when the stop's own node also serves that way (T-4938: a stored pick naming a sister node of the same station overrides the stop's own node in `way_stops`); a node a
-  run stops at already (the stop's pick in use) takes the stop out, as a tap on the stop does. The markers' tiers read the same. A save from before stored picks takes the ones the old rule gives (`old_picks`: no one-way
-  station, picked or picking), so it runs as it did. Capacity, boarding, money and the stop ways read each run's own
+  run stops at already (the stop's pick in use) takes the stop out, as a tap on the stop does. The markers' tiers read the same. A save from before stored picks gets its stand-ins from the load's settle (R44), so it runs as it did. Capacity, boarding, money and the stop ways read each run's own
   stations; a stop served both ways this way has no half dot. A click adding a one-track station (`best_slot`) also
   tries the others of its complex that do, and keeps the one whose route costs least (the clicked one on a tie).
   Demand follows: the snapshot gives a line's run stations where they differ (`stops` from

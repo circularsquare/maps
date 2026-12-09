@@ -108,10 +108,10 @@ fn t4771_picks_save_by_slot_and_load_on_the_same_tracks() {
     assert!(bytes.windows(4).any(|x| x == b"LPF2"));
     let (back, unread) = save::decode_read(&bytes).unwrap();
     assert_eq!(unread, 0);
-    let slots = |net: &crate::track::net::Network| -> Vec<(u32, u8, Option<u8>)> {
-        net.line_plats(l).iter().map(|&(n, side, p)| (n, side, if n == s { net.edge_recs[xm as usize].slot_of(p) } else { Some(p) })).collect()
+    let slots = |net: &crate::track::net::Network, plats: &[(u32, u8, u8)]| -> Vec<(u32, u8, Option<u8>)> {
+        plats.iter().map(|&(n, side, p)| (n, side, if n == s { net.edge_recs[xm as usize].slot_of(p) } else { Some(p) })).collect()
     };
-    assert_eq!(slots(&back), slots(&a.w.net), "the same tracks");
+    assert_eq!(slots(&back, &back.load_table.lines[l as usize].plats), slots(&a.w.net, a.w.net.line_plats(l)), "the same tracks");
     assert_eq!(save::encode(&back), bytes);
 }
 
