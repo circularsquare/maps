@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-08 (Anita, ~23:20, "lets do the 2 leftovers yeah"): Two track leftovers stay as they are until after the beta. A junction stores which track end pairs with which (T-4826); one nobody has edited since, mostly in old saves, still connects by the old default (slot to slot at a plain joint, else every same-direction track across) and its first edit converts it, so old saves load unchanged (notes/T-4826.md). The side-by-side tag (`Bundle`, T-3949) only groups separate pieces laid side by side (old two-pair quads, track snapped beside track); it goes with T-5489 after 0.5.
 - 2026-12-08 (her ~17:30): Dragging and reshaping built track is not part of 0.5 ("i dont care about dragging track. i dont use it"). T-5481 (every platform names its own track, the last save change) is the last must-land track step before beta.
 - 2026-12-08 (her ~17:45, a-2026-12-07-23): The 0.5 beta gate: every change to what a save holds has landed, and every odd case she reported is a passing scene test ("sure that can be part of it"). Her "try weird things" playtest has no bugs-per-minute bar ("not really quantifiable").
 - 2026-12-08 (T-5543): A shunt reverses the longest train its line's stops take + 40 m past the switch, from the stops alone so router, check and timing agree; none where the track behind is shorter, ends first, or ends at one of the run's stops. Lies: shorter trains shunt further in; insert previews and tier-3 reachability don't shunt.
