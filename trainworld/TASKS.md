@@ -746,6 +746,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5915 [P1] {L:track-simplify} {after:T-5475} Drop the page's edit guesses the worker answers in time
   - Context: Stage 2 of T-5475 (gate notes/T-5475-s2.md). First measure click-to-word on NYC for each guess kind in editGuess.ts (lineGuess, stationGuess, pieceGuess, linkGuess, groupGuess, busGuess); a kind answered within two frames goes.
   - Goal: The page shows an edit from the worker's answer, keeping only the guesses it needs for speed
+- T-5916 [P1] {L:track-simplify} {after:T-5486, T-5475 and T-5685} Edits that close no cycle lay crossovers before routing
+  - Context: Landing 2 of notes/T-5486-plan.md. route_runs writes a stop-to-stop path from the old hop router that lay_line then repairs; it goes, with the turnbacks-off pass of pick_best_runs. The plan settles write_cycle_runs on an empty path, Terminal scissors before a path exists, and removals that keep running. Opus plan, then Neon, about 110 min.
+  - Goal: A line's stored path is only ever a cycle the one router found, and removing an end stop still leaves the line running where a turnback fits
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
