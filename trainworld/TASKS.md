@@ -724,7 +724,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5892 [P2] {L:track-rework} One-way stop hover offers a half it doesn't have
   - Context: Her 12-08 (artifacts/trainworld/review/her-2026-12-08-2300/one-way-stop-boarding-only.png): a split station's stop shows one half dot, as one-way stops do, but its hover offers boarding only for the missing half. Not urgent.
   - Goal: A one-way stop's hover offers boarding or alighting only for the way that stops there
-- T-5532 [P1] {L:track-simplify} Consolidate 5 track split and join remaps into one helper (taking, 2026-12-09, agent t5532)
+- T-5532 [P1] {L:track-simplify} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
@@ -734,7 +734,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5815 [P2] {L:track-simplify} One source for the held capacity row layout
   - Context: line_held's row layout is written out by hand in service.rs (three functions), LineInspector.tsx, capLoad.ts, capLoad.test.ts, checks/t2935-held-count.mjs and the Rust tests; T-5808 widened it and the check silently read the wrong field (review artifacts/trainworld/claude-reviews/t5808.md finding 2).
   - Goal: The row size and offsets come from one place, so widening the row can't leave a reader on the old layout.
-- T-5860 [P1] {L:track-simplify} {after:T-5481} Edit tools and readers find a station's home piece
+- T-5860 [P1] {L:track-simplify} {after:T-5914} Edit tools and readers find a station's home piece
   - Context: Landing 2 of notes/T-5481-design.md. Tool branches widen from anchor_of to home_of (onetrack, oneway, passing, platpic); place_slot, station_tracks, station_base_built, wants_loop and through_station read home_of; slots_moved stops renaming On keys; the four holds-slots guards test for Slot; train tracks match home tracks through stored links. Opus, about 80 minutes.
   - Goal: Every reader and edit tool works for a station stored on its home piece
 - T-5861 [P1] {L:track-simplify} {after:T-5860} Switch every station on track to its home piece
@@ -743,6 +743,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5862 [P1] {L:track-simplify} {after:T-5861} Delete slot stations and the station turning code
   - Context: Landing 4 of notes/T-5481-design.md, pure deletion. Slot, Turned, turn_old_axes, axis_relay_ops, axis_slots, axis_swap, shift_slot_stations, the by-slot and by-axis branches of the five edit tools, and the save writer's slot form. Check whether StationData::one can read its way from the platforms, else leave it to T-5656. Sonnet, about 60 minutes.
   - Goal: One way to save a platform, its track, and no code that turns or mirrors a station
+- T-5914 [P1] {L:track-simplify} {after:T-5481} End stations carried across split, join, re-lay and delete
+  - Context: Landing 1b of notes/T-5481-plan.md. T-5532's remap gains the End arm (split, join) and a Hand variant: a delete hands the station to the piece in line, with keys matched through the joint and Frozen told. anchor_follow_ops re-lays it. Nothing writes an End yet. Neon, about 95 minutes.
+  - Goal: A station stored on its home piece stays on the same tracks through a split, a join, a track count change and a delete of its piece
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
