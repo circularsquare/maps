@@ -142,6 +142,43 @@ fn t5414_cycle_invariants() {
     assert!(!a.line_broken(0) && a.w.net.check_line(0).is_ok());
 }
 
+/// T-5875 (R36): when a click lays crossovers (`auto_crossovers` on), `click_path` sends its tier and the existing
+/// edges of its committed path; with `auto_off` the click refuses with `NeedCrossovers` and `click_path` returns `[-1, -1]`.
+#[test]
+fn t5875_hover_of_a_click_that_lays_crossovers() {
+    // Auto crossovers on: click lays turnback crossovers and adds E; hover matches tier and existing committed edges.
+    {
+        let mut a = api();
+        a.set_auto_crossovers(true);
+        let [w, e] = double_at(&mut a, 0.0);
+        assert_eq!(a.set_line_with_trains(0, &[w], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        let edges_before = a.w.net.edge_count();
+        let hover = a.click_path(0, e);
+        assert!(matches!(hover[0] as i32, 1 | 2 | 4), "expected insert tier, got {hover:?}");
+        assert_eq!(a.toggle_stop(0, e), 0, "{}", a.issues());
+        assert!(a.w.net.edge_count() > edges_before, "click laid crossovers");
+        let committed: std::collections::BTreeSet<u32> = a
+            .line_path(0)
+            .into_iter()
+            .chain(a.line_back_path(0))
+            .map(|p| p >> 1)
+            .collect();
+        for &edge in &hover[2..] {
+            assert!(committed.contains(&(edge as u32)), "hover edge {edge} not in committed {committed:?}");
+        }
+    }
+    // Auto crossovers off: click refuses with NeedCrossovers and hover returns [-1, -1].
+    {
+        let mut a = api();
+        auto_off(&mut a);
+        let [w, e] = double_at(&mut a, 0.0);
+        assert_eq!(a.set_line_with_trains(0, &[w], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.click_path(0, e), vec![-1.0, -1.0]);
+        assert_ne!(a.toggle_stop(0, e), 0, "refused: no turn");
+        assert!(a.issues().contains("NeedCrossovers"), "{}", a.issues());
+    }
+}
+
 /// T-5668: a save below `LOOPS_LEVEL` (79) with a loop whose lap does not close (I1) is mended free and off the undo
 /// history on load; at `LEVEL` (80) it is not mended.
 #[test]

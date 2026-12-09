@@ -371,7 +371,7 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
             a.turn_end(u(0), u(1));
         }
         "insertStopQ" => {
-            a.insert_stop(u(0), u(1));
+            a.click_path(u(0), u(1));
             a.stop_gap(u(0), u(1));
         }
         "dropStop" => {
@@ -512,7 +512,7 @@ fn line_reads(a: &mut TrackApi, l: u32, now: f64) {
     let _ = a.line_stretch_speeds(l);
     let _ = a.passed_stations(l);
     // stop_tiers is left out: tens of seconds a line on Vienna's longest lines natively (T-4116 notes), which
-    // would stall the run; the line tool's single-station read (insert_stop) is an op of its own
+    // would stall the run; the line tool's single-station read (click_path) is an op of its own
     let _ = (a.line_loop(l), a.line_one_way(l), a.line_one_way_by_track(l), a.line_limit(l), a.line_fare_dist(l));
     let _ = (a.line_reversals(l), a.line_stop_ways(l), a.line_end_turns(l), a.line_phases(l), a.line_held(l), a.line_row_held(l), a.line_marks(l));
     let _ = (a.line_hand(l), a.line_group(l), a.line_one_stops(l), a.line_stop_only(l), a.line_weekend(l), a.line_tph_rest(l), a.line_period_count(l), a.line_periods_own(l));

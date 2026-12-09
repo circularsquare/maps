@@ -7,7 +7,7 @@ use crate::track::wasm::test_util::{ones_at, plat_of, stand_in_of};
 
 /// An old two-pair quad 4 km long along y = 0 whose pairs meet again past each end (a hub at x = -400 and 4400, a
 /// double on to a terminal at x = -1200 and 5200): the api, the two pairs' pieces, the terminals' nodes and the plane scale.
-fn quad() -> (TrackApi, [u32; 2], [u32; 2], f64) {
+pub(super) fn quad() -> (TrackApi, [u32; 2], [u32; 2], f64) {
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.set_cash(1e9);
     a.old_quads = true;
@@ -38,7 +38,7 @@ fn quad() -> (TrackApi, [u32; 2], [u32; 2], f64) {
 
 /// The quad with a station across its inner two tracks at the middle and a terminal at each end: the api, the two ends, and
 /// the anchors on the pairs the line may stop at: the one a run going east (x growing) stops at, and the one going west.
-fn rig() -> (TrackApi, [u32; 2], u32, u32, [u32; 2]) {
+pub(super) fn rig() -> (TrackApi, [u32; 2], u32, u32, [u32; 2]) {
     let (mut a, pieces, term, k) = quad();
     for t in term {
         assert_eq!(a.add_station(1, t, 0.0, 0.0, 200, format!("T{t}")), 0, "{}", a.issues());
@@ -54,7 +54,7 @@ fn rig() -> (TrackApi, [u32; 2], u32, u32, [u32; 2]) {
     assert!(east != 0 && west != 0 && a.w.net.station_of(east) == a.w.net.station_of(west));
     (a, pieces, east, west, term)
 }
-fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
+pub(super) fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     id
@@ -145,7 +145,8 @@ fn t4909_a_node_of_no_stop_s_station_is_added_as_before() {
     let l = line(&mut a, &[term[0], term[1]]);
     assert_eq!(a.w.net.stand_in(l, east, &Default::default()), None);
     assert_eq!(a.stand_in_tier(l, east), None);
-    assert!(!a.click_path(l, east).is_empty());
+    let click = a.click_path(l, east);
+    assert!(click.len() > 2 && click[0] >= 1.0, "sister-node insert preview: {click:?}");
     assert_eq!(a.add_stop(l, east), 0, "{}", a.issues());
     // (one of the station's two nodes, as a one-way platform's tap always went: the one whose route is better)
     let stops = a.w.net.line_stops(l);
@@ -178,10 +179,20 @@ fn t4938_tap_on_sister_node_overrides_own_node_that_serves_too() {
     assert!(stand_in_of(&a.w.net, l).is_empty());
     assert_eq!(a.w.net.stand_in(l, east_only, &Default::default()), Some(StandIn::Pick { stop: both, heading: 2.0 * std::f64::consts::PI }));
     assert_eq!(a.stand_in_tier(l, east_only), Some(1.0));
-    assert!(a.click_path(l, east_only).is_empty(), "no forward stroke change");
+    let pick_hover = a.click_path(l, east_only);
+    assert_eq!((pick_hover[0], pick_hover[1]), (-1.0, -1.0), "pick keeps bulk tier");
     // Tap on `east_only` picks it for run 1
     assert_eq!(a.add_stop(l, east_only), 0, "{}", a.issues());
     let n = &a.w.net;
+    let live_edges: Vec<f64> = {
+        let back = n.line_back[l as usize].as_ref().map_or(&[][..], |b| b.path.as_slice());
+        crate::track::net::app_path(n.line_path(l))
+            .into_iter()
+            .chain(crate::track::net::app_path(back))
+            .map(|p| (p >> 1) as f64)
+            .collect()
+    };
+    assert_eq!(&pick_hover[2..], live_edges.as_slice(), "pick preview equals live path and return after tap");
     assert_eq!(n.line_stops(l), &[term[1], both, term[0]], "stops unchanged");
     assert_eq!(stand_in_of(n, l), &[(both, east_only)], "sister node picked for run 1");
     assert_eq!(n.line_path(l), &path[..], "forward path unchanged");

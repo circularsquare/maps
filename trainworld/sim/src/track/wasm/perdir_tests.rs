@@ -323,7 +323,7 @@ fn t4715_staggered_tram_stops_y_branch_and_straight() {
         assert!(a.w.net.path_reversals(a.w.net.line_path(l)).is_empty(), "right_hand={right_hand}: no forward reversal");
         // One-track stop on a facing-back branch: best_slot refuses candidates introducing reversals.
         auto_off(&mut a);
-        assert!(a.insert_stop(l, back_branch).is_empty(), "right_hand={right_hand}: reversing one-track stop refused");
+        assert_eq!(a.click_path(l, back_branch), vec![-1.0, -1.0], "right_hand={right_hand}: reversing one-track stop refused");
         assert_ne!(a.add_stop(l, back_branch), 0, "right_hand={right_hand}: add_stop refuses reversing one-track stop");
         assert_eq!(a.w.net.line_stops(l), &[p, s_out, q], "right_hand={right_hand}: stops unchanged");
     }

@@ -33,8 +33,7 @@ fn a_hand_order_is_kept_until_sorted() {
     assert!(a.line_hand(id));
     assert_eq!(a.line_reversals(id), [1.0], "trains reverse at A");
     // a click adds X2 where it costs least, the rest as they were, and nothing straightens them
-    let stops: Vec<u32> = a.insert_stop(id, x2).iter().map(|&x| x as u32).collect();
-    assert_eq!(a.set_stops(id, &stops), 0, "{}", a.issues());
+    assert_eq!(a.add_stop(id, x2), 0, "{}", a.issues());
     let got = a.w.net.line_stops(id).to_vec();
     assert_eq!(got.iter().filter(|&&s| s != x2).copied().collect::<Vec<_>>(), [x1, sa, sb], "{got:?}");
     assert!(a.line_hand(id));

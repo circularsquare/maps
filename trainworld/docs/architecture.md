@@ -272,8 +272,8 @@ Web first, so it can be shared as a link.
   switched off station is drawn from its flags changed; Double up's new pair comes with the word (`pieces`: the model's
   own points, drawn as blueprint). A guess sent waits for its
   answer however long its ground takes (a 120 s backstop); one never sent goes after 15 s. The line tool draws a stop click's path at the click from
-  a read of it taken while the pointer was over that station (`clickPath`: the path once taken out or added, the return
-  run's too), valid while no edit has been sent since it was asked, and asked again behind each click, since the worker
+  a read of it taken while the pointer was over that station (`clickPath`: a dry run of `toggle_stop` returning the
+  insert tier, reversal station and existing edges of the path and return), valid while no edit has been sent since it was asked, and asked again behind each click, since the worker
   answers in message order [T-4147, T-4097]; failing that, a first or last stop taken out from the network's stretches
   when that network shows the world's stops. The line panel's Delete line hides the line at the click. The network, trips,
   boarding hour and demand's snapshot follow at once in pieces (a click arriving before they finish goes ahead and shares

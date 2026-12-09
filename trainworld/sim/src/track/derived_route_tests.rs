@@ -140,10 +140,9 @@ fn t4036_stop_clicked_at_anchor_as_split() {
             let (b0, a) = (at(&w, -3000.0, 0.0), at(&w, 0.0, 0.0));
             let mut api = api_of(w);
             // line 0 runs B0 to D past the station; the preview and the click agree
-            let shown = api.insert_stop(0, m);
+            let preview = api.click_path(0, m);
             assert_eq!(api.add_stop(0, m), 0, "{what}: {}", api.issue_text());
-            let stops: Vec<f64> = api.world_mut().net.line_stops(0).iter().map(|&s| s as f64).collect();
-            assert_eq!(shown, stops, "{what}");
+            assert!(preview.len() > 2 && preview[0] == 1.0, "{what}: {preview:?}");
             assert_eq!(api.world_mut().net.line_stops(0).len(), 3, "{what}: {:?}", api.world_mut().net.line_stops(0));
             assert_eq!(api.world_mut().net.line_stops(0)[1], m, "{what}");
             // a new line B0 - A, then the station clicked: it goes on the end, past A

@@ -180,6 +180,8 @@ fn t5475_previews_leave_the_game_as_it_was() {
                 any_off_line_reachable = true;
             }
             check(&mut t, "platform_reach");
+            let _ = t.click_path(l, s);
+            check(&mut t, "click_path");
         }
         if tracks == 2 {
             assert!(any_off_line_reachable, "at least one off-line platform must be reachable");

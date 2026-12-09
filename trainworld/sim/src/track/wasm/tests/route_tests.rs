@@ -127,14 +127,20 @@ fn stop_tiers_follow_the_line_tool() {
     // and a click does what the marker says
     let path = a.line_path(id);
     for (n, t) in want {
-        let stops: Vec<u32> = a.insert_stop(id, n).iter().map(|&s| s as u32).collect();
-        assert_eq!(stops.is_empty(), t == 0.0 || t == 3.0, "station {}", a.w.net.station_name(n));
-        if stops.is_empty() {
+        let click = a.click_path(id, n);
+        if t == 0.0 || t == 3.0 {
+            assert_eq!(click[0], -1.0, "station {}", a.w.net.station_name(n));
+            if t == 3.0 {
+                assert_eq!(click.len(), 2, "unreachable station draws nothing ahead");
+                assert_ne!(a.add_stop(id, n), 0, "unreachable station refused");
+            }
             continue;
         }
-        let guess: std::collections::BTreeSet<u32> = a.click_path(id, n).iter().map(|&e| e as u32).collect();
+        assert_eq!(click[0], t, "click_path tier for {}", a.w.net.station_name(n));
+        assert_eq!(click[1], if n == facing_back { last as f64 } else { -1.0 }, "click_path reversal for {}", a.w.net.station_name(n));
+        let guess: std::collections::BTreeSet<u32> = click[2..].iter().map(|&e| e as u32).collect();
         let live_before: std::collections::BTreeSet<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
-        assert_eq!(a.set_stops(id, &stops), 0, "{}", a.issues());
+        assert_eq!(a.add_stop(id, n), 0, "{}", a.issues());
         let grown = a.line_path(id);
         // T-4147: the path read at the hover is the one the click's edit takes (excluding any new turnback pieces laid by the edit)
         assert_eq!(guess, grown.iter().chain(&a.line_back_path(id)).map(|&p| p >> 1).filter(|e| live_before.contains(e)).collect(), "station {}", a.w.net.station_name(n));
@@ -148,13 +154,16 @@ fn stop_tiers_follow_the_line_tool() {
     // T-4097: the path read over a stop is the one taking it out takes, round the bypass too
     for via in [between, bypass] {
         assert_eq!(a.set_stops(id, &[first, via, last]), 0, "{}", a.issues());
-        let guess: std::collections::BTreeSet<u32> = a.click_path(id, via).iter().map(|&e| e as u32).collect();
+        let click = a.click_path(id, via);
+        assert_eq!((click[0], click[1]), (-1.0, -1.0), "removal keeps bulk tier");
+        let guess: std::collections::BTreeSet<u32> = click[2..].iter().map(|&e| e as u32).collect();
         let was = a.line_path(id);
         assert_eq!(a.take_stop(id, via), 0, "{}", a.issues());
         assert_eq!(a.line_stops(id), vec![first, last]);
         assert_eq!(guess, a.line_path(id).iter().chain(&a.line_back_path(id)).map(|&p| p >> 1).collect(), "station {}", a.w.net.station_name(via));
         assert_eq!(was == a.line_path(id), via == between, "only the bypass moves the path");
-        assert!(a.take_path(id, via).is_empty(), "no stop now");
+        let after = a.click_path(id, via);
+        assert_eq!(after[0], if via == between { 1.0 } else { 2.0 }, "an insert now");
         assert_eq!(a.undo(), 0);
         assert_eq!(a.undo(), 0);
     }
@@ -177,9 +186,8 @@ fn a_station_past_a_headshunt_reverses_at_the_track_end() {
     let tier = |n: u32| raw.chunks(3).find(|c| c[0] as u32 == n).map(|c| (c[1], c[2])).unwrap();
     assert_eq!(tier(br), (4.0, x as f64));
     assert_eq!(tier(t), (1.0, -1.0));
-    let stops: Vec<u32> = a.insert_stop(id, br).iter().map(|&s| s as u32).collect();
-    assert_eq!(stops, vec![m, br]);
-    assert_eq!(a.set_stops(id, &stops), 0, "{}", a.issues());
+    assert_eq!(a.add_stop(id, br), 0, "{}", a.issues());
+    assert_eq!(a.line_stops(id), vec![m, br]);
     assert_eq!(a.line_end_turns(id), vec![x as f64]);
     assert!(a.line_reversals(id).is_empty());
     let split = a.line_dwell_split(id);
@@ -265,8 +273,9 @@ fn the_first_stop_closes_and_opens_a_loop() {
     assert_eq!(a.line_loop(id), 1, "a circle");
     assert_eq!(tier(&a, ns[0]), 6.0, "opens");
     // S4 and S5 lie on the closing stretch: added between S3 and the closing S0
-    let grown: Vec<u32> = a.insert_stop(id, ns[4]).iter().map(|&s| s as u32).collect();
-    assert_eq!(grown, vec![ns[0], ns[1], ns[2], ns[3], ns[4], ns[0]]);
+    assert_eq!(a.add_stop(id, ns[4]), 0, "{}", a.issues());
+    assert_eq!(a.line_stops(id), vec![ns[0], ns[1], ns[2], ns[3], ns[4], ns[0]]);
+    assert_eq!(a.undo(), 0);
     assert_eq!(tier(&a, ns[5]), 1.0, "on the loop's path");
     assert_eq!(a.set_stops(id, &ns[..4]), 0);
     assert_eq!(a.line_loop(id), 0);

@@ -445,15 +445,9 @@ function applyInner(op: EditOp): Applied {
       return out.r === 2 ? { ...out, r: INSERT_REFUSED } : out;
     }
     case "toggleStop": {
-      const before = [...a.line_stops(op.line)];
-      if (!before.includes(op.station)) {
-        const set = () => a.add_stop(op.line, op.station);
-        const out = op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
-        return out.r === 2 ? { ...out, r: INSERT_REFUSED } : out;
-      }
-      // (every visit out, a loop closed again on its new first stop: `TrackApi.take_stop`, whose path `take_path` reads ahead)
-      const set = () => a.take_stop(op.line, op.station);
-      return op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
+      const set = () => a.toggle_stop(op.line, op.station);
+      const out = op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
+      return out.r === 2 ? { ...out, r: INSERT_REFUSED } : out;
     }
     case "oneWayStop": {
       const set = () => a.one_way_stop(op.line, op.station);

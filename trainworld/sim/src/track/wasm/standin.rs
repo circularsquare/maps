@@ -2,7 +2,7 @@
 //! (`Network::stand_in`, notes/T-4909.md): it moves one run's stop to that node, or takes the stop out where it is in use.
 
 use super::*;
-use super::lines::{drawn_edges_memo, edited_stops_memo};
+use super::lines::edited_stops_memo;
 use crate::track::perdir::StandIn;
 
 impl TrackApi {
@@ -32,24 +32,6 @@ impl TrackApi {
             Ok(code) => code,
             Err(_) => self.refuse(Issue::LinePath { line: id }),
         }
-    }
-
-    /// The edges (path order) `stand_in_tap` would leave the line's strokes drawing, for the hover (`click_path`'s own
-    /// twin): Some(empty) where a run's pick changes and the stops stay.
-    pub(super) fn stand_in_path(&self, line: u32, station: u32) -> Option<Vec<f64>> {
-        let net = &self.w.net;
-        Some(match net.stand_in(line, station, &Default::default())? {
-            StandIn::Out(s) => self.take_path(line, s),
-            StandIn::Pick { .. } => vec![],
-            StandIn::Swap(s) => {
-                let mut d = net.line_data(line)?;
-                swap_in(net, &mut d, s, station);
-                let rr = d.run_rules(net);
-                let mut memo = HopMemo::new();
-                let (stops, path) = edited_stops_memo(net, &d.stops, d.hand, d.rules(&rr, line), &mut memo)?;
-                drawn_edges_memo(net, line, &stops, &path, d.rules(&rr, line), &mut memo)
-            }
-        })
     }
 
     /// `stop_tiers`' tier for station node `n` that stands in for a stop of line `line` (0 in use, 1 a run's pick would

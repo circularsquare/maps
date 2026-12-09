@@ -530,14 +530,13 @@ pub(super) fn beats_choice(
 }
 
 /// Score candidate `Runs` on the one router: existing track first (`route_existing_in` + `line_cycle_cost`, ranked by
-/// `beats_choice`), then for clicks only: `route_runs` when turnbacks are off, then `propose_cycle`.
+/// `beats_choice`), then `route_runs` when turnbacks are off, then `propose_cycle`.
 pub(super) fn choose_runs(
     net: &Network,
     id: u32,
     d0: &LineData,
     cands: &[Runs],
     one_track: bool,
-    clicks: bool,
     turnbacks_enabled: bool,
     memo: &mut super::route_search::HopMemo,
 ) -> Option<(usize, (u8, f64), Option<LineData>)> {
@@ -576,9 +575,6 @@ pub(super) fn choose_runs(
     }
     if let Some((i, rank, _, ld)) = best {
         return Some((i, (1, rank), Some(ld)));
-    }
-    if !clicks {
-        return None;
     }
     if !turnbacks_enabled {
         let mut best2: Option<(usize, f64)> = None;

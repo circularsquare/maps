@@ -1206,8 +1206,8 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
 the line panel (Edit stops). Map clicks price the line's pass through the station (if it already passes it) or the
 four straight-line-nearest insertion slots on the one cycle router (`choose_runs`, `route_existing` + `line_cycle_cost`),
 keeping the existing stop order and picking the shortest routed cycle time in effective seconds (T-5685). The hover
-preview draws that winning routed path and its return (`insert_path`),
-drawing nothing where only new crossovers reach the station. Every stop edit of an open line whose route then
+preview runs the click itself in dry mode (`click_path`) and draws the existing edges of its path and return,
+drawing only existing track where the click lays new crossovers. Every stop edit of an open line whose route then
 reverses also tries its stops again one at a time via `best_slot` and `order_cost` (metres, each reversal counting
 twice the route's length, at least 5 km, `REVERSAL_INSERT_M`, T-1899, until T-5684) and
 takes that order when it reverses fewer times and costs less (`straighten`), unless the player set
@@ -1284,7 +1284,7 @@ running line's trains stop at then wins over one they do; then the nearest.
   does; until the answer lands an estimate from the track graph shows on entering, and after an edit
   the last answer stands with only the stops changed (T-648), or whole while the stops are the ones it was for (T-4223). A click on a marker adds or removes a stop and
   nothing else (T-3109, trains and trams alike): on a station that is no stop it is one edit (`insertStop`): the
-  worker fits the station in where `TrackApi::insert_stop` puts it, among the stops it holds then, and never turns
+  worker fits the station in where `TrackApi::add_stop` puts it, among the stops it holds then, and never turns
   the line around a loop (`TrackApi::add_stop`, T-3140, track-and-service.md "Only the right click turns an end"); on a stop it
   takes out every visit of it (`setStops`), and a loop that loses its first stop closes again on its new first stop.
   A **shift-click** (T-3711, mouse only; `oneWayStop`, `TrackApi::one_way_stop`) adds the station as a stop served
@@ -1339,8 +1339,9 @@ running line's trains stop at then wins over one they do; then the nearest.
   stop. Right click one to loop back there." ("Tap ... Hold one to loop back there." by touch). On touch it also has
   a Loop button (T-3118; "Loop back" in the bus tool above): pressed, the next tap on a marker is a right click.
 - Hover says "Click to add a stop", "Click to add a stop and change the route", "Click to add a
-  stop. Trains reverse at <station>" (`stop_tiers` gives tier 4 with the station; "at the end of
-  the track" for a bare track end), "Click to remove
+  stop. Trains reverse at <station>" (over a hovered station, the words come from running its click
+  in dry mode via `click_path` and `insert_tier`, falling back to `stop_tiers` when the click does not
+  add a stop; "at the end of the track" for a bare track end), "Click to remove
   the stop", "One-way track runs the wrong way" (tier 11, T-5193: track joins the station to the
   line at the track level when one-way direction is ignored, so a click names one-way track and
   does not flash a missing-track gap), or "No track joins it to this line", under the station's

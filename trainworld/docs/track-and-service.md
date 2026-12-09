@@ -1792,7 +1792,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   so a faster crossover always beats detouring around a far end loop (players who want a slower end
   loop can add a waypoint or exact stop).
   **Only the right click turns an end** (T-3140, `TrackApi::add_stop`, the line tool's click): a click puts
-  the station in where `insert_stop` puts it and never turns the line around a loop or sets it one way, so
+  the station in where `add_stop` puts it and never turns the line around a loop or sets it one way, so
   a line clicked onto a loop runs out onto it and back (both ways). A balloon's stem still grows past its
   turning stop (`slot_orders` tries the station before the first stop and after the last there, and `settle_edit`
   clears the loop kind during pricing as the commit does), so a loop

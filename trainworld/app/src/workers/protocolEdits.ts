@@ -217,7 +217,7 @@ export type EditOp =
   | { op: "addLine"; stops: NodeId[]; name: string; colour: string; autoFast?: boolean }
   | { op: "copyLine"; line: number; name?: string }
   | { op: "setStops"; line: number; stops: NodeId[]; autoFast?: boolean }
-  /** T-648: the station put in where the line tool's search fits it best (`TrackApi::insert_stop`),
+  /** T-648: the station put in where the line tool's search fits it best (`TrackApi::add_stop`),
    * then set as `setStops`; refused with "InsertStop" when no track joins it in */
   | { op: "insertStop"; line: number; station: NodeId; autoFast?: boolean }
   /** T-3711, a shift-click in the line tool: the station made a stop served one way only (added where insertStop
@@ -569,7 +569,7 @@ export type ToClock =
       kind: "query";
       seq: number;
       q:
-        | { what: "insertStop"; line: number; station: number }
+        /** T-5875: dry run of `toggle_stop`, returning `[tier, reversalNode, ...existingEdgeIds]` (`tier = -1` keeps bulk tier). */
         | { what: "clickPath"; line: number; station: number }
         | { what: "stopTiers"; line: number }
         | { what: "markerTiers"; line: number }

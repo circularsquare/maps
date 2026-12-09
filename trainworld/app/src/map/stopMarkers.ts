@@ -37,7 +37,7 @@ import { fractionAlong, pointAlong } from "./stationSnap";
 import { editsSentCount } from "../game/pending";
 import { gameStamp, queryClock } from "../workers/clockClient";
 import { GapFlash } from "./gapFlash";
-import { hoverStop } from "./lineToolAhead";
+import { hoverStop, hoverTier } from "./lineToolAhead";
 import { tagLines } from "./labelLayout";
 import type { Overlay } from "./overlay";
 import { hot, onHot, setToolHot } from "./hovered";
@@ -105,6 +105,8 @@ export function sizeAt(zoom: number): number {
   return SIZE[SIZE.length - 1][1];
 }
 
+const TIER_NAMES: StopTier[] = ["on", "route", "reroute", "cut", "reverse", "close", "open", "turn", "unturn", "tram", "port", "oneWay"];
+
 /**
  * The tiers as the clock worker works them out (`TrackApi::marker_tiers` + `TrackApi::loop_tiers`, T-237, T-5794): per station node
  * its tier, 0 on, 1 route, 2 reroute, 3 cut, 4 reverse, 5 close, 6 open, 7 turn, 8 unturn, 9 tram, 10 port, 11 oneWay, and for 4
@@ -112,14 +114,13 @@ export function sizeAt(zoom: number): number {
  * an end that the line can carry on to is on route. Passing `into` overlays `loop_tiers` onto an existing map.
  */
 function tiersFrom(d: Float64Array, w: WorldView, revAt: Map<string, string>, into?: Map<string, StopTier>): Map<string, StopTier> {
-  const names: StopTier[] = ["on", "route", "reroute", "cut", "reverse", "close", "open", "turn", "unturn", "tram", "port", "oneWay"];
   const byNum = new Map(w.save.stations.map((s) => [s.num, s.id]));
   const out = into ?? new Map<string, StopTier>();
   if (!into) revAt.clear();
   for (let i = 0; i + 2 < d.length; i += 3) {
     const id = byNum.get(d[i]);
     if (id === undefined) continue;
-    out.set(id, names[d[i + 1]] ?? "cut");
+    out.set(id, TIER_NAMES[d[i + 1]] ?? "cut");
     // a node that is no station is a bare track end (T-797 B3): ""
     if (d[i + 1] === 4) revAt.set(id, byNum.get(d[i + 2]) ?? "");
   }
@@ -296,6 +297,7 @@ export class StopMarkers {
   private exact = false;
   private visits: number[] = [];
   private levels = new Map<string, number>();
+  private byNum = new Map<number, string>();
   private hotPlat: string | null = null;
   private hotStation: string | null = null;
 
@@ -406,6 +408,7 @@ export class StopMarkers {
       this.box.style.setProperty("--ct", inkOn(this.colour));
       this.box.classList.toggle("exact", this.exact);
       this.names = new Map(w.save.stations.map((s) => [s.id, s.name]));
+      this.byNum = new Map(w.save.stations.map((s) => [s.num, s.id]));
       this.levels = new Map(w.save.stations.map((s) => [s.id, s.level]));
       // After an edit to the same line the worker's last tiers stand until its new answer, with only
       // the stops changed; the estimate disagrees with them past the line's ends, and showing it in
@@ -1139,7 +1142,8 @@ export class StopMarkers {
     const middle = ends.length >= 3 && ends[0] !== ends[ends.length - 1] && id !== ends[0] && id !== ends[ends.length - 1];
     const shift = touchInput.peek() ? [] : this.oneStops.has(id) ? [t("stopMarkers.shiftBothWays")] : middle && !this.oneWay.has(id) ? [t("stopMarkers.shiftOneWay")] : [];
     const shiftAdd = touchInput.peek() || this.closedLine() ? [] : [t("stopMarkers.shiftAddOneWay")];
-    switch (this.tierOf(id)) {
+    const hv = this.line ? hoverTier(this.line.num, Number(id)) : null;
+    switch (hv ? (TIER_NAMES[hv[0]] ?? "cut") : this.tierOf(id)) {
       case "on": return [name, t("stopMarkers.remove"), ...shift, ...(this.closedLine() ? [t("stopMarkers.rightOpen")] : [])];
       case "close": return [name, t("stopMarkers.remove"), t("stopMarkers.rightClose")];
       case "open": return [name, t("stopMarkers.remove"), t("stopMarkers.rightOpen")];
@@ -1148,7 +1152,7 @@ export class StopMarkers {
       case "route": return [name, t("stopMarkers.add"), ...shiftAdd];
       case "reroute": return [name, t("stopMarkers.addReroute"), ...shiftAdd];
       case "reverse": {
-        const at = this.revAt.get(id);
+        const at = hv ? (this.byNum.get(hv[1]) ?? "") : this.revAt.get(id);
         return [name, at === "" ? t("stopMarkers.reverseEnd", { tram: this.tram }) : this.names.get(at ?? "") ? t("stopMarkers.reverseAt", { name: this.names.get(at ?? ""), tram: this.tram }) : t("stopMarkers.reverseSome", { tram: this.tram }), ...shiftAdd];
       }
       case "tram": return [name, t("issues.tramTrack")];
@@ -1234,8 +1238,17 @@ export class StopMarkers {
       if (this.reasonFor === null) this.showTag([this.names.get(id) ?? t("stopMarkers.station"), t("exactStops.clickAddStop")], px, py);
       return;
     }
-    // (a click there adds or takes out a stop: its path is read ahead, T-4147, T-4097)
-    if (this.line && h?.side === null && !NO_CLICK_TIERS.has(this.tierOf(id))) hoverStop(this.line.num, Number(id));
+    // (a click there adds or takes out a stop: its path and insert tier are read from a dry run, T-4147, T-4097, T-5875)
+    if (this.line && h?.side === null && !NO_CLICK_TIERS.has(this.tierOf(id))) {
+      const lineNum = this.line.num;
+      hoverStop(lineNum, Number(id), () => {
+        if (this.line?.num !== lineNum || this.reasonFor !== null || this.tag.style.display === "none") return;
+        const p = this.pointer;
+        if (!p) return;
+        const cur = this.hit(p.px, p.py);
+        if (cur?.id === id && cur.side === null) this.showTag(this.words(id, null, 0), p.px, p.py);
+      });
+    }
     if (this.reasonFor !== null && this.reasonFor !== id) this.hideTag();
     this.hoverPlat = h && h.side !== null ? { id, side: h.side, place: h.place, px, py } : null;
     if (this.line && h && h.side !== null) this.askPlatReach(id);

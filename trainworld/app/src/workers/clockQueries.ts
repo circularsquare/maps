@@ -16,7 +16,6 @@ type QueryHandlers = {
 };
 
 const QUERY_HANDLERS: QueryHandlers = {
-  insertStop: (a, q) => a.insert_stop(q.line, q.station),
   clickPath: (a, q) => a.click_path(q.line, q.station),
   stopTiers: (a, q) => a.stop_tiers(q.line),
   markerTiers: (a, q) => a.marker_tiers(q.line),

@@ -15,7 +15,7 @@ const BUDGET: [(&str, [u32; ALL.len()]); 6] = [
     ("order", [11, 15, 12, 20, 12, 24]),
     ("undo", [10, 13, 10, 11, 12, 10]),
     ("drop end stop", [11, 15, 10, 16, 12, 17]),
-    ("stop hover", [10, 10, 10, 10, 10, 14]),
+    ("stop hover", [11, 16, 10, 16, 14, 22]),
     ("stop click", [11, 16, 10, 16, 14, 22]),
     ("service build", [11, 10, 10, 10, 10, 10]),
 ];
@@ -83,13 +83,13 @@ fn edit_scans_real_nyc() {
     near.sort_by(|&p, &q| a.w.net.passage_m(mid, p).total_cmp(&a.w.net.passage_m(mid, q)).then(p.cmp(&q)));
     let s = near
         .into_iter()
-        .find(|&n| !a.insert_path(l, n).is_empty())
+        .find(|&n| a.click_path(l, n).len() > 2)
         .expect("a station off line 1's path reachable on existing track");
     assert_eq!(s, 38, "the NYC save changed: pick the station again");
     take();
 
     let t = std::time::Instant::now();
-    assert!(!a.insert_path(l, s).is_empty());
+    assert!(a.click_path(l, s).len() > 2);
     let hc = check("stop hover", t);
     assert!(hc[Scan::RouteCycle as usize] >= 2, "stop hover must exercise shortlist, not stopped_at");
 

@@ -380,29 +380,47 @@ impl TrackApi {
             if !(0..self.w.net.line_count() as u32).any(|l| self.w.net.line_ok(l) && self.w.net.line_name[l as usize] == name) { return name; }
         }
     }
-    /// Try the shortlisted insertion slots on the one router.
-    pub fn insert_stop(&self, line: u32, station: u32) -> Vec<f64> {
-        self.best_runs(line, station, false).map_or(vec![], |(runs, ld)| {
-            ld.map_or_else(|| runs[0].iter().map(|s| s.serves).collect(), |ld| ld.stops)
-                .into_iter()
-                .map(|s| s as f64)
-                .collect()
-        })
-    }
-    /// T-4147: the edges (path order, one entry a path step, then the return run's, `drawn_edges`) the line's path would
-    /// take once `add_stop` commits `station`, read while the pointer is over the station so a click can draw them before
-    /// the edit is applied. Empty where existing track cannot route it.
-    pub fn insert_path(&self, line: u32, station: u32) -> Vec<f64> {
-        self.best_runs(line, station, false).and_then(|(_, ld)| ld).map_or(vec![], |ld| drawn_edges(&ld))
-    }
-    /// T-4097: the edges a plain click on `station` leaves the line's strokes drawing: `take_path` on one of its stops,
-    /// else `insert_path`, as the worker's `toggleStop` tells them apart. Read in message order, so a read asked after a
-    /// stop click is of the line that click left.
-    pub fn click_path(&self, line: u32, station: u32) -> Vec<f64> {
-        if let Some(edges) = self.stand_in_path(line, station) {
-            return edges;
+    /// The line tool's plain click on `station`: takes it out when it is a stop, else adds it (or taps a stand-in).
+    pub fn toggle_stop(&mut self, id: u32, station: u32) -> u32 {
+        if self.w.net.line_ok(id) && self.w.net.line_stops(id).contains(&station) {
+            self.take_stop(id, station)
+        } else {
+            self.add_stop(id, station)
         }
-        if self.w.net.line_ok(line) && self.w.net.line_stops(line).contains(&station) { self.take_path(line, station) } else { self.insert_path(line, station) }
+    }
+    /// T-5875 (R36): dry-run preview of a plain click (`toggle_stop`) on `station`: `[tier, reversal, edges...]`.
+    /// `tier` is 1, 2 or 4 (`insert_tier`) when the dry click added `station` (or its sister node) as a stop,
+    /// else `-1` when the click is refused or adds no stop so the bulk tier stands. `edges` are the existing edges the click leaves drawn.
+    pub fn click_path(&mut self, line: u32, station: u32) -> Vec<f64> {
+        let Some(before) = self.w.net.line_data(line) else { return vec![] };
+        if before.bus.is_some() || before.ferry.is_some() {
+            return vec![];
+        }
+        let prev_stops = before.stops;
+        let prev_app = crate::track::net::app_path(&before.path);
+        let prev_turns = turn_nodes(&self.w.net, &prev_stops, &before.path);
+        let (tier, at, edges) = self.dry(false, |a| {
+            let r = a.toggle_stop(line, station);
+            if r != 0 {
+                return (-1.0, -1.0, vec![]);
+            }
+            let Some(ld) = a.w.net.line_data(line) else {
+                return (-1.0, -1.0, vec![]);
+            };
+            let adds = !prev_stops.contains(&station) && (ld.stops.contains(&station) || ld.stops.len() > prev_stops.len());
+            let (tier, at) = if adds { insert_tier(&a.w.net, &prev_app, &prev_turns, &ld.stops, &ld.path) } else { (-1.0, -1.0) };
+            let edges = drawn_edges(&a.w.net, line, &ld);
+            (tier, at, edges)
+        }).value;
+        let mut out = Vec::with_capacity(2 + edges.len());
+        out.push(tier);
+        out.push(at);
+        for e in edges {
+            if self.w.net.edge_ok(e) {
+                out.push(e as f64);
+            }
+        }
+        out
     }
     /// T-4097 / T-5416 §2.3: the line tool's plain click on a stop: every visit of `station` out, never refusing.
     pub fn take_stop(&mut self, id: u32, station: u32) -> u32 {
@@ -413,30 +431,7 @@ impl TrackApi {
         d.runs = removal_runs(&self.w.net, id, &d, |s| s.node != station && s.serves != station);
         self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Removal, true).unwrap_or(0)
     }
-    /// T-4097: the edges (path order) the line's path would take once `take_stop` takes `station` out, read while the
-    /// pointer is over the stop so a click can draw them before the edit is applied (`insert_path`'s twin). Empty where
-    /// it is no stop of the line or the edit would be refused.
-    pub fn take_path(&self, line: u32, station: u32) -> Vec<f64> {
-        let net = &self.w.net;
-        let Some(mut d) = net.line_data(line) else { return vec![] };
-        if d.bus.is_some() || d.ferry.is_some() || !d.stops.contains(&station) {
-            return vec![];
-        }
-        d.runs = removal_runs(net, line, &d, |s| s.node != station && s.serves != station);
-        // the planner `take_stop` commits through, so the hover draws what the click does
-        let Some(ld) = self.plan_removal_ops(line, d).into_iter().find_map(|op| match op {
-            Op::Line { data: Some(ld), .. } => Some(ld),
-            _ => None,
-        }) else {
-            return vec![];
-        };
-        if ld.path.is_empty() {
-            return vec![];
-        }
-        let rr = ld.run_rules(net);
-        drawn_edges_memo(net, line, &ld.stops, &ld.path, ld.rules(&rr, line), &mut HopMemo::new())
-    }
-    /// The line tool's click: `station` put in where `insert_stop` puts it, as `set_stops` takes those
+    /// The line tool's click: `station` put in where `best_runs` fits it, as `set_stops` takes those
     /// stops. T-4909: another stop node of a stop's station (or a stop's pick in use) is no new stop: it moves a run's
     /// stop to that node, or takes the stop out where it is in use (`Network::stand_in`). A line never turns round a loop by itself; the right click does that (T-3140, `turn_end`).
     /// 2 when there is nowhere to put it.
@@ -763,7 +758,7 @@ impl TrackApi {
     /// line round it (`turn_end`), 8 that stop on a line so turned, where a click opens it again
     /// (`open_loop`, T-3021), 9 a train line reaches it only over tram track (T-3889), 10 a ferry port (T-3911),
     /// 11 track joins it to the line but one-way track direction blocks it (T-5193). Worked out with
-    /// `insert_stop`'s own search, so the markers say what a click does. Empty if the line is not there.
+    /// `best_insert`'s search, so the markers say what a click does. Empty if the line is not there.
     /// Invariant (T-5794, R36): `stop_tiers(n)` == `loop_tiers(n)` where `loop_tiers` lists `n`, else
     /// `marker_tiers(n)`; all three share `tier_head` and `tiers_in`.
     pub fn stop_tiers(&self, line: u32) -> Vec<f64> {
@@ -852,6 +847,7 @@ impl TrackApi {
         let Some(line_d) = net.line_data(line) else { return vec![] };
         let stops = net.line_stops(line);
         let old = net.line_path(line);
+        let prev_app = crate::track::net::app_path(old);
         let old_turns = turn_nodes(net, stops, old);
         let reach = reachable_from(net, stops);
         let base_tram = net.stops_tram(stops);
@@ -875,11 +871,7 @@ impl TrackApi {
                     None if self.train_kept_off(stops, n) => (9.0, -1.0),
                     None if self.one_way_blocks_cached(stops, n, base_tram, &mut one_way_cache) => (11.0, -1.0),
                     None => (3.0, -1.0),
-                    Some((new, path)) => match turn_nodes(net, &new, &path).into_iter().find(|t| !old_turns.contains(t)) {
-                        Some(t) => (4.0, t as f64),
-                        None if old.is_empty() || path.windows(old.len()).any(|w| w == old) => (1.0, -1.0),
-                        None => (2.0, -1.0),
-                    },
+                    Some((new, path)) => insert_tier(net, &prev_app, &old_turns, &new, &path),
                 }
             };
             out.extend([n as f64, tier, at]);
@@ -1059,8 +1051,7 @@ impl TrackApi {
 
 impl TrackApi {
     /// Candidate runs for clicking `station` onto rail line `id`, priced by `choose_runs` on the one router.
-    /// When `clicks` is false (hover), prices existing track only and returns the routed `LineData`.
-    fn best_runs(&self, id: u32, station: u32, clicks: bool) -> Option<(crate::track::runs::Runs, Option<LineData>)> {
+    fn best_runs(&self, id: u32, station: u32) -> Option<crate::track::runs::Runs> {
         let net = &self.w.net;
         let d = net.line_data(id)?;
         if d.bus.is_some() || d.ferry.is_some() || !net.is_station(station) || net.is_port(station) || d.stops.contains(&station) {
@@ -1068,7 +1059,7 @@ impl TrackApi {
         }
         if d.stops.is_empty() {
             let runs = crate::track::runs::autofill(net, &d.runs, &[station], d.one_way, None);
-            return Some((runs, None));
+            return Some(runs);
         }
         let orders = match stopped_at(net, id, &d, station) {
             Some(pass) => vec![pass],
@@ -1088,22 +1079,22 @@ impl TrackApi {
         let cands: Vec<crate::track::runs::Runs> = orders.iter().map(|o| fill(&d.runs, o)).collect();
         let one_track = net.way_limited(station) && !net.leg_stop(station);
         let mut memo = HopMemo::new();
-        let (i, (p1, r1), ld) = super::platforms::choose_runs(net, id, &d, &cands, one_track, clicks, self.turnbacks_enabled(), &mut memo)?;
+        let (i, (p1, r1), ld) = super::platforms::choose_runs(net, id, &d, &cands, one_track, self.turnbacks_enabled(), &mut memo)?;
         let best = cands[i].clone();
         // On simple lines with player one-way stops, also try serving those stops from the other run on the winning slot.
         if !d.exact {
             if let Some(turned_base) = turned_ones(net, id, &d) {
                 let turned = fill(&turned_base, &orders[i]);
                 if let Some((_, (p2, r2), ld2)) =
-                    super::platforms::choose_runs(net, id, &d, std::slice::from_ref(&turned), one_track, clicks, self.turnbacks_enabled(), &mut memo)
+                    super::platforms::choose_runs(net, id, &d, std::slice::from_ref(&turned), one_track, self.turnbacks_enabled(), &mut memo)
                 {
                     if super::platforms::beats_choice(net, id, &d, (p1, r1, ld.as_ref()), &mut None, (p2, r2, ld2.as_ref())) {
-                        return Some((turned, ld2));
+                        return Some(turned);
                     }
                 }
             }
         }
-        Some((best, ld))
+        Some(best)
     }
 
     /// `add_stop`: picks the winning runs via `best_runs` and commits through `commit_runs`.
@@ -1112,7 +1103,7 @@ impl TrackApi {
         if self.port_clash(&before, &[station]) {
             return self.refuse(Issue::PortStop { line: id });
         }
-        let Some((runs, _)) = self.best_runs(id, station, true) else {
+        let Some(runs) = self.best_runs(id, station) else {
             if self.train_kept_off(&before.stops, station) {
                 return self.refuse(Issue::TramTrack { line: id });
             }
@@ -1384,18 +1375,23 @@ fn served_both_ways(net: &Network, d: &LineData, station: u32, kept: crate::trac
     Some(crate::track::runs::RunStop { node, side: crate::track::runs::EXACT_ONLY, place: None, pin, serves: station })
 }
 
-/// Edges drawn for a routed `LineData`: its forward path followed by its stored return (if any).
-fn drawn_edges(ld: &LineData) -> Vec<f64> {
-    let back = ld.back.as_ref().map_or(&[][..], |b| b.path.as_slice());
-    crate::track::net::app_path(&ld.path).into_iter().chain(crate::track::net::app_path(back)).map(|p| (p >> 1) as f64).collect()
+/// Tier 4 with the first new partway reversal node, else 1 if `app_path(new_path)` keeps `prev_app`, else 2.
+fn insert_tier(net: &Network, prev_app: &[u32], prev_turns: &[u32], new_stops: &[u32], new_path: &[PathEntry]) -> (f64, f64) {
+    match turn_nodes(net, new_stops, new_path).into_iter().find(|t| !prev_turns.contains(t)) {
+        Some(t) => (4.0, t as f64),
+        None if prev_app.is_empty() || crate::track::net::app_path(new_path).windows(prev_app.len()).any(|w| w == prev_app) => (1.0, -1.0),
+        None => (2.0, -1.0),
+    }
 }
 
-/// T-4097: the edges line `line`'s strokes would draw run over `stops` and `path`: the path's, and its return run's where
-/// that takes a way of its own (`line_back_path`); one entry a step of the app's path (`app_path`), as the worker's word
-/// reads them.
-pub(super) fn drawn_edges_memo(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], rules: StopRules, memo: &mut HopMemo) -> Vec<f64> {
-    let back = if net.line_runs_once(line) { vec![] } else { back_run_memo(net, stops, path, memo, rules).map_or_else(Vec::new, |r| r.1) };
-    crate::track::net::app_path(path).into_iter().chain(crate::track::net::app_path(&back)).map(|p| (p >> 1) as f64).collect()
+/// Edges drawn for a routed `LineData`: its forward path followed by its stored return (when the line runs both ways).
+fn drawn_edges(net: &Network, line: u32, ld: &LineData) -> Vec<u32> {
+    let back = if net.line_runs_once(line) {
+        &[][..]
+    } else {
+        ld.back.as_ref().map_or(&[][..], |b| b.path.as_slice())
+    };
+    crate::track::net::app_path(&ld.path).into_iter().chain(crate::track::net::app_path(back)).map(|p| p >> 1).collect()
 }
 
 /// T-4097: `stops` with every station `keep` refuses out; a loop that loses its first stop closes again on its new

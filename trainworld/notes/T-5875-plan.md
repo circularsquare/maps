@@ -32,7 +32,8 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `do
   - Nothing is stored, and nothing mirrors an edit.
 - **When a tier is sent:** only when the dry click put `station` into the line's stops and it wasn't one before. That is an insert or a stand-in swap.
   - The tier and reversal station then come from `insert_tier`. This is the bulk's own rule (lines.rs:871-875), moved into one helper that both use.
-  - Otherwise the tier is -1 and the bulk tier stands. That covers taking a stop out, a stand-in Out or Pick, a refused click, and a click that only offers crossovers.
+  - Otherwise the tier is -1 and the bulk tier stands. That covers taking a stop out, a stand-in Out or Pick, and a refused click (including auto crossovers off: `NeedCrossovers`).
+  - *Plan amendment (2026-12-09, `t5875-crossover-guard-design-2026-12-09.md`):* the guard is `r == 0` only. A click that lays crossovers (auto crossovers on) adds its stop, so the hover sends its tier and draws the existing track of its path, as for turnback crossovers. Only a refused click (auto crossovers off: NeedCrossovers) keeps the bulk tier.
 - **Invariant:** the path, tier and reversal station shown for the station under the pointer are read from the click's own edit, run in dry mode. Afterwards the game is exactly as it was (R36, I4).
 - **Why nothing simpler works:**
   - The design's stage text keeps three hand-built previews: `insert_path` from the `best_runs` winner, `take_path` from `plan_removal_ops`, `stand_in_path` pricing a swap as one candidate.
@@ -61,11 +62,11 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `do
 2. **app/src/workers/clockEdits.ts:447-457, `toggleStop`:** call `a.toggle_stop(op.line, op.station)`.
    - Keep `withAutoFast` and the `2 → INSERT_REFUSED` mapping. `take_stop` never returns 2: `refuse` returns 1 (edits.rs:370-375), and the removal commit is `Ok(0)` (platforms.rs:529-557).
    - Fix the :454 comment, which names `take_path`.
-3. **wasm/lines.rs: new `fn insert_tier(net, old_path, old_turns, new_stops, new_path) -> (f64, f64)`**, with the body of :871-875:
+3. **wasm/lines.rs: new `fn insert_tier(net, prev_app, prev_turns, new_stops, new_path) -> (f64, f64)`**, with the body of :871-875 amended to compare `net::app_path`s (matching `route_tests.rs:144` so re-laid track keys/parts on a former terminus don't flip tier 1 to 2):
    - tier 4 with the first new turn node;
-   - else tier 1 if `new_path` contains `old_path` (or `old_path` is empty);
+   - else tier 1 if `app_path(new_path)` contains `prev_app` (or `prev_app` is empty);
    - else tier 2.
-   - It reads `net` only for the new path. `tiers_in` (:839) calls it, and `old_turns` is still computed once per refresh (:848).
+   - It reads `net` only for the new path. `tiers_in` (:839) calls it, computing `old_app` and `old_turns` once per refresh.
 4. **wasm/lines.rs `click_path` (:398) becomes `&mut self`.**
    - Return `vec![]` when the line isn't ok, or is a bus or ferry line (as `take_path`, :419).
    - Before the dry run: `old_stops`, `old_path`, and `old_turns = turn_nodes(net, &old_stops, &old_path)`.
@@ -114,11 +115,11 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `do
 
 ## Deletes
 
-symbols: insert_path, take_path, stand_in_path, drawn_edges_memo
+symbols: insert_path, take_path, stand_in_path, drawn_edges_memo, insert_stop
 
 ## 5. What the player will see
 
-While a line's stops are being edited, the hover tag over a station says what the click will do. "Click to add a stop and change the route" and "Trains reverse at X" now come from running that click, so they match where the stop really goes after T-5685 moved clicks to the one router. The path drawn the instant you click is the same click's path and return. That now also holds for a stop moved to another platform of its station, and for a platform pick on one run, which drew nothing ahead before. Where the click lays new turnback crossovers, only existing track is drawn ahead, and the rest shows up a moment later. A station that only new crossovers reach keeps today's words and draws nothing ahead, and its click still offers the crossovers. Marker look and size don't change until T-5683. There is no new player text, and no changelog item, because this fixes a mismatch that the unreleased T-5685 opens. If an item is filed anyway, it gets `--note fixes unreleased T-5685`.
+While a line's stops are being edited, the hover tag over a station says what the click will do. "Click to add a stop and change the route" and "Trains reverse at X" now come from running that click, so they match where the stop really goes after T-5685 moved clicks to the one router. The path drawn the instant you click is the same click's path and return. That now also holds for a stop moved to another platform of its station, and for a platform pick on one run, which drew nothing ahead before. Where the click lays new turnback crossovers, only existing track is drawn ahead, and the rest shows up a moment later. Where the click lays new crossovers, the tag says what the click does and only existing track is drawn ahead; with auto crossovers off, the station keeps today's words and its click offers the crossovers. Because `insert_tier` now compares drawn app paths (`net::app_path`) for both the bulk scan and the dry hover, stations past a former terminus whose track slot changes now draw as on-route (tier 1) instead of reroute (tier 2); the rest of marker look and size wait for T-5683. There is no new player text, and no changelog item, because this fixes a mismatch that the unreleased T-5685 opens. If an item is filed anyway, it gets `--note fixes unreleased T-5685`.
 
 ## 6. Edit time
 
@@ -166,7 +167,7 @@ None. Every value is read from the dry-run world inside the closure and then dis
   - stop_edit_tests.rs:25 `y_fixture` and :90 `detour_fixture`
   - turn_tests.rs:33 `teardrop`
 - **Stop rules:**
-  - If "stop click" on NYC line 1 is over 100 ms, stop before landing and report both numbers. The fallback is the design's three per-click previews.
+  - Stop rule (amended 2026-12-09 per `artifacts/trainworld/review/t5875-stop-rules-diagnosis-2026-12-09.md`): "stop hover" on NYC line 1 no slower than master's figure in the same test (`0.16 s`, `notes/T-5685.md:92`), within the scan budgets.
   - If state leaks out of `click_path`, a field is missing from `dry`. Report it rather than patching around it.
   - If a tier assert disagrees with the bulk, report the station and don't relax the assert.
 - **Budget row:** App logic, plus the Rust suite without `--full`.

@@ -461,7 +461,7 @@ pub(super) fn order_cost(net: &Network, path: &[PathEntry]) -> f64 {
 }
 
 /// The line's stops with `station` inserted where its path costs least (`order_cost`), and that
-/// path (`TrackApi::insert_stop`). None if the line is not there.
+/// path (used by `tiers_in`). None if the line is not there.
 pub(super) fn best_insert(net: &Network, line: u32, station: u32, memo: &mut HopMemo) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     best_insert_with(net, line, station, memo, net.line_rules(line))
 }

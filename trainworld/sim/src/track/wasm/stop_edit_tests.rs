@@ -65,8 +65,7 @@ fn branch_stops_go_in_route_order() {
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[s0, t], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     for s in [b3, b1, b2, s1] {
-        let stops: Vec<u32> = a.insert_stop(id, s).iter().map(|&x| x as u32).collect();
-        assert_eq!(a.set_stops(id, &stops), 0, "{}", a.issues());
+        assert_eq!(a.add_stop(id, s), 0, "{}", a.issues());
     }
     assert_eq!(a.w.net.line_stops(id), &[s0, s1, t, b1, b2, b3]);
     assert_eq!(path_stations(&a, id), (vec![s0, s1, t, b1, b2, b3], vec![]));
@@ -76,8 +75,7 @@ fn branch_stops_go_in_route_order() {
     assert_eq!(a.copy_line(id, copy, "L copy".into()), 0, "{}", a.issues());
     assert_eq!(a.set_stops(copy, &[m, t, b1, b2, b3]), 0, "{}", a.issues());
     for s in [s1, s0] {
-        let stops: Vec<u32> = a.insert_stop(copy, s).iter().map(|&x| x as u32).collect();
-        assert_eq!(a.set_stops(copy, &stops), 0, "{}", a.issues());
+        assert_eq!(a.add_stop(copy, s), 0, "{}", a.issues());
     }
     assert_eq!(a.w.net.line_stops(copy), &[m, s0, s1, t, b1, b2, b3]);
     assert_eq!(path_stations(&a, copy), (vec![m, t, s1, s0, s1, t, b1, b2, b3], vec![s0]));
@@ -107,11 +105,10 @@ pub(super) fn detour_fixture() -> (TrackWorld, [u32; 4]) {
     (w, [a, x1, x2, b])
 }
 
-/// Stops added one at a time with `insert_stop`, as the line tool's clicks add them.
+/// Stops added one at a time with `add_stop`, as the line tool's clicks add them.
 fn click(a: &mut TrackApi, id: u32, order: &[u32]) {
     for &s in order {
-        let stops: Vec<u32> = a.insert_stop(id, s).iter().map(|&x| x as u32).collect();
-        assert_eq!(a.set_stops(id, &stops), 0, "{}", a.issues());
+        assert_eq!(a.add_stop(id, s), 0, "{}", a.issues());
     }
 }
 
@@ -281,38 +278,40 @@ fn t5545_open_line_end_is_one_stop_on_removal_and_click() {
     assert_eq!(s.a.check_invariants_lines(&[l]), "", "no I2 break after refused click");
 }
 
-/// T-5685: `insert_path` and `insert_stop` price the same candidates with `route_existing` as `add_stop` commits,
-/// including simple and exact lines, detours, teardrops, passed stations (`four_track`), balloon stem growth, and
-/// extending an exact line past a shared end (`single_loop`).
+/// T-5685 / T-5875 (R36): `click_path` is a dry run of `toggle_stop`, so its edges and tier agree with the real click
+/// across simple and exact lines, detours, teardrops, passed stations (`four_track`), balloon stem growth,
+/// extending an exact line past a shared end (`single_loop`), and stand-in swap, pick and out (`stand_in_tests`).
 #[test]
 fn t5685_click_path_is_the_commit() {
-    let committed_edges = |a: &TrackApi, id: u32| -> Vec<f64> {
+    let committed_edges = |a: &TrackApi, id: u32, live_before: &std::collections::BTreeSet<u32>| -> Vec<f64> {
         let net = &a.w.net;
-        let back = net.line_back[id as usize].as_ref().map_or(&[][..], |b| b.path.as_slice());
+        let back = if net.line_runs_once(id) {
+            &[][..]
+        } else {
+            net.line_back[id as usize].as_ref().map_or(&[][..], |b| b.path.as_slice())
+        };
         crate::track::net::app_path(net.line_path(id))
             .into_iter()
             .chain(crate::track::net::app_path(back))
-            .map(|p| (p >> 1) as f64)
+            .map(|p| p >> 1)
+            .filter(|e| live_before.contains(e))
+            .map(|e| e as f64)
             .collect()
     };
     let check_click = |a: &mut TrackApi, id: u32, s: u32, tag: &str| -> bool {
-        let hover = a.insert_path(id, s);
-        let hover_stops: Vec<u32> = a.insert_stop(id, s).iter().map(|&x| x as u32).collect();
-        let edges_before = a.w.net.edge_count();
-        let code = a.add_stop(id, s);
-        if hover.is_empty() {
+        let hover = a.click_path(id, s);
+        let live_before: std::collections::BTreeSet<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
+        let code = a.toggle_stop(id, s);
+        let hover_edges = if hover.len() > 2 { &hover[2..] } else { &[] };
+        if hover_edges.is_empty() {
             assert!(
-                code != 0 || a.crossover_offer.is_some() || a.w.net.edge_count() > edges_before,
-                "{tag}: empty hover must refuse, offer crossovers, or lay track"
+                code != 0 || a.crossover_offer.is_some() || a.w.net.line_path(id).is_empty(),
+                "{tag}: empty hover edges must refuse, offer crossovers, or leave no path"
             );
             false
         } else {
             assert_eq!(code, 0, "{tag}: {}", a.issues());
-            assert_eq!(a.w.net.line_stops(id), hover_stops.as_slice(), "{tag}: stops match");
-            // Plan Finding 6: when a new end lays turnback crossovers (T-5875), hover drew existing track only.
-            if a.w.net.edge_count() == edges_before {
-                assert_eq!(committed_edges(a, id), hover, "{tag}: hover path matches committed path");
-            }
+            assert_eq!(committed_edges(a, id, &live_before), hover_edges, "{tag}: hover path matches committed path");
             true
         }
     };
@@ -418,5 +417,40 @@ fn t5685_click_path_is_the_commit() {
         assert_eq!(east_r0_after.side, east_r0_before.side, "East keeps its pinned side in run 0");
         assert!(east_r0_after.is_pinned(), "East stays pinned in run 0");
         assert!(runs[1].iter().any(|s| s.node == sl.east), "East is in run 1");
+    }
+
+    // 7. stand-in swap, pick and out
+    {
+        use super::stand_in_tests::{line, quad, rig};
+        // Out (via rig)
+        let (mut a, _, east, west, term) = rig();
+        let l = line(&mut a, &[term[0], west, term[1]]);
+        assert_eq!(a.click_path(l, east)[0], -1.0, "stand-in Out keeps bulk tier");
+        assert!(check_click(&mut a, l, east, "stand-in Out"), "stand-in Out: non-empty hover");
+        assert_eq!(a.w.net.line_stops(l), &[term[0], term[1]]);
+
+        // Pick, then Out, and Swap (via quad + 3-track Span3)
+        let (mut a, pieces, term, k) = quad();
+        for t in term {
+            assert_eq!(a.add_station(1, t, 0.0, 0.0, 200, format!("T{t}")), 0, "{}", a.issues());
+        }
+        assert_eq!(a.add_station_as(3, pieces[0], 2000.0, 0.0, 200, "Span3".into(), super::draw::TEMPLATE_SIDE, 3, 2000.0, 2.0 * k), 0, "{}", a.issues());
+        let (mut both, mut east_only) = (0, 0);
+        for m in 0..a.w.net.node_count() as u32 {
+            if a.w.net.anchor_of(m).is_some() && a.w.net.station_name(m) == "Span3" {
+                if a.w.net.anchor_of(m).unwrap().0 == pieces[0] { both = m } else { east_only = m }
+            }
+        }
+        // Pick then Out (westbound line)
+        let lp = line(&mut a, &[term[1], both, term[0]]);
+        assert_eq!(a.click_path(lp, east_only)[0], -1.0, "stand-in Pick keeps bulk tier");
+        assert!(check_click(&mut a, lp, east_only, "stand-in Pick"), "stand-in Pick: non-empty hover");
+        assert_eq!(a.click_path(lp, east_only)[0], -1.0, "stand-in Out after Pick keeps bulk tier");
+        assert!(check_click(&mut a, lp, east_only, "stand-in Out after Pick"), "stand-in Out after Pick: non-empty hover");
+        // Swap (eastbound line)
+        let ls = line(&mut a, &[term[0], both, term[1]]);
+        assert_eq!(a.click_path(ls, east_only)[0], 2.0, "stand-in Swap gives reroute tier");
+        assert!(check_click(&mut a, ls, east_only, "stand-in Swap"), "stand-in Swap: non-empty hover");
+        assert_eq!(a.w.net.line_stops(ls), &[term[0], east_only, term[1]]);
     }
 }

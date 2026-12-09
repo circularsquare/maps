@@ -13,17 +13,27 @@ import { live } from "./live";
 
 /** the last path read: the game and the count of edits sent when it was asked (the worker reads in message order, so it
  * is of the model those edits left), so a click after any later edit draws nothing from it */
-const read = { game: -1, after: -1, line: -1, station: -1, edges: null as number[] | null };
+const read = { game: -1, after: -1, line: -1, station: -1, edges: null as number[] | null, tier: -1, at: -1 };
 const readFor = (line: number, station: number) => read.game === gameStamp.peek() && read.after === editsSentCount() && read.line === line && read.station === station;
 
 /** The pointer is over `station`'s marker while line `line` is edited. */
-export function hoverStop(line: number, station: number) {
+export function hoverStop(line: number, station: number, landed?: () => void) {
   if (readFor(line, station)) return;
   const game = gameStamp.peek(), after = editsSentCount();
-  Object.assign(read, { game, after, line, station, edges: null });
+  Object.assign(read, { game, after, line, station, edges: null, tier: -1, at: -1 });
   void queryClock({ what: "clickPath", line, station }).then((d) => {
-    if (read.game === game && read.after === after && read.line === line && read.station === station) read.edges = d && d.length ? Array.from(d) : null;
+    if (read.game === game && read.after === after && read.line === line && read.station === station) {
+      read.tier = d && d.length >= 2 ? d[0] : -1;
+      read.at = d && d.length >= 2 ? d[1] : -1;
+      read.edges = d && d.length > 2 ? Array.from(d.subarray(2)) : null;
+      landed?.();
+    }
   });
+}
+
+/** Dry-run `[tier, reversalNode]` for the hovered station, or null when unavailable or unused (-1). */
+export function hoverTier(line: number, station: number): [number, number] | null {
+  return readFor(line, station) && read.tier >= 0 ? [read.tier, read.at] : null;
 }
 
 /** T-4114: a plain stop click's path at the click: the path the pointer read over the station since the last edit sent
