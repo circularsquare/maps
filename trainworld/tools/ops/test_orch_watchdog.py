@@ -94,7 +94,7 @@ class _Fixture:
     def argv(self, now_iso=NOW_ISO, dry_run=False):
         args = [
             "--now", now_iso,
-            "--handoff", str(self.handoff),
+            "--notes", str(self.notes),
             "--board", str(self.board),
             "--log", str(self.log),
             "--projects", str(self.claude_proj1),
@@ -375,7 +375,8 @@ class ClaudeWatchdogRegressionTests(unittest.TestCase):
             self.assertIn(f"started a successor on account 2 for {sid}", stamp)
             cmd = fake_run.call_args.args[0]
             self.assertTrue(cmd[1].endswith("next_orchestrator.py"))
-            self.assertEqual(cmd[2:], ["trainworld", "--advisor", "fable", "--account", "2", "--place", "terminal"])
+            self.assertEqual(cmd[2:], ["trainworld", "--role", "main", "--advisor", "fable", "--account", "2",
+                                       "--place", "terminal"])
 
     def test_claude_quiet_60m_with_agents_stalls_same_account(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -402,7 +403,8 @@ class ClaudeWatchdogRegressionTests(unittest.TestCase):
 
             self.assertIn(f"started a successor on account 1 for {sid}", stamp)
             cmd = fake_run.call_args.args[0]
-            self.assertEqual(cmd[2:], ["trainworld", "--advisor", "fable", "--account", "1", "--place", "terminal"])
+            self.assertEqual(cmd[2:], ["trainworld", "--role", "main", "--advisor", "fable", "--account", "1",
+                                       "--place", "terminal"])
 
 
 class AppWatchdogTests(unittest.TestCase):
@@ -543,6 +545,148 @@ class AppWatchdogTests(unittest.TestCase):
             self._quiet(fx, sid, acct=2)
             stamp, fake_run = self._run(fx, "--place", "terminal")
             self.assertIn(f"started a successor on account 2 for {sid}", stamp)
+
+
+class RoleTests(unittest.TestCase):
+    """T-5955: the world-data orchestrator (notes/handoff-world.md) is watched beside the main one."""
+
+    WORLD_SID = "dddd0001-2222-3333-4444-555555555555"
+    MAIN_SID = "eeee0001-2222-3333-4444-555555555555"
+
+    def _fx(self, tmp, agents=("T-1",)):
+        fx = _Fixture(tmp)
+        (fx.tw / "TASKS.md").write_text("# Tasks\n\n- T-1 [P1] {L:world-rebuild} A world job (taking)\n"
+                                        "- T-2 [P1] {L:checks} A sim job (taking)\n", encoding="utf-8")
+        fx.set_board(agents=[{"name": t.lower(), "task": t} for t in agents])
+        fx.world = fx.notes / "handoff-world.md"
+        return fx
+
+    def _quiet(self, fx, path, sid, extra=""):
+        path.write_text(f"# Handoff\n\nOrchestrator: session {sid}, name world-orch, account 1, since 2026-12-03 10:00\n"
+                        f"{extra}", encoding="utf-8")
+        fx.write_claude_transcript(sid, [{"type": "assistant", "timestamp": _iso_before(65),
+                                          "message": {"content": [{"type": "text", "text": "Waiting."}]}}],
+                                   mtime_ago_min=65)
+
+    def _run(self, fx, *extra, state=None):
+        if state is not None:
+            fx.state.write_text(json.dumps(state), encoding="utf-8")
+        fake_run = mock.Mock(return_value=subprocess.CompletedProcess([], 0, stdout="", stderr=""))
+        with mock.patch.object(claude2, "ACCOUNTS", [str(fx.claude_acct1), str(fx.claude_acct2)]), \
+                mock.patch.object(orch_watchdog.next_orchestrator, "APP_ACCOUNT", 1), \
+                mock.patch.object(subprocess, "run", fake_run):
+            out = orch_watchdog.main(fx.argv() + ["--place", "app"] + list(extra))
+        return out, fake_run
+
+    def test_the_app_run_takes_over_a_quiet_world_orchestrator_in_the_world_role(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = self._fx(tmp)
+            fx.set_handoff("# Handoff\n\nno orchestrator line\n")
+            self._quiet(fx, fx.world, self.WORLD_SID)
+            out, fake_run = self._run(fx, "--app")
+            self.assertTrue(out.splitlines()[-1].endswith(
+                f"world: stalled (quiet for 65 minutes with 1 agents listed); {orch_watchdog.TAKE_OVER}: run /takeover "
+                f"trainworld world, this app session is the successor for {self.WORLD_SID}"))
+            fake_run.assert_not_called()
+            self.assertIn(f"Stalled: session {self.WORLD_SID},", fx.world.read_text(encoding="utf-8"))
+            self.assertNotIn("Stalled:", fx.handoff.read_text(encoding="utf-8"))
+            state = json.loads(fx.state.read_text())
+            self.assertEqual(state["world_started_for"], self.WORLD_SID)
+            self.assertNotIn("started_for", state)
+            self.assertIn("world_app_last_line", state)
+            out, fake_run = self._run(fx)  # the Windows task while the app runs: the app's stall
+            self.assertIn("world: stalled", out)
+            self.assertIn("left to the app watchdog", out)
+            fake_run.assert_not_called()
+            out, _ = self._run(fx, "--app")  # the next hour: already handled
+            self.assertIn("already started a successor", out)
+            self.assertNotIn(orch_watchdog.TAKE_OVER, out)
+
+    def test_the_windows_task_starts_a_world_terminal_successor_when_the_app_is_silent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = self._fx(tmp)
+            self._quiet(fx, fx.world, self.WORLD_SID)
+            out, fake_run = self._run(fx, state={"app_last_run": _iso_before(150)})
+            self.assertIn(f"world: started a successor on account 1 for {self.WORLD_SID}", out)
+            self.assertEqual(fake_run.call_args.args[0][2:5], ["trainworld", "--role", "world"])
+            self.assertEqual(json.loads(fx.state.read_text())["world_started_for"], self.WORLD_SID)
+            self.assertIn("world_last_run", json.loads(fx.state.read_text()))
+
+    def test_a_recently_active_world_orchestrator_with_world_agents_gets_no_successor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = self._fx(tmp)
+            fx.world.write_text(f"Orchestrator: session {self.WORLD_SID}, name world-orch, account 1, "
+                                "since 2026-12-03 10:00\n", encoding="utf-8")
+            fx.write_claude_transcript(self.WORLD_SID, [{"type": "assistant", "timestamp": _iso_before(10),
+                                                         "message": {"content": [{"type": "text", "text": "Working."}]}}],
+                                       mtime_ago_min=10)
+            out, fake_run = self._run(fx)
+            self.assertTrue(out.endswith("world: ok"))
+            fake_run.assert_not_called()
+            self.assertNotIn("Stalled:", fx.world.read_text(encoding="utf-8"))
+
+    def test_only_world_line_agents_make_a_world_orchestrator_quiet(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = self._fx(tmp, agents=("T-2",))
+            self._quiet(fx, fx.world, self.WORLD_SID)
+            out, fake_run = self._run(fx)
+            self.assertTrue(out.endswith("world: ok"))
+            fake_run.assert_not_called()
+
+    def test_a_recent_previous_line_means_the_successor_is_still_starting(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = self._fx(tmp)
+            local = lambda h: (NOW - dt.timedelta(hours=h)).astimezone().strftime("%Y-%m-%d %H:%M")
+            prev = lambda h: (f"Previous: session ffff0001-2222-3333-4444-555555555555, name old, handed over {local(h)}, "
+                              "finishing in-flight work\n")
+            self._quiet(fx, fx.world, self.WORLD_SID, prev(1))
+            out, fake_run = self._run(fx)
+            self.assertIn(f"skipped, {self.WORLD_SID} took over 1.0 h ago (Previous: line)", out)
+            fake_run.assert_not_called()
+            self._quiet(fx, fx.world, self.WORLD_SID, prev(4))  # a Previous: line left behind does not block forever
+            out, fake_run = self._run(fx)
+            self.assertIn(f"world: started a successor on account 1 for {self.WORLD_SID}", out)
+
+    def test_one_app_run_takes_over_one_role_and_each_role_keeps_its_own_start_record(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = self._fx(tmp)
+            self._quiet(fx, fx.handoff, self.MAIN_SID)
+            self._quiet(fx, fx.world, self.WORLD_SID)
+            out, _ = self._run(fx, "--app")
+            first, last = out.splitlines()
+            self.assertIn("world: stalled", first)
+            self.assertIn("left to the next app run", first)
+            self.assertNotIn(orch_watchdog.TAKE_OVER, first)
+            self.assertTrue(last.endswith(f"{orch_watchdog.TAKE_OVER}: run /takeover trainworld, this app session is "
+                                          f"the successor for {self.MAIN_SID}"))
+            self.assertNotIn("Stalled:", fx.world.read_text(encoding="utf-8"))
+            self.assertNotIn("world_started_for", json.loads(fx.state.read_text()))
+            out, _ = self._run(fx, "--app")  # the next hour: main is handled, so this run is the world successor
+            self.assertIn("already started a successor", out.splitlines()[0])
+            self.assertTrue(out.splitlines()[-1].endswith(f"run /takeover trainworld world, this app session is the "
+                                                          f"successor for {self.WORLD_SID}"))
+
+    def test_takeover_args_by_role(self):
+        import next_orchestrator
+        self.assertEqual(next_orchestrator.takeover_args("trainworld", "main"), "trainworld")
+        self.assertEqual(next_orchestrator.takeover_args("trainworld", "world"), "trainworld world")
+
+    def test_briefs_and_titles_by_role(self):
+        import next_orchestrator
+        b = lambda role, **kw: next_orchestrator.brief("trainworld", role, hour=12, **kw)
+        self.assertEqual(b("main", place="terminal", standby=False),
+                         ("/takeover trainworld", "trainworld orchestrator 12"))
+        self.assertEqual(b("world", place="app", standby=False),
+                         ("Please run /takeover trainworld world now (Skill takeover, args trainworld world).",
+                          "world data orch 12"))
+        for role, name, file, args in (("main", "trainworld", "standby.txt", "trainworld"),
+                                       ("world", "world data", "standby-world.txt", "trainworld world")):
+            prompt, title = b(role, place="app", standby=True)
+            self.assertEqual(title, f"standby: {name}")
+            for part in ("ListAgents", "detach_session self", f"'standby: {name} A'", f"'standby: {name} B'",
+                         f"trainworld/notes/{file} (create it if missing, no byte-order mark)",
+                         f"asks you to run /takeover {args}."):
+                self.assertIn(part, prompt)
 
 
 class NextGeminiOrchCacheTests(unittest.TestCase):

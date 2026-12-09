@@ -97,8 +97,8 @@ class Recurring(unittest.TestCase):
         hand = self.tw / "notes" / "handoff.md"
         hand.write_text("# Handoff\n", encoding="utf-8")
         state = self.tw / "watchdog.json"
-        argv = ["--now", "2026-12-13T12:00:00Z", "--handoff", str(hand), "--board", str(self.tw / "notes" / "b.json"),
-                "--log", str(self.tw / "notes" / "log.md"), "--projects", str(self.tw / "projects"),
+        argv = ["--now", "2026-12-13T12:00:00Z", "--notes", str(hand.parent),
+                "--board", str(self.tw / "notes" / "b.json"), "--log", str(self.tw / "notes" / "log.md"), "--projects", str(self.tw / "projects"),
                 "--tw-root", str(self.tw), "--state", str(state)]
         with redirect_stdout(io.StringIO()):
             self.assertIn("ok: no Orchestrator line", orch_watchdog.main(argv + ["--dry-run"]))

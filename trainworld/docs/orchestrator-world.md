@@ -27,7 +27,7 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
   the trainsworld orchestrator and say like im blocked on this". A board answer, pad note or report about world data
   comes over the same way.
 - Only it runs what reads notes/handoff.md's Orchestrator line: the board watch (never run watch.py), the board's
-  orchestrator name, reserve_cores.ps1, the watchdog, the code guard, the reminder after compacting. So re-read this
+  orchestrator name, reserve_cores.ps1, the code guard, the reminder after compacting. So re-read this
   doc and notes/handoff-world.md after compacting, and never edit code yourself (brief a worker in a tree).
 - Board workers run through claude_agent.py or gemini_agent.py (`reports.py list`); helpers are Agent-tool subagents
   (orchestrator-ref.md "Helpers"), off the board, reporting to you.
@@ -69,13 +69,19 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
 - To her, a rebuild is named by country and city ("the Spain rebuild"), never by a job id alone (her 12-07).
 
 ## Cycling
-`next_orchestrator.py` can't start this role. At about 500k, bring notes/handoff-world.md current and SendMessage a
+At about 500k, bring notes/handoff-world.md current and SendMessage a
 standby listed in `notes/standby-world.txt` "Please run /takeover trainworld world now (Skill takeover, args
 trainworld world).", delete its line, and keep two standbys ("Two standbys always" in docs/orchestrator.md, which
-holds for this role too: the standby prompt names `standby-world.txt`). With none left, start your own successor with
-the app's `start_session` (initiation `user_asked`, prompt `/takeover trainworld world`). Never ask her to start it
+holds for this role too: `next_orchestrator.py trainworld --role world --standby` prints the call). With none left,
+start your own successor: `next_orchestrator.py trainworld --role world --advisor fable` prints the app's
+`start_session` call (prompt `/takeover trainworld world`); make it. Never ask her to start it
 (her 12-09 ~09:35: "its extremely important that you do that on your own without me telling you. sometimes i will not
 be here and you absolutely need to ensure that that happens without me here"). Wind down as `/handoff` says once the
 successor messages you. On taking over, the new orchestrator detaches itself to top level (`detach_session` self) and
 titles itself `world data orch <hour, 24 h>` (her 12-09 ~10:40). "Nothing of hers gets lost at a handover"
 (docs/orchestrator.md) holds.
+A world session that stalls, dies or runs out of usage gets its successor from the hourly watchdog
+(`tools/ops/orch_watchdog.py`; its top says when, and when it skips), in the app as for the trainworld orchestrator
+(her 12-09: "everything in app"): a Stalled: line here, then the app's watchdog session runs `/takeover trainworld
+world` itself; the Windows task starts a terminal tab instead only when the app has been closed 2 hours or the app's
+account is out of usage.

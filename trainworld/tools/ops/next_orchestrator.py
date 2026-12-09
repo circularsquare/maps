@@ -1,8 +1,8 @@
 """Start the next orchestrator (Anita 2026-11-16: orchestrators restart themselves at ~500k tokens), in the Claude
 desktop app or in a Windows Terminal tab, as PLACE below says.
 
-    venv\Scripts\python.exe trainworld/tools/ops/next_orchestrator.py <project> [--place app|terminal] [--model opus]
-        [--advisor fable] [--account 1|2] [--standby] [--new-window] [--dry-run]
+    venv\Scripts\python.exe trainworld/tools/ops/next_orchestrator.py <project> [--role main|world]
+        [--place app|terminal] [--model opus] [--advisor fable] [--account 1|2] [--standby] [--new-window] [--dry-run]
 
 app: run from inside an app session, it prints the start_session call that session makes (a script can't start an
 app session itself). Run from anywhere else, or with --account other than APP_ACCOUNT (the app's login), it starts a
@@ -10,7 +10,7 @@ terminal tab instead.
 terminal: a tab in her most recent Terminal window, in the maps root, running `claude --model <model> "<prompt>"`.
 Without --account a terminal tab starts on the account of the session running this script (its CLAUDE_CONFIG_DIR;
 unset is account 1). --account 1|2 overrides, e.g. to move to the other login when this one runs low (see claude2.py).
-Run it only after notes/handoff.md is current; the new session claims the file and messages the old one.
+Run it only after the role's handoff file (ROLES) is current; the new session claims the file and messages the old one.
 """
 import argparse
 import os
@@ -19,6 +19,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import NamedTuple
 
 TOOLS = Path(__file__).resolve().parents[1]
 MAPS = TOOLS.parents[1]
@@ -33,6 +34,43 @@ import twpaths  # noqa: E402
 # docs/orchestrator.md "Current settings" points here; the watchdog and open_questions_tab.py read it too.
 PLACE = "app"
 APP_ACCOUNT = 1  # the login the app runs on (her 12-08); a session on the other account goes to the terminal
+
+
+class Role(NamedTuple):
+    handoff: str   # its file under <project>/notes/
+    takeover: str  # /takeover's args after the project
+    standby: str   # where its standby sessions list themselves, under <project>/notes/
+    world: bool    # owns only the world lines' agents (tasks.WORLD_LINES); see docs/orchestrator-world.md
+    name: str      # in sidebar titles (her 12-09): "standby: <name> A"
+    working: str   # a working orchestrator's title, before its start hour (24 h)
+
+
+# Each orchestrator role (her 12-07: world data split off). orch_watchdog.py watches every one of them.
+ROLES = {"main": Role("handoff.md", "", "standby.txt", False, "{project}", "{project} orchestrator"),
+         "world": Role("handoff-world.md", "world", "standby-world.txt", True, "world data", "world data orch")}
+
+
+def takeover_args(project, role):
+    return f"{project} {ROLES[role].takeover}".strip()
+
+
+def brief(project, role, *, place, standby, hour):
+    """(prompt, title) for a new session of `role`."""
+    r, args = ROLES[role], takeover_args(project, role)
+    name = r.name.format(project=project)
+    if standby:
+        # the standby detaches and names itself: the session that started it may not get another turn (her 12-09)
+        return (f"You are a standby {name} orchestrator. Run ListAgents to learn your own name and see the other "
+                f"standbys. Right away, move yourself to the top level (detach_session self) and rename yourself "
+                f"(set_session_title self) to 'standby: {name} A', or 'standby: {name} B' if a live session already "
+                f"has the A name. Append one line with your new name, your id and the date to "
+                f"{project}/notes/{r.standby} (create it if missing, no byte-order mark), then wait and do nothing "
+                f"else until a message asks you to run /takeover {args}.", f"standby: {name}")
+    # a start_session brief is read as a message, so it names the skill
+    prompt = f"/takeover {args}" if place == "terminal" else \
+        f"Please run /takeover {args} now (Skill takeover, args {args})."
+    # the start hour tells successive orchestrators apart in the sidebar: "trainworld orchestrator 22"
+    return prompt, f"{r.working.format(project=project)} {hour}"
 
 
 def own_account():
@@ -87,11 +125,14 @@ def start(prompt, title, *, place, account, model="opus", advisor=None, new_wind
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("project")
+    ap.add_argument("--role", choices=tuple(ROLES), default="main",
+                    help="which orchestrator to start: main (notes/handoff.md) or world (notes/handoff-world.md)")
     ap.add_argument("--place", choices=("app", "terminal"), default=PLACE, help=f"where it starts (default {PLACE})")
     ap.add_argument("--model", default="opus")
     ap.add_argument("--advisor", help="advisor model, terminal only, e.g. fable (Anita 2026-11-16 trial)")
     ap.add_argument("--standby", action="store_true",
-                    help="a standby session that lists itself in <project>/notes/standby.txt and waits (Anita 2026-11-21)")
+                    help="a standby session that lists itself in its role's standby file (ROLES) and waits "
+                         "(Anita 2026-11-21)")
     ap.add_argument("--no-code-mode", action="store_true",
                     help="terminal: start without Code Mode (on by default, Anita 2026-11-23: 'that is usual procedure now')")
     ap.add_argument("--new-window", action="store_true",
@@ -108,17 +149,10 @@ def main():
     else:
         a.account, why = own_account()
     print(f"account {a.account} ({why})")
-    # a start_session brief is read as a message, so it names the skill
-    prompt = f"/takeover {a.project}" if a.place == "terminal" else \
-        f"Please run /takeover {a.project} now (Skill takeover, args {a.project})."
-    if a.standby:
-        prompt = (f"You are a standby {a.project} orchestrator. Run ListAgents to learn your own name, append one line "
-                  f"with your name and the date to {a.project}/notes/standby.txt, then wait and do nothing else "
-                  f"until a message asks you to run /takeover {a.project}.")
-    if not (MAPS / a.project / "notes" / "handoff.md").exists():
-        raise SystemExit(f"no {a.project}/notes/handoff.md under {MAPS}")
-    # the start hour (24h) tells successive orchestrators apart in the sidebar: "trainworld orchestrator 22"
-    title = f"{a.project} standby" if a.standby else f"{a.project} orchestrator {time.localtime().tm_hour}"
+    handoff = ROLES[a.role].handoff
+    if not (MAPS / a.project / "notes" / handoff).exists():
+        raise SystemExit(f"no {a.project}/notes/{handoff} under {MAPS}")
+    prompt, title = brief(a.project, a.role, place=a.place, standby=a.standby, hour=time.localtime().tm_hour)
     print(start(prompt, title, place=a.place, account=a.account, model=a.model, advisor=a.advisor,
                 new_window=a.new_window, code_mode=not a.no_code_mode, dry_run=a.dry_run))
 

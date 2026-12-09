@@ -1,19 +1,25 @@
 """Hourly watchdog for the trainworld orchestrator (T-4582, T-5308; Anita 2026-11-28: "maybe hourly").
 
     venv\Scripts\pythonw.exe trainworld/tools/ops/orch_watchdog.py [--app] [--place app|terminal] [--dry-run] [--now ISO]
-                             [--handoff F] [--board F] [--projects DIR ...] [--agy-brain DIR] [--reports DIR]
+                             [--notes DIR] [--board F] [--projects DIR ...] [--agy-brain DIR] [--reports DIR]
                              [--tw-root DIR] [--state F]
+
+Every run checks each orchestrator role of next_orchestrator.ROLES whose handoff file exists (main: notes/handoff.md;
+world: notes/handoff-world.md, T-5955), the same way, one stamp line each; what differs for a world role: only agents
+on a world line count for its quiet check, it never gets a Gemini successor, and its state keys start with "world_".
 
 Two hourly runs share the work while next_orchestrator.PLACE is "app" (her 12-08: successors in the Claude app,
 overnight stalls matter):
   --app   the Claude app's scheduled task "trainworld orchestrator watchdog". A Claude stall whose successor can run
-          on the app's account is its own: it writes the Stalled: line and ends with "take over now", and that
-          app session runs /takeover itself. Everything else it leaves to the Windows task. It files no recurring checks.
+          on the app's account is its own: it writes the Stalled: line and ends with "take over now: run /takeover
+          <args>, ...", and that app session runs the /takeover it names (her 12-09: "everything in app"). One run
+          takes over one role; another role stalled at once waits for the next run. Everything else it leaves to the
+          Windows task. It files no recurring checks.
   (none)  the Windows scheduled task. It handles Gemini stalls, a successor on the other account (the app's account
           is out of usage, so the app task can't even run), and app stalls too once no --app run has been seen for
           APP_SILENT_H hours (the app closed), starting those in a terminal tab.
 With PLACE "terminal" the Windows task does everything, as before. Reads the Orchestrator
-line of notes/handoff.md, finds that session's transcript, and starts a successor when the session is stalled:
+line of the handoff file, finds that session's transcript, and starts a successor when the session is stalled:
   Claude orchestrator (next_orchestrator.py):
     (a) its last assistant entry is an API error naming a usage or spend limit -> successor on the OTHER account;
     (b) neither its transcript nor its subagents' transcripts were written for 60 minutes while notes/board-live.json
@@ -25,8 +31,9 @@ line of notes/handoff.md, finds that session's transcript, and starts a successo
 It skips (stamping why in the state file) when the target Claude account's newest main transcript ends in a limit error
 whose reset time has not passed (no parseable time: out for 5 hours), or when it started one within the last 3 hours
 (after that, the same session still on the Orchestrator line means that start never took: it starts one more, and
-after MAX_STARTS starts for one session it only stamps that it gave up).
-On a stall it writes a "Stalled:" line under the Orchestrator line of handoff.md and in handoff-log.md. Every Windows
+after MAX_STARTS starts for one session it only stamps that it gave up), or when a Previous: line says the session
+took over less than 3 hours ago (whoever started it: it may sit quiet waiting on the old session's landings).
+On a stall it writes a "Stalled:" line under the Orchestrator line of the handoff file and in handoff-log.md. Every Windows
 run (but --dry-run) first files the recurring checks that are due as tasks (tools/recurring.py; its line goes in the
 state file as "recurring"). The two runs take turns on %TEMP%\claude-orchestrator\watchdog.json (a lock beside it):
 each run's one-line stamp goes there, the Windows run's as "last_run", the app's as "app_last_line", with
@@ -356,7 +363,8 @@ def main(argv=None):
                     help="where successors start (default: next_orchestrator.PLACE)")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--now", help="ISO time to act as (tests)")
-    ap.add_argument("--handoff", default=str(MAPS / "trainworld/notes/handoff.md"))
+    ap.add_argument("--notes", default=str(MAPS / "trainworld/notes"),
+                    help="folder of the roles' handoff files (next_orchestrator.ROLES)")
     ap.add_argument("--board", default=str(MAPS / "trainworld/notes/board-live.json"))
     ap.add_argument("--log", default=str(MAPS / "trainworld/notes/handoff-log.md"))
     ap.add_argument("--projects", action="append", help="projects folders (default: every account's)")
@@ -385,6 +393,33 @@ def account_out(n, proj_dirs, now):
     return None
 
 
+def role_agents(board, role, tw_root):
+    """The board's agents this role answers for: all of them, or for a world role those whose task is on a world line
+    (a world orchestrator waiting out a long run is not stalled by the trainworld orchestrator's agents)."""
+    try:
+        agents = json.load(open(board)).get("agents") or []
+    except (OSError, ValueError):
+        return []
+    if not role.world:
+        return agents
+    try:
+        lines = tasks.read(tasks.Root(tw_root).tasks)[0].split("\n")
+    except OSError:
+        return []
+    heads = {l.split(" ", 2)[1]: l for l in lines if l.startswith("- T-")}
+    return [x for x in agents if tasks.world_task(heads.get(x.get("task") or "", ""))]
+
+
+def handover_since(hand, sid, now):
+    """Hours since the Previous: line's hand-over (her local time), when another session handed over to sid less than
+    MIN_GAP_H ago: that successor is still starting up, waiting on the old session's landings, so it may sit quiet."""
+    m = re.search(r"^Previous:\s+session\s+([^\s,]+).*?handed over (\d{4}-\d\d-\d\d \d\d:\d\d)", hand, re.M)
+    if not m or m.group(1) == sid:
+        return None
+    since = (now - dt.datetime.strptime(m.group(2), "%Y-%m-%d %H:%M").astimezone(UTC)).total_seconds() / 3600
+    return since if 0 <= since < MIN_GAP_H else None
+
+
 def _run(a):
     now = parse_ts(a.now) if a.now else dt.datetime.now(UTC)
     proj_dirs = a.projects or claude2.project_dirs()
@@ -392,18 +427,6 @@ def _run(a):
         state = json.load(open(a.state))
     except (OSError, ValueError):
         state = {}
-
-    def stamp(msg):
-        key = "app_last_line" if a.app else "last_run"
-        state[key] = f"{now:%Y-%m-%d %H:%M}Z {msg}"
-        say(state[key])
-        if not a.dry_run:
-            os.makedirs(os.path.dirname(a.state), exist_ok=True)
-            tmp = a.state + ".tmp"
-            with open(tmp, "w") as f:
-                json.dump(state, f)
-            os.replace(tmp, a.state)
-        return state[key]
 
     if a.app:
         state["app_last_run"] = f"{now:%Y-%m-%dT%H:%M:%S}Z"
@@ -414,14 +437,45 @@ def _run(a):
             state["recurring"] = f"failed: {e}"
         say("recurring:", state["recurring"])
 
-    hand = Path(a.handoff).read_text(encoding="utf-8")
+    lines = []
+    for role_name, role in next_orchestrator.ROLES.items():
+        path = Path(a.notes) / role.handoff
+        if path.exists():
+            taken = any(TAKE_OVER in ln for ln in lines)
+            lines.append(_check(a, role_name, role, path, state, now, proj_dirs, taken))
+    # the app task's prompt reads the last line for TAKE_OVER
+    lines.sort(key=lambda ln: TAKE_OVER in ln)
+    for ln in lines:
+        say(ln)
+    return "\n".join(lines)
+
+
+def _check(a, role_name, role, handoff, state, now, proj_dirs, taken):
+    """One role's stall check and start; returns its stamp line. The main role keeps the state file's unprefixed keys
+    (a start recorded before roles existed still counts); another role's keys start with its name. `taken`: this app
+    run already takes over another role (one session is one successor)."""
+    pre, label = ("", "") if role_name == "main" else (f"{role_name}_", f"{role_name}: ")
+
+    def stamp(msg):
+        key = pre + ("app_last_line" if a.app else "last_run")
+        state[key] = f"{now:%Y-%m-%d %H:%M}Z {label}{msg}"
+        if not a.dry_run:
+            os.makedirs(os.path.dirname(a.state), exist_ok=True)
+            tmp = a.state + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(state, f)
+            os.replace(tmp, a.state)
+        return state[key]
+
+    hand = handoff.read_text(encoding="utf-8")
     m = re.search(r"^Orchestrator:\s+session\s+([^\s,]+)(?:,\s*name\s+([^\s,]+))?(?:,\s*account\s+(\d))?", hand, re.M)
     if not m:
         return stamp("ok: no Orchestrator line")
     sid, name = m.group(1), m.group(2) or "?"
     eol = hand.find("\n", m.start())
     orch_line = hand[m.start():(eol if eol != -1 else len(hand))]
-    is_gemini = "gemini" in name.lower() or "gemini-orch" in orch_line.lower()
+    # next_gemini_orch.py starts only the main role
+    is_gemini = not role.world and ("gemini" in name.lower() or "gemini-orch" in orch_line.lower())
 
     reason = None
     target = None
@@ -447,10 +501,7 @@ def _run(a):
         if le:
             reason, target = f"hit its usage limit on account {acct}", 3 - acct if acct in (1, 2) else 1
         else:
-            try:
-                agents = json.load(open(a.board)).get("agents") or []
-            except (OSError, ValueError):
-                agents = []
+            agents = role_agents(a.board, role, a.tw_root)
             quiet = (now - newest_write(path)).total_seconds() / 60
             if agents and quiet >= QUIET_MIN:
                 reason = f"quiet for {int(quiet)} minutes with {len(agents)} agents listed"
@@ -465,6 +516,8 @@ def _run(a):
     app_stall = not is_gemini and a.place == "app" and target == next_orchestrator.APP_ACCOUNT
     if a.app and not app_stall:
         return stamp(f"stalled ({reason}); left to the Windows watchdog")
+    if a.app and taken:
+        return stamp(f"stalled ({reason}); left to the next app run, this one takes over another role")
     if not a.app and app_stall:
         seen_app = state.get("app_last_run")
         silent_h = (now - parse_ts(seen_app)).total_seconds() / 3600 if seen_app else None
@@ -473,24 +526,28 @@ def _run(a):
 
     # A successor claims the Orchestrator line within minutes, so the same session still named there MIN_GAP_H after
     # a start means that start never took (a tab that died, an app run that didn't take over): start once more, then
-    # leave it to her (MAX_STARTS) rather than open a session every few hours.
-    same = state.get("started_for") == sid
-    if same and state.get("started_count", 1) >= MAX_STARTS:
+    # leave it to her (MAX_STARTS) rather than open a session every few hours. A successor that has just claimed the
+    # line (a recent Previous: line) is still starting, whoever started it.
+    same = state.get(pre + "started_for") == sid
+    if same and state.get(pre + "started_count", 1) >= MAX_STARTS:
         return stamp(f"stalled ({reason}); gave up after {MAX_STARTS} starts for {sid}, none took over")
-    if state.get("last_start"):
-        since = (now - parse_ts(state["last_start"])).total_seconds() / 3600
+    if state.get(pre + "last_start"):
+        since = (now - parse_ts(state[pre + "last_start"])).total_seconds() / 3600
         if since < MIN_GAP_H:
-            if state.get("started_for") == sid:
+            if same:
                 return stamp(f"stalled ({reason}); already started a successor for {sid} {since:.1f} h ago")
             return stamp(f"stalled ({reason}); skipped, last start {since:.1f} h ago")
+    handed = handover_since(hand, sid, now)
+    if handed is not None:
+        return stamp(f"stalled ({reason}); skipped, {sid} took over {handed:.1f} h ago (Previous: line)")
     if not is_gemini:
         until = account_out(target, proj_dirs, now)
         if until:
             return stamp(f"stalled ({reason}); skipped, account {target} is out until {until:%Y-%m-%d %H:%M}Z")
 
     def record_start():
-        state["started_count"] = state.get("started_count", 1) + 1 if same else 1
-        state["last_start"], state["started_for"] = f"{now:%Y-%m-%dT%H:%M:%S}Z", sid
+        state[pre + "started_count"] = state.get(pre + "started_count", 1) + 1 if same else 1
+        state[pre + "last_start"], state[pre + "started_for"] = f"{now:%Y-%m-%dT%H:%M:%S}Z", sid
 
     seen = f"{now:%Y-%m-%d %H:%M} UTC"
     line = f"Stalled: session {sid}, name {name}, {reason}, seen {seen} by the watchdog"
@@ -498,21 +555,22 @@ def _run(a):
         if a.dry_run:
             say("would write:", line)
             return stamp(f"dry run: stalled ({reason}); would {TAKE_OVER}")
-        _insert_stalled_line(a.handoff, a.log, hand, m.start(), sid, line)
+        _insert_stalled_line(handoff, a.log, hand, m.start(), sid, line)
         record_start()
-        return stamp(f"stalled ({reason}); {TAKE_OVER}: this app session is the successor for {sid}")
+        cmd = f"/takeover {next_orchestrator.takeover_args('trainworld', role_name)}"
+        return stamp(f"stalled ({reason}); {TAKE_OVER}: run {cmd}, this app session is the successor for {sid}")
     if is_gemini:
         cmd = [str(MAPS / "venv/Scripts/python.exe"), str(MAPS / "trainworld/tools/ops/next_gemini_orch.py"),
                "trainworld"] + (["--dry-run"] if a.dry_run else [])
     else:
         cmd = [str(MAPS / "venv/Scripts/python.exe"), str(MAPS / "trainworld/tools/ops/next_orchestrator.py"),
-               "trainworld", "--advisor", "fable", "--account", str(target), "--place", "terminal"] \
-            + (["--dry-run"] if a.dry_run else [])
+               "trainworld", "--role", role_name, "--advisor", "fable", "--account", str(target),
+               "--place", "terminal"] + (["--dry-run"] if a.dry_run else [])
     if a.dry_run:
         say("would write:", line)
         say("would run:", " ".join(cmd))
         return stamp(f"dry run: stalled ({reason})")
-    _insert_stalled_line(a.handoff, a.log, hand, m.start(), sid, line)
+    _insert_stalled_line(handoff, a.log, hand, m.start(), sid, line)
     r = subprocess.run(cmd, cwd=str(MAPS), capture_output=True, text=True, creationflags=CREATE_NO_WINDOW)
     if r.returncode:
         return stamp(f"stalled ({reason}); start failed: {(r.stdout + r.stderr).strip()[-200:]}")
