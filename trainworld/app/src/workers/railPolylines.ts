@@ -3,7 +3,7 @@
 // rows the I5 invariant checks.
 
 /** Numbers per rail row, line entry row and stand row, and per point (`TrackApi.polyline_strides`). */
-export const RAIL_STRIDE = 11, LINE_STRIDE = 11, STAND_STRIDE = 16, PT_STRIDE = 3;
+export const RAIL_STRIDE = 11, LINE_STRIDE = 15, STAND_STRIDE = 16, PT_STRIDE = 3;
 /** A rail row's kind: a piece's track, or a single-lead link */
 export const RAIL_TRACK = 0, RAIL_LEAD = 1;
 
@@ -37,15 +37,46 @@ export function railsByPiece(buf: Float64Array): Map<number, PlaneRails> {
   return out;
 }
 
-/** One `line_polylines` row: its line, run and entry, piece and track key, way along it (0 a to b), the piece's window
- * (m from a), the ends a lead moved (1 a, 2 b) and its points in travel order. */
-export interface LineEntryRow { line: number; run: number; entry: number; piece: number; key: number; dir: number; from: number; to: number; moved: number; pts: Float64Array }
+/** One `line_polylines` row: its line, run (0 forward spine, 1 return spine) and entry, piece and track key, way along
+ * it (0 a to b), the piece's window (m from a), flags (1 moved a, 2 moved b, 4 faded, 8 blueprint), app_entry index,
+ * stop-to-stop stretch, start/end node ids, and its points in travel order. */
+export interface LineEntryRow {
+  line: number;
+  run: number;
+  entry: number;
+  piece: number;
+  key: number;
+  dir: number;
+  from: number;
+  to: number;
+  flags: number;
+  appEntry: number;
+  stretch: number;
+  nodeA: number;
+  nodeB: number;
+  pts: Float64Array;
+}
 
 export function lineEntryRows(buf: Float64Array): LineEntryRow[] {
   const out: LineEntryRow[] = [], p = packed(buf, LINE_STRIDE);
   for (let k = 0; k < p.n; k++) {
-    const r = p.row(k), first = buf[r + 9], count = buf[r + 10];
-    out.push({ line: buf[r], run: buf[r + 1], entry: buf[r + 2], piece: buf[r + 3], key: buf[r + 4], dir: buf[r + 5], from: buf[r + 6], to: buf[r + 7], moved: buf[r + 8], pts: buf.subarray(p.pt(first), p.pt(first + count)) });
+    const r = p.row(k), first = buf[r + 13], count = buf[r + 14];
+    out.push({
+      line: buf[r],
+      run: buf[r + 1],
+      entry: buf[r + 2],
+      piece: buf[r + 3],
+      key: buf[r + 4],
+      dir: buf[r + 5],
+      from: buf[r + 6],
+      to: buf[r + 7],
+      flags: buf[r + 8],
+      appEntry: buf[r + 9],
+      stretch: buf[r + 10],
+      nodeA: buf[r + 11],
+      nodeB: buf[r + 12],
+      pts: buf.subarray(p.pt(first), p.pt(first + count)),
+    });
   }
   return out;
 }
@@ -81,8 +112,8 @@ function distTo(x: number, y: number, pts: Float64Array): number {
 /** One I5 break, as `TrackApi.check_invariants_*` reports them (`InvariantBreak` but for its line's name). */
 export interface I5Break { inv: "I5"; line: number; node: number | null; detail: string }
 
-/** I5 over `line_polylines` (`lines`) and `stop_stand_points` (`stands`): consecutive entries of a run that end and start
- * more than `I5_JOIN_M` apart, and stand points more than `I5_STAND_M` off every polyline of their line. */
+/** I5 over `line_polylines` (`lines`) and `stop_stand_points` (`stands`): consecutive spine entries of a run that end
+ * and start more than `I5_JOIN_M` apart, and stand points more than `I5_STAND_M` off every polyline of their line. */
 export function i5Breaks(lines: Float64Array, stands: Float64Array): I5Break[] {
   const rows = lineEntryRows(lines), out: I5Break[] = [], byLine = new Map<number, LineEntryRow[]>();
   for (let k = 0; k < rows.length; k++) {
@@ -90,9 +121,10 @@ export function i5Breaks(lines: Float64Array, stands: Float64Array): I5Break[] {
     if (v) v.push(q);
     else byLine.set(q.line, [q]);
     const p = rows[k - 1];
-    if (!p || p.line !== q.line || p.run !== q.run || p.pts.length < 3 || q.pts.length < 3) continue;
+    if (!p || p.line !== q.line || p.run !== q.run) continue;
+    if (p.pts.length < 3 || q.pts.length < 3) continue;
     const n = p.pts.length - 3, gap = Math.hypot(p.pts[n] - q.pts[0], p.pts[n + 1] - q.pts[1]);
-    if (gap > I5_JOIN_M) out.push({ inv: "I5", line: q.line, node: null, detail: `run ${q.run} entries ${p.entry} -> ${q.entry} (pieces ${p.piece} -> ${q.piece}) drawn ${gap.toFixed(1)} m apart` }); // i18n-ignore: dev only
+    if (gap > I5_JOIN_M) out.push({ inv: "I5", line: q.line, node: p.nodeB, detail: `run ${q.run} entries ${p.entry} -> ${q.entry} (pieces ${p.piece} -> ${q.piece}) drawn ${gap.toFixed(1)} m apart` }); // i18n-ignore: dev only
   }
   for (const s of standRows(stands)) {
     const d = Math.min(...(byLine.get(s.line) ?? []).map((r) => distTo(s.x, s.y, r.pts)));

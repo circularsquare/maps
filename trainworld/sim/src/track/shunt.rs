@@ -78,11 +78,10 @@ impl Network {
         path.iter().enumerate().map(|(i, &p)| if shunt_leg(sh.iter().copied(), i).is_some() { self.shunt_time(p, e) } else { self.entry_time(p) }).sum()
     }
 
-    /// Per entry of line `l`'s `path`, the window of its piece it runs over (`path_window`), a shunt's two legs cut to
-    /// the stretch next to their switch.
-    pub fn line_windows(&self, l: u32, path: &[PathEntry]) -> Vec<Option<(f64, f64)>> {
-        let stops = self.line_stops(l);
-        let e = self.shunt_m(stops);
+    /// Per entry of line `l`'s `path` (calling at `stops`), the window of its piece it runs over (`path_window`),
+    /// a shunt's two legs cut to the stretch next to their switch.
+    pub fn line_windows(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> Vec<Option<(f64, f64)>> {
+        let e = self.shunt_m(self.line_stops(l));
         let sh = self.shunts(e, stops, path);
         path.iter()
             .enumerate()

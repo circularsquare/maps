@@ -356,7 +356,7 @@ impl TrackApi {
             return vec![];
         }
         let path = n.line_path(id);
-        let wins = n.line_windows(id, path);
+        let wins = n.line_windows(id, n.line_stops(id), path);
         crate::track::net::app_groups(path)
             .into_iter()
             .flat_map(|r| {

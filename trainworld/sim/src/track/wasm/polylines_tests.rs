@@ -192,7 +192,7 @@ pub(crate) fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
             let on_rail = all_rails.iter().map(|q| dist_to(p, q)).fold(f64::INFINITY, f64::min);
             assert!(on_rail <= JOIN_M, "{label}: line {l} run {} stop {}: stands {on_rail} m off any rail", s[1], s[2]);
             assert!(((s[14]).hypot(s[15]) - 1.0).abs() < 1e-6, "{label}: unit tangent");
-            // the stand's entry is the one `line_polylines` names
+            // the stand's entry is the spine entry `line_polylines` names
             let via = rows.iter().find(|r| r[0] == l as f64 && r[1] == s[8] && r[2] == s[9]).expect("stand's entry");
             assert_eq!((via[3], via[4]), (s[10], s[11]), "{label}: stand on its entry's track");
             assert!(dist_to(p, row_pts(via, &pts)) <= JOIN_M, "{label}: stand on its entry");
@@ -678,4 +678,117 @@ fn t5796_crossover_laid_in_a_spread_stays_joined_when_the_station_goes() {
         assert!(push_back > 0.5, "{label}: premise: undo restores host push > 0.5 m (got {push_back:.3} m)");
         assert_crossover_joined(&a, &singles, false, &format!("{label}-after-undo"));
     }
+}
+
+/// T-5833 (L1a): one-way double with built stations and auto blueprint crossovers emits both spines joined end-to-end
+/// within 0.5 m before and after `construct_all`, with faded/blueprint flags flipping once constructed.
+#[test]
+fn t5833_one_way_double_auto_blueprint_crossover_spines_join_before_and_after_construct() {
+    let mut a = TrackApi::new(-73.985, 40.758, false);
+    a.set_cash(1e10);
+    a.set_auto_crossovers(true);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(6000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    for (i, x) in [800.0, 3000.0, 5200.0].into_iter().enumerate() {
+        let e = edge_over(&a, x);
+        assert_eq!(a.add_station(3, e, x, 0.0, 200, format!("S{i}")), 0, "station {i}: {}", a.issues());
+    }
+    assert_eq!(a.construct_all(), 0, "construct base track and stations: {}", a.issues());
+    let st: Vec<u32> = [800.0, 3000.0, 5200.0].into_iter().map(|x| station_at(&a, x)).collect();
+    let l = line(&mut a, &st);
+    // Auto crossovers laid by `set_line_with_trains` are blueprints until `construct_all`.
+    let has_bp_xo = (0..a.w.net.edge_count() as u32).any(|e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1 && !a.w.net.edge_built[e as usize]);
+    assert!(has_bp_xo, "premise: auto crossover is blueprint before construct_all");
+    assert!(!a.w.net.line_constructed(l), "premise: line is not wholly constructed while turnback crossovers are blueprint");
+
+    let lv = a.line_polylines();
+    let (rows, _) = unpack(&lv, LINE_STRIDE);
+    let r0: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 0.0).collect();
+    let r1: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 1.0).collect();
+    assert!(!r0.is_empty() && !r1.is_empty(), "both spines emitted before construct_all: r0={} r1={}", r0.len(), r1.len());
+    let ls = &a.w.svc.lines[l as usize];
+    assert!(ls.running, "premise: partly built line is running");
+    let part = ls.part.expect("premise: line runs a part while turnback crossovers are blueprint");
+    let net = &a.w.net;
+    let (back_stops, back_path) = net.back_run(l).expect("premise: line has a stored return spine");
+    let mut run1 = ls.runs[1].segs.clone();
+    run1.sort();
+    let spine1: Vec<DEntry> = back_path.iter().map(|&p| net.d_entry(p).unwrap()).collect();
+    let off: Vec<DEntry> = run1.iter().copied().filter(|x| !spine1.contains(x)).collect();
+    eprintln!("run 1 off the return spine (T-5852 branch rows): {off:?}");
+    assert!(off.len() < run1.len(), "premise: run 1 reaches the return spine");
+    assert!(off.iter().all(|&x| net.entry_built(net.d_path_entry(x))), "off-spine run-1 track is built");
+    for (k, r) in r0.iter().enumerate() {
+        assert_eq!(r[8] as u32 & LINE_FADED != 0, !(part.path0 as usize..part.path1 as usize).contains(&k), "fwd row {k}");
+    }
+    for (k, r) in r1.iter().enumerate() {
+        assert_eq!(r[8] as u32 & LINE_FADED != 0, run1.binary_search(&spine1[k]).is_err(), "return row {k}");
+    }
+    assert!(rows.iter().filter(|r| r[0] == l as f64 && r[8] as u32 & LINE_FADED == 0).all(|r| r[8] as u32 & LINE_BLUEPRINT == 0), "no running row is blueprint");
+    let xo_rows: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && net.edge_tracks[r[3] as usize] == 1).collect();
+    assert!(!xo_rows.is_empty(), "crossover rows present on spines");
+    for r in &xo_rows {
+        let f = r[8] as u32;
+        assert_eq!(f & (LINE_FADED | LINE_BLUEPRINT), LINE_FADED | LINE_BLUEPRINT, "crossover row {r:?} is faded and blueprint");
+    }
+    // Stretches start at 0 and end at stops.len() - 2 on both spines, and app_entry is non-decreasing.
+    let fwd_stops = net.line_stops(l);
+    for (name, sp, n_stops) in [("fwd", &r0, fwd_stops.len()), ("back", &r1, back_stops.len())] {
+        assert_eq!(sp[0][10], 0.0, "{name}: starts at stretch 0");
+        assert_eq!(sp.last().unwrap()[10], (n_stops - 2) as f64, "{name}: ends at stretch {}", n_stops - 2);
+        assert!(sp.windows(2).all(|w| w[1][9] >= w[0][9]), "{name}: app_entry non-decreasing");
+    }
+    check_i5(&a, "t5833-before-construct");
+
+    assert_eq!(a.construct_all(), 0, "construct crossovers: {}", a.issues());
+    assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running && a.w.svc.lines[l as usize].part.is_none(), "line wholly constructed and running after construct_all");
+    let lv2 = a.line_polylines();
+    let (rows2, _) = unpack(&lv2, LINE_STRIDE);
+    let r0_after: Vec<&[f64]> = rows2.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 0.0).collect();
+    let r1_after: Vec<&[f64]> = rows2.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 1.0).collect();
+    assert!(!r0_after.is_empty() && !r1_after.is_empty(), "both spines emitted after construct_all");
+    assert!(rows2.iter().filter(|r| r[0] == l as f64).all(|r| (r[8] as u32 & (LINE_FADED | LINE_BLUEPRINT)) == 0), "no faded or blueprint rows after construct_all");
+    check_i5(&a, "t5833-after-construct");
+}
+
+/// T-5833 (L1a): a rail line that never runs (all blueprint track and stations) still emits both spines,
+/// all rows flagged faded and blueprint, joining within 0.5 m.
+#[test]
+fn t5833_line_that_never_runs_emits_both_spines_faded() {
+    let mut a = TrackApi::new(-73.985, 40.758, false);
+    a.set_cash(1e10);
+    a.set_auto_crossovers(true);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    for (i, x) in [800.0, 3200.0].into_iter().enumerate() {
+        let e = edge_over(&a, x);
+        assert_eq!(a.add_station(3, e, x, 0.0, 200, format!("S{i}")), 0, "station {i}: {}", a.issues());
+    }
+    let st = [station_at(&a, 800.0), station_at(&a, 3200.0)];
+    let l = line(&mut a, &st);
+    assert!(!a.w.svc.lines[l as usize].running, "premise: line never runs");
+    let lv = a.line_polylines();
+    let (rows, _) = unpack(&lv, LINE_STRIDE);
+    let r0 = rows.iter().filter(|r| r[0] == l as f64 && r[1] == 0.0).count();
+    let r1 = rows.iter().filter(|r| r[0] == l as f64 && r[1] == 1.0).count();
+    assert!(r0 > 0 && r1 > 0, "both spines emitted for unbuilt line: r0={r0} r1={r1}");
+    assert!(rows.iter().filter(|r| r[0] == l as f64).all(|r| (r[8] as u32 & (LINE_FADED | LINE_BLUEPRINT)) == (LINE_FADED | LINE_BLUEPRINT)), "all rows faded and blueprint");
+    let (joins, gaps) = join_gaps(&a);
+    assert!(joins >= 2 && gaps.is_empty(), "joins={joins} gaps={gaps:?}");
+}
+
+/// T-5833 (L1a): a one-way loop emits only the forward spine (no return spine), joining end-to-end within 0.5 m.
+#[test]
+fn t5833_one_way_loop_emits_forward_spine_only() {
+    let (w, n, _e) = crate::track::tests::single_triangle();
+    let mut a = api();
+    a.w = w;
+    let l = line(&mut a, &[n[0], n[1], n[2], n[0]]);
+    assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
+    assert!(a.w.net.line_runs_once(l), "premise: one-way loop");
+    let lv = a.line_polylines();
+    let (rows, _) = unpack(&lv, LINE_STRIDE);
+    let r0: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 0.0).collect();
+    let r1: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 1.0).collect();
+    assert!(!r0.is_empty(), "forward spine emitted");
+    assert!(r1.is_empty(), "one-way loop has no return spine, got {}", r1.len());
+    check_i5(&a, "t5833-one-way-loop");
 }

@@ -237,11 +237,7 @@ fn stored_back(d: &LineData) -> Option<&crate::track::net::RoutedBack> {
 /// Effective-seconds cost of `d` under the one cycle coster (R21).
 fn line_cycle_cost(net: &Network, id: u32, d: &LineData) -> Option<f64> {
     let inp = crate::track::net::CycleInput::filled(net, id, d)?;
-    let back = match stored_back(d) {
-        Some(b) => b.path.clone(),
-        None if !closed(&d.stops) => d.path.iter().rev().map(|&p| net.reverse_entry(p)).collect(),
-        None => vec![],
-    };
+    let back = net.return_path(&d.stops, &d.path, stored_back(d).map(|b| b.path.as_slice()));
     net.cycle_cost(&inp.runs(), &[d.path.clone(), back])
 }
 
@@ -381,7 +377,7 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
 
     let real_back = stored_back(&cur);
     let back_stops: Vec<u32> = real_back.map_or_else(|| stops.iter().rev().copied().collect(), |b| b.stops.clone());
-    let back_path: Vec<PathEntry> = real_back.map_or_else(|| path.iter().rev().map(|&p| net.reverse_entry(p)).collect(), |b| b.path.clone());
+    let back_path = net.return_path(stops, path, real_back.map(|b| b.path.as_slice()));
     let mut out: Vec<Turn> = open_end(stops, path, real_back.map(|b| b.path.as_slice()), 0).into_iter().collect();
     out.extend(open_end(&back_stops, &back_path, real_back.is_some().then_some(path.as_slice()), 1));
     if out.len() == 2 && out[0].branch == out[1].branch {

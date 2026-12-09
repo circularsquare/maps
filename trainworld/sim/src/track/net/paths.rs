@@ -387,12 +387,8 @@ impl Network {
         if stops.iter().filter(|&&s| built_stop(s)).count() < 2 {
             return None;
         }
-        let rules = self.line_rules(l);
         // T-4036: on the stop nodes (a stop may be an anchor), places as path indices
-        let sn = self.stop_nodes_for(path, stops);
-        let (at, _) = self.match_run(&sn.nodes, stops, &self.stop_turns(&sn, path), rules, &sn.arr)?;
-        let pos: Vec<usize> = at.iter().map(|&k| sn.path_from(k)).collect();
-        let end_of: Vec<usize> = at.iter().map(|&k| sn.path_to(k)).collect();
+        let (pos, end_of) = self.stop_places(l, 0, stops, path)?;
         let mut stored: Option<Option<StoredBack>> = None;
         let mut best: Option<(Stretch, Option<(Vec<u32>, Vec<PathEntry>)>, f64, usize)> = None;
         let beats = |len: f64, n: usize, best: Option<(f64, usize)>| best.is_none_or(|(been, m)| len > been + 1e-9 || ((len - been).abs() <= 1e-9 && n > m));
@@ -436,15 +432,23 @@ impl Network {
         best.map(|(s, back, _, _)| (s, back))
     }
 
+    /// Stop places `(pos, end_of)` along `path` as path indices for line `l` run `r` (`0` forward, `1` return),
+    /// using `match_run` with run `r`'s stop rules.
+    pub(crate) fn stop_places(&self, l: u32, r: u8, stops: &[u32], path: &[PathEntry]) -> Option<(Vec<usize>, Vec<usize>)> {
+        let rules = if r == 0 { self.line_rules(l) } else { self.line_rules(l).for_run(1) };
+        let sn = self.stop_nodes_for(path, stops);
+        let (at, _) = self.match_run(&sn.nodes, stops, &self.stop_turns(&sn, path), rules, &sn.arr)?;
+        let pos = at.iter().map(|&k| sn.path_from(k)).collect();
+        let end_of = at.iter().map(|&k| sn.path_to(k)).collect();
+        Some((pos, end_of))
+    }
+
     fn stored_back(&self, l: u32) -> Option<StoredBack> {
         let (stops, path) = self.back_run(l)?;
         if stops.len() < 2 || path.is_empty() {
             return None;
         }
-        let sn = self.stop_nodes_for(&path, &stops);
-        let (at, _) = self.match_run(&sn.nodes, &stops, &self.stop_turns(&sn, &path), self.line_rules(l).for_run(1), &sn.arr)?;
-        let pos = at.iter().map(|&k| sn.path_from(k)).collect();
-        let end_of = at.iter().map(|&k| sn.path_to(k)).collect();
+        let (pos, end_of) = self.stop_places(l, 1, &stops, &path)?;
         Some(StoredBack { stops, path, pos, end_of })
     }
 
@@ -553,6 +557,19 @@ impl Network {
     /// Line `l`'s stored return path (`back_run`).
     pub fn back_path(&self, l: u32) -> Option<Vec<PathEntry>> {
         self.back_run(l).map(|r| r.1)
+    }
+
+    /// Return path for a line whose forward run is `(stops, path)` and stored return is `stored`:
+    /// `stored` when non-empty, otherwise `path` reversed entry by entry (`reverse_entry`) for an open line,
+    /// and empty for a closed loop with no stored return.
+    pub fn return_path(&self, stops: &[u32], path: &[PathEntry], stored: Option<&[PathEntry]>) -> Vec<PathEntry> {
+        if let Some(b) = stored.filter(|b| !b.is_empty()) {
+            return b.to_vec();
+        }
+        if stops_closed(stops) {
+            return vec![];
+        }
+        path.iter().rev().map(|&p| self.reverse_entry(p)).collect()
     }
 
     /// Rail lines whose kept return run (`line_back`) runs over any of `edges` (sorted).

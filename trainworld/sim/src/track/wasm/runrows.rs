@@ -96,7 +96,7 @@ impl TrackApi {
         // T-3474: the plan a partly built line does not run yet, before and after its part
         let faded = self.part_of(id).map_or(vec![], |l| {
             let (path, s) = (net.line_path(id), l.part.unwrap());
-            let wins = net.line_windows(id, path);
+            let wins = net.line_windows(id, net.line_stops(id), path);
             let (a, b) = ((s.path0 as usize).min(path.len()), (s.path1 as usize).min(path.len()));
             [(&path[..a], &wins[..a]), (&path[b.max(a)..], &wins[b.max(a)..])].iter().flat_map(|(p, w)| rows(net, p, w, &[])).collect()
         });
