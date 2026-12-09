@@ -7,18 +7,22 @@ use super::*;
 use crate::track::compile::TrackId;
 use crate::track::derived::DEntry;
 use crate::track::drawn::{end_ramp, Lead};
-use crate::track::net::{path_dir, push_at, PathEntry, Spreads};
+use crate::track::net::{path_dir, path_key, push_at, with_part, LoopKind, PathEntry, Spreads};
 use crate::track::service::LineSvc;
 
 /// Numbers per rail row, line entry row, stand row, platform way row, and per point (`polyline_strides`).
 pub(super) const RAIL_STRIDE: usize = 11;
-pub(super) const LINE_STRIDE: usize = 15;
+pub(super) const LINE_STRIDE: usize = 16;
 pub(super) const STAND_STRIDE: usize = 16;
 pub(super) const PLAT_STRIDE: usize = 4;
 pub(super) const PT_STRIDE: usize = 3;
-/// `LINE_STRIDE` row flag bits (column 8): bits 0-1 are lead-moved ends (1 a, 2 b); bit 2 faded; bit 3 blueprint.
+/// `LINE_STRIDE` row flag bits (column 8): bits 0-1 are lead-moved ends (1 a, 2 b); bit 2 faded; bit 3 blueprint;
+/// bit 4 turn branch; bit 5 terminal platform branch; bit 6 alt terminus branch.
 pub(super) const LINE_FADED: u32 = 4;
 pub(super) const LINE_BLUEPRINT: u32 = 8;
+pub(super) const LINE_TURN: u32 = 16;
+pub(super) const LINE_TERMINAL: u32 = 32;
+pub(super) const LINE_ALT: u32 = 64;
 /// `RAIL_STRIDE`'s rail kinds: a piece's track, or a single-lead link drawn along a double (`Lead`).
 pub(super) const RAIL_TRACK: f64 = 0.0;
 pub(super) const RAIL_LEAD: f64 = 1.0;
@@ -220,6 +224,7 @@ pub(super) struct EntryAt<'a> {
     pub(super) rail: RailAt<'a>,
     pub(super) window: [f64; 2],
     pub(super) dir: u32,
+    pub(super) moved: u8,
 }
 
 impl EntryAt<'_> {
@@ -266,9 +271,9 @@ pub(super) fn line_entries<'a>(net: &'a Network, spreads: &'a Spreads, ls: &Line
                 let prev = if k > 0 { Some(mine[k - 1]) } else { wrap_prev };
                 let next = mine.get(k + 1).copied().or(wrap_next);
                 let across = if x.dir() == 0 { [prev, next] } else { [next, prev] };
-                let (rail, _) = lead_ends(leads, RailAt::new(net, spreads, t), across);
+                let (rail, moved) = lead_ends(leads, RailAt::new(net, spreads, t), across);
                 let (a, b, _) = ls.runs[r].window(net, k);
-                EntryAt { rail, window: [a, b], dir: x.dir() }
+                EntryAt { rail, window: [a, b], dir: x.dir(), moved }
             })
             .collect()
     })
@@ -341,7 +346,8 @@ fn spine_stretches(net: &Network, l: u32, run: u8, stops: &[u32], path: &[PathEn
     Some(out)
 }
 
-/// `line_polylines` of the lines among `ids`: both spines (forward plan and stored return) in full.
+/// `line_polylines` of the lines among `ids`: both spines (forward plan and stored return) in full, plus branch rows
+/// (off-spine turn legs, terminal platform extensions, and `TERMINAL` alt ends).
 pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
     let net = &api.w.net;
     let ids = live_unique(ids, |l| net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l) && !net.line_broken[l as usize] && !net.line_path(l).is_empty());
@@ -353,6 +359,11 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
         })
         .collect();
     let mut pieces: Vec<u32> = spines.iter().flat_map(|(_, sp)| sp.iter().flatten().flat_map(|s| s.path.iter().map(|&p| path_edge(p)))).collect();
+    for &(l, _) in &spines {
+        if let Some(ls) = api.svc_line(l) {
+            pieces.extend(ls.runs.iter().take(ls.live_runs()).flat_map(|r| r.segs.iter().map(|x| net.d_piece(x.edge()))));
+        }
+    }
     pieces.sort_unstable();
     pieces.dedup();
     let leads = net.leads_at(&pieces);
@@ -360,14 +371,15 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
     let (mut rows, mut pts) = (vec![], vec![]);
     for (l, sp) in &spines {
         let l = *l;
-        let mut live_segs: Vec<DEntry> = api
-            .w
-            .svc
-            .lines
-            .get(l as usize)
+        let svc = api.svc_line(l);
+        let line_running = svc.is_some_and(|ls| ls.ok && ls.running);
+        let mut live_segs: Vec<DEntry> = svc
             .filter(|ls| ls.ok && ls.running)
             .map_or_else(Vec::new, |ls| ls.runs.iter().take(ls.live_runs()).flat_map(|run| run.segs.iter().copied()).collect());
         live_segs.sort_unstable();
+        let mut end_window = [(0.0, 0.0); 2];
+        let mut end_faded = [false; 2];
+        let mut end_stretch = [0u32; 2];
         for r in 0..2 {
             let Some(s) = sp[r].as_ref() else {
                 continue;
@@ -384,6 +396,7 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
             };
             let wins = net.line_windows(l, win_stops, &s.path);
             let app_entries = spine_app_entries(&s.path);
+            let last_k = s.path.len() - 1;
             for (k, &p) in s.path.iter().enumerate() {
                 let t = mine[k];
                 let dir = path_dir(p);
@@ -395,11 +408,17 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
                 let (start, end) = if dir == 0 { (a, b) } else { (b, a) };
                 let (node_a, node_b) = net.path_nodes(p);
                 let mut flags = moved as u32;
-                if live_segs.binary_search(&s.d_entries[k]).is_err() {
+                let faded = live_segs.binary_search(&s.d_entries[k]).is_err();
+                if faded {
                     flags |= LINE_FADED;
                 }
                 if !net.entry_built(p) {
                     flags |= LINE_BLUEPRINT;
+                }
+                if k == last_k {
+                    end_window[r] = (a, b);
+                    end_faded[r] = faded;
+                    end_stretch[r] = s.stretches[k];
                 }
                 let first = (pts.len() / PT_STRIDE) as f64;
                 let count = rail.sample(start, end, &mut pts);
@@ -417,6 +436,204 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
                     s.stretches[k] as f64,
                     node_a as f64,
                     node_b as f64,
+                    -1.0,
+                    first,
+                    count as f64,
+                ]);
+            }
+        }
+        let mut next_branch = 0u32;
+        // (a) Turn rows: unbroken stretches of live run entries whose d_entry is on no spine row.
+        if let Some(ls) = svc {
+            let mut spine_d: Vec<DEntry> = sp.iter().flatten().flat_map(|s| s.d_entries.iter().copied()).collect();
+            spine_d.sort_unstable();
+            spine_d.dedup();
+            let entries = line_entries(net, &spreads, ls, &leads);
+            let turn_faded = if line_running { 0 } else { LINE_FADED };
+            for r in 0..ls.live_runs() {
+                let run = &ls.runs[r];
+                let mut cur_branch: Option<u32> = None;
+                for (k, (&seg, x)) in run.segs.iter().zip(&entries[r]).enumerate() {
+                    if spine_d.binary_search(&seg).is_ok() {
+                        cur_branch = None;
+                        continue;
+                    }
+                    let branch = *cur_branch.get_or_insert_with(|| {
+                        let b = next_branch;
+                        next_branch += 1;
+                        b
+                    });
+                    let p = net.d_path_entry(seg);
+                    let (node_a, node_b) = net.path_nodes(p);
+                    let stretch = (run.stop_idx.iter().filter(|&&idx| idx as usize <= k).count() as u32).saturating_sub(1);
+                    let [a, b] = x.window;
+                    let (start, end) = if x.dir == 0 { (a, b) } else { (b, a) };
+                    let mut flags = x.moved as u32 | LINE_TURN | turn_faded;
+                    if !net.entry_built(p) {
+                        flags |= LINE_BLUEPRINT;
+                    }
+                    let first = (pts.len() / PT_STRIDE) as f64;
+                    let count = x.rail.sample(start, end, &mut pts);
+                    rows.extend([
+                        l as f64,
+                        r as f64,
+                        k as f64,
+                        x.rail.e as f64,
+                        x.rail.key as f64,
+                        x.dir as f64,
+                        a,
+                        b,
+                        flags as f64,
+                        -1.0,
+                        stretch as f64,
+                        node_a as f64,
+                        node_b as f64,
+                        branch as f64,
+                        first,
+                        count as f64,
+                    ]);
+                }
+            }
+        }
+        // (b) Terminal rows: stand track's platform beyond the spine's end where trains reverse on an open line.
+        if net.line_loop(l) == LoopKind::None {
+            for r in 0..2 {
+                let Some(s) = sp[r].as_ref() else { continue };
+                let Some(&last) = s.path.last() else { continue };
+                let other_first = sp[1 - r].as_ref().and_then(|o| o.path.first().copied());
+                let terminal = other_first.is_none_or(|of| net.path_nodes(last).1 != net.path_nodes(of).0 || net.turns_back(last, of));
+                if !terminal {
+                    continue;
+                }
+                let stop = net.path_nodes(last).1;
+                let platform = net.platform_len(stop);
+                if platform == 0 {
+                    continue;
+                }
+                let half = platform as f64 / 2.0;
+                let (end_e, end_key, end_dir) = (path_edge(last), path_key(last), path_dir(last));
+                // Anchor terminus: walk outward from the anchor's mid on the end piece; node-station terminus: step
+                // across the station node via `track_partner` (since `platform_walk_from` stops at station nodes).
+                let (start_e, start_s, start_key, side, is_anchor) = if let Some((ae, mid)) = net.anchor_of(stop) {
+                    (ae, mid, end_key, if end_dir == 0 { 1usize } else { 0usize }, true)
+                } else {
+                    let end_w = if end_dir == 0 { 1 } else { 0 };
+                    let Some(slot) = net.edge_recs[end_e as usize].slot_of(end_key).map(|s| s as usize) else { continue };
+                    let Some((peer_e, peer_w, peer_slot)) = net.track_partner(end_e, end_w, slot) else { continue };
+                    let Some(peer_key) = net.edge_recs[peer_e as usize].recs().get(peer_slot).map(|r| r.key) else { continue };
+                    let s0 = if peer_w == 0 { 0.0 } else { net.edge_len[peer_e as usize] };
+                    (peer_e, s0, peer_key, if peer_w == 0 { 1usize } else { 0usize }, false)
+                };
+                let Some(sides) = net.platform_walk_from(start_e, start_s, &[start_key], half) else { continue };
+                let mut segs: Vec<(u32, u8, f64, f64, u32)> = vec![];
+                let slen = net.edge_len[start_e as usize];
+                let (end_a, end_b) = end_window[r];
+                if side == 1 {
+                    let from_s = if is_anchor { start_s.max(end_b) } else { start_s };
+                    let to_s = (start_s + half).min(slen);
+                    if to_s - from_s > SAME_S {
+                        let part = net.cuts_of(start_e).partition_point(|c| c.1 < (from_s + to_s) * 0.5) as u32;
+                        segs.push((start_e, start_key, from_s, to_s, part));
+                    }
+                } else {
+                    let from_s = if is_anchor { start_s.min(end_a) } else { start_s };
+                    let to_s = (start_s - half).max(0.0);
+                    if from_s - to_s > SAME_S {
+                        let part = net.cuts_of(start_e).partition_point(|c| c.1 < (from_s + to_s) * 0.5) as u32;
+                        segs.push((start_e, start_key, from_s, to_s, part));
+                    }
+                }
+                for h in &sides[side].hops {
+                    if let Some((a, b)) = h.span(net.edge_len[h.piece as usize], half) {
+                        if b - a > SAME_S {
+                            let (from_s, to_s) = hop_endpoints(h.end, a, b, true);
+                            let hdir = if from_s <= to_s { 0 } else { 1 };
+                            segs.push((h.piece, h.keys[0], from_s, to_s, net.enter_part(h.piece, hdir)));
+                        }
+                    }
+                }
+                let mut branch: Option<u32> = None;
+                let mut entry_idx = 0u32;
+                let term_faded = if end_faded[r] { LINE_FADED } else { 0 };
+                for (e, key, from_s, to_s, part) in segs {
+                    let Some(t) = net.piece_tracks(e).find(|&t| net.track(t).key == key) else { continue };
+                    let b_id = *branch.get_or_insert_with(|| {
+                        let b = next_branch;
+                        next_branch += 1;
+                        b
+                    });
+                    let dir = if from_s <= to_s { 0 } else { 1 };
+                    let (a, b) = (from_s.min(to_s), from_s.max(to_s));
+                    let p = with_part(net.track_entry(t, dir), part);
+                    let (node_a, node_b) = net.path_nodes(p);
+                    let mut flags = LINE_TERMINAL | term_faded;
+                    if !net.entry_built(p) {
+                        flags |= LINE_BLUEPRINT;
+                    }
+                    let rail = RailAt::new(net, &spreads, t);
+                    let first = (pts.len() / PT_STRIDE) as f64;
+                    let count = rail.sample(from_s, to_s, &mut pts);
+                    rows.extend([
+                        l as f64,
+                        r as f64,
+                        entry_idx as f64,
+                        e as f64,
+                        key as f64,
+                        dir as f64,
+                        a,
+                        b,
+                        flags as f64,
+                        -1.0,
+                        end_stretch[r] as f64,
+                        node_a as f64,
+                        node_b as f64,
+                        b_id as f64,
+                        first,
+                        count as f64,
+                    ]);
+                    entry_idx += 1;
+                }
+            }
+        }
+        // (c) Alt rows: alternate platform and opposing crossover leg at 2-platform TERMINAL ends.
+        let alt_faded = if line_running { 0 } else { LINE_FADED };
+        for alt in api.terminal_alt_ends(l) {
+            for row in alt.rows {
+                let (e, track_idx, w0, w1, dir, stretch) = (row[0] as u32, row[1] as usize, row[2], row[3], row[4] as u32, row[5] as u32);
+                let Some(t) = net.piece_tracks(e).nth(track_idx) else { continue };
+                let len = net.edge_len[e as usize];
+                let (a, b) = (w0 * len, w1 * len);
+                if b - a <= SAME_S {
+                    continue;
+                }
+                let rail = RailAt::new(net, &spreads, t);
+                let (start, end) = if dir == 0 { (a, b) } else { (b, a) };
+                let part = net.cuts_of(e).partition_point(|c| c.1 < (a + b) * 0.5) as u32;
+                let p = with_part(net.track_entry(t, dir), part);
+                let (node_a, node_b) = net.path_nodes(p);
+                let mut flags = LINE_ALT | alt_faded;
+                if !net.entry_built(p) {
+                    flags |= LINE_BLUEPRINT;
+                }
+                let branch = next_branch;
+                next_branch += 1;
+                let first = (pts.len() / PT_STRIDE) as f64;
+                let count = rail.sample(start, end, &mut pts);
+                rows.extend([
+                    l as f64,
+                    alt.run as f64,
+                    0.0,
+                    e as f64,
+                    rail.key as f64,
+                    dir as f64,
+                    a,
+                    b,
+                    flags as f64,
+                    -1.0,
+                    stretch as f64,
+                    node_a as f64,
+                    node_b as f64,
+                    branch as f64,
                     first,
                     count as f64,
                 ]);
@@ -480,6 +697,11 @@ pub(super) fn stop_stands_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
     rows
 }
 
+/// Order a `PlatformHop::span` `(a, b)` for sampling outward away from the station (`outward = true`) or inward.
+fn hop_endpoints(end: u32, a: f64, b: f64, outward: bool) -> (f64, f64) {
+    if (end == 0) == outward { (a, b) } else { (b, a) }
+}
+
 /// Per-track polylines of a platform centred at `(piece, s)` of length `platform` m on tracks `keys`
 /// (`Network::platform_walk_from`), stitched across every joint the walk continues over and cut to `[s - half, s + half]`
 /// (extending straight from the track end where the walk stops short). Ordered from `-half` (toward `piece`'s a end) to
@@ -540,27 +762,27 @@ pub(super) fn platform_way_in(net: &Network, piece: u32, s: f64, platform: u16, 
                 track_pts.extend(p);
             }
         }
-        for h in sides[0].hops.iter().rev().filter(|h| h.covered < half) {
-            let elen = net.edge_len[h.piece as usize];
-            let left = (half - h.covered).min(elen);
-            let (from_s, to_s) = if h.end == 0 { (left, 0.0) } else { (elen - left, elen) };
-            if let Some(r) = rail_of(h.piece, h.keys[j]) {
-                seg.clear();
-                r.sample(from_s, to_s, &mut seg);
-                append_seg(&mut track_pts, &seg);
+        for h in sides[0].hops.iter().rev() {
+            if let Some((a, b)) = h.span(net.edge_len[h.piece as usize], half) {
+                if let Some(r) = rail_of(h.piece, h.keys[j]) {
+                    let (from_s, to_s) = hop_endpoints(h.end, a, b, false);
+                    seg.clear();
+                    r.sample(from_s, to_s, &mut seg);
+                    append_seg(&mut track_pts, &seg);
+                }
             }
         }
         seg.clear();
         mid_rail.sample((s - half).max(0.0), (s + half).min(len), &mut seg);
         append_seg(&mut track_pts, &seg);
-        for h in sides[1].hops.iter().filter(|h| h.covered < half) {
-            let elen = net.edge_len[h.piece as usize];
-            let left = (half - h.covered).min(elen);
-            let (from_s, to_s) = if h.end == 0 { (0.0, left) } else { (elen, elen - left) };
-            if let Some(r) = rail_of(h.piece, h.keys[j]) {
-                seg.clear();
-                r.sample(from_s, to_s, &mut seg);
-                append_seg(&mut track_pts, &seg);
+        for h in &sides[1].hops {
+            if let Some((a, b)) = h.span(net.edge_len[h.piece as usize], half) {
+                if let Some(r) = rail_of(h.piece, h.keys[j]) {
+                    let (from_s, to_s) = hop_endpoints(h.end, a, b, true);
+                    seg.clear();
+                    r.sample(from_s, to_s, &mut seg);
+                    append_seg(&mut track_pts, &seg);
+                }
             }
         }
         if let Some(st) = sides[1].stop {
@@ -621,10 +843,11 @@ impl TrackApi {
     pub fn rail_polylines_of(&self, pieces: &[u32]) -> Vec<f64> {
         rail_polylines_in(&self.w.net, pieces)
     }
-    /// T-5473 / T-5833: every rail line's spines (forward plan and return spine) along their rails: `[rows, rows x
-    /// LINE_STRIDE, points]`, a row per spine entry in travel order `[line, run, entry, piece, key, dir, from, to (the
-    /// piece's window, m from a), flags (1 moved a, 2 moved b, 4 faded, 8 blueprint), app_entry, stretch, node_a,
-    /// node_b, first point, point count]`, the points in travel order.
+    /// T-5473 / T-5833 / T-5852: every rail line's spines (forward plan and return spine) and branch rows (turn,
+    /// terminal platform, alt terminus) along their rails: `[rows, rows x LINE_STRIDE, points]`, each row `[line, run,
+    /// entry, piece, key, dir, from, to (the piece's window, m from a), flags (1 moved a, 2 moved b, 4 faded, 8
+    /// blueprint, 16 turn, 32 terminal, 64 alt), app_entry (-1 on branches), stretch, node_a, node_b, branch (-1 on
+    /// spines, per-line id from 0 on branches), first point, point count]`, the points in travel order.
     pub fn line_polylines(&self) -> Vec<f64> {
         line_polylines_in(self, &(0..self.w.net.line_count() as u32).collect::<Vec<_>>())
     }
@@ -634,8 +857,8 @@ impl TrackApi {
     }
     /// T-5473: where each drawn rail line's trains stand at each stop of each run, `STAND_STRIDE` numbers each: `[line,
     /// run, stop, node, serves, side, place, pinned (-1 each where the stored stops are not the run's), via run, via
-    /// entry (the `line_polylines` spine entry it stands on, or -1 where the run is off its spine), piece, key, x, y,
-    /// tx, ty]`, the tangent the way the run leaves.
+    /// entry (the `line_polylines` spine entry it stands on, or -1 where the run is off its spine on a turn branch),
+    /// piece, key, x, y, tx, ty]`, the tangent the way the run leaves.
     pub fn stop_stand_points(&self) -> Vec<f64> {
         stop_stands_in(self, &(0..self.w.net.line_count() as u32).collect::<Vec<_>>())
     }

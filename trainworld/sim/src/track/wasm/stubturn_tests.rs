@@ -92,6 +92,13 @@ fn t5415_stub_turn_arrival_side() {
     assert_eq!(all_ways(&a), ways, "no track set two-way");
     // (the line's own return run is still the partner lookup until T-5415b writes the cycle's runs)
     assert_eq!(a.w.net.run_passes(&cy.runs[1], &[0], false), vec![false], "run 1 stops at its first stop, not passes it");
+    // T-5852: stub-turn legs are spine rows, so line `l` emits no turn branch rows (bit 16) and I5 holds.
+    let lv = a.line_polylines_of(&[l]);
+    let n = lv[0] as usize;
+    let stride = crate::track::wasm::polylines::LINE_STRIDE;
+    let turn = crate::track::wasm::polylines::LINE_TURN;
+    assert!((0..n).all(|i| lv[1 + i * stride + 8] as u32 & turn == 0), "stub-turn line has no turn branch rows");
+    crate::track::wasm::polylines::polylines_tests::check_i5(&a, "t5415-stub-turn");
 }
 
 /// Tests 2 and 10: the crossover 550 m past the platform with a bare tail beyond it: the far flavour (onto the north

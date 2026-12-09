@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::track::net::conns::NodeEnd;
+use crate::track::net::path_key;
 use crate::track::wasm::stations::TEMPLATE_ISLAND;
 use crate::track::wasm::test_util::free;
 
@@ -129,32 +130,35 @@ fn row_pts<'a>(row: &[f64], pts: &'a [[f64; 2]]) -> &'a [[f64; 2]] {
     &pts[first..first + count]
 }
 
-/// I5's join half over every line of `a`: the entries checked, and each pair of consecutive entries of a run whose
-/// polylines are more than `JOIN_M` apart, as text.
+/// I5's join half over every line of `a`: the entries checked, and each pair of consecutive entries of one chain (same
+/// line, run and branch) whose polylines are more than `JOIN_M` apart, as text.
 pub(crate) fn join_gaps(a: &TrackApi) -> (usize, Vec<String>) {
     let lv = a.line_polylines();
     let (rows, pts) = unpack(&lv, LINE_STRIDE);
     let (mut joins, mut gaps) = (0, vec![]);
+    for r in &rows {
+        assert!(row_pts(r, &pts).len() >= 2, "entry {r:?}");
+    }
     for w in rows.windows(2) {
         let (p, q) = (w[0], w[1]);
-        assert!(row_pts(p, &pts).len() >= 2, "entry {p:?}");
-        if p[0] != q[0] || p[1] != q[1] {
+        if p[0] != q[0] || p[1] != q[1] || p[13] != q[13] {
             continue;
         }
         assert_eq!(q[2], p[2] + 1.0, "entries in order");
         let (end, start) = (*row_pts(p, &pts).last().unwrap(), row_pts(q, &pts)[0]);
         let gap = (end[0] - start[0]).hypot(end[1] - start[1]);
         if gap > JOIN_M {
-            gaps.push(format!("line {} run {} entry {} -> {} (pieces {} -> {}): {gap:.2} m apart", p[0], p[1], p[2], q[2], p[3], q[3]));
+            gaps.push(format!("line {} run {} branch {} entry {} -> {} (pieces {} -> {}): {gap:.2} m apart", p[0], p[1], p[13], p[2], q[2], p[3], q[3]));
         }
         joins += 1;
     }
     (joins, gaps)
 }
 
-/// I5 over every line of `a`: each run's polyline joins within `JOIN_M` across every entry; every stop of every run
-/// has a stand point within `STAND_M` of its line's polyline and on a rail (`rail_polylines`); each track's rail passes
-/// through `track_pos_at`. Returns the entries joined and the stand points checked.
+/// I5 over every line of `a`: each chain's polyline joins within `JOIN_M` across consecutive entries; every branch has
+/// at least one end node on a spine of its line; every stop of every run has a stand point within `STAND_M` of its
+/// line's polyline and on a rail (`rail_polylines`); each track's rail passes through `track_pos_at`. Returns the
+/// entries joined and the stand points checked.
 pub(crate) fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
     let net = &a.w.net;
     let rv = a.rail_polylines();
@@ -176,6 +180,28 @@ pub(crate) fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
     assert!(gaps.is_empty(), "{label}: {gaps:?}");
     let lv = a.line_polylines();
     let (rows, pts) = unpack(&lv, LINE_STRIDE);
+    // every branch attaches at least one end node to a spine of its line
+    let mut spine_nodes: std::collections::HashMap<u32, std::collections::HashSet<u32>> = std::collections::HashMap::new();
+    let mut branches: Vec<(u32, u32, u32, u32, u32)> = vec![];
+    for r in &rows {
+        let l = r[0] as u32;
+        if r[13] == -1.0 {
+            let s = spine_nodes.entry(l).or_default();
+            s.insert(r[11] as u32);
+            s.insert(r[12] as u32);
+        } else {
+            let (run, br, na, nb) = (r[1] as u32, r[13] as u32, r[11] as u32, r[12] as u32);
+            if let Some(last) = branches.last_mut().filter(|b| b.0 == l && b.1 == run && b.2 == br) {
+                last.4 = nb;
+            } else {
+                branches.push((l, run, br, na, nb));
+            }
+        }
+    }
+    for (l, run, br, first_a, last_b) in branches {
+        let nodes = spine_nodes.get(&l).expect("branch line has spine");
+        assert!(nodes.contains(&first_a) || nodes.contains(&last_b), "{label}: line {l} run {run} branch {br} ends ({first_a}, {last_b}) not on spine");
+    }
     let sv = a.stop_stand_points();
     let stands: Vec<&[f64]> = sv.chunks(STAND_STRIDE).collect();
     let all_rails: Vec<&[[f64; 2]]> = rails.iter().map(|r| row_pts(r, &rpts)).collect();
@@ -192,10 +218,12 @@ pub(crate) fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
             let on_rail = all_rails.iter().map(|q| dist_to(p, q)).fold(f64::INFINITY, f64::min);
             assert!(on_rail <= JOIN_M, "{label}: line {l} run {} stop {}: stands {on_rail} m off any rail", s[1], s[2]);
             assert!(((s[14]).hypot(s[15]) - 1.0).abs() < 1e-6, "{label}: unit tangent");
-            // the stand's entry is the spine entry `line_polylines` names
-            let via = rows.iter().find(|r| r[0] == l as f64 && r[1] == s[8] && r[2] == s[9]).expect("stand's entry");
-            assert_eq!((via[3], via[4]), (s[10], s[11]), "{label}: stand on its entry's track");
-            assert!(dist_to(p, row_pts(via, &pts)) <= JOIN_M, "{label}: stand on its entry");
+            // the stand's entry is the spine entry `line_polylines` names (when on a spine)
+            if s[9] >= 0.0 {
+                let via = rows.iter().find(|r| r[0] == l as f64 && r[1] == s[8] && r[2] == s[9] && r[13] == -1.0).expect("stand's entry");
+                assert_eq!((via[3], via[4]), (s[10], s[11]), "{label}: stand on its entry's track");
+                assert!(dist_to(p, row_pts(via, &pts)) <= JOIN_M, "{label}: stand on its entry");
+            }
         }
     }
     (joins, stands.len())
@@ -245,7 +273,7 @@ fn drawn_crossover_line_joins_across_it() {
     let lv = a.line_polylines();
     let (rows, _) = unpack(&lv, LINE_STRIDE);
     let n = &a.w.net;
-    assert!(rows.iter().any(|r| r[0] == l as f64 && n.edge_tracks[r[3] as usize] == 1), "over the crossover");
+    assert!(rows.iter().any(|r| r[0] == l as f64 && r[13] == -1.0 && n.edge_tracks[r[3] as usize] == 1), "over the crossover");
     check_i5(&a, "drawn crossover");
 }
 
@@ -310,7 +338,7 @@ fn run_on_end_stand_faces_the_way_the_run_leaves() {
     let s = sv.chunks(STAND_STRIDE).find(|s| s[1] == 1.0 && s[2] == 0.0).expect("run 1's first stand");
     let lv = a.line_polylines_of(&[l]);
     let (rows, pts) = unpack(&lv, LINE_STRIDE);
-    let first = rows.iter().find(|r| r[1] == 1.0 && r[2] == 0.0).expect("run 1's first entry");
+    let first = rows.iter().find(|r| r[1] == 1.0 && r[2] == 0.0 && r[13] == -1.0).expect("run 1's first entry");
     let p = row_pts(first, &pts);
     let (dx, dy) = (p[1][0] - p[0][0], p[1][1] - p[0][1]);
     assert!(s[14] * dx + s[15] * dy > 0.0, "faces the way run 1 leaves: {s:?} {p:?}");
@@ -702,8 +730,8 @@ fn t5833_one_way_double_auto_blueprint_crossover_spines_join_before_and_after_co
 
     let lv = a.line_polylines();
     let (rows, _) = unpack(&lv, LINE_STRIDE);
-    let r0: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 0.0).collect();
-    let r1: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 1.0).collect();
+    let r0: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 0.0 && r[13] == -1.0).collect();
+    let r1: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 1.0 && r[13] == -1.0).collect();
     assert!(!r0.is_empty() && !r1.is_empty(), "both spines emitted before construct_all: r0={} r1={}", r0.len(), r1.len());
     let ls = &a.w.svc.lines[l as usize];
     assert!(ls.running, "premise: partly built line is running");
@@ -712,11 +740,20 @@ fn t5833_one_way_double_auto_blueprint_crossover_spines_join_before_and_after_co
     let (back_stops, back_path) = net.back_run(l).expect("premise: line has a stored return spine");
     let mut run1 = ls.runs[1].segs.clone();
     run1.sort();
+    let spine0: Vec<DEntry> = net.line_path(l).iter().map(|&p| net.d_entry(p).unwrap()).collect();
     let spine1: Vec<DEntry> = back_path.iter().map(|&p| net.d_entry(p).unwrap()).collect();
-    let off: Vec<DEntry> = run1.iter().copied().filter(|x| !spine1.contains(x)).collect();
-    eprintln!("run 1 off the return spine (T-5852 branch rows): {off:?}");
-    assert!(off.len() < run1.len(), "premise: run 1 reaches the return spine");
+    let off: Vec<DEntry> = run1.iter().copied().filter(|x| !spine0.contains(x) && !spine1.contains(x)).collect();
+    assert!(!off.is_empty() && off.len() < run1.len(), "premise: run 1 has off-spine turn entries and reaches the return spine: {off:?}");
     assert!(off.iter().all(|&x| net.entry_built(net.d_path_entry(x))), "off-spine run-1 track is built");
+    let turn_rows: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 1.0 && r[8] as u32 & LINE_TURN != 0).collect();
+    assert_eq!(turn_rows.len(), off.len(), "every off-spine run-1 entry is emitted as a turn row: {turn_rows:?} vs {off:?}");
+    for &x in &off {
+        let p = net.d_path_entry(x);
+        assert!(
+            turn_rows.iter().any(|r| r[1] == 1.0 && r[3] == path_edge(p) as f64 && r[4] == path_key(p) as f64 && r[5] == path_dir(p) as f64 && r[13] >= 0.0),
+            "missing turn row for {x:?} ({p:?})"
+        );
+    }
     for (k, r) in r0.iter().enumerate() {
         assert_eq!(r[8] as u32 & LINE_FADED != 0, !(part.path0 as usize..part.path1 as usize).contains(&k), "fwd row {k}");
     }
@@ -724,7 +761,7 @@ fn t5833_one_way_double_auto_blueprint_crossover_spines_join_before_and_after_co
         assert_eq!(r[8] as u32 & LINE_FADED != 0, run1.binary_search(&spine1[k]).is_err(), "return row {k}");
     }
     assert!(rows.iter().filter(|r| r[0] == l as f64 && r[8] as u32 & LINE_FADED == 0).all(|r| r[8] as u32 & LINE_BLUEPRINT == 0), "no running row is blueprint");
-    let xo_rows: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && net.edge_tracks[r[3] as usize] == 1).collect();
+    let xo_rows: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[13] == -1.0 && net.edge_tracks[r[3] as usize] == 1).collect();
     assert!(!xo_rows.is_empty(), "crossover rows present on spines");
     for r in &xo_rows {
         let f = r[8] as u32;
@@ -743,10 +780,10 @@ fn t5833_one_way_double_auto_blueprint_crossover_spines_join_before_and_after_co
     assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running && a.w.svc.lines[l as usize].part.is_none(), "line wholly constructed and running after construct_all");
     let lv2 = a.line_polylines();
     let (rows2, _) = unpack(&lv2, LINE_STRIDE);
-    let r0_after: Vec<&[f64]> = rows2.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 0.0).collect();
-    let r1_after: Vec<&[f64]> = rows2.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 1.0).collect();
+    let r0_after: Vec<&[f64]> = rows2.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 0.0 && r[13] == -1.0).collect();
+    let r1_after: Vec<&[f64]> = rows2.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 1.0 && r[13] == -1.0).collect();
     assert!(!r0_after.is_empty() && !r1_after.is_empty(), "both spines emitted after construct_all");
-    assert!(rows2.iter().filter(|r| r[0] == l as f64).all(|r| (r[8] as u32 & (LINE_FADED | LINE_BLUEPRINT)) == 0), "no faded or blueprint rows after construct_all");
+    assert!(rows2.iter().filter(|r| r[0] == l as f64).all(|r| (r[8] as u32 & (LINE_FADED | LINE_BLUEPRINT | LINE_TURN)) == 0), "no faded, blueprint or turn rows after construct_all");
     check_i5(&a, "t5833-after-construct");
 }
 
@@ -767,8 +804,8 @@ fn t5833_line_that_never_runs_emits_both_spines_faded() {
     assert!(!a.w.svc.lines[l as usize].running, "premise: line never runs");
     let lv = a.line_polylines();
     let (rows, _) = unpack(&lv, LINE_STRIDE);
-    let r0 = rows.iter().filter(|r| r[0] == l as f64 && r[1] == 0.0).count();
-    let r1 = rows.iter().filter(|r| r[0] == l as f64 && r[1] == 1.0).count();
+    let r0 = rows.iter().filter(|r| r[0] == l as f64 && r[1] == 0.0 && r[13] == -1.0).count();
+    let r1 = rows.iter().filter(|r| r[0] == l as f64 && r[1] == 1.0 && r[13] == -1.0).count();
     assert!(r0 > 0 && r1 > 0, "both spines emitted for unbuilt line: r0={r0} r1={r1}");
     assert!(rows.iter().filter(|r| r[0] == l as f64).all(|r| (r[8] as u32 & (LINE_FADED | LINE_BLUEPRINT)) == (LINE_FADED | LINE_BLUEPRINT)), "all rows faded and blueprint");
     let (joins, gaps) = join_gaps(&a);
@@ -786,9 +823,67 @@ fn t5833_one_way_loop_emits_forward_spine_only() {
     assert!(a.w.net.line_runs_once(l), "premise: one-way loop");
     let lv = a.line_polylines();
     let (rows, _) = unpack(&lv, LINE_STRIDE);
-    let r0: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 0.0).collect();
-    let r1: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 1.0).collect();
+    let r0: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 0.0 && r[13] == -1.0).collect();
+    let r1: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 1.0 && r[13] == -1.0).collect();
     assert!(!r0.is_empty(), "forward spine emitted");
     assert!(r1.is_empty(), "one-way loop has no return spine, got {}", r1.len());
     check_i5(&a, "t5833-one-way-loop");
+}
+
+/// T-5852: terminal platform rows reach each terminus platform's far end on `double_line()`, alt rows cover the
+/// scissors alternate platforms and opposing crossover legs, and I5 holds across spines and branches.
+#[test]
+fn t5852_terminal_and_alt_branches_join_spines() {
+    use crate::track::wasm::test_util::scenes::double_line;
+    let s = double_line();
+    let a = &s.a;
+    let net = &a.w.net;
+    let lv = a.line_polylines_of(&[s.line]);
+    let (rows, pts) = unpack(&lv, LINE_STRIDE);
+    let term: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == s.line as f64 && r[8] as u32 & LINE_TERMINAL != 0).collect();
+    let alt: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == s.line as f64 && r[8] as u32 & LINE_ALT != 0).collect();
+    assert_eq!(term.len(), 2, "one terminal platform extension per spine end (East for run 0, West for run 1): {term:?}");
+    let k = net.k_at(0.0);
+    // East at 2700 (120 m platform -> far end at 2760), West at 300 (120 m platform -> far end at 240)
+    let east_term = term.iter().find(|r| r[1] == 0.0).expect("run 0 terminal row at East");
+    let east_end = row_pts(east_term, &pts).last().unwrap();
+    assert!((east_end[0] / k - 2760.0).abs() < 1.0, "East terminal row reaches platform end 2760: {}", east_end[0] / k);
+    let west_term = term.iter().find(|r| r[1] == 1.0).expect("run 1 terminal row at West");
+    let west_end = row_pts(west_term, &pts).last().unwrap();
+    assert!((west_end[0] / k - 240.0).abs() < 1.0, "West terminal row reaches platform end 240: {}", west_end[0] / k);
+    assert!(!alt.is_empty(), "TERMINAL scissors at West and East emit alt branch rows");
+    assert!(alt.iter().any(|r| r[1] == 0.0) && alt.iter().any(|r| r[1] == 1.0), "alt rows on both runs: {alt:?}");
+    assert!(alt.iter().all(|r| r[2] == 0.0 && r[9] == -1.0 && r[13] >= 0.0), "each alt row is entry 0 of its own branch");
+    check_i5(a, "t5852-double-line");
+}
+
+/// T-5852: a node-station terminus with continuing track past it emits a terminal platform branch reaching `half` m
+/// onto the continuing piece, attached to the station node on the spine.
+#[test]
+fn t5852_node_station_terminus_emits_terminal_branch() {
+    use crate::track::tests::{edge, node, station, world};
+    let mut w = world();
+    let (n0, n1, n2, n3) = (node(&mut w, 0.0, 0.0, 0), node(&mut w, 1000.0, 0.0, 0), node(&mut w, 2000.0, 0.0, 0), node(&mut w, 3000.0, 0.0, 0));
+    edge(&mut w, n0, n1, &[], 0).unwrap();
+    edge(&mut w, n1, n2, &[], 0).unwrap();
+    edge(&mut w, n2, n3, &[], 0).unwrap();
+    station(&mut w, n1, 120);
+    station(&mut w, n2, 120);
+    let mut a = api();
+    a.w = w;
+    let l = line(&mut a, &[n1, n2]);
+    let lv = a.line_polylines_of(&[l]);
+    let (rows, pts) = unpack(&lv, LINE_STRIDE);
+    let term: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[8] as u32 & LINE_TERMINAL != 0).collect();
+    assert_eq!(term.len(), 2, "one terminal branch per node-station terminus (E for run 0, W for run 1): {term:?}");
+    let k = a.w.net.k_at(0.0);
+    let east_term = term.iter().find(|r| r[1] == 0.0).expect("run 0 terminal row past E");
+    assert_eq!(east_term[11] as u32, n2, "East terminal row attaches at E");
+    let east_end = row_pts(east_term, &pts).last().unwrap();
+    assert!((east_end[0] / k - 2060.0).abs() < 1.0, "East terminal row reaches 2060: {}", east_end[0] / k);
+    let west_term = term.iter().find(|r| r[1] == 1.0).expect("run 1 terminal row past W");
+    assert_eq!(west_term[11] as u32, n1, "West terminal row attaches at W");
+    let west_end = row_pts(west_term, &pts).last().unwrap();
+    assert!((west_end[0] / k - 940.0).abs() < 1.0, "West terminal row reaches 940: {}", west_end[0] / k);
+    check_i5(&a, "t5852-node-terminus");
 }

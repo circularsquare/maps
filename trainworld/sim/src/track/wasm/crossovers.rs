@@ -1983,6 +1983,7 @@ impl TrackApi {
 
 /// T-5350: alternate platform & opposing crossover leg at a 2-platform `TERMINAL` terminus with a two-way (scissors) crossover.
 pub(super) struct TerminalAlt {
+    pub run: u8,
     pub station: u32,
     pub alt_track: crate::track::compile::TrackId,
     pub rows: Vec<[f64; super::runrows::ROW]>,
@@ -2034,21 +2035,17 @@ impl TrackApi {
         }
         let last_stretch = r0.stop_idx.len().saturating_sub(2) as u32;
         let mut out = vec![];
-        let mut ends = vec![(!runs_on(r0, r1), r0.nodes.last().copied(), *p0.last().unwrap(), *p1.first().unwrap(), last_stretch)];
+        let mut ends = vec![(0u8, !runs_on(r0, r1), r0.nodes.last().copied(), *p0.last().unwrap(), *p1.first().unwrap(), last_stretch)];
         if !balloon {
-            ends.push((!runs_on(r1, r0), r1.nodes.last().copied(), *p1.last().unwrap(), *p0.first().unwrap(), 0u32));
+            ends.push((1u8, !runs_on(r1, r0), r1.nodes.last().copied(), *p1.last().unwrap(), *p0.first().unwrap(), 0u32));
         }
-        for (reverses, station_opt, p_arr, p_dep, stretch) in ends {
+        for (run, reverses, station_opt, p_arr, p_dep, stretch) in ends {
             let Some(station) = station_opt.filter(|_| reverses) else { continue };
             if net.station_upgrades(station) & crate::track::upgrades::TERMINAL == 0 {
                 continue;
             }
             let e_stub = path_edge(p_arr);
-            if path_edge(p_dep) != e_stub
-                || path_key(p_dep) != path_key(p_arr)
-                || !net.edge_ok(e_stub)
-                || net.edge_tracks[e_stub as usize] < 2
-            {
+            if path_edge(p_dep) != e_stub || path_key(p_dep) != path_key(p_arr) || !net.edge_ok(e_stub) || net.edge_tracks[e_stub as usize] < 2 {
                 continue;
             }
             let recs = &net.edge_recs[e_stub as usize];
@@ -2157,7 +2154,7 @@ impl TrackApi {
                     rows.push([xo as f64, 0.0, 0.0, 1.0, 0.0, stretch as f64, -1.0]);
                 }
             }
-            out.push(TerminalAlt { station, alt_track, rows });
+            out.push(TerminalAlt { run, station, alt_track, rows });
         }
         out
     }
