@@ -4,7 +4,7 @@ use super::super::bus::keep::KeepLink;
 use super::super::frame::FrameKind;
 use super::super::geom::Lv;
 use super::super::moves::{self, Move, MoveKind};
-use super::super::net::{path_dir, path_edge, EdgeData, GroupLook, Join, Network, OuterGroup, PathEntry, PlatformAt, PlatformPlace, TrackRec, DAY_UNKNOWN};
+use super::super::net::{path_dir, path_edge, EdgeData, GroupLook, Join, Network, OuterGroup, PathEntry, PlatformAt, PlatformPlace, SavedStops, TrackRec, DAY_UNKNOWN};
 use super::super::params::*;
 use super::{
     daily_saveable, ease_valid, edge_kind_bits, face_saveable, file_tracks, keyed_piece, one_way_default, plat_slot,
@@ -12,12 +12,10 @@ use super::{
     MAGIC_TWT7, OFFSET_BODY_LEVEL, PART_STEP, SET_BIT, SET_BODY_LEVEL,
 };
 
-/// Stop copies (`ones`, `picks`, `plats`) for `l`: `load_table` while present, else the derived views (until T-5678).
-fn stop_copies(net: &Network, l: u32) -> (&[(u32, u8)], &[(u32, u32)], &[(u32, u8, u8)]) {
-    match net.load_table.lines.get(l as usize) {
-        Some(row) => (&row.ones, &row.picks, &row.plats),
-        None => (net.line_ones(l), net.line_picks(l), net.line_plats(l)),
-    }
+/// Line `l`'s stop blocks from an older save not yet loaded (`load_table`, for `convert_frame`); empty once loaded.
+fn saved_stops(net: &Network, l: u32) -> &SavedStops {
+    static NONE: SavedStops = SavedStops { ones: Vec::new(), picks: Vec::new(), plats: Vec::new() };
+    net.load_table.lines.get(l as usize).unwrap_or(&NONE)
 }
 
 /// A line's path: its count, then per entry the piece as a delta from the last and its direction, and with `spans`
@@ -110,10 +108,10 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             w.i(v - prev);
             prev = v;
         }
-        // T-3959, T-3960 (body level 3): per stop its stored picks, 1 + their count (none: its own platform both ways),
-        // then each station a run its platform does not serve stops at (0, none stored, is only read)
+        // T-3959, T-3960 (body level 3): 1 + stored pick count (never 0: pre-T-5677 builds read 0 as "none stored");
+        // loaded/new saves write 1 (stand-ins live in `LRS1`), older saves not yet loaded write back `load_table`.
         if !old {
-            let (_, picks, _) = stop_copies(net, l);
+            let picks = &saved_stops(net, l).picks;
             for &s in &d.stops {
                 let ms: Vec<u32> = picks.iter().filter(|x| x.0 == s).filter_map(|x| node_id.get(x.1 as usize).copied().filter(|&v| v != u32::MAX)).collect();
                 w.u(1 + ms.len() as u64);
@@ -456,10 +454,10 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             }
         }
     }
-    // T-3711: after LWE1; each one-way stop as its place in the line's stops, so no node ids
+    // T-3711: after LWE1; written only for an older save not yet loaded (`load_table`); one-way stops live in `LRS1`.
     let ones: Vec<(usize, Vec<(usize, u8)>)> = lines.iter().enumerate().filter_map(|(i, &l)| {
         let st = net.line_stops(l);
-        let (line_ones, _, _) = stop_copies(net, l);
+        let line_ones = &saved_stops(net, l).ones;
         let v: Vec<(usize, u8)> = line_ones.iter().filter_map(|&(s, w)| st.iter().position(|&x| x == s).map(|j| (j, w))).collect();
         (!v.is_empty()).then_some((i, v))
     }).collect();
@@ -1119,22 +1117,20 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             }
         }
     }
-    // T-4910: after LSS1, only where a rail line has a platform pick (replaces LPF1, keying each pick by its station's
-    // dense node id so picks at stand-ins and asymmetric exact return stops survive): count, then per such line its
-    // index, its count and per pick its station's dense node id, the side and the platform's slot (at an anchor its
-    // track's slot on the piece, as tracks are written); a pick on a node or track no longer there is left out.
+    // T-4910: after LSS1, written only for an older save not yet loaded (`load_table`; picks live in `LRS1`): count,
+    // per line its index, count, and per pick its station's dense node id, side and slot (dropping gone nodes/tracks).
     let plats: Vec<(usize, Vec<(u32, u8, u8)>)> = lines
         .iter()
         .enumerate()
         .filter(|(_, &l)| net.line_bus[l as usize].is_none() && net.line_ferry[l as usize].is_none())
         .filter_map(|(i, &l)| {
             let st = net.line_stops(l);
-            let (_, picks, line_plats) = stop_copies(net, l);
-            let back = net.line_exact[l as usize].then(|| net.line_back[l as usize].as_ref()).flatten();
-            let v: Vec<(u32, u8, u8)> = line_plats
+            let ss = saved_stops(net, l);
+            let v: Vec<(u32, u8, u8)> = ss
+                .plats
                 .iter()
                 .filter_map(|&(s, side, place)| {
-                    let on_line = st.contains(&s) || picks.iter().any(|x| x.1 == s) || back.is_some_and(|b| b.stops.contains(&s));
+                    let on_line = st.contains(&s) || ss.picks.iter().any(|x| x.1 == s) || net.line_exact[l as usize].then(|| net.line_back[l as usize].as_ref()).flatten().is_some_and(|b| b.stops.contains(&s));
                     let nid = on_line.then(|| node_id.get(s as usize).copied().filter(|&v| v != u32::MAX && net.is_station(s))).flatten()?;
                     Some((nid, side, plat_slot(net, s, place)?))
                 })

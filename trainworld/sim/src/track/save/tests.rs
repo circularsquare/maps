@@ -2,18 +2,11 @@ use super::super::bus::keep::{KeepLink, KeptStop};
 use super::super::frame::FrameKind;
 use super::super::geom::{Lv, Pi};
 use super::super::moves::{self, Move, MoveKind};
-use super::super::net::{path_edge, EdgeData, LineData, NodeData, StationData, ALIGHT_ONLY, BOARD_ONLY};
+use super::super::net::{path_edge, EdgeData, LineData, NodeData, SavedStops, StationData, ALIGHT_ONLY, BOARD_ONLY};
 use super::*;
+use crate::track::wasm::test_util::{older_save, strip_lrs1};
 
 /// A small network with a station, an edge and a line, in the world frame.
-/// Strip the trailing `LRS1` block when a test appends an earlier block to an encoded save.
-fn strip_lrs1(bytes: &[u8]) -> Vec<u8> {
-    match bytes.windows(4).rposition(|w| w == b"LRS1") {
-        Some(pos) => bytes[..pos].to_vec(),
-        None => bytes.to_vec(),
-    }
-}
-
 fn sample() -> Vec<u8> {
     let mut net = Network::new_in(FrameKind::Merc, -73.985, 40.758, true);
     for x in [0.0f64, 1000.0] {
@@ -226,7 +219,8 @@ fn stored_picks_read_back_and_a_later_code_is_unread() {
     let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 2], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], back: None };
     net.set_line(l, Some(d)).unwrap();
     let none = encode(&net);
-    net.line_picks[l as usize] = vec![(2, 7)];
+    net.load_table.lines.resize(l as usize + 1, Default::default());
+    net.load_table.lines[l as usize].picks = vec![(2, 7)];
     let one = encode(&net);
     let (back, unread) = decode_read(&one).unwrap();
     assert_eq!((back.load_table.lines[l as usize].picks.as_slice(), unread), (&[(2, 7)][..], 0));
@@ -1028,8 +1022,8 @@ fn standin_plat_scene() -> (crate::track::wasm::TrackApi, u32, u32, u32, u8) {
 }
 
 /// T-4910: a platform pick at a stand-in node with 2 platforms a side is kept through `settle_lines`/`tidy_plats`,
-/// movable with `platform_stop`, saved by dense node id in `LPF2` (after `LSS1`), survives load and frame
-/// conversion, and round-trips save -> load -> save byte for byte.
+/// movable with `platform_stop`, saved in `LRS1`, survives load and frame conversion, and round-trips
+/// save -> load -> save byte for byte.
 #[test]
 fn t4910_standin_platform_pick_survives_save_load_and_round_trips() {
     use crate::track::wasm::test_util::plat_of;
@@ -1039,16 +1033,14 @@ fn t4910_standin_platform_pick_survives_save_load_and_round_trips() {
     // (read from the runs as stored: a decode leaves the platforms a side has to the derive)
     let picked = |net: &crate::track::net::Network| net.line_runs(l).iter().flatten().any(|s| (s.node, s.side, s.place) == (stand_in, 1, Some(other_place)));
 
-    // Encode writes LPF2 (after LSS1) and no LPF1, decodes cleanly with 0 unread, and round-trips bit-for-bit.
+    // Encode writes neither LPF2/LPF1 nor LOS1, decodes cleanly with 0 unread and an empty table, and round-trips bit-for-bit.
     let raw = encode(&a.w.net);
-    assert!(raw.windows(4).any(|w| w == b"LPF2"), "LPF2 written");
+    assert!(!raw.windows(4).any(|w| w == b"LPF2"), "LPF2 not written");
     assert!(!raw.windows(4).any(|w| w == b"LPF1"), "LPF1 not written");
-    if let Some(lss) = raw.windows(4).position(|w| w == b"LSS1") {
-        let lpf2 = raw.windows(4).position(|w| w == b"LPF2").unwrap();
-        assert!(lss < lpf2, "LPF2 follows LSS1");
-    }
+    assert!(!raw.windows(4).any(|w| w == b"LOS1"), "LOS1 not written");
     let (decoded, unread) = decode_read(&raw).unwrap();
     assert_eq!(unread, 0);
+    assert!(decoded.load_table.lines.iter().all(|r| *r == SavedStops::default()), "load_table empty");
     assert!(picked(&decoded));
     assert_eq!(encode(&decoded), raw, "decode -> encode bit-identical");
 
@@ -1088,7 +1080,7 @@ fn t4910_legacy_lpf1_decodes_and_upgrades_to_lpf2() {
     assert!(!want.is_empty());
 
     // Strip LPF2 and splice a legacy LPF1 block right before LFC1 (after LPX1), keyed by stop index in `stops`.
-    let new_bytes = encode(&a.w.net);
+    let new_bytes = older_save(&mut a);
     let lpf2_pos = new_bytes.windows(4).position(|w| w == b"LPF2").expect("LPF2 written");
     let before_lfc1 = new_bytes.windows(4).position(|w| w == b"LFC1").unwrap_or(lpf2_pos);
     let mut legacy = W(new_bytes[..before_lfc1].to_vec());
@@ -1229,7 +1221,7 @@ fn t5005_ltw1_with_lpf2_twin_picks_loads_with_zero_unread() {
 
     // Build the exact byte shape written by pre-T-5005 LTW1 builds: both lines encoded with their
     // stops/paths and `LPF2` picks (no LRS1), plus an `LTW1` block marking `l` as Both (2) and `t` as Twin(l) (3).
-    let raw = strip_lrs1(&encode(&a.w.net));
+    let raw = older_save(&mut a);
     assert!(raw.windows(4).any(|w| w == b"LPF2"), "LPF2 written for both lines");
     assert!(!raw.windows(4).any(|w| w == b"LTW1" || w == b"LTW2"));
     let post = BLOCKS.iter().position(|&b| b == b"LTW1").unwrap() + 1;
@@ -2220,10 +2212,10 @@ fn t5677_older_save_keeps_its_stops_through_load() {
     use crate::track::wasm::TrackApi;
 
     // 1. Stand-in and platform pick on a pre-LRS1 save.
-    let (a, l, _, _, _) = standin_plat_scene();
+    let (mut a, l, _, _, _) = standin_plat_scene();
     let want_picks = stand_in_of(&a.w.net, l);
     let want_plats = plat_of(&a.w.net, l);
-    let stripped = strip_lrs1(&encode(&a.w.net));
+    let stripped = older_save(&mut a);
     assert!(!stripped.windows(4).any(|w| w == b"LRS1"));
     let mut loaded = TrackApi::new(-73.985, 40.758, true);
     assert!(loaded.load(&stripped));
@@ -2241,7 +2233,7 @@ fn t5677_older_save_keeps_its_stops_through_load() {
     let want_side = before_mid[0].side;
     let want_picks2 = stand_in_of(&s.a.w.net, s.line);
     let want_plats2 = plat_of(&s.a.w.net, s.line);
-    let stripped2 = strip_lrs1(&encode(&s.a.w.net));
+    let stripped2 = older_save(&mut s.a);
     assert!(!stripped2.windows(4).any(|w| w == b"LRS1"));
     let mut loaded2 = TrackApi::new(-73.985, 40.758, true);
     assert!(loaded2.load(&stripped2));
@@ -2260,8 +2252,8 @@ fn t5677_frame_conversion_keeps_an_older_saves_stops() {
     use crate::track::wasm::test_util::{plat_of, stand_in_of};
     use crate::track::wasm::TrackApi;
 
-    let (a, l, _, _, _) = standin_plat_scene();
-    let stripped = strip_lrs1(&encode(&a.w.net));
+    let (mut a, l, _, _, _) = standin_plat_scene();
+    let stripped = older_save(&mut a);
     let (direct_dec, direct_unread) = decode_read(&stripped).unwrap();
     assert_eq!(direct_unread, 0);
 
@@ -2279,4 +2271,44 @@ fn t5677_frame_conversion_keeps_an_older_saves_stops() {
     assert_eq!(plat_of(&conv_api.w.net, l), plat_of(&direct_api.w.net, l));
     assert_eq!(conv_api.w.net.line_runs(l), direct_api.w.net.line_runs(l));
     assert!(conv_api.w.net.load_table.lines.is_empty());
+    let saved = conv_api.save();
+    let mut again = TrackApi::new(-73.985, 40.758, true);
+    assert!(again.load(&saved));
+    assert_eq!(again.save(), saved, "converted save -> load -> save parity");
+}
+
+/// T-5678: a save holds each line's stops once in `LRS1` (an empty `load_table` on decode), preserves stand-ins,
+/// platform picks and one-way stops across save -> load -> save byte for byte, and loading an older save drops its
+/// copies on the next save.
+#[test]
+fn t5678_a_save_holds_each_lines_stops_once() {
+    use crate::track::wasm::test_util::{ones_at, plat_of, scenes, stand_in_of};
+    use crate::track::wasm::TrackApi;
+
+    let (a1, l1, _, _, _) = standin_plat_scene();
+    let mut s2 = scenes::double_line();
+    assert_eq!(s2.a.one_way_stop(s2.line, s2.mid), 0, "{}", s2.a.issue_kinds());
+
+    for (mut a, l) in [(a1, l1), (s2.a, s2.line)] {
+        let s1 = a.save();
+        let dec = decode(&s1).unwrap();
+        assert!(dec.load_table.lines.iter().all(|r| *r == SavedStops::default()), "no stop copies in new save");
+        let mut b = TrackApi::new(-73.985, 40.758, true);
+        assert!(b.load(&s1));
+        assert_eq!(stand_in_of(&b.w.net, l), stand_in_of(&a.w.net, l));
+        assert_eq!(plat_of(&b.w.net, l), plat_of(&a.w.net, l));
+        assert_eq!(ones_at(&b.w.net, l), ones_at(&a.w.net, l));
+        assert_eq!(b.save(), s1, "new save round-trips byte for byte");
+
+        let old = older_save(&mut a);
+        assert!(decode(&old).unwrap().load_table.lines.iter().any(|r| *r != SavedStops::default()), "older_save carries copies");
+        let mut c = TrackApi::new(-73.985, 40.758, true);
+        assert!(c.load(&old));
+        let s1 = c.save();
+        let dec = decode(&s1).unwrap();
+        assert!(dec.load_table.lines.iter().all(|r| *r == SavedStops::default()), "no stop copies after loading older save");
+        let mut d = TrackApi::new(-73.985, 40.758, true);
+        assert!(d.load(&s1));
+        assert_eq!(d.save(), s1, "upgraded save round-trips byte for byte");
+    }
 }

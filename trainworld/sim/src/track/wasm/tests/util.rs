@@ -1,7 +1,7 @@
 //! T-5490: helpers the track tests share: the api a test starts from, the route tool's ends, and lookups by place.
 
 use super::TrackApi;
-use crate::track::net::Network;
+use crate::track::net::{Network, SavedStops};
 use crate::track::runs::ones_of;
 
 #[path = "scenes.rs"]
@@ -106,4 +106,28 @@ pub(crate) fn plat_of(net: &Network, l: u32) -> Vec<(u32, u8, u8)> {
 /// Line `l`'s one-way stops: `(station, side)` for each station a player can make one-way that only one run stops at.
 pub(crate) fn ones_at(net: &Network, l: u32) -> Vec<(u32, u8)> {
     ones_of(net, net.line_runs(l), net.line_one_way[l as usize])
+}
+
+/// Strip the trailing `LRS1` block when a test appends an earlier block to an encoded save.
+pub(crate) fn strip_lrs1(bytes: &[u8]) -> Vec<u8> {
+    match bytes.windows(4).rposition(|w| w == b"LRS1") {
+        Some(pos) => bytes[..pos].to_vec(),
+        None => bytes.to_vec(),
+    }
+}
+
+/// `a`'s game as a save from before stored runs held it.
+pub(crate) fn older_save(a: &mut TrackApi) -> Vec<u8> {
+    a.w.net.load_table.lines = (0..a.w.net.line_count() as u32)
+        .map(|l| {
+            if a.w.net.line_ok(l) {
+                SavedStops { ones: ones_at(&a.w.net, l), picks: stand_in_of(&a.w.net, l), plats: plat_of(&a.w.net, l) }
+            } else {
+                SavedStops::default()
+            }
+        })
+        .collect();
+    let bytes = a.save();
+    a.w.net.load_table = Default::default();
+    strip_lrs1(&bytes)
 }

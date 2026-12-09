@@ -593,18 +593,18 @@ pub struct LineData {
     /// T-3711: the stops the player made one way (a shift-click): station and the port side of it
     /// trains arrive by where they stop (`settle_ones` in wasm/lines.rs picks it); 2 while not yet
     /// fixed (set on a line with no route). Served once a round trip, as a one-way station is
-    /// (`Network::legs`). Only stations among `stops`; saved in `LOS1`.
+    /// (`Network::legs`). Only stations among `stops`; not saved (worked out from `LRS1`; older `LOS1` loads into `load_table`).
     pub ones: Vec<(u32, u8)>,
     /// T-3960 (track rework stage 4a2, smart allocation): per stop station, the station whose platform a run that
     /// cannot stop at its own (a one-way station's, a one-track station's on the other track) stops at, written by
     /// `runs::autofill` and kept while it serves that way; at most
     /// one each way. A stop with none is served at its own platform, a run its platform does not serve passing it.
-    /// Only stations among `stops`, none naming a stop of the line; saved per stop in the line's stops.
+    /// Only stations among `stops`, none naming a stop of the line; not saved (worked out from `LRS1`; older saves load into `load_table`).
     pub picks: Vec<(u32, u32)>,
     /// T-4771, T-4910 (stage 2a of notes/T-4758.md): per stop station (or stand-in in `picks`, or exact return stop)
     /// and side (its port side, as `ones`) where two or more platforms serve that side, the platform its trains stop at,
     /// by the place its record names its track (`PlatformAt::place`). Renamed with its platform (`PlatformsAt::slots_moved`,
-    /// `plats_moved`); one per station and side, a rail line's alone (`tidy_plats`). Saved in `LPF2` (legacy `LPF1`).
+    /// `plats_moved`); one per station and side, a rail line's alone (`tidy_plats`). Not saved (worked out from `LRS1`; older `LPF2`/`LPF1` load into `load_table`).
     pub plats: Vec<(u32, u8, u8)>,
     /// T-4013, T-4333: the stops where riders may only board (`BOARD_ONLY`) or only disembark
     /// (`ALIGHT_ONLY`), packed per direction (`pack_only(run0, run1)`); trains and buses still stop

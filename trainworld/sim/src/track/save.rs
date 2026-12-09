@@ -86,9 +86,10 @@ use encode::body;
 /// are set by hand (else 0); without it every line runs its weekday trains every day. Then 1 where
 /// weekends were settled on their own (`Network::rest_solved`), and then their rates and kept lines
 /// as `LRT1` gives the weekdays'.
-/// A trailing `LOS1` block (T-3711) gives the lines with stops the player made one way
-/// (`LineData::ones`): count, then per line its index, its count and per stop its place in the line's
-/// stops and the side (2 not yet fixed); without it no line has one.
+/// A trailing `LOS1` block (T-3711) is read from saves made before stored runs (level 72) into the load table, and
+/// written only when such a save is written back before a load (frame conversion): count, then per line its index, its
+/// count and per stop its place in the line's stops and the side (2 not yet fixed). A line's one-way stops, stand-ins
+/// and platform picks are in `LRS1`.
 /// A trailing `LPD1` block (T-3542) is written when the game or some line sets other than three rows
 /// (`Network::rows`): the game's rows, the lines with their own (count, index, rows), the lines of four
 /// or five rows' midday and afternoon trains, headways, weekend counts and weekend headways (count,
@@ -166,11 +167,11 @@ use encode::body;
 /// names (a station on 4 tracks has four): count, then per stop node its node index, its count and each platform's
 /// place as the platforms block's (bundle + 1 or 0, slot, middle in mm), all as long as the node's others; without it
 /// every stop node has at most the two. A platform's id is not saved: a load numbers them again, node by node.
-/// A trailing `LPF1` block (T-4771, level 49, after `LPX1`, legacy) gave the lines' platform picks (`LineData::plats`)
-/// keyed by each stop's place in `stops`; superseded by `LPF2` (T-4910, after `LSS1`), which keys each pick by its
-/// station's dense node id so picks at stand-ins (`LineData::picks`) and asymmetric exact return stops survive: count,
-/// then per line its index, its count and per pick its station's dense node id, the side and the platform's slot (at
-/// an anchor its track's slot on the piece); without it no line has one. `LPF1` stays decoded for older saves.
+/// Trailing `LPF1` (T-4771, level 49, after `LPX1`, keyed by stop index) and `LPF2` (T-4910, after `LSS1`, keyed by
+/// dense node id) blocks are read from saves made before stored runs (level 72) into the load table; `LPF2` is written
+/// only when such a save is written back before a load (frame conversion): count, then per line its index, its count
+/// and per pick its station's dense node id, the side and the platform's slot (at an anchor its track's slot on the
+/// piece). A line's one-way stops, stand-ins and platform picks are in `LRS1`.
 /// A trailing `LFC1` block (T-3976, level 55, after `LXS1`) gives the platforms' faces (`PlatformAt::On`): count, then
 /// per stop node with a platform that has one its node index, its count and per such platform its track's slot on the
 /// anchor's piece and its faces; without it no platform has one (every platform from before takes no room). Level 57 (T-3977)

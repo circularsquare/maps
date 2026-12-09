@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::track::tests::{edge, node, single, station, world};
-use crate::track::wasm::test_util::{api_bare as api, ones_at, plat_of, stand_in_of};
+use crate::track::wasm::test_util::{api_bare as api, older_save, ones_at, plat_of, stand_in_of};
 
 /// Test helper replacing the deleted `TrackApi::set_exact_back_stops`.
 fn set_exact_back_stops(t: &mut TrackApi, id: u32, back_stops: &[u32]) -> u32 {
@@ -1253,7 +1253,7 @@ fn t5244_stage2_lxs2_roundtrip_legacy_derivation_and_malformed() {
     assert!(!t.save().windows(4).any(|w| w == b"LXS2"), "non-exact line writes no LXS2");
     assert!(t.save().windows(4).any(|w| w == b"LRS1"), "rail line writes LRS1");
 
-    // Switching to exact pins runs and writes LRS1 after LPF2.
+    // Switching to exact pins runs and writes LRS1 (and no LPF2).
     assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
     let expected = t.w.net.line_runs(l).clone();
     assert_eq!(expected[0].len(), 3, "run 0 has 3 exact stops");
@@ -1262,9 +1262,8 @@ fn t5244_stage2_lxs2_roundtrip_legacy_derivation_and_malformed() {
     assert_eq!(expected[0][2], expected[1][0], "end terminus shared");
 
     let bytes = t.save();
-    let lpf2_pos = bytes.windows(4).rposition(|w| w == b"LPF2").expect("LPF2 written");
-    let lrs1_pos = bytes.windows(4).rposition(|w| w == b"LRS1").expect("LRS1 written");
-    assert!(lrs1_pos > lpf2_pos, "LRS1 follows LPF2");
+    assert!(!bytes.windows(4).any(|w| w == b"LPF2"), "LPF2 not written");
+    assert!(bytes.windows(4).any(|w| w == b"LRS1"), "LRS1 written");
 
     let mut reloaded = api();
     assert!(reloaded.load(&bytes));
@@ -1273,10 +1272,10 @@ fn t5244_stage2_lxs2_roundtrip_legacy_derivation_and_malformed() {
     assert_eq!(reloaded.save(), bytes, "LRS1 round-trips byte-for-byte");
 
     // Legacy LXS1-only save (LRS1 stripped) derives runs once on load via migrate_runs.
-    let legacy = &bytes[..lrs1_pos];
+    let legacy = older_save(&mut t);
     assert!(legacy.windows(4).any(|w| w == b"LXS1") && !legacy.windows(4).any(|w| w == b"LRS1"));
     let mut from_legacy = api();
-    assert!(from_legacy.load(legacy));
+    assert!(from_legacy.load(&legacy));
     assert!(from_legacy.line_exact(l));
     assert_eq!(from_legacy.w.net.line_runs(l), &expected, "LXS1-only save derives runs on load");
     assert_eq!(from_legacy.save(), bytes, "re-encodes identically to LRS1");

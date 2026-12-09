@@ -90,9 +90,9 @@ fn t4771_add_a_track_shifts_picks_with_their_platforms() {
     assert_eq!(a.save(), before);
 }
 
-/// Picks at an anchor on X - M, whose keys are out of slot order since Add a track (the new track slot 0, key 2), and
-/// at M by slot: saved by slot in `LPF2`, loaded on the same tracks, and written again byte for byte; a game with none
-/// writes no `LPF2`.
+/// An older save's picks are read by slot: at an anchor on X - M, whose keys are out of slot order since Add a track
+/// (the new track slot 0, key 2), and at M by slot, saved by slot in `LPF2`, loaded on the same tracks, and written
+/// again byte for byte; a game with none writes no `LPF2`.
 #[test]
 fn t4771_picks_save_by_slot_and_load_on_the_same_tracks() {
     let (mut a, [w, x, m, _, e], _) = by_slot();
@@ -103,7 +103,9 @@ fn t4771_picks_save_by_slot_and_load_on_the_same_tracks() {
     let keys = places(&a, s);
     let recs = &a.w.net.edge_recs[xm as usize];
     assert!(keys.iter().any(|&k| recs.slot_of(k) != Some(k)), "a key out of slot order: {keys:?} on {recs:?}");
-    a.w.net.line_plats[l as usize] = vec![(s, 0, keys[0]), (s, 1, keys[1]), (m, 1, places(&a, m)[1])];
+    let want = vec![(s, 0, keys[0]), (s, 1, keys[1]), (m, 1, places(&a, m)[1])];
+    a.w.net.load_table.lines.resize(l as usize + 1, Default::default());
+    a.w.net.load_table.lines[l as usize].plats = want.clone();
     let bytes = save::encode(&a.w.net);
     assert!(bytes.windows(4).any(|x| x == b"LPF2"));
     let (back, unread) = save::decode_read(&bytes).unwrap();
@@ -111,7 +113,7 @@ fn t4771_picks_save_by_slot_and_load_on_the_same_tracks() {
     let slots = |net: &crate::track::net::Network, plats: &[(u32, u8, u8)]| -> Vec<(u32, u8, Option<u8>)> {
         plats.iter().map(|&(n, side, p)| (n, side, if n == s { net.edge_recs[xm as usize].slot_of(p) } else { Some(p) })).collect()
     };
-    assert_eq!(slots(&back, &back.load_table.lines[l as usize].plats), slots(&a.w.net, a.w.net.line_plats(l)), "the same tracks");
+    assert_eq!(slots(&back, &back.load_table.lines[l as usize].plats), slots(&a.w.net, &want), "the same tracks");
     assert_eq!(save::encode(&back), bytes);
 }
 
@@ -159,7 +161,8 @@ fn t4771_a_pick_on_no_track_or_platform_is_unread() {
     let s = anchor(&mut a, xm, 1000.0);
     let l = line(&mut a, &[w, s, m, e]);
     let keys = places(&a, s);
-    a.w.net.line_plats[l as usize] = vec![(s, 0, keys[0])];
+    a.w.net.load_table.lines.resize(l as usize + 1, Default::default());
+    a.w.net.load_table.lines[l as usize].plats = vec![(s, 0, keys[0])];
     let mut bytes = save::encode(&a.w.net);
     // (the line's turnback crossovers are eased, so LTE2 can follow the pick block too)
     let after = |tag: &[u8]| bytes.windows(4).rposition(|w| w == tag);
@@ -170,12 +173,12 @@ fn t4771_a_pick_on_no_track_or_platform_is_unread() {
     assert!(last < 0x80, "the slot is the block's last byte");
     bytes.extend([0x80, 0x80, 0x80, 0x80, 0x10]); // 1 << 32 reads as slot 0 through a 32-bit cast
     let (back, unread) = save::decode_read(&bytes).unwrap();
-    assert_eq!((unread, back.line_plats(l).len()), (1, 0), "an anchor pick past usize");
+    assert_eq!((unread, back.load_table.lines[l as usize].plats.len()), (1, 0), "an anchor pick past usize");
     let held = places(&a, m);
     let none = (0..crate::track::tracks::MAX_TRACKS as u8).find(|k| !held.contains(k)).unwrap();
-    a.w.net.line_plats[l as usize] = vec![(m, 0, none)];
+    a.w.net.load_table.lines[l as usize].plats = vec![(m, 0, none)];
     let (back, unread) = save::decode_read(&save::encode(&a.w.net)).unwrap();
-    assert_eq!((unread, back.line_plats(l).len()), (1, 0), "a node pick with no platform at slot {none}");
+    assert_eq!((unread, back.load_table.lines[l as usize].plats.len()), (1, 0), "a node pick with no platform at slot {none}");
 }
 
 /// T-4772: an anchor at `mid` on piece `e` with a platform on every track: the two `anchor_at` lays, then one on each other

@@ -345,8 +345,8 @@ fn load_breaks(a: &TrackApi) -> Vec<String> {
     out
 }
 
-/// T-5531 / T-5533: the real NYC and Tallinn saves load with no I1, I2 or I5 break, and again after a round trip (the
-/// lines the mend could not give a cycle, which stop, are listed).
+/// T-5531 / T-5533: the real NYC and Tallinn saves load with no I1, I2 or I5 break, and again after a round trip, byte
+/// for byte (the lines the mend could not give a cycle, which stop, are listed).
 /// `T5531_TALLINN` names the Tallinn save (default: the main tree's `artifacts/trainworld/tallinn-repro-day77.save`).
 /// `python trainworld/tools/agent_cargo.py test t5531_real_saves_hold_invariants -- --ignored --nocapture`
 #[test]
@@ -361,15 +361,20 @@ fn t5531_real_saves_hold_invariants() {
             continue;
         };
         let breaks = load_breaks(&a);
+        let s1 = a.save();
         let mut b = TrackApi::new(-73.985, 40.758, true);
-        assert!(b.load(&a.save()));
+        assert!(b.load(&s1));
+        let s2 = b.save();
+        let same = s1 == s2;
+        let diff_at = (!same).then(|| s1.iter().zip(s2.iter()).position(|(x, y)| x != y).unwrap_or(s1.len().min(s2.len())));
+        let copies = crate::track::save::decode(&s1).unwrap().load_table.lines.iter().any(|r| *r != Default::default());
         let again = load_breaks(&b);
         let running = a.rail_lines().filter(|&l| !a.w.net.line_broken[l as usize]).count();
-        eprintln!("T5531 {name}: {} breaks on load, {} after a round trip; {running} running, mended {}, stopped {:?}", breaks.len(), again.len(), a.mend.mended.len(), a.mend.stopped);
+        eprintln!("T5531 {name}: {} breaks on load, {} after a round trip; {running} running, mended {}, stopped {:?}; save {} bytes, same={same}, diff_at={diff_at:?}, copies={copies}", breaks.len(), again.len(), a.mend.mended.len(), a.mend.stopped, s1.len());
         for x in breaks.iter().take(40) {
             eprintln!("  {x}");
         }
-        if !breaks.is_empty() || !again.is_empty() {
+        if !breaks.is_empty() || !again.is_empty() || !same || copies {
             bad.push(name);
         }
     }
