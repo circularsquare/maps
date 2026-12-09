@@ -81,6 +81,7 @@ Up next holds 4 ready tasks, each planned and simplicity-checked (orchestrator-r
 
 - **Process questions and rule proposals** (her 12-08, a trial: "sure lets try it out", though she finds some rule changes "pretty simple and seem like obvious improvements"): her questions about how we work go to the questions tab, not the orchestrator that lands track. A rule change she asks for outright is made at once; one an agent, review or orchestrator proposes goes into `notes/rule-proposals.md` under that day's date, and she accepts or strikes the day's list in one go. The questions tab's name is in `notes/questions-tab.txt` (it writes it at start); a new one opens with `venv\Scripts\python.exe artifacts/trainworld/scratch/orchestrator/open_questions_tab.py`.
 
+- **8800-only and extra-safety issues aren't hers** (her 12-08 ~21:30: "things that only affect saves on 8800, things that don't affect live, i don't care about. especially things that are just like extra safety"): don't put them to her; handle them or file them. Raise only what touches live players, or would permanently corrupt her test saves.
 - **When a call is hers, ask and wait**: trainworld/CLAUDE.md "What waits for her word", plus a restore's `--yes` and
   any reply to a player. A pull request is never closed without a comment (11-25): the reason, thankful rather than
   apologetic, normal capitalization; closing waits for her OK on it.
