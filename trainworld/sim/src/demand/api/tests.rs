@@ -1883,3 +1883,35 @@ fn commute_lengths_match_two_times_gravity_total() {
         assert!((got - want).abs() <= 1e-6 * want, "day {day}: {got} vs {want}");
     }
 }
+
+/// T-5874: `total_pop` sums the pack's `pop` array (residents), not `commute_home` (`city.pop`).
+#[test]
+fn total_pop_counts_pack_residents_not_commute_home() {
+    let city = pack::City {
+        name: "res".into(),
+        h3: vec![1, 2],
+        x: vec![0.0, 2000.0],
+        y: vec![0.0, 0.0],
+        pop: vec![600.0, 400.0],
+        jobs: vec![100.0, 500.0],
+        region: vec![],
+        gravity: None,
+    };
+    let (header, mut bin) = pack::write(&city);
+    let plain = DemandApi::new(&header, &bin).unwrap();
+    assert!((plain.total_pop() - 1000.0).abs() <= 1e-6);
+
+    let mut h: serde_json::Value = serde_json::from_str(&header).unwrap();
+    for (name, vals) in [("commute_home", [200.0f32, 150.0]), ("commute_work", [50.0f32, 300.0])] {
+        let offset = bin.len();
+        bin.extend(vals.into_iter().flat_map(|v| v.to_le_bytes()));
+        h["arrays"].as_array_mut().unwrap().push(serde_json::json!({
+            "name": name, "dtype": "f32", "per": "cell", "count": 2, "offset": offset
+        }));
+    }
+    let api = DemandApi::new(&h.to_string(), &bin).unwrap();
+    let commute_home_sum: f64 = api.city.pop.iter().map(|&p| p as f64).sum();
+    assert!((commute_home_sum - 350.0).abs() <= 1e-6);
+    assert!((api.total_pop() - 1000.0).abs() <= 1e-6);
+    assert!((api.with_weights(vec![1.0, 2.0], vec![3.0, 4.0]).total_pop() - 1000.0).abs() <= 1e-6);
+}

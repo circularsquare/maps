@@ -243,6 +243,7 @@ impl DemandApi {
         }
         DemandApi {
             city: self.city.clone(),
+            residents: self.residents,
             z: Arc::new(z),
             gr: self.gr.clone(),
             weights: Some((pop, jobs)),
@@ -337,9 +338,10 @@ impl DemandApi {
     pub fn station_riders(&self, station: u32) -> Vec<f32> {
         self.station_riders_day(station, WEEKDAY as u32)
     }
-    /// Total residents of the pack (`city.pop`).
+    /// Total residents of the pack (the pack's `pop` array, not `city.pop` which holds
+    /// `commute_home` when present).
     pub fn total_pop(&self) -> f64 {
-        self.city.pop.iter().map(|&p| p as f64).sum()
+        self.residents
     }
     /// T-5849: commute legs a day kept in the pack, folded into `lengths::SURVEY_BAND_EDGES_KM`
     /// (`2.0 * day_rate(day, WORK)` times `len_base().trips`).

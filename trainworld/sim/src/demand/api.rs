@@ -185,6 +185,9 @@ fn zone_trip_factors(city: &City, z: &Zones, gr: &Gravity, from_pack: bool) -> (
 pub struct DemandApi {
     /// Shared with the city's everyday layer (`with_weights`, T-399).
     pub(crate) city: Arc<City>,
+    /// Total residents of the pack (sum of its `pop` array, not `city.pop` when the pack ships
+    /// `commute_home`).
+    residents: f64,
     pub(crate) z: Arc<Zones>,
     pub(crate) gr: Arc<Gravity>,
     /// The home and work weights station access and subzones are built on in place of
