@@ -153,3 +153,7 @@ On the edge: `LineSvc.part` now also holds a "part" that is the whole plan. That
 Overall: PASS: one landing, nothing found that would be simpler.
 
 VERDICT: simplest
+
+## Amendment 2026-12-09 (Opus review finding 2, artifacts/trainworld/claude-reviews/t5870-review-2026-12-09.md)
+
+links.rs line_parts adds the stored return's stops to Construct Line, so constructing a part-built line also builds its return's stops (the review's one-line fix, accepted by the orchestrator).
