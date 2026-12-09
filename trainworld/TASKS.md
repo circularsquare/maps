@@ -77,15 +77,15 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5885 [P2] {L:world-tooling} The browser check serves one game build per run
   - Context: Serve one built game for the whole run instead of a Vite dev server per chunk. The copy made at the run's start already ends the waits on landings; what is left saves about 6 s a chunk and needs app/ to fetch the registry (notes/T-5884.md)
   - Goal: A run builds the game once at its start and every browser check serves that build, so no gate waits on a landing.
-- T-5896 [P1] {L:world-tooling} A stopped or failed run commits no world game files (taking, 2026-12-08, agent t5896)
+- T-5896 [P1] {L:world-tooling} A stopped or failed run commits no world game files (taking, 2026-12-09, agent t5896)
   - Context: Her 12-08 ~23:55: 'lets just not commit world data files when stopped or failed'. Every run end commits the game json today, so a stop or fault puts half a run on master (b7b813319, 201eceb5b). Stage S2 of T-5894's plan.
   - Goal: Game json under app/src/game reaches master only from a run that froze, from the freeze's copies; a stop or fault commits only pipeline files.
   - Other: artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 6; plan notes/T-5894.md
-- T-5897 [P2] {L:world-tooling} One list of world game files, checked at freeze
+- T-5897 [P2] {L:world-tooling} One list of world game files, checked at freeze (taking, 2026-12-09, agent t5896)
   - Context: Stage S1 of T-5894's plan: freeze.GAME misses local-splits, realms, start-difficulty, country income and zone successors, and a freeze made after a fault is not checked against its packs (tonight's 20261208-215803).
   - Goal: freeze.GAME lists every game file the pipeline writes, and a freeze whose game files do not fit its packs is refused.
   - Other: artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 6; plan notes/T-5894.md
-- T-5898 [P2] {L:world-tooling} {after:T-5896} Landings that change world game files by hand are refused
+- T-5898 [P2] {L:world-tooling} {after:T-5896} Landings that change world game files by hand are refused (taking, 2026-12-09, agent t5896)
   - Context: Stage S3 of T-5894's plan: a landing or hand commit can still change registry, market rows or zone names outside a freeze. Deliberate edits need a queue job that runs a script and freezes.
   - Goal: agent-tree finish and the orchestrators' commits refuse a change to a world game file, naming the queue job route instead.
   - Other: artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 6; plan notes/T-5894.md
@@ -196,6 +196,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Report 1796501135 (lge4343, 12-05): the "game stopped updating" page covers the road layer settings.
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
   - Context: Report 1796560677 (mizushin): pick the starting city of the next launch.
+- T-5905 [P3] {L:small-fixes} Trip tool snaps only to cells with trips
+  - Context: Discord bug reports (triage 12-09): the trip tool snaps to cells that have no trips. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
+  - Goal: Clicking with the trip tool picks a cell that has trips
+- T-5906 [P3] {L:small-fixes} Trip panel says No route while it shows one
+  - Context: Discord bug reports (triage 12-09): the trip panel reads No route 100% while drawing a route. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
+  - Goal: The trip panel's route share matches the route it draws
+- T-5902 [P3] {L:small-fixes} Achievements wait for final figures
+  - Context: Discord 12-07 (Max Xiong): Money train awarded from a brief profit spike while trips were calculating; a newly met achievement is awarded at once. Live and master. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
+  - Goal: An achievement is awarded only on figures after trips are calculated
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -559,6 +568,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-08 with screenshots: one-platform stations look three ways (a drawn side station wide, covering both tracks, with a stub whose width swings with zoom; others thin and centred on their track). Her spec and words in notes/T-5891.md. Not urgent.
   - Goal: Every one-platform station has one box: thin away from the platform, 70% thicker on it, with a fixed-size shallow protrusion
   - Other: notes/T-5891.md
+- T-5907 [P3] {L:map-look} Dark bands on the map, one general fix
+  - Context: Her 12-09: we've fixed dark bands before; no more case by case. Latest: a band across Palawan (Discord, artifacts/trainworld/scratch/triage/triage-2026-12-09.md). First find the earlier band fixes (ARCHIVE, git log) and the shared cause, then fix that once.
+  - Goal: No dark bands anywhere on the map, by one rule rather than per place
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
@@ -576,8 +588,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} {after:her OK on the design} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5856 [P1] {L:track-drawing} Snap reach and node picks read the drawn rails (taking, 2026-12-08, agent t5856)
-  - Context: Landing b of notes/T-5837-plan.md plus T-5843. snapIndex.ts lays each piece's drawn rails; reach is edgePx plus laneOffPx; the node pad comes from drawn rail ends; outerTracks and spreadMost go. In the same trackSnap.ts: pickNodeTrack and wideByNode at a plain double node (Neon finding 2, t5836-review2). One NYC edit_bench. Sonnet, about 75 minutes.
+- T-5856 [P1] {L:track-drawing} Snap reach and node picks read the drawn rails
+  - Context: Landing b of the T-5837 chain; build notes/T-5856-plan.md (approved), which supersedes T-5837-plan.md lines 50-53. The grid keeps centre lines with one pad on EdgeGrid that layEdges only raises; reach for track and station tools is (accept px + laneOffPx) * at[2] + pad; pickNodeTrack asks railHit at the chosen end; edgesAt has no filter. Neon, about 80 minutes.
   - Goal: The track tool finds eased leads and snaps to nothing between parted tracks at a node
 - T-5857 [P1] {L:track-drawing} Station faces and spans use the sim's per-track offsets
   - Context: Landing c of notes/T-5837-plan.md. Platform-way rows gain a slot column (PLAT_STRIDE 4 to 5); platformLines keeps off_at_s as ClockNode.slotOffs; every stationSpans caller passes it; pickSpans uses the pick rows' off; slotOffsets, platformPush, anchorAt and isWideNarrowEdge go. Shares files with T-5827. Opus, flagged, about 110 minutes.
@@ -602,9 +614,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-3934, 11-21: mode choice runs over groups of homes, and every bus stop splits them (about 130 s of Tokyo's 1,050 s). Grouping by stretch of line instead of exact stop.
   - Goal: About 6% off Tokyo and 10-15% off Taipei's calculating time with riders per line within 1-2%. 2-3 h.
   - Other: notes/T-3934.md
-- T-5899 [P2] {L:buses} Buses carry too many riders against rail (taking, 2026-12-08, agent t5899)
-  - Context: Her 12-09 Delhi save (artifacts/trainworld/scratch/bus-ridership/fetched/): BRT Bus 7 (29 km/h, half Line 6's length, fare 1.0x, similar stop count) carries 626k against orange Line 6's 1.37M (60 km/h), both circumferential, neither at capacity. She feels buses shouldn't be this good. Investigation first; a demand rule change waits for her word.
+- T-5899 [P2] {L:buses} Buses carry too many riders against rail
+  - Context: Her call on rule A (buses pay the 2+2 boarding minutes trains pay) once T-5901 fixes the rider count
   - Goal: Find which demand rule makes a slow bus this strong, and propose a fix to her
+- T-5901 [P1] {L:buses} Line riders count only what demand put on the line
+  - Context: Found by T-5899 on her Delhi save: Bus 7's panel shows 628k riders where demand puts 238k (Line 6: 1.37M shown, 1.59M demand). The panel counts riders who come to a stop from a pass before crowding; trips a full radial line turns away still reach a feeder with room. Inflates line and station rider counts and crowding figures; shares and money already read demand (artifacts/trainworld/review/t5901-which-numbers-2026-12-09.md). notes/T-5899.md.
+  - Goal: A line's counted riders exceed demand's only by riders its own full vehicles turned away
 - T-3377 [P3] {L:open-source} {after:her OK on the design} Mod support beyond forks
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
@@ -758,6 +773,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
   - Other: Stage 4 reuses the sim parts of GabrielMoraez's PR 13 (per-line calendar, crowding and running cost per kind of day, fleets sized to the busiest day, tests), credited; the PR itself is not merged (notes/pr-survey-2026-11-16.md). notes/T-3346.md
+- T-5903 [P2] {L:timetables} Riders pile up at stations after an overnight closure
+  - Context: Discord 11-29 (Zerokrush, NewModelArmy): after a 1-5 am subway closure, thousands wait at stations at 6 am. Cause unknown; live and master. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
+  - Goal: A line reopening after a night closure starts with a normal number of riders waiting
 - T-3320 [P4] {L:real-networks} Berlin RE5 dropped off the graph
   - Context: After T-3285, hop 3 of 8 routes 7.1 km off the relation's shape, so RE5 falls to a straight line.
   - Other: notes/T-3265.md.
@@ -806,6 +824,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5571 [P3] {L:airports} Airports belong to the zone of the city they serve
   - Context: Check landed; 8 zone moves specced and dry-run in notes/T-5571/ (Shijiazhuang dropped); queue their rebuild jobs.
   - Goal: Every airport over 1M passengers sits in the zone of the city it serves; the check stops new cases.
+- T-5904 [P3] {L:airports} Changi and Fukuoka airport points
+  - Context: Discord bug reports (triage 12-09): Changi has a second airport demand point on a runway; Fukuoka's two terminals are placed apart. Data fix. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
+  - Goal: Each airport's demand points sit at its real terminals
 - T-4405 [P3] {L:world-rebuild} {after:the rebuild queue} Japan's small inhabited islands and the Kurils
   - Context: Code landed 12-07: Izu whole and Ogasawara clipped to the inhabited Bonins go into tyo (no new zones, her 12-07). Left: the queued tyo rebuild (job t4405-tyo, delete the old tyo caches listed in notes/T-4405.md first), then one look at japan.py outline tyo.
   - Goal: At the next country adds, every Japanese island with people in the 2020 census mesh (Izu, Ogasawara) and the inhabited Kurils are in packs.
