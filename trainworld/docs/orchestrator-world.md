@@ -57,8 +57,9 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
   its log and progress against where it should be by then.
 - A failure at any point inside the runner reaches whoever started the job at once (her 12-09: "a failure *at any point*
   inside the runner should alert who staretd it. please."): while a queue job or world run is live, keep a background watch
-  on the runner's log (`data/work/rebuildq/runner-stdout.log`) that wakes you on its first stop, fault or failure line,
-  and re-arm it after each wake. The timed looks are for progress, not for catching a fault. If whoever started a job is
+  that wakes you when the job's own log (`artifacts/trainworld/rebuildq/<id>-*.log`) gets its `rebuildq end` line or the
+  runner's log (`data/work/rebuildq/runner-stdout.log`) a STOP, and re-arm it after each wake (the runner's log alone
+  says only "nothing left to start" after a failure: jp-b1, 12-09). T-6002 replaces this with one supported watch. The timed looks are for progress, not for catching a fault. If whoever started a job is
   gone, its failure is the world-data orchestrator's, else the trainworld orchestrator's (her 12-09: "if unclear, just
   alert some orchestrator who can figure it out"); a session that finds a failure it didn't start acts on it or passes it on.
 - A live solve still at or over 0.5% (`intercity.SETTLED`) after `SOLVE_STEPS` fails without writing (`--dry` prints
