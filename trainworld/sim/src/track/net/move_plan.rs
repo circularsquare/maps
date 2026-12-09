@@ -313,7 +313,7 @@ impl Network {
             if let Some(mut sd) = self.station_data(m) {
                 let piece = self.anchor_of(m).map(|a| a.0);
                 for a in sd.at.all_mut() {
-                    if let PlatformAt::On { mid: x, face, .. } = a {
+                    if let PlatformAt::On { along: Where::Mid(x), face, .. } = a {
                         *x = mid;
                         if include_faces {
                             *face = face_planned(*face);

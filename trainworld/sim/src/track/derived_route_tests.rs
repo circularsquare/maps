@@ -3,7 +3,7 @@
 //! edit) gets the stops, path and figures of the same line at the same station splitting the piece at a node.
 
 use super::super::super::capacity::ResKind;
-use super::super::super::net::{app_path, path_edge};
+use super::super::super::net::{app_path, path_edge, Where};
 use super::super::super::wasm::test_util::stand_in_of;
 use super::super::super::wasm::TrackApi;
 use super::super::super::world::Op;
@@ -501,7 +501,7 @@ fn split_legs(right_hand: bool, anchors: bool) -> (TrackApi, u32, u32, u32, u32)
         let level = net.node_level[net.edge_a[e as usize] as usize];
         let mut d = net.station_data(p).unwrap();
         let m = a.new_node_id();
-        (d.platform, d.name, d.one, d.upgrades, d.at) = (120, "S".into(), 1, 0, vec![PlatformAt::On { piece: e, key, mid: s, face: 0 }].into());
+        (d.platform, d.name, d.one, d.upgrades, d.at) = (120, "S".into(), 1, 0, vec![PlatformAt::On { piece: e, key, along: Where::Mid(s), face: 0 }].into());
         let op = Op::Batch(vec![Op::Node { id: m, data: Some(NodeData { x, y: yy, level, flying: false }) }, Op::Station { node: m, data: Some(d) }]);
         assert_eq!(a.run_op(op), 0, "{}", a.issue_text());
         st.push(m);

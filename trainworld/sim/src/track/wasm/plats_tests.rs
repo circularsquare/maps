@@ -187,9 +187,9 @@ pub(super) fn anchor_on_every_track(a: &mut TrackApi, e: u32, mid: f64) -> u32 {
     let s = anchor(a, e, mid);
     let mut d = a.w.net.station_data(s).unwrap();
     let held: Vec<u8> = d.at.all().map(|p| p.place()).collect();
-    let mid = match d.at.first() { Some(PlatformAt::On { mid, .. }) => *mid, _ => mid };
+    let s_mid = match d.at.first() { Some(PlatformAt::On { along: Where::Mid(m), .. }) => *m, _ => mid };
     let keys: Vec<u8> = a.w.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
-    d.at.extend(keys.into_iter().filter(|k| !held.contains(k)).map(|key| PlatformAt::On { piece: e, key, mid, face: 0 }));
+    d.at.extend(keys.into_iter().filter(|k| !held.contains(k)).map(|key| PlatformAt::On { piece: e, key, along: Where::Mid(s_mid), face: 0 }));
     assert_eq!(a.run(Op::Station { node: s, data: Some(d) }), 0, "{}", a.issues());
     assert_eq!(a.w.net.node_platforms(s).count(), a.w.net.edge_recs[e as usize].n() as usize, "a platform on every track");
     s

@@ -1,7 +1,7 @@
 //! Re-expressing a save's network in another coordinate frame (`convert_frame`).
 
 use super::super::frame::FrameKind;
-use super::super::net::{PlatformAt, PlatformPlace};
+use super::super::net::{PlatformAt, PlatformPlace, Where};
 use super::super::params::quant;
 use super::{decode, encode};
 
@@ -110,7 +110,7 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
     };
 
     for p in net.platforms.iter_mut().flatten() {
-        if let PlatformPlace::Track(PlatformAt::On { piece, mid, .. }) = &mut p.place {
+        if let PlatformPlace::Track(PlatformAt::On { piece, along: Where::Mid(mid), .. }) = &mut p.place {
             if let Some((r, now)) = ratio(*piece) {
                 *mid = (*mid * r).clamp(0.0, now);
             }

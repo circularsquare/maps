@@ -2,7 +2,7 @@
 //! a join or an anchor cut (T-5532, R3/R22/R25/R32).
 
 use super::*;
-use crate::track::net::{entry_part, path_dir, path_edge, path_key, path_part, with_part, with_piece, LineData, Network, PathEntry, PlatformAt};
+use crate::track::net::{entry_part, path_dir, path_edge, path_key, path_part, with_part, with_piece, LineData, Network, PathEntry, PlatformAt, Where};
 use crate::track::runs::RunStop;
 use crate::track::tracks::{Tracks, MAX_TRACKS};
 use crate::track::vias::Via;
@@ -123,7 +123,7 @@ impl TrackRemap {
 
     /// A platform carried across the remap; returns whether it changed.
     pub(crate) fn platform(&self, a: &mut PlatformAt) -> bool {
-        let PlatformAt::On { piece, key, mid, face } = a else { return false };
+        let PlatformAt::On { piece, key, along: Where::Mid(mid), face } = a else { return false };
         let Some((np, nk, nm, flip)) = self.place(*piece, *key, *mid) else { return false };
         let nf = if flip { net::spread_face_swap(*face) } else { *face };
         if np == *piece && nk == *key && nm == *mid && nf == *face {

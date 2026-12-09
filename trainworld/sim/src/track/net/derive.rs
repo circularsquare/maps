@@ -150,7 +150,7 @@ impl Network {
                 let i = n as usize;
                 let before = t.ports_before.get(&n).map_or(self.node_ports[i], |p| p.0);
                 self.derive_node(n);
-                if turned_round(&before, &self.node_ports[i]) {
+                if self.home_end_heading(n).is_none() && turned_round(&before, &self.node_ports[i]) {
                     d.turned.push(n);
                 }
             }
@@ -332,7 +332,12 @@ impl Network {
         for (k, &c) in ports.ends().iter().enumerate() {
             out[k] = self.end_bearing(c);
         }
-        let h = node_axis(out.iter().flatten().copied());
+        let mut h = node_axis(out.iter().flatten().copied());
+        if let Some(d) = self.home_end_heading(n) {
+            if (h - d).cos() < 0.0 {
+                h = geom::wrap(h + PI);
+            }
+        }
         self.node_heading[i] = h;
         let mut lat = [0.0f64; MAX_PORTS];
         let (hc, hs) = (h.cos(), h.sin());
@@ -357,6 +362,19 @@ impl Network {
             }
         }
         self.node_ports[i] = p;
+    }
+
+    /// Heading of `n`'s home piece at its `Where::End` if live and fitted.
+    fn home_end_heading(&self, n: u32) -> Option<f64> {
+        let (e, w @ Where::End(_)) = self.home_of(n)? else { return None };
+        if !self.edge_ok(e) {
+            return None;
+        }
+        let pcs = self.edge_pieces(e);
+        if pcs.is_empty() {
+            return None;
+        }
+        Some(geom::pos_at(pcs, w.s(self.edge_len[e as usize])).2)
     }
 
     /// The bearing leaving its node along node-side end `c` (`edge << 1 | end`), None while its piece has no shape.

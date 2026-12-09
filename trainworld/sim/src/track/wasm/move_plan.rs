@@ -63,7 +63,7 @@ impl TrackApi {
                 }
                 Op::Station { node, data: Some(sd) } => {
                     if let Some(mid) = sd.at.all().find_map(|p| match p {
-                        PlatformAt::On { mid, .. } => Some(*mid),
+                        PlatformAt::On { along: Where::Mid(m), .. } => Some(*m),
                         _ => None,
                     }) {
                         next.anchors.insert(*node, mid);

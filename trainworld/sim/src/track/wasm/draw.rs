@@ -169,7 +169,7 @@ impl TrackApi {
         let by_slot = !sd.at.is_empty();
         if by_slot {
             let on = |a: &PlatformAt| match a {
-                PlatformAt::Slot(s) => keys.get(if as_is { *s as usize } else { keys.len().wrapping_sub(1 + *s as usize) }).map(|&key| PlatformAt::On { piece: w, key, mid, face: 0 }),
+                PlatformAt::Slot(s) => keys.get(if as_is { *s as usize } else { keys.len().wrapping_sub(1 + *s as usize) }).map(|&key| PlatformAt::On { piece: w, key, along: Where::Mid(mid), face: 0 }),
                 _ => None,
             };
             let off = Issue::PlatformOffTrack { node: m };

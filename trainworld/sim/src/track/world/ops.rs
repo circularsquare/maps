@@ -550,9 +550,9 @@ impl TrackWorld {
             for m in nodes {
                 let h = self.net.platform_len(m) as f64 / 2.0;
                 for (_, p) in self.net.node_platforms(m) {
-                    if let Some(PlatformAt::On { piece, key, mid, face }) = p.at() {
+                    if let Some(PlatformAt::On { piece, key, along: Where::Mid(m_s), face }) = p.at() {
                         if self.net.edge_ok(piece) && (held || !super::net::face_blueprint(face)) {
-                            plats.push((piece, key, mid - h, mid + h));
+                            plats.push((piece, key, m_s - h, m_s + h));
                         }
                     }
                 }
@@ -1119,8 +1119,11 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
         at.all()
             .filter_map(|p| match *p {
                 PlatformAt::Slot(s) => Some((0, 0, s, 0, 0)),
-                PlatformAt::On { piece, key, mid, face } if !face_blueprint(face) => {
-                    Some((1, piece, key, (mid * 1000.0).round() as i64, face & FACE_SIDES))
+                PlatformAt::On { piece, key, along: Where::Mid(m_s), face } if !face_blueprint(face) => {
+                    Some((1, piece, key, (m_s * 1000.0).round() as i64, face & FACE_SIDES))
+                }
+                PlatformAt::On { piece, key, along: Where::End(i), face } if !face_blueprint(face) => {
+                    Some((2, piece, key, i64::from(i), face & FACE_SIDES))
                 }
                 PlatformAt::On { .. } => None,
             })
@@ -1130,8 +1133,11 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
         at.all()
             .map(|p| match *p {
                 PlatformAt::Slot(s) => (0, 0, s, 0, 0, false),
-                PlatformAt::On { piece, key, mid, face } => {
-                    (1, piece, key, (mid * 1000.0).round() as i64, face_plan(face), face_blueprint(face))
+                PlatformAt::On { piece, key, along: Where::Mid(m_s), face } => {
+                    (1, piece, key, (m_s * 1000.0).round() as i64, face_plan(face), face_blueprint(face))
+                }
+                PlatformAt::On { piece, key, along: Where::End(i), face } => {
+                    (2, piece, key, i64::from(i), face_plan(face), face_blueprint(face))
                 }
             })
             .collect()
@@ -1193,9 +1199,9 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
         for m in b_nodes {
             let h = net.platform_len(m) as f64 / 2.0;
             for (_, p) in net.node_platforms(m) {
-                if let Some(PlatformAt::On { piece, key, mid, face }) = p.at() {
+                if let Some(PlatformAt::On { piece, key, along: Where::Mid(m_s), face }) = p.at() {
                     if net.edge_ok(piece) && !face_blueprint(face) {
-                        b_plats.push((piece, key, mid - h, mid + h));
+                        b_plats.push((piece, key, m_s - h, m_s + h));
                     }
                 }
             }

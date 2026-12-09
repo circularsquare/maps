@@ -330,7 +330,7 @@ impl TrackApi {
             // platforms on the copied pieces, laid as Construct would leave them since the copy is all blueprint; one on
             // a piece not copied is left out
             s.at = s.at.iter().filter_map(|&a| match a {
-                PlatformAt::On { piece, key, mid, face } => picked.contains(&piece).then(|| PlatformAt::On { piece: ids.edge[&piece], key, mid, face: if s.built { face_planned(face) } else { face } }),
+                PlatformAt::On { piece, key, along, face } => picked.contains(&piece).then(|| PlatformAt::On { piece: ids.edge[&piece], key, along, face: if s.built { face_planned(face) } else { face } }),
                 slot => Some(slot),
             }).collect();
             s.off &= !s.built;

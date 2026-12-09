@@ -43,8 +43,8 @@ fn fixture(single: bool, curved: bool) -> (TrackWorld, u32, f64) {
 /// (both runs, as the game's `anchor_plan` cuts them) are written in parts at the new cut (`TrackRemap::Cut`), as a split
 /// rewrites them.
 pub(crate) fn anchor(w: &mut TrackWorld, m: u32, e: u32, mid: f64, keys: &[u8], len: u16) -> Result<(), String> {
-    use crate::track::net::{PlatformAt, PlatformsAt, StationData};
-    let at: Vec<PlatformAt> = keys.iter().map(|&key| PlatformAt::On { piece: e, key, mid, face: 0 }).collect();
+    use crate::track::net::{PlatformAt, PlatformsAt, StationData, Where};
+    let at: Vec<PlatformAt> = keys.iter().map(|&key| PlatformAt::On { piece: e, key, along: Where::Mid(mid), face: 0 }).collect();
     let one = if keys.len() == 1 { 1 } else { 0 };
     let data = StationData { platform: len, name: format!("S{m}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: PlatformsAt(at), id: None };
     let net = &w.net;

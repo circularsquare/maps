@@ -226,7 +226,7 @@ impl TrackApi {
                 new
             };
             let mut at = old.at.clone();
-            at.push(PlatformAt::On { piece, key, mid, face });
+            at.push(PlatformAt::On { piece, key, along: Where::Mid(mid), face });
             return self.run(Op::Station { node, data: Some(StationData { at, one: 0, ..old }) });
         }
         if net.by_track(node) {
@@ -269,7 +269,7 @@ impl TrackApi {
         };
         let removing = up + down == 0;
         let on = match p.at() {
-            Some(PlatformAt::On { piece, key, mid, face }) => Some((piece, key, mid, face)),
+            Some(PlatformAt::On { piece, key, along, face }) => Some((piece, key, along, face)),
             Some(PlatformAt::Slot(s)) if removing && old.at.all().filter(|q| slot_of(q) == Some(s)).count() == 1 => None,
             _ => return self.refuse(Issue::NoSuchNode { node }),
         };
@@ -291,7 +291,7 @@ impl TrackApi {
             d.one = 0;
             return self.run_station_platform_edit(node, d, false);
         }
-        let Some((piece, key, mid, face)) = on else {
+        let Some((piece, key, along, face)) = on else {
             return self.refuse(Issue::NoSuchNode { node });
         };
         let next_key = target_key.unwrap_or(key);
@@ -301,7 +301,7 @@ impl TrackApi {
         }
         // T-5431: the station's platform already on the track it moves to trades tracks with it
         let there = old.at.all().position(|q| moved_track && matches!(q, PlatformAt::On { piece: pe, key: pk, .. } if *pe == piece && *pk == next_key));
-        let new = face_from_picture(net, piece, mid, right, up, down);
+        let new = face_from_picture(net, piece, along.s(net.edge_len[piece as usize]), right, up, down);
         let idx = net.node_platforms(node).position(|x| x.0 == id);
         let with_face = |base: &StationData, k: u8, f: u16| -> Option<StationData> {
             let i = idx?;
@@ -309,7 +309,7 @@ impl TrackApi {
             if let Some(PlatformAt::On { key: kj, .. }) = there.and_then(|j| d.at.get_mut(j)) {
                 *kj = key;
             }
-            *d.at.get_mut(i)? = PlatformAt::On { piece, key: k, mid, face: f };
+            *d.at.get_mut(i)? = PlatformAt::On { piece, key: k, along, face: f };
             Some(d)
         };
         let hold = |laid: u16| {
@@ -333,7 +333,7 @@ impl TrackApi {
             let drawn = if had_sides {
                 face & FACE_SIDES
             } else {
-                let Some(d) = drawn_face(net, piece, key, mid, right) else {
+                let Some(d) = drawn_face(net, piece, key, along.s(net.edge_len[piece as usize]), right) else {
                     return self.refuse(Issue::NoSuchNode { node });
                 };
                 d
@@ -619,7 +619,7 @@ impl TrackApi {
         if !looped {
             for r in &mut rows {
                 let at = net.platform(PlatformId(r.platform.max(0.0) as u32)).filter(|_| r.platform >= 0.0).and_then(|p| match p.at() {
-                    Some(PlatformAt::On { piece, key, mid, face }) => Some((piece, key, mid, face)),
+                    Some(PlatformAt::On { piece, key, along, face }) => Some((piece, key, along.s(net.edge_len[piece as usize]), face)),
                     _ => None,
                 });
                 if let Some((piece, key, mid, face)) = at {

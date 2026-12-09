@@ -343,7 +343,7 @@ fn t4517_two_islands_on_four_tracks_keep_every_platform() {
     let two = bytes(&a);
     assert!(!two.windows(4).any(|x| x == b"LPX1"), "two platforms: no block");
 
-    let on = |i: usize| PlatformAt::On { piece: e, key: keys[i], mid, face: 0 };
+    let on = |i: usize| PlatformAt::On { piece: e, key: keys[i], along: Where::Mid(mid), face: 0 };
     let d = a.w.net.station_data(m).unwrap();
     let at = PlatformsAt(vec![on(0), on(1), on(2), on(3)]);
     assert_eq!(a.run(Op::Station { node: m, data: Some(StationData { at: at.clone(), ..d }) }), 0, "{}", a.issues());
@@ -375,7 +375,7 @@ fn t4517_two_islands_on_four_tracks_keep_every_platform() {
     let mut c = api();
     assert!(c.load(&crate::track::save::convert_frame(&four, to).unwrap()));
     let m3 = anchors(&c)[0];
-    let mids: Vec<f64> = c.w.net.station_data(m3).unwrap().at.all().map(|p| match p { PlatformAt::On { mid, .. } => *mid, _ => f64::NAN }).collect();
+    let mids: Vec<f64> = c.w.net.station_data(m3).unwrap().at.all().map(|p| match p { PlatformAt::On { along: Where::Mid(m), .. } => *m, _ => f64::NAN }).collect();
     assert_eq!(mids.len(), 4);
     assert!(mids.windows(2).all(|w| w[0] == w[1]) && mids[0] > 0.0, "{mids:?}");
 
@@ -406,7 +406,7 @@ fn four_platform_anchor() -> (TrackApi, u32, u32, f64, Vec<u8>) {
     let m = anchors(&a)[0];
     let (e, mid) = a.w.net.anchor_of(m).unwrap();
     let keys: Vec<u8> = a.w.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
-    let on = |i: usize| PlatformAt::On { piece: e, key: keys[i], mid, face: 0 };
+    let on = |i: usize| PlatformAt::On { piece: e, key: keys[i], along: Where::Mid(mid), face: 0 };
     let d = a.w.net.station_data(m).unwrap();
     let at = PlatformsAt(vec![on(0), on(1), on(2), on(3)]);
     assert_eq!(a.run(Op::Station { node: m, data: Some(StationData { at, ..d }) }), 0, "{}", a.issues());

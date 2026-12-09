@@ -51,9 +51,9 @@ impl TrackApi {
         let mut nodes: Vec<u32> = joined.map(|m| net.station_of(m).map_or(vec![m], |s| net.station_nodes(s).to_vec())).unwrap_or_default();
         let mut plats = vec![];
         let mut push_plat = |p: PlatformAt| {
-            if let PlatformAt::On { piece, key, mid, face } = p {
+            if let PlatformAt::On { piece, key, along: Where::Mid(m), face } = p {
                 if net.edge_ok(piece) {
-                    plats.push((piece, key, mid, (face_planned(face) & FACE_SIDES) as u8));
+                    plats.push((piece, key, m, (face_planned(face) & FACE_SIDES) as u8));
                 }
             }
         };
@@ -76,8 +76,8 @@ impl TrackApi {
         let plen = joined.map(|m| net.platform_len(m)).filter(|&l| l > 0).unwrap_or(platform) as f64;
         for &p in new {
             push_plat(p);
-            if let PlatformAt::On { piece, mid, .. } = p {
-                spans.push((piece, mid, plen));
+            if let PlatformAt::On { piece, along: Where::Mid(m), .. } = p {
+                spans.push((piece, m, plen));
             }
         }
         // T-5226: preview the spread with any adjacent overlapping legacy stations auto-upgraded, matching `station_ops_with`.
@@ -189,7 +189,7 @@ impl TrackApi {
                 .filter_map(|slot| {
                     let key = recs.get(slot)?.key;
                     let face = if room { ((faces >> (2 * slot)) & 3) as u16 } else { 0 };
-                    Some(PlatformAt::On { piece: e, key, mid, face })
+                    Some(PlatformAt::On { piece: e, key, along: Where::Mid(mid), face })
                 })
                 .collect()
         } else {
@@ -235,7 +235,7 @@ impl TrackApi {
             let l = lanes[0];
             let one_way = matches!(net.edge_way(l.piece), 1 | 2);
             if pick.template != TEMPLATE_SINGLE && !one_way {
-                let p = PlatformAt::On { piece: l.piece, key: l.key, mid: l.chain, face: 0 };
+                let p = PlatformAt::On { piece: l.piece, key: l.key, along: Where::Mid(l.chain), face: 0 };
                 return Ok(vec![(l.piece, l.chain, vec![p, p])]);
             }
             let face = if pick.room && pick.template == TEMPLATE_SINGLE {
@@ -245,7 +245,7 @@ impl TrackApi {
             } else {
                 0
             };
-            return Ok(vec![(l.piece, l.chain, vec![PlatformAt::On { piece: l.piece, key: l.key, mid: l.chain, face }])]);
+            return Ok(vec![(l.piece, l.chain, vec![PlatformAt::On { piece: l.piece, key: l.key, along: Where::Mid(l.chain), face }])]);
         }
         let want = if pick.template == TEMPLATE_SINGLE { 1 } else { (pick.count as usize).max(2) };
         let (first, c, u) = self.lane_window(e, s, lanes, want, pt);
@@ -268,7 +268,7 @@ impl TrackApi {
         let mut parts: Vec<PlannedPiece> = vec![];
         for (l, &f) in lanes[first..first + c].iter().zip(&faces) {
             let face = if l.turned { spread_face_swap(f) } else { f };
-            let plat = PlatformAt::On { piece: l.piece, key: l.key, mid: l.chain, face };
+            let plat = PlatformAt::On { piece: l.piece, key: l.key, along: Where::Mid(l.chain), face };
             match parts.iter_mut().find(|p| p.0 == l.piece) {
                 Some(p) => p.2.push(plat),
                 None => parts.push((l.piece, l.chain, vec![plat])),

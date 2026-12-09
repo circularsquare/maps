@@ -322,14 +322,14 @@ fn anchor(a: &mut TrackApi, e: u32, mid: f64, one: u8, at: crate::track::net::Pl
 /// (`any_one_way`), which plain doubles do not.
 #[test]
 fn t4765_an_aa_anchor_takes_passing_tracks() {
-    use crate::track::net::PlatformAt;
+    use crate::track::net::{PlatformAt, Where};
     use crate::track::upgrades::PASSING;
     let Scene { mut a, xm, .. } = scene(true);
     assert!(!a.w.net.any_one_way(), "two-way doubles and two-way single track");
     assert_eq!(a.set_tracks_way(&[xm], &[slot(&a, xm, WAY_BA)], &[WAY_AB]), 0, "{}", a.issues());
     assert!(a.w.net.any_one_way(), "a double running east on both tracks");
     let keys: Vec<u8> = a.w.net.edge_recs[xm as usize].recs().iter().map(|r| r.key).collect();
-    let s = anchor(&mut a, xm, 1000.0, 0, [0, 1].into_iter().map(|k| PlatformAt::On { piece: xm, key: keys[k], mid: 1000.0, face: 0 }).collect());
+    let s = anchor(&mut a, xm, 1000.0, 0, [0, 1].into_iter().map(|k| PlatformAt::On { piece: xm, key: keys[k], along: Where::Mid(1000.0), face: 0 }).collect());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_eq!((a.w.net.served_ways(s), a.w.net.two_platforms_a_way(s)), (1, true), "east only, at both platforms");
     assert!(a.station_upgrade_cost(s, PASSING) > 0.0, "offered");
@@ -343,20 +343,20 @@ fn t4765_an_aa_anchor_takes_passing_tracks() {
 /// pick, its platform lengthened across the joint M (pieces stay separate): the platform stays on its track.
 #[test]
 fn t4765_a_lengthened_anchor_keeps_its_track() {
-    use crate::track::net::{PlatformAt, PlatformsAt};
+    use crate::track::net::{PlatformAt, PlatformsAt, Where};
     let Scene { mut a, xm, .. } = scene(true);
     assert_eq!(a.set_tracks_way(&[xm], &[slot(&a, xm, WAY_BA)], &[WAY_AB]), 0, "{}", a.issues());
-    let mid = 1850.0;
-    let laid = match a.w.net.anchor_at(xm, mid, 1).first() {
+    let s_mid = 1850.0;
+    let laid = match a.w.net.anchor_at(xm, s_mid, 1).first() {
         Some(PlatformAt::On { key, .. }) => *key,
         x => panic!("{x:?}"),
     };
     let key = a.w.net.edge_recs[xm as usize].recs().iter().map(|r| r.key).find(|&k| k != laid).unwrap();
-    let s = anchor(&mut a, xm, mid, 1, PlatformsAt(vec![PlatformAt::On { piece: xm, key, mid, face: 0 }]));
+    let s = anchor(&mut a, xm, s_mid, 1, PlatformsAt(vec![PlatformAt::On { piece: xm, key, along: Where::Mid(s_mid), face: 0 }]));
     let len_before = a.w.net.edge_len[xm as usize];
     assert_eq!(a.set_station_props(s, 400, "S".into()), 0, "{}", a.issues());
     assert!((a.w.net.edge_len[xm as usize] - len_before).abs() < 1e-6, "R41: xm stays unjoined across M");
-    assert_eq!(a.w.net.station_data(s).unwrap().at, PlatformsAt(vec![PlatformAt::On { piece: xm, key, mid, face: 0 }]));
+    assert_eq!(a.w.net.station_data(s).unwrap().at, PlatformsAt(vec![PlatformAt::On { piece: xm, key, along: Where::Mid(s_mid), face: 0 }]));
 }
 
 /// A by-axis station at M, the joint of X - M - Y, with what each of its platforms serves.
@@ -716,7 +716,7 @@ fn t5041_removing_track_from_three_platform_station_keeps_other_two() {
     let mut d = b.w.net.edge_data(e).unwrap();
     d.tracks = Tracks::from_recs((0..3).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
     assert_eq!(b.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", b.issues());
-    let s = anchor(&mut b, e, 2000.0, 0, PlatformsAt((0..3).map(|k| PlatformAt::On { piece: e, key: k, mid: 2000.0, face: 0 }).collect()));
+    let s = anchor(&mut b, e, 2000.0, 0, PlatformsAt((0..3).map(|k| PlatformAt::On { piece: e, key: k, along: crate::track::net::Where::Mid(2000.0), face: 0 }).collect()));
     assert_eq!(b.w.net.node_platforms(s).count(), 3);
     let before = b.save();
     {
@@ -804,8 +804,8 @@ fn t5041_removing_track_at_double_track_anchor_keeps_passing_place() {
     // 3. `set_station` refuses a non-zero `one` when `at` lists more than one platform
     let bad = StationData {
         at: PlatformsAt(vec![
-            PlatformAt::On { piece: e, key: 0, mid: 2000.0, face: 0 },
-            PlatformAt::On { piece: e, key: 1, mid: 2000.0, face: 0 },
+            PlatformAt::On { piece: e, key: 0, along: crate::track::net::Where::Mid(2000.0), face: 0 },
+            PlatformAt::On { piece: e, key: 1, along: crate::track::net::Where::Mid(2000.0), face: 0 },
         ]),
         one: 1,
         ..a.w.net.station_data(s).unwrap()

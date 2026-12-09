@@ -827,7 +827,7 @@ impl TrackApi {
         let (x, y, _) = geom::pos_at(way.pieces, s);
         let level = crate::track::cost::level_of(geom::height_at(way.vert, s));
         for a in sd.at.all_mut() {
-            if let crate::track::net::PlatformAt::On { mid: m, .. } = a {
+            if let crate::track::net::PlatformAt::On { along: crate::track::net::Where::Mid(m), .. } = a {
                 *m = s;
             }
         }

@@ -5,7 +5,7 @@
 //!
 //! Split into `save/{encode,decode,frame,tests}.rs` (T-5110).
 
-use super::net::{Join, Network, PlatformAt, TrackRec, Tracks};
+use super::net::{Join, Network, PlatformAt, TrackRec, Tracks, Where};
 use super::params::*;
 
 mod decode;
@@ -579,10 +579,10 @@ fn put_place(w: &mut W, net: &Network, edges: &[u32], at: PlatformAt) {
             w.u(s as u64);
             w.u(0);
         }
-        PlatformAt::On { piece, key, mid, .. } => {
+        PlatformAt::On { piece, key, along, .. } => {
             w.u(edges.iter().position(|&x| x == piece).map_or(0, |i| i as u64 + 1));
             w.u(net.edge_recs[piece as usize].slot_of(key).unwrap_or(0) as u64);
-            w.u((mid * 1000.0).round().max(0.0) as u64);
+            w.u((along.s(net.edge_len[piece as usize]) * 1000.0).round().max(0.0) as u64);
         }
     }
 }
@@ -593,7 +593,7 @@ fn resolve_place(net: &Network, bundle: u64, slot: u64, mm: u64) -> Option<Platf
         return Some(PlatformAt::Slot(slot.min(u8::MAX as u64) as u8));
     }
     let e = u32::try_from(bundle - 1).ok().filter(|&e| net.edge_ok(e))?;
-    net.edge_recs[e as usize].recs().get(slot as usize).map(|t| PlatformAt::On { piece: e, key: t.key, mid: mm as f64 / 1000.0, face: 0 })
+    net.edge_recs[e as usize].recs().get(slot as usize).map(|t| PlatformAt::On { piece: e, key: t.key, along: Where::Mid(mm as f64 / 1000.0), face: 0 })
 }
 
 /// T-2981: the way a line's loop runs unless `LOW1` lists it: one way for a bus or ferry line.

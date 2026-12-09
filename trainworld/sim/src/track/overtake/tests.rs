@@ -1,7 +1,7 @@
 use crate::track::tracks::Tracks;
 use crate::track::lv::Lv;
 use super::super::capacity::ResKind;
-use super::super::net::EdgeData;
+use super::super::net::{EdgeData, Where};
 use super::super::params::{HIGH, MEDIUM, PLATFORM_MARGIN_S, SLOTS};
 use super::super::service::Service;
 use super::super::tests::{headway_line, line, node, station, world};
@@ -539,10 +539,10 @@ fn t4796_four_track_aabb_anchor_becomes_six_tracks() {
         }
         let mid = w.net.alloc_node();
         let at = PlatformsAt(vec![
-            PlatformAt::On { piece: e, key: 0, mid: 3000.0, face: 0 },
-            PlatformAt::On { piece: e, key: 3, mid: 3000.0, face: 0 },
-            PlatformAt::On { piece: e, key: 1, mid: 3000.0, face: 0 },
-            PlatformAt::On { piece: e, key: 2, mid: 3000.0, face: 0 },
+            PlatformAt::On { piece: e, key: 0, along: Where::Mid(3000.0), face: 0 },
+            PlatformAt::On { piece: e, key: 3, along: Where::Mid(3000.0), face: 0 },
+            PlatformAt::On { piece: e, key: 1, along: Where::Mid(3000.0), face: 0 },
+            PlatformAt::On { piece: e, key: 2, along: Where::Mid(3000.0), face: 0 },
         ]);
         w.apply(Op::Node { id: mid, data: Some(NodeData { x: 3000.0, y: 0.0, level: Lv::of(0), flying: false }) }).unwrap();
         w.apply(Op::Station { node: mid, data: Some(StationData { platform: 200, name: "M".into(), named: true, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None }) }).unwrap();

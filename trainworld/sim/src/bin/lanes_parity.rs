@@ -364,12 +364,12 @@ fn main() {
         }
         // T-4035 (08 R8): the same station as an anchor, its platforms on the piece's tracks, the piece left whole
         let anchor = |a: &mut TrackApi| {
-            use trainworld_sim::track::net::{NodeData, PlatformAt, StationData};
+            use trainworld_sim::track::net::{NodeData, PlatformAt, StationData, Where};
             use trainworld_sim::track::world::Op;
             let net = &a.world().net;
-            let (m, mid) = (net.node_count() as u32, net.edge_len[e as usize] / 2.0);
+            let (m, s) = (net.node_count() as u32, net.edge_len[e as usize] / 2.0);
             let keys: Vec<u8> = net.edge_recs[e as usize].recs().iter().map(|r| r.key).take(2).collect();
-            let at: Vec<PlatformAt> = keys.iter().map(|&key| PlatformAt::On { piece: e, key, mid, face: 0 }).collect();
+            let at: Vec<PlatformAt> = keys.iter().map(|&key| PlatformAt::On { piece: e, key, along: Where::Mid(s), face: 0 }).collect();
             let one = if keys.len() == 1 { 1 } else { 0 };
             let st = StationData { platform: 100, name: "Timing".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: at.into(), id: None };
             a.run_op(Op::Batch(vec![Op::Node { id: m, data: Some(NodeData { x, y, level: net.node_level[net.edge_a[e as usize] as usize], flying: false }) }, Op::Station { node: m, data: Some(st) }]))

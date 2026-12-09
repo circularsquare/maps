@@ -1460,9 +1460,9 @@ fn t5395_keyed_piece_skips_dead_piece_preserves_faces_and_picks() {
     // Station 0 has its first platform on e0 (which we will delete) and its second/third platforms on e1 (live, faced).
     let mut sd = net.station_data(0).unwrap();
     sd.at = PlatformsAt(vec![
-        PlatformAt::On { piece: e0, key: 0, mid: 100.0, face: FACE_LEFT },
-        PlatformAt::On { piece: e1, key: k1_0, mid: 100.0, face: FACE_LEFT },
-        PlatformAt::On { piece: e1, key: k1_1, mid: 100.0, face: FACE_RIGHT },
+        PlatformAt::On { piece: e0, key: 0, along: Where::Mid(100.0), face: FACE_LEFT },
+        PlatformAt::On { piece: e1, key: k1_0, along: Where::Mid(100.0), face: FACE_LEFT },
+        PlatformAt::On { piece: e1, key: k1_1, along: Where::Mid(100.0), face: FACE_RIGHT },
     ]);
     net.set_station(0, Some(sd)).unwrap();
 
@@ -1579,7 +1579,7 @@ fn t5395_shared_validity_checks_never_trigger_false_save_newer() {
     let stray_face: u16 = FACE_LEFT | ((BOARD_ONLY as u16) << 4); // right use bit set without FACE_RIGHT
     assert!(!face_saveable(stray_face));
     let mut sd = net.station_data(0).unwrap();
-    sd.at = PlatformsAt(vec![PlatformAt::On { piece: e0, key: k0, mid: 100.0, face: stray_face }]);
+    sd.at = PlatformsAt(vec![PlatformAt::On { piece: e0, key: k0, along: Where::Mid(100.0), face: stray_face }]);
     net.set_station(0, Some(sd)).unwrap();
     let enc = encode(&net);
     assert!(!enc.windows(4).any(|w| w == b"LFC1"), "writer filters invalid face via face_saveable");
@@ -2309,5 +2309,57 @@ fn t5678_a_save_holds_each_lines_stops_once() {
         let mut d = TrackApi::new(-73.985, 40.758, true);
         assert!(d.load(&s1));
         assert_eq!(d.save(), s1, "upgraded save round-trips byte for byte");
+    }
+}
+
+/// T-5481: a terminus stored on its home piece (`Where::End(1)`) keeps its heading pointed along that piece across
+/// north-south swings, so `der.turned` never holds it, its platforms stay on the same tracks, L's stops keep their
+/// side, L runs, and `edit_impact()` is empty.
+#[test]
+fn t5481_home_station_swung_across_north_south_never_turns() {
+    use crate::track::geom;
+    use crate::track::net::{PlatformAt, PlatformsAt, StationData, Where};
+    use crate::track::world::Op;
+
+    let s = crate::track::wasm::test_util::scenes::node_station();
+    let (mut a, east, l) = (s.a, s.east, s.line);
+    let into = |a: &crate::track::wasm::TrackApi| a.w.net.node_ports[east as usize].end[0] >> 1;
+    let e = into(&a);
+    assert_eq!(a.w.net.edge_b[e as usize], east, "piece runs into East");
+    let keys: Vec<u8> = a.w.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
+    let d = a.w.net.station_data(east).unwrap();
+    let at = PlatformsAt(keys.iter().map(|&key| PlatformAt::On { piece: e, key, along: Where::End(1), face: 0 }).collect());
+    assert_eq!(a.run(Op::Station { node: east, data: Some(StationData { at, ..d }) }), 0, "{}", a.issue_text());
+
+    let seen = |a: &crate::track::wasm::TrackApi| {
+        let net = &a.w.net;
+        let e = into(a);
+        let mut plats: Vec<f32> = net.node_platforms(east).filter_map(|p| p.1.at()).map(|at| t5600_off(a, east, e, at)).collect();
+        plats.sort_by(f32::total_cmp);
+        let sides: Vec<u8> = net.line_runs(l).iter().flatten().filter(|r| r.node == east).map(|r| r.side).collect();
+        (plats, sides, !a.line_broken(l) && net.check_line(l).is_ok())
+    };
+    let at_start = seen(&a);
+    assert_eq!((at_start.0.len(), at_start.2), (2, true), "{at_start:?}");
+    assert!(!at_start.1.is_empty(), "L stops at East");
+
+    for (x, y) in [(8000.0, 1500.0), (8500.0, 1500.0)] {
+        assert_eq!((a.move_node(east, x, y), a.construct_all()), (0, 0), "{}", a.issue_text());
+        let e = into(&a);
+        let d_piece = geom::pos_at(a.w.net.edge_pieces(e), a.w.net.edge_len[e as usize]).2;
+        let h = a.w.net.node_heading[east as usize];
+        assert!((h - d_piece).cos() > 0.9999, "heading {h} should point along piece {d_piece}");
+        assert_eq!(seen(&a), at_start, "East at ({x}, {y})");
+        assert!(a.edit_impact().is_empty(), "L is carried along, not affected: {:?}", a.edit_impact());
+    }
+
+    // Verify derive()'s `turned` directly across both swings.
+    for (x, y) in [(8000.0, 1500.0), (8500.0, 1500.0)] {
+        let mut nd = a.w.net.node_data(east).unwrap();
+        (nd.x, nd.y) = (x, y);
+        a.w.net.set_node(east, Some(nd)).unwrap();
+        let t = a.w.net.take_touch();
+        let der = a.w.net.derive(&t);
+        assert!(!der.turned.contains(&east), "der.turned must never hold a home-piece station: {:?}", der.turned);
     }
 }

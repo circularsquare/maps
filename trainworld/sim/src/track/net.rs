@@ -344,7 +344,7 @@ impl PlatformAt {
     /// The same platform with its middle at chainage `mid` of its piece, on the same sides of its track.
     pub fn at_mid(self, mid: f64) -> PlatformAt {
         match self {
-            PlatformAt::On { piece, key, face, .. } => PlatformAt::On { piece, key, mid, face },
+            PlatformAt::On { piece, key, face, .. } => PlatformAt::On { piece, key, along: Where::Mid(mid), face },
             slot => slot,
         }
     }
@@ -381,11 +381,35 @@ pub struct PlatformId(pub u32);
 /// T-4043: `Network::node_station` where a node is no station's stop node.
 pub(crate) const NO_STATION: u32 = u32::MAX;
 
+/// T-5481: where along its home piece a `PlatformAt::On` platform sits: `Mid(m)` at chainage `m` m (an anchor),
+/// `End(0 | 1)` at the piece's a or b end (a station on a joint or track end).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Where {
+    Mid(f64),
+    End(u8),
+}
+
+impl Where {
+    pub fn s(self, len: f64) -> f64 {
+        match self {
+            Where::Mid(m) => m,
+            Where::End(0) => 0.0,
+            Where::End(_) => len,
+        }
+    }
+
+    pub fn mid(self) -> Option<f64> {
+        match self {
+            Where::Mid(m) => Some(m),
+            Where::End(_) => None,
+        }
+    }
+}
+
 /// T-4035 (stage e, notes/T-4035.md): a platform placed by track. `Slot`: across its station's node, beside the
 /// track at that slot counted from the left looking along the node's axis (both pieces there the same number of
-/// tracks, a slot carried on as itself, T-4033). `On`: on piece `piece`'s track `key`, its middle at chainage `mid`
-/// m, at a station off the track (an anchor: a node with no ports at that middle, the derived stop node the compile
-/// cuts every track of the piece at). T-3976: `face`, the sides of its track it has a platform edge on (`FACE_LEFT`,
+/// tracks, a slot carried on as itself, T-4033). `On`: on piece `piece`'s track `key`, at `along` (`Where::Mid(m)`
+/// at chainage `m` m for an anchor, `Where::End(0 | 1)` for a station on a joint or track end). T-3976: `face`, the sides of its track it has a platform edge on (`FACE_LEFT`,
 /// `FACE_RIGHT`; 0 for a platform from before faces, which takes no room and is drawn facing out). T-3977: and what each
 /// edge is for (`face_use`, bits 2 to 5 of `face`). T-4829: and on a constructed station the sides it is to have once
 /// Construct runs (`face_plan`, bits 6 and 7). T-5066: bit 8 (`FACE_BLUEPRINT`) marks a platform added beside a
@@ -393,7 +417,7 @@ pub(crate) const NO_STATION: u32 = u32::MAX;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PlatformAt {
     Slot(u8),
-    On { piece: u32, key: u8, mid: f64, face: u16 },
+    On { piece: u32, key: u8, along: Where, face: u16 },
 }
 
 /// T-3976, T-5656: a platform edge on the left of its track (`PlatformAt::On`'s `face`), looking along its own piece's

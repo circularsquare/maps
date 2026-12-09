@@ -10,7 +10,7 @@
 
 use super::compile::{WAY_AB, WAY_BA};
 use super::loops::{snap_window, LoopPlan, RUN_OUT_M};
-use super::net::{EdgeData, Issue, Network, PlatformAt, PlatformsAt, StationData, FACE_LEFT, FACE_RIGHT};
+use super::net::{EdgeData, Issue, Network, PlatformAt, PlatformsAt, StationData, Where, FACE_LEFT, FACE_RIGHT};
 use super::params::{TrackKind, SPREAD_CLEAR_M};
 use super::tracks::{Join, TrackRec, Tracks, MAX_TRACKS};
 use super::upgrades;
@@ -295,7 +295,7 @@ impl TrackWorld {
                     let toward = if first { FACE_RIGHT } else { FACE_LEFT };
                     let island = beside.and_then(face_of).is_some_and(|f| f & if first { FACE_LEFT } else { FACE_RIGHT } != 0);
                     let face = if !faced { 0 } else if island { toward } else { (FACE_LEFT | FACE_RIGHT) ^ toward };
-                    extra.push(PlatformAt::On { piece: e, key, mid, face });
+                    extra.push(PlatformAt::On { piece: e, key, along: Where::Mid(mid), face });
                 }
                 at.extend(extra);
             }

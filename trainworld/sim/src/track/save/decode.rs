@@ -6,7 +6,7 @@ use super::super::geom::{Lv, Pi};
 use super::super::moves::{self, Move, MoveKind};
 use super::super::net::{
     app_entry, EdgeData, GroupLook, Join, LineData, Network, NodeData, OuterGroup, PathEntry, PlatformAt,
-    PlatformsAt, StationData, Tracks, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN, MAX_PARTS,
+    PlatformsAt, StationData, Tracks, Weekend, Where, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN, MAX_PARTS,
 };
 use super::super::params::*;
 use super::{
@@ -1745,7 +1745,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         let at = if bundle == 0 {
             Some(PlatformAt::Slot(slot.min(u8::MAX as u64) as u8))
         } else {
-            edge_ids.get(bundle as usize - 1).and_then(|&e| net.edge_recs[e as usize].recs().get(slot as usize).map(|t| PlatformAt::On { piece: e, key: t.key, mid: mm as f64 / 1000.0, face: 0 }))
+            edge_ids.get(bundle as usize - 1).and_then(|&e| net.edge_recs[e as usize].recs().get(slot as usize).map(|t| PlatformAt::On { piece: e, key: t.key, along: Where::Mid(mm as f64 / 1000.0), face: 0 }))
         };
         let one = net.station_one(node);
         match at {

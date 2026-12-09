@@ -553,3 +553,55 @@ fn t5444_two_axis_platforms_trade_free_and_undoable_when_built() {
     assert_eq!(a.w.net.station_data(m).unwrap().at, before.at, "undone to the station by axis");
     assert_eq!(key_rows(&a, m).1, rows);
 }
+
+/// T-5481: validate accepts a station stored on its home piece (`Where::End(i)`) at a terminus, an even joint or a
+/// wider home, and rejects a wrong end, a piece not ending there, or a `Slot` mixed with an `End`.
+#[test]
+fn t5481_validate_takes_a_station_on_its_home_piece() {
+    use super::trackpaths_tests::{ends, free};
+    use crate::track::net::{Issue, PlatformAt, PlatformsAt, StationData, Where};
+
+    let west_piece = |a: &TrackApi, m: u32| -> (u32, Vec<u8>) {
+        let e = (0..a.w.net.edge_count() as u32)
+            .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_b[e as usize] == m)
+            .expect("west piece into M");
+        let keys = a.w.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
+        (e, keys)
+    };
+
+    for east in [0, 2, 1] {
+        let (mut a, m) = node_station(east, 0, vec![]);
+        let (w, keys) = west_piece(&a, m);
+        let d = a.w.net.station_data(m).unwrap();
+        let at = PlatformsAt(keys.iter().map(|&key| PlatformAt::On { piece: w, key, along: Where::End(1), face: 0 }).collect());
+        assert_eq!(a.run(Op::Station { node: m, data: Some(StationData { at, ..d }) }), 0, "east={east}: {}", a.issues());
+        assert_eq!(a.w.net.home_of(m), Some((w, Where::End(1))));
+        assert_eq!(a.w.net.anchor_of(m), None);
+    }
+
+    let (mut a, m) = node_station(2, 0, vec![]);
+    let (w, keys) = west_piece(&a, m);
+    assert_eq!(a.add_route(&ends(free(0.0, 1000.0), free(2000.0, 1000.0)), &[], 2, false), 0, "{}", a.issues());
+    let other = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_a[e as usize] != m && a.w.net.edge_b[e as usize] != m)
+        .expect("piece not ending at M");
+    let ok0 = a.w.net.edge_recs[other as usize].recs()[0].key;
+    let d = a.w.net.station_data(m).unwrap();
+
+    for (label, at) in [
+        ("wrong end (End(0))", vec![
+            PlatformAt::On { piece: w, key: keys[0], along: Where::End(0), face: 0 },
+            PlatformAt::On { piece: w, key: keys[1], along: Where::End(0), face: 0 },
+        ]),
+        ("piece not ending at M", vec![
+            PlatformAt::On { piece: other, key: ok0, along: Where::End(1), face: 0 },
+        ]),
+        ("Slot mixed with End", vec![
+            PlatformAt::On { piece: w, key: keys[0], along: Where::End(1), face: 0 },
+            PlatformAt::Slot(1),
+        ]),
+    ] {
+        let err = a.w.apply(Op::Station { node: m, data: Some(StationData { at: PlatformsAt(at), ..d.clone() }) }).unwrap_err();
+        assert!(err.iter().any(|i| matches!(i, Issue::Tracks { .. })), "{label}: {err:?}");
+    }
+}

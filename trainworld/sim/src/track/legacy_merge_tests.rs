@@ -3,7 +3,7 @@
 
 use super::super::super::legacy::{line_pins, station_merge_within, Unmerged, MERGE_TOL_M};
 use crate::track::lv::Lv;
-use super::super::super::net::{path_edge, PlatformAt, RoutedBack};
+use super::super::super::net::{path_edge, PlatformAt, RoutedBack, Where};
 use super::*;
 
 const COMBOS: [(bool, bool); 4] = [(false, false), (true, false), (false, true), (true, true)];
@@ -30,7 +30,7 @@ fn same_as_anchor(what: &str, merged: &TrackWorld, cut: &TrackWorld, m: u32, rel
     assert_eq!(a.len(), b.len(), "{what}: the platforms");
     for (x, y) in a.iter().zip(b.iter()) {
         match (x, y) {
-            (PlatformAt::On { piece: p, mid: s, .. }, PlatformAt::On { piece: q, mid: t, .. }) => {
+            (PlatformAt::On { piece: p, along: Where::Mid(s), .. }, PlatformAt::On { piece: q, along: Where::Mid(t), .. }) => {
                 assert!(ids_differ || p == q, "{what}: the platform's piece {p} against {q}");
                 assert!((s - t).abs() < 1e-3, "{what}: {s} against {t}");
             }

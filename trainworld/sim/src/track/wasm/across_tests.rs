@@ -151,7 +151,7 @@ fn t4827_joins_the_station_on_a_covered_piece() {
         // T-5226: placing a faced station beside a legacy unfaced anchor auto-upgrades its faces while keeping its platforms
         let tracks_of = |at: &crate::track::net::PlatformsAt| -> Vec<_> {
             at.all().map(|p| match *p {
-                crate::track::net::PlatformAt::On { piece, key, mid, .. } => (piece, key, mid),
+                crate::track::net::PlatformAt::On { piece, key, along, .. } => (piece, key, along),
                 other => panic!("expected On, got {other:?}"),
             }).collect()
         };

@@ -4,7 +4,7 @@
 
 use crate::track::net::PathEntry;
 use super::capacity::ResKind;
-use super::net::{path_edge, EdgeData, Extra, Issue, LineData, Network, NodeData, PlatformAt, StationData, Weekend};
+use super::net::{path_edge, EdgeData, Extra, Issue, LineData, Network, NodeData, PlatformAt, StationData, Weekend, Where};
 #[cfg(test)]
 use super::net::RoutedBack;
 use super::lv::Lv;

@@ -174,8 +174,8 @@ impl Network {
             let Some(mut d) = self.station_data(n) else { continue };
             let mut changed = false;
             for p in d.at.all_mut() {
-                if let PlatformAt::On { piece, mid, face, .. } = p {
-                    let th = || geom::pos_at(self.edge_pieces(*piece), mid.clamp(0.0, self.edge_len[*piece as usize])).2;
+                if let PlatformAt::On { piece, along: Where::Mid(m), face, .. } = p {
+                    let th = || geom::pos_at(self.edge_pieces(*piece), m.clamp(0.0, self.edge_len[*piece as usize])).2;
                     if *face != 0 && self.edge_ok(*piece) && one_for_travel(th()) != 1 {
                         *face = swap_face(*face);
                         changed = true;
@@ -645,7 +645,7 @@ impl Network {
             let anchor_piece = covers.first().map(|c| c.piece);
             let own = covers.first().map_or(&[][..], |c| c.keys.as_slice());
             for (_, p) in self.node_platforms(m) {
-                if let Some(PlatformAt::On { piece, key, mid, face }) = p.at() {
+                if let Some(PlatformAt::On { piece, key, along: Where::Mid(m_s), face }) = p.at() {
                     if self.edge_ok(piece) && (planned || !face_blueprint(face)) {
                         let f = if planned { face_planned(face) } else { face };
                         let mut sides = (f & FACE_SIDES) as u8;
@@ -666,7 +666,7 @@ impl Network {
                         if widen == Some((piece, key)) {
                             sides = FACE_SIDES as u8;
                         }
-                        plats.push((piece, key, mid, half, sides));
+                        plats.push((piece, key, m_s, half, sides));
                     }
                 }
             }
@@ -1888,7 +1888,7 @@ impl Network {
         let right = Self::picture_right(self.node_heading[m as usize]);
         let mut changed = false;
         for p in d.at.all_mut() {
-            let PlatformAt::On { piece, key, mid, face } = p else { continue };
+            let PlatformAt::On { piece, key, along: Where::Mid(m_s), face } = p else { continue };
             if !self.edge_ok(*piece)
                 || (*face & FACE_SIDES) != 0
                 || face_plan(*face) != 0
@@ -1897,7 +1897,7 @@ impl Network {
             {
                 continue;
             }
-            let Some(drawn) = self.drawn_face(*piece, *key, *mid, right) else { continue };
+            let Some(drawn) = self.drawn_face(*piece, *key, *m_s, right) else { continue };
             let u = face_use(*face, false).max(face_use(*face, true));
             *face = with_face_use(drawn, drawn == FACE_RIGHT, u);
             changed = true;

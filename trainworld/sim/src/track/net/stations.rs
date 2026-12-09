@@ -168,7 +168,7 @@ impl Network {
     /// read from track records so it holds before `derive()` too.
     fn platform_one_way(&self, n: u32, at: PlatformAt) -> u8 {
         match at {
-            PlatformAt::On { piece, key, mid, .. } => {
+            PlatformAt::On { piece, key, along, .. } => {
                 if !self.edge_ok(piece) {
                     return 1;
                 }
@@ -179,7 +179,8 @@ impl Network {
                     let (a, b) = (self.edge_a[piece as usize] as usize, self.edge_b[piece as usize] as usize);
                     (self.node_y[b] - self.node_y[a]).atan2(self.node_x[b] - self.node_x[a])
                 } else {
-                    geom::pos_at(pieces, mid.clamp(0.0, self.edge_len[piece as usize])).2
+                    let len = self.edge_len[piece as usize];
+                    geom::pos_at(pieces, along.s(len).clamp(0.0, len)).2
                 };
                 let along = one_for_travel(th);
                 let w = self.slot_way(piece, slot);
@@ -334,11 +335,11 @@ impl Network {
         if self.by_track(n) {
             // a station on single track has both its platforms on its one track
             // (every platform, in any order: a platform past the two can name a track an earlier one does)
-            let mut keys: Vec<Option<PlatformAt>> = vec![];
+            let mut keys: Vec<Option<(Option<u32>, u8)>> = vec![];
             for p in self.node_platforms(n).map(|x| x.1).filter(|p| {
                 !p.at().is_some_and(|a| self.on_planned(a) || (skip_blueprint && matches!(a, PlatformAt::On { face, .. } if face_blueprint(face))))
             }) {
-                let k = p.at().map(|a| match a { PlatformAt::On { piece, key, .. } => PlatformAt::On { piece, key, mid: 0.0, face: 0 }, s => s });
+                let k = p.at().map(|a| match a { PlatformAt::On { piece, key, .. } => (Some(piece), key), PlatformAt::Slot(s) => (None, s) });
                 if !keys.contains(&k) {
                     keys.push(k);
                 }
@@ -370,16 +371,21 @@ impl Network {
     pub fn by_track(&self, n: u32) -> bool {
         self.node_platforms(n).any(|x| x.1.at().is_some())
     }
+    /// Station `n`'s home piece and place along it, from its first `On` platform.
+    pub fn home_of(&self, n: u32) -> Option<(u32, Where)> {
+        self.node_platforms(n).find_map(|x| match x.1.at() {
+            Some(PlatformAt::On { piece, along, .. }) => Some((piece, along)),
+            _ => None,
+        })
+    }
     /// T-4035: station `n` is an anchor (a station off the track: no ports, its platforms on a piece's tracks): that
     /// piece and the platforms' middle there, m.
     pub fn anchor_of(&self, n: u32) -> Option<(u32, f64)> {
         if self.node_ports.get(n as usize).map_or(true, |p| p.n != 0) {
             return None;
         }
-        self.node_platforms(n).find_map(|x| match x.1.at() {
-            Some(PlatformAt::On { piece, mid, .. }) => Some((piece, mid)),
-            _ => None,
-        })
+        let (piece, along) = self.home_of(n)?;
+        Some((piece, along.mid()?))
     }
     /// T-4037: where an anchor's platforms go on piece `e`, their middle at `mid`, for `one` (`StationData::one`):
     /// one platform for trains along the fixed axis and one against it (`one` 0 both, 1 along, 2 against), each on
@@ -492,7 +498,7 @@ impl Network {
                 // platform k carries trains along the node's axis (0) or against it
                 let need = Self::platform_way(along, k);
                 let i = (0..n).filter(|&j| runs(recs[j]) & need != 0).min_by_key(|&j| (j.abs_diff(d), j)).unwrap_or(d);
-                at.push(PlatformAt::On { piece: e, key: recs[i].key, mid, face: 0 });
+                at.push(PlatformAt::On { piece: e, key: recs[i].key, along: Where::Mid(mid), face: 0 });
             }
         }
         PlatformsAt(at)
@@ -506,7 +512,7 @@ impl Network {
             .filter_map(|p| {
                 let p = p.as_ref()?;
                 match p.at() {
-                    Some(PlatformAt::On { piece, mid, .. }) if piece == e && self.node_ports.get(p.node as usize).is_some_and(|x| x.n == 0) => Some((p.node, mid)),
+                    Some(PlatformAt::On { piece, along: Where::Mid(mid), .. }) if piece == e && self.node_ports.get(p.node as usize).is_some_and(|x| x.n == 0) => Some((p.node, mid)),
                     _ => None,
                 }
             })
@@ -849,8 +855,8 @@ impl Network {
                 *self.spread_index.borrow_mut() = None;
                 // (a middle to the mm, as the save holds it)
                 let round = |a: PlatformAt| match a {
-                    PlatformAt::On { piece, key, mid, face } => PlatformAt::On { piece, key, mid: (mid * 1000.0).round() / 1000.0, face },
-                    slot => slot,
+                    PlatformAt::On { piece, key, along: Where::Mid(mid), face } => PlatformAt::On { piece, key, along: Where::Mid((mid * 1000.0).round() / 1000.0), face },
+                    other => other,
                 };
                 let want: Vec<PlatformPlace> = if !d.at.is_empty() {
                     d.at.iter().map(|&a| PlatformPlace::Track(round(a))).collect()
@@ -1011,7 +1017,7 @@ impl Network {
     /// crossing. (No tool places one yet, so the issues are the station tool's: `Tracks` for a track not there.)
     fn check_anchor(&self, n: u32, idx: Option<&PlatformIndex>, out: &mut Vec<Issue>) {
         let ps: Vec<PlatformAt> = self.node_platforms(n).filter_map(|x| x.1.at()).collect();
-        let Some(PlatformAt::On { piece: e, mid, .. }) = ps.first().copied() else {
+        let Some(PlatformAt::On { piece: e, along: Where::Mid(mid), .. }) = ps.first().copied() else {
             out.push(Issue::PlatformTooLong { node: n });
             return;
         };
@@ -1019,7 +1025,7 @@ impl Network {
         for q in &ps {
             match *q {
                 // both on one track where the piece has one trains run on (T-4520: a second still in the blueprint)
-                PlatformAt::On { piece, key, mid: m, .. } if piece == e && m == mid && self.edge_ok(e) && self.edge_recs[e as usize].slot_of(key).is_some() && (!keys.contains(&key) || self.edge_recs[e as usize].recs().iter().filter(|r| !r.planned).count() == 1) => keys.push(key),
+                PlatformAt::On { piece, key, along: Where::Mid(m), .. } if piece == e && m == mid && self.edge_ok(e) && self.edge_recs[e as usize].slot_of(key).is_some() && (!keys.contains(&key) || self.edge_recs[e as usize].recs().iter().filter(|r| !r.planned).count() == 1) => keys.push(key),
                 _ => {
                     out.push(Issue::PlatformOffTrack { node: n });
                     return;

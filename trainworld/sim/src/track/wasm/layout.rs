@@ -27,8 +27,8 @@ impl TrackApi {
         for &m in &nodes {
             for (_, p) in net.node_platforms(m) {
                 match p.at() {
-                    Some(PlatformAt::On { piece, key, mid, face }) if net.edge_ok(piece) => {
-                        first = first.or(Some((piece, mid)));
+                    Some(PlatformAt::On { piece, key, along, face }) if net.edge_ok(piece) => {
+                        first = first.or(Some((piece, along.s(net.edge_len[piece as usize]))));
                         plats.push((piece, key, face_planned(face)));
                     }
                     Some(PlatformAt::Slot(s)) if !slots.contains(&(m, s)) => slots.push((m, s)),

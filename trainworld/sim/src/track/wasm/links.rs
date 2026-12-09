@@ -350,7 +350,7 @@ impl TrackApi {
                 let mut changed = false;
                 if let Some(&mid) = applying.anchors.get(&n) {
                     for p in d.at.all_mut() {
-                        if let PlatformAt::On { mid: m, .. } = p {
+                        if let PlatformAt::On { along: Where::Mid(m), .. } = p {
                             *m = mid;
                         }
                     }

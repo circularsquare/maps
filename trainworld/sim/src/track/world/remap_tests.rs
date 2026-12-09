@@ -107,17 +107,17 @@ fn place_moves_waypoints_and_platforms() {
     assert!(split.via(&mut v_above));
     assert_eq!((v_above.piece, v_above.key, v_above.s), (8, 1, 55.0));
 
-    let mut p_above = PlatformAt::On { piece: 7, key: 0, mid: 150.0, face: FACE_LEFT };
+    let mut p_above = PlatformAt::On { piece: 7, key: 0, along: Where::Mid(150.0), face: FACE_LEFT };
     assert!(split.platform(&mut p_above));
-    assert_eq!(p_above, PlatformAt::On { piece: 8, key: 0, mid: 30.0, face: FACE_LEFT });
+    assert_eq!(p_above, PlatformAt::On { piece: 8, key: 0, along: Where::Mid(30.0), face: FACE_LEFT });
 
     let join = TrackRemap::Join {
         onto: 20,
         parts: vec![join_part(10, true, 300.0, 50.0, 0, true, vec![101])],
     };
-    let mut p_join = PlatformAt::On { piece: 10, key: 0, mid: 80.0, face: FACE_LEFT };
+    let mut p_join = PlatformAt::On { piece: 10, key: 0, along: Where::Mid(80.0), face: FACE_LEFT };
     assert!(join.platform(&mut p_join));
-    assert_eq!(p_join, PlatformAt::On { piece: 20, key: 1, mid: 270.0, face: FACE_RIGHT });
+    assert_eq!(p_join, PlatformAt::On { piece: 20, key: 1, along: Where::Mid(270.0), face: FACE_RIGHT });
 
     let mut v_join = Via { piece: 10, key: 1, s: 80.0, hop: (1, 2), hop_idx: 0, run: 0 };
     assert!(join.via(&mut v_join));
