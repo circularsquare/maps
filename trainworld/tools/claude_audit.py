@@ -8,6 +8,7 @@
 Invokes the official unmodified `claude` CLI in print mode (-p) with strict read-only tools
 (Read, Grep, Glob; Bash/Edit/Write/Web/Agent disallowed) and plan permission mode.
 Outputs PASS/FAIL verdict lines compatible with `trainworld/tools/verdict.py`.
+A stopped run resumes with `--resume` and the printed session id.
 Logs go to `artifacts/trainworld/claude-reviews/`. Stdlib only.
 """
 from __future__ import annotations
@@ -21,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 HERE = Path(os.path.abspath(__file__)).parent
@@ -361,8 +363,12 @@ def main() -> int:
     ]
     if a.effort:
         cmd += ["--effort", a.effort]
+    session_id: str | None = None
     if a.resume:
         cmd += ["--resume", a.resume]
+    else:
+        session_id = str(uuid.uuid4())
+        cmd += ["--session-id", session_id]
 
     if a.dry_run:
         print("CMD:", " ".join(cmd))
@@ -370,6 +376,12 @@ def main() -> int:
         print("ACCOUNT:", a.account, f"({claude2.ACCOUNTS[a.account - 1]})")
         print("PROMPT:\n" + full_prompt)
         return 0
+
+    if session_id:
+        sys.stderr.write(
+            f"session {session_id} (resume with claude_audit.py --resume {session_id} and a follow-up prompt)\n"
+        )
+        sys.stderr.flush()
 
     log_path = LOGS / f"review-{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}.json"
     return run_claude_cli(
