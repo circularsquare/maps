@@ -17,9 +17,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4703 [P3] {L:new-countries} {after:the rebuild queue} Mongolia's two new zones built
   - Context: Plan change landed (reach 43,000, smallest zone 10,000); rebuild queued as t4703-mn-plan then t4703-mn. Close once both new zones ship.
   - Goal: Both zones shipped by the queue job; close the task then
-- T-5827 [P2] {L:station-placement} Station ghost box wobbles as the cursor moves
-  - Context: Her 8800 test of T-5126 12-08: alignment looks good, but the box shape changes slightly as the cursor moves, with small bends along its line that are not in the (straight) track.
-  - Goal: The ghost box keeps one steady shape along straight track as the cursor moves.
 - T-4562 [P3] {L:region-redraws} {after:the rebuild queue} Ankara takes in Sincan
   - Context: PR 45's code is in; the one-script job (notes/T-4562/kit/ankara.ps1) is ready, not queued. Order settled 11-30: one Turkey run with T-2296's replan, Sincan into Ankara and PR 45's turkey module on every row, so each row builds once and Turkey joins once. It waits for that replan's go.
   - Goal: Sincan in Ankara's zone, Turkey's packs on PR 45's work-from-home share and airport counts, PR 45 and 46 credited.
@@ -561,13 +558,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} {after:her OK on the design} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5837 [P1] {L:track-drawing} Built track keeps one copy of each sim rail
+- T-5837 [P1] {L:track-drawing} Built track keeps one copy of each sim rail (taking, 2026-12-08, agent t5837b)
   - Context: Landing a of notes/T-5837-plan.md. EdgeRails carries the sim's slot order; DrawnEdge holds rails in slot order; the worker's edit patch carries the rails of changed pieces so clickMap.ts swaps them in; the parallelTracks fallback, offsetLaneLine and slotOrder over offsets go. One NYC perf_bench for memory. Opus, about 100 minutes.
   - Goal: Built and just-edited track is drawn and picked on the sim's own rails
 - T-5856 [P1] {L:track-drawing} {after:T-5837} Snap reach and node picks read the drawn rails
   - Context: Landing b of notes/T-5837-plan.md plus T-5843. snapIndex.ts lays each piece's drawn rails; reach is edgePx plus laneOffPx; the node pad comes from drawn rail ends; outerTracks and spreadMost go. In the same trackSnap.ts: pickNodeTrack and wideByNode at a plain double node (Neon finding 2, t5836-review2). One NYC edit_bench. Sonnet, about 75 minutes.
   - Goal: The track tool finds eased leads and snaps to nothing between parted tracks at a node
-- T-5857 [P1] {L:track-drawing} {after:T-5837 and T-5827} Station faces and spans use the sim's per-track offsets
+- T-5857 [P1] {L:track-drawing} {after:T-5837} Station faces and spans use the sim's per-track offsets
   - Context: Landing c of notes/T-5837-plan.md. Platform-way rows gain a slot column (PLAT_STRIDE 4 to 5); platformLines keeps off_at_s as ClockNode.slotOffs; every stationSpans caller passes it; pickSpans uses the pick rows' off; slotOffsets, platformPush, anchorAt and isWideNarrowEdge go. Shares files with T-5827. Opus, flagged, about 110 minutes.
   - Goal: Station boxes on eased track have their faces on the tracks as drawn
 - T-5858 [P1] {L:track-drawing} {after:T-5854 and T-5837} Track order and previews read rails from the sim
@@ -789,9 +786,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5850 [P2] {L:checks} Resume notes collect earlier findings by task id
   - Context: Left from T-5845 (its notes' Not done section; close audit 12-08 evening): a resumed worker gets only the orchestrator's typed note; claude_agent.py and gemini_agent.py resume could add the same by-id collection brief.py now does.
   - Goal: A resumed worker sees reviews and diagnoses filed since its last run without retyped paths.
-- T-5879 [P1] {L:checks} Worker commands run with a deduplicated PATH
-  - Context: Repeat of T-5872 (12-08): npm run check fails in worker trees with 'tsc' is not recognized, because worker_env (gemini_agent.py:411-413, used by claude_agent.py too) copies the orchestrator's long PATH and npm's .bin entries push it past cmd.exe's limit. Diagnosis: artifacts/trainworld/review/worker-tsc-diagnosis-2026-12-08.md. About 20 minutes.
-  - Goal: One dedupe_path helper used by worker_env, next_orchestrator.py and agent_cargo's _cargo_env, so every worker command finds its tools
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
