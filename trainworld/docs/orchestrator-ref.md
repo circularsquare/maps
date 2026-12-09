@@ -77,6 +77,7 @@ lands in slices (bridge-only slices may merge when keeping master working after 
 - **Commit without asking**: explicit `trainworld/` paths (and root `serve.py` for board changes), one plain sentence
    (`git commit -m "..." -- <paths>`, `git add` new files first). Check the staged diff of shared docs right before.
    Push maps master a couple of times a session. Runs, joins and queue jobs sync master's game json from the newest passing freeze (`pipeline/run_commit.py sync`); sync by hand (`run_commit.py sync [--freeze STAMP]`) only when a report says sync was skipped or refused (never commit working game json by hand; `agent-tree.mjs` refuses direct edits to `freeze.GAME` files, and the next sync overwrites any stray commit). In shared files (`notes/handoff.md`, `notes/handoff-world.md`, `TASKS.md`, `ARCHIVE.md`, `LINES.md`, `DECISIONS.md`) stage only your own lines (`checks/keep_hunks.py`): the other orchestrator may have uncommitted lines there.
+- **Taking back a rule or doc change** (her 12-09, after a whole-file `git checkout` dropped the other orchestrator's uncommitted line): retype the lines by hand; revert a file only when it is many lines.
 - **Land and archive a tree**: `node trainworld/checks/agent-tree.mjs finish <name> "<sentence>" --task T-1,T-2
    --outcome "..." --change <kind>` (its header lists every option, the checks it runs and what it refuses; `--dry-run` first when unsure,
    `--coauthor` for a contributor's PR, `--and` for a round). Quote the final changelog ids it prints; check each change has its item, with an area. A
