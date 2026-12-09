@@ -1,9 +1,9 @@
 [
   {
-    "id": "a-2026-12-08-12",
-    "title": "Branch ghost lag: where and how",
-    "text": "T-5828 (the branch preview lagging about once a second for 2 s): a worker could not reproduce it on current master (NYC, single track off four double pieces: answers 26-54 ms, first ones under 160 ms). 8800 is still an old build, from before several track fixes. When 8800 is rebuilt: does it still happen? If yes: where was it, and did you click on the track itself or just beside it (a branch started on open ground beside the track gets no page-drawn preview by design)? A diagnostics download right after would settle it.",
-    "since": "2026-12-08",
-    "by": "maps-96"
+    "id": "a-2026-12-09-13",
+    "title": "ack: Sort stops button shows when a line reverses partway",
+    "text": "T-5684 (a stop edit keeps the order it is given). Now: when you add or remove a stop, the game may quietly reorder the line's other stops into a straighter order. After this change: it never reorders them on its own; the Sort stops button does that, and the button also shows on any line whose trains reverse partway (today it hides there). Decided (Fable reslice, Carbon review); the build doesn't wait for this, it's for your acknowledgement.",
+    "since": "2026-12-09",
+    "by": "trainworld orchestrator 12"
   }
 ]
