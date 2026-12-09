@@ -62,9 +62,12 @@ class FiledUnderTheId(unittest.TestCase):
         for absent in ("Plan:", "Other plans", "Earlier findings", "repeat ask", "Her words", "Edit time"):
             self.assertNotIn(absent, out)
         self.assertEqual(err, "")
+        a = argparse.Namespace(task="T-100", tree="t100", model="m")
+        self.assertIn('--trivial "<why>"', brief.launch_line(str(self.root), a))
 
     def test_plan_approved_only_with_a_passing_check(self):
         self.write("notes/T-100-plan.md", "plan")
+        self.assertNotIn("--trivial", brief.launch_line(str(self.root), argparse.Namespace(task="T-100", tree="t100", model="m")))
         out, err = self.brief()
         self.assertIn("Plan: trainworld/notes/T-100-plan.md is a draft plan", out)
         self.assertIn("T-100's plan has no passing check", err)

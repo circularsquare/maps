@@ -519,7 +519,7 @@ class RetryGate(Fixture):
             code = tasks.cmd_launch(
                 self.r,
                 SimpleNamespace(names=["fix-a-2"], task="T-1", tree="fix-a", model=None, what=None,
-                                diagnosis=self.WHY, anita_ok=None),
+                                diagnosis=self.WHY, anita_ok=None, trivial="test launch"),
             )
         self.assertEqual(code, 0)
         names = {a["name"] for a in self.r.board()["agents"]}

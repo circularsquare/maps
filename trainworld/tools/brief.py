@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import twpaths  # noqa: E402
 from reports import REPORT_LINES  # noqa: E402
-from tasks import AFTER_TAG, PLAN_VERDICT  # noqa: E402
+from tasks import AFTER_TAG, PLAN_VERDICT, Root, plan_files  # noqa: E402
 from worker_allowlist import scratch_dir  # noqa: E402
 CHANGES = ("fix", "feature", "delete", "refactor", "docs", "tooling")   # checks/gates.mjs's; test_brief.py holds them equal
 KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim": "Trip figures, sim", "loading": "Loading, memory"}
@@ -334,6 +334,12 @@ def build(a, root):
     return "\n".join(L) + "\n"
 
 
+def launch_line(live, a):
+    """The orchestrator's launch line for this brief; adds --trivial when the task has no plan file."""
+    cmd = f"venv\\Scripts\\python.exe trainworld/tools/tasks.py launch {a.tree} --task {a.task} --tree {a.tree} --model {a.model}"
+    return cmd if plan_files(Root(live), a.task, task_block(live, a.task)) else cmd + ' --trivial "<why>"'
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -352,8 +358,7 @@ def main():
     a = ap.parse_args()
     brief = build(a, a.root)
     # the orchestrator's launch line, not the agent's: one call puts the agent on the board and marks its task
-    launch = f"venv\\Scripts\\python.exe trainworld/tools/tasks.py launch {a.tree} --task {a.task} --tree {a.tree} --model {a.model}"
-    print("launch line (yours, run it when you start the agent): " + launch, file=sys.stderr)
+    print("launch line (yours, run it when you start the agent): " + launch_line(str(twpaths.main()), a), file=sys.stderr)
     if a.out:
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
         with open(a.out, "w", encoding="utf-8", newline="\n") as f:

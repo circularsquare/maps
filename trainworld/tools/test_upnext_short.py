@@ -119,6 +119,28 @@ class UpnextShort(unittest.TestCase):
         Path(self.r.root, "notes", "elsewhere.md").write_text("plan\nVERDICT: simplest\n", encoding="utf-8")
         self.assertIsNone(tasks.plan_problem(self.r, "T-2"))
 
+    def test_launch_needs_checked_plan(self):
+        def launch(tid, tree, **kw):
+            buf = io.StringIO()
+            with redirect_stdout(buf), mock.patch.object(tasks, "overlap_refusal", return_value=""):
+                code = tasks.cmd_launch(self.r, SimpleNamespace(
+                    names=[tree], task=tid, tree=tree, model=None, what=None, diagnosis=None, **kw))
+            return code, buf.getvalue()
+
+        code, out = launch("T-1", "t1")
+        self.assertEqual(code, 2)
+        self.assertIn("--trivial", out)
+        self.plan("T-1", "draft without verdict\n")
+        self.assertEqual(launch("T-1", "t1")[0], 2)
+        self.plan("T-1")
+        self.assertEqual(launch("T-1", "t1")[0], 0)
+        self.assertEqual(launch("T-2", "t2", trivial="ok")[0], 2)
+        for flag in ("review", "design"):
+            self.assertEqual(launch("T-2", f"t2-{flag}", **{flag: True})[0], 0)
+            tasks.release(self.r, {f"t2-{flag}"}, match_tree=False)
+        self.assertEqual(launch("T-2", "t2", trivial="one-line fix")[0], 0)
+        self.assertEqual(tasks.run_history.jsonl(str(Path(self.r.root, tasks.run_history.LAUNCHES)))[-1]["trivial"], "one-line fix")
+
     def test_upnext_short(self):
         # T-1 and T-2 are ready but not queued: Up next holds 0 of UPNEXT_MIN
         self.assertEqual(self.short("ok"), 2)

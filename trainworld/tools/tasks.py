@@ -23,8 +23,9 @@ upnext short "<reason>": when every other open task waits (an {after:...} tag or
 startable tasks; stored as board-live.json "upnext_short" with the ready tasks, and ends when a task not in Up next becomes startable
 (the Stop hook then speaks again). Refuses a reason under 5 characters, or when Up next already holds UPNEXT_MIN.
 set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the takeover and snap8800.py call it).
-launch <name> [--task T-1,T-2 | --no-task "<why>"] [--tree t] [--files a,b/] [--model m] [--what "..."] [--diagnosis "..."]: the orchestrator's one call when it
+launch <name> [--task T-1,T-2 | --no-task "<why>"] [--tree t] [--files a,b/] [--model m] [--what "..."] [--trivial "<why>"] [--diagnosis "..."]: the orchestrator's one call when it
 starts an agent: puts it on the board and, with --task, marks those tasks as start does. A writing launch with --tree is refused when
+a task has no passing plan check (plan_problem, same rule as upnext add; --trivial "<why>" passes and is stored on the row; --design/--review exempt), or when
 checks/overlap.mjs finds its --files (stored on the board row) meet another open tree's changed or declared files or the main tree's
 uncommitted ones, or, with no --files, another owner holds a shared hotspot file (T-5761). A launch with no --task takes
 the open task whose number its name or tree carries, else goes ahead untasked with a warning (--no-task "<why>" is stored on the row). The agent runs start only for another task it picks up. Each launch is a row in
@@ -399,6 +400,15 @@ def active_upnext_short(r):
     return us["reason"] if set(upnext + others) <= set(us.get("ready") or []) else None
 
 
+def trivial_reason(a, who):
+    """Normalized --trivial text, or None if too short (error already printed)."""
+    trivial = " ".join((getattr(a, "trivial", None) or "").split())
+    if trivial and len(trivial) < REASON_MIN_CHARS:
+        print(f"{who}: give --trivial a real reason (at least {REASON_MIN_CHARS} characters)")
+        return None
+    return trivial
+
+
 def cmd_upnext(r, a):
     b = r.board()
     have = open_heads(r)
@@ -429,9 +439,8 @@ def cmd_upnext(r, a):
         if t and t not in ids:
             ids.append(t)
     if a.action == "add":
-        trivial = " ".join((getattr(a, "trivial", None) or "").split())
-        if trivial and len(trivial) < REASON_MIN_CHARS:
-            print(f"upnext add: give --trivial a real reason (at least {REASON_MIN_CHARS} characters)")
+        trivial = trivial_reason(a, "upnext add")
+        if trivial is None:
             return 2
         new = []
         for t in ids:
@@ -580,6 +589,14 @@ def cmd_launch(r, a):
         ids = task_in_names(r, a.names + [a.tree or ""]) if len(a.names) == 1 else []
         print(f"launch: --task {ids[0]}, from the name or tree" if ids else
               "warning: a launch with no task: its runs count by tree only (--task, or --no-task \"<why>\" to say why)")
+    trivial = trivial_reason(a, "Not launched")
+    if trivial is None:
+        return 2
+    if ids and a.tree and not readonly and not trivial:
+        for t in ids:
+            if why := plan_problem(r, t):
+                print(f"Not launched: {t}: {why} (run the plan check first, or relaunch with --trivial \"<why>\" for a simple task)")
+                return 2
     if (ids or a.tree) and not readonly:
         warn_landed_in_pieces(r, ids)
         warn_old_plan(r, ids)
@@ -599,7 +616,7 @@ def cmd_launch(r, a):
             print(f"board: {name} already there")
             continue
         code = take(r, ids, name, a.model, a.what, a.tree, launch=True, readonly=readonly, files=files) or code
-        run_history.record_launch(r.root, name, ids, a.tree, a.diagnosis, readonly, getattr(a, "anita_ok", None), no_task)
+        run_history.record_launch(r.root, name, ids, a.tree, a.diagnosis, readonly, getattr(a, "anita_ok", None), no_task, trivial)
     return code
 
 
@@ -1343,6 +1360,7 @@ def main():
     l.add_argument("--model")
     l.add_argument("--what")
     l.add_argument("--no-task", help="why a working launch has no --task (tooling, bookkeeping); stored on the launch row")
+    l.add_argument("--trivial", help="why a writing launch's task is simple enough to start without a checked plan; stored on the launch row")
     l.add_argument("--files", help="the files the tree will change, comma-separated (a trailing / for a folder), from trainworld/; "
                                    "checked by checks/overlap.mjs and stored on the board row")
     ro = l.add_mutually_exclusive_group()

@@ -363,7 +363,7 @@ def append(path, row):
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
-def record_launch(root, name, tasks, tree, diagnosis=None, readonly=None, anita_ok=None, no_task=None):
+def record_launch(root, name, tasks, tree, diagnosis=None, readonly=None, anita_ok=None, no_task=None, trivial=None):
     row = {"t": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "name": name, "tasks": list(tasks), "tree": tree or name}
     if diagnosis:
         row["diagnosis"] = diagnosis
@@ -373,4 +373,6 @@ def record_launch(root, name, tasks, tree, diagnosis=None, readonly=None, anita_
         row["anita_ok"] = anita_ok.strip()
     if (no_task or "").strip():
         row["no_task"] = no_task.strip()
+    if (trivial or "").strip():
+        row["trivial"] = trivial.strip()
     append(os.path.join(root, LAUNCHES), row)
