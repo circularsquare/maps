@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5886 [P1] {L:checks} Launch refuses a code task without a passing plan check (2026-12-08): cmd_launch reuses plan_problem; --trivial stored on launches.jsonl; brief.py's launch line adds --trivial when there is no plan file; 61 tool tests pass. Close check (Neon): done.
+- T-5882 [P1] {L:track-drawing} Red station box glides on refused track (2026-12-08): trial asks the first spot fresh on every move; one worker check per move on refused track, as on accepted; game run: red box moved 10.3, 10.0, 9.4 px per 10 px step; Neon review PASS. Close check (Neon): done.
 - T-5879 [P1] {L:checks} Worker commands run with a deduplicated PATH (2026-12-08): twpaths.dedupe_path used by worker_env, next_orchestrator.py and _cargo_env; net 0 lines; unit tests pass. Close check (Neon): done.
 - T-5827 [P2] {L:station-placement} Station ghost box wobbles as the cursor moves (2026-12-08): Float32 rounding of absolute positions caused the bends; platformWayLocal now converts relative to the first point; boxLineShape replaces four copies; the line transplant and picks copy are gone; red box steps up to 16 px on refused track (ask a-2026-12-08-13). Neon review PASS. Close check (Neon): done.
 - T-5874 [P1] {L:borders} trip_bands counts residents from pop, not commute homes (2026-12-08): total_pop() returns residents summed from the pop array when the pack opens; trip_bands' residents and per-resident columns count people; the game never reads total_pop (Opus review PASS); landed a05031927. Close check (Neon): done.

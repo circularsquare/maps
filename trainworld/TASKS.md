@@ -75,6 +75,15 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5812 [P2] {L:world-tooling} Browser gate tells a page flake from a data fault
   - Context: A gate whose Vite dies mid-batch still parks the rows after it; it should say the server died and leave them built (her 12-07 case of 13 rows).
   - Goal: A network error retries the city once in a fresh page and names its URL; a dead gate server says so instead of failing rows.
+- T-5883 [P2] {L:world-tooling} A city keeps its gate result when a run stops
+  - Context: Her 12-08: "we should keep a city's check result when a run stops." A run stopped before its join leaves gated rows built, so the next run checks every city again: Russia 12-08 redid 126 cities' checks (65 min), and a stop for her restart would have redone it again.
+  - Goal: A gated row keeps its result; the next run checks it again only when its pack or the game code changed. The gate log times each check.
+- T-5884 [P2] {L:world-tooling} The browser check runs on a sample of cities
+  - Context: Her 12-08: a random 10% plus any expected to be special, at least 1 and under 1 + 10% of the rows. Of about 690 saved browser results 3 failed: one real (Sainshand, no school trips on the test line, twice), one a dead server.
+  - Goal: The browser check opens about a tenth of the rows; the trip-kinds test moves into the figure checks, which run with no browser.
+- T-5885 [P2] {L:world-tooling} The browser check serves one game build per run
+  - Context: Her 12-08 yes. Each gate chunk copies app/, starts its own Vite and first waits for any landing or WASM rebuild to end (Russia waited twice on 12-08 for landings).
+  - Goal: A run builds the game once at its start and every browser check serves that build, so no gate waits on a landing.
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -573,9 +582,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5859 [P1] {L:track-drawing} {after:T-5858} Move plan drawn from the sim, last offset code deleted
   - Context: Landing e of notes/T-5837-plan.md. move_plan_rows gains each planned piece's rails and each anchor's platform way from a trial with the plan applied; movePlan.ts draws from them; then shifted, parallelTracks and addPiece's offset branch go, so the typecheck enforces the rule. Opus, about 90 minutes.
   - Goal: No app code works out a track position from a centre line plus its own offset
-- T-5882 [P1] {L:track-drawing} Red station box glides on refused track (taking, 2026-12-08, agent t5882)
-  - Context: Her ~21:15: the red box should glide like the accepted one, as it did before. T-5827 (1fe76798c) draws each box only where the game answered; on refused track the page doesn't ask again within 16 px (stationTool.ts known(), trial), so the red box now steps. About 20-30 minutes.
-  - Goal: The station preview box follows the pointer smoothly on refused track as on accepted track
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
