@@ -521,4 +521,7 @@ levels:
    overall). Their rides on the trains before a refused change stay counted. The weekend reads
    the capped weekday. A line within its room is left exactly as the rounds left it. Fares and
    the money read these loads, so income is the riders who fit. The trip explorer's shares do not
-   apply it.
+   apply it. The hold and `left_behind` count a line's room from its timetable's vehicles an hour
+   (`Network::line_tph`), never a bus's wait floor (T-5901). The boarding account's arrivals are each
+   stop's boardings before the hold (the riders this line's own full trains turned away, past those
+   who ride).

@@ -2648,7 +2648,7 @@ impl EverydayApi {
             (0..st.loads.seg.len())
                 .map(|r| {
                     let l = st.g.rn_line[r] as usize;
-                    let cap = 60.0 / st.net.line_headway_min[l][q] * st.net.line_crush[l];
+                    let cap = st.net.line_tph(l, q) * st.net.line_crush[l];
                     if cap > 0.0 {
                         st.loads.seg[r] / st.p.period_hours * st.p.peak_hour_factor / cap
                     } else {

@@ -250,6 +250,31 @@ fn a_short_bus_between_two_train_stations_is_a_bus() {
     assert_eq!(on_train(&net), vec![false; 4]);
 }
 
+/// T-5901: a bus every minute has the room of 60 buses an hour, not of the 15 its wait floor
+/// (T-4224) prices its wait at: riders about 3 times what 15 carry, and well within what 60 do,
+/// are neither held back nor left behind.
+#[test]
+fn a_frequent_bus_is_held_to_its_own_room() {
+    let p = common_test_params();
+    let mut net = common_test_net(&[&[0, 1, 2]], &[60.0], &[2.0]);
+    net.line_crush[0] = network::BUS_CARS * crate::demand::api::CRUSH_PER_CAR;
+    assert!(net.bus_line(0));
+    let g = build_graph(&net, &p);
+    let nr = g.rn_line.len();
+    let floored = 60.0 / (2.0 * network::BUS_MIN_WAIT_MIN) * net.line_crush[0];
+    let busiest = 2.7 * floored;
+    assert!(busiest < 0.7 * net.line_tph(0, p.period) * net.line_crush[0]);
+    let riders = busiest / p.peak_hour_factor * p.period_hours;
+    let (mut seg, mut board, mut alight) = (vec![0.0f32; nr], vec![0.0f32; nr], vec![0.0f32; nr]);
+    // the first run, stops 0 to 2
+    (seg[0], seg[1], board[0], alight[2]) = (riders, riders, riders, riders);
+    let total = [seg, board.clone(), alight.clone()].concat();
+    let fit = capacity_fit(&g, &net, &p, &total).unwrap();
+    assert!(!fit.any, "{:?}", fit.board);
+    let (_, left) = left_behind(&g, &net, &p, &board, &alight);
+    assert_eq!(left.left, 0.0, "{left:?}");
+}
+
 /// T-883, T-1143: a fare that steepens past 30 km raises only the longer pairs' costs, by the extra
 /// rate on the km past 30, with two lines pooled at the shared stations; a curve on the straight
 /// line changes nothing. The assignment puts each pair's extra where its riders first board, split

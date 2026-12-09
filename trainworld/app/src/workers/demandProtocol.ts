@@ -140,13 +140,6 @@ export function comeMax(free: Float32Array, rounds: Float32Array): Float32Array 
   for (let k = 0; k < free.length; k++) free[k] = Math.max(free[k], rounds[k]);
   return free;
 }
-/** The account's riders coming (`result.arrive`): everyone who would ride where the queue turned
- * riders away (their trains carry no more), the riders who ride elsewhere, so the account's
- * boardings stay demand's; worked out into `come` (`comeMax`) */
-export function arriveOf(come: Float32Array, rounds: Float32Array, board: Float32Array): Float32Array {
-  for (let k = 0; k < come.length; k++) come[k] = board[k] < 0.999 * rounds[k] ? Math.max(come[k], board[k]) : board[k];
-  return come;
-}
 /**
  * T-1607: one side of a period shared by two workers (its cities' populations in one, its market
  * in the other): that side's segment loads, boardings and alightings after `round`, summed on the
@@ -189,7 +182,7 @@ export type Zones = { kind: "zones"; version: number; zones: Float64Array };
  * hold anything (a part's index is a worker's place among them) and this worker's index */
 export interface SplitPlan { cities: { id: CityId; box: [number, number, number, number] | null; by: number; solver?: number[]; kinds: number }[]; market: number | null; marketSolver?: number[]; active: number[]; me: number }
 /** T-3373 B stage 2: a part's sums before rounding to f32, whole steps (`exactSum.ts`), so the page adds parts
- * exactly: the result's arrays of the same names, and `come` */
+ * exactly: the result's arrays of the same names */
 export interface ExactParts {
   seg: Float64Array;
   board: Float64Array;
@@ -198,7 +191,7 @@ export interface ExactParts {
   fareX: Float64Array;
   baseX: Float64Array;
   xferIn: Float64Array;
-  come?: [Float64Array, Float64Array];
+  arrive: Float64Array;
   parts: { seg: Float64Array; board: Float64Array; alight: Float64Array; lean?: Float64Array };
 }
 
@@ -550,9 +543,9 @@ export type FromDemand =
       seg: Float32Array;
       board: Float32Array;
       alight: Float32Array;
-      /** T-1255: per route node, the riders coming to the platform in the period: at least `board`,
-       * those beyond it riders who would ride if the trains had room (the free-flow pass's), whom
-       * the boarding account turns away from a full platform */
+      /** T-1255, T-5901: per route node, the riders coming to the platform in the period: `board` and
+       * those demand's hold turned away there because this line's own trains were full (its boardings
+       * before the hold less after), whom the boarding account turns away from a full platform */
       arrive?: Float32Array;
       /** busiest-hour load on the segment leaving the node, share of crush capacity */
       loadOfCrush: Float32Array;
@@ -601,9 +594,6 @@ export type FromDemand =
        * dollar, the same times km, rail trips, their km), which add up where reaches do not */
       part?: [number, number];
       fareRaw?: [number, number, number, number];
-      /** T-1607: a part's boardings summed as `arrive` reads them (the free-flow pass's, the last
-       * round's before the cap), so the page works `arrive` out again from the added parts */
-      come?: [Float32Array, Float32Array];
       /** T-3373 B stage 2 (`exactSum`): with `part`, the part's sums before rounding */
       exact?: ExactParts;
     }

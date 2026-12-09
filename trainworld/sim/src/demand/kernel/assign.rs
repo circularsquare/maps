@@ -548,7 +548,7 @@ pub fn crowd_factors(g: &Graph, net: &Network, loads: &Loads, p: &Params) -> (Ve
         }
         st.segs += 1;
         let l = g.rn_line[r] as usize;
-        let tph = 60.0 / net.line_headway_min[l][p.period];
+        let tph = net.line_tph(l, p.period);
         let seats = tph * net.line_seats[l];
         let crush = tph * net.line_crush[l];
         let rated = tph * net.rated(l);

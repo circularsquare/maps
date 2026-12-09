@@ -2768,9 +2768,9 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   day's (`day_kind_at`; a kind with no riders yet reads the weekday's). A line's panel shows the
   day chosen in the top bar.
 - **Arrivals**: the riders coming to a stop in a period (T-1255: demand's `arrive`, sent with
-  `TrackApi.set_arrivals` after `set_riders`: where demand's queue turned riders away there,
-  everyone who would ride if the trains had room, the free-flow pass's boardings; elsewhere, and
-  without it, the boardings, so the account boards about demand's riders) arrive spread over it by
+  `TrackApi.set_arrivals` after `set_riders`: the boardings, plus the riders demand's queue turned
+  away there because this line's own trains were full, its boardings before the hold less after
+  (T-5901); without it, the boardings, so the account boards about demand's riders) arrive spread over it by
   a fixed shape, scaled so the
   busiest clock hour is the busiest-hour factor times the mean hour: a tent (rising to the middle,
   falling away) for the two peaks and midday, falling from its start for the evening, highest at
@@ -2800,7 +2800,7 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   turned away, the latest arrivals first. Demand holds its riders to the same queue, though not to what the
   stop holds (docs/demand-kernel.md step 7), so on a line
   short of trains the platforms fill and every peak train leaves full, and the riders beyond those
-  who ride (the free-flow pass's, at the stops where demand turned riders away) are the ones
+  who ride (those demand's queue turned away at that stop) are the ones
   turned away. A rider whom full trains have still kept more
   than 90 minutes past the first train they came for leaves too (as a train leaves, the oldest
   first). None of these boards, so none counts in the line's boardings (`RunAccount::gone`).

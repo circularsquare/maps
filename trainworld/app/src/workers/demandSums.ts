@@ -11,7 +11,7 @@ import { splitOf } from "../game/types";
 import { BACK_DAY, DEMAND_DAYS, OUT_DAY, type DemandDay } from "../game/days";
 import type { Corridors, DemandView, FarEnd, Flows, IntercityDemand, IntercitySelection, IntercityStation, LineDemand, PlaceFlows, PlaceTrips, PurposeDemand, StationDemand, ZoneTrips } from "../game/demand";
 import type { DealtCells } from "../game/farChunks";
-import { arriveOf, comeMax, type ExactParts, type FromDemand } from "./demandProtocol";
+import { type ExactParts, type FromDemand } from "./demandProtocol";
 import { addInto, toF32 } from "./exactSum";
 import { marketPartsOn } from "./marketParts";
 import { mergeEveryday } from "./selectionMerge";
@@ -377,10 +377,9 @@ export function addParts(parts: readonly PeriodResult[], order?: ReadonlyMap<Cit
     const reach = d < 0 && km > 0 && rail > 0 ? dKm / d / (km / rail) : 1;
     fareSense = [d, market.fareSense[1], reach, market.fareSense[3]];
   }
-  const { part: _p, fareRaw: _f, come: _c, exact: _e, ...base } = first;
+  const { part: _p, fareRaw: _f, exact: _e, ...base } = first;
   const board = sum((r) => r.board, (e) => e.board)!;
-  // T-1607: `arrive` is not a sum: worked out again from the parts' boardings added up
-  const arrive = list.every((r) => r.come) ? arriveOf(comeMax(sum((r) => r.come![0], (e) => e.come?.[0])!, sum((r) => r.come![1], (e) => e.come?.[1])!), sum((r) => r.come![1], (e) => e.come?.[1])!, board) : sum((r) => r.arrive);
+  const arrive = sum((r) => r.arrive, (e) => e.arrive);
   return {
     ...base,
     summary,

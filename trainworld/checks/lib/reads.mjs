@@ -520,6 +520,24 @@ export const STATE = {
     }
     return out;
   },
+  /** T-5901: per line by name, the panel's riders today (game/today.ts `today`), demand's riders a day, and the riders
+   * demand's hold turned away at its stops over the day (`arrive` less `board`, every period) */
+  ridersVsDemand: async () => {
+    const v = window.twDemand?.view?.();
+    if (!v) return null;
+    const { today } = await import('/src/game/today.ts');
+    const shown = today.value, names = new Map(window.tw.world.value.save.lines.map((l) => [String(l.id), l.name]));
+    const out = {};
+    for (const [id, l] of v.lines ?? new Map()) {
+      let turned = 0;
+      for (let q = 0; q < (l.board?.length ?? 0); q++) {
+        const b = l.board[q], a = l.arrive?.[q];
+        if (a) for (let k = 0; k < b.length; k++) turned += Math.max(0, a[k] - b[k]);
+      }
+      out[names.get(String(id)) ?? String(id)] = { panel: Math.round(shown.get(String(id))?.riders ?? 0), demand: Math.round(l.ridersPerDay), turned: Math.round(turned) };
+    }
+    return out;
+  },
   /** the clock: game time (s), running, held, speed step, rate (game s per real s) */
   clock: () => { const c = window.tw.clock; return { now: c.now(), running: c.running.peek(), held: c.held.peek(), speed: c.speed.peek(), rate: c.rate() }; },
   /** demand bubbles a click would select, scanned over the map every `step` px: one per bubble (its middle), the

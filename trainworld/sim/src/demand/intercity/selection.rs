@@ -1544,7 +1544,7 @@ impl IntercityApi {
                 .enumerate()
                 .map(|(r, &v)| {
                     let l = s.g.rn_line[r] as usize;
-                    let cap = 60. / s.net.line_headway_min[l][q] * s.net.line_crush[l];
+                    let cap = s.net.line_tph(l, q) * s.net.line_crush[l];
                     if cap > 0. {
                         v / s.p.period_hours * s.p.peak_hour_factor / cap
                     } else {

@@ -9,7 +9,7 @@ import { curveKnots, scaledKnots, transferFare } from "../game/fareCurve";
 import { countryFareScales, faresIn, marketFareFactors, roundedDefault } from "../game/fareDefault";
 import { demandZones } from "../game/fareZones";
 import { fareFactors, fareScale, fareWeight, marketFareWeight } from "../game/income";
-import { arriveOf, comeMax, type DemandNetwork, type ExactParts } from "./demandProtocol";
+import { comeMax, type DemandNetwork, type ExactParts } from "./demandProtocol";
 import { CRUSH_SCALE, FARE_SCALE, LOAD_SCALE, addInto, stepOf } from "./exactSum";
 import { ShownPop } from "./demandShown";
 import { disturbed, NONE } from "./demandWorkerNet";
@@ -168,10 +168,14 @@ function ownOfIn(ctx: JobCtx, c: JobCluster<Reader>, a: Reader, total: PartSum) 
   return own;
 }
 
+// per route node of the whole network, clusters `cs`' boardings in period q before the hold
+// to the trains' room: the last round's
+const beforeHold = (ctx: JobCtx, cs: JobCluster<Reader>[], q: number, pick?: (a: Reader) => boolean) => sumAll(ctx, cs, (a) => boardsOf(a).rounds[q] ?? a.board(q), undefined, 0, pick);
+
 // T-1255: per route node of the whole network, the riders coming to the platforms of clusters
 // `cs` in period q: the free-flow pass's boardings, at least the rounds' (before the cap)
 function comeRaw(ctx: JobCtx, cs: JobCluster<Reader>[], q: number, pick?: (a: Reader) => boolean): [PartSum, PartSum] {
-  return [sumAll(ctx, cs, (a) => boardsOf(a).free[q] ?? a.board(q), undefined, 0, pick), sumAll(ctx, cs, (a) => boardsOf(a).rounds[q] ?? a.board(q), undefined, 0, pick)];
+  return [sumAll(ctx, cs, (a) => boardsOf(a).free[q] ?? a.board(q), undefined, 0, pick), beforeHold(ctx, cs, q, pick)];
 }
 
 function comeOf(ctx: JobCtx, cs: JobCluster<Reader>[], q: number, pick?: (a: Reader) => boolean): Float32Array {
@@ -211,8 +215,7 @@ function xferDays(ctx: JobCtx, cs: JobCluster<Reader>[], q: number, pick?: (a: R
 // period q's figures over the clusters `cs` (all of them for a result), as the state stands.
 // `part` (T-1543): this worker's part of the period's origins, its market left out of a period
 // it does not hold (`noMarket`)
-// (T-1607 `part.side`: one side of a shared period, its populations alone, with the boardings
-// `arrive` is worked out from)
+// (T-1607 `part.side`: one side of a shared period, its populations alone)
 // (T-1733 `extra`: loads to add, three blocks as `step`'s totals: a shared period's market loads,
 // which the other worker holds, all counted as longer trips)
 // (T-1735 `delta`: loads to add by purpose, `marketBlocks`' blocks: a window's pairs' new loads
@@ -230,13 +233,15 @@ function figures(ctx: JobCtx, q: number, round: number, ms: number, cs: JobClust
   const hasMarket = cs.some((c) => !!c.part && (!pick || pick(c.part)));
   const market = hasMarket && !part?.noMarket && !cs.some((c) => c.part instanceof ShownPop) ? marketFigures(state.jobClusters.flatMap((c) => c.part ? [c.part] : []), q) : null;
   const seg = sumAll(ctx, cs, a => a.seg(q), undefined, 0, pick), board = sumAll(ctx, cs, a => a.board(q), undefined, 0, pick), alight = sumAll(ctx, cs, a => a.alight(q), undefined, 0, pick), loadOfCrush = sumAll(ctx, cs, a => a.load_of_crush(q), undefined, 0, pick, undefined, CRUSH_SCALE), fareX = sumAll(ctx, cs, a => a.fare_extra(q), undefined, 0, pick, { at: n.fareS, of: "rate" }), baseX = sumAll(ctx, cs, a => a.base_extra(q), undefined, 0, pick, { at: n.baseS, of: "base" }), xferIn = xferDays(ctx, cs, q, pick);
+  // T-5901: the riders the hold turned away from each stop, its trains full: its boardings before the hold less after.
+  // A plain sum, so parts add; the loads added below (`extra`, `delta`) carry no such riders
+  const arriveSum = beforeHold(ctx, cs, q, pick);
+  for (let k = 0; k < jobNodes; k++) arriveSum[k] = Math.max(0, arriveSum[k] - board[k]);
   if (extra) for (let k = 0; k < jobNodes; k++) { seg[k] += extra[k]; board[k] += extra[jobNodes + k]; alight[k] += extra[2 * jobNodes + k]; }
   // (less a window's old loads, which can pass a node's own)
   if (delta?.[0]) { const d = delta[0]; for (let k = 0; k < jobNodes; k++) { seg[k] = Math.max(0, seg[k] + termOf(d[k])); board[k] = Math.max(0, board[k] + termOf(d[jobNodes + k])); alight[k] = Math.max(0, alight[k] + termOf(d[2 * jobNodes + k])); } }
-  const [free, rounds] = comeRaw(ctx, cs, q, pick);
-  const come: [Float32Array, Float32Array] | undefined = side ? [asF32(free.slice()), asF32(rounds.slice())] : undefined;
-  const board32 = asF32(board), rounds32 = asF32(rounds);
-  const arrive = arriveOf(comeMax(asF32(free.slice()), rounds32), rounds32, board32);
+  for (let k = 0; k < jobNodes; k++) arriveSum[k] += board[k];
+  const board32 = asF32(board), arrive = asF32(arriveSum);
   const citySummary = Object.fromEntries(ids.map((id) => [id, Array.from(zp.get(id)!.a!.summary(q))])) as Record<CityId, number[]>;
   for (const id of ids) { const e = zp.get(id)!.e; if (e) addSummary(citySummary[id], e.summary(q)); }
   const intercitySummary = market ? market.summary : [];
@@ -284,15 +289,14 @@ function figures(ctx: JobCtx, q: number, round: number, ms: number, cs: JobClust
   })) as Record<CityId, number[]>;
   // T-3373 B stage 2: a part (added to the others' on the page) carries its sums unrounded as well
   const exact: ExactParts | undefined = part && seg instanceof Float64Array ? {
-    seg, board: board as Float64Array, alight: alight as Float64Array, loadOfCrush: loadOfCrush as Float64Array, fareX: fareX as Float64Array, baseX: baseX as Float64Array, xferIn: xferIn as Float64Array,
-    ...(side ? { come: [free as Float64Array, rounds as Float64Array] as [Float64Array, Float64Array] } : {}),
+    seg, board: board as Float64Array, alight: alight as Float64Array, loadOfCrush: loadOfCrush as Float64Array, fareX: fareX as Float64Array, baseX: baseX as Float64Array, xferIn: xferIn as Float64Array, arrive: arriveSum as Float64Array,
     parts: { seg: parts.seg as Float64Array, board: parts.board as Float64Array, alight: parts.alight as Float64Array, ...(parts.lean ? { lean: parts.lean as Float64Array } : {}) },
   } : undefined;
   const parts32 = { keys: parts.keys, seg: asF32(parts.seg), board: asF32(parts.board), alight: asF32(parts.alight), ...(parts.lean ? { lean: asF32(parts.lean) } : {}) };
   const [seg32, alight32, crush32, fareX32, baseX32, xferIn32] = [seg, alight, loadOfCrush, fareX, baseX, xferIn].map(asF32);
-  const msg = { version: ctx.version, period: q, summary, fareSense, citySummary, cityParts, intercitySummary, intercityParts: market ? market.parts : [], corridorKey: market?.corridorKey, corridorBook: market?.corridorBook, corridorShares: market?.corridorShares, corridorRail: market?.corridorRail, elsewhere: market?.elsewhere, everydayPlaces: market?.everydayPlaces, seg: seg32, board: board32, alight: alight32, arrive, loadOfCrush: crush32, fareX: fareX32, baseX: baseX32, xferIn: xferIn32, parts: parts32, ms, setupMs: ctx.setupMs, memBytes: wasm_memory_bytes(), ...(part ? { part: part.at, fareRaw: ls as [number, number, number, number] } : {}), ...(come ? { come } : {}), ...(exact ? { exact } : {}) };
-  const ex = exact ? [exact.seg, exact.board, exact.alight, exact.loadOfCrush, exact.fareX, exact.baseX, exact.xferIn, ...(exact.come ?? []), exact.parts.seg, exact.parts.board, exact.parts.alight, ...(exact.parts.lean ? [exact.parts.lean] : [])].map((a) => a.buffer as ArrayBuffer) : [];
-  const big = [...(come ? come.map((a) => a.buffer) : []), market?.corridorRail?.buffer, market?.corridorBook?.totals.buffer, market?.corridorBook?.own.buffer, market?.corridorBook?.apart.buffer, ...ex].filter((b): b is ArrayBuffer => !!b);
+  const msg = { version: ctx.version, period: q, summary, fareSense, citySummary, cityParts, intercitySummary, intercityParts: market ? market.parts : [], corridorKey: market?.corridorKey, corridorBook: market?.corridorBook, corridorShares: market?.corridorShares, corridorRail: market?.corridorRail, elsewhere: market?.elsewhere, everydayPlaces: market?.everydayPlaces, seg: seg32, board: board32, alight: alight32, arrive, loadOfCrush: crush32, fareX: fareX32, baseX: baseX32, xferIn: xferIn32, parts: parts32, ms, setupMs: ctx.setupMs, memBytes: wasm_memory_bytes(), ...(part ? { part: part.at, fareRaw: ls as [number, number, number, number] } : {}), ...(exact ? { exact } : {}) };
+  const ex = exact ? [exact.seg, exact.board, exact.alight, exact.loadOfCrush, exact.fareX, exact.baseX, exact.xferIn, exact.arrive, exact.parts.seg, exact.parts.board, exact.parts.alight, ...(exact.parts.lean ? [exact.parts.lean] : [])].map((a) => a.buffer as ArrayBuffer) : [];
+  const big = [market?.corridorRail?.buffer, market?.corridorBook?.totals.buffer, market?.corridorBook?.own.buffer, market?.corridorBook?.apart.buffer, ...ex].filter((b): b is ArrayBuffer => !!b);
   return { msg, transfer: [seg32.buffer, board32.buffer, alight32.buffer, arrive.buffer, crush32.buffer, fareX32.buffer, baseX32.buffer, xferIn32.buffer, parts32.seg.buffer, parts32.board.buffer, parts32.alight.buffer, ...(parts32.lean ? [parts32.lean.buffer] : []), ...big] };
 }
 

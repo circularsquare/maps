@@ -349,7 +349,7 @@ impl DemandApi {
             (0..st.avg.seg.len())
                 .map(|r| {
                     let l = st.g.rn_line[r] as usize;
-                    let tph = 60.0 / st.net.line_headway_min[l][q];
+                    let tph = st.net.line_tph(l, q);
                     let crush = tph * st.net.line_crush[l];
                     if crush > 0.0 { st.avg.seg[r] / st.p.period_hours * st.p.peak_hour_factor / crush } else { 0.0 }
                 })

@@ -132,6 +132,13 @@ impl Network {
     pub fn rated(&self, l: usize) -> f32 {
         self.line_rated.get(l).copied().unwrap_or(self.line_crush[l])
     }
+    /// Line `l`'s vehicles an hour in `period` by its timetable, the one figure its room is counted
+    /// from. A bus's wait floor (`BUS_MIN_WAIT_MIN`, T-4224) is a rider's wait only and never sets
+    /// room: adding buses still adds room.
+    #[inline]
+    pub fn line_tph(&self, l: usize, period: usize) -> f32 {
+        60.0 / self.line_headway_min[l][period]
+    }
     /// Whether station `s` is a bus stop only (T-1464).
     #[inline]
     pub fn bus_only(&self, s: usize) -> bool {

@@ -57,11 +57,10 @@ pub fn left_behind(g: &Graph, net: &Network, p: &Params, board: &[f32], alight: 
         for _dir in 0..2 {
             let run = r0..r0 + n;
             r0 += n;
-            // a stop with no train due (T-842) has none in `rn_tph`; the line's trains still run
-            let tph = g.rn_tph[run.clone()].iter().fold(0.0f32, |a, &b| a.max(b)) as f64;
+            let tph = net.line_tph(l, p.period) as f64;
             let cap = net.line_crush[l] as f64;
             let b = &board[run.clone()];
-            if n < 2 || tph <= 0.0 || cap <= 0.0 || b.iter().map(|&v| v as f64).sum::<f64>() < 1.0 {
+            if n < 2 || !(tph > 0.0 && tph.is_finite()) || cap <= 0.0 || b.iter().map(|&v| v as f64).sum::<f64>() < 1.0 {
                 continue;
             }
             let a = &alight[run.clone()];
@@ -219,10 +218,10 @@ pub fn capacity_fit(g: &Graph, net: &Network, p: &Params, total: &[f32]) -> Opti
         for _dir in 0..2 {
             let run = r0..r0 + n;
             r0 += n;
-            let tph = g.rn_tph[run.clone()].iter().fold(0.0f32, |a, &b| a.max(b)) as f64;
+            let tph = net.line_tph(l, p.period) as f64;
             let cap = net.line_crush[l] as f64;
             let b = &board[run.clone()];
-            if n < 2 || tph <= 0.0 || cap <= 0.0 || b.iter().map(|&v| v as f64).sum::<f64>() < 1.0 {
+            if n < 2 || !(tph > 0.0 && tph.is_finite()) || cap <= 0.0 || b.iter().map(|&v| v as f64).sum::<f64>() < 1.0 {
                 continue;
             }
             let a = &alight[run.clone()];

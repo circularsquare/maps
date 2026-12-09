@@ -233,8 +233,8 @@ pub struct LineRiders {
     /// `[(period * 2 + run) * n + stop]`
     pub board: Vec<f64>,
     pub alight: Vec<f64>,
-    /// T-1255: riders coming to each platform, laid out as `board` (at least its boardings: those
-    /// who would ride if the trains had room); empty when demand sent none, and then the boardings
+    /// T-1255: riders coming to each platform, laid out as `board` (at least its boardings: past them,
+    /// riders demand's hold turned away there, T-5901); empty when demand sent none, and then the boardings
     pub come: Vec<f64>,
 }
 
@@ -648,8 +648,8 @@ impl Boarding {
 
     /// The riders coming to each platform on a kind of day (T-1255), after `set_riders_day`: per
     /// line its id, stop count `n`, then for each period the riders at each route node (run 0's
-    /// stops, then run 1's, in travel order: `2n`). Those beyond the boardings are riders who would
-    /// ride if the trains had room; the account turns away whoever finds the queue too long.
+    /// stops, then run 1's, in travel order: `2n`). Those beyond the boardings are riders demand's hold
+    /// turned away there (T-5901); the account turns away whoever finds the queue too long.
     pub fn set_arrivals_day(&mut self, packed: &[f32], day: usize) {
         let day = day.min(DAY_KINDS - 1);
         self.generation[day] += 1;

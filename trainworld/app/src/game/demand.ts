@@ -34,7 +34,7 @@ export interface LineDemand {
   board?: Float32Array[];
   alight?: Float32Array[];
   /** T-1255: the riders coming to each platform, laid out as `board` and at least it; those beyond
-   * it would ride if the trains had room, and a full platform turns them away */
+   * it demand's hold turned away there, this line's trains full (T-5901), and a full platform turns them away */
   arrive?: Float32Array[];
   /** per period, US$: what the fare curve adds beyond its first stretch's base and rate on the
    * trips that ride this line, by km (T-1143, T-1516, the sim's `fare_extra`); absent or 0 while the curve is a
