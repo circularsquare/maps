@@ -63,7 +63,7 @@ Anita + Fable 12-05:
 - **Tasks**: `venv\Scripts\python.exe trainworld/tools/tasks.py` from the maps root, `check` at the end of a round. By
   hand: trainworld/CLAUDE.md "Done", plus grepping notes/asks.json for the id. Builds and runs in `board-live.json`
   are yours. File only TODO.md's short-term section unless she points at an item; her words go in Context. A task
-  duplicating another may be folded in without asking. Launch every agent with the one `tasks.py launch` line `brief.py` prints.
+  duplicating another may be folded in without asking. Launch every agent with the one `tasks.py launch` line `brief.py` prints; it only puts the agent on the board, so start it right after (`gemini_agent.py start <name> --brief <file> --task <id> --tree <name> --new-tree`, or `claude_agent.py start`).
 - **Player reports and requests** (tw-feedback, her pastes): once a day and when she pastes or asks for a scan,
   `board/requests.py fetch`, then `requests.py sort-brief` to a scratch file for a Sonnet sorting agent (procedure,
   her Accept, Merge, Dismiss and Comment: notes/T-3391.md "Stage 3"). This is the only scan: never a date window of
