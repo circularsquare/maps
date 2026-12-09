@@ -29,8 +29,8 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
 - Only it runs what reads notes/handoff.md's Orchestrator line: the board watch (never run watch.py), the board's
   orchestrator name, reserve_cores.ps1, the watchdog, the code guard, the reminder after compacting. So re-read this
   doc and notes/handoff-world.md after compacting, and never edit code yourself (brief a worker in a tree).
-- Board workers run through claude_agent.py or gemini_agent.py (`reports.py list`); helpers through claude_audit.py
-  or gemini_audit.py, off the board, reporting to you.
+- Board workers run through claude_agent.py or gemini_agent.py (`reports.py list`); helpers are Agent-tool subagents
+  (orchestrator-ref.md "Helpers"), off the board, reporting to you.
 - Both talk to Anita, each about its own area.
 - **Demand discussions are the world orchestrator's** (her 12-09): it talks demand questions and acks through with her and settles them; a change to the game's code goes to the trainworld orchestrator to build and land, with the landing's figure check.
 

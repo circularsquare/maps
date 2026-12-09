@@ -608,6 +608,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-044, T-013): Blocks are spread over their polygon by land area on 50 m pixels, replacing all at the centroid (202k New York cells, recompute 12% slower). Grain matters most in centres; adaptive cells only if performance needs it (Anita). notes/archive/t0001-0499/T-013.md
 
 ## Tooling and process
+- 2026-12-09 (Anita): Orchestrators start helpers as Agent-tool subagents again, and builders move to subagents too, so both can be messaged mid-run; only a helper's recursive copy is refused. Reverses T-5822's 12-08 Agent-tool ban (after a helper copied 58 GB). Why: she traced many of 12-08's problems to not being able to message agents.
 - 2026-12-08 (Anita): A change that is slower than master lands anyway, and the speed fix follows as its own task; tell her the numbers. Was: a slowdown over 10% went to her as a trade-off before landing.
 - 2026-12-08 (Anita): Plan and start first the task that heads the longest remaining chain (the most tasks waiting on it), prerequisites respected; her reported weird cases break ties. Why: T-5695 sat unplanned at the head of the longest track chain while shorter ones went ahead.
 - 2026-12-07 (Anita): A route-moving track stage lands when the NYC figure diff shows no line moving more than 20% and the average line moving less than 3%; if it's easy to get lower, try. Above that it waits for her. Why: route stages are on the critical path and master may be rough between stages; she reads the numbers after.
