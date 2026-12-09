@@ -112,6 +112,7 @@ import gate_record  # noqa: E402
 import osm_sweep  # noqa: E402
 import row_caches  # noqa: E402
 import run_report  # noqa: E402
+import unit_record  # noqa: E402
 from gate_record import pack_sha  # noqa: E402
 from rebuild import Rebuild  # noqa: E402
 REAL = HERE.parent
@@ -1676,7 +1677,7 @@ class Run(Rebuild):
 
     def join(self, shipped, L):
         changed = set(shipped)
-        solved = set()
+        solved, joined = set(), set()
         moved = self.seams(L) if shipped else None
         if shipped:
             ok, _, groups = self.step("@groups", shipped, f"{L}.groups.log", threads=1)
@@ -1694,12 +1695,18 @@ class Run(Rebuild):
                 if not new:
                     continue
                 u = self.live_unit(u)
-                parked, rest = self.solve(u, new, L)
+                joined |= set(g)
+                if unit_record.done(self.root, u):
+                    print(f"  joint group {u['name']}: solved before with these packs (solved_units.json), not again", flush=True)
+                    parked, rest = [], []
+                else:
+                    parked, rest = self.solve(u, new, L)
                 if rest:  # only some new members failed: the group again without them, once (T-773)
                     ok, _, again = self.step("@groups", rest, f"{L}.groups-again.log", threads=1)
                     if not ok or not isinstance(again, list):
                         raise RunFault(f"joint gravity groups failed for {' '.join(rest)}: {str(again)[-300:]}")
                     for u2 in again:
+                        joined |= set(u2["members"])
                         p2, _ = self.solve(self.live_unit(u2), [i for i in u2["members"] if i in rest], L, again=True)
                         parked += p2
                         if not p2:
@@ -1731,6 +1738,7 @@ class Run(Rebuild):
             self.rec(i, result="shipped")
             self.drop_handoffs(i)
             print(f"  {i}: SHIPPED", flush=True)
+        unit_record.drop(self.root, joined)
         # the coarse zone outlines (T-800), realms (T-975), search aliases (T-836) and the far-town name index (T-4004):
         # a failure only leaves the old file and warns
         for name, args, tag, what in (("zone_outlines", ["--jobs", str(self.jobs)], "outlines", "coarse zone outlines"),
@@ -1983,7 +1991,8 @@ class Run(Rebuild):
                            f"drop that change; rerun the step on the res-9 pack (merge_cells.py <ids> --through "
                            f"\"<module> {{id}} <args>\" --force, T-1261), then this run again")
         bak = Path(f"{tag}-backup")
-        self.backup(g, bak)
+        unit_record.drop(self.root, g)  # this solve's packs, passed or restored, are not the recorded ones
+        unit_record.backup(self.root, g, bak)
         env = {"TW_QUIET_S": str(max(int(os.environ.get("TW_QUIET_S", QUIET_S)), 30 * len(g)))}
         if self.everyday:
             env["TW_EVERYDAY_EXE"] = str(self.everyday)
@@ -2007,11 +2016,11 @@ class Run(Rebuild):
                 try:
                     self.check_sim()  # intercity builds from the sim copy
                 except RunFault:
-                    self.restore(g, bak)
+                    unit_record.restore(self.root, g, bak)
                     raise
                 err = step_compile_error(f"{tag}.log", tail)
                 if err:
-                    self.restore(g, bak)
+                    unit_record.restore(self.root, g, bak)
                     raise RunFault(f"joint group {name}: {mod} failed because sim/ did not compile ({err}); "
                                    f"the group is restored and its new packs ({' '.join(new)}) stay registered for the next run (see {tag}.log)")
                 fail = f"{mod} failed: {str(tail)[-300:]}"
@@ -2025,11 +2034,11 @@ class Run(Rebuild):
             try:
                 self.check_sim()  # the junctions going during the re-gate leave its rates test reading nothing (T-613)
             except RunFault:
-                self.restore(g, bak)
+                unit_record.restore(self.root, g, bak)
                 raise
             none = [i for i in g if not (gd / f"{i}.json").exists()]
             if none:
-                self.restore(g, bak)
+                unit_record.restore(self.root, g, bak)
                 raise RunFault(f"joint group {g[0]}: the re-gate {'crashed' if not ok else 'ended'} with no result for "
                                f"{' '.join(none)} ({str(tail)[-300:]}); the group is restored and its new packs "
                                f"({' '.join(new)}) stay built and registered for the next run (see {tag}.gate.log)")
@@ -2043,8 +2052,10 @@ class Run(Rebuild):
             gated = {r["id"] for r in self.rows() if r["status"] == "gated"}
             for i in set(g) & gated:  # the re-gate is their verdict now: a fault later leaves them gated as solved
                 self.set_row(i, gate_sha=pack_sha(self.packs, i))
+            if new:  # a join's rerun after a fault skips this unit (T-5890); a reseam never skips
+                unit_record.record(self.root, u)
             return [], []
-        self.restore(g, bak)
+        unit_record.restore(self.root, g, bak)
         if not new:  # a solve of shipped packs again (resolve): nothing to park, so say it
             self.problem(
                 f"joint group {name} ({' '.join(g)}) solved again and restored: {fail[:300]} "
@@ -2067,38 +2078,6 @@ class Run(Rebuild):
         if not p.exists():
             return True
         return json.loads(p.read_text()) != pack_sha(self.packs, cid)
-
-    def group_files(self, g):
-        out = []
-        for i in g:
-            out += [self.packs / f"{i}.json", self.packs / f"{i}.bin", self.work / f"res9/{i}.json",
-                    self.work / f"res9/{i}.bin", self.work / f"res9/{i}.merged.json"]
-        shared()  # the pipeline on the path
-        import pair_files
-        out += [p for p, e in pair_files.files(self.work, "joint").items() if set(e["packs"]) & set(g)]
-        return out
-
-    def backup(self, g, bak):
-        bak.mkdir(parents=True, exist_ok=True)
-        manifest = []
-        for p in self.group_files(g):
-            if p.exists():
-                rel = p.relative_to(self.root)
-                (bak / rel).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(p, bak / rel)
-                manifest.append(str(rel))
-        (bak / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
-
-    def restore(self, g, bak):
-        manifest = json.loads((bak / "manifest.json").read_text(encoding="utf-8"))
-        for p in self.group_files(g):  # a joint file the solve wrote
-            if str(p.relative_to(self.root)) not in manifest and p.name.endswith(".joint_commutes.json"):
-                p.unlink()
-        for rel in manifest:
-            part = self.root / (rel + ".part")
-            shutil.copy2(bak / rel, part)
-            os.replace(part, self.root / rel)
-        print(f"  joint group {g[0]}: restored from {bak}", flush=True)
 
     # ---------------------------------------------------------------- clean up and report
 

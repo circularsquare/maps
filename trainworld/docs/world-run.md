@@ -296,6 +296,10 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   only near them until it is rerun).
   Status `shipped`; a shipped row's build hand-offs (`data/work/<id>.cells.*`, `walk_zone.u8*`) are deleted
   then, since nothing reads them after (T-2554).
+- **A unit solved before a fault is kept** (T-5890, `pipeline/unit_record.py`): a join's passed solve records the unit's members, fixed packs and their packs' sha256 in
+  `data/work/world_run/solved_units.json`; a later join skips a unit whose record matches and none of whose members `seam_record` finds stale (it still
+  counts in the market step). Any solve starting (`--reseam`'s too; it never skips) drops the records naming its members, and a join drops its members' records once its rows ship. The solve's code isn't recorded,
+  so a fix landed between a fault and the rerun keeps the units solved before it; deleting the file solves them all.
 - **A join costs its groups** (T-2702): a join solves every solve unit a gated pack joined whole (a country's part of
   a group, its neighbours fixed), so 4 rebuilt rows in Mexico cost all Mexico's solve (55 min of the 460 min of that
   join). Batch small fixes in a big country with its next rebuild.
