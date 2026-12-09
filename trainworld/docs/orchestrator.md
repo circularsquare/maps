@@ -115,8 +115,9 @@ on the orchestrator's account; her messenger tab is never one), check it in `Lis
 args trainworld).", and delete its line once it answers. Otherwise `venv\Scripts\python.exe
 trainworld/tools/ops/next_orchestrator.py trainworld --advisor fable`, which starts it where "Current settings" says.
 In the app it prints the `start_session` call to make (her 12-08 standing ask: successors start in the app); make it.
-The app then wakes you each time the successor ends a turn: once handed over, answer each with one word and no tool
-calls. The same when she asks for a handover. A terminal successor starts on this session's account by default;
+The app nests the successor under you and wakes you at each of its turns: once it has claimed the handoff, move it to
+the top level with `detach_session` (its id), so successors never nest one under another. The same when she asks for
+a handover. A terminal successor starts on this session's account by default;
 `--account 1|2` picks the other login when this one runs low (notes/T-4424.md, T-4581.md); the other account than the
 app's always starts in the terminal.
 **Watchdog**, two hourly runs of `tools/ops/orch_watchdog.py` (its top says which stall each takes): the app's scheduled
