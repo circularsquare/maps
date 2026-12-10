@@ -136,7 +136,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The Uzbekistan census fix (11-28) is right; only the rebuild is left: t4647-uz-plan then t4647-uz, no longer behind Spain's rebuild, waiting for disk. Close with admin_totals.py shipped UZ UZ26 on the new packs: Tashkent's 12 districts within 0.80-1.25x.
   - Goal: Tashkent's districts at their published figures on 8800.
   - Other: notes/T-4647.md; worth a census check next: Thailand, Kyrgyzstan, Vietnam
-- T-4163 [P2] {L:track-drawing} {after:edit speed lands} Find drawing that still trips the alignment check
+- T-4163 [P3] {L:track-drawing} {after:0.5} Find drawing that still trips the alignment check
   - Context: You, 11-24: a situation where the line-up refusal shows is most likely a bug, to prevent. T-4152 cut the end-to-end join sweep's refusals from 26 of 288 to 0.
   - Goal: Ordinary drawing (joins, junctions, node drags, trams) never shows it; any case found is fixed or filed.
   - Other: notes/T-4152.md
@@ -380,10 +380,6 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Your TODO.md, 11-20, from player suggestions: "mechanics like “service suspended during random severe weather”? in outback or snowy places lol". Design for you first.
 - T-5650 [P3] {L:demand-ideas} Trip circles view around a point
   - Context: Report 1796640375 (kaz_lightnovel): show where trips go in 1-2 km and 5 km circles around a point. Info display only; fits the demand view.
-- T-6048 [P3] {L:demand-ideas} Touristiness counts Japan's resort towns (taking, 2026-12-10, agent t6048)
-  - Context: Second landing of notes/T-5958-plan.md ('Changes, the resort-table task'): set_tourism reads the resort table (market_tourism.json, zone_tw's resort visits) as well as attractions.json, so Kinosaki or Atami count as touristy for T-5958's weekend lean. About 25-30 min, Opus; then a figure check on a Japanese pack.
-  - Goal: The touristy lean reads the resort table as well as attractions.json, so Japan's resort towns draw more weekend long trips
-  - Other: Plan: notes/T-5958-plan.md (second landing; checked in notes/T-5958-check.md)
 - T-3077 [P2] {L:world-rebuild} {after:next data batch} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
@@ -644,7 +640,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5683 [P1] {L:track-rework} {after:T-5686} Stop markers read the stored route, as clicks do
   - Context: Merge G5 (her 12-10 yes): notes/T-5537-reslice.md landing 6 (markers read the stored route; the old insert search goes) plus T-6006 (marker and click share one already-a-stop test). About 110 min, mostly deletion; drop T-6006's part first if long. After T-5686.
   - Goal: Stop markers show what a click would do, from the stored route and one shared already-a-stop test
-- T-5686 [P1] {L:track-rework} Sort stops and shift-click on the pricer (taking, 2026-12-10, agent t5686)
+- T-5686 [P1] {L:track-rework} Sort stops and shift-click on the pricer
   - Context: Landing 4 of notes/T-5537-reslice.md with Carbon fix 3, planned in notes/T-5686-plan.md: Sort stops replays clicks priced on existing track, stations on one-way track last; a shift-click on a new station is a click plus the one-way edit; the no-room path, relaxed_insert_stops and legs.rs go. Drag hints and order refusals split to T-6024. About 90 minutes, Neon, after T-6017.
   - Goal: Sort stops gives the quickest round trip, and shift-click builds what its hover showed
 - T-5687 [P1] {L:track-rework} {after:T-5683, T-5877 and T-6024} Delete the rest of the stop router
@@ -656,16 +652,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
   - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it (the Delete tool leaves stop editing, which builds it). Plan after T-5486's proposer split. notes/T-5834.md
   - Goal: While editing stops, a player can click a proposed auto crossover to drop it, and it stays dropped.
-- T-5869 [P3] {L:track-rework} Flipping a leg back restores the stand-in
+- T-5869 [P3] {L:track-rework} {after:0.5} Flipping a leg back restores the stand-in
   - Context: Gap left by T-5674 (12-08, test t5674_resplit_invariant_across_leg_flips): flipping N's leg back from two-way to one-way leaves P-N-Q's stored forward path runnable by turning back at N, so the re-split is refused and the line keeps its two-way runs instead of the stand-in at S.
   - Goal: After a leg flips back, the line's runs are what autofill would write for the track
 - T-5877 [P2] {L:track-rework} Waypoint slots and part-built returns on the one router
   - Context: Landing 7 of notes/T-5537-reslice.md, planned in notes/T-5877-plan.md: via_slot (wasm/vias.rs) priced by the router over only the 4 straight-line-nearest hops (Carbon fix 4); part_back's fallback (paths.rs) goes. About 80 minutes, Neon.
   - Goal: Waypoint slots and part-built returns priced by the one router, so the last hop search can go
-- T-5880 [P3] {L:track-rework} Station removed beside an extension keeps the old ease
+- T-5880 [P3] {L:track-rework} {after:0.5} Station removed beside an extension keeps the old ease
   - Context: Found by T-5127's builder (12-08), not yet confirmed: track laid onto a station's pushed-aside rails stores an ease from the station's S; deleting or re-spreading that station afterwards may leave the extension's stored ease stale. Confirm on a small case first. About 45 minutes.
   - Goal: Deleting or re-spreading a station leaves no stale ease on track laid past it
-- T-5881 [P2] {L:track-rework} One function says where a rail is
+- T-5881 [P3] {L:track-rework} {after:0.5} One function says where a rail is
   - Context: Her 12-08 ("rail position gets one owner"; artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 1). Widened: the preview's ease_spans copy (wasm/draw.rs), both end-target pickers (route.rs end_target_offs, ends.rs end_target), and the sim's two rail formulas, RailAt::off_at (polylines.rs) and track_off_at (drawn.rs), which disagree at leads. Needs plan; split if over one landing.
   - Goal: Drawing, previews and the rail-stability check read one function for where a rail is
 - T-5919 [P2] {L:track-rework} {after:T-5687} Recheck the six track reports closed 12-07 as moot
@@ -674,7 +670,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
-- T-5956 [P2] {L:track-rework} Ring lines settle when their first lap fails to route
+- T-5956 [P3] {L:track-rework} {after:0.5} Ring lines settle when their first lap fails to route
   - Context: From T-5871's Opus review (finding 2): a ring line whose lap-1 route fails in an edit isn't settled the way a bridged line is (rederive_ops).
   - Goal: Ring lines' stored runs are settled after a track edit even when their first lap can't route
 - T-6004 [P2] {L:track-rework} Out-and-back over a double draws as one stroke
@@ -694,10 +690,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing B of notes/T-6029-plan.md (T-6025 redone simpler, artifacts/trainworld/review/t6022-code-written-opus.md): settle_edit sets an unpaired one-way waypoint's run once; a reversed hop is refused instead of dropping it. Folded in from T-6022: route_cycle can reach a one-way waypoint the wrong way by repeating a directed segment. About 60 min, Neon.
   - Goal: A reorder or Sort stops that turns a line around moves a one-way waypoint to the run passing it, or is refused
   - Other: Plan: notes/T-6029-plan.md (landing B; checked in notes/T-6029-check.md)
-- T-6043 [P2] {L:track-rework} Partway reversals counted per round trip (taking, 2026-12-10, agent t6043)
+- T-6043 [P2] {L:track-rework} Partway reversals counted per round trip
   - Context: Landing 1 of notes/T-6043-plan.md (Neon check folded in): a line's partway reversals are its changes of ends per round trip beyond its line ends (open line 2, balloon lap 1, circle 0). Step 3 of T-6027 redone simpler. The timing part is T-6045. About 45 min, Neon; after T-6029.
   - Goal: Every line counts each partway reversal once, on any shape, the T-5685 ring included
-- T-6045 [P3] {L:track-rework} {after:T-6043 and T-6040} Each change of ends stands its own turnaround
+- T-6045 [P3] {L:track-rework} {after:0.5} Each change of ends stands its own turnaround
   - Context: Landings 2 and 3 of notes/T-6043-plan.md: each line end gets its own stand, then a train stands the turnaround at every change of ends and its dwell elsewhere; end_turns and its flags go. Drops T-5424 Part B: 30 s more per round trip where a train turns past its end platform (ack at launch). About 140 min, Neon.
   - Goal: A train's round trip is timed by its real changes of ends, wherever they happen, with one rule
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
@@ -757,9 +753,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5977 [P2] {L:checks} Held-count check reads rows from the period slot
   - Context: Found while landing T-5815 (artifacts/trainworld/review/t5815-t2935-diagnosis-2026-12-09.md): checks/t2935-held-count.mjs:27 buckets trips by profile_index % 3, wrong since T-3542 gave the index SLOTS and PROFILE_VARS (11-18). Busy lines print nothing and small lines compare against bogus counts.
   - Goal: The check takes the row from the app's own profile decode (slot, then PERIOD_ROW), so it compares held trains on every line again.
-- T-6035 [P1] {L:checks} Her two cores stay free without a 30-second loop
-  - Context: Her 12-10: reserve_cores.ps1 -Loop 30 runs in every orchestrator's background, waking every 30 s to keep cores 0-1 free for her, and stops when its session ends. Act when a process starts instead, or from one place that outlives sessions. Her ask lifts the tooling freeze.
-  - Goal: Cores 0-1 stay hers through handovers with no polling loop in an orchestrator's session
 - T-6038 [P2] {L:checks} One standing watch messages each owner
   - Context: Her 12-10; artifacts/trainworld/review/messaging-unfiled-2026-12-10.md C (Fable case 8). After T-6034 and T-6036, board/watch.py holds only timed looks, run inside one session's Monitor. Run them in one standing process that messages each owner; status shows whether it runs. About 105 min, Neon.
   - Goal: Every timed look keeps running through handovers and reaches its owner by message, and the Monitor rule goes
@@ -769,12 +762,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6046 [P2] {L:checks} Node checks bundle the demand worker's wasm again
   - Context: Found by T-6042's builder 12-10: every Node check that bundles the demand worker fails in bundleDemandWorker, since Rolldown can't load '../wasm/demand/sim_bg.wasm?url' (demand.worker.ts:24, added by e6414911d on 12-01). t1177-cross-everyday is one; its T-6042 renames are only import-checked until this is fixed. Diagnose, then fix in the bundling helper. About 30 min.
   - Goal: t1177-cross-everyday and every other check that bundles the demand worker runs again
-- T-6049 [P1] {L:checks} Docs never count as overlap between trees
-  - Context: Her 12-10: 'absolutely docs should not count as overlap. let tasks share any docs.' checks/overlap.mjs counts every changed or declared file, so two track trees that both edit docs/track-rules.md refuse each other. Add one isDoc rule (any .md, docs/, wiki/) used by launchRefusals and clashes; drop docs/orchestrator.md from HOTSPOTS; one line in orchestrator-ref 'Overlap'. About 15 min, Neon.
-  - Goal: Trees that share only docs start side by side, and the watch prints no clash for a doc
-- T-6057 [P2] {L:checks} The board shows each agent's task title, never launch notes
-  - Context: Her 12-10 (screenshot): orchestrator notes in tasks.py launch --what ('plan predates ...', 'runs alone in ...') show on twboard beside the task. Happened before ('again'). The board row takes the task's own title; --what goes from launch and start (one source for the row's text). Deletes an option, so the tooling freeze allows it. About 15 min, Neon.
-  - Goal: A running agent's board row reads its task's title and nothing typed at launch
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.

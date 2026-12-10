@@ -100,6 +100,7 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   - Priorities: P1 now, P2 this milestone, P3 later, P4 lowest (set by her on the board). Someday tasks are P4 and
     don't count as open.
   - Use only the ids your brief gives you. A new task joins an existing line or adds one. A worker gives its line, title, context and goal in its report; the orchestrator files it with `tasks.py add` (flags in its help; it checks format, limits and ids).
+  - Before proposing a follow-up, judge whether it is worth doing: what a player would see, or what breaks, without it (her 12-10). If you aren't sure, say so, and the orchestrator files it as an ack for her instead of a task.
   - The orchestrator runs `tasks.py start <ids> --agent <name>` only for a task picked up beyond the brief's (launch marks that one), `done <id> --outcome "..."` when done, and `check` at the end of a round.
   - Longer detail goes in `notes/T-###.md` (linked in Other). Keep her words where short; cut quotes to the part that asks.
   - Rewrite a task's fields, never append to the head line. When the main work is done but the task stays open, its title,
