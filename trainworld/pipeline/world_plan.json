@@ -27093,7 +27093,7 @@
    "order": 300,
    "id": "ang",
    "name": "Angeles",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -27172,7 +27172,7 @@
    "run": {
     "run_batch": "20261210-042749",
     "built": "2026-12-10T04:48:01",
-    "shipped": "2026-11-22T01:11:20",
+    "shipped": "2026-12-10T06:50:54",
     "steps": {
      "build": 531.8,
      "stations": 5.3,
@@ -27193,8 +27193,8 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "e3b8a3e6d61c51c42dac571dee6d44bf45cafb05a2183ee32b68fcd00792cd6a",
-     "bin_sha256": "b3587b2b52d930192fbc2f6d23d7a1fc066767b3e40ce4ec473dbb695a9ecba0"
+     "json_sha256": "f2f800dc54e74ac946f198559e69ea623dc7afbfd323cd9de21a8d7753e6757a",
+     "bin_sha256": "ce70232a18a038d544668bb98e5c8a51f93236e55633b7047ab6d589367aa140"
     }
    },
    "gate_relax": {
