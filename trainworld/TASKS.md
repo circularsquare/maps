@@ -60,7 +60,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5810 [P2] {L:world-tooling} No upper population limit for whole-unit rows
   - Context: pop_vs_fua fails a pack holding over 1.5x its 2015 urban area. Rows built from whole admin units do so by design (DECISIONS 2026-10-19), so 134 rows carry the same one-off relax; Angeles parked at 1.502 on 12-08.
   - Goal: Whole-unit rows have no upper limit on this check (the lower one stays), the 134 copied relaxes go, and no row parks on it again.
-- T-5885 [P2] {L:world-tooling} The gate's browser check needs nothing from 8800 (taking, 2026-12-10, agent t5885)
+- T-5885 [P2] {L:world-tooling} The gate's browser check needs nothing from 8800
   - Context: 12-10 15:36: 8800 died mid-run; the gate's Vite proxies /noritetsu to 8800, and the 502s counted as page errors, so Al-Shatra parked wrongly and Iraq's run stopped (Macau failed the same way). T-6084 makes 8800 less likely to die; nothing stops a restart mid-gate. The old one-build-per-run remainder is moot (about 6 s a chunk).
   - Goal: A gate's browser verdict never depends on 8800 being up, and every failed-load error names its URL.
 - T-5933 [P1] {L:world-tooling} Res-9 and joint files move out of data/work
@@ -648,9 +648,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6070 [P2] {L:track-rework} Old saves drop stations' pushes from stored eases on load
   - Context: From the 12-10 island-end diagnosis (artifacts/trainworld/review/island-end-i3-diagnosis-2026-12-10.md): T-5880 stops new track storing a station's push, but eases already laid keep it, so her Tallinn island end keeps its stubs, won't re-spread and trips I3. One load step re-stores end eases without the push; save level bump; one load test. About 40 min.
   - Goal: Her existing saves' island ends look and edit as if the track had been laid after T-5880
-- T-6073 [P1] {L:track-rework} Plain loop stops click out of order and won't close (taking, 2026-12-10, agent t6073)
-  - Context: Her 12-10 playtest (Line 36, plain double loop, 4 two-way stations): clicking all four orders them A C B D (shows '+1 station passed'); with A B C D, right-clicking an end doesn't close it into a loop line, legacy behaviour she calls much wanted. A repeat (notes/repeats.md). Diagnosis artifacts/trainworld/review/t6073-diagnosis-2026-12-10.md: price each slot and the close as the cycle it builds (propose_cycle); drop the partway close gate; refusal names the gate. ~90-120 min.
-  - Goal: Clicking a loop's stations in order gives that order, and a right click on an end stop closes the line into a loop
 - T-6080 [P2] {L:track-rework} {after:T-6082} Choose each track's direction when placing track
   - Context: Her 12-10: show and set each new track's direction under Advanced (red and blue arrows, right click flips; any count, AA doubles too). Her yes: one 'set by you / automatic' mark per track at every count (track-rules R55); the three count-based rules and their code go. Fixes exact clicks flipping a double she reversed. Explainer artifacts/trainworld/review/track-direction-explainer-2026-12-10.md.
   - Goal: A player sees and sets each new track's direction before placing it; touched arrows lay set tracks, untouched lay automatic
@@ -683,6 +680,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6099 [P1] {L:track-simplify} Stations on blueprint track take their home piece
   - Context: Landing A of notes/T-5862-plan.md: home_at falls back to laying on blueprint tracks (blueprint platforms are supported, T-4849), so no tool needs slot or by-axis stations on track: pinned_at, way_station_ops, move_platform's slot tail with axis_slots, passing's no-home branch and the joint station move (StationClear, with_clear, clear_station_ops) go. About 55 min, Neon.
   - Goal: Every station with track ends on a live piece has a home piece after any edit or load, blueprint track included, and the tools that made slot platforms are gone
+  - Other: Plan: notes/T-5862-plan.md (landing A)
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -730,9 +728,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6092 [P2] {L:checks} Agent runs recognise their own process, not a reused pid
   - Context: 12-10: a dead Neon run from 12-02 showed as running for 8 days, because its pid had been reused by a Chrome renderer of hers. gemini_agent.py stop would have taskkilled that Chrome tree. Store each pid with its process start time and check both (gemini_agent, claude_agent, cores.py claims). Real data-loss risk, so the tooling freeze allows it. About 30 min.
   - Goal: A run or core claim whose process is gone shows as gone, and stop never touches another program's process
-- T-6097 [P2] {L:checks} Neon workers may run ruff check like Claude workers (taking, 2026-12-10, agent t6097)
-  - Context: 12-10: three Neon workers (t6087, t6093, t6095) were refused 'venv/Scripts/python.exe -m ruff check trainworld/board/watch.py', which worker_allowlist.py allows for Claude workers; T-6087's first landing then failed on ruff. The agy rule in agy_allow and the Claude rule disagree. Make them one rule. Also allow `npx vite-node src/map/<x>.test.ts` in a worker's own tree (refused today, so T-6077 and T-6088's map tests went through the orchestrator, four round trips). About 20 min, Neon; an Opus check of the rule before landing (her 12-07).
-  - Goal: worker_allowlist.py gives the same answer for ruff check on a tree path for Neon and Claude workers
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
