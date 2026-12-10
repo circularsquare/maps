@@ -1,5 +1,91 @@
 # T-6080 plan: one set-or-automatic mark for every track, then pick directions when placing
 
+**Design round after T-6082's review (12-10):** (review: artifacts/trainworld/claude-reviews/t6082-code-written.md.
+This section wins over the lines below that give a single track a `set` flag: "Simplest model" on `Tracks::repair`,
+L1's `Tracks::repair` "for n == 1, `set = way != 0`", "Derived state" on a single's `set`, and `pin_old_ways` "Both
+steps stay as they are".)
+- **Model.** `TrackRec::set` is stored on tracks of 2+ pieces only. A single track holds no set flag, as on master: its
+  stored `way != 0` already is its mark (its save format), read in one place once a per-track row needs it (T-6069).
+  The load pin has one rule: every 2+ track of a save below body level 13 runs what its save's rules ran, checked track
+  by track against a snapshot of those ways (`old_run`), not against "its way as laid" with exceptions by count.
+- **Invariants.**
+  - I-R55: `set` is false on every single track. `Tracks::repair` is the one place (master's clearing, now `n < 2`
+    instead of `n < 3`), so no builder of a 2+ piece from a single's record (add a track, `loop_tracks`, `widened`)
+    can carry a stale mark. On 2+, `set` is the mark, and only a player act or the load pin changes a set track's way.
+  - Load: after `pin_old_ways`, every 2+ track's `slot_ways` equals its `old_run`, and every single runs what it ran.
+- **Stays from tree t6082:** the 2+ gates (`takes_way`, `derive_bundle_ways` `many`, `voted_ways`,
+  `set_way_tracks`, `place_flexible`); the unvoted fallback in `unit` (orchestrator 18's order); `auto_way_of`'s
+  n == 1 branch; `set_slot_way_auto` and the `pin` line deleted, the exact flip through `set_slot_way`; level 13
+  (`WAYS_BODY_LEVEL`), the encode gate and `encode_level12`; decode's rule that a level-11/12 double track whose way
+  is not `default_way` loads as set (that is her Reverse or an exact click, a meaning, not a pin); the
+  t4775/t5140 test updates; `t6080_double_takes_its_way_from_connections`; `t6080_exact_flip_sets_the_track`; the
+  doc comments in compile.rs, ways.rs and the app.
+- **Goes:**
+  - `tracks.rs:190` (`t.set = t.way != 0` in `repair`): becomes `t.set = false` in the `n < 2` branch.
+  - `widened`'s special case (`tracks.rs:446-451`): back to master's one line.
+  - In `pin_old_ways`: the `pin_wide` / `all_bundles` split and the compare against laid ways.
+- **Changes:**
+  - `TrackRec::set` doc: "on 2+ tracks; a single track holds none, its mark is `way != 0`".
+  - `bundle_ways.rs#unit` says whether its way came from votes: its way becomes `Voted(bool)`, `Fallback(bool)` or
+    `Split` (or a `voted` bool beside the `Option`). `derive_bundle_ways` and `auto_way_of` read the direction as now.
+  - save.rs's level-13 line: "below it a load pins any 2+ track the new rules move (`pin_old_ways`)".
+- **Load pin rule, `bundle_ways.rs#pin_old_ways(body)`, saves below body 13:**
+  1. `old_run` per 2+ track: `laid_ways` (held tracks both ways, so they never differ). Except in a body 11 or 12
+     save, a 3+ track whose unit is voted while every double counts as set runs that vote. To get it: mark every unset
+     double track set, `touch_all` and derive (singles then read doubles by their laid way too, as level 12 did),
+     trace each automatic 3+ track's unit with fresh caches and keep `Voted(d)`, then clear the marks just added.
+     Skip this when body < 11 or there is no 3+ piece.
+  2. As in the tree: every double track (and below 11, every 3+ track) that a single is Link-joined to with an end id
+     is set.
+  3. Derive; then until none would: every unset 2+ track whose `slot_ways` differs from `old_run` is set with
+     `way = old_run` (written on the record, then `repair`; not `set_slot_way`, which clears `held`); derive all 2+
+     pieces again.
+  - Why not the review's "pin a 3+ track whose unit fell to the fallback": a quad track joined one to one onto an
+    automatic double falls to the fallback, which picks the double's laid way, the same vote level 12 gave it. A pin to
+    its laid way would turn it around. Also, under R55 an automatic double beside a 3+ unit (not through-joined) stops
+    voting into it, which can move a 3+ track with no fallback involved. One compare against what ran covers all three.
+  - Cost: one extra derive at load, only for level 11/12 saves that hold a 3+ piece, once per save (a save then
+    writes level 13). The review's perf_bench NYC load run (finding 5) measures it.
+- **The two tests, restated so each fails without its fix:**
+  - `t6080_reversed_double_keeps_its_way` (exact_tests.rs), `double_line()`:
+    - before any change, an exact line at Mid is offered the opposite circle on slot 0 of the automatic double (shows
+      the scene can offer it);
+    - reverse both tracks (`set_tracks_way(&[main, main], &[0, 1], ..)` with the two ways swapped), so Mid keeps a
+      platform on each side and both tracks are set;
+    - for the side slot 0 does not carry, no circle on slot 0; click that side's circle on slot 1; `slot_ways(main)`
+      is still the swapped pair, both set.
+    - Fails on master: `place_flexible` there is `n >= 2 && !(n >= 3 && set)`, so slot 0 is offered.
+  - `t6080_a_level12_save_runs_as_it_did` (bundle_ways_tests.rs), both running sides. Expected ways are literals
+    written from the level-12 rules, never the original network's own `all_ways`:
+    - A. a default double; at one end a one-way single, set against slot 0's laid way, Auto-joined; at the other a
+      single Link-joined with an end id. After `encode_level12` and a load: the double runs its laid ways, slot 0 is
+      set, slot 1 is not, both singles' `edge_way` match their literals. Fails with the double pin removed.
+    - B. two quads joined one to one, nothing else voting; the shorter one's track k has a non-default way and `set`
+      false (written on the record, as an old exact click left it). After load both run their laid ways, that track
+      is set, the longer quad's track k is not. Fails on the current tree (finding 2).
+    - C. a quad joined one to one onto an automatic default double, the quad's joined track laid against the
+      double's. After load the quad's track runs the double's way and is not set. Fails under the review's
+      fallback-only pin.
+    - `let _ = (s_link, s_side)` goes: each named single is asserted.
+- **Readers of what moves (git grep on tree HEAD, 12-10):**
+  - A single's `set` (false again, as on master; each reads false there today): tracks.rs#repair (owner), #widened,
+    #keep_one, #set_slot_way (returns on n < 2); wasm/crossings.rs#segment_ops (:283, `..*r`); loops.rs#loop_tracks
+    (:293), #extend_tracks (:403-404); net/corridor.rs#alike_across (:354); wasm/crossovers.rs
+    #reconstruct_turnback_record (:1528-1569), #sketch_cleanup_turnbacks (:1717-1723); save/encode.rs#body_at
+    (`player`), save/decode.rs#read_body; wasm/snapshot.rs#set_way_tracks and wasm/platforms.rs#place_flexible (both
+    2+ only).
+  - The unit's voted flag: bundle_ways.rs#unit (owner), #derive_bundle_ways, #auto_way_of, #pin_old_ways.
+  - `pin_old_ways`: save/decode.rs#decode_read_at only.
+  - T-6069 adds the one per-track read, `Tracks::is_set(slot)` (`n == 1` reads `way != 0`, else `set`); L1 adds none.
+- **Worker, from its current tree:**
+  - tracks.rs back to the model (2 spots, the doc) and `unit`'s voted flag: about 15 min;
+  - `pin_old_ways` as above: about 25 min;
+  - the two tests restated: about 20 min;
+  - the docs this plan lists, none in the tree yet (track-rules R55 and its divergence row, R12, track-and-service.md
+    6.1, wiki/read/tracks.md, DECISIONS under T-4758) and the two L1 changelog items: about 15 min;
+  - `agent_cargo.py test --full`, the save checks, gates: about 15 min with the WASM queue.
+  - **About 90 min.** Any test that fails unexpectedly: stop and ask (CLAUDE.md), never drop an assertion.
+
 **Orchestrator 14, 12-10:** the Neon plan check passed with fixes (notes/T-6080-check.md, section 5). Its gaps are part of
 this plan: landing 1 (T-6082) takes the t5140 exact test, the `>= 3` gate in `auto_way_of`, the level-12 encode gate and
 `Tracks::widened` clearing `set` on a single track; landing 2 (T-6080) takes the two shift-right-click mismatches
