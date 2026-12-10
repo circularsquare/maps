@@ -238,6 +238,32 @@ class ClashAndTickTest(unittest.TestCase):
         self.assertEqual(len(got), 1)
         self.assertIn("unplanned: t1 (T-1) changed sim/x.rs (c_fn)", got[0][0])
 
+    def test_unplanned_lines_groups_files_per_tree_and_resends_only_on_new_file(self):
+        root = testroot.make(self)
+        (root / "notes" / "board-live.json").write_text(json.dumps({
+            "agents": [{"name": "a1", "tree": "t1", "task": "T-1"}],
+        }), encoding="utf-8")
+        two = [
+            {"tree": "t1", "file": "trainworld/tools/y.py"},
+            {"tree": "t1", "file": "trainworld/sim/x.rs", "fns": ["c_fn"]},
+        ]
+        told = set()
+        with mock.patch.object(watch, "overlap", return_value=two):
+            got = watch.unplanned_lines(told)
+        self.assertEqual(got, [
+            ("unplanned: t1 (T-1) changed sim/x.rs (c_fn); tools/y.py, outside its launch --files; its report owes one line on why", ["T-1"]),
+        ])
+        # Same files or only a dropped file: nothing re-sent.
+        with mock.patch.object(watch, "overlap", return_value=[two[1]]):
+            self.assertEqual(watch.unplanned_lines(told), [])
+        # A new file joining the tree's list re-sends one combined line for the tree.
+        joined = [two[1], {"tree": "t1", "file": "trainworld/tools/z.py"}]
+        with mock.patch.object(watch, "overlap", return_value=joined):
+            got = watch.unplanned_lines(told)
+        self.assertEqual(got, [
+            ("unplanned: t1 (T-1) changed sim/x.rs (c_fn); tools/z.py, outside its launch --files; its report owes one line on why", ["T-1"]),
+        ])
+
     def test_tick_routes_by_owner_skips_undue_looks_and_writes_state(self):
         root = testroot.make(self)
         (root / "TASKS.md").write_text(

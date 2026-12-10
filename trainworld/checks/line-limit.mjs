@@ -14,9 +14,10 @@ const NEAR = 100;
 const SOURCE = /\.(rs|ts|tsx|py|mjs|js|css)$/;
 // tests (incl. the #[cfg(test)]-only demand/t720.rs and intercity/t<N>.rs), checks/t<N>* task checks, scratch in
 // notes/, vendored or minified scripts, and generated WASM bindings
-const EXEMPT = [/_tests\.rs$/, /(^|\/)tests(\.rs$|\/)/, /\.test\.tsx?$/, /(^|\/)test_[^/]*\.py$/, /^trainworld\/checks\/t\d+[^/]*\.(mjs|py)$/,
-  /^trainworld\/notes\//, /\.min\.js$/, /^trainworld\/app\/public\//, /^trainworld\/app\/src\/wasm\//,
-  /^trainworld\/sim\/src\/demand\/(?:t720|intercity\/t\d+)\.rs$/];
+const TEST_RE = [/_tests\.rs$/, /(^|\/)tests(\.rs$|\/)/, /\.test\.(?:tsx?|m?js)$/, /(^|\/)test_[^/]*\.py$/,
+  /^trainworld\/checks\/t\d+[^/]*\.(mjs|py)$/, /^trainworld\/sim\/src\/demand\/(?:t720|intercity\/t\d+)\.rs$/];
+export const isTest = (rel) => TEST_RE.some((re) => re.test(rel));
+const EXEMPT = [...TEST_RE, /^trainworld\/notes\//, /\.min\.js$/, /^trainworld\/app\/public\//, /^trainworld\/app\/src\/wasm\//];
 
 export const gated = (rel) => rel.startsWith('trainworld/') && SOURCE.test(rel) && !EXEMPT.some((re) => re.test(rel));
 export const countLines = (text) => (text ? text.split('\n').length - (text.endsWith('\n') ? 1 : 0) : 0);

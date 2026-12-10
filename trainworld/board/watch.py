@@ -21,7 +21,7 @@ Looks and cadences:
 - busy: core claims at 12+ for over 20 minutes (every minute, at most once an hour; T-4213);
 - quiet: board agent whose tree and run log stayed unchanged for 45 minutes (every 5 minutes; T-4665);
 - clash: two open trees, or a tree and the main tree's uncommitted work, changed the same file (every 5 minutes; T-5761);
-- unplanned: board tree changed a non-doc file or function outside its launch --files (every 5 minutes; T-6087);
+- unplanned: declared board tree changed non-doc, non-test files outside its launch --files, one line per tree (every 5 minutes; T-6087, T-6095);
 - land together: 2+ finished unread trees with work and no landing.lock (every 5 minutes);
 - missing: a shared place (data/ folder, notes/, TASKS.md) lost SHARED_MIN or vanished since the last listing (every 15 minutes
   and after each landing, notes/watch-shared.json; T-5728; freeze rotation skipped, T-5778);
@@ -220,23 +220,33 @@ def clash_lines(told, root=None):
 
 
 def unplanned_lines(told, root=None):
-    """(line, task_ids) for each non-doc file a board tree changed outside its launch --files (checks/overlap.mjs),
-    once per tree and file; told holds the keys reported, and a file no longer reported leaves it."""
+    """(line, task_ids) for each declared board tree with non-doc, non-test files changed outside its launch --files
+    (checks/overlap.mjs): one line per tree, re-sent only when a new file joins its list; told holds per-(tree, file)
+    keys reported, and a file no longer reported leaves it."""
     found = overlap(["unplanned"], root)
     if found is None:
         return []
     by_tree = tree_tasks(root)
-    now = {}
+    grouped = {}
+    now = set()
     for u in found:
         tree = u["tree"]
         rel = u["file"].removeprefix("trainworld/")
-        key = f"unplanned: {tree} {rel}"
-        tids = list(dict.fromkeys(by_tree.get(tree.lower(), ())))
         fns = f" ({', '.join(u['fns'])})" if u.get("fns") else ""
+        grouped.setdefault(tree, {})[rel] = f"{rel}{fns}"
+        now.add(f"unplanned: {tree} {rel}")
+    out = []
+    for tree in sorted(grouped):
+        files = grouped[tree]
+        if not any(f"unplanned: {tree} {rel}" not in told for rel in files):
+            continue
+        tids = list(dict.fromkeys(by_tree.get(tree.lower(), ())))
         label = ", ".join(tids) or "no task"
-        line = f"unplanned: {tree} ({label}) changed {rel}{fns}, outside its launch --files; its report owes one line on why"
-        now[key] = (line, tids)
-    out = [now[k] for k in sorted(set(now) - told)]
+        listing = "; ".join(files[rel] for rel in sorted(files))
+        out.append((
+            f"unplanned: {tree} ({label}) changed {listing}, outside its launch --files; its report owes one line on why",
+            tids,
+        ))
     told.intersection_update(now)
     told.update(now)
     return out

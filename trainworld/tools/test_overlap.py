@@ -401,6 +401,40 @@ class FunctionOverlap(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(json.loads(p.stdout), [{"tree": "a", "file": TS_FILE}])
 
+    def test_unplanned_skips_undeclared_trees(self):
+        self.write(self.tree("a"), RS_FILE, RS_BASE.replace("        1\n", "        10\n"))
+        self.write(self.tree("a"), TS_FILE, TS_BASE.replace("import { a } from './a';", "import { a, b } from './a';"))
+        self.write(self.tree("b"), TS_FILE, TS_BASE.replace("return 1;", "return 10;"))
+        for a_row, b_row in (
+            ({"name": "a", "tree": "a"}, {"name": "b", "tree": "b", "files": []}),
+            ({"name": "a", "tree": "a", "files": None}, {"name": "b", "tree": "b", "files": ["   "]}),
+        ):
+            self.board([a_row, b_row])
+            p = self.node("unplanned")
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(json.loads(p.stdout), [])
+
+    def test_unplanned_skips_test_files(self):
+        self.board([{"name": "a", "tree": "a", "files": ["sim/x.rs#b_fn"]}])
+        for rel in (
+            "trainworld/sim/x_tests.rs",
+            "trainworld/sim/tests.rs",
+            "trainworld/sim/tests/route_tests.rs",
+            "trainworld/app/y.test.ts",
+            "trainworld/checks/x.test.mjs",
+            "trainworld/tools/test_foo.py",
+            "trainworld/checks/t4153-net.mjs",
+        ):
+            self.write(self.tree("a"), rel, "// test\n")
+        p = self.node("unplanned")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout), [])
+        # A real non-test file in the same declared tree is still reported.
+        self.write(self.tree("a"), TS_FILE, TS_BASE.replace("return 1;", "return 10;"))
+        p = self.node("unplanned")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout), [{"tree": "a", "file": TS_FILE, "fns": ["topA"]}])
+
 
 if __name__ == "__main__":
     unittest.main()

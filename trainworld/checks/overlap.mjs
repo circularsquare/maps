@@ -5,7 +5,7 @@
 // and folders are refused at launch; an unknown name or stored bare path counts as the whole file).
 //   node trainworld/checks/overlap.mjs [--json]                       the clashes now (board/watch.py prints them as "clash:")
 //   node trainworld/checks/overlap.mjs launch <tree> [--files a,b#f]  why a new tree may not start (tasks.py launch); exit 1 when refused
-//   node trainworld/checks/overlap.mjs unplanned                      non-doc files/parts each board tree changed outside its --files, as JSON
+//   node trainworld/checks/overlap.mjs unplanned                      non-doc, non-test files/parts each declared board tree changed outside its --files, as JSON
 //   node trainworld/checks/overlap.mjs work <tree>...                 the named trees with work a landing would take, as JSON
 // agent-tree.mjs finish and land refuse up front when the main tree's dirty files meet the landing (mainBlockers).
 // The owners and their parts are read from git on every call, never stored, so they can't go stale; only the declaration sits on the board row.
@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { changedFiles } from './line-limit.mjs';
+import { changedFiles, isTest } from './line-limit.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
 // Files trees change without planning to (the save format, the worker allowlist): a launch that declares no
@@ -243,7 +243,7 @@ function ownerPartsFor(o, file, root, cache) {
   return held ? parts : undefined;
 }
 
-// Non-doc files in `o.changed` not covered by `o.declared`: [{ file, fns? }]. Main tree and undeclared trees give [].
+// Non-doc, non-test files in `o.changed` not covered by `o.declared`: [{ file, fns? }]. Main tree and undeclared trees give [].
 export function unplanned(o) {
   if (o.name === MAIN || !o.declared?.length) return [];
   const declByFile = new Map();
@@ -256,7 +256,7 @@ export function unplanned(o) {
   }
   const out = [];
   for (const file of [...new Set(o.changed)].sort()) {
-    if (isDoc(file)) continue;
+    if (isDoc(file) || isTest(file)) continue;
     const declared = declByFile.has(file);
     const decl = declByFile.get(file);
     if (declared && decl === null) continue;
@@ -275,7 +275,7 @@ function boardTrees(root) {
     const byTree = new Map();
     for (const a of b.agents ?? []) {
       const t = path.basename(String(a.tree ?? '').replace(/[/\\]+$/, ''));
-      if (t) byTree.set(t, [...(byTree.get(t) ?? []), ...(a.files ?? []).map(normPath)]);
+      if (t) byTree.set(t, [...(byTree.get(t) ?? []), ...(a.files ?? []).filter((s) => String(s).trim()).map(normPath)]);
     }
     return byTree;
   } catch { return new Map(); }
