@@ -54,7 +54,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5767 [P2] {L:world-tooling} World plan state build resumes per country after a crash
   - Context: Her 12-07 19:45: restart allowing partial progress. Since T-5756 a full rerun takes about 40 min with per-country gap-fill caches. Her 12-07 23:15: leave it; start only if a state rebuild crashes or runs past about 2 h, freeze or not. Estimate 60-90 min.
   - Goal: A rerun after a crash loads every country already finished and starts at the failed one; a test kills a build midway and resumes it.
-- T-5779 [P3] {L:world-tooling} Register step's zone summary uses more than one core (taking, 2026-12-10, agent t5779)
+- T-5779 [P3] {L:world-tooling} Register step's zone summary uses more than one core
   - Context: Spain's market-only join 12-07 (batch 20261207-221455) spent 46 of its 64 min in register, mostly zone_summary over all 4,826 packs on one core; every join pays it. Tooling freeze: after 12-14. Estimate 45 min.
   - Goal: zone_summary in register runs on the job's granted cores and only re-reads packs that changed; the next join's register step under 10 min.
 - T-5810 [P2] {L:world-tooling} No upper population limit for whole-unit rows
@@ -536,7 +536,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5907 [P3] {L:map-look} Dark bands on the map, one general fix
   - Context: Her 12-09: we've fixed dark bands before; no more case by case. Latest: a band across Palawan (Discord, artifacts/trainworld/scratch/triage/triage-2026-12-09.md). First find the earlier band fixes (ARCHIVE, git log) and the shared cause, then fix that once.
   - Goal: No dark bands anywhere on the map, by one rule rather than per place
-- T-6078 [P2] {L:map-look} Delete the per-line band sweep and its checks
+- T-6078 [P2] {L:map-look} Delete the per-line band sweep and its checks (taking, 2026-12-10, agent t6078)
   - Context: Stage 4 of the line-drawing redesign (notes/draw-redesign-design.md L4): bandSweep.ts and lineBands' per-line layout go, worker imports and the t1799, t4153, t2222 checks and docs follow. About 75 min.
   - Goal: The old per-line band layout is gone and nothing reads it
   - Other: Plan: notes/draw-redesign-design.md
@@ -547,6 +547,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Today Profit mode caps at 300% dark blue, so busy stretches above 300% look identical. You asked 2026-12-10 for a wider green band and gradual steps up to 1000% with the green lightened to match its neighbors.
   - Goal: Profit mode colors run 0% red, 50% orange, 95% yellow, 110% yellow-green, 160% lightened green, 250% light blue, 500% blue, 1000% indigo, with map docs updated and one screenshot.
   - Other: Proposed hexes and code pointers in notes/T-6100.md (trivial palette tweak).
+- T-6104 [P2] {L:map-look} Lines step outward at a short single-track stretch
+  - Context: Found by T-6078 (12-10): easeChain puts both eases on the narrower side, so on a single track shorter than an ease (150 m between doubles) the lines move outward up to 0.275 line widths on straight track, the sideways step she objected to (draw-redesign-design.md). Fix: two eases that would cross fit inside the piece. First test: shape B, in notes/T-6104.md.
+  - Goal: On straight track lines never step sideways at a short single-track stretch; shape B passes
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
@@ -618,7 +621,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: App slice done: removed track leaves the selection bar and panel at the confirm. Left: the 4-track pair crossing and OneWayReach error in sim, after T-5414. Notes: notes/T-5499.md.
   - Goal: Fix 4-track junction pair matching, misleading OneWayReach message (issues.ts), and post-undo UI refresh.
   - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
-- T-5683 [P1] {L:track-rework} Stop markers read the stored route, as clicks do
+- T-5683 [P1] {L:track-rework} Stop markers read the stored route, as clicks do (taking, 2026-12-10, agent t5683)
   - Context: Merge G5 (her 12-10 yes): notes/T-5537-reslice.md landing 6 (markers read the stored route; the old insert search goes) plus T-6006 (marker and click share one already-a-stop test). About 110 min, mostly deletion; drop T-6006's part first if long. After T-5686.
   - Goal: Stop markers show what a click would do, from the stored route and one shared already-a-stop test
 - T-5687 [P1] {L:track-rework} {after:T-5683} Delete the rest of the stop router
@@ -656,7 +659,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-10 quad rejoin (shots her-8800-2026-12-10/quad-rejoin-*.png). Diagnosis artifacts/trainworld/review/t6081-diagnosis-2026-12-10.md: end targets per piece not per free end, pairing blind to direction, 2-track scissors, false converging marker (node_unusable). New track meets loose ends one to one. Marker fix ~20 min any time; rejoin ~90 min Neon after T-5880, Rust test first.
   - Goal: Laying track between loose ends rebuilds it one to one, matching its ghost; opposite ways meeting show the converging or diverging badge
   - Other: Plan: notes/T-6081-plan.md (landing 2; landing 1 is T-6085)
-- T-6082 [P2] {L:track-rework} One set-or-automatic mark for every track
+- T-6082 [P2] {L:track-rework} One set-or-automatic mark for every track (taking, 2026-12-10, agent t6082)
   - Context: Landing 1 of notes/T-6080-plan.md (track-rules R55, her 12-10): each track stores one mark, set by you or automatic, at any count; the three count-based rules and their code go. tracks.rs, bundle_ways.rs, compile.rs voted_ways, platforms.rs place_flexible, snapshot.rs, save encode/decode; save level 13; old doubles off the default way load as set. One edit_bench NYC owed. About 85 min, Neon.
   - Goal: Each track is set or automatic at any count, from one stored mark, and the count-based direction rules are gone
   - Other: Plan: notes/T-6080-plan.md
@@ -677,7 +680,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5862 [P1] {L:track-simplify} {after:T-6099} Delete slot stations and the station turning code
   - Context: Landing 4 of notes/T-5481-design.md: the by-slot and by-axis branches of the five edit tools, the PlatformAt::Slot variant and its ~33 test sites, axis_relay_ops, shift_slot_stations, axis_slots, the slot_station guards, clear_station_ops if T-5860's finding 3 was taken, and validate's "a by-track station is on its home piece" (from T-6062's plan); then `homed` (world/remap.rs) passes `&[], false` as T-6062's plan step 7 said (T-6062 kept its Slot read while platpic/passing still make slot platforms; close check artifacts/trainworld/review/close-check-T-6062-2026-12-10.md). Check whether StationData::one can read its way from the platforms, else leave it to T-5656. Neon, about 75 minutes.
   - Goal: One way to save a platform, its track, and no code that turns or mirrors a station
-- T-6099 [P1] {L:track-simplify} Stations on blueprint track take their home piece
+- T-6099 [P1] {L:track-simplify} Stations on blueprint track take their home piece (taking, 2026-12-10, agent t6099)
   - Context: Landing A of notes/T-5862-plan.md: home_at falls back to laying on blueprint tracks (blueprint platforms are supported, T-4849), so no tool needs slot or by-axis stations on track: pinned_at, way_station_ops, move_platform's slot tail with axis_slots, passing's no-home branch and the joint station move (StationClear, with_clear, clear_station_ops) go. About 55 min, Neon.
   - Goal: Every station with track ends on a live piece has a home piece after any edit or load, blueprint track included, and the tools that made slot platforms are gone
   - Other: Plan: notes/T-5862-plan.md (landing A)
@@ -728,6 +731,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6092 [P2] {L:checks} Agent runs recognise their own process, not a reused pid
   - Context: 12-10: a dead Neon run from 12-02 showed as running for 8 days, because its pid had been reused by a Chrome renderer of hers. gemini_agent.py stop would have taskkilled that Chrome tree. Store each pid with its process start time and check both (gemini_agent, claude_agent, cores.py claims). Real data-loss risk, so the tooling freeze allows it. About 30 min.
   - Goal: A run or core claim whose process is gone shows as gone, and stop never touches another program's process
+- T-6103 [P2] {L:checks} Asks and acks always get filed
+  - Context: Her 12-10 yes ('yeah sure file asks and acks'): reports.py read refuses a report whose Ask Anita line isn't filed with asks.py; each new DECISIONS.md line names the ask, ack or her words behind it, checked where DECISIONS edits are checked. Tooling; her ask lifts the freeze. About 45 min, Neon after an Opus plan.
+  - Goal: No Ask Anita line or decision reaches master without a filed ask, ack or her words behind it
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
