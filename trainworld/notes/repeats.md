@@ -118,3 +118,18 @@ meanwhile.
 - Claimed fixes: `T-4208`, `T-4210`, `T-4136`, `T-5128` (`bend()` pivot fix).
 - Why they didn't reach her (12-04 trace): `T-4210` only enabled local curve drawing (`ghostLocal.ts::ghostTangent`) for chained `free -> free` starts. Between worker `preview_route` replies (16–250 ms pacing), `drawGhost` (`trackDraw.ts:626-634`) still falls back to `bend()` for every start on existing track/node/station (`st.end.kind !== "free"`), snap targets, quad/tram/busway, or non-4 m spacing. `bend()` warps the previous curve with radial smoothstep (`eased`), pinning the base to the old direction while pulling the tip to the cursor, creating an S-curve that snakes behind the mouse until the next sim reply snaps it.
 - Open: `T-5443` [P1] (`invariant fix`). Replace the smoothstep `bend()` fallback with unified local curve computation across all start kinds and track widths/modes. Closes when Anita confirms on 8800.
+
+## Bare track shows between lines sharing a track (Kaubamaja tram loop)
+
+- Her words: 12-05 (screenshot, Kaubamaja): red and orange lines on the single tram loop drawn thin, split to either
+  side of the bare grey tram track. 12-10 (on `d31e7c44c`): "huh, i feel like we've had like at least 5 tasks to try to
+  address this but loading into 8800 im still seeing this track drawing issue where the gray track line shows up when
+  it shouldn't. there's only a red and a pink line here. but we draw it with a huge gap between them, and a weird gray
+  thing in between." (`artifacts/trainworld/review/her-2026-12-10-tallinn-gap.png`)
+- Claimed fixes: T-5398 (12-03, band width = slot), T-2141 (12-04, ribbon pull), T-5464 (12-05, Traffic view only),
+  T-5473 (12-05), T-5878 (12-09), T-5854 (12-09). Open: T-5464 [P1, held after core cleanup by her 12-05 answer],
+  T-6004 [P2, Bastioni, a different case].
+- Why they didn't hold: lineBands gives the loop's two lines the outer slots of the double's 3-line ribbon (the hold
+  and fit/snap curve carry it over the loop), leaving line 1's slot empty over the tram track. Every fix changed widths,
+  pulls or the sim's rows; none changed which slots exist. T-5464 found it on 12-05 and was held.
+  Diagnosis: artifacts/trainworld/review/tallinn-gap-diagnosis-2026-12-10.md.
