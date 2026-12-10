@@ -1,0 +1,37 @@
+### Simplicity & the builder's `spreads_laid` / `_with` addition
+
+**Not the simplest model, and it introduces a stale-spread bug.**
+
+`move_plan_rows` is already inside `try_with_planned_view`, which sketches ops onto `self.w` and unsketches them on exit ([move_plan.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/move_plan.rs#L19-L39)). Instead of putting the planned spreads onto the sketched `Network`, the builder built a side-channel `&Spreads` (`Network::spreads_laid`) and threaded it only into new `_with` variants of `rail_polylines_in` and `platform_way_in`. That leaves every other `Network` reader called inside `move_plan_rows` reading `net.spread_all()` — the **old** stored spreads:
+
+1. **Blocking — `station_slot_offs` in `move_plan_rows` reads stale `spread_all()`** ([move_plan.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/move_plan.rs#L529), [move_plan.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/move_plan.rs#L555); patched lines 539 and 565).
+   `net.station_slot_offs` ([stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L684-L686)) calls `slot_offs_at` → `track_off_at` → `track_moved_at` → `spread_push_at` → `self.spread_all()` ([drawn.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/drawn.rs#L48), [drawn.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/drawn.rs#L152-L181)). When a built island station is slid, `slot_offs` at the new spot is computed against the old spot's spread (returning unparted offsets like `[-2, 2]`), so `stationSpans` in [movePlan.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/movePlan.ts#L311) sizes/positions the planned station box as if the tracks were unparted.
+2. **Blocking — `RailAt::new` still reads stale `spread_all()` for `Join::Link` ends** ([polylines.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/polylines.rs#L58), [drawn.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/drawn.rs#L115)).
+   Even inside `rail_polylines_with` / `platform_way_with`, `RailAt::new` calls `net.linked_end_offs(e)`, which calls `self.spread_push_at` → `self.spread_all()`. A 1-track piece linked to a pushed end of a wider piece will still ramp to the old spread.
+3. **Simpler model:** Inside `move_plan_rows`'s `try_with_planned_view` closure, turn `planned_spreads`'s `(cluster, pushes)` into `Op::Spread` ops (leader gets `pushes`, other cluster members cleared if non-empty, as in [ops.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/ops.rs#L334-L341)), apply them with `this.w.sketch(Op::Batch(spread_ops), false)` and roll them back with `this.w.unsketch(sp_inv)` before leaving the closure.
+   - `net.spread_all()` itself then holds the planned spreads, so `station_slot_offs`, `linked_end_offs`, `platform_way_in`, and `rail_polylines_in` all see them automatically.
+   - `Network::spreads_laid` ([spread.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread.rs#L1593-L1637)), `rail_polylines_with`, and `platform_way_with` ([polylines.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/polylines.rs#L201-L216), [polylines.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/polylines.rs#L775-L795)) disappear completely (zero edits to `spread.rs` or `polylines.rs`).
+   - Cost is the same: `Op::Spread` touches no edges or nodes, so `derive_with` ([derive.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/derive.rs#L70-L76)) only clears `spread_index` in O(1), and `spread_all()` rebuilds once and caches.
+
+**`spread_all` cache invalidation (as written):** Correct. `spreads_laid` does not write `self.spread_index`, `spread_all` still caches `Arc::new(self.spreads_laid(&[]))`, all invalidation sites ([derive.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/derive.rs#L75), [edit.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/edit.rs#L297), [spread.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread.rs#L1589), [stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L108), [stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L992), [stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L1051)) are intact, and `multi_piece_owners` is equivalent to the previous loop.
+
+---
+
+### Checklist review
+
+1. **Plan completeness & unplanned changes:**
+   - Every item in [T-5859.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-5859.md) is present (rail block + anchor ways in `move_plan_rows`, `move_plan_spreads`/`movePlanSpreads` deleted, `MovePlanView.rails` + `MovePlanAnchor.way`, `buildMovePlanDraw` using `drawnEdge` + `platformWayLine`, `addPiece`/`shifted`/`parallelTracks`/`isWideDouble` deleted, `isApart` folded to `pairLane`, `strokeWidth.test.ts` and stale comments updated).
+   - **Non-blocking nit:** missing space after `=` in `let slot =net.edge_recs...` ([t5859-diff.patch](file:///C:/Users/anita/projects/maps/artifacts/trainworld/gemini/t5859-diff.patch#L817)) — disappears once `polylines.rs` is left untouched.
+2. **All readers of deleted code & changed layout:**
+   - Checked via `git grep`: no remaining production or test readers of `addPiece`, `parallelTracks`, `isWideDouble`, `movePlanSpreads`, `move_plan_spreads`, `MovePlanView.spreads`, or `trackStrokes.ts`'s `shifted`.
+   - The only other `move_plan_rows` reader is [move_plan_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/move_plan_tests.rs#L53-L56), which reads only `rows[0]` and `rows[1]` (unchanged).
+3. **Wrong drawing:**
+   - **Blocking:** Stale `slot_offs` on slid stations (Finding 1 above) and stale `linked_end_offs` on linked singles (Finding 2 above).
+   - Doubles/busways/plain singles in `buildMovePlanDraw` and `networkEdges.ts`: `addDrawn` handles `kind === 4` (busway) on `pts` with `lane = 0`, `pairLane` splits wide/spread doubles (`gap > 2 * HALF_GAP_M + 0.05` or mismatched vertex counts) into track-by-track `F_MEMBER` strokes and keeps 4 m doubles as one stroke, and `networkEdges.ts:624`/`646` still sets `byTrack = F_MEMBER` and matches `c.flags` in the cache.
+4. **Cost:**
+   - Strictly better than master: removes the second `try_with_planned_view` call and `move_plan_spreads`'s full `0..net.node_count()` scan; `planned_spreads` looks up touched stations from `stored.on(e)`, `leads_at` only visits endpoints of `drawn`, and `rail_polylines` / `platform_way` run only on touched pieces/anchors.
+5. **Tests:**
+   - `t4864_same_track_clamping_and_move_plan_rails` ([t5859-diff.patch](file:///C:/Users/anita/projects/maps/artifacts/trainworld/gemini/t5859-diff.patch#L733-L790)) tests observable rail gap behaviour at the new and old station spots.
+   - **Non-blocking (becomes a regression check for Finding 1):** It does not assert that the slid anchor's `slot_offs` in `move_plan_rows` reflect the parted tracks at the new spot (`(offs[0] - offs[1]).abs() > pitch + 1.0`). Adding that assertion will verify the fix.
+
+VERDICT: FAIL - redo simpler: sketch the planned Op::Spread ops onto the planned view (and unsketch them) instead of adding spreads_laid and _with variants, so station_slot_offs, linked_end_offs, platform_way_in and rail_polylines_in all read the planned spreads from spread_all()
