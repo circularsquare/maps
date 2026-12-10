@@ -45,6 +45,9 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
   6 mean start the next job. `cores.py` holds world claims to 6 (the `world` pool: queue jobs, world runs and world
   workers join it themselves; a hand claim joins with `--pool world`). Set `world_cores` in `notes/rebuildq.json` to 6
   when nothing else of your own runs beside the queue, and 4 when you want 2 for a hand run or workers (her 12-10).
+  A running job keeps the cores it claimed: work that needs 2 more behind a 6-core run waits for it to end; never stop
+  the run for it unless she asks for that work first (her 12-10: "if ur stuk with a 6 core run and u need 2 more, just
+  wait, its fine").
 - No tooling tasks unless she asks: a repeat failure goes to her with the general fix you would file.
 - A country whose fit can't get near its census goes to her; no automatic local exception (her 12-07).
 - Any fit lever weighs a commute by distance only, never by whether it crosses a zone line (her 12-08 16:25).
