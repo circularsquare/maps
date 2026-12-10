@@ -1051,12 +1051,54 @@ fn outings_weigh_samples_by_their_cells_distance() {
     }
 }
 
+/// T-6031: an errand cell moved from 500 m to 499 m from home loses its trips, and the farther
+/// cell the home keeps gets none of them (a partly cut cell keeps only its uncut weight share).
+#[test]
+fn cut_trips_are_not_spread_onto_kept_ones() {
+    // a home at x = 0, an errand cell `near` metres out in its zone and one 2.1 km out in the next
+    let open = |near: f32, salt: u32| {
+        let errands = vec![0.0f32, 10.0, 10.0];
+        let city = pack::City {
+            name: "cut".into(),
+            h3: vec![1, 2, 3],
+            x: vec![0.0, near, 2100.0],
+            y: vec![100.0; 3],
+            pop: vec![100.0, 0.0, 0.0],
+            jobs: errands.clone(),
+            region: vec![],
+            gravity: None,
+        };
+        let (h, b) = pack::write(&city);
+        let (h, b) = with_array(&h, b, "errand_jobs", &errands);
+        let (h, b) = with_array(&h, b, "leisure_jobs", &errands);
+        let mut api = DemandApi::new(&h, &b).unwrap();
+        api.lod.sampling.salt = salt;
+        api.params_mut().set_extra("central_share", 0.0).unwrap();
+        EverydayApi::beside(&api, &h, &b).unwrap()
+    };
+    // the home's errand share to each cell, averaged over draws
+    let draws = 1000;
+    let to = |near: f32| {
+        let mut out = [0.0f64; 3];
+        for salt in 0..draws {
+            let a = open(near, salt);
+            for k in (a.start[0]..a.start[1]).filter(|&k| a.destinations[k] != NONE) {
+                out[a.destinations[k] as usize] += a.share[k] as f64 / draws as f64;
+            }
+        }
+        out
+    };
+    let (cut, kept) = (to(499.0), to(500.0));
+    assert!(cut[1] == 0.0 && kept[1] > 0.3, "the near cell: {cut:?} cut, {kept:?} kept");
+    assert!((cut[2] / kept[2] - 1.0).abs() < 0.05, "the far cell: {:.4} with the near one cut, {:.4} kept", cut[2], kept[2]);
+}
+
 /// T-5984: a cell's expected errand and social trips to each destination are the same at any
 /// sample count: coarse's one sample a purpose against fine's three or four, over draws.
 #[test]
 fn trips_per_destination_hold_at_any_sample_count() {
     let two = two_cells(100.0);
-    let draws = 1000;
+    let draws = 4000;
     // per purpose, each cell's share of the home's trips, averaged over draws
     let mean = |level: u32, samples: std::ops::RangeInclusive<usize>| {
         let mut out = [[0.0f64; 3]; 2];

@@ -310,7 +310,8 @@ impl Sampler<'_> {
     /// share of its cell's trips into `share` (the same slice of `EverydayApi::share`): its weight
     /// (`draw`) over its part's (local, central) mean weight. T-5984: that mean is over `NORM_DRAWS`
     /// draws of its own, never the cell's samples, so a cell's expected trips to each destination
-    /// are the same at any sample count; its total holds on average.
+    /// are the same at any sample count. T-6031: the mean counts the draws `draw` cuts too, so a
+    /// cell's expected total drops by the weight share it cuts and its kept destinations gain nothing.
     #[inline(never)]
     fn sample(&self, oz: usize, cells: &[usize], cdf: &[f64], total: f64, out: &mut [u32], share: &mut [f32]) {
         // a cdf with central draws runs over `zones` twice, local then central
@@ -328,18 +329,18 @@ impl Sampler<'_> {
             // per part, local then central: whether it kept a sample
             let (mut parts, mut kept, mut spread_sum) = ([false; 2], 0, 0.0);
             for k in 0..n_k {
-                if let Some((d, w)) = self.draw(oz, c, zone_at(target(k)), seed, k) {
+                let (d, w, keep) = self.draw(oz, c, zone_at(target(k)), seed, k);
+                if keep {
                     (out[at + k], share[at + k]) = (d as u32, w);
                     parts[(target(k) >= mid) as usize] = true;
                     (kept, spread_sum) = (kept + 1, spread_sum + spread(seed, k) as f64);
                 }
             }
-            // over the part's kept draws only, as its samples' trips are; unweighed purposes' is 1
+            // unweighed purposes' is 1
             let mean = [(0.0, mid, parts[0], 0x2545_f491), (mid, total, parts[1], 0x1b87_3593)].map(|(lo, hi, any, mix)| {
                 let (seed, draws) = (seed ^ mix, if any && self.local.is_some() { NORM_DRAWS } else { 0 });
                 let jz = |m: usize| zone_at(lo + (m as f64 + unit(seed)) / NORM_DRAWS as f64 * (hi - lo));
-                let (sum, n) = (0..draws).filter_map(|m| self.draw(oz, c, jz(m), seed, m)).fold((0.0, 0), |(s, n), (_, w)| (s + w as f64, n + 1));
-                if n == 0 { 1.0 } else { sum / n as f64 }
+                if draws == 0 { 1.0 } else { (0..draws).map(|m| self.draw(oz, c, jz(m), seed, m).1 as f64).sum::<f64>() / draws as f64 }
             });
             let norm = (kept as f64 / spread_sum) as f32 / n_k as f32;
             for k in 0..n_k {
@@ -350,25 +351,22 @@ impl Sampler<'_> {
         }
     }
 
-    /// The cell draw `k` of `seed` picks in zone `jz` of the cdf, and its weight (T-5953: its own
-    /// distance's decay over the zone pair's); None for a trip excluded by distance, which
-    /// vanishes, all-mode denominators included, with no replacement.
+    /// The cell draw `k` of `seed` picks in zone `jz` of the cdf, its weight (T-5953: its own
+    /// distance's decay over the zone pair's), and whether its trip is kept: one excluded by
+    /// distance vanishes, all-mode denominators included, with no replacement.
     #[inline]
-    fn draw(&self, oz: usize, c: usize, jz: usize, seed: u32, k: usize) -> Option<(usize, f32)> {
+    fn draw(&self, oz: usize, c: usize, jz: usize, seed: u32, k: usize) -> (usize, f32, bool) {
         let nz = self.zones.len();
         let z = self.zones[jz % nz];
         let target = unit(seed.wrapping_add((k as u32 + 1).wrapping_mul(0x85ebca6b))) * self.mass[z];
         let d = self.members[z][self.cell_cdf[z].partition_point(|&v| v <= target).min(self.members[z].len() - 1)];
         let distance = ((self.city.x[c] - self.city.x[d]).powi(2) + (self.city.y[c] - self.city.y[d]).powi(2)).sqrt();
         let kept = if self.reach.is_empty() { local_share(distance) } else { fade_to(distance, self.reach[z]) };
-        if !(distance >= MIN_TRIP_KM * 1000.0 && kept > 0.0) {
-            return None;
-        }
         let w = match if jz >= nz { self.central } else { self.local } {
             Some(t) => ((-distance as f64 / t.decay_m as f64).exp() / t.at(self.z, oz, self.zx, self.zy, jz % nz) as f64) as f32,
             None => 1.0,
         };
-        Some((d, w))
+        (d, w, distance >= MIN_TRIP_KM * 1000.0 && kept > 0.0)
     }
 }
 

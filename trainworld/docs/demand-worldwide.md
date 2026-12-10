@@ -896,7 +896,8 @@ notes/T-420.md has the tables.
   kept. Each sample is weighed by its own cells' distance at the purpose's decay, over its part's
   (local, central) mean weight from 8 draws of its own, so each part keeps its total on average
   and a cell's expected trips to each destination do not depend on its sample count (T-5953,
-  T-5984; not airports or attractions). A method with no data of its own, so it carries over as
+  T-5984; not airports or attractions). Draws under 500 m count in that mean and then drop, so
+  the cut loses its share of the total instead of moving it onto longer trips (T-6031). A method with no data of its own, so it carries over as
   it is. Why it may not: a site far bigger than New York's largest campuses still has 100 homes,
   each standing for a wider area.
 - **Social destinations** are population, leisure jobs and parks (46 / 46 / 8%, T-196). ATUS 2023

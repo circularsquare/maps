@@ -156,7 +156,8 @@ shares gave (T-1874). **Each sample is then weighed by its own cells' distance**
 was drawn at its centre's distance, so a sample's share is multiplied by exp(-cell distance/scale)
 over the zone pair's value, and divided by that part's (local, central) mean weight over 8 draws
 of its own (T-5984, T-6007), so the cell sends as many trips as before on average and they end nearer
-home. The mean never comes from the cell's own samples, so a cell's expected trips to each
+home. Draws under 500 m count in that mean, then drop, so the cut trips are lost and the kept
+destinations gain none of them (T-6031). The mean never comes from the cell's own samples, so a cell's expected trips to each
 destination are the same at any sample count: a zone opened coarse only adds noise. Airports and
 attractions are not weighed: each site keeps its own total exactly. This is an approximation to
 continuous demand, not sampled individual travellers. It is stable across networks and reloads.
