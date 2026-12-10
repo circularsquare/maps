@@ -60,19 +60,6 @@ pub(crate) fn plats_renamed(net: &Network, ops: &mut Vec<Op>, to: impl Fn(u32, u
     );
 }
 
-/// T-4819: `ops`, an edit moving a node station onto a piece (`clear_lines`), with every line's one-way stops at the
-/// anchors `flipped` names (where the piece runs opposite the node's axis) turned with their piece
-/// (`LineData::ones_flipped`), as `plats_renamed` does picks. Joins flip stop sides in `TrackRemap::stop`.
-pub(crate) fn ones_flipped(net: &Network, ops: &mut Vec<Op>, flipped: impl Fn(u32) -> bool) {
-    lines_renamed(
-        net,
-        ops,
-        &[],
-        |l| net.line_ones(l).iter().any(|x| x.1 < 2 && flipped(x.0)) || net.line_runs(l).iter().any(|r| r.iter().any(|s| s.side < 2 && flipped(s.node))),
-        |d| d.ones_flipped(&flipped),
-    );
-}
-
 /// `ops` with `rename` applied to each line `has` names: in the batch's own op for the line where it has one, so its
 /// other changes stay, else in an op of its own after the rest where `rename` changed it. `ops` apply after `prior` (ops
 /// of the same edit), so a line `prior` sets is renamed from what `prior` leaves it, never from the network as it was.

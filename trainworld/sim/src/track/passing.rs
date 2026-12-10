@@ -10,7 +10,7 @@
 
 use super::compile::{WAY_AB, WAY_BA};
 use super::loops::{snap_window, LoopPlan, RUN_OUT_M};
-use super::net::{EdgeData, Issue, Network, PlatformAt, PlatformsAt, StationData, Where, FACE_LEFT, FACE_RIGHT};
+use super::net::{EdgeData, Issue, Network, PlatformAt, StationData, Where, FACE_LEFT, FACE_RIGHT};
 use super::params::{TrackKind, SPREAD_CLEAR_M};
 use super::tracks::{Join, TrackRec, Tracks, MAX_TRACKS};
 use super::upgrades;
@@ -254,89 +254,45 @@ impl TrackWorld {
         Ok(spread?.iter().map(|p| p.l[0].max(p.l[1]) + SPREAD_CLEAR_M + 1.0).fold(0.0, f64::max))
     }
 
-    /// `passing_ops` after the cuts: `parts` (the stretches cut out around station `n`) with their passing tracks, the
-    /// station's platforms on them, and for a station on a node its platforms and the picks naming them by slot moved.
+    /// `passing_ops` after the cuts: `parts` (the stretches cut out around station `n`) with their passing tracks and the
+    /// station's platforms on them.
     fn passing_parts(&self, n: u32, parts: &[u32], free: bool) -> Result<Vec<Op>, Issue> {
         let net = &self.net;
         let here = Issue::PassingHere { node: n };
         let sd = net.station_data(n).ok_or(here.clone())?;
         let mut ops = vec![];
-        let mut laid: Vec<(u32, Vec<(u8, usize)>, bool, usize)> = vec![];
+        let mut laid: Vec<(u32, Vec<(u8, usize)>)> = vec![];
         for &e in parts {
             let d = net.edge_data(e).ok_or(here.clone())?;
-            let (tracks, keys, left) = passing_tracks(net, e, &d, d.built && !free);
-            laid.push((e, keys, left, tracks.n() as usize));
+            let (tracks, keys, _) = passing_tracks(net, e, &d, d.built && !free);
+            laid.push((e, keys));
             ops.push(Op::Edge { id: e, data: Some(EdgeData { tracks, ..d }) });
         }
         ops.push(Op::Laid(crate::track::ends::LaidEnds::of(parts)));
         let mut at = sd.at.clone();
-        match net.home_of(n) {
-            Some((e, w)) => {
-                let Some((_, keys, _, _)) = laid.iter().find(|x| x.0 == e) else { return Err(here) };
-                // each new platform faces the old one beside it where that faces it (an island), else away from it; none
-                // where the station's platforms take no room (or at a home-piece node station, which has no faces)
-                let faced = matches!(w, Where::Mid(_)) && net.station_faced(n);
-                let face_of = |key: u8| {
-                    at.all().find_map(|p| match *p {
-                        PlatformAt::On { piece, key: k, face, .. } if piece == e && k == key => Some(face),
-                        _ => None,
-                    })
-                };
-                let recs = net.edge_recs[e as usize].recs();
-                let mut extra = vec![];
-                for &(key, slot) in keys {
-                    let first = slot == 0;
-                    // the old track beside it: the outermost one on its side
-                    let beside = if first { recs.first() } else { recs.last() }.map(|r| r.key);
-                    let toward = if first { FACE_RIGHT } else { FACE_LEFT };
-                    let island = beside.and_then(face_of).is_some_and(|f| f & if first { FACE_LEFT } else { FACE_RIGHT } != 0);
-                    let face = if !faced { 0 } else if island { toward } else { (FACE_LEFT | FACE_RIGHT) ^ toward };
-                    extra.push(PlatformAt::On { piece: e, key, along: w, face });
-                }
-                at.extend(extra);
-            }
-            None => {
-                // by the node's axis today: each platform onto the slot of the track it serves, moved past a track added on
-                // the axis's left, and one on each new track
-                let p = &net.node_ports[n as usize];
-                let k = 0;
-                let e = p.end[k] >> 1;
-                let Some((_, keys, left, count)) = laid.iter().find(|x| x.0 == e) else { return Err(here) };
-                let old = net.edge_recs[e as usize].n() as usize;
-                let as_is = (p.side[k] == 1) == (p.end[k] & 1 == 0);
-                let axis = |slot: usize| if as_is { slot } else { count - 1 - slot } as u8;
-                let moved = |a: u8| {
-                    let s = if as_is { a as usize } else { old - 1 - a as usize };
-                    axis(s + *left as usize)
-                };
-                let fresh: Vec<PlatformAt> = keys.iter().map(|&(_, s)| PlatformAt::Slot(axis(s))).collect();
-                let mut list: Vec<PlatformAt> = if !sd.at.is_empty() {
-                    sd.at
-                        .iter()
-                        .map(|p| match *p {
-                            PlatformAt::Slot(a) => PlatformAt::Slot(moved(a)),
-                            other => other,
-                        })
-                        .collect()
-                } else {
-                    let slots = net.axis_platform_slots(n);
-                    if slots.iter().any(|s| s.is_none()) {
-                        return Err(here);
-                    }
-                    slots.into_iter().flatten().map(|a| PlatformAt::Slot(moved(a))).collect()
-                };
-                list.extend(fresh);
-                at = PlatformsAt(list);
-                let (old_c, cnt, l) = (old, *count, *left);
-                super::world::plats_renamed(net, &mut ops, |m, side, s| {
-                    if m != n {
-                        return (side, s);
-                    }
-                    let ps = if as_is { s as usize } else { old_c - 1 - s as usize } + l as usize;
-                    (side, if as_is { ps } else { cnt - 1 - ps } as u8)
-                });
-            }
+        let Some((e, w)) = net.home_of(n) else { return Err(here) };
+        let Some((_, keys)) = laid.iter().find(|x| x.0 == e) else { return Err(here) };
+        // each new platform faces the old one beside it where that faces it (an island), else away from it; none
+        // where the station's platforms take no room (or at a home-piece node station, which has no faces)
+        let faced = matches!(w, Where::Mid(_)) && net.station_faced(n);
+        let face_of = |key: u8| {
+            at.all().find_map(|p| match *p {
+                PlatformAt::On { piece, key: k, face, .. } if piece == e && k == key => Some(face),
+                _ => None,
+            })
+        };
+        let recs = net.edge_recs[e as usize].recs();
+        let mut extra = vec![];
+        for &(key, slot) in keys {
+            let first = slot == 0;
+            // the old track beside it: the outermost one on its side
+            let beside = if first { recs.first() } else { recs.last() }.map(|r| r.key);
+            let toward = if first { FACE_RIGHT } else { FACE_LEFT };
+            let island = beside.and_then(face_of).is_some_and(|f| f & if first { FACE_LEFT } else { FACE_RIGHT } != 0);
+            let face = if !faced { 0 } else if island { toward } else { (FACE_LEFT | FACE_RIGHT) ^ toward };
+            extra.push(PlatformAt::On { piece: e, key, along: w, face });
         }
+        at.extend(extra);
         ops.push(Op::Station { node: n, data: Some(StationData { at, ..sd }) });
         Ok(ops)
     }

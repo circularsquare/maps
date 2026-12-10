@@ -5,7 +5,7 @@
 use super::connect_tests::{connect, new_key, scene, Scene};
 use super::*;
 use crate::track::compile::{default_way, WAY_AB, WAY_BA};
-use crate::track::net::{PlatformAt, PlatformsAt};
+use crate::track::net::PlatformAt;
 use crate::track::tracks::Tracks;
 use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near};
 
@@ -251,51 +251,6 @@ fn t4980_one_platform_pick_on_voted_quad_reads_voted_way() {
             assert_ne!(sd.one, 0, "rh {rh} slot {slot}: derived one-track way");
             assert_ne!(fed[slot] & Network::platform_way(along, (sd.one - 1) as usize), 0, "rh {rh} slot {slot}: derived way {} matches voted way {}", sd.one, fed[slot]);
         }
-    }
-}
-
-/// T-4980: releasing set ways so connections vote A A B B at a by-axis node station pins a 2-port station by slot and
-/// moves an old junction station off the junction (`Issue::StationClear` / `with_clear`) instead of refusing as `Tracks`.
-#[test]
-fn t4980_vote_sharing_way_at_by_axis_station_pins_or_moves() {
-    for rh in [true, false] {
-        // Part A: 2-port by-axis station between two 4-track pieces (loaded as an old-save station)
-        let (mut a, [w, _, m, y, _], q) = quad(rh);
-        let q2 = piece(&a, m, y);
-        for e in [q, q2] {
-            let mut d = a.w.net.edge_data(e).unwrap();
-            let mut t = Tracks::new(4);
-            for s in [0, 3] {
-                t.recs_mut()[s].join = [Join::Loose; 2];
-            }
-            for s in 1..3 {
-                t.set_slot_way(s, default_way(4, s, rh), rh);
-            }
-            d.tracks = t;
-            assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
-        }
-        let sd = StationData { name: "M".into(), at: PlatformsAt::default(), id: None, ..a.w.net.station_data(w).unwrap() };
-        let _ = a.w.net.set_station(m, Some(sd));
-        a.w.reload();
-        assert!(!a.w.net.by_track(m), "rh {rh}: starts by-axis");
-        // release slot 1 and 2 via Use automatic way (way 0): connections vote A A B B, sharing a way at m
-        assert_eq!(a.set_tracks_way(&[q, q], &[1, 2], &[0, 0]), 0, "rh {rh}: {}", a.issues());
-        assert!(a.w.net.by_track(m), "rh {rh}: 2-port by-axis station pinned by slot");
-        assert!(a.w.net.piece_shares_a_way(q) && a.w.net.piece_shares_a_way(q2), "rh {rh}: voted A A B B");
-
-        // Part B: 2-port by-axis station at a 2/4 joint x (unequal track counts: cannot pin by slot, moves onto q via StationClear)
-        let (mut b, [w, x, ..], q) = quad(rh);
-        for s in 1..3 {
-            let own = default_way(4, s, rh);
-            assert_eq!(b.set_tracks_way(&[q], &[s as u8], &[own]), 0, "{}", b.issues());
-        }
-        let sd = StationData { name: "J".into(), at: PlatformsAt::default(), id: None, ..b.w.net.station_data(w).unwrap() };
-        let _ = b.w.net.set_station(x, Some(sd));
-        b.w.reload();
-        assert!(!b.w.net.by_track(x), "rh {rh}: 2/4 joint station by-axis");
-        assert_eq!(b.set_tracks_way(&[q, q], &[1, 2], &[0, 0]), 0, "rh {rh}: {}", b.issues());
-        assert!(b.w.net.anchor_of(x).is_some() && b.w.net.by_track(x), "rh {rh}: station moved off 2/4 joint onto an anchor on q");
-        assert!(b.w.net.piece_shares_a_way(q), "rh {rh}: voted A A B B");
     }
 }
 

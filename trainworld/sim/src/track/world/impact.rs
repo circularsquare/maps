@@ -146,8 +146,7 @@ pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
     info
 }
 
-/// Whether `d` only carries live line `l` along with the track under it (`plats_renamed`, `ones_flipped`, `clear_lines`,
-/// joins): its path changed only on `pieces` the op lays or removes, its stops' sides and platforms only at stations
+/// Whether `d` only carries live line `l` along with the track under it (`plats_renamed`, joins): its path changed only on `pieces` the op lays or removes, its stops' sides and platforms only at stations
 /// the op sets or that stand on those pieces (`at`), so a platform the player picks is their edit.
 fn follows(net: &Network, l: u32, d: &LineData, pieces: &[u32], at: &[u32]) -> bool {
     if pieces.is_empty() && at.is_empty() { return false; }

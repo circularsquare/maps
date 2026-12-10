@@ -1569,39 +1569,6 @@ fn t5418_platform_across_an_inline_node_pushes_the_piece_past_it() {
     }
 }
 
-/// T-5773 (review finding 1): a way change at an old track-count node station whose wide piece is shorter than half a
-/// platform + 6.5 m (here 60 m wide piece, 120 m platform) moves the station with `geom::pos_at` and lets
-/// `check_anchor` judge (`PlatformJoint`), never refusing via `split_plan` as `PlatformNotLevel`.
-#[test]
-fn t5773_way_change_at_short_wide_piece_node_station_refuses_as_platform_joint() {
-    let mut a = api(true);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(60.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    let join = node_near(&a, 60.0, 0.0);
-    assert_eq!(a.add_route(&ends(at_node(&a, join), free(600.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
-    let st = crate::track::net::StationData {
-        platform: 120,
-        name: "S".into(),
-        named: false,
-        built: false,
-        off: false,
-        upgrades: 0,
-        berth: None,
-        day: 0,
-        one: 0,
-        fare: 0,
-        own: String::new(),
-        road: None,
-        at: Default::default(),
-        id: None,
-    };
-    a.w.apply_and_derive(Op::Station { node: join, data: Some(st) }).unwrap_or_else(|i| panic!("{i:?}"));
-    let wide = edge_at(&a, 30.0, 0.0);
-    assert_ne!(a.set_tracks_way(&[wide], &[0], &[1]), 0, "60 m wide piece cannot fit a 120 m platform");
-    let kinds = a.issue_kinds();
-    assert!(kinds.contains("PlatformJoint"), "expected PlatformJoint, got: {kinds}");
-    assert!(!kinds.contains("PlatformNotLevel"), "must not report PlatformNotLevel: {kinds}");
-}
-
 /// T-5773 (review finding 4): cutting at an anchor's middle (`mid = 0`) and at `mid ± 1 m` is accepted (R41); deleting
 /// track beyond the platform afterwards keeps the anchor and its line's paths intact (removal planner `CUT_MARGIN_M`).
 #[test]

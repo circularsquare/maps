@@ -673,7 +673,6 @@ impl LineData {
     /// gives the side and place each takes, as they are where nothing moved. True where any changed.
     pub fn plats_moved(&mut self, to: impl Fn(u32, u8, u8) -> (u8, u8)) -> bool {
         let mut any = false;
-        // (a stop's side turns with its anchor in `ones_flipped`, which the same edits run)
         for run in &mut self.runs {
             for s in run {
                 if s.side < 2 {
@@ -683,20 +682,6 @@ impl LineData {
                         s.place = Some(now);
                     }
                 }
-            }
-        }
-        any
-    }
-
-    /// T-4819: its one-way stops at the stations `flipped` names, anchors whose piece runs opposite the station's
-    /// previous axis (`clear_lines`), served from the same side of the track: a side at an anchor is a way along its
-    /// piece. Joins flip stop sides in `TrackRemap::stop`. True where any changed.
-    pub fn ones_flipped(&mut self, flipped: impl Fn(u32) -> bool) -> bool {
-        let mut any = false;
-        for run in &mut self.runs {
-            for s in run.iter_mut().filter(|s| s.side < 2 && flipped(s.node)) {
-                s.side ^= 1;
-                any = true;
             }
         }
         any
@@ -996,10 +981,6 @@ pub enum Issue {
     NoWayBack { line: u32 },
     /// T-5193: track joins the station to the line, but one-way track direction prevents reaching it.
     OneWayReach { line: u32 },
-    /// T-4877: a way set or a track added would leave two tracks running the same way into station `node` where
-    /// pieces of different track counts meet, whose platforms cannot be tied to their tracks there: planning asks for
-    /// the station to move onto `piece` (`TrackApi::with_clear`), and says it so; never shown to the player.
-    StationClear { node: u32, piece: u32 },
     /// One-way single track (T-3094) that a line cannot go round: it has no other way between its stations.
     OneWayNoWay { line: u32 },
     /// T-3332: a line stops at a one-track station only on runs that pass it on the other track, or

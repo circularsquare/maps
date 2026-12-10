@@ -979,11 +979,8 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   ("Click to add a platform", with "Costs $X" on a built station when adding the edge adds spread cost, T-4998) adds an edge (a second edge on one track is the Spanish solution; track-and-service.md "What an edge is
   for"). Any platform block of the station is dragged (T-4829, T-5183, T-5431, hover line "Drag to another side or track to
   move it"; `move_platform`): across its own track where it is an edge and that side is free, else beside another track of its
-  piece, its edges coming along with the dragged one on the side dropped on; where platforms name their tracks (anchors and
-  by-track node stations) a platform of the station already on that track trades tracks with it, keeping its own sides. A
-  by-axis node station's one-track platform moves to the other track (`stationWay`), and its two platforms first name their
-  tracks by slot, then trade as a by-track station's do (T-5444; an undoable edit, a node station's platforms laying no track);
-  a passing loop's two platforms stay. Whether a station's platforms may change tracks at all is the sim's one rule
+  piece, its edges coming along with the dragged one on the side dropped on; where platforms name their tracks on a home
+  piece, a platform of the station already on that track trades tracks with it, keeping its own sides; a passing loop's two platforms stay. Whether a station's platforms may change tracks at all is the sim's one rule
   (`platforms_move`, the picture's kind bit 4), so a block offers only gaps `move_platform` takes, and every gap it may go to
   is drawn, bare between tracks where no block is. A gap bordering two tracks takes its own track first, then a free
   one, then the nearer one to trade with. The gaps it may go to light while dragging (a drop elsewhere says "A platform can

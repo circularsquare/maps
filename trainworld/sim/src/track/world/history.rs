@@ -453,12 +453,6 @@ impl TrackWorld {
         let _ = self.apply_spread_updates(plan, &[], true, false, &mut inv, &mut t, &mut der);
         Ok(inv)
     }
-    /// T-4980: unchecked `sketch`, also returning its `Derived` (for callers reading derived ways before unsketching).
-    #[cfg(feature = "track-api")]
-    pub(crate) fn sketch_der(&mut self, op: Op) -> Result<(Op, super::net::Derived), Vec<Issue>> {
-        let (inv, _, der) = self.apply_and_derive_trial(op)?;
-        Ok((inv, der))
-    }
     #[cfg(feature = "track-api")]
     /// T-4628: `sketch` (unchecked) with the anchors on the pieces it lays again moved as the edit itself moves them
     /// (`anchor_follow_ops`, `planned` as there), so a plan made on it sees their platforms where they will be.

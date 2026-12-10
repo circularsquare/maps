@@ -486,18 +486,12 @@ impl TrackApi {
         out
     }
 
-    /// T-4877 / T-5417: a way plan (`oneway_plan`) made an edit of one undoable batch: the nodes it made new (a station's
-    /// joint, `with_clear`) are released where it does not go through.
+    /// T-5417: a way plan (`oneway_plan`) made an edit of one undoable batch.
     pub(super) fn run_way_plan(&mut self, plan: Result<Op, Issue>) -> u32 {
-        let fresh = plan.as_ref().map_or(vec![], |op| self.fresh_nodes(std::slice::from_ref(op)));
-        let r = match plan {
+        match plan {
             Ok(op) => self.run_free(op, false),
             Err(i) => self.refuse(i),
-        };
-        if r != 0 {
-            self.release(&fresh, &[]);
         }
-        r
     }
 
     /// The edges' new data and the lines it changes, each with the path through its stops that does not
@@ -507,12 +501,6 @@ impl TrackApi {
     /// (`Network::back_path_of`). A loop that runs one way only needs its path to avoid the flag.
     /// `set` is (piece, slot, way), single track only unless `tracks` (`spread_ways`); one op per piece.
     pub(super) fn oneway_plan(&mut self, set: &[(u32, u8, u8)], tracks: bool) -> Result<Op, Issue> {
-        let (op, made) = self.with_clear(|a| a.oneway_plan_on(set, tracks))?;
-        // T-4877: a station that could not stay where pieces of two track counts meet moves first (`with_clear`)
-        Ok(if made.is_empty() { op } else { Op::Batch(made.into_iter().chain([op]).collect()) })
-    }
-
-    fn oneway_plan_on(&mut self, set: &[(u32, u8, u8)], tracks: bool) -> Result<Op, Issue> {
         let net = &self.w.net;
         let mut pieces: Vec<(u32, EdgeData)> = vec![];
         for (edge, slot, way) in spread_ways(net, set, tracks)? {
@@ -530,82 +518,8 @@ impl TrackApi {
                 d.tracks.set_slot_way(slot as usize, way, net.right_hand);
             }
         }
-        let edges: Vec<u32> = pieces.iter().map(|x| x.0).collect();
-        let mut ops: Vec<Op> = pieces.into_iter().map(|(id, d)| Op::Edge { id, data: Some(d) }).collect();
-        // (on each piece's final tracks: two tracks swapped in one call pass through A A;
-        //  T-4980: sketch them with way_conns so voted ways from connections are derived too)
-        let stations = self.way_station_ops(&ops, &edges)?;
-        ops.extend(stations);
+        let ops: Vec<Op> = pieces.into_iter().map(|(id, d)| Op::Edge { id, data: Some(d) }).collect();
         Ok(self.way_op(ops))
-    }
-
-    /// T-4770 (T-4758 stage 1), T-4980: the station ops a change of the ways of `edge_ops` makes, reading derived ways
-    /// (including 3+ ways voted from connections, `bundle_ways`) by sketching `edge_ops` + `way_conns` unchecked, then
-    /// unsketching so `pinned_at` reads pre-edit platforms. A station at their ends whose platforms go by the node's axis
-    /// takes them by slot on the tracks they serve today where a piece there gets ways of its own (by the axis a platform
-    /// would follow its side onto the other track); moved (`Issue::StationClear`, T-4877) onto the piece with more tracks
-    /// where it cannot (`pinned_at`) and a piece there runs two tracks one way. By-track stations stay on their tracks
-    /// (their derived `station_one` follows the track's new way automatically).
-    pub(super) fn way_station_ops(&mut self, edge_ops: &[Op], edited: &[u32]) -> Result<Vec<Op>, Issue> {
-        if edge_ops.is_empty() {
-            return Ok(vec![]);
-        }
-        let mut sketch_ops = edge_ops.to_vec();
-        sketch_ops.extend(self.way_conns(edge_ops));
-        let (inv, der) = self.w.sketch_der(Op::Batch(sketch_ops)).map_err(|mut v| v.swap_remove(0))?;
-        let mut changed: Vec<u32> = edited.iter().chain(&der.ways).copied().filter(|&e| self.w.net.edge_ok(e) && self.w.net.edge_recs[e as usize].n() > 1).collect();
-        changed.sort_unstable();
-        changed.dedup();
-        struct StationInfo {
-            node: u32,
-            own: bool,
-            shares: bool,
-            counts: Vec<usize>,
-            clear_piece: u32,
-        }
-        let mut nodes: Vec<u32> = changed
-            .iter()
-            .flat_map(|&e| {
-                let net = &self.w.net;
-                [net.edge_a[e as usize], net.edge_b[e as usize]].into_iter().chain(net.anchors_by_record(e).into_iter().map(|a| a.0))
-            })
-            .collect();
-        nodes.sort_unstable();
-        nodes.dedup();
-        let mut infos = vec![];
-        {
-            let net = &self.w.net;
-            for m in nodes.into_iter().filter(|&m| net.platform_len(m) > 0 && !net.by_track(m)) {
-                let p = &net.node_ports[m as usize];
-                let counts: Vec<usize> = p.ends().iter().map(|&c| net.edge_recs[(c >> 1) as usize].recs().len()).collect();
-                let own = p.ends().iter().any(|&c| net.piece_own_ways(c >> 1));
-                let shares = p.ends().iter().any(|&c| net.piece_shares_a_way(c >> 1));
-                let clear_piece = (0..counts.len())
-                    .max_by(|&a, &b| counts[a].cmp(&counts[b]).then(net.edge_len[(p.end[a] >> 1) as usize].total_cmp(&net.edge_len[(p.end[b] >> 1) as usize])))
-                    .map_or(0, |k| p.end[k] >> 1);
-                infos.push(StationInfo { node: m, own, shares, counts, clear_piece });
-            }
-        }
-        self.w.unsketch(inv);
-        let net = &self.w.net;
-        let mut ops = vec![];
-        for info in infos {
-            let m = info.node;
-            let Some(mut sd) = net.station_data(m) else { continue };
-            let was = sd.at.clone();
-            if info.own {
-                match self.pinned_at(m, &info.counts, |s| s) {
-                    Some(at) => sd.at = at,
-                    // (the station moves onto the piece with more tracks, then the longer: `with_clear`)
-                    None if info.shares => return Err(Issue::StationClear { node: m, piece: info.clear_piece }),
-                    None => {}
-                }
-            }
-            if sd.at != was {
-                ops.push(Op::Station { node: m, data: Some(sd) });
-            }
-        }
-        Ok(ops)
     }
 
     /// T-4797, T-5041: the station ops for tracks taken out of pieces that keep two or more (`kept`: piece, the slots

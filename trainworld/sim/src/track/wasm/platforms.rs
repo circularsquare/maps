@@ -1188,11 +1188,7 @@ impl TrackApi {
         if pieces.is_empty() {
             return vec![];
         }
-        let edges: Vec<u32> = pieces.iter().map(|x| x.0).collect();
         let mut ops: Vec<Op> = pieces.into_iter().map(|(pid, d)| Op::Edge { id: pid, data: Some(d) }).collect();
-        if let Ok(st_ops) = self.way_station_ops(&ops, &edges) {
-            ops.extend(st_ops);
-        }
         let conns = self.way_conns(&ops);
         ops.extend(conns);
         ops

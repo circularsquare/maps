@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
-use crate::track::net::{face_blueprint, face_plan, face_planned, face_use, path_dir, path_edge, with_face_plan, with_face_use, LoopKind, PlatformAt, PlatformId, PlatformsAt, FACE_BLUEPRINT, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+use crate::track::net::{face_blueprint, face_plan, face_planned, face_use, path_dir, path_edge, with_face_plan, with_face_use, LoopKind, PlatformAt, PlatformId, FACE_BLUEPRINT, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 
 /// One track across the picture.
 struct Row {
@@ -93,7 +93,7 @@ impl TrackApi {
         let k = net.k_at(sy);
         let up = (-right.sin(), right.cos());
         let lat = |x: f64, y: f64| ((x - sx) * up.0 + (y - sy) * up.1) / k;
-        let moves = |m: u32| net.station_data(m).is_some_and(|d| self.platforms_move(m, &d));
+        let moves = |m: u32| self.platforms_move(m);
         let kind = |m: u32| if net.by_track(m) { 3.0 } else { 0.0 } + if moves(m) { 4.0 } else { 0.0 };
         // (this stop node first, so it leads a joined station's groups on the same tracks; the sort below is stable)
         let order = std::iter::once(node).chain(set.iter().copied().filter(|&m| m != node));
@@ -146,55 +146,21 @@ impl TrackApi {
         self.edit_platform_edges(node, platform, None, right, up, down)
     }
 
-    /// T-5183, T-5431: move platform `platform` of stop node `node` to another track `key` of the station's piece, as the
-    /// picture's drag does, whatever the platform's place: on an anchor (`PlatformAt::On`) with edges `up`/`down` in the
-    /// picture's `right` frame (as `set_platform_edges`), at a by-track node station (`PlatformAt::Slot`) to that track's
-    /// slot. A platform of `node` already on `key` trades tracks with it, keeping its own sides. A by-axis node station's
-    /// one-track platform moves to the other track, serving its way or on two-way track its side of the axis
-    /// (`axis_heading`, `set_station_way`); T-5444: its two platforms become by-track slots where they are drawn
-    /// (`axis_slots`), then trade as those do. Refused where `platforms_move` says no, where `key` is not a track of the
-    /// piece, or on a single-track passing loop. On a constructed anchor a move that shifts a laid platform
-    /// (the dragged one, or the one it trades with) is charged as any station edit (`run_charged`); a blueprint one
-    /// stays held. A node station's trade stays undoable (`run`).
+    /// T-5183, T-5431: move platform `platform` of stop node `node` to another track `key` of its home piece, with edges
+    /// `up`/`down` in the picture's `right` frame (as `set_platform_edges`). A platform of `node` already on `key` trades
+    /// tracks with it, keeping its own sides. Refused where the platform does not name a track on a home piece, where
+    /// `key` is not a track of the piece, or on a single-track passing loop. On a constructed anchor a move that shifts a
+    /// laid platform (the dragged one, or the one it trades with) is charged as any station edit (`run_charged`); a
+    /// blueprint one stays held.
     pub fn move_platform(&mut self, node: u32, platform: u32, key: u8, right: f64, up: u8, down: u8) -> u32 {
         let net = &self.w.net;
-        let (Some(old), Some(p)) = (net.station_data(node).filter(|d| d.berth.is_none() && d.road.is_none()), net.platform(PlatformId(platform)).filter(|p| p.node == node)) else {
+        let (Some(_), Some(p)) = (net.station_data(node).filter(|d| d.berth.is_none() && d.road.is_none()), net.platform(PlatformId(platform)).filter(|p| p.node == node)) else {
             return self.refuse(Issue::NoSuchNode { node });
         };
         if let Some(PlatformAt::On { .. }) = p.at() {
             return self.edit_platform_edges(node, platform, Some(key), right, up, down);
         }
-        let Some((piece, s)) = self.node_place(node) else {
-            return self.refuse(Issue::NoSuchNode { node });
-        };
-        let Some(t) = net.piece_tracks(piece).find(|&t| net.track(t).key == key) else {
-            return self.refuse(Issue::PlatformOffTrack { node });
-        };
-        if old.at.is_empty() && old.one != 0 {
-            let Some(r) = self.piece_rows(piece, s, right, &|_, _| 0.0).into_iter().find(|r| r.t == t) else {
-                return self.refuse(Issue::PlatformOffTrack { node });
-            };
-            return self.set_station_way(node, self.axis_heading(node, &r, right));
-        }
-        // T-5444: two platforms by the node's axis name their tracks first, so every node station's platforms trade alike
-        let Some(mut at) = (if old.at.is_empty() { self.axis_slots(node) } else { Some(old.at.clone()) }) else {
-            return self.refuse(Issue::PlatformsThere { node });
-        };
-        let i = net.node_platforms(node).position(|x| x.0 .0 == platform);
-        let (Some(from), Some(to)) = (i.and_then(|i| at.0.get(i)).map(|q| q.place()), net.axis_slot(node, t)) else {
-            return self.refuse(Issue::PlatformOffTrack { node });
-        };
-        if to == from {
-            return 0;
-        }
-        for q in at.all_mut() {
-            if let PlatformAt::Slot(s) = q {
-                *s = if *s == from { to } else if *s == to { from } else { *s };
-            }
-        }
-        // (a node station's platforms lay no track of their own, so a trade there moves nothing built: an undoable edit,
-        // still paying whatever it comes to and refused without the money)
-        self.run_station_platform_edit(node, StationData { at, ..old }, false)
+        self.refuse(Issue::PlatformOffTrack { node })
     }
 
     /// T-5229: add a platform to stop node `node` on track `key` of its piece with edges `up`/`down` in the picture's
@@ -495,40 +461,10 @@ impl TrackApi {
         }
     }
 
-    /// T-5444: station `n`'s (data `d`) platforms may move between its tracks, the one rule the picture's drag targets and
-    /// `move_platform` share: where they name their tracks; one by the node's axis where it may serve the other way
-    /// (`way_refusal`); two by its axis where they can name their tracks (`axis_slots`).
-    fn platforms_move(&self, n: u32, d: &StationData) -> bool {
-        if !d.at.is_empty() {
-            true
-        } else if d.one != 0 {
-            self.way_refusal(n, d).is_none()
-        } else {
-            self.axis_slots(n).is_some()
-        }
-    }
-
-    /// T-5444: by-axis node station `n`'s two platforms (in `node_platforms` order) as by-track slots, each on the track
-    /// the picture draws it beside (`axis_heading`); None unless it has two tracks, one platform each, and every piece
-    /// there has as many tracks (`validate`: a by-track node carries each slot on as itself).
-    fn axis_slots(&self, n: u32) -> Option<PlatformsAt> {
-        let net = &self.w.net;
-        let (piece, s) = self.node_place(n)?;
-        let count = net.edge_recs[piece as usize].n();
-        if net.node_ports[n as usize].ends().iter().any(|&c| net.edge_recs[(c >> 1) as usize].n() != count) {
-            return None;
-        }
-        let right = right_of(net.node_heading[n as usize]);
-        let rows = self.piece_rows(piece, s, right, &|_, _| 0.0);
-        let along = |r: &Row| crate::track::net::one_for_travel(self.axis_heading(n, r, right)) == 1;
-        let [Some(first), Some(_)] = net.axis_platform_ids(n) else { return None };
-        if rows.len() != 2 || along(&rows[0]) == along(&rows[1]) || net.node_platforms(n).count() != 2 {
-            return None;
-        }
-        net.node_platforms(n)
-            .map(|(id, _)| rows.iter().find(|r| along(r) == (id == first)).and_then(|r| net.axis_slot(n, r.t)).map(PlatformAt::Slot))
-            .collect::<Option<Vec<_>>>()
-            .map(PlatformsAt)
+    /// T-5444: station `n`'s platforms may move between its tracks, the one rule the picture's drag targets and
+    /// `move_platform` share: its platforms name their tracks on a home piece.
+    fn platforms_move(&self, n: u32) -> bool {
+        self.w.net.home_of(n).is_some()
     }
 
     /// Station `n`'s rows: its tracks with their platforms and the lines stopping beside each.

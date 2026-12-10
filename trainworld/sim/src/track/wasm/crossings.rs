@@ -2,10 +2,10 @@
 
 use super::*;
 use crate::track::compile::{default_way, WAY_AB, WAY_BA};
-use crate::track::net::{face_plan, PlatformAt, PlatformsAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+use crate::track::net::{face_plan, PlatformAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 use crate::track::tracks::{TrackRec, MAX_TRACKS};
 
-/// T-4024: what `TrackApi::add_track` would do: the ops of one edit (tracks, stations pinned to slots, lines moved),
+/// T-4024: what `TrackApi::add_track` would do: the ops of one edit (tracks, lines moved),
 /// how many segments take a track and how many were asked for, and the first refused segment's reason.
 pub(super) struct AddPlan {
     pub ops: Vec<Op>,
@@ -31,12 +31,7 @@ impl TrackApi {
             Ok(p) => p,
             Err(i) => return self.refuse(i),
         };
-        let fresh = self.fresh_nodes(&p.ops);
-        let r = self.run(Op::Batch(p.ops));
-        if r != 0 {
-            self.release(&fresh, &[]);
-        }
-        r
+        self.run(Op::Batch(p.ops))
     }
 
     /// What `add_track` would do: `[price US$M (what the new track adds to the blueprint), segments taking a track,
@@ -51,9 +46,7 @@ impl TrackApi {
             }
         };
         let why = p.why.clone();
-        let fresh = self.fresh_nodes(&p.ops);
         let r = self.w.trial(Op::Batch(p.ops));
-        self.release(&fresh, &[]);
         let price = r.as_ref().map_or(-1.0, |r| r.cost_after - r.cost_before);
         let ok = r.is_ok();
         self.done(r.map(|mut r| {
@@ -130,12 +123,6 @@ impl TrackApi {
     /// (T-5417). T-4520: on constructed track that track runs both ways until Construct (held), so its lines stay where
     /// they are, and the impact is what the way change would give at Construct.
     pub(super) fn add_track_plan(&mut self, edges: &[u32], side: i32) -> Result<AddPlan, Issue> {
-        let (mut p, moves) = self.with_clear(|a| a.add_track_plan_on(edges, side))?;
-        p.ops.splice(0..0, moves);
-        Ok(p)
-    }
-
-    fn add_track_plan_on(&mut self, edges: &[u32], side: i32) -> Result<AddPlan, Issue> {
         let segs = self.segments_of(edges);
         let total = segs.len();
         if total == 0 {
@@ -149,7 +136,7 @@ impl TrackApi {
             0 => self.roomier_left(first),
             s => s > 0,
         };
-        let (mut ops, mut why, mut done, mut shifted) = (vec![], None, 0, vec![]);
+        let (mut ops, mut why, mut done) = (vec![], None, 0);
         for (run, nodes) in &segs {
             let lft = if run[0].0 == first { left } else { left == self.same_way(first, run[0].0) };
             let sides: &[bool] = if side == 0 { &[lft, !lft] } else { &[lft] };
@@ -157,11 +144,10 @@ impl TrackApi {
             let mut accepted = false;
             for &try_left in sides {
                 match self.segment_ops(run, nodes, try_left) {
-                    Ok((seg, moved)) => match self.w.trial(Op::Batch(seg.clone())) {
+                    Ok(seg) => match self.w.trial(Op::Batch(seg.clone())) {
                         Ok(_) => {
                             done += 1;
                             ops.extend(seg);
-                            shifted.extend(moved);
                             accepted = true;
                             break;
                         }
@@ -173,7 +159,6 @@ impl TrackApi {
                             });
                         }
                     },
-                    Err(i @ Issue::StationClear { .. }) => return Err(i),
                     Err(i) => {
                         seg_err.get_or_insert(i);
                     }
@@ -188,8 +173,6 @@ impl TrackApi {
         if done == 0 {
             return Err(why.unwrap_or(Issue::AddTrack { edge: first, why: "NoFit" }));
         }
-        // T-4771: the line picks at stations whose slots moved past the new track move with their platforms
-        crate::track::world::plats_renamed(&self.w.net, &mut ops, |m, side, s| (side, if shifted.contains(&m) { s + 1 } else { s }));
         let op = self.way_op(ops);
         Ok(AddPlan { ops: vec![op], done, total, why })
     }
@@ -232,10 +215,9 @@ impl TrackApi {
         near.map_or(true, |n| !n.1)
     }
 
-    /// T-4024: one segment's ops: each piece with one more track on the segment's `left` (or right), and the stations
-    /// along it pinned to slots where a way would have two tracks there; and the stations by slot whose slots moved one
-    /// past the new track. Refused with the reason the segment cannot take one.
-    fn segment_ops(&self, run: &[(u32, bool)], nodes: &[u32], left: bool) -> Result<(Vec<Op>, Vec<u32>), Issue> {
+    /// T-4024: one segment's ops: each piece with one more track on the segment's `left` (or right). Refused with the
+    /// reason the segment cannot take one.
+    fn segment_ops(&self, run: &[(u32, bool)], nodes: &[u32], left: bool) -> Result<Vec<Op>, Issue> {
         let net = &self.w.net;
         let rh = net.right_hand;
         let (e0, n) = (run[0].0, net.edge_tracks[run[0].0 as usize] as usize);
@@ -249,9 +231,7 @@ impl TrackApi {
         }
         let ring = nodes.first() == nodes.last();
         let end = |m: u32| !ring && (m == nodes[0] || m == *nodes.last().unwrap());
-        let (mut ops, mut shifted) = (vec![], vec![]);
-        // per piece: the slot the new track takes, for the stations
-        let mut at_slot: Vec<(u32, usize)> = vec![];
+        let mut ops = vec![];
         for &(e, rev) in run {
             let d = net.edge_data(e).ok_or(Issue::NoSuchEdge { edge: e })?;
             // the segment's left is the piece's left (slot 0) where it runs a to b
@@ -300,73 +280,9 @@ impl TrackApi {
                 recs[1 - s.min(1)].held = true;
             }
             self.tight_for(e, d.tracks.outer_off_m(), clear_off, kind_min_radius(d.kind))?;
-            at_slot.push((e, s));
             ops.extend(Op::lay(e, EdgeData { tracks, ..d }));
         }
-        // stations at the segment's nodes: a station by the node's axis where a way gets two tracks takes its
-        // platforms by slot (`check_node`); one by slot has its slots moved past the new track
-        for &m in nodes.iter().take(if ring { nodes.len() - 1 } else { nodes.len() }) {
-            if net.platform_len(m) == 0 {
-                continue;
-            }
-            let Some(sd) = net.station_data(m) else { continue };
-            // where the new track is across the node, looking along its axis
-            let p = &net.node_ports[m as usize];
-            let Some((k, &(_, s))) = (0..p.n as usize).find_map(|k| at_slot.iter().find(|x| x.0 == p.end[k] >> 1).map(|x| (k, x))) else { continue };
-            let as_is = (p.side[k] == 1) == (p.end[k] & 1 == 0);
-            let shift = (if as_is { s } else { n - s }) == 0;
-            let moved = |slot: u8| if shift { slot + 1 } else { slot };
-            let shares = ops.iter().any(|o| matches!(o, Op::Edge { id, data: Some(d) } if [d.a, d.b].contains(&m) && at_slot.iter().any(|x| x.0 == *id) && d.tracks.shares_a_way(rh)));
-            // a segment's end at a change of track count: the station moves onto the segment's piece, which has more tracks
-            // after (T-4877, `with_clear`)
-            let counts: Vec<usize> = p.ends().iter().map(|&c| net.edge_recs[(c >> 1) as usize].recs().len() + at_slot.iter().any(|x| x.0 == c >> 1) as usize).collect();
-            let clear = Issue::StationClear { node: m, piece: p.end[k] >> 1 };
-            let differ = counts.windows(2).any(|w| w[0] != w[1]);
-            let at = if net.slot_station(m) {
-                if differ {
-                    return Err(clear);
-                }
-                let mut at = sd.at.clone();
-                at.slots_moved(moved);
-                if shift {
-                    shifted.push(m);
-                }
-                at
-            } else if net.by_track(m) {
-                continue;
-            } else if shares {
-                // T-4770: a one-platform station too, on its one platform's track
-                self.pinned_at(m, &counts, moved).ok_or(clear)?
-            } else {
-                continue;
-            };
-            if at != sd.at {
-                ops.push(Op::Station { node: m, data: Some(StationData { at, ..sd }) });
-            }
-        }
-        Ok((ops, shifted))
-    }
-
-    /// T-4770 (T-4758 stage 1): station `m`, its platforms by the node's axis today, with each on the track it serves now
-    /// by slot (`axis_platform_slots`, through `moved`), as `check_node` takes them where the pieces there will have
-    /// `counts` tracks. None where it cannot be: track ends of more than two pieces at `m`, pieces of different counts,
-    /// or a platform on no track or on its other platform's.
-    pub(super) fn pinned_at(&self, m: u32, counts: &[usize], moved: impl Fn(u8) -> u8) -> Option<PlatformsAt> {
-        let net = &self.w.net;
-        if net.node_ports[m as usize].n > 2 || counts.windows(2).any(|w| w[0] != w[1]) {
-            return None;
-        }
-        let one = net.station_data(m)?.one;
-        let slots = net.axis_platform_slots(m).map(|s| s.map(&moved));
-        let fits = |k: usize| match slots[k] {
-            Some(s) => (s as usize) < counts.first().copied().unwrap_or(0) && slots[1 - k] != Some(s),
-            None => false,
-        };
-        let has = |k: usize| one == 0 || one as usize == k + 1;
-        if (0..2).any(|k| has(k) && !fits(k)) {
-            return None;
-        }
-        Some(PlatformsAt((0..2).filter(|&k| has(k)).filter_map(|k| slots[k].map(PlatformAt::Slot)).collect()))
+        Ok(ops)
     }
 
     /// T-5240: lateral offset (m left of piece `e` looking a to b) for a track added on `left_side` of `d`,

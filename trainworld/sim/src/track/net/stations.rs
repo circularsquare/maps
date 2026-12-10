@@ -15,6 +15,12 @@ pub struct HomePick {
     pub at: PlatformsAt,
 }
 
+/// Whether planned tracks count as usable when laying or following platforms: always when `planned` is set, and also
+/// on a piece whose tracks are all planned so stations on it keep a home piece.
+fn include_planned(recs: &[super::super::tracks::TrackRec], planned: bool) -> bool {
+    planned || recs.iter().all(|r| r.planned)
+}
+
 impl Network {
     /// T-4941: preserve each surviving track's platform face (laid sides, edge uses, planned sides) when an anchor's
     /// platforms are re-laid (`anchor_followed`, `station_one_op`), and carry the blueprint bit onto a platform re-laid
@@ -429,13 +435,14 @@ impl Network {
         if ports.n == 0 || ports.n > 2 {
             return None;
         }
+        let has_built = |e: u32| self.edge_built[e as usize] && self.edge_recs[e as usize].recs().iter().any(|r| !r.planned);
         let (piece, end) = ports
             .ends()
             .iter()
             .copied()
             .map(|c| (c >> 1, (c & 1) as u8))
             .filter(|&(e, w)| self.edge_ok(e) && self.end_node(e, u32::from(w)) == n)
-            .max_by_key(|&(e, _)| (self.edge_recs[e as usize].n(), std::cmp::Reverse(e)))?;
+            .max_by_key(|&(e, _)| (has_built(e), self.edge_recs[e as usize].n(), std::cmp::Reverse(e)))?;
         let along = Where::End(end);
         let pcs = self.edge_pieces(piece);
         let th = if pcs.is_empty() {
@@ -526,7 +533,8 @@ impl Network {
             return None;
         }
         let recs = self.edge_recs[e as usize].recs();
-        let usable = |i: usize| planned || !recs[i].planned;
+        let all_planned = include_planned(recs, planned);
+        let usable = |i: usize| all_planned || !recs[i].planned;
         let at_i = |key: u8| recs.iter().position(|r| r.key == key);
         let usable_n = (0..recs.len()).filter(|&i| usable(i)).count();
         let live = |a: &PlatformAt| matches!(a, PlatformAt::On { piece, key, .. } if *piece == e && at_i(*key).is_some());
@@ -598,7 +606,8 @@ impl Network {
     /// (the running side's own where it does), and on the running side's where no track runs that way.
     pub fn anchor_laid_on(&self, tracks: &super::super::tracks::Tracks, th: f64, e: u32, w: Where, one: u8, planned: bool) -> PlatformsAt {
         let mut at = vec![];
-        let recs: Vec<&super::super::tracks::TrackRec> = tracks.recs().iter().filter(|r| planned || !r.planned).collect();
+        let all_planned = include_planned(tracks.recs(), planned);
+        let recs: Vec<&super::super::tracks::TrackRec> = tracks.recs().iter().filter(|r| all_planned || !r.planned).collect();
         let n = recs.len();
         if n == 0 {
             return PlatformsAt(at);

@@ -90,7 +90,7 @@ fn named(i: &Issue) -> (Vec<u32>, Vec<u32>, Vec<u32>) {
         | PlatformTooLong { node } | PlatformStation { node } | PlatformJunction { node } | PlatformJoint { node } | PlatformNotLevel { node }
         | PlatformCrossing { node } | StationGroundOverWater { node } | OneTrackHere { node } | PassingHere { node } | BranchNoRoom { node } | NotAtPort { node }
         | PortBerth { node } | NotAtBrtStation { node } | StrokeTooShort { node } | PlatformOffTrack { node } | NoRoomToSpread { node }
-        | PlatformsThere { node } | IslandHere { node } | OneTrackJoined { node } | StationClear { node, .. } => (vec![], vec![node], vec![]),
+        | PlatformsThere { node } | IslandHere { node } | OneTrackJoined { node } => (vec![], vec![node], vec![]),
         PassageTooLong { a, b } => (vec![], vec![a, b], vec![]),
         NoSuchLine { line } | LineStops { line } | StopTwice { line, .. } | StopNotStation { line, .. } | StopsOffPath { line } | LinePath { line }
         | TramTrack { line } | PortStop { line } | NoWayBack { line } | OneWayReach { line } | OneWayNoWay { line } | OneTrackStop { line, .. } | LineSchedule { line }

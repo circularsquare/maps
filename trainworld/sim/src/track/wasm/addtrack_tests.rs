@@ -638,9 +638,6 @@ fn t5430_added_track_at_node_station_goes_through() {
             assert_eq!(a.construct_all(), 0, "{}", a.issues());
         }
         let l = line(&mut a, &[w, m, e]);
-        // (M a legacy station, by axis as an older save leaves it, until the add puts it on its home piece, T-5861)
-        crate::track::tests::unhome(&mut a.w, m, false);
-        assert!(!a.w.net.by_track(m));
         let plats = a.w.net.node_platforms(m).count();
         assert_eq!(a.add_track(&[xm], 0), 0, "{}", a.issue_kinds());
         assert!(a.w.net.by_track(m));
