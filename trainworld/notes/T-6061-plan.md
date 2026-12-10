@@ -22,17 +22,22 @@ read-only `git diff` on master's history.
   - `.rs`: a line indented at most 4 spaces, matching optional `pub(...)`/`async|const|unsafe|extern`, then
     `fn|struct|enum|union|trait|mod|macro_rules!` and a name, not ending in `;`. The indent limit keeps the 13
     nested helper fns in sim/src/track (complexes.rs:125, net/move_plan.rs:92, ...) inside their outer function.
+    A 4-space item counts only when the nearest unindented `impl`, `trait` or `mod` line above it is nearer than the
+    nearest unindented `fn`: else it is a helper inside that fn (world/impact.rs:114-115 `op_info` > `walk`, also
+    world/ops.rs:1085, world/reroute.rs:394), and its lines and its name count as the outer fn.
   - `.ts .tsx .mjs .js`: an unindented line, optional `export`/`default`/`async`, then
     `function|class|const|let|var|interface|type|enum` and a name. A class method is not an item: its edits count as
     the class, and declaring a method name finds nothing, so it counts as the whole file.
   - Any other extension (py, json, css): whole file only, as today.
-  - `use` lines: `.rs` lines starting `use`/`pub use`/`pub(crate) use`/`mod x;`; TS `import` lines.
+  - `use` lines: unindented only (249 indented `use` lines sit inside function bodies and count as their function):
+    `.rs` lines starting `use`, `pub use`, `pub(...) use` (lines.rs:6 `pub(super) use`) or `mod x;`; TS `import` lines.
 - **A hunk's parts** (`partsOf(dir, file)` over `-U0` hunks, the tree's working file for the scans):
   - `use` if any changed line is a use line;
   - for the other changed lines: the item at or above the hunk's start (none, above the first item: whole file),
     every item named on a changed line (added, renamed or deleted functions), and the item below the hunk when only
     comment, attribute (`#[`, `@`) or blank lines lie between (a doc-comment edit belongs to its function).
-  - An untracked, added, deleted or renamed file is the whole file.
+  - An untracked, added, deleted or renamed file is the whole file, and so is an empty diff for a file the owner
+    lists as changed (never an empty set). Split text on `\r?\n`.
 - **Same function** = the same name in the same file (two methods called `new` in different impls are one; that only
   refuses more). A new function counts as the one it is written after: declare that one.
 - **Why the second landing's rebase stays cheap:** parts that differ are separated by at least one unchanged line
@@ -43,18 +48,22 @@ read-only `git diff` on master's history.
 
 ## Changes
 - **checks/overlap.mjs**
-  - `declEntry(entry)` -> `{ file, fns | null }`; `normPath` and `meets` apply to the path part. `boardTrees` keeps
-    the `#...` suffix it stores today (board rows already store the raw `--files` entries, tasks.py `take`).
+  - `declEntry(entry)` -> `{ file, fns | null }`; `normPath`, `meets` and `isDoc` apply to the path part (`isDoc`
+    must not see `x.md#a`). `boardTrees` keeps the `#...` suffix it stores today (board rows already store the raw
+    `--files` entries, tasks.py `take`).
   - `itemName`, `fileItems(text, file)` (the named items of a file) and `partsOf(dir, file)` as above.
   - `owners()` gives each tree its `dir`.
-  - `launchRefusals`: for each file both the launch and an owner hold, the owner's parts are its declared parts
-    (whole for a bare declaration) plus `partsOf` its changed copy; the launch's are its declared names, each checked
-    against `git show master:<file>` with `fileItems` (`use` always exists; a name not found, or a file master lacks,
-    makes the whole file). Refused when either side is whole or the sets share a name. The refusal names the shared
+  - `launchRefusals` takes `root` (from `--maps`, default `twMaps()`) so its `git show master:<file>` reads the test's
+    repo in test_overlap.py, not the real one. For each file both the launch and an owner hold, the owner's parts are
+    its declared parts (whole for a bare declaration) plus `partsOf` its changed copy; the launch's are its declared
+    names. Both sides' declared names are checked against `git show master:<file>` with `fileItems` (`use` always
+    exists; a name not found, or a file master lacks, makes the whole file), so an owner's earlier typo can't let a
+    launch through. Refused when either side is whole or the sets share a name. The refusal names the shared
     parts: "t6024 already holds wasm/lines.rs (order_gaps, order_fault): wait for it to land, or declare other
     functions"; for an unknown name: "lines.rs#order_gap: no such function in master's file, so the whole file counts".
   - `clashes()`: a file two trees changed is a clash only when their `partsOf` (plus declared names) share one, and
-    the clash carries `fns`; the main tree stays whole. `clashLine` prints `wasm/lines.rs (order_gaps) changed by ...`.
+    the clash carries `fns` (omitted on a whole-file clash, so test_overlap.py:96-99's JSON stays as it is; an owner
+    with no `declared`, as agent-tree.mjs:1297 passes, reads as `[]`); the main tree stays whole. `clashLine` prints `wasm/lines.rs (order_gaps) changed by ...`.
   - Header comment: the `#fn` form and the rule, in two lines.
 - **tools/tasks.py**
   - `PLANNED_PATH` also takes `(#\w+)+` after a path; `planned_paths` merges a file's `#` forms and, when a plan names
@@ -66,7 +75,10 @@ read-only `git diff` on master's history.
   - tree a changes method `b_fn` inside one `impl` block of `sim/x.rs`; launch `x.rs#c_fn` starts; `x.rs#b_fn`,
     bare `x.rs` and `x.rs#nope` are refused, the last naming `nope`;
   - an edit to the doc comment right above `c_fn` holds `c_fn`; a `use` line edit holds only `use`;
-  - a tree that declared `x.rs#c_fn` and changed nothing holds `c_fn` only;
+  - a tree that declared `x.rs#c_fn` and changed nothing holds `c_fn` only; one that declared `x.rs#typo` holds the
+    whole file;
+  - an edit below a 4-space helper inside an unindented `fn outer` holds `outer`; an indented `use` inside a function
+    body holds that function, not `use`;
   - clashes: two trees changing different methods of one file list none; the same method lists it with `fns`;
   - TS: a top-level function is a part; a declared class method makes the whole file.
 - **board/test_watch.py**: the clash text with functions (beside :151), and a plan with `lines.rs#a#b` in its
@@ -128,5 +140,9 @@ board/test_watch.py, docs/orchestrator-ref.md, docs/orchestrator.md, docs/code-m
 ## Open
 - TS is in at top-level granularity (class methods count as the class). Rust is what the queue needs; if TS edge
   cases cost the builder time, drop TS to whole-file and keep `.rs` only.
+
+Neon's check (notes/T-6061-check.md): all four fixes were right against the code (impact.rs:114-115, 249 indented
+`use` lines, lines.rs:6, overlap.mjs:66 and :102, test_overlap.py:96-99, agent-tree.mjs:1297) and are folded in above;
+none rejected. About 5 min more on the estimate: still 45-60 min.
 
 VERDICT: simplest
