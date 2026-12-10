@@ -3390,6 +3390,8 @@
         "bag,bas,aln,kir,akx,arf,toz,aam,aas,afl,ahd,ahi,ahs,aht,aki,akl,akm,alh,alw,aly,amh,aqn,aqr,ard,asi,asm,azu,bcj,cmm,duo,erb,hlb,kal,mou,sqa,tke,tlf,zak,dbb,grs,gte,ppi,rop,tov,unn,why,wox,ade,bri,cer,frs,gol,grb,lab,mel,mtb,pom,sun,syd,tow",
         "--rebuild",
         "T-5725",
+        "--retry-unchanged",
+        "12-10 15:29: 8800 (serve.py) was down, so the gate's browser check got 502s on aht, ade and mcu; serve.py restarted",
         "--jobs",
         "{cores}",
         "--port",
