@@ -54,9 +54,17 @@ wasm/platforms.rs next to the hunks below: the worker re-greps every name after 
    - `route_on_track_in` and `route_existing_in` become `route_on_track` and `route_existing`; the one-line wrappers
      (:464-466, :474-477) go.
    - lines.rs `best_runs` (:1079-1087), platforms.rs (:961-962, :1096-1106, :1160-1161) and crossovers.rs:2302
-     (`relaxed_insert_stops`, T-5686's to delete) drop their `HopMemo::new()`.
-6. **wasm/standin.rs `stand_in_tier_with`:** tier 2/3 asks `route_memo(net, &distinct_stops(&d.stops), memo, rules)`
-   directly: the same hop check, minus the wrapper; the `edited_stops_memo` import goes. Not moved to the one router
+     (`build_pending_line`) drop their `HopMemo::new()`.
+   - Doc comments naming the deleted symbols are rewritten so `gates.mjs --deletes` passes: platforms.rs:414
+     (`simple_split`'s, `edited_stops_memo`), :468 and :474 (the folded wrappers' docs go with them), :537
+     (`choose_runs`', `route_existing_in` becomes `route_existing`).
+6. **wasm/standin.rs `stand_in_tier_with`:** tier 2/3 asks `route_memo(net, &distinct_stops(&order), memo,
+   net.line_rules(line))` directly, where `order` is the line's stops with `n` for `s`. It no longer calls `swap_in`,
+   whose `autofill(.., None)` would run a skeleton cycle search per Swap node in every marker refresh (Neon check,
+   gap 1). The tier only asks whether the swapped stops route, so it needs no split. `swap_in`'s stop-mapping line
+   becomes a small helper both use (`swapped_stops`), so the swap rule stays in one place; `swap_stop` keeps `swap_in`
+   and its split. The swapped-out stop's one-way status left in the line's rules names a station no longer in the
+   stops, so it changes nothing. The `edited_stops_memo` import goes. Not moved to the one router
    here (section 11 item 4 said it should): it runs per stand-in node in every marker refresh (`tiers_in`,
    lines.rs:860), so a cycle search there is a loop over stops. T-5683 rewrites `tiers_in` from the stored cycle and
    deletes the hop memo, so it takes this call too.
@@ -82,8 +90,9 @@ wasm/platforms.rs next to the hunks below: the worker re-greps every name after 
 | `PathHint::Stops` (loses six producers) | runs.rs:350 | loses lines.rs:30, :56, :92, :514, :1414, platforms.rs:421; keeps lines.rs:124 (`sort_stops`), :554 (`one_way_stop`), both T-5686's; save/tests.rs:2115; balloon_tests.rs:221, :362 |
 | `HopMemo` parameter (goes) | platforms.rs:416, :431, :470, :546 | platforms.rs:449, :465, :471, :476, :564, :961-962, :1096-1106, :1160-1161; lines.rs:1079-1087; crossovers.rs:2302 |
 | `route_on_track` / `route_existing` (take over the `_in` bodies) | platforms.rs:464, :475 | platforms.rs:564, :662, :744, :1128, :1133; route_search.rs:265, :324 |
-| `simple_split` (returns `LineData`) | platforms.rs:416 | platforms.rs:449; crossovers.rs:2302 |
-| `stand_in_tier_with` | standin.rs:44 | lines.rs:860 (`tiers_in`); standin.rs:41 (test wrapper, stand_in_tests.rs:117-238) |
+| `simple_split` (returns `LineData`) | platforms.rs:416 | platforms.rs:449; crossovers.rs:2302 (`build_pending_line`) |
+| `stand_in_tier_with` (stops calling `swap_in`) | standin.rs:44 | lines.rs:860 (`tiers_in`); standin.rs:41 (test wrapper, stand_in_tests.rs:117-238) |
+| `swap_in` (loses its tier reader) / new `swapped_stops` | standin.rs:62 | `swap_in`: standin.rs:30 (`swap_stop`), :51 (goes); `swapped_stops`: `swap_in`, `stand_in_tier_with` |
 | `settle_lines` (code unchanged; its no-hint re-split is now one router's) | world/load.rs:134 | load.rs:90, inside `reload_with`: load and every `reload` (saves.rs:142, :153, :164, :167; driving-side switch load.rs:678) |
 
 ## Deletes
@@ -111,6 +120,7 @@ new player text. Changelog: one raw item, area lines, `--fix`, `--note "fixes un
   each filled in `best_runs` and again in `simple_split`, so 2 small cycle searches each where it was one hop route
   plus memoized hops. Every stop edit loses one hop route (`edited_stops`). Load: one search per open line whose saved
   path no longer runs and needs a split (old saves only).
+- Marker refresh (`tiers_in`) runs no cycle search: `stand_in_tier_with` no longer fills runs (step 6).
 - No new scan, no new loop over stops, pairs or lines; the memo that goes cached only hop routes that also go.
   Checked by `edit_scans_real_nyc` before and after (RouteHops should fall; RouteCycle may rise on a line that splits).
 
@@ -153,7 +163,7 @@ wasm/saves.rs, world/impact.rs, `resplit_routed`, `sort_stops`, `one_way_insert`
 Similar landings: T-5684 113 min (launches.jsonl:605 to its landing, +324/-307, two design rounds); T-5875 80 min
 (+112/-122); T-5971 38 min (+164/-125). This one: about +60/-110 code lines, one test restored, docs: **about 80
 minutes**, one landing, Gemini Neon, Opus review at Code written. Launch after T-6017 lands; not alongside T-5686
-(crossovers.rs:2302, `one_way_stop`), T-5916 (`route_on_track`'s tail) or T-5683 (`stand_in_tier_with`, `tiers_in`).
+(`one_way_stop`, `relaxed_insert_stops` beside `build_pending_line`), T-5916 (`route_on_track`'s tail) or T-5683 (`stand_in_tier_with`, `tiers_in`).
 
 ## For the orchestrator
 - **Goal wording:** Sort stops (lines.rs:124) and a shift-click on a two-way platform made one-way (lines.rs:554) still
