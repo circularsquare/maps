@@ -1,5 +1,11 @@
 # T-5877 plan: waypoint slots and part-built returns on the one router
 
+**Orchestrator, 12-10 (part of the plan, read first):** to build beside T-6024, this task stays out of wasm/lines.rs,
+wasm/platforms.rs and net.rs. Keep the three literal 4s (lines.rs:1099, platforms.rs:939 and :1015); only wasm/vias.rs
+reads the new SHORTLIST_K. Leave the dead `route_hops_relaxed` / `VirtualHop` re-export in net.rs for T-5687. T-6040
+rewrote the waypoint code this plan edits (vias.rs, `hop_vias`, `set_via_runs`): read master after T-6040 lands and
+adapt before editing (artifacts/trainworld/review/track-order-2026-12-10.md).
+
 Revised after Neon's check (notes/T-5877-check.md item 5: Pass 3's hit test and run gate, part_back's alignment; item 4's
 visible change). Written 12-09 against master cbd25e5b5 (T-5684 640b4bda0, T-5892 41ee660dd and T-5486 0c7446b6f landed). Landing 7 of
 notes/T-5537-reslice.md, with Carbon's fix 4 (artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md). Her

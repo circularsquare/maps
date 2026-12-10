@@ -204,9 +204,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5902 [P3] {L:small-fixes} Achievements wait for final figures
   - Context: Discord 12-07 (Max Xiong): Money train awarded from a brief profit spike while trips were calculating; a newly met achievement is awarded at once. Live and master. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: An achievement is awarded only on figures after trips are calculated
-- T-6059 [P2] {L:small-fixes} Stop list bullets fit their line names (taking, 2026-12-10, agent t6059)
-  - Context: Her 12-10 screenshots (Tallinn): the '17' bullet in a station's lines list is cut off, worse for longer names; a half-pink symbol in the line panel's Stops list means nothing to her (likely the one-way stop mark, as T-3147 did for bus stops). Fix the bullets; say plainly what the symbol is. About 30 min.
-  - Goal: Every line bullet shows its whole name, and the half symbol in the Stops list is either explained by a hover or plain from the map
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -560,13 +557,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5266 [P3] {L:map-look} {after:her OK on the design} Add expensive late-game cosmetic passenger emoji upgrades
   - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
   - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
-- T-5464 [P1] {L:map-look} Fix thin split lines around bare single tram track
+- T-5464 [P1] {L:map-look} Fix thin split lines around bare single tram track (taking, 2026-12-10, agent t5464)
   - Context: Her 12-10 repeat (Kaubamaja, Tallinn; notes/repeats.md "Bare track shows between lines sharing a track"), hold lifted. Cause: lineBands gives the loop's 2 lines the outer slots of the double's 3-line ribbon ("hold" and the fit/snap curve carry it over the loop) and swaps their order at joint 46->48. Diagnosis: artifacts/trainworld/review/tallinn-gap-diagnosis-2026-12-10.md (half 1).
   - Goal: Fix lineBands line order and fit/snap for a single-track loop off a shared ribbon, so a track's own lines sit side by side with no bare track between.
 - T-5887 [P3] {L:map-look} Station bubbles sometimes show a phrase in the local language
   - Context: Her 12-08 ~22:00: 'add local language speech bubbles occasionally to the emoji bubbles at stations.' Now and then a rider bubble at a station shows a short phrase in the place's own language instead of an emoji. Needs a phrase list per language and a way to pick the language from where the station is.
   - Goal: Riders at stations occasionally speak a short phrase in the local language
-- T-5891 [P2] {L:map-look} One-platform stations all drawn alike
+- T-5891 [P2] {L:map-look} {after:T-5861} One-platform stations all drawn alike
   - Context: Her 12-08 with screenshots: one-platform stations look three ways (a drawn side station wide, covering both tracks, with a stub whose width swings with zoom; others thin and centred on their track). Her spec and words in notes/T-5891.md. Not urgent.
   - Goal: Every one-platform station has one box: thin away from the platform, 70% thicker on it, with a fixed-size shallow protrusion
   - Other: notes/T-5891.md
@@ -655,7 +652,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
   - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it (the Delete tool leaves stop editing, which builds it). Plan after T-5486's proposer split. notes/T-5834.md
   - Goal: While editing stops, a player can click a proposed auto crossover to drop it, and it stays dropped.
-- T-5877 [P2] {L:track-rework} Waypoint slots and part-built returns on the one router
+- T-5877 [P2] {L:track-rework} {after:T-6040} Waypoint slots and part-built returns on the one router
   - Context: Landing 7 of notes/T-5537-reslice.md, planned in notes/T-5877-plan.md: via_slot (wasm/vias.rs) priced by the router over only the 4 straight-line-nearest hops (Carbon fix 4); part_back's fallback (paths.rs) goes. About 80 minutes, Neon.
   - Goal: Waypoint slots and part-built returns priced by the one router, so the last hop search can go
 - T-5880 [P2] {L:track-rework} Station removed beside an extension keeps the old ease
@@ -680,10 +677,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6024 [P1] {L:track-rework} Drag hints and order refusals come from the edit itself
   - Context: Split from T-5686's plan (notes/T-5686-plan.md, last section): the panel's drag colours become a dry run of the stop order edit, order_fault only words a refusal after the commit, and one directed reach walk serves order_fault and no_route. About 70 min, Neon; needs its own plan; before T-5687.
   - Goal: The drag colours and order refusals say exactly what the edit would do, from the edit itself
-- T-6030 [P1] {L:track-rework} Loop opening and end changes keep the player's pins
+- T-6030 [P1] {L:track-rework} {after:T-6040 and T-5861} Loop opening and end changes keep the player's pins
   - Context: Merge G4 (her 12-10 yes): opening a loop on an exact line rebuilds the return run and drops its pinned stops; plus T-5988, a shared end turned through stop keeps its pin in two copies, repaired after edits (store once, the repair goes). Same pin code. About 75 min, Neon; after T-6029.
   - Goal: Opening a loop or turning a shared end into a through stop keeps every stop the player set, stored once
-- T-6040 [P1] {L:track-rework} A one-way waypoint keeps to the run that passes it (taking, 2026-12-10, agent t6040)
+- T-6040 [P1] {L:track-rework} A one-way waypoint keeps to the run that passes it
   - Context: Landing B of notes/T-6029-plan.md (T-6025 redone simpler, artifacts/trainworld/review/t6022-code-written-opus.md): settle_edit sets an unpaired one-way waypoint's run once; a reversed hop is refused instead of dropping it. Folded in from T-6022: route_cycle can reach a one-way waypoint the wrong way by repeating a directed segment. About 60 min, Neon.
   - Goal: A reorder or Sort stops that turns a line around moves a one-way waypoint to the run passing it, or is refused
   - Other: Plan: notes/T-6029-plan.md (landing B; checked in notes/T-6029-check.md)
