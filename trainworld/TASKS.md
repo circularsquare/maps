@@ -546,6 +546,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 4 of the line-drawing redesign (notes/draw-redesign-design.md L4): bandSweep.ts and lineBands' per-line layout go, worker imports and the t1799, t4153, t2222 checks and docs follow. About 75 min.
   - Goal: The old per-line band layout is gone and nothing reads it
   - Other: Plan: notes/draw-redesign-design.md
+- T-6088 [P1] {L:map-look} A train standing at a shunt turnback flickers
+  - Context: Her 12-10 on 8800 9dbb618c: a train turning back on a crossover past the last station flickers between the two tracks for its whole stand (~30 game min). Diagnosis artifacts/trainworld/review/turnback-flicker-diagnosis-2026-12-10.md: TRAIN_VS heading chord folds over the reversal; T-6076 exposed it. About 40 min, Opus.
+  - Goal: A train standing at a turnback draws on one track, steady, for its whole stand
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
@@ -717,9 +720,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6065 [P3] {L:checks} Four demand-worker checks refreshed or deleted
   - Context: T-6046 (12-10) made the demand worker bundle again; four checks now run but fail on expected values that drifted while they couldn't run: t1177-cross-everyday.mjs:77, t325-bare-check.mjs:75, t409-worker-check.mjs:94, t4220-aside-equal.mjs:152. For each: update the value if the rule still holds, delete the check if it guards nothing a player would see. About 30 min.
   - Goal: Every demand-worker check under checks/ passes or is gone
-- T-6086 [P1] {L:checks} Launch refuses a whole code file or folder by default
-  - Context: Her 12-10, after whole-folder --files stalled three track tasks: tasks.py launch takes a .rs/.ts file only as path#fn1#fn2 or path#* (whole on purpose), no folders; the error names both forms. Also fix where the watch's idle line gets launch files (it offered tooling files for T-6062). Her yes lifts the freeze. About 30 min, Neon.
-  - Goal: Every code launch declares the functions it edits, or holds a whole file on purpose; the watch's suggested launch lines do too
+- T-6087 [P1] {L:checks} Workers explain files changed outside their plan
+  - Context: Her 12-10: deter, don't block. The watch sees a tree change a code file its launch --files didn't list and tells the orchestrator at once; gates.mjs, which every worker runs before reporting, lists such files and asks for one line why in the report. Same for Neon workers and Opus builders. Her yes lifts the freeze. About 40 min, Neon.
+  - Goal: A worker that changes an unplanned code file says why in its report, and the orchestrator hears of it when it happens
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
