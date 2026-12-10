@@ -1672,7 +1672,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   Stops "Add waypoint" (`add_line_via_at`) pins `(run, hop_idx)` directly. A stop put in or taken out keeps each
   waypoint on its own occurrence (nearest forward `(a, b)` span to `(hop_idx, hop_idx + 1)` before falling back to an
   adjacent stop or nearest hop); after every edit each takes the hop its run's path passes it in, only one whose track
-  is gone is dropped, and a live waypoint its path no longer passes stays as it is. Free; no dwell, riders or departures. No bus or ferry line has any. Forward-run
+  is gone is dropped, and a live waypoint its path no longer passes stays as it is. A reorder that runs a one-way
+  waypoint's stops the other way moves it to the run that passes them in its order, else the reorder is refused
+  (T-6040). Free; no dwell, riders or departures. No bus or ferry line has any. Forward-run
   waypoints are saved in `LRW1` (save level 53) and return-run waypoints in `LRW2` (after `LEX1`,
   `save-levels/T-5175.level`). The line tool puts one with a Shift click on track and takes it out with a click on its
   dot (ui-building.md "Making and editing lines").

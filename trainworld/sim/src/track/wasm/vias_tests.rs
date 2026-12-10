@@ -999,3 +999,90 @@ fn t6022_one_way_by_track_loop_with_forward_via_stays_running() {
     assert_eq!(t.w.net.line_vias(l)[0].run, 0);
     assert!(on(&t, l, pass), "run 0 still passes the forward waypoint");
 }
+
+/// T-6040 Guard W: reversing a line's stops moves an unpaired one-way waypoint to the run passing its stops in order
+/// (open line and two-way loop), or refuses the reorder when neither run passes them in order (one-way loop).
+#[test]
+fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
+    let (mut a, l, [sa, _, _, sb], far, detour_edges) = single_bypass_line();
+    assert_eq!(a.set_edges_oneway(&detour_edges, &[1, 1, 1]), 0, "{}", a.issues());
+    assert_eq!(a.add_line_via_at(l, far, 0, 0.5, 0, 0, -1, -1), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_vias(l).len(), 1);
+    assert_eq!(a.w.net.line_vias(l)[0].run, 0);
+    assert!(on(&a, l, far));
+
+    assert_eq!(a.order_stops(l, &[sb, sa]), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_vias(l).len(), 1);
+    assert_eq!(a.w.net.line_vias(l)[0].run, 1, "one-way waypoint moved to return run");
+    assert!(!a.line_broken(l), "line stays running");
+    let (_, back) = a.w.net.back_run(l).expect("return run");
+    assert!(back.iter().any(|&p| path_edge(p) == far), "return path passes the waypoint's track");
+
+    // Loop fixture: reversing a one-way loop is refused with stops and waypoint unchanged; reversing a two-way loop
+    // moves the unpaired one-way waypoint to run 1 and keeps `[na, nc, nb, na]`.
+    let make_loop = |one_way: bool| {
+        let mut w = world();
+        let na = node(&mut w, 0.0, 0.0, 0);
+        let ja = node(&mut w, 1000.0, 0.0, 0);
+        let jb = node(&mut w, 5000.0, 0.0, 0);
+        let nb = node(&mut w, 6000.0, 0.0, 0);
+        let nc = node(&mut w, 6800.0, 1500.0, 0);
+        let p1 = node(&mut w, 2000.0, -1000.0, 0);
+        let p2 = node(&mut w, 4000.0, -1000.0, 0);
+        edge(&mut w, na, ja, &[], 0).unwrap();
+        edge(&mut w, ja, jb, &[], 0).unwrap();
+        edge(&mut w, jb, nb, &[], 0).unwrap();
+        let d1 = single_edge(&mut w, ja, p1, &[(1500.0, 0.0), (1500.0, -1000.0)]);
+        let pass = single_edge(&mut w, p1, p2, &[]);
+        let d3 = single_edge(&mut w, p2, jb, &[(4500.0, -1000.0), (4500.0, 0.0)]);
+        edge(&mut w, nb, nc, &[(6800.0, 0.0)], 0).unwrap();
+        edge(&mut w, nc, na, &[(6800.0, 8000.0), (-800.0, 8000.0), (-800.0, 0.0)], 0).unwrap();
+        for n in [na, nb, nc] {
+            station(&mut w, n, 200);
+        }
+        let mut t = TrackApi::new(-73.985, 40.758, true);
+        t.set_cash(1e9);
+        t.w = w;
+        assert_eq!(t.set_edges_oneway(&[d1, pass, d3], &[1, 1, 1]), 0, "{}", t.issues());
+        let l2 = t.new_line_id();
+        assert_eq!(t.set_line_with_trains(l2, &[na, nb, nc, na], 6, 4, 2, 30.0, 180.0, 0, 0, "CW".into()), 0, "{}", t.issues());
+        if one_way {
+            assert_eq!(t.set_line_one_way(l2, true), 0, "{}", t.issues());
+        }
+        assert_eq!(t.add_line_via_at(l2, pass, 0, 0.5, 0, 0, -1, -1), 0, "{}", t.issues());
+        assert!(on(&t, l2, pass));
+        (t, l2, [na, nb, nc], pass)
+    };
+
+    let (mut t, l2, [na, nb, nc], pass) = make_loop(true);
+    assert_ne!(t.order_stops(l2, &[na, nc, nb, na]), 0, "reversing one-way loop against unpaired waypoint is refused");
+    assert_eq!(t.w.net.line_stops(l2), &[na, nb, nc, na], "refused reorder leaves stored stops unchanged");
+    assert_eq!(t.w.net.line_vias(l2).len(), 1);
+    assert_eq!(t.w.net.line_vias(l2)[0].run, 0);
+    assert!(!t.line_broken(l2));
+    assert!(on(&t, l2, pass), "original one-way loop still passes waypoint on run 0");
+
+    let (mut t3, l3, [na3, nb3, nc3], pass3) = make_loop(false);
+    assert_eq!(t3.order_stops(l3, &[na3, nc3, nb3, na3]), 0, "{}", t3.issues());
+    assert_eq!(t3.w.net.line_stops(l3), &[na3, nc3, nb3, na3], "two-way loop keeps reversed order without extra stop");
+    assert_eq!(t3.w.net.line_vias(l3).len(), 1);
+    assert_eq!(t3.w.net.line_vias(l3)[0].run, 1, "two-way loop reversal moves one-way waypoint to run 1");
+    assert!(!t3.line_broken(l3));
+    let (_, back3) = t3.w.net.back_run(l3).expect("two-way loop return run");
+    assert!(back3.iter().any(|&p| path_edge(p) == pass3), "return lap passes the moved waypoint");
+}
+
+/// T-6040 (from T-6022): `route_cycle` refuses to reach a wrong-way one-way waypoint by repeating a directed segment.
+#[test]
+fn t6040_route_cycle_blocks_wrong_way_via_loop() {
+    let (mut a, l, _, far, detour_edges) = single_bypass_line();
+    assert_eq!(a.set_edges_oneway(&detour_edges, &[1, 1, 1]), 0, "{}", a.issues());
+    assert_eq!(a.add_line_via_at(l, far, 0, 0.5, 0, 0, -1, -1), 0, "{}", a.issues());
+    assert!(on(&a, l, far));
+
+    // Flipping all three bypass legs west makes `far` wrong-way for run 0: `route_cycle` must not loop over `ja - jb`
+    // twice to reach it, so the line breaks and keeps the live waypoint.
+    assert_eq!(a.set_edges_oneway(&detour_edges, &[2, 2, 2]), 0, "{}", a.issues());
+    assert!(a.line_broken(l), "wrong-way one-way waypoint breaks line instead of looping");
+    assert_eq!(a.w.net.line_vias(l).len(), 1, "live waypoint stays in line_vias");
+}

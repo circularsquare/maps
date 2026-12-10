@@ -439,14 +439,17 @@ fn unset_moved_kind(net: &Network, id: u32, d: &mut LineData) {
 }
 
 /// Prepare a candidate `LineData` before pricing or committing: unset a closed loop's kind when its first stop moved
-/// (unless `keep_kind` preserves `turn_end`'s explicit kind) and free any former shared end's departing copy (E21).
-pub(super) fn settle_edit(net: &Network, id: u32, d: &mut LineData, keep_kind: bool) {
+/// (unless `keep_kind` preserves `turn_end`'s explicit kind), free any former shared end's departing copy (E21), and
+/// set each live waypoint's run (`set_via_runs`). Returns `false` if a runs-once line still has an unmovable `run == 1`
+/// waypoint.
+pub(super) fn settle_edit(net: &Network, id: u32, d: &mut LineData, keep_kind: bool) -> bool {
     if !keep_kind {
         unset_moved_kind(net, id, d);
     }
     if net.line_ok(id) {
         crate::track::runs::free_passed_ends(net.line_runs(id), &mut d.runs);
     }
+    net.set_via_runs(d)
 }
 
 /// Whether candidate `(c_new, ld_new)` beats `(c_old, ld_old)` under `choose_runs`'s single ranking: lower cycle
@@ -498,7 +501,9 @@ fn choose_runs_in(
     for (i, cand) in cands.iter().enumerate() {
         let mut ld = d0.clone();
         ld.runs = cand.clone();
-        settle_edit(net, id, &mut ld, false);
+        if !settle_edit(net, id, &mut ld, false) {
+            continue;
+        }
         let (cost, routed) = match route_on_track(net, id, &ld) {
             Ok(routed) if on_track_ok(net, id, &routed, false) => {
                 let Some(cost) = super::route_search::line_cycle_cost(net, id, &routed) else { continue };
@@ -628,8 +633,7 @@ impl TrackApi {
             return Err(PlatReach::NoRoute);
         }
         // `keep_kind` lets `turn_end`'s explicit kind reach the search.
-        settle_edit(&self.w.net, id, &mut d, keep_kind);
-        let vias_ok = self.w.net.settle_runs_once_vias(&mut d);
+        let vias_ok = settle_edit(&self.w.net, id, &mut d, keep_kind);
         if kind == EditKind::Removal {
             if vias_ok {
                 let pre_inv = if pre_ops.is_empty() {

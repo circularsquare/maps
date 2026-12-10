@@ -37,6 +37,27 @@ use std::collections::HashMap;
 mod propose;
 pub use propose::{Candidate, Candidates, Proposal};
 
+/// Whether line `d` runs once (a closed loop that is one-way or a balloon, with no run 1).
+pub fn line_runs_once(d: &LineData) -> bool {
+    exact_closed(&d.runs[0]) && (d.one_way || d.balloon())
+}
+
+/// Each run's stop nodes as `CycleInput::of` and `Network::set_via_runs` read them:
+/// run 0's nodes; run 1 empty when a loop runs once (`line_runs_once`), run 0 reversed on a loop with no run 1,
+/// else run 1's nodes.
+pub fn run_stop_nodes(d: &LineData) -> [Vec<u32>; 2] {
+    let is_loop = exact_closed(&d.runs[0]);
+    let r0: Vec<u32> = d.runs[0].iter().map(|s| s.node).collect();
+    let r1 = if line_runs_once(d) {
+        vec![]
+    } else if is_loop && d.runs[1].is_empty() {
+        r0.iter().rev().copied().collect()
+    } else {
+        d.runs[1].iter().map(|s| s.node).collect()
+    };
+    [r0, r1]
+}
+
 /// A line's cycle to search, owned (`CycleRuns` borrows it).
 pub struct CycleInput {
     pub runs: [Vec<u32>; 2],
@@ -62,10 +83,8 @@ impl CycleInput {
             LoopKind::Circle => LapMode::Circle,
             LoopKind::None => LapMode::Either,
         };
-        let one_way = is_loop && (d.one_way || mode == LapMode::Balloon);
-        let nodes = |r: &[RunStop]| r.iter().map(|s| s.node).collect::<Vec<u32>>();
-        let rev = |s: &[u32]| s.iter().rev().copied().collect::<Vec<u32>>();
-        let r0 = nodes(&d.runs[0]);
+        let one_way = line_runs_once(d);
+        let [r0, r1] = run_stop_nodes(d);
         let no_partway = if d.exact && is_loop && !d.path.is_empty() && d.path.iter().all(|&p| net.edge_ok(path_edge(p))) {
             let hand_kind = if d.loop_kind != LoopKind::None {
                 d.loop_kind
@@ -78,18 +97,15 @@ impl CycleInput {
         } else {
             false
         };
-        let (r1, ex1) = if one_way {
-            (vec![], vec![])
-        } else if is_loop && d.runs[1].is_empty() {
-            (rev(&r0), vec![])
-        } else if d.runs[1].len() < 2 {
+        let ex1 = if one_way || (is_loop && d.runs[1].is_empty()) {
+            vec![]
+        } else if r1.len() < 2 {
             return None;
         } else {
-            let r1_nodes = nodes(&d.runs[1]);
-            if !is_loop && (r0.last() != r1_nodes.first() || r0.first() != r1_nodes.last()) {
+            if !is_loop && (r0.last() != r1.first() || r0.first() != r1.last()) {
                 return None;
             }
-            (r1_nodes, d.runs[1].clone())
+            d.runs[1].clone()
         };
         let runs = [r0, r1];
         let vias = [0, 1].map(|r| net.hop_vias(&runs[r], &d.vias, r as u8).iter().map(|v| (v.hop_idx as usize, v.hop_via())).collect());
@@ -395,6 +411,8 @@ struct Pass<'a> {
     net: &'a Network,
     c: &'a CycleRuns<'a>,
     layers: Vec<Layer>,
+    /// For each layer, the first layer of its hop (`hop_start[k] < k` iff `k` is after a `Layer::Via` in its hop).
+    hop_start: Vec<usize>,
     /// The layer of run 0's last stop.
     k0: usize,
     /// The first stop's layer: below it the train has not stopped since leaving stop 0.
@@ -480,10 +498,19 @@ impl<'a> Pass<'a> {
             })
             .collect();
         let stop_nodes = stop_at.iter().flat_map(|&k| if let Layer::Stop { node, serves, .. } = layers[k] { vec![node, serves] } else { vec![] }).collect();
+        let mut hop_start = Vec::with_capacity(layers.len());
+        let mut hs = 0;
+        for (k, l) in layers.iter().enumerate() {
+            hop_start.push(hs);
+            if matches!(l, Layer::Stop { .. }) {
+                hs = k + 1;
+            }
+        }
         Some(Pass {
             net,
             c,
             layers,
+            hop_start,
             k0,
             first_stop,
             last_stretch,
@@ -687,7 +714,32 @@ impl<'a> Pass<'a> {
                 }
             }
             let lent_bits = st.lend & (LENT0 | LENT_K0);
+            let hop0 = self.hop_start[ku];
             for (q, run_s, cand, k2, rev, shunt) in steps {
+                // Within a hop that has passed a waypoint, never repeat a directed `(piece, part, dir)` segment
+                // (matching `find_hop_vias`, so a wrong-way one-way waypoint cannot be reached by a giant loop).
+                if k2 == ku && hop0 < ku {
+                    let seg = (path_edge(q), path_part(q), path_dir(q));
+                    let same_piece_cand = cand.is_some() && seg == (path_edge(st.p), path_part(st.p), path_dir(st.p));
+                    if !same_piece_cand {
+                        let mut j = Some(i);
+                        let mut repeat = false;
+                        while let Some(idx) = j {
+                            let l = &labels[idx];
+                            if (l.st.k as usize) < hop0 {
+                                break;
+                            }
+                            if (path_edge(l.st.p), path_part(l.st.p), path_dir(l.st.p)) == seg {
+                                repeat = true;
+                                break;
+                            }
+                            j = l.prev;
+                        }
+                        if repeat {
+                            continue;
+                        }
+                    }
+                }
                 let c2 = cost + run_s + cand.filter(|c| !prepaid.contains(c) && !self.fixed.contains(c)).map_or(0.0, |_| XO_TIE_S);
                 if close && k2 > ku {
                     // (closing onto the entry it left on, already run; a circle carries straight on)
@@ -752,22 +804,24 @@ impl<'a> Pass<'a> {
 
 impl Network {
     /// T-5415: the cheapest full cycle of `c` over existing track; None where no cycle closes. Optimal (section 1.6 of
-    /// the note) unless `Cycle::capped`. An Auto stop leans 0.05 s (`AUTO_MOVE_TIE_S`) to the platform it has.
+    /// the note) unless `Cycle::capped`, except through waypoints (no repeated segment after one). An Auto stop leans
+    /// 0.05 s (`AUTO_MOVE_TIE_S`) to the platform it has.
     pub fn route_cycle(&self, c: &CycleRuns) -> Option<Cycle> {
         self.route_cycle_in(c, None, CYCLE_SETTLE_MAX).map(|p| p.cycle)
     }
 
     /// Cheapest full cycle of `route_cycle` (falling back to `propose_cycle` when no existing-track cycle closes)
-    /// over bare stop lists `runs` (no platform preferences; keeps `line`'s waypoints): open orders pass `[r0, r1]`,
-    /// closed orders pass `[stops, &[]]` (`LapMode::Circle` first when closing/keeping a circle, else `Either`).
-    pub fn plain_cycle(&self, runs: [&[u32]; 2], line: Option<u32>) -> Option<Cycle> {
+    /// over bare stop lists `runs` (no platform preferences; passes `vias`, already settled for `runs`): open orders
+    /// pass `[r0, r1]`, closed orders pass `[stops, &[]]` (`LapMode::Circle` first when closing/keeping a circle, else
+    /// `Either`).
+    pub fn plain_cycle(&self, runs: [&[u32]; 2], line: Option<u32>, vias: &[crate::track::vias::Via]) -> Option<Cycle> {
         if runs[0].len() < 2 { return None; }
         let closed = stops_closed(runs[0]);
         let one_way = closed && runs[1].is_empty();
         if !one_way && runs[1].len() < 2 { return None; }
         let line = line.filter(|&l| self.line_ok(l));
         let vias_of = |s: &[u32], r: u8| -> Vec<(usize, HopVia)> {
-            line.map_or_else(Vec::new, |l| self.hop_vias(s, self.line_vias(l), r).iter().map(|v| (v.hop_idx as usize, v.hop_via())).collect())
+            self.hop_vias(s, vias, r).iter().map(|v| (v.hop_idx as usize, v.hop_via())).collect()
         };
         let (v0, v1) = (vias_of(runs[0], 0), if one_way { vec![] } else { vias_of(runs[1], 1) });
         let tram = self.stops_tram(runs[0]) || self.stops_tram(runs[1]);

@@ -981,7 +981,7 @@ impl TrackApi {
             let had_ret_via = (on || d.balloon()) && d.vias.iter().any(|v| v.run == 1 && self.w.net.via_live(v));
             if on || d.balloon() {
                 d.runs[1].clear();
-                if !self.w.net.settle_runs_once_vias(&mut d) {
+                if !self.w.net.set_via_runs(&mut d) {
                     return self.refuse(Issue::LinePath { line: id });
                 }
             } else if d.runs[1].is_empty() {
@@ -1319,7 +1319,21 @@ pub(super) fn edited_stops(net: &Network, stops: &[u32], line: Option<u32>) -> O
     if !closed(&stops) {
         return Some(stops);
     }
-    let [lap, _] = net.plain_cycle([&stops, &[]], line)?.runs;
+    let mut ok = true;
+    let vias: Vec<crate::track::vias::Via> = line
+        .and_then(|l| net.line_data(l).map(|d| (l, d)))
+        .map(|(l, mut d)| {
+            if !d.vias.is_empty() {
+                d.runs = crate::track::runs::autofill(net, &d.runs, &stops, d.one_way, None);
+                ok = super::platforms::settle_edit(net, l, &mut d, false);
+            }
+            d.vias
+        })
+        .unwrap_or_default();
+    if !ok {
+        return None;
+    }
+    let [lap, _] = net.plain_cycle([&stops, &[]], line, &vias)?.runs;
     let n = lap.len();
     let exact = line.is_some_and(|l| net.line_ok(l) && net.line_exact[l as usize]);
     if n == 0 || (0..n).any(|i| app_entry(lap[i]) != app_entry(lap[n - 1 - i]) ^ 1) {

@@ -458,7 +458,7 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
                 };
                 let route_keep = |k: &[Vec<bool>; 2]| {
                     let (r0, r1) = (list(&k[0], false), if new_closed { vec![] } else { list(&k[1], true) });
-                    net.plain_cycle([&r0, &r1], None)
+                    net.plain_cycle([&r0, &r1], None, &[])
                 };
                 let mut cy = route_keep(&keep);
                 if let Some(ref mut cur) = cy {

@@ -48,6 +48,31 @@ pub fn hop_vias_of(vias: &[Via], hop_idx: u32) -> [Option<HopVia>; MAX_HOP_VIAS]
     out
 }
 
+/// Nearest forward `(ia < ib)` span of `(a, b)` in `stops` to `(idx, idx + 1)`, preferring narrower spans on ties (so
+/// an adjacent shifted `(a, b)` beats a wider span, while inserting a stop inside hop `idx` on a stop-twice line stays
+/// between `a` and `b` instead of jumping to another occurrence). On a closed loop with no adjacent `(a, b)`, if
+/// `(b, a)` is adjacent, returns `None` so the repeated start/end stop never fakes a forward span for the reversed way.
+fn fwd_span(stops: &[u32], a: u32, b: u32, idx: usize) -> Option<(usize, usize)> {
+    let n = stops.len();
+    if n < 2 {
+        return None;
+    }
+    let has_adj = (0..n - 1).any(|k| (stops[k], stops[k + 1]) == (a, b));
+    if !has_adj && super::runs::stops_closed(stops) && (0..n - 1).any(|k| (stops[k], stops[k + 1]) == (b, a)) {
+        return None;
+    }
+    let mut best: Option<(usize, usize, usize)> = None;
+    for ia in (0..n).filter(|&i| stops[i] == a) {
+        for ib in (ia + 1..n).filter(|&j| stops[j] == b) {
+            let score = ia.abs_diff(idx) + ib.abs_diff(idx + 1);
+            if best.map_or(true, |bf| score < bf.0 || (score == bf.0 && (ib - ia) < (bf.2 - bf.1))) {
+                best = Some((score, ia, ib));
+            }
+        }
+    }
+    best.map(|(_, ia, ib)| (ia, ib))
+}
+
 impl Network {
     /// Waypoint `v`'s track is there: its piece live and holding a track keyed so.
     pub fn via_live(&self, v: &Via) -> bool {
@@ -127,8 +152,9 @@ impl Network {
     /// `vias` resolved to exact hop indices of `stops` for `run` (0 forward, 1 return):
     /// - For waypoints of this `run`: exact `(hop_idx, hop)` first; else nearest matching `(a, b)` side-by-side (when
     ///   stops shifted); else if `a` and `b` still appear in forward order `ia < ib`, the hop between them adding least
-    ///   straight distance (e.g. a stop inserted inside its hop); else reversed `(b, a)` ONLY when the waypoint's track
-    ///   has a partner; else the hop after `a`, before `b`, or nearest overall.
+    ///   straight distance (e.g. a stop inserted inside its hop); else reversed `(b, a)` in reversed order when the
+    ///   waypoint's track has a partner; else the nearest hop between `a` and `b`, after `a`, before `b`, or overall
+    ///   (so an unpaired waypoint whose hop reversed stays on its run and must be passed or refuse the edit).
     /// - For waypoints of the opposite run: NEVER flip a 1-way waypoint with no partner, and never flip an explicit
     ///   return-run waypoint (`v.run == 1`) onto run 0. A forward waypoint (`v.run == 0`) with a partner flips onto the
     ///   mirror hop of run 1 (in reversed order) unless run 1 already holds explicit waypoints on that hop.
@@ -160,41 +186,25 @@ impl Network {
                     out.push((Via { hop_idx: idx as u32, hop: (a, b), run, ..*v }, false));
                     continue;
                 }
-                // Find the forward `(ia < ib)` occurrence of `(a, b)` closest to `(idx, idx + 1)`, preferring narrower
-                // spans on ties (so an adjacent shifted `(a, b)` beats a wider span, while inserting a stop inside hop
-                // `idx` on a stop-twice line stays between `a` and `b` instead of jumping to another occurrence).
-                let mut best_fwd: Option<(usize, usize, usize)> = None;
-                for ia in (0..n).filter(|&i| stops[i] == a) {
-                    for ib in (ia + 1..n).filter(|&j| stops[j] == b) {
-                        let score = ia.abs_diff(idx) + ib.abs_diff(idx + 1);
-                        if best_fwd.map_or(true, |bf| score < bf.0 || (score == bf.0 && (ib - ia) < (bf.2 - bf.1))) {
-                            best_fwd = Some((score, ia, ib));
-                        }
-                    }
-                }
-                if let Some((_, ia, ib)) = best_fwd {
+                if let Some((ia, ib)) = fwd_span(stops, a, b, idx) {
                     let k = if ib == ia + 1 { ia } else { best_dist(v, ia, ib) };
                     out.push((Via { hop_idx: k as u32, hop: pair(k), run, ..*v }, false));
                     continue;
                 }
-                // Reversed stop list: only flip onto `(b, a)` when the waypoint's track has a partner.
-                let mirror = n_hops.saturating_sub(1).saturating_sub(idx);
-                if let Some(k) = (0..n_hops).filter(|&k| pair(k) == (b, a)).min_by_key(|&k| k.abs_diff(mirror)) {
-                    if self.via_has_partner(v) {
+                // Reversed stop list: flip onto `(b, a)` in reversed order when the waypoint's track has a partner;
+                // an unpaired waypoint falls through to the nearest hop so the route must pass it or refuse the edit.
+                if self.via_has_partner(v) {
+                    let mirror = n_hops.saturating_sub(1).saturating_sub(idx);
+                    if let Some(k) = (0..n_hops).filter(|&k| pair(k) == (b, a)).min_by_key(|&k| k.abs_diff(mirror)) {
                         let at = out.iter().position(|o| o.1 && o.0.hop_idx == k as u32).unwrap_or(out.len());
                         out.insert(at, (Via { hop_idx: k as u32, hop: (b, a), run, ..*v }, true));
+                        continue;
                     }
-                    continue;
                 }
                 let ia = (0..n).filter(|&i| stops[i] == a).min_by_key(|&i| i.abs_diff(idx));
                 let ib = (0..n).filter(|&i| stops[i] == b).min_by_key(|&i| i.abs_diff(idx + 1));
                 let (lo, hi) = match (ia, ib) {
-                    (Some(i), Some(j)) => {
-                        if !self.via_has_partner(v) {
-                            continue;
-                        }
-                        (j.min(i), j.max(i))
-                    }
+                    (Some(i), Some(j)) => (j.min(i), j.max(i)),
                     (Some(i), None) => (i.min(n_hops - 1), i.min(n_hops - 1) + 1),
                     (None, Some(j)) => (j.saturating_sub(1).min(n_hops - 1), j.saturating_sub(1).min(n_hops - 1) + 1),
                     (None, None) => (0, n_hops),
@@ -236,31 +246,42 @@ impl Network {
         out.into_iter().map(|o| o.0).collect()
     }
 
-    /// On a runs-once line (one-way loop or balloon), move any live return-run waypoint (`run == 1`) onto run 0 when
-    /// run 0 can pass it (the track has a partner, or run 0's stops contain `v.hop` in forward order). Returns `false`
-    /// if a live `run == 1` waypoint cannot move onto run 0, so the caller refuses the edit (or leaves a removal broken)
-    /// rather than letting the line run past an unrouted waypoint.
-    pub fn settle_runs_once_vias(&self, d: &mut super::net::LineData) -> bool {
-        let runs_once = super::runs::exact_closed(&d.runs[0]) && (d.one_way || d.balloon());
-        if !runs_once || !d.vias.iter().any(|v| v.run == 1 && self.via_live(v)) {
+    /// Set each live waypoint's run once from `d`'s runs (`run_stop_nodes`):
+    /// - An unpaired one-way waypoint whose own run no longer passes its hop's stops in forward order moves to the
+    ///   other run when that run does; if its own run still holds both stops in reversed order and the other run does
+    ///   not pass them in order, returns `false` so the reorder is refused.
+    /// - On a runs-once line (one-way loop or balloon), a live return-run waypoint with a partner moves onto run 0.
+    /// Returns `false` if a runs-once line still has a live `run == 1` waypoint that could not move onto run 0, or if
+    /// an unpaired one-way waypoint's stops are reversed on its run and not forward on the other run.
+    pub fn set_via_runs(&self, d: &mut super::net::LineData) -> bool {
+        if d.vias.is_empty() {
             return true;
         }
-        let stops0: Vec<u32> = if d.runs[0].is_empty() {
-            d.stops.clone()
-        } else {
-            d.runs[0].iter().map(|s| s.node).collect()
-        };
-        for v in &d.vias {
-            if v.run == 1 && self.via_live(v) && !self.via_has_partner(v) && !stops0.windows(2).any(|w| (w[0], w[1]) == v.hop) {
-                return false;
-            }
-        }
+        let runs = super::net::run_stop_nodes(d);
+        let runs_once = super::net::line_runs_once(d);
+        let mut ok = true;
         for v in &mut d.vias {
-            if v.run == 1 && self.via_live(v) {
+            if !self.via_live(v) {
+                continue;
+            }
+            let r = v.run as usize;
+            if !self.via_has_partner(v) {
+                let (a, b) = v.hop;
+                let idx = v.hop_idx as usize;
+                if fwd_span(&runs[r], a, b, idx).is_none() {
+                    let other_idx = if r == 1 { runs[0].len().saturating_sub(2).saturating_sub(idx) } else { idx };
+                    if let Some((k, _)) = fwd_span(&runs[1 - r], a, b, other_idx) {
+                        v.run = (1 - r) as u8;
+                        v.hop_idx = k as u32;
+                    } else if runs[r].contains(&a) && runs[r].contains(&b) {
+                        ok = false;
+                    }
+                }
+            } else if runs_once && r == 1 {
                 v.run = 0;
             }
         }
-        true
+        ok && !(runs_once && d.vias.iter().any(|v| v.run == 1 && self.via_live(v)))
     }
 
     /// Line `l`'s waypoints (`LineData::vias`).
