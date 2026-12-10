@@ -4017,7 +4017,8 @@
         "t3501-air"
       ],
       "est_min": 2,
-      "note": "moves whole units between rows, updates zone-names (khy -> Khasavyurt, boy -> Botlikh), and sets every touched row planned; the wave jobs after it rebuild them (notes/T-5056.md)"
+      "note": "moves whole units between rows, updates zone-names (khy -> Khasavyurt, boy -> Botlikh), and sets every touched row planned; the wave jobs after it rebuild them (notes/T-5056.md)",
+      "hold": "T-5725 12-10 (world data orch 23): plan_edit reads extents.geojson, gone since the 12-07 wipe; it would fail and block the chain. Lift when T-5725's extents-on-read lands (notes/T-5725-design.md)"
     },
     {
       "id": "t3033-ru-w1",
@@ -4668,7 +4669,8 @@
         "jp-join"
       ],
       "est_min": 2,
-      "note": "hold lifted 12-09 23:55 (world data orch 23): her 11-30 call (DECISIONS: merge Feni Sadar into Cumilla); dry run clean (7 units, com 15.35M -> 15.48M people, one piece); after jp-join so Japan goes first (her 12-09 20:55). Retires fed into com in world_plan.json and extents.geojson, adds Feni Sadar alias to com in zone-names.json, and sets com planned; t3033-bd-w1 unregisters fed before t3033-bd-w2 rebuilds com"
+      "note": "hold lifted 12-09 23:55 (world data orch 23): her 11-30 call (DECISIONS: merge Feni Sadar into Cumilla); dry run clean (7 units, com 15.35M -> 15.48M people, one piece); after jp-join so Japan goes first (her 12-09 20:55). Retires fed into com in world_plan.json and extents.geojson, adds Feni Sadar alias to com in zone-names.json, and sets com planned; t3033-bd-w1 unregisters fed before t3033-bd-w2 rebuilds com",
+      "hold": "T-5725 12-10 (world data orch 23): plan_edit reads extents.geojson, gone since the 12-07 wipe; it would fail and block the chain. Lift when T-5725's extents-on-read lands (notes/T-5725-design.md)"
     },
     {
       "id": "t3033-bd-w1",
