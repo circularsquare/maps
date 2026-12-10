@@ -310,7 +310,7 @@ pub fn line_pins(net: &Network) -> HashSet<u32> {
 pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>) -> Result<Merge, Unmerged> {
     use super::upgrades::PASSING;
     let i = n as usize;
-    if !net.node_ok(n) || net.platform_len(n) == 0 || net.trackless(n) || net.anchor_of(n).is_some() || net.by_track(n) {
+    if !net.node_ok(n) || net.platform_len(n) == 0 || net.trackless(n) || net.anchor_of(n).is_some() || (net.by_track(n) && net.home_end(n).is_none()) {
         return Err(Unmerged::NotTrack);
     }
     let p = net.node_ports[i];
@@ -441,7 +441,18 @@ pub fn merge_ops(net: &Network, m: &Merge) -> Vec<Op> {
     let remap = super::world::TrackRemap::Join { onto: keep, parts: vec![first, second] };
     let mut ops = vec![Op::Edge { id: gone, data: None }, Op::Edge { id: keep, data: Some(m.joined.clone()) }];
     ops.extend(remap.carried_stations(net));
-    if let Some(mut sd) = net.station_data(n) {
+    if let Some(Op::Station { data: Some(sd), .. }) = ops.iter_mut().find(|op| matches!(op, Op::Station { node, .. } if *node == n)) {
+        let mut laid = net.anchor_laid_on(&m.joined.tracks, m.th, keep, super::net::Where::Mid(m.mid), sd.one, false);
+        let keys = |at: &super::net::PlatformsAt| {
+            let mut k: Vec<u8> = at.iter().map(|a| a.place()).collect();
+            k.sort_unstable();
+            k
+        };
+        if keys(&laid) == keys(&sd.at) {
+            Network::keep_faces(&sd.at, &mut laid);
+            sd.at = laid;
+        }
+    } else if let Some(mut sd) = net.station_data(n) {
         sd.at = net.anchor_laid_on(&m.joined.tracks, m.th, keep, super::net::Where::Mid(m.mid), sd.one, false);
         ops.push(Op::Station { node: n, data: Some(sd) });
     }

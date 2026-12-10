@@ -100,24 +100,45 @@ impl TrackRemap {
         Self::Hand { node, from, end, to, flip, keys }
     }
 
-    /// T-5861: station `n` on track with no home piece given one (`Network::home_at` for one by its node's axis, else
-    /// each `PlatformAt::Slot` onto its track on the piece `home_pick` picks), and its platforms there.
-    pub(crate) fn home(net: &Network, n: u32) -> Option<(Self, PlatformsAt)> {
+    /// T-5861 / T-6062: station `n` on track with no home piece given one (each saved bundle-0 slot in `slots` mirrored
+    /// when `turned` and mapped onto the `home_pick` piece through `axis_swap`, else `Network::home_at` by its node's
+    /// axis), and its platforms there (`None` when it has no home piece and stays by axis, returning the remap only when
+    /// `turned` or `slots` was given).
+    pub(crate) fn home(net: &Network, n: u32, slots: &[u8], turned: bool) -> Option<(Self, Option<PlatformsAt>)> {
+        if !slots.is_empty() {
+            if let Some((piece, end, flip, _)) = net.home_pick(n) {
+                let count = net.edge_recs[(net.node_ports[n as usize].end[0] >> 1) as usize].n();
+                let recs = net.edge_recs[piece as usize].recs();
+                let mut keys = [None; MAX_TRACKS];
+                let mut at = Vec::with_capacity(slots.len());
+                let mapped = slots.iter().all(|&s| {
+                    let ms = if turned {
+                        if s >= count { return false; }
+                        count - 1 - s
+                    } else {
+                        s
+                    };
+                    let Some(key) = net.axis_swap(n, piece, ms).and_then(|on| recs.get(on as usize)).map(|r| r.key) else {
+                        return false;
+                    };
+                    let Some(dst) = keys.get_mut(s as usize) else { return false };
+                    *dst = Some(key);
+                    at.push(PlatformAt::On { piece, key, along: Where::End(end), face: 0 });
+                    true
+                });
+                if mapped && !at.is_empty() {
+                    return Some((Self::Home { node: n, flip: flip ^ turned, keys }, Some(PlatformsAt(at))));
+                }
+            }
+        }
         if let Some(p) = net.home_at(n) {
-            return Some((Self::Home { node: n, flip: p.flip, keys: [None; MAX_TRACKS] }, p.at));
+            return Some((Self::Home { node: n, flip: p.flip ^ turned, keys: [None; MAX_TRACKS] }, Some(p.at)));
         }
-        let (piece, end, flip, _) = net.home_pick(n)?;
-        let d = net.station_data(n)?;
-        let recs = net.edge_recs[piece as usize].recs();
-        let mut keys = [None; MAX_TRACKS];
-        let mut at = Vec::with_capacity(d.at.len());
-        for &a in d.at.all() {
-            let PlatformAt::Slot(s) = a else { return None };
-            let key = recs.get(net.slot_on(n, piece, a)? as usize)?.key;
-            *keys.get_mut(s as usize)? = Some(key);
-            at.push(PlatformAt::On { piece, key, along: Where::End(end), face: 0 });
+        if turned || !slots.is_empty() {
+            let keys = if net.home_of(n).is_some() { std::array::from_fn(|i| Some(i as u8)) } else { [None; MAX_TRACKS] };
+            return Some((Self::Home { node: n, flip: turned, keys }, None));
         }
-        (!at.is_empty()).then_some((Self::Home { node: n, flip, keys }, PlatformsAt(at)))
+        None
     }
 
     /// Whether the remap moves track (pieces, parts, keys along them), not only a station's own names.
@@ -365,37 +386,124 @@ pub(crate) fn carry_lines(net: &Network, ops: &mut Vec<Op>, prior: &[Op], remaps
     );
 }
 
-/// T-5861: `carry_lines` for station remaps alone (`Home`), any number at once, as a load gives every station its
-/// home: each line's stops renamed by their own station's remap, in one pass over the lines.
-pub(crate) fn carry_stations(net: &Network, remaps: &[TrackRemap]) -> Vec<Op> {
-    let mut at: Vec<Option<usize>> = vec![None; net.node_count()];
-    for (i, r) in remaps.iter().enumerate() {
-        if let TrackRemap::Hand { node, .. } | TrackRemap::Home { node, .. } = r {
-            at[*node as usize] = Some(i);
+/// T-6062: convert every old-save station on load or paste, right after the first derive: takes `load_table.stations`
+/// and `axes_old`, folds any pre-`AXIS_LEVEL` turn into `TrackRemap::home`, sets each homed station in place, renames
+/// every live line's `line_runs` and `load_table.lines` rows in place, and derives once if anything changed.
+pub(crate) fn home_saved(net: &mut Network) {
+    let mut saved_stations = std::mem::take(&mut net.load_table.stations);
+    let axes_old = std::mem::take(&mut net.axes_old);
+    let mut found = [0u32; 2];
+    let mut homes = vec![];
+    let mut changed = false;
+    for n in 0..net.node_count() as u32 {
+        if !net.node_ok(n) {
+            continue;
+        }
+        let p = net.node_ports[n as usize];
+        if p.n == 0 {
+            continue;
+        }
+        let turned = if axes_old {
+            let bearing = |k: usize| net.end_bearing(p.end[k]).unwrap_or(0.0);
+            let old = bearing(0);
+            let t = (old - net.node_heading[n as usize]).cos() < 0.0;
+            if (0..p.n as usize).any(|k| (crate::track::net::end_side(bearing(k), old) ^ t as u8) != p.side[k]) {
+                found[1] += 1;
+            }
+            t
+        } else {
+            false
+        };
+        if !net.is_station(n) {
+            continue;
+        }
+        if turned {
+            found[0] += 1;
+        }
+        let slots = saved_stations.remove(&n).unwrap_or_default();
+        let Some((remap, at)) = TrackRemap::home(net, n, &slots, turned) else { continue };
+        if let Some(at) = at {
+            if let Some(d) = net.station_data(n) {
+                if net.set_station(n, Some(StationData { at, ..d })).is_ok() {
+                    homes.push(remap);
+                    changed = true;
+                    continue;
+                }
+            }
+            if turned || !slots.is_empty() {
+                homes.push(TrackRemap::Home { node: n, flip: turned, keys: [None; MAX_TRACKS] });
+            }
+        } else {
+            homes.push(remap);
         }
     }
-    let of = |n: u32| at.get(n as usize).copied().flatten();
-    let mut ops = vec![];
-    for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && net.line_runs(l).iter().flatten().any(|s| of(s.node).is_some())) {
-        let Some(mut d) = net.line_data(l) else { continue };
-        let mut changed = false;
-        for s in d.runs.iter_mut().flatten() {
-            if let Some(i) = of(s.node) {
-                changed |= remaps[i].stop(s);
+    if axes_old {
+        net.axes_turned = found;
+    }
+    if !homes.is_empty() {
+        let mut at: Vec<Option<usize>> = vec![None; net.node_count()];
+        for (i, r) in homes.iter().enumerate() {
+            if let TrackRemap::Home { node, .. } = r {
+                at[*node as usize] = Some(i);
             }
         }
-        if changed {
-            ops.push(Op::Line { id: l, data: Some(d) });
+        let of = |n: u32| at.get(n as usize).copied().flatten();
+        for l in 0..net.line_count() {
+            if !net.line_ok(l as u32) {
+                continue;
+            }
+            let mut line_changed = false;
+            for s in net.line_runs[l].iter_mut().flatten() {
+                if let Some(i) = of(s.node) {
+                    line_changed |= homes[i].stop(s);
+                }
+            }
+            if let Some(row) = net.load_table.lines.get_mut(l) {
+                for x in row.ones.iter_mut() {
+                    if let Some((ns, _)) = of(x.0).and_then(|i| homes[i].stop_place(x.0, x.1, None)) {
+                        if ns != x.1 {
+                            x.1 = ns;
+                            line_changed = true;
+                        }
+                    }
+                }
+                let before = row.plats.len();
+                row.plats.retain_mut(|x| {
+                    let Some(i) = of(x.0) else { return true };
+                    match homes[i].stop_place(x.0, x.1, Some(x.2)) {
+                        Some((ns, Some(np))) => {
+                            if ns != x.1 || np != x.2 {
+                                (x.1, x.2) = (ns, np);
+                                line_changed = true;
+                            }
+                            true
+                        }
+                        Some((_, None)) => false,
+                        None => true,
+                    }
+                });
+                if row.plats.len() != before {
+                    line_changed = true;
+                }
+            }
+            if line_changed {
+                net.touch.lines.push(l as u32);
+                changed = true;
+            }
         }
     }
-    ops
+    if changed {
+        let t = net.take_touch();
+        net.derive(&t);
+    }
 }
 
 /// T-5861: the `Op::Station` putting station `n`, on track with no home piece, onto its home piece
 /// (`TrackRemap::home`), and the remap naming its lines' stops there.
 pub(crate) fn homed(net: &Network, n: u32) -> Option<(Op, TrackRemap)> {
-    let (r, at) = TrackRemap::home(net, n)?;
     let d = net.station_data(n)?;
+    let slots: Vec<u8> = d.at.all().filter_map(|a| match a { PlatformAt::Slot(s) => Some(*s), _ => None }).collect();
+    let (r, Some(at)) = TrackRemap::home(net, n, &slots, false)? else { return None };
     Some((Op::Station { node: n, data: Some(StationData { at, ..d }) }, r))
 }
 

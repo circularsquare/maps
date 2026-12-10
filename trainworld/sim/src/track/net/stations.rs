@@ -658,7 +658,7 @@ impl Network {
     }
     /// Slot `s` on piece `e` as node `n`'s axis slot, or axis slot `s` as one on `e` (the map is its own inverse); None
     /// where `e` has no end at `n` or `s` is off it.
-    fn axis_swap(&self, n: u32, e: u32, s: u8) -> Option<u8> {
+    pub(crate) fn axis_swap(&self, n: u32, e: u32, s: u8) -> Option<u8> {
         let p = self.node_ports.get(n as usize)?;
         let k = (0..p.n as usize).find(|&k| p.end[k] >> 1 == e)?;
         let count = self.edge_recs.get(e as usize)?.n();

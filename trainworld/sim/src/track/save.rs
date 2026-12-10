@@ -326,7 +326,7 @@ const fn parse_level(s: &str) -> u32 {
 /// below it has them stored once on load (`Network::store_all_ends`).
 pub const ENDS_LEVEL: u32 = 73;
 /// T-5600: the first level whose stored platform slots and stop sides at a node read its axis from all its ends
-/// (`derive_node`); a save below it read the lowest end's, and is turned once on load (`TrackWorld::turn_old_axes`).
+/// (`derive_node`); a save below it read the lowest end's, and is turned once on load (`remap::home_saved`).
 pub const AXIS_LEVEL: u32 = 76;
 /// T-5656: the first level whose platform faces are stored against their own piece's direction; a save below it stored
 /// them against the compass, and has them turned once after its first derive (`Network::faces_onto_pieces`).
@@ -564,13 +564,20 @@ fn plat_slot(net: &Network, n: u32, place: u8) -> Option<u8> {
     }
 }
 
-/// `plat_slot`'s read: a slot at a node station that has a platform there, else the key of the track at that slot on the
-/// anchor's piece.
+/// `plat_slot`'s read: a slot at a node station that has a saved slot there, else the key of the track at that slot on
+/// the anchor's piece.
 fn plat_place(net: &Network, n: u32, slot: u64) -> Option<u8> {
     match keyed_piece(net, n) {
         Some(e) => net.edge_recs[e as usize].recs().get(usize::try_from(slot).ok()?).map(|t| t.key),
-        None => u8::try_from(slot).ok().filter(|&s| net.node_platforms(n).any(|x| matches!(x.1.at(), Some(PlatformAt::Slot(p)) if p == s))),
+        None => u8::try_from(slot).ok().filter(|s| net.load_table.stations.get(&n).is_some_and(|v| v.contains(s))),
     }
+}
+
+/// A saved bundle-0 slot written back as read (0, slot, 0), for `convert_frame`.
+fn put_slot(w: &mut W, slot: u8) {
+    w.u(0);
+    w.u(slot as u64);
+    w.u(0);
 }
 
 /// A platform's place as the save holds it (`PlatformAt`): the bundle + 1 (0 across its stop node), the track's slot
@@ -600,13 +607,10 @@ fn where_on(net: &Network, node: u32, piece: u32, mm: u64) -> Where {
     }
 }
 
-/// `put_place`'s read for the platform of the station at `node`, in a network whose edge ids are the bundles' places
-/// in the file (as every load makes them).
+/// `put_place`'s read for a platform on a piece (`bundle > 0`) of the station at `node`, in a network whose edge ids are
+/// the bundles' places in the file (as every load makes them). Callers handle bundle 0 into `load_table.stations`.
 fn resolve_place(net: &Network, node: u32, bundle: u64, slot: u64, mm: u64) -> Option<PlatformAt> {
-    if bundle == 0 {
-        return Some(PlatformAt::Slot(slot.min(u8::MAX as u64) as u8));
-    }
-    let e = u32::try_from(bundle - 1).ok().filter(|&e| net.edge_ok(e))?;
+    let e = bundle.checked_sub(1).and_then(|b| u32::try_from(b).ok()).filter(|&e| net.edge_ok(e))?;
     net.edge_recs[e as usize].recs().get(slot as usize).map(|t| PlatformAt::On { piece: e, key: t.key, along: where_on(net, node, e, mm), face: 0 })
 }
 

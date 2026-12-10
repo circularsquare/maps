@@ -760,18 +760,24 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         r.1 += 4;
         for _ in 0..r.u()? {
             let node = u32::try_from(r.u()?).ok();
-            let mut extra = vec![];
+            let (mut extra, mut slots) = (vec![], vec![]);
             for _ in 0..r.u()? {
                 let (bundle, slot, mm) = (r.u()?, r.u()?, r.u()?);
-                match node.and_then(|n| resolve_place(&net, n, bundle, slot, mm)) {
-                    Some(at) => extra.push(at),
-                    None => unknown += 1,
+                if bundle == 0 && node.is_some() {
+                    slots.push(slot.min(u8::MAX as u64) as u8);
+                } else if let Some(at) = node.and_then(|n| resolve_place(&net, n, bundle, slot, mm)) {
+                    extra.push(at);
+                } else {
+                    unknown += 1;
                 }
             }
             match node.and_then(|n| net.station_data(n).map(|d| (n, d))) {
-                Some((node, mut d)) if !extra.is_empty() => {
+                Some((node, mut d)) if !extra.is_empty() || !slots.is_empty() => {
+                    if !slots.is_empty() {
+                        net.load_table.stations.entry(node).or_default().extend(slots);
+                    }
                     d.at.extend(extra);
-                    if d.at.len() > 1 {
+                    if d.at.len() + net.load_table.stations.get(&node).map_or(0, Vec::len) > 1 {
                         d.one = 0;
                     }
                     net.set_station(node, Some(d)).map_err(|e| format!("{e:?}"))?;
@@ -1753,14 +1759,19 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
     let mut by_node: Vec<(u32, Vec<PlatformAt>)> = vec![];
     for (k, which, bundle, slot, mm) in places {
         let node = station_nodes[k] as u32;
-        let at = if bundle == 0 {
-            Some(PlatformAt::Slot(slot.min(u8::MAX as u64) as u8))
-        } else {
-            edge_ids.get(bundle as usize - 1).and_then(|&e| net.edge_recs[e as usize].recs().get(slot as usize).map(|t| PlatformAt::On { piece: e, key: t.key, along: where_on(&net, node, e, mm), face: 0 }))
-        };
         let one = net.station_one(node);
+        let fits = one == 0 || one as usize == which + 1;
+        if bundle == 0 {
+            if fits {
+                net.load_table.stations.entry(node).or_default().push(slot.min(u8::MAX as u64) as u8);
+            } else {
+                *unknown += 1;
+            }
+            continue;
+        }
+        let at = edge_ids.get(bundle as usize - 1).and_then(|&e| net.edge_recs[e as usize].recs().get(slot as usize).map(|t| PlatformAt::On { piece: e, key: t.key, along: where_on(&net, node, e, mm), face: 0 }));
         match at {
-            Some(at) if one == 0 || one as usize == which + 1 => match by_node.last_mut().filter(|x| x.0 == node) {
+            Some(at) if fits => match by_node.last_mut().filter(|x| x.0 == node) {
                 Some(x) => x.1.push(at),
                 None => by_node.push((node, vec![at])),
             },

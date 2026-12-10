@@ -552,10 +552,12 @@ pub struct SavedStops {
     pub plats: Vec<(u32, u8, u8)>,
 }
 
-/// Filled by `decode`, flipped by an old save's axis turn (`turn_old_axes`), taken by `migrate_runs`, written back by `encode` while present.
+/// Filled by `decode`, taken by `home_saved` (`stations`) and `migrate_runs` (`lines`), written back by `encode` while present.
 #[derive(Clone, Default, Debug, PartialEq)]
 pub struct LoadTable {
     pub lines: Vec<SavedStops>,
+    /// Saved bundle-0 slot lists per station node, in file order; filled by `decode`, taken by `home_saved`.
+    pub stations: std::collections::BTreeMap<u32, Vec<u8>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1468,7 +1470,7 @@ pub struct Network {
     /// `store_all_ends` stores them once on load).
     pub ends_known: bool,
     /// T-5600: whether its stored sides and slots read node axes as a save below `save::AXIS_LEVEL` did (the lowest
-    /// end's), until `TrackWorld::turn_old_axes` turns them once on load. Never saved.
+    /// end's), until `remap::home_saved` turns them once on load. Never saved.
     pub axes_old: bool,
     /// T-5600: what that load found: station nodes it turned, and nodes whose sides changed other than by turning.
     pub axes_turned: [u32; 2],

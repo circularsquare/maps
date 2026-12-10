@@ -1149,7 +1149,7 @@ its home piece (`Where::End`) instead points that axis line the way its home pie
 (T-5481, T-5861). Everything that goes
 "by its node's axis" (platforms by slot, counted from the axis's left, and a stop's side at a node) is stored against
 it; a save from before (level 75 or lower) read the lowest-numbered end's way out, and is turned once on load at each
-station where the two point opposite ways (`turn_old_axes`). Each end's tracks lie across the node about
+station where the two point opposite ways (`home_saved`). Each end's tracks lie across the node about
 a place of its own (its rank right to left on its side, neighbouring ends half their widths plus
 4 m apart: two doubles 8 m), so each end's tracks stay together; single track linked to a track of a wider piece
 across (a drawn crossover's end, T-3974) takes no place in that order and lies on that track. The node's **moves**, compiled on

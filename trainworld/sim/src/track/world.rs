@@ -32,7 +32,7 @@ pub(crate) use ops::{cluster_spread_ops, edge_set_in, merge_dirty, ones_flipped,
 #[cfg(test)]
 pub(crate) use ops::last_line_mut;
 pub use remap::JoinPart;
-pub(crate) use remap::{carry_lines, TrackRemap};
+pub(crate) use remap::{carry_lines, home_saved, TrackRemap};
 use ops::{merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rates_moved, sets_rates, SPLIT_NONE};
 use reroute::{merge_derived, same_issue};
 pub use settle::{auto_trains, clamp_auto, fleet_for, SETTLE_UPDATES};

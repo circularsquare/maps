@@ -8,12 +8,10 @@ use super::*;
 
 const COMBOS: [(bool, bool); 4] = [(false, false), (true, false), (false, true), (true, true)];
 
-/// The stopping twins with the split twin's station by its node's axis, as an older save holds it: only such stations
-/// merge (T-5861).
+/// The stopping twins with the split twin's station on its home piece, as `home_saved` leaves every old save's station
+/// before merge (T-6062).
 fn old_twins(single: bool, curved: bool) -> (TrackWorld, TrackWorld, u32, u32) {
-    let (mut split, cut, e, m) = stopping_twins(single, curved);
-    unhome(&mut split, m, false);
-    (split, cut, e, m)
+    stopping_twins(single, curved)
 }
 
 /// The merged world and the anchor twin agree: stops, paths in parts (the merge's piece ids are the twin's unless
@@ -131,10 +129,6 @@ fn t3961_chain_of_stations_with_flipped_pieces() {
         w.apply(Op::Line { id: 1, data: Some(d) }).unwrap();
         assert!(w.net.line_back[1].is_some() && w.net.check_line(1).is_ok());
     }
-    // the lines are made on the pieces and joined by the load, as an old save's (its stations by their nodes' axes)
-    for m in [m1, m2] {
-        unhome(&mut split, m, false);
-    }
     assert_eq!(split.merge_old_stations(), (2, 2));
     split.reload();
     assert!(split.net.line_back[1].is_some() && split.net.check_line(1).is_ok(), "the kept return still runs");
@@ -191,7 +185,6 @@ fn t3961_ramped_and_flat_pieces_stay_apart() {
             station(&mut w, n, 200);
         }
         line(&mut w, &[p0, m, p1], [8.0, 6.0, 4.0]);
-        unhome(&mut w, m, false);
         let got = station_merge_within(&w.net, m, MERGE_TOL_M, &line_pins(&w.net)).map(|_| ());
         assert_eq!(got, if ramped { Err(Unmerged::Upkeep) } else { Ok(()) }, "ramped {ramped}");
     }
@@ -234,8 +227,6 @@ fn t3961_own_ways_stay_a_node() {
         Op::Edge { id: q, data: Some(d) }
     }).collect();
     split.apply(Op::Batch(ops)).unwrap();
-    // (the edit put the station back on its home piece)
-    unhome(&mut split, m, false);
     assert_eq!(station_merge_within(&split.net, m, MERGE_TOL_M, &line_pins(&split.net)).map(|_| ()), Err(Unmerged::Ways));
 }
 
@@ -322,7 +313,6 @@ fn t5427_eased_pieces_merge_with_their_profiles() {
             for n in [p0, m, p1] {
                 station(&mut w, n, 200);
             }
-            unhome(&mut w, m, false);
             let got = station_merge_within(&w.net, m, MERGE_TOL_M, &line_pins(&w.net));
             if 2 * per > MAX_RECS {
                 assert_eq!(got.map(|_| ()), Err(Unmerged::Unlike), "{what}");

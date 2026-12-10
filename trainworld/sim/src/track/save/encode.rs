@@ -8,9 +8,14 @@ use super::super::net::{path_dir, path_edge, EdgeData, GroupLook, Join, Network,
 use super::super::params::*;
 use super::{
     daily_saveable, ease_valid, edge_kind_bits, face_saveable, file_tracks, keyed_piece, one_way_default, plat_slot,
-    push_valid, put_place, W, BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT, FIFTHS_BODY, MAGIC, MAGIC_TWT5, MAGIC_TWT6,
+    push_valid, put_place, put_slot, W, BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT, FIFTHS_BODY, MAGIC, MAGIC_TWT5, MAGIC_TWT6,
     MAGIC_TWT7, OFFSET_BODY_LEVEL, PART_STEP, SET_BIT, SET_BODY_LEVEL,
 };
+
+enum OutPlace {
+    At(PlatformAt),
+    Slot(u8),
+}
 
 /// Line `l`'s stop blocks from an older save not yet loaded (`load_table`, for `convert_frame`); empty once loaded.
 fn saved_stops(net: &Network, l: u32) -> &SavedStops {
@@ -789,10 +794,13 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
     // T-4517: last, after LSJ1, only where a stop node has platforms past the two its axis names: count, then per such
     // stop node (in node order) its node index, its count and each one's place as the platforms' (`put_place`); their
     // length is the node's. One on a piece no longer there is left out.
-    let more: Vec<(u32, Vec<PlatformAt>)> = nodes
+    let more: Vec<(u32, Vec<OutPlace>)> = nodes
         .iter()
         .filter_map(|&n| {
-            let at: Vec<PlatformAt> = net.node_platforms(n).skip(2).filter_map(|x| x.1.at()).filter(|a| !matches!(a, PlatformAt::On { piece, .. } if !net.edge_ok(*piece))).collect();
+            let at: Vec<OutPlace> = match net.load_table.stations.get(&n) {
+                Some(slots) if !slots.is_empty() => slots.iter().skip(2).copied().map(OutPlace::Slot).collect(),
+                _ => net.node_platforms(n).skip(2).filter_map(|x| x.1.at()).filter(|a| !matches!(a, PlatformAt::On { piece, .. } if !net.edge_ok(*piece))).map(OutPlace::At).collect(),
+            };
             (!at.is_empty()).then(|| (node_id[n as usize], at))
         })
         .collect();
@@ -803,7 +811,10 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             w.u(i as u64);
             w.u(at.len() as u64);
             for a in at {
-                put_place(&mut w, net, &edges, a);
+                match a {
+                    OutPlace::At(a) => put_place(&mut w, net, &edges, a),
+                    OutPlace::Slot(s) => put_slot(&mut w, s),
+                }
             }
         }
     }
@@ -1371,20 +1382,31 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
     // the bundle + 1 (0 across its station's node), the track's slot (across the node, looking along its axis) and
     // its middle's chainage on the bundle in mm (0 across the node), 2 a width in cm, 3 its faces), its length in m.
     // Without bit 1 a platform lies across its station's node beside the track along or against its axis.
-    let platforms: Vec<(u32, bool, u16, Option<PlatformAt>)> = stations
+    let platforms: Vec<(u32, bool, u16, Option<OutPlace>)> = stations
         .iter()
         .enumerate()
         .flat_map(|(k, &i)| {
             let n = nodes[i as usize];
+            if let Some(slots) = net.load_table.stations.get(&n).filter(|s| !s.is_empty()) {
+                let one = if slots.len() == 1 { net.station_one(n) } else { 0 };
+                let len = net.platform_len(n);
+                return slots.iter().take(2).enumerate().map(|(j, &s)| {
+                    let against = if one != 0 { one == 2 } else { j == 1 };
+                    (k as u32, against, len, Some(OutPlace::Slot(s)))
+                }).collect::<Vec<_>>();
+            }
             let ps: Vec<_> = net.node_platforms(n).take(2).map(|x| *x.1).collect();
             let one = if ps.len() == 1 { net.station_one(n) } else { 0 };
-            ps.into_iter().enumerate().map(move |(j, p)| {
+            ps.into_iter().enumerate().map(|(j, p)| {
                 let against = match p.place {
                     PlatformPlace::Axis(a) => a,
                     PlatformPlace::Track(_) => if one != 0 { one == 2 } else { j == 1 },
                 };
-                (k as u32, against, p.len, p.at())
-            })
+                // T-4520: a platform on a piece no longer there waits by its node's axis, as a removal leaves an anchor's (its
+                // bundle written as 0 would read back as a slot across the node)
+                let at = p.at().filter(|a| !matches!(a, PlatformAt::On { piece, .. } if !net.edge_ok(*piece))).map(OutPlace::At);
+                (k as u32, against, p.len, at)
+            }).collect()
         })
         .collect();
     w.u(platforms.len() as u64);
@@ -1392,12 +1414,11 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
     for (k, against, len, at) in platforms {
         w.u((k - prev) as u64);
         prev = k;
-        // T-4520: a platform on a piece no longer there waits by its node's axis, as a removal leaves an anchor's (its
-        // bundle written as 0 would read back as a slot across the node)
-        let at = at.filter(|a| !matches!(a, PlatformAt::On { piece, .. } if !net.edge_ok(*piece)));
         w.u(against as u64 | (at.is_some() as u64) << 1);
-        if let Some(at) = at {
-            put_place(w, net, edges, at);
+        match at {
+            Some(OutPlace::At(a)) => put_place(w, net, edges, a),
+            Some(OutPlace::Slot(s)) => put_slot(w, s),
+            None => {}
         }
         w.u(len as u64);
     }

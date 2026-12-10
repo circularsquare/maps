@@ -2004,7 +2004,7 @@ fn t5861_pasting_an_old_clip_keeps_its_tracks() {
     assert_eq!(t5600_tracks(&a), (vec![-2.0, 2.0], -2.0));
 }
 
-/// T-5600: loading the fixture turns once (`turn_old_axes`) the two stations whose lowest end leaves westward, Mid and
+/// T-5600: loading the fixture turns once (`home_saved`) the two stations whose lowest end leaves westward, Mid and
 /// the terminal East; the same network saved again at today's level loads with nothing turned.
 #[test]
 fn t5600_old_save_turns_its_west_station_once() {
@@ -2393,6 +2393,94 @@ fn t5677_frame_conversion_keeps_an_older_saves_stops() {
     let mut again = TrackApi::new(-73.985, 40.758, true);
     assert!(again.load(&saved));
     assert_eq!(again.save(), saved, "converted save -> load -> save parity");
+}
+
+/// Mid's platforms (as `t5600_tracks`) and each `(side, sorted side_places track offsets)` of L's stops at Mid, sorted.
+fn t6062_tracks(a: &crate::track::wasm::TrackApi) -> (Vec<f32>, Vec<(u8, Vec<f32>)>) {
+    use crate::track::wasm::test_util::scenes::station_named;
+    let net = &a.w.net;
+    let mid = station_named(a, "Mid");
+    let xm = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_b[e as usize] == mid && net.node_x[net.edge_a[e as usize] as usize] < net.node_x[mid as usize]).expect("a piece into Mid from the west");
+    let mut plats: Vec<f32> = net.node_platforms(mid).filter_map(|p| p.1.at()).map(|at| t5600_off(a, mid, xm, at)).collect();
+    plats.sort_by(f32::total_cmp);
+    let (home, i) = net.home_end(mid).expect("Mid on its home piece");
+    let l = (0..net.line_count() as u32).find(|&l| net.line_ok(l)).expect("line L");
+    let mut stops: Vec<(u8, Vec<f32>)> = net
+        .line_runs(l)
+        .iter()
+        .flatten()
+        .filter(|s| s.node == mid && s.side < 2)
+        .map(|s| {
+            let mut offs: Vec<f32> = net
+                .side_places(mid, s.side)
+                .into_iter()
+                .map(|key| t5600_off(a, mid, xm, PlatformAt::On { piece: home, key, along: crate::track::net::Where::End(i), face: 0 }))
+                .collect();
+            offs.sort_by(f32::total_cmp);
+            (s.side, offs)
+        })
+        .collect();
+    stops.sort_by(|p, q| {
+        p.0.cmp(&q.0).then_with(|| {
+            p.1.iter()
+                .zip(&q.1)
+                .find_map(|(a, b)| match a.total_cmp(b) {
+                    std::cmp::Ordering::Equal => None,
+                    o => Some(o),
+                })
+                .unwrap_or_else(|| p.1.len().cmp(&q.1.len()))
+        })
+    });
+    (plats, stops)
+}
+
+/// T-6062: an older save (no `LRS1`) with a by-slot station converts its slots into `load_table.stations` on decode,
+/// homes the station before `migrate_runs` builds `line_runs`, keeps platforms and stops on the same tracks,
+/// leaves L running, and empties `load_table`.
+#[test]
+fn t6062_old_slot_station_converts_before_runs_are_made() {
+    use crate::track::wasm::test_util::api_rich;
+    let mut s = t5600_pinned();
+    let before = t6062_tracks(&s.a);
+    assert!(before.1.len() == 2 && before.1[0].0 == 0 && before.1[1].0 == 1 && before.1.iter().all(|s| s.1.len() == 1), "Mid has one stop per side on one track each: {before:?}");
+    crate::track::tests::unhome(&mut s.a.w, s.mid, true);
+    let bytes = older_save(&mut s.a);
+    let (dec, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0);
+    assert!(!dec.load_table.stations.is_empty(), "bundle-0 slots decoded into load_table.stations");
+
+    let mut loaded = api_rich();
+    assert!(loaded.load(&bytes));
+    let mid = crate::track::wasm::test_util::scenes::station_named(&loaded, "Mid");
+    assert!(loaded.w.net.home_end(mid).is_some(), "Mid on its home piece");
+    assert_eq!(t6062_tracks(&loaded), before, "platforms and stops on the same tracks");
+    let l = (0..loaded.w.net.line_count() as u32).find(|&l| loaded.w.net.line_ok(l)).unwrap();
+    assert!(!loaded.line_broken(l) && loaded.w.net.check_line(l).is_ok(), "L runs");
+    assert!(loaded.w.net.load_table.lines.is_empty() && loaded.w.net.load_table.stations.is_empty(), "load_table empty");
+}
+
+/// T-6062: `convert_frame` (Lcc then Merc) preserves `load_table.stations` bundle-0 slots so the converted save loads
+/// to the same `line_runs`, station tracks and `home_end` as the direct load.
+#[test]
+fn t6062_frame_conversion_keeps_saved_slots() {
+    use crate::track::wasm::test_util::{api_rich, scenes::station_named};
+    let mut s = t5600_pinned();
+    crate::track::tests::unhome(&mut s.a.w, s.mid, true);
+    let bytes = older_save(&mut s.a);
+    let lcc = convert_frame(&bytes, FrameKind::Lcc).unwrap();
+    let back = convert_frame(&lcc, FrameKind::Merc).unwrap();
+
+    let mut direct = api_rich();
+    assert!(direct.load(&bytes));
+    let mut conv = api_rich();
+    assert!(conv.load(&back));
+    let mid_d = station_named(&direct, "Mid");
+    let mid_c = station_named(&conv, "Mid");
+    assert_eq!(conv.w.net.home_end(mid_c), direct.w.net.home_end(mid_d), "same home_end");
+    assert_eq!(t6062_tracks(&conv), t6062_tracks(&direct), "same station tracks and picks");
+    let l = (0..direct.w.net.line_count() as u32).find(|&l| direct.w.net.line_ok(l)).unwrap();
+    assert_eq!(conv.w.net.line_runs(l), direct.w.net.line_runs(l), "same line_runs");
+    assert!(conv.w.net.load_table.lines.is_empty() && conv.w.net.load_table.stations.is_empty(), "load_table empty");
 }
 
 /// T-5678: a save holds each line's stops once in `LRS1` (an empty `load_table` on decode), preserves stand-ins,
