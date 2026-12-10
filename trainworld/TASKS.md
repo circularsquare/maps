@@ -85,9 +85,12 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Fable D2 left: data/work/res9 and the joint and cross-everyday files move to data/built behind one path helper (about 15 modules plus backup.py and restore.py; a data move under the packs lock), so a data/work wipe can't reach them. Russia's rows' solve_region is set by a queue job with Russia's next run.
   - Goal: A wipe of data/work can no longer lose res-9 copies or joint files; every reader finds them through one path helper.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
-- T-6002 [P1] {L:world-tooling} A queue job's failure wakes the orchestrator that started it
-  - Context: Her 12-09: 'a failure at any point inside the runner should alert who staretd it' and 'sorry no i want 6000' (T-6000, closed by mistake). A hand-written watch on runner-stdout.log missed jp-b1's 15:37 failure: the runner logs only 'nothing left to start'; the failure record is in the job's own log.
-  - Goal: Every queue failure reaches someone at once: the starter, else the world-data orchestrator, else the trainworld orchestrator; one supported watch, no hand-written ones.
+- T-6012 [P2] {L:world-tooling} {after:T-5933} A curve change re-solves Japan's packs instead of rebuilding them
+  - Context: Her 12-09 yes (asked by world data orch 16). Once T-5933 keeps the res-9 copies and joint files safe, a change to a country's commute curve can re-solve each pack's header (pack_gravity --keep-zones) and then rejoin, about 2 h for Japan instead of a ~15 h full rebuild. T-5999 closed for lack of those copies. About 40 lines in pipeline/.
+  - Goal: One world_run.py step re-solves a country's pack headers and joins them, used by the next curve change.
+- T-6037 [P1] {L:world-tooling} World runs message their own trouble
+  - Context: Her 12-10; artifacts/trainworld/review/messaging-unfiled-2026-12-10.md B (Fable case 3). world_run.py leaves a silent step's stack in its own log and parked rows show at the end; world data looks at 5 min, 1 h and 3 h. Message the first parked row, a quiet-step dump and a run's end; a join tells trainworld an 8800 rebuild is owed. About 60 min.
+  - Goal: A stuck or parking world run reaches world data within minutes, and a finished join tells trainworld to rebuild 8800
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -594,10 +597,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} {after:her OK on the design} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5859 [P1] {L:track-drawing} Move plan drawn from the sim's rails
-  - Context: Landing e of notes/T-5837-plan.md, amended by notes/T-5859.md (its plan check's fixes). move_plan_rows sends the rails of every planned or touched piece and each anchor's platform way; movePlan.ts draws from them; move_plan_spreads, shifted, parallelTracks and addPiece's offset branch go; isApart stops reading isWideDouble. offsetsOf stays (it reads stored offsets, never a centre line); centerOffsetM goes with T-6028. Opus, about 85 minutes.
-  - Goal: Track the page draws, the move plan included, comes only from the sim's rails
-- T-6028 [P1] {L:track-drawing} {after:T-5859} Reshape squares sit where the sim draws the piece
+- T-6028 [P1] {L:track-drawing} Reshape squares sit where the sim draws the piece (taking, 2026-12-10, agent t6028)
   - Context: Split from T-5859 (notes/T-5859.md): edgeEdit.ts piLocal still puts the reshape squares at the centre line plus the piece's offset, during a drag too. The sim's edge_pis, and the reshape preview's answer during a drag, send each square's drawn spot; then piLocal's offset math and centerOffsetM go. Opus, about 60 min, short plan first.
   - Goal: No app code works out a track position from a centre line plus its own offset
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
@@ -666,12 +666,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: App slice done: removed track leaves the selection bar and panel at the confirm. Left: the 4-track pair crossing and OneWayReach error in sim, after T-5414. Notes: notes/T-5499.md.
   - Goal: Fix 4-track junction pair matching, misleading OneWayReach message (issues.ts), and post-undo UI refresh.
   - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
-- T-5529 [P2] {L:track-rework} Fix left-hand line breaking on one-way to two-way toggle
-  - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
-  - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
-- T-5683 [P1] {L:track-rework} {after:T-5686} Stop markers read the stored cycle
-  - Context: Landing 6 of notes/T-5537-reslice.md: tiers_in drops best_insert; tier 1 from T-5675's run_nodes; three walks per refresh; stopMarkers.ts' own estimate goes; the best_insert family, hop memos (stand_in_tier_with's route_memo call moves off them here, per notes/T-6023-plan.md), PathTree and keeps_order (Carbon fix 5) go; wasm/legs.rs goes with T-5686. Mechanical, about 90 minutes, Neon. Her yes: ask a-2026-12-08-9.
-  - Goal: Markers refresh from the stored cycle; reversal and no-route notes on joined stations show on hover only
+- T-5683 [P1] {L:track-rework} {after:T-5686} Stop markers read the stored route, as clicks do
+  - Context: Merge G5 (her 12-10 yes): notes/T-5537-reslice.md landing 6 (markers read the stored route; the old insert search goes) plus T-6006 (marker and click share one already-a-stop test). About 110 min, mostly deletion; drop T-6006's part first if long. After T-5686.
+  - Goal: Stop markers show what a click would do, from the stored route and one shared already-a-stop test
 - T-5686 [P1] {L:track-rework} Sort stops and shift-click on the pricer
   - Context: Landing 4 of notes/T-5537-reslice.md with Carbon fix 3, planned in notes/T-5686-plan.md: Sort stops replays clicks priced on existing track, stations on one-way track last; a shift-click on a new station is a click plus the one-way edit; the no-room path, relaxed_insert_stops and legs.rs go. Drag hints and order refusals split to T-6024. About 90 minutes, Neon, after T-6017.
   - Goal: Sort stops gives the quickest round trip, and shift-click builds what its hover showed
@@ -696,7 +693,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5869 [P3] {L:track-rework} Flipping a leg back restores the stand-in
   - Context: Gap left by T-5674 (12-08, test t5674_resplit_invariant_across_leg_flips): flipping N's leg back from two-way to one-way leaves P-N-Q's stored forward path runnable by turning back at N, so the re-split is refused and the line keeps its two-way runs instead of the stand-in at S.
   - Goal: After a leg flips back, the line's runs are what autofill would write for the track
-- T-5877 [P2] {L:track-rework} {after:T-6021 and T-6022} Waypoint slots and part-built returns on the one router
+- T-5877 [P2] {L:track-rework} {after:T-6022} Waypoint slots and part-built returns on the one router
   - Context: Landing 7 of notes/T-5537-reslice.md, planned in notes/T-5877-plan.md: via_slot (wasm/vias.rs) priced by the router over only the 4 straight-line-nearest hops (Carbon fix 4); part_back's fallback (paths.rs) goes. About 80 minutes, Neon.
   - Goal: Waypoint slots and part-built returns priced by the one router, so the last hop search can go
 - T-5878 [P1] {L:track-rework} Pair rows keep the double-track look
@@ -714,67 +711,37 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5919 [P2] {L:track-rework} {after:T-5916, T-5687 and T-5855} Recheck the six track reports closed 12-07 as moot
   - Context: Six player reports were closed on 12-07 as moot, expecting the track rework to fix them. Once T-5916, T-5687 and T-5855 land, recheck each in a game run (no code). notes/T-5863-plan.md section C. Sonnet, about 45 min.
   - Goal: Each of the six reports is confirmed fixed on master, or reopened with what still shows
-- T-6020 [P1] {L:track-rework} Track rules state the exact and normal principle once
-  - Context: Her 12-09 answers to the track audit (artifacts/trainworld/review/track-consistency-audit-2026-12-09.md): head docs/track-rules.md with its section 3 principle and drop the rows it replaces; add quickest-slot stop placement as a D row ('thats a planned divergence'); record the 1.5 s spreading band as hers for now; delete the six reversed DECISIONS entries. Docs only, about 30 min.
-  - Goal: One paragraph in track-rules.md decides exact against normal behaviour, and DECISIONS.md holds no reversed entries
-- T-6021 [P1] {L:track-rework} Normal lines may reverse partway when that is quicker
-  - Context: Her 12-09 answer to the track audit: 'yup! def. would make it simpler too.' On normal lines cost alone decides, so the reversal caps go: rows E10 and E20 and their two unwritten copies (audit table rows). Exact lines are unaffected. Needs a plan; about 60 min, Neon, NYC figure diff at landing.
-  - Goal: On a normal line no rule caps partway reversals; the quickest cycle wins
-- T-6022 [P1] {L:track-rework} {after:T-6017} What the player sets on a normal line stays fixed
-  - Context: Her 12-09 answer to the track audit: 'for simplicity we can just treat these as exact.' A shift-clicked one-way stop, a platform circle pick and a waypoint on a normal line stay fixed: a later click never flips them, and an unreachable waypoint breaks the line instead of being dropped (row E5). Needs a plan; about 60 min, Neon.
-  - Goal: Nothing the player set by hand on a normal line changes by itself; when it can't be honoured the line shows broken
-- T-6023 [P1] {L:track-rework} Stops split between runs by the one router everywhere
-  - Context: T-5684's follow-up (notes/T-5684-plan.md section 11, notes/T-5684-design-2.md round 2): autofill_in still splits a line with no path hint on the old router, so an old save can load with run 0 turning back (t3672's no-turnback assert comes back here); plus the one-router loop check and the T-5685 memo wrappers. About 75 min, Neon; before T-5687.
-  - Goal: Load and every edit but Sort stops and shift-click (T-5686's) split a line's stops between runs from the one router's route, and t3672's no-turnback check passes again
-- T-6024 [P1] {L:track-rework} {after:T-5686} Drag hints and order refusals come from the edit itself
-  - Context: Split from T-5686's plan (notes/T-5686-plan.md, last section): the panel's drag colours become a dry run of the stop order edit, order_fault only words a refusal after the commit, and one directed reach walk serves order_fault and no_route. About 70 min, Neon; needs its own plan; before T-5687.
-  - Goal: The drag colours and order refusals say exactly what the edit would do, from the edit itself
-- T-6025 [P2] {L:track-rework} {after:T-6022} One-way waypoints stay on their run after Sort stops
-  - Context: Found by T-6022's planner (notes/T-6022-plan.md): hop_vias (vias.rs) leaves a one-way, unpaired waypoint off its run when Sort stops reverses its hop. Today vias_now drops it; once T-6022 stops that, it stays listed but the line runs past it. Not yet confirmed on a small case. About 40 min, Neon.
-  - Goal: A waypoint the player set is either on the line's route or the line shows broken, after Sort stops too
-- T-6026 [P2] {L:track-rework} {after:T-6021} Close loop stores a circle instead of counting reversals
-  - Context: From T-6021's plan (notes/T-6021-plan.md): route_lap still picks circle or balloon by fewer partway reversals first, so a ring with a long stretch without stops closes as a circle only because of that count. Close loop stores Circle as the player's act, then the count goes. About 40 min, Neon.
-  - Goal: A loop the player closed stays a circle because they closed it, and no routing choice counts reversals
-- T-6027 [P2] {L:track-rework} {after:T-6021} A partway reversal costs the same as turning back
-  - Context: Found by T-6021's planner (notes/T-6021-plan.md): a reversal partway along a line is priced dwell + 60 s (90 s by default), but turning back at a line's end costs the full 180 s turnaround, though a train changes ends either way. One cost for both is a one-line change; NYC figure diff at landing. About 30 min, Neon; after T-6021.
-  - Goal: Changing ends costs the same wherever a train does it, so routes and loop markers aren't skewed by where it happens
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
 - T-5956 [P2] {L:track-rework} Ring lines settle when their first lap fails to route
   - Context: From T-5871's Opus review (finding 2): a ring line whose lap-1 route fails in an edit isn't settled the way a bridged line is (rederive_ops).
   - Goal: Ring lines' stored runs are settled after a track edit even when their first lap can't route
-- T-5986 [P2] {L:track-rework} First turn past a run's end counted as partway
-  - Context: Found 12-09 while explaining T-5685's ring (artifacts/trainworld/review/t5685-ring-reversal-2026-12-09.md): net/validate.rs:625-640 forgives a run's first turn only before the run passes any stop, so turning at an old turnback at a stop counts as partway. DECISIONS 12-09 (T-5348) says the first reversal past a run end is free.
-  - Goal: Reversal counts match the DECISIONS rule, so no check or price treats a line's end turn-back as a partway reversal.
-- T-5988 [P2] {L:track-rework} A shared end's pin stored once, on the arriving copy
-  - Context: Review fix 7 of T-5685 (12-09): when a shared end becomes a through stop, T-5685's free_passed_ends (E21) turns the departing copy back to Auto while the arriving copy keeps its pin, a repair after each edit. Storing the pin once removes that step.
-  - Goal: A shared end's pin lives in one place, so no edit has to repair the second copy (E21's free_passed_ends goes).
-- T-5996 [P2] {L:track-rework} Docs say station on one-way track, not one-way station
-  - Context: Her 12-09 ('yeah sure'): the docs' 'one-way station' (every track runs one way) read to her as a stop where trains stop going one way, which the docs call a one-way stop. Rename the track case to 'station on one-way track' in docs, wiki, SPEC, DECISIONS and code comments. No behaviour or player text change.
-  - Goal: No doc, wiki or code comment says 'one-way station'; the track case reads 'station on one-way track'.
 - T-6004 [P2] {L:track-rework} Out-and-back over a double draws as one stroke
   - Context: Found by T-5854's look sheet (Tallinn day77, Bastioni kaigud, notes/T-5854.md): a line running only its return run out and back over a double draws one rail per leg, covering other lines' colours. Decided 12-09 (reversible): draw it like a two-way line, by extending E19 pairing to a run's own opposite legs on one piece. Sim only.
   - Goal: A line going out and back over both tracks of a double draws one stroke over both, and shared stretches show every line's colour
-- T-6006 [P2] {L:track-rework} One test for whether a station is already a stop
-  - Context: Found by T-5875's Opus review (artifacts/trainworld/review/t5875-code-written-opus-2026-12-09.md, finding 2), older than it: toggle_stop checks line_stops while tiers_in also counts run-1-only nodes, so on exact or one-way lines where sync_stops leaves a run-1-only stop out, the marker draws it as a stop while a click adds it. Can go with T-5683.
-  - Goal: One shared helper decides whether a station is already a stop of the line, so the marker and the click always agree
 - T-6013 [P2] {L:track-rework} Platform circles on a turned exact line add their stop
   - Context: From notes/T-5970-design.md (T-5498 P5's leftover): plan_click refuses every exact line whose first run is closed, so on a balloon or ring exact line a platform circle click does nothing and only Add a stop after places a stop. Price that run's interior slots, shortlisted per E22, through choose_runs; R24 keeps only legs arriving the circle's way. About 60 min, Neon.
   - Goal: On a turned or ring exact line, a platform circle click adds the stop on that platform, on the quickest leg arriving that way, and the hover matches the click
   - Other: notes/T-5970-design.md
-- T-6017 [P1] {L:track-rework} Exact stops stay fixed; other stops follow the cheapest route
-  - Context: From notes/T-5978-design.md, her 12-09 answers ('in exact mode always stay fixed', 'in nonexact mode whatever', other lines 'can switch'). B5's hold goes: non-exact stops route free with the 0.05 s lean. Exact stops added by a click get their side and platform at first route; a loop turn keeps an exact line's return pins. Neon, Opus review, about 70 min.
-  - Goal: An exact line never changes a stop's platform or direction by itself, and breaks instead; a non-exact line always takes its cheapest route
-  - Other: notes/T-5978-design.md
-- T-6018 [P1] {L:track-rework} Exact mode accepts platforms reached by a stub turn
-  - Context: From notes/T-5978-design.md. Stub turns (R27) let a train arrive on a passing loop's outward track; settle_auto stores that platform but exact_plat_exists (platgoal.rs) rejects it, so set_line_exact refuses (t4860 homed). The checker gets its own named question, platforms reachable arriving from this side. Changes exact picks at mid-track stations. Neon, about 45 min.
-  - Goal: Exact mode accepts every platform the router itself stops a train at
-  - Other: notes/T-5978-design.md
-- T-6019 [P1] {L:track-rework} {after:T-6017} Exact lines break instead of changing what the player set
-  - Context: From the track audit (artifacts/trainworld/review/track-consistency-audit-2026-12-09.md rows 1, 3, 4), her 12-09 'in exact mode always stay fixed': other_end_follows un-pins an exact line's far end when no route exists; T-5971's fallback drops one direction at the old end; a platform-only move never adds a partway reversal. Each should keep the setting and break the line. About 60 min, Neon.
-  - Goal: No edit on an exact line changes a stop, platform or direction the player set; when it can't be honoured the line shows broken
-  - Other: artifacts/trainworld/review/track-consistency-audit-2026-12-09.md
+- T-6022 [P1] {L:track-rework} A waypoint the player set stays on the route (taking, 2026-12-10, agent t6022)
+  - Context: Merge G1 (her 12-10 yes; artifacts/trainworld/review/track-merge-groups-2026-12-10.md): notes/T-6022-plan.md's split 'An unreachable waypoint breaks the line', plus T-6025 folded in (after Sort stops a one-way waypoint is left off its run; fix in that plan's Gaps, premise first). Its stop half moved to T-6029. About 85 min, Neon; before T-6029.
+  - Goal: A waypoint the player set stays on a run that passes it the right way, or the line shows broken
+- T-6023 [P1] {L:track-rework} Stops split between runs by the one router everywhere
+  - Context: T-5684's follow-up (notes/T-5684-plan.md section 11, notes/T-5684-design-2.md round 2): autofill_in still splits a line with no path hint on the old router, so an old save can load with run 0 turning back (t3672's no-turnback assert comes back here); plus the one-router loop check and the T-5685 memo wrappers. About 75 min, Neon; before T-5687.
+  - Goal: Load and every edit but Sort stops and shift-click (T-5686's) split a line's stops between runs from the one router's route, and t3672's no-turnback check passes again
+- T-6024 [P1] {L:track-rework} {after:T-5686} Drag hints and order refusals come from the edit itself
+  - Context: Split from T-5686's plan (notes/T-5686-plan.md, last section): the panel's drag colours become a dry run of the stop order edit, order_fault only words a refusal after the commit, and one directed reach walk serves order_fault and no_route. About 70 min, Neon; needs its own plan; before T-5687.
+  - Goal: The drag colours and order refusals say exactly what the edit would do, from the edit itself
+- T-6027 [P2] {L:track-rework} Changing ends is priced and counted the same everywhere
+  - Context: Merge G3 (her 12-10 yes), T-6021's follow-ups: one price for a partway reversal and a turn back at an end (90 s vs 180 s); T-5986, the line check counts the first turn past a run's end as partway; T-6026, closing a loop stores circle, no reversal count. One NYC figure diff. About 110 min, Neon.
+  - Goal: One price for changing ends, one count in the line check, and loop closing stored rather than counted
+- T-6029 [P1] {L:track-rework} {after:T-6022} One-way stops and platform picks are stored, never flipped
+  - Context: Merge G2 (her 12-10 yes): T-6022-plan.md's split 'One-way stops and circle picks stay on normal lines' plus T-6029's own goal: the stop carries its one-way setting, saved with it; places that guess it from pins read it; T-6017's exact gate on player_one goes. Needs a plan round and one ack. About 90 min, Neon; after T-6022.
+  - Goal: A one-way stop or platform pick the player set is stored on the stop and never flips
+- T-6030 [P1] {L:track-rework} Loop opening and end changes keep the player's pins
+  - Context: Merge G4 (her 12-10 yes): opening a loop on an exact line rebuilds the return run and drops its pinned stops; plus T-5988, a shared end turned through stop keeps its pin in two copies, repaired after edits (store once, the repair goes). Same pin code. About 75 min, Neon; after T-6029.
+  - Goal: Opening a loop or turning a shared end into a through stop keeps every stop the player set, stored once
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
   - Context: Landings in run order (notes/T-5537-reslice.md, Carbon's fixes in artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md): T-5685 (landed), T-5875, T-5970, T-5971, T-5684 (folds in T-5876), T-5686, T-5683, T-5877, T-5916 (after T-5486), T-5687. Closes when T-5687 lands. Stop edits stop reordering at T-5684; the landings after it are mechanical.
   - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.
@@ -838,12 +805,27 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5977 [P2] {L:checks} Held-count check reads rows from the period slot
   - Context: Found while landing T-5815 (artifacts/trainworld/review/t5815-t2935-diagnosis-2026-12-09.md): checks/t2935-held-count.mjs:27 buckets trips by profile_index % 3, wrong since T-3542 gave the index SLOTS and PROFILE_VARS (11-18). Busy lines print nothing and small lines compare against bogus counts.
   - Goal: The check takes the row from the app's own profile decode (slot, then PERIOD_ROW), so it compares held trains on every line again.
-- T-5979 [P1] {L:checks} A stuck worker run ends instead of looping
-  - Context: 12-09: a worker relaunched in a half-made worktree had its report held 658 times over 86 minutes (the report gate loops with no cap). Neon's fix (artifacts/trainworld/review/three-proposals-neon-2026-12-09.md): end the run on the second hold with the report and reason; prepare_run refuses a tree without agent-tree.mjs's setup-complete marker.
-  - Goal: A run never holds a report more than twice, and no run starts in a half-made worktree; tests show both.
-- T-5997 [P1] {L:checks} Watch says start for an add that outranks Up next
-  - Context: Her 12-09 'yess rank the add suggestions': the idle line's 'add T-5853, T-5875, ...' hint was unranked and easy to skip, so T-5875 (6 tasks waiting on it) never reached Up next and T-5486 started first.
-  - Goal: The idle line ranks its add suggestions by tasks waiting, and says 'start <id> (N wait on it)' when one outranks the Up next head.
+- T-6032 [P1] {L:checks} Workers get a warning 20 minutes before their time limit (taking, 2026-12-10, agent t6032)
+- T-6031 [P1] {L:demand-simplification} Cut short trips are not re-spread onto longer ones (taking, 2026-12-09, agent t6031)
+  - Context: T-5980 follow-up from world data (artifacts/trainworld/review/t5980-everyday-rail-2026-12-09.md): Sampler::sample takes each part's mean weight over kept draws only, so the 500 m cut scales kept, longer trips up. Mean over all draws; only the sample loop drops cut ones; add a partly-cut cell test. About 20 min, Opus.
+  - Goal: Tokyo everyday trips fall by what the cut drops (about 43.9M to 42.5M) instead of moving onto longer trips
+  - Context: Her 12-10: limit 120 min (was 90), a warning at 100, wrap-up only at 120, stopped cold at 125. Today the Neon runner and Opus builders get no warning (Neon second look, artifacts/trainworld/review/process-proposals-neon-2026-12-10.md); the three runners each hold their own 90. One place for the numbers. Her ask lifts the tooling freeze. About 45 min, Neon.
+  - Goal: Every worker kind is warned at 100 minutes, wraps up at 120 and is stopped at 125, from one set of numbers
+- T-6034 [P1] {L:checks} Her board actions reach the orchestrator as direct messages
+  - Context: Her 12-10, case 2 of artifacts/trainworld/review/instant-messaging-fable-2026-12-09.md: serve.py appends her board actions (Send now, pad, replies, answers) to the inbox and watch.py polls it every 2 s under a Monitor each orchestrator must arm and re-arm. Send each as a direct message into the orchestrator's session (T-6014's route). Her ask lifts the tooling freeze.
+  - Goal: Her board actions reach the orchestrator within seconds with no Monitor to arm or re-arm
+- T-6035 [P1] {L:checks} Her two cores stay free without a 30-second loop
+  - Context: Her 12-10: reserve_cores.ps1 -Loop 30 runs in every orchestrator's background, waking every 30 s to keep cores 0-1 free for her, and stops when its session ends. Act when a process starts instead, or from one place that outlives sessions. Her ask lifts the tooling freeze.
+  - Goal: Cores 0-1 stay hers through handovers with no polling loop in an orchestrator's session
+- T-6036 [P1] {L:checks} {after:T-6034 and T-6032} Worker reports, spinning tests and timeouts come as messages
+  - Context: Her 12-10 (file the timer checks), cases 1, 4, 5 of artifacts/trainworld/review/instant-messaging-fable-2026-12-09.md; artifacts/trainworld/review/messaging-unfiled-2026-12-10.md A. Runners file reports, agent_cargo.py counts failing reruns, load-invariants.mjs posts to the board feed; the watch polls them every 10 s and 5 min. Send each through T-6002's inbox.send to the task's role. About 90 min, Neon.
+  - Goal: A report, a third failing rerun, a timeout or a failed load check reaches the owning orchestrator within seconds, with no Monitor
+- T-6038 [P2] {L:checks} {after:T-6036} One standing watch messages each owner
+  - Context: Her 12-10; artifacts/trainworld/review/messaging-unfiled-2026-12-10.md C (Fable case 8). After T-6034 and T-6036, board/watch.py holds only timed looks, run inside one session's Monitor. Run them in one standing process that messages each owner; status shows whether it runs. About 105 min, Neon.
+  - Goal: Every timed look keeps running through handovers and reaches its owner by message, and the Monitor rule goes
+- T-6039 [P3] {L:checks} {after:T-6038} The watchdog wakes a quiet orchestrator before replacing it
+  - Context: Her 12-10; artifacts/trainworld/review/messaging-unfiled-2026-12-10.md D (Fable case 7). orch_watchdog.py starts a full successor after 60 min with no transcript writes while agents run. Send one message first; start the successor only if nothing moves a few minutes later. Lowest value; about 40 min.
+  - Goal: A quiet orchestrator that only lacked a wakeup gets woken instead of replaced
 - T-5990 [P3] {L:demand-simplification} One purpose table for every demand layer
   - Context: Facts about each trip purpose sit in about 21 places across sim, app and pipeline, including three hand-kept lists of which purposes cross a zone line, and errands is called shopping in the app. Fable and Carbon reviews 12-09.
   - Goal: One 9-row purpose table that sim, app and pipeline read; no figure change.
@@ -872,6 +854,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5571 [P3] {L:airports} Airports belong to the zone of the city they serve
   - Context: Check landed; 8 zone moves specced and dry-run in notes/T-5571/ (Shijiazhuang dropped); queue their rebuild jobs.
   - Goal: Every airport over 1M passengers sits in the zone of the city it serves; the check stops new cases.
+- T-5998 [P2] {L:borders} Trips leaving the country are split by destination country (taking, 2026-12-10, agent t5998)
+  - Context: T-5976 (landed b4fa86db7) prints trips whose destination country is not on record as one 'unknown' line; T-5975 measured these 'elsewhere' trips at 5.2% of Japan's long trips and 16.4% of France's. World data's 12-09 call: split them by destination country, no guessing; the market rows need a rebuild to carry the country.
+  - Goal: Every elsewhere trip carries its destination country, so survey compares split domestic from international exactly; the unknown line is zero or sized and explained.
+  - Other: notes/T-5976.md
 - T-5904 [P3] {L:airports} Changi and Fukuoka airport points
   - Context: Discord bug reports (triage 12-09): Changi has a second airport demand point on a runway; Fukuoka's two terminals are placed apart. Data fix. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: Each airport's demand points sit at its real terminals
@@ -881,10 +867,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
 
 ### Europe's next rebuild (T-1189's Europe replan ran without these, T-2302, 2026-11-05)
-- T-5998 [P2] {L:borders} Trips leaving the country are split by destination country
-  - Context: T-5976 (landed b4fa86db7) prints trips whose destination country is not on record as one 'unknown' line; T-5975 measured these 'elsewhere' trips at 5.2% of Japan's long trips and 16.4% of France's. World data's 12-09 call: split them by destination country, no guessing; the market rows need a rebuild to carry the country.
-  - Goal: Every elsewhere trip carries its destination country, so survey compares split domestic from international exactly; the unknown line is zero or sized and explained.
-  - Other: notes/T-5976.md
 - T-771 [P4] {L:census-totals} {after:Europe rebuild} Spain module from phone trip tables and INE grid
   - Context: Spain would use the ministry's phone trip tables and INE's grid.
   - Goal: Spain's trips fitted to the transport ministry's phone counts; Madrid, Barcelona, Valencia, Seville, Malaga and the 40 zones rebuilt.
