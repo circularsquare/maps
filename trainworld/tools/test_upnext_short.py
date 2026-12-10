@@ -121,6 +121,20 @@ class UpnextShort(unittest.TestCase):
         Path(self.r.root, "notes", "elsewhere.md").write_text("plan\nVERDICT: simplest\n", encoding="utf-8")
         self.assertIsNone(tasks.plan_problem(self.r, "T-2"))
 
+    def test_plan_verdict_formatting(self):
+        self.plan("T-1", "1. **VERDICT: simplest** — dropping the copy is the simplest model.\n")
+        self.assertIsNone(tasks.plan_problem(self.r, "T-1"))
+        self.plan("T-1", "1. verdict: Simplest — case-insensitive.\n")
+        self.assertIsNone(tasks.plan_problem(self.r, "T-1"))
+        self.plan("T-1", "VERDICT: simpler exists: one file\n")
+        self.assertIn("not checked", tasks.plan_problem(self.r, "T-1"))
+        self.plan("T-1", "1. **VERDICT: simplest** — wait, actually simpler exists: store it once.\n")
+        self.assertIn("not checked", tasks.plan_problem(self.r, "T-1"))
+        self.plan("T-1", "Prompt says simpler exists or VERDICT: simplest.\n")
+        self.assertIn("not checked", tasks.plan_problem(self.r, "T-1"))
+        self.plan("T-1", "Looks good overall, no verdict here.\n")
+        self.assertIn("not checked", tasks.plan_problem(self.r, "T-1"))
+
     def test_launch_needs_checked_plan(self):
         def launch(tid, tree, **kw):
             buf = io.StringIO()

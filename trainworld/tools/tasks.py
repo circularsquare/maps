@@ -321,7 +321,7 @@ def start_candidates(r):
 
 
 PLAN_NAMES = ("{}-plan.md", "{}-check.md", "{}-design*")
-PLAN_VERDICT = re.compile(r"^\W*VERDICT:\s*simplest\W*$", re.M | re.I)
+PLAN_VERDICT = re.compile(r"\A(?!.*simpler\s+exists).*VERDICT:\s*simplest", re.S | re.I)
 PLAN_FIELD = re.compile(r"\bPlan: *(\S+?)[.,;)]*(?=\s|$)")
 PLANNED_PATH = re.compile(r"(?<![\w/.-])(?:trainworld/)?(?:app|sim|tools|checks|board|pipeline|docs|wiki|mcp|changelog)/[\w./-]*\w\.\w+(?:#\w+)*")
 
@@ -347,11 +347,11 @@ def plan_files(r, tid, block):
 
 
 def plan_problem(r, tid):
-    """Why tid has no checked plan, or None: a plan file, and the plan check's verdict line in one of them."""
+    """Why tid has no checked plan, or None: a plan file, and VERDICT: simplest (without simpler exists) in one of them."""
     if not plan_files(r, tid, task_block(r, tid)):
         return f"no plan (notes/{tid}-plan.md, -check.md, -design*, or \"Plan: <path>\" in its block)"
     if not any(PLAN_VERDICT.search(text) for text in plan_texts(r, tid)):
-        return f"plan not checked: no verdict line \"VERDICT: simplest\" (the plan check, --out notes/{tid}-check.md)"
+        return f"plan not checked: no \"VERDICT: simplest\" (the plan check, --out notes/{tid}-check.md)"
     return None
 
 
