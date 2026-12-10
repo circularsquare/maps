@@ -213,9 +213,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3572 [P4] {L:accounts-server} Money and costs much higher on another device
   - Context: Player report (Japanese, via your pad 2026-11-17): "別の端末で自分のアカウントにログインした際に資金がとても多くなり、建設費もとても高くなってしまうバグが発生しています。" (signing in on another device, their money became very large and building costs very high). Reach guess: players who switch devices; a currency shown differently per device. You, 2026-11-17: "we can store currency in save i guess yeah. but like p4 can do whenever".
   - Goal: The chosen currency is stored in each save, so every device shows a game in the currency it was saved in; old saves keep the device's choice (about 1-1.5 h).
-- T-5725 [P1] {L:checks} Rebuild what the 13:50 test wipe deleted from data/work
-  - Context: A unit test deleted almost all of trainworld/data/work at 13:50 today (diagnosis: artifacts/trainworld/review/diag-gedtm30-missing-2026-12-07.md). Lost: the world plan state, world_field, the drives slope cache and route caches, terrain-fine-world, res9 copies, old backups. Joins and row builds now park or fail. The queue runner is stopped until this is done.
-  - Goal: Every cache a run or join reads is back, and no job fails or runs quietly wrong for want of one.
+- T-5725 [P1] {L:world-tooling} World plan extents back after the 12-07 wipe (taking, 2026-12-10, agent t5725-extents)
+  - Context: The 12-07 test wipe deleted data/work; everything else is back (state.pkl, world_field, joint files, drives). extents.geojson is not: only a replan writes it, and a bare replan would drop zone rows' extents. Nine queue jobs wait on it: Peru, Ukraine and the plan_edit redraws for DE, IN, BO, PK, CN, KH. The res-9 holds belong to each country's own rebuild.
+  - Goal: The plan's extents are back, or made from the plan rows when read so they can't be lost again, and the nine jobs held on them are released.
 - T-5765 [P2] {L:checks} Gemini workers run inside agy's sandbox
   - Context: T-5745 probe 12-07 (artifacts/trainworld/review/agy-sandbox-probe-2026-12-07.md): agy --sandbox works here; the OS refuses run-command writes outside the tree and granted paths. Needs grants for .tw-trees/_seed, the cores ledger, caches and temp, a probe of check, test, typecheck and play.mjs, and the wrong Windows 10 notes fixed.
   - Goal: Gemini workers' commands can't write outside their tree and named folders by accident.
@@ -671,9 +671,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: You, 11-20: pack rather than drop, "we dont really have to do anything there til we get cloesr to the limit". Measured 11-20: 5.05 GB is 55% backups, 35% current saves, 9.5% pictures; the 16 GB cap fills Dec 5-10 at today's growth. A backup stored as a difference is 6-16% of its size; packing frees about 1.26 GB now.
   - Goal: Packing deployed, with the games cap raised to about 24 GB (safe on the disk), before the store reaches 12 GB.
   - Other: notes/T-3821.md, notes/T-3243.md "Games"
-- T-5840 [P1] {L:accounts-server} Server save check follows the game's save format again
-  - Context: Deploy shonei-server 78f488d (her yes 12-08 ~23:30: "yeah we can do server save check deploy whenever"; never overnight), so saves from today's game are verified and recovery copies move again
-  - Goal: Saves from the game as it is pass the server check, and a save-format change can't leave the check behind unnoticed.
 - T-5868 [P3] {L:accounts-server} Shared saves use the same outer-shape check
   - Context: T-5840 (12-08) made the server check only a save's outer shape; twCheckSharedSave (shonei-server trainworld_community.go:478) still keeps its own copy of the rule.
   - Goal: One function checks uploaded and shared saves
@@ -701,7 +698,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6039 [P3] {L:checks} {after:T-6038} The watchdog wakes a quiet orchestrator before replacing it
   - Context: Her 12-10; artifacts/trainworld/review/messaging-unfiled-2026-12-10.md D (Fable case 7). orch_watchdog.py starts a full successor after 60 min with no transcript writes while agents run. Send one message first; start the successor only if nothing moves a few minutes later. Lowest value; about 40 min.
   - Goal: A quiet orchestrator that only lacked a wakeup gets woken instead of replaced
-- T-6046 [P2] {L:checks} Node checks bundle the demand worker's wasm again
+- T-6046 [P2] {L:checks} Node checks bundle the demand worker's wasm again (taking, 2026-12-10, agent t6046)
   - Context: Found by T-6042's builder 12-10: every Node check that bundles the demand worker fails in bundleDemandWorker, since Rolldown can't load '../wasm/demand/sim_bg.wasm?url' (demand.worker.ts:24, added by e6414911d on 12-01). t1177-cross-everyday is one; its T-6042 renames are only import-checked until this is fixed. Diagnose, then fix in the bundling helper. About 30 min.
   - Goal: t1177-cross-everyday and every other check that bundles the demand worker runs again
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
