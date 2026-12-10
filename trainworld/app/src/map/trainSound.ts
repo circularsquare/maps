@@ -8,7 +8,7 @@ import { display } from "../game/ui";
 import { audioOut } from "./audioOut";
 import { anchor, localToMercMatrix, mul4 } from "./geo";
 import { clipToCss, type Camera } from "./gl";
-import { arriveS, backSlotOf, lineAt, trainFrameInto } from "./networkEval";
+import { arriveS, backSlotOf, lineAt, phaseAt, trainFrameInto } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
 import { profileLine } from "./profiles";
 import type { DrawOptions, NetworkRenderer } from "./renderer";
@@ -285,12 +285,7 @@ interface Motion { s: number; v: number; a: number; }
 function profileMotion(n: NetworkBuffers, profile: number, tau: number, out: Motion): boolean {
   const first = n.meta[profile * 4], count = n.meta[profile * 4 + 1], tripS = n.meta[profile * 4 + 2];
   if (!count || tau < 0 || tau > tripS) return false;
-  let lo = first, hi = first + count - 1;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (n.phases[mid * 4] <= tau) lo = mid;
-    else hi = mid - 1;
-  }
+  const lo = phaseAt(n, first, count, tau);
   const pt = n.phases[lo * 4], ps = n.phases[lo * 4 + 1], v = n.phases[lo * 4 + 2], a = n.phases[lo * 4 + 3];
   let dt = Math.max(0, tau - pt);
   if (a < 0) dt = Math.min(dt, v / -a);

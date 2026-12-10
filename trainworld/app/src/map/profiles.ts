@@ -16,6 +16,13 @@ export const PROFILES_PER_RUN = SLOTS * PROFILE_VARS;
 export const PROFILES_PER_LINE = 2 * PROFILES_PER_RUN;
 /** `profile_meta` floats per line. */
 export const META_PER_LINE = PROFILES_PER_LINE * 4;
+/** A trip time within this of a profile phase's start is in that phase, s: networkEval.ts `phaseAt` and the train shader's
+ * search (rendererShaders.ts POS_GLSL `trainDist`). The shader works trip time out in float32, off by up to about 2.5
+ * float32 steps of its largest operand: 2^-9 s below 2^15 s (9 h), 2^-8 s up to 2^16 s (18 h), so under 0.01 s. A train
+ * the guard holds at a jump (a turn's zero stand, whose far side starts the instant its braking ends) then lands on the
+ * far side every frame instead of flipping between the two; a moving train changes phase this much early, which nobody
+ * can see. Here, in a module importing nothing, because networkEval.ts and rendererShaders.ts import each other. */
+export const PHASE_EPS_S = 1 / 32;
 /** The slot each row (high, medium, low) is kept in on a line of three rows: the sim's `ROW_SLOT`. */
 export const ROW_SLOT = [0, 3, 4] as const;
 

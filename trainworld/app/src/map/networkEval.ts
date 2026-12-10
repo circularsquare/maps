@@ -6,7 +6,7 @@ import { bandShiftAt } from "./bandConstants";
 import { anchor, kAtY } from "./geo";
 import { TAIL_N, tailAt, tailBase } from "./lineTails";
 import { DrawMap, SPEED_LEVEL, type DrawnEdge, type NetworkBuffers, type Strokes } from "./networkTypes";
-import { META_PER_LINE, profileLine, profileRun } from "./profiles";
+import { META_PER_LINE, PHASE_EPS_S, profileLine, profileRun } from "./profiles";
 import { PLATFORM_POINTS, type PlatformShape } from "./stationGeometry";
 import { planStrokes } from "./strokePost";
 import { acrossAt, endClear } from "./terminalBays";
@@ -161,11 +161,11 @@ export function strokeRuns<P extends object>(parts: P[], count: (p: P) => number
 // ---------------------------------------------------------------- trains on the CPU
 
 /** The phase of a profile's `count` phases from `first` that trip time `tau` is in: the last one starting by then, else the first. */
-function phaseAt(n: NetworkBuffers, first: number, count: number, tau: number): number {
+export function phaseAt(n: NetworkBuffers, first: number, count: number, tau: number): number {
   let lo = first, hi = first + count - 1;
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;
-    if (n.phases[mid * 4] <= tau) lo = mid;
+    if (n.phases[mid * 4] <= tau + PHASE_EPS_S) lo = mid;
     else hi = mid - 1;
   }
   return lo;

@@ -16,7 +16,7 @@ import { LEVEL_MAX } from "../game/types";
 import { BAY_RUNS_ON, TURNBACK_M } from "./terminalBays";
 import { TAIL_N, TAIL_ROW, tailGlsl } from "./lineTails";
 import { BOX_HW_GLSL, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, ST_TRAM, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
-import { PROFILES_PER_LINE, PROFILES_PER_RUN } from "./profiles";
+import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN } from "./profiles";
 import { LINE_K, TRACK_K } from "./strokeWidth";
 
 /** T-2926: tram track and the lines over it as a share of a rail line's width; a tram stop's dot as a share of a station's */
@@ -1203,7 +1203,7 @@ bool trainDist(out vec4 L, out float d, out int line) {
   for (int k = 0; k < 18; k++) {
     if (lo >= hi) break;
     int mid = (lo + hi + 1) / 2;
-    if (texelFetch(u_phases, tc(mid, ${TEX_W}), 0).x <= tau) lo = mid; else hi = mid - 1;
+    if (texelFetch(u_phases, tc(mid, ${TEX_W}), 0).x <= tau + ${PHASE_EPS_S}) lo = mid; else hi = mid - 1;
   }
   vec4 p = texelFetch(u_phases, tc(lo, ${TEX_W}), 0);
   float tt = max(tau - p.x, 0.0);
@@ -1426,9 +1426,10 @@ void main() {
   vec4 lb = laneAt(Rc, dc);
   float lane = u_lane.y * lb.x;
   px.y = mix(px.y, (tram ? 2.4 : 3.0) * kM * u_px_per_unit, lane);
-  // Heading along the chord between the train's two ends (as its bogies sit on the track), not
-  // the sample segment under its centre, which turns in steps on curves (T-047).
-  float h = max(0.5 * px.x / u_px_per_unit / kM, 1.0);
+  // Heading along the chord between the train's two real ends (as its bogies sit on the track), not
+  // the sample segment under its centre, which turns in steps on curves (T-047). Its real length, never
+  // the minimum drawn one: the timetable keeps the real body off a reversal in its row, a longer chord can fold over it.
+  float h = max(0.5 * (u_detail ? pitchM : totalM), 1.0);
   vec4 Rb, Rf; float db, df; int rb, rf;
   rowAt(L, rowL, O, rowO, contStart, contEnd, carD - h, Rb, rb, db);
   rowAt(L, rowL, O, rowO, contStart, contEnd, carD + h, Rf, rf, df);
@@ -1466,12 +1467,13 @@ void main() {
   // A train as one pill bends with its track (T-189): along the circle through its two ends and
   // its middle, as a station's platform does (SHAPE_GLSL); a car close up bends along its own (a tram's
   // street corner is tighter than a car is long, T-4075). k: curvature, 1/px, towards +nrm; ends: where
-  // the ends lie across the frame.
+  // the drawn ends lie across the frame (the drawn pill can be longer than the chord).
   float k = 0.0, ends = 0.0;
   if (!bus && sl > 1e-3) {
     float hc = 0.5 * sl, s = dot(c.xy / c.w * half_vp - 0.5 * (bs + fs), nrm);
     k = clamp(-2.0 * s / (hc * hc + s * s), -2.0 / px.x, 2.0 / px.x);
-    ends = -s;
+    float hx = 0.5 * px.x;
+    ends = k * hx * hx / (1.0 + sqrt(max(0.0, 1.0 - k * hx * k * hx)));
   }
   // Two independent triangles per car, so adjacent cars never share a strip across a bend.
   int tri = gl_VertexID % 6;

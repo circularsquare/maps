@@ -704,7 +704,8 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   Width 3 px at zoom 10, 5.25 at 11, 6 at 12, 9 at 15 (linear between, held outside; true width only from
   about zoom 19), shared by pills and cars so the switch never shrinks a train. A pill is never
   shorter than 11, 17.6 and 26.4 px at those zooms and bends with its track along the circle
-  through its ends and middle. Each car is turned along the chord between its ends and bends along its own
+  through its ends and middle; it faces along the chord between its train's real ends, never the longer drawn pill's,
+  so zoomed out it is not turned across a turn back's reversal just ahead of or behind it (T-6088). Each car is turned along the chord between its ends and bends along its own
   circle the same way, so the consist snakes round curves (a tram's street corner too) and stays on the route
   at terminals (notes/T-047.md, T-4075). One instanced draw for all trains, positions from keyframes on the
   GPU, less each train's lag (below). A line's run is sampled every 50 m, and where its track strays more than
@@ -716,7 +717,9 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   (2 m out once apart) and narrows from its pill width to its true 3 m, so two trains passing go
   by side by side without touching. Where double track narrows to single, or a station's split joins again, the train drifts back
   to the centre over the taper (`sampleLane`, one value a 50 m sample). A train turning back
-  stands on its arrival track and steps across to the other as its next trip starts. Clicks
+  stands on its arrival track and steps across to the other as its next trip starts. A train held where it
+  reverses (a shunt past the last stop, whose timetable jumps across the turn) is drawn at its stand after the turn,
+  every frame: a trip time within 1/32 s of a phase's start is in that phase (`PHASE_EPS_S`, T-6088). Clicks
   find it where it is drawn (`laneShiftM`). A train's two ends are each shifted by the lane and
   band there, and it faces along the line between them, so a train easing sideways with its band
   (lines side by side) or onto its own track turns with it (T-2182).
