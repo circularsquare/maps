@@ -1,10 +1,11 @@
 # T-6029 plan: one-way stops, platform picks and one-way waypoints are stored once and never flip
 
 **Calls made mid-build for landing B / T-6040 (orchestrator, 12-10; part of the plan):**
-1. A reorder that reverses a one-way loop keeps an unpaired one-way waypoint on its run at the nearest hop when a legal
-   route still passes it (the reversed `[na, nc, nb, na]` case passes the bypass via hop 0), so the edit is accepted;
-   refusal is only when no route exists (T-6022's, already tested). Diagnosis:
-   artifacts/trainworld/review/t6040-spin-diagnosis-2026-12-10.md.
+1. A reorder that reverses a line keeps an unpaired one-way waypoint on its run at the nearest hop only when a route
+   passes it in one lap in the stop order the player gave. Anything else is refused: the stored stops never change to
+   another order or a doubled lap (the close check caught `[na, nb, nc, na, nb, nc, na]` for a reversed one-way loop,
+   12-10, artifacts/trainworld/review/close-check-T-6040-2026-12-10.md; this replaces the earlier call that accepted it).
+   Diagnosis of the first test: artifacts/trainworld/review/t6040-spin-diagnosis-2026-12-10.md.
 2. T-6022's `settle_runs_once_vias` move folds into `set_via_runs` (one owner; wasm/lines.rs' caller renamed, net.rs
    re-exports `run_stop_nodes`), and `run_stop_nodes` and `CycleInput::of` decide "runs once" with one shared test.
 
