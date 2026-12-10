@@ -87,15 +87,25 @@ T-5464 37, T-4153 stages 3/6/9 48/110/71, T-5854 55.
   `artifacts/trainworld/tallinn-repro-day77.save` in Traffic view, with piece 83 and a return run on a pair stroke,
   p95 under 1.5 px; typecheck; gates `--change refactor`; `edit_bench` NYC asked.
 
-**L2 (new). Side-by-side tracks steadied once, where they are found (~65 min)**
+**L2 (T-6079). Side-by-side tracks steadied once, where they are found (~75 min)**
 - New `map/corridors.ts#steadyBeside`, read by `lineBands.ts#bands`' ribbon per sample (its consumer now and in the
   final design): per pair of tracks, presence runs under 200 m (`CORRIDOR_MIN_M`) dropped, and absence runs under
   2 km (`HOLD_RUN_M`) filled where every sample of the gap is within 50 m (`HOLD_M`) of the other track, measured
-  against that pair's pieces. Runs continue through plain joints. `besideSamples` (and the schematic) unchanged.
-- Own per-edge cache: only edges in `beside.remade` and the edit's edges, plus plain-joint continuations within
-  2 km, are filtered again; untouched edges keep the same samples object (`record` compares them by identity).
+  against that pair's pieces. Runs continue through plain joints, counted over lined edges (`beside.edges`) only, so
+  an unlined siding never changes a node's degree. `besideSamples` (and the schematic) unchanged.
+- Output: a `Beside` of its own (filtered `edges` with real `off`, `at`, `rel`, both tracks of a pair alike, and
+  `pair` with filled gaps added and dropped grazes removed, since `pairSums` and `shapeOf` read `pair`), plus its own
+  `remade`; `lineBands.ts#bands` reads `steady.remade` in its incremental `record` path (lines ~1208-1223), or
+  changed samples on continuations would never be recorded.
+- Cache on `BesideState` (filtered samples, held partners, node-to-lined-edges map, all kept incrementally), never
+  module-level, so `bandCheck`'s fresh state and `?patch=check` stay apart; `shiftBeside` carries it over.
+- Dirty edges: `beside.remade`, the edit's edges, their raw neighbours and previously held partners (a reshaped
+  edge in a held gap can stay out of `remade`), and plain-joint continuations within 2 km of all of those. Nothing
+  dirty: return at once. Untouched edges keep the same samples object (`record` compares by identity).
 - Done: a small test (a 1-2 sample graze dropped, a 300 m platform splay and a 1.5 km gap within 50 m filled, a gap
-  at 60 m not); `t4153-net.mjs` and `t1799-bands.mjs` pass; `edit_bench` NYC asked.
+  at 60 m not, a reshaped edge inside a held gap redone on both tracks); `npm run check --prefix trainworld/app`;
+  `npx vite-node src/map/lineBands.test.ts` (runs with `setBandCheck(true)`); `t4153-net.mjs` and
+  `t1799-bands.mjs` pass; `node trainworld/checks/gates.mjs --change refactor`; `edit_bench` NYC asked.
 - Why separate: it takes ~20 min and a hold rule out of L3, which would otherwise pass 150. The sweep's own drop and
   hold still run on it until L4 and do nothing more there.
 
@@ -137,7 +147,7 @@ T-5464 37, T-4153 stages 3/6/9 48/110/71, T-5854 55.
   `trainworld/docs/code-map.md`.
 - Done: nothing imports the sweep; typecheck; gates `--change delete`; t1799 and t4153-net pass. About -2000 lines.
 
-Total: 380 min (L1 90, L2 65, L3 150, L4 75). No screen-length landing: the ease rule above keeps her T-2058 rule.
+Total: 390 min (L1 90, L2 75, L3 150, L4 75). No screen-length landing: the ease rule above keeps her T-2058 rule.
 
 ## Overlap with T-6066 and T-6060
 - **T-6066 has landed** (1490f84dd): nothing waits on it. Its one width rule is why L3 removes line 1111 and reads
@@ -172,4 +182,6 @@ the knots per stroke. Condition: the ribbon table posted by reference as `corrid
 
 ## Open
 - The Bastioni fixture is built by hand until her save or a diagnostics download arrives.
-- Filing: L2 is a new task between T-6076 and T-6077; T-6077's title changes to "eased along chains".
+- Station parts (Opus station-split review): L3 already reads track as cut at stations (ribbons cut at stroke
+  windows, which the sim cuts at station parts; widths per (line, stretch)); L2 is geometry only (which tracks lie
+  beside which), where a station cut changes nothing, so piece ends are its only joints.
