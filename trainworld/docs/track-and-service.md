@@ -1666,8 +1666,11 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   route (so a track edit breaks the line and a click is refused, T-6022). A forward waypoint on a
   two-way or paired track flips onto the return run's mirror hop unless the return run holds explicit waypoints there; a
   one-way track with no partner is never flipped onto the opposite run, and an explicit return-run waypoint (`run == 1`)
-  is never flipped onto the forward run. Unpinned placement (`add_line_via`) searches both runs (trying forward first on
-  two-way/paired tracks so symmetric corridors move both ways together, and both runs on unpaired one-way tracks); Exact
+  is never flipped onto the forward run. Unpinned placement (`add_line_via`) prices the four hops nearest the waypoint
+  in a straight line (plus the hop the line already passes it in, and its old hop when moved) with `route_cycle` on
+  existing track and `propose_cycle` where crossovers are needed, picking the cheapest cycle in seconds (trying run 0
+  first on two-way/paired tracks so symmetric corridors move both ways together, and both runs on unpaired one-way
+  tracks); Exact
   Stops "Add waypoint" (`add_line_via_at`) pins `(run, hop_idx)` directly. A stop put in or taken out keeps each
   waypoint on its own occurrence (nearest forward `(a, b)` span to `(hop_idx, hop_idx + 1)` before falling back to an
   adjacent stop or nearest hop); after every edit each takes the hop its run's path passes it in, only one whose track

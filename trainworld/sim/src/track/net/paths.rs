@@ -782,37 +782,6 @@ impl Network {
         Some((s.path_to(PathEntry::from_raw(end)), side))
     }
 
-    /// T-3975: route through `stops` over the relaxed graph, returning `(from_station, to_station, hop_path)` per hop.
-    pub fn route_hops_relaxed(&self, stops: &[u32], rules: StopRules, tram: bool) -> Result<Vec<(u32, u32, Vec<PathEntry>)>, usize> {
-        if stops.len() < 2 || stops.iter().any(|&s| !self.node_ok(s) || self.platform_len(s) == 0) {
-            return Err(0);
-        }
-        let vias = self.hop_vias(stops, rules.vias, rules.run);
-        let rules = StopRules { vias: &vias, ..rules };
-        let mut hops: Vec<(u32, u32, Vec<PathEntry>)> = vec![];
-        let mut prev_last: Option<PathEntry> = None;
-        let mut first_entry: Option<PathEntry> = None;
-        let closes = stops.len() >= 3 && stops[0] == stops[stops.len() - 1];
-        for (k, w) in stops.windows(2).enumerate() {
-            let arrived = prev_last.map_or(Arrived::None, Arrived::On);
-            let mut ends = HopEnds::of(rules, w[0], w[1], k, prev_last.is_none());
-            ends.from_side = self.hop_from_side(stops, k, rules, closes);
-            let want = if closes && k + 2 == stops.len() {
-                first_entry.and_then(|f| self.leave_side(f).map(|s| 1 - s))
-            } else {
-                self.hop_want_side(stops, k, rules, closes)
-            };
-            let must_stop = k + 2 == stops.len() || ends.to.iter().any(|p| p.is_some()) || want.is_some();
-            let (p, _) = self.find_hop_relaxed(w[0], w[1], arrived, want, tram, ends, must_stop).ok_or(k)?;
-            if first_entry.is_none() {
-                first_entry = p.first().copied();
-            }
-            prev_last = p.last().copied();
-            hops.push((w[0], w[1], p));
-        }
-        Ok(hops)
-    }
-
     /// T-4255: every node's first arrivals from `from` in one search (`PathTree`), for a stop-marker scan.
     #[cfg(feature = "track-api")]
     pub(crate) fn path_tree(&self, from: u32, arrived: Arrived, tram: bool, picks: [Option<u8>; 2], line: Option<u32>) -> PathTree {

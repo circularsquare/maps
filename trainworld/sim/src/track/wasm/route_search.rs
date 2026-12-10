@@ -824,6 +824,9 @@ pub(super) fn slot_orders(old: &[u32], station: u32, balloon: bool) -> Vec<Vec<u
     out
 }
 
+/// Straight-line-nearest candidate slots/hops priced by stop clicks and waypoint edits (E22, E24).
+pub(super) const SHORTLIST_K: usize = 4;
+
 /// First `k` candidate stop orders by straight-line length (`passage_m` summed over consecutive stops),
 /// preserving try order on ties (millimetre-quantised so reversed circle laps tie identically).
 pub(super) fn shortlist(net: &Network, orders: Vec<Vec<u32>>, k: usize) -> Vec<Vec<u32>> {

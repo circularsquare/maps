@@ -149,6 +149,17 @@ impl Network {
         (x, y)
     }
 
+    /// Straight-line distance `(x, y)` adds to the hop `(a, b)`, m.
+    pub(crate) fn via_hop_added_m(&self, xy: (f64, f64), a: u32, b: u32) -> f64 {
+        if !self.node_ok(a) || !self.node_ok(b) {
+            return f64::INFINITY;
+        }
+        let p = (self.node_x[a as usize], self.node_y[a as usize]);
+        let q = (self.node_x[b as usize], self.node_y[b as usize]);
+        let d = |u: (f64, f64), v: (f64, f64)| (u.0 - v.0).hypot(u.1 - v.1);
+        d(p, xy) + d(xy, q) - d(p, q)
+    }
+
     /// `vias` resolved to exact hop indices of `stops` for `run` (0 forward, 1 return):
     /// - For waypoints of this `run`: exact `(hop_idx, hop)` first; else nearest matching `(a, b)` side-by-side (when
     ///   stops shifted); else if `a` and `b` still appear in forward order `ia < ib`, the hop between them adding least
@@ -167,15 +178,11 @@ impl Network {
         let n_hops = n - 1;
         let pair = |k: usize| (stops[k], stops[k + 1]);
         let best_dist = |v: &Via, lo: usize, hi: usize| -> usize {
-            let (x, y) = self.via_xy(v);
-            let at = |s: u32| (self.node_x[s as usize], self.node_y[s as usize]);
-            let d = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).hypot(p.1 - q.1);
-            let added = |k: usize| {
-                let (p, q) = (at(stops[k]), at(stops[k + 1]));
-                d(p, (x, y)) + d((x, y), q) - d(p, q)
-            };
+            let xy = self.via_xy(v);
             let end = hi.max(lo + 1).min(n_hops);
-            (lo.min(n_hops - 1)..end).min_by(|&i, &j| added(i).total_cmp(&added(j))).unwrap_or(lo.min(n_hops - 1))
+            (lo.min(n_hops - 1)..end)
+                .min_by(|&i, &j| self.via_hop_added_m(xy, stops[i], stops[i + 1]).total_cmp(&self.via_hop_added_m(xy, stops[j], stops[j + 1])))
+                .unwrap_or(lo.min(n_hops - 1))
         };
         let mut out: Vec<(Via, bool)> = Vec::with_capacity(vias.len());
         for v in vias.iter().filter(|v| self.via_live(v)) {

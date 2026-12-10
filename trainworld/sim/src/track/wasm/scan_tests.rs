@@ -8,13 +8,15 @@ use crate::track::scans::{take, Scan, ALL};
 
 /// Each phase's most runs of each scan, in `ALL`'s order, each max(2n, n + 10) of the count n a passing run gave
 /// (2026-12-08: order 1 5 2 10 2 12, undo 0 3 0 1 2 0, drop end stop 1 5 0 6 2 7, service build 1 0 0 0 0 0;
-/// 2026-12-09: stop hover 0 0 0 0 0 4, stop click 1 6 0 6 4 11; 2026-12-10: sort 1 3 0 0 2 190, drag 0 0 0 10 0 10). A change
+/// 2026-12-09: stop hover 0 0 0 0 0 4, stop click 1 6 0 6 4 11; 2026-12-10: sort 1 3 0 0 2 190, drag 0 0 0 10 0 10,
+/// waypoint 0 6 0 0 4 8). A change
 /// that makes a figure fail on purpose resets it by the same rule, and its landing report gives the scan, the old and
 /// new count, and why the extra scans are real work and not a loop; a count that drops needs no change.
-const BUDGET: [(&str, [u32; ALL.len()]); 8] = [
+const BUDGET: [(&str, [u32; ALL.len()]); 9] = [
     ("drag", [10, 10, 10, 20, 10, 20]),
     ("order", [11, 15, 12, 20, 12, 24]),
     ("undo", [10, 13, 10, 11, 12, 10]),
+    ("waypoint", [10, 16, 10, 10, 14, 18]),
     ("drop end stop", [11, 15, 10, 16, 12, 17]),
     ("stop hover", [11, 16, 10, 16, 14, 22]),
     ("stop click", [11, 16, 10, 16, 14, 22]),
@@ -67,6 +69,30 @@ fn edit_scans_real_nyc() {
     a.undo();
     assert_eq!(a.line_stops(l), old);
     check("undo", t);
+
+    let fwd = crate::track::runs::run_nodes(a.w.net.line_runs(l), &old, 0);
+    let (pos, _) = a.w.net.stop_places(l, 0, &fwd, a.w.net.line_path(l)).expect("line 1 stop places");
+    let hop_path = &a.w.net.line_path(l)[pos[i]..pos[i + 1]];
+    let pe = hop_path
+        .iter()
+        .copied()
+        .find(|&p| {
+            let e = crate::track::net::path_edge(p);
+            let k = crate::track::net::path_key(p);
+            let dm = (a.w.net.edge_len[e as usize] * 5.0).round() as u32;
+            a.w.net.via_hits(a.w.net.via_target((e, k, dm)), p)
+        })
+        .unwrap_or(hop_path[0]);
+    let via_edge = crate::track::net::path_edge(pe);
+    let via_slot = a.w.net.edge_recs[via_edge as usize].slot_of(crate::track::net::path_key(pe)).expect("track slot") as u32;
+    take();
+    let t = std::time::Instant::now();
+    assert_eq!(a.add_line_via(l, via_edge, via_slot, 0.5), 0, "{}", a.issue_text());
+    let vias = a.line_vias(l);
+    assert_eq!(vias.len(), 6);
+    assert_eq!(vias[4], i as f64, "waypoint must land in hop {i}, got {vias:?}");
+    assert_eq!(a.undo(), 0);
+    check("waypoint", t);
 
     let t = std::time::Instant::now();
     assert_eq!(a.drop_stop(l, 0), 0, "{}", a.issue_text());
