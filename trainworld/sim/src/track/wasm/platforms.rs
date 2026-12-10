@@ -661,24 +661,27 @@ impl TrackApi {
         }
         // `keep_kind` lets `turn_end`'s explicit kind reach the search.
         settle_edit(&self.w.net, id, &mut d, keep_kind);
+        let vias_ok = self.w.net.settle_runs_once_vias(&mut d);
         if kind == EditKind::Removal {
-            let pre_inv = if pre_ops.is_empty() {
-                None
-            } else {
-                self.w.sketch(Op::Batch(pre_ops.clone()), false).ok()
-            };
-            let ops = self.plan_removal_ops(id, d.clone());
-            if let Some(inv) = pre_inv {
-                self.w.unsketch(inv);
-            }
-            let d_routed = ops.iter().rev().find_map(|op| match op {
-                Op::Line { data: Some(ld), .. } => Some(ld.clone()),
-                _ => None,
-            });
-            if let Some(ld) = d_routed.filter(|ld| !ld.path.is_empty()) {
-                let r = self.run_line_turnbacks_kind(id, ld, pre_ops.clone(), true, EditKind::Removal);
-                if r == 0 {
-                    return Ok(0);
+            if vias_ok {
+                let pre_inv = if pre_ops.is_empty() {
+                    None
+                } else {
+                    self.w.sketch(Op::Batch(pre_ops.clone()), false).ok()
+                };
+                let ops = self.plan_removal_ops(id, d.clone());
+                if let Some(inv) = pre_inv {
+                    self.w.unsketch(inv);
+                }
+                let d_routed = ops.iter().rev().find_map(|op| match op {
+                    Op::Line { data: Some(ld), .. } => Some(ld.clone()),
+                    _ => None,
+                });
+                if let Some(ld) = d_routed.filter(|ld| !ld.path.is_empty()) {
+                    let r = self.run_line_turnbacks_kind(id, ld, pre_ops.clone(), true, EditKind::Removal);
+                    if r == 0 {
+                        return Ok(0);
+                    }
                 }
             }
             // Fallback: commit not-running line so removal never refuses.
@@ -690,6 +693,9 @@ impl TrackApi {
             let op = if all.len() == 1 { all.pop().unwrap() } else { Op::Batch(all) };
             let _ = self.run(op);
             return Ok(0);
+        }
+        if !vias_ok {
+            return Err(PlatReach::NoRoute);
         }
 
         // A line at one station (a platform each way there at most) is a valid non-running state: it needs >= 2 stops

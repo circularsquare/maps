@@ -306,8 +306,8 @@ impl TrackWorld {
         ops
     }
 
-    /// T-4929: ops setting each of `lines`' waypoints to the hops its path passes them in (`Network::vias_now`): one the path
-    /// no longer passes goes, preserving any kept `line_back`.
+    /// T-4929: ops setting each of `lines`' waypoints to the hops its path passes them in (`Network::vias_now`): only
+    /// those whose track is gone are dropped, preserving any kept `line_back`.
     fn via_ops(&self, lines: &[u32]) -> Vec<Op> {
         let net = &self.net;
         let mut ops = vec![];

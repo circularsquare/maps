@@ -778,6 +778,9 @@ impl Network {
                     };
                     (p, d0.into_iter().chain(d1).collect())
                 }
+                // An explicit return-run waypoint (`run == 1`) is only in `c.vias[1]` (mirrored copies of `run == 0`
+                // waypoints also appear in `c.vias[0]` and must not break a loop that runs one-way by track).
+                None if c.vias[1].iter().any(|&(_, hv)| !c.vias[0].iter().any(|&(_, hv0)| hv0 == hv)) => return None,
                 None => (l0, d0),
             }
         };

@@ -947,15 +947,21 @@ impl TrackApi {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         d.one_way = on;
         if d.bus.is_none() && d.ferry.is_none() && crate::track::runs::exact_closed(&d.runs[0]) {
+            let had_ret_via = (on || d.balloon()) && d.vias.iter().any(|v| v.run == 1 && self.w.net.via_live(v));
             if on || d.balloon() {
                 d.runs[1].clear();
+                if !self.w.net.settle_runs_once_vias(&mut d) {
+                    return self.refuse(Issue::LinePath { line: id });
+                }
             } else if d.runs[1].is_empty() {
                 d.runs[1] = d.runs[0].iter().rev().map(|s| crate::track::runs::RunStop::auto(s.serves)).collect();
             }
             d.back = None;
             if !d.path.is_empty() {
-                if let Ok(code) = self.commit_line(id, d.clone(), vec![], crossovers::EditKind::Add, true) {
-                    return code;
+                match self.commit_line(id, d.clone(), vec![], crossovers::EditKind::Add, true) {
+                    Ok(code) => return code,
+                    Err(why) if had_ret_via => return self.refuse_reach(id, why),
+                    Err(_) => {}
                 }
             }
         }

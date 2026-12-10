@@ -682,8 +682,8 @@ impl Network {
     /// pick at `from` names where it can.
     ///
     /// T-4929: through the hop's waypoints (`ends.vias`) in order, each the first arrival on its track or that track's
-    /// partner from the one before, a train never turning back at one but at a track end; one whose track is gone, or
-    /// that no train reaches, is passed over.
+    /// partner from the one before, a train never turning back at one but at a track end; one whose track is gone is
+    /// passed over, and one no train reaches leaves the hop with no route.
     pub fn find_hop(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds) -> Option<(Vec<PathEntry>, u8)> {
         self.find_hop_in(from, to, arrived, want, tram, ends, Mode::Plain)
     }
@@ -703,29 +703,11 @@ impl Network {
     #[allow(clippy::too_many_arguments)]
     fn find_hop_in(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds, mode: Mode) -> Option<(Vec<PathEntry>, u8)> {
         let live: Vec<_> = ends.vias.iter().flatten().copied().filter(|&v| self.hop_via_live(v)).collect();
-        let bare = HopEnds { vias: Default::default(), ..ends };
         if live.is_empty() {
+            let bare = HopEnds { vias: Default::default(), ..ends };
             return self.hop_to_avoid(from, to, arrived, want, tram, bare, true, None, mode);
         }
-        if let Some(r) = self.find_hop_vias(from, to, arrived, want, tram, ends, &live, mode) {
-            return Some(r);
-        }
-        // crossover planning wants the waypoint itself, never a route without it
-        if mode.relaxed() {
-            return None;
-        }
-        // T-4929 / T-5175: a waypoint no loop-free route reaches is passed over so a track edit never breaks a live
-        // line (`vias_now` drops it; `via_slot` verifies the new waypoint was hit in its hop so adding one is refused).
-        if live.len() > 1 {
-            for i in (0..live.len()).rev() {
-                let mut sub = live.clone();
-                sub.remove(i);
-                if let Some(r) = self.find_hop_vias(from, to, arrived, want, tram, ends, &sub, mode) {
-                    return Some(r);
-                }
-            }
-        }
-        self.hop_to_avoid(from, to, arrived, want, tram, bare, true, None, mode)
+        self.find_hop_vias(from, to, arrived, want, tram, ends, &live, mode)
     }
 
     /// T-5175: route one hop through `live` waypoints in order without repeating any directed `(piece, part, dir)`

@@ -123,10 +123,10 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | E17 | A tap on a node a run of the line already stands at takes the stop out. | exception to R45 | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |
 | E18 | At a through stop, a tap on a node serving only the return run's way makes it that run's stand-in. | exception to R45 | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |
 | R24 | A train stops only at a platform serving the track and direction it arrives on. | rule | `runs.rs` `stand_at`, `net/paths.rs` `find_hop_strict` (until T-5685) | I2 |
-| R25 | A train passes each waypoint in order, on the waypoint's own track. | rule | `vias.rs` `vias_now` | `wasm/vias_tests.rs` |
+| R25 | A train passes each waypoint in order, on the waypoint's own track. | rule | `vias.rs` `vias_now`, `settle_runs_once_vias`; `net/paths.rs` `find_hop_in`; `net/cycle.rs` `route_cycle_in` | `wasm/vias_tests.rs` `t6022_unreachable_waypoint_breaks_line`, `t6022_runs_once_moves_or_refuses_return_via`, `t6022_one_way_by_track_loop_with_forward_via_stays_running` |
 | R26 | A tram line runs only on tram track, and a train line never does. | rule | `world/reroute.rs` `check` | `wasm/tram_tests.rs` |
 | E4 | A loop set to run one way has run 0 only. | exception to R18 | `wasm/turns.rs` `CycleInput::of` | `wasm/loop_tests.rs` |
-| E5 | A waypoint that no route can reach is dropped, so a track edit never breaks the line. | exception to R25 | `vias.rs` `vias_now` | `wasm/vias_tests.rs` |
+| E5 | Deleting a waypoint's track takes the waypoint out. | exception to R25 | `vias.rs` `vias_now` | `wasm/vias_tests.rs` `a_waypoint_moves_the_route_and_the_save_keeps_it` |
 | D3 | A ring set both ways runs two independent laps in one line, one each way around. | divergence | `net/cycle.rs` `route_cycle_in` | `net/cycle_tests.rs` |
 | E10 | A rerouted exact loop keeps no more partway reversals than its handed lap when a lap of its kind exists. | exception to R21 | `net/cycle.rs` `CycleInput::route` | `net/cycle_tests.rs` `t6021_exact_loops_keep_no_partway` |
 | E12 | A balloon loop runs one way around its loop with run 0 only, until bidirectional balloons (T-5723). | exception to R18 | `net/cycle.rs` `CycleInput::of`, `apply_runs`; `net/edit.rs` `set_line`; `net/paths.rs` `runs_once` | `wasm/balloon_tests.rs` |

@@ -77,23 +77,17 @@ impl TrackApi {
         match found {
             Ok((mut d, vias, runs, placed)) => {
                 let via_xy = self.w.net.via_xy(&placed);
-                let prev_matches = self.count_matching_vias(id, replace, placed.key, via_xy);
-                let tb_before = self.placed_turnbacks.clone();
                 d.vias = vias;
                 d.back = CycleInput::apply_runs(&self.w.net, id, &mut d, runs);
                 let d_backup = d.clone();
                 let r = self.run_line_turnbacks(id, d);
                 if r == 0 {
-                    return self.verify_via_placed(id, placed.key, via_xy, prev_matches, tb_before);
+                    return 0;
                 }
                 if self.issues.iter().any(|i| matches!(i, Issue::OneTrackStop { .. } | Issue::NoWayBack { .. })) {
                     let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Via { id, data: d_backup, via: placed, xy: via_xy });
                     if let Some(code) = self.finish_placer(id, outcome) {
-                        return if code == 0 {
-                            self.verify_via_placed(id, placed.key, via_xy, prev_matches, tb_before)
-                        } else {
-                            code
-                        };
+                        return code;
                     }
                 }
                 r
@@ -101,56 +95,14 @@ impl TrackApi {
             Err((issue, relaxed)) => {
                 if let Some((cand, via)) = relaxed {
                     let via_xy = self.w.net.via_xy(&via);
-                    let prev_matches = self.count_matching_vias(id, replace, via.key, via_xy);
-                    let tb_before = self.placed_turnbacks.clone();
                     let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Via { id, data: cand, via, xy: via_xy });
                     if let Some(code) = self.finish_placer(id, outcome) {
-                        return if code == 0 {
-                            self.verify_via_placed(id, via.key, via_xy, prev_matches, tb_before)
-                        } else {
-                            code
-                        };
+                        return code;
                     }
                 }
                 self.refuse(issue)
             }
         }
-    }
-
-    /// T-5203: count waypoints on line `id` (excluding `skip`, if moving one) matching track `key` within 2 m of `xy`.
-    fn count_matching_vias(&self, id: u32, skip: Option<u32>, key: u8, xy: (f64, f64)) -> usize {
-        let net = &self.w.net;
-        net.line_vias(id)
-            .iter()
-            .enumerate()
-            .filter(|&(i, v)| {
-                skip != Some(i as u32)
-                    && v.key == key
-                    && {
-                        let p = net.via_xy(v);
-                        (p.0 - xy.0).hypot(p.1 - xy.1) < 2.0
-                    }
-            })
-            .count()
-    }
-
-    /// T-5203: verify the newly placed/moved waypoint survived `run_line_turnbacks` and `vias_now`; if it was stripped,
-    /// roll back the edit and refuse so the caller gets an issue instead of a silent drop.
-    fn verify_via_placed(
-        &mut self,
-        id: u32,
-        key: u8,
-        xy: (f64, f64),
-        prev_matches: usize,
-        tb_before: std::collections::HashMap<(u32, u32), crossovers::TurnbackRecord>,
-    ) -> u32 {
-        if self.count_matching_vias(id, None, key, xy) > prev_matches {
-            return 0;
-        }
-        self.take_back();
-        self.placed_turnbacks = tb_before;
-        self.crossover_offer = None;
-        self.refuse(Issue::LinePath { line: id })
     }
 
     /// T-4929: line `id`'s waypoint `k` (its place in `line_vias`) taken out, and the line routed again through its
@@ -166,7 +118,7 @@ impl TrackApi {
         {
             d.back = CycleInput::apply_runs(&self.w.net, id, &mut d, runs);
         }
-        self.run_line_turnbacks(id, d)
+        self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, d, vec![], false, crossovers::EditKind::Removal))
     }
 
     /// T-4929, T-4984, T-5175: line `id`'s waypoints in running order, six numbers each: the piece, its track's slot,
@@ -263,7 +215,7 @@ pub(super) fn route_via_cand(net: &Network, id: u32, d: &LineData, free_plats: b
 /// unpaired track, always searches both runs. None where no cycle passes it.
 fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32, Option<(u32, u32)>)>, prefer: Option<(u8, u32)>) -> Option<(Vec<Via>, [Vec<PathEntry>; 2], Via)> {
     let target = net.via_target(v.hop_via());
-    let one_way_loop = closed(&d.stops) && d.one_way;
+    let one_way_loop = (closed(&d.stops) && d.one_way) || d.balloon();
     let had_back = !one_way_loop && (!closed(&d.stops) || !net.runs_once(id, &d.stops, &d.path));
     let fwd_visits: Option<Vec<u32>> = (after.is_some_and(|a| a.0 == 0 && a.2.is_some()) && !crate::track::runs::picks_of(&d.runs).is_empty())
         .then(|| crate::track::runs::run_nodes(&d.runs, &d.stops, 0));
@@ -294,7 +246,7 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
                 let pos = held.get(j).copied().unwrap_or_else(|| held.last().map_or(d.vias.len(), |&h| h + 1));
                 let placed = Via { hop, hop_idx, run, ..v };
                 let is_loop = closed(&d.stops);
-                let once = is_loop && d.one_way;
+                let once = one_way_loop;
                 if once && run == 1 {
                     continue;
                 }
@@ -339,7 +291,7 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
 fn via_slot_relaxed(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32, Option<(u32, u32)>)>, prefer: Option<(u8, u32)>) -> Option<(Vec<Via>, Via)> {
     let target = net.via_target(v.hop_via());
     let tram = net.stops_tram(&d.stops);
-    let one_way_loop = closed(&d.stops) && d.one_way;
+    let one_way_loop = (closed(&d.stops) && d.one_way) || d.balloon();
     let had_back = !one_way_loop && (!closed(&d.stops) || !net.runs_once(id, &d.stops, &d.path));
     let fwd_visits: Option<Vec<u32>> = (after.is_some_and(|a| a.0 == 0 && a.2.is_some()) && !crate::track::runs::picks_of(&d.runs).is_empty())
         .then(|| crate::track::runs::run_nodes(&d.runs, &d.stops, 0));

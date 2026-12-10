@@ -1,8 +1,8 @@
 //! T-4929: rail waypoints, points a rail line passes through without stopping (docs/track-and-service.md "Waypoints").
 //! A waypoint sits on one single track, a piece's track by its key at a chainage, and belongs to one hop of the line,
 //! named by the stops either side of it (`Via::hop`). A fresh route of that hop goes through it (`Network::find_hop`,
-//! by `HopEnds::vias`); the stored path wins, as for platform picks: after every edit each waypoint takes the hop its
-//! path passes it in, and one the path no longer passes goes (`Network::vias_now`, `TrackWorld::via_ops`).
+//! by `HopEnds::vias`); after every edit each waypoint takes the hop its path passes it in, one whose track is gone is
+//! dropped, and a live waypoint its path does not pass stays as it is (`Network::vias_now`, `TrackWorld::via_ops`).
 
 use super::compile::{WAY_AB, WAY_BA};
 use super::geom;
@@ -236,15 +236,41 @@ impl Network {
         out.into_iter().map(|o| o.0).collect()
     }
 
+    /// On a runs-once line (one-way loop or balloon), move any live return-run waypoint (`run == 1`) onto run 0 when
+    /// run 0 can pass it (the track has a partner, or run 0's stops contain `v.hop` in forward order). Returns `false`
+    /// if a live `run == 1` waypoint cannot move onto run 0, so the caller refuses the edit (or leaves a removal broken)
+    /// rather than letting the line run past an unrouted waypoint.
+    pub fn settle_runs_once_vias(&self, d: &mut super::net::LineData) -> bool {
+        let runs_once = super::runs::exact_closed(&d.runs[0]) && (d.one_way || d.balloon());
+        if !runs_once || !d.vias.iter().any(|v| v.run == 1 && self.via_live(v)) {
+            return true;
+        }
+        let stops0: Vec<u32> = if d.runs[0].is_empty() {
+            d.stops.clone()
+        } else {
+            d.runs[0].iter().map(|s| s.node).collect()
+        };
+        for v in &d.vias {
+            if v.run == 1 && self.via_live(v) && !self.via_has_partner(v) && !stops0.windows(2).any(|w| (w[0], w[1]) == v.hop) {
+                return false;
+            }
+        }
+        for v in &mut d.vias {
+            if v.run == 1 && self.via_live(v) {
+                v.run = 0;
+            }
+        }
+        true
+    }
+
     /// Line `l`'s waypoints (`LineData::vias`).
     pub fn line_vias(&self, l: u32) -> &[Via] {
         self.line_vias.get(l as usize).map_or(&[], |v| &v[..])
     }
 
-    /// The waypoints line `l` keeps after an edit, read from its stored path and return run ("the path wins", as
-    /// `settle_lines`): each on the exact hop and run its path passes it in, in running order; one its run's path no
-    /// longer passes goes. Where the path does not match its stops (a broken line) they stay as they are but those
-    /// whose track is gone.
+    /// The waypoints line `l` keeps after an edit, read from its stored path and return run: each on the exact hop and
+    /// run its path passes it in, in running order; only waypoints whose track is gone (`!via_live`) are dropped, while
+    /// a live waypoint its run's path no longer passes stays as it is.
     pub fn vias_now(&self, l: u32) -> Vec<Via> {
         let vias = self.line_vias(l);
         if vias.is_empty() {
@@ -288,33 +314,30 @@ impl Network {
             let s = v.s.clamp(0.0, self.edge_len[v.piece as usize] as f32);
             Some((i, Via { hop: (st[k], st[k + 1]), hop_idx: k as u32, s, ..*v }))
         };
-        let mut out: Vec<(u8, usize, Via)> = vec![];
-        for v in vias.iter().filter(|v| v.run == 0 && self.via_live(v)) {
-            if let Some((i, nv)) = resolve(v, stops, path, &at0) {
-                out.push((0, i, nv));
+        let back = (!self.line_runs_once(l)).then(|| self.back_run(l)).flatten().and_then(|(bs, bp)| {
+            if bs.len() < 2 {
+                return None;
             }
-        }
-        if vias.iter().any(|v| v.run == 1 && self.via_live(v)) && !self.line_runs_once(l) {
-            match self.back_run(l) {
-                Some((bs, bp)) if bs.len() >= 2 => {
-                    let sn1 = self.stop_nodes_for(&bp, &bs);
-                    if let Some((at1, _)) = self.match_run(&sn1.nodes, &bs, &self.stop_turns(&sn1, &bp), self.line_rules(l).for_run(1), &sn1.arr) {
-                        for v in vias.iter().filter(|v| v.run == 1 && self.via_live(v)) {
-                            if let Some((i, nv)) = resolve(v, &bs, &bp, &at1) {
-                                out.push((1, i, nv));
-                            }
-                        }
-                    } else {
-                        for (k, v) in vias.iter().enumerate().filter(|(_, v)| v.run == 1 && self.via_live(v)) {
-                            out.push((1, k, *v));
-                        }
-                    }
+            let sn1 = self.stop_nodes_for(&bp, &bs);
+            let (at1, _) = self.match_run(&sn1.nodes, &bs, &self.stop_turns(&sn1, &bp), self.line_rules(l).for_run(1), &sn1.arr)?;
+            Some((bs, bp, at1))
+        });
+        let mut out: Vec<(u8, usize, Via)> = vec![];
+        for (k, v) in vias.iter().enumerate().filter(|(_, v)| self.via_live(v)) {
+            if v.run == 0 {
+                if let Some((i, nv)) = resolve(v, stops, path, &at0) {
+                    out.push((0, i, nv));
+                } else {
+                    out.push((0, path.len() + k, *v));
                 }
-                _ => {
-                    for (k, v) in vias.iter().enumerate().filter(|(_, v)| v.run == 1 && self.via_live(v)) {
-                        out.push((1, k, *v));
-                    }
+            } else if let Some((bs, bp, at1)) = &back {
+                if let Some((i, nv)) = resolve(v, bs, bp, at1) {
+                    out.push((1, i, nv));
+                } else {
+                    out.push((1, bp.len() + k, *v));
                 }
+            } else {
+                out.push((1, path.len() + k, *v));
             }
         }
         out.sort_by_key(|x| (x.0, x.1));

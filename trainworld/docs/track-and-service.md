@@ -1665,15 +1665,16 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   bound to an exact hop index and run (`hop_idx`, `run`: `0` forward along `stops`, `1` return along `back_run`), at
   most 4 a hop. A fresh route of that hop goes through them in order without repeating a directed `(piece, part, dir)`
   segment across sub-legs, each the first arrival on its track or that track's partner, never turning back at one but at
-  a bare track end; one no loop-free route reaches, or whose track is gone, is passed over. A forward waypoint on a
+  a bare track end; one whose track is gone is passed over, and one no loop-free route reaches leaves the hop with no
+  route (so a track edit breaks the line and a click is refused, T-6022). A forward waypoint on a
   two-way or paired track flips onto the return run's mirror hop unless the return run holds explicit waypoints there; a
   one-way track with no partner is never flipped onto the opposite run, and an explicit return-run waypoint (`run == 1`)
   is never flipped onto the forward run. Unpinned placement (`add_line_via`) searches both runs (trying forward first on
   two-way/paired tracks so symmetric corridors move both ways together, and both runs on unpaired one-way tracks); Exact
   Stops "Add waypoint" (`add_line_via_at`) pins `(run, hop_idx)` directly. A stop put in or taken out keeps each
   waypoint on its own occurrence (nearest forward `(a, b)` span to `(hop_idx, hop_idx + 1)` before falling back to an
-  adjacent stop or nearest hop); after every edit each takes the hop its run's path passes it in, and one its run's path
-  no longer passes goes. Free; no dwell, riders or departures. No bus or ferry line has any. Forward-run
+  adjacent stop or nearest hop); after every edit each takes the hop its run's path passes it in, only one whose track
+  is gone is dropped, and a live waypoint its path no longer passes stays as it is. Free; no dwell, riders or departures. No bus or ferry line has any. Forward-run
   waypoints are saved in `LRW1` (save level 53) and return-run waypoints in `LRW2` (after `LEX1`,
   `save-levels/T-5175.level`). The line tool puts one with a Shift click on track and takes it out with a click on its
   dot (ui-building.md "Making and editing lines").

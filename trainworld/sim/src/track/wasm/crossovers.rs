@@ -1883,7 +1883,7 @@ impl TrackApi {
         base_ops.push(Op::Line { id, data: Some(d) });
         let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.clone()) };
         let removal = kind == EditKind::Removal;
-        let broken = |w: &crate::track::world::TrackWorld| !removal && w.net.line_ok(id) && w.net.line_exact[id as usize] && w.net.line_broken[id as usize];
+        let broken = |w: &crate::track::world::TrackWorld| !removal && w.net.line_ok(id) && w.net.line_broken[id as usize];
         let commit = |this: &mut Self, op: Op, free: bool| -> Result<u32, Issue> {
             let r = if free { this.run_free(op, false) } else { this.run(op) };
             if r == 0 && broken(&this.w) {
@@ -2493,7 +2493,7 @@ impl TrackApi {
             laid.ops.push(line_op);
         }
         self.unsketch_laid(&mut laid);
-        let broken = |w: &crate::track::world::TrackWorld| w.net.line_ok(line) && w.net.line_exact[line as usize] && w.net.line_broken[line as usize];
+        let broken = |w: &crate::track::world::TrackWorld| w.net.line_ok(line) && w.net.line_broken[line as usize];
         let r = self.run_free(Op::Batch(std::mem::take(&mut laid.ops)), false);
         if r != 0 {
             self.release(&laid.nodes, &laid.edges);
@@ -2503,17 +2503,6 @@ impl TrackApi {
             self.take_back();
             self.release(&laid.nodes, &laid.edges);
             return Err(Issue::LinePath { line });
-        }
-        // T-5203: a crossover-assisted waypoint edit whose waypoint `vias_now` stripped is rolled back and refused.
-        if let PendingLineEdit::Via { id, via, xy, .. } = &offer.edit {
-            let survived = self.w.net.line_vias(*id).iter().any(|v| v.key == via.key && {
-                let p = self.w.net.via_xy(v);
-                (p.0 - xy.0).hypot(p.1 - xy.1) < 2.0
-            });
-            if !survived {
-                self.take_back();
-                return Err(Issue::LinePath { line: *id });
-            }
         }
         self.placed_turnbacks.extend(laid.placed);
         Ok(0)

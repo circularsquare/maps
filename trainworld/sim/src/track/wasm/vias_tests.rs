@@ -392,10 +392,8 @@ fn find_hop_repeat_segment_guard_blocks_giant_loop() {
     assert_eq!(a.set_edges_oneway(&detour_edges, &[2, 2, 2]), 0, "{}", a.issues());
     let mut ends = crate::track::platgoal::HopEnds { line: Some(l), ..Default::default() };
     ends.vias[0] = Some((far, 0, (a.w.net.edge_len[far as usize] * 5.0).round() as u32));
-    // `find_hop` must never return a path with a repeated `(piece, part, dir)` (falls back to direct `A -> B`).
-    let (p, _) = a.w.net.find_hop(sa, sb, crate::track::net::Arrived::None, None, false, ends).expect("fallback direct hop");
-    assert!(!has_repeat_seg(&p), "no repeated directed segment: {p:?}");
-    assert!(!p.iter().any(|&e| path_edge(e) == far), "wrong-way 1-way via skipped rather than looping");
+    // `find_hop` refuses a wrong-way 1-way via outright rather than looping or passing over it (T-6022).
+    assert!(a.w.net.find_hop(sa, sb, crate::track::net::Arrived::None, None, false, ends).is_none());
     // `find_hop_relaxed` refuses the looping route outright.
     assert!(a.w.net.find_hop_relaxed(sa, sb, crate::track::net::Arrived::None, None, false, ends, true).is_none());
 }
@@ -823,4 +821,180 @@ fn a_waypoint_on_double_track_stores_a_joined_return() {
     assert_eq!(a.w.net.line_vias(l).len(), 1);
     assert_eq!(a.w.net.line_vias(l)[0].run, 0);
     assert!(!a.line_broken(l), "L not broken");
+}
+
+/// T-6022 Guard C: an unreachable waypoint stays in `line_vias` and leaves the line broken instead of vanishing;
+/// adding a waypoint or stop that cannot honour it is refused; dropping one of two unreachable waypoints on a broken
+/// line succeeds (R35).
+#[test]
+fn t6022_unreachable_waypoint_breaks_line() {
+    let (mut a, l, _, far, detour_edges) = single_bypass_line();
+    assert_eq!(a.set_edges_oneway(&detour_edges, &[1, 1, 1]), 0, "{}", a.issues());
+    assert_eq!(a.add_line_via(l, far, 0, 0.5), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_vias(l).len(), 1);
+    assert_eq!(a.w.net.line_vias(l)[0].run, 0);
+    assert!(on(&a, l, far));
+
+    // Flipping only the entry leg `d1` west makes `far` unreachable (`d1` exits `x1`, `far` exits `x1`): the waypoint
+    // stays in `line_vias` and the line breaks.
+    let ja = a.w.net.edge_a[detour_edges[0] as usize];
+    let jb = a.w.net.edge_b[detour_edges[2] as usize];
+    let direct = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && [a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]] == [ja, jb])
+        .unwrap();
+    assert_eq!(a.add_station(3, direct, 6000.0, 0.0, 200, "M".into()), 0, "{}", a.issues());
+    let mid = a.w.net.anchors_by_record(direct)[0].0;
+    assert_eq!(a.set_edges_oneway(&detour_edges, &[2, 1, 1]), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_vias(l).len(), 1, "unreachable waypoint stays in line_vias");
+    assert!(a.line_broken(l), "unreachable waypoint leaves line broken");
+
+    // A stop edit on the direct way cannot honour the unreachable waypoint and is refused without dropping it.
+    let vias_broken = a.w.net.line_vias(l).to_vec();
+    let stops_broken = a.w.net.line_stops(l).to_vec();
+    assert_ne!(a.add_stop(l, mid), 0, "add_stop refused while waypoint is unreachable");
+    assert_ne!(a.order_stops(l, &[stops_broken[0], mid, stops_broken[1]]), 0, "order_stops refused while waypoint is unreachable");
+    assert_eq!(a.w.net.line_vias(l), vias_broken.as_slice(), "refused stop edit keeps unreachable waypoint");
+    assert_eq!(a.w.net.line_stops(l), stops_broken.as_slice());
+
+    // Dropping it makes the line run again, direct.
+    assert_eq!(a.drop_line_via(l, 0), 0, "{}", a.issues());
+    assert!(a.w.net.line_vias(l).is_empty());
+    assert!(!a.line_broken(l) && !on(&a, l, far), "line runs direct again");
+
+    // Two unreachable waypoints: adding another on the broken line is refused, and dropping one of two returns 0.
+    assert_eq!(a.set_edges_oneway(&detour_edges, &[1, 1, 1]), 0, "{}", a.issues());
+    assert_eq!(a.add_line_via(l, far, 0, 0.25), 0, "{}", a.issues());
+    assert_eq!(a.add_line_via(l, far, 0, 0.75), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_vias(l).len(), 2);
+    assert_eq!(a.set_edges_oneway(&detour_edges, &[2, 1, 1]), 0, "{}", a.issues());
+    assert!(a.line_broken(l));
+    assert_eq!(a.w.net.line_vias(l).len(), 2);
+
+    let vias_before = a.w.net.line_vias(l).to_vec();
+    let runs_before = a.w.net.line_runs(l).clone();
+    assert_ne!(a.add_line_via(l, far, 0, 0.5), 0, "adding waypoint on unreachable bypass is refused");
+    assert_eq!(a.w.net.line_vias(l), vias_before.as_slice());
+    assert_eq!(a.w.net.line_runs(l), &runs_before);
+
+    assert_eq!(a.drop_line_via(l, 0), 0, "dropping one of two unreachable waypoints succeeds: {}", a.issues());
+    assert_eq!(a.w.net.line_vias(l).len(), 1);
+    assert!(a.line_broken(l));
+    assert_eq!(a.drop_line_via(l, 0), 0, "{}", a.issues());
+    assert!(a.w.net.line_vias(l).is_empty());
+    assert!(!a.line_broken(l) && !on(&a, l, far));
+
+    // `vias_now` keeps a live waypoint even when the running path misses it (no E5 drop).
+    let missed = crate::track::vias::Via {
+        piece: far,
+        key: 0,
+        s: (a.w.net.edge_len[far as usize] * 0.5) as f32,
+        hop: (stops_broken[0], stops_broken[1]),
+        hop_idx: 0,
+        run: 0,
+    };
+    a.w.net.line_vias[l as usize].push(missed);
+    assert_eq!(a.w.net.vias_now(l), vec![missed], "vias_now keeps live waypoint missed by path");
+    a.w.net.line_vias[l as usize].clear();
+}
+
+/// T-6022 (Opus fix 1): on a runs-once line, a live `run == 1` waypoint either moves onto run 0 when run 0 can pass it
+/// or the edit is refused; a track edit that breaks lap 1 breaks the line rather than running one-way past it.
+#[test]
+fn t6022_runs_once_moves_or_refuses_return_via() {
+    let mut w = world();
+    let a = node(&mut w, 0.0, 0.0, 0);
+    let ja = node(&mut w, 1000.0, 0.0, 0);
+    let jb = node(&mut w, 5000.0, 0.0, 0);
+    let b = node(&mut w, 6000.0, 0.0, 0);
+    let c = node(&mut w, 6800.0, 1500.0, 0);
+    let p1 = node(&mut w, 2000.0, -1000.0, 0);
+    let p2 = node(&mut w, 4000.0, -1000.0, 0);
+    edge(&mut w, a, ja, &[], 0).unwrap();
+    edge(&mut w, ja, jb, &[], 0).unwrap();
+    edge(&mut w, jb, b, &[], 0).unwrap();
+    let d1 = single_edge(&mut w, ja, p1, &[(1500.0, 0.0), (1500.0, -1000.0)]);
+    let pass = single_edge(&mut w, p1, p2, &[]);
+    let d3 = single_edge(&mut w, p2, jb, &[(4500.0, -1000.0), (4500.0, 0.0)]);
+    edge(&mut w, b, c, &[(6800.0, 0.0)], 0).unwrap();
+    edge(&mut w, c, a, &[(6800.0, 8000.0), (-800.0, 8000.0), (-800.0, 0.0)], 0).unwrap();
+    for n in [a, b, c] {
+        station(&mut w, n, 200);
+    }
+    let mut t = TrackApi::new(-73.985, 40.758, true);
+    t.set_cash(1e9);
+    t.w = w;
+    assert_eq!(t.set_edges_oneway(&[d1, pass, d3], &[1, 1, 1]), 0, "{}", t.issues());
+
+    // 1. Unpaired 1-way eastbound waypoint on run 1 of CCW loop [C, B, A, C]: making it one-way (CCW only) is refused.
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[c, b, a, c], 6, 4, 2, 30.0, 180.0, 0, 0, "CCW".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+    assert_eq!(t.order_stops(l, &[c, b, a, c]), 0, "{}", t.issues());
+    assert_eq!(t.add_line_via(l, pass, 0, 0.5), 0, "{}", t.issues());
+    assert_eq!(t.w.net.line_vias(l)[0].run, 1);
+
+    let vias_before = t.w.net.line_vias(l).to_vec();
+    assert_ne!(t.set_line_one_way(l, true), 0, "one-way refused when unpaired run-1 via cannot move to run 0");
+    assert!(!t.line_one_way(l));
+    assert_eq!(t.w.net.line_vias(l), vias_before.as_slice());
+    assert!(!t.line_broken(l));
+
+    // Breaking lap 1's access to `pass` breaks the line rather than falling back to one-way-by-track.
+    assert_eq!(t.set_edges_oneway(&[d1, pass, d3], &[2, 1, 1]), 0, "{}", t.issues());
+    assert!(t.line_broken(l), "unreachable run-1 via breaks two-way loop instead of running one-way past it");
+    assert_eq!(t.w.net.line_vias(l).len(), 1);
+    assert_eq!(t.undo(), 0, "{}", t.issues());
+    assert!(!t.line_broken(l));
+
+    // 2. When `pass` is two-way (has a partner), making the loop one-way moves the run-1 waypoint onto run 0.
+    assert_eq!(t.set_edges_oneway(&[d1, pass, d3], &[3, 3, 3]), 0, "{}", t.issues());
+    assert_eq!(t.set_line_one_way(l, true), 0, "{}", t.issues());
+    assert!(t.line_one_way(l));
+    assert!(!t.line_broken(l));
+    assert_eq!(t.w.net.line_vias(l).len(), 1);
+    assert_eq!(t.w.net.line_vias(l)[0].run, 0, "paired run-1 via moved to run 0");
+    assert!(on(&t, l, pass), "run 0 passes the moved waypoint");
+}
+
+/// T-6022: a two-way loop whose track only lets trains run one way (T-3835) with a forward (`run == 0`) waypoint on
+/// two-way track must stay running one-way-by-track (mirrored copies in `c.vias[1]` must not break it).
+#[test]
+fn t6022_one_way_by_track_loop_with_forward_via_stays_running() {
+    let mut w = world();
+    let a = node(&mut w, 0.0, 0.0, 0);
+    let ja = node(&mut w, 1000.0, 0.0, 0);
+    let jb = node(&mut w, 5000.0, 0.0, 0);
+    let b = node(&mut w, 6000.0, 0.0, 0);
+    let c = node(&mut w, 6800.0, 1500.0, 0);
+    let p1 = node(&mut w, 2000.0, -1000.0, 0);
+    let p2 = node(&mut w, 4000.0, -1000.0, 0);
+    edge(&mut w, a, ja, &[], 0).unwrap();
+    edge(&mut w, ja, jb, &[], 0).unwrap();
+    edge(&mut w, jb, b, &[], 0).unwrap();
+    single_edge(&mut w, ja, p1, &[(1500.0, 0.0), (1500.0, -1000.0)]);
+    let pass = single_edge(&mut w, p1, p2, &[]);
+    single_edge(&mut w, p2, jb, &[(4500.0, -1000.0), (4500.0, 0.0)]);
+    edge(&mut w, b, c, &[(6800.0, 0.0)], 0).unwrap();
+    let arc = single_edge(&mut w, c, a, &[(6800.0, 8000.0), (-800.0, 8000.0), (-800.0, 0.0)]);
+    for n in [a, b, c] {
+        station(&mut w, n, 200);
+    }
+    let mut t = TrackApi::new(-73.985, 40.758, true);
+    t.set_cash(1e9);
+    t.w = w;
+
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a, b, c, a], 6, 4, 2, 30.0, 180.0, 0, 0, "CW".into()), 0, "{}", t.issues());
+    assert!(!t.line_one_way(l) && !t.line_one_way_by_track(l));
+    assert_eq!(t.add_line_via(l, pass, 0, 0.5), 0, "{}", t.issues());
+    assert_eq!(t.w.net.line_vias(l)[0].run, 0);
+    assert!(t.w.net.via_has_partner(&t.w.net.line_vias(l)[0]), "two-way single track is its own partner");
+
+    // Make the north arc 1-way CW (`c -> a`): the loop runs one-way-by-track and keeps passing `pass` on run 0.
+    assert_eq!(t.set_edges_oneway(&[arc], &[1]), 0, "{}", t.issues());
+    assert!(!t.line_broken(l), "mirrored run-0 via must not break a one-way-by-track loop");
+    assert!(t.line_one_way_by_track(l), "loop runs one-way by track");
+    assert_eq!(t.w.net.line_vias(l).len(), 1);
+    assert_eq!(t.w.net.line_vias(l)[0].run, 0);
+    assert!(on(&t, l, pass), "run 0 still passes the forward waypoint");
 }
