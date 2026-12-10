@@ -557,8 +557,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5266 [P3] {L:map-look} {after:her OK on the design} Add expensive late-game cosmetic passenger emoji upgrades
   - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
   - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
-- T-5464 [P1] {L:map-look} {after:core cleanup, her 12-05 hold} Fix thin split lines around bare single tram track
-  - Context: Held until after core cleanup (Anita 12-05, a-2026-12-05-2). Cause found: lineBands gives the loop's 2 lines outer slots of a 3-line ribbon and swaps order at joint 46->48.
+- T-5464 [P1] {L:map-look} Fix thin split lines around bare single tram track
+  - Context: Her 12-10 repeat (Kaubamaja, Tallinn; notes/repeats.md "Bare track shows between lines sharing a track"), hold lifted ("ah yeah lets lift hold and do this fix"). Cause: lineBands gives the loop's 2 lines the outer slots of the double's 3-line ribbon ("hold" and the fit/snap curve carry it over the loop) and swaps their order at joint 46->48. Diagnosis: artifacts/trainworld/review/tallinn-gap-diagnosis-2026-12-10.md (half 1).
   - Goal: Fix lineBands line order and fit/snap for a single-track loop off a shared ribbon, so a track's own lines sit side by side with no bare track between.
 - T-5887 [P3] {L:map-look} Station bubbles sometimes show a phrase in the local language
   - Context: Her 12-08 ~22:00: 'add local language speech bubbles occasionally to the emoji bubbles at stations.' Now and then a rider bubble at a station shows a short phrase in the place's own language instead of an emoji. Needs a phrase list per language and a way to pick the language from where the station is.
