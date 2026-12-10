@@ -148,7 +148,7 @@ def settings(tree=None):
                 r"command(regex:node trainworld%schecks%splay\.mjs( %s*)?)" % (SEP, SEP, ARG),
                 "read_file(%s)" % twpaths.maps().as_posix(),
             ],
-            "deny": agy_session.backstop_rules(agent_tree=False, ops_run=worker_allowlist.BENCH_HOLD)
+            "deny": agy_session.backstop_rules(agent_tree=False, ops_deny=False)
                     + git_rm_guard.agy_deny_rules() + [r"command(regex:cargo( .*)?)"]
                     + worker_allowlist.agy_deny()
                     + ["write_file(%s)" % p for p in sorted(temp_dirs()) + PROTECTED],

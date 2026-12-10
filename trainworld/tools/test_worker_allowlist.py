@@ -264,12 +264,14 @@ class SharedRules(Rooted):
         for cmd in ("cat x", "sort -k2 x", "rg -n x trainworld", "grep -c x y 2>/dev/null", f"{py} trainworld/tools/x.py 2>&1",
                     "node trainworld/checks/play.mjs do 'a > b'", "diff a b", "wc -l x", "git grep -o x", "git diff --stat",
                     'node trainworld/checks/wait.mjs x "a|b # c" 5', "cat x &>/dev/null", "ruff check --fix trainworld/tools",
-                    f"{py} -m ruff check trainworld/tools/ops", "npx vite-node trainworld/app/scripts/x.ts --zone a",
+                    f"{py} -m ruff check trainworld/tools/ops",
+                    "npm run test:ts --prefix trainworld/app -- src/map/corridors.test.ts",
                     "npm run check --prefix trainworld/app", "npx --prefix trainworld/app tsc --noEmit --pretty false",
                     "git log --oneline -3\ngit status", "timeout 60 node trainworld/checks/line-limit.mjs",
                     "cat 'a # b'", "grep -n 'x$' y", "node --import x trainworld/checks/x.mjs", "node trainworld/tools/x.mjs -p",
                     "cat ../x", "git add -A", "ruff check --select=E501 trainworld/tools",
-                    f"node {wl.scratch_dir('mine')}/a.mjs", "npx vite-node trainworld/tools/x.ts --out trainworld/sim/target/x",
+                    f"node {wl.scratch_dir('mine')}/a.mjs",
+                    "npm run test:ts --prefix trainworld/app -- src/map/strokeWidth.test.ts",
                     f"{py} -m ruff check --fix trainworld/tools/ops/x.py", f"{py} -m unittest trainworld/tools/test_x.py",
                     "node trainworld/checks/agent-tree.mjs finish mine"):   # agent-tree.mjs refuses this itself
             self.assertIsNone(wl.claude_refusal(cmd, deny, "mine"), cmd)
@@ -612,14 +614,83 @@ class RerunCap(unittest.TestCase):
 class Grants1207(Rooted):
     def test_git_add_and_ruff_run_whole(self):
         py = wl.VENV_PY
-        for cmd in ("git add -- trainworld/sim/src/lib.rs", "git add -A", f"{py} -m ruff check --fix trainworld/tools/ops/x.py",
-                    "ruff check trainworld/tools/ops", f"{py} -I -m ruff check trainworld/tools/tasks.py"):
+        both, none = {"gemini": True, "claude": True}, {"gemini": False, "claude": False}
+        for cmd in ("git add -- trainworld/sim/src/lib.rs", "git add -A"):
             self.assertTrue(wl.verdict(cmd, "mine")["claude"], cmd)
-        self.assertTrue(wl.verdict(f"{py} -m ruff check trainworld/tools trainworld/board", "mine")["gemini"])
-        self.assertFalse(wl.verdict(f"{py} -m ruff check --fix trainworld/tools", "mine")["gemini"])
+        # One shared rule for bare/python -m ruff check and py_compile across Gemini and Claude (T-6097)
+        for cmd in ("ruff check trainworld/tools/ops",
+                    "ruff check --fix trainworld/tools",
+                    "ruff check --select=E501 trainworld/board/watch.py",
+                    f"{py} -m ruff check trainworld/tools trainworld/board",
+                    f"{py} -m ruff check trainworld/tools/ trainworld/board/",
+                    f"{py} -m ruff check trainworld/board/watch.py",
+                    f"{py} -I -m ruff check trainworld/tools/tasks.py",
+                    f"{py} -m ruff check --fix trainworld/tools",
+                    f"{py} -m ruff check --fix trainworld/tools/ops/x.py",
+                    f"{py} -m ruff check --select=E501 trainworld/board/watch.py",
+                    f"{py} -m ruff check trainworld/app/src/x.py",
+                    f"{py} -m ruff check trainworld/data.py",
+                    f"{py} -m py_compile trainworld/board/watch.py",
+                    f"{py} -I -m py_compile trainworld/tools/tasks.py trainworld/board/watch.py",
+                    f"{py} -m py_compile -q trainworld/tools/ops/tree_guard.py"):
+            self.assertEqual(wl.verdict(cmd, "mine"), both, cmd)
+        for cmd in ("ruff check -o trainworld/data/x trainworld/tools",
+                    "ruff check --config=C:/Users/anita/x.toml trainworld/tools",
+                    "ruff check trainworld/data/x.py",
+                    "ruff check trainworld/tools/aws/x.py",
+                    f"{py} -m ruff check trainworld/tools/aws/x.py",
+                    f"{py} -m ruff check -o trainworld/data/x trainworld/tools",
+                    f"{py} -m ruff check -qo x trainworld/tools",
+                    f"{py} -m ruff check --output-file=x trainworld/tools",
+                    f"{py} -m ruff check --cache-dir trainworld/data/.cache trainworld/tools",
+                    f"{py} -m ruff check --config=C:/Users/anita/x.toml trainworld/tools",
+                    f"{py} -m ruff check --config trainworld/x.toml trainworld/tools",
+                    f"{py} -m ruff check -c trainworld/x.toml trainworld/tools",
+                    f"{py} -m ruff check -qc trainworld/x.toml trainworld/tools",
+                    f"{py} -m ruff check --fix trainworld/data/x.py",
+                    f"{py} -m ruff check trainworld/data",
+                    f"{py} -m ruff check trainworld/app/node_modules/x.py",
+                    f"{py} -m ruff check trainworld/app/node_modules",
+                    f"{py} -m ruff check ../../trainworld/tools",
+                    f"{py} -m ruff check C:/Users/anita/projects/maps/trainworld/tools",
+                    f"{py} -m ruff format trainworld/board/watch.py",
+                    f"{py} -m py_compile ../../outside.py",
+                    f"{py} -m py_compile C:/Users/anita/x.py",
+                    f"{py} -m py_compile artifacts/trainworld/x.py",
+                    f"{py} -m py_compile trainworld/board/watch.txt",
+                    f"{py} -m unittest trainworld.tools.ops.test_bench_hold"):
+            self.assertEqual(wl.verdict(cmd, "mine"), none, cmd)
         for cmd in (f"{py} trainworld/tools/ops/tree_guard.py", f"{py} -m unittest trainworld/tools/ops/test_x.py",
                     f"{py} -m ruff check x && {py} trainworld/tools/ops/x.py", "git -C C:/x add y", "git add x > y"):
             self.assertFalse(wl.verdict(cmd, "mine")["claude"], cmd)
+
+    def test_ts_test_and_survey_permissions_agree_for_both(self):
+        """One shared rule for npm run test:ts (src/ .test.ts only), checks/*.test.mjs, cores.py list, and git reads of tools/ops/."""
+        both, none = {"gemini": True, "claude": True}, {"gemini": False, "claude": False}
+        py = wl.VENV_PY
+        for cmd in ("npm run test:ts --prefix trainworld/app -- src/map/corridors.test.ts",
+                    "npm run test:ts --prefix trainworld/app -- src/map/strokeWidth.test.ts",
+                    "npm run test:ts --prefix trainworld/app -- src/ui/inspector/stopEdits.test.ts",
+                    "node trainworld/checks/play-invariants.test.mjs",
+                    "node --test trainworld/checks/landings.test.mjs trainworld/checks/remove.test.mjs",
+                    f"{py} cores.py list",
+                    "git ls-files trainworld/tools/ops/",
+                    'git grep -n "tree_guard" trainworld/tools/ops/tree_guard.py'):
+            self.assertEqual(wl.verdict(cmd, "mine"), both, cmd)
+        for cmd in ("npx vite-node src/map/corridors.test.ts",
+                    "npx --prefix trainworld/app vite-node trainworld/app/src/map/corridors.test.ts",
+                    "npx prettier --write src/map/corridors.test.ts",
+                    "npx --prefix trainworld/app prettier src/map/corridors.test.ts",
+                    "npm run build --prefix trainworld/app",
+                    "npm run test:ts --prefix trainworld/app -- -e 1",
+                    "npm run test:ts --prefix trainworld/app -- --root trainworld/app src/map/corridors.test.ts",
+                    "npm run test:ts --prefix trainworld/app -- ../../trainworld/app/src/map/corridors.test.ts",
+                    "npm run test:ts --prefix trainworld/app -- src/map/../../tools/x.test.ts",
+                    "npm run test:ts --prefix trainworld/app -- C:/Users/anita/x.test.ts",
+                    "npm run test:ts --prefix trainworld/app -- src/map/corridors.ts",
+                    "npm run test:ts --prefix trainworld/other -- src/map/corridors.test.ts",
+                    "node trainworld/checks/../../x.test.mjs"):
+            self.assertEqual(wl.verdict(cmd, "mine"), none, cmd)
 
     def test_cores_claim_and_release_under_the_own_name(self):
         py = wl.VENV_PY

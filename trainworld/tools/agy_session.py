@@ -86,20 +86,19 @@ def other_than(word):
     return rest
 
 
-def backstop_rules(agent_tree=True, ops_run=None):
+def backstop_rules(agent_tree=True, ops_deny=True):
     """Deny rules for what no Gemini run may do. A deny beats any allow, also the global grants in
     ~/.gemini/config/config.json (two aws commands among them), and fails only that call rather than the whole turn.
-    A code worker passes agent_tree=False: worker_allowlist.py decides which agent-tree commands it may run, and
-    ops_run, the one script in tools/ops it may name."""
+    A code worker passes agent_tree=False and ops_deny=False: worker_allowlist.py decides agent-tree commands and
+    enforces runner-scoped tools/ops denies so ruff check, py_compile and git reads can inspect tools/ops/."""
     at = "agent-tree|" if agent_tree else ""
-    ops = [r"command(regex:.*tools%sops%s%s)" % (SEP, SEP, other_than(ops_run))] if ops_run else []
-    return ops + [
+    return [
         r"command(regex:git( .*)? (commit|push|pull|fetch|merge|rebase|reset|stash|checkout|switch|restore|clean"
         r"|worktree|cherry-pick|revert|am|apply|gc|prune|update-ref|config|remote|submodule|filter-branch)( .*)?)",
         r"command(regex:.*\b(aws|taskkill|tskill|Stop-Process|wmic)\b.*)",
         # 8800 also split by quotes (88''00), which PowerShell joins
         r"command(regex:.*(%s|%schecks%ssmoke\.mjs|smoke8800|tools%s(%s)%s).*)"
-        % (Q.join("8800"), at, SEP, SEP, "aws" if ops_run else "ops|aws", SEP),
+        % (Q.join("8800"), at, SEP, SEP, "ops|aws" if ops_deny else "aws", SEP),
         "mcp(*)",
     ] + git_option_denies()
 

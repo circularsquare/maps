@@ -11,7 +11,8 @@
     "wasm:agent:demand": "wasm-pack build ../sim --target web --profile agent --out-dir ../app/src/wasm/demand --out-name sim -- --no-default-features --features demand && node ../tools/corridor_file.mjs",
     "dev": "vite",
     "build": "npm run wasm && tsc --noEmit && vite build",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "test:ts": "vite-node"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

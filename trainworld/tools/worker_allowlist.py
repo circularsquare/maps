@@ -9,11 +9,13 @@ These rules guard against a worker's accidents, not malice (Anita 12-07). A work
   - writes into the folders every tree shares (JUNCTIONS) or the bookkeeping docs. Python's writes are the venv's write
     guard's (twpaths.guard: only the tree, the scratch folder and the temp folder), so python runs only as the venv's
     python.exe and never with -S, on the scripts and -m modules py_runs names. Native programs have no guard, so they keep
-    to the tree here: node and vite-node run a relative path or the own scratch folder, no "..", ruff only checks
-    trainworld/ paths with no output or cache option, git apply only where the patch says and never into them; and the
-    shell's own writes are refused: a > into a file, sort -o, rg --pre.
+    to the tree here: node runs a relative path or the own scratch folder (no ".."), TS unit tests run through the pinned
+    app npm script (npm run test:ts --prefix trainworld/app -- src/<path>.test.ts), ruff only checks non-junction
+    trainworld/ paths with no -c/--config, -o/--output-file or --cache-dir (ruff's writes follow trainworld/ruff.toml),
+    git apply only where the patch says and never into them; and the shell's own writes are refused: a > into a file,
+    sort -o, rg --pre.
   - the orchestrator's jobs, by name: its scripts (REFUSED_SCRIPTS), the benchmarks but in the forms bench_forms names,
-    tools/ops (but bench_hold.ps1 in those forms) and tools/aws, cores.py but claim or release under the own tree's name, agent_cargo.py's shared-seed and other-tree forms, and pipeline scripts but their
+    tools/ops (but bench_hold.ps1 in those forms) and tools/aws, cores.py but list, or claim or release under the own tree's name, agent_cargo.py's shared-seed and other-tree forms, and pipeline scripts but their
     tests and PIPELINE_READS (the rest start world builds, whose native programs write packs outside the write guard).
     AWS, raw cargo, 8800, smoke, commits and pushes are the runners' own deny rules (claude_agent.worker_deny_rules,
     agy_session.backstop_rules); agent-tree.mjs refuses all but rebase|continue <own tree> itself (workerRefusal), and
@@ -57,7 +59,7 @@ PIPELINE_READS = {
 # A worker runs any script directly in tools/ and under board/ and checks/ (but the refused names); not tools/ subfolders,
 # whose country scripts download into data/raw with curl, outside the write guard.
 PY_DIRS = ("board", "checks")
-PY_MODULES = ("unittest", "pytest", "py_compile")   # python -m; ruff check too, by _ruff_refusal
+PY_MODULES = ("unittest", "pytest")   # python -m with any args; ruff check and py_compile use tree-path forms below
 # A worker times its own tree with these, under the core hold (T-5809); every other form of them is refused (bench_forms).
 BENCHES = ("edit_bench.mjs", "perf_bench.mjs")
 BENCH_HOLD = "bench_hold.ps1"
@@ -74,12 +76,10 @@ REFUSED_SCRIPTS = ("tasks.py", "handoff.py", "reports.py", "asks.py", "tell.py",
                    "snap_wasm.py", "setbuilt.py", "restore.py", "export.py", "builder.py",
                    *BENCHES, "fps_bench.mjs", "convert_legacy_saves.mjs")
 REFUSED_DIRS = ("ops", "aws")
-# A refused name or folder is refused only where it is run, after an interpreter: reading or grepping tasks.py is fine.
-_AGY_RUNNER = r"(.*[ /\\])?(python3?|py|python\.exe|node|powershell|pwsh)(\.exe)?['\"]?( -[A-Za-z]+)* (.*[ /\\])?"
 # Read-only git verbs beyond the shared reads (claude_agent._GIT_READ_SUBCOMMANDS, agy_session.read_rules).
 GIT_READS_EXTRA = ("check-ignore", "rev-parse", "rev-list", "merge-base")
 GIT_C_VERBS = ("status", "diff", "log", "show", "grep", "ls-files", "blame")   # git -C <folder> reads only
-NODE_TEST_DIRS = ("tools", "board")
+NODE_TEST_DIRS = ("tools", "board", "checks")
 # The folders agent-tree.mjs links into every tree from the main one (its LINKS): a write there is a write for every tree,
 # so the file tools may not write through them (gemini_agent.PROTECTED, tree_guard.py). The worker's scratch folder is
 # written by its main-tree path, outside the tree.
@@ -88,7 +88,81 @@ VENV_PY = "venv/Scripts/python.exe"
 # Bare names that are the venv's python in a worker run, as venv_scripts() comes first on its PATH (gemini_agent.worker_env).
 # Not python3 or py: the venv has no python3.exe, and py is the launcher, which picks an install itself.
 BARE_PY = ("python",)
-_SEG = "[a-z0-9_-][a-z0-9_.-]*"   # a path step: never "." or "..", so a path stays under the folder it names
+# A path step: never "." or "..", and never contains "..". Lowercase _SEG keeps py_runs from matching Tasks.py/Watch.py;
+# _SEG_CI is for non-executing checks and camelCase .test.ts / .test.mjs filenames.
+_SEG = r"[a-z0-9_-](?:\.?[a-z0-9_-])*"
+_SEG_CI = r"[A-Za-z0-9_-](?:\.?[A-Za-z0-9_-])*"
+
+
+_OPT_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-"
+_SEG_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
+_SEG_TAIL = r"(?:\.?[A-Za-z0-9_-])*"
+
+
+def _not_words(words, chars, tail=None, dot_after=False):
+    """Regex for a non-empty word over `chars` (followed by `tail`) that does not equal any word in `words`
+    (case-insensitive, no lookahead, for agy)."""
+    trie = {}
+    for w in words:
+        node = trie
+        for c in w.lower():
+            node = node.setdefault(c, {})
+        node[""] = True
+    full = "[" + chars.replace("-", r"\-") + "]"
+    rest = (full + "*") if tail is None else tail
+
+    def build(node, depth):
+        alts = []
+        if depth > 0 and "" not in node:
+            alts.append(r"\.[A-Za-z0-9_-]" + rest if dot_after else "")
+            if dot_after:
+                alts.append("")
+        elif depth > 0 and dot_after:
+            alts.append(r"\.[A-Za-z0-9_-]" + rest)
+        other = "".join(x for x in chars if x.lower() not in node)
+        if other:
+            alts.append("[" + other.replace("-", r"\-") + "]" + rest)
+        for c, sub in sorted(node.items()):
+            if not c:
+                continue
+            step = f"[{c}{c.upper()}]" if c.isalpha() else re.escape(c)
+            alts.append(step + build(sub, depth + 1))
+        return "(?:" + "|".join(alts) + ")" if len(alts) > 1 else alts[0]
+
+    return build(trie, 0)
+
+
+# Safe ruff check option: short flag without c/C or o/O, or long flag other than --cache-dir / --config / --output-file,
+# with no ".." in value. Ruff's writes follow trainworld/ruff.toml.
+_RUFF_OPT = (r"(?:-[A-BD-NP-Za-bd-np-z0-9]+|--%s(?:=(?:[A-Za-z0-9_,:/@-]|\.[A-Za-z0-9_,:/@-])+)?)"
+             % _not_words(("cache-dir", "config", "output-file"), _OPT_CHARS))
+# Non-junction trainworld/ paths: excludes trainworld/data, trainworld/app/node_modules (JUNCTIONS) and trainworld/tools/aws.
+_RUFF_TOP = _not_words(("data", "app", "tools"), _SEG_CHARS, _SEG_TAIL, dot_after=True)
+_RUFF_APP = _not_words(("node_modules",), _SEG_CHARS, _SEG_TAIL, dot_after=True)
+_RUFF_TOOLS = _not_words(("aws",), _SEG_CHARS, _SEG_TAIL, dot_after=True)
+
+
+def ruff_check_form(sep):
+    """One description of allowed `ruff check` for both Gemini and Claude: safe options and non-junction trainworld/ paths."""
+    path = (r"trainworld(?:%s(?:%s(?:%s%s)*|[aA][pP][pP](?:%s%s(?:%s%s)*)?|[tT][oO][oO][lL][sS](?:%s%s(?:%s%s)*)?))?%s?"
+            % (sep, _RUFF_TOP, sep, _SEG_CI, sep, _RUFF_APP, sep, _SEG_CI, sep, _RUFF_TOOLS, sep, _SEG_CI, sep))
+    return r"ruff check( (%s|%s))*" % (_RUFF_OPT, path)
+
+
+def py_compile_form(sep):
+    """One description of allowed `py_compile` for both Gemini and Claude: optional -q and tree trainworld/ .py paths only."""
+    return r"py_compile( -q)?( trainworld(%s%s)*\.py)+" % (sep, _SEG_CI)
+
+
+def ts_test_form(sep):
+    """One description of running a TS unit test under trainworld/app/src/ for both Gemini and Claude (no options, no
+    other script, no path outside src/). Runs inside trainworld/app via npm --prefix against the pinned vite-node."""
+    return r"npm run test:ts --prefix trainworld%sapp -- src(%s%s)+\.test\.ts" % (sep, sep, _SEG_CI)
+
+
+def node_test_form(sep):
+    """One description of `node [--test]` on one or more .test.mjs files under tools/, board/ or checks/."""
+    return r"node( --test)?( trainworld%s(%s)%s%s\.test\.mjs)+" % (sep, "|".join(NODE_TEST_DIRS), sep, _SEG_CI)
 
 
 def venv_scripts():
@@ -145,7 +219,8 @@ def py_runs(tree, sep, lower=False):
     runs = [r"-m (%s)" % "|".join(PY_MODULES),
             r"trainworld%stools%s[a-z0-9_-]+\.py" % (sep, sep),
             r"trainworld%s(%s)%s\.py" % (sep, "|".join(PY_DIRS), under),
-            r"trainworld%spipeline%stest_[a-z0-9_]+\.py" % (sep, sep)]
+            r"trainworld%spipeline%stest_[a-z0-9_]+\.py" % (sep, sep),
+            r"%s list" % _lit(CORES)]
     runs += [_path_lit(f"trainworld/pipeline/{s}", sep) + ("" if v == ("",) else " (%s)" % "|".join(map(_lit, v)))
              for s, v in PIPELINE_READS.items()]
     if tree:
@@ -178,10 +253,12 @@ def _agy_py(sep):
 
 
 def agy_allow(sep, arg, tree=None):
-    """The venv's python on py_runs or ruff check on tree paths with no option, node on one .mjs in the worker's own
-    scratch folder, and bench_forms."""
-    out = [r"command(regex:%s %s( %s*)?)" % (_agy_py(sep), py_runs(tree, sep), arg),
-           r"command(regex:%s -m ruff check( trainworld(%s%s)*)*)" % (_agy_py(sep), sep, _SEG)]
+    """The venv's python on py_runs, ruff_check_form (bare or via python -m), or py_compile_form, node on one .mjs in
+    the worker's own scratch folder, and bench_forms."""
+    py = _agy_py(sep)
+    out = [r"command(regex:%s %s( %s*)?)" % (py, py_runs(tree, sep), arg),
+           r"command(regex:(?:%s -m )?%s)" % (py, ruff_check_form(sep)),
+           r"command(regex:%s -m %s)" % (py, py_compile_form(sep))]
     if tree:
         dirs = "|".join(_path_lit(d, sep) for d in scratch_run_dirs(tree))
         out.append(r"command(regex:node (%s)(%s%s)*\.mjs( %s*)?)" % (dirs, sep, _SEG, arg))
@@ -208,14 +285,15 @@ _AGY_QUOTED = r"\"[^\"$`\r\n]*\""          # a double-quoted word, which may hol
 
 
 def agy_more_allow(sep, arg):
-    """node --check a file, a task check the worker wrote, node --test of a tools/ or board/ test, wait.mjs with a quoted
-    pattern holding |, and the extra read-only git verbs."""
+    """node --check a file, a task check the worker wrote, node [--test] of tools/board/checks tests, TS unit tests
+    under src/, wait.mjs with a quoted pattern holding |, and the extra read-only git verbs."""
     words = "( (%s|%s))*" % (_AGY_WORD, _AGY_QUOTED)
     return [
         r"command(regex:node --check trainworld%s[^ \t;&|<>$`\"'\r\n]+\.(mjs|js|cjs))" % sep,
         r"command(regex:node trainworld%schecks%st[0-9][a-z0-9_.-]*\.mjs%s)" % (sep, sep, words),
         r"command(regex:node trainworld%schecks%swait\.mjs%s)" % (sep, sep, words),
-        r"command(regex:node --test trainworld%s(%s)%s[a-z0-9_.-]+\.test\.mjs)" % (sep, "|".join(NODE_TEST_DIRS), sep),
+        r"command(regex:%s)" % node_test_form(sep),
+        r"command(regex:%s)" % ts_test_form(sep),
         r"command(regex:git (%s)( %s*)?)" % ("|".join(map(_lit, GIT_READS_EXTRA)), arg),
     ]
 
@@ -225,19 +303,39 @@ def agy_write(tree):
     return ["write_file(%s)" % scratch_dir(tree)] if tree else []
 
 
+def _agy_run_deny(target, suffix=".*"):
+    """agy deny rules refusing `target` by run position: non-python runners, python script runs (no -m), and python -m
+    on executing modules (PY_MODULES) or a refused module name. ruff check, py_compile and git reads need no exemption.
+    Pass suffix="" when target already ends in other_than(...)."""
+    tail = r"(.*[ /\\.])?(%s)%s" % (target, suffix)
+    non_py = r"(.*[ /\\])?(node|powershell|pwsh)(\.exe)?['\"]?( -[A-Za-z]+)* "
+    py = r"(.*[ /\\])?(python3?|py|python\.exe)(\.exe)?['\"]?"
+    mods = "|".join(PY_MODULES)
+    return [
+        r"command(regex:%s%s)" % (non_py, tail),
+        r"command(regex:%s( -[A-LN-Za-ln-z]+)* ((%s)%s|[^-].*[ /\\.](%s)%s))" % (py, target, suffix, target, suffix),
+        r"command(regex:%s( -[A-Za-z]+)* -[A-Za-z]*m (%s) %s)" % (py, mods, tail),
+        r"command(regex:%s( -[A-Za-z]+)* -[A-Za-z]*m ([^ ]*[ /\\.])?(%s)%s)" % (py, target, suffix),
+    ]
+
+
 def agy_deny():
-    """tools/ops and tools/aws are in agy_session.backstop_rules already. A bench is not denied by name, as that would
-    beat bench_forms through powershell; node is denied on one directly, but for edit_bench --show."""
+    """tools/aws is in agy_session.backstop_rules; tools/ops (other than BENCH_HOLD) and REFUSED_SCRIPTS are denied
+    here when run by an interpreter, so ruff check, py_compile and git reads can inspect them. A bench is not denied
+    by name, as that would beat bench_forms through powershell; node is denied on one directly, but for edit_bench --show."""
     # agent_cargo's forms with quotes anywhere in the word ("cargo", ca""rgo), as a shell drops them
     words = "|".join(_QUOTES.join(map(_lit, w)) for w in AGENT_CARGO_REFUSED)
     names = "|".join(_lit(s) for s in REFUSED_SCRIPTS if s not in BENCHES)
+    ops_sep = r"[/\\.]"
+    ops_target = r"tools%sops%s%s" % (ops_sep, ops_sep, agy_session.other_than(BENCH_HOLD))
     node = r"(.*[/\\])?node(\.exe)?['\"]?( -[^ ]+)* [^ ]*"
-    return [r"command(regex:%s(%s).*)" % (_AGY_RUNNER, names),
-            r"command(regex:%sperf_bench\.mjs.*)" % node,
-            r"command(regex:%sedit_bench\.mjs['\"]?( %s)?)" % (node, agy_session.other_than("--show")),
-            "command(regex:%s)" % BENCH_DENY,
-            r"command(regex:.*agent_cargo\.py +%s(%s)\b.*)" % (_QUOTES, words),
-            r"command(regex:%s)" % _PY_NO_SITE]
+    return (_agy_run_deny(names)
+            + _agy_run_deny(ops_target, suffix="")
+            + [r"command(regex:%sperf_bench\.mjs.*)" % node,
+               r"command(regex:%sedit_bench\.mjs['\"]?( %s)?)" % (node, agy_session.other_than("--show")),
+               "command(regex:%s)" % BENCH_DENY,
+               r"command(regex:.*agent_cargo\.py +%s(%s)\b.*)" % (_QUOTES, words),
+               r"command(regex:%s)" % _PY_NO_SITE])
 
 
 def _claude_py():
@@ -249,7 +347,7 @@ def _claude_py():
 def claude_allow(tree=None):
     """The programs a Claude worker may start, any arguments, and the scratch folder's Edit/Write. What runs inside
     them is claude_refusal's to decide (the tree_guard.py --worker hook, on every Bash call)."""
-    out = [f"Bash({py}:*)" for py in _claude_py()] + ["Bash(node:*)", "Bash(npx vite-node:*)"]
+    out = [f"Bash({py}:*)" for py in _claude_py()] + ["Bash(node:*)", "Bash(npm run test:ts --prefix trainworld/app --:*)"]
     out += [f"Bash(git {v}:*)" for v in GIT_READS_EXTRA] + ["Bash(git -C:*)", "Bash(git apply:*)", "Bash(git add:*)"]   # _git_refusal
     if tree:
         d = scratch_dir(tree)
@@ -270,11 +368,13 @@ def prompt_lines(tree=None):
         f"{py} trainworld/tools/agent_cargo.py cargo " + " | ".join(agent_cargo.WORKER_VERBS)
         + " ...   (compile only: test needs --no-run before --; no --release, other --profile or --target-dir)",
         f"{py} trainworld/tools/<script>.py, trainworld/<board|checks>/.../<script>.py ... and trainworld/pipeline/test_*.py "
-        f"...; {py} -m " + " | ".join(PY_MODULES) + " ...; " + f"{py} -m ruff check [trainworld/<path> ...] (no options); "
+        f"...; {py} -m " + " | ".join(PY_MODULES) + f" ...; {py} -m py_compile [-q] trainworld/<path>.py ...; "
+        f"{py} -m ruff check [options] [trainworld/<path> ...]; "
         "your python writes only in your tree, your scratch folder and the temp folder",
         f"{py} trainworld/pipeline/<script>.py, read-only forms only: " + reads,
         "  (not tools/ops, tools/aws or the orchestrator's " + ", ".join(REFUSED_SCRIPTS[:3]) + " and the like)",
-        "node --check trainworld/<file>.mjs; node --test trainworld/tools/<name>.test.mjs (or board/); git "
+        "node --check trainworld/<file>.mjs; node [--test] trainworld/<tools|board|checks>/<name>.test.mjs ...; "
+        "npm run test:ts --prefix trainworld/app -- src/<path>.test.ts; git "
         + " | ".join(GIT_READS_EXTRA) + " ...",
     ]
     if tree:
@@ -311,50 +411,57 @@ def _shell_form(s):
 
 _PY_RUN = r"(\S*/)?(python[0-9.]*|py|pythonw)(\.exe)?( |$)"
 # A refused script or folder run by an interpreter named anywhere before it, and agent_cargo's forms that reach outside
-# the tree. python -m ruff check runs no script, so tools/ops is linted too (Anita 12-07).
-_RUN_REFUSED = re.compile(r"(python(?!\S* (-i )?-m ruff check )|(^| )py |node |powershell|pwsh)(.*[/ ])?((%s)|(.*\.)?tools[/.](%s)[/.])|agent_cargo\.py (%s)"
+# the tree. python -m ruff check and -m py_compile run no script, so REFUSED_SCRIPTS and tools/ops are checked too (Anita 12-07).
+_RUN_REFUSED = re.compile(r"(python(?!\S*( -[a-z]+)* -m (ruff check|py_compile) )|(^| )py |node |powershell|pwsh)(.*[/ ])?((%s)|(.*\.)?tools[/.](%s)[/.])|agent_cargo\.py (%s)"
                           % ("|".join(map(_lit, REFUSED_SCRIPTS)), "|".join(REFUSED_DIRS), "|".join(AGENT_CARGO_REFUSED)))
 # The read-only inspect tools' options that write a file or run a program.
 _INSPECT_WRITES = re.compile(r"sort( .*)? (-[a-z]*o|--o|--com)|rg( .*)? --pre")
 # node's options that run the code that follows them instead of a file.
 _NODE_INLINE = re.compile(r"-[a-z]*[ep]|--eval(=.*)?|--print(=.*)?")
 _UP = re.compile(r"(^|[/=])\.\.(/|$)")   # a ".." path step
-# ruff is a native program outside the write guard: check only (no format), on the tree's trainworld/ paths, with no
-# option that writes elsewhere.
-_RUFF_WRITES = re.compile(r"-[a-z]*o|--output-file.*|--cache-dir.*")
 
 
 def _python_refusal(part, tree):
     """Why a python part (shell form) is refused, or None."""
     if re.fullmatch(_PY_NO_SITE, part):
         return "python -S skips the venv's write guard"
-    ruff = re.fullmatch(r"\S+( -[a-z]+)* -m (ruff( .*)?)", part)
-    if ruff:
-        return _ruff_refusal(ruff[2])
+    mod = re.fullmatch(r"\S+( -[a-z]+)* -m ((ruff|py_compile)( .*)?)", part)
+    if mod:
+        return _ruff_refusal(mod[2]) if mod[3] == "ruff" else _py_compile_refusal(mod[2])
     if re.fullmatch(r"\S+( -[a-z]+)* %s( .*)?" % py_runs(tree, "/", lower=True), part):
         return None
-    return (f"a worker's python runs -m {'|'.join(PY_MODULES)}, -m ruff check, a script in trainworld/tools/ or under "
-            f"trainworld/{'|'.join(PY_DIRS)}/, trainworld/pipeline/test_*.py, a read-only pipeline form, {CORES} claim <1-8> "
-            f"{tree or '<your tree>'} or release {tree or '<your tree>'}, or a .py in "
+    return (f"a worker's python runs -m {'|'.join(PY_MODULES)}, -m py_compile, -m ruff check, a script in trainworld/tools/ "
+            f"or under trainworld/{'|'.join(PY_DIRS)}/, trainworld/pipeline/test_*.py, a read-only pipeline form, "
+            f"{CORES} list | claim <1-8> {tree or '<your tree>'} | release {tree or '<your tree>'}, or a .py in "
             f"{scratch_dir(tree) if tree else 'your scratch folder'} (by its full path)")
 
 
 def _ruff_refusal(part):
-    words = part.split()
-    if words[1:2] == ["check"] and all(".." not in w and not _RUFF_WRITES.fullmatch(w)
-                                       and (w.startswith("-") or re.fullmatch(r"trainworld(/%s)*/?" % _SEG, w)) for w in words[2:]):
+    if re.fullmatch(ruff_check_form("/"), part):
         return None
-    return "ruff runs as ruff check [options] [trainworld/<path> ...], with no -o, --output-file or --cache-dir"
+    return "ruff runs as ruff check [options] [trainworld/<path> ...], with no -c, --config, -o, --output-file, --cache-dir or junction paths"
+
+
+def _py_compile_refusal(part):
+    if re.fullmatch(py_compile_form("/"), part):
+        return None
+    return "py_compile runs as -m py_compile [-q] trainworld/<path>.py ..."
+
+
+def _ts_test_refusal(part):
+    if re.fullmatch(ts_test_form("/"), part):
+        return None
+    return "TS unit tests run as npm run test:ts --prefix trainworld/app -- src/<path>.test.ts (no options, no paths outside src/)"
 
 
 def _node_refusal(part, tree):
-    """Why a node or npx vite-node part (shell form) is refused, or None: it runs a file in the worker's own tree (a
-    relative path) or its scratch folder, not code inline, and names no ".." path. agent-tree.mjs refuses all but
-    rebase|continue <own tree> itself in a worker run (its workerRefusal)."""
+    """Why a node part (shell form) is refused, or None: it runs a file in the worker's own tree (a relative path) or
+    its scratch folder, not code inline, and names no ".." path. agent-tree.mjs refuses all but rebase|continue <own tree>
+    itself in a worker run (its workerRefusal)."""
     words = part.split()
     if any(_UP.search(w) for w in words):
         return "'..' in a node command; name paths from your tree root"
-    for w in words[words.index("vite-node") + 1 if words[0] == "npx" else 1:]:
+    for w in words[1:]:
         if _NODE_INLINE.fullmatch(w):
             return "node runs a file, not code inline"
         if not w.startswith("-"):
@@ -500,8 +607,12 @@ def _part_refusal(raw, full, part, tree, rules):
         return f"powershell runs only {BENCH_HOLD} on a benchmark"
     if re.match(_PY_RUN, part):
         return _python_refusal(part, tree)
-    if re.match(r"(\S*/)?node(\.exe)? |npx vite-node ", part):
+    if re.match(r"(\S*/)?node(\.exe)? ", part):
         return _node_refusal(part, tree)
+    if part.startswith("npm ") and not re.match(r"npm (--prefix trainworld/app )?run check( |$)", part):
+        return _ts_test_refusal(part)
+    if part.startswith("npx ") and not re.match(r"npx (--prefix trainworld/app )?tsc --noemit( |$)", part):
+        return "npx runs only tsc --noEmit (use npm run test:ts --prefix trainworld/app -- src/<path>.test.ts for TS tests)"
     if re.match(r"ruff( |$)", part):
         return _ruff_refusal(part)
     return "an option that writes a file or runs a program" if _INSPECT_WRITES.match(part) else None
