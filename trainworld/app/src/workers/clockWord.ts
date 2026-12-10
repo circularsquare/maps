@@ -2,6 +2,7 @@
 // draw and show of the edit until the first network (or rows) after it (game/pending.ts, notes/T-4145.md). Each kind
 // of edit has its part in a file of its own; this file runs them and merges their parts.
 
+import { LINE_PATH_AHEAD } from "../map/lineAhead";
 import type { TrackApi } from "../wasm/track/sim";
 import type { Applied } from "./clockEdits";
 import type { posted } from "./clockPost";
@@ -41,7 +42,9 @@ function pathBefore(api: TrackApi, op: EditOp): number | undefined {
 }
 function pathWord(api: TrackApi, op: EditOp, _answer: Applied, _posted: Posted, before?: unknown): Partial<EditWord> | undefined {
   if (typeof before !== "number") return undefined;
-  return { lines: [{ line: before, edges: op.op === "removeLine" ? null : lineEdges(api, before) }] };
+  if (op.op === "removeLine") return { lines: [{ line: before, edges: null }] };
+  if (!LINE_PATH_AHEAD) return undefined;
+  return { lines: [{ line: before, edges: lineEdges(api, before) }] };
 }
 
 /** Each kind's read before the edit is applied, to hand to `wordAfter`. */

@@ -8,7 +8,7 @@ import { stopsQueued, world } from "../game/world";
 import { editsSentCount, type Show } from "../game/pending";
 import type { EditOp } from "../workers/protocol";
 import { gameStamp, queryClock } from "../workers/clockClient";
-import { edgesInStretches, edgesWithoutEnd } from "./lineAhead";
+import { edgesInStretches, edgesWithoutEnd, LINE_PATH_AHEAD } from "./lineAhead";
 import { live } from "./live";
 
 /** the last path read: the game and the count of edits sent when it was asked (the worker reads in message order, so it
@@ -71,13 +71,13 @@ export function lineGuess(op: EditOp): Show | null {
   const bus = (line: number) => !!world.peek()?.lineStats[String(line)]?.bus;
   switch (op.op) {
     case "toggleStop": {
-      if (bus(op.line)) return null;
+      if (!LINE_PATH_AHEAD || bus(op.line)) return null;
       const edges = stopPath(op.line, op.station);
       return edges ? { lines: new Map([[op.line, edges]]) } : null;
     }
     case "dropStop":
     case "endLineAt": {
-      if (bus(op.line)) return null;
+      if (!LINE_PATH_AHEAD || bus(op.line)) return null;
       const edges = cutBack(op.line, op.index, op.op === "dropStop");
       return edges ? { lines: new Map([[op.line, edges]]) } : null;
     }

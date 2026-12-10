@@ -14,6 +14,11 @@ import { fractionAlong } from "./stationSnap";
 import { boxLineShape, platformPoints, PLATFORM_POINTS, spanBox, spanFlags, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_TRAM } from "./stationGeometry";
 import type { EdgeLook, StationBox } from "../workers/protocol";
 
+/** T-6075: draw a rail line's changed path ahead of the calculated network (`aheadStrokes`, T-4114); off because
+ * bands, track choices and turnbacks make the uncalculated stand-in look wrong until the network replaces it. Line
+ * deletion (`edges: null`) still hides the line at the click. */
+export const LINE_PATH_AHEAD = false;
+
 /** what a line's strokes show of it: whether its trains run, high speed or tram trains */
 export interface AheadLook { running: boolean; fast: boolean; tram: boolean }
 /** `edges`: the edges its strokes draw now, null when the line is gone; `armed`: the worker sent them, so the next
