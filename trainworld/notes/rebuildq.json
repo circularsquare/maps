@@ -142,45 +142,6 @@
       "note": "givers first: a build cuts every pack outline on disk out of its own, so dag and tot must build after ceb is gated; T-5725 12-07: --no-join added, since a join now needs every PH member rebuilt (res9); exit 3 names the restore.py undo; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
     },
     {
-      "task": "T-4686",
-      "kind": "rebuild",
-      "when": "any",
-      "id": "t4686-ph-build",
-      "hold": "superseded (maps-a4 12-08 10:02): its 94 gated rows plus t4686-ph-relax, t4686-ph-rest and t4686-ph-join (done 05:28) shipped all 98 PH rows, Iligan included; never run again",
-      "what": "every PH row of its joint unit built on today's code and gated, no join (T-5056's 64 new zone rows and Malita, the 30 shipped PH rows and dag and tot, T-3033's takers), so t4686-ph-join solves all of PH once",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "api,bgc,bgy,bsc,bts,btu,byb,cby,cct,cfa,cfm,cft,cgy,ctw,cya,cyb,cyc,cyg,cyh,cyi,cyk,cyn,cyp,cys,cyt,cyu,cyv,cyw,cyx,cyy,dgu,dil,dtu,dtx,git,ilc,iln,ilt,ipl,irg,jol,lez,lty,mpn,msp,ngc,ola,orm,oto,pgd,pmb,pqu,pty,rxs,sjt,sse,ssy,tcb,tge,tgr,tlb,uby,vga,zmb,mli,bco,brl,cdi,ctd,ctf,ctg,ctl,ctn,cts,dag,dav,dum,gel,klb,kpa,lay,ler,lop,loy,lpa,mai,mrw,nab,oza,pll,sfe,siq,smg,spb,sui,tna,tot",
-        "--rebuild",
-        "T-4686",
-        "--no-join",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t4686-ph-retire",
-        "t5056-ph-edit",
-        "t3033-ph-w1",
-        "t4686-ph-bsc"
-      ],
-      "est_min": 300,
-      "note": "T-5725 12-07: widened for res9 (a join needs every member's res-9 copy, gone in the wipe): 97 rows, PH's unit less ceb (t3033-ph-w1, gated first) and ang (parks on pop_vs_fua 1.50, Angeles 1.98M against its FUA: left out so the run can end clean; needs a relax call before it is built). mpn parked on the drive_tables crash T-5718 fixed. bsc passes by t4686-ph-bsc's relax; bgc zmb dil tcb cct by PH-relax.json. --rebuild backs up PH first; exit 3 names the restore.py undo; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
-    },
-    {
       "id": "t4686-ph-relax",
       "task": "T-4686",
       "what": "sjt, tlb and bsc get gate relaxes and go back to built (sjt: census islets and sea snaps; tlb, bsc: one-town job share 0.20-0.29), under the plan lock",
@@ -456,37 +417,6 @@
       ],
       "est_min": 180,
       "note": "Tashkent 4.58M -> 4.76M people, Sergeli back to its figure; pse has a pop_vs_plan relax (1.50x); exit 3 names the restore.py undo; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
-    },
-    {
-      "id": "t2108-nz",
-      "task": "T-2108",
-      "what": "New Zealand's 6 packs (auc hml weg cri dun whn) built again with jobs from Stats NZ's 2025 employee counts by SA2 (admin_totals NZ jobs), then the join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "auc,hml,weg,cri,dun,whn",
-        "--rebuild",
-        "T-2108",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6394"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "when": "any",
-      "est_min": 40,
-      "note": "jobs change, people stay on the 2023 census; exit 3 names the restore.py undo; afterwards `admin_totals.py jobs NZ` reads the built packs against the dry figures in notes/T-2108.md; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
     },
     {
       "id": "t2108-weg-gate",
@@ -3418,6 +3348,35 @@
       "note": "dry-run 12-07: people and units unchanged; sets the three rows planned; notes/T-5609.md"
     },
     {
+      "id": "t6048-jp-market",
+      "task": "T-6048",
+      "what": "Japan's market step again (41 ids, no solves) so its market zone files carry the resort towns' tw_beta, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--market-only",
+        "--ids",
+        "tyo,spk,fuk,ngo,osa,hij,sdj,aom,iwt,akt,ygt,fks,tcg,gnm,nig,tym,isk,fki,yns,ngn,szo,shg,wky,ttr,smn,oky,ymg,tks,kgw,ehm,kch,sag,ngs,kmm,oit,mzk,kgs,oka,kmk,tkc,osh",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "when": "any",
+      "est_min": 45,
+      "note": "world data orch 23, 12-10 11:00: the NZ join's every-row market step rewrote market rows, not Japan's zone files (no tw_beta on disk); afterwards the Saturday / Sunday / average-day check on a resort-town pack (notes/T-6048.md)"
+    },
+    {
       "id": "t5609-iq",
       "task": "T-5609",
       "what": "Iraq's 8 rows T-4656 parked (pop_vs_fua warn-only for census packs, akx's geometry fix, three relaxes) and Australia's 9 changed zone rows (T-4686), each with every other member of their joint units, built on today's code, one join for both and a freeze",
@@ -5343,8 +5302,7 @@
         "t2106-id-east",
         "t3434-id",
         "t3033-bd-w2",
-        "t4686-ph-join",
-        "t4686-ph-build"
+        "t4686-ph-join"
       ],
       "est_min": 2,
       "note": "its STALE lines are what t1193-in and t1193-rest still need: cut their --ids to those packs before lifting their holds"
