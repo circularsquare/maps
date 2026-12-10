@@ -4,6 +4,14 @@ Written 12-09 against master a66f7b7f5 (T-5978 landed at 08fdc69d1). Design, app
 section 3 and the hold task in section 5. Her words: "in exact mode always stay fixed", "in nonexact mode whatever",
 other lines after someone else's edit "can switch". Paths are under `trainworld/sim/src/track/`. Nothing here was run.
 
+**Amended during the build (orchestrator's answers to the worker's mid-run questions, 12-09 21:00-21:25; part of this
+plan):** `autofill_in` takes the line's `exact` flag so `player_one` runs on normal lines only, the assumption this
+plan already made under its readers (exact stops are all Pinned, so a Pinned stop in run 1 is no one-way stop there);
+`sync_stops`' one-side test also requires `net.by_track(s.node)`; t5009 section 1 turns auto crossovers off in its
+setup (the line's new crossovers are correct, the fixture didn't expect them); runs_tests and impact_tests compare like
+with like (`without_plats`; path, back and node/side/place). Both one-way guesses go with T-6029 (the one-way act
+stored on the stop).
+
 ## Simplest model and invariant
 - **Invariant:** once a line has run, every stop of an exact line is Pinned, at the station, side and platform the
   player clicked or that it first ran at; an Auto stop goes where its line's cheapest cycle stops, leaning 0.05 s
