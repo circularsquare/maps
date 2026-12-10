@@ -81,6 +81,21 @@ A dry `plan_edit.py` on `t5571-in-bengaluru.json`. `world_run.py run --rows <two
 The old kits and notes scripts that name data/work/worldplan/extents.geojson (T-3455, T-3671, T-4364 kits,
 t1185, t2341, t2344) are dead. The queue runs none of them, and each fails loudly if run: no edit.
 
+## Plan check findings, taken into the build (Neon, notes/T-5725-check.md)
+
+- `row_extents(rows, sources, skip=())`: an optional set of pack ids not to cut. `country_preflight` on a dry
+  `--replan` passes the country's packs the dry plan does not keep (regrouped rows have new ids, and the old packs
+  are still on disk: without this they'd be cut to slivers with no error).
+- state.pkl loads once per `row_extents` call (or `load_state` is cached), never once per country: `state_units`
+  reloads it per iso today (7.5 s each).
+- `intercity --groups --plan` passes only rows not already in `shapes` and with `units` (else every shipped pack
+  comes back again as `+id`).
+- plan_zones: `shipped_extents` is computed per iso inside the `for iso in isos3` loop (`by` is scoped there), skips
+  units missing from `by` (refuse() already reports them), and kept rows' land in `lost_cover` comes from `by` cut
+  by `pk`, the same packs `feats` and `before` are cut by. So plan_zones does not call `row_extents` at all.
+- `Census counties` (USA, PRI): read `wp.COUNTIES` geometries directly, without `Pop()`; skip rows with no `units`
+  (legacy built rows).
+
 ## Found on the way (quiet today)
 
 - `country_preflight` on the live plan with no file gives `ext = {}`. It prints "0 with extents", skips the scattered
