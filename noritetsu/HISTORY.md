@@ -1164,6 +1164,29 @@ Riders (12-07/08) could not mark seven sections. Write-up
   宁启线 33.5), 大理 - 鹤庆 (滇藏线 126.1), 天涯海角 - 凤凰机场 (西环货线 4.1 + 凤凰联络线 3.6 +
   海南西环高速线 0.4). Shots: artifacts/noritetsu/user-reports-2026-12-09/shots/.
 
+## 2026-12-10: browser memory, three fixes from the audit
+
+Anita said the page used a lot of memory. Audit, with where it goes and what is left:
+`artifacts/noritetsu/memory-audit-2026-12-10.md` (the rest is N-023). Built, all in
+`dist/index.html`:
+
+- **One frozen `FULL_SPAN` (`[[0, 1]]`) for every section owned whole** in UNION and OWNSP
+  (`wholeOr`): 94% of UNION's span lists and 95% of OWNSP's. Same numbers, so totals are
+  unchanged.
+- **Station bubbles only for the loaded countries whose box meets the view**, widened by half a
+  view on each side (`stationRegions`, `STATION_MARGIN`), sent again on a camera stop when that
+  set changes (`stationsFollowCamera`). Only the bubbles read the `stations` source. The
+  selection's stations (`selst`), search, rides, totals, the poster and share views are as
+  before. Checked: a search hit for Frankfurt Hbf from Tokyo opens and draws its bubble; the
+  Eurostar opened from Frankfurt marks its stations in fr, be, nl and gb.
+- **`maxTileCacheSize: 24`** in the Map options (MapLibre's own limit was 60 per source at
+  1600x900). At z5-z10 in Japan and Germany, a pan of a screen and back, and a zoom back in, came
+  from the cache as before, at 1600x900 and at 2560x1440.
+- **Measured** (headless, 1600x900, page heap / workers in MB), before -> after: start view
+  113.3 / 78.8 -> 113.3 / 78.4; after Japan, Europe and China 296.9 / 166.4 -> 255.0 / 111.4
+  (GPU process private 488 -> 397, renderer 948 -> 744); after a search 332.6 / 166.4 ->
+  290.6 / 111.4; a rider with 330 rides at the world view 246.9 / 121.9 -> 222.5 / 121.9.
+
 ## The reader contract's notes, as of 2026-10-01
 
 `HANDOFF.md` keeps the contract itself (what `build()` returns) in short form. The longer notes

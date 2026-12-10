@@ -1306,6 +1306,14 @@ const map = new maplibregl.Map({
   minZoom: 1, maxZoom: 17, maxPitch: 0,
   pitchWithRotate: false, touchPitch: false,
   attributionControl: { compact: true },
+  /* Tiles kept per source after they leave the screen (2026-12-10, memory audit). MapLibre's
+     own limit is about four screens' worth (60 at 1600x900) for each of the ~125 sources, and
+     a country's track kept its tiles long after the map had moved on: about 100 MB less of the
+     GPU's memory at 24. MapLibre takes the smaller of this and its own limit, so a phone keeps
+     what it did. Checked in Japan and Germany at z5-z10 (1600x900; 2560x1440 the same at 24 as
+     at 48): a pan of a screen and back, and a zoom back in, come from the cache as before; only
+     tiles from further back, such as a zoom out to where the map was minutes ago, load again. */
+  maxTileCacheSize: 24,
 });
 // Into the map's own box once the map is made (MapLibre wants the container empty at start).
 map.getContainer().appendChild(document.getElementById('rideload'));
@@ -1492,6 +1500,7 @@ map.on('load', () => {
   riddenShown();                     // none in "View all lines"
   map.on('moveend', considerCamera);
   map.on('moveend', saveCamera);
+  map.on('moveend', stationsFollowCamera);
   paintStations();
   paintRidden();
   paintSelection();
@@ -1644,13 +1653,49 @@ function intercity(s) {
   return false;
 }
 
-/* One bubble per station the model knows, which is one per complex. */
+/* One bubble per station the model knows, which is one per complex.
+   ONLY THE COUNTRIES NEAR THE VIEW (2026-12-10, memory audit): MapLibre's worker keeps every
+   tile it has cut from this source, so with all loaded stations sent it grew as the map was
+   panned (78 MB in the worker after Japan, Europe and China, about 60 MB less when sent near
+   the view only). Sent: the loaded countries whose box meets the view widened
+   by STATION_MARGIN of it on each side (stationRegions), again on a camera stop when that set
+   changes (stationsFollowCamera). Bubbles show from z8, where that is a few countries. Only the
+   map's own bubbles read this source (clicks and hovers on what is drawn); rides, totals, the
+   selection's stations (`selst`), search, the poster and share views do not. */
+const STATION_MARGIN = 0.5;
+let STATIONS_SENT = null;     // the countries the source holds, "cc cc ..."; null before the first send
+function stationRegions() {
+  const out = new Set();
+  const b = map.getBounds();
+  let w = b.getWest(), e = b.getEast();
+  const dx = (e - w) * STATION_MARGIN, dy = (b.getNorth() - b.getSouth()) * STATION_MARGIN;
+  w -= dx; e += dx;
+  const s = b.getSouth() - dy, n = b.getNorth() + dy;
+  for (const cc of LOADED) {
+    const r = REGIONS[cc];
+    // No box to test (regions.json missing), or a view all the way round: every loaded country.
+    if (!r || !r.bbox || e - w >= 360) { out.add(cc); continue; }
+    const [rw, rs, re, rn] = r.bbox;
+    if (rn < s || rs > n) continue;
+    // The view's longitudes can run past ±180 when it is over the antimeridian.
+    if ([-360, 0, 360].some(k => re + k >= w && rw + k <= e)) out.add(cc);
+  }
+  return out;
+}
+const regionsKey = set => [...set].sort().join(' ');
+function stationsFollowCamera() {
+  if (STATIONS_SENT !== null && regionsKey(stationRegions()) !== STATIONS_SENT) paintStations();
+}
 function paintStations() {
   if (!mapReady || !map.getSource('stations') || !Object.keys(STATIONS).length) return;
+  const near = stationRegions();
+  STATIONS_SENT = regionsKey(near);
   const features = [];
   // The name per language is kept on the station: a station's names do not change once merged.
   for (const [id, s] of Object.entries(STATIONS)) {
     if (s.j) continue;
+    // A station two countries both built (a border point) carries both in `regions`.
+    if (!near.has(s.region) && !(s.regions && s.regions.some(cc => near.has(cc)))) continue;
     if (!s._nm || s._nm[0] !== LANG) s._nm = [LANG, stName(id)];
     features.push({ type: 'Feature', properties: { id, nm: s._nm[1], ic: intercity(s) ? 1 : 0 },
                     geometry: { type: 'Point', coordinates: [s.x, s.y] } });
@@ -3696,7 +3741,7 @@ function ownTrack(cc) {
       }
     }
   }
-  for (const [t, iv] of raw) OWNSP.set(t, mergeSpans(iv, secKm(t)));
+  for (const [t, iv] of raw) OWNSP.set(t, wholeOr(mergeSpans(iv, secKm(t))));   // FULL_SPAN
   OWN_GEN++;
 }
 
@@ -4245,7 +4290,14 @@ function sliceLine(pts, lo, hi) {
    same footprints, a line at 100% counting whole (its straight-line gaps too). So when every
    line of a group is at 100% both sums add the same numbers in the same order, and the group
    reads exactly 100% (tools/line_100_probe.js, CK.groups, checks it). */
-const FULL_SPAN = [[0, 1]];
+/* ONE [[0, 1]] FOR EVERY SECTION OWNED WHOLE (2026-12-10, memory audit): 95% of UNION's span
+   lists and 96% of OWNSP's are the whole section, and a fresh pair of arrays each was 28 MB
+   with eight countries loaded. Frozen, since it is shared: every reader only reads spans
+   (spansLength, spansAnd, spansMeet, mergeSpans copies its input). A push or sort on it throws;
+   this script is not strict, so a plain index write would be dropped quietly. Same numbers,
+   so every total is unchanged. */
+const FULL_SPAN = Object.freeze([Object.freeze([0, 1])]);
+const wholeOr = sp => (sp.length === 1 && sp[0][0] === 0 && sp[0][1] === 1 ? FULL_SPAN : sp);
 let UNION = { sig: null };
 function unionKeys(line, p, allOps) {
   const here = [...new Set((p.origs || [p]).flatMap(opKeysOf))];
@@ -4284,7 +4336,7 @@ function unionTotals() {
   for (const g of groups.values()) {
     g.sp = new Map();
     for (const [t, iv] of g.raw) {
-      const m = mergeSpans(iv, secKm(t));
+      const m = wholeOr(mergeSpans(iv, secKm(t)));
       g.sp.set(t, m);
       g.total += secKm(t) * spansLength(m);
     }
