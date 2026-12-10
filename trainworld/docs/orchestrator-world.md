@@ -1,7 +1,7 @@
 # Orchestrating world data
 
 For the world-data orchestrator (her 12-07: "ok yeah we can split off world data into its own orchestrator").
-`/takeover trainworld world` reads it after trainworld/CLAUDE.md. Your plan and her words: notes/handoff-world.md;
+`/takeover trainworld world` reads it after trainworld/CLAUDE.md. Your plan: notes/handoff-world.md;
 wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md", read that file. Live state:
 `handoff.py status`, `rebuildq.py status`.
 

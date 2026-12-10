@@ -78,7 +78,7 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
 | `TASKS.md` | Open work, by priority | agents |
 | `LINES.md` | Anita's lines: the conceptual units tasks group into, by area | agents |
 | `DECISIONS.md`, `ARCHIVE.md` | Choices worth revisiting, by area; finished tasks, newest first. Older archive: `ARCHIVE-to-2026-10-19.md` | agents |
-| `notes/` | `T-###.md` task notes, `handoff.md` (orchestrator: plan, her words), `asks.json` (orchestrator, only through `tools/asks.py`) | agents |
+| `notes/` | `T-###.md` task notes, `handoff.md` (orchestrator: what is true now), `asks.json` (orchestrator, only through `tools/asks.py`) | agents |
 | `checks/` | Standing checks, `smoke.mjs` first | agents |
 | `research/` | Background reports with sources | agents |
 | `TODO.md` | Anita's own list | Anita only; agents never edit it |
