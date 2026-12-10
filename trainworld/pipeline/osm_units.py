@@ -10,8 +10,8 @@ the relations leave uncovered keeps the unit's own polygon when that is at least
 (fill_strips; a NUTS-3 unit, whose geometry may not ship, uses geoBoundaries' units mostly inside
 it instead: T-925). Units are clipped to land by the OSM coastline, holes filled (but for other
 plan rows' units in them), REST_MIN or REST_MIN_KM2 of another plan row's unit — plus touching
-strips of the same row and any piece stranded off the row's own units — left out (held_land), cut
-along every existing pack, and pieces under MIN_PART_KM2 or with nobody in them (GHSL 100 m) dropped. OSM's names are kept per unit.
+strips of the same row and any piece stranded off the row's own units — left out (held_land), a unit's
+small detached part inside another row's land left to that row (stray_parts), cut along every existing pack, and pieces under MIN_PART_KM2 or with nobody in them (GHSL 100 m) dropped. OSM's names are kept per unit.
 
     python pipeline/osm_units.py <id> [plan.json]     write the units and outline, print the matches
 
@@ -44,6 +44,14 @@ REST_MIN = 0.1         # share of a plan unit OSM leaves uncovered at which the 
 # cap the 10% threshold on huge desert/rural units (> 2,000 km2) so a neighbour holding hundreds of km2
 # (kuw 491 km2 of Bar Jahra at 7%; ksg 753 km2 and yrk 485 km2 of Akto/Peyziwat at 3-6%) is still cut & filled (T-3033)
 REST_MIN_KM2 = 200.0
+# T-3033: a unit's detached part this small, wholly inside another row's land, is that row's (`stray_parts`); Dagestan's
+# biggest such piece is 18 km2
+ENCLOSED_KM2 = 25.0
+ENCLOSED_SLACK_M = 100.0  # how far an owner's OSM part may run past the land its host keeps and still move (`leave_enclosed`)
+# the owner rows `stray_parts` applies to (Dagestan's pieces inside khy, and krb's inside mak) until the worldwide rule,
+# which needs a way to keep an owner rebuilt before its host from leaving the land in no zone. Gated on the owner, not
+# the country: an owner left out keeps its pieces, so no rebuild of it can drop land its host has not yet taken in
+ENCLOSED_ROWS = {"boy", "krb", "mak", "urb"}
 STRIP_TOUCH_DEG = 2e-5  # about 2 m: bridges floating-point and grid-snap gaps between adjacent plan units (T-5060)
 MULTI_LEVEL = 8        # finest admin level that may combine into one plan unit
 SEA_PAD = 0.25         # degrees around the plan's box over which the OSM sea is read
@@ -458,6 +466,9 @@ def build(cid, row, sources):
               "for their rows' next build: " + ", ".join(f"{n} {a:,.0f} km2" for n, a in held), flush=True)
     whole = line_cut(row, whole, units)
     whole = cut_packs(whole, {cid, row.get("test_of")})
+    # after the packs: OSM's exclave can run well past geoBoundaries' piece into land the host's pack already holds
+    # (Gumbetovsky's 24 km2 part over a 1 km2 piece), and only what is left moves
+    whole = leave_enclosed(cid, whole, enclosed_strays(row, sources), lat0)
     parts = sorted([p for p in shapely.get_parts(whole) if p.geom_type == "Polygon"], key=lambda p: -p.area)
     big = [p for p in parts[1:] if km2(p, lat0) >= MIN_PART_KM2]
     people = _people_many(big)
@@ -520,23 +531,34 @@ def reclaimed(geoms, sea, lat0, foreign=None):
     zone_edge = zone.boundary
     shapely.prepare(zone_edge)
     loc_t = [None] * len(loc)
+    loc_b = [g.bounds for g in loc]
     out = []
     for p in shapely.get_parts(gap):
-        if p.geom_type != "Polygon" or not holds(p, "intersects", cov_s):
-            continue
+        # the size first, which is cheap and leaves out most parts (Saga: 4,278 slivers); the prepared shape asks
+        # each predicate, since only the first shape's preparation is used (unprepared, these took 41 of Saga's 55 s)
         a = p.area * 111.32 * 110.57
+        if p.geom_type != "Polygon" or a < RECLAIM_MIN_KM2 or a > RECLAIM_MAX_KM2 or not holds(cov_s, "intersects", p):
+            continue
         # an island is whole when the search edge misses it, so it may reach out as far as the search does
-        whole_isle = not holds(p, "intersects", cov_t) and not holds(p, "intersects", zone_edge)
-        if a < RECLAIM_MIN_KM2 or a > RECLAIM_MAX_KM2 or not (whole_isle or holds(near, "contains", p)):
+        whole_isle = not holds(cov_t, "intersects", p) and not holds(zone_edge, "intersects", p)
+        if not (whole_isle or holds(near, "contains", p)):
             continue
         edge = p.exterior
-        if overlay(edge, "difference", closed).length / edge.length > RECLAIM_OPEN:
+        # the edge's own box (padded past tol, so no box side meets it) clipped from the outline first: each part then
+        # costs its neighbourhood, not the whole outline (Nagasaki: 311 parts against 778k vertices took 2 hours)
+        x0, y0, x1, y1 = edge.bounds
+        x0, y0, x1, y1 = x0 - 2 * tol, y0 - 2 * tol, x1 + 2 * tol, y1 + 2 * tol
+        if overlay(edge, "difference", clip(closed, x0, y0, x1, y1)).length / edge.length > RECLAIM_OPEN:
             continue
         share = []
         for i, g in enumerate(loc):
+            gx0, gy0, gx1, gy1 = loc_b[i]
+            if gx0 - tol > x1 or gx1 + tol < x0 or gy0 - tol > y1 or gy1 + tol < y0:
+                share.append(0.0)
+                continue
             if loc_t[i] is None:
                 loc_t[i] = g.buffer(tol)
-            share.append(overlay(edge, "intersection", loc_t[i]).length)
+            share.append(overlay(edge, "intersection", clip(loc_t[i], x0, y0, x1, y1)).length)
         j = int(np.argmax(share)) if max(share) > 0 else int(np.argmin([p.distance(g) for g in loc]))  # an island touches none
         piece = shapely.transform(p, lambda c: c / [k, 1.0])
         if not piece.is_valid:
@@ -634,6 +656,97 @@ def _needs_fill(area_km2, unit_km2):
     the plan polygon (and for another row's outline to leave out): at least REST_MIN of the unit, or
     at least REST_MIN_KM2 on huge units where 10% exceeds hundreds of km2 (T-3033)."""
     return unit_km2 > 0 and (area_km2 >= REST_MIN * unit_km2 or area_km2 >= REST_MIN_KM2)
+
+
+def stray_parts(unit):
+    """The parts of a plan unit (Mollweide) other than its biggest, each under ENCLOSED_KM2. The row that encloses one
+    (`host_of`) takes it in (`enclaves`) and the unit's own row leaves it out (`leave_enclosed`): both ask of the same
+    geoBoundaries unit, so the two builds agree (T-3033)."""
+    parts = sorted(poly_parts(unit), key=lambda p: -p.area)
+    return [p for p in parts[1:] if p.area / 1e6 < ENCLOSED_KM2]
+
+
+def row_gb_units(row, sources):
+    """[Mollweide geometry] of the row's own geoBoundaries units (`gb_source`)."""
+    return [g for iso, ids in row["units"].items() if sources[iso]["kind"] == "geoBoundaries"
+            for uid, _, g in gb_source(iso, sources) if uid in set(ids)]
+
+
+def row_shell(row, sources):
+    """The row's geoBoundaries units united, holes filled (Mollweide): all of them, so a ring of units the build's box
+    would cut is closed."""
+    shells = [shapely.Polygon(p.exterior) for p in poly_parts(unite(row_gb_units(row, sources)))]
+    return unite(shells) if shells else shapely.Polygon()
+
+
+def host_of(part, near, exclude, shell_of):
+    """The row the part (Mollweide) is enclosed by: of the rows whose units in `near` ([(id, name, Mollweide geometry,
+    row ids)]) meet it, less `exclude` (its own rows), the one whose shell (`shell_of(row id)`, a `row_shell`) is the
+    smallest holding it, since a row can lie in another's holes; None when none holds it. Owner and host builds both
+    ask it of the same unit's part, so they name the same row."""
+    rows = sorted({r for _, _, g, rids in near if holds(g, "intersects", part) for r in rids} - set(exclude))
+    inside = [(shell_of(r).area, r) for r in rows if holds(part, "within", shell_of(r))]
+    return min(inside)[1] if inside else None
+
+
+class Shells:
+    """Each plan row's `row_shell` by row id, worked out once: `host_of`'s shell_of. `row` (with its sources) stands
+    in for the plan's row of its id: the row being built."""
+    def __init__(self, row=None, sources=None):
+        import plan_config
+        rows, self.sources = plan_config.load()
+        self.row = {r["id"]: r for r in rows}
+        self._memo = {row["id"]: row_shell(row, sources)} if row else {}
+
+    def __call__(self, rid):
+        if rid not in self._memo:
+            self._memo[rid] = row_shell(self.row[rid], self.sources)
+        return self._memo[rid]
+
+
+def enclosed_strays(row, sources):
+    """{other row id: ([Mollweide parts], that row's land)}: the `stray_parts` of the row's own units that another row
+    encloses (`host_of`), with the land that row's build keeps there (its units and these parts), when the row (or the
+    row a test row stands for) is in ENCLOSED_ROWS."""
+    owner = row.get("test_of") or row["id"]
+    if owner not in ENCLOSED_ROWS:
+        return {}
+    small = [p for g in row_gb_units(row, sources) for p in stray_parts(g)]
+    if not small:
+        return {}
+    near, shells, got = other_units(row, sources, unite(small)), Shells(), {}
+    for p in small:
+        rid = host_of(p, near, {owner, row["id"]}, shells)
+        if rid:
+            got.setdefault(rid, []).append(p)
+    return {rid: (ps, unite(row_gb_units(shells.row[rid], shells.sources) + ps)) for rid, ps in sorted(got.items())}
+
+
+def leave_enclosed(cid, whole, strays, lat0):
+    """whole (lon/lat) less its parts, but the biggest, under ENCLOSED_KM2 that meet a row's `enclosed_strays` and lie
+    within the land that row keeps there, give or take ENCLOSED_SLACK_M (OSM's line and geoBoundaries' differ): that
+    row's build takes them in, and until then they are in no zone. A part reaching past that land stays, so none of it
+    is lost to both zones."""
+    if not strays:
+        return whole
+    import world_plan as wp
+    hosts = {rid: (unite(ps), land.buffer(ENCLOSED_SLACK_M)) for rid, (ps, land) in strays.items()}
+    parts = sorted(poly_parts(whole), key=lambda p: -p.area)
+    keep, left = parts[:1], {}
+    for p in parts[1:]:
+        rid = None
+        if km2(p, lat0) < ENCLOSED_KM2:
+            pm = polygonal(wp.to_moll(p))
+            rid = next((r for r, (s, land) in hosts.items() if holds(pm, "within", land) and holds(pm, "intersects", s)
+                        and overlay(pm, "intersection", s).area > 0), None)
+        if rid:
+            left.setdefault(rid, []).append(p)
+        else:
+            keep.append(p)
+    for rid, ps in left.items():
+        print(f"  {cid}: {len(ps)} enclosed pieces, {sum(km2(p, lat0) for p in ps):.1f} km2, "
+              f"{sum(_people_many(ps)):,.0f} people, left to {rid} (for its next build)", flush=True)
+    return unite(keep) if left else whole
 
 
 def fill_strips(candidates, filled):
@@ -778,12 +891,32 @@ def foreign(row, sources, units, admin, picks):
 
 def enclaves(row, sources, holes):
     """Of the outline's holes, what other plan rows' units cover (a city's districts ringed by the
-    counties of a zone built before them took them in: Hengyang inside Hengnan, T-897). Lon/lat."""
+    counties of a zone built before them took them in: Hengyang inside Hengnan, T-897), but for the `stray_parts` of
+    an ENCLOSED_ROWS row's unit that this row encloses (`host_of`), which it takes in. Lon/lat."""
     if holes.is_empty:
         return shapely.Polygon()
     import world_plan as wp
     hm = polygonal(wp.to_moll(holes))
-    out = [polygonal(wp.to_ll(overlay(g, "intersection", hm))) for _, _, g, _ in other_units(row, sources, hm)]
+    others = other_units(row, sources, hm)
+    small = {i: stray_parts(g) for i, (_, _, g, rids) in enumerate(others) if ENCLOSED_ROWS & set(rids)}
+    if any(small.values()):
+        # the units meeting each part, as the owner's build finds them (`enclosed_strays`), this row's own among them
+        near = other_units(row, sources, unite([p for ps in small.values() for p in ps])) + [
+            (row["id"], row.get("name", ""), unite(row_gb_units(row, sources)), (row["id"],))]
+        shells = Shells(row, sources)
+    out, taken = [], {}
+    for i, (_, _, g, rids) in enumerate(others):
+        if small.get(i):
+            stray = [p for p in small[i] if host_of(p, near, rids, shells) == row["id"]]
+            if stray:
+                for rid in ENCLOSED_ROWS & set(rids):
+                    taken[rid] = taken.get(rid, 0) + sum(1 for p in stray if overlay(p, "intersection", hm).area > 0)
+                g = overlay(g, "difference", unite(stray))
+        out.append(polygonal(wp.to_ll(overlay(g, "intersection", hm))))
+    taken = {r: n for r, n in sorted(taken.items()) if n}
+    if taken:
+        print(f"  {row['id']}: {sum(taken.values())} enclosed pieces of other rows' units taken in ("
+              + ", ".join(f"{r} {n}" for r, n in taken.items()) + ")", flush=True)
     got = unite(out) if out else shapely.Polygon()
     if not got.is_empty:
         print(f"  {row['id']}: {km2(got, (row['bbox'][1] + row['bbox'][3]) / 2):,.0f} km2 of other rows' units "

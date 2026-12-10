@@ -601,7 +601,13 @@ sources. Each field comes from the row or a rule:
   row's build fills so much from the unit's polygon (`osm_units.held_land`, T-3033, T-5060: an unrelated thinner
   overlap along a shared border stays, OSM's line; the build prints the rows that take the land back at their next
   build, and it is in no zone until then), the outline cut along every
-  existing pack, and pieces under 0.05 km2 or with nobody in them (GHSL 100 m) dropped, unless a piece with nobody
+  existing pack, a detached part of one of its geoBoundaries units (not the unit's biggest) under 25 km2 that lies
+  wholly inside another row's units (holes filled; of several such rows touching it, the smallest) left to that row,
+  whose build takes it in instead of cutting it out as an enclave (`osm_units.stray_parts` and `host_of`, T-3033; both
+  builds ask of the same unit, so they agree). The owner leaves an outline part only when it lies within that row's
+  units and pieces, give or take 100 m, so none of it is in neither zone once both are rebuilt. For now only the
+  owner rows in `ENCLOSED_ROWS`, Dagestan's around khy and mak; the owner is rebuilt before the host, and the piece is
+  in no zone between. Then pieces under 0.05 km2 or with nobody in them (GHSL 100 m) dropped, unless a piece with nobody
   in it holds 0.2 km2 of GHSL built surface (all buildings, 2020, `BUILT_KEEP_M2`; T-3375: Singapore's Jurong Island
   and Sentosa, which have no residents; an empty islet or a reserve has next to none; whole units with no
   residents beside a metro join it in the plan instead, docs/zones.md 2). Units with
