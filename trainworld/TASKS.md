@@ -594,19 +594,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} {after:her OK on the design} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5858 [P1] {L:track-drawing} Previews read rails from the sim
-  - Context: Landing 1 of notes/T-5858-plan.md (checked: notes/T-5858-check.md): reshape, node-drag, moved-pick, move-plan and open-ground station previews draw each track from the rails the sim lays in the trial they already run; strokesFromPreviewTracks, strokesFromPieces and partLanes go. About 120 min, Neon. T-6016 is landing 2.
-  - Goal: Previews of three or more tracks follow the eases they will be built with
-- T-5859 [P1] {L:track-drawing} {after:T-5858 and T-6016} Move plan drawn from the sim, last offset code deleted
-  - Context: Landing e of notes/T-5837-plan.md. move_plan_rows gains each planned piece's rails and each anchor's platform way from a trial with the plan applied; movePlan.ts draws from them; then shifted, parallelTracks and addPiece's offset branch go, so the typecheck enforces the rule. Opus, about 90 minutes.
+- T-5859 [P1] {L:track-drawing} Move plan drawn from the sim's rails
+  - Context: Landing e of notes/T-5837-plan.md, amended by notes/T-5859.md (its plan check's fixes). move_plan_rows sends the rails of every planned or touched piece and each anchor's platform way; movePlan.ts draws from them; move_plan_spreads, shifted, parallelTracks and addPiece's offset branch go; isApart stops reading isWideDouble. offsetsOf stays (it reads stored offsets, never a centre line); centerOffsetM goes with T-6028. Opus, about 85 minutes.
+  - Goal: Track the page draws, the move plan included, comes only from the sim's rails
+- T-6028 [P1] {L:track-drawing} {after:T-5859} Reshape squares sit where the sim draws the piece
+  - Context: Split from T-5859 (notes/T-5859.md): edgeEdit.ts piLocal still puts the reshape squares at the centre line plus the piece's offset, during a drag too. The sim's edge_pis, and the reshape preview's answer during a drag, send each square's drawn spot; then piLocal's offset math and centerOffsetM go. Opus, about 60 min, short plan first.
   - Goal: No app code works out a track position from a centre line plus its own offset
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
-- T-6016 [P1] {L:track-drawing} {after:T-5858} Track order and drawn-ahead track read the drawn rails
-  - Context: Landing 2 of notes/T-5858-plan.md (section 4): the track picture's order across a place and the track drawn ahead of the network read the sim's drawn rails, and slotOffsets and slotOrder go. App only, about 45 min, Neon. T-5859 waits on it.
-  - Goal: The track picture and the drawn-ahead strokes put each track where the sim draws it, with no offset arithmetic left in trackStrokes.ts
-  - Other: notes/T-6016.md
   - Other: notes/T-5382-plan.md
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
@@ -700,11 +696,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5869 [P3] {L:track-rework} Flipping a leg back restores the stand-in
   - Context: Gap left by T-5674 (12-08, test t5674_resplit_invariant_across_leg_flips): flipping N's leg back from two-way to one-way leaves P-N-Q's stored forward path runnable by turning back at N, so the re-split is refused and the line keeps its two-way runs instead of the stand-in at S.
   - Goal: After a leg flips back, the line's runs are what autofill would write for the track
-- T-5875 [P1] {L:track-rework} Hover marker and stand-in swap from the click's dry run
-  - Context: Next after T-5685 (notes/T-5537-reslice.md, Carbon fix 1). Plan: notes/T-5875-plan.md, checked. The hover runs the click itself in a dry run, so the marker tag and the stand-in swap preview read the click's own edit; insert_path, take_path, stand_in_path, drawn_edges_memo and best_runs' hover flag go. Mechanical, about 75 minutes, Neon.
-  - Goal: The marker under the pointer and the stand-in swap preview show exactly what the click does
-- T-5877 [P2] {L:track-rework} Waypoint slots and part-built returns on the one router
-  - Context: Landing 7 of notes/T-5537-reslice.md: via_slot (wasm/vias.rs) priced by choose_runs over only the 4 straight-line-nearest hops (Carbon fix 4); part_back's fallback (paths.rs) goes. About 75 minutes.
+- T-5877 [P2] {L:track-rework} {after:T-6021 and T-6022} Waypoint slots and part-built returns on the one router
+  - Context: Landing 7 of notes/T-5537-reslice.md, planned in notes/T-5877-plan.md: via_slot (wasm/vias.rs) priced by the router over only the 4 straight-line-nearest hops (Carbon fix 4); part_back's fallback (paths.rs) goes. About 80 minutes, Neon.
   - Goal: Waypoint slots and part-built returns priced by the one router, so the last hop search can go
 - T-5878 [P1] {L:track-rework} Pair rows keep the double-track look
   - Context: Second half of landing L1b of notes/T-5833-plan.md, split off T-5852 by its plan (notes/T-5852-plan.md, 'L1b-2'): where a line uses double track both ways it is sent as one row on the middle of the two rails, proven to cover both rails. If the proof fails at some zoom, the question goes to her. About 70-80 minutes.
