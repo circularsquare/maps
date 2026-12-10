@@ -1,3 +1,6 @@
+**Amended at landing (orchestrator 12-10 ~01:05):** the two edge previews share one `draw::preview_reshaped` instead of
+the same step written twice; a busway's corner spot uses offset 0, since busways are drawn on their centre line.
+
 # T-6028 plan: reshape squares sit where the sim draws the piece
 
 Split from T-5859 (notes/T-5859.md "centerOffsetM stays"; landing f2c710229). Written against master 079f62eae. Paths are
