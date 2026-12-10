@@ -373,7 +373,10 @@ def build(a, root):
                  "expected results the plan gives it: if one fails, leave its expected results as they are; "
                  "stop and report \"Code written\" with the failure. The orchestrator reviews your tree's "
                  "diff at once and resumes you with the findings; then fix them, run agent_cargo.py test (the tests of the modules "
-                 "you changed; the landing runs them all) and the gates, and report.")
+                 "you changed; the landing runs them all) and the gates, and report. An old test that a planned rule change "
+                 "breaks: change only its setup and keep every assert; if the assert checks the very rule being removed, "
+                 "delete the test and say so. List each one in your notes with why. Run failing tests one at a time, and the "
+                 "full suite once at the end.")
     L.append(gate_line(a, kind))
     L.append(f"Work only in the worktree {tree_path} (run everything from it).")
     o = others(live, a.tree)

@@ -17,6 +17,10 @@ Anita + Fable 12-05:
 6. **Post-release ideas are P3 with `{after:0.5}`** (no multi-task chains).
 7. **One `## Deletes` spec file per landing or stage** (`notes/T-x-s1.md`..`-sk.md` checked against the previous stage commit; union block in `notes/T-x.md`, which finish takes as `--deletes` by itself).
 8. **No speed-for-memory swaps unasked** (her 12-09): don't file a task whose goal is saving memory if it could cost a non-negligible slowdown, or one whose goal is saving time if it has a substantial memory cost. Such an idea goes to her as a question instead.
+9. **File fewer, bigger tasks** (her 12-10: "we went overboard with filing tasks"). A task is one rule of hers or one deletion. Work that serves the same rule and edits the same files is one task: one plan, one landing, up to what one worker run holds (about 300 changed lines, a few groups of old tests moved, 120 minutes). Title it by the change it makes.
+10. **Leftovers fold in** (her 12-10). What a landing leaves behind (a review finding, a hole it found, its own unfinished part) goes into an open task on the same files, as a line in that task's Context. It becomes a new task only when it would take about an hour or more on its own, or no open task touches those files.
+11. **Her principle first** (her 12-10). A principle she states goes into the rules doc within the hour, written by the orchestrator, marked "(target: T-x)" where the code doesn't follow it yet. Code tasks are filed after it.
+12. **Planned splits** (her 12-10). When a plan moves part of a task's goal to another task, rewrite that task's Goal and file the other task before the build starts; the close check reads the Goal.
 
 ## Running agents
 
