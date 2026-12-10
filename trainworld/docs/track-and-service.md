@@ -1571,7 +1571,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (`demand::Network::back_stops`, `set_back_stops`), so its riders board and alight there and it counts as the
   line's station for access; the figures credit each run's riders to its own station. The map draws the return
   run's station as a stop of the line.
-- **Stations on one-way track** (T-3565, notes/T-3565.md; `track/perdir.rs` `leg_stop`, `track/wasm/legs.rs`): a station on
+- **Stations on one-way track** (T-3565, notes/T-3565.md; `track/perdir.rs` `leg_stop`): a station on
   one-way single track (both its pieces single and one way, or an anchor on a one-way single piece, T-3961; a
   one-track station on double track is none) is a station on one-way track. A line stopping at one is served there once a round trip, by the run whose track passes it, where
   that run passes it; the other run goes by on its own track, neither turning back nor looping to reach it. Routing
@@ -1581,8 +1581,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   one no run can take that way is routed through as any stop. The other run keeps the stop in its per-stop arrays as a pass (`run.pass`,
   `Run::away`; placed at its path's node nearest the station; no dwell, no riders, no departures there). A station on
   one-way track keeps the place its click or the player's order gave it, served once at each wherever it is (T-5684).
-  Sort stops puts the line's stations on one-way track in the gap of its other stops where the run passing each does (`flatten`):
-  run 0's in its order, then run 1's reversed; those past the other stops' ends go where they cost least. Clicked alone, a station on one-way track is a two-way
+  Sort stops replays clicks one station at a time on existing track (`slot_cands` + `cheapest_on_track`), putting stations on one-way track last and deferring any stop that cannot yet close a cycle, and keeps the order only when its round trip is quicker (or the stops had a repeat). Clicked alone, a station on one-way track is a two-way
   stop by its pick on the other leg (above); listed with that station, each is a stop of its own served one way
   (T-3605, Anita 2026-11-17), so the stop list and its half dot say where trains stop, and taking one of two side by
   side out leaves the other served one way (its pick is not made again). Shift-clicked, the stop at a station on one-way track
@@ -1602,8 +1601,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   back fewer times over both runs; on a tie the way it had, or for one just set, the way the line goes there in its
   stop list. No later edit changes its way. A shift-click on a station on
   one-way track (`leg_stop`) goes through the click pricer (`best_runs`) with no stand-in pick (T-5684); a two-way
-  station made one-way by the player (`can_one_stop`) tries each side (`one_way_insert`, T-4678): the slot and side whose
-  route, both runs, turns back fewest times, then costs least. So a stop on each leg of a split single goes in side by
+  station made one-way by the player (`can_one_stop`) expands each interior candidate from `slot_cands` into its two
+  one-way variants (run 0 or run 1, `one = true`) and prices all of them on `choose_runs` (T-5686). So a stop on each leg of a split single goes in side by
   side, one run serving each, not at the line's start with the line running out and back over the same track. A stop at an end, or of a loop, is served as any stop; an end loses the setting. Shift-clicked
   again, it is served both ways. Taken out, it loses the setting. Saved in the runs (`LRS1`, flag 16; older saves take it from their pins); `LOS1` is read from pre-`LRS1` saves. The case: legs that split and
   join again with one leg two-way (a bypass joined to the far track, notes/T-3672.md), where a line listing both

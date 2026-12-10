@@ -1423,7 +1423,7 @@
   "lineInspector.setBoardBoth": "Allow boarding and disembarking",
   "lineInspector.onlyAllLines": "All lines stopping here",
   "lineInspector.sortStops": "Sort stops",
-  "lineInspector.sortStopsTip": "Put the stops in the order with the shortest route",
+  "lineInspector.sortStopsTip": "Put the stops in the order with the quickest round trip",
   "exactStops.toggle": "Use exact stops",
   "exactStops.toggleTip": "Specify each stop and platform in order; stops you click stay on their platform",
   "exactStops.autoTip": "Platform chosen automatically; it may move when the track changes",

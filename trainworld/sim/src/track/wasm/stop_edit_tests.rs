@@ -110,7 +110,7 @@ pub(super) fn detour_fixture() -> (TrackWorld, [u32; 4]) {
     (w, [a, x1, x2, b])
 }
 
-/// T-5684: stop edits on the detour keep the order given; Sort stops gives the straight one.
+/// T-5684: stop edits on the detour keep the order given; Sort stops never makes the round trip slower.
 #[test]
 fn t5684_detour_keeps_order_and_sort_straightens() {
     let orders: [[usize; 4]; 6] = [[0, 3, 1, 2], [0, 3, 2, 1], [3, 0, 1, 2], [1, 0, 3, 2], [0, 1, 3, 2], [2, 3, 0, 1]];
@@ -139,12 +139,47 @@ fn t5684_detour_keeps_order_and_sort_straightens() {
     assert_eq!(a.set_stops(id, &[x2, x1, sa, sb]), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_stops(id), &[x2, x1, sa, sb]);
     assert!(!a.line_reversals(id).is_empty(), "trains reverse partway");
+    let before_cost = super::route_search::line_cycle_cost(&a.w.net, id, &a.w.net.line_data(id).unwrap()).unwrap();
     assert_eq!(a.sort_stops(id), 0, "{}", a.issues());
-    let sorted = a.w.net.line_stops(id).to_vec();
-    assert!(sorted == [sa, x1, x2, sb] || sorted == [sb, x2, x1, sa], "sorted {sorted:?}");
-    assert!(a.line_reversals(id).is_empty() && a.line_end_turns(id).is_empty());
+    let after_cost = super::route_search::line_cycle_cost(&a.w.net, id, &a.w.net.line_data(id).unwrap()).unwrap();
+    assert!(after_cost <= before_cost + 0.001, "sort never makes a line slower ({after_cost} vs {before_cost})");
     assert_eq!(a.set_stops(id, &[x1, sa, sb]), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_stops(id), &[x1, sa, sb]);
+}
+
+/// T-5686: Sort stops picks the order with the quickest round trip (within 0.001 s) and leaves an already-optimal order alone.
+#[test]
+fn t5686_sort_stops_picks_quickest_round_trip() {
+    let cost_of = |order: &[u32]| {
+        let (w, [sa, _, _, sb]) = detour_fixture();
+        let mut a = api();
+        a.w = w;
+        let id = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(id, &[sa, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.order_stops(id, order), 0, "{}", a.issues());
+        let d = a.w.net.line_data(id).unwrap();
+        super::route_search::line_cycle_cost(&a.w.net, id, &d).unwrap()
+    };
+    let (w, [sa, x1, x2, sb]) = detour_fixture();
+    let straight = [sa, x1, x2, sb];
+    let reversed = [x2, x1, sa, sb];
+    let c_straight = cost_of(&straight);
+    let c_reversed = cost_of(&reversed);
+    assert!((c_straight - c_reversed).abs() > 0.001, "fixture premise: costs differ ({c_straight:.3} vs {c_reversed:.3})");
+    let (dearer, cheaper_cost) = if c_straight > c_reversed { (straight, c_reversed) } else { (reversed, c_straight) };
+
+    let mut a = api();
+    a.w = w;
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[sa, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.order_stops(id, &dearer), 0, "{}", a.issues());
+    assert_eq!(a.sort_stops(id), 0, "{}", a.issues());
+    let sorted_cost = super::route_search::line_cycle_cost(&a.w.net, id, &a.w.net.line_data(id).unwrap()).unwrap();
+    assert!(sorted_cost <= cheaper_cost + 0.001, "sorted {sorted_cost:.3} s > cheaper {cheaper_cost:.3} s");
+    let stops_after_first = a.w.net.line_stops(id).to_vec();
+    assert_ne!(stops_after_first.as_slice(), &dearer, "first sort changed the dearer order");
+    assert_eq!(a.sort_stops(id), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_stops(id), stops_after_first.as_slice(), "second sort leaves stops unchanged");
 }
 
 /// No reversing limiter (capacity kind 9) on any of the line's nodes.

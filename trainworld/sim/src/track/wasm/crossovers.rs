@@ -7,7 +7,7 @@
 
 use super::*;
 use super::draw::{BRANCH_CLEAR, PLAT_TURNOUT_CLEAR};
-use crate::track::net::{extract_virtual_hops, path_dir, path_edge, path_key, path_part, PathEntry, DAY_UNKNOWN};
+use crate::track::net::{path_dir, path_edge, path_key, path_part, PathEntry, DAY_UNKNOWN};
 use crate::track::throat::THROAT_MAX_M;
 pub(super) use turns::CycleInput;
 pub(super) use turns::{Laid, MidRun};
@@ -2263,26 +2263,6 @@ fn find_piece_for_spec(net: &Network, spec: &CrossoverSpec) -> Option<(u32, [f64
         }
     }
     best.map(|b| (b.1, b.2, b.3))
-}
-
-/// T-3975: insert `station` into `old` at the slot whose relaxed route uses fewest virtual hops, then least time.
-pub(super) fn relaxed_insert_stops(net: &Network, old: &[u32], station: u32, rules: StopRules) -> Option<Vec<u32>> {
-    if old.contains(&station) {
-        return None;
-    }
-    let mut best: Option<(usize, f64, Vec<u32>)> = None;
-    for slot in super::route_search::slot_indices(old) {
-        let mut stops = old.to_vec();
-        stops.insert(slot, station);
-        let tram = net.stops_tram(&stops);
-        let Ok(hops) = net.route_hops_relaxed(&stops, rules, tram) else { continue };
-        let v_count: usize = hops.iter().map(|(_, _, p)| extract_virtual_hops(p).len()).sum();
-        let time: f64 = hops.iter().flat_map(|(_, _, p)| p.iter()).map(|&e| net.entry_time(e)).sum();
-        if best.as_ref().map_or(true, |b| v_count < b.0 || (v_count == b.0 && time < b.1 - 0.001)) {
-            best = Some((v_count, time, stops));
-        }
-    }
-    best.map(|b| b.2)
 }
 
 /// T-5416: whether a stop edit is adding/moving a stop or removing one. Removals always succeed.

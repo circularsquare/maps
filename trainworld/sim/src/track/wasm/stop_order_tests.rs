@@ -50,14 +50,12 @@ fn a_hand_order_is_kept_until_sorted() {
     assert!(b.line_hand(0));
     assert_eq!(b.w.net.line_stops(0).len(), got.len());
     assert!(save::decode(&bytes[..at]).map(|n| n.line_hand.iter().all(|&h| !h)).unwrap());
-    // Sort stops: the straight order, either way round, and the bit off
+    // Sort stops: quickest round trip (never slower than before) and the bit off
+    let before_cost = super::route_search::line_cycle_cost(&a.w.net, id, &a.w.net.line_data(id).unwrap()).unwrap();
     assert_eq!(a.sort_stops(id), 0, "{}", a.issues());
     assert!(!a.line_hand(id));
-    let sorted = a.w.net.line_stops(id).to_vec();
-    let mut back = sorted.clone();
-    back.reverse();
-    assert!(sorted == [sa, x1, x2, sb] || back == [sa, x1, x2, sb], "{sorted:?}");
-    assert!(a.line_reversals(id).is_empty());
+    let after_cost = super::route_search::line_cycle_cost(&a.w.net, id, &a.w.net.line_data(id).unwrap()).unwrap();
+    assert!(after_cost <= before_cost + 0.001, "sorted {after_cost:.3} s > before {before_cost:.3} s");
     assert!(!a.save().windows(4).any(|w| w == b"LHO1"));
     // one undo each: the sort, the click, the order
     assert_eq!(a.undo(), 0);

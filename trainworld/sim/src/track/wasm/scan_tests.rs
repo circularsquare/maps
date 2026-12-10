@@ -8,16 +8,17 @@ use crate::track::scans::{take, Scan, ALL};
 
 /// Each phase's most runs of each scan, in `ALL`'s order, each max(2n, n + 10) of the count n a passing run gave
 /// (2026-12-08: order 1 5 2 10 2 12, undo 0 3 0 1 2 0, drop end stop 1 5 0 6 2 7, service build 1 0 0 0 0 0;
-/// 2026-12-09: stop hover 0 0 0 0 0 4, stop click 1 6 0 6 4 11). A change
+/// 2026-12-09: stop hover 0 0 0 0 0 4, stop click 1 6 0 6 4 11; 2026-12-10: sort 1 3 0 0 2 190). A change
 /// that makes a figure fail on purpose resets it by the same rule, and its landing report gives the scan, the old and
 /// new count, and why the extra scans are real work and not a loop; a count that drops needs no change.
-const BUDGET: [(&str, [u32; ALL.len()]); 6] = [
+const BUDGET: [(&str, [u32; ALL.len()]); 7] = [
     ("order", [11, 15, 12, 20, 12, 24]),
     ("undo", [10, 13, 10, 11, 12, 10]),
     ("drop end stop", [11, 15, 10, 16, 12, 17]),
     ("stop hover", [11, 16, 10, 16, 14, 22]),
     ("stop click", [11, 16, 10, 16, 14, 22]),
     ("service build", [11, 10, 10, 10, 10, 10]),
+    ("sort", [11, 13, 10, 10, 12, 380]),
 ];
 
 /// Wall-time backstop per phase: 5x the passing run's (0.02-0.13 s), at least 10 s, since tests run side by side.
@@ -101,4 +102,8 @@ fn edit_scans_real_nyc() {
     let t = std::time::Instant::now();
     a.w.svc.update_all(&a.w.net);
     check("service build", t);
+
+    let t = std::time::Instant::now();
+    assert_eq!(a.sort_stops(l), 0, "{}", a.issue_text());
+    check("sort", t);
 }

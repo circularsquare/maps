@@ -482,15 +482,14 @@ fn beats_choice(
     spread(b) < held - 0.001
 }
 
-/// Score candidate `Runs` in one ranking: existing-track cycles (`route_on_track` + `on_track_ok` +
-/// `line_cycle_cost`) alongside proposer cycles (`propose_cycle`, 20 s per crossover included) where no cycle closes
-/// on existing track, keeping only proposals that lay at least one crossover.
-pub(super) fn choose_runs(
+/// Shared scoring loop for `choose_runs` (with proposer) and `cheapest_on_track` (existing track only).
+fn choose_runs_in(
     net: &Network,
     id: u32,
     d0: &LineData,
     cands: &[Runs],
-) -> Option<(usize, Option<LineData>)> {
+    propose: bool,
+) -> Option<(usize, f64, Option<LineData>)> {
     if cands.is_empty() {
         return None;
     }
@@ -506,6 +505,9 @@ pub(super) fn choose_runs(
                 (cost, Some(routed))
             }
             res => {
+                if !propose {
+                    continue;
+                }
                 let target = match &res {
                     Ok(_) => &ld,
                     Err(unrouted) => unrouted,
@@ -530,7 +532,40 @@ pub(super) fn choose_runs(
             }
         }
     }
-    best.map(|(i, _, _, ld)| (i, ld))
+    best.map(|(i, cost, _, ld)| (i, cost, ld))
+}
+
+/// Cheapest candidate `Runs` on existing track only (no proposed crossovers), with its cycle cost and routed line.
+pub(super) fn cheapest_on_track(
+    net: &Network,
+    id: u32,
+    d0: &LineData,
+    cands: &[Runs],
+) -> Option<(usize, f64, LineData)> {
+    let (i, cost, ld) = choose_runs_in(net, id, d0, cands, false)?;
+    Some((i, cost, ld?))
+}
+
+/// Score candidate `Runs` in one ranking: existing-track cycles (`route_on_track` + `on_track_ok` +
+/// `line_cycle_cost`) alongside proposer cycles (`propose_cycle`, 20 s per crossover included) where no cycle closes
+/// on existing track, keeping only proposals that lay at least one crossover.
+pub(super) fn choose_runs(
+    net: &Network,
+    id: u32,
+    d0: &LineData,
+    cands: &[Runs],
+) -> Option<(usize, Option<LineData>)> {
+    choose_runs_in(net, id, d0, cands, true).map(|(i, _, ld)| (i, ld))
+}
+
+/// `choose_runs` also returning the winning cycle's cost in seconds.
+pub(super) fn choose_runs_cost(
+    net: &Network,
+    id: u32,
+    d0: &LineData,
+    cands: &[Runs],
+) -> Option<(usize, f64, Option<LineData>)> {
+    choose_runs_in(net, id, d0, cands, true)
 }
 
 /// Whether run path `p` passes the station it ends at and comes back to it on the track it passed it on, turning back

@@ -185,6 +185,46 @@ fn t4678_shift_click_on_each_split_leg_is_a_one_way_stop() {
     }
 }
 
+/// T-5686: shift-clicking a fresh two-way station on an open line prices its one-way variants on the same pricer and
+/// matches `add_stop` then `one_way_stop` when the station lands interior.
+#[test]
+fn t5686_shift_click_fresh_matches_add_then_one_way() {
+    for right_hand in [true, false] {
+        for pick_s in [false, true] {
+            let (mut a, p, q, n, s) = split_world(right_hand, 1);
+            let click = if pick_s { s } else { n };
+            let l = a.new_line_id();
+            assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+            assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issues());
+
+            let (mut b, p2, q2, n2, s2) = split_world(right_hand, 1);
+            let click2 = if pick_s { s2 } else { n2 };
+            let l2 = b.new_line_id();
+            assert_eq!(b.set_line_with_trains(l2, &[p2, q2], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", b.issues());
+            assert_eq!(b.add_stop(l2, click2), 0, "{}", b.issues());
+            assert_eq!(b.one_way_stop(l2, click2), 0, "{}", b.issues());
+
+            assert_eq!(a.w.net.line_runs(l), b.w.net.line_runs(l2), "rh={right_hand} click={click}");
+            let hits: Vec<(usize, usize, bool)> = a
+                .w
+                .net
+                .line_runs(l)
+                .iter()
+                .enumerate()
+                .filter_map(|(r, run)| {
+                    run.iter()
+                        .position(|st| st.serves == click || st.node == click)
+                        .map(|i| (r, i, run[i].one))
+                })
+                .collect();
+            assert_eq!(hits.len(), 1, "rh={right_hand} click={click}: served by one run, got {hits:?}");
+            let (r, i, one) = hits[0];
+            assert!(one, "rh={right_hand} click={click}: one-way flag set");
+            assert!(i > 0 && i + 1 < a.w.net.line_runs(l)[r].len(), "rh={right_hand} click={click}: interior index {i}");
+        }
+    }
+}
+
 /// Two one-track stations a few metres apart along double track (one complex), one on each track:
 /// a two-way line listing either stops at it its way and at the other the other way; a lone
 /// one-track station is still passed one way (T-3332), until the other is built beside it (T-5674).
