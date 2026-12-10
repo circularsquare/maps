@@ -200,6 +200,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5902 [P3] {L:small-fixes} Achievements wait for final figures
   - Context: Discord 12-07 (Max Xiong): Money train awarded from a brief profit spike while trips were calculating; a newly met achievement is awarded at once. Live and master. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: An achievement is awarded only on figures after trips are calculated
+- T-6067 [P2] {L:small-fixes} Station refusal says how to place it
+  - Context: Her 12-10 on 8800 (artifacts/trainworld/review/her-8800-2026-12-10/track-changes-partway-alert.png): placing a station over a joint gives 'The track changes partway along the platform.', which 'is pretty vague and does not answer my questions for how to place this station'. Say what changes (track count, curve, a joint) and what to do, and mark where.
+  - Goal: A refused station placement names what is in the way and how to move the station so it fits
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -213,7 +216,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3572 [P4] {L:accounts-server} Money and costs much higher on another device
   - Context: Player report (Japanese, via your pad 2026-11-17): "別の端末で自分のアカウントにログインした際に資金がとても多くなり、建設費もとても高くなってしまうバグが発生しています。" (signing in on another device, their money became very large and building costs very high). Reach guess: players who switch devices; a currency shown differently per device. You, 2026-11-17: "we can store currency in save i guess yeah. but like p4 can do whenever".
   - Goal: The chosen currency is stored in each save, so every device shows a game in the currency it was saved in; old saves keep the device's choice (about 1-1.5 h).
-- T-5725 [P1] {L:world-tooling} World plan extents back after the 12-07 wipe (taking, 2026-12-10, agent t5725-extents)
+- T-5725 [P1] {L:world-tooling} World plan extents back after the 12-07 wipe (taking, 2026-12-10, agent t5725)
   - Context: The 12-07 test wipe deleted data/work; everything else is back (state.pkl, world_field, joint files, drives). extents.geojson is not: only a replan writes it, and a bare replan would drop zone rows' extents. Nine queue jobs wait on it: Peru, Ukraine and the plan_edit redraws for DE, IN, BO, PK, CN, KH. The res-9 holds belong to each country's own rebuild.
   - Goal: The plan's extents are back, or made from the plan rows when read so they can't be lost again, and the nine jobs held on them are released.
 - T-5765 [P2] {L:checks} Gemini workers run inside agy's sandbox
@@ -545,7 +548,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6060 [P2] {L:map-look} Traffic thickness changes at stations
   - Context: Her 12-10 screenshot (Tallinn, yellow line between Pallasti and Ulemiste): with traffic drawn as thickness, the width steps halfway between stations, since a segment is drawn at one width and stations no longer cut segments. Wants the step at the station; 'if this is hard we can do it after 0.5'. Needs a plan and an estimate.
   - Goal: With traffic as thickness, a line's width changes only at a station (or where lines join or part), never between two stations
-- T-6066 [P2] {L:map-look} One width rule for every track in every view
+- T-6066 [P2] {L:map-look} One width rule for every track in every view (taking, 2026-12-10, agent t6066)
   - Context: Her 12-10 repeat, about the 5th time (notes/repeats.md 'Bare double vs quad track zoom-out width mismatch'): in Line view at medium zoom, single tracks into a quad track are thinner than the quad's. T-4704, T-5068, T-5130 and T-5265 each patched one view or stroke kind. Diagnosis first: artifacts/trainworld/review/track-width-diagnosis-2026-12-10.md.
   - Goal: Every track is drawn at the same width per zoom in every view, whatever its piece's track count, from one place
 
@@ -646,6 +649,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6030 [P1] {L:track-rework} Loop opening and end changes keep the player's pins
   - Context: Merge G4 (her 12-10 yes): opening a loop on an exact line rebuilds the return run and drops its pinned stops; plus T-5988, a shared end turned through stop keeps its pin in two copies, repaired after edits (store once, the repair goes). Same pin code. About 75 min, Neon; after T-6029.
   - Goal: Opening a loop or turning a shared end into a through stop keeps every stop the player set, stored once
+- T-6069 [P2] {L:track-rework} Direction view for track
+  - Context: Her 12-10 ask: a track colouring mode where every track gets chevrons; two-way grey; one-way coloured by heading (red east, blue west, purple north, yellow south). Right click flips one track's direction; shift click makes it two-way; on a two-way track either sets the direction that agrees with its one-way neighbours. Needs a plan (a new view and controls: ack).
+  - Goal: A Direction view shows every track's way at a glance and sets it with one click
+- T-6068 [P3] {L:track-rework} Joining a quad's outer tracks offers the right track
+  - Context: Her 12-10 (artifacts/trainworld/review/her-8800-2026-12-10/quad-loop-snaps-inner.png): one segment from a quad's lower outer track back to its upper outer track (same way) snaps to the inner track, which runs the wrong way, and is refused; two segments work. Also: making a single track one-way changed which track a line used. Edge case.
+  - Goal: Hovering either outer track shows its own result (placed, or refused with why), and the valid join can be laid in one stroke
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
   - Context: Landings in run order (notes/T-5537-reslice.md, Carbon's fixes in artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md): T-5685 (landed), T-5875, T-5970, T-5971, T-5684 (folds in T-5876), T-5686, T-5683, T-5877, T-5916 (after T-5486), T-5687. Closes when T-5687 lands. Stop edits stop reordering at T-5684; the landings after it are mechanical.
   - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.
