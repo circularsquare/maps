@@ -309,8 +309,13 @@ def park_check():
 
 SHARED_EVERY = 900
 SHARED_MIN = 200 * 10**6
-# Deleted on purpose: rebuildq's rollback backups in data/work (prune_backup) and place_index's .part and .old folders
-SHARED_SKIP = ("pre-*", "*.part", "*.old")
+# Deleted on purpose: rebuildq's rollback backups in data/work (prune_backup), place_index's .part and .old folders,
+# and joint solves' staged working copies in data/built/solve (solve_stage.py)
+SHARED_SKIP = ("pre-*", "*.part", "*.old", "data/built/solve")
+
+
+def _skip_entry(place, name):
+    return any(fnmatch.fnmatch(f"{place}/{name}" if "/" in s else name, s) for s in SHARED_SKIP)
 
 
 def entries(path):
@@ -346,7 +351,7 @@ def shared_listing(root):
         if not e.is_dir():
             out[place] = entry_size(e) + [{}]
             continue
-        kids = {k.name: entry_size(k) for k in entries(e.path) if not any(fnmatch.fnmatch(k.name, s) for s in SHARED_SKIP)}
+        kids = {k.name: entry_size(k) for k in entries(e.path) if not _skip_entry(place, k.name)}
         out[place] = [sum(k[0] for k in kids.values()), sum(k[1] for k in kids.values()), kids]
     return out
 
@@ -386,7 +391,7 @@ def shared_lines(old, new, since, on_purpose=()):
     for place, (b, n, kids) in old.items():
         now = new.get(place)
         gone = {k: l for k, v in kids.items()
-                if f"{place}/{k}" not in on_purpose and (l := lost(v, now and now[2].get(k)))}
+                if f"{place}/{k}" not in on_purpose and not _skip_entry(place, k) and (l := lost(v, now and now[2].get(k)))}
         whole = lost([b, n], now) if now is None or not kids else None
         size, files = whole or [sum(v[i] for v in gone.values()) for i in (0, 1)]
         if not whole and size < SHARED_MIN:

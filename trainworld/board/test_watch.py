@@ -59,6 +59,26 @@ class SharedTest(unittest.TestCase):
                 (line,) = watch.shared_check()
                 self.assertIn(f"({names[i]} ", line)
 
+    def test_solve_stage_is_skipped_while_other_built_entries_are_watched(self):
+        root = testroot.make(self)
+        built = root / "data" / "built"
+        for rel, size in (("solve/casablanca/tree/p.bin", 900), ("worldplan/plan.bin", 500)):
+            (built / rel).parent.mkdir(parents=True, exist_ok=True)
+            (built / rel).write_bytes(b"x" * size)
+        with mock.patch.object(watch, "SHARED_MIN", 100):
+            self.assertEqual(watch.shared_check(), [])
+            listing = json.loads((root / "notes" / "watch-shared.json").read_text(encoding="utf-8"))["places"]
+            self.assertNotIn("solve", listing["data/built"][2])
+            self.assertIn("worldplan", listing["data/built"][2])
+            shutil.rmtree(built / "solve")
+            self.assertEqual(watch.shared_check(), [])
+            shutil.rmtree(built / "worldplan")
+            (line,) = watch.shared_check()
+            self.assertRegex(line, r"^missing: data/built lost 0\.0 MB in 1 files since \d\d-\d\d \d\d:\d\d \(worldplan 0\.0 MB\); ")
+            # An older watch-shared.json that still listed data/built/solve does not alarm on the first check after upgrade.
+            stale = {"data/built": [900, 1, {"solve": [900, 1]}]}
+            self.assertEqual(watch.shared_lines(stale, {"data/built": [0, 0, {}]}, "12-10 12:00"), [])
+
 
 class LandTest(unittest.TestCase):
     def test_finished_unread_trees_are_offered_once_per_set_sim_free_first(self):
