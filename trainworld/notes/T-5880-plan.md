@@ -1,5 +1,13 @@
 # T-5880 plan: a station's push is stored once, in its spread
 
+**Orchestrator 14, 12-10 15:00 (the second Opus review's findings 1 and 2, artifacts/trainworld/claude-reviews/t5880-review.md, taken):**
+- `opened_spreads` also exempts a laid end whose own piece already carries the station's push (`has_own_push`: the split
+  halves a crossover leaves inside the S). Those halves are the station's own tracks (E1), so they recompute with it;
+  refusing them broke mend's cycle crossovers inside an S.
+- Clicking a spread station to start a branch puts the junction past the station's stored S (`branch_end`), not 5 m past
+  the platform end, so branching from a spread station works. What the player will see: a branch started at a spread
+  station leaves after its S curve.
+
 **Orchestrator, 12-10 13:00 (from artifacts/trainworld/review/island-end-i3-diagnosis-2026-12-10.md):** add one step to
 `t5880_station_past_extension_keeps_rails_joined`: delete the station, place a new island at the same anchor, rails meet
 within 1 mm (her 12-10 re-add case). Existing saves' stale eases are T-6070's, not this task's.
