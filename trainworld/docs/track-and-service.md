@@ -1580,7 +1580,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   one no run can take that way is routed through as any stop. The other run keeps the stop in its per-stop arrays as a pass (`run.pass`,
   `Run::away`; placed at its path's node nearest the station; no dwell, no riders, no departures there). A station on
   one-way track keeps the place its click or the player's order gave it, served once at each wherever it is (T-5684).
-  Sort stops replays clicks one station at a time on existing track (`slot_cands` + `cheapest_on_track`), putting stations on one-way track last and deferring any stop that cannot yet close a cycle, and keeps the order only when its round trip is quicker (or the stops had a repeat). Clicked alone, a station on one-way track is a two-way
+  Sort stops replays clicks one station at a time (`slot_cands` + `choose_runs_cost`), putting stations on one-way track last and deferring any stop that cannot yet close a cycle, and keeps the order only when its round trip is quicker (or the stops had a repeat). Clicked alone, a station on one-way track is a two-way
   stop by its pick on the other leg (above); listed with that station, each is a stop of its own served one way
   (T-3605, Anita 2026-11-17), so the stop list and its half dot say where trains stop, and taking one of two side by
   side out leaves the other served one way (its pick is not made again). Shift-clicked, the stop at a station on one-way track

@@ -515,3 +515,111 @@ fn t6043_a_line_turning_only_at_its_ends_counts_no_partway() {
     assert_eq!(a.w.net.runs_partway_reversals(a.w.net.line_runs(id), [a.w.net.line_path(id), &back], false), 4);
     assert_eq!(a.w.net.turn_count(id, a.w.net.line_stops(id), a.w.net.line_path(id)), 4);
 }
+
+/// T-6073: a 3 km built double-track 12-node ring with stations at nodes 0, 5, 6, 9 (A, B, C, D) so arcs are
+/// A-B 5/12 (> L/3), B-C 1/12, C-D 3/12, D-A 3/12; auto crossovers and turnbacks on.
+fn uneven_double_ring() -> (TrackApi, [u32; 4]) {
+    use super::super::super::tests::{edge_with, node, world};
+    use crate::track::wasm::Tracks;
+    let r = 3000.0;
+    let n_ring = 12usize;
+    let step = 2.0 * std::f64::consts::PI / n_ring as f64;
+    let mut w = world();
+    let ns: Vec<u32> = (0..n_ring)
+        .map(|i| {
+            let a = i as f64 * step;
+            node(&mut w, r * a.cos(), r * a.sin(), 0)
+        })
+        .collect();
+    let pi = r / (step * 0.5).cos();
+    for i in 0..n_ring {
+        let a = (i as f64 + 0.5) * step;
+        edge_with(&mut w, ns[i], ns[(i + 1) % n_ring], &[(pi * a.cos(), pi * a.sin())], 0, Tracks::new(2), true).unwrap();
+    }
+    let mut a = crate::track::wasm::test_util::api_rich();
+    a.w = w;
+    let stops = [ns[0], ns[5], ns[6], ns[9]];
+    for (i, &n) in stops.iter().enumerate() {
+        assert_eq!(a.set_station(n, 200, format!("S{i}")), 0, "{}", a.issues());
+    }
+    (a, stops)
+}
+
+/// T-6073: clicking four stations around an uneven double-track ring keeps the clicked order (A B C D) instead of
+/// reordering to A C B because of earlier ends' crossovers; `sort_stops` keeps that order or its reverse.
+#[test]
+fn t6073_ring_clicked_in_order_keeps_its_order() {
+    let (mut a, [sa, sb, sc, sd]) = uneven_double_ring();
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[sa], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_stop(id, sb), 0, "{}", a.issues());
+    assert_eq!(a.add_stop(id, sc), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_stops(id), &[sa, sb, sc], "after clicking A, B, C");
+    let passes_d = a.w.net.line_path(id).iter().any(|&p| {
+        let (u, v) = a.w.net.path_nodes(p);
+        u == sd || v == sd
+    });
+    assert!(!passes_d, "run 0 after C must not pass D");
+    assert_eq!(a.add_stop(id, sd), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_stops(id), &[sa, sb, sc, sd], "after clicking D");
+    assert_eq!(a.sort_stops(id), 0, "{}", a.issues());
+    let sorted = a.w.net.line_stops(id).to_vec();
+    assert!(sorted == vec![sa, sb, sc, sd] || sorted == vec![sd, sc, sb, sa], "sort_stops kept {sorted:?}");
+}
+
+/// T-6073: when auto-build crossovers is off, an end-moving click does not price turnbacks the commit will not lay,
+/// so on the uneven ring with crossovers only at A and B, clicking C takes the quicker existing-track order `[A, C, B]`.
+#[test]
+fn t6073_auto_crossovers_off_keeps_existing_track_order() {
+    let (mut a, [sa, sb, sc, _]) = uneven_double_ring();
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[sa], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_stop(id, sb), 0, "{}", a.issues());
+    crate::track::wasm::test_util::auto_off(&mut a);
+    assert_eq!(a.add_stop(id, sc), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_stops(id), &[sa, sc, sb], "auto crossovers off prices existing track only");
+}
+
+/// T-6073: when two end-moving proposal winners tie on cycle cost (`[A, B, C]` append vs `[C, A, B]` prepend on a
+/// 5-node ring where A-B is 1/5 and B-C = C-A = 2/5), `beats_choice` breaks the tie in favour of append (D4).
+#[test]
+fn t6073_beats_choice_prefers_append_on_tied_proposals() {
+    use super::super::super::tests::{edge_with, node, world};
+    use crate::track::wasm::Tracks;
+    let r = 3000.0;
+    let n_ring = 5usize;
+    let step = 2.0 * std::f64::consts::PI / n_ring as f64;
+    let mut w = world();
+    let ns: Vec<u32> = (0..n_ring)
+        .map(|i| {
+            let a = i as f64 * step;
+            node(&mut w, r * a.cos(), r * a.sin(), 0)
+        })
+        .collect();
+    let pi = r / (step * 0.5).cos();
+    for i in 0..n_ring {
+        let a = (i as f64 + 0.5) * step;
+        edge_with(&mut w, ns[i], ns[(i + 1) % n_ring], &[(pi * a.cos(), pi * a.sin())], 0, Tracks::new(2), false).unwrap();
+    }
+    let mut a = crate::track::wasm::test_util::api_rich();
+    a.w = w;
+    let [sa, sb, sc] = [ns[0], ns[1], ns[3]];
+    for (i, &n) in [sa, sb, sc].iter().enumerate() {
+        assert_eq!(a.set_station(n, 200, format!("S{i}")), 0, "{}", a.issues());
+    }
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[sa], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_stop(id, sb), 0, "{}", a.issues());
+    assert_eq!(a.add_stop(id, sc), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_stops(id), &[sa, sb, sc], "append beats tied prepend proposal");
+}
+
+/// T-6073: `propose_cands` shared by `lay_input` and `choose_runs_in` restricts proposals to turnbacks once an
+/// existing-track cycle closes under `MidRun::UntilClosed`.
+#[test]
+fn t6073_propose_cands_turns_only_once_closed() {
+    use super::super::crossovers::{propose_cands, MidRun};
+    assert!(propose_cands(MidRun::UntilClosed, true).turns_only);
+    assert!(!propose_cands(MidRun::UntilClosed, false).turns_only);
+    assert!(!propose_cands(MidRun::Lay, true).turns_only);
+}

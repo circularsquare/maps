@@ -10,7 +10,7 @@ use super::draw::{BRANCH_CLEAR, PLAT_TURNOUT_CLEAR};
 use crate::track::net::{path_dir, path_edge, path_key, path_part, PathEntry, DAY_UNKNOWN};
 use crate::track::throat::THROAT_MAX_M;
 pub(super) use turns::CycleInput;
-pub(super) use turns::{Laid, MidRun};
+pub(super) use turns::{propose_cands, Laid, MidRun};
 
 #[path = "detour.rs"]
 mod detour;

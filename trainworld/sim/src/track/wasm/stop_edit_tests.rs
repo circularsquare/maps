@@ -394,8 +394,9 @@ fn t5685_click_path_is_the_commit() {
             assert!(check_click(&mut a, id, s, &format!("detour s={s}")), "detour s={s}: non-empty hover");
         }
         let stops = a.w.net.line_stops(id);
-        assert!(stops.contains(&x1) && stops.contains(&x2), "detour stops include x1 and x2: {stops:?}");
-        assert!(a.line_reversals(id).is_empty());
+        assert_eq!(stops, &[x2, x1, sa, sb], "detour clicks take the quicker route reversing at A: {stops:?}");
+        let rev_stops: Vec<u32> = a.line_reversals(id).into_iter().map(|i| a.w.svc.lines[id as usize].stops[i as usize]).collect();
+        assert_eq!(rev_stops, vec![sa], "partway reversal is at A");
     }
 
     // 3. turn_tests::teardrop

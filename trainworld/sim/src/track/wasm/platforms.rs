@@ -4,7 +4,7 @@
 use super::crossovers::{CycleInput, EditKind, PendingLineEdit, PlacerOutcome};
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{Candidates, PathEntry, path_dir, path_edge, path_key, EXACT_ONLY as ONLY};
+use crate::track::net::{PathEntry, path_dir, path_edge, path_key, EXACT_ONLY as ONLY};
 use crate::track::runs::{Pin, RunStop, Runs, autofill, exact_closed, matches_plat, remove_at};
 
 /// A `line_platforms` row's place where its platform names no track (a station by the node's axis, one platform a way).
@@ -484,31 +484,35 @@ pub(super) fn settle_edit(net: &Network, id: u32, d: &mut LineData, keep_kind: b
     net.set_via_runs(d)
 }
 
-/// Whether candidate `(c_new, ld_new)` beats `(c_old, ld_old)` under `choose_runs`'s single ranking: lower cycle
-/// cost wins, ties within `0.001` s broken by click order (appended after `d0`'s last stop), then smaller
-/// `stop_spread` (cached in `old_spread`), then earlier candidate.
+/// Whether candidate `(c_new, r_new, ld_new)` beats `(c_old, r_old, ld_old)` under `choose_runs`'s single ranking:
+/// lower cycle cost wins, ties within `0.001` s broken by click order (appended after `d0`'s last stop), then smaller
+/// `stop_spread` (cached in `old_spread`, when both have routed lines), then earlier candidate.
 fn beats_choice(
     net: &Network,
     id: u32,
     d0: &LineData,
-    old: (f64, Option<&LineData>),
+    old: (f64, &Runs, Option<&LineData>),
     old_spread: &mut Option<f64>,
-    new: (f64, Option<&LineData>),
+    new: (f64, &Runs, Option<&LineData>),
 ) -> bool {
-    let (c_old, ld_old) = old;
-    let (c_new, ld_new) = new;
+    let (c_old, r_old, ld_old) = old;
+    let (c_new, r_new, ld_new) = new;
     if c_new < c_old - 0.001 {
         return true;
     }
     if c_new > c_old + 0.001 {
         return false;
     }
-    let (Some(a), Some(b)) = (ld_old, ld_new) else { return false };
-    let appended = |ld: &LineData| !d0.stops.is_empty() && ld.stops.first() == d0.stops.first() && ld.stops.last() != d0.stops.last();
-    let (a_old, a_new) = (appended(a), appended(b));
+    let appended = |r: &Runs| {
+        !d0.runs[0].is_empty()
+            && r[0].first().map(|s| s.serves) == d0.runs[0].first().map(|s| s.serves)
+            && r[0].last().map(|s| s.serves) != d0.runs[0].last().map(|s| s.serves)
+    };
+    let (a_old, a_new) = (appended(r_old), appended(r_new));
     if a_new != a_old {
         return a_new;
     }
+    let (Some(a), Some(b)) = (ld_old, ld_new) else { return false };
     let spread = |ld: &LineData| {
         let rr = ld.run_rules(net);
         super::route_search::stop_spread(net, &ld.stops, &ld.path, ld.rules(&rr, id))
@@ -517,18 +521,31 @@ fn beats_choice(
     spread(b) < held - 0.001
 }
 
-/// Shared scoring loop for `choose_runs` (with proposer) and `cheapest_on_track` (existing track only).
+/// First and last served stop of each run, to detect slots that move a line end (which change which turnbacks exist).
+fn run_ends(runs: &Runs) -> [Option<u32>; 4] {
+    [
+        runs[0].first().map(|s| s.serves),
+        runs[0].last().map(|s| s.serves),
+        runs[1].first().map(|s| s.serves),
+        runs[1].last().map(|s| s.serves),
+    ]
+}
+
+/// Shared scoring loop for `choose_runs` and `choose_runs_cost`: prices each candidate as the cycle its commit builds
+/// (existing track, plus `propose_cycle` at D1's 20 s per laid crossover whenever `auto_xo` is on and the candidate
+/// moves a line end, or when no cycle closes on existing track).
 fn choose_runs_in(
     net: &Network,
     id: u32,
     d0: &LineData,
     cands: &[Runs],
-    propose: bool,
+    auto_xo: bool,
 ) -> Option<(usize, f64, Option<LineData>)> {
     if cands.is_empty() {
         return None;
     }
 
+    let d0_ends = run_ends(&d0.runs);
     let mut best: Option<(usize, f64, Option<f64>, Option<LineData>)> = None;
     for (i, cand) in cands.iter().enumerate() {
         let mut ld = d0.clone();
@@ -539,12 +556,22 @@ fn choose_runs_in(
         let (cost, routed) = match route_on_track(net, id, &ld) {
             Ok(routed) if on_track_ok(net, id, &routed, false) => {
                 let Some(cost) = super::route_search::line_cycle_cost(net, id, &routed) else { continue };
-                (cost, Some(routed))
+                if auto_xo && run_ends(&routed.runs) != d0_ends {
+                    let post = unrouted(net, &routed);
+                    let mut filter = super::crossovers::propose_cands(super::crossovers::MidRun::UntilClosed, true);
+                    if let Some(p) = CycleInput::of(net, id, &post, false)
+                        .and_then(|inp| net.propose_cycle(&inp.runs(), &mut filter))
+                        .filter(|p| !p.laid.is_empty() && p.cycle.cost_s < cost)
+                    {
+                        (p.cycle.cost_s, None)
+                    } else {
+                        (cost, Some(routed))
+                    }
+                } else {
+                    (cost, Some(routed))
+                }
             }
             res => {
-                if !propose {
-                    continue;
-                }
                 let target = match &res {
                     Ok(_) => &ld,
                     Err(unrouted) => unrouted,
@@ -553,7 +580,8 @@ fn choose_runs_in(
                     continue;
                 }
                 let Some(inp) = CycleInput::of(net, id, target, false) else { continue };
-                let Some(p) = net.propose_cycle(&inp.runs(), &mut Candidates::default()) else { continue };
+                let mut filter = super::crossovers::propose_cands(super::crossovers::MidRun::UntilClosed, false);
+                let Some(p) = net.propose_cycle(&inp.runs(), &mut filter) else { continue };
                 if p.laid.is_empty() {
                     continue;
                 }
@@ -563,7 +591,7 @@ fn choose_runs_in(
         match &mut best {
             None => best = Some((i, cost, None, routed)),
             Some(b) => {
-                if beats_choice(net, id, d0, (b.1, b.3.as_ref()), &mut b.2, (cost, routed.as_ref())) {
+                if beats_choice(net, id, d0, (b.1, &cands[b.0], b.3.as_ref()), &mut b.2, (cost, cand, routed.as_ref())) {
                     *b = (i, b.1.min(cost), None, routed);
                 }
             }
@@ -572,37 +600,29 @@ fn choose_runs_in(
     best.map(|(i, cost, _, ld)| (i, cost, ld))
 }
 
-/// Cheapest candidate `Runs` on existing track only (no proposed crossovers), with its cycle cost and routed line.
-pub(super) fn cheapest_on_track(
-    net: &Network,
-    id: u32,
-    d0: &LineData,
-    cands: &[Runs],
-) -> Option<(usize, f64, LineData)> {
-    let (i, cost, ld) = choose_runs_in(net, id, d0, cands, false)?;
-    Some((i, cost, ld?))
-}
-
-/// Score candidate `Runs` in one ranking: existing-track cycles (`route_on_track` + `on_track_ok` +
-/// `line_cycle_cost`) alongside proposer cycles (`propose_cycle`, 20 s per crossover included) where no cycle closes
-/// on existing track, keeping only proposals that lay at least one crossover.
+/// Score candidate `Runs` in one ranking, priced as the cycle its commit builds: existing-track cycles
+/// (`route_on_track` + `on_track_ok` + `line_cycle_cost`) alongside proposer cycles (`propose_cycle`, 20 s per
+/// crossover included) where `auto_xo` is on and a candidate moves a line end (turnbacks only) or no cycle closes on
+/// existing track, keeping only proposals that lay at least one crossover.
 pub(super) fn choose_runs(
     net: &Network,
     id: u32,
     d0: &LineData,
     cands: &[Runs],
+    auto_xo: bool,
 ) -> Option<(usize, Option<LineData>)> {
-    choose_runs_in(net, id, d0, cands, true).map(|(i, _, ld)| (i, ld))
+    choose_runs_in(net, id, d0, cands, auto_xo).map(|(i, _, ld)| (i, ld))
 }
 
-/// `choose_runs` also returning the winning cycle's cost in seconds.
+/// `choose_runs` also returning the winning cycle's cost in seconds, priced as the cycle its commit builds.
 pub(super) fn choose_runs_cost(
     net: &Network,
     id: u32,
     d0: &LineData,
     cands: &[Runs],
+    auto_xo: bool,
 ) -> Option<(usize, f64, Option<LineData>)> {
-    choose_runs_in(net, id, d0, cands, true)
+    choose_runs_in(net, id, d0, cands, auto_xo)
 }
 
 /// Whether run path `p` passes the station it ends at and comes back to it on the track it passed it on, turning back
@@ -951,8 +971,9 @@ impl TrackApi {
             // the cheapest insert served both ways is where the station goes (§2.1 step 5), pinned in the priced stop
             // order (`routed.stops` after `simple_split`); other inserts only where the clicked platform can't be
             // reached there
+            let auto_xo = self.turnbacks_enabled();
             let at = self.with_pre_ops(&pre_ops, |net| {
-                choose_runs(net, id, &d, &bases).map(|(i, ld)| {
+                choose_runs(net, id, &d, &bases, auto_xo).map(|(i, ld)| {
                     ld.map(|routed| crate::track::runs::autofill_in(net, &d.runs, &routed.stops, d.one_way, None, &cx))
                         .unwrap_or_else(|| bases[i].clone())
                 })
@@ -1081,10 +1102,11 @@ impl TrackApi {
         let not_closed = |ex: &Runs| exact_closed(&ex[0]) == was_closed;
         cands.retain(not_closed);
 
+        let auto_xo = self.turnbacks_enabled();
         let best = self.with_pre_ops(&pre_ops, |net| {
             let mut all: Vec<Runs> = end_exts.into_iter().filter(not_closed).collect();
             all.extend(cands);
-            choose_runs(net, id, &d, &all).map(|(i, _)| all.swap_remove(i))
+            choose_runs(net, id, &d, &all, auto_xo).map(|(i, _)| all.swap_remove(i))
         });
         if let Some(best) = best {
             return Ok((best, pre_ops, EditKind::Add));
@@ -1111,8 +1133,9 @@ impl TrackApi {
         if cands.is_empty() {
             return None;
         }
+        let auto_xo = self.turnbacks_enabled();
         let best = self.with_pre_ops(pre_ops, |net| {
-            choose_runs(net, id, d0, &cands).map(|(i, _)| i)
+            choose_runs(net, id, d0, &cands, auto_xo).map(|(i, _)| i)
         });
         best.map(|i| cands.swap_remove(i))
     }

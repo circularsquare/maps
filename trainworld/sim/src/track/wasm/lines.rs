@@ -85,7 +85,7 @@ impl TrackApi {
         self.commit_stop_edit(id, d, true, Some(stops))
     }
     /// Put an open normal rail line's stops in the order with the quickest round trip: replay clicks one station at a
-    /// time on existing track (`slot_cands` + `cheapest_on_track`), stations on one-way track last, keeping the result
+    /// time (`slot_cands` + `choose_runs_cost`), stations on one-way track last, keeping the result
     /// only when its cycle is quicker than the line's now (or the stops had a repeat). Loops and exact lines keep their
     /// stops.
     pub fn sort_stops(&mut self, id: u32) -> u32 {
@@ -129,8 +129,18 @@ impl TrackApi {
                     let mut deferred = Vec::new();
                     for s in pending {
                         let cands = slot_cands(net, id, &partial, &d.runs, s, false, &cx);
-                        if let Some((_, c, routed)) = super::platforms::cheapest_on_track(net, id, &partial, &cands) {
-                            partial = routed;
+                        if let Some((idx, c, routed)) = super::platforms::choose_runs_cost(net, id, &partial, &cands, self.turnbacks_enabled()) {
+                            match routed {
+                                Some(r) => partial = r,
+                                None => {
+                                    let mut next = partial.clone();
+                                    next.runs = cands[idx].clone();
+                                    next.path.clear();
+                                    next.back = None;
+                                    next.sync_stops(net);
+                                    partial = super::platforms::route_existing(net, id, &next, false).unwrap_or(next);
+                                }
+                            }
                             cost = c;
                         } else {
                             deferred.push(s);
@@ -579,8 +589,9 @@ impl TrackApi {
                         _ => end_cands.push(cand),
                     }
                 }
-                let one_win = super::platforms::choose_runs_cost(net, id, &d, &one_cands);
-                let end_win = super::platforms::choose_runs_cost(net, id, &d, &end_cands);
+                let auto_xo = self.turnbacks_enabled();
+                let one_win = super::platforms::choose_runs_cost(net, id, &d, &one_cands, auto_xo);
+                let end_win = super::platforms::choose_runs_cost(net, id, &d, &end_cands, auto_xo);
                 let chosen = match (one_win, end_win) {
                     (Some((_, oc, _)), Some((j, ec, _))) if ec < oc - 0.001 => Some(end_cands.swap_remove(j)),
                     (Some((i, _, _)), _) => Some(one_cands.swap_remove(i)),
@@ -1133,7 +1144,7 @@ impl TrackApi {
         }
         let cx = crate::track::complexes::ComplexesOnce::new();
         let cands = slot_cands(net, id, &d, &d.runs, station, no_pick, &cx);
-        let (i, _) = super::platforms::choose_runs(net, id, &d, &cands)?;
+        let (i, _) = super::platforms::choose_runs(net, id, &d, &cands, self.turnbacks_enabled())?;
         Some(cands[i].clone())
     }
 

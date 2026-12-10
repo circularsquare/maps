@@ -46,6 +46,13 @@ pub(in crate::track::wasm) enum MidRun {
     Never,
 }
 
+/// Proposer candidate filter shared by `lay_input` and `platforms::choose_runs_in`: once an existing-track cycle
+/// closes under `MidRun::UntilClosed`, only turnback crossovers are considered (mid-run lane changes become a detour
+/// offer instead).
+pub(in crate::track::wasm) fn propose_cands(mid: MidRun, closed_on_track: bool) -> Candidates {
+    Candidates { turns_only: closed_on_track && mid == MidRun::UntilClosed, ..Candidates::default() }
+}
+
 impl TrackApi {
     /// Unsketch and release everything `laid` gained since `mark`.
     fn unlay_to(&mut self, laid: &mut Laid, mark: [usize; 8]) {
@@ -232,7 +239,7 @@ impl TrackApi {
                     best_closed = ex.cost_s;
                     mark_closed = out.mark();
                 }
-                if mid == MidRun::UntilClosed {
+                if propose_cands(mid, true).turns_only {
                     cands.turns_only = true;
                 }
             }

@@ -1227,8 +1227,8 @@ others. Only a no-route refusal (`LinePath`) names the two stops, the list as it
 "Trains can't get from {a} to {b} without turning back at a junction." for the first two stops in a row
 with no route even ignoring track ways (`order_fault`); one-way, tram, and crossover-room refusals show their own issue instead. While a line set this way, or any open line whose trains reverse partway, has its stops edited, the Stops heading has
 a **Sort stops** button (hover "Put the stops in the order with the quickest round trip"; `sortStops`,
-`sort_stops`): on an open normal rail line, the stops, each station once, go in again one at a time on existing track
-via the click pricer (`slot_cands` and `cheapest_on_track`, stations on one-way track last), that order is
+`sort_stops`): on an open normal rail line, the stops, each station once, go in again one at a time
+via the click pricer (`slot_cands` and `choose_runs_cost`, stations on one-way track last), that order is
 taken when its round trip is quicker (or the stops had a repeat), and the line follows the game's order again; one undo.
 
 **Exact stops** (T-4896, T-3981, T-5122, T-5143, T-5416; `ExactStops.tsx`, `exactRows.ts`, `map/stopMarkers.ts`, `map/stopCircleLayout.ts`, `TrackApi::set_line_exact`, notes/T-3980.md, notes/T-3981.md, notes/T-5122.md, notes/T-5143.md, notes/T-5416.md): while a rail line's stops are
