@@ -711,20 +711,21 @@ def follow(run):
 
 
 HISTORY_SCRIPT = HERE / "trainworld" / "board" / "history.py"
+WATCH_SCRIPT = HERE / "trainworld" / "board" / "watch.py"
 
 
-def history_loop():
-    """Once an hour, count the board's open tasks (T-3504): history.py adds a row when the last is 50+ minutes old
-    and rewrites the board's history.json. Checked every 5 minutes; a failure waits for the next check."""
+def script_loop(script, args, every, timeout):
+    """Run a trainworld script every `every` seconds with no window; a failure or timeout waits for the next run.
+    history.py record counts the board's open tasks (T-3504); watch.py tick is the board watch (T-6038)."""
     while True:
-        if HISTORY_SCRIPT.exists():
+        if script.exists():
             try:
-                subprocess.run([sys.executable, str(HISTORY_SCRIPT), "record"], cwd=str(HERE), timeout=120,
+                subprocess.run([sys.executable, str(script), *args], cwd=str(HERE), timeout=timeout,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             except (OSError, subprocess.SubprocessError):
                 pass
-        time.sleep(300)
+        time.sleep(every)
 
 
 class Server(http.server.ThreadingHTTPServer):
@@ -794,7 +795,9 @@ def serve(port):
                  f"Or pick another: python serve.py {port + 1}")
     global PORT
     PORT = port
-    threading.Thread(target=history_loop, daemon=True).start()
+    threading.Thread(target=script_loop, args=(HISTORY_SCRIPT, ["record"], 300, 120), daemon=True).start()
+    if port == 8800:  # one board watch: a second server on another port never sends twice
+        threading.Thread(target=script_loop, args=(WATCH_SCRIPT, ["tick"], 60, 1800), daemon=True).start()
     for name in INBOX_ANNOUNCE:
         try:
             ann = inbox_announcer(name)

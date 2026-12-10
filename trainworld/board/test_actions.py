@@ -284,6 +284,52 @@ class ActionsTest(unittest.TestCase):
             self.assertEqual(ann.root, serve.HERE / "trainworld")
             self.assertIsNone(serve.inbox_announcer("other"))
 
+    def test_serve_script_loop_runs_the_watch_tick_without_a_window(self):
+        maps_root = str(HERE.parents[1])
+        if maps_root not in sys.path:
+            sys.path.insert(0, maps_root)
+        import serve
+
+        class Stop(Exception):
+            pass
+
+        with mock.patch.object(serve.subprocess, "run") as run, mock.patch.object(serve.time, "sleep", side_effect=Stop):
+            with self.assertRaises(Stop):
+                serve.script_loop(serve.WATCH_SCRIPT, ["tick"], 60, 1800)
+        cmd, kw = run.call_args[0][0], run.call_args[1]
+        self.assertEqual(cmd[1:], [str(serve.WATCH_SCRIPT), "tick"])
+        self.assertEqual(kw["timeout"], 1800)
+        self.assertEqual(kw["creationflags"], getattr(serve.subprocess, "CREATE_NO_WINDOW", 0))
+
+    def test_serve_on_another_port_starts_no_watch_loop(self):
+        maps_root = str(HERE.parents[1])
+        if maps_root not in sys.path:
+            sys.path.insert(0, maps_root)
+        import serve
+        started = []
+
+        class FakeThread:
+            def __init__(self, target=None, args=(), daemon=None):
+                started.append(args[0] if args else target)
+
+            def start(self):
+                pass
+
+        class StopServe(Exception):
+            pass
+
+        httpd = mock.MagicMock()
+        httpd.__enter__.side_effect = StopServe
+        for port in (8801, 8800):
+            started.clear()
+            with mock.patch.object(serve.threading, "Thread", FakeThread), \
+                    mock.patch.object(serve, "Server", return_value=httpd), \
+                    mock.patch.object(serve, "INBOX_ANNOUNCE", []), mock.patch.object(serve, "PORT", serve.PORT):
+                with self.assertRaises(StopServe):
+                    serve.serve(port)
+            self.assertIn(serve.HISTORY_SCRIPT, started)
+            self.assertEqual(serve.WATCH_SCRIPT in started, port == 8800)
+
 
 if __name__ == "__main__":
     unittest.main()
