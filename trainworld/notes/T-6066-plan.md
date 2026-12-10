@@ -4,7 +4,8 @@ Written 12-10 against master 30b74fdbd. Diagnosis: `artifacts/trainworld/review/
 (why T-5265 didn't hold: T-5750's `lfd = member ? 1 : lfw`, b8dbf7aea). Her rule, 12-10 ~12:50: "lets have all 3 of
 these cases be same width yes" (bare track drawn track by track; far out, a double or quad as one stroke; coloured
 lines on single and double). Paths are under `trainworld/app/src/` unless they start with `trainworld/`. Nothing here
-was run.
+was run. Revised after Neon's check (notes/T-6066-check.md, PASS WITH FIXES): its four fixes are folded in, marked
+"check fix N". The exact z14-15.5 double width waits until she sees this on 8800 (the optional second landing).
 
 ## Simplest model and invariant
 - **Invariant (R38, rewritten to her 12-10 rule): a stroke's width is decided by its kind (bare track, line, view),
@@ -40,7 +41,8 @@ was run.
   - `lfd` and `member` are read only for blueprint and ghost (`bpShape`), which keep `SINGLE_WIDTH`/`DOUBLE_WIDTH`
     with their easing and their 2 px double floor (T-3136, T-4704).
   - Built strokes: `tk` is `TRACK_K` for track, `LINE_K` for lines, 1 for tram, turn-back and Traffic lines;
-    `lineK` reads it. No track-count term.
+    `lineK` reads it. No track-count term. `tkShape` (which reads `lfd`) is evaluated only inside the `bpShape` branch,
+    so the `trafficLine`..`lineK` slice that bandConstants.test.ts evaluates never reads `lfd` (check fix 3).
   - `eachCore` goes: in Level/Speed/Profit each track is `core`, the same as single.
   - Bare track one stroke stays `max(core, core + G)` with `bw = core`; track by track `mix(core, lt, t)` for every
     count. Lines keep `grow` (it is the pair stroke covering both rails, T-5878, not a count factor).
@@ -52,20 +54,29 @@ was run.
   - `rampEndSizes`: built single and double from `trackPx` and `pieceOuterPx`; blueprint slots unchanged.
   - The box-through widths in `drawStations` (`singleHalf`, `doubleOuter`): from `trackPx` instead of raw `wTrack`,
     so they match what the shader draws.
-- **`map/networkLines.ts#strokeFlags`:** line strokes stop setting `F_MEMBER`; after this change nothing reads it on a
-  line stroke (`lineAhead.ts` copies it through; keep the copy, it is harmless, or drop it in the same edit).
+- **`map/networkLines.ts#strokeFlags`: unchanged.** `F_MEMBER` stays on line strokes: a planned line on blueprint
+  (`bpLine`, part of `bpShape`) still reads it to match the blueprint bundle's middle under it (check fix 1). The
+  shader ignores it for built lines.
 - **Docs:** `trainworld/docs/track-rules.md` R38 rewritten to the invariant above (her 12-10 rule), test column
   `strokeWidth.test.ts`; `trainworld/docs/ui-map.md` the built-track paragraph (the `T-5130 ... T-5750` sentences)
-  replaced by two sentences stating the rule and the two widths.
+  replaced by two sentences stating the rule and the two widths, and the "each on its own" item's `T-5750: using
+  DOUBLE_WIDTH and 1 px floor` clause (the bundle-member line, about 18 lines below) rewritten to `trackPx` (check fix 4).
+- **Known, kept:** while a double's lines part into two lanes (G 7 to 10 px, about half a zoom level near z17), each
+  lane is `0.5 * (max(core, G + lt) - gap)`, not single's `mix(core, lt, t)`: T-658's "the gap opens from the middle
+  while the pair's width stays" (her 10-19). Changing it would make the pair's outer width jump when the lanes part.
+  Out of scope; named so the test below doesn't assert it.
 
 ## Readers, from a search (each with its owner after the change)
 - `SINGLE_WIDTH`, `DOUBLE_WIDTH`: rendererShaders.ts:28 (def), :293 (bp/ghost only after), rendererDraw.ts:19, :73,
   :218, :342, :347 -> `strokeWidth.ts` for built, rendererShaders.ts for blueprint/ghost.
 - `DOUBLE_FLOOR_PX`: rendererShaders.ts:31, :398 (blueprint/ghost only already).
 - `F_MEMBER`: set at networkEdges.ts:616, :646, networkLines.ts:1095, trackStrokes.ts:206, :277, lineAhead.ts:90;
-  read only at rendererShaders.ts:287 -> after: read for `bpShape` only.
+  read only at rendererShaders.ts:287 -> after: read for `bpShape` only (bare blueprint, ghost, `bpLine`).
 - `lfd`, `tk`, `tkShape`, `lineK`, `eachCore`: rendererShaders.ts:288, :293-297, :334, :338, :342-344, :356, :398;
   bandConstants.test.ts:90-98 (slices `trafficLine` .. `lineK`, loops `lfd`).
+- `SINGLE_WIDTH`, `DOUBLE_WIDTH` in tests: bandConstants.test.ts:3, :15 (the band kinds list), :30 -> :15 also lists
+  `TRACK_K` and `LINE_K` from `strokeWidth.ts` (the built kinds after the change).
+- `LINE_PX` in tests: stationWidth.test.ts:8, :15 (works through the rendererParts.ts re-export).
 - `bareApart`, `laneOffPx`: rendererDraw.ts:218-223, :227, :264; rendererParts.ts:109; renderer.ts:226; pick.ts:155;
   lineTool.ts:110-117; trackSnap.ts:33, :346, :436; trackStrokes.ts:499-542 (`railHit`); railHit.test.ts:37-39;
   crossoverPick.test.ts:38. Owner: `laneOffPx` in rendererParts.ts; only its `bareApart` input moves.
@@ -78,7 +89,6 @@ was run.
 - `eachCore` and its Level/Speed/Profit half-width branch.
 - The `DOUBLE_WIDTH` `bareApart` threshold; `rampEndSizes`' `each`/`dCore` split for built track; the cover's
   separate `sCore`.
-- `F_MEMBER` on line strokes (networkLines.ts `strokeFlags`).
 - `wTrack`'s inline stops in rendererDraw.ts (moved to `strokeWidth.ts`).
 - strokeWidth.test.ts's "single thinner than double" assert; the `lfd` loop in bandConstants.test.ts.
 - The T-5130/T-5265/T-5733/T-5750 history sentences in ui-map.md and the shader comment above `bareOpen`.
@@ -93,7 +103,7 @@ until its tracks show apart. Blueprint and the track ghost look as before. No ne
 
 ## Edit time
 No change: widths are per-frame uniforms and constants in the shader; no scan, no cache skipped, no per-edit work.
-Stroke flags lose one bit on line strokes (no rebuild cost).
+Stroke flags are unchanged.
 
 ## Derived state
 None. The shader constants are interpolated from `strokeWidth.ts` at compile, as `SINGLE_WIDTH` is now.
@@ -103,7 +113,6 @@ None. The shader constants are interpolated from `strokeWidth.ts` at compile, as
 - `trainworld/app/src/map/rendererShaders.ts`
 - `trainworld/app/src/map/rendererDraw.ts`
 - `trainworld/app/src/map/rendererParts.ts` (re-export of `LINE_PX`)
-- `trainworld/app/src/map/networkLines.ts`
 - `trainworld/app/src/map/strokeWidth.test.ts`
 - `trainworld/app/src/map/bandConstants.test.ts`
 - `trainworld/docs/track-rules.md` (R38), `trainworld/docs/ui-map.md`
@@ -114,13 +123,18 @@ None. The shader constants are interpolated from `strokeWidth.ts` at compile, as
   `npx vite-node src/map/railHit.test.ts`, `npx vite-node src/map/crossoverPick.test.ts`
 - `node trainworld/checks/gates.mjs --change fix`
 - **strokeWidth.test.ts must show:**
-  - For Line view track, Level/Speed/Profit track and Line view lines, at growth 0, 0.25, 0.5, 1 and parting
-    0, 0.5, 1, in every lane mode the renderer draws (0, 2, 3): the drawn `w` of one track is the same for single,
-    double (`a_lane` 1), bundle member, crossover and an open station split.
+  - Bare track (Line view track, Level/Speed/Profit track), at growth 0, 0.25, 0.5, 1 and parting 0, 0.5, 1, in
+    every lane mode the renderer draws (0, 2, 3): the drawn `w` of one track is the same for single, double
+    (`a_lane` 1), bundle member, crossover and an open station split.
+  - Line view lines (check fix 2): `core` the same on every shape everywhere; drawn `w` the same on every shape at
+    growth 0 and parting 0 (mode 0) and at parting 1 (modes 2, 3); single, bundle member, crossover and split the same
+    at every growth and parting. A double's line is not compared mid-parting or with growth (T-658's lanes and the
+    pair stroke's `grow`, both kept).
   - A double's one stroke is `trackPx + G` (its tracks at their true spacing).
   - Traffic view lines unchanged (riders' width on every shape); blueprint double still wider than single far out.
   - The T-5878 pair-stroke coverage block still passes unchanged. If it fails, stop and report the view and zoom.
-- **bandConstants.test.ts:** the `lineK` slice without `lfd`; Line view lines still not 1, Traffic lines 1.
+- **bandConstants.test.ts:** the `lineK` slice evaluates with no `lfd` in its env (the `lfd` loop goes); Line view
+  lines still not 1, Traffic lines 1; the kinds list at :15 covers `TRACK_K` and `LINE_K`.
 - **One game run** (app logic row): on a new NYC game by the player's path, a double given Add a track twice (as
   `trainworld/checks/t3166-quad.mjs` part A does) with a single track built off its end; screenshots at z13, z15,
   z16.5 in Line view, bare and with a line on it, and in Level view, through `node trainworld/checks/play.mjs` on the
