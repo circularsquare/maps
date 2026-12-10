@@ -24,7 +24,7 @@ Anita + Fable 12-05:
 
 ## Running agents
 
-- **How many**: "Current settings". Below the target, the board watch's idle line asks for another agent and gives the launch line of the top Up next task whose planned files are free. During a freeze only ready in-scope work counts. Heavy agents (Rust builds, big saves) can fill the machine with fewer; start one when its work is ready, not to fill a slot.
+- **How many**: "Current settings". Below the target, the board watch's idle line asks for another agent and gives the launch line of the top Up next task (without `--files`; copy them from the plan's production files). During a freeze only ready in-scope work counts. Heavy agents (Rust builds, big saves) can fill the machine with fewer; start one when its work is ready, not to fill a slot.
 - **Plan check**: every plan (one of 20 minutes or less goes in with `--trivial`) gets the one plan check, read-only, from the other model (her 12-08): `gemini_audit.py` (Neon) on a Claude plan, `claude_audit.py` (Opus) on a Gemini plan, `--out notes/<id>-check.md`. Every plan has a plain paragraph "What the player will see" (Fable 12-08). The check asks, one verdict line each, and any finding goes back to the planner before launch:
   1. Does a simpler model exist (fewer files, store once instead of repair)? "VERDICT: simplest" (`tasks.py launch` refuses a plan without it) or "simpler exists: ...".
   2. Does it bring edit time back (her 12-08: no plan is approved that does): a whole-world scan inside a loop over stops, pairs or lines; a cache or cheap gate skipped; whole-save work on every edit, trial or preview; a rare slow path made common (artifacts/trainworld/review/edit-slowdown-survey-2026-12-08.md)? "edit time ok" or "edit time risk: ...".
@@ -40,9 +40,10 @@ Anita + Fable 12-05:
 - **Workers run their own repro scripts** (her 12-07): read-only scripts in their scratch folder, run by full path with the venv's python (whose write guard keeps them to the tree, the scratch folder and the temp folder) or node. Read-only is asked, not enforced for node, and the script is not in the landed diff.
 - **Worktrees**: one per code agent (`checks/agent-tree.mjs new <name>`), removed when its agent is done (1.2 GB
   each).
-- **Overlap** (T-5761, T-6061, `checks/overlap.mjs`): launch a writing tree with `--files` (the files or folders/ it will change;
-  for `.rs` or `.ts/.tsx/.mjs/.js`, `path#fn1#fn2` declares functions/items and `#use` its use/import lines; bare `path` or an
-  unknown name holds the whole file). The launch refuses, naming the owner and shared functions, when they meet another open tree's
+- **Overlap** (T-5761, T-6061, T-6086, `checks/overlap.mjs`): launch a writing tree with `--files` (the files it will change;
+  folders are refused, and `.rs`/`.ts`/`.tsx`/`.mjs`/`.js` code files must be `path#fn1#fn2` for functions/items, `#use` for
+  use/import lines, or `path#*` to hold the whole file on purpose — bare code files and folders are refused with an error naming
+  both forms; an unknown function name still counts as the whole file). The launch refuses, naming the owner and shared functions, when they meet another open tree's
   changed or declared parts or the main tree's uncommitted files (commit those first, so the tree starts with them), and refuses
   an undeclared tree while another owner holds a shared hotspot (the save-format files and the others in `HOTSPOTS`). A watch
   `clash:` line means two owners changed the same file or function: pause one or `agent-tree.mjs hold` the other's landing, and

@@ -93,25 +93,18 @@ def idle_line():
     return f"{head}{cores}; {launch}{refill_line(r, upnext, others, skip={picked} if picked else (), parts=parts)}"
 
 
-def next_launch(r, upnext, planned=(), heads=None, tries=3):
-    """(picked_id_or_None, launch_line) for the top task in Up next + planned (chain_first) whose planned files no other
-    owner holds (checks/overlap.mjs)."""
+def next_launch(r, upnext, planned=(), heads=None):
+    """(picked_id_or_None, launch_line) for the top task in Up next + planned (chain_first)."""
     heads = tasks.open_heads(r) if heads is None else heads
     counts = tasks.waiting_counts(heads)
     pool = tasks.chain_first(list(upnext) + list(planned), heads)
-    in_upnext = set(upnext)
-    for t in pool[:tries]:
-        tree = "t" + t.split("-")[1]
-        files = tasks.planned_paths(r, t)
-        if not tasks.overlap_refusal(r, tree, files):
-            notes = ([f"{counts[t]} wait on it"] if counts.get(t) else []) + (
-                [f"not in Up next: tasks.py upnext add {t} first"] if t not in in_upnext else [])
-            note = f" ({'; '.join(notes)})" if notes else ""
-            return t, (f"start {t}{note}: tasks.py launch {tree} --task {t} --tree {tree}"
-                       + (f" --files {','.join(files)}" if files else ""))
-    if pool:
-        return None, f"no free Up next task in the top {tries}: {', '.join(pool[:tries])} meet running trees' files"
-    return None, "Up next is empty"
+    if not pool:
+        return None, "Up next is empty"
+    t = pool[0]
+    tree = "t" + t.split("-")[1]
+    notes = ([f"{counts[t]} wait on it"] if counts.get(t) else []) + (
+        [f"not in Up next: tasks.py upnext add {t} first"] if t not in set(upnext) else []) + ["--files from its plan"]
+    return t, f"start {t} ({'; '.join(notes)}): tasks.py launch {tree} --task {t} --tree {tree}"
 
 
 def refill_candidates(r, upnext, others):

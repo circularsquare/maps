@@ -118,7 +118,7 @@ class LandTest(unittest.TestCase):
 
 
 class IdleTest(unittest.TestCase):
-    def test_start_ranks_planned_add_suggestions_by_chain_and_skips_overlap(self):
+    def test_start_ranks_planned_add_suggestions_by_chain(self):
         root = testroot.make(self)
         (root / "TASKS.md").write_text(
             "# Tasks\n\n"
@@ -137,49 +137,21 @@ class IdleTest(unittest.TestCase):
         (root / "notes" / "board-live.json").write_text(
             json.dumps({"agents": [{"name": "a", "task": ""}], "upnext": ["T-5486"]}), encoding="utf-8")
 
-        with mock.patch.object(watch.tasks, "free_cores", return_value=(16, 12)), \
-                mock.patch.object(watch.tasks, "overlap_refusal", return_value="") as overlap:
+        with mock.patch.object(watch.tasks, "free_cores", return_value=(16, 12)):
             line = watch.idle_line()
             self.assertIn(
-                "start T-5875 (3 wait on it; not in Up next: tasks.py upnext add T-5875 first): "
-                "tasks.py launch t5875 --task T-5875 --tree t5875 --files trainworld/board/watch.py",
+                "start T-5875 (3 wait on it; not in Up next: tasks.py upnext add T-5875 first; --files from its plan): "
+                "tasks.py launch t5875 --task T-5875 --tree t5875",
                 line,
             )
+            self.assertNotIn("--files trainworld/", line)
             self.assertTrue(line.endswith("; add T-5900 (tasks.py upnext add)"), line)
 
-            # When T-5875's planned file is held by another owner, start falls back to Up next's T-5486 and keeps T-5875 in add.
-            overlap.side_effect = lambda r, tree, files: "clash" if tree == "t5875" else ""
-            line = watch.idle_line()
-            self.assertIn(
-                "start T-5486 (1 wait on it): tasks.py launch t5486 --task T-5486 --tree t5486 "
-                "--files trainworld/tools/tasks.py",
-                line,
-            )
-            self.assertNotIn("not in Up next", line)
-            self.assertIn("; add T-5875, T-5900 (tasks.py upnext add)", line)
-
             # When Up next is already at UPNEXT_MIN and the only add suggestion is picked for start, no bare refill tail shows.
-            overlap.side_effect = None
-            overlap.return_value = ""
             with mock.patch.object(watch.tasks, "UPNEXT_MIN", 1):
                 line = watch.idle_line()
-                self.assertIn("start T-5875 (3 wait on it; not in Up next: tasks.py upnext add T-5875 first):", line)
+                self.assertIn("start T-5875 (3 wait on it; not in Up next: tasks.py upnext add T-5875 first; --files from its plan):", line)
                 self.assertNotIn("Up next has", line)
-
-    def test_start_carries_fn_suffixes_from_plan_and_drops_bare_mentions(self):
-        root = testroot.make(self)
-        (root / "TASKS.md").write_text("# Tasks\n\n- T-6100 [P1] {L:x} Per-fn plan. Open.\n", encoding="utf-8")
-        (root / "notes" / "T-6100-plan.md").write_text(
-            "Readers: sim/src/track/wasm/lines.rs:120.\n"
-            "Production files: sim/src/track/wasm/lines.rs#a#b, sim/src/track/wasm/lines.rs#b#c.\n"
-            "VERDICT: simplest\n",
-            encoding="utf-8",
-        )
-        (root / "notes" / "board-live.json").write_text(json.dumps({"agents": [], "upnext": ["T-6100"]}), encoding="utf-8")
-        with mock.patch.object(watch.tasks, "free_cores", return_value=(16, 12)), \
-                mock.patch.object(watch.tasks, "overlap_refusal", return_value=""):
-            line = watch.idle_line()
-            self.assertIn("--files trainworld/sim/src/track/wasm/lines.rs#a#b#c", line)
 
     def test_reported_or_landing_task_stays_out_of_start_candidates_and_idle_line(self):
         root = testroot.make(self)
@@ -201,8 +173,7 @@ class IdleTest(unittest.TestCase):
         _, upnext, others, _ = watch.tasks.start_candidates(watch.tasks.Root(str(root)))
         self.assertEqual(upnext, ["T-6101"])
         self.assertEqual(others, [])
-        with mock.patch.object(watch.tasks, "free_cores", return_value=(16, 12)), \
-                mock.patch.object(watch.tasks, "overlap_refusal", return_value=""):
+        with mock.patch.object(watch.tasks, "free_cores", return_value=(16, 12)):
             line = watch.idle_line()
             self.assertIn("start T-6101", line)
             self.assertNotIn("T-5861", line)

@@ -1,7 +1,8 @@
 // Who holds which trainworld file (T-5761, T-6061): each open tree (a board agent with a tree) holds the files it changed (committed,
 // uncommitted or untracked, against its merge base with master) and the files declared for it at launch; the main tree holds its
 // uncommitted and untracked files. Two owners may hold one code file (.rs, .ts/.tsx/.mjs/.js) only when no named part (function,
-// item, or `use`) is held by both: declare `path#fn1#fn2` (`#use` for use/import lines); bare `path` or an unknown name is the whole file.
+// item, or `use`) is held by both: declare `path#fn1#fn2` (`#use` for use/import lines) or `path#*` for a whole file (bare code files
+// and folders are refused at launch; an unknown name or stored bare path counts as the whole file).
 //   node trainworld/checks/overlap.mjs [--json]                       the clashes now (board/watch.py prints them as "clash:")
 //   node trainworld/checks/overlap.mjs launch <tree> [--files a,b#f]  why a new tree may not start (tasks.py launch); exit 1 when refused
 //   node trainworld/checks/overlap.mjs work <tree>...                 the named trees with work a landing would take, as JSON
@@ -16,7 +17,7 @@ import { changedFiles } from './line-limit.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
 // Files trees change without planning to (the save format, the worker allowlist): a launch that declares no
-// files is refused while another owner holds one of these. A path ending in / is a folder.
+// files is refused while another owner holds one of these.
 export const HOTSPOTS = [
   'trainworld/sim/src/track/save.rs', 'trainworld/sim/src/track/save/encode.rs', 'trainworld/sim/src/track/save/decode.rs',
   'trainworld/sim/src/track/net.rs', 'trainworld/tools/worker_allowlist.py',
@@ -60,14 +61,33 @@ export function mainDirty(root = twMaps()) {
   return out.filter((f) => f && f !== CHANGELOG);
 }
 
-// A declared path names a file (optionally with #fn1#fn2), or with a trailing / a folder; written from trainworld/ or from the maps root.
+// A declared path names a file (for code files: #fn1#fn2 or #* for the whole file; no folders), written from trainworld/ or from the maps root.
 export const normPath = (p) => { const s = p.trim().replace(/\\/g, '/').replace(/^\.\//, ''); return s.startsWith('trainworld/') ? s : `trainworld/${s}`; };
 export function declEntry(entry) {
   const [raw, ...rest] = String(entry).split('#');
   const fns = rest.map((s) => s.trim()).filter(Boolean);
-  return { file: normPath(raw), fns: fns.length ? [...new Set(fns)] : null };
+  return { file: normPath(raw), fns: fns.length && !fns.includes('*') ? [...new Set(fns)] : null };
 }
-export const meets = (a, b) => a === b || (a.endsWith('/') && b.startsWith(a)) || (b.endsWith('/') && a.startsWith(b));
+const isDirOnDisk = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
+export function declProblems(declared, root = twMaps()) {
+  const out = [];
+  for (const entry of declared) {
+    const [raw, ...rest] = String(entry).split('#');
+    const file = normPath(raw);
+    if (isDoc(file)) continue;
+    const p = file.replace(/^trainworld\//, '');
+    if (file.endsWith('/') || isDirOnDisk(path.join(root, file))) {
+      const dir = p.endsWith('/') ? p : `${p}/`;
+      out.push(`${p} is a folder: name its files (code files as ${dir}x.rs#fn1#fn2, or #* for a whole file)`);
+      continue;
+    }
+    const parts = rest.map((s) => s.trim()).filter(Boolean);
+    if (supportsParts(file) && !parts.length) {
+      out.push(`${p} is a code file: declare the functions it edits as ${p}#fn1#fn2, or ${p}#* to hold the whole file`);
+    }
+  }
+  return out;
+}
 // Docs and markdown files never count as overlap between trees (T-6049; landings still check mainBlockers).
 export const isDoc = (f) => { const p = declEntry(f).file.toLowerCase(); return p.endsWith('.md') || p.startsWith('trainworld/docs/') || p.startsWith('trainworld/wiki/'); };
 
@@ -208,9 +228,9 @@ function ownerPartsFor(o, file, root, cache) {
   let parts = new Set();
   for (const raw of o.declared ?? []) {
     const d = declEntry(raw);
-    if (isDoc(d.file) || !meets(d.file, file)) continue;
+    if (isDoc(d.file) || d.file !== file) continue;
     held = true;
-    if (d.file !== file || !d.fns) { parts = null; break; }
+    if (!d.fns) { parts = null; break; }
     parts = unionParts(parts, resolveDecl(d.fns, file, root, cache).parts);
   }
   if (o.changed.includes(file)) {
@@ -281,6 +301,8 @@ export const clashLine = (c) => `${c.file.replace(/^trainworld\//, '')}${c.fns?.
 
 // Why a tree named `name` declaring `declared` may not start, one line each; [] lets it start.
 export function launchRefusals(name, declared, list, hotspots = HOTSPOTS, root = twMaps()) {
+  const problems = declProblems(declared, root);
+  if (problems.length) return problems;
   const mineByFile = new Map();
   for (const raw of declared) {
     const d = declEntry(raw);
@@ -296,18 +318,15 @@ export function launchRefusals(name, declared, list, hotspots = HOTSPOTS, root =
     const heldFiles = [...new Set([...o.changed, ...(o.declared ?? []).map((d) => declEntry(d).file)])].filter((f) => !isDoc(f));
     const hits = [];
     for (const f of heldFiles) {
-      let fileHit = null;
-      for (const [mf, myFns] of mineByFile) {
-        if (!meets(mf, f)) continue;
-        if (o.name === MAIN || mf !== f) { fileHit = { file: f, fns: null }; break; }
-        const op = ownerPartsFor(o, f, root, cache);
-        const mine = resolveDecl(myFns ? [...myFns] : null, f, root, cache);
-        for (const u of mine.unknown) unknownLines.add(`${f.replace(/^trainworld\//, '')}#${u}: no such function in master's file, so the whole file counts`);
-        if (op === null || mine.parts === null) { fileHit = { file: f, fns: null }; break; }
-        const shared = [...mine.parts].filter((p) => op.has(p)).sort();
-        if (shared.length) fileHit = { file: f, fns: shared };
-      }
-      if (fileHit) hits.push(fileHit);
+      if (!mineByFile.has(f)) continue;
+      const myFns = mineByFile.get(f);
+      if (o.name === MAIN) { hits.push({ file: f, fns: null }); continue; }
+      const op = ownerPartsFor(o, f, root, cache);
+      const mine = resolveDecl(myFns ? [...myFns] : null, f, root, cache);
+      for (const u of mine.unknown) unknownLines.add(`${f.replace(/^trainworld\//, '')}#${u}: no such function in master's file, so the whole file counts`);
+      if (op === null || mine.parts === null) { hits.push({ file: f, fns: null }); continue; }
+      const shared = [...mine.parts].filter((p) => op.has(p)).sort();
+      if (shared.length) hits.push({ file: f, fns: shared });
     }
     if (hits.length) {
       const fmt = (h) => `${h.file.replace(/^trainworld\//, '')}${h.fns ? ` (${h.fns.join(', ')})` : ''}`;
@@ -317,7 +336,7 @@ export function launchRefusals(name, declared, list, hotspots = HOTSPOTS, root =
         : fnOnly ? `${o.name} already holds ${what}: wait for it to land, or declare other functions`
           : `${o.name} already holds ${what} (changed or declared): wait for it to land, or declare other files`);
     }
-    const hot = declared.length ? [] : hotspots.filter((h) => heldFiles.some((f) => meets(h, f)));
+    const hot = declared.length ? [] : hotspots.filter((h) => heldFiles.includes(h));
     if (hot.length) out.push(`${o.name} holds the shared file(s) ${hot.map((f) => f.replace(/^trainworld\//, '')).join(', ')}: declare this tree's files with --files (they must not include them), or wait for it to land`);
   }
   out.push(...unknownLines);
