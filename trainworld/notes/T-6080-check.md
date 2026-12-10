@@ -1,0 +1,27 @@
+VERDICT: simplest
+1. Storing one `TrackRec::set` mark at every track count and dropping the `>= 3` gates in `bundle_ways` unifies doubles with 3+ and deletes `set_slot_way_auto` + `flex_way_ops_for`'s `pin` repair. Keeping `ways.rs` for single track's legacy `Left`/`Right` joins is justified. Note: in L2, [realSnap.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/realSnap.ts#L377), [realRoute.worker.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/realRoute.worker.ts#L636-L649), and `tangentSpec` in [trackDraw.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trackDraw.ts#L372-L375) only fit/draw geometry and do not need `ways` wired through them.
+
+2. edit time ok
+`derive_bundle_ways` ([bundle_ways.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/bundle_ways.rs#L183-L249)) is seeded from touched edges/nodes/singles and caches `At` per node, so work is linear in corridor length with no whole-world scan per stop/pair/line and no per-preview save work. Caveat: `set_way_tracks` ([snapshot.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/snapshot.rs#L423-L439), called on every snapshot at [stateRowsParts.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/stateRowsParts.ts#L431)) now iterates `n() >= 2` and calls `auto_way_of` (fresh `HashMap`/`HashSet` + `track_trace` + `unit`) for every `r.set` double; `r.set` short-circuits on automatic doubles, and L1 already schedules 1 `edit_bench` NYC run against master.
+
+3. derived state: none
+No new derived structure: existing `Network::bundle_ways` (owned by `derive_bundle_ways`) extends from 3+ to 2+, and single track's `TrackRec::set` mirrors `way != 0` inside `Tracks::repair` ([tracks.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/tracks.rs#L184-L197)) on every `set_edge`.
+
+4. visible: as asked
+Matches her 12-10 ask (R55 one set/automatic mark, exact clicks no longer flipping reversed doubles, new doubles following connections, Advanced placing arrows with right-click/shift-click/shift-right-click, shift-right-click in TrackPicture).
+
+4b. limits: ok
+No fixed speed or memory threshold (L1 compares `edit_bench` NYC against master in the same run). No routing penalty or test limit is removed; the deleted `>= 3` gates and `set_slot_way_auto` (`pin`) held up the old double-only count rule that R55 replaces.
+
+5. gaps:
+- **Missed breaking test in L1:** `t5140_flexible_2n_exact_buttons_and_occupied_hints` ([exact_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/exact_tests.rs#L402)) explicitly asserts `!b.w.net.edge_recs[e4 as usize].recs()[free_e].set`. Changing `flex_way_ops_for` ([platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L1166)) to call `set_slot_way` will fail that assertion; list it alongside `bundle_ways_tests.rs:125`.
+- **Missed `>= 3` gate in `auto_way_of`:** [bundle_ways.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/bundle_ways.rs#L167) still checks `self.edge_recs[p as usize].n() >= 3` inside the `track_trace` loop; must also become `>= 2`.
+- **Save level-12 encode gate:** `player` in [encode.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/encode.rs#L1423) checks `level as u64 >= SET_BODY_LEVEL` (11). Widening `recs.len() >= 3` to `>= 2` without gating `recs.len() == 2` on `level as u64 >= WAYS_BODY_LEVEL` (13) makes `encode_level12` still write `SET_BIT` on doubles, defeating the level-12 test.
+- **`Tracks::widened` leaks `set` from single track:** [tracks.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/tracks.rs#L468-L470) replaces a single track's `way` with `default_way` but copies `..*t`. Once `n == 1` carries `set = way != 0`, widening a set single track to 2+ leaves `set: true` on a track whose way was reset; clear `set: false` when `n == 1`.
+- **L2 TrackPicture shift-right-click mismatches:**
+  - `set_way_tracks` ([snapshot.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/snapshot.rs#L433)) filters `r.set && n.auto_way_of(e, s) != ways[s]`, so `setSlots` omits a track set to its default/auto direction (still locked against exact flips and connections), preventing shift-right-click from making it automatic in TrackPicture.
+  - `oneWayPicked` ([blueprintPick.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/blueprintPick.ts#L426-L429)) has no dir-0 automatic path (sends `dir: 3` when `e.autoWay` is set, and `dir: e.autoWay ?? 1` when `setWay === 3`); TrackPicture needs `setOneWays(mine.map((e) => ({ edge: e.id, dir: 0 })))` directly.
+- **L2 two-pair `quad` side:** in [route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L1178), `side` can be `-1.0` (express pair on the left of the drawn pair), so which `push_pieces` call ([route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L1423), [route.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L1521)) gets the left vs right half of `ways` depends on `side > 0`.
+- **Pricing & readers:** `cost::tracks_share` ([compile.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/compile.rs#L317)) reads laid records with no extra post-edit step; other `.set`, `takes_way`, `voted_ways`, `set_slot_way_auto`, `pin_old_bundle_ways`, and `set_way_tracks` readers match the plan's table.
+
+CHECK: PASS WITH FIXES

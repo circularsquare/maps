@@ -1,5 +1,10 @@
 # T-6080 plan: one set-or-automatic mark for every track, then pick directions when placing
 
+**Orchestrator 14, 12-10:** the Neon plan check passed with fixes (notes/T-6080-check.md, section 5). Its gaps are part of
+this plan: landing 1 (T-6082) takes the t5140 exact test, the `>= 3` gate in `auto_way_of`, the level-12 encode gate and
+`Tracks::widened` clearing `set` on a single track; landing 2 (T-6080) takes the two shift-right-click mismatches
+(`set_way_tracks`, `oneWayPicked`) and the quad `side` sign in route.rs.
+
 Written 12-10 against master 81799a195, from reading only (nothing run). Paths are under `trainworld/sim/src/track/`
 unless they start with `app/`. Background: artifacts/trainworld/review/track-direction-explainer-2026-12-10.md.
 Rule: docs/track-rules.md "R53" (directions). **That number is taken twice**: the waypoint row (T-5877, older) is R53
