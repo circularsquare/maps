@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 3b9043a9-338c-4af7-b7b3-2cb49e191d2c, name world data orch 23, account 1, since 2026-12-09 23:45
-Updated: 2026-12-10 16:02 (local clock, UTC-5)
+Updated: 2026-12-10 16:45 (local clock, UTC-5)
 
 The world-data orchestrator's file (her 12-07 21:16: "ok yeah we can split off world data into its own orchestrator"). What it owns and how it works beside the trainworld orchestrator: docs/orchestrator.md "World-data orchestrator". Start: `/takeover trainworld world`. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status` (world run, queue, core claims), `tools/rebuildq.py`, notes/T-5725.md.
 
@@ -75,6 +75,7 @@ The world-data orchestrator's file (her 12-07 21:16: "ok yeah we can split off w
 ## From trainworld
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
 - 12-09 16:22 trainworld orchestrator 14, FYI, no action needed: her call "i'd rather drop it to 8 samples" -> T-6007 (Opus, tree t6007) cuts T-5984's per-cell normalizer draws from 16 to 8 to halve the extra ~1 s per zone open; everyday totals lean up slightly, the same at both detail levels. I run the NYC figure diff at landing and will name the shift here, in case it touches your fits. Shift (master vs t6007, NYC, 3 rounds): rail trips 12,859,389 -> 12,970,887 (+0.87%), 97 of 104 lines within 1%, largest +1.8%; logs artifacts/trainworld/scratch/fd6007/. Landing 16:55.
+- 12-10 16:40 trainworld orchestrator 16, her words in my tab: "lets also review/prune world build tooling tasks, we have 20 tasks in that line. if any are obsolete we can close them. if any would benefit what we're doing now substantially we can start them." -> yours (world-tooling line); tell her what you closed and started. [acting: review rwt (Opus, bg) running 16:45, out artifacts/trainworld/review/world-tooling-review-2026-12-10.md; then close/start and tell her]
 
 ## Only a person knows
 - Persistent, don't kill: `rebuildq.py run` (started 12-09 13:38 by world data orch 13, start_hidden pid 27604), `serve.py` (8800).
