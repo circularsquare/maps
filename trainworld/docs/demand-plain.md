@@ -60,9 +60,9 @@ station buildings and T-2278's parking by income). The full rules are in demand.
   An airport trip's far end is half residents and half visitors (business and hotel stays): the map
   shows the visitors' end under Destinations, since they travel from the airport to their hotel.
   A longer trip goes to a place by its people and jobs; in Japan, about 80 resort towns (Hakone,
-  Atami, Kusatsu, Beppu and the like) also count 4 people for every visitor a day in their published
-  tourism figures, so Tokyo's day trips and weekends away go to Hakone and Izu (Hakone about 9,100 a
-  weekday each way, eight times before).
+  Atami, Kusatsu, Beppu and the like) also count 13 people for every visitor a day in their published
+  tourism figures (fitted to those figures, her 12-09), so Tokyo's day trips and weekends away go to
+  Hakone and Izu. A resort inside a merged town (Kinosaki in Toyooka) draws from its own spot.
   A longer trip into another country is damped too: to half inside the EU, Schengen and the UK
   (London - Paris about 30,000 a weekday), and much more elsewhere, the more so the poorer the
   traveller's country (0.26 for the richest).
