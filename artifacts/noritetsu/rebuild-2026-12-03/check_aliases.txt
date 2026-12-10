@@ -1,0 +1,2 @@
+total 989 dead 0 cross 0 countries with pieces 21
+snapshot keys ['sg', 'cz', 'hu', 'bg', 'jp']

@@ -1,0 +1,54 @@
+== m1801813 ICE 10: Berlin - Hamm - Düsseldorf - Köln (- Koblenz) 791.62 -> 830.445 km, 20 -> 20 sections
+   - Köln Hauptbahnhof - Köln Messe/Deutz  1.061 km (straight 1.14)
+   + Düsseldorf Hauptbahnhof - Köln Hauptbahnhof  39.894 km (straight 32.71)
+== m4292646 S5 Pforzheim Hbf <=> Wörth Dorschberg 51.785 -> 54.969 km, 59 -> 58 sections
+   - Poststraße - Untermühlstraße  4.039 km (straight 3.86)
+   - Karlsruhe Hauptbahnhof - Bahnhofsvorplatz  0.194 km (straight 0.19)
+   - Marktplatz (Kaiserstraße U) - Marktplatz (Pyramide U)  0.123 km (straight 0.13)
+   - Karlsruhe Hauptbahnhof - Poststraße  0.1 km (straight 0.20)
+   + Karlsruhe Hauptbahnhof - Karlsruhe-Durlach  4.715 km (straight 4.50)
+   + Grötzingen Bahnhof - Karlsruhe-Durlach  2.427 km (straight 2.26)
+   + Bahnhofsvorplatz - Poststraße  0.294 km (straight 0.30)
+   ~ Kronenplatz (U) - Marktplatz (Kaiserstraße U)  0.454 -> 0.567
+   ~ Kronenplatz (U) - Marktplatz (Pyramide U)  0.444 -> 0.535
+== m2441430 RE19 Rhein-IJssel-Express 121.049 -> 123.6 km, 22 -> 22 sections
+   - Wesel-Feldmark - Wesel-Blumenkamp  2.031 km (straight 2.06)
+   + Wesel-Blumenkamp - Wesel  4.582 km (straight 4.42)
+== m3403239 RB12 Berlin Ostkreuz <=> Templin Stadt 91.022 -> 93.173 km, 15 -> 15 sections
+   - Berlin Ostkreuz (Stadtbahn-F) - Berlin Ostkreuz (Ostbahn)  0.029 km (straight 0.09)
+   + Berlin-Lichtenberg - Berlin Ostkreuz (Stadtbahn-F)  2.287 km (straight 1.97)
+   ~ Berlin-Lichtenberg - Berlin Ostkreuz (Ostbahn)  2.258 -> 2.151
+== m2531144 Tram 5 13.715 -> 15.87 km, 31 -> 34 sections
+   - Wagnerplatz - Josefskirche  0.327 km (straight 0.20)
+   - Hauptbahnhof Ost - Hauptbahnhof West  0.201 km (straight 0.10)
+   - Felix-Fechenbach-Haus - Josefskirche  0.055 km (straight 0.09)
+   - Brücknerstraße - Wagnerplatz  0.034 km (straight 0.07)
+   + Berliner Platz - Hauptbahnhof West  0.621 km (straight 0.50)
+   + Hauptbahnhof Ost - Juliuspromenade E  0.505 km (straight 0.44)
+   + Berliner Platz - Wagnerplatz  0.453 km (straight 0.37)
+   + Brücknerstraße - Josefskirche  0.361 km (straight 0.27)
+   + Senefelderstraße - Josefskirche  0.31 km (straight 0.29)
+   + Wagnerplatz - Felix-Fechenbach-Haus  0.252 km (straight 0.25)
+   + Senefelderstraße - Pestalozzistraße  0.015 km (straight 0.09)
+   ~ Senefelderstraße - Robert Koch Straße / Uniklinikum Bereich B/C  0.015 -> 0.328
+== m2003448 Subway U78 7.742 -> 9.172 km, 14 -> 15 sections
+   + MERKUR SPIEL-ARENA/Messe Nord - Mörikestraße  0.734 km (straight 0.74)
+   ~ Sportpark Nord/Europaplatz - Mörikestraße  0.487 -> 0.905
+   ~ Sportpark Nord/Europaplatz - MERKUR SPIEL-ARENA/Messe Nord  0.248 -> 0.526
+== m61454 Tram 17 18.306 -> 16.734 km, 43 -> 40 sections
+   - Sendlinger Tor - Hauptbahnhof  0.555 km (straight 0.85)
+   - Wiener Platz - Friedensengel/Villa Stuck  0.509 km (straight 0.80)
+   - Herkomerplatz - Arabellastraße  0.508 km (straight 0.79)
+== m1812350 Tram RT1 41.871 -> 40.545 km, 41 -> 32 sections
+   - Holländischer Platz/Universität - Altmarkt/Regierungspräsidium  0.386 km (straight 0.50)
+   - Kassel Hauptbahnhof - Wilhelmsstraße/Stadtmuseum  0.349 km (straight 0.43)
+   - Holländischer Platz/Universität - Lutherplatz  0.323 km (straight 0.42)
+   - Königsplatz - Altmarkt/Regierungspräsidium  0.299 km (straight 0.45)
+   - Königsplatz - Lutherplatz  0.236 km (straight 0.34)
+   - Scheidemannplatz - Friedrichsplatz  0.043 km (straight 0.30)
+   - Wilhelmsstraße/Stadtmuseum - Friedrichsplatz  0.037 km (straight 0.41)
+   - Holländischer Platz/Universität - Königsplatz  0.036 km (straight 0.58)
+   - Altmarkt/Regierungspräsidium - Lutherplatz  0.023 km (straight 0.62)
+   ~ Lutherplatz - Am Stern  0.061 -> 0.234
+   ~ Königsplatz - Am Stern  0.236 -> 0.36
+   ~ Altmarkt/Regierungspräsidium - Am Stern  0.313 -> 0.422

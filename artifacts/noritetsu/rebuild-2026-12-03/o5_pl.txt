@@ -1,0 +1,10 @@
+== pl: double-counted chords 489 -> 463, 9 new, 6.0 km
+    ('m8367856', 'osm', 'Linie kolejowe PKP Szybkiej Kolei Miejskiej w Trójmieście', 'Gdynia Cisowa', 'Gdynia Cisowa Elektrowozownia SKM', 'Rumia Janowo', 2.938, 2.996)
+    ('m2372195', 'osm', 'Tram 10', 'Filharmonia', 'Plac Rodła', 'Plac Żołnierza Polskiego', 0.563, 0.547)
+    ('m4096027', 'osm', 'Tram 17', 'PKP Służewiec 14', 'PKP Służewiec 13', 'Wynalazek 02', 0.382, 0.385)
+    ('m4096027', 'osm', 'Tram 17', 'Wynalazek 02', 'PKP Służewiec 14', 'PKP Służewiec 13', 0.381, 0.386)
+    ('m4621317', 'osm', 'Tram 5', 'Konopnickiej 01', 'Konopnickiej 02', 'Park Miejski 01', 0.365, 0.349)
+    ('m16265486', 'osm', 'Tram 7', 'Konopnickiej 01', 'Konopnickiej 02', 'Park Miejski 01', 0.365, 0.349)
+    ('m16265225', 'osm', 'Tram 3', 'Konopnickiej 01', 'Konopnickiej 02', 'Park Miejski 01', 0.365, 0.349)
+    ('m4096028', 'osm', 'Tram 33', 'Metro Młociny 08', 'Metro Młociny 05', 'Metro Młociny 15', 0.328, 0.325)
+    ('m4230616', 'osm', 'Tram 26', 'Metro Młociny 08', 'Metro Młociny 05', 'Metro Młociny 14', 0.322, 0.331)

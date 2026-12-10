@@ -1,0 +1,31 @@
+== m9698883 Airport & South Line 60.54 -> 63.055 km, 34 -> 34 sections
+   - Wolli Creek - Sydenham  2.054 km (straight 1.89)
+   - Green Square - Redfern  1.615 km (straight 1.59)
+   + Turrella - Sydenham  3.312 km (straight 2.94)
+   + Green Square - Central  2.647 km (straight 2.35)
+   ~ Redfern - Central  1.031 -> 1.256
+== m13730550 Bendigo Tramways 4.2 -> 5.854 km, 5 -> 6 sections
+   + Stop 2: Charing Cross - Stop 4: Lake Weeroona  1.654 km (straight 1.51)
+== m1110830 Tram 64 17.899 -> 16.995 km, 68 -> 64 sections
+   - Stop 42: Kooyong Road - Stop 38: Orrong Road  0.403 km (straight 0.80)
+   - Stop 52: Jasmine Street - Stop 58: Sycamore Street  0.313 km (straight 0.36)
+   - Stop 52: Jasmine Street - Stop 56: Briggs Street  0.222 km (straight 0.30)
+   - Stop 52: Jasmine Street - Stop 56: Lockhart Street  0.17 km (straight 0.32)
+   ~ Stop 57: Glenhuntly Road - Stop 52: Jasmine Street  0.033 -> 0.212
+== m196209 Tram 57 16.833 -> 16.174 km, 62 -> 57 sections
+   - Stop 37: Maribyrnong Road - Stop 35: Moore Street  0.469 km (straight 0.44)
+   - Stop 19: Royal Children's Hospital - Stop 16: Haines Street  0.451 km (straight 0.44)
+   - Stop 8: Peel Street - Stop 9: Haymarket  0.449 km (straight 0.47)
+   - Stop 35: Bloomfield Road - Stop 38: Ferguson Street  0.262 km (straight 0.56)
+   - Stop 33: Melbourne Showgrounds - Stop 35: Bloomfield Road  0.101 km (straight 0.48)
+   - Stop 19: Royal Children's Hospital - Stop 19: Abbotsford Street Interchange  0.018 km (straight 0.12)
+   - Stop 36: St Leonards Road - Stop 37: Union Road  0.015 km (straight 0.22)
+   + Stop 7: Queen Victoria Market - Stop 9: Haymarket  0.552 km (straight 0.55)
+   + Stop 35: Moore Street - Stop 37: Union Road  0.494 km (straight 0.43)
+   ~ Stop 19: Abbotsford Street Interchange - Stop 20: Melrose Street  0.496 -> 0.546
+== m3903646 Tram 12 11.32 -> 11.955 km, 46 -> 45 sections
+   - Stop 126: City Road - Stop 125A: Southbank Tram Depot  0.168 km (straight 0.39)
+   - Stop 126: City Road - Stop 125: Clarendon Street Junction  0.012 km (straight 0.29)
+   + Stop 126: City Road - Stop 124A: Casino/MCEC  0.577 km (straight 0.57)
+   ~ Stop 125: Clarendon Street Junction - Stop 125A: Southbank Tram Depot  0.132 -> 0.286
+   ~ Stop 125: Clarendon Street Junction - Stop 124A: Casino/MCEC  0.277 -> 0.361

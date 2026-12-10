@@ -1,0 +1,181 @@
+== au: near-zero 26 -> 16; lines 268 -> 268, 10 km moved, 10 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +1.26  m9698883 osm train Airport & South Line  60.54 -> 61.80  secs 34 -> 34
+   km    -0.90  m1110830 osm tram Tram 64  17.90 -> 17.00  secs 68 -> 64
+   km    -0.66  m196209 osm tram Tram 57  16.83 -> 16.17  secs 62 -> 57
+   km    +0.63  m3903646 osm tram Tram 12  11.32 -> 11.96  secs 46 -> 45
+   km    -0.56  m1111659 osm tram Tram 67  15.67 -> 15.11  secs 60 -> 58
+   km    -0.43  m207445 osm tram Tram 48  14.72 -> 14.29  secs 60 -> 58
+   km    -0.33  m137969 osm tram Tram 86  22.41 -> 22.08  secs 81 -> 80
+   km    -0.33  m167658 osm tram Tram 59  14.96 -> 14.63  secs 49 -> 48
+   km    +0.24  m20258 osm tram Tram 72  18.23 -> 18.46  secs 75 -> 74
+   km    -0.22  m145649 osm tram Tram 5  13.77 -> 13.54  secs 51 -> 48
+   still short ('a7bd3645a04', 'rail', 'Caboolture/Sunshine Coast Line', 'Clayfield', 'Eagle Junction', 0.391, 0.871)
+   still short ('m1111659', 'tram', 'Tram 67', 'Stop 37: Chapel Street', 'Stop 38: Brunning Street', 0.126, 0.494)
+   still short ('a96c16cbf60', 'rail', 'Outer Harbor Line', 'Bowden', 'North Adelaide', 0.141, 0.424)
+   still short ('m1111659', 'tram', 'Tram 67', 'Stop 46: Orrong Road', 'Elsternwick', 0.166, 0.441)
+   still short ('ad122bb6988', 'rail', 'Gawler - Adelaide', 'Bowden', 'North Adelaide', 0.16, 0.424)
+   still short ('ab2f1d00789', 'rail', 'Gawler Line', 'Bowden', 'North Adelaide', 0.163, 0.424)
+   still short ('m2844184', 'tram', 'Tram 82', 'Footscray', 'Stop 62: Nicholson Street', 0.132, 0.374)
+   still short ('m196209', 'tram', 'Tram 57', 'Flinders Street', 'Stop 2: Collins Street', 0.178, 0.413)
+   still short ('m167658', 'tram', 'Tram 59', 'Flinders Street', 'Stop 2: Collins Street', 0.178, 0.413)
+   still short ('m363891', 'tram', 'Tram 19', 'Flinders Street', 'Stop 2: Collins Street', 0.178, 0.413)
+   still short ('m207445', 'tram', 'Tram 48', 'Stop 35: Charles Street', 'Stop 35: Cobden Street', 0.037, 0.264)
+   still short ('m10411683', 'light_rail', 'Kingsford Line', 'Wynyard', 'Bridge Street', 0.062, 0.279)
+== ru: near-zero 57 -> 37; lines 3541 -> 3541, 85 km moved, 102 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 6, unaliased 0
+   km    +5.70  m16782138 osm train Пригородный электропоезд: Казань <=> Албаба  69.68 -> 75.38  secs 25 -> 26
+   km    +5.70  m16774923 osm train Пригородный электропоезд: Казань ↔ Волжск  48.83 -> 54.53  secs 20 -> 21
+   km    +5.67  m17495441 osm train Пригородный электропоезд: Лиски <=> Таловая  98.41 -> 104.08  secs 17 -> 18
+   km    +4.64  m17499075 osm train Пригородный электропоезд: Киров <=> Стрижи  27.27 -> 31.90  secs 12 -> 14
+   km    +4.64  m17499069 osm train Пригородный электропоезд: Киров <=> Котельнич-1  86.39 -> 91.03  secs 24 -> 26
+   km    +4.64  m17499045 osm train Пригородный электропоезд: Киров <=> Шабалино  161.72 -> 166.36  secs 39 -> 41
+   km    +4.57  m16775024 osm train Пригородный электропоезд: Казань ↔ Канаш  142.71 -> 147.28  secs 41 -> 42
+   km    +4.57  m16774922 osm train Пригородный электропоезд: Казань ↔ Свияжск  43.29 -> 47.86  secs 19 -> 20
+   km    +4.57  m16775036 osm train Пригородный электропоезд: Казань ↔ Паратск  39.96 -> 44.53  secs 17 -> 18
+   km    +4.36  m17499059 osm train Пригородный электропоезд: Киров <=> Ежиха  136.16 -> 140.52  secs 34 -> 36
+   km    +4.18  m19426603 osm train Пригородный электропоезд: Московка <=> Называевская  160.35 -> 164.52  secs 30 -> 31
+   km    +4.09  m16694303 osm train Пригородный электропоезд: Смоленск <=> Вязьма  175.05 -> 179.15  secs 33 -> 34
+   km    +4.09  m17278044 osm train Пригородный дизельпоезд: Смоленск <=> Ельня  81.27 -> 85.36  secs 19 -> 20
+   km    +4.07  m17260106 osm train Пригородный дизельпоезд: Смоленск <=> Починок  63.09 -> 67.16  secs 16 -> 17
+   km    +3.25  m16694302 osm train Пригородный электропоезд: Смоленск <=> Сафоново  101.81 -> 105.06  secs 20 -> 21
+   km    +3.03  m17498957 osm train Пригородный электропоезд: Киров <=> Шахунья  215.44 -> 218.47  secs 37 -> 38
+   km    +2.99  m17005954 osm train Пригородный электропоезд: Сызрань 1 <=> Мирная  149.17 -> 152.16  secs 43 -> 44
+   km    +2.99  m17005959 osm train Пригородный электропоезд: Самара <=> Сызрань 1  135.99 -> 138.99  secs 35 -> 36
+   km    +1.76  m17549251 osm train Пригородный электропоезд: Примыкание <=> Аткарск  98.64 -> 100.40  secs 35 -> 36
+   km    +1.73  m17549633 osm train Пригородный электропоезд: Примыкание <=> Трофимовский-1  16.38 -> 18.11  secs 11 -> 12
+   km    +1.73  m17549502 osm train Пригородный электропоезд: Тарханы <=> Овражная  190.82 -> 192.55  secs 54 -> 55
+   km    +1.73  m17549503 osm train Пригородный электропоезд: Тарханы <=> Карамыш  138.64 -> 140.38  secs 49 -> 50
+   km    +1.73  m17549565 osm train Пригородный электропоезд: Примыкание <=> Сухой Карабулак  93.68 -> 95.41  secs 33 -> 34
+   km    +1.68  m17549095 osm train Пригородный электропоезд: Анисовка <=> Аткарск  123.78 -> 125.46  secs 45 -> 46
+   km    +1.68  m17549364 osm train Пригородный электропоезд: Анисовка <=> Тарханы  83.53 -> 85.21  secs 39 -> 40
+   km    +1.68  m17549303 osm train Пригородный электропоезд: Анисовка <=> Татищево  72.64 -> 74.33  secs 33 -> 34
+   km    +1.21  m14937318 osm tram Трамвай №11  11.06 -> 12.27  secs 23 -> 24
+   km    +1.19  m2401672 osm tram Трамвай № 8  13.37 -> 14.56  secs 21 -> 22
+   km    -1.18  m2804939 osm tram Трамвай № 3  9.60 -> 8.41  secs 26 -> 22
+   km    +1.16  m2345812 osm tram Трамвай № 52  12.13 -> 13.29  secs 30 -> 29
+   km    +1.13  m3184021 osm tram Трамвай 30  12.50 -> 13.63  secs 30 -> 31
+   km    +1.13  m3184019 osm tram Трамвай 23  6.57 -> 7.70  secs 21 -> 22
+   km    +1.05  m17973797 osm train Пригородный электропоезд: Ижевск <=> Красноуфимск  406.86 -> 407.91  secs 75 -> 75
+   km    +1.04  m17431901 osm train Пригородный дизельпоезд: Брянск <=> Унеча  145.41 -> 146.45  secs 32 -> 32
+   km    +1.04  m17424941 osm train Пригородный электропоезд: Брянск <=> Суземка  124.64 -> 125.68  secs 25 -> 25
+   km    +1.04  m17424175 osm train Пригородный дизельпоезд: Брянск <=> Комаричи  113.64 -> 114.68  secs 24 -> 24
+   km    +0.99  m9709247 osm tram Трамвай 3  17.54 -> 18.53  secs 17 -> 17
+   km    +0.83  m17973798 osm train Пригородный электропоезд: Янаул <=> Красноуфимск  225.80 -> 226.62  secs 41 -> 41
+   km    +0.82  m2651263 osm tram Трамвай № 23  19.77 -> 20.59  secs 47 -> 48
+   km    +0.78  m7415625 osm tram Трамвай 19. Волгоградская—Машиностроителей  11.96 -> 12.75  secs 25 -> 26
+   still short ('r7181183', 'tram', 'Трамвай 6', 'улица Михалкова', 'Скачки', 0.186, 0.888)
+   still short ('m240615', 'tram', 'Трамвай 5', 'Мыза', 'Администрация Приокского района', 0.562, 1.222)
+   still short ('r11636977', 'tram', 'Трамвай №11', 'Судоверфь', 'Бульвар Энгельса', 0.492, 1.129)
+   still short ('r7176449', 'tram', 'Трамвай 3', 'улица Пионерская', 'Скачки', 0.512, 1.108)
+   still short ('m14937318', 'tram', 'Трамвай №11', 'Посёлок Солнечный', 'По требованию', 0.363, 0.825)
+   still short ('m13299564', 'tram', 'Трамвай 13', 'Епифанская улица', 'улица Марата', 0.053, 0.499)
+   still short ('m13280620', 'tram', 'Трамвай 10', 'Епифанская улица', 'улица Марата', 0.053, 0.499)
+   still short ('m13281147', 'tram', 'Трамвай 3', 'Епифанская улица', 'улица Марата', 0.053, 0.499)
+   still short ('m13281323', 'tram', 'Трамвай 9', 'Епифанская улица', 'улица Марата', 0.053, 0.499)
+   still short ('m18238433', 'tram', 'Трамвай 11', 'Епифанская улица', 'улица Марата', 0.053, 0.499)
+   still short ('m18220609', 'tram', 'Трамвай 6', 'Епифанская улица', 'улица Марата', 0.053, 0.499)
+   still short ('m1343415', 'tram', 'Трамвай т2', 'Нахимовский проспект', 'Симферопольский бульвар', 0.21, 0.615)
+== it: near-zero 24 -> 7; lines 659 -> 659, 24 km moved, 20 sections changed; line ids gone 1 (0 register), unaliased 0; old line aliases dead 0; station ids gone 6, unaliased 0
+   gone r1570940 osm 10 Festivo: Via Massari - Piazzale Caio Mario 8.293 -> r1570939 10 Festivo: Piazzale Caio Mario - Piazza Statuto 8.893
+   km    -2.41  m9449959 osm subway M1  15.97 -> 13.56  secs 15 -> 12
+   km    +1.24  m13986519 osm train Tram 3  7.14 -> 8.38  secs 26 -> 28
+   km    +1.22  m2208351 osm tram Tram 19  12.88 -> 14.11  secs 26 -> 27
+   km    +1.16  m8475071 osm tram T1 Leonardo  11.54 -> 12.71  secs 25 -> 26
+   km    +0.91  m15677604 osm tram Tram 7  6.93 -> 7.84  secs 22 -> 23
+   km    +0.78  m16086511 osm tram Tram 4  8.19 -> 8.97  secs 24 -> 25
+   km    +0.78  m15532977 osm tram Tram 16  10.43 -> 11.21  secs 37 -> 39
+   km    +0.77  m15545551 osm tram Tram 24  5.30 -> 6.07  secs 17 -> 18
+   km    +0.67  m14552272 osm tram Tram 9  7.50 -> 8.17  secs 28 -> 29
+   km    +0.65  m2208350 osm tram Tram 14  6.77 -> 7.42  secs 21 -> 21
+   km    +0.53  m15555911 osm tram Tram 27  6.62 -> 7.15  secs 23 -> 24
+   km    +0.49  m2206998 osm tram Tram 5  7.94 -> 8.42  secs 27 -> 28
+   km    +0.38  r1221336 osm tram 10 Feriale: Via Massari - Corso Settembrini  10.37 -> 10.75  secs 29 -> 26
+   km    +0.37  m16274967 osm tram 15  11.98 -> 12.35  secs 46 -> 46
+   km    +0.35  m13773639 osm tram Tram 14  7.86 -> 8.21  secs 28 -> 29
+   km    +0.28  m2206999 osm tram Tram 8  11.32 -> 11.60  secs 39 -> 36
+   km    -0.21  m16657188 osm tram Tram 31  6.21 -> 6.00  secs 16 -> 15
+   km    -0.19  m2206996 osm tram Tram 3  13.52 -> 13.33  secs 47 -> 46
+   km    +0.14  m10803053 osm subway Metropolitana M1  25.22 -> 25.36  secs 38 -> 37
+   km    +0.09  m12400406 osm tram Tram linea 2  6.67 -> 6.76  secs 23 -> 23
+   km    +0.09  m12400338 osm tram Tram linea 4  4.82 -> 4.91  secs 18 -> 18
+   km    +0.03  m2206997 osm tram Tram 2  4.35 -> 4.38  secs 14 -> 13
+   km    +0.02  m14011006 osm tram Tram 10  9.60 -> 9.62  secs 43 -> 43
+   km    -0.01  m2208503 osm train Train FL5  77.19 -> 77.18  secs 12 -> 12
+   still short ('m12400406', 'tram', 'Tram linea 2', 'Poggioreale', 'Poggioreale / Caramanico', 0.234, 0.513)
+   still short ('m12400369', 'tram', 'Tram linea 1', 'Poggioreale', 'Poggioreale / Caramanico', 0.234, 0.513)
+   still short ('m16086391', 'tram', 'Tram 1', 'Teatro alla Scala', 'Cordusio', 0.125, 0.382)
+   still short ('r1525349', 'tram', '16 Circolare Sinistra: Piazza Sabotino - Piazza Sabotino', 'Vittorio Emanuele II', 'Della Rocca', 0.219, 0.463)
+   still short ('r2581231', 'light_rail', 'Ferrovia a cremagliera di Granarolo', 'Genova Piazza Principe sotterranea', 'Salita San Rocco', 0.097, 0.302)
+   still short ('m16274967', 'tram', '15', 'Racconigi', 'Sabotino Ovest', 0.153, 0.326)
+   still short ('m16086391', 'tram', 'Tram 1', 'Montenapoleone M3', 'Via Manzoni Via Pisoni', 0.065, 0.228)
+== jp: near-zero 9 -> 3; lines 1099 -> 1100, 5 km moved, 5 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    -0.97  m9504528 osm train 東武スカイツリーライン  41.91 -> 40.94  secs 29 -> 28
+   km    -0.95  m11356501 osm train 神戸高速鉄道  6.66 -> 5.71  secs 9 -> 8
+   km    +0.64  m11801907 osm train 東武小泉線  17.47 -> 18.12  secs 8 -> 8
+   km    +0.34  m7712875 osm light_rail ポートライナー  10.32 -> 10.65  secs 12 -> 12
+   km    -0.28  m20973400 osm train 伊予鉄道  10.28 -> 10.00  secs 37 -> 29
+   still short ('m18562165', 'tram', 'B系統', '交通局前', '九品寺交差点', 0.184, 0.445)
+   still short ('m18562166', 'tram', 'A系統', '交通局前', '九品寺交差点', 0.184, 0.445)
+   still short ('r11525325', 'funicular', '鞍馬寺ケーブル', '多宝塔', '鞍馬', 0.169, 0.395)
+== ar: near-zero 1 -> 0; lines 51 -> 51, 1 km moved, 1 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    -0.31  m129505 osm tram Premetro  8.30 -> 7.99  secs 20 -> 17
+== cz: near-zero 36 -> 33; lines 513 -> 513, 8 km moved, 8 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    -2.30  m16310472 osm tram Tram 10  13.30 -> 11.00  secs 15 -> 14
+   km    +1.19  m8350410 osm tram Tram 41  9.61 -> 10.80  secs 18 -> 18
+   km    +0.59  m13372661 osm tram Tram 4  8.33 -> 8.92  secs 19 -> 20
+   km    +0.36  m8054142 osm tram Tram 2: Sídliště Petřiny – Náměstí Bratří Synků  11.40 -> 11.77  secs 25 -> 26
+   km    +0.10  m8157519 osm tram Tram 8  15.00 -> 15.10  secs 28 -> 27
+   km    +0.09  m8055138 osm tram Tram 23: Královka – Bílá labuť  9.42 -> 9.51  secs 21 -> 20
+   km    +0.07  m3430559 osm tram Tram 2  9.23 -> 9.30  secs 24 -> 23
+   km    +0.07  m383124 osm tram Tram 10  13.98 -> 14.05  secs 27 -> 26
+   still short ('m2728371', 'tram', 'Tram 11: Spojovací – Spořilov', 'Olšanské hřbitovy', 'Želivského', 0.301, 0.613)
+   still short ('m2728288', 'tram', 'Tram 10: Sídliště Řepy – Sídliště Ďáblice', 'Olšanské hřbitovy', 'Želivského', 0.303, 0.613)
+   still short ('m8060206', 'tram', 'Tram 91: Divoká Šárka – Staré Strašnice', 'Olšanské hřbitovy', 'Želivského', 0.303, 0.613)
+   still short ('m8060662', 'tram', 'Tram 98: Sídliště Řepy – Spojovací', 'Olšanské hřbitovy', 'Želivského', 0.303, 0.613)
+   still short ('m2820891', 'tram', 'Tram 16: Sídliště Řepy – Ústřední dílny DP', 'Olšanské hřbitovy', 'Želivského', 0.303, 0.613)
+   still short ('m8060711', 'tram', 'Tram 95: Vozovna Kobylisy – Ústřední dílny DP', 'Novoměstská radnice', 'Karlovo náměstí', 0.112, 0.37)
+   still short ('m8060660', 'tram', 'Tram 97: Bílá Hora – Nádraží Hostivař', 'Novoměstská radnice', 'Karlovo náměstí', 0.112, 0.37)
+   still short ('m8060656', 'tram', 'Tram 22: Bílá Hora – Nádraží Hostivař', 'Novoměstská radnice', 'Karlovo náměstí', 0.112, 0.37)
+   still short ('m1904828', 'tram', 'Tram 3: Březiněveská – Sídliště Modřany', 'Novoměstská radnice', 'Karlovo náměstí', 0.112, 0.37)
+   still short ('m8060206', 'tram', 'Tram 91: Divoká Šárka – Staré Strašnice', 'Novoměstská radnice', 'Karlovo náměstí', 0.112, 0.37)
+   still short ('m8060661', 'tram', 'Tram 99: Sídliště Řepy – Zahradní Město', 'Novoměstská radnice', 'Karlovo náměstí', 0.112, 0.37)
+   still short ('m8060362', 'tram', 'Tram 96: Sídliště Petřiny – Spořilov', 'Novoměstská radnice', 'Karlovo náměstí', 0.112, 0.37)
+== ua: near-zero 19 -> 4; lines 510 -> 510, 25 km moved, 27 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 2, unaliased 0
+   km    +1.86  m2003643 osm tram Трамвай №4  10.13 -> 11.98  secs 24 -> 25
+   km    +1.85  m2003666 osm tram Трамвай №6  11.76 -> 13.61  secs 26 -> 27
+   km    +1.64  m1205794 osm tram Трамвай №17  3.69 -> 5.33  secs 8 -> 9
+   km    +1.40  m1997177 osm tram Трамвай №1  8.73 -> 10.13  secs 17 -> 18
+   km    +1.27  m16507674 osm light_rail 5  10.63 -> 11.90  secs 19 -> 19
+   km    +1.08  m1203707 osm tram Трамвай №19  14.13 -> 15.21  secs 28 -> 29
+   km    +0.98  m1205902 osm tram Трамвай №12  15.22 -> 16.20  secs 29 -> 30
+   km    +0.96  m11279461 osm tram Трамвай № 3  7.39 -> 8.35  secs 23 -> 23
+   km    +0.82  m1205827 osm tram Трамвай №4  5.93 -> 6.76  secs 15 -> 15
+   km    +0.82  m1547771 osm tram Трамвай 28  5.50 -> 6.31  secs 14 -> 15
+   km    +0.80  m7705580 osm tram Трамвай 1  16.97 -> 17.77  secs 36 -> 37
+   km    +0.80  m7705581 osm tram Трамвай 6  7.49 -> 8.30  secs 16 -> 17
+   km    +0.80  m2191470 osm tram Трамвай №19  9.35 -> 10.15  secs 25 -> 25
+   km    +0.72  m15997372 osm tram Трамвай №16  11.67 -> 12.38  secs 28 -> 28
+   km    +0.72  m9446625 osm tram Трамвай 11  9.92 -> 10.63  secs 25 -> 25
+   km    +0.72  m1798934 osm tram Трамвай 12  19.86 -> 20.57  secs 45 -> 45
+   km    -0.39  m7705579 osm tram Трамвай 7  29.61 -> 29.22  secs 72 -> 70
+   km    +0.39  m18073502 osm tram Трамвай № 7  9.10 -> 9.49  secs 21 -> 20
+   km    +0.36  m2548730 osm tram Трамвай 6  14.59 -> 14.95  secs 21 -> 22
+   km    -0.29  m2561862 osm tram Трамвай 28  15.36 -> 15.06  secs 33 -> 31
+   km    -0.08  m1542410 osm tram Трамвай 12  11.12 -> 11.04  secs 34 -> 31
+   km    -0.08  m1549409 osm tram Трамвай 15  9.34 -> 9.26  secs 30 -> 27
+   km    +0.06  m17883974 osm tram Трамвай 7  11.37 -> 11.43  secs 24 -> 23
+   km    +0.06  m179505 osm tram Трамвай 18  5.01 -> 5.06  secs 15 -> 15
+   km    +0.03  m11910379 osm tram Трамвай № 11  9.91 -> 9.93  secs 28 -> 28
+   still short ('m1769677', 'tram', 'Трамвай №7', 'Новоселівка', 'Борова вулиця', 0.351, 0.804)
+   still short ('m7716834', 'tram', 'Трамвай 10', 'Залізничний вокзал', 'КП "ОМЕТ"', 0.394, 0.81)
+   still short ('m7720040', 'tram', 'Трамвай 18', 'Вул. Середньофонтанська', '2-а ст. Фонтанської дороги', 0.336, 0.678)
+   still short ('m1550057', 'tram', 'Трамвай 17', 'Вул. Середньофонтанська', '2-а ст. Фонтанської дороги', 0.336, 0.678)
+== ao: near-zero 0 -> 0; lines 7 -> 7, 0 km moved, 0 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== bd: near-zero 0 -> 0; lines 31 -> 31, 0 km moved, 0 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== bg: near-zero 4 -> 4; lines 61 -> 61, 0 km moved, 0 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   still short ('m19771', 'tram', 'Трамвай 6', 'бул. Пенчо Славейков', 'Национален дворец на културата', 0.296, 0.709)
+   still short ('m19782', 'tram', 'Трамвай 7', 'бул. Пенчо Славейков', 'Национален дворец на културата', 0.296, 0.709)
+   still short ('m19787', 'tram', 'Трамвай 1', 'бул. Пенчо Славейков', 'Национален дворец на културата', 0.296, 0.709)
+   still short ('m14001354', 'tram', 'Трамвай 27', 'Модна къща Агресия', 'София Север', 0.154, 0.326)
+== by: near-zero 0 -> 0; lines 162 -> 162, 0 km moved, 0 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== cl: near-zero 0 -> 0; lines 25 -> 25, 0 km moved, 0 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== cr: near-zero 0 -> 0; lines 3 -> 3, 0 km moved, 0 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0

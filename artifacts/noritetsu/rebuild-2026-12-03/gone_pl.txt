@@ -1,0 +1,20 @@
+== n1369012324 Toruńska / Tor awaryjny
+   trial stations within 600 m: [(421, 'n1368997774', 'Toruńska / Zaj.Tramwajowa'), (544, 'n1372924220', 'Fordońska / Fabryczna')]
+   m18052957 Tramwaj 6 before: Toruńska / Zaj.Tramwajowa-Toruńska / Tor awaryjny 0.15
+      after: Kazimierza Wielkiego-Toruńska / Zaj.Tramwajowa 0.45
+== n1546484086 Politechnika
+   trial stations within 600 m: [(334, 'n190243924', 'Kórnicka'), (466, 'n1781761167', 'Serafitek'), (496, 'n190243926', 'Rondo Rataje'), (513, 'n175611929', 'Baraniaka')]
+   m4756145 Linia tramwajowa nr 3 before: Politechnika-Wrocławska 2.365; Kórnicka-Politechnika 0.046
+      after: Kórnicka-Wrocławska 2.41; Kórnicka-Polanka 0.667
+   m4763766 Linia tramwajowa nr 5 before: Politechnika-Wrocławska 2.402; Kórnicka-Politechnika 0.02; Baraniaka-Politechnika 0.468
+      after: Kórnicka-Wrocławska 2.422; Baraniaka-Kórnicka 0.469; Baraniaka-Rondo Śródka 0.647
+   m5175545 Linia tramwajowa turystyczna nr 0 before: Baraniaka-Politechnika 0.468; Kórnicka-Politechnika 0.018
+      after: Baraniaka-Rondo Śródka 0.648; Baraniaka-Kórnicka 0.485; Kórnicka-Biblioteka Uniwersytecka 3.055
+   m5744834 Linia tramwajowa nr 13 before: Kórnicka-Politechnika 0.062
+      after: Rondo Rataje-Wrocławska 2.01; Kórnicka-Rondo Rataje 0.245; Rondo Rataje-Wioślarska 0.422
+   m7704225 Linia tramwajowa nr 16 before: Kórnicka-Politechnika 0.022; Politechnika-Wrocławska 2.375
+      after: Kórnicka-Polanka 0.693; Kórnicka-Wrocławska 2.378
+   m8505446 Night Tram 201 before: Kórnicka-Politechnika 0.022; Politechnika-Wrocławska 2.375
+      after: Kórnicka-Polanka 0.693; Kórnicka-Wrocławska 2.378
+   m8671531 Night Tram 202 before: Kórnicka-Politechnika 0.022; Politechnika-Wrocławska 2.375
+      after: Kórnicka-Polanka 0.693; Kórnicka-Wrocławska 2.378

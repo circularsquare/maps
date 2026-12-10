@@ -1,0 +1,305 @@
+== us: near-zero 35 -> 9; lines 921 -> 921, 45 km moved, 44 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +3.87  m19277166 osm light_rail A Line  28.53 -> 32.40  secs 27 -> 26
+   km    +2.55  m19277199 osm light_rail B Line  25.74 -> 28.30  secs 29 -> 30
+   km    +2.45  m4566683 osm tram Portland Streetcar North South Line  6.21 -> 8.67  secs 38 -> 41
+   km    +2.36  m12353655 osm tram El Paso Streetcar  5.53 -> 7.89  secs 30 -> 28
+   km    +1.93  m2788830 osm tram M-Line Trolley  4.21 -> 6.14  secs 43 -> 39
+   km    +1.83  m3117651 osm train Metra Rock Island District  73.02 -> 74.85  secs 26 -> 26
+   km    +1.36  m9248096 osm light_rail Blue Line  31.85 -> 33.21  secs 28 -> 29
+   km    +1.32  m9248097 osm light_rail Green Line  3.45 -> 4.78  secs 8 -> 9
+   km    +1.26  m71397 osm light_rail MAX Yellow Line  12.11 -> 13.37  secs 17 -> 18
+   km    +1.21  m12356340 osm light_rail METRORail Purple Line  9.71 -> 10.93  secs 11 -> 12
+   km    +1.21  m12356342 osm light_rail METRORail Green Line  6.98 -> 8.20  secs 10 -> 11
+   km    +1.14  m9818370 osm light_rail Newark Light Rail (Broad Street Extension)  1.83 -> 2.97  secs 4 -> 6
+   km    +1.11  m9248098 osm light_rail Gold Line  36.56 -> 37.67  secs 31 -> 30
+   km    +1.01  m63224 osm tram Muni Streetcar F-Market & Wharves  8.15 -> 9.16  secs 44 -> 45
+   km    +0.98  m12340022 osm tram NORTA 12  10.89 -> 11.88  secs 64 -> 63
+   km    +0.90  m6585129 osm light_rail Metro A Line  93.40 -> 94.31  secs 48 -> 48
+   km    +0.90  m9769302 osm subway NYCS - E Train  26.79 -> 27.69  secs 34 -> 34
+   km    +0.86  m8729960 osm tram Tempe Streetcar  5.13 -> 6.00  secs 15 -> 14
+   km    +0.83  m12340244 osm tram Metro Streetcar Green Line  1.82 -> 2.65  secs 10 -> 10
+   km    +0.78  m7825810 osm tram KC Streetcar  9.78 -> 10.56  secs 18 -> 19
+   km    +0.77  m11328858 osm tram SEPTA 15  10.50 -> 11.27  secs 51 -> 52
+   km    -0.70  m9677108 osm subway NYCS - 4 Train  38.77 -> 38.07  secs 58 -> 57
+   km    +0.67  m9947525 osm light_rail H Line  28.06 -> 28.73  secs 17 -> 17
+   km    +0.65  m366768 osm subway NYCS - N Train  39.43 -> 40.08  secs 47 -> 47
+   km    +0.63  m8668342 osm light_rail L Line  2.45 -> 3.08  secs 7 -> 7
+   km    +0.62  m10703006 osm tram SEPTA T1  10.56 -> 11.19  secs 49 -> 49
+   km    +0.61  m2656070 osm subway CTA Pink Line  16.98 -> 17.59  secs 21 -> 21
+   km    +0.60  m9947503 osm light_rail D Line  20.31 -> 20.90  secs 13 -> 13
+   km    +0.55  m366774 osm subway NYCS - A Train  57.48 -> 58.03  secs 71 -> 71
+   km    +0.50  m3435882 osm light_rail Muni Metro M-Ocean View  14.30 -> 14.80  secs 28 -> 29
+   km    -0.48  m19247324 osm light_rail Baltimore Light RailLink  47.20 -> 46.72  secs 34 -> 32
+   km    +0.40  m12340243 osm tram Metro Streetcar Blue Line  4.41 -> 4.81  secs 19 -> 17
+   km    +0.33  m12426662 osm tram Sun Link  6.77 -> 7.11  secs 22 -> 22
+   km    +0.30  m2675822 osm subway CTA Purple Line  25.96 -> 26.25  secs 26 -> 26
+   km    +0.30  m10705526 osm tram SEPTA T3  12.78 -> 13.07  secs 62 -> 55
+   km    +0.29  m7950670 osm subway SEPTA Broad Street Line  20.63 -> 20.93  secs 25 -> 25
+   km    +0.29  m2562976 osm subway CTA Brown Line  18.17 -> 18.46  secs 26 -> 26
+   km    +0.26  m9753684 osm subway NYCS - F Train  48.04 -> 48.30  secs 51 -> 50
+   km    +0.20  m12340021 osm tram NORTA 47  5.74 -> 5.94  secs 27 -> 27
+   km    +0.20  m10703676 osm tram SEPTA T5  12.54 -> 12.74  secs 48 -> 47
+   still short ('u1463cc965b', 'rail', 'Southern Tier Subdivision', 'Queens Village', 'Elmont', 0.276, 0.948)
+   still short ('m10696526', 'tram', 'SEPTA 102', 'MacDade Boulevard', 'Sharon Hill', 0.471, 1.076)
+   still short ('u2286fe8977', 'rail', 'Montclair Line', 'Bay Street', 'Walnut Street', 0.487, 0.979)
+   still short ('u17117e6cc5', 'rail', 'Wheeler Hill Connecting Track', 'North Broad', 'North Philadelphia', 0.13, 0.569)
+   still short ('u08ac0422f0', 'rail', 'Northeast Corridor', 'North Broad', 'North Philadelphia', 0.173, 0.569)
+   still short ('m7953621', 'light_rail', 'SEPTA Norristown High Speed Line', 'Villanova', 'Stadium-Ithan Avenue', 0.318, 0.681)
+   still short ('u6bc093c721', 'rail', 'Rock Island District', 'Burr Oak', 'Prairie Street', 0.165, 0.527)
+   still short ('u16c57863cf', 'rail', 'Stoney Creek Branch', 'Main Street', 'Norristown', 0.187, 0.513)
+   still short ('m9767766', 'subway', 'NYCS - C Train', 'Franklin Street', 'Canal Street', 0.144, 0.378)
+== fr: near-zero 2 -> 1; lines 974 -> 974, 6 km moved, 10 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 3, unaliased 0
+   km  -148.81  m11748397 osm train TGV InOui : Paris-Gare de Lyon ↔ Perpignan  1128.98 -> 980.16  secs 11 -> 11
+   km  -148.80  m11741865 osm train TGV InOui : Lyon-Part-Dieu ↔ Toulouse-Matabiau  791.49 -> 642.69  secs 12 -> 12
+   km  -148.80  m11741861 osm train TGV : Bruxelles-Midi ↔ Perpignan  1367.02 -> 1218.23  secs 15 -> 15
+   km    -9.14  m2333448 osm train RER A  114.95 -> 105.82  secs 46 -> 45
+   km    -2.91  m19851081 osm train TER 04 : Mandelieu-la-Napoule/Grasse - Cannes - Nice - Ventimiglia  85.34 -> 82.43  secs 28 -> 28
+   km    -2.10  m122886 osm train Transilien Ligne RER C  163.96 -> 161.86  secs 74 -> 74
+   still short ('m3326845', 'subway', 'Ligne 4', 'Montparnasse-Bienvenüe', 'Vavin', 0.255, 0.64)
+== gb: near-zero 8 -> 1; lines 871 -> 871, 17 km moved, 20 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 1, unaliased 0
+   km   -20.39  m163714 osm tram West Midlands Metro Line 1  44.17 -> 23.78  secs 11 -> 9
+   km    -9.12  m10969855 osm train Elizabeth line: Maidenhead - Abbey Wood  70.77 -> 61.65  secs 20 -> 19
+   km    -9.11  m14773914 osm train Elizabeth line: Reading - Abbey Wood  89.77 -> 80.66  secs 22 -> 21
+   km    -9.11  m9753125 osm train Elizabeth line: Heathrow Airport - Shenfield  75.03 -> 65.92  secs 25 -> 24
+   km    -6.84  m14773915 osm train Elizabeth line: Heathrow Airport - Abbey Wood  56.16 -> 49.33  secs 19 -> 18
+   km    -6.21  m14773913 osm train Elizabeth line: Paddington - Shenfield  52.67 -> 46.46  secs 21 -> 20
+   km    +2.89  m7677096 osm subway District line  61.02 -> 63.91  secs 59 -> 59
+   km    +1.42  m14097266 osm train Northern Line  64.29 -> 65.71  secs 36 -> 36
+   km    +1.13  m7673626 osm subway Metropolitan line  65.94 -> 67.06  secs 33 -> 33
+   km    +0.98  m10326857 osm tram Metrolink: Ashton-under-Lyne to/from Eccles via/not via MediaCityUK  19.57 -> 20.55  secs 27 -> 28
+   km    -0.80  m8695427 osm light_rail Stansted Airport Transit System  2.02 -> 1.22  secs 4 -> 3
+   km    +0.76  m20636247 osm train ScotRail: Cumbernauld ↔ Dalmuir  63.85 -> 64.61  secs 31 -> 31
+   km    +0.76  m20045676 osm train ScotRail  46.50 -> 47.26  secs 28 -> 28
+   km    +0.35  m9680853 osm tram London Trams: Wimbledon - Beckenham Junction  20.47 -> 20.82  secs 34 -> 31
+   km    +0.35  m9680854 osm tram London Trams: Wimbledon - Elmers End  17.20 -> 17.55  secs 30 -> 27
+   km    -0.18  m7772563 osm light_rail DLR: Stratford - Lewisham  11.12 -> 10.94  secs 19 -> 18
+   km    -0.02  m7702944 osm subway Northern line  59.45 -> 59.42  secs 53 -> 52
+   still short ('m163714', 'tram', 'West Midlands Metro Line 1', 'Brindley Place', 'Five Ways', 0.304, 0.617)
+== es: near-zero 0 -> 0; lines 422 -> 422, 5 km moved, 5 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +2.38  m1190932 osm tram Tram L1  12.60 -> 14.98  secs 27 -> 30
+   km    +1.78  m178506 osm tram Línia 4  15.69 -> 17.47  secs 32 -> 33
+   km    +1.41  m178505 osm tram Línia 6  8.48 -> 9.89  secs 20 -> 21
+   km    +1.30  m7968999 osm tram Tranvía de Parla  7.85 -> 9.14  secs 17 -> 19
+   km    +0.74  m12606970 osm tram L1: Universidad ⇄ Nueva Condomina  14.10 -> 14.84  secs 24 -> 24
+== ca: near-zero 37 -> 27; lines 197 -> 197, 8 km moved, 9 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 3, unaliased 0
+   km    +2.63  m11494376 osm light_rail 301 ION  16.81 -> 19.44  secs 20 -> 20
+   km    +0.91  m11065833 osm tram 505 Dundas  10.82 -> 11.73  secs 47 -> 49
+   km    -0.56  m9816773 osm tram 506 Carlton  16.37 -> 15.82  secs 72 -> 71
+   km    +0.50  m18399544 osm tram 503 Kingston Road  10.06 -> 10.56  secs 52 -> 51
+   km    +0.36  m9585574 osm tram 504 King  15.88 -> 16.24  secs 74 -> 69
+   km    +0.34  m72291 osm tram 501 Queen  26.33 -> 26.66  secs 113 -> 111
+   km    +0.11  m9481706 osm tram 510 Spadina  5.86 -> 5.97  secs 24 -> 22
+   km    -0.03  m7904557 osm tram 512 St Clair  7.13 -> 7.11  secs 27 -> 27
+   still short ('m72291', 'tram', '501 Queen', 'York Street', 'University Avenue', 0.211, 0.993)
+   still short ('m9585574', 'tram', '504 King', 'Dufferin Street', 'King Street West', 0.008, 0.395)
+   still short ('m72291', 'tram', '501 Queen', 'Tecumseth Street', 'Palmerston Avenue', 0.023, 0.38)
+   still short ('m9724236', 'tram', '511 Bathurst', 'Niagara Street', 'Fort York Boulevard', 0.346, 0.699)
+   still short ('m9585574', 'tram', '504 King', 'Broadview Avenue', 'Queen Street East', 0.045, 0.38)
+   still short ('m72291', 'tram', '501 Queen', 'Peter Street', 'Soho Street', 0.05, 0.378)
+   still short ('m72291', 'tram', '501 Queen', 'Niagara Street', 'Claremont Street', 0.053, 0.38)
+   still short ('u783b2c3620', 'rail', 'Bala Subdivision', 'Parry Sound', 'Parry Sound South', 0.206, 0.529)
+   still short ('m9816773', 'tram', '506 Carlton', 'Havelock Street', 'Dovercourt Road', 0.236, 0.549)
+   still short ('m72291', 'tram', '501 Queen', 'St. Patrick Street', 'University Avenue', 0.184, 0.491)
+   still short ('m11065833', 'tram', '505 Dundas', 'Grace Street', 'Manning Avenue', 0.254, 0.547)
+   still short ('m11065833', 'tram', '505 Dundas', 'Dufferin Street', 'Gladstone Avenue', 0.13, 0.4)
+== ch: near-zero 24 -> 8; lines 785 -> 785, 19 km moved, 16 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +1.73  m8308820 osm train S27  25.32 -> 27.05  secs 8 -> 9
+   km    +0.89  m3089359 osm train 312  35.99 -> 36.88  secs 15 -> 15
+   km    +0.80  m17309552 osm train S20  61.05 -> 61.84  secs 23 -> 23
+   km    +0.78  m11604709 osm tram Tram 12  10.49 -> 11.27  secs 27 -> 23
+   km    +0.50  m9173651 osm tram Tram 8  9.50 -> 10.00  secs 29 -> 29
+   km    -0.44  m9112026 osm tram Tram 2  9.68 -> 9.23  secs 23 -> 22
+   km    +0.43  m2799185 osm tram Tram 10  12.61 -> 13.04  secs 29 -> 29
+   km    -0.35  m17999506 osm train R35  10.76 -> 10.41  secs 17 -> 16
+   km    +0.34  m2807118 osm tram Tram 8  9.96 -> 10.30  secs 26 -> 26
+   km    +0.30  m9193744 osm tram Tram 15  6.74 -> 7.04  secs 23 -> 21
+   km    +0.27  m2807033 osm tram Tram 9  12.48 -> 12.75  secs 33 -> 33
+   km    +0.26  m17309543 osm train S11  26.86 -> 27.12  secs 24 -> 24
+   km    -0.26  m9128621 osm tram Tram 6  13.11 -> 12.85  secs 36 -> 35
+   km    -0.16  m2807117 osm tram Tram 15  3.85 -> 3.69  secs 13 -> 12
+   km    +0.06  m17998823 osm train R74  16.54 -> 16.60  secs 22 -> 21
+   km    +0.06  m9118510 osm tram Tram 1  7.13 -> 7.19  secs 20 -> 19
+   km    +0.04  m10486182 osm tram Tram 17  7.93 -> 7.96  secs 21 -> 21
+   km    +0.03  m4489019 osm tram Tram 14  14.76 -> 14.79  secs 29 -> 29
+   km    +0.03  m4489020 osm tram Tram 18  12.96 -> 12.99  secs 30 -> 30
+   still short ('c252f7dedb6', 'rail', 'Rapperswil - Pfäffikon Ost (SOB)', 'Pfäffikon SZ', 'Hurden', 0.312, 2.109)
+   still short ('cf140d153f3', 'rail', 'Les Planches - Les Diablerets', 'Les Echenards', 'Sur-le-Buis', 0.159, 1.218)
+   still short ('m18021262', 'train', 'R15 (Littorail)', 'Boudry Tuilière', 'Boudry', 0.45, 1.064)
+   still short ('c4d9c92660b', 'tram', 'Genève, Bel-Air Cité - P+R Bernex', 'Confignon, croisée', 'Bernex, P+R', 0.286, 0.576)
+   still short ('ca0d3bbe3e3', 'tram', 'Bern, Brunnadernstrasse - Bern, Ostring', 'Bern, Brunnadernstrasse', 'Bern, Burgernziel', 0.09, 0.283)
+   still short ('ceb906b68df', 'tram', 'Basel Heuwaage - Allschwil', 'Allschwil, Lindenplatz', 'Allschwil, Merkurstrasse', 0.155, 0.312)
+   still short ('c336928da9c', 'rail', 'Glion - Rochers-de-Naye', 'Glion-Alpes', 'Glion-Collège', 0.117, 0.254)
+   still short ('c3ae405f811', 'tram', 'Zürich, Central - Zürich, Selnau', 'Zürich, Bahnhofquai/HB', 'Zürich, Bahnhofstrasse/HB', 0.095, 0.227)
+== se: near-zero 1 -> 0; lines 156 -> 156, 3 km moved, 2 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +1.62  m6286487 osm subway T19  28.62 -> 30.25  secs 34 -> 35
+   km    +0.31  m3527699 osm train Tåg 89  103.28 -> 103.58  secs 8 -> 8
+   km    +0.09  m2860817 osm tram Spårvagn 7  4.60 -> 4.69  secs 15 -> 14
+== am: near-zero 0 -> 0; lines 18 -> 18, 0 km moved, 0 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== ba: near-zero 4 -> 0; lines 13 -> 13, 4 km moved, 4 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +1.87  m9402057 osm tram Tram 1  4.10 -> 5.97  secs 14 -> 14
+   km    +1.30  m9357105 osm tram Tram 3  11.78 -> 13.07  secs 28 -> 27
+   km    +1.30  m9402054 osm tram Tram 5  8.68 -> 9.97  secs 23 -> 22
+   km    +1.30  m9402056 osm tram Tram 2  6.60 -> 7.89  secs 20 -> 19
+== bf: near-zero 0 -> 0; lines 2 -> 2, 0 km moved, 0 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== br: near-zero 8 -> 2; lines 79 -> 79, 4 km moved, 4 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +4.32  m19265823 osm light_rail Linha 2 do VLT da Baixada Santista  12.96 -> 17.29  secs 24 -> 27
+   km    +1.81  m6667548 osm tram VLT Carioca: Linha 1  6.68 -> 8.49  secs 21 -> 20
+   km    +0.70  m7064054 osm tram VLT Carioca: Linha 2  5.56 -> 6.26  secs 13 -> 14
+   km    +0.60  m19644244 osm tram VLT Carioca: Linha 4  5.55 -> 6.14  secs 12 -> 13
+   still short ('m6667548', 'tram', 'VLT Carioca: Linha 1', 'Carioca', 'Sete de Setembro', 0.257, 0.561)
+   still short ('m9453120', 'tram', 'VLT Carioca: Linha 3', 'Carioca', 'Sete de Setembro', 0.257, 0.561)
+== cg: near-zero 0 -> 0; lines 1 -> 1, 0 km moved, 0 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== co: near-zero 0 -> 0; lines 4 -> 4, 0 km moved, 0 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== dj: near-zero 0 -> 0; lines 1 -> 1, 0 km moved, 0 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== dz: near-zero 0 -> 0; lines 42 -> 42, 1 km moved, 2 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 4, unaliased 0
+   km    -1.31  m9106848474 osm tram Tramway d'Oran  18.93 -> 17.62  secs 33 -> 31
+== eg: near-zero 0 -> 0; lines 38 -> 38, 1 km moved, 1 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +0.73  m7686574 osm subway الخط الثالث  39.41 -> 40.14  secs 33 -> 33
+== ga: near-zero 0 -> 0; lines 1 -> 1, 0 km moved, 0 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== gr: near-zero 2 -> 0; lines 39 -> 39, 1 km moved, 1 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +0.29  m6792082 osm tram Τραμ Τ7  20.16 -> 20.46  secs 46 -> 43
+== hu: near-zero 11 -> 1; lines 350 -> 350, 11 km moved, 11 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +1.45  m9453936 osm tram 2B  17.18 -> 18.63  secs 47 -> 45
+   km    +1.36  m1658071 osm tram 52  9.72 -> 11.08  secs 28 -> 27
+   km    +1.04  m1658063 osm tram 3  14.40 -> 15.43  secs 31 -> 32
+   km    +0.62  m21013466 osm tram 12A  9.40 -> 10.01  secs 22 -> 23
+   km    +0.48  m2380276 osm tram 2  5.64 -> 6.13  secs 16 -> 17
+   km    +0.36  m12686111 osm light_rail 1  29.89 -> 30.25  secs 21 -> 21
+   km    -0.32  m11610608 osm tram 2V  8.56 -> 8.24  secs 17 -> 16
+   km    +0.18  m1658077 osm tram 51  9.23 -> 9.41  secs 26 -> 25
+   km    +0.05  m3820771 osm tram 48  9.39 -> 9.44  secs 20 -> 20
+   km    +0.02  m1102941 osm tram 4  8.81 -> 8.83  secs 20 -> 19
+   km    +0.02  m1102938 osm tram 6  8.66 -> 8.68  secs 20 -> 19
+   still short ('r817f69b8b0', 'rail', '27-es vasútvonal', 'Csajág', 'Csajág felső', 0.44, 1.195)
+== il: near-zero 0 -> 0; lines 22 -> 22, 1 km moved, 2 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 35, unaliased 0
+   km    -0.00  qeb7c83e5d0 il light_rail הרכבת הקלה בירושלים – הקו האדום  19.95 -> 19.94  secs 34 -> 34
+== jo: near-zero 0 -> 0; lines 1 -> 1, 0 km moved, 0 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== kh: near-zero 0 -> 0; lines 3 -> 3, 0 km moved, 0 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== kz: near-zero 0 -> 0; lines 118 -> 118, 0 km moved, 0 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== au: near-zero 26 -> 16; lines 268 -> 268, 10 km moved, 10 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +1.26  m9698883 osm train Airport & South Line  60.54 -> 61.80  secs 34 -> 34
+   km    -0.90  m1110830 osm tram Tram 64  17.90 -> 17.00  secs 68 -> 64
+   km    -0.66  m196209 osm tram Tram 57  16.83 -> 16.17  secs 62 -> 57
+   km    +0.63  m3903646 osm tram Tram 12  11.32 -> 11.96  secs 46 -> 45
+   km    -0.56  m1111659 osm tram Tram 67  15.67 -> 15.11  secs 60 -> 58
+   km    -0.43  m207445 osm tram Tram 48  14.72 -> 14.29  secs 60 -> 58
+   km    -0.33  m137969 osm tram Tram 86  22.41 -> 22.08  secs 81 -> 80
+   km    -0.33  m167658 osm tram Tram 59  14.96 -> 14.63  secs 49 -> 48
+   km    +0.24  m20258 osm tram Tram 72  18.23 -> 18.46  secs 75 -> 74
+   km    -0.22  m145649 osm tram Tram 5  13.77 -> 13.54  secs 51 -> 48
+   still short ('a7bd3645a04', 'rail', 'Caboolture/Sunshine Coast Line', 'Clayfield', 'Eagle Junction', 0.391, 0.871)
+   still short ('m1111659', 'tram', 'Tram 67', 'Stop 37: Chapel Street', 'Stop 38: Brunning Street', 0.126, 0.494)
+   still short ('a96c16cbf60', 'rail', 'Outer Harbor Line', 'Bowden', 'North Adelaide', 0.141, 0.424)
+   still short ('m1111659', 'tram', 'Tram 67', 'Stop 46: Orrong Road', 'Elsternwick', 0.166, 0.441)
+   still short ('ad122bb6988', 'rail', 'Gawler - Adelaide', 'Bowden', 'North Adelaide', 0.16, 0.424)
+   still short ('ab2f1d00789', 'rail', 'Gawler Line', 'Bowden', 'North Adelaide', 0.163, 0.424)
+   still short ('m2844184', 'tram', 'Tram 82', 'Footscray', 'Stop 62: Nicholson Street', 0.132, 0.374)
+   still short ('m196209', 'tram', 'Tram 57', 'Flinders Street', 'Stop 2: Collins Street', 0.178, 0.413)
+   still short ('m167658', 'tram', 'Tram 59', 'Flinders Street', 'Stop 2: Collins Street', 0.178, 0.413)
+   still short ('m363891', 'tram', 'Tram 19', 'Flinders Street', 'Stop 2: Collins Street', 0.178, 0.413)
+   still short ('m207445', 'tram', 'Tram 48', 'Stop 35: Charles Street', 'Stop 35: Cobden Street', 0.037, 0.264)
+   still short ('m10411683', 'light_rail', 'Kingsford Line', 'Wynyard', 'Bridge Street', 0.062, 0.279)
+== cn: near-zero 3 -> 1; lines 869 -> 868, 4 km moved, 3 sections changed; line ids gone 1 (0 register), unaliased 1; old line aliases dead 0; station ids gone 2, unaliased 2
+   UNALIASED line r17213432 osm 八达岭地面缆车（下行） 0.014
+   UNALIASED station n11623813054 八达岭南线地面缆车上站; nearest old neighbour live now: None
+   UNALIASED station n6448017141 八达岭南线地面缆车下站; nearest old neighbour live now: None
+   gone r17213432 osm 八达岭地面缆车（下行） 0.014 -> None  
+   km    +1.06  m13538221 osm subway 杭州地铁3号线  56.11 -> 57.17  secs 36 -> 36
+   km    +1.00  m12920991 osm subway 绍兴轨道交通1号线  51.64 -> 52.65  secs 32 -> 32
+   km    +0.50  m11871075 osm tram 光谷有轨电车L1线  11.62 -> 12.12  secs 17 -> 17
+   km    +0.27  m16759640 osm tram 大连公交201路  15.30 -> 15.57  secs 18 -> 18
+   still short ('m16759639', 'tram', '大连公交202路', '会展中心', '星海广场', 0.404, 0.812)
+== de: near-zero 79 -> 4; lines 2457 -> 2457, 103 km moved, 99 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +2.15  m2531144 osm tram Tram 5  13.71 -> 15.87  secs 31 -> 34
+   km    +2.15  m3403239 osm train RB12 Berlin Ostkreuz <=> Templin Stadt  91.02 -> 93.17  secs 15 -> 15
+   km    -1.57  m61454 osm tram Tram 17  18.31 -> 16.73  secs 43 -> 40
+   km    +1.43  m2003448 osm subway Subway U78  7.74 -> 9.17  secs 14 -> 15
+   km    +1.35  m19296 osm tram Tram 62  12.00 -> 13.35  secs 30 -> 31
+   km    -1.33  m1812350 osm tram Tram RT1  41.87 -> 40.55  secs 41 -> 32
+   km    -1.23  m73672 osm tram Tram 5  37.54 -> 36.31  secs 63 -> 61
+   km    +1.20  m34148 osm tram Tram 7  19.33 -> 20.53  secs 40 -> 41
+   km    +1.12  m2395148 osm light_rail S4  103.16 -> 104.28  secs 79 -> 79
+   km    -1.12  m963052 osm tram Tram 8  10.99 -> 9.87  secs 24 -> 21
+   km    +1.11  m4222401 osm tram Tram 4 Straßenbahn Erfurt  11.82 -> 12.93  secs 29 -> 30
+   km    +1.08  m28352 osm tram Tram 67  7.54 -> 8.62  secs 18 -> 19
+   km    +1.08  m28377 osm tram Tram 27: Weißensee, Pasedagplatz <=> Krankenhaus Köpenick  20.39 -> 21.46  secs 44 -> 45
+   km    -1.07  m66044 osm tram Tram 16  15.73 -> 14.65  secs 36 -> 34
+   km    -1.04  m1776077 osm tram Tram RT4  40.93 -> 39.89  secs 41 -> 33
+   km    +1.00  m66080 osm tram Tram 21  12.61 -> 13.61  secs 28 -> 30
+   km    +0.97  m2777016 osm tram Tram 1: Wenden <=> Stöckheim  16.97 -> 17.94  secs 38 -> 38
+   km    +0.96  m67233 osm tram Tram M1  14.73 -> 15.69  secs 38 -> 38
+   km    -0.93  m2083654 osm tram Straßenbahn 6: Stadtbergen <=> Friedberg West P+R  11.47 -> 10.55  secs 26 -> 24
+   km    +0.88  m1536166 osm tram Tram N19  16.27 -> 17.15  secs 38 -> 39
+   km    -0.88  m2531145 osm tram Tram 3  10.44 -> 9.56  secs 21 -> 20
+   km    +0.77  m1512265 osm tram Tram 94: Fontanestraße <=> Schloss Charlottenhof (<=> Bahnhof Pirschheide)  9.01 -> 9.78  secs 23 -> 23
+   km    +0.76  m7585474 osm train RB46  47.86 -> 48.62  secs 19 -> 19
+   km    +0.76  m4292646 osm light_rail S5 Pforzheim Hbf <=> Wörth Dorschberg  51.78 -> 52.54  secs 59 -> 57
+   km    +0.73  m1492311 osm tram Tram 91  11.76 -> 12.49  secs 28 -> 27
+   km    +0.72  m19451 osm tram Tram 37  11.33 -> 12.04  secs 27 -> 28
+   km    -0.71  m73929 osm tram Tram 7  10.78 -> 10.08  secs 23 -> 22
+   km    -0.70  m153893 osm tram Tram 1  22.80 -> 22.09  secs 44 -> 43
+   km    -0.68  m5646916 osm tram Tram 3  12.02 -> 11.34  secs 29 -> 25
+   km    +0.65  m2872365 osm light_rail Stadtbahn S51  75.05 -> 75.70  secs 74 -> 69
+   km    -0.65  m11135 osm tram Tram M5  16.43 -> 15.79  secs 38 -> 36
+   km    +0.64  m11034160 osm train RB 43: Rottweil <=> Blumberg  69.49 -> 70.13  secs 30 -> 30
+   km    -0.63  m5186035 osm tram Tram 4  31.00 -> 30.37  secs 64 -> 63
+   km    +0.61  m27999 osm tram Tram 707  11.36 -> 11.97  secs 28 -> 29
+   km    -0.57  m2837394 osm tram Tram 3: Volkmarode <=> Weststadt  11.05 -> 10.48  secs 27 -> 25
+   km    +0.56  m16175624 osm tram Straßenbahnlinie 2  4.23 -> 4.79  secs 12 -> 13
+   km    +0.56  m16175600 osm tram Straßenbahnlinie 3  8.82 -> 9.38  secs 16 -> 17
+   km    +0.56  m3061200 osm tram Straßenbahn 1  6.17 -> 6.73  secs 16 -> 17
+   km    -0.54  m1509473 osm tram Tram 93  11.03 -> 10.49  secs 30 -> 24
+   km    +0.53  m78206 osm tram Tram 3 Straßenbahn Gera  11.21 -> 11.74  secs 26 -> 26
+   still short ('m21231471', 'tram', 'Straßenbahnlinie 89', 'Hegermühle', 'Heinrich-Heine-Straße', 0.777, 1.591)
+   still short ('m2619045', 'tram', 'Straßenbahn 2: Feudenheim <=> Neckarstadt-West', 'Kurpfalzbrücke', 'MVV-Hochhaus', 0.262, 0.556)
+   still short ('m1875175', 'tram', 'Tram 18: Preungesheim <=> Lokalbahnhof (<=> Offenbach Stadtgrenze)', 'Lokalbahnhof', 'Brücken-/Textorstraße', 0.209, 0.42)
+   still short ('m33897', 'tram', 'Tram 11', 'Dölitz, Straßenbahnhof', 'Am Eichwinkel', 0.103, 0.245)
+== in: near-zero 0 -> 0; lines 877 -> 877, 3 km moved, 0 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    -0.75  m8337461 osm train Hyderabad Multi-Modal Transport System  127.66 -> 126.91  secs 51 -> 51
+   km    -0.14  r20362904 osm train Train 64534: Panipat Ghaziabad MEMU  24.96 -> 24.82  secs 1 -> 1
+   km    +0.00  m11094510 osm train Western Line  59.87 -> 59.88  secs 28 -> 28
+== pl: near-zero 98 -> 4; lines 889 -> 889, 84 km moved, 83 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 3, unaliased 0
+   km   -13.00  m3656071 osm train R9/R90  172.39 -> 159.40  secs 46 -> 43
+   km    +3.00  m8367856 osm train Linie kolejowe PKP Szybkiej Kolei Miejskiej w Trójmieście  44.75 -> 47.75  secs 28 -> 29
+   km    +2.60  m5424501 osm tram Tram 2  28.08 -> 30.68  secs 98 -> 96
+   km    +2.16  m5587314 osm tram Tram 3  24.62 -> 26.79  secs 72 -> 64
+   km    -1.97  m4763766 osm tram Linia tramwajowa nr 5  11.95 -> 9.98  secs 20 -> 18
+   km    +1.84  m5579462 osm tram Tram 23  16.85 -> 18.69  secs 57 -> 60
+   km    +1.76  m4230616 osm tram Tram 26  28.96 -> 30.72  secs 106 -> 108
+   km    +1.53  m4230815 osm tram Tram 13  15.10 -> 16.63  secs 48 -> 50
+   km    +1.53  m4230816 osm tram Tram 20  23.97 -> 25.50  secs 82 -> 84
+   km    +1.45  m9600355 osm tram Tramwaj 16  17.59 -> 19.03  secs 37 -> 38
+   km    +1.41  m16265486 osm tram Tram 7  12.23 -> 13.64  secs 48 -> 48
+   km    +1.38  m16998183 osm tram Tram T30  13.67 -> 15.05  secs 26 -> 25
+   km    +1.34  m3171693 osm tram Tram 21  9.08 -> 10.42  secs 30 -> 31
+   km    +1.34  m3171694 osm tram Tram 22  19.71 -> 21.05  secs 69 -> 70
+   km    +1.28  m20956771 osm tram Tram 74  22.03 -> 23.31  secs 67 -> 68
+   km    +1.25  m3991032 osm tram Tram T26  12.93 -> 14.18  secs 22 -> 21
+   km    +1.12  m9600353 osm tram Tramwaj 18  10.62 -> 11.74  secs 28 -> 28
+   km    +1.12  m5611530 osm tram Tram 4  23.58 -> 24.69  secs 79 -> 81
+   km    +1.11  m9600354 osm tram Tramwaj 17  14.39 -> 15.50  secs 36 -> 37
+   km    +1.11  m15670312 osm tram Tramwaj 19  17.32 -> 18.43  secs 32 -> 33
+   km    +1.08  m4096027 osm tram Tram 17  29.75 -> 30.82  secs 113 -> 114
+   km    +1.05  m2536098 osm tram Tram T38  9.37 -> 10.41  secs 23 -> 22
+   km    +1.02  m2648370 osm tram Tram 9  20.90 -> 21.91  secs 74 -> 76
+   km    +1.01  m3171688 osm tram Tram 18  18.29 -> 19.30  secs 65 -> 66
+   km    +0.99  m9600356 osm tram Tramwaj 15  15.20 -> 16.19  secs 38 -> 39
+   km    +0.97  m11922903 osm tram Tram T2  22.77 -> 23.73  secs 43 -> 41
+   km    +0.90  m2080359 osm tram Tram 8  12.77 -> 13.66  secs 21 -> 22
+   km    +0.87  m7715858 osm tram Linia tramwajowa nr 9  10.52 -> 11.39  secs 27 -> 28
+   km    +0.85  m7704225 osm tram Linia tramwajowa nr 16  14.05 -> 14.90  secs 21 -> 21
+   km    +0.85  m8671531 osm tram Night Tram 202  14.05 -> 14.90  secs 21 -> 21
+   km    +0.80  m5744834 osm tram Linia tramwajowa nr 13  13.17 -> 13.98  secs 29 -> 29
+   km    +0.80  m4748539 osm tram Linia tramwajowa nr 19  10.13 -> 10.93  secs 25 -> 26
+   km    +0.79  m3991031 osm tram Tram T27  18.87 -> 19.66  secs 42 -> 41
+   km    +0.78  m2396696 osm tram Tram T5  18.93 -> 19.71  secs 36 -> 36
+   km    +0.75  m5412689 osm tram Tram 8  19.25 -> 20.00  secs 72 -> 72
+   km    -0.70  m18052957 osm tram Tramwaj 6  8.20 -> 7.50  secs 19 -> 17
+   km    +0.69  m4750038 osm tram Linia tramwajowa nr 2  9.00 -> 9.69  secs 22 -> 23
+   km    +0.67  m8505446 osm tram Night Tram 201  17.13 -> 17.80  secs 27 -> 27
+   km    +0.63  m5486024 osm tram Tram 4  23.05 -> 23.68  secs 83 -> 83
+   km    +0.61  m4230814 osm tram Tram 24  25.04 -> 25.66  secs 86 -> 87
+   still short ('m9600367', 'tram', 'Tramwaj 4', 'Rodziny Poznańskich - Dw. Łódź Fabryczna', 'Węglowa - Tramwajowa', 0.297, 0.673)
+   still short ('m5742856', 'tram', 'Linia tramwajowa nr 17', 'Poznań Główny', 'Uniwersytet Ekonomiczny', 0.286, 0.643)
+   still short ('m9600356', 'tram', 'Tramwaj 15', 'Pomorska - Rondo Solidarności', 'Pomorska - Matejki', 0.148, 0.461)
+   still short ('m2372195', 'tram', 'Tram 10', 'Brama Portowa', 'Plac Zwycięstwa', 0.125, 0.321)

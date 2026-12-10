@@ -1,0 +1,9 @@
+== de: double-counted chords 82 -> 45, 8 new, 5.7 km
+    ('m4292646', 'osm', 'S5 Pforzheim Hbf <=> Wörth Dorschberg', 'Grötzingen Bahnhof', 'Hubstraße', 'Karlsruhe-Durlach', 2.427, 2.404)
+    ('m2777016', 'osm', 'Tram 1: Wenden <=> Stöckheim', 'Militschstraße', 'Sachsendamm', 'Erfurtplatz', 0.832, 0.863)
+    ('m1413948', 'osm', 'Tram 041', 'Wilhelmplatz', 'Krefelder Straße', 'Nordring', 0.486, 0.462)
+    ('m28052', 'osm', 'Tram 706', 'Brehmplatz', 'Schillerplatz', 'Zoo S', 0.456, 0.524)
+    ('m11145', 'osm', 'Tram M6', 'Klinikum im Friedrichshain', 'Virchowstraße', 'Landsberger Allee/Petersburger Straße', 0.455, 0.442)
+    ('m2617691', 'osm', 'Straßenbahn RNV Linie 21', 'Bismarckplatz (Steig A)', 'Bismarckplatz (Steig B)', 'Seegarten', 0.363, 0.32)
+    ('m5186067', 'osm', 'Tram 6', 'Julius-Vahlteich-Straße', 'Wölfnitz', 'Koblenzer Straße', 0.357, 0.401)
+    ('m78206', 'osm', 'Tram 3 Straßenbahn Gera', 'Brüte', 'Lusan/Brüte', 'Zeulenrodaer Straße', 0.343, 0.385)

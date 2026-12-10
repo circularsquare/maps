@@ -1,0 +1,29 @@
+== m16019104 R: Toruń Główny <=> Poznań Główny 140.334 -> 154.641 km, 25 -> 26 sections
+   + Toruń Główny - Suchatówka  14.489 km (straight 13.41)
+   ~ Toruń Kluczyki - Suchatówka  11.742 -> 11.567
+== m3656071 R9/R90 172.394 -> 159.395 km, 46 -> 43 sections
+   - Legionowo Przystanek - Janówek  9.3 km (straight 9.35)
+   - Warszawa Zachodnia peron 9 - Warszawa Centralna  2.752 km (straight 2.94)
+   - Warszawa Zachodnia - Warszawa Wola  0.947 km (straight 1.18)
+== m15670312 Tramwaj 19 17.323 -> 23.288 km, 32 -> 34 sections
+   - Pabianicka - Rondo Lotników Lwowskich - Paderewskiego - Rondo Lotników Lwowskich  0.321 km (straight 0.11)
+   + Pl. Niepodległości - Kościuszki - Zamenhofa  4.953 km (straight 2.50)
+   + Pabianicka - Wólczańska - Paderewskiego - Rondo Lotników Lwowskich  0.778 km (straight 0.65)
+   + Pabianicka - Rondo Lotników Lwowskich - Paderewskiego - Zaolziańska  0.593 km (straight 0.40)
+   ~ Pl. Niepodległości - Piotrkowska Centrum  4.655 -> 4.525
+   ~ Paderewskiego - Rondo Lotników Lwowskich - Paderewskiego - Zaolziańska  0.273 -> 0.332
+== m9600360 Tramwaj 11 18.234 -> 23.69 km, 32 -> 33 sections
+   + Pabianicka - Wólczańska - Kościuszki - Zamenhofa  5.456 km (straight 2.88)
+== m13569795 R8/R80 160.496 -> 163.854 km, 52 -> 52 sections
+   - Czachówek Górny - Czachówek Wschodni  1.756 km (straight 1.37)
+   + Ustanówek - Czachówek Wschodni  5.114 km (straight 3.70)
+== m8367856 Linie kolejowe PKP Szybkiej Kolei Miejskiej w Trójmieście 44.75 -> 47.746 km, 28 -> 29 sections
+   + Gdynia Cisowa - Rumia Janowo  2.938 km (straight 2.96)
+== m4763766 Linia tramwajowa nr 5 11.953 -> 9.978 km, 20 -> 18 sections
+   - Politechnika - Wrocławska  2.402 km (straight 1.24)
+   - Politechnika - Baraniaka  0.468 km (straight 0.51)
+   - Gwarna - Święty Marcin  0.225 km (straight 0.24)
+   - Politechnika - Kórnicka  0.02 km (straight 0.33)
+   + Gwarna - Aleje Marcinkowskiego  0.628 km (straight 0.50)
+   + Święty Marcin - Zamek  0.383 km (straight 0.38)
+   ~ Gwarna - Zamek  0.158 -> 0.238

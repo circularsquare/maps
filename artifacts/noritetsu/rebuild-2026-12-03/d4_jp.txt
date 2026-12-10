@@ -1,0 +1,15 @@
+== m12101749 JR播但線 58.133 -> 44.198 km, 13 -> 12 sections
+   - 生野 - 寺前  13.935 km (straight 11.61)
+== r11533962 JR鹿児島本線 94.358 -> 99.44 km, 34 -> 35 sections
+   + 陣原 - 水巻  5.098 km (straight 4.69)
+== r1980937 快速サンライナー 159.84 -> 107.212 km, 6 -> 6 sections
+   - 岡山 - 福山  58.3 km (straight 54.61)
+   - 金光 - 東福山  29.78 km (straight 20.30)
+   - 新倉敷 - 東福山  29.054 km (straight 26.10)
+   - 笠岡 - 福山  14.534 km (straight 13.25)
+   - 金光 - 笠岡  12.231 km (straight 11.40)
+   + 岡山 - 金光  31.535 km (straight 30.54)
+   + 金光 - 福山  26.765 km (straight 24.49)
+   + 新倉敷 - 笠岡  18.435 km (straight 17.29)
+   + 笠岡 - 東福山  10.62 km (straight 9.05)
+   + 東福山 - 福山  3.916 km (straight 4.20)

@@ -1,0 +1,21 @@
+== m2333448 RER A 114.955 -> 104.877 km, 46 -> 45 sections
+   - Achères - Ville - Maisons-Laffitte  6.855 km (straight 5.57)
+   - Val-de-Fontenay (RER A) - Vincennes  4.544 km (straight 4.13)
+   - Houilles Carrières-sur-Seine - Nanterre-Préfecture  4.115 km (straight 3.88)
+   + Nanterre - Université - Houilles Carrières-sur-Seine  3.264 km (straight 2.95)
+   + Val-de-Fontenay (RER A) - Fontenay-sous-Bois  2.315 km (straight 2.18)
+   ~ Achères Grand Cormier - Maisons-Laffitte  4.334 -> 4.688
+   ~ Achères - Ville - Achères Grand Cormier  2.432 -> 2.167
+   ~ Vincennes - Fontenay-sous-Bois  2.369 -> 2.23
+   ~ Nanterre - Université - Nanterre-Préfecture  0.944 -> 0.851
+== m3328694 Ligne 14 31.18 -> 27.643 km, 23 -> 20 sections
+   - L'Haÿ-les-Roses - Chevilly-Larue (Marché International)  2.07 km (straight 1.97)
+   - Chevilly-Larue - Thiais - Orly  1.35 km (straight 1.31)
+   - Chevilly-Larue - Chevilly-Larue (Marché International)  0.115 km (straight 0.14)
+== r414053 TER 32 : Auray - Quiberon 26.612 -> 20.446 km, 7 -> 6 sections
+   - Auray - Belz - Ploemel  6.166 km (straight 6.15)
+== m19851081 TER 04 : Mandelieu-la-Napoule/Grasse - Cannes - Nice - Ventimiglia 85.344 -> 82.119 km, 28 -> 28 sections
+   - Mandelieu-la-Napoule - Cannes-la-Bocca  4.911 km (straight 4.53)
+   - Cannes - Le Bosquet  3.315 km (straight 3.08)
+   + Mandelieu-la-Napoule - Le Bosquet  4.598 km (straight 4.42)
+   + Cannes-la-Bocca - Le Bosquet  0.404 km (straight 0.45)

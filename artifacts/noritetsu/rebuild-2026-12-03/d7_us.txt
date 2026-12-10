@@ -1,0 +1,25 @@
+== m19277166 A Line 28.527 -> 32.398 km, 27 -> 26 sections
+   - 24th St/Washington - 12th St/Jefferson  2.408 km (straight 2.46)
+   - 3rd Street/Jefferson - 12th St/Washington  1.167 km (straight 1.15)
+   - Downtown Phoenix Hub/Jefferson Street - 3rd St/Washington  0.299 km (straight 0.39)
+   - 3rd Street/Jefferson - 3rd St/Washington  0.251 km (straight 0.26)
+   - 12th St/Jefferson - 12th St/Washington  0.127 km (straight 0.18)
+   - Downtown Phoenix Hub/Washington Street - Downtown Phoenix Hub/Jefferson Street  0.061 km (straight 0.13)
+   + 24th St/Washington - 12th St/Washington  2.591 km (straight 2.59)
+   + 24th St/Jefferson - 12th St/Jefferson  2.45 km (straight 2.46)
+   + 3rd Street/Jefferson - 12th St/Jefferson  1.293 km (straight 1.27)
+   + 3rd St/Washington - 12th St/Washington  1.245 km (straight 1.25)
+   + Downtown Phoenix Hub/Jefferson Street - 3rd Street/Jefferson  0.5 km (straight 0.49)
+   ~ Downtown Phoenix Hub/Washington Street - 3rd St/Washington  0.249 -> 0.36
+== m9248097 Green Line 3.452 -> 4.776 km, 8 -> 9 sections
+   - 8th & K - 7th & Capitol  0.291 km (straight 0.30)
+   - 8th & Capitol - 8th & O  0.229 km (straight 0.23)
+   - 8th & K - 7th & I/County Center  0.214 km (straight 0.25)
+   - 7th & Capitol - 8th & Capitol  0.048 km (straight 0.12)
+   + 8th & Capitol - Archives Plaza  0.608 km (straight 0.45)
+   + 7th & Capitol - 7th & I/County Center  0.503 km (straight 0.50)
+   + 7th & Capitol - 8th & O  0.352 km (straight 0.31)
+   + 8th & K - 8th & Capitol  0.339 km (straight 0.34)
+   + 8th & K - 8th & H/County Center  0.305 km (straight 0.31)
+== m2578312 CTA Orange Line 19.532 -> 19.532 km, 15 -> 15 sections
+== m71404 MAX Red Line 45.98 -> 45.98 km, 36 -> 36 sections

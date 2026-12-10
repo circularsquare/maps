@@ -1,0 +1,17 @@
+== at: near-zero 15 -> 2; lines 356 -> 356, 14 km moved, 14 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 1, unaliased 0
+   km    +0.60  m23620 osm tram Tram 44  4.45 -> 5.05  secs 14 -> 15
+   km    +0.58  m20839 osm tram Tram 1  10.40 -> 10.98  secs 28 -> 29
+   km    +0.57  m20840 osm tram Tram 18  10.40 -> 10.97  secs 26 -> 27
+   km    +0.54  m89518 osm tram Tram 6: Igls Bahnhof <=> Innsbruck Mühlauer Brücke  12.80 -> 13.34  secs 26 -> 27
+   km    -0.54  m32334 osm tram Tram 40  5.01 -> 4.47  secs 14 -> 13
+   km    +0.49  m38368 osm tram Tram 46  4.57 -> 5.06  secs 13 -> 14
+   km    +0.40  m19520340 osm tram Tram 12  8.80 -> 9.20  secs 24 -> 25
+   km    -0.30  m31353 osm tram Tram 37  5.30 -> 5.00  secs 15 -> 14
+   km    +0.28  m71785 osm tram Tram 1: Innsbruck Bergisel <=> Innsbruck Mühlauer Brücke  4.83 -> 5.11  secs 17 -> 18
+   km    +0.27  m71787 osm tram Tram 3: Innsbruck Amras <=> Anichstraße  4.69 -> 4.96  secs 20 -> 17
+   km    +0.26  m962920 osm tram Tram 1  10.71 -> 10.97  secs 31 -> 30
+   km    +0.17  m51076 osm tram Tram 71  13.51 -> 13.67  secs 34 -> 32
+   km    +0.11  m20838 osm tram Tram 6  7.21 -> 7.33  secs 19 -> 18
+   km    +0.08  m359908 osm tram Tram STB  22.11 -> 22.19  secs 35 -> 31
+   still short ('ra08564557b', 'rail', 'Stammstrecke', 'Wien Mitte', 'Wien Mitte CAT', 0.0, 0.317)
+   still short ('m51076', 'tram', 'Tram 71', 'Litfaßstraße', 'Molitorgasse', 0.19, 0.389)

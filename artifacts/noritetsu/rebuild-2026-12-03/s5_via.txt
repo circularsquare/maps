@@ -1,0 +1,12 @@
+shipped: VIA Rail Canadian/Canadien 4863.713 km
+   Sudbury Junction - Capreol  22.418
+   Sudbury Junction - Parry Sound  179.699
+   Parry Sound - Washago  98.009
+   Washago - Parry Sound South  96.751
+   Parry Sound - Parry Sound South  0.485
+trial: VIA Rail Canadian/Canadien 5030.205 km
+   Sudbury Junction - Capreol  22.418
+   Sudbury Junction - Parry Sound  179.699
+   Parry Sound - Washago  98.009
+   Washago - Parry Sound South  96.751
+   Sudbury Junction - Parry Sound South  166.977

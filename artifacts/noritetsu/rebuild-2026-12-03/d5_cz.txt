@@ -1,0 +1,16 @@
+== m10741026 Tram 4 17.23 -> 19.225 km, 27 -> 28 sections
+   + Důl Zárubek - Teplotechna  1.817 km (straight 1.14)
+   ~ Hranečník (St. 5) - Teplotechna  0.476 -> 0.644
+== m13890546 Tram 14 12.225 -> 10.885 km, 21 -> 20 sections
+   - Důl Zárubek - Hranečník (St. 5)  1.34 km (straight 1.31)
+== m8350410 Tram 41 9.611 -> 10.799 km, 18 -> 18 sections
+   - Sparta - Chotkovy sady  0.721 km (straight 0.65)
+   - Veletržní palác - Kamenická  0.303 km (straight 0.39)
+   - Veletržní palác - Vltavská  0.134 km (straight 0.41)
+   + Sparta - Hradčanská  1.005 km (straight 0.94)
+   + Veletržní palác - Planetárium Praha  0.67 km (straight 0.53)
+   + Strossmayerovo náměstí - Veletržní palác  0.313 km (straight 0.29)
+   ~ Chotkovy sady - Hradčanská  0.285 -> 0.56
+   ~ Strossmayerovo náměstí - Vltavská  0.179 -> 0.42
+   ~ Výstaviště - Planetárium Praha  0.355 -> 0.265
+   ~ Výstaviště - Veletržní palác  0.315 -> 0.247

@@ -1,0 +1,26 @@
+== m1405417 MARC Brunswick Line
+  variant r1405415: refused Point of Rocks: (other variant, metres along its track to the first node shared with this path) [(12252790, 425), (12252791, 64743), (12252792, 64688), (1405856, 424), (1405857, 64688)]
+  variant r1405414: refused Point of Rocks: (other variant, metres along its track to the first node shared with this path) [(12252790, 425), (12252791, 608), (12252792, 607), (1405856, 424), (1405857, 607)]
+== m3117607 Metra Union Pacific Northwest
+  variant r3117604: refused Crystal Lake: (other variant, metres along its track to the first node shared with this path) [(3117605, 579), (932963, 885)]
+  variant r3117606: refused Crystal Lake: (other variant, metres along its track to the first node shared with this path) [(3117605, 579), (932963, None)]
+== m4476404 MBTA Franklin Line
+  variant r1353696: refused Walpole: (other variant, metres along its track to the first node shared with this path) [(16330286, 180), (16330286, 69), (16330307, 180), (16330307, 69), (16330308, 180), (16330308, 69)]
+  variant r16330305: refused Walpole: (other variant, metres along its track to the first node shared with this path) [(16330286, 180), (16330286, 69), (16330307, 180), (16330307, 69), (16330308, 180), (16330308, 69)]
+  variant r16330306: refused Walpole: (other variant, metres along its track to the first node shared with this path) [(16330286, 180), (16330286, 69), (16330307, 180), (16330307, 69), (16330308, 180), (16330308, 69)]
+  variant r16330287: refused Walpole: (other variant, metres along its track to the first node shared with this path) [(16330286, 180), (16330286, 69), (16330307, 180), (16330307, 69), (16330308, 180), (16330308, 69)]
+  variant r16330432: refused Walpole: (other variant, metres along its track to the first node shared with this path) [(16330286, 180), (16330286, 69), (16330307, 180), (16330307, 69), (16330308, 180), (16330308, 69)]
+  variant r16330433: refused Walpole: (other variant, metres along its track to the first node shared with this path) [(16330286, 180), (16330286, 69), (16330307, 180), (16330307, 69), (16330308, 180), (16330308, 69)]
+== m9655665 NYCS - 2 Train
+  variant r9655663: refused 28th Street: (other variant, metres along its track to the first node shared with this path) [(7575713, None), (9655662, 3786)]
+== m9769302 NYCS - E Train
+  variant r9769301: refused 65th Street: (other variant, metres along its track to the first node shared with this path) [(11256044, None), (11256045, 4152)]
+  variant r9769301: refused 46th Street: (other variant, metres along its track to the first node shared with this path) [(11256044, None), (11256045, 2705)]
+  variant r9769301: refused Steinway Street: (other variant, metres along its track to the first node shared with this path) [(11256044, None), (11256045, 1983)]
+  variant r366776: refused 46th Street: (other variant, metres along its track to the first node shared with this path) [(11256044, 2526), (11256045, None)]
+  variant r366776: refused Steinway Street: (other variant, metres along its track to the first node shared with this path) [(11256044, 1810), (11256045, None)]
+  variant r11256046: refused 65th Street: (other variant, metres along its track to the first node shared with this path) [(11256044, None), (11256045, 4152)]
+  variant r11256046: refused 46th Street: (other variant, metres along its track to the first node shared with this path) [(11256044, None), (11256045, 2705)]
+  variant r11256046: refused Steinway Street: (other variant, metres along its track to the first node shared with this path) [(11256044, None), (11256045, 1983)]
+  variant r11256047: refused 46th Street: (other variant, metres along its track to the first node shared with this path) [(11256044, 2526), (11256045, None)]
+  variant r11256047: refused Steinway Street: (other variant, metres along its track to the first node shared with this path) [(11256044, 1810), (11256045, None)]

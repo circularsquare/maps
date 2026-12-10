@@ -1,0 +1,3 @@
+== m10411281 VIA Rail Canadian/Canadien 5030.205 -> 4863.713 km, 73 -> 73 sections
+   - Sudbury Junction - Parry Sound South  166.977 km (straight 146.17)
+   + Parry Sound - Parry Sound South  0.485 km (straight 0.53)

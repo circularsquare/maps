@@ -1,0 +1,9 @@
+== m32334 Tram 40 5.006 -> 4.47 km, 14 -> 13 sections
+   - Alsegger Straße - Eckpergasse  0.516 km (straight 0.60)
+== m23620 Tram 44 4.446 -> 5.049 km, 14 -> 15 sections
+   - Wien Ottakring - Johannes-Krawarik-Gasse  0.204 km (straight 0.29)
+   + Wien Ottakring - Maroltingergasse  0.603 km (straight 0.49)
+   + Weinheimergasse - Johannes-Krawarik-Gasse  0.204 km (straight 0.20)
+== m31353 Tram 37 5.302 -> 5.005 km, 15 -> 14 sections
+   - Perntergasse - Döblinger Bad  0.223 km (straight 0.30)
+   ~ Perntergasse - Hohe Warte  0.297 -> 0.223

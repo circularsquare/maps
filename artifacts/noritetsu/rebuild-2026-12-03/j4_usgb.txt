@@ -1,0 +1,90 @@
+== us: near-zero 35 -> 11; lines 921 -> 921, 59 km moved, 54 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +6.56  m19277166 osm light_rail A Line  28.53 -> 35.09  secs 27 -> 26
+   km    -3.21  m9682651 osm subway NYCS - 5 Train  47.83 -> 44.62  secs 47 -> 45
+   km    +2.85  m9248097 osm light_rail Green Line  3.45 -> 6.31  secs 8 -> 9
+   km    +2.55  m19277199 osm light_rail B Line  25.74 -> 28.30  secs 29 -> 30
+   km    +2.45  m4566683 osm tram Portland Streetcar North South Line  6.21 -> 8.67  secs 38 -> 41
+   km    +2.36  m12353655 osm tram El Paso Streetcar  5.53 -> 7.89  secs 30 -> 28
+   km    +1.93  m2788830 osm tram M-Line Trolley  4.21 -> 6.14  secs 43 -> 39
+   km    -1.89  m9677108 osm subway NYCS - 4 Train  38.77 -> 36.88  secs 58 -> 55
+   km    +1.83  m3117651 osm train Metra Rock Island District  73.02 -> 74.85  secs 26 -> 26
+   km    -1.37  m9655665 osm subway NYCS - 2 Train  42.25 -> 40.88  secs 62 -> 60
+   km    +1.36  m9248096 osm light_rail Blue Line  31.85 -> 33.21  secs 28 -> 29
+   km    +1.34  m2578312 osm subway CTA Orange Line  19.53 -> 20.87  secs 15 -> 15
+   km    +1.26  m71397 osm light_rail MAX Yellow Line  12.11 -> 13.37  secs 17 -> 18
+   km    -1.24  m9663807 osm subway NYCS - 3 Train  30.51 -> 29.27  secs 37 -> 35
+   km    +1.15  m12356340 osm light_rail METRORail Purple Line  9.71 -> 10.86  secs 11 -> 13
+   km    +1.15  m12356342 osm light_rail METRORail Green Line  6.98 -> 8.13  secs 10 -> 12
+   km    +1.14  m9818370 osm light_rail Newark Light Rail (Broad Street Extension)  1.83 -> 2.97  secs 4 -> 6
+   km    +1.11  m9248098 osm light_rail Gold Line  36.56 -> 37.67  secs 31 -> 30
+   km    +1.01  m63224 osm tram Muni Streetcar F-Market & Wharves  8.15 -> 9.16  secs 44 -> 45
+   km    +0.98  m12340022 osm tram NORTA 12  10.89 -> 11.88  secs 64 -> 63
+   km    +0.90  m6585129 osm light_rail Metro A Line  93.40 -> 94.31  secs 48 -> 48
+   km    +0.90  m9769302 osm subway NYCS - E Train  26.79 -> 27.69  secs 34 -> 34
+   km    +0.89  m71404 osm light_rail MAX Red Line  45.98 -> 46.87  secs 36 -> 37
+   km    +0.86  m8729960 osm tram Tempe Streetcar  5.13 -> 6.00  secs 15 -> 14
+   km    +0.83  m12340244 osm tram Metro Streetcar Green Line  1.82 -> 2.65  secs 10 -> 10
+   km    +0.78  m7825810 osm tram KC Streetcar  9.78 -> 10.56  secs 18 -> 19
+   km    +0.77  m11328858 osm tram SEPTA 15  10.50 -> 11.27  secs 51 -> 52
+   km    +0.67  m9947525 osm light_rail H Line  28.06 -> 28.73  secs 17 -> 17
+   km    +0.65  m366768 osm subway NYCS - N Train  39.43 -> 40.08  secs 47 -> 47
+   km    +0.63  m8668342 osm light_rail L Line  2.45 -> 3.08  secs 7 -> 7
+   km    +0.62  m10703006 osm tram SEPTA T1  10.56 -> 11.19  secs 49 -> 49
+   km    +0.61  m2656070 osm subway CTA Pink Line  16.98 -> 17.59  secs 21 -> 21
+   km    +0.60  m9947503 osm light_rail D Line  20.31 -> 20.90  secs 13 -> 13
+   km    +0.55  m366774 osm subway NYCS - A Train  57.48 -> 58.04  secs 71 -> 71
+   km    +0.50  m3435882 osm light_rail Muni Metro M-Ocean View  14.30 -> 14.80  secs 28 -> 29
+   km    -0.48  m19247324 osm light_rail Baltimore Light RailLink  47.20 -> 46.72  secs 34 -> 32
+   km    -0.41  m10563417 osm train Metrolink Inland Empire-Orange County Line  162.48 -> 162.07  secs 14 -> 14
+   km    -0.41  m10563418 osm train Metrolink Orange County Line  139.56 -> 139.15  secs 14 -> 14
+   km    +0.40  m12340243 osm tram Metro Streetcar Blue Line  4.41 -> 4.81  secs 19 -> 17
+   km    -0.34  m71390 osm light_rail MAX Blue Line  53.30 -> 52.96  secs 47 -> 47
+   still short ('u1463cc965b', 'rail', 'Southern Tier Subdivision', 'Queens Village', 'Elmont', 0.276, 0.948)
+   still short ('m10696526', 'tram', 'SEPTA 102', 'MacDade Boulevard', 'Sharon Hill', 0.471, 1.076)
+   still short ('u2286fe8977', 'rail', 'Montclair Line', 'Bay Street', 'Walnut Street', 0.487, 0.979)
+   still short ('u17117e6cc5', 'rail', 'Wheeler Hill Connecting Track', 'North Broad', 'North Philadelphia', 0.13, 0.569)
+   still short ('u08ac0422f0', 'rail', 'Northeast Corridor', 'North Broad', 'North Philadelphia', 0.173, 0.569)
+   still short ('m7953621', 'light_rail', 'SEPTA Norristown High Speed Line', 'Villanova', 'Stadium-Ithan Avenue', 0.318, 0.681)
+   still short ('u6bc093c721', 'rail', 'Rock Island District', 'Burr Oak', 'Prairie Street', 0.165, 0.527)
+   still short ('u16c57863cf', 'rail', 'Stoney Creek Branch', 'Main Street', 'Norristown', 0.187, 0.513)
+   still short ('m366774', 'subway', 'NYCS - A Train', 'Franklin Street', 'Canal Street', 0.144, 0.378)
+   still short ('m9767766', 'subway', 'NYCS - C Train', 'Franklin Street', 'Canal Street', 0.144, 0.378)
+   still short ('m9769302', 'subway', 'NYCS - E Train', 'Franklin Street', 'Canal Street', 0.144, 0.378)
+== gb: near-zero 8 -> 1; lines 871 -> 871, 30 km moved, 21 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 1, unaliased 0
+   km   -20.39  m163714 osm tram West Midlands Metro Line 1  44.17 -> 23.78  secs 11 -> 9
+   km    -9.12  m10969855 osm train Elizabeth line: Maidenhead - Abbey Wood  70.77 -> 61.65  secs 20 -> 19
+   km    -9.11  m14773914 osm train Elizabeth line: Reading - Abbey Wood  89.77 -> 80.66  secs 22 -> 21
+   km    -9.11  m9753125 osm train Elizabeth line: Heathrow Airport - Shenfield  75.03 -> 65.92  secs 25 -> 24
+   km    -6.84  m14773915 osm train Elizabeth line: Heathrow Airport - Abbey Wood  56.16 -> 49.33  secs 19 -> 18
+   km    -6.21  m14773913 osm train Elizabeth line: Paddington - Shenfield  52.67 -> 46.46  secs 21 -> 20
+   km    +2.89  m7677096 osm subway District line  61.02 -> 63.91  secs 59 -> 59
+   km    +1.50  m14097266 osm train Northern Line  64.29 -> 65.79  secs 36 -> 36
+   km    +1.31  m9683131 osm train Windrush Line  39.04 -> 40.35  secs 29 -> 29
+   km    +1.13  m7673626 osm subway Metropolitan line  65.94 -> 67.06  secs 33 -> 33
+   km    +0.98  m10326857 osm tram Metrolink: Ashton-under-Lyne to/from Eccles via/not via MediaCityUK  19.57 -> 20.55  secs 27 -> 28
+   km    -0.80  m8695427 osm light_rail Stansted Airport Transit System  2.02 -> 1.22  secs 4 -> 3
+   km    +0.78  m20636247 osm train ScotRail: Cumbernauld ↔ Dalmuir  63.85 -> 64.63  secs 31 -> 31
+   km    +0.78  m20045676 osm train ScotRail  46.50 -> 47.28  secs 28 -> 28
+   km    +0.35  m9680853 osm tram London Trams: Wimbledon - Beckenham Junction  20.47 -> 20.82  secs 34 -> 31
+   km    +0.35  m9680854 osm tram London Trams: Wimbledon - Elmers End  17.20 -> 17.55  secs 30 -> 27
+   km    -0.18  m7772563 osm light_rail DLR: Stratford - Lewisham  11.12 -> 10.94  secs 19 -> 18
+   km    -0.14  m17541418 osm train Thameslink: Peterborough - Horsham  187.78 -> 187.64  secs 24 -> 24
+   km    -0.14  m17541310 osm train Thameslink: Cambridge - Brighton  180.03 -> 179.89  secs 18 -> 18
+   km    -0.14  m6464333 osm train Thameslink: Welwyn Garden City - Sevenoaks  79.84 -> 79.70  secs 29 -> 29
+   km    -0.11  m6421836 osm train Thameslink: Bedford - Brighton  165.75 -> 165.63  secs 23 -> 23
+   km    -0.11  m9898994 osm train Thameslink: Luton - Orpington  76.37 -> 76.26  secs 27 -> 27
+   km    -0.11  m16151940 osm train Thameslink: Bedford - Three Bridges  131.35 -> 131.24  secs 22 -> 22
+   km    -0.11  m15045727 osm train Thameslink: Luton - Rainham  110.60 -> 110.49  secs 35 -> 35
+   km    -0.11  m168327 osm train Thameslink: St Albans - Sutton loop  69.60 -> 69.49  secs 32 -> 32
+   km    +0.06  m21436420 osm train ScotRail: Glasgow Queen Street ↔ Alloa  58.34 -> 58.40  secs 6 -> 6
+   km    -0.02  m7702944 osm subway Northern line  59.45 -> 59.42  secs 53 -> 52
+   km    -0.02  m9967466 osm train Southern: Ashford - Eastbourne  68.58 -> 68.56  secs 15 -> 15
+   km    +0.02  m20224311 osm train ScotRail: Milngavie <=> Edinburgh  84.77 -> 84.79  secs 26 -> 26
+   km    +0.02  m20636242 osm train ScotRail: Motherwell ↔ Dalmuir via Whifflet  37.59 -> 37.61  secs 21 -> 21
+   still short ('m163714', 'tram', 'West Midlands Metro Line 1', 'Brindley Place', 'Five Ways', 0.304, 0.617)
+== us: double-counted chords 26 -> 20, 4 new, 2.7 km
+    ('m71397', 'osm', 'MAX Yellow Line', 'Interstate/Rose Quarter', 'Union Station/Northwest 5th & Glisan', 'Union Station/Northwest 6th & Hoyt', 1.196, 1.096)
+    ('m12356340', 'osm', 'METRORail Purple Line', 'Convention District (westbound)', 'Convention District (eastbound)', 'Central Station Rusk', 0.585, 0.641)
+    ('m12356342', 'osm', 'METRORail Green Line', 'Convention District (westbound)', 'Convention District (eastbound)', 'Central Station Rusk', 0.585, 0.641)
+    ('m3435882', 'osm', 'Muni Metro M-Ocean View', 'San Jose Avenue & Niagara Avenue', 'San Jose Avenue & Mount Vernon Avenue', 'Balboa Park', 0.35, 0.398)
+== gb: double-counted chords 23 -> 8, 0 new, 0.0 km

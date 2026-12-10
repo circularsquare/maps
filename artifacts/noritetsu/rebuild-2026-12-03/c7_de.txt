@@ -1,0 +1,5 @@
+== de: 4 lines differ between rounds
+     -38.83  m1801813 ICE 10: Berlin - Hamm - Düsseldorf - Köln (- Koblenz): shipped 791.62, ab5 830.445, ab7 791.62
+      -2.55  m2441430 RE19 Rhein-IJssel-Express: shipped 121.049, ab5 123.6, ab7 121.049
+      -2.43  m4292646 S5 Pforzheim Hbf <=> Wörth Dorschberg: shipped 51.785, ab5 54.969, ab7 52.542
+      -1.29  m7091572 S-Bahn S2: shipped 103.098, ab5 104.391, ab7 103.098

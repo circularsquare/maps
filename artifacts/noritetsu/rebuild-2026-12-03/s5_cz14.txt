@@ -1,0 +1,43 @@
+shipped: Tram 14 12.225 km
+   Přívoz,Hlučínská - Sad Boženy Němcové  1.516
+   Muglinovská - Sad Boženy Němcové  0.197
+   Křižíkova - Muglinovská  0.433
+   Důl Jindřich - Křižíkova  0.66
+   Důl Jindřich - Stodolní  0.41
+   Elektra - Stodolní  0.295
+   Elektra - Výstaviště  0.36
+   Výstaviště - U Hradu  0.494
+   Důl Zárubek - U Hradu  0.472
+   Hranečník (St. 1) - Důl Zárubek  1.285
+   Hranečník (St. 1) - Hranečník (St. 5)  0.065
+   Hranečník (St. 5) - Teplotechna  0.644
+   Osada Míru - Teplotechna  1.235
+   Kunčičky,kostel - Osada Míru  0.407
+   Kunčičky,kostel - Vratimovská  0.411
+   Nová huť učiliště - Vratimovská  0.443
+   Nová Huť hlavní brána 1 - Nová huť učiliště  0.403
+   Nová Huť hlavní brána 2 - Nová Huť hlavní brána 1  0.068
+   Nová Huť hlavní brána 2 - Nová huť jižní brána  0.611
+   Hranečník (St. 1) - Teplotechna  0.476
+   Důl Zárubek - Hranečník (St. 5)  1.34
+trial: Tram 14 10.885 km
+   Přívoz,Hlučínská - Sad Boženy Němcové  1.516
+   Muglinovská - Sad Boženy Němcové  0.197
+   Křižíkova - Muglinovská  0.433
+   Důl Jindřich - Křižíkova  0.66
+   Důl Jindřich - Stodolní  0.41
+   Elektra - Stodolní  0.295
+   Elektra - Výstaviště  0.36
+   Výstaviště - U Hradu  0.494
+   Důl Zárubek - U Hradu  0.472
+   Hranečník (St. 1) - Důl Zárubek  1.285
+   Hranečník (St. 1) - Hranečník (St. 5)  0.065
+   Hranečník (St. 5) - Teplotechna  0.644
+   Osada Míru - Teplotechna  1.235
+   Kunčičky,kostel - Osada Míru  0.407
+   Kunčičky,kostel - Vratimovská  0.411
+   Nová huť učiliště - Vratimovská  0.443
+   Nová Huť hlavní brána 1 - Nová huť učiliště  0.403
+   Nová Huť hlavní brána 2 - Nová Huť hlavní brána 1  0.068
+   Nová Huť hlavní brána 2 - Nová huť jižní brána  0.611
+   Hranečník (St. 1) - Teplotechna  0.476

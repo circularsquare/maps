@@ -1,0 +1,22 @@
+== m2333448 RER A 114.955 -> 104.876 km, 46 -> 45 sections
+   - Achères - Ville - Maisons-Laffitte  6.855 km (straight 5.57)
+   - Val-de-Fontenay (RER A) - Vincennes  4.544 km (straight 4.13)
+   - Houilles Carrières-sur-Seine - Nanterre-Préfecture  4.115 km (straight 3.88)
+   + Nanterre - Université - Houilles Carrières-sur-Seine  3.264 km (straight 2.95)
+   + Val-de-Fontenay (RER A) - Fontenay-sous-Bois  2.283 km (straight 2.18)
+   ~ Achères Grand Cormier - Maisons-Laffitte  4.334 -> 4.688
+   ~ Achères - Ville - Achères Grand Cormier  2.432 -> 2.167
+   ~ Vincennes - Fontenay-sous-Bois  2.369 -> 2.261
+   ~ Nanterre - Université - Nanterre-Préfecture  0.944 -> 0.851
+== m19851081 TER 04 : Mandelieu-la-Napoule/Grasse - Cannes - Nice - Ventimiglia 85.344 -> 82.119 km, 28 -> 28 sections
+   - Mandelieu-la-Napoule - Cannes-la-Bocca  4.911 km (straight 4.53)
+   - Cannes - Le Bosquet  3.315 km (straight 3.08)
+   + Mandelieu-la-Napoule - Le Bosquet  4.598 km (straight 4.42)
+   + Cannes-la-Bocca - Le Bosquet  0.404 km (straight 0.45)
+== r913279 TER 15 : Rennes - Vannes 135.709 -> 160.749 km, 11 -> 11 sections
+   - Rennes - Saint-Jacques-de-la-Lande  5.478 km (straight 5.00)
+   + Saint-Jacques-de-la-Lande - Saint-Senoux - Pléchâtel  30.492 km (straight 19.18)
+== m122886 Transilien Ligne RER C 163.96 -> 162.659 km, 74 -> 74 sections
+   - Versailles Château Rive Gauche - Porchefontaine  1.717 km (straight 1.81)
+   + Versailles-Chantiers - Versailles Château Rive Gauche  0.598 km (straight 0.71)
+   ~ Versailles-Chantiers - Porchefontaine  1.3 -> 1.118

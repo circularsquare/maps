@@ -1,0 +1,4 @@
+4 line ids from the last build carried over as aliases (1 through their old alias, 3 to the line sharing most of their sections), 1 with no section in common with any line of this build
+    lost line id gone osm Nothing shared
+{'twin': 'm9', 'm0': 'm8', 'm1': 'm9', 'm2': 'm8', 'old1': 'm9'}
+OK

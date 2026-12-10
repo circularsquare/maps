@@ -1,0 +1,31 @@
+shipped: 312 35.988 km
+   Grindelwald - Grindelwald Grund  0.575
+   Schwendi bei Grindelwald - Grindelwald Grund  1.902
+   Burglauenen - Schwendi bei Grindelwald  2.344
+   Burglauenen - Lütschental  2.173
+   Lütschental - Zweilütschinen  3.961
+   Zweilütschinen - Wilderswil  4.906
+   Matten b. Interlaken - Wilderswil  1.039
+   Interlaken Ost - Matten b. Interlaken  2.282
+   Brandegg - Grindelwald Grund  2.16
+   Alpiglen - Brandegg  1.378
+   Kleine Scheidegg - Alpiglen  4.019
+   Eismeer - Jungfraujoch  3.587
+   Eigerwand - Eismeer  1.324
+   Eigerwand - Eigergletscher  2.381
+   Kleine Scheidegg - Eigergletscher  1.957
+trial: 312 32.856 km
+   Schwendi bei Grindelwald - Grindelwald  2.477
+   Burglauenen - Schwendi bei Grindelwald  2.344
+   Burglauenen - Lütschental  2.173
+   Lütschental - Zweilütschinen  3.961
+   Zweilütschinen - Wilderswil  4.906
+   Matten b. Interlaken - Wilderswil  1.039
+   Interlaken Ost - Matten b. Interlaken  2.282
+   Grindelwald - Grindelwald Grund  0.887
+   Brandegg - Grindelwald Grund  2.16
+   Alpiglen - Brandegg  1.378
+   Eismeer - Jungfraujoch  3.587
+   Eigerwand - Eismeer  1.324
+   Eigerwand - Eigergletscher  2.381
+   Kleine Scheidegg - Eigergletscher  1.957

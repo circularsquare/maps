@@ -1,0 +1,13 @@
+== m16310472 Tram 10 13.3 -> 10.998 km, 14 -> 14 sections
+   - Výstaviště - Hranečník (St. 5)  2.316 km (straight 2.20)
+   + Hranečník (St. 1) - Hranečník (St. 5)  0.065 km (straight 0.12)
+   ~ Výstaviště - Hranečník (St. 1)  2.302 -> 2.251
+== m10741026 Tram 4 19.225 -> 17.23 km, 28 -> 27 sections
+   - Důl Zárubek - Teplotechna  1.817 km (straight 1.14)
+   ~ Hranečník (St. 5) - Teplotechna  0.644 -> 0.476
+== m13890546 Tram 14 10.885 -> 12.225 km, 20 -> 21 sections
+   + Důl Zárubek - Hranečník (St. 5)  1.34 km (straight 1.31)
+== m3430333 Tram 1 9.556 -> 9.518 km, 19 -> 20 sections
+   + Sady Pětatřicátníků - Hlavní pošta  0.145 km (straight 0.08)
+   ~ Hlavní pošta - Pod Záhorskem  1.175 -> 1.075
+   ~ Sady Pětatřicátníků - Pod Záhorskem  1.22 -> 1.137

@@ -1,0 +1,9 @@
+== m19277166 A Line 35.092 -> 32.398 km, 26 -> 26 sections
+   - 24th St/Washington - 38th St/Washington  2.73 km (straight 2.73)
+   + 24th St/Jefferson - 24th St/Washington  0.036 km (straight 0.11)
+== m2578312 CTA Orange Line 20.873 -> 19.532 km, 15 -> 15 sections
+   - Harold Washington Library-State/Van Buren - Roosevelt  1.317 km (straight 0.95)
+   + Harold Washington Library-State/Van Buren - Adams/Wabash  0.283 km (straight 0.38)
+   ~ Adams/Wabash - Roosevelt  1.341 -> 1.034
+== m71404 MAX Red Line 47.211 -> 45.98 km, 37 -> 36 sections
+   - Gateway North - Northeast 82nd Avenue  1.231 km (straight 1.12)

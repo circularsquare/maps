@@ -1,0 +1,22 @@
+== ca: near-zero 37 -> 27; lines 197 -> 197, 9 km moved, 10 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 3, unaliased 0
+   km  +166.49  m10411281 osm train VIA Rail Canadian/Canadien  4863.71 -> 5030.20  secs 73 -> 73
+   km    +2.63  m11494376 osm light_rail 301 ION  16.81 -> 19.44  secs 20 -> 20
+   km    +0.91  m11065833 osm tram 505 Dundas  10.82 -> 11.73  secs 47 -> 49
+   km    -0.56  m9816773 osm tram 506 Carlton  16.37 -> 15.82  secs 72 -> 71
+   km    +0.50  m18399544 osm tram 503 Kingston Road  10.06 -> 10.56  secs 52 -> 51
+   km    +0.36  m9585574 osm tram 504 King  15.88 -> 16.24  secs 74 -> 69
+   km    +0.34  m72291 osm tram 501 Queen  26.33 -> 26.66  secs 113 -> 111
+   km    +0.11  m9481706 osm tram 510 Spadina  5.86 -> 5.97  secs 24 -> 22
+   km    -0.03  m7904557 osm tram 512 St Clair  7.13 -> 7.11  secs 27 -> 27
+   still short ('m72291', 'tram', '501 Queen', 'York Street', 'University Avenue', 0.211, 0.993)
+   still short ('m9585574', 'tram', '504 King', 'Dufferin Street', 'King Street West', 0.008, 0.395)
+   still short ('m72291', 'tram', '501 Queen', 'Tecumseth Street', 'Palmerston Avenue', 0.023, 0.38)
+   still short ('m9724236', 'tram', '511 Bathurst', 'Niagara Street', 'Fort York Boulevard', 0.346, 0.699)
+   still short ('m9585574', 'tram', '504 King', 'Broadview Avenue', 'Queen Street East', 0.045, 0.38)
+   still short ('m72291', 'tram', '501 Queen', 'Peter Street', 'Soho Street', 0.05, 0.378)
+   still short ('m72291', 'tram', '501 Queen', 'Niagara Street', 'Claremont Street', 0.053, 0.38)
+   still short ('u783b2c3620', 'rail', 'Bala Subdivision', 'Parry Sound', 'Parry Sound South', 0.206, 0.529)
+   still short ('m9816773', 'tram', '506 Carlton', 'Havelock Street', 'Dovercourt Road', 0.236, 0.549)
+   still short ('m72291', 'tram', '501 Queen', 'St. Patrick Street', 'University Avenue', 0.184, 0.491)
+   still short ('m11065833', 'tram', '505 Dundas', 'Grace Street', 'Manning Avenue', 0.254, 0.547)
+   still short ('m11065833', 'tram', '505 Dundas', 'Dufferin Street', 'Gladstone Avenue', 0.13, 0.4)

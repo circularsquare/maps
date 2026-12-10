@@ -1,0 +1,177 @@
+fr: 10 lines differ (0 not OSM), stations 5468->5465 (3 gone, 0 new); foot.json DIFFERS, ways.json DIFFERS  [569 s]
+    chg  osm TGV : Bruxelles-Midi ↔ Perpignan: km 1367.02->1218.23, sections 15->15
+    chg  osm TGV InOui : Lyon-Part-Dieu ↔ Toulouse-Matabiau: km 791.49->642.69, sections 12->12
+    chg  osm TGV InOui : Paris-Gare de Lyon ↔ Perpignan: km 1128.98->980.16, sections 11->11
+    chg  osm Transilien Ligne RER C: km 163.96->161.86, sections 74->74
+    chg  osm Tram Ligne 2: sections 20->20
+    chg  osm TER 04 : Mandelieu-la-Napoule/Grasse - Cannes - Nice - Ventimiglia: km 85.34->82.43, sections 28->28
+    chg  osm RER A: km 114.95->105.82, sections 46->45
+    chg  osm Ligne 7: sections 37->37
+    chg  osm T1: sections 25->24
+    chg  osm Le Grand Large: sections 5->4
+gb: 20 lines differ (0 not OSM), stations 4036->4035 (1 gone, 0 new); foot.json DIFFERS, ways.json DIFFERS  [371 s]
+    chg  osm Metrolink: Ashton-under-Lyne to/from Eccles via/not via MediaCityUK: km 19.57->20.55, sections 27->28
+    chg  osm Elizabeth line: Maidenhead - Abbey Wood: km 70.77->61.65, sections 20->19
+    chg  osm Northern Line: km 64.29->65.71, sections 36->36
+    chg  osm Elizabeth line: Paddington - Shenfield: km 52.67->46.46, sections 21->20
+    chg  osm Elizabeth line: Reading - Abbey Wood: km 89.77->80.66, sections 22->21
+    chg  osm Elizabeth line: Heathrow Airport - Abbey Wood: km 56.16->49.33, sections 19->18
+    chg  osm West Midlands Metro Line 1: km 44.17->23.78, sections 11->9
+    chg  osm ScotRail: km 46.50->47.26, sections 28->28
+    chg  osm ScotRail: Cumbernauld ↔ Dalmuir: km 63.85->64.61, sections 31->31
+    chg  osm Edinburgh Trams: sections 22->22
+    chg  osm Metropolitan line: km 65.94->67.06, sections 33->33
+    chg  osm District line: km 61.02->63.91, sections 59->59
+    chg  osm Northern line: km 59.45->59.42, sections 53->52
+    chg  osm DLR: Stratford - Lewisham: km 11.12->10.94, sections 19->18
+    chg  osm Stansted Airport Transit System: km 2.02->1.22, sections 4->3
+    chg  osm London Trams: Wimbledon - Beckenham Junction: km 20.47->20.82, sections 34->31
+    chg  osm London Trams: Wimbledon - Elmers End: km 17.20->17.55, sections 30->27
+    chg  osm Supertram Yellow: sections 24->24
+    chg  osm Supertram Tram-Train: sections 14->14
+    chg  osm Elizabeth line: Heathrow Airport - Shenfield: km 75.03->65.92, sections 25->24
+jp: 6 lines differ (0 not OSM), stations 9073->9073 (0 gone, 0 new); foot.json DIFFERS, ways.json DIFFERS  [284 s]
+    chg  osm 神戸高速鉄道: km 6.66->5.71, sections 9->8
+    new  osm JR鶴見線 9.85 km
+    chg  osm 東武小泉線: km 17.47->18.12, sections 8->8
+    chg  osm 伊予鉄道: km 10.28->10.00, sections 37->29
+    chg  osm ポートライナー: km 10.32->10.65, sections 12->12
+    chg  osm 東武スカイツリーライン: km 41.91->40.94, sections 29->28
+pl: 88 lines differ (0 not OSM), stations 5758->5755 (3 gone, 0 new); foot.json DIFFERS, ways.json DIFFERS  [442 s]
+    chg  osm Tram T2: km 22.77->23.73, sections 43->41
+    chg  osm Tramwaj 19: km 17.32->18.43, sections 32->33
+    chg  osm Tramwaj 19: km 10.86->11.44, sections 23->23
+    chg  osm Straßenbahnlinie 3: km 1.44->2.00, sections 5->6
+    chg  osm Straßenbahnlinie 2: km 1.70->2.26, sections 6->7
+    chg  osm Tram T46: km 9.91->9.41, sections 26->24
+    chg  osm Tram 3: km 13.39->13.46, sections 57->55
+    chg  osm Tram 7: km 12.23->13.64, sections 48->48
+    chg  osm Tram T30: km 13.67->15.05, sections 26->25
+    chg  osm Tramwaj 6: km 8.20->7.50, sections 19->17
+    chg  osm Tramwaj 2: km 10.57->10.05, sections 25->24
+    chg  osm Tramwaj 8: km 9.55->9.14, sections 21->20
+    chg  osm Tramwaj 4: km 10.08->9.54, sections 24->23
+    chg  osm Tram 11: sections 47->47
+    chg  osm Tram 0: km 7.59->7.67, sections 28->26
+    chg  osm Tram 11: km 10.07->10.68, sections 23->23
+    chg  osm Tram 6: km 11.96->12.01, sections 25->24
+    chg  osm Tram 8: km 12.77->13.66, sections 21->22
+    chg  osm Tram 74: km 22.03->23.31, sections 67->68
+    chg  osm Tram T3: km 13.90->14.50
+    chg  osm Tram 10: sections 28->27
+    chg  osm Tramwaj 6: km 11.45->10.94, sections 29->25
+    chg  osm Tramwaj 7: km 16.75->16.57, sections 34->30
+    chg  osm Tramwaj 12: km 11.95->12.27, sections 26->25
+    chg  osm Tram T5: km 18.93->19.71
+    ... 63 more
+ca: 9 lines differ (0 not OSM), stations 1482->1479 (3 gone, 0 new); foot.json DIFFERS, ways.json DIFFERS  [176 s]
+    chg  osm 505 Dundas: km 10.82->11.73, sections 47->49
+    chg  osm 301 ION: km 16.81->19.44, sections 20->20
+    chg  osm 503 Kingston Road: km 10.06->10.56, sections 52->51
+    chg  osm 501 Queen: km 26.33->26.66, sections 113->111
+    chg  osm 512 St Clair: km 7.13->7.11, sections 27->27
+    chg  osm 510 Spadina: km 5.86->5.97, sections 24->22
+    chg  osm 504 King: km 15.88->16.24, sections 74->69
+    chg  osm 506 Carlton: km 16.37->15.82, sections 72->71
+    chg  osm 306 Carlton: sections 18->18
+ch: 19 lines differ (0 not OSM), stations 2797->2797 (0 gone, 0 new); foot.json DIFFERS, ways.json DIFFERS  [153 s]
+    chg  osm Tram 17: km 7.93->7.96
+    chg  osm Tram 12: km 10.49->11.27, sections 27->23
+    chg  osm S11: km 26.86->27.12, sections 24->24
+    chg  osm S20: km 61.05->61.84, sections 23->23
+    chg  osm R74: km 16.54->16.60, sections 22->21
+    chg  osm R35: km 10.76->10.41, sections 17->16
+    chg  osm Tram 10: km 12.61->13.04, sections 29->29
+    chg  osm Tram 9: km 12.48->12.75
+    chg  osm Tram 15: km 3.85->3.69, sections 13->12
+    chg  osm Tram 8: km 9.96->10.30
+    chg  osm 312: km 35.99->36.88, sections 15->15
+    chg  osm Tram 14: km 14.76->14.79, sections 29->29
+    chg  osm Tram 18: km 12.96->12.99, sections 30->30
+    chg  osm S27: km 25.32->27.05, sections 8->9
+    chg  osm Tram 2: km 9.68->9.23, sections 23->22
+    chg  osm Tram 1: km 7.13->7.19, sections 20->19
+    chg  osm Tram 6: km 13.11->12.85, sections 36->35
+    chg  osm Tram 8: km 9.50->10.00, sections 29->29
+    chg  osm Tram 15: km 6.74->7.04, sections 23->21
+cz: 9 lines differ (0 not OSM), stations 3554->3554 (0 gone, 0 new); foot.json DIFFERS, ways.json DIFFERS  [206 s]
+    chg  osm Tram 4: km 8.33->8.92, sections 19->20
+    chg  osm Tram 10: km 13.30->11.00, sections 15->14
+    chg  osm Tram 2: km 9.23->9.30, sections 24->23
+    chg  osm Tram 10: km 13.98->14.05, sections 27->26
+    chg  osm Tram 2: Sídliště Petřiny – Náměstí Bratří Synků: km 11.40->11.77, sections 25->26
+    chg  osm Tram 23: Královka – Bílá labuť: km 9.42->9.51, sections 21->20
+    chg  osm Tram 12: km 13.44->13.45
+    chg  osm Tram 8: km 15.00->15.10, sections 28->27
+    chg  osm Tram 41: km 9.61->10.80, sections 18->18
+at: 14 lines differ (0 not OSM), stations 2212->2211 (1 gone, 0 new); foot.json DIFFERS, ways.json DIFFERS  [160 s]
+    chg  osm Tram 12: km 8.80->9.20, sections 24->25
+    chg  osm Tram 6: km 7.21->7.33, sections 19->18
+    chg  osm Tram 1: km 10.40->10.98, sections 28->29
+    chg  osm Tram 18: km 10.40->10.97, sections 26->27
+    chg  osm Tram 44: km 4.45->5.05, sections 14->15
+    chg  osm Tram 37: km 5.30->5.00, sections 15->14
+    chg  osm Tram 40: km 5.01->4.47, sections 14->13
+    chg  osm Tram STB: km 22.11->22.19, sections 35->31
+    chg  osm Tram 46: km 4.57->5.06, sections 13->14
+    chg  osm Tram 71: km 13.51->13.67, sections 34->32
+    chg  osm Tram 1: Innsbruck Bergisel <=> Innsbruck Mühlauer Brücke: km 4.83->5.11, sections 17->18
+    chg  osm Tram 3: Innsbruck Amras <=> Anichstraße: km 4.69->4.96, sections 20->17
+    chg  osm Tram 6: Igls Bahnhof <=> Innsbruck Mühlauer Brücke: km 12.80->13.34, sections 26->27
+    chg  osm Tram 1: km 10.71->10.97, sections 31->30
+ua: 28 lines differ (0 not OSM), stations 4192->4190 (2 gone, 0 new); foot.json DIFFERS, ways.json DIFFERS  [145 s]
+    chg  osm Трамвай № 3: km 7.39->8.35, sections 23->23
+    chg  osm Трамвай № 6: sections 29->29
+    chg  osm Трамвай №10: sections 21->21
+    chg  osm Трамвай № 11: km 9.91->9.93, sections 28->28
+    chg  osm Трамвай №19: km 14.13->15.21, sections 28->29
+    chg  osm Трамвай №17: km 3.69->5.33, sections 8->9
+    chg  osm Трамвай №4: km 5.93->6.76, sections 15->15
+    chg  osm Трамвай №12: km 15.22->16.20, sections 29->30
+    chg  osm Трамвай 12: km 11.12->11.04, sections 34->31
+    chg  osm Трамвай 28: km 5.50->6.31, sections 14->15
+    chg  osm Трамвай 15: km 9.34->9.26, sections 30->27
+    chg  osm Трамвай №16: km 11.67->12.38, sections 28->28
+    chg  osm 5: km 10.63->11.90, sections 19->19
+    chg  osm Трамвай №7: sections 9->9
+    chg  osm Трамвай 7: km 11.37->11.43, sections 24->23
+    chg  osm Трамвай 18: km 5.01->5.06
+    chg  osm Трамвай 12: km 19.86->20.57, sections 45->45
+    chg  osm Трамвай № 7: km 9.10->9.49, sections 21->20
+    chg  osm Трамвай №1: km 8.73->10.13, sections 17->18
+    chg  osm Трамвай №4: km 10.13->11.98, sections 24->25
+    chg  osm Трамвай №6: km 11.76->13.61, sections 26->27
+    chg  osm Трамвай №19: km 9.35->10.15, sections 25->25
+    chg  osm Трамвай 6: km 14.59->14.95, sections 21->22
+    chg  osm Трамвай 28: km 15.36->15.06, sections 33->31
+    chg  osm Трамвай 7: km 29.61->29.22, sections 72->70
+    ... 3 more
+ro: 24 lines differ (0 not OSM), stations 2347->2337 (10 gone, 0 new); foot.json DIFFERS, ways.json DIFFERS  [72 s]
+    chg  osm Magistrala 5: km 6.08->6.50, sections 9->9
+    chg  osm Tram 3: km 3.82->4.13, sections 7->6
+    chg  osm Tram 19: km 18.77->14.24, sections 31->28
+    chg  osm Tramvai 102: km 16.24->17.19, sections 26->27
+    chg  osm Tramvai 101: km 12.06->13.24, sections 21->22
+    chg  osm Tramvai 7: km 8.85->10.00, sections 20->19
+    chg  osm Tramvai 15b: km 9.19->9.22
+    chg  osm Tram 21: km 9.85->9.93, sections 28->27
+    chg  osm Tram 55: km 4.00->3.90, sections 8->7
+    chg  osm Tramvai 39: sections 29->27
+    chg  osm Tramvai 44: sections 21->20
+    chg  osm 1N: km 7.58->7.93, sections 18->17
+    chg  osm 2: km 9.60->9.83, sections 23->24
+    chg  osm 3: km 8.10->8.55, sections 11->11
+    chg  osm Tram 16: km 3.23->3.21, sections 6->4
+    chg  osm Tram 46: km 7.06->6.65, sections 15->14
+    gone osm Tram 24 0.14 km
+    chg  osm Tram 27: km 5.51->5.47, sections 14->13
+    chg  osm Tramvai 7: sections 28->27
+    chg  osm Tramvai 3: km 7.87->8.75, sections 16->17
+    chg  osm Tramvai 7: km 12.77->12.04, sections 19->18
+    chg  osm Tramvai 100: km 7.26->6.93, sections 18->18
+    chg  osm Tramvai 101: sections 21->20
+    chg  osm Tramvai 102: km 14.53->16.67, sections 38->39
+ie: 2 lines differ (0 not OSM), stations 237->236 (1 gone, 0 new); foot.json DIFFERS, ways.json DIFFERS  [27 s]
+    chg  osm Luas Red Line: km 20.11->21.18, sections 32->31
+    chg  osm Luas Green Line: km 22.65->23.70, sections 35->35
+trial builds and logs in C:\Users\anita\AppData\Local\Temp\claude\dce1fefcc1d43aef\fbae9d66-f176-422a-b67e-b437bae4b764\scratchpad\buildfix\ab7

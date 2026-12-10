@@ -1,0 +1,12 @@
+shipped: RE19 Rhein-IJssel-Express 121.049 km
+   Wesel-Feldmark - Mehrhoog  9.758
+   Wesel - Wesel-Feldmark  2.543
+   Wesel - Friedrichsfeld (Niederrhein)  4.243
+   Wesel-Blumenkamp - Hamminkeln  4.481
+   Wesel-Feldmark - Wesel-Blumenkamp  2.031
+trial: RE19 Rhein-IJssel-Express 123.6 km
+   Wesel-Feldmark - Mehrhoog  9.758
+   Wesel - Wesel-Feldmark  2.543
+   Wesel - Friedrichsfeld (Niederrhein)  4.243
+   Wesel-Blumenkamp - Hamminkeln  4.481
+   Wesel - Wesel-Blumenkamp  4.582

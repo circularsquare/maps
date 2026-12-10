@@ -1,0 +1,45 @@
+== de: near-zero 79 -> 4; lines 2457 -> 2457, 106 km moved, 102 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km   +38.83  m1801813 osm train ICE 10: Berlin - Hamm - Düsseldorf - Köln (- Koblenz)  791.62 -> 830.45  secs 20 -> 20
+   km    +3.18  m4292646 osm light_rail S5 Pforzheim Hbf <=> Wörth Dorschberg  51.78 -> 54.97  secs 59 -> 58
+   km    +2.55  m2441430 osm train RE19 Rhein-IJssel-Express  121.05 -> 123.60  secs 22 -> 22
+   km    +2.15  m2531144 osm tram Tram 5  13.71 -> 15.87  secs 31 -> 34
+   km    +2.15  m3403239 osm train RB12 Berlin Ostkreuz <=> Templin Stadt  91.02 -> 93.17  secs 15 -> 15
+   km    -1.57  m61454 osm tram Tram 17  18.31 -> 16.73  secs 43 -> 40
+   km    +1.43  m2003448 osm subway Subway U78  7.74 -> 9.17  secs 14 -> 15
+   km    +1.35  m19296 osm tram Tram 62  12.00 -> 13.35  secs 30 -> 31
+   km    -1.33  m1812350 osm tram Tram RT1  41.87 -> 40.55  secs 41 -> 32
+   km    +1.29  m7091572 osm train S-Bahn S2  103.10 -> 104.39  secs 40 -> 40
+   km    -1.23  m73672 osm tram Tram 5  37.54 -> 36.31  secs 63 -> 61
+   km    +1.20  m34148 osm tram Tram 7  19.33 -> 20.53  secs 40 -> 41
+   km    +1.12  m2395148 osm light_rail S4  103.16 -> 104.28  secs 79 -> 79
+   km    -1.12  m963052 osm tram Tram 8  10.99 -> 9.87  secs 24 -> 21
+   km    +1.11  m4222401 osm tram Tram 4 Straßenbahn Erfurt  11.82 -> 12.93  secs 29 -> 30
+   km    +1.08  m28352 osm tram Tram 67  7.54 -> 8.62  secs 18 -> 19
+   km    +1.08  m28377 osm tram Tram 27: Weißensee, Pasedagplatz <=> Krankenhaus Köpenick  20.39 -> 21.46  secs 44 -> 45
+   km    -1.07  m66044 osm tram Tram 16  15.73 -> 14.65  secs 36 -> 34
+   km    -1.04  m1776077 osm tram Tram RT4  40.93 -> 39.89  secs 41 -> 33
+   km    +1.00  m66080 osm tram Tram 21  12.61 -> 13.61  secs 28 -> 30
+   km    +0.97  m2777016 osm tram Tram 1: Wenden <=> Stöckheim  16.97 -> 17.94  secs 38 -> 38
+   km    +0.96  m67233 osm tram Tram M1  14.73 -> 15.69  secs 38 -> 38
+   km    -0.93  m2083654 osm tram Straßenbahn 6: Stadtbergen <=> Friedberg West P+R  11.47 -> 10.55  secs 26 -> 24
+   km    +0.88  m1536166 osm tram Tram N19  16.27 -> 17.15  secs 38 -> 39
+   km    -0.88  m2531145 osm tram Tram 3  10.44 -> 9.56  secs 21 -> 20
+   km    +0.77  m1512265 osm tram Tram 94: Fontanestraße <=> Schloss Charlottenhof (<=> Bahnhof Pirschheide)  9.01 -> 9.78  secs 23 -> 23
+   km    +0.76  m7585474 osm train RB46  47.86 -> 48.62  secs 19 -> 19
+   km    +0.73  m1492311 osm tram Tram 91  11.76 -> 12.49  secs 28 -> 27
+   km    +0.72  m19451 osm tram Tram 37  11.33 -> 12.04  secs 27 -> 28
+   km    -0.71  m73929 osm tram Tram 7  10.78 -> 10.08  secs 23 -> 22
+   km    -0.70  m153893 osm tram Tram 1  22.80 -> 22.09  secs 44 -> 43
+   km    -0.68  m5646916 osm tram Tram 3  12.02 -> 11.34  secs 29 -> 25
+   km    +0.65  m2872365 osm light_rail Stadtbahn S51  75.05 -> 75.70  secs 74 -> 69
+   km    -0.65  m11135 osm tram Tram M5  16.43 -> 15.79  secs 38 -> 36
+   km    +0.64  m11034160 osm train RB 43: Rottweil <=> Blumberg  69.49 -> 70.13  secs 30 -> 30
+   km    -0.63  m5186035 osm tram Tram 4  31.00 -> 30.37  secs 64 -> 63
+   km    +0.61  m27999 osm tram Tram 707  11.36 -> 11.97  secs 28 -> 29
+   km    -0.57  m2837394 osm tram Tram 3: Volkmarode <=> Weststadt  11.05 -> 10.48  secs 27 -> 25
+   km    +0.56  m16175624 osm tram Straßenbahnlinie 2  4.23 -> 4.79  secs 12 -> 13
+   km    +0.56  m16175600 osm tram Straßenbahnlinie 3  8.82 -> 9.38  secs 16 -> 17
+   still short ('m21231471', 'tram', 'Straßenbahnlinie 89', 'Hegermühle', 'Heinrich-Heine-Straße', 0.777, 1.591)
+   still short ('m2619045', 'tram', 'Straßenbahn 2: Feudenheim <=> Neckarstadt-West', 'Kurpfalzbrücke', 'MVV-Hochhaus', 0.262, 0.556)
+   still short ('m1875175', 'tram', 'Tram 18: Preungesheim <=> Lokalbahnhof (<=> Offenbach Stadtgrenze)', 'Lokalbahnhof', 'Brücken-/Textorstraße', 0.209, 0.42)
+   still short ('m33897', 'tram', 'Tram 11', 'Dölitz, Straßenbahnhof', 'Am Eichwinkel', 0.103, 0.245)

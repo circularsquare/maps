@@ -1,0 +1,121 @@
+== es: near-zero 0 -> 0; lines 422 -> 422, 5 km moved, 5 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +2.38  m1190932 osm tram Tram L1  12.60 -> 14.98  secs 27 -> 30
+   km    +1.78  m178506 osm tram Línia 4  15.69 -> 17.47  secs 32 -> 33
+   km    +1.41  m178505 osm tram Línia 6  8.48 -> 9.89  secs 20 -> 21
+   km    +1.30  m7968999 osm tram Tranvía de Parla  7.85 -> 9.14  secs 17 -> 19
+   km    +0.74  m12606970 osm tram L1: Universidad ⇄ Nueva Condomina  14.10 -> 14.84  secs 24 -> 24
+== se: near-zero 1 -> 0; lines 156 -> 156, 3 km moved, 2 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +1.62  m6286487 osm subway T19  28.62 -> 30.25  secs 34 -> 35
+   km    +0.31  m3527699 osm train Tåg 89  103.28 -> 103.58  secs 8 -> 8
+   km    +0.09  m2860817 osm tram Spårvagn 7  4.60 -> 4.69  secs 15 -> 14
+== ba: near-zero 4 -> 0; lines 13 -> 13, 4 km moved, 4 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +1.87  m9402057 osm tram Tram 1  4.10 -> 5.97  secs 14 -> 14
+   km    +1.30  m9357105 osm tram Tram 3  11.78 -> 13.07  secs 28 -> 27
+   km    +1.30  m9402054 osm tram Tram 5  8.68 -> 9.97  secs 23 -> 22
+   km    +1.30  m9402056 osm tram Tram 2  6.60 -> 7.89  secs 20 -> 19
+== br: near-zero 8 -> 2; lines 79 -> 79, 4 km moved, 4 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +4.32  m19265823 osm light_rail Linha 2 do VLT da Baixada Santista  12.96 -> 17.29  secs 24 -> 27
+   km    +1.81  m6667548 osm tram VLT Carioca: Linha 1  6.68 -> 8.49  secs 21 -> 20
+   km    +0.70  m7064054 osm tram VLT Carioca: Linha 2  5.56 -> 6.26  secs 13 -> 14
+   km    +0.60  m19644244 osm tram VLT Carioca: Linha 4  5.55 -> 6.14  secs 12 -> 13
+   still short ('m6667548', 'tram', 'VLT Carioca: Linha 1', 'Carioca', 'Sete de Setembro', 0.257, 0.561)
+   still short ('m9453120', 'tram', 'VLT Carioca: Linha 3', 'Carioca', 'Sete de Setembro', 0.257, 0.561)
+== dz: near-zero 0 -> 0; lines 42 -> 42, 1 km moved, 2 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 4, unaliased 0
+   km    -1.31  m9106848474 osm tram Tramway d'Oran  18.93 -> 17.62  secs 33 -> 31
+== eg: near-zero 0 -> 0; lines 38 -> 38, 1 km moved, 1 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +0.73  m7686574 osm subway الخط الثالث  39.41 -> 40.14  secs 33 -> 33
+== gr: near-zero 2 -> 0; lines 39 -> 39, 1 km moved, 1 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +0.29  m6792082 osm tram Τραμ Τ7  20.16 -> 20.46  secs 46 -> 43
+== hu: near-zero 11 -> 1; lines 350 -> 350, 11 km moved, 11 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +1.45  m9453936 osm tram 2B  17.18 -> 18.63  secs 47 -> 45
+   km    +1.36  m1658071 osm tram 52  9.72 -> 11.08  secs 28 -> 27
+   km    +1.04  m1658063 osm tram 3  14.40 -> 15.43  secs 31 -> 32
+   km    +0.62  m21013466 osm tram 12A  9.40 -> 10.01  secs 22 -> 23
+   km    +0.48  m2380276 osm tram 2  5.64 -> 6.13  secs 16 -> 17
+   km    +0.36  m12686111 osm light_rail 1  29.89 -> 30.25  secs 21 -> 21
+   km    -0.32  m11610608 osm tram 2V  8.56 -> 8.24  secs 17 -> 16
+   km    +0.18  m1658077 osm tram 51  9.23 -> 9.41  secs 26 -> 25
+   km    +0.05  m3820771 osm tram 48  9.39 -> 9.44  secs 20 -> 20
+   km    +0.02  m1102941 osm tram 4  8.81 -> 8.83  secs 20 -> 19
+   km    +0.02  m1102938 osm tram 6  8.66 -> 8.68  secs 20 -> 19
+   still short ('r817f69b8b0', 'rail', '27-es vasútvonal', 'Csajág', 'Csajág felső', 0.44, 1.195)
+== pt: near-zero 3 -> 4; lines 103 -> 103, 4 km moved, 4 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +0.98  m10512101 osm train CP Lisboa: Linha da Azambuja  56.18 -> 57.15  secs 21 -> 21
+   km    -0.87  m6063237 osm light_rail Linha E: Estádio do Dragão ⇔ Aeroporto  17.56 -> 16.70  secs 21 -> 20
+   km    +0.70  m274460 osm tram Tram 28E  7.81 -> 8.51  secs 49 -> 47
+   km    +0.51  m8682141 osm tram Tram 24E  3.07 -> 3.58  secs 14 -> 15
+   still short ('m8682141', 'tram', 'Tram 24E', 'Avenida Conselheiro Fernando Sousa', 'Campolide', 0.262, 1.055)
+   still short ('m6064751', 'light_rail', 'Linha F: Senhora da Hora ⇔ Fânzeres', 'Levada', 'Rio Tinto', 0.454, 1.061)
+   still short ('m8682141', 'tram', 'Tram 24E', 'Campolide (Avenida Conselheiro Fernando Sousa)', 'Campolide', 0.223, 0.792)
+   still short ('r2772495', 'tram', 'Tram 22: Carmo ⇆ Batalha (circular)', 'Santa Catarina', 'Batalha', 0.181, 0.43)
+== rs: near-zero 0 -> 0; lines 91 -> 91, 2 km moved, 2 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +1.25  m1968651 osm tram 14  8.48 -> 9.73  secs 8 -> 9
+   km    +1.25  m1905347 osm tram 10  5.18 -> 6.43  secs 5 -> 6
+== tn: near-zero 2 -> 0; lines 19 -> 19, 3 km moved, 3 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +1.93  m8499866 osm light_rail خط 4 - خير الدين-تونس البحرية  14.37 -> 16.30  secs 22 -> 23
+   km    +1.25  m8510688 osm light_rail Prograph Tunisie  9.97 -> 11.22  secs 15 -> 16
+   km    +1.21  m8510789 osm light_rail خط 3 - ابن خلدون-ساحة برشلونة  8.20 -> 9.41  secs 12 -> 13
+== uz: near-zero 1 -> 0; lines 48 -> 48, 1 km moved, 0 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    -0.03  m19274238 osm tram Yoʻnalish soni 2  5.10 -> 5.07  secs 12 -> 12
+== no: near-zero 3 -> 3; lines 76 -> 76, 3 km moved, 3 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +0.97  m3259480 osm tram tram 17  8.75 -> 9.72  secs 23 -> 24
+   km    +0.97  m2921905 osm tram tram 18  9.28 -> 10.25  secs 24 -> 25
+   km    +0.74  m2921482 osm tram 19  11.52 -> 12.26  secs 20 -> 21
+   still short ('m10092776', 'tram', '9 Gråkallbanen', 'Ila', 'Skansen', 0.182, 0.511)
+   still short ('m3221100', 'tram', '12', 'Kjelsåsalleen', 'Kjelsås', 0.136, 0.335)
+   still short ('m3218724', 'tram', '11', 'Kjelsåsalleen', 'Kjelsås', 0.136, 0.335)
+== be: near-zero 3 -> 0; lines 291 -> 291, 8 km moved, 8 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +1.41  m18173314 osm tram Tram T1  11.68 -> 13.09  secs 25 -> 24
+   km    +0.79  m11525600 osm light_rail Métro M3  12.78 -> 13.56  secs 29 -> 27
+   km    -0.67  m11592482 osm light_rail Métro M4  8.91 -> 8.24  secs 15 -> 14
+   km    -0.50  m20443630 osm tram Tram 11  4.79 -> 4.29  secs 13 -> 12
+   km    -0.47  m7375224 osm tram Tram 81  12.65 -> 12.19  secs 35 -> 34
+   km    +0.46  m3419132 osm tram Tram 12  1.65 -> 2.11  secs 6 -> 7
+   km    -0.31  m7999217 osm tram Tram 4  9.90 -> 9.59  secs 21 -> 20
+   km    +0.20  m3939086 osm light_rail Métro M1  18.04 -> 18.25  secs 24 -> 24
+== ee: near-zero 1 -> 0; lines 40 -> 40, 3 km moved, 3 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    -1.59  m1783296 osm tram Tram T4  9.22 -> 7.64  secs 15 -> 14
+   km    +0.34  m1783293 osm tram Tram T1  11.02 -> 11.37  secs 27 -> 26
+   km    +0.32  m1783295 osm tram Tram T3  6.51 -> 6.83  secs 13 -> 13
+== fi: near-zero 2 -> 0; lines 78 -> 78, 5 km moved, 4 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +0.90  m18064772 osm tram 13 Länsi-Pasila – Pasilan asema – Kalasatama – Nihti  6.87 -> 7.77  secs 15 -> 16
+   km    +0.41  m12116144 osm tram 2 Olympiaterminaali–Päärautatieasema–Kamppi–Töölö–Messukeskus  7.49 -> 7.90  secs 21 -> 22
+   km    +0.26  m12116158 osm tram 5 Katajanokan terminaali – Päärautatieasema  2.52 -> 2.78  secs 10 -> 9
+   km    +0.11  m17684227 osm tram 1T Länsiterminaali–Sörnäinen (M)–Käpylä  12.52 -> 12.64  secs 33 -> 32
+   km    -0.00  m12116165 osm tram 10 Ullanlinna – Lasipalatsi – Ruskeasuo – Pikku Huopalahti  6.56 -> 6.55  secs 17 -> 17
+== hr: near-zero 2 -> 1; lines 129 -> 129, 4 km moved, 4 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +0.87  m2136277 osm tram Tram 5  12.29 -> 13.16  secs 30 -> 31
+   km    +0.87  m5706899 osm tram Tram 7  14.05 -> 14.91  secs 29 -> 30
+   km    -0.29  m2180576 osm tram Tram 4  12.87 -> 12.58  secs 32 -> 31
+   km    +0.10  m2189262 osm tram Linija 2: Trg A. Starčevića - Bikara - Trg A. Starčevića  8.06 -> 8.16  secs 20 -> 19
+   still short ('m11678493', 'tram', 'Tram 1', 'Talovčeva', 'Zagreb Zapadni kolodvor', 0.111, 0.225)
+== ir: near-zero 0 -> 0; lines 57 -> 57, 1 km moved, 1 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km   +11.11  r19945463 osm train Zahedan Mixed Passenger 403UP  83.81 -> 94.92  secs 2 -> 3
+== kr: near-zero 0 -> 0; lines 135 -> 135, 4 km moved, 4 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    -3.08  m11619514 osm train 수도권 전철 수인·분당선  110.28 -> 107.21  secs 65 -> 63
+   km    -3.08  m7625893 osm subway 수도권 전철 4호선  89.06 -> 85.99  secs 53 -> 51
+   km    +0.87  m8656365 osm train 수도권 전철 경춘선  88.46 -> 89.33  secs 24 -> 24
+   km    +0.69  m7625892 osm subway 서울 지하철 2호선  59.51 -> 60.20  secs 51 -> 51
+== lk: near-zero 0 -> 0; lines 13 -> 13, 1 km moved, 1 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    -1.48  m9102191365 osm train Kelani Valley Line  20.15 -> 18.67  secs 11 -> 10
+== lv: near-zero 2 -> 1; lines 52 -> 52, 5 km moved, 3 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +0.92  m11321268 osm tram Tram 1  21.38 -> 22.30  secs 47 -> 46
+   km    +0.46  m11322063 osm tram Tram 10  12.80 -> 13.26  secs 29 -> 28
+   km    +0.33  m11332428 osm train Train Sloka–Rīga  34.46 -> 34.79  secs 18 -> 18
+   km    -0.25  m11322567 osm tram Tram 11  10.27 -> 10.02  secs 23 -> 22
+   km    +0.05  m11321421 osm tram Tram 8  16.64 -> 16.69  secs 38 -> 38
+   still short ('m11322063', 'tram', 'Tram 10', 'Mazā Bauskas iela', 'Ziepniekkalna iela', 0.116, 0.255)
+== sg: near-zero 4 -> 0; lines 13 -> 12, 1 km moved, 1 sections changed; line ids gone 1 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   gone m9663109 osm LRT Sengkang Line 9.008 -> sf024f0e817 Sengkang LRT 10.664
+   km    +0.71  m2313372 osm monorail Changi Airport Skytrain  2.28 -> 2.99  secs 9 -> 5
+== tw: near-zero 0 -> 0; lines 56 -> 56, 1 km moved, 1 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +0.59  m5576487 osm light_rail 淡海輕軌  7.80 -> 8.38  secs 11 -> 11
+== za: near-zero 0 -> 0; lines 98 -> 98, 4 km moved, 4 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km   -15.08  m10670583 osm train Metrorail Blue Line  93.81 -> 78.73  secs 34 -> 32
+   km    -2.77  m9822444 osm train Central Line  76.75 -> 73.97  secs 34 -> 32
+   km    +1.85  m9822443 osm train Northern Line  152.26 -> 154.11  secs 49 -> 49
+   km    +0.08  m10670693 osm train Metrorail Orange Line  61.79 -> 61.87  secs 26 -> 25
+== in: near-zero 0 -> 0; lines 877 -> 877, 3 km moved, 0 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    -0.75  m8337461 osm train Hyderabad Multi-Modal Transport System  127.66 -> 126.91  secs 51 -> 51
+   km    -0.14  r20362904 osm train Train 64534: Panipat Ghaziabad MEMU  24.96 -> 24.82  secs 1 -> 1
+   km    +0.00  m11094510 osm train Western Line  59.87 -> 59.88  secs 28 -> 28

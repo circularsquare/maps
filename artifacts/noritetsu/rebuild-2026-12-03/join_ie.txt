@@ -1,0 +1,14 @@
+== m3616739 Luas Red Line
+  variant r3616738: refused Cookstown: (other variant, metres along its track to the first node shared with this path) [(3616735, 403), (3616737, 385)]
+  variant r3616738: refused Connolly: (other variant, metres along its track to the first node shared with this path) [(3616735, 144), (3616737, 13637)]
+  variant r3616736: refused Cookstown: (other variant, metres along its track to the first node shared with this path) [(3616735, 13900), (3616737, 411)]
+  variant r3616736: refused Connolly: (other variant, metres along its track to the first node shared with this path) [(3616735, 119), (3616737, 135)]
+  variant r3616735: refused George's Dock: (other variant, metres along its track to the first node shared with this path) [(3616736, 219), (3616738, 244)]
+  variant r3616737: refused George's Dock: (other variant, metres along its track to the first node shared with this path) [(3616736, 242), (3616738, 13742)]
+== m6975523 Luas Green Line
+  variant r6975500: refused Trinity: (other variant, metres along its track to the first node shared with this path) [(6975501, None)]
+  variant r6975500: refused Parnell: (other variant, metres along its track to the first node shared with this path) [(6975501, None)]
+  variant r6975500: refused Marlborough: (other variant, metres along its track to the first node shared with this path) [(6975501, None)]
+  variant r6975501: refused Westmoreland: (other variant, metres along its track to the first node shared with this path) [(6975500, None)]
+  variant r6975501: refused O'Connell - GPO: (other variant, metres along its track to the first node shared with this path) [(6975500, None)]
+  variant r6975501: refused O'Connell Upper: (other variant, metres along its track to the first node shared with this path) [(6975500, None)]

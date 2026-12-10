@@ -1,0 +1,29 @@
+== fr: near-zero 2 -> 1; lines 974 -> 974, 26 km moved, 19 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 3, unaliased 0
+   km  -148.81  m11748397 osm train TGV InOui : Paris-Gare de Lyon ↔ Perpignan  1128.98 -> 980.16  secs 11 -> 11
+   km  -148.80  m11741865 osm train TGV InOui : Lyon-Part-Dieu ↔ Toulouse-Matabiau  791.49 -> 642.69  secs 12 -> 12
+   km   -85.43  r2896042 osm train TGV 310 : Paris -- Les Sables d'Olonne  1056.74 -> 971.31  secs 5 -> 5
+   km   +25.04  r7902458 osm train Rennes - Messac-Guipry (sans desserte de Bruz)  111.58 -> 136.62  secs 8 -> 8
+   km   +25.04  r913279 osm train TER 15 : Rennes - Vannes  135.71 -> 160.75  secs 11 -> 11
+   km   -15.08  r4763624 osm train TER 12 Poitiers Angoulême  86.53 -> 71.45  secs 6 -> 6
+   km   -10.08  m2333448 osm train RER A  114.95 -> 104.88  secs 46 -> 45
+   km    -6.17  r414053 osm train TER 32 : Auray - Quiberon  26.61 -> 20.45  secs 7 -> 6
+   km    -3.54  m3328694 osm subway Ligne 14  31.18 -> 27.64  secs 23 -> 20
+   km    -3.22  m19851081 osm train TER 04 : Mandelieu-la-Napoule/Grasse - Cannes - Nice - Ventimiglia  85.34 -> 82.12  secs 28 -> 28
+   km    -1.30  m122886 osm train Transilien Ligne RER C  163.96 -> 162.66  secs 74 -> 74
+   km    +0.25  m5936749 osm train TGV : Bruxelles-Midi ↔ Lyon-Perrache  777.55 -> 777.80  secs 9 -> 9
+   km    +0.25  m12027956 osm train TGV InOui 722  677.36 -> 677.62  secs 8 -> 8
+   km    +0.17  m11741861 osm train TGV : Bruxelles-Midi ↔ Perpignan  1367.02 -> 1367.19  secs 15 -> 15
+   km    +0.17  m11891955 osm train TGV : Bruxelles-Midi ↔ Nice-Ville  1208.63 -> 1208.80  secs 13 -> 13
+   km    +0.10  r407260 osm train IC 732 : Nantes - Bourges - Lyon  1590.57 -> 1590.67  secs 17 -> 17
+   km    +0.07  m6904183 osm train Transilien J  182.25 -> 182.32  secs 52 -> 52
+   km    +0.05  r402637 osm train TER 2 : Rennes - Quimper  596.68 -> 596.73  secs 13 -> 13
+   km    +0.05  r1662336 osm train TER 16 : Rennes - Lamballe - Saint-Brieuc  299.25 -> 299.30  secs 14 -> 14
+   km    +0.05  m3328805 osm subway Ligne 7  22.11 -> 22.16  secs 37 -> 37
+   km    +0.04  m16667585 osm train TER K92+  156.75 -> 156.79  secs 2 -> 2
+   km    +0.04  m3326845 osm subway Ligne 4  13.04 -> 13.07  secs 28 -> 28
+   km    +0.03  r5926939 osm train TGV 309 : Paris -- Nantes  384.48 -> 384.50  secs 4 -> 4
+   km    +0.03  r408990 osm train TER 4 : Rennes - Nantes  387.01 -> 387.03  secs 8 -> 8
+   km    -0.00  m19512341 osm train TER Aléop 25  97.98 -> 97.97  secs 8 -> 8
+   km    -0.00  r4753488 osm train TER 18 : Toulouse - Agen - Bordeaux  430.32 -> 430.31  secs 11 -> 11
+   still short ('m3326845', 'subway', 'Ligne 4', 'Montparnasse-Bienvenüe', 'Vavin', 0.255, 0.64)
+== fr: double-counted chords 133 -> 128, 0 new, 0.0 km

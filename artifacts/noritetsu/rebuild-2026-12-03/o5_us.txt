@@ -1,0 +1,5 @@
+== us: double-counted chords 26 -> 25, 4 new, 2.9 km
+    ('m71397', 'osm', 'MAX Yellow Line', 'Interstate/Rose Quarter', 'Union Station/Northwest 5th & Glisan', 'Union Station/Northwest 6th & Hoyt', 1.196, 1.096)
+    ('m12356340', 'osm', 'METRORail Purple Line', 'Convention District (westbound)', 'Convention District (eastbound)', 'Central Station Capitol', 0.662, 0.641)
+    ('m12356342', 'osm', 'METRORail Green Line', 'Convention District (westbound)', 'Convention District (eastbound)', 'Central Station Capitol', 0.662, 0.641)
+    ('m3435882', 'osm', 'Muni Metro M-Ocean View', 'San Jose Avenue & Niagara Avenue', 'San Jose Avenue & Mount Vernon Avenue', 'Balboa Park', 0.35, 0.398)

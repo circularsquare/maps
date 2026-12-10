@@ -1,0 +1,15 @@
+shipped: SEPTA T3 12.778 km
+   36th Street - 33rd Street  0.636
+   37th Street - 36th Street  0.445
+   40th Street Portal - 37th Street  0.571
+   40th Street Portal - Chester Avenue & 42nd Street  0.299
+   Chester Avenue & 42nd Street - Chester Avenue & 43rd Street  0.172
+   40th Street Portal - 40th Street & Market Street  0.633
+   40th Street & Market Street - 36th Street  0.729
+trial: SEPTA T3 13.075 km
+   36th Street - 33rd Street  0.636
+   37th Street - 36th Street  0.445
+   40th Street Portal - 37th Street  0.571
+   40th Street Portal - Chester Avenue & 42nd Street  0.299
+   Chester Avenue & 42nd Street - Chester Avenue & 43rd Street  0.172
+   40th Street & Market Street - Chester Avenue & 42nd Street  1.354

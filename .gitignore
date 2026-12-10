@@ -48,3 +48,6 @@ cores.json.tmp
 
 # Personal Claude Code permissions
 .claude/settings.local.json
+
+# noritetsu ride_check.py cache, rebuilt on demand
+artifacts/noritetsu/ride_check_cache/

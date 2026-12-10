@@ -1,0 +1,19 @@
+shipped: Green Line 3.452 km
+   13th Street - Archives Plaza  0.456
+   8th & O - Archives Plaza  0.379
+   8th & Capitol - 8th & O  0.229
+   7th & Capitol - 8th & Capitol  0.048
+   8th & K - 7th & Capitol  0.291
+   8th & K - 7th & I/County Center  0.214
+   7th & I/County Center - 8th & H/County Center  0.091
+   8th & H/County Center - 7th & Richards/Township 9  1.744
+trial: Green Line 4.776 km
+   13th Street - Archives Plaza  0.456
+   8th & Capitol - Archives Plaza  0.608
+   8th & K - 8th & Capitol  0.339
+   8th & K - 8th & H/County Center  0.305
+   8th & H/County Center - 7th & Richards/Township 9  1.744
+   7th & I/County Center - 8th & H/County Center  0.079
+   7th & Capitol - 7th & I/County Center  0.503
+   7th & Capitol - 8th & O  0.352
+   8th & O - Archives Plaza  0.39

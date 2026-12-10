@@ -1,0 +1,28 @@
+== ch: near-zero 24 -> 8; lines 785 -> 785, 19 km moved, 16 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +1.73  m8308820 osm train S27  25.32 -> 27.05  secs 8 -> 9
+   km    +0.89  m3089359 osm train 312  35.99 -> 36.88  secs 15 -> 15
+   km    +0.80  m17309552 osm train S20  61.05 -> 61.84  secs 23 -> 23
+   km    +0.78  m11604709 osm tram Tram 12  10.49 -> 11.27  secs 27 -> 23
+   km    +0.50  m9173651 osm tram Tram 8  9.50 -> 10.00  secs 29 -> 29
+   km    -0.44  m9112026 osm tram Tram 2  9.68 -> 9.23  secs 23 -> 22
+   km    +0.43  m2799185 osm tram Tram 10  12.61 -> 13.04  secs 29 -> 29
+   km    -0.35  m17999506 osm train R35  10.76 -> 10.41  secs 17 -> 16
+   km    +0.34  m2807118 osm tram Tram 8  9.96 -> 10.30  secs 26 -> 26
+   km    +0.30  m9193744 osm tram Tram 15  6.74 -> 7.04  secs 23 -> 21
+   km    +0.27  m2807033 osm tram Tram 9  12.48 -> 12.75  secs 33 -> 33
+   km    +0.26  m17309543 osm train S11  26.86 -> 27.12  secs 24 -> 24
+   km    -0.26  m9128621 osm tram Tram 6  13.11 -> 12.85  secs 36 -> 35
+   km    -0.16  m2807117 osm tram Tram 15  3.85 -> 3.69  secs 13 -> 12
+   km    +0.06  m17998823 osm train R74  16.54 -> 16.60  secs 22 -> 21
+   km    +0.06  m9118510 osm tram Tram 1  7.13 -> 7.19  secs 20 -> 19
+   km    +0.04  m10486182 osm tram Tram 17  7.93 -> 7.96  secs 21 -> 21
+   km    +0.03  m4489019 osm tram Tram 14  14.76 -> 14.79  secs 29 -> 29
+   km    +0.03  m4489020 osm tram Tram 18  12.96 -> 12.99  secs 30 -> 30
+   still short ('c252f7dedb6', 'rail', 'Rapperswil - Pfäffikon Ost (SOB)', 'Pfäffikon SZ', 'Hurden', 0.312, 2.109)
+   still short ('cf140d153f3', 'rail', 'Les Planches - Les Diablerets', 'Les Echenards', 'Sur-le-Buis', 0.159, 1.218)
+   still short ('m18021262', 'train', 'R15 (Littorail)', 'Boudry Tuilière', 'Boudry', 0.45, 1.064)
+   still short ('c4d9c92660b', 'tram', 'Genève, Bel-Air Cité - P+R Bernex', 'Confignon, croisée', 'Bernex, P+R', 0.286, 0.576)
+   still short ('ca0d3bbe3e3', 'tram', 'Bern, Brunnadernstrasse - Bern, Ostring', 'Bern, Brunnadernstrasse', 'Bern, Burgernziel', 0.09, 0.283)
+   still short ('ceb906b68df', 'tram', 'Basel Heuwaage - Allschwil', 'Allschwil, Lindenplatz', 'Allschwil, Merkurstrasse', 0.155, 0.312)
+   still short ('c336928da9c', 'rail', 'Glion - Rochers-de-Naye', 'Glion-Alpes', 'Glion-Collège', 0.117, 0.254)
+   still short ('c3ae405f811', 'tram', 'Zürich, Central - Zürich, Selnau', 'Zürich, Bahnhofquai/HB', 'Zürich, Bahnhofstrasse/HB', 0.095, 0.227)

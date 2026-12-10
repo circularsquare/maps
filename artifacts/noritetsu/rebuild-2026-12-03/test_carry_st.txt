@@ -1,0 +1,3 @@
+4 station ids from the last build carried over as aliases (2 to their nearest neighbour along an old line, nothing being within reach), 0 with nothing within reach
+{'old7': 'metro', 'plain': 'nearplain', 'f2': 'live5', 'far': 'live5'}
+OK

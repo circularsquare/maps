@@ -1,0 +1,23 @@
+== au: near-zero 26 -> 16; lines 268 -> 268, 10 km moved, 10 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +1.26  m9698883 osm train Airport & South Line  60.54 -> 61.80  secs 34 -> 34
+   km    -0.90  m1110830 osm tram Tram 64  17.90 -> 17.00  secs 68 -> 64
+   km    -0.66  m196209 osm tram Tram 57  16.83 -> 16.17  secs 62 -> 57
+   km    +0.63  m3903646 osm tram Tram 12  11.32 -> 11.96  secs 46 -> 45
+   km    -0.56  m1111659 osm tram Tram 67  15.67 -> 15.11  secs 60 -> 58
+   km    -0.43  m207445 osm tram Tram 48  14.72 -> 14.29  secs 60 -> 58
+   km    -0.33  m137969 osm tram Tram 86  22.41 -> 22.08  secs 81 -> 80
+   km    -0.33  m167658 osm tram Tram 59  14.96 -> 14.63  secs 49 -> 48
+   km    +0.24  m20258 osm tram Tram 72  18.23 -> 18.46  secs 75 -> 74
+   km    -0.22  m145649 osm tram Tram 5  13.77 -> 13.54  secs 51 -> 48
+   still short ('a7bd3645a04', 'rail', 'Caboolture/Sunshine Coast Line', 'Clayfield', 'Eagle Junction', 0.391, 0.871)
+   still short ('m1111659', 'tram', 'Tram 67', 'Stop 37: Chapel Street', 'Stop 38: Brunning Street', 0.126, 0.494)
+   still short ('a96c16cbf60', 'rail', 'Outer Harbor Line', 'Bowden', 'North Adelaide', 0.141, 0.424)
+   still short ('m1111659', 'tram', 'Tram 67', 'Stop 46: Orrong Road', 'Elsternwick', 0.166, 0.441)
+   still short ('ad122bb6988', 'rail', 'Gawler - Adelaide', 'Bowden', 'North Adelaide', 0.16, 0.424)
+   still short ('ab2f1d00789', 'rail', 'Gawler Line', 'Bowden', 'North Adelaide', 0.163, 0.424)
+   still short ('m2844184', 'tram', 'Tram 82', 'Footscray', 'Stop 62: Nicholson Street', 0.132, 0.374)
+   still short ('m196209', 'tram', 'Tram 57', 'Flinders Street', 'Stop 2: Collins Street', 0.178, 0.413)
+   still short ('m167658', 'tram', 'Tram 59', 'Flinders Street', 'Stop 2: Collins Street', 0.178, 0.413)
+   still short ('m363891', 'tram', 'Tram 19', 'Flinders Street', 'Stop 2: Collins Street', 0.178, 0.413)
+   still short ('m207445', 'tram', 'Tram 48', 'Stop 35: Charles Street', 'Stop 35: Cobden Street', 0.037, 0.264)
+   still short ('m10411683', 'light_rail', 'Kingsford Line', 'Wynyard', 'Bridge Street', 0.062, 0.279)

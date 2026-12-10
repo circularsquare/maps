@@ -1,0 +1,66 @@
+us: 45 lines differ (0 not OSM), stations 5720->5720 (0 gone, 0 new); foot.json DIFFERS, ways.json DIFFERS  [889 s]
+    chg  osm SEPTA T1: km 10.56->11.19, sections 49->49
+    chg  osm SEPTA T2: km 9.20->9.06, sections 32->31
+    chg  osm SEPTA T5: km 12.54->12.74, sections 48->47
+    chg  osm SEPTA T4: km 12.12->12.31, sections 49->48
+    chg  osm SEPTA T3: km 12.78->13.07, sections 62->55
+    chg  osm SEPTA 15: km 10.50->11.27, sections 51->52
+    chg  osm NORTA 47: km 5.74->5.94
+    chg  osm NORTA 12: km 10.89->11.88, sections 64->63
+    chg  osm Metro Streetcar Blue Line: km 4.41->4.81, sections 19->17
+    chg  osm Metro Streetcar Green Line: km 1.82->2.65, sections 10->10
+    chg  osm El Paso Streetcar: km 5.53->7.89, sections 30->28
+    chg  osm METRORail Purple Line: km 9.71->10.93, sections 11->12
+    chg  osm METRORail Green Line: km 6.98->8.20, sections 10->11
+    chg  osm Sun Link: km 6.77->7.11, sections 22->22
+    chg  osm Baltimore Light RailLink: km 47.20->46.72, sections 34->32
+    chg  osm A Line: km 28.53->32.40, sections 27->26
+    chg  osm B Line: km 25.74->28.30, sections 29->30
+    chg  osm CTA Brown Line: km 18.17->18.46, sections 26->26
+    chg  osm CTA Pink Line: km 16.98->17.59, sections 21->21
+    chg  osm CTA Purple Line: km 25.96->26.25, sections 26->26
+    chg  osm M-Line Trolley: km 4.21->6.14, sections 43->39
+    chg  osm Metra Rock Island District: km 73.02->74.85, sections 26->26
+    chg  osm Muni Powell/Mason Cable Car: km 2.76->2.85, sections 27->26
+    chg  osm Muni Powell/Hyde Cable Car: km 4.09->4.14, sections 39->37
+    chg  osm Muni Metro M-Ocean View: km 14.30->14.80, sections 28->29
+    ... 20 more
+au: 10 lines differ (0 not OSM), stations 2995->2995 (0 gone, 0 new); foot.json DIFFERS, ways.json DIFFERS  [925 s]
+    chg  osm Tram 64: km 17.90->17.00, sections 68->64
+    chg  osm Tram 67: km 15.67->15.11, sections 60->58
+    chg  osm Tram 86: km 22.41->22.08, sections 81->80
+    chg  osm Tram 5: km 13.77->13.54, sections 51->48
+    chg  osm Tram 59: km 14.96->14.63, sections 49->48
+    chg  osm Tram 57: km 16.83->16.17, sections 62->57
+    chg  osm Tram 72: km 18.23->18.46, sections 75->74
+    chg  osm Tram 48: km 14.72->14.29, sections 60->58
+    chg  osm Tram 12: km 11.32->11.96, sections 46->45
+    chg  osm Airport & South Line: km 60.54->61.80, sections 34->34
+de: 104 lines differ (0 not OSM), stations 13714->13714 (0 gone, 0 new); foot.json DIFFERS, ways.json DIFFERS  [995 s]
+    chg  osm RE 40: km 136.28->136.56
+    chg  osm RB 43: Rottweil <=> Blumberg: km 69.49->70.13, sections 30->30
+    chg  osm Straßenbahnlinie 1: km 10.52->11.01, sections 28->26
+    chg  osm Tram M4: km 12.78->12.31, sections 30->28
+    chg  osm Tram M5: km 16.43->15.79, sections 38->36
+    chg  osm Tram 12: Weißensee, Pasedagplatz <=> Mitte, Am Kupfergraben: km 11.10->11.32, sections 28->28
+    chg  osm Tram M8: km 20.18->19.86, sections 40->39
+    chg  osm Tram M6: km 18.86->19.06
+    chg  osm Tram 302: km 28.89->29.13, sections 54->53
+    chg  osm Tram 8: km 13.42->13.73, sections 22->22
+    chg  osm Tram 041: km 10.29->10.75, sections 25->26
+    chg  osm Tram S/140: km 9.24->9.51, sections 24->23
+    chg  osm Tram 98: km 11.03->11.19, sections 30->27
+    chg  osm Tram 91: km 11.76->12.49, sections 28->27
+    chg  osm Tram 93: km 11.03->10.49, sections 30->24
+    chg  osm Tram 94: Fontanestraße <=> Schloss Charlottenhof (<=> Bahnhof Pirschheide): km 9.01->9.78, sections 23->23
+    chg  osm Tram N19: km 16.27->17.15, sections 38->39
+    chg  osm Tram 1: km 22.80->22.09, sections 44->43
+    chg  osm Tram 96: km 14.53->14.76, sections 34->33
+    chg  osm Tram 99: km 9.21->9.03, sections 24->21
+    chg  osm Straßenbahnlinie 3: km 8.82->9.38, sections 16->17
+    chg  osm Straßenbahnlinie 2: km 4.23->4.79, sections 12->13
+    chg  osm Linie 1: Südharzklinikum ↔ Bahnhof: km 3.62->3.36, sections 12->11
+    chg  osm Tram RT4: km 40.93->39.89, sections 41->33
+    chg  osm Tram M13: km 16.85->16.70, sections 40->39
+    ... 79 more
+trial builds and logs in C:\Users\anita\AppData\Local\Temp\claude\dce1fefcc1d43aef\fbae9d66-f176-422a-b67e-b437bae4b764\scratchpad\buildfix\ab7

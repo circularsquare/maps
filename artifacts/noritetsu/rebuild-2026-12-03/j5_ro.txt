@@ -1,0 +1,29 @@
+== ro: near-zero 22 -> 5; lines 202 -> 201, 19 km moved, 22 sections changed; line ids gone 1 (0 register), unaliased 1; old line aliases dead 0; station ids gone 10, unaliased 2
+   UNALIASED line m2208755 osm Tram 24 0.136
+   UNALIASED station n1768703139 Pajurei; nearest old neighbour live now: None
+   UNALIASED station n11364068799 Piata Obor; nearest old neighbour live now: None
+   gone m2208755 osm Tram 24 0.136 -> None  
+   km    -4.54  m12226279 osm tram Tram 19  18.77 -> 14.24  secs 31 -> 28
+   km    +2.13  m5673737 osm tram Tramvai 102  14.53 -> 16.67  secs 38 -> 39
+   km    +1.18  m12315497 osm tram Tramvai 101  12.06 -> 13.24  secs 21 -> 22
+   km    +1.15  m13401158 osm tram Tramvai 7  8.85 -> 10.00  secs 20 -> 19
+   km    +0.95  m12315495 osm tram Tramvai 102  16.24 -> 17.19  secs 26 -> 27
+   km    +0.87  m4629075 osm tram Tramvai 3  7.87 -> 8.75  secs 16 -> 17
+   km    +0.69  m4631274 osm tram Tramvai 7  12.77 -> 13.45  secs 19 -> 18
+   km    +0.45  m16337800 osm tram 3  8.10 -> 8.55  secs 11 -> 11
+   km    +0.42  m11697885 osm subway Magistrala 5  6.08 -> 6.50  secs 9 -> 9
+   km    -0.41  m2205366 osm tram Tram 46  7.06 -> 6.65  secs 15 -> 14
+   km    +0.35  m16337680 osm tram 1N  7.58 -> 7.93  secs 18 -> 17
+   km    -0.33  m5671142 osm tram Tramvai 100  7.26 -> 6.93  secs 18 -> 18
+   km    +0.30  m11917779 osm tram Tram 3  3.82 -> 4.13  secs 7 -> 6
+   km    +0.23  m16337738 osm tram 2  9.60 -> 9.83  secs 23 -> 24
+   km    -0.10  m15036277 osm tram Tram 55  4.00 -> 3.90  secs 8 -> 7
+   km    +0.08  m14412282 osm tram Tram 21  9.85 -> 9.93  secs 28 -> 27
+   km    -0.04  m2211466 osm tram Tram 27  5.51 -> 5.47  secs 14 -> 13
+   km    +0.03  m13423415 osm tram Tramvai 15b  9.19 -> 9.22  secs 12 -> 12
+   km    -0.02  m2202705 osm tram Tram 16  3.23 -> 3.21  secs 6 -> 4
+   still short ('m13401158', 'tram', 'Tramvai 7', 'Voinicilor', 'Billa', 0.21, 0.517)
+   still short ('m13401153', 'tram', 'Tramvai 16', 'Crișan', 'Primărie', 0.212, 0.441)
+   still short ('m2203626', 'tram', 'Tram 5', 'Hristo Botev', 'Bd. Carol I', 0.181, 0.386)
+   still short ('m2202705', 'tram', 'Tram 16', 'Hristo Botev', 'Bd. Carol I', 0.181, 0.386)
+   still short ('m5668462', 'tram', 'Tramvai 11', 'Pod Metalurgie', 'Blocuri Metalurgie', 0.126, 0.304)

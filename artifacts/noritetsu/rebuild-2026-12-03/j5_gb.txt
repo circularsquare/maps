@@ -1,0 +1,20 @@
+== gb: near-zero 8 -> 1; lines 871 -> 871, 18 km moved, 21 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 1, unaliased 0
+   km   -20.39  m163714 osm tram West Midlands Metro Line 1  44.17 -> 23.78  secs 11 -> 9
+   km    -9.12  m10969855 osm train Elizabeth line: Maidenhead - Abbey Wood  70.77 -> 61.65  secs 20 -> 19
+   km    -9.11  m14773914 osm train Elizabeth line: Reading - Abbey Wood  89.77 -> 80.66  secs 22 -> 21
+   km    -9.11  m9753125 osm train Elizabeth line: Heathrow Airport - Shenfield  75.03 -> 65.92  secs 25 -> 24
+   km    -6.84  m14773915 osm train Elizabeth line: Heathrow Airport - Abbey Wood  56.16 -> 49.33  secs 19 -> 18
+   km    -6.21  m14773913 osm train Elizabeth line: Paddington - Shenfield  52.67 -> 46.46  secs 21 -> 20
+   km    +2.89  m7677096 osm subway District line  61.02 -> 63.91  secs 59 -> 59
+   km    +1.42  m14097266 osm train Northern Line  64.29 -> 65.71  secs 36 -> 36
+   km    +1.31  m9683131 osm train Windrush Line  39.04 -> 40.35  secs 29 -> 29
+   km    +1.13  m7673626 osm subway Metropolitan line  65.94 -> 67.06  secs 33 -> 33
+   km    +0.98  m10326857 osm tram Metrolink: Ashton-under-Lyne to/from Eccles via/not via MediaCityUK  19.57 -> 20.55  secs 27 -> 28
+   km    -0.80  m8695427 osm light_rail Stansted Airport Transit System  2.02 -> 1.22  secs 4 -> 3
+   km    +0.76  m20636247 osm train ScotRail: Cumbernauld ↔ Dalmuir  63.85 -> 64.61  secs 31 -> 31
+   km    +0.76  m20045676 osm train ScotRail  46.50 -> 47.26  secs 28 -> 28
+   km    +0.35  m9680853 osm tram London Trams: Wimbledon - Beckenham Junction  20.47 -> 20.82  secs 34 -> 31
+   km    +0.35  m9680854 osm tram London Trams: Wimbledon - Elmers End  17.20 -> 17.55  secs 30 -> 27
+   km    -0.18  m7772563 osm light_rail DLR: Stratford - Lewisham  11.12 -> 10.94  secs 19 -> 18
+   km    -0.02  m7702944 osm subway Northern line  59.45 -> 59.42  secs 53 -> 52
+   still short ('m163714', 'tram', 'West Midlands Metro Line 1', 'Brindley Place', 'Five Ways', 0.304, 0.617)

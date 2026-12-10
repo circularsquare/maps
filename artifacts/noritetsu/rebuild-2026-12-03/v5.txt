@@ -1,0 +1,2 @@
+fr v5: 1 short of 8120 sections ({'subway': 1}), 685 lines, refused 112, 126 s
+us v5: 4 short of 6914 sections ({'subway': 4}), 422 lines, refused 319, 74 s

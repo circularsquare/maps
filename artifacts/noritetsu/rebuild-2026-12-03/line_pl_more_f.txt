@@ -1,0 +1,27 @@
+== m13569795 R8/R80: Warszawa <=> Skarżysko Kamienna  variants [16284508, 14368717, 18995757, 14368718, 15052601, 15052600, 18995759, 16284509]
+  variant r16284508 R80: Warszawa Gdańska => Radom Główny: 38 placed
+  variant r14368717 R80: Warszawa Gdańska => Góra Kalwaria: 19 placed
+    MISSING Czachówek Górny: nodes (m to this path, track entries, alongside) [(332, 2, [False, False]), (327, 2, [False, False])]
+  variant r18995757 R80: Radom Główny => Warszawa Gdańska: 38 placed
+  variant r14368718 R80: Góra Kalwaria => Warszawa Gdańska: 19 placed
+    MISSING Czachówek Górny: nodes (m to this path, track entries, alongside) [(332, 2, [False, False]), (327, 2, [False, False])]
+  variant r15052601 R8: Radom Główny => Skarżysko-Kamienna: 12 placed
+  variant r15052600 R8: Skarżysko-Kamienna => Radom Główny: 12 placed
+  variant r18995759 RE80 (Radomiak/Kamienna): Warszawa Wschodnia => Skarżysko-Kamienna: 51 placed
+  variant r16284509 RE80 (Radomiak/Kamienna): Skarżysko-Kamienna => Warszawa Wschodnia: 51 placed
+== m15670312 Tramwaj 19  variants [6171175, 2127397, 16997912, 16997911]
+  variant r6171175 19: Helenówek → Chojny Kurczaki: 31 placed
+    MISSING Paderewskiego - Rondo Lotników Lwowskich: nodes (m to this path, track entries, alongside) [(4, 1, [False])]
+    MISSING Piotrkowska Centrum: nodes (m to this path, track entries, alongside) [(77, 2, [False, False])]
+  variant r2127397 19: Chojny Kurczaki → Helenówek: 32 placed
+    MISSING Pabianicka - Rondo Lotników Lwowskich: nodes (m to this path, track entries, alongside) [(21, 1, [False])]
+  variant r16997912 19: Helenówek → Pl. Niepodległości: 22 placed
+    MISSING Piotrkowska Centrum: nodes (m to this path, track entries, alongside) [(77, 2, [False, False])]
+  variant r16997911 19: Pl. Niepodległości → Helenówek: 23 placed
+== m16019104 R: Toruń Główny <=> Poznań Główny  variants [14560668, 14560667, 14560669, 14560670]
+  variant r14560668 R: Poznań Główny => Toruń Główny: 25 placed
+    MISSING Toruń Kluczyki: nodes (m to this path, track entries, alongside) [(231, 1, [False]), (231, 1, [False])]
+  variant r14560667 R: Toruń Główny => Poznań Główny: 25 placed
+    MISSING Toruń Kluczyki: nodes (m to this path, track entries, alongside) [(234, 1, [False]), (235, 1, [False])]
+  variant r14560669 R: Toruń Główny => Inowrocław (przez Toruń Kluczyki): 7 placed
+  variant r14560670 R: Inowrocław => Toruń Główny (przez Toruń Kluczyki): 7 placed

@@ -1,0 +1,15 @@
+== m1801813 ICE 10: Berlin - Hamm - Düsseldorf - Köln (- Koblenz)
+  variant r1278346 ICE 10: Berlin => Bonn => Koblenz
+      junction_share 421 m; j at 580199 m along; stops at [0, 3998, 4595, 17415, 188519, 264048, 374014, 440832, 488821, 514895, 541539, 580199, 581243, 614800, 655589, 673078]
+    placed: [('Berlin Gesundbrunnen', 0, 0), ('Berlin Hauptbahnhof (tief)', 0, 3998), ('Berlin-Spandau', 0, 17415), ('Wolfsburg Hauptbahnhof', 0, 188519), ('Hannover Hauptbahnhof', 0, 264048), ('Bielefeld Hauptbahnhof', 0, 374014), ('Hamm (Westf) Hbf', 0, 440832), ('Hagen Hbf', 0, 488821), ('Wuppertal Hauptbahnhof', 0, 514895), ('Düsseldorf Hauptbahnhof', 0, 541539), ('Köln Hauptbahnhof', 0, 581243), ('Bonn Hauptbahnhof', 0, 614800), ('Andernach', 0, 655589), ('Koblenz Hbf', 0, 673078)]
+    junction-allowed: []
+  variant r1801790 ICE 10: Köln/Bonn Flughafen => Berlin-Gesundbrunnen
+    placed: [('Köln/Bonn Flughafen', 0, 0), ('Köln Messe/Deutz (tief)', 0, 13909), ('Düsseldorf Hauptbahnhof', 0, 52509), ('Düsseldorf Flughafen', 0, 60618), ('Duisburg Hauptbahnhof', 0, 75968), ('Essen Hauptbahnhof', 0, 94907), ('Dortmund Hbf', 0, 128658), ('Hamm (Westf) Hbf', 0, 159678), ('Bielefeld Hauptbahnhof', 0, 226279), ('Hannover Hauptbahnhof', 0, 335936), ('Wolfsburg Hauptbahnhof', 0, 411169), ('Berlin-Spandau', 0, 581567), ('Berlin Hauptbahnhof (tief)', 0, 594329), ('Berlin Gesundbrunnen', 0, 598905)]
+    junction-allowed: []
+  variant r2522653 ICE 10: Koblenz => Bonn => Berlin
+      junction_share 0 m; j at 92437 m along; stops at [0, 17493, 58289, 91373, 92437, 131397, 158050, 184420, 232160, 298945, 408925, 484468, 655595, 668408, 669006, 672993]
+    placed: [('Koblenz Hbf', 0, 0), ('Andernach', 0, 17493), ('Bonn Hauptbahnhof', 0, 58289), ('Köln Hauptbahnhof', 0, 91373), ('Düsseldorf Hauptbahnhof', 0, 131397), ('Wuppertal Hauptbahnhof', 0, 158050), ('Hagen Hbf', 0, 184420), ('Hamm (Westf) Hbf', 0, 232160), ('Bielefeld Hauptbahnhof', 0, 298945), ('Hannover Hauptbahnhof', 0, 408925), ('Wolfsburg Hauptbahnhof', 0, 484468), ('Berlin-Spandau', 0, 655595), ('Berlin Hauptbahnhof (tief)', 0, 668408), ('Berlin Gesundbrunnen', 0, 672993)]
+    junction-allowed: []
+  variant r1311835 ICE 10: Berlin Ostbahnhof => Köln/Bonn Flughafen
+    placed: [('Berlin Gesundbrunnen', 0, 0), ('Berlin Hauptbahnhof (tief)', 0, 3988), ('Berlin-Spandau', 0, 17355), ('Wolfsburg Hauptbahnhof', 0, 187748), ('Hannover Hauptbahnhof', 0, 262972), ('Bielefeld Hauptbahnhof', 0, 372622), ('Hamm (Westf) Hbf', 0, 439262), ('Dortmund Hbf', 0, 470191), ('Essen Hauptbahnhof', 0, 503892), ('Duisburg Hauptbahnhof', 0, 522940), ('Düsseldorf Flughafen', 0, 538295), ('Düsseldorf Hauptbahnhof', 0, 546401), ('Köln Messe/Deutz (tief)', 0, 584945), ('Köln/Bonn Flughafen', 0, 598850)]
+    junction-allowed: []

@@ -1,0 +1,61 @@
+shipped: Tram 19 18.773 km
+   Liviu Rebreanu - Bd. 1 Decembrie 1918  0.049
+   Liviu Rebreanu - Barajul Dunării  0.434
+   Bd. Nicolae Grigorescu - Barajul Dunării  0.665
+   Bd. Nicolae Grigorescu - Pod Lacuri  0.399
+   Șoseaua Câmpia Libertății - Pod Lacuri  0.483
+   Șoseaua Câmpia Libertății - Piața Râmnicu Sărat  0.805
+   Dristorului - Piața Râmnicu Sărat  0.44
+   Șoseaua Mihai Bravu - Dristorului  0.256
+   Șoseaua Mihai Bravu - Calea Dudești  0.117
+   Laborator - Calea Dudești  0.305
+   Laborator - Calea Vitan  0.342
+   Calea Vitan - Zizin  0.356
+   București-Mall - Zizin  0.344
+   București-Mall - Piața Vitan  0.37
+   Poșta Vitan - Piața Vitan  0.195
+   Nerva Traian - Poșta Vitan  0.244
+   Nerva Traian - Papazoglu  0.026
+   Bd. Octavian Goga - Piața Eroii Revoluției  4.09
+   Muzeul Bacovia - Piața Eroii Revoluției  0.753
+   Muzeul Bacovia - Piața Progresul  0.523
+   Piața Progresul - Toporași  0.381
+   Toporași - Drumul Găzarului  0.398
+   Drumul Găzarului - Cimitirul Evreiesc  0.428
+   Cimitirul Evreiesc - Luica  0.39
+   Luica - Șoseaua Giurgiului  0.065
+   Cimitirul Progresul - Șoseaua Giurgiului  0.649
+   Baciului - Cimitirul Progresul  0.36
+   Zețarilor - Baciului  0.369
+   Papazoglu - Piața Eroii Revoluției  4.09
+   Nerva Traian - Bd. Octavian Goga  0.009
+   Barajul Dunării - Bd. 1 Decembrie 1918  0.438
+trial: Tram 19 14.236 km
+   Liviu Rebreanu - Bd. 1 Decembrie 1918  0.049
+   Liviu Rebreanu - Barajul Dunării  0.434
+   Bd. Nicolae Grigorescu - Barajul Dunării  0.665
+   Bd. Nicolae Grigorescu - Pod Lacuri  0.399
+   Șoseaua Câmpia Libertății - Pod Lacuri  0.483
+   Șoseaua Câmpia Libertății - Piața Râmnicu Sărat  0.805
+   Dristorului - Piața Râmnicu Sărat  0.44
+   Șoseaua Mihai Bravu - Dristorului  0.256
+   Șoseaua Mihai Bravu - Calea Dudești  0.117
+   Laborator - Calea Dudești  0.305
+   Laborator - Calea Vitan  0.342
+   Calea Vitan - Zizin  0.356
+   București-Mall - Zizin  0.344
+   București-Mall - Piața Vitan  0.37
+   Poșta Vitan - Piața Vitan  0.195
+   Nerva Traian - Poșta Vitan  0.244
+   Nerva Traian - Bd. Octavian Goga  0.026
+   Bd. Octavian Goga - Piața Eroii Revoluției  4.09
+   Muzeul Bacovia - Piața Eroii Revoluției  0.753
+   Muzeul Bacovia - Piața Progresul  0.523
+   Piața Progresul - Toporași  0.381
+   Toporași - Drumul Găzarului  0.398
+   Drumul Găzarului - Cimitirul Evreiesc  0.428
+   Cimitirul Evreiesc - Luica  0.39
+   Luica - Șoseaua Giurgiului  0.065
+   Cimitirul Progresul - Șoseaua Giurgiului  0.649
+   Baciului - Cimitirul Progresul  0.36
+   Zețarilor - Baciului  0.369

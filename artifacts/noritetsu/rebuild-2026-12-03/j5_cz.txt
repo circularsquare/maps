@@ -1,0 +1,24 @@
+== cz: near-zero 36 -> 33; lines 513 -> 513, 11 km moved, 11 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km    +2.00  m10741026 osm tram Tram 4  17.23 -> 19.23  secs 27 -> 28
+   km    -1.34  m13890546 osm tram Tram 14  12.22 -> 10.88  secs 21 -> 20
+   km    +1.19  m8350410 osm tram Tram 41  9.61 -> 10.80  secs 18 -> 18
+   km    +0.59  m13372661 osm tram Tram 4  8.33 -> 8.92  secs 19 -> 20
+   km    +0.36  m8054142 osm tram Tram 2: Sídliště Petřiny – Náměstí Bratří Synků  11.40 -> 11.77  secs 25 -> 26
+   km    +0.10  m8157519 osm tram Tram 8  15.00 -> 15.10  secs 28 -> 27
+   km    +0.09  m8055138 osm tram Tram 23: Královka – Bílá labuť  9.42 -> 9.51  secs 21 -> 20
+   km    +0.07  m3430559 osm tram Tram 2  9.23 -> 9.30  secs 24 -> 23
+   km    +0.07  m383124 osm tram Tram 10  13.98 -> 14.05  secs 27 -> 26
+   km    +0.04  m3430333 osm tram Tram 1  9.52 -> 9.56  secs 20 -> 19
+   km    +0.01  m8154861 osm tram Tram 12  13.44 -> 13.45  secs 24 -> 24
+   still short ('m2728371', 'tram', 'Tram 11: Spojovací – Spořilov', 'Olšanské hřbitovy', 'Želivského', 0.301, 0.613)
+   still short ('m2728288', 'tram', 'Tram 10: Sídliště Řepy – Sídliště Ďáblice', 'Olšanské hřbitovy', 'Želivského', 0.303, 0.613)
+   still short ('m8060206', 'tram', 'Tram 91: Divoká Šárka – Staré Strašnice', 'Olšanské hřbitovy', 'Želivského', 0.303, 0.613)
+   still short ('m8060662', 'tram', 'Tram 98: Sídliště Řepy – Spojovací', 'Olšanské hřbitovy', 'Želivského', 0.303, 0.613)
+   still short ('m2820891', 'tram', 'Tram 16: Sídliště Řepy – Ústřední dílny DP', 'Olšanské hřbitovy', 'Želivského', 0.303, 0.613)
+   still short ('m8060711', 'tram', 'Tram 95: Vozovna Kobylisy – Ústřední dílny DP', 'Novoměstská radnice', 'Karlovo náměstí', 0.112, 0.37)
+   still short ('m8060660', 'tram', 'Tram 97: Bílá Hora – Nádraží Hostivař', 'Novoměstská radnice', 'Karlovo náměstí', 0.112, 0.37)
+   still short ('m8060656', 'tram', 'Tram 22: Bílá Hora – Nádraží Hostivař', 'Novoměstská radnice', 'Karlovo náměstí', 0.112, 0.37)
+   still short ('m1904828', 'tram', 'Tram 3: Březiněveská – Sídliště Modřany', 'Novoměstská radnice', 'Karlovo náměstí', 0.112, 0.37)
+   still short ('m8060206', 'tram', 'Tram 91: Divoká Šárka – Staré Strašnice', 'Novoměstská radnice', 'Karlovo náměstí', 0.112, 0.37)
+   still short ('m8060661', 'tram', 'Tram 99: Sídliště Řepy – Zahradní Město', 'Novoměstská radnice', 'Karlovo náměstí', 0.112, 0.37)
+   still short ('m8060362', 'tram', 'Tram 96: Sídliště Petřiny – Spořilov', 'Novoměstská radnice', 'Karlovo náměstí', 0.112, 0.37)

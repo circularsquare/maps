@@ -1,0 +1,1 @@
+fr: 29 lines differ (0 not OSM), stations 5468->5465 (3 gone, 0 new); foot.json DIFFERS, ways.json DIFFERS  [541 s]

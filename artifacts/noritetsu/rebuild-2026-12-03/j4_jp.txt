@@ -1,0 +1,20 @@
+== jp: near-zero 9 -> 4; lines 1099 -> 1100, 13 km moved, 8 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+   km   -52.63  r1980937 osm train 快速サンライナー  159.84 -> 107.21  secs 6 -> 6
+   km   -13.94  m12101749 osm train JR播但線  58.13 -> 44.20  secs 13 -> 12
+   km    +5.08  r11533962 osm train JR鹿児島本線  94.36 -> 99.44  secs 34 -> 35
+   km    -0.97  m9504528 osm train 東武スカイツリーライン  41.91 -> 40.94  secs 29 -> 28
+   km    -0.95  m11356501 osm train 神戸高速鉄道  6.66 -> 5.71  secs 9 -> 8
+   km    +0.64  m11801907 osm train 東武小泉線  17.47 -> 18.12  secs 8 -> 8
+   km    +0.34  m7712875 osm light_rail ポートライナー  10.32 -> 10.65  secs 12 -> 12
+   km    -0.28  m20973400 osm train 伊予鉄道  10.28 -> 10.00  secs 37 -> 29
+   km    +0.23  r1934849 osm train 日光列車  178.31 -> 178.54  secs 5 -> 5
+   km    +0.08  m5430811 osm train JR高崎線  101.41 -> 101.49  secs 23 -> 23
+   km    -0.05  m21272747 osm train JR総武本線  80.74 -> 80.69  secs 21 -> 21
+   km    +0.04  m11688293 osm train 京王競馬場線  0.96 -> 1.00  secs 1 -> 1
+   km    -0.02  r12261158 osm train 土讃線 Dosan  86.86 -> 86.84  secs 19 -> 19
+   still short ('m18562165', 'tram', 'B系統', '交通局前', '九品寺交差点', 0.184, 0.445)
+   still short ('m18562166', 'tram', 'A系統', '交通局前', '九品寺交差点', 0.184, 0.445)
+   still short ('r11525325', 'funicular', '鞍馬寺ケーブル', '多宝塔', '鞍馬', 0.169, 0.395)
+   still short ('m9504528', 'train', '東武スカイツリーライン', 'とうきょうスカイツリー', '押上', 0.167, 0.349)
+== jp: double-counted chords 28 -> 28, 1 new, 5.1 km
+    ('r11533962', 'osm', 'JR鹿児島本線', '陣原', '折尾', '水巻', 5.098, 5.082)

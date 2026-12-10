@@ -1,0 +1,4 @@
+ie v3: 0 short of 287 sections ({}), 31 lines, refused 13, 6 s
+pl v3: 3 short of 13844 sections ({'tram': 3}), 544 lines, refused 602, 43 s
+us v3: 4 short of 6915 sections ({'subway': 4}), 422 lines, refused 303, 104 s
+fr v3: 1 short of 8121 sections ({'subway': 1}), 685 lines, refused 80, 147 s

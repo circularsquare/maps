@@ -1,0 +1,7 @@
+== m3328741 Ligne 10 : Pont de Saint-Cloud ↔ Gare d’Austerlitz
+  variant r123768: refused Michel-Ange - Auteuil: (other variant, metres along its track to the first node shared with this path) [(3328740, 686)]
+  variant r123768: refused Église d'Auteuil: (other variant, metres along its track to the first node shared with this path) [(3328740, 317)]
+  variant r123768: refused Porte d'Auteuil: (other variant, metres along its track to the first node shared with this path) [(3328740, 1063)]
+  variant r3328740: refused Mirabeau: (other variant, metres along its track to the first node shared with this path) [(123768, 64)]
+  variant r3328740: refused Michel-Ange - Molitor: (other variant, metres along its track to the first node shared with this path) [(123768, 884)]
+  variant r3328740: refused Chardon-Lagache: (other variant, metres along its track to the first node shared with this path) [(123768, 431)]

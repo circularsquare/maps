@@ -1,0 +1,19 @@
+ru base: 38 short of 61564 sections ({'tram': 38}), 2826 lines, refused 226, 153 s
+de base: 4 short of 22520 sections ({'tram': 3, 'train': 1}), 1356 lines, refused 516, 79 s
+pl base: 13 short of 13890 sections ({'tram': 13}), 544 lines, refused 605, 50 s
+us base: 5 short of 6928 sections ({'subway': 2, 'light_rail': 3}), 422 lines, refused 324, 92 s
+fr base: 2 short of 8136 sections ({'subway': 1, 'train': 1}), 685 lines, refused 118, 168 s
+au base: 6 short of 3205 sections ({'tram': 5, 'light_rail': 1}), 133 lines, refused 87, 30 s
+cn base: 2 short of 8324 sections ({'tram': 1, 'light_rail': 1}), 458 lines, refused 8, 68 s
+jp base: 1 short of 10999 sections ({'funicular': 1}), 715 lines, refused 41, 52 s
+gb base: 1 short of 5847 sections ({'tram': 1}), 413 lines, refused 120, 31 s
+it base: 19 short of 4770 sections ({'tram': 17, 'subway': 1, 'light_rail': 1}), 379 lines, refused 57, 27 s
+cz base: 32 short of 3973 sections ({'tram': 32}), 277 lines, refused 34, 25 s
+at base: 3 short of 3310 sections ({'tram': 3}), 235 lines, refused 54, 27 s
+ch base: 1 short of 4109 sections ({'train': 1}), 392 lines, refused 75, 24 s
+ro base: 13 short of 1736 sections ({'tram': 13}), 118 lines, refused 52, 10 s
+ua base: 5 short of 4244 sections ({'tram': 5}), 221 lines, refused 67, 20 s
+hk base: 0 short of 422 sections ({}), 28 lines, refused 88, 6 s
+pt base: 2 short of 1245 sections ({'light_rail': 1, 'tram': 1}), 80 lines, refused 16, 7 s
+ie base: 0 short of 287 sections ({}), 31 lines, refused 12, 7 s
+hu base: 0 short of 2939 sections ({}), 222 lines, refused 55, 10 s

@@ -1,0 +1,69 @@
+ar: 1 of 684 sections under half the crow-fly between their stations, on 1 lines
+at: 15 of 4302 sections under half the crow-fly between their stations, on 7 lines
+au: 26 of 4216 sections under half the crow-fly between their stations, on 17 lines
+ba: 4 of 300 sections under half the crow-fly between their stations, on 4 lines
+be: 3 of 2749 sections under half the crow-fly between their stations, on 2 lines
+bg: 4 of 1129 sections under half the crow-fly between their stations, on 4 lines
+br: 8 of 913 sections under half the crow-fly between their stations, on 3 lines
+ca: 37 of 1979 sections under half the crow-fly between their stations, on 9 lines
+ch: 24 of 6322 sections under half the crow-fly between their stations, on 16 lines
+cn: 3 of 11930 sections under half the crow-fly between their stations, on 3 lines
+cz: 36 of 6563 sections under half the crow-fly between their stations, on 29 lines
+de: 79 of 28420 sections under half the crow-fly between their stations, on 48 lines
+ee: 1 of 491 sections under half the crow-fly between their stations, on 1 lines
+fi: 2 of 914 sections under half the crow-fly between their stations, on 1 lines
+fr: 2 of 10786 sections under half the crow-fly between their stations, on 2 lines
+gb: 8 of 7983 sections under half the crow-fly between their stations, on 6 lines
+ge: 1 of 376 sections under half the crow-fly between their stations, on 1 lines
+gr: 2 of 626 sections under half the crow-fly between their stations, on 1 lines
+hk: 15 of 588 sections under half the crow-fly between their stations, on 1 lines
+hr: 2 of 2075 sections under half the crow-fly between their stations, on 2 lines
+hu: 11 of 4244 sections under half the crow-fly between their stations, on 5 lines
+id: 1 of 1918 sections under half the crow-fly between their stations, on 1 lines
+ie: 1 of 408 sections under half the crow-fly between their stations, on 1 lines
+it: 24 of 7168 sections under half the crow-fly between their stations, on 16 lines
+jp: 9 of 17355 sections under half the crow-fly between their stations, on 4 lines
+lv: 2 of 877 sections under half the crow-fly between their stations, on 1 lines
+ng: 1 of 57 sections under half the crow-fly between their stations, on 1 lines
+nl: 4 of 2659 sections under half the crow-fly between their stations, on 4 lines
+no: 3 of 1137 sections under half the crow-fly between their stations, on 3 lines
+nz: 1 of 253 sections under half the crow-fly between their stations, on 1 lines
+pl: 98 of 16513 sections under half the crow-fly between their stations, on 44 lines
+pt: 3 of 1604 sections under half the crow-fly between their stations, on 3 lines
+ro: 22 of 3366 sections under half the crow-fly between their stations, on 13 lines
+ru: 57 of 64581 sections under half the crow-fly between their stations, on 46 lines
+se: 1 of 1964 sections under half the crow-fly between their stations, on 1 lines
+sg: 4 of 240 sections under half the crow-fly between their stations, on 1 lines
+sk: 3 of 2070 sections under half the crow-fly between their stations, on 2 lines
+tn: 2 of 271 sections under half the crow-fly between their stations, on 2 lines
+tr: 4 of 2513 sections under half the crow-fly between their stations, on 4 lines
+ua: 19 of 6539 sections under half the crow-fly between their stations, on 13 lines
+us: 35 of 8444 sections under half the crow-fly between their stations, on 18 lines
+uz: 1 of 297 sections under half the crow-fly between their stations, on 1 lines
+total: 579 of 275283
+by src: {'osm': 552, 'rinf': 4, 'ga': 5, 'narn': 7, 'schienennetz': 7, 'tr': 4} by kind: {'tram': 517, 'rail': 23, 'light_rail': 15, 'train': 10, 'subway': 8, 'funicular': 2, 'monorail': 4}
+    ('ch', 'c252f7dedb6', 'schienennetz', 'rail', 'Rapperswil - Pfäffikon Ost (SOB)', 'Pfäffikon SZ', 'Hurden', 0.312, 2.109)
+    ('tr', 't134dbde31a', 'tr', 'rail', 'Üçüncü Hilal', 'Basmane Garı', 'Alsancak', 0.362, 1.8)
+    ('ge', 'r9f3f0629de', 'rinf', 'rail', 'რიონი — ტყიბულის ცენტრალური', 'ტყიბულის სატვირთო', 'ტყიბულის ცენტრალური', 0.705, 2.087)
+    ('tr', 'td3837dcafd', 'tr', 'rail', 'İkinci Hilal', 'Hilal', 'Alsancak', 0.245, 1.429)
+    ('tr', 'te9ce60176a', 'tr', 'rail', 'İzmir-Afyonkarahisar demiryolu', 'Hilal', 'Alsancak', 0.301, 1.429)
+    ('tr', 't0f11378200', 'tr', 'rail', 'Birinci Hilal', 'Basmane Garı', 'Alsancak', 0.697, 1.8)
+    ('ch', 'cf140d153f3', 'schienennetz', 'rail', 'Les Planches - Les Diablerets', 'Les Echenards', 'Sur-le-Buis', 0.159, 1.218)
+    ('de', 'm21231471', 'osm', 'tram', 'Straßenbahnlinie 89', 'Hegermühle', 'Heinrich-Heine-Straße', 0.777, 1.591)
+    ('pt', 'm8682141', 'osm', 'tram', 'Tram 24E', 'Campolide (Avenida Conselheiro Fernando Sousa)', 'Campolide', 0.022, 0.792)
+    ('hu', 'r817f69b8b0', 'rinf', 'rail', '27-es vasútvonal', 'Csajág', 'Csajág felső', 0.44, 1.195)
+    ('ru', 'm1926573', 'osm', 'tram', 'Трамвай № 29', 'Авиационная улица', 'Авиационная улица', 0.017, 0.751)
+    ('ru', 'r7181183', 'osm', 'tram', 'Трамвай 6', 'улица Михалкова', 'Скачки', 0.186, 0.888)
+    ('us', 'u1463cc965b', 'narn', 'rail', 'Southern Tier Subdivision', 'Queens Village', 'Elmont', 0.276, 0.948)
+    ('ru', 'm240615', 'osm', 'tram', 'Трамвай 5', 'Мыза', 'Администрация Приокского района', 0.562, 1.222)
+    ('ru', 'r11636977', 'osm', 'tram', 'Трамвай №11', 'Судоверфь', 'Бульвар Энгельса', 0.492, 1.129)
+    ('ch', 'm18021262', 'osm', 'train', 'R15 (Littorail)', 'Boudry Tuilière', 'Boudry', 0.45, 1.064)
+    ('pt', 'm6064751', 'osm', 'light_rail', 'Linha F: Senhora da Hora ⇔ Fânzeres', 'Levada', 'Rio Tinto', 0.454, 1.061)
+    ('cn', 'r17213432', 'osm', 'light_rail', '八达岭地面缆车（下行）', '八达岭南线地面缆车下站', '八达岭南线地面缆车上站', 0.014, 0.62)
+    ('us', 'm10696526', 'osm', 'tram', 'SEPTA 102', 'MacDade Boulevard', 'Sharon Hill', 0.471, 1.076)
+    ('de', 'm1812350', 'osm', 'tram', 'Tram RT1', 'Altmarkt/Regierungspräsidium', 'Lutherplatz', 0.023, 0.623)
+    ('de', 'm1776077', 'osm', 'tram', 'Tram RT4', 'Altmarkt/Regierungspräsidium', 'Lutherplatz', 0.023, 0.623)
+    ('ru', 'r7176449', 'osm', 'tram', 'Трамвай 3', 'улица Пионерская', 'Скачки', 0.512, 1.108)
+    ('ca', 'm9585574', 'osm', 'tram', '504 King', 'Dufferin Street', 'Liberty Street', 0.026, 0.616)
+    ('ng', 'r61e7bfd669', 'rinf', 'rail', 'Iddo – Ijoko', 'Yaba', 'Ebute Metta Junction', 0.341, 0.92)
+    ('de', 'm1812350', 'osm', 'tram', 'Tram RT1', 'Königsplatz', 'Holländischer Platz/Universität', 0.036, 0.575)

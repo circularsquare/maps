@@ -1,0 +1,15 @@
+ok   branch platform is beside variant B's track True 
+ok   trunk variant does not take the branch's platform ['West', 'Junction', 'East'] 
+ok   branch variant takes it ['West', 'Junction', 'Liberty', 'South'] 
+ok   express gets the local stations ['A', 'B', 'C', 'D'] 
+ok   snap that sits on the neighbour is dropped ['P', 'Q', 'Z'] 
+ok   counted 1 
+ok   an honest snap is kept ['P', 'Q', 'R', 'Z'] 
+ok   record fallback ['P', 'R'] 
+ALL OK
+ok   branch at a junction takes the junction station ['A', 'B', 'C'] 
+ok   a path's end takes the station it ends at ['G', 'A', 'K'] 
+ok   not past its own terminus ['G', 'A', 'E'] 
+ALL OK
+plain [(0, 'G'), (40, 'A'), (60, 'K')] terminus 1 refused 0 junction 0 track for K [(61, 0)]
+with E [(0, 'G'), (40, 'A'), (60, 'E')] terminus 0 refused 1 junction 0 track for K [(61, 0)]

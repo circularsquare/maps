@@ -1,0 +1,82 @@
+== m5424501 Tram 2 28.08 -> 30.68 km, 98 -> 96 sections
+   - Wyspiańskiego - Twarda  0.382 km (straight 0.54)
+   - Plac Solidarności 01 - Brama Oliwska  0.315 km (straight 0.42)
+   - Obrońców Westerplatte 02 - Oliwa 02  0.269 km (straight 0.26)
+   - Stocznia SKM - Brama Oliwska  0.252 km (straight 0.29)
+   - Opera Bałtycka - Twarda  0.172 km (straight 0.48)
+   - Traugutta - Stocznia Północna 01  0.104 km (straight 0.41)
+   - Osiedle Wejhera 02 - Gospody 02  0.087 km (straight 0.13)
+   - Oliwa 02 - Oliwa 01  0.063 km (straight 0.08)
+   - Pomorska 02 - Gospody 02  0.048 km (straight 0.14)
+   - Stocznia SKM - Chodowieckiego  0.045 km (straight 0.29)
+   - Pomorska 01 - Gospody 02  0.035 km (straight 0.11)
+   - Pomorska 02 - Helska  0.035 km (straight 0.34)
+   - Pomorska 01 - Helska  0.024 km (straight 0.34)
+   + Stocznia SKM - Stocznia Północna 01  1.045 km (straight 1.00)
+   + Dworzec Główny - Brama Oliwska  0.848 km (straight 0.81)
+   + Stocznia SKM - Plac Solidarności 01  0.504 km (straight 0.54)
+   + Opacka - Oliwa 02  0.46 km (straight 0.41)
+   + Obrońców Westerplatte 02 - Oliwa 01  0.39 km (straight 0.33)
+   + Brama Oliwska - Chodowieckiego  0.297 km (straight 0.30)
+   + Pomorska 01 - Osiedle Wejhera 02  0.097 km (straight 0.08)
+   + Osiedle Wejhera 01 - Gospody 02  0.092 km (straight 0.17)
+   + Pomorska 02 - Osiedle Wejhera 02  0.09 km (straight 0.11)
+   + Pomorska 02 - Osiedle Wejhera 01  0.045 km (straight 0.13)
+   + Pomorska 01 - Osiedle Wejhera 01  0.033 km (straight 0.10)
+   ~ Osiedle Wejhera 01 - Helska  0.011 -> 0.275
+   ~ Dworzec Główny - Plac Solidarności 01  0.533 -> 0.663
+   ~ Opacka - Oliwa 01  0.397 -> 0.458
+== m5587314 Tram 3 24.623 -> 26.778 km, 72 -> 64 sections
+   - Grudziądzka - Uczniowska  0.47 km (straight 0.52)
+   - Opera Bałtycka - Stocznia Północna 02  0.463 km (straight 0.61)
+   - Brama Oliwska - Plac Solidarności 02  0.386 km (straight 0.46)
+   - Wyspiańskiego - Twarda  0.382 km (straight 0.54)
+   - Krasickiego 01 - Sternicza  0.358 km (straight 0.62)
+   - Sternicza - Mazurska  0.3 km (straight 0.45)
+   - Dworska - Uczniowska  0.29 km (straight 0.44)
+   - Przychodnia 01 - Na Zaspę 01  0.26 km (straight 0.35)
+   - Stocznia SKM - Brama Oliwska  0.252 km (straight 0.29)
+   - Opera Bałtycka - Twarda  0.172 km (straight 0.48)
+   - Nowy Port Góreckiego 01 - Nowy Port Oliwska 01  0.134 km (straight 0.28)
+   - Na Zaspę 01 - Rybołowców 01  0.129 km (straight 0.15)
+   - Brzeźno Dom Zdrojowy 02 - Sternicza  0.113 km (straight 0.39)
+   - Przychodnia 01 - Nowy Port Góreckiego 01  0.111 km (straight 0.25)
+   - Nowy Port Zajezdnia 01 - Nowy Port Oliwska 01  0.107 km (straight 0.41)
+   - Traugutta - Stocznia Północna 02  0.074 km (straight 0.40)
+   - Marynarki Polskiej 02 - Na Zaspę 01  0.069 km (straight 0.35)
+   - Stocznia SKM - Chodowieckiego  0.045 km (straight 0.29)
+   - Brzeźno Dom Zdrojowy 03 - Brzeźno Dom Zdrojowy 02  0.009 km (straight 0.03)
+   + Stocznia SKM - Stocznia Północna 02  0.969 km (straight 0.97)
+   + Dworzec Główny - Brama Oliwska  0.848 km (straight 0.81)
+   + Nowy Port Zajezdnia 01 - Na Zaspę 01  0.704 km (straight 0.68)
+   + Stocznia SKM - Plac Solidarności 02  0.59 km (straight 0.58)
+   + Władysława IV 01 - Nowy Port Oliwska 01  0.408 km (straight 0.32)
+   + Brzeźno Dom Zdrojowy 01 - Mazurska  0.406 km (straight 0.41)
+   + Krasickiego 01 - Brzeźno Dom Zdrojowy 02  0.359 km (straight 0.35)
+   + Przychodnia 01 - Nowy Port Oliwska 01  0.302 km (straight 0.30)
+   + Brama Oliwska - Chodowieckiego  0.297 km (straight 0.30)
+   + Władysława IV 01 - Nowy Port Góreckiego 01  0.277 km (straight 0.26)
+   + Brzeźno Dom Zdrojowy 03 - Brzeźno Dom Zdrojowy 01  0.045 km (straight 0.06)
+   ~ Brzeźno Dom Zdrojowy 03 - Krasickiego 01  0.011 -> 0.319
+   ~ Marynarki Polskiej 02 - Nowy Port Góreckiego 01  0.203 -> 0.39
+   ~ Dworzec Główny - Plac Solidarności 02  0.462 -> 0.62
+   ~ al. Płażyńskiego - Uczniowska  0.266 -> 0.376
+   ~ Rybołowców 01 - Kasztanowa 02  0.217 -> 0.317
+   ~ Dworska - al. Płażyńskiego  0.087 -> 0.162
+   ~ Na Zaspę 01 - Kasztanowa 02  0.289 -> 0.345
+== m3990046 Tram T24 17.412 -> 19.528 km, 42 -> 42 sections
+   - Sosnowiec Aleja Zwycięstwa - Sosnowiec Wspólna  0.292 km (straight 0.50)
+   - Sosnowiec Małachowskiego - Sosnowiec Wspólna  0.285 km (straight 0.39)
+   - Sosnowiec Dworzec PKP - Sosnowiec Wspólna  0.264 km (straight 0.42)
+   + Sosnowiec Aleja Mireckiego - Sosnowiec Dworzec PKP  0.963 km (straight 0.79)
+   + Sosnowiec Ostrogórska - Sosnowiec Wspólna  0.598 km (straight 0.59)
+   + Będzin Rondo - Będzin Muzeum  0.545 km (straight 0.50)
+   ~ Sosnowiec Dworzec PKP - Sosnowiec Dęblińska  0.07 -> 0.405
+   ~ Sosnowiec Dęblińska - Sosnowiec Wspólna  0.081 -> 0.309
+   ~ Sosnowiec Dworzec PKP - Sosnowiec Estakada  0.513 -> 0.704
+   ~ Sosnowiec Aleja Zwycięstwa - Sosnowiec Estakada  0.502 -> 0.56
+== m4230815 Tram 13 15.101 -> 17.002 km, 48 -> 51 sections
+   + Stare Miasto 02 - Metro Ratusz-Arsenał 09  0.894 km (straight 0.88)
+   + Kino Femina 06 - Metro Ratusz-Arsenał 10  0.634 km (straight 0.63)
+   + Kawęczyńska-Bazylika 03 - Wojnicka 01  0.248 km (straight 0.24)
+   ~ Kawęczyńska-Bazylika 03 - Kawęczyńska-Bazylika 01  0.033 -> 0.149

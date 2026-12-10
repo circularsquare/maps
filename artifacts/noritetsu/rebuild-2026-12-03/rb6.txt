@@ -1,0 +1,3 @@
+fr build_model.py: exit 0, 437 s  (rebuild_fr_build_model.txt)
+fr build_tiles.py: exit 0, 129 s  (rebuild_fr_build_tiles.txt)
+done: 1 countries in 9.4 min, 0 failed steps

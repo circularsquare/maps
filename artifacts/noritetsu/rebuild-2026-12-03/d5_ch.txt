@@ -1,0 +1,32 @@
+== m3089359 312 35.988 -> 32.856 km, 15 -> 14 sections
+   - Kleine Scheidegg - Alpiglen  4.019 km (straight 3.62)
+   - Grindelwald Grund - Schwendi bei Grindelwald  1.902 km (straight 1.77)
+   + Grindelwald - Schwendi bei Grindelwald  2.477 km (straight 2.41)
+   ~ Grindelwald Grund - Grindelwald  0.575 -> 0.887
+== m1588232 S11 78.743 -> 81.23 km, 21 -> 21 sections
+   - Winterthur Grüze - Oberwinterthur  1.062 km (straight 1.23)
+   + Winterthur - Oberwinterthur  3.498 km (straight 2.88)
+   ~ Winterthur - Winterthur Grüze  2.437 -> 2.488
+== m8308820 S27 25.32 -> 27.048 km, 8 -> 9 sections
+   + Koblenz - Germany – Switzerland border  1.578 km (straight 1.12)
+   ~ Koblenz - Koblenz Dorf  1.332 -> 1.482
+== m2799185 Tram 10 12.606 -> 13.039 km, 29 -> 29 sections
+   - Zürich Oerlikon, Bahnhof - Zürich Oerlikon, Bahnhof Ost  0.211 km (straight 0.22)
+   + Zürich, Bahnhofplatz/HB - Zürich, Central  0.34 km (straight 0.35)
+   ~ Zürich Oerlikon, Bahnhof Ost - Zürich, Sternen Oerlikon  0.229 -> 0.417
+   ~ Zürich Oerlikon, Bahnhof - Zürich, Sternen Oerlikon  0.205 -> 0.321
+== m11604709 Tram 12 10.486 -> 11.269 km, 27 -> 23 sections
+   - Basel, Heuwaage - Basel, Bankverein  0.335 km (straight 0.41)
+   - Basel, Heuwaage - Basel, Bahnhof SBB  0.298 km (straight 0.37)
+   - Basel, Heiliggeistkirche - Basel, Peter-Merian  0.17 km (straight 0.40)
+   - Basel, Aeschenplatz - Basel, Heuwaage  0.138 km (straight 0.51)
+   - Basel, Aeschenplatz - Basel, Theater  0.112 km (straight 0.43)
+   - Basel, Tellplatz - Basel, Peter-Merian  0.099 km (straight 0.31)
+   - Basel, Markthalle - Basel, Bahnhof SBB  0.076 km (straight 0.33)
+   - Basel, Bhfeingang Gundeldingen - Basel, Markthalle  0.048 km (straight 0.39)
+   + Basel, Bahnhof SBB - Basel, Peter-Merian  0.593 km (straight 0.55)
+   + Basel, Heuwaage - Basel, Markthalle  0.373 km (straight 0.31)
+   + Basel, Bankverein - Basel, Theater  0.335 km (straight 0.19)
+   + Basel, Heuwaage - Basel, Theater  0.25 km (straight 0.24)
+   ~ Basel, Peter-Merian - Basel, Münchensteinerstrasse  0.059 -> 0.421
+   ~ Basel, Heiliggeistkirche - Basel, Münchensteinerstrasse  0.083 -> 0.229

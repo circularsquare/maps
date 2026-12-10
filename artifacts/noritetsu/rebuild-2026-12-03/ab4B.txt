@@ -1,0 +1,54 @@
+fr: 25 lines differ (0 not OSM), stations 5468->5465 (3 gone, 0 new); foot.json DIFFERS, ways.json DIFFERS  [545 s]
+    chg  osm TGV : Bruxelles-Midi ↔ Perpignan: km 1367.02->1367.19, sections 15->15
+    chg  osm TGV InOui : Lyon-Part-Dieu ↔ Toulouse-Matabiau: km 791.49->642.69, sections 12->12
+    chg  osm TGV InOui : Paris-Gare de Lyon ↔ Perpignan: km 1128.98->980.16, sections 11->11
+    chg  osm TGV : Bruxelles-Midi ↔ Nice-Ville: km 1208.63->1208.80, sections 13->13
+    chg  osm TGV InOui 722: km 677.36->677.62, sections 8->8
+    chg  osm TER K92+: km 156.75->156.79, sections 2->2
+    chg  osm Tram Ligne 2: sections 20->20
+    chg  osm TER Aléop 25: km 97.98->97.97
+    chg  osm TER 04 : Mandelieu-la-Napoule/Grasse - Cannes - Nice - Ventimiglia: km 85.34->82.43, sections 28->28
+    chg  osm RER A: km 114.95->105.82, sections 46->45
+    chg  osm Ligne 4: km 13.04->13.07
+    chg  osm Ligne 14: km 31.18->27.64, sections 23->20
+    chg  osm Ligne 7: km 22.11->22.16, sections 37->37
+    chg  osm TGV : Bruxelles-Midi ↔ Lyon-Perrache: km 777.55->777.80, sections 9->9
+    chg  osm T1: sections 25->24
+    chg  osm TER 16 : Rennes - Lamballe - Saint-Brieuc: km 299.25->299.30
+    chg  osm Le Grand Large: sections 5->4
+    chg  osm TGV 310 : Paris -- Les Sables d'Olonne: km 1056.74->971.31, sections 5->5
+    chg  osm TER 2 : Rennes - Quimper: km 596.68->596.73
+    chg  osm IC 732 : Nantes - Bourges - Lyon: km 1590.57->1590.67
+    chg  osm TER 4 : Rennes - Nantes: km 387.01->387.03
+    chg  osm TER 18 : Toulouse - Agen - Bordeaux: km 430.32->430.31
+    chg  osm TGV 309 : Paris -- Nantes: km 384.48->384.50
+    chg  osm Rennes - Messac-Guipry (sans desserte de Bruz): km 111.58->136.62, sections 8->8
+    chg  osm TER 15 : Rennes - Vannes: km 135.71->160.75, sections 11->11
+gb: 33 lines differ (0 not OSM), stations 4036->4035 (1 gone, 0 new); foot.json DIFFERS, ways.json DIFFERS  [309 s]
+    chg  osm Metrolink: Ashton-under-Lyne to/from Eccles via/not via MediaCityUK: km 19.57->20.55, sections 27->28
+    chg  osm Elizabeth line: Maidenhead - Abbey Wood: km 70.77->61.65, sections 20->19
+    chg  osm Northern Line: km 64.29->65.79, sections 36->36
+    chg  osm Elizabeth line: Paddington - Shenfield: km 52.67->46.46, sections 21->20
+    chg  osm Elizabeth line: Reading - Abbey Wood: km 89.77->80.66, sections 22->21
+    chg  osm Elizabeth line: Heathrow Airport - Abbey Wood: km 56.16->49.33, sections 19->18
+    chg  osm Thameslink: Luton - Rainham: km 110.60->110.49
+    chg  osm Thameslink: Bedford - Three Bridges: km 131.35->131.24
+    chg  osm West Midlands Metro Line 1: km 44.17->23.78, sections 11->9
+    chg  osm Thameslink: St Albans - Sutton loop: km 69.60->69.49
+    chg  osm Thameslink: Cambridge - Brighton: km 180.03->179.89
+    chg  osm Thameslink: Peterborough - Horsham: km 187.78->187.64
+    chg  osm ScotRail: km 46.50->47.28, sections 28->28
+    chg  osm ScotRail: Milngavie <=> Edinburgh: km 84.77->84.79
+    chg  osm ScotRail: Motherwell ↔ Dalmuir via Whifflet: km 37.59->37.61
+    chg  osm ScotRail: Cumbernauld ↔ Dalmuir: km 63.85->64.63, sections 31->31
+    chg  osm ScotRail: Glasgow Queen Street ↔ Alloa: km 58.34->58.40
+    chg  osm Edinburgh Trams: sections 22->22
+    chg  osm Thameslink: Bedford - Brighton: km 165.75->165.63
+    chg  osm Thameslink: Welwyn Garden City - Sevenoaks: km 79.84->79.70
+    chg  osm Metropolitan line: km 65.94->67.06, sections 33->33
+    chg  osm District line: km 61.02->63.91, sections 59->59
+    chg  osm Northern line: km 59.45->59.42, sections 53->52
+    chg  osm DLR: Stratford - Lewisham: km 11.12->10.94, sections 19->18
+    chg  osm Stansted Airport Transit System: km 2.02->1.22, sections 4->3
+    ... 8 more
+jp: 14 lines differ (0 not OSM), stations 9073->9073 (0 gone, 0 new); foot.json DIFFERS, ways.json DIFFERS  [262 s]

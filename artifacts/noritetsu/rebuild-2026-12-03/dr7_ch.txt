@@ -1,0 +1,6 @@
+== m3089359 312 32.856 -> 36.875 km, 14 -> 15 sections
+   + Kleine Scheidegg - Alpiglen  4.019 km (straight 3.62)
+== m1588232 S11 81.23 -> 78.743 km, 21 -> 21 sections
+   - Winterthur - Oberwinterthur  3.498 km (straight 2.88)
+   + Winterthur Grüze - Oberwinterthur  1.062 km (straight 1.23)
+   ~ Winterthur - Winterthur Grüze  2.488 -> 2.437

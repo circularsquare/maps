@@ -1,0 +1,158 @@
+  ae: United Arab Emirates, 7 parts, 146 points
+  al: Albania, 1 parts, 96 points
+  am: Armenia, 2 parts, 91 points
+  ao: Angola, 3 parts, 292 points
+  ar: Argentina, 8 parts, 980 points
+  at: Austria, 1 parts, 180 points
+  au: Australia, 79 parts, 2768 points
+  az: Azerbaijan, 4 parts, 188 points
+  ba: Bosnia and Herz., 1 parts, 114 points
+  bd: Bangladesh, 17 parts, 472 points
+  be: Belgium, 1 parts, 118 points
+  bf: Burkina Faso, 1 parts, 196 points
+  bg: Bulgaria, 1 parts, 136 points
+  bo: Bolivia, 1 parts, 273 points
+  br: Brazil, 40 parts, 2208 points
+  by: Belarus, 1 parts, 232 points
+  ca: Canada, 363 parts, 16048 points
+  cd: Dem. Rep. Congo, 2 parts, 499 points
+  cg: Congo, 1 parts, 237 points
+  ch: Switzerland, 1 parts, 141 points
+  cl: Chile, 155 parts, 3950 points
+  cm: Cameroon, 1 parts, 281 points
+  cn: China, 44 parts, 2876 points
+  co: Colombia, 5 parts, 590 points
+  cr: Costa Rica, 2 parts, 147 points
+  cu: Cuba, 17 parts, 453 points
+  cz: Czechia, 1 parts, 163 points
+  de: Germany, 13 parts, 575 points
+  dj: Djibouti, 1 parts, 41 points
+  dk: Denmark, 15 parts, 470 points
+  do: Dominican Rep., 3 parts, 116 points
+  dz: Algeria, 1 parts, 219 points
+  ec: Ecuador, 13 parts, 302 points
+  ee: Estonia, 6 parts, 221 points
+  eg: Egypt, 5 parts, 301 points
+  es: Spain, 14 parts, 538 points
+  et: Ethiopia, 1 parts, 189 points
+  fi: Finland, 32 parts, 780 points
+  fr: France, 13 parts, 830 points
+  ga: Gabon, 2 parts, 275 points
+  gb: outline from ne_10m_admin_0_countries.geojson
+  gb: United Kingdom, 37 parts, 1337 points
+  ge: outline from outline.geojson
+  ge: Georgia, 1 parts, 194 points
+  gh: Ghana, 1 parts, 165 points
+  gr: Greece, 55 parts, 1049 points
+  hk: Hong Kong, 3 parts, 50 points
+  hr: Croatia, 19 parts, 408 points
+  hu: Hungary, 1 parts, 145 points
+  id: Indonesia, 211 parts, 4037 points
+  ie: Ireland, 5 parts, 449 points
+  il: Israel, 1 parts, 70 points
+  in: India, 20 parts, 1544 points
+  iq: Iraq, 1 parts, 147 points
+  ir: Iran, 6 parts, 492 points
+  it: Italy, 11 parts, 589 points
+  jo: Jordan, 1 parts, 46 points
+  jp: Japan, 54 parts, 1388 points
+  ke: Kenya, 2 parts, 180 points
+  kg: Kyrgyzstan, 1 parts, 244 points
+  kh: Cambodia, 4 parts, 209 points
+  kp: North Korea, 3 parts, 323 points
+  kr: South Korea, 34 parts, 576 points
+  kz: Kazakhstan, 6 parts, 920 points
+  la: Laos, 1 parts, 318 points
+  lk: Sri Lanka, 5 parts, 147 points
+  lt: Lithuania, 2 parts, 114 points
+  lu: Luxembourg, 1 parts, 26 points
+  lv: Latvia, 1 parts, 111 points
+  ma: Morocco, 1 parts, 218 points
+  md: outline from outline.geojson
+  md: Moldova, 1 parts, 217 points
+  me: Montenegro, 1 parts, 63 points
+  mg: Madagascar, 3 parts, 347 points
+  mk: North Macedonia, 1 parts, 48 points
+  mm: Myanmar, 25 parts, 884 points
+  mn: Mongolia, 1 parts, 352 points
+  mu: Mauritius, 2 parts, 21 points
+  mw: Malawi, 3 parts, 160 points
+  mx: Mexico, 26 parts, 1175 points
+  my: Malaysia, 15 parts, 525 points
+  mz: Mozambique, 4 parts, 493 points
+  ng: Nigeria, 3 parts, 368 points
+  nl: Netherlands, 9 parts, 196 points
+  no: Norway, 113 parts, 3986 points
+  np: Nepal, 1 parts, 182 points
+  nz: New Zealand, 21 parts, 981 points
+  pa: Panama, 9 parts, 345 points
+  pe: Peru, 2 parts, 460 points
+  ph: Philippines, 78 parts, 1447 points
+  pk: Pakistan, 2 parts, 453 points
+  pl: Poland, 1 parts, 244 points
+  pr: Puerto Rico, 3 parts, 50 points
+  pt: Portugal, 12 parts, 257 points
+  qa: Qatar, 1 parts, 48 points
+  ro: Romania, 1 parts, 213 points
+  rs: Serbia, 1 parts, 161 points
+  ru: added annex.geojson
+  ru: Russia, 197 parts, 9540 points
+  sa: Saudi Arabia, 8 parts, 383 points
+  se: Sweden, 29 parts, 994 points
+  sg: Singapore, 1 parts, 8 points
+  si: Slovenia, 1 parts, 85 points
+  sk: Slovakia, 1 parts, 93 points
+  sn: Senegal, 1 parts, 237 points
+  th: Thailand, 14 parts, 607 points
+  tj: Tajikistan, 3 parts, 257 points
+  tm: Turkmenistan, 3 parts, 350 points
+  tn: Tunisia, 4 parts, 162 points
+  tr: Turkey, 5 parts, 618 points
+  tw: Taiwan, 4 parts, 88 points
+  tz: Tanzania, 6 parts, 339 points
+  ua: outline from outline.geojson
+  ua: Ukraine, 4 parts, 792 points
+  ug: Uganda, 1 parts, 116 points
+  us: United States of America, 222 parts, 7260 points
+  uy: Uruguay, 1 parts, 124 points
+  uz: Uzbekistan, 3 parts, 319 points
+  ve: Venezuela, 17 parts, 622 points
+  vn: Vietnam, 18 parts, 803 points
+  xa: outline from outline.geojson
+  xa: Abkhazia, 1 parts, 42 points
+  xk: Kosovo, 1 parts, 47 points
+  za: South Africa, 3 parts, 353 points
+  zm: Zambia, 1 parts, 267 points
+  zw: Zimbabwe, 1 parts, 143 points
+  line aliases over borders: 18 ids fold, from 25 country aliases
+    folded  [at] m13059717 'EC /EC' (de,it) -> m6195248 'EC /EC'
+    folded  [at] m13059863 'EC 84/EC 85' (it) -> m6195248 'EC /EC'
+    folded  [at] m18627506 'WESTbahn Wien Westbf – München Hbf' (de) -> m8593724 'WESTbahn Wien Westbf – Salzburg'
+    folded  [at] r10745765 'EC 212: Zagreb => Villach' (hr,si) -> r2069812 'EC'
+    folded  [be] m20804373 'European Sleeper' (ch,de,it,nl) -> m18782797 'European Sleeper'
+    folded  [be] m5189990 'Eurostar: Paris - Amsterdam' (fr) -> m5189989 'Eurostar'
+    folded  [by] m16898478 'Скорый поезд Б/Б' (ru) -> m16898479 'Скорый поезд Б/Б'
+    folded  [by] m17308117 'Пассажирский поезд С/Б' (ru) -> m17308118 'Пассажирский поезд 301С/302Б'
+    folded  [cz] r15874032 'D28' (pl) -> r15874031 'D28'
+    folded  [de] m13059863 'EC 84/EC 85' (it) -> m13059717 'EC /EC'
+    folded  [de] m6195248 'EC /EC' (at,it) -> m13059717 'EC /EC'
+    folded  [es] m11799470 'Renfe-SNCF : Barcelone-Sants ↔ Lyon-Part-Dieu' (fr) -> m11799469 'Renfe-SNCF'
+    folded  [fr] r2622312 '(R) Ventimiglia-Cuneo' (it) -> r2622307 '(R) Cuneo-Ventimiglia'
+    folded  [it] m12246283 'EC: Genève <> Milano Centrale' (ch) -> m12225923 'EC: Basel SBB <> Milano Centrale'
+    folded  [nl] m13346947 'Eurostar: Amsterdam ↔ London' (be,fr,gb) -> m5189989 'Eurostar'
+    folded  [nl] m5189990 'Eurostar: Paris - Amsterdam' (fr) -> m5189989 'Eurostar'
+    folded  [pl] r15874031 'D28' (cz) -> r15874032 'D28'
+    folded  [pl] r15975507 'D9: Lichkov - Wrocław Główny' (cz) -> r15984417 'D9: Wrocław Główny - Lichkov'
+    folded  [ru] m16898479 'Скорый поезд Б/Б' (by) -> m16898478 'Скорый поезд Б/Б'
+    folded  [ru] m16915803 'Скорый поезд 001Б/002Б' (by) -> m16898478 'Скорый поезд Б/Б'
+    folded  [ru] m17288030 'Скорый поезд 051Б/052Б' (by) -> m17288029 'Скорый поезд Б/Б'
+    folded  [ru] m17308118 'Пассажирский поезд 301С/302Б' (by) -> m17308117 'Пассажирский поезд С/Б'
+    folded  [ru] m20158185 'Пассажирский поезд 305И/306И' (mn) -> m20155346 'Пассажирский поезд И/И'
+    folded  [ru] r19426805 'Грузопассажирский поезд Н' (kz) -> r19426799 'Грузопассажирский поезд Н'
+    folded  [si] r2069812 'EC' (at,hr) -> r10745765 'EC'
+    refused [pl] m17614242 'SOEG: Zittau <=> Kurort Jonsdorf' (de) -> m17404215 'SOEG': decided on 1.5 km
+  km of line: ae 389, al 84, am 485, ao 2,462, ar 2,944, at 5,559, au 17,205, az 965, ba 555, bd 3,088, be 3,504, bf 349, bg 3,629, bo 2,020, br 2,809, by 4,923, ca 13,987, cd 20, cg 508, ch 5,542, cl 909, cm 979, cn 135,062, co 72, cr 63, cu 1,115, cz 9,514, de 35,945, dj 77, dk 2,631, do 33, dz 4,985, ec 44, ee 738, eg 3,118, es 15,461, et 682, fi 4,134, fr 26,154, ga 646, gb 15,719, ge 702, gh 108, gr 1,558, hk 322, hr 2,260, hu 6,359, id 4,350, ie 1,669, il 665, in 67,149, iq 726, ir 9,602, it 17,731, jo 37, jp 26,871, ke 803, kg 263, kh 527, kp 3,840, kr 4,946, kz 14,724, la 419, lk 1,328, lt 1,172, lu 260, lv 1,124, ma 1,914, md 336, me 223, mg 425, mk 460, mm 1,600, mn 1,329, mu 28, mw 212, mx 2,572, my 1,946, mz 1,860, ng 775, nl 3,258, no 3,849, np 49, nz 1,462, pa 106, pe 609, ph 180, pk 4,810, pl 16,361, pr 16, pt 2,379, qa 103, ro 8,562, rs 2,008, ru 79,182, sa 2,318, se 9,418, sg 272, si 1,141, sk 3,045, sn 55, th 4,119, tj 385, tm 2,289, tn 1,414, tr 8,703, tw 1,792, tz 3,821, ua 12,842, ug 24, us 43,143, uy 118, uz 3,095, ve 120, vn 2,386, xa 104, xk 134, za 2,356, zm 1,718, zw 738
+  wrote C:\Users\anita\projects\maps\noritetsu\dist\data\closed.json: 3186 not-running sections from 510 lines, 2175 KB
+  wrote C:\Users\anita\projects\maps\noritetsu\dist\data\search.json: 20155 lines, 129537 stations, 7529 KB (2500 KB gzipped)
+  398 line ids shared between countries
+wrote C:\Users\anita\projects\maps\noritetsu\dist\regions.json, 1523.2 KB

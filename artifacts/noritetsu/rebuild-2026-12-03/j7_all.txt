@@ -1,0 +1,14 @@
+== ie: near-zero 1 -> 0; lines 48 -> 48, 2 km moved, 2 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 1, unaliased 0
+== us: near-zero 35 -> 9; lines 921 -> 921, 45 km moved, 44 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== au: near-zero 26 -> 16; lines 268 -> 268, 10 km moved, 10 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== ca: near-zero 37 -> 27; lines 197 -> 197, 8 km moved, 9 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 3, unaliased 0
+== ch: near-zero 24 -> 8; lines 785 -> 785, 19 km moved, 16 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== de: near-zero 79 -> 4; lines 2457 -> 2457, 103 km moved, 99 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== at: near-zero 15 -> 2; lines 356 -> 356, 14 km moved, 14 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 1, unaliased 0
+== pl: near-zero 98 -> 4; lines 889 -> 889, 84 km moved, 83 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 3, unaliased 0
+== cz: near-zero 36 -> 33; lines 513 -> 513, 9 km moved, 8 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== jp: near-zero 9 -> 3; lines 1099 -> 1100, 5 km moved, 5 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 0, unaliased 0
+== gb: near-zero 8 -> 1; lines 871 -> 871, 17 km moved, 20 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 1, unaliased 0
+== fr: near-zero 2 -> 1; lines 974 -> 974, 6 km moved, 10 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 3, unaliased 0
+== ua: near-zero 19 -> 4; lines 510 -> 510, 25 km moved, 27 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 2, unaliased 0
+== ro: near-zero 22 -> 5; lines 202 -> 201, 19 km moved, 22 sections changed; line ids gone 1 (0 register), unaliased 1; old line aliases dead 0; station ids gone 10, unaliased 0

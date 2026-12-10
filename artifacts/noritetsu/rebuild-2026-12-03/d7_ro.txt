@@ -1,0 +1,16 @@
+== m12226279 Tram 19 18.773 -> 14.236 km, 31 -> 28 sections
+   - Piața Eroii Revoluției - Papazoglu  4.09 km (straight 2.44)
+   - Barajul Dunării - Bd. 1 Decembrie 1918  0.438 km (straight 0.47)
+   - Nerva Traian - Papazoglu  0.026 km (straight 0.37)
+== m4631274 Tramvai 7 12.765 -> 12.043 km, 19 -> 18 sections
+   - Moara 1 Mai - Gară  1.383 km (straight 1.71)
+   - Voința - Gară  0.293 km (straight 0.25)
+   + Piața Unirii - Gară  0.874 km (straight 0.81)
+   ~ Piața Unirii - Voința  0.582 -> 0.662
+== m5673737 Tramvai 102 14.534 -> 16.666 km, 38 -> 39 sections
+   - Piața Gării Vechi - Piața Gării Noi  0.091 km (straight 0.16)
+   - Baza Unirea - Clăbucet  0.035 km (straight 0.03)
+   + Libertatea Vest Tram - Piața Gării Noi  0.995 km (straight 0.87)
+   + Piața Gării Vechi - Facultatea de Litere  0.749 km (straight 0.71)
+   + ERS CUG Nord Tram - UNIMET Nord  0.39 km (straight 0.39)
+   ~ Facultatea de Litere - Piața Gării Noi  0.658 -> 0.748

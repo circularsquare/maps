@@ -1,0 +1,5 @@
+== cz: 4 lines differ between rounds
+      -2.30  m16310472 Tram 10: shipped 13.3, ab5 13.3, ab7 10.998
+      -2.00  m10741026 Tram 4: shipped 17.23, ab5 19.225, ab7 17.23
+      +1.34  m13890546 Tram 14: shipped 12.225, ab5 10.885, ab7 12.225
+      -0.04  m3430333 Tram 1: shipped 9.518, ab5 9.556, ab7 9.518

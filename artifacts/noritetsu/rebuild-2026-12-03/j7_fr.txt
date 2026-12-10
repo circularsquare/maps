@@ -1,0 +1,8 @@
+== fr: near-zero 2 -> 1; lines 974 -> 974, 6 km moved, 10 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 3, unaliased 0
+   km  -148.81  m11748397 osm train TGV InOui : Paris-Gare de Lyon ↔ Perpignan  1128.98 -> 980.16  secs 11 -> 11
+   km  -148.80  m11741865 osm train TGV InOui : Lyon-Part-Dieu ↔ Toulouse-Matabiau  791.49 -> 642.69  secs 12 -> 12
+   km  -148.80  m11741861 osm train TGV : Bruxelles-Midi ↔ Perpignan  1367.02 -> 1218.23  secs 15 -> 15
+   km    -9.14  m2333448 osm train RER A  114.95 -> 105.82  secs 46 -> 45
+   km    -2.91  m19851081 osm train TER 04 : Mandelieu-la-Napoule/Grasse - Cannes - Nice - Ventimiglia  85.34 -> 82.43  secs 28 -> 28
+   km    -2.10  m122886 osm train Transilien Ligne RER C  163.96 -> 161.86  secs 74 -> 74
+   still short ('m3326845', 'subway', 'Ligne 4', 'Montparnasse-Bienvenüe', 'Vavin', 0.255, 0.64)

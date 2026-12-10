@@ -1,0 +1,16 @@
+Luas Green Line: 23.703 km, 35 sections, 1 piece(s), 1 loop(s)
+   city-centre stops: ['Dawson', 'Dominick', 'Marlborough', "O'Connell - GPO", "O'Connell Upper", 'Parnell', 'Trinity', 'Westmoreland']
+   where the loop's arms meet: ['Dawson', 'Dominick']
+     St. Stephen's Green - Dawson 0.52
+     Westmoreland - Dawson 0.535
+     Westmoreland - O'Connell - GPO 0.286
+     O'Connell - GPO - O'Connell Upper 0.313
+     Dominick - O'Connell Upper 0.446
+     Broadstone - University - Dominick 0.66
+     Dominick - Parnell 0.427
+     Marlborough - Parnell 0.537
+     Marlborough - Trinity 0.48
+     Dawson - Trinity 0.457
+Luas Red Line: 21.185 km, 31 sections, 1 piece(s), 0 loop(s)
+   Fortunestown stations: [('n719041785', 'Fortunestown')]
+   Saggart branch: [('Kingswood', 'Belgard', 0.868), ('Fettercairn', 'Belgard', 1.486), ('Fettercairn', 'Cheeverstown', 0.803), ('Cookstown', 'Belgard', 0.989), ('Hospital', 'Cookstown', 0.585)]

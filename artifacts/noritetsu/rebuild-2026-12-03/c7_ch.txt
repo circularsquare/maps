@@ -1,0 +1,3 @@
+== ch: 2 lines differ between rounds
+      +4.02  m3089359 312: shipped 35.988, ab5 32.856, ab7 36.875
+      -2.49  m1588232 S11: shipped 78.743, ab5 81.23, ab7 78.743

@@ -1,0 +1,4 @@
+first 5.7 s, then 0.000 s; 287 points, 281 canonical, 9 dups
+canon matches filter: True
+explicit canon same: True
+copies independent: True

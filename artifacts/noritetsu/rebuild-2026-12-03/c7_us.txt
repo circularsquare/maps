@@ -1,0 +1,5 @@
+== us: 4 lines differ between rounds
+      -2.69  m19277166 A Line: shipped 28.527, ab5 35.092, ab7 32.398
+      -1.53  m9248097 Green Line: shipped 3.452, ab5 6.306, ab7 4.776
+      -1.34  m2578312 CTA Orange Line: shipped 19.532, ab5 20.873, ab7 19.532
+      -1.23  m71404 MAX Red Line: shipped 45.98, ab5 47.211, ab7 45.98

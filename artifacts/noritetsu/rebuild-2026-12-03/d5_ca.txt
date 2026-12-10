@@ -1,0 +1,31 @@
+== m10411281 VIA Rail Canadian/Canadien 4863.713 -> 5030.205 km, 73 -> 73 sections
+   - Parry Sound - Parry Sound South  0.485 km (straight 0.53)
+   + Sudbury Junction - Parry Sound South  166.977 km (straight 146.17)
+== m11494376 301 ION 16.806 -> 19.44 km, 20 -> 20 sections
+   - Kitchener City Hall - Queen  0.243 km (straight 0.39)
+   - Waterloo Public Square - Willis Way  0.175 km (straight 0.22)
+   - Queen - Frederick  0.126 km (straight 0.20)
+   - Kitchener City Hall - Victoria Park  0.113 km (straight 0.29)
+   + Laurier - Waterloo Park - Willis Way  1.173 km (straight 1.17)
+   + Central Station - Kitchener City Hall  0.711 km (straight 0.65)
+   + Allen - Waterloo Public Square  0.646 km (straight 0.58)
+   + Victoria Park - Queen  0.356 km (straight 0.36)
+   ~ Laurier - Waterloo Park - Waterloo Public Square  0.998 -> 1.145
+   ~ Frederick - Kitchener Market  0.419 -> 0.549
+   ~ Queen - Kitchener Market  0.416 -> 0.544
+== m9585574 504 King 15.882 -> 16.243 km, 74 -> 69 sections
+   - Parliament Street - Front Street East  0.299 km (straight 0.45)
+   - Joe Shuster Way - King Street West  0.298 km (straight 0.33)
+   - River Street - Front Street East  0.297 km (straight 0.48)
+   - Spencer Avenue - Liberty Street  0.276 km (straight 0.39)
+   - Dundas West Station - Bloor  0.259 km (straight 0.25)
+   - Dufferin Street - Liberty Street  0.026 km (straight 0.62)
+   - Sackville Street - Front Street East  0.021 km (straight 0.29)
+   - Spencer Avenue - King Street West  0.006 km (straight 0.31)
+   + Dundas West - Boustead Avenue  0.612 km (straight 0.44)
+   + Wolfrey Avenue - Broadview  0.392 km (straight 0.32)
+   + Dundas West - Bloor  0.147 km (straight 0.21)
+   ~ King Street West - Liberty Street  0.003 -> 0.222
+   ~ River Street - Sumach Street  0.034 -> 0.247
+   ~ Front Street East - Sumach Street  0.154 -> 0.331
+   ~ Broadview - Danforth Avenue  0.101 -> 0.214

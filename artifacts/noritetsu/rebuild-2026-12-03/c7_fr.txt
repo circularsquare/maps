@@ -1,0 +1,3 @@
+== fr: 2 lines differ between rounds
+    -148.80  m11741861 TGV : Bruxelles-Midi ↔ Perpignan: shipped 1367.024, ab5 1367.024, ab7 1218.227
+      -2.10  m122886 Transilien Ligne RER C: shipped 163.96, ab5 163.96, ab7 161.864

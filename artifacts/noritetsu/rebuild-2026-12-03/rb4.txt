@@ -1,0 +1,1 @@
+lk build_model.py: exit 0, 12 s  (rebuild_lk_build_model.txt)

@@ -1,0 +1,46 @@
+== pl: near-zero 98 -> 3; lines 889 -> 889, 109 km moved, 107 sections changed; line ids gone 0 (0 register), unaliased 0; old line aliases dead 0; station ids gone 3, unaliased 2
+   UNALIASED station n1369012324 Toruńska / Tor awaryjny
+   UNALIASED station n1546484086 Politechnika
+   km   +14.31  m16019104 osm train R: Toruń Główny <=> Poznań Główny  140.33 -> 154.64  secs 25 -> 26
+   km   -13.00  m3656071 osm train R9/R90  172.39 -> 159.40  secs 46 -> 43
+   km    +5.96  m15670312 osm tram Tramwaj 19  17.32 -> 23.29  secs 32 -> 34
+   km    +5.46  m9600360 osm tram Tramwaj 11  18.23 -> 23.69  secs 32 -> 33
+   km    +4.61  m9600365 osm tram Tramwaj 6  19.80 -> 24.41  secs 22 -> 23
+   km    +3.36  m13569795 osm train R8/R80  160.50 -> 163.85  secs 52 -> 52
+   km    +3.05  m9600368 osm tram Tramwaj 3  13.54 -> 16.59  secs 30 -> 31
+   km    +3.05  m14194208 osm tram Tramwaj 7  9.09 -> 12.14  secs 19 -> 20
+   km    +3.00  m8367856 osm train Linie kolejowe PKP Szybkiej Kolei Miejskiej w Trójmieście  44.75 -> 47.75  secs 28 -> 29
+   km    +2.60  m5424501 osm tram Tram 2  28.08 -> 30.68  secs 98 -> 96
+   km    +2.15  m5587314 osm tram Tram 3  24.62 -> 26.78  secs 72 -> 64
+   km    +2.12  m3990046 osm tram Tram T24  17.41 -> 19.53  secs 42 -> 42
+   km    -1.97  m4763766 osm tram Linia tramwajowa nr 5  11.95 -> 9.98  secs 20 -> 18
+   km    +1.90  m4230815 osm tram Tram 13  15.10 -> 17.00  secs 48 -> 51
+   km    +1.84  m5579462 osm tram Tram 23  16.85 -> 18.69  secs 57 -> 60
+   km    +1.80  m16020124 osm train R3: Warszawa - Kutno - Płock  182.04 -> 183.85  secs 31 -> 32
+   km    +1.76  m4230616 osm tram Tram 26  28.96 -> 30.72  secs 106 -> 108
+   km    +1.53  m4230816 osm tram Tram 20  23.97 -> 25.50  secs 82 -> 84
+   km    +1.45  m9600355 osm tram Tramwaj 16  17.59 -> 19.03  secs 37 -> 38
+   km    +1.41  m16265486 osm tram Tram 7  12.23 -> 13.64  secs 48 -> 48
+   km    +1.38  m16998183 osm tram Tram T30  13.67 -> 15.05  secs 26 -> 25
+   km    +1.34  m3171693 osm tram Tram 21  9.08 -> 10.42  secs 30 -> 31
+   km    +1.34  m3171694 osm tram Tram 22  19.71 -> 21.05  secs 69 -> 70
+   km    +1.34  m3991031 osm tram Tram T27  18.87 -> 20.20  secs 42 -> 42
+   km    +1.28  m20956771 osm tram Tram 74  22.03 -> 23.31  secs 67 -> 68
+   km    +1.26  m4096027 osm tram Tram 17  29.75 -> 31.01  secs 113 -> 115
+   km    +1.25  m3991032 osm tram Tram T26  12.93 -> 14.18  secs 22 -> 21
+   km    +1.19  m3990849 osm tram Tram T21  26.66 -> 27.85  secs 58 -> 55
+   km    +1.12  m9600353 osm tram Tramwaj 18  10.62 -> 11.74  secs 28 -> 28
+   km    +1.12  m5611530 osm tram Tram 4  23.58 -> 24.69  secs 79 -> 81
+   km    +1.11  m9600354 osm tram Tramwaj 17  14.39 -> 15.50  secs 36 -> 37
+   km    +1.09  m5755248 osm tram Tram T23  8.97 -> 10.06  secs 21 -> 23
+   km    +1.05  m3221748 osm tram Tram T20  12.02 -> 13.07  secs 25 -> 27
+   km    +1.05  m2536098 osm tram Tram T38  9.37 -> 10.41  secs 23 -> 22
+   km    +1.02  m2648370 osm tram Tram 9  20.90 -> 21.91  secs 74 -> 76
+   km    +1.01  m3171688 osm tram Tram 18  18.29 -> 19.30  secs 65 -> 66
+   km    +0.99  m9600356 osm tram Tramwaj 15  15.20 -> 16.19  secs 38 -> 39
+   km    +0.97  m11922903 osm tram Tram T2  22.77 -> 23.73  secs 43 -> 41
+   km    +0.90  m2080359 osm tram Tram 8  12.77 -> 13.66  secs 21 -> 22
+   km    +0.88  m5446660 osm tram Tram 12  28.69 -> 29.57  secs 84 -> 85
+   still short ('m9600367', 'tram', 'Tramwaj 4', 'Rodziny Poznańskich - Dw. Łódź Fabryczna', 'Węglowa - Tramwajowa', 0.297, 0.673)
+   still short ('m5742856', 'tram', 'Linia tramwajowa nr 17', 'Poznań Główny', 'Uniwersytet Ekonomiczny', 0.286, 0.643)
+   still short ('m9600356', 'tram', 'Tramwaj 15', 'Pomorska - Rondo Solidarności', 'Pomorska - Matejki', 0.148, 0.461)

@@ -1,0 +1,11 @@
+shipped: Tram 4 17.23 km
+   Osada Míru - Teplotechna  1.381
+   Hranečník (St. 5) - Teplotechna  0.476
+   Důl Zárubek - Hranečník (St. 5)  1.34
+   Důl Zárubek - U Hradu  0.468
+trial: Tram 4 19.225 km
+   Osada Míru - Teplotechna  1.381
+   Důl Zárubek - Teplotechna  1.817
+   Důl Zárubek - U Hradu  0.468
+   Důl Zárubek - Hranečník (St. 5)  1.35
+   Hranečník (St. 5) - Teplotechna  0.644

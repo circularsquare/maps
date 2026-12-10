@@ -1,0 +1,19 @@
+== m163714 West Midlands Metro Line 1 44.17 -> 23.777 km, 11 -> 9 sections
+   - Wolverhampton - Millennium Point  20.787 km (straight 19.57)
+   - Wolverhampton - Albert Street  20.778 km (straight 19.46)
+   - Millennium Point - Corporation Street  0.197 km (straight 0.49)
+   + Wolverhampton - Corporation Street  20.94 km (straight 19.25)
+   ~ Albert Street - Corporation Street  0.148 -> 0.394
+   ~ Albert Street - Millennium Point  0.006 -> 0.189
+== m14773914 Elizabeth line: Reading - Abbey Wood 89.774 -> 80.659 km, 22 -> 21 sections
+   - Paddington - Ealing Broadway  9.115 km (straight 8.66)
+== m7677096 District line 61.021 -> 63.914 km, 59 -> 59 sections
+   - Kensington (Olympia) - West Kensington  0.815 km (straight 0.79)
+   - West Brompton - West Kensington  0.704 km (straight 0.85)
+   - Gunnersbury - Chiswick Park  0.584 km (straight 0.64)
+   - High Street Kensington - Gloucester Road  0.569 km (straight 0.86)
+   + Gunnersbury - Turnham Green  1.546 km (straight 1.50)
+   + Kensington (Olympia) - Earl's Court  1.546 km (straight 1.26)
+   + Earl's Court - High Street Kensington  1.182 km (straight 0.97)
+   + West Kensington - Earl's Court  0.957 km (straight 0.84)
+   ~ West Brompton - Earl's Court  0.253 -> 0.587

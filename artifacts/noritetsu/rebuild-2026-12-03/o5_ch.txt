@@ -1,0 +1,2 @@
+== ch: double-counted chords 4 -> 2, 1 new, 0.7 km
+    ('m2799185', 'osm', 'Tram 10', 'Zürich, Bahnhofplatz/HB', 'Zürich, Central', 'Zürich, Bahnhofstrasse/HB', 0.672, 0.74)
