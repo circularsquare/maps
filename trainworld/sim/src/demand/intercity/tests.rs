@@ -3011,3 +3011,52 @@ fn place_trip_bands_counts_commutes_everyday_and_long_trips() {
     assert_eq!(api2.place_trip_bands(0, WEEKDAY).long[1].iter().sum::<f64>(), 0.0, "both places are AA");
     assert!(corr_trips > 0.0 && (pair_long - corr_trips).abs() <= 1e-4 * corr_trips, "{pair_long} vs {corr_trips}");
 }
+
+/// T-5998: a place's elsewhere split by destination country from its zones' normaliser parts adds up
+/// to the game's elsewhere with nothing unknown, a country with no place takes exactly the departures
+/// its parts give it, a country whose places draw more than its parts send goes to `short` alone, and
+/// parts that drifted from the pack are refused.
+#[test]
+fn elsewhere_split_by_country() {
+    use crate::demand::days::{day_rate, AVERAGE, LONGER};
+    let packs = world_packs();
+    let api = IntercityApi::new(&composition(&packs, Some(&rows_json(&packs)))).unwrap();
+    let m = &api.m;
+    let place = (0..4).find(|&p| m.cw.leaving_by[p] > 0.).expect("a place with elsewhere");
+    let (lo, hi) = m.place_spans().into_iter().find(|s| s.0 == place).map(|s| (s.1, s.2)).unwrap();
+    let lw = day_rate(AVERAGE, LONGER) as f64;
+    // the zone files' normalisers (`zpack`) split over AA, BB and CC (no place) by `share`; `scale` one zone's
+    let parts = |share: [[f64; 3]; 2], scale: Option<(usize, f64)>| CountryParts {
+        zone: format!("p{place}"),
+        countries: ["AA", "BB", "CC"].map(String::from).to_vec(),
+        ng: (0..hi - lo).map(|z| (0..3).map(|c| (c as u32, (2e4 + 1e3 * z as f64) * share[0][c] * scale.filter(|s| s.0 == z).map_or(1., |s| s.1))).collect()).collect(),
+        nt: (0..hi - lo).map(|z| (0..3).map(|c| (c as u32, (3e5 + 1e4 * z as f64) * share[1][c])).collect()).collect(),
+    };
+    let dep_of = |share: [[f64; 3]; 2], c: usize| -> f64 { m.zones[lo..hi].iter().enumerate().map(|(z, zz)| zz.g * (2e4 + 1e3 * z as f64) * share[0][c] + zz.t * (3e5 + 1e4 * z as f64) * share[1][c]).sum() };
+    let even = [[0.6, 0.25, 0.15], [0.5, 0.3, 0.2]];
+    let got = api.place_elsewhere_split(place, AVERAGE, &parts(even, None)).unwrap();
+    let game = api.place_trip_bands(place, AVERAGE).elsewhere;
+    assert!(got.short_by.is_empty(), "every residual positive: {got:?}");
+    assert!(got.unknown.abs() <= 1e-9 * game, "unknown {} of {game}", got.unknown);
+    let [dom, intl] = got.scoped();
+    assert!((dom + intl + got.short + got.unknown - game).abs() <= 1e-9 * game, "{got:?} vs {game}");
+    let of = |c: &str| got.by_country.iter().find(|e| e.0 == c).map_or(0., |e| e.1);
+    let cc = lw * dep_of(even, 2);
+    assert!(cc > 0. && (of("CC") - cc).abs() <= 1e-9 * cc, "CC {} vs {cc}", of("CC"));
+    assert_eq!(got.home, m.countries[m.places[place].country as usize]);
+    assert_eq!(dom, of(&got.home));
+    // AA's parts all moved to CC: AA's residual is minus its trips with places, so short, and unknown stays 0
+    let to_aa = dep_of(even, 0) - of("AA") / lw;
+    let cut = [[0., 0.25, 0.75], [0., 0.3, 0.7]];
+    let short = api.place_elsewhere_split(place, AVERAGE, &parts(cut, None)).unwrap();
+    let r_aa = lw * (dep_of(cut, 0) - to_aa);
+    assert!(r_aa < 0. && short.short_by.len() == 1 && short.short_by[0].0 == "AA", "{short:?}");
+    assert!((short.short - r_aa).abs() <= 1e-9 * r_aa.abs(), "short {} vs {r_aa}", short.short);
+    assert!(short.by_country.iter().all(|e| e.0 != "AA"), "{short:?}");
+    assert!(short.unknown.abs() <= 1e-9 * game, "unknown {}", short.unknown);
+    let [d2, i2] = short.scoped();
+    assert!((d2 + i2 + short.short + short.unknown - game).abs() <= 1e-9 * game);
+    // one zone's parts 1% off its pack: refused, naming the place
+    let e = api.place_elsewhere_split(place, AVERAGE, &parts(even, Some((0, 1.01)))).unwrap_err();
+    assert!(e.contains(&format!("p{place}")) && e.contains("country_parts.py"), "{e}");
+}

@@ -554,7 +554,7 @@ impl Market {
                     daily += 2. * t;
                     pairs += if i == j { 1 } else { 2 };
                 }
-                let known = if self.borders.moved(self.places[i].country, self.places[j].country) { prep.trip_rule(self, i, j) } else { t };
+                let known = self.known_trips(prep, i, j, t);
                 if known > 0. {
                     // a place's own pairs both start there
                     to_places[i] += known;
@@ -564,6 +564,11 @@ impl Market {
         }
         ct.shrink_to_fit();
         (Table { has_trips: at, trips: ct, rank: Default::default() }, daily, to_places, pairs)
+    }
+    /// Places `i` <= `j`'s trips each way as `leaving_by` takes them from their departures: `t`, the
+    /// corridor's (`prep.trip`), or the rule's across a border `Borders` moves (T-4632).
+    pub(super) fn known_trips(&self, prep: &TripPrep, i: usize, j: usize, t: f64) -> f64 {
+        if self.borders.moved(self.places[i].country, self.places[j].country) { prep.trip_rule(self, i, j) } else { t }
     }
     /// T-4199: every corridor's longer trips, worked out now if the corridors came from the market's
     /// corridor file.

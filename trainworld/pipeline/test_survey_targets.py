@@ -1,5 +1,6 @@
 """T-5976: survey_targets refuses a row that counts something else than its caller, every row cites a
-card, compare prints each row with its unknown line, and longhaul_fit reads its abroad figures from it."""
+card, compare prints each row with its elsewhere lines (T-5998: by scope, over-counted and no country apart),
+and longhaul_fit reads its abroad figures from it."""
 import sys
 import unittest
 from pathlib import Path
@@ -12,19 +13,19 @@ FIELDS = ("unit", "who", "where", "purposes", "modes", "time_base", "distance", 
           "year", "known_gaps", "evidence")
 
 
-def view(total, elsewhere=None):
-    v = {"per_resident": {"total": total}, "totals_per_resident": {"total": sum(total)}}
-    if elsewhere is not None:
-        v["totals_per_resident"]["elsewhere"] = elsewhere
-    return v
+def view(total, elsewhere, **more):
+    return {"per_resident": {"total": total}, "totals_per_resident": {"total": sum(total), "elsewhere": elsewhere, **more}}
 
 
-# shaped like `trip_bands --json --day average` on one pack
+# shaped like `trip_bands --json --day average --country-parts DIR` on one pack
 FIXTURE = {"day": "average", "bands": ["0-2", "2-5", "5-10", "10-20", "20-50", "50-100", "100-300", "300+"],
            "packs": [{"id": "tyo", "country": "JP", "pop": 1000,
-                      "domestic": view([0.7, 0.4, 0.3, 0.2, 0.1, 0.05, 0.01, 0.009]),
-                      "international": view([0, 0, 0, 0, 0, 0, 0, 0.0009]),
-                      "both": view([0.7, 0.4, 0.3, 0.2, 0.1, 0.05, 0.01, 0.0099], elsewhere=0.0005)}]}
+                      "domestic": view([0.7, 0.4, 0.3, 0.2, 0.1, 0.05, 0.01, 0.009], 0.0004),
+                      "international": view([0, 0, 0, 0, 0, 0, 0, 0.0009], 0.0003),
+                      "both": view([0.7, 0.4, 0.3, 0.2, 0.1, 0.05, 0.01, 0.0099], 0.0007,
+                                   elsewhere_short=-0.0001, elsewhere_unknown=0.00005),
+                      "elsewhere_by_country": {"JP": 0.0004, "KR": 0.0002, "US": 0.0001},
+                      "elsewhere_short_by_country": {"CN": -0.00002, "KR": -0.00008}}]}
 
 
 class Refusals(unittest.TestCase):
@@ -74,15 +75,40 @@ class File(unittest.TestCase):
 
 
 class Compare(unittest.TestCase):
-    def test_prints_each_row_and_its_unknown_line(self):
+    def test_prints_each_row_and_its_elsewhere_lines(self):
         lines = []
         ok = ST.compare(FIXTURE, "JP", "domestic", out=lines.append)
-        self.assertEqual(len(lines), 12)
+        self.assertEqual(len(lines), 24)
         self.assertRegex(lines[0], r"^jp-pt-0-2 .* game 0\.70000 .* survey 0\.68090")
-        self.assertRegex(lines[1], r"unknown 0\.00050 elsewhere, 0\.1% of the game figure")
-        self.assertRegex(lines[8], r"^jp-ir-100-300 .* game 0\.01000 .* floor FAIL")
-        self.assertRegex(lines[10], r"^jp-ir-300-up .* game 0\.00900 .* floor pass")
+        self.assertRegex(lines[1], r"no band 0\.00040 elsewhere, 0\.1% of the game figure")
+        self.assertRegex(lines[2], r"over-counted 0\.00010 elsewhere, 0\.0% of the game figure \(KR 0\.00008, CN 0\.00002\)$")
+        self.assertRegex(lines[3], r"no country 0\.00005 elsewhere, 0\.0% of the game figure$")
+        self.assertRegex(lines[16], r"^jp-ir-100-300 .* game 0\.01000 .* floor FAIL")
+        self.assertRegex(lines[20], r"^jp-ir-300-up .* game 0\.00900 .* floor pass")
         self.assertFalse(ok)
+
+    def test_an_abroad_row_counts_international_elsewhere(self):
+        lines = []
+        ST.compare(FIXTURE, "JP", "international", out=lines.append)
+        self.assertEqual(len(lines), 3)
+        self.assertRegex(lines[0], r"^jp-jnto-abroad .* game 0\.00120 ")
+        self.assertRegex(lines[1], r"over-counted 0\.00010 elsewhere, 8\.3% of the game figure")
+        self.assertRegex(lines[2], r"no country 0\.00005 elsewhere, 4\.2% of the game figure")
+
+    def test_a_banded_both_row_leaves_short_and_unknown_out_of_no_band(self):
+        fr = {**FIXTURE, "packs": [{**FIXTURE["packs"][0], "id": "par", "country": "FR"}]}
+        lines = []
+        ST.compare(fr, "FR", "both", out=lines.append)
+        self.assertEqual(len(lines), 4)
+        self.assertRegex(lines[0], r"^fr-emp-300-up .* game 0\.00990 ")
+        self.assertRegex(lines[1], r"no band 0\.00070 elsewhere")
+
+    def test_no_over_count_prints_a_plain_zero(self):
+        pk = FIXTURE["packs"][0]
+        both = {**pk["both"], "totals_per_resident": {**pk["both"]["totals_per_resident"], "elsewhere_short": 0.0}}
+        lines = []
+        ST.compare({**FIXTURE, "packs": [{**pk, "both": both, "elsewhere_short_by_country": {}}]}, "JP", "domestic", out=lines.append)
+        self.assertRegex(lines[2], r"over-counted 0\.00000 elsewhere, 0\.0% of the game figure$")
 
     def test_refuses_another_countrys_packs(self):
         with self.assertRaisesRegex(ST.Mismatch, r"country: .*\['JP'\]"):

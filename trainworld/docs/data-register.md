@@ -348,7 +348,8 @@ Poland GUS overnight trips, Italy Isfort Audimob, for national 100-300 and 300 k
 51/2022 and the EsadeEcPol Spanish long-trip report (both refuse automated download); ? MiD 2017 has no published
 split over 100 km (microdata by application). The figures a fit or check uses (Japan's FY2015 person-trip bands to 20
 km, from the H27 edition rather than COVID-era 2021, and FY2015 inter-regional floors, EMP 2019 over 500 km, trips abroad from JNTO, ONS, NTTO and India) sit once, converted to the
-game's trip with a card each, in `pipeline/survey_targets.json` (T-5976).
+game's trip with a card each, in `pipeline/survey_targets.json` (T-5976); the game's trips to unzoned cells are split
+by destination country for them from the world field's countries (`pipeline/country_parts.py`, T-5998).
 
 ## Destinations
 

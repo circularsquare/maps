@@ -82,24 +82,37 @@ def counts(doc, country):
 
 
 def compare(doc, country, scope, data=None, out=print):
-    """Game against survey per row; True when every floor holds. Elsewhere (trips to unzoned cells) has
-    no band and no destination country, so each row prints it as its own unknown line."""
+    """Game against survey per row; True when every floor holds. Elsewhere (trips to unzoned cells, split
+    by destination country with `trip_bands --country-parts`) has no band: a row of every distance adds
+    its scope's elsewhere to the game figure, any other row prints it as its own `no band` line. Every
+    row then prints what the split leaves out, each on its own line: `over-counted` (countries whose
+    places draw more than the world field sends there, named) and `no country`."""
     edges = edges_of(doc["bands"])
     pk = counts(doc, country)
     game = pk[scope]["per_resident"]["total"]
-    elsewhere = pk["both"]["totals_per_resident"]["elsewhere"]
+    elsewhere = pk[scope]["totals_per_resident"]["elsewhere"]
+    both = pk["both"]["totals_per_resident"]
+    # (0.0 minus, not unary minus: a short of 0.0 would print as -0.00000)
+    over, unknown = 0.0 - both["elsewhere_short"], both["elsewhere_unknown"]
+    over_by = ", ".join(f"{c} {-v:.5f}" for c, v in sorted(pk["elsewhere_short_by_country"].items(), key=lambda e: e[1]))
     ok = True
     for r in rows(country, scope, edges=edges, day=doc["day"], data=data):
         lo, hi = r["band"]
         g = sum(game[edges.index(lo):edges.index(hi)])
+        every = lo == edges[0] and hi is None
+        if every:
+            g += elsewhere
         v = r["value"]
         verdict = ""
         if r["bound"] == "floor":
             verdict = "floor pass" if g >= v else "floor FAIL"
             ok = ok and g >= v
         out(f"{label(r):<44} game {g:.5f}  survey {v:.5f}  ratio {g / v:.2f}  {verdict}".rstrip())
-        share = f"{elsewhere / g:.1%} of the game figure" if g > 0 else "the game figure is 0"
-        out(f"{'':<44} unknown {elsewhere:.5f} elsewhere, {share}")
+        share = lambda x: f"{x / g:.1%} of the game figure" if g > 0 else "the game figure is 0"
+        if not every:
+            out(f"{'':<44} no band {elsewhere:.5f} elsewhere, {share(elsewhere)}")
+        out(f"{'':<44} over-counted {over:.5f} elsewhere, {share(over)}" + (f" ({over_by})" if over_by else ""))
+        out(f"{'':<44} no country {unknown:.5f} elsewhere, {share(unknown)}")
     return ok
 
 

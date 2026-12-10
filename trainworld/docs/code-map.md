@@ -185,7 +185,7 @@ Native tools in `data/work/target` (demand bins take `--features demand`).
 - `realsave.rs`: real networks -> game `.save` files
 - `start_difficulty.rs`: trip density around start centres
 - `track_bench.rs`: synthetic 2,000 km edit benchmark
-- `trip_bands.rs`: one-way trips per resident by straight-line band, kind and scope (domestic, international, both); the average day by default
+- `trip_bands.rs`: one-way trips per resident by straight-line band, kind and scope (domestic, international, both); the average day by default; with `--country-parts`, elsewhere split by destination country (`IntercityApi::place_elsewhere_split`)
 - `zone_summary.rs`: pack sanity summary
 
 ## app/: the browser game
@@ -586,7 +586,8 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `register.py`, `zones.py`, `zone_boxes.py`, `zone_outlines.py`, `zone_aliases.py`, `zone_successors.py`, `realms.py`: registry, boxes, outlines, aliases, successors, realms
 - `intercity.py`, `cross_everyday.py`, `seams.py`, `seam_record.py`, `borders.json`, `border_pairs.json`: joint gravity, cross-border outings, seamless pairs
 - `world_field_build.py`, `world_field.py`, `longhaul_fit.py`, `longhaul.json`: global H3 r5 market field and long-trip tail fit
-- `survey_targets.json`, `survey_targets.py`: every survey figure a fit or check uses, stored once as the game's trip; the reader refuses a mismatched scope, mode, day or band, and `compare` checks `trip_bands --json` against it
+- `survey_targets.json`, `survey_targets.py`: every survey figure a fit or check uses, stored once as the game's trip; the reader refuses a mismatched scope, mode, day or band, and `compare` checks `trip_bands --json` against it, elsewhere by scope beside its over-counted and no-country parts
+- `country_parts.py`: each pack's zone normalisers split by world field country (`data/work/country_parts`), for `trip_bands --country-parts`
 - `market_zones.py`, `market_rows.py`, `pair_files.py`, `market_drives.py`: market packs, `market-rows.json`, routed drives (`market-drives.bin`)
 - `market_pull.py`, `market_resorts.py`, `market_tourism.py`: market attraction/resort/tourism tables (with `.json`/`.csv`)
 - `start_difficulty.py`, `freeze.py`, `run_commit.py`: start tiers, pack freezes, committing tracked game JSONs

@@ -34,6 +34,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 os.environ.setdefault("OMP_NUM_THREADS", "3")
 import numpy as np
@@ -250,9 +251,10 @@ class Field:
         g_near = np.array([PULL.get("near_gamma", {}).get(c, 0.0) for c in iso])[r5.country]
         self.pn = [up(a5 * np.expm1(g_near * ex)), up(tb5 * np.expm1(g_near * ex))]
 
-    def normalisers(self, lon, lat, country, inc_o):
+    def normalisers(self, lon, lat, country, inc_o, by_country=False):
         """A place's ground and tail normalisers over the field: the sums the two kinds of
-        departures are shared by (notes/T-376.md)."""
+        departures are shared by (notes/T-376.md). With `by_country`, also each sum's terms added up
+        by the field cell's country (T-5998), indexed as `wf.countries`."""
         wf = self.wf
         d3 = W.km(lon, lat, wf.r3.lon, wf.r3.lat)
         far = np.nonzero(d3 > W.MID_KM)[0]
@@ -279,9 +281,13 @@ class Field:
         on = np.clip((d - on0) / (on1 - on0), 0, 1)
         t0, t1 = RULE["tail_onset_km"]
         ont = np.clip((d - t0) / (t1 - t0), 0, 1)
-        ng = float((b * a * on * np.maximum(d, RULE["d0_km"]) ** -RULE["A"]).sum())
-        nt = float((b * tb * np.minimum(inc / inc_o, 1) ** RULE["eps_t"] * ont * np.maximum(d, RULE["D1_km"]) ** -RULE["G"]).sum())
-        return ng, nt
+        g_terms = b * a * on * np.maximum(d, RULE["d0_km"]) ** -RULE["A"]
+        t_terms = b * tb * np.minimum(inc / inc_o, 1) ** RULE["eps_t"] * ont * np.maximum(d, RULE["D1_km"]) ** -RULE["G"]
+        ng, nt = float(g_terms.sum()), float(t_terms.sum())
+        if not by_country:
+            return ng, nt
+        n = len(wf.countries)
+        return ng, nt, np.bincount(c, g_terms, n), np.bincount(c, t_terms, n)
 
     def cell_pop(self, lon, lat):
         """People in each place's H3 r5 cell (0 where the field has none)."""
@@ -535,9 +541,11 @@ def zones_of(sites):
     return list(keys), zi, cx, cy
 
 
-def build(cid, reg, F, air):
+def zone_centres(cid, reg, F):
+    """A pack's place, country (its index in the field's `wf.countries`), road, income, frame, sites
+    (with their parking and land parts) and 6 km zones with each one's centre: what `build` and
+    country_parts.py work out normalisers from."""
     city = next(c for c in reg["cities"] if c["id"] == cid)
-    place = city["place"]
     lon0, lat0 = city["center"]
     country, road = F.wf.locate(lon0, lat0)
     # the pack's own country over the box centre's: Gorizia's box centre is in Slovenia (T-779)
@@ -545,15 +553,23 @@ def build(cid, reg, F, air):
         own = (json.load(f).get("country") or "").upper()
     country = next((k for k, c in enumerate(F.wf.countries) if own and c["iso2"] == own), country)
     cinfo = F.wf.countries[country]
-    inc = min(cinfo["gdp"] / RULE["y_us"], 1.0)
     frame = {"kind": "equirect", "lon": city["origin"]["lon"], "lat": city["origin"]["lat"]}
     sites, parks, site_parts, head, _ = own_sites(cid, frame, with_parts=True)
     keys, zi, cx, cy = zones_of(sites)
     _, to_ll = equirect(frame["lon"], frame["lat"])
     zlon, zlat = to_ll(cx, cy)
+    return SimpleNamespace(place=city["place"], country=country, cinfo=cinfo, road=road, inc=min(cinfo["gdp"] / RULE["y_us"], 1.0),
+                           frame=frame, sites=sites, parks=parks, site_parts=site_parts, head=head,
+                           keys=keys, zi=zi, to_ll=to_ll, zlon=zlon, zlat=zlat)
+
+
+def build(cid, reg, F, air):
+    zc = zone_centres(cid, reg, F)
+    place, country, cinfo, road, inc, frame = zc.place, zc.country, zc.cinfo, zc.road, zc.inc, zc.frame
+    sites, parks, site_parts, head, keys, zi, to_ll = zc.sites, zc.parks, zc.site_parts, zc.head, zc.keys, zc.zi, zc.to_ll
     ng, nt = np.zeros(len(keys)), np.zeros(len(keys))
     for z in range(len(keys)):
-        ng[z], nt[z] = F.normalisers(zlon[z], zlat[z], country, inc)
+        ng[z], nt[z] = F.normalisers(zc.zlon[z], zc.zlat[z], country, inc)
     s = np.array(sites, np.float64)
     slon, slat = to_ll(s[:, 0], s[:, 1])
     cell = F.cell_pop(slon, slat)
