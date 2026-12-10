@@ -1974,7 +1974,7 @@ pub(super) struct TerminalAlt {
 impl TrackApi {
     /// T-5350: single source of truth for a live rail/tram line's alternate platform & opposing crossover leg at any
     /// 2-platform `TERMINAL` terminus that has two opposing crossovers (scissors) on its arrival side. Used by both
-    /// `line_run_rows` (map drawing) and `station_picture` (platform badges).
+    /// `line_polylines` (map drawing) and `station_picture` (platform badges).
     pub(super) fn terminal_alt_ends(&self, id: u32) -> Vec<TerminalAlt> {
         let net = &self.w.net;
         let rail = net.line_bus.get(id as usize).map_or(true, |b| b.is_none())

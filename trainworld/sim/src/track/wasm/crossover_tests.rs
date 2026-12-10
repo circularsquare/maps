@@ -1767,22 +1767,19 @@ fn t5294_no_cross_corridor_auto_xo_and_multi_line_terminus_paired_track() {
     assert!(!b.line_broken(wn));
 }
 
-/// Unpack the optional 4th (`extra`) block from `line_run_rows` into `[piece, track, w0, w1, dir, stretch, pair]` rows.
-fn run_rows_extra(rr: &[f64]) -> Vec<Vec<f64>> {
-    use super::runrows::ROW;
-    if rr.is_empty() {
+/// Unpack `LINE_ALT` rows from `line_polylines_of(&[l])` (alternate platform & opposing crossover leg at Terminal scissors).
+fn line_alt_rows(a: &TrackApi, l: u32) -> Vec<Vec<f64>> {
+    use super::polylines::{LINE_ALT, LINE_STRIDE};
+    let buf = a.line_polylines_of(&[l]);
+    if buf.is_empty() {
         return vec![];
     }
-    let mut at = 1usize;
-    for _ in 0..3 {
-        let n = rr[at] as usize;
-        at += 1 + n * ROW;
-    }
-    if at >= rr.len() {
-        return vec![];
-    }
-    let n = rr[at] as usize;
-    rr[at + 1..at + 1 + n * ROW].chunks(ROW).map(|c| c.to_vec()).collect()
+    let n = buf[0] as usize;
+    buf[1..1 + n * LINE_STRIDE]
+        .chunks(LINE_STRIDE)
+        .filter(|r| r[8] as u32 & LINE_ALT != 0)
+        .map(|r| r.to_vec())
+        .collect()
 }
 
 /// Count how many platform rows in `station_picture(station)` list `line`.
@@ -1835,7 +1832,7 @@ fn t5350_terminal_upgrade_two_way_scissors_and_both_platforms_invariant() {
             assert_eq!(a.construct_all(), 0, "{label}: {}", a.issues());
         }
         assert_eq!(singles(&a).len(), 2, "{label}: 1 crossover per end before Terminal");
-        assert!(run_rows_extra(&a.line_run_rows(l)).is_empty(), "{label}: no extra rows before Terminal");
+        assert!(line_alt_rows(&a, l).is_empty(), "{label}: no alt rows before Terminal");
         assert_eq!(picture_line_platforms(&a, es, l), 1, "{label}: 1 platform in picture before Terminal");
 
         let quoted = a.station_upgrade_cost(es, crate::track::upgrades::TERMINAL);
@@ -1853,20 +1850,21 @@ fn t5350_terminal_upgrade_two_way_scissors_and_both_platforms_invariant() {
         let used_track_idx = stub_tracks.iter().position(|&t| a.w.net.track(t).key == used_key).unwrap();
         assert_eq!(a.w.net.slot_ways(stub), vec![2, 1], "{label}: Option B keeps both stub tracks one-way");
 
-        let extra = run_rows_extra(&a.line_run_rows(l));
+        let alt_key = a.w.net.track(stub_tracks[1 - used_track_idx]).key;
+        let alt = line_alt_rows(&a, l);
         assert!(
-            extra.iter().any(|r| r[0] as u32 == stub && r[1] as usize == 1 - used_track_idx),
-            "{label}: line_run_rows extra must draw alternate platform on stub {stub} (used_track_idx={used_track_idx}): {extra:?}"
+            alt.iter().any(|r| r[3] as u32 == stub && r[4] as u8 == alt_key),
+            "{label}: line_polylines LINE_ALT must draw alternate platform on stub {stub} (alt_key={alt_key}): {alt:?}"
         );
         assert!(
-            extra.iter().any(|r| xs.contains(&(r[0] as u32))),
-            "{label}: line_run_rows extra must draw opposing crossover leg: {extra:?}"
+            alt.iter().any(|r| xs.contains(&(r[3] as u32))),
+            "{label}: line_polylines LINE_ALT must draw opposing crossover leg: {alt:?}"
         );
         assert_eq!(picture_line_platforms(&a, es, l), 2, "{label}: both platforms in station_picture");
 
         // Turning Terminal off stops both-platform drawing, and on blueprint cleans up the facing crossover.
         assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, false), 0, "{label}: {}", a.issues());
-        assert!(run_rows_extra(&a.line_run_rows(l)).is_empty(), "{label}: extra cleared after Terminal off");
+        assert!(line_alt_rows(&a, l).is_empty(), "{label}: alt rows cleared after Terminal off");
         assert_eq!(picture_line_platforms(&a, es, l), 1, "{label}: back to 1 platform in picture after Terminal off");
         assert_eq!(singles(&a).len(), if built { 3 } else { 2 }, "{label}: blueprint facing cleaned, built kept");
     }
@@ -1898,7 +1896,7 @@ fn t5350_terminal_upgrade_two_way_scissors_and_both_platforms_invariant() {
         assert_eq!(a.set_station_upgrade(&[end_b], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
         assert_eq!(singles(&a).len(), 3, "curved buffer-stop Terminal builds 2nd opposing crossover");
         assert!(!a.line_broken(l));
-        assert!(!run_rows_extra(&a.line_run_rows(l)).is_empty(), "curved buffer-stop draws both platforms");
+        assert!(!line_alt_rows(&a, l).is_empty(), "curved buffer-stop draws both platforms");
         assert_eq!(picture_line_platforms(&a, end_b, l), 2, "curved buffer-stop shows both platforms in picture");
     }
 
@@ -1922,7 +1920,7 @@ fn t5350_terminal_upgrade_two_way_scissors_and_both_platforms_invariant() {
         assert!(!a.line_broken(l), "tight Terminal must not break the line");
         if singles(&a).len() == before {
             // Only 1 leg fit: must degrade cleanly with no extra rows and 1 platform in picture.
-            assert!(run_rows_extra(&a.line_run_rows(l)).is_empty(), "1-leg degradation emits no extra rows");
+            assert!(line_alt_rows(&a, l).is_empty(), "1-leg degradation emits no alt rows");
             assert_eq!(picture_line_platforms(&a, te, l), 1, "1-leg degradation shows 1 platform");
         }
     }
@@ -1942,7 +1940,7 @@ fn t5350_terminal_upgrade_two_way_scissors_and_both_platforms_invariant() {
         let l = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l, &[w, op], 4, 2, 0, 30.0, 180.0, 0, 0, "OneP".into()), 0, "{}", a.issues());
         let _ = a.set_station_upgrade(&[op], crate::track::upgrades::TERMINAL, true);
-        assert!(run_rows_extra(&a.line_run_rows(l)).is_empty(), "1-platform station never draws onto unplatformed track");
+        assert!(line_alt_rows(&a, l).is_empty(), "1-platform station never draws onto unplatformed track");
         assert_eq!(picture_line_platforms(&a, op, l), 1, "1-platform station shows only its 1 platform");
     }
 }

@@ -59,12 +59,11 @@ fn push(out: &mut Vec<f64>, rows: &[[f64; ROW]]) {
 
 #[wasm_bindgen]
 impl TrackApi {
-    /// T-4811: where each run of a rail line's trains runs, as `[flags, n0, rows of run 0, n1, rows of run 1, nf, rows of
-    /// the plan outside the part it runs]`; `ROW` numbers a row (`rows`). `flags` is `MIRROR` (run 1's rows are then not
-    /// sent, nor are they for a line run one way round), `RUNS_ON_0` and `RUNS_ON_1`: at the end of that run, trains carry
-    /// on forward into the other run (it leaves the node this one arrives at, not back the way it came); anything else,
-    /// a through terminus, a dead end, a station beside, they reverse. Empty for a line with no track run: a bus, a
-    /// ferry, one not running.
+    /// T-4811: where each run of a rail line's trains runs, as `[flags, n0, rows of run 0, n1, rows of run 1]`; `ROW`
+    /// numbers a row (`rows`). `flags` is `MIRROR` (run 1's rows are then not sent, nor are they for a line run one way
+    /// round), `RUNS_ON_0` and `RUNS_ON_1`: at the end of that run, trains carry on forward into the other run (it leaves
+    /// the node this one arrives at, not back the way it came); anything else, a through terminus, a dead end, a station
+    /// beside, they reverse. Empty for a line with no track run: a bus, a ferry, one not running.
     pub fn line_run_rows(&self, id: u32) -> Vec<f64> {
         let net = &self.w.net;
         let rail = net.line_bus.get(id as usize).map_or(true, |b| b.is_none()) && net.line_ferry.get(id as usize).map_or(true, |f| f.is_none());
@@ -93,21 +92,9 @@ impl TrackApi {
                 flags += RUNS_ON_1;
             }
         }
-        // T-3474: the plan a partly built line does not run yet, before and after its part
-        let faded = self.part_of(id).map_or(vec![], |l| {
-            let (path, s) = (net.line_path(id), l.part.unwrap());
-            let wins = net.line_windows(id, net.line_stops(id), path);
-            let (a, b) = ((s.path0 as usize).min(path.len()), (s.path1 as usize).min(path.len()));
-            [(&path[..a], &wins[..a]), (&path[b.max(a)..], &wins[b.max(a)..])].iter().flat_map(|(p, w)| rows(net, p, w, &[])).collect()
-        });
         let mut out = vec![flags];
         push(&mut out, &own);
         push(&mut out, &back);
-        push(&mut out, &faded);
-        let extra: Vec<[f64; ROW]> = self.terminal_alt_ends(id).into_iter().flat_map(|a| a.rows).collect();
-        if !extra.is_empty() {
-            push(&mut out, &extra);
-        }
         out
     }
 }

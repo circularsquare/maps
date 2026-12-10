@@ -136,7 +136,7 @@ function makeFakeApi(opts: { noted: number[]; owes: boolean; live: FakeLine[] })
 {
   const l1 = makeLineRow(1, {
     path: [10, 12],
-    runRows: { mirror: false, runsOn: [false, false], own: [5, 0, 0, 1, 0, 0, -1], back: [5, 0, 0, 1, 1, 0, -1], faded: [] },
+    runRows: { mirror: false, runsOn: [false, false], own: [5, 0, 0, 1, 0, 0, -1], back: [5, 0, 0, 1, 1, 0, -1] },
   });
   const l2 = makeLineRow(2, { path: [20], planPath: [20, 22], planStops: [1, 2, 3], stopStart: 0 });
   const posted = new Map([[1, l1], [2, l2]]);
@@ -280,7 +280,7 @@ function makeFakeApi(opts: { noted: number[]; owes: boolean; live: FakeLine[] })
 {
   const l1 = makeLineRow(1, {
     path: [10, 12],
-    runRows: { mirror: false, runsOn: [false, false], own: [5, 0, 0, 1, 0, 0, -1], back: [5, 0, 0, 1, 1, 0, -1], faded: [] },
+    runRows: { mirror: false, runsOn: [false, false], own: [5, 0, 0, 1, 0, 0, -1], back: [5, 0, 0, 1, 1, 0, -1] },
   });
   const posted = new Map([[1, l1]]);
   const patchedLines = new Set<number>();

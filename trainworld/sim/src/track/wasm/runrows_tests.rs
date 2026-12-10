@@ -9,7 +9,6 @@ struct Sent {
     flags: u32,
     own: Vec<Vec<f64>>,
     back: Vec<Vec<f64>>,
-    faded: Vec<Vec<f64>>,
 }
 fn sent(a: &TrackApi, l: u32) -> Sent {
     let v = a.line_run_rows(l);
@@ -21,21 +20,17 @@ fn sent(a: &TrackApi, l: u32) -> Sent {
         at += 1 + n * ROW;
         rows
     };
-    let (own, back, faded) = (block(), block(), block());
+    let (own, back) = (block(), block());
     drop(block);
-    if at < v.len() {
-        let n = v[at] as usize;
-        at += 1 + n * ROW;
-    }
     assert_eq!(at, v.len());
-    Sent { flags: v[0] as u32, own, back, faded }
+    Sent { flags: v[0] as u32, own, back }
 }
 impl Sent {
     fn has(&self, flag: f64) -> bool {
         self.flags & flag as u32 != 0
     }
     fn show(&self) -> String {
-        format!("flags {} own {:?} back {:?} faded {:?}", self.flags, self.own, self.back, self.faded)
+        format!("flags {} own {:?} back {:?}", self.flags, self.own, self.back)
     }
 }
 /// A row's piece, direction, stretch and window.
@@ -215,7 +210,7 @@ fn t4811_real_save() {
         on0 += s.has(RUNS_ON_0) as u32;
         on1 += s.has(RUNS_ON_1) as u32;
         if !s.has(MIRROR) || s.has(RUNS_ON_0) || s.has(RUNS_ON_1) {
-            eprintln!("line {l} {}: flags {} own {} back {} faded {}, line_back_path {}", net.line_name[l as usize], s.flags, s.own.len(), s.back.len(), s.faded.len(), a.line_back_path(l).len());
+            eprintln!("line {l} {}: flags {} own {} back {}, line_back_path {}", net.line_name[l as usize], s.flags, s.own.len(), s.back.len(), a.line_back_path(l).len());
         }
     }
     eprintln!("rail lines {rail}: no rows {empty}, mirror {mirror}, runs on at end 0 {on0}, at end 1 {on1}");

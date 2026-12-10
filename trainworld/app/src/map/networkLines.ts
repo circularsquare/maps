@@ -9,7 +9,6 @@ import { LINE_ALT, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR, LINE_TERMINAL, LINE_TU
 import { KNOT, bandKnots, profileInto, type BandProfile } from "./bandConstants";
 import { kAtY } from "./geo";
 import { lineBands, type BandLine, type BandState } from "./lineBands";
-import { lineRows as rowsOfLine, type LineRows } from "./lineRows";
 import {
   NO_TRAIN,
   centreOffsetWalker,
@@ -102,15 +101,6 @@ export function lineChanges(was: readonly LineRow[], now: readonly LineRow[]): [
 
 /** each line row's stops, once each, its return run's own too */
 const stopsOfRow = new WeakMap<object, number[]>();
-/** each line row's matched `LineRows`, pure function of `LineRow` (immutable by reference when unchanged) */
-const lineRowsOfRow = new WeakMap<LineRow, LineRows | null>();
-const cachedLineRows = (l: LineRow): LineRows | null => {
-  if (lineRowsOfRow.has(l)) return lineRowsOfRow.get(l)!;
-  const planPath = l.planPath ?? l.path, runStart = l.pathStart ?? 0;
-  const lr = rowsOfLine(l.runRows, planPath, runStart, runStart + l.path.length, backPathOf(l.runRows));
-  lineRowsOfRow.set(l, lr);
-  return lr;
-};
 const rowStops = (l: LineRow) => {
   let v = stopsOfRow.get(l);
   if (!v) stopsOfRow.set(l, (v = [...new Set([...l.stops, ...(l.backStops ?? [])])]));
@@ -176,9 +166,12 @@ const sameBand = (a: Float32Array, b: Float32Array) => {
  * whether the samples run the entry the other way (a return run on the path's own stroke) */
 export interface EntryCuts { at: readonly number[]; stroke: readonly number[]; flip: boolean }
 /** T-4037: `ClockLine.windows` of a line on whole pieces; entry `k`'s window, from and to as fractions of its piece from a */
-const NO_WINDOWS: number[] = [];
-const winFrom = (w: readonly number[], k: number) => w[k * 2] ?? 0;
-const winTo = (w: readonly number[], k: number) => w[k * 2 + 1] ?? 1;
+export const NO_WINDOWS: number[] = [];
+export const winFrom = (w: readonly number[], k: number) => w[k * 2] ?? 0;
+export const winTo = (w: readonly number[], k: number) => w[k * 2 + 1] ?? 1;
+/** T-5854: the index of the track keyed `key` among piece `e`'s (`offsets`' order), -1 none */
+export const trackOf = (edgesSeen: ReadonlyMap<number, EdgeEntry>, e: number, key: number) =>
+  (key < 0 ? -1 : edgesSeen.get(e)?.railsGiven?.keys.indexOf(key) ?? -1);
 /** entry `ka` of windows `a` and `kb` of `b` run over the same stretch of their pieces */
 const sameWin = (a: readonly number[], ka: number, b: readonly number[], kb: number) => winFrom(a, ka) === winFrom(b, kb) && winTo(a, ka) === winTo(b, kb);
 
@@ -925,7 +918,6 @@ export interface LinesBuildResult {
   sampleStrokeBase: Int32Array;
   slotsSeen: SampleTables["slots"];
   sampleTrack: Float32Array | undefined;
-  lrByLine: Map<number, LineRows | null>;
   changed: { pts: ReadonlyMap<number, Float32Array>; ends: ReadonlyMap<number, { id: number; a: number; b: number }>; edges: ReadonlySet<number> } | undefined;
   corridor: Float32Array;
 }
@@ -999,8 +991,6 @@ export function buildLines(
   const lenOf = new Map<number, number>();
   const drawnLen = (e: number, pts: Float32Array) => lenOf.get(e) ?? lenOf.set(e, drawnLenM(pts)).get(e)!;
   for (const l of allLines) lineColours.set([...rgb(l.colour), 255], l.id * 4);
-  /** T-5854: the index of the track keyed `key` among piece `e`'s (`offsets`' order), -1 none */
-  const trackOf = (e: number, key: number) => (key < 0 ? -1 : edgesSeen.get(e)?.railsGiven?.keys.indexOf(key) ?? -1);
   /** T-4034 / T-4814 / T-5235: per entry of `path`, its mean track offset (m, left looking a to b) on 3+ track pieces
    * drawn track by track, else NaN: a one-way line's own track; a two-way line the mean of the tracks its spines take on
    * the piece (`taken`, so nested outer/inner pairs share center 0 and don't invert at turnback crossovers), NaN where
@@ -1013,12 +1003,12 @@ export function buildLines(
     }
     if (!any) return undefined;
     return path.map((p, k) => {
-      const id = p >> 1, e = edgesSeen.get(id), t = trackOf(id, keys(k));
+      const id = p >> 1, e = edgesSeen.get(id), t = trackOf(edgesSeen, id, keys(k));
       if (!e?.more?.length || e.offs.length <= 6 || t < 0) return NaN;
       if (!twoWay) return e.offs[t * 3];
       let sum = 0, cnt = 0;
       for (const key of taken.get(id) ?? []) {
-        const ti = trackOf(id, key);
+        const ti = trackOf(edgesSeen, id, key);
         if (ti >= 0) (sum += e.offs[ti * 3]), cnt++;
       }
       return cnt >= 2 ? sum / cnt : NaN;
@@ -1033,9 +1023,6 @@ export function buildLines(
   }
   /** the key of the track the first row of entry `a` of spine `v` is on, -1 none */
   const keyAt = (lr: LineRails, v: number[][], a: number) => lr.rows[v[a]?.[0] ?? -1]?.key ?? -1;
-  // T-4814: (until T-5855) the runs' rows matched to their paths for the marks' tables
-  const lrByLine = new Map<number, LineRows | null>();
-  for (const l of allLines) if (l.ok) lrByLine.set(l.id, cachedLineRows(l));
   lap("lines.arrays");
   // lines sharing track side by side (T-1799); T-4034: on different tracks of a piece drawn track by track, in their
   // tracks' order; T-4814: return-run legs included
@@ -1342,7 +1329,7 @@ export function buildLines(
     const rowTracks = (path: readonly number[], keys: readonly number[], at: number): number[] | null => {
       let any = false;
       for (let k = 0; k < path.length; k++) if (edgesSeen.get(path[k] >> 1)?.more?.length) { any = true; break; }
-      return any ? path.map((p, k) => Math.max(0, trackOf(p >> 1, keys[k + at] ?? -1))) : null;
+      return any ? path.map((p, k) => Math.max(0, trackOf(edgesSeen, p >> 1, keys[k + at] ?? -1))) : null;
     };
     const trkOf = (t0s: readonly number[] | null): TrackRun | null => (t0s ? { t0s, t1s: null, piece: (e) => edgesSeen.get(e) } : null);
     const ts0 = performance.now();
@@ -1368,7 +1355,7 @@ export function buildLines(
     allLines, maxLine, lineColours, lineCars, lineTail,
     lineParts, lineCount, linesSeen, samplesSeen, stretchesNew, lanesNew, lineIds, touched, lineRows, bandInSeen,
     countsWas, counted, laid, sampleStroke, sampleLane, sampleBand, sampleStretch, sampleStrokeBase,
-    slotsSeen, sampleTrack, lrByLine, changed, corridor: bands.corridor,
+    slotsSeen, sampleTrack, changed, corridor: bands.corridor,
   };
 }
 

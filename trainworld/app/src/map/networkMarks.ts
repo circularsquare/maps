@@ -4,11 +4,10 @@
 import { repeatedEdge } from "../game/repeatTrack";
 import type { ClockState } from "../workers/protocol";
 import { kAtY, toLocal } from "./geo";
-import type { EntryRow } from "./lineRows";
 import { M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_RAMPEND, M_REPEAT, MARK_STRIDE } from "./markData";
 import { railLane, type EdgeEntry, type EdgeSide, type EdgesBuildResult } from "./networkEdges";
 import { backSlotOf } from "./networkEval";
-import type { LinesBuildResult } from "./networkLines";
+import { NO_WINDOWS, trackOf, winFrom, winTo, type LinesBuildResult } from "./networkLines";
 import type { NodeRow, StationsBuildResult } from "./networkStations";
 import { F_BLUEPRINT } from "./networkTypes";
 import { assignPeerClearance, BUNDLES_SCALES, CELL_KEY_STRIDE, CHEVRON_STRIDE, PeerGrid, rankGroup, sampleOneWayTracks, SINGLES_SCALES, STOP_CELL, stopGridFlat, trainChevrons, type OneWayTrack, type StopGrid } from "./oneWayMarks";
@@ -416,8 +415,8 @@ export function buildMarks(
 ): MarksBuildResult {
   const r = s.render;
   const { edgeEnds } = side;
-  const { edgePts, ramps } = eb;
-  const { allLines, maxLine, linesSeen, samplesSeen, lrByLine } = lb;
+  const { edgePts, ramps, edgesSeen } = eb;
+  const { allLines, maxLine, linesSeen, samplesSeen } = lb;
   const { nodeLocal } = sb;
   const edgeLen = { get: (id: number) => edgeEnds.get(id)?.lengthM };
   const builtEdge = { get: (id: number) => edgeEnds.get(id)?.built };
@@ -478,31 +477,34 @@ export function buildMarks(
   lap("rest.oneWayTrack");
   // per line its path, and per return run on its own way back (T-3250) that way, at its `backSlot`
   // (with its row key, which its samples are kept by)
-  const runPaths: [number, number[], number, EntryRow[] | null][] = [];
+  const runPaths: [number, number[], number, readonly number[], readonly number[], number][] = [];
   for (const l of allLines) {
     if (!l.ok) continue;
-    const lr = lrByLine.get(l.id) ?? null, start = l.pathStart ?? 0;
-    runPaths.push([l.id, l.path, l.id * 2, lr ? lr.entries.slice(start, start + l.path.length) : null]);
+    const c = linesSeen.get(l.id), start = l.pathStart ?? 0;
+    runPaths.push([l.id, l.path, l.id * 2, c?.windows ?? NO_WINDOWS, c?.keys ?? NO_WINDOWS, start]);
     const slot = backSlotOf(r.lineTable, r.meta, l.id), backPath = backPathOf(l.runRows);
-    if (slot >= 0 && backPath.length) runPaths.push([slot, backPath, l.id * 2 + 1, lr && lr.back.length === backPath.length ? lr.back : null]);
+    if (slot >= 0 && backPath.length) runPaths.push([slot, backPath, l.id * 2 + 1, c?.backWins ?? NO_WINDOWS, c?.backKeys ?? NO_WINDOWS, 0]);
   }
   const pathTable = new Int32Array(Math.max(1, maxLine + 1, r.lineTable.length / 4) * 2);
   let pathN = 0;
   for (const [, path] of runPaths) pathN += path.length;
   const pathEntry = new Int32Array(pathN), pathTrack = new Uint8Array(pathN), pathFrom = new Float32Array(pathN), pathLen = new Float32Array(pathN);
   pathN = 0;
-  for (const [id, path, key, entries] of runPaths) {
+  for (const [id, path, key, wins, keys, start] of runPaths) {
     pathTable[id * 2] = pathN;
     pathTable[id * 2 + 1] = path.length;
     // (its samples' lengths of the same path, when it has them)
     const sm = samplesSeen.get(key), lens = sm?.path === path ? sm.lens : null;
     let d = 0;
     for (let k = 0; k < path.length; k++) {
-      const p = path[k], en = entries?.[k];
+      const p = path[k], e = p >> 1, at = k + start;
       // (without samples, the share of its piece its window runs: a shunt's legs only their stretch, T-5543)
-      const len = lens ? lens[k] : (edgeLen.get(p >> 1) ?? 0) * (en ? en.hi - en.lo : 1);
+      const len = lens ? lens[k] : (edgeLen.get(e) ?? 0) * (winTo(wins, at) - winFrom(wins, at));
+      // Gate track number on the piece, not the row: a mirrored return run shares run 0's pathTrack with E ^ 1, so on
+      // a plain double both it and a one-way line on the return track must get 0 to match guard keys (`E * 32 + PT`).
+      const t = edgesSeen.get(e)?.more?.length ? trackOf(edgesSeen, e, keys[at] ?? -1) : -1;
       pathEntry[pathN] = p;
-      pathTrack[pathN] = en && en.pair < 0 ? en.track + 1 : 0;
+      pathTrack[pathN] = t >= 0 ? t + 1 : 0;
       pathFrom[pathN] = d;
       pathLen[pathN++] = len;
       d += len;

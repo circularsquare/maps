@@ -676,7 +676,7 @@ fn exact_stops_add_via_at_refinds_shifted_hop_or_refuses_stale() {
     assert!(t.w.net.line_vias(l).is_empty(), "refused stale edit adds no waypoint");
 }
 
-/// Helper: unpack `[flags, n0, rows0..., n1, rows1..., nf, rowsf...]` from `line_run_rows` into `(flags, own_edges, back_edges)`.
+/// Helper: unpack `[flags, n0, rows0..., n1, rows1...]` from `line_run_rows` into `(flags, own_edges, back_edges)`.
 fn run_row_edges(rows: &[f64]) -> (u32, Vec<u32>, Vec<u32>) {
     let flags = rows[0] as u32;
     let n0 = rows[1] as usize;
@@ -686,6 +686,7 @@ fn run_row_edges(rows: &[f64]) -> (u32, Vec<u32>, Vec<u32>) {
     let n1 = rows[n1_at] as usize;
     let o1 = n1_at + 1;
     let back = (0..n1).map(|i| rows[o1 + i * runrows::ROW] as u32).collect();
+    assert_eq!(o1 + n1 * runrows::ROW, rows.len());
     (flags, own, back)
 }
 

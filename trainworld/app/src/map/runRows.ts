@@ -16,13 +16,9 @@ export interface RunRows {
   /** run 0's rows, and run 1's where it is not a mirror (nor the one run of a line run one way round) */
   own: number[];
   back: number[];
-  /** the plan a partly built line does not run yet (T-3474), before and after the part it runs */
-  faded: number[];
-  /** T-5350: alternate platform & opposing crossover leg rows at 2-platform Terminal scissors termini */
-  extra?: number[];
 }
 
-/** `TrackApi.line_run_rows`: `[flags, n0, rows0, n1, rows1, nf, rowsf, (ne, rowse)?]`, flags 1 mirror, 2 and 4 runs on at the end of run 0 and run 1; undefined for none */
+/** `TrackApi.line_run_rows`: `[flags, n0, rows0, n1, rows1]`, flags 1 mirror, 2 and 4 runs on at the end of run 0 and run 1; undefined for none */
 export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
   if (!v.length) return undefined;
   let at = 1;
@@ -31,9 +27,8 @@ export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
     at += 1 + n;
     return out;
   };
-  const [own, back, faded] = [block(), block(), block()];
-  const extra = at < v.length ? block() : undefined;
-  return { mirror: (v[0] & 1) !== 0, runsOn: [(v[0] & 2) !== 0, (v[0] & 4) !== 0], own, back, faded, ...(extra?.length ? { extra } : {}) };
+  const [own, back] = [block(), block()];
+  return { mirror: (v[0] & 1) !== 0, runsOn: [(v[0] & 2) !== 0, (v[0] & 4) !== 0], own, back };
 }
 
 const NO_BACK: number[] = [];
@@ -55,12 +50,12 @@ export function backPathOf(rr: RunRows | undefined): number[] {
   return out;
 }
 
-/** Whether the line's trains run on track `track` of `piece`, over its built run and the plan it does not run yet. A
- * mirrored run's rows back, and the plan's, are not sent: on a pair drawn as one they take the other track. */
+/** Whether the line's trains run on track `track` of `piece`. A mirrored run's rows back are not sent: on a pair drawn
+ * as one they take the other track. */
 export function runsOnTrack(rr: RunRows, piece: number, track: number): boolean {
   const on = (rows: readonly number[], partner: boolean) => {
     for (let i = 0; i < rows.length; i += ROW) if (rows[i] === piece && (rows[i + 1] === track || (partner && rows[i + 6] >= 0))) return true;
     return false;
   };
-  return on(rr.own, rr.mirror) || on(rr.back, false) || on(rr.faded, true) || on(rr.extra ?? [], false);
+  return on(rr.own, rr.mirror) || on(rr.back, false);
 }
