@@ -1,5 +1,7 @@
 # T-6103 plan: asks and acks always get filed
 
+**Neon check folded (notes/T-6103-check.md, PASS WITH FIXES):** all of its section 5 is part of this plan: the `tasks.py ... check` and `reports.py ... list` smoke runs are the orchestrator's at landing (workers are refused both); the new-entry check matches `^- (\d{4}-\d{2}-\d{2})\b` so undated bullets aren't flagged; `file_asks` strips a leading `>` and backtick from titles; `hook` doesn't announce a helper report it leaves unread.
+
 **Orchestrator 18, 12-10 (the planner's question):** an Ask Anita line an orchestrator settles itself (from her recorded words, or world data on a demand figure, her 12-09 routing) is filed and answered at once with `asks.py answer <id> --note "<who settled it, from what>"`, so it is on record but never on her open list. Only lines that need her stay open. No routing change.
 
 Her 12-10 yes to a-2026-12-10-12 ("yeah sure file asks and acks"). Written against master b3d7da5f6. Tooling; her ask lifts
