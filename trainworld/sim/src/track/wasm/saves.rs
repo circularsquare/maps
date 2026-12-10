@@ -149,7 +149,6 @@ impl TrackApi {
                 let mut changed = vec![];
                 reroute_against_ways(&mut self.w.net, &mut changed);
                 stop_every_pass(&mut self.w.net, &mut changed);
-                legs::straighten_legs(&mut self.w.net, &mut changed);
                 if !changed.is_empty() {
                     self.w.reload();
                     changed.sort_unstable();

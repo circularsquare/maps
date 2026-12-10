@@ -1208,11 +1208,7 @@ the line panel (Edit stops). Map clicks price the line's pass through the statio
 four straight-line-nearest insertion slots on the one cycle router (`choose_runs`, `route_existing` + `line_cycle_cost`),
 keeping the existing stop order and picking the shortest routed cycle time in effective seconds (T-5685). The hover
 preview runs the click itself in dry mode (`click_path`) and draws the existing edges of its path and return,
-drawing only existing track where the click lays new crossovers. Every stop edit of an open line whose route then
-reverses also tries its stops again one at a time via `best_slot` and `order_cost` (metres, each reversal counting
-twice the route's length, at least 5 km, `REVERSAL_INSERT_M`, T-1899, until T-5684) and
-takes that order when it reverses fewer times and costs less (`straighten`), unless the player set
-the line's order by hand (below); removing a stop otherwise leaves the others in order. Ties within 0.001 s in
+drawing only existing track where the click lays new crossovers. No stop edit reorders the line's other stops (T-5684). Ties within 0.001 s in
 `choose_runs` keep the player's click order first (a stop clicked after the last stop goes after it), then pick the
 position where the stops lie closest together along the path (`stop_spread`, T-1674, so a station on a stretch run out
 and back past a reversal is served on the pass leading on to the rest of the line), then the first candidate priced
@@ -1225,11 +1221,10 @@ in the plain list and in related lines alike (the pointer is a grab hand; Escape
 back). A loop's first and closing rows stay, and nothing drops outside them. When a drag starts, `order_gaps` checks every gap:
 gaps that would be refused show no drop line, and gaps that add a reversal show the small reversal icon on the drop line. The drop is one edit
 (`orderStops`) and one undo: the route is found again for that order, trains reversing wherever it
-needs, with no question asked, and the line then keeps its order (`LineData::hand`): no stop edit
-straightens it, and a map click still fits a new stop in where it costs least without moving the
+needs, with no question asked, and the line then keeps its order (`LineData::hand`): a map click still fits a new stop in where it costs least without moving the
 others. An order with no route is refused, the list as it was, with "No track joins {a} and {b}." or
 "Trains can't get from {a} to {b} without turning back at a junction." for the first two stops in a row
-with no route between them (`order_fault`). While such a line's stops are edited the Stops heading has
+with no route between them (`order_fault`). While a line set this way, or any open line whose trains reverse partway, has its stops edited, the Stops heading has
 a **Sort stops** button (hover "Put the stops in the order with the shortest route"; `sortStops`,
 `sort_stops`): the stops, each station once, go in again one at a time via `best_slot` and `order_cost`, that
 order is taken when its route costs less, and the line follows the game's order again; one undo.

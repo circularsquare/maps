@@ -223,9 +223,9 @@ fn t4037_turn_at_middle_anchor_as_split() {
         for w in [split, cut] {
             let (b0, a, c, d) = (at(&w, -3000.0, 0.0), at(&w, 0.0, 0.0), at(&w, 6000.0, 0.0), at(&w, 9000.0, 0.0));
             let mut api = api_of(w);
-            for stops in [vec![a, m, b0], vec![c, m, d]] {
+            for (init, stops) in [(vec![b0, a, m], vec![a, m, b0]), (vec![m, c, d], vec![c, m, d])] {
                 let id = api.world_mut().net.alloc_line();
-                assert_eq!(api.set_line_with_trains(id, &stops, 4, 2, 1, 30.0, 180.0, 0, 0, format!("T{id}")), 0, "{what}: {}", api.issue_text());
+                assert_eq!(api.set_line_with_trains(id, &init, 4, 2, 1, 30.0, 180.0, 0, 0, format!("T{id}")), 0, "{what}: {}", api.issue_text());
                 assert_eq!(api.order_stops(id, &stops), 0, "{what}: {}", api.issue_text());
                 let net = &api.world_mut().net;
                 assert_eq!(net.line_stops(id), &stops[..], "{what}");

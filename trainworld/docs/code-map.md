@@ -103,7 +103,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `keeps.rs`: kept bus stop exports
 - `kept.rs`: cached money, upkeep and fleet reads
 - `layout.rs`: station template/track-count readback
-- `legs.rs`: one-way station ordering along runs
+- `legs.rs`: where Sort stops puts one-way stations
 - `limits.rs`: player-set track speed limits
 - `lines.rs`: line creation, stop edits, queries
 - `links.rs`: station links and passages

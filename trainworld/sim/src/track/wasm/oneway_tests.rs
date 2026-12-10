@@ -306,7 +306,7 @@ fn deleting_termini_past_one_way_stations_keeps_capacity_whole() {
 }
 
 /// T-4374: deleting a terminus past the one-way loop, the line's last stops its two legs, takes the stop
-/// out as a stop edit does (the one-way stations where the track puts them, T-3565); it was refused,
+/// out as a stop edit does (keeping the order they had, T-5684); it was refused,
 /// saying a line needs two different stations (T-4098's notes).
 #[test]
 fn a_terminus_past_a_one_way_loop_goes_as_its_stop_would() {
@@ -315,7 +315,7 @@ fn a_terminus_past_a_one_way_loop_goes_as_its_stop_would() {
     let l = line(&mut a.w, &[s0, pa, pb, t], [8.0, 4.0, 2.0]);
     assert_eq!(a.remove_station(t), 0, "{}", a.issue_kinds());
     a.settle_owed();
-    assert_eq!(a.w.net.line_stops(l), &[s0, pb, pa]);
+    assert_eq!(a.w.net.line_stops(l), &[s0, pa, pb]);
     assert!(a.w.net.check_line(l).is_ok() && !a.w.net.line_broken[l as usize]);
 }
 

@@ -146,8 +146,7 @@ fn the_visits_list_the_stop_points_out_and_back() {
     assert_eq!(back, [e1, s, e0], "back stops at the station on its own leg");
 }
 
-/// An exact line keeps the order it has: a stop edit that straightens a simple line leaves it. Switched off, it is a simple
-/// line again.
+/// An exact line keeps the order it has, as a simple one does (T-5684); switched off, it is a simple line again.
 #[test]
 fn an_exact_line_keeps_its_order() {
     let (mut a, [sa, x1, _, sb]) = detour();
@@ -156,13 +155,12 @@ fn an_exact_line_keeps_its_order() {
         assert_eq!(a.set_line_with_trains(l, &[sa, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     }
     assert_eq!(a.set_line_exact(exact, true), 0);
-    // set_stops straightens this order (stop_order_tests); an exact line's stays
     assert_eq!(a.set_stops(simple, &[x1, sa, sb]), 0, "{}", a.issues());
     assert_eq!(a.set_stops(exact, &[x1, sa, sb]), 0, "{}", a.issues());
     if a.blueprint_cost() > 0.0 {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
     }
-    assert_ne!(a.w.net.line_stops(simple), &[x1, sa, sb][..], "a simple line is straightened");
+    assert_eq!(a.w.net.line_stops(simple), &[x1, sa, sb][..], "a simple line keeps it too");
     assert_eq!(a.w.net.line_stops(exact), &[x1, sa, sb]);
     assert_eq!(a.line_reversals(exact), [1.0], "trains reverse at A");
     assert!(!a.line_hand(exact), "no hand order: Sort stops stays the player's");
@@ -193,24 +191,21 @@ fn the_save_and_a_copy_carry_exact_stops() {
     assert_ne!(b.set_line_exact(7, true), 0, "no such line");
 }
 
-/// A line edited while exact (its stops left in an order a simple line is not left in) and switched back is saved and
-/// loaded as it is: a load rewrites a line that is not hand-ordered to the order `legs::ordered` gives (one-way legs
-/// ends go where the track puts them), so the switch back keeps the player's order as hand-ordered.
+/// A line edited while exact and switched back is saved and loaded as it is: no load reorders a line (T-5684).
 #[test]
 fn a_line_edited_while_exact_and_switched_back_survives_a_save() {
     let (mut p, [e0, e1, n, _]) = super::oneleg_tests::pair(true, 40.0);
     let l = super::oneleg_tests::new_line(&mut p, &[e0, n, e1]);
     let straight = p.w.net.line_stops(l).to_vec();
     assert_eq!(p.set_line_exact(l, true), 0);
-    // an order the simple line would be given the straight one for
     let order = [[n, e0, e1], [e0, e1, n], [n, e1, e0]].into_iter().find(|o| {
-        p.set_stops(l, o) == 0 && p.w.net.line_stops(l) == o && super::legs::straightened(&p.w.net, l).is_some()
+        o.as_slice() != straight.as_slice() && p.set_stops(l, o) == 0 && p.w.net.line_stops(l) == o
     });
     let order = order.expect("some order of the three is kept as given and is not the straight one");
     assert_ne!(p.w.net.line_stops(l), &straight[..]);
     assert!(!p.line_hand(l), "exact alone is not a hand order");
     assert_eq!(p.set_line_exact(l, false), 0);
-    assert!(p.line_hand(l), "its order is the player's now");
+    assert!(!p.line_hand(l));
     let (stops, path) = (p.w.net.line_stops(l).to_vec(), p.w.net.line_path(l).to_vec());
     assert_eq!(stops, order);
     let bytes = p.save();

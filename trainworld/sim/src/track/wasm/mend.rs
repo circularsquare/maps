@@ -124,7 +124,7 @@ impl TrackApi {
     }
 
     /// Each line's data and strict standing before the load's repairs (`reroute_against_ways`,
-    /// `stop_every_pass`, `straighten_legs`), for `undo_worse`.
+    /// `stop_every_pass`), for `undo_worse`.
     pub(super) fn lines_before_repairs(&self) -> Vec<Option<LineWas>> {
         let net = &self.w.net;
         (0..net.line_count() as u32).map(|l| net.line_data(l).map(|d| (d, !net.line_broken[l as usize]))).collect()

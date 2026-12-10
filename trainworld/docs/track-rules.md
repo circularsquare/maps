@@ -30,7 +30,7 @@ pieces that run opposite ways swaps them, with the piece.
 
 **Line and stop list.** A line is a closed stop list: run 0 out and run 1 back, each stop naming a station, a single
 track and a side. Pinned stops (clicked) never move; Auto stops may be re-picked when track changes. The router finds
-the cheapest full cycle (run 0, turn, run 1, turn) in effective seconds, and the line stores it. Out-and-back is an
+the cheapest full cycle (run 0, turn, run 1, turn) in effective seconds, and the line stores it. The stop order is the player's: an edit routes it as given, and only Sort stops reorders it. Out-and-back is an
 editor convenience that writes run 1 as run 0 reversed; it is not a second model.
 
 **Editing and turnbacks.** An edit is applied first. Lines it did not touch keep their stored cycle unchanged; lines it
@@ -102,7 +102,8 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R44 | An Auto stop whose station does not serve its run's way stands at the complex station it last stood at while that still serves, else the nearest. | rule | `runs.rs` `autofill`, `perdir.rs` `serving_station` | `runs_tests.rs`, `wasm/stand_in_tests.rs` |
 | R45 | A tap on another node of a stop's station puts that node in the stop's place. | rule | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |
 | R46 | A stop click places a station where the router's cycle costs least, breaking ties by click order (after the last stop), then stop spread, then earlier slot in run 0. | rule | `wasm/platforms.rs` `choose_runs`; `wasm/lines.rs` `best_runs`; `wasm/route_search.rs` `slot_orders` | `wasm/stop_edit_tests.rs` `t5685_click_path_is_the_commit`, `t5970_branch_stop_on_turned_exact_line_lands_on_way_out`; `wasm/stop_pass_tests.rs` `a_ring_clicked_once_each_stays_open_until_closed_and_then_stops_once_each` |
-| E22 | A stop click prices only where the line passes the station, or the four slots nearest in a straight line. | exception to R46 | `wasm/route_search.rs` `shortlist`, `slot_orders`; `wasm/lines.rs` `stopped_at`; `wasm/platforms.rs` `plan_click` | `wasm/scan_tests.rs` `edit_scans_real_nyc` |
+| R47 | A stop edit keeps the order it is given; the line's other stops are reordered only by Sort stops. | rule | `wasm/lines.rs` `edited_stops`; `wasm/platforms.rs` `simple_split` | `wasm/stop_edit_tests.rs` `t5684_stop_edits_keep_the_order_given` |
+| E22 | A stop click prices the four slots nearest in a straight line, plus the slot where the line passes the station. | exception to R46 | `wasm/route_search.rs` `shortlist`, `slot_orders`; `wasm/lines.rs` `stopped_at`; `wasm/platforms.rs` `plan_click` | `wasm/scan_tests.rs` `edit_scans_real_nyc` |
 | E23 | On an exact line, Add a stop after a row puts the picked station and platform right after that row, whatever the cycle costs. | exception to R46 | `wasm/platforms.rs` `add_exact_stop_after` | `wasm/exact_tests.rs` `t5263_stage3_visits_platforms_remove_and_add_after`; `wasm/stop_edit_tests.rs` `t5970_add_exact_stop_after_beats_cheaper_slot` |
 | E17 | A tap on a node a run of the line already stands at takes the stop out. | exception to R45 | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |
 | E18 | At a through stop, a tap on a node serving only the return run's way makes it that run's stand-in. | exception to R45 | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |

@@ -27,12 +27,12 @@ fn a_hand_order_is_kept_until_sorted() {
     }
     assert!(!a.line_hand(id));
     assert!(!a.save().windows(4).any(|w| w == b"LHO1"), "no hand order: no block");
-    // set_stops straightens this order (stop_edit_tests); order_stops keeps it
+    // set_stops keeps this order too; order_stops also marks it the player's
     assert_eq!(a.order_stops(id, &[x1, sa, sb]), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_stops(id), &[x1, sa, sb]);
     assert!(a.line_hand(id));
     assert_eq!(a.line_reversals(id), [1.0], "trains reverse at A");
-    // a click adds X2 where it costs least, the rest as they were, and nothing straightens them
+    // a click adds X2 where it costs least, the rest as they were
     assert_eq!(a.add_stop(id, x2), 0, "{}", a.issues());
     let got = a.w.net.line_stops(id).to_vec();
     assert_eq!(got.iter().filter(|&&s| s != x2).copied().collect::<Vec<_>>(), [x1, sa, sb], "{got:?}");

@@ -962,10 +962,6 @@ impl Network {
     pub fn line_stops(&self, l: u32) -> &[u32] {
         self.stops.get(self.line_stops[l as usize])
     }
-    /// T-2895, T-3980: whether no stop edit puts line `l`'s stops in another order (`LineData::keeps_order`).
-    pub fn line_keeps_order(&self, l: u32) -> bool {
-        self.line_hand[l as usize] || self.line_exact[l as usize]
-    }
     /// Read cache of the runs' one-way stops (`write_line_views`), until T-5687.
     pub fn line_ones(&self, l: u32) -> &[(u32, u8)] {
         self.line_ones.get(l as usize).map_or(&[], |v| &v[..])

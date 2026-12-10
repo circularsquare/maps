@@ -51,7 +51,7 @@ impl TrackApi {
                 swap_in(net, &mut d, s, n);
                 let rr = d.run_rules(net);
                 memo.try_station(n);
-                if edited_stops_memo(net, &d.stops, d.hand, d.rules(&rr, line), memo).is_some() { 2.0 } else { 3.0 }
+                if edited_stops_memo(net, &d.stops, d.rules(&rr, line), memo).is_some() { 2.0 } else { 3.0 }
             }
         })
     }

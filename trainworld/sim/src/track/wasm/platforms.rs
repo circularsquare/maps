@@ -411,13 +411,13 @@ pub(super) fn routes_simply(d: &LineData) -> bool {
     !d.exact && (0..2).all(|r| d.runs[r].iter().all(|s| !s.is_pinned() || (s.place.is_none() && !d.runs[1 - r].iter().any(|x| x.serves == s.serves))))
 }
 
-/// Order stops and split leg stations into the run along their leg (`edited_stops_memo` + `autofill`), returning
-/// the updated line and the stop-to-stop path (which open lines discard after splitting).
+/// Split a simple line's one-way stations into the run along their leg (`edited_stops_memo`'s
+/// stop-to-stop path, then `autofill`), its stops in the order given; returns the line and that path.
 pub(super) fn simple_split(net: &Network, id: u32, d: &LineData, memo: &mut super::route_search::HopMemo) -> Option<(LineData, Vec<PathEntry>)> {
     let mut ld = d.clone();
     ld.sync_stops(net);
     let rr = ld.run_rules(net);
-    let (s, p) = super::lines::edited_stops_memo(net, &ld.stops, ld.keeps_order(), ld.rules(&rr, id), memo).filter(|x| !x.1.is_empty())?;
+    let (s, p) = super::lines::edited_stops_memo(net, &ld.stops, ld.rules(&rr, id), memo).filter(|x| !x.1.is_empty())?;
     ld.runs = autofill(net, &ld.runs, &s, ld.one_way, Some(crate::track::runs::PathHint::Stops(&p)));
     Some((ld, p))
 }

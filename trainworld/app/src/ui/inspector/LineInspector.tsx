@@ -1005,7 +1005,7 @@ function RailLineInspector({ id }: { id: string }) {
           </button>
         )}
         {(editingStops || st.exact) && !renaming && <ExactToggle line={l.num} on={!!st.exact} send={stopEdit} />}
-        {editingStops && st.hand && !st.exact && (
+        {editingStops && !st.exact && (st.hand || (!planLoop && (st.reversals?.length ?? 0) > 0)) && (
           <button class="btn text mini sort-stops" data-tip={tr("lineInspector.sortStopsTip")} onClick={sortStops}>{tr("lineInspector.sortStops")}</button>
         )}
         {!renaming && !(editingStops && exact) && <span class="right muted small">{tr("cityDetails.boardingsToday")}</span>}

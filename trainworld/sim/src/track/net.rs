@@ -598,8 +598,7 @@ pub struct LineData {
     /// T-2871: the day this line was added, or for a bus or ferry line its route constructed, as
     /// `EdgeData::day` (0 for a planned route).
     pub day: u32,
-    /// T-2895: the player set the stop order by hand, so no stop edit puts the stops in a
-    /// straighter order (`straighten`).
+    /// T-2895: the player set the stop order by dragging; the line view keeps Sort stops showing for it.
     pub hand: bool,
     /// T-4013, T-4333: the stops where riders may only board (`BOARD_ONLY`) or only disembark
     /// (`ALIGHT_ONLY`), packed per direction (`pack_only(run0, run1)`); trains and buses still stop
@@ -627,7 +626,7 @@ pub struct LineData {
     /// Saved in `LFD1`.
     pub fare_dist: bool,
     /// T-3980 (stage 11a of notes/T-3444-design/04-stops.md): editor mode for exact stops (`TrackApi::line_visits`).
-    /// Keeps the order it has (`keeps_order`). Saved in `LXS1`.
+    /// Saved in `LXS1`.
     pub exact: bool,
     /// T-5416: single per-run stop list (`0` out, `1` back; `run 1` empty on one-way lines or closed loops) for every
     /// rail line. `stops` is a derived view written solely by `LineData::sync_stops`.
@@ -651,12 +650,6 @@ impl LineData {
     /// Whether this line is stored as a balloon loop (`loop_kind == LoopKind::Balloon`).
     pub fn balloon(&self) -> bool {
         self.loop_kind == LoopKind::Balloon
-    }
-
-    /// T-2895, T-3980: no stop edit puts the stops in another order (`straighten`, `legs::ordered`): the player set
-    /// it, or the line is exact.
-    pub fn keeps_order(&self) -> bool {
-        self.hand || self.exact
     }
 
     /// Whether `o` runs the same service: everything but the stops and path they run over (and what hangs on

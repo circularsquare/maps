@@ -476,12 +476,6 @@ pub(super) fn best_insert_with(net: &Network, line: u32, station: u32, memo: &mu
     if net.line_exact[line as usize] {
         return best_insert_exact(net, line, station, memo, rules);
     }
-    // T-3565: a line with one-way stations served once orders them by the track
-    if !net.line_keeps_order(line) {
-        if let Some(r) = legs::insert(net, net.line_stops(line), station, memo, rules) {
-            return Some(r);
-        }
-    }
     let (stops, path) = best_slot(net, net.line_stops(line), station, memo, rules)?;
     Some((every_pass(net, &stops, &path), path))
 }
@@ -507,11 +501,6 @@ pub(super) fn best_insert_exact(net: &Network, line: u32, station: u32, memo: &m
         return None;
     }
     let old = net.line_stops(line);
-    if !net.line_keeps_order(line) {
-        if let Some(r) = legs::insert(net, old, station, memo, rules).filter(|r| r.0.contains(&station)) {
-            return Some(r);
-        }
-    }
     if old.contains(&station) {
         return None;
     }
@@ -788,23 +777,6 @@ fn best_slot_among(net: &Network, old: &[u32], stations: &[u32], memo: &mut HopM
         }
     }
     best
-}
-
-/// T-1899: an open line's stops whose path turns back, put in again one at a time in their order
-/// as a click puts a stop in (`best_slot`): that order and its path if it turns back fewer times
-/// and costs less. Catches lines an edit left going back and forth along one way, whichever
-/// edit it was.
-pub(super) fn straighten(net: &Network, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Option<(Vec<u32>, Vec<PathEntry>)> {
-    let turns = net.path_reversals(path).len();
-    if turns == 0 || stops.len() < 3 || closed(stops) {
-        return None;
-    }
-    let mut memo = HopMemo::of(net.stops_tram(stops) || net.path_tram(path));
-    let mut best: (Vec<u32>, Vec<PathEntry>) = (vec![], vec![]);
-    for &s in stops {
-        best = best_slot(net, &best.0, s, &mut memo, rules)?;
-    }
-    (net.path_reversals(&best.1).len() < turns && order_cost(net, &best.1) < order_cost(net, path) - 0.001).then_some(best)
 }
 
 fn insert_at(old: &[u32], slot: usize, station: u32) -> Vec<u32> {

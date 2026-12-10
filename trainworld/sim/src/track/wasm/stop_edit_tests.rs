@@ -105,17 +105,9 @@ pub(super) fn detour_fixture() -> (TrackWorld, [u32; 4]) {
     (w, [a, x1, x2, b])
 }
 
-/// Stops added one at a time with `add_stop`, as the line tool's clicks add them.
-fn click(a: &mut TrackApi, id: u32, order: &[u32]) {
-    for &s in order {
-        assert_eq!(a.add_stop(id, s), 0, "{}", a.issues());
-    }
-}
-
-/// T-1899: stops that all lie along one way through the track run straight along it, whatever
-/// order they were clicked in, even where reversing at a stop would make a shorter route.
+/// T-5684: stop edits on the detour keep the order given; Sort stops gives the straight one.
 #[test]
-fn stops_along_a_way_round_run_straight() {
+fn t5684_detour_keeps_order_and_sort_straightens() {
     let orders: [[usize; 4]; 6] = [[0, 3, 1, 2], [0, 3, 2, 1], [3, 0, 1, 2], [1, 0, 3, 2], [0, 1, 3, 2], [2, 3, 0, 1]];
     for order in orders {
         let (w, s) = detour_fixture();
@@ -123,24 +115,31 @@ fn stops_along_a_way_round_run_straight() {
         a.w = w;
         let id = a.new_line_id();
         assert_eq!(a.set_line_with_trains(id, &[], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-        click(&mut a, id, &order.map(|k| s[k]));
-        let got = a.w.net.line_stops(id).to_vec();
-        let mut back = got.clone();
-        back.reverse();
-        assert!(got == s || back == s, "clicked {order:?}: stops {got:?}, want {s:?} either way");
-        assert!(a.line_reversals(id).is_empty() && a.line_end_turns(id).is_empty(), "clicked {order:?}");
+        for &k in &order {
+            let st = s[k];
+            let prev = a.w.net.line_stops(id).to_vec();
+            assert_eq!(a.add_stop(id, st), 0, "clicked {order:?}, add {st}: {}", a.issues());
+            let got = a.w.net.line_stops(id).to_vec();
+            assert!(got.contains(&st), "clicked {order:?}: {st} added, got {got:?}");
+            let kept: Vec<u32> = got.iter().copied().filter(|&x| x != st).collect();
+            assert_eq!(kept, prev, "clicked {order:?}: existing stops kept relative order");
+        }
+        assert!(!a.w.net.line_broken[id as usize], "clicked {order:?}: line runs");
     }
-    // stops set in an order that goes back and forth come out straight too
     let (w, [sa, x1, x2, sb]) = detour_fixture();
     let mut a = api();
     a.w = w;
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[sa, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.set_stops(id, &[x2, x1, sa, sb]), 0, "{}", a.issues());
-    assert_eq!(a.w.net.line_stops(id), &[sb, x2, x1, sa]);
-    assert!(a.line_reversals(id).is_empty());
+    assert_eq!(a.w.net.line_stops(id), &[x2, x1, sa, sb]);
+    assert!(!a.line_reversals(id).is_empty(), "trains reverse partway");
+    assert_eq!(a.sort_stops(id), 0, "{}", a.issues());
+    let sorted = a.w.net.line_stops(id).to_vec();
+    assert!(sorted == [sa, x1, x2, sb] || sorted == [sb, x2, x1, sa], "sorted {sorted:?}");
+    assert!(a.line_reversals(id).is_empty() && a.line_end_turns(id).is_empty());
     assert_eq!(a.set_stops(id, &[x1, sa, sb]), 0, "{}", a.issues());
-    assert_eq!(a.w.net.line_stops(id), &[sb, x1, sa]);
+    assert_eq!(a.w.net.line_stops(id), &[x1, sa, sb]);
 }
 
 /// No reversing limiter (capacity kind 9) on any of the line's nodes.
@@ -156,7 +155,7 @@ fn a_loop_that_only_goes_out_and_back_ends_where_it_turns() {
     let (w, [a, m, _, k]) = long_balloon();
     let mut api = api();
     api.w = w;
-    // the stops as given, which the game's own line setter would have straightened already
+    // the stops as given
     let id = crate::track::tests::line(&mut api.w, &[a, m, k, m, a], [6.0, 4.0, 2.0]);
     assert_eq!(api.line_loop(id), 2, "a balloon");
     // the line panel's cross on K: M twice in a row counts once
@@ -550,4 +549,32 @@ fn t5970_add_exact_stop_after_beats_cheaper_slot() {
     );
     let after_s = super::route_search::order_cost(&s.a.w.net, s.a.w.net.line_path(id));
     assert!(after_s > cheap_s + 1.0, "expected strictly costlier cycle ({after_s}s vs {cheap_s}s)");
+}
+
+/// T-5684 (R47): a stop edit keeps the order it is given; only Sort stops reorders the line's stops.
+#[test]
+fn t5684_stop_edits_keep_the_order_given() {
+    use crate::track::wasm::test_util::scenes;
+    let mut s = scenes::straight(2, 4000.0, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C"), (3500.0, "D")]);
+    let [a, b, c, d]: [u32; 4] = s.stations.try_into().unwrap();
+    let l = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l, &[a, d], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    if s.a.blueprint_cost() > 0.0 {
+        assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    }
+    assert_eq!(s.a.set_stops(l, &[b, a, c, d]), 0, "{}", s.a.issues());
+    assert_eq!(s.a.w.net.line_stops(l), &[b, a, c, d]);
+    assert_eq!(s.a.line_reversals(l), [1.0], "trains reverse at A");
+
+    assert_eq!(s.a.take_stop(l, c), 0, "{}", s.a.issues());
+    assert_eq!(s.a.w.net.line_stops(l), &[b, a, d]);
+
+    assert_eq!(s.a.add_stop(l, c), 0, "{}", s.a.issues());
+    let without_c: Vec<u32> = s.a.w.net.line_stops(l).iter().copied().filter(|&x| x != c).collect();
+    assert_eq!(without_c, [b, a, d], "existing stops keep their order when C is added");
+
+    assert_eq!(s.a.sort_stops(l), 0, "{}", s.a.issues());
+    let sorted = s.a.w.net.line_stops(l).to_vec();
+    assert!(sorted == [a, b, c, d] || sorted == [d, c, b, a], "sorted {sorted:?}");
+    assert!(s.a.line_reversals(l).is_empty());
 }

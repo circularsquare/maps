@@ -1,9 +1,6 @@
-//! T-3565: where a line's one-way stations go in its stops. A one-way station (`Network::leg_stop`)
-//! is served once a round trip, by the run whose track passes it, so its place comes from the
-//! track, never from the order it was added in. An open line's stops are a skeleton (every other
-//! stop, in the line's order) and a set of one-way stations: the skeleton is routed both ways and
-//! each one-way station goes in the gap where the run that passes it does. The same stations make
-//! the same line whatever order they were clicked in. Lines ordered by hand (T-2895) keep theirs.
+//! T-3565: where Sort stops puts a line's one-way stations.
+//! A one-way station is served once a round trip, by the run whose track passes it. Sort stops puts each in the gap
+//! of the other stops where the run passing it does (`flatten`). A stop edit keeps the place it was given (T-5684).
 
 use super::*;
 
@@ -126,48 +123,6 @@ fn place(net: &Network, skel: &[u32], legs: &[u32], memo: &mut HopMemo, rules: S
     (stops.len() < 2 || back_run_memo(net, &stops, &path, memo, rules).is_some()).then_some(((stops, path), by_cost))
 }
 
-/// `stops` with their one-way stations where `flatten` puts them, the skeleton kept in its order
-/// unless it turns back and a straighter one exists (T-1899, `straighten`); None for a line with
-/// none, or where `flatten` gives nothing.
-pub(super) fn ordered(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: StopRules) -> Option<(Vec<u32>, Vec<PathEntry>)> {
-    let (skel, legs) = split(net, stops)?;
-    let was = memo.tram;
-    memo.tram |= net.stops_tram(stops);
-    let skel = route_memo(net, &skel, memo, rules).and_then(|p| straighten(net, &skel, &p, rules)).map_or(skel, |s| s.0);
-    let out = flatten(net, &skel, &legs, memo, rules);
-    memo.tram = was;
-    out
-}
-
-/// A click adding `station` to an open line with `old` stops (`best_insert`): a one-way station
-/// joins the set, any other goes into the skeleton where `best_slot` puts it; then `flatten`.
-/// None when the line would have no one-way station, for `best_slot` over all the stops.
-pub(super) fn insert(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, rules: StopRules) -> Option<(Vec<u32>, Vec<PathEntry>)> {
-    // T-3889: a memo shared by every station tried (`stop_tiers`) keeps the line's own kind after
-    let was = memo.tram;
-    let out = insert_in(net, old, station, memo, rules);
-    memo.tram = was;
-    out
-}
-
-fn insert_in(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, rules: StopRules) -> Option<(Vec<u32>, Vec<PathEntry>)> {
-    if old.contains(&station) || closed(old) || !old.iter().chain(std::iter::once(&station)).any(|&s| net.leg_heading(s).is_some()) {
-        return None;
-    }
-    memo.tram |= net.stops_tram(old) || net.tram_stop(station);
-    let (mut legs, skel): (Vec<u32>, Vec<u32>) = old.iter().partition(|&&s| net.leg_stop(s));
-    let skel = if net.leg_stop(station) {
-        legs.push(station);
-        skel
-    } else {
-        best_slot(net, &skel, station, memo, rules)?.0
-    };
-    if legs.is_empty() {
-        return None;
-    }
-    flatten(net, &skel, &legs, memo, rules)
-}
-
 /// `sort_stops` for a line with one-way stations: the skeleton put in again one stop at a time as
 /// clicks would, then `flatten`. None for a line with none.
 pub(super) fn sorted(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: StopRules) -> Option<(Vec<u32>, Vec<PathEntry>)> {
@@ -180,31 +135,3 @@ pub(super) fn sorted(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: St
     flatten(net, &s, &legs, memo, rules)
 }
 
-/// The stops and path a simple rail line has once `ordered` is applied to it, None where its stops are already in
-/// that order: a load rewrites a line that is not hand-ordered to it, so a line that is to stay as it is must not
-/// differ (T-3980). Only the order counts: a line's path is its cycle's, never `ordered`'s stop-to-stop one.
-pub(super) fn straightened(net: &Network, l: u32) -> Option<(Vec<u32>, Vec<PathEntry>)> {
-    let (stops, path) = ordered(net, net.line_stops(l), &mut HopMemo::new(), net.line_rules(l))?;
-    (stops != net.line_stops(l)).then_some((stops, path))
-}
-
-/// Every open rail line of a loaded save, not ordered by hand, with its one-way stations where
-/// `ordered` puts them: saved before the rule, a line could reach one only by turning back and
-/// looping the pair. Adds the lines changed to `changed`.
-pub(super) fn straighten_legs(net: &mut Network, changed: &mut Vec<u32>) {
-    for l in 0..net.line_count() as u32 {
-        if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || net.line_keeps_order(l) {
-            continue;
-        }
-        // T-5416: a Pinned run stop is the player's own order; rewriting its stops would drop the kept return
-        if crate::track::runs::any_pinned(&net.line_runs[l as usize]) {
-            continue;
-        }
-        let Some((stops, path)) = straightened(net, l) else { continue };
-        let mut d = net.line_data(l).unwrap();
-        (d.stops, d.path, d.back) = (stops, path, None);
-        if net.set_line(l, Some(d)).is_ok() {
-            changed.push(l);
-        }
-    }
-}

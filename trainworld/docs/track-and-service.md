@@ -1579,13 +1579,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   platforms) is taken by the run that can reach it without turning back more often (T-3651, `leg_run`, `take_legs`);
   one no run can take that way is routed through as any stop. The other run keeps the stop in its per-stop arrays as a pass (`run.pass`,
   `Run::away`; placed at its path's node nearest the station; no dwell, no riders, no departures there). A one-way
-  station's place in the stop list comes from the track, never from click order: the line's other stops are a
-  skeleton in the line's order (a click puts a new one where `best_slot` puts it), its one-way stations a set, each
-  put in the skeleton's gap where the run passing it does, run 0's in its order, then run 1's reversed (`flatten`);
-  those past the skeleton's ends go in where they cost least, the skeleton tried both ways round. So the same
-  stations make the same line whatever order they were clicked in, up to its direction. Every stop edit (click, set,
-  drop, end, sort, a passed station stopped at) and every line of a loaded save go through it; a line ordered by hand
-  (T-2895) keeps the player's order and is still served once at each. Clicked alone, a one-way station is a two-way
+  station keeps the place its click or the player's order gave it, served once at each wherever it is (T-5684).
+  Sort stops puts the line's one-way stations in the gap of its other stops where the run passing each does (`flatten`):
+  run 0's in its order, then run 1's reversed; those past the other stops' ends go where they cost least. Clicked alone, a one-way station is a two-way
   stop by its pick on the other leg (above); listed with that station, each is a stop of its own served one way
   (T-3605, Anita 2026-11-17), so the stop list and its half dot say where trains stop, and taking one of two side by
   side out leaves the other served one way (its pick is not made again). Shift-clicked, a one-way station's stop
@@ -1605,8 +1601,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   without stopping or keeps to other track. Its way is the one that makes sense: of the two, the one whose line turns
   back fewer times over both runs; on a tie the way it had, or for one just set, the way the line goes there in its
   stop list. Every stop edit weighs it again (a side kept leaves the edit's own route), so a stop set before the
-  station on the other leg is added turns to the other way once that station is a stop. Unlike a one-way station its place in the stop list comes from the
-  clicks, as any other stop's, except that a new one is put in with each side tried (`one_way_insert`, T-4678): the slot and side whose
+  station on the other leg is added turns to the other way once that station is a stop. A shift-click on a station on
+  one-way track (`leg_stop`) goes through the click pricer (`best_runs`) with no stand-in pick (T-5684); a two-way
+  station made one-way by the player (`can_one_stop`) tries each side (`one_way_insert`, T-4678): the slot and side whose
   route, both runs, turns back fewest times, then costs least. So a stop on each leg of a split single goes in side by
   side, one run serving each, not at the line's start with the line running out and back over the same track. A stop at an end, or of a loop, is served as any stop while it is one. Shift-clicked
   again, it is served both ways. Taken out, it loses the setting. Saved in the runs (`LRS1`, a pinned stop); `LOS1` is read from older saves. The case: legs that split and
@@ -1654,9 +1651,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   out and back (`TrackApi::line_visits`: per visit the run, the stop's place in the list, the station the run stops at there
   and whether it stops or goes by). A stop point is what a run already has: the station it stops at (the stop's own
   platform, a stored pick, a one-way stop's side, `plats`), so the switch is one undoable edit that changes no run,
-  stop time, path or demand array, and switching back restores the line's data exactly. What exact changes is that
-  the line keeps the order it has (`LineData::keeps_order`: no stop edit or reroute pass puts its stops in a straighter
-  one), as a line ordered by hand does. No bus or ferry line is exact; a copy of an exact line is. The line
+  stop time, path or demand array, and switching back restores the line's data exactly. What exact changes is
+  pinned stop points and Add a stop after (E23); every line keeps the order it has (T-5684). No bus or ferry line is exact; a copy of an exact line is. The line
   panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). When a stop edit extends an open line
   past a shared end, the arriving copy keeps its pin and the departing copy turns Auto so the router settles it
   (`runs::free_passed_ends`, E21, T-5685). Left for later (T-3981, T-4897, T-2920):
@@ -1756,9 +1752,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   no fixed reversal penalty; a hop given only the side it arrived by never reverses there); stop-insertion
   pricing (`choose_runs`, T-5685) compares the line's pass through the station or the four straight-line-nearest slots on
   the one cycle router (`route_existing` + `line_cycle_cost`), ranking by routed cycle time in effective seconds alone
-  (real reversal dwell and turnaround are already in that time, with no extra reversal charge in `choose_runs`; on
-  simple lines, `simple_split` → `straighten` still applies T-1899's metres charge — twice the route's length, at least
-  5 km, `order_cost` / `REVERSAL_INSERT_M` — before pricing, until T-5684). A reversing train
+  (real reversal dwell and turnaround are already in that time, with no extra reversal charge in `choose_runs`). A reversing train
   stands the line's turnaround there, not its dwell; its middle stands d short of the node on
   arrival and leaves from d past it in the run's unfolded offsets (`Run::jump`, the same place on
   the ground; d is half the train at a through station, half the platform at a dead end, half the
@@ -1840,13 +1834,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   trailing `LMN1` block (lines once in manual mode) loads each listed line whose stops and path read the same both ways
   (`[A, B, C, B, A]`) as its open line (`[A, B, C]`, both ways, not hand ordered; `save::fold_manual`); any other
   listed line loads as the normal line with those stops. Nothing writes the block now.
-  Empty and one-stop lines are valid inactive drafts with an empty path. Stop edits use the same
-  turn-valid route search for every insertion position, choosing minimum total path length plus
-  the reversal penalty (append wins ties); an open line whose edited route reverses is tried again
-  stop by stop and takes a straighter order where one exists (`straighten`, T-1899), unless its order
-  was set by hand (T-2895, `LineData::hand`: set by `order_stops`, cleared by `sort_stops`, carried by
+  Empty and one-stop lines are valid inactive drafts with an empty path. A stop edit keeps the order it is given
+  (T-5684); the hand bit (T-2895, `LineData::hand`: set by `order_stops`, cleared by `sort_stops`, carried by
   undo and a copy, never set on a bus or ferry line; saved as a trailing `LHO1` block listing those
-  lines, without which none is). Copying preserves stops, exact path, dwell, turnaround, cars,
+  lines, without which none is) keeps Sort stops showing. Copying preserves stops, exact path, dwell, turnaround, cars,
   colour and custom badge as independent inputs, and starts with no trains (counts at 0, or a
   headway line's headways at none) until the player sets them, so a copy never doubles a
   service (T-1161); edits and removal are undoable.
