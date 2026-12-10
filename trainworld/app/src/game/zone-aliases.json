@@ -25,12 +25,12 @@
 "sao": ["São Paulo de Piratininga", "Guarulhos", "São Bernardo do Campo", "Santo André", "Osasco", "Mogi das Cruzes"],
 "lag": ["Ikeja", "Ikorodu", "Victoria Island", "Epe"],
 "aom": ["青森市", "Hachinohe", "八戸市", "Hirosaki", "弘前市", "Towada", "十和田市", "Mutsu", "むつ市", "Goshogawara", "五所川原市"],
-"iwt": ["Morioka", "盛岡市", "Ōshū", "奥州市", "Ichinoseki", "一関市", "Hanamaki", "花巻市"],
+"iwt": ["Morioka", "盛岡市", "Ōshū", "奥州市", "Ichinoseki", "一関市", "Hanamaki", "花巻市", "Kitakami", "北上市", "Takizawa", "滝沢市"],
 "akt": ["秋田市", "Yokote", "横手市", "Daisen", "大仙市", "Yurihonjo", "由利本荘市", "Odate", "大館市", "大館", "字大館", "Noshiro", "能代市"],
 "ygt": ["山形市", "Tsuruoka", "鶴岡市", "Sakata", "酒田市", "Yonezawa", "米沢市", "Tendo", "天童市", "大字天童", "Higashine", "東根市"],
 "fks": ["Iwaki", "いわき市", "Koriyama", "郡山市", "福島市", "Aizuwakamatsu", "会津若松市", "Sukagawa", "須賀川市", "Shirakawa", "白河市"],
 "tcg": ["Utsunomiya", "宇都宮市", "Oyama", "小山市", "大字小山", "栃木市", "Ashikaga", "足利市", "Sano", "佐野市", "Nasushiobara", "那須塩原市"],
-"gnm": ["Takasaki", "高崎市", "Maebashi", "前橋市", "Ota", "太田市", "Isesaki", "伊勢崎市"],
+"gnm": ["Takasaki", "高崎市", "Maebashi", "前橋市", "Ota", "太田市", "Isesaki", "伊勢崎市", "Kiryu", "桐生市", "Shibukawa", "渋川市", "渋川"],
 "nig": ["新潟市", "Nagaoka", "長岡市", "Joetsu", "上越市", "Shibata", "新発田市", "Sanjo", "三条市", "Kashiwazaki", "柏崎市"],
 "tym": ["富山市", "Takaoka", "高岡市", "Imizu", "射水市", "Nanto", "南砺市", "Tonami", "砺波市", "Himi", "氷見市"],
 "isk": ["Kanazawa", "金沢市", "Hakusan", "白山市", "Komatsu", "小松市", "Kaga", "加賀市", "Nonoichi", "野々市市", "Nanao", "七尾市"],
@@ -4049,5 +4049,6 @@
 "xaa": ["Ust-Kut", "Усть-Кут", "Zheleznogorsk-Ilimsky", "Железногорск-Илимский"],
 "sif": ["Симферополь", "Yevpatoriya", "Евпатория", "Dzhankoy", "Джанкой", "Krasnoperekopsk", "Красноперекопск", "Saky", "Саки", "Armyansk", "Армянск", "Армянский Базар"],
 "sel": ["Севастополь", "Ахтиар", "Yalta", "Ялта", "Alushta", "Алушта", "Bakhchysarai", "Бахчисарай", "Bağçasaray", "Balaklava", "Балаклава"],
-"kcx": ["Керчь", "Пантікапей", "Feodosia", "Феодосия"]
+"kcx": ["Керчь", "Пантікапей", "Feodosia", "Феодосия"],
+"ang": ["City of Angeles", "San Fernando", "Mabalacat", "Lubao", "Mexico", "Porac"]
 }

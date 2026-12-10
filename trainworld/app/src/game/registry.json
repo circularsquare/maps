@@ -38310,6 +38310,10 @@
       {
         "name": "Kerch",
         "regionName": "Kerch region"
+      },
+      {
+        "name": "Angeles",
+        "regionName": "Angeles region"
       }
     ],
     "rule": {
@@ -157140,7 +157144,7 @@
       ],
       "place": 8930,
       "country": "PH",
-      "localTrips": 9557098.0,
+      "localTrips": 9556311.0,
       "realm": "visayas"
     },
     {
@@ -157165,7 +157169,7 @@
       ],
       "place": 8931,
       "country": "PH",
-      "localTrips": 5579675.0,
+      "localTrips": 5579882.0,
       "realm": "mindanao"
     },
     {
@@ -157191,7 +157195,7 @@
       ],
       "place": 8932,
       "country": "PH",
-      "localTrips": 3361212.0,
+      "localTrips": 3361297.0,
       "realm": "mindanao"
     },
     {
@@ -157217,7 +157221,7 @@
       ],
       "place": 8933,
       "country": "PH",
-      "localTrips": 3030531.0,
+      "localTrips": 3030575.0,
       "realm": "visayas"
     },
     {
@@ -157243,7 +157247,7 @@
       ],
       "place": 8934,
       "country": "PH",
-      "localTrips": 2495328.0,
+      "localTrips": 2495208.0,
       "realm": "luzon"
     },
     {
@@ -157269,7 +157273,7 @@
       ],
       "place": 8935,
       "country": "PH",
-      "localTrips": 2801019.0,
+      "localTrips": 2800887.0,
       "realm": "visayas"
     },
     {
@@ -157295,7 +157299,7 @@
       ],
       "place": 8936,
       "country": "PH",
-      "localTrips": 2827793.0,
+      "localTrips": 2747074.0,
       "realm": "luzon"
     },
     {
@@ -157321,7 +157325,7 @@
       ],
       "place": 8937,
       "country": "PH",
-      "localTrips": 2508498.0,
+      "localTrips": 2508951.0,
       "realm": "visayas"
     },
     {
@@ -157347,7 +157351,7 @@
       ],
       "place": 8938,
       "country": "PH",
-      "localTrips": 1672945.0,
+      "localTrips": 1672919.0,
       "realm": "mindanao"
     },
     {
@@ -157373,7 +157377,7 @@
       ],
       "place": 8939,
       "country": "PH",
-      "localTrips": 2126511.0,
+      "localTrips": 2125299.0,
       "realm": "luzon"
     },
     {
@@ -157399,7 +157403,7 @@
       ],
       "place": 8940,
       "country": "PH",
-      "localTrips": 1597219.0,
+      "localTrips": 1596793.0,
       "realm": "luzon"
     },
     {
@@ -157424,7 +157428,7 @@
       ],
       "place": 8941,
       "country": "PH",
-      "localTrips": 71418134.0,
+      "localTrips": 71191242.0,
       "realm": "luzon"
     },
     {
@@ -157450,7 +157454,7 @@
       ],
       "place": 8942,
       "country": "PH",
-      "localTrips": 1515232.0,
+      "localTrips": 1515433.0,
       "realm": "mindanao"
     },
     {
@@ -157476,7 +157480,7 @@
       ],
       "place": 8943,
       "country": "PH",
-      "localTrips": 1666497.0,
+      "localTrips": 1666579.0,
       "realm": "luzon"
     },
     {
@@ -157502,7 +157506,7 @@
       ],
       "place": 8944,
       "country": "PH",
-      "localTrips": 1637452.0,
+      "localTrips": 1637493.0,
       "realm": "mindanao"
     },
     {
@@ -157528,7 +157532,7 @@
       ],
       "place": 8945,
       "country": "PH",
-      "localTrips": 1360849.0,
+      "localTrips": 1360134.0,
       "realm": "luzon"
     },
     {
@@ -157554,7 +157558,7 @@
       ],
       "place": 8946,
       "country": "PH",
-      "localTrips": 1589841.0,
+      "localTrips": 1589729.0,
       "realm": "visayas"
     },
     {
@@ -157580,7 +157584,7 @@
       ],
       "place": 8947,
       "country": "PH",
-      "localTrips": 2943017.0,
+      "localTrips": 2943070.0,
       "realm": "mindanao"
     },
     {
@@ -157606,7 +157610,7 @@
       ],
       "place": 8948,
       "country": "PH",
-      "localTrips": 1245945.0,
+      "localTrips": 1245964.0,
       "realm": "mindanao"
     },
     {
@@ -157632,7 +157636,7 @@
       ],
       "place": 8949,
       "country": "PH",
-      "localTrips": 868250.0,
+      "localTrips": 868266.0,
       "realm": "mindanao"
     },
     {
@@ -157658,7 +157662,7 @@
       ],
       "place": 8950,
       "country": "PH",
-      "localTrips": 1223207.0,
+      "localTrips": 1223025.0,
       "realm": "visayas"
     },
     {
@@ -157684,7 +157688,7 @@
       ],
       "place": 8951,
       "country": "PH",
-      "localTrips": 1237170.0,
+      "localTrips": 1237095.0,
       "realm": "visayas"
     },
     {
@@ -157710,7 +157714,7 @@
       ],
       "place": 8952,
       "country": "PH",
-      "localTrips": 1143685.0,
+      "localTrips": 1143535.0,
       "realm": "luzon"
     },
     {
@@ -157736,7 +157740,7 @@
       ],
       "place": 8953,
       "country": "PH",
-      "localTrips": 1573890.0,
+      "localTrips": 1530205.0,
       "realm": "luzon"
     },
     {
@@ -157762,7 +157766,7 @@
       ],
       "place": 8954,
       "country": "PH",
-      "localTrips": 666684.0,
+      "localTrips": 666637.0,
       "realm": "visayas"
     },
     {
@@ -157788,7 +157792,7 @@
       ],
       "place": 8955,
       "country": "PH",
-      "localTrips": 545167.0,
+      "localTrips": 545173.0,
       "realm": "mindanao"
     },
     {
@@ -157814,7 +157818,7 @@
       ],
       "place": 8956,
       "country": "PH",
-      "localTrips": 495242.0,
+      "localTrips": 495243.0,
       "realm": "visayas"
     },
     {
@@ -157840,7 +157844,7 @@
       ],
       "place": 8957,
       "country": "PH",
-      "localTrips": 1615978.0,
+      "localTrips": 1616361.0,
       "realm": "mindanao"
     },
     {
@@ -157866,7 +157870,7 @@
       ],
       "place": 8958,
       "country": "PH",
-      "localTrips": 1574964.0,
+      "localTrips": 1575026.0,
       "realm": "luzon"
     },
     {
@@ -157892,7 +157896,7 @@
       ],
       "place": 8959,
       "country": "PH",
-      "localTrips": 257234.0,
+      "localTrips": 257405.0,
       "realm": "visayas"
     },
     {
@@ -157918,7 +157922,7 @@
       ],
       "place": 8960,
       "country": "PH",
-      "localTrips": 180013.0,
+      "localTrips": 179896.0,
       "realm": "luzon"
     },
     {
@@ -157944,7 +157948,7 @@
       ],
       "place": 8961,
       "country": "PH",
-      "localTrips": 136727.0,
+      "localTrips": 136759.0,
       "realm": "luzon"
     },
     {
@@ -157970,7 +157974,7 @@
       ],
       "place": 8962,
       "country": "PH",
-      "localTrips": 2899934.0,
+      "localTrips": 2899445.0,
       "realm": "luzon"
     },
     {
@@ -157996,7 +158000,7 @@
       ],
       "place": 8963,
       "country": "PH",
-      "localTrips": 2898055.0,
+      "localTrips": 2897721.0,
       "realm": "luzon"
     },
     {
@@ -158022,7 +158026,7 @@
       ],
       "place": 8964,
       "country": "PH",
-      "localTrips": 4149224.0,
+      "localTrips": 4040459.0,
       "realm": "luzon"
     },
     {
@@ -158048,7 +158052,7 @@
       ],
       "place": 8965,
       "country": "PH",
-      "localTrips": 3678296.0,
+      "localTrips": 3677912.0,
       "realm": "luzon"
     },
     {
@@ -158074,7 +158078,7 @@
       ],
       "place": 8966,
       "country": "PH",
-      "localTrips": 3241357.0,
+      "localTrips": 3219256.0,
       "realm": "luzon"
     },
     {
@@ -158100,7 +158104,7 @@
       ],
       "place": 8967,
       "country": "PH",
-      "localTrips": 3465751.0,
+      "localTrips": 3465848.0,
       "realm": "mindanao"
     },
     {
@@ -158126,7 +158130,7 @@
       ],
       "place": 8968,
       "country": "PH",
-      "localTrips": 3157475.0,
+      "localTrips": 3157587.0,
       "realm": "mindanao"
     },
     {
@@ -158152,7 +158156,7 @@
       ],
       "place": 8969,
       "country": "PH",
-      "localTrips": 3136052.0,
+      "localTrips": 3136213.0,
       "realm": "luzon"
     },
     {
@@ -158178,7 +158182,7 @@
       ],
       "place": 8970,
       "country": "PH",
-      "localTrips": 2894497.0,
+      "localTrips": 2894685.0,
       "realm": "mindanao"
     },
     {
@@ -158204,7 +158208,7 @@
       ],
       "place": 8971,
       "country": "PH",
-      "localTrips": 3375481.0,
+      "localTrips": 3375141.0,
       "realm": "mindanao"
     },
     {
@@ -158230,7 +158234,7 @@
       ],
       "place": 8972,
       "country": "PH",
-      "localTrips": 2805899.0,
+      "localTrips": 2805949.0,
       "realm": "mindanao"
     },
     {
@@ -158256,7 +158260,7 @@
       ],
       "place": 8973,
       "country": "PH",
-      "localTrips": 2900032.0,
+      "localTrips": 2899885.0,
       "realm": "luzon"
     },
     {
@@ -158282,7 +158286,7 @@
       ],
       "place": 8974,
       "country": "PH",
-      "localTrips": 2609471.0,
+      "localTrips": 2609388.0,
       "realm": "visayas"
     },
     {
@@ -158308,7 +158312,7 @@
       ],
       "place": 8975,
       "country": "PH",
-      "localTrips": 2728910.0,
+      "localTrips": 2728791.0,
       "realm": "mindanao"
     },
     {
@@ -158334,7 +158338,7 @@
       ],
       "place": 8976,
       "country": "PH",
-      "localTrips": 2636112.0,
+      "localTrips": 2636242.0,
       "realm": "mindanao"
     },
     {
@@ -158360,7 +158364,7 @@
       ],
       "place": 8977,
       "country": "PH",
-      "localTrips": 2874669.0,
+      "localTrips": 2874567.0,
       "realm": "luzon"
     },
     {
@@ -158386,7 +158390,7 @@
       ],
       "place": 8978,
       "country": "PH",
-      "localTrips": 2378152.0,
+      "localTrips": 2378222.0,
       "realm": "mindanao"
     },
     {
@@ -158412,7 +158416,7 @@
       ],
       "place": 8979,
       "country": "PH",
-      "localTrips": 2670022.0,
+      "localTrips": 2670221.0,
       "realm": "luzon"
     },
     {
@@ -158438,7 +158442,7 @@
       ],
       "place": 8980,
       "country": "PH",
-      "localTrips": 2535644.0,
+      "localTrips": 2534699.0,
       "realm": "luzon"
     },
     {
@@ -158464,7 +158468,7 @@
       ],
       "place": 8981,
       "country": "PH",
-      "localTrips": 2425916.0,
+      "localTrips": 2425628.0,
       "realm": "luzon"
     },
     {
@@ -158490,7 +158494,7 @@
       ],
       "place": 8982,
       "country": "PH",
-      "localTrips": 2357814.0,
+      "localTrips": 2357901.0,
       "realm": "mindanao"
     },
     {
@@ -158516,7 +158520,7 @@
       ],
       "place": 8983,
       "country": "PH",
-      "localTrips": 1275695.0,
+      "localTrips": 1275671.0,
       "realm": "visayas"
     },
     {
@@ -158542,7 +158546,7 @@
       ],
       "place": 8984,
       "country": "PH",
-      "localTrips": 2033563.0,
+      "localTrips": 2033179.0,
       "realm": "visayas"
     },
     {
@@ -158568,7 +158572,7 @@
       ],
       "place": 8985,
       "country": "PH",
-      "localTrips": 2243683.0,
+      "localTrips": 2243931.0,
       "realm": "luzon"
     },
     {
@@ -158594,7 +158598,7 @@
       ],
       "place": 8986,
       "country": "PH",
-      "localTrips": 1575702.0,
+      "localTrips": 1575912.0,
       "realm": "luzon"
     },
     {
@@ -158620,7 +158624,7 @@
       ],
       "place": 8987,
       "country": "PH",
-      "localTrips": 1933786.0,
+      "localTrips": 1933305.0,
       "realm": "visayas"
     },
     {
@@ -158646,7 +158650,7 @@
       ],
       "place": 8988,
       "country": "PH",
-      "localTrips": 2056197.0,
+      "localTrips": 2056286.0,
       "realm": "visayas"
     },
     {
@@ -158672,7 +158676,7 @@
       ],
       "place": 8989,
       "country": "PH",
-      "localTrips": 1954124.0,
+      "localTrips": 1950518.0,
       "realm": "luzon"
     },
     {
@@ -158698,7 +158702,7 @@
       ],
       "place": 8990,
       "country": "PH",
-      "localTrips": 2176812.0,
+      "localTrips": 2176871.0,
       "realm": "luzon"
     },
     {
@@ -158724,7 +158728,7 @@
       ],
       "place": 8991,
       "country": "PH",
-      "localTrips": 2068077.0,
+      "localTrips": 2068018.0,
       "realm": "visayas"
     },
     {
@@ -158750,7 +158754,7 @@
       ],
       "place": 8992,
       "country": "PH",
-      "localTrips": 2490525.0,
+      "localTrips": 2490324.0,
       "realm": "luzon"
     },
     {
@@ -158776,7 +158780,7 @@
       ],
       "place": 8993,
       "country": "PH",
-      "localTrips": 2252672.0,
+      "localTrips": 2252699.0,
       "realm": "mindanao"
     },
     {
@@ -158802,7 +158806,7 @@
       ],
       "place": 8994,
       "country": "PH",
-      "localTrips": 3318607.0,
+      "localTrips": 3318735.0,
       "realm": "visayas"
     },
     {
@@ -158828,7 +158832,7 @@
       ],
       "place": 8995,
       "country": "PH",
-      "localTrips": 2144387.0,
+      "localTrips": 2144436.0,
       "realm": "luzon"
     },
     {
@@ -158854,7 +158858,7 @@
       ],
       "place": 8996,
       "country": "PH",
-      "localTrips": 1513400.0,
+      "localTrips": 1512748.0,
       "realm": "luzon"
     },
     {
@@ -158880,7 +158884,7 @@
       ],
       "place": 8997,
       "country": "PH",
-      "localTrips": 1731621.0,
+      "localTrips": 1731664.0,
       "realm": "mindanao"
     },
     {
@@ -158906,7 +158910,7 @@
       ],
       "place": 8998,
       "country": "PH",
-      "localTrips": 1732961.0,
+      "localTrips": 1733020.0,
       "realm": "mindanao"
     },
     {
@@ -158932,7 +158936,7 @@
       ],
       "place": 8999,
       "country": "PH",
-      "localTrips": 3543184.0,
+      "localTrips": 3543227.0,
       "realm": "visayas"
     },
     {
@@ -158958,7 +158962,7 @@
       ],
       "place": 9000,
       "country": "PH",
-      "localTrips": 1747196.0,
+      "localTrips": 1747197.0,
       "realm": "luzon"
     },
     {
@@ -158984,7 +158988,7 @@
       ],
       "place": 9001,
       "country": "PH",
-      "localTrips": 1640108.0,
+      "localTrips": 1640158.0,
       "realm": "mindanao"
     },
     {
@@ -159010,7 +159014,7 @@
       ],
       "place": 9002,
       "country": "PH",
-      "localTrips": 1722360.0,
+      "localTrips": 1722428.0,
       "realm": "mindanao"
     },
     {
@@ -159036,7 +159040,7 @@
       ],
       "place": 9003,
       "country": "PH",
-      "localTrips": 1790966.0,
+      "localTrips": 1790978.0,
       "realm": "mindanao"
     },
     {
@@ -159062,7 +159066,7 @@
       ],
       "place": 9004,
       "country": "PH",
-      "localTrips": 1556706.0,
+      "localTrips": 1556639.0,
       "realm": "visayas"
     },
     {
@@ -159088,7 +159092,7 @@
       ],
       "place": 9005,
       "country": "PH",
-      "localTrips": 1569183.0,
+      "localTrips": 1569148.0,
       "realm": "luzon"
     },
     {
@@ -159114,7 +159118,7 @@
       ],
       "place": 9006,
       "country": "PH",
-      "localTrips": 1632045.0,
+      "localTrips": 1632090.0,
       "realm": "visayas"
     },
     {
@@ -159140,7 +159144,7 @@
       ],
       "place": 9007,
       "country": "PH",
-      "localTrips": 3320003.0,
+      "localTrips": 3319978.0,
       "realm": "luzon"
     },
     {
@@ -159166,7 +159170,7 @@
       ],
       "place": 9008,
       "country": "PH",
-      "localTrips": 1379469.0,
+      "localTrips": 1378586.0,
       "realm": "visayas"
     },
     {
@@ -159192,7 +159196,7 @@
       ],
       "place": 9009,
       "country": "PH",
-      "localTrips": 1456242.0,
+      "localTrips": 1456172.0,
       "realm": "visayas"
     },
     {
@@ -159218,7 +159222,7 @@
       ],
       "place": 9010,
       "country": "PH",
-      "localTrips": 1454166.0,
+      "localTrips": 1454465.0,
       "realm": "visayas"
     },
     {
@@ -159244,7 +159248,7 @@
       ],
       "place": 9011,
       "country": "PH",
-      "localTrips": 1461461.0,
+      "localTrips": 1461506.0,
       "realm": "visayas"
     },
     {
@@ -159270,7 +159274,7 @@
       ],
       "place": 9012,
       "country": "PH",
-      "localTrips": 1396835.0,
+      "localTrips": 1396900.0,
       "realm": "mindanao"
     },
     {
@@ -159296,7 +159300,7 @@
       ],
       "place": 9013,
       "country": "PH",
-      "localTrips": 1795944.0,
+      "localTrips": 1795988.0,
       "realm": "mindanao"
     },
     {
@@ -159322,7 +159326,7 @@
       ],
       "place": 9014,
       "country": "PH",
-      "localTrips": 1458622.0,
+      "localTrips": 1458901.0,
       "realm": "luzon"
     },
     {
@@ -159348,7 +159352,7 @@
       ],
       "place": 9015,
       "country": "PH",
-      "localTrips": 1399590.0,
+      "localTrips": 1399716.0,
       "realm": "luzon"
     },
     {
@@ -159374,7 +159378,7 @@
       ],
       "place": 9016,
       "country": "PH",
-      "localTrips": 1403227.0,
+      "localTrips": 1346508.0,
       "realm": "luzon"
     },
     {
@@ -159400,7 +159404,7 @@
       ],
       "place": 9017,
       "country": "PH",
-      "localTrips": 1939433.0,
+      "localTrips": 1939751.0,
       "realm": "luzon"
     },
     {
@@ -159426,7 +159430,7 @@
       ],
       "place": 9018,
       "country": "PH",
-      "localTrips": 1577902.0,
+      "localTrips": 1578095.0,
       "realm": "mindanao"
     },
     {
@@ -159452,7 +159456,7 @@
       ],
       "place": 9019,
       "country": "PH",
-      "localTrips": 1148944.0,
+      "localTrips": 1149065.0,
       "realm": "luzon"
     },
     {
@@ -159478,7 +159482,7 @@
       ],
       "place": 9020,
       "country": "PH",
-      "localTrips": 1170755.0,
+      "localTrips": 1170902.0,
       "realm": "luzon"
     },
     {
@@ -159504,7 +159508,7 @@
       ],
       "place": 9021,
       "country": "PH",
-      "localTrips": 968579.0,
+      "localTrips": 966692.0,
       "realm": "luzon"
     },
     {
@@ -159530,7 +159534,7 @@
       ],
       "place": 9022,
       "country": "PH",
-      "localTrips": 890605.0,
+      "localTrips": 890660.0,
       "realm": "mindanao"
     },
     {
@@ -159556,7 +159560,7 @@
       ],
       "place": 9023,
       "country": "PH",
-      "localTrips": 843837.0,
+      "localTrips": 843806.0,
       "realm": "visayas"
     },
     {
@@ -160543,7 +160547,7 @@
       ],
       "place": 9064,
       "country": "PH",
-      "localTrips": 1319502.0,
+      "localTrips": 1318702.0,
       "realm": "mindanao"
     },
     {
@@ -160569,7 +160573,7 @@
       ],
       "place": 9065,
       "country": "PH",
-      "localTrips": 334391.0,
+      "localTrips": 334423.0,
       "realm": "visayas"
     },
     {
@@ -160595,7 +160599,7 @@
       ],
       "place": 9066,
       "country": "PH",
-      "localTrips": 73532.0,
+      "localTrips": 73573.0,
       "realm": "luzon"
     },
     {
@@ -165105,6 +165109,31 @@
       "country": "RU",
       "localTrips": 1170042.0,
       "realm": "ru-west"
+    },
+    {
+      "id": "ang",
+      "name": "Angeles",
+      "origin": {
+        "lon": 120.5887,
+        "lat": 15.145
+      },
+      "center": [
+        120.5887,
+        15.145
+      ],
+      "zoom": 11.2,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.105,
+        14.723,
+        120.93,
+        15.349
+      ],
+      "place": 9573,
+      "country": "PH",
+      "localTrips": 7599837.0,
+      "realm": "luzon"
     }
   ]
 }
