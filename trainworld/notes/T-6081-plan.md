@@ -1,0 +1,163 @@
+# T-6081 plan: track laid back onto loose ends meets them one to one
+
+Written 12-10 against master ecf944be5 (T-5880 landed at 368fd8dc9: `end_target_offs` already reads push-free
+offsets, so the station-end push copy in the diagnosis is gone). From reading only; nothing run. Paths are under
+`trainworld/sim/src/track/` unless they start with `app/`. Sources: artifacts/trainworld/review/t6081-diagnosis-2026-12-10.md,
+her shots her-8800-2026-12-10/quad-rejoin-1..4. Rules: track-rules R5, R9, R13, R36, R55; notes/track-single-unit.md.
+
+## Simplest model and invariant
+- **Decide the far end once.** Today three steps each read their own view: targets from one piece
+  (`end_target_offs`, "narrower shifted piece across"), pairs from every end (`nearest_pairs`), ways from the laid
+  default. At a loose node (nothing on the route's side), `bundle_pick` reads every piece there as one list of track
+  ends, left to right; the k picked ends are the targets, the pairs (one each, `bundle_ends`) and the preview dots.
+- **Ways are not written.** The pairs are the one stored truth; an automatic track's way already comes from what it
+  connects to (`bundle_ways`, 3+ today, doubles after T-6082). A copy of the far end's ways onto the new tracks would be
+  a second owner of the same fact, and T-6080's set mark would then call them set.
+- **Invariant I-6081:** every track of a 2+ route ending at a loose node is paired with exactly one track end there,
+  the k ends side by side in the node's lateral order, ends on that end's rail (R5), and runs the way its pairs give;
+  where a new track's two ends make it run into a track running the other way, the route is refused naming that track.
+  A node with no track on one side shows no converging or diverging marker.
+- **Why nothing simpler:** fixing the targets alone (centre on all ends) leaves the double's X (per-port pairs) and,
+  when there are more ends than tracks, a second choice of which ends; fixing the pairs alone (1:1 for 2+) leaves the
+  rails on one piece's middle, so they cross. Both read the same pick, so the pick is the thing to make once.
+- **Single track is left as it is:** a single drawn to several pieces is a turnout onto each (wiki "Single-lead
+  junctions"); only 2+ tracks are tracks side by side that meet ends one to one.
+
+## Two landings (110 min together, over one run, so split; the marker first)
+- **L1, new task "A loose track end shows no converging marker" (about 20 min, Neon, any time).**
+- **L2, T-6081 "Track laid onto loose ends meets them one to one" (about 90 min, Neon) {after: L1, T-6082}.**
+  Before T-6082 a new double keeps the running side's ways whatever it joins, so a 1:1 join against them would be
+  refused where today it lays an X. If L2 runs long, the refusal (issue, string, its test) splits off as a third landing.
+
+## L1 changes
+- **compile.rs:** new `Network::one_sided(n)`: every port of node n lies on one side (true for 0 or 1 port). Beside
+  `port_links`. `node_unusable` returns 0 when `one_sided`, which replaces its `p.n < 2` test ("a bare end says nothing"
+  becomes "a loose end, however many pieces end there").
+- **net/validate.rs `check_node_with`:** the station check's inline side count (`NodeOneSided`) reads `one_sided`.
+- **Test `t6081_a_loose_node_of_several_pieces_shows_no_marker`** (wasm/lanes_tests.rs, built like t3164 there: two
+  singles leaving node b on its east side, the west piece deleted, both set one way into b): `node_unusable(b)` is 0,
+  and t3164's converging and diverging cases still flag.
+
+## L2 changes
+- **net/conns.rs**
+  - `BundlePick`: each picked end names its own piece and piece end (today one `edge`/`w` for all), and the pick says
+    whether its ends are side by side (consecutive slots on one piece, or neighbours in the list at a loose node).
+  - `bundle_pick`: when the node is `one_sided` and the route comes from its empty side, every port is across (crossover
+    singles aside, as now); the list is every track there, placed as the one-piece case places them (sign by piece
+    end, push-free). k >= 2 only. With several pieces: k ends or more → the T-5255 window rule (k side by side, nearest
+    the pointer, ties toward the lean); fewer → None, as now. One piece across keeps its current rule unchanged
+    (count > k; explicit pair, outer parting, A A B B).
+  - `nearest_pairs`: the T-5186 lateral zip goes; the pick serves that case (t5186 part 2 is exactly it).
+- **wasm/route.rs**
+  - `end_target_offs`: the k >= 2 pick branch reads each entry's own piece for its push; the side-by-side test is the
+    pick's.
+  - `bundle_ends`: target ids, `convert_node` ids, "every track end of the picked piece has an id" and the loose to Auto
+    reset go per picked piece; runs read the pick's side-by-side test. A several-piece pick is always one run, so
+    `part_route`, `PendingSplit` and the k == 1 double rule only ever see one piece.
+  - `route_op`: after a several-piece pick, sketch the finished batch once and refuse with the new issue when a drawn
+    track's end at that node has a pair but no compiled move through it (the dead join I-6081 names). Reads the
+    compile's moves, so no second copy of the way rule.
+- **net.rs `Issue`:** `OppositeEnds { node, track }` (track counted from 1 at the left, looking the way you draw, as
+  T-6080's arrows count). **wasm.rs `issue_kind`:** `OppositeEnds:{track}`. **wasm/copy.rs `named`:** its node.
+- **app/src/game/issues.ts `describeIssue`:** the `OppositeEnds:` prefix, like `OneWayNoWay:`. i18n en.json and
+  context.json (other languages per the i18n rule).
+- **Docs:** track-rules.md new rows R56 "A route of 2+ tracks drawn to loose track ends meets them one to one, in
+  order across" (`net/conns.rs` `bundle_pick`; check below) and R57 "A new track whose two ends meet tracks running
+  opposite ways is refused" (`wasm/route.rs` `route_op`). track-and-service.md 6.1 "Into a wider end": several pieces
+  at a loose node are one end. DECISIONS.md: the refusal (orchestrator's call, reversible).
+
+## L2 tests (what each must show)
+- **`t6081_quad_rejoins_loose_ends_one_to_one`** (wasm/lane_preview_tests.rs, beside t5858, whose rail helpers it
+  uses). Her shape by the player's path: `straight(4, ..)` with an island station near its east end, extended as a
+  quad to a far node; there a double east and two singles north-east, the left single one way arriving; the quad
+  between station and far node deleted. Then:
+  - the far node shows no marker;
+  - the quad's preview rails end within 0.05 m of the four loose ends' rails, left to right;
+  - placed rails = preview rails within 0.05 m (I4);
+  - at the far node each new track has one pair, to its own end, and `junction_crosses` is false;
+  - the new quad's `slot_ways` are in, as laid, in, out (taken from the ends);
+  - after `construct_all`, built rails = placed rails within 0.05 m.
+  - The same with a double instead, pointer on the east double: it pairs with those two tracks only, no crossing.
+- **`t6081_a_track_whose_ends_run_opposite_ways_is_refused`:** a double laid between two loose nodes of two one-way
+  singles each, where the singles meeting track 1 run opposite ways: preview and `add_route` both refused with
+  `OppositeEnds:1`, nothing changed.
+- **Expected:** t5186 part 2 still passes through the new path. Any other existing test that fails: stop and ask.
+- **Stop rule:** if built rails differ from placed while placed = preview, stop and report it as a third piece (the
+  Construct jump); don't fix it in this landing.
+
+## Readers, from a search (owners in bold)
+- **`Network::bundle_pick`** (net/conns.rs:244): wasm/draw.rs:931 (`end_pick`) only.
+- **`end_pick`** (wasm/draw.rs:926): wasm/route.rs:1742 (`single_track_pick`, k = 1, unaffected), :1815
+  (`end_target_offs`), :2129 (`bundle_ends`).
+- **`BundlePick`** (net/conns.rs:59): wasm/route.rs:1743, :1816-1818, :2123-2126 (made from a `SingleTarget`), :2135,
+  :2140, :2150-2152, :2160-2187, :2194, :2245, :2269 (`PendingSplit.places`), :2271 (`part_route`);
+  wasm/flyover.rs:370 (`part_route` from `PendingSplit`).
+- **`nearest_pairs`** (net/conns.rs:664): wasm/route.rs:2020 only.
+- **`node_unusable`** (compile.rs:1159): wasm/flip.rs:28, :44 (fewer flip reports, correct); wasm/lines.rs:1303 (no
+  ends across at a loose node, no change); wasm/snapshot.rs:806 (the badge); wasm/lanes_tests.rs:595-626.
+- **The side count** (net/validate.rs:288-289) folds into `one_sided`.
+- **`Issue`** (net.rs:913): new variant read by wasm.rs `issue_kind`, wasm/copy.rs:81 `named`; other matches have a
+  catch-all.
+
+## Deletes
+- `nearest_pairs`' T-5186 branch (conns.rs:680-691) and its doc sentence in track-and-service.md 6.1.
+- `bundle_pick`'s "none where several are across" (its doc and the one-port-only rule at loose nodes).
+- `node_unusable`'s `p.n < 2` test (replaced by `one_sided`) and validate.rs's inline side count.
+- `BundlePick`'s shared `edge`/`w`.
+- The diagnosis's third file (copying ways onto new pieces) is not built.
+
+## What the player will see
+After L1, a loose end where several tracks stop, as after deleting the track that joined them, has no red converging
+badge. After L2, laying a quad or a double back onto those loose ends joins each new track to one loose end, in order
+across, so the ghost sits on the ends and the built track matches it: no skew, no rails ending in open ground, no X
+between two doubles, and each new track runs the way the track it joins runs. If a new track would join tracks running
+opposite ways at its two ends, the ghost is refused and the message names the track. A single drawn to such a node
+still joins each piece there, as before.
+
+## Edit time
+- The list is built from one node's ports per route end (tracks at that node), no whole-world scan, inside no loop
+  over stops, pairs or lines; no cache skipped.
+- The refusal adds one sketch of the route's batch per preview, only after a several-piece pick (a loose node of 2+
+  pieces); every other preview is unchanged. No whole-save work per edit.
+
+## Derived state
+None new. The pick lives for one `route_op`. Pairs are stored as now (node conns); ways stay derived by
+`derive_bundle_ways` (owner unchanged).
+
+## Production files
+- **L1:** sim/src/track/compile.rs#node_unusable#one_sided; sim/src/track/net/validate.rs#check_node_with;
+  sim/src/track/wasm/lanes_tests.rs#t6081_a_loose_node_of_several_pieces_shows_no_marker.
+- **L2:** sim/src/track/net/conns.rs#bundle_pick#nearest_pairs; sim/src/track/wasm/route.rs#end_target_offs#bundle_ends#route_op;
+  sim/src/track/net.rs (Issue); sim/src/track/wasm.rs#issue_kind; sim/src/track/wasm/copy.rs#named;
+  sim/src/track/wasm/lane_preview_tests.rs#t6081_quad_rejoins_loose_ends_one_to_one#t6081_a_track_whose_ends_run_opposite_ways_is_refused;
+  app/src/game/issues.ts; app/src/i18n/messages/en.json, app/src/i18n/context.json;
+  docs/track-rules.md, docs/track-and-service.md, DECISIONS.md.
+- **Read only:** wasm/draw.rs (`end_pick`), wasm/flyover.rs, bundle_ways.rs.
+- **Overlap with open trees (12-10):** t5861 and t5978 edit net.rs, t5861 edits wasm/copy.rs: one enum variant and
+  one match arm, rebase only. No tree edits route.rs, conns.rs, compile.rs, validate.rs, lanes_tests.rs or
+  lane_preview_tests.rs. T-6080 L2 edits route.rs's two `push_pieces` calls; either order, rebasing.
+- T-6068 (a single onto a quad's outer track) is k = 1 and does not close with this.
+
+## Strings, changelog, ack
+- New: `issues.oppositeEnds`: "Track {num} would join two tracks running opposite ways. Reverse one of them first."
+- Changelog: L1 one `--fix` item (track area: no converging badge on a loose end); L2 one `--fix` item (track laid
+  onto loose ends joins each in order, as the ghost shows).
+- L2 changes what track can be laid (the refusal): the orchestrator files an ack for her.
+
+## Done command, fixture, budget
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test` (L1 and L2; no `--full`: no route or capacity moves
+  on existing track)
+- L2 also: `npm run check --prefix trainworld/app`; `agent_cargo.py wasm`, then `node trainworld/checks/boot-smoke.mjs --city nyc`
+- `node trainworld/checks/gates.mjs --change fix`
+- **Fixtures:** `straight(4, ..)` (wasm/tests/scenes.rs, docs/test-scenes.md) plus player edits; t3164's helpers in
+  lanes_tests.rs; t5858's rail helpers in lane_preview_tests.rs. If her shape doesn't come out in 2 tries, stop and
+  report the shape needed.
+- **Budget:** "Trip figures, sim"; no figure diff (no line's route moves), no benchmarks.
+
+## Estimate
+- Similar: T-6074 (one function, +14/-3) 20 min launch to landing; T-5127 (end eases, +133/-108) 79 min; T-5860
+  (+154/-118) 71 min; T-5914 (+289/-79) 81 min (launches.jsonl to landings.jsonl).
+- **L1:** about +30/-5 with its test: **20 min**. **L2:** about +200/-70 with two tests and one string: **90 min**.
+- Builder: Gemini Neon for both (track work; nothing needs vite-node).
+
+VERDICT: simplest
