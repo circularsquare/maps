@@ -12,6 +12,12 @@ LinePath). One more try on a minimal four-track piece: `four_track`'s layout wit
 on the other pair. If its premise doesn't show on unfixed code either, the guard is left out and the report names the
 shape needed; no third shape, no pinned stops.
 
+**Call made mid-build, 12-10 11:20 (orchestrator 10):** `part_back` step 3 keeps `route_cycle`, and when the cycle's
+return run (`cy.runs[1]`) closes through an unbuilt blueprint turnback outside the line's stops, the return is sliced to
+the stops' span (`pos[0]..end_of[last]`), so a part-built line on built double track keeps its built stretch as today
+(t5870_whole_outward_built_blueprint_return_keeps_part_back, upkeep_of_a_ten_km_line_and_its_shares,
+t4036_terminus_at_anchor_as_split unchanged). Treating such a terminus as unrunnable would be a rule change.
+
 Revised after Neon's check (notes/T-5877-check.md item 5: Pass 3's hit test and run gate, part_back's alignment; item 4's
 visible change). Written 12-09 against master cbd25e5b5 (T-5684 640b4bda0, T-5892 41ee660dd and T-5486 0c7446b6f landed). Landing 7 of
 notes/T-5537-reslice.md, with Carbon's fix 4 (artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md). Her
