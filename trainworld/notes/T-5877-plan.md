@@ -1,6 +1,7 @@
 # T-5877 plan: waypoint slots and part-built returns on the one router
 
-Written 12-09 against master cbd25e5b5 (T-5684 640b4bda0, T-5892 41ee660dd and T-5486 0c7446b6f landed). Landing 7 of
+Revised after Neon's check (notes/T-5877-check.md item 5: Pass 3's hit test and run gate, part_back's alignment; item 4's
+visible change). Written 12-09 against master cbd25e5b5 (T-5684 640b4bda0, T-5892 41ee660dd and T-5486 0c7446b6f landed). Landing 7 of
 notes/T-5537-reslice.md, with Carbon's fix 4 (artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md). Her
 12-09 principle: exact stays fixed, normal lines follow cost. Paths are under `trainworld/sim/src/track/`. Nothing here was run.
 
@@ -38,10 +39,17 @@ notes/T-5537-reslice.md, with Carbon's fix 4 (artifacts/trainworld/review/t5537-
     - **Pass 1, existing track:** as now, but ranked by `cost_s` (forward wins ties; `keeps_back` first as now).
     - **Return hops** are tried when pinned to run 1, the track has no partner, `prefer` is run 1, no forward
       candidate ran, or the forward winner lost the back. The `base_revs` term and `revs` go.
-    - **Pass 3, crossovers:** only when pass 1 found nothing, the same shortlisted candidates of both runs (subject to
-      the one-way loop and `after` rules) go through `CycleInput::of(..).without_plats()` and `propose_cycle`, as
-      `plan_crossovers_for_edit_inner` builds its input. Kept: proposals whose run hits the waypoint in its hop
-      (`path_hits_vias_in_hop`). The cheapest `cost_s` wins.
+    - **Pass 3, crossovers:** only when pass 1 found nothing, the shortlisted candidates go through
+      `CycleInput::of(..).without_plats()` and `propose_cycle`, as `plan_crossovers_for_edit_inner` builds its input.
+      Run 0's hops first; run 1's only under pass 1's return-hop condition (the `try_return` gate, as
+      `via_slot_relaxed` has it at wasm/vias.rs:436-440), so a paired track never lands on run 1 while run 0 works.
+    - **Pass 3's hit test is the input, not the path.** `path_hits_vias_in_hop` misreads a proposal: a lane-change
+      crossover is two entries on one piece and part (net/propose.rs:38, :85), so `stop_nodes_for` repeats a node and
+      `match_stops` cuts the hop before the entry that passes the waypoint. `Pass::new` (net/cycle.rs:434) already
+      makes every live waypoint in `inp.vias[r]` a layer the cycle must pass. So a candidate counts when
+      `inp.vias[r]` holds `(hop_idx, placed.hop_via())` and the live `held` waypoints of that hop, and the proposal's
+      runs pass pass 1's non-empty and joined-back checks. The cheapest `cost_s` wins. Pass 1 keeps
+      `path_hits_vias_in_hop` (its paths are real track, as today).
     - It returns which pass won (on track: vias, runs, placed; proposed: vias, placed), or None.
     - Pass 3 never calls the planner per candidate: it sketches, and its Via relocation scans every piece
       (crossovers.rs:2321).
@@ -51,10 +59,14 @@ notes/T-5537-reslice.md, with Carbon's fix 4 (artifacts/trainworld/review/t5537-
 - **wasm/route_search.rs:** `SHORTLIST_K = 4` beside `shortlist`; the three literal 4s (wasm/lines.rs:1099,
   wasm/platforms.rs:939, :1015) read it, and so does wasm/vias.rs.
 - **wasm/crossovers.rs `build_pending_line`:** the Via arm reads `route_via_cand`'s `Cycle.runs`.
-- **net/paths.rs `part_back`:** step 3 builds a `CycleRuns` for the part (run 0 the part's forward nodes, run 1
-  `nodes[1]`; no waypoints; the line's own `RunStop`s for those stops where it has them, since `Pass::new` drops any
-  whose node doesn't match; `TurnCosts::line`, `line_tram`). It keeps `route_cycle`'s run 1 only where every entry and
-  stop is built, as now. Doc steps 1-4 updated.
+- **net/paths.rs `part_back`:** step 3 builds a `CycleRuns` for the part: runs `nodes[0]` and `nodes[1]`, no
+  waypoints, `TurnCosts::line`, `line_tram`, and `exact` aligned stop by stop with those two node lists. The line's
+  whole runs can't be passed: `nodes` is sliced to `a..=b` (paths.rs:429), so `Pass::new` (cycle.rs:435) would drop
+  every mismatched stop, and cycle.rs:453 refuses a cycle whose run-1 end differs from run 0's start by a stand-in.
+  - **Alignment:** `run_nodes_opt_of` (runs.rs:658) becomes the one matcher, returning the matched `RunStop`
+    (`run_nodes_opt` maps it to `.node`). `part_back` takes its `a..=b` slice for run 0, the same for run 1 reversed
+    to `nodes[1]`'s order, and `RunStop::auto(node)` where a run has no stop there (a one-way loop's empty run 1).
+  - It keeps `route_cycle`'s run 1 only where every entry and stop is built, as now. Doc steps 1-4 updated.
 - **If T-5686 has landed** (grep `relaxed_insert_stops` first): `route_hops_relaxed`, `extract_virtual_hops`,
   `VirtualHop`, net.rs:1708's re-export and crossovers.rs:10's import lose their last reader and go here. Otherwise
   T-5686 deletes them. `find_hop_relaxed` and the relaxed search mode stay for T-5687 (test reader vias_tests.rs:400).
@@ -72,6 +84,7 @@ notes/T-5537-reslice.md, with Carbon's fix 4 (artifacts/trainworld/review/t5537-
 | `route_hops_relaxed` | net/paths.rs:804 | go: wasm/vias.rs:375, :382. Stays until T-5686: wasm/crossovers.rs:2279 |
 | `extract_virtual_hops` | net/paths.rs:33 | go: wasm/vias.rs:419. Stays until T-5686: wasm/crossovers.rs:2280 |
 | `route_hops_t` (loses one) | net/paths.rs:1054 | goes: net/paths.rs:490. Stay: net/paths.rs:1049 (`route_hops`), wasm/platforms.rs:393 (`route_runs`) |
+| `run_nodes_opt_of` (returns the `RunStop`) | runs.rs:658 | runs.rs:675 (`run_nodes_of`, read at :446, :686), :681 (`run_nodes_opt`, read at perdir.rs:657, :658); net/paths.rs `part_back` (new) |
 | `part_back` | net/paths.rs:466 | net/paths.rs:429 (`line_stretch_with_back`, read at :367 and service/build.rs:330) |
 | `propose_cycle` (new reader) | net/propose.rs:249 | wasm/platforms.rs:615; wasm/turns.rs:239; wasm/detour.rs:96 |
 | `route_cycle` (new reader in paths.rs) | net/cycle.rs:756 | net/cycle.rs:184, :190; wasm/turns.rs:230, :332, :361; wasm/vias.rs:249, :254; wasm/detour.rs:95, :111; world/impact.rs:54, :293 |
@@ -87,7 +100,8 @@ notes/T-5537-reslice.md, with Carbon's fix 4 (artifacts/trainworld/review/t5537-
 Usually nothing. Placing or moving a waypoint on a long line is quicker: the game tries the few stretches between stops
 nearest it, not every one. It goes where the round trip is quickest in seconds (before: metres plus a 5 km charge per
 reversal, nearly always the same stretch), and one whose only possible stretch is not among the four nearest is
-refused. One needing new crossovers goes where the round trip with them is quickest, not where they are fewest. On
+refused. One needing new crossovers goes in the stretch where the round trip with the proposed crossovers is quickest in
+seconds; before, the stretch with the fewest reversals, then fewest crossovers, then least time, won. On
 double track it stays on the forward trains even when that adds a reversal. A partly built one-way loop runs its arc
 back as before, perhaps on another platform at the arc's ends where quicker. No new player text. A changelog item only
 if the scan phase shows NYC line 1's placement at least a second faster. No ack: E22's approximation, extended.
@@ -102,7 +116,7 @@ if the scan phase shows NYC line 1's placement at least a second faster. No ack:
   return is worked out on read, as today.
 
 ## Production files
-wasm/vias.rs, vias.rs, wasm/route_search.rs, wasm/lines.rs (one literal), wasm/platforms.rs (two literals),
+wasm/vias.rs, vias.rs, runs.rs, wasm/route_search.rs, wasm/lines.rs (one literal), wasm/platforms.rs (two literals),
 wasm/crossovers.rs, net/paths.rs, net.rs (conditional), wasm/vias_tests.rs, wasm/scan_tests.rs, docs/track-rules.md,
 docs/track-and-service.md, DECISIONS.md, notes/T-5877.md.
 
@@ -129,7 +143,8 @@ docs/track-and-service.md, DECISIONS.md, notes/T-5877.md.
 - **End:** `t5531_...` again; running and stopped counts equal the first run's, or name each line that changed.
 - `node trainworld/checks/gates.mjs --change refactor`.
 - **Budget:** "Trip figures, sim" with `--full`; no WASM build or typecheck. NYC figure diff only if t5531's counts moved.
-- **Docs:** track-rules.md, two rows at the next free numbers (T-6017 takes R48): "A waypoint goes in the hop and place
+- **Docs:** track-rules.md, two rows at the next free numbers, read at landing (R47 is used twice today, :89 and
+  :105; T-6017 takes R48): "A waypoint goes in the hop and place
   where the line's cycle costs least, run 0's hops first when its track has a partner." (`via_slot`; vias_tests.rs) and
   its exception "A waypoint prices the four hops nearest in a straight line, plus the hop it was in when moved."
   (`run_hop_cands`; scan_tests.rs); E22's code column adds `SHORTLIST_K`. track-and-service.md: Waypoints' "Unpinned
