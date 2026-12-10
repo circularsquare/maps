@@ -491,7 +491,7 @@ function checkTraffic(reset) {
   const canPatch = !!trafficCache && !!trafficPrev && !!net.patch && trafficPrev.serial === net.patch.base;
   const out = { cache: null };
   const t0 = performance.now();
-  const got = app.trafficBands(L, width, net.samples, net.sampleStroke, app.strokeSpans(net), net.corridor, net.sampleBand, net.sampleTrack, {
+  const got = app.trafficBands(L, width, net.samples, net.sampleStroke, app.strokeSpans(net), net.corridor, net.anchor, {
     was: canPatch ? trafficCache : null,
     runs: canPatch ? net.patch.lines : null,
     widthMoved,
@@ -507,7 +507,7 @@ function checkTraffic(reset) {
   if (canPatch) { trafficPatched++; trafficPatchedMs += dtP; }
   else trafficWhole++;
   const t1 = performance.now();
-  const whole = app.trafficBands(L, width, net.samples, net.sampleStroke, app.strokeSpans(net), net.corridor, net.sampleBand, net.sampleTrack);
+  const whole = app.trafficBands(L, width, net.samples, net.sampleStroke, app.strokeSpans(net), net.corridor, net.anchor);
   const dtW = performance.now() - t1;
   if (canPatch) trafficWholeMs += dtW;
   const eqF = (a, b) => { if (a.length !== b.length) return false; const x = new Uint32Array(a.buffer, a.byteOffset, a.length), y = new Uint32Array(b.buffer, b.byteOffset, b.length); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false; return true; };

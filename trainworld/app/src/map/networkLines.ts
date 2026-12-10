@@ -6,7 +6,7 @@ import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
 import type { ClockLine, ClockState, DrawnLineRow, LineRails } from "../workers/protocol";
 import { LINE_ALT, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR, LINE_TERMINAL, LINE_TURN } from "../workers/railPolylines";
-import { KNOT, bandKnots, profileInto, type BandProfile } from "./bandConstants";
+import { BAND_STRIDE, KNOT, bandKnots, sampleOnStroke, strokeRange, strokeWalk, type BandProfile } from "./bandConstants";
 import { kAtY } from "./geo";
 import { lineBands, type BandLine, type BandState } from "./lineBands";
 import {
@@ -608,18 +608,15 @@ export interface LineEntry {
   /** T-4669: per entry of the return run's own path (`back`), how its samples split where it is cut */
   backCut: (EntryCuts | null)[];
 }
-/** T-4153: entry `ka` of band `a` and `kb` of `b` read alike by `bandPoints`: the same knots (bit for bit), their recipes
- * alike where it reads them (whether one is none, whether two in a row differ) */
-function sameKnots(a: BandProfile, ka: number, b: BandProfile, kb: number): boolean {
-  const [oa, ca] = bandKnots(a, ka), [ob, cb] = bandKnots(b, kb);
-  if (ca !== cb) return false;
-  for (let i = 0; i < ca; i++) {
-    const x = oa + i * KNOT, y = ob + i * KNOT;
-    if (!Object.is(a[x], b[y]) || !Object.is(a[x + 1], b[y + 1]) || !Object.is(a[x + 2], b[y + 2]) || !Object.is(a[x + 4], b[y + 4])) return false;
-    if (a[x + 3] < 0 !== b[y + 3] < 0) return false;
-    if (i > 0 && (a[x + 3] !== a[x + 3 - KNOT]) !== (b[y + 3] !== b[y + 3 - KNOT])) return false;
-  }
-  return true;
+/** T-6076: the stroke from segment `fa` of `a` and from `fb` of `b` read alike by a train sample (`sampleOnStroke`): the
+ * same segments, shifts and metres, bit for bit */
+function sameStroke(a: LineStrokes, fa: number, b: LineStrokes, fb: number): boolean {
+  if (a === b && fa === fb) return true;
+  if (fa < 0 || fb < 0 || fa >= a.count || fb >= b.count) return fa < 0 && fb < 0;
+  const [a0, a1] = strokeRange(a, fa), [b0, b1] = strokeRange(b, fb);
+  if (a1 - a0 !== b1 - b0 || fa - a0 !== fb - b0) return false;
+  const B = BAND_STRIDE;
+  return sameBytes(a.seg.subarray(a0 * 4, a1 * 4), b.seg.subarray(b0 * 4, b1 * 4)) && sameBytes(a.band!.subarray(a0 * B, a1 * B), b.band!.subarray(b0 * B, b1 * B));
 }
 
 /** A line's `lineTrainSpeeds` and what they were worked out from. */
@@ -700,12 +697,14 @@ function entrySamples(lens: readonly number[], count: number, step: number): Int
 interface TrackRun { t0s: readonly number[]; t1s: readonly number[] | null; piece: (e: number) => EdgeEntry | undefined }
 
 /** T-4153: a run's samples made again entry by entry: on the first `upTo` entries (alike from the start of `was`'s)
- * copied from it, on an entry whose lane and band are one value all along filled with it (what each sample there works
- * out to, bit for bit), the rest sample by sample. `bandOf`, `flipOf`: a return run's own samples' entry of the path
- * whose band they take (-1 none), and whether turned round there. */
-function makeSamples(c: LineEntry, path: readonly number[], lens: number[], count: number, step: number, strokeOf: readonly number[], bus: boolean, drawn: ReadonlyMap<number, LanePoints>, bandOf: ((j: number) => number) | null, flipOf: ((j: number, f: number) => boolean) | null, was: LineSamples | undefined, upTo: number, trk: TrackRun | null = null, wins: readonly number[] = NO_WINDOWS, cutsOf: ((j: number) => EntryCuts | null) | null = null): LineSamples {
-  const n = path.length, ks = entrySamples(lens, count, step), B0 = c.band, B1 = bandOf ? c.backBand : null;
-  const rel = new Int32Array(count), lane = new Float32Array(count).fill(bus ? 0 : 1), band = new Float32Array(B0 || B1 ? count * 2 : 0);
+ * copied from it, on an entry whose lane is one value all along filled with it (what each sample there works out to,
+ * bit for bit), the rest sample by sample. T-6076: each sample's band is read off the stroke it is on (`sampleOnStroke`,
+ * `xy` the samples' places from `first`), as the Traffic view's is. */
+function makeSamples(c: LineEntry, path: readonly number[], lens: number[], count: number, step: number, strokeOf: readonly number[], bus: boolean, drawn: ReadonlyMap<number, LanePoints>, was: LineSamples | undefined, upTo: number, xy: Float32Array, first: number, trk: TrackRun | null = null, wins: readonly number[] = NO_WINDOWS, cutsOf: ((j: number) => EntryCuts | null) | null = null): LineSamples {
+  const n = path.length, ks = entrySamples(lens, count, step);
+  const rel = new Int32Array(count), lane = new Float32Array(count).fill(bus ? 0 : 1), band = new Float32Array(c.band || c.backBand ? count * 2 : 0);
+  // (per entry, its first sample not copied from `was`)
+  const from = band.length ? ks.slice(0, n) : null;
   let end = 0;
   for (let j = 0; j < n; j++) {
     const len = lens[j] ?? 0;
@@ -731,12 +730,9 @@ function makeSamples(c: LineEntry, path: readonly number[], lens: number[], coun
         k = cb;
       }
     }
+    if (from) from[j] = k;
     if (k >= kb) continue;
     const p = path[j], dr = drawn.get(p >> 1), rev = (p & 1) === 1;
-    const f0 = B0 ? (bandOf ? bandOf(j) : j) : -1;
-    const B = f0 >= 0 ? B0 : B1;
-    const f = f0 >= 0 ? f0 : (B1 ? j : -1);
-    const flip = f0 >= 0 && !!flipOf && flipOf(j, f0);
     // how far apart the tracks are (T-658), one value where the drawn piece's lanes are (NaN: they change along it)
     let lv = NaN;
     if (dr) {
@@ -749,28 +745,16 @@ function makeSamples(c: LineEntry, path: readonly number[], lens: number[], coun
         if (i === L.length) lv = L[0] / 255;
       }
     }
-    // its band's shift and metres (T-1799, T-2132), one value where every knot of its entry has the same (NaN: not)
-    let bv = NaN, bm = NaN;
-    if (f >= 0) {
-      const [o, cn] = bandKnots(B!, f);
-      if (cn <= 0) (bv = 0), (bm = 0);
-      else {
-        const v0 = B![o + 1], m0 = B![o + 4];
-        let i = Number.isFinite(v0) && Number.isFinite(m0) && !Object.is(v0, -0) && !Object.is(m0, -0) ? 1 : cn + 1;
-        while (i < cn && Object.is(B![o + i * KNOT + 1], v0) && Object.is(B![o + i * KNOT + 4], m0)) i++;
-        if (i === cn) (bv = flip ? -v0 : v0), (bm = flip ? -m0 : m0);
-      }
+    if (!dr) continue;
+    if (!Number.isNaN(lv)) {
+      lane.fill(lv, k, kb);
+      continue;
     }
-    const laneOne = !dr || !Number.isNaN(lv), bandOne = f < 0 || !Number.isNaN(bv);
-    if (dr && laneOne) lane.fill(lv, k, kb);
-    if (f >= 0 && bandOne) for (let q = k; q < kb; q++) (band[q * 2] = bv), (band[q * 2 + 1] = bm);
-    if (laneOne && bandOne) continue;
     // (T-4037: `along` its piece in its travel direction, over the window of it the entry runs)
     const wa = winFrom(wins, j), ww = winTo(wins, j) - wa, w0 = rev ? 1 - wa - ww : wa;
     for (; k < kb; k++) {
       const along = w0 + ww * (len > 0 ? Math.max(0, Math.min(1, 1 - (end - k * step) / len)) : 0);
-      if (!laneOne) lane[k] = laneAlong(dr!, rev ? 1 - along : along);
-      if (!bandOne) profileInto(B!, f, flip ? 1 - along : along, band, k * 2, flip);
+      lane[k] = laneAlong(dr, rev ? 1 - along : along);
     }
   }
   // T-4669: a sample of a cut entry is on the stroke of the stretch it is in
@@ -789,6 +773,10 @@ function makeSamples(c: LineEntry, path: readonly number[], lens: number[], coun
       }
       (mixed ??= [])[j] = true;
     }
+  }
+  if (from) {
+    const L = c.strokes, w = strokeWalk();
+    for (let j = 0; j < n; j++) for (let k = from[j]; k < ks[j + 1]; k++) if (rel[k] >= 0 && rel[k] < L.count) sampleOnStroke(L, w, rel[k], xy, first + k, first, first + count, null, band, k * 2);
   }
   // T-4034: on a piece drawn track by track, where its track is drawn and the return run's, left of this run (a whole
   // pass: `upTo` is 0 for such a run)
@@ -1262,22 +1250,11 @@ export function buildLines(
     lineCount += c.strokes.count;
     // each train sample's stroke segment (run 0 resampled every `step` m) and lane, per line (T-1029);
     // and a return run's own samples, where it takes its own way back (T-3250, `backSlot`)
-    let fwdAt: Map<number, number> | null = null;
-    const fwdOf = (e: number) => {
-      if (!fwdAt) {
-        fwdAt = new Map();
-        l.path.forEach((p, k) => { if (!fwdAt!.has(p >> 1)) fwdAt!.set(p >> 1, k); });
-      }
-      return fwdAt.get(e);
-    };
-    // T-4814: the band of run 0's entry on a piece, for a return run's samples; -1 for return-only pieces, which take
-    // `c.backBand` in `makeSamples`
-    const bandEntry = (e: number): number => fwdOf(e) ?? -1;
     const alikeSamples = (sm: LineSamples, path: readonly number[]) => {
-      const o = sm.c, n = Math.min(path.length, sm.path.length), band = c!.band;
-      if (!band !== !o.band || sm.bus !== !!l.bus) return 0;
+      const o = sm.c, n = Math.min(path.length, sm.path.length), banded = !!(c!.band || c!.backBand);
+      if (banded !== !!(o.band || o.backBand) || sm.bus !== !!l.bus) return 0;
       let j = 0;
-      while (j < n && path[j] === sm.path[j] && sameEdge(path[j] >> 1) && c!.firstStroke[j + runStart] === o.firstStroke[j + o.pathStart] && !c!.cuts[j + runStart] && !o.cuts[j + o.pathStart] && sameWin(c!.windows, j + runStart, o.windows, j + o.pathStart) && (!band || sameKnots(o.band!, j, band, j))) j++;
+      while (j < n && path[j] === sm.path[j] && sameEdge(path[j] >> 1) && c!.firstStroke[j + runStart] === o.firstStroke[j + o.pathStart] && !c!.cuts[j + runStart] && !o.cuts[j + o.pathStart] && sameWin(c!.windows, j + runStart, o.windows, j + o.pathStart) && (!banded || sameStroke(o.strokes, o.firstStroke[j + o.pathStart], c!.strokes, c!.firstStroke[j + runStart]))) j++;
       return j;
     };
     // (T-4153: a line on no edge that changed, by the last build's rows, which are its own)
@@ -1297,9 +1274,7 @@ export function buildLines(
         // T-4153: the samples on the entries before the first unlike those the last ones were made from are those
         // (T-4034: a run on its own tracks has its samples made whole: `alikeSamples` does not compare tracks)
         const upTo = sm && !back && !trk && sm.step === step ? alikeSamples(sm, path) : 0, was = sm;
-        // a return run's own samples take the path's band on an edge both use, turned round where it runs the other way,
-        // and `backBand` on legs only the return run uses
-        sm = makeSamples(c!, path, lens, count, step, strokeOf, !!l.bus, drawn, back ? (j) => bandEntry(path[j] >> 1) : null, back ? (j, f) => (l.path[f] & 1) !== (path[j] & 1) : null, was, upTo, trk, wins, back ? (j) => c!.backCut[j] : (j) => (c!.cuts[j + runStart] && c!.cutStroke[j + runStart] ? { at: c!.cuts[j + runStart]!, stroke: c!.cutStroke[j + runStart]!, flip: false } : null));
+        sm = makeSamples(c!, path, lens, count, step, strokeOf, !!l.bus, drawn, was, upTo, r.samples, first, trk, wins, back ? (j) => c!.backCut[j] : (j) => (c!.cuts[j + runStart] && c!.cutStroke[j + runStart] ? { at: c!.cuts[j + runStart]!, stroke: c!.cutStroke[j + runStart]!, flip: false } : null));
         // T-4280: named for the renderer where the values it draws with differ (most made again are the same)
         const differ = was ? sampleValuesDiffer(was, sm) : 3;
         if (differ & 1) stretchesNew.add(l.id);

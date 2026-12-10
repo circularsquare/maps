@@ -323,7 +323,8 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   or dot stays as wide as for one line (T-1821); through the box (T-236) the bands take the Line
   view's slots, narrowed to fit; a ribbon of many tracks runs past a box on one of them as it is (a
   box holds only the middle bands). A click or hover takes the band under the pointer, else the nearest within the slop; trains
-  run on their line's band (`sampleBand`, or the Traffic view's; `tripAt`'s `bandM`). `CORRIDORS` in
+  run on the band of the stroke they are on, in either view and either way along it (`sampleOnStroke` in
+  `map/bandConstants.ts`, read into `sampleBand` or the Traffic view's; `tripAt`'s `bandM`). `CORRIDORS` in
   `map/lineBands.ts` turns tracks side by side off (only lines on one edge then). Not yet: the
   Elevation and Speed views are drawn as below; `?perfOff=bands` turns the bands off whatever Settings says.
 - **Lines sharing track drawn over each other** [T-190, T-533] where they are not side by side

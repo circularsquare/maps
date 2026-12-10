@@ -1,6 +1,8 @@
-// Band layout constants and profile readers shared between the clock worker (`lineBands.ts`) and
-// the main thread (`trafficBands.ts`, renderer, picking). Kept free of worker-only imports so
-// main-thread modules never pull `lineBands.ts` / `corridors.ts` into the UI bundle.
+// Band layout constants, profile readers and the train samples' stroke reader shared between the clock worker
+// (`lineBands.ts`, `networkLines.ts`) and the main thread (`trafficBands.ts`, renderer, picking). Kept free of
+// worker-only imports so main-thread modules never pull `lineBands.ts` / `corridors.ts` into the UI bundle.
+
+import { kAtY, type Anchor } from "./geo";
 
 /** T-1821: the Line view's line width as a multiple of the width the Traffic view's scale is set
  * against (Anita, 2026-10-29: "raise normal line thickness by like 30% relative to traffic mode") */
@@ -130,30 +132,65 @@ export function profileAt(b: BandProfile, k: number, f: number): [number, number
   return [b[x + 1], b[x + 2], b[x + 4]];
 }
 
-/** `profileAt`'s shift and metres written to `out[o]` and `out[o + 1]` (turned round with `flip`), the same numbers
- * made without arrays (T-4153: a line's train samples read it once each) */
-export function profileInto(b: BandProfile, k: number, f: number, out: Float32Array, o: number, flip: boolean): void {
-  const n = b[0], k0 = 2 + n + b[1 + k] * KNOT, c = b[2 + k] - b[1 + k], s = flip ? -1 : 1;
-  if (c <= 0) {
-    out[o] = 0;
-    out[o + 1] = 0;
-    return;
-  }
-  if (f <= b[k0]) {
-    out[o] = s * b[k0 + 1];
-    out[o + 1] = s * b[k0 + 4];
-    return;
-  }
-  for (let i = 1; i < c; i++) {
-    const x = k0 + i * KNOT;
-    if (f <= b[x]) {
-      const p = x - KNOT, d = b[x] - b[p], t = d > 0 ? (f - b[p]) / d : 1;
-      out[o] = s * (b[p + 1] + (b[x + 1] - b[p + 1]) * t);
-      out[o + 1] = s * (b[p + 4] + (b[x + 4] - b[p + 4]) * t);
-      return;
+/** Line strokes as a train sample reads them: a line's own (`LineStrokes`, no `colour`) or the network's */
+export interface StrokeRead { seg: Float32Array; edge: Uint32Array; colour?: Uint32Array; stretch?: Float32Array; band?: Int16Array; count: number }
+
+/** T-6076: segments `lo`..`hi` of one stroke (one piece, line and stretch, each segment starting where the last ended),
+ * the segment `s` a run's last sample was on and units a metre there (`perM`), kept from sample to sample */
+export interface StrokeWalk { lo: number; hi: number; s: number; perM: number }
+export const strokeWalk = (): StrokeWalk => ({ lo: 0, hi: 0, s: 0, perM: 1 });
+
+/** The stroke segment `f` is on, as `[lo, hi)`. (A segment turning back on the last starts another stroke: a line's
+ * return row drawn on from its forward row's end on the same piece and stretch, as at a terminal; track never turns
+ * more than a right angle between two segments.) */
+export function strokeRange(L: StrokeRead, f: number): [number, number] {
+  const seg = L.seg, n = L.count, e = L.edge[f], c = L.colour?.[f], st = L.stretch?.[f];
+  const joins = (i: number) => L.edge[i] === e && (!L.colour || L.colour[i] === c) && (!L.stretch || Object.is(L.stretch[i], st)) && seg[i * 4] === seg[i * 4 - 2] && seg[i * 4 + 1] === seg[i * 4 - 1]
+    && (seg[i * 4 + 2] - seg[i * 4]) * (seg[i * 4 - 2] - seg[i * 4 - 4]) + (seg[i * 4 + 3] - seg[i * 4 + 1]) * (seg[i * 4 - 1] - seg[i * 4 - 3]) >= 0;
+  let lo = f, hi = f + 1;
+  while (lo > 0 && joins(lo)) lo--;
+  while (hi < n && joins(hi)) hi++;
+  return [lo, hi];
+}
+
+/**
+ * T-6076: train sample `q` (`xy`: x, y per sample) of a run whose samples are `q0` to `q1` (exclusive), on its stroke from
+ * segment `f`: its band's shift (line widths) and metres to its ribbon's middle from its piece's centre line, which it
+ * runs on, both left of its travel, into `out[o]` and `out[o + 1]`. Its place is the nearest point of the stroke, walked
+ * to either way from the last sample's (`w`); a stroke drawn against its travel (a return run on a stroke both runs
+ * share) turns both round, and a stroke drawn off the centre line adds its offset to the metres it holds from itself.
+ * `shift`: the Traffic view's per segment (2: start, end), else the stroke's own. Both views read their trains here.
+ */
+export function sampleOnStroke(L: StrokeRead, w: StrokeWalk, f: number, xy: ArrayLike<number>, q: number, q0: number, q1: number, shift: Float32Array | null, out: Float32Array, o: number, a?: Anchor): void {
+  const seg = L.seg, x = xy[q * 2], y = xy[q * 2 + 1];
+  if (f < w.lo || f >= w.hi) {
+    [w.lo, w.hi] = strokeRange(L, f);
+    // (the walk starts at the nearest segment: a run may come onto a stroke at its far end, and on a loop the first
+    // segment can point away from the sample whichever way it is walked)
+    let best = Infinity;
+    for (let i = w.lo; i < w.hi; i++) {
+      const ax = seg[i * 4], ay = seg[i * 4 + 1], dx = seg[i * 4 + 2] - ax, dy = seg[i * 4 + 3] - ay, l2 = dx * dx + dy * dy;
+      const u = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0, d = (ax + u * dx - x) ** 2 + (ay + u * dy - y) ** 2;
+      if (d < best) (best = d), (w.s = i);
     }
+    w.perM = kAtY(seg[f * 4 + 1], a);
   }
-  const x = k0 + (c - 1) * KNOT;
-  out[o] = s * b[x + 1];
-  out[o + 1] = s * b[x + 4];
+  let s = w.s, dir = 0, t = 0;
+  for (;;) {
+    const ax = seg[s * 4], ay = seg[s * 4 + 1], dx = seg[s * 4 + 2] - ax, dy = seg[s * 4 + 3] - ay, l2 = dx * dx + dy * dy;
+    t = l2 > 0 ? ((x - ax) * dx + (y - ay) * dy) / l2 : dir < 0 ? -1 : 2;
+    if (t > 1 && dir >= 0 && s < w.hi - 1) (s++), (dir = 1);
+    else if (t < 0 && dir <= 0 && s > w.lo) (s--), (dir = -1);
+    else break;
+  }
+  w.s = s;
+  const ax = seg[s * 4], ay = seg[s * 4 + 1], dx = seg[s * 4 + 2] - ax, dy = seg[s * 4 + 3] - ay, len = Math.hypot(dx, dy);
+  const u = Math.max(0, Math.min(1, t)), p = Math.max(q0, q - 1), n = Math.min(q1 - 1, q + 1);
+  // (travel: the run's samples either side; left of (dx, dy) is (dy, -dx), local y pointing south)
+  const sign = (xy[n * 2] - xy[p * 2]) * dx + (xy[n * 2 + 1] - xy[p * 2 + 1]) * dy < 0 ? -1 : 1;
+  const off = len > 0 ? ((ax - x) * dy - (ay - y) * dx) / len / w.perM : 0;
+  const B = L.band!, b = s * BAND_STRIDE;
+  const v = shift ? shift[s * 2] + (shift[s * 2 + 1] - shift[s * 2]) * u : (B[b] + (B[b + 1] - B[b]) * u) * (BAND_RANGE / 32767);
+  out[o] = sign * v;
+  out[o + 1] = sign * ((B[b + 4] + (B[b + 5] - B[b + 4]) * u) * (BAND_M_RANGE / 32767) + off);
 }

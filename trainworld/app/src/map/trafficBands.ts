@@ -1,20 +1,21 @@
 // Traffic-view rider-width bands (T-1799 stage 2, main-thread). Split from `lineBands.ts` so the
 // main thread can compute traffic bands without importing the worker-only corridor/band builder.
 
-import { BAND_M_RANGE, BAND_RANGE, BAND_STRIDE, RECIPE, TRAFFIC_PICK_DIV } from "./bandConstants";
+import { BAND_RANGE, BAND_STRIDE, RECIPE, TRAFFIC_PICK_DIV, sampleOnStroke, strokeWalk } from "./bandConstants";
+import type { Anchor } from "./geo";
 
 export { TRAFFIC_PICK_DIV };
 
 export interface TrafficBands {
   /** per line stroke segment, 2: its band's shift at its start and end, line widths left of its direction */
   seg: Float32Array;
-  /** per train sample, 2: its line's band's shift there, line widths left of run 0, and its metres (as `sampleBand`) */
+  /** per train sample, 2: its line's band's shift there, line widths left of its run's travel, and its metres (as `sampleBand`) */
   sample: Float32Array;
   /** per segment, `Strokes.band`'s layout for picking: the shifts over TRAFFIC_PICK_DIV, full width */
   pick: Int16Array;
 }
 
-interface TrafficStrokes { seg: Float32Array; colour: Uint32Array; edge: Uint32Array; band?: Int16Array; count: number }
+interface TrafficStrokes { seg: Float32Array; colour: Uint32Array; edge: Uint32Array; stretch?: Float32Array; band?: Int16Array; count: number }
 
 interface ParsedCorridor {
   table: Float32Array;
@@ -105,12 +106,12 @@ let segLenScratch = new Float64Array(256);
 /**
  * The Traffic view's bands (T-1799 stage 2): the Line view's ribbons and eases (`lineBands`, whose
  * recipes `table` holds), each band as wide as its line's riders (`width`, per segment, line widths),
- * so a ribbon is their sum. `samples`, `sampleStroke`, `sampleBand` and `sampleTrack` as `NetworkBuffers`', `spans` its slots'
+ * so a ribbon is their sum. `samples`, `sampleStroke` and `anchor` as `NetworkBuffers`', `spans` its slots'
  * bases (networkEval.ts `strokeSpans`). Null when no line has a band.
  * T-4153: with `patch.was`, copies unchanged segments and train samples from the last build and
  * recomputes only runs whose segments, widths or corridor recipes changed.
  */
-export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Float32Array, sampleStroke: Int32Array | undefined, spans: Int32Array, table?: Float32Array, sampleBand?: Float32Array, sampleTrack?: Float32Array, patch?: TrafficBandsPatch): TrafficBands | null {
+export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Float32Array, sampleStroke: Int32Array | undefined, spans: Int32Array, table?: Float32Array, anchor?: Anchor, patch?: TrafficBandsPatch): TrafficBands | null {
   const n = L.count, seg = L.seg;
   if (!table || table.length < 3 || !L.band || L.band.length < n * BAND_STRIDE) {
     if (patch?.out) patch.out.cache = null;
@@ -373,37 +374,13 @@ export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Fl
     if (patch?.out) patch.out.cache = null;
     return null;
   }
-  // a train sample's run is its stroke's (the first segment of its path entry); where it is along
-  // the run, by walking the run's segments forwards with the line's samples
-  const ns = samples.length / 2, sample = new Float32Array(ns * 2), MU = BAND_M_RANGE / 32767;
+  // T-6076: each train sample on its stroke, as the Line view's are (`sampleOnStroke`), with the Traffic view's shifts
+  const ns = samples.length / 2, sample = new Float32Array(ns * 2);
   const projectSlot = (first: number, count: number, strokeBase: number) => {
-    let curI0 = 0, curI1 = 0, s = 0;
-    for (let q = first, qe = Math.min(ns, first + count); q < qe; q++) {
+    const w = strokeWalk(), qe = Math.min(ns, first + count);
+    for (let q = first; q < qe; q++) {
       const rel = sampleStroke![q], f = rel + strokeBase;
-      if (rel < 0 || f >= n) continue;
-      if (f < curI0 || f >= curI1) {
-        const e = L.edge[f], c = L.colour[f];
-        curI0 = f;
-        while (curI0 > 0 && L.edge[curI0 - 1] === e && L.colour[curI0 - 1] === c) curI0--;
-        curI1 = f + 1;
-        while (curI1 < n && L.edge[curI1] === e && L.colour[curI1] === c) curI1++;
-        s = curI0;
-      }
-      const x = samples[q * 2], y = samples[q * 2 + 1];
-      for (;;) {
-        const ax = seg[s * 4], ay = seg[s * 4 + 1], dx = seg[s * 4 + 2] - ax, dy = seg[s * 4 + 3] - ay, l2 = dx * dx + dy * dy;
-        const t = l2 > 0 ? ((x - ax) * dx + (y - ay) * dy) / l2 : 0;
-        if (t > 1 && s < curI1 - 1) {
-          s++;
-          continue;
-        }
-        const u = Math.max(0, Math.min(1, t));
-        sample[q * 2] = out[s * 2] + (out[s * 2 + 1] - out[s * 2]) * u;
-        // (a train on its own track of a piece drawn track by track is placed from the centre line, its stroke from its track:
-        // its metres are the Line view's, which the ribbons share)
-        sample[q * 2 + 1] = sampleTrack && sampleBand && sampleTrack[q * 4 + 2] > 0 ? sampleBand[q * 2 + 1] : (LB[s * BAND_STRIDE + 4] + (LB[s * BAND_STRIDE + 5] - LB[s * BAND_STRIDE + 4]) * u) * MU;
-        break;
-      }
+      if (rel >= 0 && f < n) sampleOnStroke(L, w, f, samples, q, first, qe, out, sample, q * 2, anchor);
     }
   };
   const sampleSlots = new Map<number, [number, number]>();
