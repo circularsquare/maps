@@ -36,7 +36,7 @@ import { readFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { ARTIFACTS, collectErrors, demandFinal, importSave, launchChrome } from '../lib.mjs';
 import { actions } from './actions.mjs';
-import { SEE, STATE } from './reads.mjs';
+import { SEE, STATE, formatInvariant } from './reads.mjs';
 
 /** the Playwright driver under the action layer (lib/actions.mjs lists what a driver has) */
 export function playwrightDriver(page, input = 'mouse') {
@@ -125,7 +125,7 @@ export function playwrightDriver(page, input = 'mouse') {
 const READY_MS = Number(process.env.TW_READY_MS) || 300000;
 
 /** a game in a new tab of `chrome` (launchChrome's); see openGame for the options */
-async function openIn(chrome, { url, city = null, save = null, saveVia = 'panel', mode = null, paused = true, ui = null, query = '', touch = false, lang = 'en', errorsIgnore } = {}) {
+async function openIn(chrome, { url, city = null, save = null, saveVia = 'panel', mode = null, paused = true, ui = null, query = '', touch = false, lang = 'en', errorsIgnore, failOnInvariant = true } = {}) {
   if (!url) throw new Error('openGame wants a url (your own Vite, e.g. http://localhost:6139/)');
   const page = await chrome.ctx.newPage();
   const errors = [];
@@ -181,6 +181,36 @@ async function openIn(chrome, { url, city = null, save = null, saveVia = 'panel'
       await page.waitForFunction(() => window.tw?.client?.lastLoad?.from === 'file' && window.tw.world.value?.save.lines.length > 0 && window.tw.tools, undefined, { timeout: READY_MS });
     }
   }
+  // T-6096: watch shown red invariant banners through SEE.invariants, printing each once when it appears and failing at close
+  const seenInvariants = [];
+  const seenInvariantSet = new Set();
+  let invInFlight = null, closed = false;
+  async function pollInvariants() {
+    if (invInFlight) return invInFlight;
+    if (page.isClosed()) return seenInvariants.slice();
+    invInFlight = (async () => {
+      try {
+        const breaks = await page.evaluate(SEE.invariants).catch(() => []);
+        for (const b of breaks) {
+          const text = formatInvariant(b);
+          if (text && !seenInvariantSet.has(text)) {
+            seenInvariantSet.add(text);
+            seenInvariants.push(text);
+            console.error(`RED INVARIANT BANNER: ${text}`);
+          }
+        }
+      } finally { invInFlight = null; }
+      return seenInvariants.slice();
+    })();
+    return invInFlight;
+  }
+  async function checkInvariants() {
+    if (invInFlight) await invInFlight;
+    return pollInvariants();
+  }
+  await pollInvariants();
+  const invTimer = setInterval(() => { void pollInvariants(); }, 500);
+  invTimer.unref();
   return {
     page, errors, driver: d, ...g,
     /** wait for demand's final result (lib.mjs demandFinal: strict, `after`, `held`, `lines`, `timeout`) */
@@ -199,7 +229,22 @@ async function openIn(chrome, { url, city = null, save = null, saveVia = 'panel'
     },
     /** page and console errors so far (the basemap's offline noise left out) */
     pageErrors: () => errors.slice(),
-    close: () => page.close(),
+    /** red invariant banners seen so far */
+    invariants: () => seenInvariants.slice(),
+    /** fresh read of red invariant banners; prints any newly appeared ones */
+    checkInvariants,
+    async close() {
+      if (closed) return;
+      closed = true;
+      clearInterval(invTimer);
+      if (!page.isClosed()) await checkInvariants();
+      await page.close().catch(() => {});
+      if (failOnInvariant && seenInvariants.length) {
+        const msg = `red invariant banner (${seenInvariants.length}):\n  ${seenInvariants.join('\n  ')}`;
+        console.error(`FAIL: ${msg}`);
+        throw new Error(msg);
+      }
+    },
   };
 }
 
@@ -209,10 +254,18 @@ async function openIn(chrome, { url, city = null, save = null, saveVia = 'panel'
  */
 export async function launchGames({ size = [1400, 900], touch = false, prefix = 'tw-play-', ...options } = {}) {
   const chrome = await launchChrome({ prefix, size, deviceScaleFactor: 1, ...(touch ? { hasTouch: true } : {}), ...options });
+  const opened = [];
   return {
     chrome,
-    open: (opts) => openIn(chrome, { touch, ...opts }),
-    close: () => chrome.close(),
+    open: async (opts) => { const g = await openIn(chrome, { touch, ...opts }); opened.push(g); return g; },
+    close: async () => {
+      let invErr = null;
+      for (const g of opened) {
+        try { await g.close(); } catch (e) { invErr ??= e; }
+      }
+      await chrome.close();
+      if (invErr) throw invErr;
+    },
   };
 }
 
@@ -220,10 +273,10 @@ export async function launchGames({ size = [1400, 900], touch = false, prefix = 
 export async function openGame({ size, prefix, chromeOptions, ...opts } = {}) {
   const games = await launchGames({ size, touch: opts.touch, prefix, ...chromeOptions });
   try {
-    const g = await openIn(games.chrome, { touch: opts.touch, ...opts });
+    const g = await games.open({ touch: opts.touch, ...opts });
     return { ...g, chrome: games.chrome, close: () => games.close() };
   } catch (e) {
-    await games.close();
+    await games.close().catch(() => {});
     throw e;
   }
 }

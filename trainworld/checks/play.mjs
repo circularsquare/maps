@@ -273,7 +273,7 @@ async function serve(conf) {
   async function open(what, savePath) {
     const t0 = Date.now();
     const city = savePath ? null : what;
-    g = await gamesOf.open({ url: conf.url, city, save: savePath, saveVia: conf.via, mode: conf.mode, paused: !conf.run, query: conf.query });
+    g = await gamesOf.open({ url: conf.url, city, save: savePath, saveVia: conf.via, mode: conf.mode, paused: !conf.run, query: conf.query, failOnInvariant: false });
     lastErr = 0;
     g.page.on('crash', () => { log('page crashed'); shutdown(1); });
     const loadS = Math.round((Date.now() - t0) / 100) / 10;
@@ -340,6 +340,12 @@ async function serve(conf) {
       out.ms = Date.now() - t0;
       const errs = g?.pageErrors() ?? [];
       if (errs.length > lastErr) { out.pageErrors = errs.slice(lastErr).map((s) => s.slice(0, 300)); lastErr = errs.length; }
+      const inv = g ? await g.checkInvariants() : [];
+      if (inv.length) {
+        const msg = `red invariant banner (${inv.length}): ${inv.join(' | ')}`;
+        const { ok: _ok, error: prevErr, ...rest } = out;
+        out = { ok: false, error: prevErr ? `${prevErr}; ${msg}` : msg, invariants: inv, ...rest };
+      }
       reply(out);
     });
   });
@@ -434,6 +440,8 @@ async function serve(conf) {
     gamesOf = await launchGames({ prefix: `tw-play-${conf.port}-`, size: [w || 1400, h || 900], touch: conf.touch, ...(conf.phone ? PHONE : {}) });
     save({ profile: gamesOf.chrome.profile, cores: plan?.n ?? null, phase: 'loading' });
     await open(conf.what, conf.save);
+    const inv = await g.checkInvariants();
+    if (inv.length) throw new Error(`red invariant banner (${inv.length}): ${inv.join(' | ')}`);
     loaded();
     save({ phase: 'ready', loadS: Math.round((Date.now() - t0) / 100) / 10 });
     lastUsed = Date.now();

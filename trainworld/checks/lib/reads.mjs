@@ -240,7 +240,30 @@ export const SEE = {
     } : null;
     return { notes, tags, ask, ring, said };
   },
+  /** T-6096: shown red invariant banners (runtimeInvariants.ts invariantBreaks, else .invariant-pill on a built bundle) */
+  invariants: async () => {
+    try {
+      const { invariantBreaks } = await import('/src/game/runtimeInvariants.ts');
+      return invariantBreaks.peek().map((b) => ({ inv: b.inv, line: b.line ?? null, name: b.name ?? '', node: b.node ?? null, detail: b.detail ?? '', count: b.count ?? 1 }));
+    } catch {
+      const pill = document.querySelector('.invariant-pill');
+      if (!pill) return [];
+      const inv = pill.querySelector('b')?.textContent?.trim() ?? '';
+      const where = pill.querySelector('span')?.textContent?.trim() ?? '';
+      const detail = pill.getAttribute('title')?.trim() ?? '';
+      return inv || where || detail ? [{ inv, where, detail }] : [];
+    }
+  },
 };
+
+/** T-6096: one red invariant banner as a single line of text, matching ui/InvariantPill.tsx */
+export function formatInvariant(b) {
+  if (!b) return '';
+  if (typeof b === 'string') return b.trim();
+  const where = b.where ?? [b.line != null ? `line ${b.line}${b.name ? ` "${b.name}"` : ''}` : '', b.node != null ? `node ${b.node}` : ''].filter(Boolean).join(', ');
+  const head = [b.inv, where || b.detail].filter(Boolean).join(' ');
+  return where && b.detail && b.detail !== where ? `${head}: ${b.detail}` : head;
+}
 
 export const STATE = {
   /** the page is up: the world, the tools and the demand client exist (`?nodemand=1` starts no client) */

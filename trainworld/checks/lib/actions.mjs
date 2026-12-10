@@ -613,6 +613,7 @@ export function actions(d) {
       exactStops: () => see('exactStops'),
       tags: () => see('tags'),
       feedback: () => see('feedback'),
+      invariants: () => see('invariants'),
     },
     state: {
       counts: () => state('counts'),
