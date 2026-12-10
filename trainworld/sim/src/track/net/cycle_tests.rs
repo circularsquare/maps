@@ -168,7 +168,7 @@ fn t5415_circles_carry_on() {
     let net = &w.net;
     let (cw, ccw) = ([a, b, c, a], [a, c, b, a]);
     for one_way in [true, false] {
-        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[], lap: LapRules::default() };
+        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[], lap: LapMode::default(), no_partway: false };
         let cy = net.route_cycle(&runs).unwrap_or_else(|| panic!("one_way {one_way}: a cycle"));
         assert_eq!(cy.runs[1].is_empty(), one_way, "{cy:?}");
         for r in cy.runs.iter().filter(|r| !r.is_empty()) {
@@ -200,7 +200,7 @@ fn t5415_settle_cap_per_call() {
     let (a, w, e) = fixture(false, Turnback::Arrival, Turnback::Arrival);
     let net = &a.w.net;
     let back = [e, w];
-    let c = CycleRuns { runs: [&[w, e], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[], lap: LapRules::default() };
+    let c = CycleRuns { runs: [&[w, e], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[], lap: LapMode::default(), no_partway: false };
     let mut pass = Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), true, false).unwrap();
     for s in net.cycle_starts(w) {
         pass.search(s, None, &[], f64::INFINITY);
@@ -256,7 +256,8 @@ fn teardrop_cycle(s: &crate::track::wasm::test_util::scenes::TeardropTail, two_w
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
         exact: [&[], &[]],
         fresh: &[],
-        lap: LapRules { mode, no_partway: false },
+        lap: mode,
+        no_partway: false,
     };
     s.a.w.net.route_cycle(&runs).map(|cy| {
         assert!((s.a.w.net.cycle_cost(&runs, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "cycle_cost equals the router's cost: {cy:?}");
@@ -357,15 +358,13 @@ fn t5666_teardrop_one_way_arc_has_no_lap_one() {
     assert!(!cy.runs[0].is_empty() && cy.runs[1].is_empty(), "{cy:?}");
 }
 
-/// Test g (T-5788): on a 12 km teardrop stem with stops [First, Mid, First] and a crossover on Mid's arrival side,
-/// the free balloon search takes the shorter partway turn at Mid, while `no_partway` goes around the loop.
+/// T-6021: on a 12 km teardrop stem with stops [First, Mid, First] and a crossover on Mid's arrival side,
+/// `CycleInput::route` given a stored lap that goes around the loop now reverses at Mid because that is cheaper.
 #[test]
-fn t5788_teardrop_no_partway_goes_around() {
+fn t6021_a_rerouted_balloon_reverses_at_mid_when_quicker() {
     let mut s = crate::track::wasm::test_util::scenes::teardrop_tail_len(12_000.0);
-    draw_xo(&mut s.a, 2200.0, -2.0, 2050.0, 2.0);
-    let net = &s.a.w.net;
-    let stops = [s.first, s.mid, s.first];
-    let run = |no_partway: bool| {
+    let stops = vec![s.first, s.mid, s.first];
+    let around = {
         let cr = CycleRuns {
             runs: [&stops, &[]],
             vias: [&[], &[]],
@@ -375,24 +374,145 @@ fn t5788_teardrop_no_partway_goes_around() {
             turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
             exact: [&[], &[]],
             fresh: &[],
-            lap: LapRules { mode: LapMode::Balloon, no_partway },
+            lap: LapMode::Balloon,
+            no_partway: false,
         };
-        let cy = net.route_cycle(&cr).expect("a balloon lap");
-        assert!((net.cycle_cost(&cr, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "cycle_cost matches router");
-        cy
+        s.a.w.net.route_cycle(&cr).expect("a balloon lap around the loop")
     };
-    let free = run(false);
-    let free_lap = &free.runs[0];
-    assert!(closes(net, free_lap), "{free:?}");
-    assert!(free_lap.windows(2).any(|w| net.turns_back(w[0], w[1]) && net.path_nodes(w[0]).1 == s.mid), "free search turns at Mid: {free:?}");
-    assert!(!free_lap.iter().any(|&p| [s.loop_out, s.loop_back].contains(&path_edge(p))), "free search skips the far loop");
-
-    let around = run(true);
     let around_lap = &around.runs[0];
-    assert!(closes(net, around_lap), "{around:?}");
-    assert!(!around_lap.windows(2).any(|w| net.turns_back(w[0], w[1]) && net.path_nodes(w[0]).1 == s.mid), "no_partway does not turn at Mid");
-    assert!(around_lap.iter().any(|&p| [s.loop_out, s.loop_back].contains(&path_edge(p))), "no_partway goes around the loop: {around:?}");
-    assert!(free.cost_s < around.cost_s, "turning at Mid ({}) beats the 12 km loop ({})", free.cost_s, around.cost_s);
+    assert!(closes(&s.a.w.net, around_lap), "{around:?}");
+    assert!(around_lap.iter().any(|&p| [s.loop_out, s.loop_back].contains(&path_edge(p))), "initial lap goes around the loop: {around:?}");
+
+    draw_xo(&mut s.a, 2200.0, -2.0, 2050.0, 2.0);
+    let net = &s.a.w.net;
+    let id = net.line_count() as u32;
+    let runs_data = crate::track::runs::autofill(net, &[vec![], vec![]], &stops, true, Some(crate::track::runs::PathHint::Stops(around_lap)));
+    let d = crate::track::net::LineData {
+        rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "B".into(), colour: 0,
+        stops: stops.clone(), path: around_lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
+        cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
+        outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(),
+        only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![], back: None,
+    };
+    let rerouted = CycleInput::route(net, id, &d).expect("rerouted balloon lap");
+    let rev_lap = &rerouted[0];
+    assert!(closes(net, rev_lap), "{rerouted:?}");
+    assert!(rev_lap.windows(2).any(|w| net.turns_back(w[0], w[1]) && net.path_nodes(w[0]).1 == s.mid), "rerouted lap turns at Mid: {rerouted:?}");
+    assert!(!rev_lap.iter().any(|&p| [s.loop_out, s.loop_back].contains(&path_edge(p))), "rerouted lap skips the far loop");
+    let inp = CycleInput::of(net, id, &d, true).expect("cycle input");
+    let rev_cost = net.cycle_cost(&inp.runs(), &rerouted).unwrap();
+    assert!(rev_cost < around.cost_s, "turning at Mid ({rev_cost}) beats the 12 km loop ({})", around.cost_s);
+}
+
+/// T-6021 (E10): exact loop lines (both balloon and circle) keep no partway reversals when their handed lap had none,
+/// while normal lines take the cheaper reversing lap.
+#[test]
+fn t6021_exact_loops_keep_no_partway() {
+    // 1. Exact balloon on 12 km teardrop with crossover at Mid: keeps going around the loop.
+    let mut s = crate::track::wasm::test_util::scenes::teardrop_tail_len(12_000.0);
+    draw_xo(&mut s.a, 2200.0, -2.0, 2050.0, 2.0);
+    let net = &s.a.w.net;
+    let stops = vec![s.first, s.mid, s.first];
+    let around = net
+        .route_cycle(&CycleRuns {
+            runs: [&stops, &[]],
+            vias: [&[], &[]],
+            one_way: true,
+            tram: false,
+            line: None,
+            turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+            exact: [&[], &[]],
+            fresh: &[],
+            lap: LapMode::Balloon,
+            no_partway: true,
+        })
+        .expect("around-the-loop balloon lap");
+    let around_lap = &around.runs[0];
+    assert_eq!(net.partway_reversals(&stops, around_lap, LoopKind::Balloon, around_lap.last().copied()), 0);
+    let mut runs_data = crate::track::runs::autofill(net, &[vec![], vec![]], &stops, true, Some(crate::track::runs::PathHint::Stops(around_lap)));
+    crate::track::runs::settle_auto(net, &mut runs_data, &[around_lap.clone(), vec![]], true, false);
+    for rs in &mut runs_data[0] {
+        rs.pin = crate::track::runs::Pin::Pinned;
+    }
+    let id = net.line_count() as u32;
+    let d_exact = crate::track::net::LineData {
+        rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "EB".into(), colour: 0,
+        stops: stops.clone(), path: around_lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
+        cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
+        outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(),
+        only: vec![], fare_dist: false, exact: true, runs: runs_data, vias: vec![], back: None,
+    };
+    let exact_routed = CycleInput::route(net, id, &d_exact).expect("exact balloon routes");
+    assert_eq!(
+        net.partway_reversals(&stops, &exact_routed[0], LoopKind::Balloon, exact_routed[0].last().copied()),
+        0,
+        "exact balloon keeps going around the loop without reversing at Mid"
+    );
+    assert!(
+        exact_routed[0].iter().any(|&p| [s.loop_out, s.loop_back].contains(&path_edge(p))),
+        "exact balloon still uses the loop"
+    );
+
+    // 2. Exact circle on a single-track triangle with a long B-C arc: normal circle reverses at B and C to skip the
+    //    20 km arc, while an exact circle with a 0-reversal handed lap keeps going around the ring.
+    let mut w = crate::track::tests::world();
+    let na = crate::track::tests::node(&mut w, 0.0, 0.0, 0);
+    let nb = crate::track::tests::node(&mut w, 1000.0, 0.0, 0);
+    let nc = crate::track::tests::node(&mut w, 500.0, 1000.0, 0);
+    crate::track::tests::single(&mut w, na, nb, &[], 0).unwrap();
+    crate::track::tests::single(&mut w, nb, nc, &[(10_000.0, 0.0), (10_000.0, 1000.0)], 0).unwrap();
+    crate::track::tests::single(&mut w, nc, na, &[(-500.0, 1000.0), (-500.0, 0.0)], 0).unwrap();
+    for s in [na, nb, nc] {
+        crate::track::tests::station(&mut w, s, 200);
+    }
+    let net = &w.net;
+    let cstops = vec![na, nb, nc, na];
+    let ring = net
+        .route_cycle(&CycleRuns {
+            runs: [&cstops, &[]],
+            vias: [&[], &[]],
+            one_way: true,
+            tram: false,
+            line: None,
+            turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+            exact: [&[], &[]],
+            fresh: &[],
+            lap: LapMode::Circle,
+            no_partway: true,
+        })
+        .expect("full circle lap around triangle");
+    let ring_lap = &ring.runs[0];
+    assert_eq!(net.partway_reversals(&cstops, ring_lap, LoopKind::Circle, ring_lap.last().copied()), 0);
+    let mut cruns = crate::track::runs::autofill(net, &[vec![], vec![]], &cstops, true, Some(crate::track::runs::PathHint::Stops(ring_lap)));
+    crate::track::runs::settle_auto(net, &mut cruns, &[ring_lap.clone(), vec![]], false, false);
+    for rs in &mut cruns[0] {
+        rs.pin = crate::track::runs::Pin::Pinned;
+    }
+    let cid = net.line_count() as u32;
+    let mut dc = crate::track::net::LineData {
+        rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "EC".into(), colour: 0,
+        stops: cstops.clone(), path: ring_lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
+        cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
+        outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Circle, limit: 0, weekend: Default::default(),
+        only: vec![], fare_dist: false, exact: true, runs: cruns, vias: vec![], back: None,
+    };
+    let exact_circle = CycleInput::route(net, cid, &dc).expect("exact circle routes");
+    assert_eq!(
+        net.partway_reversals(&cstops, &exact_circle[0], LoopKind::Circle, exact_circle[0].last().copied()),
+        0,
+        "exact circle keeps going around the ring"
+    );
+    dc.exact = false;
+    for rs in &mut dc.runs[0] {
+        rs.pin = crate::track::runs::Pin::Auto;
+        rs.place = None;
+        rs.side = crate::track::runs::EXACT_ONLY;
+    }
+    let normal_circle = CycleInput::route(net, cid, &dc).expect("normal circle routes");
+    assert!(
+        net.partway_reversals(&cstops, &normal_circle[0], LoopKind::Circle, normal_circle[0].last().copied()) > 0,
+        "normal circle reverses partway to skip the 20 km arc"
+    );
 }
 
 /// T-5672: `stand_at` is the single R24 stop test shared by `Pass::stops` and `settle_auto`, and `cycle_cost` /
@@ -421,7 +541,8 @@ fn t5672_stand_at_unifies_router_settle_and_cost() {
             turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
             exact: [&ex[0], &ex[1]],
             fresh: &[],
-            lap: LapRules::default(),
+            lap: LapMode::default(),
+            no_partway: false,
         };
         let cy = net.route_cycle(&cr).expect("open line routes");
         assert!((net.cycle_cost(&cr, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "open cycle_cost matches router");
@@ -473,7 +594,8 @@ fn t5672_stand_at_unifies_router_settle_and_cost() {
             turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
             exact: [&lap_exact[0], &[]],
             fresh: &[],
-            lap: LapRules { mode: LapMode::Balloon, no_partway: false },
+            lap: LapMode::Balloon,
+            no_partway: false,
         };
         let cy_lap = tnet.route_cycle(&cr_lap).expect("stand-in balloon routes");
         assert!(

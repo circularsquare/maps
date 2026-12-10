@@ -259,10 +259,10 @@ fn t4037_loop_closing_at_anchor_as_split() {
     use super::super::super::net::LoopKind;
     // T-5049: real loops only — barbell's teardrop loop reverses on the stem at B, so stem pieces are single track.
     let make = || barbell_stem(1);
-    let (split, cut, m) = twins_of(make, 3, 2000.0);
+    let (split, cut, m) = twins_of(make, 3, 500.0);
     let mut out = vec![];
     for w in [split, cut] {
-        let k = at(&w, 2000.0, 750.0);
+        let k = at(&w, 1250.0, 180.0);
         let mut api = api_of(w);
         let id = api.world_mut().net.alloc_line();
         assert_eq!(api.set_line_with_trains(id, &[m, k, m], 4, 2, 1, 30.0, 180.0, 0, 0, "C".into()), 0, "{}", api.issue_text());
@@ -307,12 +307,12 @@ fn barbell_stem(stem: u8) -> TrackWorld {
     let a0 = node(&mut w, -4000.0, 0.0, 0);
     let b = node(&mut w, -2000.0, 0.0, 0);
     let j = node(&mut w, 1000.0, 0.0, 0);
-    let k = node(&mut w, 2000.0, 750.0, 0);
+    let k = node(&mut w, 1250.0, 180.0, 0);
     let stem = super::super::super::tracks::Tracks::new(stem);
     edge_with(&mut w, a0, b, &[], 0, stem.clone(), true).unwrap();
     edge_with(&mut w, b, j, &[], 0, stem, true).unwrap();
-    edge(&mut w, j, k, &[(1200.0, 0.0)], 0).unwrap();
-    edge(&mut w, k, j, &[(2800.0, 1500.0), (3500.0, -750.0), (1400.0, 0.0)], 0).unwrap();
+    edge(&mut w, j, k, &[(1050.0, 0.0)], 0).unwrap();
+    edge(&mut w, k, j, &[(1450.0, 360.0), (1625.0, -180.0), (1100.0, 0.0)], 0).unwrap();
     for n in [a0, b, k] {
         station(&mut w, n, 200);
     }
@@ -329,7 +329,7 @@ fn t4036_loop_tools_and_related_at_anchor_as_split() {
     let mut out = vec![];
     let mut related = vec![];
     for w in [split, cut] {
-        let (a0, b, k) = (at(&w, -4000.0, 0.0), at(&w, -2000.0, 0.0), at(&w, 2000.0, 750.0));
+        let (a0, b, k) = (at(&w, -4000.0, 0.0), at(&w, -2000.0, 0.0), at(&w, 1250.0, 180.0));
         let mut api = api_of(w);
         let id = api.world_mut().net.alloc_line();
         assert_eq!(api.set_line_with_trains(id, &[a0, b, m, k], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", api.issue_text());

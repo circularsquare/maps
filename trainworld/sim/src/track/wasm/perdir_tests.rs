@@ -1,7 +1,7 @@
 //! T-3348 stage 1: per-direction stops.
 
 use super::*;
-use crate::track::wasm::test_util::{api_rich_side as api, at_node, auto_off, ends, free, node_near, ones_at, stand_in_of};
+use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near, ones_at, stand_in_of};
 
 /// A station splitting the track nearest (x, y), at its point nearest.
 fn station_near(a: &mut TrackApi, x: f64, y: f64) -> u32 {
@@ -301,7 +301,7 @@ fn t4715_staggered_tram_stops_y_branch_and_straight() {
         }
     }
     // 2. Straight double tram track: staggered pair does not ping-pong; a one-track stop on a facing-back branch is
-    // refused by `best_slot` rather than introducing a reversal where the line without it had none.
+    // added with a partway reversal (T-6021).
     for right_hand in [false, true] {
         let mut a = api(right_hand);
         a.set_route_kind(3);
@@ -321,11 +321,16 @@ fn t4715_staggered_tram_stops_y_branch_and_straight() {
         assert_eq!(a.w.net.line_stops(l), &[p, s_out, q], "right_hand={right_hand}: no ping-pong");
         assert_eq!(stand_in_of(&a.w.net, l), &[(s_out, s_in)], "right_hand={right_hand}");
         assert!(a.w.net.path_reversals(a.w.net.line_path(l)).is_empty(), "right_hand={right_hand}: no forward reversal");
-        // One-track stop on a facing-back branch: best_slot refuses candidates introducing reversals.
-        auto_off(&mut a);
-        assert_eq!(a.click_path(l, back_branch), vec![-1.0, -1.0], "right_hand={right_hand}: reversing one-track stop refused");
-        assert_ne!(a.add_stop(l, back_branch), 0, "right_hand={right_hand}: add_stop refuses reversing one-track stop");
-        assert_eq!(a.w.net.line_stops(l), &[p, s_out, q], "right_hand={right_hand}: stops unchanged");
+        // One-track stop on a facing-back branch: T-6021 adds it with a partway reversal (R36: click_path agrees).
+        assert_ne!(a.click_path(l, back_branch), vec![-1.0, -1.0], "right_hand={right_hand}: reversing one-track stop accepted");
+        assert_eq!(a.add_stop(l, back_branch), 0, "right_hand={right_hand}: {}", a.issues());
+        assert!(!a.w.net.line_broken[l as usize], "right_hand={right_hand}: line runs");
+        assert!(a.w.net.line_stops(l).contains(&back_branch), "right_hand={right_hand}: branch stop added");
+        let back = a.w.net.back_path(l).unwrap_or_default();
+        assert!(
+            a.w.net.runs_partway_reversals(a.w.net.line_runs(l), [a.w.net.line_path(l), &back], false) >= 1,
+            "right_hand={right_hand}: partway reversal to reach facing-back branch stop"
+        );
     }
 }
 

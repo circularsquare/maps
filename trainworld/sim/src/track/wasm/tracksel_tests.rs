@@ -56,15 +56,11 @@ fn leg_ways(a: &TrackApi, x: f64, y: f64) -> Vec<u8> {
         .collect()
 }
 
-fn reversals(a: &TrackApi, l: u32) -> usize {
-    let net = &a.w.net;
-    net.runs_partway_reversals(net.line_runs(l), [net.line_path(l), &net.back_path(l).unwrap_or_default()], net.line_balloon(l))
-}
-
 /// T-3662: switching one kerbside piece of a leg both ways takes the whole leg with it, out to the split, and every
-/// line on the scene still runs without adding partway reversals.
+/// line on the scene still runs with a cycle cost no higher than its kept runs' on the post-switch net.
 #[test]
 fn t3662_one_kerbside_piece_switched() {
+    use crate::track::net::CycleInput;
     for right_hand in [true, false] {
         let (mut a, [p, q, n, s]) = kerbside(right_hand, 40.0);
         let lines = [line(&mut a, &[p, q]), line(&mut a, &[p, n, s, q]), line(&mut a, &[p, n]), line(&mut a, &[s, q])];
@@ -74,19 +70,23 @@ fn t3662_one_kerbside_piece_switched() {
             .iter()
             .map(|&l| {
                 let net = &a.w.net;
-                (net.line_runs(l).clone(), net.line_path(l).to_vec(), net.back_path(l).unwrap_or_default(), net.line_balloon(l))
+                (net.line_data(l).unwrap(), net.back_path(l).unwrap_or_default())
             })
             .collect();
         let piece = edge_near(&a, 2500.0, 30.0);
         assert_eq!(a.set_edge_oneway(piece, 3), 0, "{what}: {}", a.issues());
         assert_eq!(leg_ways(&a, 2500.0, 30.0), vec![0], "{what}: the whole leg both ways");
-        for (&l, (runs, path, back, balloon)) in lines.iter().zip(&before) {
+        for (&l, (old_d, old_back)) in lines.iter().zip(&before) {
             let net = &a.w.net;
             assert!(!net.line_broken[l as usize], "{what}: line {l} broken, check_line: {:?}, runs: {:?}", net.check_line(l), net.line_runs(l));
             assert!(net.check_line(l).is_ok(), "{what}: line {l} check_line: {:?}", net.check_line(l));
-            let was = net.runs_partway_reversals(runs, [path.as_slice(), back.as_slice()], *balloon);
-            let now = reversals(&a, l);
-            assert!(now <= was, "{what}: line {l} reversals went from {was} to {now}, runs: {:?}", a.w.net.line_runs(l));
+            let was = CycleInput::of(net, l, old_d, true)
+                .and_then(|inp| net.cycle_cost(&inp.runs(), &[old_d.path.clone(), old_back.clone()]))
+                .expect("kept runs price on post-switch net");
+            let now = CycleInput::line(net, l)
+                .and_then(|inp| net.cycle_cost(&inp.runs(), &[net.line_path(l).to_vec(), net.back_path(l).unwrap_or_default()]))
+                .expect("post-switch line prices");
+            assert!(now <= was + 1e-6, "{what}: line {l} cycle_cost went from {was} to {now}, runs: {:?}", a.w.net.line_runs(l));
         }
         assert!(
             a.w.net.line_runs(lines[1]).iter().all(|r| !(r.iter().any(|x| x.serves == n) && r.iter().any(|x| x.serves == s))),

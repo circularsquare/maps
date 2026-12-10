@@ -1102,16 +1102,15 @@ impl TrackApi {
             runs
         };
         let cands: Vec<crate::track::runs::Runs> = orders.iter().map(|o| fill(&d.runs, o)).collect();
-        let one_track = net.way_limited(station) && !net.leg_stop(station);
         let mut memo = HopMemo::new();
-        let (i, (p1, r1), ld) = super::platforms::choose_runs(net, id, &d, &cands, one_track, self.turnbacks_enabled(), &mut memo)?;
+        let (i, (p1, r1), ld) = super::platforms::choose_runs(net, id, &d, &cands, self.turnbacks_enabled(), &mut memo)?;
         let best = cands[i].clone();
         // On simple lines with player one-way stops, also try serving those stops from the other run on the winning slot.
         if !d.exact {
             if let Some(turned_base) = turned_ones(net, id, &d) {
                 let turned = fill(&turned_base, &orders[i]);
                 if let Some((_, (p2, r2), ld2)) =
-                    super::platforms::choose_runs(net, id, &d, std::slice::from_ref(&turned), one_track, self.turnbacks_enabled(), &mut memo)
+                    super::platforms::choose_runs(net, id, &d, std::slice::from_ref(&turned), self.turnbacks_enabled(), &mut memo)
                 {
                     if super::platforms::beats_choice(net, id, &d, (p1, r1, ld.as_ref()), &mut None, (p2, r2, ld2.as_ref())) {
                         return Some(turned);

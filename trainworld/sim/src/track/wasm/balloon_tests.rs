@@ -199,7 +199,7 @@ fn t5426_tallinn_line_runs() {
 #[test]
 fn t5695_run_end_turnaround_counted_once() {
     use crate::track::capacity::ResKind;
-    use crate::track::net::{CycleInput, CycleRuns, LapMode, LapRules, LineData, LoopKind, TurnCosts};
+    use crate::track::net::{CycleInput, CycleRuns, LapMode, LineData, LoopKind, TurnCosts};
     // 1. Balloon turning on the tail behind First (`teardrop_tail`): one turnaround, not two.
     let s = super::test_util::scenes::teardrop_tail();
     let mut a = s.a;
@@ -214,7 +214,8 @@ fn t5695_run_end_turnaround_counted_once() {
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
         exact: [&[], &[]],
         fresh: &[],
-        lap: LapRules { mode: LapMode::Balloon, no_partway: false },
+        lap: LapMode::Balloon,
+        no_partway: false,
     };
     let cy = a.w.net.route_cycle(&cr).expect("tail-turning balloon lap");
     let lap = cy.runs[0].clone();
@@ -279,7 +280,8 @@ fn t5695_run_end_turnaround_counted_once() {
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
         exact: [&[], &[]],
         fresh: &[],
-        lap: LapRules::default(),
+        lap: LapMode::default(),
+        no_partway: false,
     };
     let cy = a.w.net.route_cycle(&cr_open).expect("open cycle turning on tail behind First");
     assert!((a.w.net.cycle_cost(&cr_open, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "tail-turn open cycle_cost matches router");
@@ -326,7 +328,8 @@ fn t5695_run_end_turnaround_counted_once() {
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
         exact: [&[], &[]],
         fresh: &[],
-        lap: LapRules::default(),
+        lap: LapMode::default(),
+        no_partway: false,
     };
     let cy = a.w.net.route_cycle(&cr_neg).expect("cycle reversing at tail_end after First");
     assert!(cy.runs[0].iter().any(|&p| a.w.net.path_nodes(p).1 == s.tail_end), "run 0 reverses at tail_end after First");
@@ -342,7 +345,7 @@ fn t5695_run_end_turnaround_counted_once() {
 /// and track.
 #[test]
 fn t5788_balloon_first_stop_stands_at_arrival() {
-    use crate::track::net::{path_edge, path_key, CycleRuns, LapMode, LapRules, LineData, TurnCosts};
+    use crate::track::net::{path_edge, path_key, CycleRuns, LapMode, LineData, TurnCosts};
     use crate::track::runs::{Pin, RunStop};
     let make_balloon = |a: &mut TrackApi, stops: &[u32], name: &str| -> (u32, Vec<PathEntry>) {
         let id = a.w.net.alloc_line();
@@ -355,7 +358,8 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
             turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
             exact: [&[], &[]],
             fresh: &[],
-            lap: LapRules { mode: LapMode::Balloon, no_partway: false },
+            lap: LapMode::Balloon,
+            no_partway: false,
         };
         let cy = a.w.net.route_cycle(&cr).expect("balloon lap");
         let lap = cy.runs[0].clone();
@@ -488,6 +492,6 @@ fn t5667_cut_ring_stays_circle() {
         let cut_edge = path_edge(a.w.net.line_path(id)[0]);
         assert_eq!(a.delete_edge(cut_edge), 0, "{}", a.issues());
         assert_eq!(a.w.net.line_kind[id as usize], LoopKind::Circle, "cut ring stays Circle (one_way={one_way})");
-        assert_eq!(crate::track::net::CycleInput::line(&a.w.net, id).unwrap().runs().lap.mode, crate::track::net::LapMode::Circle);
+        assert_eq!(crate::track::net::CycleInput::line(&a.w.net, id).unwrap().runs().lap, crate::track::net::LapMode::Circle);
     }
 }

@@ -115,11 +115,11 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | E4 | A loop set to run one way has run 0 only. | exception to R18 | `wasm/turns.rs` `CycleInput::of` | `wasm/loop_tests.rs` |
 | E5 | A waypoint that no route can reach is dropped, so a track edit never breaks the line. | exception to R25 | `vias.rs` `vias_now` | `wasm/vias_tests.rs` |
 | D3 | A ring set both ways runs two independent laps in one line, one each way around. | divergence | `net/cycle.rs` `route_cycle_in` | `net/cycle_tests.rs` |
-| E10 | A rerouted loop keeps no more partway reversals than its handed lap when a lap of its kind exists. | exception to R21 | `net/cycle.rs` `CycleInput::route` | `wasm/turn_tests.rs` |
+| E10 | A rerouted exact loop keeps no more partway reversals than its handed lap when a lap of its kind exists. | exception to R21 | `net/cycle.rs` `CycleInput::route` | `net/cycle_tests.rs` `t6021_exact_loops_keep_no_partway` |
 | E12 | A balloon loop runs one way around its loop with run 0 only, until bidirectional balloons (T-5723). | exception to R18 | `net/cycle.rs` `CycleInput::of`, `apply_runs`; `net/edit.rs` `set_line`; `net/paths.rs` `runs_once` | `wasm/balloon_tests.rs` |
 | E9 | A loop runs once when it is set one way, is a balloon, or has no stored lap 1. | exception to D3 | `net/paths.rs` `runs_once` | `wasm/loop_way_tests.rs` |
 | E11 | Out-and-back leaves a station out of a run its platforms cannot serve, unless another station of its complex serves that way. | exception to R19 | `runs.rs` `autofill`, `resplit_routed` | `runs_tests.rs` |
-| E20 | A line keeps its stops per run where splitting them again would make it reverse partway more often than it does. | exception to R19 | `runs.rs` `resplit_routed` | `wasm/tracksel_tests.rs` `t3662_one_kerbside_piece_switched` |
+| E20 | A re-split of a line's stops per run takes effect only where its cycle then costs no more than with the stops it has. | exception to R19 | `runs.rs` `resplit_routed` | `wasm/tracksel_tests.rs` `t3662_one_kerbside_piece_switched` |
 
 ### Turnbacks and auto-laid crossovers
 

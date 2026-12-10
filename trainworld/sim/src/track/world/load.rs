@@ -143,7 +143,7 @@ impl TrackWorld {
             if open {
                 if let Some(d) = self.net.line_data(l) {
                     let bp = self.net.back_path(l).unwrap_or_default();
-                    let hit = crate::track::runs::resplit_routed(&self.net, &d, Some([&d.path, &bp]), &cx, |trial| {
+                    let hit = crate::track::runs::resplit_routed(&self.net, l, &d, Some([&d.path, &bp]), &cx, |trial| {
                         let mut t = trial.clone();
                         super::net::CycleInput::on_track(&self.net, l, &mut t)
                             .then(|| ([t.path.clone(), t.back.as_ref().map_or_else(Vec::new, |b| b.path.clone())], t))

@@ -43,7 +43,8 @@ pub struct CycleInput {
     vias: [Vec<(usize, HopVia)>; 2],
     exact: [Vec<RunStop>; 2],
     one_way: bool,
-    lap: LapRules,
+    lap: LapMode,
+    no_partway: bool,
     tram: bool,
     line: u32,
     turn_s: TurnCosts,
@@ -65,18 +66,18 @@ impl CycleInput {
         let nodes = |r: &[RunStop]| r.iter().map(|s| s.node).collect::<Vec<u32>>();
         let rev = |s: &[u32]| s.iter().rev().copied().collect::<Vec<u32>>();
         let r0 = nodes(&d.runs[0]);
-        let (hand_stops, hand_kind): (&[u32], LoopKind) = if d.loop_kind != LoopKind::None {
-            (&r0, d.loop_kind)
-        } else if net.line_ok(id) && net.line_kind[id as usize] != LoopKind::None {
-            (net.line_stops(id), net.line_kind[id as usize])
+        let no_partway = if d.exact && is_loop && !d.path.is_empty() && d.path.iter().all(|&p| net.edge_ok(path_edge(p))) {
+            let (hand_stops, hand_kind): (&[u32], LoopKind) = if d.loop_kind != LoopKind::None {
+                (&r0, d.loop_kind)
+            } else if net.line_ok(id) && net.line_kind[id as usize] != LoopKind::None {
+                (net.line_stops(id), net.line_kind[id as usize])
+            } else {
+                (&[], LoopKind::None)
+            };
+            hand_kind != LoopKind::None && net.partway_reversals(hand_stops, &d.path, hand_kind, d.path.last().copied()) == 0
         } else {
-            (&[], LoopKind::None)
+            false
         };
-        let no_partway = is_loop
-            && hand_kind != LoopKind::None
-            && !d.path.is_empty()
-            && d.path.iter().all(|&p| net.edge_ok(path_edge(p)))
-            && net.partway_reversals(hand_stops, &d.path, hand_kind, d.path.last().copied()) == 0;
         let (r1, ex1) = if one_way {
             (vec![], vec![])
         } else if is_loop && d.runs[1].is_empty() {
@@ -99,7 +100,8 @@ impl CycleInput {
             vias,
             exact,
             one_way,
-            lap: LapRules { mode, no_partway },
+            lap: mode,
+            no_partway,
             tram,
             line: id,
             turn_s: TurnCosts { terminus_s: d.turnaround_s as f64, dwell_s: d.dwell_s as f64 },
@@ -133,6 +135,7 @@ impl CycleInput {
             exact: [&self.exact[0], &self.exact[1]],
             fresh: &[],
             lap: self.lap,
+            no_partway: self.no_partway,
         }
     }
 
@@ -177,16 +180,16 @@ impl CycleInput {
     }
 
     /// Line `l`'s runs as `d` names them, routed as its cheapest cycle on existing track (`route_cycle`); writes nothing.
-    /// For a loop with a no-partway handed lap (L5), searches bounded first and falls back to the kind alone.
+    /// For an exact loop with a no-partway handed lap (E10), searches bounded first and falls back to the kind alone.
     pub fn route(net: &Network, l: u32, d: &LineData) -> Option<[Vec<PathEntry>; 2]> {
         let inp = Self::of(net, l, d, true)?;
         let mut cr = inp.runs();
         net.route_cycle(&cr)
             .or_else(|| {
-                if !cr.lap.no_partway {
+                if !cr.no_partway {
                     return None;
                 }
-                cr.lap.no_partway = false;
+                cr.no_partway = false;
                 net.route_cycle(&cr)
             })
             .map(|cy| cy.runs)
@@ -250,7 +253,9 @@ pub struct CycleRuns<'a> {
     /// The crossover singles laid in this plan, each with the stop it was laid to turn at (`NEW_XO_REUSE_MAX_M`).
     pub fresh: &'a [(u32, Option<u32>)],
     /// How a loop line's laps may run (open lines ignore it).
-    pub lap: LapRules,
+    pub lap: LapMode,
+    /// Exact loop line (E10): keep no partway reversals when its handed lap had none.
+    pub no_partway: bool,
 }
 
 impl CycleRuns<'_> {
@@ -289,14 +294,6 @@ pub enum LapMode {
     /// turnaround at its first stop left out; a tie to the circle (Anita's calls,
     /// `DECISIONS.md`, as `carry_worth`).
     Either,
-}
-
-/// A loop line's lap search: its kind, and whether it may reverse partway (`no_partway`: only at its first stop, or
-/// at a track end run on to from it, as the run end's turn).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct LapRules {
-    pub mode: LapMode,
-    pub no_partway: bool,
 }
 
 /// The furthest a crossover laid in this plan turns trains wrong-way back to a station other than the stop it was laid
@@ -637,14 +634,14 @@ impl<'a> Pass<'a> {
             let free_lent = self.lends[ku] & !st.lend;
             let lend_ok = !at_stop && free_lent != 0 && st.lend & SEG == 0;
             let lent = lend_ok && !(net.turn_end(n) && bare == 0.0) && net.turn_point(st.p);
-            // (off the stops: a circle lap never reverses on a stretch touching stop 0, and with `no_partway` a lap
-            // reverses only as its run end's turn)
+            // (off the stops: a circle lap never reverses on a stretch touching stop 0, and with `no_partway` an exact
+            // loop lap reverses only as its run end's turn)
             let locked = self.circle && (ku <= self.first_stop || ku >= self.last_stretch);
-            let off_stop = !locked && (bare == 0.0 || !self.c.lap.no_partway);
+            let off_stop = !locked && (bare == 0.0 || !self.c.no_partway);
             let used0 = st.lend & FRESH_USED0;
             // (a run end's turn, unless the way out of stop 0 took it already)
             let end_turn = !self.circle && (ku == self.k0 || ku + 1 == self.layers.len()) && used0 == 0;
-            let may_turn = end_turn || !self.c.lap.no_partway;
+            let may_turn = end_turn || !self.c.no_partway;
             let turn_s = if at_stop {
                 may_turn.then_some(if end { 0.0 } else { self.c.turn_s.dwell_s + TURN_MIN_S })
             } else if lent {
@@ -765,7 +762,7 @@ impl Network {
         } else {
             let lap = |r: usize| CycleRuns { runs: [c.runs[r], &[]], vias: [c.vias[r], &[]], exact: [c.exact[r], &[]], one_way: true, ..*c };
             let (lap0, lap1) = (lap(0), lap(1));
-            let (l0, d0, l0_balloon) = self.route_lap(&lap0, c.lap.mode, &[], &[], base.as_ref(), cap, e)?;
+            let (l0, d0, l0_balloon) = self.route_lap(&lap0, c.lap, &[], &[], base.as_ref(), cap, e)?;
             let mode = if l0_balloon { LapMode::Balloon } else { LapMode::Circle };
             let l1 = (!c.one_way && stops_closed(c.runs[1]))
                 .then(|| self.route_lap(&lap1, mode, &self.mirror_of(&l0.cycle.runs[0]), &l0.laid, base.as_ref(), cap, e))
@@ -878,7 +875,7 @@ impl Network {
                 (0..2)
                     .filter(|&r| !runs[r].is_empty() && stops_closed(c.runs[r]))
                     .map(|r| {
-                        let balloon = match c.lap.mode {
+                        let balloon = match c.lap {
                             LapMode::Balloon => true,
                             LapMode::Circle => false,
                             LapMode::Either => self.lap_kind(c.runs[r], &runs[r]) == LoopKind::Balloon,

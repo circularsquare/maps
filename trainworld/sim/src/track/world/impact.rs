@@ -299,7 +299,7 @@ impl TrackWorld {
             };
             if matches!(why, Why::Kept | Why::RingLap1) {
                 let bp = net.back_path(l).unwrap_or_default();
-                if let Some((cand, runs, ())) = resplit_routed(net, &d, Some([&d.path, &bp]), cx, |ld| route_once(ld, lap1_only)) {
+                if let Some((cand, runs, ())) = resplit_routed(net, l, &d, Some([&d.path, &bp]), cx, |ld| route_once(ld, lap1_only)) {
                     let path_changed = runs[0] != d.path || runs[1] != old_back;
                     d.runs = cand;
                     if d.runs[1].is_empty() && !runs[1].is_empty() {
@@ -347,7 +347,7 @@ impl TrackWorld {
             };
             if !d.exact && d.runs[0].is_empty() {
                 d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, false, Some(PathHint::Run0(&runs[0])), cx);
-            } else if let Some((cand, runs2, ())) = resplit_routed(net, &d, Some([&runs[0], &runs[1]]), cx, |ld| route_once(ld, lap1_only)) {
+            } else if let Some((cand, runs2, ())) = resplit_routed(net, l, &d, Some([&runs[0], &runs[1]]), cx, |ld| route_once(ld, lap1_only)) {
                 d.runs = cand;
                 runs = runs2;
             }

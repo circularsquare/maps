@@ -274,8 +274,8 @@ pub(super) fn close_offer(net: &Network, line: u32) -> bool {
     !back_over && run0_partway_reversals(net, &ld) <= run0_partway_reversals(net, &cur)
 }
 
-/// T-3021: a line's end turned round a loop of track: the line's new stops, handed lap (which keeps the search going
-/// round the loop via `no_partway`, L5/E10), and the stop before the branch, whose marker offers it.
+/// T-3021: a line's end turned around a loop of track: the line's new stops, handed lap, and the stop before the
+/// branch, whose marker offers it.
 #[derive(Debug, PartialEq)]
 pub(super) struct Turn {
     pub(super) stops: Vec<u32>,

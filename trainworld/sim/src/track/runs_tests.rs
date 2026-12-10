@@ -628,7 +628,7 @@ fn t5674_resplit_invariant_across_leg_flips() {
                 assert!(!net.line_broken[l as usize], "rh={right_hand} {tag} line {l} broken: {:?}", net.check_line(l));
                 let d = net.line_data(l).expect("live line");
                 let bp = net.back_path(l).unwrap_or_default();
-                let stale = resplit_routed(net, &d, Some([&d.path, &bp]), &cx, |trial| {
+                let stale = resplit_routed(net, l, &d, Some([&d.path, &bp]), &cx, |trial| {
                     let mut t = trial.clone();
                     crate::track::net::CycleInput::on_track(net, l, &mut t)
                         .then(|| ([t.path.clone(), t.back.as_ref().map_or_else(Vec::new, |b| b.path.clone())], ()))
@@ -672,8 +672,8 @@ fn t5674_resplit_invariant_across_leg_flips() {
         let before_two_way = a.w.net.line_runs(l_pnq).clone();
         assert_eq!(a.set_edge_oneway(piece, 3), 0, "rh={right_hand}: {}", a.issue_text());
         check_all(&a, "two-way");
-        assert_eq!(has_stand_in(&a), (1, 1), "rh={right_hand}: E20 keeps stand-in S where reaching N needs a partway reversal");
-        assert_eq!(a.w.net.line_runs(l_pnq), &before_two_way, "rh={right_hand}: E20 keeps stored runs unchanged across two-way toggle");
+        assert_eq!(has_stand_in(&a), (1, 1), "rh={right_hand}: E20 cost gate keeps stand-in S where reaching N is slower");
+        assert_eq!(a.w.net.line_runs(l_pnq), &before_two_way, "rh={right_hand}: E20 cost gate keeps stored runs unchanged across two-way toggle");
 
         let before_back = a.w.net.line_runs(l_pnq).clone();
         assert_eq!(a.set_edge_oneway(piece, orig_way), 0, "rh={right_hand}: {}", a.issue_text());

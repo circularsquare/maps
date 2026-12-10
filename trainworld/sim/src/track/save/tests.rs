@@ -2070,7 +2070,7 @@ fn t5656_old_compass_faces_load_onto_their_pieces() {
 /// `turn_end` / `open_loop` / `undo` set, clear and restore it.
 #[test]
 fn t5729_balloon_flag_stored_saved_and_migrated() {
-    use crate::track::net::{CycleRuns, LapMode, LapRules, LoopKind, TurnCosts};
+    use crate::track::net::{CycleRuns, LapMode, LoopKind, TurnCosts};
     let s = crate::track::wasm::test_util::scenes::teardrop_tail();
     let mut a = s.a;
     // No balloons yet -> no LBL1 block written.
@@ -2107,7 +2107,8 @@ fn t5729_balloon_flag_stored_saved_and_migrated() {
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
         exact: [&[], &[]],
         fresh: &[],
-        lap: LapRules { mode: LapMode::Balloon, no_partway: false },
+        lap: LapMode::Balloon,
+        no_partway: false,
     };
     let cy = a.w.net.route_cycle(&runs).expect("tail-turning balloon lap");
     let lap = cy.runs[0].clone();
@@ -2120,7 +2121,7 @@ fn t5729_balloon_flag_stored_saved_and_migrated() {
     assert_eq!(a.w.svc.lines[id as usize].kind, LoopKind::Balloon);
     // Rerouting and `cycle_cost` through `CycleInput::line` use the stored balloon flag (Balloon mode, 180 s turnaround).
     let inp = crate::track::net::CycleInput::line(&a.w.net, id).expect("cycle input");
-    assert_eq!(inp.runs().lap.mode, LapMode::Balloon);
+    assert_eq!(inp.runs().lap, LapMode::Balloon);
     let routed = a.w.net.route_cycle(&inp.runs()).expect("rerouted balloon");
     let cost = a.w.net.cycle_cost(&inp.runs(), &routed.runs).expect("cycle cost");
     let run_s: f64 = routed.runs[0].iter().map(|&p| a.w.net.entry_time(p)).sum();
@@ -2172,7 +2173,7 @@ fn t5667_unset_loop_round_trips_through_lku1() {
     let (back, unread) = decode_read(&bytes).unwrap();
     assert_eq!(unread, 0);
     assert_eq!(back.line_kind[id as usize], LoopKind::None, "unset loop decodes as None");
-    assert_eq!(CycleInput::line(&back, id).unwrap().runs().lap.mode, LapMode::Either);
+    assert_eq!(CycleInput::line(&back, id).unwrap().runs().lap, LapMode::Either);
     assert_eq!(encode(&back), bytes);
 }
 

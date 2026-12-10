@@ -50,11 +50,11 @@ pub(super) fn teardrop_west() -> (TrackWorld, [u32; 5]) {
     edge(&mut w, m, j, &[], 0).unwrap();
     edge(&mut w, j, k, &[(600.0, 0.0)], 0).unwrap();
     edge(&mut w, k, j, &[(1400.0, 750.0), (1750.0, -375.0), (700.0, 0.0)], 0).unwrap();
-    let jw = node(&mut w, -4500.0, 0.0, 0);
-    let x = node(&mut w, -5000.0, 375.0, 0);
+    let jw = node(&mut w, -4250.0, 0.0, 0);
+    let x = node(&mut w, -4500.0, 180.0, 0);
     edge(&mut w, jw, a, &[], 0).unwrap();
-    edge(&mut w, jw, x, &[(-4600.0, 0.0)], 0).unwrap();
-    edge(&mut w, x, jw, &[(-5400.0, 750.0), (-5750.0, -375.0), (-4700.0, 0.0)], 0).unwrap();
+    edge(&mut w, jw, x, &[(-4300.0, 0.0)], 0).unwrap();
+    edge(&mut w, x, jw, &[(-4700.0, 360.0), (-4875.0, -180.0), (-4350.0, 0.0)], 0).unwrap();
     for n in [a, b, m, k] {
         station(&mut w, n, 200);
     }
@@ -127,7 +127,9 @@ fn a_new_stop_on_a_turned_stem_is_served_both_ways() {
 
 #[test]
 fn a_loop_past_the_end_stop_turns_at_the_end_stop() {
-    // the line ends at M; the loop past it has K on it, but the line does not stop there
+    use crate::track::net::{path_edge, CycleInput, CycleRuns, LapMode, LoopKind, TurnCosts};
+    // T-6021: the line ends at M with an auto-crossover there; the 5.3 km loop past M (with K unserved) is slower
+    // than reversing at M, so M offers no Turn around loop marker and `turn_end(id, m)` is refused.
     let (s, b) = teardrop();
     let (mut a, a0, m) = (s.a, s.first, s.mid);
     a.set_auto_crossovers(true);
@@ -136,14 +138,47 @@ fn a_loop_past_the_end_stop_turns_at_the_end_stop() {
     if a.blueprint_cost() > 0.0 {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
     }
-    assert_eq!(tier_of(&a, id, m), 7);
-    assert_eq!(a.turn_end(id, m), 0, "{}", a.issues());
-    if a.blueprint_cost() > 0.0 {
-        assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    }
-    assert_eq!(a.w.net.line_stops(id), &[a0, b, m, b, a0]);
-    assert_eq!(a.line_loop(id), 2);
-    assert!(a.line_reversals(id).is_empty(), "round the loop, not back at M");
+    assert_ne!(tier_of(&a, id, m), 7, "M offers no Turn around loop where reversing at M is quicker");
+    assert_ne!(a.turn_end(id, m), 0, "turn_end at M is refused when reversing at M beats the loop");
+
+    // Positive evidence: routing the turned balloon on the same net reverses at M and beats going around the loop.
+    let net = &a.w.net;
+    let turn_stops = vec![a0, b, m, b, a0];
+    let mut d = net.line_data(id).unwrap();
+    d.stops = turn_stops.clone();
+    d.runs = crate::track::runs::autofill(net, &d.runs, &turn_stops, true, None);
+    d.one_way = true;
+    d.loop_kind = LoopKind::Balloon;
+    d.back = None;
+    let rev_runs = CycleInput::route(net, id, &d).expect("turned balloon routes");
+    assert!(
+        rev_runs[0].windows(2).any(|w| net.turns_back(w[0], w[1]) && net.path_nodes(w[0]).1 == m),
+        "cheapest turned lap reverses at M: {:?}",
+        rev_runs[0]
+    );
+    let inp = CycleInput::of(net, id, &d, true).unwrap();
+    let rev_cost = net.cycle_cost(&inp.runs(), &rev_runs).unwrap();
+    let around = net
+        .route_cycle(&CycleRuns {
+            runs: [&turn_stops, &[]],
+            vias: [&[], &[]],
+            one_way: true,
+            tram: false,
+            line: Some(id),
+            turn_s: TurnCosts { terminus_s: d.turnaround_s as f64, dwell_s: d.dwell_s as f64 },
+            exact: [&[], &[]],
+            fresh: &[],
+            lap: LapMode::Balloon,
+            no_partway: true,
+        })
+        .expect("no-partway balloon lap around the loop");
+    assert!(
+        around.runs[0].iter().any(|&p| [s.loop_out, s.loop_back].contains(&path_edge(p))),
+        "no-partway lap goes around the loop"
+    );
+    let around_cost = around.cost_s;
+    println!("T-6021 turn_tests lap costs: reverse_at_M={rev_cost:.2}s, around_loop={around_cost:.2}s");
+    assert!(rev_cost < around_cost, "reversing at M ({rev_cost:.2}s) beats going around the loop ({around_cost:.2}s)");
 }
 
 #[test]

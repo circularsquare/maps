@@ -4,7 +4,7 @@
 use std::f64::consts::PI;
 
 use super::complexes::ComplexesOnce;
-use super::net::{LineData, Network, PathEntry, RunRules};
+use super::net::{CycleInput, LineData, Network, PathEntry, RunRules};
 
 /// Whether a station-id slice forms a closed loop.
 pub fn stops_closed(s: &[u32]) -> bool {
@@ -780,10 +780,12 @@ pub(crate) fn resplit(net: &Network, runs: &Runs, exact: bool, stops: &[u32], on
 }
 
 /// Propose a re-split of `d` on `base`, route the candidate with `route`, settle it, and accept it only when routing
-/// succeeds, the settled candidate reverses partway no more often than `base` (when `base` still runs), and the routed
-/// run 0 splits the settled candidate the same way; otherwise returns `None` and the caller keeps the old runs.
+/// succeeds, the settled candidate's cycle costs no more than `d`'s on `base` (when `base` still runs and prices),
+/// and the routed run 0 splits the settled candidate the same way; otherwise returns `None` and the caller keeps the
+/// old runs.
 pub(crate) fn resplit_routed<T>(
     net: &Network,
+    l: u32,
     d: &LineData,
     base: Option<[&[PathEntry]; 2]>,
     cx: &ComplexesOnce,
@@ -799,11 +801,18 @@ pub(crate) fn resplit_routed<T>(
         let base_runs = !base[0].is_empty()
             && net.path_runs(base[0])
             && (d.runs[1].is_empty() || (!base[1].is_empty() && net.path_runs(base[1])));
-        if base_runs
-            && net.runs_partway_reversals(&settled, [&cy_runs[0], &cy_runs[1]], d.balloon())
-                > net.runs_partway_reversals(&d.runs, base, d.balloon())
-        {
-            return None;
+        if base_runs {
+            if let Some(base_cost) = CycleInput::of(net, l, d, true)
+                .and_then(|inp| net.cycle_cost(&inp.runs(), &[base[0].to_vec(), base[1].to_vec()]))
+            {
+                trial.runs = settled.clone();
+                let cand_cost = CycleInput::of(net, l, &trial, true)
+                    .and_then(|inp| net.cycle_cost(&inp.runs(), &cy_runs));
+                let laps = |r: [&[PathEntry]; 2]| if r[1].is_empty() { 1.0 } else { 2.0 };
+                if cand_cost.is_none_or(|c| c / laps([&cy_runs[0], &cy_runs[1]]) > base_cost / laps(base)) {
+                    return None;
+                }
+            }
         }
     }
     resplit(net, &settled, d.exact, &d.stops, d.one_way, Some(&cy_runs[0]), cx).is_none().then_some((cand, cy_runs, extra))

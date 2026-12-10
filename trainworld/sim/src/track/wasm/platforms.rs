@@ -529,20 +529,12 @@ pub(super) fn choose_runs(
     id: u32,
     d0: &LineData,
     cands: &[Runs],
-    one_track: bool,
     turnbacks_enabled: bool,
     memo: &mut super::route_search::HopMemo,
 ) -> Option<(usize, (u8, f64), Option<LineData>)> {
     if cands.is_empty() {
         return None;
     }
-    let base_no_rev = one_track
-        && net.line_ok(id)
-        && !net.line_path(id).is_empty()
-        && {
-            let back = net.back_path(id).unwrap_or_default();
-            net.runs_partway_reversals(net.line_runs(id), [net.line_path(id), &back], d0.balloon()) == 0
-        };
 
     let mut best: Option<(usize, f64, Option<f64>, LineData)> = None;
     for (i, cand) in cands.iter().enumerate() {
@@ -550,12 +542,6 @@ pub(super) fn choose_runs(
         ld.runs = cand.clone();
         settle_edit(net, id, &mut ld, false);
         let Some(ld) = route_existing_in(net, id, &ld, false, memo) else { continue };
-        if base_no_rev {
-            let back = ld.back.as_ref().map_or(&[][..], |b| b.path.as_slice());
-            if net.runs_partway_reversals(&ld.runs, [&ld.path, back], ld.balloon()) > 0 {
-                continue;
-            }
-        }
         let Some(cost) = super::route_search::line_cycle_cost(net, id, &ld) else { continue };
         match &mut best {
             None => best = Some((i, cost, None, ld)),
@@ -579,9 +565,6 @@ pub(super) fn choose_runs(
                 continue;
             }
             let Some([p0, p1]) = route_runs(net, id, &ld, true) else { continue };
-            if base_no_rev && net.runs_partway_reversals(&ld.runs, [&p0, &p1], ld.balloon()) > 0 {
-                continue;
-            }
             let cost = (p0.len() + p1.len()) as f64;
             if best2.as_ref().is_none_or(|b| cost < b.1) {
                 best2 = Some((i, cost));
@@ -601,9 +584,6 @@ pub(super) fn choose_runs(
         }
         if let Some(inp) = CycleInput::of(net, id, &ld, false) {
             if let Some(p) = net.propose_cycle(&inp.runs(), &mut Candidates::default()) {
-                if base_no_rev && net.runs_partway_reversals(&ld.runs, [&p.cycle.runs[0], &p.cycle.runs[1]], ld.balloon()) > 0 {
-                    continue;
-                }
                 if best3.as_ref().is_none_or(|b| p.cycle.cost_s < b.1) {
                     best3 = Some((i, p.cycle.cost_s));
                 }
@@ -944,7 +924,7 @@ impl TrackApi {
             // reached there
             let at = self.with_pre_ops(&pre_ops, |net, tb| {
                 let mut memo = super::route_search::HopMemo::new();
-                choose_runs(net, id, &d, &bases, false, tb, &mut memo).map(|(i, _, ld)| {
+                choose_runs(net, id, &d, &bases, tb, &mut memo).map(|(i, _, ld)| {
                     ld.map(|routed| crate::track::runs::autofill_in(net, &d.runs, &routed.stops, d.one_way, d.exact, None, &cx))
                         .unwrap_or_else(|| bases[i].clone())
                 })
@@ -1068,7 +1048,7 @@ impl TrackApi {
             let mut memo = super::route_search::HopMemo::new();
             let mut all: Vec<Runs> = end_exts.into_iter().filter(not_closed).collect();
             all.extend(cands);
-            choose_runs(net, id, &d, &all, false, tb, &mut memo).map(|(i, _, _)| all.swap_remove(i))
+            choose_runs(net, id, &d, &all, tb, &mut memo).map(|(i, _, _)| all.swap_remove(i))
         });
         if let Some(best) = best {
             return Ok((best, pre_ops, EditKind::Add));
@@ -1097,7 +1077,7 @@ impl TrackApi {
         }
         let best = self.with_pre_ops(pre_ops, |net, tb| {
             let mut memo = super::route_search::HopMemo::new();
-            choose_runs(net, id, d0, &cands, false, tb, &mut memo).map(|(i, _, _)| i)
+            choose_runs(net, id, d0, &cands, tb, &mut memo).map(|(i, _, _)| i)
         });
         best.map(|i| cands.swap_remove(i))
     }

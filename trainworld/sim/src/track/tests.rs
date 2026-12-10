@@ -2446,12 +2446,12 @@ pub fn balloon_fixture() -> (TrackWorld, [u32; 4]) {
     let mut w = world();
     let a = node(&mut w, -3000.0, 0.0, 0);
     let m = node(&mut w, 0.0, 0.0, 0);
-    let j = node(&mut w, 3000.0, 0.0, 0);
-    let k = node(&mut w, 5000.0, 1500.0, 0);
+    let j = node(&mut w, 250.0, 0.0, 0);
+    let k = node(&mut w, 500.0, 180.0, 0);
     edge(&mut w, a, m, &[], 0).unwrap();
     edge(&mut w, m, j, &[], 0).unwrap();
-    edge(&mut w, j, k, &[(3400.0, 0.0)], 0).unwrap();
-    edge(&mut w, k, j, &[(6600.0, 3000.0), (8000.0, -1500.0), (3800.0, 0.0)], 0).unwrap();
+    edge(&mut w, j, k, &[(300.0, 0.0)], 0).unwrap();
+    edge(&mut w, k, j, &[(700.0, 360.0), (875.0, -180.0), (350.0, 0.0)], 0).unwrap();
     for n in [a, m, k] {
         station(&mut w, n, 200);
     }

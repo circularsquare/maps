@@ -25,20 +25,20 @@ fn barbell(west: bool, x_stop: bool) -> (TrackWorld, [u32; 5]) {
     let a = node(&mut w, -4000.0, 0.0, 0);
     let b = node(&mut w, -2000.0, 0.0, 0);
     let m = node(&mut w, 0.0, 0.0, 0);
-    let j = node(&mut w, 1000.0, 0.0, 0);
-    let k = node(&mut w, 2000.0, 750.0, 0);
+    let j = node(&mut w, 250.0, 0.0, 0);
+    let k = node(&mut w, 500.0, 180.0, 0);
     edge(&mut w, a, b, &[], 0).unwrap();
     edge(&mut w, b, m, &[], 0).unwrap();
     edge(&mut w, m, j, &[], 0).unwrap();
-    edge(&mut w, j, k, &[(1200.0, 0.0)], 0).unwrap();
-    edge(&mut w, k, j, &[(2800.0, 1500.0), (3500.0, -750.0), (1400.0, 0.0)], 0).unwrap();
+    edge(&mut w, j, k, &[(300.0, 0.0)], 0).unwrap();
+    edge(&mut w, k, j, &[(700.0, 360.0), (875.0, -180.0), (350.0, 0.0)], 0).unwrap();
     let mut x = u32::MAX;
     if west {
-        let jw = node(&mut w, -5000.0, 0.0, 0);
-        x = node(&mut w, -6000.0, 750.0, 0);
+        let jw = node(&mut w, -4250.0, 0.0, 0);
+        x = node(&mut w, -4500.0, 180.0, 0);
         edge(&mut w, jw, a, &[], 0).unwrap();
-        edge(&mut w, jw, x, &[(-5200.0, 0.0)], 0).unwrap();
-        edge(&mut w, x, jw, &[(-6800.0, 1500.0), (-7500.0, -750.0), (-5400.0, 0.0)], 0).unwrap();
+        edge(&mut w, jw, x, &[(-4300.0, 0.0)], 0).unwrap();
+        edge(&mut w, x, jw, &[(-4700.0, 360.0), (-4875.0, -180.0), (-4350.0, 0.0)], 0).unwrap();
         if x_stop {
             station(&mut w, x, 200);
         }
