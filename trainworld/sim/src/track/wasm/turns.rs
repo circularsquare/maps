@@ -5,8 +5,8 @@
 //! search priced; a candidate the placer refuses is disabled and the cycle searched again. No track's way changes: a
 //! train turns on one-way double track through a stub turn (`stubturn.rs`). The one obligation outside that ranking is
 //! Rule 1: at a Terminal terminus both legs of the arrival-side scissors, whether or not the cycle crosses them. A line
-//! keeps its own routed runs where they already join into one cycle, and otherwise takes the cycle's, so no run jumps
-//! tracks.
+//! keeps its own routed runs where they already join into one cycle, and otherwise (or when sent with no path) takes
+//! the cycle found once its crossovers are laid, so no run jumps tracks.
 
 use super::*;
 pub(in crate::track::wasm) use crate::track::net::CycleInput;
@@ -284,10 +284,11 @@ impl TrackApi {
     }
 
     /// Write line `l`'s cheapest existing cycle onto the sketched world (and into `out` when recording a plan),
-    /// skipping lines whose runs already join unless `force`. Returns whether `l` was rewritten.
+    /// skipping lines with no path or whose runs already join unless `force` (a line sent with no path takes the cycle
+    /// found once its crossovers are laid). Returns whether `l` was rewritten.
     pub(in crate::track::wasm) fn write_cycle_runs(&mut self, l: u32, force: bool, out: Option<&mut Laid>) -> bool {
         let Some(mut d) = self.w.net.line_data(l) else { return false };
-        if d.path.is_empty() || (!force && self.runs_join(l)) {
+        if !force && (d.path.is_empty() || self.runs_join(l)) {
             return false;
         }
         if !CycleInput::on_track(&self.w.net, l, &mut d) {
@@ -325,18 +326,33 @@ impl TrackApi {
         })
     }
 
-    /// Lay Rule 1's Terminal scissors (before the cost search), then line `l`'s cycle crossovers (mid-run ones as `mid`
-    /// allows, the rest left to `check_detour_offer`), then write its runs as one cycle where they do not already join.
-    /// Err as `lay_input`, only where `refuse`.
-    pub(in crate::track::wasm) fn lay_line(&mut self, l: u32, built: bool, mid: MidRun, refuse: bool, out: &mut Laid) -> Result<(), (u32, u32)> {
+    fn terminal_scissors(&mut self, l: u32, built: bool, out: &mut Laid) {
         let existing = CycleInput::line(&self.w.net, l).and_then(|inp| self.w.net.route_cycle(&inp.runs()));
         if !existing.as_ref().is_some_and(|cy| self.cycle_has_terminal_scissors(cy)) {
             self.ensure_terminal_scissors(l, built, out);
         }
+    }
+
+    /// Lay Rule 1's Terminal scissors (before the cost search when `l` already has a path; once routed when sent with
+    /// no path), then line `l`'s cycle crossovers (mid-run ones as `mid` allows, the rest left to `check_detour_offer`),
+    /// then write its runs as one cycle (forced when sent with no path or after laying crossovers, else where they do
+    /// not already join). Err as `lay_input`, only where `refuse`.
+    pub(in crate::track::wasm) fn lay_line(&mut self, l: u32, built: bool, mid: MidRun, refuse: bool, out: &mut Laid) -> Result<(), (u32, u32)> {
+        let had_path = !self.w.net.line_path(l).is_empty();
+        if had_path {
+            self.terminal_scissors(l, built, out);
+        }
         let Some(inp) = CycleInput::line(&self.w.net, l) else { return Ok(()) };
         let before = out.singles.len();
         let res = self.lay_input(&inp, built, mid, out);
-        self.write_cycle_runs(l, out.singles.len() > before, Some(out));
+        self.write_cycle_runs(l, !had_path || out.singles.len() > before, Some(out));
+        if !had_path && !self.w.net.line_path(l).is_empty() {
+            let before_sc = out.singles.len();
+            self.terminal_scissors(l, built, out);
+            if out.singles.len() > before_sc {
+                self.write_cycle_runs(l, true, Some(out));
+            }
+        }
         if refuse { res } else { Ok(()) }
     }
 
@@ -365,7 +381,7 @@ impl TrackApi {
     /// other track with a platform there. Empty for a circle loop; a balloon loop has its first stop (lap 0's last
     /// entry), with no return run needed. While the line's return is not written yet (a line being laid, before
     /// `write_cycle_runs`, or a broken one), the start terminus is run 0's partner track.
-    pub(super) fn line_turns(&self, l: u32) -> Vec<TurnNeed> {
+    pub(in crate::track::wasm) fn line_turns(&self, l: u32) -> Vec<TurnNeed> {
         let net = &self.w.net;
         let path = net.line_path(l);
         if path.is_empty() || net.is_bus(l) || net.is_ferry(l) {
@@ -417,7 +433,7 @@ impl TrackApi {
 
     /// The crossover of `need`'s two tracks nearest its platform on the arrival side, within the terminal throat
     /// (trailing or facing as `facing` asks, either where None).
-    pub(super) fn throat_crossover(&self, need: &TurnNeed, facing: Option<bool>) -> Option<u32> {
+    pub(in crate::track::wasm) fn throat_crossover(&self, need: &TurnNeed, facing: Option<bool>) -> Option<u32> {
         let (e, s, fwd, slots) = self.arrival_start(need)?;
         crossover_on_side_info_net(&self.w.net, need.station, e, s, fwd, slots, facing).map(|x| x.0)
     }

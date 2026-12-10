@@ -583,3 +583,62 @@ fn t5684_stop_edits_keep_the_order_given() {
     assert!(sorted == [a, b, c, d] || sorted == [d, c, b, a], "sorted {sorted:?}");
     assert!(s.a.line_reversals(l).is_empty());
 }
+
+fn t5916_one_way_double_line() -> (crate::track::wasm::test_util::scenes::Straight, u32, [u32; 4]) {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    use crate::track::wasm::test_util::scenes;
+    let mut s = scenes::straight(2, 4000.0, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C"), (3500.0, "D")]);
+    let [a, b, c, d]: [u32; 4] = s.stations.clone().try_into().unwrap();
+    let e = scenes::piece_near(&s.a, 2000.0, 0.0);
+    assert_eq!(s.a.set_tracks_way(&[e, e], &[0, 1], &[WAY_AB, WAY_BA]), 0, "{}", s.a.issues());
+    s.a.set_auto_crossovers(true);
+    let l = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l, &[a, b, c, d], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    // Premise: runs A-B-C close no cycle on existing track before C gets its own turnback.
+    let mut cand = s.a.w.net.line_data(l).unwrap();
+    cand.runs = super::lines::removal_runs(&s.a.w.net, l, &cand, |rs| rs.node != d && rs.serves != d);
+    assert!(
+        crate::track::net::CycleInput::route(&s.a.w.net, l, &cand).is_none(),
+        "premise: A-B-C must close no cycle on existing track"
+    );
+    (s, l, [a, b, c, d])
+}
+
+/// T-5916: removing an end stop when the shortened runs close no cycle on existing track lays C's turnback before
+/// routing, leaving the line running.
+#[test]
+fn t5916_end_stop_removed_keeps_running() {
+    let (mut s, l, [a, b, c, d]) = t5916_one_way_double_line();
+    assert_eq!(s.a.take_stop(l, d), 0, "{}", s.a.issues());
+    assert_eq!(s.a.w.net.line_stops(l), &[a, b, c]);
+    assert!(s.a.w.net.check_line(l).is_ok(), "{:?}", s.a.w.net.check_line(l));
+    let need = s.a.line_turns(l).into_iter().find(|n| n.station == c).expect("C is now a terminus");
+    assert!(s.a.throat_crossover(&need, None).is_some(), "a turnback now serves C");
+}
+
+/// T-5916: when a removed end leaves a Terminal station as the new end of an unrouted line, `lay_line` lays both
+/// arrival-side scissors legs after routing the cycle.
+#[test]
+fn t5916_terminal_end_gets_scissors_after_routing() {
+    let (mut s, l, [a, b, c, d]) = t5916_one_way_double_line();
+    assert_eq!(s.a.set_station_upgrade(&[c], crate::track::upgrades::TERMINAL, true), 0, "{}", s.a.issues());
+    assert_eq!(s.a.take_stop(l, d), 0, "{}", s.a.issues());
+    assert_eq!(s.a.w.net.line_stops(l), &[a, b, c]);
+    assert!(s.a.w.net.check_line(l).is_ok(), "{:?}", s.a.w.net.check_line(l));
+    let need = s.a.line_turns(l).into_iter().find(|n| n.station == c).expect("C is now a Terminal terminus");
+    assert!(s.a.throat_crossover(&need, Some(false)).is_some(), "trailing scissors leg at C");
+    assert!(s.a.throat_crossover(&need, Some(true)).is_some(), "facing scissors leg at C");
+}
+
+/// T-5916 (R35): with automatic crossovers off, removing an end stop when the shortened runs close no cycle commits
+/// the line not running with no path stored.
+#[test]
+fn t5916_end_stop_removed_auto_off_commits_unrouted() {
+    let (mut s, l, [a, b, c, d]) = t5916_one_way_double_line();
+    s.a.set_auto_crossovers(false);
+    s.a.auto_turnbacks = false;
+    assert_eq!(s.a.take_stop(l, d), 0, "{}", s.a.issues());
+    assert_eq!(s.a.w.net.line_stops(l), &[a, b, c]);
+    assert!(s.a.w.net.line_path(l).is_empty(), "no path stored when removal cannot close a cycle");
+    assert!(s.a.w.net.line_back[l as usize].is_none());
+}

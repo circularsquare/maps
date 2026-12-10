@@ -196,7 +196,7 @@ pub(super) struct TurnbackSpot {
 /// `slot_out` across the crossover it leaves on.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct TurnNeed {
-    station: u32,
+    pub(super) station: u32,
     edge: u32,
     dir_in: u32,
     slot_in: usize,
@@ -1857,32 +1857,27 @@ impl TrackApi {
         }
     }
 
+    /// With turnbacks off, `commit_line_in` never sends an unrouted Add here; an unrouted removal goes through
+    /// `cycle_on_track` and commits not running.
     fn run_line_turnbacks_core(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind) -> Result<u32, Issue> {
-        let pre_inv = if pre_ops.is_empty() {
-            None
-        } else {
-            match self.w.sketch(Op::Batch(pre_ops.clone()), false) {
-                Ok(inv) => Some(inv),
-                Err(mut v) => return Err(v.swap_remove(0)),
-            }
-        };
+        let pre_inv = (!pre_ops.is_empty())
+            .then(|| self.w.sketch(Op::Batch(pre_ops.clone()), false).map_err(|mut v| v.swap_remove(0)))
+            .transpose()?;
         let is_rail = d.bus.is_none() && d.ferry.is_none();
-        if kind == EditKind::Add && self.w.net.new_dup_refused(id, &d, allow_dup) {
-            if let Some(inv) = pre_inv {
-                self.w.unsketch(inv);
-            }
-            return Err(Issue::LinePath { line: id });
+        let dup = kind == EditKind::Add && self.w.net.new_dup_refused(id, &d, allow_dup);
+        if !dup {
+            self.w.net.fit_kind(id, &mut d);
         }
-        self.w.net.fit_kind(id, &mut d);
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);
         }
-        let enabled = self.turnbacks_enabled() && is_rail;
-        let had_pre = !pre_ops.is_empty();
+        if dup {
+            return Err(Issue::LinePath { line: id });
+        }
+        let (enabled, had_pre, removal) = (self.turnbacks_enabled() && is_rail, !pre_ops.is_empty(), kind == EditKind::Removal);
         let mut base_ops = pre_ops;
         base_ops.push(Op::Line { id, data: Some(d) });
         let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.clone()) };
-        let removal = kind == EditKind::Removal;
         let broken = |w: &crate::track::world::TrackWorld| !removal && w.net.line_ok(id) && w.net.line_broken[id as usize];
         let commit = |this: &mut Self, op: Op, free: bool| -> Result<u32, Issue> {
             let r = if free { this.run_free(op, false) } else { this.run(op) };
@@ -1900,13 +1895,19 @@ impl TrackApi {
             let base_op = if is_rail && !enabled { self.cycle_on_track(id, base_op) } else { base_op };
             return commit(self, base_op, had_pre);
         };
+        let sent_unrouted = self.w.net.line_path(id).is_empty() && CycleInput::line(&self.w.net, id).is_some();
         let mut laid = Laid { sketched: vec![base_inv], ..Laid::default() };
         let no_room = self.lay_line(id, false, MidRun::UntilClosed, refuse_room, &mut laid).err();
+        let still_empty = self.w.net.line_path(id).is_empty();
         self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         self.unsketch_laid(&mut laid);
         if let Some((from, to)) = no_room {
             self.release(&laid.nodes, &laid.edges);
             return Err(Issue::NoRoomForCrossovers { line: id, from, to });
+        }
+        if sent_unrouted && still_empty {
+            self.release(&laid.nodes, &laid.edges);
+            return if removal { commit(self, base_op, had_pre) } else { Err(Issue::NoWayBack { line: id }) };
         }
         if laid.ops.is_empty() {
             return commit(self, base_op, had_pre);
@@ -1921,9 +1922,7 @@ impl TrackApi {
             }
             res => {
                 self.release(&laid.nodes, &laid.edges);
-                if res.is_err() {
-                    return res;
-                }
+                if res.is_err() { return res; }
                 commit(self, base_op, false)
             }
         }

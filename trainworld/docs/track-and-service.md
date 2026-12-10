@@ -1752,7 +1752,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   a track end on the way, or in a shunt, for the line's turnaround (`TurnCosts::change_ends(false)`) (T-5415, T-6027, `docs/track-rules.md` R21/R28: effective seconds only,
   no fixed reversal penalty; a hop given only the side it arrived by never reverses there); stop-insertion
   pricing (`choose_runs`, T-5685) compares the line's pass through the station or the four straight-line-nearest slots on
-  the one cycle router (`route_existing` + `line_cycle_cost`), ranking by routed cycle time in effective seconds alone
+  the one cycle router (`route_existing` + `line_cycle_cost`, else the proposer's cycle with the crossovers it lays
+  (`propose_cycle`)), ranking by routed cycle time in effective seconds alone
   (real reversal dwell and turnaround are already in that time, with no extra reversal charge in `choose_runs`). A reversing train
   stands the line's turnaround there, not its dwell; its middle stands d short of the node on
   arrival and leaves from d past it in the run's unfolded offsets (`Run::jump`, the same place on

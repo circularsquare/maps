@@ -361,7 +361,7 @@ fn t5195_platform_reach_matches_platform_stop_on_four_tracks() {
     let reach = reach_rows(&mut a, l, s[1]);
     assert!(!reach.is_empty(), "4-track station lists platforms");
     assert!(reach.iter().any(|r| r.2 == 1), "at least one arriving platform is reachable");
-    assert!(reach.iter().any(|r| r.2 != 1), "wrong-side platforms at future end are unreachable");
+    assert!(reach.iter().all(|r| r.2 == 1), "all platforms at s[1] are reachable (westbound by turning back at the dead end): {reach:?}");
     for row in reach {
         assert_click_meets(&mut a, l, s[1], row);
     }

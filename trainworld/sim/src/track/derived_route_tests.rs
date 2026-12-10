@@ -252,17 +252,24 @@ fn t4037_turn_at_middle_anchor_as_split() {
     }
 }
 
-/// T-4037: a circle closing at a station on the barbell's loop (K - J, the station on it): routed round from the
+/// T-4037: a circle closing at a station on a smooth loop (`m - k - m`): routed round from the
 /// station and closed carrying on through it, as at the split station.
 #[test]
 fn t4037_loop_closing_at_anchor_as_split() {
     use super::super::super::net::LoopKind;
-    // T-5049: real loops only — barbell's teardrop loop reverses on the stem at B, so stem pieces are single track.
-    let make = || barbell_stem(1);
-    let (split, cut, m) = twins_of(make, 3, 500.0);
+    let make = || {
+        let mut w = world();
+        let j = node(&mut w, 1000.0, 0.0, 0);
+        let k = node(&mut w, 1000.0, 1000.0, 0);
+        edge(&mut w, j, k, &[(1500.0, 0.0), (1500.0, 1000.0)], 0).unwrap();
+        edge(&mut w, k, j, &[(500.0, 1000.0), (500.0, 0.0)], 0).unwrap();
+        station(&mut w, k, 200);
+        w
+    };
+    let (split, cut, m) = twins_of(make, 1, 500.0);
     let mut out = vec![];
     for w in [split, cut] {
-        let k = at(&w, 1250.0, 180.0);
+        let k = at(&w, 1000.0, 1000.0);
         let mut api = api_of(w);
         let id = api.world_mut().net.alloc_line();
         assert_eq!(api.set_line_with_trains(id, &[m, k, m], 4, 2, 1, 30.0, 180.0, 0, 0, "C".into()), 0, "{}", api.issue_text());

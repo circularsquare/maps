@@ -1108,7 +1108,7 @@ impl TrackApi {
         };
         let cands: Vec<crate::track::runs::Runs> = orders.iter().map(|o| fill(&d.runs, o)).collect();
         let mut memo = HopMemo::new();
-        let (i, _, _) = super::platforms::choose_runs(net, id, &d, &cands, self.turnbacks_enabled(), &mut memo)?;
+        let (i, _) = super::platforms::choose_runs(net, id, &d, &cands, &mut memo)?;
         Some(cands[i].clone())
     }
 
