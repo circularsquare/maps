@@ -27093,7 +27093,7 @@
    "order": 300,
    "id": "ang",
    "name": "Angeles",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -27170,26 +27170,33 @@
     }
    },
    "run": {
-    "run_batch": "20261206-090326",
-    "built": "2026-12-06T09:39:32",
-    "gated": "2026-11-22T00:30:01",
+    "run_batch": "20261210-042749",
+    "built": "2026-12-10T04:48:01",
     "shipped": "2026-11-22T01:11:20",
+    "claim": "20261210-042749",
     "steps": {
-     "build": 49.8,
-     "stations": 1.2,
-     "places": 3.0,
-     "routes": 55.8,
-     "merge": 0.9,
-     "everyday": 1.0
+     "build": 531.8,
+     "stations": 5.3,
+     "places": 2.6,
+     "routes": 53.1,
+     "merge": 0.7,
+     "everyday": 0.9
     },
-    "reason": "gate: pop_vs_fua 1.5022808620651797 1,983,597 in Angeles [San Fernando]",
+    "built_sha": {
+     "json_sha256": "e3b8a3e6d61c51c42dac571dee6d44bf45cafb05a2183ee32b68fcd00792cd6a",
+     "bin_sha256": "b3587b2b52d930192fbc2f6d23d7a1fc066767b3e40ce4ec473dbb695a9ecba0"
+    },
+    "built_on": "715cdbc69dc5f118",
+    "gated": "2026-12-10T05:26:53",
     "gate": {
-     "fail": [
-      "pop_vs_fua 1.5022808620651797 1,983,597 in Angeles [San Fernando]"
-     ],
-     "warn": []
+     "warn": [
+      "pop_vs_fua 1.5022790266710415"
+     ]
     },
-    "parked": "2026-12-07T10:42:53"
+    "gate_sha": {
+     "json_sha256": "e3b8a3e6d61c51c42dac571dee6d44bf45cafb05a2183ee32b68fcd00792cd6a",
+     "bin_sha256": "b3587b2b52d930192fbc2f6d23d7a1fc066767b3e40ce4ec473dbb695a9ecba0"
+    }
    },
    "gate_relax": {
     "pop_vs_fua": "whole Pampanga units (Angeles, San Fernando, Mabalacat and more, PSA 2020 census) hold 1.50 times GHS-FUA 2015's built-up Angeles [San Fernando] (1.98M); pop_vs_ghsl 0.92 and pop_vs_plan 0.92 agree with the pack, as dav and can (T-4686)"
