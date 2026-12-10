@@ -97,6 +97,159 @@ class RunEnd(unittest.TestCase):
         self.assertEqual(self.run.left_out, ["adj"])
 
 
+class RunTellEnd(unittest.TestCase):
+    """T-6037: run/join end messages via inbox.send (every kind once; skipped for REBUILDQ_JOB, --dry, --root)."""
+
+    def setUp(self):
+        self.root = testroot.make(self)
+        (self.root / "pipeline").mkdir()
+        (self.root / "pipeline" / "world_plan.json").write_text(json.dumps({"metros": []}), encoding="utf-8")
+
+    def _run(self, **opts):
+        r = world_run.Run({"jobs": 1, "root": str(self.root), **opts})
+        r.scratch = False  # simulate a live run while keeping paths inside self.root
+        return r
+
+    def test_tell_end_all_outcomes_and_skips(self):
+        import inbox
+        import twpaths
+        sent = []
+        with mock.patch.object(twpaths, "is_main", return_value=True), \
+                mock.patch.object(inbox, "send", side_effect=sent.append), \
+                mock.patch.dict("os.environ", {}, clear=False):
+            import os
+            os.environ.pop("REBUILDQ_JOB", None)
+
+            # done
+            r = self._run()
+            r.rec("tas", result="shipped")
+            r.logs.mkdir(parents=True, exist_ok=True)
+            (r.logs / "report.txt").write_text("ok\n", encoding="utf-8")
+            r.tell_end(0)
+            self.assertEqual(len(sent), 1)
+            self.assertIn("done (1 shipped, 0 parked, 0 failed)", sent[-1])
+            self.assertIn("report.txt", sent[-1])
+
+            # not done (exit 1)
+            r = self._run()
+            r.rec("srv", result="parked")
+            r.problem("routed drives not rebuilt")
+            r.tell_end(1)
+            self.assertEqual(len(sent), 2)
+            self.assertIn("not done (exit 1; 0 shipped, 1 parked, 0 failed)", sent[-1])
+            self.assertIn("routed drives not rebuilt", sent[-1])
+
+            # refusal (SystemExit text)
+            r = self._run()
+            r.tell_end("refused, nothing changed: over disk cap")
+            self.assertEqual(len(sent), 3)
+            self.assertIn("refused: refused, nothing changed: over disk cap", sent[-1])
+
+            # run fault (exit 2)
+            r = self._run()
+            r.report["fault"] = "the gate died"
+            r.tell_end(2)
+            self.assertEqual(len(sent), 4)
+            self.assertIn("run fault (0 shipped, 0 parked, 0 failed): the gate died", sent[-1])
+
+            # crash
+            r = self._run()
+            r.tell_end(None, RuntimeError("boom\nsecond line"))
+            self.assertEqual(len(sent), 5)
+            self.assertIn("crashed: RuntimeError: boom second line", sent[-1])
+            self.assertNotIn("\n", sent[-1])
+
+            # skipped when REBUILDQ_JOB is set
+            with mock.patch.dict("os.environ", {"REBUILDQ_JOB": "job-1"}):
+                self._run().tell_end(0)
+            self.assertEqual(len(sent), 5)
+
+            # skipped for scratch (--root) runs
+            scratch_run = world_run.Run({"jobs": 1, "root": str(self.root)})
+            self.assertTrue(scratch_run.scratch)
+            scratch_run.tell_end(0)
+            self.assertEqual(len(sent), 5)
+
+            # skipped for non-main trees even when not scratch (review fix 2)
+            with mock.patch.object(twpaths, "is_main", return_value=False):
+                self._run().tell_end(0)
+            self.assertEqual(len(sent), 5)
+
+    def test_dry_run_sends_no_end_message(self):
+        """Check fix 3: join --reseam --dry returns early and sends no run-end message."""
+        import inbox
+        import twpaths
+        sent = []
+        r = self._run(reseam=True, dry=True)
+        with mock.patch.object(twpaths, "is_main", return_value=True), \
+                mock.patch.object(inbox, "send", side_effect=sent.append), \
+                mock.patch.object(world_run, "Run", return_value=r), \
+                mock.patch.object(r, "join_only", return_value=None), \
+                mock.patch.dict("os.environ", {}, clear=False):
+            import os
+            os.environ.pop("REBUILDQ_JOB", None)
+            world_run.run_cli("join", {"reseam": True, "dry": True, "root": str(self.root)})
+        self.assertEqual(sent, [])
+
+    def test_early_refusal_calls_shared_before_inbox_import(self):
+        """Check fix 4: Run.tell calls shared() before importing inbox so an early refusal reaches inbox.send."""
+        import inbox
+        import twpaths
+        order = []
+        orig_shared = world_run.shared
+
+        def track_shared():
+            order.append("shared")
+            return orig_shared()
+
+        def track_send(msg, **kw):
+            order.append(("send", msg))
+
+        r = self._run(market_only=True)
+        with mock.patch.object(twpaths, "is_main", return_value=True), \
+                mock.patch.object(world_run, "shared", side_effect=track_shared), \
+                mock.patch.object(inbox, "send", side_effect=track_send), \
+                mock.patch.object(world_run, "Run", return_value=r), \
+                mock.patch.object(r, "join_only", side_effect=SystemExit("no join.market.log")), \
+                mock.patch.dict("os.environ", {}, clear=False):
+            import os
+            os.environ.pop("REBUILDQ_JOB", None)
+            with self.assertRaises(SystemExit):
+                world_run.run_cli("join", {"market_only": True, "root": str(self.root)})
+        self.assertEqual(len(order), 2)
+        self.assertEqual(order[0], "shared")
+        self.assertEqual(order[1][0], "send")
+        self.assertIn("refused: no join.market.log", order[1][1])
+
+    def test_messaging_error_never_masks_exit_code(self):
+        """Review fix 1: a raising formatter or inbox import in tell_end prints to stderr and keeps the run's exit code."""
+        import twpaths
+        r = self._run()
+        err_io = io.StringIO()
+        with mock.patch.object(twpaths, "is_main", return_value=True), \
+                mock.patch.object(world_run.run_report, "end_body", side_effect=RuntimeError("fmt broke")), \
+                mock.patch.object(world_run, "Run", return_value=r), \
+                mock.patch.object(r, "go", return_value=None), \
+                mock.patch.dict("os.environ", {}, clear=False), \
+                contextlib.redirect_stderr(err_io):
+            import os
+            os.environ.pop("REBUILDQ_JOB", None)
+            world_run.run_cli("run", {"root": str(self.root)})
+        self.assertIn("world_run.tell_end failed", err_io.getvalue())
+
+        err_io2 = io.StringIO()
+        with mock.patch.object(twpaths, "is_main", return_value=True), \
+                mock.patch.object(world_run.run_report, "end_body", side_effect=RuntimeError("fmt broke")), \
+                mock.patch.object(world_run, "Run", return_value=r), \
+                mock.patch.object(r, "go", side_effect=SystemExit(2)), \
+                mock.patch.dict("os.environ", {}, clear=False), \
+                contextlib.redirect_stderr(err_io2):
+            with self.assertRaises(SystemExit) as ctx:
+                world_run.run_cli("run", {"root": str(self.root)})
+        self.assertEqual(ctx.exception.code, 2)
+        self.assertIn("world_run.tell_end failed", err_io2.getvalue())
+
+
 class GateExit(unittest.TestCase):
     def setUp(self):
         self.out = testroot.make(self) / "gate"

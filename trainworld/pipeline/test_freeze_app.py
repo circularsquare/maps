@@ -153,6 +153,76 @@ class FreezeAppTests(unittest.TestCase):
             self.assertFalse(ok)
             self.assertEqual(why, 'Failed to resolve import "a.json" from "b.ts".')
 
+    def test_step_hour_alarm_sends_once_over_many_polls(self):
+        """T-6037: a step whose clock passes STEP_ALARM_S messages once across many wait polls."""
+        sys.path.insert(0, str(TW / "tools"))
+        import inbox
+        import twpaths
+        with tempfile.TemporaryDirectory() as tmp:
+            run = world_run.Run({"jobs": 1, "root": tmp})
+            run.scratch = False
+            step = mock.Mock()
+            # 5 timeouts then exit 0; clock crosses 3600 s on poll 3 and stays above on polls 4-5
+            step.wait.side_effect = [
+                subprocess.TimeoutExpired("intercity", 30),
+                subprocess.TimeoutExpired("intercity", 30),
+                subprocess.TimeoutExpired("intercity", 30),
+                subprocess.TimeoutExpired("intercity", 30),
+                subprocess.TimeoutExpired("intercity", 30),
+                0,
+            ]
+            # time.time() calls in Run.step: t0, still, 5x now in loop, secs at end
+            times = iter([1000.0, 1000.0, 2000.0, 3500.0, 4600.0, 5000.0, 5500.0, 5600.0])
+            sent = []
+            log = Path(tmp) / "intercity.log"
+            with mock.patch.object(twpaths, "is_main", return_value=True), \
+                    mock.patch.object(world_run.subprocess, "Popen", return_value=step), \
+                    mock.patch.object(world_run.time, "time", side_effect=lambda: next(times)), \
+                    mock.patch.object(inbox, "send", side_effect=sent.append):
+                ok, _, _ = run.step("intercity", ["--solve", "a,b"], log, quiet=True)
+            self.assertTrue(ok)
+            self.assertEqual(len(sent), 1)
+            self.assertIn("step still running after 60 min: intercity --solve a,b", sent[0])
+            self.assertIn(str(log), sent[0])
+            self.assertIn("stack dumped into the log at the hour", sent[0])
+
+    def test_step_hour_alarm_tw_fault_s_omits_dump_claim_and_error_leaves_step_alone(self):
+        """Review fix 1 + nit: TW_FAULT_S omits the dump claim; a raising inbox/shared never breaks Run.step."""
+        import contextlib
+        import io
+        sys.path.insert(0, str(TW / "tools"))
+        import inbox
+        import twpaths
+        with tempfile.TemporaryDirectory() as tmp:
+            run = world_run.Run({"jobs": 1, "root": tmp})
+            run.scratch = False
+            step = mock.Mock()
+            step.wait.side_effect = [subprocess.TimeoutExpired("intercity", 30), 0]
+            times = iter([1000.0, 1000.0, 4700.0, 4800.0])
+            sent = []
+            log = Path(tmp) / "intercity.log"
+            with mock.patch.object(twpaths, "is_main", return_value=True), \
+                    mock.patch.object(world_run.subprocess, "Popen", return_value=step), \
+                    mock.patch.object(world_run.time, "time", side_effect=lambda: next(times)), \
+                    mock.patch.object(inbox, "send", side_effect=sent.append):
+                ok, _, _ = run.step("intercity", ["--solve", "a"], log, env={"TW_FAULT_S": "60"}, quiet=True)
+            self.assertTrue(ok)
+            self.assertEqual(len(sent), 1)
+            self.assertNotIn("stack dumped into the log at the hour", sent[0])
+
+            # Review fix 1: a raising shared()/inbox import at the hour alarm prints to stderr and leaves the step running
+            step2 = mock.Mock()
+            step2.wait.side_effect = [subprocess.TimeoutExpired("intercity", 30), 0]
+            times2 = iter([1000.0, 1000.0, 4700.0, 4800.0])
+            err_io = io.StringIO()
+            with mock.patch.object(world_run, "shared", side_effect=ImportError("no inbox")), \
+                    mock.patch.object(world_run.subprocess, "Popen", return_value=step2), \
+                    mock.patch.object(world_run.time, "time", side_effect=lambda: next(times2)), \
+                    contextlib.redirect_stderr(err_io):
+                ok2, _, _ = run.step("intercity", ["--solve", "a"], log, quiet=True)
+            self.assertTrue(ok2)
+            self.assertIn("world_run.tell failed", err_io.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

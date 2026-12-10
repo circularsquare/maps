@@ -233,6 +233,52 @@ class RunNoPark(unittest.TestCase):
         self.assertIn("fixp", str(ctx.exception))
         self.assertFalse((out_dir / "newp.json").exists())
 
+    def test_first_short_row_sends_once_across_park_and_fail(self):
+        """T-6037: a park then a fail send only one 'first row short' message."""
+        import inbox
+        import twpaths
+        r = self.setup_rows([("a", "built"), ("b", "planned")])
+        r.scratch = False
+        sent = []
+        with mock.patch.object(twpaths, "is_main", return_value=True), \
+                mock.patch.object(inbox, "send", side_effect=sent.append), contextlib.redirect_stdout(io.StringIO()):
+            r.park("a", "gate: mean_commute_km FAIL")
+            r.fail_row("b", "build:routes", "KeyError: 42")
+        self.assertEqual(len(sent), 1)
+        self.assertIn("first row short: a PARKED: gate: mean_commute_km FAIL", sent[0])
+
+    def test_concurrent_short_row_sends_once_and_outside_lock(self):
+        """T-6037 check fix 1: concurrent park/fail_row check-and-set under self.lock and send outside it."""
+        import inbox
+        import threading
+        import twpaths
+        r = self.setup_rows([("a", "built"), ("b", "planned")])
+        r.scratch = False
+        sent, lock_free_in_send = [], []
+        barrier = threading.Barrier(2)
+
+        def fake_send(msg, **kw):
+            free = r.lock.acquire(blocking=False)
+            if free:
+                r.lock.release()
+            lock_free_in_send.append(free)
+            sent.append(msg)
+
+        def worker(cid, word):
+            barrier.wait()
+            r.short_row(cid, word, f"reason {cid}")
+
+        with mock.patch.object(twpaths, "is_main", return_value=True), \
+                mock.patch.object(inbox, "send", side_effect=fake_send), contextlib.redirect_stdout(io.StringIO()):
+            t1 = threading.Thread(target=worker, args=("a", "PARKED"))
+            t2 = threading.Thread(target=worker, args=("b", "FAILED (build)"))
+            t1.start()
+            t2.start()
+            t1.join()
+            t2.join()
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(lock_free_in_send, [True])
+
 
 if __name__ == "__main__":
     unittest.main()

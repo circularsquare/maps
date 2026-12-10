@@ -78,7 +78,8 @@ the path; with --root, that tree's). The city under way finishes its steps first
 shipped stay gated, whatever ends the run, and the next run (or `join`) takes up rows where they were:
 built ones are gated, gated ones joined, unless their pack changed since its verdict. A run fault (the TW_SIM_DIR copy without
 its `data`/`app` junctions, a gate or re-gate that leaves no result) stops the run without parking
-anything for it. A step whose log has not grown for QUIET_S dumps its stack into its log. The run
+anything for it. A step dumps stacks into its log after QUIET_S of silence and once at STEP_ALARM_S (1 h), when
+the runner messages the orchestrator via inbox.send (also on the first parked/failed row and run/join end; skipped under REBUILDQ_JOB, --dry, --root, or non-main trees). The run
 ends by printing `status`, then exits 0 only if it did what it was asked (Run.end, T-5736): 2 a run fault, 1 a row asked
 for not shipped or a report problem (3 with --rebuild).
 
@@ -123,6 +124,7 @@ BUILD_STEPS = ["build", "stations", "places", "routes", "merge", "everyday"]
 VITE_FILES = (".json", ".bin", ".boundary.geojson", ".places.json", ".market.json")  # vite.config.ts copies these
 CACHES = (".points.fgb", ".stations.fgb", ".areas.fgb", ".water.fgb", ".piers.fgb", ".ways2.npz")  # an extract's OSM caches
 QUIET_S = 1200  # a step whose log has not grown this long dumps its stack into the log (T-764)
+STEP_ALARM_S = 3600  # a step still running after 1 h dumps its stack once and alerts the orchestrator (T-6037)
 MODULE_OUTLINES = {"england", "france", "germany", "usa"}  # plan_hooks giving a boundary_file (T-555)
 # A step still running after this long is stopped and its row parks (four times as long for a row
 # over BIG_PEOPLE): the longest seen, a 20M pack's build, takes under an hour on 3 cores.
@@ -232,10 +234,10 @@ def step_main(argv):
         import faulthandler
         faulthandler.dump_traceback_later(int(os.environ["TW_FAULT_S"]), repeat=True, file=sys.stderr)
     elif os.environ.get("TW_STEP_LOG"):
-        quiet_watch(os.environ["TW_STEP_LOG"], int(os.environ.get("TW_QUIET_S", QUIET_S)))
+        quiet_watch(os.environ["TW_STEP_LOG"], int(os.environ.get("TW_QUIET_S", QUIET_S)), int(os.environ.get("TW_STEP_ALARM_S", STEP_ALARM_S)))
     sys.path[:0] = [str(HERE), str(REAL / "checks")]
     if argv and any(a in ("--help", "-h") for a in argv[1:]):
-        return step_help(argv[0])  # before anything imports or runs: no step may see --help (T-2398)
+        return run_report.step_help(argv[0], HERE, REAL)  # before anything imports or runs: no step may see --help (T-2398)
     root = os.environ.get("TW_RUN_ROOT")
     if root:
         Redirect(root).install()
@@ -243,7 +245,7 @@ def step_main(argv):
     if not name.startswith("@"):
         return run_main(name, args)
     out = {"@read_extract": read_extract, "@groups": groups_of,
-           "@preview": preview, "@corridors": corridors_file}[name](args)
+           "@preview": run_report.preview, "@corridors": corridors_file}[name](args)
     if out is not None:
         print("RESULT " + json.dumps(out))
 
@@ -260,32 +262,23 @@ def corridors_file(args):
         raise SystemExit(r.returncode)
 
 
-def step_help(name):
-    """`step <name> --help` (or -h): the script's docstring, read from its source without importing
-    or running it. Whatever flags the step parses itself, it never gets to see the help flag."""
-    print(f"world_run.py step {name} [args...]")
-    if name.startswith("@"):
-        print("a runner piece (@read_extract, @groups, @preview, @corridors); see its function in world_run.py")
-        return
-    path = next((p for d in (HERE, REAL / "checks") for p in [d / (name + ".py")] if p.exists()), None)
-    if path is None:
-        raise SystemExit(f"no step named {name} in pipeline/ or checks/")
-    doc = ast.get_docstring(ast.parse(path.read_text(encoding="utf-8-sig")))
-    print(f"\n{path}\n\n{doc or '(no docstring; read the script for its arguments)'}")
-    print("\nThe step was not run. Its own flags are in its source; --help is never passed on.")
-
-
-def quiet_watch(log, secs):
-    """Every thread's stack into the step's log once the log has not grown for `secs`, and again
-    after each further `secs` of silence. faulthandler's timer is C, so it fires even while C code
-    holds the GIL; a thread re-arms it whenever the log grows."""
+def quiet_watch(log, secs, alarm=STEP_ALARM_S):
+    """Dump stacks into the step's log after `secs` of silence (C timer, fires even while C holds the GIL),
+    re-armed whenever the log grows, plus a one-off dump at `alarm` seconds from step start (T-6037)."""
     import faulthandler
     faulthandler.dump_traceback_later(secs, repeat=True, file=sys.stderr)
+    t0 = time.time()
 
     def watch():
-        size = -1
+        size, dumped = -1, False
         while True:
             time.sleep(min(30, secs / 4))
+            if not dumped and alarm and time.time() - t0 >= alarm:
+                dumped = True
+                with contextlib.suppress(OSError):
+                    sys.stderr.write(f"\n--- step still running after {alarm / 60:.0f} min (STEP_ALARM_S); thread stacks ---\n")
+                    sys.stderr.flush()
+                    faulthandler.dump_traceback(file=sys.stderr, all_threads=True)
             try:
                 s = os.path.getsize(log)
             except OSError:
@@ -317,35 +310,6 @@ def groups_of(ids):
     return intercity.solve_units(reg, intercity.ROOT, only=ids)
 
 
-def preview(ids):
-    """For a dry run: each id's planned extent against the registered packs and the other ids,
-    within GAP_KM (the groups it would join)."""
-    import shapely
-    from shapely.geometry import shape
-    import intercity
-    root = intercity.ROOT
-    reg = json.loads((root / "app/src/game/registry.json").read_text(encoding="utf-8"))
-    ext = json.loads((root / "data/built/worldplan/extents.geojson").read_text(encoding="utf-8"))
-    plan = {f["properties"]["id"]: shapely.make_valid(shape(f["geometry"])) for f in ext["features"]}
-    packs = {c["id"]: intercity.outline(root / f"data/packs/{c['id']}.boundary.geojson") for c in reg["cities"]
-             if (root / f"data/packs/{c['id']}.boundary.geojson").exists()}
-    out = {}
-    for i in ids:
-        g = plan.get(i)
-        if g is None:
-            out[i] = {"error": "no extent in data/built/worldplan/extents.geojson"}
-            continue
-        near = {}
-        for j, s in list(packs.items()) + [(k, plan[k]) for k in ids if k != i and k in plan]:
-            gb, sb = g.bounds, s.bounds
-            if sb[0] - 2 < gb[2] and gb[0] - 2 < sb[2] and sb[1] - 2 < gb[3] and gb[1] - 2 < sb[3]:
-                d = intercity.gap_km(g, s)
-                if d <= intercity.GROUP_GAP_KM:
-                    near[j] = round(d, 1)
-        out[i] = {"near": near}
-    return out
-
-
 # ================================================================ the run, in the parent
 
 class Run(Rebuild):
@@ -372,6 +336,7 @@ class Run(Rebuild):
         self.slots = Slots(self.workers)
         self.gate_turn = threading.Lock()
         self.streak = (None, 0)  # T-775: the last park's reason, as compared, and how many in a row
+        self._short_told = False  # T-6037: at most one "first row short" message per run (guarded by self.lock)
         self.stopping = False
         self.vite = None
         self.frozen = None  # the run's copy of app/ every gate serves (freeze_app, T-2298, T-5885)
@@ -472,6 +437,30 @@ class Run(Rebuild):
             print(f"not done: {'; '.join(why)}", flush=True)
             sys.exit(3 if undo and left else 1)
 
+    def tell(self, text):
+        """Send one line to the active orchestrator via inbox.send; scratch or non-main runs send nothing."""
+        if self.scratch:
+            return None
+        try:
+            if not shared().twpaths.is_main(REAL):  # shared() also adds tools/ to sys.path before any lock
+                return None
+            import inbox
+            head = f"[world_run, automatic] batch {self.batch}" + (f" (rq {rq})" if (rq := os.environ.get("REBUILDQ_JOB")) else "")
+            return inbox.send(" ".join(f"{head}: {text}".split()))
+        except Exception as e:  # noqa: BLE001 (messaging must never fail a run or mask its exit code)
+            print(f"world_run.tell failed ({type(e).__name__}: {e})", file=sys.stderr)
+            return None
+
+    def tell_end(self, code=0, err=None):
+        """Send one run-end message; skipped for dry runs, scratch runs, and under REBUILDQ_JOB."""
+        if os.environ.get("REBUILDQ_JOB") or self.o.get("dry"):
+            return None
+        try:
+            return self.tell(run_report.end_body(self.report, self.logs, code, err))
+        except Exception as e:  # noqa: BLE001 (messaging must never mask the run's exit code)
+            print(f"world_run.tell_end failed ({type(e).__name__}: {e})", file=sys.stderr)
+            return None
+
     def stop_asked(self):
         return self.stopping or self.stop_file.exists()
 
@@ -556,7 +545,8 @@ class Run(Rebuild):
             p = subprocess.Popen([sys.executable, "-I", "-u", os.path.abspath(__file__), "step", name, *args],
                                  stdout=f, stderr=subprocess.STDOUT, env=e, cwd=str(MAPS), creationflags=flags)
             limit = limit or STEP_LIMIT_S.get(name, STEP_LIMIT_S[None]) * (4 if big else 1)
-            size, still, said, why = -1, time.time(), False, None
+            alarm = int(e.get("TW_STEP_ALARM_S", STEP_ALARM_S))
+            size, still, said, alarmed, why = -1, time.time(), False, False, None
             while True:
                 try:
                     code = p.wait(timeout=2 if abort else min(30, hush / 4))
@@ -569,6 +559,11 @@ class Run(Rebuild):
                     self.kill(p)
                     code = None
                     break
+                if not alarmed and alarm and now - t0 >= alarm:
+                    alarmed = True
+                    what = f"{name} {run_report.clip(' '.join(args), 120)}".strip()
+                    tail = "" if e.get("TW_FAULT_S") else " | stack dumped into the log at the hour"
+                    self.tell(f"step still running after {(now - t0) / 60:.0f} min: {what} | log {log}{tail}")
                 s = log.stat().st_size
                 if s != size:
                     size, still, said = s, now, False
@@ -739,22 +734,7 @@ class Run(Rebuild):
         print(f"{len(rows)} rows in {len(regs)} regions; jobs {self.jobs}: {self.workers} at a time, {self.threads} threads each; "
               f"browser check {'on, Vite on ' + str(self.port) if self.browser else 'off'}; root {self.root}")
         ok, _, prev = self.step("@preview", [r["id"] for r in rows], self.work / "world_run/preview.log", threads=1, quiet=True)
-        prev = prev if ok and isinstance(prev, dict) else {}
-        for k, reg in enumerate(regs, 1):
-            exs = sorted({e for r in reg for e in r["extracts"]})
-            print(f"region {k}: {', '.join(exs)}")
-            for e in exs:
-                stem = OSM / e.replace("/", "_")
-                have = [c for c in CACHES if Path(str(stem) + c).exists()]
-                pbf = Path(str(stem) + ".osm.pbf").exists()
-                print(f"  {e}: {'cached' if len(have) == len(CACHES) else ('pbf on disk' if pbf else 'to download')}"
-                      f"{'; caches ' + ' '.join(have) if have and len(have) < len(CACHES) else ''}")
-            for r in reg:
-                p = prev.get(r["id"], {})
-                near = ", ".join(f"{j} {d:g} km" for j, d in sorted(p.get("near", {}).items(), key=lambda x: x[1]))
-                print(f"  {r['order']:>4} {r['id']} {r['name']} ({r.get('iso2')}, {r['people'] / 1e6:.2f}M, "
-                      f"{sum(len(v) for v in r['units'].values())} units, {r['archetype']}{', ' + r['module'] if r.get('module') else ''})"
-                      f" status {r['status']}{'; joins ' + near if near else ''}")
+        run_report.dry_plan(regs, prev if ok and isinstance(prev, dict) else {}, OSM, CACHES)
 
     # ---------------------------------------------------------------- the run
 
@@ -1380,13 +1360,23 @@ class Run(Rebuild):
             self.problem(msg)
             print(f"  {msg}", flush=True)
 
+    def short_row(self, cid, word, reason):
+        """Print a row's PARKED or FAILED line (word for word for rebuildq.log_reason) and, once per run,
+        message the active orchestrator (T-6037)."""
+        print(f"  {cid}: {word}: {reason[:300]}", flush=True)
+        with self.lock:
+            first = not self._short_told
+            self._short_told = True
+        if first:
+            self.tell(f"first row short: {cid} {word}: {run_report.clip(reason)}")
+
     def fail_row(self, cid, stage, reason, streak=True):
         """Record a run-step failure on a row without changing its status (T-5930)."""
         rec = {"stage": stage, "reason": reason, "at": datetime.datetime.now().isoformat(timespec="seconds"),
                "ran_on": simbin_mod().ran_on(self.root, next(r for r in self.rows() if r["id"] == cid), code=self.code)}
         self.set_row(cid, failed=rec)
         self.rec(cid, failed=rec)
-        print(f"  {cid}: FAILED ({stage}): {reason[:300]}", flush=True)
+        self.short_row(cid, f"FAILED ({stage})", reason)
         if streak:
             self._streak(cid, reason)
 
@@ -1398,7 +1388,7 @@ class Run(Rebuild):
                      ran_on=simbin_mod().ran_on(self.root, row, code=self.code),
                      **gate_record.built_record(self.packs, row, keep=True))
         self.rec(cid, result="parked", reason=reason)
-        print(f"  {cid}: PARKED: {reason[:300]}", flush=True)
+        self.short_row(cid, "PARKED", reason)
         if streak:
             self._streak(cid, reason)
 
@@ -2082,6 +2072,18 @@ def parse(argv):
     return o
 
 
+def run_cli(cmd, opts):
+    """Run `run` or `join` and send its one end message in finally (T-6037)."""
+    r, code, err = Run(opts), 0, None
+    try:
+        (r.go if cmd == "run" else r.join_only)()
+    except BaseException as e:
+        code, err = (e.code, None) if isinstance(e, SystemExit) else (None, e)
+        raise
+    finally:
+        r.tell_end(code, err)
+
+
 if __name__ == "__main__":
     os.environ.setdefault("TW_CORE_POOL", "world")
     if len(sys.argv) > 1 and sys.argv[1] == "step":
@@ -2091,10 +2093,8 @@ if __name__ == "__main__":
     opts = parse(sys.argv[2:])
     if cmd == "plan":
         Run(opts).dry()
-    elif cmd == "run":
-        Run(opts).go()
-    elif cmd == "join":
-        Run(opts).join_only()
+    elif cmd in ("run", "join"):
+        run_cli(cmd, opts)
     elif cmd == "mark-gated":
         Run(opts).mark_gated()
     elif cmd == "status":

@@ -182,7 +182,9 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   `run.failed` (stage, reason, `ran_on`) without changing the row's status (T-5930). A step whose log has not grown for 20 minutes (`QUIET_S`; `TW_QUIET_S` to change it; a region's gate gets at least 30 s a row, and its
   browser check prints each row's result as it lands, T-1308) dumps
   every thread's stack into its log, again after each further 20 silent minutes, and the runner
-  prints a line saying so. A build that leaves any of its id's caches (`pipeline/row_caches.py`, which their writers
+  prints a line saying so. At an hour (`STEP_ALARM_S`) a running step dumps its stacks once and the
+  runner messages the active orchestrator via `inbox.send`, as it also does on a run's first parked
+  or failed row and on a run's or join's end (skipped under `REBUILDQ_JOB`, `--dry`, or `--root`). A build that leaves any of its id's caches (`pipeline/row_caches.py`, which their writers
   name them from) older than its own start records `run.failed`, naming the files: it read an earlier row's
   (`reused_caches`, T-2437). Status `built`, with `run.built_sha` (the sha256 of its `.json` and `.bin`) and
   `run.built_on` (the stamp of its own build inputs, less `gate_relax`, `order` and `hold_reason`). A parked row keeps

@@ -1,9 +1,107 @@
-"""world_run.py's text for people: a batch's report.txt (text) and `world_run.py status` (status)."""
+"""world_run.py's text for people: a batch's report.txt (text), `world_run.py status` (status), dry-run plan/preview,
+step help, and orchestrator inbox message bodies."""
+import ast
 import collections
 import json
 from pathlib import Path
 
 import shared_lock
+
+MSG_REASON_MAX = 300
+
+
+def clip(text, limit=MSG_REASON_MAX):
+    """Single-line text clipped to `limit` chars so log output cannot inject multi-line inbox messages."""
+    return " ".join(str(text or "").split())[:limit]
+
+
+def end_body(report, logs, code=0, err=None):
+    """One-line summary for a run's or join's end message (done, not done, refused, run fault, or crash)."""
+    if isinstance(code, BaseException):
+        err, code = code, None
+    rows = report.get("rows") or {}
+    shipped = sum(1 for v in rows.values() if v.get("result") == "shipped")
+    parked = sum(1 for v in rows.values() if v.get("result") == "parked")
+    failed = sum(1 for v in rows.values() if v.get("failed"))
+    counts = f"{shipped} shipped, {parked} parked, {failed} failed"
+    rep = Path(logs) / "report.txt"
+    rep_part = f" | report {rep}" if rep.exists() else ""
+    if err is not None:
+        body = f"crashed: {clip(f'{type(err).__name__}: {err}')}" + (f" ({counts})" if rows else "")
+    elif isinstance(code, str):
+        body = f"refused: {clip(code)}"
+    elif "fault" in report or code == 2:
+        body = f"run fault ({counts}): {clip(report.get('fault') or 'exit 2')}"
+    elif code in (0, None):
+        body = f"done ({counts})"
+    else:
+        probs = report.get("problems") or []
+        tail = f": {clip('; '.join(probs))}" if probs else ""
+        body = f"not done (exit {code}; {counts}){tail}"
+    return body + rep_part
+
+
+def step_help(name, here, real):
+    """`step <name> --help` (or -h): the script's docstring, read from its source without importing
+    or running it. Whatever flags the step parses itself, it never gets to see the help flag."""
+    print(f"world_run.py step {name} [args...]")
+    if name.startswith("@"):
+        print("a runner piece (@read_extract, @groups, @preview, @corridors); see its function in world_run.py")
+        return
+    path = next((p for d in (here, real / "checks") for p in [d / (name + ".py")] if p.exists()), None)
+    if path is None:
+        raise SystemExit(f"no step named {name} in pipeline/ or checks/")
+    doc = ast.get_docstring(ast.parse(path.read_text(encoding="utf-8-sig")))
+    print(f"\n{path}\n\n{doc or '(no docstring; read the script for its arguments)'}")
+    print("\nThe step was not run. Its own flags are in its source; --help is never passed on.")
+
+
+def preview(ids):
+    """For a dry run: each id's planned extent against the registered packs and the other ids,
+    within GAP_KM (the groups it would join)."""
+    import shapely
+    from shapely.geometry import shape
+    import intercity
+    root = intercity.ROOT
+    reg = json.loads((root / "app/src/game/registry.json").read_text(encoding="utf-8"))
+    ext = json.loads((root / "data/built/worldplan/extents.geojson").read_text(encoding="utf-8"))
+    plan = {f["properties"]["id"]: shapely.make_valid(shape(f["geometry"])) for f in ext["features"]}
+    packs = {c["id"]: intercity.outline(root / f"data/packs/{c['id']}.boundary.geojson") for c in reg["cities"]
+             if (root / f"data/packs/{c['id']}.boundary.geojson").exists()}
+    out = {}
+    for i in ids:
+        g = plan.get(i)
+        if g is None:
+            out[i] = {"error": "no extent in data/built/worldplan/extents.geojson"}
+            continue
+        near = {}
+        for j, s in list(packs.items()) + [(k, plan[k]) for k in ids if k != i and k in plan]:
+            gb, sb = g.bounds, s.bounds
+            if sb[0] - 2 < gb[2] and gb[0] - 2 < sb[2] and sb[1] - 2 < gb[3] and gb[1] - 2 < sb[3]:
+                d = intercity.gap_km(g, s)
+                if d <= intercity.GROUP_GAP_KM:
+                    near[j] = round(d, 1)
+        out[i] = {"near": near}
+    return out
+
+
+def dry_plan(regs, prev, osm, caches):
+    """Print each region's extracts/cache state and rows for `world_run.py plan`."""
+    for k, reg in enumerate(regs, 1):
+        exs = sorted({e for r in reg for e in r["extracts"]})
+        print(f"region {k}: {', '.join(exs)}")
+        for e in exs:
+            stem = osm / e.replace("/", "_")
+            have = [c for c in caches if Path(str(stem) + c).exists()]
+            pbf = Path(str(stem) + ".osm.pbf").exists()
+            print(f"  {e}: {'cached' if len(have) == len(caches) else ('pbf on disk' if pbf else 'to download')}"
+                  f"{'; caches ' + ' '.join(have) if have and len(have) < len(caches) else ''}")
+        for r in reg:
+            p = prev.get(r["id"], {})
+            near = ", ".join(f"{j} {d:g} km" for j, d in sorted(p.get("near", {}).items(), key=lambda x: x[1]))
+            print(f"  {r['order']:>4} {r['id']} {r['name']} ({r.get('iso2')}, {r['people'] / 1e6:.2f}M, "
+                  f"{sum(len(v) for v in r['units'].values())} units, {r['archetype']}{', ' + r['module'] if r.get('module') else ''})"
+                  f" status {r['status']}{'; joins ' + near if near else ''}")
 
 
 def text(report, rows, jobs):
