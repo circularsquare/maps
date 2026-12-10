@@ -1,3 +1,5 @@
+VERDICT: simplest
+
 1. VERDICT: simplest — Dropping `extents.geojson` removes a redundant copy kept by 5 writers with 4 different drawing rules; computing on read from `world_plan.json` rows is the simplest model.
 2. **edit time risk:** uncached `load_state()` per `plan_units` country, unfiltered `intercity --plan`, and `census_units` calling `Pop()`.
 3. **derived state: none** — Deletes `extents.geojson` / `<dry>.extents.geojson` and adds no new stored state.
