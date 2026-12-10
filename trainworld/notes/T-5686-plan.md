@@ -9,10 +9,10 @@ Written 12-09 against master c28f115ad (T-5684 landed at 640b4bda0, T-5875 at b0
    and hovers are unchanged. On a cost tie a one-way interior slot beats an end slot (an end wins only when quicker by
    more than 0.001 s). Why: placing it two-way first and then making it one-way put the second stop of a split leg at
    an end (t4678, t3711).
-2. **Sort stops fold order:** the line's ends go in before interior stops (tram seed first, stations on one-way track
-   last). A stop that can't yet close a cycle on existing track waits and is retried each pass, until every stop is
-   placed or a pass places none. Why: t5684_stop_edits_keep_the_order_given has ends whose crossovers only close a
-   cycle together with one interior stop.
+2. **Sort stops fold order:** stops go in in their present order (tram seed first, stations on one-way track last). A
+   stop that can't yet close a cycle on existing track waits and is retried each pass, until every stop is placed or a
+   pass places none. Why: t5684_stop_edits_keep_the_order_given has ends whose crossovers only close a cycle together
+   with one interior stop. (An "ends first" order was tried and dropped on the code-written review: the retry covers it.)
 3. **legs.rs** is deleted at landing (`git rm`), once nothing references it.
 
 ## What is left of landing 4 on master
