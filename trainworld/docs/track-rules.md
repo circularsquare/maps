@@ -29,7 +29,8 @@ drawn direction, so dragging or reshaping track never moves a platform to the ot
 pieces that run opposite ways swaps them, with the piece.
 
 **Line and stop list.** A line is a closed stop list: run 0 out and run 1 back, each stop naming a station, a single
-track and a side. Pinned stops (clicked) never move; Auto stops may be re-picked when track changes. The router finds
+track and a side. On an exact line every stop is pinned (where clicked or where it first ran) and never moves; an Auto
+stop goes where its line's cheapest cycle stops, leaning 0.05 s to where it was. The router finds
 the cheapest full cycle (run 0, turn, run 1, turn) in effective seconds, and the line stores it. The stop order is the player's: an edit routes it as given, and only Sort stops reorders it. Out-and-back is an
 editor convenience that writes run 1 as run 0 reversed; it is not a second model.
 
@@ -96,9 +97,10 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R19 | Out-and-back is an editor shortcut that writes run 1 as run 0 reversed. | rule | `wasm/turns.rs` `CycleInput::of` | `net/cycle_tests.rs` |
 | R20 | A line's cycle is written by one writer, routed by one router and stored once. | rule | `net/cycle.rs` `route_cycle` + `apply_runs` | I1 |
 | R21 | The router takes the cheapest full cycle, counting running, dwell and turnaround time in seconds. | rule | `net/cycle.rs` `route_cycle`, `cycle_cost` | `net/cycle_tests.rs` |
-| R22 | A pinned stop keeps the station, track and side the player clicked and is never redirected; at a shared end, the arriving copy's pin wins. | rule | `runs.rs` `is_pinned`, `share_ends`; `world/remap.rs` `TrackRemap::Hand` | I2; `wasm/exact_tests.rs` |
-| E21 | When a shared end becomes a through stop, its departing copy turns Auto and the router settles it. | exception to R22 | `runs.rs` `free_passed_ends` | `wasm/stop_edit_tests.rs` `t5685_click_path_is_the_commit` |
-| R23 | An Auto stop may move to another platform of its station when the track there changes. | rule | `runs.rs` `settle_auto`; `net/cycle.rs` `Pass::stops`; `world/impact.rs` `rederive_ops`; `passing.rs` `outer_plat_ops` | `wasm/stop_edit_tests.rs`, `overtake/tests.rs` |
+| R22 | A pinned stop keeps the station, track and side clicked or first run at, never redirected; at a shared end, the arriving copy's pin wins. | rule | `runs.rs` `is_pinned`, `share_ends`, `settle_auto`; `world/remap.rs` `TrackRemap::Hand` | I2; `wasm/exact_tests.rs` `t6017_exact_station_click_pins_and_breaks` |
+| E21 | When a shared end becomes a through stop, its departing copy turns Auto and the router settles it, pinning it on an exact line. | exception to R22 | `runs.rs` `free_passed_ends`, `settle_auto` | `wasm/stop_edit_tests.rs` `t5685_click_path_is_the_commit` |
+| R23 | An Auto stop goes where its line's cheapest cycle stops, leaning to the platform it has. | rule | `runs.rs` `settle_auto`; `net/cycle.rs` `Pass::stops`; `world/impact.rs` `rederive_ops`; `passing.rs` `outer_plat_ops` | `wasm/stop_edit_tests.rs`, `overtake/tests.rs` |
+| R48 | Once an exact line has run, every stop of it is pinned, and a loop turn keeps its return pins. | rule | `runs.rs` `settle_auto`, `autofill_in` | `wasm/exact_tests.rs` `t6017_exact_station_click_pins_and_breaks`; `wasm/turn_tests.rs` `t6017_exact_loop_turn_keeps_return_pins` |
 | R44 | An Auto stop whose station does not serve its run's way stands at the complex station it last stood at while that still serves, else the nearest. | rule | `runs.rs` `autofill`, `perdir.rs` `serving_station` | `runs_tests.rs`, `wasm/stand_in_tests.rs` |
 | R45 | A tap on another node of a stop's station puts that node in the stop's place. | rule | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |
 | R46 | A stop click places a station where the router's cycle costs least, breaking ties by click order (after the last stop), then stop spread, then earlier slot in run 0. | rule | `wasm/platforms.rs` `choose_runs`; `wasm/lines.rs` `best_runs`; `wasm/route_search.rs` `slot_orders` | `wasm/stop_edit_tests.rs` `t5685_click_path_is_the_commit`, `t5970_branch_stop_on_turned_exact_line_lands_on_way_out`; `wasm/stop_pass_tests.rs` `a_ring_clicked_once_each_stays_open_until_closed_and_then_stops_once_each` |

@@ -734,7 +734,8 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
         let cr = ci.runs();
         let cy = net.route_cycle(&cr).expect("cycle");
         let cost = net.cycle_cost(&cr, &cy.runs).expect("cycle_cost");
-        assert!((cost - cy.cost_s).abs() < 1e-6, "rh={right_hand}: cycle_cost {cost} != cost_s {}", cy.cost_s);
+        // `Pass::stops` adds a 0.01 s stand-in tie-break when an Auto stand-in stops at its stand-in (`serves != node`).
+        assert!((cost + 0.01 - cy.cost_s).abs() < 1e-6, "rh={right_hand}: cycle_cost+0.01 {} != cost_s {}", cost + 0.01, cy.cost_s);
         let violations = net.line_breaks(l);
         assert!(violations.is_empty(), "rh={right_hand}: I2 clean, got {violations:?}");
 
@@ -746,7 +747,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
                 rs.pin = Pin::Pinned;
             }
         }
-        let refilled = autofill_in(net, &pinned_runs, &d.stops, d.one_way, Some(PathHint::Run0(&cy.runs[0])), &cx);
+        let refilled = autofill_in(net, &pinned_runs, &d.stops, d.one_way, false, Some(PathHint::Run0(&cy.runs[0])), &cx);
         assert!(refilled[1].iter().any(|rs| rs.node == e_st && rs.serves == e_st), "rh={right_hand}: Pinned E kept by autofill_in: {refilled:?}");
         assert!(refilled[1].iter().all(|rs| rs.node != w_st), "rh={right_hand}: W does not come back: {refilled:?}");
     }

@@ -65,19 +65,7 @@ impl TrackApi {
         if self.port_clash(&d, stops) {
             return self.refuse(Issue::PortStop { line: id });
         }
-        let exact = d.exact;
-        let r = self.commit_stop_edit(id, d, false, Some(stops));
-        if r == 0 && exact {
-            if let Some(mut ld) = self.w.net.line_data(id) {
-                for run in &mut ld.runs {
-                    for s in run {
-                        s.pin = crate::track::runs::Pin::Pinned;
-                    }
-                }
-                let _ = self.w.apply(Op::Line { id, data: Some(ld) });
-            }
-        }
-        r
+        self.commit_stop_edit(id, d, false, Some(stops))
     }
     /// T-2895: the line's stops in the order the player gave, and the line keeps the Sort stops
     /// button showing (`hand`). Refused like `set_stops`, for a bus or ferry line,
@@ -89,7 +77,7 @@ impl TrackApi {
         }
         d.hand = true;
         let (order, hint) = edited_stops(&self.w.net, stops, self.w.net.line_rules(id)).map_or_else(|| (stops.to_vec(), None), |(s, p)| (s, Some(p)));
-        d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &order, d.one_way, hint.as_deref().map(crate::track::runs::PathHint::Stops));
+        d.runs = crate::track::runs::autofill_in(&self.w.net, &d.runs, &order, d.one_way, d.exact, hint.as_deref().map(crate::track::runs::PathHint::Stops), &crate::track::complexes::ComplexesOnce::new());
         self.commit_stop_edit(id, d, true, Some(stops))
     }
     /// T-2895: back to the game's own order. An open line's stops, each station once, go in again
@@ -121,7 +109,7 @@ impl TrackApi {
                 best.filter(|b| repeats || order_cost(net, &b.1) < order_cost(net, &d.path) - 0.001).map(|(s, p)| (s, Some(p)))
             };
             if let Some((order, hint)) = new_order {
-                d.runs = crate::track::runs::autofill(net, &d.runs, &order, d.one_way, hint.as_deref().map(crate::track::runs::PathHint::Stops));
+                d.runs = crate::track::runs::autofill_in(net, &d.runs, &order, d.one_way, d.exact, hint.as_deref().map(crate::track::runs::PathHint::Stops), &crate::track::complexes::ComplexesOnce::new());
             }
         }
         if d.bus.is_some() || d.ferry.is_some() {
@@ -157,7 +145,7 @@ impl TrackApi {
         if on && !d.path.is_empty() {
             let back_p = self.w.net.back_run(id).map_or_else(Vec::new, |(_, p)| p);
             let balloon = d.balloon();
-            crate::track::runs::settle_auto(&self.w.net, &mut d.runs, &[d.path.clone(), back_p], balloon);
+            crate::track::runs::settle_auto(&self.w.net, &mut d.runs, &[d.path.clone(), back_p], balloon, on);
         }
         let pin = if on { crate::track::runs::Pin::Pinned } else { crate::track::runs::Pin::Auto };
         for run in &mut d.runs {
@@ -1104,7 +1092,7 @@ impl TrackApi {
         }
         let cx = crate::track::complexes::ComplexesOnce::new();
         let fill = |base: &crate::track::runs::Runs, order: &[u32]| {
-            let mut runs = crate::track::runs::autofill_in(net, base, order, d.one_way, None, &cx);
+            let mut runs = crate::track::runs::autofill_in(net, base, order, d.one_way, d.exact, None, &cx);
             if d.exact || no_pick {
                 // T-5122 (exact) / T-3960, T-5684 (shift-click on a one-way station): add no stand-in on another leg; the run that can't reach the station passes it.
                 for (run, old) in runs.iter_mut().zip(&d.runs) {

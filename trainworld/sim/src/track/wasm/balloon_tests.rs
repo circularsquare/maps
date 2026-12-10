@@ -360,7 +360,7 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
         let cy = a.w.net.route_cycle(&cr).expect("balloon lap");
         let lap = cy.runs[0].clone();
         let mut runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], stops, true, Some(crate::track::runs::PathHint::Stops(&lap)));
-        crate::track::runs::settle_auto(&a.w.net, &mut runs_data, &[lap.clone(), vec![]], true);
+        crate::track::runs::settle_auto(&a.w.net, &mut runs_data, &[lap.clone(), vec![]], true, false);
         let d = LineData {
             rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: name.into(), colour: 0,
             stops: stops.to_vec(), path: lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,

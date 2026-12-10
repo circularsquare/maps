@@ -319,7 +319,7 @@ impl TrackWorld {
                 let old_runs = d.runs.clone();
                 let bp = net.back_path(l).unwrap_or_default();
                 let balloon = d.balloon();
-                settle_auto(net, &mut d.runs, &[d.path.clone(), bp.clone()], balloon);
+                settle_auto(net, &mut d.runs, &[d.path.clone(), bp.clone()], balloon, d.exact);
                 // (a kept line still off its path once settled routes again below; these ops stand where that finds no
                 // route, and its ops, coming later, win where it does)
                 let off = why == Why::Kept && (reroutes_off_path(net, l, &d.runs, [&d.path, &bp]) || net.check_line(l).is_err());
@@ -337,7 +337,7 @@ impl TrackWorld {
                     let old_runs = d.runs.clone();
                     let bp = net.back_path(l).unwrap_or_default();
                     let balloon = d.balloon();
-                    settle_auto(net, &mut d.runs, &[d.path.clone(), bp], balloon);
+                    settle_auto(net, &mut d.runs, &[d.path.clone(), bp], balloon, d.exact);
                     if d.runs != old_runs {
                         d.sync_stops(net);
                         ops.push(Op::Line { id: l, data: Some(d) });
@@ -346,7 +346,7 @@ impl TrackWorld {
                 continue;
             };
             if !d.exact && d.runs[0].is_empty() {
-                d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, Some(PathHint::Run0(&runs[0])), cx);
+                d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, false, Some(PathHint::Run0(&runs[0])), cx);
             } else if let Some((cand, runs2, ())) = resplit_routed(net, &d, Some([&runs[0], &runs[1]]), cx, |ld| route_once(ld, lap1_only)) {
                 d.runs = cand;
                 runs = runs2;

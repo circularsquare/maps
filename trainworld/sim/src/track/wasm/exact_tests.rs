@@ -2421,3 +2421,62 @@ fn t5971_platform_click_past_end_keeps_old_end_both_ways() {
         );
     }
 }
+
+/// T-6017 (R22, R48): a station click (`add_stop`) on an exact line pins the new stop at the side and platform it
+/// first runs at; making another platform cheaper moves a non-exact copy but keeps the exact stop fixed; removing the
+/// way into that platform breaks the exact line instead of moving it.
+#[test]
+fn t6017_exact_station_click_pins_and_breaks() {
+    let s = crate::track::wasm::test_util::scenes::straight(4, 3600.0, &[(600.0, "A"), (1800.0, "B"), (3000.0, "C")]);
+    let (mut t, a, b, c) = (s.a, s.stations[0], s.stations[1], s.stations[2]);
+
+    let exact_id = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(exact_id, &[a, c], 4, 2, 0, 30.0, 180.0, 0, 0, "E".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_exact(exact_id, true), 0, "{}", t.issue_text());
+    assert_eq!(t.add_stop(exact_id, b), 0, "{}", t.issue_text());
+
+    let ne_id = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(ne_id, &[a, c], 4, 2, 0, 30.0, 180.0, 0, 0, "N".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.add_stop(ne_id, b), 0, "{}", t.issue_text());
+
+    // After add_stop on the exact line, B is pinned in both runs with side and platform set.
+    let b0 = t.w.net.line_runs(exact_id)[0].iter().find(|rs| rs.node == b).copied().expect("B in exact run 0");
+    let b1 = t.w.net.line_runs(exact_id)[1].iter().find(|rs| rs.node == b).copied().expect("B in exact run 1");
+    assert!(b0.is_pinned() && b0.side < 2 && b0.place.is_some(), "exact B run 0 pinned: {b0:?}");
+    assert!(b1.is_pinned() && b1.side < 2 && b1.place.is_some(), "exact B run 1 pinned: {b1:?}");
+
+    // Move A and C on run 0 to the other eastbound platform so another platform at B is straight and cheaper.
+    let pick_alt = |t: &mut TrackApi, l: u32, st: u32, side: u8, cur: Option<u8>| {
+        let alt = t.w.net.side_places(st, side).into_iter().find(|&p| Some(p) != cur).expect("2+ platforms on side");
+        let code = t.platform_stop(l, st, side as u32, alt as u32);
+        if code != 0 && !t.crossover_offer_info().is_empty() {
+            assert_eq!(t.accept_crossover_offer(), 0, "{}", t.issue_text());
+        } else {
+            assert_eq!(code, 0, "{}", t.issue_text());
+        }
+    };
+    let ne_b0_before = t.w.net.line_runs(ne_id)[0].iter().find(|rs| rs.node == b).copied().unwrap();
+    let ne_a0 = t.w.net.line_runs(ne_id)[0][0];
+    let ne_c0 = *t.w.net.line_runs(ne_id)[0].last().unwrap();
+    pick_alt(&mut t, ne_id, a, ne_a0.side, ne_a0.place);
+    pick_alt(&mut t, ne_id, c, ne_c0.side, ne_c0.place);
+    let ne_b0_after = t.w.net.line_runs(ne_id)[0].iter().find(|rs| rs.node == b).copied().unwrap();
+    assert_ne!(ne_b0_after.place, ne_b0_before.place, "premise: non-exact copy moves B to the cheaper platform");
+
+    let ex_a0 = t.w.net.line_runs(exact_id)[0][0];
+    let ex_c0 = *t.w.net.line_runs(exact_id)[0].last().unwrap();
+    pick_alt(&mut t, exact_id, a, ex_a0.side, ex_a0.place);
+    pick_alt(&mut t, exact_id, c, ex_c0.side, ex_c0.place);
+    let b0_after = t.w.net.line_runs(exact_id)[0].iter().find(|rs| rs.node == b).copied().unwrap();
+    assert!(b0_after.is_pinned(), "exact B stays pinned");
+    assert_eq!((b0_after.side, b0_after.place), (b0.side, b0.place), "exact B keeps its side and platform");
+
+    // Flip the track serving B's pinned platform to the opposite one-way direction: exact line breaks instead of moving.
+    let arr_p = t.w.net.line_path(exact_id).iter().copied().find(|&p| t.w.net.path_nodes(p).1 == b).expect("path arrives at B");
+    let (e, key) = (crate::track::net::path_edge(arr_p), crate::track::net::path_key(arr_p));
+    let slot = t.w.net.edge_recs[e as usize].recs().iter().position(|r| r.key == key).expect("slot of pinned track") as u8;
+    let opp = if crate::track::net::path_dir(arr_p) == 0 { crate::track::compile::WAY_BA } else { crate::track::compile::WAY_AB };
+    assert_eq!(t.set_tracks_way(&[e], &[slot], &[opp]), 0, "{}", t.issue_text());
+    assert!(t.line_broken(exact_id), "exact line shows broken when its pinned platform loses its way in");
+    assert!(t.w.net.check_line(exact_id).is_err(), "check_line errs on broken exact line");
+}

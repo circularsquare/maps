@@ -838,6 +838,9 @@ fn t5009_wider_track_to_double_and_single() {
         st.push((0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && a.w.net.node_x[n as usize] == x).unwrap());
     }
     let l = a.new_line_id();
+    // D1/R30 (T-6017): without B5's hold, `lay_input` keeps ~160 s faster crossovers beside st[0]/st[1], splitting `e`;
+    // section 1 tests narrowing one 4-track piece carrying two stations and a line, so keep auto crossovers off here.
+    crate::track::wasm::test_util::auto_off(&mut a);
     assert_eq!(a.set_line_with_trains(l, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert!(!a.w.net.line_broken[l as usize] && a.w.net.check_line(l).is_ok());
     let e = piece_at(&a, 3000.0, 0.0);

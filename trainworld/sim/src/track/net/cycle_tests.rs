@@ -201,14 +201,14 @@ fn t5415_settle_cap_per_call() {
     let net = &a.w.net;
     let back = [e, w];
     let c = CycleRuns { runs: [&[w, e], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[], lap: LapRules::default() };
-    let mut pass = Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), false, true, false).unwrap();
+    let mut pass = Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), true, false).unwrap();
     for s in net.cycle_starts(w) {
         pass.search(s, None, &[], f64::INFINITY);
     }
     let full = net.route_cycle(&c).expect("a cycle");
-    let enough = net.route_cycle_in(&c, None, pass.settled, false).map(|p| p.cycle).expect("every start searched");
+    let enough = net.route_cycle_in(&c, None, pass.settled).map(|p| p.cycle).expect("every start searched");
     assert!(!enough.capped && enough == full, "{enough:?}");
-    assert!(net.route_cycle_in(&c, None, 1, false).map(|p| p.cycle).is_none_or(|cy| cy.capped));
+    assert!(net.route_cycle_in(&c, None, 1).map(|p| p.cycle).is_none_or(|cy| cy.capped));
 }
 
 /// T-5424 (notes/T-5424-T-5426.md section 2.6): a cycle costs its running, its turns, and each stub turn's `wrong_s`.
@@ -428,7 +428,7 @@ fn t5672_stand_at_unifies_router_settle_and_cost() {
         cy
     };
     let cy = route(&exact);
-    settle_auto(net, &mut exact, &cy.runs, false);
+    settle_auto(net, &mut exact, &cy.runs, false, false);
 
     // Every settled stop after index 0 matches what `stand_at` answers on the routed path.
     let mid_entry = cy.runs[0].iter().copied().find(|&p| net.path_nodes(p).1 == mid).expect("run 0 passes M");
@@ -488,7 +488,7 @@ fn t5672_stand_at_unifies_router_settle_and_cost() {
         );
         cy_lap
     };
-    settle_auto(tnet, &mut lap_exact, &cy_lap.runs, true);
+    settle_auto(tnet, &mut lap_exact, &cy_lap.runs, true, false);
     assert_eq!(lap_exact[0][1].node, s.mid, "settle_auto settles stand-in onto serves (Mid)");
     assert_eq!(lap_exact[0][1].serves, s.mid);
 }

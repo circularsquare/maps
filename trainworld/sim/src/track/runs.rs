@@ -35,7 +35,7 @@ pub struct RunStop {
 }
 
 /// Where a stop may stand: its `node`, its `serves` station (`== node` when pinned or not a stand-in),
-/// and its hard `(side, place)` constraint when pinned or held.
+/// and its hard `(side, place)` constraint when pinned.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Stand {
     pub node: u32,
@@ -353,17 +353,17 @@ pub enum PathHint<'a> {
 /// Fill an empty run 1 on a two-way line before writing a non-empty return lap (simple: `autofill_in`,
 /// exact: reversed run 0 as Auto stops).
 pub(crate) fn seed_empty_lap1(net: &Network, d: &mut LineData, path_hint: &[PathEntry], cx: &ComplexesOnce) {
-    if !d.exact { d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, Some(PathHint::Run0(path_hint)), cx); }
+    if !d.exact { d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, false, Some(PathHint::Run0(path_hint)), cx); }
     else { d.runs[1] = d.runs[0].iter().rev().map(|s| RunStop { side: EXACT_ONLY, place: None, pin: Pin::Auto, ..*s }).collect(); }
 }
 
 /// Simple-mode stop-list builder: builds `[run 0, run 1]` for `order`, preserving existing stops from `old`
 /// and deciding which run stops at each station via `own_ways` and `serving_station`.
 pub fn autofill(net: &Network, old: &Runs, order: &[u32], one_way: bool, path_hint: Option<PathHint<'_>>) -> Runs {
-    autofill_in(net, old, order, one_way, path_hint, &ComplexesOnce::new())
+    autofill_in(net, old, order, one_way, false, path_hint, &ComplexesOnce::new())
 }
 
-pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: bool, path_hint: Option<PathHint<'_>>, cx: &ComplexesOnce) -> Runs {
+pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: bool, exact: bool, path_hint: Option<PathHint<'_>>, cx: &ComplexesOnce) -> Runs {
     let old_closed = exact_closed(&old[0]);
     let new_closed = stops_closed(order);
     let had_r1 = !old[1].is_empty();
@@ -381,26 +381,34 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
         }
         rs
     };
-    let pick_from = |old_run: &[RunStop], used: &mut [bool], node: u32, serves: u32, closing_match: bool, new_end: bool| -> RunStop {
+    let try_pick = |old_run: &[RunStop], used: &mut [bool], node: u32, serves: u32, closing_match: bool, new_end: bool| -> Option<RunStop> {
         let found = if closing_match {
             let last = old_run.len().saturating_sub(1);
             (!old_run.is_empty() && !used[last] && old_run[last].serves == serves && old_run[last].node == node).then_some(last)
         } else {
             (0..old_run.len()).find(|&j| !used[j] && old_run[j].serves == serves && old_run[j].node == node)
         };
-        if let Some(j) = found {
+        found.map(|j| {
             used[j] = true;
             keep_role(old_run, j, new_end)
-        } else {
-            RunStop { node, side: EXACT_ONLY, place: None, pin: Pin::Auto, serves }
-        }
+        })
+    };
+    let pick_from = |old_run: &[RunStop], used: &mut [bool], node: u32, serves: u32, closing_match: bool, new_end: bool| -> RunStop {
+        try_pick(old_run, used, node, serves, closing_match, new_end)
+            .unwrap_or(RunStop { node, side: EXACT_ONLY, place: None, pin: Pin::Auto, serves })
     };
 
     if (one_way && new_closed) || order.len() < 2 {
         let mut r0 = Vec::with_capacity(order.len());
         for (idx, &st) in order.iter().enumerate() {
-            let node = old0.iter().find(|s| s.serves == st && s.is_pinned()).map_or(st, |s| s.node);
-            r0.push(pick_from(old0, &mut used0, node, st, new_closed && idx + 1 == order.len() && old_closed, idx == 0 || idx + 1 == order.len()));
+            let closing_match = new_closed && idx + 1 == order.len() && old_closed;
+            let new_end = idx == 0 || idx + 1 == order.len();
+            let node0 = old0.iter().find(|s| s.serves == st && s.is_pinned()).map_or(st, |s| s.node);
+            let rs = try_pick(old0, &mut used0, node0, st, closing_match, new_end).unwrap_or_else(|| {
+                let node1 = old1.iter().find(|s| s.serves == st && s.is_pinned()).map_or(st, |s| s.node);
+                pick_from(old1, &mut used1, node1, st, false, new_end)
+            });
+            r0.push(rs);
         }
         return [r0, vec![]];
     }
@@ -409,7 +417,7 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
     // A station stays out of a run only where the player made it a one-way stop (the kept stop is Pinned) or its
     // track forces it now; a split the track forced once is worked out again (notes/T-5416.md §1.2).
     let player_one = |run: &[RunStop], other: &[RunStop], st: u32| {
-        had_r1 && !old_closed && !is_end(st) && !other.iter().any(|s| s.serves == st) && run.iter().any(|s| s.serves == st && s.is_pinned())
+        !exact && had_r1 && !old_closed && !is_end(st) && !other.iter().any(|s| s.serves == st) && run.iter().any(|s| s.serves == st && s.is_pinned())
     };
 
     let inner = &order[1..order.len().saturating_sub(1)];
@@ -588,8 +596,10 @@ pub fn run_ins(runs: &Runs, paths: [&[PathEntry]; 2], balloon: bool) -> [Option<
 }
 
 /// Settle every `Pin::Auto` stop in `runs` to the `(node, side, place)` its routed cycle `cy_runs`
-/// actually stopped at ("the path wins"). `Pin::Pinned` stops are never rewritten.
-pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2], balloon: bool) {
+/// actually stopped at ("the path wins"). On an exact line (`exact`), each settled stop becomes `Pin::Pinned`,
+/// and a `Pin::Pinned` stop with blank fields (side `EXACT_ONLY`, or no platform at a by-track station) gets those
+/// blank fields filled once without rewriting any set field.
+pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2], balloon: bool, exact: bool) {
     let ins = run_ins(runs, [&cy_runs[0], &cy_runs[1]], balloon).map(|x| x.map(|(_, p)| p));
     let has_other = [!runs[1].is_empty(), !runs[0].is_empty()];
     for r in 0..2 {
@@ -600,13 +610,26 @@ pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2]
         }
         // (with the other run unrouted, no way back, where the train stands first is unknown: a settled stop stays)
         let in_unknown = ins[r].is_none() && !exact_closed(run) && has_other[r] && run[0].side < 2;
-        if !run[0].is_pinned() && !in_unknown {
+        let fill0 = !run[0].is_pinned()
+            || (exact && (run[0].side == EXACT_ONLY || (run[0].place.is_none() && net.by_track(run[0].node))));
+        if fill0 && !in_unknown {
             let n0 = net.path_nodes(path[0]).0;
-            if n0 == run[0].node || n0 == run[0].serves {
+            if n0 == run[0].node || (!run[0].is_pinned() && n0 == run[0].serves) {
                 let (side, place) = net.start_stand(ins[r], path).unwrap_or((EXACT_ONLY, None));
-                run[0].node = n0;
-                run[0].side = side;
-                run[0].place = if net.by_track(n0) { place } else { None };
+                let place = if net.by_track(n0) { place } else { None };
+                if !run[0].is_pinned() {
+                    run[0].node = n0;
+                    run[0].side = side;
+                    run[0].place = place;
+                    if exact {
+                        run[0].pin = Pin::Pinned;
+                    }
+                } else if run[0].side == EXACT_ONLY {
+                    run[0].side = side;
+                    run[0].place = place;
+                } else if side == run[0].side {
+                    run[0].place = place;
+                }
             }
         }
         let m = run.len();
@@ -625,6 +648,14 @@ pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2]
                 if !s.is_pinned() {
                     s.node = node;
                     s.side = side;
+                    s.place = place;
+                    if exact {
+                        s.pin = Pin::Pinned;
+                    }
+                } else if exact && s.side == EXACT_ONLY {
+                    s.side = side;
+                    s.place = place;
+                } else if exact && s.place.is_none() && net.by_track(s.node) {
                     s.place = place;
                 }
             }
@@ -743,7 +774,7 @@ pub(crate) fn resplit(net: &Network, runs: &Runs, exact: bool, stops: &[u32], on
         return None;
     }
     let hint = path.filter(|p| net.path_runs(p)).map(PathHint::Run0);
-    let next = autofill_in(net, runs, stops, one_way, hint, cx);
+    let next = autofill_in(net, runs, stops, one_way, false, hint, cx);
     let same = |a: &[RunStop], b: &[RunStop]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.serves == y.serves && x.node == y.node);
     (!(same(&next[0], &runs[0]) && same(&next[1], &runs[1]))).then_some(next)
 }
@@ -763,7 +794,7 @@ pub(crate) fn resplit_routed<T>(
     trial.runs = cand.clone();
     let (cy_runs, extra) = route(&trial)?;
     let mut settled = cand.clone();
-    settle_auto(net, &mut settled, &cy_runs, d.balloon());
+    settle_auto(net, &mut settled, &cy_runs, d.balloon(), d.exact);
     if let Some(base) = base {
         let base_runs = !base[0].is_empty()
             && net.path_runs(base[0])
@@ -857,7 +888,7 @@ impl LineData {
             let r1_rev: Vec<u32> = self.runs[1].iter().rev().map(|s| s.serves).collect();
             let one_side = |k: usize| {
                 let s = &self.runs[1][self.runs[1].len() - 1 - k];
-                s.is_pinned() && s.side < 2 && s.place.is_none()
+                s.is_pinned() && s.side < 2 && s.place.is_none() && net.by_track(s.node)
             };
             for (idx, &st) in r1_rev.iter().enumerate() {
                 if stops.contains(&st) || (self.exact && !one_side(idx)) {

@@ -452,7 +452,6 @@ fn route_on_track_in(net: &Network, id: u32, d: &LineData, memo: &mut super::rou
     };
     let base = split.as_ref().unwrap_or(d);
     let fits = |rs: &[Vec<PathEntry>; 2]| !moved || net.runs_partway_reversals(&base.runs, [&rs[0], &rs[1]], base.balloon()) <= now;
-    // Auto stops held where they are first, then free (notes/T-5416.md §1.5 B5)
     let runs = CycleInput::route(net, id, base).filter(fits).or_else(|| route_runs(net, id, base, false).filter(fits)).or_else(|| route_runs(net, id, base, true).filter(fits));
     runs.map(|rs| {
         let mut ld = base.clone();
@@ -939,7 +938,7 @@ impl TrackApi {
             orders.extend(super::route_search::shortlist(&self.w.net, rest, 4usize.saturating_sub(orders.len())));
             let bases: Vec<Runs> = orders
                 .into_iter()
-                .map(|next| crate::track::runs::autofill_in(&self.w.net, &d.runs, &next, d.one_way, None, &cx))
+                .map(|next| crate::track::runs::autofill_in(&self.w.net, &d.runs, &next, d.one_way, d.exact, None, &cx))
                 .collect();
             let pinned = |base: &Runs| -> Vec<Runs> {
                 (0..2)
@@ -960,7 +959,7 @@ impl TrackApi {
             let at = self.with_pre_ops(&pre_ops, |net, tb| {
                 let mut memo = super::route_search::HopMemo::new();
                 choose_runs(net, id, &d, &bases, false, tb, &mut memo).map(|(i, _, ld)| {
-                    ld.map(|routed| crate::track::runs::autofill_in(net, &d.runs, &routed.stops, d.one_way, None, &cx))
+                    ld.map(|routed| crate::track::runs::autofill_in(net, &d.runs, &routed.stops, d.one_way, d.exact, None, &cx))
                         .unwrap_or_else(|| bases[i].clone())
                 })
             });

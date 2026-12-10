@@ -63,7 +63,7 @@ impl TrackWorld {
             let Some(mut d) = self.net.line_data(l) else { continue };
             if !d.exact && (d.runs[0].is_empty() || d.runs[1].is_empty()) {
                 let hint = d.path.clone();
-                d.runs = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, Some(crate::track::runs::PathHint::Run0(&hint)), &cx);
+                d.runs = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, false, Some(crate::track::runs::PathHint::Run0(&hint)), &cx);
             } else if d.runs[1].is_empty() {
                 let hint = d.path.clone();
                 crate::track::runs::seed_empty_lap1(&self.net, &mut d, &hint, &cx);
@@ -165,7 +165,7 @@ impl TrackWorld {
             }
             let mut runs = self.net.line_runs[i].clone();
             let paths = [self.net.line_path(l).to_vec(), self.net.back_path(l).unwrap_or_default()];
-            crate::track::runs::settle_auto(&self.net, &mut runs, &paths, self.net.line_balloon(l));
+            crate::track::runs::settle_auto(&self.net, &mut runs, &paths, self.net.line_balloon(l), self.net.line_exact.get(i).copied().unwrap_or(false));
             crate::track::runs::share_ends(&mut runs, self.net.line_kind[i]);
             if runs != self.net.line_runs[i] {
                 if let Some(mut d) = self.net.line_data(l) {

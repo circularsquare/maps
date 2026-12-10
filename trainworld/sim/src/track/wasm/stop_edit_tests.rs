@@ -59,27 +59,32 @@ fn path_stations(a: &TrackApi, l: u32) -> (Vec<u32>, Vec<u32>) {
 /// and the train turns back only at the far one, which the stops require.
 #[test]
 fn branch_stops_go_in_route_order() {
-    let (w, [s0, s1, t, _, m, b1, b2, b3]) = y_fixture();
-    let mut a = api();
-    a.w = w;
-    let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s0, t], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-    for s in [b3, b1, b2, s1] {
-        assert_eq!(a.add_stop(id, s), 0, "{}", a.issues());
+    for homed in [false, true] {
+        let (w, [s0, s1, t, _, m, b1, b2, b3]) = y_fixture();
+        let mut a = api();
+        a.w = w;
+        if homed {
+            crate::track::tests::home_stations(&mut a.w);
+        }
+        let id = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(id, &[s0, t], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "homed={homed}: {}", a.issues());
+        for s in [b3, b1, b2, s1] {
+            assert_eq!(a.add_stop(id, s), 0, "homed={homed}: {}", a.issues());
+        }
+        assert_eq!(a.w.net.line_stops(id), &[s0, s1, t, b1, b2, b3], "homed={homed}");
+        assert_eq!(path_stations(&a, id), (vec![s0, s1, t, b1, b2, b3], vec![]), "homed={homed}");
+        // a copy with M (on the other arm) at one end and the trunk's end taken off, then the trunk
+        // stops added back from the branch point outwards
+        let copy = a.new_line_id();
+        assert_eq!(a.copy_line(id, copy, "L copy".into()), 0, "homed={homed}: {}", a.issues());
+        assert_eq!(a.set_stops(copy, &[m, t, b1, b2, b3]), 0, "homed={homed}: {}", a.issues());
+        for s in [s1, s0] {
+            assert_eq!(a.add_stop(copy, s), 0, "homed={homed}: {}", a.issues());
+        }
+        assert_eq!(a.w.net.line_stops(copy), &[m, s0, s1, t, b1, b2, b3], "homed={homed}");
+        assert_eq!(path_stations(&a, copy), (vec![m, t, s1, s0, s1, t, b1, b2, b3], vec![s0]), "homed={homed}");
+        assert_eq!(a.line_reversals(copy), [1.0], "homed={homed}");
     }
-    assert_eq!(a.w.net.line_stops(id), &[s0, s1, t, b1, b2, b3]);
-    assert_eq!(path_stations(&a, id), (vec![s0, s1, t, b1, b2, b3], vec![]));
-    // a copy with M (on the other arm) at one end and the trunk's end taken off, then the trunk
-    // stops added back from the branch point outwards
-    let copy = a.new_line_id();
-    assert_eq!(a.copy_line(id, copy, "L copy".into()), 0, "{}", a.issues());
-    assert_eq!(a.set_stops(copy, &[m, t, b1, b2, b3]), 0, "{}", a.issues());
-    for s in [s1, s0] {
-        assert_eq!(a.add_stop(copy, s), 0, "{}", a.issues());
-    }
-    assert_eq!(a.w.net.line_stops(copy), &[m, s0, s1, t, b1, b2, b3]);
-    assert_eq!(path_stations(&a, copy), (vec![m, t, s1, s0, s1, t, b1, b2, b3], vec![s0]));
-    assert_eq!(a.line_reversals(copy), [1.0]);
 }
 
 /// T-1899: A - JA, then from JA to JB a direct stretch (10 km) and a long way round north through

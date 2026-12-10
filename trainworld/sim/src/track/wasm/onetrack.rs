@@ -255,13 +255,13 @@ impl TrackApi {
                 let once = net.runs_once(l, &d.stops, &d.path);
                 let back = net.line_back[l as usize].as_ref();
                 let old_runs = d.runs.clone();
-                let next_runs = crate::track::runs::autofill_in(net, &d.runs, &d.stops, d.one_way, Some(crate::track::runs::PathHint::Run0(&d.path)), &cx);
+                let next_runs = crate::track::runs::autofill_in(net, &d.runs, &d.stops, d.one_way, d.exact, Some(crate::track::runs::PathHint::Run0(&d.path)), &cx);
                 if net.check_route_with(l, &d.stops, &d.path, once, back, net.line_rules(l), &next_runs).is_ok() {
                     d.runs = next_runs;
                     d.sync_stops(net);
                     let balloon = d.balloon();
                     let back_path = net.back_path(l).unwrap_or_default();
-                    crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), back_path.clone()], balloon);
+                    crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), back_path.clone()], balloon, d.exact);
                     if !net.runs_off_path(&d.runs, [&d.path, &back_path], balloon) {
                         if d.runs != old_runs {
                             ops.push(Op::Line { id: l, data: Some(d) });

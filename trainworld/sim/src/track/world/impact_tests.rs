@@ -785,7 +785,14 @@ fn t5583_exact_line_off_path_stays() {
     let before = route(&a.w, l);
     touch(&mut a, st[1]);
     assert!(!a.line_broken(l));
-    assert_eq!(route(&a.w, l), before);
+    let after = route(&a.w, l);
+    assert_eq!((&after.0, &after.1), (&before.0, &before.1), "path and back path stay");
+    let keys = |runs: &crate::track::runs::Runs| -> [Vec<(u32, u8, Option<u8>)>; 2] {
+        [runs[0].iter().map(|s| s.plat_key()).collect(), runs[1].iter().map(|s| s.plat_key()).collect()]
+    };
+    assert_eq!(keys(&after.2), keys(&before.2), "(node, side, place) stay");
+    assert!(after.2[0][0].is_pinned() && after.2[0][2].is_pinned() && !after.2[0][1].is_pinned());
+    assert!(after.2[1].iter().all(|s| s.is_pinned()));
 }
 
 fn partner_back_of(net: &Network, l: u32, path: &[PathEntry]) -> Result<(Vec<u32>, Vec<PathEntry>), Vec<u32>> {
