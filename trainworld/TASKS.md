@@ -60,9 +60,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5810 [P2] {L:world-tooling} No upper population limit for whole-unit rows
   - Context: pop_vs_fua fails a pack holding over 1.5x its 2015 urban area. Rows built from whole admin units do so by design (DECISIONS 2026-10-19), so 134 rows carry the same one-off relax; Angeles parked at 1.502 on 12-08.
   - Goal: Whole-unit rows have no upper limit on this check (the lower one stays), the 134 copied relaxes go, and no row parks on it again.
-- T-5885 [P2] {L:world-tooling} The browser check serves one game build per run
-  - Context: Serve one built game for the whole run instead of a Vite dev server per chunk. The copy made at the run's start already ends the waits on landings; what is left saves about 6 s a chunk and needs app/ to fetch the registry (notes/T-5884.md)
-  - Goal: A run builds the game once at its start and every browser check serves that build, so no gate waits on a landing.
+- T-5885 [P2] {L:world-tooling} The gate's browser check needs nothing from 8800
+  - Context: 12-10 15:36: 8800 died mid-run; the gate's Vite proxies /noritetsu to 8800, and the 502s counted as page errors, so Al-Shatra parked wrongly and Iraq's run stopped (Macau failed the same way). T-6084 makes 8800 less likely to die; nothing stops a restart mid-gate. The old one-build-per-run remainder is moot (about 6 s a chunk).
+  - Goal: A gate's browser verdict never depends on 8800 being up, and every failed-load error names its URL.
 - T-5933 [P1] {L:world-tooling} Res-9 and joint files move out of data/work
   - Context: Fable D2 left: data/work/res9 and the joint and cross-everyday files move to data/built behind one path helper (about 15 modules plus backup.py and restore.py; a data move under the packs lock), so a data/work wipe can't reach them. Russia's rows' solve_region is set by a queue job with Russia's next run.
   - Goal: A wipe of data/work can no longer lose res-9 copies or joint files; every reader finds them through one path helper.
