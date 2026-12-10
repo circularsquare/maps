@@ -77,3 +77,10 @@ register with 7-10 rows now prints `N/M zone files, X s`; compare with the 52-10
 - A zone_summary panic fails the step as now (check=True). Lands between queue jobs.
 
 **Estimate**: one agent (Sonnet is enough: the files and the rule are settled here): about 35-45 min including the check.
+
+## Plan check findings, taken into the build (Neon, notes/T-5779-check.md: simplest)
+
+- market_zones' one pool rule is `len(ids) > 2 * workers` from the start (not `> workers`), so a 5-10 row gate chunk stays in one process (no N Field loads, no per-id Groups loads).
+- register.py reads the cores once, before `--market` runs: market_zones.pooled() sets OMP_NUM_THREADS to 1 in the parent and never restores it, so local_trips must get the number passed, not read it after.
+- local_trips guards an empty id list and an empty OMP_NUM_THREADS (`int(os.environ.get("OMP_NUM_THREADS") or 1)`).
+- light_pass.py:171 gets `env=self.threads()` as line 164 does.
