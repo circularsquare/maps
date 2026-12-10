@@ -693,9 +693,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6024 [P1] {L:track-rework} {after:T-5686} Drag hints and order refusals come from the edit itself
   - Context: Split from T-5686's plan (notes/T-5686-plan.md, last section): the panel's drag colours become a dry run of the stop order edit, order_fault only words a refusal after the commit, and one directed reach walk serves order_fault and no_route. About 70 min, Neon; needs its own plan; before T-5687.
   - Goal: The drag colours and order refusals say exactly what the edit would do, from the edit itself
-- T-6029 [P1] {L:track-rework} One-way stops and platform picks are stored, never flipped (taking, 2026-12-10, agent t6029)
-  - Context: Merge G2 (her 12-10 yes), landing A of notes/T-6029-plan.md: a one-way stop carries its own flag (RunStop::one, saved), set and cleared only by her one-way acts; the four pin guesses, T-6017's exact gate and turned_ones go; old saves guessed once on load. T-6025's part is T-6040. About 100 min, Neon.
-  - Goal: One-way stops and platform picks the player set are stored once and never flip
+- T-6030 [P1] {L:track-rework} Loop opening and end changes keep the player's pins
+  - Context: Merge G4 (her 12-10 yes): opening a loop on an exact line rebuilds the return run and drops its pinned stops; plus T-5988, a shared end turned through stop keeps its pin in two copies, repaired after edits (store once, the repair goes). Same pin code. About 75 min, Neon; after T-6029.
+  - Goal: Opening a loop or turning a shared end into a through stop keeps every stop the player set, stored once
 - T-6040 [P1] {L:track-rework} A one-way waypoint keeps to the run that passes it
   - Context: Landing B of notes/T-6029-plan.md (T-6025 redone simpler, artifacts/trainworld/review/t6022-code-written-opus.md): settle_edit sets an unpaired one-way waypoint's run once; a reversed hop is refused instead of dropping it. Folded in from T-6022: route_cycle can reach a one-way waypoint the wrong way by repeating a directed segment. About 60 min, Neon.
   - Goal: A reorder or Sort stops that turns a line around moves a one-way waypoint to the run passing it, or is refused
@@ -798,9 +798,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6042 [P3] {L:demand-simplification} {after:T-6041} App and pipeline read the purpose table; errands named once
   - Context: Landing L3 of notes/T-5990-plan.md: the app reads a generated purposeTable.ts (checked by a test), the pipeline reads kinds through what the sim writes, and the app's internal 'shopping' key becomes 'errands' (players already see Errands; no string changes). About 55 min, Opus.
   - Goal: App and pipeline take purpose names and lists from the sim table, and errands has one name everywhere
-  - Context: cross.rs redoes the outing draw at zone centres, so fix A did not reach it, and it counts theme-park staff as social destinations twice.
-  - Goal: One shared draw; the staff double count gone. Ships with a market rebuild.
-  - Other: notes/demand-simplification.md
+  - Other: Plan: notes/T-5990-plan.md (landing L3). Also fold the app's hand-kept day-rate copies T-6041 found: attractions.ts WEEKEND/AWAY, borderMults.ts WORK_RATE, marketRule.ts SHARES/WEEKEND, checks/t1177-cross-everyday.mjs SATURDAY.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
