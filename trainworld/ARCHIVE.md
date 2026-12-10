@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6083 [P1] {L:world-tooling} One core setting for the world queue's jobs (2026-12-10): rebuildq.py job_cores() gives every job's cores: its own, else world_cores (min 4); check refuses a missing or out-of-range world_cores; 37 tests. Close check (Neon): done.
+- T-6084 [P1] {L:world-tooling} 8800 starts outside any session (2026-12-10): restart_serve.py starts tools/ops/serve-8800.cmd via start_hidden.ps1 and fails fast if WMI does not start it; 5 mocked tests. Close check (Neon): done.
 - T-6038 [P2] {L:checks} One standing watch messages each owner (2026-12-10): board watch runs in serve.py's script_loop; takeover skill no longer says to start it (settings changer, her OK 12-10)
 - T-6074 [P2] {L:track-rework} Loop lines warn they run the same track twice (2026-12-10): repeatedEdge treats a loop's lap as cyclic; callers pass loop state by type; Opus review PASS. Close check (Neon): done.
 - T-6075 [P2] {L:track-rework} Stop clicks show only the calculated line, no first guess (2026-12-10): LINE_PATH_AHEAD=false gates lineGuess and pathWord; delete line still hides at the click; hover tiers unchanged; Opus review PASS (3 nits) Close check (Neon): done.
