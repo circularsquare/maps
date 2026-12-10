@@ -661,7 +661,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 of notes/T-6080-plan.md (track-rules R55, her 12-10): each track stores one mark, set by you or automatic, at any count; the three count-based rules and their code go. tracks.rs, bundle_ways.rs, compile.rs voted_ways, platforms.rs place_flexible, snapshot.rs, save encode/decode; save level 13; old doubles off the default way load as set. One edit_bench NYC owed. About 85 min, Neon.
   - Goal: Each track is set or automatic at any count, from one stored mark, and the count-based direction rules are gone
   - Other: Plan: notes/T-6080-plan.md
-- T-6085 [P1] {L:track-rework} A loose track end shows no converging marker
+- T-6085 [P1] {L:track-rework} A loose track end shows no converging marker (taking, 2026-12-10, agent t6085)
   - Context: Landing 1 of notes/T-6081-plan.md (her 12-10 quad rejoin): a node with no track on one side gets no converging or diverging badge (one_sided in compile.rs node_unusable, validate check_node_with, one lanes test). About 20 min, Neon.
   - Goal: A loose end of quad or double track shows no false converging marker
   - Other: Plan: notes/T-6081-plan.md
@@ -720,6 +720,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6065 [P3] {L:checks} Four demand-worker checks refreshed or deleted
   - Context: T-6046 (12-10) made the demand worker bundle again; four checks now run but fail on expected values that drifted while they couldn't run: t1177-cross-everyday.mjs:77, t325-bare-check.mjs:75, t409-worker-check.mjs:94, t4220-aside-equal.mjs:152. For each: update the value if the rule still holds, delete the check if it guards nothing a player would see. About 30 min.
   - Goal: Every demand-worker check under checks/ passes or is gone
+- T-6086 [P1] {L:checks} Launch refuses a whole code file or folder by default
+  - Context: Her 12-10, after whole-folder --files stalled three track tasks: tasks.py launch takes a .rs/.ts file only as path#fn1#fn2 or path#* (whole on purpose), no folders; the error names both forms. Also fix where the watch's idle line gets launch files (it offered tooling files for T-6062). Her yes lifts the freeze. About 30 min, Neon.
+  - Goal: Every code launch declares the functions it edits, or holds a whole file on purpose; the watch's suggested launch lines do too
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
