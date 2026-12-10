@@ -9,86 +9,26 @@ use super::{
     lengths::{add_in, len_bin, scale_to, MIN_TRIP_KM, N_LEN},
     network::PERIODS,
     pack::{self, City},
+    purpose::{ev, Draw, AIRPORT, ATTRACTION, KINDS, OUTWARD, RETURN, SCHOOL, UNIVERSITY},
     trip::ATTRACTION_REACH_M,
 };
 use crate::track::params::PERIOD_HOURS;
 use wasm_bindgen::prelude::*;
 
 const NONE: u32 = u32::MAX;
-/// Purpose kinds, in this order everywhere (`info`, `part_loads`, `selection`; the app's
-/// `EVERYDAY_KEYS`): errands, social, school, university, airport (T-142), medical (T-142),
-/// attractions (T-263).
-/// Kinds 0, 1 and 5 are outings per resident; 2 and 3 attendance per enrolled student (samples
-/// drawn from the site); 4 the airport's own daily ground trips (`airport_trips`) and 6 each
-/// attraction's visits (`beside_with`), their homes and visitors' ends drawn from each origin cell
-/// but normalised per site.
-/// The defaults of `Params::everyday_rate` and `everyday_decay_m`. A pack's `everyday` block (its
-/// country's survey, T-509 stage 4) overrides the rates; the decay lengths are one worldwide set
-/// (T-637), which no pack overrides. An attraction's rate multiplies its visits.
-pub const RATE: [f32; KIND_COUNT] = [0.3, 0.2, 0.9, 0.8, 1.0, 0.04, 1.0];
-/// Attractions: the chance halves every 10 km.
-pub const DECAY: [f32; KIND_COUNT] = [1000.0, 1000.0, 1400.0, 3500.0, 20000.0, 2000.0, 14427.0];
-pub const KIND_COUNT: usize = 7;
+/// Purpose kinds, in `purpose::TABLE`'s order everywhere (`info`, `part_loads`, `selection`).
+pub const KIND_COUNT: usize = super::days::PURPOSES - 2;
 /// T-1092: this share of errand and social outings goes to central destinations: zones weighed
 /// by the purpose's attraction times its attraction per km² of land, at this decay length, so the
-/// long trips end in dense centres. The rest are drawn at `DECAY`.
+/// long trips end in dense centres. The rest are drawn at the purpose's own decay.
 pub const CENTRAL_SHARE: f32 = 0.2;
 pub const CENTRAL_DECAY_M: f32 = 6000.0;
-fn has_central(kind: usize) -> bool {
-    kind < 2
-}
-/// The purposes' names in `set_extra` (`rate_errands`) and the pack's `everyday` block.
-pub const KINDS: [&str; KIND_COUNT] = ["errands", "social", "school", "university", "airport", "medical", "attractions"];
-pub const SCHOOL: usize = 2;
-/// T-3624: a trip to school weighs its car (time, money and parking alike) this many times, in
-/// mode choice only: pupils are driven by a parent who makes the drive too, so school leans to
-/// walking and transit (Anita, 2026-11-18: about twice; one factor, nothing else). University
-/// is its own kind and keeps 1.
-pub const SCHOOL_CAR_MUL: f32 = 2.0;
-/// The car's weight in purpose `kind`'s mode choice (`SCHOOL_CAR_MUL`).
-#[inline]
-pub fn car_mul(kind: usize) -> f32 {
-    if kind == SCHOOL { SCHOOL_CAR_MUL } else { 1.0 }
-}
-pub const OUTWARD: [[f32; 5]; KIND_COUNT] = [
-    [0.10, 0.55, 0.30, 0.04, 0.01],
-    [0.05, 0.35, 0.42, 0.17, 0.01],
-    [0.94, 0.04, 0.015, 0.004, 0.001],
-    [0.65, 0.27, 0.07, 0.009, 0.001],
-    // to the airport: early flights put some trips before 6
-    [0.30, 0.35, 0.22, 0.06, 0.07],
-    // to appointments, and visitors
-    [0.30, 0.55, 0.12, 0.02, 0.01],
-    // attractions: social's timing (notes/T-263.md)
-    [0.05, 0.35, 0.42, 0.17, 0.01],
-];
-pub const RETURN: [[f32; 5]; KIND_COUNT] = [
-    [0.06, 0.49, 0.36, 0.08, 0.01],
-    [0.02, 0.25, 0.43, 0.27, 0.03],
-    [0.01, 0.82, 0.15, 0.018, 0.002],
-    [0.04, 0.42, 0.42, 0.11, 0.01],
-    // from the airport: arrivals run late into the evening
-    [0.12, 0.33, 0.28, 0.24, 0.03],
-    [0.08, 0.60, 0.25, 0.05, 0.02],
-    [0.02, 0.25, 0.43, 0.27, 0.03],
-];
-const AIRPORT: usize = 4;
-pub const ATTRACTION: usize = 6;
-/// T-2196, the ferry fans (docs/demand-mode.md): this share of each purpose's trips (`KINDS`) count each
-/// minute aboard a ferry at `FAN_RIDE_W` of a minute. T-3892 (Anita, 2026-11-20: "slightly increase ...
-/// broaden them to all types, maybe half as much for work or medical or airport"): 15% of every purpose, half
-/// the share for airport and medical trips.
-pub const FAN_SHARES: [f32; KIND_COUNT] = [0.15, 0.15, 0.15, 0.15, 0.075, 0.075, 0.15];
-/// The purposes with few samples a cell (T-142): airports and attractions are a handful of
-/// destinations and nobody looks at one cell's medical trips alone (`Sampling::max_few`). Each
-/// sample costs the same at opening and in `set_network`.
-const FEW: [bool; KIND_COUNT] = [false, false, false, false, true, true, true];
 
 /// A cell's destination samples for a purpose at the fine level (T-397: station boardings within
 /// 5% of sixteen with 31% of the slots).
 #[cfg(test)]
 fn sample_count(kind: usize, trips: f32) -> usize {
-    super::lod::Sampling::FINE.count(FEW[kind], site_anchored(kind), trips)
+    super::lod::Sampling::FINE.count(ev(kind).few, ev(kind).draw == Draw::Site, trips)
 }
 /// No airport trip ends this close to a terminal (its own jobs are not its passengers' ends).
 pub(crate) const AIRPORT_CLEAR_M: f32 = 1500.0;
@@ -238,18 +178,6 @@ fn social_leisure(commutes: &DemandApi, a: &[f32], leisure: &[f32]) -> Vec<f32> 
     }
     out
 }
-/// School and university: samples are drawn from the activity site (homes), the site's
-/// enrollment is the budget. Every other kind draws its samples from the home end.
-fn site_anchored(kind: usize) -> bool {
-    kind == 2 || kind == 3
-}
-/// T-5953: whether a purpose's samples are weighed by their cells' own distance (`Sampler::sample`).
-/// Not airports' and attractions': each site keeps its total through `airport_draw`, and the
-/// weighing would move trips between sites.
-fn weighed_by_cells(kind: usize) -> bool {
-    kind != AIRPORT && kind != ATTRACTION
-}
-
 fn unit(mut x: u32) -> f64 {
     x ^= x >> 16;
     x = x.wrapping_mul(0x7feb352d);
@@ -293,7 +221,7 @@ struct Sampler<'a> {
     /// `local_share`'s
     reach: &'a [f32],
     /// T-5953: the zones, `zones`' positions as the tables take them (`DecayTable::places`), and
-    /// the local and central draws' tables; None for a purpose not `weighed_by_cells`
+    /// the local and central draws' tables; None for a purpose drawn `Draw::Spread`
     z: &'a Zones,
     zx: &'a [i32],
     zy: &'a [i32],
@@ -563,7 +491,7 @@ fn add_loads(total: &mut Loads, l: &Loads) {
     total.dropped += l.dropped;
 }
 
-/// One lane per purpose kind in the everyday assignment (T-433); `RATE` has six kinds.
+/// One lane per purpose kind in the everyday assignment (T-433), `KIND_COUNT` of them.
 const LANES: usize = 8;
 type Lanes = [f32; LANES];
 const ZERO: Lanes = [0.0; LANES];
@@ -1075,7 +1003,7 @@ pub(crate) struct TripInputs<'a> {
     pub pair: Option<(f32, f32)>,
     /// The two cells' share walking the whole way with no rail (`no_rail`).
     pub no_rail: f32,
-    /// The purpose's weight on the car (`car_mul`, T-3624).
+    /// The purpose's weight on the car (`Purpose::car_mul`, T-3624).
     pub car_mul: f32,
     /// The walk around water between the subzones' zones (T-275), as the pass weighs it.
     pub walk_factor: f32,
@@ -1102,7 +1030,7 @@ impl EverydayApi {
             _ => self.walk_factor(c, d),
         };
         let walk_factor_cells = self.walk_factor(c, d);
-        Some(TripInputs { engine: &self.engine, g: &st.g, p: &st.p, round: st.round, pair, no_rail: self.no_rail(kind, c, d, self.distance(c, d)), car_mul: car_mul(kind), walk_factor, walk_factor_cells })
+        Some(TripInputs { engine: &self.engine, g: &st.g, p: &st.p, round: st.round, pair, no_rail: self.no_rail(kind, c, d, self.distance(c, d)), car_mul: ev(kind).car_mul, walk_factor, walk_factor_cells })
     }
     /// One sample of every subzone pair: its purpose, home and activity cells, and the pair's
     /// rail chance outward in period `q` (trip.rs's check).
@@ -1167,7 +1095,7 @@ impl EverydayApi {
         let mut out = 0.0;
         // T-854: the household's car is parked at home, so both ways pay the home end's parking
         let hp = p.home_park_cell(c);
-        let cm = car_mul(kind);
+        let cm = ev(kind).car_mul;
         for (u, v) in [(hz, az), (az, hz)] {
             let f = p.drive_factor(u, v);
             let (fixed, paid, free) = self.wpark[v];
@@ -1247,7 +1175,7 @@ impl EverydayApi {
         let (kind, i) = self.owner(k);
         let fixed = self.live[kind][i] as usize;
         let share = self.share[k];
-        Some(if site_anchored(kind) { (kind, d as usize, fixed, share) } else { (kind, fixed, d as usize, share) })
+        Some(if ev(kind).draw == Draw::Site { (kind, d as usize, fixed, share) } else { (kind, fixed, d as usize, share) })
     }
     /// Sample `k`'s purpose and its fixed cell's index in `live`.
     fn owner(&self, k: usize) -> (usize, usize) {
@@ -1273,13 +1201,13 @@ impl EverydayApi {
     /// share of its fixed cell's trips (`ends`).
     fn weight(&self, kind: usize, share: f32, c: usize, d: usize, distance: f32) -> (f32, f32) {
         let budget = match kind {
-            2 => self.school_enrollment[d],
-            3 => self.university_enrollment[d],
+            SCHOOL => self.school_enrollment[d],
+            UNIVERSITY => self.university_enrollment[d],
             AIRPORT => (self.airport_origin[c] as f64 * self.airport_scale[self.engine.z.cell_zone[c] as usize]) as f32,
             ATTRACTION => (self.attraction_origin[c] as f64 * self.attraction_scale[self.engine.z.cell_zone[c] as usize]) as f32,
             _ => self.engine.pop()[c],
         };
-        let kept = self.kept.get(kind).filter(|k| !k.is_empty()).map_or(1.0, |k| k[self.engine.z.cell_zone[if site_anchored(kind) { d } else { c }] as usize]);
+        let kept = self.kept.get(kind).filter(|k| !k.is_empty()).map_or(1.0, |k| k[self.engine.z.cell_zone[if ev(kind).draw == Draw::Site { d } else { c }] as usize]);
         let fade = if kind == AIRPORT && !self.airport_reach.is_empty() {
             fade_to(distance, self.airport_reach[self.engine.z.cell_zone[d] as usize])
         } else {
@@ -1528,7 +1456,7 @@ impl EverydayApi {
                     }
                     // T-2196: the fans' sum, where a ferry is the fans' cheaper way between any
                     // of the pair's station pairs; elsewhere they choose as everyone does
-                    let fan_share = FAN_SHARES[pair.kind() as usize];
+                    let fan_share = ev(pair.kind() as usize).fan_share;
                     let mut fan = fans.filter(|fc| kept && fan_share > 0.0 && a.clone().any(|ka| fc.row[sz.acc_st[ka] as usize]) && b.clone().any(|kb| fc.col[sz.acc_st[kb] as usize]));
                     let mut sum_f = sum;
                     if let Some(fc) = fan {
@@ -1561,7 +1489,7 @@ impl EverydayApi {
                     ) + fixed
                         + sz.home_park[h];
                     // T-3624: the purpose's weight on the car, before anything reads it
-                    let cm = car_mul(pair.kind() as usize);
+                    let cm = ev(pair.kind() as usize).car_mul;
                     let (road, paid) = (road * cm, paid * cm);
                     let rail = if kept { ma + mb + p.fare_min - fast_ln(sum) / th + off } else { f32::INFINITY };
                     let rail_all = if t > 0.0 { ma + mb + p.fare_min - fast_ln(all_sum) / th + off } else { rail };
@@ -1915,8 +1843,8 @@ impl EverydayApi {
         // trips sent from each cell: residents, or a school's or university's enrollment
         let budget_of = |kind: usize| -> &[f32] {
             match kind {
-                2 => school_enrollment.as_deref().unwrap_or(&[]),
-                3 => university_enrollment.as_deref().unwrap_or(&[]),
+                SCHOOL => school_enrollment.as_deref().unwrap_or(&[]),
+                UNIVERSITY => university_enrollment.as_deref().unwrap_or(&[]),
                 AIRPORT => &airport_origin,
                 ATTRACTION => &attraction_origin,
                 _ => engine.pop(),
@@ -1934,7 +1862,7 @@ impl EverydayApi {
             let mut at = start[kind];
             f.push(at as u32);
             for &c in &live[kind] {
-                at += sampling.count(FEW[kind], site_anchored(kind), budget[c as usize] * rate[kind]);
+                at += sampling.count(ev(kind).few, ev(kind).draw == Draw::Site, budget[c as usize] * rate[kind]);
                 f.push(at as u32);
             }
             first.push(f);
@@ -1974,7 +1902,7 @@ impl EverydayApi {
                     each.1.push(i as u8);
                 }
             }
-            let q = if has_central(kind) { engine.base.everyday_central_share.clamp(0.0, 1.0) as f64 } else { 0.0 };
+            let q = if ev(kind).central { engine.base.everyday_central_share.clamp(0.0, 1.0) as f64 } else { 0.0 };
             let ctable = (q > 0.0).then(|| DecayTable::new(&engine.z, engine.base.everyday_central_m));
             let mut central = (q > 0.0).then(|| {
                 let z = &engine.z;
@@ -1982,7 +1910,7 @@ impl EverydayApi {
                 let cmass: Vec<f64> = zones.iter().map(|&k| mass[k] * mass[k] / land(k)).collect();
                 (cmass, Vec::with_capacity(zones.len()))
             });
-            let weighed = weighed_by_cells(kind);
+            let weighed = ev(kind).draw != Draw::Spread;
             let budget = budget_of(kind);
             row.fill(NONE);
             for (i, &c) in live[kind].iter().enumerate() {
@@ -2219,7 +2147,7 @@ impl EverydayApi {
         Ok(())
     }
     /// T-2196: which lines are ferries, a byte a line in `set_network`'s order (1 a ferry), after
-    /// it; empty with none. Their fans ride them (`FAN_SHARES`).
+    /// it; empty with none. Their fans ride them (`Purpose::fan_share`).
     pub fn set_ferry(&mut self, lines: &[u8]) -> Result<(), String> {
         let nl = self.engine.svc.as_ref().map_or(0, |s| s.line_off.len() - 1);
         if !lines.is_empty() && lines.len() != nl {
@@ -2711,7 +2639,7 @@ impl EverydayApi {
         out
     }
     /// T-2790: `trip_lengths_day`'s trips block kept per purpose: one block of `N_LEN` per purpose,
-    /// in `RATE`'s order, adding up to that block bin by bin. Read off the sums made once per zone,
+    /// in kind order, adding up to that block bin by bin. Read off the sums made once per zone,
     /// so it costs the same in any zone.
     pub fn trip_lengths_kinds_day(&self, day: u32, mask: u32) -> Vec<f64> {
         let nk = self.totals.len();
@@ -3028,8 +2956,8 @@ impl EverydayApi {
                     }
                 }
             };
-            // the samples' fixed end: the home for outings, the site for site-anchored purposes
-            let fixed_is_near = (end == 0) != site_anchored(kind);
+            // the samples' fixed end: the home for outings, the site for purposes drawn from it
+            let fixed_is_near = (end == 0) != (ev(kind).draw == Draw::Site);
             if self.flips(kind) {
                 // either end of a sample can be the selected one: every sample is looked at, both ways
                 for k in a..b {

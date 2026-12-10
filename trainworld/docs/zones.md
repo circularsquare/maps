@@ -538,7 +538,7 @@ from both sides, so the everyday draw does not stop at the line.
   `_place`, `_zone`, `_kind`, `_trips`, `_walk`).
 - **At runtime** (the regional layer) the pairs are built as the commutes are, only between zones a
   station serves on one track network. Each period carries each pair's outings x its purpose's
-  outward share home to activity and x its return share back (`everyday::OUTWARD`, `RETURN`). The
+  outward share home to activity and x its return share back (`purpose::OUTWARD`, `RETURN`). The
   home end walks, or rides from 5 km (the commutes' access); the activity end walks, by attraction.
   The choice is the everyday layer's: walking takes its part of a three-way logit whose walking
   weight comes from the pair's walking share with no rail, rail and the car split the rest on their

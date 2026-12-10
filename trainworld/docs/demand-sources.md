@@ -134,7 +134,7 @@ The pipeline spreads original sector locations by the same block land-area metho
 office/headquarters commute corrections do not relocate these customer weights.
 
 Destination gravity is origin-constrained: zone attraction times exp(-distance/scale), normalized
-per origin zone, with one worldwide set of scales (T-637, `everyday::DECAY`): errands 1.0 km,
+per origin zone, with one worldwide set of scales (T-637, each row's `decay_m` in `purpose.rs`): errands 1.0 km,
 social 1.0 km, school 1.4 km, medical 2.0 km, university 3.5 km, airport 20 km, set for the share
 of short trips rather than the mean ([T-637](../notes/T-637.md)). Same-zone distance is 1.04 km.
 **Errands and social outings mix two draws** (T-1092, `everyday::CENTRAL_SHARE`,
@@ -331,7 +331,7 @@ An attraction's staff draw no social outings (T-1932, `social_leisure` in everyd
 1 km of it, a cell's leisure jobs above 2,000, up to one per 1,000 visitors a year, nearest cells
 first, are left out of social's leisure-jobs half (its visitors come by this purpose); the other
 uses of leisure jobs keep them.
-The attractions entry of `RATE` in everyday.rs (1.0) is the one multiplier. Measured: notes/T-263.md "Stage 2 as built".
+`ATTRACTIONS_ROW.rate` in purpose.rs (1.0) is the one multiplier. Measured: notes/T-263.md "Stage 2 as built".
 
 Unmodelled purposes are labelled explicitly. Activity chains, visitor origins and cross-pack everyday outings
 remain later work. Research: [T-138](../notes/T-138.md); implementation and checks:

@@ -115,7 +115,7 @@ fn reproduces_the_pass(e: &EverydayApi, q: usize, school: bool) {
     {
         let samples = e.pair_samples(q);
         if school {
-            let n = samples.iter().filter(|s| s.0 == crate::demand::everyday::SCHOOL).count();
+            let n = samples.iter().filter(|s| s.0 == crate::demand::purpose::SCHOOL).count();
             assert!(n > 20, "school pairs checked: {n}");
         }
         let api = e.engine();

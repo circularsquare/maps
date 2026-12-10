@@ -92,16 +92,17 @@ def balanced(text, start):
 
 
 def field_value(path, owner, field):
-    """`field` in `impl Default for owner`, or a key of a TS object `const owner = {...}`."""
+    """`field` in `impl Default for owner`, a key of a TS object `const owner = {...}`, or a field
+    of a Rust struct literal `const owner: T = T { ... }` (only the fields written on it, not `..base`)."""
     text = text_of(path)
     m = re.search(r"impl\s+Default\s+for\s+" + re.escape(owner) + r"\b", text)
     if m:
         body = balanced(text, m.end())
     else:
         v = const_value(path, owner)
-        if v is None or not v.lstrip().startswith("{"):
-            raise Bad(f"no `impl Default for {owner}` or object `const {owner}` in {path}")
-        body = v
+        if v is None or not re.match(r"\s*(?:[A-Z]\w*\s*)?\{", v):
+            raise Bad(f"no `impl Default for {owner}` or object or struct `const {owner}` in {path}")
+        body = balanced(v, 0)
     hits = re.findall(r"^[ \t]*\"?" + re.escape(field) + r"\"?\s*:\s*(.+?),?[ \t]*(?://[^\n]*)?$", body, re.M)
     hits = [h for h in hits if not re.fullmatch(r"\s*(?:f32|f64|i32|u32|u8|usize|bool|Option<.*)\s*", h)]
     if not hits:

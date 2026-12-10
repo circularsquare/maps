@@ -2,12 +2,9 @@ use super::*;
 
 // ---------------------------------------------------------------------------------------------
 // The ferry fans (T-2196, T-3892; docs/demand-mode.md): a share of trips count each minute aboard
-// a ferry at `FAN_RIDE_W` of a minute. The outings' shares are `everyday::FAN_SHARES`.
+// a ferry at `FAN_RIDE_W` of a minute. Each purpose's share is its `purpose::TABLE` row's `fan_share`.
 
 pub const FAN_RIDE_W: f32 = 0.1;
-/// T-3892: the commutes' share of fans, half the outings' (Anita, 2026-11-20: "maybe half as much
-/// for work or medical or airport").
-pub const COMMUTE_FAN_SHARE: f32 = 0.075;
 pub const NO_FAN: u16 = u16::MAX;
 
 /// T-2196: what the ferry fans' rail costs, composed through the ports from the period's skims: a
@@ -215,7 +212,7 @@ impl CommuteFans {
             }
             off.push(to.len() as u32);
         }
-        Some(CommuteFans { fc, share: COMMUTE_FAN_SHARE, off, to, cost })
+        Some(CommuteFans { fc, share: crate::demand::purpose::WORK_ROW.fan_share, off, to, cost })
     }
     /// Station a's stations reached cheaper by a ferry, and the fan's cost to each.
     #[inline]

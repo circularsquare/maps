@@ -10,7 +10,8 @@ rebuilds `read/` automatically at landing when `wiki/` or any file `wiki_build.p
 - **Link with `[[page-name]]`** or `[[page-name|words to show]]`. Page names never change. `index.md` has one
   line per page saying what it answers.
 - **Figures come from the code.** Write a marker, never the number: `{{sim/src/track/params.rs:LEVEL_MULT[3]}}`,
-  `{{sim/src/demand/kernel.rs:Params.road_city_kmh}}` (from `impl Default for Params`), TS the same. A worked-out
+  `{{sim/src/demand/kernel.rs:Params.road_city_kmh}}` (from `impl Default for Params`), a field of a Rust const struct
+  `{{sim/src/demand/purpose.rs:SCHOOL_ROW.car_mul}}` (written on that row, one field a line), TS the same. A worked-out
   figure is arithmetic in the marker, over one file's names: `{{sim/src/track/params.rs:UPKEEP_BORED_KM * ECONOMY / 1000}}`.
   Add `|0` to round. A JSON file works too, with a dotted key path: `{{pipeline/longhaul.json:tail_onset_km[0]|0}}`. A build fails if a name or key has gone.
 - **No figure can be pulled? Leave it out.** A number buried inside a function gets words: "slower in dense

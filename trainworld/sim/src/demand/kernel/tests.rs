@@ -853,7 +853,7 @@ fn everyday_rates_by_name() {
     p.set_extra("rate_social", 0.42).unwrap();
     p.set_extra("decay_medical", 3500.0).unwrap();
     assert_eq!((p.everyday_rate[1], p.everyday_decay_m[5]), (0.42, 3500.0));
-    assert_eq!(p.everyday_rate[0], super::super::everyday::RATE[0]);
+    assert_eq!(p.everyday_rate[0], super::super::purpose::ev(0).rate);
     assert!(p.set_extra("rate_shopping", 0.1).is_err());
 }
 

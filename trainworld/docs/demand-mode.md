@@ -159,7 +159,7 @@ transfer 1.39, waiting for a train 1.0 (half the headway, plain minutes: Anita, 
 driving 1.33 (2.66 on a ride to a station, below), plus parking (below).
 
 **Ferry fans** (Anita, 2026-11-03, T-2196; 2026-11-20, T-3892; design notes/T-2177.md 3.6 and notes/T-3892.md 3;
-`FAN_SHARES` in `sim/src/demand/everyday.rs`; `FAN_RIDE_W`, `COMMUTE_FAN_SHARE`, `FanCosts`, `CommuteFans` in
+each purpose's `fan_share` in `sim/src/demand/purpose.rs`; `FAN_RIDE_W`, `FanCosts`, `CommuteFans` in
 `sim/src/demand/kernel/fans.rs`). 15% of every everyday trip (errands, visits, school, university, attractions)
 and 7.5% of airport and medical trips and of commutes, weekend and holiday days alike, find ferries fun: each
 minute aboard a ferry counts 0.1 of a minute for them. Their walks, waits, changes, fares and
@@ -232,8 +232,8 @@ drivers' choices per pair, `Params::car_choice`); the regional layer's market pa
 site's mean over drivers (`site_park`), written by `pipeline/intercity.py park_by_cell`, which
 mirrors `park_parts` and `cordon_by_zone` and is used for every zone's pack.
 
-**Driving to school** (T-3624, Anita 2026-11-18; `everyday::car_mul`). A school trip's car, all of the above
-(drive, ownership, parking at both ends, a paid space's extra), counts `SCHOOL_CAR_MUL` 2 times in mode choice,
+**Driving to school** (T-3624, Anita 2026-11-18; `purpose.rs` `car_mul`). A school trip's car, all of the above
+(drive, ownership, parking at both ends, a paid space's extra), counts `SCHOOL_ROW.car_mul` 2 times in mode choice,
 before the logit's damping reads it: pupils are driven by a parent who makes the trip too. The everyday pass, its
 walking share with no rail, the trip explorer and the outings across zone lines (`intercity/pass.rs`, whose
 station-choice softening keeps the plain car) read it; university, commutes, the longer trips and the drive to a

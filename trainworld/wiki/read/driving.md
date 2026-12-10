@@ -20,4 +20,4 @@ So a short trip in the city crawls and a long one is quick. Each minute behind t
 "The car" also stands for taxis. "Walking" also stands for cycling. There's no separate count for those.
 
 Exact rule: `docs/demand-mode.md` "Weights, ferry fans, driving and parking" "Routed walking and driving". This page is commutes and everyday trips. Between cities the drive runs over a world road map with fuel and tolls, and pays no ownership cost: `docs/regional.md` "Mode choice".
-In the code: **main** `sim/src/demand/kernel.rs` `drive_min_f`, also `place_min_per_km`, `drive_factor`, `car_drive` `sim/src/demand/intercity/costs.rs` `routed_car` `sim/src/demand/everyday.rs` `car_mul`
+In the code: **main** `sim/src/demand/kernel.rs` `drive_min_f`, also `place_min_per_km`, `drive_factor`, `car_drive` `sim/src/demand/intercity/costs.rs` `routed_car` `sim/src/demand/purpose.rs` `car_mul`

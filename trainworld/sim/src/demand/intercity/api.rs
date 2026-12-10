@@ -78,7 +78,7 @@ impl IntercityApi {
 
     /// T-5849: a place's resident trip legs a day from the regional market, by straight-line
     /// distance band (`lengths::SURVEY_BAND_EDGES_KM`): commutes leaving its zones (cross-pack and
-    /// the 1% long add-back), everyday outings leaving its zones by `everyday::KINDS`, and
+    /// the 1% long add-back), everyday outings leaving its zones by `purpose::KINDS`, and
     /// inter-city long trips (via `zone_row_each` for open places, `zone_place_eachway` ×
     /// `place_residents` for closed near places, and `directed` at `pr().km` for closed far
     /// places), plus the game's `leaving_by[place]` for trips to unzoned world cells.

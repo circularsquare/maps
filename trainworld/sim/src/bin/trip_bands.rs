@@ -20,10 +20,11 @@ use std::path::Path;
 use trainworld_sim::demand::{
     api::DemandApi,
     days::{day_rate, everyday as everyday_purpose, AVERAGE, SATURDAY, SUNDAY, WEEKDAY, WORK},
-    everyday::{EverydayApi, KINDS},
+    everyday::EverydayApi,
     intercity::{self, CountryParts, ElsewhereSplit, IntercityApi, MarketPacks, PlaceTripBands, SCOPES},
     lengths::{N_SURVEY_BANDS, SURVEY_BAND_NAMES},
     pack,
+    purpose::KINDS,
 };
 
 type Bands = [f64; N_SURVEY_BANDS];

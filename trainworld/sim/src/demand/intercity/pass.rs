@@ -634,7 +634,7 @@ impl IntercityApi {
                     }
                     // T-3624: the purpose's weight on the car in the choice (the band's softening
                     // above reads the plain car, a measure of the trip's length)
-                    let car = ep.car * car_mul(k);
+                    let car = ep.car * crate::demand::purpose::ev(k).car_mul;
                     // T-2216: between two landmasses no walkers, and rail against the drive over a
                     // bridge that is not there, as the local layer between land parts
                     let share_at = |rail_c: f32| {

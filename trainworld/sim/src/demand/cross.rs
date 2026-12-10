@@ -12,9 +12,10 @@
 //! layer's `no_rail` does (straight walks: no pack's water routes span two packs). The regional
 //! layer carries those pairs.
 use super::{
-    everyday::{car_mul, fade_to, local_share, AIRPORT_CLEAR_M, CENTRAL_DECAY_M, CENTRAL_SHARE, DECAY, KINDS},
+    everyday::{fade_to, local_share, AIRPORT_CLEAR_M, CENTRAL_DECAY_M, CENTRAL_SHARE},
     kernel::{zones_from_pack, Params, Zones, CELL_KM2},
     pack,
+    purpose::{ev, KINDS},
 };
 use crate::track::frame::Frame;
 use serde_json::{json, Value};
@@ -231,7 +232,7 @@ impl CrossPack {
                     .map(|c| (c as u32, trips[c] as f64))
                     .collect();
                 let t: f64 = near.iter().map(|e| e.1).sum();
-                let decay = s["decay_m"].as_f64().unwrap_or(DECAY[AIRPORT] as f64);
+                let decay = s["decay_m"].as_f64().unwrap_or(ev(AIRPORT).decay_m as f64);
                 let reach = s["reach_m"].as_f64().unwrap_or(REACH_KM * 1000.0);
                 if t > 0.0 {
                     airports.push(AirSite { x, y, wx: 0.0, wy: 0.0, outside, weight, decay, reach, cells: near.into_iter().map(|(c, v)| (c, v / t)).collect() });
@@ -278,7 +279,7 @@ impl CrossPack {
         let hp = p.home_park_at(self.home_dens[h]);
         let (hz, az) = (self.z.cell_zone[h] as usize, q.z.cell_zone[a] as usize);
         let f = p.road_detour;
-        let cm = car_mul(kind);
+        let cm = ev(kind).car_mul;
         let mut out = 0.0;
         for ((pu, u), (pv, v)) in [((self, hz), (q, az)), ((q, az), (self, hz))] {
             let (fixed, paid, free) = pv.park[v];
@@ -398,7 +399,7 @@ pub fn run(packs: &mut [CrossPack], borders: &Value, pairs: &Value, threads: usi
         .flat_map(|(pi, p)| (0..p.z.n).filter(move |&k| (0..CROSS.len()).any(|s| p.zb[s][k] > 0.0)).map(move |k| (pi, k)))
         .collect();
     let chunk = origins.len().div_ceil(threads.max(1)).max(1);
-    let decay: Vec<f64> = CROSS.iter().map(|&k| DECAY[k] as f64).collect();
+    let decay: Vec<f64> = CROSS.iter().map(|&k| ev(k).decay_m as f64).collect();
     let q = CENTRAL_SHARE as f64;
     let parts: Vec<(Vec<(usize, usize, [f64; 5])>, HashMap<(u32, u32, u8), Flow>, Vec<[f64; 5]>, Vec<[f64; 5]>)> = std::thread::scope(|sc| {
         let handles: Vec<_> = origins

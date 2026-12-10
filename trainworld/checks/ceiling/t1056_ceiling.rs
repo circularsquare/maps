@@ -176,7 +176,7 @@ fn t1056() {
         let homes: Vec<f32> = dres.iter().map(|&d| p.home_park_at(d)).collect();
         for k in 0..ev.destinations.len() {
             let Some((kind, c, dd, w, _)) = ev.edge(k) else { continue };
-            let cm = if std::env::var("T3624_OFF").is_ok() { 1.0 } else { car_mul(kind) };
+            let cm = if std::env::var("T3624_OFF").is_ok() { 1.0 } else { crate::demand::purpose::ev(kind).car_mul };
             let dist = ev.distance(c, dd);
             let (hz, az) = (pz.cell_zone[c] as usize, pz.cell_zone[dd] as usize);
             let g = group(dres[hz]);

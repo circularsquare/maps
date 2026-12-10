@@ -20,10 +20,8 @@
 //! (research/weekend/tables.py); school, university, airport and medical keep their weekday
 //! timing (NHTS's weekend counts for them are a few hundred trips). notes/T-170.md.
 
-use super::api::{TO_HOME, TO_WORK};
-use super::everyday::{OUTWARD, RETURN};
-use super::intercity::SHARES;
 use super::network::PERIODS;
+use super::purpose::TABLE;
 use wasm_bindgen::prelude::*;
 
 /// The days a query can be asked for: the six kinds, then the average over a week (T-464).
@@ -59,7 +57,7 @@ const WEEK: [f32; 3] = [5.0 / 7.0, 1.0 / 7.0, 1.0 / 7.0];
 pub const PURPOSES: usize = 9;
 pub const WORK: usize = 0;
 pub const LONGER: usize = 8;
-/// The purpose index of an everyday kind (`everyday.rs` `RATE` order).
+/// The purpose index of an everyday kind (`purpose::TABLE`'s row).
 pub const fn everyday(kind: usize) -> usize {
     1 + kind
 }
@@ -133,11 +131,7 @@ const DAY_RET: [Shares; 2] = [
 
 /// A weekday's period shares of purpose `p`: (outward, return). The market has one share.
 fn weekday_shares(p: usize, q: usize) -> (f32, f32) {
-    match p {
-        WORK => (TO_WORK[q], TO_HOME[q]),
-        LONGER => (SHARES[q], 0.0),
-        k => (OUTWARD[k - 1][q], RETURN[k - 1][q]),
-    }
+    (TABLE[p].out[q], TABLE[p].ret[q])
 }
 
 /// Trips of purpose `p` a day on `day` per trip on a weekday.
@@ -244,8 +238,8 @@ mod tests {
                 assert_eq!(load_factor(WEEKDAY, p, q), 1.0);
             }
         }
-        assert_eq!(share_out(WEEKDAY, WORK, 0), TO_WORK[0]);
-        assert_eq!(share_ret(WEEKDAY, everyday(1), 3), RETURN[1][3]);
+        assert_eq!(share_out(WEEKDAY, WORK, 0), TABLE[WORK].out[0]);
+        assert_eq!(share_ret(WEEKDAY, everyday(1), 3), TABLE[everyday(1)].ret[3]);
     }
 
     #[test]

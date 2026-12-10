@@ -29,11 +29,9 @@ use crate::track::params::{PERIOD_HOURS, PERIOD_ROW};
 use std::sync::Arc;
 use wasm_bindgen::prelude::*;
 
-/// Share of the day's trips to work that start in each period (order of `PERIOD_HOURS`: 6-10,
-/// 10-16, 16-20, 20-24, 0-6). Judgement after US travel-survey commute start times; notes/T-026.md.
-pub const TO_WORK: [f32; PERIODS] = [0.70, 0.12, 0.06, 0.04, 0.08];
-/// Same for trips home.
-pub const TO_HOME: [f32; PERIODS] = [0.02, 0.18, 0.58, 0.16, 0.06];
+/// Share of the day's trips to work, and home, that start in each period (`purpose::WORK_ROW`).
+pub const TO_WORK: [f32; PERIODS] = super::purpose::WORK_ROW.out;
+pub const TO_HOME: [f32; PERIODS] = super::purpose::WORK_ROW.ret;
 /// Busiest hour of a period against its mean hour (crowding is judged at the busiest hour).
 pub const PEAK_HOUR_FACTOR: [f32; PERIODS] = crate::track::params::PEAK_HOUR_FACTOR;
 /// A 20 m car (T-2186, notes/T-2147.md): its seats; its rated load, 100%, which crowding is

@@ -18,10 +18,11 @@ use super::{
     api::{check_fare_curve, fare_x_usd, put_fares, check_fare_mul, same_bits, scale_triples, DemandApi, Service, FARE_MIN_PER_USD, PEAK_HOUR_FACTOR, TO_HOME, TO_WORK},
     clock::now_ms,
     days::{everyday as everyday_purpose, lean_sign, load_factor, share_out, share_ret, LONGER, WEEKDAY, WORK},
-    everyday::{car_mul, KIND_COUNT, OUTWARD, RETURN},
+    everyday::KIND_COUNT,
     kernel::*,
     network::PERIODS,
     pack::City,
+    purpose::{OUTWARD, RETURN},
 };
 use crate::track::{
     frame::Frame,
@@ -37,7 +38,7 @@ mod drives;
 pub(crate) mod market_trip;
 use drives::{Drive, Drives};
 
-pub const SHARES: [f32; PERIODS] = [0.20, 0.35, 0.25, 0.15, 0.05];
+pub const SHARES: [f32; PERIODS] = super::purpose::LONGER_ROW.out;
 
 /// T-377: the market's rule (pipeline/longhaul.json, notes/T-376.md), as the registry's
 /// `market.rule` carries it. Departures a weekday per resident: ground `r x s`, tail

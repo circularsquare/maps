@@ -159,7 +159,7 @@ impl DemandApi {
     }
 
     /// T-3892: which lines are ferries, a byte a line in `set_network`'s order (1 a ferry), after
-    /// it; empty with none. Their fans ride them (`COMMUTE_FAN_SHARE`), as the outings' do
+    /// it; empty with none. Their fans ride them (`purpose::WORK_ROW`'s `fan_share`), as the outings' do
     /// (`EverydayApi::set_ferry`).
     pub fn set_ferry(&mut self, lines: &[u8]) -> Result<(), String> {
         let nl = self.svc.as_ref().map_or(0, |s| s.line_off.len() - 1);

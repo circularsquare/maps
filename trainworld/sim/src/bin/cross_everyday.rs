@@ -9,7 +9,7 @@
 //! cross_everyday.py puts the kept shares into the packs, market_zones.py the pairs into the
 //! market packs). Prints, per solved pack, the outings that leave it by purpose.
 use serde_json::Value;
-use trainworld_sim::demand::{clock::now_ms, cross, everyday::KINDS, pack};
+use trainworld_sim::demand::{clock::now_ms, cross, pack, purpose::KINDS};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();

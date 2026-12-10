@@ -52,6 +52,8 @@ pub mod lod;
 pub(crate) mod mem;
 pub mod network;
 pub mod pack;
+/// T-5990: every fact about a trip purpose, once, in one table.
+pub mod purpose;
 /// T-275: routed walks (around water, over bridges) and drives (OSM roads) from the pack.
 pub mod routes;
 pub mod synth;

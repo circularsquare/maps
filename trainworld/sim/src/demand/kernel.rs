@@ -243,8 +243,8 @@ pub struct Params {
     pub ride_max_m: f32,
     pub ride_lines: usize,
     /// The everyday layer's outings per resident (per enrolled student for school and
-    /// university) and destination decay lengths in metres, by `everyday::KINDS` (T-509 stage
-    /// 4). Read when `EverydayApi::beside` opens; the pack's `everyday` block sets the rates.
+    /// university) and destination decay lengths in metres, by `purpose::KINDS` (T-509 stage
+    /// 4; defaults from `purpose::TABLE`). Read when `EverydayApi::beside` opens; the pack's `everyday` block sets the rates.
     pub everyday_rate: [f32; super::everyday::KIND_COUNT],
     pub everyday_decay_m: [f32; super::everyday::KIND_COUNT],
     /// T-1092: the share of errand and social outings drawn to central destinations, and their
@@ -418,8 +418,8 @@ impl Default for Params {
             ride_min_km: 5.0,
             ride_max_m: 15_000.0,
             ride_lines: 6,
-            everyday_rate: super::everyday::RATE,
-            everyday_decay_m: super::everyday::DECAY,
+            everyday_rate: std::array::from_fn(|k| super::purpose::ev(k).rate),
+            everyday_decay_m: std::array::from_fn(|k| super::purpose::ev(k).decay_m),
             everyday_central_share: super::everyday::CENTRAL_SHARE,
             everyday_central_m: super::everyday::CENTRAL_DECAY_M,
             everyday_asc_rail: 0.0,
@@ -532,7 +532,7 @@ impl Params {
             // `EverydayApi::beside`
             _ if k.starts_with("rate_") || k.starts_with("decay_") => {
                 let (what, kind) = k.split_once('_').unwrap();
-                let i = super::everyday::KINDS.iter().position(|&n| n == kind).ok_or(format!("unknown parameter {k}"))?;
+                let i = super::purpose::KINDS.iter().position(|&n| n == kind).ok_or(format!("unknown parameter {k}"))?;
                 if what == "rate" { self.everyday_rate[i] = v } else { self.everyday_decay_m[i] = v }
             }
             _ => return Err(format!("unknown parameter {k}")),

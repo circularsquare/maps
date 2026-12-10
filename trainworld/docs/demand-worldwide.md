@@ -628,7 +628,7 @@ notes/T-420.md has the tables.
   one exists.
 - **Driving to school** (T-3624, Anita 2026-11-18: "about twice", one factor and nothing else). A
   school trip's car counts twice in mode choice, everything a driver pays (the drive, ownership,
-  parking at both ends) times `everyday::SCHOOL_CAR_MUL` 2: pupils don't drive, a parent drives them
+  parking at both ends) times `purpose::SCHOOL_ROW.car_mul` 2: pupils don't drive, a parent drives them
   and makes the trip too. It is read wherever the car is weighed for a school trip: the everyday
   layer's choice against rail and walking, its share walking with no rail, the trip explorer, and
   the outings across zone lines (`intercity/pass.rs`; their walking share with no rail is made by
@@ -868,7 +868,7 @@ notes/T-420.md has the tables.
   England (NTS) 0.554 / 0.291, France (EMP 2019) 0.497 / 0.375, Germany (MiD 2017) 0.518 / 0.365,
   Japan (Tokyo PT 2018) 0.273 / 0.122 / 0.037, Korea (KTDB 2016) 0.189 / 0.110, Brazil (Sao
   Paulo OD 2017) 0.106 / 0.057 / 0.044; elsewhere (Canada, China, India, Nigeria) the median,
-  0.497 / 0.291 / 0.044. The distance scales are one worldwide set (T-637, `everyday::DECAY`;
+  0.497 / 0.291 / 0.044. The distance scales are one worldwide set (T-637, each `purpose.rs` row's `decay_m`;
   a pack's block carries none; the values in demand-sources.md 4.1), set for the share of trips
   under 2 km, not the mean, since surveys agree on that share (about half of everyday trips in New
   York and London alike; notes/T-637.md). Why the rates may not carry over: surveys

@@ -503,7 +503,7 @@ export function TripInspector() {
           { label: termLabel("drive"), real: num1(t.driveMin), weight: t.driveMin > 0 ? t.drivePerceived / t.driveMin : 1, perceived: t.drivePerceived },
           { label: termLabel("parking"), real: "", weight: 1, perceived: t.parkPerceived },
           ...(t.carOwnPerceived > 0 ? [{ label: termLabel("ownership"), real: usd(t.carOwnPerceived / carW), weight: carW, perceived: t.carOwnPerceived, usd: true }] : []),
-          // T-3624: a school trip weighs its car twice (sim everyday.rs SCHOOL_CAR_MUL); the rest of the road's cost is that
+          // T-3624: a school trip weighs its car twice (sim purpose.rs SCHOOL_ROW.car_mul); the rest of the road's cost is that
           ...(v!.purpose === "school" && schoolExtra(t) > 0.05 ? [{ label: termLabel("driven by a parent"), real: "", weight: 1, perceived: schoolExtra(t) }] : []), // i18n-ignore: term id, worded by termLabel
         ], avg ? t.roadPerceived : undefined) + (avg ? `\n${avgTip}` : "")}>
           <span class="grow">{tr("tripText.effectiveTime")}</span>

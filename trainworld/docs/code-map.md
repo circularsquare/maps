@@ -157,6 +157,7 @@ Behind feature `demand` (on in the app build).
 - `mem.rs`: demand heap memory report
 - `network.rs`: player network and `RealNet`
 - `pack.rs`: city pack binary format and reader
+- `purpose.rs`: the trip purposes' table, one row a purpose (timing, rates, reach, draw, fans, car weight)
 - `routes.rs`: routed walks over water and OSM drives
 - `synth.rs`: synthetic NYC-sized city and network
 - `t720.rs`: two-cell walk-band check

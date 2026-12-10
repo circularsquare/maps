@@ -142,10 +142,6 @@ fn no_everyday_trips_are_dropped() {
 }
 #[test]
 fn schedules_and_directional_service_are_independent() {
-    for k in 0..OUTWARD.len() {
-        assert!((OUTWARD[k].iter().sum::<f32>() - 1.0).abs() < 1e-6);
-        assert!((RETURN[k].iter().sum::<f32>() - 1.0).abs() < 1e-6);
-    }
     let (h, b) = fixture(4000.0);
     let mut a = EverydayApi::new(&h, &b).unwrap();
     network(&mut a, 4000.0, [0.0, 12.0, 0.0]);
@@ -295,7 +291,7 @@ fn university_is_optional_independent_and_conserves_purpose_timing() {
     assert_eq!(a.purpose_count(), 4);
     assert_eq!(&a.info()[..9], &old.info());
     assert_eq!(&a.destinations[..old.destinations.len()], &old.destinations);
-    let uni_total: f32 = 100.0 * RATE[3];
+    let uni_total: f32 = 100.0 * ev(UNIVERSITY).rate;
     assert!((a.totals[3]-uni_total as f64).abs()<1e-4);
     for k in a.start[3]..a.destinations.len() {
         if let Some((kind, home, campus, _, _)) = a.edge(k) {
@@ -892,7 +888,7 @@ fn parks_share_the_social_destinations() {
     // errands unchanged; social outings that reach the park are the only ones over 500 m
     assert_eq!(&a.destinations[..a.start[1]], &old.destinations[..old.start[1]]);
     assert_eq!(old.totals[1], 0.0, "home, jobs and leisure all in the one cell: under 500 m");
-    assert!(a.totals[1] > 0.0 && a.totals[1] < 0.25 * 1000.0 * RATE[1] as f64, "{}", a.totals[1]);
+    assert!(a.totals[1] > 0.0 && a.totals[1] < 0.25 * 1000.0 * ev(1).rate as f64, "{}", a.totals[1]);
     for k in a.start[1]..a.start[2] {
         if let Some((kind, home, site, _, _)) = a.edge(k) {
             assert_eq!((kind, home, site), (1, 0, 1));
@@ -1173,8 +1169,8 @@ fn bits(v: &[f32]) -> Vec<u32> {
 #[test]
 fn ferry_fans_ride_every_purpose() {
     // 15% of each purpose, half that for airport and medical trips
-    for (k, &s) in FAN_SHARES.iter().enumerate() {
-        assert_eq!(s, if k == 4 || k == 5 { 0.075 } else { 0.15 }, "{}", KINDS[k]);
+    for k in 0..KIND_COUNT {
+        assert_eq!(ev(k).fan_share, if k == 4 || k == 5 { 0.075 } else { 0.15 }, "{}", KINDS[k]);
     }
     CHECK_LANES.with(|c| c.set(true));
     let (h, b) = fixture_of(4000.0, 1000.0);

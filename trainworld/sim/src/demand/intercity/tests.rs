@@ -1027,7 +1027,7 @@ fn school_outings_weigh_the_car_twice() {
         solve_all(&mut a);
         a
     };
-    let (errands, school) = (solved([0, 5]), solved([crate::demand::everyday::SCHOOL, 5]));
+    let (errands, school) = (solved([0, 5]), solved([crate::demand::purpose::SCHOOL, 5]));
     let mut more = false;
     for q in 0..PERIODS {
         let (e, s) = (&errands.per(q).unwrap().e_frac, &school.per(q).unwrap().e_frac);

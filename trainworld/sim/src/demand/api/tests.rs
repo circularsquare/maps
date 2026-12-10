@@ -1709,7 +1709,7 @@ fn commute_fans_ride_where_a_ferry_is_their_way() {
 
 /// T-3892: the commute's fans are the mix of two choices: everyone at the ordinary costs and
 /// everyone at the fans' (`er` with each station pair a ferry is a fan's way at the fans' exp), at
-/// `COMMUTE_FAN_SHARE`, with the walk tier and the walking rule off; with the rule on, close. (Every
+/// `WORK_ROW.fan_share`, with the walk tier and the walking rule off; with the rule on, close. (Every
 /// origin here has a station some fan reaches cheaper by the ferry: its rides reach every one.)
 #[test]
 fn commute_fans_are_the_mix_of_two_choices() {

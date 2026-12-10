@@ -9,7 +9,7 @@ A pack's header block `everyday` = {"country", "rate": {purpose: outings a resid
 "source"}; the sim reads it into `Params::everyday_rate` (`DemandApi::new`). Only errands, social
 and medical come from surveys; school, university and airport keep the sim's own rates (attendance
 per enrolled student, an airport's trips), which are not per resident. The destination decay
-lengths are one worldwide set in the sim (`everyday::DECAY`, T-637), not by country; a `decay_m`
+lengths are one worldwide set in the sim (each `purpose.rs` row's `decay_m`, T-637), not by country; a `decay_m`
 left in an older block is ignored.
 
 **Counting** (notes/T-509.md section 12). The game's outing is a round trip from home, outward
