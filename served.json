@@ -1,10 +1,5 @@
 [
   {
-    "name": "religiondots",
-    "folder": "religiondots",
-    "about": "World religion dot map"
-  },
-  {
     "name": "noritetsu",
     "folder": "noritetsu/dist",
     "about": "Global rail map and ridden-lines tracker"
@@ -35,24 +30,9 @@
     "about": "What is filling the C: drive"
   },
   {
-    "name": "drymonths",
-    "folder": "C:/Users/anita/projects/maps/drymonths",
-    "about": "dry-summer (Mediterranean) map from IMERG monthly rain"
-  },
-  {
     "name": "asia1mnames",
     "folder": "asia1m/naming",
     "about": "asia1m region naming: candidates per batch"
-  },
-  {
-    "name": "liveddensity",
-    "folder": "C:/Users/anita/projects/maps/liveddensity",
-    "about": "population-weighted population density by country"
-  },
-  {
-    "name": "trackdepth",
-    "folder": "trackdepth",
-    "about": "NYC subway track depth with error bars"
   },
   {
     "name": "transituniversalis",
@@ -82,11 +62,17 @@
   {
     "name": "twnotes",
     "folder": "trainworld/notes",
-    "about": "trainworld notes for the board"
+    "about": "trainworld notes for the board",
+    "hidden": true
   },
   {
     "name": "twwikisite",
     "folder": "artifacts/trainworld/wikisite/preview",
     "about": "trainworld wiki preview (website build)"
+  },
+  {
+    "name": "zonediff",
+    "folder": "trainworld/tools/zonediff",
+    "about": "proposed zone changes"
   }
 ]
