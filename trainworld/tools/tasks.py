@@ -94,8 +94,8 @@ RETRY_RUNS, DIAGNOSIS_MIN_CHARS = 2, 40
 HARD_RETRY_RUNS = 6
 PIECES_WARN = 2   # launch warns once this many landings have left the task open
 PLAN_OLD_DAYS = 2   # upnext add and launch caution over a plan older than this
-HANDOFF_LINES = 192   # check flags a longer notes/handoff.md (Anita 12-09, -20%)
-HANDOFF_WORLD_LINES = 144   # check flags a longer notes/handoff-world.md (Anita 12-09, -40%)
+HANDOFF_LINES = 80   # check flags a longer notes/handoff.md (Anita 12-10)
+HANDOFF_WORLD_LINES = 60   # check flags a longer notes/handoff-world.md (Anita 12-10)
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
 # The lines whose tasks the world-data orchestrator owns (docs/orchestrator-world.md "What you own" names them)
 WORLD_LINES = ("world-tooling", "world-rebuild", "new-countries")
