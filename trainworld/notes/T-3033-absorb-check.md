@@ -18,3 +18,6 @@ PASS WITH FIXES:
 
 **4. Simpler model?**
 - A shared `stray_parts(unit, host_shell)` on `gb_source` is the simplest model that keeps owner and host symmetric: `state.pkl` edits would not strip pieces from OSM relations, and `enclaves()` only has `gb_source` (not the owner's OSM outline) to distinguish a detached sub-part from a whole-unit enclave. Fixes 1–2 simplify the implementation by removing the CRS/landed mismatch and redundant OSM `within` check.
+
+(Orchestrator, transcribing section 4 above, where the check finds the shared stray_parts the simplest model:)
+VERDICT: simplest
