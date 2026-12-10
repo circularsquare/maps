@@ -1,7 +1,7 @@
 ---
 name: takeover
 description: Start orchestrating a project (trainworld, isochrone, ...) from its live handoff file, while the previous orchestrator may still be finishing its in-flight work
-argument-hint: <project>
+argument-hint: <project> [role]
 ---
 
 You are taking over as orchestrator of `$ARGUMENTS`. The previous orchestrator may still be
@@ -10,9 +10,18 @@ it lands whatever it has in flight at its own pace and tells you when it is done
 hold off on anything that would collide with it. These steps are guidelines; if one is clearly
 wrong for the situation, do the sensible thing and say why in your first message.
 
+**A role after the project** (`/takeover trainworld world`): when two words are given, the first is the project and
+every project path below uses it alone (`trainworld/`, not `trainworld world/`). The role is a second orchestrator
+beside the project's main one, with its own file `notes/handoff-<role>.md` (trainworld world:
+`notes/handoff-world.md`; read docs/orchestrator.md "World-data orchestrator" for what it owns). With a role:
+read and claim that file wherever the steps say `notes/handoff.md`; skip the board's orchestrator name and
+"At takeover start" (the main orchestrator's); steps 4-6 concern only a previous
+session on that file's Orchestrator line (none: skip them). The main orchestrator is never told to wind down,
+and both talk to Anita.
+
 1. **Read** `$ARGUMENTS/CLAUDE.md`, then `$ARGUMENTS/docs/orchestrator.md` if it exists (the
    project's orchestrator procedures), then `$ARGUMENTS/notes/handoff.md`. If there is no
-   `notes/handoff.md` yet, use the newest `notes/handoff-*.md` and create `notes/handoff.md` from it
+   `notes/handoff.md` yet, use the newest dated `notes/handoff-*.md` (not a role's file such as `handoff-world.md`) and create `notes/handoff.md` from it
    in step 3, moving the dated one to `notes/archive/`. Then `git status`, `git log --oneline -8`,
    and grep `TASKS.md` for `taking`. Read SPEC.md and other docs on demand, not up front.
 2. **Read the live state.** trainworld: `venv\Scripts\python.exe trainworld/tools/handoff.py status` from the
@@ -21,7 +30,10 @@ wrong for the situation, do the sensible thing and say why in your first message
    file disagree, trust the command. A project without a state command: check what
    the file claims before trusting it (each long run's liveness check, and that the commit it names for 8800 or
    master matches `git log`). Note anything stale.
-3. **Claim the file.** Your session id is in the session-start context ("Session id: ..."); your
+3. **Claim the file.** In the app, first make yourself a top-level session and name it (her 12-09): if you were
+   started by another session, `detach_session` with "self" (a predecessor that stopped can't do it for you), then
+   `set_session_title` "self" to `world data orch <hour you took over, 24 h>` for the world role (`world data orch 9`
+   for 09:29), `<project> orchestrator <hour you took over, 24 h>` for a main orchestrator. Your session id is in the session-start context ("Session id: ..."); your
    name for messages is what `ListAgents` reports as "This session is <name>"; the same line names your account. Edit the top of
    `notes/handoff.md`:
 
@@ -37,7 +49,7 @@ wrong for the situation, do the sensible thing and say why in your first message
    orchestrator from before names were recorded), check `ListAgents` for it; if you can't tell
    which session it is, ask Anita in your first message to tell the old tab. From now on you alone talk to Anita: the old tab sends her
    one line, finishes the landing it is in and stops. In trainworld its agents still running are yours to adopt
-   from the board (`handoff.py status`): start the board watch now and act on their reports as on your own
+   from the board (`handoff.py status`): act on their reports as on your own (the board watch runs inside serve.py)
    (docs/orchestrator.md "Board inbox", orchestrator-ref "Reports"). A project without a report inbox: the old tab passes agents' reports to you.
 5. **While `Previous:` is there, hold off on shared work.** The old session is landing its
    work, so leave alone: landing worktrees or merges, commits, rebuilding or restarting what 8800
