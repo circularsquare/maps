@@ -737,6 +737,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6046 [P2] {L:checks} Node checks bundle the demand worker's wasm again
   - Context: Found by T-6042's builder 12-10: every Node check that bundles the demand worker fails in bundleDemandWorker, since Rolldown can't load '../wasm/demand/sim_bg.wasm?url' (demand.worker.ts:24, added by e6414911d on 12-01). t1177-cross-everyday is one; its T-6042 renames are only import-checked until this is fixed. Diagnose, then fix in the bundling helper. About 30 min.
   - Goal: t1177-cross-everyday and every other check that bundles the demand worker runs again
+- T-6064 [P1] {L:checks} The close check reads the plan on master
+  - Context: Her 12-10 ask (lifts the freeze for it). close_check.py write_brief names both the tree's copy of notes/T-x-plan.md and master's; calls added at the plan's top on master mid-build reach only master's, so the check refused T-6024 twice and others 4 times on 12-10 until the tree was rebased. About 15 min, Neon.
+  - Goal: The close check's brief names only master's plan and says calls made mid-build sit at its top, so a call written on master counts without a rebase
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
