@@ -15,7 +15,7 @@ A piece's upkeep is its length, times the rate of the dearest structure on it, t
 
 A piece of track pays the dearest thing it touches, so a ramp down into a tunnel makes the whole piece a tunnel. High-speed track is 1.5 times that. Track pays by its tracks: each pays half of double track where a track beside it runs the other way (or both ways), and 0.6 of it otherwise, so four tracks side by side pay twice what double track does.
 
-A station costs $50k a day at ground level or above, and $200k underground. A station with a platform on one track only (a one way station, or a stop on single track without a passing loop) pays 60% of that. Junctions and flyovers cost nothing on top.
+A station costs $50k a day at ground level or above, and $200k underground. A station with a platform on one track only (a station on one-way track, or a stop on single track without a passing loop) pays 60% of that. Junctions and flyovers cost nothing on top.
 
 What you buy on a station ([station upgrades](station-upgrades.md), passages and [station buildings](station-buildings.md)) costs 0.2% of its price a day: US$10k for a waiting room, US$40k for park and ride (US$10k at a tram stop). It counts with the station, so the lines stopping there share it.
 

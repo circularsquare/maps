@@ -1286,8 +1286,8 @@ running line's trains stop at then wins over one they do; then the nearest.
   takes out every visit of it (`setStops`), and a loop that loses its first stop closes again on its new first stop.
   A **shift-click** (T-3711, mouse only; `oneWayStop`, `TrackApi::one_way_stop`) adds the station as a stop served
   one way only, or makes a stop one way, or serves a stop so made both ways again (track-and-service.md "One-way
-  stops the player sets"); its stop list row and marker show it as any stop served one way. On a one-way station
-  (T-3960) it adds the station served one way (no pick on the other leg), or drops a stop's pick, or makes it again
+  stops the player sets"); its stop list row and marker show it as any stop served one way. On a station on one-way
+  track (T-3960) it adds the station served one way (no pick on the other leg), or drops a stop's pick, or makes it again
   (track-and-service.md "Per-direction stops and smart allocation"). The tag offers it under
   the click's row: "Shift click to add a one way stop" on a station that can be added (not on a loop), "Shift click
   to stop one way only" on a stop between the ends of an open line served both ways, "Shift click to stop both

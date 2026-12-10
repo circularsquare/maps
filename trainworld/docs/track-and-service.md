@@ -355,8 +355,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   tracks one way, the station moves onto the piece with more tracks (the longer on a tie) as an anchor (T-4877,
   `clear_station_ops`): it keeps its id, stands half a platform and 1.5 m from the joint, and its lines stop at it as before (a line that cannot is refused, `OneWayNoWay`). Placing a
   station on such a joint does the same. A one-track station keeps its platform on its track, its way (`StationData::one`) turned where the track
-  now runs only the other way. A station whose every track runs the same one way is a one-way station (`leg_heading`),
-  served once a round trip. A single track joined to such a double reads the joined track's real way (`join_away` /
+  now runs only the other way. A station whose every track runs the same one way is a station on one-way track
+  (`leg_heading`), served once a round trip. A single track joined to such a double reads the joined track's real way (`join_away` /
   `link_vote`, and `join_for_end` when set one way), with the edit's own line pass (T-5417) checking lines on affected singles in the same
   edit (T-4039). Removing one track names it by slot and keeps the other's way; a station at an end whose platforms named their tracks by slot goes by its node's axis, both platforms on the one track (T-4765), as it does where Rebuild makes the piece single (T-4770). T-4797, T-5041: on a piece of 3 or more (or taking 2 out at once) the others keep their keys, ways and joins (`Tracks::without`); a station at an end whose platforms name their slots keeps every surviving platform, slots past the removed one moving down and the removed track's platform going (one left with none takes a platform on the nearest track), and a line's platform pick follows its platform or is dropped (`removed_slot_stations`).
   **3+ tracks from what they connect to** (T-4775, `bundle_ways.rs`): a track of a piece of 3 or more the player gave no
@@ -420,9 +420,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   A station building keeps only a name the player gave it (empty for none:
   it then shows its complex's name, worked out in the app); saves of level 23 and older stored a copy of a
   station's name in every building, so they load with none (T-3750).
-- **Crossovers** (`docs/track-rules.md` R13, R30, D1, D2): manual crossovers are ordinary single tracks laid wherever
-  they fit. Automatic crossovers are laid only by the proposer (where no cycle closes on existing track, D1, or one
-  makes the cycle more than 20 s faster, R30) and as arrival-side scissors for Terminal stations (D2).
+- **Crossovers** (`docs/track-rules.md` R13, D1, D2): manual crossovers are ordinary single tracks laid wherever
+  they fit. Automatic crossovers are laid only by the proposer (where no cycle closes on existing track, or one
+  makes the cycle more than 20 s faster, D1) and as arrival-side scissors for Terminal stations (D2).
 - **High-speed track** (T-817, design notes/T-817.md): the third setting, single, double or quad (T-3352: single high-speed is 0.6 x 1.5 of double, one way or two; T-3126; 4 m apart, quad is one 4-track high-speed piece, priced twice the double), a flyover's legs are one-way single high-speed (T-3170, "Flyovers" below), and a flying junction can be built by hand of the same.
   An edge flag (`EdgeData::hsr`, `TrackApi::set_route_hsr`), so a station placed on open ground
   with it set lays high-speed track too. It costs `HSR_COST` (1.5x) double track's price at the
@@ -1545,7 +1545,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
 - **Per-direction stops and smart allocation** (T-3348 stage 1, T-3960, T-5674; `runs::autofill`,
   `perdir.rs` `serving_station`): a line stops at a station, and each run stops at the platform on its own track.
   One click makes a two-way stop: where a stop between the ends serves one way only (a one-track station on double
-  track, or a one-way station, below) `autofill` lists, for the run going the other way, the nearest station of the
+  track, or a station on one-way track, below) `autofill` lists, for the run going the other way, the nearest station of the
   stop's complex whose platform its trains pass on their own track running roughly its way (within 60 degrees), that
   is no stop of the line and no other stop's stand-in (`serving_station`). So a click on either leg of a split takes
   the other leg's station in the complex for the other way; where no station of the complex serves that way, that run
@@ -1570,23 +1570,23 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (`demand::Network::back_stops`, `set_back_stops`), so its riders board and alight there and it counts as the
   line's station for access; the figures credit each run's riders to its own station. The map draws the return
   run's station as a stop of the line.
-- **One-way stations** (T-3565, notes/T-3565.md; `track/perdir.rs` `leg_stop`, `track/wasm/legs.rs`): a station on
+- **Stations on one-way track** (T-3565, notes/T-3565.md; `track/perdir.rs` `leg_stop`, `track/wasm/legs.rs`): a station on
   one-way single track (both its pieces single and one way, or an anchor on a one-way single piece, T-3961; a
-  one-track station on double track is none) is a one-way station. A line stopping at one is served there once a round trip, by the run whose track passes it, where
+  one-track station on double track is none) is a station on one-way track. A line stopping at one is served there once a round trip, by the run whose track passes it, where
   that run passes it; the other run goes by on its own track, neither turning back nor looping to reach it. Routing
-  skips the one-way stations on the other run's track (`route_legs`, first in `route_hops`). One that neither run's
+  skips stations on the other run's one-way track (`route_legs`, first in `route_hops`). One that neither run's
   quickest route through the other stops passes (faster track beside its leg, as passing tracks between two side
   platforms) is taken by the run that can reach it without turning back more often (T-3651, `leg_run`, `take_legs`);
   one no run can take that way is routed through as any stop. The other run keeps the stop in its per-stop arrays as a pass (`run.pass`,
-  `Run::away`; placed at its path's node nearest the station; no dwell, no riders, no departures there). A one-way
-  station keeps the place its click or the player's order gave it, served once at each wherever it is (T-5684).
-  Sort stops puts the line's one-way stations in the gap of its other stops where the run passing each does (`flatten`):
-  run 0's in its order, then run 1's reversed; those past the other stops' ends go where they cost least. Clicked alone, a one-way station is a two-way
+  `Run::away`; placed at its path's node nearest the station; no dwell, no riders, no departures there). A station on
+  one-way track keeps the place its click or the player's order gave it, served once at each wherever it is (T-5684).
+  Sort stops puts the line's stations on one-way track in the gap of its other stops where the run passing each does (`flatten`):
+  run 0's in its order, then run 1's reversed; those past the other stops' ends go where they cost least. Clicked alone, a station on one-way track is a two-way
   stop by its pick on the other leg (above); listed with that station, each is a stop of its own served one way
   (T-3605, Anita 2026-11-17), so the stop list and its half dot say where trains stop, and taking one of two side by
-  side out leaves the other served one way (its pick is not made again). Shift-clicked, a one-way station's stop
+  side out leaves the other served one way (its pick is not made again). Shift-clicked, the stop at a station on one-way track
   drops its pick (served one way), or makes one again. Any number may sit on a leg, none on the other included. Half
-  dots and the departures board show each one served once one way. A line's end at a one-way station (T-4748,
+  dots and the departures board show each one served once one way. A line's end at a station on one-way track (T-4748,
   `Network::end_once`) is served once too, by the run arriving there, where the train turns back before the leaving
   run's next stop: it carries on along its leg to turn back further on, and the run leaving passes it (riders only
   disembark at a last stop there, only board at a first one). A run that goes on round a one-way loop without turning
@@ -1595,8 +1595,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   always where its profile starts and ends; a line out to a station on a loop that runs one way goes round it this way).
 - **One-way stops the player sets** (T-3711, Anita 2026-11-18; a pinned stop in one run (`RunStop`), `Network::one_stop_side`,
   `settle_ones` in `track/wasm/lines.rs`): a shift-click in the line tool makes a stop of an open rail line served one
-  way only, at any plain station through which track runs both ways (not a one-way station, which is one already,
-  nor one with its platform on one track). It is served once a round trip as a one-way station is (routing, passes,
+  way only, at any plain station through which track runs both ways (not a station on one-way track, which is one already,
+  nor one with its platform on one track). It is served once a round trip as a station on one-way track is (routing, passes,
   half dots, departures), by the run arriving by the side it keeps (its port side); the other run passes through it
   without stopping or keeps to other track. Its way is the one that makes sense: of the two, the one whose line turns
   back fewer times over both runs; on a tie the way it had, or for one just set, the way the line goes there in its
@@ -1612,7 +1612,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
 - **Platform stops** (T-4749, Anita 2026-11-29: "one for each stoppable platform. each one should add a one-way stop";
   `TrackApi::platform_stop`, `line_platforms` in `track/wasm/platforms.rs`): the line tool's platform buttons (ui-building.md)
   turn one platform of a station on or off for an open rail line, the others as they were. A through station that can
-  be a one-way stop the player sets has two, one per side its trains arrive by; a one-way station or a one-track
+  be a one-way stop the player sets has two, one per side its trains arrive by; a station on one-way track or a one-track
   station on double track one. Off to on: a station not on the line goes in as itself (comparing slots where the line
   passes the station, then the straight-line nearest up to four — per run in exact mode — priced through `choose_runs`
   on the one router; on an exact line, clicking a platform past a shared end keeps the old end served both ways via
@@ -1652,7 +1652,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   and whether it stops or goes by). A stop point is what a run already has: the station it stops at (the stop's own
   platform, a stored pick, a one-way stop's side, `plats`), so the switch is one undoable edit that changes no run,
   stop time, path or demand array, and switching back restores the line's data exactly. What exact changes is
-  pinned stop points and Add a stop after (E23); every line keeps the order it has (T-5684). No bus or ferry line is exact; a copy of an exact line is. The line
+  pinned stop points and Add a stop after (the principle at the top of docs/track-rules.md); every line keeps the order it has (T-5684). No bus or ferry line is exact; a copy of an exact line is. The line
   panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). When a stop edit extends an open line
   past a shared end, the arriving copy keeps its pin and the departing copy turns Auto so the router settles it, and on
   an exact line `settle_auto` then pins it where it first runs (`runs::free_passed_ends`, E21, T-5685, T-6017). On an

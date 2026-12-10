@@ -13,6 +13,20 @@ reality closely. Every place we differ is a planned divergence with its own row;
 3. The cheapest automatic choice: the shortest full cycle, the fewest new crossovers.
 4. Looks: uniform width, tight packing.
 
+**What the player set stays; the rest is cheapest (Anita, 2026-12-09).** Each stop is either set by the player (its
+station, platform, direction of arrival, and its place in the order when the act named one) or left to the game. On an
+exact line every stop is set, where clicked or where the line first ran (`R48`). On a normal line, what the player sets
+by hand counts as set too: a clicked platform or a shift-clicked one-way stop (target: T-6029), and a waypoint, which
+stays on the route or the line shows broken (target: T-6022). A set stop is kept at any cost. A click that can't be
+honoured is refused with its reason; an edit elsewhere that makes a set stop impossible is applied and the line shows
+as broken. Nothing the game does moves, drops or adds a set stop (target: T-6030, for opening a loop on an exact line).
+Everything not set goes by cost: the cheapest full round trip in real seconds, plus the stated prices: a new crossover
+must save more than 20 s (`D1`), wrong-way running costs 20 s per 450 m past a station's throat, and changing ends
+costs one price, partway or at an end (target: T-6027). An Auto stop leans 1.5 s toward the platform fewest other
+lines use, so lines spread over platforms about equally quick; the 1.5 s is Anita's for now (2026-12-09). On a normal
+line a partway reversal is priced like any other turn and taken when it is quickest. Existing stops keep their order,
+and a tie keeps what the line had (an Auto stop leans 0.05 s to where it was).
+
 ## Part A: The model
 
 **Track.** A single track is the only real unit. Every disambiguation, every connection and every complex behaviour
@@ -29,18 +43,19 @@ drawn direction, so dragging or reshaping track never moves a platform to the ot
 pieces that run opposite ways swaps them, with the piece.
 
 **Line and stop list.** A line is a closed stop list: run 0 out and run 1 back, each stop naming a station, a single
-track and a side. On an exact line every stop is pinned (where clicked or where it first ran) and never moves; an Auto
-stop goes where its line's cheapest cycle stops, leaning 0.05 s to where it was. The router finds
-the cheapest full cycle (run 0, turn, run 1, turn) in effective seconds, and the line stores it. The stop order is the player's: an edit routes it as given, and only Sort stops reorders it. Out-and-back is an
+track and a side. The router finds the cheapest full cycle (run 0, turn, run 1, turn) in effective seconds, and the line stores it. The stop order is the player's: an edit routes it as given, and only Sort stops reorders it. Out-and-back is an
 editor convenience that writes run 1 as run 0 reversed; it is not a second model.
 
 **Editing and turnbacks.** An edit is applied first. Lines it did not touch keep their stored cycle unchanged; lines it
 touched are routed again, or marked broken and not running when no cycle exists. Edits never ask for confirmation; they
 report the affected lines. A train turns back only where real track lets it: at a track end, through a crossover, or by a
 stub move. A separate proposer runs after the plain search: it lays the crossovers the cheapest cycle needs where none
-closes on existing track, or one that makes it more than 20 s faster (`R30`). Those two auto-laid crossover rules — the proposer (`D1`) and Terminal scissors (`D2`) — are the only crossover divergences.
+closes on existing track, or one that makes it more than 20 s faster. Those two auto-laid crossover rules, the proposer (`D1`) and Terminal scissors (`D2`), are the only crossover divergences.
 
 **Two-way rings (`D3`).** A ring set both ways runs two independent laps in one line, one each way around: the third planned divergence.
+
+**Quickest slot (`D4`, Anita 2026-12-09).** A clicked stop goes in the slot where the line's round trip is quickest; in
+NIMBY Rails and Transport Fever 2 it goes where the player puts it in the list. The fourth planned divergence.
 
 ## Part B: The rules table
 
@@ -97,16 +112,14 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R19 | Out-and-back is an editor shortcut that writes run 1 as run 0 reversed. | rule | `wasm/turns.rs` `CycleInput::of` | `net/cycle_tests.rs` |
 | R20 | A line's cycle is written by one writer, routed by one router and stored once. | rule | `net/cycle.rs` `route_cycle` + `apply_runs` | I1 |
 | R21 | The router takes the cheapest full cycle, counting running, dwell and turnaround time in seconds. | rule | `net/cycle.rs` `route_cycle`, `cycle_cost` | `net/cycle_tests.rs` |
-| R22 | A pinned stop keeps the station, track and side clicked or first run at, never redirected; at a shared end, the arriving copy's pin wins. | rule | `runs.rs` `is_pinned`, `share_ends`, `settle_auto`; `world/remap.rs` `TrackRemap::Hand` | I2; `wasm/exact_tests.rs` `t6017_exact_station_click_pins_and_breaks`, `t6019_exact_end_click_keeps_far_end`, `t6019_exact_platform_click_allows_partway_reversal` |
+| R22 | At a shared end of an open line, the arriving copy's pin wins. | rule | `runs.rs` `is_pinned`, `share_ends`, `settle_auto`; `world/remap.rs` `TrackRemap::Hand` | I2; `wasm/exact_tests.rs` `t6017_exact_station_click_pins_and_breaks`, `t6019_exact_end_click_keeps_far_end`, `t6019_exact_platform_click_allows_partway_reversal` |
 | E21 | When a shared end becomes a through stop, its departing copy turns Auto and the router settles it, pinning it on an exact line. | exception to R22 | `runs.rs` `free_passed_ends`, `settle_auto` | `wasm/stop_edit_tests.rs` `t5685_click_path_is_the_commit` |
-| R23 | An Auto stop goes where its line's cheapest cycle stops, leaning to the platform it has. | rule | `runs.rs` `settle_auto`; `net/cycle.rs` `Pass::stops`; `world/impact.rs` `rederive_ops`; `passing.rs` `outer_plat_ops` | `wasm/stop_edit_tests.rs`, `overtake/tests.rs` |
 | R48 | Once an exact line has run, every stop of it is pinned, and a loop turn keeps its return pins. | rule | `runs.rs` `settle_auto`, `autofill_in` | `wasm/exact_tests.rs` `t6017_exact_station_click_pins_and_breaks`; `wasm/turn_tests.rs` `t6017_exact_loop_turn_keeps_return_pins` |
 | R44 | An Auto stop whose station does not serve its run's way stands at the complex station it last stood at while that still serves, else the nearest. | rule | `runs.rs` `autofill`, `perdir.rs` `serving_station` | `runs_tests.rs`, `wasm/stand_in_tests.rs` |
 | R45 | A tap on another node of a stop's station puts that node in the stop's place. | rule | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |
-| R46 | A stop click places a station where the router's cycle costs least, breaking ties by click order (after the last stop), then stop spread, then earlier slot in run 0. | rule | `wasm/platforms.rs` `choose_runs`; `wasm/lines.rs` `best_runs`; `wasm/route_search.rs` `slot_orders` | `wasm/stop_edit_tests.rs` `t5685_click_path_is_the_commit`, `t5970_branch_stop_on_turned_exact_line_lands_on_way_out`; `wasm/stop_pass_tests.rs` `a_ring_clicked_once_each_stays_open_until_closed_and_then_stops_once_each` |
+| D4 | A stop click places a station where the router's cycle costs least, breaking ties by click order (after the last stop), then stop spread, then earlier slot in run 0. | divergence | `wasm/platforms.rs` `choose_runs`; `wasm/lines.rs` `best_runs`; `wasm/route_search.rs` `slot_orders` | `wasm/stop_edit_tests.rs` `t5685_click_path_is_the_commit`, `t5970_branch_stop_on_turned_exact_line_lands_on_way_out`; `wasm/stop_pass_tests.rs` `a_ring_clicked_once_each_stays_open_until_closed_and_then_stops_once_each` |
 | R47 | A stop edit keeps the order it is given; the line's other stops are reordered only by Sort stops. | rule | `wasm/lines.rs` `edited_stops`; `wasm/platforms.rs` `simple_split` | `wasm/stop_edit_tests.rs` `t5684_stop_edits_keep_the_order_given` |
-| E22 | A stop click prices the four slots nearest in a straight line, plus the slot where the line passes the station. | exception to R46 | `wasm/route_search.rs` `shortlist`, `slot_orders`; `wasm/lines.rs` `stopped_at`; `wasm/platforms.rs` `plan_click` | `wasm/scan_tests.rs` `edit_scans_real_nyc` |
-| E23 | On an exact line, Add a stop after a row puts the picked station and platform right after that row, whatever the cycle costs. | exception to R46 | `wasm/platforms.rs` `add_exact_stop_after` | `wasm/exact_tests.rs` `t5263_stage3_visits_platforms_remove_and_add_after`; `wasm/stop_edit_tests.rs` `t5970_add_exact_stop_after_beats_cheaper_slot` |
+| E22 | A stop click prices the four slots nearest in a straight line, plus the slot where the line passes the station. | exception to D4 | `wasm/route_search.rs` `shortlist`, `slot_orders`; `wasm/lines.rs` `stopped_at`; `wasm/platforms.rs` `plan_click` | `wasm/scan_tests.rs` `edit_scans_real_nyc` |
 | E17 | A tap on a node a run of the line already stands at takes the stop out. | exception to R45 | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |
 | E18 | At a through stop, a tap on a node serving only the return run's way makes it that run's stand-in. | exception to R45 | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |
 | R24 | A train stops only at a platform serving the track and direction it arrives on. | rule | `runs.rs` `stand_at`, `net/paths.rs` `find_hop_strict` (until T-5685) | I2 |
@@ -128,9 +141,8 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R27 | A train turns back at its stop (whose arrival track exact stops accept), track end, lent turn point, or shunting train length + 40 m past a switch. | rule | `platgoal.rs` `reachable_places`; `shunt.rs` `shunt_back`, `shunt_m`, `shunt_walk`, `shunt_span`, `steps_on_at`; `compile.rs` `shunts_from`, `shunt_ok`; `stubturn.rs` `stub_at`, `stub_shunt_in`, `stub_shunt_out`, `wrong_cost`; `net/cycle.rs` `next`, `search`; `net/validate.rs` `end_turns_on` | `her_cases_tests.rs`, `wasm/stubturn_tests.rs`, `wasm/turns_tests.rs` |
 | R28 | Turning back takes at least the minimum turnaround time. | rule | `params.rs` `TURN_MIN_S` | `timing/tests.rs` |
 | R29 | A train never turns back at a waypoint. | rule | `net/paths.rs` `find_hop` | `wasm/vias_tests.rs` |
-| R30 | An existing crossover wins unless a new one makes the cycle more than 20 seconds faster. | rule | `net/propose.rs` `cands` | `net/cycle_tests.rs` |
 | R31 | No track's direction changes to let a train turn. | rule | `wasm/turns.rs` `lay_turn` | `wasm/wrongway_tests.rs` |
-| D1 | A separate proposer lays the crossovers the cheapest cycle needs when none closes on existing track, or one saves more than 20 s. | divergence | `net/propose.rs` `propose_cycle`; `wasm/turns.rs` `lay_input`, `lay_turn` | `wasm/turns_tests.rs`; walk.mjs |
+| D1 | A separate proposer lays the crossovers the cheapest cycle needs when none closes on existing track, or one saves more than 20 s. | divergence | `net/propose.rs` `propose_cycle`, `cands`; `wasm/turns.rs` `lay_input`, `lay_turn` | `net/cycle_tests.rs`; `wasm/turns_tests.rs`; walk.mjs |
 | D2 | A Terminal station always gets arrival-side scissors, whatever the cycle needs. | divergence | `wasm/turns.rs` `ensure_terminal_scissors` | `wasm/crossover_tests.rs`, `wasm/turns_tests.rs` |
 | E7 | Short throat turn legs leave track sections, so the station's Turning resource sets the turn's rate: 30 tph at Terminals, 15 at plain ends, +25 s on another line's platform. | exception to R27 | `capacity.rs`, `throat.rs` | `capacity/tests.rs`, `wasm/stubturn_tests.rs` |
 
