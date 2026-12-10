@@ -38342,6 +38342,158 @@
       {
         "name": "Wellington City",
         "regionName": "Wellington City region"
+      },
+      {
+        "name": "Casablanca",
+        "regionName": "Casablanca region"
+      },
+      {
+        "name": "Rabat",
+        "regionName": "Rabat region"
+      },
+      {
+        "name": "Marrakesh",
+        "regionName": "Marrakesh region"
+      },
+      {
+        "name": "Tangier",
+        "regionName": "Tangier region"
+      },
+      {
+        "name": "Fez",
+        "regionName": "Fez region"
+      },
+      {
+        "name": "Agadir",
+        "regionName": "Agadir region"
+      },
+      {
+        "name": "Nador",
+        "regionName": "Nador region"
+      },
+      {
+        "name": "Kenitra",
+        "regionName": "Kenitra region"
+      },
+      {
+        "name": "Chefchaouen",
+        "regionName": "Chefchaouen region"
+      },
+      {
+        "name": "Oujda-Angad",
+        "regionName": "Oujda-Angad region"
+      },
+      {
+        "name": "Taroudant",
+        "regionName": "Taroudant region"
+      },
+      {
+        "name": "Safi",
+        "regionName": "Safi region"
+      },
+      {
+        "name": "Beni Mellal",
+        "regionName": "Beni Mellal region"
+      },
+      {
+        "name": "Tinghir",
+        "regionName": "Tinghir region"
+      },
+      {
+        "name": "Meknès",
+        "regionName": "Meknès region"
+      },
+      {
+        "name": "Sidi Kacem",
+        "regionName": "Sidi Kacem region"
+      },
+      {
+        "name": "Essaouira",
+        "regionName": "Essaouira region"
+      },
+      {
+        "name": "El Jadida",
+        "regionName": "El Jadida region"
+      },
+      {
+        "name": "Tetouan",
+        "regionName": "Tetouan region"
+      },
+      {
+        "name": "Errachidia",
+        "regionName": "Errachidia region"
+      },
+      {
+        "name": "Sefrou",
+        "regionName": "Sefrou region"
+      },
+      {
+        "name": "El Kelâat Es-Sraghna",
+        "regionName": "El Kelâat Es-Sraghna region"
+      },
+      {
+        "name": "Settat",
+        "regionName": "Settat region"
+      },
+      {
+        "name": "Taounate",
+        "regionName": "Taounate region"
+      },
+      {
+        "name": "Azilal",
+        "regionName": "Azilal region"
+      },
+      {
+        "name": "Berrechid",
+        "regionName": "Berrechid region"
+      },
+      {
+        "name": "Khouribga",
+        "regionName": "Khouribga region"
+      },
+      {
+        "name": "Khémisset",
+        "regionName": "Khémisset region"
+      },
+      {
+        "name": "Larache",
+        "regionName": "Larache region"
+      },
+      {
+        "name": "Taza",
+        "regionName": "Taza region"
+      },
+      {
+        "name": "Chtouka-Ait Baha",
+        "regionName": "Chtouka-Ait Baha region"
+      },
+      {
+        "name": "Al Haouz",
+        "regionName": "Al Haouz region"
+      },
+      {
+        "name": "Fquih Ben Saleh",
+        "regionName": "Fquih Ben Saleh region"
+      },
+      {
+        "name": "Sidi Bennour",
+        "regionName": "Sidi Bennour region"
+      },
+      {
+        "name": "Guelmim",
+        "regionName": "Guelmim region"
+      },
+      {
+        "name": "Laayoune",
+        "regionName": "Laayoune region"
+      },
+      {
+        "name": "Benslimane",
+        "regionName": "Benslimane region"
+      },
+      {
+        "name": "Figuig",
+        "regionName": "Figuig region"
       }
     ],
     "rule": {
@@ -125600,236 +125752,6 @@
       "localTrips": 1184236.0
     },
     {
-      "id": "rab",
-      "name": "Rabat",
-      "origin": {
-        "lon": -6.8191,
-        "lat": 33.984
-      },
-      "center": [
-        -6.8191,
-        33.984
-      ],
-      "zoom": 11.2,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -7.145,
-        33.527,
-        -6.451,
-        34.18
-      ],
-      "place": 7090,
-      "country": "MA",
-      "localTrips": 5758858.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "mae",
-      "name": "Marrakesh",
-      "origin": {
-        "lon": -7.9865,
-        "lat": 31.6339
-      },
-      "center": [
-        -7.9865,
-        31.6339
-      ],
-      "zoom": 11.2,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -8.448,
-        31.345,
-        -7.714,
-        32.098
-      ],
-      "place": 7091,
-      "country": "MA",
-      "localTrips": 3670499.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "tae",
-      "name": "Tangier",
-      "origin": {
-        "lon": -5.8205,
-        "lat": 35.7453
-      },
-      "center": [
-        -5.8205,
-        35.7453
-      ],
-      "zoom": 11.2,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -6.127,
-        35.287,
-        -5.355,
-        35.933
-      ],
-      "place": 7092,
-      "country": "MA",
-      "localTrips": 3438783.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "fez",
-      "name": "Fez",
-      "origin": {
-        "lon": -4.9614,
-        "lat": 34.0535
-      },
-      "center": [
-        -4.9614,
-        34.0535
-      ],
-      "zoom": 11.2,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -5.455,
-        33.827,
-        -4.726,
-        34.337
-      ],
-      "place": 7093,
-      "country": "MA",
-      "localTrips": 3679113.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "agd",
-      "name": "Agadir",
-      "kind": "zone",
-      "origin": {
-        "lon": -9.5386,
-        "lat": 30.3646
-      },
-      "center": [
-        -9.5386,
-        30.3646
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -9.912,
-        30.243,
-        -9.2,
-        30.957
-      ],
-      "place": 7094,
-      "country": "MA",
-      "localTrips": 3180251.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "ndo",
-      "name": "Nador",
-      "kind": "zone",
-      "origin": {
-        "lon": -2.934,
-        "lat": 35.1682
-      },
-      "center": [
-        -2.934,
-        35.1682
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -4.131,
-        33.354,
-        -2.245,
-        35.459
-      ],
-      "place": 7095,
-      "country": "MA",
-      "localTrips": 2833235.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "ket",
-      "name": "Kenitra",
-      "kind": "zone",
-      "origin": {
-        "lon": -6.5861,
-        "lat": 34.2621
-      },
-      "center": [
-        -6.5861,
-        34.2621
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -6.753,
-        34.079,
-        -5.738,
-        35.036
-      ],
-      "place": 7096,
-      "country": "MA",
-      "localTrips": 2683307.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "chu",
-      "name": "Chefchaouen",
-      "kind": "zone",
-      "origin": {
-        "lon": -5.2632,
-        "lat": 35.1682
-      },
-      "center": [
-        -5.2632,
-        35.1682
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -5.82,
-        34.486,
-        -3.781,
-        35.454
-      ],
-      "place": 7097,
-      "country": "MA",
-      "localTrips": 2171866.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "ouj",
-      "name": "Oujda-Angad",
-      "kind": "zone",
-      "origin": {
-        "lon": -1.9095,
-        "lat": 34.6886
-      },
-      "center": [
-        -1.9095,
-        34.6886
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -2.827,
-        33.621,
-        -1.625,
-        35.143
-      ],
-      "place": 7098,
-      "country": "MA",
-      "localTrips": 2508561.0,
-      "realm": "morocco"
-    },
-    {
       "id": "alg",
       "name": "Algiers",
       "origin": {
@@ -126422,318 +126344,6 @@
       "realm": "algeria-tunisia"
     },
     {
-      "id": "sfx",
-      "name": "Safi",
-      "kind": "zone",
-      "origin": {
-        "lon": -9.2399,
-        "lat": 32.2882
-      },
-      "center": [
-        -9.2399,
-        32.2882
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -9.483,
-        31.698,
-        -8.205,
-        32.741
-      ],
-      "place": 7130,
-      "country": "MA",
-      "localTrips": 2158590.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "bie",
-      "name": "Beni Mellal",
-      "kind": "zone",
-      "origin": {
-        "lon": -6.3634,
-        "lat": 32.3399
-      },
-      "center": [
-        -6.3634,
-        32.3399
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -6.678,
-        32.111,
-        -5.219,
-        33.502
-      ],
-      "place": 7131,
-      "country": "MA",
-      "localTrips": 2039319.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "elk",
-      "name": "El Kelâat Es-Sraghna",
-      "kind": "zone",
-      "origin": {
-        "lon": -7.4127,
-        "lat": 32.0641
-      },
-      "center": [
-        -7.4127,
-        32.0641
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -8.501,
-        31.6,
-        -6.98,
-        32.833
-      ],
-      "place": 7132,
-      "country": "MA",
-      "localTrips": 1854696.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "mek",
-      "name": "Meknès",
-      "kind": "zone",
-      "origin": {
-        "lon": -5.4824,
-        "lat": 33.9059
-      },
-      "center": [
-        -5.4824,
-        33.9059
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -5.905,
-        33.724,
-        -5.173,
-        34.276
-      ],
-      "place": 7133,
-      "country": "MA",
-      "localTrips": 2086635.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "sii",
-      "name": "Sidi Kacem",
-      "kind": "zone",
-      "origin": {
-        "lon": -5.9599,
-        "lat": 34.5753
-      },
-      "center": [
-        -5.71143,
-        34.22641
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -6.345,
-        34.066,
-        -5.292,
-        34.871
-      ],
-      "place": 7134,
-      "country": "MA",
-      "localTrips": 1697581.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "elj",
-      "name": "El Jadida",
-      "kind": "zone",
-      "origin": {
-        "lon": -8.5112,
-        "lat": 33.2557
-      },
-      "center": [
-        -8.5112,
-        33.2557
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -8.972,
-        32.674,
-        -7.932,
-        33.474
-      ],
-      "place": 7136,
-      "country": "MA",
-      "localTrips": 1886597.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "tto",
-      "name": "Tetouan",
-      "kind": "zone",
-      "origin": {
-        "lon": -5.3479,
-        "lat": 35.579
-      },
-      "center": [
-        -5.3479,
-        35.579
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -5.874,
-        35.188,
-        -5.057,
-        35.941
-      ],
-      "place": 7137,
-      "country": "MA",
-      "localTrips": 1911407.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "err",
-      "name": "Errachidia",
-      "kind": "zone",
-      "origin": {
-        "lon": -4.2329,
-        "lat": 31.4362
-      },
-      "center": [
-        -4.43408,
-        31.92909
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -5.91,
-        29.981,
-        -3.089,
-        33.117
-      ],
-      "place": 7138,
-      "country": "MA",
-      "localTrips": 1544464.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "sbw",
-      "name": "Settat",
-      "kind": "zone",
-      "origin": {
-        "lon": -7.6281,
-        "lat": 33.0048
-      },
-      "center": [
-        -7.6281,
-        33.0048
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -8.102,
-        32.301,
-        -6.831,
-        33.25
-      ],
-      "place": 7139,
-      "country": "MA",
-      "localTrips": 1464634.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "ton",
-      "name": "Taounate",
-      "kind": "zone",
-      "origin": {
-        "lon": -5.2089,
-        "lat": 34.3665
-      },
-      "center": [
-        -5.2089,
-        34.3665
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -5.555,
-        34.021,
-        -4.075,
-        34.858
-      ],
-      "place": 7140,
-      "country": "MA",
-      "localTrips": 1215278.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "cht",
-      "name": "Chtouka-Ait Baha",
-      "kind": "zone",
-      "origin": {
-        "lon": -9.4836,
-        "lat": 30.1764
-      },
-      "center": [
-        -9.4836,
-        30.1764
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -10.032,
-        29.239,
-        -8.578,
-        30.347
-      ],
-      "place": 7141,
-      "country": "MA",
-      "localTrips": 1199349.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "aha",
-      "name": "Al Haouz",
-      "kind": "zone",
-      "origin": {
-        "lon": -7.5242,
-        "lat": 31.4276
-      },
-      "center": [
-        -7.5242,
-        31.4276
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -8.683,
-        30.844,
-        -7.109,
-        31.712
-      ],
-      "place": 7142,
-      "country": "MA",
-      "localTrips": 1099108.0,
-      "realm": "morocco"
-    },
-    {
       "id": "mrz",
       "name": "Markz Mallawi",
       "kind": "zone",
@@ -127306,240 +126916,6 @@
       "realm": "algeria-tunisia"
     },
     {
-      "id": "sef",
-      "name": "Sefrou",
-      "kind": "zone",
-      "origin": {
-        "lon": -4.8298,
-        "lat": 33.8191
-      },
-      "center": [
-        -4.8298,
-        33.8191
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -5.846,
-        32.581,
-        -2.87,
-        34.102
-      ],
-      "place": 7177,
-      "country": "MA",
-      "localTrips": 1802454.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "azi",
-      "name": "Azilal",
-      "kind": "zone",
-      "origin": {
-        "lon": -7.0471,
-        "lat": 31.5823
-      },
-      "center": [
-        -6.57099,
-        31.9593
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -7.343,
-        31.32,
-        -5.754,
-        32.419
-      ],
-      "place": 7178,
-      "country": "MA",
-      "localTrips": 933019.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "kor",
-      "name": "Khouribga",
-      "kind": "zone",
-      "origin": {
-        "lon": -6.9327,
-        "lat": 32.8924
-      },
-      "center": [
-        -6.9327,
-        32.8924
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -7.078,
-        32.6,
-        -6.024,
-        33.257
-      ],
-      "place": 7179,
-      "country": "MA",
-      "localTrips": 1299512.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "kmi",
-      "name": "Khémisset",
-      "kind": "zone",
-      "origin": {
-        "lon": -6.3216,
-        "lat": 33.8885
-      },
-      "center": [
-        -6.07261,
-        33.83029
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -6.886,
-        33.143,
-        -5.692,
-        34.199
-      ],
-      "place": 7180,
-      "country": "MA",
-      "localTrips": 1100555.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "lrc",
-      "name": "Larache",
-      "kind": "zone",
-      "origin": {
-        "lon": -5.9001,
-        "lat": 35.0024
-      },
-      "center": [
-        -5.9001,
-        35.0024
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -6.266,
-        34.899,
-        -5.433,
-        35.485
-      ],
-      "place": 7181,
-      "country": "MA",
-      "localTrips": 1086337.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "tza",
-      "name": "Taza",
-      "kind": "zone",
-      "origin": {
-        "lon": -4.0018,
-        "lat": 34.2099
-      },
-      "center": [
-        -4.0018,
-        34.2099
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -4.615,
-        33.664,
-        -3.558,
-        34.914
-      ],
-      "place": 7182,
-      "country": "MA",
-      "localTrips": 1001518.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "fqu",
-      "name": "Fquih Ben Saleh",
-      "kind": "zone",
-      "origin": {
-        "lon": -6.7048,
-        "lat": 32.2968
-      },
-      "center": [
-        -6.7048,
-        32.2968
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -7.155,
-        32.144,
-        -6.402,
-        32.695
-      ],
-      "place": 7183,
-      "country": "MA",
-      "localTrips": 1083289.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "sir",
-      "name": "Sidi Bennour",
-      "kind": "zone",
-      "origin": {
-        "lon": -8.4195,
-        "lat": 32.6506
-      },
-      "center": [
-        -8.4195,
-        32.6506
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -9.081,
-        32.28,
-        -8.021,
-        32.905
-      ],
-      "place": 7184,
-      "country": "MA",
-      "localTrips": 951141.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "gem",
-      "name": "Guelmim",
-      "kind": "zone",
-      "origin": {
-        "lon": -10.0542,
-        "lat": 28.9908
-      },
-      "center": [
-        -10.0542,
-        28.9908
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -11.803,
-        27.117,
-        -8.646,
-        29.649
-      ],
-      "place": 7185,
-      "country": "MA",
-      "localTrips": 889016.0,
-      "realm": "morocco"
-    },
-    {
       "id": "kmx",
       "name": "Khemis Milana",
       "kind": "zone",
@@ -128110,58 +127486,6 @@
       "country": "EG",
       "localTrips": 1205777.0,
       "realm": "egypt"
-    },
-    {
-      "id": "bci",
-      "name": "Berrechid",
-      "kind": "zone",
-      "origin": {
-        "lon": -7.5753,
-        "lat": 33.2644
-      },
-      "center": [
-        -7.5753,
-        33.2644
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -8.168,
-        32.99,
-        -7.192,
-        33.525
-      ],
-      "place": 7211,
-      "country": "MA",
-      "localTrips": 1079936.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "bsl",
-      "name": "Benslimane",
-      "kind": "zone",
-      "origin": {
-        "lon": -7.1252,
-        "lat": 33.6196
-      },
-      "center": [
-        -7.1252,
-        33.6196
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -7.402,
-        33.176,
-        -6.739,
-        33.851
-      ],
-      "place": 7213,
-      "country": "MA",
-      "localTrips": 417561.0,
-      "realm": "morocco"
     },
     {
       "id": "ela",
@@ -129332,110 +128656,6 @@
       "realm": "egypt"
     },
     {
-      "id": "trt",
-      "name": "Taroudant",
-      "kind": "zone",
-      "origin": {
-        "lon": -9.2122,
-        "lat": 30.3902
-      },
-      "center": [
-        -8.87792,
-        30.47065
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -9.352,
-        28.292,
-        -6.332,
-        31.185
-      ],
-      "place": 7295,
-      "country": "MA",
-      "localTrips": 1978329.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "tih",
-      "name": "Tinghir",
-      "kind": "zone",
-      "origin": {
-        "lon": -5.5348,
-        "lat": 31.5135
-      },
-      "center": [
-        -5.5348,
-        31.5135
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -7.774,
-        29.458,
-        -4.509,
-        32.189
-      ],
-      "place": 7296,
-      "country": "MA",
-      "localTrips": 1927130.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "eso",
-      "name": "Essaouira",
-      "kind": "zone",
-      "origin": {
-        "lon": -9.7644,
-        "lat": 31.5135
-      },
-      "center": [
-        -9.7644,
-        31.5135
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -9.865,
-        30.767,
-        -8.24,
-        31.959
-      ],
-      "place": 7297,
-      "country": "MA",
-      "localTrips": 1591698.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "lau",
-      "name": "Laayoune",
-      "kind": "zone",
-      "origin": {
-        "lon": -13.104,
-        "lat": 27.1923
-      },
-      "center": [
-        -13.104,
-        27.1923
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -13.647,
-        25.975,
-        -8.645,
-        28.23
-      ],
-      "place": 7298,
-      "country": "MA",
-      "localTrips": 568413.0,
-      "realm": "morocco"
-    },
-    {
       "id": "oue",
       "name": "Oued Ed-Dahab",
       "kind": "zone",
@@ -129459,32 +128679,6 @@
       "place": 7299,
       "country": "MA",
       "localTrips": 382768.0,
-      "realm": "morocco"
-    },
-    {
-      "id": "fig",
-      "name": "Figuig",
-      "kind": "zone",
-      "origin": {
-        "lon": -1.9577,
-        "lat": 32.5383
-      },
-      "center": [
-        -1.9577,
-        32.5383
-      ],
-      "zoom": 10.5,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -4.041,
-        31.691,
-        -0.977,
-        33.771
-      ],
-      "place": 7300,
-      "country": "MA",
-      "localTrips": 256479.0,
       "realm": "morocco"
     },
     {
@@ -165162,6 +164356,989 @@
       "country": "NZ",
       "localTrips": 2539584.0,
       "realm": "new-zealand"
+    },
+    {
+      "id": "cas",
+      "name": "Casablanca",
+      "origin": {
+        "lon": -7.5247,
+        "lat": 33.5676
+      },
+      "center": [
+        -7.5247,
+        33.5676
+      ],
+      "zoom": 11.2,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -7.903,
+        33.25,
+        -7.254,
+        33.752
+      ],
+      "place": 9581,
+      "country": "MA",
+      "localTrips": 11918860.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "rab",
+      "name": "Rabat",
+      "origin": {
+        "lon": -6.8191,
+        "lat": 33.984
+      },
+      "center": [
+        -6.8191,
+        33.984
+      ],
+      "zoom": 11.2,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -7.145,
+        33.527,
+        -6.451,
+        34.18
+      ],
+      "place": 9582,
+      "country": "MA",
+      "localTrips": 5780976.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "mae",
+      "name": "Marrakesh",
+      "origin": {
+        "lon": -7.9865,
+        "lat": 31.6339
+      },
+      "center": [
+        -7.9865,
+        31.6339
+      ],
+      "zoom": 11.2,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -8.448,
+        31.345,
+        -7.714,
+        32.098
+      ],
+      "place": 9583,
+      "country": "MA",
+      "localTrips": 3662995.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "tae",
+      "name": "Tangier",
+      "origin": {
+        "lon": -5.8205,
+        "lat": 35.7453
+      },
+      "center": [
+        -5.8205,
+        35.7453
+      ],
+      "zoom": 11.2,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -6.127,
+        35.287,
+        -5.355,
+        35.933
+      ],
+      "place": 9584,
+      "country": "MA",
+      "localTrips": 3428767.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "fez",
+      "name": "Fez",
+      "origin": {
+        "lon": -4.9614,
+        "lat": 34.0535
+      },
+      "center": [
+        -4.9614,
+        34.0535
+      ],
+      "zoom": 11.2,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -5.455,
+        33.827,
+        -4.726,
+        34.337
+      ],
+      "place": 9585,
+      "country": "MA",
+      "localTrips": 3679231.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "agd",
+      "name": "Agadir",
+      "kind": "zone",
+      "origin": {
+        "lon": -9.5386,
+        "lat": 30.3646
+      },
+      "center": [
+        -9.5386,
+        30.3646
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -9.912,
+        30.243,
+        -9.2,
+        30.957
+      ],
+      "place": 9586,
+      "country": "MA",
+      "localTrips": 3196631.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "ndo",
+      "name": "Nador",
+      "kind": "zone",
+      "origin": {
+        "lon": -2.934,
+        "lat": 35.1682
+      },
+      "center": [
+        -2.934,
+        35.1682
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -4.131,
+        33.354,
+        -2.245,
+        35.459
+      ],
+      "place": 9587,
+      "country": "MA",
+      "localTrips": 2842669.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "ket",
+      "name": "Kenitra",
+      "kind": "zone",
+      "origin": {
+        "lon": -6.5861,
+        "lat": 34.2621
+      },
+      "center": [
+        -6.5861,
+        34.2621
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -6.753,
+        34.079,
+        -5.738,
+        35.036
+      ],
+      "place": 9588,
+      "country": "MA",
+      "localTrips": 2685485.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "chu",
+      "name": "Chefchaouen",
+      "kind": "zone",
+      "origin": {
+        "lon": -5.2632,
+        "lat": 35.1682
+      },
+      "center": [
+        -5.2632,
+        35.1682
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -5.82,
+        34.486,
+        -3.781,
+        35.454
+      ],
+      "place": 9589,
+      "country": "MA",
+      "localTrips": 2173680.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "ouj",
+      "name": "Oujda-Angad",
+      "kind": "zone",
+      "origin": {
+        "lon": -1.9095,
+        "lat": 34.6886
+      },
+      "center": [
+        -1.9095,
+        34.6886
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -2.827,
+        33.621,
+        -1.625,
+        35.143
+      ],
+      "place": 9590,
+      "country": "MA",
+      "localTrips": 2510712.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "trt",
+      "name": "Taroudant",
+      "kind": "zone",
+      "origin": {
+        "lon": -9.2122,
+        "lat": 30.3902
+      },
+      "center": [
+        -9.2122,
+        30.3902
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -9.352,
+        28.292,
+        -6.332,
+        31.185
+      ],
+      "place": 9591,
+      "country": "MA",
+      "localTrips": 1972489.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "sfx",
+      "name": "Safi",
+      "kind": "zone",
+      "origin": {
+        "lon": -9.2399,
+        "lat": 32.2882
+      },
+      "center": [
+        -9.2399,
+        32.2882
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -9.483,
+        31.698,
+        -8.205,
+        32.741
+      ],
+      "place": 9592,
+      "country": "MA",
+      "localTrips": 2175742.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "bie",
+      "name": "Beni Mellal",
+      "kind": "zone",
+      "origin": {
+        "lon": -6.3634,
+        "lat": 32.3399
+      },
+      "center": [
+        -6.3634,
+        32.3399
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -6.678,
+        32.111,
+        -5.219,
+        33.502
+      ],
+      "place": 9593,
+      "country": "MA",
+      "localTrips": 2040535.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "tih",
+      "name": "Tinghir",
+      "kind": "zone",
+      "origin": {
+        "lon": -5.5348,
+        "lat": 31.5135
+      },
+      "center": [
+        -5.5348,
+        31.5135
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -7.774,
+        29.458,
+        -4.509,
+        32.189
+      ],
+      "place": 9594,
+      "country": "MA",
+      "localTrips": 1924265.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "mek",
+      "name": "Meknès",
+      "kind": "zone",
+      "origin": {
+        "lon": -5.4824,
+        "lat": 33.9059
+      },
+      "center": [
+        -5.4824,
+        33.9059
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -5.905,
+        33.724,
+        -5.173,
+        34.276
+      ],
+      "place": 9595,
+      "country": "MA",
+      "localTrips": 2085322.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "sii",
+      "name": "Sidi Kacem",
+      "kind": "zone",
+      "origin": {
+        "lon": -5.9599,
+        "lat": 34.5753
+      },
+      "center": [
+        -5.9599,
+        34.5753
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -6.345,
+        34.066,
+        -5.292,
+        34.871
+      ],
+      "place": 9596,
+      "country": "MA",
+      "localTrips": 1699914.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "eso",
+      "name": "Essaouira",
+      "kind": "zone",
+      "origin": {
+        "lon": -9.7644,
+        "lat": 31.5135
+      },
+      "center": [
+        -9.7644,
+        31.5135
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -9.865,
+        30.767,
+        -8.24,
+        31.959
+      ],
+      "place": 9597,
+      "country": "MA",
+      "localTrips": 1591695.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "elj",
+      "name": "El Jadida",
+      "kind": "zone",
+      "origin": {
+        "lon": -8.5112,
+        "lat": 33.2557
+      },
+      "center": [
+        -8.5112,
+        33.2557
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -8.972,
+        32.674,
+        -7.932,
+        33.474
+      ],
+      "place": 9598,
+      "country": "MA",
+      "localTrips": 1889148.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "tto",
+      "name": "Tetouan",
+      "kind": "zone",
+      "origin": {
+        "lon": -5.3479,
+        "lat": 35.579
+      },
+      "center": [
+        -5.3479,
+        35.579
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -5.874,
+        35.188,
+        -5.057,
+        35.941
+      ],
+      "place": 9599,
+      "country": "MA",
+      "localTrips": 1923303.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "err",
+      "name": "Errachidia",
+      "kind": "zone",
+      "origin": {
+        "lon": -4.2329,
+        "lat": 31.4362
+      },
+      "center": [
+        -4.2329,
+        31.4362
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -5.91,
+        29.981,
+        -3.089,
+        33.117
+      ],
+      "place": 9600,
+      "country": "MA",
+      "localTrips": 1543689.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "sef",
+      "name": "Sefrou",
+      "kind": "zone",
+      "origin": {
+        "lon": -4.8298,
+        "lat": 33.8191
+      },
+      "center": [
+        -4.8298,
+        33.8191
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -5.846,
+        32.581,
+        -2.87,
+        34.102
+      ],
+      "place": 9601,
+      "country": "MA",
+      "localTrips": 1802558.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "elk",
+      "name": "El Kelâat Es-Sraghna",
+      "kind": "zone",
+      "origin": {
+        "lon": -7.4127,
+        "lat": 32.0641
+      },
+      "center": [
+        -7.4127,
+        32.0641
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -8.501,
+        31.6,
+        -6.98,
+        32.833
+      ],
+      "place": 9602,
+      "country": "MA",
+      "localTrips": 1858636.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "sbw",
+      "name": "Settat",
+      "kind": "zone",
+      "origin": {
+        "lon": -7.6281,
+        "lat": 33.0048
+      },
+      "center": [
+        -7.6281,
+        33.0048
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -8.102,
+        32.301,
+        -6.831,
+        33.25
+      ],
+      "place": 9603,
+      "country": "MA",
+      "localTrips": 1457580.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "ton",
+      "name": "Taounate",
+      "kind": "zone",
+      "origin": {
+        "lon": -5.2089,
+        "lat": 34.3665
+      },
+      "center": [
+        -5.2089,
+        34.3665
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -5.555,
+        34.021,
+        -4.075,
+        34.858
+      ],
+      "place": 9604,
+      "country": "MA",
+      "localTrips": 1215719.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "azi",
+      "name": "Azilal",
+      "kind": "zone",
+      "origin": {
+        "lon": -7.0471,
+        "lat": 31.5823
+      },
+      "center": [
+        -7.0471,
+        31.5823
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -7.343,
+        31.32,
+        -5.754,
+        32.419
+      ],
+      "place": 9605,
+      "country": "MA",
+      "localTrips": 935434.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "bci",
+      "name": "Berrechid",
+      "kind": "zone",
+      "origin": {
+        "lon": -7.5753,
+        "lat": 33.2644
+      },
+      "center": [
+        -7.5753,
+        33.2644
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -8.168,
+        32.99,
+        -7.192,
+        33.525
+      ],
+      "place": 9606,
+      "country": "MA",
+      "localTrips": 1090146.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "kor",
+      "name": "Khouribga",
+      "kind": "zone",
+      "origin": {
+        "lon": -6.9327,
+        "lat": 32.8924
+      },
+      "center": [
+        -6.9327,
+        32.8924
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -7.078,
+        32.6,
+        -6.024,
+        33.257
+      ],
+      "place": 9607,
+      "country": "MA",
+      "localTrips": 1297164.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "kmi",
+      "name": "Khémisset",
+      "kind": "zone",
+      "origin": {
+        "lon": -6.3216,
+        "lat": 33.8885
+      },
+      "center": [
+        -6.3216,
+        33.8885
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -6.886,
+        33.143,
+        -5.692,
+        34.199
+      ],
+      "place": 9608,
+      "country": "MA",
+      "localTrips": 1099812.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "lrc",
+      "name": "Larache",
+      "kind": "zone",
+      "origin": {
+        "lon": -5.9001,
+        "lat": 35.0024
+      },
+      "center": [
+        -5.9001,
+        35.0024
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -6.266,
+        34.899,
+        -5.433,
+        35.485
+      ],
+      "place": 9609,
+      "country": "MA",
+      "localTrips": 1084117.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "tza",
+      "name": "Taza",
+      "kind": "zone",
+      "origin": {
+        "lon": -4.0018,
+        "lat": 34.2099
+      },
+      "center": [
+        -4.0018,
+        34.2099
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -4.615,
+        33.664,
+        -3.558,
+        34.914
+      ],
+      "place": 9610,
+      "country": "MA",
+      "localTrips": 1004318.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "cht",
+      "name": "Chtouka-Ait Baha",
+      "kind": "zone",
+      "origin": {
+        "lon": -9.4836,
+        "lat": 30.1764
+      },
+      "center": [
+        -9.4836,
+        30.1764
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -10.032,
+        29.239,
+        -8.578,
+        30.347
+      ],
+      "place": 9611,
+      "country": "MA",
+      "localTrips": 1201071.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "aha",
+      "name": "Al Haouz",
+      "kind": "zone",
+      "origin": {
+        "lon": -7.5242,
+        "lat": 31.4276
+      },
+      "center": [
+        -7.5242,
+        31.4276
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -8.683,
+        30.844,
+        -7.109,
+        31.712
+      ],
+      "place": 9612,
+      "country": "MA",
+      "localTrips": 1096210.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "fqu",
+      "name": "Fquih Ben Saleh",
+      "kind": "zone",
+      "origin": {
+        "lon": -6.7048,
+        "lat": 32.2968
+      },
+      "center": [
+        -6.7048,
+        32.2968
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -7.155,
+        32.144,
+        -6.402,
+        32.695
+      ],
+      "place": 9613,
+      "country": "MA",
+      "localTrips": 1087682.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "sir",
+      "name": "Sidi Bennour",
+      "kind": "zone",
+      "origin": {
+        "lon": -8.4195,
+        "lat": 32.6506
+      },
+      "center": [
+        -8.4195,
+        32.6506
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -9.081,
+        32.28,
+        -8.021,
+        32.905
+      ],
+      "place": 9614,
+      "country": "MA",
+      "localTrips": 952619.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "gem",
+      "name": "Guelmim",
+      "kind": "zone",
+      "origin": {
+        "lon": -10.0542,
+        "lat": 28.9908
+      },
+      "center": [
+        -10.0542,
+        28.9908
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -11.803,
+        27.117,
+        -8.646,
+        29.649
+      ],
+      "place": 9615,
+      "country": "MA",
+      "localTrips": 888875.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "lau",
+      "name": "Laayoune",
+      "kind": "zone",
+      "origin": {
+        "lon": -13.104,
+        "lat": 27.1923
+      },
+      "center": [
+        -13.104,
+        27.1923
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -13.647,
+        25.975,
+        -8.645,
+        28.23
+      ],
+      "place": 9616,
+      "country": "MA",
+      "localTrips": 570707.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "bsl",
+      "name": "Benslimane",
+      "kind": "zone",
+      "origin": {
+        "lon": -7.1252,
+        "lat": 33.6196
+      },
+      "center": [
+        -7.1252,
+        33.6196
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -7.402,
+        33.176,
+        -6.739,
+        33.851
+      ],
+      "place": 9617,
+      "country": "MA",
+      "localTrips": 423058.0,
+      "realm": "morocco"
+    },
+    {
+      "id": "fig",
+      "name": "Figuig",
+      "kind": "zone",
+      "origin": {
+        "lon": -1.9577,
+        "lat": 32.5383
+      },
+      "center": [
+        -1.9577,
+        32.5383
+      ],
+      "zoom": 10.5,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -4.038,
+        31.691,
+        -0.977,
+        33.714
+      ],
+      "place": 9618,
+      "country": "MA",
+      "localTrips": 256288.0,
+      "realm": "morocco"
     }
   ]
 }
