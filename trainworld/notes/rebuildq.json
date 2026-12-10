@@ -4017,8 +4017,7 @@
         "t3501-air"
       ],
       "est_min": 2,
-      "note": "moves whole units between rows, updates zone-names (khy -> Khasavyurt, boy -> Botlikh), and sets every touched row planned; the wave jobs after it rebuild them (notes/T-5056.md)",
-      "hold": "T-5725 12-10 (world data orch 23): plan_edit reads extents.geojson, gone since the 12-07 wipe; it would fail and block the chain. Lift when T-5725's extents-on-read lands (notes/T-5725-design.md)"
+      "note": "moves whole units between rows, updates zone-names (khy -> Khasavyurt, boy -> Botlikh), and sets every touched row planned; the wave jobs after it rebuild them (notes/T-5056.md)"
     },
     {
       "id": "t3033-ru-w1",
@@ -4669,8 +4668,7 @@
         "jp-join"
       ],
       "est_min": 2,
-      "note": "hold lifted 12-09 23:55 (world data orch 23): her 11-30 call (DECISIONS: merge Feni Sadar into Cumilla); dry run clean (7 units, com 15.35M -> 15.48M people, one piece); after jp-join so Japan goes first (her 12-09 20:55). Retires fed into com in world_plan.json and extents.geojson, adds Feni Sadar alias to com in zone-names.json, and sets com planned; t3033-bd-w1 unregisters fed before t3033-bd-w2 rebuilds com",
-      "hold": "T-5725 12-10 (world data orch 23): plan_edit reads extents.geojson, gone since the 12-07 wipe; it would fail and block the chain. Lift when T-5725's extents-on-read lands (notes/T-5725-design.md)"
+      "note": "hold lifted 12-09 23:55 (world data orch 23): her 11-30 call (DECISIONS: merge Feni Sadar into Cumilla); dry run clean (7 units, com 15.35M -> 15.48M people, one piece); after jp-join so Japan goes first (her 12-09 20:55). Retires fed into com in world_plan.json and extents.geojson, adds Feni Sadar alias to com in zone-names.json, and sets com planned; t3033-bd-w1 unregisters fed before t3033-bd-w2 rebuilds com"
     },
     {
       "id": "t3033-bd-w1",
@@ -5634,8 +5632,7 @@
         "plan"
       ],
       "est_min": 1,
-      "note": "refuses if hma is not a shipped zone row; hold lifted 11-30 after Anita's approval",
-      "hold": "T-5725 12-07 (maps-17 subagent): stays adjacent to t4687-pe-replan, a world_plan.py zones replan, which fails with extents.geojson gone (T-5725); lift both once extents are rebuilt"
+      "note": "refuses if hma is not a shipped zone row; hold lifted 11-30 after Anita's approval"
     },
     {
       "id": "t4687-pe-replan",
@@ -5699,7 +5696,8 @@
         "t4687-pe-replan"
       ],
       "est_min": 90,
-      "note": "zone_successors writes app/src/game/zone-successors.json for the 8 retired ids: the orchestrator commits it with the registry"
+      "note": "zone_successors writes app/src/game/zone-successors.json for the 8 retired ids: the orchestrator commits it with the registry",
+      "hold": "T-5725 12-10 (world data orch 23): res-9: one-row rebuilds fault at the join while the unit's other members lack res-9 copies (lost 12-07); widen to every Peru row (--rebuild), since after the --replan Peru's kept shipped rows have no res-9 copy before lifting (notes/T-5725-design.md, Releasing the jobs)"
     },
     {
       "id": "t4703-mn-plan",
@@ -7379,8 +7377,7 @@
       ],
       "when": "any",
       "est_min": 5,
-      "note": "without --replan, all shipped Ukrainian zone rows stay untouched and only kyi grows by Yasnohorodska (509), Bohdanivska (273), Rovivska (335), Rudnie-Dymerska (250) and Liubymivska (157) (377 km2, 1,524 people; notes/T-3375.md); runs from main tree (needs citybrowser UCDB and writes extents.geojson)",
-      "hold": "T-5725 12-07 (maps-17 subagent): world_plan.py zones needs extents.geojson, gone since the 13:50 wipe (T-5725); lift once extents are rebuilt (and t3375-kyi then needs Ukraine's unit widened, 29 members without res-9)"
+      "note": "without --replan, all shipped Ukrainian zone rows stay untouched and only kyi grows by Yasnohorodska (509), Bohdanivska (273), Rovivska (335), Rudnie-Dymerska (250) and Liubymivska (157) (377 km2, 1,524 people; notes/T-3375.md); runs from main tree (needs citybrowser UCDB and writes extents.geojson)"
     },
     {
       "id": "t3375-kyi",
@@ -7416,7 +7413,8 @@
       ],
       "est_min": 90,
       "need_gb": 2,
-      "note": "world_run --rebuild accepts planned rows (REBUILD_FROM includes planned) so it backs up Ukraine's solve unit via backup.py even after t3375-ua-plan sets kyi planned; notes/T-3375.md"
+      "note": "world_run --rebuild accepts planned rows (REBUILD_FROM includes planned) so it backs up Ukraine's solve unit via backup.py even after t3375-ua-plan sets kyi planned; notes/T-3375.md",
+      "hold": "T-5725 12-10 (world data orch 23): res-9: one-row rebuilds fault at the join while the unit's other members lack res-9 copies (lost 12-07); widen to Ukraine's unit (29 members without res-9) before lifting (notes/T-5725-design.md, Releasing the jobs)"
     },
     {
       "id": "t5571-de-plan",
@@ -7438,7 +7436,7 @@
       "after": [],
       "est_min": 2,
       "note": "sets mun and rse planned; the rebuild job after it takes them",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit | T-5725 12-07 (maps-17 subagent): plan_edit.py reads state.pkl and extents.geojson from data/work/worldplan: extents.geojson is gone (T-5725) and state.pkl is still building; hold until both are back and the kit points at data/built; its builds then need their units widened for res9"
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan notes/T-5548-plan.md section 4): fold into the no-cut rule; widen to the whole unit and run after T-5548's values commit"
     },
     {
       "id": "t5571-de-w1",
@@ -7529,8 +7527,7 @@
       "when": "any",
       "after": [],
       "est_min": 2,
-      "note": "sets dop and ben planned; the two builds after it",
-      "hold": "T-5725 12-07 (maps-17 subagent): plan_edit.py reads state.pkl and extents.geojson from data/work/worldplan: extents.geojson is gone (T-5725) and state.pkl is still building; hold until both are back and the kit points at data/built; its builds then need their units widened for res9"
+      "note": "sets dop and ben planned; the two builds after it"
     },
     {
       "id": "t5571-in-w1",
@@ -7564,7 +7561,8 @@
         "t5571-in-plan"
       ],
       "est_min": 60,
-      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
+      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo",
+      "hold": "T-5725 12-10 (world data orch 23): res-9: one-row rebuilds fault at the join while the unit's other members lack res-9 copies (lost 12-07); widen to Bengaluru's unit before lifting (notes/T-5725-design.md, Releasing the jobs)"
     },
     {
       "id": "t5571-in-w2",
@@ -7619,8 +7617,7 @@
       "when": "any",
       "after": [],
       "est_min": 2,
-      "note": "sets bdh and var planned; the two builds after it",
-      "hold": "T-5725 12-07 (maps-17 subagent): plan_edit.py reads state.pkl and extents.geojson from data/work/worldplan: extents.geojson is gone (T-5725) and state.pkl is still building; hold until both are back and the kit points at data/built; its builds then need their units widened for res9"
+      "note": "sets bdh and var planned; the two builds after it"
     },
     {
       "id": "t5571-in-vns-w1",
@@ -7654,7 +7651,8 @@
         "t5571-in-vns-plan"
       ],
       "est_min": 40,
-      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
+      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo",
+      "hold": "T-5725 12-10 (world data orch 23): res-9: one-row rebuilds fault at the join while the unit's other members lack res-9 copies (lost 12-07); widen to Varanasi's unit before lifting (notes/T-5725-design.md, Releasing the jobs)"
     },
     {
       "id": "t5571-in-vns-w2",
@@ -7709,8 +7707,7 @@
       "when": "any",
       "after": [],
       "est_min": 2,
-      "note": "sets wae and sac planned; the two builds after it",
-      "hold": "T-5725 12-07 (maps-17 subagent): plan_edit.py reads state.pkl and extents.geojson from data/work/worldplan: extents.geojson is gone (T-5725) and state.pkl is still building; hold until both are back and the kit points at data/built; its builds then need their units widened for res9"
+      "note": "sets wae and sac planned; the two builds after it"
     },
     {
       "id": "t5571-bo-w1",
@@ -7744,7 +7741,8 @@
         "t5571-bo-plan"
       ],
       "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
+      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo",
+      "hold": "T-5725 12-10 (world data orch 23): res-9: one-row rebuilds fault at the join while the unit's other members lack res-9 copies (lost 12-07); widen to Warnes's unit before lifting (notes/T-5725-design.md, Releasing the jobs)"
     },
     {
       "id": "t5571-bo-w2",
@@ -7799,8 +7797,7 @@
       "when": "any",
       "after": [],
       "est_min": 2,
-      "note": "sets txl and isl planned; the two builds after it",
-      "hold": "T-5725 12-07 (maps-17 subagent): plan_edit.py reads state.pkl and extents.geojson from data/work/worldplan: extents.geojson is gone (T-5725) and state.pkl is still building; hold until both are back and the kit points at data/built; its builds then need their units widened for res9"
+      "note": "sets txl and isl planned; the two builds after it"
     },
     {
       "id": "t5571-pk-w1",
@@ -7834,7 +7831,8 @@
         "t5571-pk-plan"
       ],
       "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
+      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo",
+      "hold": "T-5725 12-10 (world data orch 23): res-9: one-row rebuilds fault at the join while the unit's other members lack res-9 copies (lost 12-07); widen to Islamabad's unit before lifting (notes/T-5725-design.md, Releasing the jobs)"
     },
     {
       "id": "t5571-pk-w2",
@@ -7890,7 +7888,7 @@
       "after": [],
       "est_min": 2,
       "note": "retires fii into hef in the plan, sets hef planned",
-      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit | T-5725 12-07 (maps-17 subagent): plan_edit.py reads state.pkl and extents.geojson from data/work/worldplan: extents.geojson is gone (T-5725) and state.pkl is still building; hold until both are back and the kit points at data/built; its builds then need their units widened for res9"
+      "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit"
     },
     {
       "id": "t5571-cn-hfe-ret",
@@ -7975,8 +7973,7 @@
       "when": "any",
       "after": [],
       "est_min": 2,
-      "note": "retires knd into phn in the plan, sets phn planned",
-      "hold": "T-5725 12-07 (maps-17 subagent): plan_edit.py reads state.pkl and extents.geojson from data/work/worldplan: extents.geojson is gone (T-5725) and state.pkl is still building; hold until both are back and the kit points at data/built; its builds then need their units widened for res9"
+      "note": "retires knd into phn in the plan, sets phn planned"
     },
     {
       "id": "t5571-kh-ret",
@@ -8038,7 +8035,8 @@
         "t5571-kh-ret"
       ],
       "est_min": 30,
-      "note": "retired row gives nothing; exit 3 names the restore.py undo"
+      "note": "retired row gives nothing; exit 3 names the restore.py undo",
+      "hold": "T-5725 12-10 (world data orch 23): res-9: one-row rebuilds fault at the join while the unit's other members lack res-9 copies (lost 12-07); widen to Cambodia's unit (fold with t2107-kh into one Cambodia rebuild) before lifting (notes/T-5725-design.md, Releasing the jobs)"
     },
     {
       "id": "t5548-jp-dry",

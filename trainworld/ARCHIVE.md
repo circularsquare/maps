@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5725 [P1] {L:world-tooling} World plan extents back after the 12-07 wipe (2026-12-10): plan extents are computed from each row's units when read (osm_units.row_extents, 62fe8d543), no extents file is stored. The rest the builder left (ruff, releasing the 9 held jobs) the orchestrator did: ruff clean, 9 lifted, 7 first builds held for res-9 widening under their own tasks. notes/T-5725-design.md.
+- T-6071 [P2] {L:world-tooling} Disk watch skips the joint solves' working copies (2026-12-10): board/watch.py skips data/built/solve in its listing and its comparison; a test shows other data/built losses still alarm. Close check (Neon): done.
+- T-6072 [P2] {L:checks} Launch accepts a plan check verdict however it's formatted (2026-12-10): tasks.py PLAN_VERDICT matches the verdict anywhere in the file unless it also says simpler exists; tests cover Neon's numbered, bolded form. Close check (Neon): done.
 - T-5840 [P1] {L:accounts-server} Server save check follows the game's save format again (2026-12-10): shonei-server 78f488d deployed 12-10 12:10 from a clean export (the folder's uncommitted T-4332 and noritetsu work not shipped); save check reads the outer shape only (check version 4); service active; pushed.
 - T-5819 [P2] {L:checks} Probe script mistakes fail with the fix named (2026-12-10): closed without code: merged into T-5820 (artifacts/trainworld/review/checks-line-review-2026-12-10.md)
 - T-5792 [P2] {L:checks} Spinning alert forgets failures fixed after a resume (2026-12-10): closed without code: merged into T-5802 (artifacts/trainworld/review/checks-line-review-2026-12-10.md)
