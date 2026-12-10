@@ -683,7 +683,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5686 [P1] {L:track-rework} {after:T-5684} Sort stops, shift-click and drag hints on the pricer
   - Context: Landing 4 of notes/T-5537-reslice.md with Carbon fixes 3-4. Sort stops and shift-click place stations with best_runs on existing track, other stations before ones on one-way track; drag hints price only the gap under the pointer (her 12-08 yes); order_fault on the pricer; no_route gets a directed reach walk; the no-room path and relaxed_insert_stops go. About 100 minutes, Neon.
   - Goal: Sort stops gives the quickest round trip, and shift-click and the panel's drag colours match what the edit builds
-- T-5687 [P1] {L:track-rework} {after:T-5683, T-5877 and T-5916} Delete the rest of the stop router
+- T-5687 [P1] {L:track-rework} {after:T-5683, T-5877, T-5916 and T-6023} Delete the rest of the stop router
   - Context: The chain's final delete (notes/T-5537-reslice.md landing 9). Run-once lines (one-way loops, balloons) route with CycleInput::on_track on load; bench.rs and lanes_parity move to route_cycle; route, the hop searches (find_hop, route_hops_t, route_exact_hops, route_hops_relaxed), order_cost with T-1899's metre charge, perdir.rs' route_legs family, the line_ones and line_plats caches and the insertStop worker query go. Delete, about 90 minutes, Neon.
   - Goal: No stop router left beside the one router
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
@@ -723,6 +723,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-08 (artifacts/trainworld/review/her-2026-12-08-2300/one-way-stop-boarding-only.png): a split station's stop shows one half dot, as one-way stops do, but its hover offers boarding only for the missing half. Not urgent.
   - Goal: A one-way stop's hover offers boarding or alighting only for the way that stops there
 - T-5919 [P2] {L:track-rework} {after:T-5916, T-5687 and T-5855} Recheck the six track reports closed 12-07 as moot
+- T-6020 [P1] {L:track-rework} Track rules state the exact and normal principle once
+  - Context: Her 12-09 answers to the track audit (artifacts/trainworld/review/track-consistency-audit-2026-12-09.md): head docs/track-rules.md with its section 3 principle and drop the rows it replaces; add quickest-slot stop placement as a D row ('thats a planned divergence'); record the 1.5 s spreading band as hers for now; delete the six reversed DECISIONS entries. Docs only, about 30 min.
+  - Goal: One paragraph in track-rules.md decides exact against normal behaviour, and DECISIONS.md holds no reversed entries
+- T-6021 [P1] {L:track-rework} Normal lines may reverse partway when that is quicker
+  - Context: Her 12-09 answer to the track audit: 'yup! def. would make it simpler too.' On normal lines cost alone decides, so the reversal caps go: rows E10 and E20 and their two unwritten copies (audit table rows). Exact lines are unaffected. Needs a plan; about 60 min, Neon, NYC figure diff at landing.
+  - Goal: On a normal line no rule caps partway reversals; the quickest cycle wins
+- T-6022 [P1] {L:track-rework} {after:T-6017} What the player sets on a normal line stays fixed
+  - Context: Her 12-09 answer to the track audit: 'for simplicity we can just treat these as exact.' A shift-clicked one-way stop, a platform circle pick and a waypoint on a normal line stay fixed: a later click never flips them, and an unreachable waypoint breaks the line instead of being dropped (row E5). Needs a plan; about 60 min, Neon.
+  - Goal: Nothing the player set by hand on a normal line changes by itself; when it can't be honoured the line shows broken
+- T-6023 [P1] {L:track-rework} Stops split between runs by the one router everywhere
+  - Context: T-5684's follow-up (notes/T-5684-plan.md section 11, notes/T-5684-design-2.md round 2): autofill_in still splits a line with no path hint on the old router, so an old save can load with run 0 turning back (t3672's no-turnback assert comes back here); plus the one-router loop check and the T-5685 memo wrappers. About 75 min, Neon; before T-5687.
+  - Goal: Load and every edit split a line's stops between runs from the one router's route, and t3672's no-turnback check passes again
   - Context: Six player reports were closed on 12-07 as moot, expecting the track rework to fix them. Once T-5916, T-5687 and T-5855 land, recheck each in a game run (no code). notes/T-5863-plan.md section C. Sonnet, about 45 min.
   - Goal: Each of the six reports is confirmed fixed on master, or reopened with what still shows
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
