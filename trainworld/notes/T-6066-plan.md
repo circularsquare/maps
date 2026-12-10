@@ -1,5 +1,7 @@
 # T-6066 plan: one width rule for every track in every view
 
+Call made mid-build (orchestrator 12, from Neon's review, artifacts/trainworld/gemini/t6066-review.md): preview strokes (`u_kind 2`: picked track's band, delete and drag previews) take `LINE_K`, so they sit around the lines under them on every piece; two ramp helpers (`trackRampPx`, `lineRampPx`) join `strokeWidth.ts` for the shader.
+
 Written 12-10 against master 30b74fdbd. Diagnosis: `artifacts/trainworld/review/track-width-diagnosis-2026-12-10.md`
 (why T-5265 didn't hold: T-5750's `lfd = member ? 1 : lfw`, b8dbf7aea). Her rule, 12-10 ~12:50: "lets have all 3 of
 these cases be same width yes" (bare track drawn track by track; far out, a double or quad as one stroke; coloured
