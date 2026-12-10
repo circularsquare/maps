@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5840 [P1] {L:accounts-server} Server save check follows the game's save format again (2026-12-10): shonei-server 78f488d deployed 12-10 12:10 from a clean export (the folder's uncommitted T-4332 and noritetsu work not shipped); save check reads the outer shape only (check version 4); service active; pushed.
 - T-5819 [P2] {L:checks} Probe script mistakes fail with the fix named (2026-12-10): closed without code: merged into T-5820 (artifacts/trainworld/review/checks-line-review-2026-12-10.md)
 - T-5792 [P2] {L:checks} Spinning alert forgets failures fixed after a resume (2026-12-10): closed without code: merged into T-5802 (artifacts/trainworld/review/checks-line-review-2026-12-10.md)
 - T-5737 [P2] {L:checks} Real-network test saves live in data/built (2026-12-10): closed without code: merged into T-5791 (artifacts/trainworld/review/checks-line-review-2026-12-10.md)
