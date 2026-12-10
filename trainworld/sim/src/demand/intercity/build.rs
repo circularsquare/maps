@@ -156,6 +156,8 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
     let mut site_park: Vec<f32> = vec![];
     let mut site_u: Vec<f64> = vec![];
     let mut site_mult: Vec<(f64, f64)> = vec![];
+    // each zone's resort-town visits a year (`set_tourism`), up to the last zone that has any
+    let mut resort: Vec<f64> = vec![];
     let mut pack_first_zone: Vec<usize> = vec![0; np];
     let mut pack_first_site: Vec<usize> = vec![0; np];
     let (mut site_land, mut land_codes, mut land_code): (Vec<(u32, u32)>, Vec<i64>, HashMap<i64, u32>) = (vec![], vec![], HashMap::new());
@@ -269,11 +271,18 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         }
         // T-3280: resort towns' attraction, people counted as the world field counts them (times income)
         if !zin.zone_tw.is_empty() {
-            if zin.zone_tw.len() != nz || zin.zone_tw.iter().any(|v| !v.is_finite() || *v < 0.) {
+            if zin.zone_tw.len() != nz || zin.zone_tw.iter().any(|v| !v.is_finite() || *v < 0.) || !zin.tw_beta.is_finite() || zin.tw_beta < 0. {
                 return Err(format!("place {place}: invalid resort attraction"));
             }
             for k in 0..nz {
                 mz[first + k].a += zin.zone_tw[k] * s_inc;
+            }
+            // T-6048: and their visits a year, raw (not times income), for the zones' touristiness
+            if zin.tw_beta > 0. {
+                resort.resize(first + nz, 0.);
+                for k in 0..nz {
+                    resort[first + k] = zin.zone_tw[k] * 365. / zin.tw_beta;
+                }
             }
         }
         for k in 0..nz {
@@ -675,7 +684,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
     // ---- each 600 m square's site
     let site_key = SiteKeys::of((0..m.n_sites()).map(|s| m.site_key_of(s)));
     m.site_key = site_key;
-    m.set_tourism(&attractions);
+    m.set_tourism(&attractions, &resort);
     Ok(m)
 }
 /// T-4721: each of the `n` zones' `Streets`, from the groups' sites (`cell_zone`: each global site's

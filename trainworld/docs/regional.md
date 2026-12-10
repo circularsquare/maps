@@ -103,7 +103,10 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   19), so Hakone 3,038 -> 32,556 against 36,638, Atami 2,586 -> 9,511 against 11,199. Towns that are cities
   too (Kamakura, Otaru, Aizuwakamatsu) already run over on their own people. Trips from abroad see the towns
   too (one rule); their zone files are not rebuilt for it, so their departures run a little over until their
-  next rebuild. Counts are mostly summed visits (延べ). `pipeline/market_tourism.py` rebuilds the outlines and
+  next rebuild. A zone file also says the beta its `zone_tw` was made with (`tw_beta`, T-6048), so the sim
+  turns it back into the town's visits a year, which count towards the zone's touristiness beside its
+  attractions (docs/demand-market.md "Touristy zones"); a file written before then has none, and its towns
+  count as touristy only through attractions.json. Counts are mostly summed visits (延べ). `pipeline/market_tourism.py` rebuilds the outlines and
   points from the table. Measured: notes/T-3280.md "Stage 2", notes/T-5959.md.
 - **Pairs**: places whose centres are under **250 km** apart pair 6 km zone to 6 km zone at their
   own distance; farther places pair at the distance between the places' centres, so their 6 km

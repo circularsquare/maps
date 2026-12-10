@@ -1108,7 +1108,8 @@ notes/T-420.md has the tables.
   what the lines carry. On a superholiday's going-out day a zone pair's longer trips lean further
   towards the more touristy zone (up to 1.5 times on top of the places' lean, 90/10 at most),
   coming back the other way; a weekday's and the going-out and coming-back days' trips have no
-  weekend tilt. From attractions.json (Wikidata, every country), no tourism table. Why it may not
+  weekend tilt. From attractions.json (Wikidata, every country) and, in Japan, the resort towns'
+  table (T-6048, docs/regional.md "Resort towns"). Why it may not
   carry over: attractions.json shares a budget by
   Wikipedia page views, so a place few read about reads as untouristy (mainland China, where
   Wikipedia is blocked, reads low); beaches, ski resorts and most lakes are not attractions there

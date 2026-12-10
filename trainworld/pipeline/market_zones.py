@@ -529,6 +529,16 @@ class Groups:
         return sorted(agg.items())
 
 
+def zone_tourism(cid, lon, lat, jobs, zi, n):
+    """T-3280: each of the n 6 km zones' resort-town attraction in people (`zone_tw`, intercity build.rs adds it to
+    the zone's own), from its sites' (`site_tourism`, `zi` each site's zone); T-6048: with the beta it was made with
+    (`tw_beta`), which the sim divides out again for the zones' touristiness. Empty where the pack has no town."""
+    tw = site_tourism(cid, lon, lat, jobs)
+    if not tw.any():
+        return {}
+    return {"zone_tw": [round(float(v), 3) for v in np.bincount(zi, tw, n)], "tw_beta": TOURISM["beta"]}
+
+
 def zones_of(sites):
     """The 6 km zones of a zone's sites in first-seen order (the kernel's grouping), each site's zone,
     and each zone's centre weighted as the kernel weights it (people plus attraction)."""
@@ -583,10 +593,9 @@ def build(cid, reg, F, air):
            "px": PULL["places"].get(cid, [0.0])[0],
            "sources": ["the zone pack's cells (600 m squares)", "the world field (T-375: Kontur 2023, Natural Earth, World Bank GDP per head)",
                        "pipeline/longhaul.json (T-376)", "pipeline/market_pull.json (T-3240)"]}
-    tw = site_tourism(cid, slon, slat, s[:, 3])
-    if tw.any():
-        # T-3280: each 6 km zone's resort-town attraction in people (intercity build.rs adds it to the zone's own)
-        out["zone_tw"] = [round(float(v), 3) for v in np.bincount(zi, tw, len(keys))]
+    tw = zone_tourism(cid, slon, slat, s[:, 3], zi, len(keys))
+    if tw:
+        out.update(tw)
         out["sources"].append("pipeline/market_tourism.json (T-3280)")
     if site_parts is not None:
         out.update(part_fields(site_parts, zi, len(keys), head))

@@ -60,6 +60,15 @@ class Sites(unittest.TestCase):
         np.testing.assert_allclose(tw, [2000.0, 0.0])
         self.assertEqual(M.site_tourism("osa", np.array([139.05]), np.array([35.25]), np.array([1.0])).sum(), 0.0)
 
+    def test_zones_carry_the_beta_they_were_made_with(self):
+        # T-6048: the sim turns zone_tw back into visits a year with it
+        lon = np.array([139.02, 139.08, 139.2, 139.05])
+        lat = np.array([35.22, 35.28, 35.25, 35.25])
+        jobs = np.array([100.0, 300.0, 500.0, 0.0])
+        out = M.zone_tourism("tyo", lon, lat, jobs, np.array([0, 0, 1, 1]), 2)
+        self.assertEqual(out, {"zone_tw": [2000.0, 0.0], "tw_beta": M.TOURISM["beta"]})
+        self.assertEqual(M.zone_tourism("osa", lon, lat, jobs, np.array([0, 0, 1, 1]), 2), {})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -181,9 +181,10 @@ impl Market {
     }
     /// T-1374: each open zone's and place's touristiness from the attractions (longitude, latitude,
     /// visitors a year): an attraction's visitors go to the zone of the nearest site within
-    /// `TOUR_REACH` squares of it, of any open place; one with none is in no open place.
-    pub(super) fn set_tourism(&mut self, attractions: &[[f64; 3]]) {
-        if attractions.is_empty() || !self.ground {
+    /// `TOUR_REACH` squares of it, of any open place; one with none is in no open place. T-6048: plus
+    /// each zone's resort-town visits a year (`resort`, by zone; zones past its end have none).
+    pub(super) fn set_tourism(&mut self, attractions: &[[f64; 3]], resort: &[f64]) {
+        if (attractions.is_empty() && resort.is_empty()) || !self.ground {
             return;
         }
         let pad = (TOUR_REACH as f64 + 1.) * SITE_M as f64;
@@ -216,7 +217,8 @@ impl Market {
                 }
             }
         }
-        let mut visits = vec![0f64; self.zones.len()];
+        let mut visits = resort.to_vec();
+        visits.resize(self.zones.len(), 0.);
         for (k, &(_, s)) in best.iter().enumerate() {
             if s != u32::MAX && attractions[k][2].is_finite() && attractions[k][2] > 0. {
                 visits[self.cell_zone[s as usize]] += attractions[k][2];

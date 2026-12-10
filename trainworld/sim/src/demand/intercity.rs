@@ -341,6 +341,10 @@ struct ZoneRaw {
     /// T-3280: each 6 km zone's resort-town attraction in people (none where the pack holds no resort town)
     #[serde(default)]
     zone_tw: Vec<f64>,
+    /// T-6048: the beta (market_tourism.json's) `zone_tw` was made with, which turns it back into visits a
+    /// year; 0 in files written before it, whose resort towns then count as touristy no more than before
+    #[serde(default)]
+    tw_beta: f64,
     /// commutes from this place: home zone, work place, work zone (that place's own), commuters a day
     #[serde(default)]
     commute_home: Vec<u32>,
@@ -521,6 +525,7 @@ struct ZoneIn {
     cell_pop: Col,
     px: f64,
     zone_tw: Vec<f64>,
+    tw_beta: f64,
     commute_home: Ix,
     commute_place: Ix,
     commute_work: Ix,
@@ -577,6 +582,7 @@ impl From<ZoneRaw> for ZoneIn {
             cell_pop: Col::of(z.cell_pop),
             px: z.px,
             zone_tw: z.zone_tw,
+            tw_beta: z.tw_beta,
             commute_home: Ix::of(z.commute_home),
             commute_place: Ix::of(z.commute_place),
             commute_work: Ix::of(z.commute_work),

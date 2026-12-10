@@ -794,6 +794,32 @@ fn resort_towns_join_a_zones_ground_attraction() {
     // place 1 sends more to place 0, 100 km off (near: its row's list)
     let near = |row: &Row, p: u32| row.near.iter().find(|n| n.0 == p).unwrap().1;
     assert!(near(&r(&b, 1), 0) > near(&r(&a, 1), 0));
+    // T-6048: with the beta it was made with, a zone's resort visits (`zone_tw` x 365 / beta, not times income)
+    // make it touristy, and its place; the other zones, and a file without the beta, stay as before. Place 2's
+    // zones are not the first and its income is 0.6, so a pack-local index or a factor of income would show.
+    let tours = |p: &[String]| {
+        let a = IntercityApi::new(&composition(p, None)).unwrap();
+        let m = &a.m;
+        let resort = [0, 2].map(|q| m.zones.iter().position(|z| z.place == q).unwrap() + 1);
+        let place_pop = [0, 2].map(|q| m.zones.iter().filter(|z| z.place == q).map(|z| z.pop).sum::<f64>());
+        (m.zones.iter().map(|z| z.tour).collect::<Vec<_>>(), m.places.iter().map(|q| q.tour).collect::<Vec<_>>(), (resort.map(|z| (z, m.zones[z].pop)), place_pop))
+    };
+    let mut beta = with.clone();
+    for q in [0, 2] {
+        beta[q] = with[q].replacen(r#","zone_tw""#, r#","tw_beta":13,"zone_tw""#, 1);
+    }
+    let ((z0, p0, _), (z1, p1, _), (mut z2, p2, (resort, place_pop))) = (tours(&packs), tours(&with), tours(&beta));
+    assert_eq!((&z0, &p0), (&z1, &p1));
+    assert!(z0.iter().all(|&t| t == 0.) && p0.iter().all(|&t| t == 0.));
+    assert!(resort[1].0 > 3, "place 2's zones come after place 0's");
+    for (((z, pop), tw), (q, ppop)) in resort.into_iter().zip([50000., 20000.]).zip([0, 2].into_iter().zip(place_pop)) {
+        let t = z2[z];
+        assert!(t > 0.1 && t < 1. && t == touristy(tw * 365. / 13., pop), "zone {z}: {t}");
+        assert_eq!(p2[q], touristy(tw * 365. / 13., ppop), "place {q}");
+        z2[z] = 0.;
+    }
+    assert!(p2[0] > 0. && (p2[1], p2[3]) == (p0[1], p0[3]));
+    assert_eq!(z2, z0);
     // a bad length is refused
     let mut bad = packs.clone();
     bad[0] = bad[0].replacen(r#","cell_pop""#, r#","zone_tw":[1,2],"cell_pop""#, 1);

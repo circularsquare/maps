@@ -98,8 +98,9 @@ tables). A big city against a small town runs about 70/30 outward, two like plac
 where a zone's touristiness `t` is 0 below 3 attraction visits a year per resident and 1 from 30,
 by the logarithm between (`touristy`, `TOUR_FROM`, `TOUR_TO`). Its visits are those of the
 attractions (attractions.json, which the app hands `MarketPacks` with the world) whose nearest site
-within two 600 m squares is in it, of any open place (`Market::set_tourism`); a place with no pack
-open counts as not touristy. So going out, trips into Kyoto's or Nara's zones from an ordinary one
+within two 600 m squares is in it, of any open place (`Market::set_tourism`), plus, in Japan, its
+resort towns' visits a year (T-6048: the zone file's `zone_tw` x 365 / `tw_beta`, docs/regional.md
+"Resort towns"); a place with no pack open counts as not touristy. So going out, trips into Kyoto's or Nara's zones from an ordinary one
 are up to 1.5 times what they would be (on top of the places' lean), and their residents' trips
 out as much fewer; coming back the opposite. A pair's trips in all are kept.
 **On a weekend, a public holiday and a day away** (T-5958) a zone pair's longer trips are also
