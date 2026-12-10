@@ -17,7 +17,7 @@ The hook also takes the agent off the board and clears its taking marks (tasks.p
 which stay on the board until their tree lands or is released; the board agent is found by the name its description
 starts with, the --agent or worktree its brief names, else the one agent on its task) and adds the agent's tokens to notes/agent-tokens.jsonl (tools/agent_tokens.py).
 The hook (registered in .claude/settings.json) fires when any subagent of any maps session stops. It keeps only
-top-level agents of a session that orchestrates trainworld: one registered by `watch.py --session`, or named on
+top-level agents of a session that orchestrates trainworld: one registered by `handoff.py status`, or named on
 notes/handoff.md's Orchestrator or Previous line. The reports are the agent's successful SubagentHandback
 messages and SendMessages to "main"; a spawned agent (one with a .meta.json) without a SubagentHandback tool reports by its last text, unless that is a compaction summary. It always
 exits 0. It prints nothing, except once per agent stop: a final-text report of more than 33 non-empty lines

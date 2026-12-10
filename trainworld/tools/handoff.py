@@ -469,11 +469,40 @@ def save_snapshot(path, snap):
         pass   # a sandboxed shell may not write there; the next status then compares with an older snapshot
 
 
+WATCH_STALE_S = 20 * 60
+
+
+def section_watch(root, out, now=None, stale_only=False):
+    """Standing watch freshness from notes/watch-state.json (serve.py runs board/watch.py tick every minute)."""
+    st = jload(os.path.join(root, "notes", "watch-state.json"))
+    at = st.get("at") if isinstance(st, dict) else None
+    if isinstance(at, (int, float)):
+        age = max(0.0, (time.time() if now is None else now) - at)
+        mins = int(age // 60)
+        if age <= WATCH_STALE_S:
+            if not stale_only:
+                out.append(f"watch: last look {mins} min ago")
+            return
+        out.append(f"watch: no look for {mins} min; serve.py runs it, restart 8800 with tools/ops/restart_serve.py")
+        return
+    out.append("watch: no look yet (no watch-state.json); serve.py runs it, restart 8800 with tools/ops/restart_serve.py")
+
+
 def _record_inbox(live_root):
     try:
         return inbox.record(live_root)
     except Exception:  # noqa: BLE001 (bad UTF-8 or sandboxed shell must never crash handoff.py status)
         return []
+
+
+def _register_session(live_root):
+    try:
+        sid = os.environ.get("CLAUDE_CODE_SESSION_ID") or ""
+        if sid and "main" in inbox.session_roles(live_root):
+            import reports
+            reports.Box(live_root).register(sid)
+    except Exception:  # noqa: BLE001 (sandboxed shell must never crash handoff.py status)
+        pass
 
 
 def main():
@@ -484,6 +513,7 @@ def main():
     a = ap.parse_args()
     main_tree, live_root = str(twpaths.maps()), str(twpaths.main())
     unsent_inbox = _record_inbox(live_root)
+    _register_session(live_root)
     try:
         import rebuildq
         rebuildq.sweep_dead()
@@ -497,6 +527,7 @@ def main():
     head = section_git(main_tree, out)
     section_builds(board, head, out)
     out.append(f"8800 http: {http_8800()}")
+    section_watch(live_root, out, now=t0, stale_only=a.wake)
     procs = process_lines()
     rows = agent_runs(t0)
     landing = landing_line(os.path.join(live_root, "data", "work"))

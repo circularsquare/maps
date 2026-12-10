@@ -258,7 +258,7 @@ class SharedRules(Rooted):
                  f"node {wl.scratch_dir('other')}/a.mjs", "npx vite-node ../../trainworld/tools/x.ts",
                  "npx vite-node C:/x.ts", "npx vite-node trainworld/tools/perf_bench.mjs run", "npx vite-node -e 1",
                  f"{py} -m trainworld.tools.r2_purge", f"{py} -m unittest trainworld.tools.ops.test_x",
-                 f"{py} trainworld/tools/release/x.py"]
+                 f"{py} trainworld/tools/release/x.py", f"{py} -u trainworld/board/watch.py"]
         deny = claude_agent.worker_deny_rules()
         self.assertEqual([c for c in cmds if not wl.claude_refusal(c, deny, "mine")], [])
         for cmd in ("cat x", "sort -k2 x", "rg -n x trainworld", "grep -c x y 2>/dev/null", f"{py} trainworld/tools/x.py 2>&1",
@@ -268,7 +268,7 @@ class SharedRules(Rooted):
                     "npm run check --prefix trainworld/app", "npx --prefix trainworld/app tsc --noEmit --pretty false",
                     "git log --oneline -3\ngit status", "timeout 60 node trainworld/checks/line-limit.mjs",
                     "cat 'a # b'", "grep -n 'x$' y", "node --import x trainworld/checks/x.mjs", "node trainworld/tools/x.mjs -p",
-                    f"{py} -u trainworld/board/watch.py", "cat ../x", "git add -A", "ruff check --select=E501 trainworld/tools",
+                    "cat ../x", "git add -A", "ruff check --select=E501 trainworld/tools",
                     f"node {wl.scratch_dir('mine')}/a.mjs", "npx vite-node trainworld/tools/x.ts --out trainworld/sim/target/x",
                     f"{py} -m ruff check --fix trainworld/tools/ops/x.py", f"{py} -m unittest trainworld/tools/test_x.py",
                     "node trainworld/checks/agent-tree.mjs finish mine"):   # agent-tree.mjs refuses this itself
@@ -339,7 +339,6 @@ class SharedRules(Rooted):
                 # ".." that is not a path step
                 "node trainworld/checks/play.mjs do '[...out].sort()'",
                 venv("python trainworld/tools/agent_cargo.py test range_0..n"),
-                "python trainworld/board/watch.py",
             ]),
             (claude_only, [
                 "node --check trainworld/app/src/ui/x.ts", "node --check trainworld/a.mjs trainworld/b.mjs", "node -c trainworld/x.mjs",
@@ -357,6 +356,7 @@ class SharedRules(Rooted):
             (none, [
                 # refused names, in any spelling, when run
                 "python -I trainworld/tools/handoff.py", "venv\\Scripts\\python.exe trainworld\\tools\\tasks.py left T-1",
+                "python trainworld/board/watch.py", f"{wl.VENV_PY} -u trainworld/board/watch.py",
                 f"'{maps}/{wl.VENV_PY}' trainworld/tools/tasks.py list", f"'{maps}/{wl.VENV_PY}' -I trainworld/tools/deploy.py",
                 "node trainworld/checks/t1-a.mjs trainworld/tools/tasks.py",
                 "python -m unittest trainworld/tools/ops/test_pack_integrity.py",

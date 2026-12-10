@@ -80,9 +80,10 @@ def _next_orch():
     return next_orchestrator
 
 
-def send(text, tw=None, roles=ROLES_ORDER):
+def send(text, tw=None, roles=ROLES_ORDER, backlog=True):
     """Send `text` to the first live inbox in `roles` (skipping stale sids that no longer match the handoff file),
-    else append to inbox-unsent.jsonl. Never raises: on total failure, prints to stderr."""
+    else append to inbox-unsent.jsonl when `backlog` is True (otherwise return None). Never raises: on total failure,
+    prints to stderr."""
     try:
         tw = Path(tw) if tw is not None else twpaths.main()
         no = _next_orch()
@@ -102,6 +103,8 @@ def send(text, tw=None, roles=ROLES_ORDER):
                 return role
             except (OSError, ValueError, KeyError, TypeError):
                 continue
+        if not backlog:
+            return None
         idir = inbox_dir(tw)
         idir.mkdir(parents=True, exist_ok=True)
         with shared_lock.held("inbox", "inbox unsent", root=tw):

@@ -5,8 +5,8 @@
     python trainworld/tools/ops/disk.py --warn-gb 2000        fake thresholds, to see it fire
 
 C: ran out on 2026-11-23 and builds failed. Levels: "low" under 30 GB free, "urgent" under 10 GB.
-board/watch.py checks every few minutes during an orchestrator session and prints a "disk:" line once per
-level crossing, chiming for Anita (tools/ping.py) with a notification naming the free space.
+serve.py runs board/watch.py tick every minute; it checks free space every 5 minutes and sends a [watch, automatic]
+"disk:" message once per level crossing, chiming for Anita (tools/ping.py) with a notification naming the free space.
 What takes the space and what can go: notes/T-4088.md.
 """
 import argparse

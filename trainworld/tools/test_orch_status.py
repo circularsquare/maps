@@ -176,5 +176,53 @@ class ChangesLineTest(unittest.TestCase):
         self.assertEqual(handoff.changes_line(None, cur), "changes: no earlier status to compare with")
 
 
+class WatchLineTest(unittest.TestCase):
+    def test_fresh_stale_and_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            notes = root / "notes"
+            notes.mkdir()
+
+            # Missing watch-state.json: shown in both full and --wake modes.
+            out_full, out_wake = [], []
+            handoff.section_watch(str(root), out_full, now=NOW)
+            handoff.section_watch(str(root), out_wake, now=NOW, stale_only=True)
+            self.assertEqual(out_full, out_wake)
+            self.assertIn("restart_serve.py", out_full[0])
+
+            # Fresh tick (2 min ago): shown in full mode, omitted in --wake.
+            (notes / "watch-state.json").write_text(json.dumps({"at": NOW - 120}), encoding="utf-8")
+            out_full, out_wake = [], []
+            handoff.section_watch(str(root), out_full, now=NOW)
+            handoff.section_watch(str(root), out_wake, now=NOW, stale_only=True)
+            self.assertEqual(out_full, ["watch: last look 2 min ago"])
+            self.assertEqual(out_wake, [])
+
+            # Stale tick (25 min ago): shown in both full and --wake with restart hint.
+            (notes / "watch-state.json").write_text(json.dumps({"at": NOW - 25 * 60}), encoding="utf-8")
+            out_full, out_wake = [], []
+            handoff.section_watch(str(root), out_full, now=NOW)
+            handoff.section_watch(str(root), out_wake, now=NOW, stale_only=True)
+            self.assertEqual(out_full, ["watch: no look for 25 min; serve.py runs it, restart 8800 with tools/ops/restart_serve.py"])
+            self.assertEqual(out_wake, out_full)
+
+    def test_register_session_only_for_trainworld_orchestrator(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            notes = root / "notes"
+            notes.mkdir()
+            main_sid = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+            world_sid = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+            (notes / "handoff.md").write_text(f"Orchestrator: session {main_sid}, name main-orch\n", encoding="utf-8")
+            (notes / "handoff-world.md").write_text(f"Orchestrator: session {world_sid}, name world-orch\n", encoding="utf-8")
+            import reports
+            with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": world_sid}):
+                handoff._register_session(str(root))
+            self.assertFalse(reports.Box(str(root)).accepts(world_sid))
+            with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": main_sid}):
+                handoff._register_session(str(root))
+            self.assertTrue(reports.Box(str(root)).accepts(main_sid))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
-"""The orchestrator's side of the board inbox (trainworld/notes/board-inbox.jsonl).
+"""The orchestrator's side of the board inbox (trainworld/notes/board-inbox.jsonl) and the standing timed watch.
 
-    python trainworld/board/watch.py --session <id> # keeps running; one line per event (idle, disk, quiet, ...)
+    python trainworld/board/watch.py tick         # one timed pass; serve.py runs this every minute
     python trainworld/board/watch.py pending      # her pending actions, one JSON line each
     python trainworld/board/watch.py idle         # the hourly idle line once, or "busy"
     python trainworld/board/watch.py shared       # the "missing:" lines since the last listing, and a new listing
@@ -9,24 +9,23 @@
 Her board actions come as [board, automatic] messages from serve.py (board/actions.py); pending and handled here
 read and close the same inbox file (action types in notes/T-3391.md).
 
-It also prints a "disk:" line when free space on the drive falls under 30 GB, again under 10 GB, and once it is
-back (checked every 5 minutes; tools/ops/disk.py), chiming for Anita with a Windows notification as it falls.
-It also prints a "busy:" line when the core claims stay at 12 or more for over 20 minutes in a row (checked every
-minute, at most once an hour; T-4213), so the orchestrator holds back new agents and benchmark runs.
-It also prints a "quiet:" line once for each board agent whose tree files and run log have both stayed unchanged
-for 45 minutes (tasks.py quiet_minutes, T-4665; checked every 5 minutes), and again only after it was active in between.
-A "clash:" line when two open trees, or a tree and the main tree's uncommitted work, change the same file (checks/overlap.mjs,
-T-5761; checked every 5 minutes), once per file and set of owners.
-A "land together:" line, once per set, when two or more trees' latest runner runs are done with unread reports (not
-"Code written"), each tree holds work a landing takes (not only game json copies), and there is no landing.lock: one agent-tree.mjs finish --and round (land_lines; every 5 minutes).
-A "missing:" line when a shared place (a folder in data/, notes/, TASKS.md) or entries directly in it totalling SHARED_MIN
-vanished or kept under a tenth of their size since the last listing (shared_check, T-5728; every 15 minutes and after each
-landing, notes/watch-shared.json), with the size and the biggest entries lost, so a deletion is measured in full at once.
-Freezes gone by freeze.py's rotation don't count (rotated_away, T-5778).
-The rebuild queue's failures and her stalled queue asks (tools/stalled.py) are world data's, so the watch prints neither.
-Once an hour it runs `checks/agent-tree.mjs park` (a tree with no live agent and nothing written in its Rust build
-folder for 6 hours loses it) and prints a line only when a tree was parked.
---session registers this session for the reports hook, and the watch stops once notes/handoff.md names another orchestrator.
+serve.py runs `watch.py tick` every minute. Each tick reads and atomically writes `notes/watch-state.json` (when each
+look is next due, told sets, busy/disk memory, last idle line, and when the tick started), runs each due look, and sends
+each new line as `[watch, automatic] <line>` through `tools/inbox.py` to its owner:
+- task lines (quiet, clash, land together): that task's role first, the other as fallback (`actions.task_roles`), with backlog;
+- machine lines (disk, missing, busy): trainworld first, world-data as fallback (disk and missing with backlog; busy without);
+- trainworld's own (idle, park): trainworld only, without backlog.
+
+Looks and cadences:
+- disk: free space under 30 GB / 10 GB / back to fine (every 5 minutes; tools/ops/disk.py), chiming for Anita as it falls;
+- busy: core claims at 12+ for over 20 minutes (every minute, at most once an hour; T-4213);
+- quiet: board agent whose tree and run log stayed unchanged for 45 minutes (every 5 minutes; T-4665);
+- clash: two open trees, or a tree and the main tree's uncommitted work, changed the same file (every 5 minutes; T-5761);
+- land together: 2+ finished unread trees with work and no landing.lock (every 5 minutes);
+- missing: a shared place (data/ folder, notes/, TASKS.md) lost SHARED_MIN or vanished since the last listing (every 15 minutes
+  and after each landing, notes/watch-shared.json; T-5728; freeze rotation skipped, T-5778);
+- idle: fewer than tasks.TARGET_AGENTS running (floor every 5 minutes, repeat hourly);
+- park: `checks/agent-tree.mjs park` once an hour, messaging only when a tree was parked.
 """
 import argparse
 import fnmatch
@@ -45,30 +44,29 @@ sys.path.insert(0, str(HOME / "tools"))
 sys.path.insert(0, str(HOME / "tools" / "ops"))
 sys.path.insert(0, str(HOME / "pipeline"))
 import actions  # noqa: E402
-import reports  # noqa: E402
 import disk  # noqa: E402
 import freeze  # noqa: E402
+import inbox  # noqa: E402
+import reports  # noqa: E402
 import run_history  # noqa: E402
+import shared_lock  # noqa: E402
 import tasks  # noqa: E402
 import twpaths  # noqa: E402
 
 
 def tw():
-    """The trainworld folder the watch reads and writes its told files in: the main tree's, or a test's own."""
+    """The trainworld folder the watch reads and writes its state in: the main tree's, or a test's own."""
     return twpaths.main()
 
 sys.stdout.reconfigure(encoding="utf-8")   # her text has CJK; Windows consoles default to cp1252
 
 
-def quiet_file(session, kind="quiet"):
-    return tw() / "notes" / f"watch-told-{kind}-{(session or 'none')[:8]}.json"
+def state_path():
+    return tw() / "notes" / "watch-state.json"
 
 
-def load_told_file(path):
-    try:
-        return set(json.loads(path.read_text(encoding="utf-8")))
-    except (OSError, ValueError):
-        return set()
+def _task_ids(raw):
+    return [t.strip() for t in str(raw or "").split(",") if t.strip()]
 
 
 HEAD =re.compile(r"^- (T-\d+) \[(P\d)\] (.*)$")
@@ -159,8 +157,8 @@ def after_running(heads, skip):
 
 
 def quiet_lines(told):
-    """A "quiet:" line for each board agent that has just gone quiet; told (names already reported, kept on disk
-    so a restart doesn't repeat them) is updated, and an agent that is active again or off the board leaves it."""
+    """(line, task_ids) for each board agent that has just gone quiet; told (names already reported, kept in
+    watch-state.json so ticks don't repeat them) is updated, and an agent that is active again or off the board leaves it."""
     r = tasks.Root(str(tw()))
     try:
         board = r.board()
@@ -171,8 +169,9 @@ def quiet_lines(told):
         m = tasks.quiet_minutes(r, ag)
         if m is not None and m > tasks.STALE_MIN:
             quiet[ag["name"]] = (ag.get("task"), int(m))
-    out = [f"quiet: {n} ({t or 'no task'}) changed no file in its tree and wrote no log for {m} min; "
-           f"stuck or finished? (tasks.py release {n} if finished)" for n, (t, m) in quiet.items() if n not in told]
+    out = [(f"quiet: {n} ({t or 'no task'}) changed no file in its tree and wrote no log for {m} min; "
+            f"stuck or finished? (tasks.py release {n} if finished)", _task_ids(t))
+           for n, (t, m) in quiet.items() if n not in told]
     told.intersection_update(quiet)
     told.update(quiet)
     return out
@@ -191,17 +190,32 @@ def overlap(args, root=None):
 
 
 def clash_lines(told, root=None):
-    """A "clash:" line for each file two owners changed (two open trees, or a tree and the main tree: checks/overlap.mjs),
-    once per file and set of owners; told holds the lines printed, and a clash that is gone leaves it."""
+    """(line, task_ids) for each file two owners changed (two open trees, or a tree and the main tree: checks/overlap.mjs),
+    once per file and set of owners; told holds the keys reported, and a clash that is gone leaves it."""
     found = overlap(["--json"], root)
     if found is None:
         return []
-    now = {f"clash: {c['file'].removeprefix('trainworld/')} changed by {' and '.join(c['owners'])}" for c in found}
-    lines = [l + "; the second to land meets a conflict (a main-tree copy blocks the landing): settle who keeps it"
-             for l in sorted(now - told)]
+    by_tree = {}
+    try:
+        board = tasks.Root(str(root or tw())).board()
+    except (OSError, ValueError):
+        board = {}
+    for ag in (board or {}).get("agents") or []:
+        tids = _task_ids(ag.get("task"))
+        if not tids:
+            continue
+        for k in (ag.get("tree"), ag.get("name")):
+            if k:
+                by_tree.setdefault(k.lower(), []).extend(tids)
+    now = {}
+    for c in found:
+        key = f"clash: {c['file'].removeprefix('trainworld/')} changed by {' and '.join(c['owners'])}"
+        now[key] = list(dict.fromkeys(t for o in c["owners"] for t in by_tree.get(o.lower(), ())))
+    out = [(k + "; the second to land meets a conflict (a main-tree copy blocks the landing): settle who keeps it", now[k])
+           for k in sorted(set(now) - told)]
     told.intersection_update(now)
     told.update(now)
-    return lines
+    return out
 
 
 def with_work(trees):
@@ -212,8 +226,8 @@ def with_work(trees):
 
 
 def land_lines(told):
-    """A "land together:" line for the trees that are finished and unread, sim/-free first as finish --and lands them;
-    told holds the line printed. A tree counts only by its latest run, so one resumed or reused is not finished."""
+    """(line, task_ids) for the trees that are finished and unread, sim/-free first as finish --and lands them;
+    told holds the line reported. A tree counts only by its latest run, so one resumed or reused is not finished."""
     root = tw()
     if (root / "data" / "work" / "landing.lock").exists():
         return []
@@ -227,10 +241,12 @@ def land_lines(told):
     if len(ready) > 1:
         work = with_work([t for t, _ in ready])
         ready = [(t, s) for t, s in ready if t in work]
+    ordered = sorted(ready, key=lambda x: (x[0] in sim, x[0]))
     parts = [f'{t} "<sentence>" --task {s.get("task") or "<ids>"} --outcome "<outcome>" --change <kind>'
-             for t, s in sorted(ready, key=lambda x: (x[0] in sim, x[0]))]
+             for t, s in ordered]
+    tids = list(dict.fromkeys(tid for _, s in ordered for tid in _task_ids(s.get("task"))))
     now = {"land together: node trainworld/checks/agent-tree.mjs finish " + " --and ".join(parts)} if len(parts) > 1 else set()
-    new = list(now - told)
+    new = [(l, tids) for l in (now - told)]
     told.clear()
     told.update(now)
     return new
@@ -401,87 +417,98 @@ def shared_check():
     return shared_lines(last["places"], new, last["at"], rotated_away(tw(), listed))
 
 
-def watch(poll, box=None, session=None, dw=None):
-    next_handover = 0.0
-    next_idle, last_idle, next_floor = time.time() + IDLE_EVERY, None, 0.0
-    next_disk = next_busy = next_quiet = next_shared = 0.0
-    next_park = time.time() + PARK_EVERY
-    busy = {}
-    agent_checks = [(quiet_lines, quiet_file(session)),
-                    (clash_lines, quiet_file(session, "clash")), (land_lines, quiet_file(session, "land"))]
-    agent_told = [load_told_file(f) for _, f in agent_checks]
-    while True:
-        if time.time() >= next_busy:
-            next_busy = time.time() + BUSY_POLL
-            l = busy_line(busy, time.time())
+def _load_state(path):
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_state(path, state):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    shared_lock.write_atomic(path, json.dumps(state, indent=1, ensure_ascii=False) + "\n")
+
+
+def tick(now=None):
+    """One timed pass: run each due look, message its owner via inbox.send, and atomically save watch-state.json."""
+    root = tw()
+    path = state_path()
+    now = time.time() if now is None else float(now)
+    state = _load_state(path)
+    state["at"] = now
+    due = state.setdefault("due", {})
+    told = state.setdefault("told", {})
+    busy = state.setdefault("busy", {})
+
+    def send(line, roles, backlog=True):
+        return inbox.send(f"[watch, automatic] {line}", tw=root, roles=roles, backlog=backlog)
+
+    if now >= due.get("busy", 0.0):
+        due["busy"] = now + BUSY_POLL
+        prev_told = busy.get("told")
+        l = busy_line(busy, now)
+        if l and not send(l, ("main", "world"), backlog=False):
+            if prev_told is None:
+                busy.pop("told", None)
+            else:
+                busy["told"] = prev_told
+
+    if now >= due.get("disk", 0.0):
+        due["disk"] = now + DISK_EVERY
+        dw = disk.Watch()
+        dw.last = int(state.get("disk_last", 0))
+        l = disk_check(dw)
+        state["disk_last"] = dw.last
+        if l:
+            send(l, ("main", "world"))
+
+    if now >= due.setdefault("park", now + PARK_EVERY):
+        due["park"] = now + PARK_EVERY
+        l = park_check()
+        if l:
+            send(l, ("main",), backlog=False)
+
+    if now >= due.get("quiet", 0.0):
+        due["quiet"] = now + QUIET_EVERY
+        for key, fn in (("quiet", quiet_lines), ("clash", clash_lines), ("land", land_lines)):
+            seen = set(told.get(key) or ())
+            for l, tids in fn(seen):
+                send(l, actions.task_roles(root, ",".join(tids)))
+            told[key] = sorted(seen)
+
+    if now >= due.get("shared", 0.0):
+        due["shared"] = now + SHARED_EVERY
+        for l in shared_check():
+            send(l, ("main", "world"))
+
+    if now >= due.setdefault("idle", now + IDLE_EVERY) or now >= due.get("floor", 0.0):
+        if now >= due["idle"]:
+            state["last_idle"] = None
+            due["idle"] = now + IDLE_EVERY
+        l = idle_line()
+        # Only store last_idle and advance the floor when delivered (or nothing to say), so a new session gets it on its first tick.
+        if not l or l == state.get("last_idle") or send(l, ("main",), backlog=False):
+            due["floor"] = now + FLOOR_EVERY
             if l:
-                print(l, flush=True)
-        if dw is not None and time.time() >= next_disk:
-            next_disk = time.time() + DISK_EVERY
-            l = disk_check(dw)
-            if l:
-                print(l, flush=True)
-        if time.time() >= next_park:
-            next_park = time.time() + PARK_EVERY
-            l = park_check()
-            if l:
-                print(l, flush=True)
-        if box is not None and time.time() >= next_quiet:
-            next_quiet = time.time() + QUIET_EVERY
-            for (lines, told_path), told_set in zip(agent_checks, agent_told):
-                before = set(told_set)
-                for l in lines(told_set):
-                    print(l, flush=True)
-                if told_set != before:
-                    try:
-                        told_path.write_text(json.dumps(sorted(told_set)), encoding="utf-8")
-                    except OSError:
-                        pass
-        if box is not None and time.time() >= next_shared:
-            next_shared = time.time() + SHARED_EVERY
-            for l in shared_check():
-                print(l, flush=True)
-        if box is not None and time.time() >= next_handover:
-            next_handover = time.time() + 10
-            cur = box.current()
-            if session and cur and not (cur.startswith(session) or session.startswith(cur)):
-                print(f"session {cur[:8]} orchestrates trainworld now; this watch stops", flush=True)
-                return
-        if box is not None and (time.time() >= next_idle or time.time() >= next_floor):
-            if time.time() >= next_idle:
-                last_idle = None
-                next_idle = time.time() + IDLE_EVERY
-            next_floor = time.time() + FLOOR_EVERY
-            l = idle_line()
-            if l and l != last_idle:
-                print(l, flush=True)
-                last_idle = l
-        time.sleep(poll)
+                state["last_idle"] = l
+
+    _save_state(path, state)
+    return state
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", nargs="?", default="watch", choices=["watch", "pending", "handled", "idle", "shared"])
+    ap.add_argument("cmd", nargs="?", default="tick", choices=["tick", "pending", "handled", "idle", "shared"])
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--by", help="who handled them (the orchestrator's name)")
     ap.add_argument("--note", default="", help="what was done, a few words")
-    ap.add_argument("--poll", type=float, default=2.0)
     ap.add_argument("--inbox", default=str(tw() / "notes" / "board-inbox.jsonl"))
-    ap.add_argument("--session", help="this orchestrator's session id: registers it for agent reports")
-    ap.add_argument("--root", default=str(tw()), help="the trainworld/ whose agent reports to watch (for testing)")
-    ap.add_argument("--disk-warn-gb", type=float, default=disk.WARN_GB, help="free space that prints the low line")
-    ap.add_argument("--disk-urgent-gb", type=float, default=disk.URGENT_GB, help="free space that prints the urgent line")
+    ap.add_argument("--root", default=str(tw()), help="the trainworld/ to read (for testing)")
     a = ap.parse_args()
     path = Path(a.inbox)
-    if a.cmd == "watch":
-        box = reports.Box(a.root)
-        session = a.session or box.current()     # without --session, whoever orchestrates as it starts
-        if a.session:
-            box.register(a.session)
-        try:
-            watch(a.poll, box, session, disk.Watch(a.disk_warn_gb, a.disk_urgent_gb))
-        except KeyboardInterrupt:
-            pass
+    if a.cmd == "tick":
+        tick()
     elif a.cmd == "idle":
         print(idle_line() or "busy")
     elif a.cmd == "shared":

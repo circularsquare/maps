@@ -941,7 +941,7 @@ def test_suites(force_demand, changed_files):
     )
 
 
-# Reruns of one test filter without a pass: watch.py's spinning: line at the soft count, a refusal at the hard one. Runs
+# Reruns of one test filter without a pass: a [spinning, automatic] message at the soft count, a refusal at the hard one. Runs
 # older than the window, or by another worker run (TW_WORKER_RUN, set by gemini_agent.py and claude_agent.py), don't
 # count, so a reused tree starts afresh. The worker's own nudge comes earlier, from note_refusal.
 RERUN_SOFT = int(os.environ.get("TW_CARGO_RERUN_SOFT", "3"))
@@ -951,7 +951,7 @@ _FAILED_TEST = re.compile(r"^test (\S+) \.\.\. FAILED", re.M)
 
 
 def runs_log(sim=None):
-    """One JSON line per `test` run, in the tree's gitignored target/ (watch.py reads it for its spinning: line)."""
+    """One JSON line per `test` run, in the tree's gitignored target/ (rerun_gate reads it for its [spinning, automatic] message)."""
     return os.path.join(sim or SIM, "target", "agent-cargo-runs.jsonl")
 
 

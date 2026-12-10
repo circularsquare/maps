@@ -50,7 +50,7 @@ import { GATE_FLAGS, gateProblem, sourceGates } from './gates.mjs';
 import { parseDeletes } from './deletes.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
-const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }).trim();
 // The main tree, also when this copy of the script sits in an agent's tree.
 const here = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const maps = path.dirname(path.resolve(here, git(here, 'rev-parse', '--git-common-dir')));

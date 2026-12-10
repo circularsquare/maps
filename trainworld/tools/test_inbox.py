@@ -143,6 +143,10 @@ class Inbox(unittest.TestCase):
         (self.idir / "inbox-main.json").write_text(json.dumps({
             "sid": self.T, "pipe": str(self.idir / "no-such-pipe"), "token": "tok-m",
         }), encoding="utf-8")
+        # backlog=False returns None without writing inbox-unsent.jsonl.
+        self.assertIsNone(inbox.send("[watch, automatic] idle: test", roles=("main",), backlog=False))
+        self.assertFalse((self.idir / "inbox-unsent.jsonl").exists())
+
         self.assertIsNone(inbox.send("[rebuildq, automatic] j2 failed"))
         unsent = (self.idir / "inbox-unsent.jsonl").read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(unsent), 1)

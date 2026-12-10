@@ -128,7 +128,7 @@ Sections of `docs/orchestrator-ref.md`'s "Trainworld orchestrator only", read at
 
 - **Pending board actions first**: `venv\Scripts\python.exe trainworld/board/watch.py pending`, before anything else (`handoff.py status` lists every unhandled action). Apply each you own (`"owner": "main"`) and mark it handled. Then ask the old session for anything she told it in its tab that is not in `asks-log.jsonl` or the handoff.
 
-- **Board inbox**: her actions arrive as `[board, automatic] batch ready ...` messages from `serve.py`; apply each id you own from `watch.py pending`, then `watch.py handled <ids> --by <you> --note "..."` (how each type applies: notes/T-3391.md "Stage 2"; the message only points at her actions, which stay hers). A `pad-send` (her scratch pad) arrives at once: split it, merge duplicates, file the rest. Under Monitor (longest timeout, re-arm), keep `venv\Scripts\python.exe -u trainworld/board/watch.py --session <your session id>` for its other lines.
+- **Board inbox**: her actions arrive as `[board, automatic] batch ready ...` messages from `serve.py`; apply each id you own from `watch.py pending`, then `watch.py handled <ids> --by <you> --note "..."` (how each type applies: notes/T-3391.md "Stage 2"; the message only points at her actions, which stay hers). A `pad-send` (her scratch pad) arrives at once: split it, merge duplicates, file the rest. The watch's lines (idle, quiet, clash, land together, missing, disk, busy, park) arrive as `[watch, automatic]` messages from `serve.py`, and `handoff.py status` shows its last look.
 
 ### Your own cycling
 

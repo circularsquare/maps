@@ -86,8 +86,9 @@ class LandTest(unittest.TestCase):
         lock.unlink()
         run("e", "done e")                                    # only copies of the main tree's game json: nothing to land
         with mock.patch.object(watch, "with_work", lambda trees: set(trees) - {"e"}):
-            (line,) = watch.land_lines(told)
+            ((line, tids),) = watch.land_lines(told)
             self.assertRegex(line, r'finish d "<sentence>" --task T-d .* --and a "<sentence>" --task T-a ')
+            self.assertEqual(tids, ["T-d", "T-a"])
             self.assertNotIn(" e ", line)
             self.assertEqual(watch.land_lines(told), [])          # the same set again
             run("d", "working", status="running", hour=11)
@@ -144,6 +145,103 @@ class IdleTest(unittest.TestCase):
                 line = watch.idle_line()
                 self.assertIn("start T-5875 (3 wait on it; not in Up next: tasks.py upnext add T-5875 first):", line)
                 self.assertNotIn("Up next has", line)
+
+
+class ClashAndTickTest(unittest.TestCase):
+    def test_clash_lines_carry_task_ids_from_board_agents(self):
+        root = testroot.make(self)
+        (root / "notes" / "board-live.json").write_text(json.dumps({
+            "agents": [{"name": "a1", "tree": "t1", "task": "T-1"}, {"name": "a2", "tree": "t2", "task": "T-2,T-3"}],
+        }), encoding="utf-8")
+        found = [
+            {"file": "trainworld/tools/x.py", "owners": ["t1", "t2"]},
+            {"file": "trainworld/tools/y.py", "owners": ["unknown", "main"]},
+        ]
+        told = set()
+        with mock.patch.object(watch, "overlap", return_value=found):
+            got = watch.clash_lines(told)
+        self.assertEqual(len(got), 2)
+        self.assertIn("clash: tools/x.py changed by t1 and t2", got[0][0])
+        self.assertEqual(got[0][1], ["T-1", "T-2", "T-3"])
+        self.assertIn("clash: tools/y.py changed by unknown and main", got[1][0])
+        self.assertEqual(got[1][1], [])
+        with mock.patch.object(watch, "overlap", return_value=found):
+            self.assertEqual(watch.clash_lines(told), [])
+
+    def test_tick_routes_by_owner_skips_undue_looks_and_writes_state(self):
+        root = testroot.make(self)
+        (root / "TASKS.md").write_text(
+            "# Tasks\n\n"
+            "- T-10 [P2] {L:world-rebuild} World task.\n"
+            "- T-20 [P2] {L:checks} Main task.\n",
+            encoding="utf-8",
+        )
+        sent = []
+
+        def fake_send(text, tw=None, roles=(), backlog=True):
+            sent.append((text, roles, backlog))
+            return roles[0]
+
+        with mock.patch.object(watch.inbox, "send", side_effect=fake_send), \
+                mock.patch.object(watch, "quiet_lines", side_effect=lambda t: [
+                    ("quiet: w1 (T-10) ...", ["T-10"]),
+                    ("quiet: m1 (T-20) ...", ["T-20"]),
+                ] if not t and not t.update({"w1", "m1"}) else []) as q_mock, \
+                mock.patch.object(watch, "clash_lines", return_value=[]), \
+                mock.patch.object(watch, "land_lines", return_value=[]), \
+                mock.patch.object(watch, "shared_check", return_value=[]) as sh_mock, \
+                mock.patch.object(watch, "disk_check", return_value=None) as dk_mock, \
+                mock.patch.object(watch, "busy_line", return_value=None), \
+                mock.patch.object(watch, "idle_line", return_value="idle: running 1 agents"):
+            watch.tick(now=1000.0)
+
+        self.assertEqual(sent, [
+            ("[watch, automatic] quiet: w1 (T-10) ...", ("world", "main"), True),
+            ("[watch, automatic] quiet: m1 (T-20) ...", ("main", "world"), True),
+            ("[watch, automatic] idle: running 1 agents", ("main",), False),
+        ])
+        saved = json.loads((root / "notes" / "watch-state.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["at"], 1000.0)
+        self.assertEqual(saved["last_idle"], "idle: running 1 agents")
+
+        # Second tick 60 s later: 5-min and 15-min looks are not due and must not be called; nothing new sent.
+        sent.clear()
+        with mock.patch.object(watch.inbox, "send", side_effect=fake_send), \
+                mock.patch.object(watch, "quiet_lines", side_effect=AssertionError("quiet not due")), \
+                mock.patch.object(watch, "clash_lines", side_effect=AssertionError("clash not due")), \
+                mock.patch.object(watch, "land_lines", side_effect=AssertionError("land not due")), \
+                mock.patch.object(watch, "shared_check", side_effect=AssertionError("shared not due")), \
+                mock.patch.object(watch, "disk_check", side_effect=AssertionError("disk not due")), \
+                mock.patch.object(watch, "busy_line", return_value=None), \
+                mock.patch.object(watch, "idle_line", side_effect=AssertionError("idle not due")):
+            watch.tick(now=1060.0)
+        self.assertEqual(sent, [])
+        self.assertEqual(q_mock.call_count, 1)
+        self.assertEqual(sh_mock.call_count, 1)
+        self.assertEqual(dk_mock.call_count, 1)
+        self.assertEqual(json.loads((root / "notes" / "watch-state.json").read_text(encoding="utf-8"))["at"], 1060.0)
+
+    def test_dropped_idle_send_leaves_last_idle_unset_and_retries_next_tick(self):
+        root = testroot.make(self)
+        with mock.patch.object(watch.inbox, "send", return_value=None) as send_mock, \
+                mock.patch.object(watch, "quiet_lines", return_value=[]), \
+                mock.patch.object(watch, "clash_lines", return_value=[]), \
+                mock.patch.object(watch, "land_lines", return_value=[]), \
+                mock.patch.object(watch, "shared_check", return_value=[]), \
+                mock.patch.object(watch, "disk_check", return_value=None), \
+                mock.patch.object(watch, "busy_line", return_value=None), \
+                mock.patch.object(watch, "idle_line", return_value="idle: need agents"):
+            watch.tick(now=2000.0)
+            self.assertEqual(send_mock.call_count, 1)
+            saved = json.loads((root / "notes" / "watch-state.json").read_text(encoding="utf-8"))
+            self.assertIsNone(saved.get("last_idle"))
+
+            # Next tick 60 s later, orchestrator is live: idle line is sent and stored.
+            send_mock.return_value = "main"
+            watch.tick(now=2060.0)
+            self.assertEqual(send_mock.call_count, 2)
+            saved = json.loads((root / "notes" / "watch-state.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved["last_idle"], "idle: need agents")
 
 
 if __name__ == "__main__":

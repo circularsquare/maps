@@ -104,8 +104,10 @@ class QuietMinutesTests(unittest.TestCase):
             with mock.patch.object(watch, "tw", return_value=Path(r.root)):
                 lines = watch.quiet_lines(set())
             self.assertEqual(len(lines), 1)
-            self.assertIn("stale-fix", lines[0])
-            self.assertNotIn("purpose-fix", lines[0])
+            line, tids = lines[0]
+            self.assertIn("stale-fix", line)
+            self.assertNotIn("purpose-fix", line)
+            self.assertEqual(tids, [])
 
     def test_reports_board_agents_uses_shared_keys(self):
         with tempfile.TemporaryDirectory() as tmp:
