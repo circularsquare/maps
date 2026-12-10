@@ -12310,7 +12310,6 @@
     "built": "2026-12-10T14:43:14",
     "shipped": "2026-11-20T05:12:22",
     "rebuilt_from": "built",
-    "claim": "20261210-141112",
     "steps": {
      "build": 47.8,
      "stations": 9.1,
@@ -12333,9 +12332,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "dd8b715435e2e1c63493ab317530ee625e3cdfab98f2406f8c034b2e92963c5c",
-     "bin_sha256": "a08e24a3b5175597ca9195cf23721fa6927ed23fa0c025f0e3f5a7532eba27a7"
-    }
+     "json_sha256": "a589a9dccc916826b827b39a114b0e53153c7d0a2e210b28c5a5bdf23ecc05c9",
+     "bin_sha256": "7732063367bc148f17f3ef2f11e768b905ee7a9bfc81466e9877e67b740b0da4"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -16063,7 +16063,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T15:10:08",
     "shipped": "2026-10-30T14:32:52",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 187.7,
@@ -16085,7 +16084,8 @@
     "gate_sha": {
      "json_sha256": "067bbceef791ece157b2424eb8b5af1bbb404dec1628b1c933017ce3f9efcb1e",
      "bin_sha256": "8a9c250905b4150ae7696b056c475c6af43b9b57f5ff753ae3fd97ebaeed731a"
-    }
+    },
+    "claim": "20261210-154107"
    }
   },
   {
@@ -17588,7 +17588,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T15:08:41",
     "shipped": "2026-10-30T14:32:52",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 329.4,
@@ -17610,7 +17609,8 @@
     "gate_sha": {
      "json_sha256": "e9e9eccc5a747df27967eb107cbb8b7f458f9fcd5cc16394a0219ee316cd02ae",
      "bin_sha256": "b27ff14fcc89e4bb09a3b71d84a5c15a83d254a995791003228399b837b25497"
-    }
+    },
+    "claim": "20261210-154107"
    }
   },
   {
@@ -26942,7 +26942,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:41:12",
     "shipped": "2026-12-06T13:15:21",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 40.0,
@@ -26968,9 +26967,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "d4dc4cb1cd0ba1704baf0decef5227e1446e85d70023c5b7f7560a06ba2f00b1",
-     "bin_sha256": "a21efd43400edb1e1c101cb0bd08cf3ee6611ddbfc39cf47e4c112f1fddb1ff3"
-    }
+     "json_sha256": "f38eed63b4a720cc39f765063bdac49a5ddc941cbddcce13dd252fc3be673d40",
+     "bin_sha256": "19b1d29d0e7fbc1dd1fc846be6ff3f8ac6b2e19fa423428bc3e690a3940476b8"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)",
@@ -27769,7 +27769,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T15:03:51",
     "shipped": "2026-10-30T14:32:53",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 84.0,
@@ -27791,7 +27790,8 @@
     "gate_sha": {
      "json_sha256": "997ec80a1ea1dabf89d1979fbaebf55c436cebc9737de809d9339fadfc2eedcd",
      "bin_sha256": "5a3fcfe15c98666a093d08ef3ac2d8d04947de7d7213cfb2376011a1662ec79f"
-    }
+    },
+    "claim": "20261210-154107"
    }
   },
   {
@@ -28196,7 +28196,6 @@
     "built": "2026-12-10T14:41:11",
     "shipped": "2026-11-20T05:12:23",
     "rebuilt_from": "built",
-    "claim": "20261210-141112",
     "steps": {
      "build": 38.4,
      "stations": 13.4,
@@ -28219,9 +28218,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "9c8c8f1274c819e7e504f2a0485fad8a4cc6c54b98a50c0fe81c71e996d5708d",
-     "bin_sha256": "18780f954b56c354b66cc4428522a40fb64072749dc18444f964ba17e6d26121"
-    }
+     "json_sha256": "391ba026e6ac66c3906b77a6242903a2fa7377da6e0b776b619a49275ae32d1a",
+     "bin_sha256": "d0ce96faa80d676b42f55f16c440a223850d57c5b39e0c3bff20485a913ed062"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -32025,7 +32025,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:41:19",
     "shipped": "2026-12-06T13:15:22",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 39.6,
@@ -32048,9 +32047,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "387815b4eb8c4ae18ce280f6bcc5e2c842b8c0d22c515741dde9ba0f17dba7c7",
-     "bin_sha256": "e8f658b645f2076b7e369adde0264bb2f559c0e985e439800a8439036cf0e43a"
-    }
+     "json_sha256": "993553645782dc40829680b6b60d0dc4117ffe20f11c52798f29ecce8ace8682",
+     "bin_sha256": "ac0445fd9ae5dc4914d4044dd92b0300a0eb9b9b38ed231e50b742f9249673a5"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -33278,7 +33278,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:42:08",
     "shipped": "2026-12-06T13:15:23",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 23.1,
@@ -33302,9 +33301,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "47de975e2215b58f103608f5723a89f58cb50e54de4a9be9aaffb2b63103c702",
-     "bin_sha256": "85e3b78a45d5b5dd4f8b1244c1f4eef658e74b85a0001f79c83776f64d4079ec"
-    }
+     "json_sha256": "ea8f2c89143e5c53a70f2ef75e296216c61f4e50815ec1df8d1fd9064fbeb57a",
+     "bin_sha256": "6be857b63006e9b91b06b115676f96a4313570e97514f81f6ab45fb020318c01"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)",
@@ -36448,7 +36448,6 @@
     "built": "2026-12-10T14:42:18",
     "shipped": "2026-11-20T05:12:27",
     "rebuilt_from": "built",
-    "claim": "20261210-141112",
     "steps": {
      "build": 31.5,
      "stations": 2.3,
@@ -36471,9 +36470,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "9e1263e4af0ac40c6f88ae5cddd038f9fc3d22c7250f1290a21450bb099d1947",
-     "bin_sha256": "7aac0e7beabe20c9d0d50a311e8c7375288921bbd708a5fa0091bd6ad54ac82b"
-    }
+     "json_sha256": "42e90e44e5efd06bdba34fb2142616f474aaf5926e48938593fe8d18058fca0b",
+     "bin_sha256": "4bbec31d05c613f21b6596943ce2b044f2dcdd7992e180c13a1a8de2887dd9cb"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -39040,7 +39040,6 @@
     "built": "2026-12-10T14:42:21",
     "shipped": "2026-11-20T05:12:27",
     "rebuilt_from": "built",
-    "claim": "20261210-141112",
     "steps": {
      "build": 25.6,
      "stations": 5.2,
@@ -39065,9 +39064,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "7b43845e743924411d397fd9718022fda22e1bb346bf78f371f68aac1cb5b2a4",
-     "bin_sha256": "e74223874f6aaa17917d513177386be1c9be5055e393b7ae8d5977c6161ed7cf"
-    }
+     "json_sha256": "2e2668f221b939281e5456e8adc0a132b27b8636c315f00df6c7533f5c4586aa",
+     "bin_sha256": "7ff1130b6e76a13dd6f96abec968e53e58bc5307184f3f0b36fa026192fc2c76"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)",
@@ -40877,7 +40877,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:42:56",
     "shipped": "2026-12-06T13:15:24",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.5,
@@ -40901,9 +40900,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "198f58a3f6ae96fd183ce7f0a751e2a93e387163962ae55475b8198397315efa",
-     "bin_sha256": "c142b2512205e73e73d1f3f68d56ac3845f20a2e7ae5e4725bcdc1037a735964"
-    }
+     "json_sha256": "51566ba7b2cddb1aa95ab8530601e500ddc3a47230cee50b620dc1e8d17d8566",
+     "bin_sha256": "e163e230af7cc87f89d889edc0bfc2979f01567eca1aec9e5acc9ad2a3048206"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -43384,7 +43384,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:43:06",
     "shipped": "2026-12-06T13:15:24",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.4,
@@ -43411,9 +43410,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "0f32fa9dbbe9f278ff11d61d71ceda2ab82af3bb58861448c4a1609ec034e151",
-     "bin_sha256": "833601c51891c45daecdecdcbe33c92443f2479ab8d3947748e72ed8649558c1"
-    }
+     "json_sha256": "bffd77e86311e6c220c0eec03647cb2a66960349f844d83c9a896423b422123a",
+     "bin_sha256": "b87bb590461fa6ec836025803ce0a95db21a3df8cb5cdcc78efc8789915ad085"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)",
@@ -374835,7 +374835,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:43:25",
     "shipped": "2026-12-06T13:15:25",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 23.9,
@@ -374862,9 +374861,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "002930b43ec94788506620e1b0d28cfcfc393e9e738ac9258e2b18b203ab5342",
-     "bin_sha256": "eed877c491a1f8daac9c6affe9142ae5f35a7e39bf980192001fe5646715692b"
-    }
+     "json_sha256": "294d041662b9fe2ae835baf2aa68f592493f976a681922f9d99d4fa4420edcf6",
+     "bin_sha256": "cae134455b47aa769349d1904d6e355844d5d525a56dbc720838358498569519"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -374924,7 +374924,6 @@
     "built": "2026-12-10T14:44:25",
     "shipped": "2026-11-20T05:12:30",
     "rebuilt_from": "built",
-    "claim": "20261210-141112",
     "steps": {
      "build": 30.4,
      "stations": 7.8,
@@ -374949,9 +374948,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "c77904a53ac606e0da564932ebcdb9505bf8817f19115a9d40238778e810e580",
-     "bin_sha256": "39eaf51bb23e17853c682694709732c8c31713ea2dba50f3d1ff099545c4f9b6"
-    }
+     "json_sha256": "82f1d9a18bbc6aabbc5efedeee562b8441f3c1a0556d226fe97e147dfb6691d3",
+     "bin_sha256": "b8a42612f8a8e87c6d085d4e608966a460c36e42817c47cbba25396952eb6fa6"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -375012,7 +375012,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:44:07",
     "shipped": "2026-12-06T13:15:26",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.8,
@@ -375037,9 +375036,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "66a05491621c2ca01f97d32cd08b958d842f27d5233d840005f2696d32fedc95",
-     "bin_sha256": "fc40cc0948951ff4e06b324db7baa08f9e025d70690bc2648d793f72e493cd7c"
-    }
+     "json_sha256": "a313e3b71fc2730416e2ddf87fac42c47ddeb23daf310a4dd09e680784f2cc0a",
+     "bin_sha256": "a6500037d6bb2b4b0138e030ac29738910d5366b1c02a793aad17df2734dedf9"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -375096,7 +375096,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:44:44",
     "shipped": "2026-12-06T13:15:26",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 44.5,
@@ -375120,9 +375119,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "ad4709251b815120ebf279aded8583510ba55a603f35cac26d1ff0375a117058",
-     "bin_sha256": "e838870e48a2514b26324d8db8edf0ea15ff254cefaf27d9650c648caf067581"
-    }
+     "json_sha256": "c4b5936d479c7532e5c4c4118c7871dde508f73c0c71953f04880fc01123a13f",
+     "bin_sha256": "8a23031e00c5b27be17f4cb34c85a1d4eaf7d3be10a4792a7e0144ad5519e76a"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -375186,7 +375186,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:44:58",
     "shipped": "2026-12-06T13:15:27",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 38.5,
@@ -375211,9 +375210,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "28e9369eafe080b9768c63076248cdd6735a923ce153510f0aa8b858211f69b6",
-     "bin_sha256": "40b7e9d344fcfab1b3177a848bcea599cc90ff71b80fb6cda8b05b15ec4529bb"
-    }
+     "json_sha256": "96a04ea141c649a951b9ad8f93fbd642edfe0159487682dd8b577e391369657e",
+     "bin_sha256": "77afd330f19ac11f7e92adda4dadd62627fe0b6e98a3a452de9ce71520a95547"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -375278,7 +375278,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:49:17",
     "shipped": "2026-12-06T13:15:37",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 44.4,
@@ -375301,9 +375300,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "47b396548ae9366bfb2d5f680652c5f0744782740a09db5dbc69281a40385693",
-     "bin_sha256": "be945c016c4b3c49ad80d1134933d3e8b1ddc4e66d066231c9a840329f5e9a2f"
-    }
+     "json_sha256": "bef7c6211b1fb18bd842615966d8725272022e6e65ec4d3462916cda4b622016",
+     "bin_sha256": "ae3eb42f248239c121770b2c4a1b0f5dc920c6c5a83a5e1fa4081f153c01cc8f"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -375360,7 +375360,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:48:52",
     "shipped": "2026-12-06T13:15:38",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 52.4,
@@ -375383,9 +375382,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "7e98b558e05ad976a3a4ae10da38418ae25341f88e2bd4ecf331b882ef8808da",
-     "bin_sha256": "e06eff478e5c63d0844539f14bb6bab61141a19b2a3a8622ee3cadf0b8536d6c"
-    }
+     "json_sha256": "982a3f5a1e9b4c858e17c82e633bf198ccfb189df646f71656a0cb0bde936616",
+     "bin_sha256": "2964cd271c82f7b63cac628468fb117196f14a731566068e1629f7487fd9c8dd"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -375436,7 +375436,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:45:19",
     "shipped": "2026-12-06T13:15:28",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.0,
@@ -375461,9 +375460,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "d414aaf582d6869929edaa914e807113a13dfdc60572e399ede67819b429d1c7",
-     "bin_sha256": "f88bf7efa4f2253e3b57efc34e7908a286baf94f2a0fac8b517a97b8764fc409"
-    }
+     "json_sha256": "042c86fb7d93e456a427690ebab1a8e30b24dbc1424f5582fe89537b5167ffc5",
+     "bin_sha256": "f81e2820f716113367e427370f474e219fa2469aae349d61d08cc041ef8e2d31"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)",
@@ -375522,7 +375522,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:46:15",
     "shipped": "2026-12-06T13:15:29",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 39.0,
@@ -375548,9 +375547,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "4b1022435c1fdf43aa82f75152e1a18eb2159dc9f69580fe1e997877a8c95e99",
-     "bin_sha256": "2c63c4d681baefbc167116683393cae189448af2959aaac206dc4f37662e68de"
-    }
+     "json_sha256": "ecae3c7f37ccb160cb3c8d7f4d2a78610463e441d1a2ffc5a49c9ca4dbd65b2b",
+     "bin_sha256": "a73aea974d2a8f507433649dd7644ebcb8285e21211b126e3f30fd797cda2c14"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -375605,7 +375605,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:46:27",
     "shipped": "2026-12-06T13:15:29",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 32.1,
@@ -375630,9 +375629,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "f87818826355df3464717d9c0bb53e7975aa00c017b9d3c8d2a41b2eb1cbf05f",
-     "bin_sha256": "b2d9a5a74a36682c5c0f42bdb91e59db71adf79df4ccff13172cf1c9f26296eb"
-    }
+     "json_sha256": "68ef74b78158b0daf2e5482c8f342be5688458d3929a66e9736e7e7a297ad30c",
+     "bin_sha256": "031896a1057bf871820028ace48dd4d0afb76bfdbfbf716cb4efe4e1b34619ff"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -375683,7 +375683,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:46:58",
     "shipped": "2026-12-06T13:15:30",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 23.9,
@@ -375706,9 +375705,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "bd78031d0eede5806f02ac62bc31e65133f7cb4eca61929e4f482944de30a425",
-     "bin_sha256": "473b139b80cb9402d5a3dddc87bc78dabfcdc5da53cc93e7100d0266071bc2b1"
-    }
+     "json_sha256": "82d6bba292337d034f88dfe24ca8d6534218b440c3044b11004d7cf8111413e8",
+     "bin_sha256": "f772e1f7b80b2fcc806576f930074f301df17d7c956487b4478172c67031b2db"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -375765,7 +375765,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:47:42",
     "shipped": "2026-12-06T13:15:31",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 31.8,
@@ -375789,9 +375788,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "8daef14d8f122716d706ff268530bf43ccb61fd807584d9af7d0d683d0096b47",
-     "bin_sha256": "cf42d4ea3502e31588bcdcaf83a0d11a788a0a32fe0dab56042ecc17f7ec0826"
-    }
+     "json_sha256": "3135831f47c4e5c81b42374f7b3596051c17989fe713ba40981fde00da2acd57",
+     "bin_sha256": "cec414f2cd34b2c314c31bd80a7a8fb4573896d539ec0d226be304c443fc063f"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -375846,7 +375846,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:48:10",
     "shipped": "2026-12-06T13:15:31",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 29.7,
@@ -375873,9 +375872,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "28eaace2cca74986a8305c22439c3f42399e57be31131894b3bc8219203f11f4",
-     "bin_sha256": "5429c2cf2b8dfcad5a43254e366ba029d9862077d542d64226b3f5579821072a"
-    }
+     "json_sha256": "28480a55e292ff958e15717dd7d993e03c75315021b3ed8860f7297fb647c890",
+     "bin_sha256": "02d4549d812fa22588d1e98206881d96510146c8b3e46526d42e370634d758a6"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)",
@@ -375927,7 +375927,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:48:37",
     "shipped": "2026-12-06T13:15:32",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 23.2,
@@ -375952,9 +375951,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "eb0635b8afb4d104dd4aa3b8b4071337222a3c4dc7764f2b5cf28ea090f2fb47",
-     "bin_sha256": "297fd4f6c719ce0342ee8f39f9b6860373bc18d84f7fd12c2c7158ad0500ac25"
-    }
+     "json_sha256": "fd7b3414a1221c8e9efd3482e27da08c52f02c43bfb1e514660fe65fba846bbf",
+     "bin_sha256": "2d4e756adae7d73ebb261bcf16744edd4c2665386cbe95937fa60f100f66f250"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -376005,7 +376005,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:48:58",
     "shipped": "2026-12-06T13:15:33",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.2,
@@ -376029,9 +376028,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "db5bce9248135c094ee98e07f9b33c8da17d82f0220b95386f96d1fadef1a684",
-     "bin_sha256": "bcf56b30a1096880ebf4325c6cab98697e8a9986a7a24fc3d16765f7f8cf62af"
-    }
+     "json_sha256": "bed49f3aa8297989e897858e6c699a6c2dd281ee6529eafea193eddb8d17dac0",
+     "bin_sha256": "4a2877054d9ce8940540ceabedd288b43b65a71c07fb9616032a3f55bd33040a"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -376042,7 +376042,7 @@
    "id": "aht",
    "name": "Al-Shatra",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -376082,7 +376082,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:51:59",
     "shipped": "2026-12-06T13:15:34",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.8,
@@ -376097,19 +376096,19 @@
      "bin_sha256": "0a382ebe31b462c9eb620da887fdcccaf47ac50d6a55f045809ffa727b3919e2"
     },
     "built_on": "ca5eefbe10dfcff2",
-    "reason": "gate: browser None failed: ['no page errors']",
     "gate": {
-     "fail": [
-      "browser None failed: ['no page errors']"
-     ],
      "warn": [
       "jobs_per_resident 0.2245580290999284",
       "top_school_cell_pupils 6000.0",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-12-10T14:57:21",
-    "ran_on": "f5a1685a778b079d"
+    "claim": "20261210-154107",
+    "gated": "2026-12-10T16:11:12",
+    "gate_sha": {
+     "json_sha256": "73b2933ffcadbe160950af0eb160217ae3219fe06c703ee58af093b7ede09fcc",
+     "bin_sha256": "9f89ccd68e033bed9016fcc8117c772160266e7de3b934897a48eea6fcf68c3e"
+    }
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -376162,7 +376161,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:52:09",
     "shipped": "2026-12-06T13:15:34",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.4,
@@ -376184,9 +376182,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "8d54a10d56e1a5d950fd07d46bfa45b228e539df879c5e1c4ff07f82b39e6720",
-     "bin_sha256": "d8baab5879512c75b3060ada5d054c1a95d2572e278fb1a7ca2eabfb2eabd39f"
-    }
+     "json_sha256": "2708b3cc0078ba547d92e7086d00cc0871789324f5558ac8613ffd8985f9e63a",
+     "bin_sha256": "3aa5b877d5abd93daec0d6db2012f14a9a0c27a131cb7674ad5f4ffc4fa06eb0"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -376239,7 +376238,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:49:38",
     "shipped": "2026-12-06T13:15:35",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.1,
@@ -376263,9 +376261,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "734df21155b58095c6056c97b187f21ae22c7e33db3168e03f58f46a32849e92",
-     "bin_sha256": "c34355f33842d697a7f143412a543e00de13921378fa7fe0c0fb5c2704fc4ce5"
-    }
+     "json_sha256": "13034d273ebded257f1362026bbce025d6225b359d7aa94009c40317acca395b",
+     "bin_sha256": "4e1a53778e38f5f85927c8564165aa1f0b85b7f835996facc57f389bdccc1134"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -376316,7 +376315,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:49:53",
     "shipped": "2026-11-20T05:12:40",
-    "claim": "20261210-141112",
     "rebuilt_from": "built",
     "steps": {
      "build": 19.1,
@@ -376342,9 +376340,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "d20abbb0aa95f28997e37906989215008a8198bd0d379a5a8caca712ab516199",
-     "bin_sha256": "1bac5218ba6fb42b483449e8d1a6c0ac9a03daacce3f7f61422d3ffb53d3b330"
-    }
+     "json_sha256": "a34b31a267d07db3cd04ad89f206942dbbb2fbcd7a67679dc7e3c41a6835628b",
+     "bin_sha256": "a313d6272d45f5ce5a90e218dd03b3bfe657130c914bdadb522b5e15dadcfba3"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)",
@@ -376398,7 +376397,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:50:59",
     "shipped": "2026-12-06T13:15:36",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.7,
@@ -376423,9 +376421,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "e3d6338460360ae3196d295e2696ab580d72e52f5d0362fd2b12739bc45428fe",
-     "bin_sha256": "2cc1587025a240a32b784901f797b63539a0138165eeb6ddbc38e4ba2d485f27"
-    }
+     "json_sha256": "4385c5803284d103729a077ea0b2f0dec74e2d345096511bd0d2ade49d8ac3fc",
+     "bin_sha256": "824bdbce42bde5bd036d10c644889fefcc356a6575fae47ae34f9a3afd91f952"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)",
@@ -376482,7 +376481,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:50:38",
     "shipped": "2026-12-06T13:15:36",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.6,
@@ -376507,9 +376505,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "5771d122ab3a2d9dec03a06e83a8de0efc91b7de6f53a9426427e23448db1497",
-     "bin_sha256": "0a0d74462c3d80a769f4336368d5a0f76e2e6472c0e12e1c4706e889677ef471"
-    }
+     "json_sha256": "57bdec5e80a8e6afa5ad5b89421f0d949ef2181c2eb7e56a676fdf3e9ea35f6e",
+     "bin_sha256": "ba2d82217b39307c191fb603bc9ed418770f19b16b64fecb7abca16fa7431644"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)",
@@ -376561,7 +376560,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:51:25",
     "shipped": "2026-12-06T13:15:38",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 23.6,
@@ -376588,9 +376586,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "5d78defeb5131f0ef19491ea8143a3c404de2ac0bf6dd432317c65d42030b8a0",
-     "bin_sha256": "bf445eff9e2f3594f04f88eb3d79cc6179feb17219f8b9221e1f175ffad884ee"
-    }
+     "json_sha256": "527ba7e101841b494e51f0db83b76dfe19b8627ac29bec3bc4c0b0c6b9e6d572",
+     "bin_sha256": "f90222e4d0259722969112a23436366a04c39ccce37f7db74b81975e2080f652"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)",
@@ -376642,7 +376641,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:51:37",
     "shipped": "2026-12-06T13:15:39",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.0,
@@ -376667,9 +376665,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "6d9d882f09d57b504adfb10f408b5f61b9f47d0246996cd72ff61663d9560e62",
-     "bin_sha256": "ce4af45878e8af8298cae5572d72cc945c0def2d7df5f33d52536e7ee4417e0c"
-    }
+     "json_sha256": "d8b5bbd3d119f1e0a3ec2655d383492dbce50410760b51855e90b4f13026f5c7",
+     "bin_sha256": "a12e1f998e5f085d81075fe97984006eff187efd3bdb432ab43360237c03e8de"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -376720,7 +376719,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:52:03",
     "shipped": "2026-11-20T05:12:43",
-    "claim": "20261210-141112",
     "rebuilt_from": "built",
     "steps": {
      "build": 20.7,
@@ -376748,9 +376746,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "8c39c5b09933e0e97443b1734b83c6de74f3dbcc0ff275a6c56a348bae2c6d99",
-     "bin_sha256": "327e962d56684994abf9d1bf8ccb36c64b5dff70b5deae509b7918496c23bfd7"
-    }
+     "json_sha256": "a7854114cb170d1cb5a3c4c1f9f3bdb5b5c3cce3b4ba3cdc1eb3b192ab57b2bb",
+     "bin_sha256": "0cc3d4a4fbdfa1597c868af038c907124d65897c76ca529a98c221b832d7b1f2"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)",
@@ -376808,7 +376807,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:52:11",
     "shipped": "2026-12-06T13:15:40",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.7,
@@ -376833,9 +376831,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "8d63a57e01656c51f1ca5d11849d4d063c832b0c99e36b5718d153b5da56f79e",
-     "bin_sha256": "6b28be00fbaa505e5447d17b470cbec8f9227dc6f4ad0872300423c1f68da964"
-    }
+     "json_sha256": "821043b626e4de565df43bf0fb937f643b3e4a05f67671ac9e6daa5b0cbb9657",
+     "bin_sha256": "b0a16e0679b62feb21f7d0321bd97caf0315bc6852ede7ebc949735547c679e0"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)",
@@ -376888,7 +376887,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:54:55",
     "shipped": "2026-12-06T13:15:41",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.9,
@@ -376913,9 +376911,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "2f317bda00a7e3d0d177b932bebc671bc07368c0bfaf01f65dd3741f02fc536e",
-     "bin_sha256": "9149b94bc9b7eab61fe0c70247de5227758bcc47f176352a3fc9a8f48b4e65f1"
-    }
+     "json_sha256": "85ebe6a44c1f3a04c22471945a7c5185e62bf458ac0fa6b050bcbd1a9d960526",
+     "bin_sha256": "cfefed7a322109e75f4c317f7863d2491c403010916c0cb9cf6d4a78a4ed8319"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -376968,7 +376967,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:54:15",
     "shipped": "2026-12-06T13:15:41",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.9,
@@ -376992,9 +376990,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "d7ff6ff9bc379e49968f2c802c5a7ec2745b773721634997553d4d6c1fe45438",
-     "bin_sha256": "9a12a92902e0497d690fc617d20b81b9fae7364fcd731114bdd3cfff2968ca05"
-    }
+     "json_sha256": "596ec0414821f89affc8e4eeaceac0698127e38cd80180c7702070a52c7460cc",
+     "bin_sha256": "44712a6f654e83b92ed8b00b5d27fb9060ce1f477e155b1562cfbe60d0e98c5c"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -377045,7 +377044,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:53:36",
     "shipped": "2026-11-20T05:12:45",
-    "claim": "20261210-141112",
     "rebuilt_from": "built",
     "steps": {
      "build": 20.4,
@@ -377071,9 +377069,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "35f2466fb103d23fbe4c692e18d652e98695cad04d44e3ea6654eb4004f8c8be",
-     "bin_sha256": "eedc2a106f7f6176620cc98d8b36bf96dcd02a9ff60c94aec5530537b0950d9f"
-    }
+     "json_sha256": "1f2538a4179b5b29e36a48792cd62b962355a2e45b157bfa4b9b3d8701116124",
+     "bin_sha256": "81dcd9936a7b5d50e9387d9b6155f13f7bba832d7ba30fc506df514111d8d674"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)",
@@ -377131,7 +377130,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T14:52:58",
     "shipped": "2026-12-06T13:15:42",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.2,
@@ -377154,9 +377152,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "febd5706789e58f4a8482eeb49c7d2969f9c13eac6d4985fb40ffcf8f953825e",
-     "bin_sha256": "7f0910f05efabcca765dd68904f81543fa9fba5449a71eba8d401d570c1044b2"
-    }
+     "json_sha256": "b9a1b6906198b88c943dce68221da8b9840f979417f251cbd27c82c42091032d",
+     "bin_sha256": "3eb3c0ed67077698e7d83340ddf58db2ca1873a7615afa30c3e64985004008ea"
+    },
+    "claim": "20261210-154107"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)",
@@ -437119,7 +437118,7 @@
    "id": "ade",
    "name": "Adelaide",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -437207,7 +437206,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T15:24:46",
     "shipped": "2026-10-30T14:32:54",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 47.4,
@@ -437221,7 +437219,16 @@
      "json_sha256": "adff9e1479273359c79672179fcddd4948244f0780a68cfd25ed80b69490f786",
      "bin_sha256": "91d316d7ce0c14de45ee8fbefba64a322c0785c181abe8ce99647bbc46707e75"
     },
-    "built_on": "5674848939b90d13"
+    "built_on": "5674848939b90d13",
+    "claim": "20261210-154107",
+    "gated": "2026-12-10T16:07:25",
+    "gate": {
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "adff9e1479273359c79672179fcddd4948244f0780a68cfd25ed80b69490f786",
+     "bin_sha256": "91d316d7ce0c14de45ee8fbefba64a322c0785c181abe8ce99647bbc46707e75"
+    }
    }
   },
   {
@@ -437286,7 +437293,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T15:07:31",
     "shipped": "2026-10-30T14:32:53",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 135.7,
@@ -437308,7 +437314,8 @@
     "gate_sha": {
      "json_sha256": "e9e7f823bd5bed71a7c7c1fd4f9a29a2c43f9a53e542f65e040b5b973a4bfaee",
      "bin_sha256": "e6c34644adbb2eb5c9123a8f147a98ffb5874875bba9cb0bf0b348c2d8045372"
-    }
+    },
+    "claim": "20261210-154107"
    }
   },
   {
@@ -437384,7 +437391,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T15:04:42",
     "shipped": "2026-10-30T14:32:53",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 128.3,
@@ -437410,7 +437416,8 @@
     "gate_sha": {
      "json_sha256": "2956f90fb789bf8fcd8bd5f53ed1ae09392ee0fb97047ea38f85bda52a110458",
      "bin_sha256": "c1f2413849fa377d5af84f9d08d60b0a652f5d9b8cb185c35acd8a92314ee0d5"
-    }
+    },
+    "claim": "20261210-154107"
    }
   },
   {
@@ -437491,7 +437498,6 @@
     "rebuilt_for": "T-5725"
    },
    "run": {
-    "claim": "20261210-141112",
     "run_batch": "20261210-141112",
     "steps": {
      "build": 208.5,
@@ -437517,7 +437523,8 @@
     "gate_sha": {
      "json_sha256": "b2c08992001cf0fcee1d6a5a2cebc4625cff0b901572d24902b7e004428329f4",
      "bin_sha256": "1cd7a538ba41e5d1b341df89347ae95d6ba8980712f5a77cf5ca5e319e33a73c"
-    }
+    },
+    "claim": "20261210-154107"
    }
   },
   {
@@ -437576,7 +437583,6 @@
     "rebuilt_for": "T-5725"
    },
    "run": {
-    "claim": "20261210-141112",
     "run_batch": "20261210-141112",
     "steps": {
      "build": 96.4,
@@ -437599,7 +437605,8 @@
     "gate_sha": {
      "json_sha256": "8ef614462e223f056f416e85415c5f3a970cee9ef891048423a754e117d6ed7e",
      "bin_sha256": "6e52742c941a4cbfa2594cdfd80a5e703ddf05ae9e5c759a3dfcb908077bead5"
-    }
+    },
+    "claim": "20261210-154107"
    }
   },
   {
@@ -437657,7 +437664,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T15:09:19",
     "shipped": "2026-10-30T14:32:55",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 85.0,
@@ -437682,7 +437688,8 @@
     "gate_sha": {
      "json_sha256": "e389d668c5a520fbfe54eb294a45ce72f739de8b7f8056726617001ec914f3de",
      "bin_sha256": "e76f2360ba2debc958a1899e2a85dd9012e8eef89417264824f05ebc72325541"
-    }
+    },
+    "claim": "20261210-154107"
    }
   },
   {
@@ -437791,7 +437798,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T15:21:02",
     "shipped": "2026-10-30T14:32:56",
-    "claim": "20261210-141112",
     "steps": {
      "build": 271.7,
      "stations": 297.9,
@@ -437816,7 +437822,8 @@
     "gate_sha": {
      "json_sha256": "a8cc7e4d46ebeade944a088889058014949add823dff94e66cf4079d47d48105",
      "bin_sha256": "01f95ce3b3aa59fad3d339a08dcf67178ef5f33d1d318028197ab67ed171996b"
-    }
+    },
+    "claim": "20261210-154107"
    }
   },
   {
@@ -437873,7 +437880,6 @@
     "rebuilt_for": "T-5725"
    },
    "run": {
-    "claim": "20261210-141112",
     "run_batch": "20261210-141112",
     "steps": {
      "build": 83.1,
@@ -437896,7 +437902,8 @@
     "gate_sha": {
      "json_sha256": "5b11e83efca7ec70800f319d8b7d1f43797c8e663632c330825f24a766c2f0bd",
      "bin_sha256": "332fbaf9c0e10b991b1264487bf806fc987a7c1ff3e847933c0bedaa3c056031"
-    }
+    },
+    "claim": "20261210-154107"
    }
   },
   {
@@ -437962,7 +437969,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T15:11:35",
     "shipped": "2026-10-30T14:32:56",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 112.5,
@@ -437987,7 +437993,8 @@
     "gate_sha": {
      "json_sha256": "40a5b01c661f982a45a5e94894651f7275d861e9df98d3587a4d15d257f80b70",
      "bin_sha256": "ac0c5debb737a1e1700ad71203aeb4722b079c2349e7d94496a065e26ac45229"
-    }
+    },
+    "claim": "20261210-154107"
    }
   },
   {
@@ -438219,7 +438226,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T15:12:59",
     "shipped": "2026-10-30T14:32:57",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 89.8,
@@ -438243,7 +438249,8 @@
     "gate_sha": {
      "json_sha256": "26a19da90ec2549c7b42d4dd33354b62836398cdd4d8034b8f31f629f5a4c378",
      "bin_sha256": "e7db8c1d3af57d1d46c6face96ac410af32e4eeb6c3994263d2348726fb60604"
-    }
+    },
+    "claim": "20261210-154107"
    }
   },
   {
@@ -438295,7 +438302,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T15:12:03",
     "shipped": "2026-10-30T14:32:57",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 63.7,
@@ -438317,7 +438323,8 @@
     "gate_sha": {
      "json_sha256": "797b86d05f2cc0d2acca90e7fb2e5f8a34f5946c06bf0e0034ae2289f4481fb6",
      "bin_sha256": "02e127a0eb73e684b5faf607157179036f3b68ec7a0586394a6316f8751b4838"
-    }
+    },
+    "claim": "20261210-154107"
    }
   },
   {
@@ -438370,7 +438377,6 @@
     "rebuilt_for": "T-5725"
    },
    "run": {
-    "claim": "20261210-141112",
     "run_batch": "20261210-141112",
     "steps": {
      "build": 48.8,
@@ -438396,7 +438402,8 @@
     "gate_sha": {
      "json_sha256": "1eed5caa5e4f3880cfb0b7662cd02a312cef112c60b689f588e3f235bfff99dc",
      "bin_sha256": "ed960bc585d8c2b71e760d12e3e037f15850469bea98f0fb35620263e294c9ca"
-    }
+    },
+    "claim": "20261210-154107"
    }
   },
   {
@@ -438448,7 +438455,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T15:13:15",
     "shipped": "2026-10-30T14:32:57",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 38.9,
@@ -438470,7 +438476,8 @@
     "gate_sha": {
      "json_sha256": "f766a63226574998ef199aa2aea46c98393ed31b0f8aaa9609877305fbaa8ae0",
      "bin_sha256": "65b35f385cb4800e079b70d2f77e37ffa6d24264cc04153d4106629bdccf0c42"
-    }
+    },
+    "claim": "20261210-154107"
    }
   },
   {
@@ -438621,7 +438628,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T15:15:41",
     "shipped": "2026-10-30T14:32:58",
-    "claim": "20261210-141112",
     "steps": {
      "build": 120.6,
      "stations": 4.4,
@@ -438646,7 +438652,8 @@
     "gate_sha": {
      "json_sha256": "3bd4e0b63872c60a4b646efca8f99cf9d1690a0a952820cd86db1c6598d9590f",
      "bin_sha256": "a06863d663c54bafd0cf2415689805e79377d0ef4a55c0f909aadc6a950fd1cd"
-    }
+    },
+    "claim": "20261210-154107"
    }
   },
   {
@@ -438704,7 +438711,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T15:15:38",
     "shipped": "2026-10-30T14:32:58",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 84.1,
@@ -438729,7 +438735,8 @@
     "gate_sha": {
      "json_sha256": "e823b1a5b970d53cc15c2e93bf3e8aa312eb00a59d8e1069ffca8256aa9a6a17",
      "bin_sha256": "96938916141f9389110d9677e81483e66558686305ecee67bb982488c97dfb25"
-    }
+    },
+    "claim": "20261210-154107"
    }
   },
   {
@@ -438780,7 +438787,6 @@
     "rebuilt_for": "T-5725"
    },
    "run": {
-    "claim": "20261210-141112",
     "run_batch": "20261210-141112",
     "steps": {
      "build": 71.2,
@@ -438803,7 +438809,8 @@
     "gate_sha": {
      "json_sha256": "c6711d5362768704c2d7c9a78c37ed4810b4a2547615293558776ecea0b795e3",
      "bin_sha256": "016d45463ba99b425b3379fe7334764856b8e290cbddf6f9b18d4f5bc8afc7b4"
-    }
+    },
+    "claim": "20261210-154107"
    }
   },
   {
@@ -438951,7 +438958,7 @@
    "id": "mtb",
    "name": "Mount Barker",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -439011,7 +439018,6 @@
     "run_batch": "20261210-141112",
     "built": "2026-12-10T15:24:57",
     "shipped": "2026-10-30T14:32:59",
-    "claim": "20261210-141112",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 52.6,
@@ -439025,7 +439031,20 @@
      "json_sha256": "66160d14284f014df44d3cfc5b14b63ce3147b560972e899edee417b309e436f",
      "bin_sha256": "1ad95f541b529d98362a31cad78941422acc60903057324f9031791dd4b94d3c"
     },
-    "built_on": "e45e5349eb6581ba"
+    "built_on": "e45e5349eb6581ba",
+    "claim": "20261210-154107",
+    "gated": "2026-12-10T16:07:25",
+    "gate": {
+     "warn": [
+      "area_km2 41883.25862784816",
+      "road_snap_median_m 350.4",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "66160d14284f014df44d3cfc5b14b63ce3147b560972e899edee417b309e436f",
+     "bin_sha256": "1ad95f541b529d98362a31cad78941422acc60903057324f9031791dd4b94d3c"
+    }
    }
   },
   {
@@ -439033,7 +439052,7 @@
    "id": "ppi",
    "name": "Port Pirie",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -439092,7 +439111,6 @@
     "rebuilt_for": "T-5725"
    },
    "run": {
-    "claim": "20261210-141112",
     "run_batch": "20261210-141112",
     "steps": {
      "build": 78.6,
@@ -439107,7 +439125,19 @@
      "json_sha256": "42243969a73900fec5d26b8100328c37d378f7b32e1f1ffb08e87ebf135c577b",
      "bin_sha256": "d42c6b41b1d277750e8c7baa7934e03d00ac6e5316ce8ac276bf48c6e6d60239"
     },
-    "built_on": "a17fd044e0e3dd64"
+    "built_on": "a17fd044e0e3dd64",
+    "claim": "20261210-154107",
+    "gated": "2026-12-10T16:07:25",
+    "gate": {
+     "warn": [
+      "area_km2 40830.72828203932",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "42243969a73900fec5d26b8100328c37d378f7b32e1f1ffb08e87ebf135c577b",
+     "bin_sha256": "d42c6b41b1d277750e8c7baa7934e03d00ac6e5316ce8ac276bf48c6e6d60239"
+    }
    }
   },
   {
@@ -439115,7 +439145,7 @@
    "id": "why",
    "name": "Whyalla",
    "kind": "zone",
-   "status": "built",
+   "status": "parked",
    "region": "world",
    "countries": [
     "AUS"
@@ -439152,7 +439182,6 @@
     "rebuilt_for": "T-5725"
    },
    "run": {
-    "claim": "20261210-141112",
     "run_batch": "20261210-141112",
     "steps": {
      "build": 10.0,
@@ -439167,7 +439196,20 @@
      "json_sha256": "a33c2a66680940e7ab5e8386d0e5d87d286565b68f5a2aacb428326a251eab6e",
      "bin_sha256": "ccbcdc6697503c093257f69edd023afc56773901daeae73d00c52f99486f07ac"
     },
-    "built_on": "02f9077180fd4f09"
+    "built_on": "02f9077180fd4f09",
+    "claim": "20261210-154107",
+    "reason": "gate: mean_commute_km 2.737304139631717",
+    "gate": {
+     "fail": [
+      "mean_commute_km 2.737304139631717"
+     ],
+     "warn": [
+      "top_zone_jobs_share 0.26270209986506765",
+      "fleet_range 1"
+     ]
+    },
+    "parked": "2026-12-10T16:07:45",
+    "ran_on": "102d4d62db57d434"
    }
   }
  ],
