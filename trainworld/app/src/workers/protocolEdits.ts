@@ -397,8 +397,6 @@ export type ToClock =
       /** the worker's end of the page's data files (game/dataFiles.ts): a file both threads read is downloaded once */
       files: MessagePort;
       fresh?: boolean; testPage?: boolean; slot?: string; newSlot?: string; backupMs?: number; game?: NewGameSpec; pending?: boolean; patch?: string;
-      /** T-2058: how lines side by side are worked out (`bandTry` in perfFlags.ts) */
-      bandMode?: string;
       /** T-1822: a new normal game starts with the Getting started card (this browser has not finished it) */
       guide?: boolean;
       /** T-2703: reads of the saved game to fail on purpose, for checks (`?debug=1&readFails=N`) */

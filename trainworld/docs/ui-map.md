@@ -302,7 +302,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   cut short only where the track itself turns 15 degrees from its heading at the change (taken over its first
   20 m), and never under 30 m (`BAND_RAMP_M`): on straight track the full curve, on a tram loop it ends inside the
   first turn. Changes closer than that are added together into one curve (each knot a mix of the ribbons around
-  it; `sweepKnots` in `map/bandSweep.ts`). A line's band is drawn by knots (`BandProfile`, one per stroke,
+  it; `sweepKnots` in `map/ribbonSlots.ts`). A line's band is drawn by knots (`BandProfile`, one per stroke,
   `bandPoints` cutting the stroke at each). Zoomed out the bands fold into one stroke as a line narrows from
   1.75 to 1.25 px (`BAND_FOLD_PX`, about zoom 10 to 9.5), and close in they close up onto the
   centre line as double track grows to its two tracks (from about zoom 16.5), where the lines are
@@ -317,7 +317,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   box holds only the middle bands). A click or hover takes the band under the pointer, else the nearest within the slop; trains
   run on the band of the stroke they are on, in either view and either way along it (`sampleOnStroke` in
   `map/bandConstants.ts`, read into `sampleBand` or the Traffic view's; `tripAt`'s `bandM`). `CORRIDORS` in
-  `map/lineBands.ts` turns tracks side by side off (only lines on one edge then). Not yet: the
+  `map/bandConstants.ts` turns tracks side by side off (only lines on one edge then). Not yet: the
   Elevation and Speed views are drawn as below; `?perfOff=bands` turns the bands off whatever Settings says.
 - **Lines sharing track drawn over each other** [T-190, T-533] where they are not side by side
   (the setting off, zoomed out, close in, the other views): one order for all lines: a line with no trains (fleet

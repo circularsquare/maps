@@ -333,8 +333,9 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `strokeSlots.ts`, `strokeCache.ts`, `strokeLod.ts`, `strokeGather.ts`, `strokePost.ts`: GPU stroke slots, cache, LOD, gather, incremental posting
 - `stationCull.ts`, `trainCull.ts`: viewport culling and gather VAOs for stations, platforms, bridges, connectors and trains; spatial `stationAt()` picking
 - `network.ts`: worker buffer builder and `NetPatch` merge
-- `lineBands.ts`, `corridors.ts`: side-by-side line ribbons, Traffic widths, `BandMemo`, 25 m corridors
-- `bandRuns.ts`: the runs a line is laid out as for `lineBands` (a loop's two runs as one), and cutting their profile back apart
+- `lineBands.ts`, `corridors.ts`: each edge's line order and the ribbon at each place (`BandMemo`), 25 m corridors
+- `ribbonSlots.ts`: each line's slot in the ribbons along its drawn strokes, eased along chains (`sweepKnots`), and the Traffic ribbons (test: `ribbonSlots.test.ts`)
+- `bandRuns.ts`: the runs a line is laid out as for `lineBands` (a loop's two runs as one)
 - `runRows.ts`, `lineRows.ts`: per-run track rows (`backPathOf`, `runsOnTrack`, `runWindowsOf`)
 - `trainSlots.ts`, `profiles.ts`: GPU train-table slots and timetable profile indices
 - `platformCrowds.ts`: platform and hall crowd totals

@@ -5,8 +5,7 @@
 // three or more of a line's stroke ends meet (an anchor), each starts from its slot in the widest ribbon there. Every
 // reader takes a line's place from its stroke's knots (`LineSlots.prof`), the Traffic view from their ribbons too.
 
-import { BAND_RAMP_M, BAND_SHARE, KNOT, RECIPE, SMOOTH_M, SMOOTH_MAX_M, SMOOTH_PER_LINE_M, readSlotTable, sectionKnots, slotShift, type BandEdge, type BandProfile } from "./bandConstants";
-import { sweepKnots, type SweepOut } from "./bandSweep";
+import { BAND_RAMP_M, BAND_SHARE, KNOT, RECIPE, SMOOTH_KNOTS, SMOOTH_M, SMOOTH_MAX_M, SMOOTH_PER_LINE_M, readSlotTable, sectionKnots, slotShift, type BandEdge, type BandProfile } from "./bandConstants";
 import type { EdgeSamples } from "./corridors";
 
 /** stroke ends of one line this close along one piece (m) are one joint (the sim places them exactly) */
@@ -455,7 +454,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
     const prc = Int32Array.from(pcs, (p) => recOf(p.rib, p.slot, p.s));
     const N = links.length;
     const o: SweepOut = { km: [], kv: [], kw: [], kq: [], ko: [], kn: [], kf: [], nv: new Float64Array(N + 1), nq: new Float64Array(N + 1), nw: new Float64Array(N + 1), no: new Int32Array(N + 1), nn: new Int32Array(N + 1) };
-    sweepKnots({ start, pv, pw, pq, prc, sc, sL }, 0, P - 1, 0, N, true, true, o);
+    sweepKnots({ start, pv, pw, pq, prc, sc, sL }, o);
     if (closed) for (const a of [o.nv, o.nq, o.nw, o.no, o.nn]) a[t1] = a[t0];
     // each stroke's knots, in its own travel: its two ends' values and the knots between
     let q = 0;
@@ -531,3 +530,137 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
 /** a value seen the other way along its track */
 const turned = (x: Val): Val => ({ ...x, v: -x.v, m: -x.m, s: -x.s });
 const sameVal = (a: Val, b: Val) => a.rib === b.rib && a.slot === b.slot && a.s === b.s && Math.abs(a.m - b.m) < MID_TOL;
+
+/** What a chain's knots are swept from: its links' starts (m along it), its pieces' values (shift, the ribbon's middle,
+ * Traffic width) and recipes, and its steps' middles and lengths (one step between each two pieces) */
+interface SweepIn { start: Float64Array; pv: Float64Array; pw: Float64Array; pq: Float64Array; prc: Int32Array; sc: Float64Array; sL: Float64Array }
+/** a sweep's knots (place, shift, ribbon's middle, Traffic width, and recipe pairs in kf from ko, kn of them) and its value
+ * at each link's start (nv, nw, nq, recipes from no, nn) */
+interface SweepOut { km: number[]; kv: number[]; kw: number[]; kq: number[]; ko: number[]; kn: number[]; kf: number[]; nv: Float64Array; nq: Float64Array; nw: Float64Array; no: Int32Array; nn: Int32Array }
+
+const S3 = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+
+/** T-2058 "smooth": the pieces' values as steps, each eased over an S-curve and added up, swept along the whole chain, with
+ * knots at its two ends and its curves' knot places, and the value at each link's start. Each knot a mix of the pieces:
+ * piece p weighs how far the step into it has gone minus how far the step out of it has (the first piece, plus per step k
+ * its S times piece k + 1 minus piece k: the steps passed folded into `base`, only those under way worked out at each
+ * place), so the Traffic view's widths mix exactly as the Line view's shifts. T-2059: in flat arrays, each list kept in
+ * the order a Map or Set would keep it, so the sums are added in one order. */
+function sweepKnots(s: SweepIn, o: SweepOut): void {
+  const { start, pv, pw, pq, prc, sc, sL } = s, { km, kv, kw, kq, ko, kn, kf, nv, nq, nw, no, nn } = o;
+  const N = start.length - 1, end = start[N], ns = sc.length, P = pv.length;
+  const at: number[] = [0, end];
+  for (let k = 0; k < ns; k++) if (sL[k] > 0) for (let i = 0; i < SMOOTH_KNOTS; i++) {
+    const m = sc[k] + sL[k] * (i / (SMOOTH_KNOTS - 1) - 0.5);
+    if (m > 0 && m < end) at.push(m);
+  }
+  const ms = Float64Array.from(at).sort();
+  const lo = new Float64Array(ns), hi = new Float64Array(ns);
+  for (let k = 0; k < ns; k++) {
+    lo[k] = sc[k] - sL[k] / 2;
+    hi[k] = sc[k] + sL[k] / 2;
+  }
+  const byLo = [...lo.keys()].sort((x, y) => lo[x] - lo[y]), byHi = [...hi.keys()].sort((x, y) => hi[x] - hi[y]);
+  /** the steps passed, per piece, and the pieces whose sum is not zero */
+  const base = new Float64Array(P), bk: number[] = [0];
+  base[0] = 1;
+  const bput = (p: number, w: number) => {
+    const x = base[p] + w;
+    if (Math.abs(x) < 1e-9) {
+      if (base[p] !== 0) bk.splice(bk.indexOf(p), 1);
+      base[p] = 0;
+    } else {
+      if (base[p] === 0) bk.push(p);
+      base[p] = x;
+    }
+  };
+  // (a step of no length whose place is one swept passes there before it can start: `gone` keeps it from starting after,
+  // so whether a step is under way at a place does not depend on the places swept before it)
+  const going: number[] = [], inGo = new Uint8Array(ns), gone = new Uint8Array(ns);
+  const W = new Float64Array(P), mark = new Uint8Array(P), touched: number[] = [];
+  const touch = (p: number, w: number) => {
+    if (!mark[p]) {
+      mark[p] = 1;
+      touched.push(p);
+    }
+    W[p] += w;
+  };
+  let v = 0, vm = 0, q = 0;
+  /** the mix at m into v, vm, q, its recipes' weights onto kf: where they start */
+  const mix = (m: number) => {
+    touched.length = 0;
+    for (const p of bk) touch(p, base[p]);
+    for (const k of going) {
+      const t = S3((m - sc[k]) / sL[k] + 0.5);
+      touch(k + 1, t);
+      touch(k, -t);
+    }
+    v = vm = q = 0;
+    const o = kf.length;
+    for (const p of touched) {
+      const w = W[p];
+      W[p] = 0;
+      mark[p] = 0;
+      if (Math.abs(w) < 1e-9) continue;
+      v += w * pv[p];
+      vm += w * pw[p];
+      q += w * pq[p];
+      // its recipe's weight, summed over the pieces sharing it
+      let i = o;
+      while (i < kf.length && kf[i] !== prc[p]) i += 2;
+      if (i < kf.length) kf[i + 1] += w;
+      else kf.push(prc[p], w);
+    }
+    let e = o;
+    for (let i = o; i < kf.length; i += 2) if (Math.abs(kf[i + 1]) > 1e-6) (kf[e] = kf[i]), (kf[e + 1] = kf[i + 1]), (e += 2);
+    kf.length = e;
+    if (e === o) kf.push(prc[0], 1);
+    return o;
+  };
+  let iL = 0, iH = 0, x = 0, y = 0;
+  for (;;) {
+    const mk = x < ms.length ? ms[x] : Infinity, mn = y <= N ? start[y] : Infinity, m = mk < mn ? mk : mn;
+    if (m === Infinity) break;
+    while (iL < ns && lo[byLo[iL]] < m) {
+      const k = byLo[iL++];
+      if (gone[k]) continue;
+      inGo[k] = 1;
+      going.push(k);
+    }
+    while (iH < ns && hi[byHi[iH]] <= m) {
+      const k = byHi[iH++];
+      gone[k] = 1;
+      if (inGo[k]) {
+        inGo[k] = 0;
+        going.splice(going.indexOf(k), 1);
+      }
+      bput(k + 1, 1);
+      bput(k, -1);
+    }
+    // (a place twice is one knot, and a place within 1e-3 of the last knot none)
+    let knot = false;
+    if (mk === m) {
+      knot = !(x > 0 && m === ms[x - 1]) && !(km.length && m <= km[km.length - 1] + 1e-3);
+      x++;
+    }
+    const node = mn === m;
+    if (!knot && !node) continue;
+    const off = mix(m);
+    if (knot) {
+      km.push(m);
+      kv.push(v);
+      kw.push(vm);
+      kq.push(Math.max(0, q));
+      ko.push(off);
+      kn.push((kf.length - off) / 2);
+    }
+    if (node) {
+      nv[y] = v;
+      nq[y] = Math.max(0, q);
+      nw[y] = vm;
+      no[y] = off;
+      nn[y] = (kf.length - off) / 2;
+      y++;
+    }
+  }
+}

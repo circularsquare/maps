@@ -395,7 +395,7 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
   for (let i = 0; i < c; i++) cuts.push(ws > 0 ? (((reverse ? 1 - b[o + i * KNOT] : b[o + i * KNOT]) - w0) / ws) * len : -1);
   cuts.sort((x, y) => x - y);
   // the knots' places are in order, so the knot a place falls after is found by bisection (and a profile
-  // out of order is read as `profileAt` reads it)
+  // out of order is read knot by knot from the first)
   let sorted = true;
   for (let i = 1; i < c && sorted; i++) if (!(b[o + i * KNOT] >= b[o + (i - 1) * KNOT])) sorted = false;
   /** the first knot, from the second on, with a place at or after `v`; c when none */
@@ -436,7 +436,7 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
     ms.push(m);
     const q3 = np * 3;
     np++;
-    // `profileAt(b, entry, f)`; the Traffic view reads the same place between the same two knots (`knot`)
+    // (the band at f between the knots either side; the Traffic view reads the same place between the same two knots, `knot`)
     const fa = pieceAt(m), f = reverse ? 1 - fa : fa;
     let kc = 0;
     if (c <= 0) (band[q3] = 0), (band[q3 + 1] = 0), (band[q3 + 2] = 0);
@@ -1122,7 +1122,7 @@ export function buildLines(
   // T-6077: every line's strokes in the ribbons they are drawn in
   const plans = new Map<number, SlotStroke[]>();
   for (const l of allLines) if (l.ok) plans.set(l.id, planOf(l, railsOf(l)));
-  const slotsOut = ribbonSlots(plans, bands.ribbon!, edgePts, edgeEnds, (e) => edgeEnds.get(e)?.lengthM ?? 0, cache.slots, bandChecking());
+  const slotsOut = ribbonSlots(plans, bands.ribbon,edgePts, edgeEnds, (e) => edgeEnds.get(e)?.lengthM ?? 0, cache.slots, bandChecking());
   lap("lines.slots");
   /** T-5854: line `l`'s strokes from its drawn rows (`lr`: the sim's two spines in full, faded where no train runs yet, and
    * the branches its trains take off them), each in its own slots (`plan`, `sl`): a routed row the sim draws by itself, and

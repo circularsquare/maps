@@ -4,7 +4,7 @@
 // circle line whose ribbon changes at its seam.
 // Everywhere: each line's strokes meet at one place at every joint, in the Line view and the Traffic view alike, and a
 // ribbon read clear of eases holds only lines drawn on that track or one beside it. Then each shape's own rule.
-// Run with: npx vite-node src/map/ribbonSlots.test.ts
+// Run with: npm run test:ts --prefix trainworld/app -- src/map/ribbonSlots.test.ts
 import { BAND_SHARE, KNOT, RECIPE, SMOOTH_M, SMOOTH_PER_LINE_M, bandKnots, type BandEdge } from "./bandConstants";
 import { makeAnchor, setAnchor } from "./geo";
 import { lineBands, newBandState, setBandCheck, type BandLine } from "./lineBands";
@@ -43,7 +43,7 @@ const strokesOf = (l: BandLine): SlotStroke[] => [...l.path, ...(l.back ?? [])].
 
 interface Run { n: Net; lines: BandLine[]; strokes: Map<number, SlotStroke[]>; read: RibbonRead; st: SlotState; out: Map<number, LineSlots> }
 const run = (n: Net, lines: BandLine[], strokes = new Map(lines.map((l) => [l.id, strokesOf(l)]))): Run => {
-  const read = lineBands(lines, n.edges, n.pts, { state: newBandState() }).ribbon!;
+  const read = lineBands(lines, n.edges, n.pts, { state: newBandState() }).ribbon;
   const st = newSlotState();
   const out = ribbonSlots(strokes, read, n.pts, n.ends, (e) => n.len.get(e)!, st, true).lines;
   return { n, lines, strokes, read, st, out };

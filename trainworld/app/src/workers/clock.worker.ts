@@ -17,7 +17,7 @@ import { M_PER_DEG } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { editViolations, invariants } from "../game/invariants";
 import { strengths } from "../game/moneyTiming";
-import { setBandCheck, setBandMode } from "../map/lineBands";
+import { setBandCheck } from "../map/lineBands";
 import { PLATFORM_POINTS, PLATFORM_WAY_STRIDE, platformWayLine } from "../map/stationGeometry";
 import { setDrawParams } from "../map/trackStrokes";
 import { checkStrides, railsByPiece } from "./railPolylines";
@@ -233,7 +233,6 @@ async function processMessage(msg: ToClock) {
     initSlotChannel();
     if (msg.patch) postCfg.patchMode = msg.patch;
     setBandCheck(postCfg.patchMode === "check");
-    if (msg.bandMode !== undefined) setBandMode(msg.bandMode);
     groundState.packBase = msg.pack;
     groundState.terrainBase = msg.terrain;
     setDataBase(msg.data);

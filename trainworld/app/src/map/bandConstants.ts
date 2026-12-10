@@ -25,8 +25,6 @@ export const BAND_WIDTH_GLSL = `float bandWidth(float kind, float out_) {
 export const BAND_GAP_PX = 1;
 /** where a line's slot changes at a node, its shift eases over this much of the edge, m */
 export const BAND_RAMP_M = 30;
-/** where the ribbon changes along a track (a track comes beside or leaves), the shift eases over this, m */
-export const CORRIDOR_EASE_M = 80;
 /** a ribbon that lasts less than this along a line is smoothed over, m: a neighbour track splaying
  * round a platform (up to about 200 m long) or touching at a junction */
 export const CORRIDOR_MIN_M = 200;
@@ -83,17 +81,6 @@ export const RIBBON_PULL_GLSL = `float ribbonPull(float mPx, float linePx) {
  * chevrons. `off` and `toMid` in metres, `perM` units a metre at this zoom. */
 export const bandShiftAt = (slot: number, toMid: number, off: number, share: number, lineW: number, bandOn: number, perM: number) =>
   off * perM + slot * lineW + ribbonPull((toMid - share * off) * perM * bandOn, lineW);
-/** numbers per box a line looked for tracks in to hold a ribbon (`LineMemo.holds`): x0, y0, x1, y1, and the path entries
- * of the held stretch's first and last samples */
-export const HOLD_STRIDE = 6;
-/** "align" (T-2140): ribbon changes of one ribbon whose places (on each line's track) are within this
- * many metres are one change; a line's curve is moved only to a point of its track within ALIGN_NEAR_M */
-export const ALIGN_M = 100;
-/** T-4153: past this many changes in a group, they are found by a grid of their places */
-export const ALIGN_GRID = 32;
-export const ALIGN_NEAR_M = 80;
-/** a change's curve can read how many lines each entry within this many metres has (`smoothKnots`' snap) */
-export const SNAP_M = SMOOTH_MAX_M / 2;
 /** numbers per recipe of a line's Traffic section (`SlotTable`): ribbon, slot, sign (+1: the ribbon's left to right is
  * left to right of the stroke's travel); the ribbon's middle from the line's track is the strokes' metres (`Strokes.band`),
  * the same in both views */
@@ -140,23 +127,6 @@ export type BandProfile = Float32Array;
 export function bandKnots(b: BandProfile, k: number): [number, number] {
   const n = b[0], o = 2 + n;
   return [o + b[1 + k] * KNOT, b[2 + k] - b[1 + k]];
-}
-
-/** Path entry `k`'s band at `f` (0-1 along it, in its travel direction): [shift, 1 - width share,
- * metres to the ribbon's middle]. */
-export function profileAt(b: BandProfile, k: number, f: number): [number, number, number] {
-  const [o, c] = bandKnots(b, k);
-  if (c <= 0) return [0, 0, 0];
-  if (f <= b[o]) return [b[o + 1], b[o + 2], b[o + 4]];
-  for (let i = 1; i < c; i++) {
-    const x = o + i * KNOT;
-    if (f <= b[x]) {
-      const p = x - KNOT, d = b[x] - b[p], t = d > 0 ? (f - b[p]) / d : 1;
-      return [b[p + 1] + (b[x + 1] - b[p + 1]) * t, b[p + 2] + (b[x + 2] - b[p + 2]) * t, b[p + 4] + (b[x + 4] - b[p + 4]) * t];
-    }
-  }
-  const x = o + (c - 1) * KNOT;
-  return [b[x + 1], b[x + 2], b[x + 4]];
 }
 
 /** Line strokes as a train sample reads them: a line's own (`LineStrokes`, no `colour`) or the network's */
