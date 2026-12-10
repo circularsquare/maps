@@ -134,3 +134,13 @@ meanwhile.
   and fit/snap curve carry it over the loop), leaving line 1's slot empty over the tram track. Every fix changed widths,
   pulls or the sim's rows; none changed which slots exist. T-5464 found it on 12-05 and was held.
   Diagnosis: artifacts/trainworld/review/tallinn-gap-diagnosis-2026-12-10.md.
+
+## Right click on a line's end stop doesn't close it into a loop line
+
+- Her words: 12-10 (8800 a3f960d93, Line 36, plain double-track loop, 4 two-way stations;
+  `artifacts/trainworld/review/her-8800-2026-12-10/loop-stop-order-acbd.png`): "i add all 4 stations on the loop as
+  stops ... it's putting the stops as A C B D rather than the much more intuitive A B C D. also if i get them in the
+  right order A B C D it doesn't let me right click either of the endpoints to make it a loop line. this is the legacy
+  behaior and super commonly desired by people so we should make sure it works."
+- Claimed fixes: T-3118 (11-10, right click on any stop of a loop opens it, on an end closes it), T-4223 (11-24, closing
+  a loop refused as "can't loop back here"). Open: T-6073.
