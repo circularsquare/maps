@@ -1427,12 +1427,6 @@
 "mru": ["Maroke", "Marokaehe", "Distrik Merauke"],
 "biu": ["Biak", "Byak", "Biak Kota"],
 "puc": ["Mulia", "Kotamulia"],
-"auc": ["Pukekohe"],
-"hml": ["Hamilton", "Tauranga", "Napier", "Rotorua", "Hastings", "Karamu"],
-"weg": ["Wellington", "Lower Hutt", "Palmerston North", "Papaioea", "Porirua", "New Plymouth", "Upper Hutt"],
-"cri": ["Christchurch", "Nelson", "Whakatū", "Blenheim", "Timaru", "Rolleston", "Ashburton"],
-"dun": ["Dunedin", "Invercargill"],
-"whn": ["Whangārei"],
 "ahm": ["Gandhinagar"],
 "pun": ["Pimpri-Chinchwad", "PCMC", "Chakan", "Wagholi"],
 "sua": ["Dumas", "Sachin"],
@@ -4050,5 +4044,10 @@
 "sif": ["Симферополь", "Yevpatoriya", "Евпатория", "Dzhankoy", "Джанкой", "Krasnoperekopsk", "Красноперекопск", "Saky", "Саки", "Armyansk", "Армянск", "Армянский Базар"],
 "sel": ["Севастополь", "Ахтиар", "Yalta", "Ялта", "Alushta", "Алушта", "Bakhchysarai", "Бахчисарай", "Bağçasaray", "Balaklava", "Балаклава"],
 "kcx": ["Керчь", "Пантікапей", "Feodosia", "Феодосия"],
-"ang": ["City of Angeles", "San Fernando", "Mabalacat", "Lubao", "Mexico", "Porac"]
+"ang": ["City of Angeles", "San Fernando", "Mabalacat", "Lubao", "Mexico", "Porac"],
+"auc": ["Pukekohe"],
+"hml": ["Hamilton", "Tauranga", "Napier", "Rotorua", "Hastings", "Karamu", "Gisborne"],
+"cri": ["Christchurch", "Nelson", "Whakatū", "Blenheim", "Timaru", "Rolleston", "Ashburton"],
+"dun": ["Dunedin", "Invercargill"],
+"whn": ["Whangārei"]
 }

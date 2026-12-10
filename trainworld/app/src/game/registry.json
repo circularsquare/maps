@@ -38314,6 +38314,30 @@
       {
         "name": "Angeles",
         "regionName": "Angeles region"
+      },
+      {
+        "name": "Auckland",
+        "regionName": "Auckland region"
+      },
+      {
+        "name": "Hamilton City",
+        "regionName": "Hamilton City region"
+      },
+      {
+        "name": "Wellington City",
+        "regionName": "Wellington City region"
+      },
+      {
+        "name": "Christchurch City",
+        "regionName": "Christchurch City region"
+      },
+      {
+        "name": "Dunedin City",
+        "regionName": "Dunedin City region"
+      },
+      {
+        "name": "Whangarei District",
+        "regionName": "Whangarei District region"
       }
     ],
     "rule": {
@@ -79786,161 +79810,6 @@
       "country": "ID",
       "localTrips": 757266.0,
       "realm": "id-east"
-    },
-    {
-      "id": "auc",
-      "name": "Auckland",
-      "origin": {
-        "lon": 174.7646,
-        "lat": -36.8513
-      },
-      "center": [
-        174.7646,
-        -36.8513
-      ],
-      "zoom": 11.2,
-      "utcOffset": 12,
-      "market": -1,
-      "box": [
-        174.137,
-        -37.583,
-        175.979,
-        -36.031
-      ],
-      "place": 4565,
-      "country": "NZ",
-      "localTrips": 5171288.0,
-      "realm": "new-zealand"
-    },
-    {
-      "id": "hml",
-      "name": "Hamilton City",
-      "kind": "zone",
-      "origin": {
-        "lon": 175.3079,
-        "lat": -37.7864
-      },
-      "center": [
-        175.3079,
-        -37.7864
-      ],
-      "zoom": 10.5,
-      "utcOffset": 12,
-      "market": -1,
-      "box": [
-        174.59,
-        -40.45,
-        178.574,
-        -36.997
-      ],
-      "place": 4566,
-      "country": "NZ",
-      "localTrips": 2745674.0,
-      "realm": "new-zealand"
-    },
-    {
-      "id": "weg",
-      "name": "Wellington City",
-      "kind": "zone",
-      "origin": {
-        "lon": 174.779,
-        "lat": -41.2938
-      },
-      "center": [
-        174.779,
-        -41.2938
-      ],
-      "zoom": 10.5,
-      "utcOffset": 12,
-      "market": -1,
-      "box": [
-        173.727,
-        -41.632,
-        176.658,
-        -38.532
-      ],
-      "place": 4567,
-      "country": "NZ",
-      "localTrips": 2546509.0,
-      "realm": "new-zealand"
-    },
-    {
-      "id": "cri",
-      "name": "Christchurch City",
-      "kind": "zone",
-      "origin": {
-        "lon": 172.6355,
-        "lat": -43.5161
-      },
-      "center": [
-        172.6355,
-        -43.5161
-      ],
-      "zoom": 10.5,
-      "utcOffset": 12,
-      "market": -1,
-      "box": [
-        168.027,
-        -44.96,
-        174.418,
-        -40.479
-      ],
-      "place": 4568,
-      "country": "NZ",
-      "localTrips": 2420601.0,
-      "realm": "new-zealand"
-    },
-    {
-      "id": "dun",
-      "name": "Dunedin City",
-      "kind": "zone",
-      "origin": {
-        "lon": 170.509,
-        "lat": -45.862
-      },
-      "center": [
-        170.509,
-        -45.862
-      ],
-      "zoom": 10.5,
-      "utcOffset": 12,
-      "market": -1,
-      "box": [
-        166.399,
-        -47.309,
-        171.173,
-        -43.77
-      ],
-      "place": 4569,
-      "country": "NZ",
-      "localTrips": 948252.0,
-      "realm": "new-zealand"
-    },
-    {
-      "id": "whn",
-      "name": "Whangarei District",
-      "kind": "zone",
-      "origin": {
-        "lon": 174.3116,
-        "lat": -35.6927
-      },
-      "center": [
-        174.3116,
-        -35.6927
-      ],
-      "zoom": 10.5,
-      "utcOffset": 12,
-      "market": -1,
-      "box": [
-        172.62,
-        -36.415,
-        174.833,
-        -34.375
-      ],
-      "place": 4570,
-      "country": "NZ",
-      "localTrips": 507199.0,
-      "realm": "new-zealand"
     },
     {
       "id": "tpe",
@@ -165134,6 +165003,135 @@
       "country": "PH",
       "localTrips": 7599837.0,
       "realm": "luzon"
+    },
+    {
+      "id": "auc",
+      "name": "Auckland",
+      "origin": {
+        "lon": 174.7646,
+        "lat": -36.8513
+      },
+      "center": [
+        174.7646,
+        -36.8513
+      ],
+      "zoom": 11.2,
+      "utcOffset": 12,
+      "market": -1,
+      "box": [
+        174.137,
+        -37.583,
+        175.979,
+        -36.031
+      ],
+      "place": 9574,
+      "country": "NZ",
+      "localTrips": 5247478.0,
+      "realm": "new-zealand"
+    },
+    {
+      "id": "hml",
+      "name": "Hamilton City",
+      "kind": "zone",
+      "origin": {
+        "lon": 175.3079,
+        "lat": -37.7864
+      },
+      "center": [
+        175.3079,
+        -37.7864
+      ],
+      "zoom": 10.5,
+      "utcOffset": 12,
+      "market": -1,
+      "box": [
+        174.59,
+        -40.45,
+        178.574,
+        -36.997
+      ],
+      "place": 9575,
+      "country": "NZ",
+      "localTrips": 2692338.0,
+      "realm": "new-zealand"
+    },
+    {
+      "id": "cri",
+      "name": "Christchurch City",
+      "kind": "zone",
+      "origin": {
+        "lon": 172.6355,
+        "lat": -43.5161
+      },
+      "center": [
+        172.6355,
+        -43.5161
+      ],
+      "zoom": 10.5,
+      "utcOffset": 12,
+      "market": -1,
+      "box": [
+        168.027,
+        -44.96,
+        174.418,
+        -40.479
+      ],
+      "place": 9577,
+      "country": "NZ",
+      "localTrips": 2442155.0,
+      "realm": "new-zealand"
+    },
+    {
+      "id": "dun",
+      "name": "Dunedin City",
+      "kind": "zone",
+      "origin": {
+        "lon": 170.509,
+        "lat": -45.862
+      },
+      "center": [
+        170.509,
+        -45.862
+      ],
+      "zoom": 10.5,
+      "utcOffset": 12,
+      "market": -1,
+      "box": [
+        166.399,
+        -47.309,
+        171.173,
+        -43.77
+      ],
+      "place": 9578,
+      "country": "NZ",
+      "localTrips": 966652.0,
+      "realm": "new-zealand"
+    },
+    {
+      "id": "whn",
+      "name": "Whangarei District",
+      "kind": "zone",
+      "origin": {
+        "lon": 174.3116,
+        "lat": -35.6927
+      },
+      "center": [
+        174.3116,
+        -35.6927
+      ],
+      "zoom": 10.5,
+      "utcOffset": 12,
+      "market": -1,
+      "box": [
+        172.62,
+        -36.415,
+        174.833,
+        -34.375
+      ],
+      "place": 9579,
+      "country": "NZ",
+      "localTrips": 453705.0,
+      "realm": "new-zealand"
     }
   ]
 }
