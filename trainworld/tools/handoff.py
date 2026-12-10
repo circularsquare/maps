@@ -298,7 +298,8 @@ def section_agents(board, out):
     if not ags:
         out.append("  none")
     for a in ags:
-        out.append(f"  {a['name']} ({a.get('model', '?')}) {a.get('task', '')}: {a.get('what', '')}; started {since(a.get('started'))} ago")
+        label = a.get("task") or a.get("no_task") or "no task"
+        out.append(f"  {a['name']} ({a.get('model', '?')}) {label}; started {since(a.get('started'))} ago")
     runs = (board or {}).get("runs") or []
     if runs:
         out.append(f"  runs on the board: {json.dumps(runs, ensure_ascii=False)[:200]}")

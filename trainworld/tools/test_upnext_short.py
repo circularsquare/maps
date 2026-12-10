@@ -126,7 +126,7 @@ class UpnextShort(unittest.TestCase):
             buf = io.StringIO()
             with redirect_stdout(buf), mock.patch.object(tasks, "overlap_refusal", return_value=""):
                 code = tasks.cmd_launch(self.r, SimpleNamespace(
-                    names=[tree], task=tid, tree=tree, model=None, what=None, diagnosis=None, **kw))
+                    names=[tree], task=tid, tree=tree, model=None, diagnosis=None, **kw))
             return code, buf.getvalue()
 
         code, out = launch("T-1", "t1")

@@ -251,7 +251,7 @@ class AgentCap(Fixture):
 
         def launch(name, her_ok=None):
             with redirect_stdout(io.StringIO()):
-                return tasks.cmd_launch(self.r, SimpleNamespace(names=[name], task=None, tree=None, model=None, what=None,
+                return tasks.cmd_launch(self.r, SimpleNamespace(names=[name], task=None, tree=None, model=None,
                                                                 diagnosis=None, no_task="test", her_ok=her_ok))
         self.assertEqual(launch("one-more"), 2)
         self.assertEqual(len(self.r.board()["agents"]), tasks.MAX_AGENTS)
@@ -263,7 +263,7 @@ class RetryGate(Fixture):
     def launch(self, diagnosis=None, task="T-1", name="fix-a", anita_ok=None):
         buf = io.StringIO()
         with redirect_stdout(buf):
-            code = tasks.cmd_launch(self.r, SimpleNamespace(names=[name], task=task, tree=None, model=None, what=None,
+            code = tasks.cmd_launch(self.r, SimpleNamespace(names=[name], task=task, tree=None, model=None,
                                                             diagnosis=diagnosis, anita_ok=anita_ok))
         return code, buf.getvalue()
 
@@ -301,7 +301,7 @@ class RetryGate(Fixture):
         self.assertEqual(self.launch()[0], 2)
         buf = io.StringIO()
         with redirect_stdout(buf):
-            code = tasks.cmd_launch(self.r, SimpleNamespace(names=["rev"], task="T-1", tree="fix-a", model=None, what=None,
+            code = tasks.cmd_launch(self.r, SimpleNamespace(names=["rev"], task="T-1", tree="fix-a", model=None,
                                                             diagnosis=None, review=True))
         self.assertEqual(code, 0)
         self.assertNotIn("NOTIFY", buf.getvalue())
@@ -313,7 +313,7 @@ class RetryGate(Fixture):
     def test_design_launch_is_marked_and_not_counted_but_a_build_launch_is(self):
         def launch(name, **kw):
             with redirect_stdout(io.StringIO()):
-                code = tasks.cmd_launch(self.r, SimpleNamespace(names=[name], task="T-1", tree=None, model=None, what=None,
+                code = tasks.cmd_launch(self.r, SimpleNamespace(names=[name], task="T-1", tree=None, model=None,
                                                                 diagnosis=None, **kw))
                 kind = next((a.get("readonly") for a in self.r.board()["agents"] if a["name"] == name), None)
                 tasks.release(self.r, {name}, match_tree=False)
@@ -368,7 +368,7 @@ class RetryGate(Fixture):
         self.prior_runs(6)
         buf = io.StringIO()
         with redirect_stdout(buf):
-            code = tasks.cmd_launch(self.r, SimpleNamespace(names=["rev"], task="T-1", tree="fix-a", model=None, what=None,
+            code = tasks.cmd_launch(self.r, SimpleNamespace(names=["rev"], task="T-1", tree="fix-a", model=None,
                                                             diagnosis=None, review=True))
         self.assertEqual(code, 0)
         self.assertNotIn("refused", buf.getvalue())
@@ -437,7 +437,7 @@ class RetryGate(Fixture):
         self.tokens(None, "a: x", 500)
         buf = io.StringIO()
         with redirect_stdout(buf):
-            code = tasks.cmd_launch(self.r, SimpleNamespace(names=["a", "b"], task=None, tree=None, model=None, what=None,
+            code = tasks.cmd_launch(self.r, SimpleNamespace(names=["a", "b"], task=None, tree=None, model=None,
                                                             diagnosis=None, no_task="bookkeeping"))
         self.assertEqual(code, 0)
         self.assertEqual(run_history.jsonl(str(self.root / run_history.LAUNCHES))[-1]["no_task"], "bookkeeping")
@@ -445,7 +445,7 @@ class RetryGate(Fixture):
     def bare_launch(self, name, **kw):
         buf = io.StringIO()
         with redirect_stdout(buf):
-            code = tasks.cmd_launch(self.r, SimpleNamespace(names=[name], task=None, tree=None, model=None, what=None,
+            code = tasks.cmd_launch(self.r, SimpleNamespace(names=[name], task=None, tree=None, model=None,
                                                             diagnosis=None, **kw))
         return code, buf.getvalue()
 
@@ -522,7 +522,7 @@ class RetryGate(Fixture):
         with redirect_stdout(buf):
             code = tasks.cmd_launch(
                 self.r,
-                SimpleNamespace(names=["fix-a-2"], task="T-1", tree="fix-a", model=None, what=None,
+                SimpleNamespace(names=["fix-a-2"], task="T-1", tree="fix-a", model=None,
                                 diagnosis=self.WHY, anita_ok=None, trivial="test launch"),
             )
         self.assertEqual(code, 0)
@@ -542,7 +542,7 @@ class LandedInPieces(Fixture):
             buf = io.StringIO()
             with redirect_stdout(buf):
                 code = tasks.cmd_launch(self.r, SimpleNamespace(names=["a"], task="T-1", tree=None, model=None,
-                                                                what=None, diagnosis=None))
+                                                                diagnosis=None))
             self.assertEqual(code, 0)
             self.assertEqual("T-1 has landed in pieces 2 times" in buf.getvalue(), n == 2)
 

@@ -10,8 +10,9 @@ import subprocess
 import sys
 import time
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 BOARD = Path(__file__).resolve().parent
@@ -239,6 +240,71 @@ class RunningNowTests(unittest.TestCase):
         self.assertIn("idle: running 1 agents", before[3])
         self.assertEqual(before[5][0], 0)
         self.assertEqual(before[6][0], 1)
+
+    def test_board_row_uses_task_title_never_launch_notes(self):
+        """T-6057: board rows show the task's own title from TASKS.md (or --no-task for untasked launches), never --what."""
+        r = tasks.Root(str(self.root))
+        r.save_board({"agents": [], "upnext": []})
+
+        # --what is removed from both launch and start
+        for argv in (
+            ["tasks.py", "--root", str(self.root), "launch", "t101", "--task", "T-101", "--what", "plan predates"],
+            ["tasks.py", "--root", str(self.root), "start", "T-101", "--agent", "t101", "--what", "runs alone"],
+        ):
+            with mock.patch.object(sys, "argv", argv), redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as cm:
+                    tasks.main()
+                self.assertNotEqual(cm.exception.code, 0)
+
+        # Tasked launch writes no 'what' and board row reads the title from TASKS.md
+        with redirect_stdout(io.StringIO()):
+            code = tasks.cmd_launch(r, SimpleNamespace(
+                names=["t104"], task="T-104", tree=None, model=None, diagnosis=None))
+        self.assertEqual(code, 0)
+        row = r.board()["agents"][0]
+        self.assertNotIn("what", row)
+        self.assertNotIn("no_task", row)
+
+        # Even if a legacy board-live.json row carries 'what' or 'doing', build_running ignores it for both building and between
+        alive_pid = os.getpid()
+        dead_pid = 99999999
+        self._write_state("gemini", "t101", "t101", "T-101", status="running", pid=alive_pid)
+        self._write_state("gemini", "t102", "t102", "T-102", status="done", pid=dead_pid)
+        raw_agents = [
+            {"name": "t101", "task": "T-101", "tree": "t101", "what": "plan predates everything",
+             "doing": "stale note", "started": "2026-12-09T15:50:00Z"},
+            {"name": "t102", "task": "T-102", "tree": "t102", "what": "runs alone in sim/track",
+             "started": "2026-12-09T15:40:00Z"},
+            row,
+        ]
+        live_agents = build.filter_live_agents(raw_agents, root=self.root, alive_fn=lambda p: p == alive_pid)
+        running = build.build_running(
+            live_agents, raw_agents, self.tasks_by_id, [], None,
+            root=self.root, alive_fn=lambda p: p == alive_pid, procs=[],
+        )
+        by_name = {it["name"]: it for it in running}
+        self.assertEqual(by_name["t101"]["doing"], "Building task.")
+        self.assertEqual(by_name["t102"]["doing"], "Between runs task.")
+        self.assertEqual(by_name["t104"]["doing"], "Diagnosis task.")
+
+        # No-task launch keeps its --no-task reason on the board row, and a later start switches to the task's title
+        with redirect_stdout(io.StringIO()):
+            code = tasks.cmd_launch(r, SimpleNamespace(
+                names=["maint"], task=None, no_task="bookkeeping sweep", tree=None, model=None, diagnosis=None))
+        self.assertEqual(code, 0)
+        maint = next(a for a in r.board()["agents"] if a["name"] == "maint")
+        self.assertEqual(maint.get("no_task"), "bookkeeping sweep")
+        self.assertNotIn("what", maint)
+        running2 = build.build_running([maint], [maint], self.tasks_by_id, [], None, root=self.root, procs=[])
+        self.assertEqual(running2[0]["doing"], "bookkeeping sweep")
+
+        with redirect_stdout(io.StringIO()):
+            code = tasks.cmd_start(r, SimpleNamespace(ids=["T-107"], agent="maint", model=None, tree=None))
+        self.assertEqual(code, 0)
+        maint = next(a for a in r.board()["agents"] if a["name"] == "maint")
+        self.assertNotIn("no_task", maint)
+        running3 = build.build_running([maint], [maint], self.tasks_by_id, [], None, root=self.root, procs=[])
+        self.assertEqual(running3[0]["doing"], "Planning task.")
 
 
 if __name__ == "__main__":

@@ -452,6 +452,14 @@ def _helper_items(root, tasks_by_id):
     return out
 
 
+def _agent_doing(a, tasks_by_id):
+    """Board row text for a board-live agent: the task's own title from TASKS.md, or --no-task for untasked launches."""
+    tids = TASK_TOKEN_RE.findall(str(a.get("task") or ""))
+    if tids:
+        return "; ".join(tasks_by_id[tid]["text"] for tid in tids if tid in tasks_by_id and tasks_by_id[tid].get("text"))
+    return str(a.get("no_task") or "")
+
+
 def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_data, root=TW, alive_fn=None, procs=None):
     """Display-only unified list of everything being worked on across the 8 approved stages (T-6008)."""
     check_alive = alive_fn or run_history._pid_alive
@@ -481,7 +489,7 @@ def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_da
             "tree": str(a.get("tree") or ""),
             "stage": stage,
             "stage_label": STAGE_LABEL[stage],
-            "doing": str(a.get("doing") or a.get("what") or ""),
+            "doing": _agent_doing(a, tasks_by_id),
             "started": str(a.get("started") or ""),
         }
         if ro:
@@ -505,7 +513,7 @@ def build_running(live_agents, raw_agents, tasks_by_id, worktrees_list, cores_da
                 "tree": str(a.get("tree") or ""),
                 "stage": "between",
                 "stage_label": STAGE_LABEL["between"],
-                "doing": str(a.get("doing") or a.get("what") or ""),
+                "doing": _agent_doing(a, tasks_by_id),
                 "started": str(a.get("started") or ""),
                 "reported": reported,
             })

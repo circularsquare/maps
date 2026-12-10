@@ -87,7 +87,7 @@ class Overlap(unittest.TestCase):
         buf = io.StringIO()
         with redirect_stdout(buf):
             code = tasks.cmd_launch(tasks.Root(str(self.root)), SimpleNamespace(
-                names=[tree], task=None, no_task="test", tree=tree, files=files, model=None, what=None, diagnosis=None))
+                names=[tree], task=None, no_task="test", tree=tree, files=files, model=None, diagnosis=None))
         return code, buf.getvalue()
 
     def test_clashes_between_trees_and_with_the_main_tree(self):

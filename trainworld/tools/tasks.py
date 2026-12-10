@@ -1,5 +1,5 @@
 """Task bookkeeping by command (T-3451 rec 3). Resolves the main tree's trainworld/ from anywhere (worktrees included):
-  venv\Scripts\python.exe trainworld/tools/tasks.py start <ids...> --agent <name> [--model m] [--tree t] [--what "..."]
+  venv\Scripts\python.exe trainworld/tools/tasks.py start <ids...> --agent <name> [--model m] [--tree t]
   venv\Scripts\python.exe trainworld/tools/tasks.py done <id> --outcome "..." [--notes notes/T-x.md] [--rest T-y,T-z] [--tree <dir>] [--dry-run]
        [--close-check "<sentence>"]
   venv\Scripts\python.exe trainworld/tools/tasks.py close <id> --reason "..." [--notes notes/T-x.md] [--declined]
@@ -23,7 +23,7 @@ upnext short "<reason>": when every other open task waits (an {after:...} tag or
 startable tasks; stored as board-live.json "upnext_short" with the ready tasks, and ends when a task not in Up next becomes startable
 (the Stop hook then speaks again). Refuses a reason under 5 characters, or when Up next already holds UPNEXT_MIN.
 set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the takeover and snap8800.py call it).
-launch <name> [--task T-1,T-2 | --no-task "<why>"] [--tree t] [--files a,b/] [--model m] [--what "..."] [--trivial "<why>"] [--diagnosis "..."]: the orchestrator's one call when it
+launch <name> [--task T-1,T-2 | --no-task "<why>"] [--tree t] [--files a,b/] [--model m] [--trivial "<why>"] [--diagnosis "..."]: the orchestrator's one call when it
 starts an agent: puts it on the board and, with --task, marks those tasks as start does. A writing launch with --tree is refused when
 a task has no passing plan check (plan_problem, same rule as upnext add; --trivial "<why>" passes and is stored on the row; --design/--review exempt) or its plan is not committed at HEAD (uncommitted_plan_error), or when
 checks/overlap.mjs finds its --files (stored on the board row) meet another open tree's changed or declared files or the main tree's
@@ -561,25 +561,28 @@ def mark_heads(lines, ids, agent):
     return held, changed
 
 
-def put_on_board(b, agent, held, model=None, what=None, tree=None):
+def put_on_board(b, agent, held, model=None, tree=None, no_task=None):
     """The board entry for agent, made if it is not there, with held added to its tasks."""
     mine = next((x for x in b["agents"] if x["name"] == agent), None)
     if mine is None:
-        mine = {"name": agent, "task": "", "model": model or "", "what": what or "",
+        mine = {"name": agent, "task": "", "model": model or "",
                 "started": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}   # board.js shows it as "N min"
         b["agents"].append(mine)
     have = [t.strip() for t in mine["task"].split(",") if t.strip()]
     mine["task"] = ", ".join(have + [t for t in held if t not in have])
     if model:
         mine["model"] = model
-    if what:
-        mine["what"] = what
     if tree:
         mine["tree"] = tree
+    mine.pop("what", None)
+    if mine["task"]:
+        mine.pop("no_task", None)
+    elif no_task:
+        mine["no_task"] = no_task
     return mine
 
 
-def take(r, ids, agent, model=None, what=None, tree=None, launch=False, readonly=None, files=None):
+def take(r, ids, agent, model=None, tree=None, launch=False, readonly=None, files=None, no_task=None):
     """Mark ids for agent in TASKS.md and put agent on the board; the one path start and launch share. A start with
     nothing marked changes nothing (exit 1); a launch still puts the agent on the board, and exits 1 when a task was refused."""
     text, eol = read(r.tasks)
@@ -590,7 +593,7 @@ def take(r, ids, agent, model=None, what=None, tree=None, launch=False, readonly
     if not held and not launch:
         return 1
     b = r.board()
-    mine = put_on_board(b, agent, held, model, what, tree)
+    mine = put_on_board(b, agent, held, model=model, tree=tree, no_task=no_task)
     if launch:
         mine.pop("readonly", None)
         if readonly:
@@ -607,7 +610,7 @@ def take(r, ids, agent, model=None, what=None, tree=None, launch=False, readonly
 
 
 def cmd_start(r, a):
-    return take(r, a.ids, a.agent, a.model, a.what, a.tree)
+    return take(r, a.ids, a.agent, model=a.model, tree=a.tree)
 
 
 def retire_stale_on_tree(r, tree, exclude=None):
@@ -671,7 +674,7 @@ def cmd_launch(r, a):
         if not ids and any(x["name"] == name for x in r.board()["agents"]):
             print(f"board: {name} already there")
             continue
-        code = take(r, ids, name, a.model, a.what, a.tree, launch=True, readonly=readonly, files=files) or code
+        code = take(r, ids, name, model=a.model, tree=a.tree, launch=True, readonly=readonly, files=files, no_task=no_task) or code
         run_history.record_launch(r.root, name, ids, a.tree, a.diagnosis, readonly, getattr(a, "anita_ok", None), no_task, trivial)
     return code
 
@@ -1393,7 +1396,6 @@ def main():
     s.add_argument("--agent", required=True)
     s.add_argument("--model")
     s.add_argument("--tree")
-    s.add_argument("--what")
     d = sub.add_parser("done")
     d.add_argument("id")
     d.add_argument("--outcome", required=True)
@@ -1418,7 +1420,6 @@ def main():
     l.add_argument("--task", help="task ids to mark for the agent, comma-separated")
     l.add_argument("--tree", help="the agent's worktree folder name under .tw-trees")
     l.add_argument("--model")
-    l.add_argument("--what")
     l.add_argument("--no-task", help="why a working launch has no --task (tooling, bookkeeping); stored on the launch row")
     l.add_argument("--trivial", help="why a writing launch's task is simple enough to start without a checked plan; stored on the launch row")
     l.add_argument("--files", help="the files the tree will change, comma-separated (a trailing / for a folder), from trainworld/; "

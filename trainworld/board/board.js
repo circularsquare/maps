@@ -635,7 +635,7 @@ function renderStrip() {
   for (const a of running) {
     const stage = a.stage || 'building';
     const stageLabel = a.stage_label || (stage === 'building' ? 'Building' : stage);
-    const doing = a.doing || a.what || '';
+    const doing = a.doing || '';
     const g = !a.task ? null : groups.find((x) => x.task === a.task && x.stage === stage && x.doing === doing && x.tree === a.tree && x.readonly === a.readonly);
     if (g) g.names.push(a.name);
     else groups.push({ task: a.task, topic: a.topic || '', stage, stageLabel, doing, tree: a.tree, readonly: a.readonly, started: a.started, reported: a.reported || '', age: a.age || '', names: [a.name] });

@@ -220,7 +220,7 @@ class CommittedPlan(unittest.TestCase):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf), mock.patch.object(tasks, "overlap_refusal", return_value=""):
             code = tasks.cmd_launch(self.r, SimpleNamespace(
-                names=[tree], task=tid, tree=tree, model=None, what=None, diagnosis=None))
+                names=[tree], task=tid, tree=tree, model=None, diagnosis=None))
         return code, buf.getvalue()
 
     def test_refuses_untracked_and_modified_plan_or_check(self):
