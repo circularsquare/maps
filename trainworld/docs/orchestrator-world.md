@@ -17,7 +17,7 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
   whose files are all in those places.
 - Game json reaches master only through `run_commit.py sync` (orchestrator-ref "Commit without asking"). Neither you nor
   your workers edit `sim/` or `app/`; a world task that needs a change there is filed for the trainworld orchestrator,
-  and so is a WASM or 8800 rebuild (a hand-over line naming the synced commit).
+  and so is a WASM rebuild. A sync alone owes no 8800 rebuild: she asks when she wants one (her 12-10).
 
 ## Beside the trainworld orchestrator
 - Hand-overs go through the files: "From world data" in notes/handoff.md, "From trainworld" in notes/handoff-world.md.

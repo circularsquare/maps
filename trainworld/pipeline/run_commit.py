@@ -33,7 +33,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import freeze  # noqa: E402
 import shared_lock  # noqa: E402
-import twpaths  # noqa: E402 (shared_lock puts tools/ on sys.path)
 
 GAME_DIR = "app/src/game"
 GAME_OUTPUTS = tuple(f"{GAME_DIR}/{g}" for g in freeze.GAME)
@@ -344,22 +343,16 @@ def _sync(root, label, force, dry, say, wait_s, stamp):
                     h = git(repo, "rev-parse", "--short", new_sha).stdout.strip() or new_sha[:9]
                     idx_err = _refresh_index(repo, [rel for rel, _ in blobs])
                     if idx_err:
-                        synced = (h, tag, (f"synced {h}{note}; index not refreshed", f"committed {h} but main index refresh failed: {idx_err}"))
+                        synced = (f"synced {h}{note}; index not refreshed", f"committed {h} but main index refresh failed: {idx_err}")
                     else:
                         say(f"  synced {h}: {msg}{note}")
-                        synced = (h, tag, (f"synced {h}{note}", None))
+                        synced = (f"synced {h}{note}", None)
                     break
                 if attempt == 2:
                     return "not synced", f"git update-ref failed after 3 attempts: {(ur.stderr or ur.stdout).strip()[-300:]}"
                 time.sleep(0.5)
     if synced is not None:
-        h, tag, result = synced
-        if branch == "master" and twpaths.is_main(root):
-            import inbox
-            clean_tag = " ".join(str(tag).split())[:300]
-            inbox.send(f"[run_commit, automatic] master's game json moved to {h} ({clean_tag}): 8800 rebuild owed",
-                       roles=("main", "world"))
-        return result
+        return synced
     return "not synced", "update-ref loop exited unexpectedly"
 
 

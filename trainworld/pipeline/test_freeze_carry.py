@@ -407,66 +407,6 @@ class Carry(Scratch):
         with mock.patch.object(snap8800, "MAPS", self.r.p.parent):
             self.assertEqual(snap8800.unlike(path, "HEAD"), [])
 
-    def test_sync_messages_once_and_repeat_sends_none(self):
-        """T-6037: a sync that moves master's game json sends one 8800 rebuild message; repeat sync sends none."""
-        import inbox
-        import twpaths
-        self.frozen()
-        sent = []
-        with mock.patch.object(twpaths, "is_main", return_value=True), \
-                mock.patch.object(inbox, "send", side_effect=lambda msg, **kw: sent.append((msg, kw))):
-            what, problem = self.r.sync()
-            self.assertIsNone(problem, what)
-            sha = self.r.git("rev-parse", "--short", "HEAD").strip()
-            self.assertEqual(len(sent), 1)
-            self.assertIn("[run_commit, automatic]", sent[0][0])
-            self.assertIn(sha, sent[0][0])
-            self.assertIn("8800 rebuild owed", sent[0][0])
-            self.assertEqual(sent[0][1].get("roles"), ("main", "world"))
-            # repeat sync finds nothing to sync and sends nothing
-            what2, problem2 = self.r.sync()
-            self.assertIsNone(problem2, what2)
-            self.assertEqual(len(sent), 1)
-
-    def test_sync_message_guards_locks_and_index_error(self):
-        """T-6037 check fix 2: sends only on master in main root, outside landing/plan locks, even if index refresh fails."""
-        import inbox
-        import shared_lock
-        import twpaths
-        self.frozen()
-        sent = []
-        # 1. Scratch root (is_main False): sends nothing
-        with mock.patch.object(inbox, "send", side_effect=lambda msg, **kw: sent.append(msg)):
-            self.assertIsNone(self.r.sync()[1])
-        self.assertEqual(sent, [])
-
-        # 2. Off master with --force (even when is_main True): sends nothing
-        self.r.git("checkout", "-q", "-b", "side")
-        self.r.registry(["a", "b"])
-        self.r.plan({"a": "shipped", "b": "shipped", "c": "parked", "d": "parked"})
-        self.frozen()
-        with mock.patch.object(twpaths, "is_main", return_value=True), \
-                mock.patch.object(inbox, "send", side_effect=lambda msg, **kw: sent.append(msg)):
-            self.assertIsNone(self.r.sync(force=True)[1])
-        self.assertEqual(sent, [])
-
-        # 3. On master + is_main True, even when _refresh_index fails: sends outside landing_lock and plan lock
-        self.r.git("checkout", "-q", "master")
-        lock_state = []
-
-        def check_unlocked(msg, **kw):
-            lock_state.append(((self.r.p / "data/work/landing.lock").exists(), shared_lock.is_held("plan", self.r.p)))
-            sent.append(msg)
-
-        with mock.patch.object(twpaths, "is_main", return_value=True), \
-                mock.patch.object(run_commit, "_refresh_index", return_value="index.lock busy"), \
-                mock.patch.object(inbox, "send", side_effect=check_unlocked):
-            what, problem = self.r.sync()
-        self.assertIn("index not refreshed", what)
-        self.assertIn("index.lock busy", problem)
-        self.assertEqual(len(sent), 1)
-        self.assertEqual(lock_state, [(False, False)])
-
 
 if __name__ == "__main__":
     unittest.main()
