@@ -14,11 +14,11 @@ import { fileURLToPath } from 'node:url';
 import { changedFiles } from './line-limit.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
-// Files trees change without planning to (the save format, the orchestrator's doc, the worker allowlist): a launch that declares no
+// Files trees change without planning to (the save format, the worker allowlist): a launch that declares no
 // files is refused while another owner holds one of these. A path ending in / is a folder.
 export const HOTSPOTS = [
   'trainworld/sim/src/track/save.rs', 'trainworld/sim/src/track/save/encode.rs', 'trainworld/sim/src/track/save/decode.rs',
-  'trainworld/sim/src/track/net.rs', 'trainworld/docs/orchestrator.md', 'trainworld/tools/worker_allowlist.py',
+  'trainworld/sim/src/track/net.rs', 'trainworld/tools/worker_allowlist.py',
 ];
 export const CHANGELOG = 'trainworld/changelog/next.json';
 export const MAIN = 'the main tree';
@@ -62,6 +62,8 @@ export function mainDirty(root = twMaps()) {
 // A declared path names a file, or with a trailing / a folder; written from trainworld/ or from the maps root.
 export const normPath = (p) => { const s = p.trim().replace(/\\/g, '/').replace(/^\.\//, ''); return s.startsWith('trainworld/') ? s : `trainworld/${s}`; };
 export const meets = (a, b) => a === b || (a.endsWith('/') && b.startsWith(a)) || (b.endsWith('/') && a.startsWith(b));
+// Docs and markdown files never count as overlap between trees (T-6049; landings still check mainBlockers).
+export const isDoc = (f) => { const p = normPath(f).toLowerCase(); return p.endsWith('.md') || p.startsWith('trainworld/docs/') || p.startsWith('trainworld/wiki/'); };
 
 function boardTrees(root) {
   try {
@@ -91,25 +93,25 @@ export function owners(root = twMaps()) {
 // Files two or more owners changed: [{ file, owners }].
 export function clashes(list) {
   const by = new Map();
-  for (const o of list) for (const f of new Set(o.changed)) by.set(f, [...(by.get(f) ?? []), o.name]);
+  for (const o of list) for (const f of new Set(o.changed)) if (!isDoc(f)) by.set(f, [...(by.get(f) ?? []), o.name]);
   return [...by].filter(([, n]) => n.length > 1).map(([file, n]) => ({ file, owners: n })).sort((a, b) => a.file.localeCompare(b.file));
 }
 export const clashLine = (c) => `${c.file.replace(/^trainworld\//, '')} changed by ${c.owners.join(' and ')}`;
 
 // Why a tree named `name` declaring `declared` may not start, one line each; [] lets it start.
 export function launchRefusals(name, declared, list, hotspots = HOTSPOTS) {
-  const mine = declared.map(normPath);
+  const mine = declared.map(normPath).filter((f) => !isDoc(f));
   const out = [];
   for (const o of list) {
     if (o.name === name) continue;
-    const held = [...new Set([...o.changed, ...o.declared])];
+    const held = [...new Set([...o.changed, ...o.declared])].filter((f) => !isDoc(f));
     const hit = held.filter((f) => mine.some((m) => meets(m, f)));
     if (hit.length) {
       const what = hit.slice(0, 6).map((f) => f.replace(/^trainworld\//, '')).join(', ') + (hit.length > 6 ? ` and ${hit.length - 6} more` : '');
       out.push(o.name === MAIN ? `the main tree has ${what} uncommitted: commit it first, so the tree starts with it`
         : `${o.name} already holds ${what} (changed or declared): wait for it to land, or declare other files`);
     }
-    const hot = mine.length ? [] : hotspots.filter((h) => held.some((f) => meets(h, f)));
+    const hot = declared.length ? [] : hotspots.filter((h) => held.some((f) => meets(h, f)));
     if (hot.length) out.push(`${o.name} holds the shared file(s) ${hot.map((f) => f.replace(/^trainworld\//, '')).join(', ')}: declare this tree's files with --files (they must not include them), or wait for it to land`);
   }
   return out;

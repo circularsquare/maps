@@ -39,11 +39,17 @@ class Overlap(unittest.TestCase):
         for name in ("a", "b"):
             self.git("worktree", "add", "-q", "-b", f"tw/{name}", str(self.tree(name)), "master")
             self.record(name).write_text("{}", encoding="utf-8")     # as agent-tree.mjs new leaves a made tree
-        self.board([{"name": "a", "tree": "a"}, {"name": "b", "tree": "b", "files": ["docs/x.md"]}])
-        # tree a: save.rs uncommitted and a note the main tree also has untracked; tree b: save.rs committed
+        self.board([{"name": "a", "tree": "a"}, {"name": "b", "tree": "b", "files": ["docs/x.md", "tools/c.py"]}])
+        # tree a: save.rs, a non-doc file, and a note the main tree also has untracked; tree b: save.rs committed and docs/x.md
         self.write(self.tree("a"), SAVE, "a\n")
+        self.write(self.tree("a"), "trainworld/tools/b.py", "tree\n")
+        self.write(self.maps, "trainworld/tools/b.py", "main\n")
         self.write(self.tree("a"), "trainworld/notes/T-1.md", "tree\n")
         self.write(self.maps, "trainworld/notes/T-1.md", "main\n")
+        self.write(self.tree("a"), "trainworld/docs/x.md", "a\n")
+        self.write(self.tree("b"), "trainworld/docs/x.md", "b\n")
+        self.write(self.tree("a"), "trainworld/wiki/page.txt", "a\n")
+        self.write(self.tree("b"), "trainworld/wiki/page.txt", "b\n")
         self.write(self.tree("b"), SAVE, "b\n")
         self.git("-C", str(self.tree("b")), "commit", "-q", "-am", "b's work")
 
@@ -88,8 +94,8 @@ class Overlap(unittest.TestCase):
         p = self.node("--json")
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(json.loads(p.stdout), [
-            {"file": "trainworld/notes/T-1.md", "owners": ["the main tree", "a"]},
             {"file": SAVE, "owners": ["a", "b"]},
+            {"file": "trainworld/tools/b.py", "owners": ["the main tree", "a"]},
         ])
 
     def test_launch_refuses_meeting_files_and_undeclared_while_a_hotspot_is_held(self):
@@ -99,16 +105,26 @@ class Overlap(unittest.TestCase):
         code, out = self.launch("c", "sim/src/track/")
         self.assertEqual(code, 2)
         self.assertIn("b already holds sim/src/track/save.rs", out)
-        code, out = self.launch("c", "docs/")          # b declared it and changed nothing there
+        code, out = self.launch("c", "tools/c.py")    # b declared it and changed nothing there
         self.assertEqual(code, 2)
-        self.assertIn("b already holds docs/x.md", out)
-        code, out = self.launch("c", "notes/T-1.md")
-        self.assertIn("the main tree has notes/T-1.md uncommitted", out)
+        self.assertIn("b already holds tools/c.py", out)
+        code, out = self.launch("c", "tools/b.py")
+        self.assertIn("the main tree has tools/b.py uncommitted", out)
         self.assertNotIn("c", {a["name"] for a in tasks.Root(str(self.root)).board()["agents"]})
         code, out = self.launch("c", "tools/a.py")
         self.assertEqual(code, 0, out)
         (row,) = [a for a in tasks.Root(str(self.root)).board()["agents"] if a["name"] == "c"]
         self.assertEqual(row["files"], ["tools/a.py"])
+
+    def test_docs_never_count_as_overlap(self):
+        out = self.script(OVERLAP, "console.log(JSON.stringify(["
+                          "m.isDoc('docs/x.md'), m.isDoc('trainworld/docs/a.txt'), m.isDoc('wiki/p.txt'),"
+                          "m.isDoc('notes/T-1.md'), m.isDoc('TASKS.md'), m.isDoc('tools/a.py')"
+                          "]));")
+        self.assertEqual(json.loads(out), [True, True, True, True, True, False])
+        for i, files in enumerate(("docs/x.md", "docs/", "wiki/page.txt", "notes/T-1.md")):
+            code, out = self.launch(f"d{i}", files)
+            self.assertEqual(code, 0, f"{files}: {out}")
 
     def test_a_tree_still_being_made_clashes_with_nothing(self):
         before = self.node("--json").stdout
