@@ -5,6 +5,8 @@ this plan: landing 1 (T-6082) takes the t5140 exact test, the `>= 3` gate in `au
 `Tracks::widened` clearing `set` on a single track; landing 2 (T-6080) takes the two shift-right-click mismatches
 (`set_way_tracks`, `oneWayPicked`) and the quad `side` sign in route.rs.
 
+**T-6081's check, 12-10 (L1 takes it):** an automatic unit nothing votes for runs the laid way of its longest track (ties: the lower piece id) along the whole unit, not each piece its own laid way (`bundle_ways.rs` `unit` returns that fallback, `derive_bundle_ways` uses it in place of `laid[q]`), so pieces joined one to one never run head on; `pin_old_ways` then sets any old track this moves. Test: t5186 part 2 still gives W E W E.
+
 Written 12-10 against master 81799a195, from reading only (nothing run). Paths are under `trainworld/sim/src/track/`
 unless they start with `app/`. Background: artifacts/trainworld/review/track-direction-explainer-2026-12-10.md.
 Rule: docs/track-rules.md "R53" (directions). **That number is taken twice**: the waypoint row (T-5877, older) is R53
