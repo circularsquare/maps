@@ -1,4 +1,4 @@
-1. **VERDICT: simplest** — Dropping `extents.geojson` removes a redundant copy kept by 5 writers with 4 different drawing rules; computing on read from `world_plan.json` rows is the simplest model.
+1. VERDICT: simplest — Dropping `extents.geojson` removes a redundant copy kept by 5 writers with 4 different drawing rules; computing on read from `world_plan.json` rows is the simplest model.
 2. **edit time risk:** uncached `load_state()` per `plan_units` country, unfiltered `intercity --plan`, and `census_units` calling `Pop()`.
 3. **derived state: none** — Deletes `extents.geojson` / `<dry>.extents.geojson` and adds no new stored state.
 4. **readers: complete** for live code (minor doc nit: [dry.py:6](file:///C:/Users/anita/projects/maps/trainworld/notes/T-4686/kit/dry.py#L6)), **but computed extents are wrong as specified for `country_preflight` dry replans and mismatched for `plan_zones` `lost_cover`.**
