@@ -120,9 +120,9 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
 
 ## Working as an agent
 
-- **Before starting**, `git status` and the "taking" marks; leave other agents' files alone. A file your plan or launch
-  didn't list may still be changed; name it in your report (a Neon worker asks at once) so the orchestrator can check
-  it against the other trees (her 12-10).
+- **Before starting**, `git status` and the "taking" marks; leave other agents' files alone. You may change a file
+  or function your launch didn't list when a cleaner way needs it; gates.mjs lists those and asks for one line on
+  why in your report (her 12-10).
 - **A test you wrote fails unexpectedly** (her 12-10): stop at its first unexpected failure and ask (a Neon worker asks
   its question; others stop and report), with the test, what it expected and got, and your read of which is right.
   Don't change its expected result or the code to make it pass first.

@@ -203,6 +203,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6067 [P2] {L:small-fixes} Station refusal says how to place it
   - Context: Her 12-10 on 8800 (artifacts/trainworld/review/her-8800-2026-12-10/track-changes-partway-alert.png): placing a station over a joint gives 'The track changes partway along the platform.', which 'is pretty vague and does not answer my questions for how to place this station'. Say what changes (track count, curve, a joint) and what to do, and mark where.
   - Goal: A refused station placement names what is in the way and how to move the station so it fits
+- T-6089 [P3] {L:small-fixes} Save panel drops two tooltips and says Save and Open
+  - Context: Her 12-10, not urgent: in the save panel remove the tooltip 'The network in Helsinki when it was last saved', and change 'Play this game. The game you're playing is saved first' to 'Save and Open'.
+  - Goal: The save panel shows no 'last saved' tooltip, and its play button reads Save and Open
+- T-6090 [P3] {L:small-fixes} Crowding panel keeps the view the player picked last
+  - Context: Her 12-10, not urgent: the crowding panel resets to Current every time it opens. Whatever the player picked last should carry forward, at least within the same session.
+  - Goal: Reopening the crowding panel shows the view the player last picked, for the rest of the session
+- T-6091 [P3] {L:small-fixes} Show menu gets ferries, and level 0 covers buses
+  - Context: Her 12-10, not urgent: add a ferry button to the Show menu, so every mode is there. Also the level 0 choice in Show should hide or show buses and ferries too, since they run at level 0; that part is lower priority, drop it if hard.
+  - Goal: The Show menu has a button for every mode, ferries included, and its level 0 choice covers buses and ferries
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -653,7 +662,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-10: show and set each new track's direction under Advanced (red and blue arrows, right click flips; any count, AA doubles too). Her yes: one 'set by you / automatic' mark per track at every count (track-rules R55); the three count-based rules and their code go. Fixes exact clicks flipping a double she reversed. Explainer artifacts/trainworld/review/track-direction-explainer-2026-12-10.md.
   - Goal: A player sees and sets each new track's direction before placing it; touched arrows lay set tracks, untouched lay automatic
   - Other: Plan: notes/T-6080-plan.md (landing 2; landing 1 is T-6082)
-- T-6081 [P1] {L:track-rework} {after:T-6085 and T-6082} Rejoining two quad ends draws a skewed, crossing join
+- T-6081 [P1] {L:track-rework} {after:T-6082} Rejoining two quad ends draws a skewed, crossing join
   - Context: Her 12-10 quad rejoin (shots her-8800-2026-12-10/quad-rejoin-*.png). Diagnosis artifacts/trainworld/review/t6081-diagnosis-2026-12-10.md: end targets per piece not per free end, pairing blind to direction, 2-track scissors, false converging marker (node_unusable). New track meets loose ends one to one. Marker fix ~20 min any time; rejoin ~90 min Neon after T-5880, Rust test first.
   - Goal: Laying track between loose ends rebuilds it one to one, matching its ghost; opposite ways meeting show the converging or diverging badge
   - Other: Plan: notes/T-6081-plan.md (landing 2; landing 1 is T-6085)
@@ -661,10 +670,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 of notes/T-6080-plan.md (track-rules R55, her 12-10): each track stores one mark, set by you or automatic, at any count; the three count-based rules and their code go. tracks.rs, bundle_ways.rs, compile.rs voted_ways, platforms.rs place_flexible, snapshot.rs, save encode/decode; save level 13; old doubles off the default way load as set. One edit_bench NYC owed. About 85 min, Neon.
   - Goal: Each track is set or automatic at any count, from one stored mark, and the count-based direction rules are gone
   - Other: Plan: notes/T-6080-plan.md
-- T-6085 [P1] {L:track-rework} A loose track end shows no converging marker (taking, 2026-12-10, agent t6085)
-  - Context: Landing 1 of notes/T-6081-plan.md (her 12-10 quad rejoin): a node with no track on one side gets no converging or diverging badge (one_sided in compile.rs node_unusable, validate check_node_with, one lanes test). About 20 min, Neon.
-  - Goal: A loose end of quad or double track shows no false converging marker
-  - Other: Plan: notes/T-6081-plan.md
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
   - Context: Landings in run order (notes/T-5537-reslice.md, Carbon's fixes in artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md): T-5685 (landed), T-5875, T-5970, T-5971, T-5684 (folds in T-5876), T-5686, T-5683, T-5877, T-5916 (after T-5486), T-5687. Closes when T-5687 lands. Stop edits stop reordering at T-5684; the landings after it are mechanical.
   - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.
@@ -720,7 +725,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6065 [P3] {L:checks} Four demand-worker checks refreshed or deleted
   - Context: T-6046 (12-10) made the demand worker bundle again; four checks now run but fail on expected values that drifted while they couldn't run: t1177-cross-everyday.mjs:77, t325-bare-check.mjs:75, t409-worker-check.mjs:94, t4220-aside-equal.mjs:152. For each: update the value if the rule still holds, delete the check if it guards nothing a player would see. About 30 min.
   - Goal: Every demand-worker check under checks/ passes or is gone
-- T-6087 [P1] {L:checks} Workers explain files changed outside their plan
+- T-6087 [P1] {L:checks} Workers explain files changed outside their plan (taking, 2026-12-10, agent t6087)
   - Context: Her 12-10: deter, don't block. The watch sees a tree change a code file its launch --files didn't list and tells the orchestrator at once; gates.mjs, which every worker runs before reporting, lists such files and asks for one line why in the report. Same for Neon workers and Opus builders. Her yes lifts the freeze. About 40 min, Neon.
   - Goal: A worker that changes an unplanned code file says why in its report, and the orchestrator hears of it when it happens
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
