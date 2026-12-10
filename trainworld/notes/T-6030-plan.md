@@ -1,5 +1,16 @@
 # T-6030 plan: opening a loop keeps the way back's stops, and a shared end's pin is stored once
 
+**Orchestrator 14 call (12-10, after the close check; design read notes/T-6030-design.md):** a 2-stop exact line that loses a stop is left with one
+platform in both runs, run 0's copy Auto (it is no longer a departing copy: `departing` needs both runs 2 stops or
+more). That is one stop stored twice, so R22 covers it: in `share_ends`' open-line branch, when both runs are one
+stop on the same platform (`same_plat`), run 0 keeps the Pinned copy (Pinned beats Auto, else run 0's) and run 1
+empties, the shape a first click makes (platforms.rs `place` first click). Two different platforms of one station (a 1-station line
+on both sides) are untouched. The builder's branch in `remove_at` goes; `drop_station` and loaded saves get the same
+rule through `share_ends`. t5416 `exact_clicks_from_zero_stops_as_the_app_reads_them` stays as it is (it checks the
+panel's rows). One pure test in runs_tests.rs: `share_ends` turns `[[A Auto], [A Pinned]]` and `[[A P], [A P]]` into
+`[[A Pinned], []]`, and leaves `[[A side 0], [A side 1]]` alone. track-rules.md R22 adds "a line of one stop stores it
+once, in run 0". Not a back-out under the stop rule: the shared-end model held; the plan missed this shape.
+
 Written 12-10 against master 6960061d8 (T-6029 landed: `RunStop::one`). T-5988 is folded in (merge G4). Rules: the top
 of docs/track-rules.md (what the player set stays; on an exact line every stop is set), R22, E21, R48. Paths are under
 `trainworld/sim/src/track/`. Nothing here was run. Builds after T-5916 lands (see Overlap).
