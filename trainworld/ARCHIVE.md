@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-2108 [P3] {L:jobs-places} Rebuild New Zealand's packs on employee-count jobs (2026-12-10): New Zealand's 6 zones shipped with jobs from Stats NZ's 2025 employee counts by SA2; built packs match the dry run within 1% (Auckland 977k jobs, Wellington 490k, Wellington CBD top cell 5.4%); each loaded in the gate's browser check; Wellington passed after the top-zone jobs limit moved to 0.35. notes/T-2108.md.
 - T-6040 [P1] {L:track-rework} A one-way waypoint keeps to the run that passes it (2026-12-10): set_via_runs sets a waypoint's run once per stop edit; one runs-once test; reversed one-way loop refused, stops unchanged; full suite 1757 passed; real saves unchanged; Opus review and close-check fixes in. Close check (Claude Opus): done.
 - T-6061 [P1] {L:checks} Launches share a file when they edit different functions (2026-12-10): overlap.mjs parts per function, struct, enum, trait and top-level use lines; watch clash names the part; tasks.py and agent-tree.mjs read path#fn; 12+8+6 tests. Close check (Neon): done.
 - T-5464 [P1] {L:map-look} Fix thin split lines around bare single tram track (2026-12-10): lineBands chain rule and carries(); bandRuns.ts split for the line gate; Kaubamaja gap gone, NYC and Bastioni pixel-identical; 494 unit checks; Neon review fixes in. Close check (Neon): done.

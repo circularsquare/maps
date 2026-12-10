@@ -40,10 +40,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The census now covers all Cambodia: new districts folded into COD-AB's 2018 ones by commune. Five rows moving over 10% (sip prs ruk bnl khs) have a plan edit and rebuild jobs in notes, waiting for the queue.
   - Goal: The five rows shipped on census totals (3.46M to 3.44M people in them).
   - Other: notes/T-1738.md 15; notes/T-2107.md
-- T-2108 [P3] {L:jobs-places} {after:the rebuild queue} Rebuild New Zealand's packs on employee-count jobs
-  - Context: Code is done: jobs come from Stats NZ's 2025 employee counts by SA2 plus the World Bank's jobs a resident they lack. Dry run on the six packs looks right. The rebuild waits for the queue (notes/T-2108/rebuildq-jobs.json).
-  - Goal: The six New Zealand packs rebuilt on it; Wellington's centre cell near 5% of jobs.
-  - Other: research/next-countries-data.md
 - T-2297 [P3] {L:census-totals} {after:the rebuild queue} Russia's rows rebuilt on the 2021 census
   - Context: Config RU is ready (2021 census by settlement summed into OSM municipal units). GHS-POP puts Perm city's people on Permsky district (city 0.10x the census). 61 rows move over 10%. You said yes 11-29; t2297-ru-plan and t2297-ru are in the queue, ready.
   - Goal: Perm at about 1.03M people (about 140k now) and the other 60 rows at their census figures on 8800.
@@ -671,7 +667,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From notes/T-5970-design.md (T-5498 P5's leftover): plan_click refuses every exact line whose first run is closed, so on a balloon or ring exact line a platform circle click does nothing and only Add a stop after places a stop. Price that run's interior slots, shortlisted per E22, through choose_runs; R24 keeps only legs arriving the circle's way. About 60 min, Neon.
   - Goal: On a turned or ring exact line, a platform circle click adds the stop on that platform, on the quickest leg arriving that way, and the hover matches the click
   - Other: notes/T-5970-design.md
-- T-6024 [P1] {L:track-rework} Drag hints and order refusals come from the edit itself
+- T-6024 [P1] {L:track-rework} Drag hints and order refusals come from the edit itself (taking, 2026-12-10, agent t6024)
   - Context: Split from T-5686's plan (notes/T-5686-plan.md, last section): the panel's drag colours become a dry run of the stop order edit, order_fault only words a refusal after the commit, and one directed reach walk serves order_fault and no_route. About 70 min, Neon; needs its own plan; before T-5687.
   - Goal: The drag colours and order refusals say exactly what the edit would do, from the edit itself
 - T-6030 [P1] {L:track-rework} {after:T-5861} Loop opening and end changes keep the player's pins
