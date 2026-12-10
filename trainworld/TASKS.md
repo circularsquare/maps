@@ -645,10 +645,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
   - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it (the Delete tool leaves stop editing, which builds it). Plan after T-5486's proposer split. notes/T-5834.md
   - Goal: While editing stops, a player can click a proposed auto crossover to drop it, and it stays dropped.
-- T-5877 [P2] {L:track-rework} Waypoint slots on the one router (taking, 2026-12-10, agent t5877)
+- T-5877 [P2] {L:track-rework} Waypoint slots on the one router
   - Context: Landing 7 of notes/T-5537-reslice.md, planned in notes/T-5877-plan.md: via_slot (wasm/vias.rs) priced by the router over only the 4 straight-line-nearest hops (Carbon fix 4). Part-built returns moved to T-5687 (12-10: no closed cycle exists for them). About 80 minutes, Neon.
   - Goal: Waypoint slots priced by the one router, and route_hops_relaxed gone
-- T-5880 [P2] {L:track-rework} Station removed beside an extension keeps the old ease
+- T-5880 [P2] {L:track-rework} Station removed beside an extension keeps the old ease (taking, 2026-12-10, agent t5880)
   - Context: Found by T-5127's builder (12-08); Carbon (12-10, artifacts/trainworld/review/four-tasks-close-carbon-2026-12-10.md): real. Island station at a double-track dead end, track extended past it, station then deleted or lengthened: rails jump 3-6 m sideways at the old end; the rail-stability check skips station edits. Confirm on that case first. About 45 minutes.
   - Goal: Deleting or re-spreading a station leaves no stale ease on track laid past it
 - T-5881 [P3] {L:track-rework} {after:0.5} One function says where a rail is
@@ -675,7 +675,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.
   - Other: notes/T-5472-s3b.md
 - T-5862 [P1] {L:track-simplify} {after:T-6062} Delete slot stations and the station turning code
-  - Context: Landing 4 of notes/T-5481-design.md, pure deletion: the by-slot and by-axis branches of the five edit tools, axis_relay_ops, shift_slot_stations, axis_slots, the slot_station guards, and clear_station_ops if T-5860's finding 3 was taken. Check whether StationData::one can read its way from the platforms, else leave it to T-5656. Sonnet, about 50 minutes.
+  - Context: Landing 4 of notes/T-5481-design.md: the by-slot and by-axis branches of the five edit tools, the PlatformAt::Slot variant and its ~33 test sites, axis_relay_ops, shift_slot_stations, axis_slots, the slot_station guards, clear_station_ops if T-5860's finding 3 was taken, and validate's "a by-track station is on its home piece" (from T-6062's plan). Check whether StationData::one can read its way from the platforms, else leave it to T-5656. Neon, about 75 minutes.
   - Goal: One way to save a platform, its track, and no code that turns or mirrors a station
 - T-6062 [P1] {L:track-simplify} Old saves convert before anything reads them
   - Context: Split from T-5861: the load conversion and the old slot code, in the order notes/T-5861-plan.md section 2.3 and its filing text give (decode fills the load table, the home step runs after the first derive, validate refuses a station with no home, then Slot and Turned go). About 90 minutes, Neon.
@@ -737,7 +737,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6046 [P2] {L:checks} Node checks bundle the demand worker's wasm again
   - Context: Found by T-6042's builder 12-10: every Node check that bundles the demand worker fails in bundleDemandWorker, since Rolldown can't load '../wasm/demand/sim_bg.wasm?url' (demand.worker.ts:24, added by e6414911d on 12-01). t1177-cross-everyday is one; its T-6042 renames are only import-checked until this is fixed. Diagnose, then fix in the bundling helper. About 30 min.
   - Goal: t1177-cross-everyday and every other check that bundles the demand worker runs again
-- T-6064 [P1] {L:checks} The close check reads the plan on master
+- T-6064 [P1] {L:checks} The close check reads the plan on master (taking, 2026-12-10, agent t6064)
   - Context: Her 12-10 ask (lifts the freeze for it). close_check.py write_brief names both the tree's copy of notes/T-x-plan.md and master's; calls added at the plan's top on master mid-build reach only master's, so the check refused T-6024 twice and others 4 times on 12-10 until the tree was rebased. About 15 min, Neon.
   - Goal: The close check's brief names only master's plan and says calls made mid-build sit at its top, so a call written on master counts without a rebase
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
