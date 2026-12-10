@@ -545,6 +545,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6060 [P2] {L:map-look} Traffic thickness changes at stations
   - Context: Her 12-10 screenshot (Tallinn, yellow line between Pallasti and Ulemiste): with traffic drawn as thickness, the width steps halfway between stations, since a segment is drawn at one width and stations no longer cut segments. Wants the step at the station; 'if this is hard we can do it after 0.5'. Needs a plan and an estimate.
   - Goal: With traffic as thickness, a line's width changes only at a station (or where lines join or part), never between two stations
+- T-6066 [P2] {L:map-look} One width rule for every track in every view
+  - Context: Her 12-10 repeat, about the 5th time (notes/repeats.md 'Bare double vs quad track zoom-out width mismatch'): in Line view at medium zoom, single tracks into a quad track are thinner than the quad's. T-4704, T-5068, T-5130 and T-5265 each patched one view or stroke kind. Diagnosis first: artifacts/trainworld/review/track-width-diagnosis-2026-12-10.md.
+  - Goal: Every track is drawn at the same width per zoom in every view, whatever its piece's track count, from one place
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
