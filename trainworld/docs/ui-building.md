@@ -1242,8 +1242,8 @@ auto-added opposite-direction stops when extending past a terminus, no auto-pick
 loop passes), and its list is a plain numbered list in running order (`line_visits`): the way out, then the way back,
 each simple terminus counting as one stop (the far turnaround and return to the start terminus merged), a stop a run
 goes by left out; a stop's boardings (both ways') on its first row when not editing; no related lines, flat junction marks, times, or Sort
-stops. While editing exact stops (T-5143), **Boardings today** and per-row boarding counts are hidden to make room for two per-row buttons: **Add a waypoint after {name}** (next click on track places a waypoint) and **Add a stop after {name}** (next click on a station or platform circle inserts that stop after the row via `orderStops`); Escape or clicking the active button again cancels. While editing an exact line's stops, the map shows a circle per
-stop point automatically — on `by_track` multi-track stations, unassigned tracks stay flexible with `2n` direction circles (both directions per served track, paired outward `< >` along the track; clicking an unassigned opposite-direction circle flips that track along its traced stretch when unoccupied and another track carries the opposite way, or upgrades it to two-way otherwise, in one undoable edit; a Spanish station's two platform edges on one track share one pair). Platforms used by another rail line show small gray line symbols and a direction arrow (`line_platform_users`), while the opposite-direction circle is grayed out (allowed but discouraged, hover "Used in the opposite direction"). Circles are anchored
+stops. While editing exact stops (T-5143), **Boardings today** and per-row boarding counts are hidden to make room for two per-row buttons: **Add a waypoint after {name}** (next click on track places a waypoint) and **Add a stop after {name}** (next click on a station or platform circle inserts that stop after the row via `orderStops`); Escape or clicking the active button again cancels. While editing an exact line's stops (open or loop), the map shows a circle per
+stop point automatically (clicking one on a loop adds the stop inside the lap arriving that way, or grows a balloon's stem past its end) — on `by_track` multi-track stations, unassigned tracks stay flexible with `2n` direction circles (both directions per served track, paired outward `< >` along the track; clicking an unassigned opposite-direction circle flips that track along its traced stretch when unoccupied and another track carries the opposite way, or upgrades it to two-way otherwise, in one undoable edit; a Spanish station's two platform edges on one track share one pair). Platforms used by another rail line show small gray line symbols and a direction arrow (`line_platform_users`), while the opposite-direction circle is grayed out (allowed but discouraged, hover "Used in the opposite direction"). Circles are anchored
 on their tracks, pushed apart along the platform within its length (and across stacked or crossing stations), tinted by
 track level (`levelColour`, 25% on unchosen discs, 30% on chosen white rings) and drawn lower level first; chosen
 circles show their visit number(s) in the line's colour (`inkOn`) with a visible outside one-way direction chevron in
@@ -1310,8 +1310,8 @@ running line's trains stop at then wins over one they do; then the nearest.
   (with a remove button while editing stops), and deleting track that drops a line's waypoint asks first saying the line will
   lose it. Bus lines have none.
   **Pick platforms** (T-4749, Anita 2026-11-29; a toggle in the bar at the bottom left for train and tram lines,
-  remembered in the browser, mouse and touch alike; `platformStop`, `TrackApi::platform_stop`, `line_platforms`): on an
-  open line each station that can serve one way gets a round button per platform in place of its marker, an arrow
+  remembered in the browser, mouse and touch alike; `platformStop`, `TrackApi::platform_stop`, `line_platforms`): on open
+  and loop rail lines alike, each station that can serve one way gets a round button per platform in place of its marker, an arrow
   inside the way its trains run: a through station two, each set off from the middle to the side its trains keep to
   (right of their way, left with keep left), a one-way or one-track station one. A button is in the line's colour
   where its trains stop there, white with a grey ring where they don't. A click turns that platform alone on or off
@@ -1326,7 +1326,7 @@ running line's trains stop at then wins over one they do; then the nearest.
   own reason: no room for the crossovers it needs (as a stop click's refusal names the stations), "Trains can't run on
   tram track", else "No route to this platform" (no route arrives there that way, even with new crossovers)
   under the station's name, then the
-  marker's right-click row. A loop, a station the line can't reach, and a station with neither (a dead end) keep the
+  marker's right-click row. A station the line can't reach and a station with neither (a dead end) keep the
   plain marker; the right click works on a button as on the marker.
   A **right click** (or a finger held 500 ms on the marker, moving up to 8 px; the lift adds nothing) closes, opens
   or turns a loop where the marker offers one (the loop items below); anywhere else it changes nothing and the tag

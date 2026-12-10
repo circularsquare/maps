@@ -182,6 +182,17 @@ impl CycleInput {
         let balloon = is_loop && d.balloon();
         if is_loop {
             let [in0, in1] = crate::track::runs::run_ins(&d.runs, [&runs[0], &runs[1]], balloon).map(|x| x.map(|(_, p)| p));
+            if !balloon {
+                // A ring lap's first copy is derived from where its path leaves (`start_stand`), not a player pick.
+                if let Some(f) = d.runs[0].first_mut() {
+                    (f.side, f.place) = (crate::track::net::EXACT_ONLY, None);
+                }
+                if !runs[1].is_empty() {
+                    if let Some(f) = d.runs[1].first_mut() {
+                        (f.side, f.place) = (crate::track::net::EXACT_ONLY, None);
+                    }
+                }
+            }
             net.fill_first_exact_stop(&mut d.runs[0], in0, &runs[0]);
             if !runs[1].is_empty() && !balloon {
                 net.fill_first_exact_stop(&mut d.runs[1], in1, &runs[1]);
@@ -871,9 +882,13 @@ impl Network {
                     };
                     (p, d0.into_iter().chain(d1).collect())
                 }
-                // An explicit return-run waypoint (`run == 1`) is only in `c.vias[1]` (mirrored copies of `run == 0`
-                // waypoints also appear in `c.vias[0]` and must not break a loop that runs one-way by track).
-                None if c.vias[1].iter().any(|&(_, hv)| !c.vias[0].iter().any(|&(_, hv0)| hv0 == hv)) => return None,
+                // An explicit return-run waypoint (`run == 1`) or any Pinned stop in run 1 must not be silently
+                // dropped when lap 1 fails to route (otherwise a broken 1-lap candidate underprices a 2-lap one).
+                None if c.vias[1].iter().any(|&(_, hv)| !c.vias[0].iter().any(|&(_, hv0)| hv0 == hv))
+                    || c.exact[1].iter().any(|s| s.is_pinned()) =>
+                {
+                    return None
+                }
                 None => (l0, d0),
             }
         };

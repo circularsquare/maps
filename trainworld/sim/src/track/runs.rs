@@ -266,16 +266,16 @@ pub fn remove_at(runs: &mut Runs, run: usize, idx: usize) -> bool {
     if idx >= runs[r].len() {
         return false;
     }
-    let was_closed = r == 0 && exact_closed(&runs[0]);
+    let was_closed = exact_closed(&runs[r]);
     let removed = runs[r].remove(idx);
     if was_closed && idx == 0 {
-        runs[0].pop();
-        reclose_exact_loop(&mut runs[0], true);
-    } else if was_closed && idx == runs[0].len() {
-        if !runs[0].is_empty() {
-            runs[0].remove(0);
+        runs[r].pop();
+        reclose_exact_loop(&mut runs[r], true);
+    } else if was_closed && idx == runs[r].len() {
+        if !runs[r].is_empty() {
+            runs[r].remove(0);
         }
-        reclose_exact_loop(&mut runs[0], true);
+        reclose_exact_loop(&mut runs[r], true);
     } else if r == 0 && idx == 0 && runs[1].last().is_some_and(|b| b.same_plat(&removed)) {
         runs[1].pop();
     } else if r == 0 && idx == runs[0].len() && runs[1].first().is_some_and(|b| b.same_plat(&removed)) {
@@ -422,7 +422,7 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
     // A station stays out of a run only where the player made it a one-way stop (`one`) or its
     // track forces it now; a split the track forced once is worked out again (notes/T-5416.md §1.2).
     let player_one = |run: &[RunStop], other: &[RunStop], st: u32| {
-        had_r1 && !old_closed && !is_end(st) && !other.iter().any(|s| s.serves == st) && run.iter().any(|s| s.serves == st && s.one)
+        had_r1 && !is_end(st) && !other.iter().any(|s| s.serves == st) && run.iter().any(|s| s.serves == st && s.one)
     };
 
     let inner = &order[1..order.len().saturating_sub(1)];
@@ -953,19 +953,21 @@ impl LineData {
         // and `perdir` list them on the line while run 0 passes them. Lines whose runs share no order keep
         // `stops == runs[0]`. An exact line lists only a return-side one-way stop so (`one`),
         // and only where run 1 stops at all of run 0's stations: its other stops of run 1 only are a route of its own.
+        let closed0 = exact_closed(&self.runs[0]);
         let r0_in_r1 = self.runs[0].iter().all(|s| self.runs[1].iter().any(|x| x.serves == s.serves));
-        let merge = !self.one_way && !exact_closed(&self.runs[0]) && !self.runs[1].is_empty() && (!self.exact || r0_in_r1);
+        let merge = !self.one_way && !self.runs[1].is_empty() && (!self.exact || r0_in_r1);
         if merge && !simple_asymmetric(net, &self.runs, &self.path, self.one_way) {
             let r1_rev: Vec<u32> = self.runs[1].iter().rev().map(|s| s.serves).collect();
             let one_side = |k: usize| self.runs[1][self.runs[1].len() - 1 - k].one;
+            let start = usize::from(closed0);
             for (idx, &st) in r1_rev.iter().enumerate() {
                 if stops.contains(&st) || (self.exact && !one_side(idx)) {
                     continue;
                 }
                 let ins = r1_rev[idx + 1..]
                     .iter()
-                    .find_map(|&next| stops.iter().position(|&x| x == next))
-                    .unwrap_or(stops.len());
+                    .find_map(|&next| stops[start..].iter().position(|&x| x == next).map(|p| p + start))
+                    .unwrap_or_else(|| if closed0 { stops.len().saturating_sub(1) } else { stops.len() });
                 stops.insert(ins, st);
             }
         }

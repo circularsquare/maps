@@ -948,7 +948,7 @@ fn t4749_platform_buttons_turn_one_platform_each() {
     for right_hand in [true, false] {
         let (mut a, [p, q, n, s]) = pair(right_hand, 40.0);
         let m = station_near(&mut a, 1000.0, 0.0);
-        let on = |a: &TrackApi, l: u32, st: u32, side: u8| a.line_platforms(l).chunks(6).find(|c| c[0] as u32 == st && c[1] as u8 == side).map(|c| c[3] == 1.0);
+        let on = |a: &TrackApi, l: u32, st: u32, side: u8| a.line_platforms(l).chunks(7).find(|c| c[0] as u32 == st && c[1] as u8 == side).map(|c| c[3] == 1.0);
         let what = format!("right hand {right_hand}");
         // the legs: one platform each, added with no pick for the other way
         let l = new_line(&mut a, &[p, q]);
@@ -980,7 +980,7 @@ fn t4749_platform_buttons_turn_one_platform_each() {
         assert_eq!((on(&a, l, m, 0), on(&a, l, m, 1)), (Some(false), Some(false)), "{what}: two buttons");
         assert_eq!(a.platform_stop(l, m, 0, 255), 0, "{what}: {}", a.issues());
         assert_eq!((on(&a, l, m, 0), on(&a, l, m, 1)), (Some(true), Some(false)), "{what}: side 0 alone");
-        assert_eq!(a.line_stop_ways(l).chunks(2).find(|c| c[0] as u32 == m).map(|c| c[1]), Some(a.line_platforms(l).chunks(6).find(|c| c[0] as u32 == m && c[1] == 0.0).unwrap()[2]), "{what}: drawn its way");
+        assert_eq!(a.line_stop_ways(l).chunks(2).find(|c| c[0] as u32 == m).map(|c| c[1]), Some(a.line_platforms(l).chunks(7).find(|c| c[0] as u32 == m && c[1] == 0.0).unwrap()[2]), "{what}: drawn its way");
         assert_eq!(a.platform_stop(l, m, 1, 255), 0, "{what}: {}", a.issues());
         assert_eq!((on(&a, l, m, 0), on(&a, l, m, 1)), (Some(true), Some(true)), "{what}: both ways");
         assert_eq!(a.platform_stop(l, m, 0, 255), 0, "{what}: {}", a.issues());

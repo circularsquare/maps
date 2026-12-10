@@ -288,7 +288,7 @@ fn t5122_exact_manual_rules_and_simple_termini() {
     assert_eq!(t.set_line_exact(l, true), 0);
 
     let on_sides = |api: &TrackApi, line: u32, s: u32| -> Vec<u8> {
-        api.line_platforms(line).chunks(6).filter(|c| c[0] as u32 == s && c[3] == 1.0).map(|c| c[1] as u8).collect()
+        api.line_platforms(line).chunks(7).filter(|c| c[0] as u32 == s && c[3] == 1.0).map(|c| c[1] as u8).collect()
     };
     // simple 2-track termini without Terminal upgrade: 1 lit platform each
     assert_eq!(on_sides(&t, l, a_n).len(), 1, "start terminus lights 1 platform");
@@ -376,7 +376,7 @@ fn t5140_flexible_2n_exact_buttons_and_occupied_hints() {
     assert_eq!(b.set_line_with_trains(l2, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "Express".into()), 0, "{}", b.issues());
     assert_eq!(b.set_line_exact(l2, true), 0, "{}", b.issues());
     for s in [sa, sb, sc] {
-        let count = b.line_platforms(l2).chunks_exact(6).filter(|c| c[0] as u32 == s).count();
+        let count = b.line_platforms(l2).chunks_exact(7).filter(|c| c[0] as u32 == s).count();
         assert_eq!(count, 8, "2n = 8 exact-stop buttons at 4-track station {s}");
     }
 
@@ -1672,7 +1672,7 @@ fn t5263_stage3_visits_platforms_remove_and_add_after() {
 
     // 1. Every lit platform in `line_platforms` matches a visit's (node, side, place) in `line_visits` (no numberless bubbles).
     let visits: Vec<(u32, u32, u8, u8)> = t.line_visits(l).chunks_exact(7).map(|r| (r[0] as u32, r[2] as u32, r[4] as u8, r[5] as u8)).collect();
-    let lit: Vec<(u32, u8, u8)> = t.line_platforms(l).chunks_exact(6).filter(|r| r[3] == 1.0).map(|r| (r[0] as u32, r[1] as u8, r[4] as u8)).collect();
+    let lit: Vec<(u32, u8, u8)> = t.line_platforms(l).chunks_exact(7).filter(|r| r[3] == 1.0).map(|r| (r[0] as u32, r[1] as u8, r[4] as u8)).collect();
     assert_eq!(lit.len(), 4, "A(1), B(2), C(1) lit platforms: {lit:?}");
     for &(node, side, place) in &lit {
         assert!(visits.iter().any(|v| v.1 == node && v.2 == side && v.3 == place), "lit platform ({node},{side},{place}) has matching visit");
@@ -1701,7 +1701,7 @@ fn t5263_stage3_visits_platforms_remove_and_add_after() {
     assert_eq!(t.w.net.line_runs(l)[0].len(), 1, "only A remains in run 0");
     assert!(t.w.net.line_path(l).is_empty(), "1-stop line is not running");
     assert!(!t.line_visits(l).is_empty(), "line_visits still emits stored exact_stops when not running");
-    let lit_one: Vec<u32> = t.line_platforms(l).chunks_exact(6).filter(|r| r[3] == 1.0).map(|r| r[0] as u32).collect();
+    let lit_one: Vec<u32> = t.line_platforms(l).chunks_exact(7).filter(|r| r[3] == 1.0).map(|r| r[0] as u32).collect();
     assert_eq!(lit_one, vec![a], "line_platforms still lights remaining stop A");
 
     // Undo restores both removals cleanly.
@@ -2190,7 +2190,7 @@ fn t5407_broken_exact_stop_removal_recovery_and_reach_invariant() {
                     for r in reach_rows.chunks_exact(5) {
                         let (rs, rp, why) = (r[0] as u32, r[1] as u32, r[2]);
                         let already_on = t.line_platforms(l)
-                            .chunks_exact(6)
+                            .chunks_exact(7)
                             .any(|p| p[0] as u32 == st && p[1] as u32 == rs && p[4] as u32 == rp && p[3] == 1.0);
                         if already_on {
                             continue;
@@ -2336,7 +2336,7 @@ fn t5971_platform_click_past_end_keeps_old_end_both_ways() {
         let (mut s, l, far, east_r0) = setup();
         let plats = s.a.line_platforms(l);
         let (far_side, far_place) = plats
-            .chunks_exact(6)
+            .chunks_exact(7)
             .find(|p| p[0] as u32 == far && p[1] as u8 == east_r0.side && Some(p[4] as u8) == east_r0.place)
             .map(|p| (p[1] as u32, p[4] as u32))
             .expect("Far has an outbound platform on the same track");
@@ -2399,7 +2399,7 @@ fn t5971_platform_click_past_end_keeps_old_end_both_ways() {
 
         let plats = a.line_platforms(l);
         let (far_side, far_place) = plats
-            .chunks_exact(6)
+            .chunks_exact(7)
             .find(|p| p[0] as u32 == far && p[1] as u8 == end_r0.side && Some(p[4] as u8) == end_r0.place)
             .map(|p| (p[1] as u32, p[4] as u32))
             .expect("Far has an outbound platform on the same track");
@@ -2569,4 +2569,299 @@ fn t6029_exact_one_way_survives_order_stops() {
     let after: Vec<_> = s.a.w.net.line_runs(s.line).iter().flatten().filter(|x| x.serves == s.mid).copied().collect();
     assert_eq!(after.len(), 1, "mid stays in one run after order_stops: {after:?}");
     assert!(after[0].one, "mid keeps one flag after order_stops");
+}
+
+/// T-6013: for every row of `line_platforms(l)`, `platform_reach` says Ok (1) iff a click on a loaded copy succeeds
+/// or leaves a crossover offer.
+fn rows_match_clicks(t: &mut TrackApi, l: u32, label: &str) {
+    let rows = t.line_platforms(l);
+    assert!(!rows.is_empty(), "{label}: line_platforms must be non-empty");
+    let snap = t.save();
+    let mut stations: Vec<u32> = rows.chunks_exact(7).map(|c| c[0] as u32).collect();
+    stations.sort_unstable();
+    stations.dedup();
+    let mut reach_map = std::collections::HashMap::new();
+    for s in stations {
+        for r in t.platform_reach(l, s).chunks_exact(5) {
+            reach_map.insert((s, r[0] as u8, r[1] as u32), r[2] as u8);
+        }
+    }
+    for c in rows.chunks_exact(7) {
+        let (s, side, on, place) = (c[0] as u32, c[1] as u8, c[3] == 1.0, c[4] as u32);
+        let why = *reach_map.get(&(s, side, place)).unwrap_or_else(|| panic!("{label}: missing reach for ({s}, {side}, {place})"));
+        let mut probe = api();
+        assert!(probe.load(&snap));
+        probe.set_cash(1e9);
+        let code = probe.platform_stop(l, s, side as u32, place);
+        let offer = !probe.crossover_offer_info().is_empty();
+        assert_eq!(
+            why == 1,
+            code == 0 || offer,
+            "{label}: s={s} side={side} place={place} on={on}: reach={why} code={code} offer={offer} issues={}",
+            probe.issues()
+        );
+    }
+}
+
+/// T-6013 Test A: on a turned exact line (balloon), platform circles show and match clicks; each heading circle at
+/// a stem station puts it on the leg arriving that way; clicking Tail past the stem end grows the stem and settles
+/// First's way-out stop while keeping First's way-back pin.
+#[test]
+fn t6013_circle_on_turned_exact_line_picks_its_leg() {
+    use crate::track::runs::{Pin, exact_closed};
+    use crate::track::wasm::test_util::{ends, free, scenes};
+
+    let (mut s, b) = super::turn_tests::teardrop();
+    s.a.set_auto_crossovers(true);
+    let stem = scenes::piece_near(&s.a, 1100.0, 0.0);
+    assert_eq!(s.a.add_route(&ends([2.0, stem as f64, 1100.0, 0.0, 0.0], free(1700.0, 1800.0)), &[], 2, false), 0, "{}", s.a.issues());
+    let branch_piece = scenes::piece_near(&s.a, 1450.0, 1050.0);
+    assert_eq!(
+        s.a.add_station_as(3, branch_piece, 1450.0, 1050.0, 120, "Branch".into(), scenes::TEMPLATE_SIDE, 2, 1450.0, 1050.0),
+        0,
+        "{}",
+        s.a.issues()
+    );
+    let branch = scenes::station_named(&s.a, "Branch");
+    let stem_mid_piece = scenes::piece_near(&s.a, 1900.0, 0.0);
+    assert_eq!(
+        s.a.add_station_as(3, stem_mid_piece, 1900.0, 0.0, 120, "Stem".into(), scenes::TEMPLATE_SIDE, 2, 1900.0, 0.0),
+        0,
+        "{}",
+        s.a.issues()
+    );
+    let stem_st = scenes::station_named(&s.a, "Stem");
+    let tail_piece = scenes::piece_near(&s.a, 200.0, 0.0);
+    assert_eq!(
+        s.a.add_station_as(3, tail_piece, 200.0, 0.0, 120, "Tail".into(), scenes::TEMPLATE_SINGLE, 1, 200.0, 0.0),
+        0,
+        "{}",
+        s.a.issues()
+    );
+    let tail = scenes::station_named(&s.a, "Tail");
+
+    let bl = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(bl, &[s.first, branch], 6, 4, 2, 30.0, 180.0, 0, 0, "B".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+
+    let id = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(id, &[s.first, b, s.mid, s.k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    if s.a.blueprint_cost() > 0.0 {
+        assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    }
+    assert_eq!(s.a.turn_end(id, s.mid), 0, "{}", s.a.issues());
+    assert_eq!(s.a.w.net.line_stops(id), &[s.first, b, s.mid, s.k, s.mid, b, s.first]);
+    assert_eq!(s.a.set_line_exact(id, true), 0, "{}", s.a.issues());
+
+    rows_match_clicks(&mut s.a, id, "balloon exact");
+
+    let before = s.a.w.net.line_runs(id).clone();
+    let stem_rows: Vec<(u8, u32)> = [0u8, 1]
+        .into_iter()
+        .map(|side| {
+            let place = s.a.w.net.side_places(stem_st, side).first().copied().map_or(255u32, |p| p as u32);
+            assert!(
+                s.a.line_platforms(id)
+                    .chunks_exact(7)
+                    .any(|c| c[0] as u32 == stem_st && c[1] as u8 == side && c[4] as u32 == place),
+                "Stem emits row for side={side} place={place}"
+            );
+            (side, place)
+        })
+        .collect();
+
+    let snap = s.a.save();
+    let mut halves = vec![];
+    for &(side, place) in &stem_rows {
+        let mut a = api();
+        assert!(a.load(&snap));
+        a.set_cash(1e9);
+        let edges_before = a.w.net.edge_count();
+        assert_eq!(a.platform_stop(id, stem_st, side as u32, place), 0, "side={side}: {}", a.issues());
+        assert_eq!(a.w.net.edge_count(), edges_before, "side={side}: lays no edge");
+        let after = a.w.net.line_runs(id);
+        assert!(after[1].is_empty(), "side={side}: run 1 stays empty");
+        assert!(exact_closed(&after[0]), "side={side}: line stays closed");
+        others_kept(&before, after, stem_st);
+        let pos = after[0].iter().position(|rs| rs.node == stem_st).expect("Stem added to run 0");
+        let k_pos = after[0].iter().position(|rs| rs.node == s.k).expect("K stays in run 0");
+        let rs = after[0][pos];
+        assert_eq!(rs.pin, Pin::Pinned, "side={side}: Stem pinned");
+        assert_eq!(rs.side, side, "side={side}: Stem pinned at clicked side");
+        assert_eq!(rs.place, (place < 255).then_some(place as u8), "side={side}: Stem pinned at clicked place");
+        halves.push(pos < k_pos);
+    }
+    assert_ne!(halves[0], halves[1], "Stem's two heading circles land in opposite halves of run 0");
+
+    // Tail stem growth: click Tail's westbound circle (arriving from First).
+    let first_back_before = *before[0].last().expect("First closing copy");
+    let tail_row = s.a.line_platforms(id)
+        .chunks_exact(7)
+        .find(|c| c[0] as u32 == tail && c[1] as u8 == first_back_before.side)
+        .map(|c| (c[1] as u8, c[4] as u32))
+        .expect("Tail has a platform circle arriving from First");
+    let tail_code = s.a.platform_stop(id, tail, tail_row.0 as u32, tail_row.1);
+    assert_eq!(tail_code, 0, "Tail click taken: {}", s.a.issues());
+    let after_tail = s.a.w.net.line_runs(id);
+    assert!(exact_closed(&after_tail[0]), "stem-grown balloon stays closed");
+    assert!(s.a.w.net.line_data(id).unwrap().balloon(), "stem-grown line stays a balloon");
+    assert_eq!(after_tail[0].first().map(|x| x.node), Some(tail), "Tail is first stop");
+    assert_eq!(after_tail[0].last().map(|x| x.node), Some(tail), "Tail is closing stop");
+    let first_out = after_tail[0][1];
+    let first_back = after_tail[0][after_tail[0].len() - 2];
+    assert_eq!(first_back, first_back_before, "First's way-back visit keeps its pin and platform");
+    assert_eq!(first_out.node, s.first, "First is second stop on way out");
+    assert_eq!(first_out.pin, Pin::Pinned, "First's way-out visit is settled and pinned");
+    assert_ne!(first_out.side, first_back.side, "First's way-out visit serves the way out");
+}
+
+/// T-6013 Test B: on a two-way ring (exact and normal), the start station lights one circle per lap (and 1 on a
+/// one-way ring), a new station's circles add it into the lap arriving that way with accurate `pin`, clicking a lit
+/// start-station circle removes it from that lap only keeping the lap closed, and a normal ring keeps a one-way
+/// platform choice across later edits.
+#[test]
+fn t6013_circle_on_ring() {
+    use crate::track::runs::exact_closed;
+
+    for exact in [true, false] {
+        let mut a = api();
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 1000.0, 0.0, -1.0], &[], 2, false), 0, "{}", a.issues());
+        let nb = a.route_end();
+        let na = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && n != nb).unwrap();
+        assert_eq!(a.add_route(&[1.0, nb as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 1000.0, 2000.0, -1.0], &[2000.0, 1000.0], 2, false), 0, "{}", a.issues());
+        let nc = a.route_end();
+        assert_eq!(a.add_route(&[1.0, nc as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2000.0, -1.0], &[], 2, false), 0, "{}", a.issues());
+        let nd = a.route_end();
+        assert_eq!(a.add_route(&[1.0, nd as f64, 0.0, 0.0, 0.0, 1.0, na as f64, 0.0, 0.0, 0.0], &[-1000.0, 1000.0], 2, false), 0, "{}", a.issues());
+        for (i, s) in [na, nb, nc, nd].into_iter().enumerate() {
+            assert_eq!(a.add_station(1, s, 0.0, 0.0, 120, format!("L{i}")), 0, "{}", a.issues());
+        }
+        let bottom = crate::track::wasm::test_util::scenes::piece_near(&a, 500.0, 0.0);
+        assert_eq!(a.add_station(3, bottom, 500.0, 0.0, 120, "Mid1".into()), 0, "{}", a.issues());
+        let ne = crate::track::wasm::test_util::scenes::station_named(&a, "Mid1");
+        let top = crate::track::wasm::test_util::scenes::piece_near(&a, 500.0, 2000.0);
+        assert_eq!(a.add_station(3, top, 500.0, 2000.0, 120, "Mid2".into()), 0, "{}", a.issues());
+        let nf = crate::track::wasm::test_util::scenes::station_named(&a, "Mid2");
+
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[na, nb, nc, nd, na], 6, 4, 2, 30.0, 180.0, 0, 0, "Loop".into()), 0, "{}", a.issues());
+        if exact {
+            assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+        }
+
+        // Start station lights one circle per lap (2 on two-way ring, 1 on one-way ring).
+        let lit_at = |api: &TrackApi, st: u32| -> Vec<(u8, u32, f64)> {
+            api.line_platforms(l)
+                .chunks_exact(7)
+                .filter(|c| c[0] as u32 == st && c[3] == 1.0)
+                .map(|c| (c[1] as u8, c[4] as u32, c[6]))
+                .collect()
+        };
+        assert_eq!(lit_at(&a, na).len(), 2, "exact={exact}: start station lights 1 circle per lap");
+        {
+            let mut ow = api();
+            assert!(ow.load(&a.save()));
+            ow.set_cash(1e9);
+            assert_eq!(ow.set_line_one_way(l, true), 0, "{}", ow.issues());
+            assert_eq!(lit_at(&ow, na).len(), 1, "exact={exact}: one-way ring start station lights 1 circle");
+        }
+
+        rows_match_clicks(&mut a, l, if exact { "ring exact" } else { "ring normal" });
+
+        // Each heading circle of `ne` adds it into the lap arriving that way.
+        let before = a.w.net.line_runs(l).clone();
+        let ne_rows: Vec<(u8, u32)> = [0u8, 1]
+            .into_iter()
+            .map(|side| {
+                let place = a.w.net.side_places(ne, side).first().copied().map_or(255u32, |p| p as u32);
+                (side, place)
+            })
+            .collect();
+        let snap = a.save();
+        let mut added_runs = vec![];
+        for &(side, place) in &ne_rows {
+            let mut p = api();
+            assert!(p.load(&snap));
+            p.set_cash(1e9);
+            assert_eq!(p.platform_stop(l, ne, side as u32, place), 0, "exact={exact} side={side}: {}", p.issues());
+            let after = p.w.net.line_runs(l);
+            assert!(exact_closed(&after[0]) && exact_closed(&after[1]), "exact={exact}: both laps stay closed");
+            let in0 = after[0].iter().any(|s| s.node == ne);
+            let in1 = after[1].iter().any(|s| s.node == ne);
+            assert_ne!(in0, in1, "exact={exact} side={side}: ne added to one lap only (in0={in0}, in1={in1})");
+            assert_eq!(lit_at(&p, ne), vec![(side, place, 1.0)], "exact={exact} side={side}: ne row reports Pinned (1.0)");
+            if exact {
+                others_kept(&before, after, ne);
+            }
+            added_runs.push(if in0 { 0usize } else { 1usize });
+            if !exact {
+                // One more station click elsewhere leaves `ne` in that lap only (`one` kept).
+                assert_eq!(p.add_stop(l, nf), 0, "add nf on normal ring: {}", p.issues());
+                let after2 = p.w.net.line_runs(l);
+                assert_eq!(after2[0].iter().any(|s| s.node == ne), in0, "normal ring keeps ne in its lap (r0)");
+                assert_eq!(after2[1].iter().any(|s| s.node == ne), in1, "normal ring keeps ne in its lap (r1)");
+            }
+        }
+        assert_ne!(added_runs[0], added_runs[1], "exact={exact}: ne's two circles land in opposite laps");
+
+        // Clicking the lit run-1 circle at start station `na` takes it off run 1 only, keeping run 1 closed,
+        // and leaves `na` with only 1 lit circle.
+        let r1_na = *before[1].last().expect("na closes run 1");
+        let r1_place = r1_na.place.map_or(255u32, |p| p as u32);
+        assert_eq!(a.platform_stop(l, na, r1_na.side as u32, r1_place), 0, "exact={exact}: off r1 na: {}", a.issues());
+        let after_off = a.w.net.line_runs(l);
+        assert!(after_off[0].iter().any(|s| s.node == na), "exact={exact}: na stays on run 0");
+        assert!(!after_off[1].iter().any(|s| s.node == na), "exact={exact}: na removed from run 1");
+        assert!(exact_closed(&after_off[0]) && exact_closed(&after_off[1]), "exact={exact}: both laps stay closed");
+        assert_eq!(lit_at(&a, na).len(), 1, "exact={exact}: start station lights 1 circle after run-1 removal");
+    }
+}
+
+/// T-6013 review fix 1: moving a ring's start station to another track serving its arrival direction succeeds,
+/// pins the closing copy at the new place, and refills the first copy to leave from that same track.
+#[test]
+fn t6013_ring_start_station_move() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    use crate::track::runs::Pin;
+    use crate::track::wasm::test_util::live;
+
+    let mut a = api();
+    a.set_cash(1e9);
+    a.set_auto_crossovers(true);
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 1000.0, 0.0, -1.0], &[], 2, false), 0, "{}", a.issues());
+    let nb = a.route_end();
+    let na = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && n != nb).unwrap();
+    assert_eq!(a.add_route(&[1.0, nb as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 1000.0, 2000.0, -1.0], &[2000.0, 1000.0], 2, false), 0, "{}", a.issues());
+    let nc = a.route_end();
+    assert_eq!(a.add_route(&[1.0, nc as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2000.0, -1.0], &[], 2, false), 0, "{}", a.issues());
+    let nd = a.route_end();
+    assert_eq!(a.add_route(&[1.0, nd as f64, 0.0, 0.0, 0.0, 1.0, na as f64, 0.0, 0.0, 0.0], &[-1000.0, 1000.0], 2, false), 0, "{}", a.issues());
+    for (i, s) in [na, nb, nc, nd].into_iter().enumerate() {
+        assert_eq!(a.add_station(1, s, 0.0, 0.0, 120, format!("L{i}")), 0, "{}", a.issues());
+    }
+    for e in live(&a) {
+        assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[WAY_AB | WAY_BA; 2]), 0, "{}", a.issues());
+    }
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[na, nb, nc, nd, na], 6, 4, 2, 30.0, 180.0, 0, 0, "Loop".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+
+    let closing_before = *a.w.net.line_runs(l)[0].last().expect("closing stop");
+    let other_place = a
+        .w
+        .net
+        .side_places(na, closing_before.side)
+        .into_iter()
+        .find(|&p| Some(p) != closing_before.place)
+        .expect("na has 2 platforms on closing side");
+
+    assert_eq!(a.platform_stop(l, na, closing_before.side as u32, other_place as u32), 0, "move ring start: {}", a.issues());
+    let runs = a.w.net.line_runs(l);
+    let first = runs[0][0];
+    let last = *runs[0].last().unwrap();
+    assert_eq!((last.pin, last.side, last.place), (Pin::Pinned, closing_before.side, Some(other_place)), "closing copy pinned at new place");
+    assert_eq!(first.place, Some(other_place), "first copy refilled to leave from the same track");
+    assert_ne!(first.side, last.side, "first copy holds leave side");
 }

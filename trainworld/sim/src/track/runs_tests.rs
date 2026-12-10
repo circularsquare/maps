@@ -110,7 +110,7 @@ fn t5416_can_equals_click_and_dry_is_clean() {
             assert_eq!(t.remove_exact_stop(l, 0, 2), 0, "{}", t.issue_text());
         }
         let rows = t.line_platforms(l);
-        for c in rows.chunks_exact(6) {
+        for c in rows.chunks_exact(7) {
             let (s, side, on, place) = (c[0] as u32, c[1] as u8, c[3] == 1.0, c[4] as u32);
             let issues_before = t.issue_text();
             let offer_before = has_offer(&t);
@@ -523,7 +523,7 @@ pub(crate) fn end_line(tail: f64, xo: [f64; 2], one_y: Option<f64>) -> (TrackApi
     assert!(end.same_plat(runs[0].last().unwrap()), "shared end C is one stop: {runs:?}");
     let came_in = *net.line_path(l).last().unwrap();
     assert_eq!(net.arrive_side(came_in), Some(end.side), "C stands where run 0 arrives");
-    let lit: Vec<(u8, u8)> = t.line_platforms(l).chunks(6).filter(|x| x[0] as u32 == c && x[3] == 1.0).map(|x| (x[1] as u8, x[4] as u8)).collect();
+    let lit: Vec<(u8, u8)> = t.line_platforms(l).chunks(7).filter(|x| x[0] as u32 == c && x[3] == 1.0).map(|x| (x[1] as u8, x[4] as u8)).collect();
     assert_eq!(lit, vec![(end.side, end.place.expect("C names its tracks"))], "only the platform the train stands at is lit");
     let visits: Vec<(f64, f64)> = t.line_visits(l).chunks(7).filter(|x| x[2] as u32 == c).map(|x| (x[4], x[5])).collect();
     assert_eq!(visits.len(), 2, "C ends both runs: {visits:?}");

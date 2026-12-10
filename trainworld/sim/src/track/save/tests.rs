@@ -1914,7 +1914,7 @@ fn t5600_tracks(a: &crate::track::wasm::TrackApi) -> (Vec<f32>, f32) {
 fn t5600_pinned() -> crate::track::wasm::test_util::scenes::NodeStation {
     let mut s = crate::track::wasm::test_util::scenes::node_station();
     let rows = s.a.line_platforms(s.line);
-    let row = rows.chunks_exact(6).find(|r| r[0] as u32 == s.mid && r[1] == 1.0).expect("Mid's side 1 platform");
+    let row = rows.chunks_exact(7).find(|r| r[0] as u32 == s.mid && r[1] == 1.0).expect("Mid's side 1 platform");
     let place = row[4] as u32;
     for _ in 0..2 {
         assert_eq!(s.a.platform_stop(s.line, s.mid, 1, place), 0, "{}", s.a.issue_text());

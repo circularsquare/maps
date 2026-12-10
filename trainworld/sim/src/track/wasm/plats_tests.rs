@@ -282,7 +282,7 @@ fn quad_stations(mids: &[f64]) -> (TrackApi, u32, Vec<u32>) {
 
 /// The `line_platforms` rows of line `l` at station `n`: side, on, place, across.
 fn plat_rows(a: &TrackApi, l: u32, n: u32) -> Vec<(u8, bool, u8, f64)> {
-    a.line_platforms(l).chunks(6).filter(|c| c[0] as u32 == n).map(|c| (c[1] as u8, c[3] == 1.0, c[4] as u8, c[5])).collect()
+    a.line_platforms(l).chunks(7).filter(|c| c[0] as u32 == n).map(|c| (c[1] as u8, c[3] == 1.0, c[4] as u8, c[5])).collect()
 }
 
 /// The platform key line `l` stops at at `n` for the trains arriving by `side`: its pick.
@@ -353,7 +353,7 @@ fn t5195_platform_reach_matches_platform_stop_on_four_tracks() {
     // platforms of the other way, reached only by turning back past the station)
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
     for st in [s[0], s[1]] {
-        let on: Vec<(u8, u8)> = a.line_platforms(l).chunks_exact(6).filter(|c| c[0] as u32 == st && c[3] == 1.0).map(|c| (c[1] as u8, c[4] as u8)).collect();
+        let on: Vec<(u8, u8)> = a.line_platforms(l).chunks_exact(7).filter(|c| c[0] as u32 == st && c[3] == 1.0).map(|c| (c[1] as u8, c[4] as u8)).collect();
         let rows: Vec<_> = reach_rows(&mut a, l, st).into_iter().filter(|r| !on.contains(&(r.0, r.1))).collect();
         assert!(!rows.is_empty(), "exact rows at {st}");
         for row in rows {
@@ -438,7 +438,7 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
         let end = *a.w.net.line_runs(l)[0].last().unwrap();
         assert!(end.node == nc && end.side == opp_side && end.is_pinned(), "exact={exact}: the end keeps the clicked side: {end:?}");
         if exact {
-            let on: Vec<u8> = a.line_platforms(l).chunks(6).filter(|c| c[0] as u32 == nc && c[3] == 1.0).map(|c| c[1] as u8).collect();
+            let on: Vec<u8> = a.line_platforms(l).chunks(7).filter(|c| c[0] as u32 == nc && c[3] == 1.0).map(|c| c[1] as u8).collect();
             assert_eq!(on, vec![opp_side], "exact: only clicked opposite platform lit at terminus C");
             // Clicking the original side directly on an existing exact terminus moves it back cleanly
             assert_eq!(a.platform_stop(l, nc, orig_side as u32, 255), 0, "{}", a.issues());
@@ -596,7 +596,7 @@ fn t5280_long_line_stop_tiers_and_platform_reach_match() {
             assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
         }
         for st in [stations[18], stations[20]] {
-            let on: Vec<(u8, u8)> = a.line_platforms(l).chunks_exact(6).filter(|c| c[0] as u32 == st && c[3] == 1.0).map(|c| (c[1] as u8, c[4] as u8)).collect();
+            let on: Vec<(u8, u8)> = a.line_platforms(l).chunks_exact(7).filter(|c| c[0] as u32 == st && c[3] == 1.0).map(|c| (c[1] as u8, c[4] as u8)).collect();
             let rows: Vec<_> = reach_rows(&mut a, l, st).into_iter().filter(|r| !on.contains(&(r.0, r.1))).collect();
             assert!(!rows.is_empty(), "exact={exact} rows at {st}");
             for row in rows {

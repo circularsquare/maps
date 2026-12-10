@@ -27,7 +27,7 @@ import { exactRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing 
 import { noRoomForCrossovers } from "../game/issues";
 import { say, world } from "../game/world";
 import { bulletNode } from "../game/bullet";
-import { exactRows, platPin } from "../game/exactRows";
+import { exactRows } from "../game/exactRows";
 import { lineDrawnReversed } from "../game/northUp";
 import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
@@ -200,10 +200,10 @@ type Plat = CirclePlat;
 function platsFrom(d: Float64Array, w: WorldView): Map<string, Plat[]> {
   const byNum = new Map(w.save.stations.map((s) => [s.num, s.id]));
   const out = new Map<string, Plat[]>();
-  for (let i = 0; i + 5 < d.length; i += 6) {
+  for (let i = 0; i + 6 < d.length; i += 7) {
     const id = byNum.get(d[i]);
     if (id === undefined) continue;
-    (out.get(id) ?? out.set(id, []).get(id)!).push({ side: d[i + 1], heading: d[i + 2], on: d[i + 3] === 1, place: d[i + 4], across: d[i + 5] });
+    (out.get(id) ?? out.set(id, []).get(id)!).push({ side: d[i + 1], heading: d[i + 2], on: d[i + 3] === 1, place: d[i + 4], across: d[i + 5], pin: d[i + 6] });
   }
   return out;
 }
@@ -486,9 +486,9 @@ export class StopMarkers {
   }
 
   /** T-4749, T-3981: the platform circles station `id` takes instead of its marker: on an exact line or with Pick
-   * platforms on, on an open line, where a click may stop there */
+   * platforms on, where a click may stop there */
   private buttonsFor(id: string, tier: StopTier): Plat[] | null {
-    if ((!this.exact && !platformButtons.peek()) || this.closedLine() || NO_CLICK_TIERS.has(tier)) return null;
+    if ((!this.exact && !platformButtons.peek()) || NO_CLICK_TIERS.has(tier)) return null;
     return this.plats.get(id) ?? null;
   }
 
@@ -889,7 +889,7 @@ export class StopMarkers {
       const reach = isOn ? true : this.platReachOf(id, p.side, p.place);
       const unreachable = reach === false;
       const tierCls = isOn ? "" : unreachable ? " cut" : tier === "reroute" || tier === "reverse" ? " " + tier : "";
-      const auto = isOn && platPin(this.visits, Number(id), p.side, p.place) === 0;
+      const auto = isOn && p.pin === 0;
       const cls = "plat-btn" + (isOn ? " on" : "") + (auto ? " auto" : "") + (discouraged && !unreachable ? " discouraged" : "") + tierCls + (label ? " numbered" : "") + (isHot ? " hot" : "");
       if (pm.cls !== cls) pm.el.className = pm.cls = cls;
       if (!pm.shown) {
@@ -1105,6 +1105,18 @@ export class StopMarkers {
     return this.servedFor.ids;
   }
 
+  /** The right-click loop hint for a stop's hover tag, shared by station markers and platform circles. */
+  private loopHint(tier: StopTier): string[] {
+    switch (tier) {
+      case "turn": return [t("stopMarkers.rightLoopBack")];
+      case "unturn": return [t("stopMarkers.rightStopLooping")];
+      case "close": return [t("stopMarkers.rightClose")];
+      case "open": return [t("stopMarkers.rightOpen")];
+      case "on": return this.closedLine() ? [t("stopMarkers.rightOpen")] : [];
+      default: return [];
+    }
+  }
+
   /** What hovering a marker says: a stop's click, then its right click where that does something (T-3109). */
   private words(id: string, side: number | null = null, place = 0): string[] {
     const name = this.names.get(id) || t("stopMarkers.station");
@@ -1118,7 +1130,7 @@ export class StopMarkers {
         what: t("stopMarkers.platformTrack", { num, bound: compass(p.heading) }),
         level: t("widgets.level", { level: levelLabel(lv) }),
       });
-      const loop = this.tierOf(id) === "turn" ? [t("stopMarkers.rightLoopBack")] : this.tierOf(id) === "unturn" ? [t("stopMarkers.rightStopLooping")] : this.tierOf(id) === "close" ? [t("stopMarkers.rightClose")] : [];
+      const loop = this.loopHint(this.tierOf(id));
       const key = `${id}/${p.side}/${p.place}`;
       const sameUsers = this.exact ? (this.platUsers.get(key) ?? []) : [];
       const oppUsers = this.exact && p.side < 2 ? (this.platUsers.get(`${id}/${1 - p.side}/${p.place}`) ?? []) : [];
@@ -1126,7 +1138,7 @@ export class StopMarkers {
       const reach = isOn ? true : this.platReachOf(id, p.side, p.place);
       const oppNote = this.exact && !isOn && reach !== false && oppUsers.length > 0 && sameUsers.length === 0 ? [t("stopMarkers.oppositeUsed")] : [];
       const movesPick = !isOn && allPlats.some((q) => q.side === p.side && q !== p && this.platOn(id, q));
-      const pin = isOn ? platPin(this.visits, Number(id), p.side, p.place) : -1;
+      const pin = isOn ? (p.pin ?? -1) : -1;
       const pinNote = pin === 1 ? [t("exactStops.pinnedTip")] : pin === 0 ? [t("exactStops.autoTip")] : [];
       const action = isOn
         ? [...pinNote, t("stopMarkers.platformOff")]
@@ -1143,12 +1155,14 @@ export class StopMarkers {
     const shift = touchInput.peek() ? [] : this.oneStops.has(id) ? [t("stopMarkers.shiftBothWays")] : middle && !this.oneWay.has(id) ? [t("stopMarkers.shiftOneWay")] : [];
     const shiftAdd = touchInput.peek() || this.closedLine() ? [] : [t("stopMarkers.shiftAddOneWay")];
     const hv = this.line ? hoverTier(this.line.num, Number(id)) : null;
-    switch (hv ? (TIER_NAMES[hv[0]] ?? "cut") : this.tierOf(id)) {
-      case "on": return [name, t("stopMarkers.remove"), ...shift, ...(this.closedLine() ? [t("stopMarkers.rightOpen")] : [])];
-      case "close": return [name, t("stopMarkers.remove"), t("stopMarkers.rightClose")];
-      case "open": return [name, t("stopMarkers.remove"), t("stopMarkers.rightOpen")];
-      case "turn": return [name, t("stopMarkers.remove"), ...shift, t("stopMarkers.rightLoopBack")];
-      case "unturn": return [name, t("stopMarkers.remove"), t("stopMarkers.rightStopLooping")];
+    const tier = hv ? (TIER_NAMES[hv[0]] ?? "cut") : this.tierOf(id);
+    const loop = this.loopHint(tier);
+    switch (tier) {
+      case "on": return [name, t("stopMarkers.remove"), ...shift, ...loop];
+      case "close":
+      case "open":
+      case "unturn": return [name, t("stopMarkers.remove"), ...loop];
+      case "turn": return [name, t("stopMarkers.remove"), ...shift, ...loop];
       case "route": return [name, t("stopMarkers.add"), ...shiftAdd];
       case "reroute": return [name, t("stopMarkers.addReroute"), ...shiftAdd];
       case "reverse": {

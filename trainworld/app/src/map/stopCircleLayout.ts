@@ -15,6 +15,7 @@ export interface CirclePlat {
   on: boolean;
   place: number;
   across: number;
+  pin?: number;
 }
 
 export interface CircleItem {

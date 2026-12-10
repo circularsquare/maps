@@ -26,7 +26,7 @@ use super::wasm::TrackApi;
 /// click is taken, the click is taken (a crossover offer accepted) and the button then shows the line stopping there.
 fn clicks_respected(a: &mut TrackApi, l: u32, scene: &str) {
     let snap = a.save();
-    for r in a.line_platforms(l).chunks_exact(6).filter(|r| r[3] != 1.0) {
+    for r in a.line_platforms(l).chunks_exact(7).filter(|r| r[3] != 1.0) {
         let (s, side, place) = (r[0] as u32, r[1] as u32, r[4] as u32);
         let at = format!("{scene} line {} at {} side {side} place {place}", a.line_name(l), a.w.net.station_name(s));
         let ok = a.platform_reach(l, s).chunks_exact(5).any(|q| q[0] as u32 == side && q[1] as u32 == place && q[2] == 1.0);
@@ -42,7 +42,7 @@ fn clicks_respected(a: &mut TrackApi, l: u32, scene: &str) {
         } else {
             assert_eq!(code, 0, "{at}: the hover said taken, the click refused: {}", b.issue_text());
         }
-        let on = b.line_platforms(l).chunks_exact(6).any(|q| q[0] as u32 == s && q[1] as u32 == side && q[4] as u32 == place && q[3] == 1.0);
+        let on = b.line_platforms(l).chunks_exact(7).any(|q| q[0] as u32 == s && q[1] as u32 == side && q[4] as u32 == place && q[3] == 1.0);
         assert!(on, "{at}: clicked, but the line stops elsewhere: {:?}", b.line_platforms(l));
     }
 }

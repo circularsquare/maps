@@ -88,7 +88,7 @@ const PAGE = async ({ what, arg }) => {
   if (what === 'plats') {
     const d = await (await import('/src/workers/clockClient.ts')).queryClock({ what: 'linePlatforms', line: Number(arg) });
     const out = [];
-    for (let i = 0; d && i + 5 < d.length; i += 6) out.push({ station: d[i], side: d[i + 1], on: d[i + 3] === 1, place: d[i + 4] });
+    for (let i = 0; d && i + 6 < d.length; i += 7) out.push({ station: d[i], side: d[i + 1], on: d[i + 3] === 1, place: d[i + 4] });
     return out;
   }
   if (what === 'continuity') {
