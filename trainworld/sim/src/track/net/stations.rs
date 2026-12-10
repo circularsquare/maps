@@ -6,6 +6,15 @@
 use super::*;
 use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
 
+/// Picked home piece, end, heading-flip flag and laid `Where::End` platforms for a by-axis node station.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HomePick {
+    pub piece: u32,
+    pub end: u8,
+    pub flip: bool,
+    pub at: PlatformsAt,
+}
+
 impl Network {
     /// T-4941: preserve each surviving track's platform face (laid sides, edge uses, planned sides) when an anchor's
     /// platforms are re-laid (`anchor_followed`, `station_one_op`), and carry the blueprint bit onto a platform re-laid
@@ -410,6 +419,55 @@ impl Network {
             .all(|(_, q)| matches!(q.at(), Some(PlatformAt::On { piece, along: Where::End(e_i), .. }) if piece == h && e_i == end))
             .then_some((h, end))
     }
+    /// Pick a home piece for a live on-track station on 1 or 2 ports that has no home yet: `(piece, end, flip, th)`.
+    /// Shared by `home_at` (by-axis stations) and `TrackRemap::home`'s slot arm (T-5861).
+    pub fn home_pick(&self, n: u32) -> Option<(u32, u8, bool, f64)> {
+        if !self.node_ok(n) || !self.is_station(n) || self.trackless(n) || self.home_of(n).is_some() {
+            return None;
+        }
+        let ports = self.node_ports.get(n as usize)?;
+        if ports.n == 0 || ports.n > 2 {
+            return None;
+        }
+        let (piece, end) = ports
+            .ends()
+            .iter()
+            .copied()
+            .map(|c| (c >> 1, (c & 1) as u8))
+            .filter(|&(e, w)| self.edge_ok(e) && self.end_node(e, u32::from(w)) == n)
+            .max_by_key(|&(e, _)| (self.edge_recs[e as usize].n(), std::cmp::Reverse(e)))?;
+        let along = Where::End(end);
+        let pcs = self.edge_pieces(piece);
+        let th = if pcs.is_empty() {
+            self.node_heading[n as usize]
+        } else {
+            geom::pos_at(pcs, along.s(self.edge_len[piece as usize])).2
+        };
+        let flip = !pcs.is_empty() && (self.node_heading[n as usize] - th).cos() < 0.0;
+        Some((piece, end, flip, th))
+    }
+    /// Pick a home piece and lay initial `Where::End` platforms for a live by-axis node station (`at` empty).
+    pub fn home_at(&self, n: u32) -> Option<HomePick> {
+        let d = self.station_data(n)?;
+        if !d.at.is_empty() {
+            return None;
+        }
+        let (piece, end, flip, th) = self.home_pick(n)?;
+        let along = Where::End(end);
+        let pcs = self.edge_pieces(piece);
+        // Convert `one` into `anchor_laid`'s compass frame (`one_for_travel`) when the same physical
+        // direction gets different labels on the node's heading vs the home piece's heading (curved near-N/S joint).
+        let piece_label = one_for_travel(if flip { th + std::f64::consts::PI } else { th });
+        let one = match self.station_one(n) {
+            o @ (1 | 2) if !pcs.is_empty() && one_for_travel(self.node_heading[n as usize]) != piece_label => 3 - o,
+            o => o,
+        };
+        let at = self.anchor_laid(piece, along, one, false);
+        if at.is_empty() {
+            return None;
+        }
+        Some(HomePick { piece, end, flip, at })
+    }
     /// T-5914: stations at piece `e`'s two ends whose home piece is `e` (`Where::End(i)` matching that end).
     /// Reads records only, so it works inside a batch before `derive`.
     pub fn homed_ends(&self, e: u32) -> impl Iterator<Item = u32> + '_ {
@@ -657,6 +715,34 @@ impl Network {
                 }
         }).map(|x| x.0)
     }
+    /// Tracks arriving at station `n` from `side` (0 or 1). Shared by `side_places`, `platform_ways`, and `side_stops`.
+    pub(crate) fn side_arriving_tracks(&self, n: u32, side: u8) -> Vec<TrackId> {
+        let mut out = vec![];
+        if side >= 2 || !self.node_ok(n) {
+            return out;
+        }
+        if let Some((e, _)) = self.anchor_of(n).filter(|a| self.edge_ok(a.0)) {
+            let bit = if side == 0 { WAY_AB } else { WAY_BA };
+            for t in self.piece_tracks(e) {
+                if self.track(t).way & bit != 0 {
+                    out.push(t);
+                }
+            }
+            return out;
+        }
+        let p = &self.node_ports[n as usize];
+        for k in (0..p.n as usize).filter(|&k| p.side[k] == side) {
+            let c = p.end[k];
+            let (e, w) = (c >> 1, c & 1);
+            let inn = if w == 0 { WAY_BA } else { WAY_AB };
+            for t in self.piece_tracks(e) {
+                if self.track(t).way & inn != 0 {
+                    out.push(t);
+                }
+            }
+        }
+        out
+    }
     /// T-4765: the platforms of stop node `n` that trains arriving there stop at (`stop_point`), each with the ways it
     /// serves as bits of `one_for_travel` (1 eastward, 2 westward), so ways compare between stations. At a track end a
     /// train leaves the platform it stopped at the other way, so a platform there serves both.
@@ -669,26 +755,15 @@ impl Network {
             Some(x) => x.1 |= w,
             None => out.push((p, w)),
         };
-        if let Some((e, mid)) = self.anchor_of(n).filter(|a| self.edge_ok(a.0)) {
-            let th = geom::pos_at(self.edge_pieces(e), mid.clamp(0.0, self.edge_len[e as usize])).2;
-            for t in self.piece_tracks(e) {
-                for (dir, _) in [(0u8, WAY_AB), (1, WAY_BA)].into_iter().filter(|x| self.track(t).way & x.1 != 0) {
-                    if let Some(sp) = self.stop_point_as(n, dir, t, true) {
-                        add(sp.platform, one_for_travel(th + dir as f64 * std::f64::consts::PI));
-                    }
-                }
-            }
-            return out;
-        }
-        let p = &self.node_ports[n as usize];
-        let h = self.node_heading[n as usize];
-        for k in 0..p.n as usize {
-            let c = p.end[k];
-            // trains arrive on the tracks running toward the piece's end at the node; from side 0 along its heading
-            let inn = if c & 1 == 0 { WAY_BA } else { WAY_AB };
-            let w = if p.n == 1 { 3 } else { one_for_travel(if p.side[k] == 0 { h } else { h + std::f64::consts::PI }) };
-            for t in self.piece_tracks(c >> 1).filter(|&t| self.track(t).way & inn != 0) {
-                if let Some(sp) = self.stop_point_as(n, p.side[k], t, true) {
+        let (h, one_port) = if let Some((e, mid)) = self.anchor_of(n).filter(|a| self.edge_ok(a.0)) {
+            (geom::pos_at(self.edge_pieces(e), mid.clamp(0.0, self.edge_len[e as usize])).2, false)
+        } else {
+            (self.node_heading[n as usize], self.node_ports[n as usize].n == 1)
+        };
+        for side in 0..2u8 {
+            let w = if one_port { 3 } else { one_for_travel(h + side as f64 * std::f64::consts::PI) };
+            for t in self.side_arriving_tracks(n, side) {
+                if let Some(sp) = self.stop_point_as(n, side, t, true) {
                     add(sp.platform, w);
                 }
             }

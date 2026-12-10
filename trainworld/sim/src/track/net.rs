@@ -1697,6 +1697,7 @@ use super::{building, bus, ferry, frame, streets, upgrades};
 mod service;
 mod store;
 mod stations;
+pub use stations::HomePick;
 mod edit;
 mod derive;
 pub(crate) use derive::{end_side, RANK_D};

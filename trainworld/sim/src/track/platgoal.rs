@@ -214,27 +214,11 @@ impl Network {
         if !self.node_ok(n) || !self.by_track(n) {
             return out;
         }
-        let mut add = |t| {
+        for t in self.side_arriving_tracks(n, side) {
             if let Some(p) = self.arrive_place(n, side, t) {
                 if !out.contains(&p) {
                     out.push(p);
                 }
-            }
-        };
-        if let Some((e, _)) = self.anchor_of(n).filter(|a| self.edge_ok(a.0)) {
-            let bit = if side == 0 { WAY_AB } else { WAY_BA };
-            for t in self.piece_tracks(e).filter(|&t| self.track(t).way & bit != 0) {
-                add(t);
-            }
-            return out;
-        }
-        let p = &self.node_ports[n as usize];
-        for k in (0..p.n as usize).filter(|&k| p.side[k] == side) {
-            let c = p.end[k];
-            // trains arrive on the tracks running toward the piece's end at the node
-            let inn = if c & 1 == 0 { WAY_BA } else { WAY_AB };
-            for t in self.piece_tracks(c >> 1).filter(|&t| self.track(t).way & inn != 0) {
-                add(t);
             }
         }
         out

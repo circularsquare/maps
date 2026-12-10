@@ -354,35 +354,46 @@ fn t5229_add_platform_on_third_track() {
 fn t5431_move_slot_platform_to_another_track() {
     use super::trackpaths_tests::{api, ends, free, node_near};
     use crate::track::compile::{WAY_AB, WAY_BA};
-    use crate::track::net::{Join, PlatformAt, PlatformsAt, StationData, Tracks};
+    use crate::track::net::{Join, PlatformAt, PlatformsAt, StationData, Tracks, Where};
     use crate::track::tracks::TrackRec;
-    let mut a = api();
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
-    let m = node_near(&a, 2000.0, 0.0);
-    assert_eq!(a.add_route(&ends([1.0, m as f64, 0.0, 0.0, 0.0], free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
-    for e in (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect::<Vec<_>>() {
-        let mut d = a.w.net.edge_data(e).unwrap();
-        d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
-        assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
-    }
-    let at = PlatformsAt(vec![PlatformAt::Slot(0), PlatformAt::Slot(3)]);
-    let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
-    assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
-    let slots = |a: &TrackApi| a.w.net.station_data(m).unwrap().at.all().map(|q| q.place()).collect::<Vec<_>>();
-    let piece = a.w.net.node_ports[m as usize].ends()[0] >> 1;
-    let key_at = |a: &TrackApi, slot: u8| a.w.net.piece_tracks(piece).find(|&t| a.w.net.axis_slot(m, t) == Some(slot)).map(|t| a.w.net.track(t).key).unwrap();
-    let first = a.w.net.node_platforms(m).next().unwrap().0 .0;
-    let right = a.station_picture(m)[0];
+    for by_end in [false, true] {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let m = node_near(&a, 2000.0, 0.0);
+        assert_eq!(a.add_route(&ends([1.0, m as f64, 0.0, 0.0, 0.0], free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        for e in (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect::<Vec<_>>() {
+            let mut d = a.w.net.edge_data(e).unwrap();
+            d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
+            assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+        }
+        let port0 = a.w.net.node_ports[m as usize].ends()[0];
+        let piece = port0 >> 1;
+        let end = (port0 & 1) as u8;
+        let at = if by_end {
+            PlatformsAt(vec![
+                PlatformAt::On { piece, key: 0, along: Where::End(end), face: 0 },
+                PlatformAt::On { piece, key: 3, along: Where::End(end), face: 0 },
+            ])
+        } else {
+            PlatformsAt(vec![PlatformAt::Slot(0), PlatformAt::Slot(3)])
+        };
+        let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
+        assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
+        let slots = |a: &TrackApi| a.w.net.station_data(m).unwrap().at.all().map(|q| q.place()).collect::<Vec<_>>();
+        let key_at = |a: &TrackApi, slot: u8| a.w.net.piece_tracks(piece).find(|&t| a.w.net.axis_slot(m, t) == Some(slot)).map(|t| a.w.net.track(t).key).unwrap();
+        let first = a.w.net.node_platforms(m).next().unwrap().0 .0;
+        let right = a.station_picture(m)[0];
 
-    assert_eq!(a.move_platform(m, first, key_at(&a, 1), right, 0, 0), 0, "{}", a.issues());
-    assert_eq!(slots(&a), vec![1, 3]);
-    assert_eq!(a.move_platform(m, first, key_at(&a, 3), right, 0, 0), 0, "{}", a.issues());
-    assert_eq!(slots(&a), vec![3, 1], "the platform on slot 3 trades with it");
-    assert_ne!(a.move_platform(m, first, 250, right, 0, 0), 0);
-    assert!(a.issue_kinds().contains("PlatformOffTrack"), "{}", a.issue_kinds());
-    assert_eq!(a.undo(), 0);
-    assert_eq!(a.undo(), 0);
-    assert_eq!(slots(&a), vec![0, 3]);
+        assert_eq!(a.move_platform(m, first, key_at(&a, 1), right, 0, 0), 0, "by_end={by_end}: {}", a.issues());
+        assert_eq!(slots(&a), vec![1, 3], "by_end={by_end}");
+        assert_eq!(a.move_platform(m, first, key_at(&a, 3), right, 0, 0), 0, "by_end={by_end}: {}", a.issues());
+        assert_eq!(slots(&a), vec![3, 1], "by_end={by_end}: the platform on slot 3 trades with it");
+        assert_ne!(a.move_platform(m, first, 250, right, 0, 0), 0, "by_end={by_end}");
+        assert!(a.issue_kinds().contains("PlatformOffTrack"), "by_end={by_end}: {}", a.issue_kinds());
+        assert_eq!(a.undo(), 0, "by_end={by_end}");
+        assert_eq!(a.undo(), 0, "by_end={by_end}");
+        assert_eq!(slots(&a), vec![0, 3], "by_end={by_end}");
+    }
 }
 
 /// T-5431: on a constructed station, a blueprint platform dragged onto a laid platform's track trades tracks with it, and
@@ -476,6 +487,40 @@ fn node_station(east: u8, one: u8, at: Vec<crate::track::net::PlatformAt>) -> (T
     (a, m)
 }
 
+/// T-5978: `home_at` preserves a one-way station's served way on westward-drawn track (`th = pi`, `flip = true`)
+/// and across a curved near-N/S joint where node heading and home piece straddle `one_for_travel`'s N/S boundary.
+#[test]
+fn t5978_home_at_keeps_one_way_on_westward_and_ns_track() {
+    use super::trackpaths_tests::{api, ends, free, node_near};
+    use crate::track::net::{PlatformsAt, StationData};
+    for one in [1u8, 2] {
+        // 1. Westward-drawn double track: node_axis points east (0), home piece points west (pi), flip = true.
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let m = node_near(&a, 2000.0, 0.0);
+        assert_eq!(a.add_route(&ends([1.0, m as f64, 0.0, 0.0, 0.0], free(0.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: PlatformsAt(vec![]), id: None };
+        assert_eq!(a.run(Op::Station { node: m, data: Some(st.clone()) }), 0, "{}", a.issues());
+        let before = a.w.net.served_ways(m);
+        assert_eq!(before, one, "westward one={one}: before homing");
+        assert!(a.w.net.home_at(m).expect("home_at").flip, "westward home piece is flipped against node_axis");
+        crate::track::tests::home_stations(&mut a.w);
+        assert_eq!(a.w.net.served_ways(m), before, "westward one={one}: served way kept after homing");
+
+        // 2. Curved near-N/S joint: piece 0 slightly east of north (1 track), piece 1 slightly west of north (2 tracks, home).
+        let mut b = api();
+        assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(100.0, 2000.0)), &[], 1, false), 0, "{}", b.issues());
+        let mn = node_near(&b, 100.0, 2000.0);
+        assert_eq!(b.add_route(&ends([1.0, mn as f64, 0.0, 0.0, 0.0], free(0.0, 4000.0)), &[], 2, false), 0, "{}", b.issues());
+        assert_eq!(b.run(Op::Station { node: mn, data: Some(st) }), 0, "{}", b.issues());
+        let before_ns = b.w.net.served_ways(mn);
+        assert_eq!(before_ns, one, "near-N/S one={one}: before homing");
+        assert!(!b.w.net.home_at(mn).expect("home_at").flip, "near-N/S home piece aligns with node_axis");
+        crate::track::tests::home_stations(&mut b.w);
+        assert_eq!(b.w.net.served_ways(mn), before_ns, "near-N/S one={one}: served way kept after homing");
+    }
+}
+
 /// T-5444: a Station-tool anchor of two platforms on `tracks` tracks.
 fn anchor_station(tracks: u8) -> (TrackApi, u32) {
     let mut a = super::trackpaths_tests::api();
@@ -493,6 +538,11 @@ fn anchor_station(tracks: u8) -> (TrackApi, u32) {
 #[test]
 fn t5444_drag_targets_match_move_platform_on_every_station_shape() {
     use crate::track::net::PlatformAt::Slot;
+    let homed = |east: u8| {
+        let (mut a, m) = node_station(east, 0, vec![]);
+        crate::track::tests::home_stations(&mut a.w);
+        (a, m)
+    };
     let shapes: Vec<(&str, (TrackApi, u32), bool)> = vec![
         ("anchor on double track", anchor_station(2), true),
         ("anchor on quad track", anchor_station(4), true),
@@ -504,6 +554,9 @@ fn t5444_drag_targets_match_move_platform_on_every_station_shape() {
         ("one by axis, double into single", node_station(1, 1, vec![]), false),
         ("two by axis at the end of double track", node_station(0, 0, vec![]), true),
         ("one by axis at the end of double track", node_station(0, 1, vec![]), false),
+        ("home at a joint", homed(2), true),
+        ("home at the end of double track", homed(0), true),
+        ("home, double into single", homed(1), true),
     ];
     for (label, (mut a, st), expect) in shapes {
         let v = a.station_picture(st);

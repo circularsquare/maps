@@ -57,15 +57,12 @@ impl Network {
     /// T-4770: the port sides of node station `m` trains arrive by, and those where a track they arrive on has a
     /// platform (`stop_point`), as bits (1 side 0, 2 side 1): what `anchor_serves` asks of an anchor.
     fn side_stops(&self, m: u32) -> (u8, u8) {
-        let p = &self.node_ports[m as usize];
         let (mut arrive, mut served) = (0u8, 0u8);
-        for k in 0..p.n as usize {
-            let c = p.end[k];
-            let inn = if c & 1 == 0 { WAY_BA } else { WAY_AB };
-            for t in self.piece_tracks(c >> 1).filter(|&t| self.track(t).way & inn != 0) {
-                arrive |= 1 << p.side[k];
-                if self.stop_point_as(m, p.side[k], t, true).is_some() {
-                    served |= 1 << p.side[k];
+        for side in 0..2u8 {
+            for t in self.side_arriving_tracks(m, side) {
+                arrive |= 1 << side;
+                if self.stop_point_as(m, side, t, true).is_some() {
+                    served |= 1 << side;
                 }
             }
         }

@@ -44,6 +44,24 @@ pub fn station(w: &mut TrackWorld, n: u32, platform: u16) {
     w.apply(Op::Station { node: n, data: Some(StationData { platform, name: format!("S{n}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None }) }).unwrap();
 }
 
+/// Home every by-axis node station on 1-2 ports via `Network::home_at`, asserting each one is homed.
+pub fn home_stations(w: &mut TrackWorld) {
+    let nodes: Vec<u32> = (0..w.net.node_count() as u32).collect();
+    for n in nodes {
+        let Some(d) = w.net.station_data(n) else { continue };
+        assert!(
+            !d.at.all().any(|q| matches!(q, super::net::PlatformAt::Slot(_))),
+            "unexpected Slot station at node {n}"
+        );
+        if let Some(pick) = w.net.home_at(n) {
+            w.apply(Op::Station { node: n, data: Some(StationData { at: pick.at, one: 0, ..d }) }).unwrap();
+            assert!(w.net.home_of(n).is_some(), "station {n} was not homed");
+        } else if w.net.node_ok(n) && !w.net.trackless(n) && d.at.is_empty() && matches!(w.net.node_ports.get(n as usize).map(|p| p.n), Some(1 | 2)) {
+            panic!("home_at returned None for by-axis 1-2 port station {n}");
+        }
+    }
+}
+
 /// T-2986: a terminal at every station that is a dead end, so its lines turn on both platforms (a
 /// test about something else keeps the capacity it was written with). Bought as the player buys it, so the lines
 /// ending there get the terminal's scissors (T-5049).

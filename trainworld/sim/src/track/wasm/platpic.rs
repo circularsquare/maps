@@ -273,7 +273,7 @@ impl TrackApi {
             PlatformAt::Slot(s) => Some(*s),
             _ => None,
         };
-        let removing = up + down == 0;
+        let removing = target_key.is_none() && up + down == 0;
         let on = match p.at() {
             Some(PlatformAt::On { piece, key, along, face }) => Some((piece, key, along, face)),
             Some(PlatformAt::Slot(s)) if removing && old.at.all().filter(|q| slot_of(q) == Some(s)).count() == 1 => None,
@@ -283,7 +283,7 @@ impl TrackApi {
             return self.refuse(Issue::NoSuchNode { node });
         }
         if removing {
-            if target_key.is_some() || old.at.0.len() <= 1 {
+            if old.at.0.len() <= 1 {
                 return self.refuse(Issue::NoSuchNode { node });
             }
             let Some(idx) = net.node_platforms(node).position(|x| x.0 == id) else {
@@ -328,6 +328,9 @@ impl TrackApi {
                 return self.refuse(Issue::NoSuchNode { node });
             };
             return self.run_station_platform_edit(node, d, false);
+        }
+        if up + down == 0 {
+            return self.refuse(Issue::NoSuchNode { node });
         }
         let new = face_from_picture(net, piece, along.s(net.edge_len[piece as usize]), right, up, down);
         let hold = |laid: u16| {
