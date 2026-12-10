@@ -16,7 +16,7 @@
         "--jobs",
         "{cores}"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs"
@@ -41,7 +41,7 @@
         "--jobs",
         "{cores}"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -74,7 +74,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -126,7 +126,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -178,7 +178,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -210,7 +210,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -279,7 +279,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -338,7 +338,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -370,7 +370,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -403,7 +403,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -436,7 +436,7 @@
         "--port",
         "6394"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -465,7 +465,7 @@
         "--port",
         "6394"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -498,7 +498,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -533,7 +533,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -610,7 +610,7 @@
         "--jobs",
         "{cores}"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs"
@@ -680,7 +680,7 @@
         "trainworld/checks/pack_gate.py",
         "tyo"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -2840,7 +2840,7 @@
         "--jobs",
         "{cores}"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs"
@@ -2942,7 +2942,7 @@
         "--steps",
         "trips,gate,freeze"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 4,
       "writes": [
         "packs",
@@ -2976,7 +2976,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -3137,7 +3137,7 @@
         "--jobs",
         "{cores}"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -3169,7 +3169,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -3204,7 +3204,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -3269,7 +3269,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -3365,7 +3365,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -3452,7 +3452,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -3486,7 +3486,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -3541,7 +3541,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -3598,7 +3598,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -3653,7 +3653,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -3729,7 +3729,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -3948,7 +3948,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -3983,7 +3983,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4041,7 +4041,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4076,7 +4076,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4111,7 +4111,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4170,7 +4170,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4206,7 +4206,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4241,7 +4241,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4276,7 +4276,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4333,7 +4333,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4368,7 +4368,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4425,7 +4425,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4482,7 +4482,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4517,7 +4517,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4574,7 +4574,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4609,7 +4609,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4719,7 +4719,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4776,7 +4776,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4810,7 +4810,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4844,7 +4844,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4878,7 +4878,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -4930,7 +4930,7 @@
         "--port",
         "6378"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -5097,7 +5097,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -5154,7 +5154,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -5211,7 +5211,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -5269,7 +5269,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -5439,7 +5439,7 @@
         "--port",
         "6395"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -5562,7 +5562,7 @@
         "--backup",
         "pre-T4065"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -5597,7 +5597,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -5686,7 +5686,7 @@
         "-I",
         "trainworld/pipeline/zone_successors.py"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -5744,7 +5744,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -5784,7 +5784,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -5832,7 +5832,7 @@
         "--jobs",
         "{cores}"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs"
@@ -5898,7 +5898,7 @@
         "--jobs",
         "{cores}"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -5930,7 +5930,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -5963,7 +5963,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -5996,7 +5996,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6029,7 +6029,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6062,7 +6062,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6095,7 +6095,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6128,7 +6128,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6161,7 +6161,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6194,7 +6194,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6227,7 +6227,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6260,7 +6260,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6293,7 +6293,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6326,7 +6326,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6359,7 +6359,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6392,7 +6392,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6455,7 +6455,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6488,7 +6488,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6521,7 +6521,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6554,7 +6554,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6587,7 +6587,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6620,7 +6620,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6653,7 +6653,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6686,7 +6686,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6719,7 +6719,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6752,7 +6752,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6785,7 +6785,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6818,7 +6818,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6851,7 +6851,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6884,7 +6884,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6917,7 +6917,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6950,7 +6950,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -6983,7 +6983,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7016,7 +7016,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7049,7 +7049,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7082,7 +7082,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7115,7 +7115,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7148,7 +7148,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7181,7 +7181,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7214,7 +7214,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7247,7 +7247,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7280,7 +7280,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7313,7 +7313,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7346,7 +7346,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7400,7 +7400,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7460,7 +7460,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7495,7 +7495,7 @@
         "--port",
         "6393"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7535,7 +7535,7 @@
       "id": "t5571-in-w1",
       "task": "T-5571",
       "kind": "rebuild",
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7570,7 +7570,7 @@
       "id": "t5571-in-w2",
       "task": "T-5571",
       "kind": "rebuild",
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7625,7 +7625,7 @@
       "id": "t5571-in-vns-w1",
       "task": "T-5571",
       "kind": "rebuild",
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7660,7 +7660,7 @@
       "id": "t5571-in-vns-w2",
       "task": "T-5571",
       "kind": "rebuild",
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7715,7 +7715,7 @@
       "id": "t5571-bo-w1",
       "task": "T-5571",
       "kind": "rebuild",
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7750,7 +7750,7 @@
       "id": "t5571-bo-w2",
       "task": "T-5571",
       "kind": "rebuild",
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7805,7 +7805,7 @@
       "id": "t5571-pk-w1",
       "task": "T-5571",
       "kind": "rebuild",
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7840,7 +7840,7 @@
       "id": "t5571-pk-w2",
       "task": "T-5571",
       "kind": "rebuild",
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -7926,7 +7926,7 @@
       "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit",
       "task": "T-5571",
       "kind": "rebuild",
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
@@ -8009,7 +8009,7 @@
       "id": "t5571-kh-build",
       "task": "T-5571",
       "kind": "rebuild",
-      "cores": 4,
+      "cores": 6,
       "min": 2,
       "writes": [
         "packs",
