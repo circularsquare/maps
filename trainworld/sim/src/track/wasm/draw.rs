@@ -758,7 +758,7 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> Drawn {
                 net.track_ease_off(e, key, own, es) + net.spread_push_at(e, key, es, &[])
             };
             let d = [0, 1].map(|k| linked[k].map_or(0.0, |v| v - base(k)));
-            let rl = crate::track::lateral::taper_lens(n as usize, d, len, [None; 2]);
+            let rl = crate::track::lateral::taper_lens(n as usize, d, len);
             for (span, on) in [((0.0, rl[0]), rl[0] > 0.0), ((len - rl[1], len), rl[1] > 0.0)] {
                 if on && span.0 < span.1 {
                     ease_spans.push(span);
@@ -1170,12 +1170,23 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
     };
     let i = n as usize;
     let (sx, sy, h) = (net.node_x[i], net.node_y[i], net.node_heading[i]);
-    let d = net.platform_reach(n) + PLAT_TURNOUT_CLEAR;
+    let mut d = net.platform_reach(n) + PLAT_TURNOUT_CLEAR;
     let (e, s) = match net.anchor_of(n) {
-        // an anchor: past the far end of its platform walk on the side `toward` lies
+        // an anchor: past the far end of its platform (and stored S on branching tracks) on the side `toward` lies
         Some((e, mid)) => {
             let th = geom::pos_at(net.edge_pieces(e), mid).2;
             let side_idx = usize::from((toward.0 - sx) * th.cos() + (toward.1 - sy) * th.sin() >= 0.0);
+            let sp = net.stored_spread(net.spread_node(n));
+            if !sp.is_empty() {
+                let recs = net.edge_recs[e as usize].recs();
+                let bkeys: Option<Vec<u8>> = branch_slots(e, mid).map(|sl| sl.into_iter().filter_map(|i| recs.get(i).map(|r| r.key)).collect());
+                for p in sp.iter().filter(|p| p.piece == e && p.d.abs() > 1e-6 && p.l[side_idx] > 0.0) {
+                    if bkeys.as_ref().is_none_or(|ks| ks.contains(&p.key)) {
+                        let reach = if side_idx == 1 { p.s[1] + p.l[1] - mid } else { mid - (p.s[0] - p.l[0]) };
+                        d = d.max(reach + PLAT_TURNOUT_CLEAR);
+                    }
+                }
+            }
             let keys = net.anchor_keys(n, e);
             if let Some(h) = net.platform_walk_from(e, mid, &keys, d).and_then(|mut sides| sides[side_idx].hops.pop()) {
                 let left = d - h.covered;

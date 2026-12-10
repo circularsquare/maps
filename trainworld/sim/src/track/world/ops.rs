@@ -287,6 +287,8 @@ impl TrackWorld {
             }
         }
         if plan.laid_validate.is_empty()
+            && plan.opened.is_empty()
+            && plan.refused.is_empty()
             && soft.is_empty()
             && plan.old_partners.is_empty()
             && plan.s_refresh.is_empty()
@@ -294,6 +296,12 @@ impl TrackWorld {
             && plan.planned_validate.is_empty()
             && plan.planned_neighbors.is_empty()
         {
+            return spread_issues;
+        }
+        if validate && !plan.refused.is_empty() {
+            for &node in &plan.refused {
+                spread_issues.push(Issue::NoRoomToSpread { node });
+            }
             return spread_issues;
         }
         // Existing stations whose stored spread on a track is overlapped by any newly placed/edited station's platform
@@ -384,6 +392,19 @@ impl TrackWorld {
         };
 
         process_full(&self.net, &plan.laid_validate, validate, &hit_others, &mut done, &mut spread_ops, &mut seamed_neighbors, &mut spread_issues);
+        for (owner, extra) in &plan.opened {
+            if !self.net.node_ok(*owner) {
+                continue;
+            }
+            let sn = self.net.spread_node(*owner);
+            if done.contains(&sn) || !self.net.station_faced(sn) {
+                continue;
+            }
+            let mut allowed: Vec<u32> = self.net.live_stored_spread(sn).iter().map(|p| p.piece).collect();
+            allowed.extend(extra);
+            let (cluster, res, seamed) = self.net.compute_station_spread_in(sn, &allowed, &[]);
+            record_result(&self.net, sn, cluster, res, seamed, validate, &mut done, &mut spread_ops, &mut seamed_neighbors, &mut spread_issues);
+        }
         process_full(&self.net, &soft, false, &[], &mut done, &mut spread_ops, &mut seamed_neighbors, &mut spread_issues);
 
         if !spread_ops.is_empty() {
@@ -426,17 +447,24 @@ impl TrackWorld {
                     process_s_only(&self.net, &resized_refresh, false, &mut done, &mut adj_ops, &mut extra_seamed, &mut spread_issues);
                 }
                 seamed_neighbors.extend(extra_seamed);
-                seamed_neighbors.sort_unstable();
-                seamed_neighbors.dedup();
-                if !seamed_neighbors.is_empty() {
-                    let mut ignored = vec![];
-                    process_s_only(&self.net, &seamed_neighbors, false, &mut done, &mut adj_ops, &mut ignored, &mut spread_issues);
-                }
             }
             if !adj_ops.is_empty() && spread_issues.is_empty() {
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(adj_ops), true, note) {
                     merge_derived(t, der, t2, der2);
                     *inv = Op::Batch(vec![inv2, std::mem::replace(inv, Op::Batch(vec![]))]);
+                }
+            }
+            while !seamed_neighbors.is_empty() && spread_issues.is_empty() {
+                seamed_neighbors.sort_unstable();
+                seamed_neighbors.dedup();
+                let wave = std::mem::take(&mut seamed_neighbors);
+                let mut wave_ops = vec![];
+                process_s_only(&self.net, &wave, false, &mut done, &mut wave_ops, &mut seamed_neighbors, &mut spread_issues);
+                if !wave_ops.is_empty() && spread_issues.is_empty() {
+                    if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(wave_ops), true, note) {
+                        merge_derived(t, der, t2, der2);
+                        *inv = Op::Batch(vec![inv2, std::mem::replace(inv, Op::Batch(vec![]))]);
+                    }
                 }
             }
         }
@@ -513,12 +541,12 @@ impl TrackWorld {
             // T-5461: Construct lays held platforms and then strictly refits the S of every other station whose stored
             // spread zone they sit in (`hit_others`), so that refit must already fit now or Construct would be refused.
             if spread_issues.is_empty() {
-                for (sn, cluster, seamed, _) in &pv_res {
-                    let mut skip: Vec<u32> = cluster.iter().chain(seamed).copied().collect();
+                for (sn, cluster, _seamed, _) in &pv_res {
+                    let mut skip: Vec<u32> = cluster.clone();
                     skip.sort_unstable();
                     skip.dedup();
                     for o in self.spread_zone_hits(&[*sn], &skip, true) {
-                        if let Err(i) = self.net.refresh_stored_spread_s(o, &[]).1 {
+                        if let Err(i) = self.net.refresh_stored_spread_s_with(o, &[], true).1 {
                             spread_issues.push(i);
                             break;
                         }
@@ -1056,6 +1084,10 @@ pub(super) struct SpreadPlan {
     /// Already-spread neighboring stations whose stored S-curve was shortened, seamed, or span-extended by a
     /// deleted or platform-edited station (refreshed S-lengths only, never grabbing newly drawn lanes).
     s_refresh: Vec<u32>,
+    /// Stations whose stored push is non-zero at a plain continuation met by a laid track end, each with the laid pieces it meets.
+    pub(super) opened: Vec<(u32, Vec<u32>)>,
+    /// Nodes where a non-plain, non-crossover laid end met a non-zero stored push across the node (refused `NoRoomToSpread`).
+    pub(super) refused: Vec<u32>,
 }
 
 pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {

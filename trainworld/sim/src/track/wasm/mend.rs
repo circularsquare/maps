@@ -101,11 +101,16 @@ impl TrackApi {
             let back = net.line_back[x as usize].as_ref().map_or(&[][..], |b| &b.path[..]);
             net.line_path(x).iter().chain(back).any(|&p| laid.edges.contains(&path_edge(p)))
         };
-        let keep = !laid.sketched.is_empty() && net.check_line(l).is_ok() && self.runs_join(l) && (0..ok.len() as u32).filter(|&x| x != l && ok[x as usize] && on_new(x)).all(|x| net.check_line(x).is_ok());
+        let laid_ends = crate::track::ends::LaidEnds::of(&laid.edges);
+        let keep = !laid.sketched.is_empty()
+            && net.opened_spreads(&laid_ends).1.is_empty()
+            && net.check_line(l).is_ok()
+            && self.runs_join(l)
+            && (0..ok.len() as u32).filter(|&x| x != l && ok[x as usize] && on_new(x)).all(|x| net.check_line(x).is_ok());
         if keep {
             laid.sketched.clear();
             // R4: the sketches are kept as laid, so the ends an edit stores on what it lays (`end_ops`) are stored here
-            let ends = self.w.end_ops(&crate::track::ends::LaidEnds::of(&laid.edges));
+            let ends = self.w.end_ops(&laid_ends);
             if !ends.is_empty() {
                 let _ = self.w.sketch(Op::Batch(ends), false);
             }

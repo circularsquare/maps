@@ -1457,8 +1457,9 @@ impl TrackApi {
                     pinned.extend([ta, tb].iter().enumerate().filter(|x| x.1.is_some()).map(|(w, _)| e_new << 1 | w as u32));
                 }
             }
-            // (an end the route eases onto its rail itself is stored as given, R7)
+            // (an end the route eases onto its rail itself is stored as given, R7, and still checked for station pushes)
             for l in ops.iter_mut().filter_map(|o| if let Op::Laid(l) = o { Some(l) } else { None }) {
+                l.pinned.extend(l.ends.iter().copied().filter(|c| pinned.contains(c)));
                 l.ends.retain(|c| !pinned.contains(c));
             }
         }
@@ -1605,9 +1606,7 @@ impl TrackApi {
     /// and existing nodes; returns `None` only for single track or a dead-straight unpicked single off a bare double.
     fn single_track_pick(&self, r: &Resolved, other: &Resolved, out: &[Pi], pick: Option<TrackPick>) -> Option<SingleTarget> {
         let net = &self.w.net;
-        if r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 {
-            return None;
-        }
+        if r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 { return None; }
         if let Some(orig_e) = Self::split_orig(net, r, other) {
             let recs = &net.edge_recs[orig_e as usize];
             let n = recs.n() as usize;
@@ -1765,7 +1764,7 @@ impl TrackApi {
     /// its exact clicked/target rail offset(s). When only one end is anchored or both midpoints agree, the whole route
     /// shifts onto their line; when anchored midpoints disagree, `shift` stays 0 and per-end `TrackEase` anchors both
     /// ends without moving existing rails.
-    fn route_end_targets(&self, ra: &Resolved, rb: &Resolved, pis: &[Pi], free: [bool; 2], tracks: u8) -> ([Option<Vec<(f64, Option<f64>)>>; 2], f64) {
+    fn route_end_targets(&self, ra: &Resolved, rb: &Resolved, pis: &[Pi], free: [bool; 2], tracks: u8) -> ([Option<Vec<f64>>; 2], f64) {
         let mut out = vec![Pi::new(ra.x, ra.y, 0.0, ra.level)];
         out.extend_from_slice(pis);
         out.push(Pi::new(rb.x, rb.y, 0.0, rb.level));
@@ -1774,10 +1773,10 @@ impl TrackApi {
         out.reverse();
         let offs_b = (!free[1]).then(|| self.end_target_offs(rb, ra, &out, picks[1], tracks)).flatten().map(|mut v| {
             v.reverse();
-            v.iter_mut().for_each(|(o, _)| *o = -*o);
+            v.iter_mut().for_each(|o| *o = -*o);
             v
         });
-        let mid = |offs: &Option<Vec<(f64, Option<f64>)>>, is_free: bool| (!is_free).then(|| offs.as_ref().map_or(0.0, |v| (v[0].0 + v[v.len() - 1].0) * 0.5));
+        let mid = |offs: &Option<Vec<f64>>, is_free: bool| (!is_free).then(|| offs.as_ref().map_or(0.0, |v| (v[0] + v[v.len() - 1]) * 0.5));
         let shift = match (mid(&offs_a, free[0]), mid(&offs_b, free[1])) {
             (Some(a), Some(b)) if (a - b).abs() > 0.005 => 0.0,
             (Some(s), _) | (None, Some(s)) => s,
@@ -1786,38 +1785,37 @@ impl TrackApi {
         ([offs_a, offs_b], shift)
     }
 
-    /// T-4727, T-5091, T-5172, T-5400: exact visually drawn rail `(offset, station push speed)` (m left looking out
-    /// along `out`, m/s) that a `tracks`-track route leaving anchored end `r` must meet: for single track, the
-    /// linked/picked track of a multi-track piece or an existing single track's drawn rail; for 2+ tracks, adjacent
-    /// picked slots on a wider piece, the straightest same-count piece across, or centered on a narrower shifted piece
-    /// across. Resolves through `end_station_shift` stubs automatically.
-    fn end_target_offs(&self, r: &Resolved, other: &Resolved, out: &[Pi], pick: Option<TrackPick>, tracks: u8) -> Option<Vec<(f64, Option<f64>)>> {
+    /// T-4727, T-5091, T-5172, T-5400, T-5880: push-free rail offsets (m left looking out along `out`) that a
+    /// `tracks`-track route leaving anchored end `r` must meet: for single track, the linked/picked track of a
+    /// multi-track piece or an existing single track's rail; for 2+ tracks, adjacent picked slots on a wider piece,
+    /// the straightest same-count piece across, or centered on a narrower shifted piece across. Resolves through
+    /// `end_station_shift` stubs automatically.
+    fn end_target_offs(&self, r: &Resolved, other: &Resolved, out: &[Pi], pick: Option<TrackPick>, tracks: u8) -> Option<Vec<f64>> {
         let net = &self.w.net;
-        if r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 {
-            return None;
-        }
+        if r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 { return None; }
         let shifted_view = Self::shifted_orig(net, r).map(|(_, _, orig)| Resolved { node: orig, ops: vec![], ..r.clone() });
         let r_eff = shifted_view.as_ref().unwrap_or(r);
         let k = tracks as usize;
         let end_s = |e: u32, w: usize| if w == 0 { 0.0 } else { net.edge_len[e as usize] };
+        let sign = |w: usize| if w == 1 { 1.0 } else { -1.0 };
+        let no_push = |e: u32, key: u8, s: f64| net.track_off_at(e, key, s) - net.spread_push_at(e, key, s, &[]);
         if k == 1 {
             if let Some((c, slot)) = link_pick(net, r_eff, out, pick) {
                 let (e, w) = (c >> 1, (c & 1) as usize);
                 let (key, s) = (net.edge_recs[e as usize].recs()[slot].key, end_s(e, w));
-                let off = net.track_off_at(e, key, s);
-                return Some(vec![(if w == 1 { off } else { -off }, net.push_v_at(e, key, s))]);
+                return Some(vec![sign(w) * no_push(e, key, s)]);
             }
             if let Some(target) = self.single_track_pick(r_eff, other, out, pick) {
                 let key = net.edge_recs[target.edge as usize].recs()[target.slot].key;
                 let s = if target.split { net.project(target.edge, r_eff.x, r_eff.y).0.clamp(0.0, net.edge_len[target.edge as usize]) } else { end_s(target.edge, target.w) };
-                return Some(vec![(target.offset_m, net.push_v_at(target.edge, key, s))]);
+                return Some(vec![target.offset_m - sign(target.w) * net.spread_push_at(target.edge, key, s, &[])]);
             }
         }
         if k >= 2 && r_eff.ops.is_empty() && net.node_ok(r_eff.node) {
             if let Some(p) = end_pick(net, r_eff, out, pick, k, self.route_outer_parting) {
                 if p.slots.len() == k && p.slots.windows(2).all(|w| w[0].0.abs_diff(w[1].0) == 1) {
-                    let (s, recs) = (end_s(p.edge, p.w), net.edge_recs[p.edge as usize].recs());
-                    return Some(p.slots.iter().map(|&(slot, off)| (off, net.push_v_at(p.edge, recs[slot].key, s))).collect());
+                    let (s, recs, sg) = (end_s(p.edge, p.w), net.edge_recs[p.edge as usize].recs(), sign(p.w));
+                    return Some(p.slots.iter().map(|&(slot, off)| off - sg * net.spread_push_at(p.edge, recs[slot].key, s, &[])).collect());
                 }
             }
         }
@@ -1843,32 +1841,31 @@ impl TrackApi {
             None => vec![],
         };
         if k == 1 {
-            // Single track meeting an existing single track (including shifted loose ends): start on its drawn rail.
+            // Single track meeting an existing single track (including shifted loose ends): start on its stored rail.
             return ends.iter().filter(|&&(e, ..)| net.edge_tracks[e as usize] == 1).max_by(|a, b| a.3.total_cmp(&b.3)).and_then(|&(e, s, h, _)| {
                 let [t] = net.edge_recs[e as usize].recs() else { return None };
-                Some(vec![(net.track_off_at(e, t.key, s) * (th - h).cos().signum(), net.push_v_at(e, t.key, s))])
+                Some(vec![no_push(e, t.key, s) * (th - h).cos().signum()])
             });
         }
-        // Same-count piece across: match its exact drawn track offsets (handles spread, wide, and shifted ends).
+        // Same-count piece across: match its stored track offsets (handles wide and shifted ends without station pushes).
         if let Some(&(e, s, h, _)) = ends.iter().filter(|&&(e, _, _, dot)| dot > 0.0 && net.edge_tracks[e as usize] == tracks).max_by(|a, b| a.3.total_cmp(&b.3)) {
-            let mut offs: Vec<(f64, Option<f64>)> = net.edge_recs[e as usize].recs().iter().map(|r| (net.track_off_at(e, r.key, s), net.push_v_at(e, r.key, s))).collect();
+            let mut offs: Vec<f64> = net.edge_recs[e as usize].recs().iter().map(|r| no_push(e, r.key, s)).collect();
             if offs.len() == k {
                 if (th - h).cos() < 0.0 {
                     offs.reverse();
-                    offs.iter_mut().for_each(|(o, _)| *o = -*o);
+                    offs.iter_mut().for_each(|o| *o = -*o);
                 }
                 return Some(offs);
             }
         }
         // Narrower shifted piece across (e.g. drawing 2 tracks from a shifted 1-track loose end): center on its midpoint.
         if let Some(&(e, s, h, _)) = ends.iter().filter(|&&(e, _, _, dot)| dot > 0.0 && net.edge_tracks[e as usize] < tracks).max_by(|a, b| a.3.total_cmp(&b.3)) {
-            let offs = net.slot_offs_at(e, s);
+            let offs: Vec<f64> = net.edge_recs[e as usize].recs().iter().map(|r| no_push(e, r.key, s)).collect();
             if let (Some(&lo), Some(&hi)) = (offs.iter().min_by(|a, b| a.total_cmp(b)), offs.iter().max_by(|a, b| a.total_cmp(b))) {
                 let mid = ((lo + hi) * 0.5) * (th - h).cos().signum();
                 if mid.abs() > 1e-4 {
                     let half = (k as f64 - 1.0) * 0.5;
-                    let pv = net.edge_recs[e as usize].recs().iter().filter_map(|r| net.push_v_at(e, r.key, s)).reduce(f64::max);
-                    return Some((0..k).map(|slot| ((half - slot as f64) * self.route_pitch + mid, pv)).collect());
+                    return Some((0..k).map(|slot| (half - slot as f64) * self.route_pitch + mid).collect());
                 }
             }
         }
@@ -2588,7 +2585,7 @@ impl TrackApi {
         // (the far half's outer end is the piece's: laid only if the route still marks it, R7)
         let outer = ops.iter().any(|o| matches!(o, Op::Laid(l) if l.ends.contains(&(piece << 1 | (1 - w) as u32))));
         let far_ends = [far_id << 1 | w as u32].into_iter().chain(outer.then_some(far_id << 1 | (1 - w) as u32));
-        ops.push(Op::Laid(LaidEnds { ends: LaidEnds::of(&laid.iter().map(|l| l.0).collect::<Vec<_>>()).ends.into_iter().chain(far_ends).collect(), joints: vec![] }));
+        ops.push(Op::Laid(LaidEnds { ends: LaidEnds::of(&laid.iter().map(|l| l.0).collect::<Vec<_>>()).ends.into_iter().chain(far_ends).collect(), pinned: vec![], joints: vec![] }));
         for (id, d) in laid {
             if !self.route_pieces.contains(&id) {
                 self.route_pieces.push(id);

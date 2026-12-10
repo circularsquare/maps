@@ -64,7 +64,9 @@ pub struct Push {
 /// so two adjacent stations sharing a spread across a gap meet without double-counting at their seam.
 pub fn push_at(p: &Push, s: f64, len: f64) -> f64 {
     let (a, b, d) = (p.s[0], p.s[1], p.d);
-    if s >= a && (s < b || (s <= b && (p.l[1] > 0.0 || b >= len - 1e-6))) {
+    let lo_ok = if p.l[0] <= 0.0 { s >= a - if a > 1e-6 { 1e-9 } else { 1e-6 } } else { s >= a };
+    let hi_ok = if p.l[1] <= 0.0 { if b < len - 1e-6 { s < b - 1e-9 } else { s <= b + 1e-6 } } else { s <= b };
+    if lo_ok && hi_ok {
         return d;
     }
     let l = if s < a { p.l[0] } else { p.l[1] };
@@ -92,7 +94,7 @@ enum Stop {
     /// Loose (dead) end at `dist` m, with no closer hard obstacle.
     Loose(f64),
     /// Another station's anchor platform on this track at `dist` m, with no closer hard obstacle.
-    Station { dist: f64, node: u32, piece: u32, key: u8 },
+    Station { dist: f64, node: u32, piece: u32, key: u8, span: [f64; 2] },
 }
 
 impl Stop {
@@ -530,13 +532,18 @@ impl Network {
     /// T-5170: refresh ONLY the S-curve lengths / open seams of already-spread station `n` (and its existing stored
     /// cluster members) on their existing stored pieces, never pulling in newly drawn parallel lanes or cluster partners.
     pub(crate) fn refresh_stored_spread_s(&self, n: u32, skip_clear: &[u32]) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
+        self.refresh_stored_spread_s_with(n, skip_clear, false)
+    }
+
+    /// `refresh_stored_spread_s`, optionally reading held (`FACE_BLUEPRINT`) platform faces when `planned` is true.
+    pub(crate) fn refresh_stored_spread_s_with(&self, n: u32, skip_clear: &[u32], planned: bool) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
         let (owner, members) = self.stored_spread_group(n);
         let stored = self.live_stored_spread(owner);
         let mut allowed: Vec<u32> = stored.iter().map(|p| p.piece).collect();
         let mut all_nodes = vec![];
         let mut all_plats = vec![];
         for &m in &members {
-            let (mn, mp) = self.station_plats(m, false);
+            let (mn, mp) = self.station_plats(m, planned);
             for x in mn {
                 if !all_nodes.contains(&x) {
                     all_nodes.push(x);
@@ -554,7 +561,7 @@ impl Network {
         allowed.dedup();
         let plen = all_plats.first().map_or(self.platform_len(owner) as f64, |p| p.3 * 2.0);
         let mut seamed = vec![];
-        let res = self.spread_groups_raw(owner, &all_nodes, &all_plats, plen, false, false, &members, true, skip_clear, Some(&allowed), false, &mut seamed);
+        let res = self.spread_groups_raw(owner, &all_nodes, &all_plats, plen, planned, false, &members, true, skip_clear, Some(&allowed), false, &mut seamed);
         seamed.sort_unstable();
         seamed.dedup();
         (members, res, seamed)
@@ -1111,8 +1118,8 @@ impl Network {
                     let hm = self.platform_len(po.node) as f64 / 2.0;
                     let ap = self.anchor_of(po.node).map(|(ae, _)| ae);
                     for (_, plat) in self.node_platforms(po.node) {
-                        if let Some(PlatformAt::On { piece: pp, key: pk, .. }) = plat.at() {
-                            if ap == Some(pp) && po.key_on(pk) == Some(l.key) && po.mid - hm < span[1] - 1e-6 && po.mid + hm > span[0] + 1e-6 {
+                        if let Some(PlatformAt::On { piece: pp, key: pk, face, .. }) = plat.at() {
+                            if ap == Some(pp) && po.key_on(pk) == Some(l.key) && (planned || !face_blueprint(face)) && po.mid - hm < span[1] - 1e-6 && po.mid + hm > span[0] + 1e-6 {
                                 span[0] = span[0].min(po.mid - hm);
                                 span[1] = span[1].max(po.mid + hm);
                             }
@@ -1142,7 +1149,7 @@ impl Network {
                     v
                 });
                 let (x, y, _) = geom::pos_at(self.edge_pieces(p), c);
-                Some((&way[..], self.project(e, x, y).1))
+                Some((&way[..], self.project(e, x, y).1, full + SPREAD_CLEAR_M))
             };
             // each S as long as the track's speed asks where it has the room, else as long as the room allows down to
             // the `S_LEAST_V` length, at the speed that length allows; T-5089: near a loose end or a matching adjacent
@@ -1152,60 +1159,44 @@ impl Network {
             let (mut ls, mut vs) = ([full; 2], [vt; 2]);
             let (mut open, mut open_len) = ([false; 2], [0.0; 2]);
             let mut ways: [Vec<Leg>; 2] = [vec![], vec![]];
+            let fit_room = |room: f64| -> Option<(f64, f64)> {
+                if room >= least - 1e-9 {
+                    Some(if room < full { (room, geom::s_speed(room, d.abs()).min(vt)) } else { (full, vt) })
+                } else if clamp_room {
+                    let c = room.clamp(0.0, full);
+                    Some((c, if c > 0.0 { geom::s_speed(c, d.abs()).min(vt) } else { vt }))
+                } else {
+                    None
+                }
+            };
+            let station_reach = (full + geom::s_len(d.abs(), self.v_cap(p))).max(full + SPREAD_CLEAR_M);
             for side in 0..2 {
                 let fwd = side == 1;
-                let (way, ended) = self.way_out(p, l.slot, span[side], fwd, full + SPREAD_CLEAR_M, allowed, clamp_room);
-                match self.room_out(&way, ended, &nodes, beside, k, built_only) {
-                    Stop::Hard(dist) => {
-                        let room = dist - SPREAD_CLEAR_M;
-                        if !(room >= least - 1e-9) {
-                            if !clamp_room {
-                                return Err(none);
-                            }
-                            let clamped = room.clamp(0.0, full);
-                            ls[side] = clamped;
-                            vs[side] = if clamped > 0.0 { geom::s_speed(clamped, d.abs()).min(vt) } else { vt };
-                        } else if room < full {
-                            ls[side] = room;
-                            vs[side] = geom::s_speed(room, d.abs()).min(vt);
-                        }
-                    }
+                let (way, ended) = self.way_out(p, l.slot, span[side], fwd, station_reach, allowed, clamp_room);
+                match self.room_out(&way, ended, &nodes, beside, k, built_only, planned, (dp, fwd)) {
+                    Stop::Hard(dist) => (ls[side], vs[side]) = fit_room(dist - SPREAD_CLEAR_M).ok_or_else(|| none.clone())?,
                     Stop::Loose(dist) => {
                         let room = dist - SPREAD_CLEAR_M;
                         if room >= least - 1e-9 {
-                            if room < full {
-                                ls[side] = room;
-                                vs[side] = geom::s_speed(room, d.abs()).min(vt);
-                            }
+                            (ls[side], vs[side]) = fit_room(room).ok_or_else(|| none.clone())?;
                         } else {
                             open[side] = true;
                             open_len[side] = dist;
                             ls[side] = 0.0;
                         }
                     }
-                    Stop::Station { dist, node: m, piece: mp, key: mk } => {
-                        let room = dist - SPREAD_CLEAR_M;
-                        if room >= least - 1e-9 {
-                            if room < full {
-                                ls[side] = room;
-                                vs[side] = geom::s_speed(room, d.abs()).min(vt);
-                            }
+                    Stop::Station { dist, node: m, piece: mp, key: mk, span: m_span } => {
+                        let d_m = self.station_track_shift(m, mp, mk, planned);
+                        let g_m = way.iter().find(|g| g.piece == mp).unwrap();
+                        let dp_m = if g_m.fwd == fwd { dp } else { -dp };
+                        let full_m = geom::s_len(d.abs(), self.spread_speed(mp, m_span[0], m_span[1]));
+                        if (d_m - dp_m).abs() < 1e-3 && full + full_m > dist {
+                            open[side] = true;
+                            open_len[side] = dist / 2.0;
+                            ls[side] = 0.0;
+                            seamed.push(self.spread_node(m));
                         } else {
-                            let d_m = self.station_track_shift(m, mp, mk, planned);
-                            let g_m = way.iter().find(|g| g.piece == mp).unwrap();
-                            let dp_m = if g_m.fwd == fwd { dp } else { -dp };
-                            if (d_m - dp_m).abs() < 1e-3 {
-                                open[side] = true;
-                                open_len[side] = dist / 2.0;
-                                ls[side] = 0.0;
-                                seamed.push(self.spread_node(m));
-                            } else if !clamp_room {
-                                return Err(none);
-                            } else {
-                                let clamped = room.clamp(0.0, full);
-                                ls[side] = clamped;
-                                vs[side] = if clamped > 0.0 { geom::s_speed(clamped, d.abs()).min(vt) } else { vt };
-                            }
+                            (ls[side], vs[side]) = fit_room(dist - SPREAD_CLEAR_M).ok_or_else(|| none.clone())?;
                         }
                     }
                 }
@@ -1479,7 +1470,8 @@ impl Network {
     /// on this track inside a piece), a ramp, or (`beside`: the station's track and the pieces it runs on into, and the
     /// track's distance from it at the platforms) where the piece beside parts from the station's track by more than
     /// `LANE_PARALLEL_M` (a branch). `Stop::Hard(INFINITY)` where nothing is in the way.
-    fn room_out(&self, way: &[Leg], ended: bool, own: &[u32], beside: Option<(&[u32], f64)>, k: f64, built_only: bool) -> Stop {
+    #[allow(clippy::too_many_arguments)]
+    fn room_out(&self, way: &[Leg], ended: bool, own: &[u32], beside: Option<(&[u32], f64, f64)>, k: f64, built_only: bool, planned: bool, shift: (f64, bool)) -> Stop {
         let mut hard = f64::INFINITY;
         let mut soft = Stop::Hard(f64::INFINITY);
         if ended {
@@ -1510,25 +1502,31 @@ impl Network {
                     hard = hard.min(first(w[0][0], w[1][0]));
                 }
             }
-            // another station's platform on this track (one beside the platforms, as a pair's on an old quad, moves with
-            // them; one on other tracks of the piece is not in the way)
+            // another station's platform or active push on this track (one beside the platforms, as a pair's on an old
+            // quad, moves with them; one on other tracks of the piece that doesn't push this track is not in the way)
             let key = self.edge_recs[g.piece as usize].recs()[g.slot].key;
+            let spreads = self.spread_all();
             for po in self.platforms_on(g.piece, 0.0).into_iter().filter(|po| !own.contains(&po.node) && (!built_only || self.station_built(po.node))) {
                 let h = self.platform_len(po.node) as f64 / 2.0;
+                if !(po.mid + h > lo + 1e-6 && po.mid - h < hi - 1e-6) {
+                    continue;
+                }
                 let ap = self.anchor_of(po.node).map(|(ae, _)| ae);
-                for (_, p) in self.node_platforms(po.node) {
-                    if let Some(PlatformAt::On { piece: pp, key: k, .. }) = p.at() {
-                        if ap == Some(pp) && po.key_on(k) == Some(key) && po.mid + h > lo + 1e-6 && po.mid - h < hi - 1e-6 {
-                            let d_st = first(po.mid - h, po.mid + h);
-                            if d_st < soft.dist() {
-                                soft = Stop::Station { dist: d_st, node: po.node, piece: g.piece, key };
-                            }
-                        }
+                let has_plat = self.node_platforms(po.node).into_iter().any(|(_, p)| {
+                    matches!(p.at(), Some(PlatformAt::On { piece: pp, key: k, face, .. }) if ap == Some(pp) && po.key_on(k) == Some(key) && (planned || !face_blueprint(face)))
+                });
+                let (owner, dp_g) = (self.spread_node(po.node), if g.fwd == shift.1 { shift.0 } else { -shift.0 });
+                let has_push = spreads.pieces.contains(&g.piece)
+                    && spreads.on(g.piece).iter().any(|&i| spreads.pushes[i].0 == owner && spreads.pushes[i].1.key == key && (spreads.pushes[i].1.d - dp_g).abs() < 1e-3);
+                if has_plat || has_push {
+                    let d_st = first(po.mid - h, po.mid + h);
+                    if d_st < soft.dist() {
+                        soft = Stop::Station { dist: d_st, node: po.node, piece: g.piece, key, span: [po.mid - h, po.mid + h] };
                     }
                 }
             }
-            if let Some((pieces, gap)) = beside {
-                let bound = hard.min(soft.dist());
+            if let Some((pieces, gap, max_w)) = beside {
+                let bound = hard.min(soft.dist()).min(max_w);
                 let steps = (g.len / BESIDE_STEP_M).ceil().max(1.0);
                 for i in 0..=steps as usize {
                     let w = g.at + g.len * i as f64 / steps;

@@ -1500,8 +1500,8 @@ fn t5260_manual_crossover_next_to_island_station_across_end_nodes_and_tapers() {
     c.set_cash(1e9);
     assert_eq!(c.add_route(&[free(0.0, 0.0), free(1000.0, 0.0)].concat(), &[], 2, false), 0, "{}", c.issues());
     let ec = (0..c.w.net.edge_count() as u32).find(|&q| c.w.net.edge_ok(q)).unwrap();
-    assert_eq!(c.add_station_as(3, ec, 400.0, 0.0, 120, "Br".into(), TEMPLATE_ISLAND, 2, 400.0, 0.0), 0, "{}", c.issues());
-    // Branch a 1-track siding off slot 0 at s = 510 (inside/right past the spread taper).
+    assert_eq!(c.add_station_as(3, ec, 250.0, 0.0, 120, "Br".into(), TEMPLATE_ISLAND, 2, 250.0, 0.0), 0, "{}", c.issues());
+    // Branch a 1-track siding off slot 0 at s = 510 (past the spread taper).
     c.set_route_pick(&[ec as f64, 0.0, 510.0, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
     assert_eq!(c.add_route(&[on(ec, 510.0, 0.0), free(800.0, 250.0)].concat(), &[], 1, false), 0, "branch: {}", c.issues());
     let br_node = node_near(&c, 510.0);

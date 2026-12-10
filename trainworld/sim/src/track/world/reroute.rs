@@ -49,7 +49,7 @@ impl TrackWorld {
                 _ => false,
             }
         }
-        let spread_plan = rerouted.then(|| plan_spread_edits(&self.net, &op));
+        let mut spread_plan = rerouted.then(|| plan_spread_edits(&self.net, &op));
         let mp_snap = if rerouted && !self.net.move_plan.is_empty() {
             let has_mp = has_move_plan_op(&op);
             let off_items = self.net.move_plan.off_items(&self.net);
@@ -101,6 +101,9 @@ impl TrackWorld {
                     merge_derived(&mut t, &mut der, t2, der2);
                     inv = Op::Batch(vec![inv2, inv]);
                 }
+            }
+            if let Some(plan) = spread_plan.as_mut() {
+                (plan.opened, plan.refused) = self.net.opened_spreads(&laid);
             }
         }
         // T-5861 (R14, R15, R18, R22, R32): a station on track with no home piece (just placed, its track drawn back, or
@@ -391,7 +394,7 @@ impl TrackWorld {
 fn marked(op: &Op) -> (LaidEnds, [Vec<u32>; 2]) {
     fn walk(op: &Op, laid: &mut LaidEnds, outer: &mut [Vec<u32>; 2]) {
         match op {
-            Op::Laid(l) => { laid.ends.extend(&l.ends); laid.joints.extend(&l.joints); }
+            Op::Laid(l) => { laid.ends.extend(&l.ends); laid.pinned.extend(&l.pinned); laid.joints.extend(&l.joints); }
             Op::Outer { stations, through } => outer[usize::from(*through)].extend(stations),
             Op::Batch(v) => v.iter().for_each(|o| walk(o, laid, outer)),
             _ => {}

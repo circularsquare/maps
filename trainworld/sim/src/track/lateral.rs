@@ -82,27 +82,17 @@ pub fn ease_value(shape: Shape, d: [f64; 2], pos: [f64; 2], rlen: [f64; 2], s: f
     o
 }
 
-/// End ramp lengths `[len_a, len_b]` for end deltas `d` on a piece `len` m long of `n_tracks`, with optional station
-/// spread speeds `v` (m/s) at each end: where an end meets a station-pushed rail (`Some(v)`), its ramp uses that
-/// station's S length (`geom::s_len(|d|, v)`); otherwise single track uses `EASE_M` (or the whole piece for an S whose
-/// ends lie either side) and 2+ tracks use `TAPER_M`. When both ends ease on a 2+ track piece shorter than their sum,
-/// both run the whole piece.
+/// End ramp lengths `[len_a, len_b]` for end deltas `d` on a piece `len` m long of `n_tracks`: single track uses
+/// `EASE_M` (or the whole piece for an S whose ends lie either side) and 2+ tracks use `TAPER_M`. When both ends ease
+/// on a 2+ track piece shorter than their sum, both run the whole piece.
 #[inline]
-pub fn taper_lens(n_tracks: usize, d: [f64; 2], len: f64, v: [Option<f64>; 2]) -> [f64; 2] {
+pub fn taper_lens(n_tracks: usize, d: [f64; 2], len: f64) -> [f64; 2] {
     let has = d.map(|x| x.abs() > 1e-6);
     if (!has[0] && !has[1]) || len <= 0.0 {
         return [0.0, 0.0];
     }
     let base = if n_tracks == 1 { EASE_M } else { TAPER_M };
-    let want = [0, 1].map(|k| {
-        if !has[k] {
-            0.0
-        } else if let Some(vk) = v[k] {
-            base.max(super::geom::s_len(d[k].abs(), vk))
-        } else {
-            base
-        }
-    });
+    let want = [0, 1].map(|k| if has[k] { base } else { 0.0 });
     if has[0] && has[1] {
         let full = (n_tracks == 1 && d[0] * d[1] < -1e-6) || (n_tracks >= 2 && len < want[0] + want[1]);
         if full {
@@ -269,16 +259,15 @@ pub fn fits(recs: &[TrackEase]) -> bool {
 }
 
 /// T-5399..T-5401: a new route's end piece `piece_len` m long eased onto the rails its ends were anchored to (`targets`,
-/// each slot's `(offset, station push speed)` at end a and b, None where that end is free): each track off its target
-/// gets one open record in place of any it had (a new piece has no joined history).
-pub fn pin_end_ramps(tracks: &mut Tracks, targets: [Option<&[(f64, Option<f64>)]>; 2], piece_len: f64) {
+/// each slot's push-free target offset at end a and b, None where that end is free): each track off its target gets
+/// one open record in place of any it had (a new piece has no joined history).
+pub fn pin_end_ramps(tracks: &mut Tracks, targets: [Option<&[f64]>; 2], piece_len: f64) {
     let n = tracks.n() as usize;
     let mut cur = tracks.eases().to_vec();
     for slot in 0..n {
         let own = tracks.slot_off_m(slot);
-        let d = targets.map(|t| t.map_or(0.0, |t| t[slot].0 - own)).map(|v| if v.abs() > 1e-3 { v } else { 0.0 });
-        let v = targets.map(|t| t.and_then(|t| t[slot].1));
-        let rlen = taper_lens(n, d, piece_len, v);
+        let d = targets.map(|t| t.map_or(0.0, |t| t[slot] - own)).map(|v| if v.abs() > 1e-3 { v } else { 0.0 });
+        let rlen = taper_lens(n, d, piece_len);
         if rlen[0] <= 1e-6 && rlen[1] <= 1e-6 {
             continue;
         }

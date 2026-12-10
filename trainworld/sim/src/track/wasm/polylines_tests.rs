@@ -701,10 +701,9 @@ fn t5796_crossover_laid_in_a_spread_stays_joined_when_the_station_goes() {
             assert_eq!(a.add_route(&pts, &[], 1, false), 0, "{label} second single: {}", a.issues());
             singles.push(a.route_pieces[0]);
         }
-        // Premise: while the station is present, each single's stored ends equal the pushed host rails (>0.5 m push at n1).
+        // Premise: while the station is present, each single's drawn ends follow the pushed host rails by E16 (while stored eases stay push-free).
         for &s in &singles {
             let key = a.w.net.edge_recs[s as usize].recs()[0].key;
-            let own = a.w.net.track_own(s, key);
             let len = a.w.net.edge_len[s as usize];
             for w in 0..2 {
                 let (o, slot) = a.w.net.linked_ends(s << 1 | w as u32, 0)[0];
@@ -713,8 +712,8 @@ fn t5796_crossover_laid_in_a_spread_stays_joined_when_the_station_goes() {
                 let os = if ow == 0 { 0.0 } else { a.w.net.edge_len[oe as usize] };
                 let host_off = a.w.net.track_off_at(oe, okey, os);
                 let host_in_s = if (ow == 1) == (w == 0) { host_off } else { -host_off };
-                let stored = a.w.net.track_ease_off(s, key, own, w as f64 * len);
-                assert!((host_in_s - stored).abs() < 0.05, "{label}: premise: stored end {stored} matches pushed rail {host_in_s}");
+                let drawn = a.w.net.track_off_at(s, key, w as f64 * len);
+                assert!((host_in_s - drawn).abs() < 0.05, "{label}: premise: drawn end {drawn} matches pushed rail {host_in_s}");
             }
         }
         let mid = (0..a.w.net.edge_count() as u32)
@@ -741,13 +740,13 @@ fn t5796_crossover_laid_in_a_spread_stays_joined_when_the_station_goes() {
         for r in a.w.net.edge_recs[host_at_n1 as usize].recs() {
             assert!(a.w.net.spread_push_at(host_at_n1, r.key, h_s, &[]).abs() < 1e-9, "{label}: premise: host push is 0 after delete");
         }
-        assert_crossover_joined(&a, &singles, true, &format!("{label}-after-delete"));
+        assert_crossover_joined(&a, &singles, false, &format!("{label}-after-delete"));
 
         // Undo restores the spread: host is pushed again and crossover stays joined.
         assert_eq!(a.undo(), 0, "{label}: undo remove_station");
         let push_back: f64 = a.w.net.edge_recs[host_at_n1 as usize].recs().iter().map(|r| a.w.net.spread_push_at(host_at_n1, r.key, h_s, &[]).abs()).fold(0.0, f64::max);
         assert!(push_back > 0.5, "{label}: premise: undo restores host push > 0.5 m (got {push_back:.3} m)");
-        assert_crossover_joined(&a, &singles, false, &format!("{label}-after-undo"));
+        assert_crossover_joined(&a, &singles, true, &format!("{label}-after-undo"));
     }
 }
 
