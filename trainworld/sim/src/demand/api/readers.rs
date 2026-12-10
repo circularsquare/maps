@@ -212,7 +212,6 @@ impl DemandApi {
                     return;
                 }
                 let k = (gr.base(z, i) + gr.key(z, j)) as usize;
-                let t = gr.t(z, i, j) / (ns * ns) as f64;
                 let w = self.nr.split(gr, p, i, j, k);
                 let (road, paid, free) = self.nr.road(gr, p, i, j, k);
                 for (n, (&a, &b)) in home[i * ns..(i + 1) * ns].iter().flat_map(|a| work[j * ns..(j + 1) * ns].iter().map(move |b| (a, b))).enumerate() {
@@ -220,7 +219,20 @@ impl DemandApi {
                     let f = gr.walk_factor_cells(z, a as usize, b as usize);
                     e[n] = if fine { p.walk_no_rail(road, paid, free, gr.wcost.at(d[n] * f)) } else { w };
                 }
+                // T-5980: the pair's trips are those at the cut or more, carried by such cell
+                // pairs; with none, by the zone centres, as `Gravity::set_walk_fine` falls back
+                let long = d.iter().filter(|&&km| km >= MIN_TRIP_KM).count();
+                if long == 0 {
+                    let (t, band) = (gr.t(z, i, j), WALK_BANDS_KM.partition_point(|&b| b <= gr.dist_km(k)));
+                    out[band] += t;
+                    out[nb + band] += t * w as f64;
+                    return;
+                }
+                let t = gr.t(z, i, j) / long as f64;
                 for n in 0..ns * ns {
+                    if d[n] < MIN_TRIP_KM {
+                        continue;
+                    }
                     let band = WALK_BANDS_KM.partition_point(|&b| b <= d[n]);
                     out[band] += t;
                     out[nb + band] += t * e[n] as f64;

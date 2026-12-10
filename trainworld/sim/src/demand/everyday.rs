@@ -1,12 +1,12 @@
 //! Home-based outings. Job counts are attraction weights, never customer capacities.
 //! Coarse destination gravity is integrated by deterministic stratified cell samples. Endpoint
-//! distances, the 150 m exclusion, walking and regional overlap use the actual sampled cells.
+//! distances, the exclusion under `MIN_TRIP_KM`, walking and regional overlap use the actual sampled cells.
 use super::{
     api::{fare_extra_usd, fare_x_usd, put_fares, scale_triples, DemandApi, PEAK_HOUR_FACTOR},
     clock::now_ms,
     days::{day_rate, everyday, load_factor, share_out, share_ret, SATURDAY, SUNDAY, WEEKDAY},
     kernel::*,
-    lengths::{add_in, len_bin, scale_to, N_LEN},
+    lengths::{add_in, len_bin, scale_to, MIN_TRIP_KM, N_LEN},
     network::PERIODS,
     pack::{self, City},
     trip::ATTRACTION_REACH_M,
@@ -15,7 +15,6 @@ use crate::track::params::PERIOD_HOURS;
 use wasm_bindgen::prelude::*;
 
 const NONE: u32 = u32::MAX;
-pub const MIN_DISTANCE_M: f32 = 150.0;
 /// Purpose kinds, in this order everywhere (`info`, `part_loads`, `selection`; the app's
 /// `EVERYDAY_KEYS`): errands, social, school, university, airport (T-142), medical (T-142),
 /// attractions (T-263).
@@ -362,7 +361,7 @@ impl Sampler<'_> {
         let d = self.members[z][self.cell_cdf[z].partition_point(|&v| v <= target).min(self.members[z].len() - 1)];
         let distance = ((self.city.x[c] - self.city.x[d]).powi(2) + (self.city.y[c] - self.city.y[d]).powi(2)).sqrt();
         let kept = if self.reach.is_empty() { local_share(distance) } else { fade_to(distance, self.reach[z]) };
-        if !(distance >= MIN_DISTANCE_M && kept > 0.0) {
+        if !(distance >= MIN_TRIP_KM * 1000.0 && kept > 0.0) {
             return None;
         }
         let w = match if jz >= nz { self.central } else { self.local } {
@@ -437,7 +436,7 @@ use zone_draw::{cdf_each, mix_central, DecayTable};
 /// T-142: each airport cell's daily trips divided by its draw, the decay-weighted origin weight
 /// around it (sum over zones of their origin weight x decay to the airport's zone), as the mass
 /// origin cells sample airports by. An origin cell then sends `origin x` the sum over airports of
-/// mass x decay from its zone, and every airport receives exactly its trips (before the 150 m
+/// mass x decay from its zone, and every airport receives exactly its trips (before the 500 m
 /// exclusion and the fade, which apply to every purpose). `decay_m`: the decay length at each
 /// site zone (T-3502: an airport's own).
 fn airport_draw(z: &Zones, members: &[Vec<usize>], origin: &[f32], trips: &[f32], decay_m: impl Fn(usize) -> f32) -> Vec<f32> {

@@ -765,16 +765,16 @@ fn fare_distances_follow_each_runs_track_and_base_is_once() {
 /// walkers (walking is in the choice), and the views count what it leaves.
 fn short_commutes_walk_unless_the_train_is_better() {
     let city = pack::City { name: "short".into(), h3: vec![1, 2],
-        x: vec![0.0, 300.0], y: vec![0.0, 0.0],
+        x: vec![0.0, 600.0], y: vec![0.0, 0.0],
         pop: vec![100.0, 0.0], jobs: vec![0.0, 100.0], region: vec![], gravity: None };
     let (h, b) = pack::write(&city);
     let mut api = DemandApi::new(&h, &b).unwrap();
     let baseline = api.info()[3];
-    assert!(baseline > 0.8, "same-zone trips overwhelmingly walk");
+    assert!(baseline > 0.8, "same-zone trips overwhelmingly walk: {baseline}");
     api.params_mut().asc_rail = 20.0;
     let times = [10.0,0.0,10.0,0.0,10.0,0.0,0.0,10.0,0.0,10.0,0.0,10.0];
-    api.set_network(&[0.0,0.0,300.0,0.0], &[2], &[0,1], &times, &[60.0;3], &[4.0]).unwrap();
-    api.set_fares(0.0, 0.0, &[0.3,0.0,0.0,0.3]).unwrap();
+    api.set_network(&[0.0,0.0,600.0,0.0], &[2], &[0,1], &times, &[60.0;3], &[4.0]).unwrap();
+    api.set_fares(0.0, 0.0, &[0.6,0.0,0.0,0.6]).unwrap();
     for q in 0..5 {
         api.solve(q);
         api.crowd(q);
@@ -1881,6 +1881,41 @@ fn commute_lengths_match_two_times_gravity_total() {
         let got: f64 = bands.iter().sum();
         let want = 2.0 * api.gr.total * day_rate(day, WORK) as f64;
         assert!((got - want).abs() <= 1e-6 * want, "day {day}: {got} vs {want}");
+    }
+    // T-5980: no trip under the cut, commutes or outings
+    let cut = crate::demand::lengths::len_bin(MIN_TRIP_KM);
+    let base = api.len_base();
+    assert!(base.trips[..cut].iter().chain(&base.walk[..cut]).all(|&v| v == 0.0));
+    // the zones' factors lose the same trips as the total
+    let (z, total) = (&*api.z, api.gr.total);
+    let homes: f64 = (0..z.n).map(|i| z.pop[i] * api.home_k[i] as f64).sum();
+    let jobs: f64 = (0..z.n).map(|i| z.jobs[i] * api.work_k[i] as f64).sum();
+    assert!((homes / total - 1.0).abs() < 1e-4 && (jobs / total - 1.0).abs() < 1e-4, "{homes} {jobs} {total}");
+    let (h, mut b) = small_pack();
+    let mut h: serde_json::Value = serde_json::from_str(&h).unwrap();
+    for name in ["errand_jobs", "leisure_jobs"] {
+        let offset = b.len();
+        b.extend(api.city.jobs.iter().flat_map(|v| v.to_le_bytes()));
+        h["arrays"].as_array_mut().unwrap().push(serde_json::json!({"name": name, "dtype": "f32", "per": "cell", "count": api.city.len(), "offset": offset}));
+    }
+    let e = crate::demand::everyday::EverydayApi::new(&h.to_string(), &b).unwrap();
+    assert!(e.totals.iter().sum::<f64>() > 0.0);
+    assert!((0..e.totals.len()).all(|k| e.lens[k * 6 * N_LEN..][..cut].iter().all(|&v| v == 0.0)));
+}
+
+/// T-5980: a one-cell zone's own commuters, all under the cut between cells, walk between zone
+/// centres (`walk_c`), not `NO_WALK`.
+#[test]
+fn one_cell_zones_own_pair_walks_between_centres() {
+    let city = pack::City { name: "one".into(), h3: vec![1, 2], x: vec![0.0, 6000.0], y: vec![0.0, 0.0], pop: vec![600.0, 400.0], jobs: vec![100.0, 500.0], region: vec![], gravity: None };
+    let (header, bin) = pack::write(&city);
+    let api = DemandApi::new(&header, &bin).unwrap();
+    let (z, gr) = (&*api.z, &*api.gr);
+    assert!(z.n == 2 && !gr.wf_off.is_empty());
+    for i in 0..z.n {
+        let k = (gr.base(z, i) + gr.key(z, i)) as usize;
+        assert!(gr.fine_at(i, i, k).is_none());
+        assert!(gr.walk_cost_pair(z, i, i) == gr.walk_c(k) && gr.walk_c(k) < kernel::NO_WALK);
     }
 }
 

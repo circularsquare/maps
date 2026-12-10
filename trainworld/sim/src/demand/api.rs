@@ -21,7 +21,7 @@ use super::network::Catch;
 use super::days::{day_rate, load_factor, share_out, share_ret, WEEKDAY, WORK};
 use super::half::HalfTable;
 use super::kernel::*;
-use super::lengths::{len_kernel, len_zero, scale_to, LenOut, LenSums, N_LEN};
+use super::lengths::{len_kernel, len_zero, scale_to, LenOut, LenSums, MIN_TRIP_KM, N_LEN};
 use super::lod::{self, Lod};
 use super::network::{Network, PERIODS, TRAM_CARS};
 use super::pack::{self, City};
@@ -210,9 +210,8 @@ pub struct DemandApi {
     unr_home: Vec<f64>,
     unr_work: Vec<f64>,
     /// T-276: per zone, the pack's trips a day per unit of home weight (`city.pop`) and of work
-    /// weight (`city.jobs`). One number everywhere for a pack's own gravity; with a joint gravity
-    /// each zone's share kept in the pack (`PackGravity::home`, `work`): the rest commute to
-    /// another pack, in the regional layer.
+    /// weight (`city.jobs`): `zone_trip_factors`, less the zone's trips under the cut
+    /// (`Gravity::drop_short`, T-5980).
     home_k: Vec<f32>,
     work_k: Vec<f32>,
     pub(crate) svc: Option<Service>,

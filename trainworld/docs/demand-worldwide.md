@@ -453,6 +453,14 @@ notes/T-420.md has the tables.
   Toronto); the gap between those flows and the census's walking is the short-trip modes the game
   lacks (bikes, buses: T-634). Check, for a country with fine flows: its own-unit share with and
   without the flat end.
+- **No trips under 500 m** (T-5980, Anita 2026-12-09). Commutes and outings shorter than 500 m
+  straight line are left out of demand, after the balancing, so no farther pair gains them; for a
+  commute, the share of its zone pair's even spread under 500 m (about a sixth of the home
+  square's own commutes). Mostly walked trips, so the rail share rises a little (Tokyo about 22.7%
+  to 23.6%, notes/T-5548.md section I). Why it may not carry over: travel surveys differ on
+  counting short walks (some drop trips under a few hundred metres or a few minutes, some count
+  every one), so a survey's mode shares may already hold or leave out what this cuts. Check: a
+  survey's share of trips under 0.5 km, and whether its mode shares include them.
 - **Border factor.** Cross-state US commutes are multiplied by 0.23 (Washington 0.45), fitted to
   LODES; outside the US the policy is national borders only, weaker inside Schengen (T-181). It
   does not stop NJ to NYC commuting (Hudson to Manhattan stays near the real figure); it removes

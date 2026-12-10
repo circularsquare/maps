@@ -104,7 +104,8 @@ periods in `mask`, each purpose by the day's load factor, in 58 bins of straight
 the rest. Each block adds up to the periods' summaries, so the bins of all workers add up to the
 zone's split. The commutes are counted between zones: each zone pair's trips are spread over the
 distances between points spread evenly over its two squares (out to 24 km, then at the centres'
-distance), the zone's own pair keeping its 0.52 of a side; their trips, walking with no rail and
+distance), less those under 500 m, which no count holds (T-5980), so the first two bins are
+empty; their trips, walking with no rail and
 no route are summed once per zone on the first ask, the rail in each pass (`ModeOut::len`).
 Everyday outings take each sample's own distance, their rail its subzone pair's mean distance. The
 everyday layer's `trip_lengths_kinds_day(day, mask)` (T-2790) answers the trips again per purpose, one

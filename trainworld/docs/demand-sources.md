@@ -165,9 +165,11 @@ continuous demand, not sampled individual travellers. It is stable across networ
 and each zone's budget is multiplied by the share it keeps (`everyday_kept_<purpose>` per zone,
 T-1175, [zones.md](zones.md) 4a). Errands, social, school, university and medical cross; airports
 and attractions do not.
-**Everyday trips below 150 m cell-centre distance vanish entirely**, with no replacement or
-denominator contribution, including walking. The cutoff is limited by cell grain; real within-cell
-journeys are not separately represented. Existing commuting behavior stays unchanged.
+**Trips below 500 m straight line vanish entirely** (T-5980, her 12-09: "it basically just drops the
+adjacent bubbles trips"; `lengths::MIN_TRIP_KM`), with no replacement or denominator contribution, including
+walking. An everyday outing goes by its cell-centre distance; a commute by its zone pair's even
+spread (docs/demand-kernel.md 1). Real within-cell journeys are not separately represented.
+Cross-pack trips (the regional layer) are not cut.
 Local weight tapers smoothly from 1 at 40 km to 0 at 80 km; trips at 80 km or more disappear
 from this layer. Only within-pack everyday outings are generated here. The regional market's
 longer trips start at 25 km (docs/zones.md 5), so the two overlap from 25 to 80 km; the local
@@ -204,7 +206,7 @@ Each destination cell generates
 0.9 attendance outings per enrolled pupil on a typical school day. This attendance factor is
 provisional. Deterministic home samples per school cell (one per 30 attendance trips, 2 to 100, T-1874) use child weights and a 1.4 km
 distance-decay scale (T-637). Unlike customer trips, school demand is destination-constrained by
-enrollment. The same 150 m exclusion, local-distance taper and directional assignment apply.
+enrollment. The same 500 m exclusion, local-distance taper and directional assignment apply.
 
 School attendance joins bubbles, purpose/timing inspection, fares, loads and crowding as the
 model purpose School, shown to the player together with University as "School and university"
@@ -252,7 +254,7 @@ residents, a quarter jobs (business visitors) and a quarter leisure jobs (hotels
 attractions), each normalised (the demand views count the jobs and leisure jobs share, the visitors',
 with the terminal as the home end and their cell as the destination: T-4658), none within 1.5 km of a terminal (its own jobs are not its
 passengers' ends), drawn with a 20 km exponential decay and normalised per airport, so each
-airport keeps its total before the 150 m exclusion and the 40-80 km taper (an airport over 10M
+airport keeps its total before the 500 m exclusion and the 40-80 km taper (an airport over 10M
 O&D passengers a year has a longer decay and reach, up to 60 km and 150 km: docs/demand-worldwide.md
 "Big airports reach farther"). Two stratified
 destination samples a home cell, not sixteen: the destinations are a handful of airports, and
@@ -321,7 +323,7 @@ weekday are the year's over 365 days, set so the weekend's factors (social's, be
 back to them; each visit is an outward and a return leg. The other end is half residents and half
 leisure jobs (where visitors eat and stay), each normalised, drawn with a 14.4 km exponential decay
 (the chance halves every 10 km) and normalised per attraction, as airports are, so each keeps its
-visits before the 150 m exclusion and the 40-80 km taper; two destination samples a home cell. No
+visits before the 500 m exclusion and the 40-80 km taper; two destination samples a home cell. No
 clearance as round a terminal: with dozens of attractions in a centre it would take the centre's
 hotels out. Visits come on top of social outings, not out of them (0.1-0.5% of a city's trips).
 An attraction's staff draw no social outings (T-1932, `social_leisure` in everyday.rs): within

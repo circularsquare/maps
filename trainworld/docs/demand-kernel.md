@@ -74,6 +74,15 @@ levels:
    that joins nothing), so packs solved before keep theirs until then. A 4 km block's pairs take
    the mean over their squares of the flat curve, so a block's own pair is 3/4 at 2 km and 1/4 on
    the diagonal. The pull cap is measured against the pack's own pulls under the same curve.
+   **Trips under 500 m** (T-5980, Anita 2026-12-09; `lengths::MIN_TRIP_KM`) are left out after the
+   balancing, at every open (`Gravity::drop_short`): a pair's commutes are spread evenly over its
+   two squares' points, and the share of those point pairs under 500 m goes (`1 - LenKernel::kept`:
+   about 0.16 of a 2 km square's own pair, about 0.01 of the next square's, none further). The
+   decay table's entries are multiplied by what is kept, the city's total and each zone's
+   `home_k`, `work_k` drop by what goes, and no other pair gains it. Cut before the balancing, the
+   short trips would move to farther pairs; packs ship the uncut factors. The walk between cells
+   (`set_walk_fine`) leaves out its cell pairs under 500 m; a pair with only such cells walks
+   between zone centres.
    The pipeline solves it (Furness, the sim crate's own code run natively) and ships a zone id per
    cell and two factors per zone in the pack (notes/T-004.md); opening a city rebuilds zone trips
    from them rather than solving. **The pull cap** (T-1000, `kernel::PULL_CAP`): every worker

@@ -115,7 +115,8 @@ outings drawn instead to dense centres, attraction times its density at a 6 km s
 **medical** visits (OSM facilities) and visits to **attractions** (museums, zoos, theme parks,
 temples, castles and the like from one Wikidata world file, sized by their visitors a year, drawn
 from homes and leisure jobs at a 10 km half-distance, T-263). Private schools are not modelled yet. **Homes leave out
-institutions** (prisons, nursing homes and the like, T-234).
+institutions** (prisons, nursing homes and the like, T-234). **No trip under 500 m straight
+line** is counted inside a pack, commute or outing [T-5980].
 
 - **Commutes are one gravity over each group of zones that commute to each other** [T-276,
   T-463] (the Northeast; Japan's 45 packs), solved offline (`joint_gravity`); the cross-pack part

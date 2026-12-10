@@ -20,6 +20,16 @@ impl DemandApi {
             }
         }
         let (z, mut gr, gravity_from_pack) = city_gravity(&city, &base);
+        // T-5980: the factors read the uncut total; each zone then loses its trips under the cut
+        let (mut home_k, mut work_k) = zone_trip_factors(&city, &z, &gr, gravity_from_pack);
+        let [lost_home, lost_work] = gr.drop_short(&z);
+        for (k, lost, w) in [(&mut home_k, &lost_home, &z.pop), (&mut work_k, &lost_work, &z.jobs)] {
+            for i in 0..z.n {
+                if w[i] > 0.0 {
+                    k[i] = (k[i] - (lost[i] / w[i]) as f32).max(0.0);
+                }
+            }
+        }
         let h: serde_json::Value = serde_json::from_str(header).map_err(|e| e.to_string())?;
         if let (Some(lon), Some(lat)) = (h["origin"]["lon"].as_f64(), h["origin"]["lat"].as_f64()) {
             base.cordon = cordon_by_zone(&city, &z, (lon, lat)).map(Arc::new);
@@ -57,7 +67,6 @@ impl DemandApi {
         let ns = no_rail_trips(&z, &gr, &base, &nr);
         let walk_all = ns.walk_home.iter().sum();
         let unr_all = ns.unr_home.iter().sum();
-        let (home_k, work_k) = zone_trip_factors(&city, &z, &gr, gravity_from_pack);
         // read only above; z and gr hold what the solves need of it (T-1611)
         city.gravity = None;
         Ok(DemandApi { city: Arc::new(city), residents, z: Arc::new(z), gr: Arc::new(gr), weights: None, base, nr, walk_all, walk_home_zone: ns.walk_home, walk_work_zone: ns.walk_work, unr_all, unr_home: ns.unr_home, unr_work: ns.unr_work, home_k, work_k, svc: None, sz: None, want: vec![], od_st: vec![], od_at: vec![], per: (0..PERIODS).map(|_| None).collect(), fare_per_km: 0.0, fare_km: vec![], fare_mul: vec![], base_mul: vec![], fare_zones: FareZones::default(), fare_curve: vec![], open_ms: now_ms() - t0, complex_in: vec![], ups_in: vec![], passages_in: vec![], apart_in: vec![], span_in: vec![], gaps_in: vec![], islands_in: vec![], bus_in: (vec![], vec![]), tram_in: vec![], back_in: vec![], pier_in: (vec![], vec![]), ferry: vec![], same: 0, layout_same: false, reusable: false, lod: Lod::of(lod::FINE)?, part: (0, 1), len_base: std::cell::OnceCell::new() })

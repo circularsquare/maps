@@ -79,22 +79,22 @@ fn network(a: &mut EverydayApi, distance: f32, tph: [f32; 3]) {
 }
 #[test]
 fn cutoff_removes_all_modes_without_replacement_and_keeps_boundary() {
-    let (h, b) = fixture(149.0);
+    let (h, b) = fixture(499.0);
     let mut a = EverydayApi::new(&h, &b).unwrap();
     assert_eq!(a.totals, [0.0, 0.0]);
-    network(&mut a, 149.0, [12.0; 3]);
+    network(&mut a, 499.0, [12.0; 3]);
     for q in 0..5 {
         assert!(a.solve(q));
         assert_eq!(a.summary(q)[1], 0.0);
     }
     assert!(a.cell_modes().iter().all(|&v| v == 0.0));
     assert!(a.selection(1, &[1]).iter().all(|&v| v == 0.0));
-    let (h, b) = fixture(150.0);
+    let (h, b) = fixture(500.0);
     let a = EverydayApi::new(&h, &b).unwrap();
     assert!((a.totals[0] - 30.0).abs() < 1e-4);
     for k in 0..a.destinations.len() {
         if let Some((_, c, d, _, _)) = a.edge(k) {
-            assert!(a.distance(c, d) >= 150.0);
+            assert!(a.distance(c, d) >= 500.0);
         }
     }
 }
@@ -235,7 +235,7 @@ fn school_enrollment_sets_budget_and_only_child_cells_supply_homes() {
 #[test]
 fn short_everyday_trips_walk_what_rail_leaves() {
     let city = pack::City { name: "short".into(), h3: vec![1,2,3],
-        x: vec![0.0,100.0,400.0], y: vec![0.0;3],
+        x: vec![0.0,100.0,700.0], y: vec![0.0;3],
         pop: vec![100.0,100.0,0.0], jobs: vec![0.0,0.0,100.0], region: vec![], gravity: None };
     let (h, mut b) = pack::write(&city);
     let mut h: serde_json::Value = serde_json::from_str(&h).unwrap();
@@ -246,7 +246,7 @@ fn short_everyday_trips_walk_what_rail_leaves() {
     }
     let mut a = EverydayApi::new(&h.to_string(), &b).unwrap();
     a.engine.params_mut().asc_rail = 20.0;
-    network(&mut a, 400.0, [60.0;3]);
+    network(&mut a, 700.0, [60.0;3]);
     assert!(a.pairs.len()<a.destinations.iter().filter(|&&v|v!=NONE).count());
     for q in 0..5 { a.solve(q); }
     let modes = a.cell_modes();
@@ -254,8 +254,8 @@ fn short_everyday_trips_walk_what_rail_leaves() {
     // proportion, so each cell walks its share of what rail leaves
     for c in 0..2 {
         let total = modes[c]+modes[3+c]+modes[6+c];
-        let pw = a.no_rail(0, c, 2, 400.0-city.x[c]);
-        // (most of a 300-400 m trip walks, with no head start too: T-3888)
+        let pw = a.no_rail(0, c, 2, 700.0-city.x[c]);
+        // (most of a 600-700 m trip walks, with no head start too: T-3888)
         assert!(pw>0.8, "{pw}");
         assert!(modes[c]>0.1*total, "rail takes some of them");
         assert!((modes[3+c]-(total-modes[c])*pw).abs()<1e-4*total, "cell {c}: walk {} rail {} total {total} pw {pw}", modes[3+c], modes[c]);
@@ -889,9 +889,9 @@ fn parks_share_the_social_destinations() {
     assert_eq!(EverydayApi::new(&h, &b).unwrap().destinations, old.destinations);
     let (h, b) = with_array(&h0, b0, "park_draw", &[0.0, 5.0]);
     let a = EverydayApi::new(&h, &b).unwrap();
-    // errands unchanged; social outings that reach the park are the only ones over 150 m
+    // errands unchanged; social outings that reach the park are the only ones over 500 m
     assert_eq!(&a.destinations[..a.start[1]], &old.destinations[..old.start[1]]);
-    assert_eq!(old.totals[1], 0.0, "home, jobs and leisure all in the one cell: under 150 m");
+    assert_eq!(old.totals[1], 0.0, "home, jobs and leisure all in the one cell: under 500 m");
     assert!(a.totals[1] > 0.0 && a.totals[1] < 0.25 * 1000.0 * RATE[1] as f64, "{}", a.totals[1]);
     for k in a.start[1]..a.start[2] {
         if let Some((kind, home, site, _, _)) = a.edge(k) {
@@ -969,7 +969,7 @@ fn central_destinations_reach_a_dense_centre() {
     let (off, on) = (open(0.0, 0), open(CENTRAL_SHARE, 0));
     let ((_, f0), (_, f1)) = (far(&off, 0), far(&on, 0));
     assert!(f0 < 0.01 && f1 > 0.08 && f1 < 0.2, "errands to the centre: {f0} without, {f1} with");
-    // social: half its attraction is residents, all at home (under 150 m, dropped), so
+    // social: half its attraction is residents, all at home (under 500 m, dropped), so
     // its centre shows with the central draw alone
     let ((_, f0), (_, f1)) = (far(&off, 1), far(&open(1.0, 0), 1));
     assert!(f0 < 0.01 && f1 > 0.3, "social to the centre: {f0} without, {f1} all central");
@@ -1114,7 +1114,7 @@ fn every_pack_everyday() {
             "gate: {city} errands={:.4} social={:.4} school={:.4} university={:.5} medical={:.4} purposes={}",
             rate(0), rate(1), rate(2), rate(3), rate(5), a.purpose_count()
         );
-        // the airports' own trips against what the 150 m exclusion and 40-80 km taper keep
+        // the airports' own trips against what the 500 m exclusion and 40-80 km taper keep
         let input: f64 = pack::cell_weights(&h, &b, "airport_trips", a.engine.city.len()).unwrap().map_or(0.0, |v| v.iter().map(|&x| x as f64).sum());
         println!("  {city} airport: pack {input:.0} outings a day, kept {:.0}", a.totals.get(AIRPORT).copied().unwrap_or(0.0));
         // six since T-142's airports and medical visits (Springfield's airport slot is empty)

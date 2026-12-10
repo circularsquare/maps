@@ -364,6 +364,39 @@ impl Gravity {
             (2 * (r + 1), 2 * (y - 5 * h + 2), 2, 2)
         }
     }
+    /// T-5980: leave out the commutes under `lengths::MIN_TRIP_KM`, once at open, after the
+    /// balancing (cut before it, they would move to farther pairs): each table entry keeps its
+    /// pair's share at that length or more (`LenKernel::kept`), and `total` drops what goes.
+    /// Returns the trips left out by home zone and by work zone.
+    pub fn drop_short(&mut self, z: &Zones) -> [Vec<f64>; 2] {
+        use super::super::lengths::{len_kernel, MIN_TRIP_KM};
+        let lk = len_kernel(z.zone_m);
+        let kept = |g: &Gravity, k: usize| {
+            let (hdx, hdy, si, sj) = g.half_offset(k);
+            lk.kept(hdx, hdy, si, sj)
+        };
+        let (mut home, mut work) = (vec![0.0f64; z.n], vec![0.0f64; z.n]);
+        // every pair with any trips under the cut has squares that close
+        let r = (MIN_TRIP_KM * 1000.0 / z.zone_m).ceil() as i32;
+        let sq = z.by_square();
+        for i in 0..z.n {
+            if self.row[i] == 0.0 {
+                continue;
+            }
+            let base = self.base(z, i);
+            z.near(&sq, i, r, |j| {
+                let lost = self.t(z, i, j) * (1.0 - kept(self, (base + self.key(z, j)) as usize)) as f64;
+                home[i] += lost;
+                work[j] += lost;
+            });
+        }
+        for k in 0..self.ftab.len() {
+            let f = kept(self, k);
+            self.ftab[k] *= f;
+        }
+        self.total = (self.total - home.iter().sum::<f64>()).max(0.0);
+        [home, work]
+    }
     /// The cost of walking the whole way between zone centres at table index `k`
     /// (`Params::walk_trip_cost`; `NO_WALK` before `set_walk`).
     #[inline]
@@ -390,6 +423,7 @@ impl Gravity {
     /// the walk tier at the one walk below (T-3888); its cost for the choice with rail is the one walk
     /// whose share against a driver parking free is that mean.
     pub fn set_walk_fine(&mut self, city: &City, z: &Zones, p: &Params, nr: &NoRail) {
+        use super::super::lengths::MIN_TRIP_KM;
         let ns = p.walk_samples;
         if ns == 0 || !self.walk_set || city.len() != z.cell_zone.len() {
             return;
@@ -413,17 +447,27 @@ impl Gravity {
                     return;
                 }
                 let k = (self.base(z, i) + self.key(z, ju)) as usize;
-                let mut cnt = 0usize;
+                let (mut same, mut cnt) = (0usize, 0usize);
                 for (n, &a) in hi.iter().enumerate() {
                     for (m, &b) in wj.iter().enumerate() {
+                        c[n * ns + m] = f32::NAN;
                         if pp.is_some_and(|pp| pp.cell[a as usize] != pp.cell[b as usize]) {
-                            c[n * ns + m] = f32::NAN;
+                            continue;
+                        }
+                        same += 1;
+                        // T-5980: a cell pair under the cut is no commute
+                        let d = cell_walk_m(city, a, b);
+                        if d < MIN_TRIP_KM * 1000.0 {
                             continue;
                         }
                         cnt += 1;
                         let f = self.walk_factor_cells(z, a as usize, b as usize) * 0.001;
-                        c[n * ns + m] = self.wcost.at(cell_walk_m(city, a, b) * f);
+                        c[n * ns + m] = self.wcost.at(d * f);
                     }
+                }
+                // every pair on one part under the cut (a small zone's own): the centres' walk (`walk_c`)
+                if cnt == 0 && same > 0 {
+                    return;
                 }
                 let w2 = if cnt > 0 { 1.0 / cnt as f32 } else { 0.0 };
                 let (road, paid, free) = nr.road(self, p, i, ju, k);
