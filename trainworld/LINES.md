@@ -85,7 +85,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 
 ## Ops and code health {area:ops}
 
-- board | Anita's board | This board, and her answers reaching the orchestrator. | done:2026-12-01
+- board | Anita's board | This board, and her answers reaching the orchestrator. | done:2026-12-09
 - code-health | Code health | Findings of the fortnightly code health review (docs/code-health.md) worth fixing. | done:2026-12-03
 - cleanup | Code and docs cleanup | Splitting big files, removing old paths, shorter agent docs.
 - checks | Checks and agent tools | Standing checks that fail or test the wrong thing, and agent tool fixes.
