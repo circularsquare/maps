@@ -79,7 +79,9 @@ THRESHOLDS = {
     # Cardiff 283 and 290); a proxy with thin OSM and GHSL signals reached 850-2,600 (T-583, T-611).
     "top_cell_jobs_vs_size": {"fail": (None, 600)},
     "top_cell_jobs_share_other": {"warn": (None, 0.03)},         # jobs from a table: one employer can be 5%
-    "top_zone_jobs_share": {"fail": (None, 0.2), "warn": (None, 0.1)},
+    # one town's centre holding a fifth to a third of its zone's jobs is ordinary (178 relaxed at 0.2, none a fault);
+    # the fail is for a jobs table joined to one place (her 12-10)
+    "top_zone_jobs_share": {"fail": (None, 0.35), "warn": (None, 0.25)},
     "mean_commute_km": {"fail": (3, 25)},
     "top_school_cell_pupils": {"fail": (None, 20000), "warn": (None, 5000)},
     "largest_hospital_beds": {"fail": (None, 5000)},

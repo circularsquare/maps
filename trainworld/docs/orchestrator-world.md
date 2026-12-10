@@ -54,8 +54,9 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
   failed rows, one country, one solve), and runs only what the next decision needs.
 - Before a rerun, "Diagnosis before rerun" (docs/orchestrator.md), and `world_run.py plan <flags>` to see what its
   flags reset or redo (`--rebuild T-x` resets every row not yet `rebuilt_for` `T-x`).
-- Look at every run about 5 minutes, 1 hour and 3 hours in (her 12-08: "if you see something weird u should act"):
-  its log and progress against where it should be by then.
+- Look at every run about 5 minutes and 2 hours in (her 12-08: "if you see something weird u should act"; her 12-10:
+  5 minutes and 2 hours "just in case"): its log and progress against where it should be by then. Runs also message
+  their own trouble (the first short row, a step past an hour, the end).
 - Any single step of a run still going after an hour gets a read-only diagnosis at once (her 12-10: "lets just diagnose
   any step that takes over an hour"), whatever the step usually takes.
 - Every end inside the queue reaches the world-data orchestrator (else the trainworld one) as a message from `rebuildq`

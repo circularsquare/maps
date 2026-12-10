@@ -489,30 +489,9 @@
       "note": "jobs change, people stay on the 2023 census; exit 3 names the restore.py undo; afterwards `admin_totals.py jobs NZ` reads the built packs against the dry figures in notes/T-2108.md; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
     },
     {
-      "id": "t2108-weg-relax",
-      "task": "T-2108",
-      "what": "Wellington (weg) gets a top_zone_jobs_share relax (0.2009, its CBD on Stats NZ's employee counts) and goes back to built, under the plan lock",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "artifacts/trainworld/scratch/orchestrator/set_weg_relax.py"
-      ],
-      "cores": 1,
-      "writes": [
-        "plan"
-      ],
-      "when": "any",
-      "after": [
-        "t2108-nz"
-      ],
-      "est_min": 1,
-      "note": "world data orch 23, 12-10 07:10: weg parked on the run's first row; within adding-a-country.md's 0.35 metro allowance; idempotent"
-    },
-    {
       "id": "t2108-weg-gate",
       "task": "T-2108",
-      "what": "Wellington gated again on its pack (no rebuild), so the NZ join can ship it",
+      "what": "Wellington gated again on its pack (no rebuild) under the 0.35 top-zone jobs limit, so the NZ join can ship it",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -537,10 +516,10 @@
       "backup": false,
       "when": "any",
       "after": [
-        "t2108-weg-relax"
+        "t2108-nz"
       ],
       "est_min": 15,
-      "note": "as t4686-ang-gate"
+      "note": "parked rows keep their pack and re-gate directly (T-5931); its CBD's 0.2009 passes since the limit moved (her 12-10)"
     },
     {
       "id": "t2108-nz-join",
@@ -4190,38 +4169,6 @@
       "note": "takers, after their givers are built; exit 3 names the restore.py undo"
     },
     {
-      "id": "t3033-ru-join",
-      "task": "T-3033",
-      "what": "Russia's joint solve once for the three Dagestan waves (krb, urb, boy, jac, mak, khy, sai), then the market and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "join",
-        "--countries",
-        "RU",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 6,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "when": "any",
-      "after": [
-        "t3033-ru-w2"
-      ],
-      "est_min": 120,
-      "note": "12-10 world data orch 23: one join after all three waves instead of one per wave (the waves run --no-join); staged solve (T-5933) swaps in only if its re-gate passes"
-    },
-    {
       "id": "t3033-cn-plan",
       "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit",
       "task": "T-3033",
@@ -5752,7 +5699,6 @@
     },
     {
       "id": "t2297-ru-plan",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30): its build t2297-ru rebuilds krs and uzh, which the T-3033 outline rule moves; plan and build stay adjacent",
       "task": "T-2297",
       "what": "Russia's 61 rows' plan edit for their census hook (module admin_totals, archetype C, pop_vs_plan relaxed for svt and xad), right before their rebuild",
       "kind": "rebuild",
@@ -5768,13 +5714,15 @@
         "plan"
       ],
       "est_min": 2,
-      "note": "sets the rows planned; the rebuild job after it takes them"
+      "note": "sets the rows planned; the rebuild job after it takes them. Hold lifted 12-10 on her yes to the note (artifacts/trainworld/review/russia-census-look-2026-12-10.md); after the Dagestan waves so Russia joins once",
+      "after": [
+        "t3033-ru-w2"
+      ]
     },
     {
       "id": "t2297-ru",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30): its rows include krs and uzh, which the T-3033 outline rule moves (krs leaves Novosyolovsky Rayon to uzh)",
       "task": "T-2297",
-      "what": "Russia's 61 rows moving over 10% built again on the 2021 census by municipal unit (admin_totals RU), then the mos-ru join and a freeze",
+      "what": "Russia's 61 rows moving over 10% built again on the 2021 census by municipal unit (admin_totals RU), then Russia's one join for these and the three Dagestan waves, and a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
