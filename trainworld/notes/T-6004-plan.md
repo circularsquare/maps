@@ -1,5 +1,10 @@
 # T-6004 plan: a line draws one stroke per stretch of track (half 2 of the 12-10 diagnosis)
 
+**Calls made mid-build, 12-10 (orchestrator 10):** `RailAt::mid` goes; `sample_mid` averages both rails 1:1 at the union
+of their chainages (one mean, the same points on plain rails). Line view changes too on an own-ways double such as
+Madara's (a line drawn once per track there becomes one ribbon, 0.8-0.9% of pixels at z17): the same fault, so the same
+fix; "Line view unchanged" below holds only for standard doubles.
+
 Read-only plan against master 84b114981. Paths under `trainworld/` unless they start otherwise. Nothing here was run;
 the Madara cause is read from the code and must be confirmed in step 1 before any edit.
 
