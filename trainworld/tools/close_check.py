@@ -119,10 +119,13 @@ def task_lines(r, tid):
 def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None):
     _, report = tasks.newest_report(r, tid)
     names = {f"notes/{tid}.md"} | ({notes.replace(os.sep, "/")} if notes else set())
-    if post_review:
-        names.add(f"notes/{tid}-plan.md")
+    plan_names = {f"notes/{tid}-plan.md"} | {n for n in names if n.endswith("-plan.md")}
+    names -= plan_names
     note_files = [os.path.normpath(os.path.join(root, n)) for n in sorted(names) for root in (os.path.join(tree, "trainworld"), r.root)
                   if os.path.exists(os.path.join(root, n))]
+    # Plans live on master: calls made mid-build are added at the plan's top there and don't reach an un-rebased tree.
+    plan_files = [os.path.normpath(os.path.join(r.root, n)) for n in sorted(plan_names)
+                  if os.path.exists(os.path.join(r.root, n))]
     extra = []
     if post_review:
         rev, after_patch, has_after, review_patch = post_review
@@ -139,14 +142,16 @@ def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None):
         "", "The task in TASKS.md:", *(f"    {ln}" for ln in task_lines(r, tid)), "",
         f"Newest worker report: {os.path.join(r.root, report) if report else 'none'}",
         f"Notes: {', '.join(note_files) or 'none'}",
+        *([f"Plan (on master; calls made mid-build sit at its top and count): {', '.join(plan_files)}"]
+          if plan_files else []),
         f"The landing's diff (the worktree {tree} against its merge base with master): {patch}",
         *extra,
         *([f"New files not in the diff (read them in the tree): {', '.join(untracked)}"] if untracked else []), "",
         "Check the goal item by item against the diff and the files it touches; the report's claims count only where "
         "the diff or the files bear them out. Keep the answer short: a few lines of evidence, then the closing line.",
         *(["Also check what was added after the \"Code written\" review: is any of it a new special case, a changed "
-           "rule, or something the plan did not have? If so, answer \"not done: <the first such addition, in one line>\" "
-           "instead of \"done\"."] if post_review else []),
+           "rule, or something the plan did not have? Calls made mid-build at the top of master's plan count. If so, "
+           "answer \"not done: <the first such addition, in one line>\" instead of \"done\"."] if post_review else []),
         "The last line of your answer, before any end marker, must be exactly one of:",
         "done",
         "not done: <the first missing item, in one line>",

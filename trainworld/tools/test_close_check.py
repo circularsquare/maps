@@ -68,8 +68,8 @@ class CloseCheck(unittest.TestCase):
         self.git("add", ".")
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", msg, env=env)
 
-    def check(self, reviewers=None, rest=None, skip=None):
-        return close_check.check(self.r, "T-7", str(self.tree), rest=rest, skip=skip, reviewers=reviewers,
+    def check(self, reviewers=None, rest=None, skip=None, notes=None):
+        return close_check.check(self.r, "T-7", str(self.tree), notes=notes, rest=rest, skip=skip, reviewers=reviewers,
                                  maps=str(self.maps), today=date(2026, 12, 8))
 
     def test_done_writes_patch_and_brief(self):
@@ -110,7 +110,11 @@ class CloseCheck(unittest.TestCase):
 
     def test_code_written_uses_commit_and_other_model(self):
         self.git("checkout", "-q", "-b", "tw/t7")
-        (self.tree / "trainworld" / "notes" / "T-7-plan.md").write_text("# Plan\n", encoding="utf-8")
+        tree_plan = self.tree / "trainworld" / "notes" / "T-7-plan.md"
+        tree_plan.write_text("# Stale plan in tree\n", encoding="utf-8")
+        (self.tw / "notes").mkdir(exist_ok=True)
+        master_plan = self.tw / "notes" / "T-7-plan.md"
+        master_plan.write_text("# Plan\n\nCalls made mid-build: ...\n", encoding="utf-8")
         self.commit("at code written", "2026-12-08T10:00:00Z")
         (self.tree / "trainworld" / "a.py").write_text("x = 3\n", encoding="utf-8")
         reports.Box(str(self.tw)).write({"id": "r-1", "at": "2026-12-08T10:00:05Z", "name": "t7", "task": "T-7",
@@ -129,11 +133,32 @@ class CloseCheck(unittest.TestCase):
         brief = Path(self.log[0][0]).read_text(encoding="utf-8")
         after = self.maps / "artifacts" / "trainworld" / "gemini" / "close-t7-T-7-after.patch"
         self.assertIn(str(after), brief)
-        self.assertIn("T-7-plan.md", brief)
+        self.assertIn(os.path.normpath(str(master_plan)), brief)
+        self.assertNotIn(os.path.normpath(str(tree_plan)), brief)
+        self.assertIn("calls made mid-build sit at its top", brief)
         self.assertIn("new special case, a changed rule, or something the plan did not have", brief)
         after_diff = after.read_text(encoding="utf-8")
         self.assertIn("+x = 3", after_diff)
         self.assertNotIn("+x = 1", after_diff)
+
+    def test_brief_names_only_masters_plan(self):
+        (self.tw / "notes").mkdir(exist_ok=True)
+        master_plan = self.tw / "notes" / "T-7-plan.md"
+        master_plan.write_text("# Master plan\n", encoding="utf-8")
+        tree_plan = self.tree / "trainworld" / "notes" / "T-7-plan.md"
+        tree_plan.write_text("# Stale tree plan\n", encoding="utf-8")
+        master_shared = self.tw / "notes" / "T-9-plan.md"
+        master_shared.write_text("# Shared master plan\n", encoding="utf-8")
+        tree_shared = self.tree / "trainworld" / "notes" / "T-9-plan.md"
+        tree_shared.write_text("# Stale shared tree plan\n", encoding="utf-8")
+        code, msg = self.check([("Neon", answering("done", self.log))], notes="notes/T-9-plan.md")
+        self.assertEqual((code, msg), (0, "Close check (Neon): done."))
+        brief = Path(self.log[0][0]).read_text(encoding="utf-8")
+        self.assertIn(os.path.normpath(str(master_plan)), brief)
+        self.assertIn(os.path.normpath(str(master_shared)), brief)
+        self.assertNotIn(os.path.normpath(str(tree_plan)), brief)
+        self.assertNotIn(os.path.normpath(str(tree_shared)), brief)
+        self.assertIn("calls made mid-build sit at its top", brief)
 
     def test_code_written_uncommitted_uses_review_patch_and_fallback_name(self):
         rev_dir = self.maps / "artifacts" / "trainworld" / "claude-reviews"
