@@ -1,7 +1,7 @@
-"""Restart the 8800 server (maps/serve.py): stop the running one, start a new one detached.
+"""Restart the 8800 server (maps/serve.py): stop the running one, start a new one via WMI outside any session.
 
 Anita, 2026-11-16: serve.py restarts are fine at any time (they only affect her pages).
-Usage, from anywhere: venv\Scripts\python.exe trainworld/tools/ops/restart_serve.py
+Usage, from anywhere: venv\\Scripts\\python.exe trainworld/tools/ops/restart_serve.py
 """
 import json
 import re
@@ -11,14 +11,21 @@ import time
 import urllib.request
 from pathlib import Path
 
-MAPS = Path(__file__).resolve().parents[3]
-PY = r"C:\Python39\python.exe"
+HERE = Path(__file__).resolve().parent
+START_HIDDEN = HERE.parent / "country" / "start_hidden.ps1"
+SERVE_CMD = HERE / "serve-8800.cmd"
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def serve_pids():
     ps = ("Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | "
           "Select-Object ProcessId, CommandLine | ConvertTo-Json -Compress")
-    out = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True).stdout.strip()
+    out = subprocess.run(
+        ["powershell", "-NoProfile", "-Command", ps],
+        capture_output=True,
+        text=True,
+        creationflags=CREATE_NO_WINDOW,
+    ).stdout.strip()
     rows = json.loads(out) if out else []
     if isinstance(rows, dict):
         rows = [rows]
@@ -31,14 +38,36 @@ def serve_pids():
     return pids
 
 
+def start_serve():
+    """Start serve-8800.cmd through start_hidden.ps1 (WMI Win32_Process.Create) so 8800 outlives the calling session."""
+    return subprocess.run(
+        [
+            "powershell",
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(START_HIDDEN),
+            str(SERVE_CMD),
+            "-NoChildren",
+        ],
+        capture_output=True,
+        text=True,
+        creationflags=CREATE_NO_WINDOW,
+    )
+
+
 def main():
     pids = serve_pids()
     for pid in pids:
-        subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True)
+        subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, creationflags=CREATE_NO_WINDOW)
     time.sleep(1)
-    flags = 0x00000008 | 0x00000200 | 0x08000000  # DETACHED_PROCESS | NEW_PROCESS_GROUP | CREATE_NO_WINDOW
-    subprocess.Popen([PY, "serve.py"], cwd=str(MAPS), creationflags=flags,
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+    launch = start_serve()
+    if launch.returncode != 0 or not re.search(r"\brc\s+0\b", launch.stdout or ""):
+        detail = ((launch.stdout or "") + " " + (launch.stderr or "")).strip()
+        print(f"stopped {pids or 'none'}; start_hidden failed (exit {launch.returncode}): {detail}", file=sys.stderr)
+        return 1
     for _ in range(20):
         time.sleep(0.5)
         try:

@@ -543,7 +543,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 ### ops/, aws/ and country/
 
 - `ops/bench_hold.ps1`: physical-core hold for timing runs
-- `ops/snap8800.py`, `ops/snaptrack.py`, `ops/restart_serve.py`: 8800 main/track rebuilds and server restart
+- `ops/snap8800.py`, `ops/snaptrack.py`, `ops/restart_serve.py`, `ops/serve-8800.cmd`: 8800 main/track rebuilds and WMI server restart
 - `ops/next_orchestrator.py`, `ops/next_gemini_orch.py`, `ops/orch_watchdog.py`: orchestrator rollover and watchdog
 - `ops/check_resources.py`, `ops/disk.py`, `ops/worktrees.py`, `ops/first_load_requests.mjs`: resource, disk, stale-worktree, first-load checks
 - `ops/feedback.py`, `ops/discord_reader.py`, `ops/latched.py`: feedback, Discord, leaderboard latches
