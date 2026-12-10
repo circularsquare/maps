@@ -46,6 +46,18 @@ no other station and a bare end sees one-way track and gets one platform, so a l
 A test's empty world comes from the same file's start helpers (`api_bare`, `api_rich`, `api_rich_side`, `api_no_xo`,
 `api_no_auto`, `api_hand`), never a private copy.
 
+## Her saves
+
+Saves Anita sent for a bug, newest first: start a reproduction here, and copy a fixture's shape from them (her 12-10:
+no invented maps). Add each new one with what it shows. Under `artifacts/trainworld/`:
+
+| Save | What it shows | Tasks |
+|---|---|---|
+| `scratch/t6073/fetched/her-helsinki-day-99-lines46-47.save` | Line 46, a plain double oval with 4 stations (Vilja AU, Vatslaserva AU, Harku, Raja keskus): clicking three stops counterclockwise gives A C B over the top, crossovers laid past the end stations. Line 47: removing Maekula 2 makes a loop and a one-way stop at Southeast Harku | T-6073, T-6094 |
+| `scratch/bastioni/fetched/bastioni-helsinki-day-97.save` (+ `bastioni-diagnostics.json`) | Red line split onto Bastioni's side tracks; an I5 banner after dropping and restoring three lines' last stops | T-6004, T-6077, T-6098 |
+| `tallinn-repro-day77.save` | Kaubamaja loop in Traffic view, Pallasti to Ulemiste widths | T-6077 |
+| `trainworld/T-007-real-nyc.save` (repo) | Her real NYC network: figure diffs and benches | |
+
 ## Not here yet
 
 A 16-track piece (the route tool refuses 16 tracks, so it needs a raw edit, kept apart from these scenes), and

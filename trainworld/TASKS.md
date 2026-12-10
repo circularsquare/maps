@@ -655,7 +655,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-10 quad rejoin (shots her-8800-2026-12-10/quad-rejoin-*.png). Diagnosis artifacts/trainworld/review/t6081-diagnosis-2026-12-10.md: end targets per piece not per free end, pairing blind to direction, 2-track scissors, false converging marker (node_unusable). New track meets loose ends one to one. Marker fix ~20 min any time; rejoin ~90 min Neon after T-5880, Rust test first.
   - Goal: Laying track between loose ends rebuilds it one to one, matching its ghost; opposite ways meeting show the converging or diverging badge
   - Other: Plan: notes/T-6081-plan.md (landing 2; landing 1 is T-6085)
-- T-6082 [P2] {L:track-rework} {after:T-6062} One set-or-automatic mark for every track
+- T-6082 [P2] {L:track-rework} One set-or-automatic mark for every track
   - Context: Landing 1 of notes/T-6080-plan.md (track-rules R55, her 12-10): each track stores one mark, set by you or automatic, at any count; the three count-based rules and their code go. tracks.rs, bundle_ways.rs, compile.rs voted_ways, platforms.rs place_flexible, snapshot.rs, save encode/decode; save level 13; old doubles off the default way load as set. One edit_bench NYC owed. About 85 min, Neon.
   - Goal: Each track is set or automatic at any count, from one stored mark, and the count-based direction rules are gone
   - Other: Plan: notes/T-6080-plan.md
@@ -669,13 +669,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landings in run order (notes/T-5537-reslice.md, Carbon's fixes in artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md): T-5685 (landed), T-5875, T-5970, T-5971, T-5684 (folds in T-5876), T-5686, T-5683, T-5877, T-5916 (after T-5486), T-5687. Closes when T-5687 lands. Stop edits stop reordering at T-5684; the landings after it are mechanical.
   - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.
   - Other: notes/T-5472-s3b.md
-- T-5862 [P1] {L:track-simplify} {after:T-6062} Delete slot stations and the station turning code
+- T-5862 [P1] {L:track-simplify} Delete slot stations and the station turning code
   - Context: Landing 4 of notes/T-5481-design.md: the by-slot and by-axis branches of the five edit tools, the PlatformAt::Slot variant and its ~33 test sites, axis_relay_ops, shift_slot_stations, axis_slots, the slot_station guards, clear_station_ops if T-5860's finding 3 was taken, and validate's "a by-track station is on its home piece" (from T-6062's plan); then `homed` (world/remap.rs) passes `&[], false` as T-6062's plan step 7 said (T-6062 kept its Slot read while platpic/passing still make slot platforms; close check artifacts/trainworld/review/close-check-T-6062-2026-12-10.md). Check whether StationData::one can read its way from the platforms, else leave it to T-5656. Neon, about 75 minutes.
   - Goal: One way to save a platform, its track, and no code that turns or mirrors a station
-- T-6062 [P1] {L:track-simplify} Old saves convert before anything reads them (taking, 2026-12-10, agent t6062)
-  - Context: Split from T-5861: the load conversion and the old slot code, in the order notes/T-5861-plan.md section 2.3 and its filing text give (decode fills the load table, the home step runs after the first derive, validate refuses a station with no home, then Slot and Turned go). About 90 minutes, Neon.
-  - Goal: An old save's stations are on their home pieces before any line is routed, and nothing in the game holds a platform by slot
-  - Other: notes/T-5861-plan.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -723,8 +719,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6092 [P2] {L:checks} Agent runs recognise their own process, not a reused pid
   - Context: 12-10: a dead Neon run from 12-02 showed as running for 8 days, because its pid had been reused by a Chrome renderer of hers. gemini_agent.py stop would have taskkilled that Chrome tree. Store each pid with its process start time and check both (gemini_agent, claude_agent, cores.py claims). Real data-loss risk, so the tooling freeze allows it. About 30 min.
   - Goal: A run or core claim whose process is gone shows as gone, and stop never touches another program's process
-- T-6097 [P2] {L:checks} Neon workers may run ruff check like Claude workers
-  - Context: 12-10: three Neon workers (t6087, t6093, t6095) were refused 'venv/Scripts/python.exe -m ruff check trainworld/board/watch.py', which worker_allowlist.py allows for Claude workers; T-6087's first landing then failed on ruff. The agy rule in agy_allow and the Claude rule disagree. Make them one rule. About 20 min, Neon; an Opus check of the rule before landing (her 12-07).
+- T-6097 [P2] {L:checks} Neon workers may run ruff check like Claude workers (taking, 2026-12-10, agent t6097)
+  - Context: 12-10: three Neon workers (t6087, t6093, t6095) were refused 'venv/Scripts/python.exe -m ruff check trainworld/board/watch.py', which worker_allowlist.py allows for Claude workers; T-6087's first landing then failed on ruff. The agy rule in agy_allow and the Claude rule disagree. Make them one rule. Also allow `npx vite-node src/map/<x>.test.ts` in a worker's own tree (refused today, so T-6077 and T-6088's map tests went through the orchestrator, four round trips). About 20 min, Neon; an Opus check of the rule before landing (her 12-07).
   - Goal: worker_allowlist.py gives the same answer for ruff check on a tree path for Neon and Claude workers
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
