@@ -426,14 +426,14 @@ export class NetworkRenderer {
     // (Firefox with fingerprinting resistance says 2048 for both, under many a window's canvas)
     this.cacheMax = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) ?? 0, gl.getParameter(gl.MAX_TEXTURE_SIZE) ?? 0);
     this.strokeU = uniforms(gl, this.strokeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_width", "u_casing", "u_casing_rgb", "u_cap", "u_kind", "u_sel_line", "u_sel_n", "u_sel_set", "u_sel_edges", "u_sel_edge_n", "u_hot", "u_only_sel", "u_bp_part", "u_lanes", "u_lane_off", "u_lane_mode", "u_dim", "u_by_level", "u_by_speed", "u_by_profit", "u_profit", "u_profit_n", "u_level_colours", "u_track", "u_bad", "u_sel", "u_bp", "u_bp_mid", "u_bp_rail", "u_bp_off_mid", "u_bp_off_rail", "u_bp_off_fade", "u_line_colours", "u_full_pass", "u_full_px", "u_full_out", "u_full_dash", "u_full_rgb", "u_full_inside", "u_ghost", "u_ghost_layer", "u_ghost_rgb", "u_ghost_min", "u_hsr", "u_wire", "u_band", "u_band_traffic", "u_band_gap", "u_band_m", "u_mute", "u_level_hide", "u_mode_hide", "u_ahead_lines", "u_ahead_edges", "u_ahead_n", "u_ahead"]);
-    this.stationU = uniforms(gl, this.stationProg, [...PROJECT_UNIFORMS, "u_viewport", "u_radius", "u_ring", "u_ink", "u_line", "u_boxes", "u_fixed", "u_pass", "u_layer", "u_pixel", "u_bad", "u_crowd_rgb", "u_tint", "u_mask", "u_stline", "u_lanes", "u_hot_st", "u_hot_n", "u_room", "u_bld", "u_one", "u_one_mid", "u_no_bp", "u_fade"]);
+    this.stationU = uniforms(gl, this.stationProg, [...PROJECT_UNIFORMS, "u_viewport", "u_radius", "u_ring", "u_ink", "u_line", "u_boxes", "u_fixed", "u_pass", "u_layer", "u_pixel", "u_bad", "u_crowd_rgb", "u_tint", "u_mask", "u_stline", "u_lanes", "u_hot_st", "u_hot_n", "u_room", "u_bld", "u_no_bp", "u_fade"]);
     this.bridgeProg = compile(gl, BRIDGE_VS, STATION_FS);
     this.bridgeU = uniforms(gl, this.bridgeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_bridge", "u_pass", "u_layer", "u_ink", "u_bad", "u_crowd_rgb", "u_mask", "u_hot_st", "u_hot_n", "u_no_bp", "u_fade"]);
     // T-3192: the stations' u_stline, which a bridge never reads, on the stations' unit rather than one an integer texture may hold
     gl.useProgram(this.bridgeProg);
     gl.uniform1i(gl.getUniformLocation(this.bridgeProg, "u_stline"), 11);
     this.platProg = compile(gl, PLATFORM_VS, PLATFORM_FS);
-    this.platU = uniforms(gl, this.platProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_fixed", "u_one", "u_one_mid", "u_pass", "u_no_bp", "u_pixel", "u_track_w", "u_stline", "u_rgb", "u_alpha"]);
+    this.platU = uniforms(gl, this.platProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_fixed", "u_pass", "u_no_bp", "u_pixel", "u_track_w", "u_stline", "u_rgb", "u_alpha"]);
     this.wedgeFillProg = compile(gl, WEDGE_FILL_VS, WEDGE_FILL_FS);
     this.wedgeFillU = uniforms(gl, this.wedgeFillProg, [...PROJECT_UNIFORMS, "u_rgb", "u_alpha"]);
     this.wedgeRimProg = compile(gl, WEDGE_RIM_VS, WEDGE_RIM_FS);

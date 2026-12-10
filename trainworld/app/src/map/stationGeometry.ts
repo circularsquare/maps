@@ -277,12 +277,18 @@ export const SPAN_RIM_M = 4;
  * (T-4874), so zoomed out it stays a visible band. */
 export const SPAN_MIN_EXTRA_PX = 1;
 
+/** T-5891 (Anita: "its platform side can be like 70% thicker"): how far a one-platform station's box reaches past its
+ * track on its platform's side, m; the other side keeps `SPAN_RIM_M`. */
+export const ONE_FACE_RIM_M = 1.7 * SPAN_RIM_M;
+
 /** T-5191: one station box spanning contiguous slots `[a .. b]` of `bySlot` (m left of the piece's centre line,
  * ordered left to right). Outer sides keep the full `SPAN_RIM_M` margin; any side facing an adjacent track in
- * `bySlot` (bare or another box) is clamped to half the gap so bare tracks stay clear of the box edge. */
-export function spanForRun(bySlot: readonly number[], a: number, b: number): PlatformSpan {
-  const rimHi = a > 0 ? Math.min(SPAN_RIM_M, Math.abs(bySlot[a - 1] - bySlot[a]) / 2) : SPAN_RIM_M;
-  const rimLo = b + 1 < bySlot.length ? Math.min(SPAN_RIM_M, Math.abs(bySlot[b] - bySlot[b + 1]) / 2) : SPAN_RIM_M;
+ * `bySlot` (bare or another box) is clamped to half the gap so bare tracks stay clear of the box edge. T-5891: a
+ * one-platform station's box (`face`, its platform's `FACE_LEFT` 1 or `FACE_RIGHT` 2 side) reaches `ONE_FACE_RIM_M`
+ * on that side, both rims times `k` (a tram stop's `TRAM_BOX`), and is always hemmed: its width is its own. */
+export function spanForRun(bySlot: readonly number[], a: number, b: number, face = 0, k = 1): PlatformSpan {
+  const rimHi = Math.min(k * (face === 1 ? ONE_FACE_RIM_M : SPAN_RIM_M), a > 0 ? Math.abs(bySlot[a - 1] - bySlot[a]) / 2 : Infinity);
+  const rimLo = Math.min(k * (face === 2 ? ONE_FACE_RIM_M : SPAN_RIM_M), b + 1 < bySlot.length ? Math.abs(bySlot[b] - bySlot[b + 1]) / 2 : Infinity);
   let lo = bySlot[a], hi = lo;
   for (let s = a + 1; s <= b; s++) {
     const o = bySlot[s];
@@ -290,7 +296,7 @@ export function spanForRun(bySlot: readonly number[], a: number, b: number): Pla
     if (o > hi) hi = o;
   }
   const top = hi + rimHi, bot = lo - rimLo;
-  return { off: (bot + top) / 2, half: (top - bot) / 2, hemmed: a > 0 || b + 1 < bySlot.length };
+  return { off: (bot + top) / 2, half: (top - bot) / 2, hemmed: face !== 0 || a > 0 || b + 1 < bySlot.length };
 }
 
 /** T-4857, T-5063: boxes over the tracks `slots` (from the left looking a to b) of a piece whose tracks lie `bySlot` m
@@ -410,40 +416,23 @@ export interface StationStyle {
   boxRingPx: number;
   /** zoomed out below STATIONS_ZOOM: only selected stations are drawn and picked (T-205) */
   hidden?: boolean;
-  /** T-3332, T-3615: a one-track station on double track is a bar over its track with a bulge at the middle
-   * on the platform's side (`oneBar`); this is the track it covers, rim included: how far it reaches from the
-   * centre line away from the platform's side (inner) and towards it (outer), CSS px, rail and tram */
-  one?: OneCover;
-  /** T-3540: the same on track drawn as one on its centre line (ST_ONE_MID) */
-  oneMid?: OneCover;
   /** T-5253: single-track drawn half width and unspread double-track outer edge (CSS px), matching PLATFORM_VS */
   trackHalfPx?: number;
   doubleOuterPx?: number;
 }
 
-export interface OneCover { inner: number; outer: number; innerTram: number; outerTram: number }
-
-/** T-3615 (Anita: "lets have these have an actual world width, like the station boxes"): a one-track
- * station's bar is ONE_END of a full box's width at its ends, and ONE_BUMP of it plus its track's width
- * where the bulge is; never narrower than its track. STATION_VS does the same. */
-export const ONE_END = 0.3, ONE_BUMP = 0.5;
-
-/** A one-track station's bar on screen, CSS px, from its box's half width (`full`, the tram share already
- * in) and the track it covers: the bar's middle off the centre line towards the platform (c), its half
- * width (hb), and how far the bulge sticks out past it (depth). The bar's inner edge is the track's. */
-export function oneBar(full: number, inner: number, outer: number): { c: number; hb: number; depth: number } {
-  const span = inner + outer, ends = Math.max(2 * ONE_END * full, span), bump = Math.max(2 * ONE_BUMP * full + span, ends);
-  return { c: 0.5 * ends - inner, hb: 0.5 * ends, depth: bump - ends };
-}
-
 /** T-3540 (Anita: "tram platform boxes shoudl be ... 30% less wide"): a tram stop's box, and so its
- * one-track bar, is this share of a station's width. STATION_VS uses the same number. */
+ * one-platform box (`oneBox`), is this share of a station's width. STATION_VS uses the same number. */
 export const TRAM_BOX = 0.7;
 
-/** T-3332: a one-track station's bulge is this share of the platform's half length each way (T-3615, Anita: "cover
+/** T-3332: a one-platform station's bulge is this share of the platform's half length each way (T-3615, Anita: "cover
  * the middle half of the length of the platform"), so it keeps its place against the box at every zoom.
  * STATION_VS and the CPU twin use the same number. */
 export const ONE_BULGE_K = 0.5;
+/** T-5891 (Anita: "the protrusion should be shallow, its width can be like 25% the width of the station box"): how far
+ * a one-platform station's bulge sticks out past its box, as a share of the box's true width, so it is fixed on the
+ * ground. STATION_VS and the CPU twin use the same number. */
+export const ONE_BULGE_SHARE = 0.25;
 
 /** A box is this share of the width that covers a plain line and its rim at BOX_WIDTH_ZOOM
  * (T-239, Anita: "a bit too fat still, maybe 25% narrower"; T-652, "about 50% wider", hard to see
@@ -502,11 +491,9 @@ export interface StationShape {
    * from (x, y)), CSS px; the band is `halfWidth` either side of it, with flat ends. Absent: a
    * straight box (bridges) */
   pts?: Float32Array;
-  /** T-3332: a one-track station's bulge, a second box in the shape's frame: its middle across, half
-   * length and half width (the bar's `halfWidth` plus half its depth) */
+  /** T-3332: a one-platform station's bulge, a second box in the shape's frame: its middle across, half
+   * length and half width (the box's `halfWidth` plus half its depth) */
   bulge?: { cy: number; hl: number; hw: number };
-  /** T-3540: a one-track station's box half width, which its waiting room is sized by (the bar's is `halfWidth`) */
-  annexHalf?: number;
 }
 
 /** A shape's centre line in its own frame, PLATFORM_POINTS points: `pts`, or a straight line along it. */
@@ -549,7 +536,7 @@ export function polyFrame(q: ArrayLike<number>, a: number, b: number): [number, 
  * length and width are both fixed on the ground, so it has one shape at every zoom (T-204), and
  * the same width for every station (T-239).
  */
-export function stationShape(x: number, y: number, sh: PlatformShape, halfWidth: number, project: Project, st: StationStyle, transfer: boolean, one = 0, kind: { tram?: boolean; mid?: boolean; hemmed?: boolean } = {}): StationShape {
+export function stationShape(x: number, y: number, sh: PlatformShape, halfWidth: number, project: Project, st: StationStyle, transfer: boolean, one = 0, kind: { tram?: boolean; hemmed?: boolean } = {}): StationShape {
   const mx = x + sh.mx, my = y + sh.my;
   const [cx, cy] = project(mx, my), [ex, ey] = project(mx + sh.ax, my + sh.ay), [qx, qy] = project(mx - sh.ay, my + sh.ax);
   const len = Math.hypot(ex - cx, ey - cy), nl = Math.hypot(qx - cx, qy - cy);
@@ -559,11 +546,9 @@ export function stationShape(x: number, y: number, sh: PlatformShape, halfWidth:
   const axisLoc = Math.hypot(sh.ax, sh.ay);
   const [ox, oy] = axisLoc > 1e-9 ? [0, 0] : project(mx + 1, my);
   const perLoc = axisLoc > 1e-9 ? len / axisLoc : Math.hypot(ox - cx, oy - cy);
-  const full = boxHalfPx(halfWidth * perLoc, perLoc, st, !!kind.tram, !!kind.hemmed);
-  // T-3332: a one-track station (`one` the side, 1 or -1): a bar with a bulge on that side, as STATION_VS
-  // draws it, sized by its box (T-3615); T-3540: on track drawn as one (`kind.mid`)
-  const cov = st.boxes && one ? (kind.mid ? st.oneMid : st.one) : undefined;
-  const o = cov && oneBar(full, kind.tram ? cov.innerTram : cov.inner, kind.tram ? cov.outerTram : cov.outer), hw = o ? o.hb : full;
+  const hw = boxHalfPx(halfWidth * perLoc, perLoc, st, !!kind.tram, !!kind.hemmed);
+  // T-5891: a one-platform station (`one` its platform's side, 1 or -1) has a bulge on that side, as STATION_VS draws it
+  const depth = st.boxes && one ? 2 * ONE_BULGE_SHARE * halfWidth * perLoc : 0;
   // a dot covers a plain line through it as drawn now (not a wider traffic line, T-239)
   const cover = 0.5 * PLAIN_COVER * st.linePx + st.ringPx + 1;
   // the track's own line along the platform (T-254), in the frame at its middle
@@ -573,7 +558,7 @@ export function stationShape(x: number, y: number, sh: PlatformShape, halfWidth:
   for (let i = 0; st.boxes && i < PLATFORM_POINTS; i++) {
     const [px, py] = project(x + line[i * 2], y + line[i * 2 + 1]);
     pts[i * 2] = (px - cx) * ux + (py - cy) * uy;
-    pts[i * 2 + 1] = (px - cx) * nx + (py - cy) * ny + (o ? one * o.c : 0);
+    pts[i * 2 + 1] = (px - cx) * nx + (py - cy) * ny;
     if (i) total += Math.hypot(pts[i * 2] - pts[i * 2 - 2], pts[i * 2 + 1] - pts[i * 2 - 1]);
   }
   const halfLength = Math.max(total / 2, hw);
@@ -583,7 +568,7 @@ export function stationShape(x: number, y: number, sh: PlatformShape, halfWidth:
     halfWidth: hw,
     dot: st.boxes ? 0 : Math.max(st.radius[transfer ? 1 : 0], cover),
     ...(st.boxes ? { pts } : {}),
-    ...(o ? { bulge: { cy: one * 0.5 * o.depth, hl: ONE_BULGE_K * halfLength, hw: o.hb + 0.5 * o.depth }, annexHalf: full } : {}),
+    ...(depth ? { bulge: { cy: one * 0.5 * depth, hl: ONE_BULGE_K * halfLength, hw: hw + 0.5 * depth } } : {}),
   };
 }
 
@@ -602,8 +587,7 @@ export function stationMarginPx(st: StationStyle, padding = 0): number {
     return Math.ceil(dotMax + padding + 16);
   }
   const minHw = Math.max(boxHalfPxAtBoxZoom(st), st.ringPx + 4);
-  const oneSpan = Math.max((st.one?.inner ?? 0) + (st.one?.outer ?? 0), (st.oneMid?.inner ?? 0) + (st.oneMid?.outer ?? 0));
-  return Math.ceil(4 * minHw + 2 * oneSpan + 3 * st.ringPx + padding + 16);
+  return Math.ceil(4 * minHw + 3 * st.ringPx + padding + 16);
 }
 
 /** A point in a station's frame, CSS px: along its centre line from its middle, and across it
@@ -659,12 +643,9 @@ export const ST_ROOM = 32, ST_FLIP = 64, ST_PARK = 128, ST_TERMINAL = 256, ST_BU
 export const ST_BUILDING = 2048;
 /** a tram stop (T-2926): its dot is smaller */
 export const ST_TRAM = 4096;
-/** T-3332: a one-track station on double track, drawn as the half of the box on its track's side: the
- * + side of the platform's axis, or with ST_ONE_NEG the other; T-3540: a single-track station with no passing loop too */
+/** T-3332, T-5891: a one-platform station (`oneBox`), its platform on the + side of its box's axis, or with ST_ONE_NEG
+ * the other: its bulge on that side, its riders filling the whole box */
 export const ST_ONE = 8192, ST_ONE_NEG = 16384;
-/** T-3540: a station on single track with no passing loop, drawn with ST_ONE on its outside: its one platform
- * filled as its fuller side (ST_SINGLE), its bar centred on the track (ST_ONE_MID) */
-export const ST_SINGLE = 32768, ST_ONE_MID = 65536;
 /** T-4857: a box over its own tracks (`PlatformSpan`), laid over them rather than on the piece's centre line. */
 export const ST_SPAN = 131072;
 /** T-5438: a span that is `hemmed`: its true width, no fixed width floor and no tram share (`boxHalfPx`). */
@@ -672,7 +653,7 @@ export const ST_HEMMED = 262144;
 /** A box's flags for `span`: every builder of station flags takes them from here. */
 export const spanFlags = (span: PlatformSpan | null | undefined): number => (span ? ST_SPAN | (span.hemmed ? ST_HEMMED : 0) : 0);
 /** `stationShape`'s `kind` from a box's flags, as STATION_VS reads them. */
-export const boxKind = (flag: number) => ({ tram: (flag & ST_TRAM) !== 0, mid: (flag & ST_ONE_MID) !== 0, hemmed: (flag & ST_HEMMED) !== 0 });
+export const boxKind = (flag: number) => ({ tram: (flag & ST_TRAM) !== 0, hemmed: (flag & ST_HEMMED) !== 0 });
 
 /** `boxHalfPx` for STATION_VS and the platforms' shader: needs `u_fixed` and `u_ring`. */
 export const BOX_HW_GLSL = `
@@ -715,10 +696,9 @@ export function stationAnnexes(s: StationShape, flags: number, ring: number): { 
   [dx, dy] = dl > 1e-6 ? [dx / dl, dy / dl] : [1, 0];
   let nx = -dy, ny = dx;
   if (ny * ((flags & ST_FLIP) !== 0 ? 1 : -1) < 0) [nx, ny] = [-nx, -ny];
-  // (sized by the box, joined to the bar of a one-track station, T-3540)
-  const hw = s.halfWidth, aw = s.annexHalf ?? hw, rl = Math.min(Math.max(0.35 * s.halfLength, 1.2 * aw), 2.5 * aw);
+  const hw = s.halfWidth, rl = Math.min(Math.max(0.35 * s.halfLength, 1.2 * hw), 2.5 * hw);
   const out: { kind: number; shape: StationShape }[] = [];
-  for (const [kind, l, d, c] of [[ANNEX_ROOM, rl, aw, 0]]) {
+  for (const [kind, l, d, c] of [[ANNEX_ROOM, rl, hw, 0]]) {
     // the box's edge on this side under the annex, at its nearest to the centre line
     let edge = Infinity;
     for (const t of [c - l, c, c + l]) {

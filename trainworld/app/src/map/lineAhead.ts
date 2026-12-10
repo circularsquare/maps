@@ -11,7 +11,7 @@ import { F_BLUEPRINT, F_BUSWAY, F_FADED, F_HSR, F_OFF, F_PLACEMENT, F_SPLIT, F_T
 import { F_MEMBER } from "./strokeSlots";
 import { CHEVRON_STRIDE, oneWayTrackRuns, type OneWayEdge } from "./oneWayMarks";
 import { fractionAlong } from "./stationSnap";
-import { boxLineShape, platformPoints, PLATFORM_POINTS, spanBox, spanFlags, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_TRAM } from "./stationGeometry";
+import { boxLineShape, platformPoints, PLATFORM_POINTS, spanBox, spanFlags, ST_ONE, ST_ONE_NEG, ST_TRAM } from "./stationGeometry";
 import type { EdgeLook, StationBox } from "../workers/protocol";
 
 /** T-6075: draw a rail line's changed path ahead of the calculated network (`aheadStrokes`, T-4114); off because
@@ -296,7 +296,7 @@ export function standInStations(boxes: readonly StationBox[]): RawStations {
     const sh0 = boxLineShape(b.way, b.ways, halfM);
     const { sh, half } = spanBox(sh0, b.perM, span);
     // as network.ts flags a station: 2 blueprint, 4 a line through it
-    st.set([b.lx, b.ly, (b.built ? 0 : 2) | 4 | (b.side ? ST_ONE | (b.side < 0 ? ST_ONE_NEG : 0) : 0) | (b.mid ? ST_ONE_MID : 0) | (b.tram ? ST_TRAM : 0) | spanFlags(span)], i * 3);
+    st.set([b.lx, b.ly, (b.built ? 0 : 2) | 4 | (b.side ? ST_ONE | (b.side < 0 ? ST_ONE_NEG : 0) : 0) | (b.tram ? ST_TRAM : 0) | spanFlags(span)], i * 3);
     axis.set([sh.ax, sh.ay], i * 2);
     shape.set([sh.mx, sh.my, sh.phi, half], i * 4);
     line.set(platformPoints(sh), i * P2);

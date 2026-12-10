@@ -578,8 +578,8 @@ number) and shows n as its symbol.
   never shorter than it is wide. Further out, to zoom 14, it keeps that 11.25 px on screen (white 7.25 px
   across) while its length keeps shrinking with the ground, about 40-55 px at zoom 14. The same
   width in every mode: a wide traffic line or a ribbon of lines side by side can be wider than its
-  stations (T-1821). A tram stop's box, and the bulge of its one platform, are 0.7 of that width
-  (`TRAM_BOX`, T-3540; Anita: 30% narrower). Everything that draws or
+  stations (T-1821). A tram stop's box is 0.7 of that width, and a one-platform tram stop's box (below) 0.7 of its
+  rims (`TRAM_BOX`, T-3540; Anita: 30% narrower). Everything that draws or
   tests a platform (box, crowd fill, track stencil, picking, placement ghost, selection
   outline, the cut-out in the bubbles) uses that one line (`polyFrame` in the shaders,
   `stationShape`, `stationPath`). Blueprint stations are drawn as blueprint track is (T-2930): a light blue
@@ -599,12 +599,20 @@ number) and shows n as its symbol.
   the running track and the outer track (where trains on both stop, T-2248), so its riders stand
   from the running track's outer edge to the outer track's inner edge [T-2249, `u_pass_in`]; from
   zoom 14 to where the tracks part, from the middle to the outer track.
-- **One platform on single track** [T-3540, `map/stationSide.ts`; Anita, 2026-11-17]: a station whose
-  track is single both ways and does not split round a passing loop (a one-track stop, one-way single track,
-  single track joining one track of a double), rail or tram, is drawn as a one way station on double
-  track is (T-3332): a thin bar centred on its track (`ST_ONE_MID`) with the bulge on one side, filled as
-  its fuller side (`ST_SINGLE`), and a waiting room on that side joined to the bar. A passing station keeps
-  a platform each side (T-3564, Anita: "drawing can go back for this case"). The side is the outside: (1) followed through plain nodes up to 3 km, where the track
+- **One-platform stations** [T-5891, Anita 2026-12-08: "every one platform station to look the same"]: a station
+  whose platforms are all on one track (`ClockNode.slots`), with edges laid on at most one side of it and its track not
+  splitting round a passing loop there, is one box over that track (`oneBox`, `ST_ONE`): any number of tracks, a one
+  way station on double track (T-3332), a stop on single track (T-3540), rail or tram. The box reaches 4 m past
+  the track on the side away from its platform (`SPAN_RIM_M`) and 6.8 m on the platform's side (`ONE_FACE_RIM_M`,
+  Anita: "70% thicker"), each at most half the gap to a track beside it (`spanForRun`), both 0.7 of that on a tram stop.
+  It is hemmed (its true width, no floor). A bulge sits on the platform's side over the middle half of the platform
+  (`ONE_BULGE_K`), a quarter of the box's true width deep (`ONE_BULGE_SHARE`, Anita: "its width can be like 25% the
+  width of the station box"); box and bulge are fixed on the ground, so their shape never changes with zoom. Its riders,
+  both ways' on single track, fill the whole box as its fuller side; its one grey platform strip runs from its track
+  to the rim on the platform's side; its waiting room is sized by the box. The station tool's ghost for one new
+  platform alone is the same box. A passing station keeps a platform each side (T-3564, Anita: "drawing can go back
+  for this case"). The platform's side is its laid face (`station_faces`, the outer side of its track by default on 2+
+  tracks); a single-track stop with no laid face takes the outside (`map/stationSide.ts`; Anita, 2026-11-17): (1) followed through plain nodes up to 3 km, where the track
   leaves one track of a double (its join), the side that track is on, so the two legs of a split double
   face away from each other; (2) else on one-way track the side trains keep to; (3) else south-east of
   the track (east of north-south track, south of east-west), south-west where trains keep left (the

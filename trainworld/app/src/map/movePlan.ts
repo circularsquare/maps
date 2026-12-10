@@ -9,8 +9,8 @@ import type { RawStations } from "./lineAhead";
 import { drawnEdge } from "./networkEdges";
 import { platformShapeAt } from "./networkEval";
 import type { NetworkBuffers, Strokes } from "./networkTypes";
-import { slotLines, stationSpans, strokesFromRows } from "./trackStrokes";
-import { boxKind, insideStation, PLATFORM_POINTS, platformPoints, platformShape, platformWayLine, shapeFromPoints, spanBox, spanFlags, stationShape, worldLineToLocal, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
+import { oneBox, slotLines, stationSpans, strokesFromRows } from "./trackStrokes";
+import { boxKind, insideStation, PLATFORM_POINTS, platformPoints, platformShape, platformWayLine, shapeFromPoints, spanBox, spanFlags, stationShape, worldLineToLocal, ST_ONE, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 
 /** Blueprint switched-off flag in `stations[i * 3 + 2]` (same bit as `pieceAhead.ts`). */
 const ST_OFF = 8;
@@ -302,16 +302,18 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
         : { mx: 0, my: 0, ax: Math.cos(heading) * halfM, ay: -Math.sin(heading) * halfM, phi: 0 };
     }
 
-    // Carry tram / one-track / passing style bits from the laid station if present
+    // Carry tram / one-platform style bits from the laid station if present
     const idx = existingIdx.get(id);
     const oldFlag = idx !== undefined && net ? Math.round(net.stations[idx * 3 + 2]) : 0;
-    const carry = oldFlag & (ST_TRAM | ST_ONE | ST_ONE_NEG | ST_ONE_MID);
     const end = !anchor && ways.length && laidEdge && edgePts ? { first: ways[0], pts: edgePts, atA: laidEdge.a === id } : undefined;
-    const spans = stationSpans(slotOffs, laidNode?.slots, (oldFlag & ST_SPAN) !== 0, end);
+    // (T-5891: one box where the laid station is drawn as one, on its laid face, else the side it is drawn on)
+    const drawnSide = (oldFlag & ST_ONE) === 0 ? 0 : (oldFlag & ST_ONE_NEG) !== 0 ? -1 : 1;
+    const one = drawnSide ? oneBox({ slotOffs, slots: laidNode?.slots, faces: laidNode?.faces }, () => drawnSide, (oldFlag & ST_TRAM) !== 0, end) : null;
+    const spans = one ? [one.span] : stationSpans(slotOffs, laidNode?.slots, (oldFlag & ST_SPAN) !== 0, end);
+    const sideFlag = one ? ST_ONE | (one.side < 0 ? ST_ONE_NEG : 0) : 0;
     for (const span of spans.length ? spans : [null]) {
       const { sh, half } = spanBox(sh0, perM, span);
-      const flag = 2 | 4 | (off ? ST_OFF : 0) | (span ? (carry & ST_TRAM) | spanFlags(span) : carry);
-      stEntries.push({ id, lx, ly, flag, sh, half });
+      stEntries.push({ id, lx, ly, flag: 2 | 4 | (off ? ST_OFF : 0) | (oldFlag & ST_TRAM) | sideFlag | spanFlags(span), sh, half });
     }
   };
 

@@ -360,3 +360,27 @@ fn trams_pass_and_turn_at_a_stop_as_trains_do() {
     }
     assert_eq!(counts, vec![2, 1], "a passing stop cuts the single track in two, one with no loop runs it on");
 }
+
+/// T-5891: a one-way station where two doubles join (its home piece's end, not an anchor) names its one platform's laid
+/// side, the outer side of its track, as an anchor's is: the map draws its one box wider on that side.
+#[test]
+fn t5891_end_station_faces_name_the_outer_side() {
+    use crate::track::net::{Where, FACE_LEFT, FACE_RIGHT};
+    use crate::track::wasm::test_util::{at_node, ends, free, node_near};
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let m = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, m), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_station(1, m, a.w.net.node_x[m as usize], 0.0, 200, "M".into()), 0, "{}", a.issues());
+    assert!(matches!(a.w.net.home_of(m), Some((_, Where::End(_)))), "a station at a joint: {:?}", a.w.net.home_of(m));
+    let mut slots = vec![];
+    for (h, name) in [(0.0, "eastbound"), (PI, "westbound")] {
+        assert_eq!(a.set_station_way(m, h), 0, "{name}: {}", a.issues());
+        let f = a.station_faces(m);
+        assert_eq!(f.len(), 2, "{name}: one platform: {f:?}");
+        assert_eq!(f[1] & 3, (if f[0] == 0 { FACE_LEFT } else { FACE_RIGHT }) as u8, "{name}: the outer side of its track: {f:?}");
+        slots.push(f[0]);
+    }
+    assert_ne!(slots[0], slots[1], "each way on its own track");
+}

@@ -163,18 +163,18 @@ impl TrackApi {
         self.slots_held(node, true)
     }
 
-    /// T-5092, T-4998: each track of anchor `node`'s piece that has a platform of `node`, as `(slot, faces)` pairs
-    /// sorted by slot from the left looking a to b: `faces` has `FACE_LEFT` (1) for a laid platform edge left of that
-    /// track and `FACE_RIGHT` (2) right of it (0 on legacy single track before faces, so the map uses its drawn side),
-    /// plus bits 2-3 (left edge) and 4-5 (right edge) for each laid edge's use (`face_use`: 0 both, 1 board, 2 alight).
-    /// Empty for non-anchors, ports, BRT stations and single-track passing loops.
+    /// T-5092, T-4998: each track of home-piece station `node`'s piece that has a platform of `node`, as `(slot, faces)`
+    /// pairs sorted by slot from the left looking a to b: `faces` has `FACE_LEFT` (1) for a laid platform edge left of
+    /// that track and `FACE_RIGHT` (2) right of it (0 on legacy single track before faces, so the map uses its drawn
+    /// side), plus bits 2-3 (left edge) and 4-5 (right edge) for each laid edge's use (`face_use`: 0 both, 1 board, 2
+    /// alight). Empty for stations without a home piece, ports, BRT stations and single-track passing loops.
     pub fn station_faces(&self, node: u32) -> Vec<u8> {
         use crate::track::net::{face_use, with_face_use, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
         let net = &self.w.net;
         if !net.node_ok(node) || net.platform_len(node) == 0 || net.station_berth(node).is_some() || net.station_road(node).is_some() {
             return vec![];
         }
-        let Some((e, _)) = net.anchor_of(node) else { return vec![] };
+        let Some((e, _)) = net.home_of(node) else { return vec![] };
         let recs = &net.edge_recs[e as usize];
         let n = recs.n() as usize;
         let mut by_slot: Vec<(u8, u8)> = vec![];

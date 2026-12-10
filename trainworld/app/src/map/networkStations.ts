@@ -30,11 +30,9 @@ import {
   ST_BUFFER,
   ST_BUILDING,
   ST_ONE,
-  ST_ONE_MID,
   ST_ONE_NEG,
   ST_PARK,
   ST_ROOM,
-  ST_SINGLE,
   spanFlags,
   ST_TERMINAL,
   ST_TRAM,
@@ -53,8 +51,10 @@ import type { singleSplitEnds } from "./terminalBays";
 import {
   StrokeBuilder,
   drawnEach,
-  oneSideAlong,
+  oneBox,
+  oneTrack,
   stationSpans,
+  type OneBox,
 } from "./trackStrokes";
 
 export type NodeRow = ClockState["nodes"][number];
@@ -212,11 +212,17 @@ export interface StationCacheEntry {
   shape: [number, number, number, number];
   line: ArrayLike<number>;
   extra?: { ax: number; ay: number; shape: [number, number, number, number]; line: ArrayLike<number> }[];
+  /** T-5891: a one-platform station's box (`oneBox`) laid over this base box: its shape and centre line drawn in place of `shape` and `line` */
+  one?: OneBox & { shape: [number, number, number, number]; line: ArrayLike<number> };
 }
+
+/** T-5891: the spans a station's boxes are drawn over: its one-platform box's, or its own runs' */
+const boxSpans = (c: StationCacheEntry | undefined): readonly PlatformSpan[] => (c?.one ? [c.one.span] : c?.spans ?? []);
 
 export interface StationOutsideCache {
   side: EdgeSide;
   ways: Map<number, number[]>;
+  /** the base box's centre line it was worked out along (`StationCacheEntry.line`) */
   c: unknown;
   rh: boolean | undefined;
   v: number;
@@ -442,9 +448,12 @@ export function buildStations(
     const slotEdge = slotPiece !== undefined ? edgeEnds.get(slotPiece) : undefined;
     const slotPts = slotPiece !== undefined ? edgePts.get(slotPiece) : undefined;
     const end = piece === undefined && ids.length && slotEdge && slotPts ? { first: way(n.id, ids[first]), pts: slotPts, atA: slotEdge.a === n.id } : undefined;
-    const spans = slotPiece !== undefined && (piece !== undefined || ids.length)
-      ? stationSpans(n.slotOffs, n.slots, !!n.plannedSlots?.length, end)
-      : [];
+    const slotted = slotPiece !== undefined && (piece !== undefined || ids.length > 0);
+    // T-5891: a station whose platforms are on one track, edges laid on at most one side of it, and whose track doesn't
+    // split round a loop there (T-3564) has one box over that track (`oneBox`), laid over the base box below
+    const split = splits.stations.has(n.id);
+    const isOne = slotted && !split && !!oneTrack(n);
+    const spans = slotted && !isOne ? stationSpans(n.slotOffs, n.slots, !!n.plannedSlots?.length, end) : [];
     const sameSpans = (a: readonly PlatformSpan[] | undefined, b: readonly PlatformSpan[]) => {
       const na = a?.length ?? 0;
       if (na !== b.length) return false;
@@ -471,52 +480,50 @@ export function buildStations(
       }) : undefined;
       c = { platform: n.platform, lat: n.lat, first, ways: ids, ...(piece !== undefined ? { at: [p[0], p[1]] as [number, number], ...(n.line ? { srcLine: n.line } : {}) } : {}), ...(spans.length ? { spans } : {}), ax: sh.ax, ay: sh.ay, shape: [sh.mx, sh.my, sh.phi, half], line: platformPoints(sh), ...(extra ? { extra } : {}) };
     }
-    // T-3332: a one-track station on double track: the half of the box on its track's side (one over its own tracks
-    // is drawn there whole, T-4857)
-    const oneSide = n.one === 1 && n.oneHeading !== undefined && !c.spans?.length ? oneSideAlong(n.oneHeading, s.rightHand === false, c.ax, c.ay) : 0;
-    // T-3540: a station on single track with no passing loop has one platform, on its outside; one whose track
-    // splits round a loop keeps a platform each side, each way's trains stopping on their own track (T-3564)
     const pe = edgeEnds.get(piece ?? platformEdge.get(n.id) ?? -1);
-    const split = splits.stations.has(n.id);
-    const singleTrack = !oneSide && !split && !!pe && ids.every((id) => edgeEnds.get(id)?.tracks === 1);
-    // T-5159: a single-track anchor with laid faces (`n.faces`) draws its box on its laid side(s), not `stationOutside`
-    const singleFace = singleTrack && piece !== undefined && n.faces && n.faces.length >= 2 ? (n.faces[1] & 3) : 0;
-    const single = singleTrack && singleFace !== 3;
-    // (T-4153: kept while the edges, the stations' ways and its own piece are)
-    let out = 0;
-    if (!oneSide && single) {
-      if (singleFace === 1 || singleFace === 2) {
-        out = singleFace === 1 ? -1 : 1;
-        if (stDirty) outsideSeen.delete(n.id);
-      } else {
-        const k = cache.outside.get(n.id), same = !!k && k.side === side && k.ways === waysAt && k.c === c && k.rh === s.rightHand;
-        if (same) {
-          out = k!.v;
-          outsideSeen.set(n.id, k!);
-        } else {
-          // (T-4153: with the edges and nodes its way out read, so an edit that changes one marks it)
-          const edgesRead: number[] = [], nodesRead: number[] = [];
-          const at = (m: number, own?: ClockEdge[]) => {
-            nodesRead.push(m);
-            const v = own ?? edgesOf(m);
-            for (const e of v) edgesRead.push(e.id);
-            return v;
-          };
-          // (an anchor's one way out goes towards the piece's a end, along -c.axis, as if the piece ended at it)
-          const atHere = piece === undefined ? at : (m: number) => (m === n.id ? at(m, [pe!]) : at(m));
-          const wayHere = piece === undefined ? way : (m: number, id: number) => (m === n.id ? [0, 0, 0, -c.ax, -c.ay, 0] : way(m, id));
-          out = stationOutside(n.id, pe, atHere, wayHere, c.ax, c.ay, s.rightHand === false);
-          outsideSeen.set(n.id, { side, ways: waysAt, c, rh: s.rightHand, v: out, edges: edgesRead, nodes: nodesRead });
-        }
+    let outsideRead = false;
+    // T-3540: the drawn outside of a single-track stop with no laid face, along the base box's axis (T-4153: kept while
+    // the edges, the stations' ways and its own piece are)
+    const outside = (): number => {
+      if (!pe) return 0;
+      const base = c!, k = cache.outside.get(n.id);
+      outsideRead = true;
+      if (k && k.side === side && k.ways === waysAt && k.c === base.line && k.rh === s.rightHand) {
+        outsideSeen.set(n.id, k);
+        return k.v;
       }
-    } else if (stDirty) outsideSeen.delete(n.id);
-    const sideOf = oneSide || out;
+      // (T-4153: with the edges and nodes its way out read, so an edit that changes one marks it)
+      const edgesRead: number[] = [], nodesRead: number[] = [];
+      const at = (m: number, own?: ClockEdge[]) => {
+        nodesRead.push(m);
+        const v = own ?? edgesOf(m);
+        for (const e of v) edgesRead.push(e.id);
+        return v;
+      };
+      // (an anchor's one way out goes towards the piece's a end, along -c.axis, as if the piece ended at it)
+      const atHere = piece === undefined ? at : (m: number) => (m === n.id ? at(m, [pe]) : at(m));
+      const wayHere = piece === undefined ? way : (m: number, id: number) => (m === n.id ? [0, 0, 0, -base.ax, -base.ay, 0] : way(m, id));
+      const v = stationOutside(n.id, pe, atHere, wayHere, base.ax, base.ay, s.rightHand === false);
+      outsideSeen.set(n.id, { side, ways: waysAt, c: base.line, rh: s.rightHand, v, edges: edgesRead, nodes: nodesRead });
+      return v;
+    };
+    const one = isOne ? oneBox(n, outside, !!(n.kind || n.brtStation), end) : null;
+    if (!outsideRead && stDirty) outsideSeen.delete(n.id);
+    if (one) {
+      const was = c.one;
+      if (!was || was.side !== one.side || was.use !== one.use || was.trackOff !== one.trackOff || !sameSpans([was.span], [one.span])) {
+        const base: PlatformShape = { mx: c.shape[0], my: c.shape[1], ax: c.ax, ay: c.ay, phi: c.shape[2], pts: c.line };
+        const { sh, half } = spanBox(base, 1 / Math.cos(n.lat * Math.PI / 180), one.span);
+        c = { ...c, one: { ...one, shape: [sh.mx, sh.my, sh.phi, half], line: platformPoints(sh) } };
+      }
+    } else if (c.one) c = { ...c, one: undefined };
+    const box = c.one ?? c;
     stationsSeen.set(n.id, c);
     stationAxis[i * 2] = c.ax;
     stationAxis[i * 2 + 1] = c.ay;
-    stationShape.set(c.shape, i * 4);
-    stationLine.set(c.line, i * 2 * PLATFORM_POINTS);
-    stations.set([p[0], p[1], ((served.get(n.id) ?? 0) > 1 ? 1 : 0) | (n.stationBuilt ? 0 : 2) | (lined.has(n.id) ? 4 : 0) | (n.stationOff ? 8 : 0) | ((pe?.tracks === 2 && !oneSide) || split ? 16 : 0) | (sideOf ? ST_ONE | (sideOf < 0 ? ST_ONE_NEG : 0) : 0) | (single ? ST_SINGLE | ST_ONE_MID : 0) | spanFlags(c.spans?.[0]) | (n.kind || n.brtStation ? ST_TRAM : 0) | (hasUpgrade(n.upgrades, UPGRADE.waitingRoom) ? ST_ROOM : 0) | (hasUpgrade(n.upgrades, UPGRADE.parkRide) ? ST_PARK : 0) | (hasUpgrade(n.upgrades, UPGRADE.terminal) ? ST_TERMINAL | (ids.length === 1 && piece === undefined ? ST_BUFFER : 0) : 0)], i * 3);
+    stationShape.set(box.shape, i * 4);
+    stationLine.set(box.line, i * 2 * PLATFORM_POINTS);
+    stations.set([p[0], p[1], ((served.get(n.id) ?? 0) > 1 ? 1 : 0) | (n.stationBuilt ? 0 : 2) | (lined.has(n.id) ? 4 : 0) | (n.stationOff ? 8 : 0) | ((pe?.tracks === 2 && !one) || split ? 16 : 0) | (one ? ST_ONE | (one.side < 0 ? ST_ONE_NEG : 0) : 0) | spanFlags(boxSpans(c)[0]) | (n.kind || n.brtStation ? ST_TRAM : 0) | (hasUpgrade(n.upgrades, UPGRADE.waitingRoom) ? ST_ROOM : 0) | (hasUpgrade(n.upgrades, UPGRADE.parkRide) ? ST_PARK : 0) | (hasUpgrade(n.upgrades, UPGRADE.terminal) ? ST_TERMINAL | (ids.length === 1 && piece === undefined ? ST_BUFFER : 0) : 0)], i * 3);
     return c !== prevC;
   };
   let stPatch: NetPatch["stations"];
@@ -574,6 +581,13 @@ export function buildStations(
     const n = st[i];
     if (n.brtStation || n.port) continue;
     const flags = Math.round(stations[i * 3 + 2]);
+    const pack = (mode: number, u0: number, u1: number) => mode | ((u0 & 3) << 3) | ((u1 & 3) << 5);
+    // T-5891: a one-platform box's one strip, from its track out to its rim on its platform's side
+    const one = stationsSeen.get(n.id)?.one;
+    if (one) {
+      platOut.push(i, pack(3, one.side > 0 ? one.use : 0, one.side < 0 ? one.use : 0), -(one.trackOff - one.span.off) / Math.cos(n.lat * Math.PI / 180), one.side);
+      continue;
+    }
     const piece = n.anchor !== undefined && edgeEnds.has(n.anchor) ? n.anchor : undefined;
     const pe0 = piece !== undefined ? edgeEnds.get(piece) : undefined;
     if (pe0 && n.faces?.length) {
@@ -585,13 +599,8 @@ export function buildStations(
           const sl = n.faces[k];
           if (sl >= 0 && sl < nTracks) faceOf[sl] |= n.faces[k + 1];
         }
-        if (nTracks === 1 && (faceOf[0] & 3) === 0) {
-          const u = ((faceOf[0] >> 2) & 3) || ((faceOf[0] >> 4) & 3);
-          faceOf[0] = (flags & ST_ONE_NEG) !== 0 ? (1 | (u << 2)) : (2 | (u << 4));
-        }
         const each = drawnEach(pe0, edgeDraw.get(piece!));
         const perM = 1 / Math.cos(n.lat * Math.PI / 180);
-        const pack = (mode: number, u0: number, u1: number) => mode | ((u0 & 3) << 3) | ((u1 & 3) << 5);
         const spans = stationsSeen.get(n.id)?.spans;
         const emitRun = (target: number[], boxIdx: number, lo: number, hi: number, boxOff: number) => {
           const yAt = (sl: number) => -(offs[sl] - boxOff) * perM;
@@ -626,11 +635,7 @@ export function buildStations(
         continue;
       }
     }
-    if ((flags & 16) !== 0) {
-      platOut.push(i, 4, 0, -1, i, 4, 0, 1);
-    } else if ((flags & ST_ONE) !== 0) {
-      platOut.push(i, 4, (flags & ST_SINGLE) !== 0 ? 1 : 0, (flags & ST_ONE_NEG) !== 0 ? -1 : 1);
-    }
+    if ((flags & 16) !== 0) platOut.push(i, 4, 0, -1, i, 4, 0, 1);
   }
   const stationPlatforms = new Float32Array(platOut);
   const extraBoxes: ExtraStationBoxes | undefined = extraList.length ? (() => {
@@ -667,7 +672,7 @@ export function buildStations(
       const n = st[idx];
       const offs = n.slotOffs;
       if (!offs || slot < 0 || slot >= offs.length) return 0;
-      const boxOff = stationsSeen.get(n.id)?.spans?.[0]?.off ?? 0;
+      const boxOff = boxSpans(stationsSeen.get(n.id))[0]?.off ?? 0;
       return offs[slot] - boxOff;
     };
     for (let k = 0; k + 8 < s.wedges.length; k += 9) {

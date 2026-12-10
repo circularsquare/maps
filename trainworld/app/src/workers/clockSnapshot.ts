@@ -436,7 +436,7 @@ const stationOf = (n: NodeRow): StationInput => {
 };
 const nodeOf = (n: NodeRow): TrackNode => {
   let v = nodeViews.get(n);
-  if (!v) nodeViews.set(n, v = { id: n.id, x: n.x, y: n.y, lng: n.lng, lat: n.lat, level: n.level as any, ports: n.ports, builtPorts: n.builtPorts, flying: n.flying, platform: n.platform, ...(n.bus ? { bus: true as const } : {}), ...(n.port ? { port: true as const } : {}), ...(n.brtStation ? { brtStation: true as const } : {}), ...(n.kind ? { kind: n.kind } : {}), ...(n.anchor !== undefined ? { anchor: n.anchor } : {}), ...(n.slotsOn !== undefined ? { slotsOn: n.slotsOn } : {}), ...(n.placeSlots ? { placeSlots: n.placeSlots } : {}), ...(n.slots ? { slots: n.slots } : {}), ...(n.slotOffs ? { slotOffs: n.slotOffs } : {}) });
+  if (!v) nodeViews.set(n, v = { id: n.id, x: n.x, y: n.y, lng: n.lng, lat: n.lat, level: n.level as any, ports: n.ports, builtPorts: n.builtPorts, flying: n.flying, platform: n.platform, ...(n.bus ? { bus: true as const } : {}), ...(n.port ? { port: true as const } : {}), ...(n.brtStation ? { brtStation: true as const } : {}), ...(n.kind ? { kind: n.kind } : {}), ...(n.anchor !== undefined ? { anchor: n.anchor } : {}), ...(n.slotsOn !== undefined ? { slotsOn: n.slotsOn } : {}), ...(n.placeSlots ? { placeSlots: n.placeSlots } : {}), ...(n.slots ? { slots: n.slots } : {}), ...(n.slotOffs ? { slotOffs: n.slotOffs } : {}), ...(n.faces ? { faces: n.faces } : {}) });
   return v;
 };
 /** whether `lastStations` ascend by number (a laid list does when the one it was laid on did) */

@@ -23,7 +23,7 @@ import { type ClockEdge, type ClockNode, type RoadStationAt, type StationBox } f
 import { PICK_COL, PICK_HDR, STATION_PICK_HEADER, STATION_PICK_STRIDE } from "../workers/infoRows";
 import { kAtY, toLngLat, toLocal } from "./geo";
 import { nodesNear } from "./snapIndex";
-import { drawnEach, oneSideAlong, standardLayout, stationSpans } from "./trackStrokes";
+import { drawnEach, oneBox, standardLayout, stationSpans } from "./trackStrokes";
 import { type TrackEdge, type TrackNode } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
@@ -384,7 +384,7 @@ export function svgMark(tk: Tools, kids: string[], back: boolean): SVGSVGElement
 
 export function placePending(tk: Tools) {
   for (const { b, el } of tk.pendingSt) {
-    const shape = ghostShape(tk, b.lx, b.ly, b.ways, b.perM, b.plat, b.side, b.tram, b.mid, b.span, b.way);
+    const shape = ghostShape(tk, b.lx, b.ly, b.ways, b.perM, b.plat, b.side, b.tram, b.span, b.way);
     placeAt(el, shape.x, shape.y, 0, 0, false);
     ghostPath(tk, el.firstElementChild as SVGPathElement, shape);
   }
@@ -393,12 +393,12 @@ export function placePending(tk: Tools) {
 /** The box of a station to place, from the same `stationShape` call as a built one (renderer.ts's
  * stationShapeAt), so the ghost, the pending mark and the station keep one width: always the full
  * box at its true length, whatever the zoom (T-311), the map's own style drawing dots below STATION_BOX_ZOOM; `span`: over
- * which tracks of a piece of 3 or more (T-4857) */
-export function ghostShape(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, plat: number, side: number, tram: boolean, mid = false, span: PlatformSpan | null = null, way?: ArrayLike<number>) {
+ * which tracks of a piece of 3 or more (T-4857); `side`: a one-platform box's platform side (`oneBox`), 0 none */
+export function ghostShape(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, plat: number, side: number, tram: boolean, span: PlatformSpan | null = null, way?: ArrayLike<number>) {
   const style = { ...tk.overlay.renderer.stationStyle, boxes: true };
   const halfM = plat / 2 * perM;
   const { sh, half } = spanBox(boxLineShape(way, ways, halfM), perM, span);
-  return stationShape(lx, ly, sh, half, (x, y) => tk.screen(x, y), style, false, side, { tram, mid, hemmed: !!span?.hemmed });
+  return stationShape(lx, ly, sh, half, (x, y) => tk.screen(x, y), style, false, side, { tram, hemmed: !!span?.hemmed });
 }
 
 /** A ghost's outline, as wide as a built station's rim and inside the box's edge as that is (a stroke is
@@ -461,9 +461,10 @@ export function stationGhost(tk: Tools, h: Exclude<Snap,{kind:"free"}>) {
   tk.lastBoxAt=b?h:null;
   if (!at || !b) return;
   const plat=v?.ok && here ? mergePlat(h, pick, tk.platFor(h)) : tk.platFor(h);
-  const { runs, offs, faces, each } = pickSpans(tk, at, pick);
+  const outside=()=>b.outside?.(boxLineShape(way, b.ways, plat / 2 * b.perM)) ?? 0;
+  const { runs, offs, faces, each, side } = pickSpans(tk, at, pick, outside);
   const span=runs.length ? runs[0].span : null;
-  const shape=boxGhost(tk, at.lx,at.ly,b.ways,b.perM,v?.ok===false,plat,b.double,b.outside,false,span,way);
+  const shape=boxGhost(tk, at.lx,at.ly,b.ways,b.perM,v?.ok===false,plat,side,false,span,way);
   const multi = runs.length > 1 || (runs.length === 1 && runs[0].have);
   if (multi) {
     if (tk.lastBox) tk.lastBox.spans = runs.map((r) => r.span);
@@ -477,11 +478,12 @@ type PickRun = { span: PlatformSpan; have: boolean; lo: number; hi: number };
 
 /** T-4857, T-5063, T-5069, T-5253: ghost box span(s) and per-track faces across a piece of 3+ tracks, spread/wide
  * tracks, across pieces, subset picks (e.g. 1 of 2 tracks), or merges: one plain-rectangle box per contiguous run of
- * picked tracks, leaving uncovered tracks bare; empty runs on full plain 1/2-track non-merge pieces. */
-function pickSpans(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[] | undefined): { runs: PickRun[]; offs: number[]; faces: number[]; each: boolean } {
-  if (!pick || h.kind !== "edge") return { runs: [], offs: [], faces: [], each: false };
+ * picked tracks, leaving uncovered tracks bare; empty runs on full plain 1/2-track non-merge pieces. T-5891: one new
+ * platform alone is its one box (`oneBox`, `outside` as there), `side` its platform's side. */
+function pickSpans(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[] | undefined, outside: () => number): { runs: PickRun[]; offs: number[]; faces: number[]; each: boolean; side: number } {
+  if (!pick || h.kind !== "edge") return { runs: [], offs: [], faces: [], each: false, side: 0 };
   const cw = clickWorld(), e = cw ? edgeOf(cw, h.edge) : undefined;
-  if (!e) return { runs: [], offs: [], faces: [], each: false };
+  if (!e) return { runs: [], offs: [], faces: [], each: false, side: 0 };
   const offs: number[] = [], states: number[] = [], faces: number[] = [], slots: number[] = [];
   let hasNew = false, hasHave = false;
   for (let i = 0, k = STATION_PICK_HEADER; k + STATION_PICK_STRIDE - 1 < pick.length; i++, k += STATION_PICK_STRIDE) {
@@ -493,14 +495,16 @@ function pickSpans(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[]
     if (st === 1) hasNew = true;
     else if (st === 2) hasHave = true;
   }
-  if (!slots.length) return { runs: [], offs: [], faces: [], each: false };
+  if (!slots.length) return { runs: [], offs: [], faces: [], each: false, side: 0 };
+  const one = hasNew && !hasHave ? oneBox({ slotOffs: offs, slots, faces: [slots[0], faces[slots[0]]] }, outside, stationOnTram.peek()) : null;
+  if (one) return { runs: [{ span: one.span, have: false, lo: slots[0], hi: slots[0] }], offs, faces, each: true, side: one.side };
   // T-4827: more rows than the piece has tracks (across pieces beside it)
   const across = pick[PICK_HDR.count] > e.tracks;
   const subset = slots.length < offs.length;
   const baseEach = drawnEach(e, tk.pickNet?.edgeDraw?.get(h.edge));
   // T-5126, T-5253: plain 1-track and standard 4 m full 2-track non-merge pieces use the standard full box
   if (!across && standardLayout(offs) && !subset && !(hasNew && hasHave)) {
-    return { runs: [], offs, faces, each: baseEach };
+    return { runs: [], offs, faces, each: baseEach, side: 0 };
   }
   const each = across || subset || (hasNew && hasHave) || baseEach;
   const runs: PickRun[] = [];
@@ -516,7 +520,7 @@ function pickSpans(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[]
       prev = s;
     }
     runs.push({ span: spanForRun(offs, start, prev), have: !hasNew, lo: start, hi: prev });
-    return { runs, offs, faces, each };
+    return { runs, offs, faces, each, side: 0 };
   }
   for (let a = 0; a < states.length; ) {
     const st = states[a];
@@ -526,7 +530,7 @@ function pickSpans(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[]
     runs.push({ span: spanForRun(offs, a, b), have: st === 2, lo: a, hi: b });
     a = b + 1;
   }
-  return { runs, offs, faces, each };
+  return { runs, offs, faces, each, side: 0 };
 }
 
 /** T-5069, T-5063: replace the single ghost box with per-run boxes (blue for new platforms, lighter blue for existing
@@ -548,7 +552,7 @@ function mergeBoxes(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNullabl
   const tram = stationOnTram.peek();
   const kids: SVGElement[] = [];
   for (const { span, have } of runs) {
-    const rs = ghostShape(tk, h.lx, h.ly, b.ways, b.perM, plat, 0, tram, false, span, way);
+    const rs = ghostShape(tk, h.lx, h.ly, b.ways, b.perM, plat, 0, tram, span, way);
     const p = document.createElementNS(NS, "path");
     ghostPath(tk, p, rs);
     p.setAttribute("transform", `translate(${rs.x - shape.x},${rs.y - shape.y})`);
@@ -595,7 +599,7 @@ function ghostPlatforms(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNul
   const boxes: { span: PlatformSpan | null; lo: number; hi: number }[] = runs.length ? runs : [{ span: null, lo: 0, hi: faces.length - 1 }];
   const kids: SVGElement[] = [];
   for (const box of boxes) {
-    const rs = multi && box.span ? ghostShape(tk, h.lx, h.ly, b.ways, b.perM, plat, 0, tram, false, box.span, way) : shape;
+    const rs = multi && box.span ? ghostShape(tk, h.lx, h.ly, b.ways, b.perM, plat, 0, tram, box.span, way) : shape;
     const hw = rs.halfWidth;
     const boxOff = box.span ? box.span.off : 0;
     const yAt = (sl: number) => -(offs[sl] - boxOff) * pxPerM;
@@ -723,18 +727,18 @@ export function placedBox(tk: Tools, p: Exclude<Snap,{kind:"free"}>): StationBox
   const ae=slotPiece!==undefined?w.edges.find((e)=>e.id===slotPiece):undefined;
   const slotPts=slotPiece!==undefined?tk.pickNet?.edgePts.get(slotPiece):undefined;
   const end=node.anchor===undefined&&ae&&slotPts?{first:b.ways[0],pts:slotPts,atA:ae.a===node.id}:undefined;
-  const spans=stationSpans(node.slotOffs,node.slots,false,end);
-  const one=!spans.length && st?.one===1 && st.oneHeading!==undefined ? oneSideAlong(st.oneHeading,rightHand.peek()===false,sh.ax,sh.ay) : 0;
-  const side=one||b.outside?.(sh)||0;
-  return {lx:x,ly:y,ways:b.ways,perM:b.perM,plat:node.platform,side,tram:!!node.kind||!!node.brtStation,mid:!one&&side!==0,...(spans.length?{spans}:{}),...(way?{way}:{})};
+  const tram=!!node.kind||!!node.brtStation;
+  const one=oneBox(node,()=>b.outside?.(sh)??0,tram,end);
+  const spans=one?[one.span]:stationSpans(node.slotOffs,node.slots,false,end);
+  return {lx:x,ly:y,ways:b.ways,perM:b.perM,plat:node.platform,side:one?.side??0,tram,...(spans.length?{spans}:{}),...(way?{way}:{})};
 }
 
 /** How far from its spot a station placed on an edge may be found on the tools' map, m */
 const PLACED_NEAR_M = 5;
 
-/** What a station's box at spot `h` is laid along on the tools' map: the track either way from it, whether it is double,
- * and its outside side on single track; null where the map has no track there */
-function boxParts(tk: Tools, h: Exclude<Snap,{kind:"free"}>): { ways: ArrayLike<number>[]; perM: number; double: boolean; outside: ((sh: PlatformShape) => number) | null } | null {
+/** What a station's box at spot `h` is laid along on the tools' map: the track either way from it, and its outside side
+ * on single track; null where the map has no track there */
+function boxParts(tk: Tools, h: Exclude<Snap,{kind:"free"}>): { ways: ArrayLike<number>[]; perM: number; outside: ((sh: PlatformShape) => number) | null } | null {
   const n=tk.pickNet,w=clickWorld();
   if (!n || !w) return null;
   // T-4671: a station inside a piece has no track end at it; the piece it stands in is its one track
@@ -759,18 +763,16 @@ function boxParts(tk: Tools, h: Exclude<Snap,{kind:"free"}>): { ways: ArrayLike<
     ? pts ? waysFrom(pts,h.lx,h.ly) : []
     : anchor!==undefined&&candidates[0]===anchor ? []
     : candidates.map((id)=>{ const e=edgeOf(w,id), p=n.edgePts.get(id); return !e||!p?new Float32Array(0):e.a===h.node?p:reversed(p); });
-  // on quad track the pair clicked only (T-1687); T-3332: a one-track station's half on double track
-  const double=candidates.some((id)=>edgeOf(w,id)?.tracks===2);
-  // network.ts's `single`: every track under the platform is single
   const ends=candidates.map((id)=>edgeOf(w,id));
   // a snap made before an undo can name track the undo took away: no ghost until the next snap
   if (!ends.length||!ends.every((e):e is TrackEdge=>!!e)) return null;
-  const single=!double&&ends.every((e)=>e.tracks===1);
+  // (every track under the platform single)
+  const single=ends.every((e)=>e.tracks===1);
   const outside=single?(sh:PlatformShape)=>outsideSide(tk, h,ends,ways,sh):null;
-  return {ways,perM,double,outside};
+  return {ways,perM,outside};
 }
 
-/** The side of its platform a station on one-way single track (or single track joining double) draws its one bar, from the same `stationOutside` a
+/** The side of its track a station on one-way single track (or single track joining double) draws its one platform, from the same `stationOutside` a
  * built one uses. Part way along an edge the new station's node is -1, with the edge's two halves either side. */
 export function outsideSide(tk: Tools, h: Exclude<Snap,{kind:"free"}>, ends: TrackEdge[], ways: ArrayLike<number>[], sh: PlatformShape): number {
   const clock=(e: TrackEdge, over: Partial<ClockEdge> = {}) => ({ ...e, off: !!e.off, hsr: !!e.hsr, kind: e.kind ?? 0, oneWay: e.oneWay ?? 0, join: e.join ?? 0, ...over }) as unknown as ClockEdge;
@@ -805,11 +807,12 @@ export function outsideSide(tk: Tools, h: Exclude<Snap,{kind:"free"}>, ends: Tra
 }
 
 /** The plain-rectangle platform ghost at (lx, ly) along `ways` (the track from the spot each way);
- * `span`: over which tracks of a piece of 3 or more / subset / spread (T-4857, T-5253). */
-export function boxGhost(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, bad: boolean, plat = tk.platFor(tk.stationSpot()), _double = false, _outside: ((sh: PlatformShape) => number) | null = null, tramLook = false, span: PlatformSpan | null = null, way?: ArrayLike<number>) {
+ * `span`: over which tracks of a piece of 3 or more / subset / spread (T-4857, T-5253); `side`: a one-platform box's
+ * platform side (T-5891), 0 none. */
+export function boxGhost(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, bad: boolean, plat = tk.platFor(tk.stationSpot()), side = 0, tramLook = false, span: PlatformSpan | null = null, way?: ArrayLike<number>) {
   const tram=tramLook||stationOnTram.peek();
-  tk.lastBox={lx,ly,ways,perM,plat,side:0,tram,mid:false,span,...(way?{way}:{})};
-  const shape=ghostShape(tk, lx,ly,ways,perM,plat,0,tram,false,span,way);
+  tk.lastBox={lx,ly,ways,perM,plat,side,tram,span,...(way?{way}:{})};
+  const shape=ghostShape(tk, lx,ly,ways,perM,plat,side,tram,span,way);
   tk.ghost ??= svgMark(tk, ["path"], false);
   tk.ring.style.display="none";
   tk.ghost.style.display="";

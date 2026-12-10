@@ -270,9 +270,9 @@ export interface ClockNode {
   /** T-5066: on a constructed anchor, the slots of platforms added as blueprint (`TrackApi.station_planned_slots`),
    * drawn as blueprint boxes beside the built station until Construct */
   plannedSlots?: number[];
-  /** T-5092, T-4998: an anchor's platforms' laid faces, `(slot, faces)` pairs (`TrackApi.station_faces`), bit 0 left and
-   * bit 1 right looking a to b (0 on legacy single track), plus bits 2-3 (left edge) and 4-5 (right edge) for each laid
-   * edge's use (0 both, 1 board, 2 alight), for drawing platform strips and edge marks on the map */
+  /** T-5092, T-4998: a home-piece station's platforms' laid faces, `(slot, faces)` pairs (`TrackApi.station_faces`), bit
+   * 0 left and bit 1 right looking a to b (0 on legacy single track), plus bits 2-3 (left edge) and 4-5 (right edge) for
+   * each laid edge's use (0 both, 1 board, 2 alight), for drawing platform strips, one-platform boxes and edge marks */
   faces?: number[];
   /** T-5226: legacy unfaced anchor station whose platforms can be upgraded to take up space */
   legacy?: true;
@@ -677,9 +677,9 @@ export type PaidFor = { line?: number; nodes?: number[]; edges?: number[] };
 
 /** T-4145: a station's box drawn ahead of the network: the station tool's ghost (`tk.lastBox`): its node in local units,
  * the track leaving it each way (local polylines from the node), local units a metre, platform metres, which side of
- * single track (0 both), tram, a one-track station's box centred; built: drawn as built, else as blueprint; span: over which
- * tracks of a piece of 3 or more (T-4857) */
-export interface StationBox { lx: number; ly: number; ways: ArrayLike<number>[]; perM: number; plat: number; side: number; tram: boolean; mid?: boolean; built?: boolean; span?: PlatformSpan | null; spans?: readonly PlatformSpan[]; /** T-5770: platform centre line from `TrackApi::platform_way`, `2 * PLATFORM_POINTS` local `(dx, dy)` offsets from `(lx, ly)` */ way?: ArrayLike<number> }
+ * a one-platform station the bulge sits on (0 none), tram; built: drawn as built, else as blueprint; span: over which
+ * tracks of a piece (T-4857) */
+export interface StationBox { lx: number; ly: number; ways: ArrayLike<number>[]; perM: number; plat: number; side: number; tram: boolean; built?: boolean; span?: PlatformSpan | null; spans?: readonly PlatformSpan[]; /** T-5770: platform centre line from `TrackApi::platform_way`, `2 * PLATFORM_POINTS` local `(dx, dy)` offsets from `(lx, ly)` */ way?: ArrayLike<number> }
 /** T-4145: how an edge is drawn ahead: built (blueprint no more), switched off or on, its level at each end, its track count */
 export interface EdgeLook {
   built?: boolean; off?: boolean; level?: [number, number]; tracks?: number;

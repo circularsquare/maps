@@ -27,7 +27,7 @@ import {
   type TrackStrokes,
 } from "./networkTypes";
 import { oneWayTrackChevrons } from "./oneWayMarks";
-import { platformSpans, runsAgainst, type PlatformSpan } from "./stationGeometry";
+import { platformSpans, runsAgainst, spanForRun, TRAM_BOX, type PlatformSpan } from "./stationGeometry";
 import { F_MEMBER } from "./strokeSlots";
 
 /** Stroke segments into typed arrays that grow by doubling (number[] pushes cost ~25 ms for a
@@ -567,10 +567,42 @@ export function ghostChevrons(s: Strokes, ways: ArrayLike<number> | undefined): 
   return out.length ? new Float32Array(out) : undefined;
 }
 
-/** T-3332: which side of a platform's axis (ax, ay), local units with y down, a one-track station's track
- * is on, from its trains' heading (rad, counter-clockwise from east) and the running side: 1 the + side
- * ((-ay, ax)), where trains along the axis keep right, -1 the other. */
-export function oneSideAlong(heading: number, left: boolean, ax: number, ay: number): number {
-  const along = Math.cos(heading) * ax - Math.sin(heading) * ay >= 0;
-  return along !== left ? 1 : -1;
+/** T-5891: a one-platform station's box, in its own frame (`stationSpans`'s mirror applied): its span, its platform's
+ * side of its axis (1 the + side, right looking along it, as ST_ONE; -1 the other, ST_ONE_NEG), its track's offset
+ * left of its axis, m, and its platform edge's use (`ClockNode.faces` bits 2-3 or 4-5) */
+export interface OneBox { span: PlatformSpan; side: 1 | -1; trackOff: number; use: number }
+
+/** What `oneBox` reads of a station's row (`ClockNode`, `TrackNode`). */
+export interface OneRow { slotOffs?: readonly number[]; slots?: readonly number[]; faces?: readonly number[] }
+
+/** T-5891: the one track a station's platforms are on (`OneRow.slots`) and its laid faces there (`OneRow.faces`); null
+ * with platforms on more than one track or edges laid both sides of it (an island: a plain box). A track whose way
+ * splits round a loop at the station (T-3564) is the caller's to rule out. */
+export function oneTrack(n: OneRow): { slot: number; face: number } | null {
+  const slot = n.slots?.length === 1 ? n.slots[0] : -1;
+  if (slot < 0 || n.slotOffs?.[slot] === undefined) return null;
+  let face = 0;
+  for (let k = 0; n.faces && k + 1 < n.faces.length; k += 2) if (n.faces[k] === slot) face = n.faces[k + 1];
+  return (face & 3) === 3 ? null : { slot, face };
+}
+
+/** T-5891: the one box of a one-platform station (`oneTrack`) over the piece its tracks lie on (`OneRow.slotOffs`, m
+ * left of its centre line): `spanForRun` over its track, reaching `ONE_FACE_RIM_M` on its platform's side, both sides
+ * `TRAM_BOX` of that for a tram stop. A track with no laid face (a legacy single-track stop) takes the drawn
+ * `outside()`, a side of the box's axis (0: none, no box). `end`: as `stationSpans`. Every one-platform box drawn (the
+ * map, the station tool's ghost and placed box, a box drawn ahead, a move's plan) comes from here. */
+export function oneBox(n: OneRow, outside: () => number, tram: boolean, end?: { first: ArrayLike<number>; pts: ArrayLike<number>; atA: boolean }): OneBox | null {
+  const t = oneTrack(n);
+  if (!t) return null;
+  const { slot, face } = t, offs = n.slotOffs!;
+  const back = !!end && runsAgainst(end.first, end.pts, end.atA), flip = back ? -1 : 1;
+  let sides = face & 3;
+  const use = sides === 1 ? (face >> 2) & 3 : sides === 2 ? (face >> 4) & 3 : ((face >> 2) & 3) || ((face >> 4) & 3);
+  if (!sides) {
+    const o = outside();
+    if (!o) return null;
+    sides = o * flip < 0 ? 1 : 2;
+  }
+  const s = spanForRun(offs, slot, slot, sides, tram ? TRAM_BOX : 1);
+  return { span: { ...s, off: flip * s.off }, side: (sides === 1 ? -flip : flip) as 1 | -1, trackOff: flip * offs[slot], use };
 }

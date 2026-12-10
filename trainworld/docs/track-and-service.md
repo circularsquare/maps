@@ -899,9 +899,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   show the way (`line_stop_ways`). Stored as the way along a fixed axis (`one_for_travel`: 1 eastward,
   north where the track runs due north-south, 2 the other way; save node flag bits 9-10, save level 18),
   not the physical side, so the running side picks the track and a running-side switch turns the way
-  round to keep the platform on its track (listed after the switch). On double track it is drawn as a thin bar
-  over its track with a small bulge at the middle on the platform's side, so it does not read as a box; the bulge is 0.18 of the platform half length each way, so it keeps its place against the box at every zoom. On two-way single track it is a
-  stop where trains cannot pass: drawn as plain single track (no T-3212 split), its bar centred on the track (T-3540, as every station on single track: ui-map.md "Stations"), and the single-track
+  round to keep the platform on its track (listed after the switch). It is drawn as every one-platform station is: one
+  box over its own track, wider on the platform's side, with a bulge there (ui-map.md "One-platform stations"). On two-way single track it is a
+  stop where trains cannot pass: drawn as plain single track (no T-3212 split), and the single-track
   section runs on through it (6.2); on one-way single track it is the one platform that track's
   station naturally is (players, 2026-11-13). Placed only on track running through, the same tracks
   both sides, or at the end of single track (`OneTrackHere`; T-3411). Priced as a single-track station; switching a built one to both

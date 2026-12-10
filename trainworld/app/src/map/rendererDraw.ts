@@ -17,7 +17,7 @@ import { profileLine } from "./profiles";
 import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
 import { DOUBLE_WIDTH, HOT_STATIONS, SEL_MAX, SEL_STRIDE, SINGLE_WIDTH, TRAM_WIDTH } from "./rendererShaders";
-import { LINE_PX, linePx, lineRampPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
+import { LINE_PX, lineRampPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
 import { hidden as vis } from "./visibility";
 import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, BP_NARROW, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, LANE_APART_PX, LANE_M, BAND_FOLD_PX, MUTE, BAND_GAP, smoothstep, laneState, laneOffPx, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
 import { seqFloats, type NetworkRenderer } from "./renderer";
@@ -67,19 +67,8 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   // a dot's rim is thinner than a box's (T-322)
   const ring = boxes ? stationRing(zoom) : dotRing(zoom);
   const boxLinePx = interp(BOX_WIDTH_ZOOM, LINE_PX), boxRingPx = stationRing(BOX_WIDTH_ZOOM);
-  // T-3332, T-3615: the track a one-track station's bar covers, rim included (its size is its box's, oneBar): the
-  // line through it until double track's two tracks part, then from the centre line out over its own track;
-  // single track (T-3540) either side of its line. As STROKE_VS draws them, lines and tram track narrower.
-  const ls = laneState(zoom), wl = wLine / dpr, lt = ls.share * ls.gap;
-  const cover = (tram: boolean) => {
-    const tw = tram ? TRAM_WIDTH : 1, core = tram ? wl * TRAM_WIDTH : linePx(zoom, 1, k);
-    const d = 0.5 * (core + ls.grow * Math.max(0, ls.gap + lt * tw - core)) + ring;
-    return { single: 0.5 * Math.max(core, lt * tw) + ring, inner: (1 - ls.t) * d, outer: d };
-  };
-  const cr = cover(false), ct = cover(true);
-  const one = { inner: cr.inner, outer: cr.outer, innerTram: ct.inner, outerTram: ct.outer };
-  const oneMid = { inner: cr.single, outer: cr.single, innerTram: ct.single, outerTram: ct.single };
-  rnd.stationStyle = { boxes, radius: stationRadii(zoom, opt.dotScale ?? 1), linePx: wl, ringPx: ring, boxLinePx, boxRingPx, hidden, one, oneMid };
+  const wl = wLine / dpr;
+  rnd.stationStyle = { boxes, radius: stationRadii(zoom, opt.dotScale ?? 1), linePx: wl, ringPx: ring, boxLinePx, boxRingPx, hidden };
   const project = projector(rnd, cam, a, vp[0] / dpr, vp[1] / dpr);
   // T-3481: on-screen sizes are measured at the view's middle (local units), never at a station,
   // which can be in another city behind the globe (NaN) or where the globe's blend squeezes it
@@ -525,8 +514,6 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     // local units per px at BOX_WIDTH_ZOOM (the box's width, T-204)
     const unitAtBox = unitPerPxAt(BOX_WIDTH_ZOOM) / dpr;
     gl.uniform2f(su.u_fixed, (boxHalfPxAtBoxZoom({ boxLinePx, boxRingPx }) - (opt.boxShrinkPx ?? 0)) * dpr, unitAtBox);
-    for (const [loc, c] of [[su.u_one, rnd.stationStyle.one], [su.u_one_mid, rnd.stationStyle.oneMid]] as const)
-      gl.uniform4f(loc, (c?.inner ?? 0) * dpr, (c?.outer ?? 0) * dpr, (c?.innerTram ?? 0) * dpr, (c?.outerTram ?? 0) * dpr);
     gl.bindVertexArray(rnd.stationVao);
     gl.uniform1f(su.u_pixel, dpr);
     gl.uniform1i(su.u_layer, 0);
@@ -821,8 +808,6 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         gl.uniform2f(pu.u_viewport, vp[0], vp[1]);
         gl.uniform1f(pu.u_ring, ring * dpr);
         gl.uniform2f(pu.u_fixed, (boxHalfPxAtBoxZoom({ boxLinePx, boxRingPx }) - (opt.boxShrinkPx ?? 0)) * dpr, unitAtBox);
-        for (const [loc, c] of [[pu.u_one, rnd.stationStyle.one], [pu.u_one_mid, rnd.stationStyle.oneMid]] as const)
-          gl.uniform4f(loc, (c?.inner ?? 0) * dpr, (c?.outer ?? 0) * dpr, (c?.innerTram ?? 0) * dpr, (c?.outerTram ?? 0) * dpr);
         gl.uniform1i(pu.u_pass, stPass);
         gl.uniform1i(pu.u_no_bp, vis.blueprints ? 1 : 0);
         gl.uniform1f(pu.u_pixel, dpr);

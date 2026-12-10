@@ -15,7 +15,7 @@ import { LEVEL_OF_GLSL } from "./levelCode";
 import { LEVEL_MAX } from "../game/types";
 import { BAY_RUNS_ON, TURNBACK_M } from "./terminalBays";
 import { TAIL_N, TAIL_ROW, tailGlsl } from "./lineTails";
-import { BOX_HW_GLSL, ONE_BULGE_K, ONE_BUMP, ONE_END, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_ROOM, ST_SINGLE, ST_TERMINAL, ST_TRAM, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
+import { BOX_HW_GLSL, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, ST_TRAM, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PROFILES_PER_LINE, PROFILES_PER_RUN } from "./profiles";
 import { LINE_K, TRACK_K } from "./strokeWidth";
 
@@ -626,10 +626,8 @@ flat out vec4 v_crowd;
 flat out vec4 v_scr;     // a dot's frame on the screen (T-553): where its x and y axes point, as
                          // (x.x, y.x, x.y, y.y) with the screen's y up, so a pie can start at 12 o'clock
 flat out float v_lane;   // 1 on double track: a platform each side of its two tracks close in (T-658); 2 with passing tracks (T-2249);
-                         // a one-track station (T-3332): +-(10 + how far its band's middle is off the centre line, px), + or - its side
-uniform vec4 u_one;      // T-3332, T-3615: the track a one-track station's bar covers from the centre line, away from its platform's side and towards it, px; rail (xy) and tram (zw)
-uniform vec4 u_one_mid;  // T-3540: the same on track drawn as one (ST_ONE_MID)
-flat out vec2 v_bulge;   // a one-track station's bulge: how far it sticks out and its half length, px, 0 none
+                         // a one-platform station (T-3332, T-5891): +3 or -3, its platform's side
+flat out vec2 v_bulge;   // a one-platform station's bulge: how far it sticks out and its half length, px, 0 none
 uniform highp int u_hot_st[${HOT_STATIONS}]; // the hovered stations (T-730), u_hot_n of them
 uniform highp int u_hot_n;
 flat out float v_hot;
@@ -673,8 +671,8 @@ void main() {
   // zoomed out a dot's pie is its platforms' crowd (T-228, T-553): the fullest side's share, and
   // whether it is full
   if (!boxes) v_crowd = vec4(a_dcrowd, 0.0, 0.0);
-  // T-3540: a station on single track has one platform, filled as its fuller side (as its dot is)
-  else if ((flags & ${ST_SINGLE}) != 0) v_crowd = vec4(vec2(max(a_crowd.x, a_crowd.y)), vec2(max(a_crowd.z, a_crowd.w)));
+  // T-3540, T-5891: a one-platform station's riders, both ways' on single track, fill it as its fuller side (as its dot is)
+  else if ((flags & ${ST_ONE}) != 0) v_crowd = vec4(vec2(max(a_crowd.x, a_crowd.y)), vec2(max(a_crowd.z, a_crowd.w)));
   vec2 mid = a_st.xy + a_shape.xy;
   vec4 c = project(mid);
   vec4 e = project(mid + a_axis);
@@ -691,7 +689,6 @@ void main() {
   // it keeps one shape from there in; further out it keeps that width on screen (T-553)
   float perLoc = axisLoc > 1e-9 ? len / axisLoc : 0.0;
   float hw = boxHalfPx(a_shape.w * perLoc, perLoc, flags, boxes);
-  bool tramBox = (flags & ${ST_TRAM}) != 0;
   // a dot covers a plain line through it as drawn now
   float cover = 0.3 * u_line + u_ring + u_pixel;
   float hl = max(len, hw);
@@ -725,22 +722,14 @@ void main() {
     // never shorter than it is wide: the end stretches carry on
     float ext = hl - 0.5 * total;
     v_size = vec3(hl, hw, 0.0);
-    // T-3332: a one-track station: a thin bar on its track with a bulge at the middle on its side (the
-    // fragment shader moves the band and adds the bulge; the quad keeps room for both)
+    // T-3332, T-5891: a one-platform station's bulge at the middle on its platform's side, its depth a share of its
+    // box's true width (stationGeometry.ts stationShape; the quad keeps room for it)
     float room = hw;
-    // (a one-platform station's bar: its middle across, signed, and half width; its waiting room joins it)
-    vec2 oneBar = vec2(0.0, hw);
     if ((flags & ${ST_ONE}) != 0) {
-      // (T-3615: sized by its box, as stationGeometry.ts oneBar; T-3540: on track drawn as one)
-      vec4 cov4 = (flags & ${ST_ONE_MID}) != 0 ? u_one_mid : u_one;
-      vec2 cov = tramBox ? cov4.zw : cov4.xy;
-      float span = cov.x + cov.y, ends = max(${(2 * ONE_END).toFixed(2)} * hw, span), bump = max(${(2 * ONE_BUMP).toFixed(2)} * hw + span, ends);
-      vec3 bar = vec3(0.5 * ends - cov.x, 0.5 * ends, bump - ends);
-      v_size.y = bar.y;
-      v_bulge = vec2(bar.z, ${ONE_BULGE_K.toFixed(2)} * hl);
-      v_lane = ((flags & ${ST_ONE_NEG}) != 0 ? -1.0 : 1.0) * (10.0 + bar.x);
-      room = bar.x + bar.y + bar.z;
-      oneBar = vec2(((flags & ${ST_ONE_NEG}) != 0 ? -1.0 : 1.0) * bar.x, bar.y);
+      float depth = ${(2 * ONE_BULGE_SHARE).toFixed(2)} * a_shape.w * perLoc;
+      v_bulge = vec2(depth, ${ONE_BULGE_K.toFixed(2)} * hl);
+      v_lane = (flags & ${ST_ONE_NEG}) != 0 ? -3.0 : 3.0;
+      room = hw + depth;
     }
     lo = mn.y - room - ext - 1.0;
     hi = mx.y + room + ext + 1.0;
@@ -764,7 +753,7 @@ void main() {
       if (nl.y * ((flags & ${ST_FLIP}) != 0 ? 1.0 : -1.0) < 0.0) nl = -nl;
       float l = clamp(0.35 * hl, 1.2 * hw, 2.5 * hw), d = hw, at = 0.0;
       float edge = min(min(dot(centreAt(q, at - l) - qm, nl), dot(centreAt(q, at) - qm, nl)), dot(centreAt(q, at + l) - qm, nl));
-      vec2 rc = qm + dl * at + nl * (edge + dot(nl, vec2(0.0, oneBar.x)) + oneBar.y - 2.0 * u_ring - u_pixel + d);
+      vec2 rc = qm + dl * at + nl * (edge + hw - 2.0 * u_ring - u_pixel + d);
       shift = along * rc.x + across * rc.y;
       ra = along * dl.x + across * dl.y;
       rn = along * nl.x + across * nl.y;
@@ -882,11 +871,9 @@ void main() {
         : centrePoint(v_inst, i, v_at.xy, v_at.zw, v_scr.xz, v_scr.yw);
     }
     f = polyFrame(v_p, q);
-    // T-3332: a one-track station's band, off the centre line towards its side
-    if (abs(v_lane) > 2.5) f.y -= sign(v_lane) * (abs(v_lane) - 10.0);
   }
   float d = v_dot > 0.0 ? length(v_p) - v_dot : boxSdf(f, v_size.xy);
-  // T-3332: the bulge on a one-track station's side, a box from the bar's inner edge out
+  // T-3332: the bulge on a one-platform station's side, a box from the box's far edge out
   if (v_dot <= 0.0 && v_bulge.x > 0.0) {
     float bl = v_bulge.y;
     d = min(d, boxSdf(vec2(f.x, f.y - sign(v_lane) * 0.5 * v_bulge.x), vec2(bl, v_size.y + 0.5 * v_bulge.x)));
@@ -936,7 +923,7 @@ void main() {
     // close in on double track (T-658) each side's riders stand on their own platform, from its
     // track out to the rim: the + side's trains travel along the axis, keeping right, so their
     // track and platform are on the + side
-    // a one-track station (T-3332): its one platform's riders over the whole of its half box
+    // a one-platform station (T-3332): its one platform's riders over the whole of its box
     bool one = abs(v_lane) > 2.5;
     vec4 cr = !one ? v_crowd : v_lane < 0.0 ? v_crowd.yyww : v_crowd.xxzz;
     float tl = one ? 0.0 : u_lanes.y * min(v_lane, 1.0);
@@ -957,8 +944,6 @@ ${PROJECT_GLSL}
 uniform vec2 u_viewport;
 uniform float u_ring;
 uniform vec2 u_fixed;
-uniform vec4 u_one;
-uniform vec4 u_one_mid;
 uniform highp int u_pass;
 uniform highp int u_no_bp;
 uniform float u_pixel;
@@ -997,7 +982,6 @@ void main() {
   float axisLoc = length(a_axis);
   float perLoc = axisLoc > 1e-9 ? len / axisLoc : 0.0;
   float hw = boxHalfPx(a_shape.w * perLoc, perLoc, flags, true);
-  bool tramBox = (flags & ${ST_TRAM}) != 0;
   float gap = 0.75 * u_pixel;
   float rimGap = u_ring + 2.0 * u_pixel;
   float singleH = u_track_w.x, dblOut = u_track_w.y;
@@ -1022,12 +1006,6 @@ void main() {
     float dir = a_plat.w;
     float trackEdge = a_plat.z > 0.5 ? singleH : dblOut;
     float outerEdge = hw - rimGap;
-    if ((flags & ${ST_ONE}) != 0) {
-      vec4 cov4 = (flags & ${ST_ONE_MID}) != 0 ? u_one_mid : u_one;
-      vec2 cov = tramBox ? cov4.zw : cov4.xy;
-      float span = cov.x + cov.y, ends = max(${(2 * ONE_END).toFixed(2)} * hw, span), bump = max(${(2 * ONE_BUMP).toFixed(2)} * hw + span, ends);
-      outerEdge = bump - cov.x - rimGap;
-    }
     if (dir < 0.0) { y0 = -outerEdge; y1 = -trackEdge - gap; }
     else { y0 = trackEdge + gap; y1 = outerEdge; }
   }

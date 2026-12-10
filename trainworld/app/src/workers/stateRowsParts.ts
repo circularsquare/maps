@@ -522,7 +522,7 @@ export function nodeOwnOf(a: TrackApi, env: RowEnv, id: number, ni: ArrayLike<nu
   const sl = place !== undefined ? a.station_slots(id) : undefined, slots = sl?.length ? Array.from(sl) : undefined;
   const so = place !== undefined ? a.station_slot_offs(id) : undefined, slotOffs = so?.length ? Array.from(so) : undefined;
   const psl = place !== undefined && ni[i + 8] === 1 ? a.station_planned_slots(id) : undefined, plannedSlots = psl?.length ? Array.from(psl) : undefined;
-  const fc = anchor !== undefined ? a.station_faces(id) : undefined, faces = fc?.length ? Array.from(fc) : undefined;
+  const fc = place !== undefined ? a.station_faces(id) : undefined, faces = fc?.length ? Array.from(fc) : undefined;
   const legacy = anchor !== undefined && a.station_legacy(id);
   const line = platform > 0 && !port ? (changed ? env.platformLineNow?.(a, id, ni[i + 1], ni[i + 2], platform, changed) : env.platformLine?.(a, id, ni[i + 1], ni[i + 2], platform)) : undefined;
   return { port, brtStation, kind, oneHeading, anchor, slotsOn, placeSlots, slots, slotOffs, plannedSlots, faces, legacy, line };
