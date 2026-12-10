@@ -637,7 +637,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Merge G5 (her 12-10 yes): notes/T-5537-reslice.md landing 6 (markers read the stored route; the old insert search goes) plus T-6006 (marker and click share one already-a-stop test). About 110 min, mostly deletion; drop T-6006's part first if long. After T-5686.
   - Goal: Stop markers show what a click would do, from the stored route and one shared already-a-stop test
 - T-5687 [P1] {L:track-rework} {after:T-5683, T-5877 and T-6024} Delete the rest of the stop router
-  - Context: The chain's final delete (notes/T-5537-reslice.md landing 9). Run-once lines (one-way loops, balloons) route with CycleInput::on_track on load; bench.rs and lanes_parity move to route_cycle; route, the hop searches (find_hop, route_hops_t, route_exact_hops, route_hops_relaxed), order_cost with T-1899's metre charge, perdir.rs' route_legs family, the line_ones and line_plats caches and the insertStop worker query go. Delete, about 90 minutes, Neon.
+  - Context: The chain's final delete (notes/T-5537-reslice.md landing 9). From T-5877 (12-10): part_back step 3's open return on built double track with no built crossover at the far stop (tests t5870, upkeep_of_a_ten_km_line, t4036) has no closed cycle; give it one way on the router or bring the rule to her. Run-once lines (one-way loops, balloons) route with CycleInput::on_track on load; bench.rs and lanes_parity move to route_cycle; route, the hop searches (find_hop, route_hops_t, route_exact_hops, route_hops_relaxed), order_cost with T-1899's metre charge, perdir.rs' route_legs family, the line_ones and line_plats caches and the insertStop worker query go. Delete, about 90 minutes, Neon.
   - Goal: No stop router left beside the one router
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
@@ -645,9 +645,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
   - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it (the Delete tool leaves stop editing, which builds it). Plan after T-5486's proposer split. notes/T-5834.md
   - Goal: While editing stops, a player can click a proposed auto crossover to drop it, and it stays dropped.
-- T-5877 [P2] {L:track-rework} Waypoint slots and part-built returns on the one router (taking, 2026-12-10, agent t5877)
-  - Context: Landing 7 of notes/T-5537-reslice.md, planned in notes/T-5877-plan.md: via_slot (wasm/vias.rs) priced by the router over only the 4 straight-line-nearest hops (Carbon fix 4); part_back's fallback (paths.rs) goes. About 80 minutes, Neon.
-  - Goal: Waypoint slots and part-built returns priced by the one router, so the last hop search can go
+- T-5877 [P2] {L:track-rework} Waypoint slots on the one router (taking, 2026-12-10, agent t5877)
+  - Context: Landing 7 of notes/T-5537-reslice.md, planned in notes/T-5877-plan.md: via_slot (wasm/vias.rs) priced by the router over only the 4 straight-line-nearest hops (Carbon fix 4). Part-built returns moved to T-5687 (12-10: no closed cycle exists for them). About 80 minutes, Neon.
+  - Goal: Waypoint slots priced by the one router, and route_hops_relaxed gone
 - T-5880 [P2] {L:track-rework} Station removed beside an extension keeps the old ease
   - Context: Found by T-5127's builder (12-08); Carbon (12-10, artifacts/trainworld/review/four-tasks-close-carbon-2026-12-10.md): real. Island station at a double-track dead end, track extended past it, station then deleted or lengthened: rails jump 3-6 m sideways at the old end; the rail-stability check skips station edits. Confirm on that case first. About 45 minutes.
   - Goal: Deleting or re-spreading a station leaves no stale ease on track laid past it
@@ -660,14 +660,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
-- T-6004 [P1] {L:track-rework} A line draws one stroke per stretch of track (taking, 2026-12-10, agent t6004)
-  - Context: Her 12-10 screenshots (Tallinn, Madara east, Traffic view only): purple and salmon lines drawn twice side by side, one per track of a double, on one stretch. Same family as T-5854's Bastioni case. General rule (artifacts/trainworld/review/tallinn-gap-diagnosis-2026-12-10.md half 2): all of a line's rows on one stretch become one stroke, whatever run, leg or faded flag. Needs a plan.
-  - Goal: In every view a line over a double draws as one stroke wherever it runs both tracks, and shared stretches show every line's colour
-- T-6013 [P2] {L:track-rework} Platform circles on a turned exact line add their stop
+- T-6013 [P2] {L:track-rework} Platform circles on a turned exact line add their stop (taking, 2026-12-10, agent t6013)
   - Context: From notes/T-5970-design.md (T-5498 P5's leftover): plan_click refuses every exact line whose first run is closed, so on a balloon or ring exact line a platform circle click does nothing and only Add a stop after places a stop. Price that run's interior slots, shortlisted per E22, through choose_runs; R24 keeps only legs arriving the circle's way. About 60 min, Neon.
   - Goal: On a turned or ring exact line, a platform circle click adds the stop on that platform, on the quickest leg arriving that way, and the hover matches the click
   - Other: notes/T-5970-design.md
-- T-6024 [P1] {L:track-rework} Drag hints and order refusals come from the edit itself (taking, 2026-12-10, agent t6024)
+- T-6024 [P1] {L:track-rework} Drag hints and order refusals come from the edit itself
   - Context: Split from T-5686's plan (notes/T-5686-plan.md, last section): the panel's drag colours become a dry run of the stop order edit, order_fault only words a refusal after the commit, and one directed reach walk serves order_fault and no_route. About 70 min, Neon; needs its own plan; before T-5687.
   - Goal: The drag colours and order refusals say exactly what the edit would do, from the edit itself
 - T-6030 [P1] {L:track-rework} Loop opening and end changes keep the player's pins
@@ -740,10 +737,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6046 [P2] {L:checks} Node checks bundle the demand worker's wasm again
   - Context: Found by T-6042's builder 12-10: every Node check that bundles the demand worker fails in bundleDemandWorker, since Rolldown can't load '../wasm/demand/sim_bg.wasm?url' (demand.worker.ts:24, added by e6414911d on 12-01). t1177-cross-everyday is one; its T-6042 renames are only import-checked until this is fixed. Diagnose, then fix in the bundling helper. About 30 min.
   - Goal: t1177-cross-everyday and every other check that bundles the demand worker runs again
-- T-6063 [P1] {L:checks} A task stays held while its tree exists
-  - Context: Her 12-10 ask (lifts the freeze for it): the watch's idle line tells the orchestrator to start tasks already building or landing. A landing, a Neon run's end and a report each release the board row while the tree still exists. Diagnosis and the three changes: notes/T-6063.md. About 25 min, Neon.
-  - Goal: The idle line never names a task whose tree exists, from one rule: the board row goes only when the task is archived or its tree discarded
-  - Other: notes/T-6063.md
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.

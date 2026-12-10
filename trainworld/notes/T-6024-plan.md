@@ -1,5 +1,14 @@
 # T-6024 plan: drag hints and order refusals come from the edit itself
 
+**Calls made mid-build, 12-10 (orchestrator 10), after the close check (artifacts/trainworld/review/close-check-T-6024-2026-12-10.md):**
+- `hop_reaches` at a bare end follows the node's stored turns (`nt.turns`), not a plain same-track reversal, so an
+  ordinary double track's bare end isn't read as one-way.
+- `track_steps` takes its own `rev_one_way` parameter: with ways ignored, a train may turn back on a one-way single-track
+  stub at a terminal or bare end (compile.rs strips `nt.turns` there when `way != 3`). A player can build that stub.
+- Anchored stations in mid-piece (`net.anchor_of(s)`, neither end of the piece) skip the leaving-direction and arrival
+  checks, matching `one_way_station_tracks`.
+- The game run was a Providence sandbox drag and drop (artifacts/trainworld/scratch/t6024/drag-hint.png).
+
 Written 12-10 against master after T-5686 (ad25cc6ad). Paths are under `trainworld/sim/src/track/` unless they start
 with `app/` or `docs/`. Nothing here was run.
 

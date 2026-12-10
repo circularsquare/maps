@@ -18,6 +18,12 @@ the stops' span (`pos[0]..end_of[last]`), so a part-built line on built double t
 (t5870_whole_outward_built_blueprint_return_keeps_part_back, upkeep_of_a_ten_km_line_and_its_shares,
 t4036_terminus_at_anchor_as_split unchanged). Treating such a terminus as unrunnable would be a rule change.
 
+**Superseded 12-10 11:25 (orchestrator 10):** the slice can't work: the unbuilt crossover lies between the last two
+stops, inside the span, and on built double track with no built crossover at the far stop no closed cycle exists, so
+`route_cycle` can't give the open return those 3 tests assert. `part_back` step 3 stays on `route_hops_t` as on master;
+this task lands the waypoint half only. The part-built return moves to T-5687 (the final stop-router delete), which must
+give an open return on built track without a closed cycle, or bring the rule question to her.
+
 Revised after Neon's check (notes/T-5877-check.md item 5: Pass 3's hit test and run gate, part_back's alignment; item 4's
 visible change). Written 12-09 against master cbd25e5b5 (T-5684 640b4bda0, T-5892 41ee660dd and T-5486 0c7446b6f landed). Landing 7 of
 notes/T-5537-reslice.md, with Carbon's fix 4 (artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md). Her
