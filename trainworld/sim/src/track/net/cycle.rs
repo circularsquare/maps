@@ -757,6 +757,35 @@ impl Network {
         self.route_cycle_in(c, None, CYCLE_SETTLE_MAX).map(|p| p.cycle)
     }
 
+    /// Cheapest full cycle of `route_cycle` (falling back to `propose_cycle` when no existing-track cycle closes)
+    /// over bare stop lists `runs` (no platform preferences; keeps `line`'s waypoints): open orders pass `[r0, r1]`,
+    /// closed orders pass `[stops, &[]]` (`LapMode::Circle` first when closing/keeping a circle, else `Either`).
+    pub fn plain_cycle(&self, runs: [&[u32]; 2], line: Option<u32>) -> Option<Cycle> {
+        if runs[0].len() < 2 { return None; }
+        let closed = stops_closed(runs[0]);
+        let one_way = closed && runs[1].is_empty();
+        if !one_way && runs[1].len() < 2 { return None; }
+        let line = line.filter(|&l| self.line_ok(l));
+        let vias_of = |s: &[u32], r: u8| -> Vec<(usize, HopVia)> {
+            line.map_or_else(Vec::new, |l| self.hop_vias(s, self.line_vias(l), r).iter().map(|v| (v.hop_idx as usize, v.hop_via())).collect())
+        };
+        let (v0, v1) = (vias_of(runs[0], 0), if one_way { vec![] } else { vias_of(runs[1], 1) });
+        let tram = self.stops_tram(runs[0]) || self.stops_tram(runs[1]);
+        let turn_s = line.map_or(
+            TurnCosts { terminus_s: crate::track::params::DEFAULT_TURNAROUND_S as f64, dwell_s: crate::track::params::DEFAULT_DWELL_S as f64 },
+            |l| TurnCosts::line(self, l),
+        );
+        let prefer_circle = closed && line.is_some_and(|l| !stops_closed(self.line_stops(l)) || self.line_kind[l as usize] == LoopKind::Circle);
+        let try_lap = |lap: LapMode| {
+            let cr = CycleRuns {
+                runs, vias: [&v0, &v1], one_way, tram, line, turn_s,
+                exact: [&[], &[]], fresh: &[], lap, no_partway: false,
+            };
+            self.route_cycle(&cr).or_else(|| self.propose_cycle(&cr, &mut Candidates::default()).map(|p| p.cycle)).filter(|cy| !cy.runs[0].is_empty())
+        };
+        if prefer_circle { try_lap(LapMode::Circle).or_else(|| try_lap(LapMode::Either)) } else { try_lap(LapMode::Either) }
+    }
+
     /// `route_cycle` / `propose_cycle` settling at most `cap` states in each search. A loop line is routed one lap at a
     /// time (L1, L4): lap 0 in the mode `c.lap` asks, then, run both ways, lap 1 in lap 0's kind and the other way
     /// around (L6), with lap 0's crossovers laid already. A loop line with no lap 1 comes back with run 1 empty. Each

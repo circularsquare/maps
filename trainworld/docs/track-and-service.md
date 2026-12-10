@@ -1553,7 +1553,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   trip no slower. Otherwise it keeps its stand-in while that station is still in the complex, still serves the way and is no
   other stop's stand-in, else it takes the nearest one that is. A re-split takes effect only where the line then routes
   on existing track, its new route splits it the same way, and its round trip is no slower than with the runs it has;
-  otherwise the line keeps its runs and route. Lines re-split on an edit touching their
+  otherwise the line keeps its runs and route. Which run takes such a station is read from the line's quickest round
+  trip through its other stops (`autofill`), never from a route stop to stop. Lines re-split on an edit touching their
   stops or stand-ins, and on reload. A click asking a stop to serve both ways where nothing in its complex serves the
   other way is refused. A stand-in that becomes a stop of the line is dropped (two stations listed are two stops,
   T-3605), and one whose station goes or no longer serves that way is re-split in the same edit, the run passing where
@@ -1830,7 +1831,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   `node_heading`, the track's tangent there, radians counter-clockwise from east in the world frame);
   passing both ways, or turning back there, is both ways (a terminal whose loop has no stop, stopped at
   once, is both ways). Every other line serves every stop both ways. The map's half-filled markers, the
-  stop list's half dots and the hover's chevrons all read this. Stops closed into a loop whose path only runs out and back the same way (a
+  stop list's half dots and the hover's chevrons all read this. Stops closed into a loop whose lap only runs out and back the same way (a
   lollipop's loop stops taken out, leaving A, M, A) make no loop: a stop edit keeps the stops up
   to where the path turns, which becomes the line's end, a terminus rather than a reversal
   partway (T-1273, `edited_stops` in `sim/src/track/wasm/lines.rs`).

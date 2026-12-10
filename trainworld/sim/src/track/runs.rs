@@ -345,7 +345,7 @@ fn share_new_end(runs: &mut Runs, ends_gone: [bool; 2]) {
 }
 
 /// Which stop list a path hint in `autofill` / `autofill_in` was routed for:
-/// `Run0` goes through run 0's stand-ins; `Stops` (`edited_stops`) goes through `order`.
+/// `Run0` goes through run 0's stand-ins; `Stops` is a path through `order` (Sort stops and shift-click until T-5686).
 #[derive(Clone, Copy)]
 pub enum PathHint<'a> {
     Run0(&'a [PathEntry]),
@@ -430,6 +430,7 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
     let needs_split = has_stand_in || inner.iter().any(|&st| net.node_ok(st) && net.way_limited(st));
 
     let routed_p;
+    let mut routed_r1: Vec<PathEntry> = vec![];
     let path_info = if needs_split {
         let mut old_ones: Vec<(u32, u8)> = vec![];
         for (r, s) in old0.iter().map(|s| (0, s)).chain(old1.iter().map(|s| (1, s))) {
@@ -439,21 +440,55 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
             }
         }
         let rules = crate::track::net::StopRules { ones: &old_ones, ..crate::track::net::StopRules::NONE };
+        let legs = net.legs(order, &old_ones);
+        let passable: Vec<bool> = (0..order.len()).map(|j| !new_closed && j > 0 && j + 1 < order.len() && (legs[j] || (net.node_ok(order[j]) && net.way_limited(order[j])))).collect();
         let (path0, use_run0) = match path_hint {
             Some(PathHint::Run0(p)) if !p.is_empty() => (Some(p), true),
             Some(PathHint::Stops(p)) if !p.is_empty() => (Some(p), false),
             _ => {
-                routed_p = net.route(order, rules);
+                let mut keep: [Vec<bool>; 2] = [
+                    (0..order.len()).map(|j| !passable[j] || player_one(old0, old1, order[j])).collect(),
+                    (0..order.len()).map(|j| !passable[j] || player_one(old1, old0, order[j])).collect(),
+                ];
+                let list = |k: &[bool], rev: bool| {
+                    let mut s: Vec<u32> = order.iter().zip(k).filter(|x| *x.1).map(|x| *x.0).collect();
+                    if rev { s.reverse(); }
+                    s.dedup();
+                    s
+                };
+                let route_keep = |k: &[Vec<bool>; 2]| {
+                    let (r0, r1) = (list(&k[0], false), if new_closed { vec![] } else { list(&k[1], true) });
+                    net.plain_cycle([&r0, &r1], None)
+                };
+                let mut cy = route_keep(&keep);
+                if let Some(ref mut cur) = cy {
+                    // E23: a one-way station neither run passes goes in the run whose cycle turns back fewer times, then costs less.
+                    for j in 1..order.len().saturating_sub(1) {
+                        let st = order[j];
+                        if keep[0][j] || keep[1][j] || cur.runs.iter().any(|p| net.path_serves(p, st, &[])) { continue; }
+                        let mut best: Option<(usize, usize, f64, crate::track::net::Cycle)> = None;
+                        for r in 0..2 {
+                            let mut trial = keep.clone();
+                            trial[r][j] = true;
+                            let Some(c) = route_keep(&trial) else { continue };
+                            let rev: usize = c.runs.iter().map(|p| net.path_reversals(p).len()).sum();
+                            if best.as_ref().is_none_or(|b| rev < b.1 || (rev == b.1 && c.cost_s < b.2 - 0.001)) {
+                                best = Some((r, rev, c.cost_s, c));
+                            }
+                        }
+                        if let Some((r, _, _, c)) = best { keep[r][j] = true; *cur = c; }
+                    }
+                }
+                routed_p = cy.map(|c| { let [r0, r1] = c.runs; routed_r1 = r1; r0 });
                 (routed_p.as_deref(), false)
             }
         };
         let match_path = |p0: &[PathEntry], ms: &[u32]| {
             let sn = net.stop_nodes_for(p0, ms);
             let turns = net.stop_turns(&sn, p0);
-            let (at, stopped) = net.match_run(&sn.nodes, ms, &turns, rules, &sn.arr)?;
-            let legs = net.legs(order, rules.ones);
+            let (at, stopped) = if ms == order { net.match_run_passable(&sn.nodes, ms, &turns, rules, &sn.arr, &passable)? } else { net.match_run(&sn.nodes, ms, &turns, rules, &sn.arr)? };
             let rev_turns = net.path_turns(&sn, p0);
-            Some((sn, at, stopped, legs, rev_turns, ms.to_vec()))
+            Some((sn, at, stopped, legs.clone(), rev_turns, ms.to_vec()))
         };
         path0.and_then(|p0| {
             let fwd = use_run0.then(|| run_nodes_of(old0, order, false));
@@ -501,16 +536,11 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
         } else if player_one(old1, old0, st) {
             [None, Some(old1.iter().find(|s| s.serves == st).map_or(st, |s| s.node))]
         } else if let Some((ref sn, ref at, ref stopped, ref legs, ref rev_turns, ref match_stops)) = path_info {
-            if legs[j] {
-                if let Some(h) = net.leg_heading(st) {
-                    let other_r = usize::from(stopped[j] && match_stops[j] == st);
-                    let mut c = [None, None];
-                    c[1 - other_r] = Some(pinned_in(1 - other_r, st).unwrap_or(st));
-                    c[other_r] = pinned_in(other_r, st).or_else(|| pick_alt(st, h + PI, stored_stand_in(other_r, st), &mut taken, &mut claimed));
-                    c
-                } else {
-                    [Some(pinned_in(0, st).unwrap_or(st)), Some(pinned_in(1, st).unwrap_or(st))]
-                }
+            let split: Option<([bool; 2], [f64; 2])> = if legs[j] {
+                net.leg_heading(st).map(|h| {
+                    let on_r0 = stopped[j] && match_stops[j] == st;
+                    ([on_r0, !on_r0], if on_r0 { [h, h + PI] } else { [h + PI, h] })
+                })
             } else {
                 let k = at[j];
                 let last_sn = sn.nodes.len().saturating_sub(1);
@@ -519,30 +549,25 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
                 if let Some(side) = on_thru.then(|| net.arrive_side(sn.arr[k - 1])).flatten() {
                     let at_node = match_stops[j];
                     let th0 = net.node_heading[at_node as usize] + if side == 0 { 0.0 } else { PI };
-                    let own = if at_node == st {
-                        net.own_ways(st, sn.arr[k - 1], sn.arr[k])
-                    } else {
-                        [net.serves_heading(st, th0), net.serves_heading(st, th0 + PI)]
-                    };
-                    let headings = [th0, th0 + PI];
-                    let mut c = [None, None];
-                    for r in 0..2 {
-                        if let Some(p) = pinned_in(r, st) {
-                            c[r] = Some(p);
-                        } else if own[r] {
-                            c[r] = Some(st);
-                        } else {
-                            c[r] = pick_alt(st, headings[r], stored_stand_in(r, st), &mut taken, &mut claimed);
-                        }
-                    }
-                    // A station neither run reaches on the track there still stays a stop: run 0 crosses over to it.
-                    if c[0].is_none() && c[1].is_none() {
-                        c[0] = Some(st);
-                    }
-                    c
+                    let own = if at_node == st { net.own_ways(st, sn.arr[k - 1], sn.arr[k]) } else { [net.serves_heading(st, th0), net.serves_heading(st, th0 + PI)] };
+                    Some((own, [th0, th0 + PI]))
+                } else if !stopped[j] && net.node_ok(st) && net.way_limited(st) && net.path_serves(&routed_r1, st, &[]) {
+                    routed_r1.iter().find(|&&p| net.path_nodes(p).1 == st).and_then(|&p| net.arrive_side(p))
+                        .map(|s| { let th1 = net.node_heading[st as usize] + if s == 0 { 0.0 } else { PI }; ([false, true], [th1 + PI, th1]) })
                 } else {
-                    [Some(pinned_in(0, st).unwrap_or(st)), Some(pinned_in(1, st).unwrap_or(st))]
+                    None
                 }
+            };
+            if let Some((own, headings)) = split {
+                let mut c = [None, None];
+                for r in 0..2 {
+                    c[r] = pinned_in(r, st).or_else(|| if own[r] { Some(st) } else { pick_alt(st, headings[r], stored_stand_in(r, st), &mut taken, &mut claimed) });
+                }
+                // A station neither run reaches on the track there still stays a stop: run 0 crosses over to it.
+                if c[0].is_none() && c[1].is_none() { c[0] = Some(st); }
+                c
+            } else {
+                [Some(pinned_in(0, st).unwrap_or(st)), Some(pinned_in(1, st).unwrap_or(st))]
             }
         } else {
             let in0 = old0.iter().any(|s| s.serves == st);

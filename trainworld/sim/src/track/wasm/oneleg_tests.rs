@@ -821,8 +821,12 @@ fn t3672_lines_saved_before_the_rule_load() {
         for &l in &lines {
             let net = &b.w.net;
             assert!(!net.line_broken[l as usize] && net.check_line(l).is_ok(), "{what}: line {l} {:?} runs", net.line_stops(l));
-            // Per-run no-turnback check for line 5 moves to the T-5684 follow-up (plan section 11 item 1:
-            // `autofill_in`'s no-hint skeleton on the one router + load re-split).
+            if old {
+                continue;
+            }
+            for (r, run) in b.w.svc.lines[l as usize].runs.iter().enumerate() {
+                assert!(net.path_reversals(&run.piece_path(net)).is_empty(), "{what}: line {l} {:?} run {r} turns back", net.line_stops(l));
+            }
         }
     }
 }

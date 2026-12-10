@@ -2,7 +2,7 @@
 //! (`Network::stand_in`, notes/T-4909.md): it moves one run's stop to that node, or takes the stop out where it is in use.
 
 use super::*;
-use super::lines::edited_stops_memo;
+use super::lines::distinct_stops;
 use crate::track::perdir::StandIn;
 
 impl TrackApi {
@@ -47,14 +47,17 @@ impl TrackApi {
             StandIn::Out(_) => 0.0,
             StandIn::Pick { .. } => 1.0,
             StandIn::Swap(s) => {
-                let mut d = net.line_data(line)?;
-                swap_in(net, &mut d, s, n);
-                let rr = d.run_rules(net);
+                let order = swapped_stops(net.line_stops(line), s, n);
                 memo.try_station(n);
-                if edited_stops_memo(net, &d.stops, d.rules(&rr, line), memo).is_some() { 2.0 } else { 3.0 }
+                if route_memo(net, &distinct_stops(&order), memo, net.line_rules(line)).is_some() { 2.0 } else { 3.0 }
             }
         })
     }
+}
+
+/// `stops` with `m` in place of `s`.
+fn swapped_stops(stops: &[u32], s: u32, m: u32) -> Vec<u32> {
+    stops.iter().map(|&x| if x == s { m } else { x }).collect()
 }
 
 /// `d` with node `m` for stop `s` (notes/T-5416.md §1.6): maps `node`/`serves` `s -> m` in both runs,
@@ -74,7 +77,7 @@ fn swap_in(net: &Network, d: &mut LineData, s: u32, m: u32) {
         }
     }
     // (from the line's stations, so a stop of one run only keeps its place)
-    let order: Vec<u32> = d.stops.iter().map(|&x| sub(x)).collect();
+    let order = swapped_stops(&d.stops, s, m);
     d.runs = crate::track::runs::autofill(net, &d.runs, &order, d.one_way, None);
     d.stops = order;
     d.only = d.only.iter().map(|&(a, k)| (sub(a), k)).collect();

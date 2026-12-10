@@ -2298,7 +2298,7 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
         PendingLineEdit::Line { id, data, allow_dup } => {
             let mut d = data.clone();
             if super::platforms::routes_simply(&d) {
-                if let Some((ld, _)) = super::platforms::simple_split(net, *id, &d, &mut super::route_search::HopMemo::new()) {
+                if let Some(ld) = super::platforms::simple_split(net, *id, &d) {
                     d = ld;
                 }
             }

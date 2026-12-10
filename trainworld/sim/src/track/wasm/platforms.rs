@@ -380,22 +380,22 @@ pub(super) fn routes_simply(d: &LineData) -> bool {
     !d.exact && !crate::track::runs::any_pinned(&d.runs)
 }
 
-/// Split a simple line's one-way stations into the run along their leg (`edited_stops_memo`'s
-/// stop-to-stop path, then `autofill`), its stops in the order given; returns the line and that path.
-pub(super) fn simple_split(net: &Network, id: u32, d: &LineData, memo: &mut super::route_search::HopMemo) -> Option<(LineData, Vec<PathEntry>)> {
+/// Split a simple line's one-way stations into the run along their leg (`edited_stops`, then
+/// `autofill`), its stops in the order given.
+pub(super) fn simple_split(net: &Network, id: u32, d: &LineData) -> Option<LineData> {
     let mut ld = d.clone();
     ld.sync_stops(net);
-    let rr = ld.run_rules(net);
-    let (s, p) = super::lines::edited_stops_memo(net, &ld.stops, ld.rules(&rr, id), memo).filter(|x| !x.1.is_empty())?;
-    ld.runs = autofill(net, &ld.runs, &s, ld.one_way, Some(crate::track::runs::PathHint::Stops(&p)));
-    Some((ld, p))
+    let s = super::lines::edited_stops(net, &ld.stops, Some(id))?;
+    ld.runs = autofill(net, &ld.runs, &s, ld.one_way, None);
+    Some(ld)
 }
 
 /// `d` routed on existing track via `CycleInput::route` (splitting simple-line leg stops first), with its return in
 /// `d.back`; `Err(unrouted)` of that same post-split line when no cycle closes on existing track.
-fn route_on_track_in(net: &Network, id: u32, d: &LineData, memo: &mut super::route_search::HopMemo) -> Result<LineData, LineData> {
+fn route_on_track(net: &Network, id: u32, d: &LineData) -> Result<LineData, LineData> {
     let old = net.line_data(id);
     let split = if routes_simply(d)
+        && crate::track::runs::exact_closed(&d.runs[0])
         && !old.as_ref().is_some_and(|o| {
             let mut after = d.clone();
             after.sync_stops(net);
@@ -405,7 +405,7 @@ fn route_on_track_in(net: &Network, id: u32, d: &LineData, memo: &mut super::rou
             !has_new && kept_o == kept_a
         })
     {
-        simple_split(net, id, d, memo).map(|(ld, _)| ld)
+        simple_split(net, id, d)
     } else {
         None
     };
@@ -420,19 +420,10 @@ fn route_on_track_in(net: &Network, id: u32, d: &LineData, memo: &mut super::rou
     }
 }
 
-fn route_on_track(net: &Network, id: u32, d: &LineData) -> Result<LineData, LineData> {
-    route_on_track_in(net, id, d, &mut super::route_search::HopMemo::new())
-}
-
-/// `route_on_track_in` with the turn-back-past-end and exact-line duplicate filters `commit_line_in` applies: shared
+/// `route_on_track` with the turn-back-past-end and exact-line duplicate filters `commit_line_in` applies: shared
 /// with loop offers (R36) and stop-click candidate pricing (`choose_runs`).
-pub(super) fn route_existing_in(net: &Network, id: u32, d: &LineData, allow_dup: bool, memo: &mut super::route_search::HopMemo) -> Option<LineData> {
-    route_on_track_in(net, id, d, memo).ok().filter(|ld| on_track_ok(net, id, ld, allow_dup))
-}
-
-/// `route_existing_in` with a fresh `HopMemo`.
 pub(super) fn route_existing(net: &Network, id: u32, d: &LineData, allow_dup: bool) -> Option<LineData> {
-    route_existing_in(net, id, d, allow_dup, &mut super::route_search::HopMemo::new())
+    route_on_track(net, id, d).ok().filter(|ld| on_track_ok(net, id, ld, allow_dup))
 }
 
 /// T-5729 / T-5667 / T-6026: moving a balloon's first stop (its turning end) unsets its loop kind (`apply_runs`
@@ -491,7 +482,7 @@ fn beats_choice(
     spread(b) < held - 0.001
 }
 
-/// Score candidate `Runs` in one ranking: existing-track cycles (`route_on_track_in` + `on_track_ok` +
+/// Score candidate `Runs` in one ranking: existing-track cycles (`route_on_track` + `on_track_ok` +
 /// `line_cycle_cost`) alongside proposer cycles (`propose_cycle`, 20 s per crossover included) where no cycle closes
 /// on existing track, keeping only proposals that lay at least one crossover.
 pub(super) fn choose_runs(
@@ -499,7 +490,6 @@ pub(super) fn choose_runs(
     id: u32,
     d0: &LineData,
     cands: &[Runs],
-    memo: &mut super::route_search::HopMemo,
 ) -> Option<(usize, Option<LineData>)> {
     if cands.is_empty() {
         return None;
@@ -510,7 +500,7 @@ pub(super) fn choose_runs(
         let mut ld = d0.clone();
         ld.runs = cand.clone();
         settle_edit(net, id, &mut ld, false);
-        let (cost, routed) = match route_on_track_in(net, id, &ld, memo) {
+        let (cost, routed) = match route_on_track(net, id, &ld) {
             Ok(routed) if on_track_ok(net, id, &routed, false) => {
                 let Some(cost) = super::route_search::line_cycle_cost(net, id, &routed) else { continue };
                 (cost, Some(routed))
@@ -875,8 +865,7 @@ impl TrackApi {
             // order (`routed.stops` after `simple_split`); other inserts only where the clicked platform can't be
             // reached there
             let at = self.with_pre_ops(&pre_ops, |net| {
-                let mut memo = super::route_search::HopMemo::new();
-                choose_runs(net, id, &d, &bases, &mut memo).map(|(i, ld)| {
+                choose_runs(net, id, &d, &bases).map(|(i, ld)| {
                     ld.map(|routed| crate::track::runs::autofill_in(net, &d.runs, &routed.stops, d.one_way, None, &cx))
                         .unwrap_or_else(|| bases[i].clone())
                 })
@@ -1002,10 +991,9 @@ impl TrackApi {
         cands.retain(not_closed);
 
         let best = self.with_pre_ops(&pre_ops, |net| {
-            let mut memo = super::route_search::HopMemo::new();
             let mut all: Vec<Runs> = end_exts.into_iter().filter(not_closed).collect();
             all.extend(cands);
-            choose_runs(net, id, &d, &all, &mut memo).map(|(i, _)| all.swap_remove(i))
+            choose_runs(net, id, &d, &all).map(|(i, _)| all.swap_remove(i))
         });
         if let Some(best) = best {
             return Ok((best, pre_ops, EditKind::Add));
@@ -1033,8 +1021,7 @@ impl TrackApi {
             return None;
         }
         let best = self.with_pre_ops(pre_ops, |net| {
-            let mut memo = super::route_search::HopMemo::new();
-            choose_runs(net, id, d0, &cands, &mut memo).map(|(i, _)| i)
+            choose_runs(net, id, d0, &cands).map(|(i, _)| i)
         });
         best.map(|i| cands.swap_remove(i))
     }

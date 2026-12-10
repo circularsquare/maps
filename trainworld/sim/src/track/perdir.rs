@@ -280,7 +280,12 @@ impl Network {
     /// back further on, so that stop is the arriving run's. A run that goes on round a one-way loop without turning
     /// back leaves from the stop where the other run arrived, and stops there.
     pub fn match_run(&self, nodes: &[u32], stops: &[u32], must: &[usize], rules: StopRules, path: &[PathEntry]) -> Option<(Vec<usize>, Vec<bool>)> {
-        let (at, mut stopped) = self.match_kept(nodes, stops, must, rules, path).or_else(|| self.match_lent(nodes, stops, must, rules, path))?;
+        self.match_run_passable(nodes, stops, must, rules, path, &self.legs(stops, rules.ones))
+    }
+
+    /// `match_run` treating `passable` stops (the skeleton's dropped set in `autofill_in`) as skippable on this run.
+    pub(crate) fn match_run_passable(&self, nodes: &[u32], stops: &[u32], must: &[usize], rules: StopRules, path: &[PathEntry], passable: &[bool]) -> Option<(Vec<usize>, Vec<bool>)> {
+        let (at, mut stopped) = self.match_kept(nodes, stops, must, rules, path, passable).or_else(|| self.match_lent(nodes, stops, must, rules, path, passable))?;
         if self.end_once(stops, rules.ones) {
             let next = (1..stops.len()).find(|&j| stopped[j]).map_or(at[0], |j| at[j]);
             if self.path_reversals(path).into_iter().any(|k| k > at[0] && k <= next) {
@@ -294,7 +299,7 @@ impl Network {
     /// (`turnless`) lends its turnaround to a reversal off the stops: the run's first reversal at a turn point before
     /// its second stop, lent by its first stop, or its last one after its second-to-last stop, lent by its last stop;
     /// both only where they lie on different stretches. Never on a loop, whose ends are one stop.
-    fn match_lent(&self, nodes: &[u32], stops: &[u32], must: &[usize], rules: StopRules, path: &[PathEntry]) -> Option<(Vec<usize>, Vec<bool>)> {
+    fn match_lent(&self, nodes: &[u32], stops: &[u32], must: &[usize], rules: StopRules, path: &[PathEntry], passable: &[bool]) -> Option<(Vec<usize>, Vec<bool>)> {
         let n = stops.len();
         let (&first, &last) = (must.first()?, must.last()?);
         if n < 2 || stops[0] == stops[n - 1] {
@@ -305,7 +310,7 @@ impl Network {
         let tries = [(head, vec![first]), (tail, vec![last]), (head && tail && first != last && n > 2, vec![first, last])];
         tries.into_iter().filter(|t| t.0).find_map(|(_, drop)| {
             let rest: Vec<usize> = must.iter().copied().filter(|k| !drop.contains(k)).collect();
-            let (at, stopped) = self.match_kept(nodes, stops, &rest, rules, path)?;
+            let (at, stopped) = self.match_kept(nodes, stops, &rest, rules, path, passable)?;
             drop.iter().all(|&k| (k == first && head && k < at[1]) || (k == last && tail && k > at[n - 2])).then_some((at, stopped))
         })
     }
@@ -317,8 +322,7 @@ impl Network {
         n >= 2 && stops[0] != stops[n - 1] && self.leg_stop(stops[0]) && !ones.iter().any(|x| x.0 == stops[0])
     }
 
-    fn match_kept(&self, nodes: &[u32], stops: &[u32], must: &[usize], rules: StopRules, path: &[PathEntry]) -> Option<(Vec<usize>, Vec<bool>)> {
-        let legs = self.legs(stops, rules.ones);
+    fn match_kept(&self, nodes: &[u32], stops: &[u32], must: &[usize], rules: StopRules, path: &[PathEntry], legs: &[bool]) -> Option<(Vec<usize>, Vec<bool>)> {
         // each kept one-way stop the player set arrived at by its side (`at` per kept stop)
         let sides_ok = |keep: &[bool], at: &[usize]| {
             let mut q = 0;
