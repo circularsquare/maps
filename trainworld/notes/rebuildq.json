@@ -515,11 +515,8 @@
       "locks": "own",
       "backup": false,
       "when": "any",
-      "after": [
-        "t2108-nz"
-      ],
       "est_min": 15,
-      "note": "parked rows keep their pack and re-gate directly (T-5931); its CBD's 0.2009 passes since the limit moved (her 12-10)"
+      "note": "parked rows keep their pack and re-gate directly (T-5931); its CBD's 0.2009 passes since the limit moved (her 12-10); t2108-nz ended failed only on weg's park (5 rows shipped, synced 632cb95c4), so no after"
     },
     {
       "id": "t2108-nz-join",
