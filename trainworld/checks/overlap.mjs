@@ -5,6 +5,7 @@
 // and folders are refused at launch; an unknown name or stored bare path counts as the whole file).
 //   node trainworld/checks/overlap.mjs [--json]                       the clashes now (board/watch.py prints them as "clash:")
 //   node trainworld/checks/overlap.mjs launch <tree> [--files a,b#f]  why a new tree may not start (tasks.py launch); exit 1 when refused
+//   node trainworld/checks/overlap.mjs unplanned                      non-doc files/parts each board tree changed outside its --files, as JSON
 //   node trainworld/checks/overlap.mjs work <tree>...                 the named trees with work a landing would take, as JSON
 // agent-tree.mjs finish and land refuse up front when the main tree's dirty files meet the landing (mainBlockers).
 // The owners and their parts are read from git on every call, never stored, so they can't go stale; only the declaration sits on the board row.
@@ -181,12 +182,14 @@ export function partsOf(dir, file) {
     if (!otherAdded.length && !otherDeleted.length) continue;
     for (const a of otherAdded) if (items[a.idx]) parts.add(items[a.idx]);
     for (const d of otherDeleted) { const nm = itemName(d, file); if (nm) parts.add(nm); }
-    const startIdx = otherAdded.length ? otherAdded[0].idx : h.newStart - 1;
+    const firstCode = otherAdded.find((a) => !isAttrOrComment(a.text));
+    const startIdx = firstCode ? firstCode.idx : otherAdded.length ? otherAdded[0].idx : h.newStart - 1;
     let above = null;
     for (let i = Math.min(startIdx, lines.length - 1); i >= 0; i--) if (items[i]) { above = items[i]; break; }
-    const lastChanged = otherAdded.length ? otherAdded[otherAdded.length - 1].text : otherDeleted[otherDeleted.length - 1];
+    const lastNonBlank = (arr) => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i].trim()) return arr[i]; return ''; };
+    const lastChanged = lastNonBlank(otherAdded.map((a) => a.text)) || lastNonBlank(otherDeleted);
     let below = null;
-    if (isAttrOrComment(lastChanged)) {
+    if (lastChanged && isAttrOrComment(lastChanged)) {
       const endIdx = h.newCount > 0 ? h.newStart - 1 + h.newCount : h.newStart;
       for (let i = Math.max(0, endIdx); i < lines.length; i++) {
         if (items[i]) { below = items[i]; break; }
@@ -238,6 +241,32 @@ function ownerPartsFor(o, file, root, cache) {
     parts = unionParts(parts, partsOf(o.dir, file));
   }
   return held ? parts : undefined;
+}
+
+// Non-doc files in `o.changed` not covered by `o.declared`: [{ file, fns? }]. Main tree and undeclared trees give [].
+export function unplanned(o) {
+  if (o.name === MAIN || !o.declared?.length) return [];
+  const declByFile = new Map();
+  for (const raw of o.declared) {
+    const d = declEntry(raw);
+    if (isDoc(d.file)) continue;
+    const prev = declByFile.get(d.file);
+    const next = d.fns ? new Set(d.fns) : null;
+    declByFile.set(d.file, prev === undefined ? next : unionParts(prev, next));
+  }
+  const out = [];
+  for (const file of [...new Set(o.changed)].sort()) {
+    if (isDoc(file)) continue;
+    const declared = declByFile.has(file);
+    const decl = declByFile.get(file);
+    if (declared && decl === null) continue;
+    const parts = partsOf(o.dir, file);
+    if (!parts) { out.push({ file }); continue; }
+    const fns = [...parts].filter((p) => p !== 'use' && !(declared && decl.has(p))).sort();
+    if (fns.length) out.push({ file, fns });
+    else if (!declared) out.push({ file });
+  }
+  return out;
 }
 
 function boardTrees(root) {
@@ -364,6 +393,11 @@ function main() {
     const why = launchRefusals(name, (files ?? '').split(',').filter((s) => s.trim()), owners(root), HOTSPOTS, root);
     for (const w of why) console.log(`launch refused: ${w}`);
     process.exit(why.length ? 1 : 0);
+  }
+  if (cmd === 'unplanned') {
+    const found = owners(root).flatMap((o) => unplanned(o).map((u) => ({ tree: o.name, ...u })));
+    console.log(JSON.stringify(found));
+    return;
   }
   if (cmd === 'work') {
     // T-5841: board/watch.py offers to land only trees a landing would take something from

@@ -40,7 +40,7 @@ Anita + Fable 12-05:
 - **Workers run their own repro scripts** (her 12-07): read-only scripts in their scratch folder, run by full path with the venv's python (whose write guard keeps them to the tree, the scratch folder and the temp folder) or node. Read-only is asked, not enforced for node, and the script is not in the landed diff.
 - **Worktrees**: one per code agent (`checks/agent-tree.mjs new <name>`), removed when its agent is done (1.2 GB
   each).
-- **Overlap** (T-5761, T-6061, T-6086, `checks/overlap.mjs`): launch a writing tree with `--files` (the files it will change;
+- **Overlap** (T-5761, T-6061, T-6086, T-6087, `checks/overlap.mjs`): launch a writing tree with `--files` (the files it will change;
   folders are refused, and `.rs`/`.ts`/`.tsx`/`.mjs`/`.js` code files must be `path#fn1#fn2` for functions/items, `#use` for
   use/import lines, or `path#*` to hold the whole file on purpose — bare code files and folders are refused with an error naming
   both forms; an unknown function name still counts as the whole file). The launch refuses, naming the owner and shared functions, when they meet another open tree's
@@ -48,7 +48,8 @@ Anita + Fable 12-05:
   an undeclared tree while another owner holds a shared hotspot (the save-format files and the others in `HOTSPOTS`). A watch
   `clash:` line means two owners changed the same file or function: pause one or `agent-tree.mjs hold` the other's landing, and
   tell both agents. When a tree that shared a file by functions lands while the other is still running, tell the running tree to
-  `agent-tree.mjs rebase` itself. Docs (`docs/`, `wiki/`, and any `.md` file) never count as overlap (her 12-10).
+  `agent-tree.mjs rebase` itself. An `unplanned:` line is a tree changing a file or function its launch didn't declare; allowed
+  (her 12-10), read the why in its report, and act only when a `clash:` line also names it. Docs (`docs/`, `wiki/`, and any `.md` file) never count as overlap (her 12-10).
 - **Shared files gone** (T-5728): a `missing:` line (the watch every 15 minutes, a landing's output) names a shared place
   (`data/*`, `notes/`, `TASKS.md`) and what it lost since the last listing, with sizes: tell her at once, in full, and
   find what deleted it (the agents and jobs running since that time) before anything rebuilds there.

@@ -12,7 +12,7 @@ read and close the same inbox file (action types in notes/T-3391.md).
 serve.py runs `watch.py tick` every minute. Each tick reads and atomically writes `notes/watch-state.json` (when each
 look is next due, told sets, busy/disk memory, last idle line, and when the tick started), runs each due look, and sends
 each new line as `[watch, automatic] <line>` through `tools/inbox.py` to its owner:
-- task lines (quiet, clash, land together): that task's role first, the other as fallback (`actions.task_roles`), with backlog;
+- task lines (quiet, clash, unplanned, land together): that task's role first, the other as fallback (`actions.task_roles`), with backlog;
 - machine lines (disk, missing, busy): trainworld first, world-data as fallback (disk and missing with backlog; busy without);
 - trainworld's own (idle, park): trainworld only, without backlog.
 
@@ -21,6 +21,7 @@ Looks and cadences:
 - busy: core claims at 12+ for over 20 minutes (every minute, at most once an hour; T-4213);
 - quiet: board agent whose tree and run log stayed unchanged for 45 minutes (every 5 minutes; T-4665);
 - clash: two open trees, or a tree and the main tree's uncommitted work, changed the same file (every 5 minutes; T-5761);
+- unplanned: board tree changed a non-doc file or function outside its launch --files (every 5 minutes; T-6087);
 - land together: 2+ finished unread trees with work and no landing.lock (every 5 minutes);
 - missing: a shared place (data/ folder, notes/, TASKS.md) lost SHARED_MIN or vanished since the last listing (every 15 minutes
   and after each landing, notes/watch-shared.json; T-5728; freeze rotation skipped, T-5778);
@@ -182,12 +183,8 @@ def overlap(args, root=None):
         return None
 
 
-def clash_lines(told, root=None):
-    """(line, task_ids) for each file two owners changed (two open trees, or a tree and the main tree: checks/overlap.mjs),
-    once per file and set of owners; told holds the keys reported, and a clash that is gone leaves it."""
-    found = overlap(["--json"], root)
-    if found is None:
-        return []
+def tree_tasks(root=None):
+    """Map lowercased board tree and agent names to their task ids."""
     by_tree = {}
     try:
         board = tasks.Root(str(root or tw())).board()
@@ -200,6 +197,16 @@ def clash_lines(told, root=None):
         for k in (ag.get("tree"), ag.get("name")):
             if k:
                 by_tree.setdefault(k.lower(), []).extend(tids)
+    return by_tree
+
+
+def clash_lines(told, root=None):
+    """(line, task_ids) for each file two owners changed (two open trees, or a tree and the main tree: checks/overlap.mjs),
+    once per file and set of owners; told holds the keys reported, and a clash that is gone leaves it."""
+    found = overlap(["--json"], root)
+    if found is None:
+        return []
+    by_tree = tree_tasks(root)
     now = {}
     for c in found:
         fns = f" ({', '.join(c['fns'])})" if c.get("fns") else ""
@@ -207,6 +214,29 @@ def clash_lines(told, root=None):
         now[key] = list(dict.fromkeys(t for o in c["owners"] for t in by_tree.get(o.lower(), ())))
     out = [(k + "; the second to land meets a conflict (a main-tree copy blocks the landing): settle who keeps it", now[k])
            for k in sorted(set(now) - told)]
+    told.intersection_update(now)
+    told.update(now)
+    return out
+
+
+def unplanned_lines(told, root=None):
+    """(line, task_ids) for each non-doc file a board tree changed outside its launch --files (checks/overlap.mjs),
+    once per tree and file; told holds the keys reported, and a file no longer reported leaves it."""
+    found = overlap(["unplanned"], root)
+    if found is None:
+        return []
+    by_tree = tree_tasks(root)
+    now = {}
+    for u in found:
+        tree = u["tree"]
+        rel = u["file"].removeprefix("trainworld/")
+        key = f"unplanned: {tree} {rel}"
+        tids = list(dict.fromkeys(by_tree.get(tree.lower(), ())))
+        fns = f" ({', '.join(u['fns'])})" if u.get("fns") else ""
+        label = ", ".join(tids) or "no task"
+        line = f"unplanned: {tree} ({label}) changed {rel}{fns}, outside its launch --files; its report owes one line on why"
+        now[key] = (line, tids)
+    out = [now[k] for k in sorted(set(now) - told)]
     told.intersection_update(now)
     told.update(now)
     return out
@@ -470,7 +500,7 @@ def tick(now=None):
 
     if now >= due.get("quiet", 0.0):
         due["quiet"] = now + QUIET_EVERY
-        for key, fn in (("quiet", quiet_lines), ("clash", clash_lines), ("land", land_lines)):
+        for key, fn in (("quiet", quiet_lines), ("clash", clash_lines), ("unplanned", unplanned_lines), ("land", land_lines)):
             seen = set(told.get(key) or ())
             for l, tids in fn(seen):
                 send(l, actions.task_roles(root, ",".join(tids)))

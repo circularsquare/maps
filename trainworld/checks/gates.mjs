@@ -1,5 +1,6 @@
 // T-5701: the source gates of a landing (2,000-line limit, no window on her screen, no raw shapely set operation in
 // pipeline/, doc state when SPEC.md or docs/ change, track rules when track/app/rules change, ## Deletes when given), one copy for agent-tree.mjs and for a worker's run in its own tree before it reports.
+// In a worker's tree, the CLI also lists non-doc files changed outside its launch's --files (T-6087; informs only, never blocks).
 // Reads only. --change only labels the landing's ledger row.
 // Run: node trainworld/checks/gates.mjs [--change fix|feature|delete|refactor|docs|tooling] [--deletes <file with ## Deletes>]
 
@@ -11,6 +12,8 @@ import { changedFiles, lineLimitIn, lineLimitMessage, sourcePairs } from './line
 import { deletesIn } from './deletes.mjs';
 import { checkDoc } from './track-rules.mjs';
 import { pythonExe } from './cores.mjs';
+import { owners, unplanned } from './overlap.mjs';
+import { maps } from './twpaths.mjs';
 
 export const CHANGES = ['fix', 'feature', 'delete', 'refactor', 'docs', 'tooling'];
 export const GATE_FLAGS = { '--change': 'change', '--deletes': 'deletes' };
@@ -116,6 +119,24 @@ export function sourceGates(dir, files, into, gate) {
   return `line limit ok, no new windows, no raw shape ops${docs ? ', docs ok' : ''}${trackRules ? ', track rules ok' : ''}${gate?.deletes ? ', deletes ok' : ''}`;
 }
 
+// -> worker-facing lines listing non-doc files changed outside this tree's launch --files, or [] outside a tree / with no row.
+export function unplannedLines(dir) {
+  const root = maps();
+  const treesDir = path.resolve(root, '.tw-trees');
+  const resolved = path.resolve(dir);
+  if (path.dirname(resolved).toLowerCase() !== treesDir.toLowerCase()) return [];
+  const name = path.basename(resolved);
+  const owner = owners(root).find((o) => o.name.toLowerCase() === name.toLowerCase());
+  if (!owner) return [];
+  const items = unplanned(owner);
+  if (!items.length) return [];
+  const fmt = (u) => `${u.file.replace(/^trainworld\//, '')}${u.fns?.length ? ` (${u.fns.join(', ')})` : ''}`;
+  return [
+    `Changed outside your launch's --files: ${items.map(fmt).join(', ')}`,
+    'That is fine when a cleaner way needed it: give one line each in your report on why.',
+  ];
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const gate = {};
@@ -127,6 +148,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const problem = gateProblem(gate);
   if (problem) usage(problem);
   const dir = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+  for (const line of unplannedLines(dir)) console.log(line);
   try {
     console.log(`gates ok: ${sourceGates(dir, changedFiles(dir), 'master', gate)}`);
   } catch (e) {

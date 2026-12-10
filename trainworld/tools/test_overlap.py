@@ -246,6 +246,13 @@ class FunctionOverlap(unittest.TestCase):
         return subprocess.run(["node", str(OVERLAP), *args, "--maps", str(self.maps)], capture_output=True, text=True,
                               encoding="utf-8", creationflags=NO_WINDOW)
 
+    def script(self, module, body, *args):
+        code = f"import * as m from {json.dumps(module.as_uri())};{body}"
+        p = subprocess.run(["node", "--input-type=module", "-e", code, *args], capture_output=True, text=True,
+                           encoding="utf-8", creationflags=NO_WINDOW)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return p.stdout
+
     def launch(self, tree, files=None):
         buf = io.StringIO()
         with redirect_stdout(buf):
@@ -340,6 +347,59 @@ class FunctionOverlap(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("methodOne", out)
         self.assertIn("no such function in master's file", out)
+
+    def test_new_function_does_not_credit_neighbours(self):
+        between = RS_BASE.replace(
+            "    /// doc for c_fn\n",
+            "    /// doc for d_fn\n    pub fn d_fn(&self) -> u32 {\n        3\n    }\n\n    /// doc for c_fn\n",
+        )
+        self.write(self.tree("a"), RS_FILE, between)
+        out = self.script(
+            OVERLAP,
+            "const p = m.partsOf(process.argv[1], process.argv[2]); console.log(JSON.stringify(p ? [...p].sort() : null));",
+            str(self.tree("a")), RS_FILE,
+        )
+        self.assertEqual(json.loads(out), ["d_fn"])
+
+        appended = RS_BASE + "\nfn helper() -> u32 {\n    4\n}\n"
+        self.write(self.tree("a"), RS_FILE, appended)
+        out = self.script(
+            OVERLAP,
+            "const p = m.partsOf(process.argv[1], process.argv[2]); console.log(JSON.stringify(p ? [...p].sort() : null));",
+            str(self.tree("a")), RS_FILE,
+        )
+        self.assertEqual(json.loads(out), ["helper"])
+
+    def test_unplanned_reports_undeclared_files_and_functions_and_skips_docs_and_undeclared_trees(self):
+        self.board([{"name": "a", "tree": "a", "files": ["sim/x.rs#b_fn"]}, {"name": "b", "tree": "b"}])
+        self.write(self.tree("a"), RS_FILE, RS_BASE.replace("        1\n", "        10\n"))
+        self.write(self.tree("a"), "trainworld/notes/T-9.md", "note\n")
+        self.write(self.tree("b"), TS_FILE, TS_BASE.replace("return 1;", "return 10;"))
+        p = self.node("unplanned")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout), [])
+
+        # Editing c_fn too reports only c_fn; #* covers the whole file.
+        self.write(self.tree("a"), RS_FILE, RS_BASE.replace("        1\n", "        10\n").replace("        2\n", "        20\n"))
+        p = self.node("unplanned")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout), [{"tree": "a", "file": RS_FILE, "fns": ["c_fn"]}])
+
+        self.board([{"name": "a", "tree": "a", "files": ["sim/x.rs#*"]}, {"name": "b", "tree": "b"}])
+        p = self.node("unplanned")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout), [])
+
+        # Undeclared file with a function edit reports its fns; undeclared file with only an import edit still reports {tree, file}.
+        self.write(self.tree("a"), TS_FILE, TS_BASE.replace("return 1;", "return 10;"))
+        p = self.node("unplanned")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout), [{"tree": "a", "file": TS_FILE, "fns": ["topA"]}])
+
+        self.write(self.tree("a"), TS_FILE, TS_BASE.replace("import { a } from './a';", "import { a, b } from './a';"))
+        p = self.node("unplanned")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout), [{"tree": "a", "file": TS_FILE}])
 
 
 if __name__ == "__main__":
