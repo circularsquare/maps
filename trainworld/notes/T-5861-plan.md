@@ -1,6 +1,19 @@
-Write is turned off in this session, so I couldn't create the plan file. The whole plan is below; nothing was run and no files were changed.
-
 # T-5861 plan: every station on track stored on its home piece (landing 3 of notes/T-5481-design.md)
+
+## Second run (orchestrator, 12-10; part of the plan, read first)
+The first run (tree t5861, 12-09) stopped on its stop rule, not a crash: full suite 1684 passed, 36 failed, 11 of them
+real. Those 11 became T-5978's groundwork; 9 of the 36 now pass on master. Its diff is a reference only:
+artifacts/trainworld/review/t5861-run1.patch and t5861-run1-notes.md (why: artifacts/trainworld/review/stale-trees-2026-12-10.md).
+Start fresh from master. Changes from the plan below:
+1. Build `TrackRemap::Home` on master's `home_pick` / `home_at`; only the Slot arm is new. Don't re-implement a home pick.
+2. Also delete the station tool's 2-port anchor arm (T-4877), which T-5978's plan put here.
+3. The 27 known test-side failures (17 Slot/Axis label updates, 7 legacy_merge setups, t4036's setup, the capacity test
+   expecting 1, t4033's raw Op::Edge step) are expected work, listed in the first run's notes; stop only on a failure
+   outside them.
+4. Save level 82 (T-6029 took 81).
+5. Two more done checks: no exact line newly broken after loading the real saves (exact lines now break rather than
+   move), and `RunStop::one` survives the old-save conversion.
+6. Estimate 100-150 min plus those test edits; the safe-stop clause below stands.
 
 Read-only round (Opus, 2026-12-09). Written against master 905c8372d (T-5481 L1a 9e704aec2 and L1b T-5914 have landed) plus notes/T-5860-plan.md, which is building in `.tw-trees/t5860`. I read that tree's diff only to confirm one fix it already has. Paths are under `trainworld/sim/src/track/` unless they start with `docs/`, `notes/` or `save-levels/` (`trainworld/sim/save-levels/`). Save this as `trainworld/notes/T-5861-plan.md`.
 
