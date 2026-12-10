@@ -431,3 +431,58 @@ fn t5800_short_turn_beside_through_line() {
     s.a.w.settle_owed();
     check(&s.a.w, pooled_turn_s(180.0, TERMINUS_MARGIN_S, 1.0) + CROSS_TURN_S, true, "plain after L restored");
 }
+
+/// T-6018: Exact mode accepts a platform reached by a far-flavour stub turn's wrong-way arrival.
+#[test]
+fn t6018_exact_line_keeps_a_stub_turn_platform() {
+    let mut a = double(4000.0, false);
+    let (w, es) = (station(&mut a, 800.0, "W"), station(&mut a, 3000.0, "E"));
+    draw_xo(&mut a, 1000.0, 2.0, 1150.0, -2.0);
+    draw_xo(&mut a, 2600.0, -2.0, 2750.0, 2.0);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let e_stop = a.w.net.line_runs(l)[0].iter().find(|s| s.node == es).expect("run 0 stops at E");
+    let (side, place) = (e_stop.side, e_stop.place.expect("run 0's stop at E has a place"));
+    assert!(!a.w.net.side_places(es, side).contains(&place), "stub arrival place {place} must not be in side_places(E, {side}): {:?}", a.w.net.side_places(es, side));
+    assert!(a.w.net.reachable_places(es, side).contains(&place), "stub arrival place {place} must be in reachable_places(E, {side}): {:?}", a.w.net.reachable_places(es, side));
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    assert!(!a.line_broken(l) && a.w.net.check_line(l).is_ok(), "{:?}", a.w.net.check_line(l));
+    let pinned = a.w.net.line_runs(l)[0].iter().find(|s| s.node == es).expect("pinned stop at E");
+    assert!(pinned.is_pinned() && pinned.side == side && pinned.place == Some(place), "pinned stop at E kept place: {pinned:?}");
+}
+
+/// T-6018: an arrival-flavour stub turn arrives on an own-way track, so `reachable_places` equals `side_places`.
+#[test]
+fn t6018_arrival_stub_does_not_widen_reachable_places() {
+    let (a, w, es) = arrival_pair();
+    for st in [w, es] {
+        for side in 0..2 {
+            assert_eq!(a.w.net.reachable_places(st, side), a.w.net.side_places(st, side), "station {st} side {side}");
+        }
+    }
+}
+
+/// T-6018: removing another platform at a station where an exact line is pinned to a stub-turn arrival platform keeps
+/// that pinned stop (`adjust_lines_for_platform_change` checks `reachable_places`, not `side_places`).
+#[test]
+fn t6018_platform_edit_keeps_stub_turn_pinned_stop() {
+    let mut a = double(4000.0, false);
+    let (w, es) = (station(&mut a, 800.0, "W"), station(&mut a, 3000.0, "E"));
+    draw_xo(&mut a, 1000.0, 2.0, 1150.0, -2.0);
+    draw_xo(&mut a, 2600.0, -2.0, 2750.0, 2.0);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    let pinned = a.w.net.line_runs(l)[0].iter().find(|s| s.node == es).expect("pinned stop at E");
+    let (side, place) = (pinned.side, pinned.place.expect("pinned place at E"));
+    let other_plat = a.w.net.node_platforms(es)
+        .find(|(_, p)| p.at().map(|at| at.place()) != Some(place))
+        .expect("E has a second platform on the own-way track")
+        .0;
+    assert_eq!(a.set_platform_edges(es, other_plat.0, 0.0, 0, 0), 0, "{}", a.issues());
+    assert!(a.w.net.side_places(es, side).is_empty(), "own-way platform removed");
+    assert!(a.w.net.reachable_places(es, side).contains(&place), "stub-turn platform still reachable");
+    assert!(!a.line_broken(l) && a.w.net.check_line(l).is_ok(), "{:?}", a.w.net.check_line(l));
+    let kept = a.w.net.line_runs(l)[0].iter().find(|s| s.node == es).expect("stop at E kept after platform edit");
+    assert!(kept.is_pinned() && kept.side == side && kept.place == Some(place), "pinned stop at E kept: {kept:?}");
+}

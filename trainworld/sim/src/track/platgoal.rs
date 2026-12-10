@@ -224,6 +224,23 @@ impl Network {
         out
     }
 
+    /// The keys of the platforms at station `n` reachable arriving from `side`: `side_places` plus the platform of each
+    /// far-flavour stub turn's wrong-way last leg turning at `n` from `side`. Empty for by-axis stations.
+    pub fn reachable_places(&self, n: u32, side: u8) -> Vec<u8> {
+        let mut out = self.side_places(n, side);
+        if !self.node_ok(n) || !self.by_track(n) {
+            return out;
+        }
+        for t in self.stub_arrivals(n, side) {
+            if let Some(p) = self.arrive_place(n, side, t) {
+                if !out.contains(&p) {
+                    out.push(p);
+                }
+            }
+        }
+        out
+    }
+
     /// T-5140: all distinct platform places at `by_track` station `n` (one per served track, regardless of current
     /// track direction), sorted by slot across the station. Empty for by-axis stations.
     pub fn station_places(&self, n: u32) -> Vec<u8> {
@@ -393,9 +410,9 @@ impl Network {
             || self.run_plats(stops, path, rules, None).iter().all(|&(s, side, place)| picks_at(rules, s)[side as usize].map_or(true, |p| p == place || !self.side_places(s, side).contains(&p)))
     }
 
-    /// Whether the station platform `(station, side, place)` itself still exists and serves `side`.
+    /// Whether the station platform `(station, side, place)` itself still exists and is reachable arriving from `side`.
     pub fn exact_plat_exists(&self, (st, side, place): (u32, u8, u8)) -> bool {
-        self.node_ok(st) && self.is_station(st) && self.side_places(st, side).contains(&place)
+        self.node_ok(st) && self.is_station(st) && self.reachable_places(st, side).contains(&place)
     }
 
     /// T-5140: the track of platform `place` of by-track station `s` that trains arriving from `side` (0 or 1) stop on,

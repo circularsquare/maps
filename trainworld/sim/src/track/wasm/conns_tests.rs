@@ -868,6 +868,7 @@ fn t4860_x_junction_connects_fourth_leg_to_both_across() {
     a.set_station_one(&[3200.0, 600.0]);
     assert_eq!(a.add_station(1, ns, 0.0, 0.0, 120, "S".into()), 0, "{}", a.issues());
     a.set_station_one(&[]);
+    crate::track::tests::home_stations(&mut a.w);
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[na, nb], 4, 2, 0, 30.0, 180.0, 0, 0, "X".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());

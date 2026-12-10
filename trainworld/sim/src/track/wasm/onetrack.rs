@@ -242,7 +242,7 @@ impl TrackApi {
                     return true;
                 }
                 if net.by_track(node) {
-                    let sp = net.side_places(node, rs.side);
+                    let sp = net.reachable_places(node, rs.side);
                     !sp.is_empty() && (!rs.is_pinned() || rs.place.map_or(true, |p| sp.contains(&p)))
                 } else {
                     net.one_side(node).map_or(true, |w| w == rs.side)
@@ -275,7 +275,7 @@ impl TrackApi {
                 for rs in run.iter_mut() {
                     if rs.node == node && !rs.is_pinned() && rs.side < 2 {
                         let stale = if net.by_track(node) {
-                            let sp = net.side_places(node, rs.side);
+                            let sp = net.reachable_places(node, rs.side);
                             sp.is_empty() || rs.place.is_some_and(|p| !sp.contains(&p))
                         } else {
                             net.one_side(node).is_some_and(|w| w != rs.side)

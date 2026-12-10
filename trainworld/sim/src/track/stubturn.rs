@@ -39,6 +39,8 @@ pub struct StubTurns {
     /// Each stub turn's move between W and its crossover (out of W, or into it for the far flavour) and its W, sorted.
     /// Keyed there, not at R: walks from two crossovers can share R's turn and differ in length.
     wrong: Vec<((PathEntry, PathEntry), StubW)>,
+    /// Each far-flavour stub turn's wrong-way arrival at a node: `(node R, arrival side, track)`, sorted.
+    arrivals: Vec<(u32, u8, TrackId)>,
 }
 
 /// A stub turn's W: its wrong-way legs' length, m, its crossover single, and R's node.
@@ -90,6 +92,8 @@ impl Network {
         st.legs.sort_unstable();
         st.legs.dedup_by_key(|x| x.0);
         st.wrong.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        st.arrivals.sort_unstable();
+        st.arrivals.dedup();
         self.stubs = st;
     }
 
@@ -147,6 +151,7 @@ impl Network {
         let Some(walk) = self.stub_walk(e, end, rec_key) else { return };
         let Some(tracks) = walk.iter().map(|&p| self.key_track(p)).collect::<Option<Vec<_>>>() else { return };
         let last = *walk.last().expect("a walk holds its first leg");
+        let last_t = *tracks.last().expect("a walk holds its first leg");
         // (W may be two-way in part: only its one-way pieces are wrong-way legs)
         let legs: Vec<(PathEntry, TrackId)> = walk.iter().copied().zip(tracks).filter(|x| !runs(x.0) || !runs(flip(x.0))).collect();
         if legs.is_empty() {
@@ -171,6 +176,9 @@ impl Network {
             st.moves.extend(walk.windows(2).map(|x| (x[0], x[1])));
             st.moves.push((last, flip(last)));
             st.legs.extend(legs);
+            if let Some(side) = self.arrive_side(last) {
+                st.arrivals.push((wrong.r, side, last_t));
+            }
         }
     }
 
@@ -313,6 +321,12 @@ impl Network {
     /// Every stub turn's moves (tests).
     pub fn stub_moves(&self) -> &[(PathEntry, PathEntry)] {
         &self.stubs.moves
+    }
+
+    /// Tracks of far-flavour stub turns whose wrong-way last leg arrives at `n` from `side`.
+    pub fn stub_arrivals(&self, n: u32, side: u8) -> impl Iterator<Item = TrackId> + '_ {
+        let a = &self.stubs.arrivals;
+        a[a.partition_point(|x| (x.0, x.1) < (n, side))..].iter().take_while(move |x| (x.0, x.1) == (n, side)).map(|x| x.2)
     }
 
     /// The track of piece `path_edge(p)` keyed `path_key(p)`, whichever way it runs.
