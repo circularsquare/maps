@@ -197,6 +197,32 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(self.state.get("messages_delivered", 0), 0)
         self.assertIsNotNone(res)
 
+    def test_session_busy_tracks_active_tool_steps(self):
+        log_path = self.run_dir / "agy.log"
+        with mock.patch.object(agy_session, "find_agy", return_value="agy"):
+            sess = agy_session.Session(self.root, log_path)
+        try:
+            sess.proc = mock.Mock(stdin=io.StringIO())
+            events = [
+                {"event": "step_update", "step_update": {"step_type": "tool", "step_index": 0, "state": "ACTIVE", "tool_name": "run_command"}},
+                {"event": "step_update", "step_update": {"step_type": "tool", "step_index": 0, "state": "DONE", "tool_name": "run_command"}},
+                {"event": "step_update", "step_update": {"step_type": "tool", "step_index": 2, "state": "ACTIVE", "tool_name": "view_file"}},
+                {"event": "step_update", "step_update": {"step_type": "tool", "step_index": 2, "state": "ERROR", "tool_name": "view_file"}},
+                {"event": "result", "result": {"response": "done", "conversation_id": "c1"}},
+            ]
+            for ev in events:
+                sess.lines.put(json.dumps(ev) + "\n")
+            seen = []
+            sess.stop_check = lambda: seen.append(sess.busy) or False
+            res = sess.turn("hi", time.time() + 10)
+            self.assertEqual(res["response"], "done")
+            # Checked once before sending, once before each of the 5 queued lines:
+            # busy is True only between ACTIVE and DONE/ERROR.
+            self.assertEqual(seen, [False, False, True, False, True, False])
+            self.assertFalse(sess.busy)
+        finally:
+            sess.log.close()
+
 
 class PrepareRunTreeTests(unittest.TestCase):
     def setUp(self):

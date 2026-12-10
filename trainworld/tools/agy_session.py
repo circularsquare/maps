@@ -205,9 +205,14 @@ class Session:
         self.on_conversation = on_conversation
         self.steps = []          # every finished tool call: {name, args, state, error}
         self.turns = 0
+        self._active = set()     # tool step_indexes seen ACTIVE and not yet DONE/ERROR
         self.partial = ""        # the current turn's reply so far, for a run cut off by its timeout
         self.ended = None        # why the session stopped answering: "exited", "timeout", "stopped"
         self.stop_check = None   # a callable; when it returns something true mid-turn, the turn ends as "stopped"
+
+    @property
+    def busy(self):
+        return bool(self._active)
 
     def note(self, text):
         self.log.write("## %s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), text))
@@ -278,8 +283,14 @@ class Session:
                 s = ev.get("step_update") or {}
                 if s.get("step_type") == "agent_response":
                     self.partial += s.get("text_delta") or ""
+                if s.get("step_type") == "tool" and (idx := s.get("step_index")) is not None:
+                    if s.get("state") == "ACTIVE":
+                        self._active.add(idx)
+                    elif s.get("state") in ("DONE", "ERROR"):
+                        self._active.discard(idx)
                 self._step(s)
             elif kind == "result":
+                self._active.clear()
                 self.turns += 1
                 res = ev.get("result") or {}
                 self._set_conversation(res.get("conversation_id"))

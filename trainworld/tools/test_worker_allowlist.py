@@ -493,6 +493,37 @@ class SharedRules(Rooted):
         self.assertEqual(wl.tree_of("C:\\m\\.tw-trees\\mine\\trainworld"), "mine")
         self.assertIsNone(wl.tree_of("C:/m/.tw-trees"))
 
+    def test_tree_guard_time_warning_fires_once_before_limit_only(self):
+        tree = "C:/m/.tw-trees/mine"
+        data = json.dumps({"tool_input": {"command": "git status"}, "cwd": tree, "tool_name": "Bash"})
+        with tempfile.TemporaryDirectory() as tmp:
+            flag = Path(tmp) / "warned.flag"
+            now_t = time.time()
+            base_env = {**os.environ, "TW_WORKER_TASK": "T-6032", "TW_WORKER_WARNED": str(flag)}
+            # Past warn_at, before limit: emits shared warning once
+            env = {**base_env, "TW_WORKER_WARN_AT": str(now_t - 60), "TW_WORKER_DEADLINE": str(now_t + 900)}
+            r1 = subprocess.run([sys.executable, str(TOOLS / "ops" / "tree_guard.py"), "--worker"],
+                                input=data, env=env, capture_output=True, text=True, **gemini_agent.hidden())
+            self.assertEqual(r1.returncode, 0, r1.stderr)
+            ctx = json.loads(r1.stdout)["hookSpecificOutput"]["additionalContext"]
+            self.assertIn("Time warning:", ctx)
+            self.assertIn("trainworld/notes/T-6032.md", ctx)
+            self.assertTrue(flag.exists())
+            # Second call with flag present: prints nothing
+            r2 = subprocess.run([sys.executable, str(TOOLS / "ops" / "tree_guard.py"), "--worker"],
+                                input=data, env=env, capture_output=True, text=True, **gemini_agent.hidden())
+            self.assertEqual(r2.returncode, 0, r2.stderr)
+            self.assertEqual(r2.stdout.strip(), "")
+            # Past limit (write-up) with fresh flag: prints nothing
+            flag2 = Path(tmp) / "warned2.flag"
+            env_past = {**base_env, "TW_WORKER_WARNED": str(flag2),
+                        "TW_WORKER_WARN_AT": str(now_t - 1200), "TW_WORKER_DEADLINE": str(now_t - 10)}
+            r3 = subprocess.run([sys.executable, str(TOOLS / "ops" / "tree_guard.py"), "--worker"],
+                                input=data, env=env_past, capture_output=True, text=True, **gemini_agent.hidden())
+            self.assertEqual(r3.returncode, 0, r3.stderr)
+            self.assertEqual(r3.stdout.strip(), "")
+            self.assertFalse(flag2.exists())
+
 
 class BriefCommands(Rooted):
     def build(self, ids="none"):

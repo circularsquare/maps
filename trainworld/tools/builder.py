@@ -3,7 +3,7 @@ the orchestrator can message them while they run), with the permissions a claude
 functions (claude_agent's worker rules, tree_guard.py --worker, worker_allowlist). Run from the maps root:
 
     venv\\Scripts\\python.exe trainworld/tools/builder.py new <name> --brief <file> --task T-1234 [--tree <tree>] [--new-tree]
-        [--model opus|sonnet|fable] [--timeout 90]
+        [--model opus|sonnet|fable] [--timeout MIN]
         makes the run folder artifacts/trainworld/claude/builders/<name>-<time>/ (state.json, brief.md, prompt.md: the
         worker rules and the brief) and prints the Agent call that starts the builder. tasks.py launch comes first, as
         for any agent.
@@ -20,8 +20,9 @@ of its own transcript), and the run to that one agent (agent.txt, written once).
     folder or into a file a worker doesn't write (worker_allowlist.protected_path).
   - SubagentHandback (the report) is held while sim/ changed since its last passing compile check, as a worker's report
     is (gemini_agent.report_held).
-  - Past `--timeout` minutes (default 90; clock resets after an allowed SubagentHandback), only reads, edits to the
-    run's notes file, and SubagentHandback (without `report_held`) are allowed; other calls get the wrap-up prompt.
+  - Time limit (worker_clock.py; clock resets after an allowed SubagentHandback): warned once via additionalContext,
+    then at the limit only reads, edits to the run's notes file, and SubagentHandback (without `report_held`) are
+    allowed; at the hard stop only SubagentHandback is allowed (other calls are denied with `continue: false`).
   - Tools that run and write nothing (QUIET_TOOLS) get no decision; every other tool is refused.
 Each verdict is a line of the run's guard.log, which the board watch also reads as the builder's sign of life
 (tasks.quiet_minutes). Resume and mid-run messages are SendMessage to the builder's agent id; a builder ends with the
@@ -41,9 +42,9 @@ from pathlib import Path
 HERE = Path(os.path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
 import twpaths  # noqa: E402   (the heavier modules load only for a builder's call)
+import worker_clock  # noqa: E402
 
 AGENT_TYPE = "tw-builder"
-DEFAULT_TIMEOUT = 90
 RUN_LINE = re.compile(r"^Builder run: ([\w.-]+)[ \t]*$", re.M)
 READS = ("Read", "Grep", "Glob")
 EDITS = ("Edit", "Write", "MultiEdit")
@@ -226,11 +227,10 @@ def _session_lines(run):
     return (lines[handback_idx + 1:], True) if handback_idx is not None else (lines, False)
 
 
-def _session_start(run, state, now):
+def _session_start(lines, had_handback, state, now):
     """Epoch seconds when the current builder session began: first guard.log line after the last
     `SubagentHandback allow` (or `now` if that handback is the last line, i.e. first call after resume),
     else state['started']."""
-    lines, had_handback = _session_lines(run)
     if had_handback:
         for line in lines:
             t = _parse_local(line[:19])
@@ -240,16 +240,25 @@ def _session_start(run, state, now):
     return _parse_local(state.get("started"))
 
 
-def _time_limit_min(run, state, now=None):
-    """The timeout in minutes when this session has reached its limit, else None."""
+def _clock_phase(run, state, now=None):
+    """(phase, limit_min, limit_epoch) for this session: 'work', 'warn', 'wrap-up', or 'stop'.
+    'warn' is returned only until guard.log records a 'time warning' line in the current session."""
     limit = state.get("timeout")
     if not limit or limit <= 0:
-        return None
+        return "work", None, None
     now = time.time() if now is None else now
-    start = _session_start(run, state, now)
+    lines, had_handback = _session_lines(run)
+    start = _session_start(lines, had_handback, state, now)
     if start is None:
-        return None
-    return limit if (now - start) >= limit * 60 else None
+        return "work", None, None
+    warn_at, limit_at, stop_at = worker_clock.times(start, limit)
+    if now >= stop_at:
+        return "stop", limit, limit_at
+    if now >= limit_at:
+        return "wrap-up", limit, limit_at
+    if now >= warn_at and not any(" time warning" in ln for ln in lines):
+        return "warn", limit, limit_at
+    return "work", limit, limit_at
 
 
 def read_refusal(data):
@@ -291,10 +300,15 @@ def judge(data, log):
             return None
         return "deny", f"Refused: {e}.", None
     log.append(run)
-    if name in READS:
-        return "allow", "", None
-    limit = _time_limit_min(run, state)
-    if limit is not None:
+    now_t = time.time()
+    phase, limit, limit_at = _clock_phase(run, state, now_t)
+    if phase == "stop":
+        if name == "SubagentHandback":
+            return "allow", "", None
+        return "deny", "the run's hard stop has passed: call SubagentHandback now with what you have", None, None, True
+    if phase == "wrap-up":
+        if name in READS:
+            return "allow", "", None
         import gemini_agent
         note = gemini_agent.notes_file(tree, state.get("task"), state.get("name"))
         if name == "SubagentHandback":
@@ -302,32 +316,45 @@ def judge(data, log):
         if name in EDITS and (p := _local(ti.get("file_path"))) and p == _local(note):
             why = edit_refusal(data, tree)
             return ("deny", f"Refused: {why}.", None) if why else ("allow", "", None)
-        return "deny", gemini_agent.wrapup_prompt(f"your time limit of {limit} min is up", note), None
-    if name == "Bash":
+        return "deny", gemini_agent.wrapup_prompt(worker_clock.limit_reason(limit), note), None
+
+    if name in READS:
+        verdict = ("allow", "", None)
+    elif name == "Bash":
         why = bash_refusal(data, tree)
-        return ("deny", f"{why}. Don't work around it: stop and say which command and why you need it.", None) if why \
+        verdict = ("deny", f"{why}. Don't work around it: stop and say which command and why you need it.", None) if why \
             else ("allow", "", bash_input(ti, run, state, tree))
-    if name in EDITS:
+    elif name in EDITS:
         why = edit_refusal(data, tree)
-        return ("deny", f"Refused: {why}.", None) if why else ("allow", "", None)
-    if name == "SubagentHandback":
+        verdict = ("deny", f"Refused: {why}.", None) if why else ("allow", "", None)
+    elif name == "SubagentHandback":
         import gemini_agent
         held = gemini_agent.report_held(tree, lambda m: write_log(run, f"report gate: {m}"))
         if not held:
-            return "allow", "", None
-        prior = sum(1 for ln in _session_lines(run)[0] if " report held: " in ln)
-        write_log(run, f"report held: {held.splitlines()[0]}")
-        if prior + 1 >= gemini_agent.MAX_HOLDS:
-            write_log(run, f"report held {prior + 1} times; allowing handback")
-            return "allow", "", None
-        return "deny", gemini_agent.held_prompt(held), None
-    return "deny", f"Refused: {name} is not a builder's tool (builder.py QUIET_TOOLS lists the ones that run nothing).", None
+            verdict = ("allow", "", None)
+        else:
+            prior = sum(1 for ln in _session_lines(run)[0] if " report held: " in ln)
+            write_log(run, f"report held: {held.splitlines()[0]}")
+            if prior + 1 >= gemini_agent.MAX_HOLDS:
+                write_log(run, f"report held {prior + 1} times; allowing handback")
+                verdict = ("allow", "", None)
+            else:
+                verdict = ("deny", gemini_agent.held_prompt(held), None)
+    else:
+        verdict = ("deny", f"Refused: {name} is not a builder's tool (builder.py QUIET_TOOLS lists the ones that run nothing).", None)
+
+    if phase == "warn":
+        import gemini_agent
+        note = gemini_agent.notes_file(tree, state.get("task"), state.get("name"))
+        write_log(run, "time warning")
+        return (*verdict, worker_clock.warning((limit_at - now_t) / 60, limit_at, note))
+    return verdict
 
 
 def write_log(run, text):
     try:
         with open(run / LOG, "a", encoding="utf-8") as f:
-            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text}\n")
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(time.time()))} {text}\n")
     except OSError:
         pass
 
@@ -365,13 +392,19 @@ def hook():
     return 0
 
 
-def _out(decision, reason, updated):
+def _out(decision, reason, updated, context=None, stop=False):
     out = {"hookEventName": "PreToolUse", "permissionDecision": decision}
     if reason:
         out["permissionDecisionReason"] = reason
     if updated is not None:
         out["updatedInput"] = updated
-    return {"hookSpecificOutput": out}
+    if context:
+        out["additionalContext"] = context
+    res = {"hookSpecificOutput": out}
+    if stop:
+        res["continue"] = False
+        res["stopReason"] = reason
+    return res
 
 
 def agent_prompt(run, tree):
@@ -390,7 +423,7 @@ def new(a):
     run = runs_dir() / f"{a.name}-{time.strftime('%Y%m%d-%H%M%S')}"
     run.mkdir(parents=True)
     state = {"name": a.name, "kind": "builder", "started": gemini_agent.now(), "tree": a.tree, "task": a.task,
-             "model": a.model, "timeout": getattr(a, "timeout", DEFAULT_TIMEOUT)}
+             "model": a.model, "timeout": getattr(a, "timeout", worker_clock.LIMIT_MIN)}
     state_path = run / "state.json"
     prep = argparse.Namespace(new_tree=a.new_tree, tree=a.tree, task=a.task, name=a.name, model=a.model, brief=a.brief,
                               game=None, timeout=None)
@@ -418,7 +451,7 @@ def main():
     n.add_argument("--tree")
     n.add_argument("--new-tree", action="store_true")
     n.add_argument("--model", default="opus", choices=MODELS)
-    n.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT)
+    n.add_argument("--timeout", type=int, default=worker_clock.LIMIT_MIN)
     sub.add_parser("hook")
     a = ap.parse_args()
     a.tree = a.tree or a.name

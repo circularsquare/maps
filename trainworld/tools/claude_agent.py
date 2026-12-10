@@ -2,9 +2,9 @@
 
     venv\\Scripts\\python.exe trainworld/tools/claude_agent.py run <name> --brief <file> [--task T-1234]
         [--tree <tree>] [--new-tree] [--model opus|sonnet] [--account 1|2] [--effort low|medium|high]
-        [--game <city|file.save>] [--timeout 90] [--dry-run]
+        [--game <city|file.save>] [--timeout MIN] [--dry-run]
     venv\\Scripts\\python.exe trainworld/tools/claude_agent.py start <name> --brief <file> ...
-    venv\\Scripts\\python.exe trainworld/tools/claude_agent.py resume <name> [--note "what changed"] [--timeout 90]
+    venv\\Scripts\\python.exe trainworld/tools/claude_agent.py resume <name> [--note "what changed"] [--timeout MIN]
     venv\\Scripts\\python.exe trainworld/tools/claude_agent.py list [--all]   (as gemini_agent.py list)
     venv\\Scripts\\python.exe trainworld/tools/claude_agent.py stop <name>
 
@@ -21,9 +21,9 @@ default -> ~/.claude-2) and `gemini_agent` game hosting (--game starts Vite + pl
 them in finally). Saves state and logs under `artifacts/trainworld/claude/agents/` and posts the final reply via
 `reports.py add` (kind "claude"). A refusal is the refused call's answer and the session goes on (T-5754); a report that
 arrives while sim/ changed since its last passing compile check goes back to the session (--resume) as the next prompt
-(gemini_agent.report_held, T-5755). Only the time limit or `stop` ends it: at 5 minutes before the timeout the session
+(gemini_agent.report_held, T-5755). Only the time limit or `stop` ends it: warned first, then at the limit the session
 (started with its own --session-id) is ended and resumed with Read, Edit and Write for notes/<task>.md only, no Bash,
-for its notes and report.
+for its notes and report until the hard stop (worker_clock.py).
 resume continues the session of the latest run of <name> once the orchestrator has cleared what stopped it: the same
 tree, model, account, game and run folder, with worker settings built afresh so a new allow rule applies. It stays one run
 record (state.json "continued"), so run_history.py counts no new try. It refuses while any process still has the session id
@@ -49,6 +49,7 @@ import run_history  # noqa: E402
 import twpaths  # noqa: E402
 import win_pin  # noqa: E402
 import worker_allowlist  # noqa: E402
+import worker_clock  # noqa: E402
 
 
 def trees_dir():
@@ -312,8 +313,8 @@ def wrapup_settings(note_path):
 
 
 def run_until(cmd, prompt, tree, env, run_dir, until):
-    """Run the working session; end its whole process tree early when gemini_agent.stop_reason says so.
-    Returns (exit code or None, the stop reason or None). Output goes to claude.json and claude-stderr.txt."""
+    """Run the working session; end its whole process tree early once `until` passes.
+    Returns (exit code or None, timed out bool or None). Output goes to claude.json and claude-stderr.txt."""
     with open(run_dir / "claude.json", "w", encoding="utf-8") as out, \
             open(run_dir / "claude-stderr.txt", "w", encoding="utf-8") as err:
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=out, stderr=err, cwd=str(tree), env=env, text=True,
@@ -331,11 +332,10 @@ def run_until(cmd, prompt, tree, env, run_dir, until):
                 try:
                     return proc.wait(timeout=5), None
                 except subprocess.TimeoutExpired:
-                    why = gemini_agent.stop_reason(until)
-                    if why:
+                    if until is not None and time.time() >= until:
                         gemini_agent.end_tree(proc.pid)
                         proc.wait(timeout=60)
-                        return None, why
+                        return None, True
         finally:
             gemini_agent.agy_session._end_job(job)
 
@@ -476,17 +476,20 @@ def run(a):
         say("%s claude -p (model=%s, account=%d, timeout=%dm)" % (
             "resuming" if a.resume else "starting", a.model, a.account, a.timeout))
 
+        warn_at, until, stop = worker_clock.times(t0, a.timeout)
         run_env = gemini_agent.worker_env(run_dir, tree, a.game, base=claude_audit.clean_env(a.account),
                                           task=a.task, pool=getattr(a, "pool", None))
-        run_env["TW_WORKER_DEADLINE"] = str(time.time() + a.timeout * 60)
+        run_env["TW_WORKER_WARN_AT"] = str(warn_at)
+        run_env["TW_WORKER_DEADLINE"] = str(until)
         run_env["TW_WORKER_WARNED"] = str(run_dir / "warned.flag")
-        until, resume_now = gemini_agent.stop_at(t0, a.timeout), a.resume
+        resume_now = a.resume
         holds = []
+        timed_out = False
         while True:   # one session: a held report goes back to it as the next prompt (T-5755)
             cmd = build_claude_cmd(claude_bin, a.model, a.effort, settings_path=settings_path, mcp_config_path=mcp_path,
                                    tree=a.tree, session_id=session_id, resume=resume_now)
-            rc, why = run_until(cmd, prompt, tree, run_env, run_dir, until)
-            if why:
+            rc, timed_out = run_until(cmd, prompt, tree, run_env, run_dir, until)
+            if timed_out:
                 break
             say("claude exited %s" % rc)
             out = log_path.read_text(encoding="utf-8", errors="replace")
@@ -502,28 +505,30 @@ def run(a):
                 say("report held %d times; ending run" % len(holds))
                 text, done = gemini_agent.held_stop_report(text, held), False
                 break
-            why = gemini_agent.stop_reason(until)   # run_until looks at the time only while a call runs
-            if why:
+            if time.time() >= until:   # run_until looks at the time only while a call runs
+                timed_out = True
                 break
             prompt, resume_now = gemini_agent.held_prompt(held), True
-        if why:
+        if timed_out:
+            why = worker_clock.limit_reason(a.timeout)
             say("stopping for the write-up: %s" % why)
             note = gemini_agent.notes_file(tree, a.task, a.name)
             wrap_settings = run_dir / "wrapup-settings.json"
             gemini_agent.save_json(wrap_settings, wrapup_settings(note))
             wcmd = build_claude_cmd(claude_bin, a.model, a.effort, settings_path=wrap_settings, mcp_config_path=mcp_path,
                                     session_id=session_id, resume=True, notes_only=True)
+            wrap_s = max(60, int(stop - time.time()))
             try:
                 wp = subprocess.run(wcmd, input=gemini_agent.wrapup_prompt(why, note), cwd=str(tree), env=run_env,
                                     capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                    timeout=gemini_agent.WRAPUP_MIN * 60, creationflags=claude_audit.CREATE_NO_WINDOW)
+                                    timeout=wrap_s, creationflags=claude_audit.CREATE_NO_WINDOW)
                 claude_audit.write_utf8(run_dir / "claude-wrapup.json", wp.stdout or wp.stderr)
                 say("write-up exited %d" % wp.returncode)
                 done, wtext, _, cost, turns = parse_result(wp.returncode, wp.stdout, wp.stderr)
                 cost_usd, num_turns = _plus(cost_usd, cost), _plus(num_turns, turns)
             except subprocess.TimeoutExpired as ex:
-                done, wtext = False, "write-up timed out after %d min: %s" % (
-                    gemini_agent.WRAPUP_MIN, _decode_partial(ex.stdout).strip()[-1500:])
+                done, wtext = False, "write-up timed out after %d s: %s" % (
+                    wrap_s, _decode_partial(ex.stdout).strip()[-1500:])
             status = "timeout"
             text = wtext if done else "Stopped (%s); the write-up gave no report. %s" % (why, wtext)
         else:

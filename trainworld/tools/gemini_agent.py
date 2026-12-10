@@ -1,9 +1,9 @@
 """Run a Gemini code agent (Antigravity CLI, agy) on a brief in its own worktree, the way a Claude subagent works (T-4252).
 
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py start <name> --brief <file> [--task T-1234] [--tree <tree>]
-        [--new-tree] [--timeout 90] [--model gemini-4-neon-medium] [--effort low|medium|high] [--trial]
+        [--new-tree] [--timeout MIN] [--model gemini-4-neon-medium] [--effort low|medium|high] [--trial]
         [--game <city|file.save>]
-    venv\Scripts\python.exe trainworld/tools/gemini_agent.py resume <name> [--note "what changed"] [--timeout 90]
+    venv\Scripts\python.exe trainworld/tools/gemini_agent.py resume <name> [--note "what changed"] [--timeout MIN]
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py say <name> "message"   (also answers a waiting question)
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py list [--all]
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py stop <name>
@@ -23,14 +23,16 @@ the next `say` (within 15 minutes, or 3 minutes before wrap-up) into the reply.
 list shows live runs and runs started in the last 24 h (local time), oldest first; a "running" run whose runner process is
 gone shows as dead?. --all lists every run.
 
-start returns at once and the run goes on detached (one agy process, up to --timeout minutes). Its tree is
+start returns at once and the run goes on detached (agy, up to --timeout minutes; warned, then notes and report only,
+then stopped; worker_clock.py). Its tree is
 maps/.tw-trees/<tree> (default: the name), made with agent-tree.mjs when --new-tree is given. With --task it marks
 the task on the board (tasks.py start). The run claims no cores of its own (T-5048): agent_cargo.py and the checks claim
 for what they run, and the --game test game claims 1 core only while it works (play.mjs, checks/cores.mjs).
 A refusal (a command rule, agent_cargo.py's gates) is the refused call's answer and the session goes on (T-5754); a
 report that arrives while sim/ changed since its last passing compile check (agent_cargo.py checked) goes back to the same
-session as a message (T-5755). Only the time limit or `stop` ends a session: at 5 minutes before the timeout the same
-conversation is resumed as trainworld-scribe (file tools for notes/<task>.md only, no commands) for its notes and report.
+session as a message (T-5755). Only the time limit or `stop` ends a session: warned first, then at the limit the same
+conversation is resumed as trainworld-scribe (file tools for notes/<task>.md only, no commands) for its notes and report
+until the hard stop (worker_clock.py).
 The report, the agent's final answer (the last agent_response step in agy.log, without interim lines) plus one footer line
 (files changed, refused calls, log), lands in the agent report inbox (reports.py, kind "gemini"), so the board watch
 prints "agent report ... (gemini, ...)"; a run that fails or times out reports that too. Everything agy printed is in
@@ -95,6 +97,7 @@ import tasks  # noqa: E402
 import twpaths  # noqa: E402
 import win_pin  # noqa: E402
 import worker_allowlist  # noqa: E402
+import worker_clock  # noqa: E402
 
 TW = HERE.parent
 ROUNDS = TW / "notes" / "gemini-agent-rounds.json"
@@ -493,11 +496,8 @@ def worker_env(run_dir, tree, game, base=None, task=None, pool=None, question=No
     return twpaths.dedupe_path(env, worker_allowlist.venv_scripts())
 
 
-# T-5577: no worker ends without notes and a report. At WRAPUP_BEFORE_MIN before its timeout (the only end besides a stop,
-# T-5754) the runner ends the working session and resumes the same conversation for up to WRAPUP_MIN minutes with file
-# tools for its notes file only (no commands), asking for its notes and report. Then it ends.
-WRAPUP_BEFORE_MIN = 5
-WRAPUP_MIN = 8
+# T-5577: no worker ends without notes and a report. At the limit (worker_clock.py) the runner ends the working session
+# and resumes the same conversation until the hard stop with file tools for its notes file only (no commands).
 SCRIBE = "trainworld-scribe"
 SCRIBE_TOOLS = ["view_file", "write_to_file", "replace_file_content"]
 SCRIBE_BODY = """You are a code agent whose working session has been stopped. You can only read and write your task's notes
@@ -566,18 +566,6 @@ def with_rerun_notes(text, before, tree, task, name):
     if not new:
         return text.strip()
     return text.strip() + "\n\nBefore its reruns (from notes/%s.md):\n\n%s" % (task or name, "\n\n".join(new))
-
-
-def stop_at(t0, timeout_min):
-    """When the working session ends: WRAPUP_BEFORE_MIN before the timeout (half the run for a very short one)."""
-    return t0 + max(timeout_min - WRAPUP_BEFORE_MIN, timeout_min / 2.0) * 60
-
-
-def stop_reason(until):
-    """Why the working session should end now, or None: only the wrap-up time (T-5754)."""
-    if time.time() >= until:
-        return "about %d minutes were left before your timeout" % WRAPUP_BEFORE_MIN
-    return None
 
 
 MAX_HOLDS = 2
@@ -742,7 +730,7 @@ def turn_end(reported, run_dir, state, state_path, sess, tree, say, until=None, 
     waiting = unread(run_dir, state)
     if not waiting and not held:
         return None
-    if until is not None and stop_reason(until):
+    if until is not None and time.time() >= until:
         if getattr(sess, "stop_check", None):
             sess.stop_check()
         sess.ended = "stopped"
@@ -835,9 +823,10 @@ def run(a):
                                    conversation=state.get("conversation"),
                                    cli_log=run_dir / "agy-cli.log", env=env,
                                    on_conversation=on_conversation)
-        deadline = t0 + a.timeout * 60
-        until = stop_at(t0, a.timeout)
+        warn_at, until, deadline = worker_clock.times(t0, a.timeout)
+        note = notes_file(tree, a.task, a.name)
         why = []
+        warned = [False]
         last_q = [0.0]
 
         def check():
@@ -846,18 +835,43 @@ def run(a):
                 last_q[0] = now_t
                 pump_question(run_dir, state, state_path, a, until, say, sess=sess)
             if not why:
-                why.extend(filter(None, [stop_reason(until)]))
+                if now_t >= until:
+                    why.append(worker_clock.limit_reason(a.timeout))
+                elif now_t >= warn_at and not warned[0] and sess.conversation and not sess.busy:
+                    warned[0] = True
+                    why.append("warn")
             return bool(why)
         sess.stop_check = check
         state["agy_pid"] = sess.start()
         save_json(state_path, state)
         say("agy started, pid %s" % state["agy_pid"])
         holds = []
-        res, nudges = agy_session.work(
-            sess, prompt, MARK, deadline,
-            after=lambda reported: turn_end(reported, run_dir, state, state_path, sess, tree, say,
-                                            until=until, holds=holds),
-        )
+        while True:
+            res, nudges = agy_session.work(
+                sess, prompt, MARK, deadline,
+                after=lambda reported: turn_end(reported, run_dir, state, state_path, sess, tree, say,
+                                                until=until, holds=holds),
+            )
+            if sess.ended == "stopped" and why == ["warn"] and sess.conversation:
+                say("time warning given")
+                old_steps, old_turns, cid = sess.steps, sess.turns, sess.conversation
+                sess.close()
+                why.clear()
+                sess = agy_session.Session(tree, run_dir / "agy.log", model=a.model, agent=AGENT,
+                                           effort=a.effort or None, settings=settings_path,
+                                           conversation=cid, cli_log=run_dir / "agy-cli.log", env=env,
+                                           on_conversation=on_conversation)
+                sess.steps = old_steps
+                sess.turns = old_turns
+                sess.stop_check = check
+                state["agy_pid"] = sess.start()
+                save_json(state_path, state)
+                say("agy restarted for time warning, pid %s" % state["agy_pid"])
+                left_min = max(1, round((until - time.time()) / 60))
+                prompt = (worker_clock.warning(left_min, until, note)
+                          + "\nCarry on in this session and end with your report as the instructions say.")
+                continue
+            break
         say("work done: nudges %d, ended %s, conversation %s" % (nudges, sess.ended, sess.conversation))
         if len(holds) >= MAX_HOLDS:
             report = final_reply(run_dir / "agy.log", res, MARK) if res is not None else ""
@@ -865,7 +879,6 @@ def run(a):
         elif sess.ended == "stopped" and sess.conversation:
             say("stopping for the write-up: %s" % why[0])
             sess.close()
-            note = notes_file(tree, a.task, a.name)
             scribe_path = run_dir / "scribe-settings.json"
             save_json(scribe_path, scribe_settings(note))
             agy_session.ensure_agent(SCRIBE, "Write-up after a stopped trainworld worker (gemini_agent.py)", SCRIBE_TOOLS,
@@ -873,7 +886,7 @@ def run(a):
             wrap = agy_session.Session(tree, run_dir / "agy.log", model=a.model, agent=SCRIBE, settings=scribe_path,
                                        conversation=sess.conversation, cli_log=run_dir / "agy-cli.log", env=env)
             wrap.start()
-            res2, _ = agy_session.work(wrap, wrapup_prompt(why[0], note), MARK, time.time() + WRAPUP_MIN * 60, max_nudges=2)
+            res2, _ = agy_session.work(wrap, wrapup_prompt(why[0], note), MARK, deadline, max_nudges=2)
             status = "timeout"
             if res2 is not None and MARK in (res2.get("response") or ""):
                 text = final_reply(run_dir / "agy.log", res2, MARK)
@@ -1058,7 +1071,7 @@ def resume_run(a, runs_dir, script, label, key, extra=lambda r: [], held=lambda 
     run_dir = Path(r["dir"])
     again = argparse.Namespace(name=a.name, brief=str(run_dir / "brief.md"), tree=r["tree"], task=r.get("task"),
                                model=r["model"], effort=r.get("effort"), game=r.get("game_arg"), pool=r.get("pool"),
-                               new_tree=False, timeout=a.timeout or r.get("timeout") or 90)
+                               new_tree=False, timeout=a.timeout or r.get("timeout") or worker_clock.LIMIT_MIN)
     spawn_detached(run_dir, run_args(script, again, run_dir) + extra(r) + ["--resume"] +
                    (["--note=" + a.note] if a.note else []))
     print("resumed %s agent %s in tree %s, up to %d min; its report arrives in the inbox (reports.py list). "
@@ -1132,7 +1145,7 @@ def parse_agent_cli(description, default_model, model_choices=None, add_extra=No
         s.add_argument("--task")
         s.add_argument("--tree")
         s.add_argument("--new-tree", action="store_true")
-        s.add_argument("--timeout", type=int, default=90, help="minutes")
+        s.add_argument("--timeout", type=int, default=worker_clock.LIMIT_MIN, help="minutes")
         mk = {"choices": model_choices} if model_choices else {}
         s.add_argument("--model", default=default_model, **mk)
         s.add_argument("--effort", default="", choices=("", "low", "medium", "high"),

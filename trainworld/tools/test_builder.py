@@ -27,6 +27,7 @@ import reports  # noqa: E402
 import run_history  # noqa: E402
 import testroot  # noqa: E402
 import worker_allowlist  # noqa: E402
+import worker_clock  # noqa: E402
 
 BOARD = TOOLS.parent / "board"
 if str(BOARD) not in sys.path:
@@ -160,13 +161,17 @@ class BuilderGuardTests(unittest.TestCase):
         with mock.patch.object(gemini_agent, "report_held", return_value=None):
             self.assertEqual(self.decision("SubagentHandback", message="done"), "allow")
 
-    def run_hook(self, payload):
+    def run_hook_raw(self, payload):
         out = io.StringIO()
         stdin = mock.Mock()
         stdin.buffer.read.return_value = payload.encode("utf-8")
         with mock.patch.object(sys, "stdin", stdin), redirect_stdout(out):
             builder.hook()
-        return json.loads(out.getvalue())["hookSpecificOutput"] if out.getvalue().strip() else None
+        return json.loads(out.getvalue()) if out.getvalue().strip() else None
+
+    def run_hook(self, payload):
+        raw = self.run_hook_raw(payload)
+        return raw["hookSpecificOutput"] if raw else None
 
     def test_hook_fails_closed_for_builders_only(self):
         call = {"agent_id": "a1", "agent_type": "tw-builder", "tool_name": "Bash", "tool_input": {"command": "git status"},
@@ -199,7 +204,7 @@ class BuilderGuardTests(unittest.TestCase):
         self.assertIn(f"Builder run: {run.name}", out.getvalue())
         self.assertIn("subagent_type: tw-builder", out.getvalue())
         state = json.loads((run / "state.json").read_text(encoding="utf-8"))
-        self.assertEqual((state["kind"], state["timeout"]), ("builder", builder.DEFAULT_TIMEOUT))
+        self.assertEqual((state["kind"], state["timeout"]), ("builder", worker_clock.LIMIT_MIN))
         self.assertTrue(Path(worker_allowlist.scratch_dir("t1")).is_dir())
 
     def test_subagent_stop_keeps_builder_on_board_but_releases_plain_subagent(self):
@@ -280,17 +285,33 @@ class BuilderGuardTests(unittest.TestCase):
             return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(epoch))
 
         t0 = 1765290000.0
+        self.assertEqual(worker_clock.times(t0, 30), (t0 + 15 * 60, t0 + 30 * 60, t0 + 35 * 60))
+        self.assertEqual(worker_clock.times(t0, 120), (t0 + 100 * 60, t0 + 120 * 60, t0 + 125 * 60))
         (self.run / "state.json").write_text(
             json.dumps({"name": "b1", "kind": "builder", "started": fmt(t0), "tree": "t1", "task": "T-1", "timeout": 30}),
             encoding="utf-8",
         )
         note = gemini_agent.notes_file(self.tree, "T-1", "b1")
 
-        # Under limit: Bash allowed
-        with mock.patch.object(builder.time, "time", return_value=t0 + 29 * 60):
-            self.assertEqual(self.decision("Bash", command="git status"), "allow")
+        # Before warning (14 min): allowed with no additionalContext
+        with mock.patch.object(builder.time, "time", return_value=t0 + 14 * 60):
+            out = builder._out(*self.call("Bash", command="git status"))["hookSpecificOutput"]
+            self.assertEqual(out["permissionDecision"], "allow")
+            self.assertNotIn("additionalContext", out)
 
-        # Past limit: Bash and non-note edits refused with wrap-up text; reads, note edit, and handback (ignoring report_held) allowed
+        # Past warning (16 min): first call gets warning in additionalContext and logs once; next call has none
+        with mock.patch.object(builder.time, "time", return_value=t0 + 16 * 60):
+            out = builder._out(*self.call("Bash", command="git status"))["hookSpecificOutput"]
+            self.assertEqual(out["permissionDecision"], "allow")
+            self.assertIn("about 14 minutes are left", out["additionalContext"])
+            self.assertIn(str(note), out["additionalContext"])
+            log_lines = (self.run / builder.LOG).read_text(encoding="utf-8").splitlines()
+            self.assertEqual(sum(1 for ln in log_lines if " time warning" in ln), 1)
+            out2 = builder._out(*self.call("Read", file_path=str(note)))["hookSpecificOutput"]
+            self.assertEqual(out2["permissionDecision"], "allow")
+            self.assertNotIn("additionalContext", out2)
+
+        # Past limit (31 min): Bash and non-note edits refused with wrap-up text; reads, note edit, and handback (ignoring report_held) allowed
         with mock.patch.object(builder.time, "time", return_value=t0 + 31 * 60):
             v = self.call("Bash", command="git status")
             self.assertEqual(v[0], "deny")
@@ -302,12 +323,25 @@ class BuilderGuardTests(unittest.TestCase):
             with mock.patch.object(gemini_agent, "report_held", return_value="sim/ changed"):
                 self.assertEqual(self.decision("SubagentHandback", message="wrapup"), "allow")
 
+        # Past hard stop (36 min): Read and note edit denied with top-level continue: false and stopReason; SubagentHandback allowed
+        with mock.patch.object(builder.time, "time", return_value=t0 + 36 * 60):
+            payload = {"agent_id": "a1", "agent_type": "tw-builder", "tool_name": "Read",
+                       "tool_input": {"file_path": str(note)}, "agent_transcript_path": str(self.transcript)}
+            raw = self.run_hook_raw(json.dumps(payload))
+            self.assertEqual(raw["hookSpecificOutput"]["permissionDecision"], "deny")
+            self.assertIs(raw["continue"], False)
+            self.assertIn("hard stop", raw["stopReason"])
+            raw_edit = builder._out(*self.call("Edit", file_path=str(note)))
+            self.assertEqual(raw_edit["hookSpecificOutput"]["permissionDecision"], "deny")
+            self.assertIs(raw_edit["continue"], False)
+            self.assertEqual(self.decision("SubagentHandback", message="hard stop"), "allow")
+
         # First call immediately after SubagentHandback allow (last line of guard.log): fresh clock, allowed
         (self.run / builder.LOG).write_text(f"{fmt(t0 + 31 * 60)} SubagentHandback allow \n", encoding="utf-8")
         with mock.patch.object(builder.time, "time", return_value=t0 + 40 * 60):
             self.assertEqual(self.decision("Bash", command="git status"), "allow")
 
-        # Busy resumed session (>8 KB after handback): still anchored at first call after handback, not state.started
+        # Busy resumed session (>8 KB after handback): still anchored at first call after handback, warned again
         resumed_at = t0 + 40 * 60
         filler = "".join(f"{fmt(resumed_at + i)} Read allow {'x' * 120}\n" for i in range(100))
         (self.run / builder.LOG).write_text(
@@ -316,7 +350,9 @@ class BuilderGuardTests(unittest.TestCase):
         )
         self.assertGreater((self.run / builder.LOG).stat().st_size, 8192)
         with mock.patch.object(builder.time, "time", return_value=resumed_at + 20 * 60):
-            self.assertEqual(self.decision("Bash", command="git status"), "allow")
+            out = builder._out(*self.call("Bash", command="git status"))["hookSpecificOutput"]
+            self.assertEqual(out["permissionDecision"], "allow")
+            self.assertIn("about 10 minutes are left", out["additionalContext"])
         with mock.patch.object(builder.time, "time", return_value=resumed_at + 31 * 60):
             self.assertEqual(self.decision("Bash", command="git status"), "deny")
 
