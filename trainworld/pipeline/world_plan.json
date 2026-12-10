@@ -16970,7 +16970,7 @@
    "order": 179,
    "id": "cas",
    "name": "Casablanca",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "MAR"
@@ -17008,31 +17008,38 @@
     ],
     "fua": [
      1785
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261207-074103",
-    "built": "2026-12-07T08:14:07",
-    "gated": "2026-11-10T00:44:07",
-    "shipped": "2026-11-10T02:22:01",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:38:14",
+    "shipped": "2026-12-10T13:05:16",
+    "claim": "20261210-104204",
+    "rebuilt_from": "parked",
     "steps": {
-     "build": 30.7,
-     "stations": 1.2,
-     "places": 3.9,
-     "routes": 35.4,
-     "merge": 0.7,
-     "everyday": 1.0
+     "build": 47.0,
+     "stations": 1.3,
+     "places": 3.0,
+     "routes": 31.0,
+     "merge": 1.1,
+     "everyday": 1.5
     },
-    "reason": "gate: browser None failed: page.waitForFunction: Timeout 240000ms exceeded.\n    at openPage (C:\\Users\\anita\\projects\\maps\\trainworld\\checks\\city-browser.mjs:274:21)",
+    "built_sha": {
+     "json_sha256": "3d2483bc70c7298d315715db0526101ca536864b555873499d7d5f02114f258b",
+     "bin_sha256": "9f600b14e2c01aa7bea39227390161475530137745e49f90256c475c08324d1f"
+    },
+    "built_on": "8ed3510396036b84",
+    "gated": "2026-12-10T11:43:51",
     "gate": {
-     "fail": [
-      "browser None failed: page.waitForFunction: Timeout 240000ms exceeded.\n    at openPage (C:\\Users\\anita\\projects\\maps\\trainworld\\checks\\city-browser.mjs:274:21)"
-     ],
      "warn": [
       "top_school_cell_pupils 6000.00048828125"
      ]
     },
-    "parked": "2026-12-07T08:23:36"
+    "gate_sha": {
+     "json_sha256": "873b6fffabffe881fc04dbf041615c7c7cebdcace6aae7b666e447dd98f5ed2d",
+     "bin_sha256": "f9adfa2af040e7bdfdb2647dbe487224007d8ff9f2c79ffc9d94ff7713454667"
+    }
    }
   },
   {
@@ -27831,27 +27838,38 @@
     ],
     "fua": [
      2317
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:38:14",
+    "shipped": "2026-12-10T13:05:18",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 137.1,
-     "stations": 1.3,
-     "places": 2.6,
-     "routes": 31.1,
-     "merge": 1.3,
-     "nocar": 2.1,
-     "everyday": 1.4
+     "build": 45.4,
+     "stations": 2.3,
+     "places": 3.1,
+     "routes": 30.7,
+     "merge": 1.0,
+     "everyday": 1.5
     },
-    "built": "2026-11-10T00:09:16",
+    "built_sha": {
+     "json_sha256": "d11e097bbde1d4023bb14bcd2c4ed98fc7b5ddc88e4f8d13ae943b2a6e557ea6",
+     "bin_sha256": "14075478cdf2169ceb04b5abd9d93c7ecbc3be2f7561babc6bb30bd4167b90a7"
+    },
+    "built_on": "eb4732e427c447f4",
+    "gated": "2026-12-10T11:43:51",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-11-10T00:44:08",
-    "shipped": "2026-11-10T02:22:03"
+    "gate_sha": {
+     "json_sha256": "ef946eead8828db166db02690cba3a3f9737832caea591596007ba20a8c7f7c2",
+     "bin_sha256": "00c661dec2bfa0a92c309098ef5f0fc21b38ed0e5560c402e0bdf3560763cfd4"
+    }
    }
   },
   {
@@ -36470,29 +36488,39 @@
     ],
     "fua": [
      1515
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:38:14",
+    "shipped": "2026-12-10T13:05:19",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 129.0,
-     "stations": 1.2,
-     "places": 2.4,
-     "routes": 39.8,
-     "merge": 1.2,
-     "nocar": 2.1,
-     "everyday": 1.3
+     "build": 42.3,
+     "stations": 1.7,
+     "places": 2.2,
+     "routes": 33.0,
+     "merge": 1.1,
+     "everyday": 1.5
     },
-    "built": "2026-11-10T00:08:16",
+    "built_sha": {
+     "json_sha256": "18222e0844ba6fcc548c2eb0c04669850b33534c90ce189b7268bb7f4ff2c6bf",
+     "bin_sha256": "2244c61b53bf5c440df670db0e4447e966fcaf21dd52d42ae41f301522c1c4ca"
+    },
+    "built_on": "cba0c701faf029b9",
+    "gated": "2026-12-10T11:43:51",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.3283460324794871",
-      "top_zone_jobs_share 0.10548596081658619",
+      "pop_vs_fua 1.328216464558279",
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-11-10T00:44:09",
-    "shipped": "2026-11-10T02:22:04"
+    "gate_sha": {
+     "json_sha256": "8963a13e5428da0bda166d7dc5da03f3f509ff88b9137c15c033c8d1241189a7",
+     "bin_sha256": "34b07944fb6d4050862f52c8fb0d10dcfe12c91f93ab2c78700bbd56e92c345b"
+    }
    }
   },
   {
@@ -38431,28 +38459,39 @@
      "units": [
       "96644757B56432502406176"
      ]
-    }
+    },
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:38:13",
+    "shipped": "2026-12-10T13:05:20",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 23.0,
-     "stations": 1.4,
-     "places": 2.7,
-     "routes": 24.2,
-     "merge": 1.2,
-     "nocar": 2.0,
-     "everyday": 1.6
+     "build": 42.7,
+     "stations": 1.5,
+     "places": 2.1,
+     "routes": 33.8,
+     "merge": 1.1,
+     "everyday": 1.4
     },
-    "built": "2026-11-10T00:09:19",
+    "built_sha": {
+     "json_sha256": "96ad7d2e500c8130752f9e41fe19d4fde2221627af5b40d8bae6d63a94adb7d7",
+     "bin_sha256": "5e73f32fb51fa12d1118457834c7c83b22ff0b683c40e16ddd47036606ad1e19"
+    },
+    "built_on": "ce90b0a4b76a5701",
+    "gated": "2026-12-10T11:43:51",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.3486071220042946",
+      "pop_vs_fua 1.3510861438036816",
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-11-10T00:44:09",
-    "shipped": "2026-11-10T02:22:04"
+    "gate_sha": {
+     "json_sha256": "d15bd2aac08e4eeb04b9cf2d3aff8698ad60ef4f85d13901aab5ae80e357d919",
+     "bin_sha256": "1adcf8172a3a805975dfcc4f11165a20876aed6c38d4da76ec4c781f3351bd67"
+    }
    }
   },
   {
@@ -38728,28 +38767,39 @@
       "from": "mly",
       "task": "T-2897"
      }
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:39:00",
+    "shipped": "2026-12-10T13:05:21",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 22.8,
-     "stations": 1.5,
-     "places": 2.8,
-     "routes": 21.1,
-     "merge": 1.2,
-     "nocar": 2.2,
-     "everyday": 1.4
+     "build": 23.9,
+     "stations": 1.2,
+     "places": 2.0,
+     "routes": 13.5,
+     "merge": 0.8,
+     "everyday": 1.3
     },
-    "built": "2026-11-10T00:09:14",
+    "built_sha": {
+     "json_sha256": "216bf6153bba9d7338b33e89d2980be6bbd39e598f0b0956447493d771d934b4",
+     "bin_sha256": "a7d01f2ab1d8aae48d912d6a20c9371c5ff78ab28df73e587a9604746d6ee128"
+    },
+    "built_on": "abeb5ef6935438db",
+    "gated": "2026-12-10T11:43:51",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.11813927587607403",
-      "top_school_cell_pupils 6000.00048828125"
+      "top_school_cell_pupils 6000.00048828125",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-10T00:44:10",
-    "shipped": "2026-11-10T02:22:05"
+    "gate_sha": {
+     "json_sha256": "70657bfed242fbb9b9f028d1f9f8e6ca908b4ed1a46663da0e937df992243268",
+     "bin_sha256": "be4dcfb746211ae86ccad02f14b1df234ab626a9f425286b4822fd438cefc467"
+    }
    }
   },
   {
@@ -333399,27 +333449,38 @@
     "unit_names": [
      "Inezgane-Ait Melloul Prefecture",
      "Agadir Ida-Outanane Prefecture"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:39:04",
+    "shipped": "2026-12-10T13:05:22",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 23.7,
-     "stations": 1.3,
-     "places": 2.9,
-     "routes": 20.4,
-     "merge": 1.7,
-     "nocar": 2.3,
-     "everyday": 3.8
+     "build": 24.9,
+     "stations": 1.4,
+     "places": 3.0,
+     "routes": 13.0,
+     "merge": 1.0,
+     "everyday": 1.3
     },
-    "built": "2026-11-10T00:11:15",
+    "built_sha": {
+     "json_sha256": "496bda440dac1c7890b247e0e7d37d622d332a4716d2fa1c60192033eb1e06e7",
+     "bin_sha256": "bf1eb843cdc75bb0ca201ed109039b3c50da85556bfa2158781ae1f2f1bca475"
+    },
+    "built_on": "085596b970f66e9a",
+    "gated": "2026-12-10T11:43:51",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-11-10T00:44:11",
-    "shipped": "2026-11-10T02:22:06"
+    "gate_sha": {
+     "json_sha256": "2c352501f6866515bddf21b3fe9336d0c0954e2d0ccfa12d84dc4fa712c5323d",
+     "bin_sha256": "d5d3a882f29a06589c007d6300e08162b4ba8d8fc6da6f44697a764ba0aaff43"
+    }
    }
   },
   {
@@ -333466,29 +333527,39 @@
      "Province de Taourirt إقليم تاوريرت",
      "Province de Guercif إقليم جرسيف",
      "Province de Driouch إقليم الدريوش"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:39:42",
+    "shipped": "2026-12-10T13:05:23",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 42.2,
-     "stations": 1.6,
-     "places": 3.4,
-     "routes": 47.5,
-     "merge": 4.0,
-     "nocar": 5.4,
-     "everyday": 4.1
+     "build": 39.0,
+     "stations": 2.8,
+     "places": 3.7,
+     "routes": 33.9,
+     "merge": 1.1,
+     "everyday": 1.6
     },
-    "built": "2026-11-10T00:11:08",
+    "built_sha": {
+     "json_sha256": "22cdeb8dc5a7f314340d7886ceb650be11fb1c6a0e4f07905b75253a6a501206",
+     "bin_sha256": "8a736f9ec9204fa2c31a124d4707c67ac6cce4824a99402574060cfa6a7bafbd"
+    },
+    "built_on": "3ad9d44bca7b0dc6",
+    "gated": "2026-12-10T11:43:51",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 5796.36865234375",
-      "road_snap_median_m 319.0",
-      "fleet_range 1"
+      "top_school_cell_pupils 5817.1640625",
+      "road_snap_median_m 318.4"
      ]
     },
-    "gated": "2026-11-10T00:44:11",
-    "shipped": "2026-11-10T02:22:07"
+    "gate_sha": {
+     "json_sha256": "fd646e1f49356b9476d6f74b680609e1e1988296b8219507ce8d37a834ce23ae",
+     "bin_sha256": "2032ee16be3b6126b64a01fe70d1d23a5173f3b6c8195a31e0785a4979854434"
+    }
    }
   },
   {
@@ -333529,28 +333600,38 @@
     "zone": "T-723",
     "unit_names": [
      "Province de Kenitra إقليم القنيطرة"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:39:08",
+    "shipped": "2026-12-10T13:05:24",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 22.7,
-     "stations": 1.4,
-     "places": 2.8,
-     "routes": 26.8,
-     "merge": 1.3,
-     "nocar": 2.6,
-     "everyday": 1.7
+     "build": 22.9,
+     "stations": 1.9,
+     "places": 2.2,
+     "routes": 18.2,
+     "merge": 1.2,
+     "everyday": 1.1
     },
-    "built": "2026-11-10T00:10:21",
+    "built_sha": {
+     "json_sha256": "f58ccf246d6eefec9b994dfb0a66763b47b737d7a8bb3f1ef6213a94965157e5",
+     "bin_sha256": "979998195ca2f5a7c042a462540e40a96af5caee239818ddfd5eb54004f576d1"
+    },
+    "built_on": "7b3cac901608b7ae",
+    "gated": "2026-12-10T11:43:51",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.12009192682769722",
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-11-10T00:44:12",
-    "shipped": "2026-11-10T02:22:07"
+    "gate_sha": {
+     "json_sha256": "6a3abb3c70aafe0187c282ef336c04a352105bce7b2693996403da744c9bab56",
+     "bin_sha256": "794c6abc4ef4193b7204b605b99ec8cf061f0e351a907a3492b918ce7f50c0ea"
+    }
    }
   },
   {
@@ -333595,28 +333676,39 @@
      "Chefchaouen Province",
      "Al Hoceima Province",
      "Province d'Ouezzane إقليم وزان"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:40:09",
+    "shipped": "2026-12-10T13:05:25",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 38.5,
-     "stations": 3.0,
-     "places": 4.7,
-     "routes": 29.2,
-     "merge": 1.6,
-     "nocar": 2.2,
-     "everyday": 1.7
+     "build": 41.4,
+     "stations": 2.5,
+     "places": 2.5,
+     "routes": 17.5,
+     "merge": 1.2,
+     "everyday": 1.4
     },
-    "built": "2026-11-10T00:11:45",
+    "built_sha": {
+     "json_sha256": "05da1348dcf82c03d6d79e0fe3f9f1ab45460dacefdd61de5d55e64f42d526b6",
+     "bin_sha256": "a5cf9ad9ef838da01e8db1aedaa3b0ca62a7b078cd38fdb6242de4e5b1ae719b"
+    },
+    "built_on": "e661a8906832f37b",
+    "gated": "2026-12-10T11:43:51",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.17553114218235022",
-      "top_school_cell_pupils 5999.9990234375"
+      "top_school_cell_pupils 6000.0009765625",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-10T00:44:13",
-    "shipped": "2026-11-10T02:22:07"
+    "gate_sha": {
+     "json_sha256": "87b4d136257b3c873a4ddcc3023608151065cdb0697f9c06ca5da45a9b0a2122",
+     "bin_sha256": "ef8fad66c74ddad80042fdcd95a0fa977b8c922cb8bc2e6f12c131a53fe2eaa1"
+    }
    }
   },
   {
@@ -333661,28 +333753,38 @@
      "Préfecture d'Oujda-Angad عمالة وجدة - أنجاد",
      "Province de Berkane إقليم بركان",
      "Province de Jerada إقليم جرادة"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:40:03",
+    "shipped": "2026-12-10T13:05:26",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 30.2,
-     "stations": 1.4,
-     "places": 2.8,
-     "routes": 34.7,
-     "merge": 1.5,
-     "nocar": 2.3,
-     "everyday": 2.6
+     "build": 28.6,
+     "stations": 1.8,
+     "places": 2.7,
+     "routes": 21.9,
+     "merge": 1.1,
+     "everyday": 1.4
     },
-    "built": "2026-11-10T00:12:27",
+    "built_sha": {
+     "json_sha256": "231d9a46f4ec79a7f45aa3e2a4baa4833d29d9a01b64581404e83cd17eaa89a3",
+     "bin_sha256": "0eb559b552bcd9ff686f76510a6c9836d221c36e132dae2f1a179a160671a7b5"
+    },
+    "built_on": "fe345c85253aa98f",
+    "gated": "2026-12-10T11:43:51",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1243888926395619",
       "top_school_cell_pupils 5999.99951171875"
      ]
     },
-    "gated": "2026-11-10T00:44:13",
-    "shipped": "2026-11-10T02:22:08"
+    "gate_sha": {
+     "json_sha256": "63e6765da86985df281509913b367007fda407d4c248a0771c486f68a85c7415",
+     "bin_sha256": "b98400ba88c44a33ae7653c2ce652531ab1f2e2ddb9c65d250e3e5b923a63826"
+    }
    }
   },
   {
@@ -333725,29 +333827,40 @@
     "unit_names": [
      "Taroudant Province",
      "Tata Province"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:40:23",
+    "shipped": "2026-12-10T13:05:28",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 38.2,
-     "stations": 2.2,
-     "places": 3.4,
-     "routes": 48.7,
-     "merge": 1.7,
-     "nocar": 2.1,
+     "build": 33.6,
+     "stations": 3.0,
+     "places": 2.2,
+     "routes": 30.6,
+     "merge": 1.8,
      "everyday": 1.3
     },
-    "built": "2026-11-10T00:12:56",
+    "built_sha": {
+     "json_sha256": "b4f01212ccf998efdc9d21444994262619eda2ab5bfc1a626d51a4dd55709975",
+     "bin_sha256": "9c55237c516d48ed2a1f562388cad4253800d8af452c7a173b03956b29e4ddb9"
+    },
+    "built_on": "5cc1654e5536658b",
+    "gated": "2026-12-10T11:48:39",
     "gate": {
      "warn": [
-      "area_km2 42607.169588448625",
+      "water_points_in_water 0.8611111111111112",
+      "area_km2 42607.23205977324",
       "top_school_cell_pupils 6013.30859375"
      ]
     },
-    "parked": "2026-11-10T00:32:03",
-    "gated": "2026-11-10T01:18:16",
-    "shipped": "2026-11-10T02:22:08"
+    "gate_sha": {
+     "json_sha256": "12bc3554fed102c41097382891a7450f00d277b23327ad5af7b2c9c237d0e838",
+     "bin_sha256": "2ea35431cca7346ce4966b1b353e96b19e63be358079eb792c312a997acdd56d"
+    }
    },
    "gate_relax": {
     "water_points_in_water": "T-2897: the dry points lie in the Oued Souss bed by Taroudant, a wadi dry most of the year"
@@ -333793,27 +333906,38 @@
     "unit_names": [
      "Province de Safi إقليم أسفي",
      "Province de Youssoufia إقليم اليوسفية"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:40:38",
+    "shipped": "2026-12-10T13:05:29",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 26.5,
-     "stations": 2.4,
-     "places": 3.6,
-     "routes": 33.5,
-     "merge": 1.4,
-     "nocar": 1.9,
-     "everyday": 1.4
+     "build": 26.3,
+     "stations": 1.7,
+     "places": 2.1,
+     "routes": 21.3,
+     "merge": 1.0,
+     "everyday": 1.2
     },
-    "built": "2026-11-10T00:12:59",
+    "built_sha": {
+     "json_sha256": "4ffce0bf72ee06c12edb55ad23adc9bc486600f17ba0b1558fd4ae8d8bef2061",
+     "bin_sha256": "18bd5fa915949e6df6ab0ba3d0bfa0de6894f37e37597ca44ef47b89f763cb3f"
+    },
+    "built_on": "0cf02910c0a08021",
+    "gated": "2026-12-10T11:48:39",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6186.1240234375"
+      "top_school_cell_pupils 6189.70947265625"
      ]
     },
-    "gated": "2026-11-10T00:44:14",
-    "shipped": "2026-11-10T02:22:09"
+    "gate_sha": {
+     "json_sha256": "4c909e45c4e00a09f261e54273621bc9847fedb8a6c2cbf91e0437167c6c7227",
+     "bin_sha256": "9392a960186a69a3c0367d529bb601e64305afc196e2f3ede1be97ed5ad9e660"
+    }
    }
   },
   {
@@ -333856,28 +333980,38 @@
     "unit_names": [
      "Province de Beni Mellal إقليم بني ملال",
      "Province de Khénifra إقليم خنيفرة"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:41:01",
+    "shipped": "2026-12-10T13:05:30",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 28.3,
-     "stations": 1.3,
-     "places": 2.2,
-     "routes": 25.5,
-     "merge": 1.4,
-     "nocar": 2.0,
-     "everyday": 1.7
+     "build": 26.7,
+     "stations": 3.0,
+     "places": 1.9,
+     "routes": 20.8,
+     "merge": 1.2,
+     "everyday": 1.9
     },
-    "built": "2026-11-10T00:13:32",
+    "built_sha": {
+     "json_sha256": "f347603002c7211001f7184a068341d08c2e6e8d404617b8dcc34930726cef9a",
+     "bin_sha256": "b08985e523a5c063a70d375ce306fdb707f53fb346dfdc6b69234c8322d0746e"
+    },
+    "built_on": "98942526ebb6778f",
+    "gated": "2026-12-10T11:48:39",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1382348990795698",
       "top_school_cell_pupils 6289.14794921875"
      ]
     },
-    "gated": "2026-11-10T00:44:15",
-    "shipped": "2026-11-10T02:22:09"
+    "gate_sha": {
+     "json_sha256": "ea4cfab4cb64e10a3971ffae244d85aa684aba2e2d45f6cae73db0b8942d8f27",
+     "bin_sha256": "452ccbaaa93e2fd3fd3d2a76ed9508dee359778dc09f84a43329c82e6065f1f9"
+    }
    }
   },
   {
@@ -333922,31 +334056,41 @@
      "Province de Tinghir إقليم تنغير",
      "Zagora Province",
      "Ouarzazate Province"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:41:22",
+    "shipped": "2026-12-10T13:05:31",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
      "build": 32.0,
-     "stations": 1.5,
-     "places": 2.8,
-     "routes": 31.5,
-     "merge": 1.2,
-     "nocar": 1.6,
+     "stations": 5.1,
+     "places": 2.2,
+     "routes": 29.8,
+     "merge": 1.0,
      "everyday": 1.2
     },
-    "built": "2026-11-10T00:27:28",
+    "built_sha": {
+     "json_sha256": "c0e532af77b90704fcce53680ffadb38f1219de34f5ce4f253ef9415da2f3e3b",
+     "bin_sha256": "5b5f6b44c6a2891f5afee039760780937f2b5538620a2005079b25c8e570c5e4"
+    },
+    "built_on": "260b86704d51ffd9",
+    "gated": "2026-12-10T11:48:39",
     "gate": {
      "warn": [
-      "area_km2 46785.39341397538",
-      "top_zone_jobs_share 0.10951108484729227",
-      "top_school_cell_pupils 6000.00048828125",
+      "water_points_in_water 0.9",
+      "area_km2 46785.39341397537",
+      "top_school_cell_pupils 6000.0",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-11-10T00:38:59",
-    "gated": "2026-11-10T01:18:16",
-    "shipped": "2026-11-10T02:22:10"
+    "gate_sha": {
+     "json_sha256": "8f562cad5d24a77c1b578b248e9ae4153efca1431e36879007fa741fc173132d",
+     "bin_sha256": "5b64600e2fb3ebb40db976b3bc2953225aaaf9ed2bc4024983038f081a0c0bad"
+    }
    },
    "gate_relax": {
     "water_points_in_water": "T-2897: the dry points lie on the shore of the El Mansour Eddahbi reservoir by Ouarzazate, whose level varies"
@@ -333996,27 +334140,38 @@
      "Province d'El Hajeb إقليم الحاجب",
      "Province de Boulemane إقليم بولمان",
      "Province d'Ifrane ⵜⴰⵙⴳⴰ ⵏ ⵉⴼⵔⴰⵏ إقليم إفران"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:45:43",
+    "shipped": "2026-12-10T13:05:38",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 34.4,
-     "stations": 1.4,
-     "places": 3.1,
-     "routes": 38.6,
+     "build": 37.7,
+     "stations": 2.3,
+     "places": 3.0,
+     "routes": 35.3,
      "merge": 1.3,
-     "nocar": 2.0,
-     "everyday": 1.3
+     "everyday": 1.7
     },
-    "built": "2026-11-10T00:27:37",
+    "built_sha": {
+     "json_sha256": "4ea6408dd03f227eaa320fc7729a8eafdff0c5e7feb9c6f689010acaa94c6345",
+     "bin_sha256": "918a4cc13b5cedd981c1e0deade9efcce1e9d6fb9e8c93e9976b2a0b2c1792af"
+    },
+    "built_on": "526ced27e0396eb7",
+    "gated": "2026-12-10T11:52:15",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6241.12158203125"
+      "top_school_cell_pupils 6231.82421875"
      ]
     },
-    "gated": "2026-11-10T00:44:23",
-    "shipped": "2026-11-10T02:22:10"
+    "gate_sha": {
+     "json_sha256": "894124dbb5f25c00ccd019f0d4c0ebdb383b4033e3f967c0f760f0fa5597fa4f",
+     "bin_sha256": "99e0fc0aa7ec5c2d611ac36f8b557be943cf84256ae07fa54be0c689a2989aee"
+    }
    }
   },
   {
@@ -334059,29 +334214,38 @@
     "unit_names": [
      "Province d'El Kelâat Es-Sraghna إقليم قلعة السراغنة",
      "Rhamna Province"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:45:37",
+    "shipped": "2026-12-10T13:05:39",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 37.5,
-     "stations": 1.7,
-     "places": 3.4,
-     "routes": 48.3,
-     "merge": 3.3,
-     "nocar": 5.2,
-     "everyday": 2.5
+     "build": 34.5,
+     "stations": 3.1,
+     "places": 2.9,
+     "routes": 33.2,
+     "merge": 1.5,
+     "everyday": 1.9
     },
-    "built": "2026-11-10T00:15:16",
+    "built_sha": {
+     "json_sha256": "100c34150e4ea755d2efb7f063db0c887fb93cee6b25c21bda1ea63375304741",
+     "bin_sha256": "90e1e694bf9b17116ce53ba793d2b7e98a3ea990ca30c63ed1e48d548f98ec1b"
+    },
+    "built_on": "e146d3e54b7a457e",
+    "gated": "2026-12-10T11:52:15",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.12292258066384551",
-      "top_school_cell_pupils 6225.93115234375",
-      "road_snap_median_m 302.0"
+      "top_school_cell_pupils 6225.9453125"
      ]
     },
-    "gated": "2026-11-10T00:44:15",
-    "shipped": "2026-11-10T02:22:11"
+    "gate_sha": {
+     "json_sha256": "2f44faf45d2bd426b6e8c197e6bf438e9de7cafe5fc6dd7e0c7b0a5a9431181a",
+     "bin_sha256": "73346a0879afaf0fadc7eee5768a091eaedc0d88f89f7cf34c0ee64a9c170cc5"
+    }
    }
   },
   {
@@ -334122,27 +334286,36 @@
     "zone": "T-723",
     "unit_names": [
      "Prefecture de Meknès عمالة مكناس"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:41:57",
+    "shipped": "2026-12-10T13:05:32",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 31.4,
-     "stations": 1.6,
-     "places": 4.1,
-     "routes": 20.8,
-     "merge": 1.3,
-     "nocar": 2.1,
-     "everyday": 1.7
+     "build": 29.3,
+     "stations": 2.2,
+     "places": 2.3,
+     "routes": 16.8,
+     "merge": 1.2,
+     "everyday": 1.9
     },
-    "built": "2026-11-10T00:16:22",
+    "built_sha": {
+     "json_sha256": "5f682788649ca8afe95cd69bf9ea3a9b97e77833d46ee841e17d7470a4558776",
+     "bin_sha256": "e3e102db5176092568a7470b5f576059a86bee99cd536a10eeb16ca3714f84a1"
+    },
+    "built_on": "4b690f62fcf67119",
+    "gated": "2026-12-10T11:48:39",
     "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.13681575524079181"
-     ]
+     "warn": []
     },
-    "gated": "2026-11-10T00:44:16",
-    "shipped": "2026-11-10T02:22:11"
+    "gate_sha": {
+     "json_sha256": "ad5ffe76314cdd7e7d4c93c33e1d1f15f39b35ed607d7b4c9df4508bf4a44812",
+     "bin_sha256": "bbd21c0b56caf2d30a23ee944c24d403926500952b3d516afd07e20f47071f51"
+    }
    }
   },
   {
@@ -334185,27 +334358,36 @@
     "unit_names": [
      "Province de Sidi Kacem إقليم سيدي قاسم",
      "Province de Sidi Slimane إقليم سيدي سليمان"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:42:23",
+    "shipped": "2026-12-10T13:05:33",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 21.1,
-     "stations": 1.5,
-     "places": 2.9,
-     "routes": 19.8,
-     "merge": 0.9,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 28.8,
+     "stations": 2.9,
+     "places": 2.8,
+     "routes": 20.6,
+     "merge": 1.2,
+     "everyday": 1.7
     },
-    "built": "2026-11-10T00:17:14",
+    "built_sha": {
+     "json_sha256": "7d540427a2b4dd107a5c775ba6a0e6ab6e34cfd88e457acce8318f6b3ee99454",
+     "bin_sha256": "744a3089eba00ba7e267b73418bed7d0ab034119213b06e731a4033ed9d654ca"
+    },
+    "built_on": "543d3cd598fee30e",
+    "gated": "2026-12-10T11:48:39",
     "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.1854467579953483"
-     ]
+     "warn": []
     },
-    "gated": "2026-11-10T00:44:17",
-    "shipped": "2026-11-10T02:22:12"
+    "gate_sha": {
+     "json_sha256": "63c8b8795c7c0b4f9319fb2b14f9da150087acbc40a3628cc6d2d0268843c735",
+     "bin_sha256": "0acecb9925f4a020af0ea27da5621ed1e81136d6b845979c25b738d8e1fa7ee2"
+    }
    }
   },
   {
@@ -334248,30 +334430,40 @@
     "unit_names": [
      "Essaouira Province",
      "Chichaoua Province"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:43:02",
+    "shipped": "2026-12-10T13:05:34",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 24.2,
-     "stations": 1.2,
-     "places": 2.1,
-     "routes": 26.8,
-     "merge": 1.1,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 34.3,
+     "stations": 2.0,
+     "places": 1.9,
+     "routes": 22.4,
+     "merge": 1.3,
+     "everyday": 1.4
     },
-    "built": "2026-11-10T00:18:15",
+    "built_sha": {
+     "json_sha256": "8e60d6e0dc33e834a1beb2193f6cec38a09c1010068aec858e1986082498c95a",
+     "bin_sha256": "2758f01874ab6c01fd4d16ecebc2c7089550e031bfeddec0c6ab8ede4cd1e959"
+    },
+    "built_on": "f871467c2df3859a",
+    "gated": "2026-12-10T11:48:39",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.2509350639545433",
-      "top_school_cell_pupils 6247.11181640625",
+      "top_zone_jobs_share 0.2633056549022703",
+      "top_school_cell_pupils 6247.82958984375",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-11-10T00:32:10",
-    "gated": "2026-11-10T01:18:17",
-    "shipped": "2026-11-10T02:22:12"
+    "gate_sha": {
+     "json_sha256": "4367123a91fa8772f7b63fc00031527868599727bbaa328157d4cecbfeed6ad3",
+     "bin_sha256": "a780d85a1bd3afd8608cd9ddb165691f4e8663200795f7d2619d08c757531f38"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "T-2897: a one-town zone (or Luxor's and Sohag's metros, one centre each): the town's centre holds a fifth to a third of its jobs, as Indonesia's (T-1738)"
@@ -334315,27 +334507,38 @@
     "zone": "T-723",
     "unit_names": [
      "El Jadida Province"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:43:22",
+    "shipped": "2026-12-10T13:05:35",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 22.9,
-     "stations": 1.2,
-     "places": 2.1,
-     "routes": 21.6,
-     "merge": 1.1,
-     "nocar": 2.4,
-     "everyday": 1.6
+     "build": 26.8,
+     "stations": 3.6,
+     "places": 2.5,
+     "routes": 20.7,
+     "merge": 1.5,
+     "everyday": 1.4
     },
-    "built": "2026-11-10T00:19:10",
+    "built_sha": {
+     "json_sha256": "2ce8e4430a81a1531a289b04b149ffbaa595257a00c97216459f1e74df877317",
+     "bin_sha256": "ba17684c0fa3e13db09c3b75a3bfbe0561c862f6739553e50c9b04308ed1e721"
+    },
+    "built_on": "d56cc47ccc640bb6",
+    "gated": "2026-12-10T11:48:39",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-11-10T00:44:18",
-    "shipped": "2026-11-10T02:22:13"
+    "gate_sha": {
+     "json_sha256": "3d4ae7c91d8f99d0a037bde2afa6f97269d71149073d2fa4aef22d4bbeb175b3",
+     "bin_sha256": "dff26609722aae80ac0c26ba3f653a95ea2514b65ff0d6a704aca84b263747a2"
+    }
    }
   },
   {
@@ -334378,28 +334581,38 @@
     "unit_names": [
      "Tetouan Province",
      "Préfecture de M'diq-Fnideq عمالة المضيق الفنيدق"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:44:03",
+    "shipped": "2026-12-10T13:05:36",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 24.5,
-     "stations": 1.3,
-     "places": 2.3,
-     "routes": 16.8,
-     "merge": 1.1,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 34.6,
+     "stations": 2.6,
+     "places": 4.1,
+     "routes": 15.2,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "built": "2026-11-10T00:20:01",
+    "built_sha": {
+     "json_sha256": "67448a4ed32f8661d2da531a306a005486ab3635bed0724163174fc0dab5ea9a",
+     "bin_sha256": "716a8470281dd48c3269c45e6d964d54e5fb7f105fa75a26ebab804d30afc18f"
+    },
+    "built_on": "4bfd424706fe612e",
+    "gated": "2026-12-10T11:48:39",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1451486317804787",
       "top_school_cell_pupils 6000.0009765625"
      ]
     },
-    "gated": "2026-11-10T00:44:19",
-    "shipped": "2026-11-10T02:22:13"
+    "gate_sha": {
+     "json_sha256": "ecd719ed4fca0d0a9cb16d7dcd7475f54d6c182a3169eece44a21484e20845c1",
+     "bin_sha256": "d1df6bcdd2ccfa2419962fbc1ddf6834120dd19bfcd697c21340704f28853701"
+    }
    }
   },
   {
@@ -334442,30 +334655,40 @@
     "unit_names": [
      "Province d'Errachidia إقليم الرشيدية",
      "Province de Midelt إقليم ميدلت"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:44:39",
+    "shipped": "2026-12-10T13:05:37",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 32.1,
-     "stations": 1.2,
+     "build": 43.1,
+     "stations": 2.1,
      "places": 2.0,
-     "routes": 21.6,
-     "merge": 0.9,
-     "nocar": 1.3,
-     "everyday": 0.9
+     "routes": 25.0,
+     "merge": 1.4,
+     "everyday": 1.3
     },
-    "built": "2026-11-10T00:21:03",
+    "built_sha": {
+     "json_sha256": "fc23e81d28adfde61eeab81c8f88845d654746be82a5a408d12d5b964de1874d",
+     "bin_sha256": "5f5a92ae95534e6e880201a9958580b50af2ba7cdcba08e3ff3c3636996afe73"
+    },
+    "built_on": "fcb5c6ad80d529cb",
+    "gated": "2026-12-10T11:48:39",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.11069328213919119",
-      "top_school_cell_pupils 6007.11865234375",
-      "road_snap_median_m 373.1",
+      "top_school_cell_pupils 6002.14013671875",
+      "road_snap_median_m 339.0",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-10T00:44:19",
-    "shipped": "2026-11-10T02:22:14"
+    "gate_sha": {
+     "json_sha256": "f9702c319c186de27a1d7ef3604bcb8f530fdaa10c0cac47e661fa2f7a9f7825",
+     "bin_sha256": "e5473fe8f90b87b5a78a0eca43855427e3b4f6804901f19c77ee97ad6f0bc84f"
+    }
    }
   },
   {
@@ -334506,28 +334729,39 @@
     "zone": "T-723",
     "unit_names": [
      "Settat Province"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:45:13",
+    "shipped": "2026-12-10T13:05:40",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 21.0,
-     "stations": 1.2,
-     "places": 1.9,
-     "routes": 25.6,
-     "merge": 1.2,
-     "nocar": 1.8,
-     "everyday": 1.1
+     "build": 30.2,
+     "stations": 4.4,
+     "places": 2.4,
+     "routes": 27.7,
+     "merge": 1.3,
+     "everyday": 1.3
     },
-    "built": "2026-11-10T00:21:59",
+    "built_sha": {
+     "json_sha256": "3ce0bab7decdabf817071fb2dfa9a552ea395d23c0756f3134ec364d289d374e",
+     "bin_sha256": "1964c770357bdc228b864fa0c338810df449246fbb02cba0dff121320e53134a"
+    },
+    "built_on": "2843c631490ed6f3",
+    "gated": "2026-12-10T11:52:15",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.184882737333787",
-      "top_school_cell_pupils 6199.16357421875"
+      "top_school_cell_pupils 6162.67578125",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-10T00:44:20",
-    "shipped": "2026-11-10T02:22:14"
+    "gate_sha": {
+     "json_sha256": "f3f379c473ba093757bec017151b6342bff150f4e282c7389f9b9489921b23dd",
+     "bin_sha256": "c2eea5d7124ddca7ad292bfc89c8fbe55f975121a17f9888b9b8517d90d7eb18"
+    }
    }
   },
   {
@@ -334568,28 +334802,39 @@
     "zone": "T-723",
     "unit_names": [
      "Province de Taounate إقليم تاونات"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:45:44",
+    "shipped": "2026-12-10T13:05:41",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 23.2,
-     "stations": 1.9,
-     "places": 10.2,
-     "routes": 24.3,
-     "merge": 1.5,
-     "nocar": 2.4,
-     "everyday": 1.7
+     "build": 33.7,
+     "stations": 2.4,
+     "places": 2.0,
+     "routes": 20.7,
+     "merge": 1.4,
+     "everyday": 1.6
     },
-    "built": "2026-11-10T00:23:06",
+    "built_sha": {
+     "json_sha256": "491142de7d76dc0e33cdd495e98977740974f48032dade4702488b5c93549682",
+     "bin_sha256": "0afe6c159d86ddb003f58ecc1823e358f43b5565c18c6bcd797e68d6ceb70354"
+    },
+    "built_on": "a779f7c26b57b477",
+    "gated": "2026-12-10T11:52:15",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1891076181383114",
-      "top_school_cell_pupils 6219.2724609375"
+      "top_school_cell_pupils 6219.2724609375",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-10T00:44:21",
-    "shipped": "2026-11-10T02:22:15"
+    "gate_sha": {
+     "json_sha256": "26e43c40f3bec13b1f24cc4ba512faba60ad7d42015fbe8fccb7b09686d90384",
+     "bin_sha256": "357feb415e5dc40242c9854e5d16f4a841933001f4298925fa327b35b2294c6e"
+    }
    }
   },
   {
@@ -334632,29 +334877,40 @@
     "unit_names": [
      "Chtouka-Ait Baha Province",
      "Tiznit Province"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:50:05",
+    "shipped": "2026-12-10T13:05:48",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 28.7,
-     "stations": 2.4,
-     "places": 4.6,
-     "routes": 38.6,
-     "merge": 3.0,
-     "nocar": 3.5,
-     "everyday": 2.6
+     "build": 26.0,
+     "stations": 3.3,
+     "places": 2.4,
+     "routes": 25.4,
+     "merge": 1.0,
+     "everyday": 1.2
     },
-    "built": "2026-11-10T00:24:33",
+    "built_sha": {
+     "json_sha256": "ea3d2e0e987f01ff5cd17b33efbe5bfa0a41c2c2bc3dc02602436e1c10ee1a34",
+     "bin_sha256": "84d56643b331b3c9e4115211704f77a8855dd3dacee4dc064a4cf9d5e120cf8b"
+    },
+    "built_on": "c195530c5dcd6e93",
+    "gated": "2026-12-10T11:54:37",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6084.98291015625",
+      "top_school_cell_pupils 6084.986328125",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-10T00:44:21",
-    "shipped": "2026-11-10T02:22:15"
+    "gate_sha": {
+     "json_sha256": "0ba133596d7055e55b82793be102a5bdb4e21d666084aba637ff90048c5d7067",
+     "bin_sha256": "7466c76b00d23329397ff8ef1ecf0203ec34e5a7d91c2fc25480df68210881b3"
+    }
    }
   },
   {
@@ -334695,27 +334951,38 @@
     "zone": "T-723",
     "unit_names": [
      "Al Haouz Province"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:50:07",
+    "shipped": "2026-12-10T13:05:49",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 38.8,
-     "stations": 1.7,
-     "places": 3.4,
-     "routes": 33.3,
-     "merge": 2.0,
-     "nocar": 2.3,
-     "everyday": 1.3
+     "build": 27.3,
+     "stations": 2.0,
+     "places": 2.5,
+     "routes": 25.4,
+     "merge": 1.1,
+     "everyday": 1.4
     },
-    "built": "2026-11-10T00:26:00",
+    "built_sha": {
+     "json_sha256": "cfd1c11c199647f2dd772ca56c3ce0025b44cbad36cf95cbc535abff02427634",
+     "bin_sha256": "b34e1e27cee7d0b97c784973f4828e5f0b15e69fb895018ece4a91a838a7d944"
+    },
+    "built_on": "fd116ed022675663",
+    "gated": "2026-12-10T11:54:37",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6017.46240234375"
+      "top_school_cell_pupils 6017.48583984375"
      ]
     },
-    "gated": "2026-11-10T00:44:22",
-    "shipped": "2026-11-10T02:22:16"
+    "gate_sha": {
+     "json_sha256": "ce763613a6f443e177dfea267c0db8a61e4c46a18ef5d31f347a735e584b02e6",
+     "bin_sha256": "cdeba68a225f50baf263de567cc55c9a6a7b079d0185186c8ad99a9cb5c106af"
+    }
    }
   },
   {
@@ -334756,30 +335023,41 @@
     "zone": "T-723",
     "unit_names": [
      "Province d'Azilal إقليم أزيلال"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:47:07",
+    "shipped": "2026-12-10T13:05:42",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 21.8,
-     "stations": 1.4,
-     "places": 2.6,
-     "routes": 19.8,
-     "merge": 1.4,
-     "nocar": 2.4,
-     "everyday": 1.5
+     "build": 44.5,
+     "stations": 10.3,
+     "places": 4.9,
+     "routes": 18.3,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "built": "2026-11-10T00:27:04",
+    "built_sha": {
+     "json_sha256": "07bc390eae0d46f76d307ed757c627dc77e5657f10d376f07d7ca06123b1f408",
+     "bin_sha256": "2eaf3db504f787ffe6f8a3a4595f1e28f7cd1c9d849632745da0ce1e691a75cd"
+    },
+    "built_on": "8bfc6d0b8762977d",
+    "gated": "2026-12-10T11:52:15",
     "gate": {
      "warn": [
       "university_rate 0.0",
       "drive_factor_median 2.0841789734955687",
-      "road_snap_median_m 521.0",
-      "fleet_range 2"
+      "road_snap_median_m 519.1",
+      "fleet_range 3"
      ]
     },
-    "gated": "2026-11-10T00:44:24",
-    "shipped": "2026-11-10T02:22:16"
+    "gate_sha": {
+     "json_sha256": "ad3e45c2ca78eb9cede6d5bc1b82e2f723cdc2f66fdf7fc90cdfb13832c701e1",
+     "bin_sha256": "15034fcf6502de2cb986bff2657e5211a703363efa7874b462047f6cac51d095"
+    }
    }
   },
   {
@@ -334820,27 +335098,38 @@
     "zone": "T-723",
     "unit_names": [
      "Berrechid Province"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:47:24",
+    "shipped": "2026-12-10T13:05:43",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 28.4,
-     "stations": 1.9,
-     "places": 3.3,
-     "routes": 55.8,
-     "merge": 1.5,
-     "nocar": 2.5,
-     "everyday": 1.6
+     "build": 40.2,
+     "stations": 5.5,
+     "places": 4.1,
+     "routes": 43.6,
+     "merge": 1.4,
+     "everyday": 1.2
     },
-    "built": "2026-11-10T00:35:42",
+    "built_sha": {
+     "json_sha256": "64a4fd3ec88b947c33916503c140a43943318fb8cfe38d1f15808a6fcff4200a",
+     "bin_sha256": "59eefd09a58af80e2b28158902b156ac4fce9096b9582692b5da90473e5021c7"
+    },
+    "built_on": "c0ed98900ba367d2",
+    "gated": "2026-12-10T11:52:15",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6101.79931640625"
+      "top_school_cell_pupils 6101.85302734375"
      ]
     },
-    "gated": "2026-11-10T00:44:30",
-    "shipped": "2026-11-10T02:22:17"
+    "gate_sha": {
+     "json_sha256": "21b1c228579e08cf460d6ee0d6e7a36e2523ab2022b854f36ba416e433fd50ec",
+     "bin_sha256": "1b95db39aa5f7720365f9bd642c324ae45c8450eda662bdb4b65e4034925c421"
+    }
    }
   },
   {
@@ -334881,29 +335170,39 @@
     "zone": "T-723",
     "unit_names": [
      "Province de Khouribga إقليم خريبكة"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:48:00",
+    "shipped": "2026-12-10T13:05:44",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 25.7,
-     "stations": 2.0,
-     "places": 4.6,
-     "routes": 28.4,
-     "merge": 1.4,
-     "nocar": 2.4,
-     "everyday": 1.8
+     "build": 23.1,
+     "stations": 1.7,
+     "places": 4.1,
+     "routes": 19.0,
+     "merge": 1.6,
+     "everyday": 1.6
     },
-    "built": "2026-11-10T00:35:15",
+    "built_sha": {
+     "json_sha256": "0c71b959732ba30b6c58bd12ea01ec1cdb5c721faff5b7de0a514af809c371e9",
+     "bin_sha256": "5a281820863d5121ca20a22b065766fb7e1c48bc17adcfaa6a197d46c0f2f872"
+    },
+    "built_on": "f9930f31957e0116",
+    "gated": "2026-12-10T11:52:15",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.12310687165749137",
-      "top_school_cell_pupils 6167.37255859375",
-      "road_snap_median_m 307.1"
+      "top_school_cell_pupils 6167.373046875",
+      "road_snap_median_m 305.9"
      ]
     },
-    "gated": "2026-11-10T00:44:25",
-    "shipped": "2026-11-10T02:22:17"
+    "gate_sha": {
+     "json_sha256": "427dc2e3d88805663123396daa31824a275c59d7f0d50d813f41b95e6e9f146e",
+     "bin_sha256": "220d72d96520fd310ab2d24b20781f339beed422a5c44bcd0aaa4527722ddd86"
+    }
    }
   },
   {
@@ -334944,29 +335243,39 @@
     "zone": "T-723",
     "unit_names": [
      "Province de Khémisset إقليم الخميسات"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:48:30",
+    "shipped": "2026-12-10T13:05:45",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 23.0,
-     "stations": 1.4,
-     "places": 2.8,
-     "routes": 24.7,
-     "merge": 1.1,
-     "nocar": 2.0,
-     "everyday": 1.3
+     "build": 33.9,
+     "stations": 1.8,
+     "places": 2.2,
+     "routes": 23.2,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "built": "2026-11-10T00:28:36",
+    "built_sha": {
+     "json_sha256": "d3dd998b97cf393fcee147c1178e453b6923517bf5d8f1f870673378c66c52f3",
+     "bin_sha256": "af457cdf789b901c07938b04e51ce857b3fbd08c867d4dce448a72772109ec2f"
+    },
+    "built_on": "6f6d33c88ce90343",
+    "gated": "2026-12-10T11:52:15",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.14867654443931272",
       "top_school_cell_pupils 6039.86962890625",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-10T00:44:25",
-    "shipped": "2026-11-10T02:22:18"
+    "gate_sha": {
+     "json_sha256": "7b153f62e1953741c33853ec21421adaf3df1471c450b8e0ccfe5d862cc8af91",
+     "bin_sha256": "11391dca1e39be6d14ce1c6a0c9ba3ad188b2fd099a8c1f773a5e0008b53425a"
+    }
    }
   },
   {
@@ -335007,30 +335316,40 @@
     "zone": "T-723",
     "unit_names": [
      "Larache Province"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:48:46",
+    "shipped": "2026-12-10T13:05:46",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 26.8,
-     "stations": 3.0,
-     "places": 4.6,
-     "routes": 16.7,
-     "merge": 1.6,
-     "nocar": 2.2,
-     "everyday": 1.8
+     "build": 27.0,
+     "stations": 2.3,
+     "places": 2.1,
+     "routes": 10.5,
+     "merge": 0.8,
+     "everyday": 1.2
     },
-    "built": "2026-11-10T00:29:37",
+    "built_sha": {
+     "json_sha256": "1e8d2817b37e1906b192575b7e8839ebe5b9a4f2738c7976b9d0979fef2cd928",
+     "bin_sha256": "60a9fcfbd011fd49f6ffe2bba3d252f64a13ecefbd7f68651e7afb6ef70d276b"
+    },
+    "built_on": "c54cfc3092e08417",
+    "gated": "2026-12-10T11:52:15",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_zone_jobs_share 0.14189324135494005",
       "top_school_cell_pupils 6000.0",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-10T00:44:26",
-    "shipped": "2026-11-10T02:22:18"
+    "gate_sha": {
+     "json_sha256": "c5e052ee3b81c108c15b76a6966e6d25bc77b267577751b6c0d5e3c5a14534bf",
+     "bin_sha256": "c01218d417377e83237a0f8ccdb1929e950fd758eaa4d238dba7af3a39f5e7fc"
+    }
    }
   },
   {
@@ -335071,30 +335390,40 @@
     "zone": "T-723",
     "unit_names": [
      "Province de Taza اقليم تازة"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:49:13",
+    "shipped": "2026-12-10T13:05:47",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 20.2,
-     "stations": 1.2,
-     "places": 2.1,
-     "routes": 17.2,
-     "merge": 3.6,
-     "nocar": 5.0,
-     "everyday": 3.4
+     "build": 22.8,
+     "stations": 1.5,
+     "places": 2.4,
+     "routes": 11.4,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "built": "2026-11-10T00:30:32",
+    "built_sha": {
+     "json_sha256": "98db7737b8cd65deb525c6cb3ee2b709bdd08ca7de7290d61b5360f69900f186",
+     "bin_sha256": "7a0104dc3d9b06a2b6e31a1f281dac0ce263cc6aee1df846e007d87b57fc7da9"
+    },
+    "built_on": "cf90689699060a3c",
+    "gated": "2026-12-10T11:52:15",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.19652126898522257",
-      "top_school_cell_pupils 6440.99267578125",
+      "top_school_cell_pupils 6441.01220703125",
       "road_snap_median_m 402.5",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-10T00:44:27",
-    "shipped": "2026-11-10T02:22:19"
+    "gate_sha": {
+     "json_sha256": "b751469839b87794e69e4fa2e4165af43bab1a01ca37a3b68c817f2e5a4ddf09",
+     "bin_sha256": "ed798b7bf6afcaccc74ed4bed9992521648cb097429c44f4f02774ff01144721"
+    }
    }
   },
   {
@@ -335135,29 +335464,40 @@
     "zone": "T-723",
     "unit_names": [
      "Province de Fquih Ben Saleh إقليم الفقيه بن صالح"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:49:30",
+    "shipped": "2026-12-10T13:05:50",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 25.3,
-     "stations": 7.4,
-     "places": 5.4,
-     "routes": 32.9,
-     "merge": 3.0,
-     "nocar": 3.1,
-     "everyday": 2.3
+     "build": 20.6,
+     "stations": 1.3,
+     "places": 2.0,
+     "routes": 15.2,
+     "merge": 1.0,
+     "everyday": 1.4
     },
-    "built": "2026-11-10T00:31:56",
+    "built_sha": {
+     "json_sha256": "02c29b7074e8b250e9d12a18acbfbf485e43aa99675ec471a317d5fe2926873d",
+     "bin_sha256": "9aa267d91b1a74e00ab1e33f327d5152f1c4d0d3929acde1ab3bf146cd557b2d"
+    },
+    "built_on": "16e187d1e5f8d4d1",
+    "gated": "2026-12-10T11:54:37",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6244.43017578125",
+      "top_school_cell_pupils 6244.4296875",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-10T00:44:28",
-    "shipped": "2026-11-10T02:22:19"
+    "gate_sha": {
+     "json_sha256": "f365529ee906b2728f35efb12c32703be85f857615b1f81968e9355708694b4d",
+     "bin_sha256": "fd95f5402bd084b1800e1ed658eb24cb1d85d67de0c6b864440c88728d023982"
+    }
    }
   },
   {
@@ -335198,29 +335538,39 @@
     "zone": "T-723",
     "unit_names": [
      "Province de Sidi Bennour إقليم سيدي بنور"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:49:58",
+    "shipped": "2026-12-10T13:05:51",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 20.6,
-     "stations": 1.8,
-     "places": 2.5,
-     "routes": 20.1,
-     "merge": 1.2,
-     "nocar": 2.1,
-     "everyday": 1.3
+     "build": 21.8,
+     "stations": 1.5,
+     "places": 2.3,
+     "routes": 14.9,
+     "merge": 1.1,
+     "everyday": 1.2
     },
-    "built": "2026-11-10T00:33:04",
+    "built_sha": {
+     "json_sha256": "0dd153cdcc985884dbe8747b584d2224a80e52e05b887885a26bd0daed062cc3",
+     "bin_sha256": "27e7c7324ed4ce36daeff61f838c724a9cab055534e753224a0256700f66e593"
+    },
+    "built_on": "6786f42c13662aa6",
+    "gated": "2026-12-10T11:54:37",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_zone_jobs_share 0.13854671912310892",
-      "fleet_range 1"
+      "fleet_range 2"
      ]
     },
-    "gated": "2026-11-10T00:44:28",
-    "shipped": "2026-11-10T02:22:20"
+    "gate_sha": {
+     "json_sha256": "93c10a353f0af75a3f807acef6c13a1697e6112de28da6f56299832cecea0e3f",
+     "bin_sha256": "c007b49f6b222d706c053bb4ad040233fa172983c2dc69fe6bbbb2bfb3d400c0"
+    }
    }
   },
   {
@@ -335267,30 +335617,41 @@
      "Sidi Ifni Province",
      "Province de Tan-Tan إقليم طانطان",
      "Assa-Zag Province"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:52:05",
+    "shipped": "2026-12-10T13:05:52",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 35.2,
+     "build": 36.1,
      "stations": 1.4,
-     "places": 2.9,
-     "routes": 31.4,
-     "merge": 2.4,
-     "nocar": 3.3,
-     "everyday": 2.0
+     "places": 2.3,
+     "routes": 24.6,
+     "merge": 1.1,
+     "everyday": 1.2
     },
-    "built": "2026-11-10T00:34:30",
+    "built_sha": {
+     "json_sha256": "83cf2d78459d49394cbc1eb4f2837fea4b76d53cd1658952fe2968eb33e3591c",
+     "bin_sha256": "b5b83deba60791664910357dddb0a55016aba90f8d2608e42fd4e30d14ee897d"
+    },
+    "built_on": "ee79579bd626f67b",
+    "gated": "2026-12-10T11:54:37",
     "gate": {
      "warn": [
-      "area_km2 44821.287833430346",
+      "area_km2 44820.90773572921",
       "drive_factor_median 2.0518667734879767",
-      "road_snap_median_m 3326.0",
+      "road_snap_median_m 3325.3",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-10T00:44:29",
-    "shipped": "2026-11-10T02:22:20"
+    "gate_sha": {
+     "json_sha256": "540e79630db7453775b40eac2d253af5882e4aa636ca986bc0997738fd839c6f",
+     "bin_sha256": "c403d67bb0d0cdbd39fb98e241134a5a02bb12e817bffbf211ce8fb56c4497e1"
+    }
    }
   },
   {
@@ -335335,32 +335696,43 @@
      "Laayoune Province",
      "Province d'Es-Semara إقليم السمارة",
      "Tarfaya Province"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:52:04",
+    "shipped": "2026-12-10T13:05:53",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 38.7,
-     "stations": 1.6,
-     "places": 5.2,
-     "routes": 26.0,
-     "merge": 1.5,
-     "nocar": 2.1,
-     "everyday": 1.5
+     "build": 40.2,
+     "stations": 2.0,
+     "places": 2.8,
+     "routes": 19.3,
+     "merge": 1.0,
+     "everyday": 1.2
     },
-    "built": "2026-11-10T00:35:50",
+    "built_sha": {
+     "json_sha256": "14785c940562c124e59ba9e3f41457b12e1f16cd9e6f9d8a7f155f9ca4c28c38",
+     "bin_sha256": "59e12a1980caa678d4425e491cc41eeef1d2ea44aee52f0ac630ec5eedf86a2b"
+    },
+    "built_on": "2616a46db7ca482e",
+    "gated": "2026-12-10T11:54:37",
     "gate": {
      "warn": [
-      "area_km2 88254.57017229332",
+      "water_points_in_water 0.9047619047619048",
+      "area_km2 88254.55537436772",
       "top_school_cell_pupils 6000.0",
       "drive_factor_median 2.1503379159523",
-      "road_snap_median_m 6432.1",
+      "road_snap_median_m 6418.1",
       "fleet_range 2"
      ]
     },
-    "parked": "2026-11-10T00:42:43",
-    "gated": "2026-11-10T01:18:18",
-    "shipped": "2026-11-10T02:22:21"
+    "gate_sha": {
+     "json_sha256": "045c6f47b382490a935c5612790aec2f3a33145b279b5bb8f8ca8b24f850282a",
+     "bin_sha256": "caee6dbc85b59d951b99c90d981f6f97704123aecea42ed34031945db9cfb514"
+    }
    },
    "gate_relax": {
     "water_points_in_water": "T-2897: the dry points lie in the Saguia el-Hamra wadi and its sebkha by Laayoune, seasonal"
@@ -335404,29 +335776,39 @@
     "zone": "T-723",
     "unit_names": [
      "Province de Benslimane إقليم بن سليمان"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:50:54",
+    "shipped": "2026-12-10T13:05:54",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 22.8,
-     "stations": 1.5,
-     "places": 2.4,
-     "routes": 30.3,
-     "merge": 1.3,
-     "nocar": 3.1,
-     "everyday": 1.6
+     "build": 20.6,
+     "stations": 1.4,
+     "places": 1.8,
+     "routes": 21.3,
+     "merge": 1.0,
+     "everyday": 1.2
     },
-    "built": "2026-11-10T00:36:21",
+    "built_sha": {
+     "json_sha256": "f361fec0b7260e93b8df6341b537c1f6a59ead30f74dd6486d907d2654ee650a",
+     "bin_sha256": "54ed5f8452c18548244d9c09808271bcdbc2d3e996aacc9df847ed6d02a91856"
+    },
+    "built_on": "f0e581ce0047b94e",
+    "gated": "2026-12-10T11:54:37",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_zone_jobs_share 0.1767376324299366",
-      "fleet_range 1"
+      "fleet_range 2"
      ]
     },
-    "gated": "2026-11-10T00:44:31",
-    "shipped": "2026-11-10T02:22:21"
+    "gate_sha": {
+     "json_sha256": "9bbe980813b89ac052a7af3b560b360fee2483d0bf65caed53004b3717b49c9a",
+     "bin_sha256": "8c55c55f36f30f6dd69e0c267b435554a90e8489f9504a8acd1a55399e515127"
+    }
    }
   },
   {
@@ -335541,29 +335923,39 @@
     "zone": "T-723",
     "unit_names": [
      "Province de Figuig إقليم الناظور"
-    ]
+    ],
+    "rebuilt_for": "T-4656"
    },
    "run": {
-    "run_batch": "20261109-235629",
+    "run_batch": "20261210-104204",
+    "built": "2026-12-10T11:50:55",
+    "shipped": "2026-12-10T13:05:55",
+    "claim": "20261210-104204",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 31.8,
-     "stations": 1.2,
-     "places": 1.9,
-     "routes": 15.7,
-     "merge": 1.3,
-     "nocar": 2.4,
-     "everyday": 1.9
+     "build": 28.5,
+     "stations": 1.7,
+     "places": 1.8,
+     "routes": 11.9,
+     "merge": 0.9,
+     "everyday": 1.4
     },
-    "built": "2026-11-10T00:37:20",
+    "built_sha": {
+     "json_sha256": "9b3a4586926fe60cedd0bcaa4688cd8b102d031c98928a1cc02756cce7d0de4d",
+     "bin_sha256": "06b73eea86eb3566db99f4586bcd3344e7809ec926e70d7cf998057187364569"
+    },
+    "built_on": "709cb82c0b9461f0",
+    "gated": "2026-12-10T11:54:37",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.24734675362358932",
+      "top_zone_jobs_share 0.2516822797182496",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-11-10T00:42:46",
-    "gated": "2026-11-10T01:18:19",
-    "shipped": "2026-11-10T02:22:22"
+    "gate_sha": {
+     "json_sha256": "110e20e5831919a7ae3bc6484afcca47ca6094251de2fe3abe646a2586223def",
+     "bin_sha256": "4958ff031bd60f932d99973281edd05cd0ecef4eb0934afb58b3ee3bb962f5f9"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "T-2897: a one-town zone (or Luxor's and Sohag's metros, one centre each): the town's centre holds a fifth to a third of its jobs, as Indonesia's (T-1738)"
