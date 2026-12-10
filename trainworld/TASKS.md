@@ -655,6 +655,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6068 [P3] {L:track-rework} Joining a quad's outer tracks offers the right track
   - Context: Her 12-10 (artifacts/trainworld/review/her-8800-2026-12-10/quad-loop-snaps-inner.png): one segment from a quad's lower outer track back to its upper outer track (same way) snaps to the inner track, which runs the wrong way, and is refused; two segments work. Also: making a single track one-way changed which track a line used. Edge case.
   - Goal: Hovering either outer track shows its own result (placed, or refused with why), and the valid join can be laid in one stroke
+- T-6070 [P2] {L:track-rework} {after:T-5880} Old saves drop stations' pushes from stored eases on load
+  - Context: From the 12-10 island-end diagnosis (artifacts/trainworld/review/island-end-i3-diagnosis-2026-12-10.md): T-5880 stops new track storing a station's push, but eases already laid keep it, so her Tallinn island end keeps its stubs, won't re-spread and trips I3. One load step re-stores end eases without the push; save level bump; one load test. About 40 min.
+  - Goal: Her existing saves' island ends look and edit as if the track had been laid after T-5880
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
   - Context: Landings in run order (notes/T-5537-reslice.md, Carbon's fixes in artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md): T-5685 (landed), T-5875, T-5970, T-5971, T-5684 (folds in T-5876), T-5686, T-5683, T-5877, T-5916 (after T-5486), T-5687. Closes when T-5687 lands. Stop edits stop reordering at T-5684; the landings after it are mechanical.
   - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.

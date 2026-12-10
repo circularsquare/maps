@@ -1,5 +1,9 @@
 # T-5880 plan: a station's push is stored once, in its spread
 
+**Orchestrator, 12-10 13:00 (from artifacts/trainworld/review/island-end-i3-diagnosis-2026-12-10.md):** add one step to
+`t5880_station_past_extension_keeps_rails_joined`: delete the station, place a new island at the same anchor, rails meet
+within 1 mm (her 12-10 re-add case). Existing saves' stale eases are T-6070's, not this task's.
+
 **Round 3 (12-10), after the Opus code review of the first build** (artifacts/trainworld/review/t5880-code-written-review.md,
 VERDICT FAIL, redo simpler). What changed and why:
 - **The laid-end check after the fact goes** (`end_meets_drawn`, `opened_ends`). The refusal is now decided once, in
