@@ -1,7 +1,7 @@
 // T-4114, T-4145: what is drawn ahead of the network (map/lineAhead.ts), from the edits waiting to show (game/pending.ts).
 
 import { world } from "../game/world";
-import { clickWorld, openUnder } from "./clickMap";
+import { clickNet, clickWorld, openUnder } from "./clickMap";
 import { edgeOf } from "../game/worldDiff";
 import { strokesFromRows } from "./trackStrokes";
 import { setAheadSink, setCashSource, setOpGuess, setUndoSource, type Composed } from "../game/pending";
@@ -34,7 +34,13 @@ function draw(c: Composed, build: boolean) {
   if (open?.hide.length) m.hideEdges = new Set([...c.hideEdges, ...open.hide]);
   const pieces = open?.pieces ?? c.pieces, w = clickWorld();
   if (pieces.size && w) {
-    const laid = [...pieces].flatMap(([id, pts]) => { const row = edgeOf(w, id); return row && pts.length >= 6 ? [{ pts, row }] : []; });
+    const net = clickNet(o.renderer.net);
+    const laid = [...pieces].flatMap(([id, pts]) => {
+      const row = edgeOf(w, id);
+      if (!row || pts.length < 6) return [];
+      const drawn = net?.edgePts.get(id) === pts ? (net.edgeDraw?.get(id) ?? null) : undefined;
+      return [{ pts, row, drawn }];
+    });
     if (laid.length) m.track = [...c.track, strokesFromRows(laid)];
   }
   // (a bus or ferry line has no strokes)

@@ -5,7 +5,8 @@
 import type { TrackEdge, WorldView } from "./types";
 import { rightHand } from "./world";
 import type { OneTrack } from "../map/trackPick";
-import { slotOffsets } from "../map/trackStrokes";
+import { pointAlong } from "../map/stationSnap";
+import { nearestPoint, pieceDrawn } from "../map/trackStrokes";
 import { defaultWayFor } from "./trackShare";
 
 /** A compass word for a way along a piece: where trains running a to b (`dir` 0) or b to a head, by its ends. */
@@ -46,29 +47,49 @@ export function boundOf(w: WorldView, e: TrackEdge, dir: 0 | 1): Bound {
 }
 
 /** The tracks of `edges` (the pieces of one place, the first the reference), ordered from the north side (west for
- * north-south track) across, each piece's tracks where they are drawn off its line (`slotOffsets`) and the pieces where
- * their middles lie. */
+ * north-south track) across, each track where the sim draws it, measured at the first piece's middle. */
 export function placeTracks(w: WorldView, edges: readonly number[]): PlaceTrack[] {
   const rows = edges.map((id) => w.edges.find((e) => e.id === id)).filter((e): e is TrackEdge => !!e);
   const ref = rows[0];
   if (!ref) return [];
-  const mid = (e: TrackEdge) => {
-    const a = w.nodes.get(e.a)!, b = w.nodes.get(e.b)!;
-    return { x: ((a.lng + b.lng) / 2) * Math.cos((a.lat * Math.PI) / 180), y: (a.lat + b.lat) / 2, dx: (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180), dy: b.lat - a.lat };
-  };
-  const r = mid(ref), rl = Math.hypot(r.dx, r.dy) || 1;
-  // looking along the reference's a to b, the left side is north when it heads east (west when it heads north)
-  const leftUp = boundOf(w, ref, 0) === "east" || boundOf(w, ref, 0) === "north";
+  const refDrawn = pieceDrawn(ref.id);
+  if (!refDrawn || refDrawn.line.length < 6) {
+    if (import.meta.env.DEV) console.error(`T-6016: placeTracks missing drawn line for piece ${ref.id}`); // i18n-ignore: dev only
+    return [];
+  }
+  const rline = refDrawn.line;
+  const [rx, ry] = pointAlong(rline, 0.5);
+  let k = nearestPoint(rline, rx, ry)[3];
+  while (k + 5 < rline.length && rline[k] === rline[k + 3] && rline[k + 1] === rline[k + 4]) k += 3;
+  if (k + 5 >= rline.length) return [];
+  const dx = rline[k + 3] - rline[k], dy = rline[k + 4] - rline[k + 1], rl = Math.hypot(dx, dy);
+  if (!(rl > 0)) return [];
+  // left normal looking a to b in local units (y south), as `shifted` lays tracks
+  const nx = dy / rl, ny = -dx / rl;
+  // looking along a piece's a to b, its left side is north when it heads east (west when it heads north)
+  const leftUp = (e: TrackEdge) => { const b = boundOf(w, e, 0); return b === "east" || b === "north"; };
+  const refLeftUp = leftUp(ref);
   const out: PlaceTrack[] = [];
   for (const e of rows) {
-    const m = mid(e);
-    // its offset to the reference's left, metres (a degree of latitude is 111 km)
-    const lateral = ((r.dx * (m.y - r.y) - r.dy * (m.x - r.x)) / rl) * 111_320;
-    const same = r.dx * m.dx + r.dy * m.dy >= 0;
-    // T-4024: any count; single track too lies where it is drawn (R3: a single left off a wider piece keeps its place)
-    slotOffsets(e).forEach((off, s) => out.push({ edge: e.id, slot: e.tracks === 1 ? null : s, dir: trackDir(e, s), across: lateral + (same ? 1 : -1) * off }));
+    const d = e === ref ? refDrawn : pieceDrawn(e.id);
+    if (!d || d.line.length < 6) {
+      if (import.meta.env.DEV) console.error(`T-6016: placeTracks missing drawn line for piece ${e.id}`); // i18n-ignore: dev only
+      continue;
+    }
+    for (let s = 0; s < e.tracks; s++) {
+      const rail = d.rails.length === e.tracks && d.rails[s].length >= 6 ? d.rails[s] : d.line;
+      const [px, py] = nearestPoint(rail, rx, ry);
+      const across = (px - rx) * nx + (py - ry) * ny;
+      out.push({ edge: e.id, slot: e.tracks === 1 ? null : s, dir: trackDir(e, s), across });
+    }
   }
-  out.sort((p, q) => (leftUp ? q.across - p.across : p.across - q.across));
+  out.sort((p, q) => {
+    const d = refLeftUp ? q.across - p.across : p.across - q.across;
+    // break ties within one piece (busways, or a brief track-count mismatch) by slot using that piece's own heading
+    if (d !== 0 || p.edge !== q.edge || p.slot === null || q.slot === null) return d;
+    const e = rows.find((r) => r.id === p.edge)!;
+    return leftUp(e) ? p.slot - q.slot : q.slot - p.slot;
+  });
   return out;
 }
 

@@ -295,11 +295,17 @@ export function strokesFromDrawnPiece(
 /** T-4214 stage E: pieces of the map the tools pick on drawn in place of the drawn edges they replace (map/clickMap.ts
  * `openUnder`), with the look network.ts lays an edge with (built or blueprint, switched off, high speed, tram, busway, its
  * tracks); `pts` are local units, x, y, z each. Its junction tapers and single-track splits wait for the network. */
-export function strokesFromRows(pieces: readonly { pts: Float32Array; row: { id: number; built: boolean; off?: boolean; hsr?: boolean; kind?: number; tracks: number; offsets?: number[]; spread?: number[] } }[]): Strokes {
+export function strokesFromRows(
+  pieces: readonly {
+    pts: Float32Array;
+    row: { id: number; built: boolean; off?: boolean; hsr?: boolean; kind?: number; tracks: number; offsets?: number[]; spread?: number[] };
+    drawn?: DrawnEdge | null;
+  }[],
+): Strokes {
   const b = new StrokeBuilder(false, MIN_SEG_M);
-  for (const { pts, row: e } of pieces) {
+  for (const { pts, row: e, drawn } of pieces) {
     const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (e.kind ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0);
-    addPiece(b, pts, e.id, flags, e);
+    addPiece(b, pts, e.id, flags, e, drawn);
   }
   return b.build();
 }
@@ -399,17 +405,6 @@ export function shifted(pts: Float32Array, off: (i: number) => number): Float32A
  * (`rail_polylines`) are not to hand: a preview, a piece drawn ahead of the network. */
 export const parallelTracks = (pts: Float32Array, offs: readonly number[]): Float32Array[] =>
   Array.from({ length: offs.length / 3 }, (_, t) => (offs[t * 3] ? shifted(pts, () => offs[t * 3]) : pts));
-
-/** T-4847: the tracks of `offs` (`offsetsOf`, the sim's id order) by slot, from the left looking a to b (internal to
- * `slotOffsets` until T-5858 deletes both). */
-const slotOrder = (offs: readonly number[]) => Array.from({ length: offs.length / 3 }, (_, t) => t).sort((p, q) => offs[q * 3] - offs[p * 3]);
-
-/** T-4847: each track's base offset from piece `e`'s centre line, m left looking a to b, by slot from the left
- * (base-only until T-5858 deletes it with `slotOrder`). */
-export function slotOffsets(e: { offsets?: number[]; tracks: number }): number[] {
-  const offs = offsetsOf(e);
-  return slotOrder(offs).map((t) => offs[t * 3]);
-}
 
 /** Whether the track in `slot` of piece `e` connects to nothing at its end b (`atB`) or a (`ClockEdge.loose`, which is
  * in `offsets`' order), using the sim's slot order from `shownNet` (matching `world.peek()`). */
@@ -515,6 +510,17 @@ const drawnAs = (pts: Float32Array, e: Pick<ClockEdge, "id">): DrawnEdge | undef
   return shownNet?.edgePts.get(e.id) === pts ? shownNet.edgeDraw?.get(e.id) : undefined;
 };
 
+/** T-6016: piece `id`'s drawn centre line and sim rails (in slot order, or `[line]` when it has no `DrawnEdge`), from
+ * the patched view when it holds the piece, else `shownNet`. */
+export function pieceDrawn(id: number): { line: Float32Array; rails: readonly Float32Array[] } | undefined {
+  const p = patchedNetOf?.();
+  const net = p?.edgePts.has(id) ? p : shownNet;
+  const line = net?.edgePts.get(id);
+  if (!line) return undefined;
+  const rails = net?.edgeDraw?.get(id)?.rails;
+  return { line, rails: rails?.length ? rails : [line] };
+}
+
 const midCache = new WeakMap<DrawnEdge, Float32Array>();
 /** T-5837: cached midpoint polyline of a one-stroke double's two sim rails (read through `drawnLines`). */
 export function midOf(d: DrawnEdge): Float32Array {
@@ -615,10 +621,21 @@ export function isWideDouble(tracks: number, offs: readonly number[]): boolean {
   );
 }
 
-/** T-4776 / T-5171: a piece drawn ahead of the network (`strokesFromRows`) into `b`, before the
- * sim's rails for it reach the page: a single or a double as one stroke at its tracks' middle, more (or a double wider
- * than one stroke or pushed apart at a station) each track at its own offset (`parallelTracks`). */
-function addPiece(b: StrokeBuilder, pts: Float32Array, edge: number, flags: number, e: { offsets?: number[]; tracks: number; kind?: number; spread?: number[] }) {
+/** T-4776 / T-5171 / T-6016: a piece drawn ahead of the network (`strokesFromRows`) into `b`. When `drawn` is given
+ * (a `DrawnEdge`, or `null` where the network draws the piece on its line), delegates to `addDrawn`. The offset branch
+ * below serves `movePlan.ts` and any `aheadShow` piece whose points differ from `clickNet`'s, until T-5859 deletes it. */
+function addPiece(
+  b: StrokeBuilder,
+  pts: Float32Array,
+  edge: number,
+  flags: number,
+  e: { offsets?: number[]; tracks: number; kind?: number; spread?: number[] },
+  drawn?: DrawnEdge | null,
+) {
+  if (drawn !== undefined) {
+    addDrawn(b, pts, edge, flags, e.tracks, e.kind ?? 0, drawn);
+    return;
+  }
   const offs = e.kind === 4 ? [0, 0, 0] : offsetsOf(e);
   if (e.tracks > 2 || (e.tracks === 2 && (!!e.spread?.length || isWideDouble(e.tracks, offs)))) {
     for (const t of parallelTracks(pts, offs)) b.add(t, TRACK, edge, flags | F_MEMBER, false, 0, undefined, 0);
