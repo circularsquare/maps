@@ -557,9 +557,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5266 [P3] {L:map-look} {after:her OK on the design} Add expensive late-game cosmetic passenger emoji upgrades
   - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
   - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
-- T-5464 [P1] {L:map-look} Fix thin split lines around bare single tram track (taking, 2026-12-10, agent t5464)
-  - Context: Her 12-10 repeat (Kaubamaja, Tallinn; notes/repeats.md "Bare track shows between lines sharing a track"), hold lifted. Cause: lineBands gives the loop's 2 lines the outer slots of the double's 3-line ribbon ("hold" and the fit/snap curve carry it over the loop) and swaps their order at joint 46->48. Diagnosis: artifacts/trainworld/review/tallinn-gap-diagnosis-2026-12-10.md (half 1).
-  - Goal: Fix lineBands line order and fit/snap for a single-track loop off a shared ribbon, so a track's own lines sit side by side with no bare track between.
 - T-5887 [P3] {L:map-look} Station bubbles sometimes show a phrase in the local language
   - Context: Her 12-08 ~22:00: 'add local language speech bubbles occasionally to the emoji bubbles at stations.' Now and then a rider bubble at a station shows a short phrase in the place's own language instead of an emoji. Needs a phrase list per language and a way to pick the language from where the station is.
   - Goal: Riders at stations occasionally speak a short phrase in the local language
@@ -652,7 +649,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
   - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it (the Delete tool leaves stop editing, which builds it). Plan after T-5486's proposer split. notes/T-5834.md
   - Goal: While editing stops, a player can click a proposed auto crossover to drop it, and it stays dropped.
-- T-5877 [P2] {L:track-rework} {after:T-6040} Waypoint slots and part-built returns on the one router
+- T-5877 [P2] {L:track-rework} Waypoint slots and part-built returns on the one router (taking, 2026-12-10, agent t5877)
   - Context: Landing 7 of notes/T-5537-reslice.md, planned in notes/T-5877-plan.md: via_slot (wasm/vias.rs) priced by the router over only the 4 straight-line-nearest hops (Carbon fix 4); part_back's fallback (paths.rs) goes. About 80 minutes, Neon.
   - Goal: Waypoint slots and part-built returns priced by the one router, so the last hop search can go
 - T-5880 [P2] {L:track-rework} Station removed beside an extension keeps the old ease
@@ -667,7 +664,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
-- T-6004 [P1] {L:track-rework} A line draws one stroke per stretch of track
+- T-6004 [P1] {L:track-rework} A line draws one stroke per stretch of track (taking, 2026-12-10, agent t6004)
   - Context: Her 12-10 screenshots (Tallinn, Madara east, Traffic view only): purple and salmon lines drawn twice side by side, one per track of a double, on one stretch. Same family as T-5854's Bastioni case. General rule (artifacts/trainworld/review/tallinn-gap-diagnosis-2026-12-10.md half 2): all of a line's rows on one stretch become one stroke, whatever run, leg or faded flag. Needs a plan.
   - Goal: In every view a line over a double draws as one stroke wherever it runs both tracks, and shared stretches show every line's colour
 - T-6013 [P2] {L:track-rework} Platform circles on a turned exact line add their stop
@@ -677,13 +674,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6024 [P1] {L:track-rework} Drag hints and order refusals come from the edit itself
   - Context: Split from T-5686's plan (notes/T-5686-plan.md, last section): the panel's drag colours become a dry run of the stop order edit, order_fault only words a refusal after the commit, and one directed reach walk serves order_fault and no_route. About 70 min, Neon; needs its own plan; before T-5687.
   - Goal: The drag colours and order refusals say exactly what the edit would do, from the edit itself
-- T-6030 [P1] {L:track-rework} {after:T-6040 and T-5861} Loop opening and end changes keep the player's pins
+- T-6030 [P1] {L:track-rework} {after:T-5861} Loop opening and end changes keep the player's pins
   - Context: Merge G4 (her 12-10 yes): opening a loop on an exact line rebuilds the return run and drops its pinned stops; plus T-5988, a shared end turned through stop keeps its pin in two copies, repaired after edits (store once, the repair goes). Same pin code. About 75 min, Neon; after T-6029.
   - Goal: Opening a loop or turning a shared end into a through stop keeps every stop the player set, stored once
-- T-6040 [P1] {L:track-rework} A one-way waypoint keeps to the run that passes it (taking, 2026-12-10, agent t6040)
-  - Context: Landing B of notes/T-6029-plan.md (T-6025 redone simpler, artifacts/trainworld/review/t6022-code-written-opus.md): settle_edit sets an unpaired one-way waypoint's run once; a reversed hop is refused instead of dropping it. Folded in from T-6022: route_cycle can reach a one-way waypoint the wrong way by repeating a directed segment. About 60 min, Neon.
-  - Goal: A reorder or Sort stops that turns a line around moves a one-way waypoint to the run passing it, or is refused
-  - Other: Plan: notes/T-6029-plan.md (landing B; checked in notes/T-6029-check.md)
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
   - Context: Landings in run order (notes/T-5537-reslice.md, Carbon's fixes in artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md): T-5685 (landed), T-5875, T-5970, T-5971, T-5684 (folds in T-5876), T-5686, T-5683, T-5877, T-5916 (after T-5486), T-5687. Closes when T-5687 lands. Stop edits stop reordering at T-5684; the landings after it are mechanical.
   - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.
@@ -691,9 +684,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5861 [P1] {L:track-simplify} Switch every station on track to its home piece (taking, 2026-12-10, agent t5861b)
   - Context: Landing 3 of notes/T-5481-design.md, one unit. The derive_node heading line; turned_round and turned_ops go; station_ops places End platforms; old slot numbers go in T-5677's load-only table and one function converts them after the first derive, for load and paste; save writes ends with a marker. Closes T-5706, deletes T-5655's step. Opus, flagged, about 100 minutes.
   - Goal: No edit or load changes which track a platform is on or which way its trains arrive
-- T-5862 [P1] {L:track-simplify} {after:T-5861} Delete slot stations and the station turning code
-  - Context: Landing 4 of notes/T-5481-design.md, pure deletion. Slot, Turned, turn_old_axes, axis_relay_ops, axis_slots, axis_swap, shift_slot_stations, the by-slot and by-axis branches of the five edit tools, and the save writer's slot form. Check whether StationData::one can read its way from the platforms, else leave it to T-5656. Sonnet, about 60 minutes.
+- T-5862 [P1] {L:track-simplify} {after:T-6062} Delete slot stations and the station turning code
+  - Context: Landing 4 of notes/T-5481-design.md, pure deletion: the by-slot and by-axis branches of the five edit tools, axis_relay_ops, shift_slot_stations, axis_slots, the slot_station guards, and clear_station_ops if T-5860's finding 3 was taken. Check whether StationData::one can read its way from the platforms, else leave it to T-5656. Sonnet, about 50 minutes.
   - Goal: One way to save a platform, its track, and no code that turns or mirrors a station
+- T-6062 [P1] {L:track-simplify} {after:T-5861} Old saves convert before anything reads them
+  - Context: Split from T-5861: the load conversion and the old slot code, in the order notes/T-5861-plan.md section 2.3 and its filing text give (decode fills the load table, the home step runs after the first derive, validate refuses a station with no home, then Slot and Turned go). About 90 minutes, Neon.
+  - Goal: An old save's stations are on their home pieces before any line is routed, and nothing in the game holds a platform by slot
+  - Other: notes/T-5861-plan.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -750,9 +747,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6046 [P2] {L:checks} Node checks bundle the demand worker's wasm again
   - Context: Found by T-6042's builder 12-10: every Node check that bundles the demand worker fails in bundleDemandWorker, since Rolldown can't load '../wasm/demand/sim_bg.wasm?url' (demand.worker.ts:24, added by e6414911d on 12-01). t1177-cross-everyday is one; its T-6042 renames are only import-checked until this is fixed. Diagnose, then fix in the bundling helper. About 30 min.
   - Goal: t1177-cross-everyday and every other check that bundles the demand worker runs again
-- T-6061 [P1] {L:checks} Launches share a file when they edit different functions
-  - Context: Her 12-10 yes (tooling freeze lifted for it): today two tasks touching one code file never build together, so five P1 track tasks queue on wasm/lines.rs (artifacts/trainworld/review/track-order-2026-12-10.md). Let overlap.mjs pass a shared file when the open tree's edits there and the new task's planned edits are in different functions. Needs a plan.
-  - Goal: Two track tasks that change different functions of one file can build at the same time, and a real clash is still refused
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.

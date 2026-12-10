@@ -120,7 +120,12 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
 
 ## Working as an agent
 
-- **Before starting**, `git status` and the "taking" marks; leave other agents' files alone.
+- **Before starting**, `git status` and the "taking" marks; leave other agents' files alone. A file your plan or launch
+  didn't list may still be changed; name it in your report (a Neon worker asks at once) so the orchestrator can check
+  it against the other trees (her 12-10).
+- **A test you wrote fails unexpectedly** (her 12-10): stop at its first unexpected failure and ask (a Neon worker asks
+  its question; others stop and report), with the test, what it expected and got, and your read of which is right.
+  Don't change its expected result or the code to make it pass first.
 - **Your own Vite** (your brief gives the port), restarted after app edits. 8800 is Anita's; no long sweeps against it.
 - **Git worktrees** only through `checks/agent-tree.mjs`: `git worktree remove --force` or deleting a tree folder deletes the shared
   `app/node_modules` and `data` for everyone. A rebase stopped on a conflict: decide the text, `git add`, then `agent-tree.mjs continue <name>`.

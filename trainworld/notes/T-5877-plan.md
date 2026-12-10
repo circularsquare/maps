@@ -6,6 +6,12 @@ reads the new SHORTLIST_K. Leave the dead `route_hops_relaxed` / `VirtualHop` re
 rewrote the waypoint code this plan edits (vias.rs, `hop_vias`, `set_via_runs`): read master after T-6040 lands and
 adapt before editing (artifacts/trainworld/review/track-order-2026-12-10.md).
 
+**Call made mid-build, 12-10 10:45 (orchestrator 10):** the crossover-pass guard's fixture. `four_track()` didn't give the
+premise in 2 tries (Express's turnbacks at A and C let Auto Local move onto existing track; pinning Local exact gave
+LinePath). One more try on a minimal four-track piece: `four_track`'s layout with Local only, no Express and no turnbacks
+on the other pair. If its premise doesn't show on unfixed code either, the guard is left out and the report names the
+shape needed; no third shape, no pinned stops.
+
 Revised after Neon's check (notes/T-5877-check.md item 5: Pass 3's hit test and run gate, part_back's alignment; item 4's
 visible change). Written 12-09 against master cbd25e5b5 (T-5684 640b4bda0, T-5892 41ee660dd and T-5486 0c7446b6f landed). Landing 7 of
 notes/T-5537-reslice.md, with Carbon's fix 4 (artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md). Her
