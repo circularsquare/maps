@@ -29,9 +29,11 @@ a far end (R28, timing.rs); its use as a route price is the odd old number (her 
 - net/cycle.rs: `TurnCosts::change_ends`, doc says the invariant. Readers:
   - `Pass::search`: `bare` (non-fresh) and the at-stop partway `turn_s`; the close's second turn (`used0 && rev`)
     is a bare change of ends at stop 0's own end.
-  - `Pass::next`: a reversal away from the platform (a stub turn's R, a far-flavour crossover) is a bare change of
-    ends: `change_ends(false)` where `turn_s` is nonzero, 0 where the turn is free. Near candidates and turn moves keep
-    `turn_s`. Today the far turn pays the stop's 90 s plus 60 s at R; the sim stands once, at R.
+  - `Pass::next`: a far-flavour crossover candidate (`cand.far.is_some()`) changes ends at its bare end R, not at
+    the platform: it costs `change_ends(false)` where `turn_s` is nonzero, 0 where the turn is free. Near candidates,
+    turn moves and `stub_steps(st, turn_s)` keep `turn_s` unchanged (a stub turn's R may be the station itself, where
+    the stop price is right, and at a bare end `turn_s` is already the bare price). Today the far turn pays the stop's
+    90 s plus 60 s at R; the sim stands once, at R. (Neon check gap 1.)
   - `cycle_cost` and `lap_price`: the mid-stop and bare prices.
   - Module doc, `TurnCosts::dwell_s` doc, `lap_price` doc: the price sentence.
 - net/propose.rs: `into_cands` (mid stop) reads `change_ends(true)`; `cands` loses `reverse` and its `end` parameter
@@ -46,8 +48,9 @@ a far end (R28, timing.rs); its use as a route price is the odd old number (her 
   partway counts stay: they say a marker goes round (T-6021 plan section 4).
 - net/cycle.rs `route_lap`: Either key is real seconds alone, circle `cost_s + dwell_s` (it stands its dwell at
   stop 0) against balloon `cost_s` (its turnaround included), tie to circle. `lap_price` returns cost only.
-- wasm/platforms.rs `unset_moved_kind`: a Circle stays when the new first stop was already one of the line's stops
-  (removal, Sort stops); a new first station (a stem grown on) still unsets. Needed: once Either stops counting, a
+- wasm/platforms.rs `unset_moved_kind`: unsets only a Balloon (`d.loop_kind == LoopKind::Balloon`), whose first stop
+  is its turning end; a Circle has no distinguished first stop and keeps its kind. No other condition: stems grow only
+  on balloons (`slot_orders`) and Sort stops skips closed loops (Neon check). Needed: once Either stops counting, a
   long ring losing its first stop would become an out-and-back, against DECISIONS 2026-11-24 (T-4223).
 
 **Step 3, first turn past a run's end (T-5986), done last**
@@ -56,6 +59,9 @@ a far end (R28, timing.rs); its use as a route price is the odd old number (her 
   `fresh &= !stops.contains(&node)` line and `off_stop` in the fresh branch go. The sim (`build_run`) follows.
 - net/cycle.rs `Pass::search`: FRESH ends on reaching the next stop's node (`aim[ku].0`) or on a reversal, no longer on
   passing any stop node; `bare` is 0 while FRESH except at that node. Router and `end_turns` stay equal (t5695).
+- net/cycle.rs `cycle_cost` and `lap_price`: test the end turn (`et[r].contains(&k)`, `end_turns.contains(&(i + 1))`)
+  before `is_mid_stop`, so a fresh end turn at another of the line's stops costs 0 as in the router and the sim
+  (Neon check gap 3; harmless today, since `end_turns` holds no stop until this step).
 
 ## Readers, from a search (master f52ae5bf2)
 | Thing | Owner | Readers |
@@ -68,7 +74,7 @@ a far end (R28, timing.rs); its use as a route price is the odd old number (her 
 | `lap_price` | cycle.rs:925 | cycle.rs:824 (`.1`, goes), :883 |
 | `LapMode::Either` | cycle.rs:296 | cycle.rs:63, :818, :824-826, :881; cycle_tests.rs:291; save/tests.rs:2176 |
 | `partway_reversals` (stays) | validate.rs:689 | cycle.rs:77 (E10), :947 (goes); validate.rs:700, :716; route_search.rs:248; cycle_tests.rs:431, :447, :485, :501, :513 |
-| `set_stops_data` | wasm/lines.rs:26 | lines.rs:64; route_search.rs:264; stand_in_tests.rs:114 |
+| `set_stops_data` | wasm/lines.rs:26 | lines.rs:64; route_search.rs:264; stand_in_tests.rs:114; closing `set_stops` in tests: stop_pass_tests.rs:183, :200; stop_edit_tests.rs:173; route_tests.rs:361 |
 | `unset_moved_kind` | wasm/platforms.rs:468 | platforms.rs:479 `settle_edit` <- lines.rs:1137; platforms.rs:543, :563, :581, :663 |
 | `end_turns_on` | validate.rs:619 | validate.rs:614 (`end_turns` <- cycle.rs:928, validate.rs:691), :682, :684 (`open_end_turns` <- cycle.rs:898, validate.rs:702); service/build.rs:181; tests balloon_tests.rs:226, :336 |
 | FRESH | cycle.rs:339 | cycle.rs:606, :629, :632, :697, :700, :707-709 |
@@ -107,7 +113,8 @@ fewer cases.
 
 ## Production files
 net/cycle.rs, net/propose.rs, net/validate.rs, params.rs (doc), wasm/lines.rs, wasm/route_search.rs,
-wasm/platforms.rs; tests: net/cycle_tests.rs, wasm/turn_tests.rs, wasm/tests/route_tests.rs, wasm/balloon_tests.rs;
+wasm/platforms.rs; tests: net/cycle_tests.rs, wasm/turn_tests.rs, wasm/tests/route_tests.rs, wasm/balloon_tests.rs,
+wasm/stop_pass_tests.rs, wasm/stop_edit_tests.rs;
 docs/track-rules.md (top paragraph; R27 check list), docs/track-and-service.md ("The first reversal after a run
 end's stop", "may reverse at a hop's first stop for ... `TURN_MIN_S`", the Loops sentence "never turns a circle into a
 balloon"), DECISIONS.md (Track, top: "2026-12-10 (T-6027, her 12-09 rule): a change of ends costs the line's
@@ -125,6 +132,14 @@ notes/T-6027.md.
 - route_tests `a_long_stretch_without_stops_still_closes`: unchanged, must pass (its count is gone). New
   `t6026_a_closed_circle_stays_one_when_its_first_stop_goes`, same fixture plus a station at `ns[3]`, r = 30 km:
   close, remove `ns[0]`, still `line_loop == 1` with no reversal.
+- Two tests close an open line with a dead-end first stop through `set_stops`, which now means Close loop (a circle)
+  and is refused there (Neon check gap 2). Each reaches its state by the player's balloon path instead, asserts kept:
+  - stop_pass_tests `a_loop_whose_way_back_runs_past_its_stops_stops_there_too`: build the line with
+    `set_line_with_trains(id, &[a0, b, m, k, a0], ..)` (a new line, kind unset) instead of open line + `set_stops`;
+    still `[a0, b, m, k, m, b, a0]`.
+  - stop_edit_tests `a_loop_that_only_goes_out_and_back_ends_where_it_turns` (the `set_stops(id, &[a, m, k, m, a])`
+    after the cross on K): re-add K with `add_stop(id, k)` (the map click); still `[a, m, k]`, no reversal, no limiter.
+  If either rewrite gives other stops, stop and report; don't change the asserts.
 - Step 3, new `t5986_first_turn_past_an_end_is_the_ends_turn` (balloon_tests.rs): `ring_of(Tracks::new(2))` as
   T-5685's ring (artifacts/trainworld/review/t5685-ring-reversal-2026-12-09.md): [0,1,2,3] with auto crossovers,
   built, auto off, `set_stops` [0,1,2,3,4]; the turn for 4's end is in `end_turns`, `line_dwell_split[1]` is two
@@ -147,11 +162,11 @@ notes/T-6027.md.
 
 ## Estimate
 Similar: t6021 83 min (+57/-72, launches.jsonl:615, landings.jsonl:426), t6017 70 min (+93/-91), t6019 48 min.
-About +110/-50 production and tests, 3 new tests and 1 rewrite, docs, 2 changelog items, 2 full runs: **about 115
-min**, Gemini Neon. On the 120-min edge; step 3 (about 35 min) is the part to drop.
+About +115/-50 production and tests, 3 new tests and 3 rewrites, docs, 2 changelog items, 2 full runs: **about 120
+min**, Gemini Neon. At the 120-min cap; step 3 (about 35 min) is the part to drop.
 
-VERDICT: simplest
 edit time ok
 derived state: none new (loop kind stored by the close act)
 visible: partway reversals cost the turnaround; Turn around loop back up to ~150 s loops (rail); Close loop unchanged; turning past an end through a station timed once
-gaps: the offers' partway counts kept on purpose; the old hop router's TURN_MIN_S left to T-5687; `cycle_cost` prices a reversal at an out-of-order stop node at the stop price where the router charges the bare one (today's mismatch, untouched)
+gaps: Neon check's three folded in (far candidates only, two set_stops tests rewritten, end turn before mid stop) plus its simpler `unset_moved_kind`; the offers' partway counts kept on purpose; the old hop router's TURN_MIN_S left to T-5687; `cycle_cost` prices a reversal at an out-of-order stop node at the stop price where the router charges the bare one (today's mismatch, untouched)
+VERDICT: simplest
