@@ -70,6 +70,21 @@ class BoardSelfHealTests(unittest.TestCase):
         self.assertNotIn("agent alpha)", txt)
         self.assertIn("agent alpha-audit)", txt)
 
+    def test_release_from_board_keep_with_tree_holds_tree_agents(self):
+        r = tasks.Root(str(self.root))
+        r.save_board({
+            "agents": [
+                {"name": "alpha", "tree": "alpha", "task": "T-1"},
+                {"name": "alpha-audit", "task": "T-2"},
+            ],
+            "upnext": [],
+        })
+        gone = reports.Box(str(self.root)).release_from_board(["alpha", "alpha-audit"], keep_with_tree=True)
+        self.assertEqual(gone, ["alpha-audit"])
+        self.assertEqual([a["name"] for a in r.board()["agents"]], ["alpha"])
+        _, upnext, others, _ = tasks.start_candidates(r)
+        self.assertEqual(upnext + others, ["T-2"])
+
     def test_gemini_release_from_board_swallows_errors(self):
         with mock.patch.object(reports.Box, "release_from_board", side_effect=RuntimeError("lock held")):
             gemini_agent.release_from_board("alpha", self.root)

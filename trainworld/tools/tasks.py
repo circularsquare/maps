@@ -36,8 +36,8 @@ that builds nothing) and --review (a read-only review run) skip that gate, are n
 the board entry's "readonly". A finished run that changed no source file isn't counted either, flagged or not. Runs before a task's or tree's last landing (notes/landings.jsonl, written by
 agent-tree.mjs finish) don't count. A task's "Folds in" ids in TASKS.md count with it. --anita-ok is stored on the row. A task PIECES_WARN landings have left open gets a split-it warning; the launch goes ahead.
 A launch that would put more than MAX_AGENTS on the board is refused without --her-ok "<her words>".
-release <name or tree> ...: takes the agent off the board and clears its taking marks. agent-tree.mjs finish/land and the
-reports hook call it when a tree lands or the final report arrives, whichever is first.
+release <name or tree> ...: takes the agent off the board and clears its taking marks. agent-tree.mjs finish/remove and the
+reports hook call it when a tree is removed (after tasks are archived/left) or a treeless agent's report arrives.
 start: refuses a task whose title is over 10 words; else adds "(taking, <date>, agent <name>)" to each head line and the agent to notes/board-live.json.
 done / close: moves the task block to the top of ARCHIVE.md, drops the id from other open tasks' {after:...} tags (the tag
 goes when no id or phrase is left; a phrase stays), sets the line's done: in LINES.md when it was the

@@ -13,8 +13,8 @@ orchestrator is current reads it, not only the session that started the agent. R
   venv\Scripts\python.exe trainworld/tools/reports.py add --name <agent> --text-file <f> [--task T-1] [--kind gemini]
                                                         keep a report that no hook sees (gemini_agent.py calls Box.add)
 
-The hook also takes the agent off the board and clears its taking marks (tasks.py release; except tw-builder subagents,
-which stay on the board until their tree lands or is released; the board agent is found by the name its description
+The hook also takes a treeless agent off the board and clears its taking marks (tasks.py release); an agent whose
+board row names a tree stays held until its tree is landed, removed or released (the board agent is found by the name its description
 starts with, the --agent or worktree its brief names, else the one agent on its task) and adds the agent's tokens to notes/agent-tokens.jsonl (tools/agent_tokens.py).
 The hook (registered in .claude/settings.json) fires when any subagent of any maps session stops. It keeps only
 top-level agents of a session that orchestrates trainworld: one registered by `handoff.py status`, or named on
@@ -201,8 +201,9 @@ class Box:
         """The session id on the handoff's Orchestrator line, or ''."""
         return self.handoff_sessions().get("Orchestrator", "")
 
-    def release_from_board(self, names):
-        """Take agents off the board and clear their taking marks (tasks.py release) once their report has landed."""
+    def release_from_board(self, names, keep_with_tree=False):
+        """Take agents off the board and clear their taking marks (tasks.py release). With keep_with_tree=True,
+        agents whose board row names a tree stay held until landing, tree removal, or explicit release."""
         if not names:
             return []
         if HERE not in sys.path:
@@ -212,7 +213,13 @@ class Box:
         r = tasks.Root(self.root)
         try:
             with FileLock(r.lock):
-                gone = tasks.release(r, set(names), match_tree=False)
+                keys = set(names)
+                if keep_with_tree:
+                    with_tree = {a["name"] for a in (r.board().get("agents") or []) if a.get("tree")}
+                    keys -= with_tree
+                if not keys:
+                    return []
+                gone = tasks.release(r, keys, match_tree=False)
         except (OSError, ValueError, KeyError, RuntimeError):
             return []
         if gone:
@@ -539,15 +546,10 @@ def main():
             if reason:
                 print(json.dumps({"decision": "block", "reason": reason}))
                 return 0                         # the rewrite reaches us on the next stop
-            if HERE not in sys.path:
-                sys.path.insert(0, HERE)
-            import builder
-            is_builder = meta_for(data.get("agent_transcript_path") or "").get("agentType") == builder.AGENT_TYPE
             for rec in from_stop(box, data):
                 if box.write(rec):
                     box.announce(rec)
-                if not is_builder:                 # a builder's report is a pause; landing or release takes it off
-                    box.release_from_board(rec.get("board"))
+                box.release_from_board(rec.get("board"), keep_with_tree=True)
             try:
                 import agent_tokens                  # tokens per finished agent (T-4600), notes/agent-tokens.jsonl
                 agent_tokens.add_from_stop(box, data)

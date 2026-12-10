@@ -202,19 +202,21 @@ class BuilderGuardTests(unittest.TestCase):
         self.assertEqual((state["kind"], state["timeout"]), ("builder", worker_clock.LIMIT_MIN))
         self.assertTrue(Path(worker_allowlist.scratch_dir("t1")).is_dir())
 
-    def test_subagent_stop_keeps_builder_on_board_but_releases_plain_subagent(self):
+    def test_subagent_stop_keeps_agents_with_tree_and_releases_treeless(self):
         tw = self.maps / "trainworld"
         (tw / "TASKS.md").write_text(
             "## P1\n\n"
             "- T-1 [P1] builder task (taking, 2026-12-09, agent b1)\n"
-            "- T-2 [P1] plain task (taking, 2026-12-09, agent p1)\n",
+            "- T-2 [P1] plain tree task (taking, 2026-12-09, agent p1)\n"
+            "- T-3 [P1] treeless task (taking, 2026-12-09, agent r1)\n",
             encoding="utf-8",
         )
         board_path = tw / "notes" / "board-live.json"
         board_path.write_text(json.dumps({"agents": [
             {"name": "b1", "task": "T-1", "tree": "t1"},
             {"name": "p1", "task": "T-2", "tree": "t2"},
-        ]}), encoding="utf-8")
+            {"name": "r1", "task": "T-3"},
+        ], "upnext": []}), encoding="utf-8")
         box = reports.Box(str(tw))
         box.register("sess-12345678")
 
@@ -242,16 +244,18 @@ class BuilderGuardTests(unittest.TestCase):
                 self.assertEqual(reports.main(), 0)
 
         run_stop("a-builder", "b1: T-1", builder.AGENT_TYPE)
+        run_stop("a-plain-tree", "p1: T-2", "general-purpose")
+        run_stop("a-treeless", "r1: T-3", "general-purpose")
+
         agents = [a["name"] for a in json.loads(board_path.read_text(encoding="utf-8"))["agents"]]
         self.assertEqual(agents, ["b1", "p1"])
-        self.assertIn("(taking, 2026-12-09, agent b1)", (tw / "TASKS.md").read_text(encoding="utf-8"))
-
-        run_stop("a-plain", "p1: T-2", "general-purpose")
-        agents = [a["name"] for a in json.loads(board_path.read_text(encoding="utf-8"))["agents"]]
-        self.assertEqual(agents, ["b1"])
         tasks_text = (tw / "TASKS.md").read_text(encoding="utf-8")
         self.assertIn("(taking, 2026-12-09, agent b1)", tasks_text)
-        self.assertNotIn("agent p1", tasks_text)
+        self.assertIn("(taking, 2026-12-09, agent p1)", tasks_text)
+        self.assertNotIn("agent r1", tasks_text)
+        import tasks
+        _, upnext, others, _ = tasks.start_candidates(tasks.Root(str(tw)))
+        self.assertEqual(upnext + others, ["T-3"])
 
     def test_spinning_sees_builder_run_folder_and_builder_is_not_stale(self):
         tw = self.maps / "trainworld"

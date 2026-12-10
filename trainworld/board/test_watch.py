@@ -161,6 +161,33 @@ class IdleTest(unittest.TestCase):
             line = watch.idle_line()
             self.assertIn("--files trainworld/sim/src/track/wasm/lines.rs#a#b#c", line)
 
+    def test_reported_or_landing_task_stays_out_of_start_candidates_and_idle_line(self):
+        root = testroot.make(self)
+        (root / "TASKS.md").write_text(
+            "# Tasks\n\n"
+            "- T-5861 [P1] {L:x} Mid-landing task (taking, 2026-12-10, agent t5861)\n"
+            "- T-5877 [P1] {L:x} Reported waiting for review (taking, 2026-12-10, agent t5877)\n"
+            "- T-6101 [P2] {L:x} Ready task. Open.\n",
+            encoding="utf-8",
+        )
+        (root / "notes" / "T-6101-plan.md").write_text("Change trainworld/board/watch.py.\nVERDICT: simplest\n", encoding="utf-8")
+        (root / "notes" / "board-live.json").write_text(json.dumps({
+            "agents": [
+                {"name": "t5861", "tree": "t5861", "task": "T-5861"},
+                {"name": "t5877", "tree": "t5877", "task": "T-5877"},
+            ],
+            "upnext": ["T-5861", "T-5877", "T-6101"],
+        }), encoding="utf-8")
+        _, upnext, others, _ = watch.tasks.start_candidates(watch.tasks.Root(str(root)))
+        self.assertEqual(upnext, ["T-6101"])
+        self.assertEqual(others, [])
+        with mock.patch.object(watch.tasks, "free_cores", return_value=(16, 12)), \
+                mock.patch.object(watch.tasks, "overlap_refusal", return_value=""):
+            line = watch.idle_line()
+            self.assertIn("start T-6101", line)
+            self.assertNotIn("T-5861", line)
+            self.assertNotIn("T-5877", line)
+
 
 class ClashAndTickTest(unittest.TestCase):
     def test_clash_lines_carry_task_ids_from_board_agents(self):

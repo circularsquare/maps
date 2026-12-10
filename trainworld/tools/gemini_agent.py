@@ -982,14 +982,13 @@ def run(a):
                                                                     " (trial)" if a.trial else ""))
         state.update(status=status, ended=now(), report=rec["id"])
         save_json(state_path, state)
-        release_from_board(a.name, twpaths.main())
         box.announce(rec, status)
         say("report %s, status %s" % (rec["id"], status))
         runner_log.close()
 
 
 def release_from_board(name, tw=None):
-    """Best-effort board release once a worker exits or is stopped; never breaks exit or reporting."""
+    """Best-effort board release when a worker is stopped; never breaks stop or reporting."""
     try:
         reports.Box(str(tw or TW)).release_from_board([name])
     except Exception:

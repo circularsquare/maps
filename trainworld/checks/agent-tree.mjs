@@ -1196,7 +1196,7 @@ function pythonExe() {
   const v = path.join(maps, 'venv', 'Scripts', 'python.exe');
   return fs.existsSync(v) ? v : 'python';
 }
-// T-4661: the agent leaves the board and its taking marks clear once its tree lands (tasks.py release); a failure only warns.
+// The agent leaves the board and its taking marks clear only once its tree is removed and tasks are archived/left (tasks.py release); a failure only warns.
 function releaseBoard(name) {
   if (process.env.TW_NO_BOARD) return;
   const r = spawnSync(pythonExe(), [path.join(maps, 'trainworld', 'tools', 'tasks.py'), 'release', name], { cwd: maps, encoding: 'utf8', windowsHide: true });
@@ -1465,7 +1465,6 @@ function finishRound(specs) {
         simChanged = res.simChanged;
         const { tw, checks } = res;
         s.state.landed = true;
-        if (!s.keep) releaseBoard(s.name);
         line(s, 2, `landed ${s.branch} on master: ${git(maps, 'log', '-1', '--format=%h %s')} (${tw.length} trainworld file(s); ${checks})`);
         try {
           const commit = git(maps, 'rev-parse', '--short', 'master');
@@ -1531,6 +1530,7 @@ function finishRound(specs) {
         }
         line(s, 5, `tasks: ${s.tasks.join(', ')} ${dry ? 'would be archived' : 'archived'}${already.length ? ` (${already.join(', ')} already archived)` : ''}`);
       }
+      if (!s.keep && !dry) releaseBoard(s.name);
     } catch (e) { if (!failed) failAt(s, step, e); break; }
   }
   if (!dry && specs.some((s) => s.state.landed)) afterLanding();
@@ -1710,7 +1710,6 @@ if (cmd === 'new') {
       acquireLanding(!pre.error && wantsMainWasm(pre.tw, skipChecks), name);
       const res = landTree(dir, branch, words.join(' ').trim(), { skipChecks, mine: [name] });
       console.log(res.checks);
-      releaseBoard(name);
       return { simChanged: res.simChanged };
     },
   });
@@ -1798,6 +1797,7 @@ if (cmd === 'new') {
     if (why) fail(`${name} was not removed: ${why}`);
   }
   removeTree(dir, branch);
+  releaseBoard(name);
   console.log(`removed ${name}`);
 } else {
   const lines = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n');

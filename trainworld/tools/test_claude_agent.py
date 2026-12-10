@@ -358,8 +358,10 @@ class ResumeTests(unittest.TestCase):
                 mock.patch.object(gemini_agent, "close_game"), \
                 mock.patch.object(gemini_agent, "release_cores"), \
                 mock.patch.object(gemini_agent, "sh", return_value=(0, "")), \
+                mock.patch.object(gemini_agent, "release_from_board") as release_board, \
                 mock.patch.object(inbox, "send", side_effect=lambda msg, tw=None, roles=None: sent.append((msg, roles)) or roles[0]):
             rc = claude_agent.run(a)
+        release_board.assert_not_called()
         self.assertEqual(rc, 1)
         self.assertEqual(len(ticked), 1)
         state = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))

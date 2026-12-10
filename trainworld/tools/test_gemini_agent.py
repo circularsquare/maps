@@ -626,9 +626,11 @@ class SpinningAndAnnounceTests(unittest.TestCase):
                 mock.patch.object(gemini_agent, "close_game"), \
                 mock.patch.object(gemini_agent, "release_cores"), \
                 mock.patch.object(gemini_agent, "sh", return_value=(0, "")), \
+                mock.patch.object(gemini_agent, "release_from_board") as release_board, \
                 mock.patch.object(inbox, "send", side_effect=self.fake_send):
             gemini_agent.run(a)
 
+        release_board.assert_not_called()
         state = gemini_agent.load_json(self.run_dir / "state.json", {})
         self.assertEqual(state["status"], "timeout")
         self.assertEqual(len(self.sent), 1)
