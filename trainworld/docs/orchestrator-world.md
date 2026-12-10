@@ -55,6 +55,8 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
   flags reset or redo (`--rebuild T-x` resets every row not yet `rebuilt_for` `T-x`).
 - Look at every run about 5 minutes, 1 hour and 3 hours in (her 12-08: "if you see something weird u should act"):
   its log and progress against where it should be by then.
+- Any single step of a run still going after an hour gets a read-only diagnosis at once (her 12-10: "lets just diagnose
+  any step that takes over an hour"), whatever the step usually takes.
 - Every end inside the queue reaches the world-data orchestrator (else the trainworld one) as a message from `rebuildq`
   at once (her 12-09: "a failure *at any point* inside the runner should alert who staretd it. please."; "if unclear,
   just alert some orchestrator who can figure it out"). `handoff.py status` records your inbox: run it right after
