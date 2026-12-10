@@ -18,6 +18,10 @@ the stops' span (`pos[0]..end_of[last]`), so a part-built line on built double t
 (t5870_whole_outward_built_blueprint_return_keeps_part_back, upkeep_of_a_ten_km_line_and_its_shares,
 t4036_terminus_at_anchor_as_split unchanged). Treating such a terminus as unrunnable would be a rule change.
 
+**Call made mid-build, 12-10 (orchestrator 10, after the close check):** the shortlist also keeps every hop the line
+already passes the waypoint in (`passed_hops`, wasm/vias.rs), whatever its straight-line distance, so a waypoint the
+line runs over today is never dropped from its own hop by the 4-nearest cut; E24 says so.
+
 **Superseded 12-10 11:25 (orchestrator 10):** the slice can't work: the unbuilt crossover lies between the last two
 stops, inside the span, and on built double track with no built crossover at the far stop no closed cycle exists, so
 `route_cycle` can't give the open return those 3 tests assert. `part_back` step 3 stays on `route_hops_t` as on master;
