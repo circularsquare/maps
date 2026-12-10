@@ -1,0 +1,299 @@
+// T-6077: line slots from drawn strokes (ribbonSlots.ts, notes/draw-redesign-design.md L3) on six small shapes: a double
+// split into one-way side tracks used by a return run alone (Bastioni), a tram loop off a double (Kaubamaja), a line drawn
+// both ways on one station piece, a chain of 5-15 m pieces at a throat, a straight trunk where one line leaves, and a
+// circle line whose ribbon changes at its seam.
+// Everywhere: each line's strokes meet at one place at every joint, in the Line view and the Traffic view alike, and a
+// ribbon read clear of eases holds only lines drawn on that track or one beside it. Then each shape's own rule.
+// Run with: npx vite-node src/map/ribbonSlots.test.ts
+import { BAND_SHARE, KNOT, RECIPE, SMOOTH_M, SMOOTH_PER_LINE_M, bandKnots, type BandEdge } from "./bandConstants";
+import { makeAnchor, setAnchor } from "./geo";
+import { lineBands, newBandState, setBandCheck, type BandLine } from "./lineBands";
+import { newSlotState, ribbonSlots, type LineSlots, type RibbonRead, type SlotState, type SlotStroke } from "./ribbonSlots";
+
+function assert(cond: unknown, msg: string): asserts cond {
+  if (!cond) throw new Error(msg);
+}
+
+// (local units are metres on the equator; local y points south)
+setAnchor(makeAnchor(0, 0, 0));
+const TOL = 1e-4;
+let checked = 0;
+const errors: string[] = [];
+const was = console.error;
+console.error = (...a: unknown[]) => errors.push(a.join(" "));
+setBandCheck(true);
+
+type Pt = number[];
+interface Net { pts: Map<number, Float32Array>; edges: BandEdge[]; ends: Map<number, BandEdge>; len: Map<number, number> }
+/** edges as [id, a, b, points north-up in metres] */
+const net = (list: [number, number, number, Pt[]][]): Net => {
+  const pts = new Map<number, Float32Array>(), edges: BandEdge[] = [], len = new Map<number, number>();
+  for (const [id, a, b, p] of list) {
+    pts.set(id, Float32Array.from(p.flatMap(([x, n]) => [x, -n, 0])));
+    edges.push({ id, a, b });
+    let m = 0;
+    for (let i = 1; i < p.length; i++) m += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+    len.set(id, m);
+  }
+  return { pts, edges, ends: new Map(edges.map((e) => [e.id, e])), len };
+};
+const fwd = (e: number) => e << 1, rev = (e: number) => (e << 1) | 1;
+/** a line's strokes: each entry of its first run, then of its return run, a whole piece each, on a stretch of its own */
+const strokesOf = (l: BandLine): SlotStroke[] => [...l.path, ...(l.back ?? [])].map((p, k) => ({ e: p >> 1, w0: 0, w1: 1, rev: (p & 1) === 1, stretch: k }));
+
+interface Run { n: Net; lines: BandLine[]; strokes: Map<number, SlotStroke[]>; read: RibbonRead; st: SlotState; out: Map<number, LineSlots> }
+const run = (n: Net, lines: BandLine[], strokes = new Map(lines.map((l) => [l.id, strokesOf(l)]))): Run => {
+  const read = lineBands(lines, n.edges, n.pts, { state: newBandState() }).ribbon!;
+  const st = newSlotState();
+  const out = ribbonSlots(strokes, read, n.pts, n.ends, (e) => n.len.get(e)!, st, true).lines;
+  return { n, lines, strokes, read, st, out };
+};
+
+/** stroke k's knots in its travel: place (share of its piece), shift, out, metres, and its first Traffic knot */
+const knotsOf = (o: LineSlots, k: number) => {
+  const p = o.prof[k];
+  if (!p) return [];
+  const [x, c] = bandKnots(p, 0), rows: { f: number; v: number; q: number; m: number; t: number }[] = [];
+  for (let i = 0; i < c; i++) rows.push({ f: p[x + i * KNOT], v: p[x + i * KNOT + 1], q: p[x + i * KNOT + 2], m: p[x + i * KNOT + 4], t: o.base[k] + i });
+  return rows;
+};
+/** a stroke's Line shift at place f along its piece, between its knots (0 where it has none: alone all along) */
+const shiftAt = (ks: ReturnType<typeof knotsOf>, f: number) => {
+  if (!ks.length) return 0;
+  if (f <= ks[0].f) return ks[0].v;
+  for (let i = 1; i < ks.length; i++) if (f <= ks[i].f) { const d = ks[i].f - ks[i - 1].f; return d > 0 ? ks[i - 1].v + ((ks[i].v - ks[i - 1].v) * (f - ks[i - 1].f)) / d : ks[i].v; }
+  return ks[ks.length - 1].v;
+};
+/** ribbon r's lines (`SlotState.ribs`) */
+const membersOf = (st: SlotState, r: number) => {
+  const v = st.ribs[r], ids: number[] = [];
+  for (let i = 0; i < v.length; i += 2 + v[i + 1]) ids.push(v[i]);
+  return ids;
+};
+/** line `o`'s Traffic knot t: its (ribbon, slot, sign, weight) mix */
+const trafficKnot = (o: LineSlots, t: number) => {
+  const T = o.traffic, nRec = T[0];
+  let x = 2 + nRec * RECIPE;
+  for (let k = 0; k < t; k++) x += 1 + 2 * T[x];
+  const mix: { rib: number; slot: number; s: number; w: number }[] = [];
+  for (let i = 0; i < T[x]; i++) {
+    const r = 1 + T[x + 1 + 2 * i] * RECIPE;
+    mix.push({ rib: T[r], slot: T[r + 1], s: T[r + 2], w: T[x + 2 + 2 * i] });
+  }
+  return mix;
+};
+/** riders' width of a line on a stretch, made up, unequal (line widths) */
+const widthOf = (line: number, stretch: number) => 0.5 + ((line * 37 + stretch * 13 + 1300) % 10) / 4;
+/** the Traffic view's shift of a knot, left of its stroke's travel, as trafficBands.ts places it: each slot of a ribbon as
+ * wide as its line on the widest of its stretches there, the slot's middle from the ribbon's */
+const trafficShift = (st: SlotState, o: LineSlots, t: number) =>
+  trafficKnot(o, t).reduce((v, x) => {
+    const R = st.ribs[x.rib], left: number[] = [0];
+    for (let i = 0; i < R.length; i += 2 + R[i + 1]) left.push(left[left.length - 1] + Math.max(...R.slice(i + 2, i + 2 + R[i + 1]).map((s) => widthOf(R[i], s))));
+    return v + x.w * x.s * (left[left.length - 1] / 2 - (left[x.slot] + left[x.slot + 1]) / 2);
+  }, 0);
+
+/** stroke k's values at its end `end` (0 its start, 1 its end, in its travel), left of its travel: Line shift, metres, Traffic */
+const endOf = (r: Run, o: LineSlots, k: number, end: number) => {
+  const ks = knotsOf(o, k);
+  if (!ks.length) return [0, 0, 0];
+  const x = end ? ks[ks.length - 1] : ks[0];
+  return [x.v, x.m, trafficShift(r.st, o, x.t)];
+};
+/** the point `f` of the way along edge e and the way it runs there, a to b */
+const pointOn = (n: Net, e: number, f: number): { p: Pt; u: Pt } => {
+  const P = n.pts.get(e)!, c = P.length / 3, L = n.len.get(e)!;
+  let m = 0;
+  for (let i = 0; i + 1 < c; i++) {
+    const dx = P[i * 3 + 3] - P[i * 3], dy = P[i * 3 + 4] - P[i * 3 + 1], l = Math.hypot(dx, dy);
+    if (m + l >= f * L - 1e-9 || i + 2 === c) { const t = l > 0 ? Math.min(1, Math.max(0, (f * L - m) / l)) : 0; return { p: [P[i * 3] + dx * t, P[i * 3 + 1] + dy * t], u: [dx / l, dy / l] }; }
+    m += l;
+  }
+  return { p: [P[0], P[1]], u: [1, 0] };
+};
+
+/** every line's strokes meet at one place at each joint, both views; a ribbon read clear of eases holds only lines drawn there */
+const checkAll = (r: Run, what: string) => {
+  // (one slot per line: a line on two tracks of one ribbon is in it once)
+  r.st.ribs.forEach((_, rib) => {
+    const ids = membersOf(r.st, rib);
+    assert(new Set(ids).size === ids.length, `${what}: ribbon ${rib} has a line twice (${ids.join(", ")})`);
+    checked++;
+  });
+  for (const [id, ss] of r.strokes) {
+    const o = r.out.get(id)!;
+    // per joint, each stroke end there: its values left of the way it leaves the joint, and that way
+    const joints = new Map<string, { vals: number[]; u: Pt; k: number }[]>();
+    ss.forEach((s, k) => {
+      for (const end of [0, 1]) {
+        const w = (end === 0) === !s.rev ? s.w0 : s.w1, ed = r.n.ends.get(s.e)!, key = w <= 1e-6 ? `n${ed.a}` : w >= 1 - 1e-6 ? `n${ed.b}` : `p${s.e}:${Math.round(w * r.n.len.get(s.e)! * 2)}`;
+        const into = w === s.w0 ? 1 : -1, u = pointOn(r.n, s.e, Math.min(Math.max(w, 1e-3), 1 - 1e-3)).u, way = [u[0] * into, u[1] * into];
+        // (a stroke arriving at the joint leaves it against its travel)
+        const vals = endOf(r, o, k, end).map((v) => (end === 1 ? -v : v));
+        (joints.get(key) ?? joints.set(key, []).get(key)!).push({ vals, u: way, k });
+      }
+    });
+    // (where two ends meet the line runs on through, however sharply the track turns there: one's left of the way it
+    // leaves is the other's right; where three or more meet, each takes the split's place turned to its own way off it,
+    // the same side for ends leaving the same way, as ribbonSlots' pin)
+    for (const [key, v] of joints) for (let i = 1; i < v.length; i++) {
+      const a = v[0], b = v[i], s = v.length === 2 ? -1 : a.u[0] * b.u[0] + a.u[1] * b.u[1] >= 0 ? 1 : -1;
+      ["Line shift", "metres", "Traffic shift"].forEach((name, x) => {
+        assert(Math.abs(b.vals[x] - s * a.vals[x]) < 1e-3, `${what}: line ${id}'s strokes ${a.k} and ${b.k} meet at one place at ${key} (${name} ${(s * a.vals[x]).toFixed(4)} and ${b.vals[x].toFixed(4)})`);
+        checked++;
+      });
+    }
+    // (a knot wholly in one ribbon, inside a stroke: every line of it is drawn on this track or one beside it)
+    ss.forEach((s, k) => {
+      const near = new Set<number>([s.e]), S = r.read.samples.get(s.e);
+      if (S) for (let j = 0; j < S.edge.length; j++) near.add(S.edge[j]);
+      const ks = knotsOf(o, k);
+      for (let i = 1; i + 1 < ks.length; i++) {
+        const mix = trafficKnot(o, ks[i].t);
+        if (mix.length !== 1) continue;
+        for (const m of membersOf(r.st, mix[0].rib)) {
+          assert(r.strokes.get(m)!.some((x) => near.has(x.e)), `${what}: line ${m} has a slot on piece ${s.e} (line ${id}'s stroke ${k}) though it is drawn on no track there`);
+          checked++;
+        }
+      }
+    });
+  }
+};
+/** where along stroke k (m from its start) its shift and width reach their last values and stay there */
+const settlesAt = (r: Run, id: number, k: number) => {
+  const ks = knotsOf(r.out.get(id)!, k), L = r.n.len.get(r.strokes.get(id)![k].e)!, z = ks[ks.length - 1];
+  let i = ks.length - 1;
+  while (i > 0 && Math.abs(ks[i - 1].v - z.v) < TOL && Math.abs(ks[i - 1].q - z.q) < TOL) i--;
+  return { m: ks[i].f * L, ks, L };
+};
+const strokeOn = (r: Run, id: number, p: number) => r.strokes.get(id)!.findIndex((s) => s.e === p >> 1 && s.rev === ((p & 1) === 1));
+
+// ---- 1. Bastioni: trunk 1 (W to J) and 4 (Q to Z), lines 1, 2 and 4; between J and Q a double parts into two single tracks
+// 10 m apart, 2 straight and 3 bowed south, one ribbon. Lines 1 and 2 run one way along 2; line 4 runs out on 2 and back on
+// 3, the side track 3 used by its return run alone, so four of its stroke ends meet at J and at Q. Line 4 is on both tracks
+// of the ribbon: it has one slot in it, so the ribbon is three lines wide.
+{
+  const W = [-600, 0], J = [0, 0], Q = [300, 0], Z = [900, 0];
+  // (the side track leaves and rejoins over short pieces 7 and 8: tracks that meet at a node are not side by side)
+  const n = net([[5, 5, 1, [[-1100, 0], W]], [1, 1, 2, [W, J]], [2, 2, 3, [J, Q]], [7, 2, 7, [J, [30, -10]]], [3, 7, 8, [[30, -10], [270, -10]]], [8, 8, 3, [[270, -10], Q]], [4, 3, 4, [Q, Z]], [6, 4, 6, [Z, [1400, 0]]]]);
+  const trunk = [fwd(5), fwd(1), fwd(2), fwd(4), fwd(6)];
+  const lines: BandLine[] = [{ id: 1, ok: true, path: trunk }, { id: 2, ok: true, path: trunk }, { id: 4, ok: true, path: trunk, back: [rev(6), rev(4), rev(8), rev(3), rev(7), rev(1), rev(5)] }];
+  const r = run(n, lines);
+  checkAll(r, "Bastioni");
+  const mid = r.read.samples.get(2)!.n >> 1, code = r.read.at(2, mid), eds = code >= 0 ? Array.from(r.read.edges(code >> 1)) : [];
+  assert(eds.includes(3), `Bastioni: the two tracks are one ribbon halfway along (tracks ${eds.join(", ")})`);
+  for (const id of [1, 2, 4]) {
+    const v = shiftAt(knotsOf(r.out.get(id)!, strokeOn(r, id, fwd(2))), 0.5);
+    assert([0, BAND_SHARE].some((x) => Math.abs(Math.abs(v) - x) < TOL), `Bastioni: line ${id} halfway along has a slot of a three-line ribbon (${v.toFixed(3)})`);
+  }
+  checked += 4;
+}
+
+// ---- 2. Kaubamaja: trunk 18 (W to J, lines 1, 7, 22). Line 1 goes on along 4; 7 and 22 go one way round the single-track
+// loop 19, 48, 46, 21, 17 (J back to J), their first runs ending at K, and back along 18. The loop turns 28 degrees at A,
+// 99 m from J: 7's and 22's eases onto it end there, inside the first turn, not 300 m round.
+{
+  const W = [-800, 0], J = [0, 0], A = [70, 70], K = [150, 95], B = [400, 80], C = [330, -280];
+  const n = net([
+    [1, 1, 4, [[-1300, 0], W]], [2, 2, 4, [[-1300, 300], W]], [3, 3, 4, [[-1300, -300], W]],
+    [18, 4, 5, [W, J]], [4, 5, 10, [J, [300, 0]]],
+    [19, 5, 6, [J, A]], [48, 6, 7, [A, K]], [46, 7, 8, [K, B]], [21, 8, 9, [B, C]], [17, 9, 5, [C, J]],
+  ]);
+  const ROUND = [19, 48, 46, 21, 17].map(fwd);
+  const lines: BandLine[] = [{ id: 1, ok: true, path: [fwd(1), fwd(18), fwd(4)] }, ...[[7, 2], [22, 3]].map(([id, tail]) => ({ id, ok: true, path: [fwd(tail), fwd(18), ...ROUND.slice(0, 2)], back: [...ROUND.slice(2), rev(18), rev(tail)] }))];
+  const r = run(n, lines);
+  checkAll(r, "Kaubamaja");
+  for (const id of [7, 22]) {
+    // (at A it has its place on the loop, and halfway to A it is still under way there: an S-curve, not a step)
+    const o = r.out.get(id)!, ks = knotsOf(o, strokeOn(r, id, fwd(19))), loop = shiftAt(knotsOf(o, strokeOn(r, id, fwd(48))), 0.5);
+    const atJ = shiftAt(ks, 0), half = shiftAt(ks, 0.5), atA = shiftAt(ks, 1);
+    assert(Math.abs(atA - loop) < TOL && (Math.abs(atJ - atA) < TOL || (half - atJ) * (atA - half) > 0), `Kaubamaja: line ${id}'s ease onto the loop ends inside its first turn, 99 m from J (${atJ.toFixed(3)} at J, ${half.toFixed(3)} halfway, ${atA.toFixed(3)} at A, ${loop.toFixed(3)} on the loop)`);
+    checked++;
+  }
+  // (round the loop, clear of J's eases, a ribbon of its own two lines: line 1 takes no room there)
+  for (const e of [48, 46]) {
+    const a = shiftAt(knotsOf(r.out.get(7)!, strokeOn(r, 7, fwd(e))), 0.5), b = shiftAt(knotsOf(r.out.get(22)!, strokeOn(r, 22, fwd(e))), 0.5);
+    assert(Math.abs(Math.abs(a - b) - BAND_SHARE) < TOL && Math.abs(a + b) < TOL, `Kaubamaja: 7 and 22 side by side and centred on loop piece ${e} (${a.toFixed(3)}, ${b.toFixed(3)})`);
+    checked++;
+  }
+}
+
+// ---- 3. A line drawn both ways on one station piece: trunk 1 (W to J) and station piece 2 (J to Z), lines 1 and 2; line 1
+// runs out and back, two strokes on piece 2. It has one slot there: the ribbon is two lines wide, its two strokes at one place.
+{
+  const W = [-800, 0], J = [0, 0], Z = [400, 0];
+  const n = net([[1, 1, 2, [W, J]], [2, 2, 3, [J, Z]]]);
+  const lines: BandLine[] = [{ id: 1, ok: true, path: [fwd(1), fwd(2)], back: [rev(2), rev(1)] }, { id: 2, ok: true, path: [fwd(1), fwd(2)] }];
+  const r = run(n, lines);
+  checkAll(r, "station piece");
+  // (the middle of the piece is place 0.5 both ways; the way back's left is the way out's right)
+  const o = r.out.get(1)!, a = shiftAt(knotsOf(o, strokeOn(r, 1, fwd(2))), 0.5), b = shiftAt(knotsOf(o, strokeOn(r, 1, rev(2))), 0.5);
+  assert(Math.abs(Math.abs(a) - BAND_SHARE / 2) < TOL && Math.abs(a + b) < TOL, `station piece: line 1 has one slot of a two-line ribbon, both strokes at it (out ${a.toFixed(3)}, back ${b.toFixed(3)})`);
+  checked++;
+
+  // (line 2 stops halfway along piece 2, then, an edit later, a quarter of the way: its stroke's window is cut mid-piece, and
+  // the second pass, kept from the first, equals a whole one, `check`. Line 1 is in a two-line ribbon up to the stop and
+  // eases towards the middle after it, on the side with fewer lines)
+  const at = (w1: number) => new Map(lines.map((l) => [l.id, strokesOf(l).map((s) => (l.id === 2 && s.e === 2 ? { ...s, w1 } : s))]));
+  const half = run(n, lines, at(0.5));
+  checkAll(half, "a stop mid-piece");
+  const strokes = at(0.25), out = ribbonSlots(strokes, { ...half.read, changed: new Set() }, n.pts, n.ends, (e) => n.len.get(e)!, half.st, true).lines;
+  const quarter: Run = { ...half, strokes, out };
+  checkAll(quarter, "a stop moved along the piece");
+  const k = strokeOn(half, 1, fwd(2)), h = knotsOf(half.out.get(1)!, k), q = knotsOf(out.get(1)!, k);
+  assert(Math.abs(Math.abs(shiftAt(h, 0.2)) - BAND_SHARE / 2) < TOL && Math.abs(Math.abs(shiftAt(q, 0.2)) - BAND_SHARE / 2) < TOL && Math.abs(shiftAt(h, 0.45) - shiftAt(q, 0.45)) > 0.01, `a stop mid-piece: line 1 two lines wide before the stop, easing after it (${shiftAt(h, 0.2).toFixed(3)}, ${shiftAt(q, 0.2).toFixed(3)} at 0.2; ${shiftAt(h, 0.45).toFixed(3)}, ${shiftAt(q, 0.45).toFixed(3)} at 0.45)`);
+  checked++;
+}
+
+// ---- 4. A throat: trunk 1 (W to J, lines 1 and 2); line 2 leaves at J on 2, line 1 goes on over pieces of 8, 12, 6 and
+// 15 m (10 to 13) to 14. Line 1's ease to the middle runs over them as distance along: still under way where they end.
+{
+  const W = [-600, 0], J = [0, 0];
+  const n = net([[1, 1, 2, [W, J]], [2, 2, 3, [J, [400, 300]]], [10, 2, 4, [J, [8, 0]]], [11, 4, 5, [[8, 0], [20, 0]]], [12, 5, 6, [[20, 0], [26, 0]]], [13, 6, 7, [[26, 0], [41, 0]]], [14, 7, 8, [[41, 0], [700, 0]]]]);
+  const lines: BandLine[] = [{ id: 1, ok: true, path: [fwd(1), fwd(10), fwd(11), fwd(12), fwd(13), fwd(14)] }, { id: 2, ok: true, path: [fwd(1), fwd(2)] }];
+  const r = run(n, lines);
+  checkAll(r, "throat");
+  const o = r.out.get(1)!, at0 = endOf(r, o, 0, 1)[0], at41 = endOf(r, o, strokeOn(r, 1, fwd(13)), 1)[0];
+  assert(Math.abs(at0) > 0.1 && Math.abs(at41) > 0.01 && Math.abs(at41) < Math.abs(at0) - 1e-3, `throat: line 1 eases gently over the short pieces (${at0.toFixed(3)} at J, ${at41.toFixed(3)} 41 m on)`);
+  const { m } = settlesAt(r, 1, strokeOn(r, 1, fwd(14)));
+  assert(Math.abs(m + 41 - SMOOTH_M) < 1, `throat: line 1's ease is the full ${SMOOTH_M} m (settles ${(m + 41).toFixed(1)} m from J)`);
+  checked += 2;
+}
+
+// ---- 5. A straight trunk where one line leaves: 1 (W to J, lines 1, 2, 3), 2 (J to Z, lines 1 and 2) straight on, 3 off to
+// the north-east (line 3 alone). On the straight the ease is the full S-curve, 250 m and 50 more for the third line; line 3
+// alone on its track is a line's width.
+{
+  const W = [-1000, 0], J = [0, 0], Z = [1000, 0];
+  const n = net([[1, 1, 2, [W, J]], [2, 2, 3, [J, Z]], [3, 2, 4, [J, [700, 700]]]]);
+  const lines: BandLine[] = [{ id: 1, ok: true, path: [fwd(1), fwd(2)] }, { id: 2, ok: true, path: [fwd(1), fwd(2)] }, { id: 3, ok: true, path: [fwd(1), fwd(3)] }];
+  const r = run(n, lines);
+  checkAll(r, "straight trunk");
+  const full = SMOOTH_M + SMOOTH_PER_LINE_M;
+  for (const id of [1, 2]) {
+    const { m } = settlesAt(r, id, strokeOn(r, id, fwd(2)));
+    assert(Math.abs(m - full) < 1, `straight trunk: line ${id}'s ease is the full ${full} m on straight track (settles ${m.toFixed(1)} m on)`);
+    checked++;
+  }
+  const ks = knotsOf(r.out.get(3)!, strokeOn(r, 3, fwd(3))), z = ks[ks.length - 1];
+  assert(!ks.length || (Math.abs(z.v) < TOL && Math.abs(z.q) < TOL), `straight trunk: line 3 alone on its track is a line's width, centred (${z?.v.toFixed(3)}, out ${z?.q.toFixed(3)})`);
+  checked++;
+}
+
+// ---- 6. A circle line: line 1 round the loop 1, 2, 3, 4 (A, B, C, D, back to A), its strokes starting at A; line 2 joins
+// it on 1 from the south-west and leaves at B. The ribbon changes at the loop's seam A (alone on 4, two lines on 1): the
+// loop has no ends, so line 1 eases across A as across B, its two strokes there at one place.
+{
+  const A = [0, 0], B = [1000, 0], C = [1000, 600], D = [0, 600];
+  const n = net([[1, 1, 2, [A, B]], [2, 2, 3, [B, C]], [3, 3, 4, [C, D]], [4, 4, 1, [D, A]], [10, 5, 1, [[-500, -500], A]], [11, 2, 6, [B, [1500, -500]]]]);
+  const lines: BandLine[] = [{ id: 1, ok: true, path: [fwd(1), fwd(2), fwd(3), fwd(4)] }, { id: 2, ok: true, path: [fwd(10), fwd(1), fwd(11)] }];
+  const r = run(n, lines);
+  checkAll(r, "circle line");
+  const o = r.out.get(1)!, into = endOf(r, o, strokeOn(r, 1, fwd(4)), 1), out = endOf(r, o, strokeOn(r, 1, fwd(1)), 0), on1 = shiftAt(knotsOf(o, strokeOn(r, 1, fwd(1))), 0.5);
+  assert(Math.abs(Math.abs(on1) - BAND_SHARE / 2) < TOL && into.every((v, x) => Math.abs(v - out[x]) < 1e-3) && Math.abs(into[0]) > 1e-3, `circle line: line 1 eases across its seam A onto its slot beside line 2 (arriving ${into.map((v) => v.toFixed(3))}, leaving ${out.map((v) => v.toFixed(3))}, ${on1.toFixed(3)} along 1)`);
+  checked++;
+}
+
+console.error = was;
+assert(!errors.length, `the kept passes differ from whole ones: ${errors.join(" | ")}`);
+console.log(`ribbonSlots: ${checked} checks passed`);

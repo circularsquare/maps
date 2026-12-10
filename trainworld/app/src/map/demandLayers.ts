@@ -196,12 +196,13 @@ function fillTrafficRange(lineWidth: Float32Array, L: NetworkBuffers["lines"], s
     }
     return;
   }
+  // (T-6060: a line's width per stretch, so it changes at stations, not where a piece of track ends)
   for (let i = a; i < b; ) {
-    const col = L.colour[i], e = L.edge[i];
+    const col = L.colour[i], st = stretchOf[i];
     let j = i + 1;
-    while (j < b && L.edge[j] === e && L.colour[j] === col) j++;
+    while (j < b && L.colour[j] === col && stretchOf[j] === st) j++;
     const v = nums.get(col);
-    lineWidth.fill(v ? TRAFFIC_WIDTH * widthFor(v.perDay[stretchOf[i]] ?? 0, busiest) : TRAFFIC_WIDTH, i, j);
+    lineWidth.fill(v ? TRAFFIC_WIDTH * widthFor(v.perDay[st] ?? 0, busiest) : TRAFFIC_WIDTH, i, j);
     if (spans) pushSpan(spans, col, i, j);
     i = j;
   }
@@ -284,7 +285,6 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
       bands = trafficBands(L, lineWidth, net.samples, net.sampleStroke, strokeSpans(net), net.corridor, net.anchor, {
         was: wt.bandsCache,
         runs: sameNet ? null : net.patch!.lines,
-        widthMoved: widthMoved!,
         lanesMoved: sameNet ? null : new Set(net.patch!.lanes),
         stretchesMoved: sameNet ? null : new Set(net.patch!.stretches),
         lineTable: T,
@@ -313,7 +313,6 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
       bands = trafficBands(L, lineWidth, net.samples, net.sampleStroke, strokeSpans(net), net.corridor, net.anchor, {
         was: null,
         runs: null,
-        widthMoved: new Set<number>(),
         lanesMoved: null,
         stretchesMoved: null,
         lineTable: T,

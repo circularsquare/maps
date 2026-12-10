@@ -54,6 +54,7 @@ import {
 import { BACK_KEY, entriesOf, expandRuns, type BandLine, type BandRun } from "./bandRuns";
 import { besideSamples, newBesideState, shiftBeside, steadyBeside, type Beside, type BesideState, type EdgeSamples } from "./corridors";
 import { kAtY } from "./geo";
+import type { RibbonRead } from "./ribbonSlots";
 
 const EMPTY_F32 = new Float32Array(0);
 
@@ -109,9 +110,10 @@ export interface LineBands {
   order: Map<number, number[]>;
   /** the pairwise rule on an edge between two of its lines (checks/t1799-bands.mjs): < 0 the first on the left in a to b */
   rule: (edge: number, x: number, y: number) => number;
-  /** the Traffic view's recipe for every knot (`trafficBands`), made into one array to post. T-4187: the bands' own, kept
-   * and read by later calls (each line's records are views of it), so it is posted as a copy, never changed or transferred */
+  /** the per-line layout's Traffic table (T-6078 deletes it; the lines' slots post their own, ribbonSlots.ts) */
   corridor: Float32Array;
+  /** T-6077: the ribbon at each place, which the lines' slots read; absent from a `debug` pass */
+  ribbon?: RibbonRead;
 }
 
 /** how far along an edge its leaving direction is measured, m, so a short first segment does not decide it */
@@ -149,7 +151,7 @@ export function lineBands(lines: readonly BandLine[], edges: readonly BandEdge[]
     let whole: LineBands | null = null;
     const rule = (edge: number, x: number, y: number) => (whole ??= bands(rail, fresh(), ends, pts, { ...o, fresh: true })).rule(edge, x, y);
     last = { ...last, pts, ends, rail };
-    return { ...last.out, rule };
+    return { ...last.out, rule, ribbon: last.out.ribbon && { ...last.out.ribbon, changed: new Set() } };
   }
   // (T-3939: `rule` is asked of a kept result by one whole pass, on this call's points)
   let whole: LineBands | null = null;
@@ -168,7 +170,7 @@ export function lineBands(lines: readonly BandLine[], edges: readonly BandEdge[]
     freshMemo = null;
   }
   // T-3939: kept without `rule`, whose closure holds the whole of `bands`' working set (18 MB on a 13-zone Tokyo game)
-  last = { pts, ends, rail, mode, out: { of: out.of, own: out.own, back: out.back, backOwn: out.backOwn, order: out.order, rule, corridor: out.corridor } };
+  last = { pts, ends, rail, mode, out: { of: out.of, own: out.own, back: out.back, backOwn: out.backOwn, order: out.order, rule, corridor: out.corridor, ribbon: out.ribbon } };
   return out;
 }
 
@@ -203,30 +205,12 @@ let bandCheck = false;
 export function setBandCheck(on: boolean): void {
   bandCheck = on;
 }
+export const bandChecking = () => bandCheck;
 
-/** How two lots of bands differ, "" for not at all: order, profiles and Traffic records, with the
- * recipes as what they are (their numbers can differ) and numbers exactly (T-4153: a path's metres lie on the path grid,
- * so a cut moves those after it by one exact amount). */
+/** How two lots of bands differ, "" for not at all: the edges' orders (T-6077: the lines' slots check their own) */
 function bandsDiffer(a: LineBands, b: LineBands): string {
-  const r4 = (v: number) => v;
-  const read = (x: LineBands) => {
-    const { recipes, recs } = tableRead(x.corridor);
-    const prof = new Map<number, string>();
-    const add = (m: ReadonlyMap<number, BandProfile>, off: number) => {
-      for (const [id, p] of m) {
-        const k0 = 2 + p[0];
-        prof.set(id + off, Array.from(p, (v, i) => (i >= k0 && (i - k0) % KNOT === 3 ? (v < 0 ? "-" : recipes[v]) : r4(v))).join(","));
-      }
-    };
-    add(x.of, 0);
-    add(x.back, BACK_KEY);
-    return { recs, prof };
-  };
-  const x = read(a), y = read(b);
-  const lines = [...new Set([...x.prof.keys(), ...y.prof.keys()])].filter((id) => x.prof.get(id) !== y.prof.get(id));
-  const recs = x.recs.length === y.recs.length ? x.recs.filter((s, i) => s !== y.recs[i]).length : -1;
   const order = [...b.order].filter(([e, v]) => a.order.get(e)?.join() !== v.join()).length + (a.order.size === b.order.size ? 0 : 1);
-  return lines.length || recs || order ? `lines ${lines.slice(0, 8).join(", ")}${lines.length > 8 ? "..." : ""}; Traffic records ${recs}; edges' orders ${order}` : "";
+  return order ? `edges' orders ${order}` : "";
 }
 
 /** T-4310 (`?patch=check`): each recipe of a `NetNumbers` as text `"lines,edges/slot/sgn"`, for `keptDiffer` */
@@ -277,35 +261,6 @@ function keptDiffer(kept: BandMemo, whole: BandMemo): string {
     if (bad.length) out.push(`line ${id}: ${bad.join(", ")}`); // i18n-ignore: diagnostics, not shown to players
   }
   return out.slice(0, 6).join("; ") + (out.length > 6 ? `; ${out.length - 6} more` : "");
-}
-
-/** a Traffic table's recipes and records as text, each recipe as what it is (its ribbon, slot and sign), not its number */
-function tableRead(t: Float32Array): { recipes: string[]; recs: string[] } {
-  let o = 0;
-  const ribs: string[] = [], recipes: string[] = [], recs: string[] = [];
-  for (let r = 0, n = t[o++]; r < n; r++) {
-    ribs.push(Array.from(t.subarray(o + 1, o + 1 + 2 * t[o])).join(","));
-    o += 1 + 2 * t[o];
-  }
-  for (let r = 0, n = t[o++]; r < n; r++, o += RECIPE) recipes.push(`${ribs[t[o]]}/${t[o + 1]}/${t[o + 2]}`);
-  for (let r = 0, n = t[o++]; r < n; r++) {
-    let s = Array.from(t.subarray(o, o + 6)).join(",");
-    const c = t[o + 5];
-    o += 6;
-    for (let k = 0; k < c; k++) {
-      s += `;${t[o]}:`;
-      for (let i = 0; i < t[o + 1]; i++) s += `${recipes[t[o + 2 + 2 * i]]}*${t[o + 3 + 2 * i]} `;
-      o += 2 + 2 * t[o + 1];
-    }
-    recs.push(s);
-  }
-  return { recipes, recs };
-}
-/** T-4153 (`?patch=check`): two Traffic tables alike but for how they number their ribbons and recipes, which a kept
- * one numbers in the order they came, so one left by an edit keeps its number (and one no line uses any more stays) */
-export function sameCorridor(a: Float32Array, b: Float32Array): boolean {
-  const x = tableRead(a).recs, y = tableRead(b).recs;
-  return x.length === y.length && x.every((s, i) => s === y[i]);
 }
 
 /** the last call: the maps it was given, its lines and what it gave */
@@ -1406,15 +1361,9 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
         if (all.length > 2 * MAX_TRACKS) big = true;
       }
     }
-    // a line is in a ribbon once: of two edges with a line in common (two stretches of one track
-    // meeting at a node here) the lower id is in, whichever track the ribbon is seen from
-    const has = new Set<number>();
-    const mem = [...all].sort((a, b) => a.e - b.e).filter((m) => {
-      const v = linesOf(m.e);
-      if (v.some((id) => has.has(id))) return false;
-      for (const id of v) has.add(id);
-      return true;
-    });
+    // every track linked here is in, a track whose lines are all in already too (a line out on one track of a double
+    // and back on the other): its place counts for the middle, and the lines' slots take each line once (ribbonSlots.ts)
+    const mem = [...all].sort((a, b) => a.e - b.e);
     let lo = Infinity, hi = -Infinity;
     for (const m of mem) {
       lo = Math.min(lo, m.off);
@@ -1423,7 +1372,7 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     const from = all.map((m) => m.e);
     for (const d of from) deps.add(d);
     const depId = addDep(depPool, from);
-    if (big || mem.length > MAX_TRACKS || hi - lo > SPAN_M || mem.length < 2 || !mem.some((m) => m.e === e)) {
+    if (big || mem.length > MAX_TRACKS || hi - lo > SPAN_M || mem.length < 2) {
       // the same for each track of it at this place, which need not work it out again
       for (const m of all) put(m.e, m.i, ownRibbon(m.e) << 1, 0, depId);
       const selfCode = ownRibbon(e) << 1, selfIdx = ribbonsOf(e) + i;
@@ -1532,6 +1481,15 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
   /** a line's slot left of e's a to b in ribbon shape `sh`, line widths from the ribbon's middle (which is
    * `RM[j]` metres from the line's own track) */
   const shiftIn = (sh: number, slot: number) => slotShift(shPool.off.a[sh + 1] - shPool.off.a[sh], slot);
+  // T-6077: the lines' slots read the ribbon at each place (ribbonSlots.ts); the per-line layout below is T-6078's to delete.
+  // (A pair rule that changed changes the ribbons of the tracks whose lowest line it is of; `Boolean` keeps `opts` unnarrowed.)
+  if (!Boolean(opts?.debug)) {
+    const lows = new Set<number>();
+    for (const k of relChanged) lows.add(Math.floor(k / PAIR_BASE)).add(k % PAIR_BASE);
+    if (lows.size) for (const e of on.keys()) if (lows.has(lowest(e))) changedEdges.add(e);
+    const view = (f: Int32Nums, sh: number) => f.a.subarray(shPool.off.a[sh], shPool.off.a[sh + 1]);
+    return { of: new Map(), own: new Map(), back: new Map(), backOwn: new Map(), order, rule, corridor: EMPTY_F32, ribbon: { samples, pair: beside.pair, at: (e, i) => (on.has(e) ? ribbonAt(e, i) : -1), ids: (sh) => view(shPool.ids, sh), edges: (sh) => view(shPool.edges, sh), changed: mmKept ? changedEdges : null } };
+  }
 
   // ---- T-2132 "hold": how far a line's track gets from the other tracks of a ribbon it leaves and rejoins
   const cumOf = new Map<number, Float64Array>(), boxOf = new Map<number, Float64Array>();

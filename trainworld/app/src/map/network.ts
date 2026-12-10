@@ -8,6 +8,7 @@ import { newEdgeBoxes, type EdgeBoxes } from "./buildingNet";
 import { newFacilityCache, type FacilityCache } from "./facilityPlace";
 import { anchor } from "./geo";
 import { bandWork, newBandState, shiftKept, type BandLine, type BandState } from "./lineBands";
+import { newSlotState, type SlotState } from "./ribbonSlots";
 import { MARK_STRIDE } from "./markData";
 import {
   NO_RAMPS,
@@ -92,6 +93,8 @@ export interface NetCache {
   facilities: FacilityCache;
   /** T-4153: the bands' own kept work (map/lineBands.ts), this cache's alone */
   bands: BandState;
+  /** T-6077: the lines' slots' own kept work (map/ribbonSlots.ts), this cache's alone */
+  slots: SlotState;
   /** T-4153: what the last build read of the edges alone, and of its nodes (`EdgeSide`) */
   side: EdgeSide | null;
   /** the line rows the pieces in `lines` stand for */
@@ -130,7 +133,7 @@ export interface NetCache {
   last: { serial: number; track: EdgeEntry[]; lines: { strokes: Strokes | LineStrokes }[]; trackCount: number; lineCount: number; pts: Map<number, Float32Array> } | null;
 }
 
-export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map(), stations: new Map(), speeds: new Map(), trains: new Map(), samples: new Map(), passages: new Map(), facilities: newFacilityCache(), bands: newBandState(), side: null, lineRows: new Map(), bandIn: new Map(), counts: null, ways: null, lined: null, nodeSlots: new Map(), bldBoxes: newEdgeBoxes(), turnStrokes: null, outside: new Map(), stArr: null, tables: null, edgeLines: new Map(), edgeRows: new Map(), nodes: null, loop: null, oneWay: null, repeats: new Map(), serial: 0, last: null });
+export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map(), stations: new Map(), speeds: new Map(), trains: new Map(), samples: new Map(), passages: new Map(), facilities: newFacilityCache(), bands: newBandState(), slots: newSlotState(), side: null, lineRows: new Map(), bandIn: new Map(), counts: null, ways: null, lined: null, nodeSlots: new Map(), bldBoxes: newEdgeBoxes(), turnStrokes: null, outside: new Map(), stArr: null, tables: null, edgeLines: new Map(), edgeRows: new Map(), nodes: null, loop: null, oneWay: null, repeats: new Map(), serial: 0, last: null });
 
 /**
  * T-1170: the cache's pieces moved to a new draw anchor, so the next build reuses them rather than

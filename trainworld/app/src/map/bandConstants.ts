@@ -94,9 +94,36 @@ export const ALIGN_GRID = 32;
 export const ALIGN_NEAR_M = 80;
 /** a change's curve can read how many lines each entry within this many metres has (`smoothKnots`' snap) */
 export const SNAP_M = SMOOTH_MAX_M / 2;
-/** numbers per recipe in `LineBands.corridor`: ribbon, slot, sign (+1 a to b); the ribbon's middle
- * from the line's track is the strokes' metres (`Strokes.band`), the same in both views */
+/** numbers per recipe of a line's Traffic section (`SlotTable`): ribbon, slot, sign (+1: the ribbon's left to right is
+ * left to right of the stroke's travel); the ribbon's middle from the line's track is the strokes' metres (`Strokes.band`),
+ * the same in both views */
 export const RECIPE = 3;
+
+/**
+ * T-6077: the Traffic view's ribbons and each line's knots (map/ribbonSlots.ts, posted as `NetworkBuffers.corridor`):
+ * `[nRib, per ribbon: K, per member (line, nS, its stretches there), nLine, per line: colour, length, its section]`, a
+ * section `[nRec, recipes (RECIPE each), nKnot, per knot: nr, (recipe, weight) * nr]`. A line segment's `Strokes.knot`
+ * places its two ends among its line's knots.
+ */
+export interface SlotTable { ribAt: Int32Array; lines: Map<number, number> }
+export function readSlotTable(t: Float32Array): SlotTable {
+  const nRib = t[0] ?? 0, ribAt = new Int32Array(nRib), lines = new Map<number, number>();
+  let o = 1;
+  for (let r = 0; r < nRib; r++) {
+    ribAt[r] = o;
+    const K = t[o++];
+    for (let m = 0; m < K; m++) o += 2 + t[o + 1];
+  }
+  for (let i = 0, n = t[o++] ?? 0; i < n; i++, o += 2 + t[o + 1]) lines.set(t[o], o + 2);
+  return { ribAt, lines };
+}
+/** the offset of each knot of the section at `s` (`readSlotTable`'s `lines`) */
+export function sectionKnots(t: Float32Array, s: number): Int32Array {
+  let o = s + 1 + t[s] * RECIPE;
+  const out = new Int32Array(t[o++]);
+  for (let k = 0; k < out.length; k++) (out[k] = o), (o += 1 + 2 * t[o]);
+  return out;
+}
 /** `TrafficBands.pick` holds a shift as a share of this many times BAND_RANGE line widths, since a
  * trunk of busy lines is wider than BAND_RANGE */
 export const TRAFFIC_PICK_DIV = 4;

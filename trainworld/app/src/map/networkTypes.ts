@@ -89,6 +89,10 @@ export interface Strokes {
    * both, and the metres from its track to its ribbon's middle at both as a share of BAND_M_RANGE
    * (T-2132), all Int16 normalised; absent or 0: one stroke on the centre line */
   band?: Int16Array;
+  /** line strokes, per segment, at its start and end (T-6077): its place among the knots of its line's Traffic section
+   * (bandConstants.ts `SlotTable`), counted within its line: 3.25 a quarter of the way from knot 3 to knot 4, as the Line
+   * view's band is there; -1 alone */
+  knot?: Float32Array;
   count: number;
 }
 
@@ -265,7 +269,7 @@ export interface NetworkBuffers {
    * there (m left of run 0's direction, from the centre line the samples follow), and 1 where its line's band takes
    * that over as the band comes on zoomed out (`NetworkRenderer.bandOn`), else 0; absent where no line runs on one */
   sampleTrack?: Float32Array;
-  /** the edges that run side by side as one ribbon (T-1799 stage 3): `CORRIDOR_STRIDE` numbers each (`LineBands.corridor`) */
+  /** T-6077: the Traffic view's ribbons and each line's knots (bandConstants.ts `SlotTable`, map/ribbonSlots.ts) */
   corridor?: Float32Array;
   /** single-lead junction crossovers, drawn close in only (T-3161, `leadStrokes`) */
   turnbacks?: Strokes;

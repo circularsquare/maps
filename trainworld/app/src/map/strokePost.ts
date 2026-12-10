@@ -21,12 +21,12 @@ export type StrokeKind = "track" | "lines";
 export type StrokeMode = "whole" | "same" | "patch";
 
 /** values per segment of each array of a set */
-const WIDTH = { seg: 4, colour: 1, edge: 1, level: 1, flags: 1, dist: 1, lane: 2, stretch: 1, band: BAND_STRIDE, speed: 1, trainSpeed: 1 } as const;
+const WIDTH = { seg: 4, colour: 1, edge: 1, level: 1, flags: 1, dist: 1, lane: 2, stretch: 1, band: BAND_STRIDE, knot: 2, speed: 1, trainSpeed: 1 } as const;
 type Field = keyof typeof WIDTH;
 type TypedArray = Float32Array | Uint32Array | Uint8Array | Int16Array;
 const FIELDS: Record<StrokeKind, readonly Field[]> = {
   track: ["seg", "colour", "edge", "level", "flags", "dist", "lane", "speed", "trainSpeed"],
-  lines: ["seg", "colour", "edge", "level", "flags", "dist", "lane", "stretch", "band"],
+  lines: ["seg", "colour", "edge", "level", "flags", "dist", "lane", "stretch", "band", "knot"],
 };
 const make = (f: Field, n: number): TypedArray => (f === "colour" || f === "edge" ? new Uint32Array(n) : f === "lane" ? new Uint8Array(n) : f === "band" ? new Int16Array(n) : new Float32Array(n));
 
@@ -63,6 +63,7 @@ function put(kind: StrokeKind, out: Record<string, TypedArray>, p: StrokePiece, 
     if (f === "trainSpeed" && a?.length === 0) out[f].fill(-1, to, to + n);
     else if (a) out[f].set(a, to * WIDTH[f]);
     else if (f === "lane") out[f].fill(255, to * 2, (to + n) * 2);
+    else if (f === "knot") out[f].fill(-1, to * 2, (to + n) * 2);
     else if (f === "colour" || f === "edge" || f === "flags") out[f].fill(p[f] ?? 0, to, to + n);
   }
 }

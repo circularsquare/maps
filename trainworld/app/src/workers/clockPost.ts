@@ -6,7 +6,7 @@ import { drawSetSince, pointsSetSince, writesOf } from "../map/network";
 import { DrawMap, type DrawnEdge, type NetworkBuffers } from "../map/networkTypes";
 import { fault } from "../map/selfTest";
 import { besideSamples } from "../map/corridors";
-import { sameCorridor } from "../map/lineBands";
+import { sameSlotTable } from "../map/ribbonSlots";
 import { bandEdges, diagramGraph, placedOnPieces, type DiagramGraph } from "../diagram/graph";
 import { nodeLngLat, regionGroups } from "../diagram/regions";
 import { busGraph, stopsIn } from "../diagram/busGraph";
@@ -218,7 +218,8 @@ export function keepPosted(k: string, v: ArrayBufferView) {
   posted.arrays.set(k, (v as Float32Array).slice());
 }
 /** arrays kept by reference and posted as a copy, their makers handing out the same array while unchanged: the rows' phase
- * tables (`StateRows.phases`), the bands' Traffic table (T-4187, `LineBands.corridor`, which the bands read again), and the
+ * tables (`StateRows.phases`), the lines' slots' Traffic table (T-4187, T-6077, `SlotState.table`, the same while no line's
+ * slots change), and the
  * one-way track chevrons (`OneWayCache.out`), never changed in place, and the train samples' tables (T-4153, `NetCache.tables`),
  * which the next build writes in place where they differ, counting it (`writesOf`) */
 const BY_REFERENCE: ReadonlySet<SameField> = new Set(["phases", "corridor", "sampleStroke", "sampleLane", "sampleBand", "sampleStretch", "oneWayTrack"]);
@@ -382,9 +383,9 @@ function checkNet(n: NetworkBuffers, full: NetworkBuffers) {
   for (const k of Object.keys(full) as (keyof NetworkBuffers & string)[]) {
     if (k === "serial" || k === "patch" || k === "anchor") continue;
     const a = n[k], b = full[k];
-    // (T-4153: the Traffic table numbers its ribbons and recipes as they came, a build from scratch as the lines use them)
+    // (T-6077: the Traffic table numbers its ribbons as they came, a build from scratch as the lines use them)
     if (k === "corridor") {
-      if (!(a instanceof Float32Array) || !(b instanceof Float32Array) || !sameCorridor(a, b)) bad.push(k);
+      if (!(a instanceof Float32Array) || !(b instanceof Float32Array) || !sameSlotTable(a, b)) bad.push(k);
       continue;
     }
     if (k === "edgePts") {

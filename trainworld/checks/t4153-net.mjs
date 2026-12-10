@@ -7,8 +7,9 @@
 // which every state here takes first, as the worker's do). Between full
 // states: builds dropped part way (an edit came between their pieces, as in the worker), rows states, undo and redo
 // chains, and now and then a move of the draw anchor. Any check's error fails the run.
-//   node trainworld/checks/t4153-net.mjs [seeds] [steps] [asia|nyc]   (from the maps root; 2 seeds of 12 steps on asia,
-//     about 10 min; nyc about 2 min)
+//   node trainworld/checks/t4153-net.mjs [seeds] [steps] [asia|nyc|<file.save>]   (from the maps root; 2 seeds of 12 steps
+//     on asia, about 10 min; nyc about 2 min; a world save is laid as nyc's)
+//   --traffic: the Traffic view's bands too (`trafficBands`), patched against whole
 //   --self-test (asia: New York's real save has no track two lines share): the kept band orders are trusted however
 //     their lines move, and a copy of the line sharing the most track must fail the check
 //   --self-test=strokes (asia): a line's strokes are copied entry by entry whatever their band's knots, and a station
@@ -52,7 +53,7 @@ const faultArg = process.argv.find((a) => a.startsWith('--self-test=') && FAULTS
 const SELF = faultArg ? 'fault' : process.argv.includes('--self-test') ? 'orders' : process.argv.includes('--self-test=strokes') ? 'strokes' : process.argv.includes('--self-test=splice') ? 'splice' : process.argv.includes('--self-test=window') ? 'window' : process.argv.includes('--self-test=speeds') ? 'speeds' : process.argv.includes('--self-test=stations') ? 'stations' : '';
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const SEEDS = Number(args[0] ?? 2), STEPS = Number(args[1] ?? 12), SAVE = args[2] ?? 'asia';
-const raw = gunzipSync(readFileSync(SAVE === 'asia' ? ARTIFACTS + 't3600-asianita-1852.save' : REAL_SAVE));
+const raw = gunzipSync(readFileSync(SAVE === 'asia' ? ARTIFACTS + 't3600-asianita-1852.save' : SAVE.endsWith('.save') ? SAVE : REAL_SAVE));
 const saveBytes = raw.subarray(8 + raw.readUInt32LE(4));
 const errors = [];
 console.error = (...a) => errors.push(a.join(' '));
@@ -470,19 +471,17 @@ function checkTraffic(reset) {
   app.netIn(net);
   const L = net.lines, n = L.count, st = L.stretch;
   const T = net.lineTable, base = app.backBaseOf(T, net.meta);
-  const widthMoved = new Set();
   if (++trafficStep % 3 === 0 && n > 0) {
     const col = L.colour[(trafficStep * 997) % n];
     trafficBumped.set(col, (trafficBumped.get(col) ?? 0) + 1);
-    widthMoved.add(col);
   }
+  // (a line's width is its riders' on each stretch, T-6060: one width per run of a line's segments on one stretch)
   const width = new Float32Array(n);
   const lineSpans = new Map();
   for (let i = 0; i < n; ) {
-    const col = L.colour[i], e = L.edge[i];
+    const col = L.colour[i], s = st ? st[i] : 0;
     let j = i + 1;
-    while (j < n && L.edge[j] === e && L.colour[j] === col) j++;
-    const s = st ? st[i] : 0;
+    while (j < n && L.colour[j] === col && (st ? st[j] : 0) === s) j++;
     const w = 0.5 + (((col * 37 + s * 13 + (trafficBumped.get(col) ?? 0)) % 100) / 100) * 5.5;
     width.fill(w, i, j);
     pushSpan(lineSpans, col, i, j);
@@ -494,7 +493,6 @@ function checkTraffic(reset) {
   const got = app.trafficBands(L, width, net.samples, net.sampleStroke, app.strokeSpans(net), net.corridor, net.anchor, {
     was: canPatch ? trafficCache : null,
     runs: canPatch ? net.patch.lines : null,
-    widthMoved,
     lanesMoved: canPatch ? new Set(net.patch.lanes) : null,
     stretchesMoved: canPatch ? new Set(net.patch.stretches) : null,
     lineTable: T,

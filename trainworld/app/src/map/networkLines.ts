@@ -5,10 +5,11 @@ import { boatOf } from "../game/boats";
 import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
 import type { ClockLine, ClockState, DrawnLineRow, LineRails } from "../workers/protocol";
-import { LINE_ALT, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR, LINE_TERMINAL, LINE_TURN } from "../workers/railPolylines";
+import { LINE_ALT, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR, LINE_TURN } from "../workers/railPolylines";
 import { BAND_STRIDE, KNOT, bandKnots, sampleOnStroke, strokeRange, strokeWalk, type BandProfile } from "./bandConstants";
 import { kAtY } from "./geo";
-import { lineBands, type BandLine, type BandState } from "./lineBands";
+import { bandChecking, lineBands, type BandLine, type BandState } from "./lineBands";
+import { ribbonSlots, type LineSlots, type SlotState, type SlotStroke } from "./ribbonSlots";
 import {
   NO_TRAIN,
   centreOffsetWalker,
@@ -145,22 +146,6 @@ export function countsOf(kept: LineCounts | null, lines: readonly LineRow[]): Li
   const edges = new Set<number>(), stops = new Set<number>();
   return { rows: lines, counts: apply(kept.counts, dc, edges), served: apply(kept.served, ds, stops), edges, stops };
 }
-
-/** Two band profiles that draw alike (T-2238): equal bit for bit but for the knots' Traffic recipe
- * ids, which `bandPoints` reads only as none (-1) or the same as the next knot's. Those ids are
- * numbered across the whole network, so a ribbon gained on one line renumbers every line after it. */
-const sameBand = (a: Float32Array, b: Float32Array) => {
-  if (a.length !== b.length || a[0] !== b[0]) return false;
-  const k0 = 2 + a[0];
-  const x = new Uint32Array(a.buffer, a.byteOffset, a.length), y = new Uint32Array(b.buffer, b.byteOffset, b.length);
-  for (let i = 0; i < k0; i++) if (x[i] !== y[i]) return false;
-  for (let i = k0; i < x.length; i++) {
-    if ((i - k0) % KNOT !== 3) {
-      if (x[i] !== y[i]) return false;
-    } else if ((a[i] < 0) !== (b[i] < 0) || (i + KNOT < a.length && (a[i] === a[i + KNOT]) !== (b[i] === b[i + KNOT]))) return false;
-  }
-  return true;
-};
 
 /** T-4669: how a cut entry's samples split: the cuts, as `LineEntry.cuts`, the first stroke of each stretch they make, and
  * whether the samples run the entry the other way (a return run on the path's own stroke) */
@@ -377,7 +362,7 @@ function speedPhases(id: number, r: ClockState["render"]): Float32Array {
 }
 
 /** T-4153: `bandPoints`' working arrays, grown as needed; what it returns lies in them until its next call */
-const bpScratch = { at: new Float64Array(64), pts: new Float32Array(192), lane: new Uint8Array(64), band: new Float32Array(192), ease: new Uint8Array(64), cuts: [] as number[], ms: [] as number[] };
+const bpScratch = { at: new Float64Array(64), pts: new Float32Array(192), lane: new Uint8Array(64), band: new Float32Array(192), ease: new Uint8Array(64), knot: new Float64Array(64), cuts: [] as number[], ms: [] as number[] };
 
 /** T-5262, T-5473: for `bandPoints`, the centre line `centre` (`len` m) of the piece a line's points are drawn off */
 interface TrackShift { centre: Float32Array; len: number }
@@ -390,9 +375,10 @@ interface TrackShift { centre: Float32Array; len: number }
  * a piece drawn track by track, an offset double), subtract its drawn lateral offset so the ribbon's
  * middle—which `lineBands` measures from the unshifted centreline—never jumps across junctions. `win` (T-5854): the
  * stretch of the piece `dr` covers, as shares of it from a (a line row's window; the knots are along the whole piece).
- * (T-4153: views of `bpScratch`, read before the next call.)
+ * `base` (T-6077): the profile's first knot in its line's Traffic section, which each point's `knot` counts from (-1:
+ * none). (T-4153: views of `bpScratch`, read before the next call.)
  */
-function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: number, track?: TrackShift, win?: readonly [number, number]): { pts: Float32Array; lane: number | Uint8Array; band: Float32Array; ease: Uint8Array } {
+function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: number, track?: TrackShift, win?: readonly [number, number], base = -1): { pts: Float32Array; lane: number | Uint8Array; band: Float32Array; ease: Uint8Array; knot: Float64Array } {
   const p = dr.lpts, n = p.length / 3, S = bpScratch;
   if (S.at.length < n) S.at = new Float64Array(n * 2);
   const at = S.at;
@@ -434,8 +420,10 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
     S.lane = new Uint8Array(cap * 2);
     S.band = new Float32Array(cap * 6);
     S.ease = new Uint8Array(cap * 2);
+    S.knot = new Float64Array(cap * 2);
   }
-  const out = S.pts, lane = S.lane, band = S.band, ms = S.ms;
+  const out = S.pts, lane = S.lane, band = S.band, knot = S.knot, ms = S.ms;
+  const traffic = base >= 0 && c >= 2;
   ms.length = 0;
   let np = 0;
   const laneAt = (k: number) => (typeof dr.lane === "number" ? dr.lane : dr.lane[k]);
@@ -448,8 +436,9 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
     ms.push(m);
     const q3 = np * 3;
     np++;
-    // `profileAt(b, entry, f)`
+    // `profileAt(b, entry, f)`; the Traffic view reads the same place between the same two knots (`knot`)
     const fa = pieceAt(m), f = reverse ? 1 - fa : fa;
+    let kc = 0;
     if (c <= 0) (band[q3] = 0), (band[q3 + 1] = 0), (band[q3 + 2] = 0);
     else if (f <= b[o]) (band[q3] = b[o + 1]), (band[q3 + 1] = b[o + 2]), (band[q3 + 2] = b[o + 4]);
     else {
@@ -459,11 +448,14 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
         band[q3] = b[q + 1] + (b[x + 1] - b[q + 1]) * t;
         band[q3 + 1] = b[q + 2] + (b[x + 2] - b[q + 2]) * t;
         band[q3 + 2] = b[q + 4] + (b[x + 4] - b[q + 4]) * t;
+        kc = i - 1 + t;
       } else {
         const x = o + (c - 1) * KNOT;
         (band[q3] = b[x + 1]), (band[q3 + 1] = b[x + 2]), (band[q3 + 2] = b[x + 4]);
+        kc = c - 1;
       }
     }
+    knot[np - 1] = traffic ? base + kc : -1;
     // (left of travel)
     if (centreOff) band[q3 + 2] -= (reverse ? -1 : 1) * centreOff(fa * track!.len, x, y);
   };
@@ -489,7 +481,7 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
     ease[i] = (c > 1 && (b[x + 1] !== b[y + 1] || b[x + 2] !== b[y + 2] || b[x + 3] !== b[y + 3] || b[x + 3] < 0 || b[x + 4] !== b[y + 4])) || (track !== undefined && Math.abs(band[i * 3 + 2] - band[(i + 1) * 3 + 2]) > 1e-3) ? 1 : 0;
   }
   const same = np * 3 === p.length;
-  return { pts: same ? p : out.subarray(0, np * 3), lane: typeof dr.lane === "number" && same ? dr.lane : lane.subarray(0, np), band: band.subarray(0, np * 3), ease: ease.subarray(0, ne) };
+  return { pts: same ? p : out.subarray(0, np * 3), lane: typeof dr.lane === "number" && same ? dr.lane : lane.subarray(0, np), band: band.subarray(0, np * 3), ease: ease.subarray(0, ne), knot: knot.subarray(0, np) };
 }
 
 /** a band profile of one entry with no knots: no shift, a line's width */
@@ -502,23 +494,24 @@ const NO_BAND: BandProfile = Float32Array.of(1, 0, 0);
  * middle on every shape of piece: on one track of a bundle or of a crossover section, on one rail of a double, on a
  * crossover's S, as on a double drawn as one stroke, so it never widens by its tracks' spacing.
  */
-export function linePoints(dr: LanePoints, reverse: boolean, prof: BandProfile | null, entry: number, track?: Parameters<typeof bandPoints>[4], win?: Parameters<typeof bandPoints>[5]): ReturnType<typeof bandPoints> | null {
+export function linePoints(dr: LanePoints, reverse: boolean, prof: BandProfile | null, entry: number, track?: Parameters<typeof bandPoints>[4], win?: Parameters<typeof bandPoints>[5], base = -1): ReturnType<typeof bandPoints> | null {
   if (!prof && !track) return null;
-  return bandPoints(dr, reverse, prof ?? NO_BAND, prof ? entry : 0, track, win);
+  return bandPoints(dr, reverse, prof ?? NO_BAND, prof ? entry : 0, track, win, prof ? base : -1);
 }
 
 /**
  * T-4037: a line's points on a piece (x, y, z triples, a to b), with their lanes (per point, or one value), band triples
- * per point and ease per segment (`bandPoints`), cut to the stretch from `w0` to `w1` of the way along (`ClockLine.windows`):
- * a line that ends or turns at a station placed on the piece runs only to it. As given where that is all of it.
+ * per point, ease per segment and Traffic knot per point (`bandPoints`), cut to the stretch from `w0` to `w1` of the way
+ * along (`ClockLine.windows`): a line that ends or turns at a station placed on the piece runs only to it. As given where
+ * that is all of it.
  */
-export function windowPoints(pts: Float32Array, lane: number | Uint8Array, w0: number, w1: number, band?: Float32Array, ease?: Uint8Array): { pts: Float32Array; lane: number | Uint8Array; band?: Float32Array; ease?: Uint8Array } {
+export function windowPoints(pts: Float32Array, lane: number | Uint8Array, w0: number, w1: number, band?: Float32Array, ease?: Uint8Array, knot?: ArrayLike<number>): { pts: Float32Array; lane: number | Uint8Array; band?: Float32Array; ease?: Uint8Array; knot?: ArrayLike<number> } {
   const n = pts.length / 3;
-  if ((w0 <= 0 && w1 >= 1) || n < 2) return { pts, lane, band, ease };
+  if ((w0 <= 0 && w1 >= 1) || n < 2) return { pts, lane, band, ease, knot };
   const at = new Float64Array(n);
   for (let k = 1; k < n; k++) at[k] = at[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);
   const s0 = Math.max(0, w0) * at[n - 1], s1 = Math.max(s0, Math.min(1, w1) * at[n - 1]);
-  const out: number[] = [], ln: number[] = [], bd: number[] = [], ez: number[] = [];
+  const out: number[] = [], ln: number[] = [], bd: number[] = [], ez: number[] = [], kn: number[] = [];
   /** the point `f` of the way along segment `k`, ending an output segment on segment `seg` (-1: the first point) */
   const put = (k: number, f: number, seg: number) => {
     const j = k + 1;
@@ -526,6 +519,7 @@ export function windowPoints(pts: Float32Array, lane: number | Uint8Array, w0: n
     if (typeof lane !== "number") ln.push(Math.round(lane[k] + (lane[j] - lane[k]) * f));
     if (band) for (let c = 0; c < 3; c++) bd.push(band[k * 3 + c] + (band[j * 3 + c] - band[k * 3 + c]) * f);
     if (ease && seg >= 0) ez.push(ease[seg]);
+    if (knot) kn.push(knot[k] < 0 ? -1 : knot[k] + (knot[j] - knot[k]) * f);
   };
   const fOn = (k: number, s: number) => (at[k + 1] > at[k] ? Math.min(1, Math.max(0, (s - at[k]) / (at[k + 1] - at[k]))) : 0);
   let k = 0;
@@ -533,7 +527,7 @@ export function windowPoints(pts: Float32Array, lane: number | Uint8Array, w0: n
   put(k, fOn(k, s0), -1);
   for (; k < n - 2 && at[k + 1] < s1; k++) put(k, 1, k);
   put(k, fOn(k, s1), k);
-  return { pts: Float32Array.from(out), lane: typeof lane === "number" ? lane : Uint8Array.from(ln), band: band && Float32Array.from(bd), ease: ease && Uint8Array.from(ez) };
+  return { pts: Float32Array.from(out), lane: typeof lane === "number" ? lane : Uint8Array.from(ln), band: band && Float32Array.from(bd), ease: ease && Uint8Array.from(ez), knot: knot && kn };
 }
 
 /** T-4153: per drawn points of a piece of track whose lanes change along it, the points' distances along (`laneAlong`) */
@@ -586,13 +580,8 @@ export interface LineEntry {
   /** high-speed trains: only such a line is drawn in the high-speed look (T-1494) */
   fast: boolean;
   tram: boolean;
-  /** its bands (`LineBands.of`), null on no shared track */
-  band: Float32Array | null;
-  /** T-4153: `LineBands.own`'s profile it was drawn with (the same array: the same band but for recipes' numbers) */
-  bandOwn?: Float32Array;
-  /** T-4814: its return run's bands (`LineBands.back`) where it uses legs run 0 does not */
-  backBand: Float32Array | null;
-  backBandOwn?: Float32Array;
+  /** T-6077: its strokes' slots (`ribbonSlots`; the same object while they are), null where it is alone all along */
+  slots: LineSlots | null;
   strokes: LineStrokes;
   /** T-4187: its id, the colour of each of its strokes' segments */
   colour: number;
@@ -702,7 +691,7 @@ interface TrackRun { t0s: readonly number[]; t1s: readonly number[] | null; piec
  * `xy` the samples' places from `first`), as the Traffic view's is. */
 function makeSamples(c: LineEntry, path: readonly number[], lens: number[], count: number, step: number, strokeOf: readonly number[], bus: boolean, drawn: ReadonlyMap<number, LanePoints>, was: LineSamples | undefined, upTo: number, xy: Float32Array, first: number, trk: TrackRun | null = null, wins: readonly number[] = NO_WINDOWS, cutsOf: ((j: number) => EntryCuts | null) | null = null): LineSamples {
   const n = path.length, ks = entrySamples(lens, count, step);
-  const rel = new Int32Array(count), lane = new Float32Array(count).fill(bus ? 0 : 1), band = new Float32Array(c.band || c.backBand ? count * 2 : 0);
+  const rel = new Int32Array(count), lane = new Float32Array(count).fill(bus ? 0 : 1), band = new Float32Array(c.slots ? count * 2 : 0);
   // (per entry, its first sample not copied from `was`)
   const from = band.length ? ks.slice(0, n) : null;
   let end = 0;
@@ -877,7 +866,11 @@ export interface LinesCacheView {
   tables: SampleTables | null;
   edgeLines: Map<number, Set<number>>;
   bands: BandState;
+  slots: SlotState;
 }
+
+/** T-6077: a stroke that draws nothing, holding its place in a line's list (`planOf`) */
+const NO_STROKE: SlotStroke = { e: -1, w0: 0, w1: 0, rev: false, stretch: -1 };
 
 export interface LinesBuildResult {
   allLines: ClockLine[];
@@ -1085,85 +1078,78 @@ export function buildLines(
     const ec = edgesSeen.get(e);
     return ec && dr.lpts !== ec.pts ? { centre: ec.pts, len: drawnLen(e, ec.pts) } : undefined;
   };
-  /** one stroke of line `id` along `dr` on piece `e`, through `linePoints`: `prof`'s entry `entry` where it shares track;
-   * `own` whether `dr` is one of the piece's tracks alone; the window `w0`..`w1` of the piece (`whole`: `dr` is that window,
-   * else it is cut to it); the next distance along */
-  const addAlong = (lines: StrokeBuilder, id: number, e: number, dr: LanePoints, own: boolean, rev: boolean, prof: BandProfile | null, entry: number, w0: number, w1: number, flags: number, at: number, stretchOf: number, whole = false): number => {
-    const bp = dr.lpts.length >= 6 ? linePoints(dr, rev, prof, entry, trackShiftOf(e, dr), whole ? [w0, w1] : undefined) : null;
+  /** one stroke of line `id` along `dr` on piece `e`, through `linePoints`: its slots `prof` (`ribbonSlots`, its first
+   * Traffic knot `base`); the window `w0`..`w1` of the piece (`whole`: `dr` is that window, else it is cut to it); the next
+   * distance along */
+  const addAlong = (lines: StrokeBuilder, id: number, e: number, dr: LanePoints, rev: boolean, prof: BandProfile | null, base: number, w0: number, w1: number, flags: number, at: number, stretchOf: number, whole = false): number => {
+    const bp = dr.lpts.length >= 6 ? linePoints(dr, rev, prof, 0, trackShiftOf(e, dr), whole ? [w0, w1] : undefined, base) : null;
     if (!bp) {
       const wp = whole ? { pts: dr.lpts, lane: dr.lane } : windowPoints(dr.lpts, dr.lane, w0, w1);
       return lines.add(wp.pts, id, e, flags, rev, at, stretchOf, wp.lane);
     }
-    // T-3158: a line alone on single track keeps a line's width; a ribbon beside it (a flyover's leg by its main) only
-    // moves it sideways; T-4034: and alone on a track of several. T-5235: crossovers sit inside the bundle's ribbon.
-    if (((edgeEnds.get(e)?.tracks === 1 && !isCrossoverEdge(e)) || own) && (bands.order.get(e)?.length ?? 0) < 2) for (let q = 1; q < bp.band.length; q += 3) bp.band[q] = 0;
-    const wp = whole ? bp : windowPoints(bp.pts, bp.lane, w0, w1, bp.band, bp.ease);
-    return lines.add(wp.pts, id, e, flags, rev, at, stretchOf, wp.lane, wp.band, wp.ease);
+    const wp = whole ? bp : windowPoints(bp.pts, bp.lane, w0, w1, bp.band, bp.ease, bp.knot);
+    return lines.add(wp.pts, id, e, flags, rev, at, stretchOf, wp.lane, wp.band, wp.ease, undefined, wp.knot);
   };
   /** shares of a piece `len` m long `m` m from a, its ends exact */
   const shareOf = (m: number, len: number) => { const f = len > 0 ? Math.max(0, Math.min(1, m / len)) : 0; return f < 1e-6 ? 0 : f > 1 - 1e-6 ? 1 : f; };
-  /** T-5854: line `l`'s strokes from its drawn rows (`lr`: the sim's two spines in full, faded where no train runs yet, and
-   * the branches its trains take off them), in its band where it shares track: a routed row the sim draws by itself, and
-   * (T-6004, track-rules E19) each stroke row, which draws every row of the line over its stretch of track, in its lead
-   * row's band. Per entry of the plan's path and of the return run's own (`back`, from entry `o` of the return spine), the
-   * strokes its rows made. */
-  const rowStrokes = (l: LineRow, lr: LineRails, o: number, band: Float32Array | null, backBand: Float32Array | null) => {
-    const planPath = l.planPath ?? l.path, planStops = l.planStops ?? l.stops;
-    const runStart = l.pathStart ?? 0, runEnd = runStart + l.path.length, stopStart = l.stopStart ?? 0;
-    const back = backPathOf(l.runRows), sp = spineEntries(lr);
-    const lastStretch = Math.max(0, l.stops.length - 2), planLast = planStops.length - 2;
-    const lines = new StrokeBuilder(true, MIN_SEG_M, false, true);
-    // (the entry of the plan's run part each piece first is, for a return row drawn in run 0's band)
-    const fwdAt = new Map<number, number>();
-    for (let k = runStart; k < runEnd; k++) if (!fwdAt.has(planPath[k] >> 1)) fwdAt.set(planPath[k] >> 1, k);
-    /** the stretch a row's stroke is on, counted from the first stop its trains serve (-1 where none runs it): spine and
-     * terminal rows count their spine's stops (the return spine's from its first, the plan's last), turn rows their run's,
-     * alt rows run 0's */
-    const stretchOf = (q: DrawnLineRow) => {
-      if (q.flags & LINE_FADED) return -1;
+  /** T-6077: line `l`'s strokes in the order it draws them (`rowStrokes`: its rows that draw themselves, then its stroke
+   * rows; `pieceStrokes`: its plan's entries), each its piece, window, way and stretch, NO_STROKE where it draws none. A
+   * row's stretch is counted from the first stop its trains serve (-1 where none runs it): spine and terminal rows count
+   * their spine's stops (the return spine's from its first, the plan's last), turn rows their run's, alt rows run 0's.
+   * Read every build, a few numbers a row (`ribbonSlots` compares them with its kept ones by value). */
+  const planOf = (l: LineRow, lr: LineRails | undefined): SlotStroke[] => {
+    const planPath = l.planPath ?? l.path, planStops = l.planStops ?? l.stops, runStart = l.pathStart ?? 0, runEnd = runStart + l.path.length;
+    const stopStart = l.stopStart ?? 0, lastStretch = Math.max(0, l.stops.length - 2), planLast = planStops.length - 2;
+    const strokes: SlotStroke[] = [];
+    if (lr) for (const q of [...lr.rows.filter((q) => q.drawnBy < 0), ...lr.strokes]) {
+      const len = edgeLen.get(q.piece) ?? 0, w0 = shareOf(q.from, len);
       const s = q.flags & LINE_ALT ? q.stretch : q.flags & LINE_TURN ? (q.run ? lastStretch - q.stretch : q.stretch) : (q.run ? planLast - q.stretch : q.stretch) - stopStart;
-      return Math.max(0, Math.min(lastStretch, s));
-    };
+      strokes.push(q.pts.length < 6 || !edgesSeen.get(q.piece) || !(len > 0) ? NO_STROKE : { e: q.piece, w0, w1: Math.max(w0, shareOf(q.to, len)), rev: q.dir === 1, stretch: q.flags & LINE_FADED ? -1 : Math.max(0, Math.min(lastStretch, s)) });
+    }
+    else {
+      let stretch = 0, next = 1;
+      planPath.forEach((p, k) => {
+        const e = p >> 1, ec = edgesSeen.get(e), ends = edgeEnds.get(e), served = k >= runStart && k < runEnd;
+        // a path entry runs a -> b, or b -> a when its low bit is set
+        const to = ends ? ((p & 1) === 1 ? ends.a : ends.b) : -1;
+        if (k === runStart) (stretch = stopStart), (next = stopStart + 1);
+        strokes.push(ec && ec.lpts.length >= 6 ? { e, w0: 0, w1: 1, rev: (p & 1) === 1, stretch: served ? Math.max(0, Math.min(stretch - stopStart, lastStretch)) : -1 } : NO_STROKE);
+        if (to === planStops[next]) (stretch++), next++;
+      });
+    }
+    return strokes;
+  };
+  // T-6077: every line's strokes in the ribbons they are drawn in
+  const plans = new Map<number, SlotStroke[]>();
+  for (const l of allLines) if (l.ok) plans.set(l.id, planOf(l, railsOf(l)));
+  const slotsOut = ribbonSlots(plans, bands.ribbon!, edgePts, edgeEnds, (e) => edgeEnds.get(e)?.lengthM ?? 0, cache.slots, bandChecking());
+  lap("lines.slots");
+  /** T-5854: line `l`'s strokes from its drawn rows (`lr`: the sim's two spines in full, faded where no train runs yet, and
+   * the branches its trains take off them), each in its own slots (`plan`, `sl`): a routed row the sim draws by itself, and
+   * (T-6004, track-rules E19) each stroke row, which draws every row of the line over its stretch of track. Per entry of
+   * the plan's path and of the return run's own (`back`, from entry `o` of the return spine), the strokes its rows made. */
+  const rowStrokes = (l: LineRow, lr: LineRails, o: number, plan: readonly SlotStroke[], sl: LineSlots | null) => {
+    const planPath = l.planPath ?? l.path;
+    const back = backPathOf(l.runRows), sp = spineEntries(lr);
+    const lines = new StrokeBuilder(true, MIN_SEG_M, false, true);
     const rowStroke = new Int32Array(lr.rows.length).fill(-1);
-    type Band = { prof: BandProfile | null; entry: number; rev: boolean };
-    // (per run, the band its spine's last row was drawn in, which a terminal row on the same piece carries on)
-    const ended: ({ piece: number } & Band | null)[] = [null, null];
-    /** a row's band (a stroke row's is its lead row's: it carries that row's columns) */
-    const bandOf = (q: DrawnLineRow): Band => {
-      const e = q.piece;
-      let prof: BandProfile | null = null, entry = 0, rev = q.dir === 1;
-      if (q.branch === -1) {
-        const k = q.run ? fwdAt.get(e) ?? -1 : q.appEntry;
-        if (!q.run && band && k >= runStart && k < runEnd) (prof = band), (entry = k - runStart);
-        // (T-3967: a return row on a piece run 0 runs too is drawn as run 0's entry there, its band and its way, so the two
-        // fold into one ribbon; T-4814: on legs of its own, in the return run's band)
-        else if (q.run && band && k >= 0) (prof = band), (entry = k - runStart), (rev = (planPath[k] & 1) === 1);
-        else if (q.run && backBand && o >= 0 && q.appEntry - o >= 0 && q.appEntry - o < back.length) (prof = backBand), (entry = q.appEntry - o);
-      } else if (q.flags & LINE_TERMINAL && ended[q.run]?.piece === e) ({ prof, entry, rev } = ended[q.run]!);
-      return { prof, entry, rev };
-    };
-    let d = 0, chain = NaN;
-    /** row `q` drawn in band `b`: its stroke, -1 none */
-    const draw = (q: DrawnLineRow, { prof, entry, rev }: Band): number => {
-      const e = q.piece, ec = edgesSeen.get(e), len = edgeLen.get(e) ?? 0;
-      if (q.pts.length < 6 || !ec || !(len > 0)) return -1;
+    let d = 0, chain = NaN, next = 0;
+    /** row `q`, the line's stroke `k`: its stroke, -1 none */
+    const draw = (q: DrawnLineRow, k: number): number => {
+      const e = q.piece, ec = edgesSeen.get(e), s = plan[k];
+      if (s === NO_STROKE || !ec) return -1;
       // (one chain of rows, a run's spine or a branch, measured along from its start)
       if (q.run * 4096 + q.branch !== chain) (chain = q.run * 4096 + q.branch), (d = 0);
-      const w0 = shareOf(q.from, len), w1 = Math.max(w0, shareOf(q.to, len));
       const flags = strokeFlags(l, e, (q.flags & LINE_FADED) !== 0, (q.flags & LINE_BLUEPRINT) !== 0), at = lines.count;
+      const prof = sl?.prof[k] ?? null, base = sl?.base[k] ?? -1;
       // (T-3212: single track split at a station has its lanes on its piece's own points, which are its rail)
-      if (ec.rails.length === 1 && typeof ec.lane !== "number") d = addAlong(lines, l.id, e, ec, false, rev, prof, entry, w0, w1, flags, d, stretchOf(q));
-      else d = addAlong(lines, l.id, e, { lpts: q.pts, lane: q.flags & LINE_PAIR ? 255 : 0, src: null }, !(q.flags & LINE_PAIR) && ec.rails.length > 1, rev, prof, entry, w0, w1, flags, d, stretchOf(q), true);
+      if (ec.rails.length === 1 && typeof ec.lane !== "number") d = addAlong(lines, l.id, e, ec, s.rev, prof, base, s.w0, s.w1, flags, d, s.stretch);
+      else d = addAlong(lines, l.id, e, { lpts: q.pts, lane: q.flags & LINE_PAIR ? 255 : 0, src: null }, s.rev, prof, base, s.w0, s.w1, flags, d, s.stretch, true);
       return at;
     };
-    lr.rows.forEach((q, i) => {
-      // (worked out whether or not the row draws itself: a spine's last row drawn by a stroke still ends its run's spine)
-      const b = bandOf(q);
-      if (q.branch === -1) ended[q.run] = { piece: q.piece, ...b };
-      if (q.drawnBy < 0) rowStroke[i] = draw(q, b);
-    });
+    lr.rows.forEach((q, i) => { if (q.drawnBy < 0) rowStroke[i] = draw(q, next++); });
     // (a stroke row starts its own distance along)
-    const strokeAt = lr.strokes.map((q) => ((chain = NaN), draw(q, bandOf(q))));
+    const strokeAt = lr.strokes.map((q) => ((chain = NaN), draw(q, next++)));
     lr.rows.forEach((q, i) => { if (q.drawnBy >= 0) rowStroke[i] = strokeAt[q.drawnBy] ?? -1; });
     /** a spine entry's rows: its window of its piece, its first row's track, the stroke of each row and where each after the
      * first begins, as shares of the window along it */
@@ -1204,21 +1190,15 @@ export function buildLines(
   };
   /** a line with no drawn rows (a bus, a ferry, a rail line whose plan the sim cannot draw) on whole pieces, its stretches
    * counted at its entries' ends */
-  const pieceStrokes = (l: LineRow, band: Float32Array | null) => {
-    const planPath = l.planPath ?? l.path, planStops = l.planStops ?? l.stops;
-    const runStart = l.pathStart ?? 0, runEnd = runStart + l.path.length, stopStart = l.stopStart ?? 0, lastStretch = Math.max(0, l.stops.length - 2);
+  const pieceStrokes = (l: LineRow, plan: readonly SlotStroke[], sl: LineSlots | null) => {
+    const planPath = l.planPath ?? l.path, runStart = l.pathStart ?? 0, runEnd = runStart + l.path.length;
     const lines = new StrokeBuilder(true, MIN_SEG_M, false, true), firstStroke = planPath.map(() => -1);
-    let d = 0, stretch = 0, next = 1;
+    let d = 0;
     planPath.forEach((p, k) => {
-      const e = p >> 1, ec = edgesSeen.get(e), ends = edgeEnds.get(e), served = k >= runStart && k < runEnd;
-      // a path entry runs a -> b, or b -> a when its low bit is set
-      const to = ends ? ((p & 1) === 1 ? ends.a : ends.b) : -1;
-      if (k === runStart) (stretch = stopStart), (next = stopStart + 1);
-      if (ec) {
-        if (ec.lpts.length >= 6) firstStroke[k] = lines.count;
-        d = addAlong(lines, l.id, e, ec, false, (p & 1) === 1, band && served ? band : null, k - runStart, 0, 1, strokeFlags(l, e, !(l.running && served), !builtEdge.get(e)), d, served ? Math.max(0, Math.min(stretch - stopStart, lastStretch)) : -1);
-      }
-      if (to === planStops[next]) (stretch++), next++;
+      const e = p >> 1, ec = edgesSeen.get(e), s = plan[k], served = k >= runStart && k < runEnd;
+      if (!ec || s === NO_STROKE) return;
+      firstStroke[k] = lines.count;
+      d = addAlong(lines, l.id, e, ec, s.rev, sl?.prof[k] ?? null, sl?.base[k] ?? -1, 0, 1, strokeFlags(l, e, !(l.running && served), !builtEdge.get(e)), d, s.stretch);
     });
     const none = planPath.map(() => null);
     return { strokes: lines.keepLine(), firstStroke, keys: planPath.map(() => -1), cuts: none, cutStroke: none, windows: NO_WINDOWS, backStroke: [], backKeys: [], backCut: [], backWins: NO_WINDOWS };
@@ -1228,7 +1208,7 @@ export function buildLines(
     const drawId = l.id;
     if (drawId === l.id) lineIds.push(String(l.id));
     let c = cache.lines.get(l.id);
-    const band = bands.of.get(l.id) ?? null, backBand = bands.back.get(l.id) ?? null;
+    const sl = slotsOut.lines.get(l.id), slots = sl && sl.prof.some((p) => p) ? sl : null;
     // T-3474: the whole plan is drawn, faded where its trains do not run (an unbuilt extension, or beyond a gap)
     const planPath = l.planPath ?? l.path, planStops = l.planStops ?? l.stops;
     const runStart = l.pathStart ?? 0, runEnd = runStart + l.path.length, stopStart = l.stopStart ?? 0;
@@ -1236,12 +1216,11 @@ export function buildLines(
     // T-5854: a rail line is drawn from the rows the sim draws it with (`ClockRender.lineRails`)
     const lr = railsOf(l), o = backAt.get(l.id) ?? -1;
     const sameRow = cache.lineRows.get(l.id) === l;
-    // (T-4153: a line whose row is the one its piece was made for, over the same pieces of track, is as it was)
-    const bandMoved = (oldB: Float32Array | null, oldOwn: Float32Array | undefined, curB: Float32Array | null, curOwn: Float32Array | undefined) => oldB === null ? curB !== null : curB === null || (oldB !== curB && oldOwn !== curOwn && !sameBand(oldB, curB));
-    if (!c || c.colour !== drawId || c.rails !== lr?.key || c.backAt !== o || (!sameRow && (c.running !== l.running || c.fast !== l.fast || c.tram !== l.tram || c.pathStart !== runStart || c.stopStart !== stopStart || c.runStops !== l.stops.length || !sameNumbers(c.path, planPath) || !sameNumbers(c.stops, planStops))) || (!loopSame && !(diff && sameRow && !touched.has(l.id)) && !(lr ? lr.rows.every((q) => keptEdge(q.piece)) : planPath.every((p) => keptEdge(p >> 1)))) || bandMoved(c.band, c.bandOwn, band, bands.own.get(l.id)) || bandMoved(c.backBand, c.backBandOwn, backBand, bands.backOwn.get(l.id))) {
+    // (T-4153: a line whose row is the one its piece was made for, over the same pieces of track, in the same slots, is as it was)
+    if (!c || c.colour !== drawId || c.rails !== lr?.key || c.backAt !== o || (!sameRow && (c.running !== l.running || c.fast !== l.fast || c.tram !== l.tram || c.pathStart !== runStart || c.stopStart !== stopStart || c.runStops !== l.stops.length || !sameNumbers(c.path, planPath) || !sameNumbers(c.stops, planStops))) || (!loopSame && !(diff && sameRow && !touched.has(l.id)) && !(lr ? lr.rows.every((q) => keptEdge(q.piece)) : planPath.every((p) => keptEdge(p >> 1)))) || c.slots !== slots) {
       netWork.lines++;
-      const made = lr ? rowStrokes(l, lr, o, band, backBand) : pieceStrokes(l, band);
-      c = { ...made, path: planPath.slice(), rails: lr?.key, stops: planStops.slice(), pathStart: runStart, stopStart, runStops: l.stops.length, backAt: o, running: l.running, fast: l.fast, tram: l.tram, band, backBand, colour: drawId, bandOwn: bands.own.get(l.id), backBandOwn: bands.backOwn.get(l.id) };
+      const plan = plans.get(l.id)!, made = lr ? rowStrokes(l, lr, o, plan, slots) : pieceStrokes(l, plan, slots);
+      c = { ...made, path: planPath.slice(), rails: lr?.key, stops: planStops.slice(), pathStart: runStart, stopStart, runStops: l.stops.length, backAt: o, running: l.running, fast: l.fast, tram: l.tram, slots, colour: drawId };
     }
     linesSeen.set(l.id, c);
     lineRows.set(l.id, l);
@@ -1251,8 +1230,8 @@ export function buildLines(
     // each train sample's stroke segment (run 0 resampled every `step` m) and lane, per line (T-1029);
     // and a return run's own samples, where it takes its own way back (T-3250, `backSlot`)
     const alikeSamples = (sm: LineSamples, path: readonly number[]) => {
-      const o = sm.c, n = Math.min(path.length, sm.path.length), banded = !!(c!.band || c!.backBand);
-      if (banded !== !!(o.band || o.backBand) || sm.bus !== !!l.bus) return 0;
+      const o = sm.c, n = Math.min(path.length, sm.path.length), banded = !!c!.slots;
+      if (banded !== !!o.slots || sm.bus !== !!l.bus) return 0;
       let j = 0;
       while (j < n && path[j] === sm.path[j] && sameEdge(path[j] >> 1) && c!.firstStroke[j + runStart] === o.firstStroke[j + o.pathStart] && !c!.cuts[j + runStart] && !o.cuts[j + o.pathStart] && sameWin(c!.windows, j + runStart, o.windows, j + o.pathStart) && (!banded || sameStroke(o.strokes, o.firstStroke[j + o.pathStart], c!.strokes, c!.firstStroke[j + runStart]))) j++;
       return j;
@@ -1337,7 +1316,7 @@ export function buildLines(
     allLines, maxLine, lineColours, lineCars, lineTail,
     lineParts, lineCount, linesSeen, samplesSeen, stretchesNew, lanesNew, lineIds, touched, lineRows, bandInSeen,
     countsWas, counted, laid, sampleStroke, sampleLane, sampleBand, sampleStretch, sampleStrokeBase,
-    slotsSeen, sampleTrack, changed, corridor: bands.corridor,
+    slotsSeen, sampleTrack, changed, corridor: slotsOut.table,
   };
 }
 

@@ -287,47 +287,31 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   many of the others each track is left of; each edge's own lines in its order. The ribbon is centred on its tracks' middle at that
   place at every zoom: a band's shift is its slot in line widths plus the metres from its track to
   the ribbon's middle, which the shaders draw at the zoom in view (T-2132; `a_band_m`, trains and
-  picking alike). **Along each line** the ribbon it is in changes only where the lines
-  beside it change for at least 200 m (`CORRIDOR_MIN_M`, a platform's length: a neighbour splaying
-  round a platform or touching at a junction is smoothed over), unless the ribbon carried across
-  would give the line's own track other lines than those on it there (lines on one track are always
-  side by side, and only they: T-5464); and a ribbon
-  left and rejoined with the same lines is held across a gap of up to 2 km on the same terms, while the line's track
-  stays within 50 m of a track of each other line in it (`HOLD_RUN_M`, `HOLD_M`; T-2132, so two
-  pairs of tracks 20-50 m apart do not close up and spread again zoomed out; `?perfOff=bandsHold`). A line whose
-  return run carries on from where its first run ends (a loop or balloon terminal, or a stop mid-piece on the loop),
-  or the other way round, is laid out as one run, so its order and bands go round the loop as its trains do (T-5464). **Every change
-  of a band's shift is a long S-curve** (T-2058, Anita: lines "never like suddenly turn or translate
-  if they don't suddenly turn in the actual track"): a smoothstep 250 m long for ribbons of up to two
-  lines and 50 m more per line beyond, at most 800 m (`SMOOTH_M`, `SMOOTH_PER_LINE_M`,
-  `SMOOTH_MAX_M`), every line of the two ribbons there taking the same length so a ribbon moves as
-  one; changes closer than that are added together into one curve (each knot a mix of the pieces
-  around it, the Traffic view's widths mixed by the same weights). Where it sits: a change at a node
-  between ribbons of different sizes starts at the node on the side with fewer lines, counted on the
-  line's own edges first and then in the ribbons (lines part leaving side by side and close up as
-  they curve out, merge the other way; T-1799 stage 4), except that where the ribbon on that side
-  lasts less than the curve's length (a loop track beside a trunk, or lines off a shared track for a
-  short stretch), it ends at the node on the side with more, so the line is on its own track all along
-  the short stretch (T-2060; T-5464: two opposite curves overlapping on it overshot their slots); a ribbon change along the way where the line's track comes beside
-  tracks it joins at a node within half a curve's length (or leaves one edge just before) is placed
-  as at that node, so the merging lines are in their places where the tracks meet (T-2059); any
-  other change is centred on it. Each line works this out on its own track, where the same change
-  can be at a node on one track and along the way on the one beside, so the changes of one ribbon
-  (by its lines) within 100 m of each other then take one placement (T-2140, `ALIGN_M`; Shinjuku's
-  Traffic view bulged where they did not): that of the line where a line joins its track, else
-  where its change is at a node, else the lowest numbered, its curve's middle at the nearest point
-  of each other line's track (within 80 m, `ALIGN_NEAR_M`), else as far from that line's own change
-  into or out of the ribbon (`?perfOff=bandsAlign`). A line alone keeps its full
-  width; a line's band is drawn by knots (`BandProfile`, `bandPoints` cutting the line's segments
-  at each); `?perfOff=bandsSmooth` gives T-1848's eases (80 m along the track, 30 m at a node) and
-  per-ribbon order, `?perfOff=bandsOrder` the S-curves with per-ribbon order, `?perfOff=bandsPlace`
-  T-2058's placement without those two exceptions. Zoomed out the bands fold into one stroke as a line narrows from
+  picking alike). **Along each line** (T-6077, `map/ribbonSlots.ts`) the slots side by side at a place
+  are the lines whose strokes are drawn there, on that track or one beside it, one slot per line (a line drawn both
+  ways, or on both tracks of a double, takes one), in the ribbon's order; nothing per run chooses a line's place. A
+  ribbon of one line is a line alone, which keeps its full width; a line alone on its track narrows to a band only
+  where its track is beside others' (T-6066). A line's strokes joined end to end (at a node, or at one place on a
+  piece) make chains (a circle line's chain has no ends: it eases across every joint alike); where three or more of its stroke ends meet (a split, as at Bastioni) each starts from its slot
+  in the widest ribbon there (ties: the longer piece, then the lower piece number), turned to its own way off the
+  node, so every branch starts where the line is. **Every change of a band's shift is a long S-curve** (T-2058,
+  Anita: lines "never like suddenly turn or translate if they don't suddenly turn in the actual track"): a
+  smoothstep 250 m long for ribbons of up to two lines and 50 m more per line beyond, at most 800 m (`SMOOTH_M`,
+  `SMOOTH_PER_LINE_M`, `SMOOTH_MAX_M`), on the side with fewer lines (into the chain from a split; centred where
+  both sides have as many), measured along the chain, so a throat's short pieces get no step of their own. It is
+  cut short only where the track itself turns 15 degrees from its heading at the change (taken over its first
+  20 m), and never under 30 m (`BAND_RAMP_M`): on straight track the full curve, on a tram loop it ends inside the
+  first turn. Changes closer than that are added together into one curve (each knot a mix of the ribbons around
+  it; `sweepKnots` in `map/bandSweep.ts`). A line's band is drawn by knots (`BandProfile`, one per stroke,
+  `bandPoints` cutting the stroke at each). Zoomed out the bands fold into one stroke as a line narrows from
   1.75 to 1.25 px (`BAND_FOLD_PX`, about zoom 10 to 9.5), and close in they close up onto the
   centre line as double track grows to its two tracks (from about zoom 16.5), where the lines are
-  drawn over each other on the real tracks again. In the **Traffic view** (stage 2) the same ribbons,
-  order and knots, each band as wide as its own line's riders (`trafficBands` in `map/lineBands.ts`,
-  from `buildLayers`, with each knot's ribbon from `NetworkBuffers.corridor`), so a trunk is the sum
-  of its lines (segments between knots that differ are `F_EASE`). A station's box
+  drawn over each other on the real tracks again. In the **Traffic view** (stage 2) the same ribbons and knots,
+  each slot as wide as its line's riders on that stretch (between two of its stations, T-6060; a line drawn on two
+  stretches at one place takes the wider), so a trunk is the sum of its lines and a line's width changes only at
+  its stations (`trafficBands` in `map/trafficBands.ts`, from `buildLayers`; the ribbons and each line's knots in
+  `NetworkBuffers.corridor`, each segment's ends placed among its line's knots as the Line view places them,
+  `Strokes.knot`; segments between knots that differ are `F_EASE`). A station's box
   or dot stays as wide as for one line (T-1821); through the box (T-236) the bands take the Line
   view's slots, narrowed to fit; a ribbon of many tracks runs past a box on one of them as it is (a
   box holds only the middle bands). A click or hover takes the band under the pointer, else the nearest within the slop; trains

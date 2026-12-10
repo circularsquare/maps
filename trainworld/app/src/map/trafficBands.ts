@@ -1,7 +1,7 @@
 // Traffic-view rider-width bands (T-1799 stage 2, main-thread). Split from `lineBands.ts` so the
 // main thread can compute traffic bands without importing the worker-only corridor/band builder.
 
-import { BAND_RANGE, BAND_STRIDE, RECIPE, TRAFFIC_PICK_DIV, sampleOnStroke, strokeWalk } from "./bandConstants";
+import { BAND_RANGE, BAND_STRIDE, RECIPE, TRAFFIC_PICK_DIV, readSlotTable, sampleOnStroke, sectionKnots, strokeWalk, type SlotTable } from "./bandConstants";
 import type { Anchor } from "./geo";
 
 export { TRAFFIC_PICK_DIV };
@@ -15,27 +15,20 @@ export interface TrafficBands {
   pick: Int16Array;
 }
 
-interface TrafficStrokes { seg: Float32Array; colour: Uint32Array; edge: Uint32Array; stretch?: Float32Array; band?: Int16Array; count: number }
+interface TrafficStrokes { seg: Float32Array; colour: Uint32Array; edge: Uint32Array; stretch?: Float32Array; band?: Int16Array; knot?: Float32Array; count: number }
 
-interface ParsedCorridor {
-  table: Float32Array;
-  nRib: number;
-  ribAt: Int32Array;
-  recAt: number;
-  nLin: number;
-  recs: Map<number, number | number[]>;
-  keyToRibs: Map<number, number | number[]>;
-  ribToKeys: (number[] | undefined)[];
-}
+/** a table read once: its ribbons and line sections (`SlotTable`), each line's knots, and which lines read each ribbon */
+interface Parsed extends SlotTable { table: Float32Array; knots: Map<number, Int32Array>; ribLines: Map<number, number[]> | null }
 
 export interface TrafficBandsCache {
   table: Float32Array;
   seg: Float32Array;
   pick: Int16Array;
   sample: Float32Array;
+  /** per (line, stretch) key (`wkey`), its riders' width */
   widthOf: Map<number, number>;
   sampleSlots: Map<number, [number, number]>;
-  parsed: ParsedCorridor;
+  parsed: Parsed;
   placed: Map<number, Float64Array>;
 }
 
@@ -43,8 +36,6 @@ export interface TrafficBandsPatch {
   was?: TrafficBandsCache | null;
   /** `net.patch.lines` triples (start, count, oldStart), or null when `net === was.net` */
   runs: Int32Array | null;
-  /** lines whose `lineWidth` may have changed */
-  widthMoved: ReadonlySet<number>;
   /** `net.patch.lanes` / `stretches`, or null when `net === was.net` */
   lanesMoved: ReadonlySet<number> | null;
   stretchesMoved: ReadonlySet<number> | null;
@@ -58,322 +49,174 @@ export interface TrafficBandsPatch {
   out?: { cache: TrafficBandsCache | null };
 }
 
-const addOne = (m: Map<number, number | number[]>, k: number, v: number) => {
-  const cur = m.get(k);
-  if (cur === undefined) m.set(k, v);
-  else if (typeof cur === "number") m.set(k, [cur, v]);
-  else cur.push(v);
-};
+/** T-6060: a line's width is its riders' on each stretch, so a ribbon's slot is as wide as its line's stretch there */
+const wkey = (line: number, stretch: number) => line * 65536 + stretch + 1;
 
-let lastParsedCorridor: ParsedCorridor | null = null;
-function parseCorridor(table: Float32Array): ParsedCorridor {
-  if (lastParsedCorridor && lastParsedCorridor.table === table) return lastParsedCorridor;
-  let o = 0;
-  const nRib = table[o++], ribAt = new Int32Array(nRib);
-  const keyToRibs = new Map<number, number | number[]>();
-  for (let r = 0; r < nRib; r++) {
-    ribAt[r] = o;
-    const K = table[o];
-    for (let s = 0; s < K; s++) addOne(keyToRibs, table[o + 1 + 2 * s] * 67108864 + table[o + 2 + 2 * s], r);
-    o += 1 + 2 * K;
-  }
-  const nRec = table[o++], recAt = o;
-  o += nRec * RECIPE;
-  const nLin = table[o++];
-  const recs = new Map<number, number | number[]>();
-  const ribToKeys: (number[] | undefined)[] = new Array(nRib);
-  for (let r = 0; r < nLin; r++) {
-    const recOff = o, line = table[o], edge = table[o + 1], key = line * 67108864 + edge;
-    addOne(recs, key, recOff);
-    const c = table[o + 5];
-    o += 6;
-    for (let k = 0; k < c; k++) {
-      const nr = table[o + 1];
-      for (let i = 0; i < nr; i++) {
-        const rid = table[recAt + table[o + 2 + 2 * i] * RECIPE];
-        let rk = ribToKeys[rid];
-        if (!rk) ribToKeys[rid] = rk = [key];
-        else if (rk[rk.length - 1] !== key) rk.push(key);
-      }
-      o += 2 + 2 * nr;
-    }
-  }
-  return (lastParsedCorridor = { table, nRib, ribAt, recAt, nLin, recs, keyToRibs, ribToKeys });
+let lastParsed: Parsed | null = null;
+function parse(table: Float32Array): Parsed {
+  if (lastParsed?.table === table) return lastParsed;
+  return (lastParsed = { table, ...readSlotTable(table), knots: new Map(), ribLines: null });
 }
-
-let segLenScratch = new Float64Array(256);
+const knotsOf = (p: Parsed, col: number) => {
+  let k = p.knots.get(col);
+  if (!k) p.knots.set(col, (k = sectionKnots(p.table, p.lines.get(col)!)));
+  return k;
+};
+/** per ribbon, the lines whose sections read it */
+const ribLinesOf = (p: Parsed) => {
+  if (p.ribLines) return p.ribLines;
+  const m = new Map<number, number[]>(), t = p.table;
+  for (const [col, s] of p.lines) for (let r = 0; r < t[s]; r++) {
+    const rib = t[s + 1 + r * RECIPE], v = m.get(rib);
+    if (!v) m.set(rib, [col]);
+    else if (v[v.length - 1] !== col) v.push(col);
+  }
+  return (p.ribLines = m);
+};
+/** ribbon `r`'s members as numbers, for comparing two tables */
+const ribNums = (p: Parsed, r: number) => {
+  const t = p.table, o = p.ribAt[r];
+  let e = o + 1;
+  for (let m = 0; m < t[o]; m++) e += 2 + t[e + 1];
+  return t.subarray(o, e);
+};
+const sameNums = (a: Float32Array, b: Float32Array) => a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
 
 /**
- * The Traffic view's bands (T-1799 stage 2): the Line view's ribbons and eases (`lineBands`, whose
- * recipes `table` holds), each band as wide as its line's riders (`width`, per segment, line widths),
- * so a ribbon is their sum. `samples`, `sampleStroke` and `anchor` as `NetworkBuffers`', `spans` its slots'
- * bases (networkEval.ts `strokeSpans`). Null when no line has a band.
- * T-4153: with `patch.was`, copies unchanged segments and train samples from the last build and
- * recomputes only runs whose segments, widths or corridor recipes changed.
+ * The Traffic view's bands (T-1799 stage 2, T-6077): each segment's ends at their places among their line's knots
+ * (`Strokes.knot`), each knot a mix of the ribbons it is in (`table`, ribbonSlots.ts), each ribbon's slots as wide as their
+ * lines' riders on their stretch there (`width`, per segment, line widths), so a ribbon is their sum. `samples`,
+ * `sampleStroke` and `anchor` as `NetworkBuffers`', `spans` its slots' bases (networkEval.ts `strokeSpans`). Null when no
+ * line has a band.
+ * T-4153: with `patch.was`, copies unchanged segments and train samples from the last build and recomputes only the lines
+ * whose segments, widths, knots or ribbons changed.
  */
 export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Float32Array, sampleStroke: Int32Array | undefined, spans: Int32Array, table?: Float32Array, anchor?: Anchor, patch?: TrafficBandsPatch): TrafficBands | null {
-  const n = L.count, seg = L.seg;
-  if (!table || table.length < 3 || !L.band || L.band.length < n * BAND_STRIDE) {
-    if (patch?.out) patch.out.cache = null;
-    return null;
+  const n = L.count, LB = L.band, knot = L.knot, stretch = L.stretch;
+  const none = () => { if (patch?.out) patch.out.cache = null; return null; };
+  if (!table || table.length < 2 || !LB || LB.length < n * BAND_STRIDE || !knot || knot.length < n * 2) return none();
+  const P = parse(table);
+  if (!P.lines.size) return none();
+  const was = patch?.was ?? null, sameTable = was?.table === table;
+  // each (line, stretch)'s width (one per stretch, `fillTrafficRange`), read from the segments every time: what changed of
+  // it is what differs from the last build's, a (line, stretch) gone included
+  const widthOf = new Map<number, number>();
+  for (let i = 0, last = NaN; i < n; i++) {
+    const key = wkey(L.colour[i], stretch?.[i] ?? 0);
+    if (key !== last && !widthOf.has(key)) widthOf.set(key, width[i]);
+    last = key;
   }
-  const parsed = parseCorridor(table);
-  if (!parsed.nLin) {
-    if (patch?.out) patch.out.cache = null;
-    return null;
-  }
-  const { ribAt, recAt, recs } = parsed;
-  const was = patch?.was ?? null;
-  const sameTable = !!was && was.table === table;
-  const widthOf = was ? new Map(was.widthOf) : new Map<number, number>();
-  const dirtyWidths = new Set<number>();
-
-  if (was && patch) {
-    // update widths only for lines whose riders moved or that have new segments
-    const wLines = new Set<number>(patch.widthMoved);
-    if (patch.runs) {
-      for (let k = 0; k < patch.runs.length; k += 3) {
-        if (patch.runs[k + 2] >= 0) continue;
-        const a = patch.runs[k], b = a + patch.runs[k + 1];
-        for (let i = a; i < b; ) {
-          const col = L.colour[i];
-          wLines.add(col);
-          let j = i + 1;
-          while (j < b && L.colour[j] === col) j++;
-          i = j;
-        }
-      }
-    }
-    for (const col of wLines) {
-      const sp = patch.lineSpans.get(col);
-      if (!sp) continue;
-      const seen = new Set<number>();
-      for (let s = 0; s < sp.length; s += 2) {
-        const a = sp[s], b = sp[s + 1];
-        for (let i = a; i < b; ) {
-          const e = L.edge[i], key = col * 67108864 + e;
-          if (!seen.has(e)) {
-            seen.add(e);
-            const nw = width[i];
-            if (widthOf.get(key) !== nw) {
-              widthOf.set(key, nw);
-              dirtyWidths.add(key);
-            }
-          }
-          let j = i + 1;
-          while (j < b && L.edge[j] === e && L.colour[j] === col) j++;
-          i = j;
-        }
-      }
-    }
-  } else {
-    for (let i = 0; i < n; ) {
-      const col = L.colour[i], e = L.edge[i], key = col * 67108864 + e;
-      if (!widthOf.has(key)) widthOf.set(key, width[i]);
-      let j = i + 1;
-      while (j < n && L.edge[j] === e && L.colour[j] === col) j++;
-      i = j;
-    }
+  const dirtyW = new Set<number>();
+  if (was) {
+    for (const [key, w] of widthOf) if (was.widthOf.get(key) !== w) dirtyW.add(key);
+    for (const key of was.widthOf.keys()) if (!widthOf.has(key)) dirtyW.add(key);
   }
 
-  // a ribbon's slots' places with these widths: per ribbon, its slots' middles from its middle and
-  // the left edge of each slot (cumulative), lazily
+  // a ribbon's slots' places with these widths: per ribbon, the left edge of each slot from its left edge, and its width
   const placed = sameTable ? new Map(was!.placed) : new Map<number, Float64Array>();
-  const dirtyRibs = new Set<number>();
-  if (sameTable) {
-    for (const key of dirtyWidths) {
-      const ribs = parsed.keyToRibs.get(key);
-      if (ribs === undefined) continue;
-      if (typeof ribs === "number") { dirtyRibs.add(ribs); placed.delete(ribs); }
-      else for (const r of ribs) { dirtyRibs.add(r); placed.delete(r); }
-    }
-  }
-  const placesOf = (rid: number) => {
-    let v = placed.get(rid);
+  const placesOf = (r: number) => {
+    let v = placed.get(r);
     if (v) return v;
-    const b = ribAt[rid], K = table[b];
-    // v[s]: slot s's left side from the ribbon's left edge; v[K]: the ribbon's width
+    let o = P.ribAt[r];
+    const K = table[o++];
     v = new Float64Array(K + 1);
-    for (let s = 0; s < K; s++) v[s + 1] = v[s] + (widthOf.get(table[b + 1 + 2 * s] * 67108864 + table[b + 2 + 2 * s]) ?? 0);
-    placed.set(rid, v);
+    for (let m = 0; m < K; m++) {
+      let w = 0;
+      for (let s = 0; s < table[o + 1]; s++) w = Math.max(w, widthOf.get(wkey(table[o], table[o + 2 + s])) ?? 0);
+      v[m + 1] = v[m] + w;
+      o += 2 + table[o + 1];
+    }
+    placed.set(r, v);
     return v;
   };
-  const valueOf = (rc: number) => {
-    const x = recAt + rc * RECIPE;
-    const v = placesOf(table[x]), slot = table[x + 1], W = v[v.length - 1];
-    return table[x + 2] * (W / 2 - (v[slot] + v[slot + 1]) / 2);
+  /** knot k of line `col`: its shift left of its stroke's travel, line widths */
+  const knotValue = (col: number, k: number) => {
+    const s = P.lines.get(col)!, x = knotsOf(P, col)[k];
+    let v = 0;
+    for (let i = 0; i < table[x]; i++) {
+      const rc = s + 1 + table[x + 1 + 2 * i] * RECIPE, pl = placesOf(table[rc]), slot = table[rc + 1], W = pl[pl.length - 1];
+      v += table[x + 2 + 2 * i] * table[rc + 2] * (W / 2 - (pl[slot] + pl[slot + 1]) / 2);
+    }
+    return v;
   };
 
-  const out = new Float32Array(n * 2), pick = new Int16Array(n * BAND_STRIDE), LB = L.band;
-  const P = 32767 / (BAND_RANGE * TRAFFIC_PICK_DIV);
+  const out = new Float32Array(n * 2), pick = new Int16Array(n * BAND_STRIDE);
+  const PK = 32767 / (BAND_RANGE * TRAFFIC_PICK_DIV);
   let any = false;
-  const fs: number[] = [], vs: number[] = [];
-  const computeRun = (i0: number, i1: number, list: number | number[] | undefined, clearMissing: boolean) => {
-    if (list === undefined) {
-      if (clearMissing) {
-        out.fill(0, i0 * 2, i1 * 2);
-        pick.fill(0, i0 * BAND_STRIDE, i1 * BAND_STRIDE);
-      }
-      return;
-    }
-    let rec: number;
-    if (typeof list === "number") {
-      rec = list;
-    } else {
-      // which way the run goes: its first point nearer the edge's a end than its last
-      const ax0 = seg[i0 * 4], ay0 = seg[i0 * 4 + 1], ax1 = seg[(i1 - 1) * 4 + 2], ay1 = seg[(i1 - 1) * 4 + 3];
-      rec = list[0];
-      for (const x of list) {
-        const dir = table[x + 2], ax = table[x + 3], ay = table[x + 4];
-        const fromA = Math.hypot(ax0 - ax, ay0 - ay) <= Math.hypot(ax1 - ax, ay1 - ay);
-        if ((dir === 0) === fromA) rec = x;
-      }
-    }
-    const c = table[rec + 5];
-    fs.length = vs.length = 0;
-    for (let k = 0, y = rec + 6; k < c; k++) {
-      const nr = table[y + 1];
-      let v = 0;
-      for (let i = 0; i < nr; i++) v += valueOf(table[y + 2 + 2 * i]) * table[y + 3 + 2 * i];
-      fs.push(table[y]);
-      vs.push(v);
-      y += 2 + 2 * nr;
-    }
-    const segCount = i1 - i0;
-    if (segLenScratch.length < segCount) segLenScratch = new Float64Array(Math.max(256, segCount * 2));
-    let len = 0;
-    for (let i = i0; i < i1; i++) {
-      const l = Math.hypot(seg[i * 4 + 2] - seg[i * 4], seg[i * 4 + 3] - seg[i * 4 + 1]);
-      segLenScratch[i - i0] = l;
-      len += l;
-    }
-    let fk = 1;
-    const flen = fs.length;
-    const value = (f: number) => {
-      if (f <= fs[0]) return vs[0];
-      while (fk < flen && f > fs[fk]) fk++;
-      if (fk < flen) {
-        const d = fs[fk] - fs[fk - 1];
-        return d > 0 ? vs[fk - 1] + (vs[fk] - vs[fk - 1]) * ((f - fs[fk - 1]) / d) : vs[fk];
-      }
-      return vs[flen - 1];
-    };
-    let at = 0;
-    for (let i = i0; i < i1; i++) {
-      const l = segLenScratch[i - i0];
-      const s0 = value(len > 0 ? at / len : 0), s1 = value(len > 0 ? (at + l) / len : 1);
-      at += l;
+  /** line `col`'s shift at place `kc` among its knots (`Strokes.knot`): between knot ⌊kc⌋ and the next, as the Line view */
+  const valueAt = (col: number, kc: number) => {
+    if (!(kc >= 0) || !P.lines.has(col)) return 0;
+    const kn = knotsOf(P, col).length, k = Math.floor(kc), t = kc - k;
+    if (k >= kn) return 0;
+    const v = knotValue(col, k);
+    return t > 0 && k + 1 < kn ? v + (knotValue(col, k + 1) - v) * t : v;
+  };
+  /** segments [a, b) worked out */
+  const compute = (a: number, b: number) => {
+    for (let i = a; i < b; i++) {
+      const col = L.colour[i], s0 = valueAt(col, knot[i * 2]), s1 = valueAt(col, knot[i * 2 + 1]);
       out[i * 2] = s0;
       out[i * 2 + 1] = s1;
-      pick[i * BAND_STRIDE] = Math.round(s0 * P);
-      pick[i * BAND_STRIDE + 1] = Math.round(s1 * P);
-      pick[i * BAND_STRIDE + 4] = LB[i * BAND_STRIDE + 4];
-      pick[i * BAND_STRIDE + 5] = LB[i * BAND_STRIDE + 5];
+      const o = i * BAND_STRIDE;
+      pick[o] = Math.round(s0 * PK);
+      pick[o + 1] = Math.round(s1 * PK);
+      pick[o + 2] = pick[o + 3] = 0;
+      pick[o + 4] = LB[o + 4];
+      pick[o + 5] = LB[o + 5];
       if (s0 || s1) any = true;
     }
   };
 
   const outChangedLines = new Set<number>();
   if (was && patch) {
-    // bulk-copy kept segments from the last build
-    if (patch.runs === null) {
-      out.set(was.seg);
-      pick.set(was.pick);
-    } else {
-      for (let k = 0; k < patch.runs.length; k += 3) {
-        const st = patch.runs[k], cnt = patch.runs[k + 1], old = patch.runs[k + 2];
-        if (old >= 0) {
-          out.set(was.seg.subarray(old * 2, (old + cnt) * 2), st * 2);
-          pick.set(was.pick.subarray(old * BAND_STRIDE, (old + cnt) * BAND_STRIDE), st * BAND_STRIDE);
-        } else {
-          for (let i = st, end = st + cnt; i < end; ) {
-            const col = L.colour[i], e = L.edge[i];
-            let i0 = i, i1 = i + 1;
-            while (i0 > 0 && L.edge[i0 - 1] === e && L.colour[i0 - 1] === col) i0--;
-            while (i1 < n && L.edge[i1] === e && L.colour[i1] === col) i1++;
-            computeRun(i0, i1, recs.get(col * 67108864 + e), false);
-            outChangedLines.add(col);
-            i = i1;
-          }
-        }
+    // the lines on kept segments whose shifts may differ: those reading a ribbon whose widths changed (its places worked out
+    // again before any segment reads them), and with another table, those whose knots or ribbons it holds differently
+    const dirty = new Set<number>();
+    if (!sameTable) {
+      const wp = was.parsed, wt = wp.table, ribSame = new Map<number, boolean>();
+      const sameRib = (r: number) => {
+        let v = ribSame.get(r);
+        if (v === undefined) ribSame.set(r, (v = r < wp.ribAt.length && sameNums(ribNums(P, r), ribNums(wp, r))));
+        return v;
+      };
+      for (const [col, s] of P.lines) {
+        const ws = wp.lines.get(col), len = table[s - 1];
+        if (ws === undefined || wt[ws - 1] !== len || !sameNums(table.subarray(s, s + len), wt.subarray(ws, ws + len))) { dirty.add(col); continue; }
+        for (let r = 0; r < table[s]; r++) if (!sameRib(table[s + 1 + r * RECIPE])) { dirty.add(col); break; }
+      }
+      for (const col of wp.lines.keys()) if (!P.lines.has(col)) dirty.add(col);
+    }
+    if (dirtyW.size) for (const [r, cols] of ribLinesOf(P)) {
+      let o = P.ribAt[r] + 1, hit = false;
+      for (let m = 0, K = table[o - 1]; m < K && !hit; m++) {
+        for (let s = 0; s < table[o + 1] && !hit; s++) hit = dirtyW.has(wkey(table[o], table[o + 2 + s]));
+        o += 2 + table[o + 1];
+      }
+      if (hit) {
+        placed.delete(r);
+        for (const col of cols) dirty.add(col);
       }
     }
-    // find (line, edge) runs whose band shift changed on kept segments
-    const dirtyRunKeys = new Set<number>();
-    if (sameTable) {
-      for (const rid of dirtyRibs) {
-        const rk = parsed.ribToKeys[rid];
-        if (rk) for (const key of rk) dirtyRunKeys.add(key);
+    const R = patch.runs;
+    if (R === null) (out.set(was.seg), pick.set(was.pick));
+    else for (let k = 0; k < R.length; k += 3) {
+      const st = R[k], cnt = R[k + 1], old = R[k + 2];
+      if (old >= 0) {
+        out.set(was.seg.subarray(old * 2, (old + cnt) * 2), st * 2);
+        pick.set(was.pick.subarray(old * BAND_STRIDE, (old + cnt) * BAND_STRIDE), st * BAND_STRIDE);
+      } else {
+        compute(st, st + cnt);
+        for (let i = st; i < st + cnt; i++) outChangedLines.add(L.colour[i]);
       }
-    } else {
-      const wt = was.table, wp = was.parsed, wRecAt = wp.recAt, wRibAt = wp.ribAt, wPlaced = was.placed, wWidth = was.widthOf;
-      const wasValueOf = (rc: number) => {
-        const x = wRecAt + rc * RECIPE, rid = wt[x];
-        let v = wPlaced.get(rid);
-        if (!v) {
-          const b = wRibAt[rid], K = wt[b];
-          v = new Float64Array(K + 1);
-          for (let s = 0; s < K; s++) v[s + 1] = v[s] + (wWidth.get(wt[b + 1 + 2 * s] * 67108864 + wt[b + 2 + 2 * s]) ?? 0);
-          wPlaced.set(rid, v);
-        }
-        const slot = wt[x + 1], W = v[v.length - 1];
-        return wt[x + 2] * (W / 2 - (v[slot] + v[slot + 1]) / 2);
-      };
-      const sameRec = (a: number | number[], b: number | number[] | undefined): boolean => {
-        if (typeof a !== "number" || typeof b !== "number") return false;
-        const c = table[a + 5];
-        if (c !== wt[b + 5]) return false;
-        for (let k = 0, ya = a + 6, yb = b + 6; k < c; k++) {
-          if (table[ya] !== wt[yb]) return false;
-          const nra = table[ya + 1], nrb = wt[yb + 1];
-          let va = 0, vb = 0;
-          for (let i = 0; i < nra; i++) va += valueOf(table[ya + 2 + 2 * i]) * table[ya + 3 + 2 * i];
-          for (let i = 0; i < nrb; i++) vb += wasValueOf(wt[yb + 2 + 2 * i]) * wt[yb + 3 + 2 * i];
-          if (va !== vb) return false;
-          ya += 2 + 2 * nra;
-          yb += 2 + 2 * nrb;
-        }
-        return true;
-      };
-      for (const [key, r] of recs) if (!sameRec(r, wp.recs.get(key))) dirtyRunKeys.add(key);
-      for (const key of wp.recs.keys()) if (!recs.has(key)) dirtyRunKeys.add(key);
     }
-    if (dirtyRunKeys.size) {
-      const dirtyLines = new Set<number>();
-      for (const key of dirtyRunKeys) dirtyLines.add(Math.floor(key / 67108864));
-      for (const col of dirtyLines) {
-        const sp = patch.lineSpans.get(col);
-        if (!sp) continue;
-        for (let s = 0; s < sp.length; s += 2) {
-          const a = sp[s], b = sp[s + 1];
-          for (let i = a; i < b; ) {
-            const e = L.edge[i];
-            let j = i + 1;
-            while (j < b && L.edge[j] === e && L.colour[j] === col) j++;
-            const key = col * 67108864 + e;
-            if (dirtyRunKeys.has(key)) {
-              computeRun(i, j, recs.get(key), true);
-              outChangedLines.add(col);
-            }
-            i = j;
-          }
-        }
-      }
+    for (const col of dirty) {
+      const sp = patch.lineSpans.get(col);
+      if (sp) for (let s = 0; s < sp.length; s += 2) compute(sp[s], sp[s + 1]);
+      outChangedLines.add(col);
     }
     if (!any) for (let i = 0; i < out.length; i++) if (out[i]) { any = true; break; }
-  } else {
-    for (let i = 0; i < n; ) {
-      const col = L.colour[i], e = L.edge[i];
-      let j = i + 1;
-      while (j < n && L.edge[j] === e && L.colour[j] === col) j++;
-      computeRun(i, j, recs.get(col * 67108864 + e), false);
-      i = j;
-    }
-  }
-  if (!any) {
-    if (patch?.out) patch.out.cache = null;
-    return null;
-  }
+  } else compute(0, n);
+  if (!any) return none();
   // T-6076: each train sample on its stroke, as the Line view's are (`sampleOnStroke`), with the Traffic view's shifts
   const ns = samples.length / 2, sample = new Float32Array(ns * 2);
   const projectSlot = (first: number, count: number, strokeBase: number) => {
@@ -401,6 +244,6 @@ export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Fl
   } else if (sampleStroke) {
     for (let u = 0; u < spans.length; u += 3) projectSlot(spans[u], spans[u + 1], spans[u + 2]);
   }
-  if (patch?.out) patch.out.cache = { table, seg: out, pick, sample, widthOf, sampleSlots, parsed, placed };
+  if (patch?.out) patch.out.cache = { table, seg: out, pick, sample, widthOf, sampleSlots, parsed: P, placed };
   return { seg: out, sample, pick };
 }
