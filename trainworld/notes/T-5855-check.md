@@ -1,0 +1,28 @@
+**Earlier landings vs L4 (master now):**
+L1a (`T-5833`), L1b (`T-5852`, `T-5878`), L2 (`T-5853`), and L3 (`T-5854`) have landed. L3 already deleted `terminalLineStrokes.ts`, `rowsLeft`, `uncoveredSpans`, and `rowSides`, and already populated `windows`, `backWins`, `keys`, and `backKeys` on `LineEntry` ([networkLines.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkLines.ts#L579-L584)). None of L4's four steps have been done yet; L4 meets `T-6017` only in [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L151) on disjoint rows (R37 vs R22/R23/R48).
+
+VERDICT: simplest
+L4 is pure cleanup and moving the last two readers onto the single source (`line_polylines`/`lineRails`), deleting `EntryRow`/`lineRows` ([lineRows.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineRows.ts#L9-L91)), `cachedLineRows`/`lrByLine` ([networkLines.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkLines.ts#L106-L113)), and the `faded`/`extra` blocks of `line_run_rows` ([runrows.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/runrows.rs#L96-L110), [runRows.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/runRows.ts#L19-L37)).
+
+2. edit time ok
+Dropping `faded` and `extra` removes `line_windows` and `terminal_alt_ends` work from `line_run_rows`, and deleting `cachedLineRows`/`lrByLine` removes `runRows`-to-path matching on network builds. (Keep `ClockRender.lineRails` inside the clock worker—do not post its point buffers to the main thread for `TrackInspector.tsx`.)
+
+3. derived state: none
+L4 only removes derived state (`lineRowsOfRow` WeakMap, `lrByLine`, `RunRows.faded`, `RunRows.extra`).
+
+4. visible: as asked
+No unintended visible change. (Reading `lineRails` in `OneTrackPanel` will also list planned lines that do not run yet on their planned tracks, matching the whole-piece `TrackInspector` panel.)
+
+4b. limits: ok
+No fixed speed/memory stop rule and no penalty, rule, or test limit removed.
+
+5. gaps: five fixes needed before launch:
+- **`TrackInspector.tsx` worker boundary:** `ClockRender.lineRails` and `edgeRails` stay inside the clock worker and are stripped before `postMessage` ([clockMain.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockMain.ts#L879), [protocolState.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/protocolState.ts#L507-L511)). `OneTrackPanel` ([TrackInspector.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/TrackInspector.tsx#L126-L129)) runs on the main thread reading `world.value!`, which has neither `lineRails` nor track `keys` (needed to map `LineRails`'s `key` to `OneTrack.slot`). Specify the main-thread path (e.g. an on-demand worker query reading `lineRails`+`edgeRails`, or a compact per-track/per-line index without points).
+- **`networkMarks.ts` `pathTrack` guard-key hazard:** [networkMarks.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkMarks.ts#L484-L509) can read `c.windows`, `c.backWins`, `c.keys`, and `c.backKeys` already on `lb.linesSeen` ([networkLines.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkLines.ts#L579-L584)). For `pathTrack[pathN]`, gate on the piece (`ec?.more?.length ? trackOf(e, key) + 1 : 0`), NOT `!(q.flags & LINE_PAIR)`: in [trainGuard.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trainGuard.ts#L809) a mirrored two-way line's return run shares run 0's `PT[k] = 0`, so a one-way line on the same plain double must also get `0` or their trains get different guard keys and pass through each other. Also delete now-dead `EntryRow`/`entryOf`/`LineRows`/`lineRows` ([lineRows.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineRows.ts#L9-L91)) and `lineRowsOfRow`/`cachedLineRows`/`lrByLine` ([networkLines.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkLines.ts#L12)).
+- **Breaking callers/tests missing from plan:**
+  - [crossover_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossover_tests.rs#L1770-L1786) (`run_rows_extra` and assertions at lines 1838, 1856-1869, 1901, 1925, 1945) skips 3 blocks and reads the 4th (`extra`) from `line_run_rows`; it will panic/fail and must move to `line_polylines` (`LINE_ALT`) or `terminal_alt_ends`. (`TerminalAlt.rows` in [crossovers.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossovers.rs#L1971) is still read by [polylines.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/polylines.rs#L668), so keep it and update the comment at `crossovers.rs:1977`.)
+  - [clockPatchLines.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockPatchLines.ts#L96) and [clockPatchLines.test.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockPatchLines.test.ts#L139) (and line 283) construct `RunRows` with `faded: []` and will fail typecheck when `faded` is removed.
+- **R37 Code column:** [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L151) still needs `app/map/networkEdges.ts` `railPoints` because `railPoints` is still live for `rail_polylines` ([networkEdges.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkEdges.ts#L252)); add `app/workers/railPolylines.ts` `lineRailsOf` / `app/map/networkLines.ts` `rowStrokes` without dropping `railPoints`.
+- **Done command:** `line_run_rows`'s wire format changes across Rust/TS, so add `agent_cargo.py wasm`, `npx vite-node src/workers/clockPatchLines.test.ts`, a quick game check of `OneTrackPanel` ("Lines here"), and `node trainworld/checks/gates.mjs --change refactor`.
+
+CHECK: PASS WITH FIXES
