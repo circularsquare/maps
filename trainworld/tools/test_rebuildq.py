@@ -239,18 +239,140 @@ class WorldAllowance(unittest.TestCase):
         self.assertEqual(job_env.get(rebuildq.ledger.POOL_ENV), "world")
 
     def test_check_refuses_min_above_world_pool(self):
-        from unittest import mock
         script = self.root / "x.py"
         script.write_text("", encoding="utf-8")
         ok = {"id": "ok", "what": "x", "cmd": ["{py}", str(script)], "cores": 8, "min": 4}
         bad_min = {"id": "badmin", "what": "x", "cmd": ["{py}", str(script)], "cores": 8, "min": 7}
         bad_cores = {"id": "badcores", "what": "x", "cmd": ["{py}", str(script)], "cores": 8}
-        with mock.patch.object(rebuildq, "load_queue", return_value=[ok]):
-            self.assertEqual(rebuildq.check(), 0)
-        with mock.patch.object(rebuildq, "load_queue", return_value=[bad_min]):
-            self.assertEqual(rebuildq.check(), 1)
-        with mock.patch.object(rebuildq, "load_queue", return_value=[bad_cores]):
-            self.assertEqual(rebuildq.check(), 1)
+        for job, want in ((ok, 0), (bad_min, 1), (bad_cores, 1)):
+            rebuildq.QUEUE.write_text(json.dumps({"world_cores": 6, "jobs": [job]}), encoding="utf-8")
+            self.assertEqual(rebuildq.check(), want)
+
+
+class WorldCores(unittest.TestCase):
+    """T-6083: top-level world_cores sizes every {cores} job without its own cores; explicit cores stays."""
+
+    def setUp(self):
+        from unittest import mock
+        import collections
+        self.root = testroot.make(self)
+        rebuildq.STATE_DIR.mkdir(parents=True)
+        self.script = self.root / "x.py"
+        self.script.write_text("", encoding="utf-8")
+        usage = collections.namedtuple("usage", "total used free")
+        for obj, name, val in ((rebuildq.ledger, "load_waiting", []),
+                               (rebuildq.shutil, "disk_usage", usage(0, 0, 200e9))):
+            p = mock.patch.object(obj, name, return_value=val)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def write_q(self, data):
+        rebuildq.QUEUE.write_text(json.dumps(data), encoding="utf-8")
+
+    def dyn_job(self, jid="dyn", **kw):
+        return {"id": jid, "task": "T-1", "what": "dynamic", "cmd": ["{py}", str(self.script), "--jobs", "{cores}"], **kw}
+
+    def fixed_job(self, jid="fix", cores=1, **kw):
+        return {"id": jid, "task": "T-2", "what": "fixed", "cmd": ["{py}", str(self.script)], "cores": cores, **kw}
+
+    def test_job_cores_resolution(self):
+        self.assertEqual(rebuildq.job_cores(self.dyn_job(), 6), (6, 4))
+        self.assertEqual(rebuildq.job_cores(self.dyn_job(), 4), (4, 4))
+        self.assertEqual(rebuildq.job_cores(self.dyn_job(), 2), (2, 2))
+        self.assertEqual(rebuildq.job_cores(self.dyn_job(min=2), 6), (6, 2))
+        self.assertEqual(rebuildq.job_cores(self.dyn_job(min=2), 4), (4, 2))
+        self.assertEqual(rebuildq.job_cores(self.dyn_job(min=5), 4), (4, 4))
+        # explicit cores wins even when cmd uses {cores}
+        self.assertEqual(rebuildq.job_cores(self.dyn_job(cores=3), 6), (3, 3))
+        self.assertEqual(rebuildq.job_cores(self.dyn_job(cores=3, min=2), 6), (3, 2))
+        self.assertEqual(rebuildq.job_cores(self.fixed_job(cores=1), 6), (1, 1))
+        # no cores and no {cores} -> None
+        self.assertEqual(rebuildq.job_cores({"id": "bare", "cmd": ["{py}", str(self.script)]}, 6), (None, None))
+
+    def test_why_not_uses_effective_min(self):
+        from unittest import mock
+        self.write_q({"world_cores": 4, "jobs": [self.dyn_job()]})
+        # world pool has 2 used of 6 (4 left); dyn job with world_cores=4 has min=min(4,4)=4 -> fits
+        claims = [{"name": "hand", "cores": 2, "pool": "world"}]
+        with mock.patch.object(rebuildq.ledger, "load", return_value=(10, claims)), \
+                mock.patch.object(rebuildq.ledger, "prune", side_effect=lambda cs: (cs, [])):
+            self.assertIsNone(rebuildq.why_not(self.dyn_job(), []))
+        # world_cores=2 -> min=min(4,2)=2 -> fits when 4 are used in pool (2 left)
+        self.write_q({"world_cores": 2, "jobs": [self.dyn_job()]})
+        claims4 = [{"name": "hand", "cores": 4, "pool": "world"}]
+        with mock.patch.object(rebuildq.ledger, "load", return_value=(10, claims4)), \
+                mock.patch.object(rebuildq.ledger, "prune", side_effect=lambda cs: (cs, [])):
+            self.assertIsNone(rebuildq.why_not(self.dyn_job(), []))
+        # world_cores=6 -> min=4 -> waits when 4 are used in pool
+        self.write_q({"world_cores": 6, "jobs": [self.dyn_job()]})
+        with mock.patch.object(rebuildq.ledger, "load", return_value=(10, claims4)), \
+                mock.patch.object(rebuildq.ledger, "prune", side_effect=lambda cs: (cs, [])):
+            got = rebuildq.why_not(self.dyn_job(), [])
+            self.assertIn("it needs 4", got)
+
+    def test_exec_job_claims_world_cores_and_min(self):
+        import subprocess
+        from unittest import mock
+        self.write_q({"world_cores": 4, "jobs": [self.dyn_job(min=2), self.fixed_job(cores=1)]})
+        claims = []
+        real = subprocess.run
+
+        def fake_run(args, **kw):
+            if args[0] == "git":
+                return real(args, **kw)
+            if str(rebuildq.CORES) in map(str, args) and "claim" in args:
+                claims.append(list(map(str, args)))
+                return subprocess.CompletedProcess(args, 0, stdout="4\n", stderr="")
+            return subprocess.CompletedProcess(args, 0)
+
+        with mock.patch.object(rebuildq.subprocess, "run", fake_run), \
+                mock.patch.object(rebuildq.inbox, "send", return_value="world"), \
+                mock.patch.dict(os.environ, {"TW_SIM_DIR": str(self.root / "sim")}):
+            rebuildq.exec_job("dyn")
+            rebuildq.exec_job("fix")
+        self.assertEqual(claims[0][claims[0].index("claim") + 1], "4")
+        self.assertEqual(claims[0][claims[0].index("--min") + 1], "2")
+        self.assertEqual(claims[1][claims[1].index("claim") + 1], "1")
+        self.assertEqual(claims[1][claims[1].index("--min") + 1], "1")
+
+    def test_status_shows_effective_cores(self):
+        import contextlib
+        import io
+        from unittest import mock
+        self.write_q({"world_cores": 4, "jobs": [self.dyn_job(), self.fixed_job(cores=3)]})
+        with mock.patch.object(rebuildq.ledger, "load", return_value=(16, [])), \
+                mock.patch.object(rebuildq.ledger, "prune", return_value=([], [])):
+            buf_json = io.StringIO()
+            with contextlib.redirect_stdout(buf_json):
+                rebuildq.status(as_json=True)
+            data = json.loads(buf_json.getvalue())
+            self.assertEqual(data["world_cores"], 4)
+            self.assertEqual({j["id"]: j["cores"] for j in data["jobs"]}, {"dyn": 4, "fix": 3})
+
+            buf_txt = io.StringIO()
+            with contextlib.redirect_stdout(buf_txt):
+                rebuildq.status(as_json=False)
+            txt = buf_txt.getvalue()
+            self.assertIn("world_cores: 4", txt)
+            self.assertRegex(txt, r"dyn\s+ready\s+4\s+T-1")
+            self.assertRegex(txt, r"fix\s+ready\s+3\s+T-2")
+
+    def test_check_world_cores_and_omitted_job_cores(self):
+        # valid: {cores} job without cores + fixed job with cores
+        self.write_q({"world_cores": 6, "jobs": [self.dyn_job(), self.fixed_job(cores=1)]})
+        self.assertEqual(rebuildq.check(), 0)
+        self.write_q({"world_cores": 4, "jobs": [self.dyn_job(min=5)]})
+        self.assertEqual(rebuildq.check(), 0)
+        # missing world_cores refused even when every job has explicit cores
+        self.write_q({"jobs": [self.fixed_job(cores=1)]})
+        self.assertEqual(rebuildq.check(), 1)
+        # out-of-range or non-int world_cores refused
+        for bad_wc in (0, -1, 7, "6", True):
+            self.write_q({"world_cores": bad_wc, "jobs": [self.dyn_job()]})
+            self.assertEqual(rebuildq.check(), 1, f"should refuse world_cores={bad_wc!r}")
+        # non-{cores} job without cores refused
+        self.write_q({"world_cores": 6, "jobs": [{"id": "nocores", "what": "x", "cmd": ["{py}", str(self.script)]}]})
+        self.assertEqual(rebuildq.check(), 1)
 
 
 class RealTreeRefused(unittest.TestCase):

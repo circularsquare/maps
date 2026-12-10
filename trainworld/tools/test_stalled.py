@@ -37,7 +37,7 @@ class Stalled(unittest.TestCase):
         self.state = {"jobs": {}}
 
     def write(self, jobs):
-        rebuildq.QUEUE.write_text(json.dumps({"jobs": jobs}), encoding="utf-8")
+        rebuildq.QUEUE.write_text(json.dumps({"world_cores": 6, "jobs": jobs}), encoding="utf-8")
         rebuildq.STATE_DIR.mkdir(parents=True, exist_ok=True)
         rebuildq.STATE.write_text(json.dumps(self.state), encoding="utf-8")
 

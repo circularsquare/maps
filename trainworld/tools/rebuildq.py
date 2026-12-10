@@ -11,13 +11,15 @@ started one at a time when the core ledger has room, so free compute does queued
 
 The queue is notes/rebuildq.json in the main tree, edited by hand, top job first:
 
-    {"jobs": [{
+    {"world_cores": 6,                   cores (1..POOLS["world"]) for every {cores} job with no "cores" of its own
+     "jobs": [{
       "id": "t1988-air",                 short and unique; its claim in cores.py is rq-<id>
       "task": "T-1988",
       "what": "every market pack's airports and direct routes refreshed",
       "cmd": ["{py}", "-I", "trainworld/pipeline/market_zones.py", "--air"],
                                          run from the maps root; {py} the venv's python, {cores} the cores granted
-      "cores": 2, "min": 2,              cores wanted, and the fewest it will start with (default: cores)
+      "cores": 2, "min": 2,              optional when cmd uses {cores} (then wants world_cores, starts with min(min or 4, world_cores));
+                                         a job with its own "cores" keeps it (default min: cores)
       "writes": ["packs", "registry"],   what it writes; two jobs sharing a tag never run at once ("packs" meets
                                          "packs:<anything>")
       "locks": "packs",                  "packs" (default when writes has packs): the runner holds the world run's
@@ -88,6 +90,7 @@ CORES = _maps / "cores.py"      # this tree's copy; any copy uses the main tree'
 ROOT_PATHS = ("MAPS", "TW", "QUEUE", "WORK", "STATE_DIR", "STATE", "STOP", "LOGS", "PY")
 TICK_S = int(os.environ.get("REBUILDQ_TICK", 60))
 WORLD_POOL = "world"            # pool name in cores.py POOLS (6 cores, day and night)
+DEFAULT_MIN = 4                 # default minimum cores for a {cores} job sized by world_cores
 MIN_FREE_GB = float(os.environ.get("REBUILDQ_MIN_FREE_GB", 60))
 FLOOR_GB = 5
 # a fault of the machinery the job runs on, not of the job (world_run.py prints RUN FAULT; a sim/ copy that won't build)
@@ -144,11 +147,43 @@ def is_night(t=None):
     return h >= NIGHT[0] or h < NIGHT[1]
 
 
-def load_queue():
+def load_queue_data():
     try:
-        return shared_lock.read_json(paths().QUEUE).get("jobs", [])
+        return shared_lock.read_json(paths().QUEUE)
     except FileNotFoundError:
-        return []
+        return {}
+
+
+def load_queue():
+    return load_queue_data().get("jobs", [])
+
+
+def load_world_cores():
+    return load_queue_data().get("world_cores")
+
+
+def _is_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def uses_cores(job):
+    cmd = job.get("cmd")
+    return isinstance(cmd, list) and any("{cores}" in str(a) for a in cmd)
+
+
+def job_cores(job, world_cores=None):
+    """(want, min) cores for `job`. A job with its own `cores` keeps it; a `{cores}` job with no `cores` wants
+    `world_cores` and starts with min(its `min` or DEFAULT_MIN, world_cores)."""
+    if "cores" in job:
+        want = job["cores"]
+        return want, job.get("min", want)
+    if uses_cores(job):
+        wc = load_world_cores() if world_cores is None else world_cores
+        if wc is None:
+            return None, None
+        low = job.get("min", DEFAULT_MIN)
+        return wc, min(low, wc) if _is_int(low) and _is_int(wc) else low
+    return None, None
 
 
 def load_state():
@@ -308,7 +343,7 @@ def snapshot():
     return rows, st
 
 
-def why_not(job, rows):
+def why_not(job, rows, world_cores=None):
     """None if the job may start now, else the first rule that stops it; the claim is the exec's."""
     q = paths()
     if q.STOP.exists():
@@ -336,7 +371,9 @@ def why_not(job, rows):
     pool_cap = ledger.POOLS[WORLD_POOL]
     pool_held = ledger.claimed(claims, WORLD_POOL)
     free = cap - ledger.claimed(claims)
-    need = job.get("min", job["cores"])
+    _, need = job_cores(job, world_cores)
+    if need is None:
+        return f"{job['id']} has no cores and world_cores is not set"
     if need > pool_cap - pool_held:
         return f"{WORLD_POOL} pool uses {pool_held} of {pool_cap}; it needs {need}"
     if need > free:
@@ -596,6 +633,9 @@ def exec_job(jid, spawn=None):
     job = next((j for j in load_queue() if j["id"] == jid), None)
     if job is None:
         return f"no job {jid}"
+    want, low = job_cores(job)
+    if want is None or low is None:
+        return f"{jid}: no cores (world_cores is not set)"
     q = paths()
     q.LOGS.mkdir(parents=True, exist_ok=True)
     log = q.LOGS / f"{jid}-{now().strftime('%Y%m%d-%H%M%S')}.log"
@@ -615,8 +655,8 @@ def exec_job(jid, spawn=None):
         st["jobs"].pop(jid, None)
     name = f"rq-{jid}"
     pool_env = {**os.environ, ledger.POOL_ENV: WORLD_POOL}
-    r = subprocess.run([sys.executable, str(CORES), "claim", str(job["cores"]), name, "--pid", str(os.getpid()),
-                        "--min", str(job.get("min", job["cores"])), "--timeout", "0", f"rebuildq {jid}: {job['what']}"[:120]],
+    r = subprocess.run([sys.executable, str(CORES), "claim", str(want), name, "--pid", str(os.getpid()),
+                        "--min", str(low), "--timeout", "0", f"rebuildq {jid}: {job['what']}"[:120]],
                        capture_output=True, text=True, encoding="utf-8", errors="replace", env=pool_env,
                        creationflags=NO_WINDOW if os.name == "nt" else 0)
     if r.returncode != 0:
@@ -747,19 +787,21 @@ def age(t):
 
 
 def status(as_json):
+    wc = load_world_cores()
     rows, st = snapshot()
     top = top_ready(rows)
-    gate = why_not(top, rows) if top else None
+    gate = why_not(top, rows, wc) if top else None
     out = []
     for j, s, why in rows:
         rec = st["jobs"].get(j["id"]) or {}
         if j is top:
             why = gate or "starts at the next tick"
-        out.append({"id": j["id"], "task": j.get("task"), "what": j["what"], "cores": j["cores"], "status": s,
+        want, _ = job_cores(j, wc)
+        out.append({"id": j["id"], "task": j.get("task"), "what": j["what"], "cores": want, "status": s,
                     "why": why, "started": rec.get("started"), "ended": rec.get("ended"), "log": rec.get("log")})
     if as_json:
         ended = sorted((r for r in out if r["ended"]), key=lambda r: r["ended"])
-        print(json.dumps({"jobs": out, "running": [r for r in out if r["status"] == "running"],
+        print(json.dumps({"world_cores": wc, "jobs": out, "running": [r for r in out if r["status"] == "running"],
                           "queued": sum(r["status"] in ("ready", "blocked") for r in out),
                           "waits": sum(r["status"] == "waits" for r in out),
                           "last": ended[-1] if ended else None,
@@ -769,9 +811,11 @@ def status(as_json):
         print(f"no jobs in {paths().QUEUE}")
     for r in out:
         when = f" {age(r['ended'])} ago" if r["ended"] else (f" for {age(r['started'])}" if r["status"] == "running" else "")
-        print(f"{r['id']:22} {r['status']:8} {r['cores']:>2}  {r['task'] or '':7} {r['what'][:60]}{when}"
+        cores = "?" if r["cores"] is None else r["cores"]
+        print(f"{r['id']:22} {r['status']:8} {cores:>2}  {r['task'] or '':7} {r['what'][:60]}{when}"
               + (f"\n{'':24}{r['why']}" if r["why"] else ""))
-    print("runner: " + ("running" if shared_lock.is_held("rebuildq-runner", root=paths().TW) else "not running"))
+    wc_part = f", world_cores: {wc}" if wc is not None else ""
+    print("runner: " + ("running" if shared_lock.is_held("rebuildq-runner", root=paths().TW) else "not running") + wc_part)
 
 
 def refused_flag(script, flag):
@@ -829,15 +873,22 @@ def check_command(jid, cmd):
 
 
 def check():
-    jobs, bad, seen = load_queue(), [], set()
+    jobs, wc, bad, seen = load_queue(), load_world_cores(), [], set()
+    world_cap = ledger.POOLS[WORLD_POOL]
+    if wc is None:
+        bad.append(f"world_cores: missing (set 1..{world_cap})")
+    elif not _is_int(wc) or wc < 1 or wc > world_cap:
+        bad.append(f"world_cores: {wc!r} is outside 1..{world_cap} ({WORLD_POOL} pool)")
     for j in jobs:
         jid = j.get("id", "?")
         if jid in seen:
             bad.append(f"{jid}: twice")
         seen.add(jid)
-        for k in ("id", "what", "cmd", "cores"):
+        for k in ("id", "what", "cmd"):
             if k not in j:
                 bad.append(f"{jid}: no {k}")
+        if "cores" not in j and not uses_cores(j):
+            bad.append(f"{jid}: no cores")
         for k in set(j) - FIELDS:
             bad.append(f"{jid}: unknown field {k}")
         if j.get("kind", "rebuild") not in KINDS:
@@ -855,11 +906,14 @@ def check():
         if "asked" in j and not (isinstance(j["asked"], dict) and re.fullmatch(r"\d{4}-\d\d-\d\d", str(j["asked"].get("on")))
                                  and str(j["asked"].get("words") or "").strip()):
             bad.append(f"{jid}: asked is {{\"on\": \"YYYY-MM-DD\", \"words\": \"her words\"}}")
-        if isinstance(j.get("cores"), int) and j["cores"] > ledger.MACHINE:
-            bad.append(f"{jid}: {j['cores']} cores")
-        low = j.get("min", j.get("cores"))
-        world_cap = ledger.POOLS[WORLD_POOL]
-        if isinstance(low, int) and low > world_cap:
+        want, low = job_cores(j, wc)
+        if "cores" in j and (not _is_int(j["cores"]) or j["cores"] < 1):
+            bad.append(f"{jid}: cores {j['cores']!r}")
+        elif _is_int(want) and want > ledger.MACHINE:
+            bad.append(f"{jid}: {want} cores")
+        if "min" in j and (not _is_int(j["min"]) or j["min"] < 1):
+            bad.append(f"{jid}: min {j['min']!r}")
+        if _is_int(low) and low > world_cap:
             bad.append(f"{jid}: min {low} is above the {WORLD_POOL} pool's {world_cap} cores (can never start)")
     for j in jobs:
         for a in j.get("after", []):
