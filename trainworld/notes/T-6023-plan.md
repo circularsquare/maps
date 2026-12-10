@@ -1,9 +1,10 @@
 # T-6023 plan: stops split between runs by the one router everywhere
 
 **Calls made mid-build (orchestrator, 12-10; worker report r-9521af7c):**
-- A line with no path hint gets its run 0 from one new `Network::plain_run0`: the one router's cycle (`route_cycle`), `propose_cycle` when no existing-track cycle closes, vias from `hop_vias`/`line_vias`, Circle first when closing an open line or keeping a circle. `autofill_in` builds its no-hint skeleton through `net.legs` (with `way_limited`) and `plain_run0`, and aligns chords for one-way stops the skeleton bypasses; a line end counts as a stopped stop there (`i == 0 || stopped[i]`, the t3651 fix).
+- A line with no path hint gets both runs and the cost from one new `Network::plain_cycle` (the one router's cycle: `route_cycle`, then `propose_cycle` when no existing-track cycle closes (track-rules Part A, D1), vias from `hop_vias`/`line_vias`, Circle mode first for a Circle line, `Either` after). `autofill_in`'s skeleton is `order` minus `net.legs` (no second skeleton).
+- Close check (artifacts/trainworld/review/close-check-T-6023-2026-12-10.md) refused the chord (dot-product) test for a bypassed one-way leg stop. Design (artifacts/trainworld/review/t6023-bypassed-stop-design-2026-12-10.md): every one-way station is served by the run whose path in the one router's cycle passes it; a leg station neither run passes is routed once in each run and the run with fewer turn-backs wins, then the cheaper (T-4678's `one_way_insert` and T-3651's `leg_run` rule, moved onto the one router); track-rules row E23. The chord test, `use_run0`, `s2` and the line-end special case go.
 - `route_on_track` gates `simple_split` on `exact_closed`.
-- Net lines: every planned delete is done, but the change is +55 net non-test lines (plain_run0 +40, autofill_in +32), not the <= -20 written below: the old router call it replaces was one line, and the one-router split for a line with no hint is new code. Accepted at landing; the Deletes block's net-lines line now says +60.
+- Net lines: every planned delete is done; the one-router split for a hint-less line is new code, so net is about +35, not the <= -20 first written; the Deletes block's net-lines line says <= 60.
 
 Read-only round (Opus, 2026-12-09), against master c28f115ad (sim/ last changed by T-5684, 640b4bda0). Source:
 notes/T-5684-plan.md section 11 and notes/T-5684-design-2.md round 2. Paths are under `trainworld/sim/src/track/`. Nothing
