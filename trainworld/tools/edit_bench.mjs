@@ -98,7 +98,8 @@ function busyOn(a, b, cores) {
 }
 
 /** The game's Chrome runs above normal priority on its own cores, so the below-normal builds and checks other sessions
- * leave on the same cores take a smaller share of them (reserve_cores.ps1 keeps sessions' children below normal). */
+ * leave on the same cores take a smaller share of them (win_pin.py pins heavy tools below normal; an interactive
+ * session's light children run at normal priority on cores 2-15). */
 function boost(profile) {
   const ps = "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:TW_BOOST) } | ForEach-Object { try { (Get-Process -Id $_.ProcessId -ErrorAction Stop).PriorityClass = 'AboveNormal' } catch {} }";
   const go = () => { try { spawn('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, stdio: 'ignore', env: { ...process.env, TW_BOOST: profile.replace(/\//g, '\\') } }).on('error', () => {}); } catch { /* best effort */ } };

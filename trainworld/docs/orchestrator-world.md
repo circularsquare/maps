@@ -28,7 +28,7 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
   messages come to you directly as `[board, automatic]` messages; apply and mark them with `watch.py pending` /
   `watch.py handled` (pad notes still come over through `notes/handoff-world.md`; reports arrive directly as `[report, automatic]` messages).
 - Only it runs what reads notes/handoff.md's Orchestrator line: the board watch (never run the watch loop), the board's
-  orchestrator name, reserve_cores.ps1, the code guard, the reminder after compacting. So re-read this
+  orchestrator name, the code guard, the reminder after compacting. So re-read this
   doc and notes/handoff-world.md after compacting, and never edit code yourself (brief a worker in a tree).
 - Builders are tw-builder subagents started through builder.py (claude_agent.py is the fallback), or Gemini ones
   through gemini_agent.py (`reports.py list`); helpers are Agent-tool subagents

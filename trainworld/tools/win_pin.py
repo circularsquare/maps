@@ -1,18 +1,22 @@
-"""Windows spawn-time process pinning off Anita's reserved bottom cores (T-5179).
+"""Windows spawn-time process pinning off Anita's reserved bottom cores (T-5179, T-6035).
 
-Pins the current process (or a target --pid, e.g. from checks/cores.mjs) at startup so every child
-(cargo, rustc, wasm-pack, link.exe, git, chrome, node) inherits:
-  - CPU affinity off the reserved bottom cores (reading cores.json cap, always reserving at least cores 0-1;
-    preserves an already narrower non-reserved affinity mask unless an explicit mask is given)
-  - BelowNormal (or Idle) CPU priority class (never raises Idle back up)
-  - VeryLow IO priority (NtSetInformationProcess ProcessIoPriority=33)
+Three roots pin at startup so Windows inheritance carries the affinity mask (and lowered CPU/IO priority)
+to every child process without a polling loop:
+  - Session root: `--session` / `pin_session()` pins the nearest ancestor `claude.exe` off reserved cores
+    (Normal raised to AboveNormal; BelowNormal/Idle kept) from the SessionStart hook.
+  - Detached-run root: `--ancestor cmd.exe` pins `tools/country/start_hidden.ps1`'s WMI `cmd.exe`
+    (BelowNormal, VeryLow IO) before running the job's `.cmd`.
+  - Self-pinning tools (`pin_self`, `pin_claimed`, `checks/cores.mjs`): pin builds and browser checks
+    at BelowNormal/Idle CPU and VeryLow IO priority.
 
 Also shares artifacts/trainworld/check-cores.json with checks/cores.mjs so builds (agent_cargo.py,
 snap8800.py, snap_wasm.py) and browser checks pick mutually disjoint subsets of cores.
 
 CLI:
-  python trainworld/tools/win_pin.py [--pid PID] [--mask 0xFFFC] [--priority below_normal|idle]
-                                     [--io-priority very_low|low] [--json]
+  python trainworld/tools/win_pin.py [--pid PID] [--mask 0xFFFC] [--priority above_normal|below_normal|idle]
+                                     [--io-priority very_low|low|normal] [--json]
+  python trainworld/tools/win_pin.py --session [--json]
+  python trainworld/tools/win_pin.py --ancestor NAME [--mask 0xFFFC] [--priority ...] [--io-priority ...] [--json]
   python trainworld/tools/win_pin.py --query [--pid PID] [--json]
 """
 
@@ -25,9 +29,15 @@ import pathlib
 import sys
 import time
 
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+_TOOLS_DIR = pathlib.Path(__file__).resolve().parent
+_TREE_ROOT = pathlib.Path(__file__).resolve().parents[2]
+for _p in (str(_TOOLS_DIR), str(_TREE_ROOT)):
+    if _p not in sys.path:
+        sys.path.append(_p)
+import cores  # noqa: E402
 import twpaths  # noqa: E402
 
+ABOVE_NORMAL_PRIORITY_CLASS = 0x00008000
 BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
 IDLE_PRIORITY_CLASS = 0x00000040
 NORMAL_PRIORITY_CLASS = 0x00000020
@@ -46,6 +56,7 @@ _REGISTRY_LOCK_STALE_SEC = 10.0
 _REGISTRY_LOCK_WAIT_SEC = 2.0
 
 _PRIORITY_MAP = {
+    "above_normal": ABOVE_NORMAL_PRIORITY_CLASS,
     "below_normal": BELOW_NORMAL_PRIORITY_CLASS,
     "idle": IDLE_PRIORITY_CLASS,
 }
@@ -80,7 +91,7 @@ def read_cap(path=None):
 
 
 def compute_reserved(total_cores, cap, min_reserved=MIN_RESERVED):
-    """Number of bottom logical cores reserved for Anita (matches tools/ops/reserve_cores.ps1)."""
+    """Number of bottom logical cores reserved for Anita (matches checks/cores.mjs)."""
     if total_cores <= 1:
         return 0
     if total_cores == 2:
@@ -182,6 +193,51 @@ def _win_apis():
     return ctypes, k32, ntdll
 
 
+def _process_image_name(pid):
+    """Return the image basename (e.g. 'claude.exe') for pid, or None."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.OpenProcess.restype = wintypes.HANDLE
+    k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k32.CloseHandle.restype = wintypes.BOOL
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    k32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+    k32.QueryFullProcessImageNameW.argtypes = [
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        wintypes.LPWSTR,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    h = k32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+    if not h:
+        return None
+    try:
+        buf = ctypes.create_unicode_buffer(1024)
+        size = wintypes.DWORD(len(buf))
+        if not k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
+            return None
+        return os.path.basename(buf.value[: size.value])
+    finally:
+        k32.CloseHandle(h)
+
+
+def nearest_ancestor(name, pid=None):
+    """First ancestor pid whose image basename equals name (case-insensitive), else None."""
+    if not name:
+        return None
+    target = name.lower()
+    start = os.getpid() if pid is None else int(pid)
+    for anc in cores.ancestors(start):
+        img = _process_image_name(anc)
+        if img and img.lower() == target:
+            return anc
+    return None
+
+
 def _open_handle(k32, pid, access):
     if pid is None or int(pid) == os.getpid():
         return k32.GetCurrentProcess(), False
@@ -264,10 +320,11 @@ def pin_process(pid=None, mask=None, priority="below_normal", io_priority="very_
             prio_ok = True
             final_prio = cur_prio
             if want_prio:
-                # Never raise Idle up to BelowNormal; only lower or set Idle.
+                # Never raise BelowNormal/Idle; above_normal only raises Normal (keeps claude_agent workers lowered).
                 should_set = (
                     (want_prio == IDLE_PRIORITY_CLASS and cur_prio != IDLE_PRIORITY_CLASS)
                     or (want_prio == BELOW_NORMAL_PRIORITY_CLASS and cur_prio not in (BELOW_NORMAL_PRIORITY_CLASS, IDLE_PRIORITY_CLASS))
+                    or (want_prio == ABOVE_NORMAL_PRIORITY_CLASS and cur_prio == NORMAL_PRIORITY_CLASS)
                 )
                 if should_set:
                     prio_ok = bool(k32.SetPriorityClass(h, want_prio))
@@ -319,6 +376,19 @@ def pin_process(pid=None, mask=None, priority="below_normal", io_priority="very_
 def pin_self(mask=None, priority="below_normal", io_priority="very_low"):
     """Pin the current process at startup."""
     return pin_process(None, mask=mask, priority=priority, io_priority=io_priority)
+
+
+def pin_session():
+    """Pin the nearest ancestor claude.exe off reserved cores (Normal -> AboveNormal). Silent, fails open."""
+    if sys.platform != "win32":
+        return {"pinned": False, "skipped": "non-win32"}
+    try:
+        pid = nearest_ancestor("claude.exe")
+        if pid is None:
+            return {"pinned": False, "skipped": "no-ancestor"}
+        return pin_process(pid, priority="above_normal", io_priority=None)
+    except Exception as e:
+        return {"pinned": False, "error": str(e)}
 
 
 @contextlib.contextmanager
@@ -459,13 +529,23 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Pin a Windows process off reserved bottom cores.")
     ap.add_argument("--pid", type=int, default=None, help="target PID (default: current process)")
     ap.add_argument("--mask", type=_parse_int, default=None, help="explicit affinity mask (decimal or 0x hex)")
-    ap.add_argument("--priority", choices=("below_normal", "idle"), default="below_normal")
+    ap.add_argument("--priority", choices=("above_normal", "below_normal", "idle"), default="below_normal")
     ap.add_argument("--io-priority", choices=("very_low", "low", "normal"), default="very_low")
+    ap.add_argument("--session", action="store_true", help="pin nearest ancestor claude.exe (Normal -> AboveNormal)")
+    ap.add_argument("--ancestor", default=None, help="pin nearest ancestor process with this image basename")
     ap.add_argument("--query", action="store_true", help="only query current affinity/priority/IO priority")
     ap.add_argument("--json", action="store_true", help="print result as JSON")
     args = ap.parse_args(argv)
     if args.query:
         res = query_process(args.pid)
+    elif args.session:
+        res = pin_session()
+    elif args.ancestor:
+        pid = nearest_ancestor(args.ancestor)
+        if pid is None:
+            res = {"pinned": False, "skipped": "no-ancestor", "ancestor": args.ancestor}
+        else:
+            res = pin_process(pid=pid, mask=args.mask, priority=args.priority, io_priority=args.io_priority)
     else:
         res = pin_process(pid=args.pid, mask=args.mask, priority=args.priority, io_priority=args.io_priority)
     if args.json:

@@ -43,11 +43,11 @@ function Lock-Hold([int]$seconds) {
   }
 }
 
-# Terminal hosts and claude.exe always end on every core at AboveNormal (T-4623, what reserve_cores.ps1 -All keeps): a
-# stored mask can be a narrowed one (another hold's, or an old pin), and her typing path must never keep it.
+# Terminal hosts always end on every core at AboveNormal (T-4623): a stored mask can be a narrowed one, and her typing
+# path must never keep it. claude.exe masks return through Restore-State so session pins stay off cores 0-1 (T-6035).
 function Reset-Terminals {
   $all = ([int64]1 -shl [Environment]::ProcessorCount) - 1
-  foreach ($p in (Get-Process -Name WindowsTerminal, OpenConsole, claude -ErrorAction SilentlyContinue)) {
+  foreach ($p in (Get-Process -Name WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue)) {
     try {
       if ([int64]$p.ProcessorAffinity -ne $all) { $p.ProcessorAffinity = [IntPtr]$all }
       if ($p.PriorityClass -ne 'AboveNormal') { $p.PriorityClass = 'AboveNormal' }

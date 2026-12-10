@@ -45,7 +45,7 @@ const writeRegistry = (r) => {
   } catch { /* best effort */ }
 };
 
-// At least cores 0-1 stay Anita's; follows cores.json cap (matches tools/ops/reserve_cores.ps1 and tools/win_pin.py).
+// At least cores 0-1 stay Anita's; follows cores.json cap (matches tools/win_pin.py).
 const MIN_RESERVED = 2;
 
 export function readReserved(total = cpus().length) {
