@@ -419,15 +419,15 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   using it, a row using it is claimed by another live run, or a run holds it; each is judged again holding its extract
   lock, so no run starts reading it meanwhile. A `--root` scratch run never deletes an extract a row of the real plan
   uses. Caches on disk before any run, and the small `.admin.fgb`, stay. `--keep-downloads` keeps them all.
-- **The 10 GB cap** (Anita 12-08): the OSM downloads kept in `data/raw/osm` (every extract's `.osm.pbf` and caches
-  together) never come to more than `osm_sweep.KEEP_MAX`, 10 GB; there is no flag past it. Before anything is
+- **The 15 GB cap** (Anita 12-08 at 10 GB, raised 12-10): the OSM downloads kept in `data/raw/osm` (every extract's
+  `.osm.pbf` and caches together) never come to more than `osm_sweep.KEEP_MAX`, 15 GB; there is no flag past it. Before anything is
   downloaded, reset or backed up, a run adds up what is on disk now and, for each extract it reads (its rows to build)
   and each one another live run's claimed rows still read, the size it will have: as on disk when every cache is there,
   else its `.osm.pbf` (on disk, else Geofabrik's size from a HEAD, nothing downloaded) times 2.2 (`CACHE_RATIO`: the
   caches are 1.2 times the `.osm.pbf`, Russia's measured 1.18). Over the cap, or a size Geofabrik did not give, it
   exits `refused, nothing changed`, naming each extract and its size and the other extracts' total, and says to split
   the run by region (`--rows` of fewer extracts); `plan` prints the same line. Russia's ten extracts come to 9.3 GB,
-  so a whole Russia run fits only with under 0.7 GB of other extracts on disk.
+  so a whole Russia run fits only with under 5.7 GB of other extracts on disk.
   Then, `pipeline/osm_sweep.py` (also `world_run.py sweep-osm [--dry-run]`) deletes the downloads
   that were there before too (`.osm.pbf` and every cache) of each extract whose plan rows are all shipped, unless a
   rebuild-queue job that has not ended clean names one of those rows (a row id or country code in its command; a

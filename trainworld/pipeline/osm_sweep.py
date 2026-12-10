@@ -16,7 +16,7 @@ from pathlib import Path
 
 CACHES = (".points.fgb", ".stations.fgb", ".areas.fgb", ".water.fgb", ".piers.fgb", ".ways2.npz")
 DOWNLOADS = (".osm.pbf",) + CACHES
-KEEP_MAX = 10e9  # the OSM downloads kept on disk at once, every extract's together (Anita 12-08); a bigger run is split
+KEEP_MAX = 15e9  # the OSM downloads kept on disk at once, every extract's together (Anita 12-08, raised 12-10); a bigger run is split
 CACHE_RATIO = 1.2  # an extract's caches against its .osm.pbf (Russia's ten: 1.18)
 
 

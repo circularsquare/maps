@@ -59,6 +59,9 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
   failed rows, one country, one solve), and runs only what the next decision needs.
 - Before a rerun, "Diagnosis before rerun" (docs/orchestrator.md), and `world_run.py plan <flags>` to see what its
   flags reset or redo (`--rebuild T-x` resets every row not yet `rebuilt_for` `T-x`).
+- A queue job that ended failed but whose rows shipped some other way (a re-gate, a later join) leaves the queue
+  file (her 12-10): its failed record blocks every job `after` it and keeps its OSM downloads against the cap. A
+  follow-up for a row parked in a run is queued without `after` on that run, which ends failed.
 - Look at every run about 5 minutes and 2 hours in (her 12-08: "if you see something weird u should act"; her 12-10:
   5 minutes and 2 hours "just in case"): its log and progress against where it should be by then. Runs also message
   their own trouble (the first short row, a step past an hour, the end).

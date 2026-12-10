@@ -68,7 +68,7 @@ then market_zones and local trips, the routed drives of the new places (market_d
 a freeze of the data for publishing (pipeline/freeze.py,
 T-928), status "shipped". Last, the downloads of each extract whose rows of the run all shipped or
 parked are deleted (T-5888). A run whose extracts would take the OSM downloads kept on disk past
-osm_sweep.KEEP_MAX (10 GB) is refused at its start, before anything is downloaded or reset: split it
+osm_sweep.KEEP_MAX (15 GB) is refused at its start, before anything is downloaded or reset: split it
 by region. Status and a record of
 times live in each row of pipeline/world_plan.json; a report a batch goes to
 ../artifacts/trainworld/world_run/<batch>/.
