@@ -54,7 +54,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5767 [P2] {L:world-tooling} World plan state build resumes per country after a crash
   - Context: Her 12-07 19:45: restart allowing partial progress. Since T-5756 a full rerun takes about 40 min with per-country gap-fill caches. Her 12-07 23:15: leave it; start only if a state rebuild crashes or runs past about 2 h, freeze or not. Estimate 60-90 min.
   - Goal: A rerun after a crash loads every country already finished and starts at the failed one; a test kills a build midway and resumes it.
-- T-5779 [P3] {L:world-tooling} Register step's zone summary uses more than one core
+- T-5779 [P3] {L:world-tooling} Register step's zone summary uses more than one core (taking, 2026-12-10, agent t5779)
   - Context: Spain's market-only join 12-07 (batch 20261207-221455) spent 46 of its 64 min in register, mostly zone_summary over all 4,826 packs on one core; every join pays it. Tooling freeze: after 12-14. Estimate 45 min.
   - Goal: zone_summary in register runs on the job's granted cores and only re-reads packs that changed; the next join's register step under 10 min.
 - T-5810 [P2] {L:world-tooling} No upper population limit for whole-unit rows
@@ -544,7 +544,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 4 of the line-drawing redesign (notes/draw-redesign-design.md L4): bandSweep.ts and lineBands' per-line layout go, worker imports and the t1799, t4153, t2222 checks and docs follow. About 75 min.
   - Goal: The old per-line band layout is gone and nothing reads it
   - Other: Plan: notes/draw-redesign-design.md
-- T-6088 [P1] {L:map-look} A train standing at a shunt turnback flickers
+- T-6088 [P1] {L:map-look} A train standing at a shunt turnback flickers (taking, 2026-12-10, agent t6088)
   - Context: Her 12-10 on 8800 9dbb618c: a train turning back on a crossover past the last station flickers between the two tracks for its whole stand (~30 game min). Diagnosis artifacts/trainworld/review/turnback-flicker-diagnosis-2026-12-10.md: TRAIN_VS heading chord folds over the reversal; T-6076 exposed it. About 40 min, Opus.
   - Goal: A train standing at a turnback draws on one track, steady, for its whole stand
 
@@ -659,6 +659,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 of notes/T-6080-plan.md (track-rules R55, her 12-10): each track stores one mark, set by you or automatic, at any count; the three count-based rules and their code go. tracks.rs, bundle_ways.rs, compile.rs voted_ways, platforms.rs place_flexible, snapshot.rs, save encode/decode; save level 13; old doubles off the default way load as set. One edit_bench NYC owed. About 85 min, Neon.
   - Goal: Each track is set or automatic at any count, from one stored mark, and the count-based direction rules are gone
   - Other: Plan: notes/T-6080-plan.md
+- T-6094 [P2] {L:track-rework} Removing a loop's middle stop makes a one-way stop
+  - Context: Her 12-10 (save scratch/t6073/fetched/her-helsinki-day-99-lines46-47.save, Line 47; shot review/her-8800-2026-12-10/line47-four-stops.png): removing Maekula 2 from a 4-stop line turns it into a loop and Southeast Harku into a one-way stop she can't make two-way; in exact mode adding the other direction drops the first. Her: come back once more lands.
+  - Goal: Removing a stop never turns a two-way stop one-way, and exact mode can give a stop both directions
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
   - Context: Landings in run order (notes/T-5537-reslice.md, Carbon's fixes in artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md): T-5685 (landed), T-5875, T-5970, T-5971, T-5684 (folds in T-5876), T-5686, T-5683, T-5877, T-5916 (after T-5486), T-5687. Closes when T-5687 lands. Stop edits stop reordering at T-5684; the landings after it are mechanical.
   - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.
@@ -717,6 +720,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6092 [P2] {L:checks} Agent runs recognise their own process, not a reused pid
   - Context: 12-10: a dead Neon run from 12-02 showed as running for 8 days, because its pid had been reused by a Chrome renderer of hers. gemini_agent.py stop would have taskkilled that Chrome tree. Store each pid with its process start time and check both (gemini_agent, claude_agent, cores.py claims). Real data-loss risk, so the tooling freeze allows it. About 30 min.
   - Goal: A run or core claim whose process is gone shows as gone, and stop never touches another program's process
+- T-6095 [P2] {L:checks} Unplanned-file notices skip tests and undeclared trees, one per tree (taking, 2026-12-10, agent t6095)
+  - Context: After T-6087 landed 12-10 the watch sent 21 notices: t6062 declared no files yet had all of them listed (its plan said an undeclared tree is skipped), test files were counted though overlap ignores them, and each file came as its own message. Fix overlap.mjs unplanned and watch.py unplanned_lines. About 20 min, Neon.
+  - Goal: The watch sends one unplanned line per tree, naming only non-test code files a declared launch left out
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.

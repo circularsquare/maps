@@ -109,6 +109,7 @@ Her own rewordings, and agent proposals she picked, oldest first. Each teaches m
 | 25 | 11-30 | No room to spread the tracks here. | No room to spread out tracks here. | small fixes count |
 | 26 | 12-02 | 0.5 beta (unranked). ...; Opens a copy in the beta; your 0.4 save stays untouched | 0.5 beta. ...; Opens a copy in the beta, leaving your 0.4 save as is | a detail belongs where it matters (unranked: leaderboard only); no semicolon joins |
 | 27 | 12-06 | Track at -1, 18 m under the water | 18m below surface | shorter, and "below" over "under the water" (unit spacing: section 5) |
+| 28 | 12-10 | (proposed) The track shifts sideways partway along the platform. Move the station at least 25 m away. | the first sentence only | "i dont really like when we tell the player what to do, it feels a bit forceful ... just giving information is good enough": a refusal says what is in the way, not what to do |
 
 The changelog's own before/after pairs are in `docs/changelog-style.md` "Examples from v0.4.7".
 
