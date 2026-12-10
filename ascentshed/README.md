@@ -74,3 +74,75 @@ mass, not pixel-count mass.
 elevation tiles (no auth) for quick land tests. For topo+bathy use GEBCO_2024:
 subset/export GeoTIFF at <https://download.gebco.net/>, drop it in
 `../data/ascentshed/`, then `python run_dem.py <that.tif> 1 <N>`.
+
+## Notes moved from agent memory (2026-11-30)
+
+The working record from the June sessions, kept as written.
+
+New project at `maps/ascentshed/` (started 2026-06-29). Inverse watershed: every
+cell labelled by the peak its steepest-ascent path reaches; basins carved into N
+territories of comparable integrated heft (relief analog of an equal-population
+map). Built from a Claude-web brief + a first-stab `~/Downloads/ascentshed.py`.
+
+Core files: `ascentshed.py` (pipeline + algorithms), `terrain.py` (synthetic +
+`load_dem` GeoTIFF loader), `run_synthetic.py` (validation → compare_synthetic.png).
+Run with **base Python 3.9 (C:\Python39)** — has rasterio 1.4.3, numpy 2.0, scipy,
+mpl. The maps venv was repaired on 2026-10-08 and imports rasterio 1.4.3 and geopandas too.
+
+**CORRECTED APPROACH (2026-06-29, user-driven):** equal-heft `balanced_regions`
+was a WRONG TURN — it colours cells by mass-balancing, not by where they flow up,
+so a "red" cell does not ascend to the red peak. Equal-heft and flow-faithful are
+mutually exclusive (topography sets region sizes; forcing equal size abandons flow).
+Also `simplify_basins`/`prune` remap each basin to its divide-TREE ancestor, which
+is often spatially distant → basins stranded as isolated inland islands (NOT a
+bathymetry/sea artifact — user proved it with inland islands far from any coast).
+
+**The faithful method is `agglomerate(label, tree, N, score='volume')`:** raw ascent
+basins → repeatedly merge the smallest-volume region into the neighbour across its
+highest saddle (shallowest divide = the massif it's a shoulder of), tie-break to the
+higher peak, on the basin ADJACENCY graph. Every merge is between touching regions
+⇒ every region is a single connected blob (verified 30/30 on Japan, max pieces=1).
+This is the user's own proposed algorithm and it is the inverse watershed, coarsened
+by significance; sizes are unequal (honest). Sea is NOT special — don't mask it;
+the whole tile (incl. seafloor) partitions. Runner: `run_territories.py`.
+`balanced_regions`/`seed_*`/`heft`/sea-masking are deprecated leftovers.
+
+**Render (`run_territories.py`, args: tif ds N [names0/1]):** region = HUE (random,
+reroll if within 4% of a bordering region), elevation = LIGHTNESS via a fixed
+piecewise-linear curve (`_ELEV_XP/_FP`, user-tuned: −12000→0 … 0→0.4 … 8000→1.0),
+saturation 0.6; HSV→RGB. Thin black coastline contour (z>base); small ^ marker +
+text label (60 biggest NAMED regions) at each region's summit. `load_dem` decimates
+on read (out_shape) so continent tiles fit memory. CJK font registered from
+asia1m/chinese.msyh.ttf so Japanese/Korean/Russian peak names render.
+
+**Peak naming (`peaknames.py`):** OSM `natural=peak`+name via Overpass (mirrors +
+429 retry/backoff, 5° chunks, cached to `<stem>_peaks.json`); each peak dropped on
+its region; region named after highest peak. Writes `<stem>_names.csv`. Continent
+scale = hundreds of chunks/slow → pass names=0 to skip (used for europe).
+
+Done so far: japan (ds2,N500,named), europe (ds4,N1500, lon −25..42 lat 34..72,
+no names — Alps/Pyrenees/Caucasus/Norway light up beautifully). Regions carved in
+data/ascentshed/gebco/. Possible next: full-res, more regions, name a sub-region,
+tune water darkness.
+
+**GEBCO workflow (done):** user downloaded global GEBCO_2026 GeoTIFF (~4GB zip →
+8 tiles of 90°×90° at 15 arc-sec, ~7.5GB) to ~/Downloads, extracted to
+`data/ascentshed/gebco_global/`, `gdalbuildvrt` (anaconda) → one seamless
+86400×43200 VRT, then `split_gebco.py` windows out regional GeoTIFFs to
+`data/ascentshed/gebco/`. Run: `python -u run_dem.py <region.tif> <downsample> <N> <min_prom_m>`.
+gdalbuildvrt is at C:\Users\anita\anaconda3\Library\bin (base py3.9 has no osgeo CLI).
+
+**Real-DEM gotchas (all fixed):** (1) heft must be CLIPPED land mass Σarea·max(z-sea,0),
+not raw Σz — raw goes negative over ocean. (2) Partition LAND basins only; sea is
+background, masked by elevation z<=base in the render (NOT by label, since a land
+basin includes submarine flank cells that must not be coloured). (3) Real DEM yields
+~1 basin/pixel-bump (160k for Japan @6M cells) → `simplify_basins(min_prom)` collapses
+low-prominence noise first (also needed or balanced_regions is unusably slow). (4)
+Seeds on tiny islands can't grow → slivers; fixed by component-proportional seeding +
+a post-growth merge of sub-(min_frac·target) territories (drops realised N a bit).
+Japan @ds2,N30,min_prom80 → CV 0.54, N=23; central Honshu massif is one big basin
+(caps CV). Output: japan_regions.png. Pipeline now O(basins), full-res regional feasible.
+
+Next: boundary smoothing (lacy at basin granularity), full-res runs, more regions,
+global-consistent stitch. See reference_asia1m_coastline for repo DEM/raster
+conventions and project_maps_untracked for gitignore of large intermediates.

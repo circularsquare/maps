@@ -20,4 +20,5 @@ for an unsupervised session. `spec.md` is the design record (numbered, DECIDED/P
 - **Judgement calls on sources are ours** (Anita, 2026-10-09): choose what reads closest to the
   language spoken at home, and lean towards splitting a lumped answer into named languages (by
   place from Glottolog or knowledge is fine, recorded as such). Write the call and why into
-  `sources/<cc>.md` instead of asking her.
+  `sources/<cc>.md` instead of asking her. Still ask her about colours she has opinions on,
+  shared-taxonomy changes with wide effects, and anything ethical.

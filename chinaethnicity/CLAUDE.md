@@ -37,5 +37,6 @@ Rules that are Anita's or that the build depends on:
   Sansha on the Paracels only). Raise such questions; do not settle them quietly.
 - Publishing follows the religiondots pattern (pmtiles to the `anitamaps` R2 bucket, page to
   the website repo) and has not been done. Do not commit or push without her say-so.
-- Serve with `npx serve`, never `python -m http.server` (PMTiles needs range requests).
+- View it through the maps server (`maps/serve.py`, localhost:8800; register it once with
+  `python serve.py add`): it speaks HTTP Range, which PMTiles needs. Never `python -m http.server`.
   `tiles.py` cannot replace the archive while a server holds it open.

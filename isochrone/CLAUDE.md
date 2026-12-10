@@ -129,7 +129,7 @@ Subagents never commit. Push a couple of times a session without asking (her glo
   by substance: a brief they can act on (goal, decisions made, scope, what done looks like), leave
   to stop or push back, problems relayed without blame, a short thanks when done.
 - **UI** follows the maps house style (riders/nycriders): bare title, dark panels, few words,
-  sentence-case labels, no transitions, every drawn number gets a hover. Panels show what can
+  sentence-case labels, every drawn number gets a hover. Panels show what can
   change; no explanatory or one-time text.
 - **Page text needs no sign-off for now** (Anita, 2026-11-06: "we're not at the stage where i
   care that much about text yet"). Write it to the User-facing text rules and land it; don't list

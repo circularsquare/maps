@@ -123,4 +123,12 @@ Between spawns, do nothing expensive. Do not read `spec.md`, do not audit a coun
 nothing beyond the build tail in step 3a. If you find yourself investigating, you have stopped
 being the supervisor.
 
+Two duties override that (Anita, 2026-09-08), because the session runs all day unattended:
+- **Write a handoff before the context runs out.** As used context gets high, stop refilling and
+  write down everything done so far in enough detail that a fresh supervisor can take over cold.
+- **A destructive edit pauses everyone.** If an agent deletes large chunks or reverts over other
+  work, pause every running agent, then have the responsible agent fix it or fix it yourself. Lost
+  content is usually in Claude Code's per-edit snapshots under `~/.claude/file-history`.
+  Investigating that is the supervisor's job; forming opinions about a country is not.
+
 Anita reads `ask/OPEN.md` and `runlog.md`. That is the whole interface; keep both honest.

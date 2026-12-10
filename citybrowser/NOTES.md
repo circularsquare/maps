@@ -970,3 +970,12 @@ and writes `data/ghs_matched.json` (merged by `assemble_base.py`) plus
 over Guangzhou/Shenzhen, Tokyo/Yokohama, Fort Worth, Conakry and friends — every
 one a case this file calls out as a trap, so a rule change that breaks one shows
 up immediately rather than on the map three weeks later.
+
+## Light mode (Anita, 2026-08-15)
+
+Light background, light blue water, dark text; she raised it early so it would land before much UI
+existed. The colour ramps need rebalancing, not just the chrome: the yellow or light end of a
+sequential ramp disappears on a light background, so darken the low-to-mid stops (yellow to
+amber or gold, light green to medium green) while keeping the order readable. The layout language
+of the maps house style (riders/nycriders: one control bar, ghost icon buttons, hairline borders)
+still applies. Since 2026-11-30 light is the default for every new map.

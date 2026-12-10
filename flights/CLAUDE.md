@@ -123,21 +123,16 @@ non-commercial / research-licensed.
 ## Status & TODO
 
 The pipeline works end to end: `fr24_pull.py` → `pull/<DAY>/` → `build_fr24.py`
-→ `routes_fr24.json` → the viewer's FR24 toggle. A first-hour validation pull
-rendered correctly on the globe.
+→ `routes_fr24.json` → the viewer's FR24 toggle.
 
-**Pulling now:** 3 *contiguous* UTC days — **Sat 2026-05-16, Sun 05-17, Mon
-05-18** (contiguous so every time zone yields a clean local day). One
-`fr24_pull.py` run per day (change the `DAY` config). Saturday first; measure
-its real credit cost before committing to Sunday/Monday.
+**Pulled:** two full UTC days, Fri 2026-05-15 (3,236 airports, 144,820 records) and
+Sat 2026-05-16 (3,260 airports, 127,502 records; 24 small airports flagged in its
+`_summary.json`). Sunday and Monday were never pulled. `build_fr24.py` reads both
+days (`PULL_DIRS`, `WINDOW_HOURS=24`), and coverage holes are backfilled from
+flightsfrom.com (below); about 22.3k routes as of 2026-06-07.
 
-- [ ] Pull Saturday May 16 (full day). Check `pull/2026-05-16/_summary.json` —
-      `flagged` should be empty.
-- [ ] From Saturday's real credit cost, confirm Sun + Mon fit the ~666k budget
-      (3 full days projected ~700–800k — a small top-up may be needed).
-- [ ] Pull Sun May 17 and Mon May 18.
-- [ ] Point `build_fr24.py` `PULL_DIRS` at all 3 day folders, `WINDOW_HOURS=24`,
-      rebuild `routes_fr24.json`.
+- [ ] Next backfill round: `data/round2_pasted.txt` (24 priority partial/new airports
+      + 25 small regional ones, traffic-ranked).
 - [ ] "Unexpected routes" engine — gravity model (flow ∝ pop·pop / dist^α),
       rank residuals. Needs city population data (GeoNames `cities1000`, free).
 - [ ] Pre-publish: confirm FR24 licensing, add attribution, ship no raw data.
@@ -177,3 +172,25 @@ if `ok:true` AND its `from`/`to` match the current window.
 - **China coverage is good** via the API (schedule-fused) — the original big
   risk, now retired.
 - **Sandbox** is not worth using — static canned data, different path structure.
+
+## Coverage holes and the flightsfrom.com backfill
+
+FR24's flight-summary/light API has per-airport **coverage holes**: airports it returns `ok:true` but 0 records for, even though they have real scheduled service. Confirmed holes are blank in **both directions** (no other airport's departures report them as a destination either) — so you can't recover them from the covered side; each must be backfilled. Affected regions cluster by CAA data restrictions / thin coverage: Central Asia, Iran (sanctions), Russia (sanctions), West/Central Africa, Cambodia, Libya, plus scattered hubs (Lima!, Dhaka, Kuwait, Lusaka, Harare, Goa, Alexandria, Santiago de Compostela).
+
+Two flavors: **total holes** (0 observed) and **partial holes** (some observed but far below their network — e.g. Tripoli saw 1 flight, Phnom Penh 2, Tehran 9). Partial holes are safe to backfill the same way: `merge_backfill` keeps observed routes and only adds missing ones (observed always wins, no double-count).
+
+**Backfill workflow** (all scripts in `maps/flights/`, all fast, run directly):
+1. `scan_holes.py` — total holes (cross-refs OpenFlights `routes.dat`, which is schedule-based so has no ADS-B blind spot; OpenSky is useless here, same blind spot as FR24).
+2. `scan_partial.py` — partial holes (observed flights ÷ scheduled-route degree; low ratio = suspect). Ignore European low-ratio LCC airports — that's OpenFlights overcounting seasonal routes, not a hole.
+3. `make_holes_template.py` / `make_round2.py` — emit a `>>> XXX` + flightsfrom.com-URL list to grab, excluding closed/war/moved airports.
+4. User pastes each flightsfrom.com destinations page under its `>>> XXX` marker in one file.
+5. `split_holes.py [pasted_file.txt]` — fans the combined paste out to `data/airport_<iata>.txt`.
+6. `build_backfill.py` → `build_fr24.py` — regenerate (backfill rows tagged `source="sched"`).
+
+**Dead/moved airport codes** tracked in `data/no_flightsfrom.txt` (ICAO; both generators read it into SKIP). Two cases: (a) genuinely no flightsfrom page — Yemen (Sanaa/Taiz/Hodeidah), war, no fix; (b) airport closed/moved, traffic now under a DIFFERENT code — grab the replacement: Tripoli TIP→Mitiga MJI/HLLM (already in airports.dat); Luanda LAD→Agostinho Neto NBJ/FNBJ (closed Mar 2026, row added); Phnom Penh PNH→Techo KTI/VDTI (closed Sep 2025, row added); Bandung BDO→Kertajati KJT/WICA (jets left 2023, row added, low value). When a partial/total hole returns blank on flightsfrom, ALWAYS check whether the airport relocated — it's a recurring pattern (also Dakar, Ulaanbaatar, Eilat, Yogyakarta).
+
+**Frequency knob:** build_backfill.py maps "0-1 flights per day" to 0.25/day (not the arithmetic 0.5) — sub-daily routes were being overstated.
+
+**Gotcha — stale `airports.dat` (2014 OpenFlights):** new airports may be missing or mislabeled, so they were never pulled. Found: Yogyakarta YIA/WAHI and Ulaanbaatar UBN/ZMCK were absent (added rows id 14111/14112); Dakar DSS/GOBD and Eilat Ramon ETM/LLER existed but weren't in the busiest-~3260 pulled subset; `ULN` row has the new name but old code/coords; `JOG`/WARJ is the closed old Yogyakarta airport (use YIA). Backfill maps origin IATA→ICAO via airports.dat, so a missing row = unmappable. Watch build_backfill's "UNMAPPED dest IATA" report.
+
+As of 2026-06-07: Bangladesh (Dhaka) and about 38 airports backfilled (`routes_fr24.json` about 22.3k routes).
