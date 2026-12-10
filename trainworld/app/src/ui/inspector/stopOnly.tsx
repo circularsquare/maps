@@ -1,7 +1,8 @@
 // T-4013, T-4333: per-direction boarding-only / disembarking-only stops on rail and bus lines:
 // the stop circle splits into two half-size semicircles with a gap (right half one way, left the other,
 // following the driving side); clicking a half cycles both -> arrow in (board) -> arrow out (disembark) -> both.
-import { ALIGHT_ONLY, BOARD_ONLY, onlyFor, withOnlyFor, type StopOnly } from "../../game/types";
+import { ALIGHT_ONLY, BOARD_ONLY, onlyFor, withOnlyFor, type LineStats, type StopOnly } from "../../game/types";
+import { vehicleOf } from "../../game/vehicle";
 import { rightHand } from "../../game/world";
 import { t, type MessageKey } from "../../i18n";
 import { Icon } from "../widgets";
@@ -49,9 +50,32 @@ export function oneRun(runs: number): 0 | 1 | null {
   return runs === 1 ? 0 : runs === 2 ? 1 : null;
 }
 
+/** T-3041, T-5892: for a stop the line serves one way (`LineStats.oneWayAt`), the half of its dot that is filled,
+ * the stopping run's side (the left where both runs stop); null for a stop served both ways. */
+export function oneWaySide(st: Pick<LineStats, "oneWayAt" | "stopRuns"> | undefined, stop: string, flip: boolean): "left" | "right" | null {
+  if (st?.oneWayAt?.[stop] === undefined) return null;
+  const run = oneRun(st.stopRuns?.[stop] ?? 3);
+  return run === null ? "left" : runSide(run, flip);
+}
+
+/** A stops-list row's class for its one-way dot (style-inspector.css `li.oneway`). */
+export const oneWayClass = (side: "left" | "right" | null): string => (side ? " oneway " + side : "");
+
+/** T-6059: the hover on a one-way stop's dot, which the half fill alone did not explain. */
+export const oneWayTip = (st: LineStats, side: "left" | "right" | null): string | undefined =>
+  side ? t("stopOnly.oneWay", { vehicle: vehicleOf(st) }) : undefined;
+
+/** A stops-list row's hit area over its dot (style-inspector.css `.stop-hit`): `oneWay` (`oneWayTip`) first in its
+ * hover, then `tip`, what a click does; with no click it only carries the hover. Null when there is nothing to say. */
+export function DotHit({ oneWay, tip, onClick }: { oneWay?: string; tip?: string; onClick?: (e: MouseEvent) => void }) {
+  const text = [oneWay, tip].filter(Boolean).join("\n");
+  if (!text) return null;
+  return <span class={"stop-hit" + (onClick ? "" : " info")} data-tip={text} onClick={onClick} />;
+}
+
 /** T-4333: split stop circle with left and right halves following the driving side (`rightHand`).
  * Only halves whose run stops at this station (`runs` bitmask) are active. */
-export function SplitStopDot({ packed, flip, runs, editable, dirLabels, shared, onSet }: {
+export function SplitStopDot({ packed, flip, runs, editable, dirLabels, shared, oneWay, onSet }: {
   packed: number;
   flip: boolean;
   runs: number;
@@ -59,6 +83,8 @@ export function SplitStopDot({ packed, flip, runs, editable, dirLabels, shared, 
   dirLabels: [string, string];
   /** T-5274: a click sets every line stopping at the station, as the hover says */
   shared?: boolean;
+  /** T-6059: `oneWayTip`, first in each half's hover and alone on a half with no stop */
+  oneWay?: string;
   onSet: (packed: number, run: 0 | 1, kind: 0 | StopOnly) => void;
 }) {
   if (!editable && !packed) return null;
@@ -71,9 +97,9 @@ export function SplitStopDot({ packed, flip, runs, editable, dirLabels, shared, 
     const cur = onlyFor(packed, run);
     const dir = dirLabels[run];
     const next = ((cur + 1) % 3) as 0 | StopOnly;
-    const tip = editable
+    const tip = (oneWay ? oneWay + "\n" : "") + (editable
       ? (cur ? `${t(ONLY_TIP[cur])} · ${dir}` : dir) + (shared ? "\n" + t("lineInspector.onlyAllLines") : "")
-      : (cur ? t(ONLY_TIP[cur]) : dir);
+      : (cur ? t(ONLY_TIP[cur]) : dir));
     const tipMuted = editable
       ? t(ONLY_NEXT[cur])
       : (cur ? dir : undefined);
@@ -90,7 +116,7 @@ export function SplitStopDot({ packed, flip, runs, editable, dirLabels, shared, 
   };
 
   return (
-    <span class={"split-dot" + (editable ? " edit" : "")}>
+    <span class={"split-dot" + (editable ? " edit" : "")} data-tip={oneWay}>
       {renderHalf("left", leftRun)}
       {renderHalf("right", rightRun)}
     </span>

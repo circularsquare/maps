@@ -56,11 +56,12 @@ function StationToday({ ids }: { ids: string[] }) {
 const PLUS_W = 10;
 const fitters = new WeakMap<Element, () => void>();
 let chipsObserver: ResizeObserver | null = null;
-function watchSize(el: Element, f: () => void) {
-  chipsObserver ??= new ResizeObserver((es) => { for (const e of es) fitters.get(e.target)?.(); });
-  fitters.set(el, f);
-  chipsObserver.observe(el);
-  return () => { chipsObserver?.unobserve(el); fitters.delete(el); };
+/** Calls `f` once a frame while any of `els` changes size: a row narrowing, or a bullet drawn wider once
+ * its symbol is measured (plain text until then, game/bullet.ts `bulletTextSoon`), reshaped or renamed. */
+function watchSize(els: Element[], f: () => void) {
+  chipsObserver ??= new ResizeObserver((es) => { for (const g of new Set(es.map((e) => fitters.get(e.target)))) g?.(); });
+  for (const el of els) { fitters.set(el, f); chipsObserver.observe(el); }
+  return () => { for (const el of els) { chipsObserver?.unobserve(el); fitters.delete(el); } };
 }
 
 type StationBullet =
@@ -97,8 +98,9 @@ function Chips({ bullets, name }: { bullets: StationBullet[]; name: string }) {
   useLayoutEffect(() => {
     const el = ref.current, row = el?.parentElement;
     if (!el || !row) return;
+    const bullets = () => el.querySelectorAll<HTMLElement>(":scope > :is(.chip, .group-pill)");
     const measure = () => {
-      const chips = el.querySelectorAll<HTMLElement>(":scope > :is(.chip, .group-pill)");
+      const chips = bullets();
       const n = chips.length;
       const right = (i: number) => chips[i].offsetLeft + chips[i].offsetWidth;
       const cs = getComputedStyle(row);
@@ -119,7 +121,7 @@ function Chips({ bullets, name }: { bullets: StationBullet[]; name: string }) {
       setFit((f) => (f.shown === shown && f.width === width ? f : { shown, width }));
     };
     measure();
-    return watchSize(row, measure);
+    return watchSize([row, ...bullets()], measure);
   }, [key, name]);
   const shown = Math.min(fit.shown, bullets.length);
   return (

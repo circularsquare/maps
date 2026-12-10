@@ -2454,6 +2454,7 @@
   "stopChip.passes": "Hover line on the small track picture after a stop's name in the line panel's stop list, for a direction whose trains do not stop there. {way}: east, west, north or south.",
   "stopChip.way": "Row label in the list the track picture after a stop's name opens: the direction whose stopping track the row's buttons pick. {way}: east, west, north or south.",
   "stopChip.stopAt": "Hover on a button in the list the track picture after a stop's name opens: that direction's trains stop at this station's platform. {station}: a station name, e.g. Zuid.",
+  "stopOnly.oneWay": "Hover on a stop's half-filled dot in the line panel's stop list or a ferry's port list:the line's vehicles stop at this station only when heading one way (the filled half's side). vehicle: train, tram, bus or boat.",
   "stationUpgrades.actAdd": "Last line of an upgrade button hover in a station view, for an upgrade not yet in place on a station that is only a blueprint.",
   "stationUpgrades.actBuild": "Last line of an upgrade button hover in a station view, for an upgrade not yet in place on a built station.",
   "stationUpgrades.actBuilt": "Last line of an upgrade button hover in a station view, for an upgrade that is built.",

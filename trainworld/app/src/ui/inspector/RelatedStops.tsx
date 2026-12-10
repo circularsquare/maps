@@ -13,7 +13,7 @@ import { t } from "../../i18n";
 import { linesByNum, stationNames, world } from "../../game/world";
 import { useClockQuery } from "../useClockQuery";
 import { tracePhase } from "../../game/freezeTrace";
-import { oneRun, runSide } from "./stopOnly";
+import { oneWaySide, oneWayTip } from "./stopOnly";
 
 /** The other lines at a row whose bullets show after its name, in the order they show. */
 export type RowTransfers = (stop: number, drawn: ReadonlySet<number>) => LineInput[];
@@ -114,7 +114,7 @@ export function RelatedStops({ l, stopS: routeS, colour, loop, flip, lRow, after
     if (!same) setGeo({ ys, width, pad });
   }));
   const pick = (n: number) => { const o = byNum.get(n); if (o) selection.value = { kind: "line", line: o.id }; };
-  const oneWay = w.lineStats[l.id]?.oneWayAt ?? {}, stopOnly = w.lineStats[l.id]?.stopOnly ?? {}, stopRuns = w.lineStats[l.id]?.stopRuns ?? {};
+  const stats = w.lineStats[l.id], stopOnly = stats?.stopOnly ?? {};
   const halfId = `rs-half-${l.num}`, halfRightId = `rs-half-r-${l.num}`;
 
   // crossing bars: the bullets after a row's name (all of them, up to TALL_MAX, where more than two
@@ -173,10 +173,8 @@ export function RelatedStops({ l, stopS: routeS, colour, loop, flip, lRow, after
           // T-4333: single-column spine dot yields to the split semicircle/arrow control when restricted
           if (r.lStop >= 0 && !p.passed && p.x0 === p.x1 && !!stopOnly[stopId]) return null;
           // a stop the line serves one way (T-3041, T-3122, T-3332): half filled on the stopping direction's side
-          const one = r.lStop >= 0 && !p.passed && oneWay[stopId] !== undefined;
-          const onlyRun = one ? oneRun(stopRuns[stopId] ?? 3) : null;
-          const halfFill = onlyRun !== null && runSide(onlyRun, flip) === "right" ? halfRightId : halfId;
-          return <rect class={p.passed ? "pill passed" : "pill"} style={one ? { fill: `url(#${halfFill})` } : undefined} x={p.x0 - w / 2 - 1} y={r.y - h / 2 - 1} width={p.x1 - p.x0 + w + 2} height={h + 2} rx={w / 2 + 1} data-tip={p.tip} />;
+          const side = r.lStop >= 0 && !p.passed ? oneWaySide(stats, stopId, flip) : null;
+          return <rect class={p.passed ? "pill passed" : "pill"} style={side ? { fill: `url(#${side === "right" ? halfRightId : halfId})` } : undefined} x={p.x0 - w / 2 - 1} y={r.y - h / 2 - 1} width={p.x1 - p.x0 + w + 2} height={h + 2} rx={w / 2 + 1} data-tip={side && stats ? oneWayTip(stats, side) + "\n" + p.tip : p.tip} />;
         })}
         </g>
       </svg>

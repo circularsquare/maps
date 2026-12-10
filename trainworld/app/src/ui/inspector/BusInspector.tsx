@@ -34,7 +34,7 @@ import { placesNear, hoodsNear, townsNear } from "../../game/placeList";
 import { endsInStation, placeName } from "../../map/stationNames";
 import type { ClockBus } from "../../workers/protocol";
 import { RoundTrip, ScheduleButtons, StopToday, StopTransfers, StretchHalf, stretchLooks } from "./LineInspector";
-import { oneRun, runSide, SplitStopDot, stopMarkClass } from "./stopOnly";
+import { DotHit, oneWayClass, oneWaySide, oneWayTip, SplitStopDot, stopMarkClass } from "./stopOnly";
 import { LineFare, LineMoney } from "./LineMoney";
 import { PurposeSplit } from "./PurposeSplit";
 import { drawnReversed } from "../../game/northUp";
@@ -204,17 +204,15 @@ function FerryPorts({ l, st, bus, colour, editable, flip, time }: { l: LineInput
     <ul class={"stops ferry-ports" + (looks ? " traffic" : "") + (canMove ? " movable" : "") + (drag ? " dragging" : "")} style={{ "--c": colour }}>
       {shown.map((i, at) => {
         const p = ports[i];
-        const sid = String(p.node);
-        const onlyRun = oneRun(st.stopRuns?.[sid] ?? 3);
-        const oneWayRight = onlyRun !== null && runSide(onlyRun, flip) === "right";
+        const sid = String(p.node), oneWay = oneWaySide(st, sid, flip);
         // the stretches above and below the row
         const above = flip ? (i < n - 1 ? i : -1) : i - 1, below = flip ? i - 1 : i < n - 1 ? i : -1;
         return (
-          <li data-port={at} class={"xfer" + (st.oneWayAt?.[sid] !== undefined ? (oneWayRight ? " oneway right" : " oneway") : "") + (drag?.from === at ? " dragged" : "") + (moving?.gap === at ? " drop-before" : moving && at === n - 1 && moving.gap === n ? " drop-after" : "")}
+          <li data-port={at} class={"xfer" + oneWayClass(oneWay) + (drag?.from === at ? " dragged" : "") + (moving?.gap === at ? " drop-before" : moving && at === n - 1 && moving.gap === n ? " drop-after" : "")}
             onPointerDown={(e) => pointerDown(e, at)}>
             {looks && above >= 0 && looks[above] && <StretchHalf s={looks[above]} down={false} />}
             {looks && below >= 0 && looks[below] && <StretchHalf s={looks[below]} down />}
-            {canEdit && <span class="stop-hit" data-tip={t("busInspector.removeStop", { name: nameOf(i) })} onClick={() => remove(i)} />}
+            <DotHit oneWay={oneWayTip(st, oneWay)} tip={canEdit ? t("busInspector.removeStop", { name: nameOf(i) }) : undefined} onClick={canEdit ? () => remove(i) : undefined} />
             <span class="grow">
               <span class="stop-name" onClick={() => { if (!dragged.current) selection.value = { kind: "station", station: String(p.node) }; }}>{nameOf(i)}</span>
               {time(i)}
