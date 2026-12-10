@@ -31,7 +31,9 @@ ASEPRITE = os.environ.get("ASEPRITE", r"C:/Program Files/Aseprite/Aseprite.exe")
 DEFAULT_OUT = os.path.join(HERE, "..", "..", "website", "assets", "maps", "asia1m")
 
 LAYERS = {"coastglobal": "coastglobal", "main": "main", "adm": "adm", "adm2": "adm2", "insets": "insets",
-          "inset adm": "inset_adm", "text": "text", "textlocal": "textlocal"}
+          "inset adm": "inset_adm", "text": "text", "textlocal": "textlocal",
+          # The redrawn admin layers (redraw_adm.py, late 2026-11) went into the .ase under these names.
+          "admnew": "adm", "adm2new": "adm2"}
 
 # Writes each layer's cel onto a full-canvas PNG, raw pixels, and the layer opacities to opacity.txt.
 LUA = """
