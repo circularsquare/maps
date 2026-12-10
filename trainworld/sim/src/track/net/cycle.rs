@@ -4,8 +4,8 @@
 //! **The rule.** A line's route is the cheapest whole cycle `run 0 -> turn -> run 1 -> turn`, its cost the running
 //! time plus what each reversal really costs a train: the line's turnaround at each run's end, which it stands there
 //! whether it reverses at the platform or at a track end it runs on to without stopping or reversing first (so nothing
-//! more there, at either run end alike: notes/T-5424-T-5426.md Part B); its dwell and `TURN_MIN_S` partway;
-//! `TURN_MIN_S` at any other bare end. A run end that cannot turn a train (`turnless`) lends its turnaround, at no
+//! more there, at either run end alike: notes/T-5424-T-5426.md Part B); and the same turnaround at every other change
+//! of ends (`TurnCosts::change_ends`), replacing the dwell at a stop. A run end that cannot turn a train (`turnless`) lends its turnaround, at no
 //! cost on top, to one turn point on a stretch next to it (T-5426, Part C); a train reverses nowhere else off its
 //! stops, save a stub turn back at a station. Plus `XO_TIE_S` once for each unbuilt crossover it needs. No fixed penalty
 //! stands in for any of them, so an existing turnback wins every near-tie inside 20 s and a distant one is just a
@@ -223,18 +223,25 @@ impl CycleInput {
     }
 }
 
-/// What reversing costs a cycle, s (section 1.4 of the note).
+/// What reversing costs a cycle, s: every change of ends costs what the train stands for it in the sim — the line's
+/// turnaround (`terminus_s`), which at a stop replaces the dwell the train would stand anyway.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TurnCosts {
-    /// At the end of a run: the line's turnaround (`LineData::turnaround_s`).
+    /// At the end of a run or any bare end: the line's turnaround (`LineData::turnaround_s`).
     pub terminus_s: f64,
-    /// The line's dwell at a stop: reversing partway costs it and `TURN_MIN_S`.
+    /// The line's dwell at a stop: reversing partway at a stop replaces it (`change_ends(true)`).
     pub dwell_s: f64,
 }
 
 impl TurnCosts {
     pub fn line(net: &Network, l: u32) -> TurnCosts {
         TurnCosts { terminus_s: net.line_turn[l as usize] as f64, dwell_s: net.line_dwell[l as usize] as f64 }
+    }
+
+    /// Marginal cost of a change of ends: `terminus_s` at a bare end, or `(terminus_s - dwell_s).max(0.0)` at a stop
+    /// where the train would stand its dwell anyway (clamped non-negative so A* stays admissible).
+    pub fn change_ends(&self, at_stop: bool) -> f64 {
+        if at_stop { (self.terminus_s - self.dwell_s).max(0.0) } else { self.terminus_s }
     }
 }
 
@@ -290,9 +297,8 @@ pub enum LapMode {
     #[default]
     Circle,
     Balloon,
-    /// Of a circle lap and a balloon lap, the one with fewer partway reversals, then less running, the balloon's
-    /// turnaround at its first stop left out; a tie to the circle (Anita's calls,
-    /// `DECISIONS.md`, as `carry_worth`).
+    /// Of a circle lap and a balloon lap, the cheaper in real seconds: circle `cost_s + dwell_s` (it stands its dwell
+    /// at stop 0) against balloon `cost_s` (its turnaround included), tie to the circle (T-6026).
     Either,
 }
 
@@ -546,7 +552,11 @@ impl<'a> Pass<'a> {
                 .map(|(q, _, c)| (q, c, None, net.turns_back(st, q), false)),
         );
         if let (Some((free, off)), Some(tc)) = (with, turn_s) {
-            out.extend(self.cands(st, true, free, off).into_iter().map(|(q, s, cand)| (q, tc + s, Some(cand), true, false)));
+            // (a far-flavour candidate reverses at its bare end R rather than at the platform, so it pays the bare price)
+            out.extend(self.cands(st, true, off).into_iter().map(|(q, s, cand)| {
+                let rev_s = if cand.far.is_some() { if free { 0.0 } else { self.c.turn_s.change_ends(false) } } else { tc };
+                (q, rev_s + s, Some(cand), true, false)
+            }));
         }
         if let Some(tc) = shunt {
             let e = self.shunt_m;
@@ -629,7 +639,7 @@ impl<'a> Pass<'a> {
             let fresh = st.lend & FRESH != 0;
             let n = net.path_nodes(st.p).1;
             // (a stop of the cycle reached out of its order is no track end the run runs on to)
-            let bare = if fresh && !self.stop_nodes.contains(&n) { 0.0 } else { TURN_MIN_S };
+            let bare = if fresh && !self.stop_nodes.contains(&n) { 0.0 } else { self.c.turn_s.change_ends(false) };
             // (a reversal off the stops: at a track end, or where a run end that cannot turn lends its turnaround)
             let free_lent = self.lends[ku] & !st.lend;
             let lend_ok = !at_stop && free_lent != 0 && st.lend & SEG == 0;
@@ -643,7 +653,7 @@ impl<'a> Pass<'a> {
             let end_turn = !self.circle && (ku == self.k0 || ku + 1 == self.layers.len()) && used0 == 0;
             let may_turn = end_turn || !self.c.no_partway;
             let turn_s = if at_stop {
-                may_turn.then_some(if end { 0.0 } else { self.c.turn_s.dwell_s + TURN_MIN_S })
+                may_turn.then_some(if end { 0.0 } else { self.c.turn_s.change_ends(true) })
             } else if lent {
                 Some(0.0)
             } else if net.turn_end(n) && off_stop {
@@ -653,7 +663,7 @@ impl<'a> Pass<'a> {
             };
             // (a crossover is laid to turn at a stop or where the turnaround is already stood, never for a bare
             // reversal partway)
-            let free = turn_s == Some(0.0);
+            let free = if at_stop { end } else { turn_s == Some(0.0) };
             let with_turn = with.filter(|_| at_stop || free);
             // (only a step that stops leaves its layer)
             let close = ku + 1 == self.layers.len();
@@ -669,7 +679,7 @@ impl<'a> Pass<'a> {
             if let Some(off) = with {
                 // (not off a stub turn's wrong-way leg: a crossover there is a turnback laid away from any stop)
                 if !off.turns_only && net.track_of(st.p).is_some() {
-                    steps.extend(self.cands(st.p, false, false, off).into_iter().map(|(q, s, c)| (q, s, Some(c), ku, false, false)));
+                    steps.extend(self.cands(st.p, false, off).into_iter().map(|(q, s, c)| (q, s, Some(c), ku, false, false)));
                 }
                 // (an entry crossing behind a stop's platform to turn into it reverses there)
                 if !at_stop && !self.circle && may_turn {
@@ -681,7 +691,7 @@ impl<'a> Pass<'a> {
                 let c2 = cost + run_s + cand.filter(|c| !prepaid.contains(c) && !self.fixed.contains(c)).map_or(0.0, |_| XO_TIE_S);
                 if close && k2 > ku {
                     // (closing onto the entry it left on, already run; a circle carries straight on)
-                    let c2 = c2 - net.entry_time(q) + if used0 != 0 && rev { TURN_MIN_S } else { 0.0 };
+                    let c2 = c2 - net.entry_time(q) + if used0 != 0 && rev { self.c.turn_s.change_ends(false) } else { 0.0 };
                     if q != s0 || (self.circle && !net.moves_from(st.p).any(|(m, _)| m == q)) {
                         continue;
                     }
@@ -813,8 +823,8 @@ impl Network {
     }
 
     /// One lap of a loop line (`c` holding it as its one run) in `mode`: the circle lap, the balloon lap, or of the two
-    /// the one with fewer partway reversals, then less running, the balloon's turnaround left out, a tie to the
-    /// circle. A lap found in balloon mode that `lap_kind` calls a circle is dropped: circle mode finds it for less.
+    /// the cheaper in real seconds (circle `cost_s + dwell_s` against balloon `cost_s`), tie to the circle. A lap found
+    /// in balloon mode that `lap_kind` calls a circle is dropped: circle mode finds it for less.
     #[allow(clippy::too_many_arguments)]
     fn route_lap(&self, c: &CycleRuns, mode: LapMode, mirror: &[(u32, u32)], fixed: &[Candidate], cands: Option<&Candidates>, cap: usize, e: f64) -> Option<(Proposal, Vec<Candidate>, bool)> {
         let circle = (mode != LapMode::Balloon).then(|| self.search_one(c, true, mirror, fixed, cands.cloned(), cap, e)).flatten();
@@ -824,9 +834,8 @@ impl Network {
             .filter(|(p, _)| self.lap_kind(c.runs[0], &p.cycle.runs[0]) == LoopKind::Balloon);
         match (circle, balloon) {
             (Some(o), Some(b)) => {
-                let key = |cy: &Cycle, is_b: bool| (self.lap_price(c, 0, &cy.runs[0], is_b, e).1, cy.cost_s - if is_b { c.turn_s.terminus_s } else { 0.0 });
-                let (ko, kb) = (key(&o.0.cycle, false), key(&b.0.cycle, true));
-                Some(if kb.0 < ko.0 || (kb.0 == ko.0 && kb.1 < ko.1) { (b.0, b.1, true) } else { (o.0, o.1, false) })
+                let (ko, kb) = (o.0.cycle.cost_s + c.turn_s.dwell_s, b.0.cycle.cost_s);
+                Some(if kb < ko { (b.0, b.1, true) } else { (o.0, o.1, false) })
             }
             (Some(o), None) => Some((o.0, o.1, false)),
             (None, Some(b)) => Some((b.0, b.1, true)),
@@ -883,7 +892,7 @@ impl Network {
                             LapMode::Circle => false,
                             LapMode::Either => self.lap_kind(c.runs[r], &runs[r]) == LoopKind::Balloon,
                         };
-                        self.lap_price(c, r, &runs[r], balloon, e).0
+                        self.lap_price(c, r, &runs[r], balloon, e)
                     })
                     .sum(),
             );
@@ -908,11 +917,12 @@ impl Network {
                 let node = self.path_nodes(p).1;
                 let r = usize::from(i >= n0);
                 let k = if r == 0 { i + 1 } else { i + 1 - n0 };
-                let is_mid_stop = c.is_mid_stop(r, node);
-                if is_mid_stop {
-                    cost += c.turn_s.dwell_s + TURN_MIN_S;
-                } else if !et[r].contains(&k) {
-                    cost += TURN_MIN_S;
+                if et[r].contains(&k) {
+                    // (run end's own turn, already paid in terminus_s)
+                } else if c.is_mid_stop(r, node) {
+                    cost += c.turn_s.change_ends(true);
+                } else {
+                    cost += c.turn_s.change_ends(false);
                 }
             }
         }
@@ -921,11 +931,10 @@ impl Network {
 
     /// L3: one lap of a loop line over `stops`, as the router prices it. A balloon lap's first stop is a run end: the
     /// turnaround once, covering its close and one reversal at a track end run on to from it (with both, the second
-    /// costs `TURN_MIN_S`), or, where it cannot turn a train (`turnless`), lent once to a turn point on a stretch
-    /// touching it. A circle lap stands none. A reversal at another stop costs the dwell and `TURN_MIN_S`, any other
-    /// `TURN_MIN_S`. With the cost, how many times the lap reverses partway: every reversal but the run end's turn. Its
-    /// shunts reverse `e` m in (the line's, `shunt_m` of its forward stops).
-    fn lap_price(&self, c: &CycleRuns, r: usize, lap: &[PathEntry], balloon: bool, e: f64) -> (f64, usize) {
+    /// costs the turnaround), or, where it cannot turn a train (`turnless`), lent once to a turn point on a stretch
+    /// touching it. A circle lap stands none. A reversal at another stop costs `change_ends(true)`, any other
+    /// `change_ends(false)`. Its shunts reverse `e` m in (the line's, `shunt_m` of its forward stops).
+    fn lap_price(&self, c: &CycleRuns, r: usize, lap: &[PathEntry], balloon: bool, e: f64) -> f64 {
         let stops = c.runs[r];
         let kind = if balloon { LoopKind::Balloon } else { LoopKind::Circle };
         let end_turns = self.end_turns(stops, lap, kind, lap.last().copied());
@@ -937,17 +946,15 @@ impl Network {
                 continue;
             }
             let node = self.path_nodes(p).1;
-            cost += if i + 1 == lap.len() && balloon {
+            cost += if (i + 1 == lap.len() && balloon) || end_turns.contains(&(i + 1)) {
                 0.0
             } else if c.is_mid_stop(r, node) {
-                c.turn_s.dwell_s + TURN_MIN_S
-            } else if end_turns.contains(&(i + 1)) {
-                0.0
+                c.turn_s.change_ends(true)
             } else {
-                TURN_MIN_S
+                c.turn_s.change_ends(false)
             };
         }
-        (cost, self.partway_reversals(stops, lap, kind, lap.last().copied()))
+        cost
     }
 
     /// The entries a cycle may leave its first stop `n` on: every track leaving it by a port or, at an anchor, both ways

@@ -22,7 +22,7 @@ honoured is refused with its reason; an edit elsewhere that makes a set stop imp
 as broken. Nothing the game does moves, drops or adds a set stop (target: T-6030, for opening a loop on an exact line).
 Everything not set goes by cost: the cheapest full round trip in real seconds, plus the stated prices: a new crossover
 must save more than 20 s (`D1`), wrong-way running costs 20 s per 450 m past a station's throat, and changing ends
-costs one price, partway or at an end (target: T-6027). An Auto stop leans 1.5 s toward the platform fewest other
+costs one price, partway or at an end. An Auto stop leans 1.5 s toward the platform fewest other
 lines use, so lines spread over platforms about equally quick; the 1.5 s is Anita's for now (2026-12-09). On a normal
 line a partway reversal is priced like any other turn and taken when it is quickest. Existing stops keep their order,
 and a tie keeps what the line had (an Auto stop leans 0.05 s to where it was).
@@ -138,7 +138,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
-| R27 | A train turns back at its stop (whose arrival track exact stops accept), track end, lent turn point, or shunting train length + 40 m past a switch. | rule | `platgoal.rs` `reachable_places`; `shunt.rs` `shunt_back`, `shunt_m`, `shunt_walk`, `shunt_span`, `steps_on_at`; `compile.rs` `shunts_from`, `shunt_ok`; `stubturn.rs` `stub_at`, `stub_shunt_in`, `stub_shunt_out`, `wrong_cost`; `net/cycle.rs` `next`, `search`; `net/validate.rs` `end_turns_on` | `her_cases_tests.rs`, `wasm/stubturn_tests.rs`, `wasm/turns_tests.rs` |
+| R27 | A train turns back at its stop (whose arrival track exact stops accept), track end, lent turn point, or shunting train length + 40 m past a switch. | rule | `platgoal.rs` `reachable_places`; `shunt.rs` `shunt_back`, `shunt_m`, `shunt_walk`, `shunt_span`, `steps_on_at`; `compile.rs` `shunts_from`, `shunt_ok`; `stubturn.rs` `stub_at`, `stub_shunt_in`, `stub_shunt_out`, `wrong_cost`; `net/cycle.rs` `next`, `search`; `net/validate.rs` `end_turns_on` | `her_cases_tests.rs`, `wasm/stubturn_tests.rs`, `wasm/turns_tests.rs`, `wasm/balloon_tests.rs` |
 | R28 | Turning back takes at least the minimum turnaround time. | rule | `params.rs` `TURN_MIN_S` | `timing/tests.rs` |
 | R29 | A train never turns back at a waypoint. | rule | `net/paths.rs` `find_hop` | `wasm/vias_tests.rs` |
 | R31 | No track's direction changes to let a train turn. | rule | `wasm/turns.rs` `lay_turn` | `wasm/wrongway_tests.rs` |

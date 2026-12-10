@@ -591,8 +591,8 @@ pub const CONFLICT_S: f64 = 120.0;
 /// unless it is much longer (T-797).
 pub const REVERSAL_INSERT_M: f64 = 5000.0;
 /// The least a train stands at its last stop when its own timetable ran longer than the slot's (s): it takes its next
-/// departure as the slot's train would where this allows. Also the route searches' cost of reversing where the line
-/// does not stop (a bare or tail end) and, with the dwell, at a stop partway (T-5415).
+/// departure as the slot's train would where this allows. Still used as a route price only in the old hop router
+/// (`paths.rs`, goes with T-5687).
 pub const TURN_MIN_S: f64 = 60.0;
 /// T-5415: what an unbuilt crossover costs the full-cycle search on top of its running time, once however often the
 /// cycle crosses it (s): an existing turnback wins every tie, and every near-tie inside this.

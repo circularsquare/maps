@@ -59,10 +59,9 @@ pub(super) fn recount(uses: &[Candidate], prepaid: &[Candidate]) -> (Vec<Candida
 
 impl<'a> Pass<'a> {
     /// The candidate crossovers from entry `p` onto each other track of its piece: on running the same way (`turn`
-    /// false) at the start of `p`'s part, or turning back where `p` arrives (true; where the turnaround is already
-    /// stood, `end`, a far-flavour turn costs no reversal of its own). Each with the entry it leads to, its running time, and the
-    /// candidate.
-    pub(super) fn cands(&self, p: PathEntry, turn: bool, end: bool, off: &Candidates) -> Vec<(PathEntry, f64, Candidate)> {
+    /// false) at the start of `p`'s part, or turning back where `p` arrives (true; the caller prices the reversal).
+    /// Each with the entry it leads to, its running time, and the candidate.
+    pub(super) fn cands(&self, p: PathEntry, turn: bool, off: &Candidates) -> Vec<(PathEntry, f64, Candidate)> {
         let net = self.net;
         let (e, part, dir) = (path_edge(p), path_part(p), path_dir(p));
         let (Some(t1), Some(d)) = (net.entry_track(p), net.entry_d(p)) else { return vec![] };
@@ -105,8 +104,7 @@ impl<'a> Pass<'a> {
                 }
             }
             if turn {
-                let reverse = if end { 0.0 } else { TURN_MIN_S };
-                out.extend(self.far_cand(p, t2, off).map(|(c, s)| (q, s + reverse, c)));
+                out.extend(self.far_cand(p, t2, off).map(|(c, s)| (q, s, c)));
             }
         }
         out
@@ -184,8 +182,8 @@ impl<'a> Pass<'a> {
         let Layer::Stop { node: n, pinned: aim, .. } = self.layers[ku] else { return vec![] };
         let Some(side) = net.arrive_side(st).filter(|&s| net.path_nodes(st).1 == n && aim.is_none_or(|a| a.0 == s)) else { return vec![] };
         let end = ku == self.k0 || ku == self.layers.len() - 1;
-        let stop_s = if end { self.c.turn_s.terminus_s } else { self.c.turn_s.dwell_s + TURN_MIN_S };
-        self.cands(st, true, end, &Candidates::default())
+        let stop_s = if end { self.c.turn_s.terminus_s } else { self.c.turn_s.change_ends(true) };
+        self.cands(st, true, &Candidates::default())
             .into_iter()
             .filter(|(q, _, c)| {
                 c.far.is_none()

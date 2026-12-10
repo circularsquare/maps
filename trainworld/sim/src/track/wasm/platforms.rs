@@ -394,6 +394,9 @@ fn route_runs(net: &Network, id: u32, d: &LineData, no_plats: bool) -> Option<[V
         }
     };
     let p0 = route(0, &r0_nodes, Arrived::None)?;
+    if is_loop && d.loop_kind == LoopKind::Circle && (net.cycle_gap(&[&p0]).is_some() || net.lap_kind(&r0_nodes, &p0) != LoopKind::Circle) {
+        return None;
+    }
     // run 1 leaves the shared end the way run 0 came in where it can, not as if it started there
     let p1 = if !back_needed {
         vec![]
@@ -464,10 +467,14 @@ pub(super) fn route_existing(net: &Network, id: u32, d: &LineData, allow_dup: bo
     route_existing_in(net, id, d, allow_dup, &mut super::route_search::HopMemo::new())
 }
 
-/// T-5729 / T-5667: moving a closed loop's first stop unsets its loop kind (`apply_runs` fills it once a lap closes).
+/// T-5729 / T-5667 / T-6026: moving a balloon's first stop (its turning end) unsets its loop kind (`apply_runs`
+/// fills it once a lap closes); a circle has no distinguished first stop and keeps its kind.
 fn unset_moved_kind(net: &Network, id: u32, d: &mut LineData) {
     let old_stops = if net.line_ok(id) { net.line_stops(id) } else { &[] };
-    if crate::track::net::stops_closed(old_stops) && old_stops.first().copied() != d.runs[0].first().map(|s| s.serves) {
+    if d.loop_kind == crate::track::net::LoopKind::Balloon
+        && crate::track::net::stops_closed(old_stops)
+        && old_stops.first().copied() != d.runs[0].first().map(|s| s.serves)
+    {
         d.loop_kind = crate::track::net::LoopKind::None;
     }
 }

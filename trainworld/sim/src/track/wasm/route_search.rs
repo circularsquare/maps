@@ -263,7 +263,7 @@ pub(super) fn close_offer(net: &Network, line: u32) -> bool {
     s.push(stops[0]);
     let Some(d) = super::lines::set_stops_data(net, line, &s) else { return false };
     let Some(ld) = super::platforms::route_existing(net, line, &d, false) else { return false };
-    if ld.path.is_empty() || net.cycle_gap(&[&ld.path]).is_some() || ld.loop_kind != LoopKind::Circle {
+    if ld.path.is_empty() || net.cycle_gap(&[&ld.path]).is_some() {
         return false;
     }
     let open = &cur.path;

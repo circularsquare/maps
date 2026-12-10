@@ -192,12 +192,11 @@ fn a_ring_clicked_once_each_stays_open_until_closed_and_then_stops_once_each() {
 
 #[test]
 fn a_loop_whose_way_back_runs_past_its_stops_stops_there_too() {
-    // a circle closing from K straight back to A passes B and M on its way: they become stops there
+    // a loop closing from K straight back to A passes B and M on its way: they become stops there
     let (w, [a0, b, m, k, _]) = barbell(false, false);
     let mut a = api(w);
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-    assert_eq!(a.set_stops(id, &[a0, b, m, k, a0]), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k, a0], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_stops(id), &[a0, b, m, k, m, b, a0]);
 }
 

@@ -608,7 +608,7 @@ impl Network {
     /// priced as `route_cycle` prices them: a fresh tail turn leaving `stops[0]` without reversing there (`came_in`
     /// does not turn back into `path[0]`), or a turnaround lent by a `turnless` run end to a `turn_point` or a shunt
     /// (`shunt_at`) on a touching stretch. Empty for a circle lap. Note: where a cycle reverses at stop 0 and also on a tail,
-    /// `route_cycle` frees the tail and charges the close +60 s whereas `end_turns` frees the close and leaves the
+    /// `route_cycle` frees the tail and charges the close + the turnaround whereas `end_turns` frees the close and leaves the
     /// tail partway; the totals match (pinned by `t5695_run_end_turnaround_counted_once`).
     pub fn end_turns(&self, stops: &[u32], path: &[PathEntry], kind: LoopKind, came_in: Option<PathEntry>) -> Vec<usize> {
         self.end_turns_on(stops, path, kind, came_in, &mut [false, false])

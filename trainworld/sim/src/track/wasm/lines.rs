@@ -25,7 +25,11 @@ fn stop_way(net: &crate::track::net::Network, stops: &[u32], s: u32) -> Option<[
 /// The `LineData` `set_stops` commits, shared with `close_offer` (R36).
 pub(super) fn set_stops_data(net: &Network, id: u32, stops: &[u32]) -> Option<LineData> {
     let mut d = net.line_data(id)?;
+    let was_open = !closed(&d.stops);
     let (order, hint) = edited_stops(net, stops, net.line_rules(id)).map_or_else(|| (distinct_stops(stops), None), |(s, p)| (s, Some(p)));
+    if was_open && closed(&order) {
+        d.loop_kind = LoopKind::Circle;
+    }
     let old_runs = if d.exact { [vec![], vec![]] } else { d.runs.clone() };
     d.runs = crate::track::runs::autofill(net, &old_runs, &order, d.one_way, hint.as_deref().map(crate::track::runs::PathHint::Stops));
     Some(d)

@@ -571,7 +571,7 @@ fn t5672_stand_at_unifies_router_settle_and_cost() {
     assert!((cy_pin.cost_s - cy.cost_s).abs() < 1e-6);
 
     // 2. Stand-in mid stop reversing at `serves` (`s.mid` served by stand-in `s.k`): router and `cycle_cost`/`lap_price`
-    //    agree on dwell + TURN_MIN_S, and `settle_auto` settles the Auto stop onto `s.mid`.
+    //    agree on `TurnCosts::change_ends(true)`, and `settle_auto` settles the Auto stop onto `s.mid`.
     let mut s = crate::track::wasm::test_util::scenes::teardrop_tail_len(12_000.0);
     draw_xo(&mut s.a, 2200.0, -2.0, 2050.0, 2.0);
     let tnet = &s.a.w.net;

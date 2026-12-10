@@ -768,7 +768,8 @@ fn one_way_passaround_via_keeps_straight_return_on_linear_and_loop_lines() {
 
     // 4. 2-stop circle loop [A, B, A]: forward takes eastbound passaround + north arc; return runs counterclockwise via north arc + straight westbound.
     let l_two = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l_two, &[a, b, a], 6, 4, 2, 30.0, 180.0, 0, 0, "Two".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_with_trains(l_two, &[a, b], 6, 4, 2, 30.0, 180.0, 0, 0, "Two".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_stops(l_two, &[a, b, a]), 0, "{}", t.issues());
     assert!(!t.line_one_way(l_two));
     assert_eq!(t.add_line_via(l_two, pass, 0, 0.5), 0, "{}", t.issues());
     assert!(!t.line_one_way(l_two) && !t.line_one_way_by_track(l_two), "2-stop circle stays two-way");

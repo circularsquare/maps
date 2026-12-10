@@ -1750,8 +1750,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   back.
   Nothing stores it: a reversal is two path entries arriving at and leaving a node on the same
   side, and stops are matched to the path so every reversal that is not a `free_turn` falls on one. The
-  route search may reverse at a hop's first stop for the line's dwell and `TURN_MIN_S` (60 s), or at
-  a track end on the way, or in a shunt, for `TURN_MIN_S` (T-5415, `docs/track-rules.md` R21/R28: effective seconds only,
+  route search may reverse at a hop's first stop for the line's turnaround less its dwell (`TurnCosts::change_ends(true)`), or at
+  a track end on the way, or in a shunt, for the line's turnaround (`TurnCosts::change_ends(false)`) (T-5415, T-6027, `docs/track-rules.md` R21/R28: effective seconds only,
   no fixed reversal penalty; a hop given only the side it arrived by never reverses there); stop-insertion
   pricing (`choose_runs`, T-5685) compares the line's pass through the station or the four straight-line-nearest slots on
   the one cycle router (`route_existing` + `line_cycle_cost`), ranking by routed cycle time in effective seconds alone
@@ -1774,8 +1774,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   T-5233), else the quickest way (a balloon); but when the quickest way turns back on the way more often
   (where it leaves the last stop, or at a track end: back over the line's own track, no loop at all) the
   way round is taken however long, so a ring whose stretch from the last stop to the first has no stop
-  closes (`Network::carry_worth`, T-4223). A reroute after a deletion never turns a circle into a
-  balloon (the closing turn counts as a reversal).
+  closes (`Network::carry_worth`, T-4223). Closing an open line stores `LoopKind::Circle`; a loop with no
+  stored kind chooses circle against balloon by real seconds alone (`cost_s + dwell_s` against `cost_s`, tie to
+  circle, T-6026). A reroute after a deletion or removing a circle's first stop never turns a circle into a
+  balloon.
   **Turning around a loop at an end** (T-3021, T-5233, notes/T-2988.md): where track leads on from an end
   stop, never turning back, round and onto the line's own path headed back toward the other end, the
   line can be turned around it (`TrackApi::turn_end`, one edit): its stops become the way out, then

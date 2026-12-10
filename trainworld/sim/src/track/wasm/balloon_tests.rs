@@ -337,6 +337,62 @@ fn t5695_run_end_turnaround_counted_once() {
     assert!((a.w.net.cycle_cost(&cr_neg, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "negative-case cycle_cost matches router");
 }
 
+/// T-6027: every change of ends costs the line's turnaround in both the router and the sim: raising turnaround from
+/// 180 s to 300 s on a balloon reversing partway at Mid raises `cycle_cost` and `round_trip[0]` by the same 240 s
+/// (two changes of ends).
+#[test]
+fn t6027_a_change_of_ends_costs_what_the_train_stands() {
+    use crate::track::net::{CycleInput, CycleRuns, LapMode, LineData, LoopKind, TurnCosts};
+    let mut s = super::test_util::scenes::teardrop_tail_len(12_000.0);
+    super::test_util::draw_xo(&mut s.a, 2200.0, -2.0, 2050.0, 2.0);
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    let mut a = s.a;
+    let id = a.w.net.alloc_line();
+    let stops = vec![s.first, s.mid, s.first];
+    let make_cr = |turn_s: f64| CycleRuns {
+        runs: [&stops, &[]],
+        vias: [&[], &[]],
+        one_way: true,
+        tram: false,
+        line: Some(id),
+        turn_s: TurnCosts { terminus_s: turn_s, dwell_s: 30.0 },
+        exact: [&[], &[]],
+        fresh: &[],
+        lap: LapMode::Balloon,
+        no_partway: false,
+    };
+    let cr_180 = make_cr(180.0);
+    let cy_180 = a.w.net.route_cycle(&cr_180).expect("balloon reversing at Mid");
+    let lap = cy_180.runs[0].clone();
+    assert!(
+        lap.windows(2).any(|w| a.w.net.turns_back(w[0], w[1]) && a.w.net.path_nodes(w[0]).1 == s.mid),
+        "lap reverses partway at Mid: {lap:?}"
+    );
+    let runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &stops, true, Some(crate::track::runs::PathHint::Stops(&lap)));
+    let mut d = LineData {
+        rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "B".into(), colour: 0,
+        stops: stops.clone(), path: lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
+        cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
+        outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(),
+        only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![], back: None,
+    };
+    a.w.net.set_line(id, Some(d.clone())).unwrap();
+    a.w.reload();
+    let inp_180 = CycleInput::line(&a.w.net, id).expect("cycle input 180");
+    let cost_180 = a.w.net.cycle_cost(&inp_180.runs(), &cy_180.runs).unwrap();
+    assert!((cost_180 - cy_180.cost_s).abs() < 1e-6, "cycle_cost ({cost_180}) matches router ({})", cy_180.cost_s);
+    let rt_180 = a.w.svc.lines[id as usize].round_trip[0];
+
+    d.turnaround_s = 300.0;
+    a.w.net.set_line(id, Some(d)).unwrap();
+    a.w.reload();
+    let inp_300 = CycleInput::line(&a.w.net, id).expect("cycle input 300");
+    let cost_300 = a.w.net.cycle_cost(&inp_300.runs(), &cy_180.runs).unwrap();
+    let rt_300 = a.w.svc.lines[id as usize].round_trip[0];
+    assert!((cost_300 - cost_180 - 240.0).abs() < 1e-6, "cycle_cost grew by 240 s: {cost_180} -> {cost_300}");
+    assert!((rt_300 - rt_180 - 240.0).abs() < 1e-6, "round_trip grew by 240 s: {rt_180} -> {rt_300}");
+}
+
 /// T-5788 (stage B): a balloon's first stop stands where trains arrive (`run_ins` returns the lap's own last entry):
 /// (1) on `teardrop_tail`, `settle_auto` settles First to the arrival side (opposite the leaving side), I2 holds with
 /// First Pinned on the arrival side and catches First Pinned on the leaving side, and `pin_with_twin` moves First and

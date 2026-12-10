@@ -364,6 +364,37 @@ fn a_long_stretch_without_stops_still_closes() {
     }
 }
 
+/// T-6026: removing a closed circle's first stop keeps it a circle with no reversal, even on a 30 km ring.
+#[test]
+fn t6026_a_closed_circle_stays_one_when_its_first_stop_goes() {
+    use super::super::super::tests::{edge, node, station, world};
+    let r = 30000.0;
+    let mut w = world();
+    let ns: Vec<u32> = (0..6).map(|i| {
+        let a = i as f64 * std::f64::consts::PI / 3.0;
+        node(&mut w, r * a.cos(), r * a.sin(), 0)
+    }).collect();
+    let pi = r / (std::f64::consts::PI / 6.0).cos();
+    for i in 0..6 {
+        let a = (i as f64 + 0.5) * std::f64::consts::PI / 3.0;
+        edge(&mut w, ns[i], ns[(i + 1) % 6], &[(pi * a.cos(), pi * a.sin())], 0).unwrap();
+    }
+    for &n in &ns[..4] {
+        station(&mut w, n, 200);
+    }
+    let mut a = api();
+    a.w = w;
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &ns[..4], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let mut stops = ns[..4].to_vec();
+    stops.push(ns[0]);
+    assert_eq!(a.set_stops(id, &stops), 0, "{}", a.issues());
+    assert_eq!(a.line_loop(id), 1, "closed circle");
+    assert_eq!(a.take_stop(id, ns[0]), 0, "{}", a.issues());
+    assert_eq!(a.line_loop(id), 1, "stays a circle after removing first stop");
+    assert!(a.w.net.path_reversals(a.w.net.line_path(id)).is_empty(), "no reversal");
+}
+
 /// T-3042: a junction a looped route passes twice is one mark, at its first pass.
 #[test]
 fn a_junction_passed_twice_is_one_mark() {

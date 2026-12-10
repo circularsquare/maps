@@ -169,8 +169,8 @@ fn a_loop_that_only_goes_out_and_back_ends_where_it_turns() {
     assert_eq!(api.line_loop(id), 0);
     assert!(api.line_reversals(id).is_empty());
     assert!(no_limiter(&api, id));
-    // closing it again runs out to K and back, quicker than round the loop: K is the end
-    assert_eq!(api.set_stops(id, &[a, m, k, m, a]), 0, "{}", api.issues());
+    // re-adding K runs out to K and back, quicker than round the loop: K is the end
+    assert_eq!(api.add_stop(id, k), 0, "{}", api.issues());
     assert_eq!(api.w.net.line_stops(id), &[a, m, k]);
     assert!(api.line_reversals(id).is_empty());
     assert!(no_limiter(&api, id));
