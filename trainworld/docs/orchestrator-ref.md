@@ -154,7 +154,7 @@ The trainworld orchestrator's rules; the world-data orchestrator skips this sect
 
 ### 8800, smoke and release prep
 
-Rebuild 8800 right after landing, without waiting (11-21). A move of master's game json alone owes no rebuild: she asks when she wants one (her 12-10). A big feature she should playtest goes on 8800 as soon as it lands, and she is told what to try (her 11-30). If the batch raises the save level, tell her a save made there may not load if a change is reverted.
+Rebuild 8800 only when she asks, or when the last rebuild is at least 6 hours old (her 12-10: "lets not do 8800 rebuilds unless its been at least 6 hours since the last one or i explicitly ask for it"). When a big feature she should playtest lands, tell her it is ready and what to try; the rebuild still waits for her word or the 6 hours. If the batch raises the save level, tell her a save made there may not load if a change is reverted.
 
 - **Release prep** (the `publish` skill): one Gemini adversarial pass over everything since the last publish, split by
   area, given each change's Goal (not the builders' reports) and `notes/release-findings.md`; one fix round; one full
