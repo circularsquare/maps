@@ -3414,6 +3414,90 @@
       "note": "lifted 12-07 22:40 (maps-a4): state.pkl rebuilt 22:01 and checked, IRQ has 0 missing unit ids (artifacts/trainworld/review/state-pkl-check-2026-12-07.md); was held: T-5725 12-07 (maps-17 subagent): IRQ builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md) | T-5725 12-07: widened for res9 and batched (one join's overhead): Iraq's 38 rows (its 30 shipped too) and Australia's 22 (gte,ppi,rop,tov,unn,why,wox new, dbb and grs rebuilt, and the 13 shipped members of their two units; per, roc, cis, mck, daw, lnc, cln are in other groups and stay). Replaces t4686-au-build. Also rebuilds mel and cer on today's code (t4876-mel). Waits for state.pkl (Iraq's units). --rebuild backs up IQ, AU and the neighbours; exit 3 names the restore.py undo"
     },
     {
+      "id": "t5609-why-relax",
+      "task": "T-5609",
+      "what": "Whyalla (why) gets a mean_commute_km relax (2.74 km, a lone steel town of 23k) and goes back to built, under the plan lock",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "artifacts/trainworld/scratch/orchestrator/set_why_relax.py"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan",
+        "packs"
+      ],
+      "backup": false,
+      "when": "any",
+      "est_min": 1,
+      "note": "world data orch 23, 12-10 16:00: why parked on mean_commute_km 2.74 in t5609-iq's rerun; lone-town relax as Macau's; the packs tag only makes it wait for t5609-iq's packs lock"
+    },
+    {
+      "id": "t5609-why-gate",
+      "task": "T-5609",
+      "what": "Whyalla gated again on its pack (no rebuild), so Australia's join can ship it",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "why",
+        "--no-join",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6394"
+      ],
+      "cores": 6,
+      "min": 4,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t5609-why-relax"
+      ],
+      "est_min": 15,
+      "note": "as t2108-weg-gate"
+    },
+    {
+      "id": "t5609-au-join",
+      "task": "T-5609",
+      "what": "Australia's joint solve again with Whyalla gated, then the market, drives and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--countries",
+        "AU",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6394"
+      ],
+      "cores": 6,
+      "min": 4,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "when": "any",
+      "after": [
+        "t5609-why-gate"
+      ],
+      "est_min": 45,
+      "note": "as t2108-nz-join"
+    },
+    {
       "id": "t4656-kw-plan",
       "task": "T-4656",
       "what": "the KWT rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
