@@ -340,7 +340,6 @@
     },
     {
       "id": "t4686-ang-relax",
-      "hold": "waits for the border fits (her 12-08 ~13:00: Japan, Europe and China border fits first, then see if one rule generalizes; maps-a4 lifts it after)",
       "task": "T-4686",
       "what": "Angeles (ang) gets a pop_vs_fua relax and goes back to built (whole Pampanga units round a small 2015 urban-area core), under the plan lock",
       "kind": "rebuild",
@@ -460,7 +459,6 @@
     },
     {
       "id": "t2108-nz",
-      "hold": "waits for T-5548's Japan fit (her 12-08: the fit goes before the ready queue; maps-a4 lifts it once the fit's solves end, or lifts t2108-nz alone if L1 is not landed when Russia ends)",
       "task": "T-2108",
       "what": "New Zealand's 6 packs (auc hml weg cri dun whn) built again with jobs from Stats NZ's 2025 employee counts by SA2 (admin_totals NZ jobs), then the join and a freeze",
       "kind": "rebuild",
@@ -3360,7 +3358,6 @@
     },
     {
       "id": "t5609-iq",
-      "hold": "waits for the border fits (her 12-08 ~13:00: Japan, Europe and China border fits first, then see if one rule generalizes; maps-a4 lifts it after)",
       "task": "T-5609",
       "what": "Iraq's 8 rows T-4656 parked (pop_vs_fua warn-only for census packs, akx's geometry fix, three relaxes) and Australia's 9 changed zone rows (T-4686), each with every other member of their joint units, built on today's code, one join for both and a freeze",
       "kind": "rebuild",
@@ -3562,7 +3559,6 @@
     },
     {
       "id": "t4656-ma",
-      "hold": "waits for the border fits (her 12-08 ~13:00: Japan, Europe and China border fits first, then see if one rule generalizes; maps-a4 lifts it after)",
       "task": "T-4656",
       "what": "Casablanca built again on the 2024 census by arrondissement (admin_totals MA), then the join and a freeze",
       "kind": "rebuild",
@@ -3618,7 +3614,6 @@
     },
     {
       "id": "t4823-kg",
-      "hold": "waits for T-5548's Japan fit (her 12-08: the fit goes before the ready queue; maps-a4 lifts it once the fit's solves end, or lifts t2108-nz alone if L1 is not landed when Russia ends)",
       "task": "T-4823",
       "what": "Kyrgyzstan's 6 rows built again on the 2022 census by district and city (admin_totals KG), then the join and a freeze",
       "kind": "rebuild",
@@ -3983,7 +3978,6 @@
     },
     {
       "id": "t3033-ru-plan",
-      "hold": "waits for Anita's call on Dagestan kutan exclaves (9 tiny MultiPolygon sub-parts of boy's mountain ADM2 units inside khy, not separate units; cannot move via plan_edit without merging all of mountain boy into khy, needs an osm_units.py rule to absorb); RUS.json now updates names (khy -> Khasavyurt, boy -> Botlikh)",
       "task": "T-3033",
       "what": "the RUS plan edit for the split rows: Jaama gives Sosnovy Bor (68k) to St Petersburg, Botlikhsky gives Khasavyurt city (197k) to its district zone (with zone-names khy -> Khasavyurt, boy -> Botlikh)",
       "kind": "rebuild",
@@ -4007,9 +4001,8 @@
     },
     {
       "id": "t3033-ru-w1",
-      "hold": "waits for Anita's call on Dagestan kutan exclaves (see t3033-ru-plan)",
       "task": "T-3033",
-      "what": "boy, jac built again after the unit moves (wave 1 of 2), then the join for RUS and a freeze",
+      "what": "krb, urb, boy, jac built again after the unit moves and the exclave rule (wave 1 of 3: the givers), gated, no join",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -4017,9 +4010,10 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "boy,jac",
+        "krb,urb,boy,jac",
         "--rebuild",
         "T-3033",
+        "--no-join",
         "--jobs",
         "{cores}",
         "--port",
@@ -4037,14 +4031,13 @@
       "after": [
         "t3033-ru-plan"
       ],
-      "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo"
+      "est_min": 50,
+      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo. 12-10 (world data orch 23): krb and urb added (her 12-10: Kizilyurt takes all its tiny pieces; T-3033 exclave rule landed 59ef5e659); joins once in t3033-ru-join; no publish between the waves"
     },
     {
-      "id": "t3033-ru-w2",
-      "hold": "waits for Anita's call on Dagestan kutan exclaves (see t3033-ru-plan)",
+      "id": "t3033-ru-w1b",
       "task": "T-3033",
-      "what": "khy, sai built again after the unit moves (wave 2 of 2), then the join for RUS and a freeze",
+      "what": "mak (Makhachkala) built again (wave 2 of 3): drops its piece inside khy and takes krb's 18 km2 piece, gated, no join",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -4052,9 +4045,10 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "khy,sai",
+        "mak",
         "--rebuild",
         "T-3033",
+        "--no-join",
         "--jobs",
         "{cores}",
         "--port",
@@ -4072,8 +4066,75 @@
       "after": [
         "t3033-ru-w1"
       ],
+      "est_min": 20,
+      "note": "host of krb's piece and giver of its own piece to khy, so between the givers and khy (T-3033 builder t3033x report)"
+    },
+    {
+      "id": "t3033-ru-w2",
+      "task": "T-3033",
+      "what": "khy, sai built again after the unit moves (wave 3 of 3: the takers), gated, no join",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "khy,sai",
+        "--rebuild",
+        "T-3033",
+        "--no-join",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t3033-ru-w1b"
+      ],
       "est_min": 30,
-      "note": "takers, after their givers are shipped; exit 3 names the restore.py undo"
+      "note": "takers, after their givers are built; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t3033-ru-join",
+      "task": "T-3033",
+      "what": "Russia's joint solve once for the three Dagestan waves (krb, urb, boy, jac, mak, khy, sai), then the market and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--countries",
+        "RU",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 6,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t3033-ru-w2"
+      ],
+      "est_min": 120,
+      "note": "12-10 world data orch 23: one join after all three waves instead of one per wave (the waves run --no-join); staged solve (T-5933) swaps in only if its re-gate passes"
     },
     {
       "id": "t3033-cn-plan",
