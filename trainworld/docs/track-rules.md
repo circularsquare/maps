@@ -122,7 +122,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
-| R27 | A train turns back at the stop it is calling at, track end, lent turn point, or shunting train length + 40 m past a switch (two-way or one-way). | rule | `shunt.rs` `shunt_back`, `shunt_m`, `shunt_walk`, `shunt_span`, `steps_on_at`; `compile.rs` `shunts_from`, `shunt_ok`; `stubturn.rs` `stub_at`, `stub_shunt_in`, `stub_shunt_out`, `wrong_cost`; `net/cycle.rs` `next`, `search`; `net/validate.rs` `end_turns_on` | `her_cases_tests.rs`, `wasm/stubturn_tests.rs`, `wasm/turns_tests.rs` |
+| R27 | A train turns back at its stop (whose arrival track exact stops accept), track end, lent turn point, or shunting train length + 40 m past a switch. | rule | `platgoal.rs` `reachable_places`; `shunt.rs` `shunt_back`, `shunt_m`, `shunt_walk`, `shunt_span`, `steps_on_at`; `compile.rs` `shunts_from`, `shunt_ok`; `stubturn.rs` `stub_at`, `stub_shunt_in`, `stub_shunt_out`, `wrong_cost`; `net/cycle.rs` `next`, `search`; `net/validate.rs` `end_turns_on` | `her_cases_tests.rs`, `wasm/stubturn_tests.rs`, `wasm/turns_tests.rs` |
 | R28 | Turning back takes at least the minimum turnaround time. | rule | `params.rs` `TURN_MIN_S` | `timing/tests.rs` |
 | R29 | A train never turns back at a waypoint. | rule | `net/paths.rs` `find_hop` | `wasm/vias_tests.rs` |
 | R30 | An existing crossover wins unless a new one makes the cycle more than 20 seconds faster. | rule | `net/propose.rs` `cands` | `net/cycle_tests.rs` |
