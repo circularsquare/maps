@@ -146,6 +146,21 @@ class IdleTest(unittest.TestCase):
                 self.assertIn("start T-5875 (3 wait on it; not in Up next: tasks.py upnext add T-5875 first):", line)
                 self.assertNotIn("Up next has", line)
 
+    def test_start_carries_fn_suffixes_from_plan_and_drops_bare_mentions(self):
+        root = testroot.make(self)
+        (root / "TASKS.md").write_text("# Tasks\n\n- T-6100 [P1] {L:x} Per-fn plan. Open.\n", encoding="utf-8")
+        (root / "notes" / "T-6100-plan.md").write_text(
+            "Readers: sim/src/track/wasm/lines.rs:120.\n"
+            "Production files: sim/src/track/wasm/lines.rs#a#b, sim/src/track/wasm/lines.rs#b#c.\n"
+            "VERDICT: simplest\n",
+            encoding="utf-8",
+        )
+        (root / "notes" / "board-live.json").write_text(json.dumps({"agents": [], "upnext": ["T-6100"]}), encoding="utf-8")
+        with mock.patch.object(watch.tasks, "free_cores", return_value=(16, 12)), \
+                mock.patch.object(watch.tasks, "overlap_refusal", return_value=""):
+            line = watch.idle_line()
+            self.assertIn("--files trainworld/sim/src/track/wasm/lines.rs#a#b#c", line)
+
 
 class ClashAndTickTest(unittest.TestCase):
     def test_clash_lines_carry_task_ids_from_board_agents(self):
@@ -156,15 +171,16 @@ class ClashAndTickTest(unittest.TestCase):
         found = [
             {"file": "trainworld/tools/x.py", "owners": ["t1", "t2"]},
             {"file": "trainworld/tools/y.py", "owners": ["unknown", "main"]},
+            {"file": "trainworld/sim/src/track/wasm/lines.rs", "owners": ["t1", "t2"], "fns": ["order_gaps", "order_fault"]},
         ]
         told = set()
         with mock.patch.object(watch, "overlap", return_value=found):
             got = watch.clash_lines(told)
-        self.assertEqual(len(got), 2)
-        self.assertIn("clash: tools/x.py changed by t1 and t2", got[0][0])
-        self.assertEqual(got[0][1], ["T-1", "T-2", "T-3"])
-        self.assertIn("clash: tools/y.py changed by unknown and main", got[1][0])
-        self.assertEqual(got[1][1], [])
+        self.assertEqual(len(got), 3)
+        self.assertTrue(any("clash: tools/x.py changed by t1 and t2" in t and tids == ["T-1", "T-2", "T-3"] for t, tids in got))
+        self.assertTrue(any("clash: tools/y.py changed by unknown and main" in t and tids == [] for t, tids in got))
+        self.assertTrue(any("clash: sim/src/track/wasm/lines.rs (order_gaps, order_fault) changed by t1 and t2" in t
+                            and tids == ["T-1", "T-2", "T-3"] for t, tids in got))
         with mock.patch.object(watch, "overlap", return_value=found):
             self.assertEqual(watch.clash_lines(told), [])
 

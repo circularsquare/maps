@@ -209,7 +209,8 @@ def clash_lines(told, root=None):
                 by_tree.setdefault(k.lower(), []).extend(tids)
     now = {}
     for c in found:
-        key = f"clash: {c['file'].removeprefix('trainworld/')} changed by {' and '.join(c['owners'])}"
+        fns = f" ({', '.join(c['fns'])})" if c.get("fns") else ""
+        key = f"clash: {c['file'].removeprefix('trainworld/')}{fns} changed by {' and '.join(c['owners'])}"
         now[key] = list(dict.fromkeys(t for o in c["owners"] for t in by_tree.get(o.lower(), ())))
     out = [(k + "; the second to land meets a conflict (a main-tree copy blocks the landing): settle who keeps it", now[k])
            for k in sorted(set(now) - told)]

@@ -1292,9 +1292,9 @@ function moveChangelog(dir) {
 
 // T-4760, T-5761: another open tree that changed one of the landing's files meets a conflict when it lands. Warns, never stops;
 // the main tree's copies are preflight's refusal instead.
-function overlaps(name, files) {
+function overlaps(name, files, dir = path.join(maps, '.tw-trees', name)) {
   const others = owners(maps).filter((o) => o.name !== name && o.name !== MAIN);
-  return clashes([...others, { name, changed: files }]).filter((c) => c.owners.includes(name)).map(clashLine);
+  return clashes([...others, { name, dir, changed: files, declared: [] }], maps).filter((c) => c.owners.includes(name)).map(clashLine);
 }
 
 // tasks.py left for one --left of finish; dry only checks (the main tree's TASKS.md is the one it reads and edits).
@@ -1452,7 +1452,7 @@ function finishRound(specs) {
         step = 2;
         const pre = preflight(s.dir, cl.exists && cl.differs ? [CHANGELOG] : []);
         if (pre.error) throw new Error(pre.error);
-        for (const w of overlaps(s.name, pre.tw)) { console.log(`      WARNING overlap: ${w}; the other tree meets it when it lands`); warn(`overlap: ${w}`); }
+        for (const w of overlaps(s.name, pre.tw, s.dir)) { console.log(`      WARNING overlap: ${w}; the other tree meets it when it lands`); warn(`overlap: ${w}`); }
         if (dry) {
           const wikiTrig = wikiTriggers(s.dir, pre.tw);
           const wikiDry = wikiTrig.length ? `; wiki_build.py would rebuild wiki/read/ (touched ${formatWikiTriggers(wikiTrig)})` : '';
@@ -1697,7 +1697,7 @@ if (cmd === 'new') {
     if (!skipChecks) { try { console.log(`${quickChecks(dir, 'master', { bootSmoke: false })} (on the tree as it is; the landing runs them again after the rebase)`); } catch (e) { fail(e.message); } }
     const nm = mergesOnBranch(dir);
     if (nm) console.log(`${nm} merge commit(s) on the branch: the real land squashes its net diff first`);
-    for (const w of overlaps(name, pre.tw)) console.log(`WARNING overlap: ${w}`);
+    for (const w of overlaps(name, pre.tw, dir)) console.log(`WARNING overlap: ${w}`);
     const wikiTrig = wikiTriggers(dir, pre.tw);
     const wikiDry = wikiTrig.length ? `; wiki_build.py would rebuild wiki/read/ (touched ${formatWikiTriggers(wikiTrig)})` : '';
     console.log(`(dry run) land ${branch} onto master: ${pre.tw.length} trainworld file(s), ${git(dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work${wikiDry}`);

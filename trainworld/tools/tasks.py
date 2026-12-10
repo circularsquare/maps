@@ -23,11 +23,11 @@ upnext short "<reason>": when every other open task waits (an {after:...} tag or
 startable tasks; stored as board-live.json "upnext_short" with the ready tasks, and ends when a task not in Up next becomes startable
 (the Stop hook then speaks again). Refuses a reason under 5 characters, or when Up next already holds UPNEXT_MIN.
 set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the takeover and snap8800.py call it).
-launch <name> [--task T-1,T-2 | --no-task "<why>"] [--tree t] [--files a,b/] [--model m] [--trivial "<why>"] [--diagnosis "..."]: the orchestrator's one call when it
+launch <name> [--task T-1,T-2 | --no-task "<why>"] [--tree t] [--files a,b#fn1#fn2] [--model m] [--trivial "<why>"] [--diagnosis "..."]: the orchestrator's one call when it
 starts an agent: puts it on the board and, with --task, marks those tasks as start does. A writing launch with --tree is refused when
 a task has no passing plan check (plan_problem, same rule as upnext add; --trivial "<why>" passes and is stored on the row; --design/--review exempt) or its plan is not committed at HEAD (uncommitted_plan_error), or when
-checks/overlap.mjs finds its --files (stored on the board row) meet another open tree's changed or declared files or the main tree's
-uncommitted ones, or, with no --files, another owner holds a shared hotspot file (T-5761). A launch with no --task takes
+checks/overlap.mjs finds its --files (stored on the board row; `path#fn1#fn2` declares functions of a code file, `#use` for use/import lines) meet another open tree's changed or declared parts or the main tree's
+uncommitted files, or, with no --files, another owner holds a shared hotspot file (T-5761, T-6061). A launch with no --task takes
 the open task whose number its name or tree carries, else goes ahead untasked with a warning (--no-task "<why>" is stored on the row). The agent runs start only for another task it picks up. Each launch is a row in
 notes/launches.jsonl; past RETRY_RUNS runs of a task or tree (tools/run_history.py) a launch is refused
 without --diagnosis "<the premise the failed runs assumed + the observation that tested it + what changed>", and with one prints RECONSIDER WORKFLOW + NOTIFY ANITA lines. At HARD_RETRY_RUNS runs even
@@ -323,7 +323,7 @@ def start_candidates(r):
 PLAN_NAMES = ("{}-plan.md", "{}-check.md", "{}-design*")
 PLAN_VERDICT = re.compile(r"^\W*VERDICT:\s*simplest\W*$", re.M | re.I)
 PLAN_FIELD = re.compile(r"\bPlan: *(\S+?)[.,;)]*(?=\s|$)")
-PLANNED_PATH = re.compile(r"(?<![\w/.-])(?:trainworld/)?(?:app|sim|tools|checks|board|pipeline|docs|wiki|mcp|changelog)/[\w./-]*\w\.\w+")
+PLANNED_PATH = re.compile(r"(?<![\w/.-])(?:trainworld/)?(?:app|sim|tools|checks|board|pipeline|docs|wiki|mcp|changelog)/[\w./-]*\w\.\w+(?:#\w+)*")
 
 
 def task_block(r, tid):
@@ -432,12 +432,21 @@ def plan_texts(r, tid):
 
 
 def planned_paths(r, tid):
-    """The repo files tid's plan names, as trainworld/... paths: what the launch would declare with --files."""
-    out = {}
+    """The repo files tid's plan names, as trainworld/... paths (with #fn suffixes merged when present): what the launch
+    would declare with --files."""
+    order = []
+    fns = {}
     for text in plan_texts(r, tid):
         for m in PLANNED_PATH.findall(text):
-            out.setdefault(m if m.startswith("trainworld/") else "trainworld/" + m, None)
-    return list(out)
+            raw, *parts = m.split("#")
+            p = raw if raw.startswith("trainworld/") else "trainworld/" + raw
+            if p not in fns:
+                order.append(p)
+                fns[p] = []
+            for part in parts:
+                if part not in fns[p]:
+                    fns[p].append(part)
+    return [f"{p}#{'#'.join(fns[p])}" if fns[p] else p for p in order]
 
 
 def active_upnext_short(r):
@@ -1422,7 +1431,7 @@ def main():
     l.add_argument("--model")
     l.add_argument("--no-task", help="why a working launch has no --task (tooling, bookkeeping); stored on the launch row")
     l.add_argument("--trivial", help="why a writing launch's task is simple enough to start without a checked plan; stored on the launch row")
-    l.add_argument("--files", help="the files the tree will change, comma-separated (a trailing / for a folder), from trainworld/; "
+    l.add_argument("--files", help="the files the tree will change, comma-separated (a trailing / for a folder, or path#fn1#fn2 for functions of a code file), from trainworld/; "
                                    "checked by checks/overlap.mjs and stored on the board row")
     ro = l.add_mutually_exclusive_group()
     ro.add_argument("--review", action="store_true", help="a read-only review run: needs no --diagnosis and is never counted")
