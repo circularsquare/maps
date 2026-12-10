@@ -574,7 +574,8 @@ fn plat_place(net: &Network, n: u32, slot: u64) -> Option<u8> {
 }
 
 /// A platform's place as the save holds it (`PlatformAt`): the bundle + 1 (0 across its stop node), the track's slot
-/// (across the node, looking along its axis, for 0) and its middle's chainage on the bundle in mm (0 across the node).
+/// (across the node, looking along its axis, for 0) and its middle's chainage on the bundle in mm (0 across the node,
+/// and 0 at the end of its home piece, T-5861: `where_on` reads that end from the station's node).
 fn put_place(w: &mut W, net: &Network, edges: &[u32], at: PlatformAt) {
     match at {
         PlatformAt::Slot(s) => {
@@ -585,18 +586,28 @@ fn put_place(w: &mut W, net: &Network, edges: &[u32], at: PlatformAt) {
         PlatformAt::On { piece, key, along, .. } => {
             w.u(edges.iter().position(|&x| x == piece).map_or(0, |i| i as u64 + 1));
             w.u(net.edge_recs[piece as usize].slot_of(key).unwrap_or(0) as u64);
-            w.u((along.s(net.edge_len[piece as usize]) * 1000.0).round().max(0.0) as u64);
+            w.u(along.mid().map_or(0, |s| (s * 1000.0).round().max(0.0) as u64));
         }
     }
 }
 
-/// `put_place`'s read, in a network whose edge ids are the bundles' places in the file (as every load makes them).
-fn resolve_place(net: &Network, bundle: u64, slot: u64, mm: u64) -> Option<PlatformAt> {
+/// T-5861: where along piece `piece` a platform of the station at `node` saved at `mm` stands: at the piece's end where
+/// the piece ends at the node (a station on track has no other platforms on a piece ending there), else in it.
+fn where_on(net: &Network, node: u32, piece: u32, mm: u64) -> Where {
+    match (0..2u8).find(|&i| net.end_node(piece, u32::from(i)) == node) {
+        Some(i) => Where::End(i),
+        None => Where::Mid(mm as f64 / 1000.0),
+    }
+}
+
+/// `put_place`'s read for the platform of the station at `node`, in a network whose edge ids are the bundles' places
+/// in the file (as every load makes them).
+fn resolve_place(net: &Network, node: u32, bundle: u64, slot: u64, mm: u64) -> Option<PlatformAt> {
     if bundle == 0 {
         return Some(PlatformAt::Slot(slot.min(u8::MAX as u64) as u8));
     }
     let e = u32::try_from(bundle - 1).ok().filter(|&e| net.edge_ok(e))?;
-    net.edge_recs[e as usize].recs().get(slot as usize).map(|t| PlatformAt::On { piece: e, key: t.key, along: Where::Mid(mm as f64 / 1000.0), face: 0 })
+    net.edge_recs[e as usize].recs().get(slot as usize).map(|t| PlatformAt::On { piece: e, key: t.key, along: where_on(net, node, e, mm), face: 0 })
 }
 
 /// T-2981: the way a line's loop runs unless `LOW1` lists it: one way for a bus or ferry line.

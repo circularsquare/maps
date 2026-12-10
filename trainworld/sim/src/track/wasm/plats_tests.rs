@@ -1,6 +1,6 @@
 //! T-4771 (stage 2a of notes/T-4758.md): a line's platform picks (`LineData::plats`), set here by hand since nothing
-//! sets one yet: they follow their platforms where an edit renames those (Add a track shifting a station's slots, pieces
-//! joined giving an anchor's tracks other keys), save by slot and load on the same tracks, and undo with the line.
+//! sets one yet: they follow their platforms where an edit renames those (pieces joined giving an anchor's tracks other
+//! keys), save by slot and load on the same tracks, and undo with the line.
 
 use super::*;
 use crate::track::net::{PlatformAt, StationData};
@@ -50,7 +50,8 @@ fn placed(runs: &crate::track::runs::Runs, n: u32) -> Vec<(u8, Option<u8>)> {
 }
 
 /// Doubles W (0, 0) - X - M - Y - E (8000, 0), 2 km each, stations at W, M and E, single track X - Y bowed north (so X
-/// and Y are junctions), a line W - M - E, and one Add a track on X - M: M's platforms by slot.
+/// and Y are junctions), a line W - M - E, and one Add a track on X - M: M's platforms on three tracks (on its home
+/// piece since T-5861; by slot before).
 fn by_slot() -> (TrackApi, [u32; 5], u32) {
     let mut a = api();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
@@ -70,28 +71,8 @@ fn by_slot() -> (TrackApi, [u32; 5], u32) {
     (a, nodes, l)
 }
 
-/// A second Add a track, on the pieces' left, shifts M's slots past the new track (M's axis runs east with the pieces,
-/// so slots count from that side): the picks there shift with them, and the undo puts them back with every byte.
-#[test]
-fn t4771_add_a_track_shifts_picks_with_their_platforms() {
-    let (mut a, [_, _, m, y, _], l) = by_slot();
-    let was = places(&a, m);
-    let seeded = pin_places(&mut a, l, m, was);
-    let before = a.save();
-    let mut ops = a.add_track_plan(&[piece(&a, m, y)], 1).expect("a track added").ops;
-    let planned = crate::track::world::last_line_mut(&mut ops, l).and_then(|d| d.clone()).map(|d| placed(&d.runs, m));
-    assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issue_kinds());
-    let now = places(&a, m);
-    assert_ne!(now, was, "M's slots moved");
-    let renamed: Vec<(u8, Option<u8>)> = placed(&seeded, m).into_iter().map(|(side, _)| (side, Some(now[side as usize]))).collect();
-    assert_eq!(planned, Some(renamed), "renamed in the edit's own op for the line");
-    assert_eq!(a.undo(), 0, "{}", a.issues());
-    assert_eq!(a.w.net.line_runs[l as usize], seeded);
-    assert_eq!(a.save(), before);
-}
-
 /// An older save's picks are read by slot: at an anchor on X - M, whose keys are out of slot order since Add a track
-/// (the new track slot 0, key 2), and at M by slot, saved by slot in `LPF2`, loaded on the same tracks, and written
+/// (the new track slot 0, key 2), and at M on its home piece, saved by slot in `LPF2`, loaded on the same tracks, and written
 /// again byte for byte; a game with none writes no `LPF2`.
 #[test]
 fn t4771_picks_save_by_slot_and_load_on_the_same_tracks() {
@@ -110,8 +91,9 @@ fn t4771_picks_save_by_slot_and_load_on_the_same_tracks() {
     assert!(bytes.windows(4).any(|x| x == b"LPF2"));
     let (back, unread) = save::decode_read(&bytes).unwrap();
     assert_eq!(unread, 0);
+    // (M's places are keys on its home piece too, T-5861)
     let slots = |net: &crate::track::net::Network, plats: &[(u32, u8, u8)]| -> Vec<(u32, u8, Option<u8>)> {
-        plats.iter().map(|&(n, side, p)| (n, side, if n == s { net.edge_recs[xm as usize].slot_of(p) } else { Some(p) })).collect()
+        plats.iter().map(|&(n, side, p)| (n, side, match net.home_of(n) { Some((e, _)) => net.edge_recs[e as usize].slot_of(p), None => Some(p) })).collect()
     };
     assert_eq!(slots(&back, &back.load_table.lines[l as usize].plats), slots(&a.w.net, &want), "the same tracks");
     assert_eq!(save::encode(&back), bytes);
@@ -160,6 +142,8 @@ fn t4771_a_pick_on_no_track_or_platform_is_unread() {
     let xm = piece(&a, x, m);
     let s = anchor(&mut a, xm, 1000.0);
     let l = line(&mut a, &[w, s, m, e]);
+    // (M by slot as an older save leaves it, T-5861: a station on its home piece reads its picks as an anchor does)
+    crate::track::tests::unhome(&mut a.w, m, true);
     let keys = places(&a, s);
     a.w.net.load_table.lines.resize(l as usize + 1, Default::default());
     a.w.net.load_table.lines[l as usize].plats = vec![(s, 0, keys[0])];

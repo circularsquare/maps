@@ -487,8 +487,8 @@ fn t4517_a_platform_place_that_does_not_resolve_is_unread() {
 /// - T-5164, the per-track rule, on 4 tracks with platforms on 0 and 3: a bare track goes straight through the station
 ///   with no split; a platform track keeps a 4 m stub past the platform; all tracks leave a stub of only the platform
 ///   tracks, itself refused (`StationTrack`). One track beside a spread island trims to 4 m past the platform (inside
-///   the old S), without `NoRoomToSpread`; one track on one side of a 4-track `by_track` node station keeps a 4 m stub
-///   at the node, matching the other side, instead of failing with `Tracks`.
+///   the old S), without `NoRoomToSpread`; one track on one side of a 4-track `by_track` node station goes as at an
+///   anchor on that side (its home piece), leaving the other side whole, instead of failing with `Tracks`.
 #[test]
 fn t4870_removal_spans_are_what_goes() {
     use crate::track::compile::{WAY_AB, WAY_BA};
@@ -672,10 +672,17 @@ fn t4870_removal_spans_are_what_goes() {
     let start = bytes(&a);
     let e1 = all[0];
 
+    let home = a.w.net.home_of(m).map(|h| h.0);
+    assert_eq!(home, Some(e1), "M stands on the first piece (T-5861)");
     for slot in [0u8, 1u8] {
         assert_eq!(a.delete_tracks(&[e1], &[slot]), 0, "slot {slot} on one side of node station: {}", a.issues());
+        // (on its home piece a platform track keeps its stub at M, and a bare one goes straight through, T-5164)
+        let near = a.w.net.home_of(m).unwrap().0;
+        assert_eq!(a.w.net.edge_tracks[near as usize], if slot == 0 { 4 } else { 3 }, "slot {slot}: M's own side");
         for &c in a.w.net.node_ports[m as usize].ends() {
-            assert_eq!(a.w.net.edge_tracks[(c >> 1) as usize], 4, "both sides of M stay 4-track");
+            if c >> 1 != near {
+                assert_eq!(a.w.net.edge_tracks[(c >> 1) as usize], 4, "the far side of M stays 4-track");
+            }
         }
         assert_eq!(pieces(&a).iter().filter(|&&e| a.w.net.edge_tracks[e as usize] == 3).count(), 1, "outer stretch dropped to 3 tracks");
         assert_eq!(a.undo(), 0, "{}", a.issues());

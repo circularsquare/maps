@@ -95,7 +95,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
-| R14 | A station sits on one or more adjacent single tracks, such as the middle two of a quad. | rule | `wasm/stations.rs` `anchor_plan` | `wasm/trackplat_tests.rs` |
+| R14 | A station sits on one or more adjacent single tracks, such as the middle two of a quad. | rule | `wasm/stations.rs` `anchor_plan`; `world/remap.rs` `TrackRemap::Home` | `wasm/trackplat_tests.rs` |
 | R15 | A platform serves the tracks it touches. | rule | `net/stations.rs` `platform_tracks_of`, `net/stations.rs` `home_track` | `wasm/platpic_tests.rs` |
 | R16 | Choosing island, side or one-side platforms shifts the station's own tracks to make room. | rule | `net/spread.rs` `station_spread` | `wasm/spread_tests.rs` |
 | R17 | A platform serves one direction only when every track it touches runs one way. | rule | `net/stations.rs` `platform_one_way` | `wasm/onetrack_tests.rs` |
@@ -104,7 +104,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R43 | A station click places the station at the clicked point of a track under the pointer, or is refused with its reason. | rule | `app/src/map/stationTool.ts` click (`firstAccepted` over `tk.alts`), `wasm/stations.rs` `anchor_plan` | `her_cases_tests.rs` `her_p1_station_stays_where_clicked_near_a_joint`, `wasm/station_sweep_tests.rs` `t5787_station_stays_where_clicked_near_a_joint`; `checks/t671-station-snap-check.mjs` |
 | E14 | A click within 5 m of a loose track end, or up to 30 m past it, places an end station on that end. | exception to R43 | `wasm/stations.rs` `bare_end_at`, `anchor_clear_of`; `app/src/map/trackSnap.ts` `danglingEndSnap` | `wasm/tests/reach_tests.rs` `a_station_near_a_bare_end_goes_on_the_end_and_a_junction_still_refuses` |
 | E15 | A click over another station's platform adds platforms to that station at its middle. | exception to R43 | `wasm/stations.rs` `anchor_joined`, `beside_level` | `wasm/station_join_tests.rs` `t5067_merge_only_within_twelve_percent_and_snap_pick_to_station` |
-| R47 | A station on a joint keeps its platforms on its home piece, whatever track counts the pieces there have. | rule | `net/stations.rs` `home_of`, `home_track`; `net/validate.rs` `check_node_with` | (target: T-5861) |
+| R47 | A station on a joint keeps its platforms on its home piece, whatever track counts the pieces there have. | rule | `net/stations.rs` `home_of`, `home_track`; `net/validate.rs` `check_node_with`; `world/remap.rs` `TrackRemap::home` | `wasm/trackflip_tests.rs` `t5861_a_station_where_the_count_changes_stays_on_the_joint` |
 
 ### Line routing, cycles and stops
 
@@ -114,7 +114,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R19 | Out-and-back is an editor shortcut that writes run 1 as run 0 reversed. | rule | `wasm/turns.rs` `CycleInput::of` | `net/cycle_tests.rs` |
 | R20 | A line's cycle is written by one writer, routed by one router and stored once. | rule | `net/cycle.rs` `route_cycle` + `apply_runs` | I1 |
 | R21 | The router takes the cheapest full cycle, counting running, dwell and turnaround time in seconds. | rule | `net/cycle.rs` `route_cycle`, `cycle_cost` | `net/cycle_tests.rs` |
-| R22 | At a shared end of an open line, the arriving copy's pin wins. | rule | `runs.rs` `is_pinned`, `share_ends`, `settle_auto`; `world/remap.rs` `TrackRemap::Hand` | I2; `wasm/exact_tests.rs` `t6017_exact_station_click_pins_and_breaks`, `t6019_exact_end_click_keeps_far_end`, `t6019_exact_platform_click_allows_partway_reversal` |
+| R22 | At a shared end of an open line, the arriving copy's pin wins. | rule | `runs.rs` `is_pinned`, `share_ends`, `settle_auto`; `world/remap.rs` `TrackRemap::Hand`, `TrackRemap::Home` | I2; `wasm/exact_tests.rs` `t6017_exact_station_click_pins_and_breaks`, `t6019_exact_end_click_keeps_far_end`, `t6019_exact_platform_click_allows_partway_reversal` |
 | E21 | When a shared end becomes a through stop, its departing copy turns Auto and the router settles it, pinning it on an exact line. | exception to R22 | `runs.rs` `free_passed_ends`, `settle_auto` | `wasm/stop_edit_tests.rs` `t5685_click_path_is_the_commit` |
 | R48 | Once an exact line has run, every stop of it is pinned, and a loop turn keeps its return pins. | rule | `runs.rs` `settle_auto`, `autofill_in` | `wasm/exact_tests.rs` `t6017_exact_station_click_pins_and_breaks`; `wasm/turn_tests.rs` `t6017_exact_loop_turn_keeps_return_pins` |
 | R49 | A stop the player sets one way stays in its run until she sets it both ways or it becomes an end. | rule | `runs.rs` `RunStop`, `autofill_in`; `wasm/lines.rs` `one_way_stop` | `runs_tests.rs` `t6029_one_way_keeps_picked_platform`; `wasm/exact_tests.rs` `t6029_exact_one_way_survives_order_stops` |
@@ -157,7 +157,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
-| R32 | An edit applies first, and lines it did not touch keep their stored cycle unchanged. | rule | `world/reroute.rs` `apply_rerouted`; `world/remap.rs` `TrackRemap`, `TrackRemap::Hand` | I1; `world/impact_tests.rs` |
+| R32 | An edit applies first, and lines it did not touch keep their stored cycle unchanged. | rule | `world/reroute.rs` `apply_rerouted`; `world/remap.rs` `TrackRemap`, `TrackRemap::Hand`, `TrackRemap::Home` | I1; `world/impact_tests.rs` |
 | R33 | A line the edit touched is routed again, or marked broken and not running when no cycle remains. | rule | `world/reroute.rs` `apply_rerouted` | I1; `world/impact_tests.rs` |
 | R34 | An edit lists the lines it affects without asking for confirmation. | rule | `world/impact.rs` `LineImpact` | `world/impact_tests.rs` |
 | R35 | Removing a stop, platform or station always succeeds, even if the line then stops running. | rule | `wasm/crossovers.rs` `run_line_turnbacks_core` | `wasm/stop_edit_tests.rs` |

@@ -693,7 +693,6 @@ fn run_row_edges(rows: &[f64]) -> (u32, Vec<u32>, Vec<u32>) {
 /// and 2-stop circle loops (`[A, B, A]`) — never flipping a two-way loop one-way or erasing `back` in `line_run_rows`.
 #[test]
 fn one_way_passaround_via_keeps_straight_return_on_linear_and_loop_lines() {
-    for homed in [false, true] {
     let mut w = world();
     // South straight double-track corridor: A (0,0) - JA (1000,0) - JB (5000,0) - B (6000,0)
     // Passaround (1-way eastbound single track): JA -> P1 (2000,-1000) -> P2 (4000,-1000) -> JB
@@ -720,10 +719,7 @@ fn one_way_passaround_via_keeps_straight_return_on_linear_and_loop_lines() {
     let mut t = TrackApi::new(-73.985, 40.758, true);
     t.set_cash(1e9);
     t.w = w;
-    if homed {
-        crate::track::tests::home_stations(&mut t.w);
-    }
-    assert_eq!(t.set_edges_oneway(&[d1, pass, d3], &[1, 1, 1]), 0, "homed={homed}: {}", t.issues());
+    assert_eq!(t.set_edges_oneway(&[d1, pass, d3], &[1, 1, 1]), 0, "{}", t.issues());
 
     // 1. Linear line A -> B (eastbound forward): run 0 takes passaround, run 1 stays on straight westbound track.
     let l_lin = t.new_line_id();
@@ -779,8 +775,7 @@ fn one_way_passaround_via_keeps_straight_return_on_linear_and_loop_lines() {
     let straight_dir = back_two.iter().find(|&&p| path_edge(p) == straight).map(|&p| crate::track::net::path_dir(p));
     assert_eq!(straight_dir, Some(1), "2-stop circle return traverses straight track westbound");
     let (_, own_e, back_e) = run_row_edges(&t.line_run_rows(l_two));
-    assert!(own_e.contains(&pass) && back_e.contains(&straight), "homed={homed}");
-    }
+    assert!(own_e.contains(&pass) && back_e.contains(&straight));
 }
 
 /// T-5660: adding a waypoint on an exact line's return run clears its stale kept return rather than preserving it.

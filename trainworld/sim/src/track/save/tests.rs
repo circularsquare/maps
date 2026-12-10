@@ -1903,7 +1903,11 @@ fn t5600_tracks(a: &crate::track::wasm::TrackApi) -> (Vec<f32>, f32) {
     let l = (0..net.line_count() as u32).find(|&l| net.line_ok(l)).expect("line L");
     let pinned: Vec<u8> = net.line_runs(l).iter().flatten().filter(|s| s.node == mid && s.side < 2 && s.is_pinned()).filter_map(|s| s.place).collect();
     let [place] = pinned[..] else { panic!("one stop pinned by place at Mid: {pinned:?}") };
-    (plats, t5600_off(a, mid, xm, PlatformAt::Slot(place)))
+    let at = match net.home_end(mid) {
+        Some((home, i)) => PlatformAt::On { piece: home, key: place, along: crate::track::net::Where::End(i), face: 0 },
+        None => PlatformAt::Slot(place),
+    };
+    (plats, t5600_off(a, mid, xm, at))
 }
 
 /// The `node_station` scene with L's stop at Mid on side 1 taken off and put back by its platform, pinning it there.
@@ -1951,6 +1955,55 @@ fn t5600_old_west_node_station_keeps_its_tracks() {
     assert!(!net.line_broken[l as usize] && net.check_line(l).is_ok(), "L runs");
 }
 
+/// T-5861: the fixture, saved before stations were stored on their home pieces, loads with West, Mid and East each on
+/// its home piece, Mid's platforms and L's pinned stop on the same tracks, L running with its return, and the stations'
+/// tracks, the build price, the upkeep and L's one-way stops as a build before T-5861 loaded them. Saved again and
+/// loaded at `LEVEL`, it has nothing left to convert and saves to the same bytes.
+#[test]
+fn t5861_old_save_stations_go_onto_home_pieces() {
+    use crate::track::wasm::test_util::{api_rich, scenes::station_named};
+    let mut a = api_rich();
+    a.set_load_level(T5600_LEVEL);
+    assert!(a.load(include_bytes!("t5600-west-node-station.net")));
+    let names = ["West", "Mid", "East"];
+    let nodes = names.map(|name| station_named(&a, name));
+    let upkeep = a.upkeep();
+    let net = &a.w.net;
+    let l = (0..net.line_count() as u32).find(|&l| net.line_ok(l)).expect("line L");
+    let ones: Vec<Vec<bool>> = net.line_runs(l).iter().map(|r| r.iter().map(|s| s.one).collect()).collect();
+    // (as the same body printed them with the home step at load switched off)
+    let price = 750.46388363449;
+    let upkeep_was = vec![0.5879329580588574, 0.43793295805885735, 0.15000000000000002, 12.187283717088446, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+    assert_eq!((nodes.map(|n| net.station_tracks(n)), net.total_and_built_cost(), upkeep, ones), ([2; 3], (price, price), upkeep_was, vec![vec![false; 3]; 2]));
+    for (name, n) in names.iter().zip(nodes) {
+        assert!(net.home_end(n).is_some(), "{name} on its home piece");
+    }
+    assert_eq!(t5600_tracks(&a), (vec![-2.0, 2.0], -2.0));
+    assert!(net.line_back[l as usize].is_some(), "L keeps its return");
+    assert!(!net.line_broken[l as usize] && net.check_line(l).is_ok(), "L runs");
+    let s1 = a.save();
+    let again = decode_at(&s1, LEVEL).expect("decodes at LEVEL");
+    let saved: Vec<bool> = (0..again.node_count() as u32).filter(|&n| again.node_ok(n) && again.is_station(n)).map(|n| again.home_end(n).is_some()).collect();
+    assert_eq!(saved, [true; 3], "each saved on its home piece");
+    let mut b = api_rich();
+    b.set_load_level(LEVEL);
+    assert!(b.load(&s1));
+    assert_eq!(b.save(), s1, "loaded again, the same bytes");
+}
+
+/// T-5861 (T-5706): a clip from the same old save pasted turns as a load turns it, and its stations go onto their home
+/// pieces: Mid's platforms beside the tracks 2 m south and north, L's pinned stop on the south one.
+#[test]
+fn t5861_pasting_an_old_clip_keeps_its_tracks() {
+    use crate::track::wasm::test_util::{api_rich, scenes::station_named};
+    let mut a = api_rich();
+    assert_eq!(a.paste(include_bytes!("t5600-west-node-station.net"), T5600_LEVEL), 0, "{}", a.issue_text());
+    for name in ["West", "Mid", "East"] {
+        assert!(a.w.net.home_end(station_named(&a, name)).is_some(), "{name} on its home piece");
+    }
+    assert_eq!(t5600_tracks(&a), (vec![-2.0, 2.0], -2.0));
+}
+
 /// T-5600: loading the fixture turns once (`turn_old_axes`) the two stations whose lowest end leaves westward, Mid and
 /// the terminal East; the same network saved again at today's level loads with nothing turned.
 #[test]
@@ -1992,17 +2045,17 @@ fn t5600_cutting_pieces_at_a_node_station_never_turns_it() {
     assert_eq!((seen(&a), a.save()), (at_start, cut));
 }
 
-/// T-5655: a station an edit turns round keeps its platforms and its stops on their tracks. The `node_station` scene
-/// with a track added at the terminal East, so its platforms stand by slot (1 and 2 of three; a mirror makes them 0
-/// and 1); then East dragged and built twice, each time swinging its one piece across due south: to the north of the
-/// piece's far end (axis -81 degrees, the end now ahead of it, a swing of over a right angle), then to its north-east
-/// (81 degrees, the end behind it: the axis across north-south). Each time East's platforms stand beside the same
-/// tracks, L's trains arrive by East's end and L runs, in no edit's impact list, and preview equals edit (I4). The turn
-/// rides in the Construct's own inverse; Construct clears the undo history, so nothing is undone after it.
+/// T-5861 (was T-5655's): a station never turns round. The `node_station` scene's terminal East, on its home piece
+/// from the station tool, with a track added there (its platforms on 2 of three); then East dragged and built twice,
+/// each time swinging its one piece across due south: to the north of the piece's far end (the end now ahead of it, a
+/// swing of over a right angle), then to its north-east (the end behind it). Each time East's axis points along its home
+/// piece, its platforms stand beside the same tracks, L's trains arrive by East's end and L runs, in no edit's impact
+/// list. Construct clears the undo history, so nothing is undone after it.
 #[test]
-fn t5655_swinging_a_terminus_across_north_south_keeps_its_tracks() {
+fn t5861_swinging_a_terminus_across_north_south_keeps_its_tracks() {
     let s = crate::track::wasm::test_util::scenes::node_station();
     let (mut a, east, l) = (s.a, s.east, s.line);
+    assert!(a.w.net.home_end(east).is_some(), "East on its home piece from the station tool");
     let into = |a: &crate::track::wasm::TrackApi| a.w.net.node_ports[east as usize].end[0] >> 1;
     assert_eq!((a.add_track(&[into(&a)], 0), a.construct_all()), (0, 0), "{}", a.issue_text());
     let seen = |a: &crate::track::wasm::TrackApi| {
@@ -2015,9 +2068,11 @@ fn t5655_swinging_a_terminus_across_north_south_keeps_its_tracks() {
     };
     let at_start = seen(&a);
     assert_eq!((at_start.0.len(), at_start.1, at_start.2), (2, true, true), "{at_start:?}");
-    for (x, y, h) in [(8000.0, 1500.0, -81.0), (8500.0, 1500.0, 81.0)] {
+    for (x, y) in [(8000.0, 1500.0), (8500.0, 1500.0)] {
         assert_eq!((a.move_node(east, x, y), a.construct_all()), (0, 0), "{}", a.issue_text());
-        assert!((a.w.net.node_heading[east as usize].to_degrees() - h).abs() < 1.0, "East's axis {}", a.w.net.node_heading[east as usize].to_degrees());
+        let (e, i) = a.w.net.home_end(east).expect("East on its home piece");
+        let along = crate::track::geom::pos_at(a.w.net.edge_pieces(e), crate::track::net::Where::End(i).s(a.w.net.edge_len[e as usize])).2;
+        assert!((a.w.net.node_heading[east as usize] - along).cos() > 0.9999, "East's axis along its home piece");
         assert_eq!(seen(&a), at_start, "East at ({x}, {y})");
         assert!(a.edit_impact().is_empty(), "L is carried along, not affected: {:?}", a.edit_impact());
     }
@@ -2352,58 +2407,6 @@ fn t5678_a_save_holds_each_lines_stops_once() {
     }
 }
 
-/// T-5481: a terminus stored on its home piece (`Where::End(1)`) keeps its heading pointed along that piece across
-/// north-south swings, so `der.turned` never holds it, its platforms stay on the same tracks, L's stops keep their
-/// side, L runs, and `edit_impact()` is empty.
-#[test]
-fn t5481_home_station_swung_across_north_south_never_turns() {
-    use crate::track::geom;
-    use crate::track::net::{PlatformAt, PlatformsAt, StationData, Where};
-    use crate::track::world::Op;
-
-    let s = crate::track::wasm::test_util::scenes::node_station();
-    let (mut a, east, l) = (s.a, s.east, s.line);
-    let into = |a: &crate::track::wasm::TrackApi| a.w.net.node_ports[east as usize].end[0] >> 1;
-    let e = into(&a);
-    assert_eq!(a.w.net.edge_b[e as usize], east, "piece runs into East");
-    let keys: Vec<u8> = a.w.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
-    let d = a.w.net.station_data(east).unwrap();
-    let at = PlatformsAt(keys.iter().map(|&key| PlatformAt::On { piece: e, key, along: Where::End(1), face: 0 }).collect());
-    assert_eq!(a.run(Op::Station { node: east, data: Some(StationData { at, ..d }) }), 0, "{}", a.issue_text());
-
-    let seen = |a: &crate::track::wasm::TrackApi| {
-        let net = &a.w.net;
-        let e = into(a);
-        let mut plats: Vec<f32> = net.node_platforms(east).filter_map(|p| p.1.at()).map(|at| t5600_off(a, east, e, at)).collect();
-        plats.sort_by(f32::total_cmp);
-        let sides: Vec<u8> = net.line_runs(l).iter().flatten().filter(|r| r.node == east).map(|r| r.side).collect();
-        (plats, sides, !a.line_broken(l) && net.check_line(l).is_ok())
-    };
-    let at_start = seen(&a);
-    assert_eq!((at_start.0.len(), at_start.2), (2, true), "{at_start:?}");
-    assert!(!at_start.1.is_empty(), "L stops at East");
-
-    for (x, y) in [(8000.0, 1500.0), (8500.0, 1500.0)] {
-        assert_eq!((a.move_node(east, x, y), a.construct_all()), (0, 0), "{}", a.issue_text());
-        let e = into(&a);
-        let d_piece = geom::pos_at(a.w.net.edge_pieces(e), a.w.net.edge_len[e as usize]).2;
-        let h = a.w.net.node_heading[east as usize];
-        assert!((h - d_piece).cos() > 0.9999, "heading {h} should point along piece {d_piece}");
-        assert_eq!(seen(&a), at_start, "East at ({x}, {y})");
-        assert!(a.edit_impact().is_empty(), "L is carried along, not affected: {:?}", a.edit_impact());
-    }
-
-    // Verify derive()'s `turned` directly across both swings.
-    for (x, y) in [(8000.0, 1500.0), (8500.0, 1500.0)] {
-        let mut nd = a.w.net.node_data(east).unwrap();
-        (nd.x, nd.y) = (x, y);
-        a.w.net.set_node(east, Some(nd)).unwrap();
-        let t = a.w.net.take_touch();
-        let der = a.w.net.derive(&t);
-        assert!(!der.turned.contains(&east), "der.turned must never hold a home-piece station: {:?}", der.turned);
-    }
-}
-
 /// T-5914 (L1b of T-5481): a station stored on its home piece (`Where::End(1)`) is carried across split, join and
 /// track-count re-lay, keeping its tracks, line and empty edit impact; undo restores the exact save bytes.
 #[test]
@@ -2483,6 +2486,16 @@ fn t5860_home_station_reads_as_its_slot_station() {
     let s = crate::track::wasm::test_util::scenes::node_station();
     let (mut a, mid, xm, l) = (s.a, s.mid, s.xm, s.line);
     assert_eq!(a.w.net.edge_b[xm as usize], mid, "xm runs into Mid");
+    // (Mid by slot, as no edit leaves a station on track since T-5861: set on the network, past the edit's home step)
+    let d = a.w.net.station_data(mid).unwrap();
+    let net = &a.w.net;
+    let slots: Vec<PlatformAt> = d.at.iter().map(|&q| {
+        let on_xm = net.slot_on(mid, xm, q);
+        PlatformAt::Slot((0..net.edge_recs[xm as usize].n()).find(|&s| net.slot_on(mid, xm, PlatformAt::Slot(s)) == on_xm).expect("an axis slot"))
+    }).collect();
+    a.w.net.set_station(mid, Some(StationData { at: PlatformsAt(slots), ..d })).unwrap();
+    let t = a.w.net.take_touch();
+    a.w.net.derive(&t);
     assert!(a.w.net.slot_station(mid), "Mid starts as a Slot station");
 
     let record = |a: &mut crate::track::wasm::TrackApi| {

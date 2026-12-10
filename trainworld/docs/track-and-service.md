@@ -349,12 +349,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   running side's) and re-pair by 01's bracket rule. Free, as single track's way (T-4520, `run_free`): the per-track
   price values a same-way pair above a double, which is set when track is laid, so the built value follows the ways
   and the cash does not. Its lines are moved or the edit refused naming one, as above. A
-  station at an end of a piece that gets ways of its own, whose platforms go by its node's axis, takes them by slot on
-  the tracks they served (T-4770, `way_station_ops`), so platforms stay on their tracks and serve the ways those run
-  now. Where that cannot be (pieces of different track counts meet at the station) and a piece there would run two
-  tracks one way, the station moves onto the piece with more tracks (the longer on a tie) as an anchor (T-4877,
-  `clear_station_ops`): it keeps its id, stands half a platform and 1.5 m from the joint, and its lines stop at it as before (a line that cannot is refused, `OneWayNoWay`). Placing a
-  station on such a joint does the same. A one-track station keeps its platform on its track, its way (`StationData::one`) turned where the track
+  station at an end of a piece that gets ways of its own keeps its platforms on the tracks of its home piece, whatever
+  track counts meet there, and they serve the ways those run now (T-5861). A one-track station keeps its platform on its track, its way (`StationData::one`) turned where the track
   now runs only the other way. A station whose every track runs the same one way is a station on one-way track
   (`leg_heading`), served once a round trip. A single track joined to such a double reads the joined track's real way (`join_away` /
   `link_vote`, and `join_for_end` when set one way), with the edit's own line pass (T-5417) checking lines on affected singles in the same
@@ -524,9 +520,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   track drawn from or to a node, the pointer on a track there that connects to nothing across it (or one already
   linked: a turnout), is linked to that track alone, both ends in the route's own edit; the single takes that track's
   way and is drawn meeting it. The pointer on a connected track links nothing (the join as before), except at the end of
-  3 or more tracks, where it takes the free track nearest the pointer ("Into a wider end", T-4674). Existing tracks keep their exact offsets without shifting (`Tracks::offs_widened`, T-5229), laying the new track one pitch outside using the bundle's narrowest adjacent gap; on 2+ track pieces with a station platform on that outer track, the new track is placed `TRACK_PITCH_M + PLATFORM_STRIP_M` (10 m) outside the outer track clear of the station platform box without moving existing tracks (T-5240). When `side == 0` (automatic), if the roomier side is refused, the opposite side is tried. A station inside the segment where a way gets two tracks takes its platforms by slot (each
-  platform the slot of the track it served, `axis_slot`; a one-track station its one), and a station by slot has its
-  slots moved past the new track; a station where other track meets the segment's end (pieces of two counts after) moves onto the segment's piece as an anchor first (T-4877).
+  3 or more tracks, where it takes the free track nearest the pointer ("Into a wider end", T-4674). Existing tracks keep their exact offsets without shifting (`Tracks::offs_widened`, T-5229), laying the new track one pitch outside using the bundle's narrowest adjacent gap; on 2+ track pieces with a station platform on that outer track, the new track is placed `TRACK_PITCH_M + PLATFORM_STRIP_M` (10 m) outside the outer track clear of the station platform box without moving existing tracks (T-5240). When `side == 0` (automatic), if the roomier side is refused, the opposite side is tried. A station inside the segment or at its end keeps its platforms on their tracks of its home
+  piece, whatever track counts meet there after (T-5860, T-5861).
   Refused with `AddTrack`: "Tight" (a curve bending toward the new track's side whose inside radius
   would be under the kind's smallest radius), "NoFit" (16 tracks, a busway, or the trial's own refusal). Other
   track, water or a bridge beside the segment are not checked (the game has no structure width). Priced by the
@@ -1087,11 +1082,15 @@ lines' returns routed). A line's path names a track by its key (T-4033), and rou
 plain joint (two pieces end to end) each track carries on only onto its own, in order across the node, whatever ways
 they run (T-4757): every slot as the same slot where the pieces have one count, and the tracks that connect across
 (not loose or linked) where the counts differ but those match, as a double meeting 4 tracks with two loose; else
-onto every track across whose way fits (single track meeting double). No track change appears there without a crossover. A station whose platforms go by its node's axis (one on a node: the station
-tool's at a track end or a joint) may have no piece there running two tracks one way; one whose platforms name their tracks (T-4035: by
-slot across the node, both pieces then the same count, or on a piece's tracks for a station off the track, an
-anchor, or on its home piece's tracks for a station on a joint or track end (`Where::End`, T-5481), whose pieces may then differ in count: a train on the other piece stops at the platform of the home track its stored link leads to (`home_track`; at a count change the one running away from the node first), and no link means no platform for it) may, and a track with no platform there runs past it: a line stopping there from that track is refused, as
-at a one-track station. A station is a record with an id of its own (`StationId`, T-4043) and one or more stop nodes;
+onto every track across whose way fits (single track meeting double). No track change appears there without a crossover. A station on a track end or a joint is stored on its home piece
+(`Where::End`, T-5481): the piece ending there with the most tracks (the lowest id on a tie), picked once, when it is
+placed, when its track is drawn back after it had none, or when it is pasted, and never picked again (`TrackRemap::home`,
+T-5861). Its pieces may differ in count: a train on the other piece stops at the platform of the home track its stored
+link leads to (`home_track`; at a count change the one running away from the node first), and no link means no
+platform for it. Only a station with no track goes by its node's axis, and an older save's node station by slot or by
+axis goes onto its home piece as it loads. A station whose platforms name their tracks (T-4035: on its home piece, or
+on a piece's tracks for a station off the track, an anchor) may have a piece there running two tracks one way, and a
+track with no platform there runs past it: a line stopping there from that track is refused, as at a one-track station. A station is a record with an id of its own (`StationId`, T-4043) and one or more stop nodes;
 lines, links, demand rows, platform ids and the app still name it by a stop node, a field set through one stop node is
 every one's, and a station left with none is freed. Join to station (T-3964, `join_station`) puts every stop node of
 one station into another within the change walk (300 m between stop nodes, `WAY_WALK_M`), both built or both
@@ -1106,7 +1105,7 @@ off, an upgrade (refused if any stop node is one-track and it is a terminal); on
 one track is refused while the station has a terminal (`OneTrackJoined`), and separating two stop
 nodes of one station keeps nothing apart; the app's complexes take a station's
 stop nodes as linked (`station_stop_joins`). The save lists the stop nodes after a station's first in `LSJ1`. A stop node holds any number of platform edges, each on one
-track with an id of its own (`PlatformId`, T-4517, not saved): either a flat list of per-track platforms (`StationData::at`, `PlatformPlace::Track`, T-5041; any past the first two saved in `LPX1`), or for a legacy node station by its node's axis (`PlatformPlace::Axis`, where `one` says which of the two exist). A one-track station is a single platform (for by-track stations `station_one` is derived from that track's way). An anchor is a node with no ports at its platforms' middle, where the compile cuts every
+track with an id of its own (`PlatformId`, T-4517, not saved): either a flat list of per-track platforms (`StationData::at`, `PlatformPlace::Track`, T-5041; any past the first two saved in `LPX1`), or for a station with no track by its node's axis (`PlatformPlace::Axis`, where `one` says which of the two exist; an older save's node station goes onto its home piece as it loads). A one-track station is a single platform (for by-track stations `station_one` is derived from that track's way). An anchor is a node with no ports at its platforms' middle, where the compile cuts every
 track of its piece (`derived.rs`). The station tool places one inside a piece (`add_station` kind 2, `STATION_KIND` in
 clockEdits.ts; kind 4 splits the piece, as stations were placed before T-4037), and a station on open ground is one on
 its own new piece (`add_free_station`): at the node a split would make, platforms on every track of single or double
@@ -1129,7 +1128,7 @@ piece nothing cuts; a run maps each entry to the one derived edge it names, and 
 an anchor is a node of every path through it and stops are matched on a path's own nodes. At a cut a train runs
 straight on into the next part of its track, or, at a stop there, turns back onto the same part on any track of the
 piece running the other way, as at a station node; it never turns back at a cut it only passes, and the side it
-arrives on is its direction along the piece. `TrackRemap` (`world/remap.rs`) writes a path in parts at a new cut and takes one away, as it carries every path, platform, waypoint and stop across a split or a join, and hands a station on a deleted piece to the piece in line. The app is sent a path's parts run in a row as one entry. An old save's station node that joins two pieces
+arrives on is its direction along the piece. `TrackRemap` (`world/remap.rs`) writes a path in parts at a new cut and takes one away, as it carries every path, platform, waypoint and stop across a split or a join, hands a station on a deleted piece to the piece in line, and gives a station on track with no home piece one, renaming its lines' stops there. The app is sent a path's parts run in a row as one entry. An old save's station node that joins two pieces
 becomes an anchor on the joined piece as the save loads (`TrackWorld::merge_old_stations`, `legacy::station_merge_within`):
 the pieces join as `unjoin_near` joins them, only where the joined length is within 1 mm of the two pieces', the node
 keeps its id (so the fare zone, links, kept stops and every other record keyed by it stay) and every line over the
@@ -1146,8 +1145,8 @@ direction names the track, and a track section's capacity is keyed by the track.
 edge end leaves along the node's heading or its reverse. That heading, the node's **axis**, is the mean line of where
 all its ends leave, pointed east (northward where it runs due north-south, as `one_for_travel`), so which piece is
 numbered first never turns it (T-5600, `derive_node`); the ends leaving along it are its side 1. A station stored on
-its home piece (`Where::End`) instead points that axis line the way its home piece runs, so no reshape turns it and
-`turned_ops` never touches it (T-5481). Everything that goes
+its home piece (`Where::End`) instead points that axis line the way its home piece runs, so no reshape turns it
+(T-5481, T-5861). Everything that goes
 "by its node's axis" (platforms by slot, counted from the axis's left, and a stop's side at a node) is stored against
 it; a save from before (level 75 or lower) read the lowest-numbered end's way out, and is turned once on load at each
 station where the two point opposite ways (`turn_old_axes`). Each end's tracks lie across the node about

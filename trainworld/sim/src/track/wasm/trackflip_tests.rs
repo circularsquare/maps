@@ -359,18 +359,18 @@ fn t4765_a_lengthened_anchor_keeps_its_track() {
     assert_eq!(a.w.net.station_data(s).unwrap().at, PlatformsAt(vec![PlatformAt::On { piece: xm, key, along: Where::Mid(s_mid), face: 0 }]));
 }
 
-/// A by-axis station at M, the joint of X - M - Y, with what each of its platforms serves.
+/// A station placed at M, the joint of X - M - Y, with what each of its platforms serves: on its home piece (T-5861).
 fn station_at_m(a: &mut TrackApi, one: u8) -> u32 {
     use crate::track::net::StationData;
     let m = node_near(a, 4000.0, 0.0);
     let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: Default::default(), id: None };
     assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
-    assert!(!a.w.net.by_track(m));
+    assert!(a.w.net.home_end(m).is_some());
     m
 }
 
-/// T-4770: X - M - Y made A A through a station at M by the axis: its platforms go by slot, each on the track it served,
-/// the station one way; undo gives back every byte.
+/// T-4770: X - M - Y made A A through a station at M: its platforms stay by track, each on the track it served, the
+/// station one way; undo gives back every byte.
 #[test]
 fn t4770_a_way_change_pins_a_node_station_and_undo_gives_it_back() {
     for rh in [true, false] {
@@ -379,7 +379,7 @@ fn t4770_a_way_change_pins_a_node_station_and_undo_gives_it_back() {
         let served = a.w.net.platform_ways(m);
         let before = a.save();
         assert_eq!(a.set_tracks_way(&[xm], &[slot(&a, xm, WAY_BA)], &[WAY_AB]), 0, "{}", a.issues());
-        assert!(a.w.net.by_track(m), "by slot (rh {rh})");
+        assert!(a.w.net.by_track(m), "by track (rh {rh})");
         let ids: Vec<_> = a.w.net.node_platforms(m).map(|x| x.0).collect();
         assert_eq!(ids, served.iter().map(|x| x.0).collect::<Vec<_>>(), "the same two platforms");
         assert_eq!((a.w.net.served_ways(m), a.w.net.two_platforms_a_way(m)), (1, true), "east only, at both");
@@ -406,7 +406,7 @@ fn t4770_aa_through_an_anchor_with_a_two_way_line() {
     assert_eq!(a.w.net.station_data(s).unwrap().at, at, "both platforms where they were");
 }
 
-/// T-4770 (choice 3): a one-track station on the westbound track, at M by the axis and as an anchor, that track
+/// T-4770 (choice 3): a one-track station on the westbound track, at M (on its home piece) and as an anchor, that track
 /// reversed: its platform stays on its track, now serving trains east.
 #[test]
 fn t4770_a_one_track_platform_stays_through_a_way_change() {
@@ -433,15 +433,28 @@ fn t4770_a_one_track_platform_stays_through_a_way_change() {
     }
 }
 
-/// T-4877: single track laid on west from W (it carries on as double a little way, so its station J is where the double
-/// meets the single), J by the axis, a line from J to E: W - X given a track that runs both ways spreads to J, whose
-/// platforms cannot be tied to their tracks (pieces of two counts), so J moves onto the double as an anchor clear of the joint (its id kept, the
-/// line still stopping there and running); undo gives back every byte.
+/// T-5861 (her 12-09 rule, in place of T-4877's move onto the wider piece): single track laid on west from W (it carries
+/// on as double a little way, so J is where the double meets the single). A station placed on J stays on J, on its home
+/// piece the double; with a line from a station west of J through J to E, W - X given a track that runs both ways, and
+/// a track added on W - X up to J, each leave J on the joint on its home piece with both platforms, the line still
+/// stopping there and running; undo gives back every byte.
 #[test]
-fn t4877_a_station_where_tracks_meet_moves_onto_the_double_for_two_tracks_one_way() {
+fn t5861_a_station_where_the_count_changes_stays_on_the_joint() {
     for rh in [true, false] {
+        let Scene { mut a, w, .. } = scene(rh);
+        assert_eq!(a.add_route(&ends(at_node(&a, w), free(-2000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+        let j = (0..a.w.net.node_count() as u32).find(|&k| a.w.net.node_ok(k) && counts_of(&a.w.net, k) == [1, 2]).unwrap();
+        assert_eq!(a.run(Op::Station { node: w, data: None }), 0, "{}", a.issues());
+        let before = a.save();
+        let (px, py) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
+        assert_eq!(a.add_station(1, j, px, py, 200, "J".into()), 0, "{}", a.issues());
+        assert_eq!(a.last_stations(), [j], "placed on the joint (rh {rh})");
+        let (h, _) = a.w.net.home_end(j).expect("on its home piece");
+        assert_eq!(a.w.net.edge_tracks[h as usize], 2, "its home piece the double (rh {rh})");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.save(), before, "rh {rh}");
+
         let (mut a, _, e, j, wx) = station_at_count_change(rh);
-        // End the line at a single-track station west of J so J stays an interior stop (no turnback on wx blocking J's move).
         let west_end = node_near(&a, -2000.0, 0.0);
         let (wx0, wy0) = (a.w.net.node_x[west_end as usize], a.w.net.node_y[west_end as usize]);
         a.set_station_one(&[wx0, wy0]);
@@ -450,26 +463,26 @@ fn t4877_a_station_where_tracks_meet_moves_onto_the_double_for_two_tracks_one_wa
         let l = line(&mut a, &[west_end, j, e]);
         let before = a.save();
         let nodes = alive(&a);
-        assert_eq!(a.set_tracks_way(&[wx], &[slot(&a, wx, WAY_BA)], &[WAY_AB | WAY_BA]), 0, "{}", a.issues());
-        let net = &a.w.net;
-        let (piece_of, mid) = net.anchor_of(j).expect("J is an anchor now");
-        assert_eq!(net.edge_tracks[piece_of as usize], 2, "on the double (rh {rh})");
-        let joint = (0..net.node_count() as u32).find(|&k| net.node_ok(k) && k != j && counts_of(net, k) == [1, 2]).expect("a plain joint where the count changes");
-        let (jx, jy) = (net.node_x[joint as usize], net.node_y[joint as usize]);
-        let reach = net.platform_reach(j);
-        assert!((net.project(piece_of, jx, jy).0 - mid).abs() >= reach + 1.0, "its platform clears the joint");
-        assert_eq!(net.platform_len(j), 200);
-        assert_eq!(a.w.net.node_platforms(j).count(), 2, "both platforms kept");
-        assert!(a.w.net.line_stops(l).contains(&j) && runs(&a, l), "the line still stops at J and runs");
-        assert_eq!(a.undo(), 0, "{}", a.issues());
-        assert_eq!(a.save(), before, "rh {rh}");
-        assert_eq!(alive(&a), nodes, "no node left over");
+        for edit in ["two-way", "add a track"] {
+            let r = match edit {
+                "two-way" => a.set_tracks_way(&[wx], &[slot(&a, wx, WAY_BA)], &[WAY_AB | WAY_BA]),
+                _ => a.add_track(&[wx], 1),
+            };
+            assert_eq!(r, 0, "{edit}: {}", a.issues());
+            let net = &a.w.net;
+            assert!(net.anchor_of(j).is_none() && net.home_end(j).is_some(), "{edit}: J stays on the joint on its home piece (rh {rh})");
+            assert_eq!(net.node_platforms(j).count(), 2, "{edit}: both platforms kept");
+            assert!(net.line_stops(l).contains(&j) && runs(&a, l), "{edit}: the line still stops at J and runs");
+            assert_eq!(a.undo(), 0, "{}", a.issues());
+            assert_eq!(a.save(), before, "{edit}: rh {rh}");
+            assert_eq!(alive(&a), nodes, "{edit}: no node left over");
+        }
     }
 }
 
-/// The scene with single track laid on west from W (it carries on as double a little way) and a station J by the axis
-/// where the double meets the single; W's own station gone, its platforms would reach J's. The scene's W and E, J, and
-/// the double piece W - X.
+/// The scene with single track laid on west from W (it carries on as double a little way) and a station J on its home
+/// piece where the double meets the single; W's own station gone, its platforms would reach J's. The scene's W and E,
+/// J, and the double piece W - X.
 fn station_at_count_change(rh: bool) -> (TrackApi, u32, u32, u32, u32) {
     use crate::track::net::StationData;
     let Scene { mut a, w, e, .. } = scene(rh);
@@ -481,49 +494,6 @@ fn station_at_count_change(rh: bool) -> (TrackApi, u32, u32, u32, u32) {
     let x = node_near(&a, 2000.0, 0.0);
     let wx = piece(&a, w, x, 2);
     (a, w, e, j, wx)
-}
-
-/// T-4877: Add a track on the double up to J (where the double meets single track) makes three tracks there: J moves onto
-/// the triple, the track is added, and undo gives back every byte.
-#[test]
-fn t4877_add_a_track_up_to_a_station_where_the_count_changes_moves_it_onto_the_triple() {
-    for rh in [true, false] {
-        let (mut a, _, _, j, wx) = station_at_count_change(rh);
-        let before = a.save();
-        let nodes = alive(&a);
-        let preview = a.preview_add_track(&[wx], 1);
-        assert!(preview[0] >= 0.0, "{preview:?} {}", a.issues());
-        assert_eq!(alive(&a), nodes, "a preview leaves nothing");
-        assert_eq!(a.add_track(&[wx], 1), 0, "{}", a.issues());
-        let (p, mid) = a.w.net.anchor_of(j).expect("J is an anchor now");
-        assert_eq!(a.w.net.edge_tracks[p as usize], 3, "on the triple (rh {rh})");
-        assert!(mid > 100.0 && a.w.net.validate(&[], &[j], &[]).is_empty(), "R41: platform stands clear of count-change joint and walks across plain joints: {mid}");
-        assert_eq!(a.undo(), 0, "{}", a.issues());
-        assert_eq!(a.save(), before, "rh {rh}");
-    }
-}
-
-/// T-4877: a station placed on the joint where the double meets single track (the tool's node snap) stands on the double
-/// as an anchor, its platform clear of the joint; undo gives back every byte.
-#[test]
-fn t4877_a_station_placed_where_the_count_changes_stands_on_the_double() {
-    for rh in [true, false] {
-        let Scene { mut a, w, .. } = scene(rh);
-        assert_eq!(a.add_route(&ends(at_node(&a, w), free(-2000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
-        let j = (0..a.w.net.node_count() as u32).find(|&k| a.w.net.node_ok(k) && counts_of(&a.w.net, k) == [1, 2]).unwrap();
-        assert_eq!(a.run(Op::Station { node: w, data: None }), 0, "{}", a.issues());
-        let before = a.save();
-        let (px, py) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
-        assert_eq!(a.add_station(1, j, px, py, 200, "J".into()), 0, "{}", a.issues());
-        let s = a.last_stations()[0];
-        let (p, mid) = a.w.net.anchor_of(s).expect("an anchor");
-        assert_eq!(a.w.net.edge_tracks[p as usize], 2, "on the double (rh {rh})");
-        let net = &a.w.net;
-        let at = (net.project(p, px, py).0 - mid).abs();
-        assert!(at >= 100.0 + 1.0 && !net.is_station(j), "clear of the joint: {at}");
-        assert_eq!(a.undo(), 0, "{}", a.issues());
-        assert_eq!(a.save(), before, "rh {rh}");
-    }
 }
 
 fn alive(a: &TrackApi) -> usize {
@@ -649,8 +619,7 @@ fn t4797_one_track_of_four_removed_a_station_keeps_the_rest() {
         assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
         assert_eq!(a.delete_tracks(&[xm, my], &[1, 1]), 0, "bare track 1 goes straight through: {}", a.issues());
         assert_eq!((a.w.net.edge_tracks[xm as usize], a.w.net.edge_tracks[my as usize]), (3, 3), "no splits");
-        let mut slots: Vec<u8> = a.w.net.station_data(m).unwrap().at.all().map(|p| p.place()).collect();
-        slots.sort();
+        let slots: Vec<u8> = crate::track::tests::axis_slots(&a.w.net, m).iter().map(|p| p.place()).collect();
         assert_eq!(slots, [0, 2], "slot 3 shifted down to slot 2");
     }
     // two at once, the station and the pieces still valid

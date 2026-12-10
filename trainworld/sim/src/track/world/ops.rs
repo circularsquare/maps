@@ -73,12 +73,11 @@ pub(crate) fn ones_flipped(net: &Network, ops: &mut Vec<Op>, flipped: impl Fn(u3
     );
 }
 
-/// T-5591, T-5600: a station node turned round (its axis pointing the other way), as it stays on its tracks. Everything
-/// stored by the axis turns: each `PlatformAt::Slot(s)`, counted from the axis's left, becomes count-1-s (`count` the
-/// tracks of each piece there, equal at such a node, validate.rs), and each line's run stops there take the other side
-/// and the place naming such a slot mirrored. `PlatformAt::On` keys do not depend on the axis. An edit turning one
-/// sets each line it changes in its own `Op::Line`, which `lines_renamed` does not (`turned_ops`); a load turns them
-/// in place (`TrackWorld::turn_old_axes`).
+/// T-5591, T-5600: a station node of a save from before `save::AXIS_LEVEL` turned round as it loads (its axis pointing
+/// the other way), as it stays on its tracks (`TrackWorld::turn_old_axes`). Everything stored by the axis turns in
+/// place: each `PlatformAt::Slot(s)`, counted from the axis's left, becomes count-1-s (`count` the tracks of each piece
+/// there, equal at such a node, validate.rs), and each line's run stops there take the other side and the place naming
+/// such a slot mirrored. `PlatformAt::On` keys do not depend on the axis.
 pub(super) struct Turned {
     node: u32,
     count: u8,
@@ -141,20 +140,6 @@ impl Turned {
         }
         here
     }
-}
-
-/// T-5655 (F2 of artifacts/trainworld/review/T-5600-fable-review.md): the ops turning everything stored by the axis of
-/// each node in `turned` (`Turned`): its slots, and each line stopping there on a side in its own `Op::Line`, keeping
-/// its return run as `via_ops` writes a line.
-pub(super) fn turned_ops(net: &Network, turned: &[Turned]) -> Vec<Op> {
-    let mut ops: Vec<Op> = turned.iter().filter_map(|t| t.station(net)).collect();
-    let stops_at = |l: u32| net.line_runs(l).iter().flatten().any(|s| turned.iter().any(|t| t.node == s.node));
-    for (l, mut d) in (0..net.line_count() as u32).filter(|&l| stops_at(l)).filter_map(|l| Some((l, net.line_data(l)?))) {
-        if turned.iter().fold(false, |any, t| t.runs(&mut d.runs) | any) {
-            ops.push(Op::Line { id: l, data: Some(d) });
-        }
-    }
-    ops
 }
 
 /// `ops` with `rename` applied to each line `has` names: in the batch's own op for the line where it has one, so its

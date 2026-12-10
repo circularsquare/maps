@@ -207,41 +207,36 @@ fn a_long_loop_is_not_offered() {
 
 #[test]
 fn both_ends_turn() {
-    for homed in [false, true] {
-        let (w, [a0, b, m, _, k]) = teardrop_west();
-        let mut a = api(w);
-        if homed {
-            crate::track::tests::home_stations(&mut a.w);
-        }
-        a.set_auto_crossovers(true);
-        let id = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "homed={homed}: {}", a.issues());
-        if a.blueprint_cost() > 0.0 {
-            assert_eq!(a.construct_all(), 0, "homed={homed}: {}", a.issues());
-        }
-        // the west loop is past A, so A is the stop before it; the east one's is M
-        assert_eq!((tier_of(&a, id, m), tier_of(&a, id, a0)), (7, 7), "homed={homed}");
-        assert_eq!(a.turn_end(id, m), 0, "homed={homed}: {}", a.issues());
-        // T-5233: without CARRY_SLACK_S, turning the east end stays a balloon; turning its west branch (B) then closes into a circle
-        assert_eq!(a.line_loop(id), 2, "homed={homed}");
-        assert_eq!(tier_of(&a, id, b), 7, "homed={homed}");
-        assert_eq!(a.turn_end(id, b), 0, "homed={homed}: {}", a.issues());
-        let stops = a.w.net.line_stops(id).to_vec();
-        assert_eq!(a.line_loop(id), 1, "homed={homed}: {stops:?}");
-        assert!(a.line_reversals(id).is_empty(), "homed={homed}");
-        assert_eq!(stops[..stops.len() - 1].iter().filter(|&&s| s == b).count(), 2, "homed={homed}: {stops:?}");
-        assert_eq!(a.undo(), 0);
-        assert_eq!(a.undo(), 0);
-        // turned at the west end first, then the east
-        assert_eq!(a.turn_end(id, a0), 0, "homed={homed}: {}", a.issues());
-        let one = a.line_loop(id);
-        assert!(one == 1 || tier_of(&a, id, m) == 7, "homed={homed}: east still to turn: loop {one}");
-        if one == 2 {
-            assert_eq!(a.turn_end(id, m), 0, "homed={homed}: {}", a.issues());
-            assert_eq!(a.line_loop(id), 1, "homed={homed}");
-        }
-        assert!(a.line_reversals(id).is_empty(), "homed={homed}");
+    let (w, [a0, b, m, _, k]) = teardrop_west();
+    let mut a = api(w);
+    a.set_auto_crossovers(true);
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    if a.blueprint_cost() > 0.0 {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
     }
+    // the west loop is past A, so A is the stop before it; the east one's is M
+    assert_eq!((tier_of(&a, id, m), tier_of(&a, id, a0)), (7, 7));
+    assert_eq!(a.turn_end(id, m), 0, "{}", a.issues());
+    // T-5233: without CARRY_SLACK_S, turning the east end stays a balloon; turning its west branch (B) then closes into a circle
+    assert_eq!(a.line_loop(id), 2);
+    assert_eq!(tier_of(&a, id, b), 7);
+    assert_eq!(a.turn_end(id, b), 0, "{}", a.issues());
+    let stops = a.w.net.line_stops(id).to_vec();
+    assert_eq!(a.line_loop(id), 1, "{stops:?}");
+    assert!(a.line_reversals(id).is_empty());
+    assert_eq!(stops[..stops.len() - 1].iter().filter(|&&s| s == b).count(), 2, "{stops:?}");
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.undo(), 0);
+    // turned at the west end first, then the east
+    assert_eq!(a.turn_end(id, a0), 0, "{}", a.issues());
+    let one = a.line_loop(id);
+    assert!(one == 1 || tier_of(&a, id, m) == 7, "east still to turn: loop {one}");
+    if one == 2 {
+        assert_eq!(a.turn_end(id, m), 0, "{}", a.issues());
+        assert_eq!(a.line_loop(id), 1);
+    }
+    assert!(a.line_reversals(id).is_empty());
 }
 
 /// T-5233: a medium loop (~7 km, slower than a 180 s turnaround but within the old 120 s slack) is no longer

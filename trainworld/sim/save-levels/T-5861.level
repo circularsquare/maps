@@ -1,0 +1,1 @@
+T-5861: adds no bytes; a platform on a piece ending at its station's node stands at that end (Where::End), its distance written as 0; older builds would read a distance there, so they refuse such a save

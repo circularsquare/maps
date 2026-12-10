@@ -552,7 +552,7 @@ pub struct SavedStops {
     pub plats: Vec<(u32, u8, u8)>,
 }
 
-/// Filled by `decode`, flipped by the axis turn (until T-5861), taken by `migrate_runs`, written back by `encode` while present.
+/// Filled by `decode`, flipped by an old save's axis turn (`turn_old_axes`), taken by `migrate_runs`, written back by `encode` while present.
 #[derive(Clone, Default, Debug, PartialEq)]
 pub struct LoadTable {
     pub lines: Vec<SavedStops>,
@@ -1134,8 +1134,6 @@ pub struct Derived {
     /// T-4037: of `edges`, the pieces only cut again (an anchor placed or removed on them): their shape and tracks as
     /// they were, only their parts new. Sorted.
     pub recut_only: Vec<u32>,
-    /// T-5655: the nodes it turned round (`turned_round`).
-    pub turned: Vec<u32>,
 }
 
 pub struct Network {

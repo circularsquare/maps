@@ -6,12 +6,12 @@ use super::super::geom::{Lv, Pi};
 use super::super::moves::{self, Move, MoveKind};
 use super::super::net::{
     app_entry, EdgeData, GroupLook, Join, LineData, Network, NodeData, OuterGroup, PathEntry, PlatformAt,
-    PlatformsAt, StationData, Tracks, Weekend, Where, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN, MAX_PARTS,
+    PlatformsAt, StationData, Tracks, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN, MAX_PARTS,
 };
 use super::super::params::*;
 use super::{
     daily_saveable, ease_valid, face_saveable, file_tracks, is_newer_magic, is_old_model, join_in, keyed_piece,
-    one_way_default, plat_place, push_valid, resolve_place, tracks_in, R, BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT,
+    one_way_default, plat_place, push_valid, resolve_place, tracks_in, where_on, R, BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT,
     FIFTHS_BODY, LEVEL, MAGIC_TWT7, NEWER_FORMAT, OFFSET_BODY_LEVEL, OLD_BUS_ROWS, OLD_CROSSOVER_KMH, PART_STEP,
     PURPOSE_BODY_LEVEL, SET_BIT, SET_BODY_LEVEL,
 };
@@ -763,7 +763,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             let mut extra = vec![];
             for _ in 0..r.u()? {
                 let (bundle, slot, mm) = (r.u()?, r.u()?, r.u()?);
-                match resolve_place(&net, bundle, slot, mm) {
+                match node.and_then(|n| resolve_place(&net, n, bundle, slot, mm)) {
                     Some(at) => extra.push(at),
                     None => unknown += 1,
                 }
@@ -1749,7 +1749,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         let at = if bundle == 0 {
             Some(PlatformAt::Slot(slot.min(u8::MAX as u64) as u8))
         } else {
-            edge_ids.get(bundle as usize - 1).and_then(|&e| net.edge_recs[e as usize].recs().get(slot as usize).map(|t| PlatformAt::On { piece: e, key: t.key, along: Where::Mid(mm as f64 / 1000.0), face: 0 }))
+            edge_ids.get(bundle as usize - 1).and_then(|&e| net.edge_recs[e as usize].recs().get(slot as usize).map(|t| PlatformAt::On { piece: e, key: t.key, along: where_on(&net, node, e, mm), face: 0 }))
         };
         let one = net.station_one(node);
         match at {

@@ -121,18 +121,11 @@ fn t4033_one_track_of_a_double_flipped_carries_a_line() {
     assert!(a.w.net.track_of(crate::track::net::entry(xy, 1 - k, 0)).is_some(), "the other track runs east as well");
 }
 
-/// A station is refused where a piece runs two tracks one way (its platforms serve one track each way until they
-/// lie on tracks, T-4035), and a double laid again as single track keeps its line (the entries take the track
-/// that runs their way, `rekey_ops`).
+/// A double laid again as single track keeps its line (the entries take the track that runs their way, `rekey_ops`).
 #[test]
-fn t4033_stations_on_shared_ways_wait_and_relaid_tracks_keep_their_lines() {
+fn t4033_relaid_tracks_keep_their_lines() {
     let (mut a, [w, x, m, _, e]) = chain();
     let xm = piece(&a, x, m);
-    let ab = crate::track::compile::WAY_AB;
-    let ba = crate::track::compile::WAY_BA;
-    let mut d = a.w.net.edge_data(piece(&a, w, x)).unwrap();
-    d.tracks = Tracks::from_recs(vec![TrackRec { key: 0, way: ab, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }, TrackRec { key: 1, way: ba, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }, TrackRec { key: 2, way: ab, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }]);
-    assert_ne!(a.run(Op::Edge { id: piece(&a, w, x), data: Some(d) }), 0, "two tracks east into the station at W");
     let l = line(&mut a, &[w, e]);
     let mut d = a.w.net.edge_data(xm).unwrap();
     d.tracks = Tracks::new(1);

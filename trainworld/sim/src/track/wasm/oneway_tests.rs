@@ -395,29 +395,24 @@ fn t5356_relaxing_oneway_to_twoway_does_not_warn_or_reroute() {
 /// T-5356: relaxing a bundle track from one-way to two-way (`track_way_effects`) does not warn.
 #[test]
 fn t5356_relaxing_bundle_track_to_twoway_does_not_warn() {
-    for homed in [false, true] {
-        // e[0] double track (slot 0 AB, slot 1 BA), then slot 1 flipped to AB so l's return goes round C.
-        let (mut a, n, _) = of_triangle(triangle_ab(crate::track::tracks::Tracks::new(2)));
-        if homed {
-            crate::track::tests::home_stations(&mut a.w);
-        }
-        let l = line(&mut a.w, &[n[0], n[1]], [8.0, 4.0, 2.0]);
-        let e0 = (0..a.w.net.edge_count() as u32)
-            .filter(|&x| a.w.net.edge_ok(x) && a.w.net.edge_tracks[x as usize] == 2)
-            .min_by(|&p, &q| a.w.net.project(p, 1500.0, 0.0).1.total_cmp(&a.w.net.project(q, 1500.0, 0.0).1))
-            .unwrap();
-        let ba_slot = a.w.net.slot_ways(e0).iter().position(|&w| w == crate::track::compile::WAY_BA).unwrap() as u8;
-        let ba_key = a.w.net.edge_recs[e0 as usize].recs()[ba_slot as usize].key;
-        let (_, back0) = a.w.net.back_run(l).expect("premise: l has a return run");
-        assert!(
-            back0.iter().any(|&p| crate::track::net::path_edge(p) == e0 && crate::track::net::path_key(p) == ba_key),
-            "premise (homed={homed}): l's return runs on ba_slot"
-        );
-        assert_eq!(a.track_way_effects(&[e0], &[ba_slot], &[crate::track::compile::WAY_AB]), vec![l as f64, 1.0, 0.0], "homed={homed}");
-        assert_eq!(a.set_tracks_way(&[e0], &[ba_slot], &[crate::track::compile::WAY_AB]), 0, "homed={homed}: {}", a.issues());
-        assert!(a.w.net.line_back[l as usize].is_some(), "homed={homed}");
-        assert!(a.track_way_effects(&[e0], &[ba_slot], &[3]).is_empty(), "homed={homed}: relaxing bundle slot to two-way should not warn");
-        assert_eq!(a.set_tracks_way(&[e0], &[ba_slot], &[3]), 0, "homed={homed}: {}", a.issues());
-        assert!(!a.w.net.line_broken[l as usize], "homed={homed}");
-    }
+    // e[0] double track (slot 0 AB, slot 1 BA), then slot 1 flipped to AB so l's return goes round C.
+    let (mut a, n, _) = of_triangle(triangle_ab(crate::track::tracks::Tracks::new(2)));
+    let l = line(&mut a.w, &[n[0], n[1]], [8.0, 4.0, 2.0]);
+    let e0 = (0..a.w.net.edge_count() as u32)
+        .filter(|&x| a.w.net.edge_ok(x) && a.w.net.edge_tracks[x as usize] == 2)
+        .min_by(|&p, &q| a.w.net.project(p, 1500.0, 0.0).1.total_cmp(&a.w.net.project(q, 1500.0, 0.0).1))
+        .unwrap();
+    let ba_slot = a.w.net.slot_ways(e0).iter().position(|&w| w == crate::track::compile::WAY_BA).unwrap() as u8;
+    let ba_key = a.w.net.edge_recs[e0 as usize].recs()[ba_slot as usize].key;
+    let (_, back0) = a.w.net.back_run(l).expect("premise: l has a return run");
+    assert!(
+        back0.iter().any(|&p| crate::track::net::path_edge(p) == e0 && crate::track::net::path_key(p) == ba_key),
+        "premise: l's return runs on ba_slot"
+    );
+    assert_eq!(a.track_way_effects(&[e0], &[ba_slot], &[crate::track::compile::WAY_AB]), vec![l as f64, 1.0, 0.0]);
+    assert_eq!(a.set_tracks_way(&[e0], &[ba_slot], &[crate::track::compile::WAY_AB]), 0, "{}", a.issues());
+    assert!(a.w.net.line_back[l as usize].is_some());
+    assert!(a.track_way_effects(&[e0], &[ba_slot], &[3]).is_empty(), "relaxing bundle slot to two-way should not warn");
+    assert_eq!(a.set_tracks_way(&[e0], &[ba_slot], &[3]), 0, "{}", a.issues());
+    assert!(!a.w.net.line_broken[l as usize]);
 }

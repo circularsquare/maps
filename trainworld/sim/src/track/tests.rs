@@ -6,7 +6,7 @@ use crate::track::tracks::Tracks;
 use super::capacity::ResKind;
 use super::cost::{RunMask, WaterMask};
 use super::geom::{self, GeomIssue, Pi};
-use super::net::{CrossKind, EdgeData, Issue, LineData, Network, NodeData, StationData, Weekend};
+use super::net::{CrossKind, EdgeData, Issue, LineData, Network, NodeData, PlatformAt, PlatformsAt, StationData, Weekend};
 use super::params::*;
 use super::service::level_stretches;
 use super::world::{Op, TrackWorld};
@@ -40,26 +40,60 @@ pub fn edge_with(w: &mut TrackWorld, a: u32, b: u32, pis: &[(f64, f64)], level: 
     Ok(id)
 }
 
-pub fn station(w: &mut TrackWorld, n: u32, platform: u16) {
-    w.apply(Op::Station { node: n, data: Some(StationData { platform, name: format!("S{n}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None }) }).unwrap();
+fn station_data(n: u32, platform: u16) -> StationData {
+    StationData { platform, name: format!("S{n}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None }
 }
 
-/// Home every by-axis node station on 1-2 ports via `Network::home_at`, asserting each one is homed.
-pub fn home_stations(w: &mut TrackWorld) {
-    let nodes: Vec<u32> = (0..w.net.node_count() as u32).collect();
-    for n in nodes {
-        let Some(d) = w.net.station_data(n) else { continue };
-        assert!(
-            !d.at.all().any(|q| matches!(q, super::net::PlatformAt::Slot(_))),
-            "unexpected Slot station at node {n}"
-        );
-        if let Some(pick) = w.net.home_at(n) {
-            w.apply(Op::Station { node: n, data: Some(StationData { at: pick.at, one: 0, ..d }) }).unwrap();
-            assert!(w.net.home_of(n).is_some(), "station {n} was not homed");
-        } else if w.net.node_ok(n) && !w.net.trackless(n) && d.at.is_empty() && matches!(w.net.node_ports.get(n as usize).map(|p| p.n), Some(1 | 2)) {
-            panic!("home_at returned None for by-axis 1-2 port station {n}");
+pub fn station(w: &mut TrackWorld, n: u32, platform: u16) {
+    w.apply(Op::Station { node: n, data: Some(station_data(n, platform)) }).unwrap();
+}
+
+/// `station` as an older save leaves it: by its node's axis, set on the network past the edit that would put it on its
+/// home piece (T-5861).
+pub fn old_station(w: &mut TrackWorld, n: u32, platform: u16) {
+    set_old_station(w, n, station_data(n, platform));
+}
+
+/// Station data `st` set at node `n` on the network itself, as an older save loads it before its stations go onto their
+/// home pieces.
+pub fn set_old_station(w: &mut TrackWorld, n: u32, st: StationData) {
+    w.net.set_station(n, Some(st)).unwrap();
+    let t = w.net.take_touch();
+    w.net.derive(&t);
+}
+
+/// The axis slot (`PlatformAt::Slot`, across node `n` looking along its axis) of the track platform `at` of station
+/// `n` stands beside, whether stored by slot or on a home piece (T-5861).
+pub fn axis_slot_of(net: &Network, n: u32, at: PlatformAt) -> u8 {
+    let e = net.node_ports[n as usize].ends()[0] >> 1;
+    // (`slot_on` maps an axis slot to one on `e`, and the map is its own inverse)
+    net.slot_on(n, e, at).and_then(|s| net.slot_on(n, e, PlatformAt::Slot(s))).expect("a track at the node")
+}
+
+/// Station `n`'s platforms as the axis slots of the tracks they stand beside (`axis_slot_of`), sorted.
+pub fn axis_slots(net: &Network, n: u32) -> Vec<PlatformAt> {
+    let mut v: Vec<PlatformAt> = net.node_platforms(n).filter_map(|p| p.1.at()).map(|at| PlatformAt::Slot(axis_slot_of(net, n, at))).collect();
+    v.sort_by_key(|a| a.place());
+    v
+}
+
+/// Station `n`, on its home piece, put back as an older save held it: by its node's axis, or by the axis slots of its
+/// tracks (`by_slot`), with its lines' stops there named so again (`TrackRemap::Home`'s rename undone: the side flips
+/// back where the home piece runs against the axis, and a pick names its track's axis slot, or none by the axis).
+pub fn unhome(w: &mut TrackWorld, n: u32, by_slot: bool) {
+    assert!(w.net.home_end(n).is_some(), "{n} on its home piece");
+    let d = w.net.station_data(n).unwrap();
+    let slots: Vec<(u8, u8)> = d.at.all().map(|&at| (at.place(), axis_slot_of(&w.net, n, at))).collect();
+    let at = if by_slot { PlatformsAt(slots.iter().map(|x| PlatformAt::Slot(x.1)).collect()) } else { PlatformsAt::default() };
+    set_old_station(w, n, StationData { at, ..d });
+    let (_, _, flip, _) = w.net.home_pick(n).unwrap();
+    for l in 0..w.net.line_count() {
+        for s in w.net.line_runs[l].iter_mut().flatten().filter(|s| s.node == n && s.side < 2) {
+            s.side ^= flip as u8;
+            s.place = s.place.filter(|_| by_slot).and_then(|k| slots.iter().find(|x| x.0 == k).map(|x| x.1));
         }
     }
+    w.reload();
 }
 
 /// T-2986: a terminal at every station that is a dead end, so its lines turn on both platforms (a

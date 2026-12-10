@@ -86,20 +86,15 @@ fn turn_all(a: &mut TrackApi, id: u32) {
 #[test]
 fn a_click_never_turns_a_line_round_a_loop() {
     // T-3140: stations clicked once each, ends on loops included, make an open line run both ways
-    for homed in [false, true] {
-        let (w, [a0, b, m, k, x]) = barbell(true, true);
-        let mut a = api(w);
-        if homed {
-            crate::track::tests::home_stations(&mut a.w);
-        }
-        for order in [[x, a0, b, m, k], [k, m, b, a0, x], [k, x, a0, b, m], [b, m, k, a0, x]] {
-            let id = clicked(&mut a, &order);
-            let st = a.w.net.line_stops(id);
-            assert_eq!((a.line_loop(id), a.line_one_way(id)), (0, false), "homed={homed} {order:?}: {st:?}");
-            assert_eq!(st.len(), 5, "homed={homed} {order:?}: every station once, {st:?}");
-            assert!(one_way_at(&a, id).is_empty(), "homed={homed}");
-            assert_eq!(a.remove_line(id), 0);
-        }
+    let (w, [a0, b, m, k, x]) = barbell(true, true);
+    let mut a = api(w);
+    for order in [[x, a0, b, m, k], [k, m, b, a0, x], [k, x, a0, b, m], [b, m, k, a0, x]] {
+        let id = clicked(&mut a, &order);
+        let st = a.w.net.line_stops(id);
+        assert_eq!((a.line_loop(id), a.line_one_way(id)), (0, false), "{order:?}: {st:?}");
+        assert_eq!(st.len(), 5, "{order:?}: every station once, {st:?}");
+        assert!(one_way_at(&a, id).is_empty());
+        assert_eq!(a.remove_line(id), 0);
     }
 }
 

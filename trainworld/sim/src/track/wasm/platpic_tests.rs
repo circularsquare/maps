@@ -192,7 +192,7 @@ fn quad_station_and_its_twin() {
     let (_, g) = picture(&a, mid);
     assert_eq!(g.len(), 2);
     let twin = g.iter().find(|x| x.0 != mid as f64).unwrap();
-    assert!(twin.0 >= 0.0 && twin.1 as u8 & 3 == 0, "a station by its axis: {g:?}");
+    assert!(twin.0 >= 0.0 && twin.1 as u8 & 3 == 3, "a station on its home piece (T-5861): {g:?}");
     assert_eq!(a.w.net.station_name(twin.0 as u32), a.w.net.station_name(mid), "named alike");
     assert_eq!(twin.2.iter().filter(|r| r.1 >= 0.0).count(), 1, "one platform: {:?}", twin.2);
 }
@@ -433,8 +433,8 @@ fn t5431_blueprint_trading_with_laid_platform_is_charged() {
 }
 
 /// T-5431: every free row the picture offers a one-track station by its node's axis is one `move_platform` takes (the
-/// row's heading, `axis_heading`, is the station's new way), and back by undo. Such a station never has a two-way track
-/// beside another (`validate`: no piece there runs two tracks one way), so no row is offered that the move refuses.
+/// row's heading, `axis_heading`, is the station's new way), and back by undo. Its piece made two-way double then goes
+/// ahead, the station put on its home piece by that edit (T-5861).
 #[test]
 fn t5431_move_one_track_platform_by_axis() {
     use super::trackpaths_tests::{api, ends, free, node_near};
@@ -446,6 +446,8 @@ fn t5431_move_one_track_platform_by_axis() {
     assert_eq!(a.add_route(&ends([1.0, mid as f64, 0.0, 0.0, 0.0], free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let st = StationData { platform: 200, name: "Mid".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 1, fare: 0, own: String::new(), road: None, at: PlatformsAt(vec![]), id: None };
     assert_eq!(a.run(Op::Station { node: mid, data: Some(st) }), 0, "{}", a.issues());
+    // (by its node's axis as an older save holds it, T-5861)
+    crate::track::tests::unhome(&mut a.w, mid, false);
     assert_eq!(picture(&a, mid).1[0].1, 4.0, "a station by its node's axis whose platform may move");
     let (right, rows) = key_rows(&a, mid);
     let on = rows.iter().position(|r| r.1 >= 0.0).unwrap();
@@ -458,7 +460,7 @@ fn t5431_move_one_track_platform_by_axis() {
     assert_eq!(a.undo(), 0);
     assert_eq!(key_rows(&a, mid).1, rows);
 
-    // its piece made two-way double is refused
+    // its piece made two-way double goes ahead, the station on its home piece with its one platform (T-5861)
     let piece = a.w.net.node_ports[mid as usize].ends()[0] >> 1;
     let mut d = a.w.net.edge_data(piece).unwrap();
     let mut recs = d.tracks.recs().to_vec();
@@ -466,25 +468,47 @@ fn t5431_move_one_track_platform_by_axis() {
         r.way = WAY_AB | WAY_BA;
     }
     d.tracks = crate::track::net::Tracks::from_recs(recs);
-    assert_ne!(a.run(Op::Edge { id: piece, data: Some(d) }), 0);
-    assert!(a.issue_kinds().contains("Tracks"), "{}", a.issue_kinds());
-    assert_eq!(key_rows(&a, mid).1, rows);
+    assert_eq!(a.run(Op::Edge { id: piece, data: Some(d) }), 0, "{}", a.issues());
+    assert!(a.w.net.home_end(mid).is_some(), "on its home piece");
+    assert_eq!(a.w.net.node_platforms(mid).count(), 1, "its one platform");
 }
 
 /// T-5444: a node station at `m` (2000 m) between double track from the west and `east` tracks on east (0: the track's
-/// end): one platform (`one`) or two by the node's axis where `at` is empty, else its platforms by track.
+/// end): one platform (`one`) or two by the node's axis where `at` is empty, else its platforms by track; placed by an
+/// edit, which puts it on its home piece (T-5861).
 fn node_station(east: u8, one: u8, at: Vec<crate::track::net::PlatformAt>) -> (TrackApi, u32) {
+    let (mut a, m) = node_at(east);
+    assert_eq!(a.run(Op::Station { node: m, data: Some(station_m(one, at)) }), 0, "{}", a.issues());
+    (a, m)
+}
+
+/// `node_station` as an older save left it: by axis or by slot, set past the edit that would put it on its home piece.
+fn old_node_station(east: u8, one: u8, at: Vec<crate::track::net::PlatformAt>) -> (TrackApi, u32) {
+    let (mut a, m) = node_at(east);
+    old_station(&mut a, m, station_m(one, at));
+    (a, m)
+}
+
+/// `set_old_station` on the api's world.
+fn old_station(a: &mut TrackApi, m: u32, st: crate::track::net::StationData) {
+    crate::track::tests::set_old_station(&mut a.w, m, st);
+}
+
+/// `node_station`'s track, and its node `m`.
+fn node_at(east: u8) -> (TrackApi, u32) {
     use super::trackpaths_tests::{api, ends, free, node_near};
-    use crate::track::net::{PlatformsAt, StationData};
     let mut a = api();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let m = node_near(&a, 2000.0, 0.0);
     if east > 0 {
         assert_eq!(a.add_route(&ends([1.0, m as f64, 0.0, 0.0, 0.0], free(4000.0, 0.0)), &[], east, false), 0, "{}", a.issues());
     }
-    let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: PlatformsAt(at), id: None };
-    assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
     (a, m)
+}
+
+/// Station M of 200 m with `one` and platforms `at`.
+fn station_m(one: u8, at: Vec<crate::track::net::PlatformAt>) -> crate::track::net::StationData {
+    crate::track::net::StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: crate::track::net::PlatformsAt(at), id: None }
 }
 
 /// T-5978: `home_at` preserves a one-way station's served way on westward-drawn track (`th = pi`, `flip = true`)
@@ -492,19 +516,23 @@ fn node_station(east: u8, one: u8, at: Vec<crate::track::net::PlatformAt>) -> (T
 #[test]
 fn t5978_home_at_keeps_one_way_on_westward_and_ns_track() {
     use super::trackpaths_tests::{api, ends, free, node_near};
-    use crate::track::net::{PlatformsAt, StationData};
+    // (by axis as an older save loads it; then any edit at the station puts it on its home piece)
+    let home = |a: &mut TrackApi, m: u32| {
+        let d = a.w.net.station_data(m).unwrap();
+        assert_eq!(a.run(Op::Station { node: m, data: Some(d) }), 0, "{}", a.issues());
+        assert!(a.w.net.home_end(m).is_some(), "on its home piece");
+    };
     for one in [1u8, 2] {
         // 1. Westward-drawn double track: node_axis points east (0), home piece points west (pi), flip = true.
         let mut a = api();
         assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
         let m = node_near(&a, 2000.0, 0.0);
         assert_eq!(a.add_route(&ends([1.0, m as f64, 0.0, 0.0, 0.0], free(0.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-        let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: PlatformsAt(vec![]), id: None };
-        assert_eq!(a.run(Op::Station { node: m, data: Some(st.clone()) }), 0, "{}", a.issues());
+        old_station(&mut a, m, station_m(one, vec![]));
         let before = a.w.net.served_ways(m);
         assert_eq!(before, one, "westward one={one}: before homing");
         assert!(a.w.net.home_at(m).expect("home_at").flip, "westward home piece is flipped against node_axis");
-        crate::track::tests::home_stations(&mut a.w);
+        home(&mut a, m);
         assert_eq!(a.w.net.served_ways(m), before, "westward one={one}: served way kept after homing");
 
         // 2. Curved near-N/S joint: piece 0 slightly east of north (1 track), piece 1 slightly west of north (2 tracks, home).
@@ -512,11 +540,11 @@ fn t5978_home_at_keeps_one_way_on_westward_and_ns_track() {
         assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(100.0, 2000.0)), &[], 1, false), 0, "{}", b.issues());
         let mn = node_near(&b, 100.0, 2000.0);
         assert_eq!(b.add_route(&ends([1.0, mn as f64, 0.0, 0.0, 0.0], free(0.0, 4000.0)), &[], 2, false), 0, "{}", b.issues());
-        assert_eq!(b.run(Op::Station { node: mn, data: Some(st) }), 0, "{}", b.issues());
+        old_station(&mut b, mn, station_m(one, vec![]));
         let before_ns = b.w.net.served_ways(mn);
         assert_eq!(before_ns, one, "near-N/S one={one}: before homing");
         assert!(!b.w.net.home_at(mn).expect("home_at").flip, "near-N/S home piece aligns with node_axis");
-        crate::track::tests::home_stations(&mut b.w);
+        home(&mut b, mn);
         assert_eq!(b.w.net.served_ways(mn), before_ns, "near-N/S one={one}: served way kept after homing");
     }
 }
@@ -538,25 +566,20 @@ fn anchor_station(tracks: u8) -> (TrackApi, u32) {
 #[test]
 fn t5444_drag_targets_match_move_platform_on_every_station_shape() {
     use crate::track::net::PlatformAt::Slot;
-    let homed = |east: u8| {
-        let (mut a, m) = node_station(east, 0, vec![]);
-        crate::track::tests::home_stations(&mut a.w);
-        (a, m)
-    };
     let shapes: Vec<(&str, (TrackApi, u32), bool)> = vec![
         ("anchor on double track", anchor_station(2), true),
         ("anchor on quad track", anchor_station(4), true),
-        ("by track at a joint", node_station(2, 0, vec![Slot(0), Slot(1)]), true),
-        ("by track at the end of double track", node_station(0, 0, vec![Slot(0), Slot(1)]), true),
-        ("two by axis at a joint", node_station(2, 0, vec![]), true),
-        ("one by axis at a joint", node_station(2, 1, vec![]), true),
-        ("two by axis, double into single", node_station(1, 0, vec![]), false),
-        ("one by axis, double into single", node_station(1, 1, vec![]), false),
-        ("two by axis at the end of double track", node_station(0, 0, vec![]), true),
-        ("one by axis at the end of double track", node_station(0, 1, vec![]), false),
-        ("home at a joint", homed(2), true),
-        ("home at the end of double track", homed(0), true),
-        ("home, double into single", homed(1), true),
+        ("by track at a joint", old_node_station(2, 0, vec![Slot(0), Slot(1)]), true),
+        ("by track at the end of double track", old_node_station(0, 0, vec![Slot(0), Slot(1)]), true),
+        ("two by axis at a joint", old_node_station(2, 0, vec![]), true),
+        ("one by axis at a joint", old_node_station(2, 1, vec![]), true),
+        ("two by axis, double into single", old_node_station(1, 0, vec![]), false),
+        ("one by axis, double into single", old_node_station(1, 1, vec![]), false),
+        ("two by axis at the end of double track", old_node_station(0, 0, vec![]), true),
+        ("one by axis at the end of double track", old_node_station(0, 1, vec![]), false),
+        ("home at a joint", node_station(2, 0, vec![]), true),
+        ("home at the end of double track", node_station(0, 0, vec![]), true),
+        ("home, double into single", node_station(1, 0, vec![]), true),
     ];
     for (label, (mut a, st), expect) in shapes {
         let v = a.station_picture(st);
@@ -1025,5 +1048,48 @@ fn t5860_edit_tools_keep_a_home_station_on_its_tracks() {
         let keys: Vec<u8> = a.w.net.node_platforms(wm).filter_map(|(_, q)| match q.at() { Some(PlatformAt::On { key, .. }) => Some(key), _ => None }).collect();
         assert_eq!(keys, vec![wb], "westbound heading picks westbound track on westward home piece");
         assert_eq!(a.w.net.station_one(wm), 2);
+    }
+}
+
+/// T-5861: a station whose track was removed (its home piece running east or west at it) and then drawn back, toward it
+/// or away from it, goes onto the new piece as its home, L's stops there arrive by that piece's end and L runs; undo
+/// gives the saved bytes back. (The piece goes by the raw op: the delete tool keeps a stub under a staying station.)
+#[test]
+fn t5861_a_station_given_its_track_back_keeps_its_stops() {
+    use super::trackpaths_tests::{api, ends, free, node_near};
+    for westward_home in [false, true] {
+        for toward_m in [true, false] {
+            let label = format!("westward={westward_home} toward_m={toward_m}");
+            let (mut a, m, wx) = if westward_home {
+                let mut a = api();
+                assert_eq!(a.add_route(&ends(free(2000.0, 0.0), free(0.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+                let m = node_near(&a, 0.0, 0.0);
+                assert_eq!(a.run(Op::Station { node: m, data: Some(station_m(0, vec![])) }), 0, "{}", a.issues());
+                (a, m, 1500.0)
+            } else {
+                let (a, m) = node_station(0, 0, vec![]);
+                (a, m, 500.0)
+            };
+            let w = station(&mut a, wx, 0.0, 200, "W");
+            let l = line(&mut a, &[w, m]);
+            // (exact, so its stops at M are pinned: only the home step's flip can keep their side)
+            assert_eq!(a.set_line_exact(l, true), 0, "{label}: {}", a.issues());
+            assert!(!a.line_broken(l) && a.w.net.check_line(l).is_ok(), "{label}: L runs at start");
+            let into_m = a.w.net.node_ports[m as usize].end[0] >> 1;
+            let cut = a.w.net.end_node(into_m, u32::from(a.w.net.edge_a[into_m as usize] == m));
+            assert_eq!(a.run(Op::DeleteEdge { id: into_m }), 0, "{}", a.issues());
+            assert!(a.w.net.home_end(m).is_none(), "{label}: no home with no track");
+            let before = a.save();
+            let (from, to) = if toward_m { (cut, m) } else { (m, cut) };
+            let at = |n: u32| [1.0, n as f64, 0.0, 0.0, 0.0];
+            assert_eq!(a.add_route(&ends(at(from), at(to)), &[], 2, false), 0, "{label}: {}", a.issues());
+            let piece = a.w.net.node_ports[m as usize].end[0] >> 1;
+            assert_eq!(a.w.net.home_end(m), Some((piece, u8::from(a.w.net.edge_b[piece as usize] == m))), "{label}: home on the new piece");
+            let end_side = a.w.net.node_ports[m as usize].side[0];
+            assert!(a.w.net.line_runs(l).iter().flatten().filter(|r| r.node == m).all(|r| r.side == end_side), "{label}: L arrives by its end");
+            assert!(!a.line_broken(l) && a.w.net.check_line(l).is_ok(), "{label}: L runs");
+            assert_eq!(a.undo(), 0, "{label}: undo");
+            assert_eq!(a.save(), before, "{label}: undone to the bit");
+        }
     }
 }

@@ -704,7 +704,7 @@ impl TrackApi {
                 // an existing node, `s` its id; at a loose end the platform runs its whole length
                 // back along the track, so the joints within it go first as they do for a split (T-860)
                 let n = s as u32;
-                // T-4877: where pieces of two track counts meet it stands on the one with more tracks, clear of the joint
+                // (on a joint, whatever its track counts, it stays on the node: the edit gives it its home piece, T-5861)
                 match self.anchor_clear_of(n, &st, pick) {
                     Some(Ok((node, placed))) => {
                         nodes.push(node);
@@ -915,58 +915,36 @@ impl TrackApi {
         (ops, fresh)
     }
 
-    /// T-4877, T-5127: a station placed on node `n` stands as an anchor on its piece instead of on the node where:
-    /// - two pieces of different track counts meet (on the piece with more tracks, half a platform and 3 m from the joint,
-    ///   as a node's platforms there cannot be tied to tracks), or
-    /// - `n` is a dead end (`p.n == 1`) of a multi-track piece placed with a template (`pick.room`), so its platforms keep
-    ///   their faces and spread the tracks apart (T-5089 keeps the spread open to the dead end).
-    /// Dead-end stations join pieces back from the end first; 2-port stations do not. The new node and the ops; None for any other node.
+    /// T-5127: a station placed with a template (`pick.room`) on a dead end `n` of a multi-track piece stands as an anchor
+    /// on the piece, so its platforms keep their faces and spread the tracks apart (T-5089 keeps the spread open to the
+    /// dead end); it joins pieces back from the end first. The new node and the ops; None for any other node.
     fn anchor_clear_of(&mut self, n: u32, st: &StationData, pick: Pick) -> Option<Result<(u32, Vec<Op>), Issue>> {
         let net = &self.w.net;
-        if !net.node_ok(n) || net.platform_len(n) != 0 {
+        if !pick.room || !net.node_ok(n) || net.platform_len(n) != 0 {
             return None;
         }
         let p = net.node_ports[n as usize];
-        let (w, at_b, is_end) = match p.n {
-            1 if pick.room => {
-                let (w, at_b) = (p.end[0] >> 1, p.end[0] & 1 == 1);
-                if net.edge_recs[w as usize].recs().len() < 2 {
-                    return None;
-                }
-                (w, at_b, true)
-            }
-            2 => {
-                let count = |k: usize| net.edge_recs[(p.end[k] >> 1) as usize].recs().len();
-                if count(0) == count(1) {
-                    return None;
-                }
-                let k = if count(0) > count(1) { 0 } else { 1 };
-                (p.end[k] >> 1, p.end[k] & 1 == 1, false)
-            }
-            _ => return None,
-        };
-        if net.edge_a[w as usize] == net.edge_b[w as usize] {
+        if p.n != 1 {
+            return None;
+        }
+        let (w, at_b) = (p.end[0] >> 1, p.end[0] & 1 == 1);
+        if net.edge_recs[w as usize].recs().len() < 2 || net.edge_a[w as usize] == net.edge_b[w as usize] {
             return None;
         }
         let (half, len) = (st.platform as f64 / 2.0, net.edge_len[w as usize]);
-        let (more, s) = if is_end {
-            let end_s = if at_b { len } else { 0.0 };
-            let (more, end_s) = self.w.unjoin_near(w, end_s, st.platform as f64 + 4.0).unwrap_or((vec![], end_s));
-            let mut new_len = len;
-            for op in &more {
-                if let Op::Edge { id, data: None } = op {
-                    new_len += self.w.net.edge_len[*id as usize];
-                }
+        let end_s = if at_b { len } else { 0.0 };
+        let (more, end_s) = self.w.unjoin_near(w, end_s, st.platform as f64 + 4.0).unwrap_or((vec![], end_s));
+        let mut new_len = len;
+        for op in &more {
+            if let Op::Edge { id, data: None } = op {
+                new_len += self.w.net.edge_len[*id as usize];
             }
-            let s = if new_len < st.platform as f64 + 2.0 {
-                new_len / 2.0
-            } else {
-                let pad = 3.0f64.min((new_len - st.platform as f64) / 2.0);
-                if at_b { end_s - half - pad } else { half + pad }
-            };
-            (more, s)
+        }
+        let s = if new_len < st.platform as f64 + 2.0 {
+            new_len / 2.0
         } else {
-            (vec![], if at_b { len - half - 3.0 } else { half + 3.0 }.clamp(0.0, len))
+            let pad = 3.0f64.min((new_len - st.platform as f64) / 2.0);
+            if at_b { end_s - half - pad } else { half + pad }
         };
         Some(self.anchor_ops(w, s, st, &more, &[], pick, None).map(|(node, placed)| (node, more.into_iter().chain(placed).collect())))
     }

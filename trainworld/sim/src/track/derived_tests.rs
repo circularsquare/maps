@@ -4,7 +4,7 @@
 
 use super::super::capacity::Resource;
 use super::super::params::SLOTS;
-use super::super::tests::{edge, edge_with, edit_line, line, node, single, station, world};
+use super::super::tests::{edge, edge_with, edit_line, line, node, single, station, unhome, world};
 use super::super::world::{Op, TrackWorld};
 use super::*;
 

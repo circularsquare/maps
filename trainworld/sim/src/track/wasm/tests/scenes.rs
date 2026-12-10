@@ -290,7 +290,7 @@ pub(crate) fn single_off_double(curve: Option<f64>) -> SingleOffDouble {
 /// Scene 7: a station on a node, by track. Doubles W (0) - X (2000) - M (4000) - Y (6000) - E (8000) and a single X - Y
 /// bowed 400 m north, so X and Y are junctions and X - M - Y is one segment. West, Mid and East placed with the station
 /// tool on the nodes W, M and E (200 m); line L runs West, Mid, East; then Add a track on X - M - Y, so Mid stands on
-/// three tracks with its platforms by slot across the node.
+/// three tracks with its platforms on its home piece.
 pub(crate) struct NodeStation {
     pub a: TrackApi,
     pub west: u32,
@@ -532,9 +532,8 @@ mod scene_tests {
         assert_eq!([s.xm, s.my].map(|e| net.edge_tracks[e as usize]), [3, 3]);
         assert!(net.is_station(s.mid) && net.node_ports[s.mid as usize].n == 2 && net.by_track(s.mid), "Mid on a node, by track");
         assert!(net.node_heading[s.mid as usize].cos() > 0.0, "Mid points east");
-        let mut slots: Vec<PlatformAt> = net.node_platforms(s.mid).filter_map(|p| p.1.at()).collect();
-        slots.sort_by_key(|a| a.place());
-        assert_eq!(slots, [PlatformAt::Slot(1), PlatformAt::Slot(2)], "platforms on one side of the three tracks");
+        assert!(net.home_end(s.mid).is_some(), "on its home piece");
+        assert_eq!(crate::track::tests::axis_slots(net, s.mid), [PlatformAt::Slot(1), PlatformAt::Slot(2)], "platforms on one side of the three tracks");
         assert!(net.line_back[s.line as usize].is_some(), "L keeps its return");
         assert!(runs(&s.a, s.line, &[s.west, s.mid, s.east], &[s.xm, s.my]));
     }

@@ -412,6 +412,28 @@ fn t5531_real_saves_hold_invariants() {
         let again = load_breaks(&b);
         let running = a.rail_lines().filter(|&l| !a.w.net.line_broken[l as usize]).count();
         eprintln!("T5531 {name}: {} breaks on load, {} after a round trip; {running} running, mended {}, stopped {:?}; save {} bytes, same={same}, diff_at={diff_at:?}, copies={copies}, cache_drift={cache_drift:?}", breaks.len(), again.len(), a.mend.mended.len(), a.mend.stopped, s1.len());
+        // T-5861: every station with one or two track ends is on its home piece once loaded
+        let net = &a.w.net;
+        let on_track: Vec<u32> = (0..net.node_count() as u32).filter(|&n| net.node_ok(n) && net.is_station(n) && !net.trackless(n) && matches!(net.node_ports[n as usize].n, 1 | 2)).collect();
+        let unhomed: Vec<u32> = on_track.iter().copied().filter(|&n| net.home_end(n).is_none()).collect();
+        let exact_broken: Vec<u32> = a.rail_lines().filter(|&l| net.line_exact[l as usize] && net.line_broken[l as usize]).collect();
+        eprintln!("T5531 {name}: {} stations on track, unhomed {unhomed:?}; exact lines broken {exact_broken:?}", on_track.len());
+        // T-5861: the one-way stops the load starts from (the stored runs as decoded, an older save's rows migrated
+        // into runs) all survive it, stations going onto their home pieces included
+        let ones = |net: &crate::track::net::Network| (0..net.line_count() as u32).filter(|&l| net.line_ok(l)).flat_map(|l| net.line_runs(l).iter().flatten()).filter(|s| s.one).count();
+        let (saved, rows) = {
+            let raw = save_net(&path).unwrap().1;
+            let c = TrackApi::convert_save_frame(&raw, 2);
+            let mut dec = crate::track::save::decode(if c.is_empty() { &raw } else { &c }).unwrap();
+            let rows: usize = dec.load_table.lines.iter().map(|r| r.ones.len()).sum();
+            dec.touch_all();
+            let t = dec.take_touch();
+            dec.derive(&t);
+            dec.migrate_runs();
+            (ones(&dec), rows)
+        };
+        let loaded = ones(net);
+        eprintln!("T5531 {name}: one-way stops {saved} before the load's home step, {loaded} loaded ({rows} in the save's older one-way rows)");
         // T-5878: how much of the one-stroke double a line runs is sent as pair rows (the rest stays on its rails)
         let lv = a.line_polylines();
         let (n, stride) = (lv[0] as usize, super::polylines::LINE_STRIDE);
@@ -421,7 +443,7 @@ fn t5531_real_saves_hold_invariants() {
         for x in breaks.iter().take(40) {
             eprintln!("  {x}");
         }
-        if !breaks.is_empty() || !again.is_empty() || !same || copies || !cache_drift.is_empty() {
+        if !breaks.is_empty() || !again.is_empty() || !same || copies || !cache_drift.is_empty() || !unhomed.is_empty() || saved != loaded {
             bad.push(name);
         }
     }

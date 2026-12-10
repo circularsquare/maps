@@ -392,6 +392,8 @@ fn one_track_pair() -> (TrackWorld, TrackWorld, [u32; 4]) {
         d.one = 1 + k as u8;
         d.platform = 100;
         d.name = format!("S{m}");
+        // (p's platforms are on p's own piece: m's own are placed at m)
+        d.at = Default::default();
         split.apply(Op::Station { node: m, data: Some(d) }).unwrap();
         nds.push(nd);
         ms.push(m);

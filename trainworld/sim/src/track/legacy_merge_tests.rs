@@ -8,6 +8,14 @@ use super::*;
 
 const COMBOS: [(bool, bool); 4] = [(false, false), (true, false), (false, true), (true, true)];
 
+/// The stopping twins with the split twin's station by its node's axis, as an older save holds it: only such stations
+/// merge (T-5861).
+fn old_twins(single: bool, curved: bool) -> (TrackWorld, TrackWorld, u32, u32) {
+    let (mut split, cut, e, m) = stopping_twins(single, curved);
+    unhome(&mut split, m, false);
+    (split, cut, e, m)
+}
+
 /// The merged world and the anchor twin agree: stops, paths in parts (the merge's piece ids are the twin's unless
 /// `ids_differ`: turnbacks the lines laid split the twins' pieces under different ids), where the platforms are, every
 /// run's figures and every capacity resource.
@@ -48,9 +56,9 @@ fn same_as_anchor(what: &str, merged: &TrackWorld, cut: &TrackWorld, m: u32, rel
 fn t3961_split_station_merged_as_anchor() {
     for (single, curved) in COMBOS {
         let what = format!("single {single} curved {curved}");
-        let (mut split, cut, e, m) = stopping_twins(single, curved);
+        let (mut split, cut, e, m) = old_twins(single, curved);
         assert!(split.net.node_ports[m as usize].n == 2 && cut.net.anchor_of(m).is_some(), "{what}");
-        let old = stopping_twins(single, curved).0;
+        let old = old_twins(single, curved).0;
         assert_eq!(split.merge_old_stations().0, 1, "{what}: only the middle station joins its pieces (the others' pieces differ)");
         split.reload();
         assert_eq!(split.net.anchor_of(m).map(|a| a.0), Some(e), "{what}");
@@ -123,7 +131,10 @@ fn t3961_chain_of_stations_with_flipped_pieces() {
         w.apply(Op::Line { id: 1, data: Some(d) }).unwrap();
         assert!(w.net.line_back[1].is_some() && w.net.check_line(1).is_ok());
     }
-    // the lines are made on the pieces and joined by the load, as an old save's
+    // the lines are made on the pieces and joined by the load, as an old save's (its stations by their nodes' axes)
+    for m in [m1, m2] {
+        unhome(&mut split, m, false);
+    }
     assert_eq!(split.merge_old_stations(), (2, 2));
     split.reload();
     assert!(split.net.line_back[1].is_some() && split.net.check_line(1).is_ok(), "the kept return still runs");
@@ -145,7 +156,7 @@ fn t3961_chain_of_stations_with_flipped_pieces() {
 #[test]
 fn t3961_load_merges_by_level() {
     use super::super::super::{save, wasm::TrackApi};
-    let (old, _, e, m) = stopping_twins(false, false);
+    let (old, _, e, m) = old_twins(false, false);
     let bytes = save::encode(&old.net);
     for (level, merged) in [(None, false), (Some(save::OLD_NODE_STATIONS), true), (Some(save::LEVEL), false)] {
         let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -180,7 +191,7 @@ fn t3961_ramped_and_flat_pieces_stay_apart() {
             station(&mut w, n, 200);
         }
         line(&mut w, &[p0, m, p1], [8.0, 6.0, 4.0]);
-        w.reload();
+        unhome(&mut w, m, false);
         let got = station_merge_within(&w.net, m, MERGE_TOL_M, &line_pins(&w.net)).map(|_| ());
         assert_eq!(got, if ramped { Err(Unmerged::Upkeep) } else { Ok(()) }, "ramped {ramped}");
     }
@@ -191,7 +202,7 @@ fn t3961_ramped_and_flat_pieces_stay_apart() {
 #[test]
 fn t3961_merge_keeps_rates_by_slot() {
     use super::super::super::params::SLOTS;
-    let (mut split, _, _, _) = stopping_twins(false, false);
+    let (mut split, _, _, _) = old_twins(false, false);
     for l in 0..split.net.line_count() {
         split.net.line_tph[l] = std::array::from_fn(|s| (10 * l + s + 1) as f32 / 4.0);
     }
@@ -208,7 +219,7 @@ fn t3961_merge_keeps_rates_by_slot() {
 #[test]
 fn t3961_own_ways_stay_a_node() {
     use super::super::super::compile::{WAY_AB, WAY_BA};
-    let (mut split, _, _, m) = stopping_twins(false, false);
+    let (mut split, _, _, m) = old_twins(false, false);
     let ends = split.net.node_ports[m as usize].end;
     let doubles: Vec<u32> = (0..split.net.edge_count() as u32).filter(|&q| split.net.edge_ok(q) && split.net.edge_recs[q as usize].n() == 2).collect();
     assert!(doubles.contains(&(ends[0] >> 1)) && doubles.contains(&(ends[1] >> 1)));
@@ -223,7 +234,8 @@ fn t3961_own_ways_stay_a_node() {
         Op::Edge { id: q, data: Some(d) }
     }).collect();
     split.apply(Op::Batch(ops)).unwrap();
-    split.reload();
+    // (the edit put the station back on its home piece)
+    unhome(&mut split, m, false);
     assert_eq!(station_merge_within(&split.net, m, MERGE_TOL_M, &line_pins(&split.net)).map(|_| ()), Err(Unmerged::Ways));
 }
 
@@ -310,7 +322,7 @@ fn t5427_eased_pieces_merge_with_their_profiles() {
             for n in [p0, m, p1] {
                 station(&mut w, n, 200);
             }
-            w.reload();
+            unhome(&mut w, m, false);
             let got = station_merge_within(&w.net, m, MERGE_TOL_M, &line_pins(&w.net));
             if 2 * per > MAX_RECS {
                 assert_eq!(got.map(|_| ()), Err(Unmerged::Unlike), "{what}");

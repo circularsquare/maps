@@ -35,7 +35,7 @@ impl TrackWorld {
         self.net.derive(&t);
         self.net.faces_onto_pieces();
         if std::mem::take(&mut self.net.axes_old) {
-            self.turn_old_axes();
+            Self::turn_old_axes(&mut self.net);
         }
         if !self.net.bundles_known {
             super::legacy::find_bundles(&mut self.net);
@@ -81,8 +81,9 @@ impl TrackWorld {
         if merge {
             self.merge_old_stations();
         }
-        // T-3971: a station saved with its passing loop only drawn gets the loop as real track
         if load {
+            self.home_stations();
+            // T-3971: a station saved with its passing loop only drawn gets the loop as real track
             self.lay_old_loops();
             // T-3972: and one saved with passing tracks gets them as real track
             self.lay_old_passing();
@@ -197,10 +198,9 @@ impl TrackWorld {
     /// other way, everything stored by it at a station turns (`Turned`), so each stays on its physical track and side,
     /// before anything reads them (`migrate_runs`, `keep_backs`, `merge_old_stations`). Not an edit: no undo, and
     /// nothing is charged. Counts in `Network::axes_turned`.
-    fn turn_old_axes(&mut self) {
+    pub(crate) fn turn_old_axes(net: &mut Network) {
         let mut found = [0u32; 2];
-        for n in 0..self.net.node_count() as u32 {
-            let net = &self.net;
+        for n in 0..net.node_count() as u32 {
             if !net.node_ok(n) {
                 continue;
             }
@@ -218,21 +218,45 @@ impl TrackWorld {
                 continue;
             }
             found[0] += 1;
-            let t = super::ops::Turned::new(&self.net, n);
-            if let Some(Op::Station { data, .. }) = t.station(&self.net) {
-                let _ = self.net.set_station(n, data);
+            let t = super::ops::Turned::new(net, n);
+            if let Some(Op::Station { data, .. }) = t.station(net) {
+                let _ = net.set_station(n, data);
             }
-            for l in 0..self.net.line_count() {
-                if self.net.line_ok(l as u32) && t.stored_line(&mut self.net, l) {
-                    self.net.touch.lines.push(l as u32);
+            for l in 0..net.line_count() {
+                if net.line_ok(l as u32) && t.stored_line(net, l) {
+                    net.touch.lines.push(l as u32);
                 }
             }
         }
-        self.net.axes_turned = found;
+        net.axes_turned = found;
         if found[0] > 0 {
-            let t = self.net.take_touch();
-            self.net.derive(&t);
+            let t = net.take_touch();
+            net.derive(&t);
         }
+    }
+
+    /// T-5861: every station on track with no home piece takes one as it loads, as an edit's home step gives it
+    /// (`remap::homed`), after everything that reads slot and by-axis stations (`migrate_runs`, `keep_backs`, the fill,
+    /// `merge_old_stations`). One station at a time, so one refused leaves the rest; lines written again keep the
+    /// save's rates by slot (`set_line` takes them from the rows). Not an edit: no undo, nothing charged.
+    fn home_stations(&mut self) {
+        let homed: Vec<(Op, super::remap::TrackRemap)> = (0..self.net.node_count() as u32).filter_map(|n| super::remap::homed(&self.net, n)).collect();
+        if homed.is_empty() {
+            return;
+        }
+        let mut homes = vec![];
+        for (op, r) in homed {
+            if self.apply_raw(op).is_ok() {
+                homes.push(r);
+            }
+        }
+        let rates = self.net.line_tph.clone();
+        for op in super::remap::carry_stations(&self.net, &homes) {
+            let _ = self.apply_raw(op);
+        }
+        self.net.line_tph = rates;
+        let t = self.net.take_touch();
+        self.net.derive(&t);
     }
 
     /// T-3961 (07-saves step 6): every old station node whose two pieces join into one of the same length, to

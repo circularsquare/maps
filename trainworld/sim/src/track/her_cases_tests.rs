@@ -11,7 +11,7 @@
 //! - R4 a 2-stop line lays crossovers and still loops: `t5233_terminus_crossover_beats_far_end_loop`, the `t5208_` tests
 //! - P2 station ghost not aligned: `t5126_unjoined_pick_preserves_existing_spread`
 //! - P3 island at a double track's end doesn't part the tracks: `t5127_dead_end_double_track_island_station_spreads_tracks`
-//! - P4 platforms swap sides on nearby edits: `t5655_swinging_a_terminus_across_north_south_keeps_its_tracks` (the
+//! - P4 platforms swap sides on nearby edits: `t5861_swinging_a_terminus_across_north_south_keeps_its_tracks` (the
 //!   `node_station` scene), `t5656_a_reshape_across_north_south_keeps_platform_edges`
 //! - P5 12-02 playtest: `t5229_add_platform_on_third_track`, the `t5232_` and `t5226_` tests
 //! - D1 placed track moved: `t5401_immutable_existing_rails_invariant`, and rule check I3 on in every scene's build
