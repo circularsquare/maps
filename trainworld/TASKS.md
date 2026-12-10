@@ -543,6 +543,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6088 [P1] {L:map-look} A train standing at a shunt turnback flickers
   - Context: Anita checks on 8800 that a train standing at a shunt turnback past the last station draws steady on one track (no scene of ours could make a train turn there); if the 20-30 min hold she saw remains, its guard rule becomes its own task
   - Goal: A train standing at a turnback draws on one track, steady, for its whole stand
+- T-6100 [P3] {L:map-look} Rescale profit map colors up to 1000%
+  - Context: Today Profit mode caps at 300% dark blue, so busy stretches above 300% look identical. You asked 2026-12-10 for a wider green band and gradual steps up to 1000% with the green lightened to match its neighbors.
+  - Goal: Profit mode colors run 0% red, 50% orange, 95% yellow, 110% yellow-green, 160% lightened green, 250% light blue, 500% blue, 1000% indigo, with map docs updated and one screenshot.
+  - Other: Proposed hexes and code pointers in notes/T-6100.md (trivial palette tweak).
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
@@ -553,6 +557,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Design ready in notes/T-4345.md (network default + station override, Parking ledger row, daily per-car fee, home-end regional revenue); Anita 12-01 deferred to P4.
   - Goal: Build parking fee per notes/T-4345.md when prioritized.
   - Other: notes/T-4345.md
+- T-6101 [P3] {L:fares} Scale track and station upkeep with traffic
+  - Context: Flat upkeep makes busy urban subways 2-4x cheaper than reality while making quiet rural intercity lines 1.5-3x dearer. You asked 2026-12-10 to think through scaling track upkeep with train traffic and station upkeep with riders later.
+  - Goal: Design first for you: a simple rule scaling track upkeep with train traffic and station upkeep with riders so rural lines stay viable and busy trunks pay more.
+  - Other: Design discussion later (nothing built until you approve). Context and real-world numbers: notes/T-6101.md
 - T-4248 [P3] {L:track-drawing} Track across the 180th meridian
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
@@ -661,6 +669,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6098 [P2] {L:track-rework} Restoring a last stop leaves its stand off the line
   - Context: 12-10: red I5 'line 1 Line 2, node 419' on her Bastioni save (scratch/bastioni/fetched/bastioni-helsinki-day-97.save) after dropping and restoring three lines' last stops. Diagnosis artifacts/trainworld/review/i5-banner-diagnosis-2026-12-10.md: likely a terminus stand point past every drawn row (polylines.rs stop_stands_in vs line_polylines_in). mend_tests.rs real-save I5 counts only join gaps. Read the pill's text first. Needs a plan.
   - Goal: Every stop's stand point lies on a drawn row of its line after any stop edit; I5 is 0 on her Bastioni save after the three round trips
+- T-6102 [P2] {L:track-rework} {waits:Anita} A plain loop line won't close at either end
+  - Need from Anita: a save or diagnostics download from when it happens again
+  - Context: The close half of T-6073 (her 12-10 13:30: right-clicking either end of A B C D on a plain double loop won't make it a loop line, says trains would reverse). Rust offers the close on our fixtures and she couldn't reproduce it ('we can stop worrying bout it until i recreate and download diagnostics'). Close check artifacts/trainworld/review/close-check-T-6073-2026-12-10.md.
+  - Goal: Right-clicking either end of a plain loop line closes it into a loop with no reversal
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
   - Context: Landings in run order (notes/T-5537-reslice.md, Carbon's fixes in artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md): T-5685 (landed), T-5875, T-5970, T-5971, T-5684 (folds in T-5876), T-5686, T-5683, T-5877, T-5916 (after T-5486), T-5687. Closes when T-5687 lands. Stop edits stop reordering at T-5684; the landings after it are mechanical.
   - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.
