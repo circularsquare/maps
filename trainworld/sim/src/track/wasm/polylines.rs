@@ -17,14 +17,16 @@ pub(super) const STAND_STRIDE: usize = 16;
 pub(super) const PLAT_STRIDE: usize = 4;
 pub(super) const PT_STRIDE: usize = 3;
 /// `LINE_STRIDE` row flag bits (column 8): bits 0-1 are lead-moved ends (1 a, 2 b); bit 2 faded; bit 3 blueprint;
-/// bit 4 turn branch; bit 5 terminal platform branch; bit 6 alt terminus branch; bit 7 (T-5878, track-rules E19) a
-/// forward spine row drawn for both runs, on the middle of its rail and its return's (`pair_rows`).
+/// bit 4 turn branch; bit 5 terminal platform branch; bit 6 alt terminus branch; bit 8 (T-6004, track-rules E19) a
+/// stroke row, drawing the routed rows that name it (`stroke_groups`), with bit 7 where it lies on the middle of a
+/// double's two rails.
 pub(super) const LINE_FADED: u32 = 4;
 pub(super) const LINE_BLUEPRINT: u32 = 8;
 pub(super) const LINE_TURN: u32 = 16;
 pub(super) const LINE_TERMINAL: u32 = 32;
 pub(super) const LINE_ALT: u32 = 64;
 pub(super) const LINE_PAIR: u32 = 128;
+pub(super) const LINE_STROKE: u32 = 256;
 /// `RAIL_STRIDE`'s rail kinds: a piece's track, or a single-lead link drawn along a double (`Lead`).
 pub(super) const RAIL_TRACK: f64 = 0.0;
 pub(super) const RAIL_LEAD: f64 = 1.0;
@@ -58,11 +60,6 @@ impl<'a> RailAt<'a> {
         let ends = net.linked_end_offs(e);
         let plain = pushes.is_empty() && !net.edge_recs[e as usize].has_ease(tr.key) && !ends.iter().any(Option::is_some);
         RailAt { net, spreads, e, key: tr.key, own, ends, pushes, plain }
-    }
-
-    /// The plain rail on the middle of plain rails `a` and `b` of one piece, sampled at the same chainages as both.
-    fn mid(a: &Self, b: &Self) -> Self {
-        RailAt { net: a.net, spreads: a.spreads, e: a.e, key: a.key, own: (a.own + b.own) / 2.0, ends: [None; 2], pushes: vec![], plain: true }
     }
 
     /// Drawn to meet `v` (m, as drawn: its pushes included) at its piece's end `k` instead, ramped in as the piece's
@@ -149,6 +146,23 @@ impl<'a> RailAt<'a> {
         let (_, _, th) = geom::pos_at(self.net.edge_pieces(self.e), s);
         [sign * th.cos(), sign * th.sin()]
     }
+}
+
+/// The middle of rails `a` and `b` of one piece from chainage `from` to `to` (`to < from` runs backward), each rail
+/// weighing the same, at both rails' chainages, onto `out`; how many points.
+fn sample_mid(a: &RailAt, b: &RailAt, from: f64, to: f64, out: &mut Vec<f64>) -> usize {
+    let (lo, hi) = (from.min(to), from.max(to));
+    let mut ss = a.chainages(lo, hi);
+    ss.extend(b.chainages(lo, hi));
+    let mut ss = spaced(lo, hi, ss);
+    if to < from {
+        ss.reverse();
+    }
+    for &s in &ss {
+        let (p, q) = (a.point(s), b.point(s));
+        out.extend([0, 1, 2].map(|k| (p[k] + q[k]) / 2.0));
+    }
+    ss.len()
 }
 
 /// `ss` inside `[a, b]` ascending, none within `SAME_S` of another, starting at exactly `a` and ending at exactly `b`
@@ -353,51 +367,87 @@ fn spine_stretches(net: &Network, l: u32, run: u8, stops: &[u32], path: &[PathEn
     Some(out)
 }
 
-/// One spine entry of a line as drawn, before its points are sampled: its rail, path entry, piece window, travel
-/// order, flags, and `[dir, app_entry, stretch, node_a, node_b]`.
-struct SpineRow<'a> {
+/// One routed row of a line (a spine, turn, terminal or alt entry), before its points are sampled: its rail, run and
+/// entry, the piece window it runs over and its way along it, flags, and the columns it is sent with.
+struct LineRow<'a> {
     rail: RailAt<'a>,
-    p: PathEntry,
+    run: u32,
+    entry: u32,
     window: [f64; 2],
-    start: f64,
-    end: f64,
+    dir: u32,
     flags: u32,
-    cols: [u32; 5],
+    /// -1 on branches
+    app_entry: i32,
+    stretch: u32,
+    nodes: (u32, u32),
+    /// -1 on spines
+    branch: i32,
 }
 
-/// T-5878 (track-rules E19): for each forward spine row, the return spine row it is drawn with, on the middle of their
-/// two rails: the return runs its stored partner entry (`partner_entry`) over the same window with the same faded and
-/// blueprint bits, on a two-track piece drawn as one stroke (`drawn_by_track`), both rails plain and one pitch apart.
-/// Each return row pairs at most once (a return spine can run one entry twice).
-fn pair_rows(net: &Network, fwd: &[SpineRow], back: &[SpineRow]) -> Vec<Option<usize>> {
-    let mut at: HashMap<PathEntry, Vec<usize>> = HashMap::new();
-    for (j, row) in back.iter().enumerate() {
-        at.entry(row.p).or_default().push(j);
+impl LineRow<'_> {
+    /// The chainages it starts and ends at, in travel order.
+    fn ends(&self) -> (f64, f64) {
+        let [a, b] = self.window;
+        if self.dir == 0 { (a, b) } else { (b, a) }
     }
-    let same = LINE_FADED | LINE_BLUEPRINT;
-    fwd.iter()
-        .map(|f| {
-            let e = f.rail.e;
-            if net.edge_tracks[e as usize] != 2 || !f.rail.plain || net.drawn_by_track(e) {
-                return None;
+
+    /// Sent as one `LINE_STRIDE` row with `flags`, `drawn_by` and its points' `first` and `count`.
+    fn put(&self, l: u32, flags: u32, drawn_by: i32, first: usize, count: usize, rows: &mut Vec<f64>) {
+        rows.extend([
+            l as f64,
+            self.run as f64,
+            self.entry as f64,
+            self.rail.e as f64,
+            self.rail.key as f64,
+            self.dir as f64,
+            self.window[0],
+            self.window[1],
+            flags as f64,
+            self.app_entry as f64,
+            self.stretch as f64,
+            self.nodes.0 as f64,
+            self.nodes.1 as f64,
+            self.branch as f64,
+            drawn_by as f64,
+            first as f64,
+            count as f64,
+        ]);
+    }
+}
+
+/// T-6004 (track-rules E19): a line's routed rows grouped by the stretch of track they are drawn over, each group's
+/// members in row order: rows over one window (within `SAME_S`) of a piece, on one track, or on either track of a double
+/// whose rows share a stroke (`Network::shares_line_stroke`), whatever their run, leg, branch or faded bit.
+fn stroke_groups(net: &Network, rows: &[LineRow]) -> Vec<Vec<usize>> {
+    let mut at: HashMap<(u32, i32), Vec<usize>> = HashMap::new();
+    let mut groups: Vec<Vec<usize>> = vec![];
+    for (i, q) in rows.iter().enumerate() {
+        let e = q.rail.e;
+        let track = if net.shares_line_stroke(e) { -1 } else { q.rail.key as i32 };
+        let bucket = at.entry((e, track)).or_default();
+        let same = |g: &usize| (0..2).all(|k| (rows[groups[*g][0]].window[k] - q.window[k]).abs() < SAME_S);
+        match bucket.iter().find(|g| same(g)) {
+            Some(&g) => groups[g].push(i),
+            None => {
+                bucket.push(groups.len());
+                groups.push(vec![i]);
             }
-            let js = at.get_mut(&net.partner_entry(f.p)?)?;
-            let i = js.iter().position(|&j| {
-                let b = &back[j];
-                b.rail.plain
-                    && b.rail.key != f.rail.key
-                    && ((f.rail.own - b.rail.own).abs() - TRACK_PITCH_M).abs() < 1e-3
-                    && (0..2).all(|w| (f.window[w] - b.window[w]).abs() < SAME_S)
-                    && f.flags & same == b.flags & same
-            })?;
-            Some(js.remove(i))
-        })
-        .collect()
+        }
+    }
+    groups
+}
+
+/// The row a stroke takes its columns from: its first spine row its trains run, else its first row they run, else its
+/// first (a spine row keeps the stroke in its band; a faded row only leads where every row is faded).
+fn stroke_lead(rows: &[LineRow], g: &[usize]) -> usize {
+    let runs = |i: &&usize| rows[**i].flags & LINE_FADED == 0;
+    g.iter().filter(runs).find(|&&i| rows[i].branch < 0).or_else(|| g.iter().find(runs)).copied().unwrap_or(g[0])
 }
 
 /// `line_polylines` of the lines among `ids`: both spines (forward plan and stored return) in full, plus branch rows
-/// (off-spine turn legs, terminal platform extensions, and `TERMINAL` alt ends). A return row drawn with its forward
-/// row (`pair_rows`) is sent with no points, naming that row's entry.
+/// (off-spine turn legs, terminal platform extensions, and `TERMINAL` alt ends), each on its own rail; then, per
+/// stretch of track two or more of those rows run over (`stroke_groups`), one stroke row the map draws them with, which
+/// each of them names in `drawn_by`.
 pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
     let net = &api.w.net;
     let ids = live_unique(ids, |l| net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l) && !net.line_broken[l as usize] && !net.line_path(l).is_empty());
@@ -430,7 +480,7 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
         let mut end_window = [(0.0, 0.0); 2];
         let mut end_faded = [false; 2];
         let mut end_stretch = [0u32; 2];
-        let mut spine_rows: [Vec<SpineRow>; 2] = [vec![], vec![]];
+        let mut routed: Vec<LineRow> = vec![];
         for r in 0..2 {
             let Some(s) = sp[r].as_ref() else {
                 continue;
@@ -449,8 +499,6 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
                 let across = if dir == 0 { [prev, next] } else { [next, prev] };
                 let (rail, moved) = lead_ends(&leads, RailAt::new(net, &spreads, t), across);
                 let (a, b) = wins[k].unwrap();
-                let (start, end) = if dir == 0 { (a, b) } else { (b, a) };
-                let (node_a, node_b) = net.path_nodes(p);
                 let mut flags = moved as u32;
                 let faded = live_segs.binary_search(&s.d_entries[k]).is_err();
                 if faded {
@@ -464,47 +512,7 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
                     end_faded[r] = faded;
                     end_stretch[r] = s.stretches[k];
                 }
-                spine_rows[r].push(SpineRow { rail, p, window: [a, b], start, end, flags, cols: [dir, app_entries[k], s.stretches[k], node_a, node_b] });
-            }
-        }
-        let back_of = pair_rows(net, &spine_rows[0], &spine_rows[1]);
-        let mut drawn_by = vec![None; spine_rows[1].len()];
-        for (k, j) in back_of.iter().enumerate() {
-            if let Some(j) = *j {
-                drawn_by[j] = Some(k);
-            }
-        }
-        for (r, sr) in spine_rows.iter().enumerate() {
-            for (k, row) in sr.iter().enumerate() {
-                let first = (pts.len() / PT_STRIDE) as f64;
-                let (pair, by) = if r == 0 { (back_of[k], None) } else { (None, drawn_by[k]) };
-                let count = match (pair, by) {
-                    (Some(j), _) => RailAt::mid(&row.rail, &spine_rows[1][j].rail).sample(row.start, row.end, &mut pts),
-                    (_, Some(_)) => 0,
-                    _ => row.rail.sample(row.start, row.end, &mut pts),
-                };
-                let flags = row.flags | if pair.is_some() { LINE_PAIR } else { 0 };
-                let by = by.map_or(-1.0, |f| f as f64);
-                let [dir, app_entry, stretch, node_a, node_b] = row.cols;
-                rows.extend([
-                    l as f64,
-                    r as f64,
-                    k as f64,
-                    row.rail.e as f64,
-                    row.rail.key as f64,
-                    dir as f64,
-                    row.window[0],
-                    row.window[1],
-                    flags as f64,
-                    app_entry as f64,
-                    stretch as f64,
-                    node_a as f64,
-                    node_b as f64,
-                    -1.0,
-                    by,
-                    first,
-                    count as f64,
-                ]);
+                routed.push(LineRow { rail, run: r as u32, entry: k as u32, window: [a, b], dir, flags, app_entry: app_entries[k] as i32, stretch: s.stretches[k], nodes: net.path_nodes(p), branch: -1 });
             }
         }
         let mut next_branch = 0u32;
@@ -515,10 +523,10 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
             spine_d.dedup();
             let entries = line_entries(net, &spreads, ls, &leads);
             let turn_faded = if line_running { 0 } else { LINE_FADED };
-            for r in 0..ls.live_runs() {
+            for (r, xs) in entries.into_iter().enumerate().take(ls.live_runs()) {
                 let run = &ls.runs[r];
                 let mut cur_branch: Option<u32> = None;
-                for (k, (&seg, x)) in run.segs.iter().zip(&entries[r]).enumerate() {
+                for (k, (&seg, x)) in run.segs.iter().zip(xs).enumerate() {
                     if spine_d.binary_search(&seg).is_ok() {
                         cur_branch = None;
                         continue;
@@ -529,35 +537,13 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
                         b
                     });
                     let p = net.d_path_entry(seg);
-                    let (node_a, node_b) = net.path_nodes(p);
                     let stretch = (run.stop_idx.iter().filter(|&&idx| idx as usize <= k).count() as u32).saturating_sub(1);
-                    let [a, b] = x.window;
-                    let (start, end) = if x.dir == 0 { (a, b) } else { (b, a) };
                     let mut flags = x.moved as u32 | LINE_TURN | turn_faded;
                     if !net.entry_built(p) {
                         flags |= LINE_BLUEPRINT;
                     }
-                    let first = (pts.len() / PT_STRIDE) as f64;
-                    let count = x.rail.sample(start, end, &mut pts);
-                    rows.extend([
-                        l as f64,
-                        r as f64,
-                        k as f64,
-                        x.rail.e as f64,
-                        x.rail.key as f64,
-                        x.dir as f64,
-                        a,
-                        b,
-                        flags as f64,
-                        -1.0,
-                        stretch as f64,
-                        node_a as f64,
-                        node_b as f64,
-                        branch as f64,
-                        -1.0,
-                        first,
-                        count as f64,
-                    ]);
+                    let EntryAt { rail, window, dir, .. } = x;
+                    routed.push(LineRow { rail, run: r as u32, entry: k as u32, window, dir, flags, app_entry: -1, stretch, nodes: net.path_nodes(p), branch: branch as i32 });
                 }
             }
         }
@@ -631,33 +617,12 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
                     let dir = if from_s <= to_s { 0 } else { 1 };
                     let (a, b) = (from_s.min(to_s), from_s.max(to_s));
                     let p = with_part(net.track_entry(t, dir), part);
-                    let (node_a, node_b) = net.path_nodes(p);
                     let mut flags = LINE_TERMINAL | term_faded;
                     if !net.entry_built(p) {
                         flags |= LINE_BLUEPRINT;
                     }
                     let rail = RailAt::new(net, &spreads, t);
-                    let first = (pts.len() / PT_STRIDE) as f64;
-                    let count = rail.sample(from_s, to_s, &mut pts);
-                    rows.extend([
-                        l as f64,
-                        r as f64,
-                        entry_idx as f64,
-                        e as f64,
-                        key as f64,
-                        dir as f64,
-                        a,
-                        b,
-                        flags as f64,
-                        -1.0,
-                        end_stretch[r] as f64,
-                        node_a as f64,
-                        node_b as f64,
-                        b_id as f64,
-                        -1.0,
-                        first,
-                        count as f64,
-                    ]);
+                    routed.push(LineRow { rail, run: r as u32, entry: entry_idx, window: [a, b], dir, flags, app_entry: -1, stretch: end_stretch[r], nodes: net.path_nodes(p), branch: b_id as i32 });
                     entry_idx += 1;
                 }
             }
@@ -674,38 +639,42 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
                     continue;
                 }
                 let rail = RailAt::new(net, &spreads, t);
-                let (start, end) = if dir == 0 { (a, b) } else { (b, a) };
                 let part = net.cuts_of(e).partition_point(|c| c.1 < (a + b) * 0.5) as u32;
                 let p = with_part(net.track_entry(t, dir), part);
-                let (node_a, node_b) = net.path_nodes(p);
                 let mut flags = LINE_ALT | alt_faded;
                 if !net.entry_built(p) {
                     flags |= LINE_BLUEPRINT;
                 }
-                let branch = next_branch;
+                routed.push(LineRow { rail, run: alt.run as u32, entry: 0, window: [a, b], dir, flags, app_entry: -1, stretch, nodes: net.path_nodes(p), branch: next_branch as i32 });
                 next_branch += 1;
-                let first = (pts.len() / PT_STRIDE) as f64;
-                let count = rail.sample(start, end, &mut pts);
-                rows.extend([
-                    l as f64,
-                    alt.run as f64,
-                    0.0,
-                    e as f64,
-                    rail.key as f64,
-                    dir as f64,
-                    a,
-                    b,
-                    flags as f64,
-                    -1.0,
-                    stretch as f64,
-                    node_a as f64,
-                    node_b as f64,
-                    branch as f64,
-                    -1.0,
-                    first,
-                    count as f64,
-                ]);
             }
+        }
+        // T-6004 (track-rules E19): each routed row on its own rail; then per stretch of track two or more of them run
+        // over, one stroke row the map draws them with, in its lead's columns
+        let groups: Vec<Vec<usize>> = stroke_groups(net, &routed).into_iter().filter(|g| g.len() > 1).collect();
+        let mut drawn_by = vec![-1; routed.len()];
+        for (s, g) in groups.iter().enumerate() {
+            for &i in g {
+                drawn_by[i] = s as i32;
+            }
+        }
+        for (q, &by) in routed.iter().zip(&drawn_by) {
+            let first = pts.len() / PT_STRIDE;
+            let (from, to) = q.ends();
+            let count = q.rail.sample(from, to, &mut pts);
+            q.put(l, q.flags, by, first, count, &mut rows);
+        }
+        for g in &groups {
+            let q = &routed[stroke_lead(&routed, g)];
+            let other = g.iter().map(|&i| &routed[i]).find(|m| m.rail.key != q.rail.key);
+            let first = pts.len() / PT_STRIDE;
+            let (from, to) = q.ends();
+            let count = match other {
+                Some(m) => sample_mid(&q.rail, &m.rail, from, to, &mut pts),
+                None => q.rail.sample(from, to, &mut pts),
+            };
+            // (the lead is faded only where every row is)
+            q.put(l, q.flags | LINE_STROKE | if other.is_some() { LINE_PAIR } else { 0 }, -1, first, count, &mut rows);
         }
     }
     packed(rows, LINE_STRIDE, pts)
@@ -914,10 +883,11 @@ impl TrackApi {
     /// T-5473 / T-5833 / T-5852: every rail line's spines (forward plan and return spine) and branch rows (turn,
     /// terminal platform, alt terminus) along their rails: `[rows, rows x LINE_STRIDE, points]`, each row `[line, run,
     /// entry, piece, key, dir, from, to (the piece's window, m from a), flags (1 moved a, 2 moved b, 4 faded, 8
-    /// blueprint, 16 turn, 32 terminal, 64 alt, 128 pair: drawn for both runs on the middle of its double), app_entry
-    /// (-1 on branches), stretch, node_a, node_b, branch (-1 on spines, per-line id from 0 on branches), drawn_by (a
-    /// return row drawn by its pair: that run-0 entry, its point count 0; else -1), first point, point count]`, the
-    /// points in travel order.
+    /// blueprint, 16 turn, 32 terminal, 64 alt, 128 on the middle of its double's two rails, 256 a stroke row),
+    /// app_entry (-1 on branches), stretch, node_a, node_b, branch (-1 on spines, per-line id from 0 on branches),
+    /// drawn_by (T-6004: a row drawn by a stroke row, that stroke's index among its line's stroke rows; else -1), first
+    /// point, point count]`, the points in travel order. A line's stroke rows follow its routed rows, in their lead
+    /// row's columns.
     pub fn line_polylines(&self) -> Vec<f64> {
         line_polylines_in(self, &(0..self.w.net.line_count() as u32).collect::<Vec<_>>())
     }

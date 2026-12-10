@@ -130,34 +130,21 @@ fn row_pts<'a>(row: &[f64], pts: &'a [[f64; 2]]) -> &'a [[f64; 2]] {
     &pts[first..first + count]
 }
 
-/// T-5878 (track-rules E19): how far a pair row, on its double's middle, lies from either of its rails, m.
-const PAIR_COVER_M: f64 = TRACK_PITCH_M / 2.0;
-
-/// A `line_polylines` row's points as drawn: a return row a pair row draws (`drawn_by`, column 14) is that run-0 row's
-/// points reversed.
-fn drawn_pts(row: &[f64], rows: &[&[f64]], pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
-    if row[14] < 0.0 {
-        return row_pts(row, pts).to_vec();
-    }
-    let by = rows.iter().find(|r| r[0] == row[0] && r[1] == 0.0 && r[13] == -1.0 && r[2] == row[14]).expect("the pair row a hidden row names");
-    row_pts(by, pts).iter().rev().copied().collect()
-}
-
-/// How much further off its rail, in plane units at plane `y`, I5 lets a row lie: a pair row and a row it draws lie on
-/// their double's middle.
-fn slack(net: &Network, row: &[f64], y: f64) -> f64 {
-    if row[8] as u32 & LINE_PAIR != 0 || row[14] >= 0.0 { PAIR_COVER_M * net.k_at(y) } else { 0.0 }
+/// A line's routed rows (spine, turn, terminal and alt), its stroke rows left out (T-6004: they carry their lead
+/// row's kind bits).
+fn routed<'a>(rows: &[&'a [f64]]) -> Vec<&'a [f64]> {
+    rows.iter().copied().filter(|r| r[8] as u32 & LINE_STROKE == 0).collect()
 }
 
 /// I5's join half over every line of `a`: the entries checked, and each pair of consecutive entries of one chain (same
-/// line, run and branch) whose polylines are more than `JOIN_M` (plus a pair row's `slack`) apart, as text.
+/// line, run and branch) whose polylines are more than `JOIN_M` apart, as text.
 pub(crate) fn join_gaps(a: &TrackApi) -> (usize, Vec<String>) {
     let lv = a.line_polylines();
-    let (rows, pts) = unpack(&lv, LINE_STRIDE);
+    let (all, pts) = unpack(&lv, LINE_STRIDE);
+    let rows = routed(&all);
     let (mut joins, mut gaps) = (0, vec![]);
-    let drawn: Vec<Vec<[f64; 2]>> = rows.iter().map(|r| drawn_pts(r, &rows, &pts)).collect();
-    for (r, d) in rows.iter().zip(&drawn) {
-        assert!(d.len() >= 2, "entry {r:?}");
+    for r in &rows {
+        assert!(row_pts(r, &pts).len() >= 2, "entry {r:?}");
     }
     for k in 1..rows.len() {
         let (p, q) = (rows[k - 1], rows[k]);
@@ -165,14 +152,48 @@ pub(crate) fn join_gaps(a: &TrackApi) -> (usize, Vec<String>) {
             continue;
         }
         assert_eq!(q[2], p[2] + 1.0, "entries in order");
-        let (end, start) = (*drawn[k - 1].last().unwrap(), drawn[k][0]);
+        let (end, start) = (*row_pts(p, &pts).last().unwrap(), row_pts(q, &pts)[0]);
         let gap = (end[0] - start[0]).hypot(end[1] - start[1]);
-        if gap > JOIN_M + slack(&a.w.net, p, end[1]).max(slack(&a.w.net, q, end[1])) {
+        if gap > JOIN_M {
             gaps.push(format!("line {} run {} branch {} entry {} -> {} (pieces {} -> {}): {gap:.2} m apart", p[0], p[1], p[13], p[2], q[2], p[3], q[3]));
         }
         joins += 1;
     }
     (joins, gaps)
+}
+
+/// T-6004 (track-rules E19) over `line_polylines` rows `all`: each routed row of a line is drawn by one stroke, a stroke
+/// row it names (`drawn_by`, its index among the line's stroke rows, over the row's piece and window) or itself; each
+/// stroke row draws two rows or more; and no stretch of track (a piece's window, on one track or on either track of a
+/// double that shares a stroke) has two strokes of one line.
+fn check_strokes(net: &Network, all: &[&[f64]], pts: &[[f64; 2]], label: &str) {
+    let mut lines: Vec<f64> = all.iter().map(|r| r[0]).collect();
+    lines.dedup();
+    for l in lines {
+        let mine: Vec<&[f64]> = all.iter().copied().filter(|r| r[0] == l).collect();
+        let strokes: Vec<&[f64]> = mine.iter().copied().filter(|r| r[8] as u32 & LINE_STROKE != 0).collect();
+        let mut draws = vec![0; strokes.len()];
+        let mut drawn: Vec<&[f64]> = strokes.clone();
+        for r in routed(&mine) {
+            if r[14] < 0.0 {
+                drawn.push(r);
+                continue;
+            }
+            let s = strokes.get(r[14] as usize).unwrap_or_else(|| panic!("{label}: line {l}: row {r:?} names no stroke"));
+            assert!(s[3] == r[3] && (0..2).all(|k| (s[6 + k] - r[6 + k]).abs() < 2e-3), "{label}: line {l}: row {r:?} drawn by stroke {s:?} off its stretch");
+            draws[r[14] as usize] += 1;
+        }
+        for (s, &n) in strokes.iter().zip(&draws) {
+            assert!(n >= 2 && s[14] == -1.0 && row_pts(s, pts).len() >= 2, "{label}: line {l}: stroke {s:?} draws {n} rows");
+        }
+        let stretch = |r: &[f64]| (r[3] as u32, if net.shares_line_stroke(r[3] as u32) { -1 } else { r[4] as i32 });
+        for (i, p) in drawn.iter().enumerate() {
+            for q in &drawn[i + 1..] {
+                let same = stretch(p) == stretch(q) && (0..2).all(|k| (p[6 + k] - q[6 + k]).abs() < 2e-3);
+                assert!(!same, "{label}: line {l}: two strokes over one stretch: {p:?} and {q:?}");
+            }
+        }
+    }
 }
 
 /// I5 over every line of `a`: each chain's polyline joins within `JOIN_M` across consecutive entries; every branch has
@@ -199,7 +220,9 @@ pub(crate) fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
     let (joins, gaps) = join_gaps(a);
     assert!(gaps.is_empty(), "{label}: {gaps:?}");
     let lv = a.line_polylines();
-    let (rows, pts) = unpack(&lv, LINE_STRIDE);
+    let (all, pts) = unpack(&lv, LINE_STRIDE);
+    let rows = routed(&all);
+    check_strokes(net, &all, &pts, label);
     // every branch attaches at least one end node to a spine of its line
     let mut spine_nodes: std::collections::HashMap<u32, std::collections::HashSet<u32>> = std::collections::HashMap::new();
     let mut branches: Vec<(u32, u32, u32, u32, u32)> = vec![];
@@ -233,7 +256,7 @@ pub(crate) fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
         let polys: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && !row_pts(r, &pts).is_empty()).collect();
         for s in mine {
             let p = [s[12], s[13]];
-            let d = polys.iter().map(|r| dist_to(p, row_pts(r, &pts)) - slack(net, r, p[1])).fold(f64::INFINITY, f64::min);
+            let d = polys.iter().map(|r| dist_to(p, row_pts(r, &pts))).fold(f64::INFINITY, f64::min);
             assert!(d <= STAND_M, "{label}: line {l} run {} stop {}: stands {d} m off its line", s[1], s[2]);
             let on_rail = all_rails.iter().map(|q| dist_to(p, q)).fold(f64::INFINITY, f64::min);
             assert!(on_rail <= JOIN_M, "{label}: line {l} run {} stop {}: stands {on_rail} m off any rail", s[1], s[2]);
@@ -242,7 +265,7 @@ pub(crate) fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
             if s[9] >= 0.0 {
                 let via = rows.iter().find(|r| r[0] == l as f64 && r[1] == s[8] && r[2] == s[9] && r[13] == -1.0).expect("stand's entry");
                 assert_eq!((via[3], via[4]), (s[10], s[11]), "{label}: stand on its entry's track");
-                assert!(dist_to(p, &drawn_pts(via, &rows, &pts)) <= JOIN_M + slack(net, via, p[1]), "{label}: stand on its entry");
+                assert!(dist_to(p, row_pts(via, &pts)) <= JOIN_M, "{label}: stand on its entry");
             }
         }
     }
@@ -359,7 +382,7 @@ fn run_on_end_stand_faces_the_way_the_run_leaves() {
     let lv = a.line_polylines_of(&[l]);
     let (rows, pts) = unpack(&lv, LINE_STRIDE);
     let first = rows.iter().find(|r| r[1] == 1.0 && r[2] == 0.0 && r[13] == -1.0).expect("run 1's first entry");
-    let p = drawn_pts(first, &rows, &pts);
+    let p = row_pts(first, &pts);
     let (dx, dy) = (p[1][0] - p[0][0], p[1][1] - p[0][1]);
     assert!(s[14] * dx + s[15] * dy > 0.0, "faces the way run 1 leaves: {s:?} {p:?}");
     check_i5(&a, "run-on end");
@@ -749,7 +772,8 @@ fn t5833_one_way_double_auto_blueprint_crossover_spines_join_before_and_after_co
     assert!(!a.w.net.line_constructed(l), "premise: line is not wholly constructed while turnback crossovers are blueprint");
 
     let lv = a.line_polylines();
-    let (rows, _) = unpack(&lv, LINE_STRIDE);
+    let (all, _) = unpack(&lv, LINE_STRIDE);
+    let rows = routed(&all);
     let r0: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 0.0 && r[13] == -1.0).collect();
     let r1: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 1.0 && r[13] == -1.0).collect();
     assert!(!r0.is_empty() && !r1.is_empty(), "both spines emitted before construct_all: r0={} r1={}", r0.len(), r1.len());
@@ -799,7 +823,8 @@ fn t5833_one_way_double_auto_blueprint_crossover_spines_join_before_and_after_co
     assert_eq!(a.construct_all(), 0, "construct crossovers: {}", a.issues());
     assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running && a.w.svc.lines[l as usize].part.is_none(), "line wholly constructed and running after construct_all");
     let lv2 = a.line_polylines();
-    let (rows2, _) = unpack(&lv2, LINE_STRIDE);
+    let (all2, _) = unpack(&lv2, LINE_STRIDE);
+    let rows2 = routed(&all2);
     let r0_after: Vec<&[f64]> = rows2.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 0.0 && r[13] == -1.0).collect();
     let r1_after: Vec<&[f64]> = rows2.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 1.0 && r[13] == -1.0).collect();
     assert!(!r0_after.is_empty() && !r1_after.is_empty(), "both spines emitted after construct_all");
@@ -922,7 +947,8 @@ fn t5852_terminal_and_alt_branches_join_spines() {
     let a = &s.a;
     let net = &a.w.net;
     let lv = a.line_polylines_of(&[s.line]);
-    let (rows, pts) = unpack(&lv, LINE_STRIDE);
+    let (all, pts) = unpack(&lv, LINE_STRIDE);
+    let rows = routed(&all);
     let term: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == s.line as f64 && r[8] as u32 & LINE_TERMINAL != 0).collect();
     let alt: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == s.line as f64 && r[8] as u32 & LINE_ALT != 0).collect();
     assert_eq!(term.len(), 2, "one terminal platform extension per spine end (East for run 0, West for run 1): {term:?}");
@@ -940,49 +966,162 @@ fn t5852_terminal_and_alt_branches_join_spines() {
     check_i5(a, "t5852-double-line");
 }
 
-/// T-5878 (E19): on `double_line()`, the line's plain two-way double between stations is sent as pair rows on the middle
-/// of the two rails, each with one hidden return row naming it, and I5 holds with the pair allowance.
+/// Line `l`'s rows of `a` and points: its stroke rows, and per stroke row the routed rows naming it.
+fn strokes_of(a: &TrackApi, l: u32) -> (Vec<Vec<f64>>, Vec<Vec<Vec<f64>>>, Vec<[f64; 2]>) {
+    let lv = a.line_polylines_of(&[l]);
+    let (all, pts) = unpack(&lv, LINE_STRIDE);
+    let strokes: Vec<Vec<f64>> = all.iter().filter(|r| r[8] as u32 & LINE_STROKE != 0).map(|r| r.to_vec()).collect();
+    let members = (0..strokes.len()).map(|s| routed(&all).into_iter().filter(|r| r[14] == s as f64).map(|r| r.to_vec()).collect()).collect();
+    (strokes, members, pts)
+}
+
+/// How many of line `l`'s stroke rows on piece `e` draw rows on both its tracks, and how many lie on the middle of the
+/// two (`LINE_PAIR`).
+fn both_track_strokes(a: &TrackApi, l: u32, e: u32) -> (usize, usize) {
+    let (strokes, members, _) = strokes_of(a, l);
+    let both = (0..strokes.len()).filter(|&s| strokes[s][3] == e as f64 && members[s].iter().any(|m| m[4] != members[s][0][4])).count();
+    let pair = strokes.iter().filter(|s| s[3] == e as f64 && s[8] as u32 & LINE_PAIR != 0).count();
+    (both, pair)
+}
+
+/// T-5878, T-6004 (E19): on `double_line()`, each plain two-way entry of the line between its stations is one stroke row
+/// on the middle of the double's two rails, which both runs' rows over it name.
 #[test]
-fn t5878_two_way_double_pairs_its_plain_rows() {
+fn t6004_two_way_plain_double_is_one_stroke_on_the_middle() {
     use crate::track::wasm::test_util::scenes::double_line;
     let s = double_line();
     let a = &s.a;
     let net = &a.w.net;
-    let lv = a.line_polylines_of(&[s.line]);
-    let (rows, pts) = unpack(&lv, LINE_STRIDE);
+    let (strokes, members, pts) = strokes_of(a, s.line);
     let rv = a.rail_polylines();
     let (rails, rpts) = unpack(&rv, RAIL_STRIDE);
-    let pairs: Vec<&[f64]> = rows.iter().copied().filter(|r| r[8] as u32 & LINE_PAIR != 0).collect();
-    assert!(!pairs.is_empty(), "pair rows on the plain double");
-    for p in &pairs {
-        assert!(p[1] == 0.0 && p[13] == -1.0 && p[14] == -1.0, "a pair row is a forward spine row: {p:?}");
-        let hidden: Vec<&[f64]> = rows.iter().copied().filter(|r| r[14] == p[2]).collect();
-        assert_eq!(hidden.len(), 1, "one hidden row per pair row {p:?}: {hidden:?}");
-        let h = hidden[0];
-        assert!(h[1] == 1.0 && h[16] == 0.0 && h[3] == p[3] && h[4] != p[4] && h[5] != p[5] && (h[6] - p[6]).abs() < 1e-3 && (h[7] - p[7]).abs() < 1e-3, "hidden row {h:?} for {p:?}");
+    let on_main: Vec<usize> = (0..strokes.len()).filter(|&i| strokes[i][3] == s.main as f64).collect();
+    assert!(!on_main.is_empty(), "the line runs both ways over Mid's piece");
+    for i in on_main {
+        let (p, m) = (&strokes[i], &members[i]);
+        assert!(p[8] as u32 & LINE_PAIR != 0 && p[13] == -1.0 && p[14] == -1.0, "a spine-led stroke over both tracks: {p:?}");
+        assert!(m.len() == 2 && m[0][1] != m[1][1] && m[0][4] != m[1][4], "one row of each run, one per track: {m:?}");
         let piece_rails: Vec<&[[f64; 2]]> = rails.iter().filter(|r| r[5] == RAIL_TRACK && r[0] == p[3]).map(|r| row_pts(r, &rpts)).collect();
         assert_eq!(piece_rails.len(), 2, "a double's two rails");
         for q in row_pts(p, &pts) {
             for rail in &piece_rails {
                 let d = dist_to(*q, rail) / net.k_at(q[1]);
-                assert!((d - PAIR_COVER_M).abs() < 0.01, "pair point {q:?} lies {d} m from a rail of piece {}", p[3]);
+                assert!((d - TRACK_PITCH_M / 2.0).abs() < 0.01, "stroke point {q:?} lies {d} m from a rail of piece {}", p[3]);
             }
         }
     }
-    check_i5(a, "t5878-double-line");
+    check_i5(a, "t6004-double-line");
 }
 
-/// T-5878 (E19): a double whose tracks run ways of their own is drawn track by track, so no row pairs.
+/// T-6004 (E19, Tallinn east of Madara): a double with one track two-way runs ways of its own and is drawn track by
+/// track; a line over both its tracks is still one stroke there, on their middle.
 #[test]
-fn t5878_double_with_own_ways_pairs_nothing() {
-    let (a, l) = drawn_crossover();
+fn t6004_double_with_own_ways_is_one_stroke() {
+    use crate::track::wasm::test_util::scenes::double_line;
+    let s = double_line();
+    let mut a = s.a;
+    let e = s.main;
+    let mut d = a.w.net.edge_data(e).unwrap();
+    if let Some(r) = d.tracks.recs_mut().into_iter().next() {
+        r.way = 3;
+    }
+    assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+    let net = &a.w.net;
+    assert!(net.edge_recs[e as usize].own_ways() && net.drawn_by_track(e), "premise: piece {e} runs ways of its own");
+    let (strokes, members, _) = strokes_of(&a, s.line);
+    let own: Vec<usize> = (0..strokes.len()).filter(|&i| strokes[i][3] == e as f64 && members[i].iter().any(|m| m[4] != members[i][0][4])).collect();
+    assert!(!own.is_empty(), "premise: the line runs both tracks of piece {e}");
+    for i in own {
+        assert!(strokes[i][8] as u32 & LINE_PAIR != 0, "on the middle: {:?}", strokes[i]);
+    }
+    check_i5(&a, "t6004-own-ways");
+}
+
+/// T-6004 (E19): island platforms push a double's tracks apart (station spreads): there a line keeps a stroke on each
+/// track (the plain double's one stroke is `t6004_two_way_plain_double_is_one_stroke_on_the_middle`).
+#[test]
+fn t6004_pushed_apart_double_keeps_a_stroke_per_track() {
+    let (a, l) = run(2, &[800.0, 4000.0, 7200.0], true, true);
+    let net = &a.w.net;
+    let spread = net.spread_all();
+    let lv = a.line_polylines_of(&[l]);
+    let (all, _) = unpack(&lv, LINE_STRIDE);
+    let rows = routed(&all);
+    let both = |e: u32| rows.iter().filter(|r| r[3] == e as f64).map(|r| r[4] as i64).collect::<std::collections::HashSet<i64>>().len() == 2;
+    let pushed: Vec<u32> = rows.iter().map(|r| r[3] as u32).filter(|&e| spread.pieces.contains(&e) && net.edge_tracks[e as usize] == 2 && both(e)).collect();
+    assert!(!pushed.is_empty(), "premise: the line runs both tracks of a pushed-apart double");
+    for &e in &pushed {
+        assert_eq!(both_track_strokes(&a, l, e), (0, 0), "piece {e}: a stroke per track");
+    }
+    check_i5(&a, "t6004-islands");
+}
+
+/// T-6004 (E19): on a built double with one track still in the blueprint, a line over both tracks keeps a stroke on each,
+/// the planned one blueprint.
+#[test]
+fn t6004_double_with_a_planned_track_keeps_a_stroke_per_track() {
+    use crate::track::wasm::test_util::scenes::double_line;
+    let s = double_line();
+    let mut a = s.a;
+    let e = s.main;
+    let mut d = a.w.net.edge_data(e).unwrap();
+    if let Some(r) = d.tracks.recs_mut().into_iter().next() {
+        r.planned = true;
+    }
+    assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+    let net = &a.w.net;
+    assert!(net.edge_planned(e) && !net.shares_line_stroke(e), "premise: piece {e} has a planned track");
+    let planned = net.edge_recs[e as usize].recs()[0].key as f64;
+    let lv = a.line_polylines_of(&[s.line]);
+    let (all, _) = unpack(&lv, LINE_STRIDE);
+    let rows: Vec<&[f64]> = routed(&all).into_iter().filter(|r| r[3] == e as f64).collect();
+    assert!(rows.iter().any(|r| r[4] == planned) && rows.iter().any(|r| r[4] != planned), "premise: the line runs both tracks of piece {e}: {rows:?}");
+    assert!(rows.iter().filter(|r| r[4] == planned).all(|r| r[8] as u32 & LINE_BLUEPRINT != 0), "the planned track's rows are blueprint");
+    assert_eq!(both_track_strokes(&a, s.line, e), (0, 0), "a stroke per track");
+    check_i5(&a, "t6004-planned");
+}
+
+/// T-6004 (E19, Tallinn's Bastioni): a return run that runs on past its end station to a crossover and back passes both
+/// tracks of the double beyond the platform; it is one stroke there.
+#[test]
+fn t6004_out_and_back_over_a_double_is_one_stroke() {
+    let (a, l, ..) = crate::track::runs::tests::end_line(200.0, [2580.0, 2650.0], None);
     let net = &a.w.net;
     let lv = a.line_polylines_of(&[l]);
-    let (rows, _) = unpack(&lv, LINE_STRIDE);
-    let doubles: Vec<&[f64]> = rows.iter().copied().filter(|r| r[13] == -1.0 && net.edge_tracks[r[3] as usize] == 2).collect();
-    assert!(!doubles.is_empty() && doubles.iter().all(|r| net.drawn_by_track(r[3] as u32)), "premise: every double the line runs is drawn track by track");
-    assert!(rows.iter().all(|r| r[8] as u32 & LINE_PAIR == 0 && r[14] == -1.0), "no pair or hidden rows");
-    check_i5(&a, "t5878-own-ways");
+    let (all, _) = unpack(&lv, LINE_STRIDE);
+    let rows = routed(&all);
+    let both: Vec<u32> = rows
+        .iter()
+        .filter(|r| r[1] == 1.0 && net.edge_tracks[r[3] as usize] == 2)
+        .filter(|r| rows.iter().any(|q| q[1] == 1.0 && q[3] == r[3] && q[4] != r[4] && (q[6] - r[6]).abs() < 1e-3 && (q[7] - r[7]).abs() < 1e-3))
+        .map(|r| r[3] as u32)
+        .collect();
+    assert!(!both.is_empty(), "premise: the return run goes out and back over both tracks of a piece");
+    for &e in &both {
+        assert!(net.shares_line_stroke(e), "premise: piece {e} is a plain double");
+        let (n, pair) = both_track_strokes(&a, l, e);
+        assert!(n >= 1 && pair == n, "piece {e}: one stroke over both tracks per window: {n} {pair}");
+    }
+    check_i5(&a, "t6004-out-and-back");
+}
+
+/// T-6004 (E19): on single track a two-way line's rows of both runs share one stroke on the rail.
+#[test]
+fn t6004_two_way_single_track_is_one_stroke_on_its_rail() {
+    let (a, l) = run(1, &[1000.0, 4000.0, 7000.0], false, false);
+    let net = &a.w.net;
+    let (strokes, members, pts) = strokes_of(&a, l);
+    let rv = a.rail_polylines();
+    let (rails, rpts) = unpack(&rv, RAIL_STRIDE);
+    let single: Vec<usize> = (0..strokes.len()).filter(|&i| net.edge_tracks[strokes[i][3] as usize] == 1).collect();
+    assert!(!single.is_empty(), "strokes on the single track");
+    for i in single {
+        let (p, m) = (&strokes[i], &members[i]);
+        assert!(p[8] as u32 & LINE_PAIR == 0 && m.iter().any(|r| r[1] == 0.0) && m.iter().any(|r| r[1] == 1.0), "both runs, on the rail: {p:?} {m:?}");
+        let rail = rails.iter().find(|r| r[5] == RAIL_TRACK && r[0] == p[3]).map(|r| row_pts(r, &rpts)).unwrap();
+        assert!(row_pts(p, &pts).iter().all(|q| dist_to(*q, rail) < 0.01), "on its rail: {p:?}");
+    }
+    check_i5(&a, "t6004-single");
 }
 
 /// T-5852: a node-station terminus with continuing track past it emits a terminal platform branch reaching `half` m
@@ -1001,7 +1140,8 @@ fn t5852_node_station_terminus_emits_terminal_branch() {
     a.w = w;
     let l = line(&mut a, &[n1, n2]);
     let lv = a.line_polylines_of(&[l]);
-    let (rows, pts) = unpack(&lv, LINE_STRIDE);
+    let (all, pts) = unpack(&lv, LINE_STRIDE);
+    let rows = routed(&all);
     let term: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[8] as u32 & LINE_TERMINAL != 0).collect();
     assert_eq!(term.len(), 2, "one terminal branch per node-station terminus (E for run 0, W for run 1): {term:?}");
     let k = a.w.net.k_at(0.0);

@@ -434,12 +434,15 @@ fn t5531_real_saves_hold_invariants() {
         };
         let loaded = ones(net);
         eprintln!("T5531 {name}: one-way stops {saved} before the load's home step, {loaded} loaded ({rows} in the save's older one-way rows)");
-        // T-5878: how much of the one-stroke double a line runs is sent as pair rows (the rest stays on its rails)
+        // T-6004: the stroke rows over both tracks of a double, and the routed rows strokes draw
         let lv = a.line_polylines();
         let (n, stride) = (lv[0] as usize, super::polylines::LINE_STRIDE);
-        let one_stroke: Vec<&[f64]> = lv[1..1 + n * stride].chunks(stride).filter(|r| r[1] == 0.0 && r[13] == -1.0 && a.w.net.edge_tracks[r[3] as usize] == 2 && !a.w.net.drawn_by_track(r[3] as u32)).collect();
-        let paired = one_stroke.iter().filter(|r| r[8] as u32 & super::polylines::LINE_PAIR != 0).count();
-        eprintln!("T5531 {name}: pairs {paired} of {} run-0 spine rows on one-stroke doubles", one_stroke.len());
+        let rows: Vec<&[f64]> = lv[1..1 + n * stride].chunks(stride).collect();
+        let flag = |r: &&[f64], f: u32| r[8] as u32 & f != 0;
+        let strokes = rows.iter().filter(|r| flag(r, super::polylines::LINE_STROKE)).count();
+        let pairs = rows.iter().filter(|r| flag(r, super::polylines::LINE_STROKE) && flag(r, super::polylines::LINE_PAIR)).count();
+        let members = rows.iter().filter(|r| r[14] >= 0.0).count();
+        eprintln!("T5531 {name}: {strokes} stroke rows ({pairs} over both tracks of a double) drawing {members} of {} routed rows", n - strokes);
         for x in breaks.iter().take(40) {
             eprintln!("  {x}");
         }

@@ -1769,7 +1769,7 @@ fn t5294_no_cross_corridor_auto_xo_and_multi_line_terminus_paired_track() {
 
 /// Unpack `LINE_ALT` rows from `line_polylines_of(&[l])` (alternate platform & opposing crossover leg at Terminal scissors).
 fn line_alt_rows(a: &TrackApi, l: u32) -> Vec<Vec<f64>> {
-    use super::polylines::{LINE_ALT, LINE_STRIDE};
+    use super::polylines::{LINE_ALT, LINE_STRIDE, LINE_STROKE};
     let buf = a.line_polylines_of(&[l]);
     if buf.is_empty() {
         return vec![];
@@ -1777,7 +1777,7 @@ fn line_alt_rows(a: &TrackApi, l: u32) -> Vec<Vec<f64>> {
     let n = buf[0] as usize;
     buf[1..1 + n * LINE_STRIDE]
         .chunks(LINE_STRIDE)
-        .filter(|r| r[8] as u32 & LINE_ALT != 0)
+        .filter(|r| r[8] as u32 & LINE_ALT != 0 && r[8] as u32 & LINE_STROKE == 0)
         .map(|r| r.to_vec())
         .collect()
 }
