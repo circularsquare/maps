@@ -62,7 +62,11 @@ RUNS_LOCK = threading.Lock()
 # unless it is a {"handled": <id>} line.  Nothing here ever rewrites or truncates the file.
 # GET gives {"pending": [actions with no handled line, send-now markers left out],
 # "last_at", "sent_at"}.  The POST needs X-Maps-Run, as for ACTIONS.
+# Boards listed in INBOX_ANNOUNCE also announce pending actions directly to their orchestrator via actions.py.
 INBOXES = {"twboard": "trainworld/notes/board-inbox.jsonl"}
+INBOX_ANNOUNCE = {"twboard": "trainworld/board"}
+INBOX_ANNOUNCERS = {}
+INBOX_ANNOUNCERS_LOCK = threading.Lock()
 INBOX_LOCK = threading.Lock()
 INBOX_MAX = 64 * 1024
 INBOX_LAST_ID = [0]
@@ -157,6 +161,23 @@ def inbox_state(path):
                 entry["reply_to"] = r["reply_to"]
             replies.append(entry)
     return {"pending": pending, "last_at": last_at, "sent_at": sent_at, "pads": pads, "replies": replies}
+
+
+def inbox_announcer(name):
+    """Lazy-loaded actions.Announcer for a board in INBOX_ANNOUNCE, else None."""
+    folder = INBOX_ANNOUNCE.get(name)
+    if not folder:
+        return None
+    with INBOX_ANNOUNCERS_LOCK:
+        ann = INBOX_ANNOUNCERS.get(name)
+        if ann is None:
+            board_dir = HERE / folder
+            if str(board_dir) not in sys.path:
+                sys.path.insert(0, str(board_dir))
+            import actions
+            ann = actions.Announcer(HERE / INBOXES[name], board_dir.parent)
+            INBOX_ANNOUNCERS[name] = ann
+        return ann
 
 
 def inbox_append(path, obj):
@@ -339,10 +360,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return {"running": run["code"] is None, "line": run["line"], "code": run["code"]}
 
     def inbox(self):
-        """The inbox file if this request is for /<name>/_inbox of a listed name, else None."""
+        """(name, path) if this request is for /<name>/_inbox of a listed name, else None."""
         parts = urllib.parse.urlsplit(self.path).path.split("/")
         if len(parts) == 3 and parts[2] == "_inbox" and parts[1] in INBOXES:
-            return HERE / INBOXES[parts[1]]
+            return parts[1], HERE / INBOXES[parts[1]]
         return None
 
     def messages(self):
@@ -390,7 +411,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.send_error(503, "messages file is locked")
         self.send_json(200, state)
 
-    def post_inbox(self, path):
+    def post_inbox(self, name, path):
         if not self.headers.get("X-Maps-Run"):
             return self.send_error(403)
         try:
@@ -407,6 +428,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.send_error(400, "not a JSON object")
         with INBOX_LOCK:
             stored = inbox_append(path, obj)
+        try:
+            ann = inbox_announcer(name)
+            if ann is not None:
+                ann.posted(stored)
+        except Exception as e:  # noqa: BLE001 (a broken board import must never break the maps server)
+            print(f"inbox announce failed for {name} ({type(e).__name__}: {e})", flush=True)
         self.send_json(200, stored)
 
     def pad(self):
@@ -571,9 +598,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         path = self.messages()
         if path:
             return self.post_messages(path)
-        path = self.inbox()
-        if path:
-            return self.post_inbox(path)
+        box = self.inbox()
+        if box:
+            return self.post_inbox(*box)
         key = self.action()
         if key not in ACTIONS:
             return self.send_error(404)
@@ -617,10 +644,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             with MESSAGES_LOCK:
                 state = tell.state(path)
             return self.send_json(200, state)
-        path = self.inbox()
-        if path:
+        box = self.inbox()
+        if box:
             with INBOX_LOCK:
-                state = inbox_state(path)
+                state = inbox_state(box[1])
             return self.send_json(200, state)
         key = self.action()
         if key in ACTIONS:
@@ -768,6 +795,13 @@ def serve(port):
     global PORT
     PORT = port
     threading.Thread(target=history_loop, daemon=True).start()
+    for name in INBOX_ANNOUNCE:
+        try:
+            ann = inbox_announcer(name)
+            if ann is not None:
+                ann.started()
+        except Exception as e:  # noqa: BLE001 (a broken trainworld import must never stop the maps server)
+            print(f"inbox start announce failed for {name} ({type(e).__name__}: {e})", flush=True)
     with httpd:
         print(f"maps at http://localhost:{port}/  (ctrl-c to stop)", flush=True)
         for name, _, _ in load():
