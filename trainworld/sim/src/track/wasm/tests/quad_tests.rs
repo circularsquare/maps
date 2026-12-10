@@ -127,7 +127,7 @@ fn quad_drawn_through_points_carries_both_pairs_on() {
         let rl = a.edge_pis(l)[5];
         assert!((rl - want).abs() < 0.01 * want, "{turn}: local {rl} against {want}");
         let pe = a.edge_pis(e);
-        assert_eq!(pe.len(), 9, "{turn}: one corner on the express pair too");
+        assert_eq!(pe.len(), 1 + EDGE_PI_N, "{turn}: one corner on the express pair too");
         let inside = turn > 0.0;
         assert!((pe[5] - if inside { rl - QUAD_SPACING } else { rl + QUAD_SPACING }).abs() < 0.5, "{turn}: express radius {} beside {rl}", pe[5]);
         local.push(l);

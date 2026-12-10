@@ -813,6 +813,9 @@ export type FromClock =
       ramps?: Float32Array;
       /** T-4994: the tracks of a wider piece the route joins (`TrackApi::preview_dots`): x, y (local units), end (0 start, 1 end) */
       dots?: Float32Array;
+      /** I-6028: an edge preview's reshape squares as the trial draws them (`TrackApi::preview_corners`): x, y
+       * pack metres per PI, not anchor relative */
+      corners?: Float64Array;
       /** the draw anchor version `verts`, `pts`, `arc` and `marks` are relative to (T-307) */
       anchor?: number;
       /** where the track makes a crossing or a flat junction (T-629): x, y (local units), then 1 for a

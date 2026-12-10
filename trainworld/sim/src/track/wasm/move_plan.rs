@@ -167,6 +167,7 @@ impl TrackApi {
         self.preview_member = false;
         self.preview_marks.clear();
         self.preview_ramps.clear();
+        self.preview_corners.clear();
         let _ramps = self.w.net.edge_ok(id).then(|| geom::ramps_scope(self.w.net.edge_ramps(id)));
         let built = self.try_with_planned_view(true, |this| {
             this.reshaped_inner(id, pis, true).map(|r| {
@@ -186,7 +187,9 @@ impl TrackApi {
         };
         let trial_ops = self.w.net.move_plan_ops(&next, true);
         let pieces: Vec<u32> = r.before.into_iter().chain([id]).chain(r.after).collect();
-        let (t, drawn) = self.trial_drawn(Op::Batch(trial_ops), |_| (), |net| draw::preview_route_pieces(net, &pieces));
+        let (t, drawn) = self.trial_drawn(Op::Batch(trial_ops), |_| (), |net| draw::preview_reshaped(net, &pieces, id, &r.verts));
+        let (drawn, corners) = drawn.unzip();
+        self.preview_corners = corners.unwrap_or_default();
         let mut out = self.preview_out(t.map(|v| v.0), &r.verts, &[], r.tracks, r.kind);
         self.put_drawn(&mut out, 5 + 4 * r.verts.len(), drawn);
         out

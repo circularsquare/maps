@@ -414,18 +414,6 @@ function centerOfParts(parts: readonly Float32Array[]): Float32Array | undefined
   return out;
 }
 
-/** T-5247: centre offset (m, left looking from a to b) of a piece's tracks in its body, or 0 if unshifted. */
-export function centerOffsetM(e: Pick<ClockEdge, "offsets" | "tracks"> | undefined): number {
-  const o = e?.offsets;
-  if (!o?.length) return 0;
-  let lo = Infinity, hi = -Infinity;
-  for (let k = 0; k < o.length; k += 3) {
-    if (o[k] < lo) lo = o[k];
-    if (o[k] > hi) hi = o[k];
-  }
-  return Number.isFinite(lo) ? (lo + hi) * 0.5 : 0;
-}
-
 /** Whether a piece's drawn per-slot offsets are a standard unshifted single or symmetric `2 * HALF_GAP_M` double. */
 export function standardLayout(offs: readonly number[]): boolean {
   if (offs.length === 1) return Math.abs(offs[0]) <= 0.01;

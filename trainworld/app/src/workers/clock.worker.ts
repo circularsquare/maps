@@ -852,7 +852,9 @@ async function handlePreviewTrack(msg: Extract<ToClock, { kind: "preview" | "pre
     const [x, y] = packLocal(dotRows[k], dotRows[k + 1]);
     dots.set([x, y, dotRows[k + 2]], k);
   }
-  send({ kind: "preview", seq: msg.seq, ok, cost: out[1], lengthM: out[2], mult: out[4], ground, issues: ok ? [] : issues(), verts, pts, speeds, lanes, arc, anchor: anchor().version, marks, ...(ways ? { ways } : {}), ...(member ? { member: true as const } : {}), ...(flatJunctions > 0 ? { noFlyover: true } : {}), ...(legs.length ? { legs } : {}), ...(ramps.length ? { ramps } : {}), ...(dots.length ? { dots } : {}) }, [verts.buffer, pts.buffer, speeds.buffer, lanes.buffer, marks.buffer]);
+  // I-6028: the reshape squares as the trial draws them, pack metres like `edge_pis`' so both reach the map one way
+  const corners = msg.kind === "preview" ? undefined : a.preview_corners();
+  send({ kind: "preview", seq: msg.seq, ok, cost: out[1], lengthM: out[2], mult: out[4], ground, issues: ok ? [] : issues(), verts, pts, speeds, lanes, arc, anchor: anchor().version, marks, ...(ways ? { ways } : {}), ...(member ? { member: true as const } : {}), ...(flatJunctions > 0 ? { noFlyover: true } : {}), ...(legs.length ? { legs } : {}), ...(ramps.length ? { ramps } : {}), ...(dots.length ? { dots } : {}), ...(corners?.length ? { corners } : {}) }, [verts.buffer, pts.buffer, speeds.buffer, lanes.buffer, marks.buffer]);
 }
 
 type MessageHandlers = {

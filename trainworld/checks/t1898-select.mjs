@@ -48,11 +48,11 @@ try {
   const packPerPx = () => page.evaluate(() => { const m = window.tw.map, c = m.getCenter(), a = m.project(c), b = m.unproject([a.x + 100, a.y]), p = window.tw.lngLatToPack(c.lng, c.lat), q = window.tw.lngLatToPack(b.lng, b.lat); return Math.hypot(q.x - p.x, q.y - p.y) / 100; });
   const notice = () => page.evaluate(async () => (await import('/src/game/world.ts')).notice.value?.text ?? '');
   const edgePis = (edge) => page.evaluate(async (edge) => Array.from(await (await import('/src/workers/clockClient.ts')).queryClock({ what: 'edgePis', edge })), edge);
-  // the slowest curve of an edge, km/h (edge_pis: flag, then x, y, set radius, level, radius used, km/h, middle x, y)
+  // the slowest curve of an edge, km/h (edge_pis: flag, then x, y, set radius, level, radius used, km/h, middle x, y, square x, y)
   const slowest = async (edge) => {
     const d = await edgePis(edge);
     let kmh = Infinity, r = 0, set = 0;
-    for (let k = 1; k + 8 <= d.length; k += 8) if (d[k + 4] > 0 && d[k + 5] < kmh) [kmh, r, set] = [d[k + 5], d[k + 4], d[k + 2]];
+    for (let k = 1; k + 10 <= d.length; k += 10) if (d[k + 4] > 0 && d[k + 5] < kmh) [kmh, r, set] = [d[k + 5], d[k + 4], d[k + 2]];
     return { kmh, r, set };
   };
   const drag = async (x, y, dx, dy, shot, release = true) => {

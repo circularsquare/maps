@@ -16,13 +16,13 @@ fn a_stroke_is_one_piece_per_corner() {
     assert_eq!(joints.len(), 3);
     for &p in &edges {
         let corners = a.edge_pis(p);
-        assert_eq!(corners.len(), 9, "one corner");
+        assert_eq!(corners.len(), 1 + EDGE_PI_N, "one corner");
         assert_eq!(corners[3], 0.0, "auto radius");
     }
     let whole = b.edge_pis(e);
     let used: Vec<f64> = edges.iter().map(|&p| a.edge_pis(p)[5]).collect();
     for k in 0..4 {
-        assert!((used[k] - whole[5 + 8 * k]).abs() < 0.01, "corner {k}: {} against {}", used[k], whole[5 + 8 * k]);
+        assert!((used[k] - whole[5 + EDGE_PI_N * k]).abs() < 0.01, "corner {k}: {} against {}", used[k], whole[5 + EDGE_PI_N * k]);
     }
     // the very same track, price and preview
     same_track(&a, &b, e, 0.005);
@@ -255,7 +255,7 @@ fn a_tangent_segment_is_one_arc_through_the_click() {
     // the first segment's corner dragged sideways: the joint after it follows
     let e = live_edges(&a).into_iter().find(|&e| a.w.net.edge_b[e as usize] == joint).unwrap();
     let pis = a.edge_pis(e);
-    assert_eq!(pis.len(), 9, "one corner");
+    assert_eq!(pis.len(), 1 + EDGE_PI_N, "one corner");
     assert_eq!(a.set_edge_pis(e, &[pis[1] - 5.0, pis[2] + 10.0, 0.0, pis[4]]), 0, "{}", a.issues());
     assert!((a.w.net.node_x[joint as usize] - x).hypot(a.w.net.node_y[joint as usize] - y) > 1.0, "the joint moved");
     // with tangent drawing off, the same click gives the old curve then straight

@@ -17,10 +17,9 @@ import type { ClockClient, PreviewAnswer } from "../workers/clockClient";
 import { queryClock } from "../workers/clockClient";
 import type { PiInput } from "../workers/protocol";
 import type { Level, TrackEdge } from "../game/types";
-import { kAtY, toLocal } from "./geo";
+import { toLocal } from "./geo";
 import { live } from "./live";
-import { plannedNodeLocal } from "./movePlan";
-import { centerOffsetM, strokesFromPreview } from "./trackStrokes";
+import { strokesFromPreview } from "./trackStrokes";
 import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Overlay } from "./overlay";
 import { marksLayer, placeAt } from "./screenPlace";
@@ -40,6 +39,9 @@ export interface EdgePi {
   /** the middle of its curve, pack metres */
   mx: number;
   my: number;
+  /** where its square sits, on the drawn middle of the tracks (I-6028), pack metres */
+  sx: number;
+  sy: number;
 }
 
 export interface EdgePis {
@@ -52,8 +54,8 @@ export interface EdgePis {
 /** `TrackApi.edge_pis` in objects. */
 export function parseEdgePis(d: Float64Array): EdgePis {
   const pis: EdgePi[] = [];
-  for (let i = 1; i + 8 <= d.length; i += 8)
-    pis.push({ x: d[i], y: d[i + 1], radius: d[i + 2], level: d[i + 3], used: d[i + 4], kmh: d[i + 5], mx: d[i + 6], my: d[i + 7] });
+  for (let i = 1; i + 10 <= d.length; i += 10)
+    pis.push({ x: d[i], y: d[i + 1], radius: d[i + 2], level: d[i + 3], used: d[i + 4], kmh: d[i + 5], mx: d[i + 6], my: d[i + 7], sx: d[i + 8], sy: d[i + 9] });
   return { legacy: d[0] === 1, pis };
 }
 
@@ -72,7 +74,8 @@ export class EdgeEditor {
   private version = -1;
   private loading = false;
   private shape: EdgePis = { legacy: false, pis: [] };
-  private drag: { i: number; moved: boolean; from: EdgePi; ox: number; oy: number } | null = null;
+  /** the grab's offsets from the pointer: `ox, oy` to the PI, `sox, soy` to its square */
+  private drag: { i: number; moved: boolean; from: EdgePi; ox: number; oy: number; sox: number; soy: number } | null = null;
   private preview: PreviewAnswer | null = null;
 
   constructor(private map: MlMap, private overlay: Overlay, private client: ClockClient) {
@@ -129,27 +132,11 @@ export class EdgeEditor {
     return toLocal(lng, lat);
   }
 
-  /** Local position of interior PI `i` on `ed`: centred on the drawn track(s) for offset segments. */
-  private piLocal(ed: TrackEdge | undefined, pis: EdgePi[], i: number): [number, number] {
-    const cur = this.local(pis[i]);
-    const shift = centerOffsetM(ed);
-    if (!ed || Math.abs(shift) <= 0.01) return cur;
-    const w = world.peek(), na = w?.nodes.get(ed.a), nb = w?.nodes.get(ed.b);
-    if (!na || !nb) return cur;
-    const prev = i === 0 ? plannedNodeLocal(w!.movePlan, ed.a, na) : this.local(pis[i - 1]);
-    const next = i === pis.length - 1 ? plannedNodeLocal(w!.movePlan, ed.b, nb) : this.local(pis[i + 1]);
-    const dx0 = cur[0] - prev[0], dy0 = cur[1] - prev[1], l0 = Math.hypot(dx0, dy0);
-    const dx1 = next[0] - cur[0], dy1 = next[1] - cur[1], l1 = Math.hypot(dx1, dy1);
-    if (!(l0 > 1e-9 && l1 > 1e-9)) return cur;
-    // Left normal in local coords (y south) is (+dy/l, -dx/l), matching trackStrokes.ts.
-    const nx0 = dy0 / l0, ny0 = -dx0 / l0, nx1 = dy1 / l1, ny1 = -dx1 / l1;
-    const c = 1 + nx0 * nx1 + ny0 * ny1;
-    if (c <= 1e-3) return cur;
-    let mx = (nx0 + nx1) / c, my = (ny0 + ny1) / c;
-    const ml = Math.hypot(mx, my);
-    if (ml > 4) (mx *= 4 / ml), (my *= 4 / ml);
-    const o = shift * kAtY(cur[1]);
-    return [cur[0] + mx * o, cur[1] + my * o];
+  /** Local position of square `i` (I-6028): the dragged one under the pointer, the others where the latest preview
+   * draws them while dragging, else where the sim drew them. */
+  private squareLocal(pis: EdgePi[], i: number): [number, number] {
+    const c = this.drag && i !== this.drag.i ? this.preview?.corners : undefined;
+    return c?.length === 2 * pis.length ? this.local({ x: c[2 * i], y: c[2 * i + 1] }) : this.local({ x: pis[i].sx, y: pis[i].sy });
   }
 
   private onDown(i: number, e: PointerEvent) {
@@ -160,7 +147,7 @@ export class EdgeEditor {
     const ll = this.map.unproject([e.clientX - r.left, e.clientY - r.top]);
     const down = lngLatToPack(ll.lng, ll.lat);
     const from = { ...this.shape.pis[i] };
-    this.drag = { i, moved: false, from, ox: from.x - down.x, oy: from.y - down.y };
+    this.drag = { i, moved: false, from, ox: from.x - down.x, oy: from.y - down.y, sox: from.sx - down.x, soy: from.sy - down.y };
     this.map.dragPan.disable();
     setGrabbing(true);
   }
@@ -171,7 +158,8 @@ export class EdgeEditor {
     const ll = this.map.unproject([e.clientX - r.left, e.clientY - r.top]);
     const p = lngLatToPack(ll.lng, ll.lat);
     const pis = this.shape.pis;
-    pis[this.drag.i] = { ...pis[this.drag.i], x: p.x + this.drag.ox, y: p.y + this.drag.oy };
+    const d = this.drag;
+    pis[d.i] = { ...pis[d.i], x: p.x + d.ox, y: p.y + d.oy, sx: p.x + d.sox, sy: p.y + d.soy };
     this.drag.moved = true;
     const edge = this.edge;
     this.client.previewEdge(edge, pis.map(toInput), (a) => {
@@ -225,7 +213,7 @@ export class EdgeEditor {
     const on = !this.loading && !!ed && this.target() === this.edge && !live.nodeDrag?.dragging && !edgeOff(ed);
     const pis = on ? this.shape.pis : [];
     for (let i = 0; i < pis.length; i++) {
-      const [x, y] = this.overlay.toScreen(...this.piLocal(ed, pis, i));
+      const [x, y] = this.overlay.toScreen(...this.squareLocal(pis, i));
       const m = this.mark(i);
       // the game's own tag (ui/tip.ts, T-210), set only when it changes as this runs every frame
       const tip = t("edgeEdit.dragCorner", { num: i + 1 });
@@ -250,7 +238,7 @@ export class EdgeEditor {
               }));
     this.labels.place(labels, (x, y) => this.overlay.toScreen(x, y), this.overlay.cssW, this.overlay.cssH);
     if (pv && !pv.ok && this.drag) {
-      const [x, y] = this.overlay.toScreen(...this.piLocal(ed, pis, this.drag.i));
+      const [x, y] = this.overlay.toScreen(...this.squareLocal(pis, this.drag.i));
       this.tag.className = "tool-tag bad";
       this.tag.textContent = describeIssues(pv.issues) || t("edgeEdit.cannotMove");
       this.tag.style.display = "";

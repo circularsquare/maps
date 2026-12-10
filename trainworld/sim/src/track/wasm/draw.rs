@@ -291,6 +291,7 @@ impl TrackApi {
         self.preview_member = false;
         self.preview_marks.clear();
         self.preview_ramps.clear();
+        self.preview_corners.clear();
         self.preview_dots.clear();
         let (op, verts, nn, ne) = match self.route_op_placed(ends, pis, tracks, flying) {
             Ok(v) => v,
@@ -679,6 +680,12 @@ pub(super) const PLAT_TURNOUT_CLEAR: f64 = 5.0;
 
 /// Ghost polylines, per-segment speeds, per-segment lanes and `F_MEMBER` flag drawn by `preview_route_pieces`.
 pub(super) type Drawn = (Vec<f64>, Vec<f32>, Vec<u8>, bool);
+
+/// A reshape's ghost (`preview_route_pieces` of `pieces`) on the trial network `net`, with the reshape squares of
+/// piece `id`, whose control polygon is now `verts` (I-6028: `corner_spots`, as `edge_pis` will send them).
+pub(super) fn preview_reshaped(net: &Network, pieces: &[u32], id: u32, verts: &[Pi]) -> (Drawn, Vec<f64>) {
+    (preview_route_pieces(net, pieces), net.corner_spots(id, verts, &net.fit_edge(id, verts)))
+}
 
 /// T-1155: a route end on a station's node or on track within its platform, as the end the route
 /// takes instead, with the station's position when the route branches off (so it leaves away

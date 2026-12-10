@@ -107,8 +107,8 @@ fn drag_several_blueprint_nodes() {
     assert!((len(&a, js) - ljs).abs() < 0.01 && (len(&a, jb) - ljb).abs() < 0.01, "track between moved nodes keeps its shape");
     let shifted = a.edge_pis(jb);
     assert_eq!(shifted.len(), pis_jb.len());
-    for c in 0..(pis_jb.len() - 1) / 8 {
-        let (i, k) = (1 + c * 8, 2 + c * 8);
+    for c in 0..(pis_jb.len() - 1) / EDGE_PI_N {
+        let (i, k) = (1 + c * EDGE_PI_N, 2 + c * EDGE_PI_N);
         assert!((shifted[i] - pis_jb[i] - dx).abs() < 0.01 && (shifted[k] - pis_jb[k] - dy).abs() < 0.01, "corners shift too");
     }
     assert!((len(&a, wj) - lwj).abs() > 1.0, "track to a node that stays bends");

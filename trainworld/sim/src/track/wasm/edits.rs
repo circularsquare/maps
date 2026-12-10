@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// Numbers per PI in `edge_pis`.
+pub const EDGE_PI_N: usize = 10;
+
 #[wasm_bindgen]
 impl TrackApi {
     // ---- ids for new objects (claimed when the edit using them applies)
@@ -462,6 +465,7 @@ impl TrackApi {
         self.preview_member = false;
         self.preview_marks.clear();
         self.preview_ramps.clear();
+        self.preview_corners.clear();
         // T-3027: the piece's ramps as its own are laid
         let _ramps = self.w.net.edge_ok(id).then(|| geom::ramps_scope(self.w.net.edge_ramps(id)));
         let r = match self.reshaped(id, pis) {
@@ -472,7 +476,9 @@ impl TrackApi {
             }
         };
         let pieces: Vec<u32> = r.before.into_iter().chain([id]).chain(r.after).collect();
-        let (t, drawn) = self.trial_drawn(r.op, |_| (), |net| draw::preview_route_pieces(net, &pieces));
+        let (t, drawn) = self.trial_drawn(r.op, |_| (), |net| draw::preview_reshaped(net, &pieces, id, &r.verts));
+        let (drawn, corners) = drawn.unzip();
+        self.preview_corners = corners.unwrap_or_default();
         let mut out = self.preview_out(t.map(|v| v.0), &r.verts, &[], r.tracks, r.kind);
         self.put_drawn(&mut out, 5 + 4 * r.verts.len(), drawn);
         out
@@ -613,9 +619,10 @@ impl TrackApi {
     }
 
     /// An edge's PIs for editing (T-064): `[drawn through its points (T-079: 1, else 0), then per
-    /// PI x, y, set radius (0 = auto), level, the radius the fit uses (0 = no curve), the curve's
-    /// speed limit km/h (`vertex_kmh`), x, y of the middle of its curve]`. A T-079 edge lists the
-    /// points it was drawn through, with the curves they will make once it is reshaped (`editable`).
+    /// PI (`EDGE_PI_N` numbers) x, y, set radius (0 = auto), level, the radius the fit uses (0 = no
+    /// curve), the curve's speed limit km/h (`vertex_kmh`), x, y of the middle of its curve, x, y of
+    /// its reshape square (`corner_spots`)]`. A T-079 edge lists the points it was drawn through, with
+    /// the curves they will make once it is reshaped (`editable`).
     pub fn edge_pis(&self, id: u32) -> Vec<f64> {
         let Some(mut d) = self.editable(id) else { return vec![] };
         let net = &self.w.net;
@@ -643,10 +650,11 @@ impl TrackApi {
         let mut out = vec![(!has_plan && !net.edge_thru[id as usize].is_empty()) as u8 as f64];
         // T-1898: high-speed track's curves are labelled up to its own cap, not 160
         let top = d.kind.v_cap_on(&f.vert);
+        let spots = net.corner_spots(id, &verts, &f);
         for (i, p) in d.pis.iter().enumerate() {
             let rad = f.radius.get(i + 1).copied().unwrap_or(0.0);
             let (mx, my) = if rad > 0.0 && !f.pieces.is_empty() { let (x, y, _) = geom::pos_at(&f.pieces, f.vert_s[i + 1]); (x, y) } else { (p.x, p.y) };
-            out.extend([p.x, p.y, p.radius, p.level.levels(), rad, vertex_kmh(&f, i + 1, top, &ramps), mx, my]);
+            out.extend([p.x, p.y, p.radius, p.level.levels(), rad, vertex_kmh(&f, i + 1, top, &ramps), mx, my, spots[2 * i], spots[2 * i + 1]]);
         }
         out
     }
@@ -1107,6 +1115,12 @@ impl TrackApi {
     /// label like a curve's.
     pub fn preview_ramp_labels(&self) -> Vec<f64> {
         self.preview_ramps.clone()
+    }
+
+    /// I-6028: the last edge preview's reshape squares, x, y per PI as `edge_pis` sends them (`corner_spots` on the
+    /// trial network); empty after a refusal with nothing to draw and after a route preview.
+    pub fn preview_corners(&self) -> Vec<f64> {
+        self.preview_corners.clone()
     }
 
     // ---- undo

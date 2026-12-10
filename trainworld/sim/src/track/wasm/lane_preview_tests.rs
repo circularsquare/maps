@@ -149,6 +149,80 @@ fn y_at_x(part: &[[f64; 3]], x: f64) -> f64 {
     panic!("x={x} not spanned by part");
 }
 
+/// I-6028: a reshape square sits on the drawn middle of its piece's tracks, in `edge_pis` and in the reshape preview
+/// alike, built or blueprint; on a centred piece it sits on its PI.
+#[test]
+fn t6028_corner_squares_sit_on_the_drawn_middle() {
+    let rows = |raw: &[f64]| -> Vec<[f64; 4]> { raw[1..].chunks_exact(EDGE_PI_N).map(|c| [c[0], c[1], c[8], c[9]]).collect() };
+    let same = |r: &[[f64; 4]], pc: &[f64], tol: f64| {
+        assert_eq!(pc.len(), 2 * r.len(), "{pc:?}");
+        for (k, (r, q)) in r.iter().zip(pc.chunks_exact(2)).enumerate() {
+            let d = (r[2] - q[0]).hypot(r[3] - q[1]);
+            assert!(d < tol, "corner {k}: edge_pis {:?} against preview {q:?}, {d:.4} m", &r[2..]);
+        }
+    };
+    // the middle of the outermost tracks as drawn at chainage s
+    let mid_at = |a: &TrackApi, e: u32, s: f64| -> [f64; 2] {
+        let net = &a.w.net;
+        let mut by: Vec<(f64, u8)> = net.edge_recs[e as usize].recs().iter().map(|r| (net.track_off_at(e, r.key, s), r.key)).collect();
+        by.sort_by(|x, y| x.0.total_cmp(&y.0));
+        let (p, q) = (net.track_pos_at(e, by[0].1, s), net.track_pos_at(e, by[by.len() - 1].1, s));
+        [(p.0 + q.0) / 2.0, (p.1 + q.1) / 2.0]
+    };
+    let off_line = |x: [f64; 2], p: [f64; 2], q: [f64; 2]| ((q[0] - p[0]) * (x[1] - p[1]) - (q[1] - p[1]) * (x[0] - p[0])).abs() / (q[0] - p[0]).hypot(q[1] - p[1]);
+
+    // 1. a single with one corner, a track added on its left: the drawn middle is off the centre line
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[2000.0, 600.0, 0.0, 0.0], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.add_track(&[alive(&a)[0]], 1), 0, "{}", a.issue_kinds());
+    let [e] = alive(&a)[..] else { panic!("one piece: {:?}", alive(&a)) };
+    let len = a.w.net.edge_len[e as usize];
+    let offs = a.w.net.slot_offs_at(e, len / 2.0);
+    let centre = (offs.iter().copied().fold(f64::INFINITY, f64::min) + offs.iter().copied().fold(f64::NEG_INFINITY, f64::max)) / 2.0;
+    assert!(offs.len() == 2 && centre.abs() > 1.0, "a shifted double: {offs:?}");
+    let pcs = a.w.net.edge_pieces(e);
+    let (l0, l1) = (pcs[0].len, pcs[pcs.len() - 1].len);
+    assert!(pcs[0].k == 0.0 && pcs[pcs.len() - 1].k == 0.0, "straight legs either side of the curve");
+    let before = [mid_at(&a, e, 0.6 * l0), mid_at(&a, e, 0.9 * l0)];
+    let after = [mid_at(&a, e, len - 0.9 * l1), mid_at(&a, e, len - 0.6 * l1)];
+    let r = rows(&a.edge_pis(e));
+    assert_eq!(r.len(), 1);
+    let spot = [r[0][2], r[0][3]];
+    assert!((spot[0] - r[0][0]).hypot(spot[1] - r[0][1]) > 1.0, "the square is off the PI: {:?}", r[0]);
+    for (leg, [p, q]) in [("before", before), ("after", after)] {
+        let d = off_line(spot, p, q);
+        assert!(d < 0.05, "square {spot:?} is {d:.4} m off the drawn middle {leg} the curve");
+    }
+
+    // 2. the reshape preview sends the squares the edit then has
+    let pis = [2000.0, 800.0, 0.0, 0.0];
+    assert_eq!(a.preview_edge(e, &pis)[0], 1.0, "{}", a.issues());
+    let pc = a.preview_corners();
+    assert_eq!(a.set_edge_pis(e, &pis), 0, "{}", a.issues());
+    same(&rows(&a.edge_pis(e)), &pc, 0.01);
+
+    // 4. built, reshaped into the move plan: the planned preview's squares are the ones edge_pis then sends
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let pis = [2000.0, 500.0, 0.0, 0.0];
+    assert_eq!(a.preview_edge(e, &pis)[0], 1.0, "{}", a.issues());
+    let pc = a.preview_corners();
+    assert_eq!(a.set_edge_pis(e, &pis), 0, "{}", a.issues());
+    assert!(a.has_move_plan(), "a built piece's reshape is planned");
+    let r = rows(&a.edge_pis(e));
+    assert!((r[0][2] - r[0][0]).hypot(r[0][3] - r[0][1]) > 1.0, "the planned square is off the PI: {:?}", r[0]);
+    same(&r, &pc, 0.01);
+    assert!(a.preview_edge(999_999, &pis)[0] == 0.0 && a.preview_corners().is_empty(), "a refusal clears the squares");
+
+    // 3. a centred piece: each square on its PI, a station's spread at the corner included
+    let (mut a, main) = blueprint_four_track();
+    assert_eq!(a.set_edge_pis(main, &[2000.0, 150.0, 0.0, 0.0]), 0, "{}", a.issues());
+    let raw = a.edge_pis(main);
+    assert_eq!(raw.len(), 1 + EDGE_PI_N, "one corner");
+    for r in rows(&raw) {
+        assert!((r[2] - r[0]).hypot(r[3] - r[1]) < 0.01, "a centred piece's square on its PI: {r:?}");
+    }
+}
+
 #[test]
 fn t5858_previews_draw_the_trial_rails() {
     // 1. Reshape preview vs committed set_edge_pis

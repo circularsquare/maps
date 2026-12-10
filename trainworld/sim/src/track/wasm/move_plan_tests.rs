@@ -46,7 +46,7 @@ fn t4864_reshape_built_curve_overlay_undo_discard_and_construct() {
 
     // edge_pis returns the planned PI
     let pis = a.edge_pis(e);
-    assert_eq!(pis.len(), 1 + 8, "one planned PI expected");
+    assert_eq!(pis.len(), 1 + EDGE_PI_N, "one planned PI expected");
     assert!((pis[1] - 2000.0).abs() < 0.01 && (pis[2] - 400.0).abs() < 0.01);
 
     // Snapshot overlay reports the planned edge

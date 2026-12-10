@@ -27,7 +27,7 @@ fn tightest(a: &TrackApi, e: u32) -> f64 {
 /// The arc's one PI moved `out` metres away from the chord (negative: towards it).
 fn bent(a: &TrackApi, e: u32, out: f64) -> Vec<f64> {
     let d = a.edge_pis(e);
-    assert_eq!(d.len(), 9, "one PI");
+    assert_eq!(d.len(), 1 + EDGE_PI_N, "one PI");
     let (x, y, r, l) = (d[1], d[2], d[3], d[4]);
     // the chord runs from the east joint (1000, 0) to the click at 25 degrees; the PI is on its right
     let th = 25f64.to_radians();
@@ -166,7 +166,7 @@ fn set_edges_kind_changes_double_blueprint_only() {
 /// Helper: extract `[x, y, radius, level, ...]` suitable for `set_edge_pis` from `edge_pis(e)`.
 fn pis_args(a: &TrackApi, e: u32) -> Vec<f64> {
     let raw = a.edge_pis(e);
-    raw[1..].chunks_exact(8).flat_map(|c| [c[0], c[1], c[2], c[3]]).collect()
+    raw[1..].chunks_exact(EDGE_PI_N).flat_map(|c| [c[0], c[1], c[2], c[3]]).collect()
 }
 
 /// T-5749: committing a reshape or node move whose quantised geometry equals the current state is

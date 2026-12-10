@@ -417,7 +417,7 @@ fn reshape_blueprint_track() {
     assert_eq!(a.add_route(&ends, &one_pi, 2, false), 0, "{}", a.issues());
     let e = a.edges_info()[0] as u32;
     let p = a.edge_pis(e);
-    assert_eq!(p.len(), 9);
+    assert_eq!(p.len(), 1 + EDGE_PI_N);
     assert_eq!(&p[..5], &[0.0, 2000.0, 500.0, 0.0, 0.0], "not a T-079 edge; the PI as clicked, auto radius");
     assert!(p[5] > 100.0, "auto radius used {}", p[5]);
     assert!(a.w.net.project(e, 2000.0, 500.0).1 > 1.0, "the curve cuts the corner");
