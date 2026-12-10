@@ -589,7 +589,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `intercity.py`, `cross_everyday.py`, `seams.py`, `seam_record.py`, `borders.json`, `border_pairs.json`: joint gravity, cross-border outings, seamless pairs
 - `world_field_build.py`, `world_field.py`, `longhaul_fit.py`, `longhaul.json`: global H3 r5 market field and long-trip tail fit
 - `survey_targets.json`, `survey_targets.py`: every survey figure a fit or check uses, stored once as the game's trip; the reader refuses a mismatched scope, mode, day or band, and `compare` checks `trip_bands --json` against it, elsewhere by scope beside its over-counted and no-country parts
-- `country_parts.py`: each pack's zone normalisers split by world field country (`data/work/country_parts`), for `trip_bands --country-parts`
+- `country_parts.py`: each pack's zone normalisers split by world field country, the cells with no country in a bin of their own that trip_bands counts as unknown (`data/work/country_parts`), for `trip_bands --country-parts`
 - `market_zones.py`, `market_rows.py`, `pair_files.py`, `market_drives.py`: market packs, `market-rows.json`, routed drives (`market-drives.bin`)
 - `market_pull.py`, `market_resorts.py`, `market_tourism.py`: market attraction/resort/tourism tables (with `.json`/`.csv`)
 - `start_difficulty.py`, `freeze.py`, `run_commit.py`: start tiers, pack freezes, committing tracked game JSONs
