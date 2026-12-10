@@ -1,6 +1,8 @@
 # T-5684 plan: a stop edit keeps the order it is given
 
 Read-only round (Opus, 2026-12-09), written against master 0c75a4a46 (sim/ last changed by T-5875, b0faee859).
+
+**Amended 12-09 by notes/T-5684-design-2.md** (design round after the Code-written review), which is part of this plan: a shift-click on a station on one-way track goes through `add_stop_with` -> `best_runs` like any click, and the filter that keeps new stand-in picks off exact lines is widened to "exact line or shift-click" (the tree's `no_pick` flag). That matches Anita's 12-09 answer that what she sets by hand on a normal line is treated as exact (T-6022 carries the rest). Also the fifth candidate (the passed station) in `best_runs`, the t4748 and t3672 restatements, and `on_track_resplit` deleted.
 Landing 3 of notes/T-5537-reslice.md, with Carbon's fix 2 (artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md)
 weighed item by item below; T-5876 folds in. Paths are under `trainworld/sim/src/track/` unless they start with `app/`,
 `docs/` or `notes/`. Line numbers are master's; T-5970 and T-5971 land first and shift lines.rs and platforms.rs, so the
