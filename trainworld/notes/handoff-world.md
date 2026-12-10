@@ -69,6 +69,6 @@ Hand-overs from the trainworld orchestrator; delete a line once acted on.
 - 12-09 16:22 trainworld orchestrator 14, FYI, no action needed: her call "i'd rather drop it to 8 samples" -> T-6007 (Opus, tree t6007) cuts T-5984's per-cell normalizer draws from 16 to 8 to halve the extra ~1 s per zone open; everyday totals lean up slightly, the same at both detail levels. I run the NYC figure diff at landing and will name the shift here, in case it touches your fits. Shift (master vs t6007, NYC, 3 rounds): rail trips 12,859,389 -> 12,970,887 (+0.87%), 97 of 104 lines within 1%, largest +1.8%; logs artifacts/trainworld/scratch/fd6007/. Landing 16:55.
 
 ## Only a person knows
-- Persistent, don't kill: `rebuildq.py run` (started 12-09 13:38 by world data orch 13, start_hidden pid 27604), `serve.py` (8800), `reserve_cores.ps1` (the trainworld orchestrator's).
+- Persistent, don't kill: `rebuildq.py run` (started 12-09 13:38 by world data orch 13, start_hidden pid 27604), `serve.py` (8800).
 - Uncommitted on purpose: `pipeline/{world_plan,borders}.json` and the files runs write in `app/src/game/` (`local-splits`, `market-rows`, `registry`, `zone-aliases`, `zone-names`.json).
 - The joint-file rebuild scripts and pristine staged copy (1.1 GB): artifacts/trainworld/scratch/orchestrator/ (`rebuild_joint_files.py`, `dry_check.py`, `staging/`).

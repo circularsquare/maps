@@ -522,7 +522,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 - `recurring.py`: the table of recurring checks (rule-file prune, code health review, settings matrix), filed as tasks when due by `ops/orch_watchdog.py`
 - `close_check.py`: the done / not done check of a task's goal, report, notes and diff (Neon, Opus when Neon fails) that `agent-tree.mjs finish` runs before archiving
 - `changelog.py`, `checks_index.py`, `agent_tokens.py`, `code_health.py`, `verdict.py`: changelog, checks index, tokens, health metrics, verdicts
-- `agent_cargo.py`, `snap_wasm.py`, `win_pin.py`: per-tree Cargo/WASM runner, the full (shipped) WASM builder that marks `app/src/wasm/full.json` (landings build light), Windows spawn-time core/IO pinning
+- `agent_cargo.py`, `snap_wasm.py`, `win_pin.py`: per-tree Cargo/WASM runner, the full (shipped) WASM builder that marks `app/src/wasm/full.json` (landings build light), Windows spawn-time core/IO pinning (sessions, detached runs, and tools)
 - `gemini_agent.py`, `question.py`, `gemini_audit.py`, `claude_agent.py`, `claude_audit.py`, `claude_play.py`, `agy_session.py`: unattended Gemini/Claude agents, a Neon worker's question to the orchestrator, cross-model audits, and MCP playtest runner
 - `rebuildq.py`, `inbox.py`, `chain.py`, `filelock.py`, `scratch_sweep.py`, `test_quiet.py`: rebuild queue, orchestrator pipe inbox, chained jobs, locks, scratch sweep, quiet tests
 - `stalled.py`: queue jobs Anita asked for that failed or waited over a day, in her words (the world-data orchestrator runs it)
@@ -542,7 +542,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 
 ### ops/, aws/ and country/
 
-- `ops/bench_hold.ps1`, `ops/reserve_cores.ps1`: physical-core hold for timing runs
+- `ops/bench_hold.ps1`: physical-core hold for timing runs
 - `ops/snap8800.py`, `ops/snaptrack.py`, `ops/restart_serve.py`: 8800 main/track rebuilds and server restart
 - `ops/next_orchestrator.py`, `ops/next_gemini_orch.py`, `ops/orch_watchdog.py`: orchestrator rollover and watchdog
 - `ops/check_resources.py`, `ops/disk.py`, `ops/worktrees.py`, `ops/first_load_requests.mjs`: resource, disk, stale-worktree, first-load checks
