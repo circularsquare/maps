@@ -3950,7 +3950,7 @@
     },
     {
       "id": "t3033-sa-plan",
-      "task": "T-3033",
+      "task": "T-6051",
       "what": "the SAU plan edit for the split rows: Taif zone gets Medina its Rabigh, Khulays and Al Kamil units (172k)",
       "kind": "rebuild",
       "cmd": [
@@ -3973,7 +3973,7 @@
     },
     {
       "id": "t3033-sa-w1",
-      "task": "T-3033",
+      "task": "T-6051",
       "what": "atf built again after the unit moves (wave 1 of 2), then the join for SAU and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -4008,7 +4008,7 @@
     },
     {
       "id": "t3033-sa-w2",
-      "task": "T-3033",
+      "task": "T-6051",
       "what": "mei built again after the unit moves (wave 2 of 2), then the join for SAU and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -4171,7 +4171,7 @@
     {
       "id": "t3033-cn-plan",
       "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit",
-      "task": "T-3033",
+      "task": "T-6052",
       "what": "the CHN plan edit for the split rows: Wuqing gives Jinghai County (852k) to Tianjin",
       "kind": "rebuild",
       "cmd": [
@@ -4195,7 +4195,7 @@
     },
     {
       "id": "t3033-cn-w1",
-      "task": "T-3033",
+      "task": "T-6052",
       "what": "wuq built again after the unit moves (wave 1 of 2), then the join for CHN and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -4231,7 +4231,7 @@
     {
       "id": "t3033-cn-w2",
       "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit",
-      "task": "T-3033",
+      "task": "T-6052",
       "what": "tia built again after the unit moves (wave 2 of 2), then the join for CHN and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -4266,7 +4266,7 @@
     {
       "id": "t3033-cn-k2-w1",
       "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit",
-      "task": "T-3033",
+      "task": "T-6052",
       "what": "ksg and yrk built again under the REST_MIN_KM2 outline rule (kind 2, wave 1 of 2): they leave Akto and Peyziwat (753 and 485 km2) to pey; then the join for CHN and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -4301,7 +4301,7 @@
     {
       "id": "t3033-cn-k2-w2",
       "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): fold into one rebuild per China unit, after T-5548's values commit",
-      "task": "T-3033",
+      "task": "T-6052",
       "what": "pey built again under the REST_MIN_KM2 outline rule (kind 2, wave 2 of 2): it fills Akto and Peyziwat left by ksg and yrk, mending its split; then the join for CHN and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -4335,7 +4335,7 @@
     },
     {
       "id": "t3033-id-plan",
-      "task": "T-3033",
+      "task": "T-6053",
       "what": "the IDN plan edit for the split rows: Pangandaran gives Kota Banjar (226k) to Tasikmalaya",
       "kind": "rebuild",
       "cmd": [
@@ -4358,7 +4358,7 @@
     },
     {
       "id": "t3033-id-w1",
-      "task": "T-3033",
+      "task": "T-6053",
       "what": "png built again after the unit moves (wave 1 of 2), then the join for IDN and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -4393,7 +4393,7 @@
     },
     {
       "id": "t3033-id-w2",
-      "task": "T-3033",
+      "task": "T-6053",
       "what": "tak built again after the unit moves (wave 2 of 2), then the join for IDN and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -4483,102 +4483,8 @@
       "note": "one row; the build is small, the IDN join is the cost; exit 3 names the restore.py undo; check acb's zone on 8800 shows Weh Island with homes and jobs"
     },
     {
-      "id": "t3033-ca-plan",
-      "task": "T-3033",
-      "what": "the CAN plan edit for the split rows: Algoma gives seven towns (10k) to Dryden, Calgary gives Okotoks (32k) to Lethbridge, Kelowna takes the free Columbia-Shuswap B",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/notes/T-3688/kit/plan_edit.py",
-        "trainworld/notes/T-3033/CAN.json",
-        "--go"
-      ],
-      "cores": 1,
-      "writes": [
-        "plan"
-      ],
-      "when": "any",
-      "after": [
-        "t3501-air"
-      ],
-      "est_min": 2,
-      "note": "moves whole units between rows and sets every touched row planned; the wave jobs after it rebuild them",
-      "hold": "superseded (T-5059): the Canada replan retires ago, dry, kel and leb, so the plan edit refuses after it; on the fixed planner the replan mends Marathon's and Revelstoke's pieces itself and t5059-ca-plan moves Okotoks. Drop these four. Was: orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
-    },
-    {
-      "id": "t3033-ca-w1",
-      "task": "T-3033",
-      "what": "ago, cag, kel built again after the unit moves (wave 1 of 2), then the join for CAN and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "ago,cag,kel",
-        "--rebuild",
-        "T-3033",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "when": "any",
-      "after": [
-        "t3033-ca-plan"
-      ],
-      "est_min": 40,
-      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
-      "hold": "superseded (T-5059): the Canada replan retires ago, dry, kel and leb, so the plan edit refuses after it; on the fixed planner the replan mends Marathon's and Revelstoke's pieces itself and t5059-ca-plan moves Okotoks. Drop these four. Was: orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
-    },
-    {
-      "id": "t3033-ca-w2",
-      "task": "T-3033",
-      "what": "dry, leb built again after the unit moves (wave 2 of 2), then the join for CAN and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "dry,leb",
-        "--rebuild",
-        "T-3033",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "when": "any",
-      "after": [
-        "t3033-ca-w1"
-      ],
-      "est_min": 40,
-      "note": "takers, after their givers are shipped; exit 3 names the restore.py undo",
-      "hold": "superseded (T-5059): the Canada replan retires ago, dry, kel and leb, so the plan edit refuses after it; on the fixed planner the replan mends Marathon's and Revelstoke's pieces itself and t5059-ca-plan moves Okotoks. Drop these four. Was: orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
-    },
-    {
       "id": "t3033-in-plan",
-      "task": "T-3033",
+      "task": "T-6054",
       "what": "the IND plan edit for the split rows: Baikunthpur gives Basantpur (118k) to Maharajganj",
       "kind": "rebuild",
       "cmd": [
@@ -4601,7 +4507,7 @@
     },
     {
       "id": "t3033-in-w1",
-      "task": "T-3033",
+      "task": "T-6054",
       "what": "bku built again after the unit moves (wave 1 of 2), then the join for IND and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -4636,7 +4542,7 @@
     },
     {
       "id": "t3033-in-w2",
-      "task": "T-3033",
+      "task": "T-6054",
       "what": "maj built again after the unit moves (wave 2 of 2), then the join for IND and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -4670,7 +4576,7 @@
     },
     {
       "id": "t3033-pk-plan",
-      "task": "T-3033",
+      "task": "T-6055",
       "what": "the PAK plan edit for the split rows: Faisalabad gives Shah Kot (342k) to Safdarabad",
       "kind": "rebuild",
       "cmd": [
@@ -4693,7 +4599,7 @@
     },
     {
       "id": "t3033-pk-w1",
-      "task": "T-3033",
+      "task": "T-6055",
       "what": "fai built again after the unit moves (wave 1 of 2), then the join for PAK and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -4728,7 +4634,7 @@
     },
     {
       "id": "t3033-pk-w2",
-      "task": "T-3033",
+      "task": "T-6055",
       "what": "sdy built again after the unit moves (wave 2 of 2), then the join for PAK and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -4786,7 +4692,7 @@
     },
     {
       "id": "t3033-bd-plan",
-      "task": "T-3033",
+      "task": "T-6050",
       "what": "the BGD plan edit: Feni Sadar (fed, 132k, 7 units) retired into Cumilla (com), which gets Feni Sadar as an alias",
       "kind": "rebuild",
       "cmd": [
@@ -4810,7 +4716,7 @@
     },
     {
       "id": "t3033-bd-w1",
-      "task": "T-3033",
+      "task": "T-6050",
       "what": "Feni Sadar (fed) unregistered and its pack files moved to data/work/pre-T3033/retired/ before Cumilla rebuilds",
       "kind": "rebuild",
       "cmd": [
@@ -4838,7 +4744,7 @@
     },
     {
       "id": "t3033-bd-w2",
-      "task": "T-3033",
+      "task": "T-6050",
       "what": "com (Cumilla) built again with all 7 units of Feni Sadar, then the join for BGD and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -4871,76 +4777,6 @@
       "note": "rebuilds Cumilla with Feni Sadar's land; backup is t3033-bd-w1's; exit 3 names the restore.py undo"
     },
     {
-      "id": "t3033-ru-k2-w1",
-      "task": "T-3033",
-      "what": "krs built again under the outline rule (kind 2, wave 1 of 2): it leaves Novosyolovsky Rayon to uzh; then the join for RUS and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "krs",
-        "--rebuild",
-        "T-3033",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "when": "any",
-      "after": [
-        "t3501-air"
-      ],
-      "est_min": 40,
-      "note": "only after the T-3033 osm_units change has landed; cutters first, the rows they leave land to second (until then that land is in no zone); decoupled from held t3033-ru-w2 (different RUS regions, packs tag serialises them); exit 3 names the restore.py undo",
-      "hold": "folded into t5657-ru (maps-a4 12-08 02:55: one Russia rebuild of the whole mos-ru unit, artifacts/trainworld/t5657/job.json); never run this alone | was: T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 173 (group, members); 172 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
-    },
-    {
-      "id": "t3033-ru-k2-w2",
-      "hold": "folded into t5657-ru (maps-a4 12-08 02:55: one Russia rebuild of the whole mos-ru unit, artifacts/trainworld/t5657/job.json); never run this alone",
-      "task": "T-3033",
-      "what": "uzh built again under the outline rule (kind 2, wave 2 of 2): it fills Novosyolovsky Rayon, which mends its split; then the join for RUS and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "uzh",
-        "--rebuild",
-        "T-3033",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "when": "any",
-      "after": [
-        "t3033-ru-k2-w1"
-      ],
-      "est_min": 30,
-      "note": "takes back the land krs left; exit 3 names the restore.py undo"
-    },
-    {
       "id": "t5059-in-plan",
       "task": "T-5059",
       "what": "the IND plan edit for zones in pieces: Tigaon (46k) from Palwal to Delhi, Nandigama (39k) from Hyderabad to Mahbubnagar, Shamirpet (126k) from its zone to Hyderabad, which zone is renamed Gajwel",
@@ -4965,7 +4801,7 @@
     },
     {
       "id": "t3033-in-k2-w1",
-      "task": "T-3033",
+      "task": "T-6054",
       "what": "ply, lkh, ned, hyd, kma, jal built again under the outline rule (kind 2, wave 1 of 4), ned with Tigaon and hyd without Nandigama (T-5059), then the join for IND and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -4999,7 +4835,7 @@
     },
     {
       "id": "t3033-in-k2-w2",
-      "task": "T-3033",
+      "task": "T-6054",
       "what": "toh, mhi, gam, hop (mended) and hth, sxx, skd, nlg, mhb, zah, zir (taking back land) built again (kind 2, wave 2 of 4; mhb takes Nandigama, hth no longer holds Tigaon: T-5059), then the join for IND and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -5033,7 +4869,7 @@
     },
     {
       "id": "t3033-in-k2-w3",
-      "task": "T-3033",
+      "task": "T-6054",
       "what": "smt (now Gajwel, leaving Shamirpet to hyd: T-5059), tdu, krj, miy built again (kind 2, wave 3 of 4), then the join for IND and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -5067,7 +4903,7 @@
     },
     {
       "id": "t3033-in-k2-w4",
-      "task": "T-3033",
+      "task": "T-6054",
       "what": "dek, and hyd a second time to take Shamirpet now that smt (wave 3) has left it (T-5059), built again (kind 2, wave 4 of 4), then the join for IND and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -5098,41 +4934,6 @@
       ],
       "est_min": 60,
       "note": "dek takes back what nlg, mhb and miy leave; hyd's first build (wave 1) was cut by smt's old outline, which held 83% of Shamirpet; exit 3 names the restore.py undo; run it straight after wave 3, no publish between (Shamirpet is in no zone until it ends)"
-    },
-    {
-      "id": "t3033-ca-w3",
-      "task": "T-3033",
-      "what": "mdc built again after cag (t3033-ca-w1) left Siksika 146 under the outline rule, then the join for CAN and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "mdc",
-        "--rebuild",
-        "T-3033",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "when": "any",
-      "after": [
-        "t3033-ca-w2"
-      ],
-      "est_min": 30,
-      "note": "only needed once the T-3033 osm_units change has landed before t3033-ca-w1 runs; exit 3 names the restore.py undo",
-      "hold": "superseded (T-5059): the Canada replan retires ago, dry, kel and leb, so the plan edit refuses after it; on the fixed planner the replan mends Marathon's and Revelstoke's pieces itself and t5059-ca-plan moves Okotoks. Drop these four. Was: orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
     },
     {
       "id": "t3754-relax",
@@ -5469,7 +5270,7 @@
     },
     {
       "id": "t2106-ph-plan",
-      "task": "T-2106",
+      "task": "T-6056",
       "what": "the Philippines' 28 rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
       "kind": "rebuild",
       "cmd": [
@@ -5493,7 +5294,7 @@
     },
     {
       "id": "t2106-ph",
-      "task": "T-2106",
+      "task": "T-6056",
       "what": "the Philippines' 28 rows built again on the 2020 census by municipality (admin_totals PH), then the join and a freeze",
       "kind": "rebuild",
       "cmd": [

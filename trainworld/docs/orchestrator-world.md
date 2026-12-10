@@ -47,6 +47,8 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
 - No tooling tasks unless she asks: a repeat failure goes to her with the general fix you would file.
 - A country whose fit can't get near its census goes to her; no automatic local exception (her 12-07).
 - Any fit lever weighs a commute by distance only, never by whether it crosses a zone line (her 12-08 16:25).
+- Rebuild work across several countries is one task per country (her 12-10, splitting T-3033), so each lands and
+  closes on its own and the launch retry limit counts real retries.
 
 ## Runs
 - Test small before hours (her 12-08: "please try to fix things before starting runs that go for hours. test small."):
