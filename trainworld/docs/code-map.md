@@ -334,6 +334,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `stationCull.ts`, `trainCull.ts`: viewport culling and gather VAOs for stations, platforms, bridges, connectors and trains; spatial `stationAt()` picking
 - `network.ts`: worker buffer builder and `NetPatch` merge
 - `lineBands.ts`, `corridors.ts`: side-by-side line ribbons, Traffic widths, `BandMemo`, 25 m corridors
+- `bandRuns.ts`: the runs a line is laid out as for `lineBands` (a loop's two runs as one), and cutting their profile back apart
 - `runRows.ts`, `lineRows.ts`: per-run track rows (`backPathOf`, `runsOnTrack`, `runWindowsOf`)
 - `trainSlots.ts`, `profiles.ts`: GPU train-table slots and timetable profile indices
 - `platformCrowds.ts`: platform and hall crowd totals

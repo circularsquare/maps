@@ -51,6 +51,7 @@ import {
   type SweepOut,
   type WindowSplice,
 } from "./bandSweep";
+import { BACK_KEY, entriesOf, expandRuns, type BandLine, type BandRun } from "./bandRuns";
 import { besideSamples, newBesideState, shiftBeside, type Beside, type BesideState, type EdgeSamples } from "./corridors";
 import { kAtY } from "./geo";
 
@@ -93,16 +94,7 @@ export function setBandMode(m: string): void {
   last = null;
 }
 
-/** `tracks` (T-4034): per path entry, the offset (m, left looking a to b) of the track it runs on where its piece is
- * drawn track by track, else NaN; absent for none. `back` / `backTracks` (T-4814): the return run's path and track
- * offsets where it uses edges `path` does not. */
-export interface BandLine { id: number; ok: boolean; path: number[]; bus?: unknown; tracks?: ArrayLike<number>; back?: number[]; backTracks?: ArrayLike<number> }
-/** T-4814: one run inside `lineBands`: `key` is `id` for run 0 and `BACK_KEY + id` for a return run with its own legs,
- * while `id` is always the real line id (so `order`, ribbons, and Traffic records stay keyed by the real line). */
-const BACK_KEY = 1_000_000_000;
-interface BandRun { key: number; id: number; ok: boolean; path: number[]; bus?: unknown; tracks?: ArrayLike<number> }
-
-export type { BandProfile };
+export type { BandProfile, BandLine };
 
 export interface LineBands {
   /** per line id: its profile; absent for a line on no shared track */
@@ -141,7 +133,7 @@ export function lineBands(lines: readonly BandLine[], edges: readonly BandEdge[]
   const ends = opts?.ends ?? new Map(edges.map((e) => [e.id, e]));
   if (!opts?.debug) { for (const k in bandLaps) delete bandLaps[k]; bandT = performance.now(); }
   if (!opts?.debug) { bandWork.orders = 0; bandWork.pairs = 0; bandWork.passed = 0; bandWork.lines = 0; bandWork.whole = 0; bandWork.spliced = 0; bandWork.swept = 0; bandWork.copied = 0; bandWork.samplesKept = 0; bandWork.samplesMade = 0; bandWork.windowed = 0; bandWork.winSamples = 0; }
-  const rail = expandRuns(lines);
+  const rail = expandRuns(lines, ends);
   const mode = `${opts?.corridors ?? CORRIDORS},${opts?.within ?? ""},${bandMode}`;
   // (a fresh pass, for `rule` and the check, lays every path out again)
   const fresh = () => linesOn(rail);
@@ -180,21 +172,6 @@ export function lineBands(lines: readonly BandLine[], edges: readonly BandEdge[]
   return out;
 }
 
-/** T-4814: expand rail lines into runs for `lineBands`: run 0 (`key = id`) and, where `back` uses an edge `path` does not,
- * run 1 (`key = BACK_KEY + id`). Lines with no return-only legs produce only run 0. */
-function expandRuns(lines: readonly BandLine[]): BandRun[] {
-  const out: BandRun[] = [];
-  for (const l of lines) {
-    if (!l.ok || l.bus || !l.path.length) continue;
-    out.push({ key: l.id, id: l.id, ok: true, path: l.path, tracks: l.tracks });
-    if (l.back?.length) {
-      const fwd = new Set(l.path.map((p) => p >> 1));
-      if (l.back.some((p) => !fwd.has(p >> 1))) out.push({ key: BACK_KEY + l.id, id: l.id, ok: true, path: l.back, tracks: l.backTracks });
-    }
-  }
-  return out;
-}
-
 /** T-4153: the edges whose row or points may differ from those of the maps given (`pts`, `ends`) */
 export interface BandChanges { pts: ReadonlyMap<number, Float32Array>; ends: ReadonlyMap<number, BandEdge>; edges: ReadonlySet<number> }
 
@@ -209,8 +186,8 @@ function sameUsed(on: ReadonlyMap<number, unknown>, pts: ReadonlyMap<number, Flo
   return true;
 }
 
-/** T-4153: two rail runs the bands read alike (their key, path and tracks) */
-const sameBandRun = (a: BandRun, b: BandRun) => a === b || (a.key === b.key && (a.path === b.path || (a.path.length === b.path.length && a.path.every((p, k) => p === b.path[k]))) && sameTracks(a.tracks, b.tracks));
+/** T-4153: two rail runs the bands read alike (their key, path, tracks and where their runs' parts start) */
+const sameBandRun = (a: BandRun, b: BandRun) => a === b || (a.key === b.key && (a.path === b.path || (a.path.length === b.path.length && a.path.every((p, k) => p === b.path[k]))) && sameTracks(a.tracks, b.tracks) && sameTracks(a.cut, b.cut));
 /** T-4034: the same track offsets per path entry (NaN where a piece is not drawn track by track), or both none */
 const sameTracks = (a: ArrayLike<number> | undefined, b: ArrayLike<number> | undefined) => {
   if (a === b) return true;
@@ -586,6 +563,8 @@ interface LineMemo {
   nzE?: Uint8Array;
   /** T-4153: its samples and what each entry's were read from */
   smp?: LineSamplesMemo;
+  /** T-5464: a chained line's profile and `cut`, and the first and return runs' profiles cut from them */
+  parts?: [Float32Array, readonly number[], Float32Array | null, Float32Array | null];
 }
 /** T-4310: scratch buffers reused while building a line's `LineSamplesMemo` */
 interface SampleBuild {
@@ -2067,19 +2046,28 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     blap("q.runs");
     const dropped = new Uint8Array(N);
     const lenRun = (u: Run) => (u.bar ? Infinity : M[u.s1] + H[u.s1] - (M[u.s0] - H[u.s0]));
-    /** whether every line on the line's own tracks along run u is in the ribbon of run x */
-    const keeps = (u: Run, x: Run | undefined) => {
+    /** T-5464: whether run x's ribbon fits run u's stretch, to be carried across it: its lines on the line's own track
+     * (where it meets u) are exactly those on the line's own track all along u; and on a stretch long enough to be held
+     * (the hold's: `hold`; the short-run drop is smoothed whatever its neighbours do), each of its others has a track within
+     * HOLD_M all along. A path's end has nothing to carry: it passes. */
+    const carries = (u: Run, x: Run | undefined, hold: boolean) => {
       if (!x) return true;
-      for (let j = u.s0; j <= u.s1; j++) for (const id of linesOf(edgeAtSample(j))) if (!shapeHasLine(shPool, x.sh, id)) return false;
-      return true;
+      const own = linesOf(edgeAtSample(x.s1 < u.s0 ? x.s1 : x.s0));
+      for (let j = u.s0; j <= u.s1; j++) {
+        const v = linesOf(edgeAtSample(j));
+        if (v !== own && (v.length !== own.length || v.some((id) => !own.includes(id)))) return false;
+      }
+      if (!hold) return true;
+      const xs = Array.from(shPool.ids.a.subarray(shPool.off.a[x.sh], shPool.off.a[x.sh + 1]));
+      return xs.every((id) => own.includes(id)) || sepAlong(l, u.s0, u.s1, xs, (j) => [K[j], M[j]], start, (j) => linesOf(edgeAtSample(j))) <= HOLD_M;
     };
-    // a short ribbon goes, its stretch then eased across from the ribbons each side, unless a line
-    // on the line's own track there would go missing from them (lines on one edge always side by side)
+    // a short ribbon goes, its stretch then eased across from the ribbons each side, where both fit it (lines on one
+    // edge always side by side, and only they)
     for (;;) {
       let best = -1;
       for (let u = 0; u < runs.length && runs.length > 1; u++) {
         if (lenRun(runs[u]) >= CORRIDOR_MIN_M || (best >= 0 && lenRun(runs[u]) >= lenRun(runs[best]))) continue;
-        if (keeps(runs[u], runs[u - 1]) && keeps(runs[u], runs[u + 1])) best = u;
+        if (carries(runs[u], runs[u - 1], false) && carries(runs[u], runs[u + 1], false)) best = u;
       }
       if (best < 0) break;
       const u = runs[best];
@@ -2094,17 +2082,14 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     // T-2132: a ribbon whose tracks part for a while and come together again, as they were, is held
     // across the gap while they stay within HOLD_M of each other, so zoomed out (where a line is
     // wider than the gap) the bands do not close up onto their tracks and spread out again
-    const holds: [number, number][] = [];
+    const holds: number[] = [];
     if (bandMode.includes("hold")) for (let u = 1; u + 1 < runs.length; u++) {
       const a = runs[u - 1], x = runs[u], b = runs[u + 1];
       if (a.key !== b.key || lenRun(x) > HOLD_RUN_M) continue;
       let sub = true;
       for (let q = shPool.off.a[x.sh], qe = shPool.off.a[x.sh + 1]; q < qe; q++) if (!shapeHasLine(shPool, a.sh, shPool.ids.a[q])) { sub = false; break; }
-      if (!sub || !keeps(x, a)) continue;
-      const aLines = Array.from(shPool.ids.a.subarray(shPool.off.a[a.sh], shPool.off.a[a.sh + 1]));
-      const sep = sepAlong(l, x.s0, x.s1, aLines, (j) => [K[j], M[j]], start, (j) => linesOf(edgeAtSample(j)));
-      holds.push([Math.round(lenRun(x)), Math.round(sep)]);
-      if (sep > HOLD_M) continue;
+      if (!sub || !carries(x, a, true)) continue;
+      holds.push(Math.round(lenRun(x)));
       for (let j = x.s0; j <= x.s1; j++) dropped[j] = 1;
       a.s1 = b.s1;
       a.bar ||= b.bar;
@@ -2187,12 +2172,11 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
             for (let k = K[B.first] + 1; k < n && start[k] < g1 + L / 2 && nodeM < 0; k++) if (linesAt(k) !== linesAt(k - 1)) (nodeM = start[k]), (oa = linesAt(k - 1)), (ob = linesAt(k));
           } else for (let k = K[A.last]; k > 0 && start[k] > g0 - L / 2 && nodeM < 0; k--) if (linesAt(k) !== linesAt(k - 1)) (nodeM = start[k]), (oa = linesAt(k - 1)), (ob = linesAt(k));
         }
-        if (nodeM >= 0 && oa !== ob) c = oa > ob ? nodeM + L / 2 : nodeM - L / 2;
-        else if (node && ra !== rb) {
-          // on the side with fewer lines where the curve fits in that run, else on the side with
-          // more (a track beside or apart for less than the curve's length, T-2060)
-          const fewer = ra > rb ? 1 : -1, fits = !bandMode.includes("fit") || lenRun(rs[ra > rb ? B.run : A.run]) >= L;
-          c += (fits ? fewer : -fewer) * (L / 2);
+        if (nodeM >= 0 && (oa !== ob || ra !== rb)) {
+          // on the side with fewer lines where the curve fits in that run, else on the side with more (lines apart or
+          // beside for less than the curve's length, T-2060, T-5464: two opposite curves overlapping overshoot)
+          const fewer = (oa !== ob ? oa > ob : ra > rb) ? 1 : -1, fits = !bandMode.includes("fit") || lenRun(rs[fewer > 0 ? B.run : A.run]) >= L;
+          c = nodeM + (fits ? fewer : -fewer) * (L / 2);
         }
         steps.push({ c, L });
         // T-2140: each line places its curve by its own track (a node on one, along the way on the
@@ -2478,13 +2462,12 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
   for (const l of rail) {
     const lm = mm.lines.get(l.key)!;
     if (lm.profile) {
-      if (l.key < BACK_KEY) {
-        of.set(l.id, lm.profile);
-        ownOf.set(l.id, lm.profile);
-      } else {
-        back.set(l.id, lm.profile);
-        backOwn.set(l.id, lm.profile);
-      }
+      const c = l.cut;
+      // (a chained line's two runs' profiles: its own cut into them again only when it or the cut is new)
+      if (c && (lm.parts?.[0] !== lm.profile || !sameTracks(lm.parts[1], c))) lm.parts = [lm.profile, c, entriesOf(lm.profile, c[0], c[1], lm.nzE), entriesOf(lm.profile, c[2], c[3], lm.nzE)];
+      const [p0, p1] = c ? [lm.parts![2], lm.parts![3]] : l.key < BACK_KEY ? [lm.profile, null] : [null, lm.profile];
+      if (p0) (of.set(l.id, p0), ownOf.set(l.id, p0));
+      if (p1) (back.set(l.id, p1), backOwn.set(l.id, p1));
     }
     nRec += (newRecs.get(l.key) ?? lm.recs).length;
     nRecords += lm.nRecords;

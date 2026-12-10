@@ -280,11 +280,14 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   the ribbon's middle, which the shaders draw at the zoom in view (T-2132; `a_band_m`, trains and
   picking alike). **Along each line** the ribbon it is in changes only where the lines
   beside it change for at least 200 m (`CORRIDOR_MIN_M`, a platform's length: a neighbour splaying
-  round a platform or touching at a junction is smoothed over), unless a line on the line's own
-  edge would go missing from the ribbon (lines on one edge are always side by side); and a ribbon
-  left and rejoined with the same lines is held across a gap of up to 2 km while the line's track
+  round a platform or touching at a junction is smoothed over), unless the ribbon carried across
+  would give the line's own track other lines than those on it there (lines on one track are always
+  side by side, and only they: T-5464); and a ribbon
+  left and rejoined with the same lines is held across a gap of up to 2 km on the same terms, while the line's track
   stays within 50 m of a track of each other line in it (`HOLD_RUN_M`, `HOLD_M`; T-2132, so two
-  pairs of tracks 20-50 m apart do not close up and spread again zoomed out; `?perfOff=bandsHold`). **Every change
+  pairs of tracks 20-50 m apart do not close up and spread again zoomed out; `?perfOff=bandsHold`). A line whose
+  return run carries on from where its first run ends (a loop or balloon terminal, or a stop mid-piece on the loop),
+  or the other way round, is laid out as one run, so its order and bands go round the loop as its trains do (T-5464). **Every change
   of a band's shift is a long S-curve** (T-2058, Anita: lines "never like suddenly turn or translate
   if they don't suddenly turn in the actual track"): a smoothstep 250 m long for ribbons of up to two
   lines and 50 m more per line beyond, at most 800 m (`SMOOTH_M`, `SMOOTH_PER_LINE_M`,
@@ -294,9 +297,9 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   between ribbons of different sizes starts at the node on the side with fewer lines, counted on the
   line's own edges first and then in the ribbons (lines part leaving side by side and close up as
   they curve out, merge the other way; T-1799 stage 4), except that where the ribbon on that side
-  lasts less than the curve's length (a loop track beside a trunk) and the line's own edges keep
-  their lines, it ends at the node on the side with more, so the line is on its own track all along
-  the short stretch (T-2060); a ribbon change along the way where the line's track comes beside
+  lasts less than the curve's length (a loop track beside a trunk, or lines off a shared track for a
+  short stretch), it ends at the node on the side with more, so the line is on its own track all along
+  the short stretch (T-2060; T-5464: two opposite curves overlapping on it overshot their slots); a ribbon change along the way where the line's track comes beside
   tracks it joins at a node within half a curve's length (or leaves one edge just before) is placed
   as at that node, so the merging lines are in their places where the tracks meet (T-2059); any
   other change is centred on it. Each line works this out on its own track, where the same change
