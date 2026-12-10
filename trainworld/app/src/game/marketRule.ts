@@ -138,7 +138,7 @@ export function setMarketDrives(bytes: Uint8Array | null) {
 export const driveOf = (a: number, b: number): Drive => (a === b ? undefined : drives?.get(pairKey(a, b))) ?? RULE_DRIVE;
 
 /** Longer trips' period shares on a weekday, and a Saturday's and a Sunday's trips per weekday's
- * with their own shares (days.rs `DAY_RATE`, `DAY_OUT`). */
+ * with their own shares (sim purpose.rs `LONGER_ROW.day_rate`, `.day_out`). */
 const SHARES = [0.2, 0.35, 0.25, 0.15, 0.05];
 const WEEKEND: [number, number[]][] = [[1.69, [0.166, 0.314, 0.196, 0.295, 0.029]], [1.48, [0.133, 0.394, 0.285, 0.166, 0.022]]];
 

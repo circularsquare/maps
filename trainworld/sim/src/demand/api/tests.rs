@@ -1873,7 +1873,8 @@ fn trips_towards_an_unsearched_station_are_counted() {
 /// T-5849: `commute_lengths` sums to `2 * gr.total * day_rate(day, WORK)` on weekday and average day.
 #[test]
 fn commute_lengths_match_two_times_gravity_total() {
-    use crate::demand::days::{day_rate, AVERAGE, WEEKDAY, WORK};
+    use crate::demand::days::{day_rate, AVERAGE, WEEKDAY};
+    use crate::demand::purpose::WORK;
     let (api, _, _, _, _, _, _) = small();
     assert!(api.total_pop() > 0.0);
     for day in [WEEKDAY, AVERAGE] {

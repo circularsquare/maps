@@ -4,12 +4,12 @@
 use super::{
     api::{fare_extra_usd, fare_x_usd, put_fares, scale_triples, DemandApi, PEAK_HOUR_FACTOR},
     clock::now_ms,
-    days::{day_rate, everyday, load_factor, share_out, share_ret, SATURDAY, SUNDAY, WEEKDAY},
+    days::{day_rate, load_factor, share_out, share_ret, SATURDAY, SUNDAY, WEEKDAY},
     kernel::*,
     lengths::{add_in, len_bin, scale_to, MIN_TRIP_KM, N_LEN},
     network::PERIODS,
     pack::{self, City},
-    purpose::{ev, Draw, AIRPORT, ATTRACTION, KINDS, OUTWARD, RETURN, SCHOOL, UNIVERSITY},
+    purpose::{ev, everyday, Draw, AIRPORT, ATTRACTION, KINDS, OUTWARD, RETURN, SCHOOL, UNIVERSITY},
     trip::ATTRACTION_REACH_M,
 };
 use crate::track::params::PERIOD_HOURS;
@@ -17,7 +17,7 @@ use wasm_bindgen::prelude::*;
 
 const NONE: u32 = u32::MAX;
 /// Purpose kinds, in `purpose::TABLE`'s order everywhere (`info`, `part_loads`, `selection`).
-pub const KIND_COUNT: usize = super::days::PURPOSES - 2;
+pub const KIND_COUNT: usize = super::purpose::PURPOSES - 2;
 /// T-1092: this share of errand and social outings goes to central destinations: zones weighed
 /// by the purpose's attraction times its attraction per km² of land, at this decay length, so the
 /// long trips end in dense centres. The rest are drawn at the purpose's own decay.

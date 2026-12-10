@@ -18,13 +18,14 @@
 use super::busmerge::{self, Fold};
 use super::clock::now_ms;
 use super::network::Catch;
-use super::days::{day_rate, load_factor, share_out, share_ret, WEEKDAY, WORK};
+use super::days::{day_rate, load_factor, share_out, share_ret, WEEKDAY};
 use super::half::HalfTable;
 use super::kernel::*;
 use super::lengths::{len_kernel, len_zero, scale_to, LenOut, LenSums, MIN_TRIP_KM, N_LEN};
 use super::lod::{self, Lod};
 use super::network::{Network, PERIODS, TRAM_CARS};
 use super::pack::{self, City};
+use super::purpose::WORK;
 use crate::track::params::{PERIOD_HOURS, PERIOD_ROW};
 use std::sync::Arc;
 use wasm_bindgen::prelude::*;

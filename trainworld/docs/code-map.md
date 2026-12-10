@@ -143,7 +143,7 @@ Behind feature `demand` (on in the app build).
 - `bench.rs`: stage-by-stage kernel timing/heap
 - `busmerge.rs`: merging consecutive close bus stops
 - `cross.rs`: offline everyday outings across zone lines
-- `days.rs`: weekend and superholiday factors
+- `days.rs`: weekend and superholiday factors, from the purpose rows
 - `everyday.rs`, `everyday/drives.rs`: `EverydayApi`, home-based outings and car drives
 - `half.rs`: scaled 16-bit half-float tables
 - `intercity.rs`, `intercity/api.rs`, `intercity/exports.rs`, `intercity/build.rs`, `intercity/setup.rs`: `IntercityApi`, `MarketPacks`, WASM exports, setup
@@ -157,7 +157,7 @@ Behind feature `demand` (on in the app build).
 - `mem.rs`: demand heap memory report
 - `network.rs`: player network and `RealNet`
 - `pack.rs`: city pack binary format and reader
-- `purpose.rs`: the trip purposes' table, one row a purpose (timing, rates, reach, draw, fans, car weight)
+- `purpose.rs`: the trip purposes' table, one row a purpose (timing, rates, reach, draw, fans, car weight, kinds of day, crossing a zone line)
 - `routes.rs`: routed walks over water and OSM drives
 - `synth.rs`: synthetic NYC-sized city and network
 - `t720.rs`: two-cell walk-band check

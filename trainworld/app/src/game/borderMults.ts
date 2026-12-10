@@ -75,7 +75,7 @@ export function startBorderMults() {
 
 /** Longer trips (days.rs `day_rate` of the longer trips) and commutes (of work) on demand day `day` per weekday's */
 const longDay = (day: number) => PERIODS.reduce((s, _, q) => s + longerShare(day, q), 0);
-/** days.rs `DAY_RATE` of work: a Saturday's and a Sunday's per weekday's */
+/** sim purpose.rs `WORK_ROW.day_rate`: a Saturday's and a Sunday's per weekday's */
 const WORK_RATE = [0.37, 0.24];
 const workDay = (day: number) => (day === 0 || day === OUT_DAY ? 1 : day === AVERAGE_DAY ? 5 / 7 + (WORK_RATE[0] + WORK_RATE[1]) / 7 : day === AWAY_DAY || day === BACK_DAY ? WORK_RATE[1] : WORK_RATE[day - 1]);
 /** Trips a day both ways between the pair's two countries on demand day `day`, as the rows hold them: the long trips at

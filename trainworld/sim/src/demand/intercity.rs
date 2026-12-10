@@ -17,12 +17,12 @@
 use super::{
     api::{check_fare_curve, fare_x_usd, put_fares, check_fare_mul, same_bits, scale_triples, DemandApi, Service, FARE_MIN_PER_USD, PEAK_HOUR_FACTOR, TO_HOME, TO_WORK},
     clock::now_ms,
-    days::{everyday as everyday_purpose, lean_sign, load_factor, share_out, share_ret, LONGER, WEEKDAY, WORK},
+    days::{lean_sign, load_factor, share_out, share_ret, WEEKDAY},
     everyday::KIND_COUNT,
     kernel::*,
     network::PERIODS,
     pack::City,
-    purpose::{OUTWARD, RETURN},
+    purpose::{count_crossing, everyday as everyday_purpose, kinds_crossing, Cross, LONGER, OUTWARD, RETURN, WORK},
 };
 use crate::track::{
     frame::Frame,
@@ -1235,11 +1235,13 @@ struct EPair {
     trips: f32,
     walk: f32,
 }
-/// T-1229: the everyday kinds that cross zone lines (errands, social, school, university, airport,
-/// medical), which `IntercityApi::selection` lists by kind.
-pub const E_CROSS: [usize; 6] = [0, 1, 2, 3, 4, 5];
-/// T-3500: the airport kind, whose outings across a zone line end at the airport's terminals.
-pub const E_AIRPORT: usize = 4;
+/// T-1229: the everyday kinds that cross zone lines (`Purpose::cross`), which
+/// `IntercityApi::selection` lists by kind.
+pub const E_CROSS: [usize; count_crossing(CROSSING)] = kinds_crossing(CROSSING);
+const CROSSING: &[Cross] = &[Cross::Homes, Cross::Site, Cross::Airport];
+/// T-3500: the kind crossing by the airport's own draw, whose outings across a zone line end at
+/// the airport's terminals.
+pub const E_AIRPORT: usize = kinds_crossing::<1>(&[Cross::Airport])[0];
 /// T-1175: an everyday pair some station serves: its index in `everyday`, the car's perceived
 /// minutes (the commutes' car to the activity zone), the walk's weight against it, as `exp(uw)` of
 /// the local layer's logit, from the pair's share walking with no rail.

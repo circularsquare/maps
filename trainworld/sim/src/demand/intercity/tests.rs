@@ -2932,8 +2932,9 @@ fn selection_all_and_rail_match_selection() {
 #[test]
 fn place_trip_bands_counts_commutes_everyday_and_long_trips() {
     use crate::demand::{
-        days::{day_rate, everyday as ev_purpose, AVERAGE, LONGER, WEEKDAY, WORK},
+        days::{day_rate, AVERAGE, WEEKDAY},
         lengths::survey_band,
+        purpose::{everyday as ev_purpose, LONGER, WORK},
     };
     let mut packs = world_packs();
     let mut p0: serde_json::Value = serde_json::from_str(&packs[0]).unwrap();
@@ -3018,7 +3019,8 @@ fn place_trip_bands_counts_commutes_everyday_and_long_trips() {
 /// parts that drifted from the pack are refused.
 #[test]
 fn elsewhere_split_by_country() {
-    use crate::demand::days::{day_rate, AVERAGE, LONGER};
+    use crate::demand::days::{day_rate, AVERAGE};
+    use crate::demand::purpose::LONGER;
     let packs = world_packs();
     let api = IntercityApi::new(&composition(&packs, Some(&rows_json(&packs)))).unwrap();
     let m = &api.m;

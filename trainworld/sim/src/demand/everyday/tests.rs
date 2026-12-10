@@ -1400,7 +1400,8 @@ fn columns_pack_uses_integer_nonzero_for_subnormals() {
 /// returns zeros (without panicking) for absent purposes such as attractions when none are in reach.
 #[test]
 fn outing_lengths_match_two_times_totals_and_handle_missing_attractions() {
-    use crate::demand::days::{day_rate, everyday as ev_purpose, AVERAGE, WEEKDAY};
+    use crate::demand::days::{day_rate, AVERAGE, WEEKDAY};
+    use crate::demand::purpose::everyday as ev_purpose;
     let (h, b) = fixture(4000.0);
     let a = EverydayApi::new(&h, &b).unwrap();
     assert!(a.totals.len() < KIND_COUNT, "fixture has fewer than {KIND_COUNT} purposes");

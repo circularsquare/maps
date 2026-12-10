@@ -25,7 +25,7 @@ const ids = (process.env.IDS ?? 'bos,pvd').split(',');
 const real = !!process.env.IDS;
 const [homeId, awayId] = ids;
 const ROUNDS = 2;
-// Saturday trips per weekday trip by everyday purpose (sim days.rs DAY_RATE[0][1 + kind])
+// Saturday trips per weekday trip by everyday purpose (sim purpose.rs, each row's day_rate[0])
 const SATURDAY = [1.39, 1.54, 0.11, 0.30, 0.92, 0.30, 1.54];
 const { homeMarket, awayMarket, pts, withPairs } = pairData(homeId, awayId);
 const net = lineNet(pts);

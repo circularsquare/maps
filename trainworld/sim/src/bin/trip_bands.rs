@@ -19,12 +19,12 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use trainworld_sim::demand::{
     api::DemandApi,
-    days::{day_rate, everyday as everyday_purpose, AVERAGE, SATURDAY, SUNDAY, WEEKDAY, WORK},
+    days::{day_rate, AVERAGE, SATURDAY, SUNDAY, WEEKDAY},
     everyday::EverydayApi,
     intercity::{self, CountryParts, ElsewhereSplit, IntercityApi, MarketPacks, PlaceTripBands, SCOPES},
     lengths::{N_SURVEY_BANDS, SURVEY_BAND_NAMES},
     pack,
-    purpose::KINDS,
+    purpose::{everyday as everyday_purpose, KINDS, WORK},
 };
 
 type Bands = [f64; N_SURVEY_BANDS];

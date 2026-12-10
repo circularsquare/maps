@@ -495,7 +495,7 @@ plus the work zone's parking, the local rule's mean over drivers, `site_park` jo
 the best rail strategy with its walks, waits, transfers and fares, with the local commute's rail
 constant: `asc_rail` 0.4 plus the home zone's country's (Japan +0.5; demand-mode.md 4.3; T-509). The
 longer trips keep a constant of 0 until they are fitted on corridor counts. The weekend has 0.30 of a
-weekday's commutes with the weekend's work timing (days.rs `WORK`). Their loads join the
+weekday's commutes with the weekend's work timing (purpose.rs `WORK_ROW`). Their loads join the
 work purpose's (T-158), so the purpose filter's "Work" shows them.
 
 ## 4a. Everyday outings across a zone line (T-1163)

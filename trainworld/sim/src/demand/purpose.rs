@@ -1,10 +1,19 @@
 //! Trip purposes (T-5990): every fact about a purpose is written once, in its row of `TABLE`, in
 //! `days`' purpose order (work, the everyday layer's seven kinds, the regional market's longer
-//! trips). The lists other files read (`KINDS`, `OUTWARD`, `RETURN`) are computed from the rows.
-//! Rows are written one field per line: the wiki's markers read them (`wiki/RULES.md`).
-use super::days::{everyday, LONGER, PURPOSES, WORK};
+//! trips). The lists other files read (`KINDS`, `OUTWARD`, `RETURN`, the crossing lists) are
+//! computed from the rows. Rows are written one field per line: the wiki's markers read them
+//! (`wiki/RULES.md`).
 use super::everyday::KIND_COUNT;
 use super::network::PERIODS;
+
+/// Purposes as the demand results split them (demand.worker.ts `purposeParts`).
+pub const PURPOSES: usize = 9;
+pub const WORK: usize = 0;
+pub const LONGER: usize = 8;
+/// The purpose index of an everyday kind (`TABLE`'s row).
+pub const fn everyday(kind: usize) -> usize {
+    1 + kind
+}
 
 /// Where a purpose's destination samples are drawn from.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -17,6 +26,56 @@ pub enum Draw {
     /// weighed by cells, which would move trips between sites.
     Spread,
 }
+
+/// How a purpose's everyday outings cross a zone line (`cross.rs`, docs/zones.md 3).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Cross {
+    /// None do: commutes and longer trips cross as their own layers, and an attraction keeps its
+    /// site's own total.
+    No,
+    /// Drawn over every pack's zones from the home end (`cross::run`).
+    Homes,
+    /// Drawn from the activity site, its enrollment the budget.
+    Site,
+    /// The airport's own draw of its people outside the pack (`cross::airport_draw`).
+    Airport,
+}
+
+/// The everyday kinds whose `cross` is one of `ways`, in kind order; `N` is `count_crossing(ways)`.
+pub const fn kinds_crossing<const N: usize>(ways: &[Cross]) -> [usize; N] {
+    let mut v = [0; N];
+    let (mut k, mut n) = (0, 0);
+    while k < KIND_COUNT {
+        if crosses(k, ways) {
+            v[n] = k;
+            n += 1;
+        }
+        k += 1;
+    }
+    assert!(n == N);
+    v
+}
+pub const fn count_crossing(ways: &[Cross]) -> usize {
+    let (mut k, mut n) = (0, 0);
+    while k < KIND_COUNT {
+        n += crosses(k, ways) as usize;
+        k += 1;
+    }
+    n
+}
+const fn crosses(kind: usize, ways: &[Cross]) -> bool {
+    let mut i = 0;
+    while i < ways.len() {
+        if ways[i] as u8 == ev(kind).cross as u8 {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// A Saturday's and a Sunday's period shares, in `PERIOD_HOURS` order; `None`: the weekday's.
+pub type DayShares = [Option<[f32; PERIODS]>; 2];
 
 #[derive(Clone, Copy, Debug)]
 pub struct Purpose {
@@ -44,11 +103,20 @@ pub struct Purpose {
     pub fan_share: f32,
     /// The car's weight in its mode choice (time, money and parking alike).
     pub car_mul: f32,
+    /// A Saturday's and a Sunday's trips per weekday's (`days.rs`: NHTS 2017; airport TSA 2025).
+    pub day_rate: [f32; 2],
+    /// An away day's trips per Sunday's (T-264, notes/T-264.md). Not in the average day.
+    pub away: f32,
+    /// A Saturday's and a Sunday's period shares, outward (as `out`) and return (`days.rs`).
+    pub day_out: DayShares,
+    pub day_ret: DayShares,
+    pub cross: Cross,
 }
 
 /// What an everyday outing is unless its row says otherwise. T-3892 (Anita, 2026-11-20: "slightly
 /// increase ... broaden them to all types, maybe half as much for work or medical or airport"):
-/// 15% of every purpose's trips are ferry fans, half that for work, airport and medical trips.
+/// 15% of every purpose's trips are ferry fans, half that for work, airport and medical trips. An
+/// away day's local outings are 0.7 of a Sunday's, with people gone home (T-264).
 pub const OUTING: Purpose = Purpose {
     key: "",
     out: [0.0; PERIODS],
@@ -60,6 +128,11 @@ pub const OUTING: Purpose = Purpose {
     few: false,
     fan_share: 0.15,
     car_mul: 1.0,
+    day_rate: [1.0, 1.0],
+    away: 0.7,
+    day_out: [None, None],
+    day_ret: [None, None],
+    cross: Cross::Homes,
 };
 
 /// Commutes (`api.rs`). Judgement after US travel-survey commute start times; notes/T-026.md.
@@ -68,6 +141,11 @@ pub const WORK_ROW: Purpose = Purpose {
     out: [0.70, 0.12, 0.06, 0.04, 0.08],
     ret: [0.02, 0.18, 0.58, 0.16, 0.06],
     fan_share: 0.075,
+    day_rate: [0.37, 0.24],
+    away: 1.0,
+    day_out: [Some([0.586, 0.150, 0.115, 0.063, 0.086]), Some([0.483, 0.177, 0.117, 0.127, 0.096])],
+    day_ret: [Some([0.040, 0.184, 0.371, 0.304, 0.101]), Some([0.051, 0.163, 0.359, 0.267, 0.160])],
+    cross: Cross::No,
     ..OUTING
 };
 pub const ERRANDS_ROW: Purpose = Purpose {
@@ -77,6 +155,9 @@ pub const ERRANDS_ROW: Purpose = Purpose {
     rate: 0.3,
     decay_m: 1000.0,
     central: true,
+    day_rate: [1.39, 1.05],
+    day_out: [Some([0.110, 0.623, 0.228, 0.031, 0.008]), Some([0.082, 0.643, 0.232, 0.035, 0.008])],
+    day_ret: [Some([0.070, 0.572, 0.283, 0.067, 0.008]), Some([0.060, 0.599, 0.271, 0.065, 0.005])],
     ..OUTING
 };
 pub const SOCIAL_ROW: Purpose = Purpose {
@@ -86,6 +167,9 @@ pub const SOCIAL_ROW: Purpose = Purpose {
     rate: 0.2,
     decay_m: 1000.0,
     central: true,
+    day_rate: [1.54, 1.67],
+    day_out: [Some([0.059, 0.440, 0.335, 0.160, 0.006]), Some([0.096, 0.516, 0.276, 0.108, 0.004])],
+    day_ret: [Some([0.016, 0.310, 0.395, 0.221, 0.058]), Some([0.014, 0.456, 0.368, 0.147, 0.015])],
     ..OUTING
 };
 /// T-3624: a trip to school weighs its car this many times, in mode choice only: pupils are
@@ -99,6 +183,8 @@ pub const SCHOOL_ROW: Purpose = Purpose {
     decay_m: 1400.0,
     draw: Draw::Site,
     car_mul: 2.0,
+    day_rate: [0.11, 0.06],
+    cross: Cross::Site,
     ..OUTING
 };
 pub const UNIVERSITY_ROW: Purpose = Purpose {
@@ -108,6 +194,8 @@ pub const UNIVERSITY_ROW: Purpose = Purpose {
     rate: 0.8,
     decay_m: 3500.0,
     draw: Draw::Site,
+    day_rate: [0.30, 0.14],
+    cross: Cross::Site,
     ..OUTING
 };
 /// T-142: the airport's own daily ground trips (`airport_trips`). Early flights put some trips to
@@ -121,6 +209,9 @@ pub const AIRPORT_ROW: Purpose = Purpose {
     draw: Draw::Spread,
     few: true,
     fan_share: 0.075,
+    day_rate: [0.92, 1.11],
+    away: 1.0,
+    cross: Cross::Airport,
     ..OUTING
 };
 /// T-142: to appointments, and visitors.
@@ -132,10 +223,11 @@ pub const MEDICAL_ROW: Purpose = Purpose {
     decay_m: 2000.0,
     few: true,
     fan_share: 0.075,
+    day_rate: [0.30, 0.18],
     ..OUTING
 };
-/// T-263: each attraction's visits (`beside_with`), at social's timing (notes/T-263.md); the
-/// chance halves every 10 km.
+/// T-263: each attraction's visits (`beside_with`), at social's timing, any day (notes/T-263.md);
+/// the chance halves every 10 km. An away day has visitors in town.
 pub const ATTRACTIONS_ROW: Purpose = Purpose {
     key: "attractions",
     out: SOCIAL_ROW.out,
@@ -144,6 +236,11 @@ pub const ATTRACTIONS_ROW: Purpose = Purpose {
     decay_m: 14427.0,
     draw: Draw::Spread,
     few: true,
+    day_rate: SOCIAL_ROW.day_rate,
+    away: 1.5,
+    day_out: SOCIAL_ROW.day_out,
+    day_ret: SOCIAL_ROW.day_ret,
+    cross: Cross::No,
     ..OUTING
 };
 /// The regional market's longer trips (`intercity.rs`): one share for both ways.
@@ -151,16 +248,23 @@ pub const LONGER_ROW: Purpose = Purpose {
     key: "longer",
     out: [0.20, 0.35, 0.25, 0.15, 0.05],
     fan_share: 0.0,
+    day_rate: [1.69, 1.48],
+    away: 1.0,
+    day_out: [Some([0.166, 0.314, 0.196, 0.295, 0.029]), Some([0.133, 0.394, 0.285, 0.166, 0.022])],
+    cross: Cross::No,
     ..OUTING
 };
 
 pub const TABLE: [Purpose; PURPOSES] =
     [WORK_ROW, ERRANDS_ROW, SOCIAL_ROW, SCHOOL_ROW, UNIVERSITY_ROW, AIRPORT_ROW, MEDICAL_ROW, ATTRACTIONS_ROW, LONGER_ROW];
 
-/// Everyday kinds (`days::everyday` gives a kind's row).
+/// Everyday kinds (`everyday` gives a kind's row).
+pub const ERRANDS: usize = 0;
+pub const SOCIAL: usize = 1;
 pub const SCHOOL: usize = 2;
 pub const UNIVERSITY: usize = 3;
 pub const AIRPORT: usize = 4;
+pub const MEDICAL: usize = 5;
 pub const ATTRACTION: usize = 6;
 
 /// Everyday kind `kind`'s row.
@@ -202,7 +306,7 @@ mod tests {
     fn rows_sit_at_their_indices() {
         let key = |p: usize| TABLE[p].key;
         assert_eq!((key(WORK), key(LONGER)), ("work", "longer"));
-        let kinds = [(SCHOOL, "school"), (UNIVERSITY, "university"), (AIRPORT, "airport"), (ATTRACTION, "attractions")];
+        let kinds = [(ERRANDS, "errands"), (SOCIAL, "social"), (SCHOOL, "school"), (UNIVERSITY, "university"), (AIRPORT, "airport"), (MEDICAL, "medical"), (ATTRACTION, "attractions")];
         for (k, name) in kinds {
             assert_eq!(key(everyday(k)), name);
         }
@@ -213,5 +317,18 @@ mod tests {
             let ret: f32 = p.ret.iter().sum();
             assert!((ret - 1.0).abs() < 1e-6 || p.key == "longer" && ret == 0.0, "{}", p.key);
         }
+    }
+
+    /// Slot and kind numbers are written into .cross_everyday.json and the market packs, so a row
+    /// change that moves them must be a decision, with the files rebuilt.
+    #[test]
+    fn crossing_lists_are_the_file_format() {
+        use super::super::cross::{AIR_SLOT, CROSS, SITE_KINDS};
+        use super::super::intercity::{E_AIRPORT, E_CROSS};
+        assert_eq!(CROSS, [0, 1, 2, 3, 5]);
+        assert_eq!(SITE_KINDS, [2, 3, 4]);
+        assert_eq!(AIR_SLOT, 5);
+        assert_eq!(E_CROSS, [0, 1, 2, 3, 4, 5]);
+        assert_eq!(E_AIRPORT, 4);
     }
 }

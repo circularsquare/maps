@@ -68,7 +68,7 @@ public holiday's too, run the weekend trains, every other kind the weekday ones)
 follows them. The solve stays a weekday's on the weekday trains: weekend riders are scaled from it
 whatever runs then (Anita, 2026-11-12, assumed), so fewer weekend trains crowd them rather than
 lose them. **A superholiday's day away** (T-264) is a fourth kind,
-worked out the same way: a Sunday's load factor times `AWAY_RATE` (local outings 0.7, attractions
+worked out the same way: a Sunday's load factor times the purpose's `away` (purpose.rs; local outings 0.7, attractions
 1.5, the rest 1), not in the average day. **Its going-out and coming-back days** (T-1373) are a
 weekday and a Sunday with the longer trips `RUSH_LONGER` (2) times a weekday's, at a weekday's and
 a Sunday's timing, and leaning by direction: going out, each place pair's longer trips from the

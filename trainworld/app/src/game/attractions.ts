@@ -87,10 +87,10 @@ export function setAttractions(rows: AttractionPoints): void {
  * them before they compose the market). */
 export const attractionsLoaded = (): AttractionPoints => loaded;
 
-/** Social outings' Saturday and Sunday per weekday (sim/src/demand/days.rs `DAY_RATE`), which
- * attractions take. */
+/** Social outings' Saturday and Sunday per weekday (sim/src/demand/purpose.rs `SOCIAL_ROW.day_rate`),
+ * which attractions take. */
 const WEEKEND = [1.54, 1.67];
-/** A superholiday's away day per Sunday (days.rs `AWAY_RATE`, T-264). */
+/** A superholiday's away day per Sunday (purpose.rs `ATTRACTIONS_ROW.away`, T-264). */
 const AWAY = 1.5;
 
 /** Visits a day to an attraction of `visitors` a year on `day`: the year's over 365 days, set on

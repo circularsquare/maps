@@ -284,7 +284,7 @@ impl super::everyday::EverydayApi {
         for k in 0..self.totals.len().min(super::everyday::KIND_COUNT) {
             let o = k * 6 * N_LEN;
             if let Some(bins) = self.lens.get(o..o + N_LEN) {
-                fold_to_survey_bands(bins, 2.0 * super::days::day_rate(day, super::days::everyday(k)) as f64, &mut out[k]);
+                fold_to_survey_bands(bins, 2.0 * super::days::day_rate(day, super::purpose::everyday(k)) as f64, &mut out[k]);
             }
         }
         out
