@@ -300,8 +300,9 @@ rect.now { fill-opacity: .45; }
 .stops li::after { content: ""; position: absolute; left: 10px; top: 50%; transform: translate(calc(-50% + var(--soft)), -50%); box-sizing: content-box;
                    width: 8px; height: 8px; border-radius: 50%; background: #fff; border: 2px solid var(--net-ink); }
 .stops li.xfer::after { width: 10px; height: 10px; }
-/* T-3041: a stop served one way is filled on the loop's side only */
+/* T-3041, T-5892: a stop served one way is filled on the stopping direction's side */
 .stops li.oneway::after { background: linear-gradient(90deg, var(--c) 50%, #fff 50%); }
+.stops li.oneway.right::after { background: linear-gradient(270deg, var(--c) 50%, #fff 50%); }
 /* T-646: the stations a line passes, offered as stops (no dot), and those about to be added (faint dot) */
 .stops li.passed::after { display: none; }
 /* T-4984: a rail line's waypoint row in the stop list, with a small line-coloured dot on the bar */

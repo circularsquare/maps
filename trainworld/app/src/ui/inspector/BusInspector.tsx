@@ -34,7 +34,7 @@ import { placesNear, hoodsNear, townsNear } from "../../game/placeList";
 import { endsInStation, placeName } from "../../map/stationNames";
 import type { ClockBus } from "../../workers/protocol";
 import { RoundTrip, ScheduleButtons, StopToday, StopTransfers, StretchHalf, stretchLooks } from "./LineInspector";
-import { SplitStopDot, stopMarkClass } from "./stopOnly";
+import { oneRun, runSide, SplitStopDot, stopMarkClass } from "./stopOnly";
 import { LineFare, LineMoney } from "./LineMoney";
 import { PurposeSplit } from "./PurposeSplit";
 import { drawnReversed } from "../../game/northUp";
@@ -204,10 +204,13 @@ function FerryPorts({ l, st, bus, colour, editable, flip, time }: { l: LineInput
     <ul class={"stops ferry-ports" + (looks ? " traffic" : "") + (canMove ? " movable" : "") + (drag ? " dragging" : "")} style={{ "--c": colour }}>
       {shown.map((i, at) => {
         const p = ports[i];
+        const sid = String(p.node);
+        const onlyRun = oneRun(st.stopRuns?.[sid] ?? 3);
+        const oneWayRight = onlyRun !== null && runSide(onlyRun, flip) === "right";
         // the stretches above and below the row
         const above = flip ? (i < n - 1 ? i : -1) : i - 1, below = flip ? i - 1 : i < n - 1 ? i : -1;
         return (
-          <li data-port={at} class={"xfer" + (st.oneWayAt?.[String(p.node)] !== undefined ? " oneway" : "") + (drag?.from === at ? " dragged" : "") + (moving?.gap === at ? " drop-before" : moving && at === n - 1 && moving.gap === n ? " drop-after" : "")}
+          <li data-port={at} class={"xfer" + (st.oneWayAt?.[sid] !== undefined ? (oneWayRight ? " oneway right" : " oneway") : "") + (drag?.from === at ? " dragged" : "") + (moving?.gap === at ? " drop-before" : moving && at === n - 1 && moving.gap === n ? " drop-after" : "")}
             onPointerDown={(e) => pointerDown(e, at)}>
             {looks && above >= 0 && looks[above] && <StretchHalf s={looks[above]} down={false} />}
             {looks && below >= 0 && looks[below] && <StretchHalf s={looks[below]} down />}
@@ -527,7 +530,7 @@ export function BusInspector({ id }: { id: string }) {
             const nm = labelOf(i);
             return (
               <li key={i} class={(isStation ? "xfer" : "") + stopMarkClass(only, true)}>
-                <SplitStopDot packed={only} flip={flip} oneWay={st.oneWay} editable dirLabels={dirLabels}
+                <SplitStopDot packed={only} flip={flip} runs={st.stopRuns?.[sid] ?? 3} editable dirLabels={dirLabels}
                   onSet={(kind) => void edit({ op: "stopOnly", line: l.num, station: s.id, kind })} />
                 <span class="grow">
                   <span class="stop-name" onClick={() => (selection.value = isStation ? { kind: "station", station: String(s.station) } : { kind: "busStop", stop: sid, at: [s.lng, s.lat] })}>{nm}</span>
@@ -555,7 +558,7 @@ export function BusInspector({ id }: { id: string }) {
             </li>
           );
           const s = bus.stops[r.i], sid = String(s.id), only = st.stopOnly?.[sid] ?? 0;
-          const dot = <SplitStopDot packed={only} flip={flip} oneWay={st.oneWay} editable dirLabels={dirLabels}
+          const dot = <SplitStopDot packed={only} flip={flip} runs={st.stopRuns?.[sid] ?? 3} editable dirLabels={dirLabels}
             onSet={(kind) => void edit({ op: "stopOnly", line: l.num, station: s.id, kind })} />;
           return r.kind === "named" ? (
             <li class={"named" + stopMarkClass(only, true)}>

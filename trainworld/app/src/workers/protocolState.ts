@@ -378,6 +378,8 @@ export interface ClockLine {
   vias?: number[];
   /** T-4013: `[station, kind]` pairs, kind 1 boarding only, 2 getting off only (`TrackApi::line_stop_only`); absent for none */
   stopOnly?: number[];
+  /** T-5892: `[station, runs]` pairs where not both runs stop (bit 0 run 0, bit 1 run 1, `TrackApi::line_stop_runs`); absent when all stops have both */
+  stopRuns?: number[];
   /** T-3962: the stops the track chip shows, flat (`TrackApi::line_stop_picks`); absent for none */
   stopPicks?: number[];
   /** T-2895: the player set its stop order by hand (`TrackApi::line_hand`) */

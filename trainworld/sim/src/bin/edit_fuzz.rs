@@ -514,7 +514,7 @@ fn line_reads(a: &mut TrackApi, l: u32, now: f64) {
     // stop_tiers is left out: tens of seconds a line on Vienna's longest lines natively (T-4116 notes), which
     // would stall the run; the line tool's single-station read (click_path) is an op of its own
     let _ = (a.line_loop(l), a.line_one_way(l), a.line_one_way_by_track(l), a.line_limit(l), a.line_fare_dist(l));
-    let _ = (a.line_reversals(l), a.line_stop_ways(l), a.line_end_turns(l), a.line_phases(l), a.line_held(l), a.line_row_held(l), a.line_marks(l));
+    let _ = (a.line_reversals(l), a.line_stop_ways(l), a.line_stop_runs(l), a.line_end_turns(l), a.line_phases(l), a.line_held(l), a.line_row_held(l), a.line_marks(l));
     let _ = (a.line_hand(l), a.line_group(l), a.line_one_stops(l), a.line_stop_only(l), a.line_weekend(l), a.line_tph_rest(l), a.line_period_count(l), a.line_periods_own(l));
     let _ = (a.line_row_trains(l), a.line_row_headways(l), a.line_tph_by_period(l), a.line_demand_tph(l), a.line_hours(l), a.line_hours_own(l), a.line_rows(l), a.line_row_weekend(l));
     let _ = (a.line_auto(l), a.line_stop_picks(l), a.line_stops(l), a.line_path(l), a.line_path_windows(l), a.line_part(l), a.line_run_stops(l), a.line_run_path(l));

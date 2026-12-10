@@ -1071,3 +1071,27 @@ fn t5420_cycle_routed_return_kept_on_one_way_legs() {
     }
     assert!(checked > 0, "some line took the cycle fallback");
 }
+
+/// T-5892: on a split station, `line_stop_runs` lists each leg's stop with only the run that stops there,
+/// `set_station_only` ignores the passing run, and `line_stop_only` hides a raw setting stored on it.
+#[test]
+fn t5892_split_station_offers_the_stopping_run_only() {
+    use crate::track::net::{BOARD_ONLY, pack_only};
+    for right_hand in [true, false] {
+        let (mut a, [p, q, n, s]) = pair(right_hand, 250.0);
+        let what = format!("right hand {right_hand}");
+        let l = new_line(&mut a, &[p, n, s, q]);
+        let runs: Vec<(u32, u32)> = a.line_stop_runs(l).chunks_exact(2).map(|c| (c[0], c[1])).collect();
+        let rn = runs.iter().find(|x| x.0 == n).map(|x| x.1);
+        let rs = runs.iter().find(|x| x.0 == s).map(|x| x.1);
+        assert!(matches!((rn, rs), (Some(1), Some(2)) | (Some(2), Some(1))), "{what}: n and s have different single bits, got {runs:?}");
+        assert!(runs.iter().all(|x| x.0 != p && x.0 != q), "{what}: p and q omitted, got {runs:?}");
+        let other_run: u8 = if rn == Some(1) { 1 } else { 0 };
+        assert_eq!(a.set_station_only(l, n, other_run, BOARD_ONLY), 1, "{what}: passing run ignored");
+        assert_eq!(a.w.net.stop_only(l, n), 0, "{what}: nothing stored");
+        let raw = if other_run == 0 { pack_only(BOARD_ONLY, 0) } else { pack_only(0, BOARD_ONLY) };
+        assert_eq!(a.set_stop_only(l, n, raw), 0, "{what}: {}", a.issues());
+        assert_eq!(a.w.net.stop_only(l, n), raw, "{what}: raw setting still stored");
+        assert!(a.line_stop_only(l).chunks_exact(2).all(|c| c[0] != n), "{what}: passing run setting hidden from line_stop_only");
+    }
+}

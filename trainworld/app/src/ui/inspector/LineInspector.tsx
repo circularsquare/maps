@@ -42,7 +42,7 @@ import { live } from "../../map/live";
 import { setListHot } from "../../map/hovered";
 import { Alert, Chip, Icon, Row, Segmented, shakeEl, Stepper, SwapLabel } from "../widgets";
 import { PurposeSplit } from "./PurposeSplit";
-import { SplitStopDot, stopMarkClass } from "./stopOnly";
+import { oneRun, runSide, SplitStopDot, stopMarkClass } from "./stopOnly";
 import { RelatedStops, useTightTimes } from "./RelatedStops";
 import { RenameStops } from "./RenameStops";
 import { ROUND_MAX, TALL_MAX } from "../../game/relatedLayout";
@@ -874,8 +874,11 @@ function RailLineInspector({ id }: { id: string }) {
     }
     const dot = dotClick(i, row);
     const only = st.stopOnly?.[s] ?? 0;
+    const runs = st.stopRuns?.[s] ?? 3;
+    const onlyRun = oneRun(runs);
+    const oneWayRight = onlyRun !== null && runSide(onlyRun, flip) === "right";
     // while stops are edited a click on the dot takes the stop out instead
-    const canSplit = !editingStops;
+    const canSplit = !editingStops && runs !== 0;
     // T-5274: the click reaches every train and tram line stopping in the station's complex (`set_station_only`)
     const sharedOnly = canSplit && complexOf(s).some((m) => linesAt(m).some((o) => o.id !== l.id && !world.value?.lineStats[o.id]?.bus));
     const dirLabels: [string, string] = planLoop
@@ -885,14 +888,14 @@ function RailLineInspector({ id }: { id: string }) {
     const chipName = (m: string) => name.get(m) ?? "";
     const edge = dropEdge(i);
     return (
-      <li class={(xfer ? "xfer" : "") + (tall ? " tall" : "") + stopMarkClass(only, canSplit) + (drag?.from === i ? " dragged" : "") + (!row && loopEnds && (i === 0 || i === nStops - 1) ? " pinned" : "") + (st.oneWayAt?.[s] !== undefined ? " oneway" : "") + (edge ? " drop-" + edge : "")} data-r={drawn ? true : undefined}
+      <li class={(xfer ? "xfer" : "") + (tall ? " tall" : "") + stopMarkClass(only, canSplit) + (drag?.from === i ? " dragged" : "") + (!row && loopEnds && (i === 0 || i === nStops - 1) ? " pinned" : "") + (st.oneWayAt?.[s] !== undefined ? (oneWayRight ? " oneway right" : " oneway") : "") + (edge ? " drop-" + edge : "")} data-r={drawn ? true : undefined}
         data-stop={i} data-station={s} onPointerDown={(e) => rowDown(e, i)} onMouseEnter={() => setListHot({ stations: complexOf(s) })} onMouseLeave={() => setListHot(null)}>
         {edge && gapState === 2 && <span class={"drop-rev " + edge} aria-hidden="true"><Icon.uturn /></span>}
         {row?.arc && <i class={"arc " + row.arc} aria-hidden="true" />}
         {row?.arc === "end" && <i class="dir" aria-hidden="true" />}
         {hopLooks && !drawn && above >= 0 && hopLooks[above] && <StretchHalf s={hopLooks[above]!} down={false} />}
         {hopLooks && !drawn && below >= 0 && hopLooks[below] && <StretchHalf s={hopLooks[below]!} down />}
-        <SplitStopDot packed={only} flip={flip} oneWay={st.oneWay} editable={canSplit} dirLabels={dirLabels} shared={sharedOnly}
+        <SplitStopDot packed={only} flip={flip} runs={runs} editable={canSplit} dirLabels={dirLabels} shared={sharedOnly}
           onSet={(_, run, kind) => void stopEdit({ op: "stationOnly", line: l.num, station: Number(s), run, kind })} />
         {dot && <span class="stop-hit" data-tip={dot.tip} onClick={dot.click} />}
         <span class="grow">

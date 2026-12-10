@@ -523,6 +523,9 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
     }
     statsViews.set(l, lineStats[String(l.id)] = statsOf(l));
   }
+  function byStation(v: number[]): Record<string, number> {
+    return Object.fromEntries(Array.from({ length: v.length >> 1 }, (_, k) => [String(v[2 * k]), v[2 * k + 1]]));
+  }
   function statsOf(l: ClockLine): LineStats {
     return {
       status: l.running ? "running" : l.ok || (!l.broken && l.stops.length < 2) ? "planned" : "broken",
@@ -552,11 +555,12 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
       passed: Array.from({ length: l.passed.length >> 1 }, (_, k) => ({ gap: l.passed[k * 2], node: l.passed[k * 2 + 1] })),
       reversals: l.reversals,
       endTurns: l.endTurns,
-      oneWayAt: Object.fromEntries(Array.from({ length: l.ways.length >> 1 }, (_, k) => [String(l.ways[2 * k]), l.ways[2 * k + 1]])),
+      oneWayAt: byStation(l.ways),
+      ...(l.stopRuns?.length ? { stopRuns: byStation(l.stopRuns) } : {}),
       ...(l.backStops?.length ? { backStops: l.backStops.map(String) } : {}),
       ...(l.oneStops?.length ? { oneStops: l.oneStops.map(String) } : {}),
       ...(l.vias?.length ? { vias: viasOf(l.vias) } : {}),
-      ...(l.stopOnly?.length ? { stopOnly: Object.fromEntries(Array.from({ length: l.stopOnly.length >> 1 }, (_, k) => [String(l.stopOnly![2 * k]), l.stopOnly![2 * k + 1]])) } : {}),
+      ...(l.stopOnly?.length ? { stopOnly: byStation(l.stopOnly) } : {}),
       ...(l.stopPicks?.length ? { stopPicks: stopPicksOf(l.stopPicks) } : {}),
       hand: l.hand,
       ...(l.exact ? { exact: true as const } : {}),

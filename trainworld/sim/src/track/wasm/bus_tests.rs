@@ -1471,13 +1471,15 @@ fn bus_circle_and_loopback_street_stop_only_applies_to_all_visits() {
     let copies: Vec<u32> = lbst.iter().filter(|s| (s[1] - 1500.0).abs() < 1.0 && s[2].abs() < 1.0).map(|s| s[0] as u32).collect();
     assert_eq!(copies.len(), 2, "placed point on loopback makes two stops: {lbst:?}");
     assert_ne!(copies[0], copies[1], "loopback visits have distinct stop ids");
+    assert!(a.line_one_way(lb), "loopback bus defaults to one way (run 0 only)");
     assert_eq!(a.set_stop_only(lb, copies[0], k1), 0, "{}", a.issues());
-    assert_eq!(only_of(&a, lb, copies[0]), k1);
-    assert_eq!(only_of(&a, lb, copies[1]), k1);
+    // T-5892: run 1 does not run on a one-way loop, so line_stop_only masks its bits while both visits report run 0
+    assert_eq!(only_of(&a, lb, copies[0]), k1 & 3);
+    assert_eq!(only_of(&a, lb, copies[1]), k1 & 3);
     assert_eq!(a.set_stop_only(lb, copies[1], k1), 1, "same kind on second copy is no-op");
     assert_eq!(a.set_stop_only(lb, copies[1], k2), 0, "{}", a.issues());
-    assert_eq!(only_of(&a, lb, copies[0]), k2);
-    assert_eq!(only_of(&a, lb, copies[1]), k2);
+    assert_eq!(only_of(&a, lb, copies[0]), k2 & 3);
+    assert_eq!(only_of(&a, lb, copies[1]), k2 & 3);
     assert_eq!(a.w.net.line_bus[lb as usize].as_ref().unwrap().only.len(), 1);
 }
 

@@ -343,6 +343,9 @@ export interface LineStats {
   /** T-4013, T-4333: the stops where riders only board or only disembark, by stop id (`TrackApi::line_stop_only`),
    * packed per direction (`packOnly(run0, run1)`, read with `onlyFor`); absent for none */
   stopOnly?: Record<string, number>;
+  /** T-5892: bitmask of runs whose trains stop at each stop where not both do (bit 0 run 0, bit 1 run 1,
+   * `TrackApi::line_stop_runs`); absent means both */
+  stopRuns?: Record<string, number>;
   /** T-3962: the stops the track chip shows, by stop index (`TrackApi::line_stop_picks`); absent for none */
   stopPicks?: Record<number, StopPicks>;
   /** T-2895: the player set its stop order by hand (`TrackApi::line_hand`) */

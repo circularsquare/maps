@@ -225,6 +225,11 @@ impl Run {
         self.pass.get(j).copied().unwrap_or(false)
     }
 
+    /// Trains stop at stop `j` (not passed, or a run-on `end_back` serves stop 0 on the return).
+    pub fn stops_at(&self, j: usize) -> bool {
+        !self.passes(j) || (j == 0 && self.end_back.is_some())
+    }
+
     /// Its trains' braking, m/s².
     pub fn brake(&self) -> f64 {
         if self.tram { TRAM_BRAKE } else { BRAKE }
@@ -292,6 +297,32 @@ impl LineSvc {
     pub fn span_len(&self) -> usize {
         PERIOD_HOURS.len() * (self.run_stop_count(0) + self.run_stop_count(1))
     }
+    /// Index in `stops` for run `r`'s `k`-th stop, or `None` when an asymmetric return stop is not listed.
+    #[inline]
+    pub fn stop_index(&self, r: usize, k: usize) -> Option<usize> {
+        if r == 0 {
+            (k < self.stops.len()).then_some(k)
+        } else if self.asymmetric {
+            self.stop_node(1, k).and_then(|s| self.stops.iter().position(|&x| x == s))
+        } else {
+            self.stops.len().checked_sub(1 + k)
+        }
+    }
+    /// Bitmask of runs (`1 << r`) whose trains stop at `s`; 3 when `s` is not in `stops`.
+    pub fn runs_at(&self, s: u32) -> u8 {
+        if !self.stops.contains(&s) {
+            return 3;
+        }
+        let mut mask = 0u8;
+        for r in 0..self.live_runs() {
+            for k in 0..self.run_stop_count(r) {
+                if self.stop_index(r, k).and_then(|i| self.stops.get(i)) == Some(&s) && self.runs[r].stops_at(k) {
+                    mask |= 1 << r;
+                }
+            }
+        }
+        mask
+    }
     /// T-4013, T-4333: what riders may do at run `r`'s `k`-th stop (in run `r`'s travel order):
     /// 0 both, `BOARD_ONLY` (1), or `ALIGHT_ONLY` (2).
     #[inline]
@@ -299,16 +330,7 @@ impl LineSvc {
         if self.only.is_empty() {
             return 0;
         }
-        let idx = if r == 0 {
-            k
-        } else if self.asymmetric {
-            match self.stop_node(1, k).and_then(|s| self.stops.iter().position(|&x| x == s)) {
-                Some(i) => i,
-                None => return 0,
-            }
-        } else {
-            self.stops.len().saturating_sub(1).saturating_sub(k)
-        };
+        let Some(idx) = self.stop_index(r, k) else { return 0 };
         let packed = self.only.get(idx).copied().unwrap_or(0);
         if r == 0 { packed & 3 } else { (packed >> 2) & 3 }
     }

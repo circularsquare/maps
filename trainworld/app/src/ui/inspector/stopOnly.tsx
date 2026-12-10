@@ -38,27 +38,35 @@ function HalfSvg({ side, kind }: { side: "left" | "right"; kind: 0 | StopOnly })
  * only for a stop that is set one way, or under the pointer where a click can set it. */
 export const stopMarkClass = (packed: number, editable: boolean): string => (editable ? " has-split" : "") + (packed ? " is-split" : "");
 
-/** T-4333: split stop circle with left and right halves following the driving side (`rightHand`).
+/** Side of the stop circle for `run` given list direction `flip` and driving side (`rightHand`).
  * In right-hand driving, going up the list is on the right and going down is on the left; left-hand flips them. */
-export function SplitStopDot({ packed, flip, oneWay, editable, dirLabels, shared, onSet }: {
+export function runSide(run: 0 | 1, flip: boolean): "left" | "right" {
+  return (run === (flip ? 1 : 0)) === rightHand.value ? "left" : "right";
+}
+
+/** When `runs` has exactly one stopping run bit set, return that run (0 or 1); otherwise null. */
+export function oneRun(runs: number): 0 | 1 | null {
+  return runs === 1 ? 0 : runs === 2 ? 1 : null;
+}
+
+/** T-4333: split stop circle with left and right halves following the driving side (`rightHand`).
+ * Only halves whose run stops at this station (`runs` bitmask) are active. */
+export function SplitStopDot({ packed, flip, runs, editable, dirLabels, shared, onSet }: {
   packed: number;
   flip: boolean;
-  oneWay?: boolean;
+  runs: number;
   editable: boolean;
   dirLabels: [string, string];
   /** T-5274: a click sets every line stopping at the station, as the hover says */
   shared?: boolean;
   onSet: (packed: number, run: 0 | 1, kind: 0 | StopOnly) => void;
 }) {
-  const rh = rightHand.value;
   if (!editable && !packed) return null;
-  const downRun: 0 | 1 = flip ? 1 : 0;
-  const upRun: 0 | 1 = (1 - downRun) as 0 | 1;
-  const leftRun: 0 | 1 = rh ? downRun : upRun;
-  const rightRun: 0 | 1 = rh ? upRun : downRun;
+  const leftRun: 0 | 1 = runSide(0, flip) === "left" ? 0 : 1;
+  const rightRun: 0 | 1 = (1 - leftRun) as 0 | 1;
 
   const renderHalf = (side: "left" | "right", run: 0 | 1) => {
-    const active = !oneWay || run === 0;
+    const active = ((runs >> run) & 1) === 1;
     if (!active) return <span class={"split-half " + side + " off"} aria-hidden="true" />;
     const cur = onlyFor(packed, run);
     const dir = dirLabels[run];

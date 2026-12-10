@@ -625,8 +625,8 @@ impl TrackApi {
     /// T-5274: set direction `run` (0 or 1) of rail line `id`'s stop `station` to `kind` (0 both, `BOARD_ONLY`,
     /// `ALIGHT_ONLY`), and the same on every other train or tram line stopping in the station's complex, in the
     /// direction it travels most nearly the same way there (Anita 12-02: "applying to all lines that stop there").
-    /// One undoable edit, free; 1 when every line is so already. A one-way line whose matching direction is the one
-    /// it never runs is left alone; hidden twins follow their line. Refused for a bus or ferry line or a non-stop.
+    /// One undoable edit, free; 1 when every line is so already. A line whose matching direction does not stop
+    /// there is left alone; hidden twins follow their line. Refused for a bus or ferry line or a non-stop.
     pub fn set_station_only(&mut self, id: u32, station: u32, run: u8, kind: u8) -> u32 {
         use crate::track::net::{pack_only, unpack_only};
         let net = &self.w.net;
@@ -650,7 +650,7 @@ impl TrackApi {
             for s in at {
                 let Some(h) = stop_way(net, &ld.stops, s) else { continue };
                 let r = if l == id || own[0] * h[0] + own[1] * h[1] >= 0.0 { run } else { 1 - run };
-                if ld.one_way && r == 1 {
+                if self.svc_line(l).map_or(3, |ls| ls.runs_at(s)) & (1 << r) == 0 {
                     continue;
                 }
                 let (k0, k1) = unpack_only(net.stop_only(l, s));
@@ -678,18 +678,57 @@ impl TrackApi {
             _ => self.run(Op::Batch(ops)),
         }
     }
+    /// `[station, runs]` for each distinct stop of `line` where not both runs stop
+    /// (`runs` bit 0 is run 0, bit 1 is run 1); empty when the line has no built service.
+    pub fn line_stop_runs(&self, line: u32) -> Vec<u32> {
+        let Some(ls) = self.svc_line(line) else { return vec![] };
+        let mut out = vec![];
+        for (i, &s) in ls.stops.iter().enumerate() {
+            if ls.stops[..i].contains(&s) {
+                continue;
+            }
+            let m = ls.runs_at(s);
+            if m != 3 {
+                out.push(s);
+                out.push(m as u32);
+            }
+        }
+        out
+    }
     /// T-4013, T-4333: a line's boarding-only and disembarking-only stops, `[station, packed_kind]` pairs
-    /// (`packed_kind = pack_only(run0, run1)`, each 2-bit half 0 both, 1 `BOARD_ONLY`, 2 `ALIGHT_ONLY`).
+    /// (`packed_kind = pack_only(run0, run1)`, each 2-bit half 0 both, 1 `BOARD_ONLY`, 2 `ALIGHT_ONLY`),
+    /// masked to the runs whose trains stop there.
     pub fn line_stop_only(&self, id: u32) -> Vec<u32> {
+        let mask_only = |s: u32, k: u8| {
+            let m = self.svc_line(id).map_or(3, |ls| ls.runs_at(s));
+            k & (((m & 1 != 0) as u8 * 3) | ((m & 2 != 0) as u8 * 12))
+        };
         if let Some(r) = self.w.net.line_bus.get(id as usize).and_then(|b| b.as_ref()) {
             let lo = self.w.net.line_only(id);
             if lo.is_empty() && r.only.is_empty() {
                 return vec![];
             }
             let plan = crate::track::bus::plan_route(&self.w.net, id, r, r.built);
-            return crate::track::bus::resolve_only(&self.w.net, &plan, lo, &r.only).into_iter().flat_map(|(s, k)| [s, k as u32]).collect();
+            return crate::track::bus::resolve_only(&self.w.net, &plan, lo, &r.only)
+                .into_iter()
+                .filter_map(|(s, k)| {
+                    let k = mask_only(s, k);
+                    (k != 0).then_some([s, k as u32])
+                })
+                .flatten()
+                .collect();
         }
-        self.w.net.line_only(id).iter().flat_map(|&(s, k)| [s, k as u32]).collect()
+        let lo = self.w.net.line_only(id);
+        if lo.is_empty() {
+            return vec![];
+        }
+        lo.iter()
+            .filter_map(|&(s, k)| {
+                let k = mask_only(s, k);
+                (k != 0).then_some([s, k as u32])
+            })
+            .flatten()
+            .collect()
     }
 
     /// The stations a line passes without stopping (T-646, T-2920): `[gap, node]` pairs in path
@@ -1477,7 +1516,7 @@ fn two_way_stop_ways(net: &Network, ls: &crate::track::service::LineSvc) -> Vec<
         let mut at: Vec<(u32, Option<f64>)> = vec![];
         for (r, run) in ls.runs.iter().enumerate() {
             let j = if r == 0 { k } else { n - 1 - k };
-            if run.passes(j) && !(j == 0 && run.end_back.is_some()) {
+            if !run.stops_at(j) {
                 continue;
             }
             let Some(&i) = run.stop_idx.get(j) else { continue };
