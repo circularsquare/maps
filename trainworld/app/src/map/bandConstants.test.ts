@@ -1,6 +1,7 @@
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
 import { BAND_GAP_PX, BAND_SHARE, RIBBON_PULL, bandShiftAt, bandWidth, ribbonPull, slotShift } from "./bandConstants";
 import { DOUBLE_WIDTH, SINGLE_WIDTH, STROKE_VS, TRAM_WIDTH } from "./rendererShaders";
+import { LINE_K, TRACK_K } from "./strokeWidth";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -10,9 +11,10 @@ function assert(cond: unknown, msg: string): asserts cond {
 const { HSR_WIDTH } = await import("./rendererParts");
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
-// every width a line's stroke takes alone, as STROKE_VS multiplies them (tram, single and double track, high speed)
+// every width a line's stroke takes alone, as STROKE_VS multiplies them (tram, built track and line, blueprint single
+// and double track, high speed)
 const kinds: number[] = [];
-for (const tw of [1, TRAM_WIDTH]) for (const tk of [SINGLE_WIDTH, DOUBLE_WIDTH, 1]) for (const [, h] of [[0, 1] as const, ...HSR_WIDTH]) kinds.push(tw * tk * h);
+for (const tw of [1, TRAM_WIDTH]) for (const tk of [TRACK_K, LINE_K, SINGLE_WIDTH, DOUBLE_WIDTH, 1]) for (const [, h] of [[0, 1] as const, ...HSR_WIDTH]) kinds.push(tw * tk * h);
 const full = 1 - BAND_SHARE;
 let cases = 0;
 for (const kind of kinds) {
@@ -27,7 +29,7 @@ for (const kind of kinds) {
       cases++;
     }
     assert(near(left, -(n * BAND_SHARE) / 2), `the ribbon of ${n} ends at its right edge (kind ${kind})`);
-    if (n >= 2 && kind <= DOUBLE_WIDTH) assert(n * BAND_SHARE >= kind, `a ribbon of ${n} covers its own bare track (kind ${kind})`);
+    if (n >= 2 && kind <= Math.max(DOUBLE_WIDTH, LINE_K)) assert(n * BAND_SHARE >= kind, `a ribbon of ${n} covers its own bare track (kind ${kind})`);
   }
   // easing into a ribbon, a line's width stays between its own and its band's
   for (let i = 0; i <= 20; i++) {
@@ -92,11 +94,10 @@ const kFrom = STROKE_VS.indexOf("  bool trafficLine"), kTo = STROKE_VS.indexOf("
 assert(kFrom > 0 && kTo > kFrom && STROKE_VS.includes("bandWidth(lineK, bandOut)"), "STROKE_VS no longer sizes a line's band by lineK");
 const lineKOf = new Function("env", `with (env) {\n${STROKE_VS.slice(kFrom, kTo).replace(/^\s*(bool|float)\s+/gm, "let ")}\nreturn lineK;\n}`) as (env: object) => number;
 for (const [tram, hsr] of [[false, false], [true, false], [false, true]]) {
-  for (const lfd of [0, 1]) {
-    const env = (traffic: number) => ({ mix: (a: number, b: number, t: number) => a + (b - a) * t, u_kind: 1, u_band_traffic: traffic, tram, hsr, turnback: false, tw: tram ? TRAM_WIDTH : 1, lfd, bpShape: false, u_lanes: { z: 0 }, u_hsr: { x: HSR_WIDTH[0][1] } });
-    assert(lineKOf(env(1)) === 1, `a Traffic view line is its riders' width (tram ${tram}, high speed ${hsr}, double ${lfd})`);
-    assert(lineKOf(env(0)) !== 1, `the Line view keeps its track kind's width (tram ${tram}, high speed ${hsr}, double ${lfd})`);
-  }
+  // (no `lfd` here: a built line's scale never reads its piece's track count, T-6066)
+  const env = (traffic: number) => ({ mix: (a: number, b: number, t: number) => a + (b - a) * t, u_kind: 1, u_band_traffic: traffic, tram, hsr, turnback: false, tw: tram ? TRAM_WIDTH : 1, bpShape: false, u_lanes: { z: 0 }, u_hsr: { x: HSR_WIDTH[0][1] } });
+  assert(lineKOf(env(1)) === 1, `a Traffic view line is its riders' width (tram ${tram}, high speed ${hsr})`);
+  assert(lineKOf(env(0)) !== 1, `the Line view keeps its track kind's width (tram ${tram}, high speed ${hsr})`);
 }
 const riders = [0.15, 0.2, 0.25, 0.4, 0.6, 0.9, 1.3, 2.0];
 let traffic = 0;

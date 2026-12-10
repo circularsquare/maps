@@ -8,7 +8,6 @@ import { type ChunkBoxes } from "./strokeLod";
 import { perfOff } from "../perfFlags";
 import { type Strokes } from "./networkTypes";
 import { BAY_STRIDE } from "./terminalBays";
-import { LINE_VIEW_WIDTH } from "./bandConstants";
 import type { TrafficBands } from "./trafficBands";
 import { LANE_SHARE, SEL_SET_MAX } from "./rendererShaders";
 
@@ -30,9 +29,7 @@ export const BP_NARROW = 0.75;
 /** A train's width on screen by zoom, CSS px, pills and cars alike (about 1.4 lines wide from zoom
  * 12); its true 3 m is wider only from about zoom 19. */
 export const TRAIN_PX: [number, number][] = [[10, 3], [11, 5.25], [12, 6], [15, 9]];
-/** A line's width on screen by zoom, CSS px. Bare track, the casing and a selected line's extra
- * width follow the same steps. */
-export const LINE_PX: [number, number][] = ([[9, 0.85], [12, 3.9], [15, 6.6]] as [number, number][]).map(([z, px]) => [z, px * LINE_VIEW_WIDTH]);
+export { LINE_PX } from "./strokeWidth";
 /** T-1097 (Anita: "a tad more visual weight, not much"): high-speed track and its lines this many
  * times as wide by zoom while drawn as one stroke, and their centre line only on strokes this wide
  * (css px, coming in between the two) */

@@ -1,8 +1,10 @@
-// T-5265, T-5750: a built rail stroke's width basis (`core` in STROKE_VS) is the same on every multi-track shape of
-// piece (double, 3+ track bundle member, crossover), thinner on single track, at every zoom and in every coloring
-// view, so no view steps at a junction between multi-track pieces and no line narrows as you zoom in.
-// The rule is run from the shader's own source, not a copy. Run with: npx vite-node src/map/strokeWidth.test.ts
-import { STROKE_VS } from "./rendererShaders";
+// T-6066 (docs/track-rules.md R38): a built stroke's width is decided by its kind (bare track or line, the view) and
+// the zoom, never by how many tracks its piece has: each track of a single, double, bundle, crossover or station split
+// is drawn one width in every lane mode the renderer draws, a line one width on every piece, and a double drawn as one
+// stroke covers its two tracks at their true spacing. The rule is run from the shader's own source, not a copy.
+// Run with: npx vite-node src/map/strokeWidth.test.ts
+import { STROKE_VS, TRAM_WIDTH } from "./rendererShaders";
+import { linePx, lineRampPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
 import { F_MEMBER } from "./strokeSlots";
 import { kAtY } from "./geo";
 import { linePoints } from "./networkLines";
@@ -43,43 +45,92 @@ const quiet = {
   u_by_level: 0, u_by_speed: 0, u_by_profit: 0, u_hsr: { x: 1, y: 0, z: 0 }, u_ghost_layer: -1, u_ghost_min: { x: 0, y: 0 }, u_lane_off: 0,
   striped: false, busway: false, hsr: false, ghost: false, placement: false,
 };
-const env = (o: { kind: number; traffic: number; z: number; flags: number; lane: number; blueprint?: boolean }) => ({
+const env = (o: { kind: number; traffic: number; z: number; flags: number; lane: number; blueprint?: boolean; mode?: number; t?: number; G?: number; width?: number; lt?: number; overlay?: boolean }) => ({
   ...glsl, ...quiet,
-  u_kind: o.kind, u_band_traffic: o.traffic, u_lane_mode: 2, u_casing: 0,
-  u_lanes: { x: 4, y: 0, z: o.z, w: 1 }, u_width: { x: 8.58, y: 0, z: 1 }, u_bp: { x: 6, y: 1 },
+  u_by_level: o.overlay ? 1 : 0,
+  u_kind: o.kind, u_band_traffic: o.traffic, u_lane_mode: o.mode ?? 2, u_casing: 0,
+  u_lanes: { x: o.G ?? 4, y: o.t ?? 0, z: o.z, w: 1 }, u_width: { x: o.width ?? 8.58, y: 0, z: o.lt ?? 1 }, u_bp: { x: 6, y: 1 },
+  u_lane_off: 0.5 * (o.G ?? 4),
   flags: o.flags, a_lane: { x: o.lane, y: o.lane }, a_wmul: { x: 1, y: 0, z: 0 },
   blueprint: !!o.blueprint, tram: false, bpTrack: !!o.blueprint && o.kind === 0,
 });
 
-// every multi-track shape a piece's stroke takes: [flags, lane] for double, a 3+ bundle's member track, a crossover
-const multi: [string, number, number][] = [["double", F_MEMBER, 1], ["bundle member", F_MEMBER, 0], ["crossover", F_MEMBER, 0], ["double, no member flag", 0, 1]];
-// Line view's lines and bare track, Level/Speed/Profit's track (Traffic view's lines are their riders' width, below)
-const views: [string, number][] = [["Line: lines", 1], ["Line: track", 0], ["Level/Speed/Profit: track", 0]];
+// every shape a built piece's stroke takes: [flags, lane] for single, double, a 3+ bundle's member track, a
+// crossover's (drawn track by track as a bundle's), and a station's split on single track (T-3212)
+const F_SPLIT = 8192;
+const shapes: [string, number, number][] = [["single", 0, 0], ["double", F_MEMBER, 1], ["double, no member flag", 0, 1], ["bundle member", F_MEMBER, 0], ["crossover", F_MEMBER, 0], ["split", F_SPLIT, 1]];
+const isDouble = (lane: number, flags: number) => lane > 0 && (flags & F_SPLIT) === 0;
+// the zoom the widths are read at (every ramp is flat past zoom 15) and each view's stroke: [kind, ramp, overlay]
+const Z = 16;
+const views: [string, number, number, boolean][] = [
+  ["Line view track", 0, trackRampPx(Z, 1, 1, false), false],
+  ["Level/Speed/Profit track", 0, trackRampPx(Z, 1, 1, true), true],
+  ["Line view line", 1, lineRampPx(Z, 1, 1), false],
+];
+// 4 m on screen as it grows (4 to 7 px) and as the tracks part (7 to 10 px), rendererParts' LANE_*_PX
+const gapAt = (z: number, t: number) => (t > 0 ? 7 + 3 * t : 4 + 3 * z);
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 let n = 0;
-for (const [view, kind] of views) {
-  const single0 = coreOf(env({ kind, traffic: 0, z: 0, flags: 0, lane: 0 }));
-  const double0 = coreOf(env({ kind, traffic: 0, z: 0, flags: F_MEMBER, lane: 1 }));
-  assert(single0 < double0, `${view}: single track's core ${single0} not thinner than double's ${double0}`);
-  for (const z of [0, 0.25, 0.5, 1]) {
-    const single = coreOf(env({ kind, traffic: 0, z, flags: 0, lane: 0 }));
-    assert(Math.abs(single - single0) < 1e-9, `${view}, growth ${z}: single core ${single} != far out ${single0}`);
-    for (const [shape, flags, lane] of multi) {
-      const c = coreOf(env({ kind, traffic: 0, z, flags, lane }));
-      assert(Number.isFinite(c) && Math.abs(c - double0) < 1e-9, `${view}, growth ${z}: ${shape} core ${c} != double far out ${double0}`);
-      n++;
+for (const [view, kind, width, overlay] of views) {
+  const line = kind === 1;
+  // each track's width once apart: a line's share of the gap, bare track as much thinner (rendererDraw `stroke`)
+  const ltOf = (G: number) => 0.6 * G * width / lineRampPx(Z, 1, 1);
+  const core0 = coreOf(env({ kind, traffic: 0, z: 0, flags: 0, lane: 0, width, lt: ltOf(4), overlay }));
+  for (const z of [0, 0.25, 0.5, 1]) for (const t of [0, 0.5, 1]) {
+    const G = gapAt(z, t), lt = ltOf(G);
+    // the lane modes the renderer draws (rendererDraw `stroke`): lines one stroke until the tracks part, bare track
+    // also track by track (`bareApart`) before that
+    for (const mode of t > 0 ? [2, 3] : line ? [0] : [0, 2, 3]) {
+      const drawn: [string, number][] = [];
+      for (const [shape, flags, lane] of shapes) {
+        // (lane mode 3 is a double's second track: one-track shapes draw nothing there)
+        const d = drawnOf(env({ kind, traffic: 0, z, flags, lane, mode, t, G, width, lt, overlay }));
+        if (!d) continue;
+        const what = `${view}, growth ${z}, parting ${t}, lane mode ${mode}: ${shape}`;
+        assert(near(d.core, core0), `${what}: core ${d.core} != single's far out ${core0}`);
+        if (mode === 0 && isDouble(lane, flags) && !line) {
+          // a double drawn as one stroke covers its two tracks at their true spacing
+          const want = pieceOuterPx(trackPx(Z, 1, 1, overlay), G, 2);
+          assert(near(d.w, want), `${what} is ${d.w} px, not its two tracks ${G} px apart, ${want}`);
+          n++;
+          continue;
+        }
+        // a line on a double keeps T-658's lanes (the gap opens from the middle) and the pair stroke's grow
+        // (T-5878) while its tracks part or grow, so it is compared only with the tracks closed or fully apart
+        if (line && isDouble(lane, flags) && !(t === 0 ? z === 0 : t === 1)) continue;
+        drawn.push([shape, d.w]);
+      }
+      assert(drawn.length > 0, `${view}, growth ${z}, parting ${t}, lane mode ${mode}: nothing drawn`);
+      for (const [shape, w] of drawn) {
+        assert(near(w, drawn[0][1]), `${view}, growth ${z}, parting ${t}, lane mode ${mode}: ${shape} drawn ${w} px, ${drawn[0][0]} ${drawn[0][1]} px`);
+        n++;
+      }
     }
   }
 }
+// each kind's one width, as the CPU readers take it from strokeWidth.ts: built track trackPx and a Line view line
+// linePx in every view; a tram's TRAM_WIDTH of its ramp, a turn-back crossover its ramp, a preview a line's scale
+for (const [view, kind, width, overlay] of views) {
+  const c = coreOf(env({ kind, traffic: 0, z: 0, flags: 0, lane: 0, width, overlay }));
+  const want = kind === 0 ? trackPx(Z, 1, 1, overlay) : linePx(Z, 1, 1);
+  assert(near(c, want), `${view}: the shader's width ${c} px != strokeWidth.ts's ${want}`);
+  const tram = coreOf({ ...env({ kind, traffic: 0, z: 0, flags: 0, lane: 0, width, overlay }), tram: true });
+  assert(near(tram, width * TRAM_WIDTH), `${view}, tram: ${tram} px != its ramp ${width} x ${TRAM_WIDTH}`);
+}
+const ramp = trackRampPx(Z, 1, 1, false), turnback = coreOf(env({ kind: 0, traffic: 0, z: 0, flags: 128, lane: 1, width: ramp }));
+assert(near(turnback, ramp), `a turn-back crossover ${turnback} px != its ramp ${ramp}`);
+const preview = coreOf(env({ kind: 2, traffic: 0, z: 0, flags: 0, lane: 0, width: lineRampPx(Z, 1, 1) }));
+assert(near(preview, linePx(Z, 1, 1)), `a preview stroke ${preview} px != a line's ${linePx(Z, 1, 1)}`);
 // a line's Traffic view width is its riders' alone, the same on every shape (T-3580)
-for (const z of [0, 1]) for (const [shape, flags, lane] of [["single", 0, 0] as const, ...multi]) {
-  const c = coreOf(env({ kind: 1, traffic: 1, z, flags, lane })), s = coreOf(env({ kind: 1, traffic: 1, z, flags: 0, lane: 0 }));
-  assert(Math.abs(c - s) < 1e-9, `Traffic: lines, growth ${z}: ${shape} core ${c} != single ${s}`);
+for (const z of [0, 1]) for (const [shape, flags, lane] of shapes) {
+  const c = coreOf(env({ kind: 1, traffic: 1, z, flags, lane }));
+  assert(near(c, 8.58), `Traffic: lines, growth ${z}: ${shape} core ${c} != its riders' width 8.58`);
   n++;
 }
-// a blueprint's double still reads apart from its single far out (T-3136), so the check above is not vacuous
+// blueprint keeps its double wider than its single far out (T-3136): the check above is about built strokes only
 const bp = (flags: number, lane: number) => coreOf(env({ kind: 0, traffic: 0, z: 0, flags, lane, blueprint: true }));
 assert(bp(0, 1) > bp(0, 0), "blueprint double track no longer wider than single far out");
-console.log(`strokeWidth: ${n} built shape/view/zoom cases keep their single or multi-track width; ok`);
+console.log(`strokeWidth: ${n} built shape/view/lane mode cases draw one track and one line width; ok`);
 
 // One core wide is not enough if a line's strokes on a piece sit apart: until double track's tracks part (zoom 16 and
 // out, where the Line view's bands are fully on) a plain double's line is one stroke on its centre line, so a line's

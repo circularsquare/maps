@@ -17,14 +17,14 @@ import { BAY_RUNS_ON, TURNBACK_M } from "./terminalBays";
 import { TAIL_N, TAIL_ROW, tailGlsl } from "./lineTails";
 import { BOX_HW_GLSL, ONE_BULGE_K, ONE_BUMP, ONE_END, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_ROOM, ST_SINGLE, ST_TERMINAL, ST_TRAM, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PROFILES_PER_LINE, PROFILES_PER_RUN } from "./profiles";
+import { LINE_K, TRACK_K } from "./strokeWidth";
 
 /** T-2926: tram track and the lines over it as a share of a rail line's width; a tram stop's dot as a share of a station's */
 export const TRAM_WIDTH = 0.75;
 const TRAM_DOT = 0.7;
-/** T-3136 (Anita: "we should draw double track a bit thicker, and single a bit thinner"): rail track's
- * width as a share of a line's, single and double (a bundle's or crossover's track too), so the two read apart
- * zoomed out. Blueprint and ghost ease back to 1 as double's two tracks grow apart (`u_lanes.z`); built track
- * and the lines on it keep theirs at every zoom (T-5733, T-5750), so a line only ever widens as you zoom in. */
+/** T-3136: blueprint and ghost rail track's width as a share of a line's, single and double (a bundle's or crossover's
+ * track too), so the two read apart zoomed out, easing back to 1 as double's two tracks grow apart (`u_lanes.z`).
+ * Built track and lines take one width whatever the piece (strokeWidth.ts). */
 export const SINGLE_WIDTH = 0.71, DOUBLE_WIDTH = 1.24;
 /** Zoomed far out every stroke is at least a pixel wide; double track's least is this many (device px), so
  * the two still differ where both would be at the floor. */
@@ -278,20 +278,21 @@ void main() {
   bool split = (flags & 8192) != 0;
   float lfw = split ? lfm * t : lfm;
   bool bpShape = bpTrack || bpLine || ghost;
-  // T-4704, T-5068: one track of a piece drawn track by track (a bundle's, a crossover's) takes double's width
-  // scale (and, ghost/bp, its pixel floor far out), so neighbouring tracks meet smoothly around G = 4 px.
-  // T-5733, T-5750: a built rail stroke, bare track or line, takes single's or double's scale by its piece and
-  // never eases back with zoom (Anita: "would be nice if single track stays thinner"), so a line only widens
-  // as you zoom in; Level/Speed/Profit track takes the same scale as Line view's lines.
+  // built bare track drawn track by track once its tracks no longer touch
   bool bareOpen = u_kind == 0 && !bpShape && !ghost && !turnback && !split && !busway;
+  // T-4704, T-5068: blueprint and ghost only: one track of a piece drawn track by track (a bundle's, a crossover's)
+  // takes double's width scale and pixel floor far out, so it meets the blueprint double beside it smoothly
   bool member = (flags & ${F_MEMBER}) != 0 && ((u_kind == 0 && (ghost || !placement)) || u_kind == 1);
   float lfd = member ? 1.0 : lfw;
   float lt = (blueprint && !placement) || ghost ? u_lanes.w : u_width.z * (tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0);
   float tw = tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0;
   // (T-3580: a line's Traffic view width is its riders' alone, the same on single and double track)
   bool trafficLine = u_kind == 1 && u_band_traffic == 1;
-  float tkShape = mix(${SINGLE_WIDTH.toFixed(2)}, ${DOUBLE_WIDTH.toFixed(2)}, lfd);
-  float tk = tram || turnback || trafficLine ? 1.0 : bpShape ? mix(tkShape, 1.0, u_lanes.z) : tkShape;
+  // T-6066 (track-rules R38): a built stroke's scale is its kind's (strokeWidth.ts), never its piece's track count;
+  // a preview stroke (picked track's band, a delete or drag preview) takes a line's, so it covers the lines under it
+  float tk = tram || turnback || trafficLine ? 1.0
+    : bpShape ? mix(mix(${SINGLE_WIDTH.toFixed(2)}, ${DOUBLE_WIDTH.toFixed(2)}, lfd), 1.0, u_lanes.z)
+    : u_kind == 0 ? ${TRACK_K.toFixed(2)} : ${LINE_K.toFixed(2)};
   // T-5464: nor its kind of track's (tram, high speed), so its colour fills the slot trafficBands.ts lays out
   float lineK = trafficLine ? 1.0 : tw * tk * (hsr ? u_hsr.x : 1.0);
   float core =bpShape ? u_bp.x * tw * tk + 2.0 * u_bp.y : u_width.x * tw * tk;
@@ -326,17 +327,13 @@ void main() {
   float fs = a_full.x < 0.0 ? 1.0 : a_full.x > 0.0 ? ${FULL_FLOOR.toFixed(3)} + ${(1 - FULL_FLOOR).toFixed(3)} * clamp((a_full.x - ${CROWD_LOAD_FROM.toFixed(3)}) / ${(CROWD_LOAD_STRONG - CROWD_LOAD_FROM).toFixed(3)}, 0.0, 1.0) : 0.0;
   float cas = full ? u_casing + u_full_px + ${FULL_WIDTH_SHARE} * u_width.x * wmul + (fullOut ? u_full_out : 0.0) : u_casing;
   float w, lane_off = 0.0;
-  bool byOverlay = u_by_level == 1 || u_by_speed == 1 || u_by_profit == 1;
   if (u_lane_mode != 0 && t <= 0.0 && !bareOpen && u_lane_mode != 2) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   int lm = u_lane_mode != 0 && t <= 0.0 && !bareOpen ? 0 : u_lane_mode;
-  // T-5130: in Level/Speed/Profit overlays core is line-width (a double-track ribbon), so each
-  // individual track takes half of core (rising to core - G as tracks merge) rather than full core
-  float eachCore = bareOpen && byOverlay ? max(0.5 * core, core - G) : core;
   if (lm == 0) {
     if (bareOpen) {
-      float hsrM = hsr ? u_hsr.x : 1.0;
-      float bw = eachCore * hsrM;
-      w = (lfw > 0.0 ? max(core * hsrM, bw + G) : bw) + extra + cas;
+      // a double as one stroke covers its two tracks at their true spacing, so far out it is about one track wide
+      float bw = core * (hsr ? u_hsr.x : 1.0);
+      w = bw + (lfw > 0.0 ? G : 0.0) + extra + cas;
     } else {
       w = (ghost ? core
         : bpTrack ? u_bp.x * tw * tk + extra + (u_casing > 0.0 ? 2.0 * u_bp.y : 0.0)
@@ -353,7 +350,7 @@ void main() {
       w = max(1.0, w - u_band_gap * clamp(mix(a_band.z, a_band.w, along) / ${(1 - BAND_SHARE).toFixed(2)}, 0.0, 1.0));
     }
   } else if (bareOpen) {
-    float wl = mix(eachCore, lt, t);
+    float wl = mix(core, lt, t);
     lane_off = u_lane_off;
     float band = max(core, lfw * G + wl);
     bool casing = u_casing > 0.0;

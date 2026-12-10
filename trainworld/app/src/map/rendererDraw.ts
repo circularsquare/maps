@@ -17,8 +17,9 @@ import { profileLine } from "./profiles";
 import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
 import { DOUBLE_WIDTH, HOT_STATIONS, SEL_MAX, SEL_STRIDE, SINGLE_WIDTH, TRAM_WIDTH } from "./rendererShaders";
+import { LINE_PX, linePx, lineRampPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
 import { hidden as vis } from "./visibility";
-import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, BP_NARROW, TRAIN_PX, LINE_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, LANE_APART_PX, LANE_M, BAND_FOLD_PX, MUTE, BAND_GAP, smoothstep, laneState, laneOffPx, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
+import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, BP_NARROW, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, LANE_APART_PX, LANE_M, BAND_FOLD_PX, MUTE, BAND_GAP, smoothstep, laneState, laneOffPx, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
 import { seqFloats, type NetworkRenderer } from "./renderer";
 import { buffer, attrib, pickStrokes, bindAt, rewrite } from "./rendererStrokes";
 import { drawnSelected, flushCrowdBuf, flushStationSelBuf, hotPairs, selectedDrawn, syncExtraSel } from "./rendererSelect";
@@ -55,8 +56,9 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
   const k = opt.lineScale ?? 1;
-  const wLine = interp(zoom, LINE_PX) * dpr * k;
-  const wTrack = interp(zoom, [[9, 0.4], [12, 1.8], [15, 3]]) * dpr * k;
+  // the ramps STROKE_VS scales a stroke's width from (strokeWidth.ts)
+  const wLine = lineRampPx(zoom, dpr, k);
+  const wTrack = trackRampPx(zoom, dpr, k, false);
   const wSel = interp(zoom, [[9, 0.5], [12, 2.1], [15, 3]]) * dpr * k;
   const casing = interp(zoom, [[9, 0.6], [12, 2], [15, 2.4]]) * dpr * k;
   // the stations' sizes this frame, which the track through their boxes needs (T-236)
@@ -70,9 +72,9 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   // single track (T-3540) either side of its line. As STROKE_VS draws them, lines and tram track narrower.
   const ls = laneState(zoom), wl = wLine / dpr, lt = ls.share * ls.gap;
   const cover = (tram: boolean) => {
-    const tw = tram ? TRAM_WIDTH : 1, core = wl * (tram ? TRAM_WIDTH : DOUBLE_WIDTH), sCore = wl * (tram ? TRAM_WIDTH : SINGLE_WIDTH);
+    const tw = tram ? TRAM_WIDTH : 1, core = tram ? wl * TRAM_WIDTH : linePx(zoom, 1, k);
     const d = 0.5 * (core + ls.grow * Math.max(0, ls.gap + lt * tw - core)) + ring;
-    return { single: 0.5 * Math.max(sCore, lt * tw) + ring, inner: (1 - ls.t) * d, outer: d };
+    return { single: 0.5 * Math.max(core, lt * tw) + ring, inner: (1 - ls.t) * d, outer: d };
   };
   const cr = cover(false), ct = cover(true);
   const one = { inner: cr.inner, outer: cr.outer, innerTram: ct.inner, outerTram: ct.outer };
@@ -212,10 +214,8 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   rnd.laneReachPx = lanes.reach;
   rnd.laneShiftM = LANE_M / 2 * lanes.t;
   const G = lanes.gap * dpr;
-  // T-5130, T-5265: built track draws double track's two tracks apart until they touch (G <= its track's width), before
-  // lines and blueprint part
-  const byOverlay = opt.byLevel || opt.bySpeed || opt.byProfit;
-  const bareApart = G > (byOverlay ? 0.5 * wLine : c.wTrack) * DOUBLE_WIDTH;
+  // built track draws double track's two tracks apart once they no longer touch, before lines and blueprint part
+  const bareApart = G > trackPx(zoom, dpr, k, !!(opt.byLevel || opt.bySpeed || opt.byProfit));
   rnd.laneOffPx = laneOffPx(lanes, bareApart);
   gl.uniform1f(u.u_lane_off, rnd.laneOffPx * dpr);
   gl.uniform4f(u.u_lanes, G, lanes.t, lanes.grow, lanes.share * G);
@@ -338,14 +338,12 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
  * double bare track as the stroke shader works it out (its width, grown to the pair's outer edges once double
  * track opens), and the line's thickness, 1/8 of the built double width, at least a pixel. */
 function rampEndSizes(c: Ctx3) {
-  const { wLine, lanes, G, bpMid, bpRail, dpr, zoom } = c;
+  const { wLine, lanes, G, bpMid, bpRail, dpr, zoom, k } = c;
   const kS = SINGLE_WIDTH + (1 - SINGLE_WIDTH) * lanes.grow, kD = DOUBLE_WIDTH + (1 - DOUBLE_WIDTH) * lanes.grow;
   const pair = G * (1 + lanes.share);
-  // (built: each track max(core / 2, core - G), narrowing to its lane as the tracks part; T-5750: single's core and
-  // double's differ)
-  const each = (core: number) => { const e = Math.max(0.5 * core, core - G); return e + (lanes.share * G - e) * lanes.t; };
-  const sBuilt = each(wLine * SINGLE_WIDTH), dCore = wLine * DOUBLE_WIDTH, dEach = each(dCore);
-  const dBuilt = Math.max(dCore, dEach + G);
+  // (built: every track one width, narrowing to its lane as the tracks part; a double covers its two at their spacing)
+  const tr = trackPx(zoom, dpr, k, true), sBuilt = tr + (lanes.share * G - tr) * lanes.t;
+  const dBuilt = pieceOuterPx(sBuilt, G, 2);
   // slots: variant (rail, tram, high speed) * 4 + built single, blueprint single, built double, blueprint double
   const rail = [sBuilt, bpMid * kS + 2 * bpRail, dBuilt, Math.max(bpMid * kD + 2 * bpRail, pair)];
   // tram track is a fixed share of a line's width with no single/double narrowing; double grows to the pair's outer edges
@@ -354,7 +352,7 @@ function rampEndSizes(c: Ctx3) {
   const tram = [tc, tb, grow(tc, lanes.share * G * TRAM_WIDTH), grow(tb, lanes.share * G)];
   // high-speed built track is wider by u_hsr.x as one stroke; blueprint is drawn as rail
   const h = interp(zoom, HSR_WIDTH);
-  const hsr = [sBuilt * h, rail[1], Math.max(dCore * h, dEach * h + G), rail[3]];
+  const hsr = [sBuilt * h, rail[1], pieceOuterPx(sBuilt * h, G, 2), rail[3]];
   return { w: [...rail, ...tram, ...hsr], thick: Math.max(dpr, dBuilt / 8) };
 }
 
@@ -800,9 +798,9 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       gl.stencilMask(0xff);
       gl.disable(gl.STENCIL_TEST);
     };
-    const G = lanes.gap * dpr, lt = lanes.share * G * wTrack / wLine;
-    const singleHalf = 0.5 * (lanes.t * lt + (1 - lanes.t) * Math.min(wTrack, trackCap));
-    const doubleOuter = lanes.t * (0.5 * G + 0.5 * lt) + (1 - lanes.t) * 0.5 * Math.min(wTrack, trackCap);
+    const G = lanes.gap * dpr, lt = lanes.share * G * wTrack / wLine, tr = Math.min(trackPx(zoom, dpr, c.k, false), trackCap);
+    const singleHalf = 0.5 * (lanes.t * lt + (1 - lanes.t) * tr);
+    const doubleOuter = lanes.t * (0.5 * G + 0.5 * lt) + (1 - lanes.t) * 0.5 * tr;
     rnd.stationStyle.trackHalfPx = singleHalf / dpr;
     rnd.stationStyle.doubleOuterPx = doubleOuter / dpr;
     const drawPlatforms = (stPass: number) => {
