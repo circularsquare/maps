@@ -634,9 +634,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
-- T-6030 [P1] {L:track-rework} Loop opening and end changes keep the player's pins (taking, 2026-12-10, agent t6030)
-  - Context: Merge G4 (her 12-10 yes): opening a loop on an exact line rebuilds the return run and drops its pinned stops; plus T-5988, a shared end turned through stop keeps its pin in two copies, repaired after edits (store once, the repair goes). Same pin code. About 75 min, Neon; after T-6029.
-  - Goal: Opening a loop or turning a shared end into a through stop keeps every stop the player set, stored once
 - T-6069 [P2] {L:track-rework} Direction view for track
   - Context: Her 12-10 ask: a track colouring mode where every track gets chevrons; two-way grey; one-way coloured by heading (red east, blue west, purple north, yellow south). Right click flips one track's direction; shift click makes it two-way; on a two-way track either sets the direction that agrees with its one-way neighbours. Curves: colour changes along the curve as the heading turns; one colour per track if that is hard (her 12-10). Automatic tracks (R55) look paler; shift right click sets a track back to automatic. After T-6080. Needs a plan (a new view and controls: ack).
   - Goal: A Direction view shows every track's way at a glance and sets it with one click
@@ -646,7 +643,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6070 [P2] {L:track-rework} Old saves drop stations' pushes from stored eases on load
   - Context: From the 12-10 island-end diagnosis (artifacts/trainworld/review/island-end-i3-diagnosis-2026-12-10.md): T-5880 stops new track storing a station's push, but eases already laid keep it, so her Tallinn island end keeps its stubs, won't re-spread and trips I3. One load step re-stores end eases without the push; save level bump; one load test. About 40 min.
   - Goal: Her existing saves' island ends look and edit as if the track had been laid after T-5880
-- T-6073 [P1] {L:track-rework} Plain loop stops click out of order and won't close
+- T-6073 [P1] {L:track-rework} Plain loop stops click out of order and won't close (taking, 2026-12-10, agent t6073)
   - Context: Her 12-10 playtest (Line 36, plain double loop, 4 two-way stations): clicking all four orders them A C B D (shows '+1 station passed'); with A B C D, right-clicking an end doesn't close it into a loop line, legacy behaviour she calls much wanted. A repeat (notes/repeats.md). Diagnosis artifacts/trainworld/review/t6073-diagnosis-2026-12-10.md: price each slot and the close as the cycle it builds (propose_cycle); drop the partway close gate; refusal names the gate. ~90-120 min.
   - Goal: Clicking a loop's stations in order gives that order, and a right click on an end stop closes the line into a loop
 - T-6080 [P2] {L:track-rework} {after:T-6082} Choose each track's direction when placing track
@@ -655,9 +652,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: Plan: notes/T-6080-plan.md (landing 2; landing 1 is T-6082)
 - T-6081 [P1] {L:track-rework} {after:T-6085 and T-6082} Rejoining two quad ends draws a skewed, crossing join
   - Context: Her 12-10 quad rejoin (shots her-8800-2026-12-10/quad-rejoin-*.png). Diagnosis artifacts/trainworld/review/t6081-diagnosis-2026-12-10.md: end targets per piece not per free end, pairing blind to direction, 2-track scissors, false converging marker (node_unusable). New track meets loose ends one to one. Marker fix ~20 min any time; rejoin ~90 min Neon after T-5880, Rust test first.
-  - Goal: Laying track between loose ends rebuilds it one to one, matching its ghost; a track that would run into one going the other way is refused, named
+  - Goal: Laying track between loose ends rebuilds it one to one, matching its ghost; opposite ways meeting show the converging or diverging badge
   - Other: Plan: notes/T-6081-plan.md (landing 2; landing 1 is T-6085)
-- T-6082 [P2] {L:track-rework} {after:T-6030 and T-6062} One set-or-automatic mark for every track
+- T-6082 [P2] {L:track-rework} {after:T-6062} One set-or-automatic mark for every track
   - Context: Landing 1 of notes/T-6080-plan.md (track-rules R55, her 12-10): each track stores one mark, set by you or automatic, at any count; the three count-based rules and their code go. tracks.rs, bundle_ways.rs, compile.rs voted_ways, platforms.rs place_flexible, snapshot.rs, save encode/decode; save level 13; old doubles off the default way load as set. One edit_bench NYC owed. About 85 min, Neon.
   - Goal: Each track is set or automatic at any count, from one stored mark, and the count-based direction rules are gone
   - Other: Plan: notes/T-6080-plan.md
@@ -672,7 +669,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5862 [P1] {L:track-simplify} {after:T-6062} Delete slot stations and the station turning code
   - Context: Landing 4 of notes/T-5481-design.md: the by-slot and by-axis branches of the five edit tools, the PlatformAt::Slot variant and its ~33 test sites, axis_relay_ops, shift_slot_stations, axis_slots, the slot_station guards, clear_station_ops if T-5860's finding 3 was taken, and validate's "a by-track station is on its home piece" (from T-6062's plan). Check whether StationData::one can read its way from the platforms, else leave it to T-5656. Neon, about 75 minutes.
   - Goal: One way to save a platform, its track, and no code that turns or mirrors a station
-- T-6062 [P1] {L:track-simplify} Old saves convert before anything reads them
+- T-6062 [P1] {L:track-simplify} Old saves convert before anything reads them (taking, 2026-12-10, agent t6062)
   - Context: Split from T-5861: the load conversion and the old slot code, in the order notes/T-5861-plan.md section 2.3 and its filing text give (decode fills the load table, the home step runs after the first derive, validate refuses a station with no home, then Slot and Turned go). About 90 minutes, Neon.
   - Goal: An old save's stations are on their home pieces before any line is routed, and nothing in the game holds a platform by slot
   - Other: notes/T-5861-plan.md

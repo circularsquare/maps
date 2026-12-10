@@ -1,5 +1,7 @@
 # T-6081 plan: track laid back onto loose ends meets them one to one
 
+**Her call, 12-10 (overrides this plan wherever it says refuse):** "i dont think joining tracks with opposite ways shoudl be refused. it should go through and itll just show the "converging tracks" or "diverging tracks" icon." So no `OppositeEnds` issue, no `issues.oppositeEnds` string, no refusal test, and no both-ends check (Neon gap 3 falls away). The join is laid as drawn; the node where the ways meet shows the existing converging or diverging badge, as any such join does today. Her-case test: asserts the badge is there instead of a refusal. The 1:1 pairing, ordering and push fixes stand.
+
 Revised 12-10 after Neon's check (notes/T-6081-check.md section 5, PASS WITH FIXES): its four L2 gaps are folded in
 below ("Neon's check" at the end); its L1 guard went to T-6085's worker.
 
