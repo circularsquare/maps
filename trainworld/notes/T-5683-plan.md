@@ -1,3 +1,5 @@
+**Orchestrator 18, 12-10 (t5683's question):** (1) `hop_reaches` crosses between tracks at a bare turn end exactly when `turnbacks_enabled()`, so the reach test agrees with the router; t5193 and t5445 expect tier 11 with NoWayBack (was OneWayReach); t6024 stays LinePath. (2) The new no-slot test's fixture is T-6024's with the smallest change (e.g. s0 dropped) so `add_stop(b)` reaches `refuse_no_insert` (LinePath, tier 3).
+
 # T-5683 plan: stop markers read the stored route, as clicks do (folds in T-6006)
 
 Written 12-10 against master 982a206ed (T-5686 landed at ad25cc6ad); revised after the Neon check (notes/T-5683-check.md)
