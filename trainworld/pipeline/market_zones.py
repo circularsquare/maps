@@ -254,7 +254,8 @@ class Field:
     def normalisers(self, lon, lat, country, inc_o, by_country=False):
         """A place's ground and tail normalisers over the field: the sums the two kinds of
         departures are shared by (notes/T-376.md). With `by_country`, also each sum's terms added up
-        by the field cell's country (T-5998), indexed as `wf.countries`."""
+        by the field cell's country (T-5998), indexed as `wf.countries` plus a last bin for the cells
+        with no country (-1, so index -1 is theirs too)."""
         wf = self.wf
         d3 = W.km(lon, lat, wf.r3.lon, wf.r3.lat)
         far = np.nonzero(d3 > W.MID_KM)[0]
@@ -287,7 +288,8 @@ class Field:
         if not by_country:
             return ng, nt
         n = len(wf.countries)
-        return ng, nt, np.bincount(c, g_terms, n), np.bincount(c, t_terms, n)
+        k = np.where(c < 0, n, c)
+        return ng, nt, np.bincount(k, g_terms, n + 1), np.bincount(k, t_terms, n + 1)
 
     def cell_pop(self, lon, lat):
         """People in each place's H3 r5 cell (0 where the field has none)."""

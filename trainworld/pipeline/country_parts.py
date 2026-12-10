@@ -4,8 +4,8 @@ trip_bands to split a place's trips to unzoned cells ("elsewhere") by destinatio
     python pipeline/country_parts.py <id ...> [--out DIR]     default data/work/country_parts
 
 Writes `<DIR>/<id>.json`: `zone`, `countries` (the field's iso2 codes), and per zone in the zone file's order
-`ng` and `nt` as [country index, part] pairs, the parts at the 7 digits the zone file keeps (`zone_ng`), exact
-zeros left out. The parts add up to the zone file's normalisers while it is current; trip_bands
+`ng` and `nt` as [country index, part] pairs (-1 for the field's cells with no country, which trip_bands counts
+as unknown), the parts at the 7 digits the zone file keeps (`zone_ng`), exact zeros left out. The parts add up to the zone file's normalisers while it is current; trip_bands
 (`--country-parts`) checks them against each zone's departures and refuses a file that has drifted."""
 import argparse
 import json
@@ -19,8 +19,10 @@ OUT = MZ.ROOT / "data/work/country_parts"
 
 
 def parts_doc(cid, countries, ng_parts, nt_parts):
-    """The parts file of pack `cid`: `ng_parts`, `nt_parts` per zone, each an array over `countries`."""
-    pairs = lambda v: [[int(k), float(f"{x:.7g}")] for k, x in enumerate(v) if x != 0]
+    """The parts file of pack `cid`: `ng_parts`, `nt_parts` per zone, each an array over `countries` and then
+    the field's cells with no country, whose parts are written at index -1 (the world field's own mark)."""
+    n = len(countries)
+    pairs = lambda v: [[int(k) if k < n else -1, float(f"{x:.7g}")] for k, x in enumerate(v) if x != 0]
     return {"zone": cid, "countries": list(countries), "ng": [pairs(v) for v in ng_parts], "nt": [pairs(v) for v in nt_parts]}
 
 

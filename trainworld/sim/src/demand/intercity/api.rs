@@ -169,8 +169,9 @@ impl IntercityApi {
     /// normalisers split by the world field's countries (`pipeline/country_parts.py`). A country c's
     /// residual is `r_c = dep_c - to_c`: the departures whose normaliser terms lie in c's field cells,
     /// minus the trips with places in c as `leaving_by` takes them. c's elsewhere is `max(0, r_c)`;
-    /// the negative residuals are `short`, and what the residuals leave of `leaving_by` (a row older
-    /// than its zone file, or the place floored at 0) is `unknown`, so domestic, international, short
+    /// the negative residuals are `short`, and what the residuals leave of `leaving_by` (departures to
+    /// field cells with no country, a row older than its zone file, or the place floored at 0) is
+    /// `unknown`, so domestic, international, short
     /// and unknown add up to the game's elsewhere. Err when the parts are not this pack's as it stands.
     pub fn place_elsewhere_split(&self, place: usize, day: usize, parts: &CountryParts) -> Result<ElsewhereSplit, String> {
         use super::super::days::day_rate;
@@ -196,10 +197,13 @@ impl IntercityApi {
             let mut got = 0.;
             for (list, per) in [(&parts.ng[k], zz.g), (&parts.nt[k], zz.t)] {
                 for &(c, v) in list {
-                    if c as usize >= nc || !v.is_finite() || v < 0. {
+                    if !(-1..nc as i32).contains(&c) || !v.is_finite() || v < 0. {
                         return Err(format!("place {place} ({}): zone {k}'s parts hold [{c}, {v}] ({remake})", pl.zone));
                     }
-                    dep_c[c as usize] += per * v;
+                    // -1, the field's cells with no country: in no country's residual, so in `unknown`
+                    if c >= 0 {
+                        dep_c[c as usize] += per * v;
+                    }
                     got += per * v;
                 }
             }
@@ -246,13 +250,14 @@ impl IntercityApi {
 }
 
 /// T-5998: a pack's zones' two normalisers by the world field's countries (`pipeline/country_parts.py`):
-/// per zone in its pack's order, [index in `countries`, part] pairs.
+/// per zone in its pack's order, [index in `countries`, part] pairs, index -1 for the field's cells
+/// with no country.
 #[derive(Deserialize, Clone, Debug)]
 pub struct CountryParts {
     pub zone: String,
     pub countries: Vec<String>,
-    pub ng: Vec<Vec<(u32, f64)>>,
-    pub nt: Vec<Vec<(u32, f64)>>,
+    pub ng: Vec<Vec<(i32, f64)>>,
+    pub nt: Vec<Vec<(i32, f64)>>,
 }
 
 /// T-5998: a place's elsewhere by destination country (`place_elsewhere_split`), trips a day.

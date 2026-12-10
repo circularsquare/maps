@@ -3015,8 +3015,8 @@ fn place_trip_bands_counts_commutes_everyday_and_long_trips() {
 
 /// T-5998: a place's elsewhere split by destination country from its zones' normaliser parts adds up
 /// to the game's elsewhere with nothing unknown, a country with no place takes exactly the departures
-/// its parts give it, a country whose places draw more than its parts send goes to `short` alone, and
-/// parts that drifted from the pack are refused.
+/// its parts give it, a country whose places draw more than its parts send goes to `short` alone, the
+/// field's cells with no country go to `unknown`, and parts that drifted from the pack are refused.
 #[test]
 fn elsewhere_split_by_country() {
     use crate::demand::days::{day_rate, AVERAGE};
@@ -3027,13 +3027,15 @@ fn elsewhere_split_by_country() {
     let place = (0..4).find(|&p| m.cw.leaving_by[p] > 0.).expect("a place with elsewhere");
     let (lo, hi) = m.place_spans().into_iter().find(|s| s.0 == place).map(|s| (s.1, s.2)).unwrap();
     let lw = day_rate(AVERAGE, LONGER) as f64;
-    // the zone files' normalisers (`zpack`) split over AA, BB and CC (no place) by `share`; `scale` one zone's
-    let parts = |share: [[f64; 3]; 2], scale: Option<(usize, f64)>| CountryParts {
+    // the zone files' normalisers (`zpack`) split over AA, BB and CC (no place) by `share`; `scale` one zone's;
+    // `code` writes CC's index (-1 makes its parts the field's cells with no country)
+    let parts_as = |share: [[f64; 3]; 2], scale: Option<(usize, f64)>, code: [i32; 3]| CountryParts {
         zone: format!("p{place}"),
         countries: ["AA", "BB", "CC"].map(String::from).to_vec(),
-        ng: (0..hi - lo).map(|z| (0..3).map(|c| (c as u32, (2e4 + 1e3 * z as f64) * share[0][c] * scale.filter(|s| s.0 == z).map_or(1., |s| s.1))).collect()).collect(),
-        nt: (0..hi - lo).map(|z| (0..3).map(|c| (c as u32, (3e5 + 1e4 * z as f64) * share[1][c])).collect()).collect(),
+        ng: (0..hi - lo).map(|z| (0..3).map(|c| (code[c], (2e4 + 1e3 * z as f64) * share[0][c] * scale.filter(|s| s.0 == z).map_or(1., |s| s.1))).collect()).collect(),
+        nt: (0..hi - lo).map(|z| (0..3).map(|c| (code[c], (3e5 + 1e4 * z as f64) * share[1][c])).collect()).collect(),
     };
+    let parts = |share, scale| parts_as(share, scale, [0, 1, 2]);
     let dep_of = |share: [[f64; 3]; 2], c: usize| -> f64 { m.zones[lo..hi].iter().enumerate().map(|(z, zz)| zz.g * (2e4 + 1e3 * z as f64) * share[0][c] + zz.t * (3e5 + 1e4 * z as f64) * share[1][c]).sum() };
     let even = [[0.6, 0.25, 0.15], [0.5, 0.3, 0.2]];
     let got = api.place_elsewhere_split(place, AVERAGE, &parts(even, None)).unwrap();
@@ -3058,6 +3060,12 @@ fn elsewhere_split_by_country() {
     assert!(short.unknown.abs() <= 1e-9 * game, "unknown {}", short.unknown);
     let [d2, i2] = short.scoped();
     assert!((d2 + i2 + short.short + short.unknown - game).abs() <= 1e-9 * game);
+    // CC's parts as the field's cells with no country: counted, as unknown, and no other country moves
+    let none = api.place_elsewhere_split(place, AVERAGE, &parts_as(even, None, [0, 1, -1])).unwrap();
+    assert!(none.by_country.iter().all(|e| e.0 != "CC") && none.short_by.is_empty(), "{none:?}");
+    assert!((none.unknown - cc).abs() <= 1e-9 * cc, "unknown {} vs {cc}", none.unknown);
+    let [d3, i3] = none.scoped();
+    assert!((d3 - dom).abs() <= 1e-9 * game && (d3 + i3 + none.unknown - game).abs() <= 1e-9 * game, "{none:?}");
     // one zone's parts 1% off its pack: refused, naming the place
     let e = api.place_elsewhere_split(place, AVERAGE, &parts(even, Some((0, 1.01)))).unwrap_err();
     assert!(e.contains(&format!("p{place}")) && e.contains("country_parts.py"), "{e}");
