@@ -5,6 +5,7 @@
 // (map/attractionMarks.ts). Plain data: the demand workers import it too.
 
 import { AVERAGE_DAY, AWAY_DAY, BACK_DAY, OUT_DAY, type DemandDay } from "./days";
+import { PURPOSE_DAYS } from "./purposeTable";
 import { patientFetch } from "../workers/patientFetch";
 
 /** Numeric columns of every attraction in the world, largest first: what the demand workers need. */
@@ -87,11 +88,8 @@ export function setAttractions(rows: AttractionPoints): void {
  * them before they compose the market). */
 export const attractionsLoaded = (): AttractionPoints => loaded;
 
-/** Social outings' Saturday and Sunday per weekday (sim/src/demand/purpose.rs `SOCIAL_ROW.day_rate`),
- * which attractions take. */
-const WEEKEND = [1.54, 1.67];
-/** A superholiday's away day per Sunday (purpose.rs `ATTRACTIONS_ROW.away`, T-264). */
-const AWAY = 1.5;
+/** Attractions' Saturday and Sunday per weekday (social's), and a superholiday's away day per Sunday (T-264). */
+const { dayRate: WEEKEND, away: AWAY } = PURPOSE_DAYS.attractions;
 
 /** Visits a day to an attraction of `visitors` a year on `day`: the year's over 365 days, set on
  * weekdays so the weekend's factors bring a week back to them (as the sim's `attraction_sites`). */

@@ -4,7 +4,8 @@
 // of their inputs, so the figures are the same wherever they run.
 
 import { makeFrame, type FrameSpec } from "../game/frame";
-import { EVERYDAY_KEYS, LONG_LEGS, membersOf, PURPOSES, shownKey, type PurposeFilter, type PurposeKey } from "../game/purposes";
+import { EVERYDAY_KEYS, LONG_LEGS, membersOf, PURPOSES, ROW_NAMES, shownKey, type PurposeFilter, type PurposeKey } from "../game/purposes";
+import { CROSS_KINDS, PURPOSE_KEYS } from "../game/purposeTable";
 import { PERIODS } from "../game/periods";
 import type { CityId } from "../game/cities";
 import { splitOf } from "../game/types";
@@ -15,10 +16,6 @@ import { type ExactParts, type FromDemand } from "./demandProtocol";
 import { addInto, toF32 } from "./exactSum";
 import { marketPartsOn } from "./marketParts";
 import { mergeEveryday } from "./selectionMerge";
-
-/** The everyday kinds (`EVERYDAY_KEYS` order) whose outings cross zone lines, in the order of
- * `IntercityApi.selection`'s blocks (sim `E_CROSS`). */
-export const CROSS_KINDS = [0, 1, 2, 3, 4, 5];
 
 /** A selection's numbers per far zone (sim `SEL_Z`): all and rail of the longer trips starting in the
  * selection and ending there, the same of the commutes (T-276), then per `CROSS_KINDS` kind
@@ -273,7 +270,7 @@ export function flowsBody(p: Float32Array, purposeParts: PurposePart[]): Omit<Fl
     outward: [0,1,2].map(m => Array.from(values.subarray(m*5,m*5+5))),
     returning: [0,1,2].map(m => Array.from(values.subarray(15+m*5,20+m*5))),
   });
-  result.purposes.push(purpose("Work", work)); // i18n-ignore
+  result.purposes.push(purpose(ROW_NAMES.work, work));
   if (everyday.length) {
     const kinds = purposeNames!.length;
     if (!kinds) return null;
@@ -453,10 +450,9 @@ export type CorridorRail = Omit<Corridors, "book"> & { key: string };
  * corridors their book. */
 export interface DayViews { view: DemandView; cities: Map<CityId, DemandView>; intercity: Omit<IntercityDemand, "corridors"> & { corridors: CorridorRail | null } }
 
-/** The purposes in `day_factors()`'s order (sim/src/demand/days.rs): work, the everyday layer's
- * kinds (`EVERYDAY_KEYS`), the market's longer trips. */
-const PURPOSE_INDEX = Object.fromEntries((["work", ...EVERYDAY_KEYS, "longer"] as PurposeKey[]).map((k, i) => [k, i])) as Record<PurposeKey, number>;
-const PURPOSE_INDEX_COUNT = 2 + EVERYDAY_KEYS.length;
+/** A purpose's place in `day_factors()`'s order (`PURPOSE_KEYS`). */
+const PURPOSE_INDEX = Object.fromEntries(PURPOSE_KEYS.map((k, i) => [k, i])) as Record<PurposeKey, number>;
+const PURPOSE_INDEX_COUNT = PURPOSE_KEYS.length;
 
 /** A kind of day's load factor for purpose `key` in period `q` in `dayTable`. */
 export function dayFactor(dayTable: ArrayLike<number>, day: DemandDay, key: string, q: number): number {

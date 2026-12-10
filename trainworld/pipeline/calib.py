@@ -58,7 +58,6 @@ def logit(p):
 NHTS_NY = {"errands": {"rail": 0.047, "walk": 0.260, "w": 1.111},
            "social": {"rail": 0.072, "walk": 0.351, "w": 0.978},
            "medical": {"rail": 0.105, "walk": 0.120, "w": 0.096}}
-KINDS = ["errands", "social", "school", "university", "airport", "medical"]
 
 
 # ---------------------------------------------------------------- targets
@@ -184,8 +183,9 @@ def score(run, tg, top=15, say=print):
     wa = run["day"].get("everyday_walks_all") or []
     if tg.get("everyday") and kt and wa:
         num = den = 0.0
+        keys = run["day"]["everyday_keys"]  # the sim's kinds, in kt's order
         for k, m in tg["everyday"].items():
-            i = KINDS.index(k)
+            i = keys.index(k)
             trips, rail = kt[3 * i], kt[3 * i + 1]
             mr, mw = rail / max(trips, 1e-9), wa[i] / max(trips, 1e-9)
             d2 = ((logit(mr) - logit(m["rail"])) ** 2 + (logit(mw) - logit(m["walk"])) ** 2) / 2

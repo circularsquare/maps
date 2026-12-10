@@ -73,7 +73,7 @@ class EveryPurpose(unittest.TestCase):
     RATES = {"errands": 0.5, "social": 0.3, "school": 0.2, "university": 0.01, "medical": 0.04, "purposes": 6}
 
     def test_a_purpose_with_sites_and_no_outings_fails(self):
-        f = {"sites": {"shopping": 10.0, "school": 5.0, "medical": 0.0}, "university_enrollment": 1.0}
+        f = {"sites": {"errands": 10.0, "school": 5.0, "medical": 0.0}, "university_enrollment": 1.0}
         ok = {c["name"]: c for c in G.rate_checks("x", f, {"x": self.RATES})}["every_purpose_trips"]
         self.assertEqual((ok["status"], ok["value"]), ("PASS", 3))
         bad = {c["name"]: c for c in G.rate_checks("x", f, {"x": dict(self.RATES, school=0.0)})}["every_purpose_trips"]

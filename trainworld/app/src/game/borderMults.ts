@@ -11,6 +11,7 @@ import { borderLong, borderShare, borderX, countrySums, longerShare, namedAcross
 import { CITIES, CLOSED_BORDERS, REGISTRY, zoneCountry } from "./cities";
 import { PERIODS } from "./periods";
 import { AVERAGE_DAY, AWAY_DAY, BACK_DAY, OUT_DAY } from "./days";
+import { PURPOSE_DAYS } from "./purposeTable";
 import { allPackedOutlines } from "../map/coarseOutlines";
 import { nearCountries, type NearAsk, type NearCountries } from "./countryNear";
 import { tNumber } from "../i18n";
@@ -73,10 +74,9 @@ export function startBorderMults() {
   });
 }
 
-/** Longer trips (days.rs `day_rate` of the longer trips) and commutes (of work) on demand day `day` per weekday's */
+/** Longer trips and commutes on demand day `day` per weekday's (their rows' day rates in purposeTable.ts) */
 const longDay = (day: number) => PERIODS.reduce((s, _, q) => s + longerShare(day, q), 0);
-/** sim purpose.rs `WORK_ROW.day_rate`: a Saturday's and a Sunday's per weekday's */
-const WORK_RATE = [0.37, 0.24];
+const WORK_RATE = PURPOSE_DAYS.work.dayRate;
 const workDay = (day: number) => (day === 0 || day === OUT_DAY ? 1 : day === AVERAGE_DAY ? 5 / 7 + (WORK_RATE[0] + WORK_RATE[1]) / 7 : day === AWAY_DAY || day === BACK_DAY ? WORK_RATE[1] : WORK_RATE[day - 1]);
 /** Trips a day both ways between the pair's two countries on demand day `day`, as the rows hold them: the long trips at
  * the factor now (the table's) and two a commuter, at the table's commute ratio. Everyday outings across are not in

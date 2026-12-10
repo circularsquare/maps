@@ -32,6 +32,7 @@ use trainworld_sim::demand::clock::now_ms;
 use trainworld_sim::demand::everyday::EverydayApi;
 use trainworld_sim::demand::network::{RealNet, PERIODS};
 use trainworld_sim::demand::pack;
+use trainworld_sim::demand::purpose::KINDS;
 
 fn r1(v: &[f64]) -> Vec<f64> {
     if std::env::args().any(|a| a == "--exact") {
@@ -303,8 +304,8 @@ fn main() {
         "rounds": rounds,
         "params": format!("{:?}", api.params_mut()),
         "ms": {"open": t_open, "network": t_net, "solve": t_solve, "all": t_all},
-        // everyday_kinds: trips, rail, reserved walks by purpose; everyday_walks_all: every walk
-        "day": {"commute": c_tot, "everyday": e_tot, "everyday_kinds": kinds, "everyday_walks_all": walks_all},
+        // everyday_kinds: trips, rail, reserved walks by purpose (everyday_keys' order); everyday_walks_all: every walk
+        "day": {"commute": c_tot, "everyday": e_tot, "everyday_kinds": kinds, "everyday_walks_all": walks_all, "everyday_keys": KINDS},
         // `EverydayApi::info`: by purpose, outings, walking share, mean km (T-509 stage 4)
         "everyday_info": ev.as_ref().map(|e| e.info()),
         // commutes with no rail by cell-pair distance: trips, walking (T-587)

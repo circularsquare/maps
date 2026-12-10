@@ -2,7 +2,7 @@
 
 import { DemandApi, EverydayApi, IntercityApi, day_factors, release_skims, wasm_memory_bytes } from "../wasm/demand/sim";
 import { cityById, worldToCity, worldToLonLat, type CityId } from "../game/cities";
-import { EVERYDAY_KEYS } from "../game/purposes";
+import { PURPOSE_KEYS } from "../game/purposeTable";
 import { PERIODS } from "../game/periods";
 import { DEMAND_DAYS } from "../game/days";
 import { curveKnots, scaledKnots, transferFare } from "../game/fareCurve";
@@ -187,7 +187,7 @@ function comeOf(ctx: JobCtx, cs: JobCluster<Reader>[], q: number, pick?: (a: Rea
 // population's weekday figures times the factor its `transfers_day` scales its pairs by
 function xferDays(ctx: JobCtx, cs: JobCluster<Reader>[], q: number, pick?: (a: Reader) => boolean): PartSum {
   const N = ctx.nodes, D = DEMAND_DAYS.length, out = newSum(D * N);
-  const table = dayTable ??= day_factors(), K = 2 + EVERYDAY_KEYS.length, P = PERIODS.length;
+  const table = dayTable ??= day_factors(), K = PURPOSE_KEYS.length, P = PERIODS.length;
   const f = (day: number, p: number) => (day === 0 ? 1 : table[(day * K + p) * P + q] ?? 1);
   for (const c of inOrder(cs))
     for (const a of inOrder(c.pops)) {

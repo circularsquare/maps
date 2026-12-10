@@ -155,7 +155,7 @@ function farPurposes(f: Flows, fe: FarEnd, purpose: PurposeFilter) {
     };
     add(f.byPurpose?.get("work"), work);
     add(f.byPurpose?.get("school"), work);
-    add(f.byPurpose?.get("shopping"), errands);
+    add(f.byPurpose?.get("errands"), errands);
     add(f.byPurpose?.get("social"), errands);
   } else if (PURPOSE_CLASS[purpose] === "work") work.set(total);
   else if (PURPOSE_CLASS[purpose] === "errands") errands.set(total);
@@ -612,7 +612,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
       const errands = new Float32Array(n);
       const cls = PURPOSE_CLASS[purpose];
       if (purpose === "all") {
-        const [mw, mc, ms, ml] = await Promise.all([cellModes("work", zone), cellModes("school", zone), cellModes("shopping", zone), cellModes("social", zone)]);
+        const [mw, mc, ms, ml] = await Promise.all([cellModes("work", zone), cellModes("school", zone), cellModes("errands", zone), cellModes("social", zone)]);
         if (!mw || !mc || !ms || !ml) return false;
         work = endTotal(mw, end);
         const c = endTotal(mc, end), s = endTotal(ms, end), l = endTotal(ml, end);

@@ -2,7 +2,7 @@
 
 import { DemandApi, EverydayApi, IntercityApi, trip_length_edges } from "../wasm/demand/sim";
 import { REGISTRY, cityToMarket, cityToWorld, setWorldFrame, worldToCity, type CityId } from "../game/cities";
-import { EVERYDAY_KEYS, EVERYDAY_NAMES } from "../game/purposes";
+import { AIRPORT_KIND, EVERYDAY_NAMES } from "../game/purposes";
 import { PERIODS } from "../game/periods";
 import { ALL_PERIODS, MARKET_POP, MARKET_QUERIES, MARKET_TRIP_LAYOUT, TRIP_LAYOUT, type FromDemand, type QueryKind, type SelSquares } from "./demandProtocol";
 import { addIntercity } from "./demandSums";
@@ -83,7 +83,6 @@ function baseLegs(m: IntercityApi, city: CityId, place: number, xy: Float32Array
   }
   return v;
 }
-const AIRPORT_KIND = EVERYDAY_KEYS.indexOf("airport");
 /** A selection's squares: their centres (world metres) and the share of each that is selected; at
  * the activity end with the zone's everyday layer `e`, T-3500: every square holding airport
  * terminals (cells with airport legs at that end) with their legs and the selected part. */

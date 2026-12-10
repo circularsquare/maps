@@ -382,7 +382,7 @@ async function checkZone(page, errors, id, C, out, result) {
   }, [lineName, C.line.map(s => s[0])]);
   result.line = sums;
   check(`the ${C.lineName} reaches a final solve with riders`, sums.final && sums.riders > 0, { final: sums.final, riders: sums.riders });
-  check(`the ${C.lineName} carries every purpose, purposes add up`, (C.purposes ?? ['work', 'shopping', 'social', 'school', 'medical']).every(k => sums.by[k] > 0) && sums.worst < 1e-4, { ...sums.by, required: C.purposes ?? 'all five' });
+  check(`the ${C.lineName} carries every purpose, purposes add up`, (C.purposes ?? ['work', 'errands', 'social', 'school', 'medical']).every(k => sums.by[k] > 0) && sums.worst < 1e-4, { ...sums.by, required: C.purposes ?? 'all five' });
   await settle(page, id => (window.twDemand.cities().get(id)?.railTripsPerDay ?? 0) > 0, id, 4000);
   result.withLine = { topBar: await topBar(page), cities: await page.evaluate(id => window.twDemand.cities().get(id) ?? null, id) };
   check(`${C.name} has a mode split with the line`, result.withLine.cities, result.withLine);

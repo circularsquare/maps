@@ -10,15 +10,12 @@
 import type { CellModes, PurposeTrips } from "../game/demand";
 import { longerShare } from "../game/marketRule";
 import { PERIODS } from "../game/periods";
-import type { PurposeKey } from "../game/purposes";
+import { FILTER_PURPOSES, membersOf, ROW_NAMES, type PurposeKey } from "../game/purposes";
 
-/** The shown purposes with their own cell legs, and the workers' row names each counts. */
-export const ROW_PURPOSES: [PurposeKey, string[]][] = [
-  ["work", ["Work"]], ["school", ["School", "University"]], ["shopping", ["Errands"]], ["social", ["Leisure"]], // i18n-ignore: row ids
-  ["medical", ["Medical"]], ["airport", ["Airports"]], ["attractions", ["Attractions"]], // i18n-ignore: row ids
-];
+/** The shown purposes with their own cell legs (all but the longer trips), and the workers' row names each counts. */
+export const ROW_PURPOSES: [PurposeKey, string[]][] = FILTER_PURPOSES.map(({ key }) => [key, membersOf(key).map((m) => ROW_NAMES[m])]);
 /** The longer trips' row id (shown through `purposeLabel`). */
-export const LONGER_ROW = "Longer"; // i18n-ignore: a row id
+export const LONGER_ROW = ROW_NAMES.longer;
 
 const NQ = PERIODS.length;
 const zeros = () => [0, 1, 2].map(() => new Array<number>(NQ).fill(0));

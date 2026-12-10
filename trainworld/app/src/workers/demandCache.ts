@@ -30,7 +30,7 @@ declare const __TW_DEMAND__: string | undefined;
 /** T-3926: the demand code's version, set by vite.config.ts: in a build a hash of every source and data file the
  * demand side runs (the same in every build of the same demand code), on the dev server new at each start. */
 export const DEMAND_KEY = typeof __TW_DEMAND__ === "string" ? __TW_DEMAND__ : "unknown";
-export const CACHE_FORMAT = 13; // raise when the cached result's layout changes (T-4202: an older demand code's result is read as a stand-in)
+export const CACHE_FORMAT = 14; // raise when the cached result's layout changes (T-4202: an older demand code's result is read as a stand-in)
 /** A market pack's item in a key's `packs` (demandClient's), before the zone's id. */
 export const MARKET = "market:";
 /** The view version a cached result is shown under: no solve has it, so the workers answer no

@@ -8,7 +8,7 @@ import type { DemandDay } from "../game/days";
 import { shownDay } from "../game/ui";
 import { demandUpdating, demandView, type CellModes, type CellRiders, type CityCells, type ComplexTransfers, type TransferPair, type Flows, type IntercitySelection, type IntercityStation, INTERCITY_PLACES, type StationRiders, type ZoneRiders, type CorridorBook, type CorridorRows, NO_CORRIDORS, rowsNow } from "../game/demand";
 import { PERIODS } from "../game/periods";
-import { EVERYDAY_KEYS, membersOf, type PurposeFilter } from "../game/purposes";
+import { AIRPORT_KIND, EVERYDAY_KEYS, membersOf, type PurposeFilter } from "../game/purposes";
 import { perfOff } from "../perfFlags";
 import { ALL_PERIODS, MARKET_POP, MARKET_QUERIES, ZONE_QUERIES, type Answer, type SelSquares, type FromDemand, type QueryKind, type ToDemand } from "./demandProtocol";
 import { flowsBody, selectionFlows, signature, stationFlows, sumParts, type FlowsAnswer, type FromSums, type PurposePart, type SumsAsk, type SumsCtx, type ToSums } from "./demandSums";
@@ -147,7 +147,6 @@ function cellModesOf(version: number, day: DemandDay, data: Float32Array, copy =
   const n = data.length / 8, b = (k: number) => (copy ? data.slice(k * n, (k + 1) * n) : data.subarray(k * n, (k + 1) * n));
   return { version, day, homeRail: b(0), homeWalk: b(1), homeDrive: b(2), workRail: b(3), workWalk: b(4), workDrive: b(5), homeNone: b(6), workNone: b(7) };
 }
-const AIRPORT_KIND = EVERYDAY_KEYS.indexOf("airport");
 /** `modes` (eight blocks of `n`) with `v` added at index `i` of a destination-end block: with `flip` (the bubbles) the `visitors`
  * share of it at the same cell's home end instead, as an airport's terminal is one. T-4658: `visitors` is the share of an
  * airport trip across a zone line whose zone end is a visitor's (a hotel, not a home), counted at the destination end like

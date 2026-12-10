@@ -520,7 +520,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     const schoolAt = new Map<string, number>(), errandsAt = new Map<string, number>();
     if (byPurpose && shown) {
       const dir = current.end === "work" ? "ends" : "starts";
-      for (const [k, into] of [["school", schoolAt], ["shopping", errandsAt], ["social", errandsAt]] as const) {
+      for (const [k, into] of [["school", schoolAt], ["errands", errandsAt], ["social", errandsAt]] as const) {
         const part = current.by?.get(k)?.[dir];
         if (!part) continue;
         for (const q of regional ? part.places : part.zones) {

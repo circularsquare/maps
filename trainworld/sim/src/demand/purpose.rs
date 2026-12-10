@@ -331,4 +331,46 @@ mod tests {
         assert_eq!(E_CROSS, [0, 1, 2, 3, 4, 5]);
         assert_eq!(E_AIRPORT, 4);
     }
+
+    /// The app's copy of the table (T-6042): a generated file, so the app has the keys as
+    /// TypeScript literal types at compile time and on the main thread before any WASM loads
+    /// (DECISIONS.md, Demand).
+    const TS_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../app/src/game/purposeTable.ts");
+
+    fn render_ts() -> String {
+        use super::super::intercity::E_CROSS;
+        let list = |v: &[f32]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ");
+        let keys = TABLE.iter().map(|p| format!("\"{}\"", p.key)).collect::<Vec<_>>().join(", ");
+        let cross = E_CROSS.iter().map(|k| k.to_string()).collect::<Vec<_>>().join(", ");
+        let days = TABLE
+            .iter()
+            .map(|p| {
+                let day_out = p.day_out.iter().map(|d| d.map_or("null".to_string(), |s| format!("[{}]", list(&s)))).collect::<Vec<_>>().join(", ");
+                format!("  {}: {{ out: [{}], dayRate: [{}], dayOut: [{day_out}], away: {} }},\n", p.key, list(&p.out), list(&p.day_rate), p.away)
+            })
+            .collect::<String>();
+        format!(
+            "// Written from sim/src/demand/purpose.rs `TABLE` by its test `write_purpose_table`; edit the rows there\n\
+             // (`purpose_table_file_is_current` fails while this file is out of step with them).\n\n\
+             /** Trip purposes in the sim's order (`day_factors()`, the demand results): work, the everyday kinds, the longer trips. */\n\
+             export const PURPOSE_KEYS = [{keys}] as const;\n\n\
+             /** The everyday kinds whose outings cross zone lines, in the order of `IntercityApi.selection`'s blocks (`E_CROSS`). */\n\
+             export const CROSS_KINDS = [{cross}] as const;\n\n\
+             /** By purpose: a weekday's outward period shares, a Saturday's and a Sunday's trips per weekday's and their\n \
+             * outward shares (null: the weekday's), an away day's trips per Sunday's. */\n\
+             export const PURPOSE_DAYS = {{\n{days}}} as const;\n"
+        )
+    }
+
+    #[test]
+    #[ignore]
+    fn write_purpose_table() {
+        std::fs::write(TS_PATH, render_ts()).unwrap();
+    }
+
+    #[test]
+    fn purpose_table_file_is_current() {
+        let file = std::fs::read_to_string(TS_PATH).unwrap_or_default().replace("\r\n", "\n");
+        assert!(file == render_ts(), "app/src/game/purposeTable.ts is out of step with TABLE: run agent_cargo.py test --demand write_purpose_table -- --ignored");
+    }
 }

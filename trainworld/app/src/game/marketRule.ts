@@ -15,6 +15,7 @@ import { carUsdPerKm, curveWeight, fareWeight, incomeGroups } from "./income";
 import { AVERAGE_DAY, BACK_DAY, OUT_DAY } from "./days";
 import { PERIODS } from "./periods";
 import { LONG_LEGS } from "./purposes";
+import { PURPOSE_DAYS } from "./purposeTable";
 import type { marketKinds, MarketEnd, MarketPeriod } from "./trip";
 import { patientFetch } from "../workers/patientFetch";
 import { gunzip, isGzip } from "../workers/packZip";
@@ -138,18 +139,17 @@ export function setMarketDrives(bytes: Uint8Array | null) {
 export const driveOf = (a: number, b: number): Drive => (a === b ? undefined : drives?.get(pairKey(a, b))) ?? RULE_DRIVE;
 
 /** Longer trips' period shares on a weekday, and a Saturday's and a Sunday's trips per weekday's
- * with their own shares (sim purpose.rs `LONGER_ROW.day_rate`, `.day_out`). */
-const SHARES = [0.2, 0.35, 0.25, 0.15, 0.05];
-const WEEKEND: [number, number[]][] = [[1.69, [0.166, 0.314, 0.196, 0.295, 0.029]], [1.48, [0.133, 0.394, 0.285, 0.166, 0.022]]];
+ * with their own shares. */
+const { out: SHARES, dayRate: WEEKEND, dayOut: WEEKEND_SHARES } = PURPOSE_DAYS.longer;
 
 /** Longer trips departing in period `q` on demand day `day` (game/days.ts `DemandDay`: a
  * superholiday's away day a Sunday's, T-264; its going-out day twice a weekday's at a weekday's
  * timing, its coming-back day twice a weekday's at a Sunday's, T-1373, before their lean), per
  * weekday trip. */
 export function longerShare(day: number, q: number): number {
-  const on = (d: number) => WEEKEND[d][0] * WEEKEND[d][1][q];
+  const on = (d: number) => WEEKEND[d] * WEEKEND_SHARES[d][q];
   if (day === OUT_DAY) return RUSH_LONGER * SHARES[q];
-  if (day === BACK_DAY) return RUSH_LONGER * WEEKEND[1][1][q];
+  if (day === BACK_DAY) return RUSH_LONGER * WEEKEND_SHARES[1][q];
   return day === 0 ? SHARES[q] : day === AVERAGE_DAY ? (5 * SHARES[q] + on(0) + on(1)) / 7 : on(Math.min(day, 2) - 1);
 }
 /** days.rs `RUSH_LONGER` */

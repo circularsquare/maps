@@ -103,7 +103,7 @@ LINE_MAX = 14
 LINE_KM = 24.0                # ... and the line no longer than this (a new game's money)
 LINE_MIN = 5                 # fewer: a made-up line of 9 stops 1.2 km apart on the most populous heading
 REACH_M = 1500.0              # a purpose is required of the test line when the pack has sites this near a station (T-615)
-REACH_ARRAYS = {"shopping": "errand_jobs", "school": "school_enrollment", "medical": "medical_visits"}
+REACH_ARRAYS = {"errands": "errand_jobs", "school": "school_enrollment", "medical": "medical_visits"}
 SECONDS = {}  # T-5883: {pack: {check: seconds}}, in each result json and totalled at a gate's end
 
 
@@ -654,9 +654,6 @@ def purpose_sites(a):
     return {p: float(a[k].astype(np.float64).sum()) if k in a else 0.0 for p, k in REACH_ARRAYS.items()}
 
 
-RATE_OF = {"shopping": "errands"}  # the rates line's name of a REACH_ARRAYS purpose where it differs
-
-
 def every_purpose_trips(f, r):
     """T-5884: social and every purpose the pack has sites of (`f["sites"]`, purpose_sites) have outings in the rates
     test: the browser check's every-purpose test, pack-wide and with no browser. It cannot see a purpose missing
@@ -664,7 +661,7 @@ def every_purpose_trips(f, r):
     if f.get("sites") is None:
         return skip("every_purpose_trips", "no site figures")
     want = ["social"] + [p for p, s in f["sites"].items() if s > 0]
-    none = [p for p in want if not r.get(RATE_OF.get(p, p), 0) > 0]
+    none = [p for p in want if not r.get(p, 0) > 0]
     return {"name": "every_purpose_trips", "status": "FAIL" if none else "PASS", "value": len(want) - len(none),
             "detail": f"no outings of {', '.join(none)}, which the pack has sites of" if none else ", ".join(want)}
 

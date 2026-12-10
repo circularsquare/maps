@@ -3,11 +3,13 @@
 // Providence's biggest zones, with pairs from the first to the second written into Boston's market
 // pack in memory; nothing under data/ is touched.
 import { marketPacks, lineService } from './lib.mjs';
+import { PURPOSE_KEYS } from '../app/src/game/purposeTable.ts';
 
 export const R = 6371008.8, RAD = Math.PI / 180;
 export const FRAME = { kind: 'equirect', lon: -73.985, lat: 40.758 };
 export const KINDS = [0, 1, 2], TRIPS = [3000, 1000, 500], WALK = [0.3, 0.1, 0.0];
-export const NAMES = ['shopping', 'social', 'school', 'university', 'airport', 'medical', 'attractions'];
+/** the everyday kinds' keys, by kind */
+export const NAMES = PURPOSE_KEYS.slice(1, -1);
 
 export function pairData(homeId, awayId) {
   const homeMarket = JSON.parse(marketPacks([homeId])[0].pack), awayMarket = JSON.parse(marketPacks([awayId])[0].pack);

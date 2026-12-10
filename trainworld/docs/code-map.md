@@ -248,6 +248,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `boarding.ts`: main-thread boarding hour, crowds, crowded stretches
 - `complexLive.ts`: live crowds and trains at a complex
 - `purposes.ts`, `transitModes.ts`, `splitTip.ts`: purpose/mode labels and split hover
+- `purposeTable.ts`: generated from sim `purpose.rs` (`write_purpose_table`): purpose keys, crossing kinds, day rates
 - `trip.ts`: trip explorer state, averaging, period merge
 - `farChunks.ts`: grouping far commuter bubbles (10+ trips)
 - `stationUse.ts`: station ridership for circles and panels

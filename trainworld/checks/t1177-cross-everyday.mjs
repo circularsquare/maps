@@ -20,13 +20,14 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ARTIFACTS, bundleDemandWorker, startWorker, workerPack as pack, marketPacks, marketRows, registry, loadApp } from './lib.mjs';
 import { FRAME, KINDS, TRIPS, WALK, NAMES, pairData, lineNet } from './t1177-data.mjs';
+import { CROSS_KINDS, PURPOSE_DAYS } from '../app/src/game/purposeTable.ts';
 const wrapper = await bundleDemandWorker('t1177');
 const ids = (process.env.IDS ?? 'bos,pvd').split(',');
 const real = !!process.env.IDS;
 const [homeId, awayId] = ids;
 const ROUNDS = 2;
-// Saturday trips per weekday trip by everyday purpose (sim purpose.rs, each row's day_rate[0])
-const SATURDAY = [1.39, 1.54, 0.11, 0.30, 0.92, 0.30, 1.54];
+// Saturday trips per weekday trip by everyday kind
+const SATURDAY = NAMES.map((k) => PURPOSE_DAYS[k].dayRate[0]);
 const { homeMarket, awayMarket, pts, withPairs } = pairData(homeId, awayId);
 const net = lineNet(pts);
 const worker = async (market) => {
@@ -113,7 +114,7 @@ const sel = async (id, end, day, version = 1) => {
 // T-2747: the far zones packed after the head, each gid, x, y, place and 44 numbers (T-3500 added airports) (the everyday ones from +12)
 const layout = (v) => { const h = 3 + 12 * P, nz = v[h]; assert(v.length === h + 1 + 48 * nz, `layout: ${v.length} numbers, ${P} places`); return { nz, r0: h + 1 }; };
 const block = (v, ki, dir) => { const { nz, r0 } = layout(v); const rows = []; for (let z = 0; z < nz; z++) { const o = r0 + 48 * z + 12 + 6 * ki + 3 * dir; if (v[o] > 0) rows.push([v[r0 + 48 * z], v[o], v[o + 1], v[o + 2]]); } return rows; };
-const EK = [0, 1, 2, 3, 4, 5];
+const EK = CROSS_KINDS;
 for (const [id, end, dir] of [[homeId, 0, 0], [awayId, 1, 1]]) {
   const v = await sel(id, end, 0);
   EK.forEach((k, ki) => {
@@ -160,7 +161,7 @@ assert.equal(PARTS_LEN, 36);
 {
   const p = Array.from({ length: 36 }, (_, i) => (i < 8 ? i + 1 : 1 + (i % 4)));
   for (let k = 0; k < 7; k++) for (let j = 0; j < 4; j++) p[8 + 4 * k + j] = (k + 1) * (j + 1);
-  const factor = { shopping: 2, social: 3, school: 0, university: 5, airport: 1, medical: 7, attractions: 11 };
+  const factor = { errands: 2, social: 3, school: 0, university: 5, airport: 1, medical: 7, attractions: 11 };
   const w = marketPartsOn(p, 0.5, 0.25, (key) => factor[key]);
   assert.deepEqual([w[0], w[1], w[2], w[3]], [p[0] * 0.5, p[1] * 0.5, p[2] * 0.25, p[3] * 0.25]);
   const want = (j) => 1 * 2 * (j + 1) + 2 * 3 * (j + 1) + 3 * 0 * (j + 1) + 4 * 5 * (j + 1) + 5 * 1 * (j + 1) + 6 * 7 * (j + 1) + 7 * 11 * (j + 1);
