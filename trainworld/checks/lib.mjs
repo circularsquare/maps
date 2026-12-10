@@ -126,6 +126,38 @@ export function collectErrors(page, errors, ignore = NOISE, ignoreUrl = null) {
 export const importSave = (page, bytes) => page.evaluate((data) => { const b = Uint8Array.from(data).buffer; const t = performance.now(); window.tw.client.post({ kind: 'import', bytes: b }, [b]); return t; }, Array.from(bytes));
 
 /**
+ * Wait for load-time confirmation modals (such as the legacy stations question on a loaded save) to
+ * settle and answer them with "Keep legacy" when offered (otherwise the dialog's cancel/close
+ * button), so checks that drive the map with real mouse events start with no modal open.
+ */
+export async function dismissLoadDialogs(page, { timeout = 30000 } = {}) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    const state = await page.evaluate(async () => {
+      if (document.querySelector('dialog.confirmation[open]')) return 'open';
+      try {
+        const [{ legacyPromptPending, turnbackNoticePending }, { startup }] = await Promise.all([
+          import('/src/game/ui.ts'),
+          import('/src/game/loading.ts'),
+        ]);
+        if (startup.value !== 'ready' || legacyPromptPending.value || turnbackNoticePending.value.length > 0) return 'pending';
+      } catch { /* built bundle: no /src modules */ }
+      return 'clear';
+    });
+    if (state === 'clear') return;
+    if (state === 'open') {
+      const keep = page.locator('dialog.confirmation[open] button', { hasText: 'Keep legacy' });
+      const btn = (await keep.count()) > 0 ? keep.first() : page.locator('dialog.confirmation[open] .confirmation-actions button').first();
+      await btn.click();
+      await page.waitForFunction(() => !document.querySelector('dialog.confirmation[open]'), undefined, { timeout: Math.max(1000, deadline - Date.now()) });
+    } else {
+      await page.waitForTimeout(100);
+    }
+  }
+  throw new Error('load dialogs did not clear before timeout');
+}
+
+/**
  * Wait for a demand final. Strict: the newest solve's final, none waiting, never a cached result's
  * (version 0: shown before the network arrives, it can be the only entry, T-1539). `strict: false` takes the
  * view as it is; `after` wants a version above it; `held` also waits for the clock to start;

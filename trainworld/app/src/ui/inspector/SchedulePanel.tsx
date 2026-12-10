@@ -22,7 +22,7 @@ import { headwaySet } from "../../game/format";
 import { t, tList, tNumber, tRich } from "../../i18n";
 import { queryClock } from "../../workers/clockClient";
 import { GroupPill } from "../GroupPill";
-import { useModalDialog } from "../Modal";
+import { useModalDialog, useOutsideClose } from "../Modal";
 import { useClockQuery, useFirstAsk, useLatestAnswer } from "../useClockQuery";
 import { Chip, Icon, Segmented, Stepper } from "../widgets";
 import { limitsFrom } from "./LineInspector";
@@ -386,13 +386,11 @@ function Frame({ label, title, mode, actions, word, cls, children }: { label: st
   const close = () => { pickedTrain.value = null; dayKind.value = null; scheduleShown.value = null; };
   // Esc lets a picked train go first (T-4555), then closes
   const escape = () => { if (pickedTrain.value) pickedTrain.value = null; else close(); };
-  // a click outside closes it, but not a drag of the timetable let go outside (its click lands on the dialog too)
-  const pressedOutside = useRef(false);
+  const outsideClose = useOutsideClose(close);
   return (
     <dialog class={"saves-panel sched-panel" + (cls ? " " + cls : "")} ref={dialog} aria-label={label}
       onCancel={(e) => { e.preventDefault(); escape(); }}
-      onPointerDown={(e) => { pressedOutside.current = e.target === e.currentTarget; }}
-      onClick={(e) => { if (e.target === e.currentTarget && pressedOutside.current) close(); }}
+      {...outsideClose}
       onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); escape(); } else undoKeys(e); }}>
       <div class="saves-inner">
         <div class="saves-head sp-title">

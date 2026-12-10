@@ -13,7 +13,7 @@ import { ferryDraft } from "../map/ferryDraw";
 import { buildingDraft } from "../game/buildingView";
 import { ringsArmed } from "../game/fareZonePaint";
 import { touchInput } from "../map/touch";
-import { useModalDialog } from "./Modal";
+import { useModalDialog, useOutsideClose } from "./Modal";
 import { Chip, Icon } from "./widgets";
 import { AchievementToasts } from "./Achievements";
 import { markLegacyAsked } from "../workers/clockClient";
@@ -37,12 +37,11 @@ function Ask() {
   const cancel = useRef<HTMLButtonElement>(null);
   useModalDialog(dialog, !!q, q);
   useLayoutEffect(() => { if (q) cancel.current?.focus(); }, [q]);
+  const dismiss = () => { if (!q) return; ask.value = null; q.stay?.(); };
+  const outsideClose = useOutsideClose(dismiss);
   if (!q) return null;
   return (
-    <dialog class={q.alt ? "confirmation three" : "confirmation"} ref={dialog} aria-labelledby={q.plain ? "confirmation-text" : "confirmation-title"} aria-describedby={q.plain ? undefined : "confirmation-text"} onCancel={() => { ask.value = null; q.stay?.(); }} onClick={(e) => {
-      const r = e.currentTarget.getBoundingClientRect();
-      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { ask.value = null; q.stay?.(); }
-    }} onKeyDown={e => {
+    <dialog class={q.alt ? "confirmation three" : "confirmation"} ref={dialog} aria-labelledby={q.plain ? "confirmation-text" : "confirmation-title"} aria-describedby={q.plain ? undefined : "confirmation-text"} onCancel={dismiss} {...outsideClose} onKeyDown={e => {
       e.stopPropagation();
       if (e.key !== "Tab") return;
       const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];

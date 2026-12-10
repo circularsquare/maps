@@ -1,11 +1,33 @@
 // Native modal dialogs: the centred panels (saved games, account, leaderboards) and the yes or no
 // question (ToolNotes.tsx).
 
-import type { ComponentChildren, RefObject } from "preact";
+import type { ComponentChildren, RefObject, TargetedMouseEvent, TargetedPointerEvent } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { Icon } from "./widgets";
 import { t } from "../i18n";
 import { composing } from "../game/keys";
+
+function outsideDialog(e: { target: EventTarget | null; currentTarget: HTMLDialogElement; clientX: number; clientY: number }): boolean {
+  if (e.target !== e.currentTarget) return false;
+  const r = e.currentTarget.getBoundingClientRect();
+  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+}
+
+/** Handlers for a modal `<dialog>` that closes on an outside click: both the press and the release
+ * must land outside its box, so a drag starting inside never closes it. */
+export function useOutsideClose(onClose: () => void) {
+  const pressedOutside = useRef(false);
+  return {
+    onPointerDown: (e: TargetedPointerEvent<HTMLDialogElement>) => {
+      pressedOutside.current = outsideDialog(e);
+    },
+    onClick: (e: TargetedMouseEvent<HTMLDialogElement>) => {
+      const ok = pressedOutside.current;
+      pressedOutside.current = false;
+      if (ok && outsideDialog(e)) onClose();
+    },
+  };
+}
 
 /** Shows the dialog modally while `open` and gives focus back to what had it when it closes.
  * `again` changing closes and opens it afresh. */
@@ -28,10 +50,11 @@ export function useModalDialog(ref: RefObject<HTMLDialogElement | null>, open: b
 export function Modal({ open, onClose, title, cls = "", head, children }: { open: boolean; onClose: () => void; title: string; cls?: string; head?: ComponentChildren; children: ComponentChildren }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useModalDialog(dialog, open);
+  const outsideClose = useOutsideClose(onClose);
   if (!open) return null;
   return <dialog class={"saves-panel " + cls} ref={dialog} aria-label={title}
     onCancel={(e) => { e.preventDefault(); onClose(); }}
-    onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    {...outsideClose}
     onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); if (!composing(e)) onClose(); } }}>
     <div class="saves-inner">
       <div class="saves-head">

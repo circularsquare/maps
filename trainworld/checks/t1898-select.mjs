@@ -15,7 +15,7 @@
 //    the joint keeps both pieces at 300 or more.
 // Screenshots to artifacts/trainworld/t1898/. One PASS or FAIL line each.
 import { mkdir, readFile } from 'node:fs/promises';
-import { launchChrome, GL, ARTIFACTS, REAL_SAVE, importSave } from './lib.mjs';
+import { launchChrome, GL, ARTIFACTS, REAL_SAVE, importSave, dismissLoadDialogs } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6190/';
 const OUT = `${ARTIFACTS}t1898/`;
@@ -39,6 +39,7 @@ try {
   report(lines === 109, 'the real save is loaded', `${lines} lines`);
   // the loading card sits over the map's middle until the city is in
   await page.waitForFunction(() => ![...document.querySelectorAll('.loading-card')].some((e) => e.offsetParent), undefined, { timeout: 300000 }).catch(() => console.log('  (loading card still up)'));
+  await dismissLoadDialogs(page);
 
   const setTool = (t) => page.evaluate(async (t) => { (await import('/src/game/ui.ts')).tool.value = t; }, t);
   const jump = (lngLat, zoom) => page.evaluate(([c, z]) => window.tw.map.jumpTo({ center: c, zoom: z }), [lngLat, zoom]);

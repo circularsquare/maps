@@ -26,7 +26,7 @@ import { linesByNum, namedBusStops, stationNames, stationsById, world } from "..
 import { t, tNumber } from "../../i18n";
 import { live } from "../../map/live";
 import { locateStation } from "../locate";
-import { useModalDialog } from "../Modal";
+import { useModalDialog, useOutsideClose } from "../Modal";
 import { useClockQuery } from "../useClockQuery";
 import { Chip, Icon, Segmented } from "../widgets";
 import { placeLines } from "./BusConnections";
@@ -839,7 +839,7 @@ function CrowdingDialog({ w, l, st, shown }: { w: WorldView; l: LineInput; st: L
   const dialog = useRef<HTMLDialogElement>(null);
   useModalDialog(dialog, true);
   const close = () => { crowdingShown.value = null; };
-  const pressedOutside = useRef(false);
+  const outsideClose = useOutsideClose(close);
   const canSchedule = st.status === "running" && l.stops.length >= 2;
 
   return (
@@ -848,8 +848,7 @@ function CrowdingDialog({ w, l, st, shown }: { w: WorldView; l: LineInput; st: L
       ref={dialog}
       aria-label={t("crowdingPanel.label", { line: l.name })}
       onCancel={(e) => { e.preventDefault(); close(); }}
-      onPointerDown={(e) => { pressedOutside.current = e.target === e.currentTarget; }}
-      onClick={(e) => { if (e.target === e.currentTarget && pressedOutside.current) close(); }}
+      {...outsideClose}
       onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); close(); } else undoKeys(e); }}
     >
       <div class="saves-inner">

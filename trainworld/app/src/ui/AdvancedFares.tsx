@@ -23,7 +23,7 @@ import { currencySpec, fromShown, price, priceTyped, toShown, unitMetres, unitSh
 import { playBuild } from "../map/buildSound";
 import { t, tCountry, tNumber, tRich } from "../i18n";
 import type { StationInput } from "../game/types";
-import { useModalDialog } from "./Modal";
+import { useModalDialog, useOutsideClose } from "./Modal";
 import { advancedFares, fareAdding, FareButtons, FareGraph, FareNodeRows } from "./FareGraph";
 import { BusFareRow, chargedAt, fareCity, FareEffect, fareKindsInUse, fareRef, FerryFareRows, HsrFareRow, placeMultiple, placeName, stepMultiple, TransferFareRow } from "./MoneyTab";
 import { Check, Icon, Segmented, Stepper } from "./widgets";
@@ -172,11 +172,12 @@ function Panel({ start }: { start: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useModalDialog(dialog, true);
   const [picked, setPicked] = useState(start);
+  const close = () => (advancedFares.value = null);
+  const outsideClose = useOutsideClose(close);
   const w = world.value, m = moneyState.value;
   useEffect(() => () => { fareAdding.value = false; panelPreview.value = null; }, []);
   if (!w || !m) return null;
   const f = m.fares;
-  const close = () => (advancedFares.value = null);
   // Esc first lets go of "Add point"
   const escape = () => { if (fareAdding.peek()) fareAdding.value = false; else close(); };
   const ref = fareRef(f);
@@ -206,7 +207,7 @@ function Panel({ start }: { start: string }) {
   return (
     <dialog class="saves-panel sched-panel fares-panel" ref={dialog} aria-label={t("advancedFares.title")}
       onCancel={(e) => { e.preventDefault(); escape(); }}
-      onClick={(e) => { if (e.target === e.currentTarget) close(); }}
+      {...outsideClose}
       onKeyDown={(e) => {
         e.stopPropagation();
         // Esc in a typed value's box only cancels the typing (the box's own handler)
