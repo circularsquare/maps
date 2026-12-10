@@ -2,6 +2,9 @@
 
 Tool for building 1-million-people-per-region maps. Click admin divisions to see populations, with linear extrapolation from the last two censuses and a shift-click running sum.
 
+Splitting units that are too big into parts (India, Pakistan and Iran level 4): the method, the
+mistakes made, and the checks to run are in [SPLITTING.md](SPLITTING.md).
+
 ## Running
 
 The viewer is a static page that `fetch()`es its GeoJSON, so `file://` won't
@@ -76,8 +79,12 @@ and share one palette, `scripts/language_colors.csv`.
 
 ## Countries
 
-- [afghanistan](scripts/afghanistan/README.md) — two levels (province,
-  district) on COD-AB v03 boundaries. Figures are NSIA's (now GSIA's) own
+- [afghanistan](scripts/afghanistan/README.md) — three levels (province,
+  district, and district with Kabul split) on COD-AB v03 boundaries. Level 3
+  splits Kabul district (5.53 million in 2026) into 15 parts of 0.14-0.56
+  million: NSIA's own Kabul-city-by-nahia table on OpenStreetMap's nahia outlines
+  (`scripts/afghanistan/level3.py`); nahia 12, which COD draws in Bagrami, goes
+  with nahia 16. Herat (0.81 million) is left whole. Figures are NSIA's (now GSIA's) own
   settled-population estimates for the solar years 1403, 1404 and 1405
   (2024–2026), a fixed-rate projection from a 2003-05 household listing, since
   there has been no census since 1979. They leave out the 1.5 million Kuchi
@@ -88,11 +95,14 @@ and share one palette, `scripts/language_colors.csv`.
   tables. Provinces match NSIA's province table to within 4 people.
   UNFPA/OCHA's COD-PS (48.6 million) is available with
   `fetch.py --source codps`. Fetcher: `scripts/afghanistan/`. Composition:
-  language by province only, and a proxy: maps/languagedots' figure, the 2006-07
-  MRRD profiles' village-majority language on NSIA's 1404 population, so
-  minorities inside mixed villages vanish and Hazaragi is counted as Dari. "Not
-  described" is the part each profile leaves out, all of Takhar and Kunduz
-  (`scripts/afghanistan/language.py`).
+  language of the household head at every level, on NSIA's 2026 population.
+  Province shares are UNICEF MICS 2022-23 (via maps/languagedots, with speaker
+  estimates for the Pamiri languages, Kyrgyz, Parachi, Gawar-Bati and Brahui
+  pinned to their districts); inside a province they are spread over districts
+  by fitting to the majority languages of 45,017 villages in UNEP/GRID's MapX
+  layer (MISTI and CSO/AIMS village lists, c. 2012-15; no licence stated, used
+  as a reference). Hazaragi counts as Dari; Kabul's nahias all take Kabul
+  district's pie (`scripts/afghanistan/language.py`).
 - [bangladesh](scripts/bangladesh/README.md) — four levels (division, zila,
   upazila, union) on the OCHA COD-AB v03 boundaries, whose 507 level-3 units
   are the 495 upazilas and 12 city corporations exactly as the 2022 census
@@ -148,8 +158,9 @@ and share one palette, `scripts/language_colors.csv`.
   "Hindi" from a variety differs by state, so Bihar shows far more Bhojpuri
   than eastern Uttar Pradesh. The palette is `scripts/india/language_colors.csv`,
   hand-editable; the script only appends rows for new groups.
-- [iran](scripts/iran/README.md) — three levels (31 provinces, 429 counties,
-  1,049 districts) on the units of the 1395 (2016) census, with counties from
+- [iran](scripts/iran/README.md) — four levels (31 provinces, 429 counties,
+  1,049 districts, and districts with the 15 over 700,000 split into 66 parts)
+  on the units of the 1395 (2016) census, with counties from
   OCHA COD-AB, whose 429 counties are the census's. 2016 is SCI's census count
   by settlement. 2011 is the 1390 census carried onto the 2016 units village by
   village through the village code both censuses share, so counties split since
@@ -159,10 +170,22 @@ and share one palette, `scripts/language_colors.csv`.
   is a model. Districts are OpenStreetMap's 2026 polygons cut on the county
   lines and regrouped onto the 1395 districts through SCI's 1400 settlement
   file; eight pairs are merged. Tehran's Central District is one unit of 8.7
-  million. Fetcher: `scripts/iran/`. Composition: language at home by province
-  only, from a survey, not a count: maps/languagedots' World Values Survey 2005
-  and 2020 shares (about 4,200 adults, many provinces 10-50 interviews) on the
-  2016 population (`scripts/iran/language.py`).
+  million. Level 4 splits it and the 14 other districts over 700,000 (each one
+  big city) into parts of 0.21-0.68 million in 2024, from the 1395 census's
+  count by city zone on OpenStreetMap's region outlines (Tehran, Mashhad,
+  Isfahan, Karaj, Shiraz, Qom, Kermanshah; Tehran's three biggest regions cut
+  along their nahiye by GHSL), and by GHSL inside the city outline for the eight
+  cities OSM has no regions for (Tabriz, Ahvaz and six more); each part takes
+  its district's figure in every year by its 2016 share
+  (`scripts/iran/level4.py`). Fetcher: `scripts/iran/`. Composition: language at home at
+  every level, on the 2016 census population. In the 12 provinces the Atlas of
+  the Languages of Iran has surveyed (Carleton University; settlement-level
+  researchers' estimates, 2014-2024; under copyright, used as a reference with
+  credit) each district takes the atlas's mix for the people it covers, 27.6%
+  of Iran; everyone else gets their province's World Values Survey 2005 and
+  2020 shares (maps/languagedots, about 4,200 adults). Persian-type local
+  varieties count as Persian; Laki and Hawrami get groups of their own
+  (`scripts/iran/language.py`).
 - [indonesia](scripts/indonesia/README.md) — BPS (main site + 514 regency
   subdomains). Abandoned mid-build — the source site proved too unfriendly, so
   that map was finished by hand instead.
@@ -201,8 +224,11 @@ and share one palette, `scripts/language_colors.csv`.
   matches NSO exactly in every year. The projection carries 2016-2021 migration
   forward, so fast-emptying hill palikas keep emptying. Fetcher:
   `scripts/nepal/fetch.py`.
-- [pakistan](scripts/pakistan/README.md) — three levels (province/territory,
-  district, tehsil) on the 2023 census's own units. PBS's 2023 Table 1 prints
+- [pakistan](scripts/pakistan/README.md) — four levels (province/territory,
+  district, tehsil, and tehsil with the 155 over 500,000 split into 550 parts) on the
+  2023 census's own units. Level 4 is built like India's from the 2023 census's own
+  village and town counts (PBS Tables 31 and 2), villages placed by name on GeoNames and
+  OSM, towns grown on GHSL; `scripts/pakistan/level4.py` has the record. PBS's 2023 Table 1 prints
   every tehsil, taluka, sub-division and sub-tehsil with its 2023 count and its
   2017 count re-tabulated on the same unit, so both years are census counts on
   one boundary set and every province matches PBS's headline total (241.5
@@ -326,3 +352,45 @@ Vijayawada far too small. `scripts/audit_ghsl.py` lists suspects per country.
 > Geo scripts (`build_country.py`, the fetchers) need a working
 > geopandas/shapely stack. On this machine, run them with `C:\Python39\python.exe`
 > — the project venv is broken for geo work.
+
+## Accuracy target (Anita)
+
+The county-level figure is the one that has to be right: "almost always within 10%". That is the
+~1 M scale she assembles regions from. The 2010 column is context, not arithmetic: keep it (growing or
+shrinking is useful to see) but spend no work improving it. The viewer's estimate is a straight line
+through 2020 and 2024 only (`estimate()` in `viewer.js`); 2010 fills the history table and raises
+two warning flags, nothing else. So rank helper1m work by its effect on the 2020 county figure; fix
+matching, back-casting and ratio bugs that serve 2010 when they are cheap or corrupt something else.
+The ASPECT grid error that does move the 2020 county figure: memory reference_aspect_china_grid.
+
+## Notes moved from agent memory (2026-11-30)
+
+Kept as written; some of it overlaps the sections above, and where they differ the sections above are newer.
+
+**Nine countries added 2026-10-02** by parallel agents, one per country: afghanistan, bangladesh, kazakhstan, kyrgyzstan, nepal, pakistan, russia, tajikistan, uzbekistan. Each keeps its own `scripts/<id>/boundaries.json` (build_country.py loads it for countries not in its SHAPEFILES dict) and a `scripts/<id>/README.md` that is the full record. The shared agent brief was a scratchpad file; its rules are summarised in helper1m/README.md "Adding a country". Many raw inputs came from religiondots/data (read only). OSM boundaries replaced stale COD files for Kazakhstan, Tajikistan, Pakistan tehsils and Russia. Open questions she was asked that day: Crimea switch (Russia, off), AJK/GB kept (Pakistan), NSIA vs COD-PS (Afghanistan, NSIA default), Uzbekistan census scaling (on) and an OSM boundary swap, splitting Bangladesh city corporations, Shymkent one unit, Bokhtar separate. See feedback_no_identity_in_requests. Russia got nationality pies on 2026-10-03 (`scripts/russia/ethnicity.py`, 82 groups, both levels); see reference_russia_ethnicity_settlements.
+
+**Pakistan level 4 (2026-11-29, her ask: split tehsils over 500k "like India")**: 155 units into 549 parts from the 2023 census's own village and town counts (reference_pbs_2023_village_counts); record in `scripts/pakistan/level4.py` docstring and its README. Same session: `asia1m/redraw_adm.py` (targets `india`, `pakistan`; `--units` for another helper1m level) made `asia1m/pk_adm.png`, the adm layer with Pakistan's lines (which were COD pak_admin2 districts, not tehsils) swapped for helper1m level 3, for her to paste.
+
+**Splitting units: read `helper1m/SPLITTING.md` first** (method, mistakes, checks; `scripts/split_check.py`). Done that way 2026-11-29/30: Afghanistan level 3 (Kabul by NSIA's nahia counts on OSM nahias, `scripts/afghanistan/level3.py`), Iran level 4 (15 districts over 700k by census zones = municipal regions on OSM, `scripts/iran/level4.py`). She was annoyed (2026-11-29) that she found Pakistan's next problem herself twice: run the whole-country check before reporting a fix.
+
+**Indonesia** — user decided it wasn't worth the effort and built that map manually instead (the BPS site was too unfriendly). Don't invest more there.
+
+**India** (active, started 2026-05) — no post-2011 census exists (next census reference date 1 Mar 2027). Source: IIPS report "Projection of District-Level Annual Population 2012–2031" (Dhar 2022), downloaded to `maps/data/asia1m/FULL_REPORT_WITH_FINAL_TABLES.pdf`. **Table 8** (pp. 31–43) = district total population by sex for 2011/2016/2021/2026/2031, 640 districts; the `S.N.` column = Census 2011 all-India district code (join key). Plan: adm2 from Table 8, adm1 = sum by state, adm3 = proportional downscale of 2011 census PCA subdistrict counts by each district's growth ratio.
+
+2011 boundary vintage confirmed (user chose it over current 2023 boundaries — citypopulation.de uses current shapes, so it does not match). All boundaries (state/district/subdistrict) from SHRUG 2.1 open polygons (devdatalab.org/shrug_download) — one source so the levels nest cleanly; files `state.shp`/`district.shp`/`subdistrict.shp`, keyed by `pc11_state_id`/`pc11_district_id`/`pc11_subdistrict_id`. Join to IIPS Table 8 on (state code, within-state district code). `asia1m/generateIndia.py` renders these onto the asia1m canvas (projection copied verbatim from `generateAsia.py`) as per-layer PNGs for tracing in Aseprite.
+
+Env: the map/geo scripts (`generateAsia.py`, `generateIndia.py`, the India fetcher) run on `C:\Python39\python.exe` — it has working geopandas/cartopy/rasterio. The maps venv was repaired on 2026-10-08 and now imports geopandas, pyproj, shapely and rasterio as well. PyMuPDF (`fitz`) was pip-installed `--user` into Python39.
+
+India is fully built in helper1m — all three levels live in the viewer. `helper1m/scripts/india/fetch.py` extracts Table 8 → `helper1m/data/india/population.csv` (35 states, 640 districts, ~5970 subdistricts; years 2011/2016/2021/2026/2031; codes = SHRUG `pc11_s_id`/`pc11_d_id`, subdistrict code = `pc11_d_id`+`pc11_sd_id` composite). Table 8 quirks handled: its S.N. is a re-sequenced counter (not the census code); it uses a 37-state layout splitting Telangana from AP and Ladakh from J&K — so fetch.py joins Table 8→Table 4 on (census state, district name). adm3 = subdistricts proportionally downscaled from their 2011 census share of the district (source: SHRUG PC11 subdistrict weights CSV, `subdist_pc11_pop_area_key.csv`). `build_country.py` gained geometry simplification (`SIMPLIFY_TOL`) and composite `code_col` (list) support.
+
+**India mother-tongue pies, 2026-10-02.** `countries/india/composition.json` from Census 2011 C-16 at all three levels (sub-district is native, see reference_india_census_geo). 152 groups: a mother tongue gets a colour at 1M speakers nationally or 30% of a sub-district with 10k there; leftovers fold into "Other <language>" or the language's biggest group. Palette `scripts/india/language_colors.csv` is hand-editable, the script only appends. The 99999 town units are placed on the sub-districts their towns stand in (religiondots' in_towns.csv + SHRUG village polygons), and since 2026-10-17 helper1m's level-3 *population* does the same (fetch.py `place_towns`; she spotted Haldia at 119k, now 331k; 212 blocks moved >10%, change list `helper1m/india_town_fix_changes.csv`). Still unmeasured: every block grows at its district's rate since 2011, so fast city-edge blocks read low. Kontur r6 share check done the same day: too noisy at block level to measure that (it would move 94M people, and contradicts the census where growth can't explain it, e.g. Dindori/Shahpura reversed); SHRUG village shapes do nest in their own sub-districts; some city shapes are far too small (Vijayawada (Urban) 7 km² for 1.0M), so counts are right but the drawn shape isn't. **India level 4 (2026-10-17)**, `scripts/india/level4.py` (docstring = record): level 3 with 26 of the 30 sub-districts over 2M split into 142 parts from Census 2011 PCA TV ward/village rows, outlines rough Voronoi cells (she said rough shapes or even dots are fine; populations must be census). Ahmedabad, Surat, Pune City, Nagpur left whole (no 2011 ward map); ~19 cities split off their tehsil but not by ward. See reference-india-census-wards. **2026-10-25: her call, SPLIT_OVER 2M -> 750k, PART_MAX 0.8M -> 0.5M** (she wanted UP's ~1M tehsils split): 252 of 265 units split into 776 parts; PCA TV workbooks for all 175 needed districts now on disk, fetched by `scripts/india/fetch_pca_tv.py` (idno PC11_PCA-TV-<ss><dd>, dd = district's rank within its state, skipping SHRUG's placeholder district 000). Big cities without a 2011 ward map (Kanpur, Agra, Varanasi...) are still one part each. **2026-10-31/11-02, she spotted Bengaluru then Pune:** SHRUG's city polygons can be far smaller than the 2011 corporation (BBMP 488 of 708 km², PMC 88 of 243, PCMC 84 of 171), which put city area in rural taluks and squeezed city people into slivers. level4.py `TOWN_OUTLINES` now draws those towns (plus Vadodara) from DataMeet ward maps, carving the area from sibling sub-districts; level 3 reads the fixed outlines from `data/india/level3.gpkg`. Other ward-mapped cities were checked and left. 2026-11-02 audit (`scripts/audit_ghsl.py`, GHSL 2025 as a suspect list only, since GHSL has its own boundary errors): Delhi's 27 tehsils redrawn from the 2007 ward map by census membership (level4.py REDRAW; level 2 via data/india/level2.gpkg). Vijayawada left (her call). Pakistan city tehsils (Peshawar, Karachi West/Malir, Qasimabad, Mirpur Khas, Chaman City) left unfixed for want of a source line, recorded in its README; Peshawar could be rebuilt from the HDX 2017 UC map plus ECP council lists, which ecp.gov.pk blocks to scripts (she'd fetch them). **Later 2026-11-02, her ask "any city over a million should at least be attempted":** every town over 0.75M without census-ward maps is now split too (level4.py `town_pieces`): Pune and Ahmedabad by equal shares over 2012/2015 delimitation wards drawn on the 2011 census (`EQUAL_WARDS`), the rest (~50 towns) by GHSL 1 km cells capped at 100k/km² (`GHSL_CAP`; GHSL put 300k/km² in Surat). All 265 units split, only Mumbai's P/N ward >1M. Vijayawada still ~150k/km² from its too-small SHRUG polygon. Fixed the same day: Russia's translit table mapped х→k, ц→h, ы→t ("Rtbinsk"). Audit of the other 13 countries in late October: no India-style drop-and-renormalise anywhere; China's 2024 year grows every township at its province's rate, so capitals read 5-9% low (Wuhan 12.6M vs 13.8M); fix would be per-prefecture bulletin ratios raked to province, not done.
+
+**China** (built 2026-09-11, live in the viewer) — four levels down to township: 31 provinces / 365 prefectures / 2,861 counties / 43,655 townships. All four dissolve out of one file, `data/asia1m/china/xiangzhen.shp` (already in the repo, dated April 2018, EPSG:4326), which carries only Chinese names for the four levels — no codes, no population. So the levels nest exactly. Codes are synthetic positional strings (2/4/6/9 digits, each a prefix of the next); `name_cn` keeps the real key. Latin names via pypinyin + an English division word (`scripts/china/names.py`). Vintage ~2016-18: Sichuan still has 4,754 townships, pre the 2019-20 merger.
+
+Two things worth remembering about the shape of the errors. Below province level the raw recovery is off in **matched pairs** — an urban core district short, its neighbouring rural county long by about the same — because those districts annexed populated fringe after 2018 and the grid puts people where they physically live. That is boundary vintage, not a bug, and it does not affect province totals. Separately, Anhui and Sichuan were 4.5% and 3.4% over, and that excess is in ASPECT itself: summing the same grid over the independent OCHA 2020 province outlines puts Anhui 4.8% over too. Checking against a second, independent boundary set is what settled it.
+
+Years are 2010 / 2020 / 2024. The 2024 column exists because the viewer extrapolates from the last two years: on 2010 and 2020 alone it projected a decade of growth forward to 1,456 M for 2026, while China peaked around 2021 and was 1,405 M at end-2025, so every assembled region read ~3.6% high. It comes from provincial year-end population in the China Statistical Yearbook — see reference_nbs_yearbook_tables. No township data exists after 2020, so the recent rate is uniform within each province; the 2010-2020 step is the one carrying real local detail. The boundaries are `xiangzhen.shp`, which is also what asia1m's own China base map was drawn from (commit 6117dd2 → `asiadiv2xchina.png`), so the two match.
+
+**Composition pies, 2026-09-16 (her call to move them here from chinaethnicity).** A country may ship `countries/<id>/composition.json`, declared in meta.json; the viewer draws one pie per unit of the selected level over its shape, sized by the unit's own population, and appends the top groups to the existing hover tooltip. A level the file has nothing for draws nothing (China: province/prefecture/county, not township). Sidebar panel = checkbox + size slider + clickable group list (hiding a group renormalises the pies), saved per country. Pies are on a canvas over the map, `#comp-canvas`, since MapLibre has no wedge. China's file is built by `scripts/china/ethnicity.py` from project_chinaethnicity: it labels every ASPECT cell with the helper1m county it falls in and splits each census county's counts by the grid population of each piece, **not by county name** — the 2018 and 2025 boundary vintages disagree about where urban districts end. Level 2 and 1 sum up through `parent_code`. Only Sansha comes out with no data. Note the two population accountings differ where the census counts a development zone apart from its district (helper1m Kashgar 738k, census county 479k), which is why the pie is sized from helper1m's number and the tooltip shows percentages.
+
+`build_country.py` gained `split_by`, which writes a level as one geojson per adm1 region (China's townships are 92 MB across 31 files, Sichuan the largest at 7 MB), plus per-level `simplify` and coordinate rounding. `viewer.js` loads a split level for the ticked adm1 regions on screen, on map idle. The old cap of 4 regions was removed 2026-10-03 at her request: show everything, and she unticks regions if it lags. It also persists country / level / ticked regions / camera per country in `localStorage` under `helper1m:view` (basemap and fill opacity are global) — she works one province at a time and wants a refresh to land back there. Coarser borders are drawn in a thickness hierarchy, 2.2 / 1.3 / 0.8 over the working level's 0.4, and the density fill sits over the topographic basemap at a slider-controlled opacity rather than being hidden. The sidebar is drag-resizable (100-640 px, saved, a `.narrow` class below 200 px) because she wants it about a third of the old 320 px, and keys 1-4 switch level. Since 2026-09-13 it is on MapLibre 5, with a hover tooltip (name, name_cn, the parent chain walked through parent_code up to adm1, estimate) and a three-way basemap: Streets, Topo, and Elevation, a `color-relief` layer on AWS terrarium tiles whose blue-green-yellow-orange-red-white ramp (positioned anchors: red to white deliberately spans 45% of the range, because a scene's mountains are a long tail) is re-fitted to the elevations on screen — see reference_maplibre_color_relief.

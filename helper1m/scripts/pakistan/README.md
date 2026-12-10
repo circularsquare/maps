@@ -1,14 +1,88 @@
 # Pakistan
 
-Three levels: province/territory (7), district (156), tehsil (542). Years 2017 and 2023, both
-from census counts, both on the 2023 units.
+Four levels: province/territory (7), district (156), tehsil (542), and tehsil with the 155
+units over 500,000 split (936). Years 2017 and 2023, both from census counts, both on the
+2023 units.
 
 ```
 C:\Python39\python.exe helper1m\scripts\pakistan\fetch.py      # download, parse, boundaries, population.csv (a few minutes)
+C:\Python39\python.exe helper1m\scripts\pakistan\localities.py # level 4's inputs: 2023 villages and towns (1 min)
+C:\Python39\python.exe helper1m\scripts\pakistan\geocode.py    # ... placed by name (2 min)
+C:\Python39\python.exe helper1m\scripts\pakistan\level4.py     # level 4 into population.csv (1 min)
 C:\Python39\python.exe helper1m\scripts\build_country.py pakistan
 C:\Python39\python.exe helper1m\scripts\pakistan\check.py      # joins + Kontur comparison
 C:\Python39\python.exe helper1m\scripts\pakistan\language.py   # mother-tongue pies (seconds)
 ```
+
+fetch.py runs level4.py at its end; localities.py and geocode.py need running again only
+after the boundaries change.
+
+## Level 4: big tehsils split (`level4.py`, 2026-11-29)
+
+Her ask: split the tehsils over 500,000, as India's level 4. Every level-3 unit over 500,000
+in 2026 (the viewer's line through 2017 and 2023) becomes parts of 0.10 to 0.55 million
+(median 0.31M; 550 parts from 155 units); the rest are carried whole (code + `-00`). Parts
+add up to their unit exactly in both years. The level4.py docstring is the full record.
+
+- **The census has small areas, and counts for them.** PBS's 2023 "Detailed Results (Excel
+  Format)" (`https://www.pbs.gov.pk/result-excel/`) has, per province,
+  **Table 31**, every rural mauza / deh / village with its 2023 count, under its qanungo halqa
+  and patwar circle (Sindh: supervising tapedar circle, tapedar circle), and **Table 2**,
+  every urban locality (corporation, committee, cantonment) with its 2023 and 2017 counts,
+  a corporation once per tehsil and Karachi's district corporations once per sub-division.
+  Table 33 has urban counts by census charge and circle, but numbered, with no place, so it
+  is not used. `localities.py` reads 45,441 villages (147.4M) and 657 town rows (93.9M).
+  Checks: towns add up to Table 1's urban count in every tehsil; villages to Table 1's rural
+  count within the 1.04M counted by head only (Rojhan 55,066, Palas 40,752, Kuchlak 36,758
+  short) and a few PBS sums that are off.
+- **Reading Table 31.** Rows are a tree listed in order, each group row the sum of its
+  members, but which rows are groups is not always in the name ("PANJGUR" under PANJGUR
+  SUB-DIVISION, KP sub-divisions holding tehsils the census does not count apart, TOHMULK UC
+  holding other UCs). localities.py reads each tehsil as whatever tree makes every count add
+  up. 17 tehsils add up no way at all (PBS's own sums off by 0.1-2%: Khanewal, Layyah, Kot
+  Addu, Nankana Sahib, Abbottabad...); those are read by type word alone.
+- **Placing villages** (`geocode.py`): PBS publishes no coordinates and no mauza map, so each
+  village is found by name among GeoNames (150,000 places, NGA romanisations, CC BY 4.0) and
+  OSM places inside its own tehsil: chaks by number and canal branch ("CHAK 313/JB" is
+  "Chak Three Hundred Thirteen Jhang Branch"), other names spelled alike or with the same
+  consonants. 62% of rural people are placed by their own name, 35% at the median of their
+  circle's placed villages, 2% not placed (spread by GHSL). A namesake more than 15 km from
+  its circle's other villages is dropped. About 88% of placed villages fall inside their
+  tehsil's outline; the rest are pulled to its edge.
+- **Towns** are grown on GHSL 2025 (1 km) from their place, all of a tehsil's at once and
+  fairly (the one furthest from its count takes the free cell beside it nearest its start), into cells
+  of 2,000+ per km2 only, until their cells hold their census count. A town over 500,000 is
+  cut into its cells and bisected (parts named by direction: "Lahore MCorp north 2"); one
+  over 200,000 is a part of its own; the rest go in with the villages, which are bisected at
+  the population median.
+- **Karachi** gets census-sized parts: each district's corporation is counted per
+  sub-division (Gulberg 0.61M, New Karachi 1.17M ...), each placed at its namesake
+  neighbourhood and grown on GHSL. The README's old caution stands: the census's
+  sub-division lines are unknown, so these shapes are GHSL's guess around a named place.
+- **2017**: a town's own 2017 count where its 2017-23 rate is between -2% and +7% a year
+  (Table 2's 2017 is on the 2017 limits for some: Rawalpindi MCorp doubles); the rest share
+  the remainder in proportion to 2023.
+- **Azad Kashmir and Gilgit-Baltistan** are not in PBS's tables: Muzaffarabad (0.54M), the
+  one unit there over 500,000, is split by GHSL alone.
+- **Parts are in one piece** (her ask, 2026-11-29, after a Karachi part came out as three
+  separate squares; 98 of 549 parts were in pieces). Grouping first grouped places by
+  position alone; now it only joins places whose land touches, towns grow round through
+  side neighbours, and big villages (20,000+, Karachi's dehs) grow on GHSL like towns. 5
+  parts are left in pieces, all in units that are in pieces themselves (Dera Ghazi Khan,
+  Sadiqabad, Dir, Malir's islands).
+- **A town in clusters** (her ask, 2026-11-29: Raiwind packed most of its people into the
+  southern corner). Raiwind is all Lahore MCorp (no villages), but the MCorp grew over one
+  cluster of dense cells holding 21% of its count, then stopped, and its 1.08M were squeezed
+  into those 57 cells. Now, in a unit with under 5% village people, a town over 500,000 that
+  runs out of dense cells beside it starts again from the nearest free dense cell (216 cells,
+  91% of its count). The four Raiwind parts now each hold within 10% of what GHSL has on
+  their land; before, the northern one had 289k on land GHSL puts 835k on. Also changed:
+  Model Town, Shalimar, Latifabad, Karachi Central and East (550 parts). Not done where
+  there are villages: Jhang MC jumped 25 km onto a village cluster.
+- **Approximate:** part outlines are Voronoi cells around village places and town cells, so
+  edges are blocky and a misplaced village moves a little land, not people; town shapes are
+  GHSL's. Unplaced towns (26, the largest Bulaida MC 69k) start from the densest free cell of
+  their tehsil.
 
 ## Mother-tongue pies (`language.py`)
 
@@ -149,6 +223,14 @@ every district and province figure is an exact sum.
   figures themselves are exact sums of published counts; the only error the map can carry is a
   boundary that does not match the census unit, and the Kontur test cannot separate that from
   its own urban bias.
+- **District lines against COD-AB v01** (2026-11-29, asked when asia1m's adm layer moved from COD
+  districts to these units): where both draw a district line, 60% of its length is within 500 m of
+  the other and 85% within 2 km. Neither is clearly closer to the census. Table 1 areas: COD's
+  districts median 2.9% off, ours 4.1%; at tehsil level ours 8.6%, COD's 9.8%. GHSL people inside
+  each district against its count: 7.0% against 7.2%. Villages found once by name on GeoNames, in
+  the district Table 31 lists them under: the sets disagree on 278 of 12,549, COD right on 164; at
+  tehsil level on 720, ours right on 395. The biggest district differences are in Balochistan (Sibi
+  with Lehri, Kachhi, Kharan / Washuk, Mastung) and Karachi.
 - GHSL 2025 (`scripts/audit_ghsl.py pakistan`, 2026-11-02) and Table 1's own areas, unit by unit,
   flag the boundary cases listed under Known weaknesses (Peshawar, Karachi West / Malir,
   Qasimabad, Mirpur Khas, Chaman City, Sukkur City). No source for better lines was found, so the
@@ -158,7 +240,7 @@ every district and province figure is an exact sum.
 
 - **Karachi is seven units** of 2.3 to 3.9 million at tehsil level, and Quetta City + Sariab is
   1.9 million. Lahore City (4.1M), Faisalabad City (3.7M) and Rawalpindi (3.7M) are single census
-  tehsils.
+  tehsils. All of them are split at level 4.
 - **Fast growth between the two counts extrapolates.** 43 tehsil units grew over 5% a year
   2017–23, mostly ex-FATA (Razmak 21%), Kohistan (Bankand Ranolia 24%, while neighbouring Palas
   fell 4.5% a year — a reallocation between the two counts more than real change) and western
@@ -241,6 +323,13 @@ every district and province figure is an exact sum.
 - `crosswalk.py` — every hand decision, with its reason. `ajk_gb.py` — AJK and GB figures.
 - `prep_boundaries.py` — writes `data/pakistan/boundaries/adm{1,2,3}.gpkg` and `crosswalk.csv`.
 - `check.py` — join and Kontur checks, writes `data/pakistan/check_kontur_adm{1,2,3}.csv`.
+- `localities.py` — Tables 31 and 2 (2023) -> `data/pakistan/rural_localities.csv`,
+  `urban_localities.csv`; raw workbooks in `data/pakistan/raw/table_{31,2}_*.xlsx`.
+- `geocode.py` — places them -> `rural_points.csv`, `urban_points.csv`; GeoNames in
+  `data/pakistan/raw/geonames_PK.zip`.
+- `level4.py` — level 4 -> `data/pakistan/level4.gpkg`, `level4_parts.csv` (every village,
+  town and GHSL cell behind each part) and the level-4 rows of `population.csv`. GHSL is read
+  from `trainworld/data/raw/worldplan/GHS_POP_E2025_GLOBE_R2023A_54009_1000_V1_0.tif`.
 - `data/pakistan/raw/osm_pk_places.json` — OSM place nodes, fetched once by hand to locate
   sub-tehsil headquarters; not needed for a rebuild.
 

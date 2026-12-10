@@ -55,7 +55,9 @@ KIND95 = {"1": "ostan", "2": "county", "3": "bakhsh", "4": "dehestan", "5": "cit
           "6": "abadi", "8": "abadi"}
 
 
-def read95(nn):
+def read95(nn, zones=False):
+    """zones=True keeps the zone rows of zoned cities as kind 'zone' (level4.py); `zone` is then
+    the city's own unit code."""
     import openpyxl
 
     wb = openpyxl.load_workbook(path95(nn), read_only=True)
@@ -70,11 +72,13 @@ def read95(nn):
         rec = str(r[11]).strip()
         kind = KIND95[rec]
         if kind == "city" and r[12] not in (None, ""):
-            continue  # a zone (mantaqe) of a zoned city; the city's own row carries the total
+            if not zones:
+                continue  # a zone (mantaqe) of a zoned city; the city's own row carries the total
+            kind = "zone"
         out.append({"kind": kind, "ost": r[0], "cty": r[2] or "", "bkh": r[4] or "",
                     "unit": r[6] or "", "abadi": r[9] or "",
                     "name": {"ostan": r[1], "county": r[3], "bakhsh": r[5], "dehestan": r[7],
-                             "city": r[7], "abadi": r[10]}[kind],
+                             "city": r[7], "zone": r[7], "abadi": r[10]}[kind],
                     "ctyname": r[3], "bkhname": r[5], "unitname": r[7],
                     "rec": rec, "zone": r[12], "swdiv": r[13],
                     "pop": _num(r[15]), "hh": _num(r[14])})

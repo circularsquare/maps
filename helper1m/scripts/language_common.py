@@ -24,17 +24,10 @@ unit with at least ABS_MIN people there (India's rule, scripts/india/language.py
 national bar as a share so it scales with the country). Everything else folds into "Other
 languages", whose title names what it holds. A per-country `keep` set forces a group.
 
-IRAN (not built yet; helper1m's Iran is scripts/iran/). languagedots' `ir.csv` is per province,
-geo_id = the English province name (31: "Alborz" ... "Zanjan", 1395/2016 census provinces), labels
-mapped by `taxonomy/ir2020.py`, 79,926,270 people. A scripts/iran/language.py needs only:
-    ir2020 = lc.ld_module("ir2020"); df = pd.read_csv(lc.LD_NORM / "ir.csv")
-    code = {<geo_id>: <helper1m adm1 code>}   # by name, every one checked, all 31 used
-    for r in df.itertuples():
-        node = ir2020.resolve(r.source_category)          # None for "No answer" (not in ir.csv)
-        if node: comp.add(1, code[r.geo_id], node, r.count)
-    comp.write(label="Language at home (survey)", year="2005-20", pop_year=2016, ...)
-It is a World Values Survey proxy (about 4,200 adults, waves 5 and 7 pooled), so say so in the
-label or titles as Afghanistan does; province level only.
+Afghanistan and Iran (2026-11-30) also bring a second source of their own to reach districts:
+UNEP/GRID's MapX village layer and the Atlas of the Languages of Iran. They resolve to the same
+node ids, plus non-node groups through add_extra (Iran's Laki and Hawrami); see each country's
+README, "Language pies".
 
 COLOURS. One palette for every country built here, `scripts/language_colors.csv`, keyed by
 languagedots node id, so Pashto is the same colour in Pakistan, Afghanistan and Iran. A row the

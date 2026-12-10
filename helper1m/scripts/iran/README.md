@@ -1,7 +1,8 @@
 # Iran
 
-Three levels on the units of the 1395 (November 2016) census: 31 provinces (ostan), 429 counties
-(shahrestan) and 1,049 districts (bakhsh; 1,057 census districts, eight pairs merged). Years
+Four levels on the units of the 1395 (November 2016) census: 31 provinces (ostan), 429 counties
+(shahrestan), 1,049 districts (bakhsh; 1,057 census districts, eight pairs merged), and the
+districts again with the 15 over 700,000 in 2024 split into 66 parts (level 4, below). Years
 2011 (1390 census, carried onto the 2016 units), 2016 (1395 census) and 2024 (SCI's 1403
 provincial estimate, spread over counties and districts by a model). The viewer's current-year
 estimate is the line through 2016 and 2024.
@@ -15,12 +16,16 @@ helper1m\scripts\iran\osm_admin.py     # -> data/iran/osm_admin.gpkg (admin poly
 helper1m\scripts\iran\osm_places.py    # -> data/iran/osm_places.gpkg (47,814 place nodes)
 helper1m\scripts\iran\fetch.py         # provinces + counties (writes counties.csv the first time)
 helper1m\scripts\iran\bakhsh.py        # district polygons -> data/iran/boundaries/adm{1,2,3}.gpkg
-helper1m\scripts\iran\fetch.py         # again: now adds level 3
+helper1m\scripts\iran\city_regions.py <pbf>  # -> data/iran/city_regions.gpkg (admin levels 9-10)
+helper1m\scripts\iran\fetch.py         # again: now adds level 3, and level 4 (level4.py)
 helper1m\scripts\iran\check.py
 helper1m\scripts\build_country.py iran
+helper1m\scripts\iran\language.py      # composition pies; fetches the atlas once (--fetch to redo)
 ```
 
 The .pbf was deleted after the two OSM scripts ran (2026-10-06); the two gpkgs are kept.
+`city_regions.py` ran on a fresh Geofabrik extract of 2026-11-29, also deleted after;
+`level4.py` alone rebuilds level 4 from `city_regions.gpkg` (a few minutes).
 `bakhsh.py` takes a few minutes (the overlay and the Wikidata name lookups, cached in
 `data/iran/raw/wikidata_*.json`). Everything else runs in under a minute.
 
@@ -198,6 +203,75 @@ English name anywhere; those parts are rough letter-for-letter romanisations mar
 ("Ruddsht District*"), since Persian script leaves out short vowels. Persian names (SCI's
 spelling) are in `name_cn`.
 
+## Level 4: districts over 700,000 split (level4.py, 2026-11-29)
+
+Every district over 700,000 in 2024 (her number) is split into parts; the other 1,034 are
+carried whole as code + `-00`. The 15 split are each one big city with its suburbs and villages.
+Parts are code + `-01`, `-02`, ... with `parent` the district (`data/iran/level4.gpkg`,
+`level4_parts.csv` lists every piece behind a part, `level4_regions.csv` every city region with
+its count against GHSL). SPLITTING.md has the method; `level4.py`'s docstring the details.
+
+**Counts: the 1395 census by city zone.** The settlement file counts every zoned city zone by
+zone (`ShahrTop` filled; `census.read95(nn, zones=True)` keeps those rows). The zones are the
+municipal regions (mantaqe) with the same numbers: Tehran's 22 add to 8,693,706 and region 4's
+919,001 is the 1395 figure Persian Wikipedia gives for the municipality's region 4. **Outlines: OpenStreetMap's region polygons**
+(`admin_level=9`, and `10` for Tehran's nahiye), pulled from the extract by `city_regions.py`.
+
+| district | city | parts | counts | outlines |
+|---|---|---:|---|---|
+| IR028015-02 | Tehran | 20 | 22 census zones | 22 OSM regions; regions 2, 4 and 5 (over 700,000 alone) cut along their OSM nahiye (9, 9, 7), the region's count shared by GHSL |
+| IR024019-05 | Mashhad | 7 | 13 census zones (1-12, Samen) | 13 OSM regions |
+| IR012011-03 | Isfahan | 4 | 15 census zones | 15 OSM regions |
+| IR001003-01 | Karaj | 5 | census zones 1, 2, 4-10; zones 11 and 12 (169,809) on region 3 | 10 OSM regions (OSM has 1-10, the census 1, 2, 4-12) |
+| IR006028-05 | Shiraz | 4 | OSM's population tags: the 1395 count on today's 11 regions (sum within 2 of the census city) | 11 OSM regions |
+| IR023001-03 | Qom | 4 | 8 census zones | 8 OSM regions |
+| IR014007-04 | Kermanshah | 2 | 8 census zones | 8 OSM regions |
+| IR005019-03 | Tabriz | 4 | city count by GHSL | OSM city polygon in 1 km GHSL cells |
+| IR015003-02 | Ahvaz | 4 | same | same |
+| IR029017-04 | Urmia | 2 | same | same |
+| IR028013-02 | Shahriar | 2 | same; Andisheh, Baghestan and five more towns on their OSM outlines | same |
+| IR007009-05 | Rasht | 2 | same | same |
+| IR030010-03 | Yazd | 2 | same | same |
+| IR026019-01 | Zahedan | 2 | same | same |
+| IR010002-04 | Bandar Abbas | 2 | same | same |
+
+The eight cities in the lower rows have zone counts in the census (Tabriz 10, Ahvaz 8, Urmia 5,
+...) but OSM draws no regions for them and no open outlines were found (a search for Tabriz's
+ten regions found only maps inside papers), so their city count is spread by GHSL 2025.
+
+Other towns in a district (Kamalshahr, Mohammadshahr, Baharestan, Sardrud, ...) sit on their OSM
+city polygon with their census count. The rest of a district (its villages, towns OSM has no
+outline for such as Sadra by Shiraz, and the nomads' share) is the district total minus all
+that, spread by GHSL over the land left; that land goes to the nearest part through touching
+land, so each part gets the countryside beside it.
+
+**Grouping.** Whole regions, towns and city cells are bisected at the population median until
+each group is at most 650,000 in 2024 (under 700,000 so a part stays under the line a few years
+past 2024); a region is never cut unless it alone is over 700,000. Groups under 120,000 join a
+touching group. Names say what is in a part: "Tehran Regions 9, 21 and 22", "Tehran Region 4
+west", "Karaj Region 6, with Kamalshahr", "Tabriz northeast", "Mashhad Regions 10 and 12, with
+nearby villages" (a part whose people are 15%+ outside any city or town). `name_cn` is the
+Persian equivalent.
+
+**Years.** Each part's share is its 2016 count (census zones and towns; GHSL shares for cells and
+the rest), and the district's figure in 2011, 2016 and 2024 is shared by those shares, largest
+remainder. Parts sum exactly to their district in every year (asserted), and every part of a
+district moves at the district's rate: nothing below the district has its own 2011 or 2024.
+Mashhad's region 12 (Elahiyeh, 84,000 in 2016) has grown fast since, so its part is probably low
+in 2024.
+
+**Result** (2026-11-29): 66 parts, 0.21-0.68 million in 2024 (median 0.45), all inside 0.2-0.7.
+`split_check.py iran 4 2016`: 3 parts in pieces, all in districts that are themselves in pieces
+(the extra bits are islands of the district outline); compactness median 0.39, one part under
+0.1 (Isfahan Regions 1, 2, 5, 9, 11 and 13 at 0.07: six whole regions in one long band, with
+region 13's ragged edge where OSM's district line cuts it). GHSL gap: 10 parts off GHSL by
+100,000+ and 60%+, all in Tehran and Mashhad and all whole census regions, so the counts are
+SCI's own and the gap is GHSL's: it puts about 1,000 people per km2 on Tajrish, the core of
+Tehran's region 1 (488,000 counted in 2016, 57,000 by GHSL), and about 30,000 per km2 around
+Vanak in region 3 (regions 3 and 6: 582,000 counted, 1.34 million by GHSL). In Mashhad the census
+has about twice GHSL's people in regions 2 to 6 in the east, and a ninth of GHSL's in region 12
+in the new west. Land was not moved to match GHSL. Region by region in `level4_regions.csv`.
+
 ## Checks (check.py, 2026-10-06)
 
 - **Totals.** 2016: 79,926,270, SCI's published total, at every level; provinces equal the
@@ -224,8 +298,8 @@ spelling) are in `name_cn`.
 ## Known weaknesses
 
 - **2024 inside a province is a model** (above). The provinces are SCI's.
-- **Big cities are one district each.** Tehran county's Central District is 8.7 million, Mashhad's 3.3
-  million; city zones (mantaqe) are counted in the 1395 file but have no open polygons.
+- **Big cities are one district each** at level 3 (Tehran county's Central District is 8.7
+  million in 2016); level 4 splits them, below.
 - **Counties are 2016's.** About 40 counties created since (Eshqabad, Jarquyeh, Kuhpayeh, Harand,
   Dashtiari, ...) are inside their 2016 county. At district level many of them show up, because
   they were districts in 2016.
@@ -234,6 +308,80 @@ spelling) are in `name_cn`.
   summer residents). Carried into 2024 at half pace.
 - **Nomads** (48,798 in 2016) are spread pro rata over their county's districts.
 - **Thirteen district names** are rough romanisations (marked `*`).
+
+## Language pies (`language.py`)
+
+Built 2026-11-30, at every level, on the 1395 (2016) census population (79,926,270; every unit's
+pie total equals its 2016 figure). "Doesn't have to be perfect, these are just references"
+(Anita): the atlas part is researchers' estimates, the rest a small survey.
+
+**Sources.**
+- **Atlas of the Languages of Iran (ALI)**, Anonby, Taheri-Ardali et al., Geomatics and
+  Cartographic Research Centre, Carleton University (iranatlas.net). The site says "Materials are
+  under copyright"; used here as a reference with credit. Its CouchDB is open to read
+  (`https://iranatlas.net/db/`, Mango `_find` with a field list). For each settlement of the
+  provinces it has surveyed it holds a census population and a list of language varieties with
+  the percentage of people speaking each: field researchers' estimates, dated 2014-2024, not
+  counts. Two place schemas: a newer one (Gilan, Khuzestan, Lorestan, Kohgiluyeh and
+  Boyer-Ahmad) with 2016 census codes and population, and an older one (Bushehr, Chaharmahal
+  and Bakhtiari, Hamadan, Hormozgan, Ilam, Isfahan, Kermanshah, Kurdistan) with 1390 census
+  codes and the 2011 population (checked: its settlements sum to 0.95 of their districts' 2011
+  people and 0.90 of 2016). `--fetch` writes `data/iran/raw/ali/` (varieties.json,
+  places1.json, places2.json; 18 MB, gitignored); 21,145 settlements with a distribution.
+- **World Values Survey** 2005 and 2020, as `maps/languagedots` pooled it per province (record
+  `languagedots/sources/ir.md`; about 4,200 adults, many provinces 10-50 interviews).
+
+**Method, per district (level 3).**
+- Each atlas settlement goes to a district: newer-schema ones by their 1395 province + county
+  + district code through `bakhsh_units.csv` (11,707), the rest by their point in the district
+  polygons (8,644), and 794 with no point by their 1390 code through `carry_1390.csv`. Where
+  both codes and a point exist they agree for 99.0% of the people.
+- Rows that are province, county, district or dehestan totals are skipped. Lorestan's two zoned
+  cities (Khorramabad, Borujerd) carry `ShahrTop` on their total rows and have no zone rows with
+  a distribution, so nothing counts twice.
+- A settlement's "mixed" and "unknown" shares count as not covered. A district's covered
+  fraction is its covered settlement people over its own census population of the same year,
+  capped at 1 (12 districts read 1.05-1.25, villages and district lines not quite agreeing).
+- Pie = covered fraction x the atlas's mix of the district + the rest x the province's WVS
+  shares, on the district's 2016 population, rounded by largest remainder.
+- Level 4: code-00 units copy their district; the parts of the 15 split districts take their
+  district's pie on their 2016 population. Counties and provinces are sums.
+
+**Coverage** (share of the province's people on atlas figures): Kurdistan 99.6%, Chaharmahal and
+Bakhtiari 99.3%, Lorestan 98.8%, Khuzestan 98.3%, Gilan 97.3%, Ilam 97.3%, Hamadan 96.6%,
+Kohgiluyeh and Boyer-Ahmad 95.6%, Isfahan 95.4%, Hormozgan 91.9%, Bushehr 80.7% (Bushehr city is
+half "mixed"), Kermanshah 17.0% (Kermanshah city, Paveh, Javanrud and others have no estimates
+yet). 22.1 million people, 27.6% of Iran. The other 19 provinces (Tehran, the Azerbaijans,
+Khorasan, Fars, Kerman, Sistan and Baluchestan, Mazandaran, Golestan...) stay on WVS, one mix per
+province.
+
+**Grouping of the atlas's varieties** (`VARIETY`; the script stops on any variety not listed).
+- **Persian**: standard and Tehrani-type Persian and the Persian-type local varieties, as WVS
+  respondents filed them: the Isfahan, Kashan, Hamadan and Khuzestan Persian dialects,
+  Dezfuli, Shushtari, Behbahani, Dehkordi and Chaharmahali, Bandari and the Hormozgan coast
+  and island varieties, Bushehri, Dashtestani, Tangestani and the other Bushehr varieties, and
+  Larestani (Achomi, Evazi, Lari, Lamerdi).
+- **Luri** (Luri and Bakhtiari, one group as in WVS): Bakhtiari, Northern and Southern Lori,
+  Boyerahmadi, Bahmei, Silakhori and the Kohgiluyeh and Khuzestan Lori varieties.
+- **Kurdish (Southern, or not specified)**: Southern Kurdish, Kalhuri, Ilami, Kurdali and the
+  other Kermanshah and Ilam varieties, together with WVS's single "Kurdish" answer elsewhere.
+- **Central Kurdish (Sorani)** apart, from the atlas only. Northern Kurdish is kept apart too,
+  but the atlas finds only 10,000 (in Gilan), so it folds into Other.
+- **Laki** and **Hawrami (Gorani)**: their own groups (helper1m keys `laki`, `hawrami`;
+  languagedots has no node for either).
+- Gilaki (all Gilaki varieties, Rudbari), Talysh, Azerbaijani (all Turkic, Qashqai included),
+  Arabic (all varieties), Balochi (with Koroshi), Armenian, Aramaic, Mandaic, Hazaragi.
+- **Other**: the Central Plateau languages (Raji, Gazi, Naini, Natanzi, Khunsari and others),
+  Tati, the Bashkardi-area Gal varieties, Shahrichi, Kholosi, Fereydan Georgian.
+
+**Result** (2016): Persian 58.7%, Azerbaijani 16.0%, Luri 6.0%, Mazandarani 4.7%, Kurdish
+(Southern or not specified) 4.0%, Arabic 2.2%, Balochi 2.1%, Other 2.0%, Central Kurdish 1.6%,
+Gilaki 1.3%, Laki 0.8%, Talysh 0.25%, Hawrami 0.2%, Turkmen 0.15%. Against WVS alone Gilaki falls
+from 2.0 to 1.1 million: the atlas puts Rasht at 55% Persian, 37% Gilaki.
+
+**Calls someone might reverse.** Larestani and the coastal varieties as Persian; Southern
+Kurdish merged with WVS's undivided Kurdish; mixed and unknown shares sent to WVS rather than
+dropped; the older schema's population read as 2011 (by the check above).
 
 ## Searched and not used
 
@@ -259,3 +407,5 @@ spelling) are in `name_cn`.
 - `bakhsh.py` — district polygons and units; `bakhsh_units.csv`, `bakhsh_pieces.csv` (every OSM
   piece, its 1400 district, where it went).
 - `check.py` — the checks above.
+- `city_regions.py` — OSM city regions and nahiye (admin levels 9-10) out of the extract.
+- `level4.py` — level 4 (districts over 700,000 split); run by `fetch.py` too.

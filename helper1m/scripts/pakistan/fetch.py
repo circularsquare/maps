@@ -10,6 +10,9 @@ Steps
   3. prep_boundaries.py -> data/pakistan/boundaries/adm{1,2,3}.gpkg + crosswalk.csv.
   4. Sum census units onto the boundary units -> data/pakistan/population.csv
      (code, level, year, pop), years 2017 and 2023, every level an exact sum of the one below.
+  5. Level 4 (level4.py): level 3 with the units over 500,000 in 2026 split, from the
+     localities that localities.py reads and geocode.py places (run both after a change to
+     the boundaries; level4.py alone rewrites level 4 in population.csv).
 """
 
 import os
@@ -140,6 +143,11 @@ def population(df):
         for code, r in s.iterrows():
             rows.append({"code": code, "level": level, "year": 2017, "pop": int(r.pop17)})
             rows.append({"code": code, "level": level, "year": 2023, "pop": int(r.pop23)})
+    # level 4: level 3 with the units over 500,000 (2026) split (level4.py; its inputs come
+    # from localities.py and geocode.py, run those first after a boundary change)
+    import level4
+    l3 = [(r["code"], 3, r["year"], r["pop"]) for r in rows if r["level"] == 3]
+    rows += [{"code": c, "level": lv, "year": y, "pop": p} for c, lv, y, p in level4.build(l3)]
     out = pd.DataFrame(rows).sort_values(["level", "code", "year"])
     out.to_csv(os.path.join(DATA, "population.csv"), index=False)
     for level in (1, 2, 3):

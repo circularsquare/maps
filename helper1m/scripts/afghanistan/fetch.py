@@ -22,7 +22,9 @@ Inputs, all in helper1m/data/afghanistan/:
   kontur_adm2.csv                           from kontur.py (Kaldar split)
 and religiondots/data/raw/af/afg_admpop_adm2_2026.csv (COD-PS 2026, read only).
 
-Writes helper1m/data/afghanistan/population.csv (code, level, year, pop).
+Writes helper1m/data/afghanistan/population.csv (code, level, year, pop), with level 3
+(the districts, Kabul split into its nahias) from level3.py, which also writes
+data/afghanistan/level3.gpkg.
 """
 from __future__ import annotations
 
@@ -194,11 +196,15 @@ def main():
     ap.add_argument("--source", choices=["nsia", "codps"], default="nsia")
     args = ap.parse_args()
     rows = nsia_rows() if args.source == "nsia" else codps_rows()
+    # level 3: the districts with Kabul (AF0101) split into its nahias (level3.py)
+    import level3
+    rows += level3.build([r for r in rows if r[1] == 2])
     for y in sorted({r[2] for r in rows}):
         n1 = sum(r[3] for r in rows if r[1] == 1 and r[2] == y)
         n2 = sum(r[3] for r in rows if r[1] == 2 and r[2] == y)
-        print(f"  {y}: provinces {n1:,}  districts {n2:,}")
-        assert n1 == n2
+        n3 = sum(r[3] for r in rows if r[1] == 3 and r[2] == y)
+        print(f"  {y}: provinces {n1:,}  districts {n2:,}  level 3 {n3:,}")
+        assert n1 == n2 == n3
     rows.sort(key=lambda r: (r[1], r[0], r[2]))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with OUT.open("w", newline="", encoding="utf-8") as f:

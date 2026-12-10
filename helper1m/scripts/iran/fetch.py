@@ -391,6 +391,9 @@ def main():
     if lvl3.exists():
         import bakhsh
         rows += bakhsh.population_rows(bakhshs95, counties95, carried, nomads90, c11, c16, c24)
+        # level 4: districts over 700,000 in 2024 split into parts (needs city_regions.gpkg)
+        import level4
+        rows += level4.build([r for r in rows if r[1] == 3])
 
     with open(DATA / "population.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)

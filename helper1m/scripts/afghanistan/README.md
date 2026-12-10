@@ -1,6 +1,7 @@
 # Afghanistan
 
-Two levels on COD-AB v03 boundaries: 34 provinces and 401 districts. Figures
+Three levels on COD-AB v03 boundaries: 34 provinces, 401 districts, and the
+districts again with Kabul district split into its nahias (level 3). Figures
 are NSIA's settled-population estimates for the solar years 1403, 1404 and
 1405 (starting March 2024, 2025, 2026; stored as 2024, 2025, 2026), so the
 viewer's 2026 estimate is NSIA's own 1405 figure and its line runs through
@@ -14,6 +15,8 @@ python prep_boundaries.py   # COD-AB v03 -> data/afghanistan/boundaries/adm{1,2}
 python kontur.py            # Kontur hexes summed per district -> data/afghanistan/kontur_adm2.csv
 python make_mapping.py      # only to regenerate nsia_to_cod.csv (it is checked in)
 python fetch.py             # -> data/afghanistan/population.csv  (--source codps for COD-PS)
+                            #    runs level3.py too (alone it rewrites level 3 only)
+python ../split_check.py afghanistan 3 2026
 python ../build_country.py afghanistan
 python check.py
 python language.py          # optional: composition pies -> countries/afghanistan/composition.json
@@ -21,36 +24,111 @@ python language.py          # optional: composition pies -> countries/afghanista
 
 All with `C:\Python39\python.exe`. Everything runs in under a minute.
 
-## Language pies (`language.py`): a proxy, province level only
+## Level 3: Kabul split into its nahias (`level3.py`, 2026-11-29)
 
-No census since 1979 and no open survey gives language below the national level, so this is
-`maps/languagedots`' Afghanistan figure, read as it stands (`data/normalized/af.csv`, mapped by
-its `taxonomy/af2007.py`; its record is `languagedots/sources/af.md`). It is the Ministry of
-Rural Rehabilitation and Development's provincial profiles (c. 2006-07): the share of each
-province's people living in villages where most people speak each language. Everyone in a
-village counts under its majority language, so minorities in mixed villages vanish, and
-Hazaragi is inside Dari because the profiles never name it. languagedots applies the shares to
-NSIA's 1404 settled population, which is helper1m's 2025 column, so every province's pie total
-equals its 2025 figure (ratio 1.000 in all 34). Kabul city and Herat have no usable figure of
-their own and are split 93/7 Dari/Pashto by the Asia Foundation's 2006 national shares; the
-Pamiri languages, Kyrgyz, Parachi, Gawar-Bati and Brahui are published speaker estimates.
+Kabul district (AF0101, 5,532,865 in 2026) is the only district over 700,000 that
+Anita asked to split; Herat's provincial centre (AF2701, 810,659) is left whole.
+Every other district is carried as itself, code + `-00`; Kabul's parts are
+`AF0101-NN`, NN the nahia number (the merged part takes 16).
 
-- **Province only.** The profiles are per province; nothing splits them by district, so the
-  district level draws no pies.
-- **Codes.** languagedots' AF01-AF34 are religiondots' join of NSIA to COD-AB's pcodes, the same
-  codes as helper1m's v03 provinces; `language.py` checks each against its name (six spell
-  differently: Herat/Hirat, Helmand/Hilmand, Paktia/Paktya, Panjshir/Panjsher, Sar-e Pol/Sar-e-Pul,
-  Jowzjan/Jawzjan).
-- **"Not described"** (3.18 million, pale grey) is kept as a group: the part of each province
-  the profile leaves out, and all of Takhar and Kunduz, whose profiles give no usable figure.
-  languagedots leaves it undrawn; here it keeps each pie's percentages a share of the whole
-  province. Click it in the legend to hide it and see the described part alone.
-- **Groups:** Dari 45.3%, Pashto 37.0%, Not described 9.1%, Uzbek 4.4%, Pashai, Turkmen, Brahui,
-  Nuristani languages, Balochi, "Balochi or Dari (one figure)" (Kandahar and Helmand),
-  "Turkmen or Uzbek (one figure)" (Herat), and Other languages (the profiles' own "other" plus
-  Shughni, Wakhi, Gawar-Bati, Munji, Parachi, Sanglechi, Kyrgyz, Ishkashimi, each under 0.1% of
-  the country and under 30% of its province). Grouping and colours: `scripts/language_common.py`
-  and `scripts/language_colors.csv`, shared with Pakistan.
+- **Counts: NSIA's own.** Each year's publication has Table 7, "Settled population
+  of Kabul City by District and Sex" (1403 PDF p. 37, 1404 workbook sheet
+  `نواحی کابل`, 1405 PDF p. 38), copied into `kabul_nahias.csv` (2025 column
+  checked against the workbook by `level3.py`). It lists nahias 1-17, and they sum
+  exactly to NSIA's Kabul provincial centre, which is all of AF0101, in all three
+  years. Nahia 14 is printed as 0 (the municipality counts it with Paghman's
+  centre, NSIA's note says); nahias 18-22 are not in NSIA's city at all, they sit
+  in Deh Sabz, Bagrami and Chahar Asyab. So the parts are the first rung of
+  SPLITTING.md's order: real units with real counts and outlines. Same method and
+  footing as the district figures (fixed-rate projection from 2003-05).
+- **Outlines: OpenStreetMap.** All 22 nahias are relations (boundary=administrative,
+  admin_level=7, `name:en` "1st District" ... "22nd District", ids 13218137-151 and
+  13218851-857), fetched once through Nominatim's lookup into
+  `data/afghanistan/raw/kabul_nahias_osm.json` (Overpass timed out on every
+  endpoint). Numbering checked against iMMAP's police-district map in AAN's
+  "Kabul Unpacked" (2019): 14 the big western one towards Paghman, 18-22 the outer
+  ring. Each part is its nahia clipped to COD's AF0101. Land of AF0101 outside
+  nahias 1-17 (25 km2 holding about 52,000 by GHSL: an 8 km2 piece of nahia 19
+  going to nahia 9, a piece of nahia 20 to 7, and edge slivers to 13 and 17) goes
+  to the part it shares the longest edge with.
+- **Nahia 12 has no land in AF0101**: COD draws it in Bagrami (89%) and Deh Sabz.
+  Its people (71,563 in 2026) go with nahia 16, its longest border inside Kabul
+  (6.9 km), as "Kabul Nahias 12 and 16". Nahias 8 and 16 also lie half in COD's
+  Bagrami by area (GHSL puts 98% and 96% of their people inside AF0101), 6 is 85%
+  inside.
+- **Years**: each year's parts are that year's NSIA figures (apportioned to AF0101's
+  figure, which they already equal; for `--source codps` years, the nearest NSIA
+  year's shares).
+
+Result (2026): 15 parts, 144,717 (Nahia 17) to 563,646 (Nahia 7), median 405,525.
+`split_check.py afghanistan 3 2026`: no part in pieces, compactness median 0.45, none
+under 0.2, no part off GHSL by 100,000+ and 60%+; 8% of Kabul's people on another
+part's land by GHSL. By exact cell overlap (split_check reads GHSL through a
+fractional window, which shifts small parts) the worst against GHSL 2025, scaled to
+NSIA's total, are Nahia 7 +194,000 (1.53x), Nahia 13 (Dasht-e-Barchi) -147,000
+(0.69x), Nahia 9 -105,000 (0.79x), Nahia 2 -102,000 (0.64x) and Nahias 12 and 16
++98,000 (1.48x, nahia 12's people drawn on 16's land). Left as they are: the
+outlines are the real nahias and the counts NSIA's, so the gaps are NSIA's
+projection against GHSL (west Kabul's growth since 2005 is what a fixed-rate
+projection misses). Review image: `artifacts/helper1m/af_kabul_split_v1.png`.
+
+## Language pies (`language.py`): every level, a survey spread by a village layer
+
+Built 2026-11-30. Pies at all three levels, on NSIA's 1405 (2026) settled population, 35,690,868
+people; every unit's pie total equals its 2026 figure. "Doesn't have to be perfect, these are
+just references" (Anita), so read them as a picture of what is where, not as counts.
+
+**Province shares: MICS 2022-23.** `maps/languagedots`' Afghanistan figure (`data/normalized/af.csv`,
+mapped by its `taxonomy/af2022.py`; record `languagedots/sources/af.md` section 0): UNICEF MICS6,
+HC1B "language of the household head", read as every member's, weighted; urban and rural
+apart where both strata are big enough, summed here. All 34 provinces were surveyed (28-34
+clusters each). Plus cited speaker estimates for languages MICS does not list: Shughni,
+Wakhi, Munji, Sanglechi, Ishkashimi, Kyrgyz, Parachi, Gawar-Bati, Brahui. The shares are
+languagedots' (on NSIA 1404); here they go on each province's 1405 total.
+
+**District pattern: the MapX village layer.** UNEP/GRID's MapX layer "Dominant language spoken in
+settlements" (view `MX-1FE2M-Q9X2N-B697U`, UNEP Afghanistan project): 45,017 village points,
+each with its majority language (Dari, Pashto, Uzbek, Turkmen, Hazaragi, Pashai, Nuristani,
+Balochi, Other) and a population, compiled from the village lists behind USAID's MISTI surveys
+(Yale POP_MASTER 35,226 villages, USAID AIDVillageView 6,124, CSO/AIMS via ACSOR 3,329 and a few
+field teams), c. 2012-15. **No licence is stated** and the source is marked publishers-only on
+MapX, though the view is public; it is used as a reference with credit. `language.py --fetch`
+reads it through MapX's public vector tiles (zoom 7, so a point is placed to about 80 m) into
+`data/afghanistan/raw/mapx_settlement_language.csv` (gitignored), checking all 45,017 arrive.
+Points go into COD-AB v03 districts by position; 16 just outside COD's lines go to the nearest
+district within 10 km. All 401 districts get village points.
+
+**Method** (`fit_province`):
+- Speaker-estimate languages are pinned to their documented districts, each list filled in
+  order up to 90% of a district: Kyrgyz then Wakhi in Wakhan (Wakhi's overflow to Eshkashem),
+  Shughni in Shighnan, Ishkashimi in Eshkashem, Sanglechi in Zebak, Munji in Koran Wa Monjan,
+  Parachi in Nijrab, Gawar-Bati in Nari, Brahui in Char Burjak, Reg-i-Khan Nishin and Reg.
+- The rest is spread over the province's districts by iterative proportional fitting. Seed
+  for district d and language l: 0.85 x the population share of l's majority villages in d +
+  0.15 x the province's MICS share of l (`MIX`). The 15% gives every language some presence
+  everywhere, because the village layer counts a whole village under its majority language.
+  The fit holds every district at NSIA's 1405 total and every province at its MICS shares
+  (largest gap after rounding 0.001 points).
+- Hazaragi villages count as Dari, as MICS does. MapX's "Other" goes with MICS's "other".
+- Level 3: the 400 code-00 units copy their district's pie; Kabul district's 15 nahia parts
+  each take Kabul district's pie on their own population. Nothing finer splits Kabul city.
+
+**Spot checks.** Kabul district 70.1 Dari / 27.9 Pashto (MICS urban Kabul 66.5 / 31.6);
+Taloqan Uzbek 48 / Dari 41; Qala-e-Zal Turkmen 60; Imam Sahib Pashto 41 / Uzbek 27 / Turkmen 21;
+Bamyan's districts 100% Dari; Shighnan 58% Shughni; Wakhan 82% Wakhi.
+
+**Groups** (2026): Dari 45.3%, Pashto 44.1%, Uzbek 6.8%, Turkmen 1.5%, Pashai 1.1%, Nuristani
+languages 0.5%, Other languages 0.3%, Balochi, Brahui, Shughni, Wakhi (the last two have their
+own colour because each is over 30% of a district of 10,000+). The 1.5 million Kuchi nomads are
+not in it (NSIA gives them no province).
+
+**Calls someone might reverse.** `MIX = 0.15` (0 would draw the villages' majorities as they
+stand; higher flattens districts toward the province mix); the pinned districts and the 90%
+cap; HC1B rather than the respondent's own language (languagedots' call); Kabul's nahias all
+alike.
+
+The pies before 2026-11-30 were languagedots' older MRRD village-majority proxy, province only,
+with Takhar and Kunduz undrawn; languagedots has moved to MICS, so that build is gone.
 
 ## Sources
 
@@ -209,3 +287,5 @@ Worst NSIA districts against Kontur, with the likely reason:
 - GeoNames (religiondots' AF dump): placed 8 of about 40 new or temporary
   districts; the rest have no entry.
 - COD-PS for a second district year: its 2021 file has provinces only.
+- Kabul nahia outlines from ISAF/AIMS's 2005 shapefile of the 22 municipal districts
+  (Stanford, purl.stanford.edu/sg278rb7531): Stanford affiliates only. OSM's are used.
