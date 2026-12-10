@@ -4049,5 +4049,6 @@
 "hml": ["Hamilton", "Tauranga", "Napier", "Rotorua", "Hastings", "Karamu", "Gisborne"],
 "cri": ["Christchurch", "Nelson", "Whakatū", "Blenheim", "Timaru", "Rolleston", "Ashburton"],
 "dun": ["Dunedin", "Invercargill"],
-"whn": ["Whangārei"]
+"whn": ["Whangārei"],
+"weg": ["Wellington", "Lower Hutt", "Palmerston North", "Papaioea", "Porirua", "New Plymouth", "Upper Hutt"]
 }

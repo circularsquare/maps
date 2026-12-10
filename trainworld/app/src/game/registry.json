@@ -38338,6 +38338,10 @@
       {
         "name": "Whangarei District",
         "regionName": "Whangarei District region"
+      },
+      {
+        "name": "Wellington City",
+        "regionName": "Wellington City region"
       }
     ],
     "rule": {
@@ -165026,7 +165030,7 @@
       ],
       "place": 9574,
       "country": "NZ",
-      "localTrips": 5247478.0,
+      "localTrips": 5248857.0,
       "realm": "new-zealand"
     },
     {
@@ -165052,7 +165056,7 @@
       ],
       "place": 9575,
       "country": "NZ",
-      "localTrips": 2692338.0,
+      "localTrips": 2691045.0,
       "realm": "new-zealand"
     },
     {
@@ -165078,7 +165082,7 @@
       ],
       "place": 9577,
       "country": "NZ",
-      "localTrips": 2442155.0,
+      "localTrips": 2440799.0,
       "realm": "new-zealand"
     },
     {
@@ -165104,7 +165108,7 @@
       ],
       "place": 9578,
       "country": "NZ",
-      "localTrips": 966652.0,
+      "localTrips": 966090.0,
       "realm": "new-zealand"
     },
     {
@@ -165130,7 +165134,33 @@
       ],
       "place": 9579,
       "country": "NZ",
-      "localTrips": 453705.0,
+      "localTrips": 453890.0,
+      "realm": "new-zealand"
+    },
+    {
+      "id": "weg",
+      "name": "Wellington City",
+      "kind": "zone",
+      "origin": {
+        "lon": 174.779,
+        "lat": -41.2938
+      },
+      "center": [
+        174.779,
+        -41.2938
+      ],
+      "zoom": 10.5,
+      "utcOffset": 12,
+      "market": -1,
+      "box": [
+        173.726,
+        -41.632,
+        176.658,
+        -38.532
+      ],
+      "place": 9580,
+      "country": "NZ",
+      "localTrips": 2539584.0,
       "realm": "new-zealand"
     }
   ]
