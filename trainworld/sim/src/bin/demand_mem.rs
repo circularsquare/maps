@@ -112,7 +112,7 @@ fn main() {
     let mut ic: Option<IntercityApi> = None;
     if !markets.is_empty() {
         let by_id: Value = serde_json::from_str(&std::fs::read_to_string(format!("{game}/market-rows.json")).unwrap()).unwrap();
-        let world = world_json(&reg, &by_id).unwrap();
+        let world = world_json(&reg, &by_id, &att_rows).unwrap();
         drop(by_id);
         let mut h = MarketPacks::new(&world).unwrap();
         drop(world);

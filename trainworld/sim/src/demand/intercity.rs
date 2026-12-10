@@ -17,7 +17,7 @@
 use super::{
     api::{check_fare_curve, fare_x_usd, put_fares, check_fare_mul, same_bits, scale_triples, DemandApi, Service, FARE_MIN_PER_USD, PEAK_HOUR_FACTOR, TO_HOME, TO_WORK},
     clock::now_ms,
-    days::{lean_sign, load_factor, share_out, share_ret, WEEKDAY},
+    days::{lean_sign, load_factor, share_out, share_ret, tour_tilt, WEEKDAY},
     everyday::KIND_COUNT,
     kernel::*,
     network::PERIODS,

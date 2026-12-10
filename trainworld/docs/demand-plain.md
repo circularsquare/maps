@@ -75,7 +75,12 @@ station buildings and T-2278's parking by income). The full rules are in demand.
   decides which days those are (a line's country is its first stop's): Saturday and Sunday in most
   countries; in Saudi Arabia, Egypt and much of the Middle East Friday runs as the Sunday and
   Saturday as the Saturday (in Israel Friday the Saturday, Saturday the Sunday); in Hong Kong only
-  Sunday is a weekend day. A public holiday, with the substitute days its country gives, runs as a
+  Sunday is a weekend day. Longer trips (25 km and more) are up by about two thirds on a Saturday
+  and half on a Sunday, and more of them go to touristy places (many attraction visits for their
+  people: Kyoto, Nara, the zone round a theme park): a trip with one touristy end gets up to half
+  again, one with two up to twice, on Saturdays, Sundays, public holidays and a long holiday's days
+  away. The average day shows about a fifth of that. A city's day total keeps the plain weekend
+  rate, so it reads a few % under what its lines carry on a weekend. A public holiday, with the substitute days its country gives, runs as a
   Sunday, so Thanksgiving runs a New York line on Sunday demand and fares that day only; a few US
   holidays most people work through (Columbus Day, Veterans Day and the like) run as weekdays.
   Each line's high, medium and low trains run in their own hours every day; on weekends and public

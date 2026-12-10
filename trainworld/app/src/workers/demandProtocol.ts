@@ -477,7 +477,7 @@ export type FromDemand =
       /** demand_periods(): 6 numbers per period (from, to, level, to-work share, to-home share, peak-hour factor) */
       periods: number[];
       /** T-260 `day_factors()`: load factor per kind of day, purpose and period, then each day's
-       * trip rate per purpose (sim/src/demand/days.rs) */
+       * trip rate per purpose, then each day's longer-trip lean and tilt (sim/src/demand/days.rs) */
       days: number[];
       /** `airport_visitors()`: the visitors' share of an airport's trip ends (sim/src/demand/everyday.rs) */
       airportVisitors: number;
@@ -566,7 +566,9 @@ export type FromDemand =
        * filter): `keys` (game/purposes.ts `PurposeKey`) and, per key in that order, one block of
        * one value per route node. The purposes add up to the totals. Crowding is never split.
        * `lean` (T-1373): the longer trips times their pair's lean, a block each of seg, board and
-       * alight; a going-out day's longer trips are theirs plus it, a coming-back day's less it.
+       * alight; a going-out day's longer trips are theirs plus it, a coming-back day's less it. Then
+       * (T-5958) the same three blocks times their pair's touristiness, which a day's longer trips
+       * add times its tilt (`dayWeights`).
        */
       parts?: { keys: string[]; seg: Float32Array; board: Float32Array; alight: Float32Array; lean?: Float32Array };
       /** this stage in the worker, ms, and set_network's ms when this was the version's first stage */

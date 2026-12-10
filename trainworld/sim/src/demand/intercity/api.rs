@@ -121,16 +121,19 @@ impl IntercityApi {
             out.everyday[scope(m.gid_place[ep.a as usize] as usize)][k][survey_band(d as f32)] += ew[k] * ep.trips as f64;
         }
         let lw = day_rate(day, LONGER) as f64;
+        // T-5958: each pair's touristy tilt, never the rush lean, which cancels over a pair's two ways
+        let tw = |ta: f32, tb: f32| lw * (1. + Market::tilt(day, ta, tb) as f64);
         let p_span = m.place_spans().into_iter().find(|&(p, _, _)| p == place).map(|(_, lo, hi)| (lo, hi));
         if let Some((p_lo, p_hi)) = p_span {
             for a in p_lo..p_hi {
+                let za = &m.zones[a];
                 m.zone_row_each(
                     a,
                     |b, t, res, _kept| {
                         let zb = &m.zones[b];
                         let r = m.pr(place, zb.place);
-                        let d = if r.near { m.zone_km(&m.zones[a], zb) } else { r.km };
-                        out.long[scope(zb.place)][survey_band(d as f32)] += lw * (2.0 * t * res);
+                        let d = if r.near { m.zone_km(za, zb) } else { r.km };
+                        out.long[scope(zb.place)][survey_band(d as f32)] += tw(za.tour, zb.tour) * (2.0 * t * res);
                     },
                     |_p, _lump| {},
                 );
@@ -141,6 +144,7 @@ impl IntercityApi {
             if !m.places[q].has || m.places[q].open || q == place {
                 continue;
             }
+            let ql = &m.places[q];
             let r = m.pr(place, q);
             if r.near {
                 if let Some((p_lo, p_hi)) = p_span {
@@ -149,16 +153,15 @@ impl IntercityApi {
                         let za = &m.zones[a];
                         let t = m.zone_place_eachway(za, q);
                         if t > 0.0 {
-                            out.long[scope(q)][b] += lw * (2.0 * t * m.place_residents(za, q));
+                            out.long[scope(q)][b] += tw(za.tour, ql.tour) * (2.0 * t * m.place_residents(za, q));
                         }
                     }
                     continue;
                 }
             }
-            let ql = &m.places[q];
             let ab = m.directed(place, q, pl.g, pl.t, ql.a, ql.ta, r.km);
             if ab > 0.0 {
-                out.long[scope(q)][survey_band(r.km as f32)] += lw * ab;
+                out.long[scope(q)][survey_band(r.km as f32)] += tw(pl.tour, ql.tour) * ab;
             }
         }
         out.elsewhere = lw * m.cw.leaving_by[place];

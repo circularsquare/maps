@@ -352,9 +352,10 @@ pub(super) struct Period {
     pub(super) c_frac: Vec<f32>,
     pub(super) corridors: Sparse,
     pub(super) c_corridors: Sparse,
-    /// T-1373: the longer trips' loads each times its pair's lean (`Market::lean`), averaged like
-    /// the commutes'; none where the lean's table would be too large (`LEAN_OD_BYTES`)
-    pub(super) r_avg: Option<Loads>,
+    /// T-1373: the longer trips' loads each times its pair's lean (`Market::zone_lean`), then (T-5958)
+    /// each times its touristiness (`Market::pair_tour`), averaged like the commutes'; none where the
+    /// lean's table would be too large (`LEAN_OD_BYTES`)
+    pub(super) r_avg: [Option<Loads>; 2],
     /// Rail trips of each directed pair in this period (T-118), averaged over rounds like the loads.
     pub(super) pair_rail: Vec<f32>,
     /// Per station, rail trips starting here by destination zone and ending here by origin zone

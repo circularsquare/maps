@@ -405,7 +405,7 @@ fn rush_days_lean_towards_smaller_places() {
     let (mut up, mut down) = (false, false);
     for q in 0..PERIODS {
         let (seg, lean) = (a.seg(q), a.lean_loads(q));
-        assert_eq!(lean.len(), 3 * seg.len());
+        assert_eq!(lean.len(), 6 * seg.len());
         for (r, &s) in seg.iter().enumerate() {
             assert!(lean[r].abs() <= LEAN * s + 1e-3, "period {q} node {r}: {} against {s}", lean[r]);
             up |= lean[r] > 1e-3;
@@ -443,6 +443,66 @@ fn rush_days_lean_towards_touristy_zones() {
     let away = (1. - (l + TOUR_LEAN as f64).min(LEAN_MAX as f64)) / (1. - l);
     assert!(out0[to_here] > 0. && (out1[to_here] / out0[to_here] - into).abs() < 1e-5, "{} against {into}", out1[to_here] / out0[to_here]);
     assert!((out1[from_here] / out0[from_here] - away).abs() < 1e-5, "{} against {away}", out1[from_here] / out0[from_here]);
+}
+/// T-5958: a weekend's longer trips to and from a touristy zone are times `1 + day_tour` for each
+/// touristy end, both ways alike; a weekday's are untouched, and so is a pair with no touristy end.
+/// The loads carry the tilt in their own column, and the trip counter takes it too.
+#[test]
+fn weekends_lean_towards_touristy_zones() {
+    use crate::demand::days::{OUT, SATURDAY, WEEKDAY};
+    use crate::demand::purpose::TABLE;
+    let tilt = TABLE[LONGER].day_tour[0] as f64;
+    let mut a = api();
+    let flows = |a: &IntercityApi, market: u32, x: f32, day: u32| a.unpack_selection(&a.selection_all_day(market, &[x, 0.], &[1.], &[], day, 31));
+    let (wd0, sat0, plain0) = (flows(&a, 2, 60000., 0), flows(&a, 2, 60000., SATURDAY as u32), flows(&a, 0, 0., SATURDAY as u32));
+    let m = Rc::get_mut(&mut a.m).unwrap();
+    assert!(m.zones.iter().all(|z| z.tour == 0.));
+    let z = m.zones.iter().position(|z| z.place == 2).unwrap();
+    m.zones[z].tour = 1.;
+    let (wd1, sat1, plain1) = (flows(&a, 2, 60000., 0), flows(&a, 2, 60000., SATURDAY as u32), flows(&a, 0, 0., SATURDAY as u32));
+    assert_eq!(wd0, wd1);
+    // from place 0 to place 2 (ending in the selection), and from place 2 to place 0
+    for k in [1 + 4, 1] {
+        assert!(sat0[k] > 0. && (sat1[k] / sat0[k] - (1. + tilt)).abs() < 1e-5, "{k}: {} against {}", sat1[k] / sat0[k], 1. + tilt);
+    }
+    // place 0's trips with place 1: no touristy end
+    let (out, back) = (1 + 8, 1 + 8 + 4);
+    assert!(plain0[out] > 0. && plain0[out] == plain1[out] && plain0[back] == plain1[back]);
+
+    // the loads: with every zone touristy, the tilt's column is twice the longer trips'
+    let mut a = api();
+    for z in Rc::get_mut(&mut a.m).unwrap().zones.iter_mut() {
+        z.tour = 1.;
+    }
+    network(&mut a, 6., 1.);
+    solve_all(&mut a);
+    for q in 0..PERIODS {
+        let (seg, lean) = (a.seg(q), a.lean_loads(q));
+        let n = seg.len();
+        assert_eq!(lean.len(), 6 * n);
+        assert!(seg.iter().any(|&s| s > 0.));
+        for (r, &s) in seg.iter().enumerate() {
+            assert!((lean[3 * n + r] - 2. * s).abs() <= 1e-4 * s.max(1.), "period {q} node {r}: {} against {s}", lean[3 * n + r]);
+        }
+    }
+
+    // the trip counter: a weekday's and the rush days' figures stay; a Saturday's far trips to a
+    // touristy closed place take its tilt
+    let packs = world_packs();
+    let rows = rows_json(&packs);
+    let mut shut = IntercityApi::new(&composition(&[packs[0].clone(), packs[3].clone()], Some(&rows))).unwrap();
+    let r02 = shut.m.pr(0, 2);
+    assert!(!shut.m.places[2].open && shut.m.places[2].has && !r02.near);
+    let b02 = crate::demand::lengths::survey_band(r02.km as f32);
+    let long = |a: &IntercityApi, day: usize| a.place_trip_bands(0, day).long;
+    let (wd0, out0, sat0) = (long(&shut, WEEKDAY), long(&shut, OUT), long(&shut, SATURDAY));
+    let m = Rc::get_mut(&mut shut.m).unwrap();
+    m.places[2].tour = 1.;
+    let t0 = m.places[0].tour as f64;
+    let (wd1, out1, sat1) = (long(&shut, WEEKDAY), long(&shut, OUT), long(&shut, SATURDAY));
+    assert_eq!((wd0, out0), (wd1, out1));
+    let want = (1. + tilt * (1. + t0)) / (1. + tilt * t0);
+    assert!(sat0[1][b02] > 0. && (sat1[1][b02] / sat0[1][b02] - want).abs() < 1e-5, "{} against {want}", sat1[1][b02] / sat0[1][b02]);
 }
 #[test]
 fn intercity_station_places_equal_entries_and_exits() {

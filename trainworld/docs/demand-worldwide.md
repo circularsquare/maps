@@ -1058,7 +1058,8 @@ notes/T-420.md has the tables.
   and errands 1.39 and 1.05, social and leisure 1.54 and 1.67, school 0.11 and 0.06, university
   0.30 and 0.14, medical 0.30 and 0.18, trips of 50 miles or more 1.69 and 1.48) and TSA
   checkpoint counts (airport 0.92 and 1.11); each day's timing is the weekday's shifted by NHTS's
-  day/weekday ratio per period. A holiday runs as a Sunday. England's NTS 0504b gives nearly the
+  day/weekday ratio per period. The longer trips also lean towards touristy places (T-5958, below),
+  so they are not one rate for every pair. A holiday runs as a Sunday. England's NTS 0504b gives nearly the
   same for the weekend as a whole, so the shape holds at least for rich car-owning countries. Why
   it may not carry over: the weekend is not Saturday and Sunday everywhere, so each country's legal
   weekend days decide which days run on these rates, its day of rest on Sunday's (T-262,
@@ -1096,11 +1097,19 @@ notes/T-420.md has the tables.
   their own countryside has its home trips short), and one strength everywhere overstates a
   Thanksgiving next to a Spring Festival. Check: a census table of birthplace against residence
   by province or state, where a country's flows look wrong in play.
-- **Superholiday trips to touristy places** (T-1374, docs/demand-market.md "A superholiday's
-  lean"): going out, a zone pair's longer trips lean further towards the zone with more attraction
-  visits a year per resident (none below 3, fully from 30; up to 1.5 times on top of the places'
-  lean, 90/10 at most), coming back the other way. From attractions.json (Wikidata, every
-  country), no tourism table. Why it may not carry over: attractions.json shares a budget by
+- **Weekend, holiday and superholiday trips to touristy places** (T-1374, T-5958,
+  docs/demand-market.md "A superholiday's lean"). A zone's touristiness is its attraction visits a
+  year per resident (none below 3, fully from 30). On a Saturday, a Sunday, a public holiday and a
+  superholiday's days away, a zone pair's longer trips are times 1 + 0.5 x (touristiness of one end
+  + of the other), so up to 1.5 times for one fully touristy end and 2 times for two; the average
+  day takes the weekend's share of that (up to about 1.19 times for one end). A game choice in the
+  longer trips' purpose row (`day_tour`), the same strength as the going-out lean's. A city's and
+  the market's day totals keep the plain weekend rate, so on a weekend they read a few % under
+  what the lines carry. On a superholiday's going-out day a zone pair's longer trips lean further
+  towards the more touristy zone (up to 1.5 times on top of the places' lean, 90/10 at most),
+  coming back the other way; a weekday's and the going-out and coming-back days' trips have no
+  weekend tilt. From attractions.json (Wikidata, every country), no tourism table. Why it may not
+  carry over: attractions.json shares a budget by
   Wikipedia page views, so a place few read about reads as untouristy (mainland China, where
   Wikipedia is blocked, reads low); beaches, ski resorts and most lakes are not attractions there
   at all. Check: a country's top destinations by its tourism statistics against the zones that

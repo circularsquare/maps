@@ -171,7 +171,8 @@ line** is counted inside a pack, commute or outing [T-5980].
   decides its weekend (Saturday and Sunday in most; Friday and Saturday in much of the Middle East,
   the day of rest running as a Sunday; a one-day weekend a Sunday) and its public holidays run as
   Sundays [T-872, docs/world.md "Calendar"]; Saturday and Sunday demand is worked out from the
-  weekday's solve per purpose and period (NHTS 2017 rates). The demand views show the average day
+  weekday's solve per purpose and period (NHTS 2017 rates), the longer trips also leaning towards
+  touristy zones, up to 1.5 times per touristy end [T-5958, docs/demand-timing.md 4.2]. The demand views show the average day
   (5 weekdays, a Saturday and a Sunday over 7) unless a weekday, a Saturday or a Sunday is chosen
   [T-464]. **Weekends** [T-3521]: each line runs its weekends (and public holidays) at a percent of
   its weekday trains, 100% at first, or at counts set by hand; weekend riders are the weekday solve's,

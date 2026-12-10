@@ -69,17 +69,26 @@ follows them. The solve stays a weekday's on the weekday trains: weekend riders 
 whatever runs then (Anita, 2026-11-12, assumed), so fewer weekend trains crowd them rather than
 lose them. **A superholiday's day away** (T-264) is a fourth kind,
 worked out the same way: a Sunday's load factor times the purpose's `away` (purpose.rs; local outings 0.7, attractions
-1.5, the rest 1), not in the average day. **Its going-out and coming-back days** (T-1373) are a
+1.5, the rest 1), not in the average day. **Weekend trips to touristy places** (T-5958): on a
+Saturday, a Sunday and a day away, a zone pair's longer trips are also times
+`1 + day_tour x (t_a + t_b)`, each end's touristiness 0-1 ([demand-market.md](demand-market.md)
+"Touristy zones"), `day_tour` the longer trips' purpose row's (0.5 each day; `days.rs`
+`tour_tilt`); the average day takes the weekend's share of it, so its daily total is exact and its
+timing is the average's. A weekday and the going-out and coming-back days have none. A city's and
+the market's day totals keep the plain rate. **Its going-out and coming-back days** (T-1373) are a
 weekday and a Sunday with the longer trips `RUSH_LONGER` (2) times a weekday's, at a weekday's and
 a Sunday's timing, and leaning by direction: going out, each place pair's longer trips from the
 larger place to the smaller are times `1 + lean`, the other way `1 - lean`, coming back the
 opposite, so a pair's trips in all are kept; trips into touristy zones lean further (T-1374)
 ([demand-market.md](demand-market.md) has the lean).
-The market's loading pass fills one more column for that, the longer trips' loads times their
-pair's lean, on the same routes and modes (`IntercityApi::lean_loads`); a going-out day's longer
-trips are theirs plus it, a coming-back day's theirs less it, before the day's factor. Queries
-(selections, a station's far zones, the trip explorer) weigh each pair by its lean. Neither
-day is in the average. Demand days are weekday 0, Saturday 1, Sunday 2, away 3, going out 4, coming
+The market's loading pass fills two more columns for these, the longer trips' loads times their
+pair's lean and times its touristiness (`t_a + t_b`), on the same routes and modes
+(`IntercityApi::lean_loads`); a going-out day's longer trips are theirs plus the lean's, a
+coming-back day's theirs less it, and a weekend's theirs plus the day's tilt times the
+touristiness column, before the day's factor. Queries (selections, a station's far zones, the trip
+explorer, the trip counter's long trips) weigh each pair by the same weight (`Market::day_weight`;
+the counter by the tilt alone, as the lean cancels over a pair's two ways). Neither rush day is in
+the average. Demand days are weekday 0, Saturday 1, Sunday 2, away 3, going out 4, coming
 back 5 and the average 6.
 
 Trips per weekday trip, from NHTS 2017 (person-weighted, Mon-Fri against Saturday and against

@@ -28,7 +28,7 @@ Walking is not on the menu. The three are compared by how many times dearer each
 
 **Commutes and outings across a zone line** are not part of this. They choose the way local trips do ([how people choose](how-people-choose.md)).
 
-**When.** Most long trips happen in the day and few at night. The weekend has more of them than a weekday.
+**When.** Most long trips happen in the day and few at night. The weekend has more of them than a weekday, and more of those go to touristy places, ones with many attraction visits for their people like Kyoto or Nara. On Saturdays, Sundays and public holidays a long trip gets up to 50% more for each touristy end. Weekdays don't change.
 
 Exact rule: `docs/regional.md` "The total travel market, then rail's share", "Mode choice" and "Where a long-distance trip starts and ends". , the figure lives in `pipeline/longhaul.json`. Commutes and everyday outings between zones are in `docs/zones.md` "Commutes between zones" and "Everyday outings across a zone line".
 In the code: **main** `pipeline/longhaul.json` for how many trips, copied into the registry's market rule. `pipeline/market_pull.json` for the big cities' pull, `pipeline/market_pull.py` `table`. `pipeline/market_tourism.json` for the resort towns, `pipeline/market_zones.py` `site_tourism`. `sim/src/demand/intercity/costs.rs` `air_cost`, `routed_car`, `ROAD_DETOUR` `sim/src/demand/intercity.rs` `LONG_POWER`, `PairRule::alt` and `rail_share` for the choice of way, `SHARES`, `NEAR_KM`, `ONSET_KM`, `DECAY_A`, `pull_gamma_of` `sim/src/demand/intercity/market.rs` `pull_w`. `app/src/game/borderMults.ts` `startBorderMults`, `borderTrips` for the sandbox's border multipliers.

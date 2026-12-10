@@ -109,9 +109,10 @@ if (reg.market.rule.pull_gamma === undefined) {
 }
 
 // the longer trips' period shares (days.rs share_out = SHARES x load factor for them)
-// day_factors is [7 days][purposes][5 periods] then [7 days][purposes] rates (weekday, Saturday, Sunday, away, going out, coming back, average: days.rs DAY_KINDS); the longer trips are the last purpose
+// day_factors is [7 days][purposes][5 periods] then [7 days][purposes] rates (weekday, Saturday, Sunday, away, going out, coming back, average: days.rs DAY_KINDS),
+// then [7 days] the longer trips' lean sign and touristy tilt (T-5958); the longer trips are the last purpose
 const lf = day_factors(), SH = [0.2, 0.35, 0.25, 0.15, 0.05];
-const DAYS = 7, PURPOSES = lf.length / (DAYS * 6), LONGER = PURPOSES - 1;
+const DAYS = 7, PURPOSES = (lf.length - 2 * DAYS) / (DAYS * 6), LONGER = PURPOSES - 1;
 let dayFails = 0;
 for (let d = 0; d < DAYS; d++) for (let q = 0; q < 5; q++) {
   const sim = SH[q] * lf[(d * PURPOSES + LONGER) * 5 + q];

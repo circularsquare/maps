@@ -70,7 +70,7 @@ impl IntercityApi {
         for p in self.per.iter().flatten() {
             net += mem::network(&p.net);
             g += mem::graph(&p.g);
-            l += mem::loads(&p.avg) + mem::loads(&p.c_avg) + p.r_avg.as_ref().map_or(0, mem::loads);
+            l += mem::loads(&p.avg) + mem::loads(&p.c_avg) + p.r_avg.iter().flatten().map(mem::loads).sum::<usize>();
             el += vb(&p.e_avg) + p.e_avg.iter().flatten().map(mem::loads).sum::<usize>();
             corr += vb(&p.corridors.k) + vb(&p.corridors.v) + vb(&p.c_corridors.k) + vb(&p.c_corridors.v);
             pr += vb(&p.pair_rail) + vb(&p.c_frac) + vb(&p.e_frac);

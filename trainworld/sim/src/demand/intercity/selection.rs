@@ -328,19 +328,7 @@ impl IntercityApi {
         // each selected zone's pairs with every other open zone (and the far zone's slot in
         // `zones`), and with each place not open; a far place's pairs under `min_trips` join that
         // list as one figure a place with no rail (T-4759, `Market::lumped`)
-        // T-1373, T-1374: a rush day's trips lean by their places and zones, from here (dir 0) or to
-        // here (dir 1); the far end a zone (`Some`) or a place with no pack open
-        let sign = lean_sign(day);
-        let lean = |dir: usize, here: &Zone, there: Option<&Zone>, p: usize| -> f64 {
-            if sign == 0. {
-                return 1.;
-            }
-            let l = match there {
-                Some(b) => m.zone_lean(here, b),
-                None => m.zone_place_lean(here, p),
-            };
-            1. + (sign * if dir == 0 { l } else { -l }) as f64
-        };
+        // (T-1373, T-1374, T-5958: a day's trips lean by their places and zones, `Market::day_weight`)
         // T-4759: a far zone's pairs with the selection under `min_trips` too (`Market::lumped`), added up per far zone
         // as the zone row is scanned, so no row is kept; the periods' shares and the lean are the same for every
         // pair of a zone, so they are summed once (`by_far`: trips starting, ending)
@@ -363,7 +351,7 @@ impl IntercityApi {
                 for ((dir, w), part) in [(0, pop_w[z]), (1, attr_w[z])].into_iter().zip(end_shares(res)) {
                     by[dir] += t * part;
                     if w > 0. {
-                        by_far[b][dir] += w * t * part * share_sum * lean(dir, &m.zones[z], Some(&m.zones[b]), m.zones[b].place);
+                        by_far[b][dir] += w * t * part * share_sum * m.day_weight(day, dir, &m.zones[z], Some(&m.zones[b]), m.zones[b].place);
                     }
                 }
             });
@@ -414,7 +402,7 @@ impl IntercityApi {
                     }
                     for &(b, out_i, in_i, trips, s, res) in row {
                         let zb = &m.zones[b as usize];
-                        let k = lean(dir, &m.zones[z], Some(zb), zb.place) * end_shares(res)[dir];
+                        let k = m.day_weight(day, dir, &m.zones[z], Some(zb), zb.place) * end_shares(res)[dir];
                         let all = w * trips * sh * k;
                         let pair_r = match spread.get(zb.place) {
                             Some(&(r, t)) if t > 0. && self.solvable(z, b as usize) => (r * trips / t) as f32,
@@ -431,7 +419,7 @@ impl IntercityApi {
                         zones.v[s][2 * dir + 1] += r;
                     }
                     for &(p, trips) in far {
-                        let all = w * trips[dir] * sh * lean(dir, &m.zones[z], None, p);
+                        let all = w * trips[dir] * sh * m.day_weight(day, dir, &m.zones[z], None, p);
                         let o = 1 + 8 * p + 4 * dir;
                         head[o] += all;
                         head[o + 2] += all * m.places[p].x as f64;
@@ -573,17 +561,6 @@ impl IntercityApi {
         }
         let air_w = Self::selected_air(m, market as usize, air);
         let nz = m.zones.len();
-        let sign = lean_sign(day);
-        let lean = |dir: usize, here: &Zone, there: Option<&Zone>, p: usize| -> f64 {
-            if sign == 0. {
-                return 1.;
-            }
-            let l = match there {
-                Some(b) => m.zone_lean(here, b),
-                None => m.zone_place_lean(here, p),
-            };
-            1. + (sign * if dir == 0 { l } else { -l }) as f64
-        };
         if sel_z.iter().any(|(_, w)| w[0] > 0. || w[1] > 0.) {
             let share_sum: f64 = (0..PERIODS).filter(|&q| mask >> q & 1 != 0).map(|q| share_out(day, LONGER, q) as f64).sum();
             let closed: Vec<usize> = (0..np).filter(|&p| m.places[p].has && !m.places[p].open).collect();
@@ -615,7 +592,7 @@ impl IntercityApi {
                         };
                         for dir in 0..2 {
                             if w[dir] > 0. {
-                                into[dir] += w[dir] * by_end[dir] * share_sum * lean(dir, za, Some(zb), zb.place);
+                                into[dir] += w[dir] * by_end[dir] * share_sum * m.day_weight(day, dir, za, Some(zb), zb.place);
                             }
                         }
                     },
@@ -625,7 +602,7 @@ impl IntercityApi {
                         let pl = &m.places[p];
                         for dir in 0..2 {
                             if w[dir] > 0. {
-                                let all = w[dir] * by_end[dir] * share_sum * lean(dir, za, None, p);
+                                let all = w[dir] * by_end[dir] * share_sum * m.day_weight(day, dir, za, None, p);
                                 let o = 1 + 8 * p + 4 * dir;
                                 head[o] += all;
                                 head[o + 2] += all * pl.x as f64;
@@ -642,7 +619,7 @@ impl IntercityApi {
                         let pl = &m.places[p];
                         for dir in 0..2 {
                             if w[dir] > 0. {
-                                let all = w[dir] * trips * end_shares(res)[dir] * share_sum * lean(dir, za, None, p);
+                                let all = w[dir] * trips * end_shares(res)[dir] * share_sum * m.day_weight(day, dir, za, None, p);
                                 let o = 1 + 8 * p + 4 * dir;
                                 head[o] += all;
                                 head[o + 2] += all * pl.x as f64;
@@ -775,14 +752,6 @@ impl IntercityApi {
         let air_w = Self::selected_air(m, market as usize, air);
         // the part of a pair's longer trips at the selection's end `dir`, as `selection_all` splits them
         let at_end = |dir: usize, here: &Zone, b: usize| end_shares(m.residents(here, &m.zones[b]))[dir];
-        let sign = lean_sign(day);
-        let lean = |dir: usize, here: &Zone, there: &Zone| -> f64 {
-            if sign == 0. {
-                return 1.;
-            }
-            let l = m.zone_lean(here, there);
-            1. + (sign * if dir == 0 { l } else { -l }) as f64
-        };
         // longer trips rail: only selected zones that are served in this market part
         if !self.pairs.is_empty() {
             let served_sel: Vec<(usize, [f64; 2])> = sel_z
@@ -830,7 +799,7 @@ impl IntercityApi {
                                         continue;
                                     }
                                     let zb = &m.zones[b as usize];
-                                    let r = w * pair_r as f64 * f * lean(dir, za, zb) * at_end(dir, za, b as usize);
+                                    let r = w * pair_r as f64 * f * m.day_weight(day, dir, za, Some(zb), zb.place) * at_end(dir, za, b as usize);
                                     head[1 + 8 * zb.place + 4 * dir + 1] += r;
                                     let s = zones.at(zb.gid as usize);
                                     zones.v[s][2 * dir + 1] += r;
@@ -914,7 +883,7 @@ impl IntercityApi {
                                     for &(b, trips) in list.iter() {
                                         let zb = &m.zones[b];
                                         let pair_r = (r_sum * trips / *t_sum) as f32;
-                                        let r = w * pair_r as f64 * f * lean(dir, za, zb) * at_end(dir, za, b);
+                                        let r = w * pair_r as f64 * f * m.day_weight(day, dir, za, Some(zb), zb.place) * at_end(dir, za, b);
                                         head[o] += r;
                                         let s = zones.at(zb.gid as usize);
                                         zones.v[s][2 * dir + 1] += r;
@@ -1164,13 +1133,11 @@ impl IntercityApi {
                 *e += x;
             }
         };
-        let sign = lean_sign(day);
-        let lean = |dir: usize, l: f32| if sign == 0. { 1. } else { 1. + (sign * if dir == 0 { l } else { -l }) as f64 };
         let periods: Vec<usize> = (0..PERIODS).filter(|&q| mask >> q & 1 == 1 && (!rail || self.per(q).is_some())).collect();
         if kinds & 1 != 0 {
             if !rail {
                 let sh: f64 = periods.iter().map(|&q| share_out(day, LONGER, q) as f64).sum();
-                self.zone_longer_all(&need, sh, |z, dir, v, nw| add(&mut zl, z, dir, [v, 0., 0., nw]), &lean);
+                self.zone_longer_all(&need, sh, day, |z, dir, v, nw| add(&mut zl, z, dir, [v, 0., 0., nw]));
             } else {
                 for &q in &periods {
                     let per = self.per(q).unwrap();
@@ -1191,7 +1158,7 @@ impl IntercityApi {
                         let theirs = LEGS_OF_LONG * m.residents(za, zb) * r * f;
                         for (end, z, here, there) in [(0, a, za, zb), (1, b, zb, za)] {
                             if need[z] {
-                                let v = theirs * lean(end, m.zone_lean(here, there));
+                                let v = theirs * m.day_weight(day, end, here, Some(there), there.place);
                                 add(&mut zl, z, end, [0., v, 0., if none { -v } else { 0. }]);
                             }
                         }
@@ -1293,8 +1260,9 @@ impl IntercityApi {
     /// the no way part (T-3987) those with zones it pairs one to one (`zone_pair_noway`).
     /// Its own and near places' open zones pair zone to zone as `zone_row`; every other place by the zone's share
     /// (`zone_place_eachway`), which for far places is linear in the zone's normalisers, so off a
-    /// rush day their sum is worked out once for the zone's place.
-    fn zone_longer_all(&self, need: &[bool], sh: f64, mut f: impl FnMut(usize, usize, f64, f64), lean: &dyn Fn(usize, f32) -> f64) {
+    /// rush day their sum is worked out once for the zone's place (T-5958: the touristy tilt is
+    /// linear in each end's touristiness, so a second sum weighted by the far places' takes it).
+    fn zone_longer_all(&self, need: &[bool], sh: f64, day: usize, mut f: impl FnMut(usize, usize, f64, f64)) {
         let m = &self.m;
         let np = m.places.len();
         let spans = m.place_spans();
@@ -1302,19 +1270,21 @@ impl IntercityApi {
         for &(p, a, b) in &spans {
             span_of[p] = Some((a, b));
         }
-        let rush = lean(0, 1.) != 1.;
+        let rush = lean_sign(day) != 0.;
+        let tilt = tour_tilt(day, LONGER) as f64;
         // per own place, once: its near places, its far places' rules both ways, and their sums
-        // (the coefficients of a zone's g, t, a and ta)
+        // (the coefficients of a zone's g, t, a and ta; then the same weighted by each far place's
+        // touristiness)
         struct Own {
             near: Vec<usize>,
             far: Vec<(usize, PairRule, PairRule)>,
-            sums: [f64; 4],
+            sums: [f64; 8],
         }
         let mut own: HashMap<usize, Own> = HashMap::new();
         for (z, zz) in m.zones.iter().enumerate().filter(|(z, _)| need[*z]) {
             let i = zz.place;
             let o = own.entry(i).or_insert_with(|| {
-                let mut o = Own { near: vec![], far: vec![], sums: [0.; 4] };
+                let mut o = Own { near: vec![], far: vec![], sums: [0.; 8] };
                 for j in (0..np).filter(|&j| j != i && m.places[j].has) {
                     let r = m.pr(i, j);
                     if r.near {
@@ -1325,10 +1295,11 @@ impl IntercityApi {
                     let (g, t) = (m.rule.ground(r.km), m.rule.tail(r.km));
                     let w = r.b * m.pull_w(r.pull, r.pull_near, r.km);
                     let wb = bk.b * m.pull_w(bk.pull, bk.pull_near, r.km);
-                    o.sums[0] += w * g * q.a;
-                    o.sums[1] += w * t * q.ta * r.rel;
-                    o.sums[2] += wb * g * q.g;
-                    o.sums[3] += wb * t * q.t * bk.rel;
+                    let s = [w * g * q.a, w * t * q.ta * r.rel, wb * g * q.g, wb * t * q.t * bk.rel];
+                    for k in 0..4 {
+                        o.sums[k] += s[k];
+                        o.sums[4 + k] += s[k] * q.tour as f64;
+                    }
                     if rush {
                         o.far.push((j, r, bk));
                     }
@@ -1342,8 +1313,7 @@ impl IntercityApi {
                     let zb = &m.zones[w];
                     let (t, res) = m.eachway_split(zz, zb);
                     if t >= m.rule.min_trips {
-                        let l = m.zone_lean(zz, zb);
-                        let (go, come) = (LEGS_OF_LONG * t * res * lean(0, l), LEGS_OF_LONG * t * (1. - res) * lean(1, l));
+                        let (go, come) = (LEGS_OF_LONG * t * res * m.day_weight(day, 0, zz, Some(zb), zb.place), LEGS_OF_LONG * t * (1. - res) * m.day_weight(day, 1, zz, Some(zb), zb.place));
                         out += go;
                         back += come;
                         if m.zone_pair_noway(zz, zb) {
@@ -1354,23 +1324,29 @@ impl IntercityApi {
                 }
             }
             for &j in o.near.iter().filter(|&&j| span_of[j].is_none()) {
-                let (t, res, l) = (m.zone_place_eachway(zz, j), m.place_residents(zz, j), m.zone_place_lean(zz, j));
-                out += LEGS_OF_LONG * t * res * lean(0, l);
-                back += LEGS_OF_LONG * t * (1. - res) * lean(1, l);
+                let (t, res) = (m.zone_place_eachway(zz, j), m.place_residents(zz, j));
+                out += LEGS_OF_LONG * t * res * m.day_weight(day, 0, zz, None, j);
+                back += LEGS_OF_LONG * t * (1. - res) * m.day_weight(day, 1, zz, None, j);
             }
             // a far place's: the trips of the zone's residents there, and of its residents here, are the two
             // `directed` figures whose mean is `zone_place_eachway`
             if rush {
                 for (j, r, bk) in &o.far {
                     let q = &m.places[*j];
-                    let l = m.zone_place_lean(zz, *j);
-                    out += m.directed_by(r.b, r.rel, r.pull, r.pull_near, zz.g, zz.t, q.a, q.ta, r.km) * lean(0, l);
-                    back += m.directed_by(bk.b, bk.rel, bk.pull, bk.pull_near, q.g, q.t, zz.a, zz.ta, r.km) * lean(1, l);
+                    out += m.directed_by(r.b, r.rel, r.pull, r.pull_near, zz.g, zz.t, q.a, q.ta, r.km) * m.day_weight(day, 0, zz, None, *j);
+                    back += m.directed_by(bk.b, bk.rel, bk.pull, bk.pull_near, q.g, q.t, zz.a, zz.ta, r.km) * m.day_weight(day, 1, zz, None, *j);
                 }
             } else {
                 let s = &o.sums;
-                out += zz.g * s[0] + zz.t * s[1];
-                back += zz.a * s[2] + zz.ta * s[3];
+                let (go, come) = (zz.g * s[0] + zz.t * s[1], zz.a * s[2] + zz.ta * s[3]);
+                if tilt == 0. {
+                    out += go;
+                    back += come;
+                } else {
+                    let here = 1. + tilt * zz.tour as f64;
+                    out += here * go + tilt * (zz.g * s[4] + zz.t * s[5]);
+                    back += here * come + tilt * (zz.a * s[6] + zz.ta * s[7]);
+                }
             }
             f(z, 0, out * sh, nw_out * sh);
             f(z, 1, back * sh, nw_back * sh);
@@ -1386,24 +1362,25 @@ impl IntercityApi {
         let mut head = vec![0.; 6 * np];
         let mut zones = ByGid::<2>::new();
         let ns = self.served.len();
-        // T-1373, T-1374: a rush day's riders lean by their places and zones, the station's the
-        // zone's that reaches it most
-        let sign = lean_sign(day as usize);
-        let here = if sign == 0. { None } else { self.station_zone(s as usize).map(|z| &m.zones[z]) };
+        // T-1373, T-1374, T-5958: a day's riders lean by their places and zones (`Market::day_weight`),
+        // the station's the zone's that reaches it most
+        let day = day as usize;
+        let leans = lean_sign(day) != 0. || tour_tilt(day, LONGER) != 0.;
+        let here = if leans { self.station_zone(s as usize).map(|z| &m.zones[z]) } else { None };
         // T-4094: a stop of a merged group answers for its share of the group's riders
         let share = svc.fold.as_ref().map_or(1.0, |f| f.share(station as usize)) as f64;
         for q in 0..PERIODS {
             let Some(per) = self.per(q) else { continue };
-            let f = load_factor(day as usize, LONGER, q) as f64 * share;
+            let f = load_factor(day, LONGER, q) as f64 * share;
             let pat = &self.st_pat;
             if (s as usize) + 1 < pat.off.len() && per.st.len() == pat.col.len() {
                 for i in pat.row(s as usize) {
                     let k = pat.col.get(i);
                     let (end, k) = if k < ns { (0, k) } else { (1, k - ns) };
                     let zone = &m.zones[self.served[k]];
-                    let lean = here.map_or(0., |h| sign * if end == 0 { m.zone_lean(h, zone) } else { m.zone_lean(zone, h) });
+                    let w = here.map_or(1., |h| m.day_weight(day, end, h, Some(zone), zone.place));
                     let z = zones.at(zone.gid as usize);
-                    zones.v[z][end] += per.st[i] as f64 * f * (1. + lean as f64);
+                    zones.v[z][end] += per.st[i] as f64 * f * w;
                 }
             }
         }

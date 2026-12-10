@@ -101,14 +101,22 @@ attractions (attractions.json, which the app hands `MarketPacks` with the world)
 within two 600 m squares is in it, of any open place (`Market::set_tourism`); a place with no pack
 open counts as not touristy. So going out, trips into Kyoto's or Nara's zones from an ordinary one
 are up to 1.5 times what they would be (on top of the places' lean), and their residents' trips
-out as much fewer; coming back the opposite. A pair's trips in all are kept. Each pass fills the longer trips' station to station trips times their
-pair's lean beside their own (a column per station in the pass's window, T-1545; left out on
-networks of more than 8,192 stations, `LEAN_OD_BYTES`, T-1503) and
-walks it on the same strategies as a fourth assignment (`r_avg`, averaged over rounds and cut by
-capacity like the commutes'); `lean_loads(q)` gives it. Selections, a station's far zones
-(the station's end: the zone that reaches it most) and the trip explorer weigh each pair by its
-zones' lean on those days; the explorer's answer between two places with no station
-(game/marketRule.ts `placeLean`) has the places' lean alone.
+out as much fewer; coming back the opposite. A pair's trips in all are kept.
+**On a weekend, a public holiday and a day away** (T-5958) a zone pair's longer trips are also
+times `1 + tilt (t_a + t_b)`, the same both ways, `tilt` the day's (`days::tour_tilt`: the longer
+row's `day_tour`, 0.5; the average day the weekend's share, about 0.19 of a weekday's trips; 0 on a
+weekday and the rush days). Ends add up rather than taking the larger, so a zone's far trips by
+place stay one sum per place plus one weighted by the far places' touristiness. The whole weight
+of a pair on a day, lean and tilt, is `Market::day_weight` (exactly 1 on a weekday).
+Each pass fills the longer trips' station to station trips times their pair's lean, and times its
+touristiness `t_a + t_b`, beside their own (two columns per station in the pass's window, T-1545;
+left out on networks of more than 8,192 stations, `LEAN_OD_BYTES`, T-1503) and walks each on the
+same strategies as their own assignment (`r_avg`, averaged over rounds and cut by capacity like
+the commutes'); `lean_loads(q)` gives six blocks, the lean's segment loads, boardings and
+alightings, then the touristiness'. Selections, a station's far zones (the station's end: the zone
+that reaches it most) and the trip explorer weigh each pair by `day_weight`; the trip counter
+(`place_trip_bands`) by the tilt alone; the explorer's answer between two places with no station
+(game/marketRule.ts `placeLean`) has the places' lean alone and no tilt.
 
 **A composition opens without its zone pairs** (T-174, T-377). A market is the world (the
 registry's frame, rule and every place's row) plus the packs of the places a worker holds

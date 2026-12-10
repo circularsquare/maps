@@ -9,7 +9,7 @@ import { CROSS_KINDS, PURPOSE_KEYS } from "../game/purposeTable";
 import { PERIODS } from "../game/periods";
 import type { CityId } from "../game/cities";
 import { splitOf } from "../game/types";
-import { BACK_DAY, DEMAND_DAYS, OUT_DAY, type DemandDay } from "../game/days";
+import { DEMAND_DAYS, type DemandDay } from "../game/days";
 import type { Corridors, DemandView, FarEnd, Flows, IntercityDemand, IntercitySelection, IntercityStation, LineDemand, PlaceFlows, PlaceTrips, PurposeDemand, StationDemand, ZoneTrips } from "../game/demand";
 import type { DealtCells } from "../game/farChunks";
 import { type ExactParts, type FromDemand } from "./demandProtocol";
@@ -460,6 +460,13 @@ export function dayFactor(dayTable: ArrayLike<number>, day: DemandDay, key: stri
   return dayTable[(day * PURPOSE_INDEX_COUNT + p) * PERIODS.length + q] ?? 1;
 }
 
+/** A kind of day's longer trips' lean sign (T-1373) and touristy tilt (T-5958) from `dayTable`'s
+ * tail (`day_factors()`): both 0 on a weekday. */
+export function dayWeights(dayTable: ArrayLike<number>, day: DemandDay): [number, number] {
+  const at = DEMAND_DAYS.length * PURPOSE_INDEX_COUNT * (PERIODS.length + 1) + 2 * day;
+  return [dayTable[at] ?? 0, dayTable[at + 1] ?? 0];
+}
+
 /**
  * The lines' and stations' riders by trip purpose (T-158), from every period's `parts`, laid out
  * as the totals are. A purpose no period reports is left out. Keyed by the shown purposes: school
@@ -556,15 +563,19 @@ function dayResult(dayTable: ArrayLike<number>, r: DayResult, q: number, day: De
   const nr = r.seg.length;
   const seg = new Float32Array(nr), board = new Float32Array(nr), alight = new Float32Array(nr);
   const ps = new Float32Array(p.seg.length), pb = new Float32Array(p.board.length), pa = new Float32Array(p.alight.length);
-  // T-1373: a rush day's longer trips lean out of big places going out and back coming back
-  const sign = day === OUT_DAY ? 1 : day === BACK_DAY ? -1 : 0;
-  const lean = sign && p.lean?.length === 3 * nr ? p.lean : null;
+  // T-1373: a rush day's longer trips lean out of big places going out and back coming back;
+  // T-5958: a weekend's and an away day's lean towards touristy places
+  const [sign, tilt] = dayWeights(dayTable, day);
+  const lean = (sign || tilt) && p.lean?.length === 6 * nr ? p.lean : null;
   p.keys.forEach((key, i) => {
     const f = factor(key);
     const l = key === "longer" ? lean : null;
     for (let j = 0, o = i * nr; j < nr; j++, o++) {
       if (l) {
-        ps[o] = Math.max(0, p.seg[o] + sign * l[j]) * f; pb[o] = Math.max(0, p.board[o] + sign * l[nr + j]) * f; pa[o] = Math.max(0, p.alight[o] + sign * l[2 * nr + j]) * f;
+        const t = 3 * nr;
+        ps[o] = (Math.max(0, p.seg[o] + sign * l[j]) + tilt * l[t + j]) * f;
+        pb[o] = (Math.max(0, p.board[o] + sign * l[nr + j]) + tilt * l[t + nr + j]) * f;
+        pa[o] = (Math.max(0, p.alight[o] + sign * l[2 * nr + j]) + tilt * l[t + 2 * nr + j]) * f;
       } else {
         ps[o] = p.seg[o] * f; pb[o] = p.board[o] * f; pa[o] = p.alight[o] * f;
       }

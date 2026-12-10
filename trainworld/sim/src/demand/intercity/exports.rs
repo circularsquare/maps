@@ -433,10 +433,12 @@ impl IntercityApi {
         let d = st.round as f64 + 1.;
         let (df, w) = (d as f32, 1. / d);
         let wf = 1. / df;
-        if let (Some(a), Some(b)) = (st.r_avg.as_mut(), r_loads) {
-            msa_w(&mut a.seg, &b.seg, wf);
-            msa_w(&mut a.rn_board, &b.rn_board, wf);
-            msa_w(&mut a.rn_alight, &b.rn_alight, wf);
+        for (a, b) in st.r_avg.iter_mut().zip(r_loads) {
+            if let (Some(a), Some(b)) = (a.as_mut(), b) {
+                msa_w(&mut a.seg, &b.seg, wf);
+                msa_w(&mut a.rn_board, &b.rn_board, wf);
+                msa_w(&mut a.rn_alight, &b.rn_alight, wf);
+            }
         }
         msa_w(&mut st.xfer, &xfer, wf);
         msa_w(&mut st.pair_rail, &pair_rail, wf);
@@ -490,7 +492,7 @@ impl IntercityApi {
         let (_, all) = cap_loads(&st.g, &fit, &st.xi, &mut st.avg, &mut st.xfer);
         let c = &mut st.c_avg;
         cap_part(&fit, &mut c.seg, &mut c.rn_board, &mut c.rn_alight);
-        if let Some(c) = st.r_avg.as_mut() {
+        for c in st.r_avg.iter_mut().flatten() {
             cap_part(&fit, &mut c.seg, &mut c.rn_board, &mut c.rn_alight);
         }
         for e in st.e_avg.iter_mut().flatten() {
@@ -594,10 +596,13 @@ impl IntercityApi {
         self.per(q).filter(|_| !self.m.commutes.is_empty()).map_or(vec![], |s| self.svc().out_loads3([&s.c_avg.seg[..], &s.c_avg.rn_board[..], &s.c_avg.rn_alight[..]].concat()))
     }
     /// T-1373: the longer trips' segment loads, boardings and alightings per route node in period
-    /// `q`, each times its pair's lean (`Market::lean`): a going-out day's longer trips are theirs
-    /// plus these, a coming-back day's theirs less these, before the day's factor. Empty without.
+    /// `q`, each times its pair's lean (`Market::zone_lean`): a going-out day's longer trips are theirs
+    /// plus these, a coming-back day's theirs less these, before the day's factor. Then (T-5958) the
+    /// same three each times its pair's touristiness (`Market::pair_tour`): a day's longer trips also
+    /// add these times the day's `tour_tilt`. Six blocks; empty without.
     pub fn lean_loads(&self, q: usize) -> Vec<f32> {
-        self.per(q).and_then(|s| s.r_avg.as_ref()).map_or(vec![], |l| self.svc().out_loads3([&l.seg[..], &l.rn_board[..], &l.rn_alight[..]].concat()))
+        let Some([Some(l), Some(t)]) = self.per(q).map(|s| &s.r_avg) else { return vec![] };
+        self.svc().out_loads3([&l.seg[..], &l.rn_board[..], &l.rn_alight[..], &t.seg[..], &t.rn_board[..], &t.rn_alight[..]].concat())
     }
     /// T-1175: the everyday outings across a zone line, as `commute_loads` per everyday purpose
     /// in `everyday` kind order (`KIND_COUNT` blocks of three, zeros for a purpose with none);

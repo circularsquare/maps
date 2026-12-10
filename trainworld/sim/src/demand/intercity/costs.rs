@@ -37,7 +37,7 @@ impl Held<'_> {
 pub(super) struct Pass {
     pub(super) loads: Loads,
     pub(super) c_loads: Loads,
-    pub(super) r_loads: Option<Loads>,
+    pub(super) r_loads: [Option<Loads>; 2],
     pub(super) rail: f64,
     pub(super) c_rail: f64,
     pub(super) c_frac: Vec<f32>,

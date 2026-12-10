@@ -107,6 +107,9 @@ pub struct Purpose {
     pub day_rate: [f32; 2],
     /// An away day's trips per Sunday's (T-264, notes/T-264.md). Not in the average day.
     pub away: f32,
+    /// T-5958: a Saturday's and a Sunday's lean towards touristy places (`days::tour_tilt`): a pair's
+    /// trips are times `1 + tilt x (t_a + t_b)`, each end's touristiness 0-1 (`Zone::tour`).
+    pub day_tour: [f32; 2],
     /// A Saturday's and a Sunday's period shares, outward (as `out`) and return (`days.rs`).
     pub day_out: DayShares,
     pub day_ret: DayShares,
@@ -130,6 +133,7 @@ pub const OUTING: Purpose = Purpose {
     car_mul: 1.0,
     day_rate: [1.0, 1.0],
     away: 0.7,
+    day_tour: [0.0, 0.0],
     day_out: [None, None],
     day_ret: [None, None],
     cross: Cross::Homes,
@@ -250,6 +254,8 @@ pub const LONGER_ROW: Purpose = Purpose {
     fan_share: 0.0,
     day_rate: [1.69, 1.48],
     away: 1.0,
+    // (T-1374's `TOUR_LEAN` strength, a game choice: only the market's pairs have touristy ends)
+    day_tour: [0.5, 0.5],
     day_out: [Some([0.166, 0.314, 0.196, 0.295, 0.029]), Some([0.133, 0.394, 0.285, 0.166, 0.022])],
     cross: Cross::No,
     ..OUTING

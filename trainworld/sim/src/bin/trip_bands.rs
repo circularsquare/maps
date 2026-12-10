@@ -264,7 +264,7 @@ struct MarketCtx {
     id_to_country: HashMap<String, String>,
 }
 
-fn build_market(game_dir: &str, packs_dir: &str, ids: &[String]) -> Result<MarketCtx, String> {
+fn build_market(game_dir: &str, packs_dir: &str, ids: &[String], attractions: &[[f64; 3]]) -> Result<MarketCtx, String> {
     let reg_path = format!("{game_dir}/registry.json");
     let reg: Value = serde_json::from_str(&std::fs::read_to_string(&reg_path).map_err(|e| format!("{reg_path}: {e}"))?).map_err(|e| e.to_string())?;
     let rows_path = format!("{game_dir}/market-rows.json");
@@ -317,7 +317,7 @@ fn build_market(game_dir: &str, packs_dir: &str, ids: &[String]) -> Result<Marke
             }
         }
     }
-    let world = intercity::world_json(&reg, &rows_by_id)?;
+    let world = intercity::world_json(&reg, &rows_by_id, attractions)?;
     let mut packs = MarketPacks::new(&world)?;
     for p in need {
         let nid = place_to_id.get(&p).ok_or_else(|| format!("place {p} has no pack id in registry"))?;
@@ -439,7 +439,7 @@ fn main() {
     let market = if no_market {
         None
     } else {
-        Some(build_market(&game_dir, &packs_dir, &ids).unwrap_or_else(|e| {
+        Some(build_market(&game_dir, &packs_dir, &ids, &attractions).unwrap_or_else(|e| {
             eprintln!("error: market: {e}");
             std::process::exit(1);
         }))

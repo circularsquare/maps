@@ -55,7 +55,8 @@ export class DemandClientSolve {
   /** demand_periods() from the first worker: PERIOD_STRIDE numbers per period */
   periodTable: number[] = [];
   /** T-260 `day_factors()` from the first worker: load factor per kind of day, purpose and
-   * period, then each day's trip rate per purpose (sim/src/demand/days.rs) */
+   * period, then each day's trip rate per purpose, then each day's longer-trip lean and tilt
+   * (sim/src/demand/days.rs) */
   dayTable: number[] = [];
   /** `airport_visitors()` from the first worker, for the questions */
   airportVisitors = 0;

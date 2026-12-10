@@ -152,6 +152,33 @@ impl Market {
     pub(super) fn zone_place_lean(&self, a: &Zone, p: usize) -> f32 {
         self.rush_lean(a.place, a.tour, p, self.places[p].tour)
     }
+    /// T-5958: the touristy half of `day_weight`, the same both ways: `day`'s longer trips between
+    /// ends touristy `ta` and `tb` are times `1 + tilt`, on top of `day_rate`.
+    #[inline]
+    pub(super) fn tilt(day: usize, ta: f32, tb: f32) -> f32 {
+        tour_tilt(day, LONGER) * (ta + tb)
+    }
+    /// T-5958: what `tilt` weighs a pair's longer trips by, per unit of the day's tilt.
+    #[inline]
+    pub(super) fn pair_tour(a: &Zone, b: &Zone) -> f32 {
+        a.tour + b.tour
+    }
+    /// T-1373, T-1374, T-5958: `day`'s weight on the longer trips between zone `here` and the far
+    /// end, from here (`dir` 0) or to here (1), the far end a zone (`Some`) or place `p` with no pack
+    /// open: 1, plus the rush day's lean (`zone_lean`, signed by the day and the way), plus the
+    /// weekend's touristy `tilt`. Exactly 1 on a weekday.
+    #[inline]
+    pub(super) fn day_weight(&self, day: usize, dir: usize, here: &Zone, there: Option<&Zone>, p: usize) -> f64 {
+        let sign = lean_sign(day);
+        if sign == 0. && tour_tilt(day, LONGER) == 0. {
+            return 1.;
+        }
+        let (l, t) = match there {
+            Some(b) => (if sign != 0. { self.zone_lean(here, b) } else { 0. }, b.tour),
+            None => (if sign != 0. { self.zone_place_lean(here, p) } else { 0. }, self.places[p].tour),
+        };
+        1. + (sign * if dir == 0 { l } else { -l } + Self::tilt(day, here.tour, t)) as f64
+    }
     /// T-1374: each open zone's and place's touristiness from the attractions (longitude, latitude,
     /// visitors a year): an attraction's visitors go to the zone of the nearest site within
     /// `TOUR_REACH` squares of it, of any open place; one with none is in no open place.
