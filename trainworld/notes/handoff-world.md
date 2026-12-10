@@ -81,5 +81,5 @@ Hand-overs from the trainworld orchestrator; delete a line once acted on.
   (`local-splits`, `market-rows`, `registry`, `zone-aliases`, `zone-names`.json).
 - The joint-file rebuild scripts and pristine staged copy (1.1 GB): artifacts/trainworld/scratch/orchestrator/
   (`rebuild_joint_files.py`, `dry_check.py`, `staging/`).
-- World standbys: A local_76145ea6-9213-47ff-a9b1-ec247497e50d, B local_326a8e1e-219c-41c3-baad-abc877b7856d (message by
+- World standbys: A local_76145ea6 asked to take over 17:20 (so it is the new orchestrator); B local_326a8e1e-219c-41c3-baad-abc877b7856d remains; a replacement standby is a card for her (task_bca94c9d: the app refused to start it on a queue-message turn). Message by
   session id; idle ones are unloaded and wake on a message).
