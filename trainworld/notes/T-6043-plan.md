@@ -4,6 +4,11 @@ Written 12-10 against master d0b256561 (T-6027 landed, its step 3 reverted); rev
 (notes/T-6043-check.md, folded in at the end). Paths under `trainworld/sim/src/track/`. Nothing here was run.
 T-6043 is one landing, the count. The timing half is T-6045 (P3, after T-6043 and T-6040), sketched under "Later".
 
+**Call made mid-build (orchestrator, 12-10):** a stop at the end of a dead-end spur, visited by both runs, is two
+changes of ends per run, so four per round trip; the spur half of `t6043_a_line_turning_only_at_its_ends_counts_no_partway`
+expects 4 and makes no one-way call (one there is a no-op on a one-sided dead-end node). Test only; the counting rule is
+unchanged (artifacts/trainworld/review/t6043-spin-diagnosis-2026-12-10.md).
+
 ## What step 3 got wrong on T-5685's ring
 On `ring_fixture()` with [0,1,2,3] built and auto crossovers off, stops [0,1,2,3,4]: run 0 runs 0-1-2-3, **reverses at
 stop 3**, runs back 3-2-1-0-5 and arrives at 4 heading for 3, so run 1 (4-3-2-1-0) carries straight on; the train
