@@ -204,6 +204,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5902 [P3] {L:small-fixes} Achievements wait for final figures
   - Context: Discord 12-07 (Max Xiong): Money train awarded from a brief profit spike while trips were calculating; a newly met achievement is awarded at once. Live and master. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: An achievement is awarded only on figures after trips are calculated
+- T-6059 [P2] {L:small-fixes} Stop list bullets fit their line names (taking, 2026-12-10, agent t6059)
+  - Context: Her 12-10 screenshots (Tallinn): the '17' bullet in a station's lines list is cut off, worse for longer names; a half-pink symbol in the line panel's Stops list means nothing to her (likely the one-way stop mark, as T-3147 did for bus stops). Fix the bullets; say plainly what the symbol is. About 30 min.
+  - Goal: Every line bullet shows its whole name, and the half symbol in the Stops list is either explained by a hover or plain from the map
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -570,6 +573,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5907 [P3] {L:map-look} Dark bands on the map, one general fix
   - Context: Her 12-09: we've fixed dark bands before; no more case by case. Latest: a band across Palawan (Discord, artifacts/trainworld/scratch/triage/triage-2026-12-09.md). First find the earlier band fixes (ARCHIVE, git log) and the shared cause, then fix that once.
   - Goal: No dark bands anywhere on the map, by one rule rather than per place
+- T-6060 [P2] {L:map-look} Traffic thickness changes at stations
+  - Context: Her 12-10 screenshot (Tallinn, yellow line between Pallasti and Ulemiste): with traffic drawn as thickness, the width steps halfway between stations, since a segment is drawn at one width and stations no longer cut segments. Wants the step at the station; 'if this is hard we can do it after 0.5'. Needs a plan and an estimate.
+  - Goal: With traffic as thickness, a line's width changes only at a station (or where lines join or part), never between two stations
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
