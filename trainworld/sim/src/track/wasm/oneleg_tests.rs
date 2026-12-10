@@ -884,12 +884,18 @@ fn t3711_one_way_stop_at_a_two_way_platform() {
             if order == 0 {
                 assert_eq!(a.add_stop(c, s), 0, "{what}: {}", a.issues());
                 assert_eq!(a.one_way_stop(c, n), 0, "{what}: {}", a.issues());
+                assert_eq!(a.w.net.line_stops(c).len(), 4, "{what}: {:?}", a.w.net.line_stops(c));
+                assert_served_once(&a, c, &[n, s], &what);
             } else {
+                // T-6029: a one-way stop stays in the run it was set in; adding `s` later never flips `n`.
                 assert_eq!(a.one_way_stop(c, n), 0, "{what}: {}", a.issues());
+                let n_run = a.w.net.line_runs(c).iter().position(|r| r.iter().any(|x| x.serves == n)).unwrap();
                 assert_eq!(a.add_stop(c, s), 0, "{what}: {}", a.issues());
+                assert_eq!(a.w.net.line_stops(c).len(), 4, "{what}: {:?}", a.w.net.line_stops(c));
+                assert!(a.w.net.check_line(c).is_ok(), "{what}: line runs");
+                let after_runs: Vec<usize> = (0..2).filter(|&r| a.w.net.line_runs(c)[r].iter().any(|x| x.serves == n)).collect();
+                assert_eq!(after_runs, vec![n_run], "{what}: n stays in its run");
             }
-            assert_eq!(a.w.net.line_stops(c).len(), 4, "{what}: {:?}", a.w.net.line_stops(c));
-            assert_served_once(&a, c, &[n, s], &what);
         }
         // an end taken off, or the line ended, beside it: refused or the line still runs
         for (k, end) in [(0, false), (3, false), (1, true), (2, true)] {

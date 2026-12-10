@@ -408,10 +408,9 @@ fn route_runs(net: &Network, id: u32, d: &LineData, no_plats: bool) -> Option<[V
     Some([p0, p1])
 }
 
-/// Whether `d` is a simple line its stops and one-way stops describe: no Pinned stop but a player's one-way stop (one
-/// run only, no platform), which `StopRules::ones` carries.
+/// Whether `d` is a simple line its stops and one-way stops describe: no Pinned stop.
 pub(super) fn routes_simply(d: &LineData) -> bool {
-    !d.exact && (0..2).all(|r| d.runs[r].iter().all(|s| !s.is_pinned() || (s.place.is_none() && !d.runs[1 - r].iter().any(|x| x.serves == s.serves))))
+    !d.exact && !crate::track::runs::any_pinned(&d.runs)
 }
 
 /// Split a simple line's one-way stations into the run along their leg (`edited_stops_memo`'s
@@ -817,16 +816,14 @@ impl TrackApi {
             for s in runs_off.iter_mut().flatten().filter(|s| s.serves == station && s.node != station) {
                 s.serves = s.node;
             }
-            // Taking one side's platform off a simple line, or a stand-in's, leaves a one-way stop the player set:
-            // Pinned, so later edits (the writer would stand it in again) keep it one way (notes/T-5416.md §1.2).
+            // Taking one side's platform off, or a stand-in's, leaves a one-way stop the player set (`one`).
             let one_way_left: Vec<u32> = if self.w.net.can_one_stop(station) { vec![station] } else { stood_for };
-            if !d.exact && !crate::track::runs::exact_closed(&runs_off[0]) {
+            if !d.one_way && !crate::track::runs::exact_closed(&runs_off[0]) {
                 for st in one_way_left {
                     let kept: Vec<(usize, usize)> = (0..2).filter_map(|r| runs_off[r].iter().position(|s| s.serves == st).map(|i| (r, i))).collect();
                     if let [(r, i)] = kept[..] {
-                        if i > 0 && i + 1 < runs_off[r].len() {
-                            let s = &mut runs_off[r][i];
-                            (s.pin, s.place) = (crate::track::runs::Pin::Pinned, None);
+                        if !runs_off[1 - r].is_empty() && i > 0 && i + 1 < runs_off[r].len() {
+                            runs_off[r][i].one = true;
                         }
                     }
                 }
@@ -917,7 +914,7 @@ impl TrackApi {
             orders.extend(super::route_search::shortlist(&self.w.net, rest, 4usize.saturating_sub(orders.len())));
             let bases: Vec<Runs> = orders
                 .into_iter()
-                .map(|next| crate::track::runs::autofill_in(&self.w.net, &d.runs, &next, d.one_way, d.exact, None, &cx))
+                .map(|next| crate::track::runs::autofill_in(&self.w.net, &d.runs, &next, d.one_way, None, &cx))
                 .collect();
             let pinned = |base: &Runs| -> Vec<Runs> {
                 (0..2)
@@ -926,7 +923,11 @@ impl TrackApi {
                         let mut c = base.clone();
                         pin_with_twin(&mut c, r, idx, side, place_opt, d.balloon());
                         if one_side && end_twin(&c, r, idx, d.balloon()).is_none() {
+                            let before = c[1 - r].len();
                             c[1 - r].retain(|s| s.serves != station);
+                            if c[1 - r].len() < before && !d.one_way && !crate::track::runs::exact_closed(&c[0]) {
+                                c[r][idx].one = true;
+                            }
                         }
                         Some(c)
                     })
@@ -938,7 +939,7 @@ impl TrackApi {
             let at = self.with_pre_ops(&pre_ops, |net, tb| {
                 let mut memo = super::route_search::HopMemo::new();
                 choose_runs(net, id, &d, &bases, tb, &mut memo).map(|(i, _, ld)| {
-                    ld.map(|routed| crate::track::runs::autofill_in(net, &d.runs, &routed.stops, d.one_way, d.exact, None, &cx))
+                    ld.map(|routed| crate::track::runs::autofill_in(net, &d.runs, &routed.stops, d.one_way, None, &cx))
                         .unwrap_or_else(|| bases[i].clone())
                 })
             });
@@ -1001,6 +1002,11 @@ impl TrackApi {
                 .map(|pos| {
                     let mut next = d.runs.clone();
                     next[r].insert(pos, new_stop);
+                    for s in &mut next[1 - r] {
+                        if s.serves == station {
+                            s.one = false;
+                        }
+                    }
                     next
                 })
                 .collect()

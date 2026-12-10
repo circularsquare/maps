@@ -16,7 +16,7 @@ reality closely. Every place we differ is a planned divergence with its own row;
 **What the player set stays; the rest is cheapest (Anita, 2026-12-09).** Each stop is either set by the player (its
 station, platform, direction of arrival, and its place in the order when the act named one) or left to the game. On an
 exact line every stop is set, where clicked or where the line first ran (`R48`). On a normal line, what the player sets
-by hand counts as set too: a clicked platform or a shift-clicked one-way stop (target: T-6029), and a waypoint, which
+by hand counts as set too: a clicked platform or a shift-clicked one-way stop, and a waypoint, which
 stays on the route or the line shows broken (target: T-6022). A set stop is kept at any cost. A click that can't be
 honoured is refused with its reason; an edit elsewhere that makes a set stop impossible is applied and the line shows
 as broken. Nothing the game does moves, drops or adds a set stop (target: T-6030, for opening a loop on an exact line).
@@ -115,6 +115,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R22 | At a shared end of an open line, the arriving copy's pin wins. | rule | `runs.rs` `is_pinned`, `share_ends`, `settle_auto`; `world/remap.rs` `TrackRemap::Hand` | I2; `wasm/exact_tests.rs` `t6017_exact_station_click_pins_and_breaks`, `t6019_exact_end_click_keeps_far_end`, `t6019_exact_platform_click_allows_partway_reversal` |
 | E21 | When a shared end becomes a through stop, its departing copy turns Auto and the router settles it, pinning it on an exact line. | exception to R22 | `runs.rs` `free_passed_ends`, `settle_auto` | `wasm/stop_edit_tests.rs` `t5685_click_path_is_the_commit` |
 | R48 | Once an exact line has run, every stop of it is pinned, and a loop turn keeps its return pins. | rule | `runs.rs` `settle_auto`, `autofill_in` | `wasm/exact_tests.rs` `t6017_exact_station_click_pins_and_breaks`; `wasm/turn_tests.rs` `t6017_exact_loop_turn_keeps_return_pins` |
+| R49 | A stop the player sets one way stays in its run until she sets it both ways or it becomes an end. | rule | `runs.rs` `RunStop`, `autofill_in`; `wasm/lines.rs` `one_way_stop` | `runs_tests.rs` `t6029_one_way_keeps_picked_platform`; `wasm/exact_tests.rs` `t6029_exact_one_way_survives_order_stops` |
 | R44 | An Auto stop whose station does not serve its run's way stands at the complex station it last stood at while that still serves, else the nearest. | rule | `runs.rs` `autofill`, `perdir.rs` `serving_station` | `runs_tests.rs`, `wasm/stand_in_tests.rs` |
 | R45 | A tap on another node of a stop's station puts that node in the stop's place. | rule | `perdir.rs` `stand_in`, `wasm/standin.rs` `stand_in_tap` | `wasm/stand_in_tests.rs` |
 | D4 | A stop click places a station where the router's cycle costs least, breaking ties by click order (after the last stop), then stop spread, then earlier slot in run 0. | divergence | `wasm/platforms.rs` `choose_runs`; `wasm/lines.rs` `best_runs`; `wasm/route_search.rs` `slot_orders` | `wasm/stop_edit_tests.rs` `t5685_click_path_is_the_commit`, `t5970_branch_stop_on_turned_exact_line_lands_on_way_out`; `wasm/stop_pass_tests.rs` `a_ring_clicked_once_each_stays_open_until_closed_and_then_stops_once_each` |

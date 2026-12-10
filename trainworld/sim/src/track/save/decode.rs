@@ -1228,8 +1228,9 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                     let (node, flags, slot) = (r.u()?, r.u()?, r.u()?);
                     let serves_raw = if flags & 8 != 0 { Some(r.u()?) } else { None };
                     let side = (flags & 3) as u8;
-                    let bad_flags = (flags >> 4) != 0 || side > crate::track::net::EXACT_ONLY;
+                    let bad_flags = (flags >> 5) != 0 || side > crate::track::net::EXACT_ONLY;
                     let pin = if flags & 4 != 0 { crate::track::net::Pin::Pinned } else { crate::track::net::Pin::Auto };
+                    let one = flags & 16 != 0;
                     let n = if !rail || bad_flags {
                         None
                     } else if node == u32::MAX as u64 {
@@ -1249,12 +1250,15 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                         n.filter(|&n| net.is_station(n)).and_then(|n| plat_place(&net, n, slot)).map(Some)
                     };
                     match (n, serves, place) {
-                        (Some(n), Some(sv), Some(pl)) => run.push(crate::track::net::RunStop { node: n, side, place: pl, pin, serves: sv }),
+                        (Some(n), Some(sv), Some(pl)) => run.push(crate::track::net::RunStop { node: n, side, place: pl, pin, one, serves: sv }),
                         _ => unknown += 1,
                     }
                 }
             }
             if rail && (!runs[0].is_empty() || !runs[1].is_empty()) {
+                if level < super::ONES_LEVEL {
+                    crate::track::runs::ones_from_old_pins(&net, &mut runs, net.line_exact[i], net.line_one_way[i]);
+                }
                 net.line_runs[i] = runs;
             }
         }

@@ -132,24 +132,24 @@ fn join_turns_stops_at_its_stations() {
         parts: vec![join_part(10, true, 300.0, 0.0, 0, true, vec![101])],
     };
 
-    let mut s0 = RunStop { node: 101, side: 0, place: Some(0), pin: Pin::Pinned, serves: 101 };
+    let mut s0 = RunStop { node: 101, side: 0, place: Some(0), pin: Pin::Pinned, one: false, serves: 101 };
     assert!(join.stop(&mut s0));
     assert_eq!((s0.side, s0.place), (1, Some(1)));
 
-    let mut s1 = RunStop { node: 101, side: 1, place: Some(1), pin: Pin::Auto, serves: 101 };
+    let mut s1 = RunStop { node: 101, side: 1, place: Some(1), pin: Pin::Auto, one: false, serves: 101 };
     assert!(join.stop(&mut s1));
     assert_eq!((s1.side, s1.place), (0, Some(0)));
 
-    let mut s2 = RunStop { node: 101, side: 2, place: Some(0), pin: Pin::Pinned, serves: 101 };
+    let mut s2 = RunStop { node: 101, side: 2, place: Some(0), pin: Pin::Pinned, one: false, serves: 101 };
     assert!(!join.stop(&mut s2));
     assert_eq!((s2.side, s2.place), (2, Some(0)));
 
-    let mut other = RunStop { node: 999, side: 0, place: Some(0), pin: Pin::Pinned, serves: 999 };
+    let mut other = RunStop { node: 999, side: 0, place: Some(0), pin: Pin::Pinned, one: false, serves: 999 };
     assert!(!join.stop(&mut other));
     assert_eq!((other.side, other.place), (0, Some(0)));
 
     // Out-of-bounds u8 key stays untouched rather than panicking.
-    let mut oob = RunStop { node: 101, side: 0, place: Some(MAX_TRACKS as u8), pin: Pin::Pinned, serves: 101 };
+    let mut oob = RunStop { node: 101, side: 0, place: Some(MAX_TRACKS as u8), pin: Pin::Pinned, one: false, serves: 101 };
     assert!(join.stop(&mut oob));
     assert_eq!((oob.side, oob.place), (1, Some(MAX_TRACKS as u8)));
 }
@@ -180,7 +180,7 @@ fn end_station_carried_by_split_and_join() {
     assert!(join.platform(&mut end_plat));
     assert_eq!(end_plat, PlatformAt::On { piece: 10, key: 1, along: Where::End(1), face: FACE_RIGHT });
 
-    let mut stop = RunStop { node: 201, side: 0, place: Some(0), pin: Pin::Pinned, serves: 201 };
+    let mut stop = RunStop { node: 201, side: 0, place: Some(0), pin: Pin::Pinned, one: false, serves: 201 };
     assert!(join.stop(&mut stop));
     assert_eq!((stop.side, stop.place), (1, Some(1)));
 }
@@ -199,11 +199,11 @@ fn hand_maps_keys_and_flips_once() {
     let mut unmapped = PlatformAt::On { piece: 10, key: 4, along: Where::End(1), face: FACE_LEFT };
     assert!(!hand_same.platform(&mut unmapped));
 
-    let mut s = RunStop { node: 50, side: 0, place: Some(1), pin: Pin::Pinned, serves: 50 };
+    let mut s = RunStop { node: 50, side: 0, place: Some(1), pin: Pin::Pinned, one: false, serves: 50 };
     assert!(hand_same.stop(&mut s));
     assert_eq!((s.side, s.place), (0, Some(3)));
 
-    let mut dropped = RunStop { node: 50, side: 1, place: Some(4), pin: Pin::Auto, serves: 50 };
+    let mut dropped = RunStop { node: 50, side: 1, place: Some(4), pin: Pin::Auto, one: false, serves: 50 };
     assert!(hand_same.stop(&mut dropped));
     assert_eq!((dropped.side, dropped.place), (1, None));
 
@@ -223,11 +223,11 @@ fn hand_maps_keys_and_flips_once() {
     assert!(hand_flip.platform(&mut pf));
     assert_eq!(pf, PlatformAt::On { piece: 20, key: 1, along: Where::End(1), face: FACE_RIGHT });
 
-    let mut sf = RunStop { node: 50, side: 0, place: Some(0), pin: Pin::Pinned, serves: 50 };
+    let mut sf = RunStop { node: 50, side: 0, place: Some(0), pin: Pin::Pinned, one: false, serves: 50 };
     assert!(hand_flip.stop(&mut sf));
     assert_eq!((sf.side, sf.place), (1, Some(1)));
 
-    let mut sf2 = RunStop { node: 50, side: 2, place: Some(0), pin: Pin::Pinned, serves: 50 };
+    let mut sf2 = RunStop { node: 50, side: 2, place: Some(0), pin: Pin::Pinned, one: false, serves: 50 };
     assert!(!hand_flip.stop(&mut sf2));
     assert_eq!((sf2.side, sf2.place), (2, Some(0)));
 }

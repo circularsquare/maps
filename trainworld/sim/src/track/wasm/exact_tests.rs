@@ -2553,3 +2553,20 @@ fn t6019_exact_platform_click_allows_partway_reversal() {
     let rev_after = s.a.w.net.runs_partway_reversals(after, [s.a.w.net.line_path(l), &back_after], false);
     assert!(rev_after > rev_before, "partway reversals increased ({rev_before} -> {rev_after})");
 }
+
+/// T-6029 (Guard E): on an exact line, a stop made one-way stays in one run across `order_stops`.
+#[test]
+fn t6029_exact_one_way_survives_order_stops() {
+    let mut s = crate::track::wasm::test_util::scenes::double_line();
+    let stops = s.a.w.net.line_stops(s.line).to_vec();
+    assert_eq!(s.a.set_line_exact(s.line, true), 0, "{}", s.a.issues());
+    assert_eq!(s.a.one_way_stop(s.line, s.mid), 0, "{}", s.a.issues());
+    let before: Vec<_> = s.a.w.net.line_runs(s.line).iter().flatten().filter(|x| x.serves == s.mid).copied().collect();
+    assert_eq!(before.len(), 1, "mid served in one run after one_way_stop");
+    assert!(before[0].one, "mid carries one flag");
+
+    assert_eq!(s.a.order_stops(s.line, &stops), 0, "{}", s.a.issues());
+    let after: Vec<_> = s.a.w.net.line_runs(s.line).iter().flatten().filter(|x| x.serves == s.mid).copied().collect();
+    assert_eq!(after.len(), 1, "mid stays in one run after order_stops: {after:?}");
+    assert!(after[0].one, "mid keeps one flag after order_stops");
+}

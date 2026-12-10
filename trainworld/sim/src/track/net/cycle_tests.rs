@@ -579,7 +579,7 @@ fn t5672_stand_at_unifies_router_settle_and_cost() {
     let mut lap_exact = [
         vec![
             RunStop::auto(s.first),
-            RunStop { node: s.k, side: EXACT_ONLY, place: None, pin: Pin::Auto, serves: s.mid },
+            RunStop { node: s.k, side: EXACT_ONLY, place: None, pin: Pin::Auto, one: false, serves: s.mid },
             RunStop::auto(s.first),
         ],
         vec![],

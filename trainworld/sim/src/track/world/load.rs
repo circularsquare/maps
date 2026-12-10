@@ -63,7 +63,7 @@ impl TrackWorld {
             let Some(mut d) = self.net.line_data(l) else { continue };
             if !d.exact && (d.runs[0].is_empty() || d.runs[1].is_empty()) {
                 let hint = d.path.clone();
-                d.runs = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, false, Some(crate::track::runs::PathHint::Run0(&hint)), &cx);
+                d.runs = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, Some(crate::track::runs::PathHint::Run0(&hint)), &cx);
             } else if d.runs[1].is_empty() {
                 let hint = d.path.clone();
                 crate::track::runs::seed_empty_lap1(&self.net, &mut d, &hint, &cx);

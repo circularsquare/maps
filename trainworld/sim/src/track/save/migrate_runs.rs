@@ -19,12 +19,12 @@ impl Network {
                 .map(|s| {
                     let serves = serves_of(s);
                     if let Some(&(_, side, place)) = rules.plats.iter().find(|x| x.0 == s && x.1 < 2) {
-                        RunStop { node: s, side, place: Some(place), pin, serves }
+                        RunStop { node: s, side, place: Some(place), pin, one: false, serves }
                     } else if let Some(side) = self.one_stop_side(rules.ones, s) {
                         let place = self.by_track(s).then(|| self.side_places(s, side).first().copied()).flatten();
-                        RunStop { node: s, side, place, pin, serves }
+                        RunStop { node: s, side, place, pin, one: false, serves }
                     } else {
-                        RunStop { node: s, side: EXACT_ONLY, place: None, pin, serves }
+                        RunStop { node: s, side: EXACT_ONLY, place: None, pin, one: false, serves }
                     }
                 })
                 .collect();
@@ -35,7 +35,7 @@ impl Network {
                 .iter()
                 .copied()
                 .filter(|&s| self.node_ok(s))
-                .map(|s| RunStop { node: s, side: EXACT_ONLY, place: None, pin, serves: serves_of(s) })
+                .map(|s| RunStop { node: s, side: EXACT_ONLY, place: None, pin, one: false, serves: serves_of(s) })
                 .collect();
         };
         let mut out = Vec::with_capacity(stops.len());
@@ -59,12 +59,12 @@ impl Network {
                         continue;
                     }
                     let place = stand.and_then(|x| x.1);
-                    out.push(RunStop { node: s, side: side.unwrap_or(EXACT_ONLY), place, pin, serves });
+                    out.push(RunStop { node: s, side: side.unwrap_or(EXACT_ONLY), place, pin, one: false, serves });
                 } else {
                     if !stands && self.one_side(s).is_some() {
                         continue;
                     }
-                    out.push(RunStop { node: s, side: side.unwrap_or(EXACT_ONLY), place: None, pin, serves });
+                    out.push(RunStop { node: s, side: side.unwrap_or(EXACT_ONLY), place: None, pin, one: false, serves });
                 }
             } else {
                 let pin_e = sn.arr[k - 1];
@@ -75,12 +75,12 @@ impl Network {
                 if self.by_track(s) {
                     let Some(sd) = side else { continue };
                     let Some(place) = self.track_of(pin_e).and_then(|t| self.arrive_place(s, sd, t)) else { continue };
-                    out.push(RunStop { node: s, side: sd, place: Some(place), pin, serves });
+                    out.push(RunStop { node: s, side: sd, place: Some(place), pin, one: false, serves });
                 } else {
                     if side.is_some_and(|sd| self.one_side(s).is_some_and(|w| w != sd)) {
                         continue;
                     }
-                    out.push(RunStop { node: s, side: side.unwrap_or(EXACT_ONLY), place: None, pin, serves });
+                    out.push(RunStop { node: s, side: side.unwrap_or(EXACT_ONLY), place: None, pin, one: false, serves });
                 }
             }
         }
@@ -95,7 +95,7 @@ impl Network {
                 let has = [0, 1].map(|r| runs[r].iter().any(|x| x.serves == st));
                 if sd >= 2 || has[0] == has[1] || !self.can_one_stop(st) { continue; }
                 for x in runs[if has[0] { 0 } else { 1 }].iter_mut().filter(|x| x.serves == st) {
-                    (x.side, x.place, x.pin) = (sd, None, Pin::Pinned);
+                    (x.side, x.place, x.one) = (sd, None, true);
                 }
             }
         }
@@ -128,9 +128,9 @@ impl Network {
                         let r0_side = r0.iter().find(|x| x.node == s).map(|x| x.side).unwrap_or(EXACT_ONLY);
                         let rev_plat = rules.plats.iter().find(|x| x.0 == s && x.1 < 2 && x.1 != r0_side);
                         if let Some(&(_, side, place)) = rev_plat {
-                            RunStop { node: s, side, place: Some(place), pin, serves: s }
+                            RunStop { node: s, side, place: Some(place), pin, one: false, serves: s }
                         } else {
-                            RunStop { node: s, side: EXACT_ONLY, place: None, pin, serves: s }
+                            RunStop { node: s, side: EXACT_ONLY, place: None, pin, one: false, serves: s }
                         }
                     })
                     .collect()

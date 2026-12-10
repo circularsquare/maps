@@ -69,6 +69,7 @@ fn swap_in(net: &Network, d: &mut LineData, s: u32, m: u32) {
                 rs.side = crate::track::runs::EXACT_ONLY;
                 rs.place = None;
                 rs.pin = crate::track::runs::Pin::Auto;
+                rs.one = false;
             }
         }
     }

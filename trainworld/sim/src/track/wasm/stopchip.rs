@@ -64,8 +64,14 @@ impl TrackApi {
                 side: crate::track::runs::EXACT_ONLY,
                 place: None,
                 pin: crate::track::runs::Pin::Pinned,
+                one: false,
                 serves: stop,
             });
+            for rs in &mut d.runs[1 - run_idx] {
+                if rs.serves == stop {
+                    rs.one = false;
+                }
+            }
         }
         match self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Add, false) {
             Ok(code) => code,

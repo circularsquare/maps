@@ -407,7 +407,7 @@ fn t5416_remove_lone_run0_stop_keeps_run0_first() {
 }
 
 #[test]
-fn t5416_migrated_one_way_stop_is_pinned_without_place() {
+fn t5416_migrated_one_way_stop_sets_one_as_auto() {
     let (mut t, st) = corridor(2, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C")]);
     let b = st[1];
     let l = t.new_line_id();
@@ -425,7 +425,7 @@ fn t5416_migrated_one_way_stop_is_pinned_without_place() {
     t.w.net.migrate_runs();
     let kept: Vec<&RunStop> = t.w.net.line_runs(l).iter().flatten().filter(|s| s.serves == b).collect();
     assert_eq!(kept.len(), 1, "{:?}", t.w.net.line_runs(l));
-    assert!(kept[0].pin == Pin::Pinned && kept[0].place.is_none() && kept[0].side == 0, "{:?}", kept[0]);
+    assert!(kept[0].pin == Pin::Auto && kept[0].one && kept[0].place.is_none() && kept[0].side == 0, "{:?}", kept[0]);
 }
 
 /// T-5677: a pre-LRS1 line with no stored return takes its partner return as both run 1 and `line_back` during
@@ -747,7 +747,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
                 rs.pin = Pin::Pinned;
             }
         }
-        let refilled = autofill_in(net, &pinned_runs, &d.stops, d.one_way, false, Some(PathHint::Run0(&cy.runs[0])), &cx);
+        let refilled = autofill_in(net, &pinned_runs, &d.stops, d.one_way, Some(PathHint::Run0(&cy.runs[0])), &cx);
         assert!(refilled[1].iter().any(|rs| rs.node == e_st && rs.serves == e_st), "rh={right_hand}: Pinned E kept by autofill_in: {refilled:?}");
         assert!(refilled[1].iter().all(|rs| rs.node != w_st), "rh={right_hand}: W does not come back: {refilled:?}");
     }
@@ -879,4 +879,48 @@ fn t5676_load_settles_auto_stops() {
     assert_eq!(net.line_path(s.express), express_path.as_slice(), "Express path unchanged");
     assert_eq!(net.back_path(s.express), express_back, "Express back unchanged");
     assert!(!s.a.w.settle_lines(), "second settle_lines is a no-op");
+}
+
+/// T-6029 (Guard B): on a normal line, a circle pick on run 0's B survives clicking run 1's B platform off
+/// and shift-clicking B back to both ways.
+#[test]
+fn t6029_one_way_keeps_picked_platform() {
+    let (mut t, st) = corridor(4, &[(600.0, "A"), (1800.0, "B"), (3000.0, "C")]);
+    let (a, b, c) = (st[0], st[1], st[2]);
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a, b, c], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+
+    let b0_before = t.w.net.line_runs(l)[0][1];
+    let places_b0 = t.w.net.side_places(b, 0);
+    assert!(places_b0.len() >= 2, "4-track station has >=2 side-0 platforms");
+    let alt_b0 = places_b0.iter().copied().find(|&p| Some(p) != b0_before.place).unwrap();
+
+    // Circle pick pins run 0's B to alt_b0.
+    let code = t.platform_stop(l, b, 0, alt_b0 as u32);
+    if code != 0 && has_offer(&t) {
+        assert_eq!(t.accept_crossover_offer(), 0, "{}", t.issue_text());
+    } else {
+        assert_eq!(code, 0, "{}", t.issue_text());
+    }
+    let b1 = t.w.net.line_runs(l)[1].iter().find(|s| s.node == b).copied().expect("B in run 1");
+    let b1_place = b1.place.map_or(255u32, u32::from);
+
+    // Click run 1's B platform off: run 0's B keeps its side, platform and pin.
+    assert_eq!(t.platform_stop(l, b, b1.side as u32, b1_place), 0, "{}", t.issue_text());
+    let runs_one = t.w.net.line_runs(l);
+    assert!(!runs_one[1].iter().any(|s| s.serves == b), "B removed from run 1");
+    let b0_one = runs_one[0].iter().find(|s| s.node == b).copied().expect("B stays in run 0");
+    assert_eq!((b0_one.side, b0_one.place, b0_one.pin, b0_one.one), (0, Some(alt_b0), Pin::Pinned, true), "run 0 B keeps picked platform and sets one");
+
+    // Shift-click B back to both ways: one clears, run 0's B is still Pinned on alt_b0.
+    let code = t.one_way_stop(l, b);
+    if code != 0 && has_offer(&t) {
+        assert_eq!(t.accept_crossover_offer(), 0, "{}", t.issue_text());
+    } else {
+        assert_eq!(code, 0, "{}", t.issue_text());
+    }
+    let runs_both = t.w.net.line_runs(l);
+    assert!(runs_both[1].iter().any(|s| s.serves == b), "B back in run 1");
+    let b0_both = runs_both[0].iter().find(|s| s.node == b).copied().expect("B in run 0");
+    assert_eq!((b0_both.side, b0_both.place, b0_both.pin, b0_both.one), (0, Some(alt_b0), Pin::Pinned, false), "run 0 B clears one and stays pinned on alt_b0");
 }

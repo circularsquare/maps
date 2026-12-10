@@ -1183,7 +1183,7 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
         }
     }
     // T-5416: after LTE2, per-run stored RunStop lists for every rail line: count, then per line its dense index
-    // and two runs, each a count followed by (nid, flags[0..2=side, 2=pinned, 3=has_serves], slot_or_255, [serves_nid]).
+    // and two runs, each a count followed by (nid, flags[0..2=side, 2=pinned, 3=has_serves, 4=one], slot_or_255, [serves_nid]).
     let run_stops: Vec<(usize, [Vec<(u32, u8, u8, Option<u32>)>; 2])> = lines
         .iter()
         .enumerate()
@@ -1196,7 +1196,10 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
                         let nid = node_id.get(rs.node as usize).copied().unwrap_or(u32::MAX);
                         let side = rs.side.min(crate::track::net::EXACT_ONLY);
                         let has_serves = rs.serves != rs.node;
-                        let flags = side | if rs.is_pinned() { 4 } else { 0 } | if has_serves { 8 } else { 0 };
+                        let flags = side
+                            | if rs.is_pinned() { 4 } else { 0 }
+                            | if has_serves { 8 } else { 0 }
+                            | if rs.one { 16 } else { 0 };
                         let slot = if nid != u32::MAX && net.is_station(rs.node) {
                             rs.place.and_then(|p| plat_slot(net, rs.node, p)).unwrap_or(255)
                         } else {

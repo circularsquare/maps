@@ -2237,7 +2237,52 @@ fn t5677_older_save_keeps_its_stops_through_load() {
     assert!(loaded2.w.net.load_table.lines.is_empty(), "load_table emptied after load");
     let after_mid: Vec<_> = loaded2.w.net.line_runs(s.line).iter().flatten().filter(|x| x.serves == s.mid).copied().collect();
     assert_eq!(after_mid.len(), 1, "mid served in one run after load");
-    assert_eq!((after_mid[0].pin, after_mid[0].side), (Pin::Pinned, want_side));
+    assert_eq!((after_mid[0].pin, after_mid[0].one, after_mid[0].side), (Pin::Auto, true, want_side));
+}
+
+/// T-6029: `RunStop::one` round-trips through `LRS1` flag 16; an older save below `ONES_LEVEL` that encoded a
+/// one-way stop as Pinned without a platform migrates it once on load (and on paste) to `one = true`, `Pin::Auto`.
+#[test]
+fn t6029_one_way_flag_round_trips_and_loads_from_old_pins() {
+    use crate::track::net::Pin;
+    let mut s = crate::track::wasm::test_util::scenes::double_line();
+    assert_eq!(s.a.one_way_stop(s.line, s.mid), 0, "{}", s.a.issue_kinds());
+    let before: Vec<_> = s.a.w.net.line_runs(s.line).iter().flatten().filter(|x| x.serves == s.mid).copied().collect();
+    assert_eq!(before.len(), 1);
+    assert!(before[0].one && !before[0].is_pinned());
+
+    let bytes = encode(&s.a.w.net);
+    let (back, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0);
+    let back_mid: Vec<_> = back.line_runs(s.line).iter().flatten().filter(|x| x.serves == s.mid).copied().collect();
+    assert_eq!(back_mid.len(), 1);
+    assert!(back_mid[0].one && !back_mid[0].is_pinned());
+    assert_eq!(encode(&back), bytes);
+
+    // Same line in the old form (Pinned, no platform, flag off) decoded at ONES_LEVEL - 1.
+    for run in &mut s.a.w.net.line_runs[s.line as usize] {
+        for rs in run.iter_mut().filter(|x| x.serves == s.mid) {
+            rs.one = false;
+            rs.pin = Pin::Pinned;
+            rs.place = None;
+        }
+    }
+    let old_bytes = encode(&s.a.w.net);
+    let (old_net, unread) = decode_read_at(&old_bytes, ONES_LEVEL - 1).unwrap();
+    assert_eq!(unread, 0);
+    let old_w = crate::track::world::TrackWorld::new(old_net);
+    assert!(old_w.net.check_line(s.line).is_ok(), "migrated line runs");
+    let old_mid: Vec<_> = old_w.net.line_runs(s.line).iter().flatten().filter(|x| x.serves == s.mid).copied().collect();
+    assert_eq!(old_mid.len(), 1);
+    assert!(old_mid[0].one && !old_mid[0].is_pinned(), "old pin migrated to one + Auto: {:?}", old_mid[0]);
+
+    // Pasting an older clip below ONES_LEVEL keeps the one-way flag.
+    let mut dst = crate::track::wasm::test_util::api_rich();
+    assert_eq!(dst.paste(&old_bytes, ONES_LEVEL - 1), 0, "{}", dst.issue_text());
+    let pasted_one = (0..dst.w.net.line_count() as u32)
+        .filter(|&l| dst.w.net.line_ok(l))
+        .any(|l| dst.w.net.line_runs(l).iter().flatten().any(|rs| rs.one && !rs.is_pinned()));
+    assert!(pasted_one, "old clip paste keeps one-way flag");
 }
 
 /// T-5677: `convert_frame` preserves `load_table` stop blocks across Lcc -> Merc round-trip for a pre-LRS1 save.

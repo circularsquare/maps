@@ -386,6 +386,8 @@ fn t5673_reserve_writes_serving_platform_without_moving_routes() {
         let bp_th = a.w.net.unserved_heading(RunStop::auto(n)).expect("blueprint leg resolves via leg_heading");
         assert_eq!(a.w.net.serving_station(n, bp_th, &[p0, p1, n], &crate::track::complexes::ComplexesOnce::new(), None), Some(s), "rh={right_hand}: blueprint leg still picks built opposite leg");
         assert_eq!(a.one_way_stop(sim, n), 0, "rh={right_hand}: drop stand-in on blueprint leg: {}", a.issues());
+        a.w.settle_lines();
+        assert!(stand_in_of(&a.w.net, sim).is_empty(), "rh={right_hand}: dropped stand-in stays dropped after settle_lines");
         assert_eq!(a.one_way_stop(sim, n), 0, "rh={right_hand}: re-serve blueprint leg: {}", a.issues());
         assert_eq!(stand_in_of(&a.w.net, sim), &[(n, s)], "rh={right_hand}: blueprint leg re-serve writes s");
     }

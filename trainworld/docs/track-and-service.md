@@ -1593,20 +1593,18 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   back stops at its first stop as at any end (T-4818); an end that was one keeps no pick when a stop past it is added. The leaving run's trains still start from that
   stop, where the arriving run's stand, so its timetable is timed from there (T-4810: a run's first and last stops are
   always where its profile starts and ends; a line out to a station on a loop that runs one way goes round it this way).
-- **One-way stops the player sets** (T-3711, Anita 2026-11-18; a pinned stop in one run (`RunStop`), `Network::one_stop_side`,
-  `settle_ones` in `track/wasm/lines.rs`): a shift-click in the line tool makes a stop of an open rail line served one
+- **One-way stops the player sets** (T-3711, Anita 2026-11-18; T-6029, `RunStop::one`, `Network::one_stop_side`): a shift-click in the line tool makes a stop of an open rail line served one
   way only, at any plain station through which track runs both ways (not a station on one-way track, which is one already,
   nor one with its platform on one track). It is served once a round trip as a station on one-way track is (routing, passes,
   half dots, departures), by the run arriving by the side it keeps (its port side); the other run passes through it
   without stopping or keeps to other track. Its way is the one that makes sense: of the two, the one whose line turns
   back fewer times over both runs; on a tie the way it had, or for one just set, the way the line goes there in its
-  stop list. Every stop edit weighs it again (a side kept leaves the edit's own route), so a stop set before the
-  station on the other leg is added turns to the other way once that station is a stop. A shift-click on a station on
+  stop list. No later edit changes its way. A shift-click on a station on
   one-way track (`leg_stop`) goes through the click pricer (`best_runs`) with no stand-in pick (T-5684); a two-way
   station made one-way by the player (`can_one_stop`) tries each side (`one_way_insert`, T-4678): the slot and side whose
   route, both runs, turns back fewest times, then costs least. So a stop on each leg of a split single goes in side by
-  side, one run serving each, not at the line's start with the line running out and back over the same track. A stop at an end, or of a loop, is served as any stop while it is one. Shift-clicked
-  again, it is served both ways. Taken out, it loses the setting. Saved in the runs (`LRS1`, a pinned stop); `LOS1` is read from older saves. The case: legs that split and
+  side, one run serving each, not at the line's start with the line running out and back over the same track. A stop at an end, or of a loop, is served as any stop; an end loses the setting. Shift-clicked
+  again, it is served both ways. Taken out, it loses the setting. Saved in the runs (`LRS1`, flag 16; older saves take it from their pins); `LOS1` is read from pre-`LRS1` saves. The case: legs that split and
   join again with one leg two-way (a bypass joined to the far track, notes/T-3672.md), where a line listing both
   side platforms otherwise stops at the two-way one both ways and zigzags.
 - **Platform stops** (T-4749, Anita 2026-11-29: "one for each stoppable platform. each one should add a one-way stop";
