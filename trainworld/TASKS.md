@@ -720,9 +720,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6092 [P2] {L:checks} Agent runs recognise their own process, not a reused pid
   - Context: 12-10: a dead Neon run from 12-02 showed as running for 8 days, because its pid had been reused by a Chrome renderer of hers. gemini_agent.py stop would have taskkilled that Chrome tree. Store each pid with its process start time and check both (gemini_agent, claude_agent, cores.py claims). Real data-loss risk, so the tooling freeze allows it. About 30 min.
   - Goal: A run or core claim whose process is gone shows as gone, and stop never touches another program's process
-- T-6095 [P2] {L:checks} Unplanned-file notices skip tests and undeclared trees, one per tree (taking, 2026-12-10, agent t6095)
-  - Context: After T-6087 landed 12-10 the watch sent 21 notices: t6062 declared no files yet had all of them listed (its plan said an undeclared tree is skipped), test files were counted though overlap ignores them, and each file came as its own message. Fix overlap.mjs unplanned and watch.py unplanned_lines. About 20 min, Neon.
-  - Goal: The watch sends one unplanned line per tree, naming only non-test code files a declared launch left out
+- T-6096 [P2] {L:checks} Agents' game runs fail on a red invariant banner (taking, 2026-12-10, agent t6096)
+  - Context: Her 12-10 yes ('yeah sure'): a builder saw a red I5 banner on her save during a game run and moved on because its task was elsewhere. play.mjs (and checks/lib/play.mjs) should treat any red invariant banner shown during a run as a failure, printing its text, so the worker must report it. No written rule. About 20 min, Neon.
+  - Goal: A game run that shows a red invariant banner fails and prints the banner's text
+- T-6097 [P2] {L:checks} Neon workers may run ruff check like Claude workers
+  - Context: 12-10: three Neon workers (t6087, t6093, t6095) were refused 'venv/Scripts/python.exe -m ruff check trainworld/board/watch.py', which worker_allowlist.py allows for Claude workers; T-6087's first landing then failed on ruff. The agy rule in agy_allow and the Claude rule disagree. Make them one rule. About 20 min, Neon; an Opus check of the rule before landing (her 12-07).
+  - Goal: worker_allowlist.py gives the same answer for ruff check on a tree path for Neon and Claude workers
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
