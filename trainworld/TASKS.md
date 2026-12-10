@@ -670,9 +670,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
-- T-6004 [P2] {L:track-rework} Out-and-back over a double draws as one stroke
-  - Context: Found by T-5854's look sheet (Tallinn day77, Bastioni kaigud, notes/T-5854.md): a line running only its return run out and back over a double draws one rail per leg, covering other lines' colours. Decided 12-09 (reversible): draw it like a two-way line, by extending E19 pairing to a run's own opposite legs on one piece. Sim only.
-  - Goal: A line going out and back over both tracks of a double draws one stroke over both, and shared stretches show every line's colour
+- T-6004 [P1] {L:track-rework} A line draws one stroke per stretch of track
+  - Context: Her 12-10 screenshots (Tallinn, Madara east, Traffic view only): purple and salmon lines drawn twice side by side, one per track of a double, on one stretch. Same family as T-5854's Bastioni case. General rule (artifacts/trainworld/review/tallinn-gap-diagnosis-2026-12-10.md half 2): all of a line's rows on one stretch become one stroke, whatever run, leg or faded flag. Needs a plan.
+  - Goal: In every view a line over a double draws as one stroke wherever it runs both tracks, and shared stretches show every line's colour
 - T-6013 [P2] {L:track-rework} Platform circles on a turned exact line add their stop
   - Context: From notes/T-5970-design.md (T-5498 P5's leftover): plan_click refuses every exact line whose first run is closed, so on a balloon or ring exact line a platform circle click does nothing and only Add a stop after places a stop. Price that run's interior slots, shortlisted per E22, through choose_runs; R24 keeps only legs arriving the circle's way. About 60 min, Neon.
   - Goal: On a turned or ring exact line, a platform circle click adds the stop on that platform, on the quickest leg arriving that way, and the hover matches the click
