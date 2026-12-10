@@ -680,7 +680,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6030 [P1] {L:track-rework} {after:T-6040 and T-5861} Loop opening and end changes keep the player's pins
   - Context: Merge G4 (her 12-10 yes): opening a loop on an exact line rebuilds the return run and drops its pinned stops; plus T-5988, a shared end turned through stop keeps its pin in two copies, repaired after edits (store once, the repair goes). Same pin code. About 75 min, Neon; after T-6029.
   - Goal: Opening a loop or turning a shared end into a through stop keeps every stop the player set, stored once
-- T-6040 [P1] {L:track-rework} A one-way waypoint keeps to the run that passes it
+- T-6040 [P1] {L:track-rework} A one-way waypoint keeps to the run that passes it (taking, 2026-12-10, agent t6040)
   - Context: Landing B of notes/T-6029-plan.md (T-6025 redone simpler, artifacts/trainworld/review/t6022-code-written-opus.md): settle_edit sets an unpaired one-way waypoint's run once; a reversed hop is refused instead of dropping it. Folded in from T-6022: route_cycle can reach a one-way waypoint the wrong way by repeating a directed segment. About 60 min, Neon.
   - Goal: A reorder or Sort stops that turns a line around moves a one-way waypoint to the run passing it, or is refused
   - Other: Plan: notes/T-6029-plan.md (landing B; checked in notes/T-6029-check.md)
@@ -750,6 +750,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6046 [P2] {L:checks} Node checks bundle the demand worker's wasm again
   - Context: Found by T-6042's builder 12-10: every Node check that bundles the demand worker fails in bundleDemandWorker, since Rolldown can't load '../wasm/demand/sim_bg.wasm?url' (demand.worker.ts:24, added by e6414911d on 12-01). t1177-cross-everyday is one; its T-6042 renames are only import-checked until this is fixed. Diagnose, then fix in the bundling helper. About 30 min.
   - Goal: t1177-cross-everyday and every other check that bundles the demand worker runs again
+- T-6061 [P1] {L:checks} Launches share a file when they edit different functions
+  - Context: Her 12-10 yes (tooling freeze lifted for it): today two tasks touching one code file never build together, so five P1 track tasks queue on wasm/lines.rs (artifacts/trainworld/review/track-order-2026-12-10.md). Let overlap.mjs pass a shared file when the open tree's edits there and the new task's planned edits are in different functions. Needs a plan.
+  - Goal: Two track tasks that change different functions of one file can build at the same time, and a real clash is still refused
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
