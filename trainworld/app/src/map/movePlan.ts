@@ -1,20 +1,22 @@
 // T-4864 M2: Pending built-track and station moves (`MovePlan`) — parsing, blueprint overlay
-// geometry (edges, spreads, station boxes), hit-testing, and planned handle positions.
+// geometry (the sim's rails of the pieces it changes, station boxes), hit-testing, and planned handle positions.
 
-import { packToLngLat } from "../game/coords";
+import { groundScale, packToLngLat } from "../game/coords";
 import type { MovePlanAnchor, MovePlanEdge, MovePlanNode, MovePlanView, TrackEdge, TrackNode, WorldView } from "../game/types";
+import { railsByPiece } from "../workers/railPolylines";
 import { toLocal } from "./geo";
 import type { RawStations } from "./lineAhead";
+import { drawnEdge } from "./networkEdges";
 import { platformShapeAt } from "./networkEval";
 import type { NetworkBuffers, Strokes } from "./networkTypes";
 import { slotLines, stationSpans, strokesFromRows } from "./trackStrokes";
-import { boxKind, insideStation, PLATFORM_POINTS, platformPoints, platformShape, spanBox, spanFlags, stationShape, waysThrough, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
+import { boxKind, insideStation, PLATFORM_POINTS, platformPoints, platformShape, platformWayLine, shapeFromPoints, spanBox, spanFlags, stationShape, worldLineToLocal, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 
 /** Blueprint switched-off flag in `stations[i * 3 + 2]` (same bit as `pieceAhead.ts`). */
 const ST_OFF = 8;
 
-/** Parse `TrackApi.move_plan_rows()` and `TrackApi.move_plan_spreads()` into a `MovePlanView`, or undefined when empty. */
-export function parseMovePlan(rows?: Float64Array, spreads?: Float64Array): MovePlanView | undefined {
+/** Parse `TrackApi.move_plan_rows()` into a `MovePlanView`, or undefined when empty. */
+export function parseMovePlan(rows?: Float64Array): MovePlanView | undefined {
   if (!rows || rows.length < 4) return undefined;
   const groupCount = rows[0], edgeCount = rows[1], nodeCount = rows[2], anchorCount = rows[3];
   if (groupCount <= 0) return undefined;
@@ -41,18 +43,14 @@ export function parseMovePlan(rows?: Float64Array, spreads?: Float64Array): Move
     k += 11;
     const slotOffs = Array.from(rows.subarray(k, k + nOff));
     k += nOff;
-    anchors.set(id, { id, root, off, piece, mid, x, y, level, heading, platformLen, slotOffs });
+    const nWay = rows[k] ?? 0;
+    const way = rows.slice(k + 1, k + 1 + nWay);
+    k += 1 + nWay;
+    anchors.set(id, { id, root, off, piece, mid, x, y, level, heading, platformLen, slotOffs, way });
   }
-  const spMap = new Map<number, number[]>();
-  if (spreads) {
-    for (let j = 0; j + 8 < spreads.length; j += 9) {
-      const piece = spreads[j + 1];
-      let v = spMap.get(piece);
-      if (!v) spMap.set(piece, (v = []));
-      v.push(spreads[j + 2], spreads[j + 3], spreads[j + 4], spreads[j + 5], spreads[j + 6], spreads[j + 7]);
-    }
-  }
-  return { groupCount, edges, nodes, anchors, spreads: spMap };
+  const nRails = rows[k] ?? 0;
+  const rails = railsByPiece(rows.subarray(k + 1, k + 1 + nRails));
+  return { groupCount, edges, nodes, anchors, rails };
 }
 
 /** Whether node `id` (or its anchor station) has a pending move in `plan`. */
@@ -237,7 +235,7 @@ export interface MovePlanDraw {
   stationIds: number[];
 }
 
-/** Build blueprint-blue overlay strokes (edges + planned spreads) and station boxes for `w.movePlan`. */
+/** Build blueprint-blue overlay strokes (every piece the plan changes, from its rails) and station boxes for `w.movePlan`. */
 export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | null): MovePlanDraw | null {
   const plan = w?.movePlan;
   if (!w || !plan) return null;
@@ -246,50 +244,22 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
 
   // Local polylines for every planned edge
   const localEdgePts = new Map<number, Float32Array>();
-  const pieces: { pts: Float32Array; row: { id: number; built: boolean; off?: boolean; hsr?: boolean; kind?: number; tracks: number; offsets?: number[]; spread?: number[] } }[] = [];
+  for (const pe of plan.edges.values()) if (pe.pts.length >= 6) localEdgePts.set(pe.id, packPtsToLocal(pe.pts));
 
-  for (const pe of plan.edges.values()) {
-    if (pe.pts.length < 6) continue;
-    const pts = packPtsToLocal(pe.pts);
-    localEdgePts.set(pe.id, pts);
-    const laid = edgeById.get(pe.id);
-    const spread = plan.spreads.get(pe.id);
+  // each piece as its rails lie in the plan: a planned edge, or an unmoved one a planned station pushes (or no longer does)
+  const pieces: Parameters<typeof strokesFromRows>[0][number][] = [];
+  for (const [id, r] of plan.rails) {
+    const pe = plan.edges.get(id), laid = edgeById.get(id);
+    if (!r.tracks.length || (!pe && !laid)) continue;
+    const rails = r.tracks.map(packPtsToLocal);
+    const kind = pe ? (pe.kind >= 2 ? pe.kind : 0) : laid!.kind;
+    const pts = localEdgePts.get(id) ?? net?.edgePts.get(id) ?? rails[0];
     pieces.push({
       pts,
-      row: {
-        id: pe.id,
-        built: false,
-        off: pe.off,
-        hsr: pe.kind === 1,
-        kind: pe.kind >= 2 ? pe.kind : 0,
-        tracks: pe.tracks,
-        offsets: laid?.offsets,
-        ...(spread?.length ? { spread } : {}),
-      },
+      row: { id, built: false, off: pe?.off ?? false, hsr: pe ? pe.kind === 1 : laid!.hsr, kind, tracks: pe?.tracks ?? laid!.tracks },
+      drawn: drawnEdge(false, pts, rails, r.order),
     });
   }
-
-  // Spreads on unmoved built edges (e.g. a slid anchor station or spread reaching past a plain joint)
-  for (const [edgeId, spread] of plan.spreads) {
-    if (localEdgePts.has(edgeId) || !spread.length) continue;
-    const laid = edgeById.get(edgeId);
-    const pts = net?.edgePts.get(edgeId);
-    if (!laid || !pts || pts.length < 6) continue;
-    pieces.push({
-      pts,
-      row: {
-        id: edgeId,
-        built: false,
-        off: false,
-        hsr: laid.hsr,
-        kind: laid.kind,
-        tracks: laid.tracks,
-        offsets: laid.offsets,
-        spread,
-      },
-    });
-  }
-
   const strokes = pieces.length ? strokesFromRows(pieces) : null;
 
   // Planned station boxes (anchors + legacy port-node stations)
@@ -299,21 +269,27 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
   }
   const stEntries: { id: number; lx: number; ly: number; flag: number; sh: PlatformShape; half: number }[] = [];
 
-  const addStation = (id: number, x: number, y: number, heading: number, platformLen: number, off: boolean, slotOffs: number[], piece?: number) => {
+  const toLocalPt = (px: number, py: number) => toLocal(...packToLngLat(px, py));
+  const addStation = (id: number, x: number, y: number, heading: number, platformLen: number, off: boolean, slotOffs: number[], anchor?: MovePlanAnchor) => {
     if (!(platformLen > 0)) return;
     const [lng, lat] = packToLngLat(x, y);
     const [lx, ly] = toLocal(lng, lat);
     const perM = 1 / Math.cos((lat * Math.PI) / 180);
+    const halfM = (platformLen / 2) * perM;
     const laidNode = w.nodes.get(id);
     // (T-5429: a node station's slots count on `slotsOn`, as the map spans its box)
-    const slotPiece = piece ?? laidNode?.slotsOn;
+    const slotPiece = anchor?.piece ?? laidNode?.slotsOn;
     const laidEdge = slotPiece !== undefined ? edgeById.get(slotPiece) : undefined;
     const edgePts = slotPiece !== undefined ? (localEdgePts.get(slotPiece) ?? net?.edgePts.get(slotPiece)) : undefined;
 
     let sh0: PlatformShape;
     const ways: number[][] = [];
-    if (piece !== undefined && edgePts && edgePts.length >= 6) {
-      sh0 = platformShape(waysThrough(edgePts, lx, ly), 0, (platformLen / 2) * perM);
+    if (anchor) {
+      // (the sim's platform way, as an anchor of the drawn network takes its box line, platformLines.ts)
+      const line = platformWayLine(anchor.way, x, y, groundScale(y));
+      sh0 = line
+        ? shapeFromPoints(worldLineToLocal(line, x, y, lx, ly, toLocalPt), halfM)
+        : { mx: 0, my: 0, ax: Math.cos(heading) * halfM, ay: -Math.sin(heading) * halfM, phi: 0 };
     } else {
       // Legacy port-node station: gather incident planned/laid edges
       for (const e of w.edges) {
@@ -322,15 +298,15 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
         if (ep && ep.length >= 6) ways.push(wayFromEnd(ep, e.b === id));
       }
       sh0 = ways.length
-        ? platformShape(ways, 0, (platformLen / 2) * perM)
-        : { mx: 0, my: 0, ax: Math.cos(heading) * (platformLen / 2) * perM, ay: -Math.sin(heading) * (platformLen / 2) * perM, phi: 0 };
+        ? platformShape(ways, 0, halfM)
+        : { mx: 0, my: 0, ax: Math.cos(heading) * halfM, ay: -Math.sin(heading) * halfM, phi: 0 };
     }
 
     // Carry tram / one-track / passing style bits from the laid station if present
     const idx = existingIdx.get(id);
     const oldFlag = idx !== undefined && net ? Math.round(net.stations[idx * 3 + 2]) : 0;
     const carry = oldFlag & (ST_TRAM | ST_ONE | ST_ONE_NEG | ST_ONE_MID);
-    const end = piece === undefined && ways.length && laidEdge && edgePts ? { first: ways[0], pts: edgePts, atA: laidEdge.a === id } : undefined;
+    const end = !anchor && ways.length && laidEdge && edgePts ? { first: ways[0], pts: edgePts, atA: laidEdge.a === id } : undefined;
     const spans = stationSpans(slotOffs, laidNode?.slots, (oldFlag & ST_SPAN) !== 0, end);
     for (const span of spans.length ? spans : [null]) {
       const { sh, half } = spanBox(sh0, perM, span);
@@ -342,7 +318,7 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
   const seenStations = new Set<number>();
   for (const a of plan.anchors.values()) {
     seenStations.add(a.id);
-    addStation(a.id, a.x, a.y, a.heading, a.platformLen, a.off, a.slotOffs, a.piece);
+    addStation(a.id, a.x, a.y, a.heading, a.platformLen, a.off, a.slotOffs, a);
   }
   for (const n of plan.nodes.values()) {
     if (n.platformLen > 0 && !seenStations.has(n.id)) {

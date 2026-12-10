@@ -471,7 +471,11 @@ impl TrackApi {
     /// `[group_count, edge_count, node_count, anchor_count,
     ///   per planned edge: id, group_root, off (1/0), tracks, kind, sample_count, ...samples (x, y, z),
     ///   per planned node: id, group_root, off (1/0), x, y, level, heading, platform_len, slot_offs_count, ...slot_offs,
-    ///   per planned anchor: id, group_root, off (1/0), piece, mid, x, y, level, heading, platform_len, slot_offs_count, ...slot_offs]`.
+    ///   per planned anchor: id, group_root, off (1/0), piece, mid, x, y, level, heading, platform_len, slot_offs_count,
+    ///     ...slot_offs, way_len, ...its platform way (`platform_way`'s layout),
+    ///   rails_len, ...the rails (`rail_polylines`' layout) of every planned piece and every piece pushed by a station the
+    ///     plan touches (`planned_spreads`)]`,
+    /// all as the plan lays them, its stations' spreads included.
     pub fn move_plan_rows(&mut self) -> Vec<f64> {
         let groups = self.w.net.move_plan.groups(&self.w.net);
         if groups.is_empty() {
@@ -499,141 +503,131 @@ impl TrackApi {
         }
 
         self.try_with_planned_view(true, |this| {
-            let net = &this.w.net;
-            let mut out = vec![groups.len() as f64, 0.0, 0.0, 0.0];
-            let (mut n_edges, mut n_nodes, mut n_anchors) = (0usize, 0usize, 0usize);
-            for (&e, &(root, off)) in &edge_group {
-                if !net.edge_ok(e) {
-                    continue;
+            let (ops, mut drawn) = planned_spreads(&this.w.net, edge_group.keys().copied(), anchor_group.keys().chain(node_group.keys()).copied());
+            drawn.extend(edge_group.keys().copied());
+            // (the plan's spreads stored for these rows alone, so every reader of `spread_all` sees them; nothing between
+            // here and the unsketch can return, so the live spreads always come back)
+            let inv = if ops.is_empty() { None } else { this.w.sketch(Op::Batch(ops), false).ok() };
+            let rows = |net: &Network| -> Vec<f64> {
+                let mut out = vec![groups.len() as f64, 0.0, 0.0, 0.0];
+                let (mut n_edges, mut n_nodes, mut n_anchors) = (0usize, 0usize, 0usize);
+                for (&e, &(root, off)) in &edge_group {
+                    if !net.edge_ok(e) {
+                        continue;
+                    }
+                    n_edges += 1;
+                    let ei = e as usize;
+                    let mut pts = vec![];
+                    render_samples(net.edge_pieces(e), net.edge_vert(e), &mut pts);
+                    out.extend([
+                        e as f64,
+                        root as f64,
+                        off as u8 as f64,
+                        net.edge_tracks[ei] as f64,
+                        net.edge_kind[ei] as u8 as f64,
+                        (pts.len() / 3) as f64,
+                    ]);
+                    out.extend(pts);
                 }
-                n_edges += 1;
-                let ei = e as usize;
-                let mut pts = vec![];
-                render_samples(net.edge_pieces(e), net.edge_vert(e), &mut pts);
-                out.extend([
-                    e as f64,
-                    root as f64,
-                    off as u8 as f64,
-                    net.edge_tracks[ei] as f64,
-                    net.edge_kind[ei] as u8 as f64,
-                    (pts.len() / 3) as f64,
-                ]);
-                out.extend(pts);
-            }
-            for (&n, &(root, off)) in &node_group {
-                if !net.node_ok(n) {
-                    continue;
+                for (&n, &(root, off)) in &node_group {
+                    if !net.node_ok(n) {
+                        continue;
+                    }
+                    n_nodes += 1;
+                    let ni = n as usize;
+                    let offs = net.station_slot_offs(n);
+                    out.extend([
+                        n as f64,
+                        root as f64,
+                        off as u8 as f64,
+                        net.node_x[ni],
+                        net.node_y[ni],
+                        net.node_level[ni].levels(),
+                        net.node_heading[ni],
+                        net.platform_len(n) as f64,
+                        offs.len() as f64,
+                    ]);
+                    out.extend(offs);
                 }
-                n_nodes += 1;
-                let ni = n as usize;
-                let offs = net.station_slot_offs(n);
-                out.extend([
-                    n as f64,
-                    root as f64,
-                    off as u8 as f64,
-                    net.node_x[ni],
-                    net.node_y[ni],
-                    net.node_level[ni].levels(),
-                    net.node_heading[ni],
-                    net.platform_len(n) as f64,
-                    offs.len() as f64,
-                ]);
-                out.extend(offs);
-            }
-            for (&m, &(root, off)) in &anchor_group {
-                if !net.node_ok(m) {
-                    continue;
+                for (&m, &(root, off)) in &anchor_group {
+                    if !net.node_ok(m) {
+                        continue;
+                    }
+                    let Some((piece, mid)) = net.anchor_of(m) else { continue };
+                    n_anchors += 1;
+                    let mi = m as usize;
+                    let (x, y, heading) = if net.edge_ok(piece) {
+                        geom::pos_at(net.edge_pieces(piece), mid.clamp(0.0, net.edge_len[piece as usize]))
+                    } else {
+                        (net.node_x[mi], net.node_y[mi], net.node_heading[mi])
+                    };
+                    let offs = net.station_slot_offs(m);
+                    out.extend([
+                        m as f64,
+                        root as f64,
+                        off as u8 as f64,
+                        piece as f64,
+                        mid,
+                        x,
+                        y,
+                        net.node_level[mi].levels(),
+                        heading,
+                        net.platform_len(m) as f64,
+                        offs.len() as f64,
+                    ]);
+                    out.extend(offs);
+                    let way = super::polylines::platform_way_in(net, piece, mid, net.platform_len(m), &net.anchor_keys(m, piece));
+                    out.push(way.len() as f64);
+                    out.extend(way);
                 }
-                let Some((piece, mid)) = net.anchor_of(m) else { continue };
-                n_anchors += 1;
-                let mi = m as usize;
-                let (x, y, heading) = if net.edge_ok(piece) {
-                    geom::pos_at(net.edge_pieces(piece), mid.clamp(0.0, net.edge_len[piece as usize]))
-                } else {
-                    (net.node_x[mi], net.node_y[mi], net.node_heading[mi])
-                };
-                let offs = net.station_slot_offs(m);
-                out.extend([
-                    m as f64,
-                    root as f64,
-                    off as u8 as f64,
-                    piece as f64,
-                    mid,
-                    x,
-                    y,
-                    net.node_level[mi].levels(),
-                    heading,
-                    net.platform_len(m) as f64,
-                    offs.len() as f64,
-                ]);
-                out.extend(offs);
+                let rails = super::polylines::rail_polylines_in(net, &drawn);
+                out.push(rails.len() as f64);
+                out.extend(rails);
+                out[1] = n_edges as f64;
+                out[2] = n_nodes as f64;
+                out[3] = n_anchors as f64;
+                out
+            };
+            let out = rows(&this.w.net);
+            if let Some(inv) = inv {
+                this.w.unsketch(inv);
             }
-            out[1] = n_edges as f64;
-            out[2] = n_nodes as f64;
-            out[3] = n_anchors as f64;
             Ok(out)
         })
         .unwrap_or_default()
     }
 
-    /// Planned station spreads under `MovePlan` (same 9-number-per-row layout as `spreads()`),
-    /// for stations/pieces touched by `MovePlan`. Empty when `MovePlan` is empty.
-    pub fn move_plan_spreads(&mut self) -> Vec<f64> {
-        if self.w.net.move_plan.is_empty() {
-            return vec![];
-        }
-        let touched_edges: BTreeSet<u32> = self.w.net.move_plan.edges.keys().copied().collect();
-        let touched_anchors: BTreeSet<u32> = self.w.net.move_plan.anchors.keys().copied().collect();
-        let touched_nodes: BTreeSet<u32> = self.w.net.move_plan.nodes.keys().copied().collect();
-        self.try_with_planned_view(true, |this| {
-            let net = &this.w.net;
-            let mut out = vec![];
-            let mut done: BTreeSet<u32> = BTreeSet::new();
-            for n in 0..net.node_count() as u32 {
-                if !net.node_ok(n) || net.anchor_of(n).is_none() || net.spread_node(n) != n || !net.station_faced(n) || done.contains(&n) {
-                    continue;
-                }
-                let touched = touched_anchors.contains(&n)
-                    || touched_nodes.contains(&n)
-                    || net.anchor_of(n).is_some_and(|(e, _)| touched_edges.contains(&e))
-                    || net.stored_spread(n).iter().any(|p| touched_edges.contains(&p.piece));
-                if !touched {
-                    continue;
-                }
-                let (cluster, res, _) = net.compute_station_spread_full(n, false);
-                let leader = cluster.first().copied().unwrap_or(n);
-                for &m in &cluster {
-                    done.insert(m);
-                }
-                let Ok(pushes) = res else { continue };
-                for p in pushes {
-                    let hit = touched_edges.contains(&p.piece)
-                        || touched_anchors.contains(&leader)
-                        || touched_nodes.contains(&leader)
-                        || net.anchor_of(leader).is_some_and(|(e, _)| touched_edges.contains(&e));
-                    if !hit {
-                        continue;
-                    }
-                    let len = net.edge_len[p.piece as usize];
-                    let Some(t) = net.piece_tracks(p.piece).position(|t| net.track(t).key == p.key) else { continue };
-                    if len <= 0.0 {
-                        continue;
-                    }
-                    out.extend([
-                        leader as f64,
-                        p.piece as f64,
-                        t as f64,
-                        p.s[0] / len,
-                        p.s[1] / len,
-                        p.d,
-                        p.l[0] / len,
-                        p.l[1] / len,
-                        0.0, // planned overlay (drawn as blueprint)
-                    ]);
-                }
-            }
-            Ok(out)
-        })
-        .unwrap_or_default()
+}
+
+/// The `Op::Spread`s that store, on `net` as the plan lays it, the spreads Construct would store for the anchor stations
+/// a plan touches (`stations` it moves or anchors on its pieces, and those pushing one of its `pieces`); a cluster with
+/// no room keeps its stored spread, as Construct's lenient pass does. Also the pieces of those stations' pushes, stored
+/// and new, so a parting the plan takes away is drawn too.
+fn planned_spreads(net: &Network, pieces: impl Iterator<Item = u32>, stations: impl Iterator<Item = u32>) -> (Vec<Op>, Vec<u32>) {
+    let stored = net.spread_all();
+    let mut roots: BTreeSet<u32> = stations.collect();
+    for e in pieces {
+        roots.extend(stored.on(e).iter().map(|&i| stored.pushes[i].0));
     }
+    let (mut done, mut ops, mut drawn) = (BTreeSet::new(), vec![], vec![]);
+    for n in roots.into_iter().map(|n| net.spread_node(n)) {
+        if done.contains(&n) || !net.node_ok(n) || net.anchor_of(n).is_none() {
+            continue;
+        }
+        done.insert(n);
+        if !net.station_faced(n) {
+            drawn.extend(net.stored_spread(n).iter().map(|p| p.piece));
+            if !net.stored_spread(n).is_empty() {
+                ops.push(Op::Spread { node: n, pushes: vec![] });
+            }
+            continue;
+        }
+        let (cluster, res, _) = net.compute_station_spread_full(n, false);
+        done.extend(cluster.iter().copied());
+        if let Ok(pushes) = res {
+            drawn.extend(pushes.iter().chain(cluster.iter().flat_map(|&m| net.stored_spread(m))).map(|p| p.piece));
+            ops.extend(crate::track::world::cluster_spread_ops(net, n, &cluster, pushes));
+        }
+    }
+    (ops, drawn)
 }

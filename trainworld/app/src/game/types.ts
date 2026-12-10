@@ -13,6 +13,7 @@
 // and the demand module use strings); `num` holds the number.
 
 import maxVehicles from "./maxVehicles.json";
+import type { PlaneRails } from "../workers/railPolylines";
 
 export type LineId = string;
 export type StationId = string;
@@ -499,6 +500,8 @@ export interface MovePlanAnchor {
   heading: number;
   platformLen: number;
   slotOffs: number[];
+  /** its platform way as the plan lays it (`TrackApi.platform_way`'s layout), pack metres; empty when none */
+  way: Float64Array;
 }
 
 export interface MovePlanView {
@@ -506,8 +509,8 @@ export interface MovePlanView {
   edges: Map<EdgeId, MovePlanEdge>;
   nodes: Map<NodeId, MovePlanNode>;
   anchors: Map<NodeId, MovePlanAnchor>;
-  /** planned spreads per piece in `ClockEdge.spread` 6-number-per-push layout */
-  spreads: Map<EdgeId, number[]>;
+  /** the rails of every piece the plan changes, its stations' pushes included, by piece (pack metres) */
+  rails: Map<EdgeId, PlaneRails>;
 }
 
 export interface WorldView {

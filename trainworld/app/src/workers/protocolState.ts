@@ -663,10 +663,8 @@ export interface ClockState {
   /** T-2766: the rows alone, ahead of a stop click's answer: the world and money are taken, the renderer keeps
    * its network (`render` is empty) until the full state after it */
   rows?: boolean;
-  /** T-4864: pending geometry moves for built track and stations (`TrackApi.move_plan_rows`); absent when empty */
+  /** T-4864: pending geometry moves for built track and stations, with the rails they lay (`TrackApi.move_plan_rows`); absent when empty */
   movePlanRows?: Float64Array;
-  /** T-4864: planned station spreads under `MovePlan` (`TrackApi.move_plan_spreads`); absent when empty */
-  movePlanSpreads?: Float64Array;
   /** the draw anchor its local units are relative to (T-307, map/geo.ts) */
   anchor?: { lng: number; lat: number; version: number };
 }

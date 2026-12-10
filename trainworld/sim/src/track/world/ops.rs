@@ -261,6 +261,18 @@ pub(super) fn put_at<T: Copy + PartialEq>(v: &mut Vec<T>, l: usize, x: T, none: 
     v[l] = x;
 }
 
+/// How a cluster's worked-out spread (`compute_station_spread_*`) is stored: its leader (the cluster's first node, `sn`
+/// when empty) holds `pushes`, every other member that stores a spread holds none.
+pub(crate) fn cluster_spread_ops(net: &Network, sn: u32, cluster: &[u32], pushes: Vec<super::net::Push>) -> Vec<Op> {
+    let leader = cluster.first().copied().unwrap_or(sn);
+    let mut ops = vec![];
+    if net.stored_spread(leader) != pushes.as_slice() {
+        ops.push(Op::Spread { node: leader, pushes });
+    }
+    ops.extend(cluster.iter().skip(1).filter(|&&m| !net.stored_spread(m).is_empty()).map(|&m| Op::Spread { node: m, pushes: vec![] }));
+    ops
+}
+
 impl TrackWorld {
     /// T-5170: recompute and store station spreads for platform edits in `plan` (refreshing affected already-spread
     /// neighbors' S lengths on their existing pieces only, never re-spreading them against newly drawn track). Returns
@@ -331,15 +343,7 @@ impl TrackWorld {
                              issues: &mut Vec<Issue>| {
             match res {
                 Ok(pushes) => {
-                    let leader = cluster.first().copied().unwrap_or(sn);
-                    if net.stored_spread(leader) != pushes.as_slice() {
-                        ops.push(Op::Spread { node: leader, pushes });
-                    }
-                    for &m in cluster.iter().skip(1) {
-                        if !net.stored_spread(m).is_empty() {
-                            ops.push(Op::Spread { node: m, pushes: vec![] });
-                        }
-                    }
+                    ops.extend(cluster_spread_ops(net, sn, &cluster, pushes));
                     for &m in &cluster {
                         done.insert(m);
                     }

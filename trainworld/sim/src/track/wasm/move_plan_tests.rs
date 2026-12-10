@@ -280,7 +280,7 @@ fn t4864_rigid_move_nodes_moves_anchor_and_charges_piece_and_station() {
 }
 
 #[test]
-fn t4864_same_track_clamping_and_move_plan_spreads() {
+fn t4864_same_track_clamping_and_move_plan_rails() {
     let mut a = api();
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(4000.0, 0.0).iter()).copied().collect();
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
@@ -294,17 +294,57 @@ fn t4864_same_track_clamping_and_move_plan_spreads() {
     assert_eq!(a.move_node(north, 2500.0, 0.0), 0, "{}", a.issues());
     assert!((a.w.net.node_x[north as usize] - 2500.0).abs() < 1.0, "slid past disjoint-track station");
 
-    // Built island station + MovePlan exports planned spreads via move_plan_spreads()
+    // T-5859: a built island station slid by a MovePlan: the rows carry its slot offsets and its unmoved piece's rails
+    // parted around the new spot, and the anchor's platform way, while the live spreads stay as they were
+    let pitch = crate::track::params::TRACK_PITCH_M;
     let mut b = api();
     assert_eq!(b.add_route(&ends, &[], 2, false), 0, "{}", b.issues());
     let eb = b.edges_info()[0] as u32;
     assert_eq!(b.add_station_as(3, eb, 2000.0, 0.0, 200, "Island".into(), super::draw::TEMPLATE_ISLAND, 1, 2000.0, 0.0), 0, "{}", b.issues());
     let isl = b.w.net.stops_cut_on(eb).next().unwrap();
     assert_eq!(b.construct_all(), 0, "{}", b.issues());
-    assert!(b.move_plan_spreads().is_empty(), "empty when MovePlan is empty");
+    assert!(b.move_plan_rows().is_empty(), "empty when MovePlan is empty");
     assert_eq!(b.move_node(isl, 2300.0, 0.0), 0, "{}", b.issues());
-    let sp = b.move_plan_spreads();
-    assert!(!sp.is_empty() && sp.len() % 9 == 0, "planned spreads exported in 9-number rows: len={}", sp.len());
+    let (live_spread, live_offs) = (b.w.net.stored_spread(isl).to_vec(), b.w.net.station_slot_offs(isl));
+    let rows = b.move_plan_rows();
+    assert_eq!(b.w.net.stored_spread(isl), live_spread.as_slice(), "the live spread comes back");
+    assert_eq!(b.w.net.station_slot_offs(isl), live_offs, "and so do the live slot offsets");
+    assert_eq!(b.move_plan_rows(), rows, "a second call gives the same rows");
+    let (ne, nn, na) = (rows[1] as usize, rows[2] as usize, rows[3] as usize);
+    assert_eq!(na, 1, "the slid anchor");
+    let mut at = 4;
+    for _ in 0..ne {
+        at += 6 + 3 * rows[at + 5] as usize;
+    }
+    for _ in 0..nn {
+        at += 9 + rows[at + 8] as usize;
+    }
+    let offs = &rows[at + 11..at + 11 + rows[at + 10] as usize];
+    assert!(offs.len() == 2 && (offs[0] - offs[1]).abs() > pitch + 1.0, "the slot offsets part at the new spot: {offs:?}");
+    at += 11 + rows[at + 10] as usize;
+    let way_len = rows[at] as usize;
+    let way = &rows[at + 1..at + 1 + way_len];
+    at += 1 + way_len;
+    assert_eq!(way.first().copied(), Some(2.0), "the anchor's way has both its tracks: {way:?}");
+    assert_eq!(at + 1 + rows[at] as usize, rows.len(), "the rail block ends the rows");
+    let rails = &rows[at + 1..];
+    let stride = super::polylines::RAIL_STRIDE;
+    let n = rails[0] as usize;
+    let pts = &rails[1 + n * stride..];
+    let tracks: Vec<Vec<[f64; 2]>> = rails[1..1 + n * stride]
+        .chunks(stride)
+        .filter(|r| r[0] as u32 == eb && r[5] == super::polylines::RAIL_TRACK)
+        .map(|r| pts[r[9] as usize * 3..(r[9] + r[10]) as usize * 3].chunks(3).map(|q| [q[0], q[1]]).collect())
+        .collect();
+    assert_eq!(tracks.len(), 2, "the unmoved piece's two rails are in the rows");
+    let y_at = |p: &[[f64; 2]], x: f64| {
+        let w = p.windows(2).find(|w| (w[0][0] - x) * (w[1][0] - x) <= 0.0).unwrap();
+        let d = w[1][0] - w[0][0];
+        w[0][1] + if d.abs() > 1e-9 { (x - w[0][0]) / d * (w[1][1] - w[0][1]) } else { 0.0 }
+    };
+    let gap = |x: f64| (y_at(&tracks[0], x) - y_at(&tracks[1], x)).abs() / k;
+    assert!(gap(2300.0) > pitch + 1.0, "the rails part at the new spot: {} m", gap(2300.0));
+    assert!((gap(1950.0) - pitch).abs() < 0.01, "and no longer at the old one: {} m", gap(1950.0));
 }
 
 #[test]

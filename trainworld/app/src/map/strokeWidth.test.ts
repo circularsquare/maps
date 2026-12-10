@@ -6,7 +6,7 @@ import { STROKE_VS } from "./rendererShaders";
 import { F_MEMBER } from "./strokeSlots";
 import { kAtY } from "./geo";
 import { linePoints } from "./networkLines";
-import { HALF_GAP_M, offsetsOf, shifted } from "./trackStrokes";
+import { HALF_GAP_M } from "./trackStrokes";
 import { LINE_VIEW_WIDTH, bandWidth } from "./bandConstants";
 import demandSrc from "./demandLayers.ts?raw";
 import { interp } from "./gl";
@@ -86,10 +86,11 @@ console.log(`strokeWidth: ${n} built shape/view/zoom cases keep their single or 
 // stroke on any one track of any piece must be moved back onto that line by its metres to it (`linePoints`), banded or
 // not, or a bundle or crossover section draws as wide as its tracks' spacing plus a stroke.
 const L = 200, k0 = kAtY(0), centre = Float32Array.from({ length: 9 }, (_, i) => (i % 3 === 0 ? (i / 3) * L * k0 / 2 : 0));
-// a piece's tracks as the sim lays them (`rail_polylines`): track t at offs[3t + i] m at centre point i
-const piece = (offs: number[]) => Array.from({ length: offs.length / 3 }, (_, t) => shifted(centre, (i) => offs[t * 3 + i]));
+// a piece's tracks as the sim lays them (`rail_polylines`): track t at offs[3t + i] m to the left of centre point i (the
+// centre line runs east, local y south)
+const piece = (offs: number[]) => Array.from({ length: offs.length / 3 }, (_, t) => Float32Array.from(centre, (v, k) => (k % 3 === 1 ? -offs[t * 3 + Math.floor(k / 3)] * k0 : v)));
 const tracks: [string, Float32Array, number][] = [];
-const bundle = piece(offsetsOf({ tracks: 4 }));
+const bundle = piece([-6, -6, -6, -2, -2, -2, 2, 2, 2, 6, 6, 6]);
 const narrowing = piece([-6, -6, -2, -2, -2, -2, 2, 2, 2, 6, 6, 2]);
 const rails = piece([-HALF_GAP_M, -HALF_GAP_M, -HALF_GAP_M, HALF_GAP_M, HALF_GAP_M, HALF_GAP_M]);
 const wide = piece([-3, -3, -3, 3, 3, 3]);

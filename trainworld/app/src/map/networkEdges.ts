@@ -25,7 +25,6 @@ import {
   HALF_GAP_M,
   NO_TRACKS,
   StrokeBuilder,
-  isWideDouble,
   offsetsOf,
   type LanePoints,
 } from "./trackStrokes";
@@ -204,9 +203,10 @@ const near = (a: Float32Array, b: Float32Array, tol: number) => {
   return true;
 };
 
-/** Whether a 2-track piece is drawn track by track instead of as one double stroke. */
-export function isApart(e: Pick<ClockEdge, "tracks" | "kind" | "ways" | "planned" | "spread" | "offsets">, offs = offsetsOf(e)): boolean {
-  return e.tracks === 2 && e.kind !== 4 && (!!e.ways || (e.planned?.length ?? 0) > 0 || (e.spread?.length ?? 0) > 0 || isWideDouble(e.tracks, offs));
+/** Whether a 2-track piece is drawn track by track instead of as one double stroke for its ways, planned tracks or
+ * station pushes; two rails too far apart for one stroke are refused by `pairLane` alone. */
+export function isApart(e: Pick<ClockEdge, "tracks" | "kind" | "ways" | "planned" | "spread">): boolean {
+  return e.tracks === 2 && e.kind !== 4 && (!!e.ways || (e.planned?.length ?? 0) > 0 || (e.spread?.length ?? 0) > 0);
 }
 
 /** Per-vertex or uniform lane width (0..255) for two paired rails, optionally filling their midpoint into `mid`; null
@@ -606,13 +606,13 @@ export function buildEdges(
     const given = parts[i];
     const sg: ArrayLike<number> | undefined = speedParts?.[i];
     const planned = e.planned ?? NO_TRACKS, plannedKey = planned.join(",");
-    // T-4828, T-4865, T-5343: tracks pushed apart at a station or wider than 4 m (base or tapered end) draw a double track by track
+    // T-4828: tracks pushed apart at a station draw a double track by track (as do rails wider apart than one stroke, `pairLane`)
     const spread = e.kind === 4 ? NO_TRACKS : e.spread ?? NO_TRACKS;
     // each track as the sim draws it (T-5473); a busway is one road, never two tracks parting
     const split = e.tracks === 1 ? splits.ends.get(e.id) ?? null : null;
     const offs = e.kind === 4 ? [0, 0, 0] : offsetsOf(e);
     const railsGiven = e.kind === 4 ? undefined : railParts?.[i];
-    const apart = isApart(e, offs);
+    const apart = isApart(e);
     const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (e.kind ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0) | (e.tracks === 1 && splits.ends.has(e.id) ? F_SPLIT : 0) | ((e.tracks > 2 || apart) && e.kind !== 4 ? F_MEMBER : 0);
     const splitKey = split ? `${e.lengthM}|` + split.map((x) => `${+x.a},${x.p},${x.lead}`).join("|") : "";
     // T-4085: a track still in the blueprint on constructed track is drawn on its own, as blueprint

@@ -28,7 +28,7 @@ mod reroute;
 mod settle;
 
 pub use impact::{to_triples as impact_triples, Impact, LineImpact};
-pub(crate) use ops::{edge_set_in, merge_dirty, ones_flipped, plats_renamed};
+pub(crate) use ops::{cluster_spread_ops, edge_set_in, merge_dirty, ones_flipped, plats_renamed};
 #[cfg(test)]
 pub(crate) use ops::last_line_mut;
 pub use remap::JoinPart;

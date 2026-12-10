@@ -293,19 +293,20 @@ export function strokesFromDrawnPiece(
 }
 
 /** T-4214 stage E: pieces of the map the tools pick on drawn in place of the drawn edges they replace (map/clickMap.ts
- * `openUnder`), with the look network.ts lays an edge with (built or blueprint, switched off, high speed, tram, busway, its
- * tracks); `pts` are local units, x, y, z each. Its junction tapers and single-track splits wait for the network. */
+ * `openUnder`), and the move plan's pieces, with the look network.ts lays an edge with (built or blueprint, switched off,
+ * high speed, tram, busway, its tracks); `pts` are local units, x, y, z each, and `drawn` its sim rails (`addDrawn`). Its
+ * junction tapers and single-track splits wait for the network. */
 export function strokesFromRows(
   pieces: readonly {
     pts: Float32Array;
-    row: { id: number; built: boolean; off?: boolean; hsr?: boolean; kind?: number; tracks: number; offsets?: number[]; spread?: number[] };
+    row: { id: number; built: boolean; off?: boolean; hsr?: boolean; kind?: number; tracks: number };
     drawn?: DrawnEdge | null;
   }[],
 ): Strokes {
   const b = new StrokeBuilder(false, MIN_SEG_M);
   for (const { pts, row: e, drawn } of pieces) {
     const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (e.kind ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0);
-    addPiece(b, pts, e.id, flags, e, drawn);
+    addDrawn(b, pts, e.id, flags, e.tracks, e.kind ?? 0, drawn);
   }
   return b.build();
 }
@@ -374,37 +375,6 @@ export function drawnLenM(pts: ArrayLike<number>): number {
   for (let k = 3; k + 2 < pts.length; k += 3) at += Math.hypot(pts[k] - pts[k - 3], pts[k + 1] - pts[k - 2]);
   return at / kAtY(pts[1]);
 }
-
-/** `pts` (x, y, z triples, local units, y south) moved `off(i)` m to the left looking along it at each point, along the
- * mean of its two segments' normals there, scaled by `kAtY` as the sim lays a track off its centre line. */
-export function shifted(pts: Float32Array, off: (i: number) => number): Float32Array {
-  const n = pts.length / 3;
-  if (n < 2) return pts;
-  const out = new Float32Array(pts.length);
-  for (let i = 0; i < n; i++) {
-    let dx: number, dy: number;
-    if (i === 0) {
-      dx = pts[3] - pts[0]; dy = pts[4] - pts[1];
-    } else if (i === n - 1) {
-      dx = pts[i * 3] - pts[(i - 1) * 3]; dy = pts[i * 3 + 1] - pts[(i - 1) * 3 + 1];
-    } else {
-      const dx0 = pts[i * 3] - pts[(i - 1) * 3], dy0 = pts[i * 3 + 1] - pts[(i - 1) * 3 + 1], d0 = Math.hypot(dx0, dy0) || 1;
-      const dx1 = pts[(i + 1) * 3] - pts[i * 3], dy1 = pts[(i + 1) * 3 + 1] - pts[i * 3 + 1], d1 = Math.hypot(dx1, dy1) || 1;
-      dx = dx0 / d0 + dx1 / d1; dy = dy0 / d0 + dy1 / d1;
-      if (Math.hypot(dx, dy) < 1e-9) { dx = dx0; dy = dy0; }
-    }
-    const d = Math.hypot(dx, dy) || 1, o = off(i) * kAtY(pts[i * 3 + 1]);
-    out[i * 3] = pts[i * 3] + (dy / d) * o;
-    out[i * 3 + 1] = pts[i * 3 + 1] - (dx / d) * o;
-    out[i * 3 + 2] = pts[i * 3 + 2];
-  }
-  return out;
-}
-
-/** T-5473: each track of `offs` (`offsetsOf`) at its own offset along centre line `pts`, where the sim's rails
- * (`rail_polylines`) are not to hand: a preview, a piece drawn ahead of the network. */
-export const parallelTracks = (pts: Float32Array, offs: readonly number[]): Float32Array[] =>
-  Array.from({ length: offs.length / 3 }, (_, t) => (offs[t * 3] ? shifted(pts, () => offs[t * 3]) : pts));
 
 /** Whether the track in `slot` of piece `e` connects to nothing at its end b (`atB`) or a (`ClockEdge.loose`, which is
  * in `offsets`' order), using the sim's slot order from `shownNet` (matching `world.peek()`). */
@@ -580,7 +550,7 @@ export function railHit(pts: Float32Array, e: Pick<ClockEdge, "id" | "offsets" |
     const dx = p[k + 3] - p[k], dy = p[k + 4] - p[k + 1], l = Math.hypot(dx, dy) || 1;
     const f = Math.min(1, Math.hypot(cx - p[k], cy - p[k + 1]) / l), i = k / 3;
     const lane = typeof laneOf === "number" ? laneOf : laneOf[i] + (laneOf[Math.min(i + 1, laneOf.length - 1)] - laneOf[i]) * f;
-    // (slot 0 the left track, as `shifted` lays it: local y runs south)
+    // (slot 0 the left track, on the stroke's left normal (dy, -dx): local y runs south)
     const off = (lane / 255) * laneOffPx * perPx, ox = (dy / l) * off, oy = (-dx / l) * off;
     const d0 = Math.hypot(x - cx - ox, y - cy - oy), d1 = Math.hypot(x - cx + ox, y - cy + oy), slot = d0 <= d1 ? 0 : 1;
     const s = slot === 0 ? 1 : -1;
@@ -607,42 +577,6 @@ export function ghostChevrons(s: Strokes, ways: ArrayLike<number> | undefined): 
   const out: number[] = [];
   oneWayTrackChevrons(s, ways[0] as 1 | 2, [], out);
   return out.length ? new Float32Array(out) : undefined;
-}
-
-/** Whether a 2-track piece needs track-by-track drawing (`apart`) because its base spacing or either tapered end
- * sits wider than a standard 4 m double stroke (`2 * HALF_GAP_M`) can draw with `Strokes.lane` (T-4865, T-5343). */
-export function isWideDouble(tracks: number, offs: readonly number[]): boolean {
-  if (tracks !== 2 || offs.length !== 6) return false;
-  const pitch = 2 * HALF_GAP_M;
-  return (
-    Math.abs(Math.abs(offs[0] - offs[3]) - pitch) > 1e-3
-    || Math.abs(offs[1] - offs[4]) > pitch + 1e-3
-    || Math.abs(offs[2] - offs[5]) > pitch + 1e-3
-  );
-}
-
-/** T-4776 / T-5171 / T-6016: a piece drawn ahead of the network (`strokesFromRows`) into `b`. When `drawn` is given
- * (a `DrawnEdge`, or `null` where the network draws the piece on its line), delegates to `addDrawn`. The offset branch
- * below serves `movePlan.ts` and any `aheadShow` piece whose points differ from `clickNet`'s, until T-5859 deletes it. */
-function addPiece(
-  b: StrokeBuilder,
-  pts: Float32Array,
-  edge: number,
-  flags: number,
-  e: { offsets?: number[]; tracks: number; kind?: number; spread?: number[] },
-  drawn?: DrawnEdge | null,
-) {
-  if (drawn !== undefined) {
-    addDrawn(b, pts, edge, flags, e.tracks, e.kind ?? 0, drawn);
-    return;
-  }
-  const offs = e.kind === 4 ? [0, 0, 0] : offsetsOf(e);
-  if (e.tracks > 2 || (e.tracks === 2 && (!!e.spread?.length || isWideDouble(e.tracks, offs)))) {
-    for (const t of parallelTracks(pts, offs)) b.add(t, TRACK, edge, flags | F_MEMBER, false, 0, undefined, 0);
-    return;
-  }
-  const mid = offs.length === 6 ? (offs[0] + offs[3]) / 2 : offs[0];
-  b.add(mid ? shifted(pts, () => mid) : pts, TRACK, edge, flags, false, 0, undefined, e.tracks === 2 && e.kind !== 4 ? 255 : 0);
 }
 
 /** T-3332: which side of a platform's axis (ax, ay), local units with y down, a one-track station's track

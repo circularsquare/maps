@@ -612,7 +612,7 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
     },
     canUndo: s.canUndo,
     canRedo: s.canRedo,
-    ...(s.movePlanRows?.length ? { movePlan: parseMovePlan(s.movePlanRows, s.movePlanSpreads) } : {}),
+    ...(s.movePlanRows?.length ? { movePlan: parseMovePlan(s.movePlanRows) } : {}),
   };
 }
 

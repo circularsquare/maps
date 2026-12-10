@@ -64,7 +64,7 @@ export function placeTracks(w: WorldView, edges: readonly number[]): PlaceTrack[
   if (k + 5 >= rline.length) return [];
   const dx = rline[k + 3] - rline[k], dy = rline[k + 4] - rline[k + 1], rl = Math.hypot(dx, dy);
   if (!(rl > 0)) return [];
-  // left normal looking a to b in local units (y south), as `shifted` lays tracks
+  // left normal looking a to b in local units (y south), the side the sim lays a positive offset
   const nx = dy / rl, ny = -dx / rl;
   // looking along a piece's a to b, its left side is north when it heads east (west when it heads north)
   const leftUp = (e: TrackEdge) => { const b = boundOf(w, e, 0); return b === "east" || b === "north"; };
