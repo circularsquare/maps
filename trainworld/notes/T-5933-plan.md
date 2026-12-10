@@ -123,3 +123,11 @@ it costs that run, so step 1's "nothing live" matters. A world run between the m
 About 90 minutes of one Opus agent (25 files, mostly mechanical, plus the Redirect, stamp fold, move script, two tests
 and docs), then the orchestrator's landing, the 1-minute queue job and the closure landing (about 5 minutes).
 Opus for the Redirect and stage paths, where a wrong call is quiet.
+
+## Plan check findings, taken into the build (Neon, notes/T-5933-check.md: simplest, readers complete)
+
+- move.py refuses per file (a destination that already exists), not on non-empty target folders, so a rerun after a partial move finishes it.
+- The guard refuses while ANY old file is left in data/work: res9/, *.joint_commutes.json, *.joint_report.json, *.cross_everyday.json, pair_files.index.json (not only res9/ and the index). move.py moves pair_files.index.json last.
+- intercity.solve_group and cross_everyday.run_unit `mkdir(parents=True, exist_ok=True)` the pairs folder before the Rust binaries run (a fresh --root scratch tree has none).
+- tools/country/backup.py adds trainworld/pipeline to sys.path before importing built_dirs (it runs under python -I).
+- Landing (orchestrator): `rebuildq.py stop` first so nothing starts between the landing and t5933-move; land; clear T-5933's taking mark (or `--left` it) so t5933-move may start; restart the runner with t5933-move at the top.
