@@ -463,7 +463,8 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
     }
 
     // 2. Exact mode on 4-track with no crossovers between s[0] and s[1]: clicking s[1]'s other platform must NOT
-    // silently clear/shift s[0]'s platform pick (must refuse or offer a crossover instead).
+    // silently clear/shift s[0]'s platform pick; with `fits` removed (T-6019 row 4), the line keeps s[0] pinned and
+    // reaches s[1]'s clicked platform on existing track by reversing partway via junction `j`.
     let (mut a, w, s) = quad_stations(&[800.0, 1500.0]);
     let l = line(&mut a, &[w, s[0], s[1]]);
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
@@ -473,8 +474,14 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
     assert_eq!(pick_at(&a, l, s[0], side), Some(was));
     let to = plat_rows(&a, l, s[1]).iter().find(|r| r.2 != was).unwrap().2;
     let r = a.platform_stop(l, s[1], side as u32, to as u32);
-    assert_ne!(r, 0, "exact mode must not silently shift s[0]'s pick to reach s[1]'s other platform");
+    assert_eq!(r, 0, "exact mode reaches s[1]'s other platform via partway reversal at junction j: {}", a.issues());
     assert_eq!(pick_at(&a, l, s[0], side), Some(was), "s[0]'s pick stays untouched");
+    assert_eq!(pick_at(&a, l, s[1], side), Some(to), "s[1] moves to the clicked platform");
+    let back = a.w.net.back_path(l).unwrap_or_default();
+    assert!(
+        a.w.net.runs_partway_reversals(a.w.net.line_runs(l), [a.w.net.line_path(l), &back], false) > 0,
+        "reaches s[1]'s other platform via partway reversal at junction j"
+    );
 }
 
 /// T-5244 (Stage 1): interior `ones` stops belong to whichever run naturally arrives on that side; `hop_want_side`

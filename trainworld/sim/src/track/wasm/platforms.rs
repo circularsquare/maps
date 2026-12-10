@@ -424,18 +424,8 @@ pub(super) fn simple_split(net: &Network, id: u32, d: &LineData, memo: &mut supe
 
 /// `d` routed on the track there is, with its routed return in `d.back` whenever it closes the cycle with run 0.
 /// Simple lines split leg stops (`simple_split`), then take the one chain (`CycleInput::route` -> `route_runs`).
-/// An edit that only moves the line's platforms (the same stops in the same order) never makes it reverse partway along
-/// a run more often than it does now (as `route_search::turn_offers`): a way that turns back at track ends to keep the other
-/// stops' platforms is no route for it, so they move along instead or the edit asks for crossovers. A new stop may need
-/// a reversal (a branch), which the player asked for by adding it.
 fn route_on_track_in(net: &Network, id: u32, d: &LineData, memo: &mut super::route_search::HopMemo) -> Option<LineData> {
-    let nodes = |runs: &Runs| runs.each_ref().map(|r| r.iter().map(|s| s.node).collect::<Vec<u32>>());
     let old = net.line_data(id);
-    let moved = old.as_ref().is_some_and(|o| nodes(&o.runs) == nodes(&d.runs));
-    let now = old.as_ref().filter(|_| moved).map_or(0, |o| {
-        let back = net.back_path(id).unwrap_or_default();
-        net.runs_partway_reversals(&o.runs, [net.line_path(id), &back], o.balloon())
-    });
     let split = if routes_simply(d)
         && !old.as_ref().is_some_and(|o| {
             let mut after = d.clone();
@@ -451,8 +441,7 @@ fn route_on_track_in(net: &Network, id: u32, d: &LineData, memo: &mut super::rou
         None
     };
     let base = split.as_ref().unwrap_or(d);
-    let fits = |rs: &[Vec<PathEntry>; 2]| !moved || net.runs_partway_reversals(&base.runs, [&rs[0], &rs[1]], base.balloon()) <= now;
-    let runs = CycleInput::route(net, id, base).filter(fits).or_else(|| route_runs(net, id, base, false).filter(fits)).or_else(|| route_runs(net, id, base, true).filter(fits));
+    let runs = CycleInput::route(net, id, base).or_else(|| route_runs(net, id, base, false)).or_else(|| route_runs(net, id, base, true));
     runs.map(|rs| {
         let mut ld = base.clone();
         ld.back = CycleInput::apply_runs(net, id, &mut ld, rs);
@@ -880,9 +869,6 @@ impl TrackApi {
             if let Some((r, idx)) = chosen {
                 let mut moved = d.runs.clone();
                 pin_with_twin(&mut moved, r, idx, side, place_opt, d.balloon());
-                if let Some(runs) = d.exact.then(|| self.other_end_follows(id, &d, &moved, r, idx, &pre_ops)).flatten() {
-                    return Ok((runs, pre_ops, EditKind::Add));
-                }
                 return Ok((moved, pre_ops, EditKind::Add));
             }
         }
@@ -1049,10 +1035,9 @@ impl TrackApi {
             }
         }
         // Terminus-extension candidates: when adding a new station past a shared terminus (`r0.last() == r1.first()` or
-        // `r0.first() == r1.last()`), extend that terminus into `new_stop`. Per end, candidate 1 (keeping the former
-        // terminus in both runs; E21 frees its departing copy) is tried first; candidates 2 and 3 (keeping the former
-        // terminus in one run only) are included only when that end's candidate 1 does not price at all (design-2:90).
-        let mut end_exts: Vec<(Runs, [Runs; 2])> = vec![];
+        // `r0.first() == r1.last()`), extend that terminus into `new_stop`, keeping the old end's stops both ways
+        // (E21 frees its departing copy).
+        let mut end_exts: Vec<Runs> = vec![];
         if !on_line && !d.one_way && !d.runs[0].is_empty() && !d.runs[1].is_empty() {
             if d.runs[0].last().zip(d.runs[1].first()).is_some_and(|(a, b)| a.node == b.node)
                 && no_adj(&d.runs[0], d.runs[0].len())
@@ -1061,13 +1046,7 @@ impl TrackApi {
                 let mut kb = d.runs.clone();
                 kb[0].push(new_stop);
                 kb[1].insert(0, new_stop);
-                let mut ow0 = d.runs.clone();
-                ow0[0].push(new_stop);
-                ow0[1][0] = new_stop;
-                let mut ow1 = d.runs.clone();
-                *ow1[0].last_mut().unwrap() = new_stop;
-                ow1[1].insert(0, new_stop);
-                end_exts.push((kb, [ow0, ow1]));
+                end_exts.push(kb);
             }
             if d.runs[0].first().zip(d.runs[1].last()).is_some_and(|(a, b)| a.node == b.node)
                 && no_adj(&d.runs[0], 0)
@@ -1076,13 +1055,7 @@ impl TrackApi {
                 let mut kb = d.runs.clone();
                 kb[0].insert(0, new_stop);
                 kb[1].push(new_stop);
-                let mut ow0 = d.runs.clone();
-                ow0[0].insert(0, new_stop);
-                *ow0[1].last_mut().unwrap() = new_stop;
-                let mut ow1 = d.runs.clone();
-                ow1[0][0] = new_stop;
-                ow1[1].push(new_stop);
-                end_exts.push((kb, [ow0, ow1]));
+                end_exts.push(kb);
             }
         }
         // Filter out candidates that would accidentally close a two-way line into a loop (duplicate platforms are
@@ -1093,14 +1066,7 @@ impl TrackApi {
 
         let best = self.with_pre_ops(&pre_ops, |net, tb| {
             let mut memo = super::route_search::HopMemo::new();
-            let mut all: Vec<Runs> = vec![];
-            for (kb, ow) in end_exts {
-                if not_closed(&kb) && choose_runs(net, id, &d, std::slice::from_ref(&kb), false, tb, &mut memo).is_some() {
-                    all.push(kb);
-                } else {
-                    all.extend(ow.into_iter().filter(not_closed));
-                }
-            }
+            let mut all: Vec<Runs> = end_exts.into_iter().filter(not_closed).collect();
             all.extend(cands);
             choose_runs(net, id, &d, &all, false, tb, &mut memo).map(|(i, _, _)| all.swap_remove(i))
         });
@@ -1109,32 +1075,6 @@ impl TrackApi {
         }
 
         Err(PlatReach::NoRoute)
-    }
-
-    /// An open exact line's runs with its end `moved[r][idx]` moved, the other run's copy of it and both copies of the
-    /// other end left Auto where the runs then stop, where the moved end alone leaves them no way on the track there is
-    /// (with no crossover, each end's platforms hold the tracks the line runs on). None where the move routes as it is,
-    /// or freeing those does not help.
-    fn other_end_follows(&mut self, id: u32, d: &LineData, moved: &Runs, r: usize, idx: usize, pre_ops: &[Op]) -> Option<Runs> {
-        if exact_closed(&moved[r]) {
-            return None;
-        }
-        end_twin(moved, r, idx, false)?;
-        let far = if idx == 0 { moved[r].len() - 1 } else { 0 };
-        let with = |runs: &Runs| LineData { runs: runs.clone(), ..d.clone() };
-        let pre_inv = if pre_ops.is_empty() { None } else { self.w.sketch(Op::Batch(pre_ops.to_vec()), false).ok() };
-        let net = &self.w.net;
-        let freed = route_on_track(net, id, &with(moved)).is_none().then(|| {
-            let mut freed = moved.clone();
-            for (rr, i) in std::iter::once((r, far)).chain(end_twin(moved, r, far, false)).chain(end_twin(moved, r, idx, false)) {
-                freed[rr][i].pin = Pin::Auto;
-            }
-            route_on_track(net, id, &with(&freed)).map(|ld| ld.runs)
-        });
-        if let Some(inv) = pre_inv {
-            self.w.unsketch(inv);
-        }
-        freed.flatten()
     }
 
     fn with_pre_ops<T>(&mut self, pre_ops: &[Op], f: impl FnOnce(&Network, bool) -> T) -> T {

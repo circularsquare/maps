@@ -1655,7 +1655,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   pinned stop points and Add a stop after (E23); every line keeps the order it has (T-5684). No bus or ferry line is exact; a copy of an exact line is. The line
   panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). When a stop edit extends an open line
   past a shared end, the arriving copy keeps its pin and the departing copy turns Auto so the router settles it, and on
-  an exact line `settle_auto` then pins it where it first runs (`runs::free_passed_ends`, E21, T-5685, T-6017). Left for later (T-3981, T-4897, T-2920):
+  an exact line `settle_auto` then pins it where it first runs (`runs::free_passed_ends`, E21, T-5685, T-6017). On an
+  exact line a click never moves or drops another stop; where the track can't keep them all it offers crossovers or is
+  refused (T-6019). Left for later (T-3981, T-4897, T-2920):
   clicks on a stop point's circle, two runs that share no order (demand packs them as two one-way lines), a station
   stopped at twice.
 - **Waypoints** (T-4929, T-5175, notes/T-4929.md, notes/T-5175.md; `track/vias.rs`, `LineData::vias`): a rail line may

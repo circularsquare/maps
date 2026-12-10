@@ -2310,9 +2310,8 @@ fn t5665_asymmetric_reads_stored_runs_without_line_back() {
 /// end's departing copy, so:
 /// 1. When candidate 1 routes (same outbound track at Far), the old end stays served both ways (run 0 keeps its pinned
 ///    platform, run 1 takes the return side) with no partway reversals.
-/// 2. When that end's candidate 1 cannot route at all (one-platform former terminus `OnePlat`, refused by
-///    `new_dup_refused`), per-end gating includes that end's one-way terminus candidates and Candidate 2 wins: Far
-///    becomes the new end, OnePlat stays in run 0 only, and there are no partway reversals.
+/// 2. When the former terminus has only one platform (`OnePlat`), it keeps a stop in both runs (run 0 keeping its side
+///    and platform), whether the click is refused, offers crossovers, or puts Far in one run.
 #[test]
 fn t5971_platform_click_past_end_keeps_old_end_both_ways() {
     use crate::track::wasm::test_util::{
@@ -2366,9 +2365,9 @@ fn t5971_platform_click_past_end_keeps_old_end_both_ways() {
         );
     }
 
-    // Case 2: former terminus has only ONE platform (outbound track only) -> Candidate 1 cannot route without
-    // duplicating run 0's platform (`new_dup_refused`), so one-way terminus Candidate 2 wins: Far becomes the new end,
-    // OnePlat stays in run 0 only, and there are no partway reversals.
+    // Case 2: former terminus has only ONE platform (outbound track only) -> OnePlat is never dropped from run 1;
+    // it keeps a stop in both runs (run 0 keeping its side and platform), whether the click is refused, offers
+    // crossovers, or puts Far in one run.
     {
         let mut a = api();
         a.set_cash(1e9);
@@ -2405,20 +2404,11 @@ fn t5971_platform_click_past_end_keeps_old_end_both_ways() {
             .map(|p| (p[1] as u32, p[4] as u32))
             .expect("Far has an outbound platform on the same track");
 
-        assert_eq!(a.platform_stop(l, far, far_side, far_place), 0, "{}", a.issues());
-        assert!(!a.line_broken(l), "line runs after extending past OnePlat by platform click");
+        let _code = a.platform_stop(l, far, far_side, far_place);
         let runs = a.w.net.line_runs(l);
-        assert_eq!(runs[0].last().map(|st| st.node), Some(far), "Far becomes run 0's new end: {runs:?}");
-        assert_eq!(runs[1].first().map(|st| st.node), Some(far), "Far becomes run 1's new end: {runs:?}");
-        assert_eq!(a.line_stops(l), vec![west, mid, one_plat, far]);
-        assert!(runs[0].iter().any(|st| st.node == one_plat), "OnePlat is kept in run 0: {runs:?}");
-        assert!(runs[1].iter().all(|st| st.node != one_plat), "OnePlat is dropped from run 1 (one-way fallback): {runs:?}");
-        let back = a.w.net.back_path(l).unwrap_or_default();
-        assert_eq!(
-            a.w.net.runs_partway_reversals(runs, [a.w.net.line_path(l), &back], false),
-            0,
-            "no partway reversals on one-way terminus fallback"
-        );
+        let r0_op = runs[0].iter().find(|st| st.node == one_plat).expect("OnePlat stays in run 0");
+        assert!(runs[1].iter().any(|st| st.node == one_plat), "OnePlat stays in run 1: {runs:?}");
+        assert_eq!((r0_op.side, r0_op.place), (end_r0.side, end_r0.place), "run 0's OnePlat keeps its side and platform");
     }
 }
 
@@ -2479,4 +2469,87 @@ fn t6017_exact_station_click_pins_and_breaks() {
     assert_eq!(t.set_tracks_way(&[e], &[slot], &[opp]), 0, "{}", t.issue_text());
     assert!(t.line_broken(exact_id), "exact line shows broken when its pinned platform loses its way in");
     assert!(t.w.net.check_line(exact_id).is_err(), "check_line errs on broken exact line");
+}
+
+/// Every stop of `before` at another station stays in `after`, in the same run and order, with the same node, serves,
+/// side, platform and pin.
+fn others_kept(before: &crate::track::runs::Runs, after: &crate::track::runs::Runs, station: u32) {
+    for r in 0..2 {
+        let want: Vec<crate::track::runs::RunStop> = before[r].iter().copied().filter(|s| s.node != station).collect();
+        let got: Vec<crate::track::runs::RunStop> = after[r].iter().copied().filter(|s| s.node != station).collect();
+        assert_eq!(got, want, "run {r} stops other than station {station} changed");
+    }
+}
+
+/// T-6019 (R22, audit row 1): on an exact line on a double with no crossovers, clicking the other track's platform at
+/// East never moves West; the click is either refused (runs unchanged) or offers crossovers whose acceptance keeps West
+/// unchanged and moves East to the clicked platform.
+#[test]
+fn t6019_exact_end_click_keeps_far_end() {
+    use crate::track::wasm::test_util::{api_no_auto, live, scenes::straight_on};
+    let mut s = straight_on(api_no_auto(), 2, 3000.0, &[(300.0, "West"), (1500.0, "Mid"), (2700.0, "East")]);
+    let (west, east) = (s.stations[0], s.stations[2]);
+    for e in live(&s.a) {
+        assert_eq!(s.a.set_tracks_way(&[e, e], &[0, 1], &[crate::track::compile::WAY_AB | crate::track::compile::WAY_BA; 2]), 0, "{}", s.a.issues());
+    }
+    let l = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l, &[west, east], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
+
+    let before = s.a.w.net.line_runs(l).clone();
+    let east_r0 = *before[0].last().expect("East is run 0's end");
+    assert_eq!(east_r0.node, east);
+    let other_place = s.a.w.net.side_places(east, east_r0.side).into_iter().find(|&p| Some(p) != east_r0.place).expect("East has 2 platforms on side");
+
+    let code = s.a.platform_stop(l, east, east_r0.side as u32, other_place as u32);
+    let offer = !s.a.crossover_offer_info().is_empty();
+    assert!(code != 0 || offer, "without crossovers, East click must be refused or offer crossovers (runs={:?})", s.a.w.net.line_runs(l));
+    others_kept(&before, s.a.w.net.line_runs(l), east);
+    if !offer {
+        assert_eq!(s.a.w.net.line_runs(l), &before, "refused click leaves runs unchanged");
+    } else {
+        assert_eq!(s.a.accept_crossover_offer(), 0, "{}", s.a.issues());
+        assert!(!s.a.line_broken(l), "line runs after accepting crossover offer");
+        let after = s.a.w.net.line_runs(l);
+        others_kept(&before, after, east);
+        let east_after = *after[0].last().expect("East stays run 0's end");
+        assert_eq!((east_after.side, east_after.place), (east_r0.side, Some(other_place)), "East moved to clicked platform");
+    }
+}
+
+/// T-6019 (R22, audit row 4): on an exact line, clicking a mid stop's other platform when existing track reaches it
+/// only by reversing partway takes the click directly (no refusal or crossover offer), keeps all other stops fixed, and
+/// increases partway reversals.
+#[test]
+fn t6019_exact_platform_click_allows_partway_reversal() {
+    use crate::track::wasm::test_util::{api_no_auto, draw_xo, live, scenes::straight_on};
+    let mut s = straight_on(api_no_auto(), 2, 3000.0, &[(300.0, "West"), (1500.0, "Mid"), (2700.0, "East")]);
+    let (west, mid, east) = (s.stations[0], s.stations[1], s.stations[2]);
+    for e in live(&s.a) {
+        assert_eq!(s.a.set_tracks_way(&[e, e], &[0, 1], &[crate::track::compile::WAY_AB | crate::track::compile::WAY_BA; 2]), 0, "{}", s.a.issues());
+    }
+    // One crossover west of Mid and none east of Mid, so reaching Mid's other track from West and continuing to East
+    // on the original track is possible on existing track only by reversing partway.
+    draw_xo(&mut s.a, 900.0, -2.0, 1050.0, 2.0);
+
+    let l = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l, &[west, mid, east], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
+
+    let before = s.a.w.net.line_runs(l).clone();
+    let back_before = s.a.w.net.back_path(l).unwrap_or_default();
+    let rev_before = s.a.w.net.runs_partway_reversals(&before, [s.a.w.net.line_path(l), &back_before], false);
+    let mid_r0 = before[0].iter().find(|st| st.node == mid).copied().expect("Mid in run 0");
+    let other_place = s.a.w.net.side_places(mid, mid_r0.side).into_iter().find(|&p| Some(p) != mid_r0.place).expect("Mid has 2 platforms on side");
+
+    let code = s.a.platform_stop(l, mid, mid_r0.side as u32, other_place as u32);
+    assert_eq!(code, 0, "click should succeed on existing track (offer={:?}, issues={})", s.a.crossover_offer_info(), s.a.issues());
+    assert!(!s.a.line_broken(l), "line runs after click");
+    let after = s.a.w.net.line_runs(l);
+    others_kept(&before, after, mid);
+    let mid_after = after[0].iter().find(|st| st.node == mid).copied().expect("Mid stays in run 0");
+    assert_eq!((mid_after.side, mid_after.place), (mid_r0.side, Some(other_place)), "Mid moved to clicked platform");
+    let back_after = s.a.w.net.back_path(l).unwrap_or_default();
+    let rev_after = s.a.w.net.runs_partway_reversals(after, [s.a.w.net.line_path(l), &back_after], false);
+    assert!(rev_after > rev_before, "partway reversals increased ({rev_before} -> {rev_after})");
 }
