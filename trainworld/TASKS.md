@@ -717,9 +717,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6092 [P2] {L:checks} Agent runs recognise their own process, not a reused pid
   - Context: 12-10: a dead Neon run from 12-02 showed as running for 8 days, because its pid had been reused by a Chrome renderer of hers. gemini_agent.py stop would have taskkilled that Chrome tree. Store each pid with its process start time and check both (gemini_agent, claude_agent, cores.py claims). Real data-loss risk, so the tooling freeze allows it. About 30 min.
   - Goal: A run or core claim whose process is gone shows as gone, and stop never touches another program's process
-- T-6093 [P1] {L:checks} A helper's report is read once its orchestrator gets it (taking, 2026-12-10, agent t6093)
-  - Context: Her 12-10 yes: 34 helper reports sat unread because the orchestrator acts on them from the Agent result and never marks the inbox copy. reports.py from_stop keeps them; one with no board agent (a helper, not a builder or worker) is written straight to read/. Builder and Neon reports stay unread for the watch and landing. About 15 min, Neon.
-  - Goal: Helper reports no longer pile up as unread; builder and worker reports behave as before
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.

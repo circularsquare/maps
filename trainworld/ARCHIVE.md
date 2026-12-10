@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6093 [P1] {L:checks} A helper's report is read once its orchestrator gets it (2026-12-10): reports.py hook stores the agent type and marks any spawned agent other than tw-builder read through Box.mark_read; tw-builder and worker reports unchanged; one unittest. Close check (Neon): done.
 - T-386 [P4] {L:world-tooling} tier0 signals log whole-area totals (2026-12-10): closed without code: moot: a log line's total from October, cosmetic (artifacts/trainworld/review/world-tooling-review-2026-12-10.md)
 - T-5883 [P2] {L:world-tooling} A city keeps its gate result when a run stops (2026-12-10): closed without code: done: landed a95a3b560 (with T-5888, T-5889); a ship verdict sets the row gated at once and keeps it through a stop (today's fault kept 131 shipped, 28 gated) (artifacts/trainworld/review/world-tooling-review-2026-12-10.md)
 - T-943 [P4] {L:world-tooling} Speed up market_zones at register (2026-12-10): closed without code: merged into T-5779 (register.py's market_zones over the job's cores for any join) (artifacts/trainworld/review/world-tooling-review-2026-12-10.md)
