@@ -52,7 +52,7 @@ import {
   type WindowSplice,
 } from "./bandSweep";
 import { BACK_KEY, entriesOf, expandRuns, type BandLine, type BandRun } from "./bandRuns";
-import { besideSamples, newBesideState, shiftBeside, type Beside, type BesideState, type EdgeSamples } from "./corridors";
+import { besideSamples, newBesideState, shiftBeside, steadyBeside, type Beside, type BesideState, type EdgeSamples } from "./corridors";
 import { kAtY } from "./geo";
 
 const EMPTY_F32 = new Float32Array(0);
@@ -1088,9 +1088,9 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
   blap("orders");
   // ---- the ribbon at each place
   const useCorridors = (opts?.corridors ?? CORRIDORS) && on.size > 1;
-  // (T-4153: with `delta`, the corridors look again only at the edges that changed or whose lines did)
+  // (T-4153: with `delta`, the corridors look again only at the edges that changed or whose lines did; T-6079: steadied once)
   const besideIn = delta && { edges: [delta.edges, delta.moved.edges], has: (e: number) => on.has(e) };
-  const beside: Beside = useCorridors ? besideSamples(on, pts, ends, opts?.within, opts?.beside, besideIn || undefined) : { edges: new Map(), pair: new Map() };
+  const beside: Beside = useCorridors ? steadyBeside(besideSamples(on, pts, ends, opts?.within, opts?.beside, besideIn || undefined), pts, ends, opts?.beside, besideIn ? besideIn.edges : undefined) : { edges: new Map(), pair: new Map() };
   const samples = beside.edges;
   const lowest = (e: number) => {
     const od = order.get(e);

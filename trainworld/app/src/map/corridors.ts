@@ -1,9 +1,11 @@
 // Edges side by side (T-1799 stage 3, T-1848; notes/T-1799.md): every edge that carries lines is sampled
 // every SAMPLE_M, and each sample records the other edges running beside it there, within CORRIDOR_M
 // and about the same direction. The record is symmetric (a sample that sees an edge is put in that
-// edge's sample at the same place), so both tracks see each other at the same places. `lineBands`
-// makes the ribbon at each place from it and smooths it along each line.
+// edge's sample at the same place), so both tracks see each other at the same places. `steadyBeside`
+// (T-6079) then drops brief grazes and holds short gaps, once per pair of tracks, and `lineBands` makes the
+// ribbon at each place from what it gives.
 
+import { CORRIDOR_MIN_M, HOLD_M, HOLD_RUN_M } from "./bandConstants";
 import { kAtY } from "./geo";
 import { fault } from "./selfTest";
 
@@ -168,9 +170,9 @@ function ixNear(ix: BoxIx, b: Prep["box"], pad: number, out: Set<number>) {
  * gives what it gave before. Without this a far jump of the view worked every edge out again. */
 /** T-4153: what `besideSamples` keeps between calls, one per network cache (map/network.ts), so a build from scratch
  * beside the kept one (`?patch=check`) neither reads nor moves it; the module's variables hold the one in use */
-export interface BesideState { cache: Map<number, Raw>; within: number; lastOut: Beside | null; made: typeof made; seenBy: Map<number, Set<number>>; boxIx: BoxIx | null }
-export const newBesideState = (): BesideState => ({ cache: new Map(), within: 0, lastOut: null, made: new Map(), seenBy: new Map(), boxIx: null });
-const sharedBeside: BesideState = { cache, within: cacheWithin, lastOut, made, seenBy, boxIx };
+export interface BesideState { cache: Map<number, Raw>; within: number; lastOut: Beside | null; made: typeof made; seenBy: Map<number, Set<number>>; boxIx: BoxIx | null; steady: Steady | null }
+export const newBesideState = (): BesideState => ({ cache: new Map(), within: 0, lastOut: null, made: new Map(), seenBy: new Map(), boxIx: null, steady: null });
+const sharedBeside: BesideState = { cache, within: cacheWithin, lastOut, made, seenBy, boxIx, steady: null };
 let inUse = sharedBeside;
 function useBeside(st: BesideState) {
   if (st === inUse) return;
@@ -350,6 +352,13 @@ function putPair(out: Beside, id: number, f: number, [sum, rel, n]: [number, num
   side(id, f, [sum / n, rel, n]);
   side(f, id, [(-sum / n) * rel, rel, n]);
 }
+/** `putPair` undone, an edge with no pair left losing its map (as a whole call never makes one) */
+function unpair(out: Beside, f: number, g: number) {
+  for (const [a, b] of [[f, g], [g, f]]) {
+    const m = out.pair.get(a);
+    if (m && m.delete(b) && !m.size) out.pair.delete(a);
+  }
+}
 
 /**
  * T-4153: the last call's samples and pairs brought up to date in place where `changes` say edges may differ: those
@@ -430,14 +439,10 @@ function besideChanged(changes: { edges: Iterable<number>[]; has: (id: number) =
   // the samples and pairs of the edges whose own changed, in the last call's maps
   const touched = [...gone, ...remade];
   for (const f of touched) {
-    for (const g of oldSums.get(f)?.keys() ?? []) {
-      out.pair.get(f)?.delete(g);
-      out.pair.get(g)?.delete(f);
-    }
+    for (const g of oldSums.get(f)?.keys() ?? []) unpair(out, f, g);
     const m = made.get(f);
     if (!m) {
       out.edges.delete(f);
-      if (!out.pair.get(f)?.size) out.pair.delete(f);
       continue;
     }
     out.edges.set(f, m.samples);
@@ -669,4 +674,378 @@ function remakeSamples(remake: ReadonlySet<number>): number[] {
     changed.push(f);
   }
   return changed;
+}
+
+/** an edge's samples' pair sums, from the lower id edge of each pair (as `remakeSamples` makes them) */
+function sumsOf(f: number, s: EdgeSamples): Map<number, [number, number, number]> {
+  const sums = new Map<number, [number, number, number]>();
+  for (let x = 0; x < s.edge.length; x++) {
+    const g = s.edge[x];
+    if (g < f) continue;
+    const old = sums.get(g);
+    if (old) (old[0] += s.off[x]), old[2]++;
+    else sums.set(g, [s.off[x], s.rel[x], 1]);
+  }
+  return sums;
+}
+
+/** T-6079: what `steadyBeside` decided for an edge from its own place: which raw records belong to a brief graze (`drop`,
+ * 1 each, null when none), the records a held gap adds (sample, edge, off, at, rel fives), and the partner pieces its gaps
+ * were measured against */
+interface Own { drop: Uint8Array | null; fills: number[]; consulted: readonly number[] }
+/** what `steadyBeside` keeps between calls, on its `BesideState` (so a check's fresh state never reads it) */
+interface Steady {
+  /** per edge, the raw samples last read, and its ends */
+  raw: Map<number, EdgeSamples>;
+  ends: Map<number, { a: number; b: number }>;
+  /** per node, the edges with lines ending there */
+  at: Map<number, number[]>;
+  own: Map<number, Own>;
+  /** per edge, the edges whose gaps were measured against it, and the edges whose fills name it */
+  consultedBy: Map<number, Set<number>>;
+  fillTo: Map<number, Set<number>>;
+  made: Map<number, { samples: EdgeSamples; sums: Map<number, [number, number, number]> }>;
+  out: Beside;
+}
+const FILL = 5;
+/** how far along a partner's track (through plain joints) `steadyBeside` takes its pieces as one track: twice a gap, so
+ * a gap's far end is among them however the gap sits against the partner's pieces, and as far as an edit's change
+ * is followed to the gaps that may join or split over it */
+const TRACK_M = 2 * HOLD_RUN_M;
+/** record keys: edge times this plus record or sample index */
+const KEY_M = 2 ** 21;
+
+/**
+ * T-6079 (notes/draw-redesign-design.md L2): `besideSamples`' records steadied once per pair of tracks, for every drawing
+ * reader. A brief graze goes: the records of a stretch where two tracks are beside each other for under CORRIDOR_MIN_M,
+ * followed along each track through every joint onto the piece carrying it on (so a junction graze goes but a pair that
+ * runs on past a junction stays).
+ * A short gap is held: where a pair parts for at most HOLD_RUN_M along a track (through joints of exactly two lined
+ * edges) and every sample of the gap is within HOLD_M of the other track's pieces, the gap's samples see the nearest
+ * piece, mirrored onto it. Both tracks of a pair come out alike. `changed`: the edges whose points or ends may differ
+ * besides those `beside.remade` names; an edge whose result is the same keeps the same samples object.
+ */
+export function steadyBeside(beside: Beside, pts: ReadonlyMap<number, Float32Array>, ends: ReadonlyMap<number, { a: number; b: number }>, st: BesideState = sharedBeside, changed: readonly Iterable<number>[] = []): Beside {
+  const raw = beside.edges, old = st.steady, whole = !old || !beside.remade;
+  const S: Steady = whole ? { raw: new Map(), ends: new Map(), at: new Map(), own: new Map(), consultedBy: new Map(), fillTo: new Map(), made: new Map(), out: { edges: new Map(), pair: new Map(), remade: null } } : old;
+  st.steady = S;
+  const C = new Set<number>(whole ? raw.keys() : beside.remade);
+  if (!whole) for (const list of changed) for (const e of list) if (raw.has(e) || S.raw.has(e)) C.add(e);
+  if (!C.size) {
+    S.out.remade = whole ? null : [];
+    return S.out;
+  }
+  useBeside(st);
+  const link = (e: number, ed: { a: number; b: number } | undefined, add: boolean) => {
+    if (ed) for (const n of ed.a === ed.b ? [ed.a] : [ed.a, ed.b]) {
+      const v = S.at.get(n);
+      if (add) { if (v) v.push(e); else S.at.set(n, [e]); }
+      else if (v) {
+        const i = v.indexOf(e);
+        if (i >= 0) v.splice(i, 1);
+        if (!v.length) S.at.delete(n);
+      }
+    }
+  };
+  // the edges changed, and those meeting them (a joint's count of edges may have changed)
+  const C1 = new Set(C);
+  const meeting = (ed: { a: number; b: number } | undefined) => { if (ed) for (const n of [ed.a, ed.b]) for (const g of S.at.get(n) ?? []) C1.add(g); };
+  if (!whole) for (const e of C) meeting(S.ends.get(e));
+  for (const e of C) {
+    link(e, S.ends.get(e), false);
+    const ed = raw.has(e) ? ends.get(e) : undefined;
+    if (ed) {
+      const c = { a: ed.a, b: ed.b };
+      S.ends.set(e, c);
+      link(e, c, true);
+    } else S.ends.delete(e);
+  }
+  if (!whole) for (const e of C) meeting(S.ends.get(e));
+  /** the edges on from edge e through node n while each joint has exactly two edges with lines, each with whether it is
+   * walked b to a, until `bound` metres */
+  const onFrom = (e: number, n: number, bound: number): [number, boolean][] => {
+    const out: [number, boolean][] = [], seen = new Set([e]);
+    let g = e, d = 0;
+    while (d < bound) {
+      const v = S.at.get(n);
+      if (!v || v.length !== 2) break;
+      const h = v[0] === g ? v[1] : v[0], he = S.ends.get(h)!;
+      if (seen.has(h) || he.a === he.b) break;
+      seen.add(h);
+      const rev = he.b === n;
+      out.push([h, rev]);
+      d += raw.get(h)!.len;
+      n = rev ? he.a : he.b;
+      g = h;
+    }
+    return out;
+  };
+  // and every edge any of those saw, was held against, or had its gaps measured against, and those the rest of their
+  // track within a held gap sees (a piece changed in a gap can join two partners into one track)
+  const N = new Set(C1);
+  const names = (s: EdgeSamples | undefined) => { if (s) for (let x = 0; x < s.edge.length; x++) N.add(s.edge[x]); };
+  if (!whole) for (const e of C1) {
+    names(S.raw.get(e));
+    names(raw.get(e));
+    names(S.made.get(e)?.samples);
+    for (const g of S.consultedBy.get(e) ?? []) N.add(g);
+    const ed = S.ends.get(e);
+    if (ed) for (const [g] of [...onFrom(e, ed.a, TRACK_M), ...onFrom(e, ed.b, TRACK_M)]) names(raw.get(g));
+  }
+  const remade: number[] = [];
+  const index = (m: Map<number, Set<number>>, keys: Iterable<number>, e: number, add: boolean) => {
+    for (const g of keys) {
+      let v = m.get(g);
+      if (add) { if (!v) m.set(g, (v = new Set())); v.add(e); }
+      else if (v) { v.delete(e); if (!v.size) m.delete(g); }
+    }
+  };
+  const fillEdges = (o: Own | undefined) => { const v: number[] = []; if (o) for (let q = 0; q < o.fills.length; q += FILL) v.push(o.fills[q + 1]); return v; };
+  const dropPairs = (f: number) => { for (const g of S.made.get(f)?.sums.keys() ?? []) unpair(S.out, f, g); };
+  for (const e of C) {
+    if (raw.has(e)) { S.raw.set(e, raw.get(e)!); continue; }
+    S.raw.delete(e);
+    const o = S.own.get(e);
+    if (o) (index(S.consultedBy, o.consulted, e, false), index(S.fillTo, fillEdges(o), e, false));
+    S.own.delete(e);
+    dropPairs(e);
+    S.made.delete(e);
+    S.out.edges.delete(e);
+    remade.push(e);
+  }
+  // the edges whose own result may differ: those within a graze of those (through any joint), and the edges whose
+  // window along their track (as `ownOf` walks it) reaches one of those
+  const R = new Set<number>();
+  if (whole) for (const e of raw.keys()) R.add(e);
+  else {
+    const near = new Map<number, number>(), queue: number[] = [];
+    for (const e of N) if (raw.has(e) && !near.has(e)) (near.set(e, 0), queue.push(e));
+    for (let q = 0; q < queue.length; q++) {
+      const e = queue[q], d = N.has(e) ? 0 : near.get(e)! + raw.get(e)!.len, ed = S.ends.get(e)!;
+      if (d > 2 * CORRIDOR_MIN_M) continue;
+      for (const n of [ed.a, ed.b]) for (const g of S.at.get(n) ?? []) if (g !== e && (near.get(g) ?? Infinity) > d) (near.set(g, d), queue.push(g));
+    }
+    for (const e of near.keys()) {
+      R.add(e);
+      const ed = S.ends.get(e)!;
+      for (const [g] of [...onFrom(e, ed.a, HOLD_RUN_M), ...onFrom(e, ed.b, HOLD_RUN_M)]) R.add(g);
+    }
+  }
+
+  // ---- brief grazes: per raw record 1 kept, 2 dropped (0 not yet known); a record's stretch is every record reached by
+  // stepping to the next sample of its track beside the same track, and across to the record mirroring it. A track
+  // goes on through a joint (any, not only plain) only onto a piece carrying it on, so a stretch is one pair of tracks:
+  // a branch's graze with the track beside its trunk, or the pieces of a station throat beside each other, stay apart
+  const fate = new Map<number, Uint8Array>();
+  const fateOf = (g: number) => {
+    let v = fate.get(g);
+    if (!v) fate.set(g, (v = new Uint8Array(raw.get(g)!.edge.length)));
+    return v;
+  };
+  const sameTrack = (g: number, f: number) => g === f || carriesOn(cache.get(g)!.prep, cache.get(f)!.prep);
+  const sampleOf = (s: EdgeSamples, x: number) => {
+    let lo = 0, hi = s.n - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (s.first[mid] <= x) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  };
+  const settle = (e: number, x: number): number => {
+    const fe = fateOf(e);
+    if (fe[x]) return fe[x];
+    const seen = new Set<number>(), smp = new Set<number>(), list: number[] = [];
+    let metres = 0, big = false;
+    const visit = (g: number, y: number) => {
+      const k = g * KEY_M + y;
+      if (seen.has(k)) return;
+      seen.add(k);
+      list.push(g, y);
+      if (fateOf(g)[y] === 1) big = true;
+    };
+    visit(e, x);
+    for (let q = 0; q < list.length && !big; q += 2) {
+      const g = list[q], y = list[q + 1], s = raw.get(g)!, i = sampleOf(s, y), f = s.edge[y];
+      if (!smp.has(g * KEY_M + i)) {
+        smp.add(g * KEY_M + i);
+        // (both tracks' samples counted: a stretch is as long as half of them)
+        if ((metres += s.len / s.n) >= 2 * CORRIDOR_MIN_M) big = true;
+      }
+      const along = (h: number, j: number) => {
+        const t = raw.get(h);
+        if (t && j >= 0 && j < t.n) for (let z = t.first[j]; z < t.first[j + 1]; z++) if (sameTrack(t.edge[z], f)) visit(h, z);
+      };
+      along(g, i - 1);
+      along(g, i + 1);
+      const ed = S.ends.get(g)!;
+      const across = (n: number) => {
+        for (const h of S.at.get(n) ?? []) if (h !== g && sameTrack(h, g)) {
+          const he = S.ends.get(h)!, t = raw.get(h)!;
+          if (he.a === n) along(h, 0);
+          if (he.b === n) along(h, t.n - 1);
+        }
+      };
+      if (i === 0) across(ed.a);
+      if (i === s.n - 1) across(ed.b);
+      const t = raw.get(f);
+      if (t) for (let z = t.first[s.at[y]]; z < t.first[s.at[y] + 1]; z++) if (t.edge[z] === g) visit(f, z);
+    }
+    for (let q = 0; q < list.length; q += 2) fateOf(list[q])[list[q + 1]] = big ? 1 : 2;
+    return big ? 1 : 2;
+  };
+
+  // ---- held gaps
+  const trackMemo = new Map<number, number[]>();
+  /** a partner's track: the edges within TRACK_M of it each way */
+  const trackOf = (f: number) => {
+    let v = trackMemo.get(f);
+    if (!v) {
+      const ed = S.ends.get(f)!;
+      v = [f, ...onFrom(f, ed.a, TRACK_M).map((x) => x[0]), ...onFrom(f, ed.b, TRACK_M).map((x) => x[0])];
+      trackMemo.set(f, v);
+    }
+    return v;
+  };
+  const geoMemo = new Map<number, { p: Float32Array; cum: Float64Array; box: [number, number, number, number] }>();
+  const geoOf = (g: number) => {
+    let v = geoMemo.get(g);
+    if (!v) {
+      const p = pts.get(g)!, m = p.length / 3, cum = new Float64Array(m), box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (let i = 0; i < m; i++) {
+        const x = p[i * 3], y = p[i * 3 + 1];
+        (box[0] = Math.min(box[0], x)), (box[1] = Math.min(box[1], y)), (box[2] = Math.max(box[2], x)), (box[3] = Math.max(box[3], y));
+        if (i) cum[i] = cum[i - 1] + Math.hypot(x - p[i * 3 - 3], y - p[i * 3 - 2]);
+      }
+      geoMemo.set(g, (v = { p, cum, box }));
+    }
+    return v;
+  };
+  /** sample i of edge g's place and direction a to b, local units */
+  const placeOf = (g: number, i: number): [number, number, number, number] => {
+    const { p, cum } = geoOf(g), m = cum.length, want = ((i + 0.5) / raw.get(g)!.n) * cum[m - 1];
+    let j = 0;
+    while (j < m - 2 && cum[j + 1] < want) j++;
+    const sl = cum[j + 1] - cum[j], f = sl > 0 ? (want - cum[j]) / sl : 0;
+    const dx = p[j * 3 + 3] - p[j * 3], dy = p[j * 3 + 4] - p[j * 3 + 1], dl = Math.hypot(dx, dy) || 1;
+    return [p[j * 3] + dx * f, p[j * 3 + 1] + dy * f, dx / dl, dy / dl];
+  };
+  /** the record sample i of edge g would have of the nearest of `track`'s pieces: [edge, off, at, rel], or null past HOLD_M */
+  const nearest = (g: number, i: number, track: readonly number[]): [number, number, number, number] | null => {
+    const [px, py, tx, ty] = placeOf(g, i), k = kAtY(py), r = HOLD_M * k;
+    let best = r * r, bc = -1, bj = 0, bt = 0;
+    for (const c of track) {
+      const { p, box } = geoOf(c);
+      if (px < box[0] - r || px > box[2] + r || py < box[1] - r || py > box[3] + r) continue;
+      for (let j = 0; j + 1 < p.length / 3; j++) {
+        const ax = p[j * 3], ay = p[j * 3 + 1], ex = p[j * 3 + 3] - ax, ey = p[j * 3 + 4] - ay, l2 = ex * ex + ey * ey;
+        const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * ex + (py - ay) * ey) / l2)) : 0;
+        const d = (ax + ex * t - px) ** 2 + (ay + ey * t - py) ** 2;
+        if (d <= best) (best = d), (bc = c), (bj = j), (bt = t);
+      }
+    }
+    if (bc < 0) return null;
+    const { p, cum } = geoOf(bc), ex = p[bj * 3 + 3] - p[bj * 3], ey = p[bj * 3 + 4] - p[bj * 3 + 1], el = Math.hypot(ex, ey) || 1;
+    const qx = p[bj * 3] + ex * bt, qy = p[bj * 3 + 1] + ey * bt, n = raw.get(bc)!.n;
+    const u = (cum[bj] + bt * el) / cum[cum.length - 1];
+    return [bc, ((qx - px) * ty - (qy - py) * tx) / k, Math.min(n - 1, Math.floor(u * n)), tx * ex + ty * ey >= 0 ? 1 : -1];
+  };
+  const ownOf = (e: number): Own => {
+    const s = raw.get(e)!, ed = S.ends.get(e)!;
+    let drop: Uint8Array | null = null;
+    for (let x = 0; x < s.edge.length; x++) if (settle(e, x) === 2) (drop ??= new Uint8Array(s.edge.length))[x] = 1;
+    // the samples along its track from HOLD_RUN_M before it to HOLD_RUN_M after, in its a to b direction
+    const steps: [number, boolean][] = [...onFrom(e, ed.a, HOLD_RUN_M).reverse().map(([h, rev]): [number, boolean] => [h, !rev]), [e, false], ...onFrom(e, ed.b, HOLD_RUN_M)];
+    if (steps.every(([g]) => !raw.get(g)!.edge.length)) return { drop, fills: [], consulted: [] };
+    const mine = new Set(steps.map((x) => x[0]));
+    const wE: number[] = [], wI: number[] = [], wLen: number[] = [], wSees: number[][] = [];
+    let e0 = 0;
+    for (const [g, rev] of steps) {
+      const t = raw.get(g)!;
+      if (g === e) e0 = wE.length;
+      for (let q = 0; q < t.n; q++) {
+        const i = rev ? t.n - 1 - q : q, sees: number[] = [];
+        for (let z = t.first[i]; z < t.first[i + 1]; z++) if (!mine.has(t.edge[z]) && settle(g, z) === 1) sees.push(t.edge[z]);
+        wE.push(g), wI.push(i), wLen.push(t.len / t.n), wSees.push(sees);
+      }
+    }
+    const e1 = e0 + s.n - 1, fills: number[] = [], consulted = new Set<number>();
+    // the partners' tracks: partners on one track are one
+    const group = new Map<number, number>(), tracks: number[][] = [];
+    for (const sees of wSees) for (const f of sees) if (!group.has(f)) {
+      const tr = trackOf(f);
+      let id = -1;
+      for (const g of tr) if (group.has(g)) { id = group.get(g)!; break; }
+      if (id < 0) (id = tracks.length), tracks.push([]);
+      for (const g of tr) if (!group.has(g)) (group.set(g, id), tracks[id].push(g));
+    }
+    tracks.forEach((tr, id) => {
+      if (tr.some((g) => mine.has(g))) return;
+      const at = (w: number) => wSees[w].some((f) => group.get(f) === id);
+      for (let w = 0; w < wE.length; w++) {
+        if (at(w) || w === 0 || !at(w - 1)) continue;
+        let w1 = w, len = 0;
+        while (w1 < wE.length && !at(w1) && len <= HOLD_RUN_M) len += wLen[w1++];
+        if (w1 >= wE.length || len > HOLD_RUN_M || w1 - 1 < e0 || w > e1) { w = w1; continue; }
+        for (const g of tr) consulted.add(g);
+        const got: [number, number, number, number][] = [];
+        for (let v = w; v < w1; v++) {
+          const r = nearest(wE[v], wI[v], tr);
+          if (!r) break;
+          got.push(r);
+        }
+        if (got.length === w1 - w) for (let v = Math.max(w, e0); v <= Math.min(w1 - 1, e1); v++) fills.push(wI[v], ...got[v - w]);
+        w = w1;
+      }
+    });
+    return { drop, fills, consulted: [...consulted] };
+  };
+  const O = new Set<number>();
+  for (const e of R.keys()) {
+    const was = S.own.get(e), now = ownOf(e);
+    if (was) (index(S.consultedBy, was.consulted, e, false), index(S.fillTo, fillEdges(was), e, false));
+    index(S.consultedBy, now.consulted, e, true);
+    index(S.fillTo, fillEdges(now), e, true);
+    S.own.set(e, now);
+    O.add(e);
+    for (const g of fillEdges(was)) O.add(g);
+    for (const g of fillEdges(now)) O.add(g);
+  }
+
+  // ---- each edge's samples: its records kept, then its fills and the mirrors of fills naming it, by edge
+  const outOf = (f: number): EdgeSamples => {
+    const s = raw.get(f)!, o = S.own.get(f)!, extra = new Map<number, number[][]>();
+    const add = (i: number, rec: number[]) => { const v = extra.get(i); if (v) v.push(rec); else extra.set(i, [rec]); };
+    for (let q = 0; q < o.fills.length; q += FILL) add(o.fills[q], o.fills.slice(q + 1, q + FILL));
+    for (const e of [...(S.fillTo.get(f) ?? [])].sort((a, b) => a - b)) {
+      const fl = S.own.get(e)!.fills;
+      for (let q = 0; q < fl.length; q += FILL) if (fl[q + 1] === f) add(fl[q + 3], [e, -fl[q + 2] * fl[q + 4], fl[q], fl[q + 4]]);
+    }
+    if (!o.drop && !extra.size) return s;
+    const first = new Int32Array(s.n + 1), edge: number[] = [], off: number[] = [], at: number[] = [], rel: number[] = [];
+    for (let i = 0; i < s.n; i++) {
+      first[i] = edge.length;
+      const has = new Set<number>();
+      for (let z = s.first[i]; z < s.first[i + 1]; z++) if (!o.drop?.[z]) (edge.push(s.edge[z]), off.push(s.off[z]), at.push(s.at[z]), rel.push(s.rel[z]), has.add(s.edge[z]));
+      for (const r of (extra.get(i) ?? []).sort((a, b) => a[0] - b[0] || a[2] - b[2])) if (!has.has(r[0])) (has.add(r[0]), edge.push(r[0]), off.push(r[1]), at.push(r[2]), rel.push(r[3]));
+    }
+    first[s.n] = edge.length;
+    return { n: s.n, len: s.len, first, edge: Int32Array.from(edge), off: Float32Array.from(off), at: Int32Array.from(at), rel: Int8Array.from(rel) };
+  };
+  const was = whole ? old?.made : undefined;
+  const changedOut: number[] = [];
+  for (const f of whole ? raw.keys() : O) {
+    if (!raw.has(f)) continue;
+    let s = outOf(f);
+    const w = (whole ? was : S.made)?.get(f)?.samples;
+    if (w && w !== s && w.n === s.n && Object.is(w.len, s.len) && sameArr(w.first, s.first) && sameArr(w.edge, s.edge) && sameArr(w.off, s.off) && sameArr(w.at, s.at) && sameArr(w.rel, s.rel)) s = w;
+    if (!whole && s === w) continue;
+    if (!whole) dropPairs(f);
+    S.made.set(f, { samples: s, sums: sumsOf(f, s) });
+    S.out.edges.set(f, s);
+    changedOut.push(f);
+  }
+  for (const f of changedOut) for (const [g, x] of S.made.get(f)!.sums) putPair(S.out, f, g, x);
+  S.out.remade = whole ? null : [...remade, ...changedOut];
+  return S.out;
 }

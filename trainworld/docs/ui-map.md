@@ -267,7 +267,15 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   within 20 m (`CORRIDOR_M`; a four-track trunk is two double tracks 8 m apart, T-1305;
   player-built double tracks beside each other count too), out to 30 m once within 20 m along the
   way (`HOLD`), and not the next stretch of its own track where the two meet at a node; each
-  record is mirrored, so both tracks see each other at the same places. The ribbon at a place is
+  record is mirrored, so both tracks see each other at the same places. Then, once per pair of tracks
+  for every reader of the ribbons (T-6079, `steadyBeside`): two tracks beside each other for under
+  200 m (`CORRIDOR_MIN_M`, counted along both, each followed through any joint onto the piece carrying it
+  on, so a pair running on past a junction stays) are not beside at all (a touch at a junction, a branch
+  grazing the track beside its trunk); and where a pair parts for at most 2 km along a
+  track (through joints with exactly two lined pieces) and every place of the gap is within 50 m of
+  the other track's pieces (`HOLD_RUN_M`, `HOLD_M`: a neighbour splaying round a platform, or tracks
+  20-50 m apart for a while), the gap's places see the nearest of those pieces, mirrored onto it. The
+  schematic reads the records unsteadied. The ribbon at a place is
   every track linked there, track to track (a line in it once), unless it is over 70 m across (a
   throat or yard, `SPAN_M`) or over 32 tracks, when each track is left as it is. Its tracks' order
   is decided once for the whole network, pair by pair (T-2058, so two lines never swap sides where
