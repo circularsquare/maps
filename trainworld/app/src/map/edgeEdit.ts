@@ -20,7 +20,7 @@ import type { Level, TrackEdge } from "../game/types";
 import { kAtY, toLocal } from "./geo";
 import { live } from "./live";
 import { plannedNodeLocal } from "./movePlan";
-import { centerOffsetM, strokesFromPreview, strokesFromPreviewTracks } from "./trackStrokes";
+import { centerOffsetM, strokesFromPreview } from "./trackStrokes";
 import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Overlay } from "./overlay";
 import { marksLayer, placeAt } from "./screenPlace";
@@ -60,10 +60,7 @@ export function parseEdgePis(d: Float64Array): EdgePis {
 const toInput = (p: EdgePi): PiInput => ({ x: p.x, y: p.y, level: p.level as Level, radius: p.radius });
 
 function edgePreviewStrokes(a: PreviewAnswer, bad: boolean, d: TrackEdge | undefined) {
-  const l0 = a.lanes?.[0];
-  const tracks = l0 && l0 < 255 ? l0 : d?.tracks ?? 2;
-  if (tracks >= 3) return strokesFromPreviewTracks(a.pts, tracks, bad, undefined, a.marks, !!d?.hsr, !!d?.kind, undefined, false);
-  return strokesFromPreview(a.pts, bad, undefined, false, a.marks, a.lanes ?? (tracks === 1 ? 0 : 255), !!d?.hsr, !!d?.kind);
+  return strokesFromPreview(a.pts, bad, a.speeds, false, a.marks, a.lanes ?? (d?.tracks === 1 ? 0 : 255), !!d?.hsr, !!d?.kind, !!a.member);
 }
 
 export class EdgeEditor {

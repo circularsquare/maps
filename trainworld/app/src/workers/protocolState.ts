@@ -696,9 +696,6 @@ export interface EdgeSpan { from: number; to: number; tracks: number }
  * or double (map/lineAhead.ts `withLook`), and a piece of 3 or more is drawn as one stroke per track, so only a change
  * between one track and more can be drawn ahead */
 export const tracksLook = (was: number, now: number): number | undefined => ((was >= 2) !== (now >= 2) ? now : undefined);
-/** T-4148: a new piece of track the edit made, drawn as blueprint until the network holds it: the edge's points in local
- * units (x, y, z each) */
-export interface NewPiece { edge: number; pts: Float32Array; tracks: number; kind: number }
 /** T-4214 stage C: the records the edits since the last state read touched, as the model has them right after an edit
  * (workers/clockPatch.ts): rows as the next state's, each live edge's points in local units at draw anchor `anchor`
  * (its version), and the ids gone. The page patches the map its tools click on with it until the next state. */
@@ -716,8 +713,6 @@ export interface EditWord {
   /** station node ids not drawn */
   hideStations?: number[];
   stations?: StationBox[];
-  /** T-4148: track the edit added (Double up's pair), drawn as blueprint */
-  pieces?: NewPiece[];
   /** a line's colour, 0-255 */
   colours?: { line: number; rgb: [number, number, number] }[];
   /** what the edit cost, in the cash's units (0: nothing, in place of a price guessed at the click) */
@@ -800,19 +795,14 @@ export type FromClock =
       verts: Float64Array;
       /** x, y (local units), height m */
       pts: Float32Array;
-      /** Geometry km/h per consecutive point pair, for a route/edge preview. */
+      /** Geometry km/h per consecutive point pair, for a route/edge/node preview. */
       speeds?: Float32Array;
-      /** T-3134: its track per segment, as `speeds`: 0 single, 255 double */
+      /** lane width per segment, as `speeds`: 0 single (or each track of a piece drawn track by track), 255 a 4 m double */
       lanes?: Uint8Array;
-      /** T-5171: whether the route preview drew individual tracks of a 3+ track or wide/spread double piece (`F_MEMBER`) */
+      /** T-5171: whether the preview drew individual tracks of a 3+ track or wide/spread double piece (`F_MEMBER`) */
       member?: true;
-      /** T-3134: a node drag's track per part: 0 single, 255 double */
-      partLanes?: Uint8Array;
       /** T-3137 / T-5171: per piece of the route in order drawn, its way (0 both, 1 along the drawing, 2 against) for one-way chevrons */
       ways?: Uint8Array;
-      /** several alignments (a node drag moves every edge there, T-093): where each starts in
-       * `pts`, in triples, and the end; absent = one */
-      parts?: Uint32Array;
       /** a tangent route's circle (T-418): centre x, y (local units), ground radius m, 0 */
       arc?: Float64Array;
       /** T-3092: a junction the route makes stays flat for want of room for a flyover */
@@ -929,7 +919,7 @@ export type FromClock =
   | { kind: "room" }
   /** a station placement's check (T-311): `issues` as an edit's; `cost` what it adds to the
    * blueprint, US$M */
-  | { kind: "stationCheck"; seq: number; ok: boolean; issues: string[]; cost: number; /** T-3963: `TrackApi::station_pick`, its ends in local units */ pick?: number[]; /** T-5770: platform centre line from `TrackApi::platform_way`, `2 * PLATFORM_POINTS` local `(dx, dy)` offsets from the station middle */ way?: Float32Array }
+  | { kind: "stationCheck"; seq: number; ok: boolean; issues: string[]; cost: number; /** T-3963: `TrackApi::station_pick`, its ends in local units */ pick?: number[]; /** T-5770: platform centre line from `TrackApi::platform_way`, `2 * PLATFORM_POINTS` local `(dx, dy)` offsets from the station middle */ way?: Float32Array; /** T-5858: open-ground station's sim rails (in slot order, local units) and its station's `station_slot_offs` */ drawn?: { rails: Float32Array[]; offs: Float64Array }; /** the draw anchor version `drawn.rails` are relative to */ anchor?: number }
   /** a query's answer, in the track model's flat layout (pack metres); `ms`, the worker's own time for it (T-3801) */
   | { kind: "answer"; seq: number; data: Float64Array; ms?: number }
   /** an autosave was written (Date.now()), its size, and worker ms to encode and to write */

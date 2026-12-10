@@ -9,7 +9,7 @@ import type { PreviewAnswer } from "../workers/clockClient";
 import { lngLatToPack, packToLngLat } from "../game/coords";
 import { getWorldFrame } from "../game/cities";
 import { toLngLat, toLocal } from "./geo";
-import { strokesFromPreview, strokesFromPreviewTracks } from "./trackStrokes";
+import { HALF_GAP_M, strokesFromPreview } from "./trackStrokes";
 
 type Sim = typeof import("../wasm/track/sim");
 let sim: Sim | null = null;
@@ -129,7 +129,7 @@ function lay(code: Sim, o: Leave, ex: number, ey: number, ez: number, s: Tangent
   // the heading in the track model's plane: a step along `dir` a thousandth of the way, carried over
   const q = plane.pack(o.lx + dir[0] * span * 1e-3, o.ly + dir[1] * span * 1e-3);
   const th = Math.atan2(q.y - p0.y, q.x - p0.x);
-  const out = code.ghost_tangent(p0.x, p0.y, th, p1.x, p1.y, s.level, plane.merc, s.design, s.kind, s.hsr);
+  const out = code.ghost_tangent(p0.x, p0.y, th, p1.x, p1.y, s.level, plane.merc, s.design, s.kind, s.hsr, s.tracks, s.spacing);
   if (out.length < 10) return null;
   const n = out[4], b = 5 + n, nv = out[b + 3];
   const verts = new Float64Array(nv * 4);
@@ -142,12 +142,20 @@ function lay(code: Sim, o: Leave, ex: number, ey: number, ez: number, s: Tangent
     const [x, y] = plane.local(out[k], out[k + 1]);
     pts.set([x, y, 0], k - p);
   }
-  // heights from the start's to the end's along the way, as the stand-in ghost has them (the worker's answer brings
-  // the ramps)
-  const m = pts.length / 3, cum = [0];
-  for (let i = 1; i < m; i++) cum.push(cum[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 1] - pts[i * 3 - 2]));
-  for (let i = 0; i < m; i++) pts[i * 3 + 2] = o.z + (ez - o.z) * (cum[i] / (cum[m - 1] || 1));
   const speeds = Float32Array.from(out.subarray(5, b));
+  // heights from the start's to the end's along each part (between -1 speed breaks), as the stand-in ghost has them
+  const m = pts.length / 3;
+  for (let start = 0; start < m; ) {
+    let end = start;
+    while (end + 1 < m && speeds[end] >= 0) end++;
+    const cum = [0];
+    for (let i = start + 1; i <= end; i++) {
+      cum.push(cum[cum.length - 1] + Math.hypot(pts[i * 3] - pts[(i - 1) * 3], pts[i * 3 + 1] - pts[(i - 1) * 3 + 1]));
+    }
+    const total = cum[cum.length - 1] || 1;
+    for (let i = start; i <= end; i++) pts[i * 3 + 2] = o.z + (ez - o.z) * (cum[i - start] / total);
+    start = end + 1;
+  }
   let arc: Float64Array | undefined;
   if (Number.isFinite(out[3])) {
     const [x, y] = plane.local(out[1], out[2]);
@@ -158,14 +166,13 @@ function lay(code: Sim, o: Leave, ex: number, ey: number, ez: number, s: Tangent
   const d = Math.max(1e-6, Math.hypot(p1.x - p0.x, p1.y - p0.y) * 1e-3);
   const [fx, fy] = plane.local(out[out.length - 3] + Math.cos(out[0]) * d, out[out.length - 2] + Math.sin(out[0]) * d);
   const ux = fx - lx, uy = fy - ly, l = Math.hypot(ux, uy) || 1;
-  const a: PreviewAnswer = { ok: true, cost: NaN, lengthM: out[b + 2], mult: NaN, issues: [], verts, pts, speeds, lanes: new Uint8Array(speeds.length).fill(s.tracks === 1 ? 0 : 255), arc };
+  const member = s.kind !== 4 && (s.tracks > 2 || (s.tracks === 2 && Math.abs(s.spacing - 2 * HALF_GAP_M) > 1e-3));
+  const lanes = new Uint8Array(speeds.length).fill(member || s.tracks === 1 ? 0 : 255);
+  const a: PreviewAnswer = { ok: true, cost: NaN, lengthM: out[b + 2], mult: NaN, issues: [], verts, pts, speeds, lanes, ...(member ? { member: true as const } : {}), arc };
   return { a, end: [ux / l, uy / l] };
 }
 
-/** A laid ghost's strokes: one or a double track as the worker's preview draws them, more tracks or a double at another
- * spacing each at its offset, as their piece will be drawn (the worker's preview draws those track by track too). */
+/** A laid ghost's strokes: drawn from the sim's laid tracks (`ghost_tangent`). */
 export function laidStrokes(a: PreviewAnswer, s: TangentSpec) {
-  return s.tracks > 2 || (s.tracks === 2 && Math.abs(s.spacing - 4) > 1e-3)
-    ? strokesFromPreviewTracks(a.pts, s.tracks, !a.ok, a.speeds, undefined, s.hsr, s.tram, s.spacing)
-    : strokesFromPreview(a.pts, !a.ok, a.speeds, true, undefined, a.lanes ?? 255, s.hsr, s.tram);
+  return strokesFromPreview(a.pts, !a.ok, a.speeds, true, undefined, a.lanes ?? (s.tracks === 1 ? 0 : 255), s.hsr, s.tram, !!a.member);
 }

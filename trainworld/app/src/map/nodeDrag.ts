@@ -248,13 +248,14 @@ export class NodeDrag {
     if (d && pv && w) {
       const es = w.edges.filter((e) => e.a === d.node || e.b === d.node);
       if (es.length === 1 && pv.verts.length >= 8 && pv.pts.length >= 6) {
-        if (es[0].b === d.node) h = endHeading(pv.verts, pv.pts, pv.arc, toLngLat, toLocal);
+        if (es[0].b === d.node) h = endHeading(pv.verts, pv.pts, pv.arc, toLngLat, toLocal, pv.speeds);
         else {
           // the node is the edge's first end: read the preview from the other way round
           const v: number[] = [], p: number[] = [];
           for (let i = pv.verts.length - 4; i >= 0; i -= 4) v.push(pv.verts[i], pv.verts[i + 1], pv.verts[i + 2], pv.verts[i + 3]);
           for (let i = pv.pts.length - 3; i >= 0; i -= 3) p.push(pv.pts[i], pv.pts[i + 1], pv.pts[i + 2]);
-          h = endHeading(v, p, undefined, toLngLat, toLocal);
+          const sp = pv.speeds ? Array.from(pv.speeds).reverse() : undefined;
+          h = endHeading(v, p, undefined, toLngLat, toLocal, sp);
         }
       }
     }

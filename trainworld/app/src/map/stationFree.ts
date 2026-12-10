@@ -12,9 +12,11 @@ import { buildLevel, buildPlatform, buildTramPlatform, stationOnTram, trackType 
 import { buildMode } from "../game/buildMode";
 import { edit, say, world } from "../game/world";
 import type { StationAt } from "../workers/protocol";
-import { slotOffsets, strokesFromParts, strokesFromPieces, strokesFromPreviewTracks } from "./trackStrokes";
+import { drawnEdge } from "./networkEdges";
+import { F_BAD, F_BLUEPRINT, F_PLACEMENT } from "./networkTypes";
+import { strokesFromDrawnPiece } from "./trackStrokes";
 import { platformSpans, type PlatformSpan } from "./stationGeometry";
-import { toLngLat, toLocal } from "./geo";
+import { anchor, toLngLat, toLocal } from "./geo";
 import { playBuild } from "./buildSound";
 import { touchInput } from "./touch";
 import type { Snap } from "./toolParts";
@@ -40,7 +42,7 @@ const firstAt = (): Free | null => {
 };
 let lastHeading = 0;
 /** the worker's answer for the last piece asked about, and the piece drawn as the track preview (its key) */
-let ans: { key: string; plat: number; ver: number | undefined; ok: boolean; why: string; cost: number } | null = null;
+let ans: { key: string; plat: number; ver: number | undefined; tracks: number; ok: boolean; why: string; cost: number; drawn?: { rails: Float32Array[]; offs: Float64Array } } | null = null;
 let asked = "";
 let drawn = "";
 
@@ -102,16 +104,21 @@ function piece(h: Free, phi: number) {
   const [ax, ay] = loc(a), [bx, by] = loc(b), [mx, my] = loc(at(sm * ce, sm * sn));
   const line = new Float32Array([ax, ay, z, bx, by, z]);
   const ways = [new Float32Array([mx, my, z, bx, by, z]), new Float32Array([mx, my, z, ax, ay, z])];
-  // T-4776: with More (T-3968: any count), one piece of that many tracks with a platform on each, as the track model lays
-  // it; the box over them all
-  const span: PlatformSpan | null = tracks > 2 ? (platformSpans(slotOffsets({ tracks }), Array.from({ length: tracks }, (_, k) => k))[0] ?? null) : null;
-  /** the piece's track as the preview (`ghost`) or drawn ahead of the network */
-  const track = (ghost: boolean, bad = false) =>
-    tracks > 2 ? (ghost ? strokesFromPreviewTracks(line, tracks, bad) : strokesFromPieces([{ edge: 0xffffffff, pts: line, tracks, kind: 0 }])) : strokesFromParts([line], bad, ghost);
   const pa = lngLatToPack(...a), pb = lngLatToPack(...b);
   const stationAt: StationAt = { kind: "free", x0: pa.x, y0: pa.y, x1: pb.x, y1: pb.y, level, tracks, hsr: tt === "hsr", tram: tt === "tram" };
+  const key = `${JSON.stringify(stationAt)}:${plat}:${world.peek()?.version}:${anchor().version}`;
+  const hit = ans?.key === key ? ans.drawn : undefined;
+  // Capture the drawn rails once here so `freeClick` can clear `ans` before calling `p.track(false)`.
+  const drawnPiece = hit ? drawnEdge(false, line, hit.rails, hit.rails.map((_, i) => i)) : null;
+  // T-4776 / T-5858: box span from the sim's station slot offsets (same width for any heading, so the newest answer for
+  // this track count serves the next spot too).
+  const offs = tracks > 2 && ans?.tracks === tracks && ans.drawn?.offs.length === tracks ? Array.from(ans.drawn.offs) : null;
+  const span: PlatformSpan | null = offs ? (platformSpans(offs, Array.from({ length: tracks }, (_, k) => k))[0] ?? null) : null;
+  /** the piece's track as the preview (`ghost`) or drawn ahead of the network */
+  const track = (ghost: boolean, bad = false) =>
+    strokesFromDrawnPiece(line, 0xffffffff, F_BLUEPRINT | (ghost ? F_PLACEMENT : 0) | (bad ? F_BAD : 0), tracks, 0, drawnPiece);
   const mid: Free = { kind: "free", lx: mx, ly: my };
-  return { stationAt, plat, mid, track, ways, span, perM: 1 / cos, lengthM: s1 - s0, key: `${JSON.stringify(stationAt)}:${plat}:${world.peek()?.version}` };
+  return { stationAt, plat, mid, track, ways, span, perM: 1 / cos, lengthM: s1 - s0, key, hasRails: !!drawnPiece };
 }
 
 /** After the first click: the station and its piece as they would be placed toward the pointer, the worker asked
@@ -123,15 +130,15 @@ export function freeGhost(tk: Tools, box: (lx: number, ly: number, ways: ArrayLi
   const ver = world.peek()?.version;
   if (asked !== p.key) {
     asked = p.key;
-    tk.client.checkStation(p.stationAt, p.plat, (ok, issues, cost) => {
-      ans = { key: p.key, plat: p.plat, ver, ok, why: ok ? "" : describeIssues(issues, undefined, undefined, true) || tr("tools.cannotPlace"), cost };
+    tk.client.checkStation(p.stationAt, p.plat, (ok, issues, cost, _pick, _way, drawn) => {
+      ans = { key: p.key, plat: p.plat, ver, tracks: p.stationAt.tracks, ok, why: ok ? "" : describeIssues(issues, undefined, undefined, true) || tr("tools.cannotPlace"), cost, drawn };
       if (first) tk.place();
     });
   }
   const a = ans?.key === p.key ? ans : null;
   const staleBad = !a && !!ans && !ans.ok && ans.plat === p.plat && ans.ver === ver;
   const bad = a?.ok === false || staleBad;
-  const d = `${p.key}:${bad}`;
+  const d = `${p.key}:${bad}:${p.hasRails}`;
   if (drawn !== d) {
     drawn = d;
     tk.overlay.renderer.setPreview(p.track(true, bad));

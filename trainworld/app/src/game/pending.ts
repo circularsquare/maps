@@ -13,7 +13,6 @@ import { signal } from "@preact/signals";
 import type { EdgeLook, EditOp, EditWord, StationBox } from "../workers/protocol";
 import { TRAITS } from "../workers/editTraits";
 import type { NetworkBuffers, Strokes } from "../map/networkTypes";
-import { strokesFromPieces } from "../map/trackStrokes";
 import type { RawStations } from "../map/lineAhead";
 import type { BusAhead } from "../map/busAhead";
 
@@ -397,7 +396,6 @@ function wordShow(w: EditWord): Show {
   if (w.edges) s.edges = new Map(w.edges.map(({ edge, ...look }) => [edge, look]));
   if (w.hideStations?.length) s.hideStations = w.hideStations;
   if (w.stations?.length) s.stations = w.stations;
-  if (w.pieces?.length) s.track = [strokesFromPieces(w.pieces)];
   if (w.colours?.length) s.colours = new Map(w.colours.map((c) => [c.line, c.rgb]));
   if (w.charge !== undefined) s.cost = w.charge;
   return s;

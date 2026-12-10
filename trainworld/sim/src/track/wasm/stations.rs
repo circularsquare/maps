@@ -315,10 +315,10 @@ impl TrackApi {
     /// edit itself (25-80 ms on her Asia save), and a click arriving meanwhile waited behind it.
     /// T-4272: no money check, as the click is never refused for money (`run_answered`).
     pub(super) fn attempt(&mut self, op: Op, dry: bool) -> u32 {
-        self.attempt_with(op, dry, false)
+        self.attempt_with(op, dry, false, &[])
     }
 
-    pub(super) fn attempt_with(&mut self, op: Op, dry: bool, fast_check: bool) -> u32 {
+    pub(super) fn attempt_with(&mut self, op: Op, dry: bool, fast_check: bool, want: &[u32]) -> u32 {
         if !dry {
             return self.run_answered(op);
         }
@@ -333,8 +333,25 @@ impl TrackApi {
                 Err(e) => self.done(Err(e)),
             };
         }
-        match self.w.trial_light(op, |_| ()) {
-            Ok((r, ())) => {
+        match self.w.trial_light(op, |w| {
+            if want.is_empty() {
+                return None;
+            }
+            let rails = polylines::rail_polylines_in(&w.net, want);
+            let offs = want
+                .iter()
+                .filter(|&&e| w.net.edge_ok(e))
+                .flat_map(|&e| w.net.platforms_on(e, 0.0))
+                .next()
+                .map(|p| w.net.station_slot_offs(p.node))
+                .unwrap_or_default();
+            Some((rails, offs))
+        }) {
+            Ok((r, drawn)) => {
+                if let Some((rails, offs)) = drawn {
+                    self.preview_rails = rails;
+                    self.preview_slot_offs = offs;
+                }
                 self.station_cost = r.cost_after - r.cost_before;
                 self.issues.clear();
                 self.money_short = None;
@@ -374,7 +391,7 @@ impl TrackApi {
                     }
                 }
             }
-            return self.station_ops(None, &[(u32::MAX, id as f64, vec![])], &st, dry, false, pick);
+            return self.station_ops(None, &[(u32::MAX, id as f64, vec![])], &st, dry, false, pick, &[]);
         }
         if !self.w.net.edge_ok(id) {
             return self.refuse(Issue::NoSuchEdge { edge: id });
@@ -394,7 +411,7 @@ impl TrackApi {
             if dry {
                 self.preview_way = polylines::platform_way_in(&self.w.net, id, s, platform, &[]);
             }
-            return self.station_ops(None, &[(id, s, vec![])], &st, dry, false, pick);
+            return self.station_ops(None, &[(id, s, vec![])], &st, dry, false, pick, &[]);
         }
         let plan = match self.resolve_edge_pick(id, s, platform, pick) {
             Ok(p) => p,
@@ -526,6 +543,8 @@ impl TrackApi {
     }
 
     pub(super) fn free_station(&mut self, ends: &[f64], tracks: u8, platform: u16, name: String, dry: bool) -> u32 {
+        self.preview_rails.clear();
+        self.preview_slot_offs.clear();
         if ends.len() < 10 || ends[0] != 0.0 || ends[5] != 0.0 {
             return self.refuse(Issue::Geom { edge: u32::MAX, issue: GeomIssue::ZeroLeg(0) });
         }
@@ -567,7 +586,8 @@ impl TrackApi {
         } else {
             Pick { template: TEMPLATE_SIDE, count: tracks.max(2), pt: Some([mx, my]), room: true }
         };
-        let r = self.station_ops(Some(&route), &[(e, s, vec![])], &st, dry, true, pick);
+        let want: &[u32] = if dry { &ne } else { &[] };
+        let r = self.station_ops(Some(&route), &[(e, s, vec![])], &st, dry, true, pick, want);
         if r != 0 || dry {
             self.release(&nn, &ne);
         }
@@ -580,12 +600,13 @@ impl TrackApi {
     /// `route`: new track laid first in the same edit (`add_free_station`, T-794), sketched while
     /// the stations are planned on it. T-4037: `anchor`, a station inside a piece is an anchor (`anchor_ops`) and
     /// leaves the track whole.
-    pub(super) fn station_ops(&mut self, route: Option<&Op>, planned: &[across::PlannedPiece], st: &StationData, dry: bool, anchor: bool, pick: Pick) -> u32 {
-        self.station_ops_with(route, planned, st, dry, anchor, false, pick)
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn station_ops(&mut self, route: Option<&Op>, planned: &[across::PlannedPiece], st: &StationData, dry: bool, anchor: bool, pick: Pick, drawn_want: &[u32]) -> u32 {
+        self.station_ops_with(route, planned, st, dry, anchor, false, pick, drawn_want)
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn station_ops_with(&mut self, route: Option<&Op>, planned: &[across::PlannedPiece], st: &StationData, dry: bool, anchor: bool, fast_check: bool, pick: Pick) -> u32 {
+    pub(super) fn station_ops_with(&mut self, route: Option<&Op>, planned: &[across::PlannedPiece], st: &StationData, dry: bool, anchor: bool, fast_check: bool, pick: Pick, drawn_want: &[u32]) -> u32 {
         let mut ops = vec![];
         let sketched = match route {
             Some(r) => match self.w.sketch(r.clone(), false) {
@@ -805,7 +826,11 @@ impl TrackApi {
                 } else {
                     ops
                 };
-                self.attempt_with(Op::Batch(ops), dry, fast_check)
+                let mut want = drawn_want.to_vec();
+                if !want.is_empty() {
+                    want.extend_from_slice(&edges);
+                }
+                self.attempt_with(Op::Batch(ops), dry, fast_check, &want)
             }
         };
         if r != 0 || dry {

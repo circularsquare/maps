@@ -806,15 +806,15 @@ pub(super) fn design_kmh(kmh: f64) -> f64 {
 
 /// T-4210: the track tool's ghost of a tangent segment (`route_op_as` with tangent drawing, no corners clicked, a free
 /// end): from (x, y) at `level`, leaving on plane heading `dir` (rad), to (tx, ty) at the same level, laid as that
-/// route is (`tangent_arc`, `design_radii`, the fit) for the design speed `kmh` and track kind (`kind` as
-/// `set_route_kind`, `hsr` as `set_route_hsr`), and drawn as its preview is. Nothing of the network is read, so the
-/// page draws it at once while the clock worker checks and prices the same route; where the route meets water,
-/// a ramp or other track the worker's answer differs and replaces it. Returns [end heading (plane rad), the curve's
-/// circle (x, y, ground radius; NaN for a straight), speeds count n, n speeds (km/h per drawn step), then
-/// `preview_route`'s layout with ok 1 and no cost (NaN)]; empty where the route is refused (behind the heading).
+/// route is (`tangent_arc`, `design_radii`, the fit) for the design speed `kmh`, track kind (`kind` as
+/// `set_route_kind`, `hsr` as `set_route_hsr`), track count `tracks` and spacing `pitch`, and drawn as its preview is.
+/// Nothing of the network is read, so a start's ease or a station's push shows once the worker's answer replaces it.
+/// Returns [end heading (plane rad), the curve's circle (x, y, ground radius; NaN for a straight), speeds count n, n
+/// speeds (km/h per drawn step, -1 between tracks), then `preview_route`'s layout with ok 1 and no cost (NaN)]; empty
+/// where the route is refused (behind the heading).
 #[allow(clippy::too_many_arguments)]
 #[wasm_bindgen]
-pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, scaled: bool, kmh: f64, kind: u8, hsr: bool) -> Vec<f64> {
+pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, scaled: bool, kmh: f64, kind: u8, hsr: bool, tracks: u8, pitch: f64) -> Vec<f64> {
     let level = Lv::of_levels(level);
     let kind = TrackKind::from_u8(kind).filter(|k| k.spec().family != 0).unwrap_or_else(|| TrackKind::from_hsr(hsr));
     let cap = design_radius(design_kmh(kmh)).max(kind.spec().min_radius);
@@ -828,14 +828,40 @@ pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, sca
     let made: Vec<usize> = (1..verts.len() - 1).collect();
     design_radii(&mut verts, &made, cap, scaled);
     let f = geom::fit_in(&verts, scaled);
-    let speeds = render_speeds(&f.pieces, &f.vert, kind.v_cap_on(&f.vert), geom::ramps().old);
+    let cap_v = kind.v_cap_on(&f.vert);
+    let old = geom::ramps().old;
+    let base_speeds = render_speeds(&f.pieces, &f.vert, cap_v, old);
+    let per_track = !kind.is_busway() && (tracks > 2 || (tracks == 2 && (pitch - TRACK_PITCH_M).abs() > 1e-3));
+    let (speeds, pts) = if per_track {
+        let laid = super::draw::tracks_spaced(tracks, pitch);
+        let ss = render_chainages(&f.pieces, &f.vert);
+        let mut all_speeds = Vec::with_capacity(tracks as usize * (base_speeds.len() + 1));
+        let mut all_pts = Vec::with_capacity(tracks as usize * ss.len() * 3);
+        for slot in 0..tracks as usize {
+            if slot > 0 {
+                all_speeds.push(-1.0f32);
+            }
+            all_speeds.extend_from_slice(&base_speeds);
+            let off = laid.slot_off_m(slot);
+            for &s in &ss {
+                let (px, py, th) = geom::pos_at(&f.pieces, s);
+                let (ox, oy) = left_of(px, py, th, off, scaled);
+                all_pts.extend([ox, oy, geom::height_at(&f.vert, s)]);
+            }
+        }
+        (all_speeds, all_pts)
+    } else {
+        let mut pts = vec![];
+        render_samples(&f.pieces, &f.vert, &mut pts);
+        (base_speeds, pts)
+    };
     let end = f.pieces.last().map_or(dir, |p| p.th0 + p.k * p.plen);
     let c = circle.unwrap_or([f64::NAN; 3]);
     let mut out = vec![end, c[0], c[1], c[2], speeds.len() as f64];
     out.extend(speeds.iter().map(|&v| v as f64));
     out.extend([1.0, f64::NAN, f.len, verts.len() as f64, f64::NAN]);
-    vertex_rows(&f, &verts, &mut out, kind.v_cap_on(&f.vert), geom::ramps().old);
-    render_samples(&f.pieces, &f.vert, &mut out);
+    vertex_rows(&f, &verts, &mut out, cap_v, old);
+    out.extend(pts);
     out
 }
 
@@ -919,6 +945,16 @@ pub(super) fn trial_crossings(r: &Result<EditResult, Vec<Issue>>) -> Vec<f64> {
         }),
     }
     out
+}
+
+/// Move `(x, y)` `off_m` ground metres left of heading `th` (scaled by `kk`).
+pub(super) fn left_of(x: f64, y: f64, th: f64, off_m: f64, scaled: bool) -> (f64, f64) {
+    if off_m == 0.0 {
+        (x, y)
+    } else {
+        let k = off_m * kk(scaled, y);
+        (x - th.sin() * k, y + th.cos() * k)
+    }
 }
 
 pub(super) fn render_samples(pieces: &[geom::Piece], vert: &[[f64; 2]], out: &mut Vec<f64>) {

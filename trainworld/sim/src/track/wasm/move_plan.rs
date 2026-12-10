@@ -164,6 +164,7 @@ impl TrackApi {
     pub(super) fn preview_edge_plan(&mut self, id: u32, pis: &[f64]) -> Vec<f64> {
         self.preview_speeds.clear();
         self.preview_lanes.clear();
+        self.preview_member = false;
         self.preview_marks.clear();
         self.preview_ramps.clear();
         let _ramps = self.w.net.edge_ok(id).then(|| geom::ramps_scope(self.w.net.edge_ramps(id)));
@@ -184,31 +185,10 @@ impl TrackApi {
             }
         };
         let trial_ops = self.w.net.move_plan_ops(&next, true);
-        let t = self.w.trial(Op::Batch(trial_ops));
-        let mut out = self.preview_out(t, &r.verts, &[], r.tracks, r.kind);
-        if r.before.is_empty() && r.after.is_empty() {
-            return out;
-        }
-        let main = out.split_off(5 + 4 * r.verts.len());
-        let main_speeds = std::mem::take(&mut self.preview_speeds);
-        let joint_speed = main_speeds.first().copied().unwrap_or((V_TOP * 3.6) as f32);
-        let mut speeds = vec![];
-        if !r.before.is_empty() {
-            let f = self.w.net.fit(&r.before);
-            render_samples(&f.pieces, &f.vert, &mut out);
-            speeds.extend(render_speeds(&f.pieces, &f.vert, r.kind.v_cap_on(&f.vert), geom::ramps().old));
-            speeds.push(joint_speed);
-        }
-        out.extend(main);
-        speeds.extend(main_speeds);
-        if !r.after.is_empty() {
-            let f = self.w.net.fit(&r.after);
-            speeds.push(joint_speed);
-            render_samples(&f.pieces, &f.vert, &mut out);
-            speeds.extend(render_speeds(&f.pieces, &f.vert, r.kind.v_cap_on(&f.vert), geom::ramps().old));
-        }
-        self.preview_lanes = vec![edits::lane_of(r.tracks); speeds.len()];
-        self.preview_speeds = speeds;
+        let pieces: Vec<u32> = r.before.into_iter().chain([id]).chain(r.after).collect();
+        let (t, drawn) = self.trial_drawn(Op::Batch(trial_ops), |_| (), |net| draw::preview_route_pieces(net, &pieces));
+        let mut out = self.preview_out(t.map(|v| v.0), &r.verts, &[], r.tracks, r.kind);
+        self.put_drawn(&mut out, 5 + 4 * r.verts.len(), drawn);
         out
     }
 
@@ -248,6 +228,10 @@ impl TrackApi {
 
     /// Preview moving built or planned nodes / sliding a built anchor station into `MovePlan`.
     pub(super) fn preview_move_nodes_plan(&mut self, nodes: &[u32], dx: f64, dy: f64, single_to: Option<(u32, f64, f64)>) -> Vec<f64> {
+        self.preview_speeds.clear();
+        self.preview_lanes.clear();
+        self.preview_member = false;
+        self.preview_marks.clear();
         for &n in nodes {
             if self.w.net.node_ok(n) && self.w.net.trackless(n) && self.w.net.station_built(n) {
                 self.refuse(Issue::NodeInUse { node: n });

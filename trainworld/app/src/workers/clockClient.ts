@@ -272,7 +272,7 @@ export function flipSide(): Promise<Float64Array | null> {
 
 /** T-5011: preview a station or port with the live clock worker (`ClockClient.checkStation`).
  * False before the worker is there. */
-export function checkStation(at: StationAt | RoadStationAt, platform: number, cb: (ok: boolean, issues: string[], cost: number, pick?: number[], way?: Float32Array) => void): boolean {
+export function checkStation(at: StationAt | RoadStationAt, platform: number, cb: (ok: boolean, issues: string[], cost: number, pick?: number[], way?: Float32Array, drawn?: { rails: Float32Array[]; offs: Float64Array }) => void): boolean {
   if (!current) return false;
   current.checkStation(at, platform, cb);
   return true;
@@ -354,7 +354,7 @@ export class ClockClient {
   unansweredSince(): number | null {
     return this.sent.values().next().value?.at ?? null;
   }
-  private stations = new Newest<{ at: StationAt | RoadStationAt; platform: number }, [ok: boolean, issues: string[], cost: number, pick?: number[], way?: Float32Array]>();
+  private stations = new Newest<{ at: StationAt | RoadStationAt; platform: number }, [ok: boolean, issues: string[], cost: number, pick?: number[], way?: Float32Array, drawn?: { rails: Float32Array[]; offs: Float64Array }]>();
   private previews = new Newest<(seq: number) => ToClock, [a: PreviewAnswer]>();
   /** whether a preview is in flight (read by checks) */
   private epoch = NaN;
@@ -1351,12 +1351,15 @@ export class ClockClient {
           if (msg.legs) this.toCurrentAnchor(msg.anchor, msg.legs, new Float32Array(0));
           if (msg.ramps) this.toCurrentAnchor(msg.anchor, new Float64Array(0), msg.ramps);
           if (msg.dots) this.toCurrentAnchor(msg.anchor, new Float64Array(0), msg.dots);
-          cb?.({ ok: msg.ok, cost: msg.cost, lengthM: msg.lengthM, mult: msg.mult, ground: msg.ground, issues: msg.issues, verts: msg.verts, pts: msg.pts, speeds: msg.speeds, lanes: msg.lanes, member: msg.member, partLanes: msg.partLanes, parts: msg.parts, arc: msg.arc, marks: msg.marks, ways: msg.ways, noFlyover: msg.noFlyover, legs: msg.legs, ramps: msg.ramps, dots: msg.dots });
+          cb?.({ ok: msg.ok, cost: msg.cost, lengthM: msg.lengthM, mult: msg.mult, ground: msg.ground, issues: msg.issues, verts: msg.verts, pts: msg.pts, speeds: msg.speeds, lanes: msg.lanes, member: msg.member, arc: msg.arc, marks: msg.marks, ways: msg.ways, noFlyover: msg.noFlyover, legs: msg.legs, ramps: msg.ramps, dots: msg.dots });
         }, (q, cb) => this.ask(q, cb));
         break;
       }
       case "stationCheck": {
-        this.stations.answered((cb) => cb?.(msg.ok, msg.issues, msg.cost, msg.pick, msg.way), (q, cb) => this.checkStation(q.at, q.platform, cb));
+        if (msg.drawn) {
+          for (const r of msg.drawn.rails) this.toCurrentAnchor(msg.anchor, new Float64Array(0), r);
+        }
+        this.stations.answered((cb) => cb?.(msg.ok, msg.issues, msg.cost, msg.pick, msg.way, msg.drawn), (q, cb) => this.checkStation(q.at, q.platform, cb));
         break;
       }
       case "snapshot":
@@ -1540,7 +1543,7 @@ export class ClockClient {
   /** Whether a station could be placed here (T-311): the worker tries `addStation` and rolls it
    * back, `cost` (US$M) what it would add to the blueprint. One request in flight; a newer one
    * replaces a waiting one. */
-  checkStation(at: StationAt | RoadStationAt, platform: number, cb: (ok: boolean, issues: string[], cost: number, pick?: number[], way?: Float32Array) => void) {
+  checkStation(at: StationAt | RoadStationAt, platform: number, cb: (ok: boolean, issues: string[], cost: number, pick?: number[], way?: Float32Array, drawn?: { rails: Float32Array[]; offs: Float64Array }) => void) {
     this.lastPreviewAt = performance.now();
     if (!this.stations.ask({ at, platform }, cb)) return;
     this.post({ kind: "previewStation", seq: ++this.seq, at, platform });

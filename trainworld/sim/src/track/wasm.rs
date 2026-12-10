@@ -105,6 +105,10 @@ pub struct TrackApi {
     route_legs: Vec<(Vec<Pi>, geom::Ramps)>,
     /// T-5770: per-track platform polylines of the last station preview (`preview_platform_way`).
     preview_way: Vec<f64>,
+    /// `rail_polylines` of the last open-ground station preview's piece (`preview_rails`).
+    preview_rails: Vec<f64>,
+    /// `station_slot_offs` of the last open-ground station preview's station (`preview_slot_offs`).
+    preview_slot_offs: Vec<f64>,
     /// T-5171: extra edges laid by `with_flyovers` (the split half and crossing leg) for unified route preview.
     route_flyover_edges: Vec<u32>,
     /// T-3168: the last preview's crossing legs' vertex rows (`preview_leg_curves`).
@@ -207,10 +211,8 @@ pub struct TrackApi {
     route_end: u32,
     /// Per rendered segment of the last route/edge preview, authoritative geometry speed km/h.
     preview_speeds: Vec<f32>,
-    /// Per rendered segment of the last route/edge preview, its track as `Strokes.lane`: 0 single, 255 double (T-3134).
+    /// Per rendered segment of the last route/edge/node preview, its track as `Strokes.lane`: 0 single, 255 double (T-3134).
     preview_lanes: Vec<u8>,
-    /// Per edge of the last node-move preview, as `preview_lanes`.
-    preview_part_lanes: Vec<u8>,
     /// Where the last preview's track makes a crossing or a flat junction (T-629): x, y, kind (0
     /// crossing, 1 junction) per mark.
     preview_marks: Vec<f64>,
@@ -351,14 +353,14 @@ struct Resolved {
 
 /// A reshape of a blueprint edge (`TrackApi::reshaped`): the edit, the edge's vertices after it,
 /// and the neighbouring pieces whose joint moves with it (T-244), in the stroke's order: `before`
-/// ends at the edge's a node, `after` starts at its b node (empty where none moves).
+/// ends at the edge's a node, `after` starts at its b node (`None` where none moves).
 struct Reshape {
     op: Op,
     verts: Vec<Pi>,
     tracks: u8,
     kind: TrackKind,
-    before: Vec<Pi>,
-    after: Vec<Pi>,
+    before: Option<u32>,
+    after: Option<u32>,
 }
 
 #[wasm_bindgen]
@@ -397,6 +399,8 @@ impl TrackApi {
             dry: None,
             route_legs: vec![],
             preview_way: vec![],
+            preview_rails: vec![],
+            preview_slot_offs: vec![],
             route_flyover_edges: vec![],
             preview_leg_rows: vec![],
             preview_ramps: vec![],
@@ -439,7 +443,6 @@ impl TrackApi {
             route_end: u32::MAX,
             preview_speeds: vec![],
             preview_lanes: vec![],
-            preview_part_lanes: vec![],
             preview_marks: vec![],
             preview_dots: vec![],
             route_junctions: vec![],

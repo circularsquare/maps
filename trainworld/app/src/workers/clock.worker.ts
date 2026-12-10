@@ -20,7 +20,7 @@ import { strengths } from "../game/moneyTiming";
 import { setBandCheck, setBandMode } from "../map/lineBands";
 import { PLATFORM_POINTS, PLATFORM_WAY_STRIDE, platformWayLine } from "../map/stationGeometry";
 import { setDrawParams } from "../map/trackStrokes";
-import { checkStrides } from "./railPolylines";
+import { checkStrides, railsByPiece } from "./railPolylines";
 import { sameNumbers } from "../same";
 import { readOutlinesForPlaces } from "../map/coarseOutlines";
 import { isBorderPair, isNewerError, SAVE_LEVEL, readStored, failReads, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, takePending, sweepDeleted, readClip, writeClip, deleteClips, refuseSaveBuffers } from "./saveFile";
@@ -37,7 +37,7 @@ import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./cloc
 import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, waitsGroundBeforeQueue, Waiting, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
-import { edgeDrawn, forget, forgetDrawn, game, mainState, previewMarkRows, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, SHIFT_REACH, SHIFTS_EXACT } from "./clockMain";
+import { edgeDrawn, forget, forgetDrawn, game, mainState, planeToLocal, previewMarkRows, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, SHIFT_REACH, SHIFTS_EXACT } from "./clockMain";
 import { bookTrains, canSettle, gameNow, regionEntries, sendCash, sendMoney,serviceLeadS, settle, todayState } from "./clockMoney";
 import { afterLoadPanic, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, newModel, openFailReason, panicLater, panicNow, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
 import { wordAfter, wordBefore } from "./clockWord";
@@ -830,7 +830,7 @@ async function handlePreviewTrack(msg: Extract<ToClock, { kind: "preview" | "pre
   const ground = msg.kind === "preview" ? Array.from(a.preview_ground()) : undefined;
   const flatJunctions = msg.kind === "preview" ? a.route_flyovers_flat() : 0;
   const ways = msg.kind === "preview" ? a.route_ways() : undefined;
-  const member = msg.kind === "preview" && a.preview_member();
+  const member = a.preview_member();
   // T-3168: each flyover leg's slowest curve, labelled on the map beside the route's own
   const legRows = msg.kind === "preview" ? a.preview_leg_curves() : new Float64Array(0);
   const legs = new Float64Array(legRows.length);
@@ -1058,7 +1058,16 @@ const MESSAGE_HANDLERS: MessageHandlers = {
       : at.kind === "edge" ? a.preview_station(STATION_KIND, at.edge, at.x, at.y, msg.platform)
       : (a.set_route_kind(at.tram ? 3 : 0), a.set_route_hsr(!!at.hsr), a.preview_free_station(freeEnds(at), at.tracks, msg.platform));
     const way = at.kind === "edge" ? platformWayLocal(a.preview_platform_way()) : undefined;
-    send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? a.station_cost() : 0, ...(way ? { way } : {}) });
+    let drawn: { rails: Float32Array[]; offs: Float64Array } | undefined;
+    if (at.kind === "free" && r === 0) {
+      const rails: Float32Array[] = [];
+      for (const pr of railsByPiece(a.preview_rails()).values()) {
+        const ord = pr.order.length === pr.tracks.length ? pr.order : pr.tracks.map((_, k) => k);
+        for (const idx of ord) rails.push(planeToLocal(pr.tracks[idx]));
+      }
+      if (rails.length) drawn = { rails, offs: a.preview_slot_offs() };
+    }
+    send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? a.station_cost() : 0, ...(way ? { way } : {}), ...(drawn ? { drawn, anchor: anchor().version } : {}) });
   },
   previewNode: handlePreviewMove,
   previewNodes: handlePreviewMove,
@@ -1117,22 +1126,26 @@ async function handleMessage(msg: ToClock) {
 }
 
 /** A node drag's preview (`TrackApi.preview_move_node`, T-093): every edge at the node, its
- * vertices one after another and its polyline as one part of `pts`. */
+ * vertices and sim-drawn rails one after another, separated by -1 speeds. */
 function sendNodePreview(seq: number, out: Float64Array) {
+  const a = cs.api!;
   const ok = out[0] === 1, n = out[2];
-  const verts: number[] = [], pts: number[] = [], parts: number[] = [0];
+  const verts: number[] = [], pts: number[] = [];
   let i = 3;
   for (let e = 0; e < n; e++) {
     const nv = out[i++];
     for (let k = 0; k < nv; k++, i += 4) verts.push(...packLocal(out[i], out[i + 1]), out[i + 2], out[i + 3]);
     const np = out[i++];
     for (let k = 0; k < np; k++, i += 3) pts.push(...packLocal(out[i], out[i + 1]), out[i + 2]);
-    parts.push(pts.length / 3);
   }
-  const v = new Float64Array(verts), p = new Float32Array(pts), pa = new Uint32Array(parts);
-  const marks = previewMarkRows(cs.api!.preview_marks());
-  const partLanes = cs.api!.preview_part_lanes();
-  send({ kind: "preview", seq, ok, cost: out[1], lengthM: 0, mult: 0, issues: ok ? [] : issues(), verts: v, pts: p, parts: pa, partLanes, anchor: anchor().version, marks }, [v.buffer, p.buffer, pa.buffer, partLanes.buffer, marks.buffer]);
+  const v = new Float64Array(verts), p = new Float32Array(pts);
+  const speeds = a.preview_render_speeds();
+  if (speeds.length !== Math.max(0, p.length / 3 - 1)) throw new Error("Preview speed/point length mismatch");
+  const lanes = a.preview_render_lanes();
+  if (lanes.length !== speeds.length) throw new Error("Preview lane/speed length mismatch");
+  const marks = previewMarkRows(a.preview_marks());
+  const member = a.preview_member();
+  send({ kind: "preview", seq, ok, cost: out[1], lengthM: 0, mult: 0, issues: ok ? [] : issues(), verts: v, pts: p, speeds, lanes, ...(member ? { member: true as const } : {}), anchor: anchor().version, marks }, [v.buffer, p.buffer, speeds.buffer, lanes.buffer, marks.buffer]);
 }
 
 // T-2710: the script has loaded (every import with it); the page posts its held messages on this

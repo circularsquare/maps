@@ -278,7 +278,7 @@ fn the_ghost_tangent_is_the_previewed_route() {
             let (x, y) = (1000.0 + d * off.cos(), d * off.sin());
             let pv = a.preview_route(&from_node(east, x, y), &[], 2, false);
             assert_eq!(pv[0], 1.0, "{kmh} km/h, {d} m at {deg}: {}", a.issues());
-            let g = ghost_tangent(1000.0, 0.0, 0.0, x, y, 0.0, false, kmh, 0, false);
+            let g = ghost_tangent(1000.0, 0.0, 0.0, x, y, 0.0, false, kmh, 0, false, 2, TRACK_PITCH_M);
             let n = g[4] as usize;
             let block = &g[5 + n..];
             assert_eq!(block.len(), pv.len(), "{kmh} km/h, {d} m at {deg}: same layout");
@@ -295,6 +295,53 @@ fn the_ghost_tangent_is_the_previewed_route() {
             } else {
                 assert!(g[3].is_nan(), "{kmh} km/h, {d} m at {deg}: no circle");
             }
+        }
+    }
+}
+
+/// T-5858: `ghost_tangent` lays each track of a 4-track piece at the same positions as `preview_route`, at pitch 4 and 6.
+#[test]
+fn t5858_the_ghost_tangent_lays_each_track_as_the_preview() {
+    fn parts_of(pts: &[f64], speeds: &[f64]) -> Vec<Vec<[f64; 3]>> {
+        let n = pts.len() / 3;
+        assert_eq!(speeds.len(), n - 1);
+        let mut out = vec![vec![[pts[0], pts[1], pts[2]]]];
+        for (k, &s) in speeds.iter().enumerate() {
+            let p = [pts[(k + 1) * 3], pts[(k + 1) * 3 + 1], pts[(k + 1) * 3 + 2]];
+            if s < 0.0 {
+                out.push(vec![p]);
+            } else {
+                out.last_mut().unwrap().push(p);
+            }
+        }
+        out
+    }
+    for pitch in [4.0, 6.0] {
+        let mut a = api();
+        a.set_route_tangent(true);
+        a.set_track_spacing(pitch);
+        // Free start to free end (one straight piece)
+        let pv = a.preview_route(&crate::track::wasm::test_util::ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 4, false);
+        assert_eq!(pv[0], 1.0, "pitch={pitch}: {}", a.issues());
+        assert_eq!(a.route_pieces.len(), 1, "pitch={pitch}: single piece");
+        let pv_vn = pv[3] as usize;
+        let pv_speeds: Vec<f64> = a.preview_render_speeds().into_iter().map(|v| v as f64).collect();
+        let pv_parts = parts_of(&pv[5 + 4 * pv_vn..], &pv_speeds);
+        assert_eq!(pv_parts.len(), 4);
+
+        let g = ghost_tangent(0.0, 0.0, 0.0, 1000.0, 0.0, 0.0, false, 160.0, 0, false, 4, pitch);
+        let gn = g[4] as usize;
+        let g_block = &g[5 + gn..];
+        let g_vn = g_block[3] as usize;
+        let g_parts = parts_of(&g_block[5 + 4 * g_vn..], &g[5..5 + gn]);
+        assert_eq!(g_parts.len(), 4);
+
+        for gp in &g_parts {
+            let matched = pv_parts.iter().any(|pp| {
+                pp.len() == gp.len()
+                    && pp.iter().zip(gp).all(|(u, v)| (u[0] - v[0]).hypot(u[1] - v[1]) < 1e-3 && (u[2] - v[2]).abs() < 1e-3)
+            });
+            assert!(matched, "pitch={pitch}: ghost part did not match any preview part within 1 mm");
         }
     }
 }

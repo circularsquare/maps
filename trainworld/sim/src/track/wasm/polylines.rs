@@ -953,6 +953,14 @@ impl TrackApi {
     pub fn preview_platform_way(&self) -> Vec<f64> {
         self.preview_way.clone()
     }
+    /// `rail_polylines` of the last open-ground station preview's piece.
+    pub fn preview_rails(&self) -> Vec<f64> {
+        self.preview_rails.clone()
+    }
+    /// Its station's `station_slot_offs`.
+    pub fn preview_slot_offs(&self) -> Vec<f64> {
+        self.preview_slot_offs.clone()
+    }
 }
 
 #[cfg(test)]

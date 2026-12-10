@@ -309,25 +309,18 @@ impl TrackApi {
         let all_pieces: Vec<u32> = pieces.iter().chain(&self.route_flyover_edges).copied().collect();
         // T-5171 (Slice 3): every route preview reads its laid pieces' polylines from the trial network via the
         // unified evaluator (`preview_route_pieces`), matching built track with zero drift.
-        let fallback = (!all_pieces.is_empty()).then(|| op.clone());
-        let r = self.w.trial_light(op, |w| {
-            let crosses = js.iter().map(|&n| crate::track::capacity::junction_crosses(&w.net, n)).collect::<Vec<_>>();
-            let ways = pieces.iter().map(|&e| w.net.edge_way(e)).collect::<Vec<u8>>();
-            let drawn = (!all_pieces.is_empty()).then(|| preview_route_pieces(&w.net, &all_pieces));
-            (crosses, ways, drawn)
-        });
+        let (r, route_drawn) = self.trial_drawn(
+            op,
+            |w| {
+                let crosses = js.iter().map(|&n| crate::track::capacity::junction_crosses(&w.net, n)).collect::<Vec<_>>();
+                let ways = pieces.iter().map(|&e| w.net.edge_way(e)).collect::<Vec<u8>>();
+                (crosses, ways)
+            },
+            |net| if all_pieces.is_empty() { (vec![], vec![], vec![], false) } else { preview_route_pieces(net, &all_pieces) },
+        );
         let crosses = r.as_ref().map_or_else(|_| vec![true; js.len()], |v| v.1 .0.clone());
         self.route_ways = r.as_ref().map_or_else(|_| vec![], |v| v.1 .1.clone());
-        let mut route_drawn = r.as_ref().ok().and_then(|v| v.1 .2.clone());
         let r = r.map(|v| v.0);
-        if route_drawn.is_none() {
-            if let Some(op) = fallback {
-                if let Ok(inv) = self.w.sketch(op, false) {
-                    route_drawn = Some(preview_route_pieces(&self.w.net, &all_pieces));
-                    self.w.unsketch(inv);
-                }
-            }
-        }
         self.release(&nn, &ne);
         let r = if self.bridge_refused { r.map_err(|i| bridge_refusal(i, &self.bridge_short)) } else { r };
         let shape = std::mem::take(&mut self.route_bridged);
@@ -342,16 +335,7 @@ impl TrackApi {
             }
         };
         let mut out = self.preview_out(r, &verts, &shape, tracks.min(2), kind);
-        if out.len() > 5 {
-            if let Some((pts, speeds, lanes, member)) = route_drawn.filter(|b| !b.0.is_empty()) {
-                let p0 = 5 + 4 * verts.len();
-                out.truncate(p0);
-                out.extend_from_slice(&pts);
-                self.preview_speeds = speeds;
-                self.preview_lanes = lanes;
-                self.preview_member = member;
-            }
-        }
+        self.put_drawn(&mut out, 5 + 4 * verts.len(), route_drawn);
         for (j, _) in self.route_junctions.iter().zip(&crosses).filter(|c| *c.1) {
             self.preview_marks.extend([j.1[0], j.1[1], 1.0, 0.0]);
         }
@@ -589,17 +573,42 @@ impl TrackApi {
         self.route_end
     }
 
-    /// T-4865: `n` tracks spaced `self.route_pitch` m apart about the centre line (`TrackRec::off` left `None` at `TRACK_PITCH_M`).
-    fn tracks_spaced(&self, n: u8) -> Tracks {
-        let mut t = Tracks::new(n);
-        if n >= 2 && (self.route_pitch - TRACK_PITCH_M).abs() > 1e-3 {
-            let half = (n as f64 - 1.0) / 2.0;
-            for (slot, r) in t.recs_mut().iter_mut().enumerate() {
-                let cm = ((half - slot as f64) * self.route_pitch * 100.0).round() as i16;
-                r.off = (cm != 0).then_some(cm);
+    /// Trial `op` with `inspect` and `draw` on the trial network; on a refusal, sketch `op` unchecked so a refused ghost
+    /// is drawn where it would lie.
+    pub(super) fn trial_drawn<I, D>(
+        &mut self,
+        op: Op,
+        inspect: impl FnOnce(&TrackWorld) -> I,
+        mut draw: impl FnMut(&Network) -> D,
+    ) -> (Result<(EditResult, I), Vec<Issue>>, Option<D>) {
+        let fallback = op.clone();
+        match self.w.trial_light(op, |w| (inspect(w), draw(&w.net))) {
+            Ok((res, (insp, drawn))) => (Ok((res, insp)), Some(drawn)),
+            Err(issues) => {
+                let drawn = if let Ok(inv) = self.w.sketch(fallback, false) {
+                    let d = draw(&self.w.net);
+                    self.w.unsketch(inv);
+                    Some(d)
+                } else {
+                    None
+                };
+                (Err(issues), drawn)
             }
         }
-        t
+    }
+
+    /// Replace the polyline in `out` (starting at `p0`) with the sim-drawn `drawn` points, speeds, lanes and `member`.
+    pub(super) fn put_drawn(&mut self, out: &mut Vec<f64>, p0: usize, drawn: Option<Drawn>) {
+        if out.len() <= 5 {
+            return;
+        }
+        if let Some((pts, speeds, lanes, member)) = drawn.filter(|b| !b.0.is_empty()) {
+            out.truncate(p0);
+            out.extend_from_slice(&pts);
+            self.preview_speeds = speeds;
+            self.preview_lanes = lanes;
+            self.preview_member = member;
+        }
     }
 
     /// Edges for the pieces of a stroke (`stroke_pieces`) from node `a` to node `b`, with new
@@ -607,7 +616,7 @@ impl TrackApi {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn push_pieces(&mut self, pieces: &[(Vec<Pi>, TrackKind)], a: u32, b: u32, tracks: u8, ops: &mut Vec<Op>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) {
         let mut from = a;
-        let laid = self.tracks_spaced(tracks);
+        let laid = tracks_spaced(tracks, self.route_pitch);
         let first = edges.len();
         for (k, (p, kind)) in pieces.iter().enumerate() {
             let kind = *kind;
@@ -650,10 +659,26 @@ impl TrackApi {
 
 }
 
+/// T-4865: `n` tracks spaced `pitch` m apart about the centre line (`TrackRec::off` left `None` at `TRACK_PITCH_M`).
+pub(super) fn tracks_spaced(n: u8, pitch: f64) -> Tracks {
+    let mut t = Tracks::new(n);
+    if n >= 2 && (pitch - TRACK_PITCH_M).abs() > 1e-3 {
+        let half = (n as f64 - 1.0) / 2.0;
+        for (slot, r) in t.recs_mut().iter_mut().enumerate() {
+            let cm = ((half - slot as f64) * pitch * 100.0).round() as i16;
+            r.off = (cm != 0).then_some(cm);
+        }
+    }
+    t
+}
+
 /// Non-station node/flat-crossing clearance for auto crossovers and `part_route` stub clearance, m.
 pub(super) const BRANCH_CLEAR: f64 = 20.0;
 /// T-5173: turnout clearance past a track's own platform end (branches and crossovers), m.
 pub(super) const PLAT_TURNOUT_CLEAR: f64 = 5.0;
+
+/// Ghost polylines, per-segment speeds, per-segment lanes and `F_MEMBER` flag drawn by `preview_route_pieces`.
+pub(super) type Drawn = (Vec<f64>, Vec<f32>, Vec<u8>, bool);
 
 /// T-1155: a route end on a station's node or on track within its platform, as the end the route
 /// takes instead, with the station's position when the route branches off (so it leaves away
@@ -662,7 +687,7 @@ pub(super) const PLAT_TURNOUT_CLEAR: f64 = 5.0;
 /// (`track_off_at`: base + stored profile + station spread), as `rail_polylines` draws it. Consecutive
 /// single-stroke pieces that meet at the same point are stitched cleanly; separate tracks or disjoint pieces are
 /// separated by a `-1.0` speed entry.
-pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, Vec<f32>, Vec<u8>, bool) {
+pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> Drawn {
     let spreads = net.spread_all();
     let scaled = net.frame().scaled();
     let mut pts: Vec<f64> = vec![];
@@ -797,12 +822,7 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, 
                     None => (off_at(0, s) + off_at(1, s)) / 2.0,
                 }
             };
-            let (px, py) = if shift == 0.0 {
-                (x, y)
-            } else {
-                let k = shift * kk(scaled, y);
-                (x - th.sin() * k, y + th.cos() * k)
-            };
+            let (px, py) = left_of(x, y, th, shift, scaled);
             (px, py, geom::height_at(vert, s))
         };
         for only in tracks_out.iter().copied() {

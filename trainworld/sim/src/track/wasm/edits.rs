@@ -471,31 +471,10 @@ impl TrackApi {
                 return vec![0.0; 5];
             }
         };
-        let t = self.w.trial(r.op);
-        let mut out = self.preview_out(t, &r.verts, &[], r.tracks, r.kind);
-        if r.before.is_empty() && r.after.is_empty() {
-            return out;
-        }
-        let main = out.split_off(5 + 4 * r.verts.len());
-        let main_speeds = std::mem::take(&mut self.preview_speeds);
-        let joint_speed = main_speeds.first().copied().unwrap_or((V_TOP * 3.6) as f32);
-        let mut speeds = vec![];
-        if !r.before.is_empty() {
-            let f = self.w.net.fit(&r.before);
-            render_samples(&f.pieces, &f.vert, &mut out);
-            speeds.extend(render_speeds(&f.pieces, &f.vert, r.kind.v_cap_on(&f.vert), geom::ramps().old));
-            speeds.push(joint_speed);
-        }
-        out.extend(main);
-        speeds.extend(main_speeds);
-        if !r.after.is_empty() {
-            let f = self.w.net.fit(&r.after);
-            speeds.push(joint_speed);
-            render_samples(&f.pieces, &f.vert, &mut out);
-            speeds.extend(render_speeds(&f.pieces, &f.vert, r.kind.v_cap_on(&f.vert), geom::ramps().old));
-        }
-        self.preview_lanes = vec![lane_of(r.tracks); speeds.len()];
-        self.preview_speeds = speeds;
+        let pieces: Vec<u32> = r.before.into_iter().chain([id]).chain(r.after).collect();
+        let (t, drawn) = self.trial_drawn(r.op, |_| (), |net| draw::preview_route_pieces(net, &pieces));
+        let mut out = self.preview_out(t.map(|v| v.0), &r.verts, &[], r.tracks, r.kind);
+        self.put_drawn(&mut out, 5 + 4 * r.verts.len(), drawn);
         out
     }
 
@@ -521,7 +500,7 @@ impl TrackApi {
         let net = &self.w.net;
         if d.pis.iter().copied().map(Pi::quantised).eq(next_pis.iter().copied()) {
             let verts = vertices_of(net, &d, &[]);
-            return Ok(Reshape { op: Op::Batch(vec![]), verts, tracks: d.tracks.n(), kind: d.kind, before: vec![], after: vec![] });
+            return Ok(Reshape { op: Op::Batch(vec![]), verts, tracks: d.tracks.n(), kind: d.kind, before: None, after: None });
         }
         let old_radii = net.fit(&vertices_of(net, &d, &[])).radius;
         let old = std::mem::replace(&mut d.pis, next_pis);
@@ -562,7 +541,7 @@ impl TrackApi {
         let verts = vertices_of(net, &d, &moved);
         let (tracks, kind) = (d.tracks.n(), d.kind);
         if moved.is_empty() {
-            return Ok(Reshape { op: Op::Batch(Op::lay(id, d).to_vec()), verts, tracks, kind, before: vec![], after: vec![] });
+            return Ok(Reshape { op: Op::Batch(Op::lay(id, d).to_vec()), verts, tracks, kind, before: None, after: None });
         }
         let mut ops = vec![Op::Laid(LaidEnds::of(&[id]))];
         for &(n, x, y) in &moved {
@@ -573,18 +552,13 @@ impl TrackApi {
         }
         let (a, b) = (d.a, d.b);
         ops.push(Op::Edge { id, data: Some(d) });
-        let (mut before, mut after) = (vec![], vec![]);
+        let (mut before, mut after) = (None, None);
         for (o, which, od) in others {
-            let mut v = vertices_of(net, &od, &moved);
             let joint = net.end_node(o, which);
-            // drawn in the stroke's order: up to the joint at a, on from the joint at b
-            if (joint == a) == (which == 0) {
-                v.reverse();
-            }
             if joint == a {
-                before = v;
+                before = Some(o);
             } else if joint == b {
-                after = v;
+                after = Some(o);
             }
             ops.push(Op::Edge { id: o, data: Some(od) });
         }
@@ -723,6 +697,10 @@ impl TrackApi {
         if self.nodes_use_move_plan(&[node]) {
             return self.preview_move_nodes_plan(&[node], 0.0, 0.0, Some((node, x, y)));
         }
+        self.preview_speeds.clear();
+        self.preview_lanes.clear();
+        self.preview_member = false;
+        self.preview_marks.clear();
         let (op, shapes) = match self.moved(node, x, y) {
             Ok(v) => v,
             Err(i) => {
@@ -733,11 +711,12 @@ impl TrackApi {
         self.preview_moved(op, shapes)
     }
 
-    /// `shapes`: each changed edge's vertices and its kind of track (T-1898: its
+    /// `shapes`: each changed edge's id, vertices and its kind of track (T-1898: its
     /// curves' speeds go up to 320, not 160).
-    pub(super) fn preview_moved(&mut self, op: Op, shapes: Vec<(Vec<Pi>, TrackKind, u8, Ramps)>) -> Vec<f64> {
-        self.preview_part_lanes = shapes.iter().map(|s| lane_of(s.2)).collect();
-        let r = self.w.trial(op);
+    pub(super) fn preview_moved(&mut self, op: Op, shapes: Vec<(u32, Vec<Pi>, TrackKind, u8, Ramps)>) -> Vec<f64> {
+        let ids: Vec<u32> = shapes.iter().map(|s| s.0).collect();
+        let (r, drawn) = self.trial_drawn(op, |_| (), |net| ids.iter().map(|&e| draw::preview_route_pieces(net, &[e])).collect::<Vec<_>>());
+        let r = r.map(|v| v.0);
         self.preview_marks = trial_crossings(&r);
         let (ok, cost) = match &r {
             Ok(r) => (1.0, r.cost_after - r.cost_before),
@@ -749,20 +728,47 @@ impl TrackApi {
         }));
         self.last = None;
         let mut out = vec![ok, cost, shapes.len() as f64];
-        for (verts, kind, _, rs) in &shapes {
+        let mut speeds: Vec<f32> = vec![];
+        let mut lanes: Vec<u8> = vec![];
+        let mut member = false;
+        let mut had_pts = false;
+        let mut drawn = drawn.unwrap_or_default().into_iter();
+        for (_, verts, kind, tracks, rs) in &shapes {
             let f = geom::with_ramps(*rs, || self.w.net.fit(verts));
             out.push(verts.len() as f64);
             vertex_rows(&f, verts, &mut out, kind.v_cap_on(&f.vert), rs.old);
-            let mut pts = vec![];
-            render_samples(&f.pieces, &f.vert, &mut pts);
+            let d = drawn.next().filter(|d| !d.0.is_empty());
+            let (pts, sp, ln, mem) = match d {
+                Some(d) => d,
+                None => {
+                    let mut pts = vec![];
+                    render_samples(&f.pieces, &f.vert, &mut pts);
+                    let sp = render_speeds(&f.pieces, &f.vert, kind.v_cap_on(&f.vert), rs.old);
+                    let ln = vec![lane_of(*tracks); sp.len()];
+                    (pts, sp, ln, false)
+                }
+            };
+            if !pts.is_empty() {
+                if had_pts {
+                    speeds.push(-1.0);
+                    lanes.push(0);
+                }
+                had_pts = true;
+                speeds.extend(sp);
+                lanes.extend(ln);
+                member |= mem;
+            }
             out.push((pts.len() / 3) as f64);
             out.extend(pts);
         }
+        self.preview_speeds = speeds;
+        self.preview_lanes = lanes;
+        self.preview_member = member;
         out
     }
 
     /// The edit moving `node` to (x, y) (`move_node`), and each changed edge's vertices.
-    pub(super) fn moved(&self, node: u32, x: f64, y: f64) -> Result<(Op, Vec<(Vec<Pi>, TrackKind, u8, Ramps)>), Issue> {
+    pub(super) fn moved(&self, node: u32, x: f64, y: f64) -> Result<(Op, Vec<(u32, Vec<Pi>, TrackKind, u8, Ramps)>), Issue> {
         let Some(nd) = self.w.net.node_data(node) else { return Err(Issue::NoSuchNode { node }) };
         self.moved_by(&[node], quant(x) - nd.x, quant(y) - nd.y)
     }
@@ -786,6 +792,10 @@ impl TrackApi {
         if self.nodes_use_move_plan(nodes) {
             return self.preview_move_nodes_plan(nodes, dx, dy, None);
         }
+        self.preview_speeds.clear();
+        self.preview_lanes.clear();
+        self.preview_member = false;
+        self.preview_marks.clear();
         let (op, shapes) = match self.moved_by(nodes, dx, dy) {
             Ok(v) => v,
             Err(i) => {
@@ -881,12 +891,12 @@ impl TrackApi {
     }
 
     /// The edit moving `nodes` by (dx, dy), and each changed edge's vertices.
-    pub(super) fn moved_by(&self, nodes: &[u32], dx: f64, dy: f64) -> Result<(Op, Vec<(Vec<Pi>, TrackKind, u8, Ramps)>), Issue> {
+    pub(super) fn moved_by(&self, nodes: &[u32], dx: f64, dy: f64) -> Result<(Op, Vec<(u32, Vec<Pi>, TrackKind, u8, Ramps)>), Issue> {
         self.moved_by_inner(nodes, dx, dy, false).map(|(op, shapes, _)| (op, shapes))
     }
 
     /// `moved_by` parameterized by `built_ok`, also returning the edges shifted rigidly (both ends moved).
-    pub(super) fn moved_by_inner(&self, nodes: &[u32], dx: f64, dy: f64, built_ok: bool) -> Result<(Op, Vec<(Vec<Pi>, TrackKind, u8, Ramps)>, Vec<u32>), Issue> {
+    pub(super) fn moved_by_inner(&self, nodes: &[u32], dx: f64, dy: f64, built_ok: bool) -> Result<(Op, Vec<(u32, Vec<Pi>, TrackKind, u8, Ramps)>, Vec<u32>), Issue> {
         let net = &self.w.net;
         let all = nodes;
         let kept: Vec<u32> = nodes.iter().copied().filter(|&n| net.anchor_of(n).is_none()).collect();
@@ -931,7 +941,7 @@ impl TrackApi {
                     }
                     done.push(e);
                     let Some(d) = self.editable(e) else { continue };
-                    shapes.push((vertices_of(net, &d, &[]), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
+                    shapes.push((e, vertices_of(net, &d, &[]), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
                 }
             }
             return Ok((Op::Batch(vec![]), shapes, vec![]));
@@ -961,7 +971,7 @@ impl TrackApi {
                     }
                     d.thru.clear();
                     rigid.push(e);
-                    shapes.push((vertices_of(net, &d, &moves), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
+                    shapes.push((e, vertices_of(net, &d, &moves), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
                     ops.push(Op::Edge { id: e, data: Some(d) });
                     continue;
                 }
@@ -1017,13 +1027,13 @@ impl TrackApi {
                 let made: Vec<(usize, f64)> = made.into_iter().enumerate().filter_map(|(k, r)| r.map(|r| (k, r))).collect();
                 design_corners(net, &mut d, &moves, &made, cap);
                 reshaped.push((e, shapes.len()));
-                shapes.push((vertices_of(net, &d, &moves), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
+                shapes.push((e, vertices_of(net, &d, &moves), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
                 ops.push(Op::Edge { id: e, data: Some(d) });
             }
         }
         let laid: Vec<u32> = rigid.iter().copied().chain(reshaped.iter().map(|r| r.0)).collect();
         ops.push(Op::Laid(LaidEnds::of(&laid)));
-        let ways: Vec<(u32, &[Pi])> = reshaped.iter().map(|&(e, k)| (e, &shapes[k].0[..])).collect();
+        let ways: Vec<(u32, &[Pi])> = reshaped.iter().map(|&(e, k)| (e, &shapes[k].1[..])).collect();
         ops.extend(self.anchors_slid(all, &kept, dx, dy, built_ok, &ways)?);
         Ok((Op::Batch(ops), shapes, rigid))
     }
@@ -1153,13 +1163,10 @@ impl TrackApi {
 
 }
 
-/// A preview segment's `Strokes.lane` for a track count: 0 single, 255 double, or `tracks` (`3..=16`) for 3+ tracks (T-3134, T-5219).
+/// A preview segment's `Strokes.lane` for a track count: 0 single, 255 for anything more (a refused preview with no
+/// rails to draw is one stroke).
 pub(super) fn lane_of(tracks: u8) -> u8 {
-    match tracks {
-        1 => 0,
-        2 => 255,
-        n => n,
-    }
+    if tracks <= 1 { 0 } else { 255 }
 }
 
 /// Active state for a dry run (`TrackApi::dry`): each trial commit pushes its inverse here.

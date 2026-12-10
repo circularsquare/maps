@@ -52,9 +52,22 @@ function turns(pts: Float32Array): number[] {
   return t;
 }
 
+function splitParts(pts: Float32Array, speeds: Float32Array): Float32Array[] {
+  const m = pts.length / 3;
+  const out: Float32Array[] = [];
+  for (let start = 0; start < m; ) {
+    let end = start;
+    while (end + 1 < m && speeds[end] >= 0) end++;
+    out.push(pts.subarray(start * 3, (end + 1) * 3));
+    start = end + 1;
+  }
+  return out;
+}
+
 let checked = 0;
 for (const [sn, o] of starts) {
   for (const [kn, s] of specs) {
+    const perTrack = s.kind !== 4 && (s.tracks > 2 || (s.tracks === 2 && Math.abs(s.spacing - 4) > 1e-3));
     for (const reach of [60, 400, 3000]) {
       // the pointer swept round the start, from right behind on one side to right behind on the other
       for (let off = -178; off <= 178; off += 4) {
@@ -67,16 +80,33 @@ for (const [sn, o] of starts) {
           continue;
         }
         assert(g, `${what}: laid`);
-        const p = g.a.pts, n = p.length / 3;
-        assert(Math.hypot(p[0] - o.lx, p[1] - o.ly) < 1e-3, `${what}: starts on the start`);
-        assert(Math.hypot(p[(n - 1) * 3] - ex, p[(n - 1) * 3 + 1] - ey) < 0.01, `${what}: ends at the pointer`);
         const lv = leaveOf(g.a)!;
         assert(Math.abs(wrap(Math.atan2(lv.dir![1], lv.dir![0]) - Math.atan2(o.dir![1], o.dir![0]))) < 1e-3, `${what}: leaves along the heading`);
-        const t = turns(p), sum = t.reduce((a, b) => a + b, 0);
-        assert(t.every((x) => Math.abs(x) < 1e-3 || Math.sign(x) === Math.sign(off)), `${what}: turns one way only, toward the pointer (no S)`);
-        assert(Math.abs(sum) <= (2 * Math.abs(off) * Math.PI) / 180 + 0.02, `${what}: turns no more than the arc through the pointer`);
-        assert(Math.abs(p[2] - o.z) < 1e-4 && Math.abs(p[p.length - 1] - 4) < 1e-4, `${what}: heights from the start's to the end's`);
-        assert(g.a.lanes!.every((v) => v === (s.tracks === 1 ? 0 : 255)), `${what}: its track count`);
+        if (perTrack) {
+          const parts = splitParts(g.a.pts, g.a.speeds!);
+          assert(parts.length === s.tracks, `${what}: ${parts.length} parts, expected ${s.tracks}`);
+          assert(g.a.member === true, `${what}: member set`);
+          assert(g.a.lanes!.every((v) => v === 0), `${what}: per-track lanes are 0`);
+          for (let slot = 0; slot < parts.length; slot++) {
+            const p = parts[slot], n = p.length / 3;
+            const slotOff = Math.abs(((s.tracks - 1) / 2 - slot) * s.spacing);
+            assert(Math.abs(Math.hypot(p[0] - o.lx, p[1] - o.ly) - slotOff) < 1e-3, `${what} slot ${slot}: starts at slot offset ${slotOff}`);
+            assert(Math.abs(Math.hypot(p[(n - 1) * 3] - ex, p[(n - 1) * 3 + 1] - ey) - slotOff) < 0.01, `${what} slot ${slot}: ends at slot offset ${slotOff}`);
+            const t = turns(p);
+            assert(t.every((x) => Math.abs(x) < 1e-3 || Math.sign(x) === Math.sign(off)), `${what} slot ${slot}: turns one way only, toward the pointer (no S)`);
+            assert(Math.abs(p[2] - o.z) < 1e-4 && Math.abs(p[p.length - 1] - 4) < 1e-4, `${what} slot ${slot}: heights from the start's to the end's`);
+          }
+        } else {
+          const p = g.a.pts, n = p.length / 3;
+          assert(!g.a.member, `${what}: member not set`);
+          assert(Math.hypot(p[0] - o.lx, p[1] - o.ly) < 1e-3, `${what}: starts on the start`);
+          assert(Math.hypot(p[(n - 1) * 3] - ex, p[(n - 1) * 3 + 1] - ey) < 0.01, `${what}: ends at the pointer`);
+          const t = turns(p), sum = t.reduce((a, b) => a + b, 0);
+          assert(t.every((x) => Math.abs(x) < 1e-3 || Math.sign(x) === Math.sign(off)), `${what}: turns one way only, toward the pointer (no S)`);
+          assert(Math.abs(sum) <= (2 * Math.abs(off) * Math.PI) / 180 + 0.02, `${what}: turns no more than the arc through the pointer`);
+          assert(Math.abs(p[2] - o.z) < 1e-4 && Math.abs(p[p.length - 1] - 4) < 1e-4, `${what}: heights from the start's to the end's`);
+          assert(g.a.lanes!.every((v) => v === (s.tracks === 1 ? 0 : 255)), `${what}: its track count`);
+        }
         checked++;
       }
     }

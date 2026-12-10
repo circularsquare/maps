@@ -766,7 +766,7 @@ switch on, the track tool follows the real network the layer draws.
   `#1c4fb8` outline) where a click would place it and red (`#e03c3c`, `#b91f1f`) where it would be
   refused, fixed colours with a thin white halo; a refused spot shows the reason in the tag. On
   an older save's two-pair quad it is on the pair under the pointer only, as the station will be [T-1687]. The track
-  ghost of a piece of 4 draws each track, as built track of 3 or more is drawn (T-4704, T-4776). With the
+  ghost of a piece of 4 draws each track where it will be built, as built track of 3 or more is drawn (T-4704, T-4776). With the
   pointer off the map, no ghost, ring or tag shows for the station, track and delete tools [T-1777],
   except a track segment being drawn, whose ghost and tag (its price, or why it can't be built) stay
   where the pointer left [T-3130].
@@ -826,7 +826,8 @@ switch on, the track tool follows the real network the layer draws.
   with the pointer further than the snap radii from track and nodes, a ring marks the spot and the tag says "Click to
   start a station here" over the placement help. The first click is one end of the platform; then the platform points
   from it toward the pointer, at the station length set, with its own straight piece of track 10 m longer at each end
-  drawn as the track ghost (track-and-service.md 6.1 "Placing stations"), the tag "Click to set the station's
+  drawn as the track ghost (each track where the station lays it, pushed apart by its platforms, once the worker has
+  answered for the spot; a moment before, one stroke on its line; track-and-service.md 6.1 "Placing stations"), the tag "Click to set the station's
   direction", "220 m of new track, $106M" (the worker's price for both, `preview_free_station`) and the help, or the
   refusal in red. The second click places both as one edit; the pointer within 8 px of the first end keeps the last
   heading. Esc, another tool or another kind drops the first end. By touch the first tap places the end and the next
@@ -1132,7 +1133,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   A draggable track end, corner or junction without a station shows a
   white square [T-416; `map/endMarkers.ts`]; a
   junction with a fork badge (flat junction marks on) has no square, the badge is its handle [T-663].
-  A drag previews the new shape with each curve's speed (or why not); letting go is one
+  A drag previews the new shape, each track drawn where the edit lays it, with each curve's speed (or why not); letting go is one
   undoable edit, Escape puts it back.
 - **Adding a point** [T-2951; the selection bar's Add point, `TrackApi.add_point_middle`]: puts a new
   point halfway along a picked blueprint piece, a plain node like a drawn segment's end, which then

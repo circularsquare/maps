@@ -1,7 +1,7 @@
 // T-3134: the placement ghost draws each segment with its own track count. With Single track picked the ghost
 // carries lane 0 (one track close in), with double and quad 255; the sim's preview answer says it per segment
 // (`PreviewAnswer.lanes`): single, double and quad routes, a flyover's plain leg and crossing leg (single) on a
-// double route, a reshape and a node drag (`partLanes`).
+// double route, a reshape and a node drag.
 // From the maps root, on a Vite of your own (node trainworld/checks/dev-nowatch.mjs 6191):
 //   node trainworld/checks/t3134-single-ghost.mjs [dev url]
 // About 1 minute. Pictures in artifacts/trainworld/t3134-check-*.png.
@@ -87,13 +87,13 @@ try {
     await new Promise((d) => setTimeout(d, 500));
     const se = tw.world.value.edges.find((e) => e.tracks === 1 && !e.built);
     out.reshape = se ? sum(await new Promise((res) => cl.previewEdge(se.id, [{ x: o.x - 1000, y: o.y - 200, level: 0 }], res))) : null;
-    out.drag = se ? await new Promise((res) => cl.previewNode(se.a, o.x - 2000, o.y - 300, (a) => res({ ok: a.ok, issues: a.issues, partLanes: a.partLanes ? [...a.partLanes] : null, parts: a.parts ? [...a.parts] : null }))) : null;
+    out.drag = se ? sum(await new Promise((res) => cl.previewNode(se.a, o.x - 2000, o.y - 300, res))) : null;
     return out;
   }, [RC]);
   const only = (s, v) => s?.ok && s.lanes?.length === s.n && s.n > 0 && s.lanes.every((l, i) => s.speeds[i] < 0 || l === v);
   check(only(r.single, 0), 'a single route: every segment single', JSON.stringify(r.single?.lanes?.slice(0, 6)));
   check(only(r.double, 255), 'a double route: every segment double', JSON.stringify(r.double?.lanes?.slice(0, 6)));
-  check(only(r.quad, 255), 'a quad route: every segment double pairs', JSON.stringify(r.quad?.lanes?.slice(0, 6)));
+  check(only(r.quad, 0), 'a quad route: every segment drawn single-width per track', JSON.stringify(r.quad?.lanes?.slice(0, 6)));
   const f = r.flyover;
   const gap = f?.speeds?.findIndex((v) => v < 0) ?? -1;
   check(f?.ok && gap > 0 && f.lanes.length === f.n, 'a flyover route has a crossing leg after a step', `gap at ${gap} of ${f?.n}`);
@@ -103,7 +103,7 @@ try {
   check(r.flat?.ok && r.flat.lanes?.every((l) => l === 255), 'flat (ramps off): the whole route is double');
   check(r.singleBranch?.ok && r.singleBranch.lanes?.every((l) => l === 0), 'a single branch off double track with ramps on: all single (no flyover)');
   check(only(r.reshape, 0), 'a single blueprint edge reshaped: single', JSON.stringify(r.reshape?.issues));
-  check(r.drag?.ok && r.drag.partLanes?.length === r.drag.parts.length - 1 && r.drag.partLanes.every((l) => l === 0), 'a node drag on single track: each part single', JSON.stringify(r.drag));
+  check(only(r.drag, 0), 'a node drag on single track: single', JSON.stringify(r.drag?.issues));
   const bad = errors.filter((e) => !/favicon|404/.test(String(e)));
   check(bad.length === 0, 'no console errors', bad.slice(0, 3).join(' | '));
 } catch (e) {

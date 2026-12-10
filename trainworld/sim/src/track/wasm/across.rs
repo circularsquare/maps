@@ -312,7 +312,7 @@ impl TrackApi {
     /// (`joins_into`), else form a station of their own named alike. One undoable edit.
     pub(super) fn place_planned(&mut self, parts: &[PlannedPiece], st: &StationData, dry: bool, fast_check: bool, pick: Pick) -> u32 {
         if parts.len() <= 1 {
-            return self.station_ops_with(None, parts, st, dry, true, fast_check, pick);
+            return self.station_ops_with(None, parts, st, dry, true, fast_check, pick, &[]);
         }
         let net = &self.w.net;
         let mut parts_in: Vec<PlannedPiece> = vec![];
@@ -338,7 +338,7 @@ impl TrackApi {
             Some(m) => self.joining(m, &st),
             None => st,
         };
-        self.station_ops_with(None, &parts_in, &st, dry, true, fast_check, pick)
+        self.station_ops_with(None, &parts_in, &st, dry, true, fast_check, pick, &[])
     }
 
     /// T-4827, T-5034: whether new platforms joining station `m`'s go in that station: while it is a blueprint with no

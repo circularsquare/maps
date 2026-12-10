@@ -234,60 +234,10 @@ export function strokesFromPreview(pts: Float32Array, bad: boolean, speed?: Floa
   return strokes;
 }
 
-/** T-4776, T-4865: a route preview of one piece of 3 or more tracks (or a wide double) (`PreviewAnswer.tracks`): each track at its offset
- * (`offsetsOf`), drawn as a built piece of that many is (F_MEMBER, T-4704); `speed` per segment of `pts` */
-export function strokesFromPreviewTracks(pts: Float32Array, tracks: number, bad: boolean, speed?: Float32Array, simMarks?: ArrayLike<number>, hsr = false, tram = false, spacing?: number, placement = true): Strokes {
-  const b = new StrokeBuilder();
-  const flags = F_BLUEPRINT | (placement ? F_PLACEMENT : 0) | F_MEMBER | (bad ? F_BAD : 0) | (hsr ? F_HSR : 0) | (tram ? F_TRAM : 0);
-  const sp: number[] = [];
-  for (const t of parallelTracks(pts, offsetsOf({ tracks, spacing }))) {
-    const from: number[] = [];
-    b.add(t, TRACK, 0xffffffff, flags, false, 0, undefined, 0, undefined, undefined, from);
-    if (speed) for (const k of from) sp.push(speed[k] ?? 0);
-  }
-  const strokes = b.build();
-  strokes.marks = previewMarks(pts, simMarks);
-  if (speed) strokes.speed = Float32Array.from(sp);
-  return strokes;
-}
-
-/** One stroke set from a preview of several alignments (`parts`), red when it cannot be built; `hsr`: drawn as high-speed track (T-1949) */
+/** One stroke set from a node/pick drag preview, red when it cannot be built; `hsr`: drawn as high-speed track (T-1949) */
 export function previewStrokes(a: PreviewAnswer, hsr = false): Strokes | null {
-  const parts = a.parts ?? new Uint32Array([0, a.pts.length / 3]);
-  const all: Strokes[] = [];
-  for (let k = 0; k + 1 < parts.length; k++) {
-    const pts = a.pts.subarray(parts[k] * 3, parts[k + 1] * 3);
-    // the track model's crossings and junctions belong to the whole preview: given to the first part
-    const lane = a.partLanes?.[k] ?? 255;
-    if (pts.length >= 6) {
-      all.push(
-        lane > 0 && lane < 255
-          ? strokesFromPreviewTracks(pts, lane, !a.ok, undefined, all.length ? undefined : a.marks, hsr, false, undefined, false)
-          : strokesFromPreview(pts, !a.ok, undefined, false, all.length ? undefined : a.marks, lane, hsr),
-      );
-    }
-  }
-  if (!all.length) return null;
-  if (all.length === 1) return all[0];
-  const marks = all.flatMap((s) => (s.marks ? Array.from(s.marks) : []));
-  const n = all.reduce((s, x) => s + x.count, 0);
-  const out: Strokes = {
-    seg: new Float32Array(n * 4), colour: new Uint32Array(n), edge: new Uint32Array(n), level: new Float32Array(n),
-    flags: new Float32Array(n), dist: new Float32Array(n), count: n, marks: marks.length ? new Float32Array(marks) : undefined,
-    lane: new Uint8Array(n * 2),
-  };
-  let o = 0;
-  for (const s of all) {
-    out.seg.set(s.seg.subarray(0, s.count * 4), o * 4);
-    out.colour.set(s.colour.subarray(0, s.count), o);
-    out.edge.set(s.edge.subarray(0, s.count), o);
-    out.level.set(s.level.subarray(0, s.count), o);
-    out.flags.set(s.flags.subarray(0, s.count), o);
-    out.dist.set(s.dist.subarray(0, s.count), o);
-    out.lane!.set(s.lane!.subarray(0, s.count * 2), o * 2);
-    o += s.count;
-  }
-  return out;
+  if (a.pts.length < 6) return null;
+  return strokesFromPreview(a.pts, !a.ok, a.speeds, false, a.marks, a.lanes ?? 255, hsr, false, !!a.member);
 }
 
 /** Parts as a placement preview, red when it cannot be built. */
@@ -306,14 +256,39 @@ export function strokesFromDrawn(parts: readonly { pts: Float32Array; lane: numb
   return b.build();
 }
 
-/** T-4148: edges the track model added, as the strokes the network will lay for them (blueprint, their kind's look, double
- * track's lanes), for drawing them ahead of it; `pts` are local units, x, y, z each */
-export function strokesFromPieces(pieces: readonly { edge: number; pts: Float32Array; tracks: number; kind: number }[]): Strokes {
-  const b = new StrokeBuilder(false, MIN_SEG_M);
-  for (const p of pieces) {
-    const flags = F_BLUEPRINT | (p.kind === 1 ? F_HSR : 0) | (p.kind >= 2 ? F_TRAM : 0) | (p.kind === 4 ? F_BUSWAY : 0);
-    addPiece(b, p.pts, p.edge, flags, p);
+/** T-5858: draw one piece into `b` from its sim rails (`d`), or as one stroke on `pts` when none have arrived yet. */
+export function addDrawn(
+  b: StrokeBuilder,
+  pts: Float32Array,
+  edge: number,
+  flags: number,
+  tracks: number,
+  kind: number,
+  d: DrawnEdge | null | undefined,
+) {
+  if (!d || kind === 4) {
+    b.add(pts, TRACK, edge, flags, false, 0, undefined, tracks >= 2 && kind !== 4 ? 255 : 0);
+    return;
   }
+  if (oneStroke(d)) {
+    b.add(midOf(d), TRACK, edge, flags, false, 0, undefined, d.lane);
+    return;
+  }
+  const f = d.rails.length > 1 ? flags | F_MEMBER : flags;
+  for (const r of d.rails) b.add(r, TRACK, edge, f, false, 0, undefined, 0);
+}
+
+/** T-5858: one piece drawn from its sim rails (`d`), or on `pts` when none have arrived yet, as a standalone stroke set. */
+export function strokesFromDrawnPiece(
+  pts: Float32Array,
+  edge: number,
+  flags: number,
+  tracks: number,
+  kind: number,
+  d: DrawnEdge | null | undefined,
+): Strokes {
+  const b = new StrokeBuilder(false, MIN_SEG_M);
+  addDrawn(b, pts, edge, flags, tracks, kind, d);
   return b.build();
 }
 
@@ -640,7 +615,7 @@ export function isWideDouble(tracks: number, offs: readonly number[]): boolean {
   );
 }
 
-/** T-4776 / T-5171: a piece drawn ahead of the network (`strokesFromPieces`, `strokesFromRows`) into `b`, before the
+/** T-4776 / T-5171: a piece drawn ahead of the network (`strokesFromRows`) into `b`, before the
  * sim's rails for it reach the page: a single or a double as one stroke at its tracks' middle, more (or a double wider
  * than one stroke or pushed apart at a station) each track at its own offset (`parallelTracks`). */
 function addPiece(b: StrokeBuilder, pts: Float32Array, edge: number, flags: number, e: { offsets?: number[]; tracks: number; kind?: number; spread?: number[] }) {

@@ -258,10 +258,6 @@ impl TrackApi {
     pub fn draw_params() -> Vec<f64> {
         vec![TRACK_PITCH_M, EASE_M, TAPER_M, OFFSET_STEP_M, LEG_REACH_M]
     }
-    /// Per edge of the last node-move preview, its track: 0 single, 255 double (T-3134).
-    pub fn preview_part_lanes(&self) -> Vec<u8> {
-        self.preview_part_lanes.clone()
-    }
     pub fn node_name(&self, id: u32) -> String {
         if (id as usize) < self.w.net.node_count() { self.w.net.station_name(id).to_string() } else { String::new() }
     }
