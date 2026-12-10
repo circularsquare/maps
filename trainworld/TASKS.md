@@ -538,17 +538,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5907 [P3] {L:map-look} Dark bands on the map, one general fix
   - Context: Her 12-09: we've fixed dark bands before; no more case by case. Latest: a band across Palawan (Discord, artifacts/trainworld/scratch/triage/triage-2026-12-09.md). First find the earlier band fixes (ARCHIVE, git log) and the shared cause, then fix that once.
   - Goal: No dark bands anywhere on the map, by one rule rather than per place
-- T-6077 [P1] {L:map-look} {after:T-6079} Line slots come from drawn strokes, eased along chains
+- T-6077 [P1] {L:map-look} Line slots come from drawn strokes, eased along chains (taking, 2026-12-10, agent t6077)
   - Context: Stage 3 of the line-drawing redesign (notes/draw-redesign-design.md L3): ribbonSlots.ts, one pin per line per joint, today's 250 m S-curve eases cut short only where the track turns (her 12-10: no sideways steps on straight track); folds in T-6060 (Traffic width steps at stations). About 150 min.
   - Goal: Every line joins where it should at every zoom in both views, and Traffic width changes only at stations
   - Other: Plan: notes/draw-redesign-design.md
 - T-6078 [P2] {L:map-look} {after:T-6077} Delete the per-line band sweep and its checks
   - Context: Stage 4 of the line-drawing redesign (notes/draw-redesign-design.md L4): bandSweep.ts and lineBands' per-line layout go, worker imports and the t1799, t4153, t2222 checks and docs follow. About 75 min.
   - Goal: The old per-line band layout is gone and nothing reads it
-  - Other: Plan: notes/draw-redesign-design.md
-- T-6079 [P1] {L:map-look} Side-by-side tracks steadied once, where they are found (taking, 2026-12-10, agent t6079)
-  - Context: Stage 2 of the line-drawing redesign (notes/draw-redesign-design.md L2): the brief-graze and platform-splay filter in corridors.ts plus the 2 km hold, so parallel tracks within 50 m stay one bundle; read once by every drawing reader. About 65 min.
-  - Goal: Parallel tracks that stay close are one bundle for every reader, decided in one place
   - Other: Plan: notes/draw-redesign-design.md
 
 ## Track and trains
@@ -629,9 +625,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
   - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it (the Delete tool leaves stop editing, which builds it). Plan after T-5486's proposer split. notes/T-5834.md
   - Goal: While editing stops, a player can click a proposed auto crossover to drop it, and it stays dropped.
-- T-5880 [P2] {L:track-rework} Station removed beside an extension keeps the old ease (taking, 2026-12-10, agent t5880)
-  - Context: Found by T-5127's builder (12-08); Carbon (12-10, artifacts/trainworld/review/four-tasks-close-carbon-2026-12-10.md): real. Island station at a double-track dead end, track extended past it, station then deleted or lengthened: rails jump 3-6 m sideways at the old end; the rail-stability check skips station edits. Confirm on that case first. About 45 minutes.
-  - Goal: Deleting or re-spreading a station leaves no stale ease on track laid past it
 - T-5881 [P3] {L:track-rework} {after:0.5} One function says where a rail is
   - Context: Her 12-08 ("rail position gets one owner"; artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 1). Widened: the preview's ease_spans copy (wasm/draw.rs), both end-target pickers (route.rs end_target_offs, ends.rs end_target), and the sim's two rail formulas, RailAt::off_at (polylines.rs) and track_off_at (drawn.rs), which disagree at leads. Needs plan; split if over one landing.
   - Goal: Drawing, previews and the rail-stability check read one function for where a rail is
@@ -650,7 +643,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6068 [P3] {L:track-rework} Joining a quad's outer tracks offers the right track
   - Context: Her 12-10 (artifacts/trainworld/review/her-8800-2026-12-10/quad-loop-snaps-inner.png): one segment from a quad's lower outer track back to its upper outer track (same way) snaps to the inner track, which runs the wrong way, and is refused; two segments work. Also: making a single track one-way changed which track a line used. Edge case.
   - Goal: Hovering either outer track shows its own result (placed, or refused with why), and the valid join can be laid in one stroke
-- T-6070 [P2] {L:track-rework} {after:T-5880} Old saves drop stations' pushes from stored eases on load
+- T-6070 [P2] {L:track-rework} Old saves drop stations' pushes from stored eases on load
   - Context: From the 12-10 island-end diagnosis (artifacts/trainworld/review/island-end-i3-diagnosis-2026-12-10.md): T-5880 stops new track storing a station's push, but eases already laid keep it, so her Tallinn island end keeps its stubs, won't re-spread and trips I3. One load step re-stores end eases without the push; save level bump; one load test. About 40 min.
   - Goal: Her existing saves' island ends look and edit as if the track had been laid after T-5880
 - T-6073 [P1] {L:track-rework} Plain loop stops click out of order and won't close
@@ -660,13 +653,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-10: show and set each new track's direction under Advanced (red and blue arrows, right click flips; any count, AA doubles too). Her yes: one 'set by you / automatic' mark per track at every count (track-rules R55); the three count-based rules and their code go. Fixes exact clicks flipping a double she reversed. Explainer artifacts/trainworld/review/track-direction-explainer-2026-12-10.md.
   - Goal: A player sees and sets each new track's direction before placing it; touched arrows lay set tracks, untouched lay automatic
   - Other: Plan: notes/T-6080-plan.md (landing 2; landing 1 is T-6082)
-- T-6081 [P1] {L:track-rework} Rejoining two quad ends draws a skewed, crossing join
+- T-6081 [P1] {L:track-rework} {after:T-6085 and T-6082} Rejoining two quad ends draws a skewed, crossing join
   - Context: Her 12-10 quad rejoin (shots her-8800-2026-12-10/quad-rejoin-*.png). Diagnosis artifacts/trainworld/review/t6081-diagnosis-2026-12-10.md: end targets per piece not per free end, pairing blind to direction, 2-track scissors, false converging marker (node_unusable). New track meets loose ends one to one. Marker fix ~20 min any time; rejoin ~90 min Neon after T-5880, Rust test first.
-  - Goal: Laying track between loose ends rebuilds it one to one, matching its ghost, with no false markers
+  - Goal: Laying track between loose ends rebuilds it one to one, matching its ghost; a track that would run into one going the other way is refused, named
+  - Other: Plan: notes/T-6081-plan.md (landing 2; landing 1 is T-6085)
 - T-6082 [P2] {L:track-rework} {after:T-6030 and T-6062} One set-or-automatic mark for every track
   - Context: Landing 1 of notes/T-6080-plan.md (track-rules R55, her 12-10): each track stores one mark, set by you or automatic, at any count; the three count-based rules and their code go. tracks.rs, bundle_ways.rs, compile.rs voted_ways, platforms.rs place_flexible, snapshot.rs, save encode/decode; save level 13; old doubles off the default way load as set. One edit_bench NYC owed. About 85 min, Neon.
   - Goal: Each track is set or automatic at any count, from one stored mark, and the count-based direction rules are gone
   - Other: Plan: notes/T-6080-plan.md
+- T-6085 [P1] {L:track-rework} A loose track end shows no converging marker
+  - Context: Landing 1 of notes/T-6081-plan.md (her 12-10 quad rejoin): a node with no track on one side gets no converging or diverging badge (one_sided in compile.rs node_unusable, validate check_node_with, one lanes test). About 20 min, Neon.
+  - Goal: A loose end of quad or double track shows no false converging marker
+  - Other: Plan: notes/T-6081-plan.md
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
   - Context: Landings in run order (notes/T-5537-reslice.md, Carbon's fixes in artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md): T-5685 (landed), T-5875, T-5970, T-5971, T-5684 (folds in T-5876), T-5686, T-5683, T-5877, T-5916 (after T-5486), T-5687. Closes when T-5687 lands. Stop edits stop reordering at T-5684; the landings after it are mechanical.
   - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.
