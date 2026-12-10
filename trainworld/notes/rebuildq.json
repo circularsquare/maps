@@ -489,6 +489,91 @@
       "note": "jobs change, people stay on the 2023 census; exit 3 names the restore.py undo; afterwards `admin_totals.py jobs NZ` reads the built packs against the dry figures in notes/T-2108.md; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
     },
     {
+      "id": "t2108-weg-relax",
+      "task": "T-2108",
+      "what": "Wellington (weg) gets a top_zone_jobs_share relax (0.2009, its CBD on Stats NZ's employee counts) and goes back to built, under the plan lock",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "artifacts/trainworld/scratch/orchestrator/set_weg_relax.py"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [
+        "t2108-nz"
+      ],
+      "est_min": 1,
+      "note": "world data orch 23, 12-10 07:10: weg parked on the run's first row; within adding-a-country.md's 0.35 metro allowance; idempotent"
+    },
+    {
+      "id": "t2108-weg-gate",
+      "task": "T-2108",
+      "what": "Wellington gated again on its pack (no rebuild), so the NZ join can ship it",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "weg",
+        "--no-join",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6394"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t2108-weg-relax"
+      ],
+      "est_min": 15,
+      "note": "as t4686-ang-gate"
+    },
+    {
+      "id": "t2108-nz-join",
+      "task": "T-2108",
+      "what": "NZ's joint solve again with Wellington gated, then the market, drives and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--countries",
+        "NZ",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6394"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "when": "any",
+      "after": [
+        "t2108-weg-gate"
+      ],
+      "est_min": 30,
+      "note": "as t4686-ang-join"
+    },
+    {
       "id": "t4823-th",
       "task": "T-4823",
       "what": "Thailand's 67 rows built again on the 2010 census's shares by amphoe within each province (admin_totals TH), then the join and a freeze",
@@ -5819,7 +5904,7 @@
         "jp-join"
       ],
       "est_min": 90,
-      "note":"osm_units.reclaimed now takes islands across a strait of 500 m or less (RECLAIM_STRAIT_KM). Offline on jak's outline it finds 3.96, 3.22 and 1.32 km2 of port island (about 106.906, 106.748 and 106.735 E, 6.09 S), 0.13-0.23 km off the coast; build's islet filter (T-3375) keeps the first two (34 and 241 people, GHSL 2020) and drops the third (nobody, no built surface). Other coastal rows pick islands up at their own next rebuild (notes/T-2869.md). world_run plan --rebuild T-2869 --rows jak did not finish in 2.5 min when tried (it waits, as the T-3747 note says): run plan first",
+      "note": "osm_units.reclaimed now takes islands across a strait of 500 m or less (RECLAIM_STRAIT_KM). Offline on jak's outline it finds 3.96, 3.22 and 1.32 km2 of port island (about 106.906, 106.748 and 106.735 E, 6.09 S), 0.13-0.23 km off the coast; build's islet filter (T-3375) keeps the first two (34 and 241 people, GHSL 2020) and drops the third (nobody, no built surface). Other coastal rows pick islands up at their own next rebuild (notes/T-2869.md). world_run plan --rebuild T-2869 --rows jak did not finish in 2.5 min when tried (it waits, as the T-3747 note says): run plan first",
       "asked": {
         "on": "2026-12-09",
         "words": "okotoks is fine. jakarta is fine. mongolia is fine."
