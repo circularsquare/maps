@@ -82,7 +82,8 @@ THRESHOLDS = {
     # one town's centre holding a fifth to a third of its zone's jobs is ordinary (178 relaxed at 0.2, none a fault);
     # the fail is for a jobs table joined to one place (her 12-10)
     "top_zone_jobs_share": {"fail": (None, 0.35), "warn": (None, 0.25)},
-    "mean_commute_km": {"fail": (3, 25)},
+    # a lone or tiny town's commutes are short (Whyalla 2.7 km, Macau's 21 km2); the floor is for a broken solve (her 12-10)
+    "mean_commute_km": {"fail": (2, 25)},
     "top_school_cell_pupils": {"fail": (None, 20000), "warn": (None, 5000)},
     "largest_hospital_beds": {"fail": (None, 5000)},
     "drive_factor_median": {"fail": (1.1, 2.0)},
