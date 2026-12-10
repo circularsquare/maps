@@ -308,7 +308,7 @@ impl CycleRuns<'_> {
     /// Every stop node of run `r`, including `serves` for Auto stand-in stops in `exact` (matching `Pass::stop_nodes`).
     fn stop_nodes(&self, r: usize) -> Vec<u32> {
         let mut out = self.runs[r].to_vec();
-        for rs in self.exact[r] {
+        for rs in self.exact[r].iter().skip(1) {
             let s = rs.stand().serves;
             if !out.contains(&s) {
                 out.push(s);

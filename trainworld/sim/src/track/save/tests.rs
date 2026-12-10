@@ -2340,6 +2340,30 @@ fn t6029_one_way_flag_round_trips_and_loads_from_old_pins() {
     assert!(pasted_one, "old clip paste keeps one-way flag");
 }
 
+/// T-6030 (R22): an exact line saved not running with both shared-end copies Pinned loads with its departing copies
+/// Auto and its arriving copies Pinned (even though `world/load.rs` skips `share_ends` for lines not passing
+/// `invariant_line`).
+#[test]
+fn t6030_load_unpins_departing_copies_on_not_running_exact_line() {
+    use crate::track::net::Pin;
+    let mut s = crate::track::wasm::test_util::scenes::double_line();
+    assert_eq!(s.a.set_line_exact(s.line, true), 0, "{}", s.a.issue_kinds());
+    let i = s.line as usize;
+    s.a.w.net.line_runs[i][0][0].pin = Pin::Pinned;
+    s.a.w.net.line_runs[i][1][0].pin = Pin::Pinned;
+    s.a.w.net.line_path[i].len = 0;
+    s.a.w.net.line_back[i] = None;
+
+    let bytes = encode(&s.a.w.net);
+    let (net, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0);
+    let runs = net.line_runs(s.line);
+    assert_eq!(runs[0][0].pin, Pin::Auto, "run 0 departing copy loads Auto");
+    assert_eq!(runs[1][0].pin, Pin::Auto, "run 1 departing copy loads Auto");
+    assert_eq!(runs[0].last().unwrap().pin, Pin::Pinned, "run 0 arriving copy loads Pinned");
+    assert_eq!(runs[1].last().unwrap().pin, Pin::Pinned, "run 1 arriving copy loads Pinned");
+}
+
 /// T-5677: `convert_frame` preserves `load_table` stop blocks across Lcc -> Merc round-trip for a pre-LRS1 save.
 #[test]
 fn t5677_frame_conversion_keeps_an_older_saves_stops() {

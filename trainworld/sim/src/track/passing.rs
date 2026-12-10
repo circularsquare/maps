@@ -444,10 +444,10 @@ impl TrackWorld {
             let Some(mut d) = net.line_data(l) else { continue };
             let mut moved_any = false;
             for &(n, side, place) in &picks {
-                for run in &mut d.runs {
-                    for rs in run.iter_mut() {
-                        if rs.node == n && rs.side == side && !rs.is_pinned() {
-                            rs.place = Some(place);
+                for r in 0..2 {
+                    for i in 0..d.runs[r].len() {
+                        if d.runs[r][i].node == n && d.runs[r][i].side == side && crate::track::runs::end_pin(&d.runs, r, i) == crate::track::runs::Pin::Auto {
+                            d.runs[r][i].place = Some(place);
                             moved_any = true;
                         }
                     }

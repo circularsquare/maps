@@ -1288,6 +1288,13 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             if kind == crate::track::net::LoopKind::Balloon { net.balloons_old = false; }
         }
     }
+    for i in 0..n_lines {
+        let l = i as u32;
+        if net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l) {
+            let kind = net.line_kind[i];
+            crate::track::runs::share_ends(&mut net.line_runs[i], kind);
+        }
+    }
     if !ltw_counts.is_empty() || !ltw_parent.is_empty() {
         // T-5476: fold LTW1/LTW2 twin saves back into plain whole lines and drop twin slots.
         let mut rescaled = false;

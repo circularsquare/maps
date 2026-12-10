@@ -404,3 +404,53 @@ fn t6017_exact_loop_turn_keeps_return_pins() {
     assert_eq!((r0[5].node, r0[5].side, r0[5].place), (b, b1.side, b1.place), "second visit at B keeps run 1 pin");
 }
 
+/// T-6030 (R48): opening a turned exact loop keeps the way back's pinned stops (node, side, place, Pinned).
+#[test]
+fn t6030_open_loop_keeps_return_pins() {
+    let (s, b) = teardrop();
+    let (mut a, a0, m, k) = (s.a, s.first, s.mid, s.k);
+    for e in crate::track::wasm::test_util::live(&a) {
+        if a.w.net.edge_recs[e as usize].recs().len() == 2 {
+            let _ = a.set_tracks_way(&[e, e], &[0, 1], &[crate::track::compile::WAY_AB | crate::track::compile::WAY_BA; 2]);
+        }
+    }
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    if a.blueprint_cost() > 0.0 {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    }
+    assert_eq!(a.set_line_exact(id, true), 0, "{}", a.issues());
+    let m1 = a.w.net.line_runs(id)[1].iter().find(|rs| rs.node == m).copied().expect("M in run 1");
+    let other_m = a.w.net.side_places(m, m1.side).into_iter().find(|&p| Some(p) != m1.place).expect("M has 2 platforms on return side");
+    a.set_auto_crossovers(true);
+    let pcode = a.platform_stop(id, m, m1.side as u32, other_m as u32);
+    if !a.crossover_offer_info().is_empty() {
+        assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
+    } else {
+        assert_eq!(pcode, 0, "platform_stop at M: {}", a.issues());
+    }
+    if a.blueprint_cost() > 0.0 {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    }
+    assert_eq!(a.turn_end(id, m), 0, "turn_end: {}", a.issues());
+    let lap = a.w.net.line_runs(id)[0].clone();
+    assert_eq!(lap.len(), 7, "balloon lap a0-b-m-k-m-b-a0");
+    assert_eq!(lap[4].place, Some(other_m), "turned lap keeps M's non-default return pin");
+
+    assert_eq!(a.open_loop(id), 0, "open_loop: {}", a.issues());
+    let after = a.w.net.line_runs(id);
+    assert_eq!(after[0].len(), 4);
+    assert_eq!((after[0][0].node, after[0][0].side, after[0][0].place), (lap[0].node, lap[0].side, lap[0].place));
+    for i in 1..4 {
+        assert_eq!(after[0][i], lap[i], "run 0 stop {i}");
+    }
+    assert_eq!(after[1].len(), 4);
+    for (j, lap_i) in [(1, 4), (2, 5), (3, 6)] {
+        assert_eq!(
+            (after[1][j].node, after[1][j].side, after[1][j].place, after[1][j].is_pinned()),
+            (lap[lap_i].node, lap[lap_i].side, lap[lap_i].place, true),
+            "run 1 stop {j} keeps lap[{lap_i}]"
+        );
+    }
+}
+

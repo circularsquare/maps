@@ -1612,8 +1612,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   be a one-way stop the player sets has two, one per side its trains arrive by; a station on one-way track or a one-track
   station on double track one. Off to on: a station not on the line goes in as itself (comparing slots where the line
   passes the station, then the straight-line nearest up to four — per run in exact mode — priced through `choose_runs`
-  on the one router; on an exact line, clicking a platform past a shared end keeps the old end served both ways via
-  E21, falling back to serving the old end one way only when keeping both runs cannot route at all) as a
+  on the one router; on an exact line, clicking a platform past a shared end keeps the old end served both ways (its
+  departing copy is unpinned, R22, falling back to serving the old end one way only when keeping both runs cannot route at all) as a
   one-way stop the player set by that side, or for a one-platform station a stop with no pick; a
   station already stopped at the other way (another stop's pick) becomes a stop served both ways. On to off: a through
   station served both ways becomes a one-way stop served by the other side; a stop's only platform goes, and its pick,
@@ -1650,9 +1650,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   platform, a stored pick, a one-way stop's side, `plats`), so the switch is one undoable edit that changes no run,
   stop time, path or demand array, and switching back restores the line's data exactly. What exact changes is
   pinned stop points and Add a stop after (the principle at the top of docs/track-rules.md); every line keeps the order it has (T-5684). No bus or ferry line is exact; a copy of an exact line is. The line
-  panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). When a stop edit extends an open line
-  past a shared end, the arriving copy keeps its pin and the departing copy turns Auto so the router settles it, and on
-  an exact line `settle_auto` then pins it where it first runs (`runs::free_passed_ends`, E21, T-5685, T-6017). On an
+  panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). At a shared end of an open line the pin
+  is stored once, on the arriving copy, and the departing copy mirrors it unpinned (`runs::share_ends`, `runs::end_pin`,
+  R22, T-6030); when a stop edit extends past a shared end, the arriving copy keeps its pin and the departing copy is
+  already Auto so the router settles it (and on an exact line `settle_auto` then pins it where it first runs). On an
   exact line a click never moves or drops another stop; where the track can't keep them all it offers crossovers or is
   refused (T-6019). Left for later (T-3981, T-4897, T-2920):
   clicks on a stop point's circle, two runs that share no order (demand packs them as two one-way lines), a station
@@ -1814,7 +1815,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   with no stop of its own: one stop there). The path is kept. So a turned line's stem is served both
   ways, a circle whose way back runs down the stem stops there, and taking a station out takes every
   visit. `open_loop` takes a loop back to the stops up to where
-  they start coming back (a circle's closing stop off, a turned line's way back). On a ring set both ways,
+  they start coming back (a circle's closing stop off, a turned line's way back), keeping the way back's stops as
+  stored (`runs::opened`, T-6030). On a ring set both ways,
   run 0 goes round one way and run 1 the other, each from A to A with its own trains, standing the dwell
   at A between laps; a balloon has one lap (run 0 only, E12 until T-5723) and stands the turnaround at A. **One way** (T-2981, `LineData::one_way`, toggled in the line
   panel, `TrackApi::set_line_one_way`): run 1 carries no trains. Its lattice's `off` is infinite, so it has

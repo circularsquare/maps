@@ -300,7 +300,7 @@ fn t5545_open_line_end_is_one_stop_on_removal_and_click() {
     assert_ne!(before[0][1].side, before[1][1].side, "premise: Mid's two run records start on different sides: {before:?}");
     assert_eq!(s.a.remove_exact_stop(l, 0, 2), 0, "{}", s.a.issues());
     let runs = s.a.w.net.line_runs(l).clone();
-    assert_eq!(runs[1][0], *runs[0].last().unwrap(), "promoted end's two copies agree: {runs:?}");
+    assert!(runs[1][0].same_plat(runs[0].last().unwrap()) && !runs[1][0].is_pinned() && runs[0].last().unwrap().is_pinned(), "promoted end's two copies agree (pin on arriving): {runs:?}");
     assert_eq!(runs[1][0].node, s.mid);
     assert_eq!(s.a.check_invariants_lines(&[l]), "", "no I2 break after removal");
 
@@ -308,7 +308,7 @@ fn t5545_open_line_end_is_one_stop_on_removal_and_click() {
     let place = s.a.w.net.side_places(s.mid, opp)[0];
     assert_ne!(s.a.platform_stop(l, s.mid, opp as u32, place as u32), 0, "unreachable opposite platform refuses");
     let after = s.a.w.net.line_runs(l).clone();
-    assert_eq!(after[1][0], *after[0].last().unwrap(), "refusal keeps the end's two copies equal: {after:?}");
+    assert!(after[1][0].same_plat(after[0].last().unwrap()) && !after[1][0].is_pinned() && after[0].last().unwrap().is_pinned(), "refusal keeps the end's two copies aligned (pin on arriving): {after:?}");
     assert_eq!(s.a.check_invariants_lines(&[l]), "", "no I2 break after refused click");
 }
 

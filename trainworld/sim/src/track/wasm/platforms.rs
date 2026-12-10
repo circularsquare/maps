@@ -475,15 +475,11 @@ fn unset_moved_kind(net: &Network, id: u32, d: &mut LineData) {
 }
 
 /// Prepare a candidate `LineData` before pricing or committing: unset a closed loop's kind when its first stop moved
-/// (unless `keep_kind` preserves `turn_end`'s explicit kind), free any former shared end's departing copy (E21), and
-/// set each live waypoint's run (`set_via_runs`). Returns `false` if a runs-once line still has an unmovable `run == 1`
-/// waypoint.
+/// (unless `keep_kind` preserves `turn_end`'s explicit kind) and set each live waypoint's run (`set_via_runs`). Returns
+/// `false` if a runs-once line still has an unmovable `run == 1` waypoint.
 pub(super) fn settle_edit(net: &Network, id: u32, d: &mut LineData, keep_kind: bool) -> bool {
     if !keep_kind {
         unset_moved_kind(net, id, d);
-    }
-    if net.line_ok(id) {
-        crate::track::runs::free_passed_ends(net.line_runs(id), &mut d.runs);
     }
     net.set_via_runs(d)
 }
@@ -1052,7 +1048,8 @@ impl TrackApi {
             }
         }
         // Terminus-extension candidates: on a balloon, grow the stem with `new_stop` as both ends (freeing the old
-        // end's way-out copy per E21); on an open line, extend a shared terminus keeping the old end's stops both ways.
+        // end's way-out copy); on an open line, extend a shared terminus keeping the old end's stops both ways (its
+        // departing copy holds no pin).
         let mut end_exts: Vec<Runs> = vec![];
         if !on_line && was_closed && balloon && !d.runs[0].is_empty() {
             let mut kb = d.runs.clone();

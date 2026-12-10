@@ -113,7 +113,8 @@ fn t5533_migrate_runs_exact_off_path() {
     assert!(legacy.load(&bytes));
     assert!(!legacy.w.net.stops_off_path(1) && legacy.w.net.line_breaks(1).is_empty(), "{:?}", legacy.w.net.line_breaks(1));
     assert!(legacy.w.net.line_ones(1).is_empty(), "stale line_ones cleared: {:?}", legacy.w.net.line_ones(1));
-    assert!(legacy.w.net.line_runs(1).iter().flatten().all(|s| s.is_pinned()), "re-derived stops stay Pinned");
+    let runs = legacy.w.net.line_runs(1);
+    assert!((0..2).all(|r| (0..runs[r].len()).all(|i| runs[r][i].is_pinned() == !crate::track::runs::departing(runs, r, i))), "re-derived stops stay Pinned (departing copies Auto)");
 }
 
 /// Test 4: the same bytes at today's level are not mended: the line stays broken and nothing is laid.

@@ -720,7 +720,10 @@ pub(super) fn stop_stands_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
                 let ahead = if x.dir == 0 { 1.0 } else { -1.0 };
                 let tg = x.rail.tangent(cs, if flip { -ahead } else { ahead });
                 let st = kept.then(|| stored[r][i]);
-                let (side, place, pin) = st.map_or((-1.0, -1.0, -1.0), |q| (q.side as f64, q.place.map_or(-1.0, |p| p as f64), q.is_pinned() as u8 as f64));
+                let (side, place, pin) = st.map_or((-1.0, -1.0, -1.0), |q| {
+                    let pin = crate::track::runs::end_pin(stored, r, i) == crate::track::runs::Pin::Pinned;
+                    (q.side as f64, q.place.map_or(-1.0, |p| p as f64), pin as u8 as f64)
+                });
                 let seg = ls.runs[via.0].segs[via.1];
                 let (via_run, via_entry) = [via.0, 1 - via.0]
                     .into_iter()

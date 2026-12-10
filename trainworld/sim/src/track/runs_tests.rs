@@ -297,7 +297,7 @@ fn t5416_exact_off_all_auto_and_lrs1_roundtrip() {
     assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
     assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
     assert_eq!(t.remove_exact_stop(l, 0, 1), 0, "{}", t.issue_text());
-    assert!(t.w.net.line_runs(l)[0].iter().all(RunStop::is_pinned));
+    assert!(!t.w.net.line_runs(l)[0][0].is_pinned() && t.w.net.line_runs(l)[0][1..].iter().all(RunStop::is_pinned));
 
     let bytes = encode(&t.w.net);
     let (net2, unread) = decode_read(&bytes).unwrap();
@@ -923,4 +923,23 @@ fn t6029_one_way_keeps_picked_platform() {
     assert!(runs_both[1].iter().any(|s| s.serves == b), "B back in run 1");
     let b0_both = runs_both[0].iter().find(|s| s.node == b).copied().expect("B in run 0");
     assert_eq!((b0_both.side, b0_both.place, b0_both.pin, b0_both.one), (0, Some(alt_b0), Pin::Pinned, false), "run 0 B clears one and stays pinned on alt_b0");
+}
+
+#[test]
+fn t6030_share_ends_one_stop_collapses_same_plat() {
+    let a_pin = RunStop::pinned(1, 0, Some(0));
+    let a_auto = RunStop { pin: Pin::Auto, ..a_pin };
+    let a_other_side = RunStop::pinned(1, 1, Some(0));
+
+    let mut r = [vec![a_auto], vec![a_pin]];
+    share_ends(&mut r, crate::track::net::LoopKind::None);
+    assert_eq!(r, [vec![a_pin], vec![]], "[[A Auto], [A Pinned]] collapses to [[A Pinned], []]");
+
+    let mut r2 = [vec![a_pin], vec![a_pin]];
+    share_ends(&mut r2, crate::track::net::LoopKind::None);
+    assert_eq!(r2, [vec![a_pin], vec![]], "[[A Pinned], [A Pinned]] collapses to [[A Pinned], []]");
+
+    let mut r3 = [vec![a_pin], vec![a_other_side]];
+    share_ends(&mut r3, crate::track::net::LoopKind::None);
+    assert_eq!(r3, [vec![a_pin], vec![a_other_side]], "[[A side 0], [A side 1]] stays untouched");
 }

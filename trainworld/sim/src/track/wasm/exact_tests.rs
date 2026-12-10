@@ -547,7 +547,8 @@ fn t4897_asymmetric_exact_runs_save_copy_and_switch() {
     assert_eq!(t.line_back_run_stops(l), vec![b, s1, a]);
     assert_eq!(t.undo(), 0, "{}", t.issues());
     assert!(t.line_exact(l) && t.line_exact_asymmetric(l));
-    assert!(t.w.net.line_runs(l).iter().flatten().all(|s| s.is_pinned()));
+    let runs = t.w.net.line_runs(l);
+    assert!((0..2).all(|r| (0..runs[r].len()).all(|i| runs[r][i].is_pinned() == !crate::track::runs::departing(runs, r, i))));
     assert_eq!(t.line_back_run_stops(l), vec![b, s1, a]);
 
     // Same count (4 vs 4), completely different intermediate stations: out [A, N1, N2, B], back [B, S2, S1, A]
@@ -1257,8 +1258,8 @@ fn t5244_stage2_lxs2_roundtrip_legacy_derivation_and_malformed() {
     let expected = t.w.net.line_runs(l).clone();
     assert_eq!(expected[0].len(), 3, "run 0 has 3 exact stops");
     assert_eq!(expected[1].len(), 3, "run 1 has 3 exact stops");
-    assert_eq!(expected[0][0], expected[1][2], "start terminus shared");
-    assert_eq!(expected[0][2], expected[1][0], "end terminus shared");
+    assert!(expected[0][0].same_plat(&expected[1][2]) && !expected[0][0].is_pinned() && expected[1][2].is_pinned(), "start terminus shared (pin stored on arriving copy)");
+    assert!(expected[0][2].same_plat(&expected[1][0]) && expected[0][2].is_pinned() && !expected[1][0].is_pinned(), "end terminus shared (pin stored on arriving copy)");
 
     let bytes = t.save();
     assert!(!bytes.windows(4).any(|w| w == b"LPF2"), "LPF2 not written");
@@ -2515,6 +2516,37 @@ fn t6019_exact_end_click_keeps_far_end() {
         let east_after = *after[0].last().expect("East stays run 0's end");
         assert_eq!((east_after.side, east_after.place), (east_r0.side, Some(other_place)), "East moved to clicked platform");
     }
+}
+
+/// T-6030 (R22): extending an exact line past a shared end turns the former end into a through stop;
+/// run 0's Mid keeps its side, place and pin, run 1's Mid is Pinned on its arriving side from East,
+/// and both shared ends store their departing copy as Auto.
+#[test]
+fn t6030_shared_end_pin_stored_once() {
+    use crate::track::wasm::test_util::{api_no_auto, live, scenes::straight_on};
+    let mut s = straight_on(api_no_auto(), 2, 3000.0, &[(300.0, "West"), (1500.0, "Mid"), (2700.0, "East")]);
+    let (west, mid, east) = (s.stations[0], s.stations[1], s.stations[2]);
+    for e in live(&s.a) {
+        assert_eq!(s.a.set_tracks_way(&[e, e], &[0, 1], &[crate::track::compile::WAY_AB | crate::track::compile::WAY_BA; 2]), 0, "{}", s.a.issues());
+    }
+    let l = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l, &[west, mid], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
+
+    let mid_before = *s.a.w.net.line_runs(l)[0].last().expect("Mid is run 0's end");
+    assert_eq!(mid_before.node, mid);
+    let east_side = mid_before.side;
+    let east_place = mid_before.place.unwrap_or_else(|| s.a.w.net.side_places(east, east_side)[0]);
+    assert_eq!(s.a.platform_stop(l, east, east_side as u32, east_place as u32), 0, "{}", s.a.issues());
+
+    let runs = s.a.w.net.line_runs(l);
+    let r0_mid = runs[0].iter().find(|rs| rs.node == mid).copied().expect("Mid in run 0");
+    let r1_mid = runs[1].iter().find(|rs| rs.node == mid).copied().expect("Mid in run 1");
+    assert_eq!((r0_mid.side, r0_mid.place, r0_mid.is_pinned()), (mid_before.side, mid_before.place, true), "run 0 Mid keeps its side, place and pin");
+    assert!(r1_mid.is_pinned(), "run 1 Mid is Pinned");
+    assert_eq!(r1_mid.side, 1 - mid_before.side, "run 1 Mid is on the side arriving from East");
+    assert!(!runs[0][0].is_pinned(), "run 0's first (departing copy) is Auto");
+    assert!(!runs[1][0].is_pinned(), "run 1's first (departing copy) is Auto");
 }
 
 /// T-6019 (R22, audit row 4): on an exact line, clicking a mid stop's other platform when existing track reaches it

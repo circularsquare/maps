@@ -209,7 +209,7 @@ impl TrackApi {
             } else {
                 d.stops.iter().position(|&x| x == rs.serves).map_or(-1.0, |i| i as f64)
             };
-            out.extend([0.0, place, rs.node as f64, 1.0, rs.side as f64, rs.place.map_or(255.0, |p| p as f64), rs.pin as u8 as f64]);
+            out.extend([0.0, place, rs.node as f64, 1.0, rs.side as f64, rs.place.map_or(255.0, |p| p as f64), crate::track::runs::end_pin(&d.runs, 0, k) as u8 as f64]);
         }
         if !d.one_way && !crate::track::runs::exact_closed(r0) {
             for (k, rs) in r1.iter().enumerate() {
@@ -220,7 +220,7 @@ impl TrackApi {
                 } else {
                     d.stops.iter().rposition(|&x| x == rs.serves).map_or(-1.0, |i| i as f64)
                 };
-                out.extend([1.0, place, rs.node as f64, 1.0, rs.side as f64, rs.place.map_or(255.0, |p| p as f64), rs.pin as u8 as f64]);
+                out.extend([1.0, place, rs.node as f64, 1.0, rs.side as f64, rs.place.map_or(255.0, |p| p as f64), crate::track::runs::end_pin(&d.runs, 1, k) as u8 as f64]);
             }
         }
         out
@@ -964,11 +964,14 @@ impl TrackApi {
     /// coming back (a circle's closing stop off, a turned line's way back).
     pub fn open_loop(&mut self, id: u32) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if !closed(&d.stops) {
+        if !closed(&d.stops) || d.runs[0].is_empty() {
             return self.refuse(Issue::LinePath { line: id });
         }
+        let serves: Vec<u32> = d.runs[0].iter().map(|s| s.serves).collect();
+        let p = open_prefix(&serves);
         let open = d.stops[..=open_prefix(&d.stops)].to_vec();
-        d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &open, false, None);
+        let old = crate::track::runs::opened(&d.runs, p, d.loop_kind);
+        d.runs = crate::track::runs::autofill(&self.w.net, &old, &open, false, None);
         d.one_way = false;
         self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Removal, true).unwrap_or(0)
     }

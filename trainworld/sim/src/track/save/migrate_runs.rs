@@ -192,7 +192,8 @@ impl Network {
             } else {
                 table.lines.get(i).unwrap_or(&empty)
             };
-            let (runs, offered) = self.derive_legacy_runs(l, pin, saved);
+            let (mut runs, offered) = self.derive_legacy_runs(l, pin, saved);
+            crate::track::runs::share_ends(&mut runs, self.line_kind[i]);
             self.line_runs[i] = runs;
             if offered.is_some() { self.line_back[i] = offered; }
             changed = true;

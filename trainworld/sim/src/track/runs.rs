@@ -124,33 +124,64 @@ pub fn all_nodes(runs: &Runs) -> Vec<u32> {
     out
 }
 
-/// Count non-terminus visits per `(node, side, place)` across both runs. Shared termini and a closed loop's
-/// closing visit count once rather than twice.
+/// Whether `(r, i)` is a shared end's departing copy on an open two-way line (its arriving copy is the other run's
+/// last).
+pub fn departing(runs: &Runs, r: usize, i: usize) -> bool {
+    i == 0
+        && !exact_closed(&runs[0])
+        && runs[0].len() >= 2
+        && runs[1].len() >= 2
+        && runs[1 - r].last().is_some_and(|a| a.node == runs[r][0].node)
+}
+
+/// Effective pin of stop `(r, i)`: a shared end's departing copy reads its arriving copy's pin; every other stop reads
+/// its own.
+pub fn end_pin(runs: &Runs, r: usize, i: usize) -> Pin {
+    if departing(runs, r, i) {
+        runs[1 - r].last().unwrap().pin
+    } else {
+        runs[r][i].pin
+    }
+}
+
+/// Turn a closed loop's stored copies into an open line's old runs for `autofill`, splitting run 0 at `p` (where the
+/// loop starts coming back). On a circle, run 0's first copy becomes Auto with no platform (a circle's first stop
+/// stores the side it leaves by, not an arrival of the open line).
+pub fn opened(runs: &Runs, p: usize, kind: crate::track::net::LoopKind) -> Runs {
+    if runs[0].is_empty() {
+        return [vec![], vec![]];
+    }
+    let p = p.min(runs[0].len() - 1);
+    let mut r0 = runs[0][..=p].to_vec();
+    if kind != crate::track::net::LoopKind::Balloon {
+        r0[0] = RunStop { side: EXACT_ONLY, place: None, pin: Pin::Auto, one: false, ..r0[0] };
+    }
+    let r1 = if kind == crate::track::net::LoopKind::Balloon {
+        runs[0][p..].to_vec()
+    } else if runs[1].len() > 1 {
+        runs[1][1..].to_vec()
+    } else {
+        vec![]
+    };
+    [r0, r1]
+}
+
+/// Count pinned non-terminus visits per `(node, side, place)` across both runs. Shared termini (whose departing copy
+/// is skipped) and a closed loop's closing visit count once rather than twice.
 fn exact_platform_counts(stops: &Runs) -> Vec<((u32, u8, Option<u8>), usize)> {
     let mut counts: Vec<((u32, u8, Option<u8>), usize)> = vec![];
-    for run in stops {
+    for (r, run) in stops.iter().enumerate() {
         let slice = if exact_closed(run) { &run[..run.len() - 1] } else { &run[..] };
-        for s in slice {
+        for (i, s) in slice.iter().enumerate() {
+            if !s.is_pinned() || departing(stops, r, i) {
+                continue;
+            }
             let k = s.plat_key();
             if let Some(c) = counts.iter_mut().find(|x| x.0 == k) {
                 c.1 += 1;
             } else {
                 counts.push((k, 1));
             }
-        }
-    }
-    let mut sub = |k: (u32, u8, Option<u8>)| {
-        if let Some(c) = counts.iter_mut().find(|x| x.0 == k) {
-            c.1 = c.1.saturating_sub(1);
-        }
-    };
-    let (r0, r1) = (&stops[0], &stops[1]);
-    if !r0.is_empty() && !r1.is_empty() {
-        if r0.last().zip(r1.first()).is_some_and(|(a, b)| a.same_plat(b)) {
-            sub(r1[0].plat_key());
-        }
-        if r0.first().zip(r1.last()).is_some_and(|(a, b)| a.same_plat(b)) && (r0.len() > 1 || r1.len() > 1) {
-            sub(r0[0].plat_key());
         }
     }
     counts
@@ -167,6 +198,9 @@ pub fn exact_stops_has_new_dup(net: &Network, old: &Runs, new: &Runs) -> bool {
             let r1_end = stops[1].len() - 1;
             let mut seen_dead: Vec<(u32, u8, Option<u8>)> = vec![];
             for (i, es) in stops[0].iter().enumerate() {
+                if !es.is_pinned() || departing(stops, 0, i) {
+                    continue;
+                }
                 let k = es.plat_key();
                 if seen_dead.contains(&k) {
                     continue;
@@ -176,7 +210,7 @@ pub fn exact_stops_has_new_dup(net: &Network, old: &Runs, new: &Runs) -> bool {
                     continue;
                 }
                 let in_r1_interior = stops[1].iter().enumerate().any(|(j, b)| {
-                    b.plat_key() == k && !(i == 0 && j == r1_end) && !(i == r0_end && j == 0)
+                    b.is_pinned() && !departing(stops, 1, j) && b.plat_key() == k && !(i == 0 && j == r1_end) && !(i == r0_end && j == 0)
                 });
                 if in_r1_interior {
                     seen_dead.push(k);
@@ -208,34 +242,6 @@ impl Network {
         static EMPTY: Runs = [Vec::new(), Vec::new()];
         let old = if self.line_ok(id) { self.line_runs(id) } else { &EMPTY };
         exact_stops_has_new_dup(self, old, &d.runs)
-    }
-}
-
-/// E21: when a shared end of an open two-way line becomes a through stop, its departing copy turns Auto so the router
-/// settles it, while the arriving copy keeps its pin.
-pub fn free_passed_ends(old: &Runs, new: &mut Runs) {
-    if exact_closed(&old[0]) || exact_closed(&new[0]) || old[0].len() < 2 || old[1].len() < 2 || new[0].len() < 2 || new[1].len() < 2 {
-        return;
-    }
-    for (arr_r, dep_r) in [(0, 1), (1, 0)] {
-        let arr = *old[arr_r].last().unwrap();
-        let dep = old[dep_r][0];
-        if arr.node != dep.node {
-            continue;
-        }
-        if new[arr_r].last().is_some_and(|s| s.node == dep.node) && new[dep_r][0].node == dep.node {
-            continue;
-        }
-        if !new[arr_r].iter().any(|s| s.same_plat(&arr)) {
-            continue;
-        }
-        let end = new[dep_r].len() - 1;
-        for s in &mut new[dep_r][1..end] {
-            if s.same_plat(&dep) {
-                *s = RunStop { side: EXACT_ONLY, place: None, pin: Pin::Auto, ..*s };
-                break;
-            }
-        }
     }
 }
 
@@ -293,14 +299,25 @@ pub fn remove_at(runs: &mut Runs, run: usize, idx: usize) -> bool {
 }
 
 /// Drop every stop for which `keep` is false from both runs, collapsing adjacent stops at the same node
-/// (`dedup_by_key(|s| s.node)`) and re-closing any loop run that was closed. Returns true if anything changed.
+/// (`dedup_by_key(|s| s.node)`) and re-closing any loop run that was closed. A shared end's departing copy is kept
+/// exactly when its arriving copy is, so shared ends are dropped or kept whole. Returns true if anything changed.
 pub fn drop_station(runs: &mut Runs, keep: impl Fn(&RunStop) -> bool) -> bool {
     let was_closed = [exact_closed(&runs[0]), exact_closed(&runs[1])];
-    let ends_gone = [runs[0].first(), runs[0].last()].map(|s| s.is_some_and(|s| !keep(s)));
+    let keep_dep = [0, 1].map(|r| departing(runs, r, 0).then(|| keep(runs[1 - r].last().unwrap())));
+    let keep_at = |r: usize, i: usize, s: &RunStop| if i == 0 { keep_dep[r].unwrap_or_else(|| keep(s)) } else { keep(s) };
+    let ends_gone = [
+        runs[0].first().is_some_and(|s| !keep_at(0, 0, s)),
+        runs[0].last().is_some_and(|s| !keep(s)),
+    ];
     let mut changed = false;
     for (r, run) in runs.iter_mut().enumerate() {
         let before = run.len();
-        run.retain(&keep);
+        let mut i = 0;
+        run.retain(|s| {
+            let k = keep_at(r, i, s);
+            i += 1;
+            k
+        });
         run.dedup_by_key(|s| s.node);
         if run.len() != before {
             changed = true;
@@ -634,24 +651,26 @@ pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2]
     let has_other = [!runs[1].is_empty(), !runs[0].is_empty()];
     for r in 0..2 {
         let path = &cy_runs[r];
-        let run = &mut runs[r];
-        if run.len() < 2 || path.is_empty() {
+        if runs[r].len() < 2 || path.is_empty() {
             continue;
         }
+        let dep0 = departing(runs, r, 0);
+        let pin0 = end_pin(runs, r, 0) == Pin::Pinned;
+        let run = &mut runs[r];
         // (with the other run unrouted, no way back, where the train stands first is unknown: a settled stop stays)
         let in_unknown = ins[r].is_none() && !exact_closed(run) && has_other[r] && run[0].side < 2;
-        let fill0 = !run[0].is_pinned()
+        let fill0 = !pin0
             || (exact && (run[0].side == EXACT_ONLY || (run[0].place.is_none() && net.by_track(run[0].node))));
         if fill0 && !in_unknown {
             let n0 = net.path_nodes(path[0]).0;
-            if n0 == run[0].node || (!run[0].is_pinned() && n0 == run[0].serves) {
+            if n0 == run[0].node || (!pin0 && n0 == run[0].serves) {
                 let (side, place) = net.start_stand(ins[r], path).unwrap_or((EXACT_ONLY, None));
                 let place = if net.by_track(n0) { place } else { None };
-                if !run[0].is_pinned() {
+                if !pin0 {
                     run[0].node = n0;
                     run[0].side = side;
                     run[0].place = place;
-                    if exact {
+                    if exact && !dep0 {
                         run[0].pin = Pin::Pinned;
                     }
                 } else if run[0].side == EXACT_ONLY {
@@ -918,6 +937,7 @@ pub fn simple_asymmetric(net: &Network, runs: &Runs, path: &[PathEntry], one_way
 
 /// Unify each shared end of `runs` (both ends of an open line; a balloon lap's closing and first stops) into one stop:
 /// a Pinned copy beats an Auto one, and where both are Pinned (or both Auto) the arriving copy wins.
+/// On an open line the pin is stored once, on the arriving copy; the departing copy mirrors it as `Pin::Auto`.
 pub fn share_ends(runs: &mut Runs, kind: crate::track::net::LoopKind) {
     let pick = |arr: RunStop, dep: RunStop| if !arr.is_pinned() && dep.is_pinned() { dep } else { arr };
     if exact_closed(&runs[0]) {
@@ -932,13 +952,16 @@ pub fn share_ends(runs: &mut Runs, kind: crate::track::net::LoopKind) {
         let last0 = runs[0].len() - 1;
         if runs[0][last0].node == runs[1][0].node {
             let s = pick(runs[0][last0], runs[1][0]);
-            (runs[0][last0], runs[1][0]) = (s, s);
+            (runs[0][last0], runs[1][0]) = (s, RunStop { pin: Pin::Auto, ..s });
         }
         let last1 = runs[1].len() - 1;
         if runs[1][last1].node == runs[0][0].node {
             let s = pick(runs[1][last1], runs[0][0]);
-            (runs[1][last1], runs[0][0]) = (s, s);
+            (runs[1][last1], runs[0][0]) = (s, RunStop { pin: Pin::Auto, ..s });
         }
+    } else if runs[0].len() == 1 && runs[1].len() == 1 && runs[0][0].same_plat(&runs[1][0]) {
+        runs[0][0] = pick(runs[0][0], runs[1][0]);
+        runs[1].clear();
     }
 }
 
