@@ -12246,7 +12246,7 @@
    "order": 122,
    "id": "bag",
    "name": "Baghdad",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -12303,21 +12303,38 @@
      33.6629
     ],
     "origin_by_hand": "T-3763: the zone's town (GHSL's densest pixel was a phantom, an outskirt or another town)",
-    "rebuilt_for": "T-4656"
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261207-065901",
-    "built": "2026-12-07T07:24:30",
-    "gated": "2026-11-20T04:17:12",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:43:14",
     "shipped": "2026-11-20T05:12:22",
-    "rebuilt_from": "parked",
+    "rebuilt_from": "built",
+    "claim": "20261210-141112",
     "steps": {
-     "build": 485.0,
-     "stations": 1.1,
-     "places": 4.4,
-     "routes": 146.2,
-     "merge": 1.2,
-     "everyday": 1.0
+     "build": 47.8,
+     "stations": 9.1,
+     "places": 4.5,
+     "routes": 150.3,
+     "merge": 1.5,
+     "everyday": 1.2
+    },
+    "built_sha": {
+     "json_sha256": "dd8b715435e2e1c63493ab317530ee625e3cdfab98f2406f8c034b2e92963c5c",
+     "bin_sha256": "a08e24a3b5175597ca9195cf23721fa6927ed23fa0c025f0e3f5a7532eba27a7"
+    },
+    "built_on": "e72f247efcc8dc7d",
+    "gated": "2026-12-10T14:46:48",
+    "gate": {
+     "warn": [
+      "pop_vs_fua_other 1.7454663160767232",
+      "jobs_per_resident 0.22455803002107944",
+      "top_school_cell_pupils 6000.00048828125"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "dd8b715435e2e1c63493ab317530ee625e3cdfab98f2406f8c034b2e92963c5c",
+     "bin_sha256": "a08e24a3b5175597ca9195cf23721fa6927ed23fa0c025f0e3f5a7532eba27a7"
     }
    },
    "gate_relax": {
@@ -15958,7 +15975,7 @@
    "order": 167,
    "id": "mel",
    "name": "Melbourne",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -16039,25 +16056,36 @@
       "25037944B67422185849488",
       "25037944B92127790017854"
      ]
-    }
+    },
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261030-111017",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T15:10:08",
+    "shipped": "2026-10-30T14:32:52",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 385.2,
-     "stations": 1.2,
-     "places": 7.0,
-     "routes": 466.2,
-     "merge": 2.4,
-     "nocar": 1.7,
-     "everyday": 0.9
+     "build": 187.7,
+     "stations": 33.1,
+     "places": 6.7,
+     "routes": 344.1,
+     "merge": 2.1,
+     "everyday": 1.0
     },
-    "built": "2026-10-30T11:39:34",
+    "built_sha": {
+     "json_sha256": "067bbceef791ece157b2424eb8b5af1bbb404dec1628b1c933017ce3f9efcb1e",
+     "bin_sha256": "8a9c250905b4150ae7696b056c475c6af43b9b57f5ff753ae3fd97ebaeed731a"
+    },
+    "built_on": "6574d11b43354151",
+    "gated": "2026-12-10T15:18:31",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-30T13:21:52",
-    "shipped": "2026-10-30T14:32:52"
+    "gate_sha": {
+     "json_sha256": "067bbceef791ece157b2424eb8b5af1bbb404dec1628b1c933017ce3f9efcb1e",
+     "bin_sha256": "8a9c250905b4150ae7696b056c475c6af43b9b57f5ff753ae3fd97ebaeed731a"
+    }
    }
   },
   {
@@ -17468,7 +17496,7 @@
    "order": 186,
    "id": "syd",
    "name": "Sydney",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -17553,25 +17581,36 @@
       "25037944B50548000085953"
      ],
      "why": "Greater Sydney units GHS-FUA gave other areas"
-    }
+    },
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261030-111017",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T15:08:41",
+    "shipped": "2026-10-30T14:32:52",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 618.2,
-     "stations": 1.2,
-     "places": 5.7,
-     "routes": 176.9,
-     "merge": 1.4,
-     "nocar": 1.7,
-     "everyday": 1.0
+     "build": 329.4,
+     "stations": 15.7,
+     "places": 6.7,
+     "routes": 135.7,
+     "merge": 1.5,
+     "everyday": 1.2
     },
-    "built": "2026-10-30T11:38:38",
+    "built_sha": {
+     "json_sha256": "e9e9eccc5a747df27967eb107cbb8b7f458f9fcd5cc16394a0219ee316cd02ae",
+     "bin_sha256": "b27ff14fcc89e4bb09a3b71d84a5c15a83d254a995791003228399b837b25497"
+    },
+    "built_on": "29fb6974dc4852fb",
+    "gated": "2026-12-10T15:18:31",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-30T13:21:53",
-    "shipped": "2026-10-30T14:32:52"
+    "gate_sha": {
+     "json_sha256": "e9e9eccc5a747df27967eb107cbb8b7f458f9fcd5cc16394a0219ee316cd02ae",
+     "bin_sha256": "b27ff14fcc89e4bb09a3b71d84a5c15a83d254a995791003228399b837b25497"
+    }
    }
   },
   {
@@ -26854,7 +26893,7 @@
    "order": 297,
    "id": "mou",
    "name": "Mosul",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -26896,29 +26935,41 @@
      "units": [
       "34846034B76064773860715"
      ]
-    }
+    },
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T11:58:23",
-    "gated": "2026-11-20T04:17:13",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:41:12",
     "shipped": "2026-12-06T13:15:21",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 36.1,
-     "stations": 1.1,
-     "places": 3.1,
-     "routes": 34.6,
+     "build": 40.0,
+     "stations": 8.4,
+     "places": 2.9,
+     "routes": 36.3,
      "merge": 0.9,
-     "everyday": 1.0
+     "everyday": 1.3
     },
+    "built_sha": {
+     "json_sha256": "d4dc4cb1cd0ba1704baf0decef5227e1446e85d70023c5b7f7560a06ba2f00b1",
+     "bin_sha256": "a21efd43400edb1e1c101cb0bd08cf3ee6611ddbfc39cf47e4c112f1fddb1ff3"
+    },
+    "built_on": "f1444b826a621c5f",
+    "gated": "2026-12-10T14:46:48",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.8403277622153168",
-      "pop_vs_fua 1.9365570410457598",
-      "jobs_per_resident 0.22455803016365553",
+      "pop_vs_plan 0.8409237181102877",
+      "pop_vs_fua_other 1.9379304368044765",
+      "jobs_per_resident 0.22455803005689495",
       "top_school_cell_pupils 6000.00048828125",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "d4dc4cb1cd0ba1704baf0decef5227e1446e85d70023c5b7f7560a06ba2f00b1",
+     "bin_sha256": "a21efd43400edb1e1c101cb0bd08cf3ee6611ddbfc39cf47e4c112f1fddb1ff3"
     }
    },
    "gate_relax": {
@@ -27665,7 +27716,7 @@
    "order": 307,
    "id": "bri",
    "name": "Brisbane",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -27711,25 +27762,36 @@
      "units": [
       "25037944B69715811070998"
      ]
-    }
+    },
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261030-111017",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T15:03:51",
+    "shipped": "2026-10-30T14:32:53",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 380.1,
-     "stations": 1.3,
+     "build": 84.0,
+     "stations": 8.1,
      "places": 3.7,
-     "routes": 155.1,
-     "merge": 1.5,
-     "nocar": 2.2,
-     "everyday": 1.2
+     "routes": 97.1,
+     "merge": 1.2,
+     "everyday": 1.1
     },
-    "built": "2026-10-30T11:35:15",
+    "built_sha": {
+     "json_sha256": "997ec80a1ea1dabf89d1979fbaebf55c436cebc9737de809d9339fadfc2eedcd",
+     "bin_sha256": "5a3fcfe15c98666a093d08ef3ac2d8d04947de7d7213cfb2376011a1662ec79f"
+    },
+    "built_on": "4094bcf1ad083d06",
+    "gated": "2026-12-10T15:18:31",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-30T13:21:53",
-    "shipped": "2026-10-30T14:32:53"
+    "gate_sha": {
+     "json_sha256": "997ec80a1ea1dabf89d1979fbaebf55c436cebc9737de809d9339fadfc2eedcd",
+     "bin_sha256": "5a3fcfe15c98666a093d08ef3ac2d8d04947de7d7213cfb2376011a1662ec79f"
+    }
    }
   },
   {
@@ -28082,7 +28144,7 @@
    "order": 313,
    "id": "bas",
    "name": "Basra",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -28127,21 +28189,38 @@
       "34846034B64994125853328"
      ]
     },
-    "rebuilt_for": "T-4656"
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261207-065901",
-    "built": "2026-12-07T07:22:29",
-    "gated": "2026-11-20T04:17:14",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:41:11",
     "shipped": "2026-11-20T05:12:23",
-    "rebuilt_from": "parked",
+    "rebuilt_from": "built",
+    "claim": "20261210-141112",
     "steps": {
-     "build": 478.4,
-     "stations": 0.9,
-     "places": 2.0,
-     "routes": 33.3,
+     "build": 38.4,
+     "stations": 13.4,
+     "places": 2.1,
+     "routes": 31.9,
      "merge": 0.8,
-     "everyday": 1.0
+     "everyday": 1.1
+    },
+    "built_sha": {
+     "json_sha256": "9c8c8f1274c819e7e504f2a0485fad8a4cc6c54b98a50c0fe81c71e996d5708d",
+     "bin_sha256": "18780f954b56c354b66cc4428522a40fb64072749dc18444f964ba17e6d26121"
+    },
+    "built_on": "878d7dd0ebd17bd3",
+    "gated": "2026-12-10T14:46:48",
+    "gate": {
+     "warn": [
+      "pop_vs_fua_other 1.6404630916268612",
+      "jobs_per_resident 0.22455803009800848",
+      "top_school_cell_pupils 6000.00048828125"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "9c8c8f1274c819e7e504f2a0485fad8a4cc6c54b98a50c0fe81c71e996d5708d",
+     "bin_sha256": "18780f954b56c354b66cc4428522a40fb64072749dc18444f964ba17e6d26121"
     }
    },
    "gate_relax": {
@@ -31897,7 +31976,7 @@
    "order": 366,
    "id": "erb",
    "name": "Erbil",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -31939,26 +32018,38 @@
      "units": [
       "34846034B86944625469149"
      ]
-    }
+    },
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T11:58:39",
-    "gated": "2026-11-20T04:17:14",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:41:19",
     "shipped": "2026-12-06T13:15:22",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 38.7,
-     "stations": 0.9,
-     "places": 2.3,
-     "routes": 48.5,
-     "merge": 0.8,
+     "build": 39.6,
+     "stations": 2.2,
+     "places": 2.2,
+     "routes": 48.3,
+     "merge": 0.9,
      "everyday": 1.0
     },
+    "built_sha": {
+     "json_sha256": "387815b4eb8c4ae18ce280f6bcc5e2c842b8c0d22c515741dde9ba0f17dba7c7",
+     "bin_sha256": "e8f658b645f2076b7e369adde0264bb2f559c0e985e439800a8439036cf0e43a"
+    },
+    "built_on": "051b823779f71b96",
+    "gated": "2026-12-10T14:46:48",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.3412870738272906",
-      "jobs_per_resident 0.22455802954370377"
+      "pop_vs_fua_other 1.3412870738272906",
+      "jobs_per_resident 0.22455802985335227"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "387815b4eb8c4ae18ce280f6bcc5e2c842b8c0d22c515741dde9ba0f17dba7c7",
+     "bin_sha256": "e8f658b645f2076b7e369adde0264bb2f559c0e985e439800a8439036cf0e43a"
     }
    },
    "gate_relax": {
@@ -33144,7 +33235,7 @@
    "order": 381,
    "id": "alh",
    "name": "Al Hillah",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -33180,27 +33271,39 @@
     ],
     "fua": [
      3207
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T11:59:11",
-    "gated": "2026-11-20T04:17:15",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:42:08",
     "shipped": "2026-12-06T13:15:23",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 20.5,
-     "stations": 0.9,
-     "places": 1.8,
-     "routes": 24.9,
-     "merge": 0.8,
+     "build": 23.1,
+     "stations": 3.8,
+     "places": 1.9,
+     "routes": 23.8,
+     "merge": 0.9,
      "everyday": 1.0
     },
+    "built_sha": {
+     "json_sha256": "47de975e2215b58f103608f5723a89f58cb50e54de4a9be9aaffb2b63103c702",
+     "bin_sha256": "85e3b78a45d5b5dd4f8b1244c1f4eef658e74b85a0001f79c83776f64d4079ec"
+    },
+    "built_on": "8d685689f589a76b",
+    "gated": "2026-12-10T14:46:48",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.6347044358853864",
+      "pop_vs_fua_other 1.6347044358853864",
       "jobs_per_resident 0.2245580299696678",
       "top_school_cell_pupils 6000.0"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "47de975e2215b58f103608f5723a89f58cb50e54de4a9be9aaffb2b63103c702",
+     "bin_sha256": "85e3b78a45d5b5dd4f8b1244c1f4eef658e74b85a0001f79c83776f64d4079ec"
     }
    },
    "gate_relax": {
@@ -36301,7 +36404,7 @@
    "order": 417,
    "id": "aln",
    "name": "Al-Najaf",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -36338,21 +36441,38 @@
     "fua": [
      3453
     ],
-    "rebuilt_for": "T-4656"
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261207-065901",
-    "built": "2026-12-07T07:22:28",
-    "gated": "2026-11-20T04:17:15",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:42:18",
     "shipped": "2026-11-20T05:12:27",
-    "rebuilt_from": "parked",
+    "rebuilt_from": "built",
+    "claim": "20261210-141112",
     "steps": {
-     "build": 480.7,
-     "stations": 1.0,
-     "places": 2.0,
-     "routes": 31.9,
+     "build": 31.5,
+     "stations": 2.3,
+     "places": 1.9,
+     "routes": 26.0,
      "merge": 0.9,
      "everyday": 1.0
+    },
+    "built_sha": {
+     "json_sha256": "9e1263e4af0ac40c6f88ae5cddd038f9fc3d22c7250f1290a21450bb099d1947",
+     "bin_sha256": "7aac0e7beabe20c9d0d50a311e8c7375288921bbd708a5fa0091bd6ad54ac82b"
+    },
+    "built_on": "bb669990be937791",
+    "gated": "2026-12-10T14:46:48",
+    "gate": {
+     "warn": [
+      "pop_vs_fua_other 1.5475234750137772",
+      "jobs_per_resident 0.22455803036002195",
+      "top_school_cell_pupils 6000.00048828125"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "9e1263e4af0ac40c6f88ae5cddd038f9fc3d22c7250f1290a21450bb099d1947",
+     "bin_sha256": "7aac0e7beabe20c9d0d50a311e8c7375288921bbd708a5fa0091bd6ad54ac82b"
     }
    },
    "gate_relax": {
@@ -38870,7 +38990,7 @@
    "order": 451,
    "id": "kir",
    "name": "Kirkuk",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -38913,21 +39033,40 @@
       "34846034B46783343918511"
      ]
     },
-    "rebuilt_for": "T-4656"
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261207-065901",
-    "built": "2026-12-07T07:22:30",
-    "gated": "2026-11-20T04:17:16",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:42:21",
     "shipped": "2026-11-20T05:12:27",
-    "rebuilt_from": "parked",
+    "rebuilt_from": "built",
+    "claim": "20261210-141112",
     "steps": {
-     "build": 477.5,
-     "stations": 0.9,
-     "places": 2.1,
-     "routes": 35.0,
-     "merge": 0.9,
-     "everyday": 1.0
+     "build": 25.6,
+     "stations": 5.2,
+     "places": 2.0,
+     "routes": 25.6,
+     "merge": 1.1,
+     "everyday": 1.2
+    },
+    "built_sha": {
+     "json_sha256": "7b43845e743924411d397fd9718022fda22e1bb346bf78f371f68aac1cb5b2a4",
+     "bin_sha256": "e74223874f6aaa17917d513177386be1c9be5055e393b7ae8d5977c6161ed7cf"
+    },
+    "built_on": "c13c3429134132dd",
+    "gated": "2026-12-10T14:46:48",
+    "gate": {
+     "warn": [
+      "pop_vs_fua_other 1.6836653092697234",
+      "jobs_per_resident 0.22455803019833162",
+      "top_school_cell_pupils 5562.044921875",
+      "drive_factor_median 2.0200555277086965",
+      "road_snap_median_m 307.7"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "7b43845e743924411d397fd9718022fda22e1bb346bf78f371f68aac1cb5b2a4",
+     "bin_sha256": "e74223874f6aaa17917d513177386be1c9be5055e393b7ae8d5977c6161ed7cf"
     }
    },
    "gate_relax": {
@@ -40689,7 +40828,7 @@
    "order": 479,
    "id": "kal",
    "name": "Karbala",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -40731,28 +40870,39 @@
      "units": [
       "34846034B94422481549269"
      ]
-    }
+    },
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T11:59:59",
-    "gated": "2026-11-20T04:17:17",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:42:56",
     "shipped": "2026-12-06T13:15:24",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 22.6,
-     "stations": 1.0,
-     "places": 2.0,
-     "routes": 17.5,
-     "merge": 0.8,
-     "everyday": 1.1
+     "build": 24.5,
+     "stations": 1.4,
+     "places": 1.8,
+     "routes": 16.6,
+     "merge": 1.0,
+     "everyday": 1.0
     },
+    "built_sha": {
+     "json_sha256": "198f58a3f6ae96fd183ce7f0a751e2a93e387163962ae55475b8198397315efa",
+     "bin_sha256": "c142b2512205e73e73d1f3f68d56ac3845f20a2e7ae5e4725bcdc1037a735964"
+    },
+    "built_on": "708ca952ec089ba8",
+    "gated": "2026-12-10T14:46:48",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.4742799011575598",
-      "jobs_per_resident 0.22455803037093602",
-      "top_zone_jobs_share 0.14904732664733233",
-      "top_school_cell_pupils 5501.16162109375"
+      "pop_vs_fua_other 1.4742799011621146",
+      "jobs_per_resident 0.22455803062806298",
+      "top_school_cell_pupils 5509.5732421875"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "198f58a3f6ae96fd183ce7f0a751e2a93e387163962ae55475b8198397315efa",
+     "bin_sha256": "c142b2512205e73e73d1f3f68d56ac3845f20a2e7ae5e4725bcdc1037a735964"
     }
    },
    "gate_relax": {
@@ -43183,7 +43333,7 @@
    "order": 516,
    "id": "duo",
    "name": "Duhok",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -43227,31 +43377,42 @@
      42.8392,
      36.8601
     ],
-    "origin_by_hand": "T-3763: the zone's town (GHSL's densest pixel was a phantom, an outskirt or another town)"
+    "origin_by_hand": "T-3763: the zone's town (GHSL's densest pixel was a phantom, an outskirt or another town)",
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:00:10",
-    "gated": "2026-11-20T04:17:17",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:43:06",
     "shipped": "2026-12-06T13:15:24",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 22.9,
-     "stations": 1.0,
+     "build": 24.4,
+     "stations": 5.7,
      "places": 1.9,
-     "routes": 13.8,
-     "merge": 0.9,
-     "everyday": 1.2
+     "routes": 13.1,
+     "merge": 0.8,
+     "everyday": 1.0
     },
+    "built_sha": {
+     "json_sha256": "0f32fa9dbbe9f278ff11d61d71ceda2ab82af3bb58861448c4a1609ec034e151",
+     "bin_sha256": "833601c51891c45daecdecdcbe33c92443f2479ab8d3947748e72ed8649558c1"
+    },
+    "built_on": "8b445623d7406d57",
+    "gated": "2026-12-10T14:46:48",
     "gate": {
      "warn": [
       "pop_vs_plan 0.49857637635079166",
-      "pop_vs_fua 1.3556532995513442",
+      "pop_vs_fua_other 1.3556532995513442",
       "pop_vs_ghsl_other 0.4991738197158808",
       "jobs_per_resident 0.22455803038674405",
-      "top_zone_jobs_share 0.1367692695470781",
       "top_school_cell_pupils 6000.00048828125",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "0f32fa9dbbe9f278ff11d61d71ceda2ab82af3bb58861448c4a1609ec034e151",
+     "bin_sha256": "833601c51891c45daecdecdcbe33c92443f2479ab8d3947748e72ed8649558c1"
     }
    },
    "gate_relax": {
@@ -374628,7 +374789,7 @@
    "id": "alw",
    "name": "Al-Diwaniya",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -374667,21 +374828,29 @@
      "Al-Shamiya",
      "Afaq",
      "Al-Hamza"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:00:32",
-    "gated": "2026-11-20T04:17:18",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:43:25",
     "shipped": "2026-12-06T13:15:25",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 22.4,
-     "stations": 1.0,
-     "places": 2.0,
-     "routes": 27.3,
-     "merge": 0.9,
+     "build": 23.9,
+     "stations": 8.5,
+     "places": 1.8,
+     "routes": 26.0,
+     "merge": 1.0,
      "everyday": 1.0
     },
+    "built_sha": {
+     "json_sha256": "002930b43ec94788506620e1b0d28cfcfc393e9e738ac9258e2b18b203ab5342",
+     "bin_sha256": "eed877c491a1f8daac9c6affe9142ae5f35a7e39bf980192001fe5646715692b"
+    },
+    "built_on": "87aece1e7596217f",
+    "gated": "2026-12-10T14:46:48",
     "gate": {
      "warn": [
       "pop_vs_plan 0.763355385457029",
@@ -374691,6 +374860,10 @@
       "road_snap_median_m 563.7",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "002930b43ec94788506620e1b0d28cfcfc393e9e738ac9258e2b18b203ab5342",
+     "bin_sha256": "eed877c491a1f8daac9c6affe9142ae5f35a7e39bf980192001fe5646715692b"
     }
    },
    "gate_relax": {
@@ -374702,7 +374875,7 @@
    "id": "akx",
    "name": "Al-Kut",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -374744,21 +374917,40 @@
      "Al-Hai",
      "Badra"
     ],
-    "rebuilt_for": "T-4656"
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261207-065901",
-    "built": "2026-12-07T07:23:45",
-    "gated": "2026-11-20T04:17:18",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:44:25",
     "shipped": "2026-11-20T05:12:30",
-    "rebuilt_from": "parked",
+    "rebuilt_from": "built",
+    "claim": "20261210-141112",
     "steps": {
-     "build": 24.6,
-     "stations": 1.0,
-     "places": 2.0,
-     "routes": 45.1,
+     "build": 30.4,
+     "stations": 7.8,
+     "places": 1.9,
+     "routes": 44.7,
      "merge": 1.2,
      "everyday": 1.0
+    },
+    "built_sha": {
+     "json_sha256": "c77904a53ac606e0da564932ebcdb9505bf8817f19115a9d40238778e810e580",
+     "bin_sha256": "39eaf51bb23e17853c682694709732c8c31713ea2dba50f3d1ff099545c4f9b6"
+    },
+    "built_on": "e88806668411491b",
+    "gated": "2026-12-10T14:51:03",
+    "gate": {
+     "warn": [
+      "jobs_per_resident 0.22455803010531677",
+      "top_school_cell_pupils 6000.0",
+      "drive_factor_median 2.0518667734879767",
+      "road_snap_median_m 410.9",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "c77904a53ac606e0da564932ebcdb9505bf8817f19115a9d40238778e810e580",
+     "bin_sha256": "39eaf51bb23e17853c682694709732c8c31713ea2dba50f3d1ff099545c4f9b6"
     }
    },
    "gate_relax": {
@@ -374770,7 +374962,7 @@
    "id": "akl",
    "name": "Al-Kahla",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -374813,29 +375005,40 @@
      "Qalat Saleh",
      "Ali Al-Gharbi",
      "Al-Amara"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:01:02",
-    "gated": "2026-11-20T04:17:19",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:44:07",
     "shipped": "2026-12-06T13:15:26",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 23.6,
-     "stations": 0.9,
-     "places": 1.7,
-     "routes": 22.2,
-     "merge": 0.9,
-     "everyday": 1.0
+     "build": 25.8,
+     "stations": 8.0,
+     "places": 1.8,
+     "routes": 21.6,
+     "merge": 1.2,
+     "everyday": 1.1
     },
+    "built_sha": {
+     "json_sha256": "66a05491621c2ca01f97d32cd08b958d842f27d5233d840005f2696d32fedc95",
+     "bin_sha256": "fc40cc0948951ff4e06b324db7baa08f9e025d70690bc2648d793f72e493cd7c"
+    },
+    "built_on": "247f4f7620a65a94",
+    "gated": "2026-12-10T14:51:03",
     "gate": {
      "warn": [
-      "jobs_per_resident 0.22455803041860814",
-      "top_zone_jobs_share 0.17210056880583827",
+      "jobs_per_resident 0.2245580302928633",
       "top_school_cell_pupils 6000.0",
       "road_snap_median_m 367.9",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "66a05491621c2ca01f97d32cd08b958d842f27d5233d840005f2696d32fedc95",
+     "bin_sha256": "fc40cc0948951ff4e06b324db7baa08f9e025d70690bc2648d793f72e493cd7c"
     }
    },
    "gate_relax": {
@@ -374847,7 +375050,7 @@
    "id": "aly",
    "name": "Al-Sulaymaniyah",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -374886,28 +375089,39 @@
      "Dokan",
      "Sharbazher",
      "Derbendikhan"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:01:36",
-    "gated": "2026-11-20T04:17:20",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:44:44",
     "shipped": "2026-12-06T13:15:26",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 29.4,
-     "stations": 0.9,
-     "places": 2.4,
-     "routes": 27.5,
+     "build": 44.5,
+     "stations": 11.2,
+     "places": 2.6,
+     "routes": 27.3,
      "merge": 0.9,
      "everyday": 1.1
     },
+    "built_sha": {
+     "json_sha256": "ad4709251b815120ebf279aded8583510ba55a603f35cac26d1ff0375a117058",
+     "bin_sha256": "e838870e48a2514b26324d8db8edf0ea15ff254cefaf27d9650c648caf067581"
+    },
+    "built_on": "22bee4bffc96efb5",
+    "gated": "2026-12-10T14:51:03",
     "gate": {
      "warn": [
       "jobs_per_resident 0.22455803069141736",
-      "top_zone_jobs_share 0.12177838912257198",
       "top_school_cell_pupils 6000.0",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "ad4709251b815120ebf279aded8583510ba55a603f35cac26d1ff0375a117058",
+     "bin_sha256": "e838870e48a2514b26324d8db8edf0ea15ff254cefaf27d9650c648caf067581"
     }
    },
    "gate_relax": {
@@ -374919,7 +375133,7 @@
    "id": "bcj",
    "name": "Balad",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -374965,21 +375179,29 @@
      44.1452,
      34.0101
     ],
-    "origin_by_hand": "T-3763: the zone's town (GHSL's densest pixel was a phantom, an outskirt or another town)"
+    "origin_by_hand": "T-3763: the zone's town (GHSL's densest pixel was a phantom, an outskirt or another town)",
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:01:58",
-    "gated": "2026-11-20T04:17:20",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:44:58",
     "shipped": "2026-12-06T13:15:27",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 36.6,
-     "stations": 0.9,
-     "places": 2.4,
-     "routes": 35.0,
+     "build": 38.5,
+     "stations": 13.8,
+     "places": 2.5,
+     "routes": 34.2,
      "merge": 1.2,
-     "everyday": 0.9
+     "everyday": 1.1
     },
+    "built_sha": {
+     "json_sha256": "28e9369eafe080b9768c63076248cdd6735a923ce153510f0aa8b858211f69b6",
+     "bin_sha256": "40b7e9d344fcfab1b3177a848bcea599cc90ff71b80fb6cda8b05b15ec4529bb"
+    },
+    "built_on": "468f1c027d73cdc1",
+    "gated": "2026-12-10T14:51:03",
     "gate": {
      "warn": [
       "jobs_per_resident 0.22455802981351294",
@@ -374987,6 +375209,10 @@
       "road_snap_median_m 333.4",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "28e9369eafe080b9768c63076248cdd6735a923ce153510f0aa8b858211f69b6",
+     "bin_sha256": "40b7e9d344fcfab1b3177a848bcea599cc90ff71b80fb6cda8b05b15ec4529bb"
     }
    },
    "gate_relax": {
@@ -374998,7 +375224,7 @@
    "id": "aqr",
    "name": "Aqra",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -375045,26 +375271,38 @@
      "Pshdar",
      "Rania",
      "Al-Zibar"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:10:02",
-    "gated": "2026-11-20T04:17:21",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:49:17",
     "shipped": "2026-12-06T13:15:37",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 44.9,
-     "stations": 1.6,
-     "places": 4.7,
-     "routes": 74.7,
-     "merge": 1.2,
+     "build": 44.4,
+     "stations": 17.1,
+     "places": 3.6,
+     "routes": 57.8,
+     "merge": 1.1,
      "everyday": 1.0
     },
+    "built_sha": {
+     "json_sha256": "47b396548ae9366bfb2d5f680652c5f0744782740a09db5dbc69281a40385693",
+     "bin_sha256": "be945c016c4b3c49ad80d1134933d3e8b1ddc4e66d066231c9a840329f5e9a2f"
+    },
+    "built_on": "ee788c2df54192bd",
+    "gated": "2026-12-10T14:54:37",
     "gate": {
      "warn": [
-      "jobs_per_resident 0.22455802989549695",
+      "jobs_per_resident 0.22455803030291469",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "47b396548ae9366bfb2d5f680652c5f0744782740a09db5dbc69281a40385693",
+     "bin_sha256": "be945c016c4b3c49ad80d1134933d3e8b1ddc4e66d066231c9a840329f5e9a2f"
     }
    },
    "gate_relax": {
@@ -375076,7 +375314,7 @@
    "id": "ard",
    "name": "Al-Ramadi",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -375115,26 +375353,38 @@
      "Heet",
      "Haditha",
      "Ana"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:11:56",
-    "gated": "2026-11-20T04:17:22",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:48:52",
     "shipped": "2026-12-06T13:15:38",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 51.5,
-     "stations": 0.9,
-     "places": 1.8,
-     "routes": 23.1,
+     "build": 52.4,
+     "stations": 21.7,
+     "places": 1.9,
+     "routes": 23.7,
      "merge": 0.8,
-     "everyday": 0.8
+     "everyday": 1.0
     },
+    "built_sha": {
+     "json_sha256": "7e98b558e05ad976a3a4ae10da38418ae25341f88e2bd4ecf331b882ef8808da",
+     "bin_sha256": "e06eff478e5c63d0844539f14bb6bab61141a19b2a3a8622ee3cadf0b8536d6c"
+    },
+    "built_on": "3dd85ee5a7d4d3ab",
+    "gated": "2026-12-10T14:54:37",
     "gate": {
      "warn": [
       "jobs_per_resident 0.22455803049862225",
       "top_school_cell_pupils 6000.0"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "7e98b558e05ad976a3a4ae10da38418ae25341f88e2bd4ecf331b882ef8808da",
+     "bin_sha256": "e06eff478e5c63d0844539f14bb6bab61141a19b2a3a8622ee3cadf0b8536d6c"
     }
    },
    "gate_relax": {
@@ -375146,7 +375396,7 @@
    "id": "zak",
    "name": "Zakho",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -375179,29 +375429,40 @@
     "zone": "T-723",
     "unit_names": [
      "Zakho"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:02:10",
-    "gated": "2026-11-20T04:17:22",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:45:19",
     "shipped": "2026-12-06T13:15:28",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 18.6,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 8.2,
-     "merge": 0.8,
-     "everyday": 1.0
+     "build": 21.0,
+     "stations": 2.9,
+     "places": 1.8,
+     "routes": 6.8,
+     "merge": 0.7,
+     "everyday": 0.9
     },
+    "built_sha": {
+     "json_sha256": "d414aaf582d6869929edaa914e807113a13dfdc60572e399ede67819b429d1c7",
+     "bin_sha256": "f88bf7efa4f2253e3b57efc34e7908a286baf94f2a0fac8b517a97b8764fc409"
+    },
+    "built_on": "70264e295b276bb4",
+    "gated": "2026-12-10T14:51:03",
     "gate": {
      "warn": [
       "pop_vs_plan 0.37523908379788506",
       "pop_vs_ghsl_other 0.37414562539618196",
       "jobs_per_resident 0.22455803007035538",
-      "top_zone_jobs_share 0.21257751474713474",
       "fleet_range 2"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "d414aaf582d6869929edaa914e807113a13dfdc60572e399ede67819b429d1c7",
+     "bin_sha256": "f88bf7efa4f2253e3b57efc34e7908a286baf94f2a0fac8b517a97b8764fc409"
     }
    },
    "gate_relax": {
@@ -375215,7 +375476,7 @@
    "id": "asm",
    "name": "Al-Samawa",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -375254,30 +375515,41 @@
      "Al-Rumaitha",
      "Al-Khidhir",
      "Al-Salman"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:03:09",
-    "gated": "2026-11-20T04:17:23",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:46:15",
     "shipped": "2026-12-06T13:15:29",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 31.4,
-     "stations": 1.0,
-     "places": 1.9,
-     "routes": 30.8,
-     "merge": 1.7,
-     "everyday": 1.6
+     "build": 39.0,
+     "stations": 5.4,
+     "places": 1.8,
+     "routes": 26.2,
+     "merge": 1.0,
+     "everyday": 1.1
     },
+    "built_sha": {
+     "json_sha256": "4b1022435c1fdf43aa82f75152e1a18eb2159dc9f69580fe1e997877a8c95e99",
+     "bin_sha256": "2c63c4d681baefbc167116683393cae189448af2959aaac206dc4f37662e68de"
+    },
+    "built_on": "2169b8d86b2252d2",
+    "gated": "2026-12-10T14:51:03",
     "gate": {
      "warn": [
-      "area_km2 51695.92289346545",
-      "jobs_per_resident 0.22455803132705926",
-      "top_zone_jobs_share 0.1523778910300655",
+      "area_km2 52703.42449265192",
+      "jobs_per_resident 0.22455802979862885",
       "top_school_cell_pupils 6000.00048828125",
-      "road_snap_median_m 319.2",
+      "road_snap_median_m 323.9",
       "fleet_range 2"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "4b1022435c1fdf43aa82f75152e1a18eb2159dc9f69580fe1e997877a8c95e99",
+     "bin_sha256": "2c63c4d681baefbc167116683393cae189448af2959aaac206dc4f37662e68de"
     }
    },
    "gate_relax": {
@@ -375289,7 +375561,7 @@
    "id": "tlf",
    "name": "Telafar",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -375326,28 +375598,40 @@
      "Telafar",
      "Sinjar",
      "Al-Baaj"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:03:14",
-    "gated": "2026-11-20T04:17:24",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:46:27",
     "shipped": "2026-12-06T13:15:29",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 27.6,
-     "stations": 1.1,
+     "build": 32.1,
+     "stations": 6.3,
      "places": 2.0,
-     "routes": 29.8,
-     "merge": 1.0,
-     "everyday": 1.0
+     "routes": 22.9,
+     "merge": 1.2,
+     "everyday": 1.1
     },
+    "built_sha": {
+     "json_sha256": "f87818826355df3464717d9c0bb53e7975aa00c017b9d3c8d2a41b2eb1cbf05f",
+     "bin_sha256": "b2d9a5a74a36682c5c0f42bdb91e59db71adf79df4ccff13172cf1c9f26296eb"
+    },
+    "built_on": "9e976a8c37affd5d",
+    "gated": "2026-12-10T14:51:03",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.8401148711351837",
-      "jobs_per_resident 0.2245580302112388",
+      "pop_vs_plan 0.8439666247607109",
+      "jobs_per_resident 0.22455803083987816",
       "top_school_cell_pupils 6000.0",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "f87818826355df3464717d9c0bb53e7975aa00c017b9d3c8d2a41b2eb1cbf05f",
+     "bin_sha256": "b2d9a5a74a36682c5c0f42bdb91e59db71adf79df4ccff13172cf1c9f26296eb"
     }
    },
    "gate_relax": {
@@ -375359,7 +375643,7 @@
    "id": "aas",
    "name": "Al-Nasiriya",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -375392,27 +375676,38 @@
     "zone": "T-723",
     "unit_names": [
      "Al-Nasiriya"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:03:46",
-    "gated": "2026-11-20T04:17:24",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:46:58",
     "shipped": "2026-12-06T13:15:30",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 19.6,
-     "stations": 1.1,
-     "places": 1.8,
-     "routes": 10.6,
+     "build": 23.9,
+     "stations": 2.4,
+     "places": 1.7,
+     "routes": 11.0,
      "merge": 0.7,
-     "everyday": 0.9
+     "everyday": 1.0
     },
+    "built_sha": {
+     "json_sha256": "bd78031d0eede5806f02ac62bc31e65133f7cb4eca61929e4f482944de30a425",
+     "bin_sha256": "473b139b80cb9402d5a3dddc87bc78dabfcdc5da53cc93e7100d0266071bc2b1"
+    },
+    "built_on": "9a9e56f47af54d56",
+    "gated": "2026-12-10T14:51:03",
     "gate": {
      "warn": [
       "jobs_per_resident 0.22455802950694564",
-      "top_zone_jobs_share 0.16878473881725134",
       "top_school_cell_pupils 6000.0"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "bd78031d0eede5806f02ac62bc31e65133f7cb4eca61929e4f482944de30a425",
+     "bin_sha256": "473b139b80cb9402d5a3dddc87bc78dabfcdc5da53cc93e7100d0266071bc2b1"
     }
    },
    "gate_relax": {
@@ -375424,7 +375719,7 @@
    "id": "aki",
    "name": "Al-Khalis",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -375463,27 +375758,39 @@
      "Kalar",
      "Khanaqin",
      "Kifri"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:04:26",
-    "gated": "2026-11-20T04:17:25",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:47:42",
     "shipped": "2026-12-06T13:15:31",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 31.5,
-     "stations": 1.0,
-     "places": 2.8,
-     "routes": 31.7,
-     "merge": 1.5,
-     "everyday": 1.5
+     "build": 31.8,
+     "stations": 6.1,
+     "places": 2.7,
+     "routes": 30.0,
+     "merge": 1.2,
+     "everyday": 1.1
     },
+    "built_sha": {
+     "json_sha256": "8daef14d8f122716d706ff268530bf43ccb61fd807584d9af7d0d683d0096b47",
+     "bin_sha256": "cf42d4ea3502e31588bcdcaf83a0d11a788a0a32fe0dab56042ecc17f7ec0826"
+    },
+    "built_on": "15ddb74b4609a6c5",
+    "gated": "2026-12-10T14:51:03",
     "gate": {
      "warn": [
       "pop_vs_plan 1.28515925779059",
       "jobs_per_resident 0.22455803071409314",
       "top_school_cell_pupils 6000.0"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "8daef14d8f122716d706ff268530bf43ccb61fd807584d9af7d0d683d0096b47",
+     "bin_sha256": "cf42d4ea3502e31588bcdcaf83a0d11a788a0a32fe0dab56042ecc17f7ec0826"
     }
    },
    "gate_relax": {
@@ -375495,7 +375802,7 @@
    "id": "ahs",
    "name": "Al-Hashimiya",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -375532,30 +375839,42 @@
      "Al-Hashimiya",
      "Al-Mussyab",
      "Al-Mahaweel"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:05:04",
-    "gated": "2026-11-20T04:17:25",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:48:10",
     "shipped": "2026-12-06T13:15:31",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 29.0,
-     "stations": 1.1,
-     "places": 2.1,
-     "routes": 41.4,
-     "merge": 0.9,
+     "build": 29.7,
+     "stations": 3.3,
+     "places": 2.0,
+     "routes": 32.8,
+     "merge": 1.0,
      "everyday": 1.0
     },
+    "built_sha": {
+     "json_sha256": "28eaace2cca74986a8305c22439c3f42399e57be31131894b3bc8219203f11f4",
+     "bin_sha256": "5429c2cf2b8dfcad5a43254e366ba029d9862077d542d64226b3f5579821072a"
+    },
+    "built_on": "a0f3c75cedd51915",
+    "gated": "2026-12-10T14:51:03",
     "gate": {
      "warn": [
-      "pop_vs_plan 1.5880321877625854",
-      "pop_vs_ghsl_other 1.7440568122693167",
-      "jobs_per_resident 0.22455803055990878",
+      "pop_vs_plan 1.588032188414011",
+      "pop_vs_ghsl_other 1.744056812984745",
+      "jobs_per_resident 0.22455803055418058",
       "top_school_cell_pupils 6000.0",
       "road_snap_median_m 396.5",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "28eaace2cca74986a8305c22439c3f42399e57be31131894b3bc8219203f11f4",
+     "bin_sha256": "5429c2cf2b8dfcad5a43254e366ba029d9862077d542d64226b3f5579821072a"
     }
    },
    "gate_relax": {
@@ -375568,7 +375887,7 @@
    "id": "afl",
    "name": "Al-Falluja",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -375601,29 +375920,40 @@
     "zone": "T-723",
     "unit_names": [
      "Al-Falluja"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:05:18",
-    "gated": "2026-11-20T04:17:26",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:48:37",
     "shipped": "2026-12-06T13:15:32",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 23.8,
-     "stations": 1.1,
-     "places": 2.0,
-     "routes": 20.3,
+     "build": 23.2,
+     "stations": 5.8,
+     "places": 1.8,
+     "routes": 20.9,
      "merge": 0.8,
-     "everyday": 0.9
+     "everyday": 1.1
     },
+    "built_sha": {
+     "json_sha256": "eb0635b8afb4d104dd4aa3b8b4071337222a3c4dc7764f2b5cf28ea090f2fb47",
+     "bin_sha256": "297fd4f6c719ce0342ee8f39f9b6860373bc18d84f7fd12c2c7158ad0500ac25"
+    },
+    "built_on": "ac094aeb9474e984",
+    "gated": "2026-12-10T14:54:37",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "jobs_per_resident 0.224558030411836",
-      "top_zone_jobs_share 0.1376327223707294",
+      "jobs_per_resident 0.22455803015810208",
       "top_school_cell_pupils 6000.0",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "eb0635b8afb4d104dd4aa3b8b4071337222a3c4dc7764f2b5cf28ea090f2fb47",
+     "bin_sha256": "297fd4f6c719ce0342ee8f39f9b6860373bc18d84f7fd12c2c7158ad0500ac25"
     }
    },
    "gate_relax": {
@@ -375635,7 +375965,7 @@
    "id": "azu",
    "name": "Al-Zubair",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -375668,27 +375998,39 @@
     "zone": "T-723",
     "unit_names": [
      "Al-Zubair"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:05:55",
-    "gated": "2026-11-20T04:17:27",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:48:58",
     "shipped": "2026-12-06T13:15:33",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 21.9,
-     "stations": 0.9,
-     "places": 1.7,
-     "routes": 17.5,
+     "build": 24.2,
+     "stations": 1.6,
+     "places": 1.9,
+     "routes": 17.4,
      "merge": 0.8,
-     "everyday": 0.9
+     "everyday": 1.1
     },
+    "built_sha": {
+     "json_sha256": "db5bce9248135c094ee98e07f9b33c8da17d82f0220b95386f96d1fadef1a684",
+     "bin_sha256": "bcf56b30a1096880ebf4325c6cab98697e8a9986a7a24fc3d16765f7f8cf62af"
+    },
+    "built_on": "450dfdedc556ed7d",
+    "gated": "2026-12-10T14:54:37",
     "gate": {
      "warn": [
-      "jobs_per_resident 0.2245580300292702",
+      "jobs_per_resident 0.22455802967210597",
       "road_snap_median_m 385.5",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "db5bce9248135c094ee98e07f9b33c8da17d82f0220b95386f96d1fadef1a684",
+     "bin_sha256": "bcf56b30a1096880ebf4325c6cab98697e8a9986a7a24fc3d16765f7f8cf62af"
     }
    },
    "gate_relax": {
@@ -375700,7 +376042,7 @@
    "id": "aht",
    "name": "Al-Shatra",
    "kind": "zone",
-   "status": "shipped",
+   "status": "parked",
    "region": "world",
    "countries": [
     "IRQ"
@@ -375733,29 +376075,41 @@
     "zone": "T-723",
     "unit_names": [
      "Al-Shatra"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:05:50",
-    "gated": "2026-11-20T04:17:27",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:51:59",
     "shipped": "2026-12-06T13:15:34",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 15.5,
-     "stations": 0.9,
+     "build": 18.8,
+     "stations": 1.1,
      "places": 1.7,
-     "routes": 7.5,
+     "routes": 7.9,
      "merge": 0.8,
      "everyday": 1.1
     },
+    "built_sha": {
+     "json_sha256": "d199a30961729528379843e8a8c76a521adc1c22136613f594af5f87e89f58bc",
+     "bin_sha256": "0a382ebe31b462c9eb620da887fdcccaf47ac50d6a55f045809ffa727b3919e2"
+    },
+    "built_on": "ca5eefbe10dfcff2",
+    "reason": "gate: browser None failed: ['no page errors']",
     "gate": {
+     "fail": [
+      "browser None failed: ['no page errors']"
+     ],
      "warn": [
       "jobs_per_resident 0.2245580290999284",
-      "top_zone_jobs_share 0.16728984211774367",
       "top_school_cell_pupils 6000.0",
       "fleet_range 1"
      ]
-    }
+    },
+    "parked": "2026-12-10T14:57:21",
+    "ran_on": "f5a1685a778b079d"
    },
    "gate_relax": {
     "jobs_per_resident": "T-3763: the World Bank's (ILO modelled) employment figure for Iraq, 0.225 a resident in 2025, as Palestine's 0.208 (T-2964)"
@@ -375766,7 +376120,7 @@
    "id": "aqn",
    "name": "Al-Qurna",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -375801,26 +376155,37 @@
     "unit_names": [
      "Al-Qurna",
      "Al-Midaina"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:06:35",
-    "gated": "2026-11-20T04:17:28",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:52:09",
     "shipped": "2026-12-06T13:15:34",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 16.1,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 9.6,
-     "merge": 0.8,
+     "build": 20.4,
+     "stations": 7.8,
+     "places": 1.7,
+     "routes": 10.5,
+     "merge": 0.7,
      "everyday": 1.1
     },
+    "built_sha": {
+     "json_sha256": "8d54a10d56e1a5d950fd07d46bfa45b228e539df879c5e1c4ff07f82b39e6720",
+     "bin_sha256": "d8baab5879512c75b3060ada5d054c1a95d2572e278fb1a7ca2eabfb2eabd39f"
+    },
+    "built_on": "45fb1b9e2eb0dc23",
+    "gated": "2026-12-10T14:57:07",
     "gate": {
      "warn": [
-      "jobs_per_resident 0.22455803027282886",
-      "top_zone_jobs_share 0.10159300485676077"
+      "jobs_per_resident 0.22455802957939616"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "8d54a10d56e1a5d950fd07d46bfa45b228e539df879c5e1c4ff07f82b39e6720",
+     "bin_sha256": "d8baab5879512c75b3060ada5d054c1a95d2572e278fb1a7ca2eabfb2eabd39f"
     }
    },
    "gate_relax": {
@@ -375832,7 +376197,7 @@
    "id": "sqa",
    "name": "Suq Al-Shoyokh",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -375867,28 +376232,39 @@
     "unit_names": [
      "Suq Al-Shoyokh",
      "Al-Chibayish"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:06:40",
-    "gated": "2026-11-20T04:17:28",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:49:38",
     "shipped": "2026-12-06T13:15:35",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 16.5,
-     "stations": 1.0,
-     "places": 1.9,
+     "build": 20.1,
+     "stations": 5.7,
+     "places": 1.7,
      "routes": 8.5,
-     "merge": 0.7,
+     "merge": 0.8,
      "everyday": 1.0
     },
+    "built_sha": {
+     "json_sha256": "734df21155b58095c6056c97b187f21ae22c7e33db3168e03f58f46a32849e92",
+     "bin_sha256": "c34355f33842d697a7f143412a543e00de13921378fa7fe0c0fb5c2704fc4ce5"
+    },
+    "built_on": "059c7416ed9d03b9",
+    "gated": "2026-12-10T14:54:37",
     "gate": {
      "warn": [
       "jobs_per_resident 0.22455802902925548",
-      "top_zone_jobs_share 0.19538673065373366",
       "top_school_cell_pupils 5515.1357421875",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "734df21155b58095c6056c97b187f21ae22c7e33db3168e03f58f46a32849e92",
+     "bin_sha256": "c34355f33842d697a7f143412a543e00de13921378fa7fe0c0fb5c2704fc4ce5"
     }
    },
    "gate_relax": {
@@ -375900,7 +376276,7 @@
    "id": "arf",
    "name": "Al-Rifai",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -375933,20 +376309,41 @@
     "zone": "T-723",
     "unit_names": [
      "Al-Rifai"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261207-065901",
-    "built": "2026-12-07T07:22:58",
-    "gated": "2026-11-20T04:17:29",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:49:53",
     "shipped": "2026-11-20T05:12:40",
+    "claim": "20261210-141112",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 12.6,
-     "stations": 1.0,
+     "build": 19.1,
+     "stations": 2.9,
      "places": 1.7,
-     "routes": 9.0,
-     "merge": 0.9,
+     "routes": 8.7,
+     "merge": 0.8,
      "everyday": 1.0
+    },
+    "built_sha": {
+     "json_sha256": "d20abbb0aa95f28997e37906989215008a8198bd0d379a5a8caca712ab516199",
+     "bin_sha256": "1bac5218ba6fb42b483449e8d1a6c0ac9a03daacce3f7f61422d3ffb53d3b330"
+    },
+    "built_on": "afee688a00669437",
+    "gated": "2026-12-10T14:54:37",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "jobs_per_resident 0.22455803006323655",
+      "top_school_cell_pupils 6000.0",
+      "road_snap_median_m 368.4",
+      "fleet_range 2"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "d20abbb0aa95f28997e37906989215008a8198bd0d379a5a8caca712ab516199",
+     "bin_sha256": "1bac5218ba6fb42b483449e8d1a6c0ac9a03daacce3f7f61422d3ffb53d3b330"
     }
    },
    "gate_relax": {
@@ -375959,7 +376356,7 @@
    "id": "ahi",
    "name": "Al-Hawiga",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -375994,29 +376391,40 @@
     "unit_names": [
      "Al-Hawiga",
      "Dibis"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:07:31",
-    "gated": "2026-11-20T04:17:29",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:50:59",
     "shipped": "2026-12-06T13:15:36",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 21.7,
-     "stations": 0.9,
-     "places": 2.1,
-     "routes": 18.1,
-     "merge": 0.9,
-     "everyday": 1.0
+     "build": 25.7,
+     "stations": 31.8,
+     "places": 1.9,
+     "routes": 18.2,
+     "merge": 0.8,
+     "everyday": 0.9
     },
+    "built_sha": {
+     "json_sha256": "e3d6338460360ae3196d295e2696ab580d72e52f5d0362fd2b12739bc45428fe",
+     "bin_sha256": "2cc1587025a240a32b784901f797b63539a0138165eeb6ddbc38e4ba2d485f27"
+    },
+    "built_on": "7e916fde769082b3",
+    "gated": "2026-12-10T14:54:37",
     "gate": {
      "warn": [
       "jobs_per_resident 0.22455803000212612",
-      "top_zone_jobs_share 0.22890283586010743",
       "top_school_cell_pupils 6000.0",
       "road_snap_median_m 316.6",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "e3d6338460360ae3196d295e2696ab580d72e52f5d0362fd2b12739bc45428fe",
+     "bin_sha256": "2cc1587025a240a32b784901f797b63539a0138165eeb6ddbc38e4ba2d485f27"
     }
    },
    "gate_relax": {
@@ -376029,7 +376437,7 @@
    "id": "tke",
    "name": "Tilkaef",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -376067,29 +376475,40 @@
      42.9693,
      36.4117
     ],
-    "origin_by_hand": "T-3763: the zone's own town (the planner's lay in OSM's Mosul or Najaf district, inside that metro's pack; the browser check timed out)"
+    "origin_by_hand": "T-3763: the zone's own town (the planner's lay in OSM's Mosul or Najaf district, inside that metro's pack; the browser check timed out)",
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:07:51",
-    "gated": "2026-11-20T04:21:29",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:50:38",
     "shipped": "2026-12-06T13:15:36",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 19.4,
-     "stations": 1.1,
+     "build": 22.6,
+     "stations": 3.8,
      "places": 1.7,
-     "routes": 12.9,
-     "merge": 1.3,
+     "routes": 13.1,
+     "merge": 0.7,
      "everyday": 1.1
     },
+    "built_sha": {
+     "json_sha256": "5771d122ab3a2d9dec03a06e83a8de0efc91b7de6f53a9426427e23448db1497",
+     "bin_sha256": "0a0d74462c3d80a769f4336368d5a0f76e2e6472c0e12e1c4706e889677ef471"
+    },
+    "built_on": "c6311c4c24f6e812",
+    "gated": "2026-12-10T14:54:37",
     "gate": {
      "warn": [
       "university_rate 0.0",
       "pop_vs_plan 0.4627555020181781",
       "jobs_per_resident 0.22455803045394537",
-      "top_zone_jobs_share 0.11651927545018052",
       "fleet_range 2"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "5771d122ab3a2d9dec03a06e83a8de0efc91b7de6f53a9426427e23448db1497",
+     "bin_sha256": "0a0d74462c3d80a769f4336368d5a0f76e2e6472c0e12e1c4706e889677ef471"
     }
    },
    "gate_relax": {
@@ -376102,7 +376521,7 @@
    "id": "cmm",
    "name": "Chamchamal",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -376135,31 +376554,42 @@
     "zone": "T-723",
     "unit_names": [
      "Chamchamal"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:08:11",
-    "gated": "2026-11-20T04:17:30",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:51:25",
     "shipped": "2026-12-06T13:15:38",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 21.2,
-     "stations": 0.9,
+     "build": 23.6,
+     "stations": 4.9,
      "places": 1.8,
-     "routes": 12.5,
-     "merge": 0.7,
-     "everyday": 0.9
+     "routes": 12.8,
+     "merge": 0.9,
+     "everyday": 1.0
     },
+    "built_sha": {
+     "json_sha256": "5d78defeb5131f0ef19491ea8143a3c404de2ac0bf6dd432317c65d42030b8a0",
+     "bin_sha256": "bf445eff9e2f3594f04f88eb3d79cc6179feb17219f8b9221e1f175ffad884ee"
+    },
+    "built_on": "1e52ae3209cd5570",
+    "gated": "2026-12-10T14:54:37",
     "gate": {
      "warn": [
       "pop_vs_plan 0.3255277466185794",
       "pop_vs_ghsl_other 0.32755976171075085",
       "jobs_per_resident 0.2245580297779823",
-      "top_zone_jobs_share 0.15443472522743065",
       "drive_factor_median 2.184200810815618",
       "road_snap_median_m 1069.7",
       "fleet_range 3"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "5d78defeb5131f0ef19491ea8143a3c404de2ac0bf6dd432317c65d42030b8a0",
+     "bin_sha256": "bf445eff9e2f3594f04f88eb3d79cc6179feb17219f8b9221e1f175ffad884ee"
     }
    },
    "gate_relax": {
@@ -376172,7 +376602,7 @@
    "id": "asi",
    "name": "Al-Shirqat",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -376205,29 +376635,40 @@
     "zone": "T-723",
     "unit_names": [
      "Al-Shirqat"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:08:19",
-    "gated": "2026-11-20T04:17:31",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:51:37",
     "shipped": "2026-12-06T13:15:39",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 15.2,
-     "stations": 0.9,
-     "places": 1.6,
-     "routes": 5.9,
+     "build": 19.0,
+     "stations": 7.8,
+     "places": 2.0,
+     "routes": 6.0,
      "merge": 0.7,
-     "everyday": 1.8
+     "everyday": 1.0
     },
+    "built_sha": {
+     "json_sha256": "6d9d882f09d57b504adfb10f408b5f61b9f47d0246996cd72ff61663d9560e62",
+     "bin_sha256": "ce4af45878e8af8298cae5572d72cc945c0def2d7df5f33d52536e7ee4417e0c"
+    },
+    "built_on": "6ae1a9a2bec47fe6",
+    "gated": "2026-12-10T14:54:37",
     "gate": {
      "warn": [
       "university_rate 0.0",
       "jobs_per_resident 0.22455802899569602",
-      "top_zone_jobs_share 0.135079333790366",
       "top_school_cell_pupils 6054.7724609375",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "6d9d882f09d57b504adfb10f408b5f61b9f47d0246996cd72ff61663d9560e62",
+     "bin_sha256": "ce4af45878e8af8298cae5572d72cc945c0def2d7df5f33d52536e7ee4417e0c"
     }
    },
    "gate_relax": {
@@ -376239,7 +376680,7 @@
    "id": "toz",
    "name": "Tooz Khurmato",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -376272,20 +376713,43 @@
     "zone": "T-723",
     "unit_names": [
      "Tooz Khurmato"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261207-065901",
-    "built": "2026-12-07T07:22:59",
-    "gated": "2026-11-20T04:17:31",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:52:03",
     "shipped": "2026-11-20T05:12:43",
+    "claim": "20261210-141112",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 13.7,
-     "stations": 0.9,
-     "places": 1.9,
+     "build": 20.7,
+     "stations": 2.5,
+     "places": 1.7,
      "routes": 7.4,
-     "merge": 0.8,
-     "everyday": 1.1
+     "merge": 0.9,
+     "everyday": 1.3
+    },
+    "built_sha": {
+     "json_sha256": "8c39c5b09933e0e97443b1734b83c6de74f3dbcc0ff275a6c56a348bae2c6d99",
+     "bin_sha256": "327e962d56684994abf9d1bf8ccb36c64b5dff70b5deae509b7918496c23bfd7"
+    },
+    "built_on": "665fe59c65b32d82",
+    "gated": "2026-12-10T14:57:07",
+    "gate": {
+     "warn": [
+      "pop_vs_plan 0.6533684188084314",
+      "pop_vs_ghsl_other 0.6487131831366841",
+      "jobs_per_resident 0.22455803014478462",
+      "top_zone_jobs_share 0.35811243359110134",
+      "top_school_cell_pupils 6000.0",
+      "road_snap_median_m 473.3",
+      "fleet_range 3"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "8c39c5b09933e0e97443b1734b83c6de74f3dbcc0ff275a6c56a348bae2c6d99",
+     "bin_sha256": "327e962d56684994abf9d1bf8ccb36c64b5dff70b5deae509b7918496c23bfd7"
     }
    },
    "gate_relax": {
@@ -376299,7 +376763,7 @@
    "id": "amh",
    "name": "Al-Manathera",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -376337,29 +376801,40 @@
      44.4818,
      31.9178
     ],
-    "origin_by_hand": "T-3763: the zone's own town (the planner's lay in OSM's Mosul or Najaf district, inside that metro's pack; the browser check timed out)"
+    "origin_by_hand": "T-3763: the zone's own town (the planner's lay in OSM's Mosul or Najaf district, inside that metro's pack; the browser check timed out)",
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:08:54",
-    "gated": "2026-11-20T04:21:30",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:52:11",
     "shipped": "2026-12-06T13:15:40",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 17.7,
-     "stations": 1.5,
-     "places": 2.2,
-     "routes": 9.2,
-     "merge": 0.9,
-     "everyday": 1.1
+     "build": 18.7,
+     "stations": 2.7,
+     "places": 2.0,
+     "routes": 7.3,
+     "merge": 0.8,
+     "everyday": 1.0
     },
+    "built_sha": {
+     "json_sha256": "8d63a57e01656c51f1ca5d11849d4d063c832b0c99e36b5718d153b5da56f79e",
+     "bin_sha256": "6b28be00fbaa505e5447d17b470cbec8f9227dc6f4ad0872300423c1f68da964"
+    },
+    "built_on": "596a077d221b0090",
+    "gated": "2026-12-10T14:57:07",
     "gate": {
      "warn": [
       "university_rate 0.0",
       "jobs_per_resident 0.22455803046944575",
-      "top_zone_jobs_share 0.22277846384473893",
       "top_school_cell_pupils 6481.38818359375",
       "fleet_range 4"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "8d63a57e01656c51f1ca5d11849d4d063c832b0c99e36b5718d153b5da56f79e",
+     "bin_sha256": "6b28be00fbaa505e5447d17b470cbec8f9227dc6f4ad0872300423c1f68da964"
     }
    },
    "gate_relax": {
@@ -376373,7 +376848,7 @@
    "id": "akm",
    "name": "Al-Kaim",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -376406,29 +376881,40 @@
     "zone": "T-723",
     "unit_names": [
      "Al-Kaim"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:09:39",
-    "gated": "2026-11-20T04:17:32",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:54:55",
     "shipped": "2026-12-06T13:15:41",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 24.5,
-     "stations": 3.8,
-     "places": 2.4,
-     "routes": 9.6,
-     "merge": 1.0,
-     "everyday": 1.2
+     "build": 22.9,
+     "stations": 3.5,
+     "places": 1.7,
+     "routes": 7.7,
+     "merge": 0.8,
+     "everyday": 1.1
     },
+    "built_sha": {
+     "json_sha256": "2f317bda00a7e3d0d177b932bebc671bc07368c0bfaf01f65dd3741f02fc536e",
+     "bin_sha256": "9149b94bc9b7eab61fe0c70247de5227758bcc47f176352a3fc9a8f48b4e65f1"
+    },
+    "built_on": "793ed99c79c86e23",
+    "gated": "2026-12-10T14:57:07",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "jobs_per_resident 0.22455802973025607",
-      "top_zone_jobs_share 0.1640565905735428",
-      "road_snap_median_m 365.3",
+      "jobs_per_resident 0.22455802899269567",
+      "road_snap_median_m 379.7",
       "fleet_range 2"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "2f317bda00a7e3d0d177b932bebc671bc07368c0bfaf01f65dd3741f02fc536e",
+     "bin_sha256": "9149b94bc9b7eab61fe0c70247de5227758bcc47f176352a3fc9a8f48b4e65f1"
     }
    },
    "gate_relax": {
@@ -376440,7 +376926,7 @@
    "id": "hlb",
    "name": "Halabcha",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -376475,28 +376961,39 @@
     "unit_names": [
      "Halabcha",
      "Panjwin"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:10:15",
-    "gated": "2026-11-20T04:17:32",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:54:15",
     "shipped": "2026-12-06T13:15:41",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 22.4,
-     "stations": 1.1,
-     "places": 1.7,
-     "routes": 7.3,
+     "build": 21.9,
+     "stations": 4.3,
+     "places": 1.8,
+     "routes": 7.4,
      "merge": 0.7,
-     "everyday": 1.1
+     "everyday": 1.0
     },
+    "built_sha": {
+     "json_sha256": "d7ff6ff9bc379e49968f2c802c5a7ec2745b773721634997553d4d6c1fe45438",
+     "bin_sha256": "9a12a92902e0497d690fc617d20b81b9fae7364fcd731114bdd3cfff2968ca05"
+    },
+    "built_on": "6f43e1d1acdd20f1",
+    "gated": "2026-12-10T14:57:07",
     "gate": {
      "warn": [
       "pop_vs_plan 1.3235196965280605",
       "jobs_per_resident 0.2245580297034368",
-      "top_zone_jobs_share 0.18577823422839587",
       "fleet_range 2"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "d7ff6ff9bc379e49968f2c802c5a7ec2745b773721634997553d4d6c1fe45438",
+     "bin_sha256": "9a12a92902e0497d690fc617d20b81b9fae7364fcd731114bdd3cfff2968ca05"
     }
    },
    "gate_relax": {
@@ -376508,7 +377005,7 @@
    "id": "aam",
    "name": "Al-Amadiya",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -376541,20 +377038,41 @@
     "zone": "T-723",
     "unit_names": [
      "Al-Amadiya"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261207-065901",
-    "built": "2026-12-07T07:23:27",
-    "gated": "2026-11-20T04:17:33",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:53:36",
     "shipped": "2026-11-20T05:12:45",
+    "claim": "20261210-141112",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 14.1,
-     "stations": 0.9,
-     "places": 2.6,
-     "routes": 8.1,
+     "build": 20.4,
+     "stations": 3.6,
+     "places": 2.7,
+     "routes": 8.0,
      "merge": 0.8,
-     "everyday": 1.1
+     "everyday": 1.0
+    },
+    "built_sha": {
+     "json_sha256": "35f2466fb103d23fbe4c692e18d652e98695cad04d44e3ea6654eb4004f8c8be",
+     "bin_sha256": "eedc2a106f7f6176620cc98d8b36bf96dcd02a9ff60c94aec5530537b0950d9f"
+    },
+    "built_on": "9eb2a24a65e1f468",
+    "gated": "2026-12-10T14:57:07",
+    "gate": {
+     "warn": [
+      "pop_vs_plan 0.5319409908830167",
+      "pop_vs_ghsl_other 0.53727427281224",
+      "jobs_per_resident 0.22455803051698947",
+      "drive_factor_median 2.0841789734955687",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "35f2466fb103d23fbe4c692e18d652e98695cad04d44e3ea6654eb4004f8c8be",
+     "bin_sha256": "eedc2a106f7f6176620cc98d8b36bf96dcd02a9ff60c94aec5530537b0950d9f"
     }
    },
    "gate_relax": {
@@ -376568,7 +377086,7 @@
    "id": "ahd",
    "name": "Al-Hamdaniya",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IRQ"
@@ -376606,27 +377124,38 @@
      43.2609,
      36.1659
     ],
-    "origin_by_hand": "T-3763: Qaraqosh (Bakhdida), the zone's town; the planner's was Hammam al-Alil, across the Tigris in Mosul's pack"
+    "origin_by_hand": "T-3763: Qaraqosh (Bakhdida), the zone's town; the planner's was Hammam al-Alil, across the Tigris in Mosul's pack",
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261206-112730",
-    "built": "2026-12-06T12:10:52",
-    "gated": "2026-11-20T04:17:34",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T14:52:58",
     "shipped": "2026-12-06T13:15:42",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 18.0,
-     "stations": 1.0,
-     "places": 1.7,
-     "routes": 12.4,
-     "merge": 0.7,
-     "everyday": 0.9
+     "build": 21.2,
+     "stations": 7.0,
+     "places": 1.9,
+     "routes": 13.0,
+     "merge": 0.8,
+     "everyday": 1.0
     },
+    "built_sha": {
+     "json_sha256": "febd5706789e58f4a8482eeb49c7d2969f9c13eac6d4985fb40ffcf8f953825e",
+     "bin_sha256": "7f0910f05efabcca765dd68904f81543fa9fba5449a71eba8d401d570c1044b2"
+    },
+    "built_on": "40d98d2a1d946dc1",
+    "gated": "2026-12-10T14:57:07",
     "gate": {
      "warn": [
       "jobs_per_resident 0.22455803156546122",
-      "top_zone_jobs_share 0.1862464620583642",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "febd5706789e58f4a8482eeb49c7d2969f9c13eac6d4985fb40ffcf8f953825e",
+     "bin_sha256": "7f0910f05efabcca765dd68904f81543fa9fba5449a71eba8d401d570c1044b2"
     }
    },
    "gate_relax": {
@@ -436590,7 +437119,7 @@
    "id": "ade",
    "name": "Adelaide",
    "kind": "zone",
-   "status": "shipped",
+   "status": "built",
    "region": "world",
    "countries": [
     "AUS"
@@ -436671,25 +437200,28 @@
      "Adelaide Plains",
      "Yankalilla",
      "Walkerville"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261030-111017",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T15:24:46",
+    "shipped": "2026-10-30T14:32:54",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 51.3,
-     "stations": 1.0,
-     "places": 2.5,
-     "routes": 78.4,
-     "merge": 1.5,
-     "nocar": 2.1,
-     "everyday": 1.5
+     "build": 47.4,
+     "stations": 3.2,
+     "places": 3.5,
+     "routes": 60.0,
+     "merge": 1.1,
+     "everyday": 1.0
     },
-    "built": "2026-10-30T12:42:47",
-    "gate": {
-     "warn": []
+    "built_sha": {
+     "json_sha256": "adff9e1479273359c79672179fcddd4948244f0780a68cfd25ed80b69490f786",
+     "bin_sha256": "91d316d7ce0c14de45ee8fbefba64a322c0785c181abe8ce99647bbc46707e75"
     },
-    "gated": "2026-10-30T13:22:01",
-    "shipped": "2026-10-30T14:32:54"
+    "built_on": "5674848939b90d13"
    }
   },
   {
@@ -436697,7 +437229,7 @@
    "id": "gol",
    "name": "Gold Coast",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -436747,25 +437279,36 @@
      "Richmond Valley",
      "Kyogle",
      "Tenterfield"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261030-111017",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T15:07:31",
+    "shipped": "2026-10-30T14:32:53",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 424.3,
-     "stations": 1.6,
-     "places": 3.5,
-     "routes": 104.7,
-     "merge": 2.9,
-     "nocar": 2.4,
-     "everyday": 1.2
+     "build": 135.7,
+     "stations": 9.3,
+     "places": 2.9,
+     "routes": 67.6,
+     "merge": 2.2,
+     "everyday": 1.0
     },
-    "built": "2026-10-30T11:35:10",
+    "built_sha": {
+     "json_sha256": "e9e7f823bd5bed71a7c7c1fd4f9a29a2c43f9a53e542f65e040b5b973a4bfaee",
+     "bin_sha256": "e6c34644adbb2eb5c9123a8f147a98ffb5874875bba9cb0bf0b348c2d8045372"
+    },
+    "built_on": "9b57b440ebc1ecff",
+    "gated": "2026-12-10T15:18:31",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-30T13:21:54",
-    "shipped": "2026-10-30T14:32:53"
+    "gate_sha": {
+     "json_sha256": "e9e7f823bd5bed71a7c7c1fd4f9a29a2c43f9a53e542f65e040b5b973a4bfaee",
+     "bin_sha256": "e6c34644adbb2eb5c9123a8f147a98ffb5874875bba9cb0bf0b348c2d8045372"
+    }
    }
   },
   {
@@ -436773,7 +437316,7 @@
    "id": "cer",
    "name": "Newcastle (NSW)",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -436834,29 +437377,40 @@
      "Dungog",
      "Liverpool Plains",
      "Walcha"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261030-111017",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T15:04:42",
+    "shipped": "2026-10-30T14:32:53",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 394.4,
-     "stations": 1.2,
-     "places": 3.1,
-     "routes": 131.1,
-     "merge": 12.7,
-     "nocar": 3.0,
-     "everyday": 1.6
+     "build": 128.3,
+     "stations": 12.1,
+     "places": 3.8,
+     "routes": 95.2,
+     "merge": 6.9,
+     "everyday": 1.1
     },
-    "built": "2026-10-30T11:34:15",
+    "built_sha": {
+     "json_sha256": "2956f90fb789bf8fcd8bd5f53ed1ae09392ee0fb97047ea38f85bda52a110458",
+     "bin_sha256": "c1f2413849fa377d5af84f9d08d60b0a652f5d9b8cb185c35acd8a92314ee0d5"
+    },
+    "built_on": "3f4f29fa4e49d7bd",
+    "gated": "2026-12-10T15:18:31",
     "gate": {
      "warn": [
-      "area_km2 72331.64668174344",
-      "road_snap_median_m 307.0",
+      "area_km2 72331.66365183196",
+      "road_snap_median_m 306.7",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-30T13:21:54",
-    "shipped": "2026-10-30T14:32:53"
+    "gate_sha": {
+     "json_sha256": "2956f90fb789bf8fcd8bd5f53ed1ae09392ee0fb97047ea38f85bda52a110458",
+     "bin_sha256": "c1f2413849fa377d5af84f9d08d60b0a652f5d9b8cb185c35acd8a92314ee0d5"
+    }
    }
   },
   {
@@ -436864,7 +437418,7 @@
    "id": "gte",
    "name": "Geelong",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -436933,16 +437487,45 @@
      "Yarriambiack",
      "West Wimmera",
      "Queenscliffe"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
-   "run": {}
+   "run": {
+    "claim": "20261210-141112",
+    "run_batch": "20261210-141112",
+    "steps": {
+     "build": 208.5,
+     "stations": 3.4,
+     "places": 3.0,
+     "routes": 206.2,
+     "merge": 10.6,
+     "everyday": 1.0
+    },
+    "built": "2026-12-10T15:20:30",
+    "built_sha": {
+     "json_sha256": "b2c08992001cf0fcee1d6a5a2cebc4625cff0b901572d24902b7e004428329f4",
+     "bin_sha256": "1cd7a538ba41e5d1b341df89347ae95d6ba8980712f5a77cf5ca5e319e33a73c"
+    },
+    "built_on": "cbaf1bdbba1d449e",
+    "gated": "2026-12-10T15:26:20",
+    "gate": {
+     "warn": [
+      "area_km2 69790.22418235936",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "b2c08992001cf0fcee1d6a5a2cebc4625cff0b901572d24902b7e004428329f4",
+     "bin_sha256": "1cd7a538ba41e5d1b341df89347ae95d6ba8980712f5a77cf5ca5e319e33a73c"
+    }
+   }
   },
   {
    "order": 6565,
    "id": "unn",
    "name": "Canberra",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -436989,16 +437572,42 @@
     "hand_edit": {
      "task": "T-4686",
      "why": "Canberra was two halves: its north-west wheatbelt block goes to the Central West and the Riverina"
-    }
+    },
+    "rebuilt_for": "T-5725"
    },
-   "run": {}
+   "run": {
+    "claim": "20261210-141112",
+    "run_batch": "20261210-141112",
+    "steps": {
+     "build": 96.4,
+     "stations": 21.7,
+     "places": 4.4,
+     "routes": 56.2,
+     "merge": 2.1,
+     "everyday": 1.0
+    },
+    "built": "2026-12-10T15:21:59",
+    "built_sha": {
+     "json_sha256": "8ef614462e223f056f416e85415c5f3a970cee9ef891048423a754e117d6ed7e",
+     "bin_sha256": "6e52742c941a4cbfa2594cdfd80a5e703ddf05ae9e5c759a3dfcb908077bead5"
+    },
+    "built_on": "5e9d6eb9af74ab26",
+    "gated": "2026-12-10T15:26:20",
+    "gate": {
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "8ef614462e223f056f416e85415c5f3a970cee9ef891048423a754e117d6ed7e",
+     "bin_sha256": "6e52742c941a4cbfa2594cdfd80a5e703ddf05ae9e5c759a3dfcb908077bead5"
+    }
+   }
   },
   {
    "order": 3149,
    "id": "sun",
    "name": "Sunshine Coast",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -437041,28 +437650,39 @@
      "South Burnett",
      "Western Downs",
      "Cherbourg"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261030-111017",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T15:09:19",
+    "shipped": "2026-10-30T14:32:55",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 324.8,
-     "stations": 1.0,
-     "places": 3.4,
-     "routes": 142.1,
-     "merge": 6.8,
-     "nocar": 2.4,
-     "everyday": 1.6
+     "build": 85.0,
+     "stations": 5.2,
+     "places": 3.8,
+     "routes": 110.7,
+     "merge": 4.0,
+     "everyday": 1.0
     },
-    "built": "2026-10-30T11:33:11",
+    "built_sha": {
+     "json_sha256": "e389d668c5a520fbfe54eb294a45ce72f739de8b7f8056726617001ec914f3de",
+     "bin_sha256": "e76f2360ba2debc958a1899e2a85dd9012e8eef89417264824f05ebc72325541"
+    },
+    "built_on": "4ff82c1aa09cde4f",
+    "gated": "2026-12-10T15:18:31",
     "gate": {
      "warn": [
-      "area_km2 56553.516357471766",
+      "area_km2 56561.70517985295",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-30T13:21:56",
-    "shipped": "2026-10-30T14:32:55"
+    "gate_sha": {
+     "json_sha256": "e389d668c5a520fbfe54eb294a45ce72f739de8b7f8056726617001ec914f3de",
+     "bin_sha256": "e76f2360ba2debc958a1899e2a85dd9012e8eef89417264824f05ebc72325541"
+    }
    }
   },
   {
@@ -437070,7 +437690,7 @@
    "id": "grs",
    "name": "Greater Shepparton",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -437164,29 +437784,39 @@
     "hand_edit": {
      "task": "T-4686",
      "why": "Canberra was two halves: its north-west wheatbelt block goes to the Central West and the Riverina"
-    }
+    },
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261030-111017",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T15:21:02",
+    "shipped": "2026-10-30T14:32:56",
+    "claim": "20261210-141112",
     "steps": {
-     "build": 437.0,
-     "stations": 0.9,
-     "places": 2.6,
-     "routes": 180.0,
-     "merge": 19.5,
-     "nocar": 2.2,
-     "everyday": 1.0
+     "build": 271.7,
+     "stations": 297.9,
+     "places": 4.1,
+     "routes": 213.7,
+     "merge": 20.9,
+     "everyday": 1.2
     },
-    "built": "2026-10-30T11:43:48",
+    "built_sha": {
+     "json_sha256": "a8cc7e4d46ebeade944a088889058014949add823dff94e66cf4079d47d48105",
+     "bin_sha256": "01f95ce3b3aa59fad3d339a08dcf67178ef5f33d1d318028197ab67ed171996b"
+    },
+    "built_on": "dfec453dd0e6e3e9",
+    "gated": "2026-12-10T15:26:20",
     "gate": {
      "warn": [
-      "area_km2 107690.56742980641",
-      "road_snap_median_m 347.6",
+      "area_km2 123070.02120000286",
+      "road_snap_median_m 357.0",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-10-30T13:21:56",
-    "shipped": "2026-10-30T14:32:56"
+    "gate_sha": {
+     "json_sha256": "a8cc7e4d46ebeade944a088889058014949add823dff94e66cf4079d47d48105",
+     "bin_sha256": "01f95ce3b3aa59fad3d339a08dcf67178ef5f33d1d318028197ab67ed171996b"
+    }
    }
   },
   {
@@ -437194,7 +437824,7 @@
    "id": "wox",
    "name": "Wollongong",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -437239,16 +437869,42 @@
      "Goulburn Mulwaree",
      "Kiama",
      "Upper Lachlan"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
-   "run": {}
+   "run": {
+    "claim": "20261210-141112",
+    "run_batch": "20261210-141112",
+    "steps": {
+     "build": 83.1,
+     "stations": 5.1,
+     "places": 7.9,
+     "routes": 57.9,
+     "merge": 1.4,
+     "everyday": 1.1
+    },
+    "built": "2026-12-10T15:21:33",
+    "built_sha": {
+     "json_sha256": "5b11e83efca7ec70800f319d8b7d1f43797c8e663632c330825f24a766c2f0bd",
+     "bin_sha256": "332fbaf9c0e10b991b1264487bf806fc987a7c1ff3e847933c0bedaa3c056031"
+    },
+    "built_on": "dc0aa114b3969d1e",
+    "gated": "2026-12-10T15:26:20",
+    "gate": {
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "5b11e83efca7ec70800f319d8b7d1f43797c8e663632c330825f24a766c2f0bd",
+     "bin_sha256": "332fbaf9c0e10b991b1264487bf806fc987a7c1ff3e847933c0bedaa3c056031"
+    }
+   }
   },
   {
    "order": 3151,
    "id": "pom",
    "name": "Port Macquarie-Hastings",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -437299,28 +437955,39 @@
      "Bellingen",
      "Glen Innes Severn",
      "Uralla"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261030-111017",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T15:11:35",
+    "shipped": "2026-10-30T14:32:56",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 235.8,
-     "stations": 1.8,
-     "places": 7.7,
-     "routes": 61.7,
-     "merge": 4.8,
-     "nocar": 2.1,
+     "build": 112.5,
+     "stations": 6.6,
+     "places": 2.4,
+     "routes": 45.7,
+     "merge": 3.6,
      "everyday": 1.1
     },
-    "built": "2026-10-30T11:38:27",
+    "built_sha": {
+     "json_sha256": "40a5b01c661f982a45a5e94894651f7275d861e9df98d3587a4d15d257f80b70",
+     "bin_sha256": "ac0c5debb737a1e1700ad71203aeb4722b079c2349e7d94496a065e26ac45229"
+    },
+    "built_on": "71420f12bfe42e63",
+    "gated": "2026-12-10T15:18:31",
     "gate": {
      "warn": [
-      "area_km2 47826.199991158566",
+      "area_km2 47826.42626539994",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-30T13:21:56",
-    "shipped": "2026-10-30T14:32:56"
+    "gate_sha": {
+     "json_sha256": "40a5b01c661f982a45a5e94894651f7275d861e9df98d3587a4d15d257f80b70",
+     "bin_sha256": "ac0c5debb737a1e1700ad71203aeb4722b079c2349e7d94496a065e26ac45229"
+    }
    }
   },
   {
@@ -437504,7 +438171,7 @@
    "id": "lab",
    "name": "Latrobe (Vic.)",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -437545,27 +438212,38 @@
      "East Gippsland",
      "Wellington",
      "South Gippsland"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261030-111017",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T15:12:59",
+    "shipped": "2026-10-30T14:32:57",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 152.7,
-     "stations": 1.5,
-     "places": 2.5,
-     "routes": 61.8,
-     "merge": 3.5,
-     "nocar": 2.7,
-     "everyday": 2.5
+     "build": 89.8,
+     "stations": 78.4,
+     "places": 2.1,
+     "routes": 44.8,
+     "merge": 1.9,
+     "everyday": 0.9
     },
-    "built": "2026-10-30T11:38:04",
+    "built_sha": {
+     "json_sha256": "26a19da90ec2549c7b42d4dd33354b62836398cdd4d8034b8f31f629f5a4c378",
+     "bin_sha256": "e7db8c1d3af57d1d46c6face96ac410af32e4eeb6c3994263d2348726fb60604"
+    },
+    "built_on": "e6b2d0c4183c3ea9",
+    "gated": "2026-12-10T15:18:31",
     "gate": {
      "warn": [
-      "area_km2 40451.64185007755"
+      "area_km2 40459.5351105613"
      ]
     },
-    "gated": "2026-10-30T13:21:57",
-    "shipped": "2026-10-30T14:32:57"
+    "gate_sha": {
+     "json_sha256": "26a19da90ec2549c7b42d4dd33354b62836398cdd4d8034b8f31f629f5a4c378",
+     "bin_sha256": "e7db8c1d3af57d1d46c6face96ac410af32e4eeb6c3994263d2348726fb60604"
+    }
    }
   },
   {
@@ -437573,7 +438251,7 @@
    "id": "frs",
    "name": "Fraser Coast",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -437610,25 +438288,36 @@
      "Fraser Coast",
      "Bundaberg",
      "North Burnett"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261030-111017",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T15:12:03",
+    "shipped": "2026-10-30T14:32:57",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 150.2,
-     "stations": 1.3,
-     "places": 2.5,
-     "routes": 39.4,
-     "merge": 4.4,
-     "nocar": 3.0,
-     "everyday": 1.9
+     "build": 63.7,
+     "stations": 14.2,
+     "places": 1.7,
+     "routes": 31.6,
+     "merge": 1.6,
+     "everyday": 1.0
     },
-    "built": "2026-10-30T11:37:43",
+    "built_sha": {
+     "json_sha256": "797b86d05f2cc0d2acca90e7fb2e5f8a34f5946c06bf0e0034ae2289f4481fb6",
+     "bin_sha256": "02e127a0eb73e684b5faf607157179036f3b68ec7a0586394a6316f8751b4838"
+    },
+    "built_on": "edea878ebd1e7b29",
+    "gated": "2026-12-10T15:18:31",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-30T13:21:57",
-    "shipped": "2026-10-30T14:32:57"
+    "gate_sha": {
+     "json_sha256": "797b86d05f2cc0d2acca90e7fb2e5f8a34f5946c06bf0e0034ae2289f4481fb6",
+     "bin_sha256": "02e127a0eb73e684b5faf607157179036f3b68ec7a0586394a6316f8751b4838"
+    }
    }
   },
   {
@@ -437636,7 +438325,7 @@
    "id": "tov",
    "name": "Townsville",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -437677,16 +438366,45 @@
      "Charters Towers",
      "Hinchinbrook",
      "Palm Island"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
-   "run": {}
+   "run": {
+    "claim": "20261210-141112",
+    "run_batch": "20261210-141112",
+    "steps": {
+     "build": 48.8,
+     "stations": 4.0,
+     "places": 1.8,
+     "routes": 25.1,
+     "merge": 1.3,
+     "everyday": 1.0
+    },
+    "built": "2026-12-10T15:21:54",
+    "built_sha": {
+     "json_sha256": "1eed5caa5e4f3880cfb0b7662cd02a312cef112c60b689f588e3f235bfff99dc",
+     "bin_sha256": "ed960bc585d8c2b71e760d12e3e037f15850469bea98f0fb35620263e294c9ca"
+    },
+    "built_on": "0fcef09b5a21c6f5",
+    "gated": "2026-12-10T15:26:20",
+    "gate": {
+     "warn": [
+      "area_km2 80335.31195214501",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "1eed5caa5e4f3880cfb0b7662cd02a312cef112c60b689f588e3f235bfff99dc",
+     "bin_sha256": "ed960bc585d8c2b71e760d12e3e037f15850469bea98f0fb35620263e294c9ca"
+    }
+   }
   },
   {
    "order": 3157,
    "id": "tow",
    "name": "Toowoomba",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -437723,25 +438441,36 @@
      "Toowoomba",
      "Southern Downs",
      "Somerset"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261030-111017",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T15:13:15",
+    "shipped": "2026-10-30T14:32:57",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 88.7,
-     "stations": 1.4,
-     "places": 2.3,
-     "routes": 69.0,
-     "merge": 3.7,
-     "nocar": 2.4,
-     "everyday": 1.7
+     "build": 38.9,
+     "stations": 5.7,
+     "places": 2.0,
+     "routes": 48.6,
+     "merge": 2.0,
+     "everyday": 1.0
     },
-    "built": "2026-10-30T11:38:00",
+    "built_sha": {
+     "json_sha256": "f766a63226574998ef199aa2aea46c98393ed31b0f8aaa9609877305fbaa8ae0",
+     "bin_sha256": "65b35f385cb4800e079b70d2f77e37ffa6d24264cc04153d4106629bdccf0c42"
+    },
+    "built_on": "0c1a58fc6c12f9ff",
+    "gated": "2026-12-10T15:18:31",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-30T13:21:57",
-    "shipped": "2026-10-30T14:32:57"
+    "gate_sha": {
+     "json_sha256": "f766a63226574998ef199aa2aea46c98393ed31b0f8aaa9609877305fbaa8ae0",
+     "bin_sha256": "65b35f385cb4800e079b70d2f77e37ffa6d24264cc04153d4106629bdccf0c42"
+    }
    }
   },
   {
@@ -437820,7 +438549,7 @@
    "id": "dbb",
    "name": "Dubbo",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -437885,29 +438614,39 @@
     "hand_edit": {
      "task": "T-4686",
      "why": "Canberra was two halves: its north-west wheatbelt block goes to the Central West and the Riverina"
-    }
+    },
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261030-111017",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T15:15:41",
+    "shipped": "2026-10-30T14:32:58",
+    "claim": "20261210-141112",
     "steps": {
-     "build": 191.8,
-     "stations": 0.9,
-     "places": 1.9,
-     "routes": 60.0,
-     "merge": 9.7,
-     "nocar": 1.8,
+     "build": 120.6,
+     "stations": 4.4,
+     "places": 3.3,
+     "routes": 75.4,
+     "merge": 11.0,
      "everyday": 1.1
     },
-    "built": "2026-10-30T11:42:17",
+    "built_sha": {
+     "json_sha256": "3bd4e0b63872c60a4b646efca8f99cf9d1690a0a952820cd86db1c6598d9590f",
+     "bin_sha256": "a06863d663c54bafd0cf2415689805e79377d0ef4a55c0f909aadc6a950fd1cd"
+    },
+    "built_on": "fd06cfc6aadd59e7",
+    "gated": "2026-12-10T15:26:20",
     "gate": {
      "warn": [
-      "area_km2 67681.53145806324",
-      "road_snap_median_m 372.7",
+      "area_km2 78263.0720338349",
+      "road_snap_median_m 377.6",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-10-30T13:21:58",
-    "shipped": "2026-10-30T14:32:58"
+    "gate_sha": {
+     "json_sha256": "3bd4e0b63872c60a4b646efca8f99cf9d1690a0a952820cd86db1c6598d9590f",
+     "bin_sha256": "a06863d663c54bafd0cf2415689805e79377d0ef4a55c0f909aadc6a950fd1cd"
+    }
    }
   },
   {
@@ -437915,7 +438654,7 @@
    "id": "grb",
    "name": "Greater Bendigo",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -437958,28 +438697,39 @@
      "Swan Hill",
      "Loddon",
      "Buloke"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261030-111017",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T15:15:38",
+    "shipped": "2026-10-30T14:32:58",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 114.6,
-     "stations": 0.9,
-     "places": 1.8,
-     "routes": 57.9,
-     "merge": 3.5,
-     "nocar": 1.6,
-     "everyday": 1.0
+     "build": 84.1,
+     "stations": 7.4,
+     "places": 2.2,
+     "routes": 59.3,
+     "merge": 3.3,
+     "everyday": 1.1
     },
-    "built": "2026-10-30T11:42:00",
+    "built_sha": {
+     "json_sha256": "e823b1a5b970d53cc15c2e93bf3e8aa312eb00a59d8e1069ffca8256aa9a6a17",
+     "bin_sha256": "96938916141f9389110d9677e81483e66558686305ecee67bb982488c97dfb25"
+    },
+    "built_on": "44bb9432bf6bfb72",
+    "gated": "2026-12-10T15:26:20",
     "gate": {
      "warn": [
-      "area_km2 47543.74023752331",
+      "area_km2 47543.756016662555",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-30T13:21:59",
-    "shipped": "2026-10-30T14:32:58"
+    "gate_sha": {
+     "json_sha256": "e823b1a5b970d53cc15c2e93bf3e8aa312eb00a59d8e1069ffca8256aa9a6a17",
+     "bin_sha256": "96938916141f9389110d9677e81483e66558686305ecee67bb982488c97dfb25"
+    }
    }
   },
   {
@@ -437987,7 +438737,7 @@
    "id": "rop",
    "name": "Rockhampton",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "AUS"
@@ -438026,9 +438776,35 @@
      "Gladstone",
      "Livingstone",
      "Woorabinda"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
-   "run": {}
+   "run": {
+    "claim": "20261210-141112",
+    "run_batch": "20261210-141112",
+    "steps": {
+     "build": 71.2,
+     "stations": 6.2,
+     "places": 3.3,
+     "routes": 21.2,
+     "merge": 1.1,
+     "everyday": 0.9
+    },
+    "built": "2026-12-10T15:22:48",
+    "built_sha": {
+     "json_sha256": "c6711d5362768704c2d7c9a78c37ed4810b4a2547615293558776ecea0b795e3",
+     "bin_sha256": "016d45463ba99b425b3379fe7334764856b8e290cbddf6f9b18d4f5bc8afc7b4"
+    },
+    "built_on": "04c1afd99a10c99c",
+    "gated": "2026-12-10T15:26:20",
+    "gate": {
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "c6711d5362768704c2d7c9a78c37ed4810b4a2547615293558776ecea0b795e3",
+     "bin_sha256": "016d45463ba99b425b3379fe7334764856b8e290cbddf6f9b18d4f5bc8afc7b4"
+    }
+   }
   },
   {
    "order": 3163,
@@ -438175,7 +438951,7 @@
    "id": "mtb",
    "name": "Mount Barker",
    "kind": "zone",
-   "status": "shipped",
+   "status": "built",
    "region": "world",
    "countries": [
     "AUS"
@@ -438228,30 +439004,28 @@
      "Southern Mallee",
      "Kingston (SA)",
      "Karoonda East Murray"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
    "run": {
-    "run_batch": "20261030-111017",
+    "run_batch": "20261210-141112",
+    "built": "2026-12-10T15:24:57",
+    "shipped": "2026-10-30T14:32:59",
+    "claim": "20261210-141112",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 69.1,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 77.3,
-     "merge": 4.2,
-     "nocar": 1.7,
-     "everyday": 1.0
+     "build": 52.6,
+     "stations": 6.6,
+     "places": 2.0,
+     "routes": 60.2,
+     "merge": 4.1,
+     "everyday": 1.1
     },
-    "built": "2026-10-30T12:43:04",
-    "gate": {
-     "warn": [
-      "area_km2 41880.84524162211",
-      "top_zone_jobs_share 0.10130428184666473",
-      "road_snap_median_m 350.3",
-      "fleet_range 1"
-     ]
+    "built_sha": {
+     "json_sha256": "66160d14284f014df44d3cfc5b14b63ce3147b560972e899edee417b309e436f",
+     "bin_sha256": "1ad95f541b529d98362a31cad78941422acc60903057324f9031791dd4b94d3c"
     },
-    "gated": "2026-10-30T13:22:02",
-    "shipped": "2026-10-30T14:32:59"
+    "built_on": "e45e5349eb6581ba"
    }
   },
   {
@@ -438259,7 +439033,7 @@
    "id": "ppi",
    "name": "Port Pirie",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "AUS"
@@ -438314,16 +439088,34 @@
      "Northern Areas",
      "Goyder",
      "Barunga West"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
-   "run": {}
+   "run": {
+    "claim": "20261210-141112",
+    "run_batch": "20261210-141112",
+    "steps": {
+     "build": 78.6,
+     "stations": 8.5,
+     "places": 3.1,
+     "routes": 57.4,
+     "merge": 3.4,
+     "everyday": 1.0
+    },
+    "built": "2026-12-10T15:27:20",
+    "built_sha": {
+     "json_sha256": "42243969a73900fec5d26b8100328c37d378f7b32e1f1ffb08e87ebf135c577b",
+     "bin_sha256": "d42c6b41b1d277750e8c7baa7934e03d00ac6e5316ce8ac276bf48c6e6d60239"
+    },
+    "built_on": "a17fd044e0e3dd64"
+   }
   },
   {
    "order": 6570,
    "id": "why",
    "name": "Whyalla",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "AUS"
@@ -438356,9 +439148,27 @@
     "zone": "T-723",
     "unit_names": [
      "Whyalla"
-    ]
+    ],
+    "rebuilt_for": "T-5725"
    },
-   "run": {}
+   "run": {
+    "claim": "20261210-141112",
+    "run_batch": "20261210-141112",
+    "steps": {
+     "build": 10.0,
+     "stations": 1.6,
+     "places": 2.1,
+     "routes": 4.5,
+     "merge": 0.9,
+     "everyday": 1.3
+    },
+    "built": "2026-12-10T15:25:19",
+    "built_sha": {
+     "json_sha256": "a33c2a66680940e7ab5e8386d0e5d87d286565b68f5a2aacb428326a251eab6e",
+     "bin_sha256": "ccbcdc6697503c093257f69edd023afc56773901daeae73d00c52f99486f07ac"
+    },
+    "built_on": "02f9077180fd4f09"
+   }
   }
  ],
  "dropped": [
