@@ -4,6 +4,11 @@ Opus, 2026-12-10, rewritten against master d0b256561 (T-6017, T-6019, T-6021, T-
 notes/T-5486-plan.md. Paths are under `trainworld/sim/src/track/` unless they start with `docs/` or `notes/`. Line
 numbers below are master's, for the readers table only; the worker re-greps after rebasing on T-6029.
 
+**Calls made mid-build (orchestrator, 12-10):**
+- An Add whose stops don't connect reports `NoRoute` ahead of any `NoWayBack` from the turnback pass: one error order in `commit_line_in`, no `had_path` flag (close check artifacts/trainworld/review/close-check-T-5916-2026-12-10.md).
+- t4037 keeps every assert on a loop that closes at the anchor without an off-stop reversal on the stem (cycle.rs's off-stop lock at stop 0 stays).
+- t5195: a platform past a line's end beside a dead end is reachable by running past it and turning back at the track end (real operation), so its expected reach becomes "all reachable"; its assert that reach matches the platform the click stops at stays.
+
 ## What changed since the 12-09 plan
 - T-6019 deleted `fits` and `other_end_follows` (so no `Reverses` arm, no `proposal` helper; a plain `Result`); T-6021
   deleted `base_no_rev`. An unrouted removal now commits not running in `run_line_turnbacks_core` (R35), so
