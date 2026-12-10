@@ -565,6 +565,23 @@ listed line can still be ridden to 100% (line_100_probe, 90 of 90). Traced on th
 수서 to 부산 (SRT, then 경부고속선 through 평택 부근), 청량리 to 경주 (중앙선, 동해선 through
 경주 부근), 홍성 to 서화성 (서해선).
 
+**Rider reports, 2026-12-08/09** (artifacts/noritetsu/user-reports-2026-12-09/report.md):
+광주선 극락강 - 광주송정 and 대구선 동대구 - 금강 could not be marked. Both were among the 15
+sections to a junction left out for want of an OSM route: 광주선's 4.5 km from 극락강 to
+광주선분기 (on 경전선, 2.1 km before 광주송정) and 대구선's 5.0 km from 금강 to 가천 (on 경부선
+east of 동대구). Both are passenger lines whose trains run on through the junction (광주's
+Mugunghwa from 광주송정, 영천's from 동대구), and Korail's distance table has each line start at
+that junction point, 4.5 and 4.3 km before the station. So `END_JUNC`: a section from a station
+of the line to a junction is also kept when the table puts a junction point next to that
+station at the end of the line's chain and the section measures within 30% (or 1.5 km) of the
+table's km. Not for connecting curves: 평택삼각선 (지제 - 신대) is in the table the same way,
+and whether the ITX-마음 loop uses it is not shown. It also lets 호남선's 6.3 km from 서대전 to
+대전조차장 through, which `drop_dangling` then drops: the junction lies in the 대전조차장 yard,
+more than 60 m from 경부선's section. Now 극락강 to 광주송정 traces over 광주선 and 경전선
+through the junction "공항 부근", and 동대구 to 금강 over 경부선 and 대구선 through "수성알파시티
+부근" (junctions are named after the nearest station of any line; the table's own names,
+광주선분기 and 가천, would read better).
+
 **Still off**: 영주 to 강릉 does not trace: 영주 sits in a gap inside 영동선, at an unnamed
 station throat (not a line end). 서울 to 광명 picks Line 1 or a KTX relation, since both call at
 the two stations; the trace only takes a junction when no line calls at both clicked stations

@@ -446,9 +446,20 @@ def build_stations(stops, pax, wd_st, log):
 
 
 def line_names(tags):
-    """The line names a way's own name tag gives it ("滨绥线;滨绥宽轨线" is two)."""
+    """The line names a way's own name tag gives it ("滨绥线;滨绥宽轨线" is two), a stretch
+    named for itself read as the line it is part of (TRACK_OF)."""
     n = unicodedata.normalize("NFKC", tags.get("name") or "").strip()
-    return [p.strip() for p in n.split(";") if p.strip() and LINE_NAME.search(p.strip())]
+    return [TRACK_OF.get(p.strip(), p.strip()) for p in n.split(";")
+            if p.strip() and LINE_NAME.search(p.strip())]
+
+
+# A stretch OSM names for itself that is the passenger route of a line into its station (user
+# report 2026-12-08, 大理 - 鹤庆): 大理北线 runs 6.5 km from 大理 station to where it meets 滇藏线
+# north of 下关, and is how the 大理 - 丽江 trains leave 大理 (they reverse there). Under its own
+# name it has one passenger station, so it built no line, and 滇藏线's own track goes on past
+# it to the 下关 yard east of 大理, which joins 楚大线 only through crossovers: 滇藏线 began at
+# 鹤庆. cn_sources.md, "Line ends and junctions".
+TRACK_OF = {"大理北线": "滇藏线"}
 
 
 LINE_NAME = re.compile(r"(线|線|铁路|鐵路|高铁)$")
@@ -479,7 +490,7 @@ def assign_ways(ways, infra, traffic, log):
             by_line[nm].add(wid)
         if not names:
             for nm in rel_of.get(wid, ()):
-                by_line[nm].add(wid)
+                by_line[TRACK_OF.get(nm, nm)].add(wid)
                 n_rel += 1
     log(f"CN: {len(by_line)} line names on heavy-rail track; {n_rel} unnamed ways placed by "
         f"their infrastructure relation")
@@ -571,7 +582,8 @@ def is_pax(tags, wid, traffic):
     """Track OSM says passenger trains use: highspeed=yes, or railway:traffic_mode=passenger.
     Not `mixed`, which OSM China also puts on freight curves (the Neon audit, 2026-12-07)."""
     return (tags.get("highspeed") == "yes"
-            or (tags.get("railway:traffic_mode") or traffic.get(wid)) == "passenger")
+            or (tags.get("railway:traffic_mode") or traffic.get(wid)) == "passenger"
+            or any(n in PAX_TRACK for n in line_names(tags)))
 
 
 def relation_info(infra):
@@ -1050,6 +1062,23 @@ NO_STATION_END = {
     ("陶舒线", "舒兰"),    # 榆树's trains all run to 长春 by 陶赖昭 and end at 榆树
     ("大郑线", "大虎山"),  # 新立屯's trains use 高新线; 黑山 between is no passenger station
 }
+# The other way round: passenger trains known to run where OSM's tags do not say so (user
+# reports 2026-12-08/09; cn_sources.md "Line ends and junctions"). Each was checked by hand;
+# a rule that read traffic_mode=mixed as passenger would have added 33 sections, 947 km, many
+# of them tangles of junctions round 西安东 and 南宁 that nobody checked.
+# PAX_TRACK: every way of the line counts as tagged for passenger trains.
+PAX_TRACK = {
+    # 南京 - 六合 - 扬州 - 南通: the trains run 南京 over the Yangtze bridge on 京沪线 and join
+    # their own line at 林场; OSM tags the line mixed, never passenger
+    "宁启线",
+    # 三亚 - 乐东 tourist railway (open since 2024): 凤凰机场 on 海南西环高速线, then this link
+    # onto 西环货线 for 天涯海角, 南山北, 崖州湾; OSM tags it nothing
+    "凤凰联络线",
+}
+# PAX_END: a section to a junction from this station of the line is kept untagged.
+PAX_END = {
+    ("西环货线", "天涯海角"),  # its trains come off 凤凰联络线 3 km east of 天涯海角
+}
 
 
 def end_anchors(keep_lines, placed, on_lines, fshare, by_line, named_ways, ways, coords, traffic,
@@ -1416,6 +1445,9 @@ def build(path, log):
                                  if ((u, v) if u < v else (v, u)) in pax)
                     ok = bool(km) and on_pax / 1000 >= CN_PAX_SHARE * km \
                         and on_slow / 1000 < FREIGHT_SHARE * km
+                    if not ok and km and max(a, b) >= 0 and \
+                            (name, st[max(a, b)]["name"]) in PAX_END:
+                        ok = True                    # PAX_END: trains known to run on
                     pax_share[(f"c{a}", f"c{b}")] = (ok, round(on_pax / 1000 / km, 2)
                                                      if km else 0.0)
                 elif a in st_end or b in st_end:

@@ -1130,6 +1130,40 @@ and many lines stopped a few km short of the line they run on to. Findings
   build_regions: cn 138,326 -> 137,979 km (-347). ride_check on the rebuild, cn and kr: 0 of
   188,966 pairs lost.
 
+## 2026-12-09: seven missing sections riders reported in China and Korea (N-020)
+
+Riders (12-07/08) could not mark seven sections. Write-up
+`artifacts/noritetsu/user-reports-2026-12-09/report.md`; each decision with its reason in
+`kr_sources.md` and `cn_sources.md` ("Line ends and junctions", "Rider reports").
+
+- **Korea, `kr_register` END_JUNC**: a section from a station of a line to a junction is also
+  kept when Korail's distance table puts a junction point next to that station at the end of
+  the line's chain, within 30% (or 1.5 km) of the table's km. 광주선 극락강 - 광주선분기 (4.5 km)
+  and 대구선 금강 - 가천 (5.0 km) come in; both had been left out for want of an OSM route.
+  Not for connecting curves (평택삼각선). 호남선 서대전 - 대전조차장 passes too but
+  drop_dangling drops it (its junction is in the yard, over 60 m from 경부선's section).
+- **China, `cn_register`**: `PAX_TRACK` (宁启线, 凤凰联络线) and `PAX_END` (西环货线 at
+  天涯海角), hand-checked passenger evidence where OSM's tags are mixed or missing; `TRACK_OF`
+  reads 大理北线 as 滇藏线. New: 宁启线 南京附近 (林场) - 六合 33.5 km, 滇藏线 大理 - 鹤庆
+  126.1 km, 西环货线 天涯海角附近 - 天涯海角 4.1 km, connecting line 凤凰联络线 3.6 km. Counting
+  OSM's `mixed` as passenger track everywhere was measured (33 sections, 947 km, knots of
+  junctions round 西安东 and 南宁) and not taken.
+- **Left out, with reasons**: 湛海线 south of 徐闻 (13 km to the train-ferry yard; no passenger
+  station there and the ferry is not drawn); 青荣城际线 through 烟台南 (closed for rebuilding
+  since 2025-10-28, track abandoned in OSM; the rest of the line is built).
+- **Trial** (`tools/ab.py cn kr`): only those lines change. cn: 西环货线 139.4 -> 143.5,
+  宁启线 316.1 -> 349.6, 滇藏线 169.6 -> 295.6, new 凤凰联络线 3.6; kr: 대구선 21.0 -> 26.0,
+  광주선 7.5 -> 11.9; no station gone. Ways that changed owner were all on no line before or
+  carry the new owner's name, except in Korea 1.7 km of 경부선's track beside 대구선 near 가천
+  (one track of the pair, the 12-07 review's known quirk). ride_check: 0 of 190,444 pairs lost.
+- **Rebuilt** cn and kr (model and tiles; lines.json byte-identical to the trial),
+  compare_lines: cn 505 -> 506 register lines (4 differ), kr 90 -> 90 (2); build_regions: cn
+  137,979 -> 138,146 km, kr 5,059 -> 5,069. ride_check against the live data: 0 of 190,444
+  pairs lost, none moving over 10%; no line id gone. Traced on the page: 극락강 - 광주송정
+  (광주선 4.5 + 경전선 1.9), 동대구 - 금강 (경부선 6.2 + 대구선 5.0), 南京 - 六合 (京沪线 14.8 +
+  宁启线 33.5), 大理 - 鹤庆 (滇藏线 126.1), 天涯海角 - 凤凰机场 (西环货线 4.1 + 凤凰联络线 3.6 +
+  海南西环高速线 0.4). Shots: artifacts/noritetsu/user-reports-2026-12-09/shots/.
+
 ## The reader contract's notes, as of 2026-10-01
 
 `HANDOFF.md` keeps the contract itself (what `build()` returns) in short form. The longer notes

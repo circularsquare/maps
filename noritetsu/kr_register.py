@@ -172,6 +172,12 @@ def load_lists(path, log):
             for n, km, junc in chain:
                 if not junc:
                     cum[(line, len(lists[line]) - 1, name_key(n))].append(km)
+            # the line's legal end at a junction point just past its end station (광주선
+            # starts at 광주선분기, 4.5 km before 극락강): line_ends' evidence (END_JUNC)
+            ends = ((chain[0], chain[1]), (chain[-1], chain[-2])) if len(chain) >= 2 else ()
+            for (_j, km_j, is_j), (s, km_s, is_sj) in ends:
+                if is_j and not is_sj:
+                    _END_JUNC[(line, name_key(s))].append(round(abs(km_s - km_j), 2))
     us = ks.urban_stations(path)
     us.pop(None, None)
     for line, chains in us.items():
@@ -435,6 +441,20 @@ JUNCTION_SNAP_M = 60       # a junction joins another line whose section passes 
 END_FOOT_M = 20            # an end anchor's footprint (FOOT_M for a station's own)
 END_RUN_M = 30             # an end this close to the line's own sections' track is no end
 KR_PAX_SHARE = 0.5         # a section to a junction this much on high-speed or routed track
+# Or the line's own legal end (user reports 2026-12-08/09: 광주선 극락강 - 광주송정, 대구선
+# 동대구 - 금강). Korail's distance table runs 광주선 from 광주선분기 (on 경전선, 2.1 km before
+# 광주송정) 4.5 km to 극락강, 대구선 from 가천 (on 경부선 east of 동대구) 4.3 km to 금강, and
+# 호남선 from 대전조차장 5.7 km to 서대전. These are passenger lines whose trains run on
+# through the junction (광주's Mugunghwa from 광주송정, 영천's from 동대구, 서대전's from 대전
+# and Seoul), but no OSM route covers them. So a section from a station of the line to a
+# junction is also kept when the table puts a junction point next to that station at the end
+# of the line's chain, and the section measures within END_JUNC_TOL (share, or END_JUNC_KM)
+# of the table's km. Not for a connecting curve (CURVE_NAME): 평택삼각선's 지제 - 신대 is in
+# the table the same way, and whether the ITX-마음 loop uses it is not shown. The table's
+# junction rows: kr_sources.distance_table.
+_END_JUNC = defaultdict(list)  # (line, station name key) -> table km to the line's end junction
+END_JUNC_TOL = 0.3
+END_JUNC_KM = 1.5
 # A line with no stations of its own becomes a connecting line only under a connecting line's
 # name (시흥연결선, 강릉삼각선, 평택직결선, "경부선-안산선 연결선로"), never a depot road, a freight
 # line or the test track (구로기지선, 장항화물선, 철도종합시험선로).
@@ -685,7 +705,7 @@ def build(path, log):
     from pieces import end_forks
     stations, lines, geoms = {}, [], {}
     dropped, unmatched = [], []
-    fork_log, junc_drop = [], []
+    fork_log, junc_drop, legal_log = [], [], []
     n_listed = n_vertex = n_prox = 0
     prox_names = defaultdict(list)
     official_lines = 0
@@ -749,6 +769,19 @@ def build(path, log):
             dropped.append(name)
             continue
 
+        def legal_end(a, b, km):
+            """A section from a station of the line to a junction that the published table
+            has as the line's end past that station, at about this length (END_JUNC)."""
+            s = b if a in junc else a
+            if s in junc or CURVE_NAME.search(name):
+                # a connecting curve's table end says nothing of its trains (평택삼각선)
+                return False
+            kms = _END_JUNC.get((name, name_key(st[s]["name"])), ())
+            if any(abs(km - k) <= max(END_JUNC_KM, END_JUNC_TOL * k) for k in kms):
+                legal_log.append((name, st[s]["name"], round(km, 1)))
+                return True
+            return False
+
         def trace(anchors, ends_here):
             """The line's sections between these anchors, and every track vertex they use."""
             end_v = {v for _s, v in ends_here}
@@ -808,7 +841,8 @@ def build(path, log):
                 on_fast = sum(dist_m(*xy[u], *xy[v]) for u, v in zip(nodes[:-1], nodes[1:])
                               if ((u, v) if u < v else (v, u)) in fast)
                 if (a in junc or b in junc) and km and \
-                        on_evidence(nodes, xy, fast, routed_v) / 1000 < KR_PAX_SHARE * km:
+                        on_evidence(nodes, xy, fast, routed_v) / 1000 < KR_PAX_SHARE * km \
+                        and not legal_end(a, b, km):
                     # to a junction over track neither high-speed nor under an OSM passenger
                     # route: a freight curve or a depot road (line_ends)
                     junc_drop.append((name, st[a]["name"], st[b]["name"], round(km, 1)))
@@ -930,6 +964,10 @@ def build(path, log):
         log(f"KR: {len(jd)} sections to a junction left out, under {KR_PAX_SHARE} of them "
             f"high-speed or under an OSM passenger route: " + "; ".join(
                 f"{l} {a}-{b} {k}" for l, a, b, k in jd))
+    if legal_log:
+        ll = sorted(set(legal_log))
+        log(f"KR: {len(ll)} sections to a junction kept as the line's own end in the published "
+            f"distance table (END_JUNC): " + "; ".join(f"{l} {s} {k}" for l, s, k in ll))
     if fork_log:
         log(f"KR: {len(fork_log)} sections to a line end left out, the end being off a fork of "
             f"the line (pieces.end_forks): " + "; ".join(

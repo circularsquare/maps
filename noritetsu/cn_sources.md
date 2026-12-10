@@ -345,6 +345,47 @@ conventional track OSM leaves untagged: 青藏线 into 西宁 (西宁 to 拉萨 
 needed. 北京北 to 太子城 needs 下花园北 clicked (崇礼线 now runs to it as a station end): her
 12-07 call is that a trace changes line only at a station the rider clicks.
 
+**Rider reports, 2026-12-08/09** (write-up artifacts/noritetsu/user-reports-2026-12-09/report.md).
+Five China sections riders could not mark. Three had passenger trains and are now lines; two
+stay out, with reasons:
+
+- **宁启线 六合 - 南京**: the trains run 南京 over the Yangtze bridge on 京沪线 and join their
+  own line at 林场; 宁启线's 33.5 km from 六合 to that junction was one of the 177 left out,
+  OSM tagging the line `mixed`, never passenger. `PAX_TRACK` now counts every 宁启线 way as
+  passenger track. Its second track's junction 4.5 km west on 京沪线 (towards 永宁, the
+  宁西线 side) goes as before: the 六合 section to it is a bypass of the 林场 one, and the 6.4
+  km between the two junctions goes in drop_dangling (no line a rider could change to passes
+  its west junction). Not made general: reading `mixed` as
+  passenger everywhere would add 33 sections (947 km), among them knots of junctions round
+  西安东 (西康线, 7 sections) and 南宁 (湘桂线, 4) that nobody has checked. The rest of the 177
+  still wait for evidence (N-020).
+- **滇藏线 大理 - 鹤庆** (the 大丽 railway): the trains leave 大理 north on a 6.5 km stretch OSM
+  names 大理北线, which meets 滇藏线 north of 下关. Under its own name it had one passenger
+  station and built nothing, and 滇藏线's own track goes on past that point into the 下关 yard
+  east of 大理, joined to 楚大线 only through crossovers, so its end was never found: the line
+  began at 鹤庆. `TRACK_OF` reads 大理北线 as 滇藏线, and 大理 - 鹤庆 is a section (126.1 km).
+- **西环货线 天涯海角 - 凤凰机场** (the rider's "Xihuanhuo Line"): the 三亚 - 乐东 tourist
+  railway, open since 2024, uses 74 km of 海南西环高速线 and 23.8 km of 西环货线 (The Paper,
+  2023): from 凤凰机场 over the new 凤凰联络线 onto 西环货线 east of 天涯海角, then 南山北, 崖州湾,
+  崖州. OSM tags 凤凰联络线 nothing and 西环货线 `mixed`, so the link was no connecting line and
+  the line stopped at 天涯海角. `PAX_TRACK` takes 凤凰联络线 (now a connecting line, 3.6 km,
+  junctions "天涯海角附近" and "凤凰机场附近"), `PAX_END` the 西环货线 section from 天涯海角 to its
+  junction (4.1 km). 西环货线's freight stub on east to the 三亚 yard stays out.
+- **湛海线 south of 徐闻: left out.** OSM's 湛海线 runs 13 km on from 徐闻 to the train-ferry
+  yard on the Qiongzhou Strait, and the through trains to 海口 and 三亚 do run it, onto the
+  ferry. But there is no passenger station at the port (12306 lists none between 徐闻 and 海口),
+  and a ride's ends are stations, so a section there could not be ridden to; riding it means
+  riding the ferry to 海口, which the map does not draw (Italy's Messina berths are left out
+  the same way, it_sources.md). Changes if rail ferries are ever drawn as sections.
+- **青荣城际线, the whole line: nothing more missing than the closure.** The rest of the line
+  is built (青岛北 - 桃村北 and on to the junction where 青烟直通线 leaves for 烟台; 牟平 -
+  威海 - 荣成). What a rider cannot mark is the 28 km from that junction through 烟台南 to 牟平:
+  烟台南 closed 2025-10-28 for rebuilding (reopening planned 2027-06-30) and OSM has tagged its
+  track railway=abandoned since 2025-11-28, which extract.py does not keep. No train runs
+  through now. A rider who went before the closure has nothing to mark it on; the not-running
+  rule (spec.md, "greyed as not running", Anita 2026-09-30) would fit, but registers built
+  from OSM track have no greyed sections yet (N-020).
+
 ## Station snapping, 2026-12-02 rebuild
 
 The Badaling ground funicular, downhill (八达岭地面缆车（下行）, r17213432), goes without an alias,
