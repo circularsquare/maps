@@ -728,6 +728,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6087 [P1] {L:checks} Workers explain files changed outside their plan (taking, 2026-12-10, agent t6087)
   - Context: Her 12-10: deter, don't block. The watch sees a tree change a code file its launch --files didn't list and tells the orchestrator at once; gates.mjs, which every worker runs before reporting, lists such files and asks for one line why in the report. Same for Neon workers and Opus builders. Her yes lifts the freeze. About 40 min, Neon.
   - Goal: A worker that changes an unplanned code file says why in its report, and the orchestrator hears of it when it happens
+- T-6092 [P2] {L:checks} Agent runs recognise their own process, not a reused pid
+  - Context: 12-10: a dead Neon run from 12-02 showed as running for 8 days, because its pid had been reused by a Chrome renderer of hers. gemini_agent.py stop would have taskkilled that Chrome tree. Store each pid with its process start time and check both (gemini_agent, claude_agent, cores.py claims). Real data-loss risk, so the tooling freeze allows it. About 30 min.
+  - Goal: A run or core claim whose process is gone shows as gone, and stop never touches another program's process
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
