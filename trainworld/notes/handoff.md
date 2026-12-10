@@ -18,6 +18,7 @@ Live state: `handoff.py status`. The board watch runs inside serve.py on 8800 ev
 
 ## Her words (2026-12-10, trainworld orchestrator 16)
 - ~16:35 "some stuff to file for later, not really urgent": save panel tooltips and "Save and Open" -> T-6089; crowding panel keeps the last pick -> T-6090; Show menu ferry button and level 0 covering buses and ferries ("not high prio, especialy if hard") -> T-6091. All P3.
+- ~16:55 on 34 unread reports and the stale cleanup: "thanks, good catches. yeah lets do that report hook change." -> T-6093 (Neon t6093, 16:40): helper reports filed read on delivery; builder/worker reports unchanged.
 - ~16:38 "lets also review/prune world build tooling tasks, we have 20 tasks in that line. if any are obsolete we can close them. if any would benefit what we're doing now substantially we can start them." -> world data's line: sent to world data orch 23 and handoff-world.md "From trainworld".
 
 ## Her words (2026-12-10, trainworld orchestrator 14)

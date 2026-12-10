@@ -60,7 +60,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5810 [P2] {L:world-tooling} No upper population limit for whole-unit rows
   - Context: pop_vs_fua fails a pack holding over 1.5x its 2015 urban area. Rows built from whole admin units do so by design (DECISIONS 2026-10-19), so 134 rows carry the same one-off relax; Angeles parked at 1.502 on 12-08.
   - Goal: Whole-unit rows have no upper limit on this check (the lower one stays), the 134 copied relaxes go, and no row parks on it again.
-- T-5885 [P2] {L:world-tooling} The gate's browser check needs nothing from 8800
+- T-5885 [P2] {L:world-tooling} The gate's browser check needs nothing from 8800 (taking, 2026-12-10, agent t5885)
   - Context: 12-10 15:36: 8800 died mid-run; the gate's Vite proxies /noritetsu to 8800, and the 502s counted as page errors, so Al-Shatra parked wrongly and Iraq's run stopped (Macau failed the same way). T-6084 makes 8800 less likely to die; nothing stops a restart mid-gate. The old one-build-per-run remainder is moot (about 6 s a chunk).
   - Goal: A gate's browser verdict never depends on 8800 being up, and every failed-load error names its URL.
 - T-5933 [P1] {L:world-tooling} Res-9 and joint files move out of data/work
@@ -714,12 +714,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6065 [P3] {L:checks} Four demand-worker checks refreshed or deleted
   - Context: T-6046 (12-10) made the demand worker bundle again; four checks now run but fail on expected values that drifted while they couldn't run: t1177-cross-everyday.mjs:77, t325-bare-check.mjs:75, t409-worker-check.mjs:94, t4220-aside-equal.mjs:152. For each: update the value if the rule still holds, delete the check if it guards nothing a player would see. About 30 min.
   - Goal: Every demand-worker check under checks/ passes or is gone
-- T-6087 [P1] {L:checks} Workers explain files changed outside their plan (taking, 2026-12-10, agent t6087)
-  - Context: Her 12-10: deter, don't block. The watch sees a tree change a code file its launch --files didn't list and tells the orchestrator at once; gates.mjs, which every worker runs before reporting, lists such files and asks for one line why in the report. Same for Neon workers and Opus builders. Her yes lifts the freeze. About 40 min, Neon.
-  - Goal: A worker that changes an unplanned code file says why in its report, and the orchestrator hears of it when it happens
 - T-6092 [P2] {L:checks} Agent runs recognise their own process, not a reused pid
   - Context: 12-10: a dead Neon run from 12-02 showed as running for 8 days, because its pid had been reused by a Chrome renderer of hers. gemini_agent.py stop would have taskkilled that Chrome tree. Store each pid with its process start time and check both (gemini_agent, claude_agent, cores.py claims). Real data-loss risk, so the tooling freeze allows it. About 30 min.
   - Goal: A run or core claim whose process is gone shows as gone, and stop never touches another program's process
+- T-6093 [P1] {L:checks} A helper's report is read once its orchestrator gets it (taking, 2026-12-10, agent t6093)
+  - Context: Her 12-10 yes: 34 helper reports sat unread because the orchestrator acts on them from the Agent result and never marks the inbox copy. reports.py from_stop keeps them; one with no board agent (a helper, not a builder or worker) is written straight to read/. Builder and Neon reports stay unread for the watch and landing. About 15 min, Neon.
+  - Goal: Helper reports no longer pile up as unread; builder and worker reports behave as before
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
@@ -907,6 +907,7 @@ Short fields; the full context is in each task's notes file.
 ### Quick wins
 Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no data rebuild. Grouped by the files they touch, so one agent can take a batch. None found in the sim's track code.
 #### Pipeline (between runs: the runner's files are in use while one runs)
+
 ### World and countries
 - T-1344 [P4] {L:census-totals} One-city data sources, nine folded tasks
   - Context: Paris, London, Toronto, Seoul and Mumbai each have a local source we haven't used.
