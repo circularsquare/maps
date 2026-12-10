@@ -31,6 +31,7 @@ app/workers/clockClient.ts). Uncommitted work in the trees was not looked at.
   - Corner k's chainage is `fit.vert_s[k]` taken as a share of `fit.len` times the piece's own `edge_len` (the same
     number when the network holds this shape; on a planned edge read from the laid network, the same share of the laid
     piece).
+  - Where `fit.len` is not above 0 the chainage is 0 (no division by zero, no NaN spot).
   - Its centre offset is the middle of the lowest and highest of `slot_offs_at(e, s)` (0 when the piece has no tracks).
   - The spot is the PI plus that offset times `k_at(y)` along the mitre `(n0 + n1) / (1 + n0·n1)` of the two legs' left
     normals, the left normal as `track_pos_at` uses it (offsets positive to the left looking a to b). The mitre is
@@ -47,16 +48,20 @@ app/workers/clockClient.ts). Uncommitted work in the trees was not looked at.
   `preview_corners()` getter beside `preview_ramp_labels`. Cleared wherever `preview_ramps` is cleared (draw.rs
   `preview_route`, edits.rs `preview_edge`, move_plan.rs `preview_edge_plan`). Empty after a refusal that returns early.
 - **app/src/workers/clock.worker.ts** (the preview answer at :801-855): for an edge preview (`msg.kind !== "preview"`),
-  read `a.preview_corners()`, convert each pair with `packLocal` as `ramps` are, and send it as `corners`.
-- **app/src/workers/protocolState.ts** preview message: `corners?: Float32Array`, x, y local units per PI (anchor-relative
-  like `verts`). **app/src/workers/clockClient.ts** :1354 passes `corners` through to `PreviewAnswer`.
+  send `a.preview_corners()` as `corners` in **pack metres, unconverted** (no `packLocal`).
+- **app/src/workers/protocolState.ts** preview message: `corners?: Float64Array`, x, y pack metres per PI.
+  **app/src/workers/clockClient.ts** :1354 passes `corners` through to `PreviewAnswer` as is.
+  - Route chosen (Neon check item 5): pack metres, so `corners` is not anchor-relative and needs no `toCurrentAnchor`
+    rebasing (clockClient.ts:423-429 handles only stride 4 and 3). edgeEdit.ts converts them with `this.local()`, the
+    same path as `edge_pis`' `sx, sy`, so both sources of a square's spot share one unit and one conversion. The
+    other route (local units plus a stride-2 case in `toCurrentAnchor`) adds a branch there for one reader.
 - **app/src/map/edgeEdit.ts:**
   - `EdgePi` gains `sx, sy` (the drawn spot, pack metres); `parseEdgePis` reads stride 10.
   - `onDown` also keeps the grab offset from the spot (`sx - down.x`, `sy - down.y`); `onMove` sets the dragged PI's
     `sx, sy` to the pointer plus that offset, beside the existing raw `x, y` update. So the dragged square never leaves
     the pointer, and between letting go and the reload it stays put.
-  - `place()`: square i sits at the latest preview answer's `corners[i]` while dragging (when it has one per PI and i is
-    not the dragged one), else at its own `sx, sy`. The refused-drag tag uses the dragged square's spot.
+  - `place()`: square i sits at `this.local()` of the latest preview answer's `corners[i]` while dragging (when it has
+    one per PI and i is not the dragged one), else at `this.local()` of its own `sx, sy`. The refused-drag tag uses the dragged square's spot.
   - `piLocal` goes, and with it the `centerOffsetM`, `kAtY` and `plannedNodeLocal` imports.
 - **app/src/map/trackStrokes.ts:** `centerOffsetM` goes (its only reader was `piLocal`).
 - **Stride readers** (all from the search below) use `EDGE_PI_N` in Rust, 10 in the two JS readers.
@@ -76,7 +81,8 @@ app/workers/clockClient.ts). Uncommitted work in the trees was not looked at.
     drag_tests.rs:292-301; bin/edit_fuzz.rs:494 (calls only).
   - pass-through: app/src/workers/clockQueries.ts:30.
 - **Preview answer (owner: clock.worker.ts edge-preview send):** protocolState.ts:777-820, clockClient.ts:180 (type),
-  :1354; its only `corners` reader is edgeEdit.ts `place()`.
+  :1354; `toCurrentAnchor` clockClient.ts:423-429 (not given `corners`: pack metres); its only `corners` reader is
+  edgeEdit.ts `place()`.
 - **`preview_edge` callers** (layout unchanged, the getter is new): clock.worker.ts:529, :803; lane_preview_tests.rs:65,
   :156; move_plan_tests.rs:36; blueprint_tests.rs:426; line_tests.rs:304, :307; quad_tests.rs:205.
 
@@ -116,14 +122,16 @@ pointer state for the length of the drag, as the raw PI already is.
   `agent_cargo.py wasm` before the game run.
 - `npm run check --prefix trainworld/app`;
   `node trainworld/checks/gates.mjs --change refactor --deletes trainworld/notes/T-6028-plan.md`.
-- **New test, lane_preview_tests.rs `t6028_corner_squares_sit_on_the_drawn_middle`.** Fixture: `api(true)`, a 1-track
+- **New test, lane_preview_tests.rs `t6028_corner_squares_sit_on_the_drawn_middle`.** That file imports `api_rich as
+  api` (no arguments); use it, or import addtrack_tests.rs's `api` under another name. Fixture: a 1-track
   blueprint `add_route` with one corner, then `add_track(&[e], 1)` as wasm/addtrack_tests.rs `t5240...` does (the T-5247
   game run got offsets 4 and 0, centre 2 m). First assert the centre is not 0; if `add_track` recentres, use t5240's
   station layout with the corner well away from the station. It must show:
   1. Each spot lies within 5 cm of both legs of the drawn middle: lines through the midpoint of the outermost tracks'
      `track_pos_at` at two chainages on the straight before the curve, and two after.
   2. `preview_edge(e, pis)`'s `preview_corners()` equals `edge_pis` spots after `set_edge_pis(e, pis)` within 1 cm (R36).
-  3. A centred piece (`blueprint_four_track()`, this file): every spot equals its PI.
+  3. A centred piece: `blueprint_four_track()` (this file) is laid with no PIs, so first `set_edge_pis(main, &[2000.0,
+     150.0, 0.0, 0.0])`, assert `edge_pis` has one corner (`len == 1 + EDGE_PI_N`), then every spot equals its PI.
   4. After `construct_all` and `set_edge_pis` on the built offset piece (into the move plan, as move_plan_tests.rs:36-49),
      `edge_pis` spots equal the planned preview's within 1 cm.
 - Stop rule: the full `agent_cargo.py test` suite passes as on master in the same run, the new test included.

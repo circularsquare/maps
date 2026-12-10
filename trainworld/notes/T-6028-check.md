@@ -1,0 +1,24 @@
+VERDICT: simplest
+
+1. **Simpler model:** `drawn.rs` already owns drawn track offsets (`slot_offs_at`, R4/R37) and [wasm/edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L619-L652) already sends per-PI geometry in `edge_pis`. Sending each corner's drawn spot from the sim lets [edgeEdit.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/edgeEdit.ts#L133-L153) drop `piLocal` and [trackStrokes.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trackStrokes.ts#L418-L427) drop `centerOffsetM`, with zero app-side offset math left. (Note: keeping `preview_corners` in pack metres as `Float64Array`—or handling stride 2 in `toCurrentAnchor`—is a small representation fix under gaps below, not a different model.)
+
+2. **edit time ok**
+   - `edge_pis` runs only on selection refresh ([edgeEdit.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/edgeEdit.ts#L109)), adding one `slot_offs_at` per interior PI (uses cached `spread_all()` and `linked_end_offs`, [drawn.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/drawn.rs#L176-L181)).
+   - `preview_edge` ([wasm/edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L475)) and `preview_edge_plan` ([wasm/move_plan.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/move_plan.rs#L189)) add one `fit_edge` + `corner_spots` on the single reshaped piece inside `trial_drawn` after `preview_route_pieces` (which already builds `spread_all()` on the trial network). No whole-world scan or per-stop/line loop.
+
+3. **derived state: none**
+   - Spots are computed on demand from the piece's current state; `TrackApi.preview_corners` is transient preview output beside `preview_ramps` ([wasm.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm.rs#L117)), cleared on every preview call; `EdgeEditor` holds dragged `sx, sy` only as pointer-drag state until release refreshes `edge_pis`.
+
+4. **visible: as asked**
+   - No new UI, text, or changelog entry; squares sit on the drawn middle (fixing corners inside station spreads or eased ends) and stay under the pointer while dragging.
+
+4b. **limits: ok**
+   - Stop rule compares `agent_cargo.py test` with master in the same run (no fixed speed/memory numbers). The `piLocal` guards (`l <= 1e-9`, `1 + n0·n1 <= 1e-3`, mitre cap `4` at [edgeEdit.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/edgeEdit.ts#L143-L150)) move intact into `drawn.rs` `corner_spots`.
+
+5. **gaps: three small fixes before/during build**
+   - **`toCurrentAnchor` missed for `msg.corners`:** [clockClient.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockClient.ts#L1348-L1354) rebases every anchor-relative preview array (`verts`, `pts`, `arc`, `marks`, `legs`, `ramps`, `dots`) through `toCurrentAnchor` ([clockClient.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockClient.ts#L423-L429)), which only handles stride-4 `Float64Array` and stride-3 `Float32Array`. The plan makes `corners` an anchor-relative stride-2 `Float32Array` but only passes it through at `:1354` without rebasing—if the draw anchor changes mid-preview, non-dragged squares will jump. Fix: either add stride-2 rebasing for `msg.corners` in `toCurrentAnchor`, or send `corners` in pack metres (`Float64Array`) and let `edgeEdit.ts` pass them through `this.local()` (skipping both `packLocal` in [clock.worker.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clock.worker.ts#L842-L855) and `toCurrentAnchor`).
+   - **Vacuous test case #3 (`blueprint_four_track()`):** [lane_preview_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lane_preview_tests.rs#L77-L85) creates `main` with `&[]` (0 PIs), so "every spot equals its PI" passes vacuously unless the test first gives `main` at least one PI (e.g. `set_edge_pis(main, &[2000.0, 150.0, 0.0, 0.0])`) and asserts a non-empty corner count. Also [lane_preview_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lane_preview_tests.rs#L4) imports `api_rich as api` (0 args), not `api(true)`.
+   - **Zero-length guard in `corner_spots`:** Guard `fit.len > 0.0` (else `s = 0.0`) before dividing `fit.vert_s[k] / fit.len` so a degenerate fit cannot produce `NaN`.
+   - **Readers, deletes, done command, pricing:** Verified all callers of `centerOffsetM`, `piLocal`, `edge_pis`, `preview_ramps`, and `preview_edge` across `sim/`, `app/`, and `checks/`; the plan's readers table is complete (including `kAtY`, `plannedNodeLocal`, and `centerOffsetM` having no other uses in [edgeEdit.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/edgeEdit.ts#L20-L23)). No pricing/charging paths are touched.
+
+CHECK: PASS WITH FIXES
