@@ -1,0 +1,31 @@
+1.
+VERDICT: simplest
+Deletes the remaining ~1,000+ lines of the old hop/stop router, moves its 5 remaining production callers (`part_back`, 2 load passes, `bench.rs`, `bin/lanes_parity.rs`) onto the one router, and keeps `line_ones`/`line_plats` which still have live readers including `aimed_platform` ([platgoal.rs:287](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/platgoal.rs#L287)) under one writer (`write_line_views`, [runs.rs:1043](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs.rs#L1043)). `insert_stop` is already gone (T-5875). A single `free_ends` flag on `Pass` for `part_cycle` avoids keeping the old router alive for part-built open returns while asking Anita whether to keep that rule.
+
+2. edit time ok
+`part_cycle` only runs where `part_back` step 3 runs today ([net/paths.rs:490](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/paths.rs#L490), bounded to once per start stop by `line_stretch_with_back` at [:417-436](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/paths.rs#L417-L436)) under `CYCLE_SETTLE_MAX`. `reroute_against_ways` ([wasm/saves.rs:64-90](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/saves.rs#L64-L90)) and `flip_right_hand` ([world/load.rs:655-680](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L655-L680)) run `CycleInput::on_track` once per broken rail line, as they already do for two-way lines; `!net.cycle_lenient` is confirmed always true at both sites ([wasm/mend.rs:62](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend.rs#L62)).
+
+3. derived state: none
+Part-built returns remain computed on read; `free_ends` is a per-search parameter on `Pass`.
+
+4. visible: as asked
+Part-built lines falling through to `part_back` step 3 may pick a quicker end platform/track under the one router; broken one-way/balloon loops on load or running-side flip now route via `CycleInput::on_track` and stay broken if no lap closes. No new UI or player text; the open-return rule is surfaced as an Ask Anita.
+
+4b. limits: ok
+Stop rules compare `t5531_real_saves_hold_invariants` and `edit_scans_real_nyc` against the "before" run in the same tree (no fixed speed/memory numbers). Deleted constants/penalties (`PLAT_REACH_S`, `PLAT_TIE_S`, `REVERSAL_INSERT_M`, `CROSSOVER_PENALTY_S`), `Scan::RouteHops` (and its `BUDGET` column in [wasm/scan_tests.rs:15-25](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/scan_tests.rs#L15-L25)), and deleted old-router tests all name what held them up and which router tests hold R24/R25.
+
+5. gaps:
+- **`fixture_path` (`route_cycle`, never the proposer) will return `None` and panic on at least three listed tests:**
+  - [wasm/lanes_tests.rs:228-241](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lanes_tests.rs#L228-L241) (`t3952_turns_read_the_table`): `network(true, 0)` has double track with no crossovers at `m` or `b` (only the bare west end `w` is two-way), so `route_cycle` over `[m, b]` out-and-back cannot close; use `part_cycle` (or make `b`'s piece two-way).
+  - [gap_pass_tests.rs:207-212](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/gap_pass_tests.rs#L207-L212) (`an_edit_works_out_only_the_components_it_touches`): `nb[..4]` ends mid-double-track before `cycle_line` lays its turnbacks, so `route_cycle` without proposer returns `None`; use `plain_cycle` (same for double-track callers of `line_data` at [tests.rs:1490](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/tests.rs#L1490) before `cycle_line`, and [tests.rs:2555](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/tests.rs#L2555) if the opened loop lacks end crossovers).
+  - [wasm/oneleg_tests.rs:608-612](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/oneleg_tests.rs#L608-L612) (`t3651_side_platforms_beside_passing_tracks`): `n` and `s` are one-way side platforms on opposite legs, and `bad = [t, first, q, second]` is an open list ending at an interior one-way platform with no crossover; out-and-back `route_cycle` cannot route `[t, n, q]` or `bad`. Read `first` from `l`'s forward path and build `bad`'s synthetic broken-save path from `l`'s forward + return subpaths.
+- **Comment/string hits that will fail `gates.mjs --deletes`** ([deletes.mjs:3,71](file:///C:/Users/anita/projects/maps/trainworld/checks/deletes.mjs#L3) greps comments and strings across all `.rs` files):
+  - [wasm/plats_tests.rs:471,476-477,498](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/plats_tests.rs#L471-L498) (`hop_want_side`, `route_legs_with`, `leg_run` in comments).
+  - [bin/lanes_parity.rs:228](file:///C:/Users/anita/projects/maps/trainworld/sim/src/bin/lanes_parity.rs#L228) (`"find_path for {pairs} station pairs"` timing label).
+  - [wasm/exact_tests.rs:1308,1339,1348,1564,1913](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/exact_tests.rs#L1308) (`route_exact_hops`, `PLAT_REACH_S` in comments).
+- **Small implementation details to note:**
+  - `part_back` ([net/paths.rs:466](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/paths.rs#L466)) does not currently receive `a..=b` or sliced `RunStop`s; `line_stretch_with_back` ([net/paths.rs:394-396,429](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/paths.rs#L394-L396)) needs to pass them.
+  - In `Pass::search` ([net/cycle.rs:755-764](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L755-L764)), free-end steps onto `cycle_starts(n)` should set `rev = false` so `used0 != 0 && rev` does not add `change_ends(false)` on close.
+- Readers table, `hop_reaches` for t4031 ([wasm/lines.rs:1334](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L1334)), `line_cycle_cost` for t5970 ([wasm/route_search.rs:243](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route_search.rs#L243)), `CycleInput::route` / `plain_cycle` visibility for `lanes_parity.rs` and `t3297-mirror.mjs` ([t3297-mirror.mjs:47-81](file:///C:/Users/anita/projects/maps/trainworld/checks/t3297-mirror.mjs#L47-L81)), and the done command all check out.
+
+CHECK: PASS WITH FIXES
