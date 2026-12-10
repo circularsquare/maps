@@ -519,5 +519,124 @@ class QuestionTests(unittest.TestCase):
         self.assertNotIn("questions", reopened)
 
 
+class SpinningAndAnnounceTests(unittest.TestCase):
+    def setUp(self):
+        self.root = testroot.make(self)
+        (self.root / "TASKS.md").write_text(
+            "# Tasks\n\n"
+            "- T-1 [P2] {L:checks} Main task. Open.\n"
+            "- T-2 [P2] {L:world-rebuild} World task. Open.\n",
+            encoding="utf-8",
+        )
+        self.tree = self.root.parent / ".tw-trees" / "t1"
+        (self.tree / "trainworld" / "sim").mkdir(parents=True)
+        self.run_dir = gemini_agent.runs_dir() / "a1-new"
+        self.run_dir.mkdir(parents=True)
+        self.sent = []
+
+    def fake_send(self, msg, tw=None, roles=inbox.ROLES_ORDER):
+        self.sent.append((msg, tw, roles))
+        return roles[0]
+
+    def test_pump_spinning_counts_current_run_cap_and_pass_reset(self):
+        ac = gemini_agent.agent_cargo
+        log = ac.runs_log(str(self.tree / "trainworld" / "sim"))
+
+        def log_runs(folder, key, times, rc=101, refused=False):
+            with mock.patch.dict(os.environ, {"TW_WORKER_RUN": folder}):
+                for _ in range(times):
+                    ac.log_run(log, key, rc, 1.0, refused=refused)
+
+        with mock.patch.object(inbox, "send", side_effect=self.fake_send):
+            log_runs("a1-old", "foo", ac.RERUN_SOFT)
+            self.assertEqual(gemini_agent.pump_spinning(self.run_dir, self.tree, "a1", "T-1"), [])
+            self.assertEqual(self.sent, [])
+
+            log_runs(self.run_dir.name, "foo", ac.RERUN_SOFT - 1)
+            self.assertEqual(gemini_agent.pump_spinning(self.run_dir, self.tree, "a1", "T-1"), [])
+
+            log_runs(self.run_dir.name, "foo", 1)
+            gemini_agent.pump_spinning(self.run_dir, self.tree, "a1", "T-1")
+            self.assertEqual(len(self.sent), 1)
+            msg, _, roles = self.sent[0]
+            self.assertEqual(roles, ("main", "world"))
+            self.assertTrue(msg.startswith("[spinning, automatic] a1 (T-1) ran `agent_cargo.py test foo` 3 times"))
+            self.assertNotIn("refuses", msg)
+
+            # 4th failure does not repeat; 6th sends once with "refuses".
+            log_runs(self.run_dir.name, "foo", 1)
+            gemini_agent.pump_spinning(self.run_dir, self.tree, "a1", "T-1")
+            self.assertEqual(len(self.sent), 1)
+
+            log_runs(self.run_dir.name, "foo", 2)
+            gemini_agent.pump_spinning(self.run_dir, self.tree, "a1", "T-1")
+            self.assertEqual(len(self.sent), 2)
+            self.assertIn("6 times", self.sent[1][0])
+            self.assertIn("refuses", self.sent[1][0])
+
+            # Refused row does not repeat; pass clears spinning-told.json.
+            log_runs(self.run_dir.name, "foo", 1, rc=None, refused=True)
+            gemini_agent.pump_spinning(self.run_dir, self.tree, "a1", "T-1")
+            self.assertEqual(len(self.sent), 2)
+
+            log_runs(self.run_dir.name, "foo", 1, rc=0)
+            gemini_agent.pump_spinning(self.run_dir, self.tree, "a1", "T-1")
+            self.assertEqual(len(self.sent), 2)
+            self.assertEqual(gemini_agent.load_json(self.run_dir / gemini_agent.SPINNING_TOLD, None), [])
+
+            # World task routes to world first, and filter is clipped to 80 chars.
+            long_key = "k" * 120
+            log_runs(self.run_dir.name, long_key, ac.RERUN_SOFT)
+            gemini_agent.pump_spinning(self.run_dir, self.tree, "a1", "T-2")
+            self.assertEqual(len(self.sent), 3)
+            self.assertEqual(self.sent[2][2], ("world", "main"))
+            self.assertIn("k" * gemini_agent.SPINNING_KEY_MAX, self.sent[2][0])
+            self.assertNotIn("k" * (gemini_agent.SPINNING_KEY_MAX + 1), self.sent[2][0])
+
+    def test_run_timeout_announces_once_with_report_id_and_no_report_text(self):
+        class FakeRunSession:
+            def __init__(self, *_a, **_kw):
+                self.conversation = None
+                self.ended = "timeout"
+                self.partial = "secret worker text that must not be sent"
+                self.steps = []
+                self.turns = 1
+                self.busy = False
+                self.stop_check = None
+
+            def start(self):
+                return 999
+
+            def close(self):
+                pass
+
+            def refused(self):
+                return []
+
+        a = argparse.Namespace(name="a1", brief="b.md", task="T-1", tree="t1", new_tree=False,
+                               model="gemini-4-neon-medium", effort="", game=None, timeout=30,
+                               trial=False, run_dir=str(self.run_dir), resume=False, note=None, pool=None)
+        with mock.patch.object(gemini_agent.win_pin, "pin_self"), \
+                mock.patch.object(gemini_agent, "prepare_run", return_value=("Do T-1.", gemini_agent.GAME_NONE)), \
+                mock.patch.object(gemini_agent.run_history, "tree_snapshot", return_value={}), \
+                mock.patch.object(gemini_agent.run_history, "changed_since", return_value=[]), \
+                mock.patch.object(gemini_agent.agy_session, "ensure_agent"), \
+                mock.patch.object(gemini_agent.agy_session, "Session", FakeRunSession), \
+                mock.patch.object(gemini_agent.agy_session, "work", return_value=(None, 0)), \
+                mock.patch.object(gemini_agent, "close_game"), \
+                mock.patch.object(gemini_agent, "release_cores"), \
+                mock.patch.object(gemini_agent, "sh", return_value=(0, "")), \
+                mock.patch.object(inbox, "send", side_effect=self.fake_send):
+            gemini_agent.run(a)
+
+        state = gemini_agent.load_json(self.run_dir / "state.json", {})
+        self.assertEqual(state["status"], "timeout")
+        self.assertEqual(len(self.sent), 1)
+        msg, _, roles = self.sent[0]
+        self.assertEqual(roles, ("main", "world"))
+        self.assertTrue(msg.startswith("[report, automatic] a1 (T-1) timeout: " + state["report"]))
+        self.assertNotIn("secret worker text", msg)
+
+
 if __name__ == "__main__":
     unittest.main()

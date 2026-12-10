@@ -300,6 +300,11 @@ def judge(data, log):
             return None
         return "deny", f"Refused: {e}.", None
     log.append(run)
+    try:
+        import gemini_agent
+        gemini_agent.pump_spinning(run, tree, state.get("name") or run.name, state.get("task"))
+    except Exception as e:  # noqa: BLE001 (must never change or block a builder verdict)
+        write_log(run, f"pump_spinning failed ({type(e).__name__}: {e})")
     now_t = time.time()
     phase, limit, limit_at = _clock_phase(run, state, now_t)
     if phase == "stop":

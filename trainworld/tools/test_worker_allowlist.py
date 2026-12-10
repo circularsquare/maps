@@ -1,5 +1,5 @@
 """One worker allowlist for Gemini and Claude, the brief's commands inside it, the hard denials, and the agent_cargo.py
-rerun cap with watch.py's spinning: line.
+rerun cap.
 
 Run from the maps root:
     venv\\Scripts\\python.exe -m unittest trainworld/tools/test_worker_allowlist.py
@@ -27,7 +27,6 @@ import agent_cargo  # noqa: E402
 import brief  # noqa: E402
 import claude_agent  # noqa: E402
 import gemini_agent  # noqa: E402
-import watch  # noqa: E402
 import testroot  # noqa: E402
 import worker_allowlist as wl  # noqa: E402
 import twpaths  # noqa: E402
@@ -677,36 +676,6 @@ class RerunNote(unittest.TestCase):
     def test_sections(self):
         text = "# T\n## Before rerun 1\na\n### detail\nb\n## Next\nc\n## before rerun 2\nd\n"
         self.assertEqual(agent_cargo.rerun_sections(text), ["## Before rerun 1\na\n### detail\nb", "## before rerun 2\nd"])
-
-
-class Spinning(unittest.TestCase):
-    def test_spinning_line_once_then_at_the_cap(self):
-        # the board row has no runner, so its records carry no run, also when a worker runs this test
-        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"TW_WORKER_RUN": ""}):
-            root = os.path.join(d, "trainworld")
-            os.makedirs(os.path.join(root, "notes"))
-            Path(root, "notes", "board-live.json").write_text(
-                json.dumps({"agents": [{"name": "a1", "task": "T-1", "tree": "t1"}]}), encoding="utf-8")
-            log = agent_cargo.runs_log(os.path.join(d, ".tw-trees", "t1", "trainworld", "sim"))
-            told = set()
-            for _ in range(2):
-                agent_cargo.log_run(log, "foo", 101, 1.0)
-            self.assertEqual(watch.spinning_lines(told, root), [])
-            agent_cargo.log_run(log, "foo", 101, 1.0)
-            (line,) = watch.spinning_lines(told, root)
-            self.assertTrue(line.startswith("spinning: a1 (T-1) ran `agent_cargo.py test foo` 3 times"))
-            agent_cargo.log_run(log, "foo", 101, 1.0)
-            self.assertEqual(watch.spinning_lines(told, root), [])
-            for _ in range(2):
-                agent_cargo.log_run(log, "foo", 101, 1.0)
-            (line,) = watch.spinning_lines(told, root)
-            self.assertIn("6 times", line)
-            self.assertIn("the cap now refuses it", line)
-            agent_cargo.log_run(log, "foo", None, 0.0, refused=True)
-            self.assertEqual(watch.spinning_lines(told, root), [])
-            agent_cargo.log_run(log, "foo", 0, 1.0)
-            self.assertEqual(watch.spinning_lines(told, root), [])
-            self.assertEqual(told, set())
 
 
 if __name__ == "__main__":

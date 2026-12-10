@@ -1,6 +1,6 @@
 """The orchestrator's side of the board inbox (trainworld/notes/board-inbox.jsonl).
 
-    python trainworld/board/watch.py --session <id> # keeps running; one line per event (reports, idle, disk, ...)
+    python trainworld/board/watch.py --session <id> # keeps running; one line per event (idle, disk, quiet, ...)
     python trainworld/board/watch.py pending      # her pending actions, one JSON line each
     python trainworld/board/watch.py idle         # the hourly idle line once, or "busy"
     python trainworld/board/watch.py shared       # the "missing:" lines since the last listing, and a new listing
@@ -15,14 +15,10 @@ It also prints a "busy:" line when the core claims stay at 12 or more for over 2
 minute, at most once an hour; T-4213), so the orchestrator holds back new agents and benchmark runs.
 It also prints a "quiet:" line once for each board agent whose tree files and run log have both stayed unchanged
 for 45 minutes (tasks.py quiet_minutes, T-4665; checked every 5 minutes), and again only after it was active in between.
-Beside it, a "spinning:" line when a board agent's current run has run one agent_cargo.py test filter 3 times in a row
-without a pass (its tree's target/agent-cargo-runs.jsonl, tasks.py spinning), and again at the 6th (refused) or for another
-filter.
 A "clash:" line when two open trees, or a tree and the main tree's uncommitted work, change the same file (checks/overlap.mjs,
 T-5761; checked every 5 minutes), once per file and set of owners.
 A "land together:" line, once per set, when two or more trees' latest runner runs are done with unread reports (not
-"Code written"), each tree holds work a landing takes (not only game json copies), and there is no landing.lock: one agent-tree.mjs finish --and round (land_lines; every 5 minutes and
-on an agent's report).
+"Code written"), each tree holds work a landing takes (not only game json copies), and there is no landing.lock: one agent-tree.mjs finish --and round (land_lines; every 5 minutes).
 A "missing:" line when a shared place (a folder in data/, notes/, TASKS.md) or entries directly in it totalling SHARED_MIN
 vanished or kept under a tenth of their size since the last listing (shared_check, T-5728; every 15 minutes and after each
 landing, notes/watch-shared.json), with the size and the biggest entries lost, so a deletion is measured in full at once.
@@ -30,10 +26,7 @@ Freezes gone by freeze.py's rotation don't count (rotated_away, T-5778).
 The rebuild queue's failures and her stalled queue asks (tools/stalled.py) are world data's, so the watch prints neither.
 Once an hour it runs `checks/agent-tree.mjs park` (a tree with no live agent and nothing written in its Rust build
 folder for 6 hours loses it) and prints a line only when a tree was parked.
-It also prints a line for each unread agent report (tools/reports.py, T-3668) that another session's agent
-sent: the current orchestrator's own agents already reach it directly. --session registers this session for
-the reports hook (ids already printed are kept per session in notes/watch-told-<session>.json, so the 30-minute
-restarts don't reprint them), and the watch stops once notes/handoff.md names another orchestrator.
+--session registers this session for the reports hook, and the watch stops once notes/handoff.md names another orchestrator.
 """
 import argparse
 import fnmatch
@@ -67,10 +60,6 @@ def tw():
 sys.stdout.reconfigure(encoding="utf-8")   # her text has CJK; Windows consoles default to cp1252
 
 
-def told_file(session):
-    return tw() / "notes" / f"watch-told-{(session or 'none')[:8]}.json"
-
-
 def quiet_file(session, kind="quiet"):
     return tw() / "notes" / f"watch-told-{kind}-{(session or 'none')[:8]}.json"
 
@@ -82,35 +71,13 @@ def load_told_file(path):
         return set()
 
 
-def load_told(session):
-    return load_told_file(told_file(session))
-
-
-def agent_reports(box, session, told):
-    """Lines for unread agent reports not yet printed; None once another session orchestrates."""
-    cur = box.current()
-    if session and cur and not (cur.startswith(session) or session.startswith(cur)):
-        return None
-    out = []
-    for r in box.unread():
-        if r["id"] in told or (session and str(r.get("session", "")).startswith(session[:8])):
-            continue
-        told.add(r["id"])
-        try:
-            told_file(session).write_text(json.dumps(sorted(told)), encoding="utf-8")
-        except OSError:
-            pass
-        out.append(f"agent report {reports.line(r)} (reports.py show {r['id']})")
-    return out
-
-
 HEAD =re.compile(r"^- (T-\d+) \[(P\d)\] (.*)$")
 IDLE_EVERY = 3600
 QUIET_EVERY = 300
 DISK_EVERY = 300
 PARK_EVERY = 3600   # idle trees lose their Rust build folder, checked this often
 BUSY_AT, BUSY_FOR, BUSY_EVERY, BUSY_POLL = 12, 1200, 3600, 60
-FLOOR_EVERY = 300   # the idle line is looked at this often as well as hourly and on an agent's report
+FLOOR_EVERY = 300   # the idle line is looked at this often as well as hourly
 
 
 def idle_line():
@@ -208,30 +175,6 @@ def quiet_lines(told):
            f"stuck or finished? (tasks.py release {n} if finished)" for n, (t, m) in quiet.items() if n not in told]
     told.intersection_update(quiet)
     told.update(quiet)
-    return out
-
-
-def spinning_lines(told, root=None):
-    """A "spinning:" line when a board agent reruns one agent_cargo.py test filter RERUN_SOFT times without a pass, and
-    again when that reaches the RERUN_HARD refusal or another filter spins; told holds "name, filter, level" entries."""
-    r = tasks.Root(str(root or tw()))
-    try:
-        board = r.board()
-    except (OSError, ValueError):
-        return []
-    import agent_cargo
-    now, out = set(), []
-    for ag in board.get("agents") or []:
-        for key, n in tasks.spinning(r, ag).items():
-            hard = n >= agent_cargo.RERUN_HARD
-            tag = "\t".join((ag["name"], key, "hard" if hard else "soft"))
-            now.add(tag)
-            if tag not in told:
-                out.append(f"spinning: {ag['name']} ({ag.get('task') or 'no task'}) ran `agent_cargo.py test {key}` {n} times "
-                           f"in a row without a pass{'; the cap now refuses it' if hard else ''}; diagnose (1-failure rule) "
-                           "or stop it")
-    told.intersection_update(now)
-    told.update(now)
     return out
 
 
@@ -459,16 +402,15 @@ def shared_check():
 
 
 def watch(poll, box=None, session=None, dw=None):
-    told, next_reports = load_told(session), 0.0   # kept on disk so a restart doesn't reprint reports
+    next_handover = 0.0
     next_idle, last_idle, next_floor = time.time() + IDLE_EVERY, None, 0.0
     next_disk = next_busy = next_quiet = next_shared = 0.0
     next_park = time.time() + PARK_EVERY
     busy = {}
-    agent_checks = [(quiet_lines, quiet_file(session)), (spinning_lines, quiet_file(session, "spinning")),
+    agent_checks = [(quiet_lines, quiet_file(session)),
                     (clash_lines, quiet_file(session, "clash")), (land_lines, quiet_file(session, "land"))]
     agent_told = [load_told_file(f) for _, f in agent_checks]
     while True:
-        nudge = False
         if time.time() >= next_busy:
             next_busy = time.time() + BUSY_POLL
             l = busy_line(busy, time.time())
@@ -499,18 +441,13 @@ def watch(poll, box=None, session=None, dw=None):
             next_shared = time.time() + SHARED_EVERY
             for l in shared_check():
                 print(l, flush=True)
-        if box is not None and time.time() >= next_reports:
-            next_reports = time.time() + 10
-            lines = agent_reports(box, session, told)
-            if lines is None:
-                print(f"session {box.current()[:8]} orchestrates trainworld now; this watch stops", flush=True)
+        if box is not None and time.time() >= next_handover:
+            next_handover = time.time() + 10
+            cur = box.current()
+            if session and cur and not (cur.startswith(session) or session.startswith(cur)):
+                print(f"session {cur[:8]} orchestrates trainworld now; this watch stops", flush=True)
                 return
-            for l in lines:
-                print(l, flush=True)
-            nudge = bool(lines)
-            if nudge:
-                next_quiet = 0.0   # a tree that just finished is offered for landing now, not minutes later
-        if box is not None and (nudge or time.time() >= next_idle or time.time() >= next_floor):
+        if box is not None and (time.time() >= next_idle or time.time() >= next_floor):
             if time.time() >= next_idle:
                 last_idle = None
                 next_idle = time.time() + IDLE_EVERY

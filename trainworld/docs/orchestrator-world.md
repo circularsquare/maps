@@ -26,7 +26,7 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
   not be reachable; the line then carries it): "if you're just gated on the trainsworld orchestrator please juts ping
   the trainsworld orchestrator and say like im blocked on this". Her board actions on world tasks, lines, asks and
   messages come to you directly as `[board, automatic]` messages; apply and mark them with `watch.py pending` /
-  `watch.py handled` (pad notes and reports still come over through `notes/handoff-world.md`).
+  `watch.py handled` (pad notes still come over through `notes/handoff-world.md`; reports arrive directly as `[report, automatic]` messages).
 - Only it runs what reads notes/handoff.md's Orchestrator line: the board watch (never run the watch loop), the board's
   orchestrator name, reserve_cores.ps1, the code guard, the reminder after compacting. So re-read this
   doc and notes/handoff-world.md after compacting, and never edit code yourself (brief a worker in a tree).

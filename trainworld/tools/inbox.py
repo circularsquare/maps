@@ -126,6 +126,13 @@ def _read_backlog_lines(path):
     return lines
 
 
+def live_sessions(tw=None):
+    """The session ids on both roles' Orchestrator lines (empty entries omitted)."""
+    no = _next_orch()
+    tw = Path(tw) if tw is not None else twpaths.main()
+    return [sid for role in no.ROLES if (sid := no.orchestrator_session(role, tw))]
+
+
 def session_roles(tw=None):
     """The roles whose Orchestrator line names this session (CLAUDE_CODE_SESSION_ID)."""
     sid = os.environ.get("CLAUDE_CODE_SESSION_ID") or ""
@@ -190,3 +197,23 @@ def record(tw=None):
         return []
     except OSError:
         return []
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description="Send a message to an orchestrator's inbox.")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("send")
+    s.add_argument("--role", choices=ROLES_ORDER, required=True)
+    s.add_argument("text")
+    a = ap.parse_args(argv)
+    if a.cmd == "send":
+        other = "main" if a.role == "world" else "world"
+        sent = send(a.text, roles=(a.role, other))
+        print(sent or "backlog")
+        return 0
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

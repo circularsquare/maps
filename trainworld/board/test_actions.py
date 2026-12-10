@@ -117,6 +117,14 @@ class ActionsTest(unittest.TestCase):
         self.assertEqual(actions.owner({"type": "ask-answer", "ask": "a-2026-12-10-2"}, *ctx), "main")
         self.assertEqual(actions.owner({"type": "orch-reply", "reply_to": "m-2026-12-10-2"}, *ctx), "main")
 
+    def test_task_roles(self):
+        self.assertEqual(actions.task_roles(self.root, "T-100"), ("world", "main"))
+        self.assertEqual(actions.task_roles(self.root, "T-200,T-100"), ("world", "main"))
+        self.assertEqual(actions.task_roles(self.root, "T-200"), ("main", "world"))
+        self.assertEqual(actions.task_roles(self.root, "T-999"), ("main", "world"))
+        self.assertEqual(actions.task_roles(self.root, None), ("main", "world"))
+        self.assertEqual(actions.task_roles(self.root, ""), ("main", "world"))
+
     def test_immediate_actions_announce_at_once_by_owner(self):
         ann = self.announcer()
         with mock.patch.object(actions.inbox, "send", side_effect=self.fake_send):

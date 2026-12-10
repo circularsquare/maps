@@ -29,11 +29,6 @@ import testroot  # noqa: E402
 import worker_allowlist  # noqa: E402
 import worker_clock  # noqa: E402
 
-BOARD = TOOLS.parent / "board"
-if str(BOARD) not in sys.path:
-    sys.path.insert(0, str(BOARD))
-import watch  # noqa: E402
-
 AGENT_FILE = TOOLS.parents[1] / ".claude" / "agents" / "tw-builder.md"
 
 
@@ -269,16 +264,62 @@ class BuilderGuardTests(unittest.TestCase):
         self.assertEqual(run_history.run_folder(str(tw), row), self.run.name)
         self.assertEqual(run_history.stale_runner_agents(str(tw), [row]), set())
 
-        (tw / "notes" / "board-live.json").write_text(json.dumps({"agents": [row]}), encoding="utf-8")
+    def test_builder_call_pumps_spinning_and_survives_pump_error(self):
+        import inbox
         log = agent_cargo.runs_log(str(self.tree / "trainworld" / "sim"))
-        told = set()
         with mock.patch.dict(os.environ, {"TW_WORKER_RUN": self.run.name}):
-            for _ in range(2):
+            for _ in range(agent_cargo.RERUN_SOFT):
                 agent_cargo.log_run(log, "foo", 101, 1.0)
-            self.assertEqual(watch.spinning_lines(told, str(tw)), [])
-            agent_cargo.log_run(log, "foo", 101, 1.0)
-            (line,) = watch.spinning_lines(told, str(tw))
-        self.assertTrue(line.startswith("spinning: b1 (T-1) ran `agent_cargo.py test foo` 3 times"))
+        sent = []
+        with mock.patch.object(inbox, "send", side_effect=lambda msg, tw=None, roles=None: sent.append((msg, roles)) or roles[0]):
+            self.assertEqual(self.decision("Bash", command="git status"), "allow")
+        self.assertEqual(len(sent), 1)
+        self.assertTrue(sent[0][0].startswith("[spinning, automatic] b1 (T-1) ran `agent_cargo.py test foo` 3 times"))
+
+        with mock.patch.object(gemini_agent, "pump_spinning", side_effect=RuntimeError("boom")):
+            self.assertEqual(self.decision("Bash", command="git status"), "allow")
+
+    def test_stop_hook_announces_only_for_non_live_session(self):
+        import inbox
+        tw = self.maps / "trainworld"
+        live_sid = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+        old_sid = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+        (tw / "notes" / "handoff.md").write_text(f"# Handoff\nOrchestrator: session {live_sid}, name main-orch\n", encoding="utf-8")
+        box = reports.Box(str(tw))
+        box.register(live_sid)
+        box.register(old_sid)
+
+        def run_stop(sid, agent_id, desc, text):
+            tr = self.maps / f"{agent_id}.jsonl"
+            tr.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": desc}}) + "\n", encoding="utf-8")
+            tr.with_suffix(".meta.json").write_text(
+                json.dumps({"description": desc, "agentType": builder.AGENT_TYPE, "spawnDepth": 1}),
+                encoding="utf-8",
+            )
+            payload = json.dumps({
+                "session_id": sid,
+                "agent_id": agent_id,
+                "agent_transcript_path": str(tr),
+                "last_assistant_message": text,
+            })
+            stdin = mock.Mock()
+            stdin.buffer.read.return_value = payload.encode("utf-8")
+            with mock.patch.object(sys, "argv", ["reports.py", "--root", str(tw), "hook"]), \
+                    mock.patch.object(sys, "stdin", stdin), \
+                    mock.patch("tasks.refresh_board"):
+                self.assertEqual(reports.main(), 0)
+
+        sent = []
+        with mock.patch.object(inbox, "send", side_effect=lambda msg, tw=None, roles=None: sent.append((msg, roles)) or roles[0]):
+            run_stop(live_sid, "a-live", "b1: T-1", "live report body")
+            self.assertEqual(sent, [])
+            run_stop(old_sid, "a-old", "b1: T-1", "secret old report body")
+            self.assertEqual(len(sent), 1)
+            msg, roles = sent[0]
+            self.assertEqual(roles, ("main", "world"))
+            self.assertTrue(msg.startswith("[report, automatic] "))
+            self.assertIn("(T-1) reported: r-", msg)
+            self.assertNotIn("secret old report body", msg)
 
     def test_time_limit_enforces_wrapup_and_resets_after_handback(self):
         def fmt(epoch):

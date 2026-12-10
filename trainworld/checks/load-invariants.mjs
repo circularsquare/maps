@@ -8,7 +8,7 @@
 //   node trainworld/checks/load-invariants.mjs run [--dist <dir> | --url <base>] [--saves nyc,tokyo] [--record]
 //        one run now, on a hard-linked copy of the dist (default 8800's), so a rebuild swapping it mid-run changes nothing;
 //        --url: an agent's own Vite instead (http://localhost:6153/), through a proxy that counts its requests;
-//        --record (the hidden run) writes the state, appends runs.jsonl and tells the orchestrator (tell.py) on a failure;
+//        --record (the hidden run) writes the state, appends runs.jsonl and messages the orchestrator (inbox.py) on a failure;
 //        a run that could not tell (Chrome, a timeout, a crash) is told too, checks nothing and is retried
 //   node trainworld/checks/load-invariants.mjs splits                (T-5451) local-splits.json covers every city with localTrips
 //   node trainworld/checks/load-invariants.mjs status               the last run and what changed since
@@ -197,7 +197,9 @@ async function run() {
   if (code) {
     const title = failures.length ? 'Load invariants failed' : 'Load invariants could not run';
     const py = existsSync(join(MAPS, 'venv', 'Scripts', 'python.exe')) ? join(MAPS, 'venv', 'Scripts', 'python.exe') : 'python';
-    spawnSync(py, [join(MAPS, 'trainworld', 'tools', 'tell.py'), 'send', title + ' on 8800 build ' + short(ran.commit) + ': ' + problems.join('; ') + '. Run: checks/load-invariants.mjs (T-5436); log ' + join(HOME, 'last.log'), '--title', title, '--from', 'load-invariants'], { cwd: MAPS, windowsHide: true, stdio: 'inherit' });
+    const detail = problems.join('; ').slice(0, 300);
+    const msg = `[load-invariants, automatic] ${title} on 8800 build ${short(ran.commit)}: ${detail} | log ${join(HOME, 'last.log')}`;
+    spawnSync(py, [join(MAPS, 'trainworld', 'tools', 'inbox.py'), 'send', '--role', 'main', msg], { cwd: MAPS, windowsHide: true, stdio: 'inherit' });
   }
   return code;
 }

@@ -128,14 +128,38 @@ class Box:
         return True
 
     def add(self, name, text, task=None, kind="gemini", session="gemini", agent_id=None, model=None, description=""):
-        """Keep a report from an agent outside Claude's hooks. The watch prints it as long as session is not the
-        watching orchestrator's id, so "gemini" rather than a session id."""
+        """Keep a report from an agent outside Claude's hooks. Box.announce skips reports whose session is a live
+        orchestrator's id, so detached runners pass "gemini" or "claude" rather than a session id."""
         agent_id = agent_id or f"{kind}-{name}"
         rid = "r-" + hashlib.sha1(f"{agent_id}\0{kind}\0{text}".encode("utf-8")).hexdigest()[:8]
         rec = {"id": rid, "at": now_iso(), "session": session, "agent_id": agent_id, "name": name, "task": task,
                "description": description, "model": model, "kind": kind, "text": text}
         self.write(rec)
         return rec
+
+    def announce(self, rec, status=None):
+        """Send a [report, automatic] message to the task's owning orchestrator unless rec's session is live. Never raises."""
+        try:
+            board = os.path.join(os.path.dirname(HERE), "board")
+            for p in (HERE, board):
+                if p not in sys.path:
+                    sys.path.insert(0, p)
+            import actions
+            import inbox
+            sid = str(rec.get("session") or "")
+            live = inbox.live_sessions(self.root)
+            if sid and any(sid == s or (len(s) >= 8 and sid.startswith(s)) or (len(sid) >= 8 and s.startswith(sid))
+                           for s in live):
+                return None
+            task = rec.get("task")
+            roles = actions.task_roles(self.root, task)
+            rid = rec["id"]
+            text = (f"[report, automatic] {rec.get('name') or '?'} ({task or '-'}) {status or 'reported'}: {rid} | "
+                    f"venv\\Scripts\\python.exe trainworld/tools/reports.py show {rid}")
+            return inbox.send(text, tw=self.root, roles=roles)
+        except Exception as e:  # noqa: BLE001 (must never block or disturb a runner or hook)
+            print(f"reports.Box.announce failed ({type(e).__name__}: {e})", file=sys.stderr)
+            return None
 
     def load(self, d):
         out = []
@@ -520,7 +544,8 @@ def main():
             import builder
             is_builder = meta_for(data.get("agent_transcript_path") or "").get("agentType") == builder.AGENT_TYPE
             for rec in from_stop(box, data):
-                box.write(rec)
+                if box.write(rec):
+                    box.announce(rec)
                 if not is_builder:                 # a builder's report is a pause; landing or release takes it off
                     box.release_from_board(rec.get("board"))
             try:

@@ -34,8 +34,8 @@ session as a message (T-5755). Only the time limit or `stop` ends a session: war
 conversation is resumed as trainworld-scribe (file tools for notes/<task>.md only, no commands) for its notes and report
 until the hard stop (worker_clock.py).
 The report, the agent's final answer (the last agent_response step in agy.log, without interim lines) plus one footer line
-(files changed, refused calls, log), lands in the agent report inbox (reports.py, kind "gemini"), so the board watch
-prints "agent report ... (gemini, ...)"; a run that fails or times out reports that too. Everything agy printed is in
+(files changed, refused calls, log), lands in the agent report inbox (reports.py, kind "gemini") and is announced as a
+`[report, automatic]` message; a run that fails or times out reports that too. Everything agy printed is in
 artifacts/trainworld/gemini/agents/<name>-<time>/agy.log (agy's own log beside it; steps.txt lists each tool call).
 For the first runs (notes/gemini-agent-rounds.json, her 11-25) the same conversation is then asked which permissions
 it lacked or didn't need, and the answer goes in the report under "Permissions"; --trial runs ask but don't count.
@@ -717,6 +717,46 @@ def pump_question(run_dir, state, state_path, a, until, say, sess=None):
         note("question %d: none" % entry["n"])
 
 
+SPINNING_TOLD = "spinning-told.json"
+SPINNING_KEY_MAX = 80
+
+
+def pump_spinning(run_dir, tree, name, task):
+    """Send [spinning, automatic] when a test filter in this run reaches RERUN_SOFT (3) or RERUN_HARD (6)."""
+    run_dir, tree = Path(run_dir), Path(tree)
+    log_path = agent_cargo.runs_log(str(tree / "trainworld" / "sim"))
+    entries = agent_cargo.read_runs(log_path)
+    streaks = {k: n for k, n in agent_cargo.streaks(entries, run_dir.name).items()
+               if n >= agent_cargo.RERUN_SOFT}
+    told_path = run_dir / SPINNING_TOLD
+    raw_told = load_json(told_path, [])
+    told = set(raw_told) if isinstance(raw_told, list) else set()
+    now_tags = set()
+    to_send = []
+    for key, n in streaks.items():
+        hard = n >= agent_cargo.RERUN_HARD
+        tag = "\t".join((key, "hard" if hard else "soft"))
+        now_tags.add(tag)
+        if tag not in told:
+            clipped = " ".join(str(key).split())[:SPINNING_KEY_MAX]
+            msg = (f"[spinning, automatic] {name} ({task or 'no task'}) ran `agent_cargo.py test {clipped}` {n} times "
+                   f"in a row without a pass{'; the cap now refuses it' if hard else ''}; diagnose (1-failure rule) "
+                   "or stop it")
+            to_send.append(msg)
+    if to_send:
+        board = str(HERE.parent / "board")
+        if board not in sys.path:
+            sys.path.insert(0, board)
+        import actions
+        tw = twpaths.main()
+        roles = actions.task_roles(tw, task)
+        for msg in to_send:
+            inbox.send(msg, tw=tw, roles=roles)
+    if now_tags != told:
+        save_json(told_path, sorted(now_tags))
+    return to_send
+
+
 def turn_end(reported, run_dir, state, state_path, sess, tree, say, until=None, holds=None):
     """Deliver waiting orchestrator messages and (at a report) hold for unchecked sim/ changes (capped at MAX_HOLDS)."""
     held = report_held(tree, say) if reported else None
@@ -834,6 +874,7 @@ def run(a):
             if now_t - last_q[0] >= 2.0:
                 last_q[0] = now_t
                 pump_question(run_dir, state, state_path, a, until, say, sess=sess)
+                pump_spinning(run_dir, tree, a.name, a.task)
             if not why:
                 if now_t >= until:
                     why.append(worker_clock.limit_reason(a.timeout))
@@ -933,14 +974,16 @@ def run(a):
             with open(run_dir / "steps.txt", "w", encoding="utf-8") as f:
                 for s in sess.steps:
                     f.write("%s %s %s %s\n" % (s["state"], s["name"], s["args"], s["error"]))
-        rec = reports.Box(str(TW)).add(a.name, report, task=a.task, kind="gemini", model=a.model,
-                                       agent_id="gemini-%s-%s" % (a.name, (sess.conversation if sess else None) or
-                                                                  run_dir.name),
-                                       description="Gemini agent %s in tree %s%s" % (a.name, a.tree,
-                                                                                     " (trial)" if a.trial else ""))
+        box = reports.Box(str(twpaths.main()))
+        rec = box.add(a.name, report, task=a.task, kind="gemini", model=a.model,
+                      agent_id="gemini-%s-%s" % (a.name, (sess.conversation if sess else None) or
+                                                 run_dir.name),
+                      description="Gemini agent %s in tree %s%s" % (a.name, a.tree,
+                                                                    " (trial)" if a.trial else ""))
         state.update(status=status, ended=now(), report=rec["id"])
         save_json(state_path, state)
-        release_from_board(a.name)
+        release_from_board(a.name, twpaths.main())
+        box.announce(rec, status)
         say("report %s, status %s" % (rec["id"], status))
         runner_log.close()
 

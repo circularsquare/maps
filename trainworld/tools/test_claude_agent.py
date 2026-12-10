@@ -293,7 +293,7 @@ class ResumeTests(unittest.TestCase):
         run_dir.mkdir(parents=True)
         calls = []
 
-        def fake_run_until(_cmd, _prompt, _tree, _env, rdir, _until):
+        def fake_run_until(_cmd, _prompt, _tree, _env, rdir, _until, tick=None):
             calls.append(1)
             payload = {"type": "result", "subtype": "success", "is_error": False,
                        "result": "worker report #%d\nFate: done" % len(calls), "session_id": "sid-held",
@@ -324,6 +324,51 @@ class ResumeTests(unittest.TestCase):
         report = (run_dir / "report.md").read_text(encoding="utf-8")
         self.assertIn("worker report #2", report)
         self.assertIn("sim/ changed since check", report)
+
+    def test_timeout_announces_once_with_report_id_and_no_report_text(self):
+        import inbox
+        run_dir = claude_agent.runs_dir() / "fix-a-timeout"
+        run_dir.mkdir(parents=True)
+        sent = []
+        ticked = []
+
+        def fake_run_until(_cmd, _prompt, _tree, _env, _rdir, _until, tick=None):
+            if tick is not None:
+                tick()
+                ticked.append(1)
+            return None, True
+
+        wrap_stdout = json.dumps({
+            "type": "result", "subtype": "success", "is_error": False,
+            "result": "secret wrapup text\nEND OF REPORT", "session_id": "sid-timeout",
+            "total_cost_usd": 0.1, "num_turns": 1,
+        })
+        wrap_proc = argparse.Namespace(returncode=0, stdout=wrap_stdout, stderr="")
+        a = argparse.Namespace(name="fix-a", brief="b.md", task="T-1", tree="fix-a", new_tree=False, model="sonnet",
+                               account=2, effort="", game=None, timeout=30, dry_run=False, run_dir=str(run_dir),
+                               resume=False, note=None, pool=None)
+        with mock.patch.object(claude_agent.win_pin, "pin_self"), \
+                mock.patch.object(claude_agent.claude_audit, "find_claude", return_value="claude"), \
+                mock.patch.object(claude_agent.claude_audit, "clean_env", return_value={}), \
+                mock.patch.object(gemini_agent, "prepare_run", return_value=("Do T-1.", gemini_agent.GAME_NONE)), \
+                mock.patch.object(claude_agent.run_history, "tree_snapshot", return_value={}), \
+                mock.patch.object(claude_agent.run_history, "changed_since", return_value=[]), \
+                mock.patch.object(claude_agent, "run_until", side_effect=fake_run_until), \
+                mock.patch.object(claude_agent.subprocess, "run", return_value=wrap_proc), \
+                mock.patch.object(gemini_agent, "close_game"), \
+                mock.patch.object(gemini_agent, "release_cores"), \
+                mock.patch.object(gemini_agent, "sh", return_value=(0, "")), \
+                mock.patch.object(inbox, "send", side_effect=lambda msg, tw=None, roles=None: sent.append((msg, roles)) or roles[0]):
+            rc = claude_agent.run(a)
+        self.assertEqual(rc, 1)
+        self.assertEqual(len(ticked), 1)
+        state = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))
+        self.assertEqual(state["status"], "timeout")
+        self.assertEqual(len(sent), 1)
+        msg, roles = sent[0]
+        self.assertEqual(roles, ("main", "world"))
+        self.assertTrue(msg.startswith("[report, automatic] fix-a (T-1) timeout: " + state["report"]))
+        self.assertNotIn("secret wrapup text", msg)
 
 
 if __name__ == "__main__":

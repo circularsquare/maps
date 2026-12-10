@@ -1,11 +1,10 @@
-"""watch.py's shared-folder, landing, spinning and idle checks.
+"""watch.py's shared-folder, landing and idle checks.
 
     python trainworld/board/test_watch.py
 """
 import json
 import shutil
 import sys
-import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -14,12 +13,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "tools"))
 import testroot  # noqa: E402
-import agent_cargo  # noqa: E402
 import watch  # noqa: E402
-
-
-def stamp(ago):
-    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - ago))
 
 
 class SharedTest(unittest.TestCase):
@@ -100,41 +94,6 @@ class LandTest(unittest.TestCase):
             self.assertEqual((watch.land_lines(told), told), ([], set()))
         with mock.patch.object(watch, "overlap", lambda args, root=None: None):   # the check could not run: keep them all
             self.assertEqual(watch.with_work(["a", "e"]), {"a", "e"})
-
-
-class SpinningTest(unittest.TestCase):
-    def test_only_the_current_run_counts_and_a_pass_resets(self):
-        root = testroot.make(self)
-        d = root.parent
-        row = {"name": "a1", "task": "T-1", "tree": "t1", "started": stamp(60)}
-        (root / "notes" / "board-live.json").write_text(json.dumps({"agents": [row]}), encoding="utf-8")
-        log = agent_cargo.runs_log(str(Path(d, ".tw-trees", "t1", "trainworld", "sim")))
-
-        def runner(folder, ago, status):
-            run = Path(d, "artifacts", "trainworld", "claude", "agents", folder)
-            run.mkdir(parents=True)
-            started = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - ago))
-            (run / "state.json").write_text(json.dumps({"name": "a1", "status": status, "started": started}),
-                                            encoding="utf-8")
-
-        def tests(folder, times, rc=101):
-            with mock.patch.dict("os.environ", {"TW_WORKER_RUN": folder}):
-                for _ in range(times):
-                    agent_cargo.log_run(log, "foo", rc, 1.0)
-
-        runner("a1-old", 3600, "done")
-        tests("a1-old", agent_cargo.RERUN_SOFT)
-        runner("a1-new", 30, "running")
-        told = set()
-        self.assertEqual(watch.spinning_lines(told), [])      # the new run has tested nothing yet
-        tests("a1-new", agent_cargo.RERUN_SOFT - 1)
-        self.assertEqual(watch.spinning_lines(told), [])
-        tests("a1-new", 1)
-        (line,) = watch.spinning_lines(told)
-        self.assertIn(f"`agent_cargo.py test foo` {agent_cargo.RERUN_SOFT} times", line)
-        tests("a1-new", 1, rc=0)
-        tests("a1-new", agent_cargo.RERUN_SOFT - 1)
-        self.assertEqual(watch.spinning_lines(told), [])
 
 
 class IdleTest(unittest.TestCase):

@@ -294,6 +294,32 @@ class Inbox(unittest.TestCase):
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": ""}):
             self.assertEqual(inbox.session_roles(self.root), [])
 
+    def test_live_sessions_and_cli_send(self):
+        self.assertEqual(set(inbox.live_sessions(self.root)), {self.T, self.W})
+        world_pipe = self.make_pipe_file("pipe-world.bin")
+        main_pipe = self.make_pipe_file("pipe-main.bin")
+        (self.idir / "inbox-world.json").write_text(json.dumps({
+            "sid": self.W, "pipe": str(world_pipe), "token": "tok-w", "at": "2026-12-09T10:00:00",
+        }), encoding="utf-8")
+        (self.idir / "inbox-main.json").write_text(json.dumps({
+            "sid": self.T, "pipe": str(main_pipe), "token": "tok-m", "at": "2026-12-09T10:00:00",
+        }), encoding="utf-8")
+
+        buf = io.StringIO()
+        with mock.patch.object(sys, "stdout", buf):
+            rc = inbox.main(["send", "--role", "main", "[load-invariants, automatic] failed"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(buf.getvalue().strip(), "main")
+        self.assertIn("[load-invariants, automatic] failed", main_pipe.read_text(encoding="utf-8"))
+        self.assertEqual(world_pipe.read_bytes(), b"")
+
+        buf = io.StringIO()
+        with mock.patch.object(sys, "stdout", buf):
+            rc = inbox.main(["send", "--role", "world", "[rebuildq, automatic] world note"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(buf.getvalue().strip(), "world")
+        self.assertIn("[rebuildq, automatic] world note", world_pipe.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -129,6 +129,19 @@ def owner(action, heads, asks, messages):
     return "main"
 
 
+ROLE_PAIRS = {"world": ("world", "main"), "main": ("main", "world")}
+
+
+def task_roles(root, task):
+    """(owner, fallback) role pair for a task id or comma-separated ids: world if any is world, else main."""
+    ids = [t.strip() for t in str(task or "").split(",") if t.strip()]
+    if ids:
+        ctx = owner_context(root)
+        if any(owner({"task": tid}, *ctx) == "world" for tid in ids):
+            return ROLE_PAIRS["world"]
+    return ROLE_PAIRS["main"]
+
+
 class Announcer:
     """Coalesce board inbox posts and send [board, automatic] direct messages to the owning orchestrator."""
 
@@ -180,7 +193,7 @@ class Announcer:
             for r in pending:
                 by_owner[owner(r, *ctx)].append(str(r["id"]))
             delivered = False
-            for role, roles in (("world", ("world", "main")), ("main", ("main", "world"))):
+            for role, roles in ROLE_PAIRS.items():
                 ids = by_owner[role]
                 if not ids:
                     continue

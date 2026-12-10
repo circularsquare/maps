@@ -312,7 +312,7 @@ def wrapup_settings(note_path):
     }
 
 
-def run_until(cmd, prompt, tree, env, run_dir, until):
+def run_until(cmd, prompt, tree, env, run_dir, until, tick=None):
     """Run the working session; end its whole process tree early once `until` passes.
     Returns (exit code or None, timed out bool or None). Output goes to claude.json and claude-stderr.txt."""
     with open(run_dir / "claude.json", "w", encoding="utf-8") as out, \
@@ -332,6 +332,8 @@ def run_until(cmd, prompt, tree, env, run_dir, until):
                 try:
                     return proc.wait(timeout=5), None
                 except subprocess.TimeoutExpired:
+                    if tick is not None:
+                        tick()
                     if until is not None and time.time() >= until:
                         gemini_agent.end_tree(proc.pid)
                         proc.wait(timeout=60)
@@ -488,7 +490,10 @@ def run(a):
         while True:   # one session: a held report goes back to it as the next prompt (T-5755)
             cmd = build_claude_cmd(claude_bin, a.model, a.effort, settings_path=settings_path, mcp_config_path=mcp_path,
                                    tree=a.tree, session_id=session_id, resume=resume_now)
-            rc, timed_out = run_until(cmd, prompt, tree, run_env, run_dir, until)
+            rc, timed_out = run_until(
+                cmd, prompt, tree, run_env, run_dir, until,
+                tick=lambda: gemini_agent.pump_spinning(run_dir, tree, a.name, a.task),
+            )
             if timed_out:
                 break
             say("claude exited %s" % rc)
@@ -550,7 +555,8 @@ def run(a):
         )
         report = gemini_agent.with_rerun_notes(text, notes_before, tree, a.task, a.name) + "\n\n" + foot
         claude_audit.write_utf8(run_dir / "report.md", report + "\n")
-        rec = reports.Box(str(twpaths.main())).add(
+        box = reports.Box(str(twpaths.main()))
+        rec = box.add(
             a.name,
             report,
             task=a.task,
@@ -570,6 +576,7 @@ def run(a):
         )
         gemini_agent.save_json(state_path, state)
         gemini_agent.release_from_board(a.name, twpaths.main())
+        box.announce(rec, status)
         say("report %s, status %s" % (rec["id"], status))
         runner_log.close()
 
