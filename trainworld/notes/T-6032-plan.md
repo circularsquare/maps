@@ -18,19 +18,20 @@ Her 12-10: "lets definitely warn 20 minutes before cutting off, and can stop col
 - **agy_session.py `Session`:** keep a set of tool `step_index`es seen `ACTIVE` and not yet `DONE`/`ERROR` (in `turn`, next to `_step`), exposed as `busy`. `_step` itself is unchanged.
 - **gemini_agent.py**
   - Delete `WRAPUP_BEFORE_MIN`, `WRAPUP_MIN`, `stop_at`, `stop_reason`. `run`: `warn_at, until, deadline = worker_clock.times(t0, a.timeout)`; `deadline` (agy's work deadline and the permissions question's base) is now the hard stop.
-  - `run`'s `check`: once past `warn_at`, not yet warned and `not sess.busy`, it records "warn" and ends the turn; past `until` it records `limit_reason`. The working phase becomes a loop: on a "warn" stop, `say("time warning given")`, close the session, start a new `agy_session.Session` with the same agent, settings, env and `conversation`, and `agy_session.work` it with `worker_clock.warning(...)` plus "carry on in this session and end with your report as the instructions say". Then the existing branches (report, held, limit write-up) follow unchanged.
+  - `run`'s `check`: once past `warn_at`, not yet warned, `sess.conversation` known and `not sess.busy`, it records "warn" and ends the turn; past `until` it records `limit_reason`. The working phase becomes a loop: on a "warn" stop, `say("time warning given")`, close the session, start a new `agy_session.Session` with the same agent, settings, env and `conversation`, and `agy_session.work` it with `worker_clock.warning(...)` plus "carry on in this session and end with your report as the instructions say". Then the existing branches (report, held, limit write-up) follow unchanged.
+  - **The restart keeps the run's record (Neon check):** the new session starts with the old one's `steps` and `turns` (`Session.__init__` sets them empty, agy_session.py:206-207), so `summary`'s turns and refusals in the footer and steps.txt (gemini_agent.py:914, :919-922) cover the whole run. Before the next `work`, clear the "warn" from `why`, set the new session's `stop_check = check`, and save its pid as `state["agy_pid"]` (as :851-853 do for the first one). The `finally` closes whichever session is current.
   - The write-up (`agy_session.work(wrap, ...)`) gets the hard stop as its deadline instead of `time.time() + WRAPUP_MIN * 60`; its why is `worker_clock.limit_reason(a.timeout)`.
   - `turn_end`: `stop_reason(until)` becomes `time.time() >= until`.
   - The shared parser's `--timeout` default (`main`, used by claude_agent.py too) and `resume`'s `or 90` read `worker_clock.LIMIT_MIN`. Docstring lines 4, 6, 26 and 32-33 state the new rule without numbers ("warned, then notes and report only, then stopped; worker_clock.py").
 - **claude_agent.py `run`:** `warn_at, until, stop = worker_clock.times(t0, a.timeout)`. The env gets `TW_WORKER_WARN_AT` (warning epoch) and `TW_WORKER_DEADLINE` (now the limit epoch, was the timeout). `run_until` and the held-report loop compare with `until` (was `stop_reason`). The write-up's `subprocess.run` timeout is the seconds left to the hard stop (at least 60), and its timeout message uses that. Docstring lines 5, 7 and 24-26 as for gemini_agent.
-- **ops/tree_guard.py `main`:** warn when `TW_WORKER_WARN_AT` has passed and the flag file is absent (was `TW_WORKER_DEADLINE - 600`), with `worker_clock.warning` instead of its own "WRAP-UP WARNING" text. `twpaths.WORKER_FLAGS` is unchanged (the flag file still exists).
+- **ops/tree_guard.py `main`:** warn when `TW_WORKER_WARN_AT` has passed, `TW_WORKER_DEADLINE` (the limit) has not, and the flag file is absent (was `TW_WORKER_DEADLINE - 600`), with `worker_clock.warning` instead of its own "WRAP-UP WARNING" text. The "not past the limit" part matters (Neon check): claude_agent's write-up keeps `worker_hooks()` (claude_agent.py:310) and the same env (:517), so a worker that was never warned (one long command past 120) would otherwise get the 20-minute warning during its notes-only write-up. The warning's notes path is `trainworld/notes/<TW_WORKER_TASK>.md` (set by `gemini_agent.worker_env`, :480-481), else `trainworld/notes/T-xxxx.md`. `twpaths.WORKER_FLAGS` is unchanged (the flag file still exists).
 - **builder.py**
   - Delete `DEFAULT_TIMEOUT` (argparse default and `new`'s state read `worker_clock.LIMIT_MIN`) and replace `_time_limit_min` with one helper giving the phase of the current session from `_session_start` and `worker_clock.times`: work, warn, wrap-up, stop.
   - `judge`, after `bound_run`, before the reads' early allow:
     - **stop:** `SubagentHandback` allowed; every other call, reads included, denied with "the run's hard stop has passed: call SubagentHandback now with what you have", and the hook output also carries `"continue": false` with that as `stopReason`. If the harness ignores `continue` for a subagent, the deny alone still leaves it nothing but the handback.
     - **wrap-up:** today's rule (reads, the notes file, handback), with `worker_clock.limit_reason`.
     - **warn:** the first call of the session in this phase is decided as usual and its output gets `additionalContext` = `worker_clock.warning(...)`; `write_log` adds a "time warning" line, which is how later calls (and a resumed session, through `_session_lines`) know it was given.
-  - `_out` takes the extra context and the stop flag. Docstring lines 6 and 23-24.
+  - `_out` takes the extra context and the stop flag as parameters with defaults (none, false), so the 3-tuple verdicts `hook` builds itself (the could-not-read and could-not-check denies, builder.py:350, :358) still unpack into `_out(*verdict)` (:364). `additionalContext` goes inside `hookSpecificOutput`, as tree_guard.py:107 does; `"continue": false` and `"stopReason"` go at the top level of the hook JSON, beside `hookSpecificOutput` (Neon check). Docstring lines 6 and 23-24.
 - **docs/orchestrator.md:110:** "only the time limit (then the notes-only write-up)" becomes "only the time limit (a warning first, then notes and report only, then the run ends; numbers in tools/worker_clock.py)".
 
 ## Readers, from a search
@@ -64,7 +65,9 @@ Nothing; this is tooling. The orchestrator sees worker runs last up to 125 minut
 ## Tests (what each must show)
 - **test_builder.py**, extending `test_time_limit_enforces_wrapup_and_resets_after_handback` (:278) and its 30-minute state: `worker_clock.times` puts the warning at 15 minutes for 30 (half the run) and at 100/120/125 for 120. At 14 min no context; the first call at 16 min is allowed with the warning as `additionalContext` and one "time warning" line in guard.log; the next call has none. At 31 min today's wrap-up asserts hold. At 36 min Read and a notes edit are denied, the output carries `continue: false`, and SubagentHandback is allowed. After a handback the next session is warned again. :202 reads `worker_clock.LIMIT_MIN`.
 - **test_gemini_agent.py:** a `Session` fed step_update lines (tool `ACTIVE` then `DONE` for one step_index) is `busy` between them only. `run`'s warning resume is not unit-tested (it is the write-up's resume path); the orchestrator's first Neon run past 100 minutes is the live check: runner.txt shows "time warning given" and agy.log a second `start` with the same conversation.
-- **test_worker_allowlist.py**, beside the tree_guard tests (:446-490): `tree_guard.py --worker` with `TW_WORKER_WARN_AT` in the past and a fresh flag path prints `additionalContext` containing the shared warning once; a second call prints nothing.
+- **test_worker_allowlist.py**, beside the tree_guard tests (:446-490): `tree_guard.py --worker` with `TW_WORKER_WARN_AT` in the past and a fresh flag path prints `additionalContext` containing the shared warning once; a second call prints nothing; with `TW_WORKER_DEADLINE` also past (the write-up) and a fresh flag, it prints nothing.
+- **test_builder.py**, also: a hook call whose stdin is not JSON still gets a plain deny (the 3-tuple path through `_out`), and the stop-phase output has `continue` and `stopReason` at the top level.
+- **test_gemini_agent.py**, also: no unit test of the restart itself; the live check above shows steps.txt holding the tool calls from before the warning.
 - **test_claude_agent.py:** :152-163 drop the `stop_reason` asserts.
 
 ## Done command
@@ -82,8 +85,13 @@ Nothing; this is tooling. The orchestrator sees worker runs last up to 125 minut
 - Similar finished tooling: T-5985 (builder time limit, +74/-10) 27 min launch to landing; T-5995 (Neon `say`, +114/-16) 19 min (launches.jsonl and landings.jsonl, 12-09).
 - This is about +170/-60 across six files and four tests: **about 45-55 min**, one run. Builder: **Gemini Neon** (all commands above are in its allowlist).
 
-VERDICT: simplest
+## Neon's check, folded in (notes/T-6032-check.md)
+1. **Gemini restart dropped `steps` and `turns`:** right. The new session carries them, and `why`, `stop_check` and `agy_pid` are reset (Changes, gemini_agent.py).
+2. **tree_guard warned during claude_agent's write-up:** right. It warns only before the limit, and names the task's notes file (Changes, tree_guard.py).
+3. **builder.py `_out` shape:** right. The new parameters have defaults, and `continue`/`stopReason` sit at the top level (Changes, builder.py).
+
 edit time ok
 derived state: the "warned" mark, kept per session in each runner's existing place
 visible: nothing for players; runs up to 125 min with a warning at 100
 gaps: Gemini gets no warning when a single tool call runs from before 100 to past 120 (the limit's write-up still applies); whether `continue: false` ends a subagent is unconfirmed, and the deny-all-but-handback holds either way
+VERDICT: simplest
