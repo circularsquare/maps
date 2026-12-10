@@ -47,9 +47,10 @@ station, rename `line_runs` and table rows, one derive; `refresh_line_views` reb
    piece": `by_track(n) && !home_ok` refused, `slots_ok` gone. It lands with the variant, since tests that set slot
    stations on the network and then edit would all fail under it first.
 3. **Merge must take home stations.** `station_merge_within` refuses `by_track` (legacy.rs:313), so after the move no
-   station of a level-47 save would merge. It takes `home_end(n)` instead, and `merge_ops` stops re-laying by `one`:
-   the `Join` remap already carries an End platform at the joint to `Mid(len0)` with its keys and flips its stops'
-   sides (`JoinPart::new` lists `homed_ends`). One rule, and a by-slot station keeps its tracks.
+   station of a level-47 save would merge. It takes `home_end(n)` instead. The `Join` remap already carries an End
+   platform at the joint to `Mid(len0)` with its keys and flips its stops' sides (`JoinPart::new` lists
+   `homed_ends`); `merge_ops` re-lays by `one` only where that keeps every platform's track (step 10), so a by-slot
+   station keeps its tracks.
 4. **No save level.** No byte changes meaning: bundle 0 still means a slot across the node, read into the table; only
    `convert_frame` writes one, as it read it.
 
@@ -58,7 +59,9 @@ station, rename `line_runs` and table rows, one derive; `refresh_line_views` reb
 1. `LoadTable` gains `stations`: per station node, its saved slots in file order. Doc: "filled by decode, taken by
    `home_saved`".
 2. decode.rs station block (:1746-1768): a bundle-0 place pushes its slot to the table; only `On` goes in `at`. LPX1
-   (:763-783): the same for its bundle-0 extras (an entry reaching 2 slots sets `one` 0, as now).
+   (:763-783): the same for its bundle-0 extras (an entry reaching 2 slots sets `one` 0, as now). Its
+   `if !extra.is_empty()` guard counts both kinds: an entry of bundle-0 slots only is read, not counted unread, and
+   still sets `one` 0 (check fix 3).
 3. save.rs `resolve_place` loses its bundle-0 arm (callers handle it first). `plat_place`'s None arm reads the table's
    slots for `n` in place of `Slot` platforms.
 4. encode.rs: the platform block (:1368-1402) and LPX1 (:790-810) write a table station's slots in place of its
@@ -90,8 +93,13 @@ station, rename `line_runs` and table rows, one derive; `refresh_line_views` reb
    the `home_stations` call (:85) goes. `lay_old_loops` and `lay_old_passing` stay where they are.
 9. wasm/copy.rs `paste`: always derive the clip (clips are small) and call `home_saved` on it, in place of
    `turn_old_axes`; the paste edit's home step then finds nothing to do for an old clip.
-10. legacy.rs `station_merge_within`: `by_track(n)` refusal becomes `!home_end(n).is_some()` (NotTrack); `merge_ops`
-    drops its own `Op::Station` re-lay and keeps `carried_stations`.
+10. legacy.rs `station_merge_within`: `by_track(n)` refusal becomes `home_end(n).is_none()` (NotTrack). `merge_ops`
+    keeps `carried_stations` (End at the joint to `Mid(len0)`, keys and stop sides carried) and its own re-lay
+    (`anchor_laid_on` by `one`, faces kept as `keep_faces` does) only where the re-lay names the same set of keys as
+    the carried platforms; otherwise the carried list stands. So a station homed from the axis comes out exactly as
+    master's merge laid it, in `anchor_laid_on`'s order (a flipped join carries `[key 1, key 0]`, which
+    `same_as_anchor`'s ordered compare at legacy_merge_tests.rs:37 would refuse: check fix 4), and a by-slot station
+    keeps its own tracks. One rule: re-lay unless it would move a platform off its track.
 
 ## 4. Readers, from grep, with the owner
 | Thing | Owner | Readers / callers |
@@ -123,7 +131,6 @@ station, rename `line_runs` and table rows, one derive; `refresh_line_views` reb
 - world/remap.rs:114-119 the d.at Slot read in TrackRemap::home (reads the table's slots)
 - save/decode.rs:1749-1750 and save.rs:606-608 the bundle-0 Slot construction
 - save.rs:572 plat_place's Slot read
-- legacy.rs:444-447 merge_ops's own station re-lay
 - wasm/copy.rs:168-170 the turn_old_axes call
 ```
 
@@ -162,7 +169,9 @@ T-5877 (wasm/vias.rs, crossovers.rs, route_search.rs; net.rs's `VirtualHop` re-e
   unhomed none, NYC 109 and Tallinn 30 running, byte-same round trip (T-5861's result).
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`, then `node trainworld/checks/load-invariants.mjs`
 - `node trainworld/checks/gates.mjs --change refactor`
-- `git grep -n -e turn_old_axes -e "Turned" -e home_stations -e carry_stations trainworld/sim/src` finds nothing;
+- First rewrite the doc comments that name the gone functions: net.rs:555 (`LoadTable`), net.rs:1471 (`axes_old`),
+  save.rs:329 (`AXIS_LEVEL`), save/tests.rs:2007 (the t5600 test's doc), all to name `home_saved` (check fix 2). Then
+  `git grep -n -e turn_old_axes -e "Turned" -e home_stations -e carry_stations trainworld/sim/src` finds nothing;
   `git grep -n "PlatformAt::Slot(" trainworld/sim/src -- ":!*tests*"` finds only T-5862's list (none in save/,
   world/load.rs, world/remap.rs, wasm/copy.rs).
 - At landing the orchestrator runs the NYC figure diff; expect no line to move.
@@ -171,14 +180,16 @@ T-5877 (wasm/vias.rs, crossovers.rs, route_search.rs; net.rs's `VirtualHop` re-e
 1. Unchanged and green: `t5861_old_save_stations_go_onto_home_pieces` (same tracks, price, upkeep; `axes_turned`
    [2, 0] in `t5600_old_save_turns_its_west_station_once`), `t5861_pasting_an_old_clip_keeps_its_tracks`,
    `t5677_older_save_keeps_its_stops_through_load`, `t5677_frame_conversion_keeps_an_older_saves_stops`.
-2. New `t6062_old_slot_station_converts_before_runs_are_made` (save/tests.rs): `standin_plat_scene`, its station
-   put back by slot with `tests::unhome(w, m, true)`, saved with `older_save` (no LRS1). Loaded: the station has
-   `home_end`, the line's pick is the same physical track (`plat_of` equals the scene's before `unhome`), the line
-   runs, `load_table` is empty.
+2. New `t6062_old_slot_station_converts_before_runs_are_made` (save/tests.rs): `t5600_pinned()` (the `node_station`
+   scene with L's stop at Mid pinned; not `standin_plat_scene`, whose stations are anchors and would trip `unhome`'s
+   `home_end` assert: check fix 1). Record `t5600_tracks`, put Mid back by slot with `tests::unhome(&mut s.a.w, s.mid,
+   true)`, save with `older_save` (no LRS1). Loaded: Mid has `home_end`, `t5600_tracks` equals the recorded value
+   (platforms and the pinned stop on the same tracks), L runs, `load_table` is empty.
 3. New `t6062_frame_conversion_keeps_saved_slots` (save/tests.rs): the same bytes through `convert_frame` Lcc then Merc
    load to the same `line_runs`, station tracks and `home_end` as the direct load.
 4. legacy_merge_tests.rs: the merge tests drop `unhome(.., false)` (stations as the tool homes them) with every count
-   and `same_as_anchor` assertion kept. If one differs, stop and report it with both platform lists.
+   and `same_as_anchor` assertion kept, `t3961_chain_of_stations_with_flipped_pieces`'s `m2` (a flipped join)
+   included. If one differs, stop and report it with both platform lists.
 
 If a test shape doesn't come out in 2 runs, stop and report the shape needed.
 
