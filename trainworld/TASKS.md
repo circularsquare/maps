@@ -213,45 +213,24 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3572 [P4] {L:accounts-server} Money and costs much higher on another device
   - Context: Player report (Japanese, via your pad 2026-11-17): "別の端末で自分のアカウントにログインした際に資金がとても多くなり、建設費もとても高くなってしまうバグが発生しています。" (signing in on another device, their money became very large and building costs very high). Reach guess: players who switch devices; a currency shown differently per device. You, 2026-11-17: "we can store currency in save i guess yeah. but like p4 can do whenever".
   - Goal: The chosen currency is stored in each save, so every device shows a game in the currency it was saved in; old saves keep the device's choice (about 1-1.5 h).
-- T-3556 [P4] {L:checks} MCP server for outside agents, and Attach my game
-  - Context: Stage 1 (the shared playtest harness in checks/lib) landed 47c98437. P4 on your word 2026-11-17 ("do it as like p4"): stage 2, an MCP server so outside agents can play (3-4 h local, 8-12 h more hosted, a server deploy); stage 3, "Attach my game" in feedback (2-3 h). Sketches in notes/T-3556.md.
-  - Goal: Outside agents can play the game through the harness; the design comes to you first.
-- T-5270 [P1] {L:checks} {after:the 0.5 code freeze} Benchmark v0.5 perf, load, and memory on big saves
-  - Context: Preliminary 10-save perf_bench, fps_bench, bisect, T-5504 (-26.5% Belgrade), and T-5505 Part 1 (-45% NYC / -35% Tokyo firstMap) recorded in notes/T-5270-prelim.md. Left: final post-freeze benchmark pass before v0.5 ship.
-  - Goal: No significant non-noise regression vs v0.4.7.1 on legacy or converted big saves; any regression filed and investigated.
 - T-5725 [P1] {L:checks} Rebuild what the 13:50 test wipe deleted from data/work
   - Context: A unit test deleted almost all of trainworld/data/work at 13:50 today (diagnosis: artifacts/trainworld/review/diag-gedtm30-missing-2026-12-07.md). Lost: the world plan state, world_field, the drives slope cache and route caches, terrain-fine-world, res9 copies, old backups. Joins and row builds now park or fail. The queue runner is stopped until this is done.
   - Goal: Every cache a run or join reads is back, and no job fails or runs quietly wrong for want of one.
-- T-5737 [P2] {L:checks} Real-network test saves live in data/built
-  - Context: data/work/realnet (the real NYC and Japan saves that realnet.py builds, read by about 15 checks, calibration scripts and opt-in sim tests) was lost in the 13:50 wipe and, under T-5717, trees no longer see data/work. Move its path to data/built/realnet and rebuild it when a check next needs it. About 30 minutes.
-  - Goal: Real-network checks and tests find their saves in every tree.
-- T-5760 [P2] {L:checks} Queue check jobs match the registry and build frozen sim
-  - Context: 12-07: t5548-jp-dry panicked because --fixed named khd, gone from the registry since 15:40; the job generator copied neighbours from old reports. These joint_gravity jobs also compile the live sim/ into the shared sim/target instead of rebuildq's frozen copy (pipeline/simbin.py does it right). artifacts/trainworld/review/jp-dry-failure-2026-12-07.md
-  - Goal: rebuildq check refuses a job naming a pack the registry lacks, and every job builds from its frozen sim.
 - T-5765 [P2] {L:checks} Gemini workers run inside agy's sandbox
   - Context: T-5745 probe 12-07 (artifacts/trainworld/review/agy-sandbox-probe-2026-12-07.md): agy --sandbox works here; the OS refuses run-command writes outside the tree and granted paths. Needs grants for .tw-trees/_seed, the cores ledger, caches and temp, a probe of check, test, typecheck and play.mjs, and the wrong Windows 10 notes fixed.
   - Goal: Gemini workers' commands can't write outside their tree and named folders by accident.
-- T-5783 [P2] {L:checks} Launch and add stop tripping on filing slips
-  - Context: 12-07 23:46: tasks.py add --section 'Interface' refused (Someday repeats the top headings as subheadings), and three launches of the then-unfiled T-5782 each counted as a run, so the first real run hit the retry limit and a RECONSIDER line. Fix: --section matches top-level headings first; launch refuses an unfiled task before counting it.
-  - Goal: A filing slip costs no retry count.
 - T-5791 [P2] {L:checks} Real-save invariant test finds its Tallinn save
-  - Context: t5531_real_saves_hold_invariants defaults its Tallinn path above the repo, so it doesn't resolve unless T5531_TALLINN is set (the T-5667 figure diff helper set it to artifacts/trainworld/tallinn-repro-day77.save). Point the default at that file, and fail rather than skip when a named save is missing. Add boblovespi NYC (artifacts/trainworld/perfbench/saves/boblovespi-nyc-day489.save; loading and invariants, its legacy stations excepted), her 12-08, moved here from T-5863.
+  - Context: t5531_real_saves_hold_invariants defaults its Tallinn path above the repo, so it doesn't resolve unless T5531_TALLINN is set (the T-5667 figure diff helper set it to artifacts/trainworld/tallinn-repro-day77.save). Point the default at that file, and fail rather than skip when a named save is missing. Add boblovespi NYC (artifacts/trainworld/perfbench/saves/boblovespi-nyc-day489.save; loading and invariants, its legacy stations excepted), her 12-08, moved here from T-5863. Folded in T-5737 (12-10): the real NYC and Japan saves realnet.py builds move from data/work/realnet to data/built/realnet, rebuilt when a check next needs them.
   - Goal: The real-save check always covers NYC, Tallinn and the interlined boblovespi save.
-- T-5792 [P2] {L:checks} Spinning alert forgets failures fixed after a resume
-  - Context: agent_cargo.py streaks() counts a filter's failures until that same filter passes; a resumed run's full passing test doesn't close it, so t5545 got a false spinning alert and a diagnosis round (artifacts/trainworld/scratch/t5545/diagnosis-2.md). Simplest: count only runs since the latest resume. Waits for the tooling freeze (to 12-14).
-  - Goal: No spinning alert or rerun count from failures a later passing run already fixed
 - T-5802 [P2] {L:checks} Run the tests in sim bin files
-  - Context: agent_cargo.py test runs only --lib, so tests inside sim/src/bin/*.rs (joint_gravity's Anderson, seamless and taper tests) never run, the landing's full suite included (t5548 report 12-08). Waits for the tooling freeze to end 12-14.
+  - Context: agent_cargo.py test runs only --lib, so tests inside sim/src/bin/*.rs (joint_gravity's Anderson, seamless and taper tests) never run, the landing's full suite included (t5548 report 12-08). Folded in T-5792 (12-10): streaks() counts a filter's failures only since the latest resume, so a resumed run's passing test closes them (false spinning alert on t5545). Both in agent_cargo.py. Waits for the tooling freeze to end 12-14.
   - Goal: Every Rust test in sim/ runs in a worker's test run and in the landing's full suite.
 - T-5804 [P2] {L:checks} One approved cleanup command for freeing disk
   - Context: Her 12-08, after the auto-mode check refused deleting a 58 GB helper worktree until she said yes: a preapproved list of cases where deleting is fine. Likely one tools/ops script that deletes only listed kinds (link-free scratch worktrees, dead trees' build folders, shipped raw downloads), checks links first, and is allowed in settings. Tooling freeze ends 12-14.
   - Goal: Freeing disk from known throwaway places never waits on a permission prompt or on her.
 - T-5820 [P2] {L:checks} Toolbar and panel steps in game checks wait and verify
-  - Context: About 200 of Gemini's 315 missed game calls 12-01 to 12-08 were toolbar and panel steps: button not found, track tool not in hand, panel never opened (artifacts/trainworld/review/click-miss-count-2026-12-08.md). T-5811 covers only map pieces.
+  - Context: About 200 of Gemini's 315 missed game calls 12-01 to 12-08 were toolbar and panel steps: button not found, track tool not in hand, panel never opened (artifacts/trainworld/review/click-miss-count-2026-12-08.md). T-5811 covers only map pieces. Folded in T-5819 (12-10): play.mjs refuses a probe script's common mistakes (window or location outside the page, wrong helper names, bad screenshot paths) with the fix named, about 90 of Claude's misses.
   - Goal: Each toolbar or panel step in checks/lib/play.mjs waits for its control and says which step failed.
-- T-5819 [P2] {L:checks} Probe script mistakes fail with the fix named
-  - Context: About 90 failed Claude game calls 12-01 to 12-08 were probe-script bugs, the biggest waste in the click-miss count: window or location used outside the page, wrong helper names, bad screenshot paths (artifacts/trainworld/review/click-miss-count-2026-12-08.md).
-  - Goal: play.mjs refuses such a script before running it, with an error naming the right helper or path.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -633,10 +612,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: App slice done: removed track leaves the selection bar and panel at the confirm. Left: the 4-track pair crossing and OneWayReach error in sim, after T-5414. Notes: notes/T-5499.md.
   - Goal: Fix 4-track junction pair matching, misleading OneWayReach message (issues.ts), and post-undo UI refresh.
   - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
-- T-5683 [P1] {L:track-rework} {after:T-6024} Stop markers read the stored route, as clicks do
+- T-5683 [P1] {L:track-rework} Stop markers read the stored route, as clicks do
   - Context: Merge G5 (her 12-10 yes): notes/T-5537-reslice.md landing 6 (markers read the stored route; the old insert search goes) plus T-6006 (marker and click share one already-a-stop test). About 110 min, mostly deletion; drop T-6006's part first if long. After T-5686.
   - Goal: Stop markers show what a click would do, from the stored route and one shared already-a-stop test
-- T-5687 [P1] {L:track-rework} {after:T-5683, T-5877 and T-6024} Delete the rest of the stop router
+- T-5687 [P1] {L:track-rework} {after:T-5683} Delete the rest of the stop router
   - Context: The chain's final delete (notes/T-5537-reslice.md landing 9). From T-5877 (12-10): part_back step 3's open return on built double track with no built crossover at the far stop (tests t5870, upkeep_of_a_ten_km_line, t4036) has no closed cycle; give it one way on the router or bring the rule to her. Run-once lines (one-way loops, balloons) route with CycleInput::on_track on load; bench.rs and lanes_parity move to route_cycle; route, the hop searches (find_hop, route_hops_t, route_exact_hops, route_hops_relaxed), order_cost with T-1899's metre charge, perdir.rs' route_legs family, the line_ones and line_plats caches and the insertStop worker query go. Delete, about 90 minutes, Neon.
   - Goal: No stop router left beside the one router
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
@@ -645,9 +624,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
   - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it (the Delete tool leaves stop editing, which builds it). Plan after T-5486's proposer split. notes/T-5834.md
   - Goal: While editing stops, a player can click a proposed auto crossover to drop it, and it stays dropped.
-- T-5877 [P2] {L:track-rework} Waypoint slots on the one router
-  - Context: Landing 7 of notes/T-5537-reslice.md, planned in notes/T-5877-plan.md: via_slot (wasm/vias.rs) priced by the router over only the 4 straight-line-nearest hops (Carbon fix 4). Part-built returns moved to T-5687 (12-10: no closed cycle exists for them). About 80 minutes, Neon.
-  - Goal: Waypoint slots priced by the one router, and route_hops_relaxed gone
 - T-5880 [P2] {L:track-rework} Station removed beside an extension keeps the old ease (taking, 2026-12-10, agent t5880)
   - Context: Found by T-5127's builder (12-08); Carbon (12-10, artifacts/trainworld/review/four-tasks-close-carbon-2026-12-10.md): real. Island station at a double-track dead end, track extended past it, station then deleted or lengthened: rails jump 3-6 m sideways at the old end; the rail-stability check skips station edits. Confirm on that case first. About 45 minutes.
   - Goal: Deleting or re-spreading a station leaves no stale ease on track laid past it
@@ -664,9 +640,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From notes/T-5970-design.md (T-5498 P5's leftover): plan_click refuses every exact line whose first run is closed, so on a balloon or ring exact line a platform circle click does nothing and only Add a stop after places a stop. Price that run's interior slots, shortlisted per E22, through choose_runs; R24 keeps only legs arriving the circle's way. About 60 min, Neon.
   - Goal: On a turned or ring exact line, a platform circle click adds the stop on that platform, on the quickest leg arriving that way, and the hover matches the click
   - Other: notes/T-5970-design.md
-- T-6024 [P1] {L:track-rework} Drag hints and order refusals come from the edit itself
-  - Context: Split from T-5686's plan (notes/T-5686-plan.md, last section): the panel's drag colours become a dry run of the stop order edit, order_fault only words a refusal after the commit, and one directed reach walk serves order_fault and no_route. About 70 min, Neon; needs its own plan; before T-5687.
-  - Goal: The drag colours and order refusals say exactly what the edit would do, from the edit itself
 - T-6030 [P1] {L:track-rework} Loop opening and end changes keep the player's pins
   - Context: Merge G4 (her 12-10 yes): opening a loop on an exact line rebuilds the return run and drops its pinned stops; plus T-5988, a shared end turned through stop keeps its pin in two copies, repaired after edits (store once, the repair goes). Same pin code. About 75 min, Neon; after T-6029.
   - Goal: Opening a loop or turning a shared end into a through stop keeps every stop the player set, stored once
@@ -716,12 +689,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita (12-02, post-0.5): Discord players want cross-border trips prorated across countries instead of using only origin station fares. True border-crossing geometry is hard (IntercityApi scales by origin zone_fx), so explore a clean approximation (e.g. 50/50 origin+destination split or per-hop country blend).
   - Goal: Cross-border trip fares reflect both countries cleanly without breaking the intercity demand loop or fare preview.
   - Other: DECISIONS.md T-3753
-- T-5844 [P3] {L:checks} Tree removal keeps branch commits undone in the working copy
-  - Context: Fable audit of T-5841 finding 3 (artifacts/trainworld/review/t5841-fable-audit-2026-12-08.md): remove compares the working copy to the merge base, so a commit on the tree's branch later overwritten in the working copy counts as nothing and goes with branch -D. Older behaviour, every file.
-  - Goal: A tree whose branch holds commits not on master is never removed without --force.
-- T-5850 [P2] {L:checks} Resume notes collect earlier findings by task id
-  - Context: Left from T-5845 (its notes' Not done section; close audit 12-08 evening): a resumed worker gets only the orchestrator's typed note; claude_agent.py and gemini_agent.py resume could add the same by-id collection brief.py now does.
-  - Goal: A resumed worker sees reviews and diagnoses filed since its last run without retyped paths.
 - T-5909 [P2] {L:checks} Figures that must agree are checked on real saves
   - Context: Her 12-09 after T-5901 (panel riders 628k vs demand 238k went unnoticed): list figure pairs that must agree or differ by a known amount (line riders vs demand plus own turned-away, boardings vs alightings, line sums vs city totals, fares vs income); check them on the real saves weekly (tools/recurring.py) and at every publish. Design first.
   - Goal: A figure that drifts from its source fails a standing check, with the pair and the gap named
@@ -737,9 +704,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6046 [P2] {L:checks} Node checks bundle the demand worker's wasm again
   - Context: Found by T-6042's builder 12-10: every Node check that bundles the demand worker fails in bundleDemandWorker, since Rolldown can't load '../wasm/demand/sim_bg.wasm?url' (demand.worker.ts:24, added by e6414911d on 12-01). t1177-cross-everyday is one; its T-6042 renames are only import-checked until this is fixed. Diagnose, then fix in the bundling helper. About 30 min.
   - Goal: t1177-cross-everyday and every other check that bundles the demand worker runs again
-- T-6064 [P1] {L:checks} The close check reads the plan on master (taking, 2026-12-10, agent t6064)
-  - Context: Her 12-10 ask (lifts the freeze for it). close_check.py write_brief names both the tree's copy of notes/T-x-plan.md and master's; calls added at the plan's top on master mid-build reach only master's, so the check refused T-6024 twice and others 4 times on 12-10 until the tree was rebased. About 15 min, Neon.
-  - Goal: The close check's brief names only master's plan and says calls made mid-build sit at its top, so a call written on master counts without a rebase
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
