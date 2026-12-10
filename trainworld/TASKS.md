@@ -535,17 +535,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5887 [P3] {L:map-look} Station bubbles sometimes show a phrase in the local language
   - Context: Her 12-08 ~22:00: 'add local language speech bubbles occasionally to the emoji bubbles at stations.' Now and then a rider bubble at a station shows a short phrase in the place's own language instead of an emoji. Needs a phrase list per language and a way to pick the language from where the station is.
   - Goal: Riders at stations occasionally speak a short phrase in the local language
-- T-5891 [P2] {L:map-look} One-platform stations all drawn alike (taking, 2026-12-10, agent t5891)
-  - Context: Her 12-08 with screenshots: one-platform stations look three ways (a drawn side station wide, covering both tracks, with a stub whose width swings with zoom; others thin and centred on their track). Her spec and words in notes/T-5891.md. Not urgent.
-  - Goal: Every one-platform station has one box: thin away from the platform, 70% thicker on it, with a fixed-size shallow protrusion
-  - Other: notes/T-5891.md
 - T-5907 [P3] {L:map-look} Dark bands on the map, one general fix
   - Context: Her 12-09: we've fixed dark bands before; no more case by case. Latest: a band across Palawan (Discord, artifacts/trainworld/scratch/triage/triage-2026-12-09.md). First find the earlier band fixes (ARCHIVE, git log) and the shared cause, then fix that once.
   - Goal: No dark bands anywhere on the map, by one rule rather than per place
-- T-6076 [P1] {L:map-look} Trains ride their own stroke's band in both views (taking, 2026-12-10, agent t6076)
-  - Context: Stage 1 of the line-drawing redesign (her 12-10 Bastioni split and Kaubamaja Traffic regressions, a repeat; notes/draw-redesign-design.md L1, Carbon reviewed twice). One projection from a train's own stroke, either direction, shared with trafficBands. About 85 min.
-  - Goal: Trains sit on their own line's drawn band in Line and Traffic views, read from one place
-  - Other: Plan: notes/draw-redesign-design.md
 - T-6077 [P1] {L:map-look} {after:T-6079} Line slots come from drawn strokes, eased along chains
   - Context: Stage 3 of the line-drawing redesign (notes/draw-redesign-design.md L3): ribbonSlots.ts, one pin per line per joint, today's 250 m S-curve eases cut short only where the track turns (her 12-10: no sideways steps on straight track); folds in T-6060 (Traffic width steps at stations). About 150 min.
   - Goal: Every line joins where it should at every zoom in both views, and Traffic width changes only at stations
@@ -554,7 +546,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 4 of the line-drawing redesign (notes/draw-redesign-design.md L4): bandSweep.ts and lineBands' per-line layout go, worker imports and the t1799, t4153, t2222 checks and docs follow. About 75 min.
   - Goal: The old per-line band layout is gone and nothing reads it
   - Other: Plan: notes/draw-redesign-design.md
-- T-6079 [P1] {L:map-look} {after:T-6076} Side-by-side tracks steadied once, where they are found (taking, 2026-12-10, agent t6079)
+- T-6079 [P1] {L:map-look} Side-by-side tracks steadied once, where they are found (taking, 2026-12-10, agent t6079)
   - Context: Stage 2 of the line-drawing redesign (notes/draw-redesign-design.md L2): the brief-graze and platform-splay filter in corridors.ts plus the 2 km hold, so parallel tracks within 50 m stay one bundle; read once by every drawing reader. About 65 min.
   - Goal: Parallel tracks that stay close are one bundle for every reader, decided in one place
   - Other: Plan: notes/draw-redesign-design.md
@@ -653,7 +645,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Merge G4 (her 12-10 yes): opening a loop on an exact line rebuilds the return run and drops its pinned stops; plus T-5988, a shared end turned through stop keeps its pin in two copies, repaired after edits (store once, the repair goes). Same pin code. About 75 min, Neon; after T-6029.
   - Goal: Opening a loop or turning a shared end into a through stop keeps every stop the player set, stored once
 - T-6069 [P2] {L:track-rework} Direction view for track
-  - Context: Her 12-10 ask: a track colouring mode where every track gets chevrons; two-way grey; one-way coloured by heading (red east, blue west, purple north, yellow south). Right click flips one track's direction; shift click makes it two-way; on a two-way track either sets the direction that agrees with its one-way neighbours. Curves: colour changes along the curve as the heading turns; one colour per track if that is hard (her 12-10). Needs a plan (a new view and controls: ack).
+  - Context: Her 12-10 ask: a track colouring mode where every track gets chevrons; two-way grey; one-way coloured by heading (red east, blue west, purple north, yellow south). Right click flips one track's direction; shift click makes it two-way; on a two-way track either sets the direction that agrees with its one-way neighbours. Curves: colour changes along the curve as the heading turns; one colour per track if that is hard (her 12-10). Automatic tracks (R53) look paler; shift right click sets a track back to automatic. After T-6080. Needs a plan (a new view and controls: ack).
   - Goal: A Direction view shows every track's way at a glance and sets it with one click
 - T-6068 [P3] {L:track-rework} Joining a quad's outer tracks offers the right track
   - Context: Her 12-10 (artifacts/trainworld/review/her-8800-2026-12-10/quad-loop-snaps-inner.png): one segment from a quad's lower outer track back to its upper outer track (same way) snaps to the inner track, which runs the wrong way, and is refused; two segments work. Also: making a single track one-way changed which track a line used. Edge case.
@@ -665,8 +657,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-10 playtest (Line 36, plain double loop, 4 two-way stations): clicking all four orders them A C B D (shows '+1 station passed'); with A B C D, right-clicking an end doesn't close it into a loop line, legacy behaviour she calls much wanted. A repeat (notes/repeats.md). Diagnosis artifacts/trainworld/review/t6073-diagnosis-2026-12-10.md: price each slot and the close as the cycle it builds (propose_cycle); drop the partway close gate; refusal names the gate. ~90-120 min.
   - Goal: Clicking a loop's stations in order gives that order, and a right click on an end stop closes the line into a loop
 - T-6080 [P2] {L:track-rework} Choose each track's direction when placing track
-  - Context: Her 12-10: placing quad assumes AABB. Under Advanced, beside the track count, show red and blue arrows for each track's direction (AABB, ABAB, or AA on a double); right click an arrow to flip it, like the bundle direction controls. Any track count, single included. A new control: plan, then ack. Direction explainer: artifacts/trainworld/review/track-direction-explainer-2026-12-10.md.
-  - Goal: A player sees and sets each new track's direction before placing it
+  - Context: Her 12-10: show and set each new track's direction under Advanced (red and blue arrows, right click flips; any count, AA doubles too). Her yes: one 'set by you / automatic' mark per track at every count (track-rules R53); the three count-based rules and their code go. Fixes exact clicks flipping a double she reversed. Explainer artifacts/trainworld/review/track-direction-explainer-2026-12-10.md.
+  - Goal: Each track is set or automatic at any count, one rule; a player sees and sets each new track's direction before placing it
+- T-6081 [P1] {L:track-rework} Rejoining two quad ends draws a skewed, crossing join
+  - Context: Her 12-10 quad rejoin (shots her-8800-2026-12-10/quad-rejoin-*.png). Diagnosis artifacts/trainworld/review/t6081-diagnosis-2026-12-10.md: end targets per piece not per free end, pairing blind to direction, 2-track scissors, false converging marker (node_unusable). New track meets loose ends one to one. Marker fix ~20 min any time; rejoin ~90 min Neon after T-5880, Rust test first.
+  - Goal: Laying track between loose ends rebuilds it one to one, matching its ghost, with no false markers
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
   - Context: Landings in run order (notes/T-5537-reslice.md, Carbon's fixes in artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md): T-5685 (landed), T-5875, T-5970, T-5971, T-5684 (folds in T-5876), T-5686, T-5683, T-5877, T-5916 (after T-5486), T-5687. Closes when T-5687 lands. Stop edits stop reordering at T-5684; the landings after it are mechanical.
   - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.
