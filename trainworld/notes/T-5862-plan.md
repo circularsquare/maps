@@ -1,5 +1,7 @@
 # T-5862 plan: one way to save a platform, its track (T-5481 landing 4)
 
+**Orchestrator 18, 12-10, after landing A's Opus review (artifacts/trainworld/claude-reviews/t6099-code-written.md, FAIL on two findings):** landing A fixes them in one place, which replaces the "one line, no new rule" for its fallback: (1) `home_pick` takes `has_built` as its first key, so at a built/blueprint joint the built piece wins and saves load as before (t5531 real saves byte-same); (2) one helper, `include_planned`, gives the planned-track fallback to both `anchor_laid_on` and `anchor_followed`, so homing and following an edit read one rule. Both are my calls, reversible.
+
 **Folded at launch (orchestrator 16):** notes/T-5862-check.md (PASS WITH FIXES) is part of this plan: landing A (T-6099) does its "gaps" items under Landing A, landing B (T-5862) its items under Landing B; read them there. The call that blueprint track gets a home piece (reversing T-6062's note 2) is the orchestrator's, reversible, and Neon's check weighs it at its top (T-6062's note 2 mixed up planned tracks on a built piece with blueprint pieces): follow what the check says there.
 
 Read-only round (Opus, 2026-12-10), against master d0ade8b2d (T-6062 landed in b6e5e83ef). Paths are under
