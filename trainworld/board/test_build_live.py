@@ -7,7 +7,6 @@ import io
 import json
 import os
 import sys
-import tempfile
 import time
 import unittest
 from contextlib import redirect_stdout
@@ -157,6 +156,27 @@ class BoardSelfHealTests(unittest.TestCase):
         self.assertNotIn("runs", data["tasks"]["T-1"])
         self.assertNotIn("launches", data["tasks"]["T-1"])
         self.assertNotIn("first_launch", data["tasks"]["T-1"])
+
+    def test_track_view_excludes_done_tasks_from_layout(self):
+        (self.root / "ARCHIVE.md").write_text(
+            "# Archive\n\n"
+            "- T-9 [P1] {L:track-rework} Done task (2026-12-09): landed.\n"
+            "- T-8 [P2] {L:track-simplify} Closed task (2026-12-08): closed without code.\n",
+            encoding="utf-8",
+        )
+        task_out = {
+            "T-10": {"line": "track-rework", "pri": "P1", "after": ["T-9"]},
+            "T-11": {"line": "track-rework", "pri": "P1", "after": ["T-10", "T-9"]},
+            "T-12": {"line": "other", "pri": "P2", "after": []},
+        }
+        tr = build.track_view(task_out, self.root)
+        self.assertEqual(set(tr["layout"]), {"T-10", "T-11"})
+        self.assertEqual(tr["layout"]["T-10"]["row"], 0)
+        self.assertEqual(tr["layout"]["T-10"]["after"], [])
+        self.assertEqual(tr["layout"]["T-11"]["after"], ["T-10"])
+        self.assertGreater(tr["layout"]["T-11"]["row"], tr["layout"]["T-10"]["row"])
+        self.assertEqual([d["id"] for d in tr["done"]], ["T-8", "T-9"])
+        self.assertFalse((self.root / "track-layout.json").exists())
 
     def test_refresh_board_skips_non_main_root(self):
         with mock.patch.object(tasks.subprocess, "Popen") as popen:

@@ -1,5 +1,4 @@
-// The track rework view (T-5782). Every card's place and arrows come stored from build.py (track_layout), so finishing
-// a task only turns its card grey.
+// The track rework view (T-5782). Open tasks are laid out by build.py (track_layout); done tasks sit in the band below.
 
 const TRACK_MIN_RE = /\babout (\d+) min/i;
 const TRACK_STATES = [['done', 'Done'], ['progress', 'In progress'], ['upnext', 'Up next'], ['ready', 'Ready'], ['after', 'Waiting']];
@@ -79,13 +78,11 @@ function renderTrack() {
   for (const t of m.open) counts[trackState(t)] += 1;
   const since = m.tr.since ? day(m.tr.since) : '';
 
-  const doneById = Object.fromEntries(m.tr.done.map((d) => [d.id, d]));
-  const cards = Object.entries(TRACK_LAYOUT).map(([id, at]) => {
-    if (m.byId[id]) return placed(trackCard(m.byId[id], m, q), id, at);
-    return doneById[id] ? placed(doneCard(doneById[id], q), id, at) : null;   // a task that left these lines keeps its cell
-  }).filter(Boolean);
-  const cols = Math.max(0, ...Object.values(TRACK_LAYOUT).map((at) => at.col + 1));
-  const past = m.tr.done.filter((d) => !TRACK_LAYOUT[d.id]);
+  const cards = Object.entries(TRACK_LAYOUT).map(([id, at]) => (
+    m.byId[id] ? placed(trackCard(m.byId[id], m, q), id, at) : null
+  )).filter(Boolean);
+  const cols = Math.max(0, ...Object.entries(TRACK_LAYOUT).filter(([id]) => m.byId[id]).map(([, at]) => at.col + 1));
+  const done = m.tr.done;
   const graph = el('div', { class: 'tv-graph', style: `grid-template-columns: repeat(${cols}, 200px)` }, cards);
   box.replaceChildren(
     el('div', { class: 'tv-top' },
@@ -98,9 +95,9 @@ function renderTrack() {
       } }, 'Status report')),
     el('div', { class: 'tv-key' }, TRACK_STATES.map(([k, name]) => el('span', { style: colour(k) }, el('i'), `${name} ${counts[k]}`)),
       el('span', { class: 'meta' }, 'Lower is later; arrows point at the task that waits')),
-    el('div', { class: 'tv-wrap' }, graph),
-    ...(past.length ? [el('h3', { class: 'tv-head' }, 'Done earlier'),
-      el('div', { class: 'tv-band' }, past.map((d) => doneCard(d, q)))] : []));
+    ...(cards.length ? [el('div', { class: 'tv-wrap' }, graph)] : []),
+    ...(done.length ? [el('h3', { class: 'tv-head' }, 'Done'),
+      el('div', { class: 'tv-band' }, done.map((d) => doneCard(d, q)))] : []));
   requestAnimationFrame(drawTrackArrows);
 }
 
