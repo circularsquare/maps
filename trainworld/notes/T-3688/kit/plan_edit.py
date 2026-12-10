@@ -12,7 +12,7 @@ planned, and zone-names.json entries. One JSON spec a task:
 
     plan_edit.py <spec.json>               dry: what changes, each touched row's pieces before and after, its
                                            neighbours, and the build waves (written to <spec>.waves.json)
-    plan_edit.py <spec.json> --go          apply under the plan lock (world_plan.json, extents.geojson), then names
+    plan_edit.py <spec.json> --go          apply under the plan lock (world_plan.json), then names
     plan_edit.py <spec.json> retire [--go] write each retired row's successor (its "retire" row) into
                                            zone-successors.json, then unregister it (world_run's unregister, market heal
                                            included) and move its data/packs/<id>.* files to data/work/pre-<task>/retired/
@@ -39,7 +39,6 @@ sys.path.insert(0, os.path.join(TW, "pipeline"))
 import shared_lock  # noqa: E402
 
 PLAN = os.path.join(TW, "pipeline", "world_plan.json")
-EXT = os.path.join(TW, "data", "built", "worldplan", "extents.geojson")
 STATE = os.path.join(TW, "data", "built", "worldplan", "state.pkl")
 NAMES = os.path.join(TW, "app", "src", "game", "zone-names.json")
 PACKS = os.path.join(TW, "data", "packs")
@@ -402,26 +401,12 @@ def main():
         return
     with shared_lock.held("plan", f"plan_edit {spec['task']}"):
         doc = shared_lock.read_json(PLAN)
-        new2, gone2, _, others2, _ = plan_change(spec, doc, by)  # again on the plan as it is now
+        new2, gone2, _, _, _ = plan_change(spec, doc, by)  # again on the plan as it is now
         doc["metros"] = [new2.get(r["id"], r) for r in doc["metros"] if r.get("id") not in gone2 or not r.get("units")]
         at = {r["id"]: i for i, r in enumerate(doc["metros"])}
         for k, nr in spec.get("new", {}).items():  # T-3688: a new row goes right after its template
             doc["metros"].insert(at[nr["like"]] + 1, new2[k])
             at = {r["id"]: i for i, r in enumerate(doc["metros"])}
-        ext = shared_lock.read_json(EXT)
-        tmpl = {f["properties"].get("id"): f for f in ext["features"]}
-        for k, nr in spec.get("new", {}).items():
-            f = json.loads(json.dumps(tmpl[nr["like"]]))
-            f["properties"].update({"id": k, "name": nr["name"]})
-            ext["features"].append(f)
-        from shapely.geometry import mapping
-        for f in ext["features"]:
-            k = f["properties"].get("id")
-            if k in others2:
-                f["geometry"] = mapping(others2[k])
-                f["properties"]["people"] = new2[k]["people"]
-        ext["features"] = [f for f in ext["features"] if f["properties"].get("id") not in gone2]
-        shared_lock.write_atomic(EXT, json.dumps(ext))
         shared_lock.write_atomic(PLAN, json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
     print("plan written:", sorted(new2), "removed:", gone2)
     apply_names(spec, True)

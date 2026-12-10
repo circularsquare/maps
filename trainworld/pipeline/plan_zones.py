@@ -15,7 +15,6 @@ import numpy as np
 import pyogrio
 import shapely
 from shapely import STRtree, contains_xy
-from shapely.geometry import mapping, shape
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from geom import overlay, polygonal, unite  # noqa: E402
@@ -48,7 +47,6 @@ from plan_sources import (  # noqa: E402
     TOUCH_M,
     UCDB_LAYER,
     UNIT_SHARE,
-    WORK,
     ZONE_NAMES,
     Land,
     Pop,
@@ -166,7 +164,7 @@ CARRY_IF_NO_SMALLER = ("mean_commute_km",)
 METRO_FILL_SHARE = 0.5
 # T-4743 (her rule 11-29): a replan never leaves land a shipped zone holds in no zone, since players will have built
 # there. A shipped zone row's units skip the density and reach tests, keep_zoned hands any still left over to a zone,
-# and lost_cover measures what of each regrouped shipped row's old extent no row or pack covers after the splice. A unit left
+# and lost_cover measures what of each regrouped shipped row's land (from its units) no row or pack covers after the splice. A unit left
 # out on purpose (LEFT_OUT, de facto lines, zoned_only, outside Europe) is refused, not rezoned: it needs a look.
 _REFUSED = []
 LOST_KM2, LOST_PEOPLE = 1.0, 50  # slivers under both are boundary noise between unit sources
@@ -1518,22 +1516,35 @@ def keep_zoned(iso, was_zoned, by, groups, lead_of, members, grown, joined, rows
     return out
 
 
-def shipped_extents(ext, changes):
-    """{row id: lon/lat outline} of the shipped zone rows the changes regroup, from the extents before the splice: a
-    pack's own outline differs from its extent by thousands of people at the coast, so the two are not compared."""
-    want = {k for c in changes for k in c.get("shipped", ())}
-    return {f["properties"]["id"]: polygonal(shape(f["geometry"])) for f in ext["features"] if f["properties"]["id"] in want}
+def _row_land(uids, by, pk, skip=(), strict=False):
+    """Lon/lat outline of a row's units in `by` less packs in `pk` (skipping `skip`), or None if empty."""
+    us = [by[i].geom for i in uids if strict or i in by]
+    if not us:
+        return None
+    g = polygonal(unite(us))
+    cut = [q["geom"] for pid, q in pk.items() if pid not in skip and q["geom"].intersects(g)]
+    if cut:
+        g = polygonal(overlay(g, "difference", unite(cut)))
+    return None if g is None or g.is_empty else to_ll(g)
 
 
-def lost_cover(ext, before, pk_all, changes, pop):
-    """[(iso, row id, km2, people)] for each shipped zone row the changes regrouped: the part of its outline before
-    (shipped_extents, else its pack's) that no row's extent or remaining pack covers once they are spliced in (T-4743)."""
+def shipped_extents(old, iso, by, pk_all):
+    """{row id: lon/lat outline} of the shipped zone rows being regrouped, from `by` cut by `pk_all` without each
+    row's own pack: both sides of `lost_cover` then come from the run's own units (T-4743, T-5725)."""
+    return {k: g for k, r in old.items() if r.get("status") == "shipped"
+            if (g := _row_land(r["units"][iso], by, pk_all, {k})) is not None}
+
+
+def lost_cover(pk_all, changes, pop):
+    """[(iso, row id, km2, people)] for each shipped zone row the changes regrouped: the part of its land before
+    (`before`, else its pack's) that no row's outline or remaining pack covers once they are spliced in (T-4743)."""
     gone = {k for c in changes for k in c["old"]}
-    feats = [polygonal(shape(f["geometry"])) for f in ext["features"]]
+    feats = [g for c in changes for g in c["cover"]]
     feats += [q["ll"] for k, q in pk_all.items() if k not in gone]
     tree = STRtree(feats)
     out = []
     for c in changes:
+        before = c.get("before", {})
         for k in c.get("shipped", ()):
             g = before.get(k) or (pk_all[k]["ll"] if k in pk_all else None)
             if g is None:
@@ -1548,10 +1559,10 @@ def lost_cover(ext, before, pk_all, changes, pop):
     return out
 
 
-def check_cover(ext, before, pk_all, changes, pop):
+def check_cover(pk_all, changes, pop):
     """Logs lost_cover's rows and every refused unit; the reasons a replan may not be written (T-4743)."""
     bad = [f"{iso} {uid}: {why}" for iso, uid, why in _REFUSED]
-    for iso, k, km2, ppl in lost_cover(ext, before, pk_all, changes, pop):
+    for iso, k, km2, ppl in lost_cover(pk_all, changes, pop):
         over = km2 >= LOST_KM2 or ppl >= LOST_PEOPLE
         if km2 > 0.01 or ppl:
             log(f"  {iso} {k}: {km2:.2f} km2 and {ppl:,} people of its shipped land in no zone{' (over the limit)' if over else ''} (T-4743)")
@@ -1636,8 +1647,8 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
     rows. A country's earlier planned zone rows are replaced; one with the same units keeps its id
     and order. With `replan` (T-1189), its built zone rows too, their packs no longer counted as
     packs; a row with the same units also keeps its status. A row drawn by hand (`source.hand_edit`) is kept
-    as a built row is, unless `redo_hand`. With `out_path`, the plan and its extents
-    are written there instead (a dry run)."""
+    as a built row is, unless `redo_hand`. With `out_path`, the plan is
+    written there instead (a dry run)."""
     import plan_config
     from timezonefinder import TimezoneFinder
     st = load_state()
@@ -1834,9 +1845,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                     if relax := carried_relax(row["units"][iso], iso, list(old.values())):
                         row["gate_relax"] = relax
                     new_metro_rows[cid] = row
-                    new_metro_feats[cid] = {"type": "Feature",
-                                            "properties": {"order": order, "id": cid, "name": name, "people": row["people"]},
-                                            "geometry": mapping(shapely.set_precision(ll, 1e-5))}
+                    new_metro_feats[cid] = ll
                     held |= set(row["units"][iso])
                     log(f"  census metro (T-5058): {order} {cid} {name}: {n / 1e6:.2f}M, {len(us)} units ({', '.join(u.name for u in us)})")
                 if new_metro_rows:
@@ -1851,18 +1860,14 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
         def take(k, add, key, info):
             """Unbuilt metro row k grown by units `add`, recorded under source[key]."""
             r = json.loads(json.dumps(grown[k][0] if k in grown else grow[k]))
-            us = [by[i] for i in r["units"][iso]] + [by[i] for i in add]
-            g = polygonal(unite([u.geom for u in us]))
-            cut = [q["geom"] for q in pk.values() if q["geom"].intersects(g)]
-            ll = to_ll(polygonal(overlay(g, "difference", unite(cut))) if cut else g)
+            ll = _row_land(r["units"][iso] + add, by, pk, strict=True)
             had = r.get("source", {}).get(key, {}).get("units", [])
             r["units"][iso] = r["units"][iso] + add
             r["people"] = round(r["people"] + sum(by[i].free for i in add))
             r["bbox"] = [round(v, 3) for v in ll.bounds]
             r["extracts"] = extracts(ll, ex, kids)
             r.setdefault("source", {})[key] = {**info, "units": had + add}
-            grown[k] = (r, {"type": "Feature", "properties": {"order": r["order"], "id": k, "name": r["name"], "people": r["people"]},
-                            "geometry": mapping(shapely.set_precision(ll, 1e-5))})
+            grown[k] = (r, ll)
         fill, fill_islands = metro_fill_picks(iso, by, empty, dead, plan_rows, pk)
         if fill:
             dead = [d for d in dead if d["unit"] not in fill]
@@ -2096,8 +2101,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
             elif relax := carried_relax(row["units"][iso], iso, list(old.values())):
                 row["gate_relax"] = relax
             out.append(row)
-            feats.append({"type": "Feature", "properties": {"id": cid, "name": name, "people": row["people"], "kind": "zone"},
-                          "geometry": mapping(shapely.set_precision(ll, 1e-5))})
+            feats.append(ll)
         for r in out:
             if r["order"] is None:
                 order += 1
@@ -2125,9 +2129,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
             zone = r.get("kind") == "zone"
             r.setdefault("source", {})["gap_join" if zone else "metro_fill"] = {
                 "task": "T-3287" if zone else "T-3375", "units": add, "names": [by[i].name for i in add]}
-            joined_rows[k] = (r, {"type": "Feature", "properties": {"id": k, "name": r["name"], "people": r["people"],
-                                                                    **({"kind": "zone"} if zone else {"order": r["order"]})},
-                                  "geometry": mapping(shapely.set_precision(ll, 1e-5))})
+            joined_rows[k] = (r, ll)
             log(f"  {k} {r['name']} takes {'the gap ' if zone else ''}{', '.join(by[i].name for i in add)} "
                 f"({sum(by[i].free for i in add):,.0f} people), set planned to be rebuilt ({'T-3287' if zone else 'T-3375'})")
         rec = {"built": str(datetime.now().date()), "task": rule.get("task", "T-897" if iso in ZONE_RULES else "T-788"),
@@ -2172,23 +2174,25 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
             rec["metro_fill"] = {"task": "T-3375", "picks": fill, "islands": fill_islands}
         if new_metro_rows:
             rec["census_metros"] = {"task": "T-5058", "ids": sorted(new_metro_rows)}
+        before = shipped_extents(old, iso, by, pk_all)
+        changed_ids = set(old) | set(grown) | set(joined_rows) | {r["id"] for r in out}
+        kept_cover = ([g for r in rows if r["id"] not in changed_ids and iso in (r.get("units") or {})
+                       if (g := _row_land(r["units"][iso], by, pk, {r["id"]})) is not None] if before else [])
         changes.append({"iso": iso, "replan": replan, "old": {k: r["units"][iso] for k, r in old.items()},
                         "shipped": [k for k, r in old.items() if r.get("status") == "shipped"],
+                        "before": before,
+                        "cover": feats + [v[1] for v in grown.values()] + [v[1] for v in joined_rows.values()] + kept_cover,
                         "metros": {k: grow[k]["units"][iso] for k in grown},
                         "grown": {**{k: v[0] for k, v in grown.items()}, **{k: v[0] for k, v in joined_rows.items()}},
-                        "joined": joined_was, "out": out, "record": rec, "src": src,
-                        "feats": feats + [v[1] for v in grown.values()] + [v[1] for v in joined_rows.values()],
-                        "drop": set(old) | {f["properties"]["id"] for f in feats} | set(grown) | set(joined_rows)})
+                        "joined": joined_was, "out": out, "record": rec, "src": src})
         grown_all = {**grown, **joined_rows}
         rows[:] = [grown_all[r["id"]][0] if r["id"] in grown_all else r for r in rows if r["id"] not in old] + out
     assert all(plan_config.is_plan_row(r) or r.get("status") == "held" for r in rows if r.get("kind") == "zone")
-    if out_path:  # a dry run: the plan and its extents beside each other, the real ones untouched
-        doc, ext = json.loads(OUT.read_text(encoding="utf-8")), json.loads((WORK / "extents.geojson").read_text(encoding="utf-8"))
-        before = shipped_extents(ext, changes)
-        splice(doc, ext, changes)
-        bad = check_cover(ext, before, pk_all, changes, pop)
+    if out_path:  # a dry run: the plan written there, the real one untouched
+        doc = json.loads(OUT.read_text(encoding="utf-8"))
+        splice(doc, changes)
+        bad = check_cover(pk_all, changes, pop)
         Path(out_path).write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-        Path(out_path).with_suffix(".extents.geojson").write_text(json.dumps(ext), encoding="utf-8")
         log(f"written {out_path} (a dry run)")
         if bad:
             raise SystemExit("shipped land left in no zone; the real run would refuse (T-4743):\n" + "\n".join(bad))
@@ -2198,19 +2202,15 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
     # country's planned rows replaced (T-1088)
     with shared_lock.held("plan", f"world_plan.py zones {','.join(isos3)}"):
         doc = shared_lock.read_json(OUT)
-        ext_path = WORK / "extents.geojson"
-        ext = shared_lock.read_json(ext_path)
-        before = shipped_extents(ext, changes)
-        splice(doc, ext, changes)
-        bad = check_cover(ext, before, pk_all, changes, pop)
+        splice(doc, changes)
+        bad = check_cover(pk_all, changes, pop)
         if bad:
             raise SystemExit("shipped land left in no zone, nothing written (T-4743):\n" + "\n".join(bad))
-        shared_lock.write_atomic(ext_path, json.dumps(ext))
         shared_lock.write_atomic(OUT, json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
     log(f"written {OUT}")
 
 
-def splice(doc, ext, changes):
+def splice(doc, changes):
     """plan_zones' changes into a plan read afresh: each country's planned zone rows (with `replan`,
     all its zone rows) replaced, its grown metro rows swapped in where they stand; refused when any of
     those rows moved on meanwhile."""
@@ -2234,4 +2234,3 @@ def splice(doc, ext, changes):
         rows[:] = [c["grown"].get(r["id"], r) for r in rows if r["id"] not in c["old"]] + c["out"]
         doc["unit_sources"][iso] = c["src"]
         doc.setdefault("zones", {})[iso] = c["record"]
-        ext["features"] = [f for f in ext["features"] if f["properties"]["id"] not in c["drop"]] + c["feats"]

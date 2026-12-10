@@ -14,7 +14,7 @@ use, always taken in this order when nested:
     packs           a joint solve (it waits for every gate-<batch> to go; no gate starts while held)
     gate-<batch>    a region's gate, snapshot to verdicts (gates of several runs overlap)
     registry        registry.json, market-rows.json, data/work/market_rows.json, the .market.json files
-    plan            world_plan.json and the plan extents
+    plan            world_plan.json
     made            data/work/world_run/made.json
     batch-<batch>   held by a run for its life: its claimed rows are live while it is held
     sea             osm_water's coastline FlatGeobuf, while one process makes it from the zip

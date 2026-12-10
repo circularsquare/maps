@@ -59,23 +59,24 @@ def step_help(name, here, real):
 def preview(ids):
     """For a dry run: each id's planned extent against the registered packs and the other ids,
     within GAP_KM (the groups it would join)."""
-    import shapely
-    from shapely.geometry import shape
     import intercity
+    import osm_units
     root = intercity.ROOT
     reg = json.loads((root / "app/src/game/registry.json").read_text(encoding="utf-8"))
-    ext = json.loads((root / "data/built/worldplan/extents.geojson").read_text(encoding="utf-8"))
-    plan = {f["properties"]["id"]: shapely.make_valid(shape(f["geometry"])) for f in ext["features"]}
+    doc = json.loads((root / "pipeline/world_plan.json").read_text(encoding="utf-8"))
+    want = set(ids)
+    rows = [r for r in doc["metros"] if r["id"] in want and r.get("units")]
+    plan = osm_units.row_extents(rows, doc["unit_sources"])
     packs = {c["id"]: intercity.outline(root / f"data/packs/{c['id']}.boundary.geojson") for c in reg["cities"]
              if (root / f"data/packs/{c['id']}.boundary.geojson").exists()}
     out = {}
     for i in ids:
         g = plan.get(i)
         if g is None:
-            out[i] = {"error": "no extent in data/built/worldplan/extents.geojson"}
+            out[i] = {"error": "no units in pipeline/world_plan.json"}
             continue
         near = {}
-        for j, s in list(packs.items()) + [(k, plan[k]) for k in ids if k != i and k in plan]:
+        for j, s in [(k, v) for k, v in packs.items() if k != i] + [(k, plan[k]) for k in ids if k != i and k in plan]:
             gb, sb = g.bounds, s.bounds
             if sb[0] - 2 < gb[2] and gb[0] - 2 < sb[2] and sb[1] - 2 < gb[3] and gb[1] - 2 < sb[3]:
                 d = intercity.gap_km(g, s)

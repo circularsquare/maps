@@ -1,7 +1,7 @@
 """T-536, pipeline stage 4 (notes/T-535.md): the world plan. Which metros get a pack, in what order,
 and which whole admin units each one holds.
 
-    python pipeline/world_plan.py           plan, write pipeline/world_plan.json and the extents
+    python pipeline/world_plan.py           plan, write pipeline/world_plan.json
     python pipeline/world_plan.py check     the same, then the eight-pack test and the next-50 picture
     python pipeline/world_plan.py row <pack> <out.json>
                                             one existing pack's metro planned as if the pack did not
@@ -21,7 +21,7 @@ and which whole admin units each one holds.
 
 The rules are docs/world-run.md "The world plan". Per-country tables live in pipeline/country_rules.py,
 source and unit readers in pipeline/plan_sources.py, and whole-country zoning in pipeline/plan_zones.py
-(T-4651). Downloads land in data/raw/worldplan/ when missing; state and extents in data/built/worldplan/.
+(T-4651). Downloads land in data/raw/worldplan/ when missing; state in data/built/worldplan/.
 Everything is computed in Mollweide metres on GHS-POP's 1 km grid (2025 epoch), a pixel counted where
 its centre falls; distances that rules name on the ground (T-2094).
 """
@@ -52,6 +52,7 @@ from country_rules import (  # noqa: E402
     COMMUTE_FLOWS as COMMUTE_FLOWS,
     CORRIDORS as CORRIDORS,
     COUNTRY_TZ as COUNTRY_TZ,
+    COUNTY_ISO as COUNTY_ISO,
     DE_FACTO as DE_FACTO,
     DE_FACTO_TAKE as DE_FACTO_TAKE,
     FUA_COUNTRIES as FUA_COUNTRIES,
@@ -74,6 +75,7 @@ from plan_sources import (  # noqa: E402
     ARCHIPELAGO_KM as ARCHIPELAGO_KM,
     CAP as CAP,
     CENSUS_PRE_SHARE as CENSUS_PRE_SHARE,
+    COUNTIES as COUNTIES,
     FUA_SHARE as FUA_SHARE,
     FWD as FWD,
     INV as INV,
@@ -127,6 +129,7 @@ from plan_sources import (  # noqa: E402
     to_ll as to_ll,
     to_moll as to_moll,
     ucdb as ucdb,
+    units_of_state as units_of_state,
     unresolved as unresolved,
 )
 from plan_zones import (  # noqa: E402
@@ -659,7 +662,7 @@ def alone_row(r):
     return r.get("kind") != "zone" and bool(r.get("units")) and set(r.get("countries", ())) <= FUA_COUNTRIES
 
 
-def write(st, out, feats, dropped):
+def write(st, out, dropped):
     built = [{"id": q["id"], "name": q["name"], "status": "built"} for q in st["packs"].values()]
     old = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
     # plan_zones' rows and the FUA countries' (plan_metros) stay as they are
@@ -674,11 +677,6 @@ def write(st, out, feats, dropped):
     if "zones" in old:
         doc["zones"] = old["zones"]
     shared_lock.write_atomic(OUT, json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
-    ext = WORK / "extents.geojson"
-    if zone_rows and ext.exists():
-        zids = {r["id"] for r in zone_rows}
-        feats = feats + [f for f in json.loads(ext.read_text(encoding="utf-8"))["features"] if f["properties"]["id"] in zids]
-    shared_lock.write_atomic(ext, json.dumps({"type": "FeatureCollection", "features": feats}))
     regions = collections.Counter(r["region"] for r in out)
     log(f"{len(out)} planned metros ({dict(regions)}), {len(dropped)} dropped; {OUT}")
 
@@ -877,8 +875,6 @@ def plan_metros(isos3):
     pk = packs()
     doc = json.loads(OUT.read_text(encoding="utf-8"))
     rows = doc["metros"]
-    ext_path = WORK / "extents.geojson"
-    ext = json.loads(ext_path.read_text(encoding="utf-8"))
     for iso in isos3:
         if iso not in FUA_COUNTRIES:
             raise SystemExit(f"{iso} is not a FUA country (FUA_COUNTRIES)")
@@ -898,8 +894,8 @@ def plan_metros(isos3):
             r["name"] = METRO_NAMES.get(iso, {}).get(r["name"], r["name"])
         mine = [r for r in rows if alone_row(r) and r["countries"] == [iso]]
         others = [r for r in rows if r not in mine]
-        out, feats = finish(st, planned, pk, prev=[r for r in mine if plan_config.is_plan_row(r) or held_row(r)],
-                            others=others)
+        out, _ = finish(st, planned, pk, prev=[r for r in mine if plan_config.is_plan_row(r) or held_row(r)],
+                        others=others)
         was = {r["id"]: r for r in mine}
         by = {u.id: u for u in units}
         for r in out:
@@ -925,10 +921,7 @@ def plan_metros(isos3):
         doc["unit_sources"][iso] = src
         doc["dropped"] = [d for d in doc.get("dropped", []) if d.get("country") != iso] + [
             {"name": m["name"], "source": m["source"], "reason": why, "country": iso} for m, why in dropped]
-        drop = {r["id"] for r in mine} | {f["properties"]["id"] for f in feats}
-        ext["features"] = [f for f in ext["features"] if f["properties"]["id"] not in drop] + feats
         log(f"{iso}: {len(out)} metro rows, {sum(r['people'] for r in out) / 1e6:.1f}M people; {len(dropped)} dropped")
-    shared_lock.write_atomic(ext_path, json.dumps(ext))
     shared_lock.write_atomic(OUT, json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
     log(f"written {OUT}")
 
@@ -976,7 +969,7 @@ def main(argv):
                 r["run"] = o["run"]
         elif o and held_row(o):  # T-774: a hold is on the place, whatever its units became
             r["status"] = "held"
-    write(st, out, feats, dropped)
+    write(st, out, dropped)
     if "check" in argv:
         log(f"largest overlap between planned extents or with a pack: {overlaps(feats, st['packs']):.3f} km2")
         picture(feats, st["packs"])

@@ -2,8 +2,8 @@
 
     python checks/country_preflight.py <ISO> <dry plan.json> [--png <out.png>]
 
-<ISO>: ISO3 or ISO2 of the country; the dry plan is `world_plan.py zones --countries XX --out <dry plan.json>`'s,
-its extents beside it (<dry plan>.extents.geojson; for the live plan, data/built/worldplan's). From the maps root, with ..\\venv's Python. Reads only.
+<ISO>: ISO3 or ISO2 of the country; the dry plan is `world_plan.py zones --countries XX --out <dry plan.json>`'s
+(row extents are computed from the plan's units and `unit_sources`). From the maps root, with ..\\venv's Python. Reads only.
 
 FLAG lines need a fix before the build:
 - scattered: a row with parts over SCATTER_KM from all its others, so no chain of such steps reaches them from
@@ -47,6 +47,7 @@ from shapely import contains_xy  # noqa: E402
 from shapely.geometry import Point, shape  # noqa: E402
 from shapely.ops import transform  # noqa: E402
 
+import osm_units  # noqa: E402
 import world_plan as wp  # noqa: E402
 
 SCATTER_KM = wp.SCATTER_KM
@@ -138,16 +139,18 @@ def cut_lengths(iso, src):
     return out
 
 
+def replan_skip(live, plan, iso):
+    """Live-plan row ids holding `iso`'s units that `plan` does not keep (registered, parked, or in-flight),
+    skipped in `cut_packs` so a dry `--replan`'s renamed rows are not cut by their own old outlines (T-5725)."""
+    return {r["id"] for r in live["metros"] if iso in (r.get("units") or {})} - {r["id"] for r in plan["metros"]}
+
+
 def main(argv):
     if len(argv) < 2 or argv[0] in ("-h", "--help"):
         print(__doc__)
         return 2
     planp = Path(argv[1])
     plan = json.loads(planp.read_text(encoding="utf-8"))
-    extp = planp.with_suffix(".extents.geojson")
-    if not extp.exists() and planp.resolve() == PLAN.resolve():
-        extp = TW / "data/built/worldplan/extents.geojson"
-    ext = {f["properties"]["id"]: f for f in json.loads(extp.read_text(encoding="utf-8"))["features"]} if extp.exists() else {}
     iso = argv[0].upper()
     if len(iso) == 2:
         iso = next((k for r in plan["metros"] if r.get("iso2") == iso for k in (r.get("units") or {})), iso)
@@ -157,10 +160,12 @@ def main(argv):
         return 2
     iso2 = next((r["iso2"] for r in rows if r.get("iso2")), None)
     zones = [r for r in rows if r.get("kind") == "zone"]
-    geom = {r["id"]: shapely.make_valid(shape(ext[r["id"]]["geometry"])) for r in rows if r["id"] in ext}
+    live = json.loads(PLAN.read_text(encoding="utf-8"))
+    sources = plan.get("unit_sources") or live["unit_sources"]
+    geom = osm_units.row_extents(rows, sources, skip=replan_skip(live, plan, iso))
     print(f"country_preflight {iso} {planp}: {len(rows)} rows ({len(zones)} zones), {len(geom)} with extents")
     flags, notes, red, circles = [], [], set(), []
-    src = (plan.get("unit_sources") or {}).get(iso) or json.loads(PLAN.read_text(encoding="utf-8"))["unit_sources"].get(iso, {})
+    src = sources.get(iso, {})
     units = units_of(iso, src)
     pop = wp.Pop()
 

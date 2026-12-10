@@ -115,16 +115,36 @@ def admin_areas(extract):
     return pyogrio.read_dataframe(out)
 
 
-def gb_source(iso, sources):
+def gb_source(iso, sources, st=None):
     """[(unit id, name, Mollweide geometry)] of a geoBoundaries country's plan units: the plan state's
     where its zone rule says `plan_units` (the units it zoned on, T-1239), else the files read afresh."""
     import world_plan as wp
     if wp.ZONE_RULES.get(iso, {}).get("plan_units"):
-        have = wp.state_units(iso)
+        have = wp.units_of_state(st, iso) if st is not None else wp.state_units(iso)
     else:
         meta = wp.europe_isos()[1]
         have = [u for adm in sources[iso]["urls"] for u in wp.gb_units(meta, iso, adm)]
     return [(uid, name, polygonal(g)) for uid, name, g in have]
+
+
+def _country_units(iso, sources, st=None):
+    """[(unit id, name, Mollweide geometry)] of a country's plan units, from the files the plan read."""
+    import world_plan as wp
+    src = sources[iso]
+    if src["kind"] == "geoBoundaries":
+        return gb_source(iso, sources, st=st)
+    if src["kind"] == "NUTS3":
+        return wp.load_nuts({iso})[iso]
+    if src["kind"] == "ITL3":
+        gj = json.loads(wp.ITL3.read_text(encoding="utf-8"))
+        return [(f["properties"]["ITL325CD"], f["properties"]["ITL325NM"], wp.to_moll(shape(f["geometry"])))
+                for f in gj["features"]]
+    if src["kind"] == "Census counties":
+        import pyogrio
+        df = pyogrio.read_dataframe(f"zip://{wp.COUNTIES}")
+        return [(r.GEOID, f"{r.NAMELSAD}, {r.STUSPS}", polygonal(wp.to_moll(r.geometry)))
+                for r in df.itertuples() if wp.COUNTY_ISO.get(r.STATEFP, "USA") == iso]
+    return wp.territory_units(iso)  # the territory whole (Hong Kong, Macau)
 
 
 def plan_units(row, sources):
@@ -134,21 +154,47 @@ def plan_units(row, sources):
     out = []
     for iso, ids in row["units"].items():
         src, want = sources[iso], set(ids)
-        if src["kind"] == "geoBoundaries":
-            have = gb_source(iso, sources)
-        elif src["kind"] == "NUTS3":
-            have = wp.load_nuts({iso})[iso]
-        elif src["kind"] == "ITL3":
-            gj = json.loads(wp.ITL3.read_text(encoding="utf-8"))
-            have = [(f["properties"]["ITL325CD"], f["properties"]["ITL325NM"], wp.to_moll(shape(f["geometry"])))
-                    for f in gj["features"]]
-        else:  # the territory whole (Hong Kong, Macau)
-            have = wp.territory_units(iso)
+        have = _country_units(iso, sources)
         got = [(uid, name, polygonal(wp.to_ll(g)), src["kind"]) for uid, name, g in have if uid in want]
         missing = want - {u[0] for u in got}
         if missing:
             raise SystemExit(f"{row['id']}: plan units {sorted(missing)[:5]} not in {src['kind']} for {iso}")
         out += got
+    return out
+
+
+def row_extents(rows, sources, skip=()):
+    """{row id: lon/lat outline} computed from each row's plan units less existing packs (skipping the row's
+    own pack and any pack ids in `skip`), reading each country's units and state.pkl at most once (T-5725)."""
+    import glob
+    import world_plan as wp
+    rows = [r for r in rows if r.get("units")]
+    if not rows:
+        return {}
+    want_by_iso = {}
+    for r in rows:
+        for iso, ids in r["units"].items():
+            want_by_iso.setdefault(iso, set()).update(ids)
+    need_state = any(sources[iso]["kind"] == "geoBoundaries" and wp.ZONE_RULES.get(iso, {}).get("plan_units")
+                     for iso in want_by_iso)
+    st = wp.load_state() if need_state else None
+    by_iso = {}
+    for iso, want in want_by_iso.items():
+        have = _country_units(iso, sources, st=st)
+        by_iso[iso] = {uid: polygonal(wp.to_ll(g)) for uid, _, g in have if uid in want}
+    boxes = pack_boxes(glob.glob(os.path.join(PACKS, "*.boundary.geojson")))
+    skip_set = set(skip)
+    out = {}
+    for r in rows:
+        parts = []
+        for iso, ids in r["units"].items():
+            have = by_iso[iso]
+            missing = [uid for uid in ids if uid not in have]
+            if missing:
+                raise SystemExit(f"{r['id']}: plan units {sorted(missing)[:5]} not in {sources[iso]['kind']} for {iso}")
+            parts.extend(have[uid] for uid in ids)
+        g = polygonal(unite(parts))
+        out[r["id"]] = polygonal(cut_packs(g, skip_set | {r["id"]}, boxes=boxes))
     return out
 
 
@@ -955,18 +1001,19 @@ def pack_boxes(paths):
     return out
 
 
-def cut_packs(g, skip):
+def cut_packs(g, skip, boxes=None):
     """g less every existing pack's outline it meets (packs never overlap). Only outlines whose box
     meets g's are read (T-963). Each shape is cut on its own through `overlay`, never unioned first, so
     an invalid or not-noded neighbour (T-5606: Sharof Rashidov) can't stop a build."""
     import glob
+    if g.is_empty:
+        return g
     gb = g.bounds
-    paths = glob.glob(os.path.join(PACKS, "*.boundary.geojson"))
-    boxes = pack_boxes(paths)
-    for path in paths:
+    if boxes is None:
+        boxes = pack_boxes(glob.glob(os.path.join(PACKS, "*.boundary.geojson")))
+    for path, (w, s, e, n) in boxes.items():
         if os.path.basename(path).split(".")[0] in skip:
             continue
-        w, s, e, n = boxes[path]
         if w > gb[2] or e < gb[0] or s > gb[3] or n < gb[1]:
             continue
         with open(path, encoding="utf-8") as f:

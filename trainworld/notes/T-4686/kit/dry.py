@@ -3,7 +3,7 @@ Rows named after the country get `source.hand_edit` in the copy first, so the re
 
     dry.py <ISO3> <out.json> [row id to keep ...]
 
-Writes <out.json> (the plan), its .extents.geojson and <out>.base.json (the copy the replan started from). About 10 minutes
+Writes <out.json> (the plan) and <out>.base.json (the copy the replan started from). About 10 minutes
 for the Philippines on one core."""
 import os
 import sys

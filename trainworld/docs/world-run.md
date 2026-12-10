@@ -29,7 +29,7 @@ Logs, check outputs and images go in `../artifacts/trainworld/` (from the maps r
   state is checked clean. A rebuild-queue job deletes its own backup when it ends clean (the 2 newest backups
   in `data/work` stay, and a failed job keeps its backup); one made by hand or by a run goes by this rule.
   `data/work/res9/` stays.
-- Inputs costly to make again live in `data/built/`, never in `data/work/`: the world plan state and extents
+- Inputs costly to make again live in `data/built/`, never in `data/work/`: the world plan state
   (`worldplan/`), the world field, the drives work folder (`market_drives/`: slope, place searches) and
   `terrain-fine-world/`. A test or tool that clears `data/work` then costs only caches (T-5725).
 - Cities added through the plan need no calibration beyond the gate (Anita, 2026-10-16).
@@ -129,7 +129,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   (whose outline may cover only part of their land); one the regrouping still
   leaves out (an island over the water gap, a far town, a zone too small) joins the new zone, or grown metro, holding
   its old row's other units nearest it, else its old row's leftovers stay a zone of their own (the plan's
-  `zones.<ISO>.kept_zoned`). After the splice, each shipped row's old extent is checked against the new extents and the
+  `zones.<ISO>.kept_zoned`). After the splice, each shipped row's land (from its units) is checked against the new and kept rows' outlines and the
   packs left: over `LOST_KM2` (1 km2) or `LOST_PEOPLE` (50) uncovered refuses the write, as does a shipped unit left
   out on purpose (`LEFT_OUT`, de facto lines, `zoned_only`, outside Europe) or no longer a unit; a dry run is written
   and then exits 1 naming them.
@@ -513,8 +513,8 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
   asked for). `checks/pack_gate.py <ids>`
   likewise exits 1 when a pack parks.
 - **A scratch tree** (`--root data/work/<task>/trainworld`, with `data/raw` a junction to this
-  tree's, `sim/` a copy, a registry, the world plan, `borders.json`, the plan
-  extents and the shared inputs: data/built's `world_field.*`, data/work's `outside.json`, `tiger_counties_simple.json`)
+  tree's, `sim/` a copy, a registry, the world plan, `borders.json`,
+  and the shared inputs: data/built's `world_field.*`, data/work's `outside.json`, `tiger_counties_simple.json`)
   takes every step's paths into data/packs, data/work, app/ and the plan instead; the browser check
   is off there. Remove the junction (`rmdir`) before deleting such a tree.
 
@@ -522,8 +522,7 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
 
 - **Which cities, and where their edges go: the world plan** (T-536, notes/T-535.md).
   `python pipeline/world_plan.py` writes `pipeline/world_plan.json`, one row per metro in build
-  order with its units, origin, name, id, extracts, time zone and archetype, and the extents to
-  `data/built/worldplan/extents.geojson`; `check` adds the eight-pack test and the next-50 picture.
+  order with its units, origin, name, id, extracts, time zone and archetype (row extents are computed from the rows' units when read, `osm_units.row_extents`); `check` adds the eight-pack test and the next-50 picture.
   People are GHS-POP 2025 at 1 km, a pixel counted where its centre falls. The rule:
   - **Metros.** Outside Europe and the US, GHSL urban centres (UCDB R2024A) over 1M people; a
     centre's area is the centre, every functional urban area (GHS-FUA R2019A) it holds half the

@@ -327,11 +327,11 @@ def auto_groups(reg, root=ROOT, plan=False, gap=None):
     groups a batch will grow or join), marked with a leading '+'."""
     shapes = {c["id"]: outline(root / f"data/packs/{c['id']}.boundary.geojson") for c in reg["cities"]}
     if plan:
-        import shapely
-        from shapely.geometry import shape
-        ext = json.loads((root / "data/built/worldplan/extents.geojson").read_text(encoding="utf-8"))
-        for f in ext["features"]:
-            shapes.setdefault("+" + f["properties"]["id"], shapely.make_valid(shape(f["geometry"])))
+        import osm_units
+        doc = json.loads((root / "pipeline/world_plan.json").read_text(encoding="utf-8"))
+        unshipped = [r for r in doc["metros"] if r["id"] not in shapes and r.get("units")]
+        for cid, g in osm_units.row_extents(unshipped, doc["unit_sources"]).items():
+            shapes["+" + cid] = g
     order = {c["id"]: k for k, c in enumerate(reg["cities"])}
     groups = [sorted(g, key=lambda i: (order.get(i, len(order)), i)) for g in components(shapes, gap)]
     groups = [g for g in groups if len(g) >= 2]

@@ -311,23 +311,19 @@ class WorldPlanAtomic(unittest.TestCase):
                     WP.main(["--fresh"])
             self.assertEqual(pickle.loads(cache.read_bytes()), {"version": "new", "packs": {}, "sources": {}})
 
-    def test_write_plan_and_extents_survive_mid_write_crash(self):
+    def test_write_plan_survives_mid_write_crash(self):
         with tempfile.TemporaryDirectory() as d:
             work = Path(d)
             out_path = work / "world_plan.json"
-            ext_path = work / "extents.geojson"
             old_plan = '{"metros": [], "dropped": []}\n'
-            old_ext = '{"type": "FeatureCollection", "features": []}'
             out_path.write_text(old_plan, encoding="utf-8")
-            ext_path.write_text(old_ext, encoding="utf-8")
 
             st = {"packs": {}, "sources": {}}
-            with mock.patch.object(WP, "OUT", out_path), mock.patch.object(WP, "WORK", work), \
+            with mock.patch.object(WP, "OUT", out_path), \
                     mock.patch.object(builtins, "open", _crash_on_part_write("world_plan.json.", "plan killed")):
                 with self.assertRaises(RuntimeError):
-                    WP.write(st, [], [], [])
+                    WP.write(st, [], [])
             self.assertEqual(out_path.read_text(encoding="utf-8"), old_plan)
-            self.assertEqual(ext_path.read_text(encoding="utf-8"), old_ext)
             self.assertEqual(list(work.glob("*.part*")), [])
 
 
