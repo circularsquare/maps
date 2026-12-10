@@ -33681,7 +33681,7 @@
    "order": 388,
    "id": "auc",
    "name": "Auckland",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "NZL"
@@ -33753,25 +33753,34 @@
     "rebuilt_for": "T-2108"
    },
    "run": {
-    "run_batch": "20261103-042427",
-    "built": "2026-11-03T04:34:56",
-    "gated": "2026-11-03T04:44:34",
-    "shipped": "2026-11-03T05:17:12",
+    "run_batch": "20261210-070053",
+    "built": "2026-12-10T07:34:00",
+    "shipped": "2026-12-10T08:33:55",
+    "rebuilt_from": "shipped",
+    "claim": "20261210-070053",
     "steps": {
-     "build": 143.8,
-     "stations": 1.0,
-     "places": 3.3,
-     "routes": 35.7,
-     "merge": 1.1,
-     "nocar": 1.5,
-     "everyday": 1.0
+     "build": 720.6,
+     "stations": 11.9,
+     "places": 4.2,
+     "routes": 52.4,
+     "merge": 1.2,
+     "everyday": 1.2
     },
+    "built_sha": {
+     "json_sha256": "1a2f3974288b4e5f710be4c5d883b5f6d0edb99a20b1907449423e410fc0bb53",
+     "bin_sha256": "9952f634e49b135d10c8d8b5d7f770842346831e17740a8fe008351af226b0ed"
+    },
+    "built_on": "908959f0fcad7af2",
+    "gated": "2026-12-10T07:48:32",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1751493960340127"
+      "top_zone_jobs_share 0.15667429244520983"
      ]
     },
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "32230924c106982653fb2f360bd32e18ef6c2ab8a87f2f359e4a628433225c2c",
+     "bin_sha256": "1d4d24f9c78faac70b1b47e0fee24e33635972c7463769fbb99fc3b3be0e6bd2"
+    }
    }
   },
   {
@@ -137938,7 +137947,7 @@
    "id": "hml",
    "name": "Hamilton City",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "NZL"
@@ -138125,26 +138134,35 @@
     "rebuilt_for": "T-2108"
    },
    "run": {
-    "run_batch": "20261103-042427",
-    "built": "2026-11-03T04:36:09",
-    "gated": "2026-11-03T04:44:35",
-    "shipped": "2026-11-03T05:17:19",
+    "run_batch": "20261210-070053",
+    "built": "2026-12-10T07:34:53",
+    "shipped": "2026-12-10T08:33:56",
+    "rebuilt_from": "shipped",
+    "claim": "20261210-070053",
     "steps": {
-     "build": 167.5,
-     "stations": 1.0,
-     "places": 11.8,
-     "routes": 73.7,
-     "merge": 4.3,
-     "nocar": 1.5,
-     "everyday": 0.7
+     "build": 710.3,
+     "stations": 41.0,
+     "places": 3.9,
+     "routes": 84.2,
+     "merge": 3.9,
+     "everyday": 1.3
     },
+    "built_sha": {
+     "json_sha256": "db58aa2f13ba7b53505848ecf3181bddfe25d4ef78ccbeaf65fd9faea54c3ac0",
+     "bin_sha256": "9bc397bf649cbb0e780297b1c6fd45727a61434f957b0748553fadaf500b0ea9"
+    },
+    "built_on": "bc89c7e246023f2a",
+    "gated": "2026-12-10T07:48:32",
     "gate": {
      "warn": [
-      "area_km2 55216.012949038566",
+      "area_km2 55225.050314010696",
       "fleet_range 1"
      ]
     },
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "9b00543532bcf51c179e11b852f164b9124229fcf662b18a75655271f06486ac",
+     "bin_sha256": "71280e514892dbc34727d14b7d79563a726cb2713967ad18341b48553cb41a4c"
+    }
    }
   },
   {
@@ -138152,7 +138170,7 @@
    "id": "weg",
    "name": "Wellington City",
    "kind": "zone",
-   "status": "planned",
+   "status": "parked",
    "region": "world",
    "countries": [
     "NZL"
@@ -138317,25 +138335,35 @@
     "rebuilt_for": "T-2108"
    },
    "run": {
-    "run_batch": "20261103-042427",
-    "built": "2026-11-03T04:34:42",
-    "gated": "2026-11-03T04:44:35",
+    "run_batch": "20261210-070053",
+    "built": "2026-12-10T07:34:59",
     "shipped": "2026-11-03T05:17:20",
+    "rebuilt_from": "shipped",
+    "claim": "20261210-070053",
     "steps": {
-     "build": 122.5,
-     "stations": 0.8,
-     "places": 2.3,
-     "routes": 43.0,
+     "build": 695.6,
+     "stations": 92.6,
+     "places": 3.6,
+     "routes": 54.2,
      "merge": 2.3,
-     "nocar": 1.7,
-     "everyday": 0.9
+     "everyday": 1.2
     },
+    "built_sha": {
+     "json_sha256": "99c31492c1f7770d715625d6a16253b70748741fbeedcc5c24fc964e22ae4d0f",
+     "bin_sha256": "26d509db8bf06ce6571d61617ec39deecf74e79f0feddc725ae8fd48ab3a269e"
+    },
+    "built_on": "8a148d7a1d526c7e",
+    "reason": "gate: top_zone_jobs_share 0.20090541272486911 at [174.7701, -41.2808]",
     "gate": {
+     "fail": [
+      "top_zone_jobs_share 0.20090541272486911 at [174.7701, -41.2808]"
+     ],
      "warn": [
-      "top_zone_jobs_share 0.13072212674422037"
+      "top_cell_jobs_share_other 0.05354262331736013"
      ]
     },
-    "rebuilt_from": "shipped"
+    "parked": "2026-12-10T07:48:47",
+    "ran_on": "e5e78962a68eb635"
    }
   },
   {
@@ -138343,7 +138371,7 @@
    "id": "cri",
    "name": "Christchurch City",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "NZL"
@@ -138515,26 +138543,35 @@
     "rebuilt_for": "T-2108"
    },
    "run": {
-    "run_batch": "20261103-042427",
-    "built": "2026-11-03T04:36:56",
-    "gated": "2026-11-03T04:44:35",
-    "shipped": "2026-11-03T05:17:20",
+    "run_batch": "20261210-070053",
+    "built": "2026-12-10T07:36:34",
+    "shipped": "2026-12-10T08:33:57",
+    "rebuilt_from": "shipped",
+    "claim": "20261210-070053",
     "steps": {
-     "build": 227.0,
-     "stations": 1.5,
-     "places": 3.1,
-     "routes": 67.9,
+     "build": 730.8,
+     "stations": 115.4,
+     "places": 3.8,
+     "routes": 87.5,
      "merge": 5.0,
-     "nocar": 1.6,
-     "everyday": 0.7
+     "everyday": 1.1
     },
+    "built_sha": {
+     "json_sha256": "4d68a48d220e88c599e0d7ad389954f542e2a8b0dd9f587ddfde3199523fd0d3",
+     "bin_sha256": "7eaf8772d140763e2df085745c5b81dd0ddf2535401918deaae0ddb6adfb32bf"
+    },
+    "built_on": "5a989eeca11c7c32",
+    "gated": "2026-12-10T07:48:32",
     "gate": {
      "warn": [
-      "area_km2 84872.95061968098",
+      "area_km2 84885.17636806126",
       "fleet_range 1"
      ]
     },
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "a4ce78b7c98e2d2674829acff26f3bd24c5470265057cb60fa5fdbdcc3f07bb1",
+     "bin_sha256": "2310aa492dde10ccc0526e421e16c97b123d731c272cf38428b4cb2dbdf2181f"
+    }
    }
   },
   {
@@ -138542,7 +138579,7 @@
    "id": "dun",
    "name": "Dunedin City",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "NZL"
@@ -138650,27 +138687,36 @@
     "rebuilt_for": "T-2108"
    },
    "run": {
-    "run_batch": "20261103-042427",
-    "built": "2026-11-03T04:36:26",
-    "gated": "2026-11-03T04:44:36",
-    "shipped": "2026-11-03T05:17:20",
+    "run_batch": "20261210-070053",
+    "built": "2026-12-10T07:40:01",
+    "shipped": "2026-12-10T08:33:58",
+    "rebuilt_from": "shipped",
+    "claim": "20261210-070053",
     "steps": {
-     "build": 220.8,
-     "stations": 1.0,
-     "places": 1.9,
-     "routes": 48.6,
-     "merge": 3.7,
-     "nocar": 1.7,
-     "everyday": 0.9
+     "build": 271.4,
+     "stations": 27.4,
+     "places": 2.3,
+     "routes": 54.2,
+     "merge": 3.4,
+     "everyday": 1.0
     },
+    "built_sha": {
+     "json_sha256": "869c5149bfa1d875e42f06cc22d5e0dc29d318b532ed035e6dc66dfd19f0bd7d",
+     "bin_sha256": "28fdd6b21a8cde78d866f34b2a33b1adead97932057ba3176e67a5794d341bb4"
+    },
+    "built_on": "ddf6f801d375a43c",
+    "gated": "2026-12-10T07:48:32",
     "gate": {
      "warn": [
-      "area_km2 67550.76202985951",
-      "top_zone_jobs_share 0.12128614317682403",
+      "area_km2 67554.78098616528",
+      "top_zone_jobs_share 0.11271659958546314",
       "fleet_range 1"
      ]
     },
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "4d3e3d8b59dcdf106d8e973a292c8031058df32480ffd4ef7fafd82b91db14de",
+     "bin_sha256": "f38b93320366aba61510de839021e641c74e2627671401d318ecfde615be28ee"
+    }
    }
   },
   {
@@ -138678,7 +138724,7 @@
    "id": "whn",
    "name": "Whangarei District",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "NZL"
@@ -138742,25 +138788,34 @@
     "rebuilt_for": "T-2108"
    },
    "run": {
-    "run_batch": "20261103-042427",
-    "built": "2026-11-03T04:37:06",
-    "gated": "2026-11-03T04:44:36",
-    "shipped": "2026-11-03T05:17:21",
+    "run_batch": "20261210-070053",
+    "built": "2026-12-10T07:38:10",
+    "shipped": "2026-12-10T08:33:59",
+    "rebuilt_from": "shipped",
+    "claim": "20261210-070053",
     "steps": {
-     "build": 104.9,
-     "stations": 0.8,
-     "places": 1.5,
-     "routes": 19.3,
-     "merge": 1.0,
-     "nocar": 1.1,
-     "everyday": 0.6
+     "build": 148.8,
+     "stations": 12.7,
+     "places": 3.3,
+     "routes": 27.1,
+     "merge": 1.4,
+     "everyday": 1.2
     },
+    "built_sha": {
+     "json_sha256": "87144898eee3cb8626c1ef420c0ff72d7ecea8c56a6072b497d3d1aeffbe85d7",
+     "bin_sha256": "9abb1498c432449a5bc6faca018018a2d140ebc57fe7c939fbc0450e1fb4ea71"
+    },
+    "built_on": "f58c462bf391b413",
+    "gated": "2026-12-10T07:48:32",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.12058460020922145"
+      "top_zone_jobs_share 0.13776382246907798"
      ]
     },
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "532a751b472d6c82b9d72d84422ebe4a19821b1a4ea20df435e49e0be174d542",
+     "bin_sha256": "f95269b152dabb4f2d788afb5c86033f72e84222ed505e9c0b829e1aff2a0b79"
+    }
    }
   },
   {
