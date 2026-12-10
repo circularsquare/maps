@@ -698,9 +698,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6039 [P3] {L:checks} {after:T-6038} The watchdog wakes a quiet orchestrator before replacing it
   - Context: Her 12-10; artifacts/trainworld/review/messaging-unfiled-2026-12-10.md D (Fable case 7). orch_watchdog.py starts a full successor after 60 min with no transcript writes while agents run. Send one message first; start the successor only if nothing moves a few minutes later. Lowest value; about 40 min.
   - Goal: A quiet orchestrator that only lacked a wakeup gets woken instead of replaced
-- T-6046 [P2] {L:checks} Node checks bundle the demand worker's wasm again (taking, 2026-12-10, agent t6046)
-  - Context: Found by T-6042's builder 12-10: every Node check that bundles the demand worker fails in bundleDemandWorker, since Rolldown can't load '../wasm/demand/sim_bg.wasm?url' (demand.worker.ts:24, added by e6414911d on 12-01). t1177-cross-everyday is one; its T-6042 renames are only import-checked until this is fixed. Diagnose, then fix in the bundling helper. About 30 min.
-  - Goal: t1177-cross-everyday and every other check that bundles the demand worker runs again
+- T-6065 [P3] {L:checks} Four demand-worker checks refreshed or deleted
+  - Context: T-6046 (12-10) made the demand worker bundle again; four checks now run but fail on expected values that drifted while they couldn't run: t1177-cross-everyday.mjs:77, t325-bare-check.mjs:75, t409-worker-check.mjs:94, t4220-aside-equal.mjs:152. For each: update the value if the rule still holds, delete the check if it guards nothing a player would see. About 30 min.
+  - Goal: Every demand-worker check under checks/ passes or is gone
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
