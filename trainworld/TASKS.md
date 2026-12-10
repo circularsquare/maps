@@ -594,15 +594,19 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} {after:her OK on the design} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5858 [P1] {L:track-drawing} {after:T-5854} Track order and previews read rails from the sim
-  - Context: Landing d of notes/T-5837-plan.md. placeTracks measures from each rail's nearest point; edge-edit, free-station and local-ghost previews get rails from a trial as preview_route_pieces does; pending.ts and aheadShow.ts read landing a's patch rails. Step 1 checks each preview has a trial network; one without becomes its own task. Opus, about 90 minutes.
+- T-5858 [P1] {L:track-drawing} Previews read rails from the sim
+  - Context: Landing 1 of notes/T-5858-plan.md (checked: notes/T-5858-check.md): reshape, node-drag, moved-pick, move-plan and open-ground station previews draw each track from the rails the sim lays in the trial they already run; strokesFromPreviewTracks, strokesFromPieces and partLanes go. About 120 min, Neon. T-6016 is landing 2.
   - Goal: Previews of three or more tracks follow the eases they will be built with
-- T-5859 [P1] {L:track-drawing} {after:T-5858} Move plan drawn from the sim, last offset code deleted
+- T-5859 [P1] {L:track-drawing} {after:T-5858 and T-6016} Move plan drawn from the sim, last offset code deleted
   - Context: Landing e of notes/T-5837-plan.md. move_plan_rows gains each planned piece's rails and each anchor's platform way from a trial with the plan applied; movePlan.ts draws from them; then shifted, parallelTracks and addPiece's offset branch go, so the typecheck enforces the rule. Opus, about 90 minutes.
   - Goal: No app code works out a track position from a centre line plus its own offset
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
+- T-6016 [P1] {L:track-drawing} {after:T-5858} Track order and drawn-ahead track read the drawn rails
+  - Context: Landing 2 of notes/T-5858-plan.md (section 4): the track picture's order across a place and the track drawn ahead of the network read the sim's drawn rails, and slotOffsets and slotOrder go. App only, about 45 min, Neon. T-5859 waits on it.
+  - Goal: The track picture and the drawn-ahead strokes put each track where the sim draws it, with no offset arithmetic left in trackStrokes.ts
+  - Other: notes/T-6016.md
   - Other: notes/T-5382-plan.md
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
@@ -672,7 +676,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5683 [P1] {L:track-rework} {after:T-5686} Stop markers read the stored cycle
   - Context: Landing 6 of notes/T-5537-reslice.md: tiers_in drops best_insert; tier 1 from T-5675's run_nodes; three walks per refresh; stopMarkers.ts' own estimate goes; the best_insert family, hop memos, PathTree, wasm/legs.rs and keeps_order (Carbon fix 5) go. Mechanical, about 90 minutes, Neon. Her yes: ask a-2026-12-08-9.
   - Goal: Markers refresh from the stored cycle; reversal and no-route notes on joined stations show on hover only
-- T-5684 [P1] {L:track-rework} {after:T-5875} A stop edit keeps the order it is given
+- T-5684 [P1] {L:track-rework} A stop edit keeps the order it is given (taking, 2026-12-09, agent t5684)
   - Context: Landing 3 of notes/T-5537-reslice.md plus Carbon's fix 2 (artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md). Adding or removing a stop no longer reorders the others: the commit routes the order given, T-1899's metre reversal charge and the load re-sort go, and a station on one-way track keeps its clicked place (was T-5876). Sort stops shows when a line reverses partway. Opus, 130-180 min.
   - Goal: Adding or removing a stop never shuffles the line's other stops; only Sort stops does, and it shows whenever a line reverses partway.
   - Other: Folds in T-5876.
@@ -711,20 +715,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Double track a line uses both ways is sent as one pair row that covers both rails at every zoom
 - T-5880 [P3] {L:track-rework} Station removed beside an extension keeps the old ease
   - Context: Found by T-5127's builder (12-08), not yet confirmed: track laid onto a station's pushed-aside rails stores an ease from the station's S; deleting or re-spreading that station afterwards may leave the extension's stored ease stale. Confirm on a small case first. About 45 minutes.
-  - Other: Plan: notes/T-5685-plan.md (landing L2)
-- T-5971 [P1] {L:track-rework} Platform clicks priced on the one router's shortlist
-  - Context: Split from T-5685 (plan line 81 L1b; notes/T-5685-design-2.md item 6; review artifacts/trainworld/claude-reviews/t5685-review-2026-12-09.md fix 7): plan_click and pick_best_runs move onto choose_runs; terminus candidates 2 and 3 are tried only when candidate 1 does not price; the platforms.rs:1031 duplicate copy goes. About 50-70 min.
-  - Goal: Platform and marker clicks pick their slot by the same shortlist and duplicate check as a stop click, so every click commits what it was priced as.
-  - Other: notes/T-5685-design-2.md; Plan: notes/T-5685-plan.md (landing L1b)
-- T-5986 [P2] {L:track-rework} First turn past a run's end counted as partway
-  - Context: Found 12-09 while explaining T-5685's ring (artifacts/trainworld/review/t5685-ring-reversal-2026-12-09.md): net/validate.rs:625-640 forgives a run's first turn only before the run passes any stop, so turning at an old turnback at a stop counts as partway. DECISIONS 12-09 (T-5348) says the first reversal past a run end is free.
-  - Goal: Reversal counts match the DECISIONS rule, so no check or price treats a line's end turn-back as a partway reversal.
-- T-5988 [P2] {L:track-rework} A shared end's pin stored once, on the arriving copy
-  - Context: Review fix 7 of T-5685 (12-09): when a shared end becomes a through stop, T-5685's free_passed_ends (E21) turns the departing copy back to Auto while the arriving copy keeps its pin, a repair after each edit. Storing the pin once removes that step.
-  - Goal: A shared end's pin lives in one place, so no edit has to repair the second copy (E21's free_passed_ends goes).
-- T-5996 [P2] {L:track-rework} Docs say station on one-way track, not one-way station
-  - Context: Her 12-09 ('yeah sure'): the docs' 'one-way station' (every track runs one way) read to her as a stop where trains stop going one way, which the docs call a one-way stop. Rename the track case to 'station on one-way track' in docs, wiki, SPEC, DECISIONS and code comments. No behaviour or player text change.
-  - Goal: No doc, wiki or code comment says 'one-way station'; the track case reads 'station on one-way track'.
   - Goal: Deleting or re-spreading a station leaves no stale ease on track laid past it
 - T-5881 [P2] {L:track-rework} {after:T-5859} One function says where a rail is
   - Context: Her 12-08 ("rail position gets one owner"; artifacts/trainworld/review/release-vs-now-note-for-orchestrator-2026-12-08.md item 1). Widened: the preview's ease_spans copy (wasm/draw.rs), both end-target pickers (route.rs end_target_offs, ends.rs end_target), and the sim's two rail formulas, RailAt::off_at (polylines.rs) and track_off_at (drawn.rs), which disagree at leads. Needs plan; split if over one landing.
@@ -741,17 +731,42 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5956 [P2] {L:track-rework} Ring lines settle when their first lap fails to route
   - Context: From T-5871's Opus review (finding 2): a ring line whose lap-1 route fails in an edit isn't settled the way a bridged line is (rederive_ops).
   - Goal: Ring lines' stored runs are settled after a track edit even when their first lap can't route
-- T-5970 [P1] {L:track-rework} {after:T-5685} Branch stop on an exact line lands on its leg
-  - Context: T-5498's leftover, the second landing of notes/T-5685-plan.md (L2): a stop added on a branch of an exact line lands on the wrong leg. About 40 minutes, Neon.
-  - Goal: A branch stop added to an exact line lands on the leg the player clicked
+- T-5986 [P2] {L:track-rework} First turn past a run's end counted as partway
+  - Context: Found 12-09 while explaining T-5685's ring (artifacts/trainworld/review/t5685-ring-reversal-2026-12-09.md): net/validate.rs:625-640 forgives a run's first turn only before the run passes any stop, so turning at an old turnback at a stop counts as partway. DECISIONS 12-09 (T-5348) says the first reversal past a run end is free.
+  - Goal: Reversal counts match the DECISIONS rule, so no check or price treats a line's end turn-back as a partway reversal.
+- T-5988 [P2] {L:track-rework} A shared end's pin stored once, on the arriving copy
+  - Context: Review fix 7 of T-5685 (12-09): when a shared end becomes a through stop, T-5685's free_passed_ends (E21) turns the departing copy back to Auto while the arriving copy keeps its pin, a repair after each edit. Storing the pin once removes that step.
+  - Goal: A shared end's pin lives in one place, so no edit has to repair the second copy (E21's free_passed_ends goes).
+- T-5996 [P2] {L:track-rework} Docs say station on one-way track, not one-way station
+  - Context: Her 12-09 ('yeah sure'): the docs' 'one-way station' (every track runs one way) read to her as a stop where trains stop going one way, which the docs call a one-way stop. Rename the track case to 'station on one-way track' in docs, wiki, SPEC, DECISIONS and code comments. No behaviour or player text change.
+  - Goal: No doc, wiki or code comment says 'one-way station'; the track case reads 'station on one-way track'.
+- T-6004 [P2] {L:track-rework} Out-and-back over a double draws as one stroke
+  - Context: Found by T-5854's look sheet (Tallinn day77, Bastioni kaigud, notes/T-5854.md): a line running only its return run out and back over a double draws one rail per leg, covering other lines' colours. Decided 12-09 (reversible): draw it like a two-way line, by extending E19 pairing to a run's own opposite legs on one piece. Sim only.
+  - Goal: A line going out and back over both tracks of a double draws one stroke over both, and shared stretches show every line's colour
+- T-6006 [P2] {L:track-rework} One test for whether a station is already a stop
+  - Context: Found by T-5875's Opus review (artifacts/trainworld/review/t5875-code-written-opus-2026-12-09.md, finding 2), older than it: toggle_stop checks line_stops while tiers_in also counts run-1-only nodes, so on exact or one-way lines where sync_stops leaves a run-1-only stop out, the marker draws it as a stop while a click adds it. Can go with T-5683.
+  - Goal: One shared helper decides whether a station is already a stop of the line, so the marker and the click always agree
+- T-6013 [P2] {L:track-rework} Platform circles on a turned exact line add their stop
+  - Context: From notes/T-5970-design.md (T-5498 P5's leftover): plan_click refuses every exact line whose first run is closed, so on a balloon or ring exact line a platform circle click does nothing and only Add a stop after places a stop. Price that run's interior slots, shortlisted per E22, through choose_runs; R24 keeps only legs arriving the circle's way. About 60 min, Neon.
+  - Goal: On a turned or ring exact line, a platform circle click adds the stop on that platform, on the quickest leg arriving that way, and the hover matches the click
+  - Other: notes/T-5970-design.md
+- T-6017 [P1] {L:track-rework} Exact stops stay fixed; other stops follow the cheapest route
+  - Context: From notes/T-5978-design.md, her 12-09 answers ('in exact mode always stay fixed', 'in nonexact mode whatever', other lines 'can switch'). B5's hold goes: non-exact stops route free with the 0.05 s lean. Exact stops added by a click get their side and platform at first route; a loop turn keeps an exact line's return pins. Neon, Opus review, about 70 min.
+  - Goal: An exact line never changes a stop's platform or direction by itself, and breaks instead; a non-exact line always takes its cheapest route
+  - Other: notes/T-5978-design.md
+- T-6018 [P1] {L:track-rework} Exact mode accepts platforms reached by a stub turn
+  - Context: From notes/T-5978-design.md. Stub turns (R27) let a train arrive on a passing loop's outward track; settle_auto stores that platform but exact_plat_exists (platgoal.rs) rejects it, so set_line_exact refuses (t4860 homed). The checker gets its own named question, platforms reachable arriving from this side. Changes exact picks at mid-track stations. Neon, about 45 min.
+  - Goal: Exact mode accepts every platform the router itself stops a train at
+  - Other: notes/T-5978-design.md
+- T-6019 [P1] {L:track-rework} {after:T-6017} Exact lines break instead of changing what the player set
+  - Context: From the track audit (artifacts/trainworld/review/track-consistency-audit-2026-12-09.md rows 1, 3, 4), her 12-09 'in exact mode always stay fixed': other_end_follows un-pins an exact line's far end when no route exists; T-5971's fallback drops one direction at the old end; a platform-only move never adds a partway reversal. Each should keep the setting and break the line. About 60 min, Neon.
+  - Goal: No edit on an exact line changes a stop, platform or direction the player set; when it can't be honoured the line shows broken
+  - Other: artifacts/trainworld/review/track-consistency-audit-2026-12-09.md
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
   - Context: Landings in run order (notes/T-5537-reslice.md, Carbon's fixes in artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md): T-5685 (landed), T-5875, T-5970, T-5971, T-5684 (folds in T-5876), T-5686, T-5683, T-5877, T-5916 (after T-5486), T-5687. Closes when T-5687 lands. Stop edits stop reordering at T-5684; the landings after it are mechanical.
   - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.
   - Other: notes/T-5472-s3b.md
-- T-5815 [P2] {L:track-simplify} One source for the held capacity row layout (taking, 2026-12-09, agent t5815)
-  - Context: line_held's row layout is written out by hand in service.rs (three functions), LineInspector.tsx, capLoad.ts, capLoad.test.ts, checks/t2935-held-count.mjs and the Rust tests; T-5808 widened it and the check silently read the wrong field (review artifacts/trainworld/claude-reviews/t5808.md finding 2).
-  - Goal: The row size and offsets come from one place, so widening the row can't leave a reader on the old layout.
-- T-5861 [P1] {L:track-simplify} Switch every station on track to its home piece
+- T-5861 [P1] {L:track-simplify} {after:T-6017 and T-6018} Switch every station on track to its home piece
   - Context: Landing 3 of notes/T-5481-design.md, one unit. The derive_node heading line; turned_round and turned_ops go; station_ops places End platforms; old slot numbers go in T-5677's load-only table and one function converts them after the first derive, for load and paste; save writes ends with a marker. Closes T-5706, deletes T-5655's step. Opus, flagged, about 100 minutes.
   - Goal: No edit or load changes which track a platform is on or which way its trains arrive
 - T-5862 [P1] {L:track-simplify} {after:T-5861} Delete slot stations and the station turning code
