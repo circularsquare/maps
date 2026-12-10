@@ -1,5 +1,15 @@
 # T-5464 plan: a track's lines side by side on the Kaubamaja loop (half 1 of the 12-10 diagnosis)
 
+**Calls made mid-build (orchestrator, 12-10; part of the plan):**
+1. The chain rule also joins a line whose run 0 starts or ends at a stop mid-piece, and back-then-path order: her save
+   has both (Line 4 and Line 17 cut at a stop mid-piece on piece 46).
+2. The 50 m check applies to held stretches only, not the short-run drop: in the drop it changed 100 of 109 NYC lines,
+   breaking "nothing else moves". So no box sort or memo is needed.
+3. A loop that turns its lines round crosses them once (salmon over red, once over the 552 m loop); "no swap partway
+   round" holds only where the lines don't reverse. There is never a gap.
+4. expandRuns / chained / entriesOf move into their own module (e.g. bandRuns.ts) to keep lineBands.ts under the
+   2000-line gate.
+
 Read-only plan against master 80b64f811 (band files identical to 5fa7ea186). Paths under `trainworld/app/src/map/` unless
 they start otherwise. Nothing here was run; the numbers quoted are T-5464's 12-05 Line-view look (notes/T-5464.md).
 
