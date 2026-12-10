@@ -148,7 +148,7 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
 - **Advisor** (when your session has one): don't call the advisor unless your brief says so; only for a big design decision nobody has made (her 11-23). Not when
   stuck, not to confirm a cause, not for routine steps, wording, small UI, or a choice already going to Anita. Say in
   your report whether you called it and what changed.
-- **A refused command**: don't work around it (another spelling, a helper script). Stop and say which command and why you need it; the orchestrator allows it or suggests another way, then resumes you. The orchestrator itself makes the step safer and retries; it doesn't wait for Anita.
+- **A refused command**: don't work around it (another spelling, a helper script). Stop and say which command and why you need it; the orchestrator allows it or suggests another way, then resumes you. The orchestrator follows docs/orchestrator.md "A routine step is refused or fails".
 - **Stop at a safe boundary** if the work outgrows one context: finish the current step or back out of it, start nothing new, file the rest, hand back.
 - **Read before you run** (her 11-24: agents "get a lot more mileage by thinking about actual code than by trying to
   test"): start from the code. Follow the player's action to what they see, list what can go wrong and which of it a
