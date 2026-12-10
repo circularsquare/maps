@@ -621,7 +621,7 @@ impl Network {
                     continue;
                 }
                 let p = &self.node_ports[n as usize];
-                if (0..p.n as usize).all(|k| p.side[k] == p.side[0]) {
+                if self.one_sided(n) {
                     return None;
                 }
                 let side = p.side[p.find(c >> 1, c & 1)?] == 1;

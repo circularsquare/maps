@@ -1152,16 +1152,21 @@ impl Network {
         (0..p.n as usize).filter(|&j| p.side[j] != p.side[i]).fold(0, |m, j| m | 1 << j)
     }
 
+    /// Every port of node `n` lies on one side (true for 0 or 1 port: a bare or loose end).
+    pub fn one_sided(&self, n: u32) -> bool {
+        let p = &self.node_ports[n as usize];
+        (1..p.n as usize).all(|k| p.side[k] == p.side[0])
+    }
+
     /// T-3164: one-way single track at node `n` that no train can use, from its moves. Bit `UNUSABLE_IN`: an end whose
     /// track brings trains in with no move on (one-way pieces pointing into each other); bit `UNUSABLE_OUT`: an end
-    /// whose track takes trains out that no move reaches (pointing away from each other). A bare end (a stub still
-    /// being drawn) and a station (a line may end there) say nothing.
+    /// whose track takes trains out that no move reaches (pointing away from each other). A loose end (all pieces on
+    /// one side, however many) and a station (a line may end there) say nothing.
     pub fn node_unusable(&self, n: u32) -> u8 {
-        let i = n as usize;
-        let p = &self.node_ports[i];
-        if p.n < 2 || self.platform_len(i as u32) > 0 {
+        if self.one_sided(n) || self.platform_len(n) > 0 {
             return 0;
         }
+        let p = &self.node_ports[n as usize];
         let nt = self.node_compiled(n);
         let mut out = 0;
         for (k, x) in nt.ends.iter().enumerate() {

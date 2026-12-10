@@ -284,11 +284,8 @@ impl Network {
         }
         // Two ends leaving the same way with nothing behind is a harmless fork (e.g. a junction
         // whose stem was removed); a station must have its platform track run through.
-        if p.n >= 2 && self.platform_len(i as u32) > 0 {
-            let b = p.side[..p.n as usize].iter().filter(|&&s| s == 1).count();
-            if b == 0 || b == p.n as usize {
-                out.push(Issue::NodeOneSided { node: n });
-            }
+        if p.n >= 2 && self.platform_len(i as u32) > 0 && self.one_sided(n) {
+            out.push(Issue::NodeOneSided { node: n });
         }
         if self.platform_len(i as u32) > 0 {
             self.check_station(n, idx, out);

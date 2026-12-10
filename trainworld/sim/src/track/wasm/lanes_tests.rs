@@ -628,6 +628,43 @@ fn t3164_one_way_pieces_no_train_can_use() {
     }
 }
 
+/// T-6085: a loose end where several one-way pieces stop on one side has no converging or diverging marker.
+#[test]
+fn t6081_a_loose_node_of_several_pieces_shows_no_marker() {
+    for right_hand in [true, false] {
+        let mut a = api(right_hand);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+        let b = node_near(&a, 2000.0, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, b), free(4000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&ends(at_node(&a, b), free(4000.0, 800.0)), &[], 1, false), 0, "{}", a.issues());
+        let s = singles(&a);
+        assert_eq!(s.len(), 3, "west stem and two east pieces meet at b");
+        let is_west = |e: u32| a.w.net.node_x[a.w.net.end_node(e, 0) as usize] < 1000.0 || a.w.net.node_x[a.w.net.end_node(e, 1) as usize] < 1000.0;
+        let w = *s.iter().find(|&&e| is_west(e)).unwrap();
+        let east: Vec<u32> = s.into_iter().filter(|&e| e != w).collect();
+        assert_eq!(a.delete_edge(w), 0, "{}", a.issues());
+        assert_eq!(a.w.net.node_ports[b as usize].n, 2, "two pieces remain at b");
+        assert!(a.w.net.one_sided(b), "both remaining pieces lie on one side of b");
+
+        let into = |a: &TrackApi, p: u32| if a.w.net.end_node(p, 1) == b { 1 } else { 2 };
+        let (i0, i1) = (into(&a, east[0]), into(&a, east[1]));
+        assert_eq!(a.set_edges_oneway(&east, &[i0, i1]), 0, "{}", a.issues());
+        assert_eq!(a.w.net.node_unusable(b), 0, "loose end with converging one-ways shows no marker");
+        let col = a.nodes_info().chunks_exact(10).find(|c| c[0] == b as f64).unwrap()[6] as u8;
+        assert_eq!((col >> 2) & 3, 0, "snapshot carries no unusable flag");
+
+        assert_eq!(a.set_edges_oneway(&east, &[3 - i0, 3 - i1]), 0, "{}", a.issues());
+        assert_eq!(a.w.net.node_unusable(b), 0, "loose end with diverging one-ways shows no marker");
+
+        // A 1-port dead-end station is one-sided but valid (no NodeOneSided).
+        let end = node_near(&a, 4000.0, 0.0);
+        assert_eq!(a.w.net.node_ports[end as usize].n, 1);
+        assert!(a.w.net.one_sided(end));
+        let (x, y) = (a.w.net.node_x[end as usize], a.w.net.node_y[end as usize]);
+        assert_eq!(a.add_station(1, end, x, y, 200, "S".into()), 0, "{}", a.issues());
+    }
+}
+
 /// T-3190: single track carried on from one track of double track's loose end joins that track, runs the
 /// way it sends trains, and the other side's join the other way; with no point named it joins the one on the side it
 /// bends to (T-3956: never both, so no automatic merge).
