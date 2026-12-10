@@ -1,5 +1,9 @@
 # T-5998 plan: trips leaving the country are split by destination country
 
+**Amended at Code written (orchestrator 12-10 ~00:50):** `Market::known_trips` also takes the corridor's trips `t`,
+which `corridor_table` already has (working them out twice would double that step at load); and
+`place_elsewhere_split` also refuses a parts file whose `zone` is not the place's pack.
+
 Written 12-09 against master 079f62eae, read only; revised 12-10 with Neon's check fixes 1 and 2 (notes/T-5998-check.md). Paths are under `trainworld/`. Nothing here was run.
 
 ## Simplest model and invariant
