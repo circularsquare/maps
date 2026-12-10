@@ -127,7 +127,7 @@ wasm/platforms.rs, net/validate.rs.
 **Shared with T-5683 (planned alongside):** wasm/lines.rs (`one_way_component` feeds its `tiers_in`; different
 functions, adjacent at most), wasm/scan_tests.rs (both may add a BUDGET row: the second to land rebases the array
 length), clockClient.ts:90 (the same STOP_READS line), clockQueries.ts and protocolEdits.ts (adjacent query lines),
-track-rules.md R36 row. Launch after T-5683 lands or rebase on it; T-6040 and T-6030 touch other lines.rs functions.
+track-rules.md R36 row. Launches first; T-5683 now runs after it (it reads `first_blocked` and deletes the hop memos once `order_gaps` is gone); T-6040 and T-6030 touch other lines.rs functions.
 
 ## Done command, tests, fixtures, stop rules
 - **First, before any production edit:** add a "drag" phase to `edit_scans_real_nyc` (scan_tests.rs), before "order":

@@ -643,7 +643,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: App slice done: removed track leaves the selection bar and panel at the confirm. Left: the 4-track pair crossing and OneWayReach error in sim, after T-5414. Notes: notes/T-5499.md.
   - Goal: Fix 4-track junction pair matching, misleading OneWayReach message (issues.ts), and post-undo UI refresh.
   - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
-- T-5683 [P1] {L:track-rework} Stop markers read the stored route, as clicks do
+- T-5683 [P1] {L:track-rework} {after:T-6024} Stop markers read the stored route, as clicks do
   - Context: Merge G5 (her 12-10 yes): notes/T-5537-reslice.md landing 6 (markers read the stored route; the old insert search goes) plus T-6006 (marker and click share one already-a-stop test). About 110 min, mostly deletion; drop T-6006's part first if long. After T-5686.
   - Goal: Stop markers show what a click would do, from the stored route and one shared already-a-stop test
 - T-5687 [P1] {L:track-rework} {after:T-5683, T-5877 and T-6024} Delete the rest of the stop router
@@ -687,9 +687,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing B of notes/T-6029-plan.md (T-6025 redone simpler, artifacts/trainworld/review/t6022-code-written-opus.md): settle_edit sets an unpaired one-way waypoint's run once; a reversed hop is refused instead of dropping it. Folded in from T-6022: route_cycle can reach a one-way waypoint the wrong way by repeating a directed segment. About 60 min, Neon.
   - Goal: A reorder or Sort stops that turns a line around moves a one-way waypoint to the run passing it, or is refused
   - Other: Plan: notes/T-6029-plan.md (landing B; checked in notes/T-6029-check.md)
-- T-6043 [P2] {L:track-rework} Partway reversals counted per round trip
-  - Context: Landing 1 of notes/T-6043-plan.md (Neon check folded in): a line's partway reversals are its changes of ends per round trip beyond its line ends (open line 2, balloon lap 1, circle 0). Step 3 of T-6027 redone simpler. The timing part (T-6045) was closed 12-10. About 45 min, Neon; after T-6029.
-  - Goal: Every line counts each partway reversal once, on any shape, the T-5685 ring included
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
   - Context: Landings in run order (notes/T-5537-reslice.md, Carbon's fixes in artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md): T-5685 (landed), T-5875, T-5970, T-5971, T-5684 (folds in T-5876), T-5686, T-5683, T-5877, T-5916 (after T-5486), T-5687. Closes when T-5687 lands. Stop edits stop reordering at T-5684; the landings after it are mechanical.
   - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.
