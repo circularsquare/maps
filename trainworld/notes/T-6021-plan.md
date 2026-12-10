@@ -5,6 +5,10 @@ Written 12-09 against master c28f115ad (T-5684 landed). Builds on top of T-6017 
 line, and the `choose_runs` pre-check in `plan_click`'s end extensions. Paths are under `trainworld/sim/src/track/`.
 Nothing here was run.
 
+**Amended at landing (orchestrator 12-09 ~23:55, after the close check, artifacts/trainworld/review/close-check-T-6021-2026-12-09.md):**
+`resplit_routed`'s cost gate compares like with like, cost per lap (`cycle_cost / laps`), so a re-split that changes the
+line between one and two laps is still priced; it never skips the gate.
+
 **Amended after the Code-written review (notes/T-6021-review.md; orchestrator's answer 12-09 ~23:05, part of this
 plan):** exact lines keep "no partway reversal", since the direction an exact line runs is part of what stays fixed
 (her 12-09). So `no_partway` is not deleted: it becomes one bool on the cycle input set from the line's exact flag
