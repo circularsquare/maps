@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
-Orchestrator: session 3b9043a9-338c-4af7-b7b3-2cb49e191d2c, name world data orch 23, account 1, since 2026-12-09 23:45
-Updated: 2026-12-10 17:20 (local clock, UTC-5)
+Orchestrator: session 7923f3b7-720e-45d4-b548-ba5bac2bffb0, name world data orch 17, account 1, since 2026-12-10 17:01
+Updated: 2026-12-10 17:01 (local clock, UTC-5)
 
 The world-data orchestrator's file (her 12-07 21:16). What it owns: docs/orchestrator.md "World-data orchestrator" and
 docs/orchestrator-world.md. Start: `/takeover trainworld world`. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`
