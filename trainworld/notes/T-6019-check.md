@@ -1,4 +1,5 @@
-1. VERDICT: simplest
+1.
+VERDICT: simplest
    Deleting all three detours (`other_end_follows` at [platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L884) and [platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L1119-L1139), `ow0`/`ow1` and the per-end `choose_runs` pre-check at [platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L1056-L1104), and `nodes`/`moved`/`now`/`fits` at [platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L432-L456)) leaves `commit_line_in` ([platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L690-L784)) as the single commit path with zero new production code. Removing `fits` whole (matching Anita's 12-09 4.1 answer) avoids adding a `d.exact ||` branch.
 
 2. edit time ok

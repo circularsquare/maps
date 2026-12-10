@@ -1,4 +1,5 @@
-1. **VERDICT: simplest**
+1.
+VERDICT: simplest
    - Deleting `LapRules`/`no_partway` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L68-L107), [vias.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/vias.rs#L245-L257)) and `base_no_rev`/`one_track` ([platforms.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L539-L625)), and switching `resplit_routed` ([runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs.rs#L754-L779)) to `Network::cycle_cost` removes the reversal caps without adding state or repair. Keeping E20's cost gate in `resplit_routed` is needed until T-6023 moves `autofill_in` onto the one router (otherwise `kerbside_complex` accepts a slower split).
    - **Kept reversal counts checked:**
      - `route_lap`'s `Either` key ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L835-L839)): **sound**. In `a_long_stretch_without_stops_still_closes` ([route_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/tests/route_tests.rs#L336-L365)), `set_stops` leaves `loop_kind == LoopKind::None` (`LapMode::Either`), so a balloon reversing at `ns[2]` is much shorter than the 180 km ring; only the reversal count lets `Circle` win until T-6026 stores `LoopKind::Circle` on close.

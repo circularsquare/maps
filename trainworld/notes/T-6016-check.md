@@ -1,4 +1,5 @@
-1. VERDICT: simplest
+1.
+VERDICT: simplest
    Reads the sim's drawn rails already stored on `shownNet` and `clickNet`'s `edgeDraw` ([trackStrokes.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trackStrokes.ts#L505-L516), [clickMap.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/clickMap.ts#L34-L45)) through `pieceDrawn` and L1's `addDrawn` ([trackStrokes.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trackStrokes.ts#L260-L279)), deleting `slotOffsets` and `slotOrder` with no new state or repair.
 
 2. edit time ok

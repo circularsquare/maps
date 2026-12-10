@@ -1,4 +1,5 @@
-1. VERDICT: simplest
+1.
+VERDICT: simplest
    Replaying clicks in `sort_stops` ([lines.rs:98-131](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L98-L131)) via `cheapest_on_track` (pass 1 of `choose_runs`, [platforms.rs:539-583](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L539-L583)) and routing fresh shift-clicks ([lines.rs:536-570](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L536-L570)) through `best_runs` + existing `one_way_runs` ([lines.rs:503-521](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L503-L521)) puts every stop placement on one rule and deletes `legs.rs`, `one_way_insert` ([lines.rs:1336](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L1336)), and dead `relaxed_insert_stops` ([crossovers.rs:2270](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossovers.rs#L2270)).
 
 2. edit time ok
