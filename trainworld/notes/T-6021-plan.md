@@ -4,6 +4,13 @@ Written 12-09 against master c28f115ad (T-5684 landed). Builds on top of T-6017 
 (notes/T-6019-plan.md), which land first: T-6019 deletes `fits` (with `moved`, `now`) in `route_on_track_in` for every
 line, and the `choose_runs` pre-check in `plan_click`'s end extensions. Paths are under `trainworld/sim/src/track/`.
 Nothing here was run.
+
+**Amended after the Code-written review (notes/T-6021-review.md; orchestrator's answer 12-09 ~23:05, part of this
+plan):** exact lines keep "no partway reversal", since the direction an exact line runs is part of what stays fixed
+(her 12-09). So `no_partway` is not deleted: it becomes one bool on the cycle input set from the line's exact flag
+(read in `CycleInput::of`, `Pass::search`, `CycleInput::route` and `route_via_cand`), `LapRules` still folds into
+`LapMode`, and row E10 becomes an exact-line row instead of going. Add one test: an exact balloon and an exact circle
+route exactly as before. Normal lines change as the rest of this plan says.
 Her words: "yup! def. would make it simpler too" (audit question 4.1, reading A); "in nonexact mode whatever".
 
 ## Simplest model and invariant
