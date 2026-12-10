@@ -674,16 +674,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
 - T-5683 [P1] {L:track-rework} {after:T-5686} Stop markers read the stored cycle
-  - Context: Landing 6 of notes/T-5537-reslice.md: tiers_in drops best_insert; tier 1 from T-5675's run_nodes; three walks per refresh; stopMarkers.ts' own estimate goes; the best_insert family, hop memos, PathTree, wasm/legs.rs and keeps_order (Carbon fix 5) go. Mechanical, about 90 minutes, Neon. Her yes: ask a-2026-12-08-9.
+  - Context: Landing 6 of notes/T-5537-reslice.md: tiers_in drops best_insert; tier 1 from T-5675's run_nodes; three walks per refresh; stopMarkers.ts' own estimate goes; the best_insert family, hop memos (stand_in_tier_with's route_memo call moves off them here, per notes/T-6023-plan.md), PathTree and keeps_order (Carbon fix 5) go; wasm/legs.rs goes with T-5686. Mechanical, about 90 minutes, Neon. Her yes: ask a-2026-12-08-9.
   - Goal: Markers refresh from the stored cycle; reversal and no-route notes on joined stations show on hover only
-- T-5684 [P1] {L:track-rework} A stop edit keeps the order it is given (taking, 2026-12-09, agent t5684)
-  - Context: Landing 3 of notes/T-5537-reslice.md plus Carbon's fix 2 (artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md). Adding or removing a stop no longer reorders the others: the commit routes the order given, T-1899's metre reversal charge and the load re-sort go, and a station on one-way track keeps its clicked place (was T-5876). Sort stops shows when a line reverses partway. Opus, 130-180 min.
-  - Goal: Adding or removing a stop never shuffles the line's other stops; only Sort stops does, and it shows whenever a line reverses partway.
-  - Other: Folds in T-5876.
-- T-5686 [P1] {L:track-rework} {after:T-5684} Sort stops, shift-click and drag hints on the pricer
-  - Context: Landing 4 of notes/T-5537-reslice.md with Carbon fixes 3-4. Sort stops and shift-click place stations with best_runs on existing track, other stations before ones on one-way track; drag hints price only the gap under the pointer (her 12-08 yes); order_fault on the pricer; no_route gets a directed reach walk; the no-room path and relaxed_insert_stops go. About 100 minutes, Neon.
-  - Goal: Sort stops gives the quickest round trip, and shift-click and the panel's drag colours match what the edit builds
-- T-5687 [P1] {L:track-rework} {after:T-5683, T-5877, T-5916 and T-6023} Delete the rest of the stop router
+- T-5686 [P1] {L:track-rework} Sort stops and shift-click on the pricer
+  - Context: Landing 4 of notes/T-5537-reslice.md with Carbon fix 3, planned in notes/T-5686-plan.md: Sort stops replays clicks priced on existing track, stations on one-way track last; a shift-click on a new station is a click plus the one-way edit; the no-room path, relaxed_insert_stops and legs.rs go. Drag hints and order refusals split to T-6024. About 90 minutes, Neon, after T-6017.
+  - Goal: Sort stops gives the quickest round trip, and shift-click builds what its hover showed
+- T-5687 [P1] {L:track-rework} {after:T-5683, T-5877, T-5916, T-6023 and T-6024} Delete the rest of the stop router
   - Context: The chain's final delete (notes/T-5537-reslice.md landing 9). Run-once lines (one-way loops, balloons) route with CycleInput::on_track on load; bench.rs and lanes_parity move to route_cycle; route, the hop searches (find_hop, route_hops_t, route_exact_hops, route_hops_relaxed), order_cost with T-1899's metre charge, perdir.rs' route_legs family, the line_ones and line_plats caches and the insertStop worker query go. Delete, about 90 minutes, Neon.
   - Goal: No stop router left beside the one router
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
@@ -723,6 +719,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-08 (artifacts/trainworld/review/her-2026-12-08-2300/one-way-stop-boarding-only.png): a split station's stop shows one half dot, as one-way stops do, but its hover offers boarding only for the missing half. Not urgent.
   - Goal: A one-way stop's hover offers boarding or alighting only for the way that stops there
 - T-5919 [P2] {L:track-rework} {after:T-5916, T-5687 and T-5855} Recheck the six track reports closed 12-07 as moot
+  - Context: Six player reports were closed on 12-07 as moot, expecting the track rework to fix them. Once T-5916, T-5687 and T-5855 land, recheck each in a game run (no code). notes/T-5863-plan.md section C. Sonnet, about 45 min.
+  - Goal: Each of the six reports is confirmed fixed on master, or reopened with what still shows
 - T-6020 [P1] {L:track-rework} Track rules state the exact and normal principle once
   - Context: Her 12-09 answers to the track audit (artifacts/trainworld/review/track-consistency-audit-2026-12-09.md): head docs/track-rules.md with its section 3 principle and drop the rows it replaces; add quickest-slot stop placement as a D row ('thats a planned divergence'); record the 1.5 s spreading band as hers for now; delete the six reversed DECISIONS entries. Docs only, about 30 min.
   - Goal: One paragraph in track-rules.md decides exact against normal behaviour, and DECISIONS.md holds no reversed entries
@@ -734,9 +732,19 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Nothing the player set by hand on a normal line changes by itself; when it can't be honoured the line shows broken
 - T-6023 [P1] {L:track-rework} Stops split between runs by the one router everywhere
   - Context: T-5684's follow-up (notes/T-5684-plan.md section 11, notes/T-5684-design-2.md round 2): autofill_in still splits a line with no path hint on the old router, so an old save can load with run 0 turning back (t3672's no-turnback assert comes back here); plus the one-router loop check and the T-5685 memo wrappers. About 75 min, Neon; before T-5687.
-  - Goal: Load and every edit split a line's stops between runs from the one router's route, and t3672's no-turnback check passes again
-  - Context: Six player reports were closed on 12-07 as moot, expecting the track rework to fix them. Once T-5916, T-5687 and T-5855 land, recheck each in a game run (no code). notes/T-5863-plan.md section C. Sonnet, about 45 min.
-  - Goal: Each of the six reports is confirmed fixed on master, or reopened with what still shows
+  - Goal: Load and every edit but Sort stops and shift-click (T-5686's) split a line's stops between runs from the one router's route, and t3672's no-turnback check passes again
+- T-6024 [P1] {L:track-rework} {after:T-5686} Drag hints and order refusals come from the edit itself
+  - Context: Split from T-5686's plan (notes/T-5686-plan.md, last section): the panel's drag colours become a dry run of the stop order edit, order_fault only words a refusal after the commit, and one directed reach walk serves order_fault and no_route. About 70 min, Neon; needs its own plan; before T-5687.
+  - Goal: The drag colours and order refusals say exactly what the edit would do, from the edit itself
+- T-6025 [P2] {L:track-rework} {after:T-6022} One-way waypoints stay on their run after Sort stops
+  - Context: Found by T-6022's planner (notes/T-6022-plan.md): hop_vias (vias.rs) leaves a one-way, unpaired waypoint off its run when Sort stops reverses its hop. Today vias_now drops it; once T-6022 stops that, it stays listed but the line runs past it. Not yet confirmed on a small case. About 40 min, Neon.
+  - Goal: A waypoint the player set is either on the line's route or the line shows broken, after Sort stops too
+- T-6026 [P2] {L:track-rework} {after:T-6021} Close loop stores a circle instead of counting reversals
+  - Context: From T-6021's plan (notes/T-6021-plan.md): route_lap still picks circle or balloon by fewer partway reversals first, so a ring with a long stretch without stops closes as a circle only because of that count. Close loop stores Circle as the player's act, then the count goes. About 40 min, Neon.
+  - Goal: A loop the player closed stays a circle because they closed it, and no routing choice counts reversals
+- T-6027 [P2] {L:track-rework} {after:T-6021} A partway reversal costs the same as turning back
+  - Context: Found by T-6021's planner (notes/T-6021-plan.md): a reversal partway along a line is priced dwell + 60 s (90 s by default), but turning back at a line's end costs the full 180 s turnaround, though a train changes ends either way. One cost for both is a one-line change; NYC figure diff at landing. About 30 min, Neon; after T-6021.
+  - Goal: Changing ends costs the same wherever a train does it, so routes and loop markers aren't skewed by where it happens
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
