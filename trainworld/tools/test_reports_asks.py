@@ -88,6 +88,58 @@ class AnitaAsks(unittest.TestCase):
         self.assertIn("Retry limit for agents: keep 3\ndifferent question? rerun with --new", buf.getvalue())
         self.assertEqual(len(s.asks()), 2)
 
+    def test_hook_marks_helper_read_and_keeps_builder_unread(self):
+        import builder
+        import inbox
+        sid = "11111111-1111-1111-1111-111111111111"
+        (self.root / "notes" / "handoff.md").write_text(f"# Handoff\nOrchestrator: session {sid}, name orch\n", encoding="utf-8")
+        (self.root / "notes" / "board-live.json").write_text(
+            json.dumps({"agents": [{"name": "b1", "task": "T-1", "tree": "t1"}], "upnext": []}),
+            encoding="utf-8",
+        )
+        box = reports.Box(str(self.root))
+        box.register(sid)
+
+        def run_stop(agent_id, desc, agent_type, text):
+            tr = self.root / f"agent-{agent_id}.jsonl"
+            tr.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": desc}}) + "\n", encoding="utf-8")
+            tr.with_suffix(".meta.json").write_text(
+                json.dumps({"description": desc, "agentType": agent_type, "spawnDepth": 1}),
+                encoding="utf-8",
+            )
+            payload = json.dumps({
+                "session_id": sid,
+                "agent_id": agent_id,
+                "agent_transcript_path": str(tr),
+                "last_assistant_message": text,
+            })
+            stdin = mock.Mock()
+            stdin.buffer.read.return_value = payload.encode("utf-8")
+            with mock.patch.object(sys, "stdin", stdin), mock.patch("tasks.refresh_board"):
+                code, _ = self.cli("hook")
+            self.assertEqual(code, 0)
+
+        with mock.patch.object(inbox, "send") as send:
+            # Helper on T-1 (which has board agent b1): still goes to read/.
+            run_stop("a-helper", "T-1 review", "general-purpose", "Helper findings.")
+            # tw-builder on T-1 (matched on board) and T-2 (no board row): both stay unread.
+            run_stop("a-builder", "b1: T-1 build", builder.AGENT_TYPE, "Builder report.")
+            run_stop("a-builder-unmatched", "b2: T-2 build", builder.AGENT_TYPE, "Unmatched builder report.")
+            send.assert_not_called()
+
+        unread_ids = {r["agent_id"]: r for r in box.unread()}
+        self.assertIn("a-builder", unread_ids)
+        self.assertIn("a-builder-unmatched", unread_ids)
+        self.assertNotIn("a-helper", unread_ids)
+        read_recs = {r["agent_id"]: r for r in box.load(box.readdir)}
+        self.assertIn("a-helper", read_recs)
+        self.assertNotIn("a-builder", read_recs)
+        self.assertNotIn("a-builder-unmatched", read_recs)
+        self.assertEqual(read_recs["a-helper"]["board"], ["b1"])
+        self.assertEqual(read_recs["a-helper"]["read_by"], "hook")
+        self.assertEqual(read_recs["a-helper"]["read_note"], "delivered to the session that started it")
+        self.assertTrue(read_recs["a-helper"].get("read_at"))
+
 
 if __name__ == "__main__":
     unittest.main()

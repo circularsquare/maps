@@ -26,7 +26,9 @@ fewer. The second stop (stop_hook_active, or an agent already in notes/agent-rep
 nothing loops. Reports delivered by SubagentHandback are already sent, so they are not measured.
 
 Files: notes/agent-reports/<id>.json unread, read/<id>.json once marked; one file per report, written by temp file
-and os.replace, so agents finishing together never clash and a repeat stop writes nothing new.
+and os.replace, so agents finishing together never clash and a repeat stop writes nothing new. A hook report from a
+spawned agent whose .meta.json agentType is not tw-builder (an Agent-tool helper) is marked read immediately (by="hook")
+and not announced, so helpers do not pile up unread.
 sweep reads the same transcripts after the fact, for reports a hook missed (handback and SendMessage only).
 --root <dir> runs on another copy of trainworld/ (for testing)."""
 import argparse
@@ -401,8 +403,8 @@ def record(box, session, agent_id, meta, es, kind, ts, text):
         name = m.group(1) if m else None
     rid = "r-" + hashlib.sha1(f"{agent_id}\0{kind}\0{text}".encode("utf-8")).hexdigest()[:8]
     return {"id": rid, "at": ts or now_iso(), "session": session, "agent_id": agent_id, "name": name or desc[:40],
-            "task": task, "description": desc, "model": meta.get("model"), "kind": kind, "text": text,
-            "board": box.board_agents(task, desc, first_prompt_text(es))}
+            "task": task, "description": desc, "model": meta.get("model"), "agent_type": meta.get("agentType"),
+            "kind": kind, "text": text, "board": box.board_agents(task, desc, first_prompt_text(es))}
 
 
 def is_compaction_summary(text):
@@ -546,9 +548,15 @@ def main():
             if reason:
                 print(json.dumps({"decision": "block", "reason": reason}))
                 return 0                         # the rewrite reaches us on the next stop
+            if HERE not in sys.path:
+                sys.path.insert(0, HERE)
+            import builder
             for rec in from_stop(box, data):
                 if box.write(rec):
-                    box.announce(rec)
+                    if rec.get("agent_type") and rec["agent_type"] != builder.AGENT_TYPE:
+                        box.mark_read(rec, "hook", "delivered to the session that started it")
+                    else:
+                        box.announce(rec)
                 box.release_from_board(rec.get("board"), keep_with_tree=True)
             try:
                 import agent_tokens                  # tokens per finished agent (T-4600), notes/agent-tokens.jsonl
