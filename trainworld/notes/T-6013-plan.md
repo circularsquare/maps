@@ -5,6 +5,15 @@ covers a platform circle on a normal line too); step 4 following `slot_indices` 
 in another slot); not a big design, no ack, one changelog item. Whichever of T-6013 and T-6030 lands second folds
 `leave_copy` and `departing` into one helper.
 
+**Calls made mid-build, 12-10 (orchestrator 10), from the builder's failing tests after the Opus review:**
+- `net/cycle.rs` `apply_runs` refreshes a ring lap's derived first copy after a flex flip (it went stale: I2 on run 1
+  stop 0).
+- `net/cycle.rs` `route_cycle_in` no longer drops a Pinned lap 1 that fails to route and counts the cycle at half cost;
+  the cycle fails instead (a ring's second lap was silently discarded).
+- `runs.rs` `sync_stops` merges closed rings too (it skipped them).
+These are the faults the plan said removing the guards would uncover, fixed where they live. Test A's Tail and Branch
+clicks use the side a train arrives from (setup only).
+
 Read-only round (Opus, 2026-12-10), written against master 88699f952 (T-5861 landed). Source: notes/T-5970-design.md
 section 2 and its "New task" text. Paths are under `trainworld/sim/src/track/` unless they start with `app/`. Nothing
 here was run. Rules enforced: R24 (a train stops only at a platform serving the way it arrives), R36 (the hover is a dry
