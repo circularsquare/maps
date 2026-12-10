@@ -3,7 +3,7 @@ r"""Open asks by command (T-3667). Run from the maps root:
 add prints earlier asks on the same subject with her answers, and refuses (exit 1) unless --new says it is a new question.
   venv\Scripts\python.exe trainworld/tools/asks.py answer <id> --note "what she said, or why it closed" [--by <name>]
   venv\Scripts\python.exe trainworld/tools/asks.py list [--full]
-notes/asks.json is the board's list of asks that are not tasks: [{id, title, text, since, by}], oldest first.
+notes/asks.json is the board's list of asks that are not tasks: [{id, title, text, since, by, role?}], oldest first.
 Ids are a-YYYY-MM-DD-N and are never reused: every add and answer is also appended to notes/asks-log.jsonl, and the
 next N for a day is one past the highest seen in the file or the log. Nothing else edits asks.json.
 --root <dir> runs on another copy of trainworld/ (default: the main tree's, tools/twpaths.py)."""
@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from filelock import FileLock
+import inbox  # noqa: E402
 import twpaths  # noqa: E402
 
 ID =re.compile(r"^a-(\d{4}-\d{2}-\d{2})-(\d+)$")
@@ -27,6 +28,7 @@ TASK_ID = re.compile(r"T-\d+")
 
 class Store:
     def __init__(self, root):
+        self.root = root
         self.file = os.path.join(root, "notes", "asks.json")
         self.log = os.path.join(root, "notes", "asks-log.jsonl")
         self.lock = os.path.join(root, "notes", "asks.lock")
@@ -105,6 +107,9 @@ def cmd_add(s, a):
         day = date.today().isoformat()
         aid = s.next_id(asks, day)
         entry = {"id": aid, "title": a.title.strip(), "text": a.text.strip(), "since": day, "by": a.by}
+        roles = inbox.session_roles(s.root)
+        if roles:
+            entry["role"] = roles[0]
         asks.append(entry)
         s.append({"event": "add", "at": now(), **entry})
         s.save(asks)

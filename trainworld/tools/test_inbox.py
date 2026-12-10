@@ -284,6 +284,16 @@ class Inbox(unittest.TestCase):
         content_w = json.loads(world_pipe.read_text(encoding="utf-8").splitlines()[1])["message"]["content"]
         self.assertIn(inbox.FALLBACK_NOTE.format("trainworld"), content_w)
 
+    def test_session_roles(self):
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": self.W}):
+            self.assertEqual(inbox.session_roles(self.root), ["world"])
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": self.T}):
+            self.assertEqual(inbox.session_roles(self.root), ["main"])
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": self.X}):
+            self.assertEqual(inbox.session_roles(self.root), [])
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": ""}):
+            self.assertEqual(inbox.session_roles(self.root), [])
+
 
 if __name__ == "__main__":
     unittest.main()

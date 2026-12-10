@@ -1,18 +1,13 @@
 """The orchestrator's side of the board inbox (trainworld/notes/board-inbox.jsonl).
 
-    python trainworld/board/watch.py --session <id> # keeps running; one line per batch that is ready
+    python trainworld/board/watch.py --session <id> # keeps running; one line per event (reports, idle, disk, ...)
     python trainworld/board/watch.py pending      # her pending actions, one JSON line each
     python trainworld/board/watch.py idle         # the hourly idle line once, or "busy"
     python trainworld/board/watch.py shared       # the "missing:" lines since the last listing, and a new listing
     python trainworld/board/watch.py handled <id> [<id> ...] --by <orchestrator> [--note "..."]
 
-An action is pending (unhandled) until a "handled" line names it; state() is the one copy of that rule, which
-handoff.py status reads too. A batch is ready when something is pending and the watch has just started, or she
-pressed Send now after the last batch was reported, or a pad-send (the scratch pad's Send for filing) or orch-reply
-(a reply from the Orchestrator Messages feed) is new, or nothing new has come from her for --idle seconds (180), or
-an action reported 15 minutes ago is still pending. The watch prints only then, listing every pending id,
-for the Monitor tool. The line format and the action types (reorder, area, priority, move-task, answer,
-ask-answer, text-ack, add, comment, ...) are in notes/T-3391.md.
+Her board actions come as [board, automatic] messages from serve.py (board/actions.py); pending and handled here
+read and close the same inbox file (action types in notes/T-3391.md).
 
 It also prints a "disk:" line when free space on the drive falls under 30 GB, again under 10 GB, and once it is
 back (checked every 5 minutes; tools/ops/disk.py), chiming for Anita with a Windows notification as it falls.
@@ -41,7 +36,6 @@ the reports hook (ids already printed are kept per session in notes/watch-told-<
 restarts don't reprint them), and the watch stops once notes/handoff.md names another orchestrator.
 """
 import argparse
-import datetime as dt
 import fnmatch
 import itertools
 import json
@@ -53,9 +47,11 @@ import time
 from pathlib import Path
 
 HOME = Path(os.path.abspath(__file__)).parents[1]
+sys.path.insert(0, str(HOME / "board"))
 sys.path.insert(0, str(HOME / "tools"))
 sys.path.insert(0, str(HOME / "tools" / "ops"))
 sys.path.insert(0, str(HOME / "pipeline"))
+import actions  # noqa: E402
 import reports  # noqa: E402
 import disk  # noqa: E402
 import freeze  # noqa: E402
@@ -69,47 +65,6 @@ def tw():
     return twpaths.main()
 
 sys.stdout.reconfigure(encoding="utf-8")   # her text has CJK; Windows consoles default to cp1252
-
-
-def rows(path):
-    out = []
-    try:
-        with open(path, encoding="utf-8") as f:
-            for line in f:
-                try:
-                    obj = json.loads(line)
-                except ValueError:
-                    continue                 # a line still being written
-                if isinstance(obj, dict):
-                    out.append(obj)
-    except FileNotFoundError:
-        pass
-    return out
-
-
-def when(stamp):
-    try:
-        return dt.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc).timestamp()
-    except (TypeError, ValueError):
-        return None
-
-
-def state(path):
-    """(pending (unhandled) actions, time of her last line, time of her last Send now)"""
-    rs = rows(path)
-    handled = {str(r["handled"]) for r in rs if "handled" in r}
-    pending, last, sent = [], None, None
-    for r in rs:
-        if "handled" in r and r.get("by") != "anita":
-            continue                         # the orchestrator's marks are not her activity
-        t = when(r.get("at"))
-        if t:
-            last = max(last or t, t)
-        if r.get("type") == "send-now":
-            sent = t
-        elif "id" in r and str(r["id"]) not in handled:
-            pending.append(r)
-    return pending, last, sent
 
 
 def told_file(session):
@@ -151,7 +106,6 @@ def agent_reports(box, session, told):
 
 HEAD =re.compile(r"^- (T-\d+) \[(P\d)\] (.*)$")
 IDLE_EVERY = 3600
-REPEAT_AFTER = 900   # a reported action still pending this long is reported again
 QUIET_EVERY = 300
 DISK_EVERY = 300
 PARK_EVERY = 3600   # idle trees lose their Rust build folder, checked this often
@@ -504,10 +458,7 @@ def shared_check():
     return shared_lines(last["places"], new, last["at"], rotated_away(tw(), listed))
 
 
-def watch(inbox, idle, poll, box=None, session=None, dw=None):
-    # Leftovers from before are reported at once: the session they were first reported to may be gone.
-    # The orchestrator handling part of a batch is not news.
-    reported, seen_sent, starting = {}, None, True   # reported: id -> when last printed
+def watch(poll, box=None, session=None, dw=None):
     told, next_reports = load_told(session), 0.0   # kept on disk so a restart doesn't reprint reports
     next_idle, last_idle, next_floor = time.time() + IDLE_EVERY, None, 0.0
     next_disk = next_busy = next_quiet = next_shared = 0.0
@@ -568,33 +519,7 @@ def watch(inbox, idle, poll, box=None, session=None, dw=None):
             if l and l != last_idle:
                 print(l, flush=True)
                 last_idle = l
-        pending, last, sent = state(inbox)
-        pushed = sent is not None and sent != seen_sent
-        seen_sent = sent
-        if pending:
-            now = time.time()
-            ids = [r["id"] for r in pending]
-            new = set(ids) - set(reported)
-            kinds = {r.get("type") for r in pending if r["id"] in new}
-            quiet = last is not None and now - last >= idle
-            why = ("watch start" if starting else
-                   "send now" if pushed else
-                   "orch reply" if "orch-reply" in kinds else
-                   "scratch pad" if "pad-send" in kinds else
-                   (f"idle {idle // 60} min" if idle >= 60 else f"idle {idle} s") if new and quiet else
-                   f"still unhandled after {REPEAT_AFTER // 60} min" if any(now - reported.get(i, now) >= REPEAT_AFTER for i in ids) else
-                   None)
-            if why:
-                print(f"batch ready ({why}): {len(ids)} pending: {', '.join(ids)}", flush=True)
-                reported.update(dict.fromkeys(ids, now))
-        starting = False
         time.sleep(poll)
-
-
-def append(path, obj):
-    obj["at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    with open(path, "a", encoding="utf-8", newline="\n") as f:
-        f.write(json.dumps(obj, ensure_ascii=False) + "\n")
 
 
 def main():
@@ -603,7 +528,6 @@ def main():
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--by", help="who handled them (the orchestrator's name)")
     ap.add_argument("--note", default="", help="what was done, a few words")
-    ap.add_argument("--idle", type=int, default=180)
     ap.add_argument("--poll", type=float, default=2.0)
     ap.add_argument("--inbox", default=str(tw() / "notes" / "board-inbox.jsonl"))
     ap.add_argument("--session", help="this orchestrator's session id: registers it for agent reports")
@@ -618,7 +542,7 @@ def main():
         if a.session:
             box.register(a.session)
         try:
-            watch(path, a.idle, a.poll, box, session, disk.Watch(a.disk_warn_gb, a.disk_urgent_gb))
+            watch(a.poll, box, session, disk.Watch(a.disk_warn_gb, a.disk_urgent_gb))
         except KeyboardInterrupt:
             pass
     elif a.cmd == "idle":
@@ -627,17 +551,18 @@ def main():
         for l in shared_check():
             print(l)
     elif a.cmd == "pending":
-        for r in state(path)[0]:
-            print(json.dumps(r, ensure_ascii=False))
+        ctx = actions.owner_context(a.root)
+        for r in actions.state(path)[0]:
+            print(json.dumps({**r, "owner": actions.owner(r, *ctx)}, ensure_ascii=False))
     else:
         if not a.ids or not a.by:
             sys.exit("handled needs ids and --by")
-        known = {str(r["id"]) for r in state(path)[0]}
+        known = {str(r["id"]) for r in actions.state(path)[0]}
         unknown = [i for i in a.ids if i not in known]
         if unknown:
             sys.exit(f"not pending, nothing marked: {', '.join(unknown)}")
         for i in a.ids:
-            append(path, {"handled": i, "by": a.by, "note": a.note})
+            actions.append(path, {"handled": i, "by": a.by, "note": a.note})
         print(f"marked {len(a.ids)} handled")
 
 

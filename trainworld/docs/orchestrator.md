@@ -126,12 +126,9 @@ Sections of `docs/orchestrator-ref.md`'s "Trainworld orchestrator only", read at
 
 ### At takeover start
 
-- **Pending board actions first**: `venv\Scripts\python.exe trainworld/board/watch.py pending`, before anything else (the watch and `handoff.py status` list every unhandled action). Apply each and mark it handled. Then ask the old session for anything she told it in its tab that is not in `asks-log.jsonl` or the handoff.
+- **Pending board actions first**: `venv\Scripts\python.exe trainworld/board/watch.py pending`, before anything else (`handoff.py status` lists every unhandled action). Apply each you own (`"owner": "main"`) and mark it handled. Then ask the old session for anything she told it in its tab that is not in `asks-log.jsonl` or the handoff.
 
-- **Board inbox**: under Monitor (longest timeout, re-arm), `venv\Scripts\python.exe -u
-  trainworld/board/watch.py --session <your session id>`. On a batch line apply each `watch.py pending` action, then
-  `watch.py handled <ids> --by <you> --note "..."` (how each type applies: notes/T-3391.md "Stage 2"). A `pad-send`
-  (her scratch pad) is reported at once: split it, merge duplicates, file the rest.
+- **Board inbox**: her actions arrive as `[board, automatic] batch ready ...` messages from `serve.py`; apply each id you own from `watch.py pending`, then `watch.py handled <ids> --by <you> --note "..."` (how each type applies: notes/T-3391.md "Stage 2"; the message only points at her actions, which stay hers). A `pad-send` (her scratch pad) arrives at once: split it, merge duplicates, file the rest. Under Monitor (longest timeout, re-arm), keep `venv\Scripts\python.exe -u trainworld/board/watch.py --session <your session id>` for its other lines.
 - **Cores 0-1 are hers** (11-21): in the background, `powershell -NoProfile -ExecutionPolicy Bypass
   -File trainworld/tools/ops/reserve_cores.ps1 -All -Loop 30`.
 
@@ -156,6 +153,6 @@ orchestrator watchdog" /DISABLE` (`/ENABLE` turns it on). Their last lines are i
 
 ### World data
 
-World data has its own orchestrator and doc, `docs/orchestrator-world.md` (`pipeline/`, `data/`, `tools/rebuildq.py`, `tools/country/`, freezes, and `tasks.py` `WORLD_LINES`). Her stalled queue asks and queue failures are its; run `handoff.py status` right after claiming `notes/handoff.md` so your inbox is recorded as the fallback. Leave its agent reports unread, hand over (never restart) a world worker your watch calls quiet, read "From world data" in `notes/handoff.md` at every wakeup (delete a line once acted on), and pass any board answer, pad note, report or request for world data to "From trainworld" in `notes/handoff-world.md` (plus `SendMessage` when blocking).
+World data has its own orchestrator and doc, `docs/orchestrator-world.md` (`pipeline/`, `data/`, `tools/rebuildq.py`, `tools/country/`, freezes, and `tasks.py` `WORLD_LINES`). Her stalled queue asks and queue failures are its; run `handoff.py status` right after claiming `notes/handoff.md` so your inbox is recorded as the fallback. Leave its agent reports unread, hand over (never restart) a world worker your watch calls quiet, read "From world data" in `notes/handoff.md` at every wakeup (delete a line once acted on), and board answers on world things reach it directly; pass any pad note, report or request for world data to "From trainworld" in `notes/handoff-world.md` (plus `SendMessage` when blocking).
 
 **Demand discussion goes to world data** (her 12-09: "lets have world data / demand discussion just piped directly to world data orch"): what demand figures should be, fits against surveys, demand acks and a worker's `Ask Anita:` about demand figures are world data's to settle and put to her. You build and land the sim/ code it hands over, and run the landing's NYC figure diff; a demand question that reaches you goes to "From trainworld" in `notes/handoff-world.md` with a `SendMessage`, not to her.

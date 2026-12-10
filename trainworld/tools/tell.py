@@ -6,7 +6,7 @@
   venv\\Scripts\\python.exe trainworld/tools/tell.py read --all [--by <who>]
 
 Append-only JSONL at trainworld/notes/orch-messages.jsonl:
-  message: {"id": "m-YYYY-MM-DD-N", "at": "<ISO UTC>", "from": "<orch>", "title": "...", "text": "...", "need": false}
+  message: {"id": "m-YYYY-MM-DD-N", "at": "<ISO UTC>", "from": "<orch>", "title": "...", "text": "...", "need": false, "role"?: "..."}
   read:    {"read": "<id>", "at": "<ISO UTC>", "by": "<who>"}
 
 Nothing ever rewrites or truncates the file. serve.py imports state() and mark_read() from here so the
@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from filelock import FileLock
+import inbox  # noqa: E402
 
 ID_RE = re.compile(r"^m-(\d{4}-\d{2}-\d{2})-(\d+)$")
 READ_TTL_HOURS = 4
@@ -166,7 +167,7 @@ def default_sender(root):
     return "orchestrator"
 
 
-def send_message(path, text, title="", need=False, sender="orchestrator"):
+def send_message(path, text, title="", need=False, sender="orchestrator", role=None):
     text = str(text or "").strip()
     if not text:
         raise ValueError("message text is empty")
@@ -183,6 +184,8 @@ def send_message(path, text, title="", need=False, sender="orchestrator"):
             "text": text,
             "need": bool(need),
         }
+        if role:
+            rec["role"] = role
         _append_lines(path, [rec])
     return rec
 
@@ -224,8 +227,10 @@ def cmd_send(root, a):
     else:
         sys.stderr.write("tell.py send: provide a message or --file <path>\n")
         return 2
+    roles = inbox.session_roles(root)
+    role = roles[0] if roles else None
     try:
-        rec = send_message(messages_path(root), text, title=a.title or "", need=a.need, sender=sender)
+        rec = send_message(messages_path(root), text, title=a.title or "", need=a.need, sender=sender, role=role)
     except (ValueError, RuntimeError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

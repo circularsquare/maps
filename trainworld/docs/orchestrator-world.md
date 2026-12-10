@@ -24,9 +24,10 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
   Read your heading at every wakeup and delete a line once acted on. Write only when blocked or needing something (her
   12-08: it is busy); when blocked, also SendMessage it where ListAgents shows it (a session on the other account may
   not be reachable; the line then carries it): "if you're just gated on the trainsworld orchestrator please juts ping
-  the trainsworld orchestrator and say like im blocked on this". A board answer, pad note or report about world data
-  comes over the same way.
-- Only it runs what reads notes/handoff.md's Orchestrator line: the board watch (never run watch.py), the board's
+  the trainsworld orchestrator and say like im blocked on this". Her board actions on world tasks, lines, asks and
+  messages come to you directly as `[board, automatic]` messages; apply and mark them with `watch.py pending` /
+  `watch.py handled` (pad notes and reports still come over through `notes/handoff-world.md`).
+- Only it runs what reads notes/handoff.md's Orchestrator line: the board watch (never run the watch loop), the board's
   orchestrator name, reserve_cores.ps1, the code guard, the reminder after compacting. So re-read this
   doc and notes/handoff-world.md after compacting, and never edit code yourself (brief a worker in a tree).
 - Builders are tw-builder subagents started through builder.py (claude_agent.py is the fallback), or Gemini ones

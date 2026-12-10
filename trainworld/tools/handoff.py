@@ -355,15 +355,17 @@ def section_actions(root, out):
     board_dir = os.path.join(os.path.dirname(HERE), "board")
     if board_dir not in sys.path:
         sys.path.insert(0, board_dir)
-    import watch
-    pending = watch.state(os.path.join(root, "notes", "board-inbox.jsonl"))[0]
+    import actions
+    pending = actions.state(os.path.join(root, "notes", "board-inbox.jsonl"))[0]
     if not pending:
         out.append("unhandled board actions: none")
         return
+    ctx = actions.owner_context(root)
     out.append(f"unhandled board actions ({len(pending)}; `watch.py pending`, then `watch.py handled <ids> --by <you>`):")
     for r in pending:
         what = " ".join(f"{r.get('ask', '')} {r.get('text', '')}".split())[:70]
-        out.append(f"  {r['id']} {r.get('type', '?')}, {since(r.get('at'))} old" + (f": {what}" if what else ""))
+        tag = " (world data)" if actions.owner(r, *ctx) == "world" else ""
+        out.append(f"  {r['id']} {r.get('type', '?')}{tag}, {since(r.get('at'))} old" + (f": {what}" if what else ""))
 
 
 def section_reports(root, out):

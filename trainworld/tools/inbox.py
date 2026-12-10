@@ -126,6 +126,16 @@ def _read_backlog_lines(path):
     return lines
 
 
+def session_roles(tw=None):
+    """The roles whose Orchestrator line names this session (CLAUDE_CODE_SESSION_ID)."""
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID") or ""
+    if not sid:
+        return []
+    no = _next_orch()
+    tw = Path(tw) if tw is not None else twpaths.main()
+    return [role for role in no.ROLES if no.orchestrator_session(role, tw) == sid]
+
+
 def record(tw=None):
     """Record this session's inbox for every role whose Orchestrator line names it, then flush inbox-unsent.jsonl
     outside the inbox lock. Returns any unsent backlog lines that could not be flushed (for handoff.py status)."""
@@ -134,9 +144,8 @@ def record(tw=None):
     token = os.environ.get("CLAUDE_CODE_MESSAGING_TOKEN") or ""
     if not (sid and pipe and token):
         return []
-    no = _next_orch()
     tw = Path(tw) if tw is not None else twpaths.main()
-    roles = [role for role in no.ROLES if no.orchestrator_session(role, tw) == sid]
+    roles = session_roles(tw)
     if not roles:
         return []
     try:
