@@ -1,5 +1,9 @@
 # T-5958 plan: weekend and holiday long trips lean towards touristy places
 
+**Calls made mid-build (orchestrator, 12-10):**
+- `intercity::world_json` takes the attractions, and the trip counter (bin/trip_bands.rs) and the figure diff (bin/demand_mem.rs) pass theirs: those tools built the world without touristy zones, unlike the game, so they couldn't show the tilt. tests.rs `real_world` keeps its own world JSON for now (a code-health fold).
+- The tilt column sits beside the rush lean's as the second element of arrays of two, each pass walked once for both.
+
 Written 12-10 against master 44f403fa9; re-checked 12-10 against master 9f768522a, after T-5990 L1-L3 (T-5990 L1,
 T-6041, T-6042: every purpose fact in one table, sim/src/demand/purpose.rs, and the app's generated purposeTable.ts)
 and T-5998 (the trip counter's elsewhere by country). Read-only; nothing was run. Background:
