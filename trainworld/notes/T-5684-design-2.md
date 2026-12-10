@@ -102,6 +102,33 @@ regression. Report both runs; any other count rising is a stop.
   touch beats_choice.
 - t3672 still turning back: report whether `resplit_routed` returned a candidate, and why it refused.
 
+## Round 2: the two stop rules hit (r-612cf69b)
+
+- **t4748 asserts a tie-broken shape: restate.**
+  - `[4,5,8,9]` and `[4,5,9,8]` run the same track and stop at the same stations in the same order, at exactly the
+    same cost (593.4057 s). The only difference is which stop is listed last, and whether the turn at the far
+    turnback counts as the end's turn or as a reversal partway along the line.
+  - On a normal line R46 gives the tie to the append. Her 53rd St ask is met by both shapes: each one-way station is
+    served once, the end by the run arriving there, and no stand-in picks.
+  - Restated: drop the `k == n - 2` "way back's" assert. Instead, each one-way station has exactly one run stopping
+    there, and the end is stopped at by the run arriving there. The ends-on-a-leg, no-picks and drawn-one-way asserts
+    stay.
+  - The alternative is a new tie rule in R46, "a line ends where its trains turn back". That only changes a label and
+    whether Sort stops shows, so I'd not add it.
+- **t3672: the fault is real, but it isn't this landing's.**
+  - The saved stops `[p, n, s, q]` need no re-sort: the right runs are `[[p, s, q], [q, n, p]]` in the same order.
+  - On load the stored path no longer runs, so `resplit` has no hint. `autofill_in` (runs.rs, its no-hint `net.route`
+    fallback) then routes the flat order stop to stop on the old router. That route stops at `n` on run 0 by turning
+    back, so `n` lands in run 0 and `on_track_resplit` can't help.
+  - This is exactly plan section 11 item 1 (Carbon fix 2a): with no hint, route the order without its one-way
+    stations, both ways, as one cycle on the one router, and split the one-way stations by the run passing each.
+  - Restate t3672 here: every line loads, is not broken and passes `check_line`. Move its no-turnback loop, with a
+    comment naming the follow-up, into that follow-up's done-when.
+  - `on_track_resplit` goes: it is a second copy of `rederive_ops`' branch and fixes nothing until that item lands.
+    The follow-up adds the shared re-split step to load.
+  - Old saves of this shape load running, with a partway reversal and Sort stops showing, until the follow-up
+    (saves are a nicety, her rule).
+
 ## For the orchestrator
 
 - **T-5686 shrinks:** shift-click on stations on one-way track lands here; left there: shift-click on a two-way
