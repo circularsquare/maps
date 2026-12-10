@@ -662,6 +662,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6094 [P2] {L:track-rework} Removing a loop's middle stop makes a one-way stop
   - Context: Her 12-10 (save scratch/t6073/fetched/her-helsinki-day-99-lines46-47.save, Line 47; shot review/her-8800-2026-12-10/line47-four-stops.png): removing Maekula 2 from a 4-stop line turns it into a loop and Southeast Harku into a one-way stop she can't make two-way; in exact mode adding the other direction drops the first. Her: come back once more lands.
   - Goal: Removing a stop never turns a two-way stop one-way, and exact mode can give a stop both directions
+- T-6098 [P2] {L:track-rework} Restoring a last stop leaves its stand off the line
+  - Context: 12-10: red I5 'line 1 Line 2, node 419' on her Bastioni save (scratch/bastioni/fetched/bastioni-helsinki-day-97.save) after dropping and restoring three lines' last stops. Diagnosis artifacts/trainworld/review/i5-banner-diagnosis-2026-12-10.md: likely a terminus stand point past every drawn row (polylines.rs stop_stands_in vs line_polylines_in). mend_tests.rs real-save I5 counts only join gaps. Read the pill's text first. Needs a plan.
+  - Goal: Every stop's stand point lies on a drawn row of its line after any stop edit; I5 is 0 on her Bastioni save after the three round trips
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
   - Context: Landings in run order (notes/T-5537-reslice.md, Carbon's fixes in artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md): T-5685 (landed), T-5875, T-5970, T-5971, T-5684 (folds in T-5876), T-5686, T-5683, T-5877, T-5916 (after T-5486), T-5687. Closes when T-5687 lands. Stop edits stop reordering at T-5684; the landings after it are mechanical.
   - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.
