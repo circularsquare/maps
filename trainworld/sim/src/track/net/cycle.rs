@@ -67,14 +67,14 @@ impl CycleInput {
         let rev = |s: &[u32]| s.iter().rev().copied().collect::<Vec<u32>>();
         let r0 = nodes(&d.runs[0]);
         let no_partway = if d.exact && is_loop && !d.path.is_empty() && d.path.iter().all(|&p| net.edge_ok(path_edge(p))) {
-            let (hand_stops, hand_kind): (&[u32], LoopKind) = if d.loop_kind != LoopKind::None {
-                (&r0, d.loop_kind)
+            let hand_kind = if d.loop_kind != LoopKind::None {
+                d.loop_kind
             } else if net.line_ok(id) && net.line_kind[id as usize] != LoopKind::None {
-                (net.line_stops(id), net.line_kind[id as usize])
+                net.line_kind[id as usize]
             } else {
-                (&[], LoopKind::None)
+                LoopKind::None
             };
-            hand_kind != LoopKind::None && net.partway_reversals(hand_stops, &d.path, hand_kind, d.path.last().copied()) == 0
+            hand_kind != LoopKind::None && net.partway(&[&d.path], usize::from(hand_kind == LoopKind::Balloon)) == 0
         } else {
             false
         };

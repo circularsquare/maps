@@ -684,36 +684,53 @@ impl Network {
         [et0, self.end_turns_on(stops[1], paths[1], LoopKind::None, paths[0].last().copied(), &mut lent)]
     }
 
-    /// How many times `path` reverses partway: every internal reversal other than its run-end turns (`end_turns`),
-    /// plus a wrap reversal on a circle lap.
-    pub fn partway_reversals(&self, stops: &[u32], path: &[PathEntry], kind: LoopKind, came_in: Option<PathEntry>) -> usize {
-        let wrap = usize::from(kind == LoopKind::Circle && path.first().zip(path.last()).is_some_and(|(&a, &b)| self.turns_back(b, a)));
-        self.path_reversals(path).len().saturating_sub(self.end_turns(stops, path, kind, came_in).len()) + wrap
+    /// Changes of ends in the closed cycle formed by the non-empty `laps` in order, beyond `ends`
+    /// (open line 2, balloon lap 1, circle 0).
+    pub fn partway(&self, laps: &[&[PathEntry]], ends: usize) -> usize {
+        let mut first: Option<PathEntry> = None;
+        let mut prev: Option<PathEntry> = None;
+        let mut turns = 0;
+        for &lap in laps {
+            let (Some(&a), Some(&b)) = (lap.first(), lap.last()) else { continue };
+            turns += self.path_reversals(lap).len();
+            if let Some(p) = prev {
+                turns += usize::from(self.turns_back(p, a));
+            } else {
+                first = Some(a);
+            }
+            prev = Some(b);
+        }
+        if let (Some(p), Some(f)) = (prev, first) {
+            turns += usize::from(self.turns_back(p, f));
+        }
+        turns.saturating_sub(ends)
     }
 
-    /// Total partway reversals across a line's two runs `[r0, r1]` (sharing `lent` across an open line's runs, or per
-    /// lap for a loop).
+    /// Total partway reversals across a line's two runs `[r0, r1]` (per lap for a loop, per round trip for an open
+    /// line).
     pub fn runs_partway_reversals(&self, runs: &crate::track::runs::Runs, paths: [&[PathEntry]; 2], balloon: bool) -> usize {
-        let stops = [0, 1].map(|r| runs[r].iter().map(|s| s.node).collect::<Vec<u32>>());
         if crate::track::runs::exact_closed(&runs[0]) {
-            let kind = if balloon { LoopKind::Balloon } else { LoopKind::Circle };
-            (0..2).map(|r| self.partway_reversals(&stops[r], paths[r], kind, paths[r].last().copied())).sum()
+            let ends = usize::from(balloon);
+            (0..2).map(|r| self.partway(&[paths[r]], ends)).sum()
+        } else if paths[1].is_empty() {
+            let back = self.return_path(&[], paths[0], None);
+            self.partway(&[paths[0], &back], 2)
         } else {
-            let et = self.open_end_turns([&stops[0], &stops[1]], paths);
-            self.path_reversals(paths[0]).len().saturating_sub(et[0].len())
-                + self.path_reversals(paths[1]).len().saturating_sub(et[1].len())
+            self.partway(&[paths[0], paths[1]], 2)
         }
     }
 
-    /// Where a line's trains reverse: partway, and where a balloon loop closes (each run end's turn counted once).
+    /// Where a line's trains reverse: partway per round trip, and where a balloon loop closes.
     pub fn turn_count(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> usize {
-        let kind = stops_loop_kind(stops, self.line_balloon(l));
-        let came_in = match kind {
-            LoopKind::Balloon => path.last().copied(),
-            LoopKind::None if path == self.line_path(l) => self.back_run(l).and_then(|b| b.1.last().copied()),
-            _ => None,
-        };
-        self.partway_reversals(stops, path, kind, came_in) + usize::from(kind == LoopKind::Balloon)
+        match stops_loop_kind(stops, self.line_balloon(l)) {
+            LoopKind::None => {
+                let stored = (path == self.line_path(l)).then(|| self.back_run(l).map(|b| b.1)).flatten();
+                let back = self.return_path(stops, path, stored.as_deref());
+                self.partway(&[path, &back], 2)
+            }
+            LoopKind::Balloon => self.partway(&[path], 1) + 1,
+            LoopKind::Circle => self.partway(&[path], 0),
+        }
     }
 
     // ---------------------------------------------------------------- cost

@@ -428,7 +428,7 @@ fn t6021_exact_loops_keep_no_partway() {
         })
         .expect("around-the-loop balloon lap");
     let around_lap = &around.runs[0];
-    assert_eq!(net.partway_reversals(&stops, around_lap, LoopKind::Balloon, around_lap.last().copied()), 0);
+    assert_eq!(net.partway(&[around_lap], 1), 0);
     let mut runs_data = crate::track::runs::autofill(net, &[vec![], vec![]], &stops, true, Some(crate::track::runs::PathHint::Stops(around_lap)));
     crate::track::runs::settle_auto(net, &mut runs_data, &[around_lap.clone(), vec![]], true, false);
     for rs in &mut runs_data[0] {
@@ -444,7 +444,7 @@ fn t6021_exact_loops_keep_no_partway() {
     };
     let exact_routed = CycleInput::route(net, id, &d_exact).expect("exact balloon routes");
     assert_eq!(
-        net.partway_reversals(&stops, &exact_routed[0], LoopKind::Balloon, exact_routed[0].last().copied()),
+        net.partway(&[&exact_routed[0]], 1),
         0,
         "exact balloon keeps going around the loop without reversing at Mid"
     );
@@ -482,7 +482,7 @@ fn t6021_exact_loops_keep_no_partway() {
         })
         .expect("full circle lap around triangle");
     let ring_lap = &ring.runs[0];
-    assert_eq!(net.partway_reversals(&cstops, ring_lap, LoopKind::Circle, ring_lap.last().copied()), 0);
+    assert_eq!(net.partway(&[ring_lap], 0), 0);
     let mut cruns = crate::track::runs::autofill(net, &[vec![], vec![]], &cstops, true, Some(crate::track::runs::PathHint::Stops(ring_lap)));
     crate::track::runs::settle_auto(net, &mut cruns, &[ring_lap.clone(), vec![]], false, false);
     for rs in &mut cruns[0] {
@@ -498,7 +498,7 @@ fn t6021_exact_loops_keep_no_partway() {
     };
     let exact_circle = CycleInput::route(net, cid, &dc).expect("exact circle routes");
     assert_eq!(
-        net.partway_reversals(&cstops, &exact_circle[0], LoopKind::Circle, exact_circle[0].last().copied()),
+        net.partway(&[&exact_circle[0]], 0),
         0,
         "exact circle keeps going around the ring"
     );
@@ -510,7 +510,7 @@ fn t6021_exact_loops_keep_no_partway() {
     }
     let normal_circle = CycleInput::route(net, cid, &dc).expect("normal circle routes");
     assert!(
-        net.partway_reversals(&cstops, &normal_circle[0], LoopKind::Circle, normal_circle[0].last().copied()) > 0,
+        net.partway(&[&normal_circle[0]], 0) > 0,
         "normal circle reverses partway to skip the 20 km arc"
     );
 }

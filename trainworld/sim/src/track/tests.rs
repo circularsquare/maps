@@ -1829,7 +1829,7 @@ fn a_line_reversing_at_a_bare_track_end_runs() {
     let path = w.net.line_path(l).to_vec();
     assert_eq!(w.net.path_reversals(&path).len(), 1);
     assert!(w.net.stop_reversals(w.net.line_stops(l), &path).is_empty());
-    assert_eq!(w.net.turn_count(l, w.net.line_stops(l), &path), 1, "a reroute may not add one");
+    assert_eq!(w.net.turn_count(l, w.net.line_stops(l), &path), 2, "a reroute may not add one");
     let ls = &w.svc.lines[l as usize];
     assert!(ls.ok && ls.running);
     for r in 0..2 {

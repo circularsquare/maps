@@ -1747,7 +1747,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   line's track end routes the line again through its same stops in the same edit, never with more turns
   back.
   Nothing stores it: a reversal is two path entries arriving at and leaving a node on the same
-  side, and stops are matched to the path so every reversal that is not a `free_turn` falls on one. The
+  side, and stops are matched to the path so every reversal that is not a `free_turn` falls on one. A line's
+  partway reversals are its changes of ends per round trip beyond its line ends (open line 2, balloon lap 1,
+  circle 0; `Network::partway`), wherever they happen. The
   route search may reverse at a hop's first stop for the line's turnaround less its dwell (`TurnCosts::change_ends(true)`), or at
   a track end on the way, or in a shunt, for the line's turnaround (`TurnCosts::change_ends(false)`) (T-5415, T-6027, `docs/track-rules.md` R21/R28: effective seconds only,
   no fixed reversal penalty; a hop given only the side it arrived by never reverses there); stop-insertion
@@ -1785,7 +1787,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   either end may be turned (the line is reversed for its first end); a balloon's first stop's end can
   be turned later the same way, its stops from the first after the rejoin. Offered only when the
   turned line, routed on existing track by the same router and writer as the click, costs no more
-  than the line now and has no more partway reversals; finding the loop is one search per end, cut
+  than the line now and has no more partway reversals per round trip; finding the loop is one search per end, cut
   off at that budget. On a balloon, the open marker sits at its rejoin stop, read from the stored lap. At an open line's terminus,
   reversing in-place on a turnback crossover pays no mid-run reversal penalty (`Arrived::Terminus`),
   so a faster crossover always beats detouring around a far end loop (players who want a slower end

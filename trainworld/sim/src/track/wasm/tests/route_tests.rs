@@ -474,3 +474,44 @@ fn stop_tiers_cached_matches_uncached() {
     assert_eq!(b.set_line_with_trains(rid, &ns[..3], 6, 4, 2, 30.0, 180.0, 0, 0, "R".into()), 0, "{}", b.issues());
     assert_eq!(b.stop_tiers(rid), b.stop_tiers_with(rid, &mut HopMemo::new()), "cached scan matches uncached on ring");
 }
+
+/// T-6043: a line's partway reversals are its changes of ends per round trip beyond its line ends (open 2, balloon 1,
+/// circle 0), wherever they happen; T-5685's ring counts 0, and adding a dead-end spur stop visited by both runs
+/// counts 4 per round trip.
+#[test]
+fn t6043_a_line_turning_only_at_its_ends_counts_no_partway() {
+    let mut a = crate::track::wasm::test_util::api_rich();
+    let (w, ns) = crate::track::tests::ring_fixture();
+    a.w = w;
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &ns[..4], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    a.construct_all();
+    crate::track::wasm::test_util::auto_off(&mut a);
+    assert_eq!(a.set_stops(id, &ns[..5]), 0, "{}", a.issues());
+    let back = a.w.net.back_path(id).unwrap_or_default();
+    assert_eq!(a.w.net.runs_partway_reversals(a.w.net.line_runs(id), [a.w.net.line_path(id), &back], false), 0);
+    assert_eq!(a.w.net.turn_count(id, a.w.net.line_stops(id), a.w.net.line_path(id)), 0);
+    assert_eq!(a.stop_tiers(id).chunks(3).find(|c| c[0] as u32 == ns[0]).unwrap()[1], 5.0, "Close loop offered");
+    // A stop at the end of a dead-end spur, visited by both runs, adds four changes of ends per round trip.
+    a.set_auto_crossovers(true);
+    a.auto_turnbacks = true;
+    let e12 = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && {
+            let (u, v) = (a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]);
+            (u == ns[1] && v == ns[2]) || (u == ns[2] && v == ns[1])
+        })
+        .expect("edge ns[1]--ns[2]");
+    let mid = a.w.net.edge_len[e12 as usize] * 0.5;
+    let spur_ends: Vec<f64> = [2.0, e12 as f64, mid, 0.0, 0.0].into_iter().chain(free(-1500.0, 4200.0)).collect();
+    assert_eq!(a.add_route(&spur_ends, &[], 2, true), 0, "{}", a.issues());
+    let spur = (0..a.w.net.node_count() as u32)
+        .filter(|&n| a.w.net.node_ok(n))
+        .max_by(|&p, &q| a.w.net.node_y[p as usize].total_cmp(&a.w.net.node_y[q as usize]))
+        .unwrap();
+    assert_eq!(a.set_station(spur, 200, "S".into()), 0, "{}", a.issues());
+    a.construct_all();
+    assert_eq!(a.set_stops(id, &[ns[0], ns[1], spur, ns[2], ns[3], ns[4]]), 0, "{}", a.issues());
+    let back = a.w.net.back_path(id).unwrap_or_default();
+    assert_eq!(a.w.net.runs_partway_reversals(a.w.net.line_runs(id), [a.w.net.line_path(id), &back], false), 4);
+    assert_eq!(a.w.net.turn_count(id, a.w.net.line_stops(id), a.w.net.line_path(id)), 4);
+}

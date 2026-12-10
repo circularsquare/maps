@@ -234,18 +234,26 @@ fn stored_back(d: &LineData) -> Option<&crate::track::net::RoutedBack> {
     d.back.as_ref().filter(|b| !b.path.is_empty())
 }
 
+/// Return path for `d`: stored return when present, else reversed `d.path` for an open line and empty for a loop.
+fn line_back(net: &Network, d: &LineData) -> Vec<PathEntry> {
+    net.return_path(&d.stops, &d.path, stored_back(d).map(|b| b.path.as_slice()))
+}
+
 /// Effective-seconds cost of `d` under the one cycle coster (R21).
 pub(super) fn line_cycle_cost(net: &Network, id: u32, d: &LineData) -> Option<f64> {
     let inp = crate::track::net::CycleInput::filled(net, id, d)?;
-    let back = net.return_path(&d.stops, &d.path, stored_back(d).map(|b| b.path.as_slice()));
+    let back = line_back(net, d);
     net.cycle_cost(&inp.runs(), &[d.path.clone(), back])
 }
 
-/// Partway reversals of `d`'s run 0 (or lap 0 for a closed loop), using `d`'s stored return for open lines.
-fn run0_partway_reversals(net: &Network, d: &LineData) -> usize {
-    let kind = if closed(&d.stops) { d.loop_kind } else { LoopKind::None };
-    let came_in = if closed(&d.stops) { d.path.last().copied() } else { stored_back(d).and_then(|b| b.path.last().copied()) };
-    net.partway_reversals(&d.stops, &d.path, kind, came_in)
+/// Partway reversals of `d` per round trip (lap 0 for a closed loop, both runs for an open line).
+fn line_partway_reversals(net: &Network, d: &LineData) -> usize {
+    if closed(&d.stops) {
+        net.partway(&[&d.path], usize::from(d.balloon()))
+    } else {
+        let back = line_back(net, d);
+        net.partway(&[&d.path, &back], 2)
+    }
 }
 
 /// Tier 5 (R36): whether closing `line` into a circle at its first stop (`set_stops` on `stops + [stops[0]]`) routes
@@ -271,7 +279,7 @@ pub(super) fn close_offer(net: &Network, line: u32) -> bool {
         let e = path_edge(q);
         ld.path.iter().filter(|&&p| path_edge(p) == e).count() > open.iter().filter(|&&p| path_edge(p) == e).count()
     });
-    !back_over && run0_partway_reversals(net, &ld) <= run0_partway_reversals(net, &cur)
+    !back_over && line_partway_reversals(net, &ld) <= line_partway_reversals(net, &cur)
 }
 
 /// T-3021: a line's end turned around a loop of track: the line's new stops, handed lap, and the stop before the
@@ -305,14 +313,14 @@ pub(super) fn turn_data(net: &Network, line: u32, t: &Turn) -> Option<LineData> 
 
 /// Tier 7 (R36): the turns `line`'s ends can take (either end of an open line, or the first stop's end of a balloon),
 /// each accepted only when `route_existing(turn_data)` closes a cycle on existing track with no more partway reversals
-/// than run 0 and `cycle_cost` no greater than the line's now. Bus and ferry lines take none.
+/// per round trip than the line now and `cycle_cost` no greater than the line's now. Bus and ferry lines take none.
 pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
     let Some(cur) = net.line_data(line) else { return vec![] };
     if !net.line_ok(line) || cur.bus.is_some() || cur.ferry.is_some() || cur.stops.len() < 2 || cur.path.is_empty() {
         return vec![];
     }
     let Some(old_cost) = line_cycle_cost(net, line, &cur) else { return vec![] };
-    let old_rev = run0_partway_reversals(net, &cur);
+    let old_rev = line_partway_reversals(net, &cur);
     let tram = net.line_tram(line);
 
     let accept = |stops: Vec<u32>, lap: Vec<PathEntry>, branch: u32| -> Option<Turn> {
@@ -322,7 +330,7 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
         let t = Turn { stops: every_pass(net, &stops, &lap), lap, branch };
         let d = turn_data(net, line, &t)?;
         let ld = super::platforms::route_existing(net, line, &d, false)?;
-        if ld.path.is_empty() || net.cycle_gap(&[&ld.path]).is_some() || run0_partway_reversals(net, &ld) > old_rev {
+        if ld.path.is_empty() || net.cycle_gap(&[&ld.path]).is_some() || line_partway_reversals(net, &ld) > old_rev {
             return None;
         }
         line_cycle_cost(net, line, &ld).is_some_and(|c| c <= old_cost).then_some(t)
