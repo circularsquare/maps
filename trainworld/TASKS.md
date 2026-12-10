@@ -556,7 +556,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5887 [P3] {L:map-look} Station bubbles sometimes show a phrase in the local language
   - Context: Her 12-08 ~22:00: 'add local language speech bubbles occasionally to the emoji bubbles at stations.' Now and then a rider bubble at a station shows a short phrase in the place's own language instead of an emoji. Needs a phrase list per language and a way to pick the language from where the station is.
   - Goal: Riders at stations occasionally speak a short phrase in the local language
-- T-5891 [P2] {L:map-look} {after:T-5861} One-platform stations all drawn alike
+- T-5891 [P2] {L:map-look} One-platform stations all drawn alike
   - Context: Her 12-08 with screenshots: one-platform stations look three ways (a drawn side station wide, covering both tracks, with a stub whose width swings with zoom; others thin and centred on their track). Her spec and words in notes/T-5891.md. Not urgent.
   - Goal: Every one-platform station has one box: thin away from the platform, 70% thicker on it, with a fixed-size shallow protrusion
   - Other: notes/T-5891.md
@@ -670,20 +670,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6024 [P1] {L:track-rework} Drag hints and order refusals come from the edit itself (taking, 2026-12-10, agent t6024)
   - Context: Split from T-5686's plan (notes/T-5686-plan.md, last section): the panel's drag colours become a dry run of the stop order edit, order_fault only words a refusal after the commit, and one directed reach walk serves order_fault and no_route. About 70 min, Neon; needs its own plan; before T-5687.
   - Goal: The drag colours and order refusals say exactly what the edit would do, from the edit itself
-- T-6030 [P1] {L:track-rework} {after:T-5861} Loop opening and end changes keep the player's pins
+- T-6030 [P1] {L:track-rework} Loop opening and end changes keep the player's pins
   - Context: Merge G4 (her 12-10 yes): opening a loop on an exact line rebuilds the return run and drops its pinned stops; plus T-5988, a shared end turned through stop keeps its pin in two copies, repaired after edits (store once, the repair goes). Same pin code. About 75 min, Neon; after T-6029.
   - Goal: Opening a loop or turning a shared end into a through stop keeps every stop the player set, stored once
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
   - Context: Landings in run order (notes/T-5537-reslice.md, Carbon's fixes in artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md): T-5685 (landed), T-5875, T-5970, T-5971, T-5684 (folds in T-5876), T-5686, T-5683, T-5877, T-5916 (after T-5486), T-5687. Closes when T-5687 lands. Stop edits stop reordering at T-5684; the landings after it are mechanical.
   - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.
   - Other: notes/T-5472-s3b.md
-- T-5861 [P1] {L:track-simplify} Switch every station on track to its home piece (taking, 2026-12-10, agent t5861b)
-  - Context: Landing 3 of notes/T-5481-design.md, one unit. The derive_node heading line; turned_round and turned_ops go; station_ops places End platforms; old slot numbers go in T-5677's load-only table and one function converts them after the first derive, for load and paste; save writes ends with a marker. Closes T-5706, deletes T-5655's step. Opus, flagged, about 100 minutes.
-  - Goal: No edit or load changes which track a platform is on or which way its trains arrive
 - T-5862 [P1] {L:track-simplify} {after:T-6062} Delete slot stations and the station turning code
   - Context: Landing 4 of notes/T-5481-design.md, pure deletion: the by-slot and by-axis branches of the five edit tools, axis_relay_ops, shift_slot_stations, axis_slots, the slot_station guards, and clear_station_ops if T-5860's finding 3 was taken. Check whether StationData::one can read its way from the platforms, else leave it to T-5656. Sonnet, about 50 minutes.
   - Goal: One way to save a platform, its track, and no code that turns or mirrors a station
-- T-6062 [P1] {L:track-simplify} {after:T-5861} Old saves convert before anything reads them
+- T-6062 [P1] {L:track-simplify} Old saves convert before anything reads them
   - Context: Split from T-5861: the load conversion and the old slot code, in the order notes/T-5861-plan.md section 2.3 and its filing text give (decode fills the load table, the home step runs after the first derive, validate refuses a station with no home, then Slot and Turned go). About 90 minutes, Neon.
   - Goal: An old save's stations are on their home pieces before any line is routed, and nothing in the game holds a platform by slot
   - Other: notes/T-5861-plan.md
@@ -743,6 +740,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6046 [P2] {L:checks} Node checks bundle the demand worker's wasm again
   - Context: Found by T-6042's builder 12-10: every Node check that bundles the demand worker fails in bundleDemandWorker, since Rolldown can't load '../wasm/demand/sim_bg.wasm?url' (demand.worker.ts:24, added by e6414911d on 12-01). t1177-cross-everyday is one; its T-6042 renames are only import-checked until this is fixed. Diagnose, then fix in the bundling helper. About 30 min.
   - Goal: t1177-cross-everyday and every other check that bundles the demand worker runs again
+- T-6063 [P1] {L:checks} A task stays held while its tree exists
+  - Context: Her 12-10 ask (lifts the freeze for it): the watch's idle line tells the orchestrator to start tasks already building or landing. A landing, a Neon run's end and a report each release the board row while the tree still exists. Diagnosis and the three changes: notes/T-6063.md. About 25 min, Neon.
+  - Goal: The idle line never names a task whose tree exists, from one rule: the board row goes only when the task is archived or its tree discarded
+  - Other: notes/T-6063.md
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
