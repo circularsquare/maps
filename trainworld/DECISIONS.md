@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-09 (her: "yup! def. would make it simpler too."; T-6021): on a line that isn't exact no rule counts partway reversals: a reversal costs its dwell and 60 s, and the cheapest cycle wins. Exact loop lines keep their no-partway bound (E10), and loop markers still need the loop to reverse no more often than the line does now.
 - 2026-12-09 (her, T-5978 design; T-6017): an exact line's stops keep the side and platform the player set or they first ran at, at any cost, and the line breaks if they can't; a normal line's stops go where its cheapest cycle stops, leaning 0.05 s to where they were. Supersedes 12-04's B5 hold.
 - 2026-12-09 (her, on T-5861's split: "no benefit to ... the same number of tracks on both sides. i think this is a bug. we should not reintroduce it"): a station on a joint between pieces may have a different track count on each side. The equal-count rule (T-4877) and its move code go with T-5978.
 - 2026-12-09 (T-5348, her 12-08 call and 12-09 joints question): A train turns back at one of its stops, at a track end, in a shunt `shunt_m` past a switch on two-way or one-way track (plain joints don't end the room; a switch, station or track end does), or at a lent turn point; the first reversal past a run end is free. A junction close past the switch still blocks the shunt (T-5951, after 0.5). Previews and tier-3 reachability (`paths.rs`) still use long stubs and don't shunt yet.
