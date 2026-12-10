@@ -97,18 +97,50 @@ fn an_order_with_no_route_names_its_hop() {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
     }
     assert_eq!(a.line_reversals(id), [1.0], "B, T, M reverses at T");
-    assert!(a.order_fault(&[b, t, m]).is_empty());
-    assert_eq!(a.order_fault(&[t, b, m]), [1.0, b as f64, m as f64]);
     assert_ne!(a.order_stops(id, &[t, b, m]), 0);
+    assert_eq!(a.issue_kinds(), "OneWayReach");
+    assert!(a.order_fault(&[t, b, m]).is_empty(), "OneWayReach keeps the LinePath wording back");
     assert_eq!((a.w.net.line_stops(id), a.line_hand(id)), (&[b, t, m][..], false), "a refused order changes nothing");
+    assert_ne!(a.order_stops(id, &[s0, t, z1]), 0);
+    assert_eq!(a.issue_kinds(), "LinePath");
     assert_eq!(a.order_fault(&[s0, t, z1]), [0.0, t as f64, z1 as f64]);
-    assert!(a.order_fault(&[s0, j]).is_empty(), "a junction is no stop: no hop to name");
-    // T-2920 stage 2: order_gaps marks refused gaps as 0 before the drop
+    assert_ne!(a.order_stops(id, &[z0, j]), 0);
+    assert_eq!(a.issue_kinds(), "LinePath");
+    assert!(a.order_fault(&[z0, j]).is_empty(), "a junction is no stop: no hop to name");
+    // T-2920 stage 2 / T-6024: order_gap marks refused gaps as 0 before the drop
     // stops = [b, t, m], dragging t (from = 1): gap 0 -> [t, b, m] refused, gap 3 -> [b, m, t] refused
-    assert_eq!(a.order_gaps(id, 1), [0.0, 0.0, 0.0, 0.0]);
+    assert_eq!((0..=3).map(|g| a.order_gap(id, 1, g)).collect::<Vec<_>>(), [0.0, 0.0, 0.0, 0.0]);
 }
 
-/// T-2920 stage 2: order_gaps marks gaps that add a reversal (2) vs clean moves (1) and no-ops (0).
+/// T-6024: on ordinary double track with no bare-end turnaround, a Y-junction order `[t, b, m]`
+/// fails with `LinePath` (never a false `OneWayReach`) and `order_fault` names `[1, b, m]`.
+#[test]
+fn t6024_junction_fault_on_double_track_y() {
+    let mut w = world();
+    let s0 = node(&mut w, -3000.0, 0.0, 0);
+    let t = node(&mut w, 0.0, 0.0, 0);
+    let j = node(&mut w, 3000.0, 0.0, 0);
+    let m = node(&mut w, 6000.0, 0.0, 0);
+    let b = node(&mut w, 5000.0, 1500.0, 0);
+    edge(&mut w, s0, t, &[], 0).unwrap();
+    edge(&mut w, t, j, &[], 0).unwrap();
+    edge(&mut w, j, m, &[], 0).unwrap();
+    edge(&mut w, j, b, &[(3400.0, 0.0)], 0).unwrap();
+    for n in [t, m, b] {
+        station(&mut w, n, 200);
+    }
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    a.set_cash(1e9);
+    a.w = w;
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[t, m], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_ne!(a.order_stops(id, &[t, b, m]), 0);
+    assert_eq!(a.issue_kinds(), "LinePath");
+    assert_eq!(a.order_fault(&[t, b, m]), [1.0, b as f64, m as f64]);
+}
+
+/// T-2920 stage 2 / T-6024: order_gap marks gaps that add a reversal (2) vs clean moves (1) and no-ops (0).
 #[test]
 fn order_gaps_marks_reversing_gaps() {
     let (w, [sa, x1, x2, sb]) = detour();
@@ -117,11 +149,51 @@ fn order_gaps_marks_reversing_gaps() {
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[sa, x1, x2, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     // dragging sa (from = 0): gaps 0 and 1 are no-ops (0); gap 2 -> [x1, sa, x2, sb] reverses at sa (2)
-    let gaps = a.order_gaps(id, 0);
+    let gaps: Vec<f64> = (0..=4).map(|g| a.order_gap(id, 0, g)).collect();
     assert_eq!(gaps.len(), 5);
     assert_eq!(gaps[0], 0.0);
     assert_eq!(gaps[1], 0.0);
     assert_eq!(gaps[2], 2.0, "moving A between X1 and X2 adds a reversal");
+}
+
+/// T-6024 (R36): `order_gap` agrees with `order_stops` (accepted or crossover offer) for every
+/// `(from, gap)` and leaves the line's stops, path, and `hand` untouched.
+#[test]
+fn t6024_drag_hint_is_the_drop() {
+    let (w, [sa, x1, x2, sb]) = detour();
+    let mut a = api();
+    a.w = w;
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[sa, x1, x2, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let stops0 = a.w.net.line_stops(id).to_vec();
+    let path0 = a.w.net.line_path(id).to_vec();
+    let hand0 = a.line_hand(id);
+    let n = stops0.len();
+    let mut hints = vec![];
+    for from in 0..n {
+        for gap in 0..=n {
+            hints.push((from, gap, a.order_gap(id, from as u32, gap as u32)));
+        }
+    }
+    assert_eq!(a.w.net.line_stops(id), stops0.as_slice(), "order_gap leaves stops unchanged");
+    assert_eq!(a.w.net.line_path(id), path0.as_slice(), "order_gap leaves path unchanged");
+    assert_eq!(a.line_hand(id), hand0, "order_gap leaves hand unchanged");
+    for (from, gap, hint) in hints {
+        if gap == from || gap == from + 1 {
+            assert_eq!(hint, 0.0, "no-op ({from}, {gap})");
+            continue;
+        }
+        let mut trial: Vec<u32> = stops0.iter().enumerate().filter(|&(k, _)| k != from).map(|(_, &s)| s).collect();
+        let to = if gap > from { gap - 1 } else { gap };
+        trial.insert(to, stops0[from]);
+        let r = a.order_stops(id, &trial);
+        let offered = !a.crossover_offer_info().is_empty();
+        let ok = r == 0 || offered;
+        assert_eq!(hint != 0.0, ok, "({from}, {gap}) trial={trial:?} hint={hint} r={r} offered={offered}");
+        if r == 0 {
+            assert_eq!(a.undo(), 0);
+        }
+    }
 }
 
 /// T-2920 stage 3: a station already stopped at once is still offered in passed_stations when the
@@ -163,9 +235,8 @@ fn passed_stations_and_stop_passed_allow_stopping_twice() {
     assert_eq!(a.w.net.line_stops(id), &[sa, y, j, y, sb]);
     assert!(a.passed_stations(id).is_empty());
     // T-2920: dragging a stop so two identical stops sit side by side is refused rather than dropping one
-    assert_eq!(a.order_gaps(id, 2), [0.0; 6], "moving J out of [A, Y, J, Y, B] always leaves Y, Y adjacent");
-    let y_gaps = a.order_gaps(id, 1);
-    assert_eq!((y_gaps[3], y_gaps[4]), (0.0, 0.0), "dropping the first Y next to the second is refused");
+    assert_eq!((0..=5).map(|g| a.order_gap(id, 2, g)).collect::<Vec<_>>(), [0.0; 6], "moving J out of [A, Y, J, Y, B] always leaves Y, Y adjacent");
+    assert_eq!((a.order_gap(id, 1, 3), a.order_gap(id, 1, 4)), (0.0, 0.0), "dropping the first Y next to the second is refused");
     assert_ne!(a.order_stops(id, &[sa, y, y, j, sb]), 0);
     assert_ne!(a.order_stops(id, &[sa, j, y, y, sb]), 0);
     assert_eq!(a.w.net.line_stops(id), &[sa, y, j, y, sb], "refused repeat-stop drop keeps both stops");

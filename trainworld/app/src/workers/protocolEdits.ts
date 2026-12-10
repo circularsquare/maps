@@ -243,7 +243,7 @@ export type EditOp =
   | { op: "dropStop"; line: number; index: number }
   | { op: "endLineAt"; line: number; index: number }
   | { op: "stopPassed"; line: number; station: NodeId }
-  /** T-2895: the stops in the order the player dragged them to, which the line then keeps (`TrackApi::order_stops`); refused with "StopOrder:<kind>:<from>:<to>" naming the first two stops in a row with no route between them (kind 0 no track joins them, 1 only by turning back at a junction), else "LinePath". `sortStops` gives the order back to the game (`sort_stops`) */
+  /** T-2895, T-6024: the stops in the order the player dragged them to, which the line then keeps (`TrackApi::order_stops`); after a no-route refusal (`LinePath`), `order_fault` may word it as "StopOrder:<kind>:<from>:<to>" naming the first two stops in a row with no route even ignoring track ways (kind 0 no track joins them, 1 only by turning back at a junction), else the commit's own issues stand. `sortStops` gives the order back to the game (`sort_stops`) */
   | { op: "orderStops"; line: number; stops: NodeId[] }
   | { op: "sortStops"; line: number }
   /** T-4896: the line on exact stops or back on simple stops (`TrackApi::set_line_exact`): one edit, no run or figure moves */
@@ -579,7 +579,7 @@ export type ToClock =
         | { what: "platformReach"; line: number; station: number }
         | { what: "stopGap"; line: number; station: number }
         | { what: "passedStations"; line: number }
-        | { what: "orderGaps"; line: number; from: number }
+        | { what: "orderGap"; line: number; from: number; gap: number }
         | { what: "junction"; node: number }
         | { what: "lineDelays"; line: number; level: number; period?: number }
         | { what: "lineFollowSegments"; line: number; period: number; weekend: boolean }

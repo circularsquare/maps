@@ -1216,16 +1216,16 @@ and back past a reversal is served on the pass leading on to the rest of the lin
 (`slot_orders` tries open-line append first, then earlier slots in run 0 ascending, then prepend, with balloon stem
 growth and reversed circle laps after, so a tie on a turned line's stem lands on the way-out half).
 
-**Stop order by hand** (T-2895, T-2920; `LineInspector.tsx`, `TrackApi::order_stops`, `TrackApi::order_gaps`): while a line's stops are
+**Stop order by hand** (T-2895, T-2920, T-6024; `LineInspector.tsx`, `TrackApi::order_stops`, `TrackApi::order_gap`): while a line's stops are
 edited, a press on a stop's row dragged more than 4 px (or held 350 ms on touch) moves the stop to the gap the drop line marks,
 in the plain list and in related lines alike (the pointer is a grab hand; Escape puts it
-back). A loop's first and closing rows stay, and nothing drops outside them. When a drag starts, `order_gaps` checks every gap:
-gaps that would be refused show no drop line, and gaps that add a reversal show the small reversal icon on the drop line. The drop is one edit
+back). A loop's first and closing rows stay, and nothing drops outside them. Each gap the pointer reaches is a dry run of the drop (`order_gap`, one in flight at a time):
+gaps that would be refused show no drop line, and gaps that add a reversal show the small reversal icon on the drop line. The drop is tried first as one edit
 (`orderStops`) and one undo: the route is found again for that order, trains reversing wherever it
 needs, with no question asked, and the line then keeps its order (`LineData::hand`): a map click still fits a new stop in where it costs least without moving the
-others. An order with no route is refused, the list as it was, with "No track joins {a} and {b}." or
+others. Only a no-route refusal (`LinePath`) names the two stops, the list as it was, with "No track joins {a} and {b}." or
 "Trains can't get from {a} to {b} without turning back at a junction." for the first two stops in a row
-with no route between them (`order_fault`). While a line set this way, or any open line whose trains reverse partway, has its stops edited, the Stops heading has
+with no route even ignoring track ways (`order_fault`); one-way, tram, and crossover-room refusals show their own issue instead. While a line set this way, or any open line whose trains reverse partway, has its stops edited, the Stops heading has
 a **Sort stops** button (hover "Put the stops in the order with the quickest round trip"; `sortStops`,
 `sort_stops`): on an open normal rail line, the stops, each station once, go in again one at a time on existing track
 via the click pricer (`slot_cands` and `cheapest_on_track`, stations on one-way track last), that order is

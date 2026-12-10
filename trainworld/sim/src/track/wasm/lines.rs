@@ -225,59 +225,66 @@ impl TrackApi {
         }
         out
     }
-    /// T-2895: why `stops` cannot be a line's stops in this order: `[kind, from, to]` for the first
-    /// two stops in a row with no route between them, kind 0 when no track joins them at all, 1
-    /// when the only way turns back at a junction or a station passed. Empty when the order has a
-    /// route, or a stop is no station.
+    /// Words a `LinePath` refusal that `order_stops` just made: `[kind, from, to]` for the first
+    /// neighbouring pair with no route even ignoring track ways (kind 0 when no track joins them at
+    /// all, 1 when the only way turns back at a junction). Empty unless the refusal is a single
+    /// `Issue::LinePath`, or a stop is no station, or every pair reaches ignoring track ways.
     pub fn order_fault(&self, stops: &[u32]) -> Vec<f64> {
+        if !matches!(self.issues.as_slice(), [Issue::LinePath { .. }]) {
+            return vec![];
+        }
         let net = &self.w.net;
         let stops = distinct_stops(stops);
         if stops.iter().any(|&s| !net.node_ok(s) || net.platform_len(s) == 0) {
             return vec![];
         }
-        match net.route_hops(&stops, StopRules::NONE) {
-            Ok(_) => vec![],
-            // T-3889: a train line kept off tram track: `order_stops` says so
-            Err(k) if !net.stops_tram(&stops) && !net.joined_by(stops[k], stops[k + 1], false) && net.joined(stops[k], stops[k + 1]) => vec![],
-            Err(k) => vec![if net.joined(stops[k], stops[k + 1]) { 1.0 } else { 0.0 }, stops[k] as f64, stops[k + 1] as f64],
+        match self.first_blocked(&stops, net.stops_tram(&stops)) {
+            Some((k, false)) => vec![if net.joined(stops[k], stops[k + 1]) { 1.0 } else { 0.0 }, stops[k] as f64, stops[k + 1] as f64],
+            _ => vec![],
         }
     }
-    /// T-2920 (stage 2 of T-2895): while stop `from` of rail line `line` is dragged, what each gap
-    /// `0..=stops.len()` (dropping before stop `gap`) would do: 0 refused (or same place / outside
-    /// a loop's ends), 1 ok with no new reversal, 2 ok and adds a reversal.
-    pub fn order_gaps(&self, line: u32, from: u32) -> Vec<f64> {
-        let net = &self.w.net;
-        let Some(d) = net.line_data(line) else { return vec![] };
+    /// R36: while stop `from` of rail line `line` is dragged, what dropping before stop `gap`
+    /// (`0..=stops.len()`) would do, from a dry run of `order_stops`: 0 refused (or same place /
+    /// outside a loop's ends), 1 ok with no new reversal (or a crossover offer), 2 ok and adds a
+    /// reversal.
+    pub fn order_gap(&mut self, line: u32, from: u32, gap: u32) -> f64 {
+        let Some(d) = self.w.net.line_data(line) else { return 0.0 };
         if d.bus.is_some() || d.ferry.is_some() {
-            return vec![];
+            return 0.0;
         }
         let stops = &d.stops;
         let n = stops.len();
-        let from = from as usize;
+        let (from, gap) = (from as usize, gap as usize);
         let loop_ends = usize::from(closed(stops));
         if from >= n || (loop_ends > 0 && (from == 0 || from == n - 1)) {
-            return vec![];
+            return 0.0;
         }
-        let old_turns = turn_nodes(net, stops, &d.path);
-        let rules = net.line_rules(line);
-        let mut memo = HopMemo::of(net.stops_tram(stops));
-        let mut out = vec![0.0; n + 1];
-        for gap in loop_ends..=(n - loop_ends) {
-            if gap == from || gap == from + 1 {
-                continue;
+        if gap < loop_ends || gap > n - loop_ends || gap == from || gap == from + 1 {
+            return 0.0;
+        }
+        let mut trial: Vec<u32> = stops.iter().enumerate().filter(|&(k, _)| k != from).map(|(_, &s)| s).collect();
+        let to = if gap > from { gap - 1 } else { gap };
+        trial.insert(to, stops[from]);
+        if trial.windows(2).any(|w| w[0] == w[1]) {
+            return 0.0;
+        }
+        let old_turns = turn_nodes(&self.w.net, stops, &d.path);
+        let out = self.dry(false, |a| {
+            if a.order_stops(line, &trial) != 0 {
+                return None;
             }
-            let mut trial: Vec<u32> = stops.iter().enumerate().filter(|&(k, _)| k != from).map(|(_, &s)| s).collect();
-            let to = if gap > from { gap - 1 } else { gap };
-            trial.insert(to, stops[from]);
-            if trial.windows(2).any(|w| w[0] == w[1]) {
-                continue;
-            }
-            let Some(path) = route_memo(net, &trial, &mut memo, rules) else { continue };
-            let turns = turn_nodes(net, &trial, &path);
+            let ld = a.w.net.line_data(line)?;
+            let turns = turn_nodes(&a.w.net, &ld.stops, &ld.path);
             let adds_rev = turns.len() > old_turns.len() || turns.iter().any(|t| !old_turns.contains(t));
-            out[gap] = if adds_rev { 2.0 } else { 1.0 };
+            Some(if adds_rev { 2.0 } else { 1.0 })
+        });
+        if let Some(v) = out.value {
+            v
+        } else if out.offer {
+            1.0
+        } else {
+            0.0
         }
-        out
     }
     /// T-1791: take stop `i` out and keep the path: a stop between the ends leaves the track as it
     /// is (`set_stops` would find the route again, and could move a local onto faster track); an
@@ -1163,22 +1170,40 @@ impl TrackApi {
         }
     }
 
-    /// T-3889: the refusal for `stops` that have no route as line `id`'s: `TramTrack` where they are
-    /// a train line's (no tram stop) and only tram track joins one of them to the first, else
-    /// `LinePath`.
+    /// The refusal for `stops` that have no route as line `id`'s: `TramTrack` when a train line is
+    /// joined only by tram track, `OneWayReach` when a track's way blocks a forward hop, `NoWayBack`
+    /// when every forward hop reaches and a track's way blocks the way back, else `LinePath`.
     fn no_route(&mut self, id: u32, stops: &[u32]) -> u32 {
         let net = &self.w.net;
-        let kept_off = !net.stops_tram(stops) && stops.first().is_some_and(|&a| stops[1..].iter().any(|&b| net.node_ok(a) && net.node_ok(b) && !net.joined_by(a, b, false) && net.joined(a, b)));
+        let tram = net.stops_tram(stops);
+        let kept_off = !tram && stops.first().is_some_and(|&a| stops[1..].iter().any(|&b| net.node_ok(a) && net.node_ok(b) && !net.joined_by(a, b, false) && net.joined(a, b)));
         if kept_off {
             return self.refuse(Issue::TramTrack { line: id });
         }
-        if stops.len() >= 2 && self.w.net.route(stops, StopRules::NONE).is_some() {
-            return self.refuse(Issue::NoWayBack { line: id });
-        }
-        if stops.len() >= 2 && stops[1..].iter().any(|&b| self.one_way_blocks(&[stops[0]], b)) {
-            return self.refuse(Issue::OneWayReach { line: id });
+        if stops.len() >= 2 {
+            match self.first_blocked(stops, tram) {
+                Some((_, true)) => return self.refuse(Issue::OneWayReach { line: id }),
+                Some((_, false)) => return self.refuse(Issue::LinePath { line: id }),
+                None => {
+                    let rev: Vec<u32> = stops.iter().copied().rev().collect();
+                    if matches!(self.first_blocked(&rev, tram), Some((_, true))) {
+                        return self.refuse(Issue::NoWayBack { line: id });
+                    }
+                }
+            }
         }
         self.refuse(Issue::LinePath { line: id })
+    }
+
+    /// First neighbouring pair `k` in `order` with no `hop_reaches` respecting track ways, and
+    /// whether it does reach when track ways are ignored (true: a track's way is what blocks it).
+    fn first_blocked(&self, order: &[u32], tram: bool) -> Option<(usize, bool)> {
+        for (k, w) in order.windows(2).enumerate() {
+            if !self.hop_reaches(w[0], w[1], tram, true) {
+                return Some((k, self.hop_reaches(w[0], w[1], tram, false)));
+            }
+        }
+        None
     }
 
     /// T-5193: whether `station` is joined to `stops` at the track level when one-way track
@@ -1230,13 +1255,120 @@ impl TrackApi {
         }
     }
 
+    /// Tracks reachable from `t` across node `u`: stored `moves`, plus `turns` when `turns` is set
+    /// (at a `turn_end` in `hop_reaches`, plus same-track reversal on `one_way_single` when
+    /// `rev_one_way` is set so ignoring track ways recovers the turn `compile.rs` stripped), plus
+    /// opposite-side `one_way_single` links at an unusable node when `unusable` is set.
+    fn track_steps(
+        &self,
+        t: crate::track::compile::TrackId,
+        u: u32,
+        tram: bool,
+        turns: bool,
+        rev_one_way: bool,
+        unusable: bool,
+        mut visit: impl FnMut(crate::track::compile::TrackId),
+    ) {
+        let net = &self.w.net;
+        let track_ok = |tk: crate::track::compile::TrackId| -> bool {
+            let tr = net.track(tk);
+            tr.piece != u32::MAX && !net.edge_barred(tr.piece, tram)
+        };
+        let nt = net.node_compiled(u);
+        for &(a, b) in &nt.moves {
+            let ta = nt.ends[a as usize].track;
+            let tb = nt.ends[b as usize].track;
+            let next = if ta == t { Some(tb) } else if tb == t { Some(ta) } else { None };
+            if let Some(ntk) = next {
+                if track_ok(ntk) {
+                    visit(ntk);
+                }
+            }
+        }
+        if turns {
+            for &(a, b) in &nt.turns {
+                let ta = nt.ends[a as usize].track;
+                let tb = nt.ends[b as usize].track;
+                let next = if ta == t { Some(tb) } else if tb == t { Some(ta) } else { None };
+                if let Some(ntk) = next {
+                    if track_ok(ntk) {
+                        visit(ntk);
+                    }
+                }
+            }
+            if rev_one_way && net.one_way_single(net.track(t).piece) && track_ok(t) {
+                visit(t);
+            }
+        }
+        if unusable && net.node_unusable(u) != 0 {
+            let p = &net.node_ports[u as usize];
+            for x in nt.ends.iter().filter(|x| x.track == t) {
+                for y in &nt.ends {
+                    if p.side[y.port as usize] != p.side[x.port as usize]
+                        && (net.one_way_single(p.end[x.port as usize] >> 1) || net.one_way_single(p.end[y.port as usize] >> 1))
+                        && track_ok(y.track)
+                    {
+                        visit(y.track);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Directed reach from station `a` to station `b` over stored moves (R9) and stored turns at
+    /// `turn_end` nodes, respecting each track's `way` (R12) when `ways` is true.
+    fn hop_reaches(&self, a: u32, b: u32, tram: bool, ways: bool) -> bool {
+        use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
+        use std::collections::VecDeque;
+        let net = &self.w.net;
+        let targets = self.one_way_station_tracks(b, tram);
+        if targets.is_empty() {
+            return false;
+        }
+        if a == b {
+            return true;
+        }
+        let a_anchored = net.anchor_of(a).is_some();
+        let b_anchored = net.anchor_of(b).is_some();
+        let mut seen = vec![0u8; net.track_id_count()];
+        let mut queue: VecDeque<(TrackId, u8)> = VecDeque::new();
+        for t in self.one_way_station_tracks(a, tram) {
+            let tr = net.track(t);
+            let e = tr.piece as usize;
+            let allow = if ways { tr.way } else { WAY_AB | WAY_BA };
+            for dir in [WAY_AB, WAY_BA] {
+                let leaves_a = a_anchored || if dir == WAY_AB { net.edge_a[e] == a } else { net.edge_b[e] == a };
+                if leaves_a && allow & dir != 0 && seen[t.0 as usize] & dir == 0 {
+                    seen[t.0 as usize] |= dir;
+                    queue.push_back((t, dir));
+                }
+            }
+        }
+        while let Some((t, dir)) = queue.pop_front() {
+            let e = net.track(t).piece as usize;
+            let u = if dir == WAY_AB { net.edge_b[e] } else { net.edge_a[e] };
+            if (b_anchored || u == b) && targets.contains(&t) {
+                return true;
+            }
+            self.track_steps(t, u, tram, net.turn_end(u), !ways, !ways, |ntk| {
+                let ntr = net.track(ntk);
+                let ne = ntr.piece as usize;
+                let allow = if ways { ntr.way } else { WAY_AB | WAY_BA };
+                for ndir in [WAY_AB, WAY_BA] {
+                    let leaves_u = if ndir == WAY_AB { net.edge_a[ne] == u } else { net.edge_b[ne] == u };
+                    if leaves_u && allow & ndir != 0 && seen[ntk.0 as usize] & ndir == 0 {
+                        seen[ntk.0 as usize] |= ndir;
+                        queue.push_back((ntk, ndir));
+                    }
+                }
+            });
+        }
+        false
+    }
+
     fn one_way_component(&self, stops: &[u32], tram: bool) -> (Vec<bool>, bool) {
         use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
         let net = &self.w.net;
-        let track_ok = |t: TrackId| -> bool {
-            let tr = net.track(t);
-            tr.piece != u32::MAX && !net.edge_barred(tr.piece, tram)
-        };
         let mut seen = vec![false; net.track_id_count()];
         let mut queue: Vec<TrackId> = vec![];
         for &s in stops {
@@ -1255,33 +1387,12 @@ impl TrackApi {
             }
             let e = tr.piece;
             for u in [net.edge_a[e as usize], net.edge_b[e as usize]] {
-                let nt = net.node_compiled(u);
-                for &(a, b) in &nt.moves {
-                    let ta = nt.ends[a as usize].track;
-                    let tb = nt.ends[b as usize].track;
-                    let next = if ta == t { Some(tb) } else if tb == t { Some(ta) } else { None };
-                    if let Some(ntk) = next {
-                        if !seen[ntk.0 as usize] && track_ok(ntk) {
-                            seen[ntk.0 as usize] = true;
-                            queue.push(ntk);
-                        }
+                self.track_steps(t, u, tram, false, false, true, |ntk| {
+                    if !seen[ntk.0 as usize] {
+                        seen[ntk.0 as usize] = true;
+                        queue.push(ntk);
                     }
-                }
-                if net.node_unusable(u) != 0 {
-                    let p = &net.node_ports[u as usize];
-                    for x in nt.ends.iter().filter(|x| x.track == t) {
-                        for y in &nt.ends {
-                            if p.side[y.port as usize] != p.side[x.port as usize]
-                                && (net.one_way_single(p.end[x.port as usize] >> 1) || net.one_way_single(p.end[y.port as usize] >> 1))
-                                && !seen[y.track.0 as usize]
-                                && track_ok(y.track)
-                            {
-                                seen[y.track.0 as usize] = true;
-                                queue.push(y.track);
-                            }
-                        }
-                    }
-                }
+                });
             }
         }
         (seen, has_one_way)

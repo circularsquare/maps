@@ -198,7 +198,7 @@ class ClashAndTickTest(unittest.TestCase):
         found = [
             {"file": "trainworld/tools/x.py", "owners": ["t1", "t2"]},
             {"file": "trainworld/tools/y.py", "owners": ["unknown", "main"]},
-            {"file": "trainworld/sim/src/track/wasm/lines.rs", "owners": ["t1", "t2"], "fns": ["order_gaps", "order_fault"]},
+            {"file": "trainworld/sim/src/track/wasm/lines.rs", "owners": ["t1", "t2"], "fns": ["order_gap", "order_fault"]},
         ]
         told = set()
         with mock.patch.object(watch, "overlap", return_value=found):
@@ -206,7 +206,7 @@ class ClashAndTickTest(unittest.TestCase):
         self.assertEqual(len(got), 3)
         self.assertTrue(any("clash: tools/x.py changed by t1 and t2" in t and tids == ["T-1", "T-2", "T-3"] for t, tids in got))
         self.assertTrue(any("clash: tools/y.py changed by unknown and main" in t and tids == [] for t, tids in got))
-        self.assertTrue(any("clash: sim/src/track/wasm/lines.rs (order_gaps, order_fault) changed by t1 and t2" in t
+        self.assertTrue(any("clash: sim/src/track/wasm/lines.rs (order_gap, order_fault) changed by t1 and t2" in t
                             and tids == ["T-1", "T-2", "T-3"] for t, tids in got))
         with mock.patch.object(watch, "overlap", return_value=found):
             self.assertEqual(watch.clash_lines(told), [])

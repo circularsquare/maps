@@ -8,10 +8,11 @@ use crate::track::scans::{take, Scan, ALL};
 
 /// Each phase's most runs of each scan, in `ALL`'s order, each max(2n, n + 10) of the count n a passing run gave
 /// (2026-12-08: order 1 5 2 10 2 12, undo 0 3 0 1 2 0, drop end stop 1 5 0 6 2 7, service build 1 0 0 0 0 0;
-/// 2026-12-09: stop hover 0 0 0 0 0 4, stop click 1 6 0 6 4 11; 2026-12-10: sort 1 3 0 0 2 190). A change
+/// 2026-12-09: stop hover 0 0 0 0 0 4, stop click 1 6 0 6 4 11; 2026-12-10: sort 1 3 0 0 2 190, drag 0 0 0 10 0 10). A change
 /// that makes a figure fail on purpose resets it by the same rule, and its landing report gives the scan, the old and
 /// new count, and why the extra scans are real work and not a loop; a count that drops needs no change.
-const BUDGET: [(&str, [u32; ALL.len()]); 7] = [
+const BUDGET: [(&str, [u32; ALL.len()]); 8] = [
+    ("drag", [10, 10, 10, 20, 10, 20]),
     ("order", [11, 15, 12, 20, 12, 24]),
     ("undo", [10, 13, 10, 11, 12, 10]),
     ("drop end stop", [11, 15, 10, 16, 12, 17]),
@@ -48,11 +49,16 @@ fn edit_scans_real_nyc() {
     assert_eq!((l, old.len()), (1, 49), "the NYC save changed: pick the line again");
 
     take();
-    let t = std::time::Instant::now();
     let i = old.len() >> 1;
+    let t = std::time::Instant::now();
+    let hint = a.order_gap(l, i as u32, (i + 2) as u32);
+    assert!(hint == 1.0 || hint == 2.0, "drag hint for swap: {hint}");
+    assert_eq!(a.line_stops(l), old);
+    check("drag", t);
+
+    let t = std::time::Instant::now();
     let mut order = old.clone();
     order.swap(i, i + 1);
-    assert!(a.order_fault(&order).is_empty());
     assert_eq!(a.order_stops(l, &order), 0, "{}", a.issue_text());
     assert_eq!(a.line_stops(l), order);
     assert!(check("order", t)[Scan::Complexes as usize] > 0, "the edit's complex scan counted on this thread");

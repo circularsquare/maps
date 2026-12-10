@@ -464,8 +464,11 @@ function applyInner(op: EditOp): Applied {
     case "endLineAt":
       return { r: a.end_line_at(op.line, op.index) === 0 ? 0 : DROP_REFUSED };
     case "orderStops": {
-      const fault = [...a.order_fault(new Uint32Array(op.stops))];
-      return fault.length === 3 ? { r: ORDER_REFUSED, fault } : { r: a.order_stops(op.line, new Uint32Array(op.stops)) };
+      const stops = new Uint32Array(op.stops);
+      const r = a.order_stops(op.line, stops);
+      if (r === 0) return { r: 0 };
+      const fault = [...a.order_fault(stops)];
+      return fault.length === 3 ? { r: ORDER_REFUSED, fault } : { r };
     }
     case "sortStops":
       return { r: a.sort_stops(op.line) };

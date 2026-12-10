@@ -579,9 +579,9 @@ function RailLineInspector({ id }: { id: string }) {
   // the gaps picked hold for the world version they were picked in)
   const editingStops = tool.value === "line" && !!l && lineDraft.value.line === l.num;
   const [pendingAt, setPendingAt] = useState<{ v: number; gaps: number[] } | null>(null);
-  // T-2895, T-2920: a stop row being dragged to a new place: the stop, the gap it would drop into
-  // (before stop `gap`), and per-gap status from `order_gaps` (0 refused, 1 ok, 2 adds a reversal)
-  const [drag, setDrag] = useState<{ from: number; gap: number; gaps: number[] | null } | null>(null);
+  // T-2895, T-2920, T-6024: a stop row being dragged to a new place: the stop, the gap it would drop into
+  // (before stop `gap`), and per-gap status from `order_gap` (0 refused, 1 ok, 2 adds a reversal)
+  const [drag, setDrag] = useState<{ from: number; gap: number; gaps: (number | undefined)[] } | null>(null);
   const draggedRow = useRef(false);
   useEffect(() => setPendingAt(null), [l?.num, editingStops]);
   // T-3962: the stop whose track chip's list is open
@@ -736,16 +736,29 @@ function RailLineInspector({ id }: { id: string }) {
     if (!canDrag || e.button !== 0 || (e.target as Element | null)?.closest?.(".stop-hit, button")) return;
     if (loopEnds && (from === 0 || from === nStops - 1)) return;
     const x0 = e.clientX, y0 = e.clientY, touch = e.pointerType === "touch", pid = e.pointerId;
-    let on = false, done = false, gap = from, gaps: number[] | null = null;
+    let on = false, done = false, gap = from, inFlight = false;
+    const gaps: (number | undefined)[] = [];
+    // At most one `orderGap` in flight per drag so a fast drag never queues dry runs ahead of the drop.
+    const ask = (g: number) => {
+      if (done || inFlight || g === from || g === from + 1 || gaps[g] !== undefined) return;
+      inFlight = true;
+      void queryClock({ what: "orderGap", line: l.num, from, gap: g }).then((d) => {
+        inFlight = false;
+        if (done) return;
+        if (d && d.length > 0) {
+          gaps[g] = d[0];
+          setDrag({ from, gap, gaps: gaps.slice() });
+        }
+        if (gap !== g) ask(gap);
+      }).catch(() => {
+        inFlight = false;
+        if (!done && gap !== g) ask(gap);
+      });
+    };
     const start = () => {
       if (on || done) return;
       on = true;
-      setDrag({ from, gap, gaps });
-      void queryClock({ what: "orderGaps", line: l.num, from }).then((d) => {
-        if (done || !d) return;
-        gaps = Array.from(d);
-        setDrag({ from, gap, gaps });
-      }).catch(() => {});
+      setDrag({ from, gap, gaps: gaps.slice() });
     };
     const hold = touch ? window.setTimeout(start, 350) : 0;
     const cancelHold = () => { if (hold) clearTimeout(hold); };
@@ -769,7 +782,8 @@ function RailLineInspector({ id }: { id: string }) {
         const top = m.clientY - b.top < b.height / 2;
         gap = Math.min(nStops - loopEnds, Math.max(loopEnds, top !== flip ? k : k + 1));
       }
-      setDrag({ from, gap, gaps });
+      setDrag({ from, gap, gaps: gaps.slice() });
+      ask(gap);
     };
     const end = (u: PointerEvent | KeyboardEvent) => {
       if ("pointerId" in u && u.pointerId !== pid) return;
@@ -800,7 +814,7 @@ function RailLineInspector({ id }: { id: string }) {
     }
   };
   const moving = drag && drag.gap !== drag.from && drag.gap !== drag.from + 1 ? drag : null;
-  const gapState = moving ? (moving.gaps ? (moving.gaps[moving.gap] ?? 0) : 1) : 0;
+  const gapState = moving ? (moving.gaps[moving.gap] ?? 1) : 0;
   // the drop line on row `i`: over it for the gap above it as drawn, under the last row drawn for the gap past it;
   // refused gaps (gapState === 0) show no drop line (T-2920)
   const dropEdge = (i: number): "before" | "after" | "" => {
