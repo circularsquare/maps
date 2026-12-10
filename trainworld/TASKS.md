@@ -81,6 +81,12 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6012 [P2] {L:world-tooling} {after:T-5933} A curve change re-solves Japan's packs instead of rebuilding them
   - Context: Her 12-09 yes (asked by world data orch 16). Once T-5933 keeps the res-9 copies and joint files safe, a change to a country's commute curve can re-solve each pack's header (pack_gravity --keep-zones) and then rejoin, about 2 h for Japan instead of a ~15 h full rebuild. T-5999 closed for lack of those copies. About 40 lines in pipeline/.
   - Goal: One world_run.py step re-solves a country's pack headers and joins them, used by the next curve change.
+- T-6083 [P1] {L:world-tooling} One core setting for the world queue's jobs
+  - Context: Her 12-10: "could we make this a more dynamic process and like you can deliberately set it to 6 if u dont think ull want to run anything else in parallel, and 4 if u think u might want to use the 2 for something else". Today each of 120 queue jobs carries its own cores number.
+  - Goal: One number in notes/rebuildq.json sets the cores of every job that sizes to {cores}; the world orchestrator sets 6 or 4 on purpose.
+- T-6084 [P1] {L:world-tooling} 8800 starts outside any session
+  - Context: 12-10: restart_serve.py started serve.py detached but inside the calling session; when the app unloaded that idle session, 8800 died and Iraq's world run faulted at 15:36. Her: "yeah i think we should start 8800 through the same launcher the queu uses".
+  - Goal: restart_serve.py starts serve.py through start_hidden's WMI launcher, so closing or unloading any session never stops 8800.
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
