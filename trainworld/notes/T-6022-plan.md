@@ -1,6 +1,8 @@
 **Amended at landing (orchestrator 12-10 ~02:00, after the close check and the Opus review's fix 1):** on a line that
 runs once (one-way loop or balloon), a live waypoint stored on the return run moves to run 0 when an edit settles
-(`Network::settle_runs_once_vias`); it is never kept where nothing routes it. Only this plan's waypoint split is built
+(`Network::settle_runs_once_vias`); it is never kept where nothing routes it. Likewise a loop whose return lap can't be routed through its return-run
+waypoints shows broken instead of falling back to one-way-by-track (which drops them): her 12-09 rule, a waypoint she
+set stays or the line breaks (orchestrator's call at landing). Only this plan's waypoint split is built
 here; its one-way-stop split is T-6029 and T-6025's part is T-6040.
 
 # T-6022 plan: what the player sets on a normal line stays fixed
