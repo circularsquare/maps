@@ -2,7 +2,8 @@
 
 Written against master 7a18c03f1, after T-6034 (632a4f314) and T-6032 (4648d6327). Paths are under `trainworld/`.
 Sources: Fable cases 1, 4, 5 (artifacts/trainworld/review/instant-messaging-fable-2026-12-09.md), item A of
-artifacts/trainworld/review/messaging-unfiled-2026-12-10.md. Nothing was run.
+artifacts/trainworld/review/messaging-unfiled-2026-12-10.md. Nothing was run. Revised after Neon's check
+(notes/T-6036-check.md item 5 and its timeout and worker-access notes, all folded in).
 
 ## Simplest model and invariant
 - **The process that sees the event sends one message, through `inbox.send`, to the role `actions.owner` gives the
@@ -20,9 +21,17 @@ artifacts/trainworld/review/messaging-unfiled-2026-12-10.md. Nothing was run.
   to the owning role (the other role as fallback, then the unsent backlog, as inbox.send does today). Messages carry
   an automatic tag (`[report, automatic]`, `[spinning, automatic]`, `[load-invariants, automatic]`), ids and counts,
   and no worker-written text except a test filter clipped to 80 characters.
-- **A timeout is the report message with status `timeout`.** The run reports at most STOP_AFTER_MIN (5) after its
+- **A timeout is the report message with status `timeout`.** The run reports about STOP_AFTER_MIN (5) after its
   limit (worker_clock.py), and resuming or diagnosing needs that report, so a separate message at the limit would be a
-  second turn with nothing to act on yet.
+  second turn with nothing to act on yet. Known edges (check item 5), none worth a second message:
+  - The detached runners' `finally` cleanup (closing the session, `close_game`, `release_cores` up to 60 s) runs after
+    the deadline, so the message can come 5-6 minutes after the limit.
+  - A Gemini run that never got a conversation id before its limit falls into the "Stopped without a report" branch
+    and is sent as `failed`; the message still goes, and its report says why.
+  - A tw-builder's limit is enforced only at its next tool call, so a long Bash command can overrun it. Its report
+    reaches the live orchestrator directly (announce skips it); from a previous session the hook sends it as
+    `reported`, since a subagent's stop carries no status.
+  - A runner killed before its `finally` sends nothing; that absence is T-6038's quiet line.
 - **Why nothing simpler works:**
   - *agent_cargo.py sends itself at the third run.* It runs inside the worker's process, from the worker's own tree
     copy, which the worker can edit; it would read the pipe token, which T-6002 and T-6014 keep from workers
@@ -41,7 +50,9 @@ artifacts/trainworld/review/messaging-unfiled-2026-12-10.md. Nothing was run.
 - **tools/inbox.py:**
   - `live_sessions(tw)`: the session ids on both roles' Orchestrator lines (next_orchestrator.orchestrator_session).
   - A `send --role main|world <text>` command line: `send(text, roles=(role, other))`, prints the role reached or
-    "backlog". Already on the workers' refused list (worker_allowlist.py:72).
+    "backlog". Already on the workers' refused list (worker_allowlist.py:72). No `--tw` flag: it always uses
+    `twpaths.main()`, so a worker that runs `load-invariants.mjs run --record` gets `twpaths.Refused` (its child
+    inherits TW_WORKER_RUN) before any inbox file is opened.
 - **tools/reports.py:**
   - `Box.announce(rec, status=None)`: skips a rec whose session matches a live session (prefix rule of
     `Box.accepts`); else sends `[report, automatic] <name> (<task>) <status or "reported">: <id> |
@@ -53,9 +64,14 @@ artifacts/trainworld/review/messaging-unfiled-2026-12-10.md. Nothing was run.
   - `pump_spinning(run_dir, tree, name, task)`: reads the tree's `agent_cargo.runs_log`, `streaks(entries,
     run=run_dir.name)`, keeps filters at RERUN_SOFT or more; tags `filter, soft|hard`; sends each tag not in
     `run_dir/spinning-told.json`, then stores the current tags (a pass or a new run drops a tag, as `told` did).
-    Text: today's `spinning:` line with the tag in front, filter clipped. Roles from `task_roles(TW, task)`.
-  - `run`: `check()` calls it in the 2-second slot beside `pump_question`. At the end, `Box(...).announce(rec,
-    status)` right after the add (:936). `stop_runs` (:1097) sends nothing.
+    Text: today's `spinning:` line with the tag in front, filter clipped. Roles from
+    `task_roles(twpaths.main(), task)`, never the module's `TW` (gemini_agent.py:102, the checkout), so a
+    `testroot.make()` test reads its own TASKS.md.
+  - `run`: `check()` calls it in the 2-second slot beside `pump_question`. At the end, the report's Box is built on
+    `twpaths.main()` (:936 uses `TW` today; claude_agent.py:553 already uses `twpaths.main()`), then
+    `announce(rec, status)`. `stop_runs` (:1097) sends nothing.
+  - `Box.announce` uses `self.root` for both `inbox.live_sessions` and `inbox.send(..., tw=self.root)`, so
+    `reports.py --root` tests stay in their root.
 - **tools/claude_agent.py:** `run_until` takes a `tick` called on each 5-second wait; `run` passes `pump_spinning`
   for its run and tree, and announces after the add (:553) with its status.
 - **tools/builder.py `judge`:** once `bound_run` succeeds, `pump_spinning(run, tree, state name, state task)` inside
@@ -94,7 +110,8 @@ artifacts/trainworld/review/messaging-unfiled-2026-12-10.md. Nothing was run.
   file, two docstring paragraphs.
 - tools/tasks.py: `spinning`.
 - checks/load-invariants.mjs: the `tell.py` spawn.
-- Tests: test_watch.py `SpinningTest`; test_worker_allowlist.py `Spinning`; the `spinning_lines` half of test_builder.py
+- Tests: test_watch.py `SpinningTest`; test_worker_allowlist.py `Spinning` and its then unused `import watch` (:30,
+  which ruff in the gates would flag); the `spinning_lines` half of test_builder.py
   `test_spinning_sees_builder_run_folder...` (its `run_folder` and stale asserts stay).
 - After landing (orchestrator, gitignored): notes/watch-told-<8 hex>.json and the 19 notes/watch-told-spinning-*.json.
 
@@ -126,8 +143,9 @@ No overlap with running trees (t6028, t6027). T-6035 and T-6037 plans touch othe
 - test_gemini_agent.py: `pump_spinning` sends once at 3, nothing at 4, once at 6 with "refuses", nothing after the
   refused row or a pass, and runs tagged with another run folder don't count (cases of the two deleted tests). A run
   ending with status timeout announces once with "timeout" and the report id, and no report text.
-- test_claude_agent.py: a run that passes its limit announces once with "timeout" (fixture:
-  `test_a_held_report_is_a_message_and_only_time_ends_the_session`, :149, which already drives `run` to the limit).
+- test_claude_agent.py: the fake `run_until` in `test_second_hold_ends_claude_run_with_report_and_reason` (:291, its
+  definition at :296) takes `tick=None`, or that test breaks. New test copied from it: a fake `run_until` that returns
+  (None, True) drives `run` to the limit, and the run announces once with "timeout" and the report id.
 - test_builder.py: three failing runs logged under the builder's run folder, then one builder call sends one message;
   an exception inside `pump_spinning` leaves that call's verdict as it was. Hook (`run_stop` there): a stop from a
   registered session that is not on an Orchestrator line announces; one from the live orchestrator's session doesn't.
