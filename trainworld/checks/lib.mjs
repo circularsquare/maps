@@ -7,7 +7,7 @@ import { readdir, mkdtemp, mkdir, rm, stat } from 'node:fs/promises';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, isAbsolute, join } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { corePlan, chromeAffinity, watchChrome, workersInit } from './cores.mjs';
@@ -291,7 +291,19 @@ export async function bundleDemandWorker(name) {
   const compiled = join(dir, 'demand-worker.mjs'), wrapper = join(dir, 'worker-adapter.mjs');
   const wasm = fileURLToPath(new URL('../app/src/wasm/demand/sim_bg.wasm', import.meta.url));
   const { rolldown } = await import(pathToFileURL(join(HERE, '../app/node_modules/rolldown/dist/index.mjs')).href);
-  const bundle = await rolldown({ input: fileURLToPath(new URL('../app/src/workers/demand.worker.ts', import.meta.url)), platform: 'browser', transform: { define: { 'import.meta.env.DEV': 'false', 'import.meta.glob': '(() => ({}))' } } });
+  // Rolldown has no Vite `?url` loader; demand.worker.ts imports sim_bg.wasm?url for initWasmWithMax.
+  const urlPlugin = {
+    name: 'vite-url',
+    resolveId(id, importer) {
+      if (!id.endsWith('?url')) return null;
+      return '\0url:' + resolve(importer ? dirname(importer) : HERE, id.slice(0, -4));
+    },
+    load(id) {
+      if (!id.startsWith('\0url:')) return null;
+      return `export default ${JSON.stringify(pathToFileURL(id.slice(5)).href)};`;
+    },
+  };
+  const bundle = await rolldown({ input: fileURLToPath(new URL('../app/src/workers/demand.worker.ts', import.meta.url)), platform: 'browser', plugins: [urlPlugin], transform: { define: { 'import.meta.env.DEV': 'false', 'import.meta.glob': '(() => ({}))' } } });
   await bundle.write({ file: compiled, format: 'esm', codeSplitting: false });
   await bundle.close();
   writeFileSync(wrapper, `import {parentPort} from 'node:worker_threads';
