@@ -14,6 +14,12 @@ with no cut. The builds never read it: they draw from `plan_units` and cut whate
 Every reader wants either "what the build will draw" or "this row's land as its units say". Both are a function of
 the units and today's packs, and no reader needs the packs as they stood at plan time.
 
+## What the player will see
+
+Nothing directly. Nine held redraws (Peru, Ukraine's Kyiv, and the zone edits for Germany, India, Bolivia, Pakistan,
+China and Cambodia) and the Bangladesh and Dagestan plan edits can run again, so those zone changes reach a later
+publish.
+
 ## What each reader needs
 
 | Reader | Needs | Derived from today's units and packs |
