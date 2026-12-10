@@ -1,6 +1,6 @@
 # T-5998 plan: trips leaving the country are split by destination country
 
-Written 12-09 against master 079f62eae, read only. Paths are under `trainworld/`. Nothing here was run.
+Written 12-09 against master 079f62eae, read only; revised 12-10 with Neon's check fixes 1 and 2 (notes/T-5998-check.md). Paths are under `trainworld/`. Nothing here was run.
 
 ## Simplest model and invariant
 - **What elsewhere is today.** A place's `leaving_by` (market.rs `corridors_of`) is its row's `dep` (every long-trip
@@ -10,9 +10,13 @@ Written 12-09 against master 079f62eae, read only. Paths are under `trainworld/`
 - **Invariant:** a place's elsewhere trips to country c are `r_c = dep_c - to_c`, where `dep_c` is the part of its
   departures whose normaliser terms lie in c's field cells, and `to_c` is its `to_places` trips with places in c.
   - `elsewhere_c = max(0, r_c)`; domestic is the place's own country, international the rest.
-  - `unknown = (the game's elsewhere) - sum of elsewhere_c`. It is 0 when no `r_c` is negative and the row is current;
-    otherwise it is exactly the negative `r_c` (zoned places in c draw more than the field sends to c) plus any row
-    staleness, and both are printed by name.
+  - What doesn't fit is two figures, never one signed number (Neon check fix 1), so neither can cancel the other when
+    packs are summed:
+    - `short = sum of min(0, r_c)`, always <= 0: zoned places in c draw more than the field sends to c (the
+      countries named with their sizes);
+    - `unknown = (the game's elsewhere) - sum of elsewhere_c - short = leaving_by - sum of r_c`: a row older than its
+      zone file, or the place's floor at 0. It is 0 when the row is current and the place isn't floored.
+  - Domestic + international + short + unknown = the game's elsewhere, exactly.
 - **Stored once:** the per-country parts come from the same `Field.normalisers` sum the zone file stores, and are
   refused at read when, zone by zone, `g * sum(ng parts) + t * sum(nt parts)` differs from the zone's stored
   departures (`Zone.dep`) by more than 1e-6 relative (twice the 7-digit rounding of `zone_ng` and of the parts).
@@ -36,14 +40,16 @@ Written 12-09 against master 079f62eae, read only. Paths are under `trainworld/`
 - **pipeline/country_parts.py** (new): `country_parts.py <id ...> [--out DIR]`, default `data/work/country_parts`.
   Per pack, `zone_centres`, then `normalisers(by_country=True)` per zone. Writes `<id>.json`: `zone`, `countries`
   (iso2 of `wf.countries`), `ng` and `nt` per zone in zone-file order as `[country index, value]` pairs, values at
-  7 significant digits (as `zone_ng`), exact zeros left out. No check of its own: trip_bands' read is the one check.
+  7 significant digits (as `zone_ng`), exact zeros left out. The document is made by one pure function,
+  `parts_doc(cid, countries, ng_parts, nt_parts)`, so the test can check its shape without the world field. No
+  check of its own: trip_bands' read is the one check.
   No registry lock (it writes nothing the registry lock guards).
 - **sim/src/demand/intercity/market.rs**: move `corridor_table`'s `known` (the rule's trips across a moved border, else
   the corridor's) into `Market::known_trips(prep, i, j)` (i <= j, as the loop calls it). `corridor_table` calls it.
 - **sim/src/demand/intercity/api.rs**
-  - `CountryParts` (Deserialize: `countries`, `ng`, `nt`) and `ElsewhereSplit` (`home`, `by_country` as
-    `max(0, r_c) * lw` largest first, `short` as the negative `r_c * lw`, `unknown`, and `zones_dep` beside `row_dep`
-    for the explanation).
+  - `CountryParts` (Deserialize: `zone`, `countries`, `ng`, `nt`) and `ElsewhereSplit` (`home`, `by_country` as
+    `max(0, r_c) * lw` largest first, `short_by` as each negative `r_c * lw` by country, `short` their sum, `unknown`,
+    and `zones_dep` beside `row_dep` for the explanation).
   - `IntercityApi::place_elsewhere_split(place, day, &CountryParts) -> Result<ElsewhereSplit, String>`:
     - Err when the part count differs from the place's zone span (`place_spans`), or a zone fails the 1e-6 check
       above; the message names the place and `python pipeline/country_parts.py <id>`, and
@@ -51,21 +57,29 @@ Written 12-09 against master 079f62eae, read only. Paths are under `trainworld/`
     - `dep_c = sum over zones of g*ng_c + t*nt_c`; `to_c` sums `known_trips` over places with rows by
       `m.countries[places[q].country]`, the place's own pair counted twice, as `corridor_table` counts it; `lw` as
       `place_trip_bands` (:122).
-    - `unknown = lw * leaving_by[place] - sum of by_country`, so the three parts add up to `place_trip_bands().elsewhere`.
+    - `short = lw * sum of min(0, r_c)`; `unknown = lw * (leaving_by[place] - sum of r_c)`, so domestic,
+      international, short and unknown add up to `place_trip_bands().elsewhere`.
   - `place_trip_bands` and `PlaceTripBands` are unchanged; the api.rs:87 and :178 doc lines point to the new function.
 - **sim/src/bin/trip_bands.rs**
   - `--country-parts DIR`: reads `<DIR>/<id>.json` per pack; a missing file or an Err exits 1 with its message.
-  - `PackCounts.elsewhere: f64` becomes `elsewhere: [f64; 2]` (by `SCOPES`), `elsewhere_unknown: f64` and
-    `elsewhere_by: BTreeMap<String, f64>`. Without the flag, all of it is `elsewhere_unknown`, as today's single line.
-  - `unbanded`: each scope's view adds its own elsewhere to long and total; both adds the two scopes and the unknown.
-  - JSON: each view's `totals_per_resident.elsewhere` is its scope's (both: the whole); both also gets
-    `elsewhere_unknown`; each pack gets `elsewhere_by_country`. CSV: one elsewhere row per scope plus `unknown`.
-    Table: an `elsewhere` line in every view, `unknown` in both. The stderr line adds row dep, zones' dep and `short`.
-  - `add_from` sums all three.
+  - `PackCounts.elsewhere: f64` becomes `elsewhere: [f64; 2]` (by `SCOPES`), `elsewhere_short: f64` (<= 0),
+    `elsewhere_unknown: f64` (>= 0 in practice), `elsewhere_by` and `short_by` (`BTreeMap<String, f64>`). Without the
+    flag, all of it is `elsewhere_unknown`, as today's single line.
+  - `unbanded`: each scope's view adds its own elsewhere to long and total; both adds the two scopes, short and unknown
+    (the game's whole elsewhere, as today).
+  - JSON: each view's `totals_per_resident.elsewhere` is its scope's split figure only; both's is domestic +
+    international (no short, no unknown), and both also gets `elsewhere_short` and `elsewhere_unknown`, so no figure
+    holds another. Each pack gets `elsewhere_by_country` and `elsewhere_short_by_country`. CSV: one elsewhere row per
+    scope plus `short` and `unknown`. Table: an `elsewhere` line in every view, `short` and `unknown` in both. The
+    stderr line adds row dep and zones' dep.
+  - `add_from` sums each field on its own (short with short, unknown with unknown), so a pack's short never cancels
+    another's unknown.
 - **pipeline/survey_targets.py `compare`**: a row whose band is every distance (edges[0] to the open top: the abroad
-  rows) adds its scope's elsewhere to the game figure. A banded row prints its scope's elsewhere as `no band`. Every
-  row prints `no country` (both's `elsewhere_unknown`) with its size, and its share of the game figure. The docstring
-  drops "no destination country".
+  rows) adds its scope's elsewhere to the game figure. A banded row prints its scope's split elsewhere as `no band`
+  (for both: domestic + international, which excludes short and unknown, so nothing shows twice). Every row then
+  prints `over-counted` (both's `elsewhere_short`, naming its countries) and `no country` (both's
+  `elsewhere_unknown`), each with its size and its share of the game figure, on their own. The docstring drops "no
+  destination country".
 
 ## Readers, from a search
 - **`PackCounts.elsewhere`** (owner trip_bands.rs): trip_bands.rs:67-68, :89, :101-107, :121, :140-142, :157, :168-169, :186-187.
@@ -101,7 +115,8 @@ new pipeline script change. No player text, no changelog item.
 
 ## Production files
 - sim/src/demand/intercity/api.rs, market.rs, tests.rs; sim/src/bin/trip_bands.rs
-- pipeline/market_zones.py, pipeline/country_parts.py (new), pipeline/survey_targets.py, pipeline/test_survey_targets.py
+- pipeline/market_zones.py, pipeline/country_parts.py (new), pipeline/test_country_parts.py (new),
+  pipeline/survey_targets.py, pipeline/test_survey_targets.py
 - docs/code-map.md (trip_bands and survey_targets lines, country_parts.py added), docs/data-register.md:351 (one clause)
 - notes/T-5998.md
 
@@ -113,16 +128,26 @@ new pipeline script change. No player text, no changelog item.
   It must show:
   - with every `r_c` positive, `unknown` is 0 to 1e-9 relative (dep_c sums to dep, to_c to `to_places`);
   - CC's elsewhere is exactly `lw * sum of g*ng_CC + t*nt_CC` (no place, so no `to_CC`);
-  - with AA's parts cut so `r_AA` is negative, AA is in `short`, its elsewhere is 0, and `unknown` equals `r_AA * lw`;
+  - with AA's parts cut so `r_AA` is negative, AA is in `short_by`, its elsewhere is 0, `short` equals `r_AA * lw`,
+    and `unknown` stays 0;
   - parts scaled by 1.01 in one zone give the Err naming the place.
 - **t4199 and t4632** (leaving_by to the bit) pass unchanged: `known_trips` moved nothing.
 - **test_survey_targets.py:** the fixture gets per-scope `elsewhere` and both's `elsewhere_unknown`; it must show an
-  abroad row's game figure including international elsewhere, a banded row's `no band` line, and the `no country`
-  line. The 12-line count changes to whatever the new lines make.
+  abroad row's game figure including international elsewhere, a banded `both` row whose `no band` figure excludes
+  short and unknown, and separate `over-counted` and `no country` lines (a fixture with both non-zero). The 12-line
+  count changes to whatever the new lines make.
+- **pipeline/test_country_parts.py** (new, Neon check fix 2; puts pipeline/ on `sys.path` itself, as
+  test_survey_targets.py does, so it runs alone). A `Field` made with `object.__new__` and a tiny fake `wf`: a few r3
+  cells in two countries, all beyond `W.MID_KM` (so `normalisers` takes only its far branch and needs no children),
+  `off[country]` true (no pull arrays), a 2x2 `floor`. It must show:
+  - `normalisers(..., by_country=True)`: the parts sum to the `ng` and `nt` it returns (1e-12 relative), each part
+    sits at the right country index, and `ng`, `nt` equal a call without `by_country`;
+  - `parts_doc` writes exactly the keys `CountryParts` reads (`zone`, `countries`, `ng`, `nt`), per zone a list of
+    `[int, float]` pairs, values at 7 significant digits, exact zeros left out.
 - Done (worker; a new pipeline script that writes is not a worker form, so nothing real is run):
   - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --demand`
   - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py cargo build --features demand --bin trip_bands`
-  - `venv/Scripts/python.exe -m unittest trainworld/pipeline/test_survey_targets.py trainworld/pipeline/test_market_tourism.py`
+  - `venv/Scripts/python.exe -m unittest trainworld/pipeline/test_survey_targets.py trainworld/pipeline/test_country_parts.py trainworld/pipeline/test_market_tourism.py`
   - `venv/Scripts/python.exe -m py_compile trainworld/pipeline/country_parts.py trainworld/pipeline/market_zones.py`
   - `node trainworld/checks/gates.mjs --change tooling`
 - Budget: "Trip figures, sim" without `--full`, no figure diff (no game figure moves).
@@ -133,20 +158,25 @@ Run after Japan's in-flight join, so its zone files are current. No market-row r
 2. `trip_bands --json --day average --country-parts data/work/country_parts <ids>`. A pack refused as older than its
    sources: `python pipeline/market_zones.py <ids>` (its usual zone and row rebuild), then step 1 again for those.
 3. `python pipeline/survey_targets.py compare <json> --country JP --scope domestic`, `--scope international`; FR `both`.
-   Record domestic, international and unknown elsewhere in notes/T-5998.md. Stop rule: the unknown line beside T-5975's
-   5.2% (Japan) and 16.4% (France); any `short` country is named there with its size.
+   Record domestic, international, over-counted and no-country elsewhere in notes/T-5998.md. Stop rule: the
+   over-counted and no-country lines beside T-5975's 5.2% (Japan) and 16.4% (France) elsewhere; each over-counted
+   country named with its size.
 
 ## Estimate and builder
 - Similar landings: T-5975 62 min (+158/-131), T-5976 45 min (+155/-148), T-5849 72 min (+622) (launches.jsonl:494,
   :573, :581; landings.jsonl:320, :394, :400).
-- About 280 lines across Rust and Python: **75-90 min**. If it runs long, split at the parts file: the Python script
-  and `normalisers` first, the Rust read and compare second.
+- About 330 lines across Rust and Python, with the check's two fixes: **80-90 min**. If it runs long, split at the
+  parts file: the Python script, `normalisers` and test_country_parts.py first, the Rust read and compare second.
 - **Builder: Claude Opus.** Not tooling alone: it adds a sim API and a pipeline step whose wrong answer would be quiet
   (a mis-signed residual reads as plausible).
 
+## Summary
+- Edit time ok.
+- Derived state: the data/work parts files, checked against stored zone departures at read, never repaired.
+- Visible: nothing.
+- Neon check (notes/T-5998-check.md) folded in: fix 1, short and unknown as two separate figures that never cancel,
+  and `no band` excluding both; fix 2, test_country_parts.py for the parts sums and the file shape.
+- Gaps: banding elsewhere by distance is not done (a residual by band mixes place-centre and zone distances); the
+  NTTO by-destination rows still need trip_bands split by destination for banded trips too (T-5960's US work).
+
 VERDICT: simplest
-edit time ok
-derived state: the data/work parts files, checked against stored zone departures at read, never repaired
-visible: nothing
-gaps: banding elsewhere by distance is not done (a residual by band mixes place-centre and zone distances); the NTTO
-by-destination rows still need trip_bands split by destination for banded trips too (T-5960's US work)
