@@ -344,6 +344,24 @@ class Publishable(Scratch):
         problems = self.deploy().preflight(str(self.r.p / "dist"), allow_dirty=True, app=str(app))[0]
         self.assertFalse(any("once shipped" in p for p in problems), problems)
 
+    def test_deploy_skip_data_without_freeze_checks_r2_not_shipped(self):
+        # Hotfix tree without frozen.json or pipeline/zones_shipped.json: --skip-data checks R2 instead.
+        (self.r.p / "pipeline/zones_shipped.json").unlink()
+        self.r.registry(["a", "b"])
+        app = self.r.p / "app"
+        self.inside(app)
+        d = self.dist()
+        deploy = self.deploy()
+        on_r2 = {z + x for z in "ab" for x in freeze.ZONE_FILES} | {"outlines.json", "market-drives.bin"}
+        with mock.patch.object(deploy, "r2_files", lambda v: on_r2):
+            problems = deploy.preflight(str(d), allow_dirty=True, app=str(app), r2_version="v-test")[0]
+        self.assertFalse(any("zones_shipped" in p or "once shipped" in p or "on R2" in p for p in problems), problems)
+        with mock.patch.object(deploy, "r2_files", lambda v: on_r2 - {"b.bin"}):
+            problems = deploy.preflight(str(d), allow_dirty=True, app=str(app), r2_version="v-test")[0]
+        self.assertTrue(any("b.bin" in p and "on R2 at v-test" in p for p in problems), problems)
+        problems = deploy.preflight(str(d), allow_dirty=True, app=str(app))[0]
+        self.assertTrue(any("zones_shipped.json" in p for p in problems), problems)
+
 
 class Carry(Scratch):
     """S3: a freeze carries a pending zone's last frozen files and entries beside the working state."""

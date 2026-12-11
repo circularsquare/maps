@@ -211,7 +211,7 @@ def preflight(dist, allow_dirty, app=None, r2_version=None):
 
     reg, rows = pack_integrity.load_game(game=os.path.join(frozen["freeze"], "game") if frozen else os.path.join(app, "src", "game"))
     ids = [c["id"] for c in reg["cities"]]
-    if not frozen:  # a build on live data/packs: the same rule as a freeze's, on the app's registry
+    if not frozen and not r2_version:  # a build uploading live data/packs: the same rule as a freeze's, on the app's registry
         root = os.path.dirname(app)
         base = freeze.baseline(root)
         got = freeze.classify(set(ids), root, base)
