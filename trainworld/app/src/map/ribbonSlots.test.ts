@@ -43,8 +43,9 @@ const fwd = (e: number) => e << 1, rev = (e: number) => (e << 1) | 1;
 const strokesOf = (l: BandLine): SlotStroke[] => [...l.path, ...(l.back ?? [])].map((p, k) => ({ e: p >> 1, w0: 0, w1: 1, rev: (p & 1) === 1, stretch: k }));
 
 interface Run { n: Net; lines: BandLine[]; strokes: Map<number, SlotStroke[]>; order: Map<number, number[]>; read: RibbonRead; st: SlotState; out: Map<number, LineSlots> }
-const run = (n: Net, lines: BandLine[], strokes = new Map(lines.map((l) => [l.id, strokesOf(l)]))): Run => {
-  const { order, ribbon: read } = lineBands(lines, n.edges, n.pts, { state: newBandState() });
+/** (`pitch`: T-6163's packs judged at this pitch, local units, in place of the zoom-15 one) */
+const run = (n: Net, lines: BandLine[], strokes = new Map(lines.map((l) => [l.id, strokesOf(l)])), pitch?: number): Run => {
+  const { order, ribbon } = lineBands(lines, n.edges, n.pts, { state: newBandState() }), read = pitch === undefined ? ribbon : { ...ribbon, pitch };
   const st = newSlotState();
   const out = ribbonSlots(strokes, read, n.pts, n.ends, (e) => n.len.get(e)!, st, true).lines;
   return { n, lines, strokes, order, read, st, out };
@@ -490,15 +491,17 @@ const middles = (r: Run, id: number, yAt: (x: number) => number, at = 0) => {
 // ---- 14. Her rule (T-6147, 12-11): "lines sitting 20 m off their tracks is fine and desired as long as there are other
 // lines that are drawn in the way". Two straight tracks 18 m apart for 900 m (beside: CORRIDOR_M): one line on each fits
 // on its own track (a band's pitch at FIT_ZOOM is 16.4 m on the equator), so each is drawn there; four on each do not, so
-// the eight are one ribbon round the tracks' mean.
-for (const per of [1, 4]) {
+// the eight are one ribbon round the tracks' mean. T-6163: with one line each at a pitch of 20 m they do not fit either.
+for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
   const ys = [0, 18], n = net(ys.map((y, k) => [k + 1, 2 * k + 1, 2 * k + 2, [[0, y], [900, y]]] as [number, number, number, Pt[]]));
-  const lines: BandLine[] = Array.from({ length: 2 * per }, (_, k) => ({ id: k + 1, ok: true, path: [fwd((k % 2) + 1)] }));
-  const r = run(n, lines);
-  checkAll(r, `fit ${per}`);
-  for (const l of lines) for (const k of middles(r, l.id, () => (per === 1 ? ys[(l.id - 1) % 2] : 9))) {
-    assert(Math.abs(k.mid - k.want) < 1e-3, `fit: ${per} line(s) a track, line ${l.id}'s middle ${k.mid.toFixed(3)} m north at ${k.x.toFixed(1)} m is ${per === 1 ? "its own track" : "the tracks' mean"} ${k.want}`);
-    if (per === 1) assert(Math.abs(k.v) < TOL, `fit: line ${l.id} alone on its track has no slot (${k.v.toFixed(3)})`);
+  const lines: BandLine[] = Array.from({ length: 2 * per! }, (_, k) => ({ id: k + 1, ok: true, path: [fwd((k % 2) + 1)] }));
+  const r = run(n, lines, undefined, pitch), own = per === 1 && !pitch;
+  assert(!pitch || r.read.pitch === pitch, `fit: the pack is on here (a dev build), at pitch ${r.read.pitch}`);
+  checkAll(r, `fit ${per} at ${pitch ?? "zoom 15"}`);
+  for (const l of lines) for (const k of middles(r, l.id, () => (own ? ys[(l.id - 1) % 2] : 9))) {
+    assert(Math.abs(k.mid - k.want) < 1e-3, `fit: ${per} line(s) a track at pitch ${pitch ?? "zoom 15"}, line ${l.id}'s middle ${k.mid.toFixed(3)} m north at ${k.x.toFixed(1)} m is ${own ? "its own track" : "the tracks' mean"} ${k.want}`);
+    if (own) assert(Math.abs(k.v) < TOL, `fit: line ${l.id} alone on its track has no slot (${k.v.toFixed(3)})`);
+    else if (per === 1) assert(Math.abs(Math.abs(k.v) - BAND_SHARE / 2) < TOL, `fit: line ${l.id} at pitch ${pitch} has a slot of two (${k.v.toFixed(3)})`);
     checked++;
   }
 }
@@ -579,6 +582,80 @@ for (const per of [1, 4]) {
     const seq = [...new Set(code & 1 ? ids.reverse() : ids)].join(" ");
     if (!first) first = seq;
     assert(seq === first, `W 4th St: track ${e} sample ${i} reads the lines in order ${seq}, not ${first} as elsewhere`);
+    checked++;
+  }
+}
+
+// ---- 19. Times Sq north end (T-6163, her 12-11 "yellow line wiggle" on the day-506 save), at z15.5's pitch in New York
+// (8.8 m): four tracks straight and side by side for 200 m, two lines each, Q/W at 0, N/R 12 m north, 2/3 27 m, 1/1X 35 m
+// (its track cut 22 m before the splay); then N/R splays 0.25 m a metre off Q/W, 2/3 and 1/1X 0.6 m a metre. Where a
+// line moves between packs of one walk (the same lines drawn beside each other both sides), its drawn place at a line
+// width of 11 m and of 27 m (z15.5 and z14) stays between the packs' places, within a metre (the packs themselves move
+// with the tracks): nothing swings out and back. (Where a walk ends with its lines still packed, as N/R's does at 30 m
+// from 2/3, a line still eases on its own: notes/T-6163-design.md, T-6181.)
+{
+  const n = net([
+    [1, 1, 2, [[0, 0], [700, 0]]], [2, 3, 4, [[0, 12], [200, 12], [700, 137]]],
+    [3, 5, 6, [[0, 27], [200, 27], [700, 327]]], [4, 7, 8, [[0, 35], [178, 35]]], [5, 8, 9, [[178, 35], [200, 35], [700, 335]]],
+  ]);
+  const lines: BandLine[] = [1, 2, 3, 4, 5, 6, 7, 8].map((id) => ({ id, ok: true, path: id < 7 ? [fwd((id + 1) >> 1)] : [fwd(4), fwd(5)] }));
+  const r = run(n, lines, undefined, 8.8);
+  checkAll(r, "Times Sq north");
+  let moves = 0;
+  for (const l of lines) r.strokes.get(l.id)!.forEach((s, at) => {
+    // (per knot: its metres and shift, its pack where clear of eases, and the lines of the walk just before and after it)
+    const S = r.read.samples.get(s.e)!, o = r.out.get(l.id)!, walkAt = (f: number) => {
+      const code = r.read.at(s.e, Math.max(0, Math.min(S.n - 1, Math.floor(f * S.n))));
+      return [...new Set(code < 0 ? [] : Array.from(r.read.ids(code >> 1)))].sort().join();
+    };
+    const ks = knotsOf(o, at).map((k) => {
+      const mix = trafficKnot(o, k.t);
+      return { ...k, rib: k.rec >= 0 && mix.length === 1 ? mix[0].rib : -1, before: walkAt(k.f - 1e-6), after: walkAt(k.f + 1e-6) };
+    });
+    for (let i = 1; i < ks.length; ) {
+      if (ks[i].rib >= 0) { i++; continue; }
+      let j = i;
+      while (j < ks.length && ks[j].rib < 0) j++;
+      const A = ks[i - 1], B = ks[j];
+      if (B && A.rib !== B.rib && A.before === B.after && A.after === B.before) {
+        moves++;
+        for (const lw of [11, 27]) {
+          const drawn = (k: { m: number; v: number }) => k.m + k.v * lw, a = drawn(A), b = drawn(B);
+          for (let q = i; q < j; q++) {
+            assert(drawn(ks[q]) >= Math.min(a, b) - 1 && drawn(ks[q]) <= Math.max(a, b) + 1, `Times Sq north: line ${l.id} at a line width of ${lw} m stays between ${a.toFixed(2)} and ${b.toFixed(2)} m off its track as it moves between packs (${drawn(ks[q]).toFixed(2)} at ${ks[q].f.toFixed(3)} along piece ${s.e})`);
+            checked++;
+          }
+        }
+      }
+      i = j;
+    }
+  });
+  assert(moves > 0, `Times Sq north: some line moves between packs of one walk`);
+}
+
+// ---- 20. A splay inside one walk (T-6163): track 1 straight, line 1; track 2 8 m north, line 2, splaying to 26 m over
+// 300-450 m (beside all the way). At the pitch the packs are judged at, the two are one pack while they would overlap and
+// each on its own track after, so each line is drawn where the pack puts it at every place, within a metre (the samples
+// are 25 m apart), and moves to its own track over no more than two samples: the pack moves with the tracks, with no ease
+// of a line's own.
+{
+  const d = (x: number) => (x <= 300 ? 8 : x >= 450 ? 26 : 8 + (x - 300) * 0.12);
+  const n = net([[1, 1, 2, [[0, 0], [900, 0]]], [2, 3, 4, [[0, 8], [300, 8], [450, 26], [900, 26]]]]);
+  const lines: BandLine[] = [1, 2].map((id) => ({ id, ok: true, path: [fwd(id)] }));
+  const r = run(n, lines), P = r.read.pitch, lw = P / BAND_SHARE;
+  assert(P < Infinity, `splay in one walk: the pack is on here (a dev build)`);
+  checkAll(r, "splay in one walk");
+  for (const l of lines) {
+    const ks = knotsOf(r.out.get(l.id)!, 0), L = r.n.len.get(l.id)!, s = l.id === 1 ? -1 : 1;
+    let moving: number[] = [];
+    for (const k of ks) {
+      const { p, u } = pointOn(r.n, l.id, k.f), x = p[0], want = (s * Math.max(0, P - d(x))) / 2, got = (k.m + k.v * lw) * u[0];
+      assert(Math.abs(got - want) < 1, `splay in one walk: line ${l.id} at ${x.toFixed(1)} m is drawn ${got.toFixed(2)} m north of its track, where the pack puts it ${want.toFixed(2)} m`);
+      if (Math.abs(k.v - ks[0].v) > TOL && Math.abs(k.v - ks[ks.length - 1].v) > TOL) moving.push(k.f * L);
+      checked++;
+    }
+    moving = moving.length ? [Math.min(...moving), Math.max(...moving)] : [0, 0];
+    assert(moving[1] - moving[0] <= 50, `splay in one walk: line ${l.id} moves to its own track over ${(moving[1] - moving[0]).toFixed(1)} m (${moving.map((m) => m.toFixed(1)).join(" to ")})`);
     checked++;
   }
 }

@@ -34,6 +34,11 @@ export const BAND_RAMP_M = 30;
 export const CORRIDOR_MIN_M = 200;
 /** a band's shift is stored as a share of this many line widths (`Strokes.band`, Int16 normalised) */
 export const BAND_RANGE = 16;
+/** a ribbon wider than this (m, outermost centre lines) is a throat or yard, not a trunk: its tracks
+ * are left as they are (a four-track trunk is 8 m across; the Long Island Rail Road's main line with
+ * the Port Washington branch beside it at Woodside, seventeen lines on the real New York save, 58 m). It also keeps
+ * a line's metres to its middle inside what `Strokes.band` stores (BAND_M_RANGE) */
+export const SPAN_M = 70;
 /** and the metres from its track to its ribbon's middle as a share of this many (SPAN_M halved, with room) */
 export const BAND_M_RANGE = 64;
 /** numbers per segment of `Strokes.band`: the shift at its start and end, `1 - width share` at both,

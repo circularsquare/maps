@@ -12,21 +12,21 @@
 // CORRIDOR_MIN_M dropped (`steadyBeside`), so edges cut at different places on two tracks do not make a
 // line step sideways.
 
-import { BAND_SHARE, CORRIDORS, type BandEdge } from "./bandConstants";
+import { BAND_SHARE, CORRIDORS, SPAN_M, type BandEdge } from "./bandConstants";
 import { BACK_KEY, expandRuns, outWay, turnedAt, type BandLine, type BandRun } from "./bandRuns";
 import { besideSamples, newBesideState, shiftBeside, steadyBeside, type Beside, type BesideState, type EdgeSamples } from "./corridors";
 import { kAtY, unitPerPxAt } from "./geo";
 import type { RibbonPlace, RibbonRead } from "./ribbonSlots";
 import { LINE_PX } from "./strokeWidth";
 
-/** a ribbon wider than this (m, outermost centre lines) is a throat or yard, not a trunk: its tracks
- * are left as they are (a four-track trunk is 8 m across; the Long Island Rail Road's main line with
- * the Port Washington branch beside it at Woodside, seventeen lines on the real New York save, 58 m). It also keeps
- * a line's metres to its middle inside what `Strokes.band` stores (BAND_M_RANGE) */
-const SPAN_M = 70;
+/** T-6163 (notes/T-6163-design.md): a walk's lines packed side by side only where they would overlap, in ribbonSlots.ts
+ * (`placeAt`), in place of `fitGroups` here. Her 12-11 call: on in dev builds and on 8800, off in a published build
+ * (beta included) until she says it goes on; off draws as before. The one place the switch is read. */
+const PACK_LINES = Boolean(import.meta.env?.DEV) || (typeof location !== "undefined" && location.port === "8800");
 /** T-6147: whether a ribbon's lines fit on their own tracks (`fitGroups`) is judged at this zoom, where a line stops
  * growing on screen (`LINE_PX`, flat from here in) and the lowest Anita looks at lines side by side (her Times Sq view,
- * z15-15.5); a band's pitch there in local units (metres on the equator): 16.4, 12.4 m at New York */
+ * z15-15.5); a band's pitch there in local units (metres on the equator): 16.4, 12.4 m at New York. T-6163's pack is
+ * judged at it too (`RibbonRead.pitch`) until the pitch in view reaches the shaders (T-6166) */
 const FIT_ZOOM = 15;
 const FIT_UNITS = BAND_SHARE * LINE_PX[LINE_PX.length - 1][1] * unitPerPxAt(FIT_ZOOM);
 /** at most this many tracks side by side in one ribbon, against runaway work (the Long Island Rail
@@ -63,15 +63,15 @@ const pairKey = (l: number, m: number) => l * PAIR_BASE + m;
  * its maps with this call's, so a caller does not change a map it has passed. `changed` (T-4153): the edges whose row or
  * points may differ from those in the maps given (the network's last finished build), so a call made right after one on
  * those maps follows only them and the lines whose paths changed. */
-export function lineBands(lines: readonly BandLine[], edges: readonly BandEdge[], pts: ReadonlyMap<number, Float32Array>, opts?: { corridors?: boolean; within?: number; state?: BandState; ends?: Map<number, BandEdge>; changed?: BandChanges }): LineBands {
+export function lineBands(lines: readonly BandLine[], edges: readonly BandEdge[], pts: ReadonlyMap<number, Float32Array>, opts?: { corridors?: boolean; within?: number; state?: BandState; ends?: Map<number, BandEdge>; changed?: BandChanges; pack?: boolean }): LineBands {
   const st = useBands(opts?.state), beside = st.beside;
-  const o = { ...opts, beside };
+  const o = { ...opts, beside, pack: opts?.pack ?? PACK_LINES };
   const ends = opts?.ends ?? new Map(edges.map((e) => [e.id, e]));
   for (const k in bandLaps) delete bandLaps[k];
   bandT = performance.now();
   bandWork.orders = 0; bandWork.pairs = 0; bandWork.passed = 0; bandWork.whole = 0;
   const rail = expandRuns(lines, ends);
-  const mode = `${opts?.corridors ?? CORRIDORS},${opts?.within ?? ""}`;
+  const mode = `${opts?.corridors ?? CORRIDORS},${opts?.within ?? ""},${o.pack}`;
   // (a fresh pass, for `rule` and the check, lays every path out again)
   const fresh = () => linesOn(rail);
   // T-4153: the lines on each edge kept, changed only where a line's path did
@@ -514,7 +514,8 @@ const MEMO_EDGES = 400;
 
 /** `delta` (T-4153): the edges whose row or points may differ from the last call's and the lines `patchOn` moved, so the
  * passes over every edge follow those alone */
-function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: ReadonlyMap<number, Float32Array>, opts?: { corridors?: boolean; within?: number; fresh?: boolean; beside?: BesideState; delta?: { edges: ReadonlySet<number>; moved: OnMoved } }): LineBands {
+function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: ReadonlyMap<number, Float32Array>, opts: { corridors?: boolean; within?: number; fresh?: boolean; beside?: BesideState; delta?: { edges: ReadonlySet<number>; moved: OnMoved }; pack: boolean }): LineBands {
+  const pack = opts.pack;
   // the unit direction an edge leaves a node in, y up (local y points south)
   const leave = new Map<number, [number, number]>();
   /** T-4153: the edges an edge's order read (their ends and points), while it is worked out */
@@ -845,7 +846,7 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
 
   blap("pairs");
   // ---- T-2238: what changed since the last call, and so the ribbons to work out again
-  const mode = `${useCorridors},${opts?.within ?? ""}`;
+  const mode = `${useCorridors},${opts?.within ?? ""},${pack}`;
   const mmKept = keepOrders && !!memo && memo.mode === mode;
   const mm: BandMemo = mmKept ? memo! : newBandMemo(mode);
   if (keepOrders) memo = mm;
@@ -1036,15 +1037,16 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
     // every track linked here is in, a track whose lines are all in already too (a line out on one track of a double
     // and back on the other): the lines' slots take each line once (ribbonSlots.ts). T-6147: split into the ribbons that
     // hold together because their lines would not fit on their own tracks (`fitGroups`), the walk's tracks by group then
-    // number, all of them kept with the walk's record so a change to any of them works the place out again
-    const pos = walkOffsets(all, 1), grp = fitGroups(all, pos);
+    // number, all of them kept with the walk's record so a change to any of them works the place out again. T-6163, with
+    // `pack`: the whole walk is one ribbon, its lines packed where drawn (ribbonSlots.ts `placeAt`)
+    const pos = walkOffsets(all, 1), grp = pack ? new Int32Array(all.length) : fitGroups(all, pos);
     const ord = all.map((_, k) => k).sort((x, y) => grp[x] - grp[y] || all[x].e - all[y].e);
     const mem = ord.map((k) => all[k]), mg = ord.map((k) => grp[k]), mids = new Float64Array(mem.length), codes = new Int32Array(mem.length);
     for (let a = 0, b = 0; a < mem.length; a = b) {
       while (b < mem.length && mg[b] === mg[a]) b++;
       let lo = Infinity, hi = -Infinity;
       for (let k = a; k < b; k++) (lo = Math.min(lo, pos[ord[k]])), (hi = Math.max(hi, pos[ord[k]]));
-      if (b - a < 2 || hi - lo > SPAN_M) {
+      if (b - a < 2 || (!pack && hi - lo > SPAN_M)) {
         for (let k = a; k < b; k++) codes[k] = ownRibbon(mem[k].e) << 1;
         continue;
       }
@@ -1216,7 +1218,7 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
     for (let k = da; k < db; k++) off[k - da] = s * (mid[k] - own);
     return { edges: depPool.flat.a.subarray(da, db), at: depPool.at.a.subarray(da, db), off };
   };
-  return { order, rule, ribbon: { samples, place, at: (e, i) => (on.has(e) ? ribbonAt(e, i) : -1), ids: (sh) => view(shPool.ids, sh), edges: (sh) => view(shPool.edges, sh), changed: mmKept ? changedEdges : null } };
+  return { order, rule, ribbon: { samples, pitch: pack ? FIT_UNITS : Infinity, place, at: (e, i) => (on.has(e) ? ribbonAt(e, i) : -1), ids: (sh) => view(shPool.ids, sh), edges: (sh) => view(shPool.edges, sh), changed: mmKept ? changedEdges : null } };
 }
 
 

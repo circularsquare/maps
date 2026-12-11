@@ -2,12 +2,13 @@
 // by side are the lines whose strokes are drawn there, one slot per line, in the network's order (the bands' ribbon at
 // that place, `RibbonRead`). A line's strokes joined end to end make chains, along which its place eases from one
 // ribbon's slot to the next over T-2058's S-curve, on the narrower side, cut short only where the track turns or where it
-// would cross the next ease; where
+// would cross the next ease (T-6163: where only its pack changes, `placeAt`, it moves with no ease of its own); where
 // three or more of a line's stroke ends meet (an anchor), each starts from its slot in the widest ribbon there. Every
 // reader takes a line's place from its stroke's knots (`LineSlots.prof`), the Traffic view from their ribbons too.
 
-import { BAND_M_RANGE, BAND_RAMP_M, BAND_SHARE, KNOT, RECIPE, SMOOTH_KNOTS, SMOOTH_M, SMOOTH_MAX_M, SMOOTH_PER_LINE_M, readSlotTable, sectionKnots, slotShift, type BandEdge, type BandProfile } from "./bandConstants";
+import { BAND_M_RANGE, BAND_RAMP_M, BAND_SHARE, KNOT, RECIPE, SMOOTH_KNOTS, SMOOTH_M, SMOOTH_MAX_M, SMOOTH_PER_LINE_M, SPAN_M, readSlotTable, sectionKnots, slotShift, type BandEdge, type BandProfile } from "./bandConstants";
 import type { EdgeSamples } from "./corridors";
+import { kAtY } from "./geo";
 
 /** stroke ends of one line this close along one piece (m) are one joint (the sim places them exactly) */
 const JOINT_M = 0.5;
@@ -31,6 +32,9 @@ export interface RibbonPlace { edges: ArrayLike<number>; at: ArrayLike<number>; 
 /** The bands' ribbon at each place (lineBands.ts `bands`): the tracks side by side and their lines in the network's order */
 export interface RibbonRead {
   samples: ReadonlyMap<number, EdgeSamples>;
+  /** T-6163: a band's pitch in local units (metres on the equator) that a ribbon's lines are packed at (`placeAt`);
+   * Infinity where the ribbons come packed already (lineBands.ts `PACK_LINES` off: all its drawn lines one pack) */
+  pitch: number;
   /** sample i of edge e's ribbon's tracks (e alone, at 0, where its ribbon is its own) */
   place(e: number, i: number): RibbonPlace;
   /** sample i of edge e: its shape, `(shape << 1) | 1` where e's a to b runs against the shape's left to right; -1 where
@@ -68,11 +72,14 @@ export interface SlotState {
 }
 export const newSlotState = (): SlotState => ({ lines: new Map(), cov: new Map(), ribId: new Map(), ribs: [], live: 0, table: new Float32Array(2) });
 
-/** a ribbon at a place as the lines there read it: its members left to right of its shape, flip as `RibbonRead.at` */
-interface Place { mem: number[]; flip: boolean; mid: number; rib: number }
+/** a ribbon at a place as the lines there read it: its members left to right of its shape, flip as `RibbonRead.at`, and
+ * T-6163's packs of them: per member its pack, per pack its first member, its middle (metres left of the asking track)
+ * and its ribbon; `walk` numbers the members in their order (one ribbon's packs share it) */
+interface Place { mem: number[]; flip: boolean; pack: Int32Array; packs: { a: number; b: number; mid: number; rib: number }[]; walk: number }
 /** a line's value at a place, left of the frame it is read in: shift (line widths), metres to the ribbon's middle,
- * `1 - width share`, and its ribbon, slot and sign (+1: the ribbon's left to right is the frame's) */
-interface Val { K: number; v: number; m: number; q: number; rib: number; slot: number; s: number }
+ * `1 - width share`, and its ribbon, slot and sign (+1: the ribbon's left to right is the frame's), and its place's
+ * `walk` (-1 in none) */
+interface Val { K: number; v: number; m: number; q: number; rib: number; slot: number; s: number; walk: number }
 
 const sameStrokes = (a: readonly SlotStroke[], b: readonly SlotStroke[]) =>
   a === b || (a.length === b.length && a.every((x, k) => x.e === b[k].e && x.w0 === b[k].w0 && x.w1 === b[k].w1 && x.rev === b[k].rev && x.stretch === b[k].stretch));
@@ -234,38 +241,74 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
     if (w) for (let i = 0; i < w.length; i += 3) if (f < 0 || (f >= w[i] - 1e-6 && f <= w[i + 1] + 1e-6)) { yes = true; if (!ss.includes(w[i + 2])) ss.push(w[i + 2]); }
     return yes;
   };
-  /** the ribbon at share f of edge e, in its sample i: the lines of its shape whose strokes are drawn there, and its one
-   * middle there (T-6147), the mean of those lines' tracks, every track's place read from the walk that set the ribbon */
+  /** `Place.walk`: the members' ids in order, numbered within this call */
+  const walks = new Map<string, number>();
+  /** the ribbon at share f of edge e, in its sample i: the lines of its shape whose strokes are drawn there, each at its
+   * track there (every track's place read from the walk that set the ribbon), packed (T-6163, her 12-11 rule: a line
+   * sits off its track only where lines drawn in the way need the room). Left to right in the shape's order each line is
+   * a pack of its own, merged with the pack before while the two would overlap, each a band's pitch a line wide round
+   * its lines' tracks' mean (a merged pack may then reach the one before that), unless the merged pack's tracks would
+   * span more than SPAN_M. A pack's one middle is that mean (T-6147), so two packs that just touch draw their lines at
+   * the same places packed or apart. */
   const placeAt = (e: number, i: number, f: number, cache: boolean): Place => {
     const key = e * SAMPLE_KEY + i;
     if (cache) { const p = places.get(key); if (p) return p; }
     const code = read.at(e, i);
-    if (code < 0) return { mem: [], flip: false, mid: 0, rib: -1 };
-    const ids = read.ids(code >> 1), tr = read.place(e, i);
+    if (code < 0) return { mem: [], flip: false, pack: new Int32Array(0), packs: [], walk: -1 };
+    const ids = read.ids(code >> 1), tr = read.place(e, i), s = (code & 1) === 1 ? -1 : 1;
     const mem: number[] = [], ss: number[][] = [];
-    let sum = 0;
+    // (per pack on the stack: its first member, and its tracks' places left of the shape's frame summed, least and most)
+    const first: number[] = [], sum: number[] = [], lo: number[] = [], hi: number[] = [];
+    let root = tr.edges[0];
+    for (let t = 1; t < tr.edges.length; t++) root = Math.min(root, tr.edges[t]);
+    // (the pitch in metres at the walk's lowest numbered track, the same from whichever track asks)
+    const pitch = read.pitch / kAtY(pts.get(root)?.[1] ?? 0);
     // (a line on two tracks of the ribbon, out on one and back on the other, is in its shape once per track: it takes one
     // slot, its first, with its stretches on all of them, and its place is the mean of those tracks)
     for (let q = 0; q < ids.length; q++) {
       if (mem.includes(ids[q])) continue;
-      const s: number[] = [];
+      const st: number[] = [];
       let at = 0, on = 0;
       for (let t = 0; t < tr.edges.length; t++) {
         const g = tr.edges[t], share = g === e ? f : (tr.at[t] + 0.5) / (read.samples.get(g)?.n ?? 1);
-        if (covers(ids[q], g, share, s)) (at += tr.off[t]), on++;
+        if (covers(ids[q], g, share, st)) (at += tr.off[t]), on++;
       }
-      if (on) mem.push(ids[q]), ss.push(s.sort((a, b) => a - b)), (sum += at / on);
+      if (!on) continue;
+      const x = s * (at / on), j = mem.length;
+      mem.push(ids[q]), ss.push(st.sort((a, b) => a - b));
+      first.push(j), sum.push(x), lo.push(x), hi.push(x);
+      for (let t = first.length - 1; t > 0; t--) {
+        const nl = first[t] - first[t - 1], nr = j + 1 - first[t], l = Math.min(lo[t - 1], lo[t]), h = Math.max(hi[t - 1], hi[t]);
+        if (sum[t - 1] / nl - sum[t] / nr >= ((nl + nr) / 2) * pitch || (pitch < Infinity && h - l > SPAN_M)) break;
+        (sum[t - 1] += sum[t]), (lo[t - 1] = l), (hi[t - 1] = h);
+        first.pop(), sum.pop(), lo.pop(), hi.pop();
+      }
     }
-    const p: Place = { mem, flip: (code & 1) === 1, mid: mem.length > 1 ? sum / mem.length : 0, rib: mem.length ? ribOf(mem, ss) : -1 };    if (cache) places.set(key, p);
+    const pack = new Int32Array(mem.length), packs: Place["packs"] = [];
+    for (let t = 0; t < first.length; t++) {
+      const a = first[t], b = t + 1 < first.length ? first[t + 1] : mem.length;
+      pack.fill(t, a, b);
+      packs.push({ a, b, mid: b - a > 1 ? (s * sum[t]) / (b - a) : 0, rib: ribOf(mem.slice(a, b), ss.slice(a, b)) });
+    }
+    let walk = -1;
+    if (mem.length) {
+      const k = mem.join(",");
+      walk = walks.get(k) ?? walks.size;
+      walks.set(k, walk);
+    }
+    const p: Place = { mem, flip: s < 0, pack, packs, walk };
+    if (cache) places.set(key, p);
     return p;
   };
   /** line `id`'s value at share f of edge e (in its sample i), left of e's a to b; alone (`stretch` its stroke's) where
-   * its ribbon is it alone or it is in none */
+   * its pack is it alone or it is in none */
   const valAt = (id: number, e: number, i: number, f: number, cache: boolean, stretch: number): Val => {
-    const p = placeAt(e, i, f, cache), j = p.mem.indexOf(id), K = p.mem.length;
-    if (j < 0 || K < 2) return { K: 1, v: 0, m: 0, q: 0, rib: j < 0 ? ribOf([id], [[stretch]]) : p.rib, slot: 0, s: 1 };
+    const p = placeAt(e, i, f, cache), j = p.mem.indexOf(id);
+    if (j < 0) return { K: 1, v: 0, m: 0, q: 0, rib: ribOf([id], [[stretch]]), slot: 0, s: 1, walk: -1 };
+    const pk = p.packs[p.pack[j]], K = pk.b - pk.a;
+    if (K < 2) return { K: 1, v: 0, m: 0, q: 0, rib: pk.rib, slot: 0, s: 1, walk: p.walk };
     const s = p.flip ? -1 : 1;
-    return { K, v: s * slotShift(K, j), m: p.mid, q: 1 - BAND_SHARE, rib: p.rib, slot: j, s };
+    return { K, v: s * slotShift(K, j - pk.a), m: pk.mid, q: 1 - BAND_SHARE, rib: pk.rib, slot: j - pk.a, s, walk: p.walk };
   };
   const cums = new Map<number, Float64Array>();
   const cumOf = (e: number) => {
@@ -302,9 +345,10 @@ function context(read: RibbonRead, pts: ReadonlyMap<number, Float32Array>, ends:
 }
 
 /** a chain's stretch of one ribbon, slot and sign: from, to (m along the chain), its value, and its metres to the ribbon's
- * middle at each of its spans' centres, (m along, metres) pairs: a value per place, linear between, never eased */
-interface Piece { a: number; b: number; K: number; v: number; q: number; rib: number; slot: number; s: number; ms: number[] }
-const pieceOf = (a: number, b: number, x: Val): Piece => ({ a, b, K: x.K, v: x.v, q: x.q, rib: x.rib, slot: x.slot, s: x.s, ms: [(a + b) / 2, x.m] });
+ * middle at each of its spans' centres, (m along, metres) pairs: a value per place, linear between, never eased; and the
+ * walks (`Val.walk`) at its first and last places */
+interface Piece { a: number; b: number; K: number; v: number; q: number; rib: number; slot: number; s: number; ms: number[]; w0: number; w1: number }
+const pieceOf = (a: number, b: number, x: Val): Piece => ({ a, b, K: x.K, v: x.v, q: x.q, rib: x.rib, slot: x.slot, s: x.s, ms: [(a + b) / 2, x.m], w0: x.walk, w1: x.walk });
 /** a stroke's places of one ribbon, a to b: from, to (shares of its piece) and the value there, left of a to b */
 type Span = [number, number, Val];
 
@@ -395,7 +439,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
     const same = (p: Piece | undefined, x: Val) => !!p && p.rib === x.rib && p.slot === x.slot && p.s === x.s;
     const put = (a: number, b: number, x: Val) => {
       const p = pcs[pcs.length - 1];
-      if (same(p, x)) (p.b = b), p.ms.push((a + b) / 2, x.m);
+      if (same(p, x)) (p.b = b), p.ms.push((a + b) / 2, x.m), (p.w1 = x.walk);
       else pcs.push(pieceOf(a, b, x));
     };
     links.forEach(([k, cf], t) => {
@@ -466,6 +510,14 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
         A.ms.push(...b);
         B.ms.unshift(...a);
         (mL[i] = 0), (mc[i] = g);
+      } else if (!pin && A.w1 >= 0 && A.w1 === B.w0) {
+        // T-6163: the same lines drawn here in the same order, packed apart or together (`placeAt`): the packs move with
+        // the tracks, which the samples follow, so slot and metres step together between the last sample of one and the
+        // first of the other, as the metres move between any two samples (no ease of a line's own)
+        const a = A.ms[A.ms.length - 2], b = B.ms[0];
+        sc[i] = mc[i] = (a + b) / 2;
+        sL[i] = mL[i] = Math.max(0, b - a);
+        continue;
       } else {
         const room = ms > 0 ? (last ? end - g : SMOOTH_M) : ms < 0 ? (first ? g : SMOOTH_M) : Math.min(first ? 2 * g : SMOOTH_M, last ? 2 * (end - g) : SMOOTH_M);
         mL[i] = Math.max(0, Math.min(SMOOTH_M, room));

@@ -294,7 +294,12 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   each at zoom 15 (`FIT_ZOOM`, where a line stops growing on screen: 12.4 m at New York), a ribbon of n lines n
   pitches wide round the mean of its lines' tracks, and two ribbons that would overlap are one, so across a gap
   wide enough for them (a held gap too) lines go back to their own tracks. A ribbon over 70 m across (a throat or yard,
-  `SPAN_M`) or a place with over 32 tracks leaves each track as it is. Its tracks' order
+  `SPAN_M`) or a place with over 32 tracks leaves each track as it is. In dev builds and on 8800 only (T-6163,
+  `PACK_LINES` in `map/lineBands.ts`, off in a published build until Anita says): the walk is one ribbon, and its lines
+  drawn at a place are packed there instead (`placeAt` in `map/ribbonSlots.ts`): left to right in the ribbon's order, a
+  line merges with its neighbours only while their bands, a pitch each at zoom 15 round their tracks' mean, would
+  overlap, and never past 70 m across; where the same lines change packs (tracks splaying), each moves between the two
+  over the 25 m between samples, slot and metres together, with no ease of its own. Its tracks' order
   is decided once for the whole network, pair by pair (T-2058, so two lines never swap sides where
   their tracks do not): of two tracks, by their lowest numbered lines, the one whose track is on the
   left over all the places the two are beside each other (offsets summed along the way, in the lower
