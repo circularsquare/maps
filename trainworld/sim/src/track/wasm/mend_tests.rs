@@ -376,10 +376,10 @@ pub(crate) fn load_real(path: &str) -> Option<TrackApi> {
     Some(a)
 }
 
-/// Every I1, I2 and I5-join break of a loaded network, as text.
+/// Every I1, I2 and I5 break of a loaded network, as text.
 fn load_breaks(a: &TrackApi) -> Vec<String> {
     let mut out: Vec<String> = a.invariant_lines().into_iter().flat_map(|l| a.w.net.line_breaks(l)).map(|b| format!("{} line {} node {}: {}", b.inv, b.line, b.node, b.detail)).collect();
-    out.extend(super::polylines::polylines_tests::join_gaps(a).1.into_iter().map(|g| format!("I5 {g}")));
+    out.extend(super::polylines::polylines_tests::i5_breaks(a).1.into_iter().map(|g| format!("I5 {g}")));
     out
 }
 
@@ -487,4 +487,82 @@ fn t5414_option_a_real_saves() {
         let again: Vec<u32> = rail.iter().copied().filter(|&l| !b.w.net.line_broken[l as usize]).collect();
         assert_eq!(again.len(), running, "{name}: the same lines run after a round trip");
     }
+}
+
+/// T-6098: her Bastioni save holds I5 on load and after dropping and restoring the last stop of its three longest
+/// running lines (copying `artifacts/trainworld/scratch/t6077/probe.js`).
+/// `T6098_BASTIONI` names the save (default: `artifacts/trainworld/scratch/bastioni/fetched/bastioni-helsinki-day-97.save`).
+/// `python trainworld/tools/agent_cargo.py test t6098_bastioni_last_stop_round_trips -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn t6098_bastioni_last_stop_round_trips() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let path = std::env::var("T6098_BASTIONI").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/bastioni/fetched/bastioni-helsinki-day-97.save"));
+    let mut a = load_real(&path).unwrap_or_else(|| panic!("T6098: no save at {path}"));
+    let dump_gaps = |a: &TrackApi, label: &str| {
+        let lv = a.line_polylines();
+        let n = lv[0] as usize;
+        let stride = super::polylines::LINE_STRIDE;
+        let rows: Vec<&[f64]> = lv[1..1 + n * stride].chunks(stride).filter(|r| r[8] as u32 & super::polylines::LINE_STROKE == 0).collect();
+        let pts: Vec<[f64; 2]> = lv[1 + n * stride..].chunks(super::polylines::PT_STRIDE).map(|p| [p[0], p[1]]).collect();
+        let rpts = |r: &[f64]| &pts[r[15] as usize..r[15] as usize + r[16] as usize];
+        let net = &a.w.net;
+        for k in 1..rows.len() {
+            let (p, q) = (rows[k - 1], rows[k]);
+            if p[0] != q[0] || p[1] != q[1] || p[13] != q[13] {
+                continue;
+            }
+            let (end, start) = (*rpts(p).last().unwrap(), rpts(q)[0]);
+            let gap = (end[0] - start[0]).hypot(end[1] - start[1]);
+            if gap > 0.5 {
+                let (pe, qe, node) = (p[3] as u32, q[3] as u32, p[12] as u32);
+                let row_desc = |r: &[f64], tag: &str| {
+                    let (e, key) = (r[3] as u32, r[4] as u8);
+                    let len = net.edge_len[e as usize];
+                    let end_s = if tag == "p" { if r[5] == 0.0 { r[7] } else { r[6] } } else { if r[5] == 0.0 { r[6] } else { r[7] } };
+                    let t = net.piece_tracks(e).find(|&t| net.track(t).key == key);
+                    let own = t.map(|t| net.track(t).off);
+                    let drawn = net.track_off_at(e, key, end_s);
+                    format!("{tag}: run={} br={} entry={} piece={e} (a={},b={},len={len:.1},tracks={}) key={key} dir={} win=[{:.2},{:.2}] moved={} t={t:?} own={own:?} track_off_at({end_s:.2})={drawn:.2} linked={:?}", r[1], r[13], r[2], net.edge_a[e as usize], net.edge_b[e as usize], net.edge_tracks[e as usize], r[5], r[6], r[7], r[8] as u32 & 3, net.linked_end_offs(e))
+                };
+                eprintln!("T6098 {label} GAP {gap:.3} m at line {} node {node}:", p[0]);
+                eprintln!("  {}", row_desc(p, "p"));
+                eprintln!("  {}", row_desc(q, "q"));
+                let leads = net.leads_at(&[pe, qe]);
+                eprintln!("  leads_at([{pe}, {qe}]): {leads:?}");
+            }
+        }
+    };
+    let on_load = super::polylines::polylines_tests::i5_breaks(&a).1;
+    eprintln!("T6098 on load: {} I5 breaks", on_load.len());
+    for b in &on_load {
+        eprintln!("  {b}");
+    }
+    if !on_load.is_empty() {
+        dump_gaps(&a, "load");
+    }
+    let mut lines: Vec<(u32, Vec<u32>)> = (0..a.w.net.line_count() as u32)
+        .filter(|&l| a.w.net.line_ok(l) && !a.w.net.line_broken[l as usize] && a.w.net.line_stops(l).len() >= 3)
+        .map(|l| (l, a.w.net.line_stops(l).to_vec()))
+        .collect();
+    lines.sort_by(|x, y| y.1.len().cmp(&x.1.len()));
+    lines.truncate(3);
+    eprintln!("T6098 editing lines: {:?}", lines.iter().map(|(l, s)| (*l, a.w.net.line_name[*l as usize].as_str(), s.len())).collect::<Vec<_>>());
+    for (l, stops) in &lines {
+        let rc = a.set_stops(*l, &stops[..stops.len() - 1]);
+        assert_eq!(rc, 0, "drop last stop of line {l}: {}", a.issues());
+    }
+    for (l, stops) in &lines {
+        let rc = a.set_stops(*l, stops);
+        assert_eq!(rc, 0, "restore last stop of line {l}: {}", a.issues());
+    }
+    let after = super::polylines::polylines_tests::i5_breaks(&a).1;
+    eprintln!("T6098 after round trips: {} I5 breaks", after.len());
+    for b in &after {
+        eprintln!("  {b}");
+    }
+    if !after.is_empty() {
+        dump_gaps(&a, "after");
+    }
+    assert!(on_load.is_empty() && after.is_empty(), "T6098 I5 breaks: load={on_load:?} after={after:?}");
 }

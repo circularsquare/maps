@@ -99,9 +99,9 @@ impl Network {
         v
     }
 
-    /// Whether single track `t`, at its end `c`, draws a lead to each other track of the double across it reaches
-    /// (`leads_at`): a two-way single whose join counts.
-    fn leads_off(&self, c: u32, t: TrackId) -> bool {
+    /// Whether single track `t`, at its end `c`, holds an adjacent wider piece's other tracks apart when laid
+    /// (`end_target`): a two-way single whose side join counts.
+    fn holds_double_apart(&self, c: u32, t: TrackId) -> bool {
         self.track(t).way == WAY_AB | WAY_BA && self.side_join_applies(c)
     }
 
@@ -139,11 +139,11 @@ impl Network {
         };
         if let [u] = on_q[..] {
             let onto = at(q, u);
-            // (a wider piece another of whose tracks is already on that single track stays where the single draws a lead
-            // to it; with no lead it closes onto the single, as a passing loop beside the single it was laid off)
+            // (a two-way side-joined single holds a wider piece's other tracks apart when one is already on it;
+            // otherwise it closes onto the single, as a passing loop beside the single it was laid off)
             let none = Owed::new();
             let stored = |o: TrackId| self.port_sign(n, j) * self.end_off(o, (c & 1) as usize, &none);
-            let kept = count(j) >= 2 && count(q) == 1 && self.leads_off(p.end[q], u) && self.piece_tracks(p.end[j] >> 1).any(|o| (stored(o) - onto).abs() <= MEET_M);
+            let kept = count(j) >= 2 && count(q) == 1 && self.holds_double_apart(p.end[q], u) && self.piece_tracks(p.end[j] >> 1).any(|o| (stored(o) - onto).abs() <= MEET_M);
             (!kept).then_some(onto)
         } else if count(q) == count(j) {
             let r = ranked(j).iter().position(|v| v.0 == t)?;
@@ -311,15 +311,14 @@ impl Network {
 
     /// The lead links at the end nodes of `pieces` (R9, I5: every stored move is drawn). A move between track ends
     /// that do not meet across a node gets one lead from the one track's end along the other's piece:
-    /// - a two-way single joined onto a double meets one of its tracks; each other track its moves reach on the
-    ///   straightest double gets a lead along that double from it;
+    /// - a single's end gets a lead along the straightest wider piece across to each track its moves reach there
+    ///   whose end is drawn apart from it;
     /// - between two tracks of multi-track pieces (an old save's junction), the lead runs along the piece of the end
     ///   more tracks reach (fan-in; the higher piece end on a tie), so each move is drawn once.
     pub fn leads_at(&self, pieces: &[u32]) -> Vec<Lead> {
         let mut nodes: Vec<u32> = pieces.iter().filter(|&&e| self.edge_ok(e)).flat_map(|&e| [self.edge_a[e as usize], self.edge_b[e as usize]]).collect();
         nodes.sort_unstable();
         nodes.dedup();
-        let none = Owed::new();
         let mut out = vec![];
         for n in nodes.into_iter().filter(|&n| self.node_ok(n)) {
             let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
@@ -329,9 +328,6 @@ impl Network {
                 let c = p.end[j];
                 let reached = self.reached(n, x);
                 let onto: Vec<(usize, TrackId)> = if count(j) == 1 {
-                    if !self.leads_off(c, t) {
-                        continue;
-                    }
                     let doubles = (0..p.n as usize).filter(|&q| p.side[q] != p.side[j] && count(q) >= 2);
                     let Some(q) = self.straightest(n, j, doubles) else { continue };
                     reached.into_iter().filter(|v| v.0 == q).collect()
@@ -344,7 +340,7 @@ impl Network {
                     let drawn = |tr_id: TrackId, w: usize| {
                         let tr = self.track(tr_id);
                         let s = if w == 0 { 0.0 } else { self.edge_len[tr.piece as usize] };
-                        self.end_off(tr_id, w, &none) + self.spread_push_at(tr.piece, tr.key, s, &[])
+                        self.track_off_at(tr.piece, tr.key, s)
                     };
                     let from = (self.port_sign(n, q) * self.port_sign(n, j) * drawn(t, (c & 1) as usize)) as f32;
                     let to = drawn(u, (p.end[q] & 1) as usize) as f32;

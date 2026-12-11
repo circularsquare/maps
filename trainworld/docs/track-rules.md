@@ -86,7 +86,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
-| R9 | Tracks connect end to end at a node through stored moves, and a train may take only a stored move. | rule | `compile.rs` `moves_from`, `move_ok` | I1 |
+| R9 | Tracks connect end to end at a node through stored moves, and a train may take only a stored move. | rule | `compile.rs` `moves_from`, `move_ok`; `ends.rs` `leads_at` | I1, `wasm/mend_tests.rs` `t6098_bastioni_last_stop_round_trips` |
 | R10 | Two tracks crossing on one level without a move between them form a flat crossing that trains pass straight over. | rule | `wasm/stroke.rs` `trial_crossings` | `wasm/diamond_tests.rs` |
 | R11 | Tracks on different levels never meet unless a ramp joins them. | rule | `lv.rs` `levels`, `wasm/flyover.rs` `plan_flyover` | `wasm/flyover_tests.rs`, `wasm/ramp_tests.rs` |
 | R12 | One-way is a setting on a single track, and changing it never re-lays any track. | rule | `wasm/oneway.rs` `set_tracks_way` | `wasm/oneway_tests.rs` |

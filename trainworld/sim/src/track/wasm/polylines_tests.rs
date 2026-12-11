@@ -136,30 +136,63 @@ fn routed<'a>(rows: &[&'a [f64]]) -> Vec<&'a [f64]> {
     rows.iter().copied().filter(|r| r[8] as u32 & LINE_STROKE == 0).collect()
 }
 
-/// I5's join half over every line of `a`: the entries checked, and each pair of consecutive entries of one chain (same
-/// line, run and branch) whose polylines are more than `JOIN_M` apart, as text.
-pub(crate) fn join_gaps(a: &TrackApi) -> (usize, Vec<String>) {
+/// I5 over every line of `a`, the same three checks as `railPolylines.ts`'s `i5Breaks`: consecutive entries of one
+/// chain (same line, run and branch) drawn more than `JOIN_M` apart, branches with neither end node on a spine of
+/// their line, and stand points more than `STAND_M` off every routed polyline of their line. Returns the joins checked
+/// and every break as text.
+pub(crate) fn i5_breaks(a: &TrackApi) -> (usize, Vec<String>) {
     let lv = a.line_polylines();
     let (all, pts) = unpack(&lv, LINE_STRIDE);
     let rows = routed(&all);
-    let (mut joins, mut gaps) = (0, vec![]);
-    for r in &rows {
-        assert!(row_pts(r, &pts).len() >= 2, "entry {r:?}");
-    }
-    for k in 1..rows.len() {
-        let (p, q) = (rows[k - 1], rows[k]);
-        if p[0] != q[0] || p[1] != q[1] || p[13] != q[13] {
-            continue;
+    let (mut joins, mut out) = (0, vec![]);
+    let mut by_line: std::collections::HashMap<u32, Vec<&[f64]>> = std::collections::HashMap::new();
+    let mut spine_nodes: std::collections::HashMap<u32, std::collections::HashSet<u32>> = std::collections::HashMap::new();
+    let mut branches: Vec<(u32, u32, u32, u32, u32)> = vec![];
+    for (k, &q) in rows.iter().enumerate() {
+        assert!(row_pts(q, &pts).len() >= 2, "entry {q:?}");
+        let l = q[0] as u32;
+        by_line.entry(l).or_default().push(q);
+        if q[13] == -1.0 {
+            let s = spine_nodes.entry(l).or_default();
+            s.insert(q[11] as u32);
+            s.insert(q[12] as u32);
+        } else {
+            let (run, br, na, nb) = (q[1] as u32, q[13] as u32, q[11] as u32, q[12] as u32);
+            if let Some(last) = branches.last_mut().filter(|b| b.0 == l && b.1 == run && b.2 == br) {
+                last.4 = nb;
+            } else {
+                branches.push((l, run, br, na, nb));
+            }
         }
-        assert_eq!(q[2], p[2] + 1.0, "entries in order");
-        let (end, start) = (*row_pts(p, &pts).last().unwrap(), row_pts(q, &pts)[0]);
-        let gap = (end[0] - start[0]).hypot(end[1] - start[1]);
-        if gap > JOIN_M {
-            gaps.push(format!("line {} run {} branch {} entry {} -> {} (pieces {} -> {}): {gap:.2} m apart", p[0], p[1], p[13], p[2], q[2], p[3], q[3]));
+        if k > 0 {
+            let p = rows[k - 1];
+            if p[0] == q[0] && p[1] == q[1] && p[13] == q[13] {
+                assert_eq!(q[2], p[2] + 1.0, "entries in order");
+                let (end, start) = (*row_pts(p, &pts).last().unwrap(), row_pts(q, &pts)[0]);
+                let gap = (end[0] - start[0]).hypot(end[1] - start[1]);
+                if gap > JOIN_M {
+                    out.push(format!("line {} node {}: run {} branch {} entry {} -> {} (pieces {} -> {}): {gap:.2} m apart", p[0], p[12], p[1], p[13], p[2], q[2], p[3], q[3]));
+                }
+                joins += 1;
+            }
         }
-        joins += 1;
     }
-    (joins, gaps)
+    for (l, run, br, first_a, last_b) in branches {
+        let on_spine = spine_nodes.get(&l).is_some_and(|nodes| nodes.contains(&first_a) || nodes.contains(&last_b));
+        if !on_spine {
+            out.push(format!("line {l} node {first_a}: run {run} branch {br} ends ({first_a}, {last_b}) not on spine"));
+        }
+    }
+    let sv = a.stop_stand_points();
+    for s in sv.chunks(STAND_STRIDE) {
+        let l = s[0] as u32;
+        let p = [s[12], s[13]];
+        let d = by_line.get(&l).into_iter().flatten().map(|r| dist_to(p, row_pts(r, &pts))).fold(f64::INFINITY, f64::min);
+        if !(d <= STAND_M) {
+            out.push(format!("line {l} node {}: run {} stop {} stands {d:.2} m off its line (piece {})", s[3], s[1], s[2], s[10]));
+        }
+    }
+    (joins, out)
 }
 
 /// T-6004 (track-rules E19) over `line_polylines` rows `all`: each routed row of a line is drawn by one stroke, a stroke
@@ -217,34 +250,12 @@ pub(crate) fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
             assert!(d < 0.1, "{label}: piece {e} key {key} at {f}: {d} m off track_pos_at");
         }
     }
-    let (joins, gaps) = join_gaps(a);
-    assert!(gaps.is_empty(), "{label}: {gaps:?}");
+    let (joins, breaks) = i5_breaks(a);
+    assert!(breaks.is_empty(), "{label}: {breaks:?}");
     let lv = a.line_polylines();
     let (all, pts) = unpack(&lv, LINE_STRIDE);
     let rows = routed(&all);
     check_strokes(net, &all, &pts, label);
-    // every branch attaches at least one end node to a spine of its line
-    let mut spine_nodes: std::collections::HashMap<u32, std::collections::HashSet<u32>> = std::collections::HashMap::new();
-    let mut branches: Vec<(u32, u32, u32, u32, u32)> = vec![];
-    for r in &rows {
-        let l = r[0] as u32;
-        if r[13] == -1.0 {
-            let s = spine_nodes.entry(l).or_default();
-            s.insert(r[11] as u32);
-            s.insert(r[12] as u32);
-        } else {
-            let (run, br, na, nb) = (r[1] as u32, r[13] as u32, r[11] as u32, r[12] as u32);
-            if let Some(last) = branches.last_mut().filter(|b| b.0 == l && b.1 == run && b.2 == br) {
-                last.4 = nb;
-            } else {
-                branches.push((l, run, br, na, nb));
-            }
-        }
-    }
-    for (l, run, br, first_a, last_b) in branches {
-        let nodes = spine_nodes.get(&l).expect("branch line has spine");
-        assert!(nodes.contains(&first_a) || nodes.contains(&last_b), "{label}: line {l} run {run} branch {br} ends ({first_a}, {last_b}) not on spine");
-    }
     let sv = a.stop_stand_points();
     let stands: Vec<&[f64]> = sv.chunks(STAND_STRIDE).collect();
     let all_rails: Vec<&[[f64; 2]]> = rails.iter().map(|r| row_pts(r, &rpts)).collect();
@@ -253,11 +264,8 @@ pub(crate) fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
         let mine: Vec<&[f64]> = stands.iter().copied().filter(|s| s[0] == l as f64).collect();
         let want: usize = ls.runs.iter().take(ls.live_runs()).filter(|r| !r.segs.is_empty()).map(|r| r.stop_s.len()).sum();
         assert_eq!(mine.len(), want, "{label}: line {l}: a stand point per stop of each run");
-        let polys: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && !row_pts(r, &pts).is_empty()).collect();
         for s in mine {
             let p = [s[12], s[13]];
-            let d = polys.iter().map(|r| dist_to(p, row_pts(r, &pts))).fold(f64::INFINITY, f64::min);
-            assert!(d <= STAND_M, "{label}: line {l} run {} stop {}: stands {d} m off its line", s[1], s[2]);
             let on_rail = all_rails.iter().map(|q| dist_to(p, q)).fold(f64::INFINITY, f64::min);
             assert!(on_rail <= JOIN_M, "{label}: line {l} run {} stop {}: stands {on_rail} m off any rail", s[1], s[2]);
             assert!(((s[14]).hypot(s[15]) - 1.0).abs() < 1e-6, "{label}: unit tangent");
@@ -915,7 +923,7 @@ fn t5833_line_that_never_runs_emits_both_spines_faded() {
     let r1 = rows.iter().filter(|r| r[0] == l as f64 && r[1] == 1.0 && r[13] == -1.0).count();
     assert!(r0 > 0 && r1 > 0, "both spines emitted for unbuilt line: r0={r0} r1={r1}");
     assert!(rows.iter().filter(|r| r[0] == l as f64).all(|r| (r[8] as u32 & (LINE_FADED | LINE_BLUEPRINT)) == (LINE_FADED | LINE_BLUEPRINT)), "all rows faded and blueprint");
-    let (joins, gaps) = join_gaps(&a);
+    let (joins, gaps) = i5_breaks(&a);
     assert!(joins >= 2 && gaps.is_empty(), "joins={joins} gaps={gaps:?}");
 }
 

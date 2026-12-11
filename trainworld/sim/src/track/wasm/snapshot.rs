@@ -673,7 +673,11 @@ mod drawn_tests {
                     // T-5474 (R3): the double stays; the single meets its nearer track
                     assert_eq!((if k == 0 { r.1 } else { r.2 }).abs(), 2.0, "the single meets a track of the double");
                     assert!(at_d.iter().all(|&v| v.abs() == 2.0), "the double's tracks stay apart: {at_d:?}");
-                    assert!(leads.is_empty());
+                    // T-6098 (R9): Join::Auto connects the single to both tracks of the double, so the far track gets one lead
+                    assert_eq!(leads.len(), 6, "one lead to the double's far track: {leads:?}");
+                    assert_eq!((leads[0] as u32, leads[1] as u32, leads[2] as usize, leads[5] as u32), (n, d, dk, s));
+                    assert_eq!(leads[3].abs(), 2.0);
+                    assert_eq!(leads[4], -leads[3]);
                 }
             }
         }
