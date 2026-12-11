@@ -53,6 +53,28 @@ opens before posting the file; she never sees it (a slot or a file she opens is 
   jumps; a blank until units are proven is T-4209's, which she rejected as "less optimistic" means a figure. Storing
   `end` once deletes the stage shares, the smoothing and the placeholders together.
 
+## Counting from the first frame (her 12-11 18:05, 18:08): not on a first load, yet
+She asked for a count from the first frame only where the page can tell the open is going fine, else 0% as now.
+- **Already counting from the first frame:** a save this browser has loaded in full before (its record, above), the
+  case she reloads most. That needs no new signal.
+- **Signals in the open path today:** the clock worker's `loadStep` messages (clock.worker.ts "saves in the browser",
+  "reading the save"; clockSaveOpen.ts `openSave` "decoding the save", "kept trips' key"; clockGround.ts `openNetwork`
+  "world water, terrain index and water masks", "network into the track model", "terrain under the network", "network
+  open"), `stationsAhead` once decoded, `loaded`, and the packs' download bytes. The page records them only as "still
+  moving" (`noteClockStep`, `markAlive`). The watchdog fails a load after 180 s with none (`QUIET_MS` in
+  ui/LoadingScreen.tsx; 600 s once a bar is up).
+- **Not enough to tell "fine" from "going wrong" early:** a step has no expected time, and nothing known at the pick
+  predicts one. The save's bytes don't: two New York saves with about the same stops (1,756 and 1,789) are 75 KB
+  (T-007) and 277 KB (boblovespi), and Belgrade at 324 KB loads in 700-1,285 s against about 140 s. A count from bytes
+  calibrated on her save would give Belgrade about 160 s, the "seconds, then grows" fault again. `stationsAhead`
+  (seconds in) has stations, not stops, so it is under on a stop-heavy save, as T-5327 was. The open's failures (memory,
+  a worker that hangs) show only as silence, which the 180 s watchdog already handles.
+- **So the plan keeps "Loading 0%" with no time until the network arrives** (about 11 s on her save) for a save this
+  browser hasn't loaded before. What would make an earlier count honest: the decode step sending the save's stop count
+  (no WASM function counts a save's line stops today, `save_stations` is the nearest), then `end` at decode from the
+  same model. That is a follow-up (a Rust function plus one message field), worth it only if the 11 s still bothers
+  her after this lands.
+
 ## What the bar's figures pass through today, and what goes
 | Piece | Where | This landing |
 |---|---|---|
@@ -120,7 +142,8 @@ ui-panels.md          the three-stages bullet, the stage-by-stage "Under the bar
 No open launch lists these files (handoff.md, launches.jsonl: T-5826 landed).
 
 ## What the player will see
-On her NYC save in a fresh browser: about 11 s of "Loading 0%" while the save is decoded and its network built, then
+On her NYC save in a fresh browser: about 11 s of "Loading 0%" with no time while the save is decoded and its network
+built (as today: nothing known before then predicts the wait, so a figure there could be far too low), then
 "About 2 min left" (126 s), counting down with the clock (1 min, 50 s, ... a few seconds), and the card going with its
 bar full at about 137 s. The bar keeps the half-way cap: while the estimate is a guess it moves slowly (about a sixth
 at half the time, half at nine tenths), and once the workers' units are proven it runs from there to the top with the
