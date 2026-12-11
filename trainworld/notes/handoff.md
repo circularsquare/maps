@@ -1,22 +1,21 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session c6e614ba-95d4-484c-9846-be0fa1d8b1bb, name trainworld orchestrator 18 (was "standby: trainworld B"), account 1, since 2026-12-10 18:10
-Updated: 2026-12-10 18:33
+Updated: 2026-12-10 19:05
 
 ## Next (what is true now; rewritten in place, history is in git)
-Running, one line per worker (stage):
-- t6082 (Neon, T-6082: one set/automatic mark per track, landing 1 of notes/T-6080-plan.md; save level bump, renumber vs T-6070 if needed): building. Its unvoted-fallback answer (fewest tracks, then longest, then lower piece id) is at the plan's top.
-- t6099 (Neon, T-6099: landing A of notes/T-5862-plan.md, blueprint stations take a home piece): fixing the Opus review's FAIL findings (artifacts/trainworld/claude-reviews/t6099-code-written.md), resumed 18:52.
-- t5683 (Neon, T-5683): building; holds net.rs and wasm.rs as `#use` only, beside t6099.
-- t6078 (Opus tw-builder subagent of orchestrator 18, T-6078, draw-redesign L4 delete): building.
+Running, one line per worker (stage), 19:05:
+- t6082 (Neon, T-6082, landing 1 of notes/T-6080-plan.md): redo-simpler review -> design round at the plan's top (c223afe88); resumed to build it, ~90 min; must rebase on T-6099 (told).
+- t5683 (Neon, T-5683): building; two mid-build calls at its plan's top. Then T-5687 (plan + check folded) joins Up next.
+- t6098 (Neon, T-6098, I5 on her Bastioni save): started 19:00; plan + check folded.
+- t6103 (Neon, T-6103, asks and acks filed; tooling, her yes): started 19:00. Landing: run 	asks.py check and 
+eports.py list yourself (workers are refused).
 - t5779: world data's.
-- plan5687 (Opus helper, T-5687): planning.
-- T-6098 (I5 on her Bastioni save): plan written (notes/T-6098-plan.md); Neon check running -> notes/T-6098-check.md; launch on PASS.
 
-1. **Track, in order:** T-5862 landing B after T-6099 (plan + check folded). T-6080 after T-6082, then T-6081, T-6069. T-6067 (Opus builder; plan, check and her own string wording at its plan's top) launches after T-6099 lands: its draw.rs part may vanish. T-6094 is re-checked on her save after T-6082 (a bug the chain fixes isn't chased). T-5885 (from world data, below) is not urgent.
-2. **Waiting:** 8800 is 47a414bbf (built ~16:30) and lacks T-6077, T-6088, T-6062, T-6073; no rebuild before 22:30 unless she asks. T-6088's rest waits on her 8800 check of the turnback after that rebuild (if the 20-30 min hold remains, file its guard rule; candidate holdOnSingles self-skip). T-6102 (T-6073's close half) waits for her repro. The red I3 banner: she reports it if it recurs.
-3. **Owed:** one Sonnet bench builder (bench_hold): edit_bench + perf_bench NYC for T-6076, T-6079, T-6077; older: T-5971, T-5854, T-5875 edit_bench, T-5854 and T-5958 perf_bench. T-6092 (reused pids; real risk to her Chrome) unstarted, P2.
-4. **Line drawing (repeat):** design notes/draw-redesign-design.md (her 12-10: no sideways steps on straight track; 250 m eases kept). L1-L3 landed (T-6076, T-6079, T-6077); L4 is t6078 above.
+1. **Track, in order:** T-5862 (landing B; brief artifacts/trainworld/t5862/brief.md) waits for t6082 (both change save.rs); drop PlatformsAt from its --files (no such fn). T-6080 after T-6082, then T-6081, T-6069. T-6067 (Opus builder; her wording at its plan's top) now startable when a track slot frees: re-read draw.rs first. T-6104 (lines step outward at a short single track, map-look, from T-6078) needs a plan. T-6094 re-checked on her save after T-6082. T-5885 (below) not urgent. Ask a-2026-12-10-13 (T-5687's D5 row) open with her.
+2. **Waiting:** 8800 is 47a414bbf (~16:30), no rebuild before 22:30 unless she asks; after it, her check of T-6088's turnback. T-6102 waits for her repro.
+3. **Owed:** one Sonnet bench builder (bench_hold): edit_bench + perf_bench NYC for T-6076, T-6079, T-6077, T-6078; older: T-5971, T-5854, T-5875 edit_bench, T-5854 and T-5958 perf_bench. T-6092 (reused pids) unstarted, P2.
+4. **Landed by orchestrator 18:** T-6078, T-6099 (WASM rebuilt in the main tree).
 5. Trees made before 18:00 may lack the `test:ts` script (T-6097).
 
 ## From the questions tab

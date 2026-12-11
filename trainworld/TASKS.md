@@ -536,10 +536,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5907 [P3] {L:map-look} Dark bands on the map, one general fix
   - Context: Her 12-09: we've fixed dark bands before; no more case by case. Latest: a band across Palawan (Discord, artifacts/trainworld/scratch/triage/triage-2026-12-09.md). First find the earlier band fixes (ARCHIVE, git log) and the shared cause, then fix that once.
   - Goal: No dark bands anywhere on the map, by one rule rather than per place
-- T-6078 [P2] {L:map-look} Delete the per-line band sweep and its checks (taking, 2026-12-10, agent t6078)
-  - Context: Stage 4 of the line-drawing redesign (notes/draw-redesign-design.md L4): bandSweep.ts and lineBands' per-line layout go, worker imports and the t1799, t4153, t2222 checks and docs follow. About 75 min.
-  - Goal: The old per-line band layout is gone and nothing reads it
-  - Other: Plan: notes/draw-redesign-design.md
 - T-6088 [P1] {L:map-look} A train standing at a shunt turnback flickers
   - Context: Anita checks on 8800 that a train standing at a shunt turnback past the last station draws steady on one track (no scene of ours could make a train turn there); if the 20-30 min hold she saw remains, its guard rule becomes its own task
   - Goal: A train standing at a turnback draws on one track, steady, for its whole stand
@@ -666,7 +662,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6094 [P2] {L:track-rework} {after:T-6082} Removing a loop's middle stop makes a one-way stop
   - Context: Her 12-10 (save scratch/t6073/fetched/her-helsinki-day-99-lines46-47.save, Line 47; shot review/her-8800-2026-12-10/line47-four-stops.png): removing Maekula 2 from a 4-stop line turns it into a loop and Southeast Harku into a one-way stop she can't make two-way; in exact mode adding the other direction drops the first. Her: come back once more lands. Not T-5862's (its plan): likely the stop router (T-5537 chain) or count-voted ways (T-6082 removes); re-check on her save after T-6082 and T-5684.
   - Goal: Removing a stop never turns a two-way stop one-way, and exact mode can give a stop both directions
-- T-6098 [P2] {L:track-rework} Restoring a last stop leaves its stand off the line
+- T-6098 [P2] {L:track-rework} Restoring a last stop leaves its stand off the line (taking, 2026-12-10, agent t6098)
   - Context: 12-10: red I5 'line 1 Line 2, node 419' on her Bastioni save (scratch/bastioni/fetched/bastioni-helsinki-day-97.save) after dropping and restoring three lines' last stops. Diagnosis artifacts/trainworld/review/i5-banner-diagnosis-2026-12-10.md: likely a terminus stand point past every drawn row (polylines.rs stop_stands_in vs line_polylines_in). mend_tests.rs real-save I5 counts only join gaps. Read the pill's text first. Needs a plan.
   - Goal: Every stop's stand point lies on a drawn row of its line after any stop edit; I5 is 0 on her Bastioni save after the three round trips
 - T-6102 [P2] {L:track-rework} {waits:Anita} A plain loop line won't close at either end
@@ -677,13 +673,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landings in run order (notes/T-5537-reslice.md, Carbon's fixes in artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md): T-5685 (landed), T-5875, T-5970, T-5971, T-5684 (folds in T-5876), T-5686, T-5683, T-5877, T-5916 (after T-5486), T-5687. Closes when T-5687 lands. Stop edits stop reordering at T-5684; the landings after it are mechanical.
   - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.
   - Other: notes/T-5472-s3b.md
-- T-5862 [P1] {L:track-simplify} {after:T-6099} Delete slot stations and the station turning code
+- T-5862 [P1] {L:track-simplify} Delete slot stations and the station turning code
   - Context: Landing 4 of notes/T-5481-design.md: the by-slot and by-axis branches of the five edit tools, the PlatformAt::Slot variant and its ~33 test sites, axis_relay_ops, shift_slot_stations, axis_slots, the slot_station guards, clear_station_ops if T-5860's finding 3 was taken, and validate's "a by-track station is on its home piece" (from T-6062's plan); then `homed` (world/remap.rs) passes `&[], false` as T-6062's plan step 7 said (T-6062 kept its Slot read while platpic/passing still make slot platforms; close check artifacts/trainworld/review/close-check-T-6062-2026-12-10.md). Check whether StationData::one can read its way from the platforms, else leave it to T-5656. Neon, about 75 minutes.
   - Goal: One way to save a platform, its track, and no code that turns or mirrors a station
-- T-6099 [P1] {L:track-simplify} Stations on blueprint track take their home piece (taking, 2026-12-10, agent t6099)
-  - Context: Landing A of notes/T-5862-plan.md: home_at falls back to laying on blueprint tracks (blueprint platforms are supported, T-4849), so no tool needs slot or by-axis stations on track: pinned_at, way_station_ops, move_platform's slot tail with axis_slots, passing's no-home branch and the joint station move (StationClear, with_clear, clear_station_ops) go. About 55 min, Neon.
-  - Goal: Every station with track ends on a live piece has a home piece after any edit or load, blueprint track included, and the tools that made slot platforms are gone
-  - Other: Plan: notes/T-5862-plan.md (landing A)
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -731,7 +723,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6092 [P2] {L:checks} Agent runs recognise their own process, not a reused pid
   - Context: 12-10: a dead Neon run from 12-02 showed as running for 8 days, because its pid had been reused by a Chrome renderer of hers. gemini_agent.py stop would have taskkilled that Chrome tree. Store each pid with its process start time and check both (gemini_agent, claude_agent, cores.py claims). Real data-loss risk, so the tooling freeze allows it. About 30 min.
   - Goal: A run or core claim whose process is gone shows as gone, and stop never touches another program's process
-- T-6103 [P2] {L:checks} Asks and acks always get filed
+- T-6103 [P2] {L:checks} Asks and acks always get filed (taking, 2026-12-10, agent t6103)
   - Context: Her 12-10 yes ('yeah sure file asks and acks'): reports.py read refuses a report whose Ask Anita line isn't filed with asks.py; each new DECISIONS.md line names the ask, ack or her words behind it, checked where DECISIONS edits are checked. Tooling; her ask lifts the freeze. About 45 min, Neon after an Opus plan.
   - Goal: No Ask Anita line or decision reaches master without a filed ask, ack or her words behind it
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
@@ -904,6 +896,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: T-5957 sweep: T-3254's pull (window 300-700 km, gamma 0.6, China 0.6, Russia and Turkey left out, cross-border 0.25) and the long-haul tail were held under rail-only, rail + air or air-only counts, so the game runs low on 250-700 km pairs (Berlin - Munich 9.1k vs 18k by rail and air alone).
   - Goal: Every target row says which modes it counts; partial-mode figures are floors only; the pull and tail refitted against all-mode limits.
   - Other: artifacts/trainworld/review/t5957-mode-mismatch-2026-12-09.md
+- T-6105 [P2] {L:world-rebuild} GHSL no-data read as nothing; Cairns and Mackay rebuilt (taking, 2026-12-10, agent t6105)
+  - Context: tier0._read_tile_window zeroes only negative values, so GHSL's no-data (65535 built surface, 4294967295 volume) over the Great Barrier Reef counts as built land and jobs: Cairns has 30% of its jobs on reef cells, Mackay's routes step ran past 60 min (artifacts/trainworld/t5609/mck-routes-diagnosis.md). About 30 min.
+  - Goal: No cell at sea carries built land or jobs; Cairns and Mackay rebuilt and joined with Australia's unit.
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
