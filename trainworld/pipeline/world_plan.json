@@ -207993,7 +207993,7 @@
    "id": "urb",
    "name": "urban okrug of Derbent",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208047,34 +208047,36 @@
      "Khivsky District",
      "Kurakhsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-3033"
    },
    "run": {
-    "run_batch": "20261208-175406",
-    "built": "2026-12-08T19:32:31",
-    "gated": "2026-12-09T01:12:00",
+    "run_batch": "20261211-001736",
+    "built": "2026-12-11T00:51:31",
     "shipped": "2026-12-09T05:13:58",
     "rebuilt_from": "shipped",
-    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261211-001736",
     "steps": {
-     "build": 209.3,
-     "stations": 1.1,
-     "places": 3.3,
-     "routes": 13.8,
-     "merge": 0.8,
-     "everyday": 1.0
+     "build": 197.6,
+     "stations": 1.9,
+     "places": 2.7,
+     "routes": 21.7,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "parked": "2026-12-09T02:10:47",
-    "ran_on": "b0bb362b340ec104",
+    "built_sha": {
+     "json_sha256": "e1d6ca99bf359ab8f1d11938e945ba5119a43347b2db2db5e7fd6d693f78add5",
+     "bin_sha256": "36df9d6f79bc0803f6e13f9d88364853b4a0c3a90a28918af54a5d903c0aabf1"
+    },
+    "built_on": "5f9af4bb99df7866",
+    "gated": "2026-12-11T00:53:29",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.20899649703598136",
       "fleet_range 1"
      ]
     },
     "gate_sha": {
-     "json_sha256": "314727ff88de62a8895f34a277ab09cbfe5fb0740867de4d57899061e1320c3d",
-     "bin_sha256": "1151454209e1c189be762d0c376492aca7d618220dd0b8b7a64c272c7da1b6d0"
+     "json_sha256": "e1d6ca99bf359ab8f1d11938e945ba5119a43347b2db2db5e7fd6d693f78add5",
+     "bin_sha256": "36df9d6f79bc0803f6e13f9d88364853b4a0c3a90a28918af54a5d903c0aabf1"
     }
    },
    "gate_relax": {
@@ -208086,7 +208088,7 @@
    "id": "krb",
    "name": "Karabudakhkentsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208146,33 +208148,36 @@
      "Kulinsky District",
      "Agulsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-3033"
    },
    "run": {
-    "run_batch": "20261208-102238",
-    "built": "2026-12-08T16:28:03",
-    "gated": "2026-12-08T21:09:00",
+    "run_batch": "20261211-001736",
+    "built": "2026-12-11T00:51:35",
     "shipped": "2026-12-09T05:13:59",
     "rebuilt_from": "shipped",
-    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261211-001736",
     "steps": {
-     "build": 203.7,
-     "stations": 1.4,
-     "places": 4.9,
-     "routes": 21.5,
-     "merge": 1.1,
-     "everyday": 1.1
+     "build": 201.1,
+     "stations": 2.7,
+     "places": 4.1,
+     "routes": 18.6,
+     "merge": 1.4,
+     "everyday": 0.9
     },
-    "parked": "2026-12-09T02:10:25",
-    "ran_on": "543ae5ba863e6ff2",
+    "built_sha": {
+     "json_sha256": "92acc970b084987732e95f6e35459fe578f5fa6186890d37c51706d71e34f1c1",
+     "bin_sha256": "1d8be205283e2986f50e8ccd8be46aced487bee56bb3f6088cb89712875bc66c"
+    },
+    "built_on": "f6e76108c76c0049",
+    "gated": "2026-12-11T00:53:29",
     "gate": {
      "warn": [
       "fleet_range 1"
      ]
     },
     "gate_sha": {
-     "json_sha256": "611a9b5989b68028e9183c67c819fc7a40fda289c4fa6f772b5a01876997104f",
-     "bin_sha256": "ac8ac9022e3061fb671e27ef398d4cd1b3efa42f3e25be818259c8c6fd1f982f"
+     "json_sha256": "92acc970b084987732e95f6e35459fe578f5fa6186890d37c51706d71e34f1c1",
+     "bin_sha256": "1d8be205283e2986f50e8ccd8be46aced487bee56bb3f6088cb89712875bc66c"
     }
    }
   },
@@ -209903,7 +209908,7 @@
    "id": "boy",
    "name": "Botlikhsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209957,38 +209962,41 @@
      46.2035,
      42.6691
     ],
-    "rebuilt_for": "T-5657",
+    "rebuilt_for": "T-3033",
     "hand_edit": {
      "task": "T-3033",
      "why": "Sosnovy Bor lies apart from Jaama and goes to St Petersburg; Khasavyurt city lies apart from Botlikhsky and goes to Khasavyurtovsky, with zone-names updated (khy -> Khasavyurt, boy -> Botlikh) (T-3033)"
     }
    },
    "run": {
-    "run_batch": "20261208-102238",
-    "built": "2026-12-08T16:31:33",
-    "gated": "2026-12-08T21:09:01",
+    "run_batch": "20261211-001736",
+    "built": "2026-12-11T00:51:30",
     "shipped": "2026-12-09T05:14:15",
     "rebuilt_from": "shipped",
-    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261211-001736",
     "steps": {
-     "build": 189.3,
-     "stations": 1.1,
-     "places": 2.9,
-     "routes": 12.8,
-     "merge": 0.9,
-     "everyday": 1.1
+     "build": 195.7,
+     "stations": 3.1,
+     "places": 2.7,
+     "routes": 18.7,
+     "merge": 1.1,
+     "everyday": 1.4
     },
-    "parked": "2026-12-09T02:10:28",
-    "ran_on": "9689311560e50b4b",
+    "built_sha": {
+     "json_sha256": "7520edbbdc2e6aa3e7d87f9e3258b3fda1cf165ceda5e4b8b42d7c5b221eb6aa",
+     "bin_sha256": "06380e0a3bf66fffc3331de2b725f5d76292c8c147a8a82669d39c8a43a5a676"
+    },
+    "built_on": "c642ade83ab4576e",
+    "gated": "2026-12-11T00:53:29",
     "gate": {
      "warn": [
-      "drive_factor_median 2.325069660277121",
+      "drive_factor_median 2.3616841797309096",
       "fleet_range 1"
      ]
     },
     "gate_sha": {
-     "json_sha256": "0a0f0f350c5c4cb684a76e137ca5f5204e8020ba603e4974d43a98dbe83f1780",
-     "bin_sha256": "d822a1a88a2a74fd941b60647fd715b42bb188f70863de05e6914f7d996691b4"
+     "json_sha256": "7520edbbdc2e6aa3e7d87f9e3258b3fda1cf165ceda5e4b8b42d7c5b221eb6aa",
+     "bin_sha256": "06380e0a3bf66fffc3331de2b725f5d76292c8c147a8a82669d39c8a43a5a676"
     }
    }
   },
@@ -214338,7 +214346,7 @@
    "id": "jac",
    "name": "Jaama District",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214374,35 +214382,38 @@
      "Jaama District",
      "Slantsevsky District"
     ],
-    "rebuilt_for": "T-5657",
+    "rebuilt_for": "T-3033",
     "hand_edit": {
      "task": "T-3033",
      "why": "Sosnovy Bor lies apart from Jaama and goes to St Petersburg; Khasavyurt city lies apart from Botlikhsky and goes to Khasavyurtovsky, with zone-names updated (khy -> Khasavyurt, boy -> Botlikh) (T-3033)"
     }
    },
    "run": {
-    "run_batch": "20261208-102238",
-    "built": "2026-12-08T15:49:15",
-    "gated": "2026-12-08T21:04:32",
+    "run_batch": "20261211-001736",
+    "built": "2026-12-11T00:54:59",
     "shipped": "2026-12-09T05:14:56",
     "rebuilt_from": "shipped",
-    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261211-001736",
     "steps": {
-     "build": 208.4,
-     "stations": 1.2,
-     "places": 2.5,
-     "routes": 11.4,
-     "merge": 0.9,
-     "everyday": 1.1
+     "build": 179.3,
+     "stations": 9.0,
+     "places": 2.4,
+     "routes": 10.2,
+     "merge": 0.8,
+     "everyday": 0.9
     },
-    "parked": "2026-12-09T02:10:12",
-    "ran_on": "cf6e562b05f55297",
+    "built_sha": {
+     "json_sha256": "3dd03a3dc081e991776020ec3853f6b1b54726f7919902f6b11e14864fbee66c",
+     "bin_sha256": "d51da5a73663f1def6852e47cba777d59e8e5ebf4cbb80c8f3607e8c69c3ed0d"
+    },
+    "built_on": "73150a37590c3946",
+    "gated": "2026-12-11T00:56:35",
     "gate": {
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "c8747f4107a2798c537c49944c752155774382bd208d3efb79ae9b8cda1d8580",
-     "bin_sha256": "cc6c86dacf4c818d897de61a5b38066c88911f470c9b3c2a8229f1bb4c8d2f24"
+     "json_sha256": "3dd03a3dc081e991776020ec3853f6b1b54726f7919902f6b11e14864fbee66c",
+     "bin_sha256": "d51da5a73663f1def6852e47cba777d59e8e5ebf4cbb80c8f3607e8c69c3ed0d"
     }
    }
   },
