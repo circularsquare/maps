@@ -9,6 +9,14 @@ messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld
 Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night).
 
 ## Running workers (one line each)
+- t6173 (Opus tw-builder): stopped, no web for workers. Research helper reading the survey tables via WebFetch into
+  artifacts/trainworld/scratch/t6173/fetched/bands-from-web.md; then resume the builder (SendMessage its agent id, this session) or ask her to download what's left.
+- t6174 (Opus tw-builder): stopped the same way; FR-DE test passes (~0.058). Research helper writing
+  artifacts/trainworld/scratch/t6174/fetched/border-counts-from-web.md; then resume. Its notes/T-6174.md (in the tree) proposes `pairs` in net_commuting.json.
+- Speed survey done (notes/T-5548-europe-speed.md): orch 9 took #2 (one Europe join after --no-join country jobs;
+  eu-ch, eu-lu whole) and #3 (T-6175); #1 (merged-pack solves, ~30 h saved) is her ask "Europe: skip the full rebuilds?".
+  Europe planner revising the plan with #2 and the check's gaps.
+- t6175 (Neon, 13:16, trivial): the frozen sim copy keyed on content so the gate's rates test compiles once (T-6175).
 - Queue: t4823-th done ~11:55 (67 rows shipped); t4823-vn next (~7.5 h): look at 5 min and 2 h. At T-4823's close
   (after VN) update docs/data-register.md's Thailand and Vietnam people cells (census by amphoe/district, not GHSL alone).
 - Was: t4823-th rerun from ~10:35 (runner cmd pid 27068, artifacts/trainworld/scratch/orchestrator/rebuildq-run-th-1211.cmd);
@@ -23,8 +31,10 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
   then the Drive restore check (mza's 5 files from gdrive:trainworld-backup/current/freeze/packs, rclone check), then close T-6160's leftovers.
 
 ## Next
-1. **Queue order (her 12-11):** t4823-vn running (~11:55, ~7.5 h), then Europe's T-5548/T-5549 rebuilds (helper
-   plan-eu-5548 writing notes/T-5548-europe-plan.md with queue JSON), then Bangladesh t3033-bd-w2 (held with her
+1. **Queue order (her 12-11):** t4823-vn running (~11:55, ~7.5 h), then Europe's T-5548/T-5549 rebuilds
+   (notes/T-5548-europe-plan.md: E1 survey targets + E-B border factors now, no cores; E2/E3 on 1 core; her yes; E4
+   values landing after vn; E5 dry solves; 19 held queue jobs, ~63 h on 6 cores). Neon plan check running to
+   notes/T-5548-europe-check.md. Orch 9's call: if E4 isn't in when vn ends, Bangladesh runs in the gap. Then Bangladesh t3033-bd-w2 (held with her
    words) and Peru's chain after it. `rebuildq.py check` flags t4876-hoc-vn "folded into a started job" while vn runs;
    harmless (vn's end marks it done), the check is too strict for a fold made before the start.
 2. **T-6160 (P1, her 12-11 ~09:40 "ok, lets do drive backup"):** nightly hard-link snapshot of data/packs, data/built
