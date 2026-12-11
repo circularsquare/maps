@@ -30,7 +30,7 @@ export const F_PLACEMENT = 32;
 export const F_TURNBACK = 128;
 /** High-speed track (T-817), and lines over it: a thin centre line along the stroke. */
 export const F_HSR = 256;
-/** A line segment where its band's shift eases (T-1799, between two knots that differ): strokeLod
+/** A line segment inside an ease or where its band's knots differ (T-1799): strokeLod
  * never merges it with segments either side, whose Traffic view shift may differ. */
 export const F_EASE = 512;
 /** Tram track (T-2926), both kinds alike, and lines over it: thinner than rail, with two wires along it (T-2927). */

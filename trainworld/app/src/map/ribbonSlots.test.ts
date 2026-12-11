@@ -1,9 +1,10 @@
-// T-6077: line slots from drawn strokes (ribbonSlots.ts, notes/draw-redesign-design.md L3) on six small shapes: a double
+// T-6077: line slots from drawn strokes (ribbonSlots.ts, notes/draw-redesign-design.md L3) on seven small shapes: a double
 // split into one-way side tracks used by a return run alone (Bastioni), a tram loop off a double (Kaubamaja), a line drawn
-// both ways on one station piece, a chain of 5-15 m pieces at a throat, a straight trunk where one line leaves, and a
-// circle line whose ribbon changes at its seam.
-// Everywhere: each line's strokes meet at one place at every joint, in the Line view and the Traffic view alike, and a
-// ribbon read clear of eases holds only lines drawn on that track or one beside it. Then each shape's own rule.
+// both ways on one station piece, a chain of 5-15 m pieces at a throat, a straight trunk where one line leaves, a circle
+// line whose ribbon changes at its seam, and a single-track stretch shorter than an ease (shape B).
+// Everywhere: each line's strokes meet at one place at every joint, in the Line view and the Traffic view alike, every
+// Traffic knot's recipe weights stay in 0..1 and sum to 1, and a ribbon read clear of eases holds only lines drawn on that
+// track or one beside it. Then each shape's own rule.
 // Run with: npm run test:ts --prefix trainworld/app -- src/map/ribbonSlots.test.ts
 import { BAND_SHARE, KNOT, RECIPE, SMOOTH_M, SMOOTH_PER_LINE_M, bandKnots, type BandEdge } from "./bandConstants";
 import { makeAnchor, setAnchor } from "./geo";
@@ -17,7 +18,7 @@ function assert(cond: unknown, msg: string): asserts cond {
 // (local units are metres on the equator; local y points south)
 setAnchor(makeAnchor(0, 0, 0));
 const TOL = 1e-4;
-let checked = 0;
+let checked = 0, clearChecked = 0;
 const errors: string[] = [];
 const was = console.error;
 console.error = (...a: unknown[]) => errors.push(a.join(" "));
@@ -49,12 +50,12 @@ const run = (n: Net, lines: BandLine[], strokes = new Map(lines.map((l) => [l.id
   return { n, lines, strokes, read, st, out };
 };
 
-/** stroke k's knots in its travel: place (share of its piece), shift, out, metres, and its first Traffic knot */
+/** stroke k's knots in its travel: place (share of its piece), shift, out, recipe (-1 inside an ease), metres, and its first Traffic knot */
 const knotsOf = (o: LineSlots, k: number) => {
   const p = o.prof[k];
   if (!p) return [];
-  const [x, c] = bandKnots(p, 0), rows: { f: number; v: number; q: number; m: number; t: number }[] = [];
-  for (let i = 0; i < c; i++) rows.push({ f: p[x + i * KNOT], v: p[x + i * KNOT + 1], q: p[x + i * KNOT + 2], m: p[x + i * KNOT + 4], t: o.base[k] + i });
+  const [x, c] = bandKnots(p, 0), rows: { f: number; v: number; q: number; rec: number; m: number; t: number }[] = [];
+  for (let i = 0; i < c; i++) rows.push({ f: p[x + i * KNOT], v: p[x + i * KNOT + 1], q: p[x + i * KNOT + 2], rec: p[x + i * KNOT + 3], m: p[x + i * KNOT + 4], t: o.base[k] + i });
   return rows;
 };
 /** a stroke's Line shift at place f along its piece, between its knots (0 where it has none: alone all along) */
@@ -143,17 +144,26 @@ const checkAll = (r: Run, what: string) => {
         checked++;
       });
     }
-    // (a knot wholly in one ribbon, inside a stroke: every line of it is drawn on this track or one beside it)
+    // (every knot's Traffic recipe weights lie in 0..1 and sum to 1; a knot wholly in one ribbon, inside a stroke: every
+    // line of it is drawn on this track or one beside it)
     ss.forEach((s, k) => {
       const near = new Set<number>([s.e]), S = r.read.samples.get(s.e);
       if (S) for (let j = 0; j < S.edge.length; j++) near.add(S.edge[j]);
       const ks = knotsOf(o, k);
-      for (let i = 1; i + 1 < ks.length; i++) {
+      for (let i = 0; i < ks.length; i++) {
         const mix = trafficKnot(o, ks[i].t);
-        if (mix.length !== 1) continue;
+        let sum = 0;
+        for (const x of mix) {
+          assert(x.w >= -TOL && x.w <= 1 + TOL, `${what}: line ${id} stroke ${k} knot ${i} weight ${x.w.toFixed(4)} outside 0..1`);
+          sum += x.w;
+        }
+        assert(Math.abs(sum - 1) < TOL, `${what}: line ${id} stroke ${k} knot ${i} weights sum to ${sum.toFixed(4)}`);
+        checked++;
+        if (i === 0 || i + 1 === ks.length || ks[i].rec < 0 || mix.length !== 1) continue;
         for (const m of membersOf(r.st, mix[0].rib)) {
           assert(r.strokes.get(m)!.some((x) => near.has(x.e)), `${what}: line ${m} has a slot on piece ${s.e} (line ${id}'s stroke ${k}) though it is drawn on no track there`);
           checked++;
+          clearChecked++;
         }
       }
     });
@@ -294,6 +304,47 @@ const strokeOn = (r: Run, id: number, p: number) => r.strokes.get(id)!.findIndex
   checked++;
 }
 
+// ---- 7. A single-track stretch shorter than an ease (T-5464's shape B): trunk 1 (W to J) and 4 (Q to Z), lines 1, 7 and 22;
+// between J and Q, 7 and 22 on single track 2 (150 m), line 1 on its own track 3 bowed 45 m off it. Beyond Z they part: 1 to
+// the north, 7 straight on, 22 to the south. A track's own lines sit side by side, with no slot of a line on another track
+// between them, and on the double either side each line stays between its three-line slot and its two-line one.
+{
+  const W = [-800, 0], J = [0, 0], Q = [150, 0], Z = [800, 0];
+  const n = net([
+    [1, 1, 2, [W, J]], [2, 2, 3, [J, Q]], [3, 2, 3, [J, [75, 45], Q]], [4, 3, 4, [Q, Z]],
+    [5, 4, 5, [Z, [1300, 300]]], [6, 4, 6, [Z, [1300, 0]]], [7, 4, 7, [Z, [1300, -300]]],
+  ]);
+  const lines: BandLine[] = [
+    { id: 1, ok: true, path: [fwd(1), fwd(3), fwd(4), fwd(5)] },
+    { id: 7, ok: true, path: [fwd(1), fwd(2), fwd(4), fwd(6)] },
+    { id: 22, ok: true, path: [fwd(1), fwd(2), fwd(4), fwd(7)] },
+  ];
+  const r = run(n, lines);
+  checkAll(r, "short single track");
+  const ksOf = (id: number, e: number) => knotsOf(r.out.get(id)!, strokeOn(r, id, fwd(e)));
+  for (let q = 0; q < 20; q++) {
+    const f = (q + 0.5) / 20, v7 = shiftAt(ksOf(7, 2), f), v22 = shiftAt(ksOf(22, 2), f);
+    assert(Math.abs(Math.abs(v7 - v22) - BAND_SHARE) < TOL, `short single track: 7 and 22 side by side on the single track at ${f} (7 ${v7.toFixed(3)}, 22 ${v22.toFixed(3)})`);
+    checked++;
+  }
+  // (the three-line slot at W, far from the stretch; the two-line one is the same order, half a slot either side of the middle)
+  const s3 = new Map([7, 22].map((id) => [id, shiftAt(ksOf(id, 1), 0)])), d = Math.sign(s3.get(7)! - s3.get(22)!);
+  // (the two eases cancel across a stretch shorter than an ease: halfway along it, 7 keeps its three-line slot)
+  const mid7 = shiftAt(ksOf(7, 2), 0.5);
+  assert(Math.abs(mid7 - s3.get(7)!) < TOL, `short single track: halfway along the single track line 7 keeps its three-line slot (${mid7.toFixed(3)} vs ${s3.get(7)!.toFixed(3)})`);
+  checked++;
+  for (const id of [7, 22]) {
+    const a = s3.get(id)!, b = ((id === 7 ? d : -d) * BAND_SHARE) / 2, lo = Math.min(a, b) - TOL, hi = Math.max(a, b) + TOL;
+    assert(Math.abs(a - b) > 0.1 && Math.abs(shiftAt(ksOf(id, 4), 1) - a) < TOL, `short single track: line ${id} has its three-line slot away from the stretch (${a.toFixed(3)} at W)`);
+    for (const e of [1, 4]) for (let q = 0; q <= 40; q++) {
+      const v = shiftAt(ksOf(id, e), q / 40);
+      assert(v >= lo && v <= hi, `short single track: line ${id} at ${q / 40} along piece ${e}: ${v.toFixed(3)} outside ${a.toFixed(3)} to ${b.toFixed(3)}`);
+      checked++;
+    }
+  }
+}
+
 console.error = was;
 assert(!errors.length, `the kept passes differ from whole ones: ${errors.join(" | ")}`);
-console.log(`ribbonSlots: ${checked} checks passed`);
+assert(clearChecked > 0, `clear-of-eases check ran 0 times`);
+console.log(`ribbonSlots: ${checked} checks passed (${clearChecked} clear-of-eases)`);

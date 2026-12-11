@@ -302,7 +302,10 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   cut short only where the track itself turns 15 degrees from its heading at the change (taken over its first
   20 m), and never under 30 m (`BAND_RAMP_M`): on straight track the full curve, on a tram loop it ends inside the
   first turn. Changes closer than that are added together into one curve (each knot a mix of the ribbons around
-  it; `sweepKnots` in `map/ribbonSlots.ts`). A line's band is drawn by knots (`BandProfile`, one per stroke,
+  it; `sweepKnots` in `map/ribbonSlots.ts`). The eases stay in order along the chain (one that would cross the next is
+  cut to their common stretch; a stretch-only step at a stop, where the line's slot does not change, takes no part in
+  cutting a real ease and fits between the ordered eases), so a line never moves outside the slots on either side, and
+  on a narrower stretch shorter than its eases (a short passing loop) the line keeps its place. A line's band is drawn by knots (`BandProfile`, one per stroke,
   `bandPoints` cutting the stroke at each). Zoomed out the bands fold into one stroke as a line narrows from
   1.75 to 1.25 px (`BAND_FOLD_PX`, about zoom 10 to 9.5), and close in they close up onto the
   centre line as double track grows to its two tracks (from about zoom 16.5), where the lines are

@@ -36,7 +36,7 @@ export const BAND_M_RANGE = 64;
  * the metres at both (T-2132) */
 export const BAND_STRIDE = 6;
 /** numbers per knot of a band profile: where along the path entry (0-1, its travel direction), the
- * shift there (line widths, left of travel), `1 - width share`, which recipe (-1 between two), and
+ * shift there (line widths, left of travel), `1 - width share`, which recipe (-1 inside an ease or mix), and
  * the metres from the line's track to its ribbon's middle (left of travel), which the shaders draw at
  * the zoom in view so a ribbon is centred on its tracks at every zoom (T-2132) */
 export const KNOT = 5;
