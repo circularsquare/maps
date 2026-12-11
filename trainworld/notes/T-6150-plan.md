@@ -1,5 +1,45 @@
 # T-6150 plan: tracks of different counts meet in fans
 
+## Call after the Code-written review (12-11)
+Her words (12-11, on this task's ack): "i think it just draws from the two closest tracks to wherver you click, and
+matches their directions. which i like. id like to keep it this way". So nothing here changes which tracks a drawn
+piece joins or their ways. The tree's `nearest_pairs` keeps master's window (same shift); each drawn track loses only
+its second link, to the nearest opposite-way track, which was the crossing mark. Way code is untouched.
+
+**The rule.** Where pieces of different counts meet across a node:
+- **The wider piece carries on** (a piece of its count lies on the narrower one's side: `branch_track`'s test): its
+  tracks carry on one to one into that piece, and the narrower piece is a branch. Each narrower track meets one wider
+  track at a turnout, one to one and in order; nothing merges. Auto (nothing stored) takes the wider's tracks flush on
+  the narrower's side; a stored set is valid wherever it sits if it is one to one and in order (the drawing's pick).
+- **The wider piece ends** (a taper): the narrower's tracks carry on one to one into a window of the wider's, and each
+  extra wider track meets the narrower's outer track on its side at a turnout; no two meetings cross. Auto centres the
+  window (odd one toward the running side); a stored fan is valid wherever it sits.
+- A single is k = 1 of both (T-6146's `branch_track`; a passing-loop end), same counts is k = n: one window rule
+  replaces `off_track`'s three cases. Splits (a quad meeting two doubles, nothing stored) stay out, as the plan says.
+- Load drop of a broken stored set: keep the stored pairs on the window holding the most stored meetings (plus merges
+  at a taper), ties to Auto's window. Stored pairs are the player's (precedence 1-2); Auto's position is only looks (4).
+
+The review's rule is right and simpler (it folds a case in instead of adding one). R66: a station's end is a taper end;
+drawing there stores one to one with the rest ending, a valid fan; Auto's merges reach only old unstored ends. E29:
+the branch it slides past the curve meets a station piece that carries on, so it is the branch case. Kept from the
+plan: Auto defers to stored pairs, the fan check, the level, the mend. Out: "What the player will see"'s line that a
+double off W W E E takes the two left tracks, both one way; it becomes her words above.
+
+**Findings.**
+1. Fix: the window rule above. I6 checks one to one at a branch and the fan at a taper; Auto and the drop use the window.
+2. Fix as the review says: one ranking over non-loose ends, linked included; drop the `usize::MAX` return. No third ranking.
+3. Fix: check only the half across. Assert her words: the double joins the two tracks nearest the click, one each, in
+   order, and each drawn track runs the way of the track it joins; that half carries on into the other track for track.
+4. Not a finding: matching ways is her call. No router assertion.
+5. Fix: the drop's window choice above.
+6. Fix the docs to what the code does: each drawn track meets the one nearest track across, by position; drop "never
+   crossing to an opposite-way track".
+7. Not the worker's: the orchestrator checks the level number at landing, as for `BRANCH_TRACK_LEVEL`.
+
+**Stop rule** (report test, expected, got; change neither): a t6146 or t6111 test changes result once the single case
+folds in; the drawing test shows other tracks than the two nearest the click, or ways that don't match them; her
+day-107 save drops pairs anywhere but 504, 692, 693 (print node and pairs). The same worker resumes in its tree.
+
 Written against master fa56ecc1e with T-6146's tree diff (`.tw-trees/t6146`, read with `git diff`, not built), read
 only. Builds on T-6146 as landed: `Network::off_track`, `branch_track`, `keep_on_track`, `has_auto_off_track_step`,
 and its save level. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/`. Her day-107 save
