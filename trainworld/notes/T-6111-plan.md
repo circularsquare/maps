@@ -1,5 +1,16 @@
 # T-6111 plan: ghost crossing links (grey X marks) on lines 4, 2 and 17
 
+**Call before build (12-10, orchestrator 20, from notes/T-6111-check2.md item 5):** step 2's `drop_cross_pairs` runs
+after node ports are derived, never between `decode_at` and `TrackWorld::loaded`: on every save at body level 8 or
+more, ports keep `side = 0` until `derive_node` runs inside `TrackWorld::loaded` -> `reload_with`. Call it from the
+load path after derive (beside the other load steps in `reload_with`), and add one assert to the real-save test that
+her copy drops at least one pair at node 449 and cuts no through track. This wins over step 2's placement below.
+
+**Neon check folded (notes/T-6111-check.md, PASS WITH FIXES):** all four gaps were checked on master and her save,
+and all four hold: step 2 ranks directly (not via `connector`, which would cut every crossover node's through
+tracks), `nearest_pairs` is step 1b, step 5 deletes only the rank scan, and track-and-service.md and two doc
+comments are in step 7.
+
 Written against master b3ed93199, read only. Paths are under `trainworld/sim/src/track/` unless they start with
 `trainworld/`. Her save was read with a scratch copy of readsave.py and loaded into the track model in Node (her
 build's WASM from .tw-snap; the 16:42 12-10 build, before T-6098) to list `leads_at` (`track_rows`). No game run.
@@ -34,9 +45,10 @@ build's WASM from .tw-snap; the 16:42 12-10 build, before T-6098) to list `leads
   track for track (rank to rank across the node, as `auto_rank` does at a plain joint), whatever else meets there.
   A train changes track only on a crossover single. So no stored pair and no compiled move joins different ranks
   of two such pieces, and `leads_at` never draws a lead from one along the other.
-- **Store once:** the rule lives in one place, `auto_rank`. Everything that writes or reads `Auto`'s connections
-  goes through `connector`: the compile (no ids), `convert_node`, `way_conns`, `loop_link_ops`. All of them follow
-  without their own change. Old saves' stored cross pairs are dropped once on load by the same rule.
+- **Store once:** the rule lives in `auto_rank`'s ranking. What writes or reads `Auto`'s connections goes through
+  `connector`: the compile (no ids), `convert_node`, `way_conns`, `loop_link_ops`, which follow without their own
+  change. The one writer that pairs on its own, the drawing tool's `nearest_pairs`, takes the same rank rule (step
+  1b). Old saves' stored cross pairs are dropped once on load by the same ranking (step 2).
 - **Why nothing simpler works:** drawing the leads differently leaves the hidden crossovers that trains use. Fixing
   only `way_conns` leaves 300 and 303 (Auto, no pairs), and old saves' pairs that `convert_node` wrote. Narrowing to
   "the one same-count piece across" leaves double junctions (503, 516) cross-paired, and needs geometry.
@@ -48,10 +60,21 @@ build's WASM from .tw-snap; the 16:42 12-10 build, before T-6098) to list `leads
 1. **`net/conns.rs` `auto_rank` / `connector`:** keep the two-port rule as it is. Add: at a node of 3+ ports, the
    ends of any two pieces on opposite sides with the same track count (2 or more) connect only rank to rank (order
    by `pos` within each port). Ends of other pieces (singles, different counts) connect as now: every end across,
-   joins and ways deciding, explicit pairs first. Reword the doc of `auto_rank` and the module doc.
-2. **Load step, `net/conns.rs` (new `Network` fn, e.g. `drop_cross_pairs`):** for each node with pairs, keep a
-   pair between ends of two such pieces only where `connector(.., false)` connects them. It returns the nodes it
-   changed. It is called in `wasm/saves.rs` `load` after `decode_at` and before `TrackWorld::loaded` (node ports are
+   joins and ways deciding, explicit pairs first. Reword the doc of `auto_rank` and the module doc. The ranking
+   (all of a port's track ends by `pos`, loose and linked included, as the two-port rule does when counts match) is
+   one helper that steps 1b and 2 also use.
+1b. **`net/conns.rs` `nearest_pairs`** (the drawing tool, called from `wasm/route.rs` `pair_route_ends`): today a
+   drawn double pairs each track with the nearest track across *each way*, so a double drawn onto a double at a 3+
+   port node (a branch, a crossover node) stores all four pairs. Where the drawn ends on a side and a port group
+   across have the same count of 2 or more, pair them 1 to 1 in `pos` order (as its T-5186 branch already does for
+   merges). Different counts keep today's rule (`draw.rs` `bundle_ends` relies on it: its comment at the
+   `nearest_pairs` call).
+2. **Load step, `net/conns.rs` (new `Network` fn, e.g. `drop_cross_pairs`):** for each node with pairs, drop a
+   pair between ends of two same-count (2+) pieces on opposite sides whose ranks differ, read with step 1's ranking
+   directly. **Not through `connector(.., false)`:** it returns false for any linked end, and every crossover node
+   laid by `crossovers.rs` `wire_crossover_end` has `Join::Link` on all host slots (her save: node 516's
+   `512.0-419.0`, node 707's `596.0-597.0`), so that filter would cut every through track at every crossover. It
+   returns the nodes it changed. It is called in `wasm/saves.rs` `load` after `decode_at` and before `TrackWorld::loaded` (node ports are
    built by then; `fold_links` reads them). It runs on every load and does nothing on a save written after this
    landing. No save level.
 3. **Lines on dropped moves, `wasm/saves.rs` `reroute_against_ways`:** its test widens from "an entry runs against
@@ -63,9 +86,10 @@ build's WASM from .tw-snap; the 16:42 12-10 build, before T-6098) to list `leads
    piece and single both have the same count of 2+, and no new I1/I5 break (`load_breaks`). Run it and
    `t5531_real_saves_hold_invariants` (NYC, Tallinn). **Stop and report the printout** if any line ends broken that
    ran before, on any of the three saves. Lines 2 and 17 not reaching their stops on track then goes to her.
-5. **Delete the second copy:** `bundle_ways.rs` `through`'s fallback ("where it connects to several ... the i-th
-   track of the one piece across with as many tracks, counted as `auto_rank` does") can no longer be reached: a
-   same-count piece across now connects one to one. `through` keeps "the one track taking its way it connects to".
+5. **Delete the second copy of the ranking:** in `bundle_ways.rs` `through`, the `rank` scan (counting ends below
+   `x` in its port and finding the same count on the other) goes: the one same-count port across now holds at most
+   one end `x` connects to, so take that one. The same-count `ports` filter stays: a 4-track piece meeting a 4-track
+   and a 3-track branch across still connects to several taking tracks.
 6. **Tests that change on purpose** (stated here, so not an unexpected failure):
    - `wasm/trackflip_tests.rs` `t4949_a_track_reversed_past_a_junction_pairs_with_every_track_across`: renamed for
      T-6111. At X (a double, a double and the bypass single) the reversed track pairs with its own rank across
@@ -74,29 +98,37 @@ build's WASM from .tw-snap; the 16:42 12-10 build, before T-6098) to list `leads
    - `t4772_lines_keep_their_platforms_at_an_aa_station`: the scene turns auto crossovers on for this test, as the
      game has them. Line 2 still takes the other platform, now through crossovers the router lays. If it can't,
      stop and report.
+   - `wasm/conns_tests.rs` `t4913_a_double_from_a_crossover_node_skips_its_single` (a double drawn onto the half
+     at a crossover node: step 1b's shape) gains one assert: each drawn track pairs with exactly one track of the
+     half, and none with a different rank.
    - Any other failing test: stop at the first, and report the test, what it expected and got (CLAUDE.md).
 7. **Docs:** `trainworld/docs/track-rules.md` R13: "A crossover is an ordinary single track joining two tracks,
    laid by the player wherever it fits; pieces of the same track count meet track for track, so it is the only way
    from one of their tracks to another." Code: add `net/conns.rs` `auto_rank`. Check: the renamed t4949 test and
    the real-save test. `ends.rs` `leads_at` doc, second bullet: "pieces of different counts". `DECISIONS.md` track
-   area: T-6111 reverses T-4949's feed at junctions (line 98 stays true: a reversed track keeps its own pair).
-   `trainworld/docs/test-scenes.md` "Her saves": a new row (below).
+   area: T-6111 reverses T-4949's feed at junctions and T-4913's both-ways pairing for same-count pieces (line 98
+   is reworded). `trainworld/docs/track-and-service.md`: the T-4949 sentence ("paired at the junctions its ends
+   reach with every end across ... fed as at an old save's junction") becomes the rank rule; the plain-joint
+   paragraph's "No track change appears there without a crossover" covers any node; the drawing paragraph says a
+   drawn piece meets a same-count piece track for track. Doc comments of `wasm/oneway.rs` `way_conns` (its Bundles
+   bullet) and `nearest_pairs`. `trainworld/docs/test-scenes.md` "Her saves": a new row (below).
 
 ## Readers (grep, master b3ed93199)
 | Thing | Readers | Owner |
 |---|---|---|
 | `auto_rank` | net/conns.rs:172 (`connector`) | net/conns.rs |
 | `connector` | compile.rs:625 `compile_node`; net/conns.rs:203 `convert_node`, :265 `bundle_pick`, :544 `home_mate`, :579 `has_track_partner`, :595 `track_partner_inner`; bundle_ways.rs:39 `node_at`; loops.rs:328 `loop_link_ops`; wasm/oneway.rs:410 `way_conns`; wasm/route.rs:1580 `carry_pick_across` | net/conns.rs |
-| node pairs (`node_conns`) | written by `set_conns` (net/conns.rs:98), `fold_links` (save/decode.rs:1792); the load step is a new writer | net/conns.rs |
+| node pairs (`node_conns`) | written by `set_conns` (net/conns.rs:98), `fold_links` (save/decode.rs:1792), `wire_crossover_end` (wasm/crossovers.rs:111, straight pairs, Link on all slots); the load step is a new writer | net/conns.rs |
+| `nearest_pairs` | wasm/route.rs:2020 (`pair_route_ends`); comment at wasm/draw.rs:969 | net/conns.rs |
 | `reroute_against_ways` | wasm/saves.rs:137 (`load`) | wasm/saves.rs |
-| `through` rank fallback | bundle_ways.rs:48-67 (`through`, its only use) | bundle_ways.rs |
+| `through` rank scan | bundle_ways.rs:62-63 (`through`, its only use) | bundle_ways.rs |
 
 Every `connector` reader gets rank-to-rank at 3+ port nodes for same-count pieces. `bundle_pick`, `home_mate` and
 the partner lookups ask "which track across carries on", which this answers more exactly. `way_conns` and
 `convert_node` store fewer pairs.
 
 ## Deletes
-- `bundle_ways.rs` `through`: the several-connections rank fallback (step 5).
+- `bundle_ways.rs` `through`: its rank scan (step 5); the same-count port filter stays.
 - Nothing in `leads_at`: its multi-track branch still draws moves between pieces of different counts (quad to
   triple at her nodes 692, 693, 968).
 
@@ -105,7 +137,8 @@ The grey X marks go from lines 2, 4 and 17 (and lines 37 and 39) on load. Lines 
 the two tracks of the double at the three or four places where no crossover is built. On load they are routed again on the track
 that is there: through the real crossovers near Bastioni, or on the other platform. Step 4 shows which, and stops if
 either can't run. Making a track two-way or reversing it no longer joins it to the other track at crossovers and
-branches. A line that needs to reach it gets crossovers from the router, as anywhere else. Changelog draft (area
+branches, and a double drawn onto a double there joins it track for track. A line that needs to reach the other
+track gets crossovers from the router, as anywhere else. Changelog draft (area
 track, `--fix`, note "fixes hidden switches since T-4949"): "Changing a track's direction no longer links the two
 tracks of a double where a crossover or branch meets it, and the grey X marks there are gone". No other player
 text.
@@ -119,13 +152,16 @@ only. Nothing per edit or per preview.
 None new. Pairs stay stored once. The load step rewrites them by the one rule, and writers obey it after.
 
 ## Production files
-- trainworld/sim/src/track/net/conns.rs#auto_rank#connector#drop_cross_pairs
+- trainworld/sim/src/track/net/conns.rs#auto_rank#connector#nearest_pairs#drop_cross_pairs
+- trainworld/sim/src/track/wasm/oneway.rs#way_conns (doc only)
 - trainworld/sim/src/track/wasm/saves.rs#load#reroute_against_ways
 - trainworld/sim/src/track/bundle_ways.rs#through
 - trainworld/sim/src/track/ends.rs#leads_at (doc only)
 - trainworld/sim/src/track/wasm/trackflip_tests.rs#t4949_a_track_reversed_past_a_junction_pairs_with_every_track_across#t4772_lines_keep_their_platforms_at_an_aa_station
 - trainworld/sim/src/track/wasm/mend_tests.rs#t6111_her_day105_crossover_nodes
-- trainworld/docs/track-rules.md, trainworld/docs/test-scenes.md, trainworld/DECISIONS.md
+- trainworld/sim/src/track/wasm/conns_tests.rs#t4913_a_double_from_a_crossover_node_skips_its_single
+- trainworld/docs/track-rules.md, trainworld/docs/track-and-service.md, trainworld/docs/test-scenes.md,
+  trainworld/DECISIONS.md
 
 ## Done command and tests
 - Fixture: her save, copied by the orchestrator to `artifacts/trainworld/scratch/t6111/fetched/her-helsinki-day-105.save`
@@ -140,7 +176,7 @@ None new. Pairs stay stored once. The load step rewrites them by the one rule, a
 - `node trainworld/checks/gates.mjs --change fix`. The orchestrator runs the NYC figure diff at landing.
 
 ## Estimate and builder
-About 90 min: about 40 for steps 1-3 and 5, the rest for the real-save runs, the two tests and the full suite.
+About 100 min: about 50 for steps 1-3 and 5, the rest for the real-save runs, the two tests and the full suite.
 Similar: T-5880's invariant fix 68 min, T-6098's plan 70 (notes/agent-tokens.jsonl). If step 4 stops: about 45.
 If more than t4949 and t4772 fail, it stops at the first. Builder: Gemini Neon (track work).
 
