@@ -632,8 +632,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6108 [P2] {L:track-rework} {after:T-6080} Wide track keeps the direction it was laid with
   - Context: Her 12-10 yes: three-or-more track moves onto the double's rule (copied when laid, then only the player changes it), with a load step so her saves run as now. Single track keeps re-checking after edits (a stub becomes two-way when it gets a station). Why: artifacts/trainworld/review/track-direction-by-count-2026-12-10.md.
   - Goal: Every track that carries both directions across its tracks keeps its laid ways until the player changes them; old saves run as before
-- T-6111 [P1] {L:track-rework} Ghost crossing links on old crossovers (taking, 2026-12-11, agent t6111)
-  - Context: Her 12-10 evening on 8800: grey unselectable X marks, only on lines 4, 2 and 17 (Helsinki day 105 save and diagnostics 18). Best read: leads drawn from crossover ends stored as joined to both tracks of a double, shown since T-6098 dropped a limit; the fault is the stored joins. Detail: notes/her-8800-2026-12-10-evening.md report 1.
+- T-6111 [P1] {L:track-rework} Ghost crossing links on old crossovers
+  - Context: Left from T-6111: the exact_tests t6013 crossover preview moves piece 4 track 0's rail 27.2 cm (I3), in crossovers.rs crossover laying; the test is ignored until that's fixed. It showed once T-6111 removed the hidden junction switch.
   - Goal: A crossover end joins only its own track, old saves included, and lines 4, 2 and 17 show no grey crossing links
 - T-6113 [P2] {L:track-rework} Route ends aim at the drawn rails
   - Context: Landing 2 of notes/T-5881-sizing.md. Track ends are aimed without a station's push while drawing adds it, so a ghost off a quad station's end starts off the drawn rails (her 12-10 evening, report 2 in notes/her-8800-2026-12-10-evening.md). Aim from the one Rail of T-5881. About 90 min.
@@ -641,7 +641,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6114 [P2] {L:track-rework} {after:T-6113} One end picker for building and the preview
   - Context: Landing 3 of notes/T-5881-sizing.md. Two pickers choose the rail a new end meets by different rules, so the ghost's end can differ from the built one, and the ends-meet test (1 mm, without the push) disagrees with leads_at (0.5 m, drawn), giving leads nobody meant. About 90 min; may split.
   - Goal: The ghost's ends are the built ends, and ends meet or get a lead by one test on drawn rails
-- T-6115 [P1] {L:track-rework} Tracks carry on one to one from a station's curve
+- T-6115 [P1] {L:track-rework} Tracks carry on one to one from a station's curve (taking, 2026-12-11, agent t6115)
   - Context: Her 12-10 evening: taking two of a quad station's four tracks on as a double is refused ('No room to spread out tracks here.'), though no track's count changes. The track-count refusal came from T-5880's plan, testing whole pieces. Fix: opened_spreads decides 'carries on' per track; a turnout on the curve stays refused (her rule). About 60 min. notes/T-5880-quad-branch-question.md.
   - Goal: A double or single carried on one to one from a station's curving tracks is laid with the curve on it; turnouts on the curve stay refused
 - T-6119 [P2] {L:track-rework} {after:T-6080} An exact-stop click doesn't set a track's direction

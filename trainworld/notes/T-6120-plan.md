@@ -5,6 +5,11 @@ unless they start with `docs/` or `trainworld/`. Rows enforced: E23 (docs/track-
 ("the quickest automatic choice"). Her words (12-11): "yeah pick the quickest run with reversal only breaking ties,
 be consistent".
 
+**Call made mid-build (orchestrator 2, 02:40):** turn_offers priced a turned balloon 30 s cheaper than the identical
+open line (cycle_cost omits dwells at non-end stops while change_ends subtracts one), which the old reversal gate hid.
+Both candidates are now priced with the same terms, non-end dwells included, as cycle.rs does for circle vs balloon;
+the test a_slower_end_loop_is_not_offered keeps its assert.
+
 **From the plan check (notes/T-6120-check.md, PASS WITH FIXES):** also rewrite docs/track-and-service.md's stale
 T-3711 sentence ("the one whose line turns back fewer times over both runs", just above the T-5686 cost-pricing
 sentences) along with DECISIONS.md's T-3711 entry. runs.rs `seed_empty_lap1` passes a Run0 hint and skips E23: leave it.

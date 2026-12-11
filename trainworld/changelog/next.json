@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c513",
+      "text": "Old saves no longer link tracks across a junction where no crossover was built. A line that relied on such a link gets a crossover, or stops running with a notice when none fits.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6111",
+      "by": "trainworld orchestrator 2",
+      "at": "2026-12-11T07:42:57Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c512",
+      "text": "Single track that every train runs the same way is no longer counted as shared by both directions.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6118",
+      "by": "agent",
+      "at": "2026-12-11T07:00:25Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c511",
       "text": "A crossover where double track narrows or widens gets the speed limit of the curve it is drawn with",
       "edited": null,
