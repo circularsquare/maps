@@ -1,8 +1,7 @@
 ﻿# Orchestrator handoff, trainworld
 
 Orchestrator: session 632e99da-0d2b-44cb-b48c-d42807d3102f, name trainworld orchestrator 22 (was "standby: trainworld B"), account 1, since 2026-12-10 22:34
-Previous: session 3ba574e3-d8fa-47be-86a1-7740d0117a59, name trainworld orchestrator 20, handed over 2026-12-10 22:34, finishing in-flight work (lands t6112)
-Updated: 2026-12-10 22:34
+Updated: 2026-12-10 23:00
 
 ## Next (what is true now; rewritten in place, history is in git)
 Running, one line per worker (stage), 23:45:
@@ -10,7 +9,10 @@ Running, one line per worker (stage), 23:45:
 - t6081 (Neon, T-6081 L2 quad rejoin): building the design round at the top of notes/T-6081-plan.md; crossover singles are never ends to pair; test that placed doubles' rails stay put. Opus review before landing.
 - t6102 (Neon, T-6102 loop close): Opus Code-written review PASS (finding 2: a test premise; finding 1 on the edge); resumed 22:45 with the findings and the noLoopEnd string ("No track leads around from here to close a loop"). List the string to her at landing.
 - T-6119 filed 22:44 (her answer to -32: only the arrows set a track; an exact-stop click's direction stays automatic), after T-6080; track-rules D5 rewritten with target T-6119. Needs a plan.
-- t6112 (Opus tw-builder subagent of orchestrator 20, T-6112 blueprint widths, her yes): orchestrator 20 stays to land it; then it messages the successor.
+- T-6117 landed 040808f9e (c506), Neon review PASS. A second copy of the pair rule sits in app/src/diagram/layout.ts#order: for the code health review.
+- T-6116 plan in (notes/T-6116-plan.md, ~85 min Opus, look call TRACK_SPREAD_PX in rendererParts.ts, sheet artifacts/trainworld/review/t6116-sheet.png; adds 12 bytes per track segment posted, one perf_bench NYC run asked). Neon plan check running -> notes/T-6116-check.md. Launch overlap: t6081 trackSnap.ts (pickNodeTrack vs pointerJoin), t6080 preview tools.
+- T-6112 landed 232ebc5d8 (orchestrator 20). Its finding 5 (the protocolState.ts F_MEMBER comment) waits for T-6080 to land: then one small fix.
+- T-6118 (Neon, ~40 min, plan checked) is track lane (sim/src/track throat.rs, capacity.rs): starts at the first free track slot, ahead of the rest of Up next (P1, her rule).
 - T-6117 plan in (notes/T-6117-plan.md, ~60 min, Opus builder: lineBands reads each line's outbound way; uncommitted); Neon check PASS WITH FIXES (notes/T-6117-check.md), the three fixes folded into the plan's "Places that change"; in Up next. T-6117 (app map drawing) and T-6118 (capacity) aren't track-lane work: launch both (Opus, Neon) once the plans are committed. Day-105 save in scratch/t6117/fetched, listed. T-6118 plan in (notes/T-6118-plan.md, ~40 min Neon, uncommitted); Neon plan check passed (notes/T-6118-check.md, all four verdicts clean); in Up next; launch once the plan is committed (held for orchestrator 20's landing). Her day-106 save copied to scratch/t6118/fetched and listed in test-scenes.md.
 - Up next (planned, checked): T-5881 (one Rail, ~80 min), T-6107, T-6115 (per-track carry-on, any count), T-6111 (no hidden track switches; ack a-2026-12-10-30). T-6070 after T-6115. T-6116 after T-6112. T-6113, T-6114 after T-5881.
 - Open asks: a-2026-12-10-24 (copy rule ack), -30 (T-6111 ack), -31 (T-6080 landing B). -32 answered (T-6119).
