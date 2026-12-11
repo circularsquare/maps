@@ -372,9 +372,10 @@ export function onStartTrack(startSlots: Map<number, number> | null, pick: Route
   return Number.isNaN(s) || pick.slot === s;
 }
 
-/** T-5201: when drawing a single track from a 2+ track piece, map every piece on that continuous parallel bundle
- * chain (across plain joints and crossover nodes, up to 8 hops) to the start slot on that piece (or NaN if the
- * start had no track pick). Null when `tk.start` is not on a 2+ track bundle. */
+/** T-5201 / T-6068: when drawing a single track from a 2+ track piece, map every piece on that continuous parallel
+ * bundle chain (up to 8 hops) to the start slot on that piece (or NaN if the start had no track pick). Follows only
+ * joints where R13 pairs track for track: the node holds exactly one other piece of 2+ tracks, with the start piece's
+ * count (crossover singles there are allowed). Null when `tk.start` is not on a 2+ track bundle. */
 function bundleStartSlots(tk: Tools, w: NonNullable<ReturnType<typeof world.peek>>): Map<number, number> | null {
   const st = tk.start;
   if (!st) return null;
@@ -397,9 +398,9 @@ function bundleStartSlots(tk: Tools, w: NonNullable<ReturnType<typeof world.peek
     let cur = edge, curNode = node, curSlot = slot;
     for (let hop = 0; hop < 8; hop++) {
       if ((w.nodes.get(curNode)?.platform ?? 0) > 0) break;
-      const peers = (byNode.get(curNode) ?? []).filter((e) => e.id !== cur.id && e.tracks === nTracks);
-      if (peers.length !== 1) break;
-      const next = peers[0];
+      const otherMulti = (byNode.get(curNode) ?? []).filter((e) => e.id !== cur.id && e.tracks >= 2);
+      if (otherMulti.length !== 1 || otherMulti[0].tracks !== nTracks) break;
+      const next = otherMulti[0];
       if (map.has(next.id)) break;
       const flipped = (cur.a === curNode) === (next.a === curNode);
       curSlot = Number.isNaN(curSlot) ? NaN : flipped ? nTracks - 1 - curSlot : curSlot;
