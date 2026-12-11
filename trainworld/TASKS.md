@@ -189,7 +189,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5902 [P3] {L:small-fixes} Achievements wait for final figures
   - Context: Discord 12-07 (Max Xiong): Money train awarded from a brief profit spike while trips were calculating; a newly met achievement is awarded at once. Live and master. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: An achievement is awarded only on figures after trips are calculated
-- T-6067 [P2] {L:small-fixes} Station refusal says how to place it
+- T-6067 [P2] {L:small-fixes} Station refusal says how to place it (taking, 2026-12-10, agent t6067)
   - Context: Her 12-10 on 8800 (artifacts/trainworld/review/her-8800-2026-12-10/track-changes-partway-alert.png): placing a station over a joint gives 'The track changes partway along the platform.', which 'is pretty vague and does not answer my questions for how to place this station'. Say what changes (track count, curve, a joint) and what to do, and mark where.
   - Goal: A refused station placement names what is in the way and how to move the station so it fits
 - T-6089 [P3] {L:small-fixes} Save panel drops two tooltips and says Save and Open
@@ -617,10 +617,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: App slice done: removed track leaves the selection bar and panel at the confirm. Left: the 4-track pair crossing and OneWayReach error in sim, after T-5414. Notes: notes/T-5499.md.
   - Goal: Fix 4-track junction pair matching, misleading OneWayReach message (issues.ts), and post-undo UI refresh.
   - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
-- T-5683 [P1] {L:track-rework} Stop markers read the stored route, as clicks do (taking, 2026-12-10, agent t5683)
-  - Context: Merge G5 (her 12-10 yes): notes/T-5537-reslice.md landing 6 (markers read the stored route; the old insert search goes) plus T-6006 (marker and click share one already-a-stop test). About 110 min, mostly deletion; drop T-6006's part first if long. After T-5686.
-  - Goal: Stop markers show what a click would do, from the stored route and one shared already-a-stop test
-- T-5687 [P1] {L:track-rework} {after:T-5683} Delete the rest of the stop router
+- T-5687 [P1] {L:track-rework} Delete the rest of the stop router
   - Context: The chain's final delete (notes/T-5537-reslice.md landing 9). From T-5877 (12-10): part_back step 3's open return on built double track with no built crossover at the far stop (tests t5870, upkeep_of_a_ten_km_line, t4036) has no closed cycle; give it one way on the router or bring the rule to her. Run-once lines (one-way loops, balloons) route with CycleInput::on_track on load; bench.rs and lanes_parity move to route_cycle; route, the hop searches (find_hop, route_hops_t, route_exact_hops, route_hops_relaxed), order_cost with T-1899's metre charge, perdir.rs' route_legs family, the line_ones and line_plats caches and the insertStop worker query go. Delete, about 90 minutes, Neon.
   - Goal: No stop router left beside the one router
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
@@ -669,6 +666,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Need from Anita: a save or diagnostics download from when it happens again
   - Context: The close half of T-6073 (her 12-10 13:30: right-clicking either end of A B C D on a plain double loop won't make it a loop line, says trains would reverse). Rust offers the close on our fixtures and she couldn't reproduce it ('we can stop worrying bout it until i recreate and download diagnostics'). Close check artifacts/trainworld/review/close-check-T-6073-2026-12-10.md.
   - Goal: Right-clicking either end of a plain loop line closes it into a loop with no reversal
+- T-6107 [P2] {L:track-rework} {after:T-5687} Delete the dead part-built line model
+  - Context: After T-5687 (her 12-10: a partly built line is Planned until Construct), nothing runs a part of a line: Stretch, LineSvc.part and its sim readers, plus about 28 app files handling planStops and stopStart, are dead. About 100 min; players see nothing. Named in notes/T-5687-plan.md.
+  - Goal: No code models a line that runs only part of its stops
+- T-6108 [P2] {L:track-rework} {after:T-6080} Wide track keeps the direction it was laid with
+  - Context: Her 12-10 yes: three-or-more track moves onto the double's rule (copied when laid, then only the player changes it), with a load step so her saves run as now. Single track keeps re-checking after edits (a stub becomes two-way when it gets a station). Why: artifacts/trainworld/review/track-direction-by-count-2026-12-10.md.
+  - Goal: Every track that carries both directions across its tracks keeps its laid ways until the player changes them; old saves run as before
 - T-5537 [P1] {L:track-simplify} Move stop insertion and markers onto one router
   - Context: Landings in run order (notes/T-5537-reslice.md, Carbon's fixes in artifacts/trainworld/review/t5537-reslice-carbon-2026-12-09.md): T-5685 (landed), T-5875, T-5970, T-5971, T-5684 (folds in T-5876), T-5686, T-5683, T-5877, T-5916 (after T-5486), T-5687. Closes when T-5687 lands. Stop edits stop reordering at T-5684; the landings after it are mechanical.
   - Goal: The old stop router is gone; a branch stop on an exact line lands on its leg; markers refresh on NYC no more than 10% slower.
@@ -723,9 +726,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6092 [P2] {L:checks} Agent runs recognise their own process, not a reused pid
   - Context: 12-10: a dead Neon run from 12-02 showed as running for 8 days, because its pid had been reused by a Chrome renderer of hers. gemini_agent.py stop would have taskkilled that Chrome tree. Store each pid with its process start time and check both (gemini_agent, claude_agent, cores.py claims). Real data-loss risk, so the tooling freeze allows it. About 30 min.
   - Goal: A run or core claim whose process is gone shows as gone, and stop never touches another program's process
-- T-6103 [P2] {L:checks} Asks and acks always get filed (taking, 2026-12-10, agent t6103)
-  - Context: Her 12-10 yes ('yeah sure file asks and acks'): reports.py read refuses a report whose Ask Anita line isn't filed with asks.py; each new DECISIONS.md line names the ask, ack or her words behind it, checked where DECISIONS edits are checked. Tooling; her ask lifts the freeze. About 45 min, Neon after an Opus plan.
-  - Goal: No Ask Anita line or decision reaches master without a filed ask, ack or her words behind it
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
@@ -896,7 +896,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: T-5957 sweep: T-3254's pull (window 300-700 km, gamma 0.6, China 0.6, Russia and Turkey left out, cross-border 0.25) and the long-haul tail were held under rail-only, rail + air or air-only counts, so the game runs low on 250-700 km pairs (Berlin - Munich 9.1k vs 18k by rail and air alone).
   - Goal: Every target row says which modes it counts; partial-mode figures are floors only; the pull and tail refitted against all-mode limits.
   - Other: artifacts/trainworld/review/t5957-mode-mismatch-2026-12-09.md
-- T-6105 [P2] {L:world-rebuild} GHSL no-data read as nothing; Cairns and Mackay rebuilt (taking, 2026-12-10, agent t6105)
+- T-6105 [P2] {L:world-rebuild} GHSL no-data read as nothing; Cairns and Mackay rebuilt
   - Context: tier0._read_tile_window zeroes only negative values, so GHSL's no-data (65535 built surface, 4294967295 volume) over the Great Barrier Reef counts as built land and jobs: Cairns has 30% of its jobs on reef cells, Mackay's routes step ran past 60 min (artifacts/trainworld/t5609/mck-routes-diagnosis.md). About 30 min.
   - Goal: No cell at sea carries built land or jobs; Cairns and Mackay rebuilt and joined with Australia's unit.
 Also T-1114's pipeline G (the nocar layer), in Code health.

@@ -1308,7 +1308,7 @@
   "issues.edgeLoop": "Track cannot start and end at the same place.",
   "issues.fallback": "That cannot be placed here.",
   "issues.groundOverWater": "Track at ground level cannot cross water. Pick a viaduct or tunnel.",
-  "issues.insertStop": "No track joins these stations with that stop inserted. Check the track connections.",
+  "issues.insertStop": "No track joins these stations with this stop inserted.",
   "issues.internal": "That edit failed and was undone.",
   "issues.islandHere": "An island platform goes between two tracks.",
   "issues.joinBuilt": "Stations join when both are built or both are blueprints.",

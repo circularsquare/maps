@@ -1,5 +1,7 @@
 # T-6080 plan: one set-or-automatic mark for every track, then pick directions when placing
 
+**Her 12-10 yes (orchestrator 18) to pass 3 of notes/T-6080-design2.md, which replaces the vote design below:** landing 1 (T-6082) is pass 2's option B: the set-or-automatic mark on every track; an automatic double runs its laid way and never takes a way from connections; singles and 3+ keep master's rules; no whole-unit fallback, no old_run pin. Landing 2 (T-6080) adds copying when track is laid: new track takes the way of the track it carries on from (an end leading onto two or more tracks takes nothing). 3+ track moving onto the double's rule is T-6108, after T-6080.
+
 **Design round after T-6082's review (12-10):** (review: artifacts/trainworld/claude-reviews/t6082-code-written.md.
 This section wins over the lines below that give a single track a `set` flag: "Simplest model" on `Tracks::repair`,
 L1's `Tracks::repair` "for n == 1, `set = way != 0`", "Derived state" on a single's `set`, and `pin_old_ways` "Both
