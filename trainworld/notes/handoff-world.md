@@ -14,10 +14,11 @@ Older history: git log of this file.
 - T-5933 landed 00:15 (dab7d95f3); t5933-move ran 00:16 (live res9 1,530 files, pairs 424, 0 left in data/work).
   Left (T-5933 open): closure deletes the guard in built_dirs.py and notes/T-5933/move.py; Russia's solve_region job.
 - world_cores 6 since 00:18. Her 12-11: no night rule. Every job "when": "any"; t4823-th and t4823-vn run after t2297-ru.
-- t6125 (T-6125, Neon, started 00:40): deletes the night rule from rebuildq.py. Opus: land; resumed for 4 small
-  cleanups (check() no longer exempts "when"). Landing, between queue jobs: rebuildq stop, wait for the job's end,
-  strip every "when" key from notes/rebuildq.json, land, make the DECISIONS 2026-11-28 (T-4655) rewrite its report
-  gives, restart the runner (the old process keeps the old code until restarted).
+- T-6125 landed 00:49 (184bf8e3c): no night rule in rebuildq.py, "when" keys stripped, DECISIONS updated. Runner
+  restarted on it 00:57 (cmd pid 14372).
+- 02:08 t2297-ru-plan failed: urb, khy, boy are Dagestan-wave rows (gated, no join) AND census rows; plan_edit and
+  --rebuild refuse gated rows. Added t3033-ru-join (Russia's join now, ~1 h), t2297-ru-plan after it (forgotten, so
+  it reruns), then t2297-ru (~5 h). Cost: one extra Russia join. Tell her (her 12-10 fold rule missed this overlap).
 - 00:18 t3033-ru-w1 (Dagestan wave 1) running; look at 5 min and 2 h.
 - t5933 (T-5933, Neon, started 21:59): res-9 and pair files to data/built/. Reported 22:4x (r-53a0ac64: 280 tests ok,
   move.py --dry clean). Opus review: fix then land (artifacts/trainworld/t5933/opus-review.md); findings 1-4 fixed
@@ -48,8 +49,8 @@ Older history: git log of this file.
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
 
 ## Only a person knows
-- Persistent, don't kill: the queue runner (`rebuildq.py run`, started 21:57 via start_hidden on
-  artifacts/trainworld/scratch/orchestrator/rebuildq-run-8800.cmd, cmd pid 29432; restart the same way, which clears
+- Persistent, don't kill: the queue runner (`rebuildq.py run`, started 00:57 via start_hidden on
+  artifacts/trainworld/scratch/orchestrator/rebuildq-run-8800.cmd, cmd pid 14372; restart the same way, which clears
   STOP) and serve.py on 8800 (pid 28960 under WmiPrvSE; restart only with tools/ops/restart_serve.py).
 - Uncommitted on purpose: `pipeline/{world_plan,borders}.json` and the files runs write in `app/src/game/`
   (`local-splits`, `market-rows`, `registry`, `zone-aliases`, `zone-names`.json).
