@@ -11,7 +11,10 @@ Older history: git log of this file.
 ## Running workers (one line each)
 - T-6105 done: Cairns and Mackay shipped 23:08 (t6105-qld); t5609-iq's record removed. T-5779's first join: 30.8 min
   join and market on 4 cores (36.6 and 40.2 before).
-- Waiting on trainworld orch 22 to land t6081 (asked it to message me); land t5933 right after, not together.
+- T-5933 landed 00:15 (dab7d95f3); t5933-move ran 00:16 (live res9 1,530 files, pairs 424, 0 left in data/work).
+  Left (T-5933 open): closure deletes the guard in built_dirs.py and notes/T-5933/move.py; Russia's solve_region job.
+- world_cores 6 since 00:18. t4823-th and t4823-vn (night only) held until Russia's census rebuild ends (her "tonight").
+- 00:18 t3033-ru-w1 (Dagestan wave 1) running; look at 5 min and 2 h.
 - t5933 (T-5933, Neon, started 21:59): res-9 and pair files to data/built/. Reported 22:4x (r-53a0ac64: 280 tests ok,
   move.py --dry clean). Opus review: fix then land (artifacts/trainworld/t5933/opus-review.md); findings 1-4 fixed
   (r-11d34eb5, 281 tests, crash-rerun rehearsed). READY. Runner STOP set 22:30; t5933-move queued at the top (blocked
@@ -22,7 +25,7 @@ Older history: git log of this file.
 ## Next
 1. **Queue (runner restarted 21:57, pid 29432).** Iraq and Australia shipped 20:07 (Mackay rebuilds in t6105-qld);
    Kyrgyzstan shipped 20:4x. After t6105-qld: t3033-bd-plan and the bd waves (T-6050), t2869-jak, the Dagestan waves
-   (t3033-ru-plan, -w1, -w1b, -w2), t2297-ru-plan, t2297-ru (Russia's 61-row census rebuild, about 5 h; iss and okt
+   (-w1, -w1b, -w2; ru-plan done), t2297-ru-plan, t2297-ru (Russia's 61-row census rebuild, about 5 h; iss and okt
    should gate under 0.35). Look at every run at 5 min and 2 h.
 4. **Cores.** `world_cores` is 4 (notes/rebuildq.json). Back to 6 before Russia once T-5779 and T-5933 have landed:
    `venv\Scripts\python.exe -I artifacts/trainworld/scratch/orchestrator/world_cores.py set 6`, then `rebuildq.py check`.

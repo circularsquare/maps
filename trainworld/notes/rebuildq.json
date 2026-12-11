@@ -1,5 +1,5 @@
 {
-  "world_cores": 4,
+  "world_cores": 6,
   "jobs": [
     {
       "id": "t5933-move",
@@ -490,6 +490,7 @@
     {
       "id": "t4823-th",
       "task": "T-4823",
+      "hold": "world data orch 17 12-11 00:20: after Russia's census rebuild (t2297-ru), which runs tonight by her 12-10 word; lift when it ends (next night if it ends by day)",
       "what": "Thailand's 67 rows built again on the 2010 census's shares by amphoe within each province (admin_totals TH), then the join and a freeze",
       "kind": "rebuild",
       "cmd": [
@@ -524,6 +525,7 @@
     {
       "id": "t4823-vn",
       "task": "T-4823",
+      "hold": "world data orch 17 12-11 00:20: after Russia's census rebuild (t2297-ru), which runs tonight by her 12-10 word; lift when it ends (next night if it ends by day)",
       "what": "Vietnam's 93 rows built again on the 2019 census by district (admin_totals VN), then the join and a freeze",
       "kind": "rebuild",
       "cmd": [
