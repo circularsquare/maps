@@ -58,7 +58,7 @@ try {
       lines++;
     }
     let stretchProfit = 0, bare = 0, losing = 0, n = 0;
-    for (const s of new Set(sm.stretchOf.values())) {
+    for (const s of sm.stretches) {
       stretchProfit += s.fares - s.running - s.upkeep;
       if (s.bare) bare += s.upkeep;
       if (s.fares - s.running - s.upkeep < 0) losing++;

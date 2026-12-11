@@ -66,16 +66,41 @@ const SEL_RING_GAP_PX = 6;
 /** Hovered (T-730): a line's or bare track's colour mixed this far toward white; a station's rim
  * likewise, `HOT_STATIONS` of a complex at most. */
 const HOT_LINE_MIX = "0.3";
-/** A ramp's colour of `v` as GLSL: `stops` blended in order, so the shader cannot drift from the tags' colours. */
-export const rampBlend = (s: [number, string][], v: string) => {
+/** A ramp's colour of `v` as GLSL, into `out`: `stops` blended in order, so the shader cannot drift from the tags' colours. */
+export const rampBlend = (s: [number, string][], v: string, out = "v_color") => {
   const v3 = (hex: string) => `vec3(${rgb(hex).map((c) => (c / 255).toFixed(4)).join(", ")})`;
-  return [`v_color = ${v3(s[0][1])};`, ...s.slice(1).map(([at, hex], i) =>
-    `v_color = mix(v_color, ${v3(hex)}, clamp((${v} - ${s[i][0].toFixed(4)}) / ${(at - s[i][0]).toFixed(4)}, 0.0, 1.0));`)].join("\n    ");
+  return [`${out} = ${v3(s[0][1])};`, ...s.slice(1).map(([at, hex], i) =>
+    `${out} = mix(${out}, ${v3(hex)}, clamp((${v} - ${s[i][0].toFixed(4)}) / ${(at - s[i][0]).toFixed(4)}, 0.0, 1.0));`)].join("\n    ");
 };
 /** The Max speed colour (T-843). */
 const SPEED_BLEND = rampBlend(SPEED_STOPS, "a_speed");
-/** T-2420: the Profit view's colour, by the edge's stretch's fares over costs (`u_profit`). */
-const PROFIT_BLEND = rampBlend(PROFIT_STOPS, "pv");
+/** T-2420: the Profit view's colour, by the edge's stretch's fares over costs (`u_profit`, `u_profit_n` edge ids, and
+ * `u_track` where there is no figure), for every shader drawing track. T-6169: an edge holding more than one stretch (a
+ * station inside it, `stretchMoney`'s `ratio`) holds minus where its parts follow: how many, where each later one starts
+ * (local units along the drawn piece from its end a, renderer `setProfit`), then each one's figure. */
+export const PROFIT_GLSL = `float profitTexel(int k) { return texelFetch(u_profit, ivec2(k % ${TEX_W}, k / ${TEX_W}), 0).x; }
+// edge \`ei\`'s figure \`along\` local units from its end a (a stroke with no edge yet, all ones read as -1, has none)
+float profitAt(int ei, float along) {
+  float pv = ei >= 0 && ei < u_profit_n ? profitTexel(ei) : 1e30;
+  if (pv >= 0.0) return pv;
+  int at = int(-pv + 0.5), n = int(profitTexel(at) + 0.5), j = 0;
+  for (int i = 1; i < n; i++) if (along >= profitTexel(at + i)) j = i;
+  return profitTexel(at + n + j);
+}
+bool profitParted(int ei) { return ei >= 0 && ei < u_profit_n && profitTexel(ei) < 0.0; }
+vec3 profitRgb(float pv) {
+  if (pv > 1e29) return u_track;
+  vec3 c;
+  ${rampBlend(PROFIT_STOPS, "pv", "c")}
+  return c;
+}`;
+/** a stroke's colour's last touches: blueprint lighter (T-311), hovered lighter (T-730), muted toward the casing (T-2058) */
+const TOUCHED_GLSL = `vec3 touchedRgb(vec3 c, bool lighter, bool swOff, bool hot, bool muted) {
+  if (lighter) c = swOff ? mix(c, u_bp_off_fade, 0.8) : mix(c, vec3(1.0), 0.45);
+  if (hot) c = mix(c, vec3(1.0), ${HOT_LINE_MIX});
+  if (muted) c = mix(c, u_casing_rgb, u_mute.y);
+  return c;
+}`;
 /** T-2236: a crowded stretch's red edge and darkening (the traffic view) as a share of track at
  * capacity's, by its busiest hour's load as a share of the rated load: FULL_FLOOR just past
  * CROWD_LOAD_FROM, all of it at CROWD_LOAD_STRONG, crush. */
@@ -185,6 +210,9 @@ out float v_along;          // T-2184: px along the stroke's run, so dashes keep
 flat out vec4 v_inner;      // T-2184: a band's red edges over its neighbours: its colour's half width, the red's and the rim's px, strength; 0 none
 flat out float v_aa;        // T-2183: a band's colour's half width (px), its sides smoothed so the gap between bands keeps its width; 0 none
 out float v_unpicked;       // T-5748: on a piece picked in part, above 0 where it is not picked (local units)
+flat out vec2 v_profit;     // T-6169: in the Profit view, an edge of more than one stretch, coloured per fragment: its id (-1
+                            // none) and its colour's touches (\`touchedRgb\`: 1 lighter, 2 switched off, 4 hot, 8 muted)
+out float v_profit_at;      // and local units along its piece from its end a
 ${SEL_GLSL}
 float selTexel(int k) { return texelFetch(u_sel_edges, ivec2(k % ${TEX_W}, k / ${TEX_W}), 0).r; }
 // the distance from p to the nearest of n points' lines from texel \`at\`, x, y and 1 where a new line starts
@@ -212,16 +240,13 @@ ${BAND_WIDTH_GLSL}
 ${RIBBON_PULL_GLSL}
 ${PAIR_LOOK_GLSL}
 ${DIRECTION_GLSL}
-// a stroke's colour's last touches: blueprint lighter (T-311), hovered lighter (T-730), muted toward the casing (T-2058)
-vec3 touchedRgb(vec3 c, bool lighter, bool swOff, bool hot, bool muted) {
-  if (lighter) c = swOff ? mix(c, u_bp_off_fade, 0.8) : mix(c, vec3(1.0), 0.45);
-  if (hot) c = mix(c, vec3(1.0), ${HOT_LINE_MIX});
-  if (muted) c = mix(c, u_casing_rgb, u_mute.y);
-  return c;
-}
+${TOUCHED_GLSL}
+${PROFIT_GLSL}
 void main() {
   v_inner = vec4(0.0);
   v_aa = 0.0;
+  v_profit = vec2(-1.0, 0.0);
+  v_profit_at = 0.0;
   int flags = int(a_flags + 0.5);
   // T-4262: a slot of a network's set no segment holds (strokeSlots.ts F_HOLE)
   if ((flags & ${F_HOLE}) != 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -468,15 +493,15 @@ void main() {
   else if (u_paint == 2) {
     ${SPEED_BLEND}
   }
-  // T-3130: a ghost has no profit. Nor has a stroke with no edge yet (all ones, read as -1, would find the texture's
-  // zero: deep red)
+  // T-3130: a ghost has no profit. T-6169: track of more than one stretch takes its colour per fragment (\`v_profit\`),
+  // along its piece from \`a_full.x\` (\`fullAttr\`)
   else if (u_paint == 3 && !placement) {
     int ei = int(a_edge);
-    float pv = ei >= 0 && ei < u_profit_n ? texelFetch(u_profit, ivec2(ei % ${TEX_W}, ei / ${TEX_W}), 0).x : 1e30;
-    if (pv > 1e29) v_color = u_track;
-    else {
-      ${PROFIT_BLEND}
-    }
+    if (u_kind == 0 && profitParted(ei)) {
+      v_profit.x = float(ei);
+      v_profit_at = a_full.x + (len > 1e-6 ? ua / len : 0.0) * length(a_seg.zw - a_seg.xy);
+      v_color = u_track;
+    } else v_color = profitRgb(profitAt(ei, 0.0));
   }
   else if (dirLook != 0) {
     vec2 td = along < 0.5 ? vec2(a_band.x, a_band.z) : vec2(a_band.y, a_band.w);
@@ -497,6 +522,7 @@ void main() {
   // (T-5748: a blueprint's rails, which its casing pass draws, as well)
   bool mutedNow = muted && (u_casing <= 0.0 || bpTrack);
   v_color = touchedRgb(v_color, lighter, swOff, hot && u_casing <= 0.0, mutedNow);
+  if (v_profit.x >= 0.0) v_profit.y = (lighter ? 1.0 : 0.0) + (swOff ? 2.0 : 0.0) + (hot && u_casing <= 0.0 ? 4.0 : 0.0) + (mutedNow ? 8.0 : 0.0);
   if (v_split > 0.5) v_color_l = touchedRgb(v_color_l, lighter, swOff, hot && u_casing <= 0.0, mutedNow);
   // high-speed track (T-817): a thin centre line along the stroke, light on built track (dark in
   // the dark theme), the rail colour on blueprint; once its tracks part, the stroke's own colour
@@ -534,6 +560,7 @@ void main() {
 // phone, where mediump is 16-bit (T-953)
 export const STROKE_FS = `#version 300 es
 precision highp float;
+precision highp int;
 in vec3 v_color;
 in vec3 v_color_l;
 flat in float v_split;
@@ -550,10 +577,19 @@ in float v_along;
 flat in vec4 v_inner;
 flat in float v_aa;
 in float v_unpicked;
+flat in vec2 v_profit;
+in float v_profit_at;
 uniform vec3 u_full_rgb;
 uniform vec3 u_casing_rgb;
 uniform float u_full_out;
+uniform highp sampler2D u_profit;
+uniform int u_profit_n;
+uniform vec3 u_track;
+uniform vec3 u_bp_off_fade;
+uniform vec2 u_mute;
 out vec4 o;
+${TOUCHED_GLSL}
+${PROFIT_GLSL}
 void main() {
   // (a centre line as near both tracks of a double piece, one picked, is drawn picked: the two are drawn as one)
   if (v_unpicked > ${PICK_TIE_M.toFixed(2)}) discard;
@@ -565,6 +601,11 @@ void main() {
   if (v_dash > 0.0 && (v_inner.x <= 0.0 || edge) && mod(v_along, v_dash) > 0.6 * v_dash) discard;
   // (a split stroke's two halves meet over a pixel, so a thin one far out blends rather than stipples)
   vec3 c = v_split > 0.5 ? mix(v_color, v_color_l, clamp(v_cap.z + 0.5, 0.0, 1.0)) : v_color;
+  bool parted = v_profit.x >= 0.0;
+  if (parted) {
+    int t = int(v_profit.y + 0.5);
+    c = touchedRgb(profitRgb(profitAt(int(v_profit.x + 0.5), v_profit_at)), (t & 1) != 0, (t & 2) != 0, (t & 4) != 0, (t & 8) != 0);
+  }
   // the red edges, as a line's own outside its casing, in a rim of the casing's colour
   if (edge) {
     // (no round caps: at a run's end, where the band's width changes, they would ring it)
@@ -582,8 +623,9 @@ void main() {
   }
   if (v_stripe.w > 0.0) {
     float s = clamp(v_stripe.w + 0.5 - abs(v_cap.z), 0.0, 1.0);
-    c = mix(c, v_stripe.rgb, s);
-    if (v_stripe_only > 0.5) { c = v_stripe.rgb; a *= s; }
+    // (the stroke's own colour between parted tracks, which on track of more stretches is the fragment's)
+    if (v_stripe_only > 0.5) { c = parted ? c : v_stripe.rgb; a *= s; }
+    else c = mix(c, v_stripe.rgb, s);
   }
   float wire = v_wire_hw > 0.0 && (v_wire_dash <= 0.0 || mod(v_along, v_wire_dash) < 0.5 * v_wire_dash) ? clamp(v_wire_hw + 0.5 - abs(abs(v_cap.z) - v_wire.w), 0.0, 1.0) : 0.0;
   // T-4246: a round cap's wire runs straight on past the segment's end, so at a corner it stuck out as a spur

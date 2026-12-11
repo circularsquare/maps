@@ -110,10 +110,12 @@ export class NetworkRenderer {
   tripLag(i: number): number { return tripLag(this, i); }
   /** the hour's loads (T-164), replaced with the trips; kept apart from `res`, like the trips */
   loadTex: WebGLTexture | null = null;
-  /** T-2420: the Profit view's figure per edge id, and how many ids it holds */
+  /** T-2420: the Profit view's figure per edge id, and how many ids it holds (`setProfit`) */
   profitTex: WebGLTexture | null = null;
   profitN = 0;
-  profitData: Float32Array | null = null;
+  profit: { ratio: Float32Array; edgeN: number } | null = null;
+  /** the drawn pieces the texture's cuts were measured on, by edge, and their lengths */
+  private profitLens = new Map<number, { pts: Float32Array | undefined; len: number }>();
   tex: Record<TexName, WebGLTexture | null> = { phases: null, meta: null, samples: null, bendAt: null, bends: null, lines: null, colours: null, fill: null, cars: null, stretch: null, stationLine: null, lane: null, slevel: null, track: null, tail: null };
   /** The boarding account's hour the trip buffer holds (T-164), or null before demand has riders. */
   board: BoardHour | null = null;
@@ -405,7 +407,7 @@ export class NetworkRenderer {
     // a new context: the old texture went with the old one
     this.profitTex = this.selEdgesTex = null;
     this.selEdgesKey = "";
-    if (this.profitData) this.setProfit(this.profitData);
+    if (this.profit) this.setProfit(this.profit);
     this.strokeProg = compile(gl, STROKE_VS, STROKE_FS);
     for (const a of ["a_seg", "a_colour", "a_edge", "a_level", "a_flags", "a_speed", "a_lane", "a_wmul", "a_full", "a_band", "a_band_m"]) this.strokeLoc[a] = gl.getAttribLocation(this.strokeProg, a);
     this.stationProg = compile(gl, STATION_VS, STATION_FS);
@@ -459,15 +461,42 @@ export class NetworkRenderer {
     this.loadTex =texture(this, new Float32Array(1), "r32f", TEX_W, []);
   }
 
-  /** T-2420: each edge id's stretch fares over costs for the Profit view (`stretchMoney`'s
-   * `ratio`, `NO_PROFIT` where none), or null for none at all. */
-  setProfit(ratio: Float32Array | null) {
+  /** T-2420: each edge id's stretch fares over costs for the Profit view (`stretchMoney`'s `ratio` and `edgeN`), or null
+   * for none at all. T-6169: where an edge holds more than one stretch, its parts start at shares of its length, which
+   * the shaders compare with local units along its drawn piece (`fullAttr`): put in those here, and again when a
+   * network draws the piece at another length (`profitRedrawn`). */
+  setProfit(p: { ratio: Float32Array; edgeN: number } | null) {
     const gl = this.gl;
-    this.profitData = ratio;
+    this.profit = p;
     if (!gl) return;
     if (this.profitTex) gl.deleteTexture(this.profitTex);
-    this.profitTex = ratio?.length ? texture(this, ratio, "r32f", TEX_W, []) : null;
-    this.profitN = this.profitTex ? ratio!.length : 0;
+    this.profitTex = null;
+    this.profitN = 0;
+    this.profitLens.clear();
+    if (!p?.ratio.length) return;
+    let data = p.ratio;
+    if (data.length > p.edgeN) {
+      data = data.slice();
+      for (let e = 0; e < p.edgeN; e++) {
+        if (!(data[e] < 0)) continue;
+        const at = -data[e], pts = this.net?.edgePts.get(e), len = drawnLength(pts);
+        this.profitLens.set(e, { pts, len });
+        for (let k = 1; k < data[at]; k++) data[at + k] *= len;
+      }
+    }
+    this.profitTex = texture(this, data, "r32f", TEX_W, []);
+    this.profitN = p.edgeN;
+  }
+
+  /** the Profit view's cuts measured again where the network draws a piece at another length (a piece an edit left
+   * alone keeps its points' array, so only the ones it drew again are measured) */
+  private profitRedrawn() {
+    for (const [e, was] of this.profitLens) {
+      const pts = this.net?.edgePts.get(e);
+      if (pts === was.pts) continue;
+      if (drawnLength(pts) !== was.len) { this.setProfit(this.profit); return; }
+      was.pts = pts;
+    }
   }
 
   /** T-5748: the selected track's pieces picked in part (one track of one, or between stations), each as its picked track
@@ -658,6 +687,7 @@ export class NetworkRenderer {
     this.res = [];
     this.probeVao = null;
     this.net = n;
+    this.profitRedrawn();
     timed("guard.net", () => this.guard.setNetwork(n, touched));
     if (this.checkPatch && this.guard.lastPatched) {
       const bad = this.guard.checkWhole();
@@ -1377,6 +1407,13 @@ function idFlags(ids: readonly number[]): [Float32Array, number] {
   const out = new Float32Array(Math.max(1, top));
   for (const id of ids) if (id >= 0) out[id] = 1;
   return [out, top];
+}
+
+/** a piece's drawn points' length (x, y, z triples), local units; 0 for none */
+function drawnLength(pts: Float32Array | undefined): number {
+  let len = 0;
+  if (pts) for (let k = 3; k + 2 < pts.length; k += 3) len += Math.hypot(pts[k] - pts[k - 3], pts[k + 1] - pts[k - 2]);
+  return len;
 }
 
 /** widths that draw as the plain ones: every width 1, no band shift */

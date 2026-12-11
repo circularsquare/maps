@@ -35,6 +35,7 @@ import {
 } from "./trackStrokes";
 export { centreOffsetWalker } from "./trackStrokes";
 import { sameBytes, sameNumbers } from "../same";
+import { fractionAlong } from "./stationSnap";
 
 /** checks/t4153-net.mjs --self-test strokes: a line's entries copied whatever their band's knots, which its check must catch */
 export let netTrust = false;
@@ -628,10 +629,12 @@ export function buildEdges(
       let segFlags: number[] | null = null;
       // each stroke segment's segment of the edge's given points, for its speed
       const src = from.length === lp.lpts.length / 3 - 1 && !lp.more ? lp.src : from.map((k) => (lp.src ? lp.src[k] : k));
+      // (T-6169: every rail's `dist` from the piece's end a, a split's other lane starting where it leaves the first)
+      const lptsLen = lp.more?.length && b.count ? b.dist[b.count - 1] + Math.hypot(b.seg[b.count * 4 - 2] - b.seg[b.count * 4 - 4], b.seg[b.count * 4 - 1] - b.seg[b.count * 4 - 3]) : 0;
       for (const [j, m] of (lp.more ?? []).entries()) {
         const f: number[] = [], fj = flagsOf(j + 1);
         if (fj !== f0 && !segFlags) segFlags = new Array(b.count).fill(f0);
-        b.add(m.pts, TRACK, e.id, fj, false, 0, undefined, 0, undefined, undefined, f);
+        b.add(m.pts, TRACK, e.id, fj, false, fractionAlong(lp.lpts, m.pts[0], m.pts[1]) * lptsLen, undefined, 0, undefined, undefined, f);
         src!.push(...f.map((k) => m.src[k] ?? 0));
         if (segFlags) while (segFlags.length < b.count) segFlags.push(fj);
       }

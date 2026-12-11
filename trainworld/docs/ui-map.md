@@ -406,12 +406,14 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
     stops by distance), the hover's chip likewise.
   - **Profit** [T-2420, T-2440, design notes/T-2411.md; hover "Show track profit colors"]: built track coloured by
     how much of its costs its fares cover on the day shown (fares over costs, a ratio, not their difference),
-    worked out only while the view is on (`game/stretchMoney.ts`). A stretch is the track between two stations,
-    junctions or track ends. Each running rail line's money goes onto the edges of its path: its fares, per-km
+    worked out only while the view is on (`game/stretchMoney.ts`). A stretch is the track between two stations
+    (a station inside a piece too [T-6169], which cuts the piece there), junctions or track ends. Each running
+    rail line's money goes onto its path, each amount spread evenly by length over its span: its fares, per-km
     and base alike, by the paid passenger-km on each stretch between its stops, both directions (the line's form
-    of spreading each trip's fare over the km it rides); its running trains' cost a day by length; its share of
-    each edge's upkeep (by trains a day, as the line's upkeep share is split) and of each station's, half to the
-    stretch on each side. Summed over the lines on each edge, a line's edges come to its fares that day and its
+    of spreading each trip's fare over the km it rides); its running trains' cost a day by length between its
+    first and last stop; its share of each edge's upkeep (by trains a day, as the line's upkeep share is split)
+    over the whole edge, and of each station's, half to the stretch on each side. A stretch takes each amount by
+    its share of the amount's span. Summed over the lines on each edge, a line's edges come to its fares that day and its
     upkeep share exactly (`checks/t2411-profit-map.mjs`). Track no running line uses has its own upkeep, so it
     reads 0. Construction and trains bought are left out, as in the Cities tab. A running bus or ferry line
     [T-2452] has no track: each stretch between its stops is coloured by its own money by the same rule (fares

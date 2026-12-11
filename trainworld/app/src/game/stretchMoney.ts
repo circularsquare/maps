@@ -1,17 +1,20 @@
 // T-2420 (design notes/T-2411.md): money by stretch of track, for the Profit track display. On the day
-// shown, each running rail line's money is placed on the edges of its path, then summed over the lines
-// on each edge:
+// shown, each running rail line's money is placed on its path, each amount spread evenly over a span of
+// edges (T-6169: a span may start or end partway along an edge, where a stop stands inside it):
 // - fares: the per-km part (and demand's bent-curve extra) and the line's base fares (its T-2104 share)
 //   all by the paid passenger-km on each stretch between stops, both directions, as `incomeFor` charges
 //   the per-km part (T-2440: a line's form of spreading each trip's fare over the km it rides);
-// - running trains: the line's train-km cost a day (as `runningToday`, over a whole day) by length;
-// - upkeep: each edge's split between the lines on it by trains a day, as `line_upkeep` does; each
-//   station's split so between the lines stopping there, then half to the stretch on each side.
+// - running trains: the line's train-km cost a day (as `runningToday`, over a whole day) by length,
+//   between its first and last stop;
+// - upkeep: each edge's split between the lines on it by trains a day, as `line_upkeep` does, over the
+//   whole edge; each station's split so between the lines stopping there, then half to the stretch on
+//   each side.
 // So a line's edges sum to its fares on that day and its upkeep share. Track no running line uses keeps
 // its own upkeep. Construction and trains bought are left out, as in the Cities tab.
 //
-// A track stretch, what the colour and the hover cover, runs between stations, junctions and track
-// ends; every edge on it takes the stretch's fares over its costs (running trains and upkeep).
+// A track stretch, what the colour and the hover cover, runs between stations (one inside a piece of
+// track too), junctions and track ends; it takes each amount placed on it by its share of the amount's
+// span, and is coloured by its fares over its costs (running trains and upkeep).
 //
 // T-2452: a running bus or ferry line has no track; its money goes onto its own stretches between
 // stops by the same rule (fares by paid passenger-km, its bus-km or boat-km cost by length, a bus route's
@@ -29,6 +32,7 @@ import { baseTrips, busUpkeepDay, lineGeo, moneyState, moneyTerms, moneyWorld, s
 import { trainsADay } from "./periods";
 import { edgeUpkeep, lineRunFactor, nodeUpkeepOf } from "./regionMoney";
 import { stopsById, world } from "./world";
+import { ROW } from "../map/runRows";
 import type { LineInput, WorldView } from "./types";
 
 /** US$ a day. */
@@ -44,11 +48,16 @@ export interface StretchFigures extends Money3 {
 export interface StretchMoney {
   /** by edge id: the money placed on it, each line's part by line id */
   edges: Map<number, { all: Money3; lines: Map<string, Money3> }>;
-  /** by edge id: its track stretch's figures (every edge of a stretch shares the object) */
-  stretchOf: Map<number, StretchFigures>;
-  /** by edge id, its stretch's fares over its costs; `NO_PROFIT` for blueprint track, stretches with no
-   * figures yet and ids with no edge */
+  /** the track stretches */
+  stretches: StretchFigures[];
+  /** the stretch `m` metres along edge `edge` from its end a; undefined off built track */
+  stretchAt(edge: number, m: number): StretchFigures | undefined;
+  /** its first `edgeN` values by edge id: the edge's stretch's fares over its costs, `NO_PROFIT` for blueprint track,
+   * stretches with no figures yet and ids with no edge; an edge holding more than one stretch (a station inside it)
+   * minus the index its parts follow at: how many, where each later one starts (a share of the edge's length from
+   * its end a), then each one's fares over costs */
   ratio: Float32Array;
+  edgeN: number;
   /** T-2452: per running bus or ferry line's number, each stretch between its stops (run 0's order):
    * its figures (`bare`: no vehicles run), and its fares over costs (`NO_PROFIT` where none) */
   buses: Map<number, { stretches: StretchFigures[]; ratio: Float32Array }>;
@@ -81,13 +90,13 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
   const E = t.economy;
   const byId = stopsById(shape);
   const edgeById = new Map(w.edges.map((e) => [e.id, e]));
-  const edges: StretchMoney["edges"] = new Map();
-  const part = (edge: number, line: string): Money3 => {
-    let e = edges.get(edge);
-    if (!e) edges.set(edge, (e = { all: zero(), lines: new Map() }));
-    let p = e.lines.get(line);
-    if (!p) e.lines.set(line, (p = zero()));
-    return p;
+  /** every amount placed, each on its span of an edge */
+  const spans: Span[] = [];
+  /** a whole edge's span for a line's share of its upkeep */
+  const whole = (edge: number, line: string): Span => {
+    const s: Span = { edge, from: 0, to: edgeById.get(edge)?.lengthM ?? 0, line, m: zero() };
+    spans.push(s);
+    return s;
   };
   // trains a day of each running line, the weight `line_upkeep` splits shared upkeep by
   const weight = new Map<string, number>();
@@ -99,10 +108,10 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
   const dark = new Set<string>();
   const based = baseTrips(shape, dv, t.fares, "stretches");
   const curves = new Map<Fares, Fares>();
-  /** per rail line placed: each stretch between stops, its edges and their metres in it */
-  const placed = new Map<string, [number, number][][]>();
+  /** per rail line placed: each stretch between stops, its spans */
+  const placed = new Map<string, Span[][]>();
   /** T-3403: per rail line whose way back takes other track (a flyover's other leg), each stretch of run 1 */
-  const placedBack = new Map<string, [number, number][][]>();
+  const placedBack = new Map<string, Span[][]>();
   /** per bus or ferry line placed, its stretches' figures */
   const busFigs = new Map<string, StretchFigures[]>();
   /** a line's riders for the stops it has now: the shown ones, or while demand solves an edit the old ones carried
@@ -118,7 +127,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
     const st = w.lineStats[l.id], n = l.stops.length;
     if (!st || st.status !== "running" || n < 2) continue;
     const dm = ridersOf(l.id, l.stops);
-    let pieces: [number, number][][] | null = null;
+    let pieces: Span[][] | null = null;
     let figs: StretchFigures[] | null = null;
     if (st.bus) {
       const s0 = st.stopS[0];
@@ -133,25 +142,20 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
       for (const f of figs) km += f.km;
       if (km > 0) for (const f of figs) { f.running += runDay * f.km / km; f.upkeep += route * f.km / km; }
     } else {
-      if (!st.path?.length) continue;
-      pieces = stretchEdges(l, st.path, st.stopS[0], edgeById);
+      const rr = st.runRows;
+      pieces = rr ? runSpans(l, rr.own, edgeById, spans) : null;
       if (!pieces) continue;
       placed.set(l.id, pieces);
-      const back = st.back?.length && !st.oneWay ? stretchEdges(l, st.back, st.stopS[1], edgeById) : null;
+      const back = rr!.back.length && !st.oneWay ? runSpans(l, rr!.back, edgeById, spans) : null;
       if (back) placedBack.set(l.id, back);
       if (!dm) dark.add(l.id);
-      // running trains by length along the path
+      // running trains by length between its stops
       const k = trainKind(m, st.fast, st.tram);
       // T-2669: at its countries' prices
       const runDay = (k.runCostTrainKm + st.cars * k.runCostCarKm) * E * (weight.get(l.id) ?? 0) * (st.oneWay ? 1 : 2) * st.km * lineRunFactor(l.num);
       // the way back on track of its own takes half
-      const own = back && st.back ? 0.5 : 1;
-      let pathM = 0;
-      for (const p of st.path) pathM += edgeById.get(p >> 1)?.lengthM ?? 0;
-      if (pathM > 0) for (const p of st.path) part(p >> 1, l.id).running += own * runDay * (edgeById.get(p >> 1)?.lengthM ?? 0) / pathM;
-      let backM = 0;
-      if (back && st.back) for (const p of st.back) backM += edgeById.get(p >> 1)?.lengthM ?? 0;
-      if (back && st.back && backM > 0) for (const p of st.back) part(p >> 1, l.id).running += 0.5 * runDay * (edgeById.get(p >> 1)?.lengthM ?? 0) / backM;
+      spread(pieces.flat(), (s, sh) => (s.m.running += (back ? 0.5 : 1) * runDay * sh));
+      if (back) spread(back.flat(), (s, sh) => (s.m.running += 0.5 * runDay * sh));
     }
     // fares, as `incomeFor` charges them, by stretch
     if (!dm || st.stopS[0]?.length !== n || st.stopS[1]?.length !== n) continue;
@@ -184,11 +188,11 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
       else if (backPieces) {
         // the riders of run 1 pay on the track it runs
         const [out, back] = [fareOf(pk[s] - pkBack[s]), fareOf(pkBack[s])];
-        spread(pieces![s], (edge, sh) => (part(edge, l.id).fares += out * sh));
-        spread(backPieces[n - 2 - s], (edge, sh) => (part(edge, l.id).fares += back * sh));
+        spread(pieces![s], (p, sh) => (p.m.fares += out * sh));
+        spread(backPieces[n - 2 - s], (p, sh) => (p.m.fares += back * sh));
       } else {
         const fare = fareOf(pk[s]);
-        spread(pieces![s], (edge, sh) => (part(edge, l.id).fares += fare * sh));
+        spread(pieces![s], (p, sh) => (p.m.fares += fare * sh));
       }
     }
   }
@@ -211,7 +215,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
     if (total > 0) {
       for (const id of linesOf(e)) {
         const wt = weight.get(id) ?? 0;
-        if (wt > 0) part(e.id, id).upkeep += u * wt / total;
+        if (wt > 0) whole(e.id, id).m.upkeep += u * wt / total;
       }
     } else bareUpkeep.set(e.id, u);
   }
@@ -242,38 +246,85 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
       const sides = [k - 1, k].filter((x) => x >= 0 && x < count);
       for (const x of sides) {
         if (figs) figs[x].upkeep += mine / sides.length;
-        else spread(pieces![x], (edge, sh) => (part(edge, l.id).upkeep += mine / sides.length * sh));
+        else spread(pieces![x], (p, sh) => (p.m.upkeep += mine / sides.length * sh));
       }
     }
   }
-  for (const v of edges.values()) {
-    for (const p of v.lines.values()) { v.all.fares += p.fares; v.all.running += p.running; v.all.upkeep += p.upkeep; }
+  const edges: StretchMoney["edges"] = new Map();
+  const on = new Map<number, Span[]>();
+  for (const s of spans) {
+    let e = edges.get(s.edge);
+    if (!e) edges.set(s.edge, (e = { all: zero(), lines: new Map() }));
+    let p = e.lines.get(s.line);
+    if (!p) e.lines.set(s.line, (p = zero()));
+    add(p, s.m, 1);
+    add(e.all, s.m, 1);
+    const v = on.get(s.edge);
+    if (v) v.push(s);
+    else on.set(s.edge, [s]);
   }
-  // track stretches, and each edge's fares over costs
-  const stretchOf = new Map<number, StretchFigures>();
-  let maxId = 0;
-  for (const e of w.edges) maxId = Math.max(maxId, e.id);
-  const ratio = new Float32Array(maxId + 1).fill(NO_PROFIT);
-  for (const chain of trackStretches(w)) {
+  // track stretches: each part of an edge takes the amounts whose spans it overlaps, by its share of each
+  const stretches: StretchFigures[] = [];
+  const parted = new Map<number, { cuts: number[]; figs: StretchFigures[] }>();
+  const { chains, cuts } = trackStretches(w);
+  for (const chain of chains) {
     const fig: StretchFigures = { fares: 0, running: 0, upkeep: 0, km: 0, bare: true, noFigures: false };
-    for (const e of chain) {
-      const a = edges.get(e.id)?.all;
-      if (a) { fig.fares += a.fares; fig.running += a.running; fig.upkeep += a.upkeep; }
-      fig.upkeep += bareUpkeep.get(e.id) ?? 0;
-      if (linesOf(e).some((id) => (weight.get(id) ?? 0) > 0)) fig.bare = false;
-      if (linesOf(e).some((id) => dark.has(id))) fig.noFigures = true;
-      fig.km += e.lengthM / 1000;
+    for (const p of chain) {
+      const len = p.to - p.from, L = edgeById.get(p.edge)?.lengthM ?? 0;
+      for (const s of on.get(p.edge) ?? []) {
+        // (a span with no length is on an edge with none, of one part)
+        const sl = s.to - s.from, sh = sl > 0 ? (Math.min(p.to, s.to) - Math.max(p.from, s.from)) / sl : 1;
+        if (!(sh > 0)) continue;
+        add(fig, s.m, sh);
+        if ((weight.get(s.line) ?? 0) > 0) fig.bare = false;
+        if (dark.has(s.line)) fig.noFigures = true;
+      }
+      if (L > 0) fig.upkeep += (bareUpkeep.get(p.edge) ?? 0) * len / L;
+      fig.km += len / 1000;
+      let q = parted.get(p.edge);
+      if (!q) parted.set(p.edge, (q = { cuts: cuts.get(p.edge) ?? [], figs: [] }));
+      q.figs[p.k] = fig;
     }
-    const v = ratioOf(fig);
-    for (const e of chain) { stretchOf.set(e.id, fig); ratio[e.id] = v; }
+    stretches.push(fig);
   }
+  // each edge's fares over costs, an edge of more than one stretch its parts after the ids
+  let edgeN = 0;
+  for (const e of w.edges) edgeN = Math.max(edgeN, e.id + 1);
+  const head = new Float32Array(edgeN).fill(NO_PROFIT), tail: number[] = [];
+  for (const [edge, q] of parted) {
+    if (!q.cuts.length) { head[edge] = ratioOf(q.figs[0]); continue; }
+    const L = edgeById.get(edge)!.lengthM;
+    head[edge] = -(edgeN + tail.length);
+    tail.push(q.cuts.length + 1, ...q.cuts.map((c) => c / L));
+    for (let k = 0; k <= q.cuts.length; k++) tail.push(q.figs[k] ? ratioOf(q.figs[k]) : NO_PROFIT);
+  }
+  const ratio = new Float32Array(edgeN + tail.length);
+  ratio.set(head);
+  ratio.set(tail, edgeN);
+  const stretchAt = (edge: number, m: number) => {
+    const q = parted.get(edge);
+    if (!q) return undefined;
+    let k = 0;
+    while (k < q.cuts.length && m >= q.cuts[k]) k++;
+    return q.figs[k];
+  };
   const buses: StretchMoney["buses"] = new Map();
   for (const [id, figs] of busFigs) {
     const r = new Float32Array(figs.length).fill(NO_PROFIT);
     figs.forEach((f, j) => (r[j] = ratioOf(f)));
     buses.set(Number(id), { stretches: figs, ratio: r });
   }
-  return { edges, stretchOf, ratio, buses };
+  return { edges, stretches, stretchAt, ratio, edgeN, buses };
+}
+
+/** An amount placed on a line's span of an edge, metres from its end a. */
+interface Span { edge: number; from: number; to: number; line: string; m: Money3 }
+
+/** `to` += `v` x `k` */
+function add(to: Money3, v: Money3, k: number) {
+  to.fares += v.fares * k;
+  to.running += v.running * k;
+  to.upkeep += v.upkeep * k;
 }
 
 /** A stretch's fares over its costs, as its colour takes it. */
@@ -282,37 +333,39 @@ function ratioOf(f: StretchFigures): number {
   return f.noFigures ? NO_PROFIT : costs > 0 ? f.fares / costs : f.fares > 0 ? FREE_RATIO : NO_PROFIT;
 }
 
-/** A line's stretches between stops along its path: each one's edges and the metres of each inside
- * it, by where the stops sit along run 0 (`stopS[0]`); null when an edge is missing. */
-function stretchEdges(l: LineInput, path: number[], s0: number[], edgeById: Map<number, { lengthM: number }>): [number, number][][] | null {
+/** A line's stretches between stops on one run, from the sim's rows for it (`LineStats.runRows`, each a window of a piece
+ * and the stretch it is in, so a run starting, ending or reversing at a station inside a piece covers only its part):
+ * each stretch's spans of edges, added to `into` too; null when an edge is missing or the run has no rows. */
+function runSpans(l: LineInput, rows: readonly number[], edgeById: Map<number, { lengthM: number }>, into: Span[]): Span[][] | null {
   const n = l.stops.length;
-  if (s0.length !== n) return null;
-  const out: [number, number][][] = Array.from({ length: n - 1 }, () => []);
-  let at = 0, k = 0;
-  for (const p of path) {
-    const e = edgeById.get(p >> 1);
+  const out: Span[][] = Array.from({ length: n - 1 }, () => []);
+  let any = false;
+  for (let i = 0; i + ROW <= rows.length; i += ROW) {
+    const e = edgeById.get(rows[i]), w0 = rows[i + 2], w1 = rows[i + 3], k = rows[i + 5];
     if (!e) return null;
-    const x = at, y = at + e.lengthM;
-    at = y;
-    while (k < n - 1 && s0[k + 1] <= x) k++;
-    for (let j = k; j < n - 1 && s0[j] < y; j++) {
-      const o = Math.min(s0[j + 1], y) - Math.max(s0[j], x);
-      if (o > 1e-6) out[j].push([p >> 1, o]);
-    }
+    if (!(k >= 0 && k < n - 1 && w1 > w0)) continue;
+    out[k].push({ edge: rows[i], from: w0 * e.lengthM, to: w1 * e.lengthM, line: l.id, m: zero() });
+    any = true;
   }
+  if (!any) return null;
+  for (const v of out) for (const s of v) into.push(s);
   return out;
 }
 
-/** `f` for each edge of a stretch with its share of the stretch's metres. */
-function spread(piece: [number, number][], f: (edge: number, share: number) => void) {
+/** `f` for each span of a stretch with its share of the stretch's metres. */
+function spread(piece: Span[], f: (s: Span, share: number) => void) {
   let total = 0;
-  for (const [, mm] of piece) total += mm;
-  if (total > 0) for (const [edge, mm] of piece) f(edge, mm / total);
+  for (const s of piece) total += s.to - s.from;
+  if (total > 0) for (const s of piece) f(s, (s.to - s.from) / total);
 }
 
-/** Built track in runs between stations, junctions and track ends (a crossover's diagonal is a run
- * of its own, between the junctions at its ends). */
-function trackStretches(w: WorldView): WorldView["edges"][] {
+/** A part of an edge in a track stretch, metres from its end a; `k` its place among the edge's parts. */
+interface Part { edge: number; from: number; to: number; k: number }
+
+/** Built track in stretches between stations, junctions and track ends (a crossover's diagonal is one of its own,
+ * between the junctions at its ends); a station inside a piece (`TrackNode.anchor`) cuts it there. With, by edge, the
+ * metres from its end a it is cut at. */
+function trackStretches(w: WorldView): { chains: Part[][]; cuts: Map<number, number[]> } {
   const at = new Map<number, WorldView["edges"]>();
   const built = w.edges.filter((e) => e.built);
   for (const e of built) for (const nd of [e.a, e.b]) {
@@ -320,27 +373,52 @@ function trackStretches(w: WorldView): WorldView["edges"][] {
     if (v) v.push(e);
     else at.set(nd, [e]);
   }
+  const lengthOf = new Map(built.map((e) => [e.id, e.lengthM]));
+  const cuts = new Map<number, number[]>();
+  for (const n of w.nodes.values()) {
+    if (n.anchor === undefined || n.anchorM === undefined || !n.platform) continue;
+    const L = lengthOf.get(n.anchor);
+    if (L === undefined || !(n.anchorM > 0 && n.anchorM < L)) continue;
+    const v = cuts.get(n.anchor);
+    if (v) v.push(n.anchorM);
+    else cuts.set(n.anchor, [n.anchorM]);
+  }
+  for (const [e, v] of cuts) cuts.set(e, v.sort((x, y) => x - y).filter((m, k) => k === 0 || m > v[k - 1]));
   const through = (nd: number) => {
     const node = w.nodes.get(nd);
     return !!node && !node.platform && at.get(nd)?.length === 2;
   };
-  const seen = new Set<number>(), out: WorldView["edges"][] = [];
-  for (const e0 of built) {
-    if (seen.has(e0.id)) continue;
-    seen.add(e0.id);
-    const chain = [e0];
-    for (const start of [e0.a, e0.b]) {
-      let nd = start, e = e0;
-      while (through(nd)) {
-        const next = at.get(nd)!.find((x) => x !== e)!;
-        if (seen.has(next.id)) break;
-        seen.add(next.id);
-        chain.push(next);
-        nd = next.a === nd ? next.b : next.a;
-        e = next;
-      }
+  /** the part of edge `e` that ends at its node `nd`: all of it where nothing cuts it */
+  const endPart = (e: WorldView["edges"][number], nd: number): Part => {
+    const c = cuts.get(e.id);
+    return !c ? { edge: e.id, from: 0, to: e.lengthM, k: 0 } : nd === e.a ? { edge: e.id, from: 0, to: c[0], k: 0 } : { edge: e.id, from: c[c.length - 1], to: e.lengthM, k: c.length };
+  };
+  // (an edge cut is seen by its two end parts, 2 id and 2 id + 1; one not cut by 2 id)
+  const seen = new Set<number>(), chains: Part[][] = [];
+  const keyOf = (e: WorldView["edges"][number], nd: number) => 2 * e.id + (cuts.has(e.id) && nd !== e.a ? 1 : 0);
+  /** the chain carried on from edge `e` through its node `nd` */
+  const walk = (chain: Part[], e: WorldView["edges"][number], nd: number) => {
+    while (through(nd)) {
+      const next = at.get(nd)!.find((x) => x !== e)!;
+      if (seen.has(keyOf(next, nd))) break;
+      seen.add(keyOf(next, nd));
+      chain.push(endPart(next, nd));
+      if (cuts.has(next.id)) break;
+      nd = next.a === nd ? next.b : next.a;
+      e = next;
     }
-    out.push(chain);
+  };
+  for (const e0 of built) {
+    const c = cuts.get(e0.id);
+    for (const nd of c ? [e0.a, e0.b] : [e0.a]) {
+      if (seen.has(keyOf(e0, nd))) continue;
+      seen.add(keyOf(e0, nd));
+      const chain = [endPart(e0, nd)];
+      if (c) walk(chain, e0, nd);
+      else { walk(chain, e0, e0.a); walk(chain, e0, e0.b); }
+      chains.push(chain);
+    }
+    if (c) for (let k = 1; k < c.length; k++) chains.push([{ edge: e0.id, from: c[k - 1], to: c[k], k }]);
   }
-  return out;
+  return { chains, cuts };
 }

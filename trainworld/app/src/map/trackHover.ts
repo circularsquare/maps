@@ -31,6 +31,7 @@ import type { Overlay } from "./overlay";
 import { pick, SLOP_PX, topSeg } from "./pick";
 import { tracksAt, trackUnder } from "./trackPick";
 import { nearestPoint } from "./trackStrokes";
+import { fractionAlong } from "./stationSnap";
 import { boundOf, placeTracks, trackDir } from "../game/oneTrack";
 import { trackIsSet } from "../game/trackShare";
 import { canMakeAuto, type DirectionTarget } from "../game/blueprintPick";
@@ -252,7 +253,7 @@ export function trackTip(ov: Overlay, px: number, py: number, zoom = 12, out?: {
   // T-473: always the elevation, speed and lines on it, whatever the track display; no lines row
   // where none runs (T-526). Track under a bundle of lines loses to the lines, except at its edges.
   const on = linesOn(w, hit.edge);
-  const money = d.trackColour === "profit" ? profitRows(hit.edge, edgeVehicles(w, hit.edge)) : [];
+  const money = d.trackColour === "profit" ? profitRows(ov, hit.edge, px, py, edgeVehicles(w, hit.edge)) : [];
   if (on.length) {
     return [...money, ...edgeRiders(n, hit.edge, on), ...facts, lineBullets(on)];
   }
@@ -271,12 +272,15 @@ function countIcon(w: WorldView | null, edge: number, at: [number, number] | nul
   return trackCountIcon(e.kind ? "tram" : e.hsr ? "hsr" : "rail", count);
 }
 
-/** T-2420: the Profit view's rows for the track stretch an edge is on: the share of its costs the fares cover on
- * its colour, its profit, per km, then fares, running trains and upkeep; bare track its upkeep. None for blueprint track. */
-function profitRows(edge: number, vehicles: string): TipLine[] {
+/** T-2420: the Profit view's rows for the track stretch under the pointer (CSS px in the map) on an edge: the share of
+ * its costs the fares cover on its colour, its profit, per km, then fares, running trains and upkeep; bare track its
+ * upkeep. None for blueprint track. */
+function profitRows(ov: Overlay, edge: number, px: number, py: number, vehicles: string): TipLine[] {
   const sm = stretchMoney.peek();
   if (!sm) return demandView.peek() ? [] : [t("trackHover.calculating")];
-  const s = sm.stretchOf.get(edge);
+  const w = world.peek(), e = w ? edgeOf(w, edge) : undefined, pts = ov.renderer.net?.edgePts.get(edge), at = ov.screenToLocal(px, py);
+  // (T-6169: an edge may hold more than one stretch, a station inside it)
+  const s = sm.stretchAt(edge, e && pts && at ? fractionAlong(pts, at[0], at[1]) * e.lengthM : 0);
   if (!s) return [];
   if (s.bare) return [t("trackHover.noVehicles", { vehicles }), moneyRow("trackHover.upkeepDay", -s.upkeep)];
   return stretchMoneyRows(s, vehicles);

@@ -6,7 +6,7 @@ import { STATION_BOX_ZOOM } from "./stationGeometry";
 import { kAtY, pxPerUnitAt } from "./geo";
 import { type ChunkBoxes } from "./strokeLod";
 import { perfOff } from "../perfFlags";
-import { type Strokes } from "./networkTypes";
+import { TRACK, type Strokes } from "./networkTypes";
 import { BAY_STRIDE } from "./terminalBays";
 import type { TrafficBands } from "./trafficBands";
 import { LANE_SHARE, SEL_SET_MAX } from "./rendererShaders";
@@ -208,17 +208,19 @@ export function plainWmul(n: number): Float32Array {
   return v;
 }
 
-/** `a_full` for `n` segments (2 a segment: the traffic mark, from `marks` or 0, and the local units
+/** `a_full` for `n` segments (2 a segment: the traffic mark, from `marks` or 0, on track (T-6169) its local units
+ * along its piece from end a (`Strokes.dist`, the Profit view's parts); and the local units
  * from the start of its run of joined segments of one line and edge to its start, which the dashes
  * are measured along so they keep one length round curves, T-2184); with `start`, segments `start` on,
  * a run taken to begin there (a network piece's first segment always begins one: no two pieces share an
  * edge and line) */
-export function fullAttr(s: { seg: Float32Array; colour: Uint32Array; edge: Uint32Array }, n: number, marks?: (i: number) => number, start = 0): Float32Array {
-  const out = new Float32Array(Math.max(1, n) * 2), g = s.seg;
+export function fullAttr(s: { seg: Float32Array; colour: Uint32Array; edge: Uint32Array; dist?: Float32Array }, n: number, marks?: (i: number) => number, start = 0): Float32Array {
+  const out = new Float32Array(Math.max(1, n) * 2), g = s.seg, dist = s.dist;
   let at = 0;
   for (let i = start, o = 0; o < n; i++, o++) {
     if (o > 0 && (s.colour[i] !== s.colour[i - 1] || s.edge[i] !== s.edge[i - 1] || g[i * 4] !== g[i * 4 - 2] || g[i * 4 + 1] !== g[i * 4 - 1])) at = 0;
     if (marks) out[o * 2] = marks(i);
+    else if (s.colour[i] === TRACK && dist && i < dist.length) out[o * 2] = dist[i];
     out[o * 2 + 1] = at;
     at += Math.hypot(g[i * 4 + 2] - g[i * 4], g[i * 4 + 3] - g[i * 4 + 1]);
   }

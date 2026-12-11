@@ -378,7 +378,7 @@ effect(() => {
 // T-2420: the Profit view's colours, worked out only while it is shown
 effect(() => {
   const sm = display.value.trackColour === "profit" ? stretchMoney.value : null;
-  renderer.setProfit(sm?.ratio ?? null);
+  renderer.setProfit(sm ? { ratio: sm.ratio, edgeN: sm.edgeN } : null);
   renderer.buses.setProfit(sm?.buses ?? null); // T-2452
   overlay.invalidate();
 });

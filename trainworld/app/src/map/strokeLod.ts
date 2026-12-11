@@ -217,14 +217,15 @@ export function simplifiedLater(s: Strokes, sig: Float32Array, tol: number, spee
 
 /** a simplified copy's arrays for `m` merged segments of `s` */
 function mergedArrays(s: Strokes, m: number, speed: Float32Array | null): Strokes {
-  return { seg: new Float32Array(m * 4), colour: new Uint32Array(m), edge: new Uint32Array(m), level: new Float32Array(m), flags: new Float32Array(m), speed: speed ? new Float32Array(m) : undefined, dist: new Float32Array(0), stretch: s.stretch ? new Float32Array(m) : undefined, lane: s.lane ? new Uint8Array(m * 2) : undefined, band: s.band ? new Int16Array(m * BAND_STRIDE) : undefined, count: m };
+  return { seg: new Float32Array(m * 4), colour: new Uint32Array(m), edge: new Uint32Array(m), level: new Float32Array(m), flags: new Float32Array(m), speed: speed ? new Float32Array(m) : undefined, dist: new Float32Array(s.dist.length ? m : 0), stretch: s.stretch ? new Float32Array(m) : undefined, lane: s.lane ? new Uint8Array(m * 2) : undefined, band: s.band ? new Int16Array(m * BAND_STRIDE) : undefined, count: m };
 }
 
 /** merged segments `from` to `to` of a simplified copy `out` of `s` (`first`: each one's first segment) */
 function fillMerged(out: Strokes, s: Strokes, first: Uint32Array, speed: Float32Array | null, from: number, to: number) {
-  const m = out.count, n = s.count, { seg, colour, edge, level, flags } = out, sp = out.speed, lane = out.lane, stretch = out.stretch, band = out.band;
+  const m = out.count, n = s.count, { seg, colour, edge, level, flags } = out, sp = out.speed, lane = out.lane, stretch = out.stretch, band = out.band, dist = out.dist.length ? out.dist : null;
   for (let k = from; k < Math.min(to, m); k++) {
       const i = first[k], last = (k + 1 < m ? first[k + 1] : n) - 1;
+      if (dist) dist[k] = s.dist[i];
       seg[k * 4] = s.seg[i * 4];
       seg[k * 4 + 1] = s.seg[i * 4 + 1];
       seg[k * 4 + 2] = s.seg[last * 4 + 2];
@@ -259,7 +260,7 @@ function fillMerged(out: Strokes, s: Strokes, first: Uint32Array, speed: Float32
  */
 export function patchSimplified(s: Strokes, sig: Float32Array, tol: number, speed: Float32Array | null, old: { strokes: Strokes; first: Uint32Array }, copied: readonly number[]): { strokes: Strokes; first: Uint32Array; runs: Int32Array } | null {
   const ob = old.strokes, of = old.first;
-  if (!ob.speed !== !speed || !ob.lane !== !s.lane || !ob.stretch !== !s.stretch || !ob.band !== !s.band) return null;
+  if (!ob.speed !== !speed || !ob.lane !== !s.lane || !ob.stretch !== !s.stretch || !ob.band !== !s.band || !ob.dist.length !== !s.dist.length) return null;
   const n = s.count, firsts: number[] = [], runs: number[] = [];
   /** the old copy's first merged segment starting at or after old segment `v` */
   const lower = (v: number) => {
@@ -287,6 +288,7 @@ export function patchSimplified(s: Strokes, sig: Float32Array, tol: number, spee
     out.edge.set(ob.edge.subarray(a, a + c), k);
     out.level.set(ob.level.subarray(a, a + c), k);
     out.flags.set(ob.flags.subarray(a, a + c), k);
+    if (out.dist.length) out.dist.set(ob.dist.subarray(a, a + c), k);
     if (out.speed) out.speed.set(ob.speed!.subarray(a, a + c), k);
     if (out.stretch) out.stretch.set(ob.stretch!.subarray(a, a + c), k);
     if (out.lane) out.lane.set(ob.lane!.subarray(a * 2, (a + c) * 2), k * 2);

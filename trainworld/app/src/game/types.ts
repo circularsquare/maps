@@ -197,6 +197,8 @@ export interface TrackNode {
   kind?: number;
   /** T-4037, T-4671: a station inside a piece of track (no track end at it): the piece it stands in */
   anchor?: number;
+  /** on an anchor, where along `anchor` it stands, m from end a (`ClockNode.anchorM`) */
+  anchorM?: number;
   /** T-5429: a station at a track end whose platforms name their tracks: the piece its `slots` count on (`ClockNode.slotsOn`) */
   slotsOn?: number;
   /** T-5429: its platforms' (key, slot) pairs on `anchor` / `slotsOn` (`ClockNode.placeSlots`) */

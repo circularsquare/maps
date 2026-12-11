@@ -504,8 +504,16 @@ export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Stro
   let g = rnd.gathers.get(s);
   if (!g) rnd.gathers.set(s, (g = new StrokeGather(rnd.gl, (name) => rnd.strokeLoc[name])));
   const b = used?.strokes ?? src;
-  g.fill({ seg: b.seg, colour: b.colour, edge: b.edge, level: b.level, flags: b.flags, speed: shownOf(rnd, b), lane: b.lane, band: b.band, wmul: lines ? (used ? used.wm : rnd.linesWmul) : null, full: lines ? (used ? used.fu : rnd.linesFull) : null }, ranges, total);
+  g.fill({ seg: b.seg, colour: b.colour, edge: b.edge, level: b.level, flags: b.flags, speed: shownOf(rnd, b), lane: b.lane, band: b.band, wmul: lines ? (used ? used.wm : rnd.linesWmul) : null, full: lines ? (used ? used.fu : rnd.linesFull) : trackFull(b) }, ranges, total);
   return { vao: g, ranges: null };
+}
+
+/** T-6169: a track set's `a_full` as its buffer holds it (its pieces' local units along, for the Profit view), kept per set */
+const trackFulls = new WeakMap<Strokes, Float32Array>();
+function trackFull(s: Strokes): Float32Array {
+  let v = trackFulls.get(s);
+  if (!v) trackFulls.set(s, (v = fullAttr(s, s.count)));
+  return v;
 }
 
 /** a stroke set's speeds as its buffer holds them, kept per set */
