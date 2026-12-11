@@ -3651,12 +3651,6 @@
 "myy": ["Gyzylarbat", "Kyzyl Arbat", "Serdar"],
 "vhd": ["Vahdat", "Ваҳдат", "Орджоникидзеабад", "Ordzhonikidzeabad", "Yangi-Bazar", "Kofarnihon"],
 "kds": ["Kulob", "Кӯлоб", "Khorugh", "Хоруғ", "Khorog"],
-"kcd": ["Osh", "Ош", "Osh City", "Ош шаары", "Kyzyl-Kiya", "Кызыл-Кыя", "Uzgen", "Өзгөн", "Kyzyl-Kyya", "Кызыл-Кыя шаары"],
-"szk": ["Manas", "Манас", "Жалал-Абад", "Bazar-Kurgan", "Базар-Коргон", "Kara-Köl", "Кара-Көл", "Mailuu-Suu", "Майлуу-Суу", "Майли-Сай", "Mailuu-Suu City", "Майлуу-Суу шаары", "Toktogul", "Токтогул"],
-"tpx": ["Karakol", "Каракол", "Пржевальск", "Karakol City", "Каракол шаары", "Balykchy", "Балыкчы", "Рыбачье", "Naryn", "Нарын", "Naryn City", "Нарын шаары"],
-"aky": ["Taş-Kömür", "Таш-Көмүр", "Talas", "Талас", "Talas City", "Талас шаары", "Kerben", "Кербен", "Караван"],
-"llk": ["Razzakov", "Раззаков", "Исфана", "Batken", "Баткен", "Sülüktü", "Сүлүктү", "Sülüktü City", "Сүлүктү шаары"],
-"bis": ["Бишкек", "Фрунзе", "Bishkek City", "Бишкек шаары", "Tokmok", "Токмок", "Токмак", "Kara-Balta", "Кара-Балта", "Kant", "Кант"],
 "ash": ["Aşgabat", "Bäherden", "Baharly", "Änew", "Anau", "Annau"],
 "gkd": ["Gökdepe şäheri"],
 "mdq": ["Murun", "Мөрөн ᠮᠥᠷᠡᠨ", "Мөрөн"],
@@ -4062,5 +4056,11 @@
 "roc": ["Busselton"],
 "lnc": ["Greater Launceston", "Devonport", "Greater Devonport", "Burnie", "Greater Burnie"],
 "cln": ["Hobart", "Greater Hobart"],
-"daw": ["达尔文市"]
+"daw": ["达尔文市"],
+"bis": ["Бишкек", "Фрунзе", "Bishkek City", "Бишкек шаары", "Tokmok", "Токмок", "Токмак", "Kara-Balta", "Кара-Балта", "Kant", "Кант"],
+"kcd": ["Osh", "Ош", "Osh City", "Ош шаары", "Kyzyl-Kiya", "Кызыл-Кыя", "Uzgen", "Өзгөн", "Kyzyl-Kyya", "Кызыл-Кыя шаары"],
+"szk": ["Manas", "Манас", "Жалал-Абад", "Bazar-Kurgan", "Базар-Коргон", "Kara-Köl", "Кара-Көл", "Mailuu-Suu", "Майлуу-Суу", "Майли-Сай", "Mailuu-Suu City", "Майлуу-Суу шаары", "Toktogul", "Токтогул"],
+"tpx": ["Karakol", "Каракол", "Пржевальск", "Karakol City", "Каракол шаары", "Balykchy", "Балыкчы", "Рыбачье", "Naryn", "Нарын", "Naryn City", "Нарын шаары"],
+"aky": ["Taş-Kömür", "Таш-Көмүр", "Talas", "Талас", "Talas City", "Талас шаары", "Kerben", "Кербен", "Караван"],
+"llk": ["Razzakov", "Раззаков", "Исфана", "Batken", "Баткен", "Sülüktü", "Сүлүктү", "Sülüktü City", "Сүлүктү шаары"]
 }

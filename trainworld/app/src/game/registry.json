@@ -38782,6 +38782,30 @@
       {
         "name": "Whyalla",
         "regionName": "Whyalla region"
+      },
+      {
+        "name": "Bishkek",
+        "regionName": "Bishkek region"
+      },
+      {
+        "name": "Kara-Suu",
+        "regionName": "Kara-Suu region"
+      },
+      {
+        "name": "Suzak",
+        "regionName": "Suzak region"
+      },
+      {
+        "name": "Tup",
+        "regionName": "Tup region"
+      },
+      {
+        "name": "Aksy",
+        "regionName": "Aksy region"
+      },
+      {
+        "name": "Leilek",
+        "regionName": "Leilek region"
       }
     ],
     "rule": {
@@ -154575,161 +154599,6 @@
       "realm": "central-asia"
     },
     {
-      "id": "kcd",
-      "name": "Kara-Suu",
-      "kind": "zone",
-      "origin": {
-        "lon": 72.8001,
-        "lat": 40.5475
-      },
-      "center": [
-        72.8001,
-        40.5475
-      ],
-      "zoom": 10.5,
-      "utcOffset": 6,
-      "market": -1,
-      "box": [
-        71.475,
-        39.164,
-        74.935,
-        41.077
-      ],
-      "place": 8703,
-      "country": "KG",
-      "localTrips": 3920720.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "szk",
-      "name": "Suzak",
-      "kind": "zone",
-      "origin": {
-        "lon": 72.9522,
-        "lat": 40.9248
-      },
-      "center": [
-        72.9522,
-        40.9248
-      ],
-      "zoom": 10.5,
-      "utcOffset": 6,
-      "market": -1,
-      "box": [
-        71.889,
-        40.812,
-        74.105,
-        42.239
-      ],
-      "place": 8704,
-      "country": "KG",
-      "localTrips": 2163025.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "tpx",
-      "name": "Tup",
-      "kind": "zone",
-      "origin": {
-        "lon": 78.3959,
-        "lat": 42.4966
-      },
-      "center": [
-        78.3959,
-        42.4966
-      ],
-      "zoom": 10.5,
-      "utcOffset": 6,
-      "market": -1,
-      "box": [
-        73.348,
-        40.261,
-        80.213,
-        42.96
-      ],
-      "place": 8705,
-      "country": "KG",
-      "localTrips": 1759883.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "aky",
-      "name": "Aksy",
-      "kind": "zone",
-      "origin": {
-        "lon": 72.2038,
-        "lat": 41.3389
-      },
-      "center": [
-        72.2038,
-        41.3389
-      ],
-      "zoom": 10.5,
-      "utcOffset": 6,
-      "market": -1,
-      "box": [
-        70.144,
-        41.081,
-        73.683,
-        42.851
-      ],
-      "place": 8706,
-      "country": "KG",
-      "localTrips": 1349248.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "llk",
-      "name": "Leilek",
-      "kind": "zone",
-      "origin": {
-        "lon": 69.567,
-        "lat": 39.9383
-      },
-      "center": [
-        69.567,
-        39.9383
-      ],
-      "zoom": 10.5,
-      "utcOffset": 6,
-      "market": -1,
-      "box": [
-        69.241,
-        39.37,
-        72.57,
-        40.363
-      ],
-      "place": 8707,
-      "country": "KG",
-      "localTrips": 915494.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "bis",
-      "name": "Bishkek",
-      "origin": {
-        "lon": 74.6117,
-        "lat": 42.8691
-      },
-      "center": [
-        74.6117,
-        42.8691
-      ],
-      "zoom": 11.2,
-      "utcOffset": 6,
-      "market": -1,
-      "box": [
-        73.021,
-        41.478,
-        77.251,
-        43.286
-      ],
-      "place": 8708,
-      "country": "KG",
-      "localTrips": 5492698.0,
-      "realm": "central-asia"
-    },
-    {
       "id": "ash",
       "name": "Ashgabat",
       "origin": {
@@ -165987,6 +165856,161 @@
       "country": "AU",
       "localTrips": 61812.0,
       "realm": "australia"
+    },
+    {
+      "id": "bis",
+      "name": "Bishkek",
+      "origin": {
+        "lon": 74.6117,
+        "lat": 42.8691
+      },
+      "center": [
+        74.6117,
+        42.8691
+      ],
+      "zoom": 11.2,
+      "utcOffset": 6,
+      "market": -1,
+      "box": [
+        73.021,
+        41.478,
+        77.251,
+        43.286
+      ],
+      "place": 9691,
+      "country": "KG",
+      "localTrips": 5926637.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "kcd",
+      "name": "Kara-Suu",
+      "kind": "zone",
+      "origin": {
+        "lon": 72.8001,
+        "lat": 40.5475
+      },
+      "center": [
+        72.8001,
+        40.5475
+      ],
+      "zoom": 10.5,
+      "utcOffset": 6,
+      "market": -1,
+      "box": [
+        71.475,
+        39.164,
+        74.935,
+        41.077
+      ],
+      "place": 9692,
+      "country": "KG",
+      "localTrips": 4373364.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "szk",
+      "name": "Suzak",
+      "kind": "zone",
+      "origin": {
+        "lon": 72.9522,
+        "lat": 40.9248
+      },
+      "center": [
+        72.9522,
+        40.9248
+      ],
+      "zoom": 10.5,
+      "utcOffset": 6,
+      "market": -1,
+      "box": [
+        71.926,
+        40.812,
+        74.105,
+        42.209
+      ],
+      "place": 9693,
+      "country": "KG",
+      "localTrips": 2186206.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "tpx",
+      "name": "Tup",
+      "kind": "zone",
+      "origin": {
+        "lon": 78.3959,
+        "lat": 42.4966
+      },
+      "center": [
+        78.3959,
+        42.4966
+      ],
+      "zoom": 10.5,
+      "utcOffset": 6,
+      "market": -1,
+      "box": [
+        73.351,
+        40.261,
+        80.213,
+        42.96
+      ],
+      "place": 9694,
+      "country": "KG",
+      "localTrips": 1897915.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "aky",
+      "name": "Aksy",
+      "kind": "zone",
+      "origin": {
+        "lon": 72.2038,
+        "lat": 41.3389
+      },
+      "center": [
+        72.2038,
+        41.3389
+      ],
+      "zoom": 10.5,
+      "utcOffset": 6,
+      "market": -1,
+      "box": [
+        70.144,
+        41.081,
+        73.683,
+        42.851
+      ],
+      "place": 9695,
+      "country": "KG",
+      "localTrips": 1485612.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "llk",
+      "name": "Leilek",
+      "kind": "zone",
+      "origin": {
+        "lon": 69.567,
+        "lat": 39.9383
+      },
+      "center": [
+        69.567,
+        39.9383
+      ],
+      "zoom": 10.5,
+      "utcOffset": 6,
+      "market": -1,
+      "box": [
+        69.241,
+        39.37,
+        72.57,
+        40.363
+      ],
+      "place": 9696,
+      "country": "KG",
+      "localTrips": 985134.0,
+      "realm": "central-asia"
     }
   ]
 }
