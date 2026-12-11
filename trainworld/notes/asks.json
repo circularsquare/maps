@@ -38,13 +38,5 @@
     "since": "2026-12-11",
     "by": "trainworld orchestrator 2",
     "role": "main"
-  },
-  {
-    "id": "a-2026-12-11-22",
-    "title": "Plan check quotes her words",
-    "text": "After T-6069 coloured only the arrows when you asked for coloured track: change the plan check's question 4 (docs/orchestrator-ref.md 'Running agents') from 'does the player see anything her words didn't ask for?' to quote your words on the task and flag any departure from them as a question for you, never an ack. OK?",
-    "since": "2026-12-11",
-    "by": "trainworld orchestrator 6",
-    "role": "main"
   }
 ]

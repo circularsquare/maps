@@ -604,7 +604,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
-- T-5919 [P2] {L:track-rework} Recheck the six track reports closed 12-07 as moot
+- T-5919 [P2] {L:track-rework} Recheck the six track reports closed 12-07 as moot (taking, 2026-12-11, agent t5919b)
   - Context: Recheck T-5642 overtaking with separate end stations, and T-5632's one-way station stop (the play helper's station-tracks label is stale)
   - Goal: Each of the six reports is confirmed fixed on master, or reopened with what still shows
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
@@ -635,6 +635,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6135 [P2] {L:track-rework} Set a track's direction from the Direction view
   - Context: Landing 2 of notes/T-6069-plan.md (her 12-10 ask): right click flips a track, shift click makes it two-way, on a two-way track either sets the way its one-way neighbours agree on, shift right click sets it automatic. Adds Network::agreed_way and track rule R65. About 80 min, Neon.
   - Goal: In the Direction view, one click sets or flips a track's direction
+  - Other: Plan: notes/T-6069-plan.md (landing 2; check notes/T-6069-check.md)
 - T-6137 [P2] {L:track-rework} Direction view colours the track itself
   - Context: Her 12-11 on T-6069's arrows on grey track: 'what? i asked for colored track.' Her 12-10 ask: each track coloured by heading (red east, blue west, purple north, yellow south), two-way grey, colour turning along curves, one colour per track if that is hard; automatic tracks paler. T-6069 put the colour on the chevrons only. Needs a plan.
   - Goal: In the Direction view each track's own line is drawn in its heading's colour
