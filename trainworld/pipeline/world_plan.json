@@ -467707,10 +467707,38 @@
    }
   },
   "UKR": {
-   "built": "2026-11-04",
+   "built": "2026-12-11",
    "task": "T-2344",
-   "rule": "free units at or over 10 people a km2 (or holding 400,000), taken by their parent at level 1 (T-1191), grouped in their region until each zone holds 500,000 (or 100,000 over 100,000 km2): under 100,000 into the zone it travels with most, then a neighbour keeping both within 1,500,000 that is a travel partner (50% of its biggest partner's travel), else one making a compact zone (75% of its convex hull, or within 0.05 of the bigger part's) unless both hold an urban centre of 100,000 (T-1191), partners first, each by nearest people centre, whose union wraps no zone, metro or pack (T-1140, T-1087); under 400,000 another region's passing neighbour when its own region has none; nothing passing, it stays; islands the most populous zone within 150 km (10 km from 100,000); then each zone still wrapping one cut across it and its halves regrouped; travel by gravity on GHSL people (20 km cells, within 200 km); unbuilt metros first take the rest of a city they mostly hold, then touching units under 100,000 whose biggest partner they are, when the grown metro wraps nothing new (T-1191)",
-   "kept": [],
+   "rule": "free units at or over 10 people a km2 (or holding 400,000), taken by their parent at level 1 (T-1191), grouped in their region until each zone holds 500,000 (or 100,000 over 100,000 km2): under 100,000 into the zone it travels with most, then a neighbour keeping both within 1,500,000 that is a travel partner (50% of its biggest partner's travel), else one making a compact zone (75% of its convex hull, or within 0.05 of the bigger part's; its people's ground detour within 0.30 of the flatter part's, T-4687) unless both hold an urban centre of 100,000 (T-1191), partners first, each by nearest people centre, whose union wraps no zone, metro or pack (T-1140, T-1087); under 400,000 another region's passing neighbour when its own region has none; nothing passing, it stays; islands the most populous zone within 150 km (10 km from 100,000); then each zone still wrapping one sheds a small arm that has a home, else is cut across it and its halves regrouped (T-1375); travel by gravity on GHSL people (20 km cells, within 200 km)",
+   "kept": [
+    "hod",
+    "dnp",
+    "viy",
+    "dov",
+    "tyn",
+    "kml",
+    "zhy",
+    "mev",
+    "nil",
+    "sli",
+    "kvx",
+    "sht",
+    "ivn",
+    "kyv",
+    "tep",
+    "nea",
+    "ole",
+    "ksm",
+    "kek",
+    "stx",
+    "sky",
+    "rkh",
+    "uzo",
+    "pov",
+    "sye",
+    "iza",
+    "pdi"
+   ],
    "dead": [
     {
      "unit": "10664576B69660344928493",
@@ -467849,29 +467877,29 @@
      "unit": "10664576B99131464879629",
      "name": "Zabuzka",
      "people": 221,
-     "group": "Zabuzka",
-     "per_km2": 3.5
+     "group": "Liuboml",
+     "per_km2": 5.6
+    },
+    {
+     "unit": "10664576B61696534759389",
+     "name": "Hushchanska",
+     "people": 509,
+     "group": "Liuboml",
+     "per_km2": 5.6
     },
     {
      "unit": "10664576B15499040498323",
      "name": "Shtunska",
      "people": 498,
-     "group": "Shtunska",
+     "group": "Liuboml",
      "per_km2": 4.3
     },
     {
      "unit": "10664576B31624239292765",
      "name": "Movnykivska",
      "people": 127,
-     "group": "Movnykivska",
+     "group": "Liuboml",
      "per_km2": 5.5
-    },
-    {
-     "unit": "10664576B61696534759389",
-     "name": "Hushchanska",
-     "people": 509,
-     "group": "Hushchanska",
-     "per_km2": 7.6
     },
     {
      "unit": "10664576B60878532095691",
@@ -468233,7 +468261,7 @@
     {
      "unit": "10664576B11221560072289",
      "name": "Chornobylska zona vidchuzhenn*",
-     "people": 9867,
+     "people": 9862,
      "group": "Ivankiv",
      "per_km2": 7.9
     },
@@ -468249,112 +468277,112 @@
      "name": "Zelenopolianska",
      "people": 327,
      "group": "Poliske",
-     "per_km2": 3.1
+     "per_km2": 3.0
     },
     {
      "unit": "10664576B59045214978872",
      "name": "Radynska",
      "people": 835,
      "group": "Poliske",
-     "per_km2": 3.1
+     "per_km2": 3.0
     },
     {
      "unit": "10664576B41089405239590",
      "name": "Vovchkivska",
      "people": 264,
      "group": "Poliske",
-     "per_km2": 3.1
+     "per_km2": 3.0
     },
     {
      "unit": "10664576B21027427558162",
      "name": "Musiikivska",
      "people": 133,
      "group": "Poliske",
-     "per_km2": 3.1
+     "per_km2": 3.0
     },
     {
      "unit": "10664576B52244065888672",
      "name": "Romanivska",
      "people": 117,
      "group": "Poliske",
-     "per_km2": 3.1
+     "per_km2": 3.0
     },
     {
      "unit": "10664576B74472250649847",
      "name": "Termakhivska",
      "people": 141,
      "group": "Poliske",
-     "per_km2": 3.1
+     "per_km2": 3.0
     },
     {
      "unit": "10664576B20661819405067",
      "name": "Luhovytska",
      "people": 493,
      "group": "Poliske",
-     "per_km2": 3.1
+     "per_km2": 3.0
     },
     {
      "unit": "10664576B46911762509124",
      "name": "Mlachivska",
      "people": 92,
      "group": "Poliske",
-     "per_km2": 3.1
+     "per_km2": 3.0
     },
     {
      "unit": "10664576B92180517978319",
      "name": "Dymarska",
      "people": 48,
      "group": "Poliske",
-     "per_km2": 3.1
+     "per_km2": 3.0
     },
     {
      "unit": "10664576B69108152062595",
      "name": "Marianivska",
      "people": 293,
      "group": "Poliske",
-     "per_km2": 3.1
+     "per_km2": 3.0
     },
     {
      "unit": "10664576B79833121098116",
      "name": "Steshchynska",
      "people": 61,
      "group": "Poliske",
-     "per_km2": 3.1
+     "per_km2": 3.0
     },
     {
      "unit": "10664576B87372161892149",
      "name": "Maksymovytska",
      "people": 401,
      "group": "Poliske",
-     "per_km2": 3.1
+     "per_km2": 3.0
     },
     {
      "unit": "10664576B80924094694025",
      "name": "Volodarska",
      "people": 175,
      "group": "Poliske",
-     "per_km2": 3.1
+     "per_km2": 3.0
     },
     {
      "unit": "10664576B81944937763881",
      "name": "Starosokolivska",
      "people": 74,
      "group": "Poliske",
-     "per_km2": 3.1
+     "per_km2": 3.0
     },
     {
      "unit": "10664576B11681465063091",
      "name": "Krasiatytska",
      "people": 543,
      "group": "Poliske",
-     "per_km2": 3.1
+     "per_km2": 3.0
     },
     {
      "unit": "10664576B11873944738894",
      "name": "Chornobylska zona vidchuzhenn*",
      "people": 582,
      "group": "Poliske",
-     "per_km2": 3.1
+     "per_km2": 3.0
     },
     {
      "unit": "10664576B16243675482030",
@@ -468373,7 +468401,7 @@
     {
      "unit": "10664576B83647245876112",
      "name": "Prybynska",
-     "people": 293,
+     "people": 287,
      "group": "Koriukivka",
      "per_km2": 7.7
     },
@@ -468518,242 +468546,130 @@
      "per_km2": 7.7
     },
     {
-     "unit": "10664576B75311902056204",
-     "name": "Velykokoshelivska",
-     "people": 198,
-     "group": "Kulykivka",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "10664576B7560167123440",
-     "name": "Drimailivska",
-     "people": 351,
-     "group": "Kulykivka",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "10664576B76676456468922",
-     "name": "Avdiivska",
-     "people": 238,
-     "group": "Kulykivka",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "10664576B65324825517364",
-     "name": "Drozdivska",
-     "people": 587,
-     "group": "Kulykivka",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "10664576B46241412809756",
-     "name": "Saltykovo-Divytska",
-     "people": 919,
-     "group": "Kulykivka",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "10664576B60940597024",
-     "name": "Veresotska",
-     "people": 548,
-     "group": "Kulykivka",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "10664576B1967806943453",
-     "name": "Kladkivska",
-     "people": 206,
-     "group": "Kulykivka",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "10664576B35668984056200",
-     "name": "Khybalivska",
-     "people": 211,
-     "group": "Kulykivka",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "10664576B59927022251090",
-     "name": "Zankivska",
-     "people": 85,
-     "group": "Kulykivka",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "10664576B53236041655460",
-     "name": "Mrynska",
-     "people": 4327,
-     "group": "Kulykivka",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "10664576B51267597156434",
-     "name": "Komarivska",
-     "people": 2735,
-     "group": "Kulykivka",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "10664576B61532312386118",
-     "name": "Duboluhivska",
-     "people": 87,
-     "group": "Kulykivka",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "10664576B48051822808680",
-     "name": "Kukshynska",
-     "people": 479,
-     "group": "Kulykivka",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "10664576B5479252418226",
-     "name": "Zhukivska",
-     "people": 578,
-     "group": "Kulykivka",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "10664576B95771620551214",
-     "name": "Stodolska",
-     "people": 189,
-     "group": "Kulykivka",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "10664576B3350282778681",
-     "name": "Kovchynska",
-     "people": 861,
-     "group": "Kulykivka",
-     "per_km2": 8.5
-    },
-    {
      "unit": "10664576B20735066561947",
      "name": "Oleksandrivska",
      "people": 296,
      "group": "Semenivka",
-     "per_km2": 9.8
+     "per_km2": 9.6
     },
     {
      "unit": "10664576B58673456769887",
      "name": "Yanzhulivska",
      "people": 189,
      "group": "Semenivka",
-     "per_km2": 9.8
+     "per_km2": 9.6
     },
     {
      "unit": "10664576B85795247808046",
      "name": "Kostobobrivska",
      "people": 401,
      "group": "Semenivka",
-     "per_km2": 9.8
+     "per_km2": 9.6
     },
     {
      "unit": "10664576B28059215274071",
      "name": "Mykolaivska",
      "people": 454,
      "group": "Semenivka",
-     "per_km2": 9.8
+     "per_km2": 9.6
     },
     {
      "unit": "10664576B5483962981614",
      "name": "Zhadivska",
      "people": 995,
      "group": "Semenivka",
-     "per_km2": 9.8
+     "per_km2": 9.6
     },
     {
      "unit": "10664576B14222914758366",
      "name": "Ivanivska",
      "people": 499,
      "group": "Semenivka",
-     "per_km2": 9.8
+     "per_km2": 9.6
     },
     {
      "unit": "10664576B88780184076787",
      "name": "Arkhypivska",
      "people": 167,
      "group": "Semenivka",
-     "per_km2": 9.8
+     "per_km2": 9.6
     },
     {
      "unit": "10664576B88555435094477",
      "name": "Halahanivska",
      "people": 194,
      "group": "Semenivka",
-     "per_km2": 9.8
+     "per_km2": 9.6
     },
     {
      "unit": "10664576B62132340221862",
      "name": "Orlykivska",
      "people": 107,
      "group": "Semenivka",
-     "per_km2": 9.8
+     "per_km2": 9.6
     },
     {
      "unit": "10664576B97978728038882",
      "name": "Radomska",
      "people": 275,
      "group": "Semenivka",
-     "per_km2": 9.8
+     "per_km2": 9.6
     },
     {
      "unit": "10664576B45025226367679",
      "name": "Tymonovytska",
      "people": 498,
      "group": "Semenivka",
-     "per_km2": 9.8
+     "per_km2": 9.6
     },
     {
      "unit": "10664576B19872055747362",
      "name": "Karpovytska",
      "people": 103,
      "group": "Semenivka",
-     "per_km2": 9.8
+     "per_km2": 9.6
     },
     {
      "unit": "10664576B86671908232175",
      "name": "Pohorilska",
      "people": 422,
      "group": "Semenivka",
-     "per_km2": 9.8
+     "per_km2": 9.6
     },
     {
      "unit": "10664576B95423038453604",
      "name": "Mashivska",
      "people": 293,
      "group": "Semenivka",
-     "per_km2": 9.8
+     "per_km2": 9.6
     },
     {
      "unit": "10664576B8571542153713",
      "name": "Starohutkivska",
      "people": 32,
      "group": "Semenivka",
-     "per_km2": 9.8
+     "per_km2": 9.6
     },
     {
      "unit": "10664576B68746506327509",
      "name": "Khotiivska",
      "people": 287,
      "group": "Semenivka",
-     "per_km2": 9.8
+     "per_km2": 9.6
     },
     {
      "unit": "10664576B54439054371112",
      "name": "Chornorizka",
      "people": 185,
      "group": "Semenivka",
-     "per_km2": 9.8
+     "per_km2": 9.6
     },
     {
      "unit": "10664576B66152097221341",
      "name": "Semenivska",
      "people": 9016,
      "group": "Semenivka",
-     "per_km2": 9.8
+     "per_km2": 9.6
     },
     {
      "unit": "10664576B58251970336931",
@@ -468850,29 +468766,15 @@
      "unit": "10664576B79866118492396",
      "name": "Hubytska",
      "people": 215,
-     "group": "Hubytska",
-     "per_km2": 1.8
-    },
-    {
-     "unit": "10664576B96081173788430",
-     "name": "Dniprovska",
-     "people": 525,
-     "group": "Dniprovska",
-     "per_km2": 9.9
+     "group": "Ripky",
+     "per_km2": 2.3
     },
     {
      "unit": "10664576B74090096233654",
      "name": "Radulska",
      "people": 298,
-     "group": "Radulska",
-     "per_km2": 3.1
-    },
-    {
-     "unit": "10664576B77597232445242",
-     "name": "Mnovska",
-     "people": 619,
-     "group": "Mnovska",
-     "per_km2": 7.4
+     "group": "Ripky",
+     "per_km2": 2.3
     },
     {
      "unit": "10664576B41532399181367",
@@ -468931,76 +468833,6 @@
      "per_km2": 6.7
     },
     {
-     "unit": "10664576B94322608825317",
-     "name": "Arkadivska",
-     "people": 224,
-     "group": "Shevchenkove",
-     "per_km2": 8.9
-    },
-    {
-     "unit": "10664576B82203623953369",
-     "name": "Nyzhnoburlutska",
-     "people": 80,
-     "group": "Shevchenkove",
-     "per_km2": 8.9
-    },
-    {
-     "unit": "10664576B72892609529780",
-     "name": "Novoburlutska",
-     "people": 393,
-     "group": "Shevchenkove",
-     "per_km2": 8.9
-    },
-    {
-     "unit": "10664576B44063733989134",
-     "name": "Novomykolaivska",
-     "people": 411,
-     "group": "Shevchenkove",
-     "per_km2": 8.9
-    },
-    {
-     "unit": "10664576B88051172515052",
-     "name": "Vyshnivska",
-     "people": 119,
-     "group": "Shevchenkove",
-     "per_km2": 8.9
-    },
-    {
-     "unit": "10664576B64723765202574",
-     "name": "Velykokhutirska",
-     "people": 432,
-     "group": "Shevchenkove",
-     "per_km2": 8.9
-    },
-    {
-     "unit": "10664576B79548735420806",
-     "name": "Starovirivska",
-     "people": 975,
-     "group": "Shevchenkove",
-     "per_km2": 8.9
-    },
-    {
-     "unit": "10664576B62677958647310",
-     "name": "Petrivska",
-     "people": 479,
-     "group": "Shevchenkove",
-     "per_km2": 8.9
-    },
-    {
-     "unit": "10664576B84513382861650",
-     "name": "Borivska",
-     "people": 491,
-     "group": "Shevchenkove",
-     "per_km2": 8.9
-    },
-    {
-     "unit": "10664576B58465986216888",
-     "name": "Hetmanivska",
-     "people": 781,
-     "group": "Shevchenkove",
-     "per_km2": 8.9
-    },
-    {
      "unit": "10664576B74063390232339",
      "name": "Cherneshchynska",
      "people": 538,
@@ -469032,15 +468864,15 @@
      "unit": "10664576B3373093891951",
      "name": "Deviatyrska",
      "people": 109,
-     "group": "Deviatyrska",
+     "group": "Staryi Sambir",
      "per_km2": 6.9
     },
     {
      "unit": "10664576B48426589938485",
      "name": "Stuzhytska",
      "people": 536,
-     "group": "Stuzhytska",
-     "per_km2": 8.3
+     "group": "Velykyy Bereznyi",
+     "per_km2": 6.9
     },
     {
      "unit": "10664576B27997529661660",
@@ -469232,27 +469064,6 @@
      "per_km2": 8.7
     },
     {
-     "unit": "10664576B3990621329025",
-     "name": "Myroliubivska",
-     "people": 301,
-     "group": "Novomyrhorod",
-     "per_km2": 5.6
-    },
-    {
-     "unit": "10664576B92353414916898",
-     "name": "Myroliubivska",
-     "people": 72,
-     "group": "Novomyrhorod",
-     "per_km2": 5.6
-    },
-    {
-     "unit": "10664576B65408996294100",
-     "name": "Kopanska",
-     "people": 332,
-     "group": "Novomyrhorod",
-     "per_km2": 5.6
-    },
-    {
      "unit": "10664576B23815886518642",
      "name": "Chervonokostiantynivska",
      "people": 423,
@@ -469362,770 +469173,116 @@
      "name": "Pidlisnenska",
      "people": 335,
      "group": "Oleksandrivka",
-     "per_km2": 8.9
+     "per_km2": 9.3
     },
     {
      "unit": "10664576B29822152875712",
      "name": "Mykhailivska",
      "people": 1529,
      "group": "Oleksandrivka",
-     "per_km2": 8.9
+     "per_km2": 9.3
     },
     {
      "unit": "10664576B49185310357236",
      "name": "Holykivska",
      "people": 110,
      "group": "Oleksandrivka",
-     "per_km2": 8.9
-    },
-    {
-     "unit": "10664576B73131116991956",
-     "name": "Tsybulivska",
-     "people": 425,
-     "group": "Oleksandrivka",
-     "per_km2": 8.9
+     "per_km2": 9.3
     },
     {
      "unit": "10664576B11536736685883",
      "name": "Bohdanivska",
      "people": 987,
      "group": "Oleksandrivka",
-     "per_km2": 8.9
+     "per_km2": 9.3
     },
     {
      "unit": "10664576B3553547191892",
      "name": "Krasnosilska",
      "people": 671,
      "group": "Oleksandrivka",
-     "per_km2": 8.9
+     "per_km2": 9.3
     },
     {
      "unit": "10664576B20732674207673",
      "name": "Rozumivska",
      "people": 247,
      "group": "Oleksandrivka",
-     "per_km2": 8.9
+     "per_km2": 9.3
     },
     {
      "unit": "10664576B80022300522033",
      "name": "Bukvarska",
      "people": 135,
      "group": "Oleksandrivka",
-     "per_km2": 8.9
+     "per_km2": 9.3
     },
     {
      "unit": "10664576B56376969633926",
      "name": "Ivanhorodska",
      "people": 309,
      "group": "Oleksandrivka",
-     "per_km2": 8.9
+     "per_km2": 9.3
     },
     {
      "unit": "10664576B57761585954440",
      "name": "Yasynivska",
      "people": 358,
      "group": "Oleksandrivka",
-     "per_km2": 8.9
+     "per_km2": 9.3
     },
     {
      "unit": "10664576B25677450709660",
      "name": "Bovtyska",
      "people": 110,
      "group": "Oleksandrivka",
-     "per_km2": 8.9
+     "per_km2": 9.3
     },
     {
      "unit": "10664576B3815992835800",
      "name": "Yelyzavethradkivska",
      "people": 750,
      "group": "Oleksandrivka",
-     "per_km2": 8.9
+     "per_km2": 9.3
     },
     {
      "unit": "10664576B47155395027868",
      "name": "Lisivska",
      "people": 441,
      "group": "Oleksandrivka",
-     "per_km2": 8.9
+     "per_km2": 9.3
+    },
+    {
+     "unit": "10664576B92353414916898",
+     "name": "Myroliubivska",
+     "people": 72,
+     "group": "Novomyrhorod",
+     "per_km2": 5.3
+    },
+    {
+     "unit": "10664576B65408996294100",
+     "name": "Kopanska",
+     "people": 332,
+     "group": "Novomyrhorod",
+     "per_km2": 5.3
+    },
+    {
+     "unit": "14850775B70667807354554",
+     "name": "Sevastopol",
+     "people": 5339,
+     "group": "Sevastopol",
+     "per_km2": 2.5
+    },
+    {
+     "unit": "10664576B28441741367828",
+     "name": "Shyrokynska",
+     "people": 1212,
+     "alone": true
     }
    ],
    "merges": [
-    "Novoselytska (347) joins Velykyy Bereznyi (biggest partner, shared border 15 km)",
-    "Hannivska (378) joins Lisnenska (biggest partner that wraps nothing, shared border 10 km)",
-    "Asteiska (459) joins Berehove (biggest partner, shared border 10 km)",
-    "Malnivskovolianska (467) joins Malnivska (biggest partner that wraps nothing, shared border 10 km)",
-    "Morozovychivska (482) joins Ivanychi (biggest partner, shared border 12 km)",
-    "Halotska (649) joins Tarnovetska (biggest partner that wraps nothing, shared border 10 km)",
-    "Oleshky (686) joins Kakhovka (biggest partner, shared border 17 km)",
-    "Nevytska (736) joins Onokivska (biggest partner that wraps nothing, shared border 21 km)",
-    "Rymachivska (749) joins Rivnenska (biggest partner that wraps nothing, shared border 13 km)",
-    "Lisnenska (789) joins Tarutyne (biggest partner, shared border 22 km)",
-    "Poromivska (823) joins Ivanychi (biggest partner, shared border 15 km)",
-    "Uhnivska (840) joins Zhovkva (biggest partner that wraps nothing, shared border 18 km)",
-    "Vladychenska (924) joins Bolhradska (biggest partner, shared border 17 km)",
-    "Drohomyshlska (938) joins Yavoriv (biggest partner, shared border 18 km)",
-    "Variazka (941) joins Khorobrivska (biggest partner that wraps nothing, shared border 9 km)",
-    "Liubetska (991) joins Ripky (biggest partner, shared border 14 km)",
-    "Kamianytska (1,062) joins Onokivska (biggest partner that wraps nothing, shared border 34 km)",
-    "Svydnytska (1,069) joins Mostyska (biggest partner, shared border 6 km)",
-    "Mykolaivska (1,101) joins Ovidiopol (biggest partner that wraps nothing, shared border 36 km)",
-    "Liubynska (1,122) joins Krakovetska (biggest partner that wraps nothing, shared border 14 km)",
-    "Oleksandrivska (1,130) joins Bilozerka (biggest partner, shared border 18 km)",
-    "Yarivska (1,246) joins Tarutyne (biggest partner, shared border 36 km)",
-    "Petrivska Persha (1,307) joins Tarutyne (biggest partner, shared border 13 km)",
-    "Kamianka Dniprovska (1,374) joins Vasylivka (biggest partner, shared border 12 km)",
-    "Pulmivska (1,570) joins Shatsk (biggest partner, shared border 37 km)",
-    "Tarnovetska (1,585) joins Uzhhorod (biggest partner, shared border 21 km)",
-    "Chernivska (1,663) joins Malnivska (biggest partner that wraps nothing, shared border 8 km)",
-    "Starozburivska (1,813) joins Bilozerka (biggest partner, shared border 13 km)",
-    "Tsekynivska (1,857) joins Yampil (biggest partner, shared border 11 km)",
-    "Rivnenska (1,884) joins Liuboml (biggest partner, shared border 35 km)",
-    "Nyzhankovytska (1,918) joins Staryi Sambir (biggest partner, shared border 8 km)",
-    "Khorobrivska (2,086) joins Sokal (biggest partner, shared border 42 km)",
-    "Nahachivska (2,183) joins Yavoriv (biggest partner that wraps nothing, shared border 17 km)",
-    "Shehynivska (2,204) joins Staryi Sambir (biggest partner that wraps nothing, shared border 16 km)",
-    "Tabakivska (2,248) joins Bolhradska (biggest partner, shared border 12 km)",
-    "Kotlovynska (2,300) joins Bolhradska (biggest partner, shared border 12 km)",
-    "Tuzlivska (2,313) joins Tatarbunary (biggest partner, shared border 57 km)",
-    "Pechenihy (2,376) joins Chuhuiv (biggest partner, shared border 23 km)",
-    "Zaliznychnenska (2,434) joins Bolhradska (biggest partner, shared border 11 km)",
-    "Ovidiopol (2,863) joins Bilhorod Dnistrovskyi (biggest partner, shared border 14 km)",
-    "Chornomorska (3,210) joins Ochakiv (biggest partner, shared border 80 km)",
-    "Novotroianivska (3,224) joins Tarutyne (biggest partner that wraps nothing, shared border 10 km)",
-    "Vynohradivska (3,396) joins Bolhradska (biggest partner, shared border 24 km)",
-    "Storozhnytska (3,597) joins Uzhhorodska (biggest partner, shared border 8 km)",
-    "Malnivska (3,891) joins Staryi Sambir (biggest partner that wraps nothing, shared border 6 km)",
-    "Krakovetska (4,313) joins Mostyska (biggest partner, shared border 38 km)",
-    "Huliaipole (4,493) joins Orikhiv (biggest partner, shared border 20 km)",
-    "Richkivska (5,751) joins Rava-Ruska (biggest partner, shared border 9 km)",
-    "Kubeiska (5,924) joins Bolhradska (biggest partner, shared border 19 km)",
-    "Kolomak (5,971) joins Valky (biggest partner, shared border 66 km)",
-    "Sribne (6,452) joins Pryluky (biggest partner, shared border 47 km)",
-    "Pishchanka (6,731) joins Kryzhopil (biggest partner, shared border 41 km)",
-    "Velyka Novosilka (6,872) joins Pokrovske (biggest partner, shared border 55 km, another region)",
-    "Bohuslav (6,879) joins Myronivka (biggest partner, shared border 59 km)",
-    "Bakhmut (8,280) joins Sloviansk (biggest partner, shared border 29 km)",
-    "Zghurivka (9,280) joins Baryshivka (biggest partner, shared border 44 km)",
-    "Arbuzynka (9,451) joins Domanivka (biggest partner, shared border 35 km)",
-    "Vilshanka (9,538) joins Dobrovelychkivka (biggest partner, shared border 46 km)",
-    "Hoshcha (9,557) joins Rivne (biggest partner, shared border 51 km)",
-    "Velyka Pysarivka (9,590) joins Okhtyrka (biggest partner, shared border 12 km)",
-    "Horodysche (9,678) joins Cherkasy (biggest partner, shared border 19 km)",
-    "Khorol (9,762) joins Myrhorod (biggest partner, shared border 48 km)",
-    "Perechynska (9,841) joins Perechyn (biggest partner that wraps nothing, shared border 11 km)",
-    "Chornukhy (10,368) joins Lubny (biggest partner, shared border 69 km)",
-    "Tomashpil (10,437) joins Sharhorod (biggest partner, shared border 65 km)",
-    "Dykanka (10,572) joins Poltava (biggest partner, shared border 26 km)",
-    "Lokachi (10,575) joins Lutsk\t (biggest partner, shared border 34 km)",
-    "Yahotyn (10,834) joins Baryshivka (biggest partner, shared border 75 km)",
-    "Sosnytsia (10,999) joins Mena (biggest partner, shared border 81 km)",
-    "Novhorodka (11,149) joins Kompaniivka (biggest partner, shared border 50 km)",
-    "Kropyvnytskyi (11,356) joins Kompaniivka (biggest partner, shared border 91 km)",
-    "Brusyliv (11,368) joins Popilnia (biggest partner, shared border 38 km)",
-    "Derazhnia (11,601) joins Khmelnytskyi (biggest partner, shared border 27 km)",
-    "Talalaivka (11,668) joins Pryluky (biggest partner, shared border 47 km)",
-    "Putyla (11,816) joins Vyzhnytsia (biggest partner, shared border 50 km)",
-    "Rokytne (12,220) joins Bila Tserkva (biggest partner that wraps nothing, shared border 83 km)",
-    "Volovets (12,535) joins Svaliava (biggest partner, shared border 76 km)",
-    "Novomyrhorod (12,614) joins Kompaniivka (biggest partner, shared border 24 km)",
-    "Demydivka (12,671) joins Mlyniv (biggest partner that wraps nothing, shared border 52 km)",
-    "Seredyna-Buda (13,006) joins Yampil (biggest partner that wraps nothing, shared border 47 km)",
-    "Onokivska (13,123) joins Uzhhorodska (biggest partner, shared border 10 km)",
-    "Kozelshchyna (13,157) joins Kremenchuk (biggest partner, shared border 84 km)",
-    "Reni (13,160) joins Izmali (biggest partner, shared border 32 km)",
-    "Novomykolaivka (13,213) joins Orikhiv (biggest partner, shared border 62 km)",
-    "Bratske (13,251) joins Voznesensk (biggest partner that wraps nothing, shared border 24 km)",
-    "Solotvynska (13,280) joins Rakhiv (biggest partner, shared border 8 km)",
-    "Chuhuiv (13,392) joins Balakliia (biggest partner, shared border 31 km)",
-    "Haivoron (13,578) joins Blahovishchenske (biggest partner, shared border 53 km)",
-    "Hertsa (13,697) joins Kitsman (biggest partner, shared border 15 km)",
-    "Vysokopillia (13,796) joins Velyka Oleksandrivka (biggest partner, shared border 40 km)",
-    "Yurivka (13,835) joins Pavlohrad (biggest partner, shared border 75 km)",
-    "Volodarka (13,844) joins Skvyra (biggest partner, shared border 45 km)",
-    "Turiisk (13,882) joins Kovel (biggest partner, shared border 79 km)",
-    "Savran (13,946) joins Balta (biggest partner, shared border 34 km)",
-    "Yelanets (13,999) joins Voznesensk (biggest partner, shared border 57 km)",
-    "Mykolaivka (14,124) joins Shyriaieve (biggest partner, shared border 56 km)",
-    "Kakhovka (14,152) joins Velyka Oleksandrivka (across water, 8 km)",
-    "Vinkivtsi (14,191) joins Khmelnytskyi (biggest partner, shared border 24 km)",
-    "Zachepylivka (14,267) joins Sakhnovshchyna (biggest partner, shared border 30 km)",
-    "Vasylivka (14,549) joins Zaporizhia (biggest partner, shared border 59 km)",
-    "Orativ (14,654) joins Illintsi (biggest partner, shared border 40 km)",
-    "Novovorontsovka (14,989) joins Velyka Oleksandrivka (biggest partner, shared border 72 km)",
-    "Orzhytsia (15,293) joins Lubny (biggest partner, shared border 63 km)",
-    "Borova (15,562) joins Izium (biggest partner, shared border 72 km)",
-    "Blyzniuky (15,767) joins Lozova (biggest partner, shared border 98 km)",
-    "Velykyi Burluk (15,865) joins Kupiansk (biggest partner, shared border 37 km)",
-    "Onufriivka (16,154) joins Oleksandriia (biggest partner, shared border 106 km)",
-    "Lypova Dolyna (16,209) joins Romny (biggest partner, shared border 78 km)",
-    "Shyshaky (16,293) joins Poltava (biggest partner, shared border 36 km)",
-    "Holovanivsk (16,563) joins Blahovishchenske (biggest partner, shared border 65 km)",
-    "Buryn (16,765) joins Konotop (biggest partner, shared border 79 km)",
-    "Mashivka (16,787) joins Poltava (biggest partner, shared border 48 km)",
-    "Berezanka (16,802) joins Ochakiv (biggest partner, shared border 46 km)",
-    "Rava-Ruska (16,903) joins Yavoriv (biggest partner, shared border 13 km)",
-    "Bereznehuvate (16,955) joins Snihurivka (biggest partner, shared border 44 km)",
-    "Kazanka (17,071) joins Novyi Buh (biggest partner, shared border 63 km)",
-    "Sofiyivka (17,449) joins Kryvyi Rih (biggest partner, shared border 92 km)",
-    "Korop (17,635) joins Mena (biggest partner, shared border 136 km)",
-    "Radomyshl (17,862) joins Malyn (biggest partner, shared border 99 km)",
-    "Chechelnyk (17,993) joins Bershad (biggest partner, shared border 56 km)",
-    "Shatsk (18,020) joins Liuboml (biggest partner, shared border 80 km)",
-    "Velyka Bahachka (18,035) joins Myrhorod (biggest partner that wraps nothing, shared border 83 km)",
-    "Kalynivka (18,104) joins Vinnytsia (biggest partner, shared border 34 km)",
-    "Oleksandrivka (18,154) joins Sloviansk (biggest partner, shared border 74 km)",
-    "Reniiska (18,174) joins Izmali (biggest partner, shared border 27 km)",
-    "Putyvl (18,341) joins Konotop (biggest partner, shared border 87 km)",
-    "Kotelva (18,397) joins Poltava (biggest partner, shared border 51 km)",
-    "Zdolbuniv (18,451) joins Rivne (biggest partner, shared border 66 km)",
-    "Andrushivka (18,451) joins Zhytomyr (biggest partner, shared border 33 km)",
-    "Chudniv (18,683) joins Berdychiv (biggest partner that wraps nothing, shared border 58 km)",
-    "Chernivtsi (18,754) joins Sharhorod (biggest partner, shared border 68 km)",
-    "Chutove (18,756) joins Poltava (biggest partner, shared border 118 km)",
-    "Mezhova (18,805) joins Petropavlivka (biggest partner, shared border 71 km)",
-    "Ruzhyn (19,195) joins Zhytomyr (biggest partner, shared border 43 km)",
-    "Chyhyryn (19,573) joins Cherkasy (biggest partner, shared border 26 km)",
-    "Nedryhailiv (19,946) joins Romny (biggest partner, shared border 85 km)",
-    "Krynychky (20,020) joins Petrykivka (biggest partner, shared border 52 km)",
-    "Hrebinka (20,173) joins Pyriatyn (biggest partner, shared border 60 km)",
-    "Lyman\t (20,209) joins Sloviansk (biggest partner, shared border 122 km)",
-    "Zakharivka (20,610) joins Velyks Mykhailivka (biggest partner, shared border 80 km)",
-    "Novoarkhanhelsk (20,786) joins Blahovishchenske (biggest partner, shared border 40 km)",
-    "Khoroshiv (20,865) joins Pulyny (biggest partner, shared border 31 km)",
-    "Novhorod-Siverskyi (20,935) joins Mena (biggest partner, shared border 39 km)",
-    "Pidhaitsi (21,144) joins Ternopil (biggest partner, shared border 15 km)",
-    "Stara Syniava (21,196) joins Letychiv (biggest partner, shared border 47 km)",
-    "Stavyshche (21,248) joins Skvyra (biggest partner, shared border 44 km)",
-    "Horodnia (21,301) joins Snovsk (biggest partner that wraps nothing, shared border 86 km)",
-    "Krasnopillia (21,359) joins Sumy (biggest partner, shared border 79 km)",
-    "Tsarychanka (21,506) joins Petrykivka (biggest partner, shared border 71 km)",
-    "Bobrynets (21,666) joins Kompaniivka (biggest partner, shared border 41 km)",
-    "Tarashcha (21,893) joins Skvyra (biggest partner, shared border 39 km)",
-    "Okny (21,963) joins Podilsk (biggest partner, shared border 86 km)",
-    "Drabiv (22,068) joins Zolotonosha (biggest partner, shared border 51 km)",
-    "Kodyma (22,108) joins Podilsk (biggest partner, shared border 20 km)",
-    "Barvinkove (22,129) joins Izium (biggest partner, shared border 78 km)",
-    "Borzna (22,249) joins Nizhyn (biggest partner, shared border 37 km)",
-    "Ananiv (22,300) joins Podilsk (biggest partner, shared border 49 km)",
-    "Reshetylivka (22,303) joins Kremenchuk (biggest partner that wraps nothing, shared border 52 km)",
-    "Berezne (22,412) joins Kostopil (biggest partner, shared border 140 km)",
-    "Ichnia (22,414) joins Pryluky (biggest partner, shared border 109 km)",
-    "Lysianka (22,465) joins Zvenyhorodka (biggest partner, shared border 78 km)",
-    "Mankivka (22,542) joins Khrystynivka (biggest partner, shared border 8 km)",
-    "Nedanchytska (22,719) joins Ripky (biggest partner, shared border 63 km)",
-    "Verkhnodniprovsk (22,749) joins Petrykivka (biggest partner, shared border 120 km)",
-    "Teplyk (22,796) joins Bershad (biggest partner, shared border 63 km)",
-    "Tomakivka (22,813) joins Nikopol (biggest partner, shared border 61 km)",
-    "Teofipol (22,867) joins Bilohiria (biggest partner, shared border 67 km)",
-    "Lypovets (23,157) joins Vinnytsia (biggest partner, shared border 67 km)",
-    "Veselynove (23,204) joins Domanivka (biggest partner, shared border 91 km)",
-    "Shpola (23,517) joins Kompaniivka (biggest partner, shared border 50 km)",
-    "Liubeshiv (23,872) joins Kamin-Kashyrskyi (biggest partner, shared border 63 km)",
-    "Solone (23,901) joins Dnipro (biggest partner, shared border 96 km)",
-    "Korostyshiv (23,942) joins Zhytomyr (biggest partner, shared border 84 km)",
-    "Yarmolyntsi (24,051) joins Khmelnytskyi (biggest partner, shared border 106 km)",
-    "Korets (24,214) joins Rivne (biggest partner, shared border 28 km)",
-    "Kryve Ozero (24,236) joins Pervomaisk (biggest partner, shared border 55 km)",
-    "Pohrebyshche (24,312) joins Vinnytsia (biggest partner, shared border 45 km)",
-    "Vradiivka (24,523) joins Pervomaisk (biggest partner, shared border 91 km)",
-    "Rokytne (24,878) joins Sarny (biggest partner, shared border 117 km)",
-    "Liubashhivka (24,899) joins Podilsk (biggest partner, shared border 120 km)",
-    "Shumsk (25,199) joins Lanivtsi (biggest partner, shared border 42 km)",
-    "Vilniansk (25,230) joins Zaporizhia (biggest partner, shared border 120 km)",
-    "Shyroke (25,332) joins Kryvyi Rih (biggest partner, shared border 131 km)",
-    "Zinkiv (25,617) joins Poltava (biggest partner, shared border 152 km)",
-    "Cherniakhiv (25,795) joins Zhytomyr (biggest partner, shared border 78 km)",
-    "Vasylkivka (25,956) joins Pavlohrad (biggest partner, shared border 62 km)",
-    "Mahdalynivka (26,054) joins Dnipro (biggest partner, shared border 48 km)",
-    "Nosivka (26,408) joins Nizhyn (biggest partner, shared border 80 km)",
-    "Kamianka-Buzka (26,480) joins Sokal (biggest partner, shared border 32 km)",
-    "Zhovkva (26,699) joins Sokal (biggest partner, shared border 123 km)",
-    "Liubar (26,979) joins Romaniv (biggest partner, shared border 64 km)",
-    "Uman (27,191) joins Khrystynivka (biggest partner, shared border 132 km)",
-    "Tetiiv (27,559) joins Skvyra (biggest partner, shared border 67 km)",
-    "Bobrovytsia (27,609) joins Nizhyn (biggest partner, shared border 77 km)",
-    "Novi Sanzhary (27,757) joins Poltava (biggest partner, shared border 100 km)",
-    "Trostianets (27,912) joins Okhtyrka (biggest partner, shared border 101 km)",
-    "Olevsk (28,081) joins Yemilchyne (biggest partner, shared border 118 km)",
-    "Bolhrad (28,209) joins Bolhradska (biggest partner that wraps nothing, shared border 75 km)",
-    "Rozhyshche (28,352) joins Lutsk\t (biggest partner, shared border 71 km)",
-    "Krasnokutsk (28,382) joins Bohodukhiv (biggest partner, shared border 49 km)",
-    "Kozova (28,623) joins Berezhany (biggest partner that wraps nothing, shared border 62 km)",
-    "Buchach (28,731) joins Monastyryska (biggest partner, shared border 84 km)",
-    "Krolevets (29,010) joins Konotop (biggest partner, shared border 85 km)",
-    "Ustynivka (29,194) joins Kompaniivka (biggest partner, shared border 70 km)",
-    "Talne (29,234) joins Zvenyhorodka (biggest partner, shared border 64 km)",
-    "Nova Odesa (29,237) joins Vitovka (biggest partner, shared border 47 km)",
-    "Lokhvytsia (29,410) joins Lubny (biggest partner, shared border 92 km)",
-    "Kelmentsi (29,432) joins Khotyn (biggest partner, shared border 17 km)",
-    "Mala Vyska (29,572) joins Novoukrainka (biggest partner that wraps nothing, shared border 86 km)",
-    "Perechyn (29,601) joins Uzhhorodska (biggest partner, shared border 18 km)",
-    "Yampil (30,045) joins Sharhorod (biggest partner, shared border 59 km)",
-    "Monastyrysche (30,070) joins Khrystynivka (biggest partner, shared border 41 km)",
-    "Velykyy Bereznyi (30,241) joins Uzhhorodska (biggest partner, shared border 78 km)",
-    "Nova Ushytsia (30,341) joins Dunaivti (biggest partner that wraps nothing, shared border 100 km)",
-    "Kobeliaky (30,381) joins Poltava (biggest partner, shared border 68 km)",
-    "Radyvyliv (30,519) joins Dubno (biggest partner, shared border 38 km)",
-    "Boryspil (30,644) joins Baryshivka (biggest partner, shared border 58 km)",
-    "Ivanivka (30,792) joins Rozdilna (biggest partner, shared border 83 km)",
-    "Kivertsi (30,810) joins Lutsk\t (biggest partner, shared border 134 km)",
-    "Zboriv (31,289) joins Berezhany (biggest partner that wraps nothing, shared border 41 km)",
-    "Murovani Kurylivtsi (31,529) joins Mohyliv-Podilskyi (biggest partner, shared border 69 km)",
-    "Bashtanka (32,252) joins Vitovka (biggest partner, shared border 130 km)",
-    "Husiatyn (32,265) joins Terebovlia (biggest partner, shared border 45 km)",
-    "Verkhovyna (32,308) joins Kosiv (biggest partner, shared border 34 km)",
-    "Peremyshliany (32,348) joins Pustomyty (biggest partner, shared border 47 km)",
-    "Berezivka (32,470) joins Rozdilna (biggest partner, shared border 63 km)",
-    "Valky (32,628) joins Bohodukhiv (biggest partner, shared border 125 km)",
-    "Kamianka (32,962) joins Smila (biggest partner that wraps nothing, shared border 46 km)",
-    "Yampil (33,309) joins Shostka (biggest partner, shared border 118 km)",
-    "Hlyboka (33,409) joins Kitsman (biggest partner, shared border 53 km)",
-    "Radekhiv (33,598) joins Sokal (biggest partner, shared border 72 km)",
-    "Makariv (33,713) joins Fastiv (biggest partner, shared border 27 km)",
-    "Sakhnovshchyna (33,806) joins Lozova (biggest partner, shared border 67 km)",
-    "Zarichne (33,970) joins Volodymyrets (biggest partner, shared border 64 km)",
-    "Trostianets (35,062) joins Bershad (biggest partner, shared border 87 km)",
-    "Bakhmach (35,413) joins Nizhyn (biggest partner, shared border 73 km)",
-    "Sokyriany (35,647) joins Khotyn (biggest partner, shared border 23 km)",
-    "Shyriaieve (36,367) joins Rozdilna (biggest partner, shared border 100 km)",
-    "Zhashkiv (36,437) joins Khrystynivka (biggest partner, shared border 118 km)",
-    "Busk (36,504) joins Sokal (biggest partner that wraps nothing, shared border 86 km)",
-    "Dobrovelychkivka (36,557) joins Novoukrainka (biggest partner, shared border 92 km)",
-    "Pokrovske (36,684) joins Pavlohrad (biggest partner, shared border 48 km)",
-    "Kaharlyk (36,746) joins Myronivka (biggest partner, shared border 96 km)",
-    "Lityn (36,771) joins Vinnytsia (biggest partner, shared border 72 km)",
-    "Vyzhnytsia (36,916) joins Storozhynets (biggest partner that wraps nothing, shared border 66 km)",
-    "Popilnia (37,623) joins Zhytomyr (biggest partner, shared border 142 km)",
-    "Vovchansk (38,178) joins Balakliia (biggest partner, shared border 69 km)",
-    "Baranivka (38,436) joins Zviahel (biggest partner, shared border 88 km)",
-    "Sarata (38,840) joins Tatarbunary (biggest partner, shared border 60 km)",
-    "Ovruch (38,980) joins Luhyny (biggest partner, shared border 61 km)",
-    "Chornobai (39,157) joins Zolotonosha (biggest partner that wraps nothing, shared border 84 km)",
-    "Stara Vyzhivka (39,406) joins Kovel (biggest partner, shared border 77 km)",
-    "Mizhhiria (39,537) joins Khust (biggest partner, shared border 38 km)",
-    "Kiliia (39,594) joins Izmali (biggest partner, shared border 45 km)",
-    "Iziaslav (39,637) joins Shepetika (biggest partner, shared border 82 km)",
-    "Mlyniv (39,917) joins Rivne (biggest partner, shared border 9 km)",
-    "Hlobyne (40,019) joins Kremenchuk (biggest partner, shared border 179 km)",
-    "Znamianka (40,160) joins Kompaniivka (biggest partner, shared border 93 km)",
-    "Tarutyne (40,967) joins Artsyi (biggest partner, shared border 71 km)",
-    "Skole (41,050) joins Drohobych (biggest partner, shared border 62 km)",
-    "Halych (41,138) joins Tysmenytsia (biggest partner, shared border 53 km)",
-    "Polonne (41,243) joins Shepetika (biggest partner, shared border 74 km)",
-    "Lebedyn (41,350) joins Sumy (biggest partner, shared border 58 km)",
-    "Pidvolochysk (41,430) joins Ternopil (biggest partner, shared border 31 km)",
-    "Novyi Buh (41,841) joins Vitovka (biggest partner, shared border 105 km)",
-    "Ochakiv (41,985) joins Vitovka (biggest partner, shared border 23 km)",
-    "Kremenets (42,050) joins Berezhany (biggest partner, shared border 21 km)",
-    "Pereiaslav-Khmelnytskyi (42,409) joins Baryshivka (biggest partner, shared border 131 km)",
-    "Dubrovytsia (42,473) joins Sarny (biggest partner, shared border 106 km)",
-    "Semenivka (42,757) joins Myrhorod (biggest partner, shared border 80 km)",
-    "Hadiach (43,031) joins Myrhorod (biggest partner, shared border 65 km)",
-    "Rozhniativ (43,068) joins Kalush (biggest partner, shared border 29 km)",
-    "Hlukhiv (43,302) joins Shostka (biggest partner, shared border 77 km)",
-    "Voznesensk (43,453) joins Domanivka (biggest partner, shared border 200 km)",
-    "Chemerivtsi (43,867) joins Kamianets-Podilskyi (biggest partner, shared border 90 km)",
-    "Pyriatyn (44,094) joins Lubny (biggest partner, shared border 104 km)",
-    "Haisyn (44,492) joins Bershad (biggest partner, shared border 111 km)",
-    "Zbarazh (45,046) joins Ternopil (biggest partner, shared border 72 km)",
-    "Tlumach (45,243) joins Tysmenytsia (biggest partner, shared border 53 km)",
-    "Bilhorod Dnistrovskyi (45,344) joins Tatarbunary (biggest partner, shared border 120 km)",
-    "Pulyny (45,540) joins Zhytomyr (biggest partner, shared border 127 km)",
-    "Kryzhopil (45,736) joins Bershad (biggest partner, shared border 69 km)",
-    "Snihurivka (46,276) joins Vitovka (biggest partner, shared border 219 km)",
-    "Horodok (47,037) joins Khmelnytskyi (biggest partner, shared border 76 km)",
-    "Ratne (47,630) joins Kamin-Kashyrskyi (biggest partner that wraps nothing, shared border 91 km)",
-    "Apostolove (47,863) joins Kryvyi Rih (biggest partner, shared border 122 km)",
-    "Balta (48,042) joins Podilsk (biggest partner, shared border 230 km)",
-    "Krasyliv (48,365) joins Starokostiantyniv\t (biggest partner that wraps nothing, shared border 58 km)",
-    "Tulchyn (48,484) joins Bershad (biggest partner, shared border 75 km)",
-    "Orikhiv (48,732) joins Zaporizhia (biggest partner, shared border 97 km)",
-    "Velyks Mykhailivka (48,748) joins Rozdilna (biggest partner, shared border 170 km)",
-    "Zhydachiv (48,766) joins Stryi (biggest partner, shared border 80 km)",
-    "Bar (49,155) joins Zhmerynka (biggest partner that wraps nothing, shared border 58 km)",
-    "Rohatyn (49,193) joins Tysmenytsia (biggest partner, shared border 49 km)",
-    "Bilohiria (49,328) joins Shepetika (biggest partner, shared border 73 km)",
-    "Turka (49,544) joins Drohobych (biggest partner, shared border 113 km)",
-    "Korsun-Shevchenkivskyi (49,630) joins Zvenyhorodka (biggest partner that wraps nothing, shared border 67 km)",
-    "Sniatyn (49,666) joins Kosiv (biggest partner, shared border 25 km)",
-    "Zastavna (49,709) joins Khotyn (biggest partner that wraps nothing, shared border 30 km)",
-    "Novoselytsia (49,995) joins Kitsman (biggest partner, shared border 53 km)",
-    "Khmilnyk (50,109) joins Vinnytsia (biggest partner, shared border 137 km)",
-    "Horokhiv (50,219) joins Lutsk\t (biggest partner, shared border 71 km)",
-    "Volochysk (50,296) joins Khmelnytskyi (biggest partner, shared border 103 km)",
-    "Zolochiv (50,964) joins Sokal (biggest partner, shared border 54 km)",
-    "Bilopillia (51,640) joins Sumy (biggest partner, shared border 109 km)",
-    "Kaniv (52,396) joins Zvenyhorodka (biggest partner that wraps nothing, shared border 78 km)",
-    "Koziatyn (52,466) joins Vinnytsia (biggest partner, shared border 131 km)",
-    "Horodenka (52,693) joins Kosiv (biggest partner, shared border 38 km)",
-    "Ripky (52,772) joins Chernihiv (biggest partner, shared border 137 km)",
-    "Svitlovodsk (53,323) joins Oleksandriia (biggest partner, shared border 89 km)",
-    "Lanivtsi (53,415) joins Ternopil (biggest partner, shared border 77 km)",
-    "Sambir (53,640) joins Horodok (biggest partner, shared border 31 km)",
-    "Piatykhatky (54,216) joins Petrove (biggest partner that wraps nothing, shared border 71 km)",
-    "Borschiv (54,669) joins Zalishchyky (biggest partner, shared border 48 km)",
-    "Slavuta (54,705) joins Shepetika (biggest partner, shared border 143 km)",
-    "Malyn (54,891) joins Zhytomyr (biggest partner, shared border 111 km)",
-    "Pervomaiskyi (55,583) joins Balakliia (biggest partner, shared border 81 km)",
-    "Brody (56,364) joins Sokal (biggest partner, shared border 91 km)",
-    "Snovsk (56,599) joins Chernihiv (biggest partner, shared border 141 km)",
-    "Yemilchyne (57,153) joins Zviahel (biggest partner, shared border 159 km)",
-    "Liuboml (57,347) joins Kovel (biggest partner, shared border 146 km)",
-    "Romaniv (57,734) joins Berdychiv (biggest partner that wraps nothing, shared border 136 km)",
-    "Volodymyr (57,998) joins Ivanychi (biggest partner, shared border 98 km)",
-    "Chortkiv (58,836) joins Terebovlia (biggest partner, shared border 52 km)",
-    "Bolhradska (60,910) joins Izmali (biggest partner, shared border 111 km)",
-    "Letychiv (60,998) joins Khmelnytskyi (biggest partner, shared border 118 km)",
-    "Tyvriv (61,865) joins Vinnytsia (biggest partner, shared border 64 km)",
-    "Synelnykove (63,919) joins Pavlohrad (biggest partner that wraps nothing, shared border 136 km)",
-    "Velyka Oleksandrivka (64,621) joins Kryvyi Rih (biggest partner, shared border 115 km, another region)",
-    "Petropavlivka (65,088) joins Pavlohrad (biggest partner, shared border 216 km)",
-    "Dunaivti (65,352) joins Kamianets-Podilskyi (biggest partner, shared border 124 km)",
-    "Nemyriv (67,447) joins Vinnytsia (biggest partner, shared border 150 km)",
-    "Svaliava (68,275) joins Mukachevo\t (biggest partner, shared border 33 km)",
-    "Dobropillia (68,529) joins Pokrovsk (biggest partner, shared border 54 km)",
-    "Uzhhorod (69,556) joins Uzhhorodska (biggest partner, shared border 108 km)",
-    "Ostroh (71,431) joins Rivne (biggest partner, shared border 127 km)",
-    "Berehove (71,851) joins Mukachevo\t (biggest partner, shared border 74 km)",
-    "Mykolaiv (74,111) joins Horodok (biggest partner, shared border 37 km)",
-    "Illintsi (75,973) joins Bershad (biggest partner, shared border 59 km)",
-    "Vynohradiv (76,373) joins Irshava (biggest partner, shared border 48 km)",
-    "Blahovishchenske (77,429) joins Novoukrainka (biggest partner, shared border 154 km)",
-    "Mostyska (78,512) joins Horodok (biggest partner, shared border 73 km)",
-    "Bila Tserkva (79,886) joins Skvyra (biggest partner, shared border 173 km)",
-    "Manevychi (80,566) joins Volodymyrets (biggest partner, shared border 105 km)",
-    "Mena (80,924) joins Chernihiv (biggest partner, shared border 85 km)",
-    "Nadvirna (82,088) joins Kolomyia (biggest partner, shared border 55 km)",
-    "Mohyliv-Podilskyi (83,779) joins Sharhorod (biggest partner, shared border 78 km)",
-    "Artsyi (86,212) joins Tatarbunary (biggest partner, shared border 222 km)",
-    "Myronivka (87,042) joins Skvyra (biggest partner, shared border 96 km)",
-    "Dolyna (89,535) joins Kalush (biggest partner, shared border 107 km)",
-    "Bohodukhiv (89,607) joins Poltava (biggest partner, shared border 141 km, another region)",
-    "Tiachiv (89,623) joins Rakhiv (biggest partner, shared border 111 km)",
-    "Monastyryska (91,084) joins Ternopil (biggest partner, shared border 50 km)",
-    "Kupiansk (92,882) joins Balakliia (biggest partner, shared border 103 km)",
-    "Storozhynets (94,794) joins Kitsman (biggest partner, shared border 145 km)",
-    "Romny (96,582) joins Sumy (biggest partner, shared border 126 km)",
-    "Starokostiantyniv\t (100,525) joins Khmelnytskyi (nearest centre, partner 1.00)",
-    "Izium (102,527) joins Balakliia (nearest centre, partner 0.65)",
-    "Okhtyrka (106,085) joins Sumy (nearest centre, partner 0.94)",
-    "Zhmerynka (110,023) joins Vinnytsia (nearest centre, partner 1.00)",
-    "Bohorodchany (110,084) joins Tysmenytsia (nearest centre, partner 1.00)",
-    "Fastiv (112,106) joins Zhytomyr (nearest centre, none of its region passing, compact 0.81, another region)",
-    "Zalishchyky (113,213) joins Kamianets-Podilskyi (nearest centre, none of its region passing, partner 0.55, another region)",
-    "Petrove (114,059) joins Kryvyi Rih (nearest centre, partner 1.00)",
-    "Yavoriv (116,537) joins Horodok (nearest centre, partner 1.00)",
-    "Novomoskovsk (117,849) joins Dnipro (nearest centre, partner 1.00)",
-    "Dubno (118,351) joins Rivne (nearest centre, partner 1.00)",
-    "Pustomyty (120,264) joins Horodok (nearest centre, partner 1.00)",
-    "Kamin-Kashyrskyi (120,366) joins Kovel (nearest centre, partner 1.00)",
-    "Smila (120,713) joins Cherkasy (nearest centre, partner 1.00)",
-    "Zolotonosha (123,821) joins Cherkasy (nearest centre, partner 1.00)",
-    "Luhyny (124,368) joins Zviahel (nearest centre, compact 0.75)",
-    "Pryluky (126,507) joins Nizhyn (nearest centre, partner 1.00)",
-    "Staryi Sambir (130,133) joins Drohobych (nearest centre, partner 0.53)",
-    "Lozova (131,583) joins Pavlohrad (nearest centre, none of its region passing, partner 1.00, another region)",
-    "Pervomaisk (132,766) joins Domanivka (nearest centre, partner 1.00)",
-    "Kostopil (134,949) joins Rivne (nearest centre, partner 1.00)",
-    "Kostiantynivka (144,029) joins Sloviansk (nearest centre, partner 1.00)",
-    "Ivanychi (152,466) joins Kovel (nearest centre, partner 0.59)",
-    "Terebovlia (155,653) joins Ternopil (nearest centre, partner 1.00)",
-    "Baryshivka (158,732) joins Skvyra (nearest centre, compact 0.74)",
-    "Khotyn (160,270) joins Kitsman (nearest centre, partner 1.00)",
-    "Shostka (163,098) joins Konotop (nearest centre, partner 1.00)",
-    "Lubny (163,973) joins Myrhorod (nearest centre, partner 0.68)",
-    "Volodymyrets (164,651) joins Sarny (nearest centre, partner 0.68)",
-    "Berezhany (164,689) joins Ternopil (nearest centre, partner 1.00)",
-    "Oleksandriia (175,259) joins Kompaniivka (nearest centre, compact 0.60)",
-    "Novoukrainka (180,389) joins Kompaniivka (nearest centre, partner 1.00)",
-    "Berdychiv (182,714) joins Zhytomyr (nearest centre, partner 1.00)",
-    "Pokrovsk (185,221) joins Sloviansk (nearest centre, partner 1.00)",
-    "Khust (191,333) joins Irshava (nearest centre, partner 1.00)",
-    "Podilsk (196,747) joins Rozdilna (nearest centre, compact 0.78)",
-    "Sharhorod (198,289) joins Vinnytsia (nearest centre, partner 1.00)",
-    "Stryi (198,299) joins Drohobych (nearest centre, partner 0.73)",
-    "Rakhiv (199,581) joins Irshava (nearest centre, partner 1.00)",
-    "Tatarbunary (220,611) stays as it is: no neighbour is a partner or makes a compact zone",
-    "Kosiv (225,955) joins Kolomyia (nearest centre, partner 0.81)",
-    "Izmali (226,438) joins Tatarbunary (nearest centre, partner 1.00)",
-    "Khrystynivka (228,076) joins Zvenyhorodka (nearest centre, partner 0.54)",
-    "Nikopol (229,012) joins Zaporizhia (nearest centre, none of its region passing, partner 1.00, another region)",
-    "Kalush (230,576) joins Tysmenytsia (nearest centre, partner 1.00)",
-    "Shepetika (253,380) joins Khmelnytskyi (nearest centre, partner 0.65)",
-    "Uzhhorodska (254,610) joins Mukachevo\t (nearest centre, partner 1.00)",
-    "Petrykivka (299,380) joins Dnipro (nearest centre, partner 1.00)",
-    "Domanivka (302,689) joins Vitovka (nearest centre, compact 0.74)",
-    "Zviahel (307,180) joins Zhytomyr (nearest centre, partner 1.00)",
-    "Nizhyn (310,885) joins Chernihiv (nearest centre, compact 0.69)",
-    "Bilozerka (325,650) joins Vitovka (nearest centre, partner 1.00, another region)",
-    "Konotop (330,122) joins Sumy (nearest centre, compact 0.76)",
-    "Bershad (335,860) joins Vinnytsia (nearest centre, partner 1.00)",
-    "Myrhorod (337,963) joins Kremenchuk (nearest centre, partner 0.54)",
-    "Sarny (338,991) joins Rivne (every join wraps; left to the ring cut)",
-    "Balakliia (363,180) joins Sloviansk (nearest centre, compact 0.73, another region)",
-    "Kamianets-Podilskyi (372,325) joins Khmelnytskyi (nearest centre, compact 0.78)",
-    "Sokal (379,665) joins Horodok (smallest neighbour, none within the cap, partner 1.00)",
-    "Rozdilna (397,488) stays as it is: no neighbour is a partner or makes a compact zone",
-    "Lutsk\t (410,001) joins Kovel (nearest centre, compact 0.76)",
-    "Kolomyia (455,504) joins Tysmenytsia (nearest centre, partner 1.00)",
-    "Zvenyhorodka (471,685) joins Cherkasy (nearest centre, partner 1.00)",
-    "Pavlohrad (495,362) stays as it is: no neighbour within the cap"
+    "Shyrokynska (1,212) stays as it is: an island with no zone within reach"
    ],
-   "remnants": {
-    "ode": [
-     "10664576B50091781095726",
-     "10664576B1690871129024",
-     "10664576B68812446672199",
-     "10664576B33683455450313",
-     "10664576B53961476182601",
-     "10664576B22445616528105",
-     "10664576B71929786322146",
-     "10664576B83869762104789",
-     "10664576B71912320308929",
-     "10664576B33638974737201",
-     "10664576B17727127461055",
-     "10664576B12223951858091",
-     "10664576B73837934164789",
-     "10664576B14865683139092",
-     "10664576B1791858206092",
-     "10664576B34322903737412",
-     "10664576B18036245534734",
-     "10664576B84871687265492",
-     "10664576B32909706938139",
-     "10664576B17859831286858",
-     "10664576B30692260990036",
-     "10664576B89010921646504",
-     "10664576B77170633177932",
-     "10664576B60467545478492",
-     "10664576B18844130788512"
-    ],
-    "kha": [
-     "10664576B70922197754035",
-     "10664576B78370708617077",
-     "10664576B28605894158255",
-     "10664576B28501592380071",
-     "10664576B65273727908193",
-     "10664576B21328930277911",
-     "10664576B47780041758854",
-     "10664576B25274795466523",
-     "10664576B99970547875490",
-     "10664576B78599239350824",
-     "10664576B86740055337237",
-     "10664576B842525380482",
-     "10664576B74103998938712",
-     "10664576B83823011357373",
-     "10664576B45960001156326",
-     "10664576B40346188367523",
-     "10664576B44729514647177",
-     "10664576B63335219826316",
-     "10664576B2668282060851",
-     "10664576B73933220293722",
-     "10664576B42745744739557",
-     "10664576B56696943742174",
-     "10664576B22646718604527",
-     "10664576B5078038298540",
-     "10664576B32898731001795",
-     "10664576B65696612246087",
-     "10664576B23545890979075",
-     "10664576B11945761809961",
-     "10664576B68737594829601",
-     "10664576B58968434101317",
-     "10664576B43723556124091",
-     "10664576B18137083822322",
-     "10664576B89188043677841",
-     "10664576B12067950309910",
-     "10664576B40125683344017",
-     "10664576B26112885877760",
-     "10664576B16966851664066",
-     "10664576B49748680240182",
-     "10664576B5971776307774",
-     "10664576B43273643218651",
-     "10664576B19220061984972",
-     "10664576B53389682558187",
-     "10664576B79253923028790",
-     "10664576B83897582431431",
-     "10664576B63261085039694",
-     "10664576B72261755122051",
-     "10664576B3436609885088",
-     "10664576B61171587743779",
-     "10664576B43840712123593",
-     "10664576B73112063388137",
-     "10664576B79006686869173",
-     "10664576B50814136439217",
-     "10664576B61751931286515",
-     "10664576B95574931844345",
-     "10664576B19276839809580",
-     "10664576B63698448277330",
-     "10664576B26147077754510",
-     "10664576B27413049216911",
-     "10664576B59424929817707",
-     "10664576B30508211438977",
-     "10664576B66321931209079",
-     "10664576B68404293282572",
-     "10664576B38343301718459",
-     "10664576B71872256828625",
-     "10664576B53476653875861",
-     "10664576B93081073591455",
-     "10664576B57727723629847",
-     "10664576B16018696992753",
-     "10664576B94285837118115",
-     "10664576B6436130779573",
-     "10664576B12909215496953",
-     "10664576B14886208038972",
-     "10664576B39454262435442",
-     "10664576B2054063419366",
-     "10664576B81297346941733",
-     "10664576B79126665580044",
-     "10664576B1134044457044",
-     "10664576B41733919890661",
-     "10664576B2761869075347",
-     "10664576B85405487879243",
-     "10664576B65054793680277",
-     "10664576B99813967760527",
-     "10664576B5645677257721",
-     "10664576B41303498609778",
-     "10664576B71532187781671",
-     "10664576B62342891959186",
-     "10664576B90778510602641",
-     "10664576B10948225600565",
-     "10664576B46478985523412",
-     "10664576B96276789017362",
-     "10664576B90941466476988",
-     "10664576B8636980899052",
-     "10664576B29581032548751",
-     "10664576B38426282951793",
-     "10664576B86142495623175",
-     "10664576B20799817786008",
-     "10664576B1309650791046",
-     "10664576B43625181944911",
-     "10664576B9262201002814"
-    ],
-    "kyi": [
-     "10664576B16529205164761",
-     "10664576B81228391049047",
-     "10664576B94302079357992",
-     "10664576B53624165612792",
-     "10664576B69478370389764",
-     "10664576B61165361016848",
-     "10664576B77327896086553",
-     "10664576B96811959152242",
-     "10664576B53984528951084",
-     "10664576B65811574538619",
-     "10664576B13256836157165",
-     "10664576B43427181856336",
-     "10664576B20643573726667",
-     "10664576B48887914043596",
-     "10664576B13360782905160",
-     "10664576B93314121932029",
-     "10664576B92325062268172",
-     "10664576B3712253969428",
-     "10664576B61958258553649",
-     "10664576B25027885783308",
-     "10664576B93301204329146",
-     "10664576B1551486614302",
-     "10664576B62826424575645",
-     "10664576B64098590894491",
-     "10664576B77043876270544",
-     "10664576B61316319695286",
-     "10664576B36047718041960",
-     "10664576B2131067393713",
-     "10664576B33625224861441",
-     "10664576B15341002260409",
-     "10664576B29429450667025",
-     "10664576B46087015581192",
-     "10664576B3656975782984",
-     "10664576B51161496944800",
-     "10664576B17314135491124",
-     "10664576B49017781345713",
-     "10664576B66109396597288",
-     "10664576B20578039515419",
-     "10664576B1041928959514",
-     "10664576B83681767661259",
-     "10664576B62588019529734",
-     "10664576B92221739393459",
-     "10664576B90291388980236",
-     "10664576B22065885033797",
-     "10664576B57642846186486",
-     "10664576B90444266781913",
-     "10664576B88596797857496",
-     "10664576B87266707938848",
-     "10664576B6453141126206",
-     "10664576B90394801467058",
-     "10664576B63338456902310",
-     "10664576B94694809426428",
-     "10664576B31943411767167",
-     "10664576B67092350310774",
-     "10664576B72844435861167",
-     "10664576B17530951152075",
-     "10664576B15663034482770",
-     "10664576B53176948018478",
-     "10664576B59385776594517",
-     "10664576B55210145374999",
-     "10664576B68780753412459",
-     "10664576B12695664528474",
-     "10664576B60748628884169",
-     "10664576B44000051566643",
-     "10664576B45166742679048",
-     "10664576B13884921863860",
-     "10664576B36482820847892",
-     "10664576B55645090533273",
-     "10664576B23553596022046",
-     "10664576B67879975364208",
-     "10664576B91947930543888",
-     "10664576B70418114082583",
-     "10664576B60148440648223",
-     "10664576B79538999608876",
-     "10664576B39335049083921",
-     "10664576B41028515751741",
-     "10664576B19265213662077",
-     "10664576B25449678027583",
-     "10664576B29295279308053",
-     "10664576B80627381824044",
-     "10664576B8548641114148",
-     "10664576B70583619664540",
-     "10664576B77562314986747",
-     "10664576B76186154493106",
-     "10664576B48531506283694",
-     "10664576B10173146865246",
-     "10664576B95715560946190",
-     "10664576B34434479725253",
-     "10664576B18448389362171",
-     "10664576B29624026495513",
-     "10664576B92103204217382",
-     "10664576B83416619201305",
-     "10664576B99413479256770",
-     "10664576B22430888627434",
-     "10664576B31067180266380",
-     "10664576B82926723839363",
-     "10664576B95165758939264",
-     "10664576B43635967535265",
-     "10664576B6051851101000",
-     "10664576B62162885516661",
-     "10664576B37388283025153",
-     "10664576B28789188174945",
-     "10664576B47955367504653",
-     "10664576B60781881326856",
-     "10664576B87387592994956",
-     "10664576B47062636371129",
-     "10664576B68822828862084",
-     "10664576B13113563778789",
-     "10664576B93172271758845",
-     "10664576B6472389111185",
-     "10664576B28913276350210",
-     "10664576B31869195094696",
-     "10664576B77497759731941",
-     "10664576B12862098767484",
-     "10664576B31531831152708",
-     "10664576B39928002253485",
-     "10664576B26135516650630",
-     "10664576B1689853717572",
-     "10664576B43773871070617",
-     "10664576B1970571280598",
-     "10664576B47048047583912",
-     "10664576B97992554308263",
-     "10664576B59587550722292"
-    ]
-   },
    "left_out": {
     "source": "isw_ukr_control_2026-09-29.geojson",
     "share": 0.5,
@@ -470154,7 +469311,7 @@
      {
       "unit": "10664576B28271813601185",
       "name": "Vasylivska",
-      "people": 288
+      "people": 301
      },
      {
       "unit": "10664576B78663062612464",
@@ -470194,7 +469351,7 @@
      {
       "unit": "10664576B39640046017229",
       "name": "Chonharska",
-      "people": 3103
+      "people": 3108
      },
      {
       "unit": "10664576B38239726586059",
@@ -470259,7 +469416,7 @@
      {
       "unit": "10664576B62574927943744",
       "name": "Shchaslyvtsivska",
-      "people": 8718
+      "people": 8796
      },
      {
       "unit": "10664576B39256409396343",
@@ -470554,7 +469711,7 @@
      {
       "unit": "10664576B35295091751406",
       "name": "Strilkivska",
-      "people": 1920
+      "people": 2095
      },
      {
       "unit": "10664576B88997541167967",
@@ -470709,7 +469866,7 @@
      {
       "unit": "10664576B22785947592350",
       "name": "Ozerianska",
-      "people": 498
+      "people": 499
      },
      {
       "unit": "10664576B7244488011795",
@@ -470844,7 +470001,7 @@
      {
       "unit": "10664576B96307282863411",
       "name": "Kalanchatska",
-      "people": 14502
+      "people": 14503
      },
      {
       "unit": "10664576B60206168247787",
@@ -470914,7 +470071,7 @@
      {
       "unit": "10664576B39539012897422",
       "name": "Lazurnenska",
-      "people": 5442
+      "people": 5445
      },
      {
       "unit": "10664576B48841832795206",
@@ -471074,12 +470231,12 @@
      {
       "unit": "10664576B20566390922060",
       "name": "Talivska",
-      "people": 237
+      "people": 469
      },
      {
       "unit": "10664576B35718929598554",
       "name": "Chuhynska",
-      "people": 665
+      "people": 664
      },
      {
       "unit": "10664576B65289479020208",
@@ -471424,7 +470581,7 @@
      {
       "unit": "10664576B48546312052936",
       "name": "Lantrativska",
-      "people": 1248
+      "people": 1288
      },
      {
       "unit": "10664576B6993660773893",
@@ -471459,17 +470616,17 @@
      {
       "unit": "10664576B81009659953652",
       "name": "Darino-Yermakivska",
-      "people": 661
+      "people": 712
      },
      {
       "unit": "10664576B23592040156226",
       "name": "Kozlivska",
-      "people": 229
+      "people": 230
      },
      {
       "unit": "10664576B87836135818344",
       "name": "Horodyshchenska",
-      "people": 912
+      "people": 914
      },
      {
       "unit": "10664576B91219796782287",
@@ -471599,7 +470756,7 @@
      {
       "unit": "10664576B70056852950627",
       "name": "Diakivska",
-      "people": 1376
+      "people": 2309
      },
      {
       "unit": "10664576B40739013652838",
@@ -472249,7 +471406,7 @@
      {
       "unit": "10664576B1971657731012",
       "name": "Milovska",
-      "people": 4498
+      "people": 3610
      },
      {
       "unit": "10664576B50947931270715",
@@ -473174,7 +472331,7 @@
      {
       "unit": "10664576B86859868452940",
       "name": "Uspenska",
-      "people": 746
+      "people": 1104
      },
      {
       "unit": "10664576B87214243484538",
@@ -473304,7 +472461,7 @@
      {
       "unit": "10664576B19581477126704",
       "name": "Vasylivska",
-      "people": 788
+      "people": 909
      },
      {
       "unit": "10664576B95701489209416",
@@ -473435,11 +472592,6 @@
       "unit": "10664576B94323588704094",
       "name": "Starohnativska",
       "people": 747
-     },
-     {
-      "unit": "10664576B28441741367828",
-      "name": "Shyrokynska",
-      "people": 796
      },
      {
       "unit": "10664576B98448791210791",
@@ -473574,7 +472726,7 @@
      {
       "unit": "10664576B85927805639945",
       "name": "Yaltynska",
-      "people": 5219
+      "people": 5764
      },
      {
       "unit": "10664576B20496496767450",
@@ -473629,7 +472781,7 @@
      {
       "unit": "10664576B88289493107575",
       "name": "Siedovska",
-      "people": 2419
+      "people": 2784
      },
      {
       "unit": "10664576B18781675455178",
@@ -473724,7 +472876,7 @@
      {
       "unit": "10664576B85000533048801",
       "name": "Mariupolska",
-      "people": 381186
+      "people": 383729
      },
      {
       "unit": "10664576B83006848465662",
@@ -473864,7 +473016,7 @@
      {
       "unit": "10664576B3899369288051",
       "name": "Novoazovska",
-      "people": 7023
+      "people": 7212
      },
      {
       "unit": "10664576B9715374008069",
@@ -474234,7 +473386,7 @@
      {
       "unit": "10664576B17663129349619",
       "name": "Botiivska",
-      "people": 2842
+      "people": 2991
      },
      {
       "unit": "10664576B5312528316362",
@@ -474809,7 +473961,7 @@
      {
       "unit": "10664576B21926249997453",
       "name": "Prymorska",
-      "people": 16002
+      "people": 16017
      },
      {
       "unit": "10664576B5251373888865",
@@ -474869,7 +474021,7 @@
      {
       "unit": "10664576B51660826927038",
       "name": "Berdianska",
-      "people": 90742
+      "people": 96248
      },
      {
       "unit": "10664576B24023709122098",
@@ -474879,7 +474031,7 @@
      {
       "unit": "10664576B46275429523326",
       "name": "Kyrylivska",
-      "people": 11577
+      "people": 13457
      },
      {
       "unit": "10664576B20108094398351",
@@ -474919,12 +474071,12 @@
      {
       "unit": "10664576B52211889919394",
       "name": "Pokrovska",
-      "people": 441
+      "people": 544
      },
      {
       "unit": "10664576B60491325751678",
       "name": "Suvorovska",
-      "people": 6917
+      "people": 1268
      }
     ]
    }
