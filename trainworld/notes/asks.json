@@ -40,33 +40,9 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-11-12",
-    "title": "Automatic train count can come up one short",
-    "text": "While fixing T-6118, a worker read in the code that a line on automatic trains can get one train fewer than it needs. The step that caps a line's trains at what its track can carry (settle.rs clamp_auto) caps whenever the line asks for no more than the limit, though its description says only when the line is at the limit, and it counts trains back to back over the round trip. So a line running well under its track's limit can lose a train, and its riders wait longer. Read from code, not yet seen in a game. Should we look into it? I'd file it as a P3 task: a short check on the NYC save first, then a fix if it really happens.",
-    "since": "2026-12-11",
-    "by": "trainworld orchestrator 6",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-11-13",
-    "title": "(ack) lines no longer switch between the two",
-    "text": "Ask Anita: (ack) lines no longer switch between the two tracks of a double without a crossover. A track made two-way or reversed gets crossovers from the router instead of hidden links at branches and crossovers. (from r-3bdfaab9 T-6111, report)",
-    "since": "2026-12-11",
-    "by": "trainworld orchestrator 6",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-11-14",
-    "title": "ack: Direction view colours the arrows, track stays grey",
-    "text": "T-6069, the Direction view you asked for on 12-10, is planned in two landings: first the view (a sixth Track display button, Direction; chevrons on every track, red east, blue west, purple north, yellow south, two-way grey with heads both ways; automatic tracks paler), then the clicks that set a track's way. I went with colouring the chevrons and keeping the track line itself grey: the chevrons already turn with the track, so the colour follows a curve for free, while colouring the line per track needs new map drawing. Also, a double track's two ways show only from about zoom 16.5, where its tracks are drawn apart; further out a double shows no arrows. And with the Direction view on, shift-click on track makes it two-way instead of adding it to the selection, as you asked. Say if you'd rather have the track coloured, or the tracks drawn apart sooner in this view.",
-    "since": "2026-12-11",
-    "by": "trainworld orchestrator 6",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-11-18",
-    "title": "T-6068: which line changed track after a one-way click",
-    "text": "On 12-10 you said that making a single track one-way changed which track a line used (with the quad loop where one stroke snapped to the inner track). Do you remember which line it was, and did its trains get slower? A line moving to another track can be correct once a track's direction changes, so without the line I can't tell it from a fault. If you don't remember, we'll drop that part; the snapping fix goes ahead either way.",
+    "id": "a-2026-12-11-22",
+    "title": "Plan check quotes her words",
+    "text": "After T-6069 coloured only the arrows when you asked for coloured track: change the plan check's question 4 (docs/orchestrator-ref.md 'Running agents') from 'does the player see anything her words didn't ask for?' to quote your words on the task and flag any departure from them as a question for you, never an ack. OK?",
     "since": "2026-12-11",
     "by": "trainworld orchestrator 6",
     "role": "main"

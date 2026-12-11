@@ -3,6 +3,43 @@
   "line": "",
   "items": [
     {
+      "id": "c524",
+      "text": "A single track drawn between the two doubles a quad splits into can join either of the other double's tracks",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6068",
+      "by": "t6068",
+      "at": "2026-12-11T13:02:08Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c523",
+      "text": "added a Direction track display showing each track's running direction as colored chevrons",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6069",
+      "by": "t6069",
+      "at": "2026-12-11T12:46:53Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c522",
+      "text": "Older saves keep a line's end station as a stop on the way back.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6128",
+      "by": "t6128",
+      "at": "2026-12-11T12:40:09Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "fixes T-6128"
+    },
+    {
       "id": "c521",
       "text": "Laying a crossover on a curve no longer shifts the track beside it",
       "edited": null,

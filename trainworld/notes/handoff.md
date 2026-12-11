@@ -6,13 +6,18 @@ Updated: 2026-12-11 06:38
 ## Next (what is true now; rewritten in place, history is in git)
 Running (Neon workers; each sim worker stops at "Code written" for an Opus review: `claude_audit.py --tree <t> --model opus`, then `gemini_agent.py resume <t> --note "review findings: <path>; ..."`):
 - t6070 (T-6070 old saves drop stations' pushes on load): t1826-saves passes 10/10 on clean master, so its 3 failures are its own (level-0 loads now re-spread too); resumed ~07:25 to limit the re-spread to WithPushes, rerun the full suite and t1826. Then land.
-- t5919 done for 4 of 6 reports; land with --left T-5919 "recheck T-5642 overtaking with separate end stations, and T-5632's one-way station stop" once t6111c's landing ends. Harness slip it found: checks/lib/actions.mjs act.tool('station', {tracks}) looks for "tracks the station covers", the UI says "platforms the station covers".
-- Ready to launch once committed: T-6128 (plan2 + check2 pass, Neon), T-6069 (plan + check pass with fixes folded, Neon; clicks filed as T-6135 after it).
+- Landed this session (orchestrator 6): T-6111 rest (463a2b7d6), T-6070 part (32b58c69b), T-6128 (c522), T-6069 view (0a5fb3ce2, c523), T-6068.
+- t6119 (T-6119, Neon): code-written Opus review passed code, failed one test's setup; resumed ~08:10 to fix the setup and run full tests. T-6114 waits for it (both structural); T-6135 too (shares wasm/oneway.rs).
+- t6070r (T-6070 rest, Neon, design notes/T-6070-design-rest.md): Opus code-written PASS; resumed ~08:14 for her Tallinn island end, full suite, t5531, t1826.
+- Planners (Opus helpers): plan6137 (T-6137, her 12-11 "i asked for colored track": the Direction view colours each track's own line), plan6138 (T-6138 automatic trains one short, her yes 12-11).
+- Owed: 1 edit_bench NYC for T-6069 (every track now sampled for chevrons), with the other owed benches.
+- T-5919 left (landed 70fdd7f0e): recheck T-5642 and T-5632. Harness slip it found: checks/lib/actions.mjs act.tool('station', {tracks}) looks for "tracks the station covers", the UI says "platforms the station covers".
+- T-6111 closed (463a2b7d6, c521).
 - t5919 (T-5919 recheck of the six reports closed as moot, Sonnet builder, no code): started 06:40.
 - Planners (Opus helpers, read-only): plan6069 (T-6069 Direction view -> notes/T-6069-plan.md, then a Neon plan check and an ack), plan6128 (T-6128 fresh plan -> notes/T-6128-plan2.md).
 - t6111c (rest of T-6111: a split never moves its centre line, plan notes/T-6111-rest-plan2.md): Opus code-written review PASS; resumed 06:34 for full suite + un-ignoring t6013. Land with --task T-6111 (closes it). Changelog item --fix track: "Laying a crossover on a curve no longer shifts the track beside it."
 - Up next once t6070 lands (both overlap its save files): T-6119 (brief artifacts/trainworld/scratch/orchestrator/brief-t6119.md, already has the save-level note; its launch line minus save.rs is in that brief's history: copy --files from notes/T-6119-plan.md, drop reroute.rs#close_ops, which no longer exists), T-6114 (plan notes/T-6114-plan2.md + check2; the end pins go; ~45 min).
-- **8800 is stale (63322ce2, built 12-10 ~21:00, 134 commits behind)**: rebuild once t6070 and t6111c land, before she wakes.
+- 8800 rebuilt 12-11 ~08:12 at 0a5fb3ce2 (T-6111, T-6070 part, T-6128, T-6069 on it; save level 87). Next rebuild not before ~14:10 unless she asks.
 - Waiting on her: T-6124 (R62 wording, a-2026-12-11-5), T-6123 (speed call, a-2026-12-11-4; no plan check yet). Acks: a-2026-12-11-6 (T-6122), -9 (T-5834). Older: a-2026-12-11-1.
 - T-6128 (P3): the ignored real-save test t5414_option_a_real_saves fails back to d73ae6055 (old, not tonight's); notes/T-6128.md holds the diagnosis, a plan that didn't hold, and the worker's step-1 dumps. Needs a fresh plan.
 - Landed this session (orchestrator 2): T-6107, T-6110, T-6111 first part (c513), T-6120 (c514), T-6115 (c515), T-6094 (c516), T-6122 (c517), T-6126, T-6080 B + T-6108 L2 (c518), T-6114 fallback (c519; T-6113 folded in), T-5834 (L1), T-6127 (c520). NYC figure diffs: T-6118, T-6120, T-6122+T-6080 B all no change. Pushed 04:34; ~30 commits since.
