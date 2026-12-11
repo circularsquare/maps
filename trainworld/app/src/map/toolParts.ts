@@ -44,7 +44,7 @@ export type Spot = Exclude<Snap, { kind: "free" }>;
 
 /** where a station would go for the candidates `key` (null: no ghost), and whether a click there
  * is taken; `held`: the ghost as it was, until the worker answers */
-export interface Verdict { key: string; spot: Spot | null; ok: boolean; why: string; held?: boolean; /** T-3963: the tracks the station covers (`TrackApi::station_pick`, local units) */ pick?: number[]; /** local (lx, ly) where `pick` and `way` were computed, so where the box is drawn (T-5163, T-5827) */ pickAt?: [number, number]; /** T-5770: platform centre line from `TrackApi::platform_way`, local `(dx, dy)` offsets from the station middle */ way?: Float32Array }
+export interface Verdict { key: string; spot: Spot | null; ok: boolean; why: string; held?: boolean; /** T-3963: the tracks the station covers (`TrackApi::station_pick`, local units) */ pick?: number[]; /** local (lx, ly) where `pick` and `way` were computed, so where the box is drawn (T-5163, T-5827) */ pickAt?: [number, number]; /** T-5770: platform centre line from `TrackApi::platform_way`, local `(dx, dy)` offsets from the station middle */ way?: Float32Array; /** T-6067: local (lx, ly) of what a refusal for room runs into (`roomMarks`), marked with a red dot */ mark?: [number, number] }
 
 /** this many candidates under the pointer, not yet tried, and the ghost waits for the worker (T-695) */
 export const HOLD_AT = 7;
@@ -52,7 +52,9 @@ export const HOLD_AT = 7;
 export const KNOWN_PX = 16;
 /** along the same track and lateral lane, keep a non-joined `pick` as visual continuity while sliding fast (T-5163) */
 export const PICK_KEEP_PX = 64;
-export const LAYOUT_ISSUES = new Set(["PlatformTooLong", "PlatformStation", "PlatformJunction", "PlatformJoint", "PlatformCrossing", "PlatformNotLevel", "StationPorts", "StationJunction", "PlatformsThere", "NoRoomToSpread"]);
+const LAYOUT_ISSUES = new Set(["PlatformRoom", "PlatformCrossing", "PlatformNotLevel", "StationPorts", "StationJunction", "PlatformsThere", "NoRoomToSpread"]);
+/** a refusal kind the station tool's layout finds for itself (`layoutIssues`), by its name before any figures */
+export const layoutIssue = (kind: string) => LAYOUT_ISSUES.has(kind.split(":")[0]);
 /** track drawn beside track, centre to centre, the least (sim `BESIDE_SPACING`, T-1895) */
 export const BESIDE_SPACING_M = 12;
 /** each of double track's two tracks from its centre line once drawn apart, m (renderer.ts `LANE_M`, sim `LANE_HALF_M`) */

@@ -12,6 +12,22 @@ pub(crate) fn api_bare() -> TrackApi {
     TrackApi::new(-73.985, 40.758, true)
 }
 
+/// T-6067: the first `PlatformRoom` kind of `kinds` (`issue_kinds`): what it meets, the node (-1: none), room (-1:
+/// moving fits).
+pub(crate) fn room_kind(kinds: &str) -> Option<(String, i64, f64)> {
+    let k = kinds.lines().find_map(|k| k.strip_prefix("PlatformRoom:"))?;
+    let p: Vec<&str> = k.split(':').collect();
+    Some((p[0].to_string(), p[1].parse().ok()?, p[2].parse().ok()?))
+}
+
+/// What a refusal of one `PlatformRoom` kind meets; any other `kinds` whole, so a mismatch shows them.
+pub(crate) fn meets_of(kinds: &str) -> String {
+    match (kinds.lines().count(), room_kind(kinds)) {
+        (1, Some((meets, ..))) => meets,
+        _ => kinds.to_string(),
+    }
+}
+
 /// `api_bare`, money no object.
 pub(crate) fn api_rich() -> TrackApi {
     api_rich_side(true)

@@ -813,6 +813,7 @@ impl TrackApi {
         if let Some(inv) = sketched {
             self.w.unsketch(inv);
         }
+        let mut looped = false;
         let r = match failed {
             Some(i) => self.done(Err(vec![i])),
             None => {
@@ -820,6 +821,7 @@ impl TrackApi {
                 // skip the extra sketch+unsketch round-trip on multi-track, one-way, or single-platform placements.
                 let ops = if may_loop {
                     let (ops, fresh) = self.with_loops(ops, &made);
+                    looped = !fresh.0.is_empty();
                     nodes.extend(fresh.0);
                     edges.extend(fresh.1);
                     ops
@@ -839,6 +841,42 @@ impl TrackApi {
         if !dry {
             self.last_stations = if r == 0 { made } else { vec![] };
         }
+        // T-6067: a passing loop laid for the station moves with it, so room is measured on the track that is there: the
+        // one planned platform's walk without the loop, a station on a node walked from that end of a piece there (-1
+        // where it is free there, or there is no one piece to walk)
+        if r != 0 && looped {
+            let net = &self.w.net;
+            let clear = crate::track::net::Network::platform_clear(st.platform);
+            let at_node = |n: u32| {
+                let c = *net.node_ports.get(n as usize)?.ends().first()?;
+                let e = c >> 1;
+                Some((e, if c & 1 == 0 { 0.0 } else { net.edge_len[e as usize] }))
+            };
+            let on = match planned {
+                [(e, mid, at)] if net.edge_ok(*e) => Some((*e, *mid, at.as_slice())),
+                // (all the piece's tracks: a node station's platforms may be on its other piece)
+                [(e, n, _)] if *e == u32::MAX && net.node_ok(*n as u32) => at_node(*n as u32).map(|(e, mid)| (e, mid, &[][..])),
+                _ => None,
+            };
+            let room = on.map_or(-1.0, |(e, mid, at)| {
+                let mut keys: Vec<u8> = at.iter().filter_map(|p| if let PlatformAt::On { key, .. } = p { Some(*key) } else { None }).collect();
+                keys.sort_unstable();
+                keys.dedup();
+                if keys.is_empty() {
+                    keys = net.edge_recs[e as usize].recs().iter().map(|t| t.key).collect();
+                }
+                let sides = net.platform_walk_from(e, mid, &keys, clear);
+                match sides.and_then(|s| net.room_issue(u32::MAX, e, mid, &keys, &s, clear)) {
+                    Some(Issue::PlatformRoom { room, .. }) => room,
+                    _ => -1.0,
+                }
+            });
+            for i in &mut self.issues {
+                if let Issue::PlatformRoom { room: x, .. } = i {
+                    *x = room;
+                }
+            }
+        }
         // a split refused on a ramp is the platform's ramp, said as such (T-1964)
         if r != 0 && self.issues.iter().any(|i| matches!(i, Issue::SplitPoint { .. })) {
             let net = &self.w.net;
@@ -855,7 +893,7 @@ impl TrackApi {
         }
         // a station on a busway is refused for the busway; its ramp or length is not what the player must fix
         if r != 0 && self.issues.iter().any(|i| matches!(i, Issue::BuswayStation { .. })) {
-            self.issues.retain(|i| !matches!(i, Issue::PlatformNotLevel { .. } | Issue::PlatformTooLong { .. } | Issue::PlatformJoint { .. } | Issue::PlatformJunction { .. } | Issue::PlatformStation { .. } | Issue::PlatformCrossing { .. }));
+            self.issues.retain(|i| !matches!(i, Issue::PlatformNotLevel { .. } | Issue::PlatformRoom { .. } | Issue::PlatformCrossing { .. }));
         }
         r
     }

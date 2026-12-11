@@ -375,10 +375,7 @@ impl TrackWorld {
                 | Issue::NotAtBrtStation { node }
                 | Issue::PlatformLength { node }
                 | Issue::StationJunction { node }
-                | Issue::PlatformStation { node }
-                | Issue::PlatformJoint { node }
-                | Issue::PlatformJunction { node }
-                | Issue::PlatformTooLong { node }
+                | Issue::PlatformRoom { node, .. }
                 | Issue::PlatformNotLevel { node }
                 | Issue::PlatformCrossing { node }
                 | Issue::StationGroundOverWater { node }

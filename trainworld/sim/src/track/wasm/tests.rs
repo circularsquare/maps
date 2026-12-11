@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::wasm::test_util::{api_bare as api, free, live as live_edges};
+use crate::track::wasm::test_util::{api_bare as api, free, live as live_edges, meets_of, room_kind};
 
 /// T-244: the corners of a stroke, and the same stroke as one edge (set directly).
 const CLICKS: [(f64, f64); 4] = [(1500.0, 300.0), (2600.0, -400.0), (4800.0, 1200.0), (6200.0, 900.0)];

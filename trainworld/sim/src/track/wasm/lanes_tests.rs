@@ -4,7 +4,7 @@ use super::*;
 use crate::track::capacity::junction_crosses;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{path_dir, path_edge};
-use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near};
+use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, meets_of, node_near};
 
 fn edge_at(a: &TrackApi, x: f64, y: f64) -> u32 {
     (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.project(e, x, y).1 < 1.0).unwrap()
@@ -954,11 +954,12 @@ fn t5418_station_loop_meets_double() {
     let n = node_near(&a, 1000.0, 0.0);
     assert_eq!(a.add_route(&ends(at_node(&a, n), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let (e1, e2) = (edge_at(&a, 500.0, 0.0), edge_at(&a, 1500.0, 0.0));
+    // (T-6067: the click on the single lays the loop up to the joint, so double meets double out of line there: Shift)
     assert_ne!(a.preview_station(2, e1, 900.0, 0.0, 200), 0);
-    assert_eq!(a.issue_kinds(), "PlatformJoint");
+    assert_eq!(meets_of(&a.issue_kinds()), "Shift");
     assert_eq!(a.construct(&[e1, e2], &[]), 0, "{}", a.issues());
     assert_ne!(a.add_station(2, e1, 900.0, 0.0, 200, "P".into()), 0);
-    assert_eq!(a.issue_kinds(), "PlatformJoint");
+    assert_eq!(meets_of(&a.issue_kinds()), "Shift");
     assert_eq!(a.add_station(2, e1, 880.0, 0.0, 200, "P".into()), 0, "{}", a.issues());
     assert_platforms_on_joined_tracks("centre-line single", &a.w.net);
     let net = &a.w.net;
@@ -1185,8 +1186,8 @@ fn t5722_preexisting_turnout_on_far_piece_allows_nearby_edit() {
     d.platform = 200;
     a.w.apply_and_derive(Op::Station { node: s.mid, data: Some(d) }).unwrap();
     assert!(
-        a.w.net.validate(&[], &[s.mid], &[]).iter().any(|i| matches!(i, crate::track::net::Issue::PlatformJunction { node } if *node == s.mid)),
-        "pre-existing PlatformJunction on Mid"
+        a.w.net.validate(&[], &[s.mid], &[]).iter().any(|i| matches!(i, crate::track::net::Issue::PlatformRoom { node, meets: crate::track::net::Meets::Junction, .. } if *node == s.mid)),
+        "pre-existing PlatformRoom:Junction on Mid"
     );
     // Unrelated edit ~100 m past Mid's platform end (within NEAR_REACH_M = 400 m) is accepted through both sketch and commit
     let far = piece_near(&a, 1700.0, 0.0);
@@ -1406,7 +1407,7 @@ fn t5418_t5413_unrelated_stay_apart() {
 }
 
 /// T-5418: a station placed across the joints a deleted crossover left on a double is placed, with no
-/// `PlatformJoint`; the leftover joints (eased by the split records, T-5427) are joined away, so the station is the
+/// `PlatformRoom`; the leftover joints (eased by the split records, T-5427) are joined away, so the station is the
 /// one an unsplit twin gets.
 #[test]
 fn t5418_station_across_leftover_split() {
@@ -1420,7 +1421,7 @@ fn t5418_station_across_leftover_split() {
     let station = |a: &mut TrackApi| {
         let m = edge_at(a, 1600.0, 0.0);
         assert_eq!(a.add_station(2, m, 1600.0, 0.0, 300, "S".into()), 0, "{}", a.issues());
-        assert!(!a.issue_kinds().contains("PlatformJoint"), "{}", a.issue_kinds());
+        assert!(!a.issue_kinds().contains("PlatformRoom"), "{}", a.issue_kinds());
         let on = edge_at(a, 1600.0, 0.0);
         let n = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0).expect("the station");
         let mut sd = a.w.net.station_data(n).unwrap();
@@ -1449,7 +1450,7 @@ fn t5418_station_across_leftover_split() {
 }
 
 /// T-5418: an inline node whose halves cannot be joined (here they differ in speed limit) does not refuse a platform
-/// across it as `PlatformJoint`: the platform runs on across it. One left joinable under a platform still does
+/// across it as `PlatformRoom`: the platform runs on across it. One left joinable under a platform still does
 /// (`add_point` there, T-5232's case (c)).
 #[test]
 fn t5418_unjoinable_inline_node() {
@@ -1469,11 +1470,11 @@ fn t5418_unjoinable_inline_node() {
     assert_eq!(a.w.net.edge_data(east).unwrap().limit, 80, "the halves kept apart");
     // T-5773 (R41): a joinable joint cut under the platform is accepted; the platform runs across it
     assert_eq!(a.add_point(west, 1930.0, 0.0), 0, "{}", a.issue_kinds());
-    // R42: a joint between different track kinds under the platform is refused as PlatformJoint
+    // R42: a joint between different track kinds under the platform is refused, named as the track type changing
     let mut d = a.w.net.edge_data(east).unwrap();
     d.kind = crate::track::wasm::TrackKind::HighSpeed;
     assert_ne!(a.run(Op::Edge { id: east, data: Some(d) }), 0);
-    assert!(a.issue_kinds().contains("PlatformJoint"), "{}", a.issue_kinds());
+    assert!(a.issue_kinds().contains("PlatformRoom:Kind:"), "{}", a.issue_kinds());
 }
 
 /// T-5418: joins computed one after another for one edit compose. On a double split at 2000 and 2600:

@@ -8,6 +8,7 @@ import type { LineInput } from "./types";
 import { TRACK_SPECS } from "./trackKinds";
 import { buswayTrack, highSpeed, stationOnTram, tool, tramTrack, TRAM_PLATFORM } from "./ui";
 import { linesByNum, world } from "./world";
+import { parseRoom } from "../map/stationSnap";
 
 /** T-2926: the track kind the player is working on, for the text of a limit that differs by kind */
 const onTram = () => (tool.peek() === "station" ? stationOnTram.peek() : tool.peek() === "track" && tramTrack.peek());
@@ -35,17 +36,13 @@ const TEXT: Record<string, () => string> = {
   NodeOneSided: () => t("issues.nodeOneSided"),
   TooManyPorts: () => t("issues.tooManyPorts"),
   StationPorts: () => t("issues.stationHere"),
-  PlatformStation: () => t("issues.platformStation", { tram: onTram() }),
   // T-3963: the station tool's templates
   IslandHere: () => t("issues.islandHere"),
   NoRoomToSpread: () => t("issues.noRoomToSpread"),
   StrokeTooShort: () => t("issues.strokeTooShort"),
   PlatformsThere: () => t("issues.platformsThere"),
   StationJunction: () => t("issues.stationOnJunction"),
-  PlatformJunction: () => t("issues.platformJunction", { tram: onTram() }),
   PlatformLength: () => t("issues.platformLength", onTram() ? { tram: true, min: length(TRAM_PLATFORM.min), max: length(TRAM_PLATFORM.max) } : { tram: false, min: length(60), max: length(400) }),
-  PlatformTooLong: () => t("issues.platformTooLong", { tram: onTram() }),
-  PlatformJoint: () => t("issues.platformJoint", { tram: onTram() }),
   PlatformOffTrack: () => t("issues.platformOffTrack", { tram: onTram() }),
   PlatformNotLevel: () => t("issues.platformNotLevel", { tram: onTram() }),
   PlatformCrossing: () => t("issues.platformCrossing", { tram: onTram() }),
@@ -151,7 +148,33 @@ export function noRoomForCrossovers(fromId: number, toId: number): string {
 /** What a refused edit would have bought (T-1696): the money refusal names it. */
 export type Buys = "trains" | "construction";
 
-export function describeIssue(kind: string, buys?: Buys, vehicle: Vehicle = "train"): string {
+/** T-6067: what a platform short of room meets (`Meets` in sim/src/track/net.rs); an unnamed joint is `platformJoint` */
+const MEETS: Record<string, (tram: boolean) => string> = {
+  End: (tram) => t("issues.platformTooLong", { tram }),
+  Station: (tram) => t("issues.platformStation", { tram }),
+  Junction: (tram) => t("issues.platformJunction", { tram }),
+  Count: (tram) => t("issues.platformCount", { tram }),
+  Kind: (tram) => t("issues.platformKind", { tram }),
+  Built: (tram) => t("issues.platformBuilt", { tram }),
+  Shift: (tram) => t("issues.platformShift", { tram }),
+};
+
+/** A platform short of room (`parseRoom`): what it meets, and for a station trial (`station`) how long a platform fits
+ * there where no spot nearby fits this one (room -1 where one does; none in the page's own guess). Track edits under a
+ * platform say only what. */
+function platformRoom(kind: string, station: boolean): string {
+  const { meets, room: fits } = parseRoom(kind) ?? { meets: "", room: NaN };
+  const tram = onTram();
+  const what = (MEETS[meets] ?? ((tram: boolean) => t("issues.platformJoint", { tram })))(tram);
+  if (!station || !(fits >= 0)) return what;
+  const step = tram ? TRAM_PLATFORM.step : 20; // PLATFORM_STEP in sim/src/track/params.rs
+  const longest = Math.floor(fits / step) * step;
+  const how = longest >= (tram ? TRAM_PLATFORM.min : 60) ? t("issues.platformFit", { tram, length: length(longest) }) : t("issues.platformNoRoom", { tram });
+  return `${what} ${how}`;
+}
+
+export function describeIssue(kind: string, buys?: Buys, vehicle: Vehicle = "train", station = false): string {
+  if (kind.startsWith("PlatformRoom:")) return platformRoom(kind, station);
   if (kind.startsWith("Money:")) {
     const [, need, have] = kind.split(":").map(Number);
     const cost = t("issues.moneyCost", { need: money(need * 1e6), have: money(have * 1e6) });
@@ -174,13 +197,23 @@ export function describeIssue(kind: string, buys?: Buys, vehicle: Vehicle = "tra
   return text ? text() : t("issues.fallback");
 }
 
-/** a platform short of room at both ends says only the first of these it meets (T-1870, T-5192) */
-const ROOM = ["PlatformStation", "PlatformJunction", "PlatformJoint", "PlatformTooLong", "NoRoomToSpread"]; // i18n-ignore
+/** a platform short of room at both ends says only the first of these it meets (T-1870, T-5192), by the kind's name
+ * before its figures */
+const ROOM = ["PlatformRoom", "NoRoomToSpread"]; // i18n-ignore
+const kindName = (k: string) => k.split(":")[0];
+const roomPick = (kinds: string[]) => ROOM.map((r) => kinds.find((k) => kindName(k) === r)).find((k) => k !== undefined);
+
+/** T-6067: the nodes the room refusals of `kinds` run into, in order, where `describeIssues` shows one of them (a
+ * station overlap names each station from the other, one of them the trial's own, gone once it is undone) */
+export function roomMarks(kinds: string[]): number[] {
+  if (!parseRoom(roomPick(kinds) ?? "")) return [];
+  return kinds.map((k) => parseRoom(k)?.at ?? -1).filter((at) => at >= 0);
+}
 
 /** `station`: the issues of a station trial, which draws no track: a too-tight curve there is one the split piece keeps from the track (an imported curve) */
 export function describeIssues(kinds: string[], buys?: Buys, vehicle: Vehicle = "train", station = false): string {
   if (station) kinds = kinds.map((k) => (k === "Geom:RadiusTooSmall" ? "StationCurveTight" : k));
-  const room = ROOM.find((k) => kinds.includes(k));
-  const parts = [...new Set(kinds.filter((k) => !ROOM.includes(k) || k === room).map((k) => describeIssue(k, buys, vehicle).trim()).filter(Boolean))];
+  const room = roomPick(kinds);
+  const parts = [...new Set(kinds.filter((k) => !ROOM.includes(kindName(k)) || k === room).map((k) => describeIssue(k, buys, vehicle, station).trim()).filter(Boolean))];
   return parts.map((s, i) => (i < parts.length - 1 && !/[.!?。！？؟…]$/.test(s) ? `${s}.` : s)).join(" ");
 }

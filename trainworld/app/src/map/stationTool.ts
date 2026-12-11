@@ -4,7 +4,7 @@ import { t as tr, tNumber } from "../i18n";
 import { type MapMouseEvent } from "maplibre-gl";
 import { EARTH_R } from "../game/frame";
 import { packToLngLat } from "../game/coords";
-import { describeIssues } from "../game/issues";
+import { describeIssues, roomMarks } from "../game/issues";
 import { count, length, unitMetres, unitShort } from "../game/format";
 import { getWorldFrame } from "../game/cities";
 import { askLegs, heldLegs, type CellLegs } from "./cellLegs";
@@ -33,7 +33,7 @@ import { placeAt } from "./screenPlace";
 import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, pointAlong, rampSpans, type Candidate } from "./stationSnap";
 import { M_CROSSING, MARK_STRIDE } from "./markData";
 import { playBuild } from "./buildSound";
-import { SNAP_EDGE_PX, type Snap, type Spot, type Verdict, HOLD_AT, KNOWN_PX, PICK_KEEP_PX, LAYOUT_ISSUES, lengthOf } from "./toolParts";
+import { SNAP_EDGE_PX, type Snap, type Spot, type Verdict, HOLD_AT, KNOWN_PX, PICK_KEEP_PX, layoutIssue, lengthOf } from "./toolParts";
 import { whenIdle } from "./cellIndex";
 import { portClick } from "./stationPort";
 import { ahead } from "../game/pending";
@@ -923,11 +923,16 @@ function guessFor(tk: Tools, key: string, r: ReturnType<typeof ghostReads>): Ver
   };
   const target=g.spot??spots[0];
   const pe=target?pickEntryAt(target):undefined;
-  const guess:Verdict={key,spot:target,ok:!!g.spot,why:g.spot?"":describeIssues(g.issues,undefined,undefined,true)||tr("tools.cannotPlace"),pick:pe?.pick,pickAt:pe?[pe.lx,pe.ly]:undefined,...(pe?.way?{way:pe.way}:{})};
+  const guess:Verdict={key,spot:target,ok:!!g.spot,why:g.spot?"":describeIssues(g.issues,undefined,undefined,true)||tr("tools.cannotPlace"),pick:pe?.pick,pickAt:pe?[pe.lx,pe.ly]:undefined,...(pe?.way?{way:pe.way}:{}),...(g.spot?{}:markOf(g.issues))};
   if (spots.length<HOLD_AT || (g.spot?likely(g.spot)===null:spots.every((s)=>likely(s)))) {
     // Keep a prior refusal red while sliding along an unconfirmed spot so the ghost does not flicker blue-red between worker replies.
     if (guess.ok && g.spot && likely(g.spot)===undefined && was && !was.ok && nearShown(PICK_KEEP_PX)) {
-      return {...guess,ok:false,why:was.why,held:true};
+      return {...guess,ok:false,why:was.why,mark:was.mark,held:true};
+    }
+    // T-6067: the page's own guess of a refusal for room can't name what changes at a joint, so near a shown one it
+    // keeps the worker's words and mark until the worker answers for this spot
+    if (!guess.ok && target && likely(target)===undefined && g.issues.some((k)=>k.startsWith("PlatformRoom:")) && was && !was.ok && was.mark && nearShown(PICK_KEEP_PX)) {
+      return {...guess,why:was.why,mark:was.mark,held:true};
     }
     return guess;
   }
@@ -959,7 +964,7 @@ export function checkGhost(tk: Tools) {
       // verdict (the box and picked tracks still stand), and a split refused where the layout finds no room is by a
       // node, not on a ramp (T-1870)
       const byNode=issues.includes("SplitPoint") && layoutIssues(cand(s),platform,lay).length>0;
-      const stands=ok || !issues.every((i)=>LAYOUT_ISSUES.has(i) || (i==="SplitPoint" && byNode));
+      const stands=ok || !issues.every((i)=>layoutIssue(i) || (i==="SplitPoint" && byNode));
       tried.set(id(s),{issues:ok?null:stands?issues:undefined,lx:s.lx,ly:s.ly,pick,way,pk});
       res(ok?null:issues);
     }));
@@ -971,9 +976,21 @@ export function checkGhost(tk: Tools) {
     const why=spot?"":describeIssues(issues,undefined,undefined,true)||tr("tools.cannotPlace");
     const ansSpot=spot??(guess.held?spots[0]:guess.spot);
     const entry=ansSpot?tried.get(id(ansSpot)):undefined;
-    tk.answer={key,spot:ansSpot,ok:!!spot,why,pick:entry?.pick,pickAt:entry?[entry.lx,entry.ly]:undefined,...(entry?.way?{way:entry.way}:{})};
-    if (tool.peek()==="station" && (tk.answer.ok!==guess.ok || tk.answer.why!==guess.why || tk.answer.spot!==guess.spot || tk.answer.held!==guess.held || tk.answer.pick!==guess.pick || tk.answer.way!==guess.way)) tk.place();
+    tk.answer={key,spot:ansSpot,ok:!!spot,why,pick:entry?.pick,pickAt:entry?[entry.lx,entry.ly]:undefined,...(entry?.way?{way:entry.way}:{}),...(spot?{}:markOf(issues))};
+    if (tool.peek()==="station" && !sameVerdict(tk.answer, guess)) tk.place();
   });
+}
+
+/** Whether two verdicts draw the same ghost, tag and mark. */
+function sameVerdict(a: Verdict, b: Verdict): boolean {
+  return a.held===b.held && a.ok===b.ok && a.why===b.why && a.spot===b.spot && a.pick===b.pick && a.way===b.way && a.mark?.[0]===b.mark?.[0] && a.mark?.[1]===b.mark?.[1];
+}
+
+/** T-6067: where the room refusal of `kinds` runs into (`roomMarks`, the first on the map), local units, as a
+ * `Verdict`'s `mark`. */
+function markOf(kinds: string[]): Pick<Verdict, "mark"> {
+  const nodes=world.peek()?.nodes, n=roomMarks(kinds).map((at)=>nodes?.get(at)).find((x)=>x!==undefined);
+  return n ? {mark:toLocal(n.lng,n.lat)} : {};
 }
 
 /** T-4870, T-5163: refresh the current unanswered guess once a worker reply for an earlier spot updates `tried`,
@@ -982,7 +999,7 @@ function refreshGuess(tk: Tools) {
   const g=tk.guess, h=tk.hover, w=clickWorld(), n=tk.pickNet;
   if (!g || tk.answer?.key===g.key || !h || h.kind==="free" || !w || !n || tk.altsKey(h)!==g.key) return;
   const next=guessFor(tk, g.key, ghostReads(tk, h, w, n));
-  if (next.held===g.held && next.ok===g.ok && next.why===g.why && next.spot===g.spot && next.pick===g.pick && next.way===g.way) return;
+  if (sameVerdict(next, g)) return;
   tk.guess=next;
   if (tool.peek()==="station") tk.place();
 }

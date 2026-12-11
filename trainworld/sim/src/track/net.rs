@@ -896,6 +896,28 @@ pub struct Crossing {
     pub kind: CrossKind,
 }
 
+/// T-6067: what stops a platform's walk along its tracks (`Network::platform_walk_from`, R41/R42): a loose end (or a
+/// loop of track shorter than the platform), another station, a junction, or a joint its tracks do not run on across,
+/// named by what changes there (`Joint` where nothing names it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Meets {
+    End,
+    Station,
+    Junction,
+    Count,
+    Kind,
+    Built,
+    Shift,
+    Joint,
+}
+
+impl Issue {
+    /// `PlatformRoom` with no node reached and no figures: where nothing was walked.
+    pub fn room(node: u32, meets: Meets) -> Issue {
+        Issue::PlatformRoom { node, meets, at: u32::MAX, room: -1.0 }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Issue {
     Geom { edge: u32, issue: GeomIssue },
@@ -948,15 +970,10 @@ pub enum Issue {
     /// A station on a node where more than two pieces of track meet.
     StationJunction { node: u32 },
     PlatformLength { node: u32 },
-    /// The platform reaches a loose end.
-    PlatformTooLong { node: u32 },
-    /// The platform reaches another station's platform.
-    PlatformStation { node: u32 },
-    /// The platform reaches a junction.
-    PlatformJunction { node: u32 },
-    /// The platform reaches the end of its piece of track at a plain joint that could not be
-    /// merged away (T-622: constructed track, a different track count or built state beside).
-    PlatformJoint { node: u32 },
+    /// T-6067: station `node`'s platform runs into `meets` at node `at` (u32::MAX for none); `room`, the longest
+    /// platform that fits between what stops it either way, m, or -1 where moving the station far enough would fit it
+    /// (`Network::room_issue`).
+    PlatformRoom { node: u32, meets: Meets, at: u32, room: f32 },
     PlatformNotLevel { node: u32 },
     PlatformCrossing { node: u32 },
     /// T-4037: a station's platform is not on a track of its piece (the piece or the track is gone).

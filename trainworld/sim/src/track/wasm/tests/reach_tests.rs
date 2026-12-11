@@ -11,12 +11,21 @@ fn platform_room_refusals_name_what_is_reached() {
     let ends = [2.0, e, 3000.0, 5.0, 0.0, 0.0, 0.0, 5000.0, 2500.0, 0.0];
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let j = a.nodes_info().chunks(10).find(|c| c[4] == 3.0).unwrap()[0] as u32;
+    // T-6067: and the node it reaches
+    let near = |a: &TrackApi, x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - x).hypot(a.w.net.node_y[n as usize]) < 1.0).unwrap() as i64;
+    let room = |a: &TrackApi| {
+        let r = room_kind(&a.issue_kinds()).unwrap_or_else(|| panic!("{}", a.issue_kinds()));
+        assert_eq!(a.issue_kinds().lines().count(), 1, "{}", a.issue_kinds());
+        r
+    };
     let e = edge_under(&a, 60.0, 0.0);
     assert_ne!(a.add_station(2, e, 60.0, 0.0, 200, "End".into()), 0);
-    assert_eq!(a.issue_kinds(), "PlatformTooLong");
+    let (meets, at, _) = room(&a);
+    assert_eq!((meets.as_str(), at), ("End", near(&a, 0.0)));
     let e = edge_under(&a, 3050.0, 0.0);
     assert_ne!(a.add_station(2, e, 3050.0, 0.0, 200, "Junction".into()), 0);
-    assert_eq!(a.issue_kinds(), "PlatformJunction");
+    let (meets, at, _) = room(&a);
+    assert_eq!((meets.as_str(), at), ("Junction", j as i64));
     assert_ne!(a.add_station(1, j, 0.0, 0.0, 200, "On it".into()), 0);
     assert_eq!(a.issue_kinds(), "StationJunction");
     let e = edge_under(&a, 1500.0, 0.0);
@@ -24,7 +33,10 @@ fn platform_room_refusals_name_what_is_reached() {
     // (T-5067: 150 m offset is past the 12% merge window, so it does not join and is refused for overlapping the station)
     let e = edge_under(&a, 1650.0, 0.0);
     assert_ne!(a.add_station(2, e, 1650.0, 0.0, 200, "Second".into()), 0);
-    assert_eq!(a.issue_kinds(), "PlatformStation");
+    // (both stations are checked, so each names the other: First's node is among them)
+    let kinds = a.issue_kinds();
+    let named: Vec<_> = kinds.lines().map(|k| room_kind(k).unwrap_or_else(|| panic!("{kinds}"))).collect();
+    assert!(named.iter().all(|(m, ..)| m == "Station") && named.iter().any(|&(_, at, _)| at == near(&a, 1500.0)), "{kinds}");
 }
 
 /// T-2978: a point added halfway round a 320 km/h curve and nudged takes the heading that bisects
@@ -229,7 +241,7 @@ fn a_platform_lengthens_past_a_clicked_node() {
     assert_eq!(a.add_station(2, e, 100.0, 0.0, 60, "E".into()), 0, "{}", a.issues());
     let m = a.nodes_info().chunks(10).find(|c| c[7] > 0.0 && c[1] < 500.0).unwrap()[0] as u32;
     assert_ne!(a.set_station_props(m, 400, "E".into()), 0);
-    assert_eq!(a.issue_kinds(), "PlatformTooLong");
+    assert_eq!(meets_of(&a.issue_kinds()), "End");
 }
 
 /// T-3288: the complex's rename sets a name and leaves the flag as it was; a typed rename flags it.
@@ -285,7 +297,7 @@ fn a_station_near_a_bare_end_goes_on_the_end_and_a_junction_still_refuses() {
     assert_eq!(a.w.net.node_ports[j as usize].n, 3);
     let e = edge_under(&a, 500.0, 0.0);
     assert_ne!(a.add_station(2, e, 998.0, 0.0, 100, "J".into()), 0);
-    assert!(a.issue_kinds().contains("PlatformJunction"), "{}", a.issue_kinds());
+    assert!(a.issue_kinds().contains("PlatformRoom:Junction:"), "{}", a.issue_kinds());
 }
 
 /// T-3690: a route ending on track within a split's 5 m of a piece's end goes where a click could put it: on a

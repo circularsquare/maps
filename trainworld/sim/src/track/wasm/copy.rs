@@ -87,7 +87,7 @@ fn named(i: &Issue) -> (Vec<u32>, Vec<u32>, Vec<u32>) {
         Crossing { e1, e2, .. } | FlatCrossing { e1, e2 } => (vec![e1, e2], vec![], vec![]),
         NoSuchNode { node } | TooManyPorts { node } | NodeOneSided { node } | NodeLevel { node } | NodeInUse { node } | StationPorts { node }
         | StationFamily { node } | BuswayJoin { node } | BuswayStation { node } | StationJunction { node } | PlatformLength { node }
-        | PlatformTooLong { node } | PlatformStation { node } | PlatformJunction { node } | PlatformJoint { node } | PlatformNotLevel { node }
+        | PlatformRoom { node, .. } | PlatformNotLevel { node }
         | PlatformCrossing { node } | StationGroundOverWater { node } | OneTrackHere { node } | PassingHere { node } | BranchNoRoom { node } | NotAtPort { node }
         | PortBerth { node } | NotAtBrtStation { node } | StrokeTooShort { node } | PlatformOffTrack { node } | NoRoomToSpread { node }
         | PlatformsThere { node } | IslandHere { node } | OneTrackJoined { node } => (vec![], vec![node], vec![]),

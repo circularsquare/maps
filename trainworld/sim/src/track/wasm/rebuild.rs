@@ -965,10 +965,7 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
             | Issue::BuswayJoin { node }
             | Issue::BuswayStation { node }
             | Issue::PlatformLength { node }
-            | Issue::PlatformTooLong { node }
-            | Issue::PlatformStation { node }
-            | Issue::PlatformJunction { node }
-            | Issue::PlatformJoint { node }
+            | Issue::PlatformRoom { node, .. }
             | Issue::PlatformNotLevel { node }
             | Issue::PlatformCrossing { node }
             | Issue::StationGroundOverWater { node }

@@ -152,12 +152,15 @@ export function layoutIssues(c: Candidate, platform: number, lay: Layout): strin
   const mine = platform / 2, s0 = c.frac * e0.lengthM;
   if (crossed(e0.id, s0 - mine, s0 + mine)) out.add("PlatformCrossing");
   if (onRamp(lay, e0.id, s0 - mine, s0 + mine)) out.add("PlatformNotLevel");
+  // (of two short sides, the one short by more, as the sim's `room_issue` names it)
+  let room: [number, string] | null = null;
   for (const [start, gap0] of [[e0.a, c.frac * e0.lengthM], [e0.b, (1 - c.frac) * e0.lengthM]] as const) {
     const ahead = joinThrough(e0, start, gap0, mine + 2, lay);
-    if (mine + ahead.reach > ahead.gap - 1) out.add(ahead.issue);
+    const short = mine + 1 + ahead.reach - ahead.gap;
+    if (short > 0 && (!room || short > room[0])) room = [short, ahead.issue];
     if (crossedVia(lay, ahead.via, gap0, mine)) out.add("PlatformCrossing");
   }
-  return [...out];
+  return room ? [room[1], ...out] : [...out];
 }
 
 /** Whether any of `edge` between `from` and `to` m is on a ramp, by more than the 1 m the pointer's spot and the
@@ -166,12 +169,24 @@ function onRamp(lay: Layout, edge: number, from: number, to: number): boolean {
   return (lay.rampsOn?.(edge) ?? []).some(([a, b]) => b > from + 1 && a < to - 1);
 }
 
-/** What a platform reaching node `n` runs into, as check_station in sim/src/track/net.rs names it. */
-function roomIssue(n: SnapNode | undefined): string {
-  if (n && n.platform > 0) return "PlatformStation";
-  if (n && n.ports === 2) return "PlatformJoint";
-  if (n && n.ports > 2) return "PlatformJunction";
-  return "PlatformTooLong";
+/** The kind of a platform refused for room (`Issue::PlatformRoom`, `issue_kind` in sim/src/track/wasm.rs) as far as the
+ * page can name it: what it meets (`Meets`) and the node it meets it at (-1 for none); no figures, so the worker's
+ * answer alone says how long a platform fits (T-6067). */
+export function roomKind(meets: "End" | "Station" | "Junction" | "Joint", node = -1): string {
+  return `PlatformRoom:${meets}:${node}`;
+}
+
+/** T-6067: the fields of a `PlatformRoom` kind, the sim's (`PlatformRoom:<meets>:<node>:<room m>`, room -1 where moving
+ * fits) or `roomKind`'s (room NaN): the one reader of that shape. Null for any other kind. */
+export function parseRoom(kind: string): { meets: string; at: number; room: number } | null {
+  const [name, meets, at, room] = kind.split(":");
+  return name === "PlatformRoom" ? { meets, at: Number(at), room: room === undefined ? NaN : Number(room) } : null;
+}
+
+/** What a platform reaching node `id` (`n`) runs into: the page can't tell what changes at a joint, so a joint is
+ * unnamed. */
+function roomIssue(n: SnapNode | undefined, id: number): string {
+  return roomKind(n && n.platform > 0 ? "Station" : n && n.ports === 2 ? "Joint" : n && n.ports > 2 ? "Junction" : "End", id);
 }
 
 /** An edge a platform runs on past a joint: its id and the node it is entered from. */
@@ -202,8 +217,9 @@ function joinThrough(e0: SnapEdge, node: number, gap: number, reach: number, lay
   let cur = e0;
   const seen = new Set([cur.id]), via: Walked[] = [];
   const toB = node === e0.b;
+  // (a station inside a piece has no node the page knows: unmarked)
   let hit = anchorAhead(lay, e0, toB ? e0.lengthM - gap : gap, toB);
-  if (hit) return { node, gap: hit[0], reach: hit[1], issue: "PlatformStation", via };
+  if (hit) return { node, gap: hit[0], reach: hit[1], issue: roomKind("Station"), via };
   while (gap < reach) {
     const next = cur.platNext?.[node === cur.a ? 0 : 1];
     const o = next !== undefined && next >= 0 ? lay.byId.get(next) : undefined;
@@ -211,13 +227,13 @@ function joinThrough(e0: SnapEdge, node: number, gap: number, reach: number, lay
     seen.add(o.id);
     via.push([o.id, node]);
     hit = anchorAhead(lay, o, o.a === node ? 0 : o.lengthM, o.a === node);
-    if (hit) return { node, gap: gap + hit[0], reach: hit[1], issue: "PlatformStation", via };
+    if (hit) return { node, gap: gap + hit[0], reach: hit[1], issue: roomKind("Station"), via };
     gap += o.lengthM;
     node = o.a === node ? o.b : o.a;
     cur = o;
   }
   const n = lay.nodes.get(node);
-  return { node, gap, reach: n && n.platform > 0 ? reachOf(n) : 0, issue: roomIssue(n), via };
+  return { node, gap, reach: n && n.platform > 0 ? reachOf(n) : 0, issue: roomIssue(n, node), via };
 }
 
 /** A step between two points that changes the height by more than this is on a ramp, m (`rampMarks`). */

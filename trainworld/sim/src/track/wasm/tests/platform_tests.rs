@@ -213,23 +213,57 @@ fn a_joint_that_cannot_be_merged_says_so() {
     // built beside blueprint, single beside double track (blueprint or built): the platform
     // reaches the joint, which stays, and the answer names it (not "a junction or another station");
     // T-5787: clicks within 5 m no longer jump onto the joint
-    let cases: [(&str, Box<dyn Fn(&mut TrackApi, u32, u32)>, [u8; 2]); 4] = [
-        ("built | blueprint", Box::new(|a, e1, _| assert_eq!(a.construct(&[e1], &[]), 0, "{}", a.issues())), [2, 2]),
-        ("blueprint | built", Box::new(|a, _, e2| assert_eq!(a.construct(&[e2], &[]), 0, "{}", a.issues())), [2, 2]),
-        ("single | double", Box::new(|_, _, _| {}), [1, 2]),
-        ("built single | built double", Box::new(|a, e1, e2| assert_eq!(a.construct(&[e1, e2], &[]), 0, "{}", a.issues())), [1, 2]),
+    // T-6067: and names what changes there: on the single (x < 1000) the station's passing loop runs up to the joint
+    // beside the single, its rails not lined up with the double's there (12-06), so double meets double out of line;
+    // on the double the track count changes at the joint
+    let cases: [(&str, Box<dyn Fn(&mut TrackApi, u32, u32)>, [u8; 2], [&str; 2]); 4] = [
+        ("built | blueprint", Box::new(|a, e1, _| assert_eq!(a.construct(&[e1], &[]), 0, "{}", a.issues())), [2, 2], ["Built", "Built"]),
+        ("blueprint | built", Box::new(|a, _, e2| assert_eq!(a.construct(&[e2], &[]), 0, "{}", a.issues())), [2, 2], ["Built", "Built"]),
+        ("single | double", Box::new(|_, _, _| {}), [1, 2], ["Shift", "Count"]),
+        ("built single | built double", Box::new(|a, e1, e2| assert_eq!(a.construct(&[e1, e2], &[]), 0, "{}", a.issues())), [1, 2], ["Shift", "Count"]),
     ];
-    for (what, setup, tracks) in cases {
+    for (what, setup, tracks, meets) in cases {
         for (x, k) in joint_scan(&*setup, [0, 0, 0], tracks) {
             let near = (x - 1000.0).abs() < 105.0;
-            // (on single track the station's passing loop runs up to the joint beside the single, its rails not lined up
-            // with the double's there, so the platform is refused as at any joint that cannot be merged, 12-06)
-            match (near, k.as_str()) {
-                (true, "PlatformJoint") | (false, "") => {}
+            // (a click on the joint itself lands on the first piece, the single)
+            let want = meets[usize::from(x > 1000.0)];
+            match (near, room_kind(&k)) {
+                (true, Some((m, _, room))) if m == want && k.lines().count() == 1 => assert_eq!(room, -1.0, "{what} at {x}: moving fits"),
+                (false, None) if k.is_empty() => {}
                 _ => panic!("{what} at {x}: {k:?}"),
             }
         }
     }
+}
+
+/// T-6067: the shape of a room refusal's kind, which the app reads (`parseRoom` in app/src/map/stationSnap.ts; the
+/// same two strings are checked there in checks/t671-station-snap-check.mjs).
+#[test]
+fn a_room_refusal_kind_has_the_shape_the_app_reads() {
+    use crate::track::net::{Issue, Meets};
+    let net = &api().w.net;
+    let kind = |i: Issue| crate::track::wasm::issue_kind(net, &i);
+    assert_eq!(kind(Issue::PlatformRoom { node: 0, meets: Meets::Built, at: 3, room: 148.0 }), "PlatformRoom:Built:3:148.0");
+    assert_eq!(kind(Issue::room(0, Meets::End)), "PlatformRoom:End:-1:-1.0");
+}
+
+/// T-6067: a blueprint stretch 150 m long between built track has room for no 200 m platform anywhere: the refusal
+/// says the longest that fits between the two joints (less 1 m at each).
+#[test]
+fn a_platform_with_no_spot_that_fits_says_how_long_one_fits() {
+    use crate::track::wasm::test_util::scenes::{piece_near, straight};
+    let mut a = straight(2, 3000.0, &[]).a;
+    for x in [1400.0, 1550.0] {
+        let e = piece_near(&a, x, 0.0);
+        assert_eq!(a.add_point(e, x, 0.0), 0, "{}", a.issues());
+    }
+    let outer = [piece_near(&a, 1000.0, 0.0), piece_near(&a, 2000.0, 0.0)];
+    assert_eq!(a.construct(&outer, &[]), 0, "{}", a.issues());
+    let e = piece_near(&a, 1475.0, 0.0);
+    assert_ne!(a.add_station(2, e, 1475.0, 0.0, 200, "S".into()), 0);
+    let (meets, _, room) = room_kind(&a.issue_kinds()).unwrap_or_else(|| panic!("{}", a.issue_kinds()));
+    assert_eq!((meets.as_str(), a.issue_kinds().lines().count()), ("Built", 1), "{}", a.issue_kinds());
+    assert!((room - 148.0).abs() <= 1.0, "room {room}");
 }
 
 /// T-624: two constructed pieces of one kind join under a platform as blueprint ones do.
@@ -329,14 +363,14 @@ fn a_plain_joint_under_a_platform_is_merged_and_the_crossing_still_answers() {
     // joints at 1000, 1450 and 2000: the crossing at 1500 sits just past the middle one
     let res = crossing_scan(-1, -1, &[1000.0, 1450.0, 2000.0], 800.0, 2200.0, 5.0);
     for (x, k) in &res {
-        assert!(!k.contains("TooLong"), "at {x}: {k}");
+        assert!(!k.contains("PlatformRoom"), "at {x}: {k}");
     }
     expect_crossing(&res, true);
     let res = crossing_scan(-1, 0, &[1000.0, 1450.0, 2000.0], 800.0, 2200.0, 5.0);
     assert!(res.iter().all(|(_, k)| k.is_empty()), "{res:?}");
     // the joint right under the crossing: it is two crossings until the pieces are joined
     let res = crossing_scan(-1, -1, &[1500.0], 1200.0, 1800.0, 5.0);
-    assert!(res.iter().all(|(x, k)| !k.contains("TooLong") && !k.contains("Joint") && (k.is_empty() == ((x - 1500.0).abs() > 101.0))), "{res:?}");
+    assert!(res.iter().all(|(x, k)| !k.contains("PlatformRoom") &&(k.is_empty() == ((x - 1500.0).abs() > 101.0))), "{res:?}");
 }
 
 #[test]

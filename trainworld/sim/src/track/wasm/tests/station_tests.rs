@@ -128,7 +128,7 @@ fn a_free_station_lays_its_own_track() {
     // too short for the platform: refused, nothing left
     let short: Vec<f64> = free(0.0, 0.0).iter().chain(free(150.0, 0.0).iter()).copied().collect();
     assert_ne!(a.add_free_station(&short, 2, 200, "Short".into()), 0);
-    assert!(a.issue_kinds().contains("PlatformTooLong"), "{}", a.issues());
+    assert!(a.issue_kinds().contains("PlatformRoom:End:"), "{}", a.issues());
     assert!(live_edges(&a).is_empty());
     // quad: on the drawn pair only (T-1687)
     assert_eq!(a.add_free_station(&ends, 4, 200, "Quad".into()), 0, "{}", a.issues());

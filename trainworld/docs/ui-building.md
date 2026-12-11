@@ -803,10 +803,13 @@ switch on, the track tool follows the real network the layer draws.
   reason.
 - **Where it lands** [T-5793; `docs/track-rules.md` R43, E14, E15]: a station goes at the clicked point of a
   track under the pointer, or is refused there with the reason; nothing moves it along the track to a spot that
-  fits. A platform that would reach another station's platform, a junction, a place where the track changes
-  (`PlatformJoint`, R42) or the end of the track, or lie on a ramp (`PlatformNotLevel`; `rampSpans` reads the ramps
-  from the edge's points), is refused; of the room refusals the tag names one, in the order station, junction,
-  joint, track end (`describeIssues`). Two exceptions: a click within 5 m of a loose end, or up to 30 m past it
+  fits. A platform that would reach another station's platform, a junction, a place where the track changes (R42)
+  or the end of the track is refused for room (`PlatformRoom`, T-6067): the tag names what it runs into on the side
+  short by more (for a joint, what changes there: the number of tracks, the track type, built against blueprint, or
+  the track spacing), a red dot marks that node, and where no spot nearby fits the platform it says how long one fits
+  there (`platformRoom` in `issues.ts`). The page's own first guess names only a station, junction, joint or end. A
+  platform on a ramp is refused too (`PlatformNotLevel`; `rampSpans` reads the ramps from the edge's points). Two
+  exceptions: a click within 5 m of a loose end, or up to 30 m past it
   (above), puts an end station on that end (E14), and a click over another station's platform adds platforms to
   that station (E15). Holding Ctrl (Cmd on a Mac) only turns off the snap past a loose end.
 - **Placement help** [T-312, T-412]: with the pointer snapped to track the tag says how far the

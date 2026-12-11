@@ -2149,7 +2149,7 @@ fn t5427_eased_split_then_join_is_the_piece() {
 }
 
 /// T-5427: a joint whose pieces' records would not fit on one piece (`lateral::MAX_RECS`) is not joinable, so
-/// `unjoin_near` leaves it and a station is still placed across it (no `PlatformJoint`); with one record fewer a track
+/// `unjoin_near` leaves it and a station is still placed across it (no `PlatformRoom`); with one record fewer a track
 /// the joint is joinable and the station joins it away.
 #[test]
 fn t5427_overfull_joint_is_not_joinable() {
@@ -2181,7 +2181,7 @@ fn t5427_overfull_joint_is_not_joinable() {
         // single-platform so `with_loops` does not cut the eases off into outer pieces before the joint check
         a.set_station_one(&[500.0, 0.0]);
         assert_eq!(a.add_station(2, h, 500.0, 0.0, 100, "S".into()), 0, "{per} records: {}", a.issues());
-        assert!(!a.issue_kinds().contains("PlatformJoint"), "{per} records: {}", a.issue_kinds());
+        assert!(!a.issue_kinds().contains("PlatformRoom"), "{per} records: {}", a.issue_kinds());
         // R41: station placement never joins pieces, so the joint stays in both cases while `joint_joinable`/`unjoin_near` above distinguish `fits`
         let net = &a.w.net;
         let joint = (0..net.node_count() as u32).any(|m| net.node_ok(m) && net.node_ports[m as usize].n == 2 && (net.node_x[m as usize] - 500.0).hypot(net.node_y[m as usize]) < 1.0);
@@ -2356,7 +2356,7 @@ fn t5578_loop_lengthened_on_a_straight_single_off_a_double_meets_at_every_end() 
 /// platform 40 to 60 m from the joint would reach over it, where the single's track on the centre line meets the
 /// double's 2 m to its side and the loop's second track, still in the blueprint, meets the built double: the joint
 /// can't be joined (two stages of work), and no platform runs across a sideways jog even once both are built, so the
-/// lengthening is refused (`PlatformJoint`).
+/// lengthening is refused (`PlatformRoom`).
 #[test]
 fn t5578_loop_lengthened_on_a_curve_off_a_double_meets_at_every_end() {
     t5578_loop(Some(150.0), true);
@@ -2403,7 +2403,7 @@ fn t5578_loop(curve: Option<f64>, lengthen: bool) {
     assert!(looped >= 2, "loops laid {looped}: {refused:?}");
     if lengthen {
         assert_eq!(lengthened, 1, "only the station 80 m from the joint is lengthened: {refused:?}");
-        assert!(refused.iter().all(|r| r.contains("PlatformJoint")), "the rest are refused at the joint: {refused:?}");
+        assert!(refused.iter().all(|r| r.contains("PlatformRoom")), "the rest are refused at the joint: {refused:?}");
     }
 }
 

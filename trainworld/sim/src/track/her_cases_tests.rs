@@ -173,6 +173,8 @@ fn her_p1_station_stays_where_clicked_near_a_joint() {
     let which = if a.w.net.end_node(s.wide_piece, 0) == s.taper { 0 } else { 1 };
     assert_eq!(a.w.net.end_node(s.wide_piece, which), s.taper);
     assert_eq!(a.w.net.platform_continues_across(s.wide_piece, which), None, "the taper is a joint a platform cannot cross");
+    // T-6067: and the walk names it: the tracks shift sideways there
+    assert_eq!(a.w.net.platform_stop_reason(s.wide_piece, which), Some(super::net::Meets::Shift));
     // (the first click is far from any joint, so a miss there is the reading's, not the case's)
     let x = 1000.0;
     let e = scenes::piece_near(&a, x, 0.0);
@@ -185,7 +187,9 @@ fn her_p1_station_stays_where_clicked_near_a_joint() {
     let x = a.w.net.node_x[s.taper as usize] + 1.0;
     let e = scenes::piece_near(&a, x, 0.0);
     assert_ne!(a.add_station_as(3, e, x, 0.0, 120, "Near".into(), TEMPLATE_SIDE, 2, x, 0.0), 0, "Near: 1 m past the taper is refused, not moved");
-    assert_eq!(a.issue_kinds(), "PlatformJoint");
+    // T-6067: refused for the shift at the taper, which it names
+    let (meets, at, _) = super::wasm::test_util::room_kind(&a.issue_kinds()).expect("a room refusal");
+    assert_eq!((meets.as_str(), at, a.issue_kinds().lines().count()), ("Shift", s.taper as i64, 1), "{}", a.issue_kinds());
     assert_eq!(stations(&a), before, "Near: placed nowhere");
 }
 

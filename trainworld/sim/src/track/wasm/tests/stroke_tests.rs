@@ -491,7 +491,7 @@ fn high_speed_track_costs_half_again_and_is_saved() {
 
 /// T-817 b1 / T-5773 (R41, R42): a split keeps high-speed track high speed; a platform runs across a joint between
 /// two high-speed pieces (keeping them separate, R41), but never across a joint with ordinary track (refused as
-/// `PlatformJoint`, R42).
+/// `PlatformRoom:Kind`, R42).
 #[test]
 fn high_speed_track_platform_runs_across_same_kind_joint() {
     for second in [true, false] {
@@ -514,7 +514,7 @@ fn high_speed_track_platform_runs_across_same_kind_joint() {
             assert_eq!(a.hsr_edges(), live_edges(&a), "both halves high speed");
         } else {
             assert_ne!(r, 0, "R42: platform cannot cross high-speed to ordinary joint");
-            assert!(a.issue_kinds().contains("PlatformJoint"), "{}", a.issue_kinds());
+            assert!(a.issue_kinds().contains("PlatformRoom:Kind:"), "{}", a.issue_kinds());
             // a station clear of the joint splitting the high-speed piece (as stations did before T-4037): two high-speed halves
             let e = edge_under(&a, 400.0, 0.0);
             assert_eq!(a.add_station(4, e, 400.0, 0.0, 200, "Q".into()), 0, "{}", a.issues());

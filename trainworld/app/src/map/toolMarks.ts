@@ -267,11 +267,18 @@ export function placeMarks(tk: Tools) {
   const hb = t === "track" && h?.kind === "free" ? tk.hoverBeside : null;
   tk.ring.className = "snap-ring" + (t !== "track" ? "" : hb ? " beside" : h?.kind === "edge" ? " branch" : h?.kind === "node" ? " join" : ""); // i18n-ignore: diagnostics, not shown to players
   if ((t === "track" || t === "station") && h && h.kind !== "free" && !(t === "track" && endPick)) {
-    // (a station shows its box, or nothing before its track's first answer, never the snap ring)
+    // (a station shows its box, or nothing before its track's first answer, never the snap ring; T-6067: a station
+    // refused for room has the red dot on what it runs into)
+    const mark = t === "station" && v?.ok === false ? v.mark : undefined;
     tk.ring.style.display = t === "station" ? "none" : "";
     if (t === "station") {
       stationRings(tk, boxSpot(tk, h, v) ?? h);
       stationGhost(tk, h);
+      if (mark) {
+        tk.ring.className = "snap-ring branch"; // i18n-ignore: class names
+        tk.ring.style.display = "";
+        put(tk.ring, ...mark);
+      }
     } else put(tk.ring, h.lx, h.ly, ...(h.kind === "node" && h.dot ? h.dot : [0, 0]));
   } else if (hb) {
     tk.ring.style.display = "";
