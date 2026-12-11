@@ -609,7 +609,8 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
 - **Freeze diagnostics** [T-3385]: `?diagnostics=1` opts this browser into a local recorder, kept on
   after reload until **Stop recording** or `?diagnostics=0`. A separate worker keeps bounded edit
   checkpoints and page/clock heartbeat gaps in IndexedDB, so a reload can export the lead-up from
-  **Download diagnostics**. Nothing is uploaded. Background throttling and sleep can also produce
+  **Download diagnostics**. Each session records the build, commit count and channel it ran (`game/buildInfo.ts`)
+  [T-6178]. Nothing is uploaded. Background throttling and sleep can also produce
   heartbeat gaps. `game/freezeTrace.ts`, `workers/freezeTrace.worker.ts`; use and limits in
   [notes/T-3385.md](../notes/T-3385.md), check `checks/t3385-diagnostics.mjs`.
 - **A Rust panic in the track model** [T-1007] leaves its wasm-bindgen borrow held, so the clock

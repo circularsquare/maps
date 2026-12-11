@@ -17,9 +17,7 @@ import { moneyState } from "./money";
 import { choosing } from "./loading";
 import { gameStartZone } from "./realms";
 import { activeCity } from "./cities";
-
-declare const __TW_BUILD__: string | undefined;
-export const BUILD = typeof __TW_BUILD__ === "string" ? __TW_BUILD__ : "dev";
+import { BUILD } from "./buildInfo";
 
 const PING_MS = 60_000;
 

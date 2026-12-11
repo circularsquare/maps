@@ -4,10 +4,8 @@
 
 import { signal } from "@preact/signals";
 import type { InvariantBreak } from "../workers/protocolState";
+import { BUILD, CHANNEL, VERSION } from "./buildInfo";
 import { clockTroubles } from "./diagnosticsExport";
-
-declare const __TW_BUILD__: string | undefined;
-declare const __TW_VERSION__: string | undefined;
 
 export const INVARIANTS_ON = import.meta.env.DEV || location.port === "8800" || new URLSearchParams(location.search).get("invariants") === "1";
 
@@ -46,8 +44,9 @@ export function dismissInvariants() {
 export function invariantsReport(): string {
   return JSON.stringify({
     task: "T-5477",
-    build: typeof __TW_BUILD__ === "string" ? __TW_BUILD__ : "dev",
-    version: typeof __TW_VERSION__ === "string" ? __TW_VERSION__ : "dev",
+    build: BUILD,
+    version: VERSION,
+    channel: CHANNEL,
     url: location.href,
     at: new Date().toISOString(),
     breaks: invariantBreaks.peek(),

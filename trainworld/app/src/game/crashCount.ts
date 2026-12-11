@@ -6,7 +6,8 @@
 // page load. Quiet in the same places as the plays ping (game/playtime.ts); failures are silent.
 
 import { effect } from "@preact/signals";
-import { BUILD, quiet } from "./playtime";
+import { quiet } from "./playtime";
+import { BUILD } from "./buildInfo";
 import { graphicsGone, graphicsLost, loadFailure } from "./loading";
 import { figuresStopped } from "./figuresStopped";
 import { modelStopped } from "./modelStopped";

@@ -1,10 +1,9 @@
 import { signal } from "@preact/signals";
 import { t, type MessageKey } from "../i18n";
+import { VERSION } from "./buildInfo";
 
 // T-3773: games that did not open, kept in localStorage so the start menu the page goes to can say why (a notice, and
 // a line on the saved game's card) and a feedback report can carry the last one (T-3774 reads `readOpenFailures`).
-
-declare const __TW_VERSION__: string | undefined;
 
 export interface OpenFailure {
   /** wall ms */
@@ -46,7 +45,7 @@ export const openFailures = signal<OpenFailures>(readOpenFailures());
 
 export function noteOpenFailure(f: Omit<OpenFailure, "at" | "version">) {
   const v = readOpenFailures();
-  write({ count: v.count + 1, recent: [{ ...f, at: Date.now(), version: typeof __TW_VERSION__ === "string" ? __TW_VERSION__ : "dev" }, ...v.recent].slice(0, KEEP), unseen: true });
+  write({ count: v.count + 1, recent: [{ ...f, at: Date.now(), version: VERSION }, ...v.recent].slice(0, KEEP), unseen: true });
 }
 
 /** A game in slot `key` opened: its card says nothing more about an earlier failure (the count stays). */

@@ -30,6 +30,7 @@ import { listGames, newGameId, onTokenGone, type CloudContext } from "../workers
 import { listSlots, writeSync } from "../workers/saveFile";
 import { t } from "../i18n";
 import { BETA_BUILD, TRACK_BUILD } from "./trackBuild";
+import { BUILD } from "./buildInfo";
 import { patientFetch, CLOUD_STALL_MS } from "../workers/patientFetch";
 
 export interface AccountView {
@@ -502,8 +503,6 @@ const latch = (m: { mode: string; copy?: boolean; modded?: boolean }) =>
 export const scoresRefused = signal(false);
 let refusedAt = 0;
 const REFUSED_WAIT_MS = 10 * 60_000;
-declare const __TW_BUILD__: string | undefined;
-const BUILD = typeof __TW_BUILD__ === "string" ? __TW_BUILD__ : "dev";
 
 let sending = false;
 /** Send the playing game's figures if they changed and the gap has passed (`now` skips the gap). */

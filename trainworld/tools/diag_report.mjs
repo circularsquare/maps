@@ -23,7 +23,7 @@ const rel = (at) => ((at - t0) / 1000).toFixed(1).padStart(7) + 's';
 const sec = (ms) => (ms / 1000).toFixed(1) + ' s';
 const find = (re, from = 0, pred = () => true) => events.find((e) => e.at >= from && re.test(e.event) && pred(e));
 const m = session.metadata ?? {};
-console.log(`session ${session.id.slice(0, 8)}  build ${m.build}  cores ${m.cores}  memory ${m.memoryGB} GB  recorded ${sec(session.updated - session.started)} (${events.length} events)`);
+console.log(`session ${session.id.slice(0, 8)}  version ${m.version ?? '?'} ${m.channel ?? 'channel ?'}  build ${m.build}  cores ${m.cores}  memory ${m.memoryGB} GB  recorded ${sec(session.updated - session.started)} (${events.length} events)`);
 console.log(`save in file: ${report.save ? Math.round(report.save.bytes / 1024) + ' KB (--extract-save)' : 'none'}   exported ${new Date(report.exported).toISOString()}`);
 const counts = Object.entries(session.counts ?? {});
 if (counts.length) console.log('counted, not logged: ' + counts.map(([k, v]) => `${k} x${v.n} (slowest ${v.maxMs} ms)`).join(', '));

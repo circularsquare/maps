@@ -1,10 +1,10 @@
 // Opt-in, bounded diagnostics. A separate worker owns the log so a blocked page or clock can
 // still be diagnosed after reload. Never send saves, account details or feedback automatically.
 import type { EditOp } from "../workers/protocol";
+import { BUILD, CHANNEL, VERSION } from "./buildInfo";
 import { CLOCK_WAIT_MS, clockSection } from "./diagnosticsExport";
 import { modelStopped } from "./modelStopped";
 
-declare const __TW_BUILD__: string | undefined;
 let recorder: Worker | undefined;
 let recording = false;
 export const tracing = () => recording;
@@ -62,7 +62,9 @@ function start() {
   try { recorder = new Worker(new URL("../workers/freezeTrace.worker.ts", import.meta.url), { type: "module" }); }
   catch { return; }
   recording = true;
-  trace("session", { build: typeof __TW_BUILD__ === "string" ? __TW_BUILD__ : "dev", browser: navigator.userAgent,
+  // per session, since the stored previous sessions may predate an update or come from the other channel. No release
+  // name: release.ts pulls ui/updates.ts, which every release edits, into the demand cache key through this module
+  trace("session", { build: BUILD, version: VERSION, channel: CHANNEL, browser: navigator.userAgent,
     cores: navigator.hardwareConcurrency, memoryGB: (navigator as Navigator & { deviceMemory?: number }).deviceMemory });
   const pulse = () => {
     const memory = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory;

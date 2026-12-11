@@ -20,6 +20,7 @@ import { diedLoadReport, loadFailure } from "../game/loading";
 import { stateReport } from "../game/diagnostics";
 import { saveStateReport } from "../game/saveState";
 import { BETA_BUILD } from "../game/trackBuild";
+import { BUILD } from "../game/buildInfo";
 import { saveSlotsState } from "../workers/clockClient";
 import { display } from "../game/ui";
 import { graphicsReport } from "../map/graphicsInfo";
@@ -28,9 +29,6 @@ import { Modal } from "./Modal";
 import { PassingNote, showPassingNote } from "./PassingNote";
 import { Icon } from "./widgets";
 import "./account.css";
-
-declare const __TW_BUILD__: string | undefined;
-const BUILD = typeof __TW_BUILD__ === "string" ? __TW_BUILD__ : "dev";
 
 export const feedbackOpen = signal(false);
 

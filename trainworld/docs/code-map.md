@@ -233,6 +233,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `memoryCheck.ts`, `memoryEstimate.ts`, `oomRetry.ts`: memory estimate, refusal, OOM retry
 - `crashCount.ts`, `figuresStopped.ts`, `modelStopped.ts`: crash counter and worker-stopped alerts
 - `freezeTrace.ts`: main-thread freeze trace collector
+- `buildInfo.ts`: this page's build stamp, commit count and channel, for every report and ping
 - `staleBuild.ts`: newer deployed build detector
 - `playerAway.ts`: idle/hidden-tab detection
 - `playtime.ts`, `hoursPlayed.ts`: playtime pings and browser play hours

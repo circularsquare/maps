@@ -35,10 +35,7 @@ import { checkBetaActive, dismissBetaBanner, dismissUpdate, updateToShow } from 
 import { accountBackupFile, accountList, accountOnly, accountOtherOnly, cardOf, damagedAccount, deleteOwed, deleteVersions, downloadAccountGame, downloadFailure, exportAccountGame, fetchAccountGame, pinnedFile, settleOnStart, slotsChanged, stopStartSettle } from "../game/accountGames";
 import { t } from "../i18n";
 import { takeOpenFailNotice } from "../game/openFailures";
-
-declare const __TW_VERSION__: string | undefined;
-/** The build's commit count (vite.config.ts), "dev" on a dev server. */
-const VERSION = typeof __TW_VERSION__ === "string" ? __TW_VERSION__ : "dev";
+import { VERSION } from "../game/buildInfo";
 
 /** The game the URL chooses, or null for the menu: `?new=1` a new game that owns no slot (T-320),
  * normal in New York unless `&mode=sandbox` or `&city=<zone id>` say otherwise (T-728), `&side=left|right` its
