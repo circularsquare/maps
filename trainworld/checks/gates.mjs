@@ -1,5 +1,5 @@
 // T-5701: the source gates of a landing (2,000-line limit, no window on her screen, no raw shapely set operation in
-// pipeline/, doc state when SPEC.md or docs/ change, track rules when track/app/rules change, ## Deletes when given), one copy for agent-tree.mjs and for a worker's run in its own tree before it reports.
+// pipeline/, no raw file swap in pipeline/, tools/ or checks/ Python, doc state when SPEC.md or docs/ change, track rules when track/app/rules change, ## Deletes when given), one copy for agent-tree.mjs and for a worker's run in its own tree before it reports.
 // In a worker's tree, the CLI also lists non-doc files changed outside its launch's --files (T-6087; informs only, never blocks).
 // Reads only. --change only labels the landing's ledger row.
 // Run: node trainworld/checks/gates.mjs [--change fix|feature|delete|refactor|docs|tooling] [--deletes <file with ## Deletes>]
@@ -78,6 +78,31 @@ function shapeOpGate(dir, files, into) {
   }
 }
 
+// T-6185: pipeline/shared_lock.py owns every swap of a file into place, the one rename a reader holding the file can't refuse
+const RAW_SWAP = new RegExp([
+  String.raw`\bos\.(?:replace|rename)\(`,
+  String.raw`\bshutil\.move\(`,
+  // a Path's replace or rename: one positional argument (str.replace always takes two; df.rename(columns=...) is let through)
+  String.raw`\.(?:replace|rename)\(\s*[^,()=\s][^,()=]*(?:\([^()]*\)[^,()=]*)*\)`,
+].join('|'), 'g');
+const swapFile = (f) => /^trainworld\/(pipeline|tools|checks)\/.*\.py$/.test(f) && !/(^|\/)(shared_lock|test_[^/]*)\.py$/.test(f);
+
+// -> how many raw swaps (os.replace, os.rename, shutil.move, Path.replace/rename) the Python source holds
+export function rawSwaps(text) {
+  return (text.replace(PY_QUOTED, "''").match(RAW_SWAP) ?? []).length;
+}
+
+// only what the change adds, as windowGate
+function swapGate(dir, files, into) {
+  const bad = sourcePairs(dir, files, into, swapFile).filter((p) => rawSwaps(p.after) > rawSwaps(p.before));
+  if (bad.length) {
+    throw new Error(`a raw file swap, so nothing was landed or changed:\n${bad.map((p) => `  ${p.file}`).join('\n')}\n`
+      + 'Swap a finished file into place with pipeline/shared_lock.py: write_atomic(path, data), staged(path) or replace_atomic(part, path),\n'
+      + 'which a reader holding the old file (a dev server, a game check) can\'t refuse; a new folder goes to a fresh name with publish_dir(part, dest).\n'
+      + 'A pandas .replace(x) or .rename(x) is no file swap: pass its argument by keyword (to_replace=x, mapper=x).');
+  }
+}
+
 // -> whether SPEC.md or docs/ changed (and passed)
 function docGate(dir, files, into) {
   if (!files.some((f) => /^trainworld\/(SPEC\.md|docs\/[^/]*\.md)$/.test(f))) return false;
@@ -108,6 +133,7 @@ export function sourceGates(dir, files, into, gate) {
   if (long.length) throw new Error(lineLimitMessage(long));
   windowGate(dir, files, into);
   shapeOpGate(dir, files, into);
+  swapGate(dir, files, into);
   const docs = docGate(dir, files, into);
   const trackRules = trackRulesGate(dir, files);
   if (gate?.deletes) {
@@ -116,7 +142,7 @@ export function sourceGates(dir, files, into, gate) {
     const dbad = deletesIn(dir, files, into, fs.readFileSync(file, 'utf8'));
     if (dbad.length) throw new Error(`the deletes check failed, so nothing was landed or changed:\n${dbad.map((b) => `  ${b}`).join('\n')}`);
   }
-  return `line limit ok, no new windows, no raw shape ops${docs ? ', docs ok' : ''}${trackRules ? ', track rules ok' : ''}${gate?.deletes ? ', deletes ok' : ''}`;
+  return `line limit ok, no new windows, no raw shape ops, no raw swaps${docs ? ', docs ok' : ''}${trackRules ? ', track rules ok' : ''}${gate?.deletes ? ', deletes ok' : ''}`;
 }
 
 // -> worker-facing lines listing non-doc files changed outside this tree's launch --files, or [] outside a tree / with no row.

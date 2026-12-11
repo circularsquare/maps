@@ -25,6 +25,7 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shared_lock  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SEA_FGB = os.path.join(ROOT, "data", "raw", "osmdata", "water-polygons-split-4326.fgb")
@@ -122,7 +123,7 @@ def build(per, out, png):
     part = out + ".part"
     with open(part, "wb") as f:
         f.write(buf)
-    os.replace(part, out)
+    shared_lock.replace_atomic(part, out)
     print(f"{out}: {W} x {H} cells, {water.mean() * 100:.1f}% water, {bounds:,} boundaries, "
           f"{len(buf) / 1e6:.2f} MB in {time.time() - t0:.0f} s", flush=True)
     if png:

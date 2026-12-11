@@ -1,8 +1,10 @@
-"""T-5934: shared pipeline files are written staged, then swapped via os.replace."""
+"""T-5934: shared pipeline files are written staged, then swapped by shared_lock.replace_atomic (T-6185)."""
 import builtins
 import json
 import os
 import pickle
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -66,11 +68,47 @@ class SharedLockAtomic(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "data.json"
             p.write_text('{"ok": true}', encoding="utf-8")
-            with mock.patch("shared_lock.os.replace", side_effect=OSError("swap killed")):
+            with mock.patch("shared_lock._swap", side_effect=OSError("swap killed")):
                 with self.assertRaises(OSError):
                     shared_lock.write_atomic(p, '{"ok": false}')
             self.assertEqual(p.read_text(encoding="utf-8"), '{"ok": true}')
             self.assertEqual(list(Path(d).glob("*.part*")), [])
+
+    @unittest.skipUnless(os.name == "nt" and shutil.which("node"), "the Windows swap, against a Node reader")
+    def test_swap_past_a_reader_that_holds_the_file(self):
+        """T-6185's invariant: a reader holding the file open (as a dev server streaming a pack does) never refuses
+        the swap, and keeps reading the old bytes; os.replace alone is refused here."""
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "market-drives.bin"
+            p.write_bytes(b"OLD")
+            hold = ("const fs = require('fs'); const fd = fs.openSync(process.argv[1], 'r'); console.log('open');"
+                    "process.stdin.on('data', () => {}); process.stdin.on('end', () => {"
+                    " const b = Buffer.alloc(3); fs.readSync(fd, b, 0, 3, 0); console.log(b.toString()); fs.closeSync(fd); });")
+            reader = subprocess.Popen(["node", "-e", hold, str(p)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                      text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            try:
+                self.assertEqual(reader.stdout.readline().strip(), "open")
+                part = Path(d) / "new.part"
+                part.write_bytes(b"NEW")
+                with mock.patch.object(shared_lock.time, "sleep", side_effect=AssertionError("the swap waited")):
+                    shared_lock.replace_atomic(part, p)
+                self.assertEqual(p.read_bytes(), b"NEW")
+            finally:
+                out, _ = reader.communicate(timeout=30)
+            self.assertEqual(out.strip(), "OLD")
+
+    def test_folders_go_to_fresh_names_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            part, dest = Path(d) / "packs.part", Path(d) / "packs"
+            (part / "sub").mkdir(parents=True)
+            (part / "sub" / "a.bin").write_bytes(b"x")
+            with self.assertRaises(IsADirectoryError):
+                shared_lock.replace_atomic(part, dest)
+            shared_lock.publish_dir(part, dest)
+            self.assertEqual((dest / "sub" / "a.bin").read_bytes(), b"x")
+            (Path(d) / "again").mkdir()
+            with self.assertRaises(FileExistsError):
+                shared_lock.publish_dir(Path(d) / "again", dest)
 
     def test_staged_sweeps_dead_pid_orphans_and_keeps_live_ones(self):
         with tempfile.TemporaryDirectory() as d:

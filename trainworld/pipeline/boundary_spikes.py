@@ -20,7 +20,10 @@ import shapely
 from shapely import make_valid
 from shapely.geometry import mapping, shape
 
-PACKS = Path(__file__).resolve().parents[1] / "data" / "packs"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shared_lock  # noqa: E402
+
+PACKS =Path(__file__).resolve().parents[1] / "data" / "packs"
 TIP_DEG = 1.0  # a vertex where the ring turns back by all but this many degrees is a tip
 TIP_KM = 2.0  # of the edges either side of it, the shorter is at least this long (shorter ones are no stray line)
 AREA_TOL = 1e-3  # the share of its area a boundary may change by
@@ -103,7 +106,7 @@ def main(argv):
         if changed:
             with open(path + ".part", "w", encoding="utf-8") as f:
                 json.dump(doc, f, separators=(",", ":"))
-            os.replace(path + ".part", path)
+            shared_lock.replace_atomic(path + ".part", path)
     print(f"{found} boundaries with a spike" + (f", {fixed} written again" if cmd == "fix" else ""), flush=True)
 
 

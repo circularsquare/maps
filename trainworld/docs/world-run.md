@@ -20,7 +20,9 @@ Logs, check outputs and images go in `../artifacts/trainworld/` (from the maps r
   only on a file the solve also changed, by the swap's conflict check (nothing goes live, the unit is solved again); a
   live change to a fixed pack mid-solve goes unseen until the next solve of the unit.
 - Anything that writes `data/packs`, `data/built/res9`, `data/built/pairs`, `data/terrain` or `data/terrain-world-v2` (or the old `data/terrain-world`) replaces the file (write `<name>.part`,
-  then `os.replace`) and never rewrites it in place (`open(..., "wb")` on the pack itself, `r+b`, `np.save` onto it).
+  then `shared_lock.replace_atomic`, the one swap: on NTFS a reader holding the old file, a dev server's stream
+  included, keeps it and can't refuse the swap, and a Python read of that name is waited out; a new folder goes to a
+  fresh name with `shared_lock.publish_dir`; checks/gates.mjs refuses a raw swap, T-6185) and never rewrites it in place (`open(..., "wb")` on the pack itself, `r+b`, `np.save` onto it).
   Freezes (`pipeline/freeze.py`), 8800's snapbuild, solve stages, backups and terrain-world in every build hold those files as hard links, so
   an in-place write changes the served game, the stage or the freeze too. Every writer today replaces (`packio.write`,
   `put_arrays`, `merge_cells.write_stamp`, `nocar.append_array`, `realnet.py ship`, `joint_gravity`, `cross_everyday`, `market_zones`, `zone_outlines`,

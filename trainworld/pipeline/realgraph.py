@@ -57,7 +57,8 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # a script run as `python -I` has no script folder on sys.path
-NORI = HERE.parents[1] / "noritetsu"
+import shared_lock  # noqa: E402
+NORI =HERE.parents[1] / "noritetsu"
 OUT = HERE.parent / "data" / "packs" / "realgraph"
 # T-3790: outside data/packs, since a production build, freeze and deploy take every .rgr in realgraph/; read by
 # realnet.py, never by the game
@@ -482,7 +483,7 @@ def write_graph(cc, keep, cid, cx, cy, boxes, both, name, t0, out=None):
     tmp = out / f"{name}.tmp"
     with open(tmp, "wb") as f:
         f.write(gzip.compress(body, 9))
-    os.replace(tmp, out / name)
+    shared_lock.replace_atomic(tmp, out / name)
     size = (out / name).stat().st_size
     print(f"{out.name}/{name}: {C:,} chains, {J:,} junctions, {V:,} vertices, {S} shared with neighbours; "
           f"{size / 1e6:.2f} MB in {time.time() - t0:.0f} s", flush=True)
@@ -570,7 +571,7 @@ def write_index():
     extra = [x[:-2] for x in stems if x.endswith(".x")]
     tmp = OUT / "index.json.tmp"
     tmp.write_text(json.dumps({"regions": built, "extra": extra}), encoding="utf-8")
-    os.replace(tmp, OUT / "index.json")
+    shared_lock.replace_atomic(tmp, OUT / "index.json")
     print(f"index.json: {len(built)} regions, {len(extra)} with an extra file", flush=True)
 
 

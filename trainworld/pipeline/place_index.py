@@ -3,8 +3,9 @@ place list (`data/packs/<id>.places.json`, places.py). No new data: the same row
 
     ..\\venv\\Scripts\\python.exe -I pipeline\\place_index.py [--force]
 
-Writes `data/packs/place-index/` whole (built as `place-index.part/`, then swapped in), so a reader never
-sees half of it. By hand it refuses while a world run is live (a join compares data/packs), unless
+Writes `data/packs/place-index/` (built whole as `place-index.part/`, then each file swapped in, index.json
+last), so a reader never sees half a file. For that moment shards may be newer than the index.json a reader
+holds, as for a game open across any rebuild, which keeps the index.json it read at its start. By hand it refuses while a world run is live (a join compares data/packs), unless
 --force; the runner runs it after each join (world_run.py), when the zones' place lists may have changed.
 
 A search fetches one shard, not the world. Each word of a place's names (normalised exactly as the
@@ -166,20 +167,26 @@ def build():
         man["places"][t] = len(rs)
         sizes[t] = sz
     (tmp / "index.json").write_text(json.dumps(man, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    old = PACKS / "place-index.old"
-    if old.exists():
-        shutil.rmtree(old)
-    if OUT.exists():
-        os.replace(OUT, old)
-    os.replace(tmp, OUT)
-    if old.exists():
-        shutil.rmtree(old)
+    swap_in(tmp)
     for t, sz in sizes.items():
         b = sorted(s for s, _ in sz)
         print(f"tier {t}: {man['places'][t]:,} places, {len(man['deep'][t])} deep keys, {BUCKETS} shards, {sum(b) / 1e6:.0f} MB; "
               f"shard median {b[len(b) // 2] / 1e3:.0f} KB, 99th {b[int(len(b) * .99)] / 1e3:.0f} KB, largest {b[-1] / 1e3:.0f} KB "
               f"({max(n for _, n in sz):,} rows)", flush=True)
     print(f"{man['zones']} zones ({missing} with no place list) -> {OUT}", flush=True)
+
+
+def swap_in(tmp):
+    """The built folder's files over OUT's one by one, index.json last, then OUT's files it lacks removed. Never the
+    folder at once: Windows refuses to rename a folder while a server holds any shard in it open (T-6185)."""
+    new = {f.relative_to(tmp) for f in tmp.rglob("*") if f.is_file()}
+    for rel in sorted(new - {Path("index.json")}):
+        (OUT / rel).parent.mkdir(parents=True, exist_ok=True)
+        shared_lock.replace_atomic(tmp / rel, OUT / rel)
+    shared_lock.replace_atomic(tmp / "index.json", OUT / "index.json")
+    for f in [f for f in OUT.rglob("*") if f.is_file() and f.relative_to(OUT) not in new]:
+        f.unlink()
+    shutil.rmtree(tmp)
 
 
 def main():

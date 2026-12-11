@@ -468,7 +468,7 @@ def res9_copy(city, copy=True):
         for ext in (".json", ".bin"):
             shutil.copyfile(os.path.join(PACKS, city + ext), os.path.join(res9, city + ext + ".part"))
         for ext in (".bin", ".json"):
-            os.replace(os.path.join(res9, city + ext + ".part"), os.path.join(res9, city + ext))
+            shared_lock.replace_atomic(os.path.join(res9, city + ext + ".part"), os.path.join(res9, city + ext))
     elif not os.path.exists(os.path.join(res9, f"{city}.json")):
         sys.exit(f"{city}: data/packs holds a merged pack and {built_dirs.RES9} has no res-9 copy")
     elif stale(city):
@@ -560,7 +560,7 @@ def run(city, stats=False, child=None, floor=None):
         sys.exit(f"{city}: the merged pack fails read_pack ({type(e).__name__}: {e}); data/packs left as it was, "
                  f"the merged one in {staged}")
     for ext in (".bin", ".json"):
-        os.replace(os.path.join(staged, city + ext), os.path.join(PACKS, city + ext))
+        shared_lock.replace_atomic(os.path.join(staged, city + ext), os.path.join(PACKS, city + ext))
     write_stamp(city)
     print(f"{line}; .bin {size9 / 1e6:.2f} -> {size / 1e6:.2f} MB", flush=True)
     return info
@@ -575,7 +575,7 @@ def undo(city, force=False):
         sys.exit(STALE.format(city=city) + "; --undo --force drops the merged pack's change")
     for ext in (".bin", ".json"):
         shutil.copyfile(os.path.join(res9, city + ext), os.path.join(PACKS, city + ext + ".part"))
-        os.replace(os.path.join(PACKS, city + ext + ".part"), os.path.join(PACKS, city + ext))
+        shared_lock.replace_atomic(os.path.join(PACKS, city + ext + ".part"), os.path.join(PACKS, city + ext))
     print(f"{city}: res-9 pack back in data/packs")
 
 

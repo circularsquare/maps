@@ -36,7 +36,10 @@ from pathlib import Path
 
 CHECKOUT = Path(__file__).resolve().parents[2]   # this file's checkout: code (cores.py, tools/twpaths.py), never data
 sys.path.append(str(CHECKOUT / "trainworld" / "tools"))
-import twpaths  # noqa: E402
+try:
+    import twpaths  # noqa: E402
+except ImportError:  # an AWS wave's bundle ships no tools/: only the swap helpers are used there
+    twpaths = None
 
 WAIT_SAY_S = 5.0
 
@@ -139,16 +142,73 @@ def is_held(name, root=None):
         os.close(fd)
 
 
+_NO_POSIX_RENAME = {1, 50, 87}  # ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED, ERROR_INVALID_PARAMETER: the volume lacks the flag
+
+
+def _posix_rename(part, path):
+    """T-6185: rename `part` over `path` with POSIX semantics (FileRenameInfoEx), so a reader that shares delete (Node,
+    Rust, a dev server's stream, leaked or not) keeps the old file and never refuses the swap; a plain os.replace is
+    refused by any open handle on the name. Falls back to os.replace where the volume lacks the flag (not NTFS)."""
+    import ctypes
+    import ctypes.wintypes as w
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateFileW.restype = w.HANDLE
+    k32.CreateFileW.argtypes = [w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID, w.DWORD, w.DWORD, w.HANDLE]
+    k32.SetFileInformationByHandle.argtypes = [w.HANDLE, ctypes.c_int, w.LPVOID, w.DWORD]
+    k32.CloseHandle.argtypes = [w.HANDLE]
+    target = os.path.abspath(path)
+
+    class RenameInfoEx(ctypes.Structure):  # FILE_RENAME_INFO with a Flags field; ctypes pads after it on x64
+        _fields_ = [("Flags", w.DWORD), ("RootDirectory", w.HANDLE), ("FileNameLength", w.DWORD),
+                    ("FileName", w.WCHAR * (len(target) + 1))]
+
+    # DELETE, share all, OPEN_EXISTING; FILE_FLAG_OPEN_REPARSE_POINT so a symlinked part moves the link, as os.replace does
+    h = k32.CreateFileW(os.path.abspath(part), 0x00010000, 7, None, 3, 0x00200000, None)
+    if h is None or h == w.HANDLE(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        info = RenameInfoEx(0x1 | 0x2, None, len(target) * 2, target)  # REPLACE_IF_EXISTS | POSIX_SEMANTICS
+        ok = k32.SetFileInformationByHandle(h, 22, ctypes.byref(info), ctypes.sizeof(info))  # FileRenameInfoEx
+        err = 0 if ok else ctypes.get_last_error()
+    finally:
+        k32.CloseHandle(h)  # before any retry or fallback: this handle would refuse them
+    if err in _NO_POSIX_RENAME:
+        os.replace(part, path)
+    elif err:
+        raise ctypes.WinError(err)
+
+
+def _swap(part, path):
+    if os.name == "nt":
+        _posix_rename(part, path)
+    else:
+        os.replace(part, path)
+
+
 def replace_atomic(part, path):
-    """Swap `part` into `path` with os.replace, retrying briefly while Windows has `path` open."""
+    """The one swap of a finished file `part` over `path` (docs/world-run.md, the writers' rule). Readers mid-read keep
+    the old file; later opens get the new one. On NTFS only a Python open() of `path` itself (no FILE_SHARE_DELETE, one
+    read long) or a memory map of it can refuse, so that is retried for 20 s. Elsewhere it is a plain os.replace, which
+    any open handle on `path` refuses. Files only: a folder goes to a fresh name with publish_dir."""
+    if os.path.isdir(part):
+        raise IsADirectoryError(f"{part} is a folder: publish it to a fresh name with shared_lock.publish_dir")
     for k in range(80):
         try:
-            os.replace(part, path)
+            _swap(part, path)
             return
         except PermissionError:
             if k == 79:
                 raise
             time.sleep(0.25)
+
+
+def publish_dir(part, dest):
+    """Move the finished folder `part` to `dest`, a name that must not exist yet. Windows refuses to rename a folder
+    while any file under it is open, so a folder is never swapped over a live name; nothing can hold files under a
+    name that does not exist yet."""
+    if os.path.lexists(dest):
+        raise FileExistsError(f"{dest} exists: a folder is published only to a fresh name")
+    os.replace(part, dest)
 
 
 def _sweep_stale_parts(path, suffix):
@@ -170,7 +230,7 @@ def _sweep_stale_parts(path, suffix):
 
 @contextlib.contextmanager
 def staged(path, suffix=""):
-    """Yield a side path in `path`'s folder; swap it in with os.replace on clean exit, or remove it on error."""
+    """Yield a side path in `path`'s folder; swap it in with replace_atomic on clean exit, or remove it on error."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     _sweep_stale_parts(path, suffix)
@@ -187,8 +247,8 @@ def staged(path, suffix=""):
 
 
 def write_atomic(path, data):
-    """Write a text or binary file whole or not at all, so a reader never sees half of it. Windows refuses the
-    rename while another process has the file open; that is brief, so it is tried again."""
+    """Write a text or binary file whole or not at all, so a reader never sees half of it; swapped in by
+    replace_atomic, so a reader holding the old file keeps it."""
     with staged(path) as part:
         if isinstance(data, (bytes, bytearray, memoryview)):
             with open(part, "wb") as f:

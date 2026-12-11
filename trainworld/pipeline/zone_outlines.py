@@ -26,7 +26,6 @@ closed (the first point is not repeated at the end).
 """
 import json
 import math
-import os
 import sys
 import time
 from pathlib import Path
@@ -283,7 +282,7 @@ def build(tol=TOL_M, out=OUT, root=None, water=True, within=None, jobs=1, cache=
     text = json.dumps(doc, separators=(",", ":"))
     tmp = Path(str(out) + ".tmp")
     tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, out)
+    shared_lock.replace_atomic(tmp, out)
     pts = sum(len(e) // 2 for z in doc["zones"].values() for e in z)
     wpts = sum(len(e) // 2 for z in doc["water"].values() for e in z)
     print(f"{out.name}: {len(doc['zones'])} of {len(ids)} zones, {pts:,} points, {len(doc['water'])} with sea "
@@ -319,7 +318,7 @@ def write_realms(doc, cities, out_dir=OUT_DIR):
         dst = out_dir / f"{rid}.json"
         tmp = Path(str(dst) + ".tmp")
         tmp.write_text(text, encoding="utf-8")
-        os.replace(tmp, dst)
+        shared_lock.replace_atomic(tmp, dst)
     keep = {f"{rid}.json" for rid in grouped}
     for old in out_dir.glob("*.json"):
         if old.name not in keep:

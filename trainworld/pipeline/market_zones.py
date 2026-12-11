@@ -736,7 +736,7 @@ def save_record(record, have):
     record["zones"] = zones
     part = INPUTS.with_suffix(".json.part")
     part.write_text(json.dumps(record, separators=(",", ":")), encoding="utf-8")
-    os.replace(part, INPUTS)
+    shared_lock.replace_atomic(part, INPUTS)
 
 
 def assign_places(reg):
@@ -807,7 +807,7 @@ def pairs_gone(ids, reg, pairs=None):
 def write(path, out):
     part = path.with_suffix(".json.part")
     part.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
-    os.replace(part, path)
+    shared_lock.replace_atomic(part, path)
 
 
 def main(ids=None):

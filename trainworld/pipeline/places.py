@@ -35,6 +35,7 @@ from shapely.ops import polylabel
 
 import hangul
 import row_caches
+import shared_lock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
@@ -329,7 +330,7 @@ def build(city, out_dir=None):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
-    os.replace(tmp, path)
+    shared_lock.replace_atomic(tmp, path)
     counts = {k: 0 for k in KINDS}
     for r in kept:
         counts[r["kind"]] += 1

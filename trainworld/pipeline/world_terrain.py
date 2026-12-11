@@ -23,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
+import shared_lock
 import zone_terrain as zt
 
 SOUTH, ROWS, WEST, COLS = -65, 150, -180, 360
@@ -61,7 +62,7 @@ def one(args) -> "tuple[str, int]":
     data = zt.encode(cls, c0, r0)
     tmp = path.with_suffix(".tmp")
     tmp.write_bytes(data)
-    os.replace(tmp, path)
+    shared_lock.replace_atomic(tmp, path)
     return key, len(data)
 
 
@@ -87,7 +88,7 @@ def build(root: str, out: str, jobs: int) -> None:
     # replaced, never rewritten in place: builds hold it as a hard link (docs/world-run.md)
     tmp = Path(out) / "index.bin.part"
     tmp.write_bytes(head + np.packbits(bits.reshape(-1), bitorder="little").tobytes())
-    os.replace(tmp, Path(out) / "index.bin")
+    shared_lock.replace_atomic(tmp, Path(out) / "index.bin")
     print(f"done: {n} files, {none} with no data, {size / 1e9:.3f} GB, {time.time() - t0:.0f} s")
 
 

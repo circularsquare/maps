@@ -3,8 +3,12 @@ it tests the format rather than this writer.
 """
 import json
 import os
+import sys
 
 import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shared_lock  # noqa: E402
 
 SIZES = {"f32": 4, "f64": 8, "u8": 1, "u16": 2, "u32": 4, "u64": 8, "i32": 4}  # bytes per value
 
@@ -20,13 +24,13 @@ def write(stem, header, buf):
     with open(stem + ".bin.part", "wb") as f:
         f.write(buf)
     _dump(stem + ".json.part", header)
-    os.replace(stem + ".bin.part", stem + ".bin")
-    os.replace(stem + ".json.part", stem + ".json")
+    shared_lock.replace_atomic(stem + ".bin.part", stem + ".bin")
+    shared_lock.replace_atomic(stem + ".json.part", stem + ".json")
 
 
 def write_header(path, header):
     _dump(path + ".part", header)
-    os.replace(path + ".part", path)
+    shared_lock.replace_atomic(path + ".part", path)
 
 
 def put_arrays(stem, header, arrays, block_key=None, block=None):

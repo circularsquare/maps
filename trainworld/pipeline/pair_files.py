@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 import built_dirs
+import shared_lock
 
 GLOB = {"joint": "*.joint_commutes.json", "everyday": "*.cross_everyday.json"}
 # The everyday kinds an everyday file's activity end's pack draws (school, university and, from
@@ -76,7 +77,7 @@ def files(pairs, kind, index=None):
         part = index.with_name(f"{index.name}.{os.getpid()}.part")
         part.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
         try:
-            os.replace(part, index)
+            shared_lock.replace_atomic(part, index)
         except PermissionError:
             part.unlink()
     return dict(sorted(out.items(), key=lambda kv: kv[1]["t"]))
@@ -166,8 +167,6 @@ def stale_units(pairs, reg, units=None, root=ROOT):
 
 
 def main(argv):
-    sys.path.insert(0, str(Path(__file__).parent))
-    import shared_lock
     pairs = built_dirs.pairs()
     if argv and argv[0] == "stale":
         reg = shared_lock.read_json(ROOT / "app/src/game/registry.json")
@@ -214,7 +213,7 @@ def main(argv):
                 q = to / p.name
                 if q.exists():  # an older file of the same name moved before: both kept
                     q = to / f"{p.name[:-5]}.{p.stat().st_mtime_ns}.json"
-                os.replace(p, q)
+                shared_lock.replace_atomic(p, q)
             files(pairs, "joint")
             files(pairs, "everyday")
             print(f"moved to {to}")

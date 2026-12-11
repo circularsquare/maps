@@ -607,7 +607,7 @@ def backup(job):
         for f in files:
             os.link(Path(root) / f, tmp / rel / f)
             n += 1
-    os.replace(tmp, dest)
+    shared_lock.publish_dir(tmp, dest)
     return dest, f"{n} files"
 
 

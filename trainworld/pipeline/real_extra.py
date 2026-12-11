@@ -42,6 +42,8 @@ from pmtiles.writer import Writer
 NORITETSU = Path(__file__).resolve().parents[2] / "noritetsu"
 sys.path.insert(0, str(NORITETSU))
 import build_tiles as bt  # noqa: E402  (tile maths and the MVT encoder, read only)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shared_lock  # noqa: E402
 
 TRACK_KINDS = {"rail", "light_rail", "subway", "tram", "monorail", "funicular", "narrow_gauge", "preserved"}
 STATION_KINDS = {"station", "halt", "tram_stop"}
@@ -249,25 +251,25 @@ def main():
                 {"name": f"trainworld extra {a.region}",
                  "vector_layers": [{"id": "track", "fields": {"k": "String", "r": "Number", "p": "Number",
                                                               "w": "Number", "nm": "String"}}]})
-        os.replace(tmp, out)
+        shared_lock.replace_atomic(tmp, out)
         # extra.json lists the regions that have a file, so the game asks only for those
         man = Path(a.outdir) / "extra.json"
         cur = json.loads(man.read_text(encoding="utf-8")) if man.exists() else {}
         cur[a.region] = out.stat().st_size
-        man.write_text(json.dumps(dict(sorted(cur.items()))), encoding="utf-8")
+        shared_lock.write_atomic(man, json.dumps(dict(sorted(cur.items()))))
         log(f"wrote {out.name} ({out.stat().st_size/1e6:.2f} MB)")
     if stations:
         sout = Path(a.outdir) / f"{a.region}_extra_stations.json"
         sout.parent.mkdir(parents=True, exist_ok=True)
         stmp = sout.with_suffix(".tmp")
         stmp.write_text(json.dumps({"stations": stations}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-        os.replace(stmp, sout)
+        shared_lock.replace_atomic(stmp, sout)
         man = Path(a.outdir) / "extra.json"
         cur = json.loads(man.read_text(encoding="utf-8")) if man.exists() else {}
         st_map = cur.get("_stations") if isinstance(cur.get("_stations"), dict) else {}
         st_map[a.region] = len(stations)
         cur["_stations"] = dict(sorted(st_map.items()))
-        man.write_text(json.dumps(dict(sorted(cur.items()))), encoding="utf-8")
+        shared_lock.write_atomic(man, json.dumps(dict(sorted(cur.items()))))
         log(f"wrote {sout.name} ({len(stations):,} stations, {sout.stat().st_size/1e3:.1f} KB)")
 
 

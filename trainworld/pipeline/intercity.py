@@ -138,7 +138,7 @@ def solve_group(ids, name, root=ROOT, pairs=None, dry=False, fixed=(), new=(), h
         if h:
             h.unlink()
     if not dry:
-        os.replace(trial, report)
+        shared_lock.replace_atomic(trial, report)
         files = joint_files(pairs)
         for p, f in files.items():
             if any(q != p and g["t"] > f["t"] and covers(g, f) for q, g in files.items()):
@@ -165,7 +165,7 @@ def put_back(held):
         if h is None:
             p.unlink(missing_ok=True)
         elif h.exists():
-            os.replace(h, p)
+            shared_lock.replace_atomic(h, p)
 
 
 def joint_files(pairs=None):

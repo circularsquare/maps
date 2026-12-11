@@ -428,7 +428,7 @@ def _freeze(root, label, force, forced_live=False):
     why = publishable(man, cities)
     man["zones"], man["publishable"] = len(cities), not why
     (tmp / "manifest.json").write_text(json.dumps(man, indent=1), encoding="utf-8")
-    os.replace(tmp, frozen_dir(root) / stamp)
+    shared_lock.publish_dir(tmp, frozen_dir(root) / stamp)
     gone = []
     for old in rotated(freezes(root)):
         shutil.rmtree(old)

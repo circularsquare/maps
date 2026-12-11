@@ -105,6 +105,7 @@ from country_rules import NATIONAL, NATIONAL_TERTIARY, WB_STANDIN
 import netget
 from boundary_spikes import without_spikes
 import packio, row_caches
+import shared_lock
 
 GHSL = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/{group}/{product}/V1-0/tiles/{product}_V1_0_R{r}_C{c}.zip"
 PRODUCTS = {
@@ -548,7 +549,7 @@ def build_boundary(city, cfg):
     path = os.path.join(b.PACKS, f"{city}.boundary.geojson")
     with open(path + ".part", "w") as f:
         json.dump(out, f, separators=(",", ":"))
-    os.replace(path + ".part", path)
+    shared_lock.replace_atomic(path + ".part", path)
     _OUTLINES[city] = (cfg, merged)
     return merged
 
@@ -1424,7 +1425,6 @@ def _merge_cache(path, have, need):
     """Several builds run at once: the new ids go into the file as it is now, under its lock (T-3217)."""
     if not need:
         return have
-    import shared_lock
     with shared_lock.held("wikidata-cache", "tier0 " + os.path.basename(path)):
         disk = shared_lock.read_json(path) if os.path.exists(path) else {}
         disk.update({q: have[q] for q in need})

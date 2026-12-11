@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { rawShapeOps, sourceGates, windowRisks } from './gates.mjs';
+import { rawShapeOps, rawSwaps, sourceGates, windowRisks } from './gates.mjs';
 
 test('a process start without windowsHide, or DETACHED_PROCESS, is a window risk; prose and regex exec are not', () => {
   const js = (code) => windowRisks('trainworld/tools/x.mjs', code);
@@ -40,7 +40,7 @@ test('the gates refuse what a change adds to docs and process starts, not what m
 
   put('SPEC.md', `${long}one more line\n`);
   put('tools/x.mjs', 'spawn(a); // edited\n');
-  assert.match(gates('SPEC.md', 'tools/x.mjs'), /no new windows, no raw shape ops, docs ok/);
+  assert.match(gates('SPEC.md', 'tools/x.mjs'), /no new windows, no raw shape ops, no raw swaps, docs ok/);
 
   put('docs/a.md', `## New\nUpdate: changed.\n${'y\n'.repeat(160)}`);
   assert.throws(() => gates('docs/a.md'), (e) => /\[update\]/.test(e.message) && /\[long-section\] \d+ lines under "New"/.test(e.message) && !/Old/.test(e.message));
@@ -51,6 +51,24 @@ test('the gates refuse what a change adds to docs and process starts, not what m
   put('pipeline/test_x.py', 'g = a.difference(b)\n');
   assert.throws(() => gates('pipeline/x.py'), /raw shapely set operation[\s\S]*trainworld\/pipeline\/x\.py[\s\S]*geom\.py/);
   assert.match(gates('pipeline/test_x.py'), /no raw shape ops/);
+
+  put('checks/y.py', 'os.replace(a, b)\n');
+  git('add', '.');
+  git('commit', '-qm', 'an old swap');
+  put('checks/y.py', 'os.replace(a, b)  # kept\nx = 1\n');
+  assert.match(gates('checks/y.py'), /no raw swaps/);
+  put('checks/y.py', 'os.replace(a, b)\np.replace(q)\n');
+  assert.throws(() => gates('checks/y.py'), /raw file swap[\s\S]*trainworld\/checks\/y\.py[\s\S]*shared_lock\.py/);
+  put('pipeline/shared_lock.py', 'os.replace(a, b)\n');
+  assert.match(gates('pipeline/shared_lock.py'), /no raw swaps/);
+});
+
+test('a raw swap counts; the shared_lock helpers, str.replace, keyword renames, prose and strings do not', () => {
+  assert.equal(rawSwaps('os.replace(a, b); os.rename(a, b); shutil.move(a, b)'), 3);
+  assert.equal(rawSwaps('tmp.replace(path); p.rename(q / name); part.replace(Path(d) / "x")'), 3);
+  assert.equal(rawSwaps('shared_lock.replace_atomic(a, b); s.replace("a", "b"); df.rename(columns={"a": "b"})'), 0);
+  assert.equal(rawSwaps('df.replace(to_replace=x); df.rename(mapper=m)'), 0);
+  assert.equal(rawSwaps('# os.replace(a, b)\nt = "p.rename(q)"'), 0);
 });
 
 test('a raw shapely set operation counts; geom.py calls, set() methods, prose and strings do not', () => {

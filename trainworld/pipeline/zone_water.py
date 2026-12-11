@@ -43,6 +43,7 @@ from shapely.geometry import LineString, Polygon, box
 
 from geom import clip, overlay, unite
 import osm_water
+import shared_lock
 
 REACH_M = 5000
 BAY_KM2 = 3000
@@ -180,7 +181,7 @@ def dump(path, obj):
     tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
     with open(tmp, "wb") as f:
         pickle.dump(obj, f, protocol=4)
-    os.replace(tmp, path)
+    shared_lock.replace_atomic(tmp, path)
 
 
 def undump(path):
@@ -227,7 +228,7 @@ def _tile_task(a):
                 data = shapely.to_wkb(g)
     tmp = p.with_name(p.name + f".{os.getpid()}.tmp")
     tmp.write_bytes(data)
-    os.replace(tmp, p)
+    shared_lock.replace_atomic(tmp, p)
 
 
 def read_tiles(tiles, fgb, tdir, jobs):

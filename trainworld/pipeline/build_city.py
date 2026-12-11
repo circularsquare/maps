@@ -35,6 +35,7 @@ from shapely import make_valid
 
 from geom import unite
 import airport_jobs
+import shared_lock
 from country_rules import PACK_COUNTRY
 import group_quarters
 import packio
@@ -802,7 +803,7 @@ def build_boundary(city, cfg):
     out = os.path.join(PACKS, f"{city}.boundary.geojson")
     with open(out + ".part", "w") as f:
         json.dump(fc, f, separators=(",", ":"))
-    os.replace(out + ".part", out)
+    shared_lock.replace_atomic(out + ".part", out)
     print(f"boundary: {geom['type']}, {len(geom['coordinates'])} part(s), "
           f"{os.path.getsize(out) / 1e6:.2f} MB -> {out}")
     return merged
@@ -1188,7 +1189,7 @@ def boundary_only(ids):
         if n:
             with open(path + ".part", "wb") as f:
                 f.write(new.encode("utf-8"))
-            os.replace(path + ".part", path)
+            shared_lock.replace_atomic(path + ".part", path)
         print(f"  {city}: pack header boundary source {'updated' if n else 'already current'}")
 
 

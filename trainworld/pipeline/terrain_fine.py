@@ -61,7 +61,9 @@ from scipy.ndimage import gaussian_filter, grey_opening, maximum_filter, uniform
 
 HERE = Path(__file__).resolve().parent
 TW = HERE.parent
-REGISTRY = TW / "app" / "src" / "game" / "registry.json"
+sys.path.insert(0, str(HERE))
+import shared_lock  # noqa: E402
+REGISTRY =TW / "app" / "src" / "game" / "registry.json"
 PLAN = HERE / "world_plan.json"
 SRC_URL = "https://s3.opengeohub.org/global/dtm/v1.2/gedtm_rf_m_30m_s_20060101_20151231_go_epsg.4326.3855_v1.2.tif"
 SRC_SIZE = 432407644715
@@ -415,7 +417,7 @@ def do_block(la: int, lo: int, paths: dict, outdir: str) -> tuple[int, int, str 
     name = block_name(la, lo)
     tmp = Path(outdir) / (name + ".tmp")
     tmp.write_bytes(data)
-    os.replace(tmp, Path(outdir) / name)
+    shared_lock.replace_atomic(tmp, Path(outdir) / name)
     return la, lo, name, len(data), time.time() - t
 
 
@@ -505,7 +507,7 @@ def run(blocks_path: str, outdir: str, jobs: int, fetchers: int, part_gb: float,
     def write_manifest():
         tmp = man_path.with_suffix(".json.part")
         tmp.write_text(json.dumps(manifest), encoding="utf-8")
-        os.replace(tmp, man_path)
+        shared_lock.replace_atomic(tmp, man_path)
 
     def ship_part():
         nonlocal part_bytes, part_files, part_keys
@@ -518,7 +520,7 @@ def run(blocks_path: str, outdir: str, jobs: int, fetchers: int, part_gb: float,
         with tarfile.open(tmp, "w") as tf:
             for f in part_files:
                 tf.add(out / f, arcname=f)
-        os.replace(tmp, out / name)
+        shared_lock.replace_atomic(tmp, out / name)
         for f in part_files:
             (out / f).unlink()
         manifest["blocks"].update(part_keys)

@@ -72,7 +72,7 @@ def unpack(tgz, dest):
             if p.is_absolute() or ".." in p.parts or not (m.isfile() or m.isdir()):
                 raise SystemExit(f"{tgz}: member {m.name!r} is not a plain file under the tar; nothing landed")
         t.extractall(part)
-    os.replace(part, dest)
+    shared_lock.publish_dir(part, dest)
 
 
 def sha(p):
@@ -87,7 +87,7 @@ def place(src, dst):
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_name(dst.name + ".landing")
     shutil.copy2(src, tmp)
-    os.replace(tmp, dst)
+    shared_lock.replace_atomic(tmp, dst)
 
 
 def main(argv):

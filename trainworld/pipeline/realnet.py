@@ -1436,6 +1436,7 @@ def cmd_ship():
     registry entry there, which the app refuses)."""
     import gzip
     import struct
+    import shared_lock
     reg = json.load(open(os.path.join(ROOT, "app", "src", "game", "registry.json"), encoding="utf-8"))
     out = os.path.join(ROOT, "data", "packs", "real")
     os.makedirs(out, exist_ok=True)
@@ -1451,7 +1452,7 @@ def cmd_ship():
         # a new file, not a rewrite: data/frozen/ holds hard links to the old one (T-1751)
         with open(p + ".new", "wb") as f:
             f.write(gzip.compress(b"TWG1" + struct.pack("<I", len(hj)) + hj + raw[8 + n:], mtime=0))
-        os.replace(p + ".new", p)
+        shared_lock.replace_atomic(p + ".new", p)
         print(f"{city}: {os.path.getsize(p):,} bytes -> {p}")
 
 
@@ -1464,8 +1465,9 @@ def cmd_resave():
     import struct
     import subprocess
     import tempfile
+    import shared_lock
     import simbin
-    exe = os.environ.get("REALSAVE_EXE") or simbin.exe(ROOT, "realsave")
+    exe =os.environ.get("REALSAVE_EXE") or simbin.exe(ROOT, "realsave")
     src = os.path.join(ROOT, "data", "packs", "real")
     os.makedirs(OUT, exist_ok=True)
     for city in sys.argv[2:] or SHIPPED:
@@ -1480,7 +1482,7 @@ def cmd_resave():
         p = os.path.join(OUT, f"{city}_real.save")
         with open(p + ".new", "wb") as f:
             f.write(gzip.compress(raw[:8 + n] + track, mtime=0))
-        os.replace(p + ".new", p)
+        shared_lock.replace_atomic(p + ".new", p)
         print(f"{city}: {raw[8 + n:8 + n + 4].decode()} -> {track[:4].decode()}, {os.path.getsize(p):,} bytes -> {p}")
 
 

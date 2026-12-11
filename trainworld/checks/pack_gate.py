@@ -287,7 +287,7 @@ def write_water_points(city, extracts, outline=None):
     tmp = water_points_path(city) + ".part"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False)
-    os.replace(tmp, water_points_path(city))
+    shared_lock.replace_atomic(tmp, water_points_path(city))
     print(f"{city}: {len(rows)} water points in the outline -> {water_points_path(city)}", flush=True)
     return rows
 
@@ -353,7 +353,7 @@ def write_stations(city, extracts, outline=None):
     tmp = stations_path(city) + ".part"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False)
-    os.replace(tmp, stations_path(city))
+    shared_lock.replace_atomic(tmp, stations_path(city))
     print(f"{city}: {len(rows)} stations in the outline -> {stations_path(city)}", flush=True)
     return [tuple(r) for r in rows]
 
@@ -1605,7 +1605,7 @@ def main(argv):
         dst = os.path.join(out, f"{city}.json")
         with open(dst + ".part", "w", encoding="utf-8") as f:
             json.dump(r, f, indent=1, default=clean, ensure_ascii=False)
-        os.replace(dst + ".part", dst)
+        shared_lock.replace_atomic(dst + ".part", dst)
         lines.append(summary(r))
         print(lines[-1], flush=True)
     if len(lines) > 1:
