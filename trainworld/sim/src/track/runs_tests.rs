@@ -433,6 +433,33 @@ fn t5416_migrated_one_way_stop_sets_one_as_auto() {
     assert!(kept[0].pin == Pin::Auto && kept[0].one && kept[0].place.is_none() && kept[0].side == 0, "{:?}", kept[0]);
 }
 
+#[test]
+fn t6128_old_one_way_mark_on_an_end_keeps_it_in_both_runs() {
+    let (mut t, st) = corridor(2, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C")]);
+    let a = st[0];
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
+    assert!(t.w.net.can_one_stop(a), "end station A can hold a one-way mark");
+
+    let back = t.w.net.back_path(l).unwrap();
+    let arr = t.w.net.arrive_side(*back.last().unwrap()).unwrap();
+    let mut row = saved_row(&t.w.net, l);
+    row.ones.push((a, 1 - arr));
+
+    let i = l as usize;
+    t.w.net.load_table.lines.resize_with(i + 1, Default::default);
+    t.w.net.load_table.lines[i] = row;
+    t.w.net.line_runs[i] = [vec![], vec![]];
+    t.w.net.migrate_runs();
+
+    let runs = t.w.net.line_runs(l);
+    assert_eq!(runs[0].first().map(|s| s.node), Some(a), "A stays run 0's first stop: {runs:?}");
+    assert_eq!(runs[1].last().map(|s| s.node), Some(a), "A stays run 1's last stop: {runs:?}");
+    let back = t.w.net.back_path(l).unwrap_or_default();
+    assert!(!t.w.net.runs_off_path(runs, [t.w.net.line_path(l), &back], t.w.net.line_balloon(l)), "runs stand on path: {:?}", t.w.net.line_breaks(l));
+}
+
 /// T-5677: a pre-LRS1 line with no stored return takes its partner return as both run 1 and `line_back` during
 /// `migrate_runs`, before `keep_backs` runs.
 #[test]

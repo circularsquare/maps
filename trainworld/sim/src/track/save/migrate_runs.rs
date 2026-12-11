@@ -88,10 +88,20 @@ impl Network {
     }
 
     /// Derive `[run0, run1]` for rail line `l` from `saved` stop blocks, plus any passing partner return when none was stored.
+    /// Old one-way marks on an end or a loop stop are dropped through `legs` (R49).
     fn derive_legacy_runs(&self, l: u32, pin: Pin, saved: &SavedStops) -> (Runs, Option<RoutedBack>) {
-        let (mut runs, offered) = self.derive_legacy_runs_raw(l, pin, saved);
+        let stops = self.line_stops(l);
+        let legs = self.legs(stops, &saved.ones);
+        let ones: Vec<(u32, u8)> = saved
+            .ones
+            .iter()
+            .copied()
+            .filter(|&(st, _)| stops.iter().zip(&legs).any(|(&s, &ok)| s == st && ok))
+            .collect();
+        let view = SavedStops { ones, plats: saved.plats.clone(), picks: saved.picks.clone() };
+        let (mut runs, offered) = self.derive_legacy_runs_raw(l, pin, &view);
         if pin == Pin::Auto {
-            for &(st, sd) in &saved.ones {
+            for &(st, sd) in &view.ones {
                 let has = [0, 1].map(|r| runs[r].iter().any(|x| x.serves == st));
                 if sd >= 2 || has[0] == has[1] || !self.can_one_stop(st) { continue; }
                 for x in runs[if has[0] { 0 } else { 1 }].iter_mut().filter(|x| x.serves == st) {
@@ -100,8 +110,8 @@ impl Network {
             }
         }
         if let Some(ref b) = offered {
-            let rules = StopRules { ones: &saved.ones, plats: &saved.plats, vias: self.line_vias(l), line: Some(l), run: 0 };
-            if self.check_route_with(l, self.line_stops(l), self.line_path(l), false, Some(b), rules, &runs).is_err() {
+            let rules = StopRules { ones: &view.ones, plats: &saved.plats, vias: self.line_vias(l), line: Some(l), run: 0 };
+            if self.check_route_with(l, stops, self.line_path(l), false, Some(b), rules, &runs).is_err() {
                 runs[1].clear();
                 return (runs, None);
             }
