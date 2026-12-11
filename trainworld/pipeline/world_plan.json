@@ -5780,7 +5780,7 @@
       "50074027B80098888986721"
      ]
     },
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-175406",
@@ -5805,7 +5805,8 @@
     "gate_sha": {
      "json_sha256": "3df56f5afbef4e291d8888c52ed16ab1a8d89376ae4ecf960403dc5f1fdd823f",
      "bin_sha256": "fc4a8b296cbd7f4a644ead91340f4b7de2167d67968d06d2a804ab6cc12e0ca7"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -7714,7 +7715,7 @@
       "50074027B5565094165552"
      ]
     },
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -7741,7 +7742,8 @@
     "gate_sha": {
      "json_sha256": "d0e47f1cd57c33b7cee772dd15007ce87c44ff4bb80394766155ff9d95b5f75a",
      "bin_sha256": "dba2854213fdfdea8bbc20a529ea44e16f6064a8803fe22cb119799284040365"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -201868,7 +201870,7 @@
      "Teuchezhsky District",
      "городской округ Адыгейск"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -201893,7 +201895,8 @@
     "gate_sha": {
      "json_sha256": "3c0597a9b61a9d05a36fba7a86edf085fd9419437d02b2c3e56ab1d29f9a0a7e",
      "bin_sha256": "a32a5d53f7588b62d0ea842c8557c3e8ccce3d5022147aa6673760018f50e9d0"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -201959,7 +201962,7 @@
      "ЗАТО Звёздный",
      "Uinsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -201984,7 +201987,8 @@
     "gate_sha": {
      "json_sha256": "73881cf9a7f5a554695c2a98505eb46f726611d36791e2001e6db66b984cd67b",
      "bin_sha256": "2d6f22d9fbbdac39dda86bbb40945690df0c070b7f2e91922b0ba83bc02bf720"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -202510,7 +202514,7 @@
      "Apanasenkovsky District",
      "Turkmensky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -202535,7 +202539,8 @@
     "gate_sha": {
      "json_sha256": "f76b7b03c259c305d1fa33d60e42df81efac65f7f192c5b691c32c0f2dfe1bc9",
      "bin_sha256": "07655f24ea0c9e84c80a6e6c09e6f59e552ec83139d82bfe7f0efb6831e39bdd"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -202769,7 +202774,7 @@
      "Большесельский район",
      "Брейтовский район"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -202794,7 +202799,8 @@
     "gate_sha": {
      "json_sha256": "03231f77dc29f919b2163a759220197df4f9b6f46af2701d5b49aa3c40061eb0",
      "bin_sha256": "a73be669aa0e6dd1cb992c9960978301d1e323a220f73b5a83d67e7649a7068a"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -204926,7 +204932,7 @@
      "Krylovsky District",
      "Beloglinsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -204951,7 +204957,8 @@
     "gate_sha": {
      "json_sha256": "f791b14e1513f346e50ee9deca62dfd356e0144f264e725ca393bbadc547e7cd",
      "bin_sha256": "fe0e4d29f8301060faf0e0b4953348bf1d5983d66e09d621aefcc911661c9b18"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -205005,7 +205012,7 @@
      "Naursky District",
      "Sunzhensky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -205032,7 +205039,8 @@
     "gate_sha": {
      "json_sha256": "63b87cf7b74f57637038db21248bb8accda2d5098515c0e383f1e5c1bfd76b85",
      "bin_sha256": "745c930244b9fba1579659c88173190d290d949b343bffa1a67252db1c140273"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -205286,7 +205294,7 @@
      "Vorobyovsky District",
      "Repyovsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -205311,7 +205319,8 @@
     "gate_sha": {
      "json_sha256": "d244b4ea167dc68cd18a52967e49b373c1f8faaad11d451ed5fdf7cbdc0994c8",
      "bin_sha256": "b73f757ae6922a2bffc745070646b79619f2d594f67067e6bc47136e4a2c9504"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -206088,7 +206097,7 @@
      "Novogurovsky",
      "Slavny"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -206115,7 +206124,8 @@
     "gate_sha": {
      "json_sha256": "80ae0ba1c35fc7fe66597f496b270a07342b02da4a2cdde76c3abdfaaea2fe77",
      "bin_sha256": "05fa706f35ec67553b155582e3b1d3e2b8982324072f664654766d4fba4d402e"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -206590,7 +206600,7 @@
      "Ivnyansky District",
      "Krasnoyaruzhsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -206615,7 +206625,8 @@
     "gate_sha": {
      "json_sha256": "a1d1f54793b95ba910e817f4ae7c923fab0177c611fdc87ba5ca12416440bb73",
      "bin_sha256": "dd59baa5de9799e6b3f09d3975dcddcc9c3c8f6f6bf24e604a0ef38f8c9ef90e"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -207904,7 +207915,7 @@
      "Tuapsinsky District",
      "Apsheronsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -207932,7 +207943,8 @@
     "gate_sha": {
      "json_sha256": "18f57bd2a2699baa27f9d3f995086956d2785fe28e3e69dd94d75649c710b8b0",
      "bin_sha256": "af958e7caf2c057fad7158c4fd8bb20c604ea0a0efc3344282dbc1f105c4f806"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -208069,7 +208081,7 @@
      "Khivsky District",
      "Kurakhsky District"
     ],
-    "rebuilt_for": "T-3033"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261211-001736",
@@ -208098,7 +208110,8 @@
     "gate_sha": {
      "json_sha256": "433562d4efd695295cc6f44d14c9059bc9e13b38be4900dd0a4becf347dc200d",
      "bin_sha256": "3d332d84d1a88eaf7dac6ec2733515175cfb32eb8cdc7dbadde167aeb2b5aecf"
-    }
+    },
+    "claim": "20261211-045850"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one town in its countryside: its centre is the zone's top job cell"
@@ -208286,7 +208299,7 @@
      "Bolshemurashkinsky District",
      "Diveyevsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -208311,7 +208324,8 @@
     "gate_sha": {
      "json_sha256": "a2b88a44e6a680c9033c5881aa7b8028156d48546966a2fffb07de1ae9340545",
      "bin_sha256": "7caa277838670c3f49a25f6c6a0258f0263cba938a43009f4e65b0ae38078390"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -208537,7 +208551,7 @@
      "городской округ Озёры",
      "городской округ Серебряные"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -208562,7 +208576,8 @@
     "gate_sha": {
      "json_sha256": "a952c912f235c517a1bf11cd23bf687bb690b78d9532ac03ef5872f8c403d2f3",
      "bin_sha256": "41fcccdf49dd0a76f16ff704ca2cc1835ca64806b366a7156189a725ae33e9b4"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -208614,7 +208629,7 @@
      "Pyt-Yakh",
      "городской округ Когалым"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -208642,7 +208657,8 @@
     "gate_sha": {
      "json_sha256": "b09efb6060920e69440691633cd34171ee971f6a0749a65b48a2043d7ffd42d2",
      "bin_sha256": "bfd5d4370b7001e001a9a82669cd9ae15cfbbf1ef4afb1d2cebfb2a19138e04d"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -208720,7 +208736,7 @@
      "Poretsky District",
      "Shumerlinsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -208745,7 +208761,8 @@
     "gate_sha": {
      "json_sha256": "e58247b23ff806d7d57188d00ec69b2afd0150943d25d3d3d75253e95a26cf51",
      "bin_sha256": "a9689997f2b22793c72250fa4fbeee9cfccbd24676619d151e759d0d80ea2c34"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -209315,7 +209332,7 @@
      42.0871,
      51.3538
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -209342,7 +209359,8 @@
     "gate_sha": {
      "json_sha256": "fe928469aab308fa1e2be60ac1e574ad6f52d2c1c4e8fb84c42165ab4c4794c9",
      "bin_sha256": "29b67a236111bb391b13c564608a216e23b079bd86dbdb096fe9e63fe2f8c118"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -209402,7 +209420,7 @@
      "городской округ Южно-Сухок",
      "городской округ Хасавюрт"
     ],
-    "rebuilt_for": "T-3033",
+    "rebuilt_for": "T-2297",
     "hand_edit": {
      "task": "T-3033",
      "why": "Sosnovy Bor lies apart from Jaama and goes to St Petersburg; Khasavyurt city lies apart from Botlikhsky and goes to Khasavyurtovsky, with zone-names updated (khy -> Khasavyurt, boy -> Botlikh) (T-3033)"
@@ -209433,7 +209451,8 @@
     "gate_sha": {
      "json_sha256": "cb58195321ab39df40791698ef7f18c85d756b30e43d67b5db3f9b8c3ff7bfa0",
      "bin_sha256": "097503115be5879d62b46bd5a2c0ba0a3e1946b3bf56651aad13310f831cf5a7"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -209729,7 +209748,7 @@
      "Adyge-Khablsky District",
      "Nogaysky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -209754,7 +209773,8 @@
     "gate_sha": {
      "json_sha256": "289ce275b7d6f10f1b5245f903472a76b6e11bc8c41eff30e09984b2e99477e6",
      "bin_sha256": "5af417b7b58891cc6ee8f2a702deb6df0def389b8b740b68f0065f0dfe77f280"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -209897,7 +209917,7 @@
      "Svetlinsky District",
      "Komarovsky"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -209922,7 +209942,8 @@
     "gate_sha": {
      "json_sha256": "a27a2f63024f841a5255d245b1ff81bf0c378bb9044410994e3a53bdc07aac09",
      "bin_sha256": "9292f2cb0d5867ec729bdd9bb8426cad36789913272b27c8f5758a7c67ecbdc0"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -209984,7 +210005,7 @@
      46.2035,
      42.6691
     ],
-    "rebuilt_for": "T-3033",
+    "rebuilt_for": "T-2297",
     "hand_edit": {
      "task": "T-3033",
      "why": "Sosnovy Bor lies apart from Jaama and goes to St Petersburg; Khasavyurt city lies apart from Botlikhsky and goes to Khasavyurtovsky, with zone-names updated (khy -> Khasavyurt, boy -> Botlikh) (T-3033)"
@@ -210018,7 +210039,8 @@
     "gate_sha": {
      "json_sha256": "52bb6dc347d5e9fa93c1d14cb6e337be23ed6dbc02206d6e5c91aebfda4f34fa",
      "bin_sha256": "3fb5aba487569ed5cfbc815add8a995bf80012bc07c5a9160825299484643880"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -210078,7 +210100,7 @@
      "Iznoskovsky District",
      "городской округ Молодёжный"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -210103,7 +210125,8 @@
     "gate_sha": {
      "json_sha256": "fddde330974cbde7edf907a2be176ec9209f4f9bacf5b99610c99fca7c6588a9",
      "bin_sha256": "d6d624d4b37e7c14a5f4364066ff4f241f567741fd67420656b389a4d7cdd49e"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -210272,7 +210295,7 @@
      "Yurlinsky District",
      "Kosinsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -210300,7 +210323,8 @@
     "gate_sha": {
      "json_sha256": "6d505a4951448863e37ed0d1961e4843d92737da8a1d73d91b4dbf7afee4b149",
      "bin_sha256": "6ebb81b034705b201eecd63d78a404dda3eb99030cc3c0b4a5d16ff184f1a22e"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -210361,7 +210385,7 @@
      76.6617,
      61.9444
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -210389,7 +210413,8 @@
     "gate_sha": {
      "json_sha256": "e05476cfeaa4c7642e3c0bd91e77bbfa11aee056e0c5c6ad020a4edb2415fb3e",
      "bin_sha256": "fc194e6ce2af1ca3af8d4f62ac3bc9ec9446629b816f1258c7f4f65b33070f42"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -210916,7 +210941,7 @@
      "городской округ Магас",
      "Dzheyrakhsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -210943,7 +210968,8 @@
     "gate_sha": {
      "json_sha256": "c05fe303655f832dab0d8c84b2cfc994cc469cf7071f27593cc5878e140120ae",
      "bin_sha256": "542a048a46bb71994f527a435d908589e855e80706ee4b3174706de3a943ed7b"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -211105,7 +211131,7 @@
      82.261,
      52.2255
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -211134,7 +211160,8 @@
     "gate_sha": {
      "json_sha256": "ece6dfd66eac8c40ae25d40fcdebbad33d15ffc9282a55ddfc9a08e92088879d",
      "bin_sha256": "055a3d06243bcd9321346c8884c97f453d7b2fd5b77cfeefb5083eb402a17c4b"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -211356,7 +211383,7 @@
      "Turkovsky District",
      "Baltaysky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -211381,7 +211408,8 @@
     "gate_sha": {
      "json_sha256": "fbf769e9fdd84909eef7b239f7c03b195188fdfab203666a50a60747260d5f08",
      "bin_sha256": "02a9ae805a2cf7e284aa8a14708ad904fe756972682b4d85efb6e531e56c501d"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -211528,7 +211556,7 @@
      "Arzgirsky District",
      "Stepnovsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -211553,7 +211581,8 @@
     "gate_sha": {
      "json_sha256": "baaf802543683e72f7dc51dd40e4186609469bb769e49b67c7a83a9256fb3e4f",
      "bin_sha256": "5339adbaa968fbf21ea777527f47c71103f2eebb8e5438dada2b8b757bf0fec2"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -212007,7 +212036,7 @@
      "Oktyabrsky District",
      "Mezhevskoy District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -212035,7 +212064,8 @@
     "gate_sha": {
      "json_sha256": "d33aa810072fd9df40a6a16490c5beea7204a80362f929546fcab44b34c707e3",
      "bin_sha256": "9ca771afb62eeb24323efd6ec1ba93247ff81422bc778378fa32ebda43f8125a"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -212324,7 +212354,7 @@
      "Koskenala District",
      "Lotinapelto District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -212349,7 +212379,8 @@
     "gate_sha": {
      "json_sha256": "28cc12c58baaff2cc8e15625846a79a66028ef3933d545c7faab78e2f6956919",
      "bin_sha256": "23f554f0c348479663dae46a7dd0922ccf162910d5b947a2cda29e898e14b648"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -212402,7 +212433,8 @@
      "Ust-Aldansky Ulus",
      "Churapchinsky Ulus",
      "городской округ Жатай"
-    ]
+    ],
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -212424,7 +212456,8 @@
      ]
     },
     "gated": "2026-11-04T05:23:54",
-    "shipped": "2026-11-04T13:11:56"
+    "shipped": "2026-11-04T13:11:56",
+    "claim": "20261211-045850"
    }
   },
   {
@@ -212490,7 +212523,7 @@
      89.815,
      55.3083
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -212515,7 +212548,8 @@
     "gate_sha": {
      "json_sha256": "b3bdde4068500451183a4e9abe7910145ed4331f0176bf734974ea8fd9e4a4c0",
      "bin_sha256": "00f1f282e813b61ff7ce1a9b57c1f3082d1d566e1a94fbc68e60a72dc97dc035"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -212676,7 +212710,7 @@
      "Burlinsky District",
      "Tabunsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -212706,7 +212740,8 @@
     "gate_sha": {
      "json_sha256": "556e2763b70ec6bae8ac41c9cd4e35c6177d8efe216da5ab18f095f1702cdeb7",
      "bin_sha256": "290b573f7e3bd9bd88582e73a055e063d489dd9d17e19f7830f5ceb1cd85736a"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -212776,7 +212811,7 @@
      "Uninsky District",
      "Bogorodsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -212805,7 +212840,8 @@
     "gate_sha": {
      "json_sha256": "41fd3a15db28fb0ffc5f6ed3ba339cff73a99cc6b5e62aaa9721ee2b4e16d1f5",
      "bin_sha256": "ff1dd3bcd8d99c594e6de54376a6f6db38084ac631b840a74332aad9d446361a"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -212956,7 +212992,7 @@
      "Sorokinsky District",
      "Armizonsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -212985,7 +213021,8 @@
     "gate_sha": {
      "json_sha256": "a535412d78dadd828e6895cee6b7fcbae2e6c74037b1ab50d0b053dc31ede592",
      "bin_sha256": "2c5b52400491711ca63ae4484c5b58bf4863fef9b32f94a762c43c566af248c3"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -213146,7 +213183,7 @@
      94.7089,
      55.5482
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -213171,7 +213208,8 @@
     "gate_sha": {
      "json_sha256": "742c465135524aa4663c31a255ce554b21c4cff22d6218c16a4235f67c957205",
      "bin_sha256": "50039ec6d12d39a4cc3927c07ee0a53e6d77ba22781ad491db9fac4ea57e17b4"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -213233,7 +213271,7 @@
      "Ust-Tarksky District",
      "Severny District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -213263,7 +213301,8 @@
     "gate_sha": {
      "json_sha256": "0fbc3b7b2dc5386d435d7aeb5f9b62a1164d2b0056eefa9f65faccce102ccf92",
      "bin_sha256": "0ff9ed92928cb1387e41e5c96a77aba844870f18d520e82d093cf463ba63108f"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -213411,7 +213450,7 @@
      "Kondinsky District",
      "городской округ Урай"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -213441,7 +213480,8 @@
     "gate_sha": {
      "json_sha256": "661a634dad6e1a23bcbcaa26c252dc8e9a3c6aabb583554e5b54629749eb1785",
      "bin_sha256": "6cfbe450f2ec39373a8abe4ddb6688664219373cd51baec6f0d4bafa799d18ca"
-    }
+    },
+    "claim": "20261211-045850"
    },
    "gate_relax": {
     "pop_vs_plan": "T-2297: the 2021 census by municipal unit, 0.57x the plan's GHSL people (GHS-POP holds Sovetsky, Kondinsky and Yugorsk at 1.7-2.2x the census)"
@@ -213569,7 +213609,7 @@
      "Troitsk",
      "Oktyabrsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -213596,7 +213636,8 @@
     "gate_sha": {
      "json_sha256": "801c696e51fedbd70f673319fae803aa3bbb3352fd51c40b980ae961e4af9b18",
      "bin_sha256": "d84ca03844d668bd6463167743b87b206dd826549aae3fcd9827773f6312d538"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -213843,7 +213884,7 @@
      96.5458,
      56.2007
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -213871,7 +213912,8 @@
     "gate_sha": {
      "json_sha256": "ccb443787c1835997132d5049f5b110f4415934d67435c7811ee4d89cc1bf36f",
      "bin_sha256": "873a1f5279c5db692dd4ed382fc16af1054b8fc4dda0dc6452ff4f80c541f7d3"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -214014,7 +214056,7 @@
      "Alexandrovo-Zavodsky District",
      "Aginsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -214043,7 +214085,8 @@
     "gate_sha": {
      "json_sha256": "2af459e05a96e7419286bef9c6b7838bdbbdc5cce87008b95b3aaa13bf44ecdd",
      "bin_sha256": "bd1a3358fafa63a1f1f88f7a1770cf8fd42e8efac316095149938f550b1b7349"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -214109,7 +214152,7 @@
      "Bayevsky District",
      "Suyetsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -214136,7 +214179,8 @@
     "gate_sha": {
      "json_sha256": "79d4ccb77e5bfa3059fe9cd16ed707564acd599c4023ed5624a903d275b8f033",
      "bin_sha256": "df368598a09d44ba4ccd5d752bb0a192a69213ed3a0c9e990339dfc5a56ef598"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -214340,7 +214384,8 @@
      "Salekhard Urban Okrug",
      "городской округ Лабытнанги",
      "Priuralsky Rayon"
-    ]
+    ],
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -214362,7 +214407,8 @@
      ]
     },
     "gated": "2026-11-04T05:23:38",
-    "shipped": "2026-11-04T13:12:08"
+    "shipped": "2026-11-04T13:12:08",
+    "claim": "20261211-045850"
    }
   },
   {
@@ -214574,7 +214620,7 @@
      "Poltavsky District",
      "Krutinsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -214602,7 +214648,8 @@
      ]
     },
     "parked": "2026-12-08T15:05:42",
-    "ran_on": "90e49b759dc2d9fe"
+    "ran_on": "90e49b759dc2d9fe",
+    "claim": "20261211-045850"
    }
   },
   {
@@ -214660,7 +214707,7 @@
      "Sedelnikovsky District",
      "Bolsheukovsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -214689,7 +214736,8 @@
     "gate_sha": {
      "json_sha256": "01143295ef1424f08583bef7dc820d0de8fe06d2d86550754cd4b78aa2f58e6f",
      "bin_sha256": "1afd2d9c1294e08080ca171e9c553e3703222ad5cec034d1bac531d649a24613"
-    }
+    },
+    "claim": "20261211-045850"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one town in its countryside: its centre is the zone's top job cell"
@@ -214748,7 +214796,7 @@
      "Tarnogsky District",
      "Nyuksensky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -214777,7 +214825,8 @@
     "gate_sha": {
      "json_sha256": "e21bb5c1e9376c6866d15a5b6d10021a4a79f5aea67a85d088384c172f4fd476",
      "bin_sha256": "ab666ef6dff6ff44340e7a7cbd8001c6e59b36728185ae1d8c1087868dfe5aa0"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -214825,7 +214874,7 @@
      "Kuytunsky District",
      "Tulunsky Rayon"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -214854,7 +214903,8 @@
     "gate_sha": {
      "json_sha256": "2c673cfdfeebac02d6543d0655bddb2429b822aa83965ab6cd2d471ecd1da411",
      "bin_sha256": "cbc4f34e146f23691d64bc7543e271e4ef09558482b8bf1065e4651dab2ce79f"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -214985,7 +215035,7 @@
      "Baleysky District",
      "Shelopuginsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -215014,7 +215064,8 @@
     "gate_sha": {
      "json_sha256": "5b586d687c0f89198c19fad634d19b13f2a0f6cc17b439662c77b3e26823f26c",
      "bin_sha256": "c62b9bba0b1a11f4736dc7a45176ea84664984d838c22b73fde0a116a2a5e47f"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -215074,7 +215125,7 @@
      123.9355,
      53.9783
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-175406",
@@ -215103,7 +215154,8 @@
     "gate_sha": {
      "json_sha256": "4a5510d2b703a8700fb5db2ed7323b84f6f0f535fcde0aa0f5c2560403f62545",
      "bin_sha256": "e551b01dd934404a07253d72ee0fc5f96e617e64c9bc6c6ea9accf4415e2f1a4"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -215159,7 +215211,7 @@
      134.3034,
      46.4472
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-175406",
@@ -215189,7 +215241,8 @@
     "gate_sha": {
      "json_sha256": "1b9d477ea1e474fd806a687412b4439a6384e52c19c462c6d9d6deb0290ed670",
      "bin_sha256": "ecbca67ce08d89f73c6f0c7ec7d84204f63185c22adf9fc7126aa666979e8ea6"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -215310,7 +215363,7 @@
      "Ukhta Urban Okrug",
      "Sosnogorsk Municipal District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -215338,7 +215391,8 @@
     "gate_sha": {
      "json_sha256": "2a8a841ebeffc6232f1381c819bc6bfabc0a36dca67fa9bc904ee2036d582c5a",
      "bin_sha256": "fde8f2b7d5496b27822fdf3d5a15db374d8fecc0dd1d2cca6f1c42e40784ed3c"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -215461,7 +215515,7 @@
      65.6456,
      62.5458
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -215486,7 +215540,8 @@
      "warn": []
     },
     "parked": "2026-12-08T16:15:02",
-    "ran_on": "e8d0acf7d31ff119"
+    "ran_on": "e8d0acf7d31ff119",
+    "claim": "20261211-045850"
    }
   },
   {
@@ -215532,7 +215587,7 @@
      "Znamensk",
      "Chernoyarsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -215561,7 +215616,8 @@
     "gate_sha": {
      "json_sha256": "0e0d5099fc8fee1756f5dd481135caa8bc093482c8c777b073b3bd066c35068b",
      "bin_sha256": "af489f2eee15cdc60a4d69b125ee97a0d854648582225f1e95632b197c20c7e9"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -215686,7 +215742,7 @@
      "Nerchinsko-Zavodsky District",
      "Kalgansky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -215713,7 +215769,8 @@
     "gate_sha": {
      "json_sha256": "84b2fa304567c7b0b6ee05cd3ec4d278561c7365360af71968cd76e4e1a49cf5",
      "bin_sha256": "fc94cc7a2ba890903bc8882109beb3eabbf5d4b5d6a76d12447bd90d8ca2354d"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -215763,7 +215820,7 @@
      "Shenkursky District",
      "Krasnoborsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -215792,7 +215849,8 @@
     "gate_sha": {
      "json_sha256": "92ba577a13c93da1241fa6a3f9ad5675590aa879617f834b1547d23ae21730f7",
      "bin_sha256": "156b8c2a6c15c78adc5eb27111d65c49aa6663940a0f0e2487f65e881d59697d"
-    }
+    },
+    "claim": "20261211-045850"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one town in its countryside: its centre is the zone's top job cell"
@@ -215845,7 +215903,7 @@
      "Puutoisten District",
      "Mujejärvi District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -215874,7 +215932,8 @@
     "gate_sha": {
      "json_sha256": "79f9bab27214b573d8ca1698a1cf43d5e498742106bb5e6358b158fbf8a0ba3d",
      "bin_sha256": "d7ed92f2aa20fdd3b45f47ca6328be3be33229c65e2c25041e2d6d78d9908af1"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -215918,7 +215977,7 @@
      "Khanty-Mansiysk Urban Okrug",
      "Khanty-Mansiysky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -215947,7 +216006,8 @@
     "gate_sha": {
      "json_sha256": "d4ff494f4c5e9668fcca1a5e2471ffa516a1f1ff42c7fd4230daf12a208cb36c",
      "bin_sha256": "39b73c9440bed7fd37ffe2e8b0cb57084aa2da1d284026370cf17a3b8f763472"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -216066,7 +216126,7 @@
      "Нижнеилимский район",
      "Усть-Кутский район"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -216094,7 +216154,8 @@
     "gate_sha": {
      "json_sha256": "4509fd2ea673e2303f72df75470498ada91034e0c358d9e1953e6aaa6e2ec792",
      "bin_sha256": "bf313dcf4df1ec385f6634634fd0b21497f8fe93e6c249d6e5f4065c58207b6e"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -216197,7 +216258,8 @@
     "zone": "T-723",
     "unit_names": [
      "городской округ Норильск"
-    ]
+    ],
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261104-024516",
@@ -216222,7 +216284,8 @@
     },
     "parked": "2026-11-04T05:13:59",
     "gated": "2026-11-04T05:53:18",
-    "shipped": "2026-11-04T13:12:21"
+    "shipped": "2026-11-04T13:12:21",
+    "claim": "20261211-045850"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one town in its countryside: its centre is the zone's top job cell",
@@ -254744,7 +254807,7 @@
      "task": "T-2344",
      "why": "Crimea's one zone of 2.02M split in three by where its councils lie"
     },
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-2297"
    },
    "run": {
     "run_batch": "20261208-175406",
@@ -254769,7 +254832,8 @@
     "gate_sha": {
      "json_sha256": "321837b6b5b2a51905969b2f70a8d3a7da4f77d2b5c1c28f897770c0d03738f8",
      "bin_sha256": "506a05e141864445ac0c7662f2000aa2430d4f4d2925ab14fddbf2bce8dd78ba"
-    }
+    },
+    "claim": "20261211-045850"
    }
   },
   {
@@ -324619,1342 +324683,6 @@
    "hold_reason": "T-2695: a lone zone under 50,000 (Puerto Carreno 19,000, Farasan 17,000, Musandam 33,000) kept by the cut-off rule (T-1999) behind dead space or water; the preflight's lone flag"
   },
   {
-   "order": 5251,
-   "id": "ccl",
-   "name": "Chiclayo",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 1567874,
-   "origin": [
-    -79.842,
-    -6.7714
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B7276941823371",
-     "86281439B97940066257739",
-     "86281439B15952287038744",
-     "86281439B1064179091614",
-     "86281439B86274987783552"
-    ]
-   },
-   "bbox": [
-    -80.627,
-    -7.637,
-    -79.121,
-    -5.48
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Chiclayo",
-     "Lambayeque",
-     "FerreÃ±afe",
-     "Pacasmayo",
-     "Chepen"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 46.5,
-     "stations": 1.3,
-     "places": 3.3,
-     "routes": 64.6,
-     "merge": 1.8,
-     "nocar": 2.1,
-     "everyday": 1.5
-    },
-    "built": "2026-11-07T00:55:40",
-    "gate": {
-     "warn": []
-    },
-    "gated": "2026-11-07T02:28:02",
-    "shipped": "2026-11-07T05:46:29"
-   }
-  },
-  {
-   "order": 5252,
-   "id": "tru",
-   "name": "Trujillo",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 1387258,
-   "origin": [
-    -79.0047,
-    -8.0777
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B80561874516771",
-     "86281439B48399127015258",
-     "86281439B7526528114387",
-     "86281439B8302617209197",
-     "86281439B76947314697902"
-    ]
-   },
-   "bbox": [
-    -79.466,
-    -8.388,
-    -78.249,
-    -7.389
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Trujillo",
-     "Ascope",
-     "Otuzco",
-     "Gran Chimu",
-     "Julcan"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 30.8,
-     "stations": 1.3,
-     "places": 2.3,
-     "routes": 28.7,
-     "merge": 1.4,
-     "nocar": 2.3,
-     "everyday": 1.5
-    },
-    "built": "2026-11-07T00:54:50",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.14085811530318057",
-      "drive_factor_median 2.289022796332201"
-     ]
-    },
-    "gated": "2026-11-07T02:28:02",
-    "shipped": "2026-11-07T05:46:30"
-   }
-  },
-  {
-   "order": 5253,
-   "id": "piu",
-   "name": "Piura",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 1268537,
-   "origin": [
-    -80.63,
-    -5.191
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B64681536728505",
-     "86281439B31634859634019",
-     "86281439B38323615258078",
-     "86281439B13089313750619"
-    ]
-   },
-   "bbox": [
-    -81.328,
-    -6.372,
-    -80.008,
-    -4.088
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Piura",
-     "Paita",
-     "Talara",
-     "Sechura"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 42.2,
-     "stations": 2.0,
-     "places": 3.4,
-     "routes": 53.2,
-     "merge": 1.7,
-     "nocar": 2.7,
-     "everyday": 1.7
-    },
-    "built": "2026-11-07T01:06:28",
-    "gate": {
-     "warn": []
-    },
-    "gated": "2026-11-07T02:28:06",
-    "shipped": "2026-11-07T05:46:30"
-   }
-  },
-  {
-   "order": 5254,
-   "id": "sbp",
-   "name": "San Roman",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 1157322,
-   "origin": [
-    -70.1368,
-    -15.4916
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B54364439373802",
-     "86281439B97572959999904",
-     "86281439B39141147012266",
-     "86281439B63963563505699",
-     "86281439B17280612130391",
-     "86281439B3458988471442",
-     "86281439B32032082656225",
-     "86281439B8131486322955",
-     "86281439B39417167218696",
-     "86281439B65493313696262",
-     "86281439B65851578200644"
-    ]
-   },
-   "bbox": [
-    -72.428,
-    -16.034,
-    -68.652,
-    -11.034
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "San Roman",
-     "Tambopata",
-     "Azangaro",
-     "Carabaya",
-     "San Antonio de Putina",
-     "Melgar",
-     "Sandia",
-     "Huancane",
-     "Lampa",
-     "Manu",
-     "Moho"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 128.9,
-     "stations": 2.3,
-     "places": 5.6,
-     "routes": 183.8,
-     "merge": 12.1,
-     "nocar": 3.1,
-     "everyday": 2.0
-    },
-    "built": "2026-11-07T01:10:16",
-    "gate": {
-     "warn": [
-      "area_km2 116543.97278893575",
-      "top_zone_jobs_share 0.12457227423922188",
-      "road_snap_median_m 325.8",
-      "fleet_range 2"
-     ]
-    },
-    "gated": "2026-11-07T02:28:07",
-    "shipped": "2026-11-07T05:46:31"
-   }
-  },
-  {
-   "order": 5255,
-   "id": "hac",
-   "name": "Huancayo",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 1152359,
-   "origin": [
-    -75.1994,
-    -12.0646
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B94179749418482",
-     "86281439B38197042578648",
-     "86281439B91012352076021",
-     "86281439B89843532498987",
-     "86281439B60815042130101",
-     "86281439B55611133848114",
-     "86281439B83806750890504"
-    ]
-   },
-   "bbox": [
-    -76.791,
-    -13.324,
-    -74.343,
-    -11.258
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Huancayo",
-     "CaÃ±ete",
-     "Tayacaja",
-     "Jauja",
-     "Concepcion",
-     "Chupaca",
-     "Yauyos"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 59.6,
-     "stations": 1.3,
-     "places": 3.3,
-     "routes": 110.1,
-     "merge": 2.5,
-     "nocar": 2.8,
-     "everyday": 1.6
-    },
-    "built": "2026-11-07T01:05:31",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.1080110995525199",
-      "drive_factor_median 2.289022796332201"
-     ]
-    },
-    "gated": "2026-11-07T02:28:08",
-    "shipped": "2026-11-07T05:46:31"
-   }
-  },
-  {
-   "order": 5256,
-   "id": "hau",
-   "name": "Huanuco",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 1130439,
-   "origin": [
-    -76.2437,
-    -9.9305
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B77325652799034",
-     "86281439B9789876914090",
-     "86281439B17589046188801",
-     "86281439B39001468378373",
-     "86281439B96398327811884",
-     "86281439B88138122201247",
-     "86281439B79101978264301",
-     "86281439B62958263432420",
-     "86281439B71968127202284",
-     "86281439B56657051022034",
-     "86281439B41621224509593",
-     "86281439B96842651539960",
-     "86281439B62210146896152"
-    ]
-   },
-   "bbox": [
-    -77.317,
-    -11.156,
-    -74.525,
-    -8.305
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Huanuco",
-     "Pasco",
-     "Leoncio Prado",
-     "Pachitea",
-     "Huamalies",
-     "Daniel Alcides Carrion",
-     "Dos de Mayo",
-     "Ambo",
-     "Lauricocha",
-     "MaraÃ±on",
-     "Yarowilca",
-     "Puerto Inca",
-     "Huacaybamba"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 93.9,
-     "stations": 1.3,
-     "places": 4.2,
-     "routes": 88.9,
-     "merge": 6.0,
-     "nocar": 2.6,
-     "everyday": 1.8
-    },
-    "built": "2026-11-07T00:59:02",
-    "gate": {
-     "warn": [
-      "area_km2 44519.0188264984",
-      "top_zone_jobs_share 0.11859645725883107",
-      "drive_factor_median 2.6346490888156313",
-      "fleet_range 1"
-     ]
-    },
-    "gated": "2026-11-07T02:28:03",
-    "shipped": "2026-11-07T05:46:32"
-   }
-  },
-  {
-   "order": 5257,
-   "id": "stp",
-   "name": "Satipo",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 960016,
-   "origin": [
-    -74.5296,
-    -11.3227
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B96037862179795",
-     "86281439B40126444259692",
-     "86281439B19526712257024",
-     "86281439B39213190692953",
-     "86281439B56200314379174",
-     "86281439B69891072008043"
-    ]
-   },
-   "bbox": [
-    -76.519,
-    -12.387,
-    -73.355,
-    -9.446
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Satipo",
-     "Chanchamayo",
-     "Oxapampa",
-     "Tarma",
-     "Yauli",
-     "Junin"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 69.3,
-     "stations": 1.5,
-     "places": 3.4,
-     "routes": 73.9,
-     "merge": 5.1,
-     "nocar": 2.4,
-     "everyday": 1.8
-    },
-    "built": "2026-11-07T00:58:23",
-    "gate": {
-     "warn": [
-      "area_km2 50532.61972737741",
-      "drive_factor_median 2.398875293967098",
-      "fleet_range 1"
-     ]
-    },
-    "gated": "2026-11-07T02:28:03",
-    "shipped": "2026-11-07T05:46:33"
-   }
-  },
-  {
-   "order": 5258,
-   "id": "csc",
-   "name": "Cusco",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 920224,
-   "origin": [
-    -71.9664,
-    -13.5263
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B18210308777345",
-     "86281439B28575146552042",
-     "86281439B75585445771905",
-     "86281439B1367773994122",
-     "86281439B22932308486268",
-     "86281439B72784044291382",
-     "86281439B31235431009642",
-     "86281439B20943617264122"
-    ]
-   },
-   "bbox": [
-    -72.773,
-    -14.279,
-    -70.345,
-    -12.507
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Cusco",
-     "Quispicanchi",
-     "Calca",
-     "Urubamba",
-     "Anta",
-     "Paucartambo",
-     "Paruro",
-     "Acomayo"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 66.6,
-     "stations": 2.0,
-     "places": 3.5,
-     "routes": 58.5,
-     "merge": 2.9,
-     "nocar": 2.9,
-     "everyday": 1.6
-    },
-    "built": "2026-11-07T00:59:51",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.1266576312828514",
-      "drive_factor_median 2.848734897170399",
-      "fleet_range 2"
-     ]
-    },
-    "gated": "2026-11-07T02:28:04",
-    "shipped": "2026-11-07T05:46:33"
-   }
-  },
-  {
-   "order": 5259,
-   "id": "ica",
-   "name": "Ica",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 854149,
-   "origin": [
-    -75.7295,
-    -14.0661
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B40725623046053",
-     "86281439B74998142298356",
-     "86281439B1957856782963",
-     "86281439B61745843991716",
-     "86281439B29793620655674"
-    ]
-   },
-   "bbox": [
-    -76.398,
-    -15.443,
-    -74.646,
-    -12.965
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Ica",
-     "Chincha",
-     "Pisco",
-     "Nasca",
-     "Palpa"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 84.9,
-     "stations": 1.6,
-     "places": 5.0,
-     "routes": 38.1,
-     "merge": 2.1,
-     "nocar": 3.0,
-     "everyday": 3.4
-    },
-    "built": "2026-11-07T01:01:44",
-    "gate": {
-     "warn": []
-    },
-    "gated": "2026-11-07T02:28:05",
-    "shipped": "2026-11-07T05:46:34"
-   }
-  },
-  {
-   "order": 5260,
-   "id": "cja",
-   "name": "Cajamarca",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 809395,
-   "origin": [
-    -78.5194,
-    -7.1607
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B40930956450013",
-     "86281439B17410503992322",
-     "86281439B2923505587581",
-     "86281439B35879365662070",
-     "86281439B14604088738254",
-     "86281439B42243270473185",
-     "86281439B29133878873300"
-    ]
-   },
-   "bbox": [
-    -79.369,
-    -7.763,
-    -77.741,
-    -6.389
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Cajamarca",
-     "Celendin",
-     "Cajabamba",
-     "San Marcos",
-     "San Miguel",
-     "Contumaza",
-     "San Pablo"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 39.8,
-     "stations": 1.5,
-     "places": 4.3,
-     "routes": 43.7,
-     "merge": 3.0,
-     "nocar": 2.1,
-     "everyday": 1.4
-    },
-    "built": "2026-11-07T01:00:40",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.12658652320482472",
-      "drive_factor_median 2.8045693562372267",
-      "fleet_range 2"
-     ]
-    },
-    "gated": "2026-11-07T02:28:05",
-    "shipped": "2026-11-07T05:46:34"
-   }
-  },
-  {
-   "order": 5261,
-   "id": "jex",
-   "name": "Jaen",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 751038,
-   "origin": [
-    -78.8107,
-    -5.7014
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B77742651017236",
-     "86281439B246740541536",
-     "86281439B88377451939403",
-     "86281439B9641917532645",
-     "86281439B40192866337915",
-     "86281439B67227592108094"
-    ]
-   },
-   "bbox": [
-    -79.458,
-    -6.874,
-    -78.278,
-    -4.624
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Jaen",
-     "San Ignacio",
-     "Chota",
-     "Cutervo",
-     "Hualgayoc",
-     "Santa Cruz"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 55.3,
-     "stations": 2.0,
-     "places": 4.2,
-     "routes": 39.7,
-     "merge": 3.2,
-     "nocar": 3.4,
-     "everyday": 2.7
-    },
-    "built": "2026-11-07T01:01:46",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.10828931274238794",
-      "drive_factor_median 2.9391634498681936",
-      "fleet_range 3"
-     ]
-    },
-    "gated": "2026-11-07T02:28:06",
-    "shipped": "2026-11-07T05:46:35"
-   }
-  },
-  {
-   "order": 5262,
-   "id": "sbq",
-   "name": "San Martin",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 716857,
-   "origin": [
-    -76.3576,
-    -6.4876
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B4761836687342",
-     "86281439B24501043658018",
-     "86281439B97947490233761",
-     "86281439B21945192230195",
-     "86281439B42687599219853",
-     "86281439B32206092239911",
-     "86281439B18288209632206",
-     "86281439B62722708065748",
-     "86281439B12799779720524"
-    ]
-   },
-   "bbox": [
-    -77.765,
-    -8.796,
-    -74.5,
-    -5.866
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "San Martin",
-     "Ucayali",
-     "Lamas",
-     "Bellavista",
-     "Tocache",
-     "Picota",
-     "El Dorado",
-     "Mariscal Caceres",
-     "Huallaga"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 87.0,
-     "stations": 1.6,
-     "places": 2.8,
-     "routes": 56.7,
-     "merge": 3.1,
-     "nocar": 2.4,
-     "everyday": 1.6
-    },
-    "built": "2026-11-07T01:03:18",
-    "gate": {
-     "warn": [
-      "area_km2 74344.55725872258",
-      "top_zone_jobs_share 0.1270279004556755",
-      "drive_factor_median 2.325069660277121",
-      "road_snap_median_m 336.2",
-      "fleet_range 3"
-     ]
-    },
-    "gated": "2026-11-07T02:28:08",
-    "shipped": "2026-11-07T05:46:36"
-   }
-  },
-  {
-   "order": 5263,
-   "id": "mbh",
-   "name": "Maynas",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 701242,
-   "origin": [
-    -73.4087,
-    -3.7497
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B40534422566691",
-     "86281439B43857057528938"
-    ]
-   },
-   "bbox": [
-    -75.781,
-    -5.146,
-    -69.949,
-    -0.639
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Maynas",
-     "Mariscal Ramon Castilla"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 94.5,
-     "stations": 2.3,
-     "places": 3.0,
-     "routes": 107.6,
-     "merge": 1.5,
-     "nocar": 2.7,
-     "everyday": 1.6
-    },
-    "built": "2026-11-07T01:05:20",
-    "gate": {
-     "warn": [
-      "area_km2 114384.62302108675",
-      "drive_factor_median 4.552265403793883",
-      "road_snap_median_m 36371.0",
-      "fleet_range 3"
-     ]
-    },
-    "parked": "2026-11-07T01:27:53",
-    "gated": "2026-11-07T02:41:26",
-    "shipped": "2026-11-07T05:46:36"
-   },
-   "gate_relax": {
-    "drive_factor_median": "T-2695: roads wind round the ground: Tumaco's mangrove estuaries and islands, Iquitos with no road out (rivers only), the Cordillera Blanca's valleys at Huaraz, the Urubamba gorge at Quillabamba, Quito's long valley cut by ravines"
-   }
-  },
-  {
-   "order": 5264,
-   "id": "hax",
-   "name": "Huaura",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 629719,
-   "origin": [
-    -77.6038,
-    -11.1027
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B29242066404010",
-     "86281439B90412746256760",
-     "86281439B29685222960103",
-     "86281439B90179461715440",
-     "86281439B2149944224824"
-    ]
-   },
-   "bbox": [
-    -77.887,
-    -11.702,
-    -76.457,
-    -10.274
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Huaura",
-     "Huaral",
-     "Barranca",
-     "Oyon",
-     "Cajatambo"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 38.6,
-     "stations": 2.1,
-     "places": 5.9,
-     "routes": 37.9,
-     "merge": 1.6,
-     "nocar": 2.2,
-     "everyday": 2.1
-    },
-    "built": "2026-11-07T01:03:21",
-    "gate": {
-     "warn": [
-      "drive_factor_median 2.0200555277086965"
-     ]
-    },
-    "gated": "2026-11-07T02:28:09",
-    "shipped": "2026-11-07T05:46:37"
-   }
-  },
-  {
-   "order": 5265,
-   "id": "huz",
-   "name": "Huaraz",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 614805,
-   "origin": [
-    -77.5272,
-    -9.5401
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B31428964114351",
-     "86281439B67928144642776",
-     "86281439B99310220517112",
-     "86281439B81908215942962",
-     "86281439B67590334790867",
-     "86281439B24717538266370",
-     "86281439B24455260096548",
-     "86281439B64426099138433",
-     "86281439B22456830614745",
-     "86281439B99207527213324",
-     "86281439B49389172682123",
-     "86281439B88732567790180",
-     "86281439B42747407392018",
-     "86281439B72862072024164",
-     "86281439B44243657118562",
-     "86281439B16913171463289"
-    ]
-   },
-   "bbox": [
-    -78.244,
-    -10.786,
-    -76.726,
-    -8.236
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Huaraz",
-     "Huari",
-     "Yungay",
-     "Huaylas",
-     "Carhuaz",
-     "Bolognesi",
-     "Huarmey",
-     "Pomabamba",
-     "Sihuas",
-     "Mariscal Luzuriaga",
-     "Carlos Fermin Fitzcarrald",
-     "Recuay",
-     "Antonio Raymondi",
-     "Ocros",
-     "Asuncion",
-     "Aija"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 59.6,
-     "stations": 2.8,
-     "places": 4.7,
-     "routes": 53.2,
-     "merge": 2.7,
-     "nocar": 2.8,
-     "everyday": 1.5
-    },
-    "built": "2026-11-07T01:05:29",
-    "gate": {
-     "warn": [
-      "drive_factor_median 3.032462512963828",
-      "fleet_range 2"
-     ]
-    },
-    "parked": "2026-11-07T01:27:55",
-    "gated": "2026-11-07T02:41:26",
-    "shipped": "2026-11-07T05:46:38"
-   },
-   "gate_relax": {
-    "drive_factor_median": "T-2695: roads wind round the ground: Tumaco's mangrove estuaries and islands, Iquitos with no road out (rivers only), the Cordillera Blanca's valleys at Huaraz, the Urubamba gorge at Quillabamba, Quito's long valley cut by ravines"
-   }
-  },
-  {
-   "order": 5266,
-   "id": "sbs",
-   "name": "Sullana",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 610052,
-   "origin": [
-    -80.6771,
-    -4.8913
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B8738296483293",
-     "86281439B11077659062931",
-     "86281439B62474480123859",
-     "86281439B49517942967283"
-    ]
-   },
-   "bbox": [
-    -81.041,
-    -5.293,
-    -80.127,
-    -3.382
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Sullana",
-     "Tumbes",
-     "Zarumilla",
-     "Contralmirante Villar"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 38.0,
-     "stations": 1.6,
-     "places": 3.5,
-     "routes": 41.3,
-     "merge": 3.1,
-     "nocar": 2.9,
-     "everyday": 1.9
-    },
-    "built": "2026-11-07T01:04:56",
-    "gate": {
-     "warn": []
-    },
-    "gated": "2026-11-07T02:28:09",
-    "shipped": "2026-11-07T05:46:38"
-   }
-  },
-  {
-   "order": 5267,
-   "id": "moy",
-   "name": "Moyobamba",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 589234,
-   "origin": [
-    -76.9775,
-    -6.0336
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B55224927366475",
-     "86281439B49407103225288",
-     "86281439B99905701957938",
-     "86281439B19525046252167"
-    ]
-   },
-   "bbox": [
-    -77.826,
-    -6.413,
-    -75.386,
-    -2.512
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Moyobamba",
-     "Rioja",
-     "Alto Amazonas",
-     "Datem del MaraÃ±on"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 48.4,
-     "stations": 1.6,
-     "places": 3.6,
-     "routes": 44.6,
-     "merge": 1.5,
-     "nocar": 1.8,
-     "everyday": 1.3
-    },
-    "built": "2026-11-07T01:12:50",
-    "gate": {
-     "warn": [
-      "area_km2 73961.80184210395",
-      "top_zone_jobs_share 0.14461025360368168",
-      "drive_factor_median 2.184200810815618",
-      "road_snap_median_m 539.1",
-      "fleet_range 2"
-     ]
-    },
-    "gated": "2026-11-07T02:28:12",
-    "shipped": "2026-11-07T05:46:39"
-   }
-  },
-  {
-   "order": 5268,
-   "id": "tcn",
-   "name": "Tacna",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 571738,
-   "origin": [
-    -70.2453,
-    -17.9914
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B72337675709954",
-     "86281439B75994563843922",
-     "86281439B75431659471329",
-     "86281439B54708928525670",
-     "86281439B57455266090466",
-     "86281439B21973804686801"
-    ]
-   },
-   "bbox": [
-    -71.491,
-    -18.351,
-    -69.467,
-    -16.462
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Tacna",
-     "Mariscal Nieto",
-     "Ilo",
-     "Jorge Basadre",
-     "Tarata",
-     "Candarave"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 41.8,
-     "stations": 2.0,
-     "places": 4.4,
-     "routes": 44.1,
-     "merge": 1.4,
-     "nocar": 2.5,
-     "everyday": 1.5
-    },
-    "built": "2026-11-07T01:12:44",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.13393401256477802"
-     ]
-    },
-    "gated": "2026-11-07T02:28:12",
-    "shipped": "2026-11-07T05:46:39"
-   }
-  },
-  {
    "order": 5269,
    "id": "hma",
    "name": "Huamanga",
@@ -326039,718 +324767,6 @@
    },
    "gate_relax": {
     "top_zone_jobs_share": "T-2695: one town's centre holds the jobs of a rural or small zone (Trelew, Rio Gallegos, Punta Arenas, Pereira, Riohacha, Florencia, Ayacucho, Girardot, Fusagasuga, Leticia), as Mexico's San Cristobal and Brazil's Cruzeiro do Sul"
-   }
-  },
-  {
-   "order": 5270,
-   "id": "pbd",
-   "name": "Puno",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 545082,
-   "origin": [
-    -70.0243,
-    -15.8281
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B67596976235519",
-     "86281439B79480017417132",
-     "86281439B70453073553936",
-     "86281439B12853794750589"
-    ]
-   },
-   "bbox": [
-    -70.563,
-    -17.295,
-    -68.814,
-    -15.479
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Puno",
-     "Chucuito",
-     "El Collao",
-     "Yunguyo"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 42.1,
-     "stations": 1.4,
-     "places": 2.9,
-     "routes": 47.9,
-     "merge": 3.0,
-     "nocar": 4.8,
-     "everyday": 2.6
-    },
-    "built": "2026-11-07T01:07:18",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.19038807768153237",
-      "fleet_range 1"
-     ]
-    },
-    "gated": "2026-11-07T02:28:10",
-    "shipped": "2026-11-07T05:46:40"
-   }
-  },
-  {
-   "order": 5271,
-   "id": "sbt",
-   "name": "Santa",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 526740,
-   "origin": [
-    -78.5889,
-    -9.0687
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B85206486043179",
-     "86281439B42439705570298",
-     "86281439B95280421583989",
-     "86281439B61855714757276"
-    ]
-   },
-   "bbox": [
-    -78.658,
-    -9.795,
-    -77.557,
-    -8.05
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Santa",
-     "Casma",
-     "Pallasca",
-     "Corongo"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 58.2,
-     "stations": 3.1,
-     "places": 6.6,
-     "routes": 34.2,
-     "merge": 2.1,
-     "nocar": 6.9,
-     "everyday": 4.4
-    },
-    "built": "2026-11-07T01:08:27",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.12080524933464028",
-      "drive_factor_median 2.117000016612675"
-     ]
-    },
-    "gated": "2026-11-07T02:28:11",
-    "shipped": "2026-11-07T05:46:41"
-   }
-  },
-  {
-   "order": 5272,
-   "id": "viu",
-   "name": "Viru",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 525874,
-   "origin": [
-    -78.6805,
-    -8.5406
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B2009584770590",
-     "86281439B60476418673944",
-     "86281439B60553408093746",
-     "86281439B3188642373758",
-     "86281439B86357323386245"
-    ]
-   },
-   "bbox": [
-    -78.936,
-    -8.971,
-    -76.901,
-    -6.941
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Viru",
-     "Sanchez Carrion",
-     "Pataz",
-     "Santiago de Chuco",
-     "Bolivar"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 52.9,
-     "stations": 4.2,
-     "places": 6.7,
-     "routes": 59.7,
-     "merge": 1.8,
-     "nocar": 2.2,
-     "everyday": 1.4
-    },
-    "built": "2026-11-07T01:09:30",
-    "gate": {
-     "warn": [
-      "drive_factor_median 2.7610885385501014",
-      "fleet_range 1"
-     ]
-    },
-    "gated": "2026-11-07T02:28:11",
-    "shipped": "2026-11-07T05:46:42"
-   }
-  },
-  {
-   "order": 5273,
-   "id": "cyl",
-   "name": "Caylloma",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 509142,
-   "origin": [
-    -72.1879,
-    -16.3619
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B30825453994343",
-     "86281439B44648487270271",
-     "86281439B72283889769086",
-     "86281439B7669862240315",
-     "86281439B24627039816812",
-     "86281439B71643834845538",
-     "86281439B51394298933174",
-     "86281439B62702709218494",
-     "86281439B24532133151812"
-    ]
-   },
-   "bbox": [
-    -75.073,
-    -16.612,
-    -70.79,
-    -13.726
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Caylloma",
-     "Canchis",
-     "Chumbivilcas",
-     "Espinar",
-     "Caraveli",
-     "Castilla",
-     "Canas",
-     "Condesuyos",
-     "La Union"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 145.2,
-     "stations": 2.1,
-     "places": 5.8,
-     "routes": 152.2,
-     "merge": 6.8,
-     "nocar": 3.6,
-     "everyday": 1.9
-    },
-    "built": "2026-11-07T01:13:26",
-    "gate": {
-     "warn": [
-      "area_km2 62759.26749077477",
-      "drive_factor_median 2.3616841797309096",
-      "fleet_range 1"
-     ]
-    },
-    "gated": "2026-11-07T02:28:13",
-    "shipped": "2026-11-07T05:46:42"
-   }
-  },
-  {
-   "order": 5274,
-   "id": "cro",
-   "name": "Coronel Portillo",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 469177,
-   "origin": [
-    -74.5802,
-    -8.3619
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B8316055413936",
-     "86281439B41758290509877",
-     "86281439B8185732836313"
-    ]
-   },
-   "bbox": [
-    -75.948,
-    -11.448,
-    -72.12,
-    -7.262
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Coronel Portillo",
-     "Padre Abad",
-     "Atalaya"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 73.9,
-     "stations": 2.9,
-     "places": 4.3,
-     "routes": 68.4,
-     "merge": 3.0,
-     "nocar": 2.6,
-     "everyday": 1.7
-    },
-    "built": "2026-11-07T01:11:07",
-    "gate": {
-     "warn": [
-      "area_km2 87457.92965688088",
-      "top_zone_jobs_share 0.15670816492891723",
-      "drive_factor_median 2.325069660277121",
-      "road_snap_median_m 671.3",
-      "fleet_range 3"
-     ]
-    },
-    "gated": "2026-11-07T02:28:14",
-    "shipped": "2026-11-07T05:46:43"
-   }
-  },
-  {
-   "order": 5275,
-   "id": "hal",
-   "name": "Huancavelica",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 431246,
-   "origin": [
-    -74.9832,
-    -12.7828
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B45357472529308",
-     "86281439B92156205332271",
-     "86281439B42850233114855",
-     "86281439B50085873664209",
-     "86281439B71606603555549",
-     "86281439B87306376910485"
-    ]
-   },
-   "bbox": [
-    -75.81,
-    -14.13,
-    -74.27,
-    -12.36
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Huancavelica",
-     "Acobamba",
-     "Angaraes",
-     "Churcampa",
-     "Huaytara",
-     "Castrovirreyna"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 42.4,
-     "stations": 1.9,
-     "places": 4.0,
-     "routes": 49.1,
-     "merge": 2.4,
-     "nocar": 2.1,
-     "everyday": 1.5
-    },
-    "built": "2026-11-07T01:11:16",
-    "gate": {
-     "warn": [
-      "drive_factor_median 2.7610885385501014",
-      "fleet_range 1"
-     ]
-    },
-    "gated": "2026-11-07T02:28:14",
-    "shipped": "2026-11-07T05:46:43"
-   }
-  },
-  {
-   "order": 5276,
-   "id": "utc",
-   "name": "Utcubamba",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 411819,
-   "origin": [
-    -78.4452,
-    -5.7581
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B73315101481334",
-     "86281439B42703841252030",
-     "86281439B49364565182822",
-     "86281439B12993203122991",
-     "86281439B36739212274860",
-     "86281439B83606143553342",
-     "86281439B72683184025265"
-    ]
-   },
-   "bbox": [
-    -78.712,
-    -6.987,
-    -77.132,
-    -2.986
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Utcubamba",
-     "Bagua",
-     "Condorcanqui",
-     "Chachapoyas",
-     "Luya",
-     "Bongara",
-     "Rodriguez de Mendoza"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 51.9,
-     "stations": 1.7,
-     "places": 2.8,
-     "routes": 45.4,
-     "merge": 2.5,
-     "nocar": 2.9,
-     "everyday": 2.1
-    },
-    "built": "2026-11-07T01:12:09",
-    "gate": {
-     "warn": [
-      "drive_factor_median 2.8045693562372267",
-      "fleet_range 3"
-     ]
-    },
-    "gated": "2026-11-07T02:28:15",
-    "shipped": "2026-11-07T05:46:44"
-   }
-  },
-  {
-   "order": 5277,
-   "id": "anh",
-   "name": "Andahuaylas",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 410795,
-   "origin": [
-    -73.3925,
-    -13.6572
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B76349531023919",
-     "86281439B95631648955536",
-     "86281439B64035093047752",
-     "86281439B97750669772673",
-     "86281439B92095517476211",
-     "86281439B32616400473033",
-     "86281439B67377486852449"
-    ]
-   },
-   "bbox": [
-    -73.847,
-    -14.843,
-    -72.051,
-    -13.171
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Andahuaylas",
-     "Abancay",
-     "Chincheros",
-     "Cotabambas",
-     "Aymaraes",
-     "Grau",
-     "Antabamba"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 43.1,
-     "stations": 1.9,
-     "places": 3.8,
-     "routes": 39.1,
-     "merge": 2.6,
-     "nocar": 2.4,
-     "everyday": 1.7
-    },
-    "built": "2026-11-07T01:14:28",
-    "gate": {
-     "warn": [
-      "drive_factor_median 2.893595944171761",
-      "fleet_range 1"
-     ]
-    },
-    "gated": "2026-11-07T02:28:16",
-    "shipped": "2026-11-07T05:46:44"
-   }
-  },
-  {
-   "order": 5278,
-   "id": "mpo",
-   "name": "Morropon",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 410446,
-   "origin": [
-    -80.1623,
-    -5.0938
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B77649611838615",
-     "86281439B3265311261772",
-     "86281439B18343164378490"
-    ]
-   },
-   "bbox": [
-    -80.364,
-    -5.97,
-    -79.21,
-    -4.285
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Morropon",
-     "Ayabaca",
-     "Huancabamba"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 31.5,
-     "stations": 1.6,
-     "places": 3.4,
-     "routes": 25.2,
-     "merge": 1.8,
-     "nocar": 2.0,
-     "everyday": 1.4
-    },
-    "built": "2026-11-07T01:13:53",
-    "gate": {
-     "warn": [
-      "drive_factor_median 2.893595944171761",
-      "fleet_range 3"
-     ]
-    },
-    "gated": "2026-11-07T02:28:16",
-    "shipped": "2026-11-07T05:46:45"
-   }
-  },
-  {
-   "order": 5279,
-   "id": "lco",
-   "name": "La Convencion",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "PER"
-   ],
-   "iso2": "PE",
-   "people": 409689,
-   "origin": [
-    -72.6989,
-    -12.8727
-   ],
-   "tz": "America/Lima",
-   "utc_offset": -5,
-   "extracts": [
-    "south-america/peru"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "PER": [
-     "86281439B48996208982152",
-     "86281439B1534497598484",
-     "86281439B39408402026891"
-    ]
-   },
-   "bbox": [
-    -74.581,
-    -13.477,
-    -71.946,
-    -11.212
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "La Convencion",
-     "Huanta",
-     "La Mar"
-    ]
-   },
-   "run": {
-    "run_batch": "20261107-000313",
-    "steps": {
-     "build": 57.0,
-     "stations": 1.5,
-     "places": 3.4,
-     "routes": 65.7,
-     "merge": 2.8,
-     "nocar": 2.5,
-     "everyday": 1.5
-    },
-    "built": "2026-11-07T01:14:26",
-    "gate": {
-     "warn": [
-      "area_km2 40215.78992752669",
-      "top_zone_jobs_share 0.11401090585565396",
-      "drive_factor_median 3.128723206238592",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-07T01:40:56",
-    "gated": "2026-11-07T02:41:27",
-    "shipped": "2026-11-07T05:46:46"
-   },
-   "gate_relax": {
-    "drive_factor_median": "T-2695: roads wind round the ground: Tumaco's mangrove estuaries and islands, Iquitos with no road out (rivers only), the Cordillera Blanca's valleys at Huaraz, the Urubamba gorge at Quillabamba, Quito's long valley cut by ravines"
    }
   },
   {
@@ -439257,6 +437273,1390 @@
     },
     "shipped": "2026-12-10T19:56:35"
    }
+  },
+  {
+   "order": 6571,
+   "id": "tji",
+   "name": "Trujillo",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 1704347,
+   "origin": [
+    -79.0047,
+    -8.0777
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B80561874516771",
+     "86281439B60476418673944",
+     "86281439B48399127015258",
+     "86281439B7526528114387",
+     "86281439B60553408093746",
+     "86281439B3188642373758",
+     "86281439B8302617209197",
+     "86281439B76947314697902",
+     "86281439B86357323386245"
+    ]
+   },
+   "bbox": [
+    -79.466,
+    -8.653,
+    -76.901,
+    -6.941
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Trujillo",
+     "Sanchez Carrion",
+     "Ascope",
+     "Otuzco",
+     "Pataz",
+     "Santiago de Chuco",
+     "Gran Chimu",
+     "Julcan",
+     "Bolivar"
+    ]
+   }
+  },
+  {
+   "order": 6572,
+   "id": "pbm",
+   "name": "Piura",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 1462566,
+   "origin": [
+    -80.66,
+    -5.191
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B64681536728505",
+     "86281439B77649611838615",
+     "86281439B3265311261772",
+     "86281439B18343164378490",
+     "86281439B13089313750619"
+    ]
+   },
+   "bbox": [
+    -81.192,
+    -6.372,
+    -79.21,
+    -4.285
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Piura",
+     "Morropon",
+     "Ayabaca",
+     "Huancabamba",
+     "Sechura"
+    ]
+   }
+  },
+  {
+   "order": 6573,
+   "id": "jlc",
+   "name": "Juliaca",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 1447373,
+   "origin": [
+    -70.1249,
+    -15.4834
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B54364439373802",
+     "86281439B67596976235519",
+     "86281439B97572959999904",
+     "86281439B39141147012266",
+     "86281439B79480017417132",
+     "86281439B63963563505699",
+     "86281439B70453073553936",
+     "86281439B3458988471442",
+     "86281439B8131486322955",
+     "86281439B32032082656225",
+     "86281439B39417167218696",
+     "86281439B12853794750589",
+     "86281439B17280612130391",
+     "86281439B65493313696262",
+     "86281439B65851578200644"
+    ]
+   },
+   "bbox": [
+    -72.428,
+    -17.295,
+    -68.653,
+    -11.034
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "San Roman",
+     "Puno",
+     "Tambopata",
+     "Azangaro",
+     "Chucuito",
+     "Carabaya",
+     "El Collao",
+     "Melgar",
+     "Huancane",
+     "Sandia",
+     "Lampa",
+     "Yunguyo",
+     "San Antonio de Putina",
+     "Manu",
+     "Moho"
+    ]
+   }
+  },
+  {
+   "order": 6574,
+   "id": "hca",
+   "name": "Huancayo",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 1368999,
+   "origin": [
+    -75.2036,
+    -12.0891
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B94179749418482",
+     "86281439B45357472529308",
+     "86281439B39213190692953",
+     "86281439B89843532498987",
+     "86281439B91012352076021",
+     "86281439B55611133848114",
+     "86281439B60815042130101",
+     "86281439B42850233114855",
+     "86281439B92156205332271",
+     "86281439B50085873664209",
+     "86281439B56200314379174",
+     "86281439B69891072008043",
+     "86281439B71606603555549",
+     "86281439B87306376910485"
+    ]
+   },
+   "bbox": [
+    -76.519,
+    -14.13,
+    -74.27,
+    -10.727
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Huancayo",
+     "Huancavelica",
+     "Tarma",
+     "Jauja",
+     "Tayacaja",
+     "Chupaca",
+     "Concepcion",
+     "Angaraes",
+     "Acobamba",
+     "Churcampa",
+     "Yauli",
+     "Junin",
+     "Huaytara",
+     "Castrovirreyna"
+    ]
+   }
+  },
+  {
+   "order": 6575,
+   "id": "tpo",
+   "name": "Tarapoto",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 1282580,
+   "origin": [
+    -76.3484,
+    -6.4957
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B4761836687342",
+     "86281439B99905701957938",
+     "86281439B49407103225288",
+     "86281439B55224927366475",
+     "86281439B97947490233761",
+     "86281439B42687599219853",
+     "86281439B19525046252167",
+     "86281439B62722708065748",
+     "86281439B21945192230195",
+     "86281439B24501043658018",
+     "86281439B32206092239911",
+     "86281439B18288209632206",
+     "86281439B12799779720524"
+    ]
+   },
+   "bbox": [
+    -78.19,
+    -8.796,
+    -74.5,
+    -1.781
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "San Martin",
+     "Alto Amazonas",
+     "Rioja",
+     "Moyobamba",
+     "Lamas",
+     "Tocache",
+     "Datem del MaraÃ±on",
+     "Mariscal Caceres",
+     "Bellavista",
+     "Ucayali",
+     "Picota",
+     "El Dorado",
+     "Huallaga"
+    ]
+   }
+  },
+  {
+   "order": 6576,
+   "id": "ccy",
+   "name": "Chiclayo",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 1231924,
+   "origin": [
+    -79.8403,
+    -6.7552
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B7276941823371",
+     "86281439B1064179091614",
+     "86281439B15952287038744",
+     "86281439B86274987783552"
+    ]
+   },
+   "bbox": [
+    -79.942,
+    -7.637,
+    -79.121,
+    -5.976
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Chiclayo",
+     "Pacasmayo",
+     "FerreÃ±afe",
+     "Chepen"
+    ]
+   }
+  },
+  {
+   "order": 6577,
+   "id": "cbw",
+   "name": "Cusco",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 1175646,
+   "origin": [
+    -71.9867,
+    -13.5263
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B18210308777345",
+     "86281439B28575146552042",
+     "86281439B44648487270271",
+     "86281439B72283889769086",
+     "86281439B1367773994122",
+     "86281439B75585445771905",
+     "86281439B7669862240315",
+     "86281439B22932308486268",
+     "86281439B72784044291382",
+     "86281439B51394298933174",
+     "86281439B31235431009642",
+     "86281439B20943617264122"
+    ]
+   },
+   "bbox": [
+    -72.773,
+    -15.458,
+    -70.345,
+    -12.507
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Cusco",
+     "Quispicanchi",
+     "Canchis",
+     "Chumbivilcas",
+     "Urubamba",
+     "Calca",
+     "Espinar",
+     "Anta",
+     "Paucartambo",
+     "Canas",
+     "Paruro",
+     "Acomayo"
+    ]
+   }
+  },
+  {
+   "order": 6578,
+   "id": "cjm",
+   "name": "Cajamarca",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 1128606,
+   "origin": [
+    -78.5194,
+    -7.1607
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B40930956450013",
+     "86281439B88377451939403",
+     "86281439B9641917532645",
+     "86281439B2923505587581",
+     "86281439B17410503992322",
+     "86281439B40192866337915",
+     "86281439B35879365662070",
+     "86281439B14604088738254",
+     "86281439B67227592108094",
+     "86281439B42243270473185",
+     "86281439B29133878873300"
+    ]
+   },
+   "bbox": [
+    -79.458,
+    -7.763,
+    -77.741,
+    -5.781
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Cajamarca",
+     "Chota",
+     "Cutervo",
+     "Cajabamba",
+     "Celendin",
+     "Hualgayoc",
+     "San Marcos",
+     "San Miguel",
+     "Santa Cruz",
+     "Contumaza",
+     "San Pablo"
+    ]
+   }
+  },
+  {
+   "order": 6579,
+   "id": "hco",
+   "name": "Huánuco",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 1060952,
+   "origin": [
+    -76.2437,
+    -9.9305
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B77325652799034",
+     "86281439B17589046188801",
+     "86281439B9789876914090",
+     "86281439B19526712257024",
+     "86281439B62958263432420",
+     "86281439B39001468378373",
+     "86281439B96398327811884",
+     "86281439B96842651539960",
+     "86281439B88138122201247",
+     "86281439B79101978264301",
+     "86281439B56657051022034",
+     "86281439B41621224509593",
+     "86281439B71968127202284",
+     "86281439B62210146896152"
+    ]
+   },
+   "bbox": [
+    -77.317,
+    -11.156,
+    -74.131,
+    -8.305
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Huanuco",
+     "Leoncio Prado",
+     "Pasco",
+     "Oxapampa",
+     "Ambo",
+     "Pachitea",
+     "Huamalies",
+     "Puerto Inca",
+     "Daniel Alcides Carrion",
+     "Dos de Mayo",
+     "MaraÃ±on",
+     "Yarowilca",
+     "Lauricocha",
+     "Huacaybamba"
+    ]
+   }
+  },
+  {
+   "order": 5259,
+   "id": "ica",
+   "name": "Ica",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 1034340,
+   "origin": [
+    -75.7295,
+    -14.0661
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B40725623046053",
+     "86281439B74998142298356",
+     "86281439B1957856782963",
+     "86281439B61745843991716",
+     "86281439B29793620655674"
+    ]
+   },
+   "bbox": [
+    -76.398,
+    -15.443,
+    -74.646,
+    -12.965
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Ica",
+     "Chincha",
+     "Pisco",
+     "Nasca",
+     "Palpa"
+    ]
+   },
+   "run": {
+    "run_batch": "20261107-000313",
+    "steps": {
+     "build": 84.9,
+     "stations": 1.6,
+     "places": 5.0,
+     "routes": 38.1,
+     "merge": 2.1,
+     "nocar": 3.0,
+     "everyday": 3.4
+    },
+    "built": "2026-11-07T01:01:44",
+    "gate": {
+     "warn": []
+    },
+    "gated": "2026-11-07T02:28:05",
+    "shipped": "2026-11-07T05:46:34"
+   }
+  },
+  {
+   "order": 6580,
+   "id": "sjv",
+   "name": "Sullana",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 928246,
+   "origin": [
+    -80.6771,
+    -4.8913
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B8738296483293",
+     "86281439B11077659062931",
+     "86281439B38323615258078",
+     "86281439B31634859634019",
+     "86281439B62474480123859",
+     "86281439B49517942967283"
+    ]
+   },
+   "bbox": [
+    -81.338,
+    -5.388,
+    -80.127,
+    -3.382
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Sullana",
+     "Tumbes",
+     "Talara",
+     "Paita",
+     "Zarumilla",
+     "Contralmirante Villar"
+    ]
+   }
+  },
+  {
+   "order": 6581,
+   "id": "sjz",
+   "name": "Satipo",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 895604,
+   "origin": [
+    -74.5296,
+    -11.3227
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B96037862179795",
+     "86281439B48996208982152",
+     "86281439B40126444259692",
+     "86281439B1534497598484",
+     "86281439B39408402026891"
+    ]
+   },
+   "bbox": [
+    -75.671,
+    -13.477,
+    -71.946,
+    -10.653
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Satipo",
+     "La Convencion",
+     "Chanchamayo",
+     "Huanta",
+     "La Mar"
+    ]
+   },
+   "gate_relax": {
+    "drive_factor_median": "T-2695: roads wind round the ground: Tumaco's mangrove estuaries and islands, Iquitos with no road out (rivers only), the Cordillera Blanca's valleys at Huaraz, the Urubamba gorge at Quillabamba, Quito's long valley cut by ravines (carried by a replan from lco, which shared 3 of this zone's 5 units)"
+   }
+  },
+  {
+   "order": 6582,
+   "id": "jba",
+   "name": "Jaén",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 829832,
+   "origin": [
+    -78.8107,
+    -5.7014
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B77742651017236",
+     "86281439B246740541536",
+     "86281439B73315101481334",
+     "86281439B42703841252030",
+     "86281439B49364565182822",
+     "86281439B12993203122991",
+     "86281439B36739212274860",
+     "86281439B72683184025265",
+     "86281439B83606143553342"
+    ]
+   },
+   "bbox": [
+    -79.421,
+    -6.987,
+    -77.132,
+    -2.986
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Jaen",
+     "San Ignacio",
+     "Utcubamba",
+     "Bagua",
+     "Condorcanqui",
+     "Chachapoyas",
+     "Luya",
+     "Rodriguez de Mendoza",
+     "Bongara"
+    ]
+   }
+  },
+  {
+   "order": 6583,
+   "id": "cbz",
+   "name": "Chimbote",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 769687,
+   "origin": [
+    -78.5262,
+    -9.1256
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B85206486043179",
+     "86281439B2009584770590",
+     "86281439B42439705570298",
+     "86281439B24455260096548",
+     "86281439B95280421583989",
+     "86281439B61855714757276"
+    ]
+   },
+   "bbox": [
+    -78.936,
+    -10.612,
+    -77.55,
+    -8.05
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Santa",
+     "Viru",
+     "Casma",
+     "Huarmey",
+     "Pallasca",
+     "Corongo"
+    ]
+   },
+   "gate_relax": {
+    "drive_factor_median": "T-2695: roads wind round the ground: Tumaco's mangrove estuaries and islands, Iquitos with no road out (rivers only), the Cordillera Blanca's valleys at Huaraz, the Urubamba gorge at Quillabamba, Quito's long valley cut by ravines (carried by a replan from huz, which shared 1 of this zone's 6 units)"
+   }
+  },
+  {
+   "order": 5264,
+   "id": "hax",
+   "name": "Huaura",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 650624,
+   "origin": [
+    -77.6051,
+    -11.1109
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B29242066404010",
+     "86281439B90412746256760",
+     "86281439B29685222960103",
+     "86281439B90179461715440",
+     "86281439B2149944224824"
+    ]
+   },
+   "bbox": [
+    -77.887,
+    -11.694,
+    -76.457,
+    -10.274
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Huaura",
+     "Huaral",
+     "Barranca",
+     "Oyon",
+     "Cajatambo"
+    ]
+   },
+   "run": {
+    "run_batch": "20261107-000313",
+    "steps": {
+     "build": 38.6,
+     "stations": 2.1,
+     "places": 5.9,
+     "routes": 37.9,
+     "merge": 1.6,
+     "nocar": 2.2,
+     "everyday": 2.1
+    },
+    "built": "2026-11-07T01:03:21",
+    "gate": {
+     "warn": [
+      "drive_factor_median 2.0200555277086965"
+     ]
+    },
+    "gated": "2026-11-07T02:28:09",
+    "shipped": "2026-11-07T05:46:37"
+   }
+  },
+  {
+   "order": 5274,
+   "id": "cro",
+   "name": "Coronel Portillo",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 621279,
+   "origin": [
+    -74.5802,
+    -8.3619
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B8316055413936",
+     "86281439B41758290509877",
+     "86281439B8185732836313"
+    ]
+   },
+   "bbox": [
+    -75.948,
+    -11.448,
+    -72.12,
+    -7.262
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Coronel Portillo",
+     "Padre Abad",
+     "Atalaya"
+    ]
+   },
+   "run": {
+    "run_batch": "20261107-000313",
+    "steps": {
+     "build": 73.9,
+     "stations": 2.9,
+     "places": 4.3,
+     "routes": 68.4,
+     "merge": 3.0,
+     "nocar": 2.6,
+     "everyday": 1.7
+    },
+    "built": "2026-11-07T01:11:07",
+    "gate": {
+     "warn": [
+      "area_km2 87457.92965688088",
+      "top_zone_jobs_share 0.15670816492891723",
+      "drive_factor_median 2.325069660277121",
+      "road_snap_median_m 671.3",
+      "fleet_range 3"
+     ]
+    },
+    "gated": "2026-11-07T02:28:14",
+    "shipped": "2026-11-07T05:46:43"
+   }
+  },
+  {
+   "order": 6584,
+   "id": "hra",
+   "name": "Huaraz",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 574429,
+   "origin": [
+    -77.5238,
+    -9.5158
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B31428964114351",
+     "86281439B67928144642776",
+     "86281439B99310220517112",
+     "86281439B81908215942962",
+     "86281439B67590334790867",
+     "86281439B22456830614745",
+     "86281439B64426099138433",
+     "86281439B24717538266370",
+     "86281439B99207527213324",
+     "86281439B88732567790180",
+     "86281439B49389172682123",
+     "86281439B42747407392018",
+     "86281439B72862072024164",
+     "86281439B44243657118562",
+     "86281439B16913171463289"
+    ]
+   },
+   "bbox": [
+    -78.074,
+    -10.786,
+    -76.726,
+    -8.236
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Huaraz",
+     "Huari",
+     "Yungay",
+     "Huaylas",
+     "Carhuaz",
+     "Sihuas",
+     "Pomabamba",
+     "Bolognesi",
+     "Mariscal Luzuriaga",
+     "Recuay",
+     "Carlos Fermin Fitzcarrald",
+     "Antonio Raymondi",
+     "Ocros",
+     "Asuncion",
+     "Aija"
+    ]
+   },
+   "gate_relax": {
+    "drive_factor_median": "T-2695: roads wind round the ground: Tumaco's mangrove estuaries and islands, Iquitos with no road out (rivers only), the Cordillera Blanca's valleys at Huaraz, the Urubamba gorge at Quillabamba, Quito's long valley cut by ravines (carried by a replan from huz, which shared 15 of this zone's 15 units)"
+   }
+  },
+  {
+   "order": 5263,
+   "id": "mbh",
+   "name": "Maynas",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 565463,
+   "origin": [
+    -73.4087,
+    -3.7497
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B40534422566691",
+     "86281439B43857057528938"
+    ]
+   },
+   "bbox": [
+    -75.781,
+    -5.146,
+    -69.949,
+    -0.639
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Maynas",
+     "Mariscal Ramon Castilla"
+    ]
+   },
+   "run": {
+    "run_batch": "20261107-000313",
+    "steps": {
+     "build": 94.5,
+     "stations": 2.3,
+     "places": 3.0,
+     "routes": 107.6,
+     "merge": 1.5,
+     "nocar": 2.7,
+     "everyday": 1.6
+    },
+    "built": "2026-11-07T01:05:20",
+    "gate": {
+     "warn": [
+      "area_km2 114384.62302108675",
+      "drive_factor_median 4.552265403793883",
+      "road_snap_median_m 36371.0",
+      "fleet_range 3"
+     ]
+    },
+    "parked": "2026-11-07T01:27:53",
+    "gated": "2026-11-07T02:41:26",
+    "shipped": "2026-11-07T05:46:36"
+   },
+   "gate_relax": {
+    "drive_factor_median": "T-2695: roads wind round the ground: Tumaco's mangrove estuaries and islands, Iquitos with no road out (rivers only), the Cordillera Blanca's valleys at Huaraz, the Urubamba gorge at Quillabamba, Quito's long valley cut by ravines"
+   }
+  },
+  {
+   "order": 5268,
+   "id": "tcn",
+   "name": "Tacna",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 540475,
+   "origin": [
+    -70.2453,
+    -17.9914
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B72337675709954",
+     "86281439B75431659471329",
+     "86281439B75994563843922",
+     "86281439B54708928525670",
+     "86281439B21973804686801",
+     "86281439B57455266090466"
+    ]
+   },
+   "bbox": [
+    -71.491,
+    -18.35,
+    -69.468,
+    -16.462
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Tacna",
+     "Ilo",
+     "Mariscal Nieto",
+     "Jorge Basadre",
+     "Candarave",
+     "Tarata"
+    ]
+   },
+   "run": {
+    "run_batch": "20261107-000313",
+    "steps": {
+     "build": 41.8,
+     "stations": 2.0,
+     "places": 4.4,
+     "routes": 44.1,
+     "merge": 1.4,
+     "nocar": 2.5,
+     "everyday": 1.5
+    },
+    "built": "2026-11-07T01:12:44",
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.13393401256477802"
+     ]
+    },
+    "gated": "2026-11-07T02:28:12",
+    "shipped": "2026-11-07T05:46:39"
+   }
+  },
+  {
+   "order": 5277,
+   "id": "anh",
+   "name": "Andahuaylas",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 465917,
+   "origin": [
+    -73.3925,
+    -13.6572
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B76349531023919",
+     "86281439B95631648955536",
+     "86281439B97750669772673",
+     "86281439B64035093047752",
+     "86281439B92095517476211",
+     "86281439B32616400473033",
+     "86281439B67377486852449"
+    ]
+   },
+   "bbox": [
+    -73.847,
+    -14.843,
+    -72.051,
+    -13.171
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Andahuaylas",
+     "Abancay",
+     "Cotabambas",
+     "Chincheros",
+     "Aymaraes",
+     "Grau",
+     "Antabamba"
+    ]
+   },
+   "run": {
+    "run_batch": "20261107-000313",
+    "steps": {
+     "build": 43.1,
+     "stations": 1.9,
+     "places": 3.8,
+     "routes": 39.1,
+     "merge": 2.6,
+     "nocar": 2.4,
+     "everyday": 1.7
+    },
+    "built": "2026-11-07T01:14:28",
+    "gate": {
+     "warn": [
+      "drive_factor_median 2.893595944171761",
+      "fleet_range 1"
+     ]
+    },
+    "gated": "2026-11-07T02:28:16",
+    "shipped": "2026-11-07T05:46:44"
+   }
+  },
+  {
+   "order": 6585,
+   "id": "lma",
+   "name": "Lambayeque",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 400700,
+   "origin": [
+    -79.9156,
+    -6.7065
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B97940066257739"
+    ]
+   },
+   "bbox": [
+    -81.07,
+    -7.349,
+    -79.402,
+    -5.48
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Lambayeque"
+    ]
+   }
+  },
+  {
+   "order": 6586,
+   "id": "ccb",
+   "name": "Cañete",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 291484,
+   "origin": [
+    -76.353,
+    -13.0605
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B38197042578648",
+     "86281439B83806750890504"
+    ]
+   },
+   "bbox": [
+    -76.791,
+    -13.356,
+    -75.507,
+    -11.984
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "CaÃ±ete",
+     "Yauyos"
+    ]
+   }
+  },
+  {
+   "order": 6587,
+   "id": "ccf",
+   "name": "Chivay",
+   "kind": "zone",
+   "status": "planned",
+   "region": "world",
+   "countries": [
+    "PER"
+   ],
+   "iso2": "PE",
+   "people": 290370,
+   "origin": [
+    -72.1879,
+    -16.3619
+   ],
+   "tz": "America/Lima",
+   "utc_offset": -5,
+   "extracts": [
+    "south-america/peru"
+   ],
+   "archetype": "C",
+   "module": "admin_totals",
+   "units": {
+    "PER": [
+     "86281439B30825453994343",
+     "86281439B24627039816812",
+     "86281439B71643834845538",
+     "86281439B62702709218494",
+     "86281439B24532133151812"
+    ]
+   },
+   "bbox": [
+    -75.073,
+    -16.612,
+    -70.845,
+    -14.633
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Caylloma",
+     "Caraveli",
+     "Castilla",
+     "Condesuyos",
+     "La Union"
+    ]
+   }
   }
  ],
  "dropped": [
@@ -485558,217 +484958,202 @@
    }
   },
   "PER": {
-   "built": "2026-11-06",
+   "built": "2026-12-11",
    "task": "T-2695",
-   "rule": "free units at or over 0 people a km2 (or holding 400,000) with 100,000 people within 150 km of their centre (T-1191), grouped in their region until each zone holds 500,000 (or 100,000 over 100,000 km2): under 100,000 into the zone it travels with most, then a neighbour keeping both within 1,500,000 that is a travel partner (50% of its biggest partner's travel), else one making a compact zone (75% of its convex hull, or within 0.05 of the bigger part's) unless both hold an urban centre of 100,000 (T-1191), partners first, each by nearest people centre, whose union wraps no zone, metro or pack (T-1140, T-1087); under 400,000 another region's passing neighbour when its own region has none; nothing passing, it stays; islands the most populous zone within 150 km (10 km from 100,000); then each zone still wrapping one cut across it and its halves regrouped; travel by gravity on GHSL people (20 km cells, within 200 km); unbuilt metros first take touching units under 100,000 whose biggest partner they are, when the grown metro wraps nothing new (T-1191)",
-   "kept": [],
+   "rule": "free units at or over 0 people a km2 (or holding 400,000) with 100,000 people within 150 km of their centre (T-1191), grouped in their region until each zone holds 500,000 (or 100,000 over 100,000 km2): under 100,000 into the zone it travels with most, then a neighbour keeping both within 1,500,000 that is a travel partner (50% of its biggest partner's travel), else one making a compact zone (75% of its convex hull, or within 0.05 of the bigger part's; its people's ground detour within 0.30 of the flatter part's, T-4687) unless both hold an urban centre of 100,000 (T-1191), partners first, each by nearest people centre, whose union wraps no zone, metro or pack (T-1140, T-1087); under 400,000 another region's passing neighbour when its own region has none; nothing passing, it stays; islands the most populous zone within 150 km (10 km from 100,000); then each zone still wrapping one sheds a small arm that has a home, else is cut across it and its halves regrouped (T-1375); travel by gravity on GHSL people (20 km cells, within 200 km)",
+   "kept": [
+    "hma"
+   ],
    "dead": [
     {
      "unit": "86281439B73301228794049",
      "name": "Purus",
-     "people": 5617,
-     "within_reach": 17008
+     "people": 3043,
+     "within_reach": 13913
     },
     {
      "unit": "86281439B15199345066694",
      "name": "Tahuamanu",
-     "people": 18450,
-     "within_reach": 40137
+     "people": 12822,
+     "within_reach": 34536
     },
     {
      "unit": "86281439B27227740990867",
      "name": "Loreto",
-     "people": 78153,
-     "within_reach": 39372
+     "people": 79334,
+     "within_reach": 39521
     },
     {
      "unit": "86281439B99020092108711",
      "name": "Putumayo",
-     "people": 11798,
-     "within_reach": 41288
+     "people": 12160,
+     "within_reach": 26191
     },
     {
      "unit": "86281439B4409689759703",
      "name": "Requena",
-     "people": 77999,
-     "within_reach": 93805
+     "people": 65452,
+     "within_reach": 78790
     }
    ],
    "merges": [
-    "Aija (6,982) joins Huaraz (biggest partner, shared border 75 km)",
-    "Cajatambo (6,986) joins Oyon (biggest partner that wraps nothing, shared border 55 km)",
-    "Candarave (7,092) joins Tarata (biggest partner that wraps nothing, shared border 71 km)",
-    "Jorge Basadre (7,436) joins Tacna (biggest partner, shared border 82 km)",
-    "Corongo (7,436) joins Santa (biggest partner, shared border 18 km)",
-    "Asuncion (8,141) joins Carlos Fermin Fitzcarrald (biggest partner, shared border 26 km)",
-    "Huanca Sancos (10,558) joins Victor Fajardo (biggest partner, shared border 121 km)",
-    "Paucar del Sara Sara (11,502) joins Parinacochas (biggest partner, shared border 127 km)",
-    "Antabamba (11,630) joins Grau (biggest partner, shared border 88 km)",
-    "Palpa (11,736) joins Ica (biggest partner, shared border 78 km)",
-    "Sucre (11,767) joins Victor Fajardo (biggest partner, shared border 48 km)",
-    "Ocros (11,991) joins Bolognesi (biggest partner, shared border 90 km)",
-    "La Union (13,157) joins Caraveli (biggest partner that wraps nothing, shared border 20 km)",
-    "Tarata (14,189) joins Tacna (biggest partner, shared border 222 km)",
-    "Antonio Raymondi (14,440) joins Huari (biggest partner, shared border 63 km)",
-    "Bolivar (15,445) joins Sanchez Carrion (biggest partner, shared border 18 km)",
-    "Condesuyos (16,585) joins Castilla (biggest partner, shared border 315 km)",
-    "Contralmirante Villar (17,265) joins Tumbes (biggest partner, shared border 91 km)",
-    "Recuay (18,003) joins Huaraz (biggest partner, shared border 70 km)",
-    "Castrovirreyna (18,156) joins Huancavelica (biggest partner, shared border 118 km)",
-    "Junin (20,656) joins Tarma (biggest partner, shared border 109 km)",
-    "Moho (20,656) joins Huancane (biggest partner, shared border 74 km)",
-    "San Pablo (21,686) joins Cajamarca (biggest partner, shared border 50 km)",
-    "Mariscal Luzuriaga (22,095) joins Pomabamba (biggest partner, shared border 65 km)",
-    "Huaytara (22,416) joins Huancavelica (biggest partner, shared border 98 km)",
-    "Huacaybamba (22,667) joins Huamalies (biggest partner, shared border 81 km)",
-    "Acomayo (23,926) joins Quispicanchi (biggest partner, shared border 58 km)",
-    "Vilcas Huaman (24,033) joins Huamanga (biggest partner, shared border 53 km)",
-    "Paruro (25,809) joins Cusco (biggest partner, shared border 38 km)",
-    "Huallaga (26,059) joins Bellavista (biggest partner, shared border 49 km)",
-    "Manu (27,007) joins Tambopata (biggest partner, shared border 513 km)",
-    "Yauyos (27,345) joins CaÃ±ete (biggest partner, shared border 158 km)",
-    "Julcan (27,456) joins Trujillo (biggest partner, shared border 12 km)",
-    "Sihuas (27,672) joins Pomabamba (biggest partner, shared border 46 km)",
-    "Contumaza (27,938) joins Cajamarca (biggest partner, shared border 60 km)",
-    "Carlos Fermin Fitzcarrald (28,537) joins Pomabamba (biggest partner, shared border 28 km)",
-    "Puerto Inca (28,703) joins Pachitea (biggest partner, shared border 60 km)",
-    "Aymaraes (28,827) joins Andahuaylas (biggest partner, shared border 117 km)",
-    "Pallasca (29,191) joins Santa (biggest partner, shared border 83 km)",
-    "Yarowilca (29,805) joins Huanuco (biggest partner, shared border 44 km)",
-    "Gran Chimu (30,201) joins Otuzco (biggest partner, shared border 79 km)",
-    "Huarmey (30,751) joins Huaraz (biggest partner, shared border 159 km)",
-    "Oyon (31,113) joins Huaura (biggest partner, shared border 185 km)",
-    "Rodriguez de Mendoza (31,956) joins Chachapoyas (biggest partner, shared border 104 km)",
-    "Grau (33,424) joins Cotabambas (biggest partner, shared border 120 km)",
-    "Cangallo (34,319) joins Huamanga (biggest partner, shared border 115 km)",
-    "Yauli (34,653) joins Tarma (biggest partner, shared border 98 km)",
-    "Canas (35,219) joins Canchis (biggest partner, shared border 100 km)",
-    "MaraÃ±on (35,760) joins Leoncio Prado (biggest partner, shared border 61 km)",
-    "Lauricocha (36,344) joins Huanuco (biggest partner, shared border 75 km)",
-    "Bongara (36,420) joins Utcubamba (biggest partner, shared border 76 km)",
-    "Santa Cruz (41,019) joins Hualgayoc (biggest partner that wraps nothing, shared border 17 km)",
-    "Yunguyo (42,625) joins Chucuito (biggest partner, shared border 41 km)",
-    "Churcampa (43,107) joins Acobamba (biggest partner, shared border 59 km)",
-    "Victor Fajardo (44,516) joins Huamanga (biggest partner, shared border 161 km)",
-    "Bolognesi (45,452) joins Huari (biggest partner that wraps nothing, shared border 35 km)",
-    "Luya (45,957) joins Chachapoyas (biggest partner, shared border 116 km)",
-    "Carhuaz (46,728) joins Huaraz (biggest partner, shared border 63 km)",
-    "San Miguel (48,165) joins Cajamarca (biggest partner, shared border 113 km)",
-    "Casma (48,659) joins Santa (biggest partner, shared border 57 km)",
-    "Mariscal Caceres (48,783) joins Bellavista (biggest partner, shared border 240 km)",
-    "Paucartambo (49,307) joins Calca (biggest partner, shared border 132 km)",
-    "El Dorado (49,842) joins Lamas (biggest partner, shared border 77 km)",
-    "Anta (50,040) joins Cusco (biggest partner, shared border 54 km)",
-    "Parinacochas (51,368) joins Lucanas (biggest partner, shared border 185 km)",
-    "Chincheros (51,598) joins Andahuaylas (biggest partner, shared border 68 km)",
-    "San Marcos (51,659) joins Cajamarca (biggest partner, shared border 48 km)",
-    "Ambo (52,234) joins Huanuco (biggest partner, shared border 93 km)",
-    "Chupaca (52,861) joins Huancayo (biggest partner, shared border 84 km)",
-    "Concepcion (53,077) joins Huancayo (biggest partner, shared border 170 km)",
-    "Lampa (53,265) joins San Roman (biggest partner, shared border 156 km)",
-    "Picota (54,175) joins Bellavista (biggest partner, shared border 111 km)",
-    "Huaylas (54,672) joins Yungay (biggest partner, shared border 84 km)",
-    "Dos de Mayo (55,685) joins Huanuco (biggest partner, shared border 132 km)",
-    "Caraveli (59,944) joins Castilla (biggest partner, shared border 213 km)",
-    "Nasca (60,189) joins Ica (biggest partner, shared border 108 km)",
-    "Condorcanqui (61,825) joins Bagua (biggest partner, shared border 194 km)",
-    "Santiago de Chuco (61,936) joins Sanchez Carrion (biggest partner, shared border 100 km)",
-    "Urubamba (62,781) joins Cusco (biggest partner, shared border 94 km)",
-    "Zarumilla (64,101) joins Tumbes (biggest partner, shared border 68 km)",
-    "Daniel Alcides Carrion (64,346) joins Pasco (biggest partner, shared border 88 km)",
-    "Espinar (66,807) joins Canchis (biggest partner, shared border 74 km)",
-    "Atalaya (69,040) joins Coronel Portillo (biggest partner, shared border 321 km)",
-    "Tocache (70,692) joins Bellavista (biggest partner, shared border 251 km)",
-    "Sandia (71,559) joins San Antonio de Putina (biggest partner, shared border 132 km)",
-    "Angaraes (71,733) joins Acobamba (biggest partner, shared border 70 km)",
-    "Melgar (73,801) joins Azangaro (biggest partner, shared border 104 km)",
-    "Jauja (74,908) joins Huancayo (biggest partner, shared border 154 km)",
-    "Padre Abad (75,601) joins Coronel Portillo (biggest partner, shared border 129 km)",
-    "Cajabamba (76,142) joins Cajamarca (biggest partner, shared border 91 km)",
-    "Ilo (76,399) joins Mariscal Nieto (biggest partner, shared border 98 km)",
-    "Huancane (77,973) joins San Roman (biggest partner, shared border 35 km)",
-    "Chumbivilcas (78,655) joins Canchis (biggest partner, shared border 118 km)",
-    "Cotabambas (81,438) joins Abancay (biggest partner, shared border 142 km)",
-    "El Collao (83,192) joins Puno (biggest partner, shared border 111 km)",
-    "Datem del MaraÃ±on (84,337) joins Alto Amazonas (biggest partner, shared border 481 km)",
-    "Ucayali (84,734) joins Bellavista (biggest partner, shared border 256 km, another region)",
-    "Sechura (91,992) joins Piura (biggest partner, shared border 122 km)",
-    "Pataz (94,448) joins Sanchez Carrion (biggest partner, shared border 91 km)",
-    "Celendin (95,180) joins Cajamarca (biggest partner, shared border 90 km)",
-    "La Mar (96,818) joins Huamanga (biggest partner, shared border 74 km)",
-    "Chepen (96,882) joins Pacasmayo (biggest partner, shared border 41 km)",
-    "Mariscal Ramon Castilla (97,939) joins Maynas (biggest partner, shared border 331 km)",
-    "Huamalies (102,425) joins Leoncio Prado (nearest centre, partner 0.71)",
-    "Pomabamba (106,611) joins Yungay (nearest centre, partner 1.00)",
-    "Tayacaja (109,086) joins Huancayo (nearest centre, none of its region passing, partner 1.00, another region)",
-    "FerreÃ±afe (109,309) joins Chiclayo (nearest centre, partner 1.00)",
-    "Quispicanchi (109,605) joins Cusco (nearest centre, partner 1.00)",
-    "Pachitea (110,284) joins Huanuco (nearest centre, partner 1.00)",
-    "Caylloma (111,260) joins Castilla (nearest centre, compact 0.70)",
-    "Oxapampa (112,055) joins Chanchamayo (nearest centre, none of its region passing, partner 1.00, another region)",
-    "Huari (117,551) joins Huaraz (every join wraps; left to the ring cut)",
-    "Ascope (118,338) joins Trujillo (nearest centre, partner 1.00)",
-    "Otuzco (120,218) joins Trujillo (nearest centre, partner 1.00)",
-    "Carabaya (122,316) joins San Antonio de Putina (nearest centre, partner 0.76)",
-    "Calca (123,968) joins Cusco (nearest centre, partner 1.00)",
-    "Lamas (124,570) joins San Martin (nearest centre, partner 1.00)",
-    "Cutervo (125,072) joins Chota (nearest centre, partner 1.00)",
-    "Huancabamba (125,728) joins Morropon (nearest centre, partner 1.00)",
-    "Lucanas (126,686) joins Huamanga (every join wraps; left to the ring cut)",
-    "Talara (128,264) joins Paita (nearest centre, partner 0.68)",
-    "Chachapoyas (130,985) joins Utcubamba (nearest centre, partner 0.68)",
-    "Bagua (133,154) joins Utcubamba (nearest centre, partner 1.00)",
-    "Huanta (139,166) joins Huamanga (every join wraps; left to the ring cut)",
-    "Ayabaca (139,177) joins Morropon (nearest centre, partner 0.81)",
-    "Hualgayoc (144,368) joins Chota (nearest centre, partner 0.86)",
-    "San Ignacio (145,336) joins Jaen (nearest centre, partner 1.00)",
-    "Pisco (148,667) joins Chincha (nearest centre, partner 1.00)",
-    "Barranca (150,768) joins Huaura (nearest centre, partner 1.00)",
-    "Tarma (157,692) joins Chanchamayo (nearest centre, compact 0.78)",
-    "Rioja (160,736) joins Moyobamba (nearest centre, partner 1.00)",
-    "Tambopata (163,611) joins San Antonio de Putina (nearest centre, partner 0.53, another region)",
-    "Mariscal Nieto (166,834) joins Tacna (nearest centre, compact 0.86, another region)",
-    "Abancay (173,341) joins Andahuaylas (nearest centre, partner 0.52)",
-    "La Convencion (173,705) joins Huamanga (every join wraps; left to the ring cut, another region)",
-    "Viru (184,073) joins Sanchez Carrion (nearest centre, compact 0.50)",
-    "Azangaro (200,387) joins San Roman (nearest centre, partner 1.00)",
-    "Pacasmayo (205,958) joins Chiclayo (smallest neighbour, none within the cap, none of its region passing, partner 1.00, another region)",
-    "Alto Amazonas (212,702) joins Moyobamba (nearest centre, partner 0.69, another region)",
-    "Acobamba (215,551) joins Huancavelica (nearest centre, partner 0.81)",
-    "Huaral (216,545) joins Huaura (nearest centre, compact 0.77)",
-    "Yungay (218,849) joins Huaraz (nearest centre, partner 1.00)",
-    "Chucuito (219,028) joins Puno (nearest centre, partner 1.00)",
-    "Castilla (234,462) joins Canchis (nearest centre, compact 0.67, another region)",
-    "Pasco (236,553) joins Huanuco (nearest centre, partner 1.00, another region)",
-    "Tumbes (248,717) joins Sullana (nearest centre, partner 0.56, another region)",
-    "Leoncio Prado (273,799) joins Huanuco (nearest centre, partner 1.00)",
-    "Paita (283,659) joins Piura (nearest centre, partner 1.00)",
-    "CaÃ±ete (290,071) joins Huancayo (nearest centre, compact 0.77, another region)",
-    "Lambayeque (311,575) joins Chiclayo (smallest neighbour, none within the cap, partner 1.00)",
-    "Jaen (338,431) joins Chota (nearest centre, compact 0.77)",
-    "Bellavista (357,949) joins San Martin (nearest centre, partner 1.00)",
-    "Chincha (390,391) joins Ica (nearest centre, partner 0.77)",
-    "Morropon (410,446) stays as it is: no neighbour is a partner or makes a compact zone",
-    "Andahuaylas (410,795) stays as it is: no zone beside it",
-    "Utcubamba (411,819) stays as it is: no zone beside it",
-    "Huancavelica (431,246) stays as it is: no zone beside it",
-    "Satipo (435,234) joins Chanchamayo (nearest centre, partner 1.00)",
-    "San Antonio de Putina (451,787) joins San Roman (nearest centre, partner 1.00)",
-    "Coronel Portillo (469,177) stays as it is: no zone beside it",
-    "ring cut 1: Huamanga wraps Andahuaylas, cut into La Convencion (3 units) and Huamanga (9)",
-    "La Convencion (409,689) stays as it is: no neighbour is a partner or makes a compact zone"
-   ],
-   "remnants": {
-    "lim": [
-     "86281439B11462215509346",
-     "86281439B90649514172231"
-    ],
-    "are": [
-     "86281439B84975100544654",
-     "86281439B92685441035465",
-     "86281439B8928059178056"
-    ]
-   }
+    "Tarata (5,732) joins Tacna (biggest partner, shared border 167 km)",
+    "Candarave (5,798) joins Tacna (biggest partner, shared border 71 km)",
+    "Aija (5,800) joins Huaraz (biggest partner, shared border 75 km)",
+    "Cajatambo (6,398) joins Oyon (biggest partner that wraps nothing, shared border 54 km)",
+    "Asuncion (6,485) joins Carlos Fermin Fitzcarrald (biggest partner, shared border 25 km)",
+    "Ocros (6,791) joins Bolognesi (biggest partner, shared border 88 km)",
+    "Corongo (7,458) joins Santa (biggest partner, shared border 18 km)",
+    "Jorge Basadre (10,415) joins Tacna (biggest partner, shared border 138 km)",
+    "Antonio Raymondi (12,539) joins Huari (biggest partner, shared border 61 km)",
+    "Castrovirreyna (14,074) joins Huancavelica (biggest partner, shared border 114 km)",
+    "Antabamba (14,364) joins Aymaraes (biggest partner, shared border 78 km)",
+    "La Union (14,449) joins Caraveli (biggest partner that wraps nothing, shared border 18 km)",
+    "Huacaybamba (15,390) joins MaraÃ±on (biggest partner, shared border 114 km)",
+    "Palpa (16,023) joins Ica (biggest partner, shared border 74 km)",
+    "Bolivar (16,128) joins Sanchez Carrion (biggest partner, shared border 17 km)",
+    "Recuay (16,841) joins Huaraz (biggest partner, shared border 67 km)",
+    "Huaytara (17,537) joins Huancavelica (biggest partner, shared border 98 km)",
+    "Yauyos (18,558) joins CaÃ±ete (biggest partner, shared border 152 km)",
+    "Lauricocha (19,480) joins Ambo (biggest partner that wraps nothing, shared border 17 km)",
+    "Mariscal Luzuriaga (20,051) joins Pomabamba (biggest partner, shared border 67 km)",
+    "Condesuyos (20,904) joins Castilla (biggest partner, shared border 303 km)",
+    "Moho (21,119) joins Huancane (biggest partner, shared border 74 km)",
+    "Oyon (21,601) joins Huaura (biggest partner, shared border 183 km)",
+    "San Pablo (21,829) joins Cajamarca (biggest partner, shared border 47 km)",
+    "Carlos Fermin Fitzcarrald (21,854) joins Pomabamba (biggest partner, shared border 29 km)",
+    "Yarowilca (21,931) joins Huanuco (biggest partner, shared border 43 km)",
+    "Acomayo (22,823) joins Quispicanchi (biggest partner, shared border 56 km)",
+    "Pallasca (24,226) joins Santa (biggest partner, shared border 82 km)",
+    "Grau (24,253) joins Cotabambas (biggest partner, shared border 73 km)",
+    "Contralmirante Villar (24,476) joins Tumbes (biggest partner, shared border 88 km)",
+    "Manu (25,199) joins Tambopata (biggest partner, shared border 505 km)",
+    "Junin (25,753) joins Tarma (biggest partner, shared border 110 km)",
+    "Sihuas (26,627) joins Pomabamba (biggest partner that wraps nothing, shared border 47 km)",
+    "Bongara (26,775) joins Utcubamba (biggest partner, shared border 73 km)",
+    "Paruro (27,238) joins Cusco (biggest partner, shared border 39 km)",
+    "Contumaza (29,335) joins Cajamarca (biggest partner, shared border 59 km)",
+    "Bolognesi (29,401) joins Huaraz (biggest partner, shared border 112 km)",
+    "Julcan (30,000) joins Trujillo (biggest partner, shared border 11 km)",
+    "Gran Chimu (30,342) joins Otuzco (biggest partner, shared border 79 km)",
+    "Huallaga (31,313) joins Bellavista (biggest partner, shared border 45 km)",
+    "Yauli (32,536) joins Tarma (biggest partner, shared border 92 km)",
+    "San Antonio de Putina (33,330) joins Azangaro (biggest partner, shared border 128 km)",
+    "Rodriguez de Mendoza (33,853) joins Chachapoyas (biggest partner, shared border 101 km)",
+    "Dos de Mayo (34,179) joins Huanuco (biggest partner, shared border 107 km)",
+    "Canas (34,262) joins Canchis (biggest partner, shared border 98 km)",
+    "Churcampa (35,009) joins Acobamba (biggest partner, shared border 58 km)",
+    "Santa Cruz (35,605) joins Hualgayoc (biggest partner that wraps nothing, shared border 16 km)",
+    "Daniel Alcides Carrion (37,261) joins Pasco (biggest partner, shared border 87 km)",
+    "Huarmey (38,334) joins Casma (biggest partner that wraps nothing, shared border 28 km)",
+    "Yunguyo (39,518) joins Chucuito (biggest partner, shared border 61 km)",
+    "Puerto Inca (42,693) joins Leoncio Prado (biggest partner, shared border 27 km)",
+    "El Dorado (43,091) joins Lamas (biggest partner, shared border 74 km)",
+    "Aymaraes (44,402) joins Andahuaylas (biggest partner, shared border 114 km)",
+    "Picota (44,574) joins San Martin (biggest partner, shared border 69 km)",
+    "MaraÃ±on (45,793) joins Leoncio Prado (biggest partner, shared border 105 km)",
+    "San Miguel (46,996) joins Cajamarca (biggest partner, shared border 111 km)",
+    "Paucartambo (47,690) joins Quispicanchi (biggest partner, shared border 142 km)",
+    "Lampa (47,943) joins San Roman (biggest partner, shared border 155 km)",
+    "Luya (48,371) joins Chachapoyas (biggest partner, shared border 110 km)",
+    "Carhuaz (50,122) joins Huaraz (biggest partner, shared border 64 km)",
+    "Huamalies (52,230) joins Huanuco (biggest partner, shared border 119 km)",
+    "Sandia (52,997) joins Azangaro (biggest partner, shared border 128 km)",
+    "San Marcos (54,623) joins Cajamarca (biggest partner, shared border 47 km)",
+    "Chincheros (54,862) joins Andahuaylas (biggest partner, shared border 65 km)",
+    "Castilla (56,163) joins Caylloma (biggest partner, shared border 251 km)",
+    "Pachitea (57,097) joins Ambo (biggest partner that wraps nothing, shared border 71 km)",
+    "Angaraes (57,716) joins Huancavelica (biggest partner, shared border 109 km)",
+    "Huaylas (57,881) joins Yungay (biggest partner, shared border 85 km)",
+    "Santiago de Chuco (58,165) joins Sanchez Carrion (biggest partner, shared border 99 km)",
+    "Anta (61,804) joins Cusco (biggest partner, shared border 53 km)",
+    "Zarumilla (62,031) joins Tumbes (biggest partner, shared border 76 km)",
+    "Concepcion (62,408) joins Jauja (biggest partner that wraps nothing, shared border 156 km)",
+    "Atalaya (64,393) joins Coronel Portillo (biggest partner, shared border 317 km)",
+    "Mariscal Ramon Castilla (64,397) joins Maynas (biggest partner, shared border 324 km)",
+    "Chupaca (66,446) joins Huancayo (biggest partner, shared border 84 km)",
+    "Espinar (67,186) joins Canchis (biggest partner, shared border 74 km)",
+    "Ucayali (67,586) joins San Martin (biggest partner that wraps nothing, shared border 215 km, another region)",
+    "Mariscal Nieto (70,342) joins Ilo (biggest partner, shared border 95 km)",
+    "Calca (70,626) joins Urubamba (biggest partner that wraps nothing, shared border 53 km)",
+    "Caraveli (72,544) joins Caylloma (biggest partner, shared border 211 km)",
+    "Melgar (72,687) joins San Roman (biggest partner that wraps nothing, shared border 115 km)",
+    "El Collao (73,958) joins Chucuito (biggest partner that wraps nothing, shared border 173 km)",
+    "Carabaya (76,730) joins Azangaro (biggest partner, shared border 273 km)",
+    "Mariscal Caceres (76,774) joins Bellavista (biggest partner, shared border 225 km)",
+    "Huari (77,466) joins Huaraz (biggest partner, shared border 107 km)",
+    "Acobamba (77,752) joins Huancavelica (biggest partner, shared border 130 km)",
+    "Chumbivilcas (79,107) joins Canchis (biggest partner, shared border 114 km)",
+    "La Mar (82,236) joins Huanta (biggest partner, shared border 85 km)",
+    "Condorcanqui (82,442) joins Bagua (biggest partner, shared border 208 km)",
+    "Cotabambas (83,003) joins Abancay (biggest partner, shared border 117 km)",
+    "Huancane (83,300) joins San Roman (biggest partner, shared border 34 km)",
+    "Pataz (84,311) joins Sanchez Carrion (biggest partner, shared border 82 km)",
+    "Tayacaja (84,963) joins Huancavelica (biggest partner, shared border 105 km)",
+    "Padre Abad (86,676) joins Coronel Portillo (biggest partner, shared border 125 km)",
+    "Datem del MaraÃ±on (87,392) joins Alto Amazonas (biggest partner, shared border 473 km)",
+    "Tocache (87,817) joins Bellavista (biggest partner, shared border 243 km)",
+    "Celendin (88,429) joins Cajamarca (biggest partner, shared border 88 km)",
+    "Cajabamba (89,659) joins Cajamarca (biggest partner, shared border 89 km)",
+    "Pomabamba (93,474) joins Yungay (biggest partner that wraps nothing, shared border 108 km)",
+    "Sechura (94,106) joins Piura (biggest partner, shared border 124 km)",
+    "Nasca (94,111) joins Ica (biggest partner, shared border 104 km)",
+    "Chepen (96,371) joins Pacasmayo (biggest partner, shared border 40 km)",
+    "Oxapampa (96,616) joins Pasco (biggest partner, shared border 100 km)",
+    "Casma (99,422) joins Santa (biggest partner, shared border 58 km)",
+    "FerreÃ±afe (116,012) joins Chiclayo (nearest centre, partner 1.00)",
+    "Hualgayoc (120,018) joins Cajamarca (nearest centre that wraps nothing, partner 1.00)",
+    "Otuzco (122,899) joins Trujillo (nearest centre, partner 1.00)",
+    "Huancabamba (123,989) joins Morropon (nearest centre, partner 1.00)",
+    "Cutervo (126,914) joins Chota (nearest centre, partner 1.00)",
+    "Ascope (127,688) joins Trujillo (nearest centre, partner 1.00)",
+    "Ayabaca (129,962) joins Morropon (nearest centre, partner 0.88)",
+    "Viru (134,255) joins Santa (nearest centre, none of its region passing, compact 0.59, another region)",
+    "Ambo (134,934) joins Huanuco (nearest centre, partner 1.00)",
+    "Moyobamba (138,798) joins Rioja (nearest centre, partner 1.00)",
+    "Lamas (140,183) joins San Martin (nearest centre, partner 1.00)",
+    "Utcubamba (141,684) joins Bagua (nearest centre, partner 0.97)",
+    "Urubamba (142,099) joins Cusco (nearest centre, partner 1.00)",
+    "Chachapoyas (147,715) joins Bagua (nearest centre, partner 0.64)",
+    "Jauja (149,276) joins Huancayo (nearest centre, partner 1.00)",
+    "San Ignacio (150,620) joins Jaen (nearest centre, partner 1.00)",
+    "Ilo (150,702) joins Tacna (nearest centre, compact 0.86, another region)",
+    "Barranca (153,505) joins Huaura (nearest centre, partner 1.00)",
+    "Paita (153,643) joins Sullana (nearest centre, partner 0.70)",
+    "Tarma (154,871) joins Huancayo (nearest centre, compact 0.75)",
+    "Talara (162,205) joins Sullana (every join wraps; left to the ring cut)",
+    "Quispicanchi (169,862) joins Cusco (nearest centre, partner 1.00)",
+    "Pisco (176,007) joins Chincha (nearest centre, partner 1.00)",
+    "Chanchamayo (180,004) joins Satipo (nearest centre, partner 1.00)",
+    "Huanta (192,311) joins La Convencion (nearest centre, compact 0.78, another region)",
+    "Tambopata (195,910) joins Azangaro (nearest centre, partner 0.57, another region)",
+    "Abancay (206,488) joins Andahuaylas (nearest centre, partner 0.60)",
+    "Yungay (210,445) joins Huaraz (nearest centre, partner 1.00)",
+    "Huaral (215,690) joins Huaura (nearest centre, compact 0.77)",
+    "Chucuito (216,220) joins Puno (nearest centre, partner 1.00)",
+    "Pacasmayo (220,387) joins Chiclayo (smallest neighbour, none within the cap, none of its region passing, partner 1.00, another region)",
+    "Leoncio Prado (224,756) joins Huanuco (nearest centre, partner 1.00)",
+    "Alto Amazonas (247,089) joins San Martin (every join wraps; left to the ring cut, another region)",
+    "Pasco (253,533) joins Huanuco (nearest centre, partner 1.00, another region)",
+    "Tumbes (261,632) joins Sullana (nearest centre, partner 1.00, another region)",
+    "Bellavista (266,829) joins San Martin (every join wraps; left to the ring cut)",
+    "Canchis (279,565) joins Cusco (nearest centre, partner 1.00)",
+    "Chota (279,675) joins Cajamarca (nearest centre, partner 1.00)",
+    "Rioja (284,785) joins San Martin (nearest centre, partner 1.00)",
+    "Caylloma (290,370) stays as it is: no neighbour is a partner or makes a compact zone",
+    "CaÃ±ete (291,484) stays as it is: no neighbour is a partner or makes a compact zone",
+    "Sanchez Carrion (332,059) joins Trujillo (smallest neighbour, none within the cap, partner 0.93)",
+    "Jaen (362,116) joins Bagua (nearest centre, none of its region passing, partner 1.00, another region)",
+    "Huancavelica (372,147) joins Huancayo (nearest centre, partner 1.00, another region)",
+    "La Convencion (396,407) joins Satipo (smallest neighbour, none within the cap, none of its region passing, compact 0.76, another region)",
+    "Lambayeque (400,700) stays as it is: no neighbour within the cap",
+    "Morropon (434,368) joins Piura (nearest centre, partner 1.00)",
+    "Puno (448,055) joins San Roman (nearest centre, partner 1.00)",
+    "Chincha (448,475) joins Ica (nearest centre, partner 1.00)",
+    "Andahuaylas (465,917) stays as it is: no zone beside it",
+    "Azangaro (480,714) joins San Roman (nearest centre, partner 1.00)",
+    "Datem del MaraÃ±on: cut in pieces by a pack, which only a regroup of its zone mends (T-3012)"
+   ]
   },
   "URY": {
    "built": "2026-11-06",
