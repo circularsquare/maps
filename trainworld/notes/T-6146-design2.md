@@ -124,3 +124,37 @@ pieces meet with the same end) and `rep_other`'s `sign` sort (~744, a copy of `n
 VERDICT: simplest for this landing. One predicate on the existing owner (`branch_track`), asked by the two writers that
 move a single on a way change; no new state. The simpler end state (pairs own the track, side joins folded in) is
 T-3137 stage c.
+
+## After run 9 (report r-568246ab: 1822 passed, 5 failed)
+
+The model holds. t4914, t3137 (a drawn, linked branch still moves) and her day-107 test pass, with no lead at 402, 458
+or 460. All 5 failures come from fixtures with the same shape: an **unlinked single whose end lies on a through
+double's centre line**, built by hand or with its joins cleared. That is a save from before joins (T-3137 C2). The
+drawing tool can't make it: a drawn single that meets a 2+ piece is `Join::Link` (`route.rs:2002`). Such an end is
+drawn on neither track, so it never had a drawn track to keep. Before, `set_way`'s join move picked the track for it;
+now `branch_track` picks by side, which is north in both fixtures. All 5 are stale fixtures. `beside_through` should
+not grow a geometry branch to keep shapes no player can draw. This is the second time a centre-line fixture has failed
+(t6022, reruns 4-9), so fix it once in each helper.
+
+- **`lanes_tests.rs` `t3164_one_way_pieces_no_train_can_use`**, last loop (`network()` calls `unjoin`, so the branch
+  north off the through double at (3500, 0) is `Auto` on the centre line): **stale expectation; update it.** An
+  unlinked branch now meets only the north track (westbound in right-hand running), so R58's badge is correct where
+  that track can't feed it. New expected values: for (right-hand, way 1) and (left-hand, way 2), `node_unusable` at the
+  branch junction (`node_near(&a, 3500.0, 0.0)`) is non-zero and every other node is 0. For (right-hand, way 2) and
+  (left-hand, way 1), every node is 0, as now. Reword the doc line "One-way branches off double track never flag a
+  node" to "A one-way branch off a through double flags its junction only where the track it meets can't feed its way
+  (an unlinked branch, R13)". Assert `!= 0` rather than guessing the IN/OUT constant.
+- **`vias_tests.rs` `single_bypass_line()`** (`one_way_bypass_routes_matching_direction_only_and_never_loops`,
+  `t6022_unreachable_waypoint_breaks_line`, `t6040_one_way_waypoint_moves_on_reverse_or_refuses`,
+  `t6040_route_cycle_blocks_wrong_way_via_loop`): **stale fixture; keep every assert.** These are waypoint tests, not
+  junction tests, and they flip one bypass both ways, so give it the ends the drawing tool would. In the helper, after
+  `t.w = w` and before `set_line_with_trains`: run `conns_tests::convert(&mut t, ja)` and `convert(&mut t, jb)`, then
+  set `d1`'s end at `ja` and `d3`'s end at `jb` to `Join::Link` in one `Op::Edge` batch. Comment: "T-6146: bypass ends
+  linked as drawn (an unlinked single on the centre line is a pre-join shape)." A linked end is exempt from
+  `beside_through`, so `way_conns` moves its pair onto the track that carries the set way, and E16 draws it there
+  (as in t3137).
+- No code change. `beside_through`, `set_way` and `way_conns` stay as in steps 1-3.
+
+**Stop rule.** Run `t3164`, `vias_tests`, then one `--full`. If an assert in the 4 waypoint tests fails after the
+fixture change, or `convert` refuses at `ja` or `jb`, stop and report test, expected, got. Don't touch
+`beside_through`.
