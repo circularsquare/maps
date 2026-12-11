@@ -2587,7 +2587,7 @@
    "order": 15,
    "id": "sai",
    "name": "Saint Petersburg",
-   "status": "planned",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "RUS"
@@ -2623,37 +2623,40 @@
     "fua": [
      750
     ],
-    "rebuilt_for": "T-5657",
+    "rebuilt_for": "T-3033",
     "hand_edit": {
      "task": "T-3033",
      "why": "Sosnovy Bor lies apart from Jaama and goes to St Petersburg; Khasavyurt city lies apart from Botlikhsky and goes to Khasavyurtovsky, with zone-names updated (khy -> Khasavyurt, boy -> Botlikh) (T-3033)"
     }
    },
    "run": {
-    "run_batch": "20261208-102238",
-    "built": "2026-12-08T15:19:59",
+    "run_batch": "20261211-013037",
+    "built": "2026-12-11T01:51:34",
     "shipped": "2026-12-09T05:12:52",
     "rebuilt_from": "shipped",
-    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261211-013037",
     "steps": {
-     "build": 350.8,
-     "stations": 1.1,
-     "places": 7.8,
-     "routes": 52.5,
-     "merge": 1.3,
-     "everyday": 1.3
+     "build": 267.3,
+     "stations": 5.2,
+     "places": 6.3,
+     "routes": 47.5,
+     "merge": 0.8,
+     "everyday": 1.1
     },
-    "gated": "2026-12-08T21:04:29",
-    "parked": "2026-12-09T02:09:57",
-    "ran_on": "e73d3498154bdf69",
+    "built_sha": {
+     "json_sha256": "fcc1cb9f6e778478fd2753c9fb1b2c0530a70818e490c669e15fd2a69c62a832",
+     "bin_sha256": "f57ccdbe3a006afaaf1314e34a3c8c754b1edbf3838ff996d5d0e5f25f602be1"
+    },
+    "built_on": "a8dc94426b6afd3c",
+    "gated": "2026-12-11T01:53:19",
     "gate": {
      "warn": [
       "fleet_range 1"
      ]
     },
     "gate_sha": {
-     "json_sha256": "067323b74a487d4a1c7cdf1a2bb2e854a9147a09f8abc798fc5566700fc62d38",
-     "bin_sha256": "23bea075ee5fa009e0a2afd4312e606cc5a55cf3f343de7d9bda1915a0740f57"
+     "json_sha256": "fcc1cb9f6e778478fd2753c9fb1b2c0530a70818e490c669e15fd2a69c62a832",
+     "bin_sha256": "f57ccdbe3a006afaaf1314e34a3c8c754b1edbf3838ff996d5d0e5f25f602be1"
     }
    }
   },
@@ -209329,7 +209332,7 @@
    "id": "khy",
    "name": "Khasavyurtovsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209381,35 +209384,38 @@
      "городской округ Южно-Сухок",
      "городской округ Хасавюрт"
     ],
-    "rebuilt_for": "T-5657",
+    "rebuilt_for": "T-3033",
     "hand_edit": {
      "task": "T-3033",
      "why": "Sosnovy Bor lies apart from Jaama and goes to St Petersburg; Khasavyurt city lies apart from Botlikhsky and goes to Khasavyurtovsky, with zone-names updated (khy -> Khasavyurt, boy -> Botlikh) (T-3033)"
     }
    },
    "run": {
-    "run_batch": "20261208-102238",
-    "built": "2026-12-08T16:25:00",
-    "gated": "2026-12-08T21:09:00",
+    "run_batch": "20261211-013037",
+    "built": "2026-12-11T01:54:54",
     "shipped": "2026-12-09T05:14:09",
     "rebuilt_from": "shipped",
-    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261211-013037",
     "steps": {
-     "build": 193.6,
-     "stations": 1.3,
-     "places": 4.3,
-     "routes": 28.7,
-     "merge": 2.2,
-     "everyday": 1.8
+     "build": 169.2,
+     "stations": 5.6,
+     "places": 2.6,
+     "routes": 19.8,
+     "merge": 0.9,
+     "everyday": 1.0
     },
-    "parked": "2026-12-09T02:10:26",
-    "ran_on": "7b76ae3a1ebe24f5",
+    "built_sha": {
+     "json_sha256": "da5df77c001ccfd4a7f8ea0ff1b56b92aa9ed98e52dd11fbf841975faf5350cc",
+     "bin_sha256": "a43696ac4ff4decbcb9c6b0eaf50ec124abc7c12657fca2ade369bf6137e63c0"
+    },
+    "built_on": "ac9013e105c3bc2a",
+    "gated": "2026-12-11T01:56:29",
     "gate": {
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "9f569c9dceaf5c2d25e65e027cc83dc4fa09be1b0342e79b830e3d8a1caefa1c",
-     "bin_sha256": "b763223ac92b538cfc797f2118f0d4e6fd4ff1239e27347a4e0b45af8b85c690"
+     "json_sha256": "da5df77c001ccfd4a7f8ea0ff1b56b92aa9ed98e52dd11fbf841975faf5350cc",
+     "bin_sha256": "a43696ac4ff4decbcb9c6b0eaf50ec124abc7c12657fca2ade369bf6137e63c0"
     }
    }
   },
