@@ -1,22 +1,21 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 8b13b35c-2a5d-433f-8464-48f309e1d61b, name trainworld orchestrator 2 (was "standby: trainworld A"), account 1, since 2026-12-11 02:10
-Updated: 2026-12-11 02:10
+Updated: 2026-12-11 02:25
 
 ## Next (what is true now; rewritten in place, history is in git)
-Running, one line per worker (stage), 02:15 (she is asleep; overnight plan below):
-- T-6118 landed d8fb6539c (c512). NYC figure diff running (artifacts/trainworld/scratch/fd6118/run.sh; done.txt when finished; compare lines_before.csv and lines_after.csv: lines on singles every train uses one way go up, double-only lines shouldn't move). Tell her the odd old number: settle.rs clamp_auto clamps whenever a line asks no more than its limit and counts trains back to back, so a headway line under its limit can lose a train (notes/T-6118-diagnosis.md 2).
-- t6111 (Neon, T-6111 ghost crossing links, core): building design round 3 (top of notes/T-6111-plan.md, committed). Told 02:15 to stop rerunning t5121_s4 (spinning). Lands before t6107 (both change clockClient.ts and exact_tests.rs t4897; t6107 told). Landing B of T-6080 waits for it (bundle_ways.rs, save.rs). String to list to her: toolNotes.linkLoadNotice "Some lines changed track without a crossover, and no crossover fit there, so they stopped running." Code-written review was done; its fixes came from design rounds, so write any further call atop the plan BEFORE resuming (the close check reads master's plan; that refused T-5881 and T-6118 tonight).
-- t6107 (Neon, T-6107 delete the dead part-built line model, core): review PASS, finished (report r-5f119a27, unread): land it now (`agent-tree.mjs finish t6107 ... --change delete`); t6111 then rebases over it (both change clockClient.ts ClockClient and exact_tests.rs t4897; t6107 was told t6111 lands first, so tell t6111 instead). T-6110 after it.
-- Background jobs of orchestrator 22: the NYC figure diff for T-6118 (`sh artifacts/trainworld/scratch/fd6118/run.sh`, makes trees fd6118a/fd6118b and removes them; done.txt when finished; the successor reads lines_before.csv vs lines_after.csv and tells her the lines that move most). Helper plan-t6120-t6123 (Opus subagent in orchestrator 22's tab) writes notes/T-6120-plan.md and T-6123-plan.md; orchestrator 22 forwards its report.
-- Tree t6115 made with brief (artifacts/trainworld/scratch/orchestrator/brief-t6115.md); launch refused: t6111 holds ends.rs opened_spreads. Launch it right after t6111 lands, beside T-6080 landing B.
-- plan-t6120-t6123 (Opus helper, 02:30) -> notes/T-6120-plan.md and T-6123-plan.md; then Neon checks.
-- Up next: T-6080 (landing B: copy when laid + T-6108 L2, ~95 min Neon, her yes on -31; after t6111 lands), T-6115 (P1), T-6070 after T-6115. Plans still needed: T-6120, T-6122, T-6123, T-6124 (her rules answers 12-11), T-6113.
-- T-6119 plan done (notes/T-6119-plan.md, committed; after T-6080 landing B); ack a-2026-12-11-1 is her only open ask.
+Running, one line per worker (stage), 02:25 (she is asleep):
+- t6111 (Neon, T-6111 ghost crossing links, core): resumed 02:20 to rebase over T-6107 and #[ignore] t6013 (crossover preview moves a rail 27.2 cm, I3, pre-existing, unmasked). Land with `--left T-6111 "t6013's crossover preview rail move"`; add the DECISIONS entry its report asks (reverses T-4949's junction feed and T-4913's both-ways pairing for same-count 2+ pieces). String to list to her: toolNotes.linkLoadNotice "Some lines changed track without a crossover, and no crossover fit there, so they stopped running." Its run notes say the Code-written review was done.
+- t6120 (Neon, T-6120 one-way stop in the quicker run): started 02:23.
+- t6110 (Neon, T-6110 delete the app's part-built line fields; plan notes/T-6110-plan.md = Landing 2 of T-6107's): started 02:24.
+- After t6111 lands: launch t6115 (tree made, brief artifacts/trainworld/scratch/orchestrator/brief-t6115.md) and T-6080 landing B together.
+- Plans: T-6122 (check running), T-6113 (check running; launch after T-6115), T-6124 (checked; waits on her R62 wording, ask a-2026-12-11-5), T-6123 (no check yet; waits on her speed call, ask a-2026-12-11-4). T-6122 splits off an app task for its broken reason strings (file it at launch); ack a-2026-12-11-6.
+- T-6118: NYC figure diff showed no change (12,947,951 rail trips, all 108 lines same; expected). Told her, with the clamp_auto odd number (notes/T-6118-diagnosis.md 2).
+- T-6119 plan done (notes/T-6119-plan.md, committed; after T-6080 landing B). Open asks: a-2026-12-11-1, -4, -5, -6.
 - Leftovers: ui-building.md noLoopEnd wording (:453, :1333) to "No track leads around from here to close a loop"; protocolState.ts F_MEMBER comment (T-6112 finding 5); track rules R54/R45 kept old wording (unclear in code), R53 omits the return-run preference (review S10).
 - Landed tonight: T-6117 (040808f9e), T-6116 (17b70901c), T-6102 (0fc65441d), T-6081 (e286160bd), T-6080 A (522372a2e), T-5881 L1 (4eb978108); orchestrator 20 earlier: T-5687, T-6092, T-6104, T-6109, T-5862, T-6112. Track rules reworded e27744c64 (80 rows, targets T-6120..T-6124). Changelog items added by hand: c509 (T-6081), c511 (T-5881). Strings to list to her: T-6080's three (toolBar.trackWays "Track directions"; toolBar.trackWayRow "Track {num}, runs the way you draw / runs back toward the start / runs both ways"; trackPicture.makeAuto "Shift-right-click to make automatic"; Neon kept all three), T-6102's noLoopEnd.
 - Her 12-11 order: core track model first (docs/orchestrator.md "Core track model first").
-- t5779: world data's. Standbys: B (local_47f434e1), and local_226b93f5 (started 23:30).
+- t5779: world data's. Standbys: only B (local_47f434e1-154d-4c30-9403-14d3034ef7fa); start a second at her next turn (`next_orchestrator.py trainworld --standby`).
 
 Overnight plan, in order (track lane: 3 at most):
 1. Land t6118, t6111, t6107 as they finish (t6111 before t6107).
