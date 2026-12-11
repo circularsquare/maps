@@ -627,12 +627,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Wrong-way running is priced from a real basis and the 400 m crossover reuse cap is gone
   - Other: notes/track-rules-review-2026-12-10.md S4
 - T-6135 [P2] {L:track-rework} Set a track's direction from the Direction view
-  - Context: Landing 2 of notes/T-6069-plan.md (her 12-10 ask): right click flips a track, shift click makes it two-way, on a two-way track either sets the way its one-way neighbours agree on, shift right click sets it automatic. Adds Network::agreed_way and track rule R65. About 80 min, Neon.
+  - Context: Landing 2 of notes/T-6069-plan.md (her 12-10 ask): right click flips a track, shift click makes it two-way, on a two-way track either sets the way its one-way neighbours agree on, shift right click sets it automatic. Adds Network::agreed_way and track rule R65. About 80 min, Neon. Also: T-6137's game run saw a track picture right click not reverse a one-way track (Shift-click worked); check it.
   - Goal: In the Direction view, one click sets or flips a track's direction
   - Other: Plan: notes/T-6069-plan.md (landing 2; check notes/T-6069-check.md)
-- T-6137 [P2] {L:track-rework} Direction view colours the track itself (taking, 2026-12-11, agent t6137)
-  - Context: Her 12-11 on T-6069's arrows on grey track: 'what? i asked for colored track.' Her 12-10 ask: each track coloured by heading (red east, blue west, purple north, yellow south), two-way grey, colour turning along curves, one colour per track if that is hard; automatic tracks paler. T-6069 put the colour on the chevrons only. Needs a plan.
-  - Goal: In the Direction view each track's own line is drawn in its heading's colour
 - T-6139 [P3] {L:track-rework} Say why a one-way single station can't be a stop
   - Context: T-5919's recheck of report T-5632: adding a stop on a one-way single with no way back is refused, correctly, with your 12-10 generic text 'No track joins these stations with this stop inserted.' (issues.insertStop). Since T-5683 the specific 'No way back from this station on one-way track.' is gone, so the refusal reads like a broken connection.
   - Goal: That refusal says there is no way back on one-way track

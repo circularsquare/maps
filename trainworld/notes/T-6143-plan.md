@@ -12,6 +12,11 @@ text below:** keep `centerOfParts` (T-5247 ramp marks on member previews use it)
 so side-by-side bands on a shared double don't widen or overlap; exempt `turnback` from the `lm = 0` clamp; compute
 `singleHalf` before `stationsPass` sets `u_lanes`, pass it there, and keep the `one` / `v_lane == 0` guard in
 `STATION_FS`. Builder: Claude Opus (the `vite-node` tests are refused to Gemini workers).
+**T-6137 landed first (orchestrator 8, 12-11; the order flipped so neither tree waits on the other):** its track strokes
+carry smooth per-vertex heading tangents in `band[0..3]` (`trackStrokes.ts#StrokeBuilder.add`, `strokeLod.ts#bandDiffers`
+reads only slots 4..5 on track), and its per-track colours and chevrons are gated by `LANE_APART_PX`. So: delete only
+the centre-offset slots (4..5) of track `band`, keep the tangent slots and `fillMerged`'s start/end handling, and switch
+T-6137's gate to `bareApart` as this plan already says. Re-read those readers on master before editing.
 
 ## Simplest model and invariant
 - **Invariant (track-rules R38, rewritten): a piece of n tracks is drawn exactly as n single tracks would be, each at its
