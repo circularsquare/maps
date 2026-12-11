@@ -1,5 +1,11 @@
 # T-6146 plan: a single track joins only the track it's drawn on
 
+**Second call (12-11 13:30, after run 8's stop on t4914):** notes/T-6146-design2.md wins over everything below. A way
+change never moves a non-linked single beside a piece that carries on (`beside_through` in net/conns.rs; skip in
+oneway.rs `set_way` and `way_conns`); t4914 part 2 now expects `w0` and `Join::Auto`; `off_track_in` stays. Stop rule
+there: one `--full` run; any other failure from a single no longer moving, or `t3137_setting_a_way_moves_the_join`
+failing, means stop and report.
+
 **Call after the close check (12-11, design round):** these three win over everything below.
 1. **Rebuild asks the owner; no second ordering.** Delete the `sign`/`off` loop in `rebuild.rs` `keep_rebuild_conns`.
    `net/conns.rs` `node_ends` becomes `node_ends_with(n, over: impl Fn(edge, w) -> Option<&[u32]>)` (a rebuilt end's new
