@@ -43,7 +43,7 @@ child claims nest inside it via `enclosing()`.  `list` shows each claim's `[pool
                    was never seen over the cap since then), else exit 3: a timing run calls it
                    before and after and refuses to record a time when it fails.
 
-Nothing is enforced on any process; this is a promise between agents.  A claim whose PID is no longer running is dropped on the next call, so
+Nothing is enforced on any process; this is a promise between agents.  A claim whose process (pid and start time) is gone is dropped on the next call, so
 a job that dies releases its cores without anyone remembering to.  A claim made without --pid
 is dropped after 6 hours instead.  Claiming a name that already exists replaces that claim.
 
@@ -89,8 +89,46 @@ def open_process(pid):
     return k32, k32.OpenProcess(0x1000, False, pid)     # PROCESS_QUERY_LIMITED_INFORMATION
 
 
-def alive(pid):
-    """True if a process with this id is running."""
+_FILETIME_EPOCH = 11644473600   # seconds from 1601-01-01 (Windows FILETIME) to 1970-01-01 (Unix epoch)
+_BOOT_TIME = None
+
+
+def _linux_btime():
+    global _BOOT_TIME
+    if _BOOT_TIME is None:
+        try:
+            for line in pathlib.Path("/proc/stat").read_text().splitlines():
+                if line.startswith("btime "):
+                    _BOOT_TIME = int(line.split()[1])
+                    break
+        except (OSError, ValueError):
+            return None
+    return _BOOT_TIME
+
+
+def born(pid):
+    """Process start time as Unix epoch seconds (rounded to 0.01 s), or None when unreadable."""
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return None
+    if pid <= 0:
+        return None
+    info = lineage(pid)
+    if not info:
+        return None
+    if sys.platform == "win32":
+        return round(info[1] / 1e7 - _FILETIME_EPOCH, 2)
+    btime = _linux_btime()
+    if btime is None:
+        return None
+    return round(btime + info[1] / os.sysconf("SC_CLK_TCK"), 2)
+
+
+def _pid_running(pid):
+    """True if any process with this id is running (including one whose handle OpenProcess refuses)."""
+    if pid <= 0:
+        return False
     if sys.platform == "win32":
         import ctypes
         from ctypes import wintypes
@@ -113,6 +151,30 @@ def alive(pid):
     except PermissionError:
         return True
     return True
+
+
+def alive(pid, born=None, since=None):
+    """True if pid is running and matches born (exact start time) or since (old record: started <= since + 2 s)."""
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return False
+    if not _pid_running(pid):
+        return False
+    if born is None and since is None:
+        return True
+    actual = globals()["born"](pid)
+    if actual is None:
+        return False
+    if born is not None:
+        try:
+            return actual == round(float(born), 2)
+        except (TypeError, ValueError):
+            return False
+    try:
+        return actual <= float(since) + 2
+    except (TypeError, ValueError):
+        return False
 
 
 def lineage(pid):
@@ -218,7 +280,7 @@ def prune(claims):
     for c in claims:
         pid = c.get("pid")
         if pid:
-            ok = alive(int(pid))
+            ok = alive(int(pid), born=c.get("born"), since=c.get("t"))
         else:
             ok = now - c.get("t", 0) < NO_PID_HOURS * 3600
         (kept if ok else dropped).append(c)
@@ -235,7 +297,7 @@ def load_waiting_raw():
 
 def load_waiting():
     """Claims waiting now, their dead waiters dropped.  Read under Locked() when it is to be written back."""
-    return [w for w in load_waiting_raw() if alive(int(w["pid"]))]
+    return [w for w in load_waiting_raw() if alive(int(w["pid"]), born=w.get("born"), since=w.get("t"))]
 
 
 def set_waiting(name, cores, on):
@@ -246,7 +308,11 @@ def set_waiting(name, cores, on):
         return      # nothing changes: the ledger is polled every few seconds while a claim waits
     rows = [w for w in old if w not in mine]
     if on:
-        rows.append({"name": name, "cores": cores, "pid": os.getpid(), "t": mine[0]["t"] if mine else int(time.time())})
+        row = {"name": name, "cores": cores, "pid": os.getpid(), "t": mine[0]["t"] if mine else int(time.time())}
+        b = born(os.getpid())
+        if b is not None:
+            row["born"] = b
+        rows.append(row)
     waiting = waiting_path()
     if not rows:
         waiting.unlink(missing_ok=True)
@@ -355,6 +421,10 @@ def cmd_claim(n, name, pid, note, low, timeout, pool=None):
         set_waiting(name, need, False)
         granted = min(want, avail)
         entry = {"name": name, "cores": granted, "pid": record_pid, "note": note, "t": int(time.time())}
+        if record_pid:
+            b = born(record_pid)
+            if b is not None:
+                entry["born"] = b
         if pool:
             entry["pool"] = pool
         if nested:
