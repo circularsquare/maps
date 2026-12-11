@@ -576,3 +576,59 @@ fn t6073_propose_cands_turns_only_once_closed() {
     assert!(!propose_cands(MidRun::UntilClosed, false).turns_only);
     assert!(!propose_cands(MidRun::Lay, true).turns_only);
 }
+
+/// T-6102: an open line on a plain double-track ring whose end stations sit partway along pieces (anchors, cutting
+/// their pieces into parts) offers Close loop (tier 5) at both ends and closes into a reversal-free Circle; a line on
+/// the same ring with a dead-end double-track spur whose closed Circle retraces the spur on the other track still
+/// refuses Close loop (pinning track-blind `back_over`).
+#[test]
+fn t6102_plain_ring_with_midpiece_stations_closes_at_either_end() {
+    use crate::track::net::{path_edge, path_key, path_part};
+    use crate::track::wasm::test_util::{at_node, ends, node_near, scenes};
+    let mut s = scenes::double_ring();
+    let id = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(id, &[s.st_a], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    for st in [s.st_b, s.st_c, s.st_d] {
+        assert_eq!(s.a.add_stop(id, st), 0, "{}", s.a.issues());
+    }
+    assert_eq!(s.a.w.net.line_stops(id), &[s.st_a, s.st_b, s.st_c, s.st_d]);
+    let tier = |a: &TrackApi, n: u32| a.loop_tiers(id).chunks(3).find(|c| c[0] as u32 == n).map(|c| c[1]);
+    assert_eq!(tier(&s.a, s.st_a), Some(5.0), "first stop offers Close loop");
+    assert_eq!(tier(&s.a, s.st_d), Some(5.0), "last stop offers Close loop");
+    assert_eq!(s.a.set_stops(id, &[s.st_a, s.st_b, s.st_c, s.st_d, s.st_a]), 0, "{}", s.a.issues());
+    assert_eq!(s.a.line_loop(id), 1, "closed into a Circle");
+    assert!(!s.a.line_broken(id), "running");
+    let lap = s.a.w.net.line_path(id);
+    assert!(s.a.w.net.path_reversals(lap).is_empty(), "no reversals on closed lap");
+    assert_eq!(s.a.w.net.partway(&[lap], 0), 0, "no partway reversals");
+
+    // Negative case: add a double-track spur leaving the east joint north-curving-east to dead-end station E.
+    // Open line [A, B, C, E] traverses the spur once (on one track); closing to [A, B, C, E, A] routes cleanly as
+    // a Circle that retraces the spur on the other track, so only track-blind `back_over` refuses the offer.
+    let mut r = scenes::double_ring();
+    let east = node_near(&r.a, 2000.0, 0.0);
+    assert_eq!(r.a.add_route(&ends(at_node(&r.a, east), free(3000.0, 2000.0)), &[], 2, false), 0, "{}", r.a.issues());
+    let spur = scenes::piece_near(&r.a, 2800.0, 1600.0);
+    assert_eq!(r.a.add_station_as(3, spur, 2800.0, 1600.0, 120, "E".into(), scenes::TEMPLATE_SIDE, 2, 2800.0, 1600.0), 0, "{}", r.a.issues());
+    let st_e = scenes::station_named(&r.a, "E");
+    assert_eq!(r.a.construct_all(), 0, "{}", r.a.issues());
+    let lid = r.a.new_line_id();
+    assert_eq!(r.a.set_line_with_trains(lid, &[r.st_a, r.st_b, r.st_c, st_e], 6, 4, 2, 30.0, 180.0, 0, 0, "S".into()), 0, "{}", r.a.issues());
+    assert_eq!(r.a.order_stops(lid, &[r.st_a, r.st_b, r.st_c, st_e]), 0, "{}", r.a.issues());
+    let spur_now = scenes::piece_near(&r.a, 2400.0, 800.0);
+    let open_spur: Vec<_> = r.a.w.net.line_path(lid).iter().copied().filter(|&p| path_edge(p) == spur_now).collect();
+    assert_eq!(open_spur.len(), 1, "premise: open run traverses spur stretch once");
+    let spur_part = path_part(open_spur[0]);
+    let spur_tiers = r.a.loop_tiers(lid);
+    assert!(!spur_tiers.chunks(3).any(|c| c[1] == 5.0), "spur-retracing line must not offer Close loop: {spur_tiers:?}");
+    assert_eq!(r.a.set_stops(lid, &[r.st_a, r.st_b, r.st_c, st_e, r.st_a]), 0, "{}", r.a.issues());
+    assert_eq!(r.a.line_loop(lid), 1, "premise: closed edit commits as a Circle");
+    let closed_lap = r.a.w.net.line_path(lid);
+    assert!(!closed_lap.is_empty() && r.a.w.net.cycle_gap(&[closed_lap]).is_none(), "premise: closed lap has no cycle gap");
+    let spur_keys: std::collections::HashSet<u8> = closed_lap
+        .iter()
+        .filter(|&&p| path_edge(p) == spur_now && path_part(p) == spur_part)
+        .map(|&p| path_key(p))
+        .collect();
+    assert_eq!(spur_keys.len(), 2, "premise: closed lap retraces (spur, part) on both track keys");
+}

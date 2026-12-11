@@ -1293,12 +1293,12 @@ export class StopMarkers {
     this.refuseMark(id, [this.names.get(id) ?? t("stopMarkers.station"), why], px, py, why);
   }
 
-  /** T-4223: why a right click on station `id` makes no loop: at an end of an open line the track would make its
-   * trains reverse (`close_offer`), elsewhere only the ends close one */
+  /** T-4223: why a right click on station `id` makes no loop: at an end of an open line no track leads around
+   * without doubling back (`close_offer`), elsewhere only the ends close one */
   private noLoopWhy(id: string): string {
     const s = this.line ? planStopsOf(this.line) : [];
     if (s.length < 2 || this.closedLine()) return t("stopMarkers.noLoop");
-    if (id === s[0] || id === s[s.length - 1]) return t("stopMarkers.noLoopEnd", { tram: this.tram });
+    if (id === s[0] || id === s[s.length - 1]) return t("stopMarkers.noLoopEnd");
     return t("stopMarkers.noLoopMiddle");
   }
 

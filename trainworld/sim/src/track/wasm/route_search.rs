@@ -1,6 +1,7 @@
 //! Loop turns, stop slot ordering and reachability.
 
 use super::*;
+use crate::track::net::path_part;
 
 /// Whether a line's stops are a loop's (T-798): its last stop is its first.
 pub(super) fn closed(stops: &[u32]) -> bool {
@@ -35,7 +36,7 @@ fn line_partway_reversals(net: &Network, d: &LineData) -> usize {
 }
 
 /// Tier 5 (R36): whether closing `line` into a circle at its first stop (`set_stops` on `stops + [stops[0]]`) routes
-/// on existing track as a Circle without running back over run 0's track or adding partway reversals.
+/// on existing track as a Circle without running back over any stretch `(piece, part)` of run 0's track.
 pub(super) fn close_offer(net: &Network, line: u32) -> bool {
     let Some(cur) = net.line_data(line) else { return false };
     if cur.bus.is_some() || cur.ferry.is_some() || cur.path.is_empty() {
@@ -53,11 +54,13 @@ pub(super) fn close_offer(net: &Network, line: u32) -> bool {
         return false;
     }
     let open = &cur.path;
-    let back_over = open.iter().any(|&q| {
-        let e = path_edge(q);
-        ld.path.iter().filter(|&&p| path_edge(p) == e).count() > open.iter().filter(|&&p| path_edge(p) == e).count()
-    });
-    !back_over && line_partway_reversals(net, &ld) <= line_partway_reversals(net, &cur)
+    // Count by (piece, part), ignoring track and direction: a mid-piece end stop splits its piece into two
+    // distinct stretches, while doubling back over run 0's own track revisits the same stretch.
+    !open.iter().any(|&q| {
+        let seg = (path_edge(q), path_part(q));
+        ld.path.iter().filter(|&&p| (path_edge(p), path_part(p)) == seg).count()
+            > open.iter().filter(|&&p| (path_edge(p), path_part(p)) == seg).count()
+    })
 }
 
 /// T-3021: a line's end turned around a loop of track: the line's new stops, handed lap, and the stop before the

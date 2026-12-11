@@ -414,6 +414,35 @@ pub(crate) fn straight(tracks: u8, len: f64, stations: &[(f64, &str)]) -> Straig
     straight_on(api_rich(), tracks, len, stations)
 }
 
+/// Scene 10: a plain closed double-track oval (four curved pieces meeting tangentially at west, north, east, south),
+/// built, with four 120 m stations A, B, C, D placed partway along each piece (as anchors, cutting their pieces into
+/// two parts). No line pre-built: tests add open or closed lines as needed.
+pub(crate) struct DoubleRing {
+    pub a: TrackApi,
+    pub st_a: u32,
+    pub st_b: u32,
+    pub st_c: u32,
+    pub st_d: u32,
+}
+
+pub(crate) fn double_ring() -> DoubleRing {
+    let mut b = Build::new("double_ring");
+    b.route(free(-2000.0, 0.0), free(0.0, 1500.0), &[-2000.0, 1500.0, 400.0, 0.0], 2);
+    let (west, north) = (node_near(&b.a, -2000.0, 0.0), node_near(&b.a, 0.0, 1500.0));
+    b.route(at_node(&b.a, north), free(2000.0, 0.0), &[2000.0, 1500.0, 400.0, 0.0], 2);
+    let east = node_near(&b.a, 2000.0, 0.0);
+    b.route(at_node(&b.a, east), free(0.0, -1500.0), &[2000.0, -1500.0, 400.0, 0.0], 2);
+    let south = node_near(&b.a, 0.0, -1500.0);
+    b.route(at_node(&b.a, south), at_node(&b.a, west), &[-2000.0, -1500.0, 400.0, 0.0], 2);
+    let st_a = b.station("A", -800.0, 1500.0, 120, TEMPLATE_SIDE, 2, 0.0);
+    let st_b = b.station("B", 800.0, 1500.0, 120, TEMPLATE_SIDE, 2, 0.0);
+    let st_c = b.station("C", 800.0, -1500.0, 120, TEMPLATE_SIDE, 2, 0.0);
+    let st_d = b.station("D", -800.0, -1500.0, 120, TEMPLATE_SIDE, 2, 0.0);
+    b.construct_all();
+    let a = b.finish(&[]);
+    DoubleRing { a, st_a, st_b, st_c, st_d }
+}
+
 /// `straight` laid on `a`, for a test that needs the other running side.
 pub(crate) fn straight_on(a: TrackApi, tracks: u8, len: f64, stations: &[(f64, &str)]) -> Straight {
     let mut b = Build::on(a, "straight");
@@ -558,5 +587,16 @@ mod scene_tests {
         assert_eq!(net.node_ports[s.junction as usize].n, 3, "the loop's junction");
         assert!((net.node_x[s.junction as usize] - 2900.0).abs() < 1.0 && (net.node_x[s.k as usize] - 3900.0).abs() < 5.0, "the stem's and the loop's sizes");
         assert_eq!(platform(&s.a, s.k), 120);
+    }
+
+    #[test]
+    fn scene_double_ring() {
+        let s = double_ring();
+        let net = &s.a.w.net;
+        for st in [s.st_a, s.st_b, s.st_c, s.st_d] {
+            assert_eq!(platform(&s.a, st), 120);
+            let (e, _) = net.anchor_of(st).expect("station sits partway along a piece");
+            assert_eq!(net.edge_tracks[e as usize], 2);
+        }
     }
 }
