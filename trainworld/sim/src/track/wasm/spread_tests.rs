@@ -3235,7 +3235,7 @@ fn t6115_tracks_carry_on_one_to_one_from_a_station_curve() {
 fn t6070_old_station_ends_lose_the_push_on_load() {
     use crate::track::lateral::{taper_lens, Shape, TrackEase};
     use crate::track::net::EndsState;
-    use crate::track::save::{decode_at, encode, LEVEL, PUSHFREE_LEVEL};
+    use crate::track::save::{decode_at, encode, ENDS_LEVEL, LEVEL, PUSHFREE_LEVEL};
     use crate::track::world::TrackWorld;
 
     let rail_gap_m = |net: &Network, e1: u32, k1: u8, s1: f64, e2: u32, k2: u8, s2: f64| -> f64 {
@@ -3506,4 +3506,39 @@ fn t6070_old_station_ends_lose_the_push_on_load() {
     assert_eq!(all_eases(&nr_loaded.net), nr_eases, "failed recompute keeps stored eases");
     assert_eq!(all_spreads(&nr_loaded.net), nr_spreads, "failed recompute keeps stored spread");
     assert_eq!(encode(&nr_loaded.net), nr_bytes, "failed recompute round-trips byte-equal");
+
+    // 8. Pre-ends 2->2 (below ENDS_LEVEL): case 1's old state with every piece's eases cleared (se spread on e only,
+    //    station piece laid first so e < ext). After load: ext has no eases, se spreads onto ext, rails meet at nb
+    //    and match the T-5880 world within 1 mm every 10 m.
+    assert!(e < ext, "station piece must have the lower edge id");
+    let mut pre_net = decode_at(&old_bytes, LEVEL).unwrap();
+    pre_net.edge_recs.iter_mut().for_each(|t| t.set_eases(vec![]));
+    let pre_bytes = encode(&pre_net);
+    let pre_dec = decode_at(&pre_bytes, ENDS_LEVEL - 1).unwrap();
+    assert_eq!(pre_dec.ends_state, EndsState::None);
+    let pre_loaded = TrackWorld::loaded(pre_dec, false);
+    assert_eq!(pre_loaded.net.ends_state, EndsState::PushFree);
+    assert!(pre_loaded.net.edge_recs[e as usize].eases().is_empty(), "pre-ends e eases after load: {:?}", pre_loaded.net.edge_recs[e as usize].eases());
+    assert!(pre_loaded.net.edge_recs[ext as usize].eases().is_empty(), "pre-ends ext eases after load: {:?}", pre_loaded.net.edge_recs[ext as usize].eases());
+    let pre_sp = pre_loaded.net.station_spread(se).unwrap();
+    assert!(pre_sp.iter().any(|p| p.piece == ext), "pre-ends station spread missing ext: {pre_sp:?}");
+    assert!(rail_gap_m(&pre_loaded.net, e, k0, len, ext, ek0, 0.0) < 1e-3);
+    assert!(rail_gap_m(&pre_loaded.net, e, k1, len, ext, ek1, 0.0) < 1e-3);
+    for step in 0..=(ext_len / 10.0) as usize {
+        let s = (step as f64 * 10.0).min(ext_len);
+        let d0 = (pre_loaded.net.track_off_at(ext, ek0, s) - today.w.net.track_off_at(ext, ek0, s)).abs();
+        let d1 = (pre_loaded.net.track_off_at(ext, ek1, s) - today.w.net.track_off_at(ext, ek1, s)).abs();
+        assert!(d0 < 1e-3 && d1 < 1e-3, "pre-ends 2->2 s={s}: d0={d0:.4} d1={d1:.4}");
+    }
+
+    // 9. Pre-ends clean: the T-5880 world encoded with eases cleared at ENDS_LEVEL - 1 loads with spreads unchanged.
+    let mut clean_pre_net = decode_at(&clean_bytes, LEVEL).unwrap();
+    clean_pre_net.edge_recs.iter_mut().for_each(|t| t.set_eases(vec![]));
+    let clean_pre_bytes = encode(&clean_pre_net);
+    let clean_pre_dec = decode_at(&clean_pre_bytes, ENDS_LEVEL - 1).unwrap();
+    assert_eq!(clean_pre_dec.ends_state, EndsState::None);
+    let clean_pre_loaded = TrackWorld::loaded(clean_pre_dec, false);
+    assert_eq!(clean_pre_loaded.net.ends_state, EndsState::PushFree);
+    assert_eq!(all_spreads(&clean_pre_loaded.net), all_spreads(&today.w.net), "pre-ends clean save spreads unchanged");
+    assert_eq!(all_eases(&clean_pre_loaded.net), all_eases(&today.w.net), "pre-ends clean save eases unchanged");
 }

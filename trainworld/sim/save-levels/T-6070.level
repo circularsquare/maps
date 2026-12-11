@@ -1,1 +1,1 @@
-T-6070: adds no bytes; stored track eases hold no station push; a save below it has its ramped ends stored again once on load and stations re-spread onto plain extensions (`TrackWorld::ends_push_free`)
+T-6070: adds no bytes; stored track eases hold no station push; a save below `ENDS_LEVEL` stores its ends once in the drawn frame (unpushed ends first) and every save below `PUSHFREE_LEVEL` re-spreads stations onto plain extensions and strips push-holding ramps (`TrackWorld::ends_push_free`)

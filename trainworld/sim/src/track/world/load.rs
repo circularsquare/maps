@@ -128,9 +128,10 @@ impl TrackWorld {
         self.retime();
     }
 
-    /// T-5474, T-6070: store track ends once on load for saves below `ENDS_LEVEL` (plain store of all ends) or
-    /// `PUSHFREE_LEVEL` (ramped ends only, re-spreading stations onto one-to-one continuations so stored eases hold
-    /// no station push).
+    /// T-5474, T-6070: store track ends once on load for saves below `ENDS_LEVEL` (drawn store — unpushed ends first so
+    /// any push-holding ramp lands on the extension rather than the station's piece — then through the `WithPushes`
+    /// step) or `PUSHFREE_LEVEL` (ramped ends only, re-spreading stations onto one-to-one continuations so stored eases
+    /// hold no station push).
     fn ends_push_free(&mut self) {
         use super::net::EndsState;
         use super::ops::SpreadPlan;
@@ -141,11 +142,30 @@ impl TrackWorld {
             EndsState::PushFree => return,
             EndsState::None => {
                 let all: Vec<u32> = (0..self.net.edge_count() as u32).collect();
-                for (e, recs) in self.net.end_eases(&LaidEnds::of(&all), EndFrame::Laid) {
-                    self.net.edge_recs[e as usize].set_eases(recs);
+                // Ease unpushed ends first so a joint between a pushed station piece and an unpushed extension puts the
+                // push-holding ramp on the extension, never a cancelling negative ramp on the station's piece.
+                let net = &self.net;
+                let unpushed: Vec<u32> = all
+                    .iter()
+                    .copied()
+                    .filter(|&e| net.edge_ok(e))
+                    .flat_map(|e| {
+                        let len = net.edge_len[e as usize];
+                        [0u32, 1].into_iter().filter_map(move |w| {
+                            let s = if w == 0 { 0.0 } else { len };
+                            let clear = net.edge_recs[e as usize]
+                                .recs()
+                                .iter()
+                                .all(|r| net.spread_push_at(e, r.key, s, &[]).abs() <= 1e-6);
+                            clear.then_some(e << 1 | w)
+                        })
+                    })
+                    .collect();
+                for laid in [LaidEnds { ends: unpushed, ..Default::default() }, LaidEnds::of(&all)] {
+                    for (e, recs) in self.net.end_eases(&laid, EndFrame::Drawn) {
+                        self.net.edge_recs[e as usize].set_eases(recs);
+                    }
                 }
-                self.net.ends_state = EndsState::PushFree;
-                return;
             }
             EndsState::WithPushes => {}
         }

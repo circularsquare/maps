@@ -27,11 +27,12 @@ const LEAD_M: f64 = 0.5;
 /// Which rail frame `end_eases` reads on both sides of a node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EndFrame {
-    /// Laid offsets (`Network::track_laid_at`: own + stored profile), for every edit, mend and load; skips `pinned`
-    /// ends and the edit's spread step carries any station push across the joint afterward.
+    /// Laid offsets (`Network::track_laid_at`: own + stored profile), for every edit, mend and `WithPushes` load;
+    /// skips `pinned` ends and the edit's spread step carries any station push across the joint afterward.
     Laid,
-    /// Drawn offsets (`Rail::off_at`), for a refused preview's sketch only; eases `pinned` ends too since no spread
-    /// step follows, so the ghost lands on the drawn rail.
+    /// Drawn offsets (`Rail::off_at`), for a refused preview's sketch (eases `pinned` ends too since no spread step
+    /// follows, so the ghost lands on the drawn rail) and a save below `ENDS_LEVEL`'s ends as it drew them, once on
+    /// load.
     Drawn,
 }
 

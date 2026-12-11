@@ -1454,7 +1454,8 @@ pub struct Network {
 /// Never saved.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EndsState {
-    /// Below `save::ENDS_LEVEL`: no track ends stored yet.
+    /// Below `save::ENDS_LEVEL`: no track ends stored yet; stored once on load in the drawn frame (`EndFrame::Drawn`,
+    /// unpushed ends first) and then passed through the `WithPushes` step so station pushes move out of eases.
     None,
     /// `save::ENDS_LEVEL` up to `save::PUSHFREE_LEVEL`: stored eases may hold a station's push.
     WithPushes,
