@@ -4,11 +4,12 @@ Planner plan-t5960, 2026-12-11, read-only, against master 3d80e02b2. Nothing was
 searches. World-data demand fitting: config values and target rows. No new controls. Revised the same day after
 Neon's check (notes/T-5960-check.md, PASS WITH FIXES): all five fixes are taken, none disputed.
 
-## Open questions for her (unanswered; the build goes ahead on the defaults)
-1. **Tokyo - Osaka as an anchor?** Anchoring it means dropping Japan's exemption. **Default: no.** Paris - Lyon and
-   Madrid - Barcelona set gamma. Tokyo - Osaka and Beijing - Shanghai are reported as checks only.
-2. **The exemption lists** (US, JP, GB, KR, RU, TR off; China 0.6; Poland 0.2): drop them for one rule everywhere?
-   **Default: keep all of them.** Dropping them is the one simpler model. Under floors-only their reason is gone, and
+## Her answers (12-11)
+1. **Tokyo - Osaka as an anchor?** Her 12-11: "i think leaving japan out since it fits is fine." So no: Paris - Lyon
+   and Madrid - Barcelona set gamma; Tokyo - Osaka and Beijing - Shanghai are checks only.
+2. **The exemption lists** (US, JP, GB, KR, RU, TR off; China 0.6; Poland 0.2): her 12-11 lean, "update other places
+   like the US or korea or whatever when we do an entire US or korea refit": keep all of them here; each country's
+   own refit revisits its entry. Dropping them is the one simpler model. Under floors-only their reason is gone, and
    US, Russian and Turkish far pairs would rise.
 
 ## Read first: the brief's rule is out of date

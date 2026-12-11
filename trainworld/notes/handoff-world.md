@@ -8,6 +8,11 @@ Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: 
 messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 8** (since ~08:00 12-11).
 Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night).
 
+## Paused (her 12-11 ~14:15: "lets wind down now actually. can we find a good spot to pause")
+- Nothing starts until she says go. Vietnam's market-only rerun waits (t6182 may land when it reports; landing is
+  fine, the rerun is not started). Morocco test told to stop at a safe point and report. Drive upload stopped by
+  hand at ~14:15 (partial; the 04:00 nightly run continues it; backup lock free). Queue runner not running.
+
 ## Running workers (one line each)
 - t6173 (Opus tw-builder, tree open): Netherlands rows in (6 ODiN 2019 bands, tests pass). England, France, Italy wait
   on her ask a-48 (use WebFetch's saved copies, in ~/.claude/projects/C--Users-anita-projects-maps/<session>/tool-results/,
@@ -29,7 +34,10 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
 - t6175 (Neon, 13:16, trivial): the frozen sim copy keyed on content so the gate's rates test compiles once (T-6175).
 - Queue: t4823-vn FAILED 14:03 at the market step (rows built and shipped, not frozen); runner ended, nothing ready
   (Bangladesh held). Helper diagnosing to notes/T-4823-vn-market-diag.md (lead: T-6175/T-6162 landed mid-run).
-  Bangladesh in the gap: ask her first (she asked to discuss before acting).
+  Cause: register.py refused knd (retired from plan, still registered; notes/T-4823-vn-market-diag.md). t6182 (Neon,
+  14:08) fixes register.py; after landing, queue a market-only job: world_run.py join --market-only --from-log
+  artifacts/trainworld/world_run/20261211-115543/join.market.log; check its log for simbin errors (first use of T-6175's
+  cache). Her 12-11: no Bangladesh in the idle gap.
 - Was: t4823-th done ~11:55 (67 rows shipped). At T-4823's close
   (after VN) update docs/data-register.md's Thailand and Vietnam people cells (census by amphoe/district, not GHSL alone).
 - Was: t4823-th rerun from ~10:35 (runner cmd pid 27068, artifacts/trainworld/scratch/orchestrator/rebuildq-run-th-1211.cmd);
