@@ -9,9 +9,9 @@ use super::net::{Join, Network};
 use std::collections::{HashMap, HashSet};
 
 /// One node's track ends (`Network::node_ends`) and, per end, the ends across it connects to (`Network::connector`).
-struct At {
-    ends: Vec<NodeEnd>,
-    conn: Vec<Vec<usize>>,
+pub(crate) struct At {
+    pub(crate) ends: Vec<NodeEnd>,
+    pub(crate) conn: Vec<Vec<usize>>,
 }
 
 /// A unit's tracks, each (piece, slot, walked a to b along the unit), and the way it takes along that walk: Some(true)
@@ -19,7 +19,7 @@ struct At {
 type Unit = (Vec<(u32, usize, bool)>, Option<bool>);
 
 impl Network {
-    fn node_at(&self, n: u32) -> At {
+    pub(crate) fn node_at(&self, n: u32) -> At {
         let ends = self.node_ends(n);
         let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
         let p = self.node_ports[n as usize];

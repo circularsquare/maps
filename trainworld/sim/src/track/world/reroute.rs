@@ -630,7 +630,7 @@ impl TrackWorld {
 pub(super) fn marked(op: &Op) -> (LaidEnds, [Vec<u32>; 2]) {
     fn walk(op: &Op, laid: &mut LaidEnds, outer: &mut [Vec<u32>; 2]) {
         match op {
-            Op::Laid(l) => { laid.ends.extend(&l.ends); laid.pinned.extend(&l.pinned); laid.joints.extend(&l.joints); laid.runs.extend(l.runs.iter().cloned()); }
+            Op::Laid(l) => { laid.ends.extend(&l.ends); laid.joints.extend(&l.joints); laid.runs.extend(l.runs.iter().cloned()); }
             Op::Outer { stations, through } => outer[usize::from(*through)].extend(stations),
             Op::Batch(v) => v.iter().for_each(|o| walk(o, laid, outer)),
             _ => {}

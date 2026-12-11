@@ -1217,11 +1217,12 @@ impl TrackApi {
         } else {
             None
         };
-        // T-4727, T-5091, T-5400: resolve exact per-end target rail offsets before laying the route. When only one end
+        // T-4727, T-5091, T-5400, T-6114: resolve the uniform lateral shift before laying the route. When only one end
         // is anchored or both ends share the same midpoint, shift the whole route onto that line; when anchored ends
-        // disagree, keep the centreline between the nodes and pin per-end `TrackEase`s so both ends stay exact without
-        // moving any existing rail. T-5447: tram/busway street leads would leave the street on a shift: eases alone.
-        let (end_targets, mut shift) = if !quad && !self.beside_on { self.route_end_targets(&ra, &rb, &pis, lift, tracks) } else { ([None, None], 0.0) };
+        // disagree, keep the centreline between the nodes and let the end step (`end_eases`) ease each end onto the
+        // rail it joins without moving any existing rail. T-5447: tram/busway street leads would leave the street on a
+        // shift: eases alone.
+        let mut shift = if !quad && !self.beside_on { self.route_end_targets(&ra, &rb, &pis, lift, tracks) } else { 0.0 };
         shift = if tram_leads.is_some() { 0.0 } else { shift };
         self.route_shift = shift;
         let outer_m = outer_offset_at(if quad { 2 } else { tracks } as usize, self.route_pitch);
@@ -1330,8 +1331,8 @@ impl TrackApi {
                 design_radii(&mut direct, &made, cap_s, scaled);
                 laid = Some(std::mem::replace(&mut verts, direct));
             } else if moved_raw.is_some() {
-                // T-5400: shifting the polyline by `-shift` collapsed an anchored lead-in; fall back to `shift = 0`
-                // on the unshifted centreline and let per-end `TrackEase` anchor the clicked rail(s) cleanly.
+                // T-5400, T-6114: shifting the polyline by `-shift` collapsed an anchored lead-in; fall back to
+                // `shift = 0` on the unshifted centreline and let the end step (`end_eases`) place the ends.
                 shift = 0.0;
                 self.route_shift = 0.0;
                 match lay_verts(&ra, &rb, 0.0, &mut self.route_arc) {
@@ -1437,30 +1438,6 @@ impl TrackApi {
                         }
                     }
                 }
-            }
-        }
-        // T-5399 / T-5400 / T-5401: pin per-end `TrackEase`s directly on the new route's end piece(s) for ALL track
-        // counts (`tracks >= 1`) whenever an anchored end's target rail offset differs from the new piece's base
-        // offset, using the unified `taper_lens` rule (so both ends align exactly in preview and placed track without
-        // pinching short pieces or moving existing rails).
-        if !quad && !self.route_pieces.is_empty() {
-            let (k_tr, mut pinned) = (tracks as usize, vec![]);
-            let last_idx = pieces.len() - 1;
-            let end_pieces: Vec<usize> = if last_idx == 0 { vec![0] } else { vec![0, last_idx] };
-            for p_idx in end_pieces {
-                let ta = if p_idx == 0 { end_targets[0].as_deref().filter(|t| t.len() == k_tr) } else { None };
-                let tb = if p_idx == last_idx { end_targets[1].as_deref().filter(|t| t.len() == k_tr) } else { None };
-                let (e_new, pv) = (self.route_pieces[p_idx], &pieces[p_idx].0);
-                let Some(piece_len) = (pv.len() >= 2 && (ta.is_some() || tb.is_some())).then(|| self.w.net.fit(pv).len).filter(|&l| l > 1e-6) else { continue };
-                if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == e_new)) {
-                    crate::track::lateral::pin_end_ramps(&mut d.tracks, [ta, tb], piece_len);
-                    pinned.extend([ta, tb].iter().enumerate().filter(|x| x.1.is_some()).map(|(w, _)| e_new << 1 | w as u32));
-                }
-            }
-            // (an end the route eases onto its rail itself is stored as given, R7, and still checked for station pushes)
-            for l in ops.iter_mut().filter_map(|o| if let Op::Laid(l) = o { Some(l) } else { None }) {
-                l.pinned.extend(l.ends.iter().copied().filter(|c| pinned.contains(c)));
-                l.ends.retain(|c| !pinned.contains(c));
             }
         }
         let seen = laid.unwrap_or_else(|| verts.clone());
@@ -1759,12 +1736,11 @@ impl TrackApi {
         })
     }
 
-    /// T-4727, T-5091, T-5400: per-end target rail offsets (in the route's a->b frame) and uniform lateral shift for a
-    /// `tracks`-track route from `ra` to `rb`. An open-ground end (`free[i]`) is unconstrained; an anchored end fixes
-    /// its exact clicked/target rail offset(s). When only one end is anchored or both midpoints agree, the whole route
-    /// shifts onto their line; when anchored midpoints disagree, `shift` stays 0 and per-end `TrackEase` anchors both
-    /// ends without moving existing rails.
-    fn route_end_targets(&self, ra: &Resolved, rb: &Resolved, pis: &[Pi], free: [bool; 2], tracks: u8) -> ([Option<Vec<f64>>; 2], f64) {
+    /// T-4727, T-5091, T-5400, T-6114: uniform lateral shift for a `tracks`-track route from `ra` to `rb`. An
+    /// open-ground end (`free[i]`) is unconstrained; an anchored end's midpoint comes from `end_target_offs`. When only
+    /// one end is anchored or both midpoints agree, the whole route shifts onto their line; when anchored midpoints
+    /// disagree, `shift` stays 0 and the end step (`end_eases`) eases each end onto the rail it joins.
+    fn route_end_targets(&self, ra: &Resolved, rb: &Resolved, pis: &[Pi], free: [bool; 2], tracks: u8) -> f64 {
         let mut out = vec![Pi::new(ra.x, ra.y, 0.0, ra.level)];
         out.extend_from_slice(pis);
         out.push(Pi::new(rb.x, rb.y, 0.0, rb.level));
@@ -1777,19 +1753,16 @@ impl TrackApi {
             v
         });
         let mid = |offs: &Option<Vec<f64>>, is_free: bool| (!is_free).then(|| offs.as_ref().map_or(0.0, |v| (v[0] + v[v.len() - 1]) * 0.5));
-        let shift = match (mid(&offs_a, free[0]), mid(&offs_b, free[1])) {
+        match (mid(&offs_a, free[0]), mid(&offs_b, free[1])) {
             (Some(a), Some(b)) if (a - b).abs() > 0.005 => 0.0,
             (Some(s), _) | (None, Some(s)) => s,
             (None, None) => 0.0,
-        };
-        ([offs_a, offs_b], shift)
+        }
     }
 
-    /// T-4727, T-5091, T-5172, T-5400, T-5880: unpushed rail offsets (m left looking out along `out`) that a
-    /// `tracks`-track route leaving anchored end `r` must meet: for single track, the linked/picked track of a
-    /// multi-track piece or an existing single track's rail; for 2+ tracks, adjacent picked slots on a wider piece,
-    /// the straightest same-count piece across, or centered on a narrower shifted piece across. Resolves through
-    /// `end_station_shift` stubs automatically.
+    /// T-4727, T-5091, T-5172, T-5400, T-5880, T-6114: unpushed rail offsets (m left looking out along `out`) at
+    /// anchored end `r`, read only by `route_end_targets` for the route's sideways shift (end placement is done by
+    /// `end_eases`). Resolves through `end_station_shift` stubs automatically.
     fn end_target_offs(&self, r: &Resolved, other: &Resolved, out: &[Pi], pick: Option<TrackPick>, tracks: u8) -> Option<Vec<f64>> {
         let net = &self.w.net;
         if r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 { return None; }
@@ -1815,7 +1788,7 @@ impl TrackApi {
                 if p.side_by_side && p.slots.len() == k {
                     let offs: Vec<f64> = p.slots.iter().map(|e| e.place - sign(e.w) * net.rail(e.edge, net.edge_recs[e.edge as usize].recs()[e.slot].key).push_at(end_s(e.edge, e.w))).collect();
                     let multi = p.slots.iter().any(|e| e.edge != p.slots[0].edge);
-                    // Only pin targets for a several-piece pick when places fall strictly left to right; else end_eases handles them.
+                    // Only use targets for a several-piece pick when places fall strictly left to right; else end_eases handles them.
                     return (!multi || offs.windows(2).all(|w| w[0] > w[1] + 1e-3)).then_some(offs);
                 }
             }
@@ -2568,7 +2541,7 @@ impl TrackApi {
         // (the far half's outer end is the piece's: laid only if the route still marks it, R7)
         let outer = ops.iter().any(|o| matches!(o, Op::Laid(l) if l.ends.contains(&(piece << 1 | (1 - w) as u32))));
         let far_ends = [far_id << 1 | w as u32].into_iter().chain(outer.then_some(far_id << 1 | (1 - w) as u32));
-        ops.push(Op::Laid(LaidEnds { ends: LaidEnds::of(&laid.iter().map(|l| l.0).collect::<Vec<_>>()).ends.into_iter().chain(far_ends).collect(), pinned: vec![], joints: vec![], runs: vec![] }));
+        ops.push(Op::Laid(LaidEnds { ends: LaidEnds::of(&laid.iter().map(|l| l.0).collect::<Vec<_>>()).ends.into_iter().chain(far_ends).collect(), joints: vec![], runs: vec![] }));
         for (id, d) in laid {
             if !self.route_pieces.contains(&id) {
                 self.route_pieces.push(id);

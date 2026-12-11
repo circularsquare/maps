@@ -11,7 +11,6 @@
 
 use super::net::{Network, Push};
 use super::params::{EASE_M, TAPER_M};
-use super::tracks::Tracks;
 use super::world::Op;
 
 /// Units per metre for stored geometry (0.1 mm resolution, ±214 km range in `i32`).
@@ -256,26 +255,6 @@ pub fn concat(parts: &[Part]) -> Vec<TrackEase> {
 /// Whether no track holds more than `MAX_RECS` records.
 pub fn fits(recs: &[TrackEase]) -> bool {
     recs.iter().all(|r| recs.iter().filter(|o| o.key == r.key).count() <= MAX_RECS)
-}
-
-/// T-5399..T-5401: a new route's end piece `piece_len` m long eased onto the rails its ends were anchored to (`targets`,
-/// each slot's push-free target offset at end a and b, None where that end is free): each track off its target gets
-/// one open record in place of any it had (a new piece has no joined history).
-pub fn pin_end_ramps(tracks: &mut Tracks, targets: [Option<&[f64]>; 2], piece_len: f64) {
-    let n = tracks.n() as usize;
-    let mut cur = tracks.eases().to_vec();
-    for slot in 0..n {
-        let own = tracks.slot_off_m(slot);
-        let d = targets.map(|t| t.map_or(0.0, |t| t[slot] - own)).map(|v| if v.abs() > 1e-3 { v } else { 0.0 });
-        let rlen = taper_lens(n, d, piece_len);
-        if rlen[0] <= 1e-6 && rlen[1] <= 1e-6 {
-            continue;
-        }
-        let key = tracks.recs()[slot].key;
-        cur.retain(|x| x.key != key);
-        cur.push(TrackEase::from_m(key, d, [0.0, piece_len], rlen, Shape::of(n)));
-    }
-    tracks.set_eases(cur);
 }
 
 impl Network {

@@ -1,7 +1,8 @@
-//! T-5474 (R3-R6, notes/T-5474.md): where a laid track's ends meet the rails across their nodes, stored on it as one
-//! `TrackEase` record when it is laid (`TrackWorld::end_ops`) or an old save is loaded (`TrackWorld::ends_push_free`), so
-//! the map draws only stored profiles (`drawn.rs`). A track end already on a rail it connects to stays; one that is not
-//! is eased onto one, in this order:
+//! T-5474, T-6114 (R3-R6, notes/T-5474.md): where every laid track's ends — route ends included — meet the rails across
+//! their nodes, stored on it as one `TrackEase` record when it is laid (`TrackWorld::end_ops`) or an old save is loaded
+//! (`TrackWorld::ends_push_free`), so the map draws only stored profiles (`drawn.rs`). "Joined" means paired or
+//! hand-linked, ways aside. A track end already on a rail it joins stays; one that is not is eased onto one, in this
+//! order:
 //! - **Join**: single track whose end has a join that counts meets the outermost track across on the join's side.
 //! - **One track**: a track that connects (or is linked by hand) to one track only of the straightest piece across meets it.
 //! - **Rank**: a piece meeting one of as many tracks meets it track for track, in order across the node.
@@ -19,20 +20,19 @@ use super::lateral::{fits, taper_lens, Shape, TrackEase};
 use super::net::{Join, Network};
 use super::params::TRACK_PITCH_M;
 
-/// Rails this close, m, meet.
+/// Placement precision, m: rails this close meet.
 const MEET_M: f64 = 1e-3;
-/// A lead is drawn between tracks this far apart, m, or more.
+/// I5's join tolerance, m: a drawn gap this small is joined (polylines_tests.rs `JOIN_M`).
 const LEAD_M: f64 = 0.5;
 
 /// Which rail frame `end_eases` reads on both sides of a node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EndFrame {
     /// Laid offsets (`Network::track_laid_at`: own + stored profile), for every edit, mend and `WithPushes` load;
-    /// skips `pinned` ends and the edit's spread step carries any station push across the joint afterward.
+    /// the edit's spread step carries any station push across the joint afterward.
     Laid,
-    /// Drawn offsets (`Rail::off_at`), for a refused preview's sketch (eases `pinned` ends too since no spread step
-    /// follows, so the ghost lands on the drawn rail) and a save below `ENDS_LEVEL`'s ends as it drew them, once on
-    /// load.
+    /// Drawn offsets (`Rail::off_at`), for a refused preview's sketch (no spread step follows, so the ghost lands on
+    /// the drawn rail) and a save below `ENDS_LEVEL`'s ends as it drew them, once on load.
     Drawn,
 }
 
@@ -40,14 +40,12 @@ pub enum EndFrame {
 type Owed = HashMap<(u32, u8), [f64; 2]>;
 
 /// What an edit laid, marked on it by the code that lays the track (`Op::Laid`), for `end_eases` and `opened_spreads`:
-/// the track ends it laid (`edge << 1 | end`), the ends the laying code already eased itself (`pinned`: skipped by
-/// `end_eases` in `EndFrame::Laid`, eased in `EndFrame::Drawn`, checked by `opened_spreads`), and the joints where a
-/// piece took in track the edit laid (a lengthened loop its newly doubled stretch): `(piece, chainage m, side)`, the
-/// piece's records whose window's `side` bound is the joint (side 0: starting at it) losing their ramp there.
+/// the track ends it laid (`edge << 1 | end`), and the joints where a piece took in track the edit laid (a lengthened
+/// loop its newly doubled stretch): `(piece, chainage m, side)`, the piece's records whose window's `side` bound is the
+/// joint (side 0: starting at it) losing their ramp there.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LaidEnds {
     pub ends: Vec<u32>,
-    pub pinned: Vec<u32>,
     pub joints: Vec<(u32, f64, usize)>,
     /// T-6080: newly drawn strokes (pieces in a->b order) whose unset tracks carry ways from their ends (`carried_ways`).
     pub runs: Vec<Vec<u32>>,
@@ -56,12 +54,12 @@ pub struct LaidEnds {
 impl LaidEnds {
     /// Every end of `pieces`.
     pub fn of(pieces: &[u32]) -> Self {
-        Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), pinned: vec![], joints: vec![], runs: vec![] }
+        Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), joints: vec![], runs: vec![] }
     }
 
     /// T-6080: every end of `pieces`, also marked as one newly drawn run (`runs`) for lay-time way copying.
     pub fn run(pieces: &[u32]) -> Self {
-        Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), pinned: vec![], joints: vec![], runs: if pieces.is_empty() { vec![] } else { vec![pieces.to_vec()] } }
+        Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), joints: vec![], runs: if pieces.is_empty() { vec![] } else { vec![pieces.to_vec()] } }
     }
 }
 
@@ -98,8 +96,9 @@ impl Network {
     }
 
     /// The track ends across node `n` that track end `x` (an index into its `ends`) connects to: its hand links where it
-    /// is linked, else its moves either way; as (port, track).
-    fn reached(&self, n: u32, x: usize) -> Vec<(usize, TrackId)> {
+    /// is linked, else its pairs (`pairs`, ways aside, for end placement) or its moves either way (`None`, for leads);
+    /// as (port, track).
+    fn reached(&self, n: u32, x: usize, pairs: Option<&super::bundle_ways::At>) -> Vec<(usize, TrackId)> {
         let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
         let (j, t) = (nt.ends[x].port as usize, nt.ends[x].track);
         let (c, tr) = (p.end[j], self.track(t));
@@ -110,6 +109,20 @@ impl Network {
                 .filter_map(|(o, s)| {
                     let key = self.edge_recs[(o >> 1) as usize].recs().get(s)?.key;
                     Some((p.find(o >> 1, o & 1)?, self.piece_tracks(o >> 1).find(|&u| self.track(u).key == key)?))
+                })
+                .collect()
+        } else if let Some(at) = pairs {
+            let slot = self.edge_recs[tr.piece as usize].slot_of(tr.key).map_or(usize::MAX, |s| s as usize);
+            let w = (c & 1) as usize;
+            at.ends
+                .iter()
+                .position(|o| o.edge == tr.piece && o.w == w && o.slot == slot)
+                .into_iter()
+                .flat_map(|i| &at.conn[i])
+                .filter_map(|&y| {
+                    let o = &at.ends[y];
+                    let key = self.edge_recs[o.edge as usize].recs().get(o.slot)?.key;
+                    Some((o.at.port as usize, self.piece_tracks(o.edge).find(|&u| self.track(u).key == key)?))
                 })
                 .collect()
         } else {
@@ -128,13 +141,13 @@ impl Network {
     }
 
     /// Where track end `x` of node `n` should meet across it (in `frame`, node heading), None where it stays.
-    fn end_target(&self, n: u32, x: usize, ends: &HashSet<u32>, owed: &Owed, frame: EndFrame) -> Option<f64> {
+    fn end_target(&self, n: u32, x: usize, pairs: &super::bundle_ways::At, ends: &HashSet<u32>, owed: &Owed, frame: EndFrame) -> Option<f64> {
         let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
         let (j, t) = (nt.ends[x].port as usize, nt.ends[x].track);
         let (c, tr) = (p.end[j], self.track(t));
         let at = |q: usize, u: TrackId| self.port_sign(n, q) * self.end_off(u, (p.end[q] & 1) as usize, owed, frame);
         let count = |q: usize| self.edge_tracks[(p.end[q] >> 1) as usize];
-        let cands = self.reached(n, x);
+        let cands = self.reached(n, x, Some(pairs));
         let mine = at(j, t);
         if cands.is_empty() || cands.iter().any(|&(q, u)| (at(q, u) - mine).abs() <= MEET_M) {
             return None;
@@ -184,15 +197,15 @@ impl Network {
     /// `taper_lens`. An end eased again, and a joint where kept track took in laid track, has the ramps that sat there
     /// replaced, not stacked.
     pub fn end_eases(&self, laid: &LaidEnds, frame: EndFrame) -> Vec<(u32, Vec<TrackEase>)> {
-        let live = |e: u32| self.edge_ok(e) && !self.edge_kind[e as usize].is_busway();
-        let pinned_slice: &[u32] = if frame == EndFrame::Drawn { &laid.pinned } else { &[] };
-        let ends: HashSet<u32> = laid.ends.iter().chain(pinned_slice).copied().filter(|&c| live(c >> 1)).collect();
+        let live = |e: u32| self.edge_ok(e);
+        let ends: HashSet<u32> = laid.ends.iter().copied().filter(|&c| live(c >> 1)).collect();
         let mut nodes: Vec<u32> = ends.iter().map(|&c| self.end_node(c >> 1, c & 1)).filter(|&n| self.node_ok(n) && self.node_ports[n as usize].n >= 2).collect();
         nodes.sort_unstable();
         nodes.dedup();
         let mut owed = Owed::new();
         for n in nodes {
             let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
+            let pairs = self.node_at(n);
             let single = |x: usize| self.edge_tracks[(p.end[nt.ends[x].port as usize] >> 1) as usize] == 1;
             let order = (0..nt.ends.len()).filter(|&x| single(x)).chain((0..nt.ends.len()).filter(|&x| !single(x)));
             for x in order.collect::<Vec<_>>() {
@@ -200,7 +213,7 @@ impl Network {
                 if !ends.contains(&p.end[j]) {
                     continue;
                 }
-                let Some(v) = self.end_target(n, x, &ends, &owed, frame) else { continue };
+                let Some(v) = self.end_target(n, x, &pairs, &ends, &owed, frame) else { continue };
                 let (t, w) = (nt.ends[x].track, (p.end[j] & 1) as usize);
                 let by = self.port_sign(n, j) * v - self.end_off(t, w, &owed, frame);
                 let id = (p.end[j] >> 1, self.track(t).key);
@@ -266,7 +279,7 @@ impl Network {
         out
     }
 
-    /// T-6115: for `laid` (`ends` and `pinned`), classify each laid end meeting a non-zero (> 1e-6 m) stored push
+    /// T-6115: for `laid`, classify each laid end meeting a non-zero (> 1e-6 m) stored push
     /// across its node, per pushed track: a track carrying on one to one (`track_partner`) onto the laid end sends
     /// the owning station to `opened` with the laid piece; crossover singles are exempt (E16); any other pushed
     /// track connected to the laid end is a turnout on the curve and adds its node to `refused`.
@@ -277,7 +290,7 @@ impl Network {
         }
         let mut by_owner: std::collections::BTreeMap<u32, Vec<u32>> = Default::default();
         let mut refused: Vec<u32> = vec![];
-        for &c in laid.ends.iter().chain(&laid.pinned) {
+        for &c in &laid.ends {
             let (e, w) = (c >> 1, (c & 1) as usize);
             if !self.edge_ok(e) || self.edge_kind[e as usize].is_busway() || self.is_crossover_single(e) {
                 continue;
@@ -308,18 +321,16 @@ impl Network {
                         })
                 };
                 let connects_key = |key: u8| -> bool {
-                    let nt = self.node_compiled(n);
-                    let is_e = |idx: u8| nt.ends[idx as usize].port as usize == j;
-                    let is_ok = |idx: u8| {
-                        let te = nt.ends[idx as usize];
-                        te.port as usize == q && self.track(te.track).key == key
-                    };
-                    if nt.moves.iter().any(|&(a, b)| (is_e(a) && is_ok(b)) || (is_e(b) && is_ok(a))) {
+                    let Some(slot) = self.edge_recs[oe as usize].slot_of(key).map(|s| s as usize) else { return false };
+                    if self.linked_ends(p.end[q], slot).iter().any(|&(o, _)| o == c) {
                         return true;
                     }
-                    self.edge_recs[oe as usize]
-                        .slot_of(key)
-                        .is_some_and(|slot| self.linked_ends(p.end[q], slot as usize).iter().any(|&(o, _)| o == c))
+                    let pairs = self.node_at(n);
+                    pairs
+                        .ends
+                        .iter()
+                        .position(|o| o.edge == oe && o.w == ow && o.slot == slot)
+                        .is_some_and(|i| pairs.conn[i].iter().any(|&y| pairs.ends[y].at.port as usize == j))
                 };
                 for &i in spreads.on(oe) {
                     let (owner, push) = &spreads.pushes[i];
@@ -366,13 +377,13 @@ impl Network {
             for (x, te) in nt.ends.iter().enumerate() {
                 let (j, t) = (te.port as usize, te.track);
                 let c = p.end[j];
-                let reached = self.reached(n, x);
+                let reached = self.reached(n, x, None);
                 let onto: Vec<(usize, TrackId)> = if count(j) == 1 {
                     let doubles = (0..p.n as usize).filter(|&q| p.side[q] != p.side[j] && count(q) >= 2);
                     let Some(q) = self.straightest(n, j, doubles) else { continue };
                     reached.into_iter().filter(|v| v.0 == q).collect()
                 } else {
-                    let fan = |q: usize, u: TrackId| nt.ends.iter().position(|e| e.port as usize == q && e.track == u).map_or(0, |y| self.reached(n, y).len());
+                    let fan = |q: usize, u: TrackId| nt.ends.iter().position(|e| e.port as usize == q && e.track == u).map_or(0, |y| self.reached(n, y, None).len());
                     let mine = (reached.len(), c);
                     reached.iter().copied().filter(|&(q, u)| count(q) >= 2 && (fan(q, u), p.end[q]) > mine).collect()
                 };
