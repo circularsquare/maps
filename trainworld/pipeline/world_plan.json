@@ -326004,7 +326004,11 @@
      "Sucre",
      "Paucar del Sara Sara",
      "Huanca Sancos"
-    ]
+    ],
+    "hand_edit": {
+     "task": "T-5056",
+     "why": "Anita 11-30 on the zonediff map: Huamanga stays as shipped; the Peru replan works round it"
+    }
    },
    "run": {
     "run_batch": "20261107-000313",
