@@ -643,10 +643,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 answer (track rules review S12, ask a-2026-12-10-39): refusing a branch or narrowing where a station's tracks curve apart (track-rules R8) is 'a limit to lift later'. Real stations have junctions in their throats.
   - Goal: A branch or narrowing can be laid inside a station's spread
   - Other: notes/track-rules-review-2026-12-10.md S12
-- T-6122 [P2] {L:track-rework} A both-ways ring shows broken when one way can't run (taking, 2026-12-11, agent t6122)
-  - Context: Her 12-11 answer to the rules review (S1, ask a-2026-12-10-35): 'either one is reasonable. lets do whatever is more straight forward from the systems we have.' Showing the line broken uses the existing broken-line path and deletes E13's repair on every load and edit; today E9 quietly runs one way. Needs a plan.
-  - Goal: A ring set both ways whose return lap can't be routed is broken (the reason's wording is T-6126), and nothing silently changes her setting
-  - Other: notes/track-rules-review-2026-12-10.md S1
 - T-6123 [P2] {L:track-rework} A stop click prices every platform
   - Context: Her 12-11 answer (rules review S2, ask a-2026-12-10-36): check all platforms; about linear in their count, so a 16-platform station costs about 4x today's shortlist of 4 nearest plus one, and very big stations are the player's choice. Today E22 and E24 shortlist; D4 says the quickest. Needs a plan.
   - Goal: A clicked stop or waypoint goes on the platform with the quickest round trip, every platform priced
@@ -655,7 +651,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 (rules review S4, ask a-2026-12-10-38): 'yes patch can go.' Wrong-way running costs 20 s per 450 m, numbers borrowed from other rules, and a 400 m reuse cap on game-laid crossovers patches its side effect. Price it from something real (a lower speed) and drop the cap. Needs a plan; rule wording to her with it.
   - Goal: Wrong-way running is priced from a real basis and the 400 m crossover reuse cap is gone
   - Other: notes/track-rules-review-2026-12-10.md S4
-- T-6126 [P2] {L:track-rework} {after:T-6122} A broken loop says why
+- T-6126 [P2] {L:track-rework} A broken loop says why
   - Context: Landing 2 of notes/T-6122-plan.md: after T-6122 a both-ways ring that can't run its return lap is broken with Issue::NoLapBack, but the app shows the generic 'No route between these stops'. Add NoLapBack to issues.ts, a noLap reason in oneWay.ts, the two broken-reason lists, and 3 strings. About 25 min. Must land before the next publish.
   - Goal: A loop broken because its track only goes around one way says so in its panel and the trouble list
 - T-6127 [P2] {L:track-rework} {after:T-5834} Click a game-laid crossover to drop it

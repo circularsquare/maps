@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c517",
+      "text": "A loop set to run both ways whose track only goes around one way now shows as broken, and is never quietly switched to one way. A loop closed on such track starts set to One way.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6122",
+      "by": "trainworld orchestrator 2",
+      "at": "2026-12-11T09:14:02Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false,
+      "note": "T-6126 adds the broken reason text"
+    },
+    {
       "id": "c516",
       "text": "Removing a stop in a line group's view takes it out in both directions on lines with exact stops",
       "edited": null,

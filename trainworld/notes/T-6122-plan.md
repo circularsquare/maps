@@ -1,5 +1,9 @@
 # T-6122 plan: a both-ways ring that can't run both ways shows broken
 
+**Recorded after landing (orchestrator 2; the close check named it):** `route_cycle_in` (cycle.rs) skips lap 1 only for
+a balloon it finds itself under `LapMode::Either`; a line asked for as `LapMode::Balloon` or set both ways needs lap 1.
+This is the plan's invariant (a both-ways ring runs two laps or none) applied to the balloon search, not a new rule.
+
 Written 12-11 against master 5bbca6aa7. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or
 `docs/`. Nothing here was run. Her answer (rules review S1): "either one is reasonable. lets do whatever is more
 straight forward from the systems we have". Rows: D3, E9, E13, E26, R33, R32, the precedence's "what the player set
