@@ -604,9 +604,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
-- T-5919 [P2] {L:track-rework} Recheck the six track reports closed 12-07 as moot (taking, 2026-12-11, agent t5919b)
-  - Context: Recheck T-5642 overtaking with separate end stations, and T-5632's one-way station stop (the play helper's station-tracks label is stale)
-  - Goal: Each of the six reports is confirmed fixed on master, or reopened with what still shows
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
@@ -639,9 +636,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6137 [P2] {L:track-rework} Direction view colours the track itself
   - Context: Her 12-11 on T-6069's arrows on grey track: 'what? i asked for colored track.' Her 12-10 ask: each track coloured by heading (red east, blue west, purple north, yellow south), two-way grey, colour turning along curves, one colour per track if that is hard; automatic tracks paler. T-6069 put the colour on the chevrons only. Needs a plan.
   - Goal: In the Direction view each track's own line is drawn in its heading's colour
-- T-6138 [P2] {L:track-rework} Automatic trains can come up one short
+- T-6138 [P2] {L:track-rework} Automatic trains can come up one short (taking, 2026-12-11, agent t6138)
   - Context: From T-6118's diagnosis (notes/T-6118-diagnosis.md item 2): settle.rs clamp_auto caps a line's automatic trains whenever it asks for no more than its track's limit, counting trains back to back over the round trip, so a line well under its limit can lose a train. Her 12-11: players reported similar bugs. Needs a plan.
   - Goal: A line on automatic trains gets the trains its headway needs whenever its track has room
+- T-6139 [P3] {L:track-rework} Say why a one-way single station can't be a stop
+  - Context: T-5919's recheck of report T-5632: adding a stop on a one-way single with no way back is refused, correctly, with your 12-10 generic text 'No track joins these stations with this stop inserted.' (issues.insertStop). Since T-5683 the specific 'No way back from this station on one-way track.' is gone, so the refusal reads like a broken connection.
+  - Goal: That refusal says there is no way back on one-way track
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -689,6 +689,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6136 [P2] {L:checks} Neon workers can write in their scratch folder
   - Context: Four Neon workers (t6110, t6126, t6127, t6069) were refused writes to artifacts/trainworld/scratch/<tree>: their deny on the tree's artifacts/trainworld junction beats the scratch allow in agy. Fix: scratch moves to artifacts/tw-scratch/<tree> (twpaths.scratch_dir, .gitignore, the old literal path in worker_allowlist, its tests, scratch_sweep and two docs). Diagnosis: artifacts/trainworld/scratch/orchestrator/neon-scratch-write-diagnosis.md. Waits on the tooling freeze (12-14) unless it deletes more than it adds.
   - Goal: A Neon worker writes and runs its own check script with no orchestrator copy step
+- T-6140 [P2] {L:checks} Save check waits for the imported slot
+  - Context: t1826-saves.mjs importInto stops waiting at the worker's loaded message, but the slot switches after its autosave, so the old-save step can read the slot too early and the next three asserts fail (seen on t6119 and t6070; master passed 10/10 once). Fix per artifacts/trainworld/scratch/orchestrator/t6070-t1826-diagnosis.md: wait for the active slot to change; the old step asserts it moved. About 15 min.
+  - Goal: The save check passes or fails on the game, never on its own timing
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.

@@ -1,42 +1,10 @@
 [
   {
-    "id": "a-2026-12-11-1",
-    "title": "ack: a stop click opens a double's track instead of turning it",
-    "text": "Decided (T-6119, notes/T-6119-plan.md), building after the arrows' second half: an exact-stop click on a double where the other track already runs the old way now opens that track both ways instead of turning it around, and the opening closes once no line uses it (a line riding it counts). A stop click no longer changes a piece's built value. Old tracks an earlier stop click marked set stay set; shift-right-click its arrow to make it automatic. Say if any of this should go the other way.",
+    "id": "a-2026-12-11-23",
+    "title": "T-6137: a zoomed-out double in the Direction view",
+    "text": "In the Direction view, once track itself is coloured: zoomed out, before a double's two tracks are drawn apart (about zoom 16.5), the double is one line. I'm going with grey for it, or its heading's colour when both tracks run the same way (pale unless both are set). The other option is splitting that one line lengthwise, red beside blue, but where the line is thin that blurs toward purple, which is the north colour. Fine as grey, or would you rather have the split?",
     "since": "2026-12-11",
-    "by": "trainworld orchestrator 22",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-11-4",
-    "title": "T-6123: pricing every platform is slower than you expected",
-    "text": "You said checking every platform at a stop click is fine because it's linear, about 4x at 16 platforms. The planner found the cost grows with the line's stops, not the station's platforms, because every platform is already checked in each search. On NYC line 1 (49 stops), a station hover or click would take about 0.5 s instead of 0.05 s, and Sort stops on that line would go from about 1.5 s to up to 9 s. Options: (a) go ahead, and add a speedup later if it feels slow (each search stops once it can't beat the best time found so far); (b) build that speedup into the same task, about 30 min more; (c) keep a nearest-places shortcut for Sort stops only. I'd pick (b).",
-    "since": "2026-12-11",
-    "by": "trainworld orchestrator 2",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-11-5",
-    "title": "T-6124: new rule for running the wrong way",
-    "text": "Proposed new track rule R62: 'A train running against its track's way goes at most 40 km/h once it is more than 450 m from where it turns back.' The price line becomes: 'Running against a track's way costs only the time it really takes (R62).' Old row D6 (the 400 m reuse cap) is deleted. 40 km/h is the 'on sight' speed in rule books and the game's lowest speed limit. What changes: trains turning back on a crossover or tail more than 450 m away slow to 40 km/h past 450 m. On fast track the game uses a hand-drawn crossover behind a terminus only if it is within about 750 m (today about 900 m); closer than that it lays one at the platform. Lines under about 900 m end to end may share one game-laid crossover instead of two. OK to use this wording?",
-    "since": "2026-12-11",
-    "by": "trainworld orchestrator 2",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-11-6",
-    "title": "ack: T-6122 loops that can only go one way",
-    "text": "T-6122 (her S1 answer: a both-ways ring whose return lap can't run shows broken). Side effects the plan needs: (1) closing a loop on track that only goes around one way closes it set to One way, shown in the panel; (2) choosing Both ways on such a loop is refused with the reason; (3) making track one way under a both-ways loop is refused, naming the loop; (4) an old save ring that runs one way only because of its track would load broken (the build checks her NYC and Tallinn saves first and stops if any do). New strings, in a short app task after it: 'This loop's track only goes around one way.' and 'This loop's track only goes around one way. Set the line to One way to run it.'",
-    "since": "2026-12-11",
-    "by": "trainworld orchestrator 2",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-11-9",
-    "title": "ack: T-5834 dropping a game-laid crossover",
-    "text": "T-5834 (her 12-08 ask): while editing a line's stops, hovering a blueprint crossover the game laid for that line turns it red, tagged 'Remove crossover' (existing text), and a click removes it. The game then never lays one through that spot for that line again, Terminal scissors legs included; a crossover drawn there by hand still works, and undo brings it back. Drops are per line, not for the whole world (cheapest to build). This makes an exception to rule D2. Known gaps: buying Terminal after a drop doesn't re-lay the dropped leg, and moving the track away from the spot lets a crossover come back there. Two landings, about 95 and 50 min, Neon.",
-    "since": "2026-12-11",
-    "by": "trainworld orchestrator 2",
+    "by": "trainworld orchestrator 6",
     "role": "main"
   }
 ]

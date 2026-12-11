@@ -1,5 +1,10 @@
 # T-6123 plan: a stop click prices every slot (and every platform, as it already does)
 
+**Call before build (12-11, orchestrator 6, her answer to a-2026-12-11-4: "yeah this is fine, build with speedup"):**
+option (b): the bounded search is part of this landing, not a follow-up. Each search takes the best round trip found so
+far as its upper bound (`search` already takes `ub`) and stops once it can't beat it; the answer is unchanged. A test
+shows the bounded and unbounded searches pick the same slot on the plan's fixtures.
+
 Written 12-11 against master 5c547eb02. Read-only: nothing here was run. Paths are under `trainworld/sim/src/track/`
 unless they start with `docs/` or `trainworld/`. Rows enforced: D4 (quickest slot and platform, every one priced),
 R53 (waypoint in the quickest hop); E22 and E24 go. Her words (12-11): "so i think we can just check all of them ...
