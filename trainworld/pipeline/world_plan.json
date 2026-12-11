@@ -27450,13 +27450,13 @@
    "order": 303,
    "id": "phn",
    "name": "Phnom Penh",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "KHM"
    ],
    "iso2": "KH",
-   "people": 2726643,
+   "people": 2830782,
    "origin": [
     104.9152,
     11.5265
@@ -27484,12 +27484,13 @@
      "14789045B58474594002009",
      "14789045B91886008467417",
      "14789045B58645721856410",
-     "14789045B73499055416904"
+     "14789045B73499055416904",
+     "14789045B57201426085250"
     ]
    },
    "bbox": [
-    104.695,
-    11.391,
+    104.656,
+    11.327,
     105.297,
     11.894
    ],
@@ -27506,6 +27507,10 @@
       "14789045B58645721856410",
       "14789045B73499055416904"
      ]
+    },
+    "hand_edit": {
+     "task": "T-5571",
+     "why": "Techo International Airport (KTI) lies in Kandal Stueng, 18 km from Phnom Penh, whose own zone (knd, one unit) had it; knd folds into Phnom Penh."
     }
    },
    "run": {
@@ -121063,68 +121068,6 @@
    "gate_relax": {
     "top_zone_jobs_share": "a zone of 0.16M (Ratanakiri): Ban Lung town holds the jobs",
     "pop_vs_plan": "T-2107: the 2019 census by district (NIS via citypopulation.de), 0.71x the plan's GHSL people (Ratanakiri)"
-   }
-  },
-  {
-   "order": 3185,
-   "id": "knd",
-   "name": "Kandal Stueng",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "KHM"
-   ],
-   "iso2": "KH",
-   "people": 103469,
-   "origin": [
-    104.8678,
-    11.3635
-   ],
-   "tz": "Asia/Phnom_Penh",
-   "utc_offset": 7,
-   "extracts": [
-    "asia/cambodia"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "KHM": [
-     "14789045B57201426085250"
-    ]
-   },
-   "bbox": [
-    104.656,
-    11.327,
-    104.96,
-    11.467
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Kandal Stueng"
-    ]
-   },
-   "run": {
-    "run_batch": "20261102-134628",
-    "steps": {
-     "build": 8.6,
-     "stations": 1.9,
-     "places": 2.2,
-     "routes": 9.0,
-     "merge": 1.3,
-     "nocar": 3.5,
-     "everyday": 3.0
-    },
-    "built": "2026-11-02T13:57:41",
-    "gate": {
-     "warn": [
-      "university_rate 0.0",
-      "fleet_range 3"
-     ]
-    },
-    "gated": "2026-11-02T14:05:46",
-    "shipped": "2026-11-02T14:33:55"
    }
   },
   {
