@@ -433,44 +433,34 @@ impl Network {
         behind
     }
 
-    /// D5 (T-6119): subset of `want` (`(piece, key, way_bit)`) used by any live rail line's forward or return path,
-    /// or by an exact line's pinned stop (`place_track`, so a one-stop or broken exact line keeps its opening).
-    pub fn used_openings(&self, want: &std::collections::HashSet<(u32, u8, u8)>) -> std::collections::HashSet<(u32, u8, u8)> {
-        use crate::track::compile::{WAY_AB, WAY_BA};
-        use crate::track::net::{Pin, path_dir, path_edge, path_key};
+    /// D5 (T-6119): openings in `want` (`(piece, key, way_bit)`) held by an exact line's pinned stop (`place_track`,
+    /// so a one-stop or broken exact line keeps its opening), and every live rail run `(line, is_back)` that currently
+    /// passes `path_runs` (so `close_ops` can re-check any run touching a piece whose derived state the clear changed,
+    /// including linked singles, without letting already-broken lines hold openings).
+    pub fn used_openings(
+        &self,
+        want: &std::collections::HashSet<(u32, u8, u8)>,
+    ) -> (std::collections::HashSet<(u32, u8, u8)>, Vec<(u32, bool)>) {
+        use crate::track::net::Pin;
 
-        let mut used = std::collections::HashSet::new();
+        let mut pinned = std::collections::HashSet::new();
+        let mut runs = vec![];
         if want.is_empty() {
-            return used;
+            return (pinned, runs);
         }
-        let mark_run = |path: &[crate::track::net::PathEntry], used: &mut std::collections::HashSet<(u32, u8, u8)>| {
-            let entry_of = |pe: crate::track::net::PathEntry| (path_edge(pe), path_key(pe), if path_dir(pe) == 0 { WAY_AB } else { WAY_BA });
-            let mut i = 0;
-            while i < path.len() {
-                if !want.contains(&entry_of(path[i])) {
-                    i += 1;
-                    continue;
-                }
-                let mut j = i;
-                while j + 1 < path.len() && want.contains(&entry_of(path[j + 1])) {
-                    j += 1;
-                }
-                if !self.is_stub_leg_without_open(path, i, j) {
-                    for &pe in &path[i..=j] {
-                        used.insert(entry_of(pe));
-                    }
-                }
-                i = j + 1;
-            }
-        };
         for l in 0..self.line_count() as u32 {
             if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
                 continue;
             }
-            mark_run(self.line_path(l), &mut used);
+            let fwd = self.line_path(l);
+            if !fwd.is_empty() && self.path_runs(fwd) {
+                runs.push((l, false));
+            }
             if !self.line_runs_once(l) {
                 if let Some(b) = self.line_back.get(l as usize).and_then(|b| b.as_ref()) {
-                    mark_run(&b.path, &mut used);
+                    if !b.path.is_empty() && self.path_runs(&b.path) {
+                        runs.push((l, true));
+                    }
                 }
             }
             if self.line_exact.get(l as usize).copied().unwrap_or(false) {
@@ -482,7 +472,7 @@ impl Network {
                                     if let Some(rec) = self.edge_recs[e as usize].recs().get(slot) {
                                         let k = (e, rec.key, bit);
                                         if want.contains(&k) {
-                                            used.insert(k);
+                                            pinned.insert(k);
                                         }
                                     }
                                 }
@@ -492,6 +482,6 @@ impl Network {
                 }
             }
         }
-        used
+        (pinned, runs)
     }
 }

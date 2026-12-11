@@ -3008,6 +3008,7 @@ fn t6119_corrected_stop_closes_it() {
             assert_eq!(s.a.platform_stop(l49, st, want_side as u32, k1 as u32), 0, "{}", s.a.issues());
         }
         assert_eq!(s.a.w.net.slot_ways(s.main)[0], WAY_AB | WAY_BA, "rh={rh}: stays open while line 50 uses it");
+        assert!(!s.a.line_broken(l49) && !s.a.line_broken(l50), "rh={rh}: both lines run before closing");
 
         // Move line 50's wrong-way stops to slot 1: nobody uses slot 0's opened direction anymore -> closes back to laid way.
         for st in [s.mid, opp_term] {
@@ -3016,12 +3017,15 @@ fn t6119_corrected_stop_closes_it() {
         let r0 = s.a.w.net.edge_recs[s.main as usize].recs()[0];
         assert_eq!(s.a.w.net.slot_ways(s.main)[0], orig[0], "rh={rh}: closed back to laid way");
         assert!(!r0.set && r0.opened == 0, "rh={rh}: unset and opened == 0");
+        assert!(!s.a.line_broken(l49) && !s.a.line_broken(l50), "rh={rh}: both lines still run via stub turn after close");
 
         // Undo reopens it, redo closes it again.
         assert_eq!(s.a.undo(), 0, "{}", s.a.issues());
         assert_eq!(s.a.w.net.slot_ways(s.main)[0], WAY_AB | WAY_BA, "rh={rh}: undo reopens");
+        assert!(!s.a.line_broken(l49) && !s.a.line_broken(l50), "rh={rh}: both lines run after undo");
         assert_eq!(s.a.redo(), 0, "{}", s.a.issues());
         assert_eq!(s.a.w.net.slot_ways(s.main)[0], orig[0], "rh={rh}: redo closes");
+        assert!(!s.a.line_broken(l49) && !s.a.line_broken(l50), "rh={rh}: both lines still run after redo");
 
         // Deleting a line that alone used an opening closes it.
         let l_solo = make_exact(&mut s.a, "Solo");
@@ -3100,10 +3104,89 @@ fn t6119_rider_keeps_it_open() {
     assert!(rode, "B's return path crosses main in the opened direction");
     assert_eq!(s.a.w.net.set_line(lb, Some(ld)), Ok(s.a.w.net.line_data(lb)));
 
-    // A moves its stop to slot 1: B still rides slot 0 the opened way, so slot 0 stays open.
+    // A moves its stop to slot 1: B still rides slot 0 the opened way, so slot 0 stays open (two-batch clear + re-open).
     assert_eq!(s.a.platform_stop(la, s.mid, want_side as u32, k1 as u32), 0, "{}", s.a.issues());
     assert_eq!(s.a.w.net.slot_ways(s.main)[0], WAY_AB | WAY_BA, "B riding slot 0 keeps it open");
+    assert_ne!(s.a.w.net.edge_recs[s.main as usize].recs()[0].opened, 0, "opened bit restored by re-open batch");
     assert!(!s.a.line_broken(lb), "B stays unbroken");
+
+    // Undo and redo of the two-batch undo record keep slot 0 open and B unbroken.
+    assert_eq!(s.a.undo(), 0, "{}", s.a.issues());
+    assert_eq!(s.a.w.net.slot_ways(s.main)[0], WAY_AB | WAY_BA, "undo keeps slot 0 open (A back on slot 0)");
+    assert_ne!(s.a.w.net.edge_recs[s.main as usize].recs()[0].opened, 0, "undo restores opened bit");
+    assert!(!s.a.line_broken(lb), "B stays unbroken after undo");
+    assert_eq!(s.a.redo(), 0, "{}", s.a.issues());
+    assert_eq!(s.a.w.net.slot_ways(s.main)[0], WAY_AB | WAY_BA, "redo keeps slot 0 open (B still rides it)");
+    assert_ne!(s.a.w.net.edge_recs[s.main as usize].recs()[0].opened, 0, "redo preserves opened bit");
+    assert!(!s.a.line_broken(lb), "B stays unbroken after redo");
+}
+
+/// T-6119 (D5): a line reversing by a shunt (T-5348) on an opened slot does not hold the opening open once the pinned
+/// exact stop moves off, and the shunting line still runs after closing (and across undo/redo).
+#[test]
+fn t6119_shunt_reversal_closes_it() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    use crate::track::wasm::test_util::{api_rich as api, draw_xo, free, node_near, scenes};
+
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(6000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    for (x, name) in [(400.0, "PW"), (2100.0, "W"), (3900.0, "E"), (5600.0, "PE")] {
+        let e = scenes::piece_near(&a, x, 0.0);
+        assert_eq!(a.add_station(3, e, x, 0.0, 120, name.into()), 0, "{name}: {}", a.issues());
+    }
+    // Trailing crossovers 100 m past W and E, as in her_t5348_turn_past_crossover.
+    draw_xo(&mut a, 1830.0, 2.0, 1940.0, -2.0);
+    draw_xo(&mut a, 4170.0, -2.0, 4060.0, 2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+
+    let (pw, w, es) = (node_near(&a, 400.0, 0.0), node_near(&a, 2100.0, 0.0), node_near(&a, 3900.0, 0.0));
+    let tail = scenes::piece_near(&a, 1000.0, 0.0);
+    let orig = a.w.net.slot_ways(tail);
+    let want_side: u8 = if orig[0] == WAY_AB { 1 } else { 0 };
+    let (k0, k1) = (
+        a.w.net.edge_recs[tail as usize].recs()[0].key,
+        a.w.net.edge_recs[tail as usize].recs()[1].key,
+    );
+
+    // Line L runs W <-> E on one-way double track and reverses by a shunt past the crossovers onto slot 0.
+    let l_shunt = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l_shunt, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "Shunt".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(l_shunt), "shunting line runs before opening");
+    {
+        let net = &a.w.net;
+        let back = net.line_back[l_shunt as usize].as_ref().expect("return run");
+        let has_shunt = [
+            (net.line_stops(l_shunt), net.line_path(l_shunt)),
+            (back.stops.as_slice(), back.path.as_slice()),
+        ]
+        .iter()
+        .any(|&(stops, path)| net.path_reversals(path).into_iter().any(|k| net.shunt_at(stops, path, k)));
+        assert!(has_shunt, "line reverses by a shunt on the corridor");
+    }
+
+    // Exact line opens slot 0 along the corridor via a wrong-way stop at PW; the shunting line still runs on it.
+    let l_open = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l_open, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "Open".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(l_open, true), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(l_open, pw, want_side as u32, k0 as u32), 0, "{}", a.issues());
+    assert_eq!(a.w.net.slot_ways(tail)[0], WAY_AB | WAY_BA, "slot 0 opened");
+    assert!(!a.line_broken(l_shunt), "shunting line runs while slot 0 is open");
+
+    // Move the exact stop off slot 0 to slot 1: slot 0 closes back to its laid way and the shunting line still runs.
+    assert_eq!(a.platform_stop(l_open, pw, want_side as u32, k1 as u32), 0, "{}", a.issues());
+    let r0 = a.w.net.edge_recs[tail as usize].recs()[0];
+    assert_eq!(a.w.net.slot_ways(tail)[0], orig[0], "slot 0 closes despite shunt reversal");
+    assert!(!r0.set && r0.opened == 0, "slot 0 unset and opened == 0");
+    assert!(!a.line_broken(l_shunt), "shunting line still runs after close");
+
+    // Undo reopens, redo closes again while keeping the shunting line running.
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.slot_ways(tail)[0], WAY_AB | WAY_BA, "undo reopens slot 0");
+    assert!(!a.line_broken(l_shunt), "shunting line runs after undo");
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.slot_ways(tail)[0], orig[0], "redo closes slot 0");
+    assert!(!a.line_broken(l_shunt), "shunting line still runs after redo");
 }
 
 /// T-6119 (D5): cutting an opened corridor closes the unused side while keeping the used side open.

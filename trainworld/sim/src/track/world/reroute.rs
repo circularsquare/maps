@@ -186,15 +186,9 @@ impl TrackWorld {
             self.diff_impact(&pool, &frozen, &mut pass_rows);
             rows = pass_rows;
         }
-        // D5 (T-6119): close any exact-stop opening on a touched corridor that no live line uses anymore.
+        // D5 (T-6119): close any exact-stop opening on a touched corridor that no live line needs anymore.
         if rerouted {
-            let cops = self.close_ops(&inv);
-            if !cops.is_empty() {
-                if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(cops), watch, !trial) {
-                    merge_derived(&mut t, &mut der, t2, der2);
-                    inv = Op::Batch(vec![inv2, inv]);
-                }
-            }
+            self.close_ops(watch, !trial, &mut inv, &mut t, &mut der);
         }
         // T-4048: a pair kept apart that the edit took out of joining range is let go in it, so the two brought
         // near again later join as any two stations do
@@ -434,12 +428,14 @@ impl TrackWorld {
         by_edge.into_iter().map(|(id, data)| Op::Edge { id, data: Some(data) }).collect()
     }
 
-    /// D5 (T-6119): clear exact-stop `opened` bits on any corridor touched by `inv` where no live rail line's path,
-    /// return path, or pinned exact stop uses that direction anymore.
-    fn close_ops(&self, inv: &Op) -> Vec<Op> {
-        use std::collections::{BTreeMap, HashSet};
+    /// D5 (T-6119): clear exact-stop `opened` bits on any corridor touched by `inv` where no pinned exact stop needs
+    /// them, apply that batch, check `path_runs` for each previously-running rail run that touched a cleared bit, and
+    /// re-open the corridor bits under any run that stops running (covering riders while letting stub turns and shunts
+    /// close), both batches recorded in `inv`.
+    fn close_ops(&mut self, watch: bool, note: bool, inv: &mut Op, t: &mut super::net::Touch, der: &mut super::net::Derived) {
+        use std::collections::{BTreeMap, HashMap, HashSet};
         use crate::track::compile::{WAY_AB, WAY_BA};
-        use super::net::{Pin, PlatformAt, path_edge};
+        use super::net::{Pin, PlatformAt, path_dir, path_edge, path_key};
 
         let mut cands: Vec<u32> = vec![];
         let mut nodes: Vec<u32> = vec![];
@@ -518,7 +514,7 @@ impl TrackWorld {
                 && self.net.edge_recs[e as usize].recs().iter().any(|r| r.opened != 0)
         });
         if cands.is_empty() {
-            return vec![];
+            return;
         }
         let mut visited: HashSet<(u32, u8)> = HashSet::new();
         let mut corridors: Vec<Vec<(u32, u8, bool)>> = vec![];
@@ -541,8 +537,10 @@ impl TrackWorld {
                 corridors.push(trace);
             }
         }
-        let used = self.net.used_openings(&want);
+        let (pinned, runs) = self.net.used_openings(&want);
         let mut by_edge: BTreeMap<u32, super::net::EdgeData> = BTreeMap::new();
+        let mut cleared_corridors: Vec<Vec<(u32, u8, u8)>> = vec![];
+        let mut cleared_by_entry: HashMap<(u32, u8, u8), usize> = HashMap::new();
         for trace in corridors {
             for ref_bit in [WAY_AB, WAY_BA] {
                 let bit_for = |fwd: bool| if fwd { ref_bit } else { (WAY_AB | WAY_BA) ^ ref_bit };
@@ -550,24 +548,81 @@ impl TrackWorld {
                 if !has_open {
                     continue;
                 }
-                let any_used = trace.iter().any(|&(p, s, fwd)| {
+                let any_pinned = trace.iter().any(|&(p, s, fwd)| {
                     let key = self.net.edge_recs[p as usize].recs()[s as usize].key;
-                    used.contains(&(p, key, bit_for(fwd)))
+                    pinned.contains(&(p, key, bit_for(fwd)))
                 });
-                if any_used {
+                if any_pinned {
                     continue;
                 }
+                let cid = cleared_corridors.len();
+                let mut entries = vec![];
                 for &(p, s, fwd) in &trace {
                     let bit_p = bit_for(fwd);
-                    if self.net.edge_recs[p as usize].recs()[s as usize].opened & bit_p == 0 {
+                    let rec = self.net.edge_recs[p as usize].recs()[s as usize];
+                    if rec.opened & bit_p == 0 {
                         continue;
                     }
                     let ed = by_edge.entry(p).or_insert_with(|| self.net.edge_data(p).unwrap());
                     ed.tracks.recs_mut()[s as usize].opened &= !bit_p;
+                    entries.push((p, s, bit_p));
+                    cleared_by_entry.insert((p, rec.key, bit_p), cid);
+                }
+                cleared_corridors.push(entries);
+            }
+        }
+        if by_edge.is_empty() {
+            return;
+        }
+        let cops: Vec<Op> = by_edge.into_iter().map(|(id, data)| Op::Edge { id, data: Some(data) }).collect();
+        let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(cops), watch, note) else { return };
+        let changed_edges: HashSet<u32> = der2.edges.iter().copied().collect();
+        merge_derived(t, der, t2, der2);
+        *inv = Op::Batch(vec![inv2, std::mem::replace(inv, Op::Batch(vec![]))]);
+
+        let entry_of = |pe: PathEntry| (path_edge(pe), path_key(pe), if path_dir(pe) == 0 { WAY_AB } else { WAY_BA });
+        let mut reopen = vec![false; cleared_corridors.len()];
+        for (l, is_back) in runs {
+            let path: &[PathEntry] = if is_back {
+                let Some(b) = self.net.line_back.get(l as usize).and_then(|b| b.as_ref()) else { continue };
+                &b.path
+            } else {
+                self.net.line_path(l)
+            };
+            if !path.iter().any(|&pe| changed_edges.contains(&path_edge(pe))) {
+                continue;
+            }
+            if !self.net.path_runs(path) {
+                let mut hit = false;
+                for &pe in path {
+                    if let Some(&cid) = cleared_by_entry.get(&entry_of(pe)) {
+                        reopen[cid] = true;
+                        hit = true;
+                    }
+                }
+                if !hit {
+                    // Failed on a piece whose derived state changed with the clear (e.g. a linked single): err on keeping.
+                    reopen.fill(true);
                 }
             }
         }
-        by_edge.into_iter().map(|(id, data)| Op::Edge { id, data: Some(data) }).collect()
+        let mut reopen_by_edge: BTreeMap<u32, super::net::EdgeData> = BTreeMap::new();
+        for (cid, &need) in reopen.iter().enumerate() {
+            if !need {
+                continue;
+            }
+            for &(p, s, bit_p) in &cleared_corridors[cid] {
+                let ed = reopen_by_edge.entry(p).or_insert_with(|| self.net.edge_data(p).unwrap());
+                ed.tracks.recs_mut()[s as usize].opened |= bit_p;
+            }
+        }
+        if !reopen_by_edge.is_empty() {
+            let rops: Vec<Op> = reopen_by_edge.into_iter().map(|(id, data)| Op::Edge { id, data: Some(data) }).collect();
+            if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(rops), watch, note) {
+                merge_derived(t, der, t2, der2);
+                *inv = Op::Batch(vec![inv2, std::mem::replace(inv, Op::Batch(vec![]))]);
+            }
+        }
     }
 }
 
