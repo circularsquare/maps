@@ -135,20 +135,6 @@ export class DemandClientCache {
     return { format: CACHE_FORMAT, demand: DEMAND_KEY, workers: this.h.memCtrl.poolN, flags: new URLSearchParams(location.search).get("perfOff") ?? "" };
   }
 
-  /** T-2574: a game load's cached result is expected (`log` found it, its packs still to check): the card's bar
-   * counts to its showing (`jobProgress`), the card going with it (`cacheDone`). Not with the old card. `on` false:
-   * that read (any, for null) is no longer expected to show. */
-  expectCache(log: object | null, on: boolean) {
-    const job = this.h.bars.job;
-    if (!job || job.wait === null) return;
-    if (on) { if (!perfOff("cacheCard")) job.viaCache = log!; }
-    else if (job.viaCache && (!log || job.viaCache === log)) {
-      // (the full load's shares again, from where the bar stands)
-      job.viaCache = job.cacheNet = job.cacheReadyAt = undefined;
-      job.modelled = false;
-    }
-  }
-
   /** A whole game's network arrived: show its cached result if there is one for exactly this network and nothing of
    * its solve is shown yet; as a stand-in, solved again, unless it is the final of these packs and this build. */
   async tryCache(svc: Service, ahead?: StoredDemand) {
@@ -191,7 +177,6 @@ export class DemandClientCache {
       const base = { ...this.keyBase(), packs: stored.packs ?? {} };
       const pre = stand ? noStandIn(stored, base) : standsIn(stored, base);
       if (pre) return void (log.miss = pre);
-      if (!late()) this.expectCache(log, true);
       // (T-1223: the levels the solve will have; before the fine set is made, the save's list's)
       const saved = !this.h.levels.lodZones && this.h.levels.lod === "auto" ? this.h.levels.savedFine : null;
       const coarse = cities.filter((id) => (saved ? !saved.includes(id) : this.h.levels.levelFor(id) === LOD_COARSE));
@@ -207,8 +192,6 @@ export class DemandClientCache {
       log.shownAt = performance.now();
     } catch (err) {
       log.miss = "error: " + String(err);
-    } finally {
-      if (log.miss) this.expectCache(log, false);
     }
   }
 
@@ -444,7 +427,6 @@ export class DemandClientCache {
     this.h.packs.aheadHold.release();
     const i = this.h.log.findIndex((s) => s.version === CACHE_VERSION && s.svc === svc);
     if (i >= 0) this.h.log.splice(i, 1);
-    this.expectCache(null, false);
     if (!this.cacheShown()) return;
     queueMicrotask(() => this.h.asides.wakeFocusAsks());
     this.cachedCities = new Set();

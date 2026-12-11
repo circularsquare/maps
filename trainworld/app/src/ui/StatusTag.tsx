@@ -99,8 +99,11 @@ function leftNow(part: "all" | "view" = "all"): { ms: number; bounded: boolean }
   const w = demandWork.value;
   const units = w ? editLeftOf(w, now, editPrior, part) : null;
   // (a load's solve, or one after memory was freed, has the load's estimate until the workers' units can tell)
-  let est = units ? units.ms : part === "all" && solveLeft.value ? Math.max(0, solveLeft.value.leftMs - (now - solveLeft.value.at)) : null;
-  let bounded = units ? units.bounded : part === "all" && !!solveLeft.value?.bounded;
+  const load = part === "all" && solveLeft.value ? Math.max(0, solveLeft.value.leftMs - (now - solveLeft.value.at)) : null;
+  // (T-5826: a load's estimate already has its units through `solveGuess`, which keeps them off the stale model once they
+  // bound it; an edit's solve has none, so its units stand)
+  let est = load ?? units?.ms ?? null;
+  let bounded = load !== null ? !!solveLeft.value?.bounded : units ? units.bounded : false;
   // a newer edit waits for this solve to end, then is solved as long again, roughly
   const held = editHeld.value;
   if (w && est !== null && held) { est += now - held.sentAt + est; bounded = false; }

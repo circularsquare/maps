@@ -4,7 +4,7 @@
 import { activeCity, type CityId } from "../game/cities";
 import { cityDemandViews, demandUpdating } from "../game/demand";
 import { choosing, noteLoad, gameLoadArmed, gameWait, loadProgress, quietLoad, solveLeft, startup, zoneLoads, zoneSteps, type ZoneStep } from "../game/loading";
-import { barPlace, type BarPlace, CACHE_SHOW_MS, GAME_MS, GUESS_SHARES, lastWait, loadPace, nextLeft, rememberPace, rememberWait, sameSize, type Pace, sharesOf, solveStage, STAGE_TEXT, stagedFraction, stageInHand, STEP_CAP, timeShare, type StageMs, zoneShare } from "../game/loadBar";
+import { barPlace, type BarPlace, solveGuess, GAME_MS, GUESS_SHARES, lastWait, loadPace, nextLeft, rememberPace, rememberWait, sameSize, type Pace, sharesOf, solveStage, STAGE_TEXT, stagedFraction, stageInHand, STEP_CAP, timeShare, type StageMs, zoneShare } from "../game/loadBar";
 import { clock } from "../game/clock";
 import { PERIODS } from "../game/periods";
 import { ROUNDS, READY_ROUND, HOLD_ROUND, OPEN_MS_PER_MB, PACE_SOLVE_MS, setupOf, unitsBound, lateRateOf, OPEN_CITY_MS, OPEN_MARKET_MS, SOLVE_MS, SOLVE_FIT_WORKERS, solveModelMs, GUESS_BYTES, marketItem, isMarket, marketZone, solveWaves, FINAL_FACTOR, rememberSolve, solveEstimate, stopCount, lastLoad } from "./demandLoadModel";
@@ -18,9 +18,7 @@ import type { DemandClient } from "./demandClient";
  * again when a game's network arrives (`modelled`), unless a remembered load set them; `netAt` and
  * `dataAt`, when the game stage and the data stage ended; T-1479: `modelSolve`, the solve model's
  * time for the network (before this browser's pace), `solveRounds` the solve's first and later rounds
- * as last seen, `left` the time left shown and when; T-2574: `viaCache`, the cache read expected to end the load
- * (`expectCache`), `cacheNet` whether its shares were set with the network in, `cacheReadyAt` when its packs and
- * network were in */
+ * as last seen, `left` the time left shown and when */
 export interface LoadJob {
   items: string[];
   cities: CityId[];
@@ -40,9 +38,6 @@ export interface LoadJob {
   solveRounds?: { first: number; rest: number; measured: boolean };
   firstLand?: number[];
   left?: { ms: number; at: number };
-  viaCache?: object;
-  cacheNet?: boolean;
-  cacheReadyAt?: number;
 }
 
 const PROGRESS_GAP_MS = 100;
@@ -109,11 +104,13 @@ export class DemandProgress {
       : null;
     const was = solveLeft.peek();
     const units = s && !this.h.failed ? unitsBound(s, this.h.computeN, now) : null;
-    const byUnits = st ? units?.ms ?? null : null;
+    const el = s ? Math.max(1, now - s.sentAt) : 1;
+    const ofUnits = units ? { ...units, share: el / (el + units.ms) } : null;
+    const guess = st ? solveGuess(st, ofUnits) : null;
     // T-4264: the running solve's share by its units, where they bound its time left (null otherwise): a zone's bar
     // waiting on it passes half only on this
-    const unitsShare = s && units?.bounded ? Math.max(1, now - s.sentAt) / (Math.max(1, now - s.sentAt) + units.ms) : null;
-    let left = st && s?.barrier && !s.rough ? { version: s.version, leftMs: nextLeft(was?.version === s.version ? was.leftMs : null, byUnits ?? st.left, was ? now - was.at : 0), at: now, bounded: byUnits !== null && !!units?.bounded } : null;
+    const unitsShare = ofUnits?.bounded ? ofUnits.share : null;
+    let left = st && guess && s?.barrier && !s.rough ? { version: s.version, leftMs: nextLeft(was?.version === s.version ? was.leftMs : null, guess.left, was ? now - was.at : 0), at: now, bounded: guess.bounded } : null;
     // T-3882: a cached result shown, its network's whole solve not sent yet (the packs still opening): no unit measures it,
     // so a solve as this browser last took one stands in, counted down from when the wait began (never bounded)
     const net = this.h.latest();
@@ -174,7 +171,7 @@ export class DemandProgress {
           if (covered && s) {
             const zs = st ?? solveStage(s.sentAt, s.roundAt, s.published, s.byRound[s.published + 1]?.filter(Boolean).length ?? 0, s.roundFirstAt, READY_ROUND, solveEstimate(stopCount(s.svc)), loadPace().later, now, PERIODS.length, solveWaves, setupOf(s));
             solveMs = zs.ms;
-            solve = zs.share;
+            solve = guess && zs === st ? guess.share : zs.share;
             if (open >= 1) bounded = unitsShare;
           } else {
             const svc = this.h.latest();
@@ -193,7 +190,7 @@ export class DemandProgress {
     if (s && st && this.h.pub.unsettled?.size) {
       for (const id of this.h.pub.unsettled) {
         if (next.has(id)) continue;
-        next.set(id, placed(id, st.share, unitsShare));
+        next.set(id, placed(id, guess ? guess.share : st.share, unitsShare));
         steps.set(id, solving);
         moving = true;
       }
@@ -364,7 +361,7 @@ export class DemandProgress {
     // while the time is a guess, `bounded`)
     // T-4264: the solve's share by its units, once they bound its time left and the stages before it are done (null
     // otherwise): the bar passes half only on this
-    let bounded: number | null = null;
+    let bounded: number | null = null, unitsMs: number | null = null, modelLeft = prior;
     if (needsSolve && s && job.version !== undefined && s.version === job.version) {
       // T-793: a game load's zone in view is final with its cluster solved ahead (T-402): that cluster's rounds
       const a = this.h.hold && s.ahead && [...this.h.packs.viewedSet()].every((id) => s.ahead!.cities.includes(id)) ? s.clusterRes?.get(s.ahead.key) : undefined;
@@ -375,17 +372,19 @@ export class DemandProgress {
       const st = solveStage(s.sentAt, (a ?? s).roundAt, published, landed, a ? job.firstLand : s.roundFirstAt, doneRound, prior, job.pace.later, now, PERIODS.length, solveWaves, a ? 0 : setupOf(s));
       solveMs = st.ms;
       solve = st.share;
-      solveLeft = st.left;
+      solveLeft = modelLeft = st.left;
       // T-3876: by the workers' units where they can tell, as an edit's solve is (the round model creeps toward
       // 83% and all four rounds land in the last seconds on one worker); the zone in view's cluster solved ahead
       // ends at its own units
       const units = unitsBound(s, this.h.computeN, now, a ? "view" : "all");
       if (units !== null) {
         const el = Math.max(1, now - s.sentAt);
-        solveLeft = units.ms;
-        solve = el / (el + units.ms);
-        solveMs = el + units.ms;
-        if (units.bounded && job.dataAt !== undefined) bounded = solve;
+        unitsMs = units.ms;
+        const g = solveGuess(st, { ...units, share: el / (el + units.ms) });
+        solveLeft = g.left;
+        solve = g.share;
+        solveMs = el + g.left;
+        if (g.bounded && job.dataAt !== undefined) bounded = solve;
       }
       job.solveRounds = { first: st.first, rest: st.rest, measured: published >= 1 };
     }
@@ -394,14 +393,9 @@ export class DemandProgress {
     // stage in hand moves by what has landed or its time against its expectation, never past its share.
     // (the model's data time scaled by how this browser's last load compared with it, T-1195)
     const dataMs = dlMs + openMs;
-    // T-2574: a cached result expected to end the load: the game stage, the packs' download (their digests are the
-    // cache's key) and the result's showing; nothing is opened or solved before the card goes
-    const viaCache = job.viaCache !== undefined, gameExp = was?.game ?? GAME_MS * job.pace.game;
-    if (viaCache && netIn && downloaded) job.cacheReadyAt ??= now;
-    if (viaCache) {
-      if (job.cacheNet !== netIn || !job.shares) job.shares = sharesOf({ game: netIn ? (job.netAt ?? job.since) - job.since : gameExp, data: dlMs, demand: CACHE_SHOW_MS });
-      job.cacheNet = netIn;
-    } else if (!job.shares || (!job.modelled && netIn)) {
+    // (T-5826: a kept result counts for nothing until it is shown, which is when the card goes)
+    const gameExp = was?.game ?? GAME_MS * job.pace.game;
+    if (!job.shares || (!job.modelled && netIn)) {
       if (netIn) job.modelData = job.items.every(loaded) ? 0 : dataMs;
       const ms: StageMs | null = was ?? (netIn ? { game: (job.netAt ?? job.since) - job.since, data: job.modelData! * job.pace.data, demand: needsSolve ? prior : 0 } : null);
       job.shares = ms ? sharesOf(ms) : GUESS_SHARES;
@@ -410,23 +404,19 @@ export class DemandProgress {
     // the data stage by its bytes and the packs open in every worker, or by its time against its expectation
     const openReal = openMs > 0 ? openDone / openMs : 1;
     const dataPart = !netIn && !job.items.length ? 0 : dataMs > 0 ? (dlMs * dl + openMs * openReal) / dataMs : 1;
-    const shown = viaCache && this.h.cache.cacheShown(), ready = job.cacheReadyAt;
     const parts: StageMs = {
       game: netIn ? 1 : within(job.since, gameExp),
-      data: viaCache ? (downloaded ? 1 : Math.min(STEP_CAP, dl)) : job.dataAt !== undefined ? 1 : Math.min(STEP_CAP, Math.max(dataPart, netIn ? within(job.netAt, was?.data ?? dataMs * job.pace.data) : 0)),
-      demand: viaCache ? (shown ? 1 : within(ready, CACHE_SHOW_MS)) : !needsSolve ? 1 : solve,
+      data: job.dataAt !== undefined ? 1 : Math.min(STEP_CAP, Math.max(dataPart, netIn ? within(job.netAt, was?.data ?? dataMs * job.pace.data) : 0)),
+      demand: !needsSolve ? 1 : solve,
     };
     const shares = job.shares!;
     const fraction = Math.min(0.99, stagedFraction(shares, parts));
-    barPlace(job, fraction, viaCache ? null : bounded);
+    barPlace(job, fraction, bounded);
     // T-1479: the time left, each stage's expected time minus its time so far; a stage running late is
     // guessed to go on a share of its time so far. Unknown on a first load until its stations ahead or network are in.
     // T-1654: always a figure; a late round is estimated from the periods landed (`solveStage`).
     let target: number | null = null;
-    if (viaCache) {
-      const sinceGame = now - job.since, sinceReady = ready === undefined ? 0 : now - ready;
-      target = (netIn ? 0 : Math.max(gameExp - sinceGame, 0.2 * sinceGame)) + (downloaded ? 0 : Math.max(300, dlMs - dlElapsed)) + (shown ? 0 : Math.max(CACHE_SHOW_MS - sinceReady, 0.2 * sinceReady));
-    } else if (netIn || was || saveAhead) {
+    if (netIn || was || saveAhead) {
       const sinceGame = now - job.since;
       const gameLeft = netIn ? 0 : Math.max(gameExp - sinceGame, 0.2 * sinceGame);
       const dataExp = was?.data ?? dataMs * job.pace.data;
@@ -436,7 +426,7 @@ export class DemandProgress {
     }
     if (target !== null) job.left = { ms: nextLeft(job.left?.ms ?? null, target, job.left ? now - job.left.at : 0), at: now };
     const cityMb =job.items.filter((i) => !isMarket(i)).reduce((n, i) => n + (this.h.packs.bytes.get(i) ?? 0), 0) / 1e6;
-    this.barParts = { dlMs, dl, openMs, open, openReal, dataPart, solveMs, solve, prior, stops: stops ?? -1, lines: svc?.lines.length ?? -1, zones: sn?.size ?? -1, items: job.items.length, cityMb, workers: this.h.computeN, netIn: netIn ? 1 : 0, sinceNet: job.netAt !== undefined ? now - job.netAt : -1, sinceData: job.dataAt !== undefined ? now - job.dataAt : -1, elapsed: now - job.since, published: s && job.version === s.version ? s.published : -2, sent: s && job.version === s.version ? now - s.sentAt : -1,...Object.fromEntries(Object.entries(shares).map(([k, v]) => [`share_${k}`, v])), ...Object.fromEntries(Object.entries(parts).map(([k, v]) => [`part_${k}`, v])), was: was ? 1 : 0, viaCache: viaCache ? 1 : 0, fraction, bounded: bounded ?? -1, shown: job.best, leftTarget: target ?? -1, left: job.left?.ms ?? -1, modelSolve: job.modelSolve ?? -1, solveLeft }; // ?debug=1
+    this.barParts = { dlMs, dl, openMs, open, openReal, dataPart, solveMs, solve, prior, stops: stops ?? -1, lines: svc?.lines.length ?? -1, zones: sn?.size ?? -1, items: job.items.length, cityMb, workers: this.h.computeN, netIn: netIn ? 1 : 0, sinceNet: job.netAt !== undefined ? now - job.netAt : -1, sinceData: job.dataAt !== undefined ? now - job.dataAt : -1, elapsed: now - job.since, published: s && job.version === s.version ? s.published : -2, sent: s && job.version === s.version ? now - s.sentAt : -1,...Object.fromEntries(Object.entries(shares).map(([k, v]) => [`share_${k}`, v])), ...Object.fromEntries(Object.entries(parts).map(([k, v]) => [`part_${k}`, v])), was: was ? 1 : 0, unitsMs: unitsMs ?? -1, modelLeft, fraction, bounded: bounded ?? -1, shown: job.best, leftTarget: target ?? -1, left: job.left?.ms ?? -1, modelSolve: job.modelSolve ?? -1, solveLeft }; // ?debug=1
     const cities = job.cities.filter((id) => !isMarket(id));
     noteLoad("demand " + stageInHand(parts), { zones: cities, workers: this.h.computeN }); // T-3927, T-3933
     loadProgress.value = { cities, fraction: job.best, step: STAGE_TEXT[stageInHand(parts)], startup: job.startup, leftMs: job.left?.ms ?? null };

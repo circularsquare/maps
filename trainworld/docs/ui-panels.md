@@ -1858,12 +1858,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   the time left adds a fifth of the overrun so far [T-4359]. The bar never goes back: when a bounded share falls (an
   estimate grows) it keeps its place and the rest is spread over the rest of it, moving again with the next work done
   [T-2552]; the status tag's wait ends at a final that covers every edit made, so a solve still running then (the same
-  network solved again) starts its own bar from empty [T-4359]. It is never full before the card goes, except after a
-  cached result [T-2574]: once the load's network is found in the cache (its zones, build, workers and flags match,
-  its packs' digests still to come), the stages are the game, the packs' download and the result's showing (1.5 s
-  once the network and packs are in), with nothing opened or solved; the bar keeps its place and runs from there, the
-  time left drops to seconds, and when the result shows the card stays 0.4 s with the bar full and no time left
-  before it goes. A read that then misses goes back to the full load's stages from where the bar stands. The pick and the game it
+  network solved again) starts its own bar from empty [T-4359]. It is never full before the card goes, a kept result
+  included: it counts for nothing until it is shown, and then the card stays 0.4 s with the bar full and no time left
+  before it goes [T-5826]. The pick and the game it
   opens are one wait. A game loaded in place while the last one's bar is still up (a check's direct
   load; the player's loads reload the page) starts the bar over from empty [T-840].
 - **Under the bar, the share done and the time left** [T-1479, T-1654]: "42%" at its left, "About 2 min
@@ -1882,7 +1879,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   clock and drops to a lower estimate at once; it never climbs by degrees: an estimate over 1.4 times
   the count and 10 s more replaces it in one step, and under 5 s a higher estimate of 5 s or more does
   too. Under 5 s "A few seconds left", under 55 s "About 40 s left" in tens of seconds, under 90 s
-  "About 1 min left", then whole minutes.
+  "About 1 min left", then whole minutes. While the workers' units don't bound a solve, its time left is the larger
+  of theirs and the model's, and its share the smaller (`solveGuess`) [T-5826].
 - A city opened later (a pan, construction) shows its estimate at once and the crowding rounds
   refine it with the clock running; the status says "Trips here being recomputed…" until the zone in view's cluster has its final [T-421].
 - **After an edit** nothing changes until a final round: split, riders, bubbles and

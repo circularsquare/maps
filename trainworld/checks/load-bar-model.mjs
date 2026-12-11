@@ -4,7 +4,7 @@
 // T-4264 (Anita, 11-25): a bar on a guess never shows past half; on a bounded share it runs from its place to the top,
 // never back.
 //   node --experimental-strip-types trainworld/checks/load-bar-model.mjs
-import { barPlace, solveStage, zoneShare, FEW_MS, nextLeft, guessShown, GUESS_TOP, BAR_TOP } from '../app/src/game/loadBarCore.ts';
+import { barPlace, solveStage, zoneShare, FEW_MS, nextLeft, guessShown, GUESS_TOP, BAR_TOP, solveGuess } from '../app/src/game/loadBarCore.ts';
 import { editLeftOf } from '../app/src/game/editLeft.ts';
 
 const results = [];
@@ -125,6 +125,28 @@ for (const [name, prior, later] of [['remembered (a reload)', 143, 0.6], ['model
   }
   report('a model\'s 30% is shown at 5-10%', guessShown(0.3) >= 0.05 && guessShown(0.3) <= 0.1, guessShown(0.3).toFixed(3));
   report('a guess never past half', guessShown(0.999) <= GUESS_TOP && guessShown(5) <= GUESS_TOP, guessShown(0.999).toFixed(3));
+}
+
+// T-5826: units that don't bound the solve never lower the time left under the model's, nor raise the share over it
+{
+  const model = { left: 60_000, share: 0.2 };
+  const un = solveGuess(model, { ms: 5000, bounded: false, proven: false, share: 0.6 });
+  report('unbounded units never lower the time left', un.left === 60_000 && un.share === 0.2 && !un.bounded, JSON.stringify(un));
+  const hi = solveGuess(model, { ms: 90_000, bounded: false, proven: false, share: 0.1 });
+  report('unbounded units raise the time left and lower the share', hi.left === 90_000 && hi.share === 0.1, JSON.stringify(hi));
+  const b = solveGuess(model, { ms: 5000, bounded: true, proven: true, share: 0.6 });
+  report('bounded units win outright', b.left === 5000 && b.share === 0.6 && b.bounded, JSON.stringify(b));
+  const none = solveGuess(model, null);
+  report('no units: the model', none.left === 60_000 && none.share === 0.2 && !none.bounded, JSON.stringify(none));
+  // a solve its units have bounded: a lapse and the tail after the last unit stay on their figure, never back to the model
+  let shown = null, at = 0, back = false;
+  for (const [t, u] of [[0, { ms: 20_000, bounded: true }], [10_000, { ms: 25_000, bounded: false }], [20_000, { ms: 1500, bounded: false }]]) {
+    const g = solveGuess(model, { ...u, proven: true, share: 0.5 });
+    shown = nextLeft(shown, g.left, t - at);
+    if (shown > 25_000) back = true;
+    at = t;
+  }
+  report('a bounded solve\'s lapse and tail never climb back to the model', !back && shown <= 1500, `shown ${shown}`);
 }
 
 console.log(results.every(Boolean) ? 'load-bar-model PASSED' : 'load-bar-model FAILED');

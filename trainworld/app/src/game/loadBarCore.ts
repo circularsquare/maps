@@ -16,8 +16,15 @@ export type StageMs = Record<Stage, number>;
 export const GUESS_SHARES: StageMs = { game: 0.06, data: 0.24, demand: 0.7 };
 export const GAME_MS = 4000;
 
-/** T-2574: a cached result's showing once its network and packs are in (its packs' digests, its figures unpacked) */
-export const CACHE_SHOW_MS = 1500;
+/** T-5826: a solve's time left and share from the load model and the workers' units. Units that bound the time win outright,
+ * and stay the figure once they have (`proven`): their lapse (a unit past its time) and tail carry their own floor, the
+ * model is no longer the one to ask. Before that, units (timed from the first few to end, which run quick) may only raise
+ * the time left and lower the share from the model's, so the figure never starts under what is still unknown and climbs. */
+export function solveGuess(model: { left: number; share: number }, units: { ms: number; bounded: boolean; proven: boolean; share: number } | null): { left: number; share: number; bounded: boolean } {
+  if (!units) return { ...model, bounded: false };
+  if (units.proven) return { left: units.ms, share: units.share, bounded: units.bounded };
+  return { left: Math.max(model.left, units.ms), share: Math.min(model.share, units.share), bounded: false };
+}
 
 /** a stage running late creeps toward this share of itself, never done until it is */
 export const STEP_CAP = 0.98;

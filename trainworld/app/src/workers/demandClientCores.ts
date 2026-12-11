@@ -243,6 +243,8 @@ export interface Solve {
   earlyAt?: number;
   earlyLines?: string[];
   periodMs: number[][];
+  /** T-5826: this solve's own units have bounded its time left at some point (`unitsBound`), so a lapse or the tail after it is theirs, not the model's */
+  unitsBounded?: boolean;
   setupMs: number[];
   /** WASM linear memory per worker after its last stage, bytes */
   memBytes: number[];

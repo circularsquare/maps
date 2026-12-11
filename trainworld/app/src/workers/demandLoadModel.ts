@@ -55,11 +55,14 @@ export function unitsLeft(s: Solve, n: number, now: number, part: "all" | "view"
   return unitsBound(s, n, now, part)?.ms ?? null;
 }
 /** T-4264: the same, and whether the units bound it (`editLeftOf`): only then may a bar pass half on it */
-export function unitsBound(s: Solve, n: number, now: number, part: "all" | "view" = "all"): { ms: number; bounded: boolean } | null {
+export function unitsBound(s: Solve, n: number, now: number, part: "all" | "view" = "all"): { ms: number; bounded: boolean; proven: boolean } | null {
   const w = s.work;
   if (!w || n < 1) return null;
   for (let k = 0; k < n; k++) if (!w[k]) return null;
-  return editLeftOf(w.slice(0, n), now, { ...editPrior, ...(s.barrier ? { tailMs: LOAD_TAIL_MS } : {}), lateRate: loadPace().lateRate || (s.barrier ? LATE_RATE_GUESS : undefined) }, part);
+  const r = editLeftOf(w.slice(0, n), now, { ...editPrior, ...(s.barrier ? { tailMs: LOAD_TAIL_MS } : {}), lateRate: loadPace().lateRate || (s.barrier ? LATE_RATE_GUESS : undefined) }, part);
+  if (!r) return null;
+  if (r.bounded) s.unitsBounded = true;
+  return { ...r, proven: !!s.unitsBounded };
 }
 /** T-4211: with no load timed here, the later rounds' units' ms a population over the first round's (New York: 1.06-1.17 on 1 worker). The first late
  * round's units alone run at about twice the first round's, so with no total in mind the rounds after it were priced at that: 2.4x the real wait at the first late unit on 3 workers */
