@@ -422,8 +422,13 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
     (until about zoom 15.1 in New York), that stroke is split lengthwise, each half its own track's colour (Anita 12-11:
     "red beside blue. itll read as purple but thats okay"). Every track also gets contrasting chevrons (darker in light
     theme, lighter in dark theme; outward `< >` on two-way track), from zoom 13 on single track and once parallel tracks
-    are drawn apart (4 m on screen wider than one track) on double and wider track. The track hover adds whether
-    manually (omitted on 2+ track zoomed out where tracks share one stroke).
+    are drawn apart (4 m on screen wider than one track) on double and wider track. The track hover colours its
+    direction arrow by the track's heading (grey for two-way), adds whether the direction is automatic or set manually
+    (omitted on 2+ track zoomed out where tracks share one stroke), and with the Select tool or no tool lists the
+    direction clicks (`map/directionClicks.ts`, `game/blueprintPick.ts` `directTracks` [T-6135]): right-click flips a
+    one-way track, shift-click makes it two-way, either click on a two-way track sets the way its one-way neighbours
+    agree on (R65), and shift-right-click restores automatic direction (each acting out to the junctions with the same
+    confirmations as the track picture; shift-click there no longer adds to the pick).
   In Elevation, Speed, Profit and Direction the width is uniform and trains keep their line colours. Bus and ferry
   lines [T-2452] are drawn in every display but Elevation, keeping their own width, casing and dashes; in
   Speed and Profit only their colour is the display's, the plain track grey (#77746f) where a running line

@@ -19,6 +19,7 @@ import { t, tList } from "../i18n";
 import { carriesOn, offPart, pairedIn, pickAt, type OneTrack } from "../map/trackPick";
 import { looseAt } from "../map/trackStrokes";
 import { defaultWay, trackDir } from "./oneTrack";
+import { trackIsSet } from "./trackShare";
 import { queryClock } from "../workers/clockClient";
 import { grownTo, joinedPart, partsAgain, partsAt, partsOp, sameParts, toEnd, WHOLE_PIECE, worldAt, type PickPart } from "./pickParts";
 
@@ -421,11 +422,15 @@ export function limitPieces(p: BpPicked): TrackEdge[] {
   return (world.peek()?.edges ?? []).filter((e) => picked.has(e.id));
 }
 
-/** T-3101: the track panel's switch for every picked single-track piece: all one way gives them back both ways
- * (or the way their run takes), else those not yet one way run one way. One confirmation, one undo. */
-export function oneWayPicked(pieces: readonly TrackEdge[]) {
+/** T-3101, T-6135: the one-way switch for picked single-track pieces: all one way gives them back both ways
+ * (or the way their run takes), else those not yet one way take the way their one-way neighbours agree on (R65).
+ * One confirmation, one undo. */
+export async function oneWayPicked(pieces: readonly TrackEdge[]) {
   if (pieces.every((e) => e.oneWay)) return setOneWays(pieces.map((e) => ({ edge: e.id, dir: e.autoWay ? 3 : 0 })), false, true);
-  return setOneWays(pieces.filter((e) => !e.oneWay).map((e) => ({ edge: e.id, dir: e.autoWay ?? 1 })));
+  const twoWay = pieces.filter((e) => !e.oneWay);
+  if (!twoWay.length) return;
+  const ways = await queryClock({ what: "agreedWays", edges: twoWay.map((e) => e.id), slots: twoWay.map(() => 0) });
+  return setOneWays(twoWay.map((e, i) => ({ edge: e.id, dir: (ways?.[i] === 2 ? 2 : 1) as 1 | 2 })));
 }
 
 /** T-3101: the track panel's Reverse for every picked piece that runs one way, each turned around. */
@@ -439,16 +444,15 @@ function trackWays(tracks: readonly OneTrack[]) {
   return tracks.flatMap((o) => { const e = rows.get(o.edge); return e ? [{ o, dir: trackDir(e, o.slot) }] : []; });
 }
 
-/** T-4038, T-5140: the one-way switch for picked tracks of double/multi-track: all one way makes them two-way, else those
- * running both ways go to one way (their running-side default, or a-to-b where that default is two-way). One confirmation, one undo. */
-export function oneWayTracks(tracks: readonly OneTrack[]) {
+/** T-4038, T-5140, T-6135: the one-way switch for picked tracks of double/multi-track: all one way makes them two-way,
+ * else those running both ways take the way their one-way neighbours agree on (R65). One confirmation, one undo. */
+export async function oneWayTracks(tracks: readonly OneTrack[]) {
   const ts = trackWays(tracks);
   if (ts.every((x) => x.dir !== null)) return setTrackWays(ts.map((x) => ({ ...x.o, way: 3 })), false, true);
-  const n = (edge: number) => world.peek()?.edges.find((e) => e.id === edge)?.tracks;
-  return setTrackWays(ts.filter((x) => x.dir === null).map((x) => {
-    const w = defaultWay(x.o.slot, n(x.o.edge));
-    return { ...x.o, way: w === 3 ? 1 : w };
-  }));
+  const twoWay = ts.filter((x) => x.dir === null);
+  if (!twoWay.length) return;
+  const ways = await queryClock({ what: "agreedWays", edges: twoWay.map((x) => x.o.edge), slots: twoWay.map((x) => x.o.slot) });
+  return setTrackWays(twoWay.map((x, i) => ({ ...x.o, way: (ways?.[i] === 2 ? 2 : 1) as 1 | 2 })));
 }
 
 /** T-4038: Reverse for picked tracks of double track that run one way, each turned around. */
@@ -456,15 +460,38 @@ export function reverseTracks(tracks: readonly OneTrack[]) {
   return setTrackWays(trackWays(tracks).filter((x) => x.dir !== null).map((x) => ({ ...x.o, way: x.dir === 0 ? 2 : 1 })), true);
 }
 
-/** T-4775, T-6080: the picked tracks of 2+ whose way the player set. */
-export function setTracks(tracks: readonly OneTrack[]): OneTrack[] {
-  const rows = new Map(world.peek()?.edges.map((e) => [e.id, e]));
-  return tracks.filter((o) => !!rows.get(o.edge)?.setSlots?.includes(o.slot));
-}
-
 /** T-4775, T-6080, T-6108: return picked 2+ tracks to automatic (the running side's default, `set` cleared). */
 export function autoTracks(tracks: readonly OneTrack[]) {
   return setTrackWays(tracks.map((o) => ({ ...o, way: 0 as const })));
+}
+
+/** Target of a direction gesture: single-track piece(s) or multi-track slot(s). */
+export type DirectionTarget = { single: readonly TrackEdge[] } | { multi: readonly OneTrack[] };
+
+/** T-6135: whether `target` has any track that can be returned to automatic direction (set by the player, or a 2+ track
+ * not on its running-side default). */
+export function canMakeAuto(target: DirectionTarget): boolean {
+  if ("single" in target) return target.single.some((e) => !!e.setWay);
+  const w = world.peek();
+  if (!w) return false;
+  return target.multi.some((o) => {
+    const e = edgeOf(w, o.edge);
+    return !!e && (trackIsSet(e, o.slot) || (e.tracks >= 2 && !!e.ways?.[o.slot] && e.ways[o.slot] !== defaultWay(o.slot, e.tracks)));
+  });
+}
+
+/** T-5457, T-6080, T-6135: apply a direction gesture to `target` — `turn` (right-click) flips one-way track or turns
+ * two-way track one way (R65); `toggle` (shift-click) flips between one-way (R65) and two-way; `auto` (shift-right-click)
+ * restores automatic direction. */
+export function directTracks(target: DirectionTarget, action: "toggle" | "turn" | "auto") {
+  if ("single" in target) {
+    if (action === "auto") return void setOneWays(target.single.map((e) => ({ edge: e.id, dir: 0 })));
+    if (action === "turn") return void (target.single.some((e) => e.oneWay) ? reversePicked(target.single) : oneWayPicked(target.single));
+    return void oneWayPicked(target.single);
+  }
+  if (action === "auto") return void autoTracks(target.multi);
+  if (action === "turn") return void (tracksOneWay(target.multi).some ? reverseTracks(target.multi) : oneWayTracks(target.multi));
+  return void oneWayTracks(target.multi);
 }
 
 /** T-4038: whether every picked track of double track runs one way, and whether some does. */

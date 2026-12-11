@@ -292,6 +292,55 @@ impl Network {
         behind
     }
 
+    /// T-6135 (R65): the one-way direction (`WAY_AB` or `WAY_BA` in `e`'s a-to-b sense) that track `slot` of piece `e`
+    /// takes when turned one way from two-way. Walks `track_trace` (the stretch `spread_ways` will set); at its two end
+    /// nodes each one-way joined end (`joined_ends`, `slot_ways`) votes whether trains enter or leave the stretch there,
+    /// while two-way ones say nothing. All agreeing: that way; else the automatic way (single `edge_infer`, 2+
+    /// `default_way`) of the stretch's lowest piece if one way, else that piece's a-to-b, turned into `e`'s sense.
+    pub fn agreed_way(&self, e: u32, slot: u8) -> u8 {
+        use super::compile::{default_way, WAY_AB, WAY_BA};
+        let trace = self.track_trace(e, slot);
+        if trace.is_empty() {
+            return WAY_AB;
+        }
+        let in_trace: std::collections::HashSet<(u32, usize)> = trace.iter().map(|&(p, s, _)| (p, s as usize)).collect();
+        let (e0, s0, f0) = trace[0];
+        let (e1, s1, f1) = trace[trace.len() - 1];
+        let endpoints = [(e0, (!f0) as usize, s0 as usize, true), (e1, f1 as usize, s1 as usize, false)];
+        let (mut fwd, mut bwd) = (false, false);
+        for (pe, pend, pslot, is_start) in endpoints {
+            for (oe, ow, oslot) in self.joined_ends(pe, pend, pslot) {
+                if in_trace.contains(&(oe, oslot)) {
+                    continue;
+                }
+                let w = self.slot_ways(oe).get(oslot).copied().unwrap_or(0);
+                if w != WAY_AB && w != WAY_BA {
+                    continue;
+                }
+                // neighbour sends trains into the node when running toward its end at the node
+                let arrives = (w == WAY_AB) == (ow == 1);
+                if arrives == is_start {
+                    fwd = true;
+                } else {
+                    bwd = true;
+                }
+            }
+        }
+        match (fwd, bwd) {
+            (true, false) => WAY_AB,
+            (false, true) => WAY_BA,
+            _ => {
+                // read in the stretch's lowest piece, so every piece of a stretch asked at once (each picked piece)
+                // gets the same way along it rather than a-to-b in its own sense
+                let &(p, s, f) = trace.iter().min_by_key(|&&(p, _, _)| p).expect("trace is not empty");
+                let n = self.edge_tracks[p as usize] as usize;
+                let auto = if n == 1 { self.edge_infer[p as usize] } else { default_way(n, s as usize, self.right_hand) };
+                let way = if auto == WAY_AB || auto == WAY_BA { auto } else { WAY_AB };
+                if f { way } else { WAY_AB + WAY_BA - way }
+            }
+        }
+    }
+
     /// The run of single track through `e`: pieces (`in_run`) through nodes where just two of them
     /// meet, as (piece, walked a to b) from one end to the other;
     /// whether it closes on itself.

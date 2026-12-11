@@ -485,3 +485,69 @@ fn t5356_relaxing_bundle_track_to_twoway_does_not_warn() {
     assert_eq!(a.set_tracks_way(&[e0], &[ba_slot], &[3]), 0, "{}", a.issues());
     assert!(!a.w.net.line_broken[l as usize]);
 }
+
+/// T-6069 / T-6135 (R65): turning a two-way track one way takes the direction its one-way neighbours agree on,
+/// falling back to its automatic way when they disagree or none vote.
+#[test]
+fn t6069_two_way_track_takes_its_neighbours_way() {
+    use crate::track::compile::{default_way, WAY_AB, WAY_BA};
+    use crate::track::wasm::test_util::scenes::{double_line, single_off_double};
+    let mut s = double_line();
+    let def0 = default_way(2, 0, s.a.w.net.right_hand);
+    let rev0 = if def0 == WAY_AB { WAY_BA } else { WAY_AB };
+    // Look up the double-track pieces immediately joined at both ends of `main`'s trace (at the terminal scissors).
+    let trace = s.a.w.net.track_trace(s.main, 0);
+    let (e0, s0, f0) = trace[0];
+    let (e1, s1, f1) = trace[trace.len() - 1];
+    let double_nbr = |pe: u32, pend: usize, pslot: usize| -> (u32, usize, u8) {
+        s.a.w.net
+            .joined_ends(pe, pend, pslot)
+            .into_iter()
+            .find(|&(oe, _, _)| s.a.w.net.edge_tracks[oe as usize] == 2)
+            .map(|(oe, ow, oslot)| (oe, ow, oslot as u8))
+            .expect("premise: main meets a double-track piece at each scissors")
+    };
+    let (west_p, west_w, west_s) = double_nbr(e0, (!f0) as usize, s0 as usize);
+    let (east_p, east_w, east_s) = double_nbr(e1, f1 as usize, s1 as usize);
+    assert_ne!(west_p, s.main);
+    assert_ne!(east_p, s.main);
+    // Way on a neighbour at `(ow, is_start)` that agrees with `rev0` on `main`.
+    let way_matching = |ow: usize, is_start: bool, want: u8| -> u8 {
+        let want_arrive = (want == WAY_AB) == is_start;
+        if want_arrive == (ow == 1) { WAY_AB } else { WAY_BA }
+    };
+    // Make main's slot 0 two-way and reverse the joined tracks at both ends to agree on `rev0`.
+    assert_eq!(s.a.set_tracks_way(&[s.main], &[0], &[3]), 0, "{}", s.a.issues());
+    let rw = way_matching(west_w, true, rev0);
+    let re = way_matching(east_w, false, rev0);
+    assert_eq!(s.a.set_tracks_way(&[west_p, east_p], &[west_s, east_s], &[rw, re]), 0, "{}", s.a.issues());
+    // Both neighbours agree on the reversed way -> agreed_ways gives `rev0`, not `def0`.
+    assert_eq!(s.a.agreed_ways(&[s.main], &[0]), vec![rev0], "agreeing one-way neighbours override default_way");
+    // Reverse one neighbour back -> ends disagree -> falls back to automatic way (`def0`).
+    let dw = way_matching(west_w, true, def0);
+    assert_eq!(s.a.set_tracks_way(&[west_p], &[west_s], &[dw]), 0, "{}", s.a.issues());
+    assert_eq!(s.a.agreed_ways(&[s.main], &[0]), vec![def0], "disagreeing neighbours fall back to automatic way");
+    // On single_off_double(None), the two-way single meets both of the double's tracks (which run opposite ways) -> automatic way.
+    let sod = single_off_double(None);
+    let auto_single = sod.a.w.net.edge_infer[sod.single as usize];
+    let want = if auto_single == WAY_AB || auto_single == WAY_BA { auto_single } else { WAY_AB };
+    assert_eq!(sod.a.agreed_ways(&[sod.single], &[0]), vec![want], "single meeting both tracks of a double falls back to automatic way");
+}
+
+/// T-6135 (R65): with no neighbour to agree with, every piece of a run asked at once (the track picture's pick)
+/// gets the same way along the run, its pieces drawn either way.
+#[test]
+fn t6135_fallback_is_one_way_along_the_run() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    use crate::track::wasm::test_util::{at_node, ends, free, node_near};
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    let mid = node_near(&a, 1000.0, 0.0);
+    assert_eq!(a.add_route(&ends(free(2000.0, 300.0), at_node(&a, mid)), &[], 1, false), 0, "{}", a.issue_text());
+    let pieces: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
+    let trace = a.w.net.track_trace(pieces[0], 0);
+    assert!(trace.len() >= 2 && trace.iter().any(|t| !t.2) && trace.iter().any(|t| t.2), "premise: a run of pieces drawn both ways");
+    let ways = a.agreed_ways(&trace.iter().map(|t| t.0).collect::<Vec<_>>(), &vec![0; trace.len()]);
+    let along: Vec<u8> = trace.iter().zip(&ways).map(|(t, &w)| if t.2 { w } else { WAY_AB + WAY_BA - w }).collect();
+    assert!(along.iter().all(|&w| w == along[0] && (w == WAY_AB || w == WAY_BA)), "ways along the run: {along:?}");
+}

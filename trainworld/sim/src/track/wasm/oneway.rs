@@ -83,6 +83,12 @@ impl TrackApi {
         if out.value == 0 { effect_rows(&out.rows) } else { vec![] }
     }
 
+    /// T-6135 (R65): the one-way direction (`WAY_AB` = 1, `WAY_BA` = 2 in each piece's a-to-b sense) each
+    /// `(edges[k], slots[k])` takes when turned one way from two-way (`Network::agreed_way`). Read only.
+    pub fn agreed_ways(&self, edges: &[u32], slots: &[u8]) -> Vec<u8> {
+        edges.iter().zip(slots).map(|(&e, &s)| self.w.net.agreed_way(e, s)).collect()
+    }
+
     /// T-4038: `oneway_reach` for `set_tracks_way`: the pieces the tracks `slots[k]` of `edges[k]` spread to.
     pub fn track_way_reach(&self, edges: &[u32], slots: &[u8]) -> Vec<u32> {
         let set: Vec<(u32, u8, u8)> = edges.iter().zip(slots).map(|(&e, &s)| (e, s, 0)).collect();

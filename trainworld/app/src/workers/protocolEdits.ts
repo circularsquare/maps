@@ -613,6 +613,7 @@ export type ToClock =
         | { what: "oneWayReach"; edges: number[] }
         | { what: "trackWays"; edges: number[]; slots: number[]; ways: number[] }
         | { what: "trackWayReach"; edges: number[]; slots: number[] }
+        | { what: "agreedWays"; edges: number[]; slots: number[] }
         | { what: "traceTrack"; edge: number; slot: number }
         | { what: "lineAccount"; line: number; day: number }
         | { what: "linePeriods"; line: number; day: number }

@@ -7,9 +7,8 @@
 // T-4024: with the whole place picked, a + above and below adds a track on that side (Add a track).
 
 import { t } from "../i18n";
-import { addTrackPicked, autoTracks, bpPicked, oneWayPicked, oneWayPieces, oneWayTracks, onlyOneKind, pickedTracks, pickPlace, reversePicked, reverseTracks, selectPicked } from "../game/blueprintPick";
-import { setOneWays } from "../game/oneWay";
-import { boundOf, defaultWay, isPicked, placeTracks, type PlaceTrack } from "../game/oneTrack";
+import { addTrackPicked, bpPicked, canMakeAuto, directTracks, oneWayPieces, onlyOneKind, pickedTracks, pickPlace, selectPicked, type DirectionTarget } from "../game/blueprintPick";
+import { boundOf, isPicked, placeTracks, type PlaceTrack } from "../game/oneTrack";
 import type { TrackEdge } from "../game/types";
 import { tool } from "../game/ui";
 import { world } from "../game/world";
@@ -66,36 +65,17 @@ export function TrackPicture() {
     bpPicked.value = onlyOneKind(again ? { edges: place, stations: [] } : { edges: [tr.edge], stations: [], ...(tr.slot !== null ? { tracks: [{ edge: tr.edge, slot: tr.slot }] } : {}) });
     if (tool.peek() === "select") selectPicked();
   };
-  const targetsFor = (tr: PlaceTrack) => {
+  const targetsFor = (tr: PlaceTrack): DirectionTarget => {
     if (tr.slot === null) {
       const pieces = oneWayPieces(p);
       return { single: pieces.some((e) => e.id === tr.edge) ? pieces : [row(tr.edge)] };
     }
     return { multi: picked && isPicked(tr, picked, []) ? picked : [{ edge: tr.edge, slot: tr.slot }] };
   };
-  const canAuto = (tr: PlaceTrack) => {
-    const tgt = targetsFor(tr);
-    if (tgt.single) return tgt.single.some((e) => !!e.setWay);
-    return tgt.multi.some((o) => {
-      const e = row(o.edge);
-      return !!e.setSlots?.includes(o.slot) || (e.tracks >= 2 && !!e.ways?.[o.slot] && e.ways[o.slot] !== defaultWay(o.slot, e.tracks));
-    });
-  };
-  // T-5457, T-6080: Shift-click flips one way / two way, right-click turns a one-way track around,
-  // shift-right-click makes a set or non-default track automatic again.
-  const direct = (tr: PlaceTrack, action: "toggle" | "turn" | "auto") => {
-    const tgt = targetsFor(tr);
-    if (tgt.single) {
-      if (action === "auto") return void setOneWays(tgt.single.map((e) => ({ edge: e.id, dir: 0 })));
-      return void (action === "turn" ? reversePicked(tgt.single) : oneWayPicked(tgt.single));
-    }
-    if (action === "auto") return void autoTracks(tgt.multi);
-    return void (action === "turn" ? reverseTracks(tgt.multi) : oneWayTracks(tgt.multi));
-  };
   const tip = (tr: PlaceTrack, i: number) => [
     label(tr, i),
     ...(tr.dir === null ? [t("trackPicture.makeOneWay")] : [t("trackPicture.reverse"), t("trackPicture.makeTwoWay")]),
-    ...(canAuto(tr) ? [t("trackPicture.makeAuto")] : []),
+    ...(canMakeAuto(targetsFor(tr)) ? [t("trackPicture.makeAuto")] : []),
   ].join("\n");
   const rows: TrackArrowRow[] = tracks.map((tr, i) => ({
     key: `${tr.edge}:${tr.slot}`,
@@ -104,11 +84,12 @@ export function TrackPicture() {
     label: label(tr, i),
     tip: tip(tr, i),
     pressed: isPicked(tr, picked, p.edges),
-    onClick: (e) => (e.shiftKey ? direct(tr, "toggle") : pickTrack(tr)),
+    onClick: (e) => (e.shiftKey ? directTracks(targetsFor(tr), "toggle") : pickTrack(tr)),
     onContextMenu: (e) => {
       e.preventDefault();
-      if (e.shiftKey) { if (canAuto(tr)) direct(tr, "auto"); }
-      else if (tr.dir !== null) direct(tr, "turn");
+      const tgt = targetsFor(tr);
+      if (e.shiftKey) { if (canMakeAuto(tgt)) directTracks(tgt, "auto"); }
+      else directTracks(tgt, "turn");
     },
   }));
   const plus = (a: ReturnType<typeof useAddTrack>, e: TrackEdge, side: -1 | 1) => (

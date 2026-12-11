@@ -65,6 +65,7 @@ import { stationIndexOf, tripAt } from "./map/networkEval";
 import { cityOverview } from "./map/intercityView";
 import { Overlay } from "./map/overlay";
 import { carryGrids, pick } from "./map/pick";
+import { directionClick, directionTargetAt } from "./map/directionClicks";
 import { floorAt } from "./map/buildingFloors";
 import { carryEdgeGrid } from "./map/snapIndex";
 import { timed } from "./game/stepTimes";
@@ -697,6 +698,8 @@ map.on("dblclick", (e) => {
 function selectAt(x: number, y: number, add: boolean, ctrl = false) {
   // linking a station into a complex (T-197): the station clicked is the other end
   if (linking.peek() !== null) void linkPicked(pick(overlay, x, y, false, selection.peek()));
+  // T-6135: Shift+click in Direction view sets or toggles the track's direction instead of adding to the pick
+  else if (add && directionClick(overlay, x, y, false, true)) return;
   // T-3746: Shift with track picked adds to the pick by the Select tool's rule (the track between, a line on it
   // or not); one piece left opens its panel, more only their lines'. A Shift+click that misses keeps the pick, as in the tool.
   else if (add && hasPick()) {
@@ -739,11 +742,20 @@ function pickBubble(x: number, y: number, add: boolean) {
   else if (!add) selection.value = null;
 }
 const hasPick = () => bpPicked.peek().edges.length + bpPicked.peek().stations.length > 0;
-// T-3634, T-3746: a Shift press on track or a station with something picked is a click, not the start of
-// MapLibre's zoom box (which would swallow the click); elsewhere Shift+drag zooms as before
+// T-3634, T-3746, T-6135: a Shift press on track or a station with something picked (or on track in Direction view)
+// is a click, not the start of MapLibre's zoom box (which would swallow the click); elsewhere Shift+drag zooms as before
 map.on("mousedown", (e) => {
   const o = e.originalEvent;
-  if (o.shiftKey && o.button === 0 && tool.peek() === "select" && linking.peek() === null && hasPick() && blueprintBox.hitAt(e.point.x, e.point.y)) e.preventDefault();
+  if (o.shiftKey && o.button === 0 && tool.peek() === "select" && linking.peek() === null
+    && ((hasPick() && blueprintBox.hitAt(e.point.x, e.point.y)) || !!directionTargetAt(overlay, e.point.x, e.point.y))) {
+    e.preventDefault();
+  }
+});
+// T-6135: right-click (and shift-right-click) on track in Direction view sets or resets its direction
+map.on("contextmenu", (e) => {
+  if (tool.peek() === "select" && linking.peek() === null && directionClick(overlay, e.point.x, e.point.y, true, e.originalEvent.shiftKey)) {
+    e.preventDefault();
+  }
 });
 // Linking stops when its station or bus stop is no longer the selection or a tool is picked.
 effect(() => {

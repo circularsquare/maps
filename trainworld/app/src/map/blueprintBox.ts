@@ -36,6 +36,7 @@ import { edgeOf } from "../game/worldDiff";
 import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Overlay } from "./overlay";
 import { SLOP_PX, topSeg, trackAt } from "./pick";
+import { directionClick } from "./directionClicks";
 import { STATIONS_ZOOM } from "./stationGeometry";
 import { packToLngLat } from "../game/coords";
 import type { PreviewAnswer } from "../workers/clockClient";
@@ -98,7 +99,7 @@ type Rect = [number, number, number, number];
 
 export class BlueprintBox {
   private box: HTMLDivElement;
-  private drag: { x0: number; y0: number; x: number; y: number; add: boolean; base: BpPicked; pan: boolean; moved: boolean } | null = null;
+  private drag: { x0: number; y0: number; x: number; y: number; add: boolean; base: BpPicked; pan: boolean; moved: boolean; right?: boolean } | null = null;
   private frame = 0;
   /** T-475: a press on a picked node or picked track moves every movable node of the pick; `px, py`
    * the pointer, `preview` the last answer (T-1869: its curve speeds and why not are shown) */
@@ -428,7 +429,7 @@ export class BlueprintBox {
       this.drag = { x0: x, y0: y, x, y, add: e.shiftKey, base: e.shiftKey ? bpPicked.peek() : { edges: [], stations: [] }, pan: false, moved: false };
     } else if (e.button === 1 || e.button === 2) {
       e.preventDefault();
-      this.drag = { x0: x, y0: y, x, y, add: false, base: bpPicked.peek(), pan: true, moved: false };
+      this.drag = { x0: x, y0: y, x, y, add: false, base: bpPicked.peek(), pan: true, moved: false, right: e.button === 2 };
     }
   }
 
@@ -458,6 +459,7 @@ export class BlueprintBox {
     }
     const [x, y] = this.point(e);
     if (d.pan) {
+      if (!d.moved && Math.hypot(x - d.x0, y - d.y0) >= CLICK_PX) d.moved = true;
       this.map.panBy([d.x - x, d.y - y], { animate: false });
       d.x = x;
       d.y = y;
@@ -527,7 +529,13 @@ export class BlueprintBox {
     if (!d) return;
     this.drag = null;
     this.box.style.display = "none";
-    if (d.pan) return;
+    if (d.pan) {
+      if (d.right && !d.moved) {
+        const [px, py] = this.point(e);
+        directionClick(this.overlay, px, py, true, e.shiftKey);
+      }
+      return;
+    }
     if (this.frame) cancelAnimationFrame(this.frame);
     this.frame = 0;
     const [x, y] = this.point(e);
@@ -535,6 +543,8 @@ export class BlueprintBox {
       bpPicked.value = unionPicked(d.base, this.within([Math.min(d.x0, x), Math.min(d.y0, y), Math.max(d.x0, x), Math.max(d.y0, y)]));
       return;
     }
+    // T-6135: Shift+click on track in Direction view sets its direction instead of adding to the pick
+    if (d.add && directionClick(this.overlay, x, y, false, true)) return;
     // a click: the piece under the pointer
     const hit = this.under(x, y, true), ctrl = e.ctrlKey || e.metaKey;
     if (!hit.edges.length && !hit.stations.length) {
