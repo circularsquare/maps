@@ -298,6 +298,7 @@ class SayAndListTests(unittest.TestCase):
         rc, out = self.run_say("w1", "switch to the small save", is_alive=True)
         self.assertEqual(rc, 0)
         self.assertIn("message left for w1 (1 unread)", out)
+        self.assertIn("within seconds of its current tool call ending", out)
         lines = (self.run_dir / gemini_agent.MESSAGES).read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(lines), 1)
         self.assertEqual(json.loads(lines[0])["text"], "switch to the small save")
@@ -607,7 +608,10 @@ class SpinningAndAnnounceTests(unittest.TestCase):
             def start(self):
                 return 999
 
-            def close(self):
+            def close(self, grace=20):
+                pass
+
+            def note(self, text):
                 pass
 
             def refused(self):
@@ -701,6 +705,189 @@ class ReusedPidTests(unittest.TestCase):
             gemini_agent.close_game(self.root, game, said.append)
         cmds = [c.args[0] for c in sh.call_args_list]
         self.assertIn(["taskkill", "/F", "/T", "/PID", str(self.pid)], cmds)
+
+
+class InterruptTests(unittest.TestCase):
+    """T-6194: unread messages interrupt a running worker at the first quiet moment, in the same conversation."""
+
+    def setUp(self):
+        self.root = testroot.make(self)
+        self.run_dir = gemini_agent.runs_dir() / "w1-20261211-1600"
+        self.run_dir.mkdir(parents=True)
+        self.tree = gemini_agent.trees_dir() / "w1"
+        self.tree.mkdir(parents=True)
+
+    def append_msg(self, text, at="2026-12-11 16:05:00"):
+        with open(self.run_dir / gemini_agent.MESSAGES, "a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps({"at": at, "text": text}) + "\n")
+
+    def run_with_fakes(self, work_fn, times_fn=None):
+        sessions = []
+
+        class FakeRunSession:
+            def __init__(self, *_a, **kw):
+                self.conversation = kw.get("conversation")
+                self.agent = kw.get("agent")
+                self.ended = None
+                self.partial = ""
+                self.steps = []
+                self.turns = 0
+                self.busy = False
+                self.stop_check = None
+                self.notes = []
+                self.closed_grace = []
+                self.sent = []
+                sessions.append(self)
+
+            def start(self):
+                return 1000 + len(sessions)
+
+            def note(self, text):
+                self.notes.append(text)
+
+            def close(self, grace=20):
+                self.closed_grace.append(grace)
+
+            def refused(self):
+                return []
+
+        a = argparse.Namespace(name="w1", brief="b.md", task="T-1", tree="w1", new_tree=False,
+                               model="gemini-4-neon-medium", effort="", game=None, timeout=30,
+                               trial=False, run_dir=str(self.run_dir), resume=False, note=None, pool=None)
+        patches = [
+            mock.patch.object(gemini_agent.win_pin, "pin_self"),
+            mock.patch.object(gemini_agent, "prepare_run", return_value=("Do T-1.", gemini_agent.GAME_NONE)),
+            mock.patch.object(gemini_agent.run_history, "tree_snapshot", return_value={}),
+            mock.patch.object(gemini_agent.run_history, "changed_since", return_value=[]),
+            mock.patch.object(gemini_agent.agy_session, "ensure_agent"),
+            mock.patch.object(gemini_agent.agy_session, "Session", FakeRunSession),
+            mock.patch.object(gemini_agent.agy_session, "work", side_effect=work_fn),
+            mock.patch.object(gemini_agent, "pump_spinning"),
+            mock.patch.object(gemini_agent, "close_game"),
+            mock.patch.object(gemini_agent, "release_cores"),
+            mock.patch.object(gemini_agent, "sh", return_value=(0, "")),
+            mock.patch.object(gemini_agent, "release_from_board"),
+            mock.patch.object(gemini_agent, "ASK_ROUNDS", 0),
+            mock.patch.object(inbox, "send", return_value="main"),
+        ]
+        if times_fn is not None:
+            patches.append(mock.patch.object(gemini_agent.worker_clock, "times", side_effect=times_fn))
+        from contextlib import ExitStack
+        with ExitStack() as stack:
+            for p in patches:
+                stack.enter_context(p)
+            gemini_agent.run(a)
+        return sessions
+
+    def test_message_waits_for_idle_then_restarts_same_conversation(self):
+        checks = []
+        delivered_before_second_turn = []
+
+        def fake_work(sess, prompt, marker, _deadline, **_kw):
+            sess.sent.append(prompt)
+            if len(delivered_before_second_turn) == 0 and sess.conversation is None:
+                self.append_msg("stop patching and read the spec")
+                # Before init (no conversation): must not interrupt.
+                checks.append(("no_conv", sess.stop_check()))
+                sess.conversation = "conv-123"
+                # While a tool step is ACTIVE (busy): must not interrupt.
+                sess.busy = True
+                checks.append(("busy", sess.stop_check()))
+                # Once the tool step is DONE (not busy): interrupts.
+                sess.busy = False
+                checks.append(("idle", sess.stop_check()))
+                sess.steps.append({"name": "run_command", "args": "git status", "state": "DONE", "error": ""})
+                sess.turns = 2
+                sess.ended = "stopped"
+                return None, 0
+            state_now = gemini_agent.load_json(self.run_dir / "state.json", {})
+            delivered_before_second_turn.append(state_now.get("messages_delivered", 0))
+            # Second session's first stop_check must not loop on the already-delivered message.
+            checks.append(("second_turn_check", sess.stop_check()))
+            return {"response": "acted on message\n" + marker}, 0
+
+        sessions = self.run_with_fakes(fake_work)
+        self.assertEqual(checks, [("no_conv", False), ("busy", False), ("idle", True), ("second_turn_check", False)])
+        self.assertEqual(len(sessions), 2)
+        s1, s2 = sessions
+        self.assertEqual(s1.closed_grace, [0])
+        self.assertEqual(s1.notes, [])
+        self.assertEqual(s2.conversation, "conv-123")
+        self.assertEqual(s2.turns, 2)
+        self.assertEqual(len(s2.steps), 1)
+        self.assertEqual(delivered_before_second_turn, [1])
+        self.assertEqual(len(s2.sent), 1)
+        self.assertIn("stop patching and read the spec", s2.sent[0])
+        self.assertIn(gemini_agent.INTERRUPTED, s2.sent[0])
+        self.assertEqual(s2.notes, ["orchestrator message 1: stop patching and read the spec"])
+        state = gemini_agent.load_json(self.run_dir / "state.json", {})
+        self.assertEqual(state["status"], "done")
+        self.assertEqual(state["messages_delivered"], 1)
+
+    def test_two_messages_go_in_one_turn(self):
+        def fake_work(sess, prompt, marker, _deadline, **_kw):
+            sess.sent.append(prompt)
+            if sess.conversation is None:
+                sess.conversation = "conv-two"
+                self.append_msg("first note", at="2026-12-11 16:05:00")
+                self.append_msg("second note", at="2026-12-11 16:05:05")
+                self.assertTrue(sess.stop_check())
+                sess.ended = "stopped"
+                return None, 0
+            return {"response": "done\n" + marker}, 0
+
+        sessions = self.run_with_fakes(fake_work)
+        self.assertEqual(len(sessions), 2)
+        self.assertIn("first note", sessions[1].sent[0])
+        self.assertIn("second note", sessions[1].sent[0])
+        self.assertIn(gemini_agent.INTERRUPTED, sessions[1].sent[0])
+        state = gemini_agent.load_json(self.run_dir / "state.json", {})
+        self.assertEqual(state["messages_delivered"], 2)
+
+    def test_warn_and_message_together_give_one_turn_with_both(self):
+        def fake_work(sess, prompt, marker, _deadline, **_kw):
+            sess.sent.append(prompt)
+            if sess.conversation is None:
+                sess.conversation = "conv-both"
+                self.append_msg("finish up the test only")
+                self.assertTrue(sess.stop_check())
+                sess.ended = "stopped"
+                return None, 0
+            # Neither warn nor message should re-trigger on the restarted session.
+            self.assertFalse(sess.stop_check())
+            return {"response": "done\n" + marker}, 0
+
+        # warn_at is already in the past, until is in the future.
+        sessions = self.run_with_fakes(fake_work, times_fn=lambda t0, _m: (t0 - 10, t0 + 600, t0 + 900))
+        self.assertEqual(len(sessions), 2)
+        sent = sessions[1].sent[0]
+        self.assertIn("finish up the test only", sent)
+        self.assertIn("Time warning:", sent)
+        self.assertIn(gemini_agent.INTERRUPTED, sent)
+        state = gemini_agent.load_json(self.run_dir / "state.json", {})
+        self.assertEqual(state["messages_delivered"], 1)
+
+    def test_past_limit_message_does_not_restart_and_footer_notes_undelivered(self):
+        def fake_work(sess, prompt, marker, _deadline, **_kw):
+            sess.sent.append(prompt)
+            if sess.agent == gemini_agent.AGENT:
+                sess.conversation = "conv-limit"
+                self.append_msg("too late")
+                self.assertTrue(sess.stop_check())
+                sess.ended = "stopped"
+                return None, 0
+            return {"response": "scribe wrap-up\n" + marker}, 0
+
+        # until is already in the past, so limit fires instead of message.
+        sessions = self.run_with_fakes(fake_work, times_fn=lambda t0, _m: (t0 - 60, t0 - 1, t0 + 300))
+        self.assertEqual(len(sessions), 2)
+        self.assertEqual(sessions[0].agent, gemini_agent.AGENT)
+        self.assertEqual(sessions[1].agent, gemini_agent.SCRIBE)
+        self.assertNotIn("too late", sessions[1].sent[0])
+        report_text = (self.run_dir / "report.md").read_text(encoding="utf-8")
+        self.assertIn("1 message not delivered", report_text)
+        state = gemini_agent.load_json(self.run_dir / "state.json", {})
+        self.assertEqual(state.get("messages_delivered", 0), 0)
 
 
 if __name__ == "__main__":

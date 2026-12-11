@@ -13,8 +13,9 @@ model, effort, game and run folder, with the note as what changed (review findin
 no new try (claude_agent.py resume works the same way). A resume with --note also starts the play.mjs call cap again.
 
 say appends a message to <run dir>/messages.jsonl for a live run (status running and its runner process alive); the runner delivers
-unread messages at the next turn end (with CARRY_ON) or before taking a report (asking for the report again), without
-counting them as nudges. Messages still unread when the run ends appear in the report footer, and list shows "N unread".
+unread messages as soon as the current tool call ends (interrupting the turn and continuing the same conversation) or at a turn
+end / before taking a report, without counting them as nudges. Messages still unread when the run ends appear in the report
+footer, and list shows "N unread".
 
 A worker can also ask a question mid-run with `question.py '<question>'` (T-6014): it writes question.json and waits on
 reply.json while the runner's 5-second stop_check sends `[question, automatic]` to the orchestrator's inbox and turns
@@ -608,6 +609,9 @@ def held_prompt(why):
 MESSAGES = "messages.jsonl"
 MESSAGE_PROMPT = ("Your report was not taken yet. Act on the message in this session, then reply with your report "
                   "again, covering the whole task, ending with the line {mark}.")
+INTERRUPTED = ("The orchestrator interrupted your turn to give you the message above. Anything you had running "
+               "in the background was stopped. Act on the message in this session; if it doesn't change your "
+               "task, carry on where you were. End with your report as the instructions say.")
 
 
 def messages(run_dir):
@@ -762,6 +766,24 @@ def pump_spinning(run_dir, tree, name, task):
     return to_send
 
 
+def deliver(run_dir, state, state_path, sess, say):
+    """Mark unread messages delivered, note them in agy.log, and return their prompt parts."""
+    waiting = unread(run_dir, state)
+    if not waiting:
+        return []
+    start = state.get("messages_delivered", 0)
+    state["messages_delivered"] = start + len(waiting)
+    save_json(state_path, state)
+    parts = []
+    for i, m in enumerate(waiting, start + 1):
+        text = m.get("text", "")
+        snippet = " ".join(text.splitlines())[:200]
+        sess.note("orchestrator message %d: %s" % (i, snippet))
+        parts.append("A message from the orchestrator (%s):\n%s" % (m.get("at", ""), text))
+    say("delivered %d message(s)" % len(waiting))
+    return parts
+
+
 def turn_end(reported, run_dir, state, state_path, sess, tree, say, until=None, holds=None):
     """Deliver waiting orchestrator messages and (at a report) hold for unchecked sim/ changes (capped at MAX_HOLDS)."""
     held = report_held(tree, say) if reported else None
@@ -772,25 +794,14 @@ def turn_end(reported, run_dir, state, state_path, sess, tree, say, until=None, 
             if len(holds) >= MAX_HOLDS:
                 say("report held %d times; ending run" % len(holds))
                 return None
-    waiting = unread(run_dir, state)
-    if not waiting and not held:
+    if not unread(run_dir, state) and not held:
         return None
     if until is not None and time.time() >= until:
         if getattr(sess, "stop_check", None):
             sess.stop_check()
         sess.ended = "stopped"
         return None
-    parts = []
-    if waiting:
-        start = state.get("messages_delivered", 0)
-        state["messages_delivered"] = start + len(waiting)
-        save_json(state_path, state)
-        for i, m in enumerate(waiting, start + 1):
-            text = m.get("text", "")
-            snippet = " ".join(text.splitlines())[:200]
-            sess.note("orchestrator message %d: %s" % (i, snippet))
-            parts.append("A message from the orchestrator (%s):\n%s" % (m.get("at", ""), text))
-        say("delivered %d message(s)" % len(waiting))
+    parts = deliver(run_dir, state, state_path, sess, say)
     if held:
         parts.append(held_prompt(held))
     elif reported:
@@ -884,9 +895,12 @@ def run(a):
             if not why:
                 if now_t >= until:
                     why.append(worker_clock.limit_reason(a.timeout))
-                elif now_t >= warn_at and not warned[0] and sess.conversation and not sess.busy:
-                    warned[0] = True
-                    why.append("warn")
+                elif sess.conversation and not sess.busy:
+                    if now_t >= warn_at and not warned[0]:
+                        warned[0] = True
+                        why.append("warn")
+                    if unread(run_dir, state):
+                        why.append("message")
             return bool(why)
         sess.stop_check = check
         agy_pid = sess.start()
@@ -898,10 +912,13 @@ def run(a):
                 after=lambda reported: turn_end(reported, run_dir, state, state_path, sess, tree, say,
                                                 until=until, holds=holds),
             )
-            if sess.ended == "stopped" and why == ["warn"] and sess.conversation:
-                say("time warning given")
+            if sess.ended == "stopped" and why and set(why) <= {"warn", "message"} and sess.conversation:
+                warn_now = "warn" in why
+                if warn_now:
+                    say("time warning given")
                 old_steps, old_turns, cid = sess.steps, sess.turns, sess.conversation
-                sess.close()
+                # Already at a quiet moment (not busy); a 20 s grace lets agy start another tool call before the job kill.
+                sess.close(grace=0)
                 why.clear()
                 sess = agy_session.Session(tree, run_dir / "agy.log", model=a.model, agent=AGENT,
                                            effort=a.effort or None, settings=settings_path,
@@ -911,10 +928,19 @@ def run(a):
                 sess.turns = old_turns
                 sess.stop_check = check
                 agy_pid = sess.start()
-                say("agy restarted for time warning, pid %s" % agy_pid)
-                left_min = max(1, round((until - time.time()) / 60))
-                prompt = (worker_clock.warning(left_min, until, note)
-                          + "\nCarry on in this session and end with your report as the instructions say.")
+                # Mark delivered before the new turn starts so its first stop_check cannot see the same unread messages.
+                msg_parts = deliver(run_dir, state, state_path, sess, say)
+                parts = list(msg_parts)
+                if warn_now:
+                    left_min = max(1, round((until - time.time()) / 60))
+                    parts.append(worker_clock.warning(left_min, until, note))
+                if msg_parts:
+                    parts.append(INTERRUPTED)
+                else:
+                    parts.append("Carry on in this session and end with your report as the instructions say.")
+                reason = "+".join((["time warning"] if warn_now else []) + (["message"] if msg_parts else [])) or "message"
+                say("agy restarted for %s, pid %s" % (reason, agy_pid))
+                prompt = "\n\n".join(parts) if msg_parts else "\n".join(parts)
                 continue
             break
         say("work done: nudges %d, ended %s, conversation %s" % (nudges, sess.ended, sess.conversation))
@@ -1148,7 +1174,7 @@ def stop(a):
 
 
 def say_cmd(a):
-    """Leave a message for a running Gemini worker; delivered at its next turn end (or before its report is taken)."""
+    """Leave a message for a running Gemini worker; delivered when its current tool call ends (or at turn end)."""
     mine = [r for r in runs_in(runs_dir()) if r.get("name") == a.name]
     if not mine:
         print("no Gemini agent run named %s" % a.name)
@@ -1168,8 +1194,8 @@ def say_cmd(a):
         print("message left for %s: a question is waiting, so it gets this within 5 seconds as its answer. "
               "Run folder: %s" % (a.name, run_dir))
     else:
-        print("message left for %s (%d unread); it is read when its current turn ends, at the latest before "
-              "its report is taken. Run folder: %s" % (a.name, n, run_dir))
+        print("message left for %s (%d unread); it reaches the worker within seconds of its current "
+              "tool call ending (a long test holds it), in the same conversation. Run folder: %s" % (a.name, n, run_dir))
     return 0
 
 
@@ -1205,7 +1231,7 @@ def parse_agent_cli(description, default_model, model_choices=None, add_extra=No
     t = sub.add_parser("stop")
     t.add_argument("name")
     if say:
-        y = sub.add_parser("say", help="leave a message for a running worker (answers a waiting question within 5 s, else read at next turn end)")
+        y = sub.add_parser("say", help="leave a message for a running worker (answers a waiting question within 5 s, else reaches it once its current tool call ends)")
         y.add_argument("name")
         y.add_argument("text")
     a = ap.parse_args()
