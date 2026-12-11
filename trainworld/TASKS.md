@@ -886,7 +886,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Goal: Players see two to three times the long trips into Hakone, Atami, Kusatsu, Kinosaki and Miyajima once the Japan rebuild ships.
   - Other: artifacts/trainworld/review/japan-tourism-2026-12-09.md
 - T-5960 [P2] {L:world-rebuild} Long-trip pull refitted on all-mode figures only
-  - Context: T-5957 sweep: T-3254's pull (window 300-700 km, gamma 0.6, China 0.6, Russia and Turkey left out, cross-border 0.25) and the long-haul tail were held under rail-only, rail + air or air-only counts, so the game runs low on 250-700 km pairs (Berlin - Munich 9.1k vs 18k by rail and air alone).
+  - Context: Fitted under rail-only or rail + air counts, so 250-700 km pairs run low (Berlin - Munich 9.1k vs 18k by rail and air alone; T-5957). Her 12-11: part of the Europe rebuild plan, run beside it; adds cross-border pairs to fit the open-area long-trip border floor (0.5, never checked). Rides Europe's join if ready (notes/europe-rebuild-plan.md).
   - Goal: Every target row says which modes it counts; partial-mode figures are floors only; the pull and tail refitted against all-mode limits.
   - Other: artifacts/trainworld/review/t5957-mode-mismatch-2026-12-09.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
