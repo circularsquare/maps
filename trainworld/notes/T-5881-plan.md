@@ -6,6 +6,11 @@ through `Rail` (`Rail::plain`), no longer from slot spacing unless the piece has
 eased double with no station spread is sized for the eased S, the same S `s_cap` times, and may come out longer than
 before. Part of this landing.
 
+**Second call (12-11, orchestrator, after the close check refused an end snap in `render_chainages`):** a rail ends
+exactly at b (`Rail::chainages`, as master's `RailAt` did; I5 and joins need it). `stroke.rs` `render_chainages` stays
+as on master. `stroke.rs` `ghost_tangent`, read only by the preview ghost, ends at the exact `len` too, so the ghost
+follows the rails' one end rule; no plain-double branch in `preview_route_pieces`.
+
 Written against master 57cf7d2d7 (no sim change since the sizing's 54914a143). Paths are under `trainworld/sim/src/track/`
 unless they start with `docs/`. Nothing here was run. Landings 2 and 3 are T-6113 and T-6114; this plans only landing 1.
 
