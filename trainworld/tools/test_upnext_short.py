@@ -50,6 +50,7 @@ class UpnextShort(unittest.TestCase):
     def plan(self, tid, text="Change trainworld/tools/tasks.py.\nVERDICT: simplest\n"):
         Path(self.r.root, "notes", f"{tid}-plan.md").write_text(text, encoding="utf-8")
 
+    @mock.patch.object(tasks, "UPNEXT_MIN", 2)
     def test_watch_idle_below_target_only(self):
         self.plan("T-1")
         self.assertEqual(self.add("T-1"), 0)
@@ -76,6 +77,7 @@ class UpnextShort(unittest.TestCase):
         with mock.patch.object(tasks, "UPNEXT_MIN", 2):   # a full Up next still names the head of a longer chain
             self.assertIn("plan needed: T-3", watch.refill_line(self.r, upnext, others))
 
+    @mock.patch.object(tasks, "UPNEXT_MIN", 2)
     def test_plan_needed_names_own_top_tasks(self):
         more = ("- T-3 [P2] {L:world-rebuild} World task. Open.\n- T-4 [P2] {L:x} {L:new-countries} Shared task. Open.\n"
                 "- T-5 [P2] {L:x} Fifth task. Open.\n- T-6 [P2] {L:x} Sixth task. Open.\n- T-7 [P2] {L:x} Seventh task. Open.\n")

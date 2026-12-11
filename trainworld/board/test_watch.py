@@ -180,6 +180,7 @@ class IdleTest(unittest.TestCase):
             self.assertNotIn("T-5861", line)
             self.assertNotIn("T-5877", line)
 
+    @mock.patch.object(watch.tasks, "UPNEXT_MIN", 2)
     def test_upnext_line_alerts_below_min_at_any_agent_count(self):
         root = testroot.make(self)
         (root / "TASKS.md").write_text(
