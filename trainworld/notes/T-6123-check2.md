@@ -1,0 +1,18 @@
+VERDICT: simplest
+Deleting `shortlist`/`SHORTLIST_K` and the pass-through special cases (`stopped_at` in `slot_cands`/`plan_click`, `passed_slots` in `plan_click`, `passed_hops` in `via_slot`) removes the shortcut directly instead of patching around it, and threading `ub` through `route_cycle_in`/`route_lap`/`search_one` reuses `Pass::search`'s existing `ub` ([cycle.rs:670-787](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L670-L787)) without new state or router modes.
+
+2. edit time ok — by Anita's and the orchestrator's explicit call to measure exact first (option 1): no whole-world scan is added inside a loop, `ComplexesOnce` stays outside the slot loops ([lines.rs:144,603,1175](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L144), [platforms.rs:911](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platforms.rs#L911)), and no whole-save work is added. Removing the 4-slot shortlist does increase `RouteCycle` calls ~10x on a 49-stop line (~0.4-0.8 s native hover/click, up to ~9 s native `sort_stops`), which the plan quantifies and gates on same-run measurement before deciding on option (2).
+
+3. derived state: none — candidate lists and `ub` live only for the duration of a single call; the `#[cfg(test)]` thread-local `Bound` is test-only control, not derived game state.
+
+4. visible: as asked — stop clicks, platform clicks, Sort stops and waypoints pick the quickest slot/hop across the whole line rather than only the 4 straight-line-nearest, with the longer wait on long lines already explained to Anita in the option (1) call.
+
+4b. limits: ok — `MOST_SECS = 10.0` in [scan_tests.rs:29](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/scan_tests.rs#L29) is kept (the stop rule forbids raising it), `BUDGET` resets only the four phases' `RouteCycle` counts by the file's own `max(2n, n + 10)` rule ([scan_tests.rs:9-26](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/scan_tests.rs#L9-L26)), waypoint timing is compared bounded vs unbounded in the same run, and deleting E22/E24 names what they held up (hover/click/waypoint/sort latency on long lines).
+
+5. gaps: three small fixes before launch:
+   - **Missed `route_cycle_in` caller:** [cycle_tests.rs:209-211](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle_tests.rs#L209-L211) (`t5415_settle_cap_per_call`) calls `net.route_cycle_in(&c, None, ...)` twice and is missing from the Readers table and Production/Test files; update both to pass `f64::INFINITY`.
+   - **Missed `route_via_cand` caller:** [crossovers.rs:2196](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossovers.rs#L2196) (`PendingLineEdit::Via`) calls `super::vias::route_via_cand(net, *id, &d, true)` and is missing from the Readers table and Production files; update it to pass `f64::INFINITY`.
+   - **`route_cycle_under` filter on `LapMode::Either`:** giving balloon `ub + dwell_s` in `route_lap` ([cycle.rs:969-984](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L969-L984)) is algebraically exact for keeping the circle-vs-balloon choice, but when a balloon lap wins with `ub <= cost_s < ub + dwell_s`, `route_cycle_in` returns `Some` with `cost_s >= ub` (contradicting the plan's "and nothing otherwise" invariant). Filter `.filter(|cy| cy.cost_s < ub)` in `route_cycle_under`, and add `dwell_s` only when `mode == LapMode::Either` (not `LapMode::Balloon`).
+   - (Minor doc tidy: [lines.rs:1582](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L1582) `passed_slots` doc still cites `E22 pass-through`.)
+
+CHECK: PASS WITH FIXES
