@@ -318,6 +318,8 @@ fn t4773_a_click_on_another_platform_moves_the_line_s_end_to_it() {
     across.sort_by(|x, y| x.total_cmp(y));
     assert_eq!(across, vec![0.0, 1.0, 2.0, 3.0], "across the four tracks");
     let to = rows.iter().find(|r| r.2 != was).unwrap().2;
+    let to_reach = a.platform_reach(l, t).chunks_exact(REACH_STRIDE).find(|c| c[0] as u8 == side && c[1] as u8 == to).map(|c| (c[2] as u8, c[5] as u8));
+    assert_eq!(to_reach, Some((1, 1)), "hover over another platform at the end says Ok and Move");
     assert_eq!(a.platform_stop(l, t, side as u32, to as u32), 0, "{}", a.issues());
     let last = *a.w.net.line_path(l).last().unwrap();
     assert_eq!(path_key(last), to, "ends on the platform clicked");
@@ -374,7 +376,7 @@ fn t5195_platform_reach_matches_platform_stop_on_four_tracks() {
 
 /// T-5237: `platform_reach` rows of line `l` at station `s`: `(side, place, why, from, to)`.
 fn reach_rows(a: &mut TrackApi, l: u32, s: u32) -> Vec<(u8, u8, u8, u32, u32)> {
-    a.platform_reach(l, s).chunks_exact(5).map(|c| (c[0] as u8, c[1] as u8, c[2] as u8, c[3] as u32, c[4] as u32)).collect()
+    a.platform_reach(l, s).chunks_exact(REACH_STRIDE).map(|c| (c[0] as u8, c[1] as u8, c[2] as u8, c[3] as u32, c[4] as u32)).collect()
 }
 
 /// T-5237: a click on platform `(side, place)` of `s` is taken exactly where `platform_reach` said 1, and refused with
@@ -612,4 +614,140 @@ fn t5280_long_line_stop_tiers_and_platform_reach_match() {
             }
         }
     }
+}
+
+/// T-6144 (R67): on Anita's Tallinn Line 51 quad loop (`trainsworld-helsinki-day-108.save`), clicking a platform
+/// the route already passes that way without stopping adds a stop at that pass instead of moving an existing stop,
+/// keeps every earlier stop and the route unchanged, and `platform_reach` reports Ok (1) and Move 0.
+/// `T6144_SAVE` names the save (default: `artifacts/trainworld/scratch/t6144/fetched/trainsworld-helsinki-day-108.save`).
+/// `python trainworld/tools/agent_cargo.py test t6144_her_quad_loop_adds_a_stop_per_passed_platform -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn t6144_her_quad_loop_adds_a_stop_per_passed_platform() {
+    use crate::track::runs::{stand_at, RunStop};
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let path = std::env::var("T6144_SAVE").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/t6144/fetched/trainsworld-helsinki-day-108.save"));
+    let mut a = crate::track::wasm::mend::mend_tests::load_real(&path).unwrap_or_else(|| panic!("T6144: no save at {path}"));
+    let l = a
+        .rail_lines()
+        .find(|&l| a.w.net.line_name[l as usize].contains("51"))
+        .expect("T6144: Line 51 not found in save");
+    let d = a.w.net.line_data(l).expect("T6144: line_data");
+    eprintln!("T6144: line {l} name={:?} exact={} one_way={} path_len={} back_len={:?}", a.w.net.line_name[l as usize], d.exact, d.one_way, d.path.len(), a.w.net.back_path(l).map(|b| b.len()));
+    for r in 0..2 {
+        eprintln!("  run[{r}] ({} stops):", d.runs[r].len());
+        for (i, s) in d.runs[r].iter().enumerate() {
+            eprintln!("    [{i}] node={} ({:?}) side={} place={:?} pin={:?}", s.node, a.w.net.station_name(s.node), s.side, s.place, s.pin);
+        }
+    }
+
+    let passed_plats = |a: &TrackApi, st: u32| -> Vec<(u8, Option<u8>)> {
+        let stand = RunStop::auto(st).stand();
+        let mut out = vec![];
+        let back = a.w.net.back_path(l).unwrap_or_default();
+        for &entry in a.w.net.line_path(l).iter().chain(&back) {
+            if let Some((_, side, place)) = stand_at(&a.w.net, &stand, entry) {
+                if !out.contains(&(side, place)) {
+                    out.push((side, place));
+                }
+            }
+        }
+        out
+    };
+    let stopped_plats = |a: &TrackApi, st: u32| -> Vec<(u8, Option<u8>)> {
+        let mut out = vec![];
+        for s in a.w.net.line_runs(l).iter().flatten() {
+            if s.node == st && !out.contains(&(s.side, s.place)) {
+                out.push((s.side, s.place));
+            }
+        }
+        out
+    };
+
+    // Interior stations Line 51 stops at (excluding line ends, where opposite-side clicks move the terminus).
+    let line_ends = [d.runs[0][0].node, d.runs[0].last().unwrap().node];
+    let mut interior: Vec<u32> = vec![];
+    for s in d.runs.iter().flatten() {
+        if !line_ends.contains(&s.node) && !interior.contains(&s.node) {
+            interior.push(s.node);
+        }
+    }
+    eprintln!("T6144: interior stopped stations:");
+    for &st in &interior {
+        let passed = passed_plats(&a, st);
+        let stopped = stopped_plats(&a, st);
+        eprintln!("  station {st} ({:?}): passed={passed:?} stopped={stopped:?}", a.w.net.station_name(st));
+    }
+
+    let initial_runs = a.w.net.line_runs(l).clone();
+    let mut targets: Vec<(u32, Vec<(u8, Option<u8>)>)> = vec![];
+    for &st in &interior {
+        let stopped = stopped_plats(&a, st);
+        let unstopped: Vec<(u8, Option<u8>)> = passed_plats(&a, st).into_iter().filter(|p| !stopped.contains(p)).collect();
+        if !unstopped.is_empty() {
+            targets.push((st, unstopped));
+        }
+    }
+    eprintln!("T6144: targets (unstopped passed platforms): {targets:?}");
+    assert!(!targets.is_empty(), "T6144: save has no interior station passed on an unstopped platform");
+
+    let mut clicks = 0usize;
+    for &(st, ref unstopped) in &targets {
+        for &(side, place) in unstopped {
+            let place_u32 = place.map_or(255u32, |p| p as u32);
+            let reach = a
+                .platform_reach(l, st)
+                .chunks_exact(REACH_STRIDE)
+                .find(|c| c[0] as u8 == side && c[1] as u32 == place_u32)
+                .map(|c| (c[2] as u8, c[5] as u8));
+            assert_eq!(reach, Some((1, 0)), "st={st} side={side} place={place:?}: reach must say Ok and not Move");
+            let before_runs = a.w.net.line_runs(l).clone();
+            let before_path = a.w.net.line_path(l).to_vec();
+            let before_back = a.w.net.back_path(l);
+            assert_eq!(a.platform_stop(l, st, side as u32, place_u32), 0, "st={st} side={side} place={place:?}: {}", a.issue_text());
+            clicks += 1;
+            let after_runs = a.w.net.line_runs(l).clone();
+            assert_eq!(a.w.net.line_path(l), before_path.as_slice(), "st={st} side={side} place={place:?}: line_path unchanged");
+            assert_eq!(a.w.net.back_path(l), before_back, "st={st} side={side} place={place:?}: back_path unchanged");
+            let mut gained = 0usize;
+            for r in 0..2 {
+                let b: Vec<_> = before_runs[r].iter().map(|s| s.plat_key()).collect();
+                let f: Vec<_> = after_runs[r].iter().map(|s| s.plat_key()).collect();
+                if f.len() == b.len() {
+                    assert_eq!(f, b, "run {r} unchanged");
+                } else {
+                    assert_eq!(f.len(), b.len() + 1, "run {r} gained more than one stop");
+                    let mut removed = false;
+                    let mut stripped = Vec::with_capacity(b.len());
+                    let mut bi = 0;
+                    for &k in &f {
+                        if !removed && bi < b.len() && k != b[bi] && k == (st, side, place) {
+                            removed = true;
+                        } else if !removed && bi == b.len() && k == (st, side, place) {
+                            removed = true;
+                        } else {
+                            stripped.push(k);
+                            bi += 1;
+                        }
+                    }
+                    assert!(removed, "run {r} did not gain stop ({st}, {side}, {place:?}): before={b:?} after={f:?}");
+                    assert_eq!(stripped, b, "run {r} earlier stops kept in order");
+                    gained += 1;
+                }
+            }
+            assert_eq!(gained, 1, "exactly one run gained a stop");
+        }
+    }
+    for &(st, _) in &targets {
+        let passed = passed_plats(&a, st);
+        let stopped = stopped_plats(&a, st);
+        for p in &passed {
+            assert!(stopped.contains(p), "station {st} missing stop on passed platform {p:?}");
+        }
+        assert_eq!(stopped.len(), passed.len(), "station {st} stops at every distinct passed platform: stopped={stopped:?} passed={passed:?}");
+    }
+    for _ in 0..clicks {
+        assert_eq!(a.undo(), 0, "undo click");
+    }
+    assert_eq!(a.w.net.line_runs(l), &initial_runs, "undo restores initial runs");
 }

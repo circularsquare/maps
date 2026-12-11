@@ -10,9 +10,13 @@ use crate::track::runs::{Pin, RunStop, Runs, autofill, exact_closed, matches_pla
 /// A `line_platforms` row's place where its platform names no track (a station by the node's axis, one platform a way).
 const NO_PLACE: f64 = 255.0;
 
-/// T-5237: what a click on one platform button would meet (`platform_reach`), so its hover and its refusal give the
-/// click's own reason: taken (a crossover offer counts), no route (`LinePath`, `InsertStop`), no room for the crossovers
-/// it needs between two stations (`NoRoomForCrossovers`), or only tram track joins it (`TramTrack`).
+/// Numbers per row returned by `TrackApi::platform_reach`: `[side, place, why, from, to, moves]`.
+pub(crate) const REACH_STRIDE: usize = 6;
+
+/// T-5237, T-6144: what a click on one platform button would meet (`platform_reach`), so its hover and its refusal give
+/// the click's own reason: taken (a crossover offer counts), no route (`LinePath`, `InsertStop`), no room for the
+/// crossovers it needs between two stations (`NoRoomForCrossovers`), or only tram track joins it (`TramTrack`).
+/// Each `platform_reach` row appends `moves` (1 when unlit and `move_target` moves an existing stop, else 0).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum PlatReach {
     Ok,
@@ -139,6 +143,78 @@ fn plat_pin(net: &Network, runs: &Runs, s: u32, side: u8, place: u32, first_plac
     pin
 }
 
+/// Whether line `id`'s stored route already passes `stop`'s platform, arriving that way, without stopping there (R67).
+fn passes_unstopped(net: &Network, id: u32, d: &LineData, stop: RunStop) -> bool {
+    let stand = stop.stand();
+    let check_run = |path: &[PathEntry], run: &[RunStop]| {
+        if path.is_empty() || run.len() < 2 {
+            return false;
+        }
+        let nodes: Vec<u32> = run.iter().map(|s| s.node).collect();
+        super::lines::pass_slots(net, id, path, &nodes, stop.node)
+            .into_iter()
+            .any(|(_, entry)| crate::track::runs::stand_at(net, &stand, entry).is_some())
+    };
+    check_run(&d.path, &d.runs[0])
+        || (!d.runs[1].is_empty() && net.back_path(id).is_some_and(|bp| check_run(&bp, &d.runs[1])))
+}
+
+/// The `(run, index)` stop a click on `(station, side, place)` moves, or `None` if it adds instead (R67).
+fn move_target(net: &Network, id: u32, d: &LineData, station: u32, side: u8, place: u32) -> Option<(usize, usize)> {
+    let balloon = d.balloon();
+    let place_opt = (place < NO_PLACE as u32).then_some(place as u8);
+    let mut target = None;
+    // (a) if a run stops at `station` on another platform of the same `side`, move its `place` and pin it.
+    if side < 2 && place_opt.is_some() {
+        let find_move = |r: usize| {
+            d.runs[r]
+                .iter()
+                .enumerate()
+                .position(|(i, s)| !leave_copy(&d.runs, r, i, balloon) && s.node == station && (s.side == side || s.side == ONLY))
+        };
+        target = match (find_move(0), find_move(1)) {
+            (Some(i0), Some(i1)) => {
+                if !d.runs[0][i0].is_pinned() {
+                    Some((0, i0))
+                } else if !d.runs[1][i1].is_pinned() {
+                    Some((1, i1))
+                } else {
+                    Some((0, i0))
+                }
+            }
+            (Some(i0), None) => Some((0, i0)),
+            (None, Some(i1)) => Some((1, i1)),
+            (None, None) => None,
+        };
+    }
+    // (b) on a running exact line, clicking the opposite side of a shared terminus moves that terminus (and its twin) to `(side, place_opt)`.
+    if target.is_none() && d.exact && !d.path.is_empty() && side < 2 && !d.runs[0].is_empty() {
+        let was_closed = exact_closed(&d.runs[0]);
+        let opp = 1 - side;
+        let last0 = d.runs[0].len() - 1;
+        if was_closed && balloon {
+            if d.runs[0][last0].same_plat(&d.runs[0][0]) && d.runs[0][0].node == station && d.runs[0][0].side == opp {
+                target = Some((0, 0));
+            }
+        } else if !was_closed {
+            let shared_start = d.runs[1].is_empty() || d.runs[1].last().is_some_and(|b| b.same_plat(&d.runs[0][0]));
+            if shared_start && d.runs[0][0].node == station && d.runs[0][0].side == opp {
+                target = Some((0, 0));
+            } else {
+                let shared_end = d.runs[1].is_empty() || d.runs[1].first().is_some_and(|b| b.same_plat(&d.runs[0][last0]));
+                if shared_end && last0 > 0 && d.runs[0][last0].node == station && d.runs[0][last0].side == opp {
+                    target = Some((0, last0));
+                }
+            }
+        }
+    }
+    let found = target?;
+    if passes_unstopped(net, id, d, RunStop::pinned(station, side, place_opt)) {
+        return None;
+    }
+    Some(found)
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     /// T-4749: the platforms of the network line `line` could stop at by their own buttons, `[node, side, heading, on,
@@ -158,10 +234,11 @@ impl TrackApi {
         out
     }
 
-    /// T-5195, T-5237, T-5416: what a click would meet at every platform row `line_platforms` emits at `station`,
-    /// matching `platform_stop` without mutating state: `[side, place, why, from, to]` each, `why` as `PlatReach::row`.
+    /// T-5195, T-5237, T-5416, T-6144: what a click would meet at every platform row `line_platforms` emits at `station`,
+    /// matching `platform_stop` without mutating state: `[side, place, why, from, to, moves]` each (`REACH_STRIDE`),
+    /// `why` as `PlatReach::row`, `moves` 1 when unlit and `move_target` moves an existing stop.
     pub fn platform_reach(&mut self, line: u32, station: u32) -> Vec<f64> {
-        let rows = {
+        let (d, rows) = {
             let net = &self.w.net;
             let Some(d) = net.line_data(line) else { return vec![] };
             if d.bus.is_some() || d.ferry.is_some() {
@@ -170,14 +247,16 @@ impl TrackApi {
             let runs = without_leave_copies(&d.runs, d.balloon());
             let mut buf = vec![];
             station_platforms(net, &d, &runs, net.line_plats(line), station, &mut buf);
-            buf
+            (d, buf)
         };
-        let mut out = Vec::with_capacity(rows.len() / 7 * 5);
+        let mut out = Vec::with_capacity(rows.len() / 7 * REACH_STRIDE);
         for c in rows.chunks_exact(7) {
             let (side, on, place) = (c[1] as u8, c[3] == 1.0, c[4] as u32);
             let why = if on { PlatReach::Ok } else { self.can_platform_stop(line, station, side, place) };
+            let moves = if !on && move_target(&self.w.net, line, &d, station, side, place).is_some() { 1.0 } else { 0.0 };
             out.extend([side as f64, place as f64]);
             out.extend(why.row());
+            out.push(moves);
         }
         out
     }
@@ -832,62 +911,12 @@ impl TrackApi {
         };
 
         // 2. Move:
-        // (a) if a run stops at `station` on another platform of the same `side`, move its `place` and pin it.
-        if side < 2 && place_opt.is_some() {
-            let find_move = |r: usize| {
-                d.runs[r]
-                    .iter()
-                    .enumerate()
-                    .position(|(i, s)| !leave_copy(&d.runs, r, i, balloon) && s.node == station && (s.side == side || s.side == ONLY))
-            };
-            let m0 = find_move(0);
-            let m1 = find_move(1);
-            let chosen = match (m0, m1) {
-                (Some(i0), Some(i1)) => {
-                    if !d.runs[0][i0].is_pinned() {
-                        Some((0, i0))
-                    } else if !d.runs[1][i1].is_pinned() {
-                        Some((1, i1))
-                    } else {
-                        Some((0, i0))
-                    }
-                }
-                (Some(i0), None) => Some((0, i0)),
-                (None, Some(i1)) => Some((1, i1)),
-                (None, None) => None,
-            };
-            if let Some((r, idx)) = chosen {
-                let mut moved = d.runs.clone();
-                pin_with_twin(&mut moved, r, idx, side, place_opt, balloon);
-                return Ok((moved, pre_ops, EditKind::Add));
-            }
+        if let Some((r, idx)) = move_target(&self.w.net, id, &d, station, side, place) {
+            let mut moved = d.runs.clone();
+            pin_with_twin(&mut moved, r, idx, side, place_opt, balloon);
+            return Ok((moved, pre_ops, EditKind::Add));
         }
-        // (b) on a running exact line, clicking the opposite side of a shared terminus moves that terminus (and its twin) to `(side, place_opt)`.
         let was_closed = exact_closed(&d.runs[0]);
-        if d.exact && !d.path.is_empty() && side < 2 && !d.runs[0].is_empty() {
-            let opp = 1 - side;
-            let last0 = d.runs[0].len() - 1;
-            if was_closed && balloon {
-                if d.runs[0][last0].same_plat(&d.runs[0][0]) && d.runs[0][0].node == station && d.runs[0][0].side == opp {
-                    let mut moved = d.runs.clone();
-                    pin_with_twin(&mut moved, 0, 0, side, place_opt, balloon);
-                    return Ok((moved, pre_ops, EditKind::Add));
-                }
-            } else if !was_closed {
-                let shared_start = d.runs[1].is_empty() || d.runs[1].last().is_some_and(|b| b.same_plat(&d.runs[0][0]));
-                if shared_start && d.runs[0][0].node == station && d.runs[0][0].side == opp {
-                    let mut moved = d.runs.clone();
-                    pin_with_twin(&mut moved, 0, 0, side, place_opt, balloon);
-                    return Ok((moved, pre_ops, EditKind::Add));
-                }
-                let shared_end = d.runs[1].is_empty() || d.runs[1].first().is_some_and(|b| b.same_plat(&d.runs[0][last0]));
-                if shared_end && last0 > 0 && d.runs[0][last0].node == station && d.runs[0][last0].side == opp {
-                    let mut moved = d.runs.clone();
-                    pin_with_twin(&mut moved, 0, last0, side, place_opt, balloon);
-                    return Ok((moved, pre_ops, EditKind::Add));
-                }
-            }
-        }
 
         // 0-stop line: clicking the first platform sets the first stop directly (valid non-running state).
         if d.runs[0].is_empty() && d.runs[1].is_empty() {

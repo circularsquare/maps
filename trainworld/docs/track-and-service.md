@@ -1627,7 +1627,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   through station's two are one stop (it is served as any stop there) and either click takes it out. T-4773: where a
   side has two or more platforms (a station on 4 tracks, or 3 or more with platforms by track) it has a button for each,
   `line_platforms` giving each its key (`place`) and where it lies across the station (`across`); the one the line's pick
-  (`RunStop::place`) names is on. A click on another moves the pick (`move_pick`): the line is routed with its other picks as they
+  (`RunStop::place`) names is on. A click on another moves the pick (`move_target`) — except where the line's stored
+  route already passes that platform arriving that way without stopping, in which case the click adds a stop at that
+  pass (R67): the line is routed with its other picks as they
   are, and, trains keeping their track between stations, with only the new one where they leave no way to it (the
   other stops follow where the line then stops); neither reaching it, refused (`LinePath`; T-3975's crossover offer
   starts from this). The kept return goes, so it is routed to the pick. A line's end has buttons only on the side its

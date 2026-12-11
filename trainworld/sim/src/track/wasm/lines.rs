@@ -1574,7 +1574,8 @@ fn refill(net: &Network, l: u32, d: &LineData, old: &crate::track::runs::Runs, o
 
 /// Positions in `nodes` where `path` already passes `station` without stopping, and where
 /// inserting `station` still matches `path` without adding an unstopped reversal.
-pub(super) fn passed_slots(net: &Network, id: u32, path: &[PathEntry], nodes: &[u32], station: u32) -> Vec<usize> {
+/// Pairs each insert position with the `PathEntry` arriving at that pass; keeps every pass.
+pub(super) fn pass_slots(net: &Network, id: u32, path: &[PathEntry], nodes: &[u32], station: u32) -> Vec<(usize, PathEntry)> {
     if path.is_empty() || nodes.len() < 2 {
         return vec![];
     }
@@ -1590,12 +1591,23 @@ pub(super) fn passed_slots(net: &Network, id: u32, path: &[PathEntry], nodes: &[
             continue;
         }
         let pos = at.iter().filter(|&&a| a < k).count();
-        if pos == 0 || pos >= nodes.len() || nodes[pos - 1] == station || nodes[pos] == station || out.contains(&pos) {
+        if pos == 0 || pos >= nodes.len() || nodes[pos - 1] == station || nodes[pos] == station {
             continue;
         }
         let mut nodes2 = nodes.to_vec();
         nodes2.insert(pos, station);
         if net.match_run(&sn.nodes, &nodes2, &must, rules, &sn.arr).is_some() {
+            out.push((pos, sn.arr[k - 1]));
+        }
+    }
+    out
+}
+
+/// Deduplicated insert positions from `pass_slots`.
+pub(super) fn passed_slots(net: &Network, id: u32, path: &[PathEntry], nodes: &[u32], station: u32) -> Vec<usize> {
+    let mut out = vec![];
+    for (pos, _) in pass_slots(net, id, path, nodes, station) {
+        if !out.contains(&pos) {
             out.push(pos);
         }
     }

@@ -138,6 +138,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R62 | Closing a loop on existing track that takes trains around only one way sets it One way (even if a new crossover could make lap 1). | rule | `wasm/lines.rs` `set_stops_data`, `set_line_with_trains`, `close_way` | `wasm/loop_way_tests.rs` `t6122_loop_closed_on_one_way_track_is_set_one_way` |
 | E20 | Stops move between a line's runs only where the round trip then takes no longer. | exception to R19 | `runs.rs` `resplit_routed` | `wasm/tracksel_tests.rs` `t3662_one_kerbside_piece_switched` |
 | R56 | A rail line runs only when all its track, stations and platforms are built; until then it is planned. | rule | `service/build.rs` `build_line` | `tests.rs` `a_partly_built_line_waits_for_construct_and_runs_once_whole`, `an_unbuilt_station_keeps_a_line_planned`, `a_wholly_planned_line_previews_its_plan_without_running` |
+| R67 | Clicking another platform at a stopped station moves that stop there, unless the line already passes that platform that way without stopping, which adds a stop there. | rule | `wasm/platforms.rs` `move_target`, `passes_unstopped`; `runs.rs` `stand_at` | `wasm/plats_tests.rs` `t4773_a_click_on_another_platform_moves_the_line_s_end_to_it`, `t6144_her_quad_loop_adds_a_stop_per_passed_platform` |
 
 ### Turnbacks and auto-laid crossovers
 

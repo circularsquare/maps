@@ -234,7 +234,7 @@ export class StopMarkers {
   /** T-5195: per-platform reachability (`TrackApi::platform_reach`), keyed by `${station}/${side}/${place}`, for the
    * current `(game, after, line)` so hover never promises an unreachable add/move. T-5237: `[why, from, to]`, why 1
    * taken, 0 no route, 2 no room for crossovers between stations `from` and `to`, 3 tram track. */
-  private platReach = new Map<string, [number, number, number]>();
+  private platReach = new Map<string, [number, number, number, number]>();
   private platReachAsked = new Set<string>();
   private platReachStamp = "";
   private platReachBusy = false;
@@ -494,6 +494,11 @@ export class StopMarkers {
     return r && r[0] === 1;
   }
 
+  private platMoves(id: string, side: number, place: number): boolean {
+    this.syncPlatReach();
+    return this.platReach.get(`${id}/${side}/${place}`)?.[3] === 1;
+  }
+
   /** T-5237: why a click on a platform `platform_reach` refuses is refused, as the click itself would say it */
   private platWhy(id: string, side: number, place: number): string {
     const r = this.platReach.get(`${id}/${side}/${place}`);
@@ -516,8 +521,9 @@ export class StopMarkers {
     void queryClock({ what: "platformReach", line, station: Number(id) }).then((d) => {
       if (this.platReachStamp === stamp) this.platReachBusy = false;
       if (d && this.platReachStamp === stamp && this.line?.num === line) {
-        for (let i = 0; i + 4 < d.length; i += 5) {
-          this.platReach.set(`${id}/${d[i]}/${d[i + 1]}`, [d[i + 2], d[i + 3], d[i + 4]]);
+        // Stride matches TrackApi::platform_reach (REACH_STRIDE = 6)
+        for (let i = 0; i + 5 < d.length; i += 6) {
+          this.platReach.set(`${id}/${d[i]}/${d[i + 1]}`, [d[i + 2], d[i + 3], d[i + 4], d[i + 5]]);
         }
         this.place();
         const hp = this.hoverPlat;
@@ -1093,7 +1099,6 @@ export class StopMarkers {
       const isOn = this.platOn(id, p);
       const reach = isOn ? true : this.platReachOf(id, p.side, p.place);
       const oppNote = this.exact && !isOn && reach !== false && oppUsers.length > 0 && sameUsers.length === 0 ? [t("stopMarkers.oppositeUsed")] : [];
-      const movesPick = !isOn && allPlats.some((q) => q.side === p.side && q !== p && this.platOn(id, q));
       const pin = isOn ? (p.pin ?? -1) : -1;
       const pinNote = pin === 1 ? [t("exactStops.pinnedTip")] : pin === 0 ? [t("exactStops.autoTip")] : [];
       const action = isOn
@@ -1101,7 +1106,7 @@ export class StopMarkers {
         : reach === false
           ? [this.platWhy(id, p.side, p.place)]
           : reach === true
-            ? [t(movesPick ? "stopMarkers.platformMove" : "stopMarkers.platformOn")]
+            ? [t(this.platMoves(id, p.side, p.place) ? "stopMarkers.platformMove" : "stopMarkers.platformOn")]
             : [];
       return [name, track, ...oppNote, ...action, ...loop];
     }

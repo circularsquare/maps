@@ -1327,10 +1327,11 @@ running line's trains stop at then wins over one they do; then the nearest.
   (track-and-service.md "Platform stops"); it shows at once and the worker's answer replaces it. T-4773: a station with
   several platforms a way has a button for each, laid across in the order the tracks lie (the first to the left looking
   along side 0's way, whose `across` grows to the right) and arrowed by way; a track both ways has two side by side
-  along it. The one the line stops at is in its colour, a click on another moves the line there. They show where the row
+  along it. The one the line stops at is in its colour; a click on another moves the line there, except where the line's
+  stored route already passes that platform that way without stopping, where the click adds a stop at that pass (R67). They show where the row
   fits the platform on screen (n x (d + 2) at most its length plus d + 2, so 4 tracks from about zoom 15, 6 from 16;
   two always), else the plain marker. Its tag reads "Add a
-  stop at this platform", "Move the stop to this platform", "Remove the stop at this platform", or, where the click
+  stop at this platform", "Move the stop to this platform" (where `TrackApi::platform_reach` says the click moves), "Remove the stop at this platform", or, where the click
   would be refused (dimmed and refused on click with the same words, `TrackApi::platform_reach`, T-5237), the click's
   own reason: no room for the crossovers it needs (as a stop click's refusal names the stations), "Trains can't run on
   tram track", else "No route to this platform" (no route arrives there that way, even with new crossovers)

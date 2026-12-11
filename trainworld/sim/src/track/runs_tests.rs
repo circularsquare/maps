@@ -5,7 +5,7 @@ use super::*;
 use crate::track::net::PlatformAt;
 use crate::track::save::{decode_read, encode};
 use crate::track::wasm::test_util::{api_rich as api, draw_xo, ones_at, plat_of, saved_row, scenes};
-use crate::track::wasm::{PlatReach, TrackApi};
+use crate::track::wasm::{PlatReach, TrackApi, REACH_STRIDE};
 
 fn has_offer(t: &TrackApi) -> bool {
     !t.crossover_offer_info().is_empty()
@@ -176,7 +176,7 @@ fn t5475_previews_leave_the_game_as_it_was() {
         let mut any_off_line_reachable = false;
         for &s in &st {
             let reach = t.platform_reach(l, s);
-            if !t.w.net.line_stops(l).contains(&s) && reach.chunks_exact(3).any(|c| c[0] == 1.0) {
+            if !t.w.net.line_stops(l).contains(&s) && reach.chunks_exact(REACH_STRIDE).any(|c| c[2] == 1.0) {
                 any_off_line_reachable = true;
             }
             check(&mut t, "platform_reach");
@@ -511,7 +511,7 @@ fn t5416_exact_clicks_from_zero_stops_as_the_app_reads_them() {
         r
     };
     let reach = |t: &mut TrackApi, s: u32, side: u8, place: u8| {
-        t.platform_reach(l, s).chunks_exact(5).find(|r| r[0] as u8 == side && r[1] as u8 == place).map(|r| r[2])
+        t.platform_reach(l, s).chunks_exact(REACH_STRIDE).find(|r| r[0] as u8 == side && r[1] as u8 == place).map(|r| r[2])
     };
     for (k, (s, side)) in [(a, 0u8), (a, 1), (b, 0)].into_iter().enumerate() {
         let place = t.w.net.side_places(s, side)[0];

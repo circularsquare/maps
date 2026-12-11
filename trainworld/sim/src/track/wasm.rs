@@ -524,7 +524,7 @@ use route_search::*;
 #[cfg(test)]
 use saves::ERAS_TAG;
 #[cfg(test)]
-pub(crate) use platforms::PlatReach;
+pub(crate) use platforms::{PlatReach, REACH_STRIDE};
 use stroke::*;
 pub use stroke::{ghost_tangent, QUAD_SPACING};
 pub use edits::EDGE_PI_N;

@@ -1979,7 +1979,7 @@ fn t5348_passed_through_return_platform_and_reach_parity() {
         // 1. Hover/click parity across all unstopped platforms of B, D, E before mutating (`why == 1` is `PlatReach::Ok`).
         for &station in &[nb, nd, ne] {
             let reach = t.platform_reach(l2, station);
-            let rows: Vec<(u8, u32, u32)> = reach.chunks_exact(5).map(|r| (r[0] as u8, r[1] as u32, r[2] as u32)).collect();
+            let rows: Vec<(u8, u32, u32)> = reach.chunks_exact(REACH_STRIDE).map(|r| (r[0] as u8, r[1] as u32, r[2] as u32)).collect();
             for (side, place, why) in rows {
                 let res = t.platform_stop(l2, station, side as u32, place);
                 if why == 1 {
@@ -1994,7 +1994,7 @@ fn t5348_passed_through_return_platform_and_reach_parity() {
         // 2. Clicking the passed-through return platform at D must be reported Ok (`1`) and succeed!
         let reach_d = t.platform_reach(l2, nd);
         let d_why = reach_d
-            .chunks_exact(5)
+            .chunks_exact(REACH_STRIDE)
             .find(|r| r[0] as u8 == ret_side && r[1] as u8 == ret_place)
             .map(|r| r[2] as u32);
         assert_eq!(d_why, Some(1), "exact={exact}: passed-through return platform at D must report Ok (1) in platform_reach");
@@ -2177,7 +2177,7 @@ fn t5407_broken_exact_stop_removal_recovery_and_reach_invariant() {
                 // platform_reach parity on every unlit platform of every station on this broken exact line.
                 for &st in &nodes {
                     let reach_rows = t.platform_reach(l, st);
-                    for r in reach_rows.chunks_exact(5) {
+                    for r in reach_rows.chunks_exact(REACH_STRIDE) {
                         let (rs, rp, why) = (r[0] as u32, r[1] as u32, r[2]);
                         let already_on = t.line_platforms(l)
                             .chunks_exact(7)
@@ -2606,7 +2606,7 @@ fn rows_match_clicks(t: &mut TrackApi, l: u32, label: &str) {
     stations.dedup();
     let mut reach_map = std::collections::HashMap::new();
     for s in stations {
-        for r in t.platform_reach(l, s).chunks_exact(5) {
+        for r in t.platform_reach(l, s).chunks_exact(REACH_STRIDE) {
             reach_map.insert((s, r[0] as u8, r[1] as u32), r[2] as u8);
         }
     }
