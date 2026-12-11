@@ -48,6 +48,9 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
   A running job keeps the cores it claimed: work that needs 2 more behind a 6-core run waits for it to end; never stop
   the run for it unless she asks for that work first (her 12-10: "if ur stuk with a 6 core run and u need 2 more, just
   wait, its fine").
+- Day and night are the same (her 12-11: "i think we no longer really need to care about night vs day"): queue jobs
+  get `"when": "any"`. rebuildq.py still holds `"when": "night"` and country adds (`"kind": "country"`, her 11-28) for
+  22:00-08:00; never use the first, and the second waits on her yes to remove.
 - No tooling tasks unless she asks: a repeat failure goes to her with the general fix you would file.
 - A country whose fit can't get near its census goes to her; no automatic local exception (her 12-07).
 - Any fit lever weighs a commute by distance only, never by whether it crosses a zone line (her 12-08 16:25).
