@@ -602,13 +602,15 @@ export function nextHeadway(s: number, dir: number, trip: number, minutes = 1): 
   return Math.min(s, Math.max(floor || 60, down));
 }
 /** The fewest trains that keep a headway over a round trip, as the sim works it out; with the
- * line's shortest headway `limitS`, no more than fit when the headway is at that limit (T-679,
- * `clamp_auto`). A loop (T-798) keeps it each way over half its round trip with half its trains. */
+ * line's shortest headway `limitS`, no more than fit when the headway asks that limit (T-679,
+ * T-6138, `clamp_auto`). A loop (T-798) keeps it each way over half its round trip with half its trains. */
 export function autoTrainsFor(roundTripS: number, headwayS: number, limitS = 0, loop = false): number {
   const h = headwayS > 0 ? Math.max(headwayS, headwayFloor(roundTripS)) : 0;
   if (loop) return 2 * autoTrainsFor(roundTripS / 2, h, limitS);
   const want = h > 0 && roundTripS > 0 ? Math.ceil(roundTripS / (h * AUTO_SLACK) - 1e-6) : 0;
-  if (!(want > 0) || !(limitS > 0) || !Number.isFinite(limitS) || h * AUTO_SLACK < limitS) return want;
+  if (!(want > 0) || !(limitS > 0) || !Number.isFinite(limitS)) return want;
+  const asks = 3600 / h, mostTph = 3600 / limitS;
+  if (asks < mostTph - 1e-6 || asks > mostTph * AUTO_SLACK) return want;
   return Math.min(want, Math.max(1, Math.floor(roundTripS / limitS + 1e-6)));
 }
 /** `AUTO_SLACK` in sim/src/track/world.rs */

@@ -1962,9 +1962,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   the headway set's; the waits are not counted as terminal occupancy (6.2). Only a fleet short of
   the headway (the 0.5% above, or held by the track below) runs at its round trip over its trains.
   At the track's limit the count is clamped (T-679, `clamp_auto`): when the headway
-  is no shorter than the line's shortest headway (6.2, with the other lines' rates as they stand,
-  `Capacity::line_limits`) or within the 0.5% of it, the line takes no more trains than fit, at least
-  one, so it runs just over the headway set (4:07 for 4:00, say) and no train is held out. A headway
+  is the line's shortest headway (6.2, with the other lines' rates as they stand,
+  `Capacity::line_limits`) or up to 0.5% shorter, the line takes no more trains than fit, at least
+  one, so it runs just over the headway set (4:07 for 4:00, say) and no train is held out. A longer
+  headway keeps the trains it needs, the time over waiting at the ends (T-2607, T-6138). A headway
   well under the limit is not clamped: the trains past it wait at the ends and the panel warns.
   A hand-set count is held by the panel to one train (a loop's two) more than the whole trains the
   limit allows: it refuses a rise at that and clamps a typed number to it (ui-inspectors.md; T-3165),

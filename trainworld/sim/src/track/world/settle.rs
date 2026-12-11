@@ -194,7 +194,7 @@ pub(crate) const AUTO_SLACK: f64 = 1.005;
 const MAX_VEHICLES: u32 = include!("../../../../app/src/game/maxVehicles.json");
 
 /// The trains a line needs to keep a headway over its round trip, `each` ways round it (2 on a loop
-/// run both ways), no more than fit under `most_tph` (`clamp_auto`), with a chosen slack over
+/// run both ways), no more than fit under `most_tph` when the headway asks that limit (`clamp_auto`), with a chosen slack over
 /// `headway_s` (T-5039: `1.0` where a headway line is timed with another at passing stations, so
 /// neither stretches and drifts off the other). A headway under what `MAX_VEHICLES` give, as one kept
 /// while the line grew, runs as that one (`headwayFloor` in the app's game/world.ts).
@@ -212,12 +212,14 @@ pub fn auto_trains(trip_s: f64, headway_s: u32) -> u32 {
 }
 
 /// T-679: `want` trains for a headway of `headway_s`, clamped to the whole trains that fit when the
-/// line's track takes at most `most_tph` trains an hour and the headway is at that limit or within
-/// `AUTO_SLACK` of it: rounding up would cross the limit and hold a train out. At least one train
-/// runs. A headway well under the limit keeps its count, so the trains that do not fit wait at the
-/// ends and the panel warns.
+/// line's track takes at most `most_tph` trains an hour and the headway asks that limit or up to
+/// `AUTO_SLACK` over it: run at that rate, rounding up would cross the limit and hold a train out.
+/// At least one train runs. A slower headway needs no clamp, since a headway line runs only the
+/// trains its headway needs and the one over waits at the ends (T-2607, T-6138). A headway well
+/// past the limit keeps its count, so the trains that do not fit wait at the ends and the panel warns.
 pub fn clamp_auto(want: u32, trip_s: f64, headway_s: u32, most_tph: f64) -> u32 {
-    if want == 0 || !(most_tph > 0.0) || !most_tph.is_finite() || headway_s as f64 * AUTO_SLACK < 3600.0 / most_tph {
+    let asks = 3600.0 / headway_s as f64;
+    if want == 0 || !(most_tph > 0.0) || !most_tph.is_finite() || asks < most_tph - 1e-6 || asks > most_tph * AUTO_SLACK {
         return want;
     }
     want.min(((most_tph * trip_s / 3600.0 + 1e-6).floor() as u32).max(1))

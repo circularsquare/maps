@@ -718,13 +718,13 @@ fn merge_waits_are_at_the_join() {
         // Kingman's delay for two equal lines, held just short of J
         let s = cap.users_of(r).iter().map(|u| u.occ).sum::<f64>() / 2.0;
         let rho = cap.rho[r][HIGH];
-        // T's throat crossovers now join the merge, shifting the flying round trip so `clamp_auto` holds 3 trains (~21.93 tph).
-        let (ra, rb) = (w.net.line_tph[a as usize][HIGH] as f64, w.net.line_tph[b as usize][HIGH] as f64);
-        let tph = ra + rb;
-        let mix = 1.0 - (ra / tph).powi(2) - (rb / tph).powi(2);
-        assert!((rho - tph * s / 3600.0).abs() < 1e-6 && rho >= 0.75, "{rho}");
+        for l in [a, b] {
+            let tph = w.net.line_tph[l as usize][HIGH] as f64;
+            assert!((tph - 3600.0 / 320.0).abs() < 1e-3, "flying {flying}: line {l} runs {tph} an hour");
+        }
+        assert!((rho - 22.5 * s / 3600.0).abs() < 1e-6 && rho >= 0.75, "{rho}");
         assert!(cap.rho[r][MEDIUM] < 0.75);
-        assert!((cap.delay[r][HIGH] - super::capacity::kingman(rho, mix, s)).abs() < 1e-9);
+        assert!((cap.delay[r][HIGH] - super::capacity::kingman(rho, 0.5, s)).abs() < 1e-9);
         assert!(w.busy(HIGH).iter().any(|m| m.0 == r && m.1 == ResKind::Section));
         assert!(!w.busy(MEDIUM).iter().any(|m| m.0 == r));
         for l in [a, b] {

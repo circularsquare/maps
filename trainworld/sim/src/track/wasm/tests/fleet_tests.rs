@@ -33,6 +33,9 @@ fn clamp_auto_binds_only_at_the_limit() {
     assert_eq!(clamp_auto(17, 2000.0, 120, 15.0), 17, "well under: unclamped, so the panel warns");
     assert_eq!(clamp_auto(auto_trains(2000.0, 300), 2000.0, 300, 15.0), 7, "a slower headway is untouched");
     assert_eq!(clamp_auto(auto_trains(2400.0, 240), 2400.0, 240, 15.0), 10, "an exact fit keeps its last train");
+    // T-6138: a short line slower than its limit keeps the trains its headway needs, though they
+    // would pass the limit run back to back (T-6118's merge: 3 fit under 13.73 an hour)
+    assert_eq!(clamp_auto(auto_trains(1011.0, 320), 1011.0, 320, 13.73), 4, "under the limit: unclamped");
     // lines with one or two trains
     assert_eq!(clamp_auto(auto_trains(300.0, 240), 300.0, 240, 15.0), 1, "two would cross the limit");
     assert_eq!(clamp_auto(1, 200.0, 240, 15.0), 1, "at least one train runs");
