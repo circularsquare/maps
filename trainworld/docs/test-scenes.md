@@ -53,6 +53,8 @@ no invented maps). Add each new one with what it shows. Under `artifacts/trainwo
 
 | Save | What it shows | Tasks |
 |---|---|---|
+| `scratch/t6118/fetched/trainsworld-helsinki-day-106.save` | Lines 49 and 50 (Rohu to Tallinn Baltic station): the single 859-860-861 every train runs one way shows "single track at 93% of capacity"; the double's slot 0 at node 987 left two-way and set by a corrected exact-stop click | T-6118, T-6119 |
+| `scratch/t6117/fetched/trainsworld-helsinki-day-105.save` | Line 19 runs out on single 540 and back on double 538; near Kaupmehe at z15 its ribbon swaps sides with its neighbour for 115 m (yellow/teal, and pink/blue likewise). Also the grey crossing links on lines 4, 2 and 17 | T-6117, T-6111 |
 | `scratch/t6073/fetched/her-helsinki-day-99-lines46-47.save` | Line 46, a plain double oval with 4 stations (Vilja AU, Vatslaserva AU, Harku, Raja keskus): clicking three stops counterclockwise gives A C B over the top, crossovers laid past the end stations. Line 47: removing Maekula 2 makes a loop and a one-way stop at Southeast Harku | T-6073, T-6094 |
 | `scratch/bastioni/fetched/bastioni-helsinki-day-97.save` (+ `bastioni-diagnostics.json`) | Red line split onto Bastioni's side tracks; an I5 banner after dropping and restoring three lines' last stops (`mend_tests.rs` `t6098_bastioni_last_stop_round_trips`) | T-6004, T-6077, T-6098 |
 | `tallinn-repro-day77.save` | Kaubamaja loop in Traffic view, Pallasti to Ulemiste widths | T-6077 |

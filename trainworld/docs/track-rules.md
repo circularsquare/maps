@@ -91,7 +91,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R11 | Tracks on different levels never meet unless a ramp joins them. | rule | `lv.rs` `levels`, `wasm/flyover.rs` `plan_flyover` | `wasm/flyover_tests.rs`, `wasm/ramp_tests.rs` |
 | R12 | Setting a track's direction never re-lays any track. | rule | `wasm/oneway.rs` `set_tracks_way` | `wasm/oneway_tests.rs` |
 | R55 | A track at any count is set by the player, or automatic: singles follow their ends, doubles keep the running side, and 3+ tracks follow their connections. | rule | `tracks.rs` `TrackRec::set`; `bundle_ways.rs` `takes_way` | `wasm/exact_tests.rs` `t6080_reversed_double_keeps_its_way`, `t6080_exact_flip_sets_the_track`; `wasm/bundle_ways_tests.rs` `t6080_a_level12_save_runs_as_it_did` |
-| D5 | An exact-stop click on an automatic 2+ track's opposite circle sets that track's direction out to the next junction. | divergence | `wasm/platforms.rs` `place_flexible`, `flex_way_ops_for` | `wasm/exact_tests.rs` `t6080_exact_flip_sets_the_track` |
+| D5 | An exact-stop click on an automatic 2+ track's opposite circle adds the stop's direction to that track out to the next junction; the track stays automatic and loses that direction once no line uses it. Only the arrows set a track (Anita 12-10, target: T-6119). | divergence | `wasm/platforms.rs` `place_flexible`, `flex_way_ops_for` | `wasm/exact_tests.rs` `t6080_exact_flip_sets_the_track` |
 | R13 | A crossover is an ordinary single track joining two tracks, laid by the player wherever it fits. | rule | `wasm/crossovers.rs` `plan_manual_crossover` | `wasm/crossover_tests.rs` |
 
 ### Stations and platforms

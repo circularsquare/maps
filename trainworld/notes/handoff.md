@@ -1,19 +1,22 @@
 ﻿# Orchestrator handoff, trainworld
 
-Orchestrator: session 3ba574e3-d8fa-47be-86a1-7740d0117a59, name trainworld orchestrator 20 (was "standby: trainworld A"), account 1, since 2026-12-10 20:23
-Updated: 2026-12-10 23:45
+Orchestrator: session 632e99da-0d2b-44cb-b48c-d42807d3102f, name trainworld orchestrator 22 (was "standby: trainworld B"), account 1, since 2026-12-10 22:34
+Previous: session 3ba574e3-d8fa-47be-86a1-7740d0117a59, name trainworld orchestrator 20, handed over 2026-12-10 22:34, finishing in-flight work (lands t6112)
+Updated: 2026-12-10 22:34
 
 ## Next (what is true now; rewritten in place, history is in git)
 Running, one line per worker (stage), 23:45:
 - t6080 (Neon, T-6080 landing A of notes/T-6080-redo.md: arrows UI, set_route_ways, station-tool and exact-flip fixes, quad split; copy-when-laid out to notes/T-6080-copy.patch for landing B). Told to take back its route.rs bundle_ends/end_target_offs/single_track_pick edits (t6081 owns them) and lands before t6112 (protocolState.ts). Opus review of landing A before landing. Landing B (copy + T-6108 L2) waits on ask a-2026-12-10-31.
 - t6081 (Neon, T-6081 L2 quad rejoin): building the design round at the top of notes/T-6081-plan.md; crossover singles are never ends to pair; test that placed doubles' rails stay put. Opus review before landing.
-- t6102 (Neon, T-6102 loop close): Code written; Opus review running -> artifacts/trainworld/claude-reviews/t6102-code-written.md, then resume it with the findings plus the string: stopMarkers.noLoopEnd -> "No track leads around from here to close a loop" (Neon pass artifacts/trainworld/review/t6102-string-neon.md: drop {tram}, update context.json). List the string to her at landing.
+- t6102 (Neon, T-6102 loop close): Opus Code-written review PASS (finding 2: a test premise; finding 1 on the edge); resumed 22:45 with the findings and the noLoopEnd string ("No track leads around from here to close a loop"). List the string to her at landing.
+- T-6119 filed 22:44 (her answer to -32: only the arrows set a track; an exact-stop click's direction stays automatic), after T-6080; track-rules D5 rewritten with target T-6119. Needs a plan.
 - t6112 (Opus tw-builder subagent of orchestrator 20, T-6112 blueprint widths, her yes): orchestrator 20 stays to land it; then it messages the successor.
-- Helpers: plan-t6117 (line order swaps, P1), plan-t6118 (single used one way charged as shared, P1, her rule): run the Neon plan check on each, then Up next.
+- T-6117 plan in (notes/T-6117-plan.md, ~60 min, Opus builder: lineBands reads each line's outbound way; uncommitted); Neon check PASS WITH FIXES (notes/T-6117-check.md), the three fixes folded into the plan's "Places that change"; in Up next. T-6117 (app map drawing) and T-6118 (capacity) aren't track-lane work: launch both (Opus, Neon) once the plans are committed. Day-105 save in scratch/t6117/fetched, listed. T-6118 plan in (notes/T-6118-plan.md, ~40 min Neon, uncommitted); Neon plan check passed (notes/T-6118-check.md, all four verdicts clean); in Up next; launch once the plan is committed (held for orchestrator 20's landing). Her day-106 save copied to scratch/t6118/fetched and listed in test-scenes.md.
 - Up next (planned, checked): T-5881 (one Rail, ~80 min), T-6107, T-6115 (per-track carry-on, any count), T-6111 (no hidden track switches; ack a-2026-12-10-30). T-6070 after T-6115. T-6116 after T-6112. T-6113, T-6114 after T-5881.
-- Open asks: a-2026-12-10-24 (copy rule ack), -30 (T-6111 ack), -31 (T-6080 landing B), -32 (exact-stop click direction: back to automatic or stays set).
+- Open asks: a-2026-12-10-24 (copy rule ack), -30 (T-6111 ack), -31 (T-6080 landing B). -32 answered (T-6119).
 - Landed tonight by orchestrator 20: T-5687, T-6092, T-6104, T-6109, T-5862. Closed: T-5537, T-5900 (no hotfix; tree t5900 kept until 0.5 ships). T-5489 someday.
 - t5779, t5933: world data's (t5933's report r-11d34eb5 passed to it).
+- Standbys 22:34: only one trainworld standby left (B, local_47f434e1, shows needs_input); start an A replacement on her next turn.
 
 1. **8800 rebuilt at 63322ce25** (T-6082 and T-6067 in), save level 13: a save made there may not load if T-6082 is reverted. What she'll look for: white stop candidates (T-5683), loop stop order (T-6073), turnback flicker (T-6088, her check closes it), line slots (T-6077), the Bastioni switch at node 419 (T-6098), stations on blueprint (T-6099), the station notices (T-6067), the click wording. If stop candidates are still grey, or the exact-mode arrows' grey doesn't match what a click does, file a task (her 12-10: cheap, not exact) and ask for her save.
 2. **Up next:** T-6107 (structural: LineSvc field; starts when a track slot frees, three track stages at most), T-6070 (structural: Network field; shares save.rs/store.rs with t5862, so after T-5862 lands; builder looks for her island end in docs/test-scenes.md "Her saves" first). Then T-6110 after T-6107, T-6108 after T-6080, T-6069 (Direction view: needs a design and her look), T-6094 re-check on her save. Beside track: the owed bench builder once landings are quiet. T-5885 (below) not urgent. T-5548 is world data's (demand fit).

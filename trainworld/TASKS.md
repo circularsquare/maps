@@ -530,7 +530,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Today Profit mode caps at 300% dark blue, so busy stretches above 300% look identical. You asked 2026-12-10 for a wider green band and gradual steps up to 1000% with the green lightened to match its neighbors.
   - Goal: Profit mode colors run 0% red, 50% orange, 95% yellow, 110% yellow-green, 160% lightened green, 250% light blue, 500% blue, 1000% indigo, with map docs updated and one screenshot.
   - Other: Proposed hexes and code pointers in notes/T-6100.md (trivial palette tweak).
-- T-6112 [P2] {L:map-look} Blueprint and ghost track on the built track's width rule
+- T-6112 [P2] {L:map-look} Blueprint and ghost track on the built track's width rule (taking, 2026-12-10, agent t6112)
   - Context: Her 6th report (notes/repeats.md 'Bare double vs quad'; 12-10 evening): at medium zoom a quad's and a double's tracks look different widths as blueprints. T-6066 put built track on one width rule and left blueprints and ghosts on their old widths. Detail: notes/her-8800-2026-12-10-evening.md report 3.
   - Goal: Every track's rail draws the same width at a zoom whatever its piece's count, built, blueprint or ghost
 - T-6116 [P2] {L:map-look} {after:T-6112} Far out, every piece draws one track wide
@@ -645,7 +645,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6094 [P2] {L:track-rework} Removing a loop's middle stop makes a one-way stop
   - Context: Her 12-10 (save scratch/t6073/fetched/her-helsinki-day-99-lines46-47.save, Line 47; shot review/her-8800-2026-12-10/line47-four-stops.png): removing Maekula 2 from a 4-stop line turns it into a loop and Southeast Harku into a one-way stop she can't make two-way; in exact mode adding the other direction drops the first. Her: come back once more lands. Not T-5862's (its plan): likely the stop router (T-5537 chain) or count-voted ways (T-6082 removes); re-check on her save after T-6082 and T-5684.
   - Goal: Removing a stop never turns a two-way stop one-way, and exact mode can give a stop both directions
-- T-6102 [P1] {L:track-rework} A plain loop line won't close at either end
+- T-6102 [P1] {L:track-rework} A plain loop line won't close at either end (taking, 2026-12-10, agent t6102)
   - Context: Her 12-10 22:40: closing a loop has never worked for her these past days (her earlier "stop worrying until i recreate" was about the A C B D stop order, not this); line 36 in her Tallinn game (Kadaka, Rocca al Mare, Vaike-Oismae, Southwest Vaike-Oismae on a loop) refuses right-click close with "trains have to reverse here to close a loop". Her save and diagnostics: Downloads\trainsworld-helsinki-day-97.save with trainsworld-diagnostics (17).json (or day-105). Rust offers the close on our fixtures, so the fixtures miss her shape. Close check artifacts/trainworld/review/close-check-T-6073-2026-12-10.md.
   - Goal: Right-clicking either end of a plain loop line closes it into a loop with no reversal
 - T-6107 [P2] {L:track-rework} Delete the dead part-built line model
@@ -672,6 +672,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6118 [P1] {L:track-rework} A single used one way isn't charged as shared
   - Context: Her 12-10 23:15 (day-106 save, lines 49 and 50): a two-way single every train uses one way shows 'single track at 93% of capacity'. Her rule: the limit applies only where trains run both ways. throat.rs section_directed counts one-way use only on 2+ track pieces; capacity.rs has a second copy. About 40 min. notes/single-capacity-oneway-2026-12-10.md.
   - Goal: A single track is charged as shared only when trains really run on it both ways, through one test
+- T-6119 [P2] {L:track-rework} {after:T-6080} An exact-stop click doesn't set a track's direction
+  - Context: Her 12-10 answer to ask a-2026-12-10-32: 'it should only really be set if you clicked an arrow.' Since T-6082, platforms.rs flex_way_ops_for marks the double's flipped track set, so her wrong-way click on lines 49 and 50 left it two-way after she fixed the stop. Reverses track-rules D5 and the T-6080 plan's flip line. Needs a plan.
+  - Goal: A direction an exact-stop click adds stays automatic and goes back once no line uses it; only the arrows set a track
+  - Other: notes/single-capacity-oneway-2026-12-10.md item 5
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

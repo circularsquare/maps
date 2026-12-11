@@ -1,0 +1,21 @@
+VERDICT: simplest
+[throat.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/throat.rs#L23-L32) (`section_directed`) already owns "held one way" and receives `dirs` from `use_dirs` ([capacity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/capacity.rs#L529)). Dropping the `edge_tracks >= 2` guard at [throat.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/throat.rs#L31) and replacing the duplicate `te`/`tf` check at [capacity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/capacity.rs#L563) with `is_directed` ([capacity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/capacity.rs#L546)) unifies the join rule, kind rule, `loop_reach` and T-3972 rejoin behind one owner while deleting code.
+
+2. edit time ok
+`use_dirs` is already computed once per `build_sections` call ([capacity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/capacity.rs#L529)); `section_directed` gets slightly cheaper on one-way keys (returns `true` without calling `d_directed` or `throat`). Replacing `te`/`tf` at [capacity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/capacity.rs#L563) adds no scan and skips no gate (and `a`/`b` are already indexed in `keys` at `:561`).
+
+3. derived state: none
+Sections are rebuilt from `runs` on each full or incremental pass ([capacity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/capacity.rs#L508), [capacity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/capacity.rs#L1740), [capacity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/capacity.rs#L1991)); no new stored state is introduced.
+
+4. visible: as asked
+Matches Anita's 12-10 rule directly: single-track capacity alerts clear on single track every train uses one way, and `guard_singles` ([service.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/service.rs#L640)) follows `ResKind::SingleTrack` automatically; no new UI or player text.
+
+4b. limits: ok
+No fixed speed or memory stop rule. Removes the `edge_tracks >= 2` restriction in [throat.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/throat.rs#L31) and updates the reversed assert in [oneway_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/oneway_tests.rs#L186), naming what it tested and replacing it with before/after equality of section kinds, edges and occupancy.
+
+5. gaps: none
+- Readers grep-checked and match the plan: `section_directed` ([capacity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/capacity.rs#L20), [capacity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/capacity.rs#L546), [stubturn_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stubturn_tests.rs#L222-L294) passing `dirs` 3 or 0), `d_directed` ([derived.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/derived.rs#L267), [capacity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/capacity.rs#L563), [throat.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/throat.rs#L31)), `is_directed` ([capacity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/capacity.rs#L546-L635)), `use_dirs`/`use_dir` ([throat.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/throat.rs#L38-L44), [capacity.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/capacity.rs#L529), [stubturn_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stubturn_tests.rs#L250-L253)), and `ResKind::SingleTrack` across sim.
+- Done command (`t6118_her_single_used_one_way` before/after, `agent_cargo.py test --full`, `wiki_build.py`, `gates.mjs --change fix`) matches the sim budget row in [CLAUDE.md](file:///C:/Users/anita/projects/maps/trainworld/CLAUDE.md#L169).
+- Fixture `artifacts/trainworld/scratch/t6118/fetched/trainsworld-helsinki-day-106.save` is present; [mend_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend_tests.rs#L498-L501) has the `load_real` pattern; `R57` is the next unused row after `R56` in [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L147); no edit pricing/charging step is added.
+
+CHECK: PASS
