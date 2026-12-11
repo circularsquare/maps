@@ -486,3 +486,85 @@ fn t6018_platform_edit_keeps_stub_turn_pinned_stop() {
     let kept = a.w.net.line_runs(l)[0].iter().find(|s| s.node == es).expect("stop at E kept after platform edit");
     assert!(kept.is_pinned() && kept.side == side && kept.place == Some(place), "pinned stop at E kept: {kept:?}");
 }
+
+/// T-6141: two-way crossovers on a one-way double (both trailing and facing) show no unusable badge.
+#[test]
+fn t6141_crossovers_show_no_unusable_badge() {
+    let (a, _, _) = arrival_pair();
+    let net = &a.w.net;
+    let xos: Vec<u32> = (0..net.edge_count() as u32)
+        .filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1)
+        .collect();
+    assert_eq!(xos.len(), 2, "arrival_pair has two drawn crossovers: {xos:?}");
+    for e in xos {
+        assert_eq!(net.slot_ways(e), vec![3], "trailing crossover {e} is two-way");
+    }
+    let badged: Vec<(u32, u8)> = (0..net.node_count() as u32)
+        .filter(|&n| net.node_ok(n))
+        .filter_map(|n| {
+            let u = net.node_unusable(n);
+            (u != 0).then_some((n, u))
+        })
+        .collect();
+    assert!(badged.is_empty(), "arrival_pair has unusable badges: {badged:?}");
+
+    let mut b = double(4000.0, false);
+    station(&mut b, 800.0, "W");
+    station(&mut b, 3000.0, "E");
+    let trail = draw_xo(&mut b, 1000.0, 2.0, 1150.0, -2.0);
+    let facing = draw_xo(&mut b, 2600.0, -2.0, 2750.0, 2.0);
+    assert_eq!(b.w.net.slot_ways(trail), vec![3], "trailing crossover {trail} is two-way");
+    assert_eq!(b.w.net.slot_ways(facing), vec![3], "facing crossover {facing} is two-way");
+    let badged: Vec<(u32, u8)> = (0..b.w.net.node_count() as u32)
+        .filter(|&n| b.w.net.node_ok(n))
+        .filter_map(|n| {
+            let u = b.w.net.node_unusable(n);
+            (u != 0).then_some((n, u))
+        })
+        .collect();
+    assert!(badged.is_empty(), "facing crossover shape has unusable badges: {badged:?}");
+}
+
+/// T-6141: a crossover set one way in the direction trains reverse over it (trailing or facing) gets no unusable badge,
+/// because a stub turn starts or ends on its reversing end.
+#[test]
+fn t6141_one_way_crossover_used_by_stub_turn_shows_no_badge() {
+    let mut a = double(4000.0, false);
+    station(&mut a, 800.0, "W");
+    station(&mut a, 3000.0, "E");
+    let trail = draw_xo(&mut a, 1000.0, 2.0, 1150.0, -2.0);
+    let facing = draw_xo(&mut a, 2600.0, -2.0, 2750.0, 2.0);
+    // Both crossovers run a -> b (way 1) in the direction trains reverse over them.
+    assert_eq!(a.set_tracks_way(&[trail, facing], &[0, 0], &[1, 1]), 0, "{}", a.issues());
+    assert_eq!(a.w.net.slot_ways(trail), vec![1]);
+    assert_eq!(a.w.net.slot_ways(facing), vec![1]);
+    let badged: Vec<(u32, u8)> = (0..a.w.net.node_count() as u32)
+        .filter(|&n| a.w.net.node_ok(n))
+        .filter_map(|n| {
+            let u = a.w.net.node_unusable(n);
+            (u != 0).then_some((n, u))
+        })
+        .collect();
+    assert!(badged.is_empty(), "one-way crossovers used by stub turns show unusable badges: {badged:?}");
+}
+
+/// T-6141: a crossover set one way against the direction trains can use it (neither normal move nor stub turn) keeps its
+/// unusable badge.
+#[test]
+fn t6141_one_way_crossover_no_train_can_use_keeps_badge() {
+    use crate::track::compile::{UNUSABLE_IN, UNUSABLE_OUT};
+
+    let mut a = double(4000.0, false);
+    station(&mut a, 800.0, "W");
+    station(&mut a, 3000.0, "E");
+    let trail = draw_xo(&mut a, 1000.0, 2.0, 1150.0, -2.0);
+    let facing = draw_xo(&mut a, 2600.0, -2.0, 2750.0, 2.0);
+    // Flip both crossovers to b -> a (way 2): neither normal moves nor stub turns can use their dead ends.
+    assert_eq!(a.set_tracks_way(&[trail, facing], &[0, 0], &[2, 2]), 0, "{}", a.issues());
+    assert_eq!(a.w.net.slot_ways(trail), vec![2]);
+    assert_eq!(a.w.net.slot_ways(facing), vec![2]);
+    let trail_b = a.w.net.edge_b[trail as usize];
+    let facing_a = a.w.net.edge_a[facing as usize];
+    assert_eq!(a.w.net.node_unusable(trail_b), UNUSABLE_OUT, "dead leaving end of reversed trailing crossover keeps badge");
+    assert_eq!(a.w.net.node_unusable(facing_a), UNUSABLE_IN, "dead entering end of reversed facing crossover keeps badge");
+}

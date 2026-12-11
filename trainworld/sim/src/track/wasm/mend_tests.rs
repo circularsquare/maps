@@ -772,3 +772,51 @@ fn t6111_her_day105_crossover_nodes() {
         }
     }
 }
+
+/// T-6141: Anita's 12-11 Tallinn/Helsinki day-106 save shows the unusable badge only where a one-way track has no move
+/// (3 real unfed lanes; no two-way end and no crossover single).
+/// `T6141_SAVE` names the save (default: `artifacts/trainworld/scratch/t6141/fetched/her-helsinki-day-106.save`).
+/// `python trainworld/tools/agent_cargo.py test t6141_her_tallinn_badges -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn t6141_her_tallinn_badges() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let path = std::env::var("T6141_SAVE").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/t6141/fetched/her-helsinki-day-106.save"));
+    let a = load_real(&path).unwrap_or_else(|| panic!("T6141: no save at {path}"));
+    let net = &a.w.net;
+    let mut badged = vec![];
+    let mut two_way_unused = vec![];
+    let mut crossover_nodes = vec![];
+    for n in 0..net.node_count() as u32 {
+        if !net.node_ok(n) {
+            continue;
+        }
+        let bits = net.node_unusable(n);
+        if bits == 0 {
+            continue;
+        }
+        badged.push(n);
+        let p = &net.node_ports[n as usize];
+        let nt = net.node_compiled(n);
+        let mut unused = vec![];
+        for (k, x) in nt.ends.iter().enumerate() {
+            let e = p.end[x.port as usize] >> 1;
+            if net.crossover_host_chain(e).is_some() {
+                crossover_nodes.push((n, e));
+            }
+            if net.end_unusable(n, k) != 0 {
+                let way = net.track(x.track).way;
+                let tracks = net.edge_tracks[e as usize];
+                unused.push(format!("e{e}({tracks}t,way={way},in={},out={})", x.arrive as u8, x.leave as u8));
+                if x.arrive && x.leave {
+                    two_way_unused.push((n, e, way));
+                }
+            }
+        }
+        eprintln!("T6141 n{n} ({:.1}, {:.1}) bits={bits} unused=[{}]", net.node_x[n as usize], net.node_y[n as usize], unused.join(", "));
+    }
+    eprintln!("T6141 total badged: {} (two_way_unused={two_way_unused:?}, crossover_nodes={crossover_nodes:?})", badged.len());
+    assert!(two_way_unused.is_empty(), "T6141: badged node has unused two-way end: {two_way_unused:?}");
+    assert!(crossover_nodes.is_empty(), "T6141: badged node holds a crossover single's end: {crossover_nodes:?}");
+    assert_eq!(badged.len(), 3, "T6141: expected 3 badged nodes, got {}: {badged:?}", badged.len());
+}

@@ -485,9 +485,9 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
     on a ramp less than a level apart" [T-2226]. Where tram track crosses rail, the X's tram stroke stops short
     either side of the rail's, and where two tram tracks cross both stop short of the centre (hover "Trams yield
     here") (`Network::crossing_trams`) [T-3062, T-3535].
-  - **One-way track no train can use** [T-3164, `Network::node_unusable`]: at a node with no station
-    and two or more track ends, one-way single track pointing in with no move on, or pointing out
-    with no move into it, gets a red badge with two arrows, pointing at each other or apart, sized
+  - **One-way track no train can use** [T-3164, T-6081, T-6141, `Network::node_unusable`]: at a node with no station
+    and two or more track ends, a one-way single or a track end paired across the node (T-6081) that
+    no move (including reversing via a stub turn) uses at all gets a red badge with two arrows, pointing at each other or apart, sized
     as the junction badge (big on blueprint, a node counting as built once all its ends are). Hover
     "Unusable converging one-way track" or "Unusable diverging one-way track"; where a node has both,
     converging. Bare ends (a stub being drawn) and stations (a line may end there) get none. Not
