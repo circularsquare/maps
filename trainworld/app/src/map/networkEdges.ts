@@ -28,7 +28,6 @@ import {
   HALF_GAP_M,
   NO_TRACKS,
   StrokeBuilder,
-  centreBand,
   drawnLenFrac,
   offsetsOf,
   railOffsetsM,
@@ -624,9 +623,7 @@ export function buildEdges(
       const flagsOf = (t: number) => baseFlags | (planned.includes(t) ? F_BLUEPRINT : 0) | railLook(t);
       const f0 = flagsOf(0);
       const b = new StrokeBuilder(false, MIN_SEG_M, true), from: number[] = [];
-      // T-6116 (R38): a piece drawn track by track carries each track's metres to its centre line, which far out it is drawn on
-      const toCentre = (r: Float32Array) => (lp.more?.length ? centreBand(railOffsetsM(r, ownPts)) : undefined);
-      b.add(lp.lpts, TRACK, e.id, f0, false, 0, undefined, lp.lane, toCentre(lp.lpts), undefined, from);
+      b.add(lp.lpts, TRACK, e.id, f0, false, 0, undefined, lp.lane, undefined, undefined, from);
       // per-segment flags kept whenever any rail's flags differ from rail 0's (`TrackStrokes.flags`)
       let segFlags: number[] | null = null;
       // each stroke segment's segment of the edge's given points, for its speed
@@ -634,7 +631,7 @@ export function buildEdges(
       for (const [j, m] of (lp.more ?? []).entries()) {
         const f: number[] = [], fj = flagsOf(j + 1);
         if (fj !== f0 && !segFlags) segFlags = new Array(b.count).fill(f0);
-        b.add(m.pts, TRACK, e.id, fj, false, 0, undefined, 0, toCentre(m.pts), undefined, f);
+        b.add(m.pts, TRACK, e.id, fj, false, 0, undefined, 0, undefined, undefined, f);
         src!.push(...f.map((k) => m.src[k] ?? 0));
         if (segFlags) while (segFlags.length < b.count) segFlags.push(fj);
       }

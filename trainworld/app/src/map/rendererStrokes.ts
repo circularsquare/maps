@@ -236,7 +236,7 @@ function vaoOf(rnd: NetworkRenderer, bufs: WebGLBuffer[], list: { del: () => voi
     gl.vertexAttribDivisor(loc, 1);
   }
   // lines side by side (T-1799): the shifts and widths, then the metres to the ribbon's middle (T-2132), from one
-  // buffer; on track and previews only the metres, to the piece's centre line (T-6116)
+  // buffer; on track a_band holds T-6137's tangents, and none on previews
   for (const [name, size, off] of [["a_band", 4, 0], ["a_band_m", 2, 8]] as const) {
     const bloc = gl.getAttribLocation(p, name);
     if (bloc < 0) continue;

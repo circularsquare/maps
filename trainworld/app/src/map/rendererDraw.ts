@@ -19,8 +19,7 @@ import { BridgeGather, PlatGather, StationGather } from "./stationCull";
 import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, TRAM_WIDTH } from "./rendererShaders";
 import { bpRailsPx, bpTrackPx, LINE_PX, lineRampPx, pieceOuterPx, trackPx, trackRampPx } from "./strokeWidth";
 import { hidden as vis } from "./visibility";
-import { putTrackSpread } from "./trackStrokes";
-import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, LANE_APART_PX, LANE_M, BAND_FOLD_PX, MUTE, BAND_GAP, smoothstep, laneState, laneOffPx, laneModes, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
+import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, LANE_M, BAND_FOLD_PX, MUTE, BAND_GAP, smoothstep, laneState, laneOffPx, laneModes, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
 import { seqFloats, type NetworkRenderer } from "./renderer";
 import { buffer, attrib, pickStrokes, bindAt, rewrite } from "./rendererStrokes";
 import { drawnSelected, flushCrowdBuf, flushStationSelBuf, hotPairs, selectedDrawn, syncExtraSel } from "./rendererSelect";
@@ -201,18 +200,16 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   gl.bindTexture(gl.TEXTURE_2D, rnd.tex.colours);
   gl.uniform1i(u.u_line_colours, 2);
   rnd.laneReachPx = lanes.reach;
-  rnd.laneShiftM = LANE_M / 2 * lanes.t;
+  rnd.laneShiftM = LANE_M / 2;
   const G = lanes.gap * dpr;
-  // built track draws double track's two tracks apart once they no longer touch, before lines and blueprint part
-  const bareApart = lanes.spread * G > trackPx(zoom, dpr, k, !!opt.paint);
+  // (track-rules R38) every track lies at its true offset; a double is drawn track by track once its two no longer
+  // touch (`bareApart`), before which one stroke covers the same pixels. It moves nothing: it decides how a double is
+  // drawn and when each track's own chevrons and Direction colours show.
+  const singlePx = trackPx(zoom, dpr, k, !!opt.paint), bareApart = G > singlePx;
   rnd.laneOffPx = laneOffPx(lanes, bareApart);
   gl.uniform1f(u.u_lane_off, rnd.laneOffPx * dpr);
-  // T-6116: every track at `spread` of its true offset; trains with it, except where their lines' bands already move them
-  putTrackSpread(lanes.spread);
-  rnd.trainSpread = bandOn > 0 ? 1 : lanes.spread;
-  gl.uniform1f(u.u_spread, lanes.spread);
   gl.uniform4f(u.u_lanes, G, lanes.t, lanes.grow, lanes.share * G);
-  return { u, mute, lanes, bandOn, shades, fullPass, bpMid, bpRail, G, bareApart };
+  return { u, mute, lanes, bandOn, shades, fullPass, bpMid, bpRail, G, bareApart, singlePx };
 }
 
 function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
@@ -321,7 +318,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     }
     gl.uniform1i(u.u_bp_part, 0);
     // single-lead junction crossovers (T-3161)
-    if (cap > 0 && lanes.t > 0) stroke(rnd.turnback, 0, wTrack, false, cap);
+    if (cap > 0 && bareApart) stroke(rnd.turnback, 0, wTrack, false, cap);
   };
   return { stroke, trackStrokes };
 }
@@ -331,17 +328,17 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
  * track opens), and the line's thickness, 1/8 of the built double width, at least a pixel. */
 function rampEndSizes(c: Ctx3) {
   const { wLine, lanes, G, bpMid, bpRail, dpr, zoom, k } = c;
-  // (every look one track width, narrowing to its lane as the tracks part; a double covers its two where they are drawn)
-  const lt = lanes.share * G, track = (w: number, apart: number) => w + (apart - w) * lanes.t, sG = lanes.spread * G;
+  // (every look one track width, narrowing to its lane as the tracks part; a double covers its two at their true spacing)
+  const lt = lanes.share * G, track = (w: number, apart: number) => w + (apart - w) * lanes.t;
   const single = (built: number, bp: number, ltBuilt: number) => [track(built, ltBuilt), track(bp, lt)];
-  const pair = ([b, p]: number[]) => [b, p, pieceOuterPx(b, sG, 2), pieceOuterPx(p, sG, 2)];
+  const pair = ([b, p]: number[]) => [b, p, pieceOuterPx(b, G, 2), pieceOuterPx(p, G, 2)];
   // slots: variant (rail, tram, high speed) * 4 + built single, blueprint single, built double, blueprint double
   const rail = single(trackPx(zoom, dpr, k, true), bpTrackPx(wLine, dpr, lanes.grow), lt);
   // tram track is a fixed share of a line's width
   const tram = single(wLine * TRAM_WIDTH, bpMid * TRAM_WIDTH + 2 * bpRail, lt * TRAM_WIDTH);
   // high-speed built track is wider by u_hsr.x as one stroke; blueprint is drawn as rail
   const h = interp(zoom, HSR_WIDTH);
-  const dBuilt = pieceOuterPx(rail[0], sG, 2);
+  const dBuilt = pieceOuterPx(rail[0], G, 2);
   return { w: [...pair(rail), ...pair(tram), ...pair([rail[0] * h, rail[1]])], thick: Math.max(dpr, dBuilt / 8) };
 }
 
@@ -373,12 +370,12 @@ function pickBand(rnd: NetworkRenderer, c: Ctx3) {
 }
 
 function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
-  const { zoom, dpr, opt, gl, lc, vp, wLine, wTrack, through, trackCap, cache, redraw, u, mute, lanes, bandOn, G, stroke, trackStrokes } = c;
+  const { zoom, dpr, opt, gl, lc, vp, wLine, wTrack, through, trackCap, cache, redraw, u, mute, lanes, bandOn, G, bareApart, stroke, trackStrokes } = c;
   if (redraw) {
   pickBand(rnd, c);
   trackStrokes();
-  // single-lead junction crossovers, over their tracks (T-3161)
-  if (lanes.t > 0) stroke(rnd.turnback, 0, wTrack, false);
+  // single-lead junction crossovers, over their tracks once those are drawn apart (T-3161)
+  if (bareApart) stroke(rnd.turnback, 0, wTrack, false);
   rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, opt.flatMarks === false ? 0 : opt.allFlatMarks ? 2 : 1, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, "built");
   // T-2991: one-way loops' chevrons on the Line view's strokes (the Traffic view's bands move apart)
   if (!opt.paint && !rnd.trafficWidths)
@@ -465,7 +462,8 @@ function trackChevronStyle(rnd: NetworkRenderer, c: Ctx3, mode: 0 | 1 | 2 | 3 | 
     bpOffRail: rgbf(c.shades.offRail),
     bpOffFade: rgbf(c.shades.offFade),
     darken: isLight ? 0.25 : mode === 4 ? -0.35 : 0,
-    apartPx: LANE_APART_PX * c.dpr,
+    // (a track's own chevrons show once its neighbour is drawn apart from it, `bareApart`)
+    apartPx: c.singlePx,
     levelHide: vis.levels,
   };
 }
@@ -504,7 +502,10 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.uniform3fv(su.u_bad, BAD_RGB);
     gl.uniform3fv(su.u_crowd_rgb, CROWD_RGB);
     gl.uniform1f(su.u_line, wLine);
-    gl.uniform3f(su.u_lanes, lanes.gap * dpr, lanes.t, lanes.narrow);
+    // (half a single track's drawn width, `wl` in the stroke shader's lane modes; a double's track lies 2 m off its middle)
+    const G = lanes.gap * dpr, lt = lanes.share * G * wTrack / wLine, tr = Math.min(trackPx(zoom, dpr, c.k, false), trackCap);
+    const singleHalf = 0.5 * (lanes.t * lt + (1 - lanes.t) * tr), doubleOuter = 0.5 * G + singleHalf;
+    gl.uniform2f(su.u_lanes, G, singleHalf);
     gl.uniform1f(su.u_boxes, boxes ? 1 : 0);
     gl.uniform1i(su.u_no_bp, vis.blueprints ? 1 : 0);
     // T-5748: with track selected the stations not selected fade as the other track does (the stroke shader's `muted`)
@@ -798,9 +799,6 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       gl.stencilMask(0xff);
       gl.disable(gl.STENCIL_TEST);
     };
-    const G = lanes.gap * dpr, lt = lanes.share * G * wTrack / wLine, tr = Math.min(trackPx(zoom, dpr, c.k, false), trackCap);
-    const singleHalf = 0.5 * (lanes.t * lt + (1 - lanes.t) * tr);
-    const doubleOuter = lanes.t * (0.5 * G + 0.5 * lt) + (1 - lanes.t) * 0.5 * tr;
     rnd.stationStyle.trackHalfPx = singleHalf / dpr;
     rnd.stationStyle.doubleOuterPx = doubleOuter / dpr;
     const drawPlatforms = (stPass: number) => {
@@ -1037,12 +1035,11 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.activeTexture(gl.TEXTURE10);
     gl.bindTexture(gl.TEXTURE_2D, rnd.tex.lane);
     gl.uniform1i(rnd.trainU.u_lane_tex, 10);
-    // on its own track close in (T-658): the shift at full parting, how far parted
+    // on its own track of a double (T-658): 2 m off its middle, and how far the lanes have parted, its width's ramp
     gl.uniform2f(rnd.trainU.u_lane, lanes.gap * dpr * 0.5, lanes.t);
     // on its line's band (T-1799)
     gl.uniform1f(rnd.trainU.u_bands, rnd.bandPx * dpr);
     gl.uniform1f(rnd.trainU.u_bands_m, rnd.bandMPx * dpr);
-    gl.uniform1f(rnd.trainU.u_spread, rnd.trainSpread);
     gl.uniform1f(rnd.trainU.u_keep, rnd.net?.keep ?? 1);
     // T-3420: cars on a hidden level, by their sample's height
     gl.uniform1i(rnd.trainU.u_level_hide, vis.levels);

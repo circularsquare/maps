@@ -25,7 +25,7 @@ const WIDTH = { seg: 4, colour: 1, edge: 1, level: 1, flags: 1, dist: 1, lane: 2
 type Field = keyof typeof WIDTH;
 type TypedArray = Float32Array | Uint32Array | Uint8Array | Int16Array;
 const FIELDS: Record<StrokeKind, readonly Field[]> = {
-  // (T-6116: `band`, a track's metres to its piece's centre line where the piece is drawn track by track, else 0)
+  // (`band`: T-6137's vertex tangents)
   track: ["seg", "colour", "edge", "level", "flags", "dist", "lane", "band", "speed", "trainSpeed"],
   lines: ["seg", "colour", "edge", "level", "flags", "dist", "lane", "stretch", "band", "knot"],
 };
