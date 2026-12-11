@@ -638,6 +638,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split from T-6148's plan (12-11): her a-35 answer, one ease per ribbon change shared by every line (store once), so lines leave a ribbon together where tracks splay (Times Sq ends). Edits ribbonSlots lineSlots and sweepKnots, which T-6147 is changing now. Plan after T-6147's Times Sq sheet shows what is left. About 90-120 min, Opus.
   - Goal: Where a ribbon changes, every line in it eases over the same stretch, so no line wanders off on its own
   - Other: notes/T-6148-plan.md; notes/sidebyside-loops-2026-12-11.md
+- T-6164 [P2] {L:track-rework} Bundled lines weigh as much as a lone line
+  - Context: Her 12-11 boblovespi save: two high-speed lines share Fanwood to Plainfield, and that stretch looks much thinner and lighter than where each runs alone, most at medium-far zoom; she calls today's a strong overshoot. Likely the gap between bands, or bands under half a lone line's width at low zoom. About 30-45 min.
+  - Goal: Two bundled lines together look about as heavy as one lone line at every zoom
+  - Other: notes/T-6164.md
   - Goal: A ribbon's order changes only where a track joins or leaves it
   - Other: notes/sidebyside-loops-2026-12-11.md
 - T-6150 [P2] {L:track-rework} {after:T-6146} Tracks of different counts meet without crossing
