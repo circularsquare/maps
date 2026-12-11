@@ -60,8 +60,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5885 [P2] {L:world-tooling} The gate's browser check needs nothing from 8800
   - Context: 12-10 15:36: 8800 died mid-run; the gate's Vite proxies /noritetsu to 8800, and the 502s counted as page errors, so Al-Shatra parked wrongly and Iraq's run stopped (Macau failed the same way). T-6084 makes 8800 less likely to die; nothing stops a restart mid-gate. The old one-build-per-run remainder is moot (about 6 s a chunk).
   - Goal: A gate's browser verdict never depends on 8800 being up, and every failed-load error names its URL.
-- T-5933 [P1] {L:world-tooling} Res-9 and joint files move out of data/work (taking, 2026-12-10, agent t5933)
-  - Context: Fable D2 left: data/work/res9 and the joint and cross-everyday files move to data/built behind one path helper (about 15 modules plus backup.py and restore.py; a data move under the packs lock), so a data/work wipe can't reach them. Russia's rows' solve_region is set by a queue job with Russia's next run.
+- T-5933 [P1] {L:world-tooling} Res-9 and joint files move out of data/work
+  - Context: Closure: delete the unmoved-data/work guard in built_dirs.py and notes/T-5933/move.py once t5933-move has run; Russia's rows' solve_region set by a queue job under the plan lock.
   - Goal: A wipe of data/work can no longer lose res-9 copies or joint files; every reader finds them through one path helper.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
 - T-6012 [P2] {L:world-tooling} {after:T-5933} A curve change re-solves Japan's packs instead of rebuilding them
@@ -629,10 +629,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-10: show and set each new track's direction under Advanced (red and blue arrows, right click flips; any count, AA doubles too). Her yes: one 'set by you / automatic' mark per track at every count (track-rules R55); the three count-based rules and their code go. Fixes exact clicks flipping a double she reversed. Explainer artifacts/trainworld/review/track-direction-explainer-2026-12-10.md.
   - Goal: A player sees and sets each new track's direction before placing it; touched arrows lay set tracks, untouched lay automatic
   - Other: Plan: notes/T-6080-plan.md (landing 2; landing 1 is T-6082)
-- T-6081 [P1] {L:track-rework} Rejoining two quad ends draws a skewed, crossing join (taking, 2026-12-10, agent t6081)
-  - Context: Her 12-10 quad rejoin (shots her-8800-2026-12-10/quad-rejoin-*.png). Diagnosis artifacts/trainworld/review/t6081-diagnosis-2026-12-10.md: end targets per piece not per free end, pairing blind to direction, 2-track scissors, false converging marker (node_unusable). New track meets loose ends one to one. Marker fix ~20 min any time; rejoin ~90 min Neon after T-5880, Rust test first.
-  - Goal: Laying track between loose ends rebuilds it one to one, matching its ghost; opposite ways meeting show the converging or diverging badge
-  - Other: Plan: notes/T-6081-plan.md (landing 2; landing 1 is T-6085)
 - T-6094 [P2] {L:track-rework} Removing a loop's middle stop makes a one-way stop
   - Context: Her 12-10 (save scratch/t6073/fetched/her-helsinki-day-99-lines46-47.save, Line 47; shot review/her-8800-2026-12-10/line47-four-stops.png): removing Maekula 2 from a 4-stop line turns it into a loop and Southeast Harku into a one-way stop she can't make two-way; in exact mode adding the other direction drops the first. Her: come back once more lands. Not T-5862's (its plan): likely the stop router (T-5537 chain) or count-voted ways (T-6082 removes); re-check on her save after T-6082 and T-5684.
   - Goal: Removing a stop never turns a two-way stop one-way, and exact mode can give a stop both directions
@@ -645,13 +641,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6110 [P2] {L:track-rework} {after:T-6107} Delete the app's part-built line fields
   - Context: Landing 2 of notes/T-6107-plan.md (its Deletes block for this landing is there): after T-6107 nothing sets LineInput.planStops, stopStart, planStopsOf, planLoops, servedStopCount or LineQuote.planM, so their UI readers (LineInspector, GroupInspector, stopMarkers, lineTool) and four checks reading window.tw lines only see undefined. Players see nothing. About 50 min, Neon.
   - Goal: No app code reads a part of a line's stops or path
-- T-6111 [P1] {L:track-rework} Ghost crossing links on old crossovers
+- T-6111 [P1] {L:track-rework} Ghost crossing links on old crossovers (taking, 2026-12-11, agent t6111)
   - Context: Her 12-10 evening on 8800: grey unselectable X marks, only on lines 4, 2 and 17 (Helsinki day 105 save and diagnostics 18). Best read: leads drawn from crossover ends stored as joined to both tracks of a double, shown since T-6098 dropped a limit; the fault is the stored joins. Detail: notes/her-8800-2026-12-10-evening.md report 1.
   - Goal: A crossover end joins only its own track, old saves included, and lines 4, 2 and 17 show no grey crossing links
 - T-6113 [P2] {L:track-rework} {after:T-5881} Route ends aim at the drawn rails
   - Context: Landing 2 of notes/T-5881-sizing.md. Track ends are aimed without a station's push while drawing adds it, so a ghost off a quad station's end starts off the drawn rails (her 12-10 evening, report 2 in notes/her-8800-2026-12-10-evening.md). Aim from the one Rail of T-5881. About 90 min.
   - Goal: A ghost or new track end starts exactly on the drawn rail it meets, at a station's end too
-- T-6114 [P2] {L:track-rework} {after:T-6113 and T-6081} One end picker for building and the preview
+- T-6114 [P2] {L:track-rework} {after:T-6113} One end picker for building and the preview
   - Context: Landing 3 of notes/T-5881-sizing.md. Two pickers choose the rail a new end meets by different rules, so the ghost's end can differ from the built one, and the ends-meet test (1 mm, without the push) disagrees with leads_at (0.5 m, drawn), giving leads nobody meant. About 90 min; may split.
   - Goal: The ghost's ends are the built ends, and ends meet or get a lead by one test on drawn rails
 - T-6115 [P1] {L:track-rework} Tracks carry on one to one from a station's curve
@@ -672,6 +668,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 answer (track rules review S12, ask a-2026-12-10-39): refusing a branch or narrowing where a station's tracks curve apart (track-rules R8) is 'a limit to lift later'. Real stations have junctions in their throats.
   - Goal: A branch or narrowing can be laid inside a station's spread
   - Other: notes/track-rules-review-2026-12-10.md S12
+- T-6122 [P2] {L:track-rework} A both-ways ring shows broken when one way can't run
+  - Context: Her 12-11 answer to the rules review (S1, ask a-2026-12-10-35): 'either one is reasonable. lets do whatever is more straight forward from the systems we have.' Showing the line broken uses the existing broken-line path and deletes E13's repair on every load and edit; today E9 quietly runs one way. Needs a plan.
+  - Goal: A ring set both ways whose return lap can't be routed shows as broken with the reason, and nothing silently changes her setting
+  - Other: notes/track-rules-review-2026-12-10.md S1
+- T-6123 [P2] {L:track-rework} A stop click prices every platform
+  - Context: Her 12-11 answer (rules review S2, ask a-2026-12-10-36): check all platforms; about linear in their count, so a 16-platform station costs about 4x today's shortlist of 4 nearest plus one, and very big stations are the player's choice. Today E22 and E24 shortlist; D4 says the quickest. Needs a plan.
+  - Goal: A clicked stop or waypoint goes on the platform with the quickest round trip, every platform priced
+  - Other: notes/track-rules-review-2026-12-10.md S2
+- T-6124 [P2] {L:track-rework} Wrong-way running gets a real price
+  - Context: Her 12-11 (rules review S4, ask a-2026-12-10-38): 'yes patch can go.' Wrong-way running costs 20 s per 450 m, numbers borrowed from other rules, and a 400 m reuse cap on game-laid crossovers patches its side effect. Price it from something real (a lower speed) and drop the cap. Needs a plan; rule wording to her with it.
+  - Goal: Wrong-way running is priced from a real basis and the 400 m crossover reuse cap is gone
+  - Other: notes/track-rules-review-2026-12-10.md S4
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -886,9 +894,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: T-5957 sweep: T-3254's pull (window 300-700 km, gamma 0.6, China 0.6, Russia and Turkey left out, cross-border 0.25) and the long-haul tail were held under rail-only, rail + air or air-only counts, so the game runs low on 250-700 km pairs (Berlin - Munich 9.1k vs 18k by rail and air alone).
   - Goal: Every target row says which modes it counts; partial-mode figures are floors only; the pull and tail refitted against all-mode limits.
   - Other: artifacts/trainworld/review/t5957-mode-mismatch-2026-12-09.md
-- T-6105 [P2] {L:world-rebuild} GHSL no-data read as nothing; Cairns and Mackay rebuilt
-  - Context: Cairns and Mackay built again on the fixed read, then Australia's unit joined (queue job).
-  - Goal: No cell at sea carries built land or jobs; Cairns and Mackay rebuilt and joined with Australia's unit.
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)

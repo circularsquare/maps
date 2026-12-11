@@ -1813,7 +1813,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   they start coming back (a circle's closing stop off, a turned line's way back), keeping the way back's stops as
   stored (`runs::opened`, T-6030). On a ring set both ways,
   run 0 goes round one way and run 1 the other, each from A to A with its own trains, standing the dwell
-  at A between laps; a balloon has one lap (run 0 only, E12 until T-5723) and stands the turnaround at A. **One way** (T-2981, `LineData::one_way`, toggled in the line
+  at A between laps; a balloon has one lap (run 0 only, E9 until T-5723) and stands the turnaround at A. **One way** (T-2981, `LineData::one_way`, toggled in the line
   panel, `TrackApi::set_line_one_way`): run 1 carries no trains. Its lattice's `off` is infinite, so it has
   no departures, trips, account or boarding (its span is 0: demand sees no train due, T-842), and it takes
   no capacity (`LineSvc::live_runs`); the round trip is one lap (run 0 and the closing stand), the fleet
@@ -1822,7 +1822,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   `set_ferry_line`); the flag stays on an open line, which ignores it, so it carries over opening and
   closing. The direction is the one drawn: no reverse state (redrawing reverses it); arrows on the map
   show it (T-2991, ui-map.md "Bus lines"). **One way by its track** (T-3835, T-5668, `Network::runs_once`, E9): a rail
-  loop runs once when it is set one way, is a balloon (E12), or has no stored lap 1 (`line_back` is None). When a
+  loop runs once when it is set one way, is a balloon (E9), or has no stored lap 1 (`line_back` is None). When a
   both-ways ring has no stored lap 1 (one-way track leaves the writer no return lap), its setting stays both ways and
   the writer routes it on load and after any track edit (E13), so it regains lap 1 once the track lets it.
   The line panel's Both ways is greyed out, its hover "Part of this loop's track runs one way"
