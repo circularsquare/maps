@@ -1,126 +1,113 @@
-# T-6145 plan: splitting a curve moves no rail over 1 cm
+# T-6145 plan, second landing: her 1.4 cm banner, and the ramp-hold lead
 
-**Calls from the plan check (orchestrator 8, 12-11; notes/T-6145-check.md, PASS WITH FIXES), these win over the text
-below:** `bridge.rs#settle`'s identical radius-shaving loop is in this landing (a split reaches it through
-`hold_ramps`; one rule: nothing shrinks a stored radius). Fix the check's other two gaps as it states them.
+Written 12-11 against master 8016afa9a, read only; nothing run. Replaces the first landing's plan (git c04e64396, checked
+in notes/T-6145-check.md), which landed as fa56ecc1e: both 0.05% radius-shaving loops are gone (`net/paths.rs`
+`split_plan_in`, `bridge.rs` `settle`). Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/`.
 
-Written 12-11 against master aec30a1ff, read only. Paths are under `trainworld/sim/src/track/` unless they start with
-`trainworld/`. Nothing was run; her save was not loaded. Source: notes/quadloop-2026-12-11.md Part B; T-6111's trace
-(notes/T-6111.md "Step 1 trace result").
+## What is left, and the explanation from code
+- **Her banner is the deleted loop.** Her 8800 build at 08:53 was 0a5fb3ce2, an ancestor of fa56ecc1e that still has
+  both loops (`git show 0a5fb3ce2:.../net/paths.rs` line 670, `bridge.rs` line 619). Ids: a save renumbers pieces
+  densely (`save.rs` line 1), so her live piece 894 with end node 998 is most likely the save's `e882` (a=998).
+- **Why her save didn't reproduce it.** One loop round takes 0.05% off the radius: 0.555 m on R 1110. With the PI and
+  legs fixed, the arc's middle moves dR x (sec(turn/2) - 1). On a corner turning 0.45 rad (26 degrees) that is 1.43 cm,
+  her figure. The saved `e882` is 11 tangent arcs of R about 1110 in 1,164 m, about 0.095 rad each: 0.6 mm a round.
+  The 11 equal arcs are what repeated splits inside one wide arc leave behind (each `Op::Split` inside an arc gives
+  two PIs at the arc's radius; a join keeps them). So before her edit the curve had fewer, wider corners. The save was
+  written after the edit and its later rejoins, which is why the T-6145 step 1 printout (notes/T-6145.md) moved under 1 mm.
+- **The orchestrator's lead, read:** `bridge.rs` `settle` accepts a rebuilt alignment up to 25 cm off the old one.
+  With `along` false (only `hold_ramps`, bridge.rs:307 and :311) that is a lateral distance, 25 times I3's 1 cm. But
+  nothing in `build` should come near it: kept corners keep their PI and `floor_mm` of their fitted radius
+  (bridge.rs:533), and `slice` gives each cut of an arc a quantised PI with ground radius `rp / merc_k(arc middle)`
+  (bridge.rs:602-604). That matches the scale the fit reads a radius at (geom.rs `fit_capped` 322-333, the arc's
+  middle), so a hold should move a rail about 1 mm. No test runs a split through `hold_ramps` any more: since R41,
+  stations don't split pieces, so `t4112_a_station_far_from_a_ramp_leaves_it_where_it_was` and
+  `anchor_tests.rs` `t4112_a_station_on_a_curve_keeps_the_ramp_where_it_was` never reach it.
 
 ## Simplest model and invariant
-- **Invariant (R7, checked by I3):** a split stores each part's corners at the radius the parent is fitted at, and
-  nothing shrinks a stored radius afterwards. The only change to the curve is the node and the cut arc's two new PIs
-  going onto the 1 mm grid, which moves a rail less than 1 mm.
-- **The fault is a repair loop, not the rounding.** `split_plan_in` ends with T-622's loop: while a part's fit has a
-  `clamped` corner, every clamped set radius loses 0.05% a round, up to 10 rounds. T-622 (10-17) needed it because a
-  set radius that didn't fit was then `ArcDoesNotFit`. T-1895 (11-02) made a set radius a maximum that the fit itself
-  narrows by exactly the room it lacks (`geom.rs` `fit_capped`; `wasm/stroke.rs` `narrow_set_radii`'s doc already says
-  a stored set radius stays and is narrowed by the fit while its legs are short). Since then the loop only overshoots.
-- **Sizes (worked from the fit's formulas, not measured):**
-  - Grid rounding turns a leg by at most 0.7 mm over its length. A kept corner's tangent then grows by about R x that
-    angle / 2 (T-622's own example: 24.413 to 24.426 m on a 1,796 m curve), so its legs lack about 1 cm of room.
-  - The fit narrowing by exactly that moves the corner's arc by about (missing room) x tan(half turn) / 2: under 0.5 mm
-    for any turn. The cut arc's two halves (the `fits` radius, at most 1% under the arc's) move under 0.5 mm too.
-  - One round of the loop takes 0.05% of the radius however little is missing: 0.9 m off 1,796 m. The arc's middle
-    moves about dR x (sec(turn/2) - 1): 8 mm on R 500 turning 0.5 rad, 13 cm on 1,796 m turning 1 rad. Her 1.4 cm sits
-    in that range; T-6111's 27 cm was the same loop on a narrowed corner.
-- **Why not "exactly":** a point on an arc is almost never on the 1 mm grid, and the grid is the save's unit for every
-  position and radius (`save.rs` `W::mm`, 45 sites in encode/decode). Exact parts would need a finer save unit for
-  all of them (level bump, bigger saves) or parts that reference the parent's alignment (a new piece model). Both are
-  far bigger than the fault and buy less than 1 mm. What is stored once is already stored once: the PIs and each
-  corner's radius (`keep_radii`); the curve is derived by the fit. The loop is the only derive-then-repair step.
-- **Why nothing simpler:** this is a delete. The node-side `fits` radius stays: without it a half's arc would overrun
-  the node by up to `FIT_TOL` (1 cm), since the fit narrows only past that slack.
+- **Invariant (R7, checked by I3):** a split keeps the parent's alignment. Each part's PIs are quantised points of
+  the parent, and each corner's radius goes through the fit's own scale rule. Every rebuilt part therefore lies within
+  the 1 mm grid of the parent. The 25 cm in `settle` is a guard nothing reaches; it is not a tolerance anything uses.
+- **Store once:** already true since fa56ecc1e. Radii are stored once on the PIs. The fit narrows a set radius by
+  exactly the room it lacks (T-1895). No repair step is left on the split path. So this landing changes no
+  production code. It runs the one claim still open (a ramp hold moves no rail) and writes the explanation down.
+- **Why not tighten `settle` to 1 cm now:** if a hold failed the tighter check, `split_plan_in` (paths.rs:668) would
+  keep the unheld part, and its ramp would slide along the track. That is T-4112's fault (track at ground level over
+  water), worse than a hidden centimetre. Change it only if step 2 shows a hold moving a rail. Then stop and report.
 
 ## Steps
-1. **Confirm on her save first (stop rule).** New ignored test `wasm/mend_tests.rs` `t6145_her_moigu_curve_split`
-   (save from env `T6145_SAVE`, default `artifacts/trainworld/scratch/t6145/fetched/trainsworld-helsinki-day-107.save`,
-   loaded with `load_real` as `t6118_her_single_used_one_way` does).
-   - Print the pieces within 300 m of the station named Moigu: id, track count, crossover flag, PIs with radii, and the
-     fit's `clamped`. Name the curved host piece(s) beside the crossovers the edit laid, and say whether the piece at
-     node 998 (her banner, if ids survive the load) is a crossover single.
-   - On the curved host piece east of Moigu, apply two `Op::Split`s 58.1 m apart (the router's crossover, as in T-6111's
-     trace) inside the arc beside the laid crossovers, in one batch, with the I3 probe as
-     `invariants_tests.rs` `i3_quiet_on_middle_window_split` does. Print every I3 break and the worst centre-line move
-     at 60 samples, and which corners were clamped before and after.
-   - Run it on the unchanged tree first. **If master shows no I3 break and moves under 1 cm there, stop and report the
-     printout**: the cause is then not the split (the second lead is E16, a split crossover single credited for push
-     only, `invariants.rs` `rails_kept`). Otherwise copy the printed PIs and radii into step 3's fixture.
-2. **`net/paths.rs` `split_plan_in`:** delete the T-622 loop and its comment (the block after the two `keep_radii`
-   calls). Reword `split_plan`'s doc: every kept corner stores its fitted radius; where the grid leaves it a hair short
-   of room the fit narrows it (T-1895); nothing else changes a radius.
-3. **Unit test, `tests.rs` `t6145_a_crossover_split_on_a_curve_keeps_every_corner`**, beside
-   `t6111_a_split_beside_a_narrowed_corner_keeps_the_centre_line` (same `world()`, `node`, `Op::Edge` setup and its
-   `check_parts` sampler). The piece is step 1's curve: its PIs and set radii as printed, its track count. Two splits
-   58.1 m apart inside the arc next to a kept corner with no straight between them. It must show:
-   - the centre line at 60 samples moves under 1 mm (the t6111 test's figure);
-   - no I3 break is noted (`invariants::take_noted`);
-   - every corner carried over from the parent stores at least the radius it was fitted at before the split.
-   Run it on master first: it must fail there (I3 or the move). If it passes on master, stop and report: step 1's
-   shape doesn't reproduce.
-4. **Docs.** `trainworld/docs/track-rules.md` R7: "Splitting a track keeps its centre line: each part keeps every
-   corner at the radius it is fitted at, and only the 1 mm grid narrows one; it cuts its offset profile at the cut;
-   joining two tracks puts their profiles end to end." Code column unchanged; Check column adds the two t6145 tests.
-   `trainworld/docs/test-scenes.md` "Her saves": a row for the day-107 save ("Tallinn, Moigu: Line 51's stops moved
-   to the quad's bottom pair, crossovers laid on the curve east of Moigu; her 12-11 I3 banner, 1.4 cm, node 998").
+1. **Her save, one print (2 min).** In `wasm/mend_tests.rs` `t6145_her_moigu_curve_split`, also print `e882`'s
+   `ramp_spans`, the `edge_a` of `e873`, `e878` and `e882`, and `frame.scaled()`. Expected: no ramp on `e882`, so
+   `hold_ramps` was never on her path, and scaled true (her coordinates are Web Mercator metres). Record in notes/T-6145.md.
+2. **The lead as a test.** New `wasm/t4112_tests.rs` `t6145_a_point_on_a_ramped_curve_moves_no_rail`, using the
+   scene from `t4112_a_station_far_from_a_ramp_leaves_it_where_it_was` (Mercator, high-speed curve onto a bridge,
+   ramp held by the curve's PI). It runs at two places: that test's own (-73.985, 40.758) and Tallinn (24.75, 59.42).
+   Make `api` and `base` take the lon and lat (test-local helpers only).
+   - At each of s = 900, 3000, 5000, 6900, call `a.add_point(p, x, y)` (one `Op::Split`, under I3 like every test
+     edit: invariants_tests.rs lines 9-10), then undo.
+   - It must show: the add returns 0; no I3 (a break fails the edit by itself); the ramp's height moved less than 5 cm
+     (the file's `moved`); and the worst lateral move of the old alignment, sampled every 10 m against the nearest
+     live piece (`project(...).1` over `k_at(y)`), under 0.01 m ground. Print the worst lateral move per latitude and s.
+   - Check once, with a temporary `eprintln!` in `bridge.rs` `hold_ramps` that you remove before reporting, that each
+     latitude reaches `hold_ramps` at least once. If one never does, scale that latitude's plane offsets by
+     `merc_k(y) / merc_k(y at 40.758)`, so the ground shape matches.
+   - **Stop rule:** if any case breaks I3 or moves a rail 1 cm or more, stop and report the printout. The lead is
+     then real, and the fix (inside `build`/`slice`, not the tolerance) needs its own plan.
+3. **Docs and notes.** `trainworld/docs/track-rules.md` R7: no change to the rule; add the step 2 test to the Check
+   column. notes/T-6145.md gets a short "Her banner" section (copy the first section above, with the step 1
+   printout). `trainworld/docs/test-scenes.md`, day-107 row: add "written after the banner edit and its rejoins; the
+   curve's wide corners were already cut into 11, so it can't reproduce a loop-sized move".
 
-## Readers, from a search (master aec30a1ff)
+## Readers, from a search (master 8016afa9a)
 | Thing | Readers | Owner |
 |---|---|---|
-| `split_plan` parts (radii change) | world/ops.rs:804 (`Op::Split`); wasm/draw.rs:90 (parts used); wasm/flyover.rs:710 (parts used); node only: wasm/crossovers.rs:696, :777, :914, :1296, wasm/draw.rs:47, :52, wasm/edits.rs:445, wasm/links.rs:1372, :1384; tests derived_route_tests.rs:299, :394, derived_tests.rs:62, :300, :360 | net/paths.rs |
-| `split_plan_in` | net/paths.rs:525 only | net/paths.rs |
-| the T-622 loop | net/paths.rs:659-673, no reader | (deleted) |
-| `keep_radii` | net/paths.rs:657, :658; world/join.rs:39 (unchanged) | net/paths.rs |
-| `Fit::clamped` (a part may now keep a hair-narrowed corner) | all on candidate shapes, none on stored pieces: bridge.rs:614, wasm/stroke.rs:12, :282, :407, wasm/beside.rs:111, wasm/flyover.rs:229, geom.rs:465; tests.rs:505 | geom.rs `fit_capped` |
-| comments on split radii | derived_route_tests.rs:52, merc_tests.rs:203 (still true: the halves end on the grid) | - |
+| `hold_ramps` | net/paths.rs:667 only (`split_plan_in`) | bridge.rs |
+| `build(.., along = false)` | bridge.rs:307 and :311 (both in `hold_ramps`) | bridge.rs |
+| `settle`'s 0.25 m | bridge.rs:550 (`build`); `along` true from bridge.rs:226 and :252 (bridges, chainage drift on Mercator arcs) | bridge.rs |
+| `RAIL_KEPT_M` (1 cm) | invariants.rs:498 only | invariants.rs |
+| `split_plan` parts | unchanged from the first plan's table (world/ops.rs:804 and the node-only readers) | net/paths.rs |
+
+Nothing moves in this landing; the table only shows the test covers every way into the hold.
 
 ## Deletes
-- `net/paths.rs` `split_plan_in`: the T-622 shrink loop and its comment. Nothing else.
+None. The two loops went in fa56ecc1e. The temporary `eprintln!` from step 2 is removed before the report.
 
 ## What the player will see
-Nothing they could measure. On 8800 the I3 banner no longer shows when a crossover, station or turnback is laid on a
-curve; in the published build the same edits stop shifting nearby curves by 1-3 cm, which nobody saw. No player text,
-no changelog item.
+Nothing. The banner was 8800 only and its cause is already gone from master. No player text, no changelog item.
 
 ## Edit time
-Faster, slightly: each split loses up to 10 fits per part (20 per split). Nothing added per stop, pair, line or
-preview.
+Unchanged; no production code.
 
 ## Derived state
-None. Radii stay stored once on the PIs; the fit's narrowing is derived on every fit as today.
+None added. Radii stay stored once on the PIs.
 
 ## Production files
-- trainworld/sim/src/track/net/paths.rs#split_plan_in#split_plan
-- trainworld/sim/src/track/tests.rs#t6145_a_crossover_split_on_a_curve_keeps_every_corner
-- trainworld/sim/src/track/wasm/mend_tests.rs#t6145_her_moigu_curve_split
-- trainworld/docs/track-rules.md (R7), trainworld/docs/test-scenes.md (Her saves)
+- None changed. Test and docs files: trainworld/sim/src/track/wasm/t4112_tests.rs#t6145_a_point_on_a_ramped_curve_moves_no_rail#api#base,
+  trainworld/sim/src/track/wasm/mend_tests.rs#t6145_her_moigu_curve_split, trainworld/docs/track-rules.md (R7 Check),
+  trainworld/docs/test-scenes.md (Her saves), trainworld/notes/T-6145.md.
 
 ## Done command and tests
-- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t6145_her_moigu_curve_split -- --ignored --nocapture`,
-  on the unchanged tree and after step 2, both printouts in notes/T-6145.md.
-- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test` (the unit test, `split_keeps_geometry_and_times_and_undoes_exactly`,
-  the t6111 test, `invariants_tests.rs`, derived_route and merc tests all included).
-- `agent_cargo.py test t5531_real_saves_hold_invariants -- --ignored --nocapture`: still 0 breaks.
-- `node trainworld/checks/gates.mjs --change fix`. No WASM build or typecheck: no app or interface change.
-- Fixtures: her save (step 1); `tests.rs` t6111 test's setup and `check_parts`; `invariants_tests.rs`
-  `i3_quiet_on_middle_window_split` for the probe.
-- Expected to change: no existing test. Any failure (a tangent-arc chain test such as `wasm/tests/platform_tests.rs`
-  :69 or `wasm/station_sweep_tests.rs` :394, or a flyover test reading `clamped`): stop at the first and report.
-- Budget: "Trip figures, sim" without `--full` (no route or capacity change; split radii move curve limits in the
-  fifth digit at most). No NYC figure diff.
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t6145_her_moigu_curve_split -- --ignored --nocapture`
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t6145_a_point_on_a_ramped_curve_moves_no_rail -- --nocapture`
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test` (the t4112, t6111 and t6145 tests, `merc_tests.rs` included).
+- `node trainworld/checks/gates.mjs --change tooling` (tests and docs only). No WASM build, no typecheck, no benchmarks.
+- Fixtures: her day-107 save (`artifacts/trainworld/scratch/t6145/fetched/trainsworld-helsinki-day-107.save`, already
+  read by the ignored test); the T-4112 scene in `wasm/t4112_tests.rs`.
+- Expected to change: no existing test.
+- Budget: the "Trip figures, sim" row without `--full` (no routes or capacity move); 0 game minutes.
 
 ## Estimate and builder
-About 45 min, Gemini Neon. Nearest finished: T-6111's last landing (`keep_radii`, tree t6111c), launched 11:16 and
-landed 11:53, 37 min for +46/-23 lines. This adds the real-save step and one more test, about 15 lines out.
+About 30 min, Gemini Neon. Nearest finished: this task's own runs (step 1 on her save, 47 min including a stop and a
+question; the fix landing, 2 min continued) and T-6111c (37 min for +46/-23 lines). This is one test of about 40 lines,
+a 4-line print and 3 doc lines.
 
 ## Also seen (not this task)
-- `bridge.rs` `settle` has the same 0.05% loop and accepts 25 cm off. A split reaches it when the cut moved a ramp
-  (`split_plan_in`'s T-4112 hold), so a crossover on a curved ramp could still trip I3. Worth a task only if I3 shows
-  there; the fit's narrowing would let its loop go too.
-- T-5773 saw 1.4 cm of I3 on an eased split then join (`offset_tests.rs` `t5427_eased_split_then_join_is_the_piece`,
-  reseeded around it, no task filed). Same figure, possibly the same loop; the builder may note whether the old seed
-  passes after step 2, without hunting further.
+- `split_plan_in` works out a half's radius at three scales: the parent arc's mean (`ground_radius`, paths.rs:561), the
+  PI's own `k_at` (`fits`, paths.rs:585-586), and the fit's arc middle when read back. On a wide Mercator arc that
+  leaves a millimetre or two, inside the 1 cm goal (her save: 0.46-0.99 mm). One helper for the fit's scale rule would
+  fold it. A player would see nothing, so no task.
+- A join that undoes a split inside an arc keeps both split PIs, so every crossover laid and cleaned up adds corners
+  (her `e882`: 11). A player sees nothing; worth a look only if edit time on long-played saves shows it.
 
-VERDICT: simplest. One delete: since T-1895 the fit narrows a set radius by exactly the room it lacks, so the loop
-that shrinks radii in 0.05% steps is a leftover repair whose overshoot is the moved rail.
+VERDICT: simplest. It is a check-only landing because the store-once model already holds since fa56ecc1e. The only
+simpler path is closing T-6145 on the explanation above with no landing, which leaves the orchestrator's `settle` lead
+unrun and the ramp-hold path with no test under I3.
