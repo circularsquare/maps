@@ -767,6 +767,14 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Work at home is 0 in every tier 0 row whose country module sets no share: most countries (archetype D). Eurostat LFS has EU and EFTA shares (Germany 0.10, France 0.12), ONS 0.27 for Wales, Scotland and Northern Ireland. You, 11-30: yes, cut commuters by the published share.
   - Goal: Commuters in those countries cut by their published work-from-home share; a per-country constant, your call.
   - Other: notes/someday.md
+- T-6173 [P1] {L:borders} European travel surveys as trip-distance targets (taking, 2026-12-11, agent t6173)
+  - Context: Her 12-11: Europe's cross-border fitting after Vietnam. Step E1 of notes/T-5548-europe-plan.md: distance bands from France EMP 2019, England NTS, Germany MiD, Netherlands ODiN, Italy if published, into survey_targets.json. France first. No cores. About 75 min.
+  - Goal: Each surveyed country's 0-2 to 300+ km rows are in survey_targets.json, so Europe's curve fit has targets.
+  - Other: Plan: notes/T-5548-europe-check.md (plan notes/T-5548-europe-plan.md)
+- T-6174 [P1] {L:borders} Open European borders get commuter factors fitted to published counts (taking, 2026-12-11, agent t6174)
+  - Context: Her 12-11: 'we should probably also fit all the internatoinal borders? did we already do that?' Every open European land border is at 0.05, never fitted except France-Germany and France-Belgium. Step E-B of notes/T-5548-europe-plan.md. No cores. About 75 min.
+  - Goal: A fitted factor for each open land border (or one value if they agree), with published counts beside net_commuting.json as T-5549's targets.
+  - Other: Plan: notes/T-5548-europe-check.md (plan notes/T-5548-europe-plan.md)
 - T-932 [P3] {L:borders} {after:Europe rebuild} Held neighbours left off solve margins
   - Context: Countries solved in turn leave a held neighbour off its own margins: after the GB re-solve, Ireland's bod moved 28% and mis 3% on their row sums (notes/T-928.md section 3). Each country rebuild in the queue solves with its neighbours held.
   - Goal: Border zones keep their commuters within 5% when a neighbour is solved again.
@@ -774,11 +782,11 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-5548 [P1] {L:borders} Fit trips at each distance to national travel surveys
   - Context: fix B and no cut are in the sources; left: the Japan rebuild (jp-test: Tokyo with Izu and the Bonins; then the other 40 packs re-solved and joined), then Europe and China
   - Goal: Game trips per person in each distance band within about 20% of each surveyed country's travel survey, with no zone-line cut.
-  - Other: notes/T-4053.md
+  - Other: notes/T-4053.md; Europe: Plan: notes/T-5548-europe-check.md (plan notes/T-5548-europe-plan.md)
 - T-5549 [P1] {L:borders} {after:T-5548} Re-solve Europe, Japan and China border trips
   - Context: Split from T-4053 (her 12-06): the combined re-solve with T-5547 counts and T-5548 factors, then the check against published counts.
   - Goal: Those crossings within 25% of published counts.
-  - Other: notes/T-4053.md
+  - Other: notes/T-4053.md; Europe: Plan: notes/T-5548-europe-check.md (plan notes/T-5548-europe-plan.md)
 - T-6047 [P2] {L:borders} A place's trips abroad take away its own directed trips
   - Context: T-5998's compare found Japan's trips abroad 47% over-counted and 30% unknown: leaving_by subtracts each corridor's each-way mean, and big places receive more than they send, so their own-country residual goes negative and the floor turns the rest into unknown. Diagnosis in notes/T-5998.md.
   - Goal: Each place's trips abroad exclude exactly its own trips into its country; Japan's unknown about 0, its abroad trips about 381k a day, not 602k.
