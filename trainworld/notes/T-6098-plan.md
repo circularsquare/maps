@@ -1,5 +1,7 @@
 # T-6098 plan: the I5 break at node 419 on her Bastioni save
 
+**Orchestrator 18, 12-10 19:30 (t6098's question):** with the gate gone, a linked single at node 623 (pieces 532 -> 534) got a false Lead because `leads_at` computed its end offset without `linked_end_offs`. `leads_at` reads each end's offset through the drawing's own reader (linked offsets included), never a second formula; no gate comes back.
+
 **Plan after step 1 (12-10):** read-only diagnosis (Opus helper) of step 1's printout in tree t6098 (notes/T-6098.md
 there), against master 86c579dd0 (ends.rs, drawn.rs, polylines.rs unchanged since the tree's base 3918ae835). Save
 fields read with scratch copies of readsave.py (artifacts/trainworld/scratch/diag6098/, show.txt and eases.txt).
