@@ -4624,6 +4624,99 @@
       "note": "rebuilds Cumilla with Feni Sadar's land; backup is t3033-bd-w1's; exit 3 names the restore.py undo. 12-11 03:16 faulted at cha-bd's join (140 members without res-9 copies); widened by world data orch 17 from artifacts/trainworld/scratch/resgap/resgap-2026-12-11.md; after Russia's census rebuild"
     },
     {
+      "id": "t4687-pe-plan",
+      "task": "T-4687",
+      "what": "Peru's three rows still on GHSL people (Lima, Arequipa, Huamanga) given the census hook (module admin_totals, archetype C), so all of Peru builds on the INEI 2025 census",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "-X",
+        "utf8",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-4687/plan_edit_PER.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "after": [
+        "t3033-bd-w2"
+      ],
+      "est_min": 2,
+      "note": "sets lim, are, hma planned (units, people and origins unchanged; dry run 12-11 clean, one piece each); replaces T-2714's notes/T-2714/plan_edit_PER.json, which names 22 rows the 12-11 replan retired and would refuse; the other 23 Peru rows have the hook from the replan already"
+    },
+    {
+      "id": "t4687-pe-retire",
+      "task": "T-4687",
+      "what": "Peru's 22 rows the 12-11 replan dropped retired (unregistered, files to data/work/pre-T4687/retired/), their successors written for old saves and zone-names.json set",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "-X",
+        "utf8",
+        "trainworld/notes/T-4686/kit/retire.py",
+        "trainworld/notes/T-4687/PE.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "packs",
+        "registry",
+        "names",
+        "successors"
+      ],
+      "locks": "packs",
+      "backup": true,
+      "after": [
+        "t4687-pe-plan"
+      ],
+      "est_min": 10,
+      "note": "exits 1, retiring nothing, unless Peru's planned rows are exactly the 20 in the spec (17 new + lim, are, hma); successors by each old zone's named unit (zone_successors' centre rule), so viu goes to cbz (Viru province is Chimbote's now), jex to jba, utc to jba; the old zones are holes in the registry until t4687-pe-build gates, so keep the two adjacent (her 12-11: 'these new peru regions look fine')"
+    },
+    {
+      "id": "t4687-pe-build",
+      "task": "T-4687",
+      "what": "Peru's 26 zone rows built on the INEI 2025 census (17 new from the 12-11 replan, 9 kept rows), then the join for Peru and a freeze, then any lost id's successor",
+      "kind": "country",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/chain.py",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "lim,are,hma,tji,pbm,jlc,hca,tpo,ccy,cbw,cjm,hco,ica,sjv,sjz,jba,cbz,hax,cro,hra,mbh,tcn,anh,lma,ccb,ccf",
+        "--rebuild",
+        "T-4687",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/zone_successors.py"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry",
+        "successors"
+      ],
+      "locks": "own",
+      "backup": false,
+      "after": [
+        "t4687-pe-retire"
+      ],
+      "est_min": 120,
+      "note": "every Peru row: the 20 planned and the 6 shipped ones the replan gave the census hook (ica hax cro mbh tcn anh), which --rebuild sets planned; the 26 cover the res-9 widening (T-5725). zone_successors finds nothing to add when t4687-pe-retire ran (it wrote the 22); it is the safety net for any other lost id. Was held (world data orch 17, 12-11 05:15) until the 22-retired replan was explained (notes/T-4687-replan-diag.md) and Anita said yes 12-11; exit 3 names the restore.py undo"
+    },
+    {
       "id": "t5059-in-plan",
       "task": "T-5059",
       "what": "the IND plan edit for zones in pieces: Tigaon (46k) from Palwal to Delhi, Nandigama (39k) from Hyderabad to Mahbubnagar, Shamirpet (126k) from its zone to Hyderabad, which zone is renamed Gajwel",
@@ -5507,44 +5600,6 @@
       "after": [
         "t5056-pe-keep"
       ]
-    },
-    {
-      "id": "t4687-pe-build",
-      "task": "T-4687",
-      "what": "Peru's replanned zone rows built, joined and frozen, then the retired ids' successors for old saves",
-      "kind": "country",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/tools/chain.py",
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--countries",
-        "PE",
-        "--limit",
-        "100",
-        "--jobs",
-        "{cores}",
-        "--then",
-        "{py}",
-        "-I",
-        "trainworld/pipeline/zone_successors.py"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry",
-        "plan"
-      ],
-      "locks": "own",
-      "after": [
-        "t4687-pe-replan"
-      ],
-      "est_min": 90,
-      "note": "zone_successors writes app/src/game/zone-successors.json for the 8 retired ids: the orchestrator commits it with the registry",
-      "hold": "world data orch 17 12-11 05:15: the 12-11 replan retired 22 shipped zones (dry run said 8) and made 17 new rows; find why before anything builds. Then a retire job (notes/T-4686/kit/retire.py, 22 old ids with successors) and this job as chain.py world_run.py run --rows lim,are,hma,tji,pbm,jlc,hca,tpo,ccy,cbw,cjm,hco,ica,sjv,sjz,jba,cbz,hax,cro,hra,mbh,tcn,anh,lma,ccb,ccf --rebuild T-4687 --then zone_successors.py (artifacts/trainworld/scratch/resgap/resgap-2026-12-11.md). Was: T-5725 res-9 widening (covered by the 26 rows)"
     },
     {
       "id": "t4703-mn-plan",

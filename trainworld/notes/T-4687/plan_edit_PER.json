@@ -1,0 +1,19 @@
+{
+ "task": "T-4687",
+ "iso": "PER",
+ "set": {
+  "lim": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "are": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hma": {
+   "module": "admin_totals",
+   "archetype": "C"
+  }
+ },
+ "why": "the three Peru rows the 12-11 replan left on GHSL people (Lima, Arequipa, and Huamanga, kept as shipped) take the INEI 2025 census like the other 23 (T-2714), right before Peru's rebuild"
+}

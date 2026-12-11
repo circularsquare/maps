@@ -1,0 +1,103 @@
+{
+ "task": "T-4687",
+ "iso": "PER",
+ "why": "Peru replanned 12-11 with the mountain gate (T-4687) on the INEI 2025 census (T-2714); Anita's yes 12-11",
+ "retire": {
+  "ccl": "ccy",
+  "cja": "cjm",
+  "csc": "cbw",
+  "cyl": "ccf",
+  "hac": "hca",
+  "hal": "hca",
+  "hau": "hco",
+  "huz": "hra",
+  "jex": "jba",
+  "lco": "sjz",
+  "moy": "tpo",
+  "mpo": "pbm",
+  "pbd": "jlc",
+  "piu": "pbm",
+  "sbp": "jlc",
+  "sbq": "tpo",
+  "sbs": "sjv",
+  "sbt": "cbz",
+  "stp": "sjz",
+  "tru": "tji",
+  "utc": "jba",
+  "viu": "cbz"
+ },
+ "rows": [
+  "are",
+  "cbw",
+  "cbz",
+  "ccb",
+  "ccf",
+  "ccy",
+  "cjm",
+  "hca",
+  "hco",
+  "hma",
+  "hra",
+  "jba",
+  "jlc",
+  "lim",
+  "lma",
+  "pbm",
+  "sjv",
+  "sjz",
+  "tji",
+  "tpo"
+ ],
+ "names": {
+  "drop": [
+   "cyl",
+   "hau",
+   "jex",
+   "lco",
+   "mpo",
+   "sbp",
+   "sbq",
+   "sbt",
+   "utc",
+   "viu"
+  ],
+  "set": {
+   "ccf": {
+    "name": "Chivay",
+    "aliases": [
+     "Caylloma"
+    ]
+   },
+   "hco": {
+    "name": "Huánuco",
+    "aliases": [
+     "Huanuco"
+    ]
+   },
+   "jba": {
+    "name": "Jaén",
+    "aliases": [
+     "Jaen"
+    ]
+   },
+   "jlc": {
+    "name": "Juliaca",
+    "aliases": [
+     "San Roman"
+    ]
+   },
+   "tpo": {
+    "name": "Tarapoto",
+    "aliases": [
+     "San Martin"
+    ]
+   },
+   "cbz": {
+    "name": "Chimbote",
+    "aliases": [
+     "Santa"
+    ]
+   }
+  }
+ }
+}
