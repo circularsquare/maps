@@ -661,6 +661,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6127 [P2] {L:track-rework} {after:T-5834} Click a game-laid crossover to drop it
   - Context: Landing 2 of notes/T-5834-plan.md: after T-5834 stores each line's dropped crossover spots, the app gesture: while editing a line's stops, hovering a blueprint crossover the game laid for this line turns it red with the existing 'Remove crossover' tag, and a click drops it. About 50 min, Neon. Ack a-2026-12-11-9.
   - Goal: While editing stops, a player can click a game-laid crossover to drop it, and it stays dropped
+- T-6128 [P2] {L:track-rework} Real-save mend test fails on master
+  - Context: t5414_option_a_real_saves fails on master 2a4cfbd41; under T-6122 it showed an I2 stop-side break dropping tallinn-repro.save line 7, though every NYC and Tallinn line still runs. Diagnose first: same break on master, and since which landing. notes/T-6128.md
+  - Goal: t5414_option_a_real_saves passes, and tallinn-repro.save line 7 keeps its stop sides when dropped
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
