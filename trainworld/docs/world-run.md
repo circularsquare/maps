@@ -28,6 +28,18 @@ Logs, check outputs and images go in `../artifacts/trainworld/` (from the maps r
 - A pack rebuild backs up to `data/work/pre-T###/` first; the backup goes, without asking, once a later
   state is checked clean. A rebuild-queue job deletes its own backup when it ends clean (the 2 newest backups
   in `data/work` stay, and a failed job keeps its backup); one made by hand or by a run goes by this rule.
+- World data is backed up nightly at 04:00 (`tools/ops/nightly_backup.py`, task `trainworld nightly backup`) to
+  `%USERPROFILE%\backups\trainworld\current\` and `gdrive:trainworld-backup/current/` (newest freeze minus
+  `packs/place-index`, `data/built` minus `solve/`, `data/work` minus `pre-T*`, `target`, `zone_outlines_cache`, and
+  `world_run/locks`, and `run_commit.PIPELINE_OUTPUTS`; plus `data/raw` minus `osm/` and `osmdata/`, `data/sources`,
+  `data/terrain`, and `data/terrain-world-v2` to Drive only), moving replaced/deleted files into `old/<stamp>/` (keep
+  7). Restore from the maps root (packs from `current\freeze\packs` to `trainworld\data\packs` with no run live):
+  missing folder with `rclone copy "%USERPROFILE%\backups\trainworld\current\<dir>" trainworld\<dir> --ignore-existing`
+  (or `gdrive:trainworld-backup/current/...`); overwritten folder or older version from `old/<stamp>/` with
+  `rclone copy "<backup>\<dir>" trainworld\<dir> --backup-dir <scratch>` (moves the bad live copy aside); single file
+  (such as `pipeline/world_plan.json`) with `rclone copyto "<backup>\<file>" trainworld\<file> --backup-dir <scratch>`.
+  A run never needs to wait for the backup (it reads packs from the newest freeze and briefly holds `packs` only for
+  `data/built`).
 - Inputs costly to make again live in `data/built/`, never in `data/work/`: the res-9 pack copies (`res9/`), the joint
   and cross-everyday pair files (`pairs/`, both through `pipeline/built_dirs.py`), the world plan state
   (`worldplan/`), the world field, the drives work folder (`market_drives/`: slope, place searches) and

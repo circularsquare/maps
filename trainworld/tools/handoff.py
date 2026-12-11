@@ -488,6 +488,20 @@ def section_watch(root, out, now=None, stale_only=False):
     out.append("watch: no look yet (no watch-state.json); serve.py runs it, restart 8800 with tools/ops/restart_serve.py")
 
 
+def section_backup(out, dest=None, now=None, wake=False):
+    """Nightly world-data backup status from status.json (tools/ops/nightly_backup.py)."""
+    try:
+        ops = os.path.join(HERE, "ops")
+        if ops not in sys.path:
+            sys.path.insert(0, ops)
+        import nightly_backup
+        line = nightly_backup.status_line(dest, wake=wake, now=now)
+        if line:
+            out.append(line)
+    except Exception:  # noqa: BLE001 (sandboxed shell or unreadable status must never crash handoff.py status)
+        out.append("backup: status unreadable")
+
+
 def _record_inbox(live_root):
     try:
         return inbox.record(live_root)
@@ -528,6 +542,7 @@ def main():
     section_builds(board, head, out)
     out.append(f"8800 http: {http_8800()}")
     section_watch(live_root, out, now=t0, stale_only=a.wake)
+    section_backup(out, now=t0, wake=a.wake)
     procs = process_lines()
     rows = agent_runs(t0)
     landing = landing_line(os.path.join(live_root, "data", "work"))

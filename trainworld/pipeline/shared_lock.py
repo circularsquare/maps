@@ -9,6 +9,7 @@ lock goes when its process dies, so a crash leaves nothing to clean up. A lock i
 a process (register.py holds "registry" and calls market_zones.main, which takes it too). Names in
 use, always taken in this order when nested:
 
+    backup          nightly world-data backup (tools/ops/nightly_backup.py; non-blocking)
     extract-<name>  a Geofabrik extract, for a whole region (one run reads and deletes it)
     osm-open        osm_features' GDAL reader opening, while it waits for free commit for its node index (T-1080)
     packs           a joint solve (it waits for every gate-<batch> to go; no gate starts while held)
