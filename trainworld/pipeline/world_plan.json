@@ -17105,13 +17105,13 @@
    "order": 180,
    "id": "var",
    "name": "Varanasi",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IND"
    ],
    "iso2": "IN",
-   "people": 4934608,
+   "people": 5171541,
    "origin": [
     83.0126,
     25.3291
@@ -17131,14 +17131,15 @@
      "45978901B52238994793456",
      "45978901B66603068190821",
      "45978901B51740630042087",
-     "45978901B39508408574857"
+     "45978901B39508408574857",
+     "45978901B27180116161212"
     ]
    },
    "bbox": [
     82.726,
     25.039,
     83.214,
-    25.575
+    25.58
    ],
    "source": {
     "ucdb": [
@@ -17146,7 +17147,11 @@
     ],
     "fua": [
      9562
-    ]
+    ],
+    "hand_edit": {
+     "task": "T-5571",
+     "why": "Varanasi airport (VNS, Babatpur) lies in Pindra tehsil, 20 km from the centre, which sat in Bhadohi's zone (bdh); Pindra is Varanasi district."
+    }
    },
    "solve_region": "uttar",
    "run": {
@@ -177245,13 +177250,13 @@
    "id": "bdh",
    "name": "Bhadohi",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IND"
    ],
    "iso2": "IN",
-   "people": 1302856,
+   "people": 1065923,
    "origin": [
     82.5631,
     25.3964
@@ -177266,7 +177271,6 @@
    "units": {
     "IND": [
      "45978901B32812259421135",
-     "45978901B27180116161212",
      "45978901B2157894536634",
      "45978901B6891214169238",
      "45978901B84982211759968"
@@ -177275,18 +177279,21 @@
    "bbox": [
     82.472,
     25.248,
-    82.967,
-    25.58
+    82.873,
+    25.546
    ],
    "source": {
     "zone": "T-723",
     "unit_names": [
      "Bhadohi",
-     "Pindra",
      "Ram Pur",
      "Baragaon",
      "Sevapuri"
-    ]
+    ],
+    "hand_edit": {
+     "task": "T-5571",
+     "why": "Varanasi airport (VNS, Babatpur) lies in Pindra tehsil, 20 km from the centre, which sat in Bhadohi's zone (bdh); Pindra is Varanasi district."
+    }
    },
    "solve_region": "uttar",
    "run": {
