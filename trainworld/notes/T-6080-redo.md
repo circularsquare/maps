@@ -1,6 +1,12 @@
 # T-6080 redo: store every 2+ track's way once, copy it when laid (12-10, after review 2's FAIL)
 Third repair of one rule (vote, load pin, vote snapshot): by her 12-07 rule, section 5 goes to her before landing B.
 
+**Calls made mid-build of landing B (orchestrator 2, 03:28):** the lay-time copy is all-or-nothing per piece end (Opus
+review finding 1). A lone one-way single continued as a double keeps T-3344/T-5172's split-pair link to the one
+matching track, so the second track has no source and the double lays the default W E (not A A as section 4 had it).
+The T-6081 tests that relied on votes are rewritten: a quad drawn from a directed end copies that end's ways; tests for
+junction pairing and the unusable badge set their ways with set_route_ways.
+
 ## 1. Premise and what broke it
 - **Premise:** a new track reads its way from what its neighbours run now, and a 3+ track's way is still worked out
   from connections (votes) after laying. `bundle_widen` picked the outer quad tracks' joins from the new quad's default
