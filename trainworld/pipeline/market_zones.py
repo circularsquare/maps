@@ -888,13 +888,23 @@ def pooled(ids, named, air, workers):
     n = max(1, min(200, -(-len(ids) // (workers * 2))))
     chunks = [ids[i:i + n] for i in range(0, len(ids), n)]
     reg = shared_lock.read_json(REG)
-    # each worker a single thread: the pool is the parallelism
-    os.environ["OMP_NUM_THREADS"] = os.environ["OPENBLAS_NUM_THREADS"] = os.environ["MKL_NUM_THREADS"] = "1"
+    # each worker a single thread: the pool is the parallelism; restore after so the caller keeps its count
+    env_keys = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+    saved = {k: os.environ.get(k) for k in env_keys}
+    for k in env_keys:
+        os.environ[k] = "1"
     done = 0
-    with ProcessPoolExecutor(workers, initializer=_worker, initargs=(reg, air, named)) as pool:
-        for lines in pool.map(_chunk, chunks):
-            done += len(lines)
-            print("\n".join(lines) + f"\n  {done}/{len(ids)} zone files, {time.time() - t0:.0f} s", flush=True)
+    try:
+        with ProcessPoolExecutor(workers, initializer=_worker, initargs=(reg, air, named)) as pool:
+            for lines in pool.map(_chunk, chunks):
+                done += len(lines)
+                print("\n".join(lines) + f"\n  {done}/{len(ids)} zone files, {time.time() - t0:.0f} s", flush=True)
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
 
 
 def _main(args):
@@ -942,7 +952,8 @@ def _main(args):
                     out["sources"].append(AIR_SOURCE)
                 write(path, out)
         ids = []
-    if ids and workers > 1 and len(ids) > workers:
+    # below 2*workers, N parallel Field() loads and per-chunk Groups() loads cost more than one process
+    if ids and workers > 1 and len(ids) > 2 * workers:
         pooled(ids, named, air, workers)
     elif ids:
         F = Field()

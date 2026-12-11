@@ -289,7 +289,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   only those park and the group is solved once more without them (if the second solve still fails on some new packs, only those park and the passing ones stay gated with a report problem); when an older member FAILs, a report problem leaves every new pack gated without stopping other units or the queue (T-5930). A unit's fixed list is
   cut to the packs registered when that unit runs, so a unit that parked earlier takes no later
   unit with it, and the market step leaves out commutes naming packs that left (T-997). Then `register.py
-  <shipped and changed> --market --trips` (its zone files over `--jobs` processes from 100 zones, T-2627) (or `market_zones.py --rows`
+  <shipped and changed> --market --trips` (its zone files over `--jobs` processes when market_zones pools, and the local trips in chunks over `--jobs` processes) (or `market_zones.py --rows`
   when only parks happened). That step's time limit is 1800 s plus 2 s per registered zone, since the local trips
   run over every registered zone whatever the ids (3,545 zones took 26 minutes on a busy machine, T-2595); a hung
   step is told by the quiet-log stack dump, not the limit. After a market step that did not fail, `market_drives.py

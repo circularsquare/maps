@@ -17,7 +17,7 @@ Steps, in order (each its own process and log in ../artifacts/trainworld/light_p
              `--through TEMPLATE`: that step for every pack instead, e.g. "tier0 {id} --everyday")
   cross      cross_everyday.py --group auto with N threads (universities cross zone lines)
   market     market_zones.py --workers N --full: every zone file and every market row
-  trips      zones.local_trips: every registered zone's localTrips in the registry
+  trips      zones.local_trips: every registered zone's localTrips in the registry, in N processes
   gate       checks/pack_gate.py --no-browser over every pack, in N processes, figures and rates
   load       checks/t2213_packs_load.py after.json --against the baseline
   freeze     freeze.py
@@ -168,7 +168,7 @@ class Run:
         self.step("market", self.tw("market_zones", *some, "--workers", str(self.jobs)))
 
     def trips(self):
-        self.step("trips", self.tw("light_pass", "trips"))
+        self.step("trips", self.tw("light_pass", "trips"), env=self.threads())
 
     def gate(self):
         exe = self.exe

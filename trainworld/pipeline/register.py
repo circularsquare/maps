@@ -7,11 +7,12 @@ For each id whose pack is built (`data/packs/<id>.json`) and that the registry l
 non-city zone, origin and center (the config's origin), zoom (11.2 a city, 10.5 a zone),
 `utcOffset` (`utc_offset`, else the longitude's whole hour) and `market` -1 (no pack has a market
 id since T-1014). Then each named id's `box`
-(zone_boxes.py). `--market` then runs market_zones.py for the ids (its market pack and every row; 100
-ids or more over OMP_NUM_THREADS processes, T-2627);
-`--trips` runs zones.py's local trips for every zone. Prints one line per id.
+(zone_boxes.py). `--market` then runs market_zones.py for the ids (its market pack and every row;
+over OMP_NUM_THREADS processes when market_zones pools); `--trips` runs zones.py's local trips for
+every zone over OMP_NUM_THREADS processes. Prints one line per id.
 """
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -58,17 +59,14 @@ def _main(argv):
         c["box"] = zone_boxes.box(cid)
         print(f"{cid}: {c['name']}, {'new' if cid not in have else 'already registered'}, box {c['box']}", flush=True)
     shared_lock.write_atomic(REG, json.dumps(reg, indent=2, ensure_ascii=False) + "\n")
+    cores = int(os.environ.get("OMP_NUM_THREADS") or 1)
     if "--market" in argv:
-        import os
         import market_zones
-        # T-2627: a join's market step over thousands of zones, over the step's cores (world_run gives
-        # OMP_NUM_THREADS its --jobs), so it ends inside the step limit; a gate's few zones in one process
-        workers = int(os.environ.get("OMP_NUM_THREADS", "1")) if len(ids) >= 100 else 1
-        market_zones.main(ids + (["--workers", str(workers)] if workers > 1 else []))
+        market_zones.main(ids + (["--workers", str(cores)] if cores > 1 else []))
     if "--trips" in argv:
         import zones
         reg = shared_lock.read_json(REG)
-        trips = zones.local_trips(reg)
+        trips = zones.local_trips(reg, cores)
         shared_lock.write_atomic(REG, json.dumps(reg, indent=2, ensure_ascii=False) + "\n")
         for cid in ids:
             print(f"{cid}: localTrips {trips.get(cid, 0):,.0f}", flush=True)
