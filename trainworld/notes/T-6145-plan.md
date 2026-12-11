@@ -1,5 +1,9 @@
 # T-6145 plan: splitting a curve moves no rail over 1 cm
 
+**Calls from the plan check (orchestrator 8, 12-11; notes/T-6145-check.md, PASS WITH FIXES), these win over the text
+below:** `bridge.rs#settle`'s identical radius-shaving loop is in this landing (a split reaches it through
+`hold_ramps`; one rule: nothing shrinks a stored radius). Fix the check's other two gaps as it states them.
+
 Written 12-11 against master aec30a1ff, read only. Paths are under `trainworld/sim/src/track/` unless they start with
 `trainworld/`. Nothing was run; her save was not loaded. Source: notes/quadloop-2026-12-11.md Part B; T-6111's trace
 (notes/T-6111.md "Step 1 trace result").

@@ -6,13 +6,5 @@
     "since": "2026-12-11",
     "by": "trainworld orchestrator 8",
     "role": "main"
-  },
-  {
-    "id": "a-2026-12-11-28",
-    "title": "drop T-2141's ribbon pull cap? (T-6148)",
-    "text": "Your Times Square kinks and the W 4th St loops have one main cause: lines sharing a track each work out the shared ribbon's middle on their own, so they disagree and swap back and forth. T-6147 makes them share one middle. Your ask that the gap between red and yellow equal the gap inside a pair then needs one more change, T-6148: dropping T-2141's cap (from 11-03) that pulls each line toward its own track. The cost: where a ribbon is wide or held together, its lines may draw up to 25 m off their own track around zooms 15-16. I'd drop it. OK? Also: could you download your NYC save from 8800? The helper had to check on the old T-007 NYC save, which has a different layout from yours.",
-    "since": "2026-12-11",
-    "by": "trainworld orchestrator 8",
-    "role": "main"
   }
 ]

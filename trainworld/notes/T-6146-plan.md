@@ -1,5 +1,8 @@
 # T-6146 plan: a single track joins only the track it's drawn on
 
+**Call from the plan check (orchestrator 8, 12-11; notes/T-6146-check.md, PASS WITH FIXES):** fix the two gaps its item 5
+lists for landing A; they win over the text below. This task is landing A only: landing B is T-6149, C is T-6150.
+
 Written against master aec30a1ff, read only; nothing built or run in the sim. Paths are under
 `trainworld/sim/src/track/` unless they start with `trainworld/`. Her day-107 save
 (`C:\Users\anita\Downloads\trainsworld-helsinki-day-107.save`) was read with a scratch reader (pieces, joins and pairs

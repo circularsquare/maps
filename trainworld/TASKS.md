@@ -63,6 +63,12 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6012 [P2] {L:world-tooling} {after:T-5933} A curve change re-solves Japan's packs instead of rebuilding them
   - Context: Her 12-09 yes (asked by world data orch 16). Once T-5933 keeps the res-9 copies and joint files safe, a change to a country's commute curve can re-solve each pack's header (pack_gravity --keep-zones) and then rejoin, about 2 h for Japan instead of a ~15 h full rebuild. T-5999 closed for lack of those copies. About 40 lines in pipeline/.
   - Goal: One world_run.py step re-solves a country's pack headers and joins them, used by the next curve change.
+- T-6160 [P1] {L:world-tooling} World data backed up nightly to Google Drive
+  - Context: Her 12-11: 'ok, lets do drive backup.' The 12-07 wipe deleted data/work with no copy anywhere. Back up data/packs (6.7 GB), data/built minus solve copies (3.7 GB), hand-fetched raw sources, and the uncommitted run files (pipeline/world_plan.json, borders.json): nightly hard-link snapshot on disk (keep 7), newest synced by rclone after her one-time Google sign-in. About 60 min.
+  - Goal: A deleted world data folder comes back in minutes from last night's copy, on disk or from her Google Drive.
+- T-6161 [P2] {L:world-tooling} Rebuild queue refuses two jobs on the same rows
+  - Context: Her 12-11: 'sure, we can do that rebuild que refusal.' Dagestan's waves and Russia's census both held urb, khy, boy; Russia rebuilt twice after its census job missed the Kurils rebuild. Today only a written rule says to fold such jobs by hand. Tooling freeze: allowed, she said go.
+  - Goal: rebuildq.py check refuses a queue where two unfinished jobs rebuild the same rows unless one names the other as folded in, so no row is rebuilt twice.
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -191,6 +197,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6091 [P3] {L:small-fixes} Show menu gets ferries, and level 0 covers buses
   - Context: Her 12-10, not urgent: add a ferry button to the Show menu, so every mode is there. Also the level 0 choice in Show should hide or show buses and ferries too, since they run at level 0; that part is lower priority, drop it if hard.
   - Goal: The Show menu has a button for every mode, ferries included, and its level 0 choice covers buses and ferries
+- T-6151 [P3] {L:small-fixes} Tooltips don't mark player names as shortcuts
+  - Context: Her 12-11 (a player's comment): a station named 'Beacon Hill (S)' shows '(S)' highlighted like a keyboard shortcut in the stop list's hover ('to Beacon Hill (S)'). The shortcut marking should apply only to the game's own shortcut text, never to player-typed names. About 20 min.
+  - Goal: A player-typed name in a tooltip is shown as typed
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -624,9 +633,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6141 [P1] {L:track-rework} Her Tallinn save loads with converging one-way track (taking, 2026-12-11, agent t6141b)
   - Context: The fix: badge a node's end only when no move through it starts or ends there (notes/T-6141-plan.md)
   - Goal: Her Tallinn save loads with each track's direction as it ran before tonight's landings
-- T-6143 [P1] {L:track-rework} Tracks stay at their world position at every zoom (taking, 2026-12-11, agent t6143)
-  - Context: Her 12-11: 'i really never want a track's spot to change position in world space. currently they're like sliding along the map as we zoom in to spread out.' T-6116 parts tracks on a pixel growth curve (TRACK_SPREAD_PX); LANE_APART_PX gates T-6069 and T-6137. Needs a plan covering lines, trains and picking.
-  - Goal: Every drawn track, line ribbon, train and pick point sits at the track's real position at every zoom
 - T-6144 [P2] {L:track-rework} Clicking a passed platform adds a stop
   - Context: Her 12-11 quad loop (Line 51, Tallinn): she wants four stops at each middle quad station, one per platform. On exact lines, clicking another platform of a station the line stops at moves that stop: an unplanned divergence. Fix: if the route passes that platform that way without stopping, add a stop. About 45-60 min. Ack a-27.
   - Goal: A line can stop at a station once per platform its route passes
@@ -644,7 +650,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Inside a ribbon each band is the ribbon's one middle at that place plus its slot, with a test that fails if a line places it alone
   - Other: notes/sidebyside-loops-2026-12-11.md
 - T-6148 [P2] {L:track-rework} {after:T-6147} Side-by-side lines keep the in-pair gap
-  - Context: Her 12-11 Times Sq: red and yellow kink to keep a gap; she wants it equal to the gap inside a pair. After T-6147 that is dropping T-2141's pull cap (ribbonPull, RIBBON_PULL_GLSL), which reverses T-2141 (ask a-28). Also her rule: no swap that would swap back within one ease length. About 45-60 min.
+  - Context: Her 12-11: Times Sq gap equal to the in-pair gap (drop T-2141's pull cap after T-6147; lines must stay near their own tracks) and W 4th St loops: on her save the ribbon order flips and back within 250 m (likely track F crossing C/A twice). Plan diagnoses the flip first, then her no-quick-swap rule. About 60-75 min.
   - Goal: Neighbouring bands sit one slot pitch apart, and a ribbon never swaps an order it swaps back within one ease length
   - Other: notes/sidebyside-loops-2026-12-11.md
 - T-6149 [P2] {L:track-rework} {after:T-6146} Saves drop hidden single-to-double links at load

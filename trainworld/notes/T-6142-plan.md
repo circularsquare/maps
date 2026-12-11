@@ -1,5 +1,8 @@
 # T-6142 plan: a finish keeps the close check's "not done", and never acts on a tree whose worker runs
 
+**Call from the plan check (orchestrator 8, 12-11; notes/T-6142-check.md, PASS WITH FIXES):** fix the four gaps its
+item 5 lists before building on the parts they touch; they win over the text below.
+
 Written against master aec30a1ff. Paths are under `trainworld/` unless they start with `artifacts/`. Nothing here was run.
 
 ## What actually happened on 12-11 (from the finish log and the orchestrator's transcript)
