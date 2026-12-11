@@ -65,7 +65,7 @@ const PAGE = async ({ what, arg }) => {
   };
   const facts = (id) => {
     const l = lineOf(id), st = w.lineStats[l.id];
-    return { id: Number(l.id), name: l.name, status: st?.status ?? null, stops: (l.planStops ?? l.stops).map(Number), exact: exactRows(st),
+    return { id: Number(l.id), name: l.name, status: st?.status ?? null, stops: l.stops.map(Number), exact: exactRows(st),
       km: st ? Math.round(st.km * 100) / 100 : null, path: st?.path ?? [], back: backOf(l.id), passed: (st?.passed ?? []).map((p) => p.node) };
   };
   const rail = () => w.save.lines.filter((l) => { const st = w.lineStats[l.id]; return st && st.path?.length && rowsOf(l.id); });

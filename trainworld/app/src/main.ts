@@ -303,12 +303,12 @@ mountKeepDot(); // T-1832: counts the hour of play before the yellow dot by the 
 const renderer = new NetworkRenderer();
 renderer.checkPatch = params.get("patch") === "check"; // T-1029
 // T-2763: whether a line is drawn over track the player removes; fail closed when renderer.net.lines may miss an edge
-// (patched edges, broken lines with waypoints, or partly-built lines with unbuilt return paths).
+// (patched edges or broken lines with waypoints).
 setTrackHider({
   onLine: (edge) => {
     if (clickPatched(edge)) return true;
     const w = world.peek();
-    if (!w || w.save.lines.some((l) => { const st = w.lineStats[l.id]; return !st?.bus && (st?.status === "broken" || !!l.planStops); })) return true;
+    if (!w || w.save.lines.some((l) => { const st = w.lineStats[l.id]; return !st?.bus && st?.status === "broken"; })) return true;
     const l = renderer.net?.lines;
     if (!l) return true;
     for (let i = 0; i < l.count; i++) if (l.edge[i] === edge) return true;

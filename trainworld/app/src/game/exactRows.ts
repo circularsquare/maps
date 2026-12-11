@@ -1,7 +1,7 @@
 // T-4896, T-5416: a rail line's stops per run (`TrackApi::line_visits`) as the exact list's rows, the Pinned/Auto cue
 // of a platform, and the stop count the panel and the Edit stops banner share. No DOM, so the tests run in node.
 
-import { planStopsOf, type LineInput, type LineStats } from "./types";
+import type { LineInput, LineStats } from "./types";
 import { turnedLine } from "./turnedLine";
 
 /** A row of the list: the run (0 out, 1 back), its index in that run's stored stops, the stop's place in the
@@ -70,18 +70,10 @@ export function platPin(v: ArrayLike<number>, node: number, side: number, place:
   return pin;
 }
 
-/** T-5432: the line's plan closes on its first stop. `st` is what its trains run, so for a partly built line (T-3474)
- * the plan's own ends say it. */
-export function planLoops(l: Pick<LineInput, "stops" | "planStops">, st: Pick<LineStats, "loop"> | undefined): boolean {
-  const p = l.planStops;
-  return p ? p.length >= 3 && p[0] === p[p.length - 1] : !!st?.loop;
-}
-
-/** Single stop-count rule shared by the line inspector panel and the Edit stops banner: the stops of its plan, which
- * the map draws and Edit stops edits (T-5432: a partly built line's too, not only the part its trains run). Only an
+/** Single stop-count rule shared by the line inspector panel and the Edit stops banner. Only an
  * exact line lists its runs' visits; a simple line's visits (T-5416) are its Pinned/Auto platforms, not rows. */
-export function displayedStopCount(l: Pick<LineInput, "stops" | "planStops">, st: LineStats | undefined): number {
+export function displayedStopCount(l: Pick<LineInput, "stops">, st: LineStats | undefined): number {
   if (st?.exact && st.visits?.length) return exactRows(st.visits).length;
-  const turned = st && !l.planStops ? turnedLine(l.stops, st) : null;
-  return turned ? turned.rows.length : planStopsOf(l).length - (planLoops(l, st) ? 1 : 0);
+  const turned = st ? turnedLine(l.stops, st) : null;
+  return turned ? turned.rows.length : l.stops.length - (st?.loop ? 1 : 0);
 }

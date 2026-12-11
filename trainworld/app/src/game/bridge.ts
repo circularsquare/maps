@@ -11,7 +11,7 @@ import { moneyState } from "./money";
 import { PERIOD_CODE, PERIODS, rowHoursText, rowsOf } from "./periods";
 import { crowdGrade, HOURS, PERIOD_STRIDE, readToday, stretchLoad, today } from "./today";
 import type { Demand, LineInput, LineStats, StationInput, WorldView } from "./types";
-import { DEMAND_INDEX, planStopsOf } from "./types";
+import { DEMAND_INDEX } from "./types";
 import { busStopsById, edit, linesAtMap, linesById, stationNames, stationsById, stopsById, world } from "./world";
 import { queryClock } from "../workers/clockClient";
 import { lineTrips } from "../ui/inspector/lineTrips";
@@ -104,7 +104,6 @@ export interface BridgeLine {
   loop: "circle" | "balloon" | null;
   oneWay: boolean;
   stopCount: number;
-  servedStopCount?: number;
   stops?: BridgeLineStop[];
   roundTripS: number | null;
   trainsNeeded: [number, number, number] | null;
@@ -405,7 +404,7 @@ function listStations(opts: ListStationsOpts = {}): { total: number; stations: B
     if (!l) throw new Error(`Unknown lineId: ${opts.lineId}`);
     const seen = new Set<string>();
     source = [];
-    for (const sid of planStopsOf(l)) {
+    for (const sid of l.stops) {
       if (seen.has(sid)) continue;
       seen.add(sid);
       const st = byId.get(sid);
@@ -482,7 +481,6 @@ function listLines(opts: ListLinesOpts = {}): { total: number; lines: BridgeLine
     if (opts.groupId !== undefined && (l.group ?? null) !== opts.groupId) continue;
     if (search && !l.name.toLowerCase().includes(search) && !l.letter.toLowerCase().includes(search)) continue;
 
-    const plan = planStopsOf(l);
     const lt = td.get(l.id);
     const ld = dv?.lines.get(l.id);
     const riders = lt && lt.riders >= 1 ? Math.round(lt.riders) : ld ? Math.round(ld.ridersPerDay) : null;
@@ -500,11 +498,10 @@ function listLines(opts: ListLinesOpts = {}): { total: number; lines: BridgeLine
       carsSet: st?.carsSet ?? 0,
       loop: st?.loop ?? null,
       oneWay: !!st?.oneWay,
-      stopCount: plan.length,
-      ...(l.planStops ? { servedStopCount: l.stops.length } : {}),
+      stopCount: l.stops.length,
       ...(includeStops
         ? {
-            stops: plan.map((sid) => ({
+            stops: l.stops.map((sid) => ({
               id: sid,
               nodeId: byId.get(sid)?.num ?? Number(sid),
               name: names.get(sid) ?? "",

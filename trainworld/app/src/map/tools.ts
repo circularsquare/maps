@@ -41,7 +41,7 @@ import { type RouteEnd, type RouteTrackPick } from "../workers/protocol";
 import { gameStamp, onRoadsLanded, type ClockClient, type PreviewAnswer } from "../workers/clockClient";
 import { roadTileTemplate } from "./busRoads";
 import { toLngLat, toLocal } from "./geo";
-import { planStopsOf, type Level, type TrackEdge } from "../game/types";
+import type { Level, TrackEdge } from "../game/types";
 import { setRunBreak } from "../game/pending";
 import { warmGhostLocal, type Leave } from "./ghostLocal";
 import { type PlatformSpan } from "./stationGeometry";
@@ -335,7 +335,7 @@ export class Tools {
         this.exitNow();
         return;
       }
-      const stops = planStopsOf(line).map(Number);
+      const stops = line.stops.map(Number);
       if (!sameStops(stops, lineDraft.peek().stops)) lineDraft.value = { line: active, stops };
     });
     // T-3731: stop editing left with clicks still being sent: the tag says they are on their way

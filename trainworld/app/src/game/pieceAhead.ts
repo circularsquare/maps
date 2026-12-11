@@ -13,7 +13,7 @@ import { ahead, shown, type Show } from "./pending";
 import { blueprintTotalNow, lineQuoteNow } from "./quotes";
 import { LIMIT_MIN } from "./pieceLimit";
 import { TRACK_SPECS } from "./trackKinds";
-import { planStopsOf, type TrackEdge, type WorldView } from "./types";
+import type { TrackEdge, WorldView } from "./types";
 import { linesByNum, stationsById, world } from "./world";
 import { WHOLE_PIECE } from "./pickParts";
 
@@ -96,7 +96,7 @@ export function pieceGuess(op: EditOp): Show | null {
       if (!l || !n || w.lineStats[l.id]?.bus) return null;
       // (its trains are bought once it runs: a quote with trains to buy is not what Construct charges alone)
       const q = lineQuoteNow(op.line, w.version);
-      const stops = new Set(planStopsOf(l)), byStation = stationsById(w);
+      const stops = new Set(l.stops), byStation = stationsById(w);
       return constructShow(w, drawnEdgesOf(n, op.line), [...stops].map((s) => byStation.get(s)?.num).filter((x): x is number => x !== undefined), q && !q.trains ? q.build : undefined);
     }
     case "blueprintOff": {

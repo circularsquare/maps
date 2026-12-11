@@ -1,5 +1,4 @@
-// The Line Inspector's stop edits on the line's plan (`planStopsOf`), the stops the core edits and the map draws, so a
-// partly built line (T-3474, T-5448) is edited like any other: its trains' part (`l.stops`) is never the list edited.
+// The Line Inspector's stop edits, keyed by stop ref so queued edits follow their stop across changes.
 
 /** A stop named by its station and which visit of it (a loop passes some twice), so an edit still points at it after
  * the edits queued before it changed the list. */

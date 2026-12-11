@@ -44,7 +44,7 @@ function stopPath(lineNum: number, station: number): Iterable<number> | null {
   const r = live.overlay?.renderer, n = r?.net, w = world.peek();
   const line = w?.save.lines.find((l) => Number(l.id) === lineNum);
   // (a network older than the world has an earlier click's stops: its stretches are not these stops')
-  if (!r || !n || !w || !line || r.netVersion !== w.version || line.planStops || stopsQueued.peek() > 1) return null;
+  if (!r || !n || !w || !line || r.netVersion !== w.version || stopsQueued.peek() > 1) return null;
   const stops = line.stops.map(Number), k = stops.indexOf(station);
   if (k < 0 || stops[0] === stops[stops.length - 1] || stops.indexOf(station, k + 1) >= 0) return null;
   return edgesWithoutEnd(n, lineNum, k, stops.length);
@@ -56,7 +56,7 @@ function stopPath(lineNum: number, station: number): Iterable<number> | null {
 function cutBack(lineNum: number, index: number, drop: boolean): Set<number> | null {
   const r = live.overlay?.renderer, n = r?.net, w = world.peek();
   const line = w?.save.lines.find((l) => Number(l.id) === lineNum);
-  if (!r || !n || !w || !line || r.netVersion !== w.version || line.planStops || stopsQueued.peek() > 1) return null;
+  if (!r || !n || !w || !line || r.netVersion !== w.version || stopsQueued.peek() > 1) return null;
   const len = line.stops.length;
   if (len < 3 || line.stops[0] === line.stops[len - 1] || index < 0 || index >= len) return null;
   if (drop) return index === 0 || index === len - 1 ? edgesWithoutEnd(n, lineNum, index, len) : null;

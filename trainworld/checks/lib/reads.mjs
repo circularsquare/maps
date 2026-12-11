@@ -321,15 +321,13 @@ export const STATE = {
     return all.slice(0, limit);
   },
   /** lines: number, id, name, stop ids, status, trains needed by level, exact-stop flag and waypoints */
-  // `stops` the line's plan, as stop edits set it; `served` the part of it its trains run, where only part (T-3474)
   lines: () => {
     const w = window.tw.world.value;
     return w.save.lines.map((l) => {
       const st = w.lineStats[l.id];
       return {
         num: l.num, id: l.id, name: l.name,
-        stops: (l.planStops ?? l.stops).map(Number),
-        ...(l.planStops ? { served: l.stops.map(Number) } : {}),
+        stops: l.stops.map(Number),
         status: st?.status ?? null,
         trains: st?.trainsNeeded ?? null,
         exact: !!st?.exact,

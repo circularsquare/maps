@@ -4,7 +4,7 @@
 
 import { linesByNum, world } from "../game/world";
 import { shown, type Show } from "../game/pending";
-import { planStopsOf, type StationInput } from "../game/types";
+import type { StationInput } from "../game/types";
 import type { EditOp, StationBox } from "../workers/protocol";
 import { live } from "./live";
 import { edgesWithoutEnd } from "./lineAhead";
@@ -25,7 +25,7 @@ export const stationRecord = (node: number) => `station:${node}`;
 export function stationGoneShow(n: NetworkBuffers | null, node: number): Show {
   const w = world.peek(), lines = new Map<number, Iterable<number> | null>();
   if (w && n) for (const l of linesByNum(w).values()) {
-    const stops = planStopsOf(l).map(Number), k = stops.indexOf(node);
+    const stops = l.stops.map(Number), k = stops.indexOf(node);
     if (k < 0 || (k !== 0 && k !== stops.length - 1) || w.lineStats[l.id]?.bus) continue;
     const keep = edgesWithoutEnd(n, l.num, k, stops.length);
     if (keep) lines.set(l.num, keep);

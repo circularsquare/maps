@@ -75,7 +75,7 @@ try {
     await wait(500);
     return l.ok ? l.line : null;
   };
-  const lineState = (id) => page.evaluate((id) => { const w = window.tw.world.value, l = w.save.lines.find((x) => x.id === String(id) || x.num === id); return l ? { stops: (l.planStops ?? l.stops).map(Number), status: w.lineStats[l.id]?.status ?? null } : null; }, id);
+  const lineState = (id) => page.evaluate((id) => { const w = window.tw.world.value, l = w.save.lines.find((x) => x.id === String(id) || x.num === id); return l ? { stops: l.stops.map(Number), status: w.lineStats[l.id]?.status ?? null } : null; }, id);
 
   // T-4024: Add a track on every piece of a double, `addTrack` and its preview (price US$M, segments taking a
   // track, segments picked); each add costs half the double (03-tools "Price": 0.5 a track beside

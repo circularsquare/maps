@@ -11,7 +11,6 @@ import { clickWorld } from "./clickMap";
 import { edit, queueStopEdit, refusalText, say, sendStopEdit } from "../game/world";
 import { gameStamp, type EditAnswer } from "../workers/clockClient";
 import type { EditOp } from "../workers/protocol";
-import { planStopsOf } from "../game/types";
 import { railHit, slotLines } from "./trackStrokes";
 import { type StopTier } from "./stopMarkers";
 import { nearestOn } from "./stationSnap";
@@ -246,10 +245,9 @@ export function queueStop(tk: Tools, station: number, tier?: StopTier, oneWay = 
   if (id === null) return;
   if (!tier) {
     const line = clickWorld()?.save.lines.find((l) => Number(l.id) === id);
-    // T-3474: the panel's rows are the stops its trains serve, which a guess matches only while they are the plan
-    // (a shift-click on a stop keeps the row)
+    // a shift-click on a stop keeps the row
     const on = !!line?.stops.includes(String(station));
-    if (line && !line.planStops && !(oneWay && on)) guessRow(String(station), on, line.num);
+    if (line && !(oneWay && on)) guessRow(String(station), on, line.num);
   }
   // T-4114: a plain click goes at once (the worker reads the stops it holds then); a loop's or a shift-click waits its turn
   const go = () => tk.toggle(station, id, game, tier, oneWay);
@@ -259,7 +257,7 @@ export function queueStop(tk: Tools, station: number, tier?: StopTier, oneWay = 
     if (tier) return;
     tk.stops?.settleClick(id, station);
     const line = clickWorld()?.save.lines.find((l) => Number(l.id) === id);
-    settleRow(String(station), !!line && !line.planStops && line.stops.includes(String(station)), id);
+    settleRow(String(station), !!line && line.stops.includes(String(station)), id);
   });
 }
 
@@ -289,7 +287,7 @@ export function platformStop(tk: Tools, station: number, side: number, place: nu
 function stopEdited(tk: Tools, id: number) {
   if (tool.peek() === "line" && lineDraft.peek().line === id) {
     const latest = clickWorld()?.save.lines.find((l) => Number(l.id) === id);
-    if (latest) lineDraft.value = { line: id, stops: planStopsOf(latest).map(Number) };
+    if (latest) lineDraft.value = { line: id, stops: latest.stops.map(Number) };
   }
   tk.noteFast(id);
   void settleNewLineColour(id);
@@ -299,7 +297,7 @@ export async function toggle(tk: Tools, station: number, id: number, game: numbe
   if (game !== gameStamp.peek()) return;
   const line = clickWorld()?.save.lines.find((l) => Number(l.id) === id);
   if (!line) return;
-  const before = planStopsOf(line).map(Number);
+  const before = line.stops.map(Number);
   let change: Parameters<typeof edit>[0];
   const n = before.length;
   const closedLoop = n >= 3 && before[0] === before[n - 1];

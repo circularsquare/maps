@@ -14,9 +14,8 @@ const quoteTick = signal(0);
 /** T-5159: world version known by StationInspector/PlatformPicture to have a held platform-face plan, so Build's
  * Construct blueprints button enables in lockstep with Construct station before the quote round-trip finishes. */
 export const heldPlatformVersion = signal(-1);
-/** T-5432: with the plan's length, m (a partly built line's own figures are its running part's), and whether all
- * it still needs constructed is crossovers (`TrackApi.line_plan_info`; 0 and false for a bus or ferry line) */
-export interface LineQuote { build: number; trains: number; planM: number; crossovers: boolean }
+/** Whether all a planned line still needs constructed is crossovers (`TrackApi.line_plan_info`; false for bus/ferry). */
+export interface LineQuote { build: number; trains: number; crossovers: boolean }
 const lines = new Map<number, { v: number; p: Promise<LineQuote | null>; got?: LineQuote | null }>();
 /** each line's newest answered quote, whatever its version: what a Construct button shows while its own is out */
 const lastLines = new Map<number, LineQuote>();
@@ -83,7 +82,7 @@ export function lineQuote(num: number, v: number): Promise<LineQuote | null> {
     if (lines.size > 50) lines.clear();
     // `soon`: the price is the Construct button's label, so it skips the panels' poll rest (T-5432)
     const made: NonNullable<typeof q> = (q = { v, p: settled(v, () => queryClock({ what: "lineCost", line: num }, true)).then((d) => {
-      made.got = d && { build: d[0] * 1e6, trains: d[1] * 1e6, planM: d[2] ?? 0, crossovers: d[3] === 1 };
+      made.got = d && { build: d[0] * 1e6, trains: d[1] * 1e6, crossovers: d[3] === 1 };
       if (made.got) lastLines.set(num, made.got);
       // no answer (an edit came first, or no worker yet) is not kept: the next ask at this version asks again
       else if (lines.get(num) === made) lines.delete(num);

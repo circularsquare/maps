@@ -23,7 +23,7 @@ import { shapeOf } from "../game/lineShapeState";
 import { sortLines } from "../game/placeLineOrder";
 import { compass } from "../game/oneTrack";
 import { inkOn, levelColour } from "../game/palette";
-import { planStopsOf, type LineInput, type LineVia, type TrackEdge, type WorldView } from "../game/types";
+import type { LineInput, LineVia, TrackEdge, WorldView } from "../game/types";
 import { exactRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing } from "../game/ui";
 import { noRoomForCrossovers } from "../game/issues";
 import { say, world } from "../game/world";
@@ -366,7 +366,7 @@ export class StopMarkers {
       // Until the worker answers, the plan's stops show as stops and, on the same line, other
       // stations keep their last answer (a removed stop flips to "route", as `guessClick` does);
       // with the stops unchanged (ground landing, T-4223) the last answer stands whole, loops included.
-      const plan = planStopsOf(this.line);
+      const plan = this.line.stops;
       const stopsKey = plan.join();
       const same = sameLine && this.fromWorker !== null && this.workerStops === stopsKey;
       const prev = same ? this.fromWorker : null;
@@ -694,7 +694,7 @@ export class StopMarkers {
     this.guess.delete(gk);
     this.loopWaited();
     if (this.line?.num !== line) return;
-    const isStop = planStopsOf(this.line).includes(key), shownStop = this.tierOf(key) === "on";
+    const isStop = this.line.stops.includes(key), shownStop = this.tierOf(key) === "on";
     if (isStop === shownStop) return;
     this.tiers.set(key, isStop ? "on" : g.prev === "on" ? "route" : g.prev);
     this.place();
@@ -724,11 +724,11 @@ export class StopMarkers {
     const platD = this.exact ? Math.max(12, size) : Math.max(9, size * NEAR_SCALE);
 
     // T-3981, T-5244: visit numbers in running order for an exact line, keyed directly by stored (side, place)
-    const exactFlip = this.exact && lineDrawnReversed(planStopsOf(this.line), w, !!w?.lineStats[this.line.id]?.loop);
+    const exactFlip = this.exact && lineDrawnReversed(this.line.stops, w, !!w?.lineStats[this.line.id]?.loop);
     const labels = this.exact
       ? buildVisitLabels(
           exactRows(this.visits, exactFlip),
-          planStopsOf(this.line),
+          this.line.stops,
           this.plats,
           (id, p) => this.platOn(id, p),
         )
@@ -1106,7 +1106,7 @@ export class StopMarkers {
       return [name, track, ...oppNote, ...action, ...loop];
     }
     // T-3711: the shift-click, a stop between the ends of an open line served one way or both ways again
-    const ends = this.line ? planStopsOf(this.line) : [];
+    const ends = this.line ? this.line.stops : [];
     const middle = ends.length >= 3 && ends[0] !== ends[ends.length - 1] && id !== ends[0] && id !== ends[ends.length - 1];
     const shift = touchInput.peek() ? [] : this.oneStops.has(id) ? [t("stopMarkers.shiftBothWays")] : middle && !this.oneWay.has(id) ? [t("stopMarkers.shiftOneWay")] : [];
     const shiftAdd = touchInput.peek() || this.closedLine() ? [] : [t("stopMarkers.shiftAddOneWay")];
@@ -1296,7 +1296,7 @@ export class StopMarkers {
   /** T-4223: why a right click on station `id` makes no loop: at an end of an open line no track leads around
    * without doubling back (`close_offer`), elsewhere only the ends close one */
   private noLoopWhy(id: string): string {
-    const s = this.line ? planStopsOf(this.line) : [];
+    const s = this.line ? this.line.stops : [];
     if (s.length < 2 || this.closedLine()) return t("stopMarkers.noLoop");
     if (id === s[0] || id === s[s.length - 1]) return t("stopMarkers.noLoopEnd");
     return t("stopMarkers.noLoopMiddle");
@@ -1307,7 +1307,7 @@ export class StopMarkers {
     if (!this.line) return false;
     const head = `${this.line.num}:`;
     for (const k of this.guess.keys()) if (k.startsWith(head)) return false;
-    return this.workerStops === planStopsOf(this.line).join();
+    return this.workerStops === this.line.stops.join();
   }
 
   /** T-4223: the right click that waited for the worker's tiers, made once they are in */
@@ -1320,7 +1320,7 @@ export class StopMarkers {
 
   /** the line being edited is a loop: its last stop is its first */
   private closedLine(): boolean {
-    const s = this.line ? planStopsOf(this.line) : [];
+    const s = this.line ? this.line.stops : [];
     return s.length >= 3 && s[0] === s[s.length - 1];
   }
 
@@ -1433,7 +1433,7 @@ export class StopMarkers {
 
   /** T-1896: where the line's track and station `id`'s are nearest, drawn for a few seconds. */
   private showGap(id: string) {
-    if (!this.line || !planStopsOf(this.line).length) return;
+    if (!this.line || !this.line.stops.length) return;
     const asked = ++this.gapAsked, line = this.line.num;
     void queryClock({ what: "stopGap", line, station: Number(id) }).then((d) => {
       if (asked !== this.gapAsked || this.line?.num !== line) return;

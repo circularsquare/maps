@@ -33,7 +33,7 @@ try {
   const run = (nth, then) => page.evaluate(async ([nth, then]) => {
     const tw = window.tw, ui = await import('/src/game/ui.ts'), cc = await import('/src/workers/clockClient.ts');
     const w = tw.world.value;
-    const rail = w.save.lines.filter((l) => !w.lineStats[l.id]?.bus && !w.lineStats[l.id]?.loop && !l.planStops && l.stops.length >= 12).sort((a, b) => b.stops.length - a.stops.length);
+    const rail = w.save.lines.filter((l) => !w.lineStats[l.id]?.bus && !w.lineStats[l.id]?.loop && l.stops.length >= 12).sort((a, b) => b.stops.length - a.stops.length);
     const L = rail[nth], s = L.stops.map(Number), clicked = s.slice(2, 7);
     ui.tool.value = 'select';
     tw.selection.value = { kind: 'line', line: L.id };

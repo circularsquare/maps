@@ -43,12 +43,7 @@ export function lineRows(l: LineInput): TtLayout {
 
 /** A group's table: `lines` (the axis line first, whose run 0 way is down) in `look`. */
 export function groupTable(w: WorldView, lines: readonly LineInput[], look: GroupLook): TtLayout {
-  // each line's served stops, and the stations it runs through between them (`passed` counts in its plan's gaps)
-  const ins = lines.map((l) => {
-    const s0 = l.stopStart ?? 0, n = l.stops.length;
-    const passed = (w.lineStats[l.id]?.passed ?? []).map((p) => ({ gap: p.gap - s0, node: p.node })).filter((p) => p.gap >= 0 && p.gap < n - 1);
-    return { num: l.num, places: pathPlaces(l.stops, passed, stopKey) };
-  });
+  const ins = lines.map((l) => ({ num: l.num, places: pathPlaces(l.stops, w.lineStats[l.id]?.passed ?? [], stopKey) }));
   // the places some line stops at, top to bottom
   const pos = groupRows(ins, undefined, 0).filter((r) => r.cells.some((c) => c?.stop));
   const P = pos.length, L = lines.length;
