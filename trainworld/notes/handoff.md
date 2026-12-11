@@ -1,13 +1,16 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 632e99da-0d2b-44cb-b48c-d42807d3102f, name trainworld orchestrator 22 (was "standby: trainworld B"), account 1, since 2026-12-10 22:34
-Updated: 2026-12-11 02:15
+Updated: 2026-12-11 02:35
 
 ## Next (what is true now; rewritten in place, history is in git)
 Running, one line per worker (stage), 02:15 (she is asleep; overnight plan below):
-- t6118 (Neon, T-6118 single used one way, P1): finish running 02:15 (artifacts/trainworld/scratch/orchestrator/finish-t6118.log) after three refusals: two unfiled old asks (settled from her -32 words), a mid-build call now atop notes/T-6118-plan.md, and a track-rules rebase conflict resolved in the tree (its rule is R61). After it lands: NYC figure diff beside it (sim row), and tell her the odd old number: settle.rs clamp_auto clamps whenever a line asks no more than its limit and counts trains back to back, so a headway line under its limit can lose a train (notes/T-6118-diagnosis.md 2).
+- T-6118 landed d8fb6539c (c512). NYC figure diff running (artifacts/trainworld/scratch/fd6118/run.sh; done.txt when finished; compare lines_before.csv and lines_after.csv: lines on singles every train uses one way go up, double-only lines shouldn't move). Tell her the odd old number: settle.rs clamp_auto clamps whenever a line asks no more than its limit and counts trains back to back, so a headway line under its limit can lose a train (notes/T-6118-diagnosis.md 2).
 - t6111 (Neon, T-6111 ghost crossing links, core): building design round 3 (top of notes/T-6111-plan.md, committed). Told 02:15 to stop rerunning t5121_s4 (spinning). Lands before t6107 (both change clockClient.ts and exact_tests.rs t4897; t6107 told). Landing B of T-6080 waits for it (bundle_ways.rs, save.rs). String to list to her: toolNotes.linkLoadNotice "Some lines changed track without a crossover, and no crossover fit there, so they stopped running." Code-written review was done; its fixes came from design rounds, so write any further call atop the plan BEFORE resuming (the close check reads master's plan; that refused T-5881 and T-6118 tonight).
-- t6107 (Neon, T-6107 delete the dead part-built line model, core, started 01:41). T-6110 after it.
+- t6107 (Neon, T-6107 delete the dead part-built line model, core): review PASS, finished (report r-5f119a27, unread): land it now (`agent-tree.mjs finish t6107 ... --change delete`); t6111 then rebases over it (both change clockClient.ts ClockClient and exact_tests.rs t4897; t6107 was told t6111 lands first, so tell t6111 instead). T-6110 after it.
+- Background jobs of orchestrator 22: the NYC figure diff for T-6118 (`sh artifacts/trainworld/scratch/fd6118/run.sh`, makes trees fd6118a/fd6118b and removes them; done.txt when finished; the successor reads lines_before.csv vs lines_after.csv and tells her the lines that move most). Helper plan-t6120-t6123 (Opus subagent in orchestrator 22's tab) writes notes/T-6120-plan.md and T-6123-plan.md; orchestrator 22 forwards its report.
+- Tree t6115 made with brief (artifacts/trainworld/scratch/orchestrator/brief-t6115.md); launch refused: t6111 holds ends.rs opened_spreads. Launch it right after t6111 lands, beside T-6080 landing B.
+- plan-t6120-t6123 (Opus helper, 02:30) -> notes/T-6120-plan.md and T-6123-plan.md; then Neon checks.
 - Up next: T-6080 (landing B: copy when laid + T-6108 L2, ~95 min Neon, her yes on -31; after t6111 lands), T-6115 (P1), T-6070 after T-6115. Plans still needed: T-6120, T-6122, T-6123, T-6124 (her rules answers 12-11), T-6113.
 - T-6119 plan done (notes/T-6119-plan.md, committed; after T-6080 landing B); ack a-2026-12-11-1 is her only open ask.
 - Leftovers: ui-building.md noLoopEnd wording (:453, :1333) to "No track leads around from here to close a loop"; protocolState.ts F_MEMBER comment (T-6112 finding 5); track rules R54/R45 kept old wording (unclear in code), R53 omits the return-run preference (review S10).
