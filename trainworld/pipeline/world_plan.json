@@ -2587,7 +2587,7 @@
    "order": 15,
    "id": "sai",
    "name": "Saint Petersburg",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "RUS"
@@ -2632,7 +2632,7 @@
    "run": {
     "run_batch": "20261211-013037",
     "built": "2026-12-11T01:51:34",
-    "shipped": "2026-12-09T05:12:52",
+    "shipped": "2026-12-11T04:44:10",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 267.3,
@@ -2654,8 +2654,8 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "fcc1cb9f6e778478fd2753c9fb1b2c0530a70818e490c669e15fd2a69c62a832",
-     "bin_sha256": "f57ccdbe3a006afaaf1314e34a3c8c754b1edbf3838ff996d5d0e5f25f602be1"
+     "json_sha256": "12cc15dbb7bc91f0b54328014eb00a619602afd98e9375941dadc1f35b0803bd",
+     "bin_sha256": "ce9ae579a8238a415996d2591f4b2223c2442582a3f47727d73f45f1a63183f6"
     }
    }
   },
@@ -7748,7 +7748,7 @@
    "order": 85,
    "id": "mak",
    "name": "Makhachkala",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "RUS"
@@ -7801,7 +7801,7 @@
    "run": {
     "run_batch": "20261211-005737",
     "built": "2026-12-11T01:28:07",
-    "shipped": "2026-12-09T05:13:03",
+    "shipped": "2026-12-11T04:44:11",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 157.7,
@@ -7824,8 +7824,8 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "ca75db90950cd4f91030616c4d5da8f35bf6a4a502ae101bdd4c1105b00789cc",
-     "bin_sha256": "53b0cdbb21120ffcb99248b37ab757d32ae1994f843db359535a40219dd95b43"
+     "json_sha256": "676cf5dd119dde133dd9d351ffd97a166fde3d4ee2cc12ea0bba76c499078b25",
+     "bin_sha256": "07ab14cab5f5233c0c797cb3f96c6e8d5cfde2236d37df45ed26e6d6fcd60cdd"
     }
    }
   },
@@ -10534,7 +10534,6 @@
     "run_batch": "20261211-022140",
     "built": "2026-12-11T02:59:43",
     "shipped": "2026-11-20T10:19:54",
-    "claim": "20261211-022140",
     "steps": {
      "build": 86.7,
      "stations": 10.2,
@@ -208016,7 +208015,7 @@
    "id": "urb",
    "name": "urban okrug of Derbent",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208075,7 +208074,7 @@
    "run": {
     "run_batch": "20261211-001736",
     "built": "2026-12-11T00:51:31",
-    "shipped": "2026-12-09T05:13:58",
+    "shipped": "2026-12-11T04:44:12",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 197.6,
@@ -208097,8 +208096,8 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "e1d6ca99bf359ab8f1d11938e945ba5119a43347b2db2db5e7fd6d693f78add5",
-     "bin_sha256": "36df9d6f79bc0803f6e13f9d88364853b4a0c3a90a28918af54a5d903c0aabf1"
+     "json_sha256": "433562d4efd695295cc6f44d14c9059bc9e13b38be4900dd0a4becf347dc200d",
+     "bin_sha256": "3d332d84d1a88eaf7dac6ec2733515175cfb32eb8cdc7dbadde167aeb2b5aecf"
     }
    },
    "gate_relax": {
@@ -208110,7 +208109,7 @@
    "id": "krb",
    "name": "Karabudakhkentsky District",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208175,7 +208174,7 @@
    "run": {
     "run_batch": "20261211-001736",
     "built": "2026-12-11T00:51:35",
-    "shipped": "2026-12-09T05:13:59",
+    "shipped": "2026-12-11T04:44:13",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 201.1,
@@ -208197,8 +208196,8 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "92acc970b084987732e95f6e35459fe578f5fa6186890d37c51706d71e34f1c1",
-     "bin_sha256": "1d8be205283e2986f50e8ccd8be46aced487bee56bb3f6088cb89712875bc66c"
+     "json_sha256": "18ab3dc3a6ebebcaa38374acdbeda33cd919fe34fdc43026f4537b2a5afd9d35",
+     "bin_sha256": "52db4c45dadadb92bb533dc78c68b8a0c5f4ff10eaf5ee6af153a0703b048210"
     }
    }
   },
@@ -209351,7 +209350,7 @@
    "id": "khy",
    "name": "Khasavyurtovsky District",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209412,7 +209411,7 @@
    "run": {
     "run_batch": "20261211-013037",
     "built": "2026-12-11T01:54:54",
-    "shipped": "2026-12-09T05:14:09",
+    "shipped": "2026-12-11T04:44:13",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 169.2,
@@ -209432,8 +209431,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "da5df77c001ccfd4a7f8ea0ff1b56b92aa9ed98e52dd11fbf841975faf5350cc",
-     "bin_sha256": "a43696ac4ff4decbcb9c6b0eaf50ec124abc7c12657fca2ade369bf6137e63c0"
+     "json_sha256": "cb58195321ab39df40791698ef7f18c85d756b30e43d67b5db3f9b8c3ff7bfa0",
+     "bin_sha256": "097503115be5879d62b46bd5a2c0ba0a3e1946b3bf56651aad13310f831cf5a7"
     }
    }
   },
@@ -209931,7 +209930,7 @@
    "id": "boy",
    "name": "Botlikhsky District",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209994,7 +209993,7 @@
    "run": {
     "run_batch": "20261211-001736",
     "built": "2026-12-11T00:51:30",
-    "shipped": "2026-12-09T05:14:15",
+    "shipped": "2026-12-11T04:44:14",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 195.7,
@@ -210017,8 +210016,8 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "7520edbbdc2e6aa3e7d87f9e3258b3fda1cf165ceda5e4b8b42d7c5b221eb6aa",
-     "bin_sha256": "06380e0a3bf66fffc3331de2b725f5d76292c8c147a8a82669d39c8a43a5a676"
+     "json_sha256": "52bb6dc347d5e9fa93c1d14cb6e337be23ed6dbc02206d6e5c91aebfda4f34fa",
+     "bin_sha256": "3fb5aba487569ed5cfbc815add8a995bf80012bc07c5a9160825299484643880"
     }
    }
   },
@@ -214368,7 +214367,7 @@
    "id": "jac",
    "name": "Jaama District",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214413,7 +214412,7 @@
    "run": {
     "run_batch": "20261211-001736",
     "built": "2026-12-11T00:54:59",
-    "shipped": "2026-12-09T05:14:56",
+    "shipped": "2026-12-11T04:44:15",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 179.3,
@@ -214433,8 +214432,8 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "3dd03a3dc081e991776020ec3853f6b1b54726f7919902f6b11e14864fbee66c",
-     "bin_sha256": "d51da5a73663f1def6852e47cba777d59e8e5ebf4cbb80c8f3607e8c69c3ed0d"
+     "json_sha256": "79d71d89405489031cfd60d05612083827d0d3797cb899cd1f25a7ea3332ecda",
+     "bin_sha256": "9af671cbf0afedbd8ea43d0439e4aad57ffa268bfa8ff84b97cd4ed5cf5c8af5"
     }
    }
   },
