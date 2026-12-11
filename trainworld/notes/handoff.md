@@ -5,11 +5,12 @@ Updated: 2026-12-11 02:25
 
 ## Next (what is true now; rewritten in place, history is in git)
 Running, one line per worker (stage), 02:25 (she is asleep):
-- t6120 (Neon, T-6120 one-way stop in the quicker run): Opus code-written review PASS; told at 02:40 to price both candidates with non-end dwells (call atop its plan); rerunning test --full. Land when it reports.
-- t6115 (Neon, T-6115, P1): started 02:42 in its old tree, rebasing first.
-- t6080 (Neon, T-6080 landing B + T-6108 L2, structural, ~95 min): started 02:43. Code-written review by Opus when it stops.
-- Landed this session: T-6107 (6dd4e9468, rest T-6110), T-6110 (delete), T-6111 (309587ced, left open for t6013's crossover preview rail move, test ignored; c513). Strings to list to her: T-6111's toolNotes.linkLoadNotice "Some lines changed track without a crossover, and no crossover fit there, so they stopped running."
-- Next to start: T-6122 (checked; brief artifacts/trainworld/scratch/orchestrator/brief-t6122.md; launch refused while t6120 holds net/cycle.rs, so right after t6120 lands; its strings are T-6126, filed), T-6113 (checked; after T-6115). Waiting on her: T-6124 (R62 wording, a-2026-12-11-5), T-6123 (speed call, a-2026-12-11-4; no plan check yet). Ack a-2026-12-11-6 (T-6122's side effects).
+Updated 03:25:
+- t6080 (Neon, T-6080 landing B + T-6108 L2, structural): Opus code-written review FAIL on the lay-time copy (artifacts/trainworld/claude-reviews/t6080b-code-written.md findings 1-3; t4980's old expectation judged stale); resumed 03:10 to fix, run full tests and report "Code written" again for a second Opus look. Lands before t6122 (both change world/reroute.rs; t6122 told to rebase after).
+- t6122 (Neon, T-6122 ring broken when one way can't run): started 03:01. Its strings are T-6126 (after it). Ack a-2026-12-11-6.
+- t6094 (Neon, T-6094 group-view stop removal on exact lines): started 03:19.
+- Landed this session: T-6107, T-6110, T-6111 (left open for t6013's crossover preview rail move; c513), T-6120 (b20425738, c514; NYC figure diff: no change), T-6115 (a78010730, c515). T-6113 folded into T-6114 (closed). Strings to list to her: T-6111's toolNotes.linkLoadNotice "Some lines changed track without a crossover, and no crossover fit there, so they stopped running."
+- Up next: T-5834 (L1 sim, ~95 min; its click is T-6127; ack a-2026-12-11-9), T-6070, T-6114 (folds in T-6113, ~85 min): all three overlap t6080's files, so they start as it lands. T-6119 after T-6080. Waiting on her: T-6124 (R62 wording, a-2026-12-11-5), T-6123 (speed call, a-2026-12-11-4; no plan check yet).
 - T-6118: NYC figure diff showed no change (12,947,951 rail trips, all 108 lines same; expected). Told her, with the clamp_auto odd number (notes/T-6118-diagnosis.md 2).
 - T-6119 plan done (notes/T-6119-plan.md, committed; after T-6080 landing B). Open asks: a-2026-12-11-1, -4, -5, -6.
 - Leftovers: ui-building.md noLoopEnd wording (:453, :1333) to "No track leads around from here to close a loop"; protocolState.ts F_MEMBER comment (T-6112 finding 5); track rules R54/R45 kept old wording (unclear in code), R53 omits the return-run preference (review S10).
