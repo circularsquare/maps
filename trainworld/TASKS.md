@@ -533,6 +533,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6112 [P2] {L:map-look} Blueprint and ghost track on the built track's width rule
   - Context: Her 6th report (notes/repeats.md 'Bare double vs quad'; 12-10 evening): at medium zoom a quad's and a double's tracks look different widths as blueprints. T-6066 put built track on one width rule and left blueprints and ghosts on their old widths. Detail: notes/her-8800-2026-12-10-evening.md report 3.
   - Goal: Every track's rail draws the same width at a zoom whatever its piece's count, built, blueprint or ghost
+- T-6116 [P2] {L:map-look} {after:T-6112} Far out, every piece draws one track wide
+  - Context: Her case b (11-30, 12-10): zoomed out, a quad or double should draw as narrow as a single. T-6112 makes widths count-free, but positions still differ, so at zoom 15 a blueprint quad stays wider than a double. Each track at its true offset times one spread(zoom). About 90 min, one look call. notes/T-6112-plan.md.
+  - Goal: At far zooms every piece is drawn one track wide, and tracks part smoothly as she zooms in
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
@@ -625,7 +628,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6068 [P3] {L:track-rework} Joining a quad's outer tracks offers the right track
   - Context: Her 12-10 (artifacts/trainworld/review/her-8800-2026-12-10/quad-loop-snaps-inner.png): one segment from a quad's lower outer track back to its upper outer track (same way) snaps to the inner track, which runs the wrong way, and is refused; two segments work. Also: making a single track one-way changed which track a line used. Edge case.
   - Goal: Hovering either outer track shows its own result (placed, or refused with why), and the valid join can be laid in one stroke
-- T-6070 [P2] {L:track-rework} Old saves drop stations' pushes from stored eases on load
+- T-6070 [P2] {L:track-rework} {after:T-6115} Old saves drop stations' pushes from stored eases on load
   - Context: From the 12-10 island-end diagnosis (artifacts/trainworld/review/island-end-i3-diagnosis-2026-12-10.md): T-5880 stops new track storing a station's push, but eases already laid keep it, so her Tallinn island end keeps its stubs, won't re-spread and trips I3. One load step re-stores end eases without the push; save level bump; one load test. About 40 min.
   - Goal: Her existing saves' island ends look and edit as if the track had been laid after T-5880
 - T-6080 [P2] {L:track-rework} Choose each track's direction when placing track (taking, 2026-12-10, agent t6080)
