@@ -543,6 +543,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-4345.md
 - T-6101 [P3] {L:fares} Scale track and station upkeep with traffic
   - Context: Flat upkeep makes busy urban subways 2-4x cheaper than reality while making quiet rural intercity lines 1.5-3x dearer. You asked 2026-12-10 to think through scaling track upkeep with train traffic and station upkeep with riders later.
+- T-6172 [P3] {L:track-drawing} Construct button for the selected blueprints
+  - Context: Her 12-11, for later: with several blueprints selected, show a Construct button that builds just the selected ones.
+  - Goal: With blueprints selected, one button builds only those
   - Goal: Design first for you: a simple rule scaling track upkeep with train traffic and station upkeep with riders so rural lines stay viable and busy trunks pay more.
   - Other: Design discussion later (nothing built until you approve). Context and real-world numbers: notes/T-6101.md
 - T-4248 [P3] {L:track-drawing} {after:0.5} Track across the 180th meridian
@@ -641,6 +644,20 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 W 4th St zig-zag (artifacts/trainworld/review/t6147-w4th.png, 66 swaps on master and T-6147 alike): the ribbon order goes E C A B D F, then E B D C A F from about 160 to 360 m, and back by 420 m; likely track F crossing C/A twice within COINCIDE_M. Her: "not swap their positions if they would swap back very quickly after". The Times Sq gap itself is T-6147's (notes/tsq-gaps-2026-12-11.md). Plan (notes/T-6148-plan.md): the flip is a three-way ranking tie that a track counted twice near piece joints tips; each lowest line's track counts once, and 0.4.7's 200 m rule (steadyBeside) covers the rest. The shared ease moved to T-6163. About 30-40 min, Sonnet.
   - Goal: A ribbon's order changes only where a track joins or leaves it
   - Other: notes/sidebyside-loops-2026-12-11.md
+- T-6168 [P2] {L:track-rework} Zoomed out, the delete tool picks the station first (taking, 2026-12-11, agent t6168)
+  - Context: Her 12-11: with single track deletion, the delete tool picks a single track over a station, even with the pointer right on the station dot when zoomed out, so she has to switch modes. Zoomed in (station boxes shown) track first is fine; zoomed out past the boxes, the station should win. Likely the same pick order as T-6167.
+  - Goal: Zoomed out past station boxes, the delete tool deletes the station under the pointer
+- T-6169 [P2] {L:track-rework} Profit view colours each stretch between stations again
+  - Context: Her 12-11: the Profit view shows one ratio for a whole line up to its junctions, where it used to colour each stretch between stations (T-2420), so quiet line ends showed red and busy middles blue. Likely a track rework side effect: stations now sit on a piece instead of cutting it, and trackStretches (stretchMoney.ts) cuts only at platform nodes.
+  - Goal: Profit view colours each stretch between stations by its own fares over costs
+  - Other: notes/profit-view-2026-12-11.md
+- T-6170 [P2] {L:track-rework} A branch clicked on a station's curve moves past it
+  - Context: Her 12-11 North Sydney: a double branched off a double 60 m past Victoria Cross was refused as 'No room to spread out tracks here.' It sits on the island's S-curve (R59). A platform click already moves the branch past the curve; a curve click is refused. One reach for both; fix refusals that wrongly blame spreading.
+  - Goal: A branch clicked on a station's curve is laid just past it, and no refusal blames spreading when nothing spreads
+  - Other: notes/branch-near-station-2026-12-11.md
+- T-6171 [P2] {L:track-rework} Hovering stops doesn't queue up slow path reads
+  - Context: From T-6123's Opus review: hoverStop (app/src/map/lineToolAhead.ts) starts a clickPath read for each stop hovered and never cancels it; on NYC line 1 each takes 0.24-0.76 s since every platform is now priced, so moving across several stops queues seconds of reads before the one under the pointer. About 30 min.
+  - Goal: Only the stop under the pointer is priced; moving on cancels the read for the last one
 - T-6150 [P2] {L:track-rework} {after:T-6146} Tracks of different counts meet without crossing
   - Context: From T-6146's plan: besides single-to-double links, a triple meeting a double (her Helsinki node 504, every track to every track) and a quad meeting a triple and a double (692/693) draw crossing marks that aren't pieces. Her 12-11: only real crossovers may look like crossovers. Plan notes/T-6150-plan.md (about 90 min, Neon); its open gap, one wide piece splitting into several narrower ones at a node with no stored pairs, she wants covered too (12-11: "hopefully we can try to get drawing working in those other cases"): build it in this run if it fits, else report it as left.
 - T-6164 [P2] {L:track-rework} Bundled lines weigh as much as a lone line

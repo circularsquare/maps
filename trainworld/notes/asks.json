@@ -6,5 +6,13 @@
     "since": "2026-12-11",
     "by": "trainworld orchestrator 11",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-11-44",
+    "title": "ack: a branch clicked on a station's curve moves past it (T-6170)",
+    "text": "When you branch track off a station's tracks inside the curve where they ease back together after an island platform, the game refuses today. Clicking on the platform itself already moves your branch to just past the curve. T-6170 makes a click on the curve do the same, so you get a plain junction just past it, like when you branched farther away. Lifting the limit so a junction can sit right on the curve stays T-6121, after 0.5. Work goes ahead; tell me if you'd rather keep the refusal with clearer wording.",
+    "since": "2026-12-11",
+    "by": "trainworld orchestrator 11",
+    "role": "main"
   }
 ]
