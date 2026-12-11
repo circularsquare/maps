@@ -631,16 +631,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 Helsinki save: undeletable crossover-looking marks east of Bastioni kaigud and at Suur-Ameerika are hidden links from a single to both tracks of a double (T-4949's rule), drawn since T-6098. T-6111 did this between doubles only. Fix in net/conns.rs (auto_rank, connector, nearest_pairs) plus T-6111's load step. Settled by her a-2026-12-10-30 ("yeah i agree": no hidden track switches). Landing B (was T-6149: the save level bump, the load mend or notice, the ignored day-107 test) folded in 12-11 after the Opus code-written review found A alone reaches old saves with no mend. About 80-100 min plus 45.
   - Goal: A single track meets only the one track of a double it is drawn on, with no hidden crossings, and her saves load with no hidden single-to-double links, each line still running or named
   - Other: notes/odd-crossover-2026-12-11.md
-- T-6147 [P2] {L:track-rework} Lines sharing a ribbon agree on its middle (taking, 2026-12-11, agent t6147)
-  - Context: Her 12-11 W 4th St loops and Times Sq kinks: each track works out the ribbon's middle itself and eases it along each line's own curve, so bands swap and swap back within about 100 m. A repeat of T-2126 (her 11-03 Saitama weave): T-2140's one-placement rule was lost when T-6077/T-6078 replaced the band code. About 105-120 min, Opus.
-  - Goal: Inside a ribbon each band is the ribbon's one middle at that place plus its slot, with a test that fails if a line places it alone
-  - Other: notes/sidebyside-loops-2026-12-11.md
-- T-6148 [P2] {L:track-rework} {after:T-6147} A ribbon doesn't swap its lines and swap back
+- T-6148 [P2] {L:track-rework} A ribbon doesn't swap its lines and swap back (taking, 2026-12-11, agent t6148)
   - Context: Her 12-11 W 4th St zig-zag (artifacts/trainworld/review/t6147-w4th.png, 66 swaps on master and T-6147 alike): the ribbon order goes E C A B D F, then E B D C A F from about 160 to 360 m, and back by 420 m; likely track F crossing C/A twice within COINCIDE_M. Her: "not swap their positions if they would swap back very quickly after". The Times Sq gap itself is T-6147's (notes/tsq-gaps-2026-12-11.md). Plan (notes/T-6148-plan.md): the flip is a three-way ranking tie that a track counted twice near piece joints tips; each lowest line's track counts once, and 0.4.7's 200 m rule (steadyBeside) covers the rest. The shared ease moved to T-6163. About 30-40 min, Sonnet.
   - Goal: A ribbon's order changes only where a track joins or leaves it
   - Other: notes/sidebyside-loops-2026-12-11.md
 - T-6150 [P2] {L:track-rework} {after:T-6146} Tracks of different counts meet without crossing
   - Context: From T-6146's plan: besides single-to-double links, a triple meeting a double (her Helsinki node 504, every track to every track) and a quad meeting a triple and a double (692/693) draw crossing marks that aren't pieces. Her 12-11: only real crossovers may look like crossovers. Plan notes/T-6150-plan.md (about 90 min, Neon); its open gap, one wide piece splitting into several narrower ones at a node with no stored pairs, she wants covered too (12-11: "hopefully we can try to get drawing working in those other cases"): build it in this run if it fits, else report it as left.
+- T-6164 [P2] {L:track-rework} Bundled lines weigh as much as a lone line
+  - Context: Her 12-11 boblovespi save: two high-speed lines share Fanwood to Plainfield, and that stretch looks much thinner and lighter than where each runs alone, most at medium-far zoom; she calls today's a strong overshoot. Likely the gap between bands, or bands under half a lone line's width at low zoom. About 30-45 min.
+  - Goal: Two bundled lines together look about as heavy as one lone line at every zoom
+  - Other: notes/T-6164.md
   - Goal: Where pieces of different track counts meet, nothing draws as a crossover unless it is one
   - Other: notes/T-6150-plan.md; notes/T-6146-plan.md
 - T-6163 [P2] {L:track-rework} Lines in a ribbon ease apart together
