@@ -30,6 +30,7 @@ import numpy as np
 from geom import unite
 from build_city import R_EARTH
 import built_dirs
+import shared_lock
 import simbin
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -188,7 +189,7 @@ def country_of(reg, root=ROOT):
     out = {}
     for c in reg["cities"]:
         p = root / f"data/packs/{c['id']}.json"
-        h = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+        h = shared_lock.read_json(p) if p.exists() else {}
         out[c["id"]] = (h.get("country") or c.get("country") or "US").upper()
     return out
 
@@ -267,7 +268,7 @@ def solve_auto(only=(), root=ROOT, pairs=None, dry=False, gap=None):
 def solve_unit(g, fixed, name, root=ROOT, pairs=None, dry=False, new=(), hold_report=None):
     """One solve unit (solve_units): its members balanced, `fixed` held at their factors."""
     t0 = time.time()
-    nz = sum(json.loads((root / f"data/packs/{i}.json").read_text(encoding="utf-8"))["zones"] for i in g)
+    nz = sum(shared_lock.read_json(root / f"data/packs/{i}.json")["zones"] for i in g)
     if nz > MAX_GROUP_ZONES:
         sys.exit(f"group {name} has {nz:,} gravity zones, over {MAX_GROUP_ZONES:,}: split it (notes/archive/t0500-0999/T-539.md)")
     solve_group(g, name, root, pairs, dry, fixed, new, hold_report)
@@ -282,7 +283,7 @@ def outline(path):
     """A GeoJSON file's polygons as one shape, lon/lat."""
     import shapely
     from shapely.geometry import shape
-    fc = json.loads(Path(path).read_text(encoding="utf-8"))
+    fc = shared_lock.read_json(path)
     feats = fc["features"] if fc.get("type") == "FeatureCollection" else [fc]
     return unite([shapely.make_valid(shape(f["geometry"])) for f in feats])
 

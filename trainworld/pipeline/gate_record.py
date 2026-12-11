@@ -12,7 +12,7 @@ import shared_lock
 
 def pack_sha(packs, cid):
     """The sha256 of a pack's .json and .bin; None for a file missing."""
-    return {f"{ext}_sha256": hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else None
+    return {f"{ext}_sha256": hashlib.sha256(shared_lock.read_bytes(p)).hexdigest() if p.exists() else None
             for ext in ("json", "bin") for p in [Path(packs) / f"{cid}.{ext}"]}
 
 

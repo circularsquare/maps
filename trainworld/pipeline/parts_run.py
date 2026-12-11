@@ -31,6 +31,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import routes  # noqa: E402
+import shared_lock  # noqa: E402
 
 ROOT = routes.ROOT
 PACKS = routes.PACKS
@@ -65,8 +66,7 @@ def plan(ids):
                      if "." not in os.path.basename(p)[:-5] and "intercity" not in p)
     out = {}
     for c in ids:
-        with open(os.path.join(PACKS, f"{c}.json"), encoding="utf-8") as f:
-            h = json.load(f)
+        h = shared_lock.read_json(os.path.join(PACKS, f"{c}.json"))
         ex = (h.get("routes") or {}).get("extracts")
         if "cells" in h and "water" in h and ex:
             out[c] = sorted({SUBSTITUTE.get(e, e) for e in ex})

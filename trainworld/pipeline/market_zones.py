@@ -103,7 +103,7 @@ def site_tourism(cid, lon, lat, jobs):
     if not towns or not p.exists() or not len(lon):
         return out
     from shapely.geometry import shape
-    g = json.loads(p.read_text(encoding="utf-8"))
+    g = shared_lock.read_json(p)
     own = unite([shape(f.get("geometry", f)).buffer(0) for f in (g["features"] if g.get("type") == "FeatureCollection" else [g])])
     for t, outline in towns:
         if not own.contains(shapely.Point(t["lon"], t["lat"])):
@@ -205,7 +205,7 @@ def cell_excess(r5):
     for z, (e, _why) in PULL["places"].items():
         p = PACKS / f"{z}.boundary.geojson"
         if e > 0 and p.exists():
-            g = json.loads(p.read_text(encoding="utf-8"))
+            g = shared_lock.read_json(p)
             for f in (g["features"] if g.get("type") == "FeatureCollection" else [g]):
                 geoms.append(shape(f.get("geometry", f)).buffer(0))
                 val.append(e)
@@ -505,7 +505,7 @@ class Groups:
         if cid not in self.keys:
             path = PACKS / f"{cid}.market.json"
             if self.rewritten is not None and cid not in self.rewritten and path.exists():
-                self.keys[cid] = [tuple(k) for k in json.loads(path.read_text(encoding="utf-8"))["zones"]]
+                self.keys[cid] = [tuple(k) for k in shared_lock.read_json(path)["zones"]]
             else:
                 o = self.reg[cid]["origin"]
                 self.keys[cid] = zones_of(own_sites(cid, {"kind": "equirect", "lon": o["lon"], "lat": o["lat"]})[0])[0]
@@ -562,8 +562,7 @@ def zone_centres(cid, reg, F):
     lon0, lat0 = city["center"]
     country, road = F.wf.locate(lon0, lat0)
     # the pack's own country over the box centre's: Gorizia's box centre is in Slovenia (T-779)
-    with open(PACKS / f"{cid}.json", encoding="utf-8") as f:
-        own = (json.load(f).get("country") or "").upper()
+    own = (shared_lock.read_json(PACKS / f"{cid}.json").get("country") or "").upper()
     country = next((k for k, c in enumerate(F.wf.countries) if own and c["iso2"] == own), country)
     cinfo = F.wf.countries[country]
     frame = {"kind": "equirect", "lon": city["origin"]["lon"], "lat": city["origin"]["lat"]}
@@ -668,7 +667,7 @@ def plan_rows(reg, have, code, full=False):
             st = [s.st_size, s.st_mtime_ns]
             # a pack is only ever replaced (a new modified time), so the same size and time is the same file
             w = was.get(c["id"], {})
-            cur[c["id"]] = (c["place"], w["pack"] if w.get("stat") == st else _sha(p.read_bytes()), st)
+            cur[c["id"]] = (c["place"], w["pack"] if w.get("stat") == st else _sha(shared_lock.read_bytes(p)), st)
     record = {"code": code, "rule": rule, "packs": cur}
     why = ("--full" if full else "no inputs record" if old is None else "the sim's sources changed (T-2095)"
            if old.get("code") != code else "the market rule changed" if old.get("rule") != rule else None)
@@ -684,7 +683,7 @@ def plan_rows(reg, have, code, full=False):
     def reached(z):  # the places a row's commutes and everyday outings across zone lines (T-1175) read
         return set(z.get("commute_place", [])) | set(z.get("everyday_place", []))
     for i in changed:
-        z = json.loads((PACKS / f"{i}.market.json").read_text(encoding="utf-8"))
+        z = shared_lock.read_json(PACKS / f"{i}.market.json")
         c = pack_centre(z)
         if c is None:
             print(f"market rows: {i}'s centre is not estimated here (its frame), so every row", flush=True)
@@ -706,7 +705,7 @@ def plan_rows(reg, have, code, full=False):
     compose = around([at[i] for i in rows])
     for i in rows:
         # a row keeps no everyday places, so an unchanged row's come from its pack (T-1256)
-        places = to[i] if i in to else reached(json.loads((PACKS / f"{i}.market.json").read_text(encoding="utf-8")))
+        places = to[i] if i in to else reached(shared_lock.read_json(PACKS / f"{i}.market.json"))
         compose |= {of_place[p] for p in places if p in of_place}
     print(f"market rows: {len(rows)} of {len(cur)} places' rows from {len(compose)} packs "
           f"({len(changed)} changed, {len(gone)} gone)", flush=True)
@@ -768,7 +767,7 @@ def named_places(cid):
     p = PACKS / f"{cid}.market.json"
     out = {}
     if p.exists():
-        for m in _NAMED.finditer(p.read_bytes()):
+        for m in _NAMED.finditer(shared_lock.read_bytes(p)):
             out[m.group(1)] = [int(q) for q in m.group(2).split(b",") if q.strip()]
     return out
 
@@ -828,7 +827,7 @@ def parts_only(ids):
         path = PACKS / f"{cid}.market.json"
         if not path.exists():
             continue
-        out = json.loads(path.read_text(encoding="utf-8"))
+        out = shared_lock.read_json(path)
         sites, _, site_parts, head, keys = own_sites(cid, out["frame"], with_parts=True)
         if site_parts is None:
             continue
@@ -947,7 +946,7 @@ def _main(args):
         for c in reg["cities"]:
             path = PACKS / f"{c['id']}.market.json"
             if c["id"] in air and path.exists():
-                out = json.loads(path.read_text(encoding="utf-8"))
+                out = shared_lock.read_json(path)
                 out.update(air[c["id"]])
                 if AIR_SOURCE not in out.setdefault("sources", []):
                     out["sources"].append(AIR_SOURCE)

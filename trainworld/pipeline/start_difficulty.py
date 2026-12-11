@@ -30,7 +30,8 @@ from pathlib import Path
 # a script run as `python -I` has no script folder on sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import simbin
+import shared_lock  # noqa: E402
+import simbin  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 REG = ROOT / "app/src/game/registry.json"
@@ -74,8 +75,8 @@ def people_within(pid):
     be read (a night run may be rewriting it)."""
     try:
         import numpy as np
-        d = json.loads((PACKS / f"{pid}.json").read_text(encoding="utf-8"))
-        raw = (PACKS / f"{pid}.bin").read_bytes()
+        d = shared_lock.read_json(PACKS / f"{pid}.json")
+        raw = shared_lock.read_bytes(PACKS / f"{pid}.bin")
         a = {x["name"]: np.frombuffer(raw, dtype=DTYPES[x["dtype"]], count=x["count"], offset=x["offset"])
              for x in d["arrays"] if x["name"] in ("x_m", "y_m", "pop")}
         o = d["origin"]
@@ -96,7 +97,7 @@ def named_places(c):
     f = PACKS / f"{c['id']}.places.json"
     if not f.exists():
         return []
-    d = json.loads(f.read_text(encoding="utf-8"))
+    d = shared_lock.read_json(f)
     want = _fold(re.split(r"[\[,(]", c["name"])[0])
     found = []
     for name, k, plon, plat, pop, *rest in d["places"]:

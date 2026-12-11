@@ -29,6 +29,7 @@ import numpy as np
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shared_lock  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 WORK = ROOT / "data" / "work" / "t2667"
@@ -62,17 +63,14 @@ def pack_cells():
 
     def one(i):
         c = reg[i]
-        h = json.loads((PACKS / f"{c['id']}.json").read_text(encoding="utf-8"))
+        h = shared_lock.read_json(PACKS / f"{c['id']}.json")
         arr = {a["name"]: a for a in h["arrays"]}
         if "errand_jobs" not in arr:
             return i, None
         n = h["cells"]
-        with open(PACKS / f"{c['id']}.bin", "rb") as f:
-            out = []
-            for name in ("x_m", "y_m", "pop"):
-                a = arr[name]
-                f.seek(a["offset"])
-                out.append(np.frombuffer(f.read(4 * n), dtype="<f4").astype(np.float64))
+        buf = shared_lock.read_bytes(PACKS / f"{c['id']}.bin")
+        out = [np.frombuffer(buf, dtype="<f4", count=n, offset=arr[name]["offset"]).astype(np.float64)
+               for name in ("x_m", "y_m", "pop")]
         lon0, lat0 = c["origin"]["lon"], c["origin"]["lat"]
         k = EARTH_R * math.pi / 180
         return i, (lon0 + out[0] / (k * math.cos(math.radians(lat0))), lat0 + out[1] / k, out[2])

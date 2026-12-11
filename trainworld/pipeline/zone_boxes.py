@@ -10,7 +10,11 @@ track or the view comes near its box (docs/zones.md 6). Run after adding a zone 
 """
 import json
 import math
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shared_lock  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 REG = ROOT / "app/src/game/registry.json"
@@ -32,11 +36,11 @@ def coords(geom):
 def box(cid):
     w = s = math.inf
     e = n = -math.inf
-    fc = json.loads((PACKS / f"{cid}.boundary.geojson").read_text(encoding="utf-8"))
+    fc = shared_lock.read_json(PACKS / f"{cid}.boundary.geojson")
     for f in fc["features"]:
         for lon, lat, *_ in coords(f["geometry"]):
             w, s, e, n = min(w, lon), min(s, lat), max(e, lon), max(n, lat)
-    head = json.loads((PACKS / f"{cid}.json").read_text(encoding="utf-8"))
+    head = shared_lock.read_json(PACKS / f"{cid}.json")
     wat = head.get("water")
     if wat:
         lon0, lat0 = head["origin"]["lon"], head["origin"]["lat"]
@@ -49,7 +53,6 @@ def box(cid):
 
 
 def main():
-    import shared_lock
     with shared_lock.held("registry", "zone_boxes.py"):  # T-786
         reg = shared_lock.read_json(REG)
         for c in reg["cities"]:

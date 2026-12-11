@@ -43,6 +43,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "pipeline"))
+import shared_lock  # noqa: E402
 PACKS = os.path.join(ROOT, "data", "packs")
 WORK = os.path.join(ROOT, "data", "work")
 REGISTRY = os.path.join(ROOT, "app", "src", "game", "registry.json")
@@ -158,8 +159,7 @@ def to_xy(header, lon, lat):
 def boundary(city):
     import shapely
     from shapely.geometry import shape
-    with open(os.path.join(PACKS, f"{city}.boundary.geojson"), encoding="utf-8") as f:
-        gj = json.load(f)
+    gj = shared_lock.read_json(os.path.join(PACKS, f"{city}.boundary.geojson"))
     feats = gj["features"] if gj.get("type") == "FeatureCollection" else [gj]
     return shapely.make_valid(shapely.union_all([shapely.make_valid(shape(f["geometry"])) for f in feats]))
 
@@ -441,8 +441,7 @@ def read_json(path):
     st = os.stat(path)
     key = (st.st_mtime_ns, st.st_size)
     if _files.get(path, (None,))[0] != key:
-        with open(path, encoding="utf-8") as f:
-            _files[path] = (key, json.load(f))
+        _files[path] = (key, shared_lock.read_json(path))
     return _files[path][1]
 
 
@@ -790,8 +789,7 @@ def joint_figures(city, reg, rated=False):
     instead (own_pack_unchanged), so a change outside the gravity still FAILs and a newer cache cannot
     park its group (T-3656: Kuala Terengganu on a water cache rebuilt after its build)."""
     out = {"read_pack": fig_read_pack(city), "kind": reg.get("kind", "city")}
-    with open(os.path.join(PACKS, f"{city}.json"), encoding="utf-8") as fh:
-        header = json.load(fh)
+    header = shared_lock.read_json(os.path.join(PACKS, f"{city}.json"))
     if rated:  # what tells a pack with no sites of a purpose from a rate of 0 (rate_checks)
         a = load(city)[1]
         out["university_enrollment"] = float(a["university_enrollment"].astype(np.float64).sum()) if "university_enrollment" in a else 0.0
@@ -1217,8 +1215,8 @@ def browser_sample(ids, reg, seed):
     at least 1, at most 1 + BROWSER_SAMPLE of them. A header that does not read gives no special row."""
     head = {}
     for i in ids:
-        with contextlib.suppress(OSError, ValueError), open(os.path.join(PACKS, f"{i}.json"), encoding="utf-8") as fh:
-            head[i] = json.load(fh)
+        with contextlib.suppress(OSError, ValueError):
+            head[i] = shared_lock.read_json(os.path.join(PACKS, f"{i}.json"))
     ids = sorted(ids, key=lambda i: (-float((head.get(i, {}).get("totals") or {}).get("pop") or 0), i))
     # rows whose check failed before are always checked, outside the cap (Anita 12-08: 3 of about 690)
     failed = {i: "its browser check failed before" for i in ids if browser_before(i)}
@@ -1306,10 +1304,8 @@ def pack_hashes(city):
     and the gravity block, the gravity block, and its outline."""
     import packio
     out = {}
-    with open(os.path.join(PACKS, f"{city}.json"), encoding="utf-8") as f:
-        h = json.load(f)
-    with open(os.path.join(PACKS, f"{city}.bin"), "rb") as f:
-        buf = f.read()
+    h = shared_lock.read_json(os.path.join(PACKS, f"{city}.json"))
+    buf = shared_lock.read_bytes(os.path.join(PACKS, f"{city}.bin"))
     for arr in h["arrays"]:
         size = packio.SIZES.get(arr["dtype"], 1)
         out[arr["name"]] = hashlib.sha1(buf[arr["offset"]:arr["offset"] + arr["count"] * size]).hexdigest()
@@ -1326,8 +1322,7 @@ def pack_hashes(city):
     out["header"] = hashlib.sha1(json.dumps(_round(rest), sort_keys=True).encode()).hexdigest()
     out["header:merged_source"] = hashlib.sha1(json.dumps(stamp, sort_keys=True).encode()).hexdigest()
     out["header:gravity"] = hashlib.sha1(json.dumps(h.get("gravity"), sort_keys=True).encode()).hexdigest()
-    with open(os.path.join(PACKS, f"{city}.boundary.geojson"), "rb") as f:
-        out["boundary"] = hashlib.sha1(f.read()).hexdigest()
+    out["boundary"] = hashlib.sha1(shared_lock.read_bytes(os.path.join(PACKS, f"{city}.boundary.geojson"))).hexdigest()
     return out
 
 
@@ -1422,10 +1417,8 @@ def verdict_of(city, reg, f, header, rates, br, opts):
     checks = checks_of(city, f, rates, br, jb)
     verdict = "park" if any(c["status"] == "FAIL" for c in checks) else "ship"
     # the bytes judged (world_run's gate_record.pack_sha): a later reader trusts the verdict only for these (T-5883)
-    sha = {}
-    for x in ("json", "bin"):
-        with open(os.path.join(PACKS, f"{city}.{x}"), "rb") as fh:
-            sha[f"{x}_sha256"] = hashlib.sha256(fh.read()).hexdigest()
+    sha = {f"{x}_sha256": hashlib.sha256(shared_lock.read_bytes(os.path.join(PACKS, f"{city}.{x}"))).hexdigest()
+           for x in ("json", "bin")}
     return {"city": city, "kind": reg.get("kind", "city"), "gated": datetime.datetime.now().isoformat(timespec="seconds"),
             "verdict": verdict, "checks": checks, "browser": br, "pack_sha": sha}
 

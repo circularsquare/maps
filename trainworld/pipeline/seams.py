@@ -31,6 +31,7 @@ from scipy.sparse import coo_matrix  # noqa: E402
 from scipy.sparse.csgraph import connected_components  # noqa: E402
 
 from geom import unite  # noqa: E402
+import shared_lock  # noqa: E402
 import world_plan as wp  # noqa: E402
 
 BORDERS = wp.ROOT / "pipeline/borders.json"
@@ -43,7 +44,7 @@ SIDE_FULL = 200000.0    # ... and where the population ramp reaches 1
 
 
 def boundary(pid):
-    gj = json.loads((wp.PACKS / f"{pid}.boundary.geojson").read_text(encoding="utf-8"))
+    gj = shared_lock.read_json(wp.PACKS / f"{pid}.boundary.geojson")
     feats = gj["features"] if gj.get("type") == "FeatureCollection" else [gj]
     parts = [shapely.make_valid(shapely.geometry.shape(f.get("geometry", f))) for f in feats]
     parts = [q for g in parts for q in shapely.get_parts(g) if q.geom_type in ("Polygon", "MultiPolygon")]
@@ -57,7 +58,7 @@ def urban_pixels(reg, pop):
         pid = c["id"]
         if not (wp.PACKS / f"{pid}.boundary.geojson").exists():
             continue
-        h = json.loads((wp.PACKS / f"{pid}.json").read_text(encoding="utf-8"))
+        h = shared_lock.read_json(wp.PACKS / f"{pid}.json")
         g = boundary(pid)
         x, y, p = pop.pixels(g.bounds)
         m = p >= URBAN

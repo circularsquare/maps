@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import borders
+import shared_lock
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -24,7 +25,7 @@ def _joint(packs, pid):
     """(packs loaded, {other: factor} or None, country, taper_km, net_commuting) of the pack's last
     solve; None for no pack or no joint solve."""
     try:
-        h = json.loads((packs / f"{pid}.json").read_text(encoding="utf-8"))
+        h = shared_lock.read_json(packs / f"{pid}.json")
     except (OSError, ValueError):
         return None
     g = h.get("gravity") or {}

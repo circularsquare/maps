@@ -91,6 +91,38 @@ class SharedLockAtomic(unittest.TestCase):
             self.assertTrue(live.exists())
             self.assertTrue(mine.exists())
 
+    def test_read_bytes_retries_permission_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "mza.boundary.geojson"
+            p.write_bytes(b'{"type": "FeatureCollection"}')
+            real_open = builtins.open
+            calls = [0]
+
+            def flaky_open(file, mode="r", *args, **kwargs):
+                calls[0] += 1
+                if calls[0] <= 3:
+                    raise PermissionError(13, "Permission denied", str(file))
+                return real_open(file, mode, *args, **kwargs)
+
+            with mock.patch.object(builtins, "open", side_effect=flaky_open), \
+                    mock.patch.object(shared_lock.time, "sleep") as sleep:
+                self.assertEqual(shared_lock.read_bytes(p), b'{"type": "FeatureCollection"}')
+                self.assertEqual(calls[0], 4)
+                self.assertEqual(sleep.call_count, 3)
+
+            calls[0] = 0
+            with mock.patch.object(builtins, "open", side_effect=flaky_open), \
+                    mock.patch.object(shared_lock.time, "sleep") as sleep:
+                self.assertEqual(shared_lock.read_json(p), {"type": "FeatureCollection"})
+                self.assertEqual(calls[0], 4)
+                self.assertEqual(sleep.call_count, 3)
+
+            with mock.patch.object(builtins, "open", side_effect=PermissionError(13, "stuck")), \
+                    mock.patch.object(shared_lock.time, "sleep") as sleep:
+                with self.assertRaises(PermissionError):
+                    shared_lock.read_bytes(p)
+                self.assertEqual(sleep.call_count, 39)
+
 
 class MarketDrivesAtomic(unittest.TestCase):
     def test_ferry_cells_staged_and_survives_mid_write_crash(self):

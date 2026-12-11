@@ -43,6 +43,7 @@ from shapely import make_valid
 
 from geom import overlay, unite
 import build_city as b
+import shared_lock
 from country_rules import ADMIN_TOTALS_CONFIGS as CONFIGS
 
 RAW = os.path.join(b.RAW, "admin_totals")
@@ -380,8 +381,7 @@ def shipped(iso, prefixes=(), packs=b.PACKS):
         for i in tree.query(shapely.box(lon.min(), lat.min(), lon.max(), lat.max())):
             got[i] += pop[cells.query(u.geometry[i], predicate="contains")].sum()  # the polygon as the input, which shapely prepares
         total += pop.sum()
-        with open(os.path.join(packs, f"{cid}.boundary.geojson"), encoding="utf-8") as f:
-            outlines += [shape(ft["geometry"]) for ft in json.load(f)["features"]]
+        outlines += [shape(ft["geometry"]) for ft in shared_lock.read_json(os.path.join(packs, f"{cid}.boundary.geojson"))["features"]]
     ea = lambda g: gpd.GeoSeries(g, crs=4326).to_crs(6933).area.to_numpy() / 1e6
     km2 = ea(u.geometry.to_numpy())
     whole = unite(make_valid(outlines))

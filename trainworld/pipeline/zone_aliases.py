@@ -7,8 +7,12 @@ it, which this never touches. Rerun after a join adds zones (seconds):
     ..\\venv\\Scripts\\python.exe pipeline\\zone_aliases.py
 """
 import json
+import sys
 import unicodedata
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shared_lock  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 REGISTRY = ROOT / "app" / "src" / "game" / "registry.json"
@@ -31,7 +35,7 @@ def aliases(zone_id, own_name):
     path = PACKS / f"{zone_id}.places.json"
     if not path.exists():
         return []
-    f = json.loads(path.read_text(encoding="utf-8"))
+    f = shared_lock.read_json(path)
     kinds = f["kinds"]
     rows = [p for p in f["places"] if kinds[p[1]] in KINDS and p[4] >= MIN_POP]
     rows.sort(key=lambda p: -p[4])

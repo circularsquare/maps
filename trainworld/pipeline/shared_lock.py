@@ -200,15 +200,21 @@ def write_atomic(path, data):
                 os.fsync(f.fileno())
 
 
-def read_json(path):
-    """A JSON file another process may be replacing: tried again while Windows has it locked."""
+def read_bytes(path):
+    """A file another process may be replacing or unlinking a hard link to: tried again while Windows has it locked."""
     for k in range(40):
         try:
-            return json.loads(Path(path).read_text(encoding="utf-8"))
+            with open(path, "rb") as f:
+                return f.read()
         except PermissionError:
             if k == 39:
                 raise
             time.sleep(0.25)
+
+
+def read_json(path):
+    """A JSON file another process may be replacing: tried again while Windows has it locked."""
+    return json.loads(read_bytes(path).decode("utf-8"))
 
 
 def pid_alive(pid):

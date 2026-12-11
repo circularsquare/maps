@@ -32,6 +32,9 @@ import unicodedata
 from collections import defaultdict
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shared_lock  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 REGISTRY = ROOT / "app" / "src" / "game" / "registry.json"
 PACKS = ROOT / "data" / "packs"
@@ -124,7 +127,7 @@ def build():
         if not path.exists():
             missing += 1
             continue
-        f = json.loads(path.read_text(encoding="utf-8"))
+        f = shared_lock.read_json(path)
         for p in f["places"]:
             kind = f["kinds"][p[1]]
             others = p[5] if len(p) > 5 and p[5] else []

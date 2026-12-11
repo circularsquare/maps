@@ -8,12 +8,15 @@ Written separately from build_city.py (no shared code) so it tests the format, n
 import os
 os.environ.setdefault("OMP_NUM_THREADS", "2")
 
-import json
 import math
 import sys
 
 import h3
 import numpy as np
+
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shared_lock  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACKS = os.path.join(ROOT, "data", "packs")
@@ -23,10 +26,8 @@ SOLVE_ERROR_MAX = 0.005  # intercity.SETTLED, kept here as this reader shares no
 
 
 def load_pack(city, packs=PACKS):
-    with open(os.path.join(packs, f"{city}.json"), encoding="utf-8") as f:  # the sim writes raw UTF-8 (T-768)
-        header = json.load(f)
-    with open(os.path.join(packs, f"{city}.bin"), "rb") as f:
-        buf = f.read()
+    header = shared_lock.read_json(os.path.join(packs, f"{city}.json"))  # the sim writes raw UTF-8 (T-768)
+    buf = shared_lock.read_bytes(os.path.join(packs, f"{city}.bin"))
     arrays = {}
     for a in header["arrays"]:
         if a["dtype"] not in DTYPES:

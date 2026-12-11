@@ -35,6 +35,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
+import shared_lock  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKS = ROOT / "data/packs"
@@ -112,7 +113,7 @@ def pmap(fn, tasks, jobs, chunk=1):
 def _load_task(f):
     """A boundary file's rings as (n, 2) int64 arrays of identity-grid vertices, open, no consecutive repeats."""
     rings = []
-    for feat in json.loads(Path(f).read_text(encoding="utf-8"))["features"]:
+    for feat in shared_lock.read_json(f)["features"]:
         g = feat["geometry"]
         polys = [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]
         for poly in polys:
