@@ -72,6 +72,8 @@ Only these hold a task back: the track lane and agent count ("Current settings")
 
 ## Her standing calls
 
+- **Explain a design exactly before it is built** (her 12-11, after the load bars were redesigned as a countdown she hadn't understood: "when u come up with a design please explain it to me as exactly as possible ... so theres no chance for future confusion"): before a design that changes what a player sees starts building, tell her in plain words what the player will see step by step, what is measured and what is guessed, and how it differs from now; a one-line summary is not enough.
+
 - **Tell her each ack you file** (her 12-11: "when you file an ack could you please tell me?"): the message that files it says so on a line of its own, starting "Ack filed:", with what it acks in plain words.
 
 - **Say what you settled from her words** (her 12-11: "when you settle something from my words i'd like you to say what the question was and what you settled"): each worker question or ask you answer from her recorded words goes in your next message to her: the question, what you settled, and the words you settled it from.
