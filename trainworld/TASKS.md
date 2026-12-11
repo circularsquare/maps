@@ -616,15 +616,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6068 [P3] {L:track-rework} Joining a quad's outer tracks offers the right track
   - Context: Her 12-10 (artifacts/trainworld/review/her-8800-2026-12-10/quad-loop-snaps-inner.png): one segment from a quad's lower outer track back to its upper outer track (same way) snaps to the inner track, which runs the wrong way, and is refused; two segments work. Also: making a single track one-way changed which track a line used. Edge case.
   - Goal: Hovering either outer track shows its own result (placed, or refused with why), and the valid join can be laid in one stroke
-- T-6070 [P2] {L:track-rework} Old saves drop stations' pushes from stored eases on load
+- T-6070 [P2] {L:track-rework} Old saves drop stations' pushes from stored eases on load (taking, 2026-12-11, agent t6070)
   - Context: From the 12-10 island-end diagnosis (artifacts/trainworld/review/island-end-i3-diagnosis-2026-12-10.md): T-5880 stops new track storing a station's push, but eases already laid keep it, so her Tallinn island end keeps its stubs, won't re-spread and trips I3. One load step re-stores end eases without the push; save level bump; one load test. About 40 min.
   - Goal: Her existing saves' island ends look and edit as if the track had been laid after T-5880
 - T-6111 [P1] {L:track-rework} Ghost crossing links on old crossovers
   - Context: Left from T-6111: the exact_tests t6013 crossover preview moves piece 4 track 0's rail 27.2 cm (I3), in crossovers.rs crossover laying; the test is ignored until that's fixed. It showed once T-6111 removed the hidden junction switch.
   - Goal: A crossover end joins only its own track, old saves included, and lines 4, 2 and 17 show no grey crossing links
 - T-6114 [P2] {L:track-rework} One end picker for building and the preview
-  - Context: The route's pickers still pin ends (pin_end_ramps, LaidEnds.pinned) and leads_at keeps its 0.5 m rule. Dropping the pins needs end_eases to handle a slot T-6080's copied ways leave with no move across (t5400) and busway ends (t5447), and one meet test surfaces Tallinn node 433's 0.30 m gap. Needs a fresh plan.
-  - Goal: The ghost's ends are the built ends, a refused ghost starts on the drawn rails, and ends meet or get a lead by one test
+  - Context: Fallback landed 266df5b7d (refused ghosts start on the drawn rails). Left: the route still pins ends. Plan notes/T-6114-plan2.md: end_eases places every laid end on what it joins whatever its ways (fixes t5400's copied-way slot) and places busway lanes too (t5447); LEAD_M stays. About 45 min, Neon, after T-6070.
+  - Goal: One step places every laid end, on the track it joins whatever way it runs; the route's end pins are gone
 - T-6119 [P2] {L:track-rework} An exact-stop click doesn't set a track's direction
   - Context: Her 12-10 answer to ask a-2026-12-10-32: 'it should only really be set if you clicked an arrow.' Since T-6082, platforms.rs flex_way_ops_for marks the double's flipped track set, so her wrong-way click on lines 49 and 50 left it two-way after she fixed the stop. Reverses track-rules D5 and the T-6080 plan's flip line. Needs a plan.
   - Goal: A direction an exact-stop click adds stays automatic and goes back once no line uses it; only the arrows set a track
@@ -641,7 +641,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 (rules review S4, ask a-2026-12-10-38): 'yes patch can go.' Wrong-way running costs 20 s per 450 m, numbers borrowed from other rules, and a 400 m reuse cap on game-laid crossovers patches its side effect. Price it from something real (a lower speed) and drop the cap. Needs a plan; rule wording to her with it.
   - Goal: Wrong-way running is priced from a real basis and the 400 m crossover reuse cap is gone
   - Other: notes/track-rules-review-2026-12-10.md S4
-- T-6127 [P2] {L:track-rework} Click a game-laid crossover to drop it
+- T-6127 [P2] {L:track-rework} Click a game-laid crossover to drop it (taking, 2026-12-11, agent t6127)
   - Context: Landing 2 of notes/T-5834-plan.md: after T-5834 stores each line's dropped crossover spots, the app gesture: while editing a line's stops, hovering a blueprint crossover the game laid for this line turns it red with the existing 'Remove crossover' tag, and a click drops it. About 50 min, Neon. Ack a-2026-12-11-9.
   - Goal: While editing stops, a player can click a game-laid crossover to drop it, and it stays dropped
 - T-6128 [P3] {L:track-rework} Real-save mend test fails on master
