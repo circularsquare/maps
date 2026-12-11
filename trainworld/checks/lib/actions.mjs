@@ -190,7 +190,7 @@ export function actions(d) {
         // T-3963: the station bar's templates (`oneTrack`: Single platform or Side platforms, as before)
         const template = opts.template ?? (opts.oneTrack === undefined ? undefined : opts.oneTrack ? 'single' : 'side');
         if (template) await setSwitch(STATION_TEMPLATES[template] ?? template, true);
-        if (opts.tracks !== undefined) await stepTo('tracks the station covers', Number(opts.tracks), { within: '.station-bar', count: true });
+        if (opts.tracks !== undefined) await stepTo('platforms the station covers', Number(opts.tracks), { within: '.station-bar', count: true });
         if (opts.lengthSteps) {
           const btn = opts.lengthSteps > 0 ? 'More station length' : 'Less station length';
           for (let i = 0; i < Math.abs(opts.lengthSteps); i++) { await d.control({ name: btn, within: '.station-bar' }); await d.sleep(40); }
