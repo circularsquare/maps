@@ -74,6 +74,8 @@ Only these hold a task back: the track lane and agent count ("Current settings")
 
 - **Tell her each ack you file** (her 12-11: "when you file an ack could you please tell me?"): the message that files it says so on a line of its own, starting "Ack filed:", with what it acks in plain words.
 
+- **Say what you settled from her words** (her 12-11: "when you settle something from my words i'd like you to say what the question was and what you settled"): each worker question or ask you answer from her recorded words goes in your next message to her: the question, what you settled, and the words you settled it from.
+
 - **Say what each filed task is** (her 12-09): when you file a task, the same message to her says in plain words what it is and why, not only its id.
 
 - **Name the model at every start** (her 12-08): whenever you start an agent on a task, tell her in that message which model it runs on (Neon, Opus, Sonnet, Fable) and, when it isn't the default in "Current settings", why.

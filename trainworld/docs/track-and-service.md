@@ -669,8 +669,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   away from the station. A plain joint within 8 m of that point takes the junction; a track end
   before it (a station's own piece of track ends 10 m past the platform) is carried on from. A
   station at the end of its track is extended from its node when the route heads out past that
-  end (narrowing off a pushed dead end is refused as `StationCurve`: "Track can't split or narrow where a station's
-  tracks curve apart."); drawn back toward its approach from either its node or its platform it branches past
+  end (fewer tracks drawn off its end are some of its tracks carrying on one to one, the rest ending there, T-6115; only a
+  track joined to two of a pushed end's curving tracks is refused as `StationCurve`: "Track can't split where a
+  station is curving tracks apart."); drawn back toward its approach from either its node or its platform it branches past
   the track's own platform and spread far end into a Y (T-4860, T-5173, T-6170).
   Refused where a junction, another station's platform or spread curve, or a crossover is in the way
   (`BranchNoRoom`: "Track cannot branch off just past this platform, because a junction or another

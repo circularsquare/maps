@@ -70,6 +70,7 @@ use/avoid pairs.
 | Save and reload, Save and quit | Reload, Quit alone | wherever saving makes sense (11-28) |
 | minus | less | money: "fares minus running costs" (10-24); "less than" in a comparison is fine |
 | fewer | less | for counts: "Fewer tracks" (11-30) |
+| branch (a turnout), carry on, end | split, narrow, narrowing | what track does where its count changes (12-11); split is only cutting one track in two |
 | transit | public transport | the player's whole system as a way to travel |
 | line bullet | a bare line name | anywhere the UI lists lines (12-01) |
 | Sign in | Log in | 10-24 |
