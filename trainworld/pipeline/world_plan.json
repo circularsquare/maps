@@ -2587,13 +2587,13 @@
    "order": 15,
    "id": "sai",
    "name": "Saint Petersburg",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
    ],
    "iso2": "RU",
-   "people": 6070803,
+   "people": 6137014,
    "origin": [
     30.2637,
     60.0078
@@ -2609,11 +2609,12 @@
     "RUS": [
      "50074027B49278461872326",
      "50074027B20331318716688",
-     "28173009B8796515134902"
+     "28173009B8796515134902",
+     "50074027B12162041502673"
     ]
    },
    "bbox": [
-    28.848,
+    28.8,
     59.621,
     31.114,
     60.524
@@ -2622,7 +2623,11 @@
     "fua": [
      750
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-5657",
+    "hand_edit": {
+     "task": "T-3033",
+     "why": "Sosnovy Bor lies apart from Jaama and goes to St Petersburg; Khasavyurt city lies apart from Botlikhsky and goes to Khasavyurtovsky, with zone-names updated (khy -> Khasavyurt, boy -> Botlikh) (T-3033)"
+    }
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -209320,13 +209325,13 @@
    "id": "khy",
    "name": "Khasavyurtovsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
    ],
    "iso2": "RU",
-   "people": 551315,
+   "people": 718764,
    "origin": [
     46.869,
     43.201
@@ -209348,7 +209353,8 @@
      "50074027B35779351568121",
      "50074027B33311431944008",
      "50074027B38457968521001",
-     "50074027B94455479493874"
+     "50074027B94455479493874",
+     "50074027B74120248027506"
     ]
    },
    "bbox": [
@@ -209368,9 +209374,14 @@
      "Babayurtovsky District",
      "Tarumovsky District",
      "Nogaysky District",
-     "городской округ Южно-Сухок"
+     "городской округ Южно-Сухок",
+     "городской округ Хасавюрт"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-5657",
+    "hand_edit": {
+     "task": "T-3033",
+     "why": "Sosnovy Bor lies apart from Jaama and goes to St Petersburg; Khasavyurt city lies apart from Botlikhsky and goes to Khasavyurtovsky, with zone-names updated (khy -> Khasavyurt, boy -> Botlikh) (T-3033)"
+    }
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -209892,16 +209903,16 @@
    "id": "boy",
    "name": "Botlikhsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
    ],
    "iso2": "RU",
-   "people": 533860,
+   "people": 366411,
    "origin": [
-    46.6001,
-    43.2515
+    46.2035,
+    42.6691
    ],
    "tz": "Europe/Moscow",
    "utc_offset": 3,
@@ -209912,7 +209923,6 @@
    "module": null,
    "units": {
     "RUS": [
-     "50074027B74120248027506",
      "50074027B39288934834048",
      "50074027B35163462706809",
      "50074027B66153177417493",
@@ -209926,14 +209936,13 @@
    },
    "bbox": [
     45.608,
-    41.803,
+    41.787,
     47.142,
     43.633
    ],
    "source": {
     "zone": "T-723",
     "unit_names": [
-     "городской округ Хасавюрт",
      "Botlikhsky District",
      "Kazbekovsky District",
      "Untsukulsky District",
@@ -209948,7 +209957,11 @@
      46.2035,
      42.6691
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-5657",
+    "hand_edit": {
+     "task": "T-3033",
+     "why": "Sosnovy Bor lies apart from Jaama and goes to St Petersburg; Khasavyurt city lies apart from Botlikhsky and goes to Khasavyurtovsky, with zone-names updated (khy -> Khasavyurt, boy -> Botlikh) (T-3033)"
+    }
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -214325,13 +214338,13 @@
    "id": "jac",
    "name": "Jaama District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
    ],
    "iso2": "RU",
-   "people": 200141,
+   "people": 133930,
    "origin": [
     28.6099,
     59.3818
@@ -214346,24 +214359,26 @@
    "units": {
     "RUS": [
      "50074027B99227036451137",
-     "50074027B12162041502673",
      "50074027B5223158268211"
     ]
    },
    "bbox": [
     26.897,
     58.824,
-    29.195,
+    29.124,
     60.106
    ],
    "source": {
     "zone": "T-723",
     "unit_names": [
      "Jaama District",
-     "Sosnovy Bor",
      "Slantsevsky District"
     ],
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-5657",
+    "hand_edit": {
+     "task": "T-3033",
+     "why": "Sosnovy Bor lies apart from Jaama and goes to St Petersburg; Khasavyurt city lies apart from Botlikhsky and goes to Khasavyurtovsky, with zone-names updated (khy -> Khasavyurt, boy -> Botlikh) (T-3033)"
+    }
    },
    "run": {
     "run_batch": "20261208-102238",
@@ -438531,7 +438546,7 @@
    "id": "cis",
    "name": "Cairns",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "AUS"
@@ -438575,7 +438590,7 @@
      "Yarrabah",
      "Wujal Wujal"
     ],
-    "rebuilt_for": "T-5725"
+    "rebuilt_for": "T-6105"
    },
    "run": {
     "run_batch": "20261210-164349",
@@ -438603,7 +438618,8 @@
     "gate_sha": {
      "json_sha256": "8d020408344a4e965fbc1b3147270ffcc41bc0a08f839cc641b55083f8994189",
      "bin_sha256": "420bbe1d4382ebea2c2e472b222633b3644da6cfbcff2064c2d953de53749303"
-    }
+    },
+    "claim": "20261210-215823"
    }
   },
   {
@@ -438907,7 +438923,7 @@
      "Mackay",
      "Whitsunday"
     ],
-    "rebuilt_for": "T-5725"
+    "rebuilt_for": "T-6105"
    },
    "run": {
     "run_batch": "20261210-164349",
@@ -438926,7 +438942,8 @@
      "reason": "routes failed: stopped after 60 minutes (STEP_LIMIT_S); last lines:   File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\world_run.py\", line 225 in run_main |   File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\world_run.py\", line 246 in step_main |   File \"C:\\Users\\anita\\projects\\maps\\train",
      "at": "2026-12-10T18:38:47",
      "ran_on": "72da87a354a3bdc4"
-    }
+    },
+    "claim": "20261210-215823"
    }
   },
   {
