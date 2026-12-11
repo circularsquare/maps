@@ -197,7 +197,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6091 [P3] {L:small-fixes} Show menu gets ferries, and level 0 covers buses
   - Context: Her 12-10, not urgent: add a ferry button to the Show menu, so every mode is there. Also the level 0 choice in Show should hide or show buses and ferries too, since they run at level 0; that part is lower priority, drop it if hard.
   - Goal: The Show menu has a button for every mode, ferries included, and its level 0 choice covers buses and ferries
-- T-6151 [P3] {L:small-fixes} Tooltips don't mark player names as shortcuts
+- T-6151 [P3] {L:small-fixes} Tooltips don't mark player names as shortcuts (taking, 2026-12-11, agent t6151)
   - Context: Her 12-11 (a player's comment): a station named 'Beacon Hill (S)' shows '(S)' highlighted like a keyboard shortcut in the stop list's hover ('to Beacon Hill (S)'). The shortcut marking should apply only to the game's own shortcut text, never to player-typed names. About 20 min.
   - Goal: A player-typed name in a tooltip is shown as typed
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
@@ -630,9 +630,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6139 [P3] {L:track-rework} Say why a one-way single station can't be a stop
   - Context: T-5919's recheck of report T-5632: adding a stop on a one-way single with no way back is refused, correctly, with your 12-10 generic text 'No track joins these stations with this stop inserted.' (issues.insertStop). Since T-5683 the specific 'No way back from this station on one-way track.' is gone, so the refusal reads like a broken connection.
   - Goal: That refusal says there is no way back on one-way track
-- T-6141 [P1] {L:track-rework} Her Tallinn save loads with converging one-way track (taking, 2026-12-11, agent t6141b)
-  - Context: The fix: badge a node's end only when no move through it starts or ends there (notes/T-6141-plan.md)
-  - Goal: Her Tallinn save loads with each track's direction as it ran before tonight's landings
 - T-6144 [P2] {L:track-rework} Clicking a passed platform adds a stop
   - Context: Her 12-11 quad loop (Line 51, Tallinn): she wants four stops at each middle quad station, one per platform. On exact lines, clicking another platform of a station the line stops at moves that stop: an unplanned divergence. Fix: if the route passes that platform that way without stopping, add a stop. About 45-60 min. Ack a-27.
   - Goal: A line can stop at a station once per platform its route passes
@@ -645,7 +642,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 Helsinki save: undeletable crossover-looking marks east of Bastioni kaigud and at Suur-Ameerika are hidden links from a single to both tracks of a double (T-4949's rule), drawn since T-6098. T-6111 did this between doubles only. Fix in net/conns.rs (auto_rank, connector, nearest_pairs) plus T-6111's load step. About 80-100 min. Settled by her a-2026-12-10-30 ("yeah i agree": no hidden track switches).
   - Goal: A single track meets only the one track of a double it is drawn on, with no hidden crossings
   - Other: notes/odd-crossover-2026-12-11.md
-- T-6147 [P2] {L:track-rework} Lines sharing a ribbon agree on its middle
+- T-6147 [P2] {L:track-rework} Lines sharing a ribbon agree on its middle (taking, 2026-12-11, agent t6147)
   - Context: Her 12-11 W 4th St loops and Times Sq kinks: each track works out the ribbon's middle itself and eases it along each line's own curve, so bands swap and swap back within about 100 m. A repeat of T-2126 (her 11-03 Saitama weave): T-2140's one-placement rule was lost when T-6077/T-6078 replaced the band code. About 105-120 min, Opus.
   - Goal: Inside a ribbon each band is the ribbon's one middle at that place plus its slot, with a test that fails if a line places it alone
   - Other: notes/sidebyside-loops-2026-12-11.md
@@ -711,7 +708,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6140 [P2] {L:checks} Save check waits for the imported slot
   - Context: t1826-saves.mjs importInto stops waiting at the worker's loaded message, but the slot switches after its autosave, so the old-save step can read the slot too early and the next three asserts fail (seen on t6119 and t6070; master passed 10/10 once). Fix per artifacts/trainworld/scratch/orchestrator/t6070-t1826-diagnosis.md: wait for the active slot to change; the old step asserts it moved. About 15 min.
   - Goal: The save check passes or fails on the game, never on its own timing
-- T-6142 [P1] {L:checks} A landing retry keeps the close check's refusal
+- T-6142 [P1] {L:checks} A landing retry keeps the close check's refusal (taking, 2026-12-11, agent t6142)
   - Context: 12-11 t6119: the close check said not done, then master moved mid-landing (an orchestrator commit), finish rebased and retried (attempt 2 of 4), landed eaf3b1200 anyway, and tried to remove the tree while its worker was rebuilding in it, deleting the tree's git link and the worker's rework. Log artifacts/trainworld/finish-t6119-20261211T131609.log. Allowed under the tooling freeze: wrong landings and lost work.
   - Goal: A not-done close check stops every attempt, and finish never removes a tree whose worker is running
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
