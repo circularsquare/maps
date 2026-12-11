@@ -3660,3 +3660,188 @@ fn t6070_old_station_ends_lose_the_push_on_load() {
     assert_eq!(all_spreads(&clean_pre_loaded.net), all_spreads(&today.w.net), "pre-ends clean save spreads unchanged");
     assert_eq!(all_eases(&clean_pre_loaded.net), all_eases(&today.w.net), "pre-ends clean save eases unchanged");
 }
+
+#[test]
+fn t6183_fewer_tracks_carry_on_off_a_quad_end_past_a_station() {
+    let make_fixture = || {
+        let mut a = api();
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1040.0, 0.0, 0.0], &[], 4, false), 0, "{}", a.issues());
+        let e1 = a.route_pieces[0];
+        let j = a.w.net.edge_b[e1 as usize];
+        assert_eq!(a.add_station_as(3, e1, 900.0, 0.0, 200, "Mid".into(), TEMPLATE_ISLAND, 4, 900.0, 0.0), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        let len = a.w.net.edge_len[e1 as usize];
+        let keys: Vec<u8> = a.w.net.edge_recs[e1 as usize].recs().iter().map(|r| r.key).collect();
+        assert!(a.w.net.spread_push_at(e1, keys[0], len, &[]).abs() > 0.1, "quad end j must be inside station curve");
+        (a, e1, j, st, len, keys)
+    };
+
+    let sample_s = |len: f64| -> Vec<f64> { (0..=40).map(|i| (len - 400.0 + i as f64 * 10.0).max(0.0).min(len)).collect() };
+
+    let sample_pushes = |a: &crate::track::wasm::TrackApi, e1: u32, len: f64, keys: &[u8]| -> Vec<Vec<f64>> {
+        let ss = sample_s(len);
+        keys.iter().map(|&key| ss.iter().map(|&s| a.w.net.spread_push_at(e1, key, s, &[])).collect()).collect()
+    };
+
+    let check_pushes_kept = |label: &str, a: &crate::track::wasm::TrackApi, e1: u32, len: f64, keys: &[u8], before: &[Vec<f64>], full_slots: &[usize], plat_end: f64| {
+        let ss = sample_s(len);
+        let after = sample_pushes(a, e1, len, keys);
+        for slot in 0..keys.len() {
+            let full = full_slots.contains(&slot);
+            for (i, (&bv, &av)) in before[slot].iter().zip(after[slot].iter()).enumerate() {
+                if full || ss[i] <= plat_end + 1e-6 {
+                    assert!((av - bv).abs() < 1e-3, "{label} slot {slot} s={}: push before={bv} after={av}", ss[i]);
+                }
+            }
+        }
+    };
+
+    let rail_gap_m = |net: &Network, e1: u32, k1: u8, s1: f64, e2: u32, k2: u8, s2: f64| -> f64 {
+        let (x1, y1, _) = net.track_pos_at(e1, k1, s1);
+        let (x2, y2, _) = net.track_pos_at(e2, k2, s2);
+        (x1 - x2).hypot(y1 - y2) / net.k_at((y1 + y2) * 0.5)
+    };
+
+    let run_two_doubles = |label: &str, second_from_edge: bool, use_pick: bool| {
+        let (mut a, e1, j, st, len, keys) = make_fixture();
+        let before = sample_pushes(&a, e1, len, &keys);
+        let (jx, jy) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
+        let (x0, y0, _) = a.w.net.track_pos_at(e1, keys[0], len);
+        let (x1, y1, _) = a.w.net.track_pos_at(e1, keys[1], len);
+        let side01 = if (y0 + y1) * 0.5 >= jy { 1.0 } else { -1.0 };
+        let side23 = -side01;
+
+        if use_pick {
+            a.set_route_pick(&[e1 as f64, 0.0, len, 1.0, -1.0, -1.0, f64::NAN, -1.0]);
+        } else {
+            a.set_route_join(&[(x0 + x1) * 0.5, (y0 + y1) * 0.5, f64::NAN, f64::NAN]);
+        }
+        assert_eq!(
+            a.add_route(&[1.0, j as f64, jx, jy, 0.0, 0.0, 0.0, jx + 600.0, jy + side01 * 60.0, 0.0], &[], 2, false),
+            0,
+            "{label} first double: {}",
+            a.issues()
+        );
+        assert!(a.issues().is_empty(), "{label} first double issues: {}", a.issues());
+        let d1 = a.route_pieces[0];
+        check_pushes_kept(&format!("{label} after d1"), &a, e1, len, &keys, &before, &[2, 3], 1000.0);
+        let after_d1 = sample_pushes(&a, e1, len, &keys);
+
+        let s2 = if second_from_edge { len - 3.0 } else { len };
+        let start2 = if second_from_edge {
+            [2.0, e1 as f64, jx - 3.0, jy, 0.0, 0.0, 0.0, jx + 600.0, jy + side23 * 60.0, 0.0]
+        } else {
+            [1.0, j as f64, jx, jy, 0.0, 0.0, 0.0, jx + 600.0, jy + side23 * 60.0, 0.0]
+        };
+        if use_pick {
+            a.set_route_pick(&[e1 as f64, 2.0, s2, 3.0, -1.0, -1.0, f64::NAN, -1.0]);
+        } else {
+            let (ex, ey, _) = a.w.net.track_pos_at(e1, keys[2], s2);
+            let (fx, fy, _) = a.w.net.track_pos_at(e1, keys[3], s2);
+            a.set_route_join(&[(ex + fx) * 0.5, (ey + fy) * 0.5, f64::NAN, f64::NAN]);
+        }
+        assert_eq!(a.add_route(&start2, &[], 2, false), 0, "{label} second double: {}", a.issues());
+        assert!(a.issues().is_empty(), "{label} second double issues: {}", a.issues());
+        let d2 = a.route_pieces[0];
+        let d2_w = if a.w.net.edge_a[d2 as usize] == j {
+            0usize
+        } else if a.w.net.edge_b[d2 as usize] == j {
+            1usize
+        } else {
+            panic!("{label} second double did not start at j={j}: a={} b={}", a.w.net.edge_a[d2 as usize], a.w.net.edge_b[d2 as usize]);
+        };
+        let d2_s = if d2_w == 0 { 0.0 } else { a.w.net.edge_len[d2 as usize] };
+        let d2_keys: Vec<u8> = a.w.net.edge_recs[d2 as usize].recs().iter().map(|r| r.key).collect();
+        let mut partners: Vec<usize> = (0..2)
+            .map(|slot| {
+                let Some((pe, pw, pslot)) = a.w.net.track_partner(d2, d2_w, slot) else {
+                    panic!("{label} second double slot {slot} has no partner at j");
+                };
+                assert_eq!((pe, pw), (e1, 1), "{label} second double slot {slot} partner unexpected");
+                let gap = rail_gap_m(&a.w.net, e1, keys[pslot], len, d2, d2_keys[slot], d2_s);
+                assert!(gap < 1e-3, "{label} rail gap {gap:.4} m at j (e1 slot {pslot} <-> d2 slot {slot})");
+                pslot
+            })
+            .collect();
+        partners.sort_unstable();
+        assert_eq!(partners, vec![2, 3], "{label} second double must carry on quad slots 2 and 3");
+
+        let sp = a.w.net.station_spread(st).unwrap();
+        assert!(sp.iter().any(|p| p.piece == d1), "{label} station spread missing first double: {sp:?}");
+        assert!(sp.iter().any(|p| p.piece == d2), "{label} station spread missing second double: {sp:?}");
+        check_pushes_kept(&format!("{label} after d2"), &a, e1, len, &keys, &after_d1, &[0, 1], 1000.0);
+    };
+
+    // Case A: two doubles off j (both join-point and explicit track pick)
+    run_two_doubles("case-A-join", false, false);
+    run_two_doubles("case-A-pick", false, true);
+
+    // Case B: four singles off j
+    {
+        let (mut a, e1, j, _st, len, keys) = make_fixture();
+        let (jx, jy) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
+        let y0 = a.w.net.track_pos_at(e1, keys[0], len).1;
+        let dir = if y0 >= jy { 1.0 } else { -1.0 };
+        let offsets = [90.0, 30.0, -30.0, -90.0];
+        for slot in 0..4usize {
+            a.set_route_pick(&[e1 as f64, slot as f64, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+            assert_eq!(
+                a.add_route(&[1.0, j as f64, jx, jy, 0.0, 0.0, 0.0, jx + 600.0, jy + dir * offsets[slot], 0.0], &[], 1, false),
+                0,
+                "case-B slot {slot}: {}",
+                a.issues()
+            );
+            assert!(a.issues().is_empty(), "case-B slot {slot} issues: {}", a.issues());
+            let s_edge = a.route_pieces[0];
+            let sw = if a.w.net.edge_a[s_edge as usize] == j {
+                0usize
+            } else if a.w.net.edge_b[s_edge as usize] == j {
+                1usize
+            } else {
+                panic!("case-B slot {slot} did not start at j={j}: a={} b={}", a.w.net.edge_a[s_edge as usize], a.w.net.edge_b[s_edge as usize]);
+            };
+            assert_eq!(a.w.net.track_partner(s_edge, sw, 0), Some((e1, 1, slot)), "case-B slot {slot} partner");
+        }
+    }
+
+    // Case C: second double started on quad 3 m before j (inside SPLIT_ROOM)
+    run_two_doubles("case-C-join", true, false);
+    run_two_doubles("case-C-pick", true, true);
+
+    // Case D: double picked on the carried-on piece d1 at j must branch past the curve (or refuse BranchNoRoom), never lay at j
+    {
+        let (mut a, e1, j, _st, len, keys) = make_fixture();
+        let (jx, jy) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
+        let y0 = a.w.net.track_pos_at(e1, keys[0], len).1;
+        let side01 = if y0 >= jy { 1.0 } else { -1.0 };
+        a.set_route_pick(&[e1 as f64, 0.0, len, 1.0, -1.0, -1.0, f64::NAN, -1.0]);
+        assert_eq!(
+            a.add_route(&[1.0, j as f64, jx, jy, 0.0, 0.0, 0.0, jx + 600.0, jy, 0.0], &[], 2, false),
+            0,
+            "case-D first double: {}",
+            a.issues()
+        );
+        let d1 = a.route_pieces[0];
+        let d1_s = if a.w.net.edge_a[d1 as usize] == j { 0.0 } else { a.w.net.edge_len[d1 as usize] };
+        a.set_route_pick(&[d1 as f64, 0.0, d1_s, 1.0, -1.0, -1.0, f64::NAN, -1.0]);
+        let res = a.add_route(&[1.0, j as f64, jx, jy, 0.0, 0.0, 0.0, jx + 500.0, jy + side01 * 160.0, 0.0], &[], 2, false);
+        if res == 0 {
+            let br = a.route_pieces[0];
+            let jn = a.w.net.edge_a[br as usize];
+            assert_ne!(jn, j, "case-D double picked on d1 must slide past j, not carry on at j");
+            for &c in a.w.net.node_ports[jn as usize].ends() {
+                let (pe, pw) = (c >> 1, c & 1);
+                if pe == br {
+                    continue;
+                }
+                let ps = if pw == 0 { 0.0 } else { a.w.net.edge_len[pe as usize] };
+                for r in a.w.net.edge_recs[pe as usize].recs() {
+                    let push = a.w.net.spread_push_at(pe, r.key, ps, &[]).abs();
+                    assert!(push < 1e-6, "case-D junction still pushed by {push:.4} m on edge {pe} key {}", r.key);
+                }
+            }
+        } else {
+            assert!(a.issues().contains("BranchNoRoom"), "case-D unexpected refusal: {}", a.issues());
+        }
+    }
+}

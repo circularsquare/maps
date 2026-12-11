@@ -920,14 +920,37 @@ pub(super) fn link_pick(net: &Network, r: &Resolved, out: &[Pi], pick: Option<Tr
 /// T-3956: a route this few metres off its start's heading 200 m out runs straight on.
 pub(super) const STRAIGHT_ON_M: f64 = 1.0;
 
+/// T-6183 (R66): true when a route of `tracks` tracks leaving plain joint `j` toward `toward` would join only loose
+/// tracks across `j` (`bundle_pick` slots have no `has_track_partner`), so it carries on rather than branching.
+fn joins_only_loose_tracks(net: &Network, j: u32, toward: (f64, f64), pick: Option<TrackPick>, tracks: u8) -> bool {
+    if !net.node_ok(j) || tracks == 0 {
+        return false;
+    }
+    let (jx, jy) = (net.node_x[j as usize], net.node_y[j as usize]);
+    let (dx, dy) = (toward.0 - jx, toward.1 - jy);
+    if dx.hypot(dy) <= 1e-9 {
+        return false;
+    }
+    let th = dy.atan2(dx);
+    let aim = pick.and_then(|pk| pick_aim_at_node(net, j, th, pk));
+    let picked = pick.map(|pk| (pk.piece, pk.key, pk.key2));
+    let Some(bp) = net.bundle_pick(j, th, tracks as usize, aim, 0.0, picked, false) else {
+        return false;
+    };
+    if pick.is_some_and(|pk| bp.slots.iter().all(|s| s.edge != pk.piece)) {
+        return false;
+    }
+    !bp.slots.is_empty() && bp.slots.iter().all(|s| !net.has_track_partner(s.edge, s.w, s.slot))
+}
+
 /// T-5172 / T-5173 / T-5232 / T-6170 (E29): `branch_end` — a station node takes no junction, and a turnout cannot sit
 /// on a platform or on a station's spread curve (R59), so a click anywhere inside a station's reach on the branching
 /// track(s) (platform + `PLAT_TURNOUT_CLEAR`, or a stored push's S-curve + `PLAT_TURNOUT_CLEAR`, including a plain joint
 /// inside it) moves to the nearest point past that reach on the side `toward` lies (or a plain joint within `JOINT_SNAP`
 /// of that), or carries on from a track end short of it. When branching fewer tracks than a bundle piece has, anchors
 /// with no platform or push on the branching slot(s) are ignored, while node stations on other slots keep only the 1 m
-/// physical node-station margin. A station at the end of its track, clicked on its node or with `toward` out past that
-/// end, is extended as it is. Any other end is unchanged.
+/// physical node-station margin. A piece joining only loose tracks at a plain joint carries on. A station at the end of
+/// its track, clicked on its node or with `toward` out past that end, is extended as it is. Any other end is unchanged.
 pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Option<TrackPick>, tracks: u8) -> Result<(End, Option<(f64, f64)>), Issue> {
     let station = |n: u32| net.node_ok(n) && net.platform_len(n) > 0 && net.node_ports[n as usize].n > 0;
     let branch_slots = |e: u32, s: f64| -> Option<Vec<usize>> {
@@ -1112,6 +1135,9 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
             (n, owner, (sx, sy), e_out, s_out, fwd_out)
         }
         End::Node(j) if net.node_ok(j) && net.platform_len(j) == 0 && net.node_ports[j as usize].n == 2 && net.node_ports[j as usize].side[0] != net.node_ports[j as usize].side[1] => {
+            if joins_only_loose_tracks(net, j, toward, pick, tracks) {
+                return Ok((end, None));
+            }
             let ends = net.node_ports[j as usize].ends();
             let incident: Vec<(u32, f64)> = ends
                 .iter()
@@ -1135,6 +1161,14 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
             }
         }
         End::Edge { e, x, y } if net.edge_ok(e) => {
+            if let End::Node(j) = split_room(net, end, toward) {
+                if net.node_ports[j as usize].n == 2
+                    && net.node_ports[j as usize].side[0] != net.node_ports[j as usize].side[1]
+                    && joins_only_loose_tracks(net, j, toward, pick, tracks)
+                {
+                    return Ok((end, None));
+                }
+            }
             let (s, _) = net.project(e, x, y);
             let Some((m, owner, lo, hi, _)) = hit_on_edge(e, s, None) else { return Ok((end, None)) };
             match slide_from_edge(e, s, m, owner, lo, hi) {

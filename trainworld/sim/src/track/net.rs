@@ -1046,7 +1046,7 @@ pub enum Issue {
     PlatformsThere { node: u32 },
     /// T-3976: station `node`'s platforms between tracks have no room to push them apart (`Network::station_spread`).
     NoRoomToSpread { node: u32 },
-    /// T-6170: a turnout or narrowing a station's pushed track meets on its curve (R59).
+    /// T-6170: a turnout a station's pushed track meets on its curve (R59).
     StationCurve { node: u32 },
     /// T-4864: moving a station would stretch an existing passage past `PASSAGE_MAX_M`.
     PassageTooLong { a: u32, b: u32 },
