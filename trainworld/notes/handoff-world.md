@@ -5,7 +5,7 @@ Updated: 2026-12-10 18:10 (local clock, UTC-5)
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run once after any resume or takeover so queue and worker
-messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 20** (since ~20:10; orch 18 done).
+messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 2** (since ~02:15 12-11; was standby A).
 Older history: git log of this file.
 
 ## Running workers (one line each)
@@ -19,6 +19,11 @@ Older history: git log of this file.
 - 02:08 t2297-ru-plan failed: urb, khy, boy are Dagestan-wave rows (gated, no join) AND census rows; plan_edit and
   --rebuild refuse gated rows. Added t3033-ru-join (Russia's join now, ~1 h), t2297-ru-plan after it (forgotten, so
   it reruns), then t2297-ru (~5 h). Cost: one extra Russia join. Tell her (her 12-10 fold rule missed this overlap).
+- 03:16 t3033-bd-w2 (Cumilla) faulted at cha-bd's join: members without res-9 copies (missed widening). Held; runner
+  restarted 03:17 (cmd pid 9100), t3033-ru-join running. Res-9 gaps (artifacts/trainworld/scratch/resgap/
+  resgap-2026-12-11.md): ru-join, t2297-ru, th, vn clean; bd-w2 widened to all 141 BD rows, after t2297-ru (~10 h);
+  t2869-jak held (143 missing; widening needs png before tak, daytime planning); t4687-pe-build widens to every PE row
+  after its replan (ids change).
 - 00:18 t3033-ru-w1 (Dagestan wave 1) running; look at 5 min and 2 h.
 - t5933 (T-5933, Neon, started 21:59): res-9 and pair files to data/built/. Reported 22:4x (r-53a0ac64: 280 tests ok,
   move.py --dry clean). Opus review: fix then land (artifacts/trainworld/t5933/opus-review.md); findings 1-4 fixed

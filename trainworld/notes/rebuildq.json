@@ -4582,7 +4582,7 @@
     {
       "id": "t3033-bd-w2",
       "task": "T-6050",
-      "what": "com (Cumilla) built again with all 7 units of Feni Sadar, then the join for BGD and a freeze",
+      "what": "com (Cumilla) built again with all 7 units of Feni Sadar, widened to all 141 rows of Bangladesh's unit cha-bd (140 had no res-9 copy since 12-07), then the join for BGD and a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -4590,7 +4590,7 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "com",
+        "dha,com,cha,sav,brh,kis,syl,khu,tku,blc,jld,isw,net,hlh,tgl,jhl,ksd,rnm,ptu,smj,ckx,moh,ktw,aby,grd,pbn,plb,sfq,dis,mhp,jma,rnp,mps,klj,mpx,gpa,sfs,ism,daq,rjb,sjg,cdn,bcy,bgj,kgm,ghl,bcz,myh,sft,bdb,prh,ful,nto,gma,bgd,bdc,gbi,crf,cxs,sfu,hbi,mdf,noo,adg,rji,bmi,nrr,mgd,gff,mlz,bza,ull,mhh,bdd,spa,kgc,llp,ppu,sgj,sfv,clr,llm,mdg,bpr,mdj,nlp,bdf,crh,nge,sfw,pkg,gng,sfy,jhd,gsa,sfz,pjp,mpa,sjr,moj,sgf,hti,pch,hrn,bdg,bdj,nwg,lln,gdg,fad,jop,fen,gib,zai,nru,tkn,gwi,fub,bdk,bmp,sym,cka,bgt,sgk,kbt,rmg,trh,dej,aug,mkg,sjp,kgj,mhl,sgp,nio,kmg,swp,sgq,bjo,nkl,fug",
         "--rebuild",
         "T-3033",
         "--jobs",
@@ -4606,10 +4606,11 @@
       "locks": "own",
       "backup": false,
       "after": [
-        "t3033-bd-w1"
+        "t3033-bd-w1",
+        "t2297-ru"
       ],
-      "est_min": 30,
-      "note": "rebuilds Cumilla with Feni Sadar's land; backup is t3033-bd-w1's; exit 3 names the restore.py undo"
+      "est_min": 600,
+      "note": "rebuilds Cumilla with Feni Sadar's land; backup is t3033-bd-w1's; exit 3 names the restore.py undo. 12-11 03:16 faulted at cha-bd's join (140 members without res-9 copies); widened by world data orch 17 from artifacts/trainworld/scratch/resgap/resgap-2026-12-11.md; after Russia's census rebuild"
     },
     {
       "id": "t5059-in-plan",
@@ -5444,6 +5445,7 @@
     },
     {
       "id": "t2869-jak",
+      "hold": "world data orch 17 12-11 03:40: its unit sur-id has 143 members without res-9 copies (artifacts/trainworld/scratch/resgap/resgap-2026-12-11.md); widening needs the png-before-tak order of t3033-id-w1/w2 (Kota Banjar moves), daytime planning",
       "task": "T-2869",
       "what": "Jakarta built again so its zone takes the port islands off Tanjung Priok and Kamal Muara, then the join for its group, the market and a freeze",
       "kind": "rebuild",
