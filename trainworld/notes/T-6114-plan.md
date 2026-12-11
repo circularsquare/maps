@@ -1,5 +1,11 @@
 # T-6114 plan: one end picker for building and the preview (T-5881 landing 3)
 
+**Call made mid-build (orchestrator 8, 12-11 ~10:20, from the code-written review
+artifacts/trainworld/claude-reviews/t6114b-code-written.md finding 2, Opus):** "joined" has one meaning in `ends.rs`,
+paired or hand-linked (R8, the module's own definition): `opened_spreads`' `connects_key` reads the same `node_at`
+pairs as end placement, not moves, so a pushed track paired with a laid end is re-spread or refused instead of left
+with a gap the size of the push.
+
 **Call made mid-build (orchestrator 2, 05:05): the plan's fallback landing.** Removing the pins broke more than the
 off-centre double (stop rule): t5400 (T-6080's copied ways leave a slot with no move across, so `end_target` keeps the
 old offset), t5447 (busways skip `end_eases`), and a 0.30 m lead at Tallinn node 433. This landing keeps the pins and
