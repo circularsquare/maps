@@ -785,13 +785,13 @@ def build(a):
     # T-2424: every place is searched from (its search gives its partners' zones' detours towards
     # it), again when a partner within ZONE_MAX_KM is new or its zones moved (a farther one's pair
     # comes from its own search)
-    zh = lambda t: zones[t][2] if t in zones else ""
+    zh = {k: z[2] for k, z in zones.items()}
     near_ = lambda k, t: gc_km((rows[k]["lon"], rows[k]["lat"]), (rows[t]["lon"], rows[t]["lat"])) <= ZONE_MAX_KM
 
     def stale(k, t):
         if t not in cache[k]:
             return near_(k, t) or (k not in cache.get(t, {}) and t not in run_new)
-        return cache[k][t] is not None and cache[k][t][4] != zh(t) and near_(k, t)
+        return cache[k][t] is not None and cache[k][t][4] != zh.get(t, "") and near_(k, t)
     run_new = {k for k, ts in tg.items() if ts and k not in cache}
     run = {k for k, ts in tg.items() if ts and (k not in cache or any(stale(k, t) for t in ts))}
     log(f"{len(cache)} places cached, {len(run)} to route")
@@ -822,17 +822,18 @@ def build(a):
                     cache[sid] = res
                 done += ns
                 log(f"tile {key}: {ns} places, window {shape[0]}x{shape[1]}, {secs} s ({done}/{len(run)})")
-    write_table(rows, tg, cache, Path(a.out), max(a.zone_q, ZONE_Q_MIN))
+    write_table(rows, tg, cache, zh, Path(a.out), max(a.zone_q, ZONE_Q_MIN))
 
 
-def write_table(rows, tg, cache, out: Path, zone_q=ZONE_Q_MIN):
+def write_table(rows, tg, cache, zh, out: Path, zone_q=ZONE_Q_MIN):
+    """zh: each place's current zone hash (zone_centres'; absent for a place without usable zones)."""
     ids = sorted(rows, key=lambda k: rows[k]["place"])
     pos = {k: i for i, k in enumerate(ids)}
     per = [[] for _ in ids]
     ferries = []
     groups = []
     q = lambda r: int(max(-127, min(127, round(64 * math.log(r)))))
-    stats = {"pairs": 0, "missing": 0, "ferry": 0, "zones": 0}
+    stats = {"pairs": 0, "missing": 0, "ferry": 0, "zones": 0, "old zones": 0}
     for k in ids:
         for t in tg[k]:
             if pos[t] <= pos[k]:
@@ -843,7 +844,15 @@ def write_table(rows, tg, cache, out: Path, zone_q=ZONE_Q_MIN):
                 continue
             # each place's zones towards the other, from the other's search
             for src, z in ((t, k), (k, t)):
-                zq = [e for e in (cache.get(src, {}).get(z) or [None] * 6)[5] or [] if max(abs(e[1]), abs(e[2])) >= zone_q]
+                e = cache.get(src, {}).get(z)
+                if not e or not e[5]:
+                    continue
+                # the detours index z's zones as they were at the search (hash e[4]); stale() re-searches only
+                # pairs within ZONE_MAX_KM, so a farther pair can keep an older zoning's indices
+                if e[4] != zh.get(z, ""):
+                    stats["old zones"] += 1
+                    continue
+                zq = [d for d in e[5] if max(abs(d[1]), abs(d[2])) >= zone_q]
                 if zq:
                     groups.append((pos[z], pos[src], zq))
                     stats["zones"] += len(zq)
@@ -886,7 +895,8 @@ def write_table(rows, tg, cache, out: Path, zone_q=ZONE_Q_MIN):
             buf += struct.pack("<Hbb", zk, qt, qk)
     shared_lock.write_atomic(out, buf)
     log(f"wrote {out}: {stats['pairs']} pairs ({stats['ferry']} with a ferry, {stats['missing']} unrouted), "
-        f"{stats['zones']} zone detours in {len(groups)} groups ({stats.get('dense', 0)} dense), {len(buf) / 1e6:.2f} MB")
+        f"{stats['zones']} zone detours in {len(groups)} groups ({stats.get('dense', 0)} dense; {stats['old zones']} "
+        f"searches' detours skipped, of a place's older zones), {len(buf) / 1e6:.2f} MB")
 
 
 def main():
