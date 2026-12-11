@@ -148,9 +148,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6005 [P3] {L:ridership-checks} Faster exp in the zone-opening draws
   - Context: T-5984 made opening a zone's data about 0.7-1.0 s slower on NYC: about 76 extra draws per home cell, 4.1M per open (artifacts/trainworld/review/t5984-open-cost-2026-12-09.md). Swapping the draw's exp for fast_exp gets back maybe 15-25%; figures move about 1e-4; no memory change. About 30-45 min, then one perf_bench NYC run.
   - Goal: Opening a zone's data takes less time, with no figure a player could see move
-- T-6165 [P2] {L:frame-rate} Riders walking between platforms move smoothly (taking, 2026-12-11, agent t6165)
-  - Context: Her 12-11 at Times Sq: only the small grey dots of riders walking between platforms look jittery, like a low frame rate, and only after about 0.2 s with no input and with Show trains off. With trains on, or while she moves the map, they are smooth. Diagnosis in notes/T-6165.md.
-  - Goal: Walking riders move as smoothly idle as while she pans, with trains on or off
 - T-1503 [P3] {L:demand-ideas} {after:the rebuild queue} Superholiday rush on networks past 8,000 stations
   - Context: Past about 8,000 stations the longer trips go unleaned. The old table is gone since T-1545, so lifting the gate only costs time.
   - Other: Notes: notes/T-264.md
@@ -640,10 +637,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split from T-6148's plan (12-11): her a-35 answer, one ease per ribbon change shared by every line (store once), so lines leave a ribbon together where tracks splay (Times Sq ends). Edits ribbonSlots lineSlots and sweepKnots, which T-6147 is changing now. Plan after T-6147's Times Sq sheet shows what is left: her 12-11 on that sheet, "still seeing a little yellow line wiggle" (artifacts/trainworld/review/her-tsq-yellow-wiggle.png); the planner says first whether it is this or a separate cause. About 90-120 min, Opus.
   - Goal: Where a ribbon changes, every line in it eases over the same stretch, so no line wanders off on its own
   - Other: notes/T-6148-plan.md; notes/sidebyside-loops-2026-12-11.md
-- T-6148 [P2] {L:track-rework} A ribbon doesn't swap its lines and swap back (taking, 2026-12-11, agent t6148)
-  - Context: Her 12-11 W 4th St zig-zag (artifacts/trainworld/review/t6147-w4th.png, 66 swaps on master and T-6147 alike): the ribbon order goes E C A B D F, then E B D C A F from about 160 to 360 m, and back by 420 m; likely track F crossing C/A twice within COINCIDE_M. Her: "not swap their positions if they would swap back very quickly after". The Times Sq gap itself is T-6147's (notes/tsq-gaps-2026-12-11.md). Plan (notes/T-6148-plan.md): the flip is a three-way ranking tie that a track counted twice near piece joints tips; each lowest line's track counts once, and 0.4.7's 200 m rule (steadyBeside) covers the rest. The shared ease moved to T-6163. About 30-40 min, Sonnet.
-  - Goal: A ribbon's order changes only where a track joins or leaves it
-  - Other: notes/sidebyside-loops-2026-12-11.md
+- T-6164 [P2] {L:track-rework} Bundled lines weigh as much as a lone line (taking, 2026-12-11, agent t6164)
+  - Context: Her 12-11 boblovespi save: two high-speed lines share Fanwood to Plainfield, and that stretch looks much thinner and lighter than where each runs alone, most at medium-far zoom; she calls today's a strong overshoot. Likely the gap between bands, or bands under half a lone line's width at low zoom. About 30-45 min.
+  - Goal: Two bundled lines together look about as heavy as one lone line at every zoom
+  - Other: notes/T-6164.md
+- T-6166 [P2] {L:track-rework} {after:T-6163} Lines join a bundle right beside it at every zoom
+  - Context: Her 12-11: an ease into a bundle starts and stops at fixed world points, but the bundle's width changes with zoom, so zoomed in the joining line sits too far and zoomed out it overlaps (LIRR N). Ease knots are stored in metres; needs a new band format or shader path. Also: 6 swap-backs within 200 m on her day-506 save, from fitGroups judging fit at zoom 15 (T-6148's review). Design round first; about 2-3 h.
+  - Goal: A line easing into or out of a bundle lands right beside it at every zoom
+  - Other: notes/T-6163-plan.md (top)
+- T-6167 [P2] {L:track-rework} Map badges win the click over lines and track (taking, 2026-12-11, agent t6167)
+  - Context: Her 12-11: a flat junction badge is almost impossible to click; clicks keep selecting the line or track under it. Badges are small and nearly always sit on other things, so a click on a badge should pick the badge first. Check every badge kind the map draws, not only flat junctions.
+  - Goal: A click on any map badge selects that badge, whatever lies under it
 - T-6168 [P2] {L:track-rework} Zoomed out, the delete tool picks the station first (taking, 2026-12-11, agent t6168)
   - Context: Her 12-11: with single track deletion, the delete tool picks a single track over a station, even with the pointer right on the station dot when zoomed out, so she has to switch modes. Zoomed in (station boxes shown) track first is fine; zoomed out past the boxes, the station should win. Likely the same pick order as T-6167.
   - Goal: Zoomed out past station boxes, the delete tool deletes the station under the pointer
@@ -658,19 +662,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6171 [P2] {L:track-rework} Hovering stops doesn't queue up slow path reads
   - Context: From T-6123's Opus review: hoverStop (app/src/map/lineToolAhead.ts) starts a clickPath read for each stop hovered and never cancels it; on NYC line 1 each takes 0.24-0.76 s since every platform is now priced, so moving across several stops queues seconds of reads before the one under the pointer. About 30 min.
   - Goal: Only the stop under the pointer is priced; moving on cancels the read for the last one
-- T-6150 [P2] {L:track-rework} {after:T-6146} Tracks of different counts meet without crossing
-  - Context: From T-6146's plan: besides single-to-double links, a triple meeting a double (her Helsinki node 504, every track to every track) and a quad meeting a triple and a double (692/693) draw crossing marks that aren't pieces. Her 12-11: only real crossovers may look like crossovers. Plan notes/T-6150-plan.md (about 90 min, Neon); its open gap, one wide piece splitting into several narrower ones at a node with no stored pairs, she wants covered too (12-11: "hopefully we can try to get drawing working in those other cases"): build it in this run if it fits, else report it as left.
-- T-6164 [P2] {L:track-rework} Bundled lines weigh as much as a lone line
-  - Context: Her 12-11 boblovespi save: two high-speed lines share Fanwood to Plainfield, and that stretch looks much thinner and lighter than where each runs alone, most at medium-far zoom; she calls today's a strong overshoot. Likely the gap between bands, or bands under half a lone line's width at low zoom. About 30-45 min.
-  - Goal: Two bundled lines together look about as heavy as one lone line at every zoom
-  - Other: notes/T-6164.md
-- T-6166 [P2] {L:track-rework} {after:T-6163} Lines join a bundle right beside it at every zoom
-  - Context: Her 12-11: an ease into a bundle starts and stops at fixed world points, but the bundle's width changes with zoom, so zoomed in the joining line sits too far and zoomed out it overlaps (LIRR N). Ease knots are stored in metres; needs a new band format or shader path. Also: 6 swap-backs within 200 m on her day-506 save, from fitGroups judging fit at zoom 15 (T-6148's review). Design round first; about 2-3 h.
-  - Goal: A line easing into or out of a bundle lands right beside it at every zoom
-  - Other: notes/T-6163-plan.md (top)
-- T-6167 [P2] {L:track-rework} Map badges win the click over lines and track (taking, 2026-12-11, agent t6167)
-  - Context: Her 12-11: a flat junction badge is almost impossible to click; clicks keep selecting the line or track under it. Badges are small and nearly always sit on other things, so a click on a badge should pick the badge first. Check every badge kind the map draws, not only flat junctions.
-  - Goal: A click on any map badge selects that badge, whatever lies under it
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
