@@ -576,7 +576,7 @@ impl Network {
         let ways = tracks.ways(self.right_hand);
         let runs = |r: &super::super::tracks::TrackRec| {
             let s = tracks.slot_of(r.key).map_or(0, usize::from);
-            if !planned && tracks.holds(s) { WAY_AB | WAY_BA } else { ways[s] }
+            if !planned && tracks.holds(s) { WAY_AB | WAY_BA } else { ways[s] | r.opened }
         };
         for (k, &d) in slots.iter().enumerate() {
             if one == 0 || one as usize == k + 1 {

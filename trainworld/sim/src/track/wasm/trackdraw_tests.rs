@@ -33,7 +33,7 @@ pub(super) fn four_tracks() -> (TrackApi, [u32; 2], [u32; 3]) {
     for &p in &quads {
         let mut d = a.w.net.edge_data(p).unwrap();
         let both = WAY_AB | WAY_BA;
-        d.tracks = Tracks::from_recs([both, both, WAY_AB, WAY_BA].iter().enumerate().map(|(s, &way)| TrackRec { key: s as u8, way, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
+        d.tracks = Tracks::from_recs([both, both, WAY_AB, WAY_BA].iter().enumerate().map(|(s, &way)| TrackRec { key: s as u8, way, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
         assert_eq!(a.run(Op::Edge { id: p, data: Some(d) }), 0, "{}", a.issues());
     }
     assert_eq!(a.construct_all(), 0, "{}", a.issues());

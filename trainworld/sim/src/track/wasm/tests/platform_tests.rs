@@ -433,6 +433,7 @@ fn t5789_platform_continues_matches_r41_and_r42() {
         planned: false,
         held: false,
         set: true,
+        opened: 0,
         off: None,
     });
     d.tracks = d.tracks.laid_beside(recs);

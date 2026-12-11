@@ -356,20 +356,25 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   (`leg_heading`), served once a round trip. A single track joined to such a double reads the joined track's real way (`join_away` /
   `link_vote`, and `join_for_end` when set one way), with the edit's own line pass (T-5417) checking lines on affected singles in the same
   edit (T-4039). Removing one track names it by slot and keeps the other's way; a station on a piece made single keeps both platforms on the surviving track (`anchor_followed`, T-5041). T-4797, T-5041: on a piece of 3 or more (or taking 2 out at once) the others keep their keys, ways and joins (`Tracks::without`); a station on its home piece keeps every surviving platform by key (one left with none re-lays onto the surviving tracks).
-  **Stored ways and lay-time copying on 2+ tracks** (R55, T-6080, T-6082, T-6108, `net/conns.rs` `carried_ways`,
-  `world/reroute.rs` `end_ops`): every track on a piece of 2 or more stores its way once in `TrackRec::way` (`0` = the
-  count's default) and is either set by the player (`TrackRec::set`: placing arrow, the switch, Reverse, or an exact-stop
-  flip; way `0` resets to default and clears `set`) or automatic. A single track holds no `set` flag; its stored `way != 0`
-  is its mark, and automatic singles still work their direction out after edits (`ways.rs`). When a 2+ stroke is laid,
+  **Stored ways and lay-time copying on 2+ tracks** (R55, D5, T-6080, T-6082, T-6108, T-6119, `net/conns.rs` `carried_ways`,
+  `world/reroute.rs` `end_ops`, `close_ops`): every track on a piece of 2 or more stores its laid way once in
+  `TrackRec::way` (`0` = the count's default) and is either set by the player (`TrackRec::set`: placing arrow, the
+  switch, or Reverse; way `0` resets to default and clears `set` and `opened`) or automatic. Clicking an exact stop
+  against an automatic 2+ track's direction opens that direction along its corridor in `TrackRec::opened` without
+  setting the track; `Tracks::run_ways` ORs `opened` into the laid way, and `close_ops` clears unused opening bits
+  after forward edits once no live rail line's path, return path, or pinned exact stop uses them. A single track holds
+  no `set` flag or `opened` bits; its stored `way != 0` is its mark, and automatic singles still work their direction
+  out after edits (`ways.rs`). When a 2+ stroke is laid,
   `bundle_widen` pairs outer tracks by place alone, and `end_ops` copies stored ways onto unset slots from the drawn-from
   end (else drawn-to end) all-or-nothing when every slot at that end meets a unique continuation partner (bare end or
   widening, never a split, fork or junction; a single gives its way only when stored one-way), clearing partners so
-  `Tracks::repair` re-pairs by the bracket rule. After laying, only a player act changes a 2+ track's way. Odd `n >= 3`
+  `Tracks::repair` re-pairs by the bracket rule. After laying, only a player act changes a 2+ track's laid way. Odd `n >= 3`
   bundles default to the middle track (`n / 2`) running both ways (`[Westbound, Two-way, Eastbound]` on 3-track, T-5140).
   From TWT7 body level 13 a double's tracks also carry `SET_BIT` (below 13, a non-default double track loads as set);
   from body level 14 (`LAID_BODY_LEVEL`) 3+ tracks keep their stored ways directly, and saves at body levels 11-13 run
   `Network::store_old_votes` (`bundle_ways.rs`) once on load to store what their unset 3+ tracks ran and pin any
-  single-track group whose Pass-1 way would change.
+  single-track group whose Pass-1 way would change; from body level 15 (`OPEN_BODY_LEVEL`) a track's joins carry
+  `OPEN_BIT..OPEN_BIT + 2` for `TrackRec::opened`.
   Route searches
   (`route_cycle`, `loop_back`) and `check_line` skip an entry against the way (`Network::dir_ok`).
   An edit that changes a run's way moves each line it left running against it through its same stops
@@ -1623,7 +1628,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   starts from this). The kept return goes, so it is routed to the pick. A line's end has buttons only on the side its
   trains arrive by, as it holds one pick. A buffer-stop terminal with several platforms has them too. The side is
   weighed again on later edits as any one-way stop the player set (above), so a platform whose trains would have to
-  turn back more is served by the other. T-5140: in exact stops mode, `by_track` through stations on multi-track bundles keep unassigned tracks flexible with `2n` buttons (`platform_sides_for`, `exact_places_for_side`); clicking an unassigned opposite-direction button adjusts that track along its corridor (`corridor_trace`, flipping when unoccupied and another track carries the opposite way, else upgrading to two-way) atomically in the same undoable edit, and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.
+  turn back more is served by the other. T-5140, D5 (T-6119): in exact stops mode, `by_track` through stations on multi-track bundles keep automatic tracks flexible with `2n` buttons (`platform_sides_for`, `exact_places_for_side`); clicking an opposite-direction button on an automatic track opens that direction along its corridor (`Network::corridor_trace`, `TrackRec::opened`, without setting `TrackRec::set`) atomically in the same undoable edit and closes it once no line uses it (`close_ops`), and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.
 - **Platform picks** (T-4772, T-4910, stage 2b of notes/T-4758.md; `track/platgoal.rs`): at a station whose platforms name
   their tracks, a line keeps, per stop (or stand-in (`RunStop::serves`), or exact return stop) and side its trains arrive
   by where two or more platforms serve that way, the platform they stop at (the run stop's `place`, saved as the run stop's

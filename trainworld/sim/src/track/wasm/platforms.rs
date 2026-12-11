@@ -73,7 +73,8 @@ fn place_flexible(net: &Network, s: u32, side: u8, place: u8) -> bool {
     }
     recs.len() >= 2
         && !rec.set
-        && corridor_trace(net, e, slot as u8)
+        && net
+            .corridor_trace(e, slot as u8)
             .iter()
             .all(|&(p, sl, _)| !net.edge_recs[p as usize].recs()[sl as usize].set)
 }
@@ -81,45 +82,6 @@ fn place_flexible(net: &Network, s: u32, side: u8, place: u8) -> bool {
 /// T-5140: all platform places at `by_track` station `s` shown for `side` (0 or 1) on an exact line.
 fn exact_places_for_side(net: &Network, s: u32, side: u8) -> Vec<u8> {
     net.station_places(s).into_iter().filter(|&p| place_flexible(net, s, side, p)).collect()
-}
-
-/// T-5140: trace track `slot` of multi-track piece `e` along its corridor, walking through both plain 2-port joints
-/// and crossover turnouts (nodes where exactly one same-count piece continues on the opposite side), stopping at real
-/// branches or track-count changes. Returns `(piece, slot, walked_ab)` like `Network::track_trace`.
-fn corridor_trace(net: &Network, e: u32, slot: u8) -> Vec<(u32, u8, bool)> {
-    let k = if net.edge_ok(e) { net.edge_tracks[e as usize] } else { 0 };
-    if k < 2 || slot >= k {
-        return vec![];
-    }
-    let mut seen = std::collections::HashSet::from([e]);
-    let (mut ahead, mut behind) = (vec![(e, slot, true)], vec![]);
-    for back in [false, true] {
-        let (mut cur, mut fwd, left) = (e, !back, if back { k - 1 - slot } else { slot });
-        loop {
-            let n = net.end_node(cur, fwd as u32) as usize;
-            let p = &net.node_ports[n];
-            let here = cur << 1 | fwd as u32;
-            let Some(mine) = p.find(cur, fwd as u32) else { break };
-            let my_side = p.side[mine];
-            let mut cands = (0..p.n as usize).filter_map(|j| {
-                let c = p.end[j];
-                let q = c >> 1;
-                (c != here && p.side[j] != my_side && net.edge_ok(q) && net.edge_tracks[q as usize] == k).then_some(c)
-            });
-            let (Some(o), None) = (cands.next(), cands.next()) else { break };
-            let q = o >> 1;
-            if !seen.insert(q) {
-                break;
-            }
-            let f = o & 1 == 0;
-            let s = if f { left } else { k - 1 - left };
-            if back { behind.push((q, s, !f)) } else { ahead.push((q, s, f)) }
-            (cur, fwd) = (q, f);
-        }
-    }
-    behind.reverse();
-    behind.extend(ahead);
-    behind
 }
 
 /// T-5140: sides shown for station `s`; in exact mode, any `by_track` through station on a multi-track bundle offers
@@ -1148,7 +1110,7 @@ impl TrackApi {
         best.map(|i| cands.swap_remove(i))
     }
 
-    /// T-5140: compute track-way ops along `track_trace` when a click targets a flexible track at
+    /// T-5140, D5 (T-6119): open `want_bit` along `corridor_trace` when a click targets an automatic track at
     /// `(station, side, place)` whose current way lacks `side`.
     fn flex_way_ops_for(&mut self, station: u32, side: u8, place: u8) -> Vec<Op> {
         let net = &self.w.net;
@@ -1159,29 +1121,16 @@ impl TrackApi {
         if net.slot_ways(edge).get(slot).copied().unwrap_or(0) & want_bit != 0 {
             return vec![];
         }
-        let trace = corridor_trace(net, edge, slot as u8);
+        let trace = net.corridor_trace(edge, slot as u8);
         if trace.is_empty() {
             return vec![];
         }
         let mut pieces: Vec<(u32, EdgeData)> = vec![];
         for (p, s, fwd) in trace {
             let want_p = if fwd { want_bit } else { (WAY_AB | WAY_BA) ^ want_bit };
-            let opp_p = (WAY_AB | WAY_BA) ^ want_p;
-            let opp_dir = if opp_p == WAY_AB { 0u32 } else { 1u32 };
-            let ways_now = net.slot_ways(p);
-            if ways_now.get(s as usize).copied().unwrap_or(0) & want_p != 0 {
+            if net.slot_way(p, s as usize) & want_p != 0 {
                 continue;
             }
-            let key = net.edge_recs[p as usize].recs()[s as usize].key;
-            let opp_used = (0..net.line_count() as u32).any(|l| {
-                if !net.line_ok(l) || net.is_bus(l) || net.is_ferry(l) {
-                    return false;
-                }
-                let hit = |pe: crate::track::net::PathEntry| path_edge(pe) == p && path_key(pe) == key && path_dir(pe) == opp_dir;
-                net.line_path(l).iter().copied().any(hit) || net.back_path(l).is_some_and(|bp| bp.into_iter().any(hit))
-            });
-            let other_has_opp = ways_now.iter().enumerate().any(|(i, &w)| i != s as usize && w & opp_p != 0);
-            let new_way = if opp_used || !other_has_opp { WAY_AB | WAY_BA } else { want_p };
             let k = match pieces.iter().position(|x| x.0 == p) {
                 Some(k) => k,
                 None => {
@@ -1190,7 +1139,7 @@ impl TrackApi {
                     pieces.len() - 1
                 }
             };
-            pieces[k].1.tracks.set_slot_way(s as usize, new_way, net.right_hand);
+            pieces[k].1.tracks.recs_mut()[s as usize].opened |= want_p;
         }
         if pieces.is_empty() {
             return vec![];

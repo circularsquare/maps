@@ -127,7 +127,7 @@ fn sides(ways: &[u8], right_hand: bool) -> Vec<(u8, bool)> {
 /// track. Also the new tracks' keys and whether one went on the left (the old slots then one on).
 fn passing_tracks(net: &Network, _e: u32, d: &EdgeData, planned: bool) -> (Tracks, Vec<(u8, usize)>, bool) {
     let rh = net.right_hand;
-    let run = d.tracks.ways(rh);
+    let run = d.tracks.run_ways(rh);
     let mut all = d.tracks.ways(rh);
     let mut recs: Vec<TrackRec> = d.tracks.recs().to_vec();
     let mut keys: Vec<u8> = vec![];
@@ -135,7 +135,7 @@ fn passing_tracks(net: &Network, _e: u32, d: &EdgeData, planned: bool) -> (Track
     for (w, on_left) in sides(&run, rh) {
         let key = (0..MAX_TRACKS as u8).find(|k| d.tracks.slot_of(*k).is_none() && !keys.contains(k)).unwrap_or(0);
         keys.push(key);
-        let rec = TrackRec { key, way: w, partner: None, join: [Join::Auto; 2], end: [0; 2], planned, held: false, set: false, off: None };
+        let rec = TrackRec { key, way: w, partner: None, join: [Join::Auto; 2], end: [0; 2], planned, held: false, set: false, opened: 0, off: None };
         if on_left {
             recs.insert(0, rec);
             all.insert(0, w);

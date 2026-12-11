@@ -20,7 +20,7 @@ pub use decode::{decode, decode_at, decode_read};
 pub(crate) use decode::fold_links;
 pub use encode::{encode, encode_with_auto};
 #[cfg(test)]
-pub(crate) use encode::{encode_level12, encode_level13, encode_level7, encode_level9, encode_old};
+pub(crate) use encode::{encode_at, encode_level12, encode_level13, encode_level7, encode_level9, encode_old};
 pub use frame::convert_frame;
 
 #[cfg(test)]
@@ -255,7 +255,9 @@ const MAGIC_TWT7: &[u8; 4] = b"TWT7";
 /// set.
 /// Level 14 (T-6108): 3+ tracks keep their stored ways instead of taking them from connections; below it (levels 11-13)
 /// a load stores what unset 3+ tracks ran (`store_old_votes`).
-pub const BODY_LEVEL: u32 = LAID_BODY_LEVEL as u32;
+/// Level 15 (T-6119): a track's joins hold `OPEN_BIT..OPEN_BIT + 2`, the WAY bits an exact stop opened on an automatic
+/// 2+ track (`TrackRec::opened`).
+pub const BODY_LEVEL: u32 = OPEN_BODY_LEVEL as u32;
 /// T-4754: the first body level whose levels are in fifths. Its own number, so a landing at a body level another change
 /// took renumbers this one line (`BODY_LEVEL` follows).
 const FIFTHS_BODY: u32 = 10;
@@ -285,6 +287,10 @@ const _: () = assert!(BODY_LEVEL as u64 >= WAYS_BODY_LEVEL);
 /// The body level from which 3+ tracks keep their stored ways; levels 11-13 store their old voted ways on load (T-6108).
 const LAID_BODY_LEVEL: u64 = 14;
 const _: () = assert!(BODY_LEVEL as u64 >= LAID_BODY_LEVEL);
+/// The body level that holds exact-stop openings (`TrackRec::opened`, D5, T-6119) and their two bits in a track's joins.
+const OPEN_BODY_LEVEL: u64 = 15;
+const OPEN_BIT: u32 = SET_BIT + 1;
+const _: () = assert!(BODY_LEVEL as u64 >= OPEN_BODY_LEVEL);
 
 /// T-3953: the network bytes are in the model from before the track rework (TWT4, TWT5, TWT6), which a load converts.
 pub fn is_old_model(bytes: &[u8]) -> bool {
@@ -501,7 +507,7 @@ fn tracks_in(read: &[(u8, Option<u8>)], right_hand: bool, unknown: &mut usize) -
             if way == 0 || partner.is_some_and(|p| p as usize >= n) {
                 *unknown += 1;
             }
-            TrackRec { key: s as u8, way, partner: partner.filter(|&p| (p as usize) < n), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, off: None }
+            TrackRec { key: s as u8, way, partner: partner.filter(|&p| (p as usize) < n), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, opened: 0, off: None }
         })
         .collect();
     let mut t = Tracks::from_recs(recs.clone());

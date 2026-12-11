@@ -329,6 +329,48 @@ impl Network {
         a[a.partition_point(|x| (x.0, x.1) < (n, side))..].iter().take_while(move |x| (x.0, x.1) == (n, side)).map(|x| x.2)
     }
 
+    /// D5 (T-6119): whether `path[a..=b]` (a maximal slice on opened track) is a terminal stub-turn leg adjacent to a
+    /// crossover or Y single that `compile_stub_turns` still allows once the opening closes.
+    pub(crate) fn is_stub_leg_without_open(&self, path: &[PathEntry], a: usize, b: usize) -> bool {
+        let rev = |p: PathEntry, q: PathEntry| path_edge(p) == path_edge(q) && path_key(p) == path_key(q) && path_dir(p) != path_dir(q);
+        let linked_single = |s: u32, w: u32, e: u32, end: u32, key: u8| -> bool {
+            if !self.edge_ok(s) || self.edge_tracks[s as usize] != 1 {
+                return false;
+            }
+            let Some(slot) = self.edge_recs[e as usize].slot_of(key).map(usize::from) else { return false };
+            let xo = self.crossover_host_chain(s).is_some();
+            let ends = self.linked_ends(s << 1 | w, 0);
+            let y = !xo && ends.len() >= 2 && ends.iter().all(|&(c, _)| c >> 1 == ends[0].0 >> 1);
+            let active = if xo { &ends[..ends.len().min(1)] } else if y { &ends[..] } else { &[] };
+            active.contains(&(e << 1 | end, slot))
+        };
+        let covers = |walk: &[PathEntry], flip_dir: bool| {
+            path[a..=b].iter().all(|&pe| {
+                let want_dir = if flip_dir { 1 - path_dir(pe) } else { path_dir(pe) };
+                walk.iter().any(|&wp| path_edge(wp) == path_edge(pe) && path_key(wp) == path_key(pe) && path_dir(wp) == want_dir)
+            })
+        };
+        if (a == 0 || rev(path[a - 1], path[a])) && b + 1 < path.len() {
+            let (last, out) = (path[b], path[b + 1]);
+            let (e, end, key) = (path_edge(last), 1 - path_dir(last), path_key(last));
+            if linked_single(path_edge(out), path_dir(out), e, end, key)
+                && self.stub_walk(e, end, key).is_some_and(|walk| covers(&walk, true))
+            {
+                return true;
+            }
+        }
+        if (b + 1 == path.len() || rev(path[b], path[b + 1])) && a > 0 {
+            let (first, inn) = (path[a], path[a - 1]);
+            let (e, end, key) = (path_edge(first), path_dir(first), path_key(first));
+            if linked_single(path_edge(inn), 1 - path_dir(inn), e, end, key)
+                && self.stub_walk(e, end, key).is_some_and(|walk| covers(&walk, false))
+            {
+                return true;
+            }
+        }
+        false
+    }
+
     /// The track of piece `path_edge(p)` keyed `path_key(p)`, whichever way it runs.
     fn key_track(&self, p: PathEntry) -> Option<TrackId> {
         self.piece_tracks(path_edge(p)).find(|&t| self.track(t).key == path_key(p))

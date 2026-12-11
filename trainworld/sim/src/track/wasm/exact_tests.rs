@@ -398,13 +398,13 @@ fn t5140_flexible_2n_exact_buttons_and_occupied_hints() {
     assert_eq!(b.w.net.slot_ways(e4)[free_w], WAY_BA, "unoccupied west track starts Westbound");
     assert_eq!(b.w.net.slot_ways(e4)[free_e], WAY_AB, "unoccupied east track starts Eastbound");
     assert_eq!(b.platform_stop(l2, sa, 1, key_e as u32), 0, "{}", b.issues());
-    assert_eq!(b.w.net.slot_ways(e4)[free_e], WAY_BA, "unoccupied east slot flipped cleanly to Westbound");
-    assert!(b.w.net.edge_recs[e4 as usize].recs()[free_e].set, "exact-flipped slot is marked set (R55)");
+    assert_eq!(b.w.net.slot_ways(e4)[free_e], WAY_AB | WAY_BA, "unoccupied east slot opened both ways");
+    assert!(!b.w.net.edge_recs[e4 as usize].recs()[free_e].set, "exact-opened slot stays automatic (D5)");
     assert_eq!(b.platform_stop(l2, sc, 0, key_w as u32), 0, "{}", b.issues());
-    // Main corridor through interior station B flipped unoccupied west slot to Eastbound; one undo restores it
+    // Main corridor through interior station B opened unoccupied west slot both ways; one undo restores it
     let e_mid = b.w.net.anchor_of(sb).unwrap().0;
-    assert_eq!(b.w.net.slot_ways(e_mid)[free_w], WAY_AB, "unoccupied west slot flipped cleanly to Eastbound");
-    assert_eq!(b.w.net.slot_ways(e_mid)[free_e], WAY_BA, "unoccupied east slot stays Westbound");
+    assert_eq!(b.w.net.slot_ways(e_mid)[free_w], WAY_AB | WAY_BA, "unoccupied west slot opened both ways");
+    assert_eq!(b.w.net.slot_ways(e_mid)[free_e], WAY_AB | WAY_BA, "unoccupied east slot stays open both ways");
     assert_eq!(b.undo(), 0, "{}", b.issues());
     let e_after_undo = b.w.net.anchor_of(sb).unwrap().0;
     assert_eq!(b.w.net.slot_ways(e_after_undo)[free_w], WAY_BA, "one undo restores slot way");
@@ -2934,26 +2934,263 @@ fn t6080_reversed_double_keeps_its_way() {
     assert!(s.a.w.net.edge_recs[s.main as usize].recs().iter().all(|r| r.set), "both tracks stay set");
 }
 
-/// T-6082 (R55): an exact click flips an automatic double track and marks it set.
+/// T-6119 (D5): an exact-stop click against an automatic track opens that direction without setting it.
 #[test]
-fn t6080_exact_flip_sets_the_track() {
-    use crate::track::compile::WAY_AB;
+fn t6119_exact_stop_opens_without_setting() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+
+    for rh in [true, false] {
+        let mut s = crate::track::wasm::test_util::scenes::double_line();
+        assert_eq!(s.a.remove_line(s.line), 0, "{}", s.a.issues());
+        if !rh {
+            s.a.w.net.right_hand = false;
+            s.a.w.reload();
+        }
+        let orig = s.a.w.net.slot_ways(s.main);
+        let want_side: u8 = if orig[0] == WAY_AB { 1 } else { 0 };
+        let want_bit = if want_side == 0 { WAY_AB } else { WAY_BA };
+        let k0 = s.a.w.net.edge_recs[s.main as usize].recs()[0].key;
+
+        let l = s.a.new_line_id();
+        assert_eq!(s.a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "Exact".into()), 0, "{}", s.a.issues());
+        assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
+        assert_eq!(s.a.platform_stop(l, s.mid, want_side as u32, k0 as u32), 0, "{}", s.a.issues());
+
+        let r0 = s.a.w.net.edge_recs[s.main as usize].recs()[0];
+        let r1 = s.a.w.net.edge_recs[s.main as usize].recs()[1];
+        assert_eq!(s.a.w.net.slot_ways(s.main)[0], WAY_AB | WAY_BA, "rh={rh}: slot 0 runs both ways");
+        assert!(!r0.set, "rh={rh}: slot 0 stays unset");
+        assert_eq!(s.a.w.net.edge_recs[s.main as usize].ways(rh)[0], orig[0], "rh={rh}: laid way unchanged");
+        assert_eq!(r0.opened, want_bit, "rh={rh}: opened holds the clicked bit");
+        assert_eq!(s.a.w.net.slot_ways(s.main)[1], orig[1], "rh={rh}: slot 1 unchanged");
+        assert!(!r1.set && r1.opened == 0, "rh={rh}: slot 1 record unchanged");
+    }
+}
+
+/// T-6119 (D5): moving stops off an opened track closes it once no line uses it; undo reopens, redo closes;
+/// deleting the sole using line closes it too.
+#[test]
+fn t6119_corrected_stop_closes_it() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+
+    for rh in [true, false] {
+        let mut s = crate::track::wasm::test_util::scenes::double_line();
+        assert_eq!(s.a.remove_line(s.line), 0, "{}", s.a.issues());
+        if !rh {
+            s.a.w.net.right_hand = false;
+            s.a.w.reload();
+        }
+        let orig = s.a.w.net.slot_ways(s.main);
+        let want_side: u8 = if orig[0] == WAY_AB { 1 } else { 0 };
+        let (k0, k1) = (
+            s.a.w.net.edge_recs[s.main as usize].recs()[0].key,
+            s.a.w.net.edge_recs[s.main as usize].recs()[1].key,
+        );
+
+        let own_side = 1 - want_side;
+        let (own_term, opp_term) = if want_side == 0 { (s.west, s.east) } else { (s.east, s.west) };
+
+        let make_exact = |api: &mut TrackApi, name: &str| {
+            let l = api.new_line_id();
+            assert_eq!(api.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, name.into()), 0, "{}", api.issues());
+            assert_eq!(api.set_line_exact(l, true), 0, "{}", api.issues());
+            assert_eq!(api.platform_stop(l, own_term, own_side as u32, k0 as u32), 0, "{}", api.issues());
+            assert_eq!(api.platform_stop(l, s.mid, want_side as u32, k0 as u32), 0, "{}", api.issues());
+            assert_eq!(api.platform_stop(l, opp_term, want_side as u32, k0 as u32), 0, "{}", api.issues());
+            l
+        };
+        let l49 = make_exact(&mut s.a, "49");
+        let l50 = make_exact(&mut s.a, "50");
+        assert_eq!(s.a.w.net.slot_ways(s.main)[0], WAY_AB | WAY_BA, "rh={rh}: slot 0 opened");
+
+        // Move line 49's wrong-way stops to slot 1: line 50 still runs slot 0, so slot 0 stays open.
+        for st in [s.mid, opp_term] {
+            assert_eq!(s.a.platform_stop(l49, st, want_side as u32, k1 as u32), 0, "{}", s.a.issues());
+        }
+        assert_eq!(s.a.w.net.slot_ways(s.main)[0], WAY_AB | WAY_BA, "rh={rh}: stays open while line 50 uses it");
+
+        // Move line 50's wrong-way stops to slot 1: nobody uses slot 0's opened direction anymore -> closes back to laid way.
+        for st in [s.mid, opp_term] {
+            assert_eq!(s.a.platform_stop(l50, st, want_side as u32, k1 as u32), 0, "{}", s.a.issues());
+        }
+        let r0 = s.a.w.net.edge_recs[s.main as usize].recs()[0];
+        assert_eq!(s.a.w.net.slot_ways(s.main)[0], orig[0], "rh={rh}: closed back to laid way");
+        assert!(!r0.set && r0.opened == 0, "rh={rh}: unset and opened == 0");
+
+        // Undo reopens it, redo closes it again.
+        assert_eq!(s.a.undo(), 0, "{}", s.a.issues());
+        assert_eq!(s.a.w.net.slot_ways(s.main)[0], WAY_AB | WAY_BA, "rh={rh}: undo reopens");
+        assert_eq!(s.a.redo(), 0, "{}", s.a.issues());
+        assert_eq!(s.a.w.net.slot_ways(s.main)[0], orig[0], "rh={rh}: redo closes");
+
+        // Deleting a line that alone used an opening closes it.
+        let l_solo = make_exact(&mut s.a, "Solo");
+        assert_eq!(s.a.w.net.slot_ways(s.main)[0], WAY_AB | WAY_BA, "rh={rh}: solo opens slot 0");
+        assert_eq!(s.a.remove_line(l_solo), 0, "{}", s.a.issues());
+        let r0 = s.a.w.net.edge_recs[s.main as usize].recs()[0];
+        assert_eq!(s.a.w.net.slot_ways(s.main)[0], orig[0], "rh={rh}: deleting solo closes slot 0");
+        assert!(!r0.set && r0.opened == 0, "rh={rh}: solo delete leaves unset and opened == 0");
+    }
+}
+
+/// T-6119 (D5): a fresh exact line's first click (one stop, no route yet) keeps its opening after its own edit.
+#[test]
+fn t6119_one_stop_line_keeps_its_opening() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+
+    for rh in [true, false] {
+        let mut s = crate::track::wasm::test_util::scenes::double_line();
+        assert_eq!(s.a.remove_line(s.line), 0, "{}", s.a.issues());
+        if !rh {
+            s.a.w.net.right_hand = false;
+            s.a.w.reload();
+        }
+        let orig0 = s.a.w.net.slot_ways(s.main)[0];
+        let want_side: u8 = if orig0 == WAY_AB { 1 } else { 0 };
+        let want_bit = if want_side == 0 { WAY_AB } else { WAY_BA };
+        let k0 = s.a.w.net.edge_recs[s.main as usize].recs()[0].key;
+
+        let l = s.a.new_line_id();
+        assert_eq!(s.a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "OneStop".into()), 0, "{}", s.a.issues());
+        assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
+        assert_eq!(s.a.platform_stop(l, s.mid, want_side as u32, k0 as u32), 0, "{}", s.a.issues());
+        assert!(s.a.w.net.line_path(l).is_empty(), "rh={rh}: one-stop line has no path yet");
+        assert_eq!(s.a.w.net.edge_recs[s.main as usize].recs()[0].opened, want_bit, "rh={rh}: opening kept by pinned stop");
+
+        // Deleting that one-stop line closes the opening.
+        assert_eq!(s.a.remove_line(l), 0, "{}", s.a.issues());
+        assert_eq!(s.a.w.net.edge_recs[s.main as usize].recs()[0].opened, 0, "rh={rh}: deleting one-stop line closes it");
+    }
+}
+
+/// T-6119 (D5): another line riding the opened track keeps it open when the exact line that opened it moves its stop.
+#[test]
+fn t6119_rider_keeps_it_open() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
 
     let mut s = crate::track::wasm::test_util::scenes::double_line();
     assert_eq!(s.a.remove_line(s.line), 0, "{}", s.a.issues());
-    assert!(!s.a.w.net.edge_recs[s.main as usize].recs()[0].set, "starts automatic");
+    let orig = s.a.w.net.slot_ways(s.main);
+    let want_side: u8 = if orig[0] == WAY_AB { 1 } else { 0 };
+    let (k0, k1) = (
+        s.a.w.net.edge_recs[s.main as usize].recs()[0].key,
+        s.a.w.net.edge_recs[s.main as usize].recs()[1].key,
+    );
+
+    // Line A (exact) opens slot 0 at Mid.
+    let la = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(la, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "A".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_exact(la, true), 0, "{}", s.a.issues());
+    assert_eq!(s.a.platform_stop(la, s.mid, want_side as u32, k0 as u32), 0, "{}", s.a.issues());
+    assert_eq!(s.a.w.net.slot_ways(s.main)[0], WAY_AB | WAY_BA);
+
+    // Line B runs East <-> West (no stop at Mid), so its return path runs West -> East (the opened direction) on slot 0.
+    let lb = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(lb, &[s.east, s.west], 4, 2, 0, 30.0, 180.0, 0, 0, "B".into()), 0, "{}", s.a.issues());
+    let mut ld = s.a.w.net.line_data(lb).unwrap();
+    let back = ld.back.as_mut().expect("B has a return path");
+    let opened_dir = if want_side == 0 { 0u32 } else { 1u32 };
+    let mut rode = false;
+    for pe in &mut back.path {
+        if crate::track::net::path_edge(*pe) == s.main && crate::track::net::path_dir(*pe) == opened_dir {
+            *pe = crate::track::net::with_part(crate::track::net::entry(s.main, k0, opened_dir), crate::track::net::path_part(*pe));
+            rode = true;
+        }
+    }
+    assert!(rode, "B's return path crosses main in the opened direction");
+    assert_eq!(s.a.w.net.set_line(lb, Some(ld)), Ok(s.a.w.net.line_data(lb)));
+
+    // A moves its stop to slot 1: B still rides slot 0 the opened way, so slot 0 stays open.
+    assert_eq!(s.a.platform_stop(la, s.mid, want_side as u32, k1 as u32), 0, "{}", s.a.issues());
+    assert_eq!(s.a.w.net.slot_ways(s.main)[0], WAY_AB | WAY_BA, "B riding slot 0 keeps it open");
+    assert!(!s.a.line_broken(lb), "B stays unbroken");
+}
+
+/// T-6119 (D5): cutting an opened corridor closes the unused side while keeping the used side open.
+#[test]
+fn t6119_cut_corridor_closes_the_unused_side() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    use crate::track::wasm::test_util::{api_rich as api, at_node, ends, free, node_near};
+    use super::draw::TEMPLATE_SIDE;
+
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let n1 = node_near(&a, 1000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, n1), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let n2 = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, n2), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let piece_at = |api: &TrackApi, x: f64| {
+        (0..api.w.net.edge_count() as u32)
+            .filter(|&e| api.w.net.edge_ok(e))
+            .min_by(|&p, &q| {
+                let mp = 0.5 * (api.w.net.node_x[api.w.net.edge_a[p as usize] as usize] + api.w.net.node_x[api.w.net.edge_b[p as usize] as usize]);
+                let mq = 0.5 * (api.w.net.node_x[api.w.net.edge_a[q as usize] as usize] + api.w.net.node_x[api.w.net.edge_b[q as usize] as usize]);
+                (mp - x).abs().total_cmp(&(mq - x).abs())
+            })
+            .unwrap()
+    };
+    let (e0, e1, e2) = (piece_at(&a, 500.0), piece_at(&a, 1500.0), piece_at(&a, 2500.0));
+    assert_eq!(a.add_station_as(3, e0, 500.0, 0.0, 120, "S0".into(), TEMPLATE_SIDE, 2, 500.0, 0.0), 0, "{}", a.issues());
+    let st0 = node_near(&a, 500.0, 0.0);
+    let orig0 = a.w.net.slot_ways(e0)[0];
+    let want_side: u8 = if orig0 == WAY_AB { 1 } else { 0 };
+    let k0 = a.w.net.edge_recs[e0 as usize].recs()[0].key;
+
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "Cut".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(l, st0, want_side as u32, k0 as u32), 0, "{}", a.issues());
+    assert_eq!(a.w.net.slot_ways(e0)[0], WAY_AB | WAY_BA);
+    assert_eq!(a.w.net.slot_ways(e2)[0], WAY_AB | WAY_BA);
+
+    // Delete the middle piece e1: e2's corridor has no user and closes, e0 keeps its opening.
+    assert_eq!(a.delete_edge(e1), 0, "{}", a.issues());
+    assert_ne!(a.w.net.edge_recs[e0 as usize].recs()[0].opened, 0, "used side e0 keeps its opening");
+    assert_eq!(a.w.net.edge_recs[e2 as usize].recs()[0].opened, 0, "unused side e2 closed");
+    assert_eq!(a.w.net.slot_ways(e2)[0], orig0, "e2 runs its laid way again");
+}
+
+/// T-6119 (D5): an opened track round-trips through save/load with laid way and `opened` intact,
+/// and a save at the body level below loads with `opened == 0`.
+#[test]
+fn t6119_opened_track_saves_and_loads() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    use crate::track::save::{BODY_LEVEL, decode, encode_at};
+
+    let mut s = crate::track::wasm::test_util::scenes::double_line();
+    assert_eq!(s.a.remove_line(s.line), 0, "{}", s.a.issues());
     let orig0 = s.a.w.net.slot_ways(s.main)[0];
     let want_side: u8 = if orig0 == WAY_AB { 1 } else { 0 };
+    let want_bit = if want_side == 0 { WAY_AB } else { WAY_BA };
     let k0 = s.a.w.net.edge_recs[s.main as usize].recs()[0].key;
 
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "Exact".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "Save".into()), 0, "{}", s.a.issues());
     assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
     assert_eq!(s.a.platform_stop(l, s.mid, want_side as u32, k0 as u32), 0, "{}", s.a.issues());
+    assert_eq!(s.a.w.net.edge_recs[s.main as usize].recs()[0].opened, want_bit);
 
-    let flipped = s.a.w.net.slot_ways(s.main)[0];
-    assert_ne!(flipped, orig0, "exact click flipped the automatic track");
-    assert!(s.a.w.net.edge_recs[s.main as usize].recs()[0].set, "exact flip marks the track set");
+    let bytes = s.a.save();
+    let mut loaded = crate::track::wasm::test_util::api_rich();
+    assert!(loaded.load(&bytes), "loads current save");
+    assert_eq!(loaded.save(), bytes, "round-trips byte-identical");
+    let main_id = (0..loaded.w.net.edge_count() as u32)
+        .find(|&e| loaded.w.net.edge_ok(e) && loaded.w.net.edge_recs[e as usize].recs()[0].opened != 0)
+        .expect("an opened track after load");
+    let r0 = loaded.w.net.edge_recs[main_id as usize].recs()[0];
+    assert!(!r0.set, "stays unset after load");
+    assert_eq!(r0.opened, want_bit, "opened bit preserved");
+    assert_eq!(loaded.w.net.slot_ways(main_id)[0], WAY_AB | WAY_BA, "runs both ways after load");
+
+    // A save at the body level below loads with opened == 0.
+    let old_bytes = encode_at(&s.a.w.net, BODY_LEVEL - 1);
+    let old_net = decode(&old_bytes).expect("decodes level below");
+    assert!(
+        (0..old_net.edge_count() as u32)
+            .filter(|&e| old_net.edge_ok(e))
+            .all(|e| old_net.edge_recs[e as usize].recs().iter().all(|r| r.opened == 0)),
+        "body level below loads with opened == 0"
+    );
 }
 
 /// T-6080 (I-R55b): an exact-stops station on an automatic double continuing a player-set double does not offer the

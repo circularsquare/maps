@@ -154,7 +154,8 @@ too. The direction row becomes **R55** (highest today R54); T-6069's Context say
 - **wasm/platforms.rs**
   - `place_flexible`: `n >= 2 && !rec.set`.
   - `flex_way_ops_for`: the `pin` line goes, and the flip calls `set_slot_way`. The flipped track is set: a picked
-    platform is a player act, and it closes explainer bug 4 (a flip voted back by a later edit).
+    platform is a player act, and it closes explainer bug 4 (a flip voted back by a later edit). *(Superseded by T-6119 /
+    D5: an exact-stop click opens the direction in `TrackRec::opened` without setting the track, see `notes/T-6119-plan.md`.)*
 - **wasm/snapshot.rs:** `set_way_tracks` filters `n() >= 2`.
 - **save.rs + save/encode.rs + save/decode.rs**
   - New `WAYS_BODY_LEVEL = 13`; `BODY_LEVEL` follows.

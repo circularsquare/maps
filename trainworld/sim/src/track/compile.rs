@@ -214,20 +214,17 @@ impl Network {
     }
 
     /// Each slot's way (`WAY_*`) on piece `e`, as the compile lays them and trains run: single track's from `edge_way`;
-    /// on 2+ tracks the way stored in its record (`Tracks::ways`); both ways for a track held until Construct (T-4520,
-    /// `Tracks::holds`).
+    /// on 2+ tracks `Tracks::run_ways` (laid way with exact-stop openings, or both ways while held until Construct).
     pub fn slot_ways(&self, e: u32) -> Vec<u8> {
         let t = &self.edge_recs[e as usize];
-        let recs = t.recs();
-        let n = recs.len();
-        if n == 1 {
+        if t.recs().len() == 1 {
             return vec![match self.edge_way(e) {
                 1 => WAY_AB,
                 2 => WAY_BA,
                 _ => WAY_AB | WAY_BA,
             }];
         }
-        recs.iter().enumerate().map(|(s, r)| if t.holds(s) { WAY_AB | WAY_BA } else if r.way != 0 { r.way } else { default_way(n, s, self.right_hand) }).collect()
+        t.run_ways(self.right_hand)
     }
 
     /// Way (`WAY_*`) of one `slot` on piece `e` (`slot_ways(e)[slot]` without allocating).
@@ -249,7 +246,7 @@ impl Network {
             return WAY_AB | WAY_BA;
         }
         let r = &recs[slot];
-        if r.way != 0 { r.way } else { default_way(n, slot, self.right_hand) }
+        (if r.way != 0 { r.way } else { default_way(n, slot, self.right_hand) }) | r.opened
     }
 
     /// Piece `e` of two or more tracks runs ways other than the running side's (`Tracks::own_ways`).
@@ -306,7 +303,7 @@ impl Network {
         if !self.edge_planned(e) {
             return self.edge_share(e);
         }
-        let ways = self.slot_ways(e);
+        let ways = self.edge_recs[e as usize].ways(self.right_hand);
         let built: Vec<u8> = self.edge_recs[e as usize].recs().iter().zip(ways).filter(|(t, _)| !t.planned).map(|(_, w)| w).collect();
         if built.is_empty() { 0.0 } else { super::cost::tracks_share(&built) }
     }
@@ -451,7 +448,7 @@ impl Network {
                     // single track pairs with itself where it runs both ways, whatever its record says; so does a
                     // track held running both ways (T-4520), its partner still planned
                     let held = self.edge_recs[i].holds(slot);
-                    let partner = if n == 1 || held {
+                    let partner = if n == 1 || held || r.opened != 0 {
                         (way == WAY_AB | WAY_BA).then_some(TrackId(first + k as u32))
                     } else {
                         r.partner.and_then(|p| recs.iter().position(|q| q.key == p)).and_then(id_at)
@@ -941,7 +938,7 @@ impl Network {
         }
         let has = |include_planned: bool| {
             pieces.iter().all(|&e| {
-                let ways = self.edge_recs[e as usize].ways(self.right_hand);
+                let ways = self.edge_recs[e as usize].run_ways(self.right_hand);
                 let ab = ways.iter().any(|&w| w & WAY_AB != 0);
                 let ba = ways.iter().any(|&w| w & WAY_BA != 0);
                 if !ab && !ba {

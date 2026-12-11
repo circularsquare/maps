@@ -505,7 +505,7 @@ fn joint_station_with_uneven_layouts_refused_passing_tracks() {
     use crate::track::tracks::{Join, TrackRec};
     let mut w = world();
     let n: Vec<u32> = (0..3).map(|k| node(&mut w, k as f64 * 2000.0, 0.0, 0)).collect();
-    let rec = |key: u8, way: u8| TrackRec { key, way, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, off: None };
+    let rec = |key: u8, way: u8| TrackRec { key, way, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, opened: 0, off: None };
     let e0 = w.net.alloc_edge();
     w.apply(Op::Edge { id: e0, data: Some(EdgeData { a: n[0], b: n[1], tracks: Tracks::from_recs(vec![rec(0, WAY_AB), rec(1, WAY_AB), rec(2, WAY_BA)]), pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
     let e1 = w.net.alloc_edge();
@@ -532,7 +532,7 @@ fn t4796_four_track_aabb_anchor_becomes_six_tracks() {
         let mut w = world();
         let n0 = node(&mut w, 0.0, 0.0, 0);
         let n1 = node(&mut w, 6000.0, 0.0, 0);
-        let rec = |key: u8, way: u8, partner: Option<u8>| TrackRec { key, way, partner, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None };
+        let rec = |key: u8, way: u8, partner: Option<u8>| TrackRec { key, way, partner, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None };
         let e = w.net.alloc_edge();
         let tracks = Tracks::from_recs(vec![rec(0, ways[0], Some(3)), rec(1, ways[1], Some(2)), rec(2, ways[2], Some(1)), rec(3, ways[3], Some(0))]);
         w.apply(Op::Edge { id: e, data: Some(EdgeData { a: n0, b: n1, tracks, pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
@@ -585,7 +585,7 @@ fn t4796_four_track_aabb_joint_station_becomes_six_tracks() {
     use crate::track::tracks::{Join, TrackRec};
     let mut w = world();
     let n: Vec<u32> = (0..3).map(|k| node(&mut w, k as f64 * 3000.0, 0.0, 0)).collect();
-    let rec = |key: u8, way: u8, partner: Option<u8>| TrackRec { key, way, partner, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None };
+    let rec = |key: u8, way: u8, partner: Option<u8>| TrackRec { key, way, partner, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None };
     let mut e0 = 0;
     for (k, (u, v)) in [(n[0], n[1]), (n[1], n[2])].into_iter().enumerate() {
         let e = w.net.alloc_edge();

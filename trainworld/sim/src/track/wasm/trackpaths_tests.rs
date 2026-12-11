@@ -37,7 +37,7 @@ pub(super) fn lay(a: &mut TrackApi, e: u32, ways: &[u8], loose: &[usize]) {
     let recs = ways
         .iter()
         .enumerate()
-        .map(|(s, &way)| TrackRec { key: s as u8, way, partner: None, join: [if loose.contains(&s) { Join::Loose } else { Join::Auto }; 2], end: [0; 2], planned: false, held: false, set: true, off: None })
+        .map(|(s, &way)| TrackRec { key: s as u8, way, partner: None, join: [if loose.contains(&s) { Join::Loose } else { Join::Auto }; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None })
         .collect();
     d.tracks = Tracks::from_recs(recs);
     a.unchecked(|a| assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues()));

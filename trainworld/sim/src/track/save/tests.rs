@@ -348,7 +348,7 @@ fn fields_for_later_stages_count_as_unread() {
     };
     assert_eq!(edit(&joined([0, 3 << 2])), Ok(0), "a double's track loose at its end b");
     assert_eq!(edit(&joined([1, 0])), Ok(1), "a double's track joined left");
-    assert_eq!(edit(&joined([1 << (SET_BIT + 1), 0])), Ok(1), "a join code past this build's");
+    assert_eq!(edit(&joined([1 << (OPEN_BIT + 2), 0])), Ok(1), "a join code past this build's");
     // T-4520 (body level 6): bit 5, held both ways, only beside a planned track
     assert_eq!(edit(&joined([1 << 5, 0])), Ok(1), "held with nothing planned beside it");
     assert_eq!(edit(&joined([1 << 5, 1 << 4])), Ok(0), "held beside a planned track");

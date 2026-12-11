@@ -330,7 +330,7 @@ fn t4517_two_islands_on_four_tracks_keep_every_platform() {
         use crate::track::compile::{WAY_AB, WAY_BA};
         use crate::track::net::{Join, Tracks};
         use crate::track::tracks::TrackRec;
-        d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
+        d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
     }
     assert_eq!(a.run(Op::Edge { id: piece, data: Some(d) }), 0, "{}", a.issues());
     assert_eq!(a.add_station(3, piece, 2000.0, 30.0, 200, "M".into()), 0, "{}", a.issues());
@@ -398,7 +398,7 @@ fn four_platform_anchor() -> (TrackApi, u32, u32, f64, Vec<u8>) {
         use crate::track::compile::{WAY_AB, WAY_BA};
         use crate::track::net::{Join, Tracks};
         use crate::track::tracks::TrackRec;
-        d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
+        d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
     }
     assert_eq!(a.run(Op::Edge { id: piece, data: Some(d) }), 0, "{}", a.issues());
     assert_eq!(a.add_station(3, piece, 2000.0, 30.0, 200, "M".into()), 0, "{}", a.issues());
@@ -426,7 +426,7 @@ fn t4517_a_planned_track_beside_four_platforms_keeps_the_price_on_four() {
         use crate::track::net::{Join, Tracks};
         use crate::track::tracks::TrackRec;
         let mut recs = d.tracks.recs().to_vec();
-        recs.push(TrackRec { key: 9, way: WAY_AB, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: true, held: false, set: true, off: None });
+        recs.push(TrackRec { key: 9, way: WAY_AB, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: true, held: false, set: true, opened: 0, off: None });
         d.tracks = Tracks::from_recs(recs);
     }
     assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
@@ -663,7 +663,7 @@ fn t4870_removal_spans_are_what_goes() {
     assert_eq!(all.len(), 2);
     for &e in &all {
         let mut d = a.w.net.edge_data(e).unwrap();
-        d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
+        d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, opened: 0, off: None }).collect());
         assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
     }
     let e1 = all[0];

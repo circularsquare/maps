@@ -351,7 +351,7 @@ impl Network {
         let (way, own) = (od.tracks.single_way(), d.tracks.single_way());
         let sense = if flip && matches!(way, 1 | 2) { 3 - way } else { way };
         let along = if flip { od.tracks.reversed() } else { od.tracks.clone() };
-        let per = |t: &Tracks| t.recs().iter().map(|r| (r.planned, r.set, r.off)).collect::<Vec<_>>();
+        let per = |t: &Tracks| t.recs().iter().map(|r| (r.planned, r.set, r.opened, r.off)).collect::<Vec<_>>();
         let ways = |t: &Tracks| t.ways(self.right_hand);
         let unlike = (od.tracks.n() > 1 && ways(&along) != ways(&d.tracks)) || per(&along) != per(&d.tracks);
         let apart = d.tracks.apart_at(end) || od.tracks.apart_at(which);
@@ -392,5 +392,106 @@ impl Network {
     pub fn joint_joinable(&self, e: u32, end: usize) -> Option<(u32, u32)> {
         let (o, which) = self.inline_other(e, end)?;
         self.join_across(e, end, o, which).map(|_| (o, which as u32))
+    }
+
+    /// T-5140, T-6119: trace track `slot` of multi-track piece `e` along its corridor, walking through both plain
+    /// 2-port joints and crossover turnouts (nodes where exactly one same-count piece continues on the opposite side),
+    /// stopping at real branches or track-count changes. Returns `(piece, slot, walked_ab)` like `track_trace`.
+    pub fn corridor_trace(&self, e: u32, slot: u8) -> Vec<(u32, u8, bool)> {
+        let k = if self.edge_ok(e) { self.edge_tracks[e as usize] } else { 0 };
+        if k < 2 || slot >= k {
+            return vec![];
+        }
+        let mut seen = std::collections::HashSet::from([e]);
+        let (mut ahead, mut behind) = (vec![(e, slot, true)], vec![]);
+        for back in [false, true] {
+            let (mut cur, mut fwd, left) = (e, !back, if back { k - 1 - slot } else { slot });
+            loop {
+                let n = self.end_node(cur, fwd as u32) as usize;
+                let p = &self.node_ports[n];
+                let here = cur << 1 | fwd as u32;
+                let Some(mine) = p.find(cur, fwd as u32) else { break };
+                let my_side = p.side[mine];
+                let mut cands = (0..p.n as usize).filter_map(|j| {
+                    let c = p.end[j];
+                    let q = c >> 1;
+                    (c != here && p.side[j] != my_side && self.edge_ok(q) && self.edge_tracks[q as usize] == k).then_some(c)
+                });
+                let (Some(o), None) = (cands.next(), cands.next()) else { break };
+                let q = o >> 1;
+                if !seen.insert(q) {
+                    break;
+                }
+                let f = o & 1 == 0;
+                let s = if f { left } else { k - 1 - left };
+                if back { behind.push((q, s, !f)) } else { ahead.push((q, s, f)) }
+                (cur, fwd) = (q, f);
+            }
+        }
+        behind.reverse();
+        behind.extend(ahead);
+        behind
+    }
+
+    /// D5 (T-6119): subset of `want` (`(piece, key, way_bit)`) used by any live rail line's forward or return path,
+    /// or by an exact line's pinned stop (`place_track`, so a one-stop or broken exact line keeps its opening).
+    pub fn used_openings(&self, want: &std::collections::HashSet<(u32, u8, u8)>) -> std::collections::HashSet<(u32, u8, u8)> {
+        use crate::track::compile::{WAY_AB, WAY_BA};
+        use crate::track::net::{Pin, path_dir, path_edge, path_key};
+
+        let mut used = std::collections::HashSet::new();
+        if want.is_empty() {
+            return used;
+        }
+        let mark_run = |path: &[crate::track::net::PathEntry], used: &mut std::collections::HashSet<(u32, u8, u8)>| {
+            let entry_of = |pe: crate::track::net::PathEntry| (path_edge(pe), path_key(pe), if path_dir(pe) == 0 { WAY_AB } else { WAY_BA });
+            let mut i = 0;
+            while i < path.len() {
+                if !want.contains(&entry_of(path[i])) {
+                    i += 1;
+                    continue;
+                }
+                let mut j = i;
+                while j + 1 < path.len() && want.contains(&entry_of(path[j + 1])) {
+                    j += 1;
+                }
+                if !self.is_stub_leg_without_open(path, i, j) {
+                    for &pe in &path[i..=j] {
+                        used.insert(entry_of(pe));
+                    }
+                }
+                i = j + 1;
+            }
+        };
+        for l in 0..self.line_count() as u32 {
+            if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
+                continue;
+            }
+            mark_run(self.line_path(l), &mut used);
+            if !self.line_runs_once(l) {
+                if let Some(b) = self.line_back.get(l as usize).and_then(|b| b.as_ref()) {
+                    mark_run(&b.path, &mut used);
+                }
+            }
+            if self.line_exact.get(l as usize).copied().unwrap_or(false) {
+                for run in self.line_runs(l) {
+                    for st in run {
+                        if st.pin == Pin::Pinned {
+                            if let Some(place) = st.place {
+                                if let Some((e, slot, bit)) = self.place_track(st.node, st.side, place) {
+                                    if let Some(rec) = self.edge_recs[e as usize].recs().get(slot) {
+                                        let k = (e, rec.key, bit);
+                                        if want.contains(&k) {
+                                            used.insert(k);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        used
     }
 }

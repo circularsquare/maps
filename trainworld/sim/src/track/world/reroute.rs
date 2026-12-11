@@ -186,6 +186,16 @@ impl TrackWorld {
             self.diff_impact(&pool, &frozen, &mut pass_rows);
             rows = pass_rows;
         }
+        // D5 (T-6119): close any exact-stop opening on a touched corridor that no live line uses anymore.
+        if rerouted {
+            let cops = self.close_ops(&inv);
+            if !cops.is_empty() {
+                if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(cops), watch, !trial) {
+                    merge_derived(&mut t, &mut der, t2, der2);
+                    inv = Op::Batch(vec![inv2, inv]);
+                }
+            }
+        }
         // T-4048: a pair kept apart that the edit took out of joining range is let go in it, so the two brought
         // near again later join as any two stations do
         if rerouted && !self.net.apart.is_empty() {
@@ -418,6 +428,142 @@ impl TrackWorld {
                             r.way = carried[s];
                         }
                     }
+                }
+            }
+        }
+        by_edge.into_iter().map(|(id, data)| Op::Edge { id, data: Some(data) }).collect()
+    }
+
+    /// D5 (T-6119): clear exact-stop `opened` bits on any corridor touched by `inv` where no live rail line's path,
+    /// return path, or pinned exact stop uses that direction anymore.
+    fn close_ops(&self, inv: &Op) -> Vec<Op> {
+        use std::collections::{BTreeMap, HashSet};
+        use crate::track::compile::{WAY_AB, WAY_BA};
+        use super::net::{Pin, PlatformAt, path_edge};
+
+        let mut cands: Vec<u32> = vec![];
+        let mut nodes: Vec<u32> = vec![];
+        fn walk(op: &Op, net: &super::net::Network, cands: &mut Vec<u32>, nodes: &mut Vec<u32>) {
+            match op {
+                Op::Line { data: Some(d), .. } => {
+                    for &pe in &d.path {
+                        cands.push(path_edge(pe));
+                    }
+                    if let Some(b) = &d.back {
+                        for &pe in &b.path {
+                            cands.push(path_edge(pe));
+                        }
+                    }
+                    for run in &d.runs {
+                        for st in run {
+                            if st.pin == Pin::Pinned {
+                                if let Some(place) = st.place {
+                                    if let Some((e, _, _)) = net.place_track(st.node, st.side, place) {
+                                        cands.push(e);
+                                    }
+                                }
+                                nodes.push(st.node);
+                            }
+                        }
+                    }
+                }
+                Op::Edge { id, data } => {
+                    cands.push(*id);
+                    if let Some(d) = data {
+                        nodes.push(d.a);
+                        nodes.push(d.b);
+                    }
+                    if net.edge_ok(*id) {
+                        nodes.push(net.edge_a[*id as usize]);
+                        nodes.push(net.edge_b[*id as usize]);
+                    }
+                }
+                Op::Station { node, data } => {
+                    nodes.push(*node);
+                    if let Some(d) = data {
+                        for at in d.at.iter() {
+                            let PlatformAt::On { piece, .. } = *at;
+                            cands.push(piece);
+                        }
+                    }
+                }
+                Op::Batch(v) => v.iter().for_each(|o| walk(o, net, cands, nodes)),
+                _ => {}
+            }
+        }
+        walk(inv, &self.net, &mut cands, &mut nodes);
+        nodes.sort_unstable();
+        nodes.dedup();
+        for n in nodes {
+            if !self.net.node_ok(n) {
+                continue;
+            }
+            for &c in self.net.node_ports[n as usize].ends() {
+                let e = c >> 1;
+                if self.net.edge_ok(e) && self.net.edge_tracks[e as usize] >= 2 {
+                    cands.push(e);
+                }
+            }
+            if let Some((e, _)) = self.net.anchor_of(n) {
+                if self.net.edge_ok(e) && self.net.edge_tracks[e as usize] >= 2 {
+                    cands.push(e);
+                }
+            }
+        }
+        cands.sort_unstable();
+        cands.dedup();
+        cands.retain(|&e| {
+            self.net.edge_ok(e)
+                && self.net.edge_tracks[e as usize] >= 2
+                && self.net.edge_recs[e as usize].recs().iter().any(|r| r.opened != 0)
+        });
+        if cands.is_empty() {
+            return vec![];
+        }
+        let mut visited: HashSet<(u32, u8)> = HashSet::new();
+        let mut corridors: Vec<Vec<(u32, u8, bool)>> = vec![];
+        let mut want: HashSet<(u32, u8, u8)> = HashSet::new();
+        for e in cands {
+            for (slot, rec) in self.net.edge_recs[e as usize].recs().iter().enumerate() {
+                if rec.opened == 0 || !visited.insert((e, slot as u8)) {
+                    continue;
+                }
+                let trace = self.net.corridor_trace(e, slot as u8);
+                for &(p, s, _) in &trace {
+                    visited.insert((p, s));
+                    let r = self.net.edge_recs[p as usize].recs()[s as usize];
+                    for bit in [WAY_AB, WAY_BA] {
+                        if r.opened & bit != 0 {
+                            want.insert((p, r.key, bit));
+                        }
+                    }
+                }
+                corridors.push(trace);
+            }
+        }
+        let used = self.net.used_openings(&want);
+        let mut by_edge: BTreeMap<u32, super::net::EdgeData> = BTreeMap::new();
+        for trace in corridors {
+            for ref_bit in [WAY_AB, WAY_BA] {
+                let bit_for = |fwd: bool| if fwd { ref_bit } else { (WAY_AB | WAY_BA) ^ ref_bit };
+                let has_open = trace.iter().any(|&(p, s, fwd)| self.net.edge_recs[p as usize].recs()[s as usize].opened & bit_for(fwd) != 0);
+                if !has_open {
+                    continue;
+                }
+                let any_used = trace.iter().any(|&(p, s, fwd)| {
+                    let key = self.net.edge_recs[p as usize].recs()[s as usize].key;
+                    used.contains(&(p, key, bit_for(fwd)))
+                });
+                if any_used {
+                    continue;
+                }
+                for &(p, s, fwd) in &trace {
+                    let bit_p = bit_for(fwd);
+                    if self.net.edge_recs[p as usize].recs()[s as usize].opened & bit_p == 0 {
+                        continue;
+                    }
+                    let ed = by_edge.entry(p).or_insert_with(|| self.net.edge_data(p).unwrap());
+                    ed.tracks.recs_mut()[s as usize].opened &= !bit_p;
                 }
             }
         }

@@ -277,7 +277,7 @@ impl TrackApi {
                 TrackRec { join: r.join.map(|j| if j.side().is_some() && n == 1 { Join::Auto } else { j }), end, ..*r }
             }).collect();
             // T-4085: on constructed track it waits in the blueprint for Construct
-            recs.insert(s, TrackRec { key, way: 0, partner: None, join, end: [0; 2], planned: d.built, held: false, set: false, off: None });
+            recs.insert(s, TrackRec { key, way: 0, partner: None, join, end: [0; 2], planned: d.built, held: false, set: false, opened: 0, off: None });
             let mut tracks = d.tracks.laid_beside(recs);
             let recs = tracks.recs_mut();
             // T-5240: the new track clear of any station platform box on side `s`

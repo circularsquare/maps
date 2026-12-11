@@ -122,10 +122,13 @@ pub struct TrackRec {
     /// takes then: two-way single track given a second (Add a track), so the lines on it keep running until Construct.
     /// Read through `Tracks::holds`, which counts it only while a planned track is beside it.
     pub held: bool,
-    /// R55 (T-6080, T-6108): set on 2+ tracks when the player chose its direction (placing arrow, Reverse direction,
-    /// Run one way, or an exact-stop flip). Unset 2+ tracks run their way as laid (copied from what they continue at
-    /// laying, else the running side's default). A single holds none; its mark is `way != 0`.
+    /// R55 (T-6080, T-6108, T-6119): set on 2+ tracks when the player chose its direction (placing arrow, Reverse
+    /// direction, or Run one way). Unset 2+ tracks run their way as laid (copied from what they continue at laying,
+    /// else the running side's default). A single holds none; its mark is `way != 0`.
     pub set: bool,
+    /// D5 (T-6119): WAY bits an exact stop opened on an automatic 2+ track, cleared once no line uses them; 0 on
+    /// single and set tracks.
+    pub opened: u8,
     /// T-4727, T-4865 (01-model "offset"): its base offset, cm left of the piece's centre line looking a to b, where it is not its
     /// slot's default (`compile::layout`): a single drawn off one track of a wider piece (`TrackApi::route_shift`), or a piece drawn
     /// with custom track spacing (`TrackApi::set_track_spacing`).
@@ -164,7 +167,7 @@ impl Tracks {
             }
             _ => Some(k ^ 1),
         };
-        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, off: None }).collect(), vec![])
+        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, opened: 0, off: None }).collect(), vec![])
     }
 
     /// Each slot's way (`WAY_*`) on a piece of two or more tracks: its record's, else `default_way`'s. Single track's
@@ -172,6 +175,17 @@ impl Tracks {
     pub fn ways(&self, right_hand: bool) -> Vec<u8> {
         let n = self.0.len();
         self.0.iter().enumerate().map(|(s, t)| if t.way != 0 { t.way } else { default_way(n, s, right_hand) }).collect()
+    }
+
+    /// Each slot's running way (`WAY_*`) on a piece of two or more tracks: laid way with any exact-stop opening
+    /// (`TrackRec::opened`) OR'd in, or both ways while held until Construct (`holds`).
+    pub fn run_ways(&self, right_hand: bool) -> Vec<u8> {
+        let n = self.0.len();
+        self.0
+            .iter()
+            .enumerate()
+            .map(|(s, t)| if self.holds(s) { WAY_AB | WAY_BA } else { (if t.way != 0 { t.way } else { default_way(n, s, right_hand) }) | t.opened })
+            .collect()
     }
 
     /// Ways and partners as the model holds them, run whenever tracks are laid or ways change (`set_edge`). A bundle's
@@ -188,6 +202,7 @@ impl Tracks {
                 t.partner = None;
                 // single track holds no set flag (its mark is `way != 0`), so widening or looping it never leaks one
                 t.set = false;
+                t.opened = 0;
             }
             return;
         }
@@ -196,6 +211,7 @@ impl Tracks {
         let by_side = (0..n).all(|s| ways[s] == default_way(n, s, right_hand));
         for (t, &w) in self.0.iter_mut().zip(&ways) {
             t.way = if by_side { 0 } else { w };
+            t.opened = if t.set { 0 } else { t.opened & !w & (WAY_AB | WAY_BA) };
         }
         let pair = self.pairs(&ways);
         for s in 0..n {
@@ -241,15 +257,15 @@ impl Tracks {
         if self.0.len() < 2 {
             return false;
         }
-        let ways = self.ways(right_hand);
+        let ways = self.run_ways(right_hand);
         [WAY_AB, WAY_BA].iter().any(|&w| ways.iter().filter(|&&x| x & w != 0).count() > 1)
     }
 
-    /// Whether a piece of two or more tracks runs ways of its own (any record way set; `repair` leaves them all 0
-    /// where they are the running side's). Such a piece is drawn track by track, its lines and trains each on the
+    /// Whether a piece of two or more tracks runs ways of its own (any record way set or opened; `repair` leaves them
+    /// all 0 where they are the running side's). Such a piece is drawn track by track, its lines and trains each on the
     /// track its path names (T-4038), since keeping to a side would put them on the wrong track.
     pub fn own_ways(&self) -> bool {
-        self.0.len() >= 2 && self.0.iter().any(|t| t.way != 0)
+        self.0.len() >= 2 && self.0.iter().any(|t| t.way != 0 || t.opened != 0)
     }
 
     /// Track `slot`'s way set to `way` (`TrackRec::way`; 0 its default) on a piece of two or more tracks, the other
@@ -268,6 +284,7 @@ impl Tracks {
         if let Some(t) = self.0.get_mut(slot) {
             t.way = if way == 0 { default_way(n, slot, right_hand) } else { way };
             t.set = way != 0;
+            t.opened = 0;
             // T-4520: a way the player sets runs from now
             t.held = false;
         }
@@ -287,18 +304,20 @@ impl Tracks {
     /// T-4770: each track's own way turned round (a to b and b to a swap, two-way stays), as the running side's
     /// defaults turn when it switches.
     pub fn mirror_ways(&mut self) {
+        let flip = |w: u8| match w {
+            1 => 2,
+            2 => 1,
+            w => w,
+        };
         for t in &mut self.0 {
-            t.way = match t.way {
-                1 => 2,
-                2 => 1,
-                w => w,
-            };
+            t.way = flip(t.way);
+            t.opened = flip(t.opened);
         }
     }
 
     /// Single track running `way` (`TrackRec::way`) with joins `join`.
     pub fn single(way: u8, join: [Join; 2]) -> Tracks {
-        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false, set: false, off: None }], vec![])
+        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false, set: false, opened: 0, off: None }], vec![])
     }
 
     /// T-4085: whether any track is still in the blueprint (`TrackRec::planned`).
@@ -431,7 +450,7 @@ impl Tracks {
     pub fn widened(&self, left: usize, right: usize, right_hand: bool) -> Tracks {
         let (n, m) = (self.0.len(), self.0.len() + left + right);
         let mut keys = (0..MAX_TRACKS as u8).filter(|&k| self.slot_of(k).is_none());
-        let mut fresh = |slot: usize| TrackRec { key: keys.next().unwrap_or(0), way: default_way(m, slot, right_hand), partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, off: None };
+        let mut fresh = |slot: usize| TrackRec { key: keys.next().unwrap_or(0), way: default_way(m, slot, right_hand), partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, opened: 0, off: None };
         let ways = if n == 1 { vec![default_way(m, left, right_hand)] } else { self.ways(right_hand) };
         let mut recs: Vec<TrackRec> = (0..left).map(&mut fresh).collect();
         recs.extend(self.0.iter().zip(ways).map(|(t, way)| TrackRec { way, join: t.join.map(|j| if j.side().is_some() { Join::Auto } else { j }), ..*t }));
@@ -529,7 +548,14 @@ impl Tracks {
             self.0
                 .iter()
                 .rev()
-                .map(|t| TrackRec { way: if matches!(t.way, 1 | 2) { 3 - t.way } else { t.way }, join: [t.join[1], t.join[0]], end: [t.end[1], t.end[0]], off: t.off.map(|o| -o), ..*t })
+                .map(|t| TrackRec {
+                    way: if matches!(t.way, 1 | 2) { 3 - t.way } else { t.way },
+                    opened: if matches!(t.opened, 1 | 2) { 3 - t.opened } else { t.opened },
+                    join: [t.join[1], t.join[0]],
+                    end: [t.end[1], t.end[0]],
+                    off: t.off.map(|o| -o),
+                    ..*t
+                })
                 .collect(),
             vec![],
         )
@@ -544,7 +570,7 @@ impl Tracks {
         let cm = (self.slot_off_m(slot) * 100.0).round() as i16;
         let off = (cm != 0).then_some(cm);
         let eases = self.1.iter().copied().filter(|e| e.key == key).collect();
-        Some(Tracks(vec![TrackRec { way, partner: None, held: false, set: false, off, ..*t }], eases))
+        Some(Tracks(vec![TrackRec { way, partner: None, held: false, set: false, opened: 0, off, ..*t }], eases))
     }
 
     /// R3: the track in `slot` left alone as single track (a piece rebuilt single), where it lies (`keep_one`), its way
@@ -586,7 +612,7 @@ impl Tracks {
     /// `Loose` or `Link` (left and right are single track's).
     pub fn valid(&self) -> bool {
         let n = self.0.len();
-        if n == 0 || n > MAX_TRACKS || self.0.iter().any(|t| t.key as usize >= MAX_TRACKS || t.way > 3) {
+        if n == 0 || n > MAX_TRACKS || self.0.iter().any(|t| t.key as usize >= MAX_TRACKS || t.way > 3 || t.opened > 3) {
             return false;
         }
         if (0..n).any(|i| (0..i).any(|j| self.0[i].key == self.0[j].key)) {
@@ -634,7 +660,7 @@ mod tests {
         d.recs_mut()[1].partner = Some(3);
         assert!(!d.valid(), "a partner names its track back");
         assert!(!Tracks::from_recs(vec![]).valid());
-        assert_eq!(Tracks::new(2).keep_one(1, 2).unwrap().recs()[0], TrackRec { key: 1, way: 2, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, off: Some(-200) });
+        assert_eq!(Tracks::new(2).keep_one(1, 2).unwrap().recs()[0], TrackRec { key: 1, way: 2, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, opened: 0, off: Some(-200) });
         assert_eq!(Tracks::new(2).keep_one(0, 1).unwrap().recs()[0].off, Some(200));
         assert_eq!(Tracks::new(3).keep_one(1, 3).unwrap().recs()[0].off, None);
         assert_eq!(Tracks::new(3).keep_one(0, 1).unwrap().recs()[0].off, Some(400));

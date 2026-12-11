@@ -320,7 +320,7 @@ impl TrackApi {
                 continue;
             }
             let recs = net.edge_recs[*id as usize].recs();
-            let (was, now) = (net.edge_recs[*id as usize].ways(rh), d.tracks.ways(rh));
+            let (was, now) = (net.edge_recs[*id as usize].run_ways(rh), d.tracks.run_ways(rh));
             for slot in (0..recs.len()).filter(|&s| was[s] != now[s] && recs[s].key == d.tracks.recs()[s].key) {
                 for w in 0..2usize {
                     if recs[slot].end[w] != 0 {
@@ -338,7 +338,7 @@ impl TrackApi {
             ops.iter()
                 .rev()
                 .find_map(|o| match o {
-                    Op::Edge { id, data: Some(d) } if *id == e && d.tracks.n() >= 2 => Some(d.tracks.ways(rh)),
+                    Op::Edge { id, data: Some(d) } if *id == e && d.tracks.n() >= 2 => Some(d.tracks.run_ways(rh)),
                     _ => None,
                 })
                 .unwrap_or_else(|| net.slot_ways(e))

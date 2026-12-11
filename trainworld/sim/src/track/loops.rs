@@ -289,7 +289,7 @@ fn loop_tracks(net: &Network, p: u32, single: &Tracks, hold: bool) -> Tracks {
     let key = if r.key == 0 { 1 } else { 0 };
     // (the old track keeps its end ids; `loop_link_ops` gives the new track and any unlinked ends at
     // the loop's end nodes explicit end ids and node pairs, T-4932)
-    let new = TrackRec { key, way: 0, partner: Some(r.key), join, end: [0; 2], planned: hold, held: false, set: false, off: None };
+    let new = TrackRec { key, way: 0, partner: Some(r.key), join, end: [0; 2], planned: hold, held: false, set: false, opened: 0, off: None };
     let old = TrackRec { way: 0, partner: Some(key), join, planned: false, held: hold, ..r };
     let cm = |t: &Tracks| (0..t.n() as usize).map(|s| (t.slot_off_m(s) * 100.0).round() as i32).collect::<Vec<_>>();
     let lines_up = |t: &Tracks| {
@@ -406,8 +406,8 @@ pub(crate) fn extend_tracks(single: &Tracks, target: &Tracks, clear: [bool; 2]) 
     let gap = |s: usize| ((target.slot_off_m(s) - single.slot_off_m(0)).abs() * 100.0).round();
     let old_slot = if gap(0) != gap(1) { usize::from(gap(1) < gap(0)) } else if t[1].planned && !t[0].planned { 0 } else { 1 };
     let (to, tn) = (t[old_slot], t[1 - old_slot]);
-    let old = TrackRec { way: to.way, partner: Some(key), join, end, planned: to.planned, held: to.held, set: to.set, ..r };
-    let new = TrackRec { key, way: tn.way, partner: Some(r.key), join, end: [0; 2], planned: tn.planned, held: tn.held, set: tn.set, off: None };
+    let old = TrackRec { way: to.way, partner: Some(key), join, end, planned: to.planned, held: to.held, set: to.set, opened: to.opened, ..r };
+    let new = TrackRec { key, way: tn.way, partner: Some(r.key), join, end: [0; 2], planned: tn.planned, held: tn.held, set: tn.set, opened: tn.opened, off: None };
     let mut recs = vec![new, old];
     recs.rotate_left(1 - old_slot);
     single.laid_beside(recs)
