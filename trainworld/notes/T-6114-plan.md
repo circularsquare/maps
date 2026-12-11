@@ -1,5 +1,12 @@
 # T-6114 plan: one end picker for building and the preview (T-5881 landing 3)
 
+**Call made mid-build (orchestrator 2, 05:05): the plan's fallback landing.** Removing the pins broke more than the
+off-centre double (stop rule): t5400 (T-6080's copied ways leave a slot with no move across, so `end_target` keeps the
+old offset), t5447 (busways skip `end_eases`), and a 0.30 m lead at Tallinn node 433. This landing keeps the pins and
+`LaidEnds.pinned` for the Laid frame, runs `sketch_ended` in the Drawn frame so a refused ghost starts on the drawn rails
+(T-6113's goal), and keeps `leads_at` as on master. The rest (the pickers stop pinning ends; one meet test) stays on
+T-6114, to be planned again from this landing.
+
 Written 12-11 against master b20425738, planned on top of T-6113 as its plan says it lands (notes/T-6113-plan.md,
 check notes/T-6113-check.md) and after T-6115 (ends.rs `opened_spreads`, per track). Paths are under
 `trainworld/sim/src/track/` unless they start otherwise. Line numbers in the readers table are master's; T-6113 moves
