@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c515",
+      "text": "Track can be laid on from some of a station's curving tracks, such as two of a quad's four as a double. A switch on the curve is still refused.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6115",
+      "by": "trainworld orchestrator 2",
+      "at": "2026-12-11T08:15:51Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c514",
+      "text": "A one-way station added to a line now goes in whichever direction gives the quicker round trip (fewer reversals only break a tie), and end-loop turn offers follow the same rule.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6120",
+      "by": "agent",
+      "at": "2026-12-11T07:57:06Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c513",
       "text": "Old saves no longer link tracks across a junction where no crossover was built. A line that relied on such a link gets a crossover, or stops running with a notice when none fits.",
       "edited": null,

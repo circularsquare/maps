@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6115 [P1] {L:track-rework} Tracks carry on one to one from a station's curve (2026-12-11): opened_spreads decides 'carries on' per track; her report-2 double off a quad's end is laid with the S curve on it; full suite 1794 passed; Opus code-written review PASS. Close check (Claude Opus): done.
+- T-6120 [P2] {L:track-rework} A one-way stop goes in the quicker run (2026-12-11): One comparator, quicker, in net/cycle.rs used by autofill_in (E23) and turn_offers; turn_offers now prices both candidates with the same dwells; full suite 1792 passed. Close check (Claude Opus): done.
 - T-6110 [P2] {L:track-rework} Delete the app's part-built line fields (2026-12-11): Landing 2 of T-6107's plan: planStops, stopStart, planStopsOf, planLoops, servedStopCount, planM and atPlan gone from 22 app files (net -62 lines); Opus review PASS. Close check (Neon): done.
 - T-6107 [P2] {L:track-rework} Delete the dead part-built line model (2026-12-11): Landing 1 of the plan: Stretch, LineSvc.part and runs_on, three WASM exports and the app's plan fields gone; the app's leftover readers are T-6110. Rest: T-6110. Close check (Claude Opus): done.
 - T-6118 [P1] {L:track-rework} A single used one way isn't charged as shared (2026-12-11): Her lines 49 and 50 lose the false 93% single-track alert; a single used both ways is still charged as shared; neighbour keys get real usage, no cached read-back; full suite 1776 passed. Close check (Claude Opus): done.

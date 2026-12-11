@@ -619,17 +619,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6068 [P3] {L:track-rework} Joining a quad's outer tracks offers the right track
   - Context: Her 12-10 (artifacts/trainworld/review/her-8800-2026-12-10/quad-loop-snaps-inner.png): one segment from a quad's lower outer track back to its upper outer track (same way) snaps to the inner track, which runs the wrong way, and is refused; two segments work. Also: making a single track one-way changed which track a line used. Edge case.
   - Goal: Hovering either outer track shows its own result (placed, or refused with why), and the valid join can be laid in one stroke
-- T-6070 [P2] {L:track-rework} {after:T-6115} Old saves drop stations' pushes from stored eases on load
+- T-6070 [P2] {L:track-rework} Old saves drop stations' pushes from stored eases on load
   - Context: From the 12-10 island-end diagnosis (artifacts/trainworld/review/island-end-i3-diagnosis-2026-12-10.md): T-5880 stops new track storing a station's push, but eases already laid keep it, so her Tallinn island end keeps its stubs, won't re-spread and trips I3. One load step re-stores end eases without the push; save level bump; one load test. About 40 min.
   - Goal: Her existing saves' island ends look and edit as if the track had been laid after T-5880
-- T-6080 [P2] {L:track-rework} Choose each track's direction when placing track
+- T-6080 [P2] {L:track-rework} Choose each track's direction when placing track (taking, 2026-12-11, agent t6080)
   - Context: Landing B: copy each track's direction when track is laid on from old track, folded with T-6108 L2 (notes/T-6080-redo.md section 3 B, patch notes/T-6080-copy.patch); waits on ask a-2026-12-10-31.
   - Goal: A player sees and sets each new track's direction before placing it; touched arrows lay set tracks, untouched lay automatic
   - Other: Plan: notes/T-6080-plan.md (landing 2; landing 1 is T-6082)
 - T-6094 [P2] {L:track-rework} Removing a loop's middle stop makes a one-way stop
   - Context: Her 12-10 (save scratch/t6073/fetched/her-helsinki-day-99-lines46-47.save, Line 47; shot review/her-8800-2026-12-10/line47-four-stops.png): removing Maekula 2 from a 4-stop line turns it into a loop and Southeast Harku into a one-way stop she can't make two-way; in exact mode adding the other direction drops the first. Her: come back once more lands. Not T-5862's (its plan): likely the stop router (T-5537 chain) or count-voted ways (T-6082 removes); re-check on her save after T-6082 and T-5684.
   - Goal: Removing a stop never turns a two-way stop one-way, and exact mode can give a stop both directions
-- T-6108 [P2] {L:track-rework} {after:T-6080} Wide track keeps the direction it was laid with
+- T-6108 [P2] {L:track-rework} {after:T-6080} Wide track keeps the direction it was laid with (taking, 2026-12-11, agent t6080)
   - Context: Her 12-10 yes: three-or-more track moves onto the double's rule (copied when laid, then only the player changes it), with a load step so her saves run as now. Single track keeps re-checking after edits (a stub becomes two-way when it gets a station). Why: artifacts/trainworld/review/track-direction-by-count-2026-12-10.md.
   - Goal: Every track that carries both directions across its tracks keeps its laid ways until the player changes them; old saves run as before
 - T-6111 [P1] {L:track-rework} Ghost crossing links on old crossovers
@@ -641,22 +641,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6114 [P2] {L:track-rework} {after:T-6113} One end picker for building and the preview
   - Context: Landing 3 of notes/T-5881-sizing.md. Two pickers choose the rail a new end meets by different rules, so the ghost's end can differ from the built one, and the ends-meet test (1 mm, without the push) disagrees with leads_at (0.5 m, drawn), giving leads nobody meant. About 90 min; may split.
   - Goal: The ghost's ends are the built ends, and ends meet or get a lead by one test on drawn rails
-- T-6115 [P1] {L:track-rework} Tracks carry on one to one from a station's curve (taking, 2026-12-11, agent t6115)
-  - Context: Her 12-10 evening: taking two of a quad station's four tracks on as a double is refused ('No room to spread out tracks here.'), though no track's count changes. The track-count refusal came from T-5880's plan, testing whole pieces. Fix: opened_spreads decides 'carries on' per track; a turnout on the curve stays refused (her rule). About 60 min. notes/T-5880-quad-branch-question.md.
-  - Goal: A double or single carried on one to one from a station's curving tracks is laid with the curve on it; turnouts on the curve stay refused
 - T-6119 [P2] {L:track-rework} {after:T-6080} An exact-stop click doesn't set a track's direction
   - Context: Her 12-10 answer to ask a-2026-12-10-32: 'it should only really be set if you clicked an arrow.' Since T-6082, platforms.rs flex_way_ops_for marks the double's flipped track set, so her wrong-way click on lines 49 and 50 left it two-way after she fixed the stop. Reverses track-rules D5 and the T-6080 plan's flip line. Needs a plan.
   - Goal: A direction an exact-stop click adds stays automatic and goes back once no line uses it; only the arrows set a track
   - Other: notes/single-capacity-oneway-2026-12-10.md item 5
-- T-6120 [P2] {L:track-rework} A one-way stop goes in the quicker run (taking, 2026-12-11, agent t6120)
-  - Context: Her 12-11 answer to the track rules review (S3, ask a-2026-12-10-37): 'yeah pick the quickest run with reversal only breaking ties, be consistent.' Track-rules E23 puts a one-way station in the run with fewer reversals before looking at time, though reversals already cost their turnaround. Needs a plan.
-  - Goal: A one-way station goes in the run with the quicker round trip; fewer reversals only break a tie
-  - Other: notes/track-rules-review-2026-12-10.md S3
 - T-6121 [P3] {L:track-rework} {after:0.5} Allow a branch inside a station's spread
   - Context: Her 12-11 answer (track rules review S12, ask a-2026-12-10-39): refusing a branch or narrowing where a station's tracks curve apart (track-rules R8) is 'a limit to lift later'. Real stations have junctions in their throats.
   - Goal: A branch or narrowing can be laid inside a station's spread
   - Other: notes/track-rules-review-2026-12-10.md S12
-- T-6122 [P2] {L:track-rework} A both-ways ring shows broken when one way can't run
+- T-6122 [P2] {L:track-rework} A both-ways ring shows broken when one way can't run (taking, 2026-12-11, agent t6122)
   - Context: Her 12-11 answer to the rules review (S1, ask a-2026-12-10-35): 'either one is reasonable. lets do whatever is more straight forward from the systems we have.' Showing the line broken uses the existing broken-line path and deletes E13's repair on every load and edit; today E9 quietly runs one way. Needs a plan.
   - Goal: A ring set both ways whose return lap can't be routed is broken (the reason's wording is T-6126), and nothing silently changes her setting
   - Other: notes/track-rules-review-2026-12-10.md S1
