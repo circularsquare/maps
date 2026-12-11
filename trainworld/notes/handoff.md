@@ -5,11 +5,11 @@ Updated: 2026-12-11 02:25
 
 ## Next (what is true now; rewritten in place, history is in git)
 Running, one line per worker (stage), 02:25 (she is asleep):
-- t6111 (Neon, T-6111 ghost crossing links, core): resumed 02:20 to rebase over T-6107 and #[ignore] t6013 (crossover preview moves a rail 27.2 cm, I3, pre-existing, unmasked). Land with `--left T-6111 "t6013's crossover preview rail move"`; add the DECISIONS entry its report asks (reverses T-4949's junction feed and T-4913's both-ways pairing for same-count 2+ pieces). String to list to her: toolNotes.linkLoadNotice "Some lines changed track without a crossover, and no crossover fit there, so they stopped running." Its run notes say the Code-written review was done.
-- t6120 (Neon, T-6120 one-way stop in the quicker run): started 02:23.
-- t6110 (Neon, T-6110 delete the app's part-built line fields; plan notes/T-6110-plan.md = Landing 2 of T-6107's): started 02:24.
-- After t6111 lands: launch t6115 (tree made, brief artifacts/trainworld/scratch/orchestrator/brief-t6115.md) and T-6080 landing B together.
-- Plans: T-6122 (check running), T-6113 (check running; launch after T-6115), T-6124 (checked; waits on her R62 wording, ask a-2026-12-11-5), T-6123 (no check yet; waits on her speed call, ask a-2026-12-11-4). T-6122 splits off an app task for its broken reason strings (file it at launch); ack a-2026-12-11-6.
+- t6120 (Neon, T-6120 one-way stop in the quicker run): Opus code-written review PASS; told at 02:40 to price both candidates with non-end dwells (call atop its plan); rerunning test --full. Land when it reports.
+- t6115 (Neon, T-6115, P1): started 02:42 in its old tree, rebasing first.
+- t6080 (Neon, T-6080 landing B + T-6108 L2, structural, ~95 min): started 02:43. Code-written review by Opus when it stops.
+- Landed this session: T-6107 (6dd4e9468, rest T-6110), T-6110 (delete), T-6111 (309587ced, left open for t6013's crossover preview rail move, test ignored; c513). Strings to list to her: T-6111's toolNotes.linkLoadNotice "Some lines changed track without a crossover, and no crossover fit there, so they stopped running."
+- Next to start: T-6122 (checked; brief artifacts/trainworld/scratch/orchestrator/brief-t6122.md; launch refused while t6120 holds net/cycle.rs, so right after t6120 lands; its strings are T-6126, filed), T-6113 (checked; after T-6115). Waiting on her: T-6124 (R62 wording, a-2026-12-11-5), T-6123 (speed call, a-2026-12-11-4; no plan check yet). Ack a-2026-12-11-6 (T-6122's side effects).
 - T-6118: NYC figure diff showed no change (12,947,951 rail trips, all 108 lines same; expected). Told her, with the clamp_auto odd number (notes/T-6118-diagnosis.md 2).
 - T-6119 plan done (notes/T-6119-plan.md, committed; after T-6080 landing B). Open asks: a-2026-12-11-1, -4, -5, -6.
 - Leftovers: ui-building.md noLoopEnd wording (:453, :1333) to "No track leads around from here to close a loop"; protocolState.ts F_MEMBER comment (T-6112 finding 5); track rules R54/R45 kept old wording (unclear in code), R53 omits the return-run preference (review S10).
