@@ -8,10 +8,18 @@ Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: 
 messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 8** (since ~08:00 12-11).
 Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night).
 
-## Paused (her 12-11 ~14:15: "lets wind down now actually. can we find a good spot to pause")
-- Nothing starts until she says go. Vietnam's market-only rerun waits (t6182 may land when it reports; landing is
-  fine, the rerun is not started). Morocco test told to stop at a safe point and report. Drive upload stopped by
-  hand at ~14:15 (partial; the 04:00 nightly run continues it; backup lock free). Queue runner not running.
+## Paused for an account swap (her 12-11 ~14:15: "anything that doesnt need agent supevision they can keep going
+## i guess. we're just swapping accounts. just make sure we can pick up again neatly ont he other side")
+- Still running unsupervised: the first Drive upload (cmd pid 9920, log
+  artifacts/trainworld/scratch/orchestrator/backup-drive-1211.log, rclone sync, 5-10 h; restarted ~14:20 after a
+  brief stop, sync resumes). When it ends: Drive restore check (mza's 5 files from gdrive:trainworld-backup/current/freeze/packs, rclone check).
+- t6177 (Morocco test) stopped cleanly 14:3x: switch + test done in tree t6177 (Neon review PASS), no figures yet;
+  no processes left, core claim released, live data untouched. To finish (~15 min, 2 cores): a builder in tree t6177
+  runs scratch/t6177 trial.py res9, trial.py merged, compare.py (writes compare.md), cleanup.py (steps in the tree's
+  notes/T-6177.md). Then the result goes to her to decide on skipping Europe's full rebuilds.
+  t6182 (Neon) reported done 14:2x, report r-1409cbd4, tree t6182 not yet reviewed: Opus review (`claude_audit.py --tree t6182
+  --model opus`), land it, then queue Vietnam's market-only job (below).
+- Queue runner not running; nothing ready (Bangladesh held, her 12-11: not in the idle gap).
 
 ## Running workers (one line each)
 - t6173 (Opus tw-builder, tree open): Netherlands rows in (6 ODiN 2019 bands, tests pass). England, France, Italy wait
