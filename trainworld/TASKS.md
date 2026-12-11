@@ -197,9 +197,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6091 [P3] {L:small-fixes} Show menu gets ferries, and level 0 covers buses
   - Context: Her 12-10, not urgent: add a ferry button to the Show menu, so every mode is there. Also the level 0 choice in Show should hide or show buses and ferries too, since they run at level 0; that part is lower priority, drop it if hard.
   - Goal: The Show menu has a button for every mode, ferries included, and its level 0 choice covers buses and ferries
-- T-6151 [P3] {L:small-fixes} Tooltips don't mark player names as shortcuts (taking, 2026-12-11, agent t6151)
-  - Context: Her 12-11 (a player's comment): a station named 'Beacon Hill (S)' shows '(S)' highlighted like a keyboard shortcut in the stop list's hover ('to Beacon Hill (S)'). The shortcut marking should apply only to the game's own shortcut text, never to player-typed names. About 20 min.
-  - Goal: A player-typed name in a tooltip is shown as typed
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -545,7 +542,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Flat upkeep makes busy urban subways 2-4x cheaper than reality while making quiet rural intercity lines 1.5-3x dearer. You asked 2026-12-10 to think through scaling track upkeep with train traffic and station upkeep with riders later.
   - Goal: Design first for you: a simple rule scaling track upkeep with train traffic and station upkeep with riders so rural lines stay viable and busy trunks pay more.
   - Other: Design discussion later (nothing built until you approve). Context and real-world numbers: notes/T-6101.md
-- T-4248 [P3] {L:track-drawing} Track across the 180th meridian
+- T-4248 [P3] {L:track-drawing} {after:0.5} Track across the 180th meridian
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
@@ -608,25 +605,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
-- T-6114 [P2] {L:track-rework} One end picker for building and the preview (taking, 2026-12-11, agent t6114b)
-  - Context: Fallback landed 266df5b7d (refused ghosts start on the drawn rails). Left: the route still pins ends. Plan notes/T-6114-plan2.md: end_eases places every laid end on what it joins whatever its ways (fixes t5400's copied-way slot) and places busway lanes too (t5447); LEAD_M stays. About 45 min, Neon, after T-6070.
-  - Goal: One step places every laid end, on the track it joins whatever way it runs; the route's end pins are gone
 - T-6121 [P3] {L:track-rework} {after:0.5} Allow a branch inside a station's spread
   - Context: Her 12-11 answer (track rules review S12, ask a-2026-12-10-39): refusing a branch or narrowing where a station's tracks curve apart (track-rules R8) is 'a limit to lift later'. Real stations have junctions in their throats.
   - Goal: A branch or narrowing can be laid inside a station's spread
   - Other: notes/track-rules-review-2026-12-10.md S12
-- T-6123 [P2] {L:track-rework} A stop click prices every platform
+- T-6123 [P2] {L:track-rework} A stop click prices every platform (taking, 2026-12-11, agent t6123)
   - Context: Her 12-11 answer (rules review S2, ask a-2026-12-10-36): check all platforms; about linear in their count, so a 16-platform station costs about 4x today's shortlist of 4 nearest plus one, and very big stations are the player's choice. Today E22 and E24 shortlist; D4 says the quickest. Needs a plan.
   - Goal: A clicked stop or waypoint goes on the platform with the quickest round trip, every platform priced
   - Other: notes/track-rules-review-2026-12-10.md S2
-- T-6124 [P2] {L:track-rework} Wrong-way running gets a real price (taking, 2026-12-11, agent t6124)
-  - Context: Her 12-11 (rules review S4, ask a-2026-12-10-38): 'yes patch can go.' Wrong-way running costs 20 s per 450 m, numbers borrowed from other rules, and a 400 m reuse cap on game-laid crossovers patches its side effect. Price it from something real (a lower speed) and drop the cap. Needs a plan; rule wording to her with it.
-  - Goal: Wrong-way running is priced from a real basis and the 400 m crossover reuse cap is gone
-  - Other: notes/track-rules-review-2026-12-10.md S4
-- T-6135 [P2] {L:track-rework} Set a track's direction from the Direction view (taking, 2026-12-11, agent t6135)
-  - Context: Landing 2 of notes/T-6069-plan.md (her 12-10 ask): right click flips a track, shift click makes it two-way, on a two-way track either sets the way its one-way neighbours agree on, shift right click sets it automatic. Adds Network::agreed_way and track rule R65. About 80 min, Neon. Also: T-6137's game run saw a track picture right click not reverse a one-way track (Shift-click worked); check it.
-  - Goal: In the Direction view, one click sets or flips a track's direction
-  - Other: Plan: notes/T-6069-plan.md (landing 2; check notes/T-6069-check.md). Her 12-11 ask, folded in: "in direction view when we mouse over a track, the arrow that shows the direction that the track is pointing in should be colored according to direction"
 - T-6139 [P3] {L:track-rework} Say why a one-way single station can't be a stop
   - Context: T-5919's recheck of report T-5632: adding a stop on a one-way single with no way back is refused, correctly, with your 12-10 generic text 'No track joins these stations with this stop inserted.' (issues.insertStop). Since T-5683 the specific 'No way back from this station on one-way track.' is gone, so the refusal reads like a broken connection.
   - Goal: That refusal says there is no way back on one-way track
@@ -634,27 +620,23 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 quad loop (Line 51, Tallinn): she wants four stops at each middle quad station, one per platform. On exact lines, clicking another platform of a station the line stops at moves that stop: an unplanned divergence. Fix: if the route passes that platform that way without stopping, add a stop. About 45-60 min. Ack a-27.
   - Goal: A line can stop at a station once per platform its route passes
   - Other: notes/quadloop-2026-12-11.md
-- T-6145 [P2] {L:track-rework} Splitting a curve moves no rail over 1 cm
+- T-6145 [P2] {L:track-rework} Splitting a curve moves no rail over 1 cm (taking, 2026-12-11, agent t6145)
   - Context: Her 12-11 I3 banner on 8800 (Tallinn, Moigu): moving both stops to a quad's other pair laid crossovers that split a curved piece; rounding the split to the 1 mm grid and refitting moved a rail 1.4 cm. 8800 only. Same family as T-6111. Likely paths.rs split_plan_in, keep_radii; geom.rs fit_capped, quant. Needs her save first.
   - Goal: Splitting a curved piece moves no placed rail more than 1 cm
   - Other: notes/quadloop-2026-12-11.md; her save artifacts/trainworld/scratch/t6145/fetched/trainsworld-helsinki-day-107.save (saved 08:59, after the 08:53 banner: stops already on the bottom pair)
-- T-6146 [P2] {L:track-rework} A single track joins only the track it's drawn on
-  - Context: Her 12-11 Helsinki save: undeletable crossover-looking marks east of Bastioni kaigud and at Suur-Ameerika are hidden links from a single to both tracks of a double (T-4949's rule), drawn since T-6098. T-6111 did this between doubles only. Fix in net/conns.rs (auto_rank, connector, nearest_pairs) plus T-6111's load step. About 80-100 min. Settled by her a-2026-12-10-30 ("yeah i agree": no hidden track switches).
-  - Goal: A single track meets only the one track of a double it is drawn on, with no hidden crossings
+- T-6146 [P2] {L:track-rework} A single track joins only the track it's drawn on (taking, 2026-12-11, agent t6146)
+  - Context: Her 12-11 Helsinki save: undeletable crossover-looking marks east of Bastioni kaigud and at Suur-Ameerika are hidden links from a single to both tracks of a double (T-4949's rule), drawn since T-6098. T-6111 did this between doubles only. Fix in net/conns.rs (auto_rank, connector, nearest_pairs) plus T-6111's load step. Settled by her a-2026-12-10-30 ("yeah i agree": no hidden track switches). Landing B (was T-6149: the save level bump, the load mend or notice, the ignored day-107 test) folded in 12-11 after the Opus code-written review found A alone reaches old saves with no mend. About 80-100 min plus 45.
+  - Goal: A single track meets only the one track of a double it is drawn on, with no hidden crossings, and her saves load with no hidden single-to-double links, each line still running or named
   - Other: notes/odd-crossover-2026-12-11.md
 - T-6147 [P2] {L:track-rework} Lines sharing a ribbon agree on its middle (taking, 2026-12-11, agent t6147)
   - Context: Her 12-11 W 4th St loops and Times Sq kinks: each track works out the ribbon's middle itself and eases it along each line's own curve, so bands swap and swap back within about 100 m. A repeat of T-2126 (her 11-03 Saitama weave): T-2140's one-placement rule was lost when T-6077/T-6078 replaced the band code. About 105-120 min, Opus.
   - Goal: Inside a ribbon each band is the ribbon's one middle at that place plus its slot, with a test that fails if a line places it alone
   - Other: notes/sidebyside-loops-2026-12-11.md
-- T-6148 [P2] {L:track-rework} {after:T-6147} Side-by-side lines keep the in-pair gap
-  - Context: Her 12-11: Times Sq gap equal to the in-pair gap (drop T-2141's pull cap after T-6147; lines must stay near their own tracks) and W 4th St loops: on her save the ribbon order flips and back within 250 m (likely track F crossing C/A twice). Plan diagnoses the flip first, then her no-quick-swap rule. About 60-75 min.
-  - Goal: Neighbouring bands sit one slot pitch apart, and a ribbon never swaps an order it swaps back within one ease length
+- T-6148 [P2] {L:track-rework} {after:T-6147} A ribbon doesn't swap its lines and swap back
+  - Context: Her 12-11 W 4th St zig-zag (artifacts/trainworld/review/t6147-w4th.png, 66 swaps on master and T-6147 alike): the ribbon order goes E C A B D F, then E B D C A F from about 160 to 360 m, and back by 420 m; likely track F crossing C/A twice within COINCIDE_M. Her: "not swap their positions if they would swap back very quickly after". Also the Times Sq ribbon ends where tracks splay (one shared ease). The Times Sq gap itself is T-6147's (notes/tsq-gaps-2026-12-11.md). Plan diagnoses the flip first. About 60-75 min.
+  - Goal: A ribbon never swaps an order it swaps back within one ease length, and lines ease apart together where tracks splay
   - Other: notes/sidebyside-loops-2026-12-11.md
-- T-6149 [P2] {L:track-rework} {after:T-6146} Saves drop hidden single-to-double links at load
-  - Context: Landing B of notes/T-6146-plan.md: a save level BRANCH_TRACK_LEVEL replaces TRACK_FOR_TRACK_LEVEL; saves.rs has_auto_cross_jump asks connector; an ignored test on her day-107 save. A line that used a hidden link gets a crossover laid at load (T-6111's mend) or the load notice names it. About 45 min, Neon.
-  - Goal: Her saves load with no hidden single-to-double links, and each line still runs or is named
-  - Other: Plan: notes/T-6146-plan.md (landing B)
-- T-6150 [P2] {L:track-rework} {after:T-6149} Tracks of different counts meet without crossing
+- T-6150 [P2] {L:track-rework} {after:T-6146} Tracks of different counts meet without crossing
   - Context: From T-6146's plan: besides single-to-double links, a triple meeting a double (her Helsinki node 504, every track to every track) and a quad meeting a triple and a double (692/693) draw crossing marks that aren't pieces. Her 12-11: only real crossovers may look like crossovers. Needs a plan.
   - Goal: Where pieces of different track counts meet, nothing draws as a crossover unless it is one
   - Other: notes/T-6146-plan.md
@@ -708,9 +690,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6140 [P2] {L:checks} Save check waits for the imported slot
   - Context: t1826-saves.mjs importInto stops waiting at the worker's loaded message, but the slot switches after its autosave, so the old-save step can read the slot too early and the next three asserts fail (seen on t6119 and t6070; master passed 10/10 once). Fix per artifacts/trainworld/scratch/orchestrator/t6070-t1826-diagnosis.md: wait for the active slot to change; the old step asserts it moved. About 15 min.
   - Goal: The save check passes or fails on the game, never on its own timing
-- T-6142 [P1] {L:checks} A landing retry keeps the close check's refusal (taking, 2026-12-11, agent t6142)
-  - Context: 12-11 t6119: the close check said not done, then master moved mid-landing (an orchestrator commit), finish rebased and retried (attempt 2 of 4), landed eaf3b1200 anyway, and tried to remove the tree while its worker was rebuilding in it, deleting the tree's git link and the worker's rework. Log artifacts/trainworld/finish-t6119-20261211T131609.log. Allowed under the tooling freeze: wrong landings and lost work.
-  - Goal: A not-done close check stops every attempt, and finish never removes a tree whose worker is running
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.

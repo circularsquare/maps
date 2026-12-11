@@ -6,5 +6,13 @@
     "since": "2026-12-11",
     "by": "trainworld orchestrator 8",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-11-39",
+    "title": "Times Square gaps: go ahead with the fix?",
+    "text": "Your three cyan gaps at Times Square are wide because each pair of lines works out where the bundle's middle is on its own, and ignores the tracks beyond its neighbour. At zoom 15.5 that adds 6 to 12 px on top of the gap inside a pair. The same fault puts lines about 13 m from their own tracks on average (your 'too far, not too close'). Proposed fix: land T-6147 (lines in a bundle share one middle) together with removing an old cap on how far a line may be pulled toward that middle (T-2141). Neither works alone; together the three gaps come within about 1 px of the in-pair gap and lines sit about 5.6 m from their tracks. Side effect: where a bundle holds together across a wide gap between tracks (up to 50 m), lines can sit up to about 20 m off their tracks between zoom 14 and 16.6; if that bothers you, we shrink the hold. About 40-50 min more, plus fixing the open review findings. The zig-zag at W 4th St is a different fault (T-6148). Go ahead?",
+    "since": "2026-12-11",
+    "by": "trainworld orchestrator 11",
+    "role": "main"
   }
 ]
