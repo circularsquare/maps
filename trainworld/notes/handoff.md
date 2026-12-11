@@ -1,35 +1,28 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 9d40044e-8e4d-4799-8e47-e4ad27aac120, name trainworld orchestrator 6 (was "standby: trainworld B"), account 1, since 2026-12-11 06:38
-Updated: 2026-12-11 06:38
+Orchestrator: session 9a400cf9-3fa6-45b3-990f-318061f23aef, name trainworld orchestrator 8 (was "standby: trainworld A"), account 1, since 2026-12-11 08:48
+Updated: 2026-12-11 08:48
 
 ## Next (what is true now; rewritten in place, history is in git)
-Running (Neon workers; each sim worker stops at "Code written" for an Opus review: `claude_audit.py --tree <t> --model opus`, then `gemini_agent.py resume <t> --note "review findings: <path>; ..."`):
-- t6070 (T-6070 old saves drop stations' pushes on load): t1826-saves passes 10/10 on clean master, so its 3 failures are its own (level-0 loads now re-spread too); resumed ~07:25 to limit the re-spread to WithPushes, rerun the full suite and t1826. Then land.
-- Landed this session (orchestrator 6): T-6111 rest (463a2b7d6), T-6070 part (32b58c69b), T-6128 (c522), T-6069 view (0a5fb3ce2, c523), T-6068.
-- t6119 (T-6119, Neon): code-written Opus review passed code, failed one test's setup; resumed ~08:10 to fix the setup and run full tests. T-6114 waits for it (both structural); T-6135 too (shares wasm/oneway.rs).
-- t6070r (T-6070 rest, Neon, design notes/T-6070-design-rest.md): Opus code-written PASS; resumed ~08:14 for her Tallinn island end, full suite, t5531, t1826.
-- Planners (Opus helpers): plan6137 (T-6137, her 12-11 "i asked for colored track": the Direction view colours each track's own line), plan6138 (T-6138 automatic trains one short, her yes 12-11).
-- Owed: 1 edit_bench NYC for T-6069 (every track now sampled for chevrons), with the other owed benches.
-- T-5919 left (landed 70fdd7f0e): recheck T-5642 and T-5632. Harness slip it found: checks/lib/actions.mjs act.tool('station', {tracks}) looks for "tracks the station covers", the UI says "platforms the station covers".
-- T-6111 closed (463a2b7d6, c521).
-- t5919 (T-5919 recheck of the six reports closed as moot, Sonnet builder, no code): started 06:40.
-- Planners (Opus helpers, read-only): plan6069 (T-6069 Direction view -> notes/T-6069-plan.md, then a Neon plan check and an ack), plan6128 (T-6128 fresh plan -> notes/T-6128-plan2.md).
-- t6111c (rest of T-6111: a split never moves its centre line, plan notes/T-6111-rest-plan2.md): Opus code-written review PASS; resumed 06:34 for full suite + un-ignoring t6013. Land with --task T-6111 (closes it). Changelog item --fix track: "Laying a crossover on a curve no longer shifts the track beside it."
-- Up next once t6070 lands (both overlap its save files): T-6119 (brief artifacts/trainworld/scratch/orchestrator/brief-t6119.md, already has the save-level note; its launch line minus save.rs is in that brief's history: copy --files from notes/T-6119-plan.md, drop reroute.rs#close_ops, which no longer exists), T-6114 (plan notes/T-6114-plan2.md + check2; the end pins go; ~45 min).
-- 8800 rebuilt 12-11 ~08:12 at 0a5fb3ce2 (T-6111, T-6070 part, T-6128, T-6069 on it; save level 87). Next rebuild not before ~14:10 unless she asks.
-- Waiting on her: T-6124 (R62 wording, a-2026-12-11-5), T-6123 (speed call, a-2026-12-11-4; no plan check yet). Acks: a-2026-12-11-6 (T-6122), -9 (T-5834). Older: a-2026-12-11-1.
-- T-6128 (P3): the ignored real-save test t5414_option_a_real_saves fails back to d73ae6055 (old, not tonight's); notes/T-6128.md holds the diagnosis, a plan that didn't hold, and the worker's step-1 dumps. Needs a fresh plan.
-- Landed this session (orchestrator 2): T-6107, T-6110, T-6111 first part (c513), T-6120 (c514), T-6115 (c515), T-6094 (c516), T-6122 (c517), T-6126, T-6080 B + T-6108 L2 (c518), T-6114 fallback (c519; T-6113 folded in), T-5834 (L1), T-6127 (c520). NYC figure diffs: T-6118, T-6120, T-6122+T-6080 B all no change. Pushed 04:34; ~30 commits since.
-- Strings to list to her (not yet "text acknowledged"): T-6111 toolNotes.linkLoadNotice "Some lines changed track without a crossover, and no crossover fit there, so they stopped running."; T-6126 issues.noLapBack "This loop's track only goes around one way.", lineInspector/troubleList.brokenNoLap "This loop's track only goes around one way. Set the line to One way to run it."; T-6127 issues.turnbackNeeded "The line needs this crossover to turn back."; earlier T-6080's three and T-6102's noLoopEnd (below).
-- Repeat friction: Neon workers can't write or edit files in artifacts/trainworld/scratch/<agent>/ (t6110, t6126, t6127), though CLAUDE.md says they may; they can run node scripts there by full path. Workaround tonight: the orchestrator or a Sonnet helper writes the script. Needs a read-only diagnosis of which guard refuses it, then the permission via "Worker permissions".
-- Repeat friction: planners' "Ask Anita: none/nothing new" lines block finish until filed and answered (3 times); a check fix after the tooling freeze (12-14).
-- Leftovers: ui-building.md noLoopEnd wording (:453, :1333) to "No track leads around from here to close a loop"; protocolState.ts F_MEMBER comment (T-6112 finding 5); track rules R54/R45 kept old wording, R53 omits the return-run preference (review S10).
-- Earlier tonight (orchestrators 20, 22): T-6117, T-6116, T-6102, T-6081, T-6080 A, T-5881 L1, T-5687, T-6092, T-6104, T-6109, T-5862, T-6112, T-6118. Strings to list: T-6080's three (toolBar.trackWays "Track directions"; toolBar.trackWayRow "Track {num}, runs the way you draw / runs back toward the start / runs both ways"; trackPicture.makeAuto "Shift-right-click to make automatic"), T-6102's noLoopEnd.
-- Her 12-11 order: core track model first (docs/orchestrator.md "Core track model first").
-- Standbys: none left after B takes over: start two at her next turn (`next_orchestrator.py trainworld --standby`).
-- **Owed:** one Sonnet bench builder (bench_hold): edit_bench + perf_bench NYC for T-6076, T-6079, T-6077, T-6078, T-5683, T-6116 (12 bytes per track segment); older: T-5971, T-5854, T-5875 edit_bench, T-5854 and T-5958 perf_bench. perf_bench's NYC save is below body level 14, so every bench load pays its one-time load step since T-6108.
-- 0.5 timing: she expects 0.5 within days (read to her 12-10 22:00: 3-5 days).
+Running (Neon workers stop at "Code written" for a review by the other model; Neon workers can't write in their scratch folder (T-6136, after the freeze): they put scripts in their notes under '## check script' and the orchestrator copies them with `venv\Scripts\python.exe artifacts/trainworld/scratch/orchestrator/extract_block.py .tw-trees/<t>/trainworld/notes/T-x.md "## check script" artifacts/trainworld/scratch/<t>/<file>`, then `gemini_agent.py say <t> "Copied"`):
+- t6119b (T-6119 rest, Neon): Code written 09:05 (6 t6119 tests pass); Opus code-written review running into artifacts/trainworld/claude-reviews/t6119b-code-written.md: read its VERDICT, then `gemini_agent.py resume t6119b --note "review findings: <path>; fix, run test --full and gates, report"`. T-6114 (structural), T-6135 and T-6124 wait for it (shared files).
+- t6137 (T-6137 coloured track, Neon): reported r-f82ca6f6 (smooth gradient, both themes, all checks pass; `Fate: left`: Playwright's right-click on the track SVG didn't flip a one-way to Reverse; Shift-click works). Not yet read; judge that left item at landing (harness or real). Do NOT land before T-6143 (it rebases onto T-6143's bareApart flag).
+- t6141 and t6138 are tw-builder subagents of orchestrator 6's session: their reports reach it, and it forwards them.
+- t6141 (T-6141 her Tallinn save's "Unusable diverging one-way track" at every crossover on 8800, Opus builder, diagnosis only): her save copy artifacts/trainworld/scratch/t6141/fetched/her-helsinki-day-106.save. Fix follows its report. 8800 rebuild waits for T-6141 and T-6119 (she won't playtest until her save loads clean).
+- t6138 (T-6138 automatic trains one short): its finish (node pid 33756, started by orchestrator 6) waits on landing.lock held by dead pid 10892; orchestrator 6 sees it through. After it lands, run the NYC figure diff (it moves trains).
+- T-6143: her 12-11 'yeah lines side by side is still desired' (a-24 answered).
+- T-6143 (P1, her 12-11: tracks never move with zoom; each track of a double drawn exactly as a single at its real offset; DECISIONS Map and UI): plan notes/T-6143-plan.md, Neon check PASS WITH FIXES (notes/T-6143-check.md; the five fixes are a call at the plan's top). Plan and check uncommitted: commit with the first round once t6138's landing ends, then brief and launch. Builder Opus (vite-node tests). Ask a-2026-12-11-24 (lines sharing a track stay side by side far out) is decided-and-told, work doesn't wait.
+- T-6123: plan rewritten (exact everywhere, bound on waypoint passes only; my call at its top), check2 PASS WITH FIXES (three small, give them to the worker in the brief). Not launched.
+- Up next: T-6114, T-6135, T-6124 (all after t6119b lands).
+- Landed this session (orchestrator 6): T-6111 rest, T-6070 both parts (her Tallinn island ends), T-6128, T-6069 (view), T-6068, T-5919 (closed; T-6139 left), T-6119 first version (eaf3b1200, landed by a finish retry past its close check: T-6142).
+- Filed: T-6136 (scratch writes, freeze), T-6139 (one-way stop refusal wording), T-6140 (save check timing race), T-6142 (P1: a finish retry must keep the close check's refusal and never remove a tree whose worker runs; allowed under the freeze).
+- 8800 at 0a5fb3ce2 (built ~07:50).
+- 50 commits unpushed: push once no landing runs.
+- Strings to list to her (not yet "text acknowledged"): T-6069's "Direction", "Show track direction colors", "Automatic direction", "Direction set manually"; T-6111 toolNotes.linkLoadNotice; T-6126 issues.noLapBack and brokenNoLap; T-6127 issues.turnbackNeeded; T-6080's three; T-6102's noLoopEnd.
+- Leftovers: ui-building.md noLoopEnd wording (:453, :1333); protocolState.ts F_MEMBER comment (T-6112 finding 5); track rules R54/R45 kept old wording, R53 omits the return-run preference (review S10).
+- Standbys: two started 08:00 (standby-trainworld-2, -3); check list_sessions for their A/B titles.
+- **Owed:** one Sonnet bench builder (bench_hold): edit_bench + perf_bench NYC for T-6069/T-6137 (every track sampled for chevrons), T-6076, T-6079, T-6077, T-6078, T-5683, T-6116; older: T-5971, T-5854, T-5875 edit_bench, T-5854 and T-5958 perf_bench.
+- Beta: told her ~a day of work if her playtest finds nothing new (track queue ~6-8 h, release prep ~4-6 h).
 - Trees made before 12-10 18:00 may lack the `test:ts` script (T-6097).
 
 ## From the questions tab

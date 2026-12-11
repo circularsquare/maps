@@ -607,15 +607,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
-- T-6070 [P2] {L:track-rework} Old saves drop stations' pushes from stored eases on load (taking, 2026-12-11, agent t6070r)
-  - Context: Saves from before stored ends (below ENDS_LEVEL: her level-70 Tallinn, level-0 NYC) still load with the push in their island ends and keep the 3 m break; re-spreading them at load broke the t1826 save check. Needs a design round first (notes/T-6070.md).
-  - Goal: Her existing saves' island ends look and edit as if the track had been laid after T-5880
 - T-6114 [P2] {L:track-rework} One end picker for building and the preview
   - Context: Fallback landed 266df5b7d (refused ghosts start on the drawn rails). Left: the route still pins ends. Plan notes/T-6114-plan2.md: end_eases places every laid end on what it joins whatever its ways (fixes t5400's copied-way slot) and places busway lanes too (t5447); LEAD_M stays. About 45 min, Neon, after T-6070.
   - Goal: One step places every laid end, on the track it joins whatever way it runs; the route's end pins are gone
-- T-6119 [P2] {L:track-rework} An exact-stop click doesn't set a track's direction (taking, 2026-12-11, agent t6119)
-  - Context: Her 12-10 answer to ask a-2026-12-10-32: 'it should only really be set if you clicked an arrow.' Since T-6082, platforms.rs flex_way_ops_for marks the double's flipped track set, so her wrong-way click on lines 49 and 50 left it two-way after she fixed the stop. Reverses track-rules D5 and the T-6080 plan's flip line. Needs a plan.
-  - Goal: A direction an exact-stop click adds stays automatic and goes back once no line uses it; only the arrows set a track
+- T-6119 [P2] {L:track-rework} Openings close by path_runs, not a stub-leg case (taking, 2026-12-11, agent t6119b)
+  - Context: First version landed (eaf3b1200) with is_stub_leg_without_open, a special case the close check refused; a finish retry after master moved landed it anyway and removed the tree mid-rework. Plan top call: close_ops clears unneeded bits, checks path_runs per affected line, re-opens under failing paths. Worker's lost rework: report r-0285ead9.
+  - Goal: An opening closes exactly when no line's path needs it, stub turns and shunts included, through path_runs
   - Other: notes/single-capacity-oneway-2026-12-10.md item 5
 - T-6121 [P3] {L:track-rework} {after:0.5} Allow a branch inside a station's spread
   - Context: Her 12-11 answer (track rules review S12, ask a-2026-12-10-39): refusing a branch or narrowing where a station's tracks curve apart (track-rules R8) is 'a limit to lift later'. Real stations have junctions in their throats.
@@ -633,15 +630,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of notes/T-6069-plan.md (her 12-10 ask): right click flips a track, shift click makes it two-way, on a two-way track either sets the way its one-way neighbours agree on, shift right click sets it automatic. Adds Network::agreed_way and track rule R65. About 80 min, Neon.
   - Goal: In the Direction view, one click sets or flips a track's direction
   - Other: Plan: notes/T-6069-plan.md (landing 2; check notes/T-6069-check.md)
-- T-6137 [P2] {L:track-rework} Direction view colours the track itself
+- T-6137 [P2] {L:track-rework} Direction view colours the track itself (taking, 2026-12-11, agent t6137)
   - Context: Her 12-11 on T-6069's arrows on grey track: 'what? i asked for colored track.' Her 12-10 ask: each track coloured by heading (red east, blue west, purple north, yellow south), two-way grey, colour turning along curves, one colour per track if that is hard; automatic tracks paler. T-6069 put the colour on the chevrons only. Needs a plan.
   - Goal: In the Direction view each track's own line is drawn in its heading's colour
-- T-6138 [P2] {L:track-rework} Automatic trains can come up one short (taking, 2026-12-11, agent t6138)
-  - Context: From T-6118's diagnosis (notes/T-6118-diagnosis.md item 2): settle.rs clamp_auto caps a line's automatic trains whenever it asks for no more than its track's limit, counting trains back to back over the round trip, so a line well under its limit can lose a train. Her 12-11: players reported similar bugs. Needs a plan.
-  - Goal: A line on automatic trains gets the trains its headway needs whenever its track has room
 - T-6139 [P3] {L:track-rework} Say why a one-way single station can't be a stop
   - Context: T-5919's recheck of report T-5632: adding a stop on a one-way single with no way back is refused, correctly, with your 12-10 generic text 'No track joins these stations with this stop inserted.' (issues.insertStop). Since T-5683 the specific 'No way back from this station on one-way track.' is gone, so the refusal reads like a broken connection.
   - Goal: That refusal says there is no way back on one-way track
+- T-6141 [P1] {L:track-rework} Her Tallinn save loads with converging one-way track (taking, 2026-12-11, agent t6141)
+  - Context: Her 12-11 on 8800 (0a5fb3ce2): entering her Tallinn save she saw lots of converging one-way track, and stopped playtesting so the save isn't damaged. Her save is level 70, so T-6070 part 1's load step only stores ends as master did; the likelier load step is T-6080 B / T-6108's (old saves' direction votes stored once at load). Diagnose first.
+  - Goal: Her Tallinn save loads with each track's direction as it ran before tonight's landings
+- T-6143 [P1] {L:track-rework} Tracks stay at their world position at every zoom
+  - Context: Her 12-11: 'i really never want a track's spot to change position in world space. currently they're like sliding along the map as we zoom in to spread out.' T-6116 parts tracks on a pixel growth curve (TRACK_SPREAD_PX); LANE_APART_PX gates T-6069 and T-6137. Needs a plan covering lines, trains and picking.
+  - Goal: Every drawn track, line ribbon, train and pick point sits at the track's real position at every zoom
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -692,6 +692,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6140 [P2] {L:checks} Save check waits for the imported slot
   - Context: t1826-saves.mjs importInto stops waiting at the worker's loaded message, but the slot switches after its autosave, so the old-save step can read the slot too early and the next three asserts fail (seen on t6119 and t6070; master passed 10/10 once). Fix per artifacts/trainworld/scratch/orchestrator/t6070-t1826-diagnosis.md: wait for the active slot to change; the old step asserts it moved. About 15 min.
   - Goal: The save check passes or fails on the game, never on its own timing
+- T-6142 [P1] {L:checks} A landing retry keeps the close check's refusal
+  - Context: 12-11 t6119: the close check said not done, then master moved mid-landing (an orchestrator commit), finish rebased and retried (attempt 2 of 4), landed eaf3b1200 anyway, and tried to remove the tree while its worker was rebuilding in it, deleting the tree's git link and the worker's rework. Log artifacts/trainworld/finish-t6119-20261211T131609.log. Allowed under the tooling freeze: wrong landings and lost work.
+  - Goal: A not-done close check stops every attempt, and finish never removes a tree whose worker is running
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
