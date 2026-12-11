@@ -629,15 +629,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6094 [P2] {L:track-rework} Removing a loop's middle stop makes a one-way stop
   - Context: Her 12-10 (save scratch/t6073/fetched/her-helsinki-day-99-lines46-47.save, Line 47; shot review/her-8800-2026-12-10/line47-four-stops.png): removing Maekula 2 from a 4-stop line turns it into a loop and Southeast Harku into a one-way stop she can't make two-way; in exact mode adding the other direction drops the first. Her: come back once more lands. Not T-5862's (its plan): likely the stop router (T-5537 chain) or count-voted ways (T-6082 removes); re-check on her save after T-6082 and T-5684.
   - Goal: Removing a stop never turns a two-way stop one-way, and exact mode can give a stop both directions
-- T-6107 [P2] {L:track-rework} Delete the dead part-built line model
-  - Context: After T-5687 (her 12-10: a partly built line is Planned until Construct), nothing runs a part of a line: Stretch, LineSvc.part and its sim readers, plus about 28 app files handling planStops and stopStart, are dead. About 100 min; players see nothing. Named in notes/T-5687-plan.md.
-  - Goal: No code models a line that runs only part of its stops
 - T-6108 [P2] {L:track-rework} {after:T-6080} Wide track keeps the direction it was laid with
   - Context: Her 12-10 yes: three-or-more track moves onto the double's rule (copied when laid, then only the player changes it), with a load step so her saves run as now. Single track keeps re-checking after edits (a stub becomes two-way when it gets a station). Why: artifacts/trainworld/review/track-direction-by-count-2026-12-10.md.
   - Goal: Every track that carries both directions across its tracks keeps its laid ways until the player changes them; old saves run as before
-- T-6110 [P2] {L:track-rework} {after:T-6107} Delete the app's part-built line fields
-  - Context: Landing 2 of notes/T-6107-plan.md (its Deletes block for this landing is there): after T-6107 nothing sets LineInput.planStops, stopStart, planStopsOf, planLoops, servedStopCount or LineQuote.planM, so their UI readers (LineInspector, GroupInspector, stopMarkers, lineTool) and four checks reading window.tw lines only see undefined. Players see nothing. About 50 min, Neon.
-  - Goal: No app code reads a part of a line's stops or path
 - T-6111 [P1] {L:track-rework} Ghost crossing links on old crossovers (taking, 2026-12-11, agent t6111)
   - Context: Her 12-10 evening on 8800: grey unselectable X marks, only on lines 4, 2 and 17 (Helsinki day 105 save and diagnostics 18). Best read: leads drawn from crossover ends stored as joined to both tracks of a double, shown since T-6098 dropped a limit; the fault is the stored joins. Detail: notes/her-8800-2026-12-10-evening.md report 1.
   - Goal: A crossover end joins only its own track, old saves included, and lines 4, 2 and 17 show no grey crossing links
@@ -650,14 +644,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6115 [P1] {L:track-rework} Tracks carry on one to one from a station's curve
   - Context: Her 12-10 evening: taking two of a quad station's four tracks on as a double is refused ('No room to spread out tracks here.'), though no track's count changes. The track-count refusal came from T-5880's plan, testing whole pieces. Fix: opened_spreads decides 'carries on' per track; a turnout on the curve stays refused (her rule). About 60 min. notes/T-5880-quad-branch-question.md.
   - Goal: A double or single carried on one to one from a station's curving tracks is laid with the curve on it; turnouts on the curve stay refused
-- T-6118 [P1] {L:track-rework} A single used one way isn't charged as shared (taking, 2026-12-10, agent t6118)
-  - Context: Her 12-10 23:15 (day-106 save, lines 49 and 50): a two-way single every train uses one way shows 'single track at 93% of capacity'. Her rule: the limit applies only where trains run both ways. throat.rs section_directed counts one-way use only on 2+ track pieces; capacity.rs has a second copy. About 40 min. notes/single-capacity-oneway-2026-12-10.md.
-  - Goal: A single track is charged as shared only when trains really run on it both ways, through one test
 - T-6119 [P2] {L:track-rework} {after:T-6080} An exact-stop click doesn't set a track's direction
   - Context: Her 12-10 answer to ask a-2026-12-10-32: 'it should only really be set if you clicked an arrow.' Since T-6082, platforms.rs flex_way_ops_for marks the double's flipped track set, so her wrong-way click on lines 49 and 50 left it two-way after she fixed the stop. Reverses track-rules D5 and the T-6080 plan's flip line. Needs a plan.
   - Goal: A direction an exact-stop click adds stays automatic and goes back once no line uses it; only the arrows set a track
   - Other: notes/single-capacity-oneway-2026-12-10.md item 5
-- T-6120 [P2] {L:track-rework} A one-way stop goes in the quicker run
+- T-6120 [P2] {L:track-rework} A one-way stop goes in the quicker run (taking, 2026-12-11, agent t6120)
   - Context: Her 12-11 answer to the track rules review (S3, ask a-2026-12-10-37): 'yeah pick the quickest run with reversal only breaking ties, be consistent.' Track-rules E23 puts a one-way station in the run with fewer reversals before looking at time, though reversals already cost their turnaround. Needs a plan.
   - Goal: A one-way station goes in the run with the quicker round trip; fewer reversals only break a tie
   - Other: notes/track-rules-review-2026-12-10.md S3
@@ -667,7 +658,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/track-rules-review-2026-12-10.md S12
 - T-6122 [P2] {L:track-rework} A both-ways ring shows broken when one way can't run
   - Context: Her 12-11 answer to the rules review (S1, ask a-2026-12-10-35): 'either one is reasonable. lets do whatever is more straight forward from the systems we have.' Showing the line broken uses the existing broken-line path and deletes E13's repair on every load and edit; today E9 quietly runs one way. Needs a plan.
-  - Goal: A ring set both ways whose return lap can't be routed shows as broken with the reason, and nothing silently changes her setting
+  - Goal: A ring set both ways whose return lap can't be routed is broken (the reason's wording is T-6126), and nothing silently changes her setting
   - Other: notes/track-rules-review-2026-12-10.md S1
 - T-6123 [P2] {L:track-rework} A stop click prices every platform
   - Context: Her 12-11 answer (rules review S2, ask a-2026-12-10-36): check all platforms; about linear in their count, so a 16-platform station costs about 4x today's shortlist of 4 nearest plus one, and very big stations are the player's choice. Today E22 and E24 shortlist; D4 says the quickest. Needs a plan.
@@ -677,6 +668,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 (rules review S4, ask a-2026-12-10-38): 'yes patch can go.' Wrong-way running costs 20 s per 450 m, numbers borrowed from other rules, and a 400 m reuse cap on game-laid crossovers patches its side effect. Price it from something real (a lower speed) and drop the cap. Needs a plan; rule wording to her with it.
   - Goal: Wrong-way running is priced from a real basis and the 400 m crossover reuse cap is gone
   - Other: notes/track-rules-review-2026-12-10.md S4
+- T-6126 [P2] {L:track-rework} {after:T-6122} A broken loop says why
+  - Context: Landing 2 of notes/T-6122-plan.md: after T-6122 a both-ways ring that can't run its return lap is broken with Issue::NoLapBack, but the app shows the generic 'No route between these stops'. Add NoLapBack to issues.ts, a noLap reason in oneWay.ts, the two broken-reason lists, and 3 strings. About 25 min. Must land before the next publish.
+  - Goal: A loop broken because its track only goes around one way says so in its panel and the trouble list
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

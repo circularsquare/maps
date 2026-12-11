@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6110 [P2] {L:track-rework} Delete the app's part-built line fields (2026-12-11): Landing 2 of T-6107's plan: planStops, stopStart, planStopsOf, planLoops, servedStopCount, planM and atPlan gone from 22 app files (net -62 lines); Opus review PASS. Close check (Neon): done.
+- T-6107 [P2] {L:track-rework} Delete the dead part-built line model (2026-12-11): Landing 1 of the plan: Stretch, LineSvc.part and runs_on, three WASM exports and the app's plan fields gone; the app's leftover readers are T-6110. Rest: T-6110. Close check (Claude Opus): done.
+- T-6118 [P1] {L:track-rework} A single used one way isn't charged as shared (2026-12-11): Her lines 49 and 50 lose the false 93% single-track alert; a single used both ways is still charged as shared; neighbour keys get real usage, no cached read-back; full suite 1776 passed. Close check (Claude Opus): done.
 - T-5881 [P2] {L:track-rework} One function says where a rail is (2026-12-11): Rail position has one owner; crossover speed caps and auto crossover sizing on eased doubles come out right; rails end exactly at b and the ghost follows; full suite and real-save invariants pass. Close check (Claude Opus): done.
 - T-6125 [P2] {L:world-tooling} Queue jobs run any time of day (2026-12-11): is_night, the 'when' gate and the country-add night hold deleted from rebuildq.py (her 12-11 'yup no night rule'); 184 'when' keys stripped from notes/rebuildq.json; 38 tests, ruff and gates pass; Opus review: land. Close check (Neon): done.
 - T-6081 [P1] {L:track-rework} Rejoining two quad ends draws a skewed, crossing join (2026-12-11): Her quad rejoin lays one to one with no skewed or crossing join; crossover singles are never paired as ends; placed rails stay put; Opus review PASS, its findings fixed. Close check (Claude Opus): done.
