@@ -56,11 +56,11 @@ fn detour() -> (TrackApi, [u32; 4]) {
     for n in [a, b, x1, x2] {
         station(&mut w, n, 200);
     }
-    for n in [a, b] {
+    for (n, e, end) in [(a, ea, 0u8), (b, eb, 1u8)] {
         let mut sd = w.net.station_data(n).unwrap();
         sd.at = crate::track::net::PlatformsAt(vec![
-            crate::track::net::PlatformAt::Slot(0),
-            crate::track::net::PlatformAt::Slot(1),
+            crate::track::net::PlatformAt::On { piece: e, key: 0, along: crate::track::net::Where::End(end), face: 0 },
+            crate::track::net::PlatformAt::On { piece: e, key: 1, along: crate::track::net::Where::End(end), face: 0 },
         ]);
         w.apply(Op::Station { node: n, data: Some(sd) }).unwrap();
     }
@@ -465,11 +465,11 @@ fn diamond() -> (TrackApi, [u32; 6]) {
     for st in [a, n1, n2, s1, s2, b] {
         station(&mut w, st, 200);
     }
-    for st in [a, b] {
+    for (st, e, end) in [(a, ea, 0u8), (b, eb, 1u8)] {
         let mut sd = w.net.station_data(st).unwrap();
         sd.at = crate::track::net::PlatformsAt::from(vec![
-            crate::track::net::PlatformAt::Slot(0),
-            crate::track::net::PlatformAt::Slot(1),
+            crate::track::net::PlatformAt::On { piece: e, key: 0, along: crate::track::net::Where::End(end), face: 0 },
+            crate::track::net::PlatformAt::On { piece: e, key: 1, along: crate::track::net::Where::End(end), face: 0 },
         ]);
         w.apply(Op::Station { node: st, data: Some(sd) }).unwrap();
     }
@@ -975,8 +975,8 @@ fn t5249_remove_platform_with_stopping_lines() {
         }
         let mut sm = w.net.station_data(m).unwrap();
         sm.at = crate::track::net::PlatformsAt::from(vec![
-            crate::track::net::PlatformAt::Slot(0),
-            crate::track::net::PlatformAt::Slot(1),
+            crate::track::net::PlatformAt::On { piece: ejm, key: 0, along: crate::track::net::Where::End(1), face: 0 },
+            crate::track::net::PlatformAt::On { piece: ejm, key: 1, along: crate::track::net::Where::End(1), face: 0 },
         ]);
         w.apply(Op::Station { node: m, data: Some(sm) }).unwrap();
         let rh = w.net.right_hand;

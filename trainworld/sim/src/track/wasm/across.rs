@@ -23,10 +23,8 @@ pub(super) enum EdgePlan {
 }
 
 pub(super) fn key_of(p: &PlatformAt) -> Option<u8> {
-    match p {
-        PlatformAt::On { key, .. } => Some(*key),
-        _ => None,
-    }
+    let PlatformAt::On { key, .. } = p;
+    Some(*key)
 }
 
 /// T-5034: the fractional index, among tracks side by side at offsets `offs` (left first, falling), of the place `lp`:
@@ -371,7 +369,7 @@ impl TrackApi {
             let n = recs.n() as usize;
             let mut out: Vec<(u8, u16)> = vec![];
             for &at in items {
-                let PlatformAt::On { piece: pp, key, face, .. } = at else { continue };
+                let PlatformAt::On { piece: pp, key, face, .. } = at;
                 if pp != piece {
                     continue;
                 }

@@ -417,9 +417,8 @@ fn t5673_reserve_writes_serving_platform_without_moving_routes() {
         // Blueprint platform on `n` while `s` is built: `unserved_heading` still resolves via `kept.side` / `leg_heading`.
         let mut sd = a.w.net.station_data(n).unwrap();
         for p in &mut sd.at.0 {
-            if let PlatformAt::On { face, .. } = p {
-                *face = with_face_plan(FACE_BLUEPRINT, (*face & FACE_SIDES).max(1));
-            }
+            let PlatformAt::On { face, .. } = p;
+            *face = with_face_plan(FACE_BLUEPRINT, (*face & FACE_SIDES).max(1));
         }
         a.w.apply(Op::Station { node: n, data: Some(StationData { ..sd }) }).unwrap();
         assert!(a.w.net.has_blueprint_platforms(n), "rh={right_hand}: n platform is blueprint");

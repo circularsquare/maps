@@ -775,26 +775,6 @@ impl Network {
         if self.home_of(n as u32).is_some() {
             return cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.priced_tracks(n, self.platform_tracks_now(n as u32).max(1), true), wet());
         }
-        if self.by_track(n as u32) {
-            // platforms by slot beside a planned track: priced on the slots whose track is constructed, the rest paid on Construct
-            let p = &self.node_ports[n];
-            let slots: Option<Vec<u8>> = self.node_platforms(n as u32).map(|(_, q)| match q.at() {
-                Some(crate::track::net::PlatformAt::Slot(s)) => Some(s),
-                _ => None,
-            }).collect();
-            let Some(mut slots) = slots else { return self.station_base_price(n, wet) };
-            slots.retain(|&s| {
-                !p.ends().iter().enumerate().any(|(k, &c)| {
-                    let recs = self.edge_recs[(c >> 1) as usize].recs();
-                    let as_is = (p.side[k] == 1) == (c & 1 == 0);
-                    let i = if as_is { s as usize } else { (recs.len() - 1).wrapping_sub(s as usize) };
-                    recs.get(i).map_or(true, |r| r.planned)
-                })
-            });
-            slots.sort_unstable();
-            slots.dedup();
-            return cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.priced_tracks(n, slots.len().max(1) as u8, true), wet());
-        }
         let tracks = |e: u32| if planned(e) { self.built_tracks(e) } else { self.edge_tracks[e as usize] };
         let tracks = self.anchor_of(n as u32).map_or_else(|| ends.iter().map(|&c| tracks(c >> 1)).max().unwrap_or(2), |(e, _)| tracks(e));
         cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.priced_tracks(n, tracks, true), wet())

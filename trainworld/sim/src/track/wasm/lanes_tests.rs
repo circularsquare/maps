@@ -1429,10 +1429,9 @@ fn t5418_station_across_leftover_split() {
         let n = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0).expect("the station");
         let mut sd = a.w.net.station_data(n).unwrap();
         for at in sd.at.all_mut() {
-            if let crate::track::net::PlatformAt::On { piece, .. } = at {
-                assert_eq!(*piece, on, "the platform is on the piece under it");
-                *piece = 0;
-            }
+            let crate::track::net::PlatformAt::On { piece, .. } = at;
+            assert_eq!(*piece, on, "the platform is on the piece under it");
+            *piece = 0;
         }
         (on, sd)
     };

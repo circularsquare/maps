@@ -461,10 +461,9 @@ impl TrackApi {
         let pm = self.planned_mid(p, sp, platform, level_beside);
         let mut keys = pm.anchor.map_or_else(Vec::new, |m| net.anchor_keys(m, p));
         for &at in plats {
-            if let PlatformAt::On { piece, key, .. } = at {
-                if piece == p {
-                    keys.push(key);
-                }
+            let PlatformAt::On { piece, key, .. } = at;
+            if piece == p {
+                keys.push(key);
             }
         }
         keys.sort_unstable();
@@ -679,10 +678,9 @@ impl TrackApi {
                         if fj.our_piece == e && fj.our_face != 0 {
                             let mut v = plats.clone();
                             for p in &mut v {
-                                if let PlatformAt::On { piece, key, face, .. } = p {
-                                    if *piece == e && *key == fj.our_key && *face & crate::track::net::FACE_SIDES == 0 {
-                                        *face = fj.our_face & crate::track::net::FACE_SIDES;
-                                    }
+                                let PlatformAt::On { piece, key, face, .. } = p;
+                                if *piece == e && *key == fj.our_key && *face & crate::track::net::FACE_SIDES == 0 {
+                                    *face = fj.our_face & crate::track::net::FACE_SIDES;
                                 }
                             }
                             plats_buf = Some(v);
@@ -859,7 +857,7 @@ impl TrackApi {
                 _ => None,
             };
             let room = on.map_or(-1.0, |(e, mid, at)| {
-                let mut keys: Vec<u8> = at.iter().filter_map(|p| if let PlatformAt::On { key, .. } = p { Some(*key) } else { None }).collect();
+                let mut keys: Vec<u8> = at.iter().map(|&PlatformAt::On { key, .. }| key).collect();
                 keys.sort_unstable();
                 keys.dedup();
                 if keys.is_empty() {
@@ -1229,22 +1227,21 @@ impl TrackApi {
         // T-5066: platforms added to a constructed station land as blueprint (FACE_BLUEPRINT + planned sides, laid and charged at Construct)
         if old.built {
             for p in &mut new {
-                if let PlatformAt::On { piece, key, face, .. } = p {
-                    let sides = *face & crate::track::net::FACE_SIDES;
-                    let plan = if sides != 0 {
-                        sides
-                    } else if net.edge_ok(*piece) {
-                        // A non-room pick (e.g. old_pick) leaves face == 0; give it its track's outer side so face_valid holds.
-                        let recs = &net.edge_recs[*piece as usize];
-                        match recs.slot_of(*key) {
-                            Some(slot) if 2 * (slot as usize) >= recs.recs().len() => crate::track::net::FACE_RIGHT,
-                            _ => crate::track::net::FACE_LEFT,
-                        }
-                    } else {
-                        crate::track::net::FACE_LEFT
-                    };
-                    *face = crate::track::net::with_face_plan(crate::track::net::FACE_BLUEPRINT, plan);
-                }
+                let PlatformAt::On { piece, key, face, .. } = p;
+                let sides = *face & crate::track::net::FACE_SIDES;
+                let plan = if sides != 0 {
+                    sides
+                } else if net.edge_ok(*piece) {
+                    // A non-room pick (e.g. old_pick) leaves face == 0; give it its track's outer side so face_valid holds.
+                    let recs = &net.edge_recs[*piece as usize];
+                    match recs.slot_of(*key) {
+                        Some(slot) if 2 * (slot as usize) >= recs.recs().len() => crate::track::net::FACE_RIGHT,
+                        _ => crate::track::net::FACE_LEFT,
+                    }
+                } else {
+                    crate::track::net::FACE_LEFT
+                };
+                *face = crate::track::net::with_face_plan(crate::track::net::FACE_BLUEPRINT, plan);
             }
         }
         let mut at = old.at.clone();

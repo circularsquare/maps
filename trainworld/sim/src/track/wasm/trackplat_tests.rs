@@ -2,7 +2,7 @@
 //! and a track with no platform runs past it; at an anchor (a station off the track) and at a station node alike.
 
 use super::*;
-use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
+use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::capacity::ResKind;
 use crate::track::net::{entry, path_key, with_key, PlatformAt, StationData};
 use crate::track::tracks::TrackRec;
@@ -38,11 +38,6 @@ fn triple() -> (TrackApi, [u32; 5], [u32; 2]) {
     });
     assert!(a.w.net.edge_recs[ps[0] as usize].shares_a_way(true), "the two-way track runs with each of the others");
     (a, ns, ps)
-}
-
-/// The track of key `key` on piece `e`.
-fn track(a: &TrackApi, e: u32, key: u8) -> TrackId {
-    a.w.net.piece_tracks(e).find(|&t| a.w.net.track(t).key == key).unwrap()
 }
 
 /// A line of `stops` on `path` (and `back`) as set by the player (no route asked for), from line `like`'s data; its issues.
@@ -95,20 +90,18 @@ fn build(a: &mut TrackApi) {
     }
 }
 
-/// At a station node: platforms by slot on the west and east tracks of three, where a way has two tracks; the station
-/// tool's is taken too, as it stands on its home piece (T-5861). A line on the two-way track runs past with no platform; one listing the station
-/// from it is refused; one on the east track stops and comes back on its partner; a path changing track inside the
-/// station is refused (no move does that at a plain joint).
+/// At a station node on three tracks: placed with the station tool on its home piece (T-5861). A line on the two-way
+/// track runs past with no platform; one listing the station from it is refused; one on the east track stops and comes
+/// back on its partner; a path changing track inside the station is refused (no move does that at a plain joint).
 #[test]
-fn t4035_station_by_slot_on_three_tracks() {
+fn t4035_station_on_home_piece_on_three_tracks() {
     let (mut a, ns, ps) = triple();
     let m = ns[2];
     let (x, y) = (a.w.net.node_x[m as usize], a.w.net.node_y[m as usize]);
     assert_eq!(a.add_station(1, m, x, y, 200, "M".into()), 0, "by the tool, on its home piece: {}", a.issues());
-    a.undo();
-    let slots = [1u8, 2].map(|k| a.w.net.axis_slot(m, track(&a, ps[0], k)).unwrap());
-    let st = StationData { platform: 200, name: "M".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: slots.into_iter().map(PlatformAt::Slot).collect(), id: None };
-    assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "by slot: {}", a.issues());
+    let at = [1u8, 2].into_iter().map(|key| PlatformAt::On { piece: ps[0], key, along: crate::track::net::Where::End(1), face: 0 }).collect();
+    let st = StationData { platform: 200, name: "M".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
+    assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "on west and east tracks of home piece: {}", a.issues());
     build(&mut a);
     assert_eq!(a.w.net.station_tracks(m), 2, "priced on its two platforms' tracks");
     let like = {

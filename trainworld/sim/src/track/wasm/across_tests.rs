@@ -27,7 +27,7 @@ fn anchors(a: &TrackApi) -> Vec<u32> {
 }
 /// The (piece, key) of every platform the anchor `m` has.
 fn on(a: &TrackApi, m: u32) -> Vec<(u32, u8)> {
-    let mut v: Vec<(u32, u8)> = a.w.net.station_data(m).unwrap().at.all().filter_map(|p| match p { PlatformAt::On { piece, key, .. } => Some((*piece, *key)), _ => None }).collect();
+    let mut v: Vec<(u32, u8)> = a.w.net.station_data(m).unwrap().at.all().map(|&PlatformAt::On { piece, key, .. }| (piece, key)).collect();
     v.sort();
     v
 }
@@ -150,10 +150,7 @@ fn t4827_joins_the_station_on_a_covered_piece() {
         let new = *m.iter().find(|&&n| n != old).unwrap();
         // T-5226: placing a faced station beside a legacy unfaced anchor auto-upgrades its faces while keeping its platforms
         let tracks_of = |at: &crate::track::net::PlatformsAt| -> Vec<_> {
-            at.all().map(|p| match *p {
-                crate::track::net::PlatformAt::On { piece, key, along, .. } => (piece, key, along),
-                other => panic!("expected On, got {other:?}"),
-            }).collect()
+            at.all().map(|&crate::track::net::PlatformAt::On { piece, key, along, .. }| (piece, key, along)).collect()
         };
         assert_eq!(tracks_of(&a.w.net.station_data(old).unwrap().at), tracks_of(&before.at), "the old anchor kept its platforms");
         assert!(a.w.net.station_faced(old), "legacy anchor auto-upgraded to faced");

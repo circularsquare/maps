@@ -250,9 +250,6 @@ mod trackflip_tests;
 /// T-3964: the station panel's platform picture.
 #[path = "platpic_tests.rs"]
 mod platpic_tests;
-/// T-5445: by-track node stations treated as anchor stations.
-#[path = "slot_parity_tests.rs"]
-mod slot_parity_tests;
 /// T-3964: Join to station and Make a separate station.
 #[path = "joins_tests.rs"]
 mod joins_tests;

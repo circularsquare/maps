@@ -735,8 +735,8 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   network bytes are TWT7 [T-3953, level 44; notes/T-3444-design/07-saves.md]: the magic and origin as TWT6's, then
   a body level (its layout, counted on its own; a higher one is a newer save), the frame (Mercator in the game,
   T-306) and the running side, then nodes, stations naming their node, from body level 3 [T-3959] the
-  stations' platforms (each its station, the track beside it by the node's axis, or [T-4035] its track by slot
-  across the node or on a bundle at a chainage for a station off the track, and its length; before that a
+  stations' platforms (each its station, the track beside it by the node's axis when it has no track, or its track on a
+  bundle at an end or chainage [T-5862], and its length; before that a
   station held its platform length and one-track way), line sets, and one bundle per piece with
   each track's way and partner (any number of tracks, any ways and pairs, T-4033), and from body level 4 [T-4031]
   its joins of its own (single track's left or right, or loose; before, single track's two joins were in the

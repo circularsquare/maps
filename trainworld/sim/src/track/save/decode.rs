@@ -858,10 +858,9 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 }
                 let key = e.and_then(|e| net.edge_recs[e as usize].recs().get(usize::try_from(slot).ok()?).map(|t| t.key));
                 for p in d.at.all_mut() {
-                    if let PlatformAt::On { piece, key: k, face, .. } = p {
-                        if Some(*piece) == e && Some(*k) == key {
-                            *face = f;
-                        }
+                    let PlatformAt::On { piece, key: k, face, .. } = p;
+                    if Some(*piece) == e && Some(*k) == key {
+                        *face = f;
                     }
                 }
             }

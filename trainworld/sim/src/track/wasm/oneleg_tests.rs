@@ -864,11 +864,12 @@ fn t3711_one_way_stop_at_a_two_way_platform() {
         let rh = format!("right hand {right_hand}");
         let (mut a, [p, q, n, s]) = split_two_way_north(right_hand);
         for st in [p, q] {
-            let e = a.w.net.node_ports[st as usize].end[0] >> 1;
+            let c = a.w.net.node_ports[st as usize].end[0];
+            let (e, end) = (c >> 1, (c & 1) as u8);
             let mut sd = a.w.net.station_data(st).unwrap();
             sd.at = crate::track::net::PlatformsAt(vec![
-                crate::track::net::PlatformAt::Slot(0),
-                crate::track::net::PlatformAt::Slot(1),
+                crate::track::net::PlatformAt::On { piece: e, key: 0, along: crate::track::net::Where::End(end), face: 0 },
+                crate::track::net::PlatformAt::On { piece: e, key: 1, along: crate::track::net::Where::End(end), face: 0 },
             ]);
             assert_eq!(a.run(Op::Station { node: st, data: Some(sd) }), 0, "{}", a.issues());
             let near_a = a.w.net.edge_a[e as usize] == st;

@@ -18,7 +18,7 @@ fn anchors(a: &TrackApi) -> Vec<u32> {
 fn slots(a: &TrackApi, m: u32, e: u32) -> Vec<usize> {
     let net = &a.w.net;
     let recs = net.edge_recs[e as usize].recs();
-    let mut v: Vec<usize> = net.station_data(m).unwrap().at.all().filter_map(|p| match p { PlatformAt::On { key, .. } => recs.iter().position(|r| r.key == *key), _ => None }).collect();
+    let mut v: Vec<usize> = net.station_data(m).unwrap().at.all().filter_map(|&PlatformAt::On { key, .. }| recs.iter().position(|r| r.key == key)).collect();
     v.sort();
     v
 }
@@ -82,7 +82,7 @@ fn t4691_station_on_own_way_piece_takes_the_track_under_it() {
             let at = a.w.net.anchor_at(e, mid, 0);
             let recs = a.w.net.edge_recs[e as usize].recs().to_vec();
             for k in 0..2 {
-                let PlatformAt::On { key, .. } = at[k] else { panic!("no platform {k}") };
+                let PlatformAt::On { key, .. } = at[k];
                 let s = recs.iter().position(|r| r.key == key).unwrap();
                 let need = if along as usize == k + 1 { WAY_AB } else { WAY_BA };
                 if ways.iter().any(|&w| w & need != 0) {
@@ -323,7 +323,7 @@ fn t4774_track_count() {
     assert_eq!(picked(&c.station_pick(e, x, y, 200, TEMPLATE_SINGLE, 2, px, py)), [p]);
     assert_eq!(c.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_SIDE, 2, px, py), 0, "{}", c.issues());
     let m = anchors(&c)[0];
-    let keys = |c: &TrackApi| -> Vec<u8> { c.w.net.station_data(m).unwrap().at.all().map(|q| match q { PlatformAt::On { key, .. } => *key, _ => 255 }).collect() };
+    let keys = |c: &TrackApi| -> Vec<u8> { c.w.net.station_data(m).unwrap().at.all().map(|&PlatformAt::On { key, .. }| key).collect() };
     let placed = keys(&c);
     let planned_key = c.w.net.edge_recs[e as usize].recs()[p].key;
     assert!(placed.len() == 2 && placed.contains(&planned_key), "a platform on the blueprint track: {placed:?}");
@@ -435,7 +435,7 @@ fn t5062_single_template_across_parallel_pieces() {
     let m = anchors(&a)[0];
     assert_eq!(a.w.net.anchor_of(m).unwrap().0, express, "placed on parallel piece express");
     assert_eq!(slots(&a, m, express), vec![1], "placed on express slot 1");
-    let PlatformAt::On { face, .. } = a.w.net.station_data(m).unwrap().at[0] else { panic!("anchor plat") };
+    let PlatformAt::On { face, .. } = a.w.net.station_data(m).unwrap().at[0];
     assert_eq!(face & FACE_SIDES, FACE_LEFT, "pointer left of track -> FACE_LEFT");
 
     // Hovering `local` with pointer over `local` slot 1 (-2.5 m -> FACE_RIGHT) stays on `local`:
@@ -448,7 +448,7 @@ fn t5062_single_template_across_parallel_pieces() {
     let m = anchors(&a)[0];
     assert_eq!(a.w.net.anchor_of(m).unwrap().0, local);
     assert_eq!(slots(&a, m, local), vec![1]);
-    let PlatformAt::On { face, .. } = a.w.net.station_data(m).unwrap().at[0] else { panic!("anchor plat") };
+    let PlatformAt::On { face, .. } = a.w.net.station_data(m).unwrap().at[0];
     assert_eq!(face & FACE_SIDES, FACE_RIGHT, "pointer right of track -> FACE_RIGHT");
 
     // 2. Two parallel 1-track pieces (s0 at y = 0, s1 at y = +6 m): Single picks across, Island succeeds across both.
@@ -501,10 +501,7 @@ fn t5186_two_track_island_on_4_track_follows_hover() {
             .unwrap()
             .at
             .all()
-            .map(|p| match *p {
-                PlatformAt::On { face, .. } => face & FACE_SIDES,
-                _ => 0,
-            })
+            .map(|&PlatformAt::On { face, .. }| face & FACE_SIDES)
             .collect();
         assert_eq!(faces, vec![FACE_RIGHT, FACE_LEFT], "{label}: island faces inward between the 2 tracks");
     }
@@ -533,7 +530,7 @@ fn t5254_outer_single_platform_on_wider_bundles_avoids_spread() {
                 assert_eq!(a.add_station_as(3, e, x, y, 200, "S".into(), TEMPLATE_SINGLE, 1, px, py), 0, "{tracks}t {side_label} ({left_m}m): {}", a.issues());
                 let m = anchors(&a)[0];
                 assert_eq!(slots(&a, m, e), vec![want_slot], "{tracks}t {side_label} ({left_m}m)");
-                let PlatformAt::On { face, .. } = a.w.net.station_data(m).unwrap().at[0] else { panic!("anchor plat") };
+                let PlatformAt::On { face, .. } = a.w.net.station_data(m).unwrap().at[0];
                 assert_eq!(face & FACE_SIDES, want_face, "{tracks}t {side_label} ({left_m}m): outward face");
                 assert!(a.w.net.station_spread(m).unwrap().is_empty(), "{tracks}t {side_label} ({left_m}m): no spread");
             }
@@ -575,7 +572,7 @@ fn t5254_outer_single_platform_on_wider_bundles_avoids_spread() {
     assert_eq!(p.add_station_as(3, local, x, y, 200, "Par".into(), TEMPLATE_SINGLE, 1, px, py), 0, "{}", p.issues());
     let mp = anchors(&p)[0];
     assert_eq!(p.w.net.anchor_of(mp).unwrap().0, express);
-    let PlatformAt::On { face, .. } = p.w.net.station_data(mp).unwrap().at[0] else { panic!("anchor plat") };
+    let PlatformAt::On { face, .. } = p.w.net.station_data(mp).unwrap().at[0];
     // express runs east-to-west (turned), so outward left of local is FACE_RIGHT in express's own frame.
     assert_eq!(face & FACE_SIDES, FACE_RIGHT, "outward face on reversed parallel outer piece");
     assert!(p.w.net.station_spread(mp).unwrap().is_empty(), "no spread on outer parallel track");

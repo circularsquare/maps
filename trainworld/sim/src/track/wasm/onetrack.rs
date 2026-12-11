@@ -119,48 +119,12 @@ impl TrackApi {
 }
 
 impl TrackApi {
-    /// `old` with its platforms set for `one` (0 both tracks, 1 along axis, 2 against it): anchors re-lay via
-    /// `anchor_at` keeping surviving faces; pinned node stations update their slot list; by-axis stations set `one`.
+    /// `old` with its platforms set for `one` (0 both tracks, 1 along axis, 2 against it): home-piece stations re-lay via
+    /// `anchor_laid` keeping surviving faces; by-axis stations set `one`.
     fn station_for_one(&self, node: u32, old: &StationData, one: u8) -> StationData {
-        use crate::track::net::{PlatformAt, PlatformsAt};
         if let Some((e, w)) = self.w.net.home_of(node) {
             let mut at = self.w.net.anchor_laid(e, w, one, false);
             crate::track::net::Network::keep_faces(&old.at, &mut at);
-            return StationData { one, at, ..old.clone() };
-        }
-        if !old.at.is_empty() {
-            let at = if one == 0 {
-                if self.w.net.node_tracks(node) == 2 {
-                    let mut list = old.at.0.clone();
-                    for s in 0..2u8 {
-                        if !list.contains(&PlatformAt::Slot(s)) {
-                            list.push(PlatformAt::Slot(s));
-                        }
-                    }
-                    PlatformsAt(list)
-                } else {
-                    PlatformsAt::default()
-                }
-            } else {
-                let side = if (one == 1) == self.w.net.axis_along_heading(node) { 0 } else { 1 };
-                let p = &self.w.net.node_ports[node as usize];
-                let slot = (0..2u8)
-                    .find(|&s| {
-                        (0..p.n as usize).any(|k| {
-                            if p.side[k] != side {
-                                return false;
-                            }
-                            let (c, e) = (p.end[k], p.end[k] >> 1);
-                            let n_tr = self.w.net.edge_recs[e as usize].recs().len();
-                            let as_is = (p.side[k] == 1) == (c & 1 == 0);
-                            let ps = if as_is { s as usize } else { n_tr.wrapping_sub(1 + s as usize) };
-                            let inn = if c & 1 == 0 { crate::track::compile::WAY_BA } else { crate::track::compile::WAY_AB };
-                            self.w.net.slot_ways(e).get(ps).is_some_and(|&w| w & inn != 0)
-                        })
-                    })
-                    .unwrap_or_else(|| if (side == 0) == self.w.net.right_hand { 1 } else { 0 });
-                PlatformsAt(vec![PlatformAt::Slot(slot)])
-            };
             return StationData { one, at, ..old.clone() };
         }
         StationData { one, ..old.clone() }

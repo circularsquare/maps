@@ -58,36 +58,25 @@ pub(crate) fn passing_on(w: &mut TrackWorld, nodes: &[u32]) -> Vec<Op> {
 }
 
 /// The ops taking station `x`'s passing tracks off (the outermost track each side of the pieces it stands on, laid by
-/// `passing_on`) with their platforms, its other platforms and the picks naming them by slot moved back.
+/// `passing_on`) with their platforms.
 pub(crate) fn passing_off(w: &TrackWorld, x: u32) -> Vec<Op> {
-    use crate::track::net::PlatformAt;
     let net = &w.net;
     let pieces: Vec<u32> = match net.anchor_of(x) {
         Some((e, _)) => vec![e],
         None => net.node_ports[x as usize].ends().iter().map(|&c| c >> 1).collect(),
     };
-    let (mut ops, mut gone) = (vec![], vec![]);
+    let mut ops = vec![];
     for e in pieces {
         let mut d = net.edge_data(e).unwrap();
         let mut recs = d.tracks.recs().to_vec();
         let (first, last) = (recs[0].key, recs[recs.len() - 1].key);
-        gone.extend([(e, first), (e, last)]);
         recs.retain(|r| r.key != first && r.key != last);
         d.tracks = Tracks::from_recs(recs);
         ops.push(Op::Edge { id: e, data: Some(d) });
     }
     let mut sd = net.station_data(x).unwrap();
     sd.at.truncate(2);
-    for p in sd.at.all_mut() {
-        if let PlatformAt::Slot(s) = p {
-            *s -= 1;
-        }
-    }
-    let _ = gone;
     ops.push(Op::Station { node: x, data: Some(sd) });
-    if net.anchor_of(x).is_none() {
-        crate::track::world::plats_renamed(net, &mut ops, |m, side, s| (side, if m == x { s.saturating_sub(1) } else { s }));
-    }
     ops
 }
 
@@ -521,7 +510,7 @@ fn joint_station_with_uneven_layouts_refused_passing_tracks() {
     w.apply(Op::Edge { id: e0, data: Some(EdgeData { a: n[0], b: n[1], tracks: Tracks::from_recs(vec![rec(0, WAY_AB), rec(1, WAY_AB), rec(2, WAY_BA)]), pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
     let e1 = w.net.alloc_edge();
     w.apply(Op::Edge { id: e1, data: Some(EdgeData { a: n[1], b: n[2], tracks: Tracks::from_recs(vec![rec(0, WAY_AB), rec(1, WAY_AB), rec(2, WAY_AB)]), pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
-    let at = PlatformsAt(vec![PlatformAt::Slot(0), PlatformAt::Slot(2), PlatformAt::Slot(1)]);
+    let at = PlatformsAt([0, 2, 1].into_iter().map(|key| PlatformAt::On { piece: e0, key, along: Where::End(1), face: 0 }).collect());
     w.apply(Op::Station { node: n[1], data: Some(StationData { platform: 200, name: "J".into(), named: true, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None }) }).unwrap();
     assert!(w.net.passing_quote(n[1]).is_nan(), "quote refused on uneven joint layouts");
     let mut sd = w.net.station_data(n[1]).unwrap();
@@ -547,9 +536,9 @@ fn t4796_four_track_aabb_anchor_becomes_six_tracks() {
         let e = w.net.alloc_edge();
         let tracks = Tracks::from_recs(vec![rec(0, ways[0], Some(3)), rec(1, ways[1], Some(2)), rec(2, ways[2], Some(1)), rec(3, ways[3], Some(0))]);
         w.apply(Op::Edge { id: e, data: Some(EdgeData { a: n0, b: n1, tracks, pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
-        let end_at = PlatformsAt(vec![PlatformAt::Slot(0), PlatformAt::Slot(3), PlatformAt::Slot(1), PlatformAt::Slot(2)]);
         for (i, &n) in [n0, n1].iter().enumerate() {
-            w.apply(Op::Station { node: n, data: Some(StationData { platform: 200, name: format!("E{i}"), named: true, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: end_at.clone(), id: None }) }).unwrap();
+            let end_at = PlatformsAt([0, 3, 1, 2].into_iter().map(|key| PlatformAt::On { piece: e, key, along: Where::End(i as u8), face: 0 }).collect());
+            w.apply(Op::Station { node: n, data: Some(StationData { platform: 200, name: format!("E{i}"), named: true, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: end_at, id: None }) }).unwrap();
         }
         let mid = w.net.alloc_node();
         let at = PlatformsAt(vec![
@@ -597,12 +586,16 @@ fn t4796_four_track_aabb_joint_station_becomes_six_tracks() {
     let mut w = world();
     let n: Vec<u32> = (0..3).map(|k| node(&mut w, k as f64 * 3000.0, 0.0, 0)).collect();
     let rec = |key: u8, way: u8, partner: Option<u8>| TrackRec { key, way, partner, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None };
-    for (u, v) in [(n[0], n[1]), (n[1], n[2])] {
+    let mut e0 = 0;
+    for (k, (u, v)) in [(n[0], n[1]), (n[1], n[2])].into_iter().enumerate() {
         let e = w.net.alloc_edge();
+        if k == 0 {
+            e0 = e;
+        }
         let tracks = Tracks::from_recs(vec![rec(0, WAY_AB, Some(3)), rec(1, WAY_AB, Some(2)), rec(2, WAY_BA, Some(1)), rec(3, WAY_BA, Some(0))]);
         w.apply(Op::Edge { id: e, data: Some(EdgeData { a: u, b: v, tracks, pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
     }
-    let at = PlatformsAt(vec![PlatformAt::Slot(0), PlatformAt::Slot(3), PlatformAt::Slot(1), PlatformAt::Slot(2)]);
+    let at = PlatformsAt([0, 3, 1, 2].into_iter().map(|key| PlatformAt::On { piece: e0, key, along: Where::End(1), face: 0 }).collect());
     w.apply(Op::Station { node: n[1], data: Some(StationData { platform: 200, name: "J".into(), named: true, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None }) }).unwrap();
     let mut a = crate::track::wasm::TrackApi::of_world(w);
     assert_eq!(a.station_passing_state(n[1]), 0);

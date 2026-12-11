@@ -355,7 +355,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   now runs only the other way. A station whose every track runs the same one way is a station on one-way track
   (`leg_heading`), served once a round trip. A single track joined to such a double reads the joined track's real way (`join_away` /
   `link_vote`, and `join_for_end` when set one way), with the edit's own line pass (T-5417) checking lines on affected singles in the same
-  edit (T-4039). Removing one track names it by slot and keeps the other's way; a station at an end whose platforms named their tracks by slot goes by its node's axis, both platforms on the one track (T-4765), as it does where Rebuild makes the piece single (T-4770). T-4797, T-5041: on a piece of 3 or more (or taking 2 out at once) the others keep their keys, ways and joins (`Tracks::without`); a station at an end whose platforms name their slots keeps every surviving platform, slots past the removed one moving down and the removed track's platform going (one left with none takes a platform on the nearest track), and a line's platform pick follows its platform or is dropped (`removed_slot_stations`).
+  edit (T-4039). Removing one track names it by slot and keeps the other's way; a station on a piece made single keeps both platforms on the surviving track (`anchor_followed`, T-5041). T-4797, T-5041: on a piece of 3 or more (or taking 2 out at once) the others keep their keys, ways and joins (`Tracks::without`); a station on its home piece keeps every surviving platform by key (one left with none re-lays onto the surviving tracks).
   **3+ tracks from what they connect to** (T-4775, R55, T-6082, `bundle_ways.rs`): every track on a piece of 2 or more
   is either set by the player (`TrackRec::set`: the switch, Reverse, an exact-stop flip, or an old save's pin; way 0
   clears it) or automatic. A single track holds no `set` flag; its stored `way != 0` is its mark. An automatic double
@@ -1150,7 +1150,7 @@ all its ends leave, pointed east (northward where it runs due north-south, as `o
 numbered first never turns it (T-5600, `derive_node`); the ends leaving along it are its side 1. A station stored on
 its home piece (`Where::End`) instead points that axis line the way its home piece runs, so no reshape turns it
 (T-5481, T-5861). Everything that goes
-"by its node's axis" (platforms by slot, counted from the axis's left, and a stop's side at a node) is stored against
+"by its node's axis" (a stop's side at a node, and an older save's saved slots on load) is stored against
 it; a save from before (level 75 or lower) read the lowest-numbered end's way out, and is turned once on load at each
 station where the two point opposite ways (`home_saved`). Each end's tracks lie across the node about
 a place of its own (its rank right to left on its side, neighbouring ends half their widths plus

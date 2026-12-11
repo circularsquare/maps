@@ -332,35 +332,20 @@ impl FromIterator<PlatformAt> for PlatformsAt {
 }
 
 impl PlatformAt {
-    /// T-4771: the place a line's platform pick names it by (`RunStop::place`): its slot across the node, its track's key
-    /// on an anchor's piece.
+    /// T-4771: the place a line's platform pick names it by (`RunStop::place`): its track's key on its home piece.
     pub fn place(&self) -> u8 {
-        match *self {
-            PlatformAt::Slot(s) => s,
-            PlatformAt::On { key, .. } => key,
-        }
+        let PlatformAt::On { key, .. } = *self;
+        key
     }
 
     /// The same platform with its middle at chainage `mid` of its piece, on the same sides of its track.
     pub fn at_mid(self, mid: f64) -> PlatformAt {
-        match self {
-            PlatformAt::On { piece, key, face, .. } => PlatformAt::On { piece, key, along: Where::Mid(mid), face },
-            slot => slot,
-        }
+        let PlatformAt::On { piece, key, face, .. } = self;
+        PlatformAt::On { piece, key, along: Where::Mid(mid), face }
     }
 }
 
 impl PlatformsAt {
-    /// T-4771 (T-4758's `slots_moved`): each platform's place renamed by `to`, the platform staying on its track (a track
-    /// added or removed beside shifting slots). The edit renames the line picks naming them by the same map
-    /// (`LineData::plats_moved`), so a pick and its platform never part.
-    pub fn slots_moved(&mut self, to: impl Fn(u8) -> u8) {
-        for a in self.all_mut() {
-            if let PlatformAt::Slot(s) = a {
-                *s = to(*s);
-            }
-        }
-    }
     /// Every place a platform names.
     pub fn all(&self) -> std::slice::Iter<'_, PlatformAt> {
         self.0.iter()
@@ -405,9 +390,7 @@ impl Where {
     }
 }
 
-/// T-4035 (stage e, notes/T-4035.md): a platform placed by track. `Slot`: across its station's node, beside the
-/// track at that slot counted from the left looking along the node's axis (both pieces there the same number of
-/// tracks, a slot carried on as itself, T-4033). `On`: on piece `piece`'s track `key`, at `along` (`Where::Mid(m)`
+/// T-4035, T-5862: a platform placed by track. `On`: on piece `piece`'s track `key`, at `along` (`Where::Mid(m)`
 /// at chainage `m` m for an anchor, `Where::End(0 | 1)` for a station on a joint or track end). T-3976: `face`, the sides of its track it has a platform edge on (`FACE_LEFT`,
 /// `FACE_RIGHT`; 0 for a platform from before faces, which takes no room and is drawn facing out). T-3977: and what each
 /// edge is for (`face_use`, bits 2 to 5 of `face`). T-4829: and on a constructed station the sides it is to have once
@@ -415,7 +398,6 @@ impl Where {
 /// constructed station that is still in the blueprint until Construct.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PlatformAt {
-    Slot(u8),
     On { piece: u32, key: u8, along: Where, face: u16 },
 }
 
@@ -667,24 +649,6 @@ impl LineData {
             b
         };
         bare(self) == bare(o)
-    }
-
-    /// T-4771: its platform picks renamed as their platforms are (`PlatformsAt::slots_moved`): `to(station, side, place)`
-    /// gives the side and place each takes, as they are where nothing moved. True where any changed.
-    pub fn plats_moved(&mut self, to: impl Fn(u32, u8, u8) -> (u8, u8)) -> bool {
-        let mut any = false;
-        for run in &mut self.runs {
-            for s in run {
-                if s.side < 2 {
-                    if let Some(p) = s.place {
-                        let now = to(s.node, s.side, p).1;
-                        any |= now != p;
-                        s.place = Some(now);
-                    }
-                }
-            }
-        }
-        any
     }
 
     /// T-4771: its `StopRules`, as line `line`'s, borrowing `rr` from `run_rules`.

@@ -142,8 +142,19 @@ fn t4771_a_pick_on_no_track_or_platform_is_unread() {
     let xm = piece(&a, x, m);
     let s = anchor(&mut a, xm, 1000.0);
     let l = line(&mut a, &[w, s, m, e]);
-    // (M by slot as an older save leaves it, T-5861: a station on its home piece reads its picks as an anchor does)
-    crate::track::tests::unhome(&mut a.w, m, true);
+    // (M by saved bundle-0 slots in load_table as an older save leaves it, T-5861/T-5862)
+    let e_m = a.w.net.node_ports[m as usize].ends()[0] >> 1;
+    let m_slots: Vec<u8> = a
+        .w
+        .net
+        .station_data(m)
+        .unwrap()
+        .at
+        .all()
+        .map(|&at| a.w.net.slot_on(m, e_m, at).and_then(|s| a.w.net.axis_swap(m, e_m, s)).unwrap())
+        .collect();
+    crate::track::tests::unhome(&mut a.w, m);
+    a.w.net.load_table.stations.insert(m, m_slots.clone());
     let keys = places(&a, s);
     a.w.net.load_table.lines.resize(l as usize + 1, Default::default());
     a.w.net.load_table.lines[l as usize].plats = vec![(s, 0, keys[0])];
@@ -158,8 +169,7 @@ fn t4771_a_pick_on_no_track_or_platform_is_unread() {
     bytes.extend([0x80, 0x80, 0x80, 0x80, 0x10]); // 1 << 32 reads as slot 0 through a 32-bit cast
     let (back, unread) = save::decode_read(&bytes).unwrap();
     assert_eq!((unread, back.load_table.lines[l as usize].plats.len()), (1, 0), "an anchor pick past usize");
-    let held = places(&a, m);
-    let none = (0..crate::track::tracks::MAX_TRACKS as u8).find(|k| !held.contains(k)).unwrap();
+    let none = (0..crate::track::tracks::MAX_TRACKS as u8).find(|k| !m_slots.contains(k)).unwrap();
     a.w.net.load_table.lines[l as usize].plats = vec![(m, 0, none)];
     let (back, unread) = save::decode_read(&save::encode(&a.w.net)).unwrap();
     assert_eq!((unread, back.load_table.lines[l as usize].plats.len()), (1, 0), "a node pick with no platform at slot {none}");

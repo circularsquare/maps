@@ -32,7 +32,7 @@ fn anchors(a: &TrackApi) -> Vec<u32> {
 /// The slots of anchor `m`'s platforms on its piece, ascending.
 fn slots(a: &TrackApi, m: u32) -> Vec<usize> {
     let net = &a.w.net;
-    let mut v: Vec<usize> = net.station_data(m).unwrap().at.all().filter_map(|p| match p { PlatformAt::On { piece, key, .. } => net.edge_recs[*piece as usize].slot_of(*key).map(|s| s as usize), _ => None }).collect();
+    let mut v: Vec<usize> = net.station_data(m).unwrap().at.all().filter_map(|&PlatformAt::On { piece, key, .. }| net.edge_recs[piece as usize].slot_of(key).map(|s| s as usize)).collect();
     v.sort();
     v
 }
@@ -331,9 +331,8 @@ fn t5066_face_blueprint_distinct_from_prefaces_and_preserved_by_anchor_followed(
     let bp_idx = at.iter().position(|p| matches!(*p, PlatformAt::On { face, .. } if face_blueprint(face))).expect("blueprint platform");
     // Simulate the other platform's track disappearing so anchor_followed drops it and keeps the blueprint platform
     let other = 1 - bp_idx;
-    if let PlatformAt::On { key, .. } = &mut at[other] {
-        *key = 99;
-    }
+    let PlatformAt::On { key, .. } = &mut at[other];
+    *key = 99;
     let followed = a.w.net.anchor_followed(e, crate::track::net::Where::Mid(2000.0), 0, &at, false).expect("re-laid");
     assert!(followed.iter().any(|p| matches!(*p, PlatformAt::On { face, .. } if face_blueprint(face))), "blueprint bit preserved: {:?}", followed);
 }

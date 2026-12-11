@@ -289,20 +289,16 @@ impl Network {
         }
         if self.platform_len(i as u32) > 0 {
             self.check_station(n, idx, out);
-            // T-4033, T-4035: where platforms go by the node's axis (`stop_point` by the side a train comes from) no
-            // piece there runs two tracks one way; where they name their tracks by slot, the pieces there have the
-            // same tracks, each slot carried on as itself, and the slot is there
-            let by_slot = self.by_track(n);
-            let counts: Vec<usize> = p.ends().iter().map(|&c| self.edge_recs[(c >> 1) as usize].recs().len()).collect();
-            let slots_ok = counts.windows(2).all(|w| w[0] == w[1])
-                && self.node_platforms(n).all(|(_, q)| matches!(q.at(), Some(PlatformAt::Slot(s)) if counts.first().is_some_and(|&c| (s as usize) < c)));
+            // T-4033, T-5862: where platforms go by the node's axis (`stop_point` by the side a train comes from) no
+            // piece there runs two tracks one way; a by-track station is on its home piece.
+            let by_track = self.by_track(n);
             let home_ok = self.home_end(n).is_some_and(|(h, _)| {
                 p.ends().iter().any(|&c| (c >> 1) == h)
                     && self.node_platforms(n).all(|(_, q)| {
                         matches!(q.at(), Some(PlatformAt::On { key, .. }) if self.edge_recs[h as usize].slot_of(key).is_some())
                     })
             });
-            if let Some(&c) = p.ends().iter().find(|&&c| (!by_slot && self.piece_shares_a_way(c >> 1)) || (by_slot && !slots_ok && !home_ok)) {
+            if let Some(&c) = p.ends().iter().find(|&&c| (!by_track && self.piece_shares_a_way(c >> 1)) || (by_track && !home_ok)) {
                 out.push(Issue::Tracks { edge: c >> 1 });
             }
         }

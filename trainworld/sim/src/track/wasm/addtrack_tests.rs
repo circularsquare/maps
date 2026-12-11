@@ -413,7 +413,7 @@ fn anchor_on_built_single() -> (TrackApi, u32, u32, u32) {
 }
 
 fn platform_keys(a: &TrackApi, m: u32) -> Vec<u8> {
-    a.w.net.station_data(m).unwrap().at.all().filter_map(|x| match x { PlatformAt::On { key, .. } => Some(*key), _ => None }).collect()
+    a.w.net.station_data(m).unwrap().at.all().map(|&PlatformAt::On { key, .. }| key).collect()
 }
 
 /// T-4628, T-5041: a one-track anchor on built single track keeps its platform on its original track through Add a track
@@ -607,7 +607,7 @@ fn t5429_node_station_slots_cover_added_tracks() {
             assert_eq!(a.construct_all(), 0, "{}", a.issues());
         }
         // (W as an older save leaves it, T-5861)
-        crate::track::tests::unhome(&mut a.w, w, false);
+        crate::track::tests::unhome(&mut a.w, w);
         assert!(a.station_slot_place(w).is_empty() && a.station_slots(w).is_empty(), "a station by the node's axis names no tracks");
         assert_eq!(a.add_track(&[xm], 0), 0, "{}", a.issue_kinds());
         assert!(a.w.net.node_ports[m as usize].n > 0 && a.w.net.by_track(m));

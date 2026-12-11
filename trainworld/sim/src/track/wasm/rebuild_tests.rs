@@ -888,7 +888,7 @@ fn t5009_wider_track_to_double_and_single() {
         d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_BA, WAY_BA, WAY_AB, WAY_AB][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
         assert_eq!(b.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", b.issues());
     }
-    let at = PlatformsAt(vec![PlatformAt::Slot(0), PlatformAt::Slot(3), PlatformAt::Slot(1), PlatformAt::Slot(2)]);
+    let at = PlatformsAt([0, 3, 1, 2].into_iter().map(|key| PlatformAt::On { piece: e1, key, along: crate::track::net::Where::End(1), face: 0 }).collect());
     let sd = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
     assert_eq!(b.run(Op::Station { node: m, data: Some(sd) }), 0, "{}", b.issues());
     assert_eq!(b.add_station_as(3, e1, 500.0, 0.0, 200, "W".into(), 0, 4, 500.0, 0.0), 0, "{}", b.issues());

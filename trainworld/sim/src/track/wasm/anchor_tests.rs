@@ -453,7 +453,7 @@ fn t4517_a_track_gone_beside_four_platforms_repeats_no_track() {
         d.tracks = crate::track::net::Tracks::from_recs(recs);
         assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "track {gone} gone: {}", a.issues());
         let at = a.w.net.station_data(m).unwrap().at;
-        let mut keys: Vec<u8> = at.all().map(|p| match p { PlatformAt::On { key, .. } => *key, _ => 255 }).collect();
+        let mut keys: Vec<u8> = at.all().map(|&PlatformAt::On { key, .. }| key).collect();
         let n = keys.len();
         keys.sort_unstable();
         keys.dedup();
@@ -666,11 +666,14 @@ fn t4870_removal_spans_are_what_goes() {
         d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
         assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
     }
-    let at = PlatformsAt(vec![PlatformAt::Slot(0), PlatformAt::Slot(3)]);
+    let e1 = all[0];
+    let at = PlatformsAt(vec![
+        PlatformAt::On { piece: e1, key: 0, along: crate::track::net::Where::End(1), face: 0 },
+        PlatformAt::On { piece: e1, key: 3, along: crate::track::net::Where::End(1), face: 0 },
+    ]);
     let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
     assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
     let start = bytes(&a);
-    let e1 = all[0];
 
     let home = a.w.net.home_of(m).map(|h| h.0);
     assert_eq!(home, Some(e1), "M stands on the first piece (T-5861)");

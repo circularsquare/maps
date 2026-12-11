@@ -251,12 +251,9 @@ fn t5862_blueprint_end_station_takes_its_home() {
         .unwrap()
         .at
         .all()
-        .map(|p| match *p {
-            PlatformAt::On { piece, key, .. } => {
-                assert_eq!(piece, e);
-                key
-            }
-            other => panic!("expected PlatformAt::On, got {other:?}"),
+        .map(|&PlatformAt::On { piece, key, .. }| {
+            assert_eq!(piece, e);
+            key
         })
         .collect();
     assert_eq!(keys_before.len(), 2, "platforms name the two blueprint tracks");
@@ -274,12 +271,9 @@ fn t5862_blueprint_end_station_takes_its_home() {
         .unwrap()
         .at
         .all()
-        .map(|p| match *p {
-            PlatformAt::On { piece, key, .. } => {
-                assert_eq!(piece, e);
-                key
-            }
-            other => panic!("expected PlatformAt::On, got {other:?}"),
+        .map(|&PlatformAt::On { piece, key, .. }| {
+            assert_eq!(piece, e);
+            key
         })
         .collect();
     assert_eq!(keys_after, keys_before, "same platform keys after Construct");
@@ -290,7 +284,7 @@ fn t5862_blueprint_end_station_takes_its_home() {
         r.planned = true;
     }
     let _ = a.w.net.set_edge(e, Some(ed));
-    crate::track::tests::unhome(&mut a.w, east, false);
+    crate::track::tests::unhome(&mut a.w, east);
     assert!(a.w.net.home_end(east).is_none());
     let pick = a.w.net.home_at(east).expect("home_at falls back to planned tracks on a constructed piece");
     assert_eq!((pick.piece, pick.end), (e, 1));
@@ -307,7 +301,7 @@ fn t5862_blueprint_end_station_takes_its_home() {
         PlatformAt::On { piece: e, key: keys_before[0], along: crate::track::net::Where::End(1), face: 0 },
     ]);
     let spread = a.w.net.anchor_followed(e, crate::track::net::Where::End(1), 0, &doubled, false).expect("spreads doubled passing place");
-    let spread_keys: Vec<u8> = spread.all().map(|p| match *p { PlatformAt::On { key, .. } => key, _ => panic!() }).collect();
+    let spread_keys: Vec<u8> = spread.all().map(|&PlatformAt::On { key, .. }| key).collect();
     assert_eq!(spread_keys.len(), 2);
     assert_ne!(spread_keys[0], spread_keys[1], "spread onto both planned tracks");
 

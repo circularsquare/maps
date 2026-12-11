@@ -585,22 +585,14 @@ fn put_slot(w: &mut W, slot: u8) {
     w.u(0);
 }
 
-/// A platform's place as the save holds it (`PlatformAt`): the bundle + 1 (0 across its stop node), the track's slot
-/// (across the node, looking along its axis, for 0) and its middle's chainage on the bundle in mm (0 across the node,
-/// and 0 at the end of its home piece, T-5861: `where_on` reads that end from the station's node).
+/// A platform's place as the save holds it (`PlatformAt`): the bundle + 1, the track's slot on that bundle
+/// and its middle's chainage on the bundle in mm (0 at the end of its home piece, T-5861: `where_on` reads that end
+/// from the station's node).
 fn put_place(w: &mut W, net: &Network, edges: &[u32], at: PlatformAt) {
-    match at {
-        PlatformAt::Slot(s) => {
-            w.u(0);
-            w.u(s as u64);
-            w.u(0);
-        }
-        PlatformAt::On { piece, key, along, .. } => {
-            w.u(edges.iter().position(|&x| x == piece).map_or(0, |i| i as u64 + 1));
-            w.u(net.edge_recs[piece as usize].slot_of(key).unwrap_or(0) as u64);
-            w.u(along.mid().map_or(0, |s| (s * 1000.0).round().max(0.0) as u64));
-        }
-    }
+    let PlatformAt::On { piece, key, along, .. } = at;
+    w.u(edges.iter().position(|&x| x == piece).map_or(0, |i| i as u64 + 1));
+    w.u(net.edge_recs[piece as usize].slot_of(key).unwrap_or(0) as u64);
+    w.u(along.mid().map_or(0, |s| (s * 1000.0).round().max(0.0) as u64));
 }
 
 /// T-5861: where along piece `piece` a platform of the station at `node` saved at `mm` stands: at the piece's end where

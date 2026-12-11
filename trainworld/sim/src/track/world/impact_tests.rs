@@ -553,7 +553,7 @@ fn t5417_kept_line_run0_frozen() {
     assert!(!a.line_broken(l));
 }
 
-/// R1 M2: an `Op::Line` that only carries a line along with its track (`plats_renamed`) is not the player's edit, and
+/// R1 M2: an `Op::Line` that only carries a line along with its track (`lines_renamed`) is not the player's edit, and
 /// the line broken by the same batch is reported, not refused.
 #[test]
 fn t5417_carried_line_not_edited() {
@@ -567,7 +567,22 @@ fn t5417_carried_line_not_edited() {
     // (the stations whose platforms the edit renames are set in it too)
     let mut renamed: Vec<Op> = [s0, s1].iter().map(|&st| Op::Station { node: st, data: a.w.net.station_data(st) }).collect();
     let picked = renamed.clone();
-    crate::track::world::plats_renamed(&a.w.net, &mut renamed, |_, side, p| (side, p ^ 1));
+    super::ops::lines_renamed(
+        &a.w.net,
+        &mut renamed,
+        &[],
+        |l| a.w.net.line_runs(l).iter().any(|r| r.iter().any(|s| s.side < 2 && s.place.is_some())),
+        |d| {
+            let mut any = false;
+            for s in d.runs.iter_mut().flatten().filter(|s| s.side < 2) {
+                if let Some(p) = s.place.as_mut() {
+                    *p ^= 1;
+                    any = true;
+                }
+            }
+            any
+        },
+    );
     assert!(renamed.len() > picked.len());
     let carried = op_info(&a.w.net, &Op::Batch(renamed.clone())).lines;
     assert!(carried.is_empty(), "{carried:?}");
@@ -728,10 +743,9 @@ fn move_off(a: &mut TrackApi, l: u32, s: u32) {
     let new = if old >= 2 { 3 } else { 0 };
     let mut sd = n.station_data(s).unwrap();
     for p in sd.at.iter_mut() {
-        if let crate::track::net::PlatformAt::On { key, face, .. } = p {
-            if *key == old {
-                (*key, *face) = (new, new as u16);
-            }
+        let crate::track::net::PlatformAt::On { key, face, .. } = p;
+        if *key == old {
+            (*key, *face) = (new, new as u16);
         }
     }
     a.w.apply_raw(Op::Station { node: s, data: Some(sd) }).unwrap();

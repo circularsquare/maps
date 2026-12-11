@@ -48,18 +48,6 @@ pub(crate) fn edge_set_in(ops: &[Op], e: u32) -> bool {
     })
 }
 
-/// T-4771: `ops`, an edit renaming platforms (`PlatformsAt::slots_moved`), with every line's platform picks renamed by the
-/// same map `to` (`LineData::plats_moved`, `lines_renamed`).
-pub(crate) fn plats_renamed(net: &Network, ops: &mut Vec<Op>, to: impl Fn(u32, u8, u8) -> (u8, u8)) {
-    lines_renamed(
-        net,
-        ops,
-        &[],
-        |l| !net.line_plats(l).is_empty() || net.line_runs(l).iter().any(|r| r.iter().any(|s| s.side < 2 && s.place.is_some())),
-        |d| d.plats_moved(&to),
-    );
-}
-
 /// `ops` with `rename` applied to each line `has` names: in the batch's own op for the line where it has one, so its
 /// other changes stay, else in an op of its own after the rest where `rename` changed it. `ops` apply after `prior` (ops
 /// of the same edit), so a line `prior` sets is renamed from what `prior` leaves it, never from the network as it was.
@@ -1085,7 +1073,6 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
     let laid_sig = |at: &PlatformsAt| -> Vec<(u8, u32, u8, i64, u16)> {
         at.all()
             .filter_map(|p| match *p {
-                PlatformAt::Slot(s) => Some((0, 0, s, 0, 0)),
                 PlatformAt::On { piece, key, along: Where::Mid(m_s), face } if !face_blueprint(face) => {
                     Some((1, piece, key, (m_s * 1000.0).round() as i64, face & FACE_SIDES))
                 }
@@ -1099,7 +1086,6 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
     let planned_sig = |at: &PlatformsAt| -> Vec<(u8, u32, u8, i64, u16, bool)> {
         at.all()
             .map(|p| match *p {
-                PlatformAt::Slot(s) => (0, 0, s, 0, 0, false),
                 PlatformAt::On { piece, key, along: Where::Mid(m_s), face } => {
                     (1, piece, key, (m_s * 1000.0).round() as i64, face_plan(face), face_blueprint(face))
                 }
@@ -1111,10 +1097,7 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
     };
     let face_sides_only = |at: &PlatformsAt| -> Vec<(u16, u16, bool)> {
         at.all()
-            .map(|p| match *p {
-                PlatformAt::Slot(_) => (0, 0, false),
-                PlatformAt::On { face, .. } => (face & FACE_SIDES, face_plan(face), face_blueprint(face)),
-            })
+            .map(|&PlatformAt::On { face, .. }| (face & FACE_SIDES, face_plan(face), face_blueprint(face)))
             .collect()
     };
     let record_neighbors = |plan: &mut SpreadPlan, node: u32, old_sid: Option<StationId>, lost_node: bool| {

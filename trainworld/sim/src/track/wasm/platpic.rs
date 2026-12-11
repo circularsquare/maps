@@ -134,8 +134,8 @@ impl TrackApi {
     /// its first number): `up` and `down` each 0 for no edge on that side of its track, 1 riders board and disembark,
     /// 2 only board, 3 only disembark (the Spanish solution: one side to get off, the other to get on). Both 0 removes
     /// the platform when the station has another (adjusting stopping lines, T-5249 / T-5295), and is refused on a
-    /// station's last platform, on a platform not on a piece, or on a single-track passing loop. T-5445: a by-track node
-    /// station's platform (`PlatformAt::Slot`) has no edges, so only both 0 (removing it) is taken there.
+    /// station's last platform, on a platform not on a piece, or on a single-track passing loop. A home-end station's
+    /// platform (`Where::End`) has no edges, so only both 0 (removing it) is taken there.
     /// T-5024: a platform from before faces (`face == 0`) starts on its drawn side (`drawn_face`), and on a constructed
     /// station holds side changes with laid = 0 so built track stays unmoved until Construct. A side with no edge
     /// before gets one, which spreads the tracks beside as any face does (`station_spread`, refused where there is no room).
@@ -166,7 +166,7 @@ impl TrackApi {
     /// T-5229: add a platform to stop node `node` on track `key` of its piece with edges `up`/`down` in the picture's
     /// `right` frame (as `set_platform_edges`). On a constructed anchor station the new platform lands as a blueprint
     /// (`FACE_BLUEPRINT` + planned sides, laid and charged at Construct); on a blueprint station it lands directly.
-    /// On a by-track node station (`PlatformAt::Slot`), appends its slot (charged if built).
+    /// On a home-end station (`Where::End`), appends on `key` (charged if built).
     pub fn add_station_platform(&mut self, node: u32, key: u8, right: f64, up: u8, down: u8) -> u32 {
         let net = &self.w.net;
         let Some(old) = net.station_data(node).filter(|d| d.berth.is_none() && d.road.is_none()) else {
@@ -201,24 +201,6 @@ impl TrackApi {
             let op = Op::Station { node, data: Some(StationData { at, one: 0, ..old }) };
             return if matches!(w, Where::End(_)) && old.built { self.run_charged(op) } else { self.run(op) };
         }
-        if net.by_track(node) {
-            let Some((piece, _)) = self.node_place(node) else {
-                return self.refuse(Issue::NoSuchNode { node });
-            };
-            let Some(t) = net.piece_tracks(piece).find(|&t| net.track(t).key == key) else {
-                return self.refuse(Issue::PlatformOffTrack { node });
-            };
-            let Some(slot) = net.axis_slot(node, t) else {
-                return self.refuse(Issue::PlatformOffTrack { node });
-            };
-            if old.at.all().any(|q| matches!(q, PlatformAt::Slot(s) if *s == slot)) {
-                return self.refuse(Issue::PlatformsThere { node });
-            }
-            let mut at = old.at.clone();
-            at.push(PlatformAt::Slot(slot));
-            let op = Op::Station { node, data: Some(StationData { at, one: 0, ..old }) };
-            return if old.built { self.run_charged(op) } else { self.run(op) };
-        }
         self.refuse(Issue::NoSuchNode { node })
     }
 }
@@ -233,19 +215,11 @@ impl TrackApi {
         if up > 3 || down > 3 {
             return self.refuse(Issue::NoSuchNode { node });
         }
-        // T-5445: a by-track node station's platform has no edges to set, only to be taken away, as an anchor's is,
-        // except one of a single-track passing loop's two (both on its one slot)
-        let slot_of = |q: &PlatformAt| match q {
-            PlatformAt::Slot(s) => Some(*s),
-            _ => None,
-        };
         let removing = target_key.is_none() && up + down == 0;
-        let on = match p.at() {
-            Some(PlatformAt::On { piece, key, along, face }) => Some((piece, key, along, face)),
-            Some(PlatformAt::Slot(s)) if removing && old.at.all().filter(|q| slot_of(q) == Some(s)).count() == 1 => None,
-            _ => return self.refuse(Issue::NoSuchNode { node }),
+        let Some(PlatformAt::On { piece, key, along, face }) = p.at() else {
+            return self.refuse(Issue::NoSuchNode { node });
         };
-        if on.is_some_and(|(piece, key, _, face)| !net.edge_ok(piece) || (face & FACE_SIDES == 0 && !face_blueprint(face) && is_looped_single(net, node, piece, key))) {
+        if !net.edge_ok(piece) || (face & FACE_SIDES == 0 && !face_blueprint(face) && is_looped_single(net, node, piece, key)) {
             return self.refuse(Issue::NoSuchNode { node });
         }
         if removing {
@@ -263,9 +237,6 @@ impl TrackApi {
             d.one = 0;
             return self.run_station_platform_edit(node, d, false);
         }
-        let Some((piece, key, along, face)) = on else {
-            return self.refuse(Issue::NoSuchNode { node });
-        };
         if matches!(along, Where::End(_)) && target_key.is_none() {
             return self.refuse(Issue::NoSuchNode { node });
         }

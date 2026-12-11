@@ -88,15 +88,14 @@ pub(in super::super) fn lay_missing_face(
     let mut changed = false;
     for i in 0..d.at.len() {
         let Some(p) = d.at.get_mut(i) else { continue };
-        if let PlatformAt::On { piece: pp, key: pk, face, .. } = p {
-            if *pp == piece && *pk == key && face_planned(*face) & FACE_SIDES == 0 {
-                *face = if hold_if_built && d.built {
-                    crate::track::net::with_face_plan(*face, side)
-                } else {
-                    (*face & !FACE_SIDES) | side
-                };
-                changed = true;
-            }
+        let PlatformAt::On { piece: pp, key: pk, face, .. } = p;
+        if *pp == piece && *pk == key && face_planned(*face) & FACE_SIDES == 0 {
+            *face = if hold_if_built && d.built {
+                crate::track::net::with_face_plan(*face, side)
+            } else {
+                (*face & !FACE_SIDES) | side
+            };
+            changed = true;
         }
     }
     changed
@@ -553,7 +552,7 @@ impl TrackApi {
             let n_a = recs_a.recs().len();
             let mut slots_a: Vec<(usize, u8, u16)> = vec![];
             for p in plats {
-                let PlatformAt::On { piece, key, face, .. } = *p else { continue };
+                let PlatformAt::On { piece, key, face, .. } = *p;
                 if piece != pe {
                     continue;
                 }
@@ -715,9 +714,9 @@ impl TrackApi {
         let (ex, ey, eth) = geom::pos_at(net.edge_pieces(e), sc);
         let kh = net.k_at(ey);
 
-        let key_of = |p: &PlatformAt| match p {
-            PlatformAt::On { key, .. } => Some(*key),
-            _ => None,
+        let key_of = |p: &PlatformAt| {
+            let PlatformAt::On { key, .. } = p;
+            Some(*key)
         };
         let mut joined = -1.0;
         let mut plan: Vec<(u32, f64, u16, Vec<u8>, Vec<u8>, u32)> = vec![];

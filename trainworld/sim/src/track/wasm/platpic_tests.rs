@@ -348,52 +348,46 @@ fn t5229_add_platform_on_third_track() {
     assert!(rows[2].1 >= 0.0 && rows[2].2 == 4, "laid after construct: {rows:?}");
 }
 
-/// T-5431: a by-track node station's platform (`PlatformAt::Slot`) moves to another track's slot as the picture's drag
-/// asks, trades slots with the station's platform already on the track it moves to, and undoes cleanly.
+/// T-5431: a home-end station's platform (`Where::End`) moves to another track's key as the picture's drag
+/// asks, trades tracks with the station's platform already on the track it moves to, and undoes cleanly.
 #[test]
-fn t5431_move_slot_platform_to_another_track() {
+fn t5431_move_home_end_platform_to_another_track() {
     use super::trackpaths_tests::{api, ends, free, node_near};
     use crate::track::compile::{WAY_AB, WAY_BA};
     use crate::track::net::{Join, PlatformAt, PlatformsAt, StationData, Tracks, Where};
     use crate::track::tracks::TrackRec;
-    for by_end in [false, true] {
-        let mut a = api();
-        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
-        let m = node_near(&a, 2000.0, 0.0);
-        assert_eq!(a.add_route(&ends([1.0, m as f64, 0.0, 0.0, 0.0], free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
-        for e in (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect::<Vec<_>>() {
-            let mut d = a.w.net.edge_data(e).unwrap();
-            d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
-            assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
-        }
-        let port0 = a.w.net.node_ports[m as usize].ends()[0];
-        let piece = port0 >> 1;
-        let end = (port0 & 1) as u8;
-        let at = if by_end {
-            PlatformsAt(vec![
-                PlatformAt::On { piece, key: 0, along: Where::End(end), face: 0 },
-                PlatformAt::On { piece, key: 3, along: Where::End(end), face: 0 },
-            ])
-        } else {
-            PlatformsAt(vec![PlatformAt::Slot(0), PlatformAt::Slot(3)])
-        };
-        let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
-        assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
-        let slots = |a: &TrackApi| a.w.net.station_data(m).unwrap().at.all().map(|q| q.place()).collect::<Vec<_>>();
-        let key_at = |a: &TrackApi, slot: u8| a.w.net.piece_tracks(piece).find(|&t| a.w.net.axis_slot(m, t) == Some(slot)).map(|t| a.w.net.track(t).key).unwrap();
-        let first = a.w.net.node_platforms(m).next().unwrap().0 .0;
-        let right = a.station_picture(m)[0];
-
-        assert_eq!(a.move_platform(m, first, key_at(&a, 1), right, 0, 0), 0, "by_end={by_end}: {}", a.issues());
-        assert_eq!(slots(&a), vec![1, 3], "by_end={by_end}");
-        assert_eq!(a.move_platform(m, first, key_at(&a, 3), right, 0, 0), 0, "by_end={by_end}: {}", a.issues());
-        assert_eq!(slots(&a), vec![3, 1], "by_end={by_end}: the platform on slot 3 trades with it");
-        assert_ne!(a.move_platform(m, first, 250, right, 0, 0), 0, "by_end={by_end}");
-        assert!(a.issue_kinds().contains("PlatformOffTrack"), "by_end={by_end}: {}", a.issue_kinds());
-        assert_eq!(a.undo(), 0, "by_end={by_end}");
-        assert_eq!(a.undo(), 0, "by_end={by_end}");
-        assert_eq!(slots(&a), vec![0, 3], "by_end={by_end}");
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let m = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends([1.0, m as f64, 0.0, 0.0, 0.0], free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    for e in (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect::<Vec<_>>() {
+        let mut d = a.w.net.edge_data(e).unwrap();
+        d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
+        assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
     }
+    let port0 = a.w.net.node_ports[m as usize].ends()[0];
+    let piece = port0 >> 1;
+    let end = (port0 & 1) as u8;
+    let at = PlatformsAt(vec![
+        PlatformAt::On { piece, key: 0, along: Where::End(end), face: 0 },
+        PlatformAt::On { piece, key: 3, along: Where::End(end), face: 0 },
+    ]);
+    let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
+    assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
+    let slots = |a: &TrackApi| a.w.net.station_data(m).unwrap().at.all().map(|q| q.place()).collect::<Vec<_>>();
+    let key_at = |a: &TrackApi, slot: u8| a.w.net.piece_tracks(piece).find(|&t| a.w.net.axis_slot(m, t) == Some(slot)).map(|t| a.w.net.track(t).key).unwrap();
+    let first = a.w.net.node_platforms(m).next().unwrap().0 .0;
+    let right = a.station_picture(m)[0];
+
+    assert_eq!(a.move_platform(m, first, key_at(&a, 1), right, 0, 0), 0, "{}", a.issues());
+    assert_eq!(slots(&a), vec![1, 3]);
+    assert_eq!(a.move_platform(m, first, key_at(&a, 3), right, 0, 0), 0, "{}", a.issues());
+    assert_eq!(slots(&a), vec![3, 1], "the platform on slot 3 trades with it");
+    assert_ne!(a.move_platform(m, first, 250, right, 0, 0), 0);
+    assert!(a.issue_kinds().contains("PlatformOffTrack"), "{}", a.issue_kinds());
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(slots(&a), vec![0, 3]);
 }
 
 /// T-5431: on a constructed station, a blueprint platform dragged onto a laid platform's track trades tracks with it, and
@@ -614,10 +608,6 @@ fn t5481_validate_takes_a_station_on_its_home_piece() {
         ]),
         ("piece not ending at M", vec![
             PlatformAt::On { piece: other, key: ok0, along: Where::End(1), face: 0 },
-        ]),
-        ("Slot mixed with End", vec![
-            PlatformAt::On { piece: w, key: keys[0], along: Where::End(1), face: 0 },
-            PlatformAt::Slot(1),
         ]),
     ] {
         let err = a.w.apply(Op::Station { node: m, data: Some(StationData { at: PlatformsAt(at), ..d.clone() }) }).unwrap_err();

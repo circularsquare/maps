@@ -345,9 +345,8 @@ impl Network {
                     let has_plan = sd.at.all().any(|p| matches!(p, PlatformAt::On { face, .. } if face_plan(*face) != 0));
                     if has_plan {
                         for p in sd.at.all_mut() {
-                            if let PlatformAt::On { face, .. } = p {
-                                *face = face_planned(*face);
-                            }
+                            let PlatformAt::On { face, .. } = p;
+                            *face = face_planned(*face);
                         }
                         ops.push(Op::Station { node: n, data: Some(sd) });
                     }

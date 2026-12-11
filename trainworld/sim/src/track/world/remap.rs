@@ -247,7 +247,7 @@ impl TrackRemap {
 
     /// A platform carried across the remap; returns whether it changed.
     pub(crate) fn platform(&self, a: &mut PlatformAt) -> bool {
-        let PlatformAt::On { piece, key, along, face } = a else { return false };
+        let PlatformAt::On { piece, key, along, face } = a;
         let mapped = match *along {
             Where::Mid(mid) => self.place(*piece, *key, mid).map(|(np, nk, nm, flip)| (np, nk, Where::Mid(nm), flip)),
             Where::End(i) => self.end(*piece, *key, i),
@@ -502,8 +502,7 @@ pub(crate) fn home_saved(net: &mut Network) {
 /// (`TrackRemap::home`), and the remap naming its lines' stops there.
 pub(crate) fn homed(net: &Network, n: u32) -> Option<(Op, TrackRemap)> {
     let d = net.station_data(n)?;
-    let slots: Vec<u8> = d.at.all().filter_map(|a| match a { PlatformAt::Slot(s) => Some(*s), _ => None }).collect();
-    let (r, Some(at)) = TrackRemap::home(net, n, &slots, false)? else { return None };
+    let (r, Some(at)) = TrackRemap::home(net, n, &[], false)? else { return None };
     Some((Op::Station { node: n, data: Some(StationData { at, ..d }) }, r))
 }
 

@@ -525,7 +525,6 @@ mod scene_tests {
 
     #[test]
     fn scene_node_station() {
-        use crate::track::net::PlatformAt;
         let s = node_station();
         let net = &s.a.w.net;
         assert!([s.x, s.y].iter().all(|&n| net.node_ports[n as usize].n == 3), "junctions");
@@ -533,7 +532,9 @@ mod scene_tests {
         assert!(net.is_station(s.mid) && net.node_ports[s.mid as usize].n == 2 && net.by_track(s.mid), "Mid on a node, by track");
         assert!(net.node_heading[s.mid as usize].cos() > 0.0, "Mid points east");
         assert!(net.home_end(s.mid).is_some(), "on its home piece");
-        assert_eq!(crate::track::tests::axis_slots(net, s.mid), [PlatformAt::Slot(1), PlatformAt::Slot(2)], "platforms on one side of the three tracks");
+        let mut slots: Vec<u8> = net.node_platforms(s.mid).filter_map(|p| p.1.at()).filter_map(|at| net.slot_on(s.mid, s.xm, at)).collect();
+        slots.sort();
+        assert_eq!(slots, [1, 2], "platforms on one side of the three tracks");
         assert!(net.line_back[s.line as usize].is_some(), "L keeps its return");
         assert!(runs(&s.a, s.line, &[s.west, s.mid, s.east], &[s.xm, s.my]));
     }

@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{face_plan, face_planned, PlatformAt, StationData};
+use crate::track::net::{face_plan, face_planned, PlatformAt};
 use crate::track::upgrades;
 
 #[wasm_bindgen]
@@ -371,9 +371,8 @@ impl TrackApi {
                 if stops.contains(&n) && (!d.built || planned) {
                     d.built = true;
                     for p in d.at.all_mut() {
-                        if let PlatformAt::On { face, .. } = p {
-                            *face = face_planned(*face);
-                        }
+                        let PlatformAt::On { face, .. } = p;
+                        *face = face_planned(*face);
                     }
                     changed = true;
                 }
@@ -943,54 +942,6 @@ impl TrackApi {
             keeps.push(slot_keeps);
         }
 
-        // Step 2: fixed-point check for staying `by_track` 2-port node stations (`validate.rs` requires equal track
-        // counts across a `by_track` node station). A bare slot drops at the node only if the opposite piece also
-        // drops the matching axis-slot at that node; otherwise keep the 4 m stub on this piece.
-        loop {
-            let mut changed = false;
-            for (ti, t) in targets.iter().enumerate() {
-                let e = t.edge;
-                let len = net.edge_len[e as usize];
-                let n = net.edge_recs[e as usize].recs().len();
-                for w in 0..2u32 {
-                    let m = net.end_node(e, w);
-                    if !is_staying_node_station(net, m, &st) || !net.slot_station(m) {
-                        continue;
-                    }
-                    let p = &net.node_ports[m as usize];
-                    if p.n != 2 {
-                        continue;
-                    }
-                    let Some(k_me) = p.find(e, w) else { continue };
-                    let k_other = 1 - k_me;
-                    let (e_other, w_other) = (p.end[k_other] >> 1, p.end[k_other] & 1);
-                    let n_other = net.edge_recs[e_other as usize].recs().len();
-                    let as_is_me = (p.side[k_me] == 1) == (w == 0);
-                    let as_is_other = (p.side[k_other] == 1) == (w_other == 0);
-                    for (si, &slot) in t.slots.iter().enumerate() {
-                        if kept_at_end(&keeps[ti][si], len, w) {
-                            continue;
-                        }
-                        let axis_s = if as_is_me { slot } else { (n - 1) as u8 - slot };
-                        let slot_other = if as_is_other { axis_s } else { (n_other - 1) as u8 - axis_s };
-                        let peer_drops = targets.iter().enumerate().find(|(_, x)| x.edge == e_other).is_some_and(|(tj, x)| {
-                            x.slots.iter().position(|&s| s == slot_other).is_some_and(|sj| {
-                                !kept_at_end(&keeps[tj][sj], net.edge_len[e_other as usize], w_other)
-                            })
-                        });
-                        if !peer_drops {
-                            keeps[ti][si].push(node_station_span(net, m, len, w));
-                            normalize_against(&mut keeps[ti][si], &no_cuts[ti], len);
-                            changed = true;
-                        }
-                    }
-                }
-            }
-            if !changed {
-                break;
-            }
-        }
-
         // Step 3: partition each target piece into sub-pieces with exact `drop` slot lists and valid split points.
         let mut sub_plans: Vec<Vec<SubPiece>> = Vec::with_capacity(targets.len());
         let mut any_change = false;
@@ -1153,8 +1104,6 @@ impl TrackApi {
         let net = &self.w.net;
         let rh = net.right_hand;
         let mut edge_edits: Vec<(u32, EdgeData)> = vec![];
-        let mut singled_ends: Vec<u32> = vec![];
-        let mut kept_multi: Vec<(u32, Vec<u8>)> = vec![];
         let mut reduced_edges: Vec<u32> = vec![];
         for (edge, drop) in &reduced {
             let mut d = net.edge_data(*edge).ok_or(Issue::NoSuchEdge { edge: *edge })?;
@@ -1169,10 +1118,8 @@ impl TrackApi {
                 };
                 d.tracks = d.tracks.keep_one(key, way).ok_or(Issue::Tracks { edge: *edge })?;
                 super::oneway::set_way(net, *edge, &mut d, way);
-                singled_ends.extend([d.a, d.b]);
             } else {
                 d.tracks = d.tracks.without(drop, rh);
-                kept_multi.push((*edge, drop.clone()));
             }
             edge_edits.push((*edge, d));
             reduced_edges.push(*edge);
@@ -1222,10 +1169,6 @@ impl TrackApi {
 
         ops.extend(edge_edits.into_iter().map(|(id, d)| Op::Edge { id, data: Some(d) }));
         ops.extend(conn_ops);
-
-        // Node stations where a bare track went straight through: relay to axis if singled, or shift surviving slots down.
-        super::oneway::axis_relay_ops(net, singled_ends.clone(), &mut ops);
-        let shifts = shift_slot_stations(net, &kept_multi, &singled_ends, st, &mut ops);
 
         // Bare nodes left with no edges and no staying station go too.
         let mut tail = vec![];
@@ -1280,17 +1223,10 @@ impl TrackApi {
         ops.extend(st.iter().map(|&node| Op::Station { node, data: None }));
         ops.extend(tail);
 
-        // T-5417: partial-track reductions keep their connection updates and platform renames; lines are left to the single pass.
+        // T-5417: partial-track reductions keep their connection updates; lines are left to the single pass.
         if !reduced_edges.is_empty() {
             let conns = self.way_conns(&ops);
             ops.extend(conns);
-            if !shifts.is_empty() {
-                crate::track::world::plats_renamed(&self.w.net, &mut ops, |m, side, place| match shifts.iter().find(|x| x.0 == m) {
-                    Some((_, went)) if went.contains(&place) => (2, place),
-                    Some((_, went)) => (side, place - went.iter().filter(|&&r| r < place).count() as u8),
-                    None => (side, place),
-                });
-            }
         }
 
         if !plain && !st.is_empty() {
@@ -1432,14 +1368,6 @@ fn normalize_against(keep: &mut Vec<(f64, f64)>, no_cut: &[(f64, f64)], len: f64
     }
 }
 
-fn kept_at_end(keep: &[(f64, f64)], len: f64, which: u32) -> bool {
-    if which == 0 {
-        keep.first().is_some_and(|&(a, _)| a <= 1e-6)
-    } else {
-        keep.last().is_some_and(|&(_, b)| b >= len - 1e-6)
-    }
-}
-
 fn adjust_cut(net: &Network, e: u32, s: f64, no_cut: &[(f64, f64)]) -> Option<f64> {
     if net.split_plan(e, s).is_ok() {
         return Some(s);
@@ -1459,32 +1387,4 @@ fn adjust_cut(net: &Network, e: u32, s: f64, no_cut: &[(f64, f64)]) -> Option<f6
         }
     }
     Some(s)
-}
-
-/// Shift surviving `PlatformAt::Slot` indices down at a `by_track` node station when bare tracks (without platforms)
-/// were removed straight through it. Never deletes a platform.
-fn shift_slot_stations(net: &Network, kept: &[(u32, Vec<u8>)], single: &[u32], removed_st: &[u32], ops: &mut Vec<Op>) -> Vec<(u32, Vec<u8>)> {
-    let mut nodes: Vec<u32> = kept.iter().filter_map(|(e, _)| net.edge_data(*e).map(|d| [d.a, d.b])).flatten().collect();
-    nodes.sort_unstable();
-    nodes.dedup();
-    let mut shifts = vec![];
-    for m in nodes.into_iter().filter(|m| !single.contains(m) && removed_st.binary_search(m).is_err() && net.platform_len(*m) > 0 && net.slot_station(*m)) {
-        let Some(sd) = net.station_data(m) else { continue };
-        let p = &net.node_ports[m as usize];
-        let Some(k) = (0..p.n as usize).find(|&k| kept.iter().any(|x| x.0 == p.end[k] >> 1)) else { continue };
-        let Some((edge, gone)) = kept.iter().find(|x| x.0 == p.end[k] >> 1).map(|x| (x.0, &x.1)) else { continue };
-        let n = net.edge_recs[edge as usize].recs().len();
-        let as_is = (p.side[k] == 1) == (p.end[k] & 1 == 0);
-        let mut went: Vec<u8> = gone.iter().map(|&s| if as_is { s } else { (n - 1) as u8 - s }).collect();
-        went.sort_unstable();
-        let moved = |s: u8| s - went.iter().filter(|&&r| r < s).count() as u8;
-        let was = sd.at.clone();
-        let mut at = was.clone();
-        at.slots_moved(moved);
-        if at != was {
-            ops.push(Op::Station { node: m, data: Some(StationData { at, ..sd }) });
-        }
-        shifts.push((m, went));
-    }
-    shifts
 }

@@ -1115,12 +1115,15 @@ fn t4910_legacy_lpf1_decodes_and_upgrades_to_lpf2() {
 /// block is refused.
 #[test]
 fn t4910_lpf2_malformed_entries_counted_unread_and_truncated_refused() {
-    use crate::track::net::{PlatformAt, PlatformsAt};
+    use crate::track::net::{PlatformAt, PlatformsAt, Where};
 
     let mut net = decode(&sample()).unwrap();
-    // Give station 0 explicit platform slots 0 and 1 so `plat_place` resolves slots 0/1 and rejects slot 9.
+    // Give station 0 explicit platforms on piece 0 keys 0 and 1 so `plat_place` resolves slots 0/1 and rejects slot 9.
     let mut s0 = net.station_data(0).unwrap();
-    s0.at = PlatformsAt(vec![PlatformAt::Slot(0), PlatformAt::Slot(1)]);
+    s0.at = PlatformsAt(vec![
+        PlatformAt::On { piece: 0, key: 0, along: Where::End(0), face: 0 },
+        PlatformAt::On { piece: 0, key: 1, along: Where::End(0), face: 0 },
+    ]);
     net.set_station(0, Some(s0)).unwrap();
     // Add a third station not on line 0 and a plain track junction node.
     let extra_st = net.alloc_node();
@@ -1273,7 +1276,7 @@ fn t5395_convert_frame_preserves_all_non_geometric_blocks() {
     use crate::track::bus::{BusRoute, K_CORNER};
     use crate::track::daily::DailySchedule;
     use crate::track::moves::{Move, MoveKind};
-    use crate::track::net::{Extra, PlatformAt, PlatformPlace, Push};
+    use crate::track::net::{Extra, PlatformPlace, Push};
     use crate::track::params::{SLOTS, WEEKDAYS};
     use crate::track::vias::Via;
 
@@ -1436,8 +1439,8 @@ fn t5395_convert_frame_preserves_all_non_geometric_blocks() {
     let bb = back.line_bus[bl as usize].as_ref().unwrap();
     assert!((ob.exact[0][0] - bb.exact[0][0]).hypot(ob.exact[0][1] - bb.exact[0][1]) < 0.05, "LBE1 exact round-trip");
     assert!((orig.line_vias[l0][0].s - back.line_vias[l0][0].s).abs() < 0.2, "LRW1 via s round-trip");
-    // Suppress unused imports if PlatformAt/PlatformPlace were only checked via type
-    let _ = (PlatformAt::Slot(0), PlatformPlace::Axis(false));
+    // Suppress unused import if PlatformPlace was only checked via type
+    let _ = PlatformPlace::Axis(false);
 }
 
 /// T-5395 (2): `keyed_piece` skips dead pieces so encode and decode agree on a station with platforms on two pieces
@@ -1903,10 +1906,8 @@ fn t5600_tracks(a: &crate::track::wasm::TrackApi) -> (Vec<f32>, f32) {
     let l = (0..net.line_count() as u32).find(|&l| net.line_ok(l)).expect("line L");
     let pinned: Vec<u8> = net.line_runs(l).iter().flatten().filter(|s| s.node == mid && s.side < 2 && s.is_pinned()).filter_map(|s| s.place).collect();
     let [place] = pinned[..] else { panic!("one stop pinned by place at Mid: {pinned:?}") };
-    let at = match net.home_end(mid) {
-        Some((home, i)) => PlatformAt::On { piece: home, key: place, along: crate::track::net::Where::End(i), face: 0 },
-        None => PlatformAt::Slot(place),
-    };
+    let Some((home, i)) = net.home_end(mid) else { panic!("Mid on its home piece") };
+    let at = PlatformAt::On { piece: home, key: place, along: crate::track::net::Where::End(i), face: 0 };
     (plats, t5600_off(a, mid, xm, at))
 }
 
@@ -2109,7 +2110,10 @@ fn t5656_old_compass_faces_load_onto_their_pieces() {
     assert!(super::super::geom::pos_at(net.edge_pieces(e), mid).2.cos() < 0.0, "Double's piece runs west");
     let now = encode(net);
     let mut d = net.station_data(m).unwrap();
-    d.at.all_mut().for_each(|p| if let PlatformAt::On { face, .. } = p { *face = spread_face_swap(*face) });
+    d.at.all_mut().for_each(|p| {
+        let PlatformAt::On { face, .. } = p;
+        *face = spread_face_swap(*face);
+    });
     net.set_station(m, Some(d)).unwrap();
     for (bytes, level) in [(encode(net), FACE_LEVEL - 1), (now, LEVEL)] {
         let (back, unread) = decode_read_at(&bytes, level).unwrap();
@@ -2434,16 +2438,44 @@ fn t6062_tracks(a: &crate::track::wasm::TrackApi) -> (Vec<f32>, Vec<(u8, Vec<f32
     (plats, stops)
 }
 
+/// Put station `n` back as an older save held it: by axis with its saved bundle-0 slots in `load_table.stations`
+/// (which `encode` writes via `put_slot`), and its pinned line stops naming those axis slots.
+fn unhome_slots(w: &mut crate::track::world::TrackWorld, n: u32) {
+    let e = w.net.node_ports[n as usize].ends()[0] >> 1;
+    let slots: Vec<(u8, u8)> = w
+        .net
+        .station_data(n)
+        .unwrap()
+        .at
+        .all()
+        .map(|&at| (at.place(), w.net.slot_on(n, e, at).and_then(|s| w.net.axis_swap(n, e, s)).expect("axis slot")))
+        .collect();
+    let pinned: Vec<(usize, usize, usize, u8)> = (0..w.net.line_count())
+        .flat_map(|l| {
+            w.net.line_runs[l].iter().enumerate().flat_map(move |(r, run)| {
+                run.iter().enumerate().filter_map(move |(i, s)| {
+                    (s.node == n && s.side < 2).then(|| s.place.map(|k| (l, r, i, k))).flatten()
+                })
+            })
+        })
+        .collect();
+    crate::track::tests::unhome(w, n);
+    w.net.load_table.stations.insert(n, slots.iter().map(|x| x.1).collect());
+    for (l, r, i, k) in pinned {
+        w.net.line_runs[l][r][i].place = slots.iter().find(|x| x.0 == k).map(|x| x.1);
+    }
+}
+
 /// T-6062: an older save (no `LRS1`) with a by-slot station converts its slots into `load_table.stations` on decode,
 /// homes the station before `migrate_runs` builds `line_runs`, keeps platforms and stops on the same tracks,
 /// leaves L running, and empties `load_table`.
 #[test]
-fn t6062_old_slot_station_converts_before_runs_are_made() {
+fn t6062_old_by_slot_converts_before_runs_are_made() {
     use crate::track::wasm::test_util::api_rich;
     let mut s = t5600_pinned();
     let before = t6062_tracks(&s.a);
     assert!(before.1.len() == 2 && before.1[0].0 == 0 && before.1[1].0 == 1 && before.1.iter().all(|s| s.1.len() == 1), "Mid has one stop per side on one track each: {before:?}");
-    crate::track::tests::unhome(&mut s.a.w, s.mid, true);
+    unhome_slots(&mut s.a.w, s.mid);
     let bytes = older_save(&mut s.a);
     let (dec, unread) = decode_read(&bytes).unwrap();
     assert_eq!(unread, 0);
@@ -2465,7 +2497,7 @@ fn t6062_old_slot_station_converts_before_runs_are_made() {
 fn t6062_frame_conversion_keeps_saved_slots() {
     use crate::track::wasm::test_util::{api_rich, scenes::station_named};
     let mut s = t5600_pinned();
-    crate::track::tests::unhome(&mut s.a.w, s.mid, true);
+    unhome_slots(&mut s.a.w, s.mid);
     let bytes = older_save(&mut s.a);
     let lcc = convert_frame(&bytes, FrameKind::Lcc).unwrap();
     let back = convert_frame(&lcc, FrameKind::Merc).unwrap();
@@ -2586,106 +2618,4 @@ fn t5481_home_station_carried_by_split_join_and_relay() {
     }
     assert_eq!(a.w.net.station_data(east).unwrap().at, before_at, "undo restores End platforms");
     assert_eq!(a.save(), before_bytes, "undo restores exact bytes");
-}
-
-/// T-5860: at an even joint whose tracks carry on slot to slot, a home-piece station (`Where::End(1)`) gives every
-/// reader the exact same answer as the same station stored by `PlatformAt::Slot`, leaving L running and `edit_impact()` empty.
-#[test]
-fn t5860_home_station_reads_as_its_slot_station() {
-    use crate::track::net::{PlatformAt, PlatformsAt, StationData, Where};
-    use crate::track::world::Op;
-
-    let s = crate::track::wasm::test_util::scenes::node_station();
-    let (mut a, mid, xm, l) = (s.a, s.mid, s.xm, s.line);
-    assert_eq!(a.w.net.edge_b[xm as usize], mid, "xm runs into Mid");
-    // (Mid by slot, as no edit leaves a station on track since T-5861: set on the network, past the edit's home step)
-    let d = a.w.net.station_data(mid).unwrap();
-    let net = &a.w.net;
-    let slots: Vec<PlatformAt> = d.at.iter().map(|&q| {
-        let on_xm = net.slot_on(mid, xm, q);
-        PlatformAt::Slot((0..net.edge_recs[xm as usize].n()).find(|&s| net.slot_on(mid, xm, PlatformAt::Slot(s)) == on_xm).expect("an axis slot"))
-    }).collect();
-    a.w.net.set_station(mid, Some(StationData { at: PlatformsAt(slots), ..d })).unwrap();
-    let t = a.w.net.take_touch();
-    a.w.net.derive(&t);
-    assert!(a.w.net.slot_station(mid), "Mid starts as a Slot station");
-
-    let record = |a: &mut crate::track::wasm::TrackApi| {
-        let net = &a.w.net;
-        let line_stops = net.line_stops(l).to_vec();
-        let fwd = net.line_path(l).to_vec();
-        let rev_stops: Vec<u32> = line_stops.iter().copied().rev().collect();
-        let back = net.return_path(&line_stops, &fwd, None);
-        let mut stops = vec![];
-        let mut passes = vec![];
-        for (st, path) in [(&line_stops[..], &fwd[..]), (&rev_stops[..], &back[..])] {
-            let sn = net.stop_nodes_for(path, st);
-            let (at, _) = net.match_run(&sn.nodes, st, &net.stop_turns(&sn, path), Default::default(), &sn.arr).expect("match_run");
-            let idx: Vec<u32> = at.iter().map(|&k| k as u32).collect();
-            passes.push(net.run_passes(path, &idx, false));
-            for (&s, &k) in st.iter().zip(&at) {
-                if s == mid {
-                    let p = sn.arr[k - 1];
-                    let side_in = net.arrive_side(p).expect("arrive_side");
-                    let t = net.entry_track(p).expect("entry_track");
-                    let sp = net.stop_point(mid, side_in, t).expect("stop point at Mid");
-                    let at_p = net.platform(sp.platform).and_then(|q| q.at()).expect("platform at");
-                    stops.push((t5600_off(a, mid, xm, at_p).to_bits(), sp.key));
-                }
-            }
-        }
-        let side_offs = |side: u8| -> Vec<u32> {
-            let mut v: Vec<f32> = net
-                .side_places(mid, side)
-                .into_iter()
-                .map(|place| {
-                    let at = if net.home_of(mid).is_some() {
-                        PlatformAt::On { piece: xm, key: place, along: Where::End(1), face: 0 }
-                    } else {
-                        PlatformAt::Slot(place)
-                    };
-                    t5600_off(a, mid, xm, at)
-                })
-                .collect();
-            v.sort_by(f32::total_cmp);
-            v.into_iter().map(f32::to_bits).collect()
-        };
-        let mut pways: Vec<(f32, u8)> = net
-            .platform_ways(mid)
-            .into_iter()
-            .map(|(pid, w)| (t5600_off(a, mid, xm, net.platform(pid).unwrap().at().unwrap()), w))
-            .collect();
-        pways.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
-        let pways_bits: Vec<(u32, u8)> = pways.into_iter().map(|(o, w)| (o.to_bits(), w)).collect();
-        let sides = [side_offs(0), side_offs(1)];
-        let tracks = net.station_tracks(mid);
-        let price = net.station_build_price(mid).to_bits();
-        let upkeep: Vec<u64> = a.upkeep().into_iter().map(f64::to_bits).collect();
-        (stops, sides, pways_bits, tracks, price, upkeep, passes)
-    };
-
-    let before = record(&mut a);
-    assert!(!before.0.is_empty(), "L stops at Mid");
-    assert_eq!(before.3, 2, "Mid has 2 platform tracks on 3 tracks before restating");
-
-    // Restate Mid as End(1) on xm with the keys at the old slots.
-    let old_d = a.w.net.station_data(mid).unwrap();
-    let at = PlatformsAt(
-        old_d
-            .at
-            .all()
-            .map(|&q| {
-                let s = a.w.net.slot_on(mid, xm, q).expect("slot on xm");
-                let key = a.w.net.edge_recs[xm as usize].recs()[s as usize].key;
-                PlatformAt::On { piece: xm, key, along: Where::End(1), face: 0 }
-            })
-            .collect(),
-    );
-    assert_eq!(a.run(Op::Station { node: mid, data: Some(StationData { at, ..old_d }) }), 0, "{}", a.issue_text());
-    assert_eq!(a.w.net.home_of(mid), Some((xm, Where::End(1))));
-    assert!(!a.w.net.slot_station(mid));
-
-    assert_eq!(record(&mut a), before, "home-piece station reads identically to slot station");
-    assert!(!a.line_broken(l) && a.w.net.check_line(l).is_ok(), "L runs after restating Mid");
-    assert!(a.edit_impact().is_empty(), "edit_impact empty: {:?}", a.edit_impact());
 }

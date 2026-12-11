@@ -6,7 +6,7 @@ use crate::track::tracks::Tracks;
 use super::capacity::ResKind;
 use super::cost::{RunMask, WaterMask};
 use super::geom::{self, GeomIssue, Pi};
-use super::net::{CrossKind, EdgeData, Issue, LineData, Network, NodeData, PlatformAt, PlatformsAt, StationData, Weekend};
+use super::net::{CrossKind, EdgeData, Issue, LineData, Network, NodeData, PlatformsAt, StationData, Weekend};
 use super::params::*;
 use super::service::level_stretches;
 use super::world::{Op, TrackWorld};
@@ -62,35 +62,17 @@ pub fn set_old_station(w: &mut TrackWorld, n: u32, st: StationData) {
     w.net.derive(&t);
 }
 
-/// The axis slot (`PlatformAt::Slot`, across node `n` looking along its axis) of the track platform `at` of station
-/// `n` stands beside, whether stored by slot or on a home piece (T-5861).
-pub fn axis_slot_of(net: &Network, n: u32, at: PlatformAt) -> u8 {
-    let e = net.node_ports[n as usize].ends()[0] >> 1;
-    // (`slot_on` maps an axis slot to one on `e`, and the map is its own inverse)
-    net.slot_on(n, e, at).and_then(|s| net.slot_on(n, e, PlatformAt::Slot(s))).expect("a track at the node")
-}
-
-/// Station `n`'s platforms as the axis slots of the tracks they stand beside (`axis_slot_of`), sorted.
-pub fn axis_slots(net: &Network, n: u32) -> Vec<PlatformAt> {
-    let mut v: Vec<PlatformAt> = net.node_platforms(n).filter_map(|p| p.1.at()).map(|at| PlatformAt::Slot(axis_slot_of(net, n, at))).collect();
-    v.sort_by_key(|a| a.place());
-    v
-}
-
-/// Station `n`, on its home piece, put back as an older save held it: by its node's axis, or by the axis slots of its
-/// tracks (`by_slot`), with its lines' stops there named so again (`TrackRemap::Home`'s rename undone: the side flips
-/// back where the home piece runs against the axis, and a pick names its track's axis slot, or none by the axis).
-pub fn unhome(w: &mut TrackWorld, n: u32, by_slot: bool) {
+/// Station `n`, on its home piece, put back as an older save held it: by its node's axis, with its lines' stops there
+/// named so again (`TrackRemap::Home`'s rename undone: the side flips back where the home piece runs against the axis).
+pub fn unhome(w: &mut TrackWorld, n: u32) {
     assert!(w.net.home_end(n).is_some(), "{n} on its home piece");
     let d = w.net.station_data(n).unwrap();
-    let slots: Vec<(u8, u8)> = d.at.all().map(|&at| (at.place(), axis_slot_of(&w.net, n, at))).collect();
-    let at = if by_slot { PlatformsAt(slots.iter().map(|x| PlatformAt::Slot(x.1)).collect()) } else { PlatformsAt::default() };
-    set_old_station(w, n, StationData { at, ..d });
+    set_old_station(w, n, StationData { at: PlatformsAt::default(), ..d });
     let (_, _, flip, _) = w.net.home_pick(n).unwrap();
     for l in 0..w.net.line_count() {
         for s in w.net.line_runs[l].iter_mut().flatten().filter(|s| s.node == n && s.side < 2) {
             s.side ^= flip as u8;
-            s.place = s.place.filter(|_| by_slot).and_then(|k| slots.iter().find(|x| x.0 == k).map(|x| x.1));
+            s.place = None;
         }
     }
     w.reload();
@@ -860,8 +842,8 @@ fn line_water_run_counts_unbroken_water_at_any_level() {
     station(&mut w, pier, 120);
     let mut sd = w.net.station_data(pier).unwrap();
     sd.at = crate::track::net::PlatformsAt(vec![
-        crate::track::net::PlatformAt::Slot(0),
-        crate::track::net::PlatformAt::Slot(1),
+        crate::track::net::PlatformAt::On { piece: e_pier, key: 0, along: crate::track::net::Where::End(1), face: 0 },
+        crate::track::net::PlatformAt::On { piece: e_pier, key: 1, along: crate::track::net::Where::End(1), face: 0 },
     ]);
     w.apply(Op::Station { node: pier, data: Some(sd) }).unwrap();
     crate::track::wasm::TrackApi::lay_test_turnback(&mut w, e_pier, false);
@@ -1589,12 +1571,12 @@ pub fn reversal_fixture_with(x_station: bool) -> (TrackWorld, [u32; 5]) {
     // T-5049: real loops only — lay real built turnback crossovers near X (on X--T) and near T (on T--J) when X is a
     // station. When X is a bare headshunt, X--T is a single-track headshunt with no spurious crossover switches.
     if x_station {
-        for n in [x, t] {
+        for (n, end) in [(x, 0u8), (t, 1u8)] {
             if w.net.is_station(n) {
                 let mut sd = w.net.station_data(n).unwrap();
                 sd.at = crate::track::net::PlatformsAt(vec![
-                    crate::track::net::PlatformAt::Slot(0),
-                    crate::track::net::PlatformAt::Slot(1),
+                    crate::track::net::PlatformAt::On { piece: e0, key: 0, along: crate::track::net::Where::End(end), face: 0 },
+                    crate::track::net::PlatformAt::On { piece: e0, key: 1, along: crate::track::net::Where::End(end), face: 0 },
                 ]);
                 w.apply(Op::Station { node: n, data: Some(sd) }).unwrap();
             }
@@ -1811,6 +1793,8 @@ fn a_line_reversing_at_a_bare_track_end_runs() {
     assert_eq!(back.svc.lines[l as usize].runs[0].ends, w.svc.lines[l as usize].runs[0].ends);
     // T-3595: a station at the stub's end is turned at the same way, without stopping; listed, it is a stop
     let mut d = w.net.line_data(l).unwrap();
+    let cx = w.net.node_ports[x as usize].end[0];
+    let (px, ex) = (cx >> 1, (cx & 1) as u8);
     w.apply(Op::Station {
         node: x,
         data: Some(StationData {
@@ -1827,8 +1811,8 @@ fn a_line_reversing_at_a_bare_track_end_runs() {
             own: String::new(),
             road: None,
             at: crate::track::net::PlatformsAt(vec![
-                crate::track::net::PlatformAt::Slot(0),
-                crate::track::net::PlatformAt::Slot(1),
+                crate::track::net::PlatformAt::On { piece: px, key: 0, along: crate::track::net::Where::End(ex), face: 0 },
+                crate::track::net::PlatformAt::On { piece: px, key: 1, along: crate::track::net::Where::End(ex), face: 0 },
             ]),
             id: None,
         }),

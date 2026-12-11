@@ -826,9 +826,8 @@ fn built_side(a: &mut TrackApi, x: f64) -> (u32, Vec<(u32, u8)>) {
 fn strip_faces(a: &mut TrackApi, m: u32) {
     let mut d = a.w.net.station_data(m).unwrap();
     for p in d.at.all_mut() {
-        if let crate::track::net::PlatformAt::On { face, .. } = p {
-            *face = 0;
-        }
+        let crate::track::net::PlatformAt::On { face, .. } = p;
+        *face = 0;
     }
     assert_eq!(a.run(crate::track::world::Op::Station { node: m, data: Some(d) }), 0, "{}", a.issues());
     assert!(!a.w.net.station_faced(m));

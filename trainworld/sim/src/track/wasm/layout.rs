@@ -31,7 +31,7 @@ impl TrackApi {
                         first = first.or(Some((piece, mid)));
                         plats.push((piece, key, face_planned(face)));
                     }
-                    Some(PlatformAt::On { key, along: Where::End(_), .. }) | Some(PlatformAt::Slot(key)) => {
+                    Some(PlatformAt::On { key, along: Where::End(_), .. }) => {
                         if !slots.contains(&(m, key)) {
                             slots.push((m, key));
                         }

@@ -961,7 +961,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   from its north side (west for north-south track), in the order they are drawn across the place, red where trains head east (north), blue the other way, grey both
   ways, each with a small arrowhead at the end its trains head to (both ends two way; T-4848), the picked ones bold; a
   click on a stroke picks that track, on the picked one the whole again. With one track of a double picked, Remove
-  takes that track alone (`TrackApi::delete_tracks`, by slot, on any count; T-4797): a double becomes single track running the other track's way, set as the player's, joined to that track at nodes of double track, and staying at that track's offset (`TrackRec::off`, T-5006); a piece of 3 or more keeps the other tracks' keys, ways and joins, and a station across it keeps their platforms (the removed track's goes, the slots past it move down); its lines take
+  takes that track alone (`TrackApi::delete_tracks`, by slot, on any count; T-4797): a double becomes single track running the other track's way, set as the player's, joined to that track at nodes of double track, and staying at that track's offset (`TrackRec::off`, T-5006); a piece of 3 or more keeps the other tracks' keys, ways and joins, and a station across it keeps its surviving platforms by key; its lines take
   another way through their stops, or it is refused naming the line ("{line} has no other way between its
   stations."). The bar's 1, 2 and 4 hide while one track is picked. Its "Run trains one way" switch (on when every
   picked track runs one way; off makes them two-way, on gives a two-way one the running side's way) and "Reverse

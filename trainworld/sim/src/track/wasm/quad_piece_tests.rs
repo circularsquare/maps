@@ -33,7 +33,7 @@ fn the_4_button_lays_one_piece() {
     let m = *s.last_stations().last().unwrap();
     let e = live(&s)[0];
     assert_eq!(s.w.net.edge_tracks[e as usize], 4);
-    let keys: Vec<u8> = s.w.net.station_data(m).unwrap().at.all().filter_map(|p| match p { PlatformAt::On { key, .. } => Some(*key), _ => None }).collect();
+    let keys: Vec<u8> = s.w.net.station_data(m).unwrap().at.all().map(|&PlatformAt::On { key, .. }| key).collect();
     assert_eq!(keys.len(), 4, "a platform on every track: {keys:?}");
 }
 
@@ -124,7 +124,7 @@ fn an_old_quad_carries_on_as_two_pairs() {
 /// The slots of piece `e` (from the left looking a to b) station `m` has a platform on.
 fn slots(a: &TrackApi, m: u32, e: u32) -> Vec<usize> {
     let recs = a.w.net.edge_recs[e as usize].recs();
-    let mut v: Vec<usize> = a.w.net.station_data(m).unwrap().at.all().filter_map(|p| match p { PlatformAt::On { key, .. } => recs.iter().position(|r| r.key == *key), _ => None }).collect();
+    let mut v: Vec<usize> = a.w.net.station_data(m).unwrap().at.all().filter_map(|&PlatformAt::On { key, .. }| recs.iter().position(|r| r.key == key)).collect();
     v.sort();
     v
 }
