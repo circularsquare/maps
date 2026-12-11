@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c531",
+      "text": "Lines drawn side by side no longer swap places and swap back where a track changes pieces.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6148",
+      "by": "trainworld orchestrator 11",
+      "at": "2026-12-11T17:30:07Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": true
+    },
+    {
       "id": "c530",
       "text": "Lines that share side-by-side tracks now sit right next to each other and closer to their own tracks, with no wide gap between neighbouring bundles. A line moves off its track only when other lines need the room.",
       "edited": null,

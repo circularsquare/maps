@@ -648,7 +648,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Two bundled lines together look about as heavy as one lone line at every zoom
   - Other: notes/T-6164.md
 - T-6166 [P2] {L:track-rework} {after:T-6163} Lines join a bundle right beside it at every zoom
-  - Context: Her 12-11: an ease into a bundle starts and stops at fixed world points, but the bundle's width changes with zoom, so zoomed in the joining line sits too far and zoomed out it overlaps (LIRR N). Ease knots are stored in metres; needs a new band format or shader path. Design round first; about 2-3 h.
+  - Context: Her 12-11: an ease into a bundle starts and stops at fixed world points, but the bundle's width changes with zoom, so zoomed in the joining line sits too far and zoomed out it overlaps (LIRR N). Ease knots are stored in metres; needs a new band format or shader path. Also: 6 swap-backs within 200 m on her day-506 save, from fitGroups judging fit at zoom 15 (T-6148's review). Design round first; about 2-3 h.
   - Goal: A line easing into or out of a bundle lands right beside it at every zoom
   - Other: notes/T-6163-plan.md (top)
 - T-6167 [P2] {L:track-rework} Map badges win the click over lines and track (taking, 2026-12-11, agent t6167)
