@@ -26,8 +26,12 @@ Older history: git log of this file.
   after its replan (ids change).
 - 04:50 t3033-ru-join: Dagestan rows SHIPPED, but market_drives build failed (IndexError 153 in write_table): routed
   drives table not rebuilt, new zones use the drive rule. Record removed, t2297-ru-plan now after t3033-ru-w2 and
-  running. Opus diagnosis -> artifacts/trainworld/scratch/drives-diag/diagnosis.md; then fix and queue
-  `world_run.py step market_drives build`.
+  running. Cause: ksu's cached search of jac holds detours for jac's old zones; stale() skips pairs past 400 km
+  (diagnosis artifacts/t6130/T-6130-diagnosis.md). t2297-ru WILL hit it at its end. T-6130 landed 05:02 (a3fd07fc0,
+  mid-run on purpose: t2297-ru's market_drives step at its end runs as a fresh python and takes the fix). If that step
+  fails anyway: `world_run.py step market_drives build`.
+- 05:03 t2297-ru (Russia's census, ~5 h) running, after the 15 GB OSM cap refused it once: deleted Egypt's and eastern
+  Norway's downloads (0.69 GB). Look at 2 h (~07:00). Then Thailand, Vietnam, Bangladesh (141 rows).
 - 00:18 t3033-ru-w1 (Dagestan wave 1) running; look at 5 min and 2 h.
 - t5933 (T-5933, Neon, started 21:59): res-9 and pair files to data/built/. Reported 22:4x (r-53a0ac64: 280 tests ok,
   move.py --dry clean). Opus review: fix then land (artifacts/trainworld/t5933/opus-review.md); findings 1-4 fixed
