@@ -1,5 +1,7 @@
 # T-5687 plan: delete the rest of the stop router
 
+**Second Neon check folded (orchestrator 18, 12-10; notes/T-5687-check2.md, PASS WITH FIXES):** all of its section 5 is part of this plan: upkeep_of_a_ten_km_line_and_its_shares (wasm/tests/ground_tests.rs) updated for l2's built crossover; a_partly_built_line_pays_upkeep_on_the_part_it_runs and the addtrack_tests.rs:742 case restated as Planned until Construct; partly_built_line_stretch_scans_complexes_once goes with its premise; t3952 makes its line with set_line_with_trains; docs/ui-inspectors.md and docs/architecture.md drop the T-3474 rule; service/build.rs joins the production files (its unused `cx` goes); stop_places stays; `stretch_runs_once` becomes `line_runs_once` (bool).
+
 **Her 12-10 call replaced the D5 row** ("it might be simpler and more consistent to just not run the line at all"):
 a line runs only when its whole plan is built; otherwise it is Planned, as a line wholly on blueprint track is today.
 `part_back`, `part_cycle` and the D5 row are out of this plan. Where a section below still names them, this block wins:
