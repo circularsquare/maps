@@ -138,7 +138,7 @@ Sections of `docs/orchestrator-ref.md`'s "Trainworld orchestrator only", read at
 - **Successors and watchdog** follow `PLACE` and `APP_ACCOUNT` in `tools/ops/next_orchestrator.py` (the questions tab too).
 
 Successor: if `list_sessions` shows a `standby: trainworld A` or `B` session (her messenger tab is never one),
-SendMessage it by its session id "Please run /takeover trainworld now (Skill takeover, args trainworld)." Otherwise `venv\Scripts\python.exe
+take A when there is one, else B (her 12-10), and SendMessage it by its session id "Please run /takeover trainworld now (Skill takeover, args trainworld)." Otherwise `venv\Scripts\python.exe
 trainworld/tools/ops/next_orchestrator.py trainworld --advisor fable`, which starts it where "Current settings" says.
 In the app it prints the `start_session` call to make (her 12-08 standing ask: successors start in the app); make it.
 The app nests the successor under you and wakes you at each of its turns: once it has claimed the handoff, move it to
