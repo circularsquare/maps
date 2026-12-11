@@ -9965,13 +9965,13 @@
    "order": 102,
    "id": "com",
    "name": "Comilla",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "BGD"
    ],
    "iso2": "BD",
-   "people": 15349244,
+   "people": 15482572,
    "origin": [
     91.185,
     23.462
@@ -10447,7 +10447,14 @@
      "29066614B38282886759667",
      "29066614B76683288158274",
      "29066614B33918083150586",
-     "29066614B96963873966778"
+     "29066614B96963873966778",
+     "29066614B21210063848702",
+     "29066614B65482488885175",
+     "29066614B78705598076981",
+     "29066614B29047073310198",
+     "29066614B39208969166215",
+     "29066614B46581219347973",
+     "29066614B83644972378916"
     ]
    },
    "bbox": [
@@ -10515,7 +10522,11 @@
      90.6593,
      23.2261
     ],
-    "origin_by_hand": "T-3764: the named or biggest town's centre (GeoNames); the planner's densest pixel was another town or a GHSL spike"
+    "origin_by_hand": "T-3764: the named or biggest town's centre (GeoNames); the planner's densest pixel was another town or a GHSL spike",
+    "hand_edit": {
+     "task": "T-3033",
+     "why": "Feni Sadar (132k, 7 units) is tiny and surrounded by Cumilla (15.35M); retire it into Cumilla (Anita 11-30, T-3033)"
+    }
    },
    "split_of": "Dhaka",
    "run": {
@@ -416709,84 +416720,6 @@
      ]
     },
     "gated": "2026-11-20T07:36:56",
-    "shipped": "2026-11-20T10:24:19"
-   }
-  },
-  {
-   "order": 6331,
-   "id": "fed",
-   "name": "Feni Sadar",
-   "kind": "zone",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "BGD"
-   ],
-   "iso2": "BD",
-   "people": 131846,
-   "origin": [
-    91.4541,
-    22.9923
-   ],
-   "tz": "Asia/Dhaka",
-   "utc_offset": 6,
-   "extracts": [
-    "asia/bangladesh"
-   ],
-   "archetype": "D",
-   "module": null,
-   "units": {
-    "BGD": [
-     "29066614B21210063848702",
-     "29066614B65482488885175",
-     "29066614B78705598076981",
-     "29066614B29047073310198",
-     "29066614B39208969166215",
-     "29066614B46581219347973",
-     "29066614B83644972378916"
-    ]
-   },
-   "bbox": [
-    91.314,
-    22.909,
-    91.492,
-    23.069
-   ],
-   "source": {
-    "zone": "T-723",
-    "unit_names": [
-     "Baligaon",
-     "Sarishadi",
-     "Matabi",
-     "Dhalia",
-     "Sanua",
-     "Lemua",
-     "Dharmapur"
-    ],
-    "groups": [
-     "Feni Sadar"
-    ]
-   },
-   "run": {
-    "run_batch": "20261120-062235",
-    "steps": {
-     "build": 17.5,
-     "stations": 0.7,
-     "places": 1.6,
-     "routes": 5.3,
-     "merge": 0.5,
-     "nocar": 1.1,
-     "everyday": 1.0
-    },
-    "built": "2026-11-20T07:21:59",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.11530002506503596",
-      "top_school_cell_pupils 6026.6142578125",
-      "fleet_range 3"
-     ]
-    },
-    "gated": "2026-11-20T07:36:57",
     "shipped": "2026-11-20T10:24:19"
    }
   },
