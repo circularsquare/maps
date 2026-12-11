@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c520",
+      "text": "While editing a line's stops, click a blueprint crossover the game laid to remove it; the game won't lay one there for that line again.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6127",
+      "by": "t6127",
+      "at": "2026-12-11T11:26:43Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c519",
       "text": "A refused route's red preview starts on the rails it would be built on, at a station's end too.",
       "edited": null,

@@ -619,7 +619,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6070 [P2] {L:track-rework} Old saves drop stations' pushes from stored eases on load (taking, 2026-12-11, agent t6070)
   - Context: From the 12-10 island-end diagnosis (artifacts/trainworld/review/island-end-i3-diagnosis-2026-12-10.md): T-5880 stops new track storing a station's push, but eases already laid keep it, so her Tallinn island end keeps its stubs, won't re-spread and trips I3. One load step re-stores end eases without the push; save level bump; one load test. About 40 min.
   - Goal: Her existing saves' island ends look and edit as if the track had been laid after T-5880
-- T-6111 [P1] {L:track-rework} Ghost crossing links on old crossovers
+- T-6111 [P1] {L:track-rework} Ghost crossing links on old crossovers (taking, 2026-12-11, agent t6111c)
   - Context: Left from T-6111: the exact_tests t6013 crossover preview moves piece 4 track 0's rail 27.2 cm (I3), in crossovers.rs crossover laying; the test is ignored until that's fixed. It showed once T-6111 removed the hidden junction switch.
   - Goal: A crossover end joins only its own track, old saves included, and lines 4, 2 and 17 show no grey crossing links
 - T-6114 [P2] {L:track-rework} One end picker for building and the preview
@@ -641,9 +641,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 (rules review S4, ask a-2026-12-10-38): 'yes patch can go.' Wrong-way running costs 20 s per 450 m, numbers borrowed from other rules, and a 400 m reuse cap on game-laid crossovers patches its side effect. Price it from something real (a lower speed) and drop the cap. Needs a plan; rule wording to her with it.
   - Goal: Wrong-way running is priced from a real basis and the 400 m crossover reuse cap is gone
   - Other: notes/track-rules-review-2026-12-10.md S4
-- T-6127 [P2] {L:track-rework} Click a game-laid crossover to drop it (taking, 2026-12-11, agent t6127)
-  - Context: Landing 2 of notes/T-5834-plan.md: after T-5834 stores each line's dropped crossover spots, the app gesture: while editing a line's stops, hovering a blueprint crossover the game laid for this line turns it red with the existing 'Remove crossover' tag, and a click drops it. About 50 min, Neon. Ack a-2026-12-11-9.
-  - Goal: While editing stops, a player can click a game-laid crossover to drop it, and it stays dropped
 - T-6128 [P3] {L:track-rework} Real-save mend test fails on master
   - Context: The ignored test t5414_option_a_real_saves panics on drop (I2, tallinn-repro.save line 7, node 306) at every commit back to d73ae6055, so tonight's landings didn't cause it; line 7 is off its stop right after load, before any mend. Every NYC and Tallinn line still runs. Needs a fresh plan. notes/T-6128.md
   - Goal: t5414_option_a_real_saves passes, and tallinn-repro.save line 7 keeps its stop sides when dropped

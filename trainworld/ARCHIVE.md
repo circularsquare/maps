@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6127 [P2] {L:track-rework} Click a game-laid crossover to drop it (2026-12-11): dropCrossover carries the spot; the sim drops what passes through it (the on_dropped rule) or refuses NoSuchEdge; a drop that would stop a running line is taken back with TurnbackNeeded; full suite 1806 passed; game run: hover, drop, next stop, undo. Close check (Neon): done.
 - T-5834 [P2] {L:track-rework} A line remembers its dropped crossover spots (2026-12-11): LineData.xo_drops, written only by the drop edit and carried by Op::Line; one placer check in turns.rs; save level T-5834; full suite 1802 passed; Opus code-written review PASS with its two findings fixed. The click is T-6127. Close check (Claude Opus): done.
 - T-6130 [P1] {L:world-rebuild} Drives table skips stale cached zone detours (2026-12-11): write_table checks each cached entry's zone hash against the place's current one; replay on today's cache writes 1,023,759 pairs, skipping only ksu-jac's 94 stale detours; Neon review: land. Close check (Neon): done.
 - T-6126 [P2] {L:track-rework} A broken loop says why (2026-12-11): NoLapBack mapped to its own reason in issues.ts, oneWay.ts, the line panel and the trouble list; three new strings; the loop direction toggle shows under the noLap alert. Close check (Neon): done.
