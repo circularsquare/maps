@@ -1,16 +1,8 @@
 [
   {
-    "id": "a-2026-12-11-27",
-    "title": "ack: clicking a passed platform adds a stop (T-6144)",
-    "text": "Your quad loop: lines can already stop at one station several times. What blocked you is a click rule on exact lines: clicking another platform of a station the line already stops at, from the same direction, moves that stop there (the first one). T-6144 changes it: if the line's route passes that platform that way without stopping, the click adds a stop; otherwise it moves the stop as today. Ordinary two-track stations behave as before. Filed P2, about 45-60 min. Until then, the stop list's 'Add a stop after' button may already let you add the repeat stops.",
-    "since": "2026-12-11",
-    "by": "trainworld orchestrator 8",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-11-39",
-    "title": "Times Square gaps: go ahead with the fix?",
-    "text": "Your three cyan gaps at Times Square are wide because each pair of lines works out where the bundle's middle is on its own, and ignores the tracks beyond its neighbour. At zoom 15.5 that adds 6 to 12 px on top of the gap inside a pair. The same fault puts lines about 13 m from their own tracks on average (your 'too far, not too close'). Proposed fix: land T-6147 (lines in a bundle share one middle) together with removing an old cap on how far a line may be pulled toward that middle (T-2141). Neither works alone; together the three gaps come within about 1 px of the in-pair gap and lines sit about 5.6 m from their tracks. Side effect: where a bundle holds together across a wide gap between tracks (up to 50 m), lines can sit up to about 20 m off their tracks between zoom 14 and 16.6; if that bothers you, we shrink the hold. About 40-50 min more, plus fixing the open review findings. The zig-zag at W 4th St is a different fault (T-6148). Go ahead?",
+    "id": "a-2026-12-11-40",
+    "title": "ack: a double drawn off a quad joins only the two tracks on its side (T-6150)",
+    "text": "Today when you draw a double track off a four-track piece, each of its tracks joins the nearest track going each way across the node, which can make it cross over the track in between (an old rule from T-4913). T-6150 changes this so each drawn track joins only the one nearest track, as the track rules already say. So a double drawn off a grouped quad joins just the two tracks on its side. If those two both run the same way, a line that needs the other direction gets a crossover laid by the game when it routes, the same as T-6146 does for singles. Work goes ahead; tell me if you'd rather keep the old joins.",
     "since": "2026-12-11",
     "by": "trainworld orchestrator 11",
     "role": "main"

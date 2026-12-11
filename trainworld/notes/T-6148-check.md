@@ -1,0 +1,21 @@
+VERDICT: simplest
+`rel` (`pairSums`, [lineBands.ts:806-821](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineBands.ts#L806-L821)) is already keyed by `lowest(e)`, so counting Copeland wins once per distinct `lo` in `networkOrder` ([lineBands.ts:1056-1071](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineBands.ts#L1056-L1071)) fixes duplicate-piece vote distortion at the source in one function with no post-hoc hold/repair pass beside `steadyBeside` ([lineBands.ts:784](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineBands.ts#L784)).
+
+2. edit time ok
+`networkOrder` runs only inside `shapeOf` ([lineBands.ts:1093](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineBands.ts#L1093)) on a `shapes.get(sig)` miss ([lineBands.ts:1033-1039](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineBands.ts#L1033-L1039)) over at most `MAX_TRACKS` = 32 tracks ([lineBands.ts:28](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineBands.ts#L28), [:1013](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineBands.ts#L1013)). Grouping reduces the pairwise loop to O(groups^2) and keeps `relOf`/`relReads` ([lineBands.ts:824-827](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineBands.ts#L824-L827)) intact for `holds` ([lineBands.ts:958-960](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineBands.ts#L958-L960)).
+
+3. derived state: none
+No new pools, memo fields, or `RibbonRead` fields; `ShapePool` ([lineBands.ts:269-294](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineBands.ts#L269-L294)) and `RibbonRead` ([ribbonSlots.ts:30-41](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/ribbonSlots.ts#L30-L41)) are unchanged.
+
+4. visible: as asked
+Removes the short swap-and-swap-back weaves where a track changes pieces (e.g. W 4th St to W Houston St); no new controls, text, or unasked-for behaviour.
+
+4b. limits: ok
+No fixed speed/memory stop rule, and no penalty, rule, or test limit removed.
+
+5. gaps: two minor fixes before launch:
+- **Intra-group `pos` sort sign:** [T-6148-plan.md:59](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6148-plan.md#L59) says "then `pos` across the frame". At [lineBands.ts:1064-1065](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineBands.ts#L1064-L1065), `d = (pos[i] - pos[j]) * fr > 0` means `i` is left of `j`, so left-to-right order is **descending** `(pos.get(e) ?? 0) * fr` (i.e. `((pos.get(b) ?? 0) - (pos.get(a) ?? 0)) * fr`), not ascending `pos`. State that sign explicitly so the builder does not invert ground order within a group.
+- **Review sheet filename collision:** [T-6148-plan.md:117](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6148-plan.md#L117) names `artifacts/trainworld/review/t6147-w4th.png`, which is already T-6147's sheet ([TASKS.md:630](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L630)); use `artifacts/trainworld/review/t6148-w4th.png`.
+- Verified by search: all readers of `networkOrder` ([lineBands.ts:1056](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineBands.ts#L1056), [:1093](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineBands.ts#L1093)), `shapeOf` ([:1036](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineBands.ts#L1036), [:1077](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineBands.ts#L1077)), `RibbonRead.ids`/`.edges` ([ribbonSlots.ts:241](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/ribbonSlots.ts#L241), [ribbonSlots.test.ts:204](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/ribbonSlots.test.ts#L204)), and `relOf`/`relReads` ([lineBands.ts:823-827](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineBands.ts#L823-L827), [:958-959](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineBands.ts#L958-L959), [:1035-1037](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/lineBands.ts#L1035-L1037)) match the plan; all done-command scripts and the day-506 save exist; no edit pricing/charging paths are affected (note: master [ribbonSlots.test.ts:391](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/ribbonSlots.test.ts#L391) ends at shape 10, so "shape 14" assumes T-6147 lands shapes 11-13 first).
+
+CHECK: PASS WITH FIXES

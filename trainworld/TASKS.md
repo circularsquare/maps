@@ -546,7 +546,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
-- T-3692 [P3] {L:track-drawing} {after:her OK on the design} Bezier track as a setting
+- T-3692 [P3] {L:track-drawing} {after:0.5} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
@@ -633,8 +633,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Inside a ribbon each band is the ribbon's one middle at that place plus its slot, with a test that fails if a line places it alone
   - Other: notes/sidebyside-loops-2026-12-11.md
 - T-6148 [P2] {L:track-rework} {after:T-6147} A ribbon doesn't swap its lines and swap back
-  - Context: Her 12-11 W 4th St zig-zag (artifacts/trainworld/review/t6147-w4th.png, 66 swaps on master and T-6147 alike): the ribbon order goes E C A B D F, then E B D C A F from about 160 to 360 m, and back by 420 m; likely track F crossing C/A twice within COINCIDE_M. Her: "not swap their positions if they would swap back very quickly after". Also the Times Sq ribbon ends where tracks splay (one shared ease). The Times Sq gap itself is T-6147's (notes/tsq-gaps-2026-12-11.md). Plan diagnoses the flip first. About 60-75 min.
-  - Goal: A ribbon never swaps an order it swaps back within one ease length, and lines ease apart together where tracks splay
+  - Context: Her 12-11 W 4th St zig-zag (artifacts/trainworld/review/t6147-w4th.png, 66 swaps on master and T-6147 alike): the ribbon order goes E C A B D F, then E B D C A F from about 160 to 360 m, and back by 420 m; likely track F crossing C/A twice within COINCIDE_M. Her: "not swap their positions if they would swap back very quickly after". The Times Sq gap itself is T-6147's (notes/tsq-gaps-2026-12-11.md). Plan (notes/T-6148-plan.md): the flip is a three-way ranking tie that a track counted twice near piece joints tips; each lowest line's track counts once, and 0.4.7's 200 m rule (steadyBeside) covers the rest. The shared ease moved to T-6163. About 30-40 min, Sonnet.
+- T-6163 [P2] {L:track-rework} {after:T-6147} Lines in a ribbon ease apart together
+  - Context: Split from T-6148's plan (12-11): her a-35 answer, one ease per ribbon change shared by every line (store once), so lines leave a ribbon together where tracks splay (Times Sq ends). Edits ribbonSlots lineSlots and sweepKnots, which T-6147 is changing now. Plan after T-6147's Times Sq sheet shows what is left. About 90-120 min, Opus.
+  - Goal: Where a ribbon changes, every line in it eases over the same stretch, so no line wanders off on its own
+  - Other: notes/T-6148-plan.md; notes/sidebyside-loops-2026-12-11.md
+  - Goal: A ribbon's order changes only where a track joins or leaves it
   - Other: notes/sidebyside-loops-2026-12-11.md
 - T-6150 [P2] {L:track-rework} {after:T-6146} Tracks of different counts meet without crossing
   - Context: From T-6146's plan: besides single-to-double links, a triple meeting a double (her Helsinki node 504, every track to every track) and a quad meeting a triple and a double (692/693) draw crossing marks that aren't pieces. Her 12-11: only real crossovers may look like crossovers. Needs a plan.

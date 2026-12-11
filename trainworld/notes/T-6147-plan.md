@@ -1,5 +1,17 @@
 # T-6147 plan: lines sharing a ribbon agree on its middle
 
+**Call before the rework (orchestrator 11, 12-11, her yes to a-2026-12-11-39; diagnosis notes/tsq-gaps-2026-12-11.md):**
+this landing also removes T-2141's ribbon pull cap (`bandConstants.ts#ribbonPull` returns its input; every reader goes
+through it and `RIBBON_PULL_GLSL`), so the Times Sq gaps become the in-pair gap. Her rule for where lines sit (12-11):
+"lines sitting 20 m off their tracks is fine and desired as long as there are other lines that are drawn in the way
+that prevent the line from sitting on their tracks". So a ribbon holds together only where its lines would not fit on
+their own tracks; across a gap wide enough for them, lines go back to their own tracks: change the hold (`HOLD_M`,
+`SPAN_M`) to that test rather than a fixed width, and write the rule in the doc that owns line drawing. Also fix every
+real finding in artifacts/trainworld/gemini/t6147-review.md (FAIL). Done when, on her save at zoom 15.5: the three Times
+Sq gaps are within about 1 px of the in-pair gap, lines sit nearer their tracks than master (diagnosis: 13 m mean today,
+about 5.6 m expected), and no line sits off its track where nothing is drawn in its way. One before/after sheet of Times
+Sq at zooms 14, 15.5 and 17 to artifacts/trainworld/review/t6147-tsq2.png. The W 4th St order flip stays T-6148's.
+
 **Call from the plan check (orchestrator 8, 12-11; notes/T-6147-check.md, PASS WITH FIXES):** its item 5 names three
 logic bugs in this spec (lineBands.ts / ribbonSlots.ts) and a stale line reference. Check each against the code before
 building, fix the real ones as it states, and list in your report what you changed from this text and why.
