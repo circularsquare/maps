@@ -1,21 +1,19 @@
-# Orchestrator handoff, trainworld
+﻿# Orchestrator handoff, trainworld
 
 Orchestrator: session 3ba574e3-d8fa-47be-86a1-7740d0117a59, name trainworld orchestrator 20 (was "standby: trainworld A"), account 1, since 2026-12-10 20:23
-Updated: 2026-12-10 22:10
+Updated: 2026-12-10 23:20
 
 ## Next (what is true now; rewritten in place, history is in git)
-Running, one line per worker (stage), 22:10:
-- t6080 (Neon, T-6080 landing 2: arrows + copy-when-laid): Opus review FAIL (artifacts/trainworld/claude-reviews/t6080-review.md); resumed to fix findings 1, 2, 5, 6, the string 'runs both ways', and finding 3 by notes/T-6080-design3.md (Network::carried_ways; also covers T-6108's L1 shapes: t5186 part 2 quad, 3+ off a reversed double). Then a second Opus look at what changed, and land. Ack a-2026-12-10-24 (copy rule) filed.
-- t6081 (Neon, T-6081 L2 quad rejoin): Code-written review FAIL (artifacts/trainworld/claude-reviews/t6081-code-written.md: pointer can't pick the window, T-5186 zip lost at non-loose nodes, no badge on 2+ opposite joins). Design round running (Opus helper design-t6081, writes the top of notes/T-6081-plan.md); then resume t6081 with it (a failed approach: no code run before the design).
-- t5862 (Neon, T-5862 landing B, delete slot stations): started 21:18; Opus review at Code written.
-- t6080: fix round done (r-a1c60356, 1195 tests pass); second Opus review running (artifacts/trainworld/claude-reviews/t6080-review2.md): watch its verdict on the saved pre-batch bundle_ways copy in reroute.rs and the changed Shape 2a/2b expectations.
-- t6081: building the design round; answered its crossover-single question (Option A, as part of the invariant).
-- t5862: Opus PASS, fixing findings 1-4, then full tests and landing.
-- Planners running: T-6111 (ghost X links, P1; confirm on her helsinki-day-105 save), T-5881 L1 (one Rail), T-6115 (per-track carry-on from a station's curve, P1). T-6112 plan done, Neon check running (notes/T-6112-check.md); ask a-2026-12-10-29 (drops her 11-10 T-3136 blueprint width rule) open; T-6116 filed after it.
-- Queued: T-6102 (loop close, P1, diagnosis is the plan, --trivial) first when a track slot frees; T-6107, T-6070 (after T-5862; must use T-6115's per-track rule), T-6108 (after T-6080).
-- Sizing notes for her: notes/T-5881-sizing.md (pulled into 0.5 as T-5881, T-6113, T-6114), notes/T-5489-sizing.md (single-rail track: ~50 landings, 1-2 weeks; her call after 0.5), notes/her-8800-2026-12-10-evening.md (her six reports), notes/T-5880-quad-branch-question.md.
+Running, one line per worker (stage), 23:20:
+- t6080 (Neon, T-6080 landing A of notes/T-6080-redo.md: arrows UI, set_route_ways, station-tool and exact-flip fixes, quad split; copy-when-laid taken out to notes/T-6080-copy.patch for landing B). Told to take back its edits in route.rs bundle_ends/end_target_offs/single_track_pick (t6081 owns them). Landing B (copy + T-6108 L2) waits on her yes, ask a-2026-12-10-31.
+- t6081 (Neon, T-6081 L2 quad rejoin): building the design round at the top of notes/T-6081-plan.md; crossover singles are never ends to pair (answered); also asked to test placed doubles' rails stay put. Opus review of the rework before landing.
+- t6102 (Neon, T-6102 loop close, P1): fix back_over to count (path_edge, path_part), drop gate 4 (her objection), add double_ring() scene; sim only, strings untouched (it reports if stopMarkers.noLoopEnd reads wrong).
+- t6112 (Opus tw-builder subagent of orchestrator 20, T-6112 blueprint widths, her yes 23:00): builder ends with this session, so land it before handing over or resume it from the successor.
+- Helpers running: plan-t6117 (line order swaps, P1), diag-single-oneway (single at capacity though used one way; her day-106 save, lines 49 and 50; her rule: capacity applies only to a single with trains both ways).
+- Up next (planned, checked): T-5881 (one Rail, ~80 min), T-6107, T-6115 (per-track carry-on, any count), T-6111 (no hidden track switches; ack a-2026-12-10-30 open). T-6070 after T-6115. T-6112's follow-up T-6116. T-6113, T-6114 after T-5881.
+- Landed tonight by orchestrator 20: T-5687, T-6092 (cores.py by hand), T-6104, T-6109, T-5862. Closed: T-5537, T-5900 (no hotfix; tree t5900 kept until 0.5 ships). T-5489 someday on her word.
+- Notes for her: notes/her-8800-2026-12-10-evening.md, T-5881-sizing.md, T-5489-sizing.md, T-5880-quad-branch-question.md, T-6102-diagnosis.md.
 - t5779: world data's.
-- Landed tonight by orchestrator 20: T-5687, T-6092 (cores.py by hand, 34cef941e), T-6104, T-6109. T-5537 closed (last stage). T-5900 closed: her 12-10 22:00 "lets skip it" (no 0.4.7.3; built backport kept in tree t5900 until 0.5 ships, then release the tree).
 
 1. **8800 rebuilt at 63322ce25** (T-6082 and T-6067 in), save level 13: a save made there may not load if T-6082 is reverted. What she'll look for: white stop candidates (T-5683), loop stop order (T-6073), turnback flicker (T-6088, her check closes it), line slots (T-6077), the Bastioni switch at node 419 (T-6098), stations on blueprint (T-6099), the station notices (T-6067), the click wording. If stop candidates are still grey, or the exact-mode arrows' grey doesn't match what a click does, file a task (her 12-10: cheap, not exact) and ask for her save.
 2. **Up next:** T-6107 (structural: LineSvc field; starts when a track slot frees, three track stages at most), T-6070 (structural: Network field; shares save.rs/store.rs with t5862, so after T-5862 lands; builder looks for her island end in docs/test-scenes.md "Her saves" first). Then T-6110 after T-6107, T-6108 after T-6080, T-6069 (Direction view: needs a design and her look), T-6094 re-check on her save. Beside track: the owed bench builder once landings are quiet. T-5885 (below) not urgent. T-5548 is world data's (demand fit).
