@@ -351,34 +351,34 @@ function detectJumps(state, net, opts = {}) {
       }
     }
 
-    // 2. Cross-junction continuity along planPath
-    const planPath = line.planPath ?? line.path;
-    // Map each planPath entry to its run(s) in order (forward entries come first in `segs`)
+    // 2. Cross-junction continuity along path
+    const path = line.path;
+    // Map each path entry to its run(s) in order (forward entries come first in `segs`)
     let runCursor = 0;
     const entryRuns = [];
-    for (let k = 0; k < planPath.length; k++) {
-      const e = planPath[k] >> 1;
+    for (let k = 0; k < path.length; k++) {
+      const e = path[k] >> 1;
       const matched = [];
       // A cut entry can produce multiple contiguous runs on the same edge
       while (runCursor < runs.length && runs[runCursor].edge === e) {
         matched.push(runs[runCursor]);
         runCursor++;
-        // Stop if the next planPath entry is the same edge
-        if (k + 1 < planPath.length && (planPath[k + 1] >> 1) === e) break;
+        // Stop if the next path entry is the same edge
+        if (k + 1 < path.length && (path[k + 1] >> 1) === e) break;
       }
       entryRuns.push(matched);
     }
 
-    for (let k = 0; k + 1 < planPath.length; k++) {
+    for (let k = 0; k + 1 < path.length; k++) {
       const ra = entryRuns[k];
       const rb = entryRuns[k + 1];
       if (!ra.length || !rb.length) continue;
       const lastSeg = ra[ra.length - 1].segs.at(-1);
       const firstSeg = rb[0].segs[0];
-      const ea = planPath[k] >> 1;
-      const eb = planPath[k + 1] >> 1;
+      const ea = path[k] >> 1;
+      const eb = path[k + 1] >> 1;
       const edgeA = edgeById.get(ea);
-      const node = edgeA ? ((planPath[k] & 1) === 1 ? edgeA.a : edgeA.b) : -1;
+      const node = edgeA ? ((path[k] & 1) === 1 ? edgeA.a : edgeA.b) : -1;
       for (const z of zooms) {
         const d = joinJumpM(L, lastSeg, firstSeg, z);
         if (d > juncTolM) {

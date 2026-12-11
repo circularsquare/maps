@@ -290,7 +290,7 @@ fn line_units(w: &TrackWorld, l: usize, weight: f64) -> LineK {
     edges.dedup();
     let mut stops = vec![];
     if weight > 0.0 && ok {
-        stops = if svc[l].part.is_some() { svc[l].stops.clone() } else { n.line_stops(l as u32).to_vec() };
+        stops = n.line_stops(l as u32).to_vec();
         if !svc[l].is_bus() {
             for r in 0..2 {
                 stops.extend((0..svc[l].runs[r].stop_idx.len()).filter_map(|k| svc[l].stop_node(r, k)));
@@ -402,7 +402,7 @@ fn units_key(w: &TrackWorld, l: usize, weight: f64) -> u64 {
     let mut h = 0xcbf2_9ce4_8422_2325u64;
     let mut add = |x: u64| h = (h.rotate_left(5) ^ x).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
     let active = crate::track::capacity::line_active_rail(n, l, s);
-    add(s.ok as u64 | (s.is_bus() as u64) << 1 | (s.one_way as u64) << 2 | (s.part.is_some() as u64) << 3 | ((weight > 0.0) as u64) << 4 | (active as u64) << 5);
+    add(s.ok as u64 | (s.is_bus() as u64) << 1 | (s.one_way as u64) << 2 | ((weight > 0.0) as u64) << 4 | (active as u64) << 5);
     if l < n.line_count() {
         add(n.line_ok(l as u32) as u64);
         let path = n.line_path(l as u32);
@@ -1000,7 +1000,6 @@ impl Kept {
                 }
                 self.pairs_dirty.push(v);
             }
-            // (a line running part of its plan shares only the track it runs: `used` moves that)
             symdiff(&was.edges, &now.edges, edges);
             edges.extend(&used);
             let mut stops = vec![];
@@ -1126,11 +1125,9 @@ impl Kept {
             return vec![];
         }
         let Some(u) = edge_upkeep(n, e) else { return vec![] };
-        let svc = &w.svc.lines;
-        let weight_on = |l: u32| if svc.get(l as usize).map_or(true, |s| s.runs_on(n, e as u32)) { self.weight(l) } else { 0.0 };
         let on = n.lines_on_edge(e as u32);
-        let total: f64 = on.iter().map(|&l| weight_on(l)).sum();
-        if total > 0.0 { on.iter().map(|&l| (l, Fx::of(u * weight_on(l) / total))).collect() } else { vec![(REST, Fx::of(u))] }
+        let total: f64 = on.iter().map(|&l| self.weight(l)).sum();
+        if total > 0.0 { on.iter().map(|&l| (l, Fx::of(u * self.weight(l) / total))).collect() } else { vec![(REST, Fx::of(u))] }
     }
 
     fn node_unit(&self, w: &TrackWorld, i: usize) -> Vec<(u32, Fx)> {

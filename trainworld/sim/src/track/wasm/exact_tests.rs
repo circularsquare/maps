@@ -82,8 +82,8 @@ fn detour() -> (TrackApi, [u32; 4]) {
 fn reads(a: &mut TrackApi, l: u32) -> String {
     let visits4: Vec<(f64, f64, f64, f64)> = a.line_visits(l).chunks_exact(7).map(|c| (c[0], c[1], c[2], c[3])).collect();
     let mut s = format!(
-        "{:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
-        a.w.net.line_stops(l), a.w.net.line_path(l), a.line_back_path(l), a.line_back_stops(l), a.line_fwd_stops(l), a.line_run_stops(l),
+        "{:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
+        a.w.net.line_stops(l), a.w.net.line_path(l), a.line_back_path(l), a.line_back_stops(l), a.line_fwd_stops(l),
         a.line_reversals(l), a.line_stop_ways(l), a.line_one_stops(l), a.line_stop_picks(l), visits4
     );
     for run in 0..2 {
@@ -504,7 +504,7 @@ fn t4897_asymmetric_exact_runs_save_copy_and_switch() {
     assert!(t.line_exact_asymmetric(l));
     assert!(!t.line_broken(l));
     assert!(t.w.net.line_constructed(l));
-    assert_eq!(t.line_run_stops(l), vec![a, n1, n2, b]);
+    assert_eq!(t.line_stops(l), vec![a, n1, n2, b]);
     assert_eq!(t.line_back_run_stops(l), vec![b, s1, a]);
     assert!(t.line_back_stops(l).is_empty(), "asymmetric line uses back_run_stops, not parallel back_stops");
 
@@ -519,7 +519,7 @@ fn t4897_asymmetric_exact_runs_save_copy_and_switch() {
     let before_rm = t.save();
     assert_eq!(t.remove_station(s1), 0, "removing return-only station succeeds: {}", t.issue_kinds());
     t.settle_owed();
-    assert_eq!(t.line_run_stops(l), vec![a, n1, n2, b]);
+    assert_eq!(t.line_stops(l), vec![a, n1, n2, b]);
     assert_eq!(t.line_back_run_stops(l), vec![b, a]);
     assert!(!t.line_broken(l));
     assert_eq!(t.undo(), 0);
@@ -530,7 +530,7 @@ fn t4897_asymmetric_exact_runs_save_copy_and_switch() {
     let mut loaded = api();
     assert!(loaded.load(&bytes));
     assert!(loaded.line_exact(l) && loaded.line_exact_asymmetric(l));
-    assert_eq!(loaded.line_run_stops(l), vec![a, n1, n2, b]);
+    assert_eq!(loaded.line_stops(l), vec![a, n1, n2, b]);
     assert_eq!(loaded.line_back_run_stops(l), vec![b, s1, a]);
     assert_eq!(loaded.line_visits(l), t.line_visits(l));
 
@@ -889,7 +889,7 @@ fn t5249_remove_platform_with_stopping_lines() {
         let before = t.save();
         // Keep eastbound platform at M (remove westbound): forward keeps M, return drops M -> [B, A].
         assert_eq!(t.set_station_way(m, 0.0), 0, "{}", t.issue_kinds());
-        assert_eq!(t.line_run_stops(l), vec![a, m, c, b]);
+        assert_eq!(t.line_stops(l), vec![a, m, c, b]);
         assert_eq!(t.line_back_run_stops(l), vec![b, a]);
         assert!(!t.line_broken(l));
         assert_eq!(t.undo(), 0);
@@ -2242,16 +2242,15 @@ fn a_part_built_asymmetric_exact_line_waits_for_construct() {
     assert!(s.a.w.net.exact_asymmetric(l), "premise: line is exact asymmetric");
     let (stored_stops, stored_path) = s.a.w.net.back_run(l).expect("premise: stored return exists");
     assert_eq!(stored_stops, vec![far, s.east, s.west], "premise: stored return skips Mid");
-    assert!(s.a.w.net.line_stretch(l).is_none(), "not wholly built: Planned, no running stretch");
 
     let ls = &s.a.w.svc.lines[l as usize];
-    assert!(ls.ok && !ls.running && ls.part.is_none(), "partly built line previews as Planned until Construct");
+    assert!(ls.ok && !ls.running, "partly built line previews as Planned until Construct");
     assert!(ls.asymmetric, "planned service stays asymmetric");
     assert_eq!(ls.stops, vec![s.west, s.mid, s.east, far]);
 
     assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
     let ls = &s.a.w.svc.lines[l as usize];
-    assert!(ls.ok && ls.running && ls.part.is_none(), "runs whole asymmetric plan once constructed");
+    assert!(ls.ok && ls.running, "runs whole asymmetric plan once constructed");
     assert!(ls.asymmetric, "constructed service stays asymmetric");
     assert_eq!(ls.stops, vec![s.west, s.mid, s.east, far]);
     let run1_stops: Vec<u32> = (0..ls.run_stop_count(1)).filter_map(|k| ls.stop_node(1, k)).collect();

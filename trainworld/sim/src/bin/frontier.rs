@@ -248,7 +248,7 @@ fn snapshot(a: &TrackApi, id: u32) -> Snap {
             k += 1 + 2 * n;
         }
     }
-    let stops_id = a.line_run_stops(id);
+    let stops_id = a.line_stops(id);
     let n = stops_id.len();
     let stops: Vec<u32> = stops_id.iter().map(|s| ids.iter().position(|i| i == s).expect("a stop that is no station") as u32).collect();
     let mut times = vec![0f32; 2 * PERIODS * n];

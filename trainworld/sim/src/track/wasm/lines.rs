@@ -809,8 +809,8 @@ impl TrackApi {
     }
 
     /// T-5432: line `line`'s whole plan as its panel shows it, `[length m, crossovers only]`: the length of
-    /// `line_path` (`lines_info` has only the part a partly built line runs), and 1 where Construct would build
-    /// something and all of it is crossover pieces (`is_crossover_single`), else 0. Empty for no rail line.
+    /// `line_path`, and 1 where Construct would build something and all of it is crossover pieces
+    /// (`is_crossover_single`), else 0. Empty for no rail line.
     pub fn line_plan_info(&self, line: u32) -> Vec<f64> {
         let net = &self.w.net;
         if !net.line_ok(line) || net.is_bus(line) || net.is_ferry(line) {

@@ -7,7 +7,7 @@ import type { TrackApi } from "../wasm/track/sim";
 import { PLATFORM_POINTS, platformPoints, platformShape, platformWayLine } from "../map/stationGeometry";
 
 /** what `setLines` reads of a line row */
-type Line = { id: number; ok: boolean; path: number[]; planPath?: number[] };
+type Line = { id: number; ok: boolean; path: number[] };
 
 /** Every second point of the drawn line's: 7 points, 6 stretches. */
 const STEP = 2;
@@ -55,7 +55,7 @@ export class PlatformLines {
   setLines(lines: readonly Line[], changed?: ReadonlySet<number> | null, now?: (id: number) => Line | undefined) {
     const edgesOf = (l: Line | undefined) => {
       if (!l?.ok) return undefined;
-      const s = new Set((l.planPath ?? l.path).map((p) => p >> 1));
+      const s = new Set(l.path.map((p) => p >> 1));
       return s;
     };
     if (changed && now && this.lineEdges) {

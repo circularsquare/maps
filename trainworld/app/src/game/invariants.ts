@@ -11,7 +11,6 @@ export const RULES = {
   "station.slot-out-of-range": { level: "error", means: "a platform slot is past its piece's tracks" },
   "station.platform-no-box": { level: "error", means: "a platform's slot (`placeSlots`) has no box slot (`slots` / `plannedSlots`), so its box misses that track" },
   "line.stop-missing": { level: "error", means: "a stop names a node not in the network" },
-  "line.plan-mismatch": { level: "error", means: "the stops it runs are not the part of its plan (`planStops`) at `stopStart`, so planned stops show wrong or hide" },
   "line.path-edge-missing": { level: "error", means: "its path names a piece not in the network" },
   "line.empty-run": { level: "error", means: "running or fine by the sim, but with no track to run or fewer than two stops" },
   "pack.unreachable": { level: "error", means: "a pack could not be downloaded or opened (a 404 is a pack the registry lists but the data lacks)" },
@@ -36,7 +35,7 @@ export const invariantsOn = localOrDev(Boolean(import.meta.env?.DEV), globalThis
 export type StateRows = {
   edges: readonly Pick<ClockEdge, "id" | "a" | "b" | "tracks">[];
   nodes: readonly Pick<ClockNode, "id" | "platform" | "port" | "brtStation" | "bus" | "anchor" | "slotsOn" | "placeSlots" | "slots" | "plannedSlots">[];
-  lines: readonly Pick<ClockLine, "id" | "running" | "ok" | "stops" | "path" | "planStops" | "planPath" | "stopStart" | "backStops" | "bus">[];
+  lines: readonly Pick<ClockLine, "id" | "running" | "ok" | "stops" | "path" | "backStops" | "bus">[];
 };
 type Edge = StateRows["edges"][number];
 type Node = StateRows["nodes"][number];
@@ -87,17 +86,9 @@ function station(n: Node, put: (v: Violation) => void) {
 function line(l: StateRows["lines"][number], put: (v: Violation) => void) {
   const id = `line ${l.id}`;
   let missing: number[] | undefined, gone: number[] | undefined;
-  for (const x of l.planStops ?? NO_IDS) if (!nodeAt.has(x)) (missing ??= []).push(x);
   for (const x of l.stops) if (!nodeAt.has(x)) (missing ??= []).push(x);
   for (const x of l.backStops ?? NO_IDS) if (!nodeAt.has(x)) (missing ??= []).push(x);
   if (missing) put({ rule: "line.stop-missing", id, cause: `nodes ${uniq(missing)}` });
-  if (l.planStops) {
-    const s0 = l.stopStart ?? 0;
-    let same = s0 + l.stops.length <= l.planStops.length;
-    for (let k = 0; same && k < l.stops.length; k++) same = l.planStops[s0 + k] === l.stops[k];
-    if (!same) put({ rule: "line.plan-mismatch", id, cause: `runs ${l.stops.join(",")} but plan ${l.planStops.join(",")} from ${s0}` });
-  }
-  for (const p of l.planPath ?? NO_IDS) if (!edgeAt.has(p >> 1)) (gone ??= []).push(p >> 1);
   for (const p of l.path) if (!edgeAt.has(p >> 1)) (gone ??= []).push(p >> 1);
   if (gone) put({ rule: "line.path-edge-missing", id, cause: `pieces ${uniq(gone)}` });
   if (!(l.running || l.ok) || (l.stops.length >= 2 && l.path.length) || l.bus) return;

@@ -1464,25 +1464,6 @@ pub fn stops_loop_kind(stops: &[u32], balloon: bool) -> LoopKind {
     }
 }
 
-/// The part of a rail line's plan its trains run (T-3474, `Network::line_stretch`): stops
-/// `stop0..stop1` and path entries `path0..path1`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Stretch {
-    pub stop0: u32,
-    pub stop1: u32,
-    pub path0: u32,
-    pub path1: u32,
-}
-
-impl Stretch {
-    pub fn stops<'a>(&self, stops: &'a [u32]) -> &'a [u32] {
-        &stops[self.stop0 as usize..self.stop1 as usize]
-    }
-    pub fn path<'a>(&self, path: &'a [PathEntry]) -> &'a [PathEntry] {
-        &path[self.path0 as usize..self.path1 as usize]
-    }
-}
-
 /// A line path entry (T-4033, T-4037): a piece, one of its tracks by key (`TrackRec::key`), a part of that track and a
 /// direction (0 a to b), as `TAG | piece << 21 | part << 5 | key << 1 | dir`. Part k is the window between the k-th
 /// and (k + 1)-th cut along the piece (`Network::recut`; an anchor cuts every track of its piece, so part k is the

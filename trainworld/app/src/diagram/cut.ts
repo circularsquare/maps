@@ -22,7 +22,6 @@ export interface CutLineIn {
   stopS?: [number[], number[]];
   runRows?: RunRows;
   windows?: number[];
-  pathStart?: number;
   bus?: { routeLL: number[]; stops: { id: number; lng: number; lat: number; station: number }[] };
 }
 /** a run: the line's fields with its own path and stops, and where it starts in the line's stops */

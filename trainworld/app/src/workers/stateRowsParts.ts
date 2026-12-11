@@ -116,14 +116,9 @@ export interface Heavy {
   groupColour: string;
   /** T-3423: the groups around `group`, nearest first */
   outer: OuterGroup[];
-  /** the stops its trains serve and the path they run: the plan, or the part of it a partly built line runs (T-3474) */
+  /** the stops its trains serve and the path they run (its plan) */
   stops: number[];
   path: number[];
-  /** T-3474: the whole plan where `stops` is only part of it, and where that part starts in it; else empty */
-  planStops: number[];
-  planPath: number[];
-  stopStart: number;
-  pathStart: number;
   /** T-3348: the return run's stations where one differs from `stops` (`TrackApi.line_back_stops`), else empty */
   backStops: number[];
   /** T-4811: `ClockLine.runRows` */
@@ -300,7 +295,6 @@ export function lineRowOf(li: ArrayLike<number>, i: number, r: Omit<LineRead, "i
     id, name: heavy.name, letter: heavy.letter, group: heavy.group, groupName: heavy.groupName, groupSymbol: heavy.groupSymbol, groupColour: heavy.groupColour, outer: heavy.outer, colour: hex(li[i + 1]), ok, running, broken, issue, tph: t3(5), cars: li[i + 21] || li[i + 8], carsSet: li[i + 8],
     lengthM: li[i + 9], roundTrip: t3(10), trains: t3(13), auto: autoOf(auto), delay: t3(16), dwell: li[i + 19], turnaround: li[i + 20],
     stops: heavy.stops, path: heavy.path,
-    ...(heavy.planStops.length ? { planStops: heavy.planStops, planPath: heavy.planPath, stopStart: heavy.stopStart, pathStart: heavy.pathStart } : {}),
     ...(heavy.backStops.length ? { backStops: heavy.backStops } : {}),
     ...(heavy.runRows ? { runRows: heavy.runRows } : {}),
     fromStart: heavy.fromStart,
@@ -611,11 +605,9 @@ export function nodeSetsOf(a: TrackApi, ids: Uint32Array): NodeSets {
 }
 
 export function readHeavy(a: TrackApi, id: number, ok: boolean): Heavy {
-  const part = a.line_part(id);
   return {
-    ...(part.length === 4
-      ? { stops: [...a.line_run_stops(id)], path: [...a.line_run_path(id)], planStops: [...a.line_stops(id)], planPath: [...a.line_path(id)], stopStart: part[0], pathStart: part[2] }
-      : { stops: [...a.line_stops(id)], path: [...a.line_path(id)], planStops: [], planPath: [], stopStart: 0, pathStart: 0 }),
+    stops: [...a.line_stops(id)],
+    path: [...a.line_path(id)],
     name: a.line_name(id),
     letter: a.line_symbol(id),
     group: a.line_group(id),

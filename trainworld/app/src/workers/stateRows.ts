@@ -401,7 +401,7 @@ export class StateRows {
       const flip = !!prev && (prev.row.ok !== ok || prev.row.running !== running || prevActive !== active || (!isBus && (prev.row.oneWay !== a.line_one_way(id) || prev.row.oneWayByTrack !== a.line_one_way_by_track(id) || prev.row.loopKind !== a.line_loop(id))));
       if (!isBus) {
         const prevBack = prev ? backPathOf(prev.heavy.runRows) : undefined, curBack = backPathOf(h.runRows);
-        for (const [oldP, newP] of [[prev?.heavy.path, h.path], [prev?.heavy.planPath, h.planPath], [prevBack, curBack]] as const) {
+        for (const [oldP, newP] of [[prev?.heavy.path, h.path], [prevBack, curBack]] as const) {
           if (flip) { moved(oldP, []); moved([], newP); } else moved(oldP, newP);
         }
       }
@@ -409,7 +409,7 @@ export class StateRows {
     // a line gone: its track too
     if (this.lineKept.size) {
       const now = new Set<number>(); for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) now.add(li[i]);
-      for (const [id, k] of this.lineKept) if (!now.has(id) && !k.row.bus) { moved(k.heavy.path, []); moved(k.heavy.planPath, []); moved(backPathOf(k.heavy.runRows), []); }
+      for (const [id, k] of this.lineKept) if (!now.has(id) && !k.row.bus) { moved(k.heavy.path, []); moved(backPathOf(k.heavy.runRows), []); }
     }
     if (mine.size) for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) if (mine.has(ei[i])) own.push(ei[i + 1], ei[i + 2]);
     const taken = R.take(focus ? { ...focus, nodes: [...(focus.nodes ?? []), ...own] } : undefined, StateRows.focusBudget);

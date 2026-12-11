@@ -477,32 +477,32 @@ export function buildMarks(
   lap("rest.oneWayTrack");
   // per line its path, and per return run on its own way back (T-3250) that way, at its `backSlot`
   // (with its row key, which its samples are kept by)
-  const runPaths: [number, number[], number, readonly number[], readonly number[], number][] = [];
+  const runPaths: [number, number[], number, readonly number[], readonly number[]][] = [];
   for (const l of allLines) {
     if (!l.ok) continue;
-    const c = linesSeen.get(l.id), start = l.pathStart ?? 0;
-    runPaths.push([l.id, l.path, l.id * 2, c?.windows ?? NO_WINDOWS, c?.keys ?? NO_WINDOWS, start]);
+    const c = linesSeen.get(l.id);
+    runPaths.push([l.id, l.path, l.id * 2, c?.windows ?? NO_WINDOWS, c?.keys ?? NO_WINDOWS]);
     const slot = backSlotOf(r.lineTable, r.meta, l.id), backPath = backPathOf(l.runRows);
-    if (slot >= 0 && backPath.length) runPaths.push([slot, backPath, l.id * 2 + 1, c?.backWins ?? NO_WINDOWS, c?.backKeys ?? NO_WINDOWS, 0]);
+    if (slot >= 0 && backPath.length) runPaths.push([slot, backPath, l.id * 2 + 1, c?.backWins ?? NO_WINDOWS, c?.backKeys ?? NO_WINDOWS]);
   }
   const pathTable = new Int32Array(Math.max(1, maxLine + 1, r.lineTable.length / 4) * 2);
   let pathN = 0;
   for (const [, path] of runPaths) pathN += path.length;
   const pathEntry = new Int32Array(pathN), pathTrack = new Uint8Array(pathN), pathFrom = new Float32Array(pathN), pathLen = new Float32Array(pathN);
   pathN = 0;
-  for (const [id, path, key, wins, keys, start] of runPaths) {
+  for (const [id, path, key, wins, keys] of runPaths) {
     pathTable[id * 2] = pathN;
     pathTable[id * 2 + 1] = path.length;
     // (its samples' lengths of the same path, when it has them)
     const sm = samplesSeen.get(key), lens = sm?.path === path ? sm.lens : null;
     let d = 0;
     for (let k = 0; k < path.length; k++) {
-      const p = path[k], e = p >> 1, at = k + start;
+      const p = path[k], e = p >> 1;
       // (without samples, the share of its piece its window runs: a shunt's legs only their stretch, T-5543)
-      const len = lens ? lens[k] : (edgeLen.get(e) ?? 0) * (winTo(wins, at) - winFrom(wins, at));
+      const len = lens ? lens[k] : (edgeLen.get(e) ?? 0) * (winTo(wins, k) - winFrom(wins, k));
       // Gate track number on the piece, not the row: a mirrored return run shares run 0's pathTrack with E ^ 1, so on
       // a plain double both it and a one-way line on the return track must get 0 to match guard keys (`E * 32 + PT`).
-      const t = edgesSeen.get(e)?.more?.length ? trackOf(edgesSeen, e, keys[at] ?? -1) : -1;
+      const t = edgesSeen.get(e)?.more?.length ? trackOf(edgesSeen, e, keys[k] ?? -1) : -1;
       pathEntry[pathN] = p;
       pathTrack[pathN] = t >= 0 ? t + 1 : 0;
       pathFrom[pathN] = d;

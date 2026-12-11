@@ -333,16 +333,10 @@ export interface ClockLine {
   delay: [number, number, number];
   dwell: number;
   turnaround: number;
-  /** the stops its trains serve: its plan, or the part of it a partly built line runs (T-3474) */
+  /** the stops its trains serve (its plan) */
   stops: number[];
   /** `edge << 1 | direction`, first stop to last, of `stops` */
   path: number[];
-  /** T-3474: its whole plan (`TrackApi.line_stops`, `line_path`) where `stops` and `path` are only
-   * the part of it its trains run, and where that part starts in it; absent when they are the plan */
-  planStops?: number[];
-  planPath?: number[];
-  stopStart?: number;
-  pathStart?: number;
   /** T-4811: each run's track as the sim runs it, and where trains carry on forward at a run's end (`TrackApi.line_run_rows`, `map/runRows.ts`); absent for a bus, a ferry or a line not running */
   runRows?: RunRows;
   /** T-3348: the return run's stations, first stop to last, where one is a platform beside the
@@ -703,7 +697,7 @@ export const tracksLook = (was: number, now: number): number | undefined => ((wa
  * (its version), and the ids gone. The page patches the map its tools click on with it until the next state. */
 /** `lines`: the paths of lines whose path the edits moved (a station on their track splits an edge), as their rows have them */
 export interface MapPatch { edges: ClockEdge[]; nodes: ClockNode[]; goneEdges: number[]; goneNodes: number[]; pts: Float32Array[]; draw?: (DrawnEdge | null)[]; anchor: number; lines?: PatchLine[]; goneLines?: number[]; newLines?: ClockLine[] }
-export interface PatchLine { id: number; path: number[]; planPath?: number[]; back?: number[]; broken?: true; ok?: boolean; running?: boolean; clearPlan?: true }
+export interface PatchLine { id: number; path: number[]; back?: number[]; broken?: true; ok?: boolean; running?: boolean }
 /** T-4145: what an applied edit changed, as the page draws it (ids are the ones drawn now unless said); every part optional */
 export interface EditWord {
   /** a rail line's strokes now draw these edges (its plan's path and its return run's); null: the line is gone */

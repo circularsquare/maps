@@ -230,12 +230,11 @@ fn a_partly_built_line_waits_for_construct_and_runs_once_whole() {
     use super::net::LoopKind;
     let (mut w, [a, b, c, d]) = straight([true, true, false]);
     let l = line(&mut w, &[a, b, c, d], [8.0, 4.0, 2.0]);
-    assert!(w.net.line_stretch(l).is_none());
     assert!(!w.net.line_constructed(l), "the plan as a whole is not built");
     assert_eq!(w.net.line_stops(l), &[a, b, c, d], "the plan keeps its unbuilt stop");
     assert_eq!(w.net.line_path(l).len(), 3, "and its unbuilt track");
     let ls = &w.svc.lines[l as usize];
-    assert!(ls.ok && !ls.running && ls.part.is_none());
+    assert!(ls.ok && !ls.running);
     assert_eq!(ls.stops, vec![a, b, c, d]);
     assert_eq!(ls.kind, LoopKind::None);
     // once the rest is built the whole plan runs
@@ -244,7 +243,7 @@ fn a_partly_built_line_waits_for_construct_and_runs_once_whole() {
     e.built = true;
     w.apply(Op::Edge { id: cd, data: Some(e) }).unwrap();
     let ls = &w.svc.lines[l as usize];
-    assert!(ls.running && ls.part.is_none());
+    assert!(ls.running);
     assert_eq!(ls.stops, vec![a, b, c, d]);
 }
 
@@ -255,7 +254,7 @@ fn an_unbuilt_station_keeps_a_line_planned() {
     st.built = false;
     w.apply(Op::Station { node: b, data: Some(st) }).unwrap();
     let l = line(&mut w, &[a, b, c, d], [8.0, 4.0, 2.0]);
-    assert!(w.net.line_stretch(l).is_none());
+    assert!(!w.net.line_constructed(l));
     assert!(!w.svc.lines[l as usize].running);
     let mut st = w.net.station_data(b).unwrap();
     st.built = true;
@@ -277,25 +276,24 @@ fn a_built_arc_of_a_planned_loop_waits_for_construct() {
     arc.built = false;
     w.apply(Op::Edge { id: close, data: Some(arc) }).unwrap();
     assert!(!w.net.line_constructed(l));
-    assert!(w.net.line_stretch(l).is_none());
     let ls = &w.svc.lines[l as usize];
-    assert!(ls.ok && !ls.running && ls.part.is_none());
+    assert!(ls.ok && !ls.running);
     // once the closing arc is built the whole loop runs, one way again
     let mut arc = w.net.edge_data(close).unwrap();
     arc.built = true;
     w.apply(Op::Edge { id: close, data: Some(arc) }).unwrap();
-    assert!(w.net.stretch_runs_once(l));
+    assert!(w.net.line_runs_once(l));
     let ls = &w.svc.lines[l as usize];
-    assert!(ls.ok && ls.running && ls.one_way && ls.kind == LoopKind::Circle && ls.part.is_none());
+    assert!(ls.ok && ls.running && ls.one_way && ls.kind == LoopKind::Circle);
 }
 
 #[test]
 fn a_wholly_planned_line_previews_its_plan_without_running() {
     let (mut w, [a, b, c, _]) = straight([false, false, false]);
     let l = line(&mut w, &[a, b, c], [8.0, 4.0, 2.0]);
-    assert!(w.net.line_stretch(l).is_none());
+    assert!(!w.net.line_constructed(l));
     let ls = &w.svc.lines[l as usize];
-    assert!(ls.ok && !ls.running && ls.part.is_none(), "a planned line previews its times");
+    assert!(ls.ok && !ls.running, "a planned line previews its times");
     assert_eq!(ls.stops, vec![a, b, c]);
 }
 
@@ -319,10 +317,10 @@ fn a_partly_built_one_way_line_waits_for_construct() {
     }
     let l = line(&mut w, &[d, a, b], [8.0, 4.0, 2.0]);
     // B->J is unbuilt: the whole line stays Planned until constructed
-    assert!(w.net.line_stretch(l).is_none());
+    assert!(!w.net.line_constructed(l));
     assert!(!w.svc.lines[l as usize].running);
     let l2 = line(&mut w, &[a, b], [8.0, 4.0, 2.0]);
-    assert!(w.net.line_stretch(l2).is_none());
+    assert!(!w.net.line_constructed(l2));
     assert!(!w.svc.lines[l2 as usize].running);
     let mut e = w.net.edge_data(bj).unwrap();
     e.built = true;

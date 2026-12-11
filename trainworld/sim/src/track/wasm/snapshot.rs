@@ -362,40 +362,13 @@ impl TrackApi {
             })
             .collect()
     }
-    /// T-3474: where a rail line's trains run only part of its plan, that part as
-    /// `[stop0, stop1, path0, path1]` (ranges of `line_stops` and `line_path`); else empty.
-    pub fn line_part(&self, id: u32) -> Vec<u32> {
-        self.part_of(id).map_or_else(Vec::new, |l| {
-            let s = l.part.unwrap();
-            // the path's places as `line_path`'s entries (`app_groups`)
-            let groups = crate::track::net::app_groups(self.w.net.line_path(id));
-            let at = |i: u32| groups.partition_point(|r| r.end <= i as usize) as u32;
-            vec![s.stop0, s.stop1, at(s.path0), at(s.path1.saturating_sub(1)) + 1]
-        })
-    }
-    /// T-3474: the stops its trains serve: `line_stops`, or the part of them a partly built line runs.
-    pub fn line_run_stops(&self, id: u32) -> Vec<u32> {
-        self.part_of(id).map_or_else(|| self.line_stops(id), |l| l.stops.clone())
-    }
-    /// T-3474: the path its trains run forward, as `line_run_stops`.
-    pub fn line_run_path(&self, id: u32) -> Vec<u32> {
-        self.part_of(id).map_or_else(|| self.line_path(id), |l| app_path(&l.runs[0].piece_path(&self.w.net)))
-    }
-    pub(super) fn part_of(&self, id: u32) -> Option<&crate::track::service::LineSvc> {
-        self.svc_line(id).filter(|l| l.part.is_some() && self.w.net.line_ok(id))
-    }
     /// T-3117: the path of the line's return run, last stop to first, where it is not its path run
-    /// backward (round one-way track, T-3094); else empty. T-3474: of the part it runs, for a partly
-    /// built line. As `line_path`, the app's entries: "backward" is each piece the other way, on whatever track.
+    /// backward (round one-way track, T-3094); else empty. As `line_path`, the app's entries:
+    /// "backward" is each piece the other way, on whatever track.
     pub fn line_back_path(&self, id: u32) -> Vec<u32> {
         // (T-3966: the app's entries backward, so a piece the path runs in two parts, as at a station placed on it, is one entry
         // both ways and the return is not sent as a way of its own)
         let backward = |fwd: &[PathEntry]| app_path(fwd).into_iter().rev().map(|p| p ^ 1).collect::<Vec<_>>();
-        if let Some(l) = self.part_of(id) {
-            let back = app_path(&l.runs[1].piece_path(&self.w.net));
-            let same = back == backward(&l.runs[0].piece_path(&self.w.net));
-            return if l.one_way || same { vec![] } else { back };
-        }
         let n = &self.w.net;
         let rail = n.line_bus.get(id as usize).map_or(true, |b| b.is_none()) && n.line_ferry.get(id as usize).map_or(true, |f| f.is_none());
         if !n.line_ok(id) || !rail || n.line_runs_once(id) {
@@ -481,7 +454,7 @@ impl TrackApi {
         entry_tracks(&self.w.net, self.w.net.line_path(id))
     }
     /// T-4034: per entry of the return run's path, last stop to first (`line_back_path` where that is not empty,
-    /// else the run path backward; of the part a partly built line runs), its track as `line_path_tracks` gives it.
+    /// else the run path backward), its track as `line_path_tracks` gives it.
     /// Empty where `line_back_path` has no return of its own to give (a line run one way round, a bus or a ferry).
     pub fn line_back_tracks(&self, id: u32) -> Vec<u8> {
         let n = &self.w.net;

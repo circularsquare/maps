@@ -115,8 +115,8 @@ fn t4036_reads_of_a_line_ending_at_anchor_as_split() {
                     assert_eq!(api.construct_all(), 0, "{what}: {}", api.issue_text());
                 }
                 // read for no failure only: these name pieces, which the split renumbers
-                let _ = (api.line_path(id), api.line_run_path(id), api.line_back_path(id), api.line_part(id), api.lines_info(), api.nodes_info());
-                out.push(format!("{:?}", (api.line_run_stops(id), api.line_back_stops(id), api.line_fwd_stops(id), api.line_path_tracks(id), api.line_back_tracks(id))));
+                let _ = (api.line_path(id), api.line_back_path(id), api.lines_info(), api.nodes_info());
+                out.push(format!("{:?}", (api.line_stops(id), api.line_back_stops(id), api.line_fwd_stops(id), api.line_path_tracks(id), api.line_back_tracks(id))));
                 out.push(format!("{:?}", (api.passed_stations(id), api.stop_tiers(id), api.line_reversals(id), api.line_stop_ways(id), api.line_end_turns(id), api.line_loop(id))));
                 for run in 0..2 {
                     let t: Vec<String> = (0..12).map(|k| format!("{:.6?}", api.train_at(id, run, 0, 0.0, k as f64 * 60.0))).collect();

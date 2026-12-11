@@ -781,7 +781,7 @@ fn t5833_one_way_double_auto_blueprint_crossover_spines_join_before_and_after_co
     let r1: Vec<&[f64]> = rows.iter().copied().filter(|r| r[0] == l as f64 && r[1] == 1.0 && r[13] == -1.0).collect();
     assert!(!r0.is_empty() && !r1.is_empty(), "both spines emitted before construct_all: r0={} r1={}", r0.len(), r1.len());
     let ls = &a.w.svc.lines[l as usize];
-    assert!(ls.ok && !ls.running && ls.part.is_none(), "not wholly built: Planned until Construct");
+    assert!(ls.ok && !ls.running, "not wholly built: Planned until Construct");
     let net = &a.w.net;
     let (back_stops, _) = net.back_run(l).expect("premise: line has a stored return spine");
     for (k, r) in r0.iter().enumerate() {
@@ -806,7 +806,7 @@ fn t5833_one_way_double_auto_blueprint_crossover_spines_join_before_and_after_co
     check_i5(&a, "t5833-before-construct");
 
     assert_eq!(a.construct_all(), 0, "construct crossovers: {}", a.issues());
-    assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running && a.w.svc.lines[l as usize].part.is_none(), "line wholly constructed and running after construct_all");
+    assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running, "line wholly constructed and running after construct_all");
     let lv2 = a.line_polylines();
     let (all2, _) = unpack(&lv2, LINE_STRIDE);
     let rows2 = routed(&all2);
@@ -848,12 +848,11 @@ fn t5870_whole_outward_built_blueprint_return_stays_planned_until_construct() {
     assert_eq!(a.construct(&outward_bp, &[]), 0, "construct outward blueprint pieces: {}", a.issues());
 
     assert!(!a.w.net.line_constructed(l), "premise: line is not wholly constructed while return crosses blueprint");
-    assert!(a.w.net.line_stretch(l).is_none(), "not wholly built: no running stretch");
     let (_, back_path) = a.w.net.back_run(l).expect("premise: line has a stored return");
     assert!(back_path.iter().any(|&p| !a.w.net.entry_built(p)), "premise: stored return still has an unbuilt entry");
 
     let ls = &a.w.svc.lines[l as usize];
-    assert!(ls.ok && !ls.running && ls.part.is_none(), "line previews as Planned until return is built: ok={} running={} part={:?}", ls.ok, ls.running, ls.part);
+    assert!(ls.ok && !ls.running, "line previews as Planned until return is built: ok={} running={}", ls.ok, ls.running);
     let lv = a.line_polylines();
     let (rows, _) = unpack(&lv, LINE_STRIDE);
     assert!(
@@ -864,7 +863,7 @@ fn t5870_whole_outward_built_blueprint_return_stays_planned_until_construct() {
 
     assert_eq!(a.construct_all(), 0, "construct remaining crossovers: {}", a.issues());
     let ls_after = &a.w.svc.lines[l as usize];
-    assert!(a.w.net.line_constructed(l) && ls_after.running && ls_after.part.is_none(), "line wholly constructed after construct_all");
+    assert!(a.w.net.line_constructed(l) && ls_after.running, "line wholly constructed after construct_all");
     let expected_back: Vec<DEntry> = a.w.net.back_run(l).unwrap().1.iter().map(|&p| a.w.net.d_entry(p).unwrap()).collect();
     assert_eq!(ls_after.runs[1].segs, expected_back, "run 1 uses stored return once constructed");
     check_i5(&a, "t5870-after-construct");

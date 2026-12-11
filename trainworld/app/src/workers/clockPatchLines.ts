@@ -33,7 +33,7 @@ export function movedPaths(api: TrackApi, postedLines: ReadonlyMap<number, Clock
   const index = new Map<number, number>();
   const li = api.lines_info();
   for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) index.set(li[i], i);
-  // While answered edits owe their services, what those say of a line (ok and running, a partly built line's run,
+  // While answered edits owe their services, what those say of a line (ok and running,
   // its return run's stops) is from before the edits; what the track says (its path, stops and broken flag) is now.
   const owed = api.owes();
   for (const id of noted) {
@@ -52,28 +52,25 @@ export function movedPaths(api: TrackApi, postedLines: ReadonlyMap<number, Clock
     const now = [li[i + 2], li[i + 3]];
     const broken = api.line_broken(id);
     if (!row.broken && broken) { lines.push({ id, path: [...api.line_path(id)], broken: true }); continue; }
-    if (owed && (row.bus || broken !== row.broken || row.planPath || row.backStops?.length)) return NEED_SETTLE;
-    const plan = api.line_path(id), at = api.line_part(id), part = at.length === 4;
+    if (owed && (row.bus || broken !== row.broken || row.backStops?.length)) return NEED_SETTLE;
+    const path = api.line_path(id);
     // When services are owed, `line_run_rows` still holds pre-edit edge ids, while `line_back_path` reads the updated
-    // network directly (non-empty whenever the return path diverges at piece level, else mirrored or reversed `plan`).
+    // network directly (non-empty whenever the return path diverges at piece level, else mirrored or reversed `path`).
     const back = !owed ? backPathOf(runRowsOf(api.line_run_rows(id)))
       : !row.running ? []
       : (() => {
         const bp = api.line_back_path(id);
-        return bp.length ? bp : row.runRows?.back.length ? Array.from(plan, (p) => p ^ 1).reverse() : [];
+        return bp.length ? bp : row.runRows?.back.length ? Array.from(path, (p) => p ^ 1).reverse() : [];
       })();
-    const run = part ? api.line_run_path(id) : plan;
     const ok = now[0] === 1, running = now[1] === 1;
-    if (ok === row.ok && running === row.running && part === !!row.planPath && same(run, row.path) && (!part || same(plan, row.planPath!)) && same(back, backPathOf(row.runRows))) continue;
+    if (ok === row.ok && running === row.running && same(path, row.path) && same(back, backPathOf(row.runRows))) continue;
     if (row.bus) return `line ${id} bus`;
-    if (!same(api.line_stops(id), row.planStops ?? row.stops) || !same(api.line_back_stops(id), row.backStops ?? [])) return `line ${id}'s stops`;
-    if (part && (!same(api.line_run_stops(id), row.stops) || at[0] !== row.stopStart)) return `line ${id}'s stops`;
+    if (!same(api.line_stops(id), row.stops) || !same(api.line_back_stops(id), row.backStops ?? [])) return `line ${id}'s stops`;
     lines.push({
       id,
-      path: [...run],
+      path: [...path],
       ok,
       running,
-      ...(part ? { planPath: [...plan] } : row.planPath ? { clearPlan: true as const } : {}),
       ...(back.length ? { back: [...back] } : {}),
     });
   }
@@ -91,11 +88,10 @@ export function applyLinePatch(baseLines: ClockLine[], patchLines: PatchLine[] =
     if (gone.has(l.id)) continue;
     const q = paths.get(l.id);
     if (!q) { out.push(l); continue; }
-    if (q.broken) { out.push({ ...l, broken: true, ok: false, running: false, path: q.path, planPath: undefined, runRows: undefined }); continue; }
+    if (q.broken) { out.push({ ...l, broken: true, ok: false, running: false, path: q.path, runRows: undefined }); continue; }
     const back = (q.back ?? []).flatMap((p) => [p >> 1, 0, 0, 1, p & 1, 0, -1]);
     const runRows = l.runRows ? { ...l.runRows, back } : back.length ? { mirror: false, runsOn: [false, false] as [boolean, boolean], own: [], back } : undefined;
-    const plan = q.clearPlan ? { planPath: undefined, planStops: undefined, stopStart: undefined, stops: l.planStops ?? l.stops } : { planPath: q.planPath ?? l.planPath };
-    out.push({ ...l, path: q.path, ...plan, ...(runRows ? { runRows } : {}), ok: q.ok ?? l.ok, running: q.running ?? l.running });
+    out.push({ ...l, path: q.path, ...(runRows ? { runRows } : {}), ok: q.ok ?? l.ok, running: q.running ?? l.running });
   }
   out.push(...newLines);
   return out;

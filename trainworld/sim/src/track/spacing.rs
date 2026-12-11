@@ -181,17 +181,9 @@ fn move_holds(net: &Network, svc: &Service, l: u32) -> [bool; SLOTS] {
 /// branch into a shared terminus waits out at its own far end, so the order its trains leave the
 /// terminus in is the order they come back in). True when its split moved.
 fn seed_split(net: &Network, svc: &Service, l: u32, split: &mut [[f32; SLOTS]]) -> bool {
-    // T-3474: the ends of the part of its plan it runs
-    let part;
-    let path = match svc.lines.get(l as usize).filter(|x| x.part.is_some()) {
-        Some(x) => {
-            part = x.runs[0].piece_path(net);
-            &part[..]
-        }
-        None => net.line_path(l),
-    };
+    let path = net.line_path(l);
     let (Some(&a), Some(&b)) = (path.first(), path.last()) else { return false };
-    let shared = |e: u32| net.lines_on_edge(e).iter().any(|&o| o != l && svc.lines.get(o as usize).is_some_and(|x| x.running && !x.is_bus() && x.runs_on(net, e)));
+    let shared = |e: u32| net.lines_on_edge(e).iter().any(|&o| o != l && svc.lines.get(o as usize).is_some_and(|x| x.running && !x.is_bus()));
     let want = match (shared(path_edge(a)), shared(path_edge(b))) {
         (true, false) => 1.0,
         (false, true) => 0.0,

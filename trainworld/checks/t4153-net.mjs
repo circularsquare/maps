@@ -127,7 +127,7 @@ function checkPatch(patch) {
   for (const l of patch.lines ?? []) {
     const got = app.posted.lines.get(l.id);
     const sameArr = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
-    if (!got || !sameArr(l.path, got.path) || (l.planPath ? !got.planPath || !sameArr(l.planPath, got.planPath) : !!got.planPath) || !sameArr(l.back ?? [], app.backPathOf(got.runRows))) {
+    if (!got || !sameArr(l.path, got.path) || !sameArr(l.back ?? [], app.backPathOf(got.runRows))) {
       errors.push(`T-4463 check: patched line ${l.id} path differs from state`);
     }
   }

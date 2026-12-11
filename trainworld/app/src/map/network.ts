@@ -329,7 +329,6 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   const el = diff ? cache.edgeLines : new Map<number, Set<number>>(), er = diff ? cache.edgeRows : new Map<number, { row: ClockState["lines"][number]; rails: LineRails | undefined }>();
   const rowEdges = ({ row: l, rails }: { row: ClockState["lines"][number]; rails: LineRails | undefined }) => {
     const out = new Set<number>();
-    for (const p of l.planPath ?? l.path) out.add(p >> 1);
     for (const p of l.path) out.add(p >> 1);
     for (const p of backPathOf(l.runRows)) out.add(p >> 1);
     // (T-5854: branch rows, turn legs and terminal platforms, lie on pieces off the paths)

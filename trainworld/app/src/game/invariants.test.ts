@@ -35,11 +35,7 @@ assert(rules(good()).length === 0, `a sound network breaks nothing: ${JSON.strin
 { const s = good(); s.nodes[0].port = [0, 0]; s.nodes[0].slotsOn = 99; assert(!rules(s).length, "a port has no box piece to check"); }
 { const s = good(); s.lines[0].stops = [1, 4]; only(s, "line.stop-missing"); }
 { const s = good(); s.lines[0] = { ...s.lines[0], backStops: [2, 4] }; only(s, "line.stop-missing"); }
-{ const s = good(); s.lines[0] = { ...s.lines[0], planStops: [3, 1, 2], stopStart: 1 }; assert(!rules(s).length, "a partly built line running the plan's part at stopStart is sound"); }
-{ const s = good(); s.lines[0] = { ...s.lines[0], planStops: [3, 1, 2], stopStart: 0 }; only(s, "line.plan-mismatch"); }
-{ const s = good(); s.lines[0] = { ...s.lines[0], planStops: [3, 1], stopStart: 1 }; only(s, "line.plan-mismatch"); }
 { const s = good(); s.lines[0].path = [24]; only(s, "line.path-edge-missing"); }
-{ const s = good(); s.lines[0] = { ...s.lines[0], planPath: [20, 26] }; only(s, "line.path-edge-missing"); }
 { const s = good(); s.lines[0].path = []; only(s, "line.empty-run"); }
 { const s = good(); s.lines[0] = { ...s.lines[0], running: false, ok: false, path: [] }; assert(!rules(s).length, "a broken line with no path is the player's to fix, not a glitch"); }
 { const s = good(); s.nodes[1] = { ...s.nodes[1], port: [0, 0] }; s.lines[0].path = []; assert(!rules(s).length, "a ferry runs on no track"); }
@@ -62,7 +58,7 @@ assert(stateViolations(good()) === stateViolations(good()), "a sound state retur
     big.edges.push({ id: i, a: i, b: i + 1, tracks: 2 });
     big.nodes.push({ id: i, platform: 200, slotsOn: i, placeSlots: [7, 0, 8, 1], slots: [0], plannedSlots: [1] });
   }
-  for (let i = 0; i < n / 10; i++) big.lines.push({ id: i, running: true, ok: true, stops: [i, i + 1], planStops: [i, i + 1], stopStart: 0, path: [2 * i], planPath: [2 * i] });
+  for (let i = 0; i < n / 10; i++) big.lines.push({ id: i, running: true, ok: true, stops: [i, i + 1], path: [2 * i] });
   const t0 = performance.now(), got = stateViolations(big), ms = performance.now() - t0;
   assert(got.length === 0, `the big sound state breaks nothing: ${JSON.stringify(got.slice(0, 3))}`);
   console.log(`invariants: ${n} pieces and stations, ${n / 10} lines checked in ${ms.toFixed(1)} ms`);

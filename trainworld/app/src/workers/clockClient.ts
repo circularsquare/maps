@@ -830,7 +830,7 @@ export class ClockClient {
   private checkPatched(st: ClockState, order: number) {
     const before = this.patchLog.filter((x) => x.order < order);
     if (before.length && before.every((x) => x.p)) {
-      const pr = { edges: new Map<number, object | null>(), nodes: new Map<number, object | null>(), lines: new Map<number, { path: number[]; planPath?: number[]; back: number[]; broken?: true; ok?: boolean; running?: boolean } | null>() };
+      const pr = { edges: new Map<number, object | null>(), nodes: new Map<number, object | null>(), lines: new Map<number, { path: number[]; back: number[]; broken?: true; ok?: boolean; running?: boolean } | null>() };
       // (a line new to the page came whole: all its fields are checked)
       const rows = new Map<number, ClockLine>();
       for (const { p } of before) {
@@ -839,7 +839,6 @@ export class ClockClient {
         for (const id of p!.goneLines ?? []) rows.delete(id);
         for (const l of p!.lines ?? []) pr.lines.set(l.id, {
           path: l.path,
-          planPath: l.planPath,
           back: l.back ?? [],
           ...(l.broken ? { broken: true as const, ok: false, running: false } : { ok: l.ok, running: l.running }),
         });
@@ -865,7 +864,7 @@ export class ClockClient {
         if (!s) continue;
         if (!l) bad.push(`line ${id} patched out, in the state`); // i18n-ignore: diagnostics, not shown to players
         else {
-          const snap = { path: s.path, planPath: s.planPath, back: backPathOf(s.runRows), broken: s.broken, ok: s.ok, running: s.running };
+          const snap = { path: s.path, back: backPathOf(s.runRows), broken: s.broken, ok: s.ok, running: s.running };
           if (Object.entries(l).some(([k, v]) => JSON.stringify(v) !== JSON.stringify(snap[k as keyof typeof snap]))) bad.push(`line ${id}'s paths`); // i18n-ignore: diagnostics, not shown to players
         }
       }

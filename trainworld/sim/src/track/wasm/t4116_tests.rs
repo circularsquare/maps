@@ -75,7 +75,7 @@ fn an_answered_removal_reads_its_lines_as_not_running_until_settled() {
     assert_eq!(a.delete_edge(e[1]), 0, "{}", a.issues());
     assert!(a.owes() && !a.stale_runs().is_empty(), "the delete answered, its services owed, the runs naming the removed track");
     assert!(a.line_summary(l).is_empty() && a.line_stop_s(l, 0).is_empty(), "a line whose runs name gone track reads as not running");
-    let _ = (a.take_changed_lines(), a.line_stop_ways(l), a.line_marks(l), a.line_run_path(l), a.station_picture(n[0]), a.nodes_info());
+    let _ = (a.take_changed_lines(), a.line_stop_ways(l), a.line_marks(l), a.line_path(l), a.station_picture(n[0]), a.nodes_info());
     let _ = (a.run_polyline(l, 0, 50.0), a.run_bends(l, 0, 50.0, 5.0));
     a.settle_owed();
     assert_eq!(a.stale_runs(), vec![]);

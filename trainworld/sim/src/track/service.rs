@@ -167,16 +167,13 @@ impl Run {
 pub struct LineSvc {
     /// Alive, not broken, profiles built.
     pub ok: bool,
-    /// `ok` and the stops it runs constructed with the track between (all of its plan, or the part
-    /// in `part`): the line carries trains, loads capacity and has trips (SPEC 6.4). A line that is
-    /// `ok` but not running shows its times as a preview.
+    /// `ok` and the whole plan constructed (track, stations, platforms): the line carries trains,
+    /// loads capacity and has trips (SPEC 6.4). A line that is `ok` but not running shows its
+    /// times as a preview.
     pub running: bool,
-    /// The stops these profiles were built for (a change wakes demand): the part of the plan its
-    /// trains run (`part`), else the whole plan.
+    /// The stops these profiles were built for (a change wakes demand): the whole plan for rail,
+    /// or the planned stops for buses and ferries.
     pub stops: Vec<u32>,
-    /// T-3474: while its plan is not wholly constructed, the part its trains run (all of the plan
-    /// when only its return is unbuilt); None for a constructed line or a preview.
-    pub part: Option<super::net::Stretch>,
     /// A loop (T-798): each run goes from the first stop round to it again, and its trains take
     /// that run's next departure there.
     pub kind: LoopKind,
@@ -453,11 +450,6 @@ impl LineSvc {
             let off = |p: &Profile| p.phases.first().map_or(true, |f| (f.s - first).abs() > 1.0);
             (0..SLOTS).filter(|&lev| self.trains[lev] > 0).any(|lev| off(&run.prof[lev]) || run.vars[lev].iter().any(|v| off(&v.prof)))
         })
-    }
-    /// Whether its trains take edge `e` that its plan has (T-3474): always, unless it runs only part
-    /// of its plan.
-    pub fn runs_on(&self, net: &Network, e: u32) -> bool {
-        self.part.is_none() || self.runs.iter().take(self.live_runs()).any(|r| r.segs.iter().any(|&p| net.d_piece(p.edge()) == e))
     }
     /// The round trip from each run's duration: a one-way loop's lap, twice a two-way loop's
     /// longer lap, or both runs and their turnarounds.

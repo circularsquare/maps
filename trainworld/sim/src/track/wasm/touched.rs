@@ -92,7 +92,7 @@ impl TrackApi {
     fn line_stamp(&self, l: u32, most: &mut super::lines::Limits) -> u64 {
         let mut h = StampHash::default();
         macro_rules! s { ($($e:expr),* $(,)?) => { $( $e.stamp(&mut h); )* }; }
-        s!(self.line_part(l), self.line_run_stops(l), self.line_run_path(l), self.line_stops(l), self.line_path(l), self.line_vias(l), self.line_name(l), self.line_symbol(l),
+        s!(self.line_stops(l), self.line_path(l), self.line_vias(l), self.line_name(l), self.line_symbol(l),
             self.line_group(l), self.line_group_name(l), self.line_group_symbol(l), self.line_group_colour(l));
         let outer = self.line_group_outer(l);
         for k in 0..outer.len() as u32 {

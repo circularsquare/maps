@@ -309,7 +309,6 @@ fn a_partly_built_line_pays_no_upkeep_until_constructed() {
     let mut s5 = a.w.net.station_data(st[5]).unwrap();
     s5.built = false;
     a.w.apply(Op::Station { node: st[5], data: Some(s5) }).unwrap();
-    assert!(a.line_part(l).is_empty());
     assert!(!a.w.svc.lines[l as usize].running);
     let s = a.line_upkeep(&[8.0, 10.0, 6.0]);
     let share = |l: f64| s.chunks(2).find(|c| c[0] == l).map_or(0.0, |c| c[1]);

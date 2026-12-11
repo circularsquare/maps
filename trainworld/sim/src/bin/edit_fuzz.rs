@@ -517,7 +517,7 @@ fn line_reads(a: &mut TrackApi, l: u32, now: f64) {
     let _ = (a.line_reversals(l), a.line_stop_ways(l), a.line_stop_runs(l), a.line_end_turns(l), a.line_phases(l), a.line_held(l), a.line_row_held(l), a.line_marks(l));
     let _ = (a.line_hand(l), a.line_group(l), a.line_one_stops(l), a.line_stop_only(l), a.line_weekend(l), a.line_tph_rest(l), a.line_period_count(l), a.line_periods_own(l));
     let _ = (a.line_row_trains(l), a.line_row_headways(l), a.line_tph_by_period(l), a.line_demand_tph(l), a.line_hours(l), a.line_hours_own(l), a.line_rows(l), a.line_row_weekend(l));
-    let _ = (a.line_auto(l), a.line_stop_picks(l), a.line_stops(l), a.line_path(l), a.line_path_windows(l), a.line_part(l), a.line_run_stops(l), a.line_run_path(l));
+    let _ = (a.line_auto(l), a.line_stop_picks(l), a.line_stops(l), a.line_path(l), a.line_path_windows(l));
     let _ = (a.line_back_path(l), a.line_path_tracks(l), a.line_back_tracks(l), a.line_back_stops(l), a.line_fwd_stops(l), a.line_build_cost(l));
     let stops = a.line_stops(l);
     for run in 0..2 {

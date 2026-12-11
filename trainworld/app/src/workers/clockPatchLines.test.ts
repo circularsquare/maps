@@ -1,5 +1,5 @@
 // T-4451 TS-1: Pure TS tests for `movedPaths` and `applyLinePatch` covering gone lines (A2a),
-// breaking deletes while owed or settled (A2b), and NEED_SETTLE retry for mended/partly-built/return-run lines.
+// breaking deletes while owed or settled (A2b), and NEED_SETTLE retry for mended/return-run lines.
 // Run with: npx vite-node src/workers/clockPatchLines.test.ts
 import type { TrackApi } from "../wasm/track/sim";
 import type { ClockLine } from "./protocol";
@@ -18,9 +18,6 @@ interface FakeLine {
   path: number[];
   stops: number[];
   backStops?: number[];
-  part?: number[];
-  runPath?: number[];
-  runStops?: number[];
   runRows?: number[];
   backPath?: number[];
   bus?: boolean;
@@ -101,13 +98,10 @@ function makeFakeApi(opts: { noted: number[]; owes: boolean; live: FakeLine[] })
     },
     line_broken: (id: number) => byId.get(id)?.broken ?? false,
     line_path: (id: number) => Uint32Array.from(byId.get(id)?.path ?? []),
-    line_part: (id: number) => Uint32Array.from(byId.get(id)?.part ?? []),
-    line_run_path: (id: number) => Uint32Array.from(byId.get(id)?.runPath ?? byId.get(id)?.path ?? []),
     line_run_rows: (id: number) => Float64Array.from(byId.get(id)?.runRows ?? []),
     line_back_path: (id: number) => Uint32Array.from(byId.get(id)?.backPath ?? []),
     line_stops: (id: number) => Uint32Array.from(byId.get(id)?.stops ?? []),
     line_back_stops: (id: number) => Uint32Array.from(byId.get(id)?.backStops ?? []),
-    line_run_stops: (id: number) => Uint32Array.from(byId.get(id)?.runStops ?? byId.get(id)?.stops ?? []),
   } as unknown as TrackApi;
 }
 
@@ -132,36 +126,31 @@ function makeFakeApi(opts: { noted: number[]; owes: boolean; live: FakeLine[] })
   assert(patched.length === 1 && patched[0].id === 4, `applyLinePatch should leave only line 4, got ${patched.map((x) => x.id)}`);
 }
 
-// 2. A2b: breaking delete while owed (running line + partly-built line) -> broken patch without settling
+// 2. A2b: breaking delete while owed (running line) -> broken patch without settling
 {
   const l1 = makeLineRow(1, {
     path: [10, 12],
     runRows: { mirror: false, runsOn: [false, false], own: [5, 0, 0, 1, 0, 0, -1], back: [5, 0, 0, 1, 1, 0, -1] },
   });
-  const l2 = makeLineRow(2, { path: [20], planPath: [20, 22], planStops: [1, 2, 3], stopStart: 0 });
-  const posted = new Map([[1, l1], [2, l2]]);
+  const posted = new Map([[1, l1]]);
   const api = makeFakeApi({
-    noted: [1, 2],
+    noted: [1],
     owes: true,
     live: [
       { id: 1, ok: true, running: true, broken: true, path: [10], stops: [1, 2] },
-      { id: 2, ok: true, running: true, broken: true, path: [], stops: [1, 2, 3] },
     ],
   });
   const res = movedPaths(api, posted);
   assert(typeof res !== "string", `expected broken patch without settling, got: ${res}`);
   assert(res.goneLines.length === 0, "expected no goneLines");
-  assert(res.lines.length === 2, `expected 2 broken lines, got ${res.lines.length}`);
+  assert(res.lines.length === 1, `expected 1 broken line, got ${res.lines.length}`);
   assert(res.lines[0].id === 1 && res.lines[0].broken === true && JSON.stringify(res.lines[0].path) === "[10]", "line 1 broken patch");
-  assert(res.lines[1].id === 2 && res.lines[1].broken === true && JSON.stringify(res.lines[1].path) === "[]", "line 2 broken patch");
 
-  const patched = applyLinePatch([l1, l2], res.lines, res.goneLines);
-  assert(patched.length === 2, "both broken lines remain");
-  for (const p of patched) {
-    assert(p.broken === true && p.ok === false && p.running === false, `line ${p.id} flags`);
-    assert(p.planPath === undefined && p.runRows === undefined, `line ${p.id} planPath/runRows cleared`);
-  }
-  assert(JSON.stringify(patched[0].path) === "[10]" && JSON.stringify(patched[1].path) === "[]", "broken paths applied");
+  const patched = applyLinePatch([l1], res.lines, res.goneLines);
+  assert(patched.length === 1, "broken line remains");
+  assert(patched[0].broken === true && patched[0].ok === false && patched[0].running === false, "line 1 flags");
+  assert(patched[0].runRows === undefined, "line 1 runRows cleared");
+  assert(JSON.stringify(patched[0].path) === "[10]", "broken path applied");
 }
 
 // 3. A2b: breaking delete when owes === false (e.g. after settle retry) still patches cleanly
@@ -177,7 +166,7 @@ function makeFakeApi(opts: { noted: number[]; owes: boolean; live: FakeLine[] })
   assert(typeof res !== "string" && res.lines.length === 1 && res.lines[0].broken === true, `expected broken patch after settle, got ${JSON.stringify(res)}`);
 }
 
-// 4. A2b: mended line, partly-built line, or backStops line while owed -> NEED_SETTLE, then succeeds after settle
+// 4. A2b: mended line or backStops line while owed -> NEED_SETTLE
 {
   const mended = makeLineRow(1, { broken: true, ok: false, running: false, path: [10] });
   const apiOwed = makeFakeApi({
@@ -186,22 +175,6 @@ function makeFakeApi(opts: { noted: number[]; owes: boolean; live: FakeLine[] })
     live: [{ id: 1, ok: false, running: false, broken: false, path: [10, 12], stops: [1, 2] }],
   });
   assert(movedPaths(apiOwed, new Map([[1, mended]])) === NEED_SETTLE, "mended line while owed must request settle");
-
-  const partLine = makeLineRow(2, { path: [20], planPath: [20, 22], stops: [1, 2], planStops: [1, 2, 3], stopStart: 0 });
-  const partApiOwed = makeFakeApi({
-    noted: [2],
-    owes: true,
-    live: [{ id: 2, ok: true, running: true, broken: false, path: [20, 24, 22], runPath: [20, 24], part: [0, 2, 0, 2], stops: [1, 2, 3], runStops: [1, 2] }],
-  });
-  assert(movedPaths(partApiOwed, new Map([[2, partLine]])) === NEED_SETTLE, "partly-built line while owed must request settle");
-  const partApiSettled = makeFakeApi({
-    noted: [2],
-    owes: false,
-    live: [{ id: 2, ok: true, running: true, broken: false, path: [20, 24, 22], runPath: [20, 24], part: [0, 2, 0, 2], stops: [1, 2, 3], runStops: [1, 2] }],
-  });
-  const settledRes = movedPaths(partApiSettled, new Map([[2, partLine]]));
-  assert(typeof settledRes !== "string" && settledRes.lines.length === 1, "settled partly-built line patches");
-  assert(JSON.stringify(settledRes.lines[0].path) === "[20,24]" && JSON.stringify(settledRes.lines[0].planPath) === "[20,24,22]", "partly-built paths");
 
   const backLine = makeLineRow(3, { path: [30], stops: [1, 2], backStops: [2, 1] });
   const backApiOwed = makeFakeApi({
@@ -224,7 +197,7 @@ function makeFakeApi(opts: { noted: number[]; owes: boolean; live: FakeLine[] })
   assert(typeof res !== "string" && res.lines.length === 1 && !res.lines[0].broken, `still-broken line path update: ${JSON.stringify(res)}`);
 }
 
-// 6. Still-refused cases: new line, ALL noted, bus/BRT line update, blueprint -> partly-built
+// 6. Still-refused cases: new line, ALL noted, bus/BRT line update
 {
   const l1 = makeLineRow(1);
   const cameWent = movedPaths(makeFakeApi({ noted: [99], owes: false, live: [] }), new Map([[1, l1]]));
@@ -236,9 +209,6 @@ function makeFakeApi(opts: { noted: number[]; owes: boolean; live: FakeLine[] })
   const busDeleted = makeFakeApi({ noted: [5], owes: true, live: [] });
   const busDelRes = movedPaths(busDeleted, new Map([[5, busLine]]));
   assert(typeof busDelRes !== "string" && JSON.stringify(busDelRes.goneLines) === "[5]", "deleted bus line still patches via goneLines");
-  const bpLine = makeLineRow(6, { ok: true, running: false, path: [10, 12, 14], stops: [1, 2, 3] });
-  const nowPart = makeFakeApi({ noted: [6], owes: false, live: [{ id: 6, ok: true, running: true, broken: false, path: [10, 12, 14], runPath: [10, 12], part: [0, 2, 0, 2], stops: [1, 2, 3], runStops: [1, 2] }] });
-  assert(movedPaths(nowPart, new Map([[6, bpLine]])) === "line 6's stops", "blueprint -> partly-built refuses patch");
 }
 
 // 7. Sequential patches: break line 1, then delete line 1 -> absent from result
@@ -321,7 +291,7 @@ function makeFakeApi(opts: { noted: number[]; owes: boolean; live: FakeLine[] })
   });
   const res = movedPaths(constructApi, posted, patchedLines);
   assert(typeof res !== "string" && res.lines.length === 1, `expected blueprint->running patch, got ${JSON.stringify(res)}`);
-  assert(res.lines[0].ok === true && res.lines[0].running === true && !res.lines[0].clearPlan, `unexpected patch fields: ${JSON.stringify(res.lines[0])}`);
+  assert(res.lines[0].ok === true && res.lines[0].running === true, `unexpected patch fields: ${JSON.stringify(res.lines[0])}`);
   for (const l of res.lines) patchedLines.add(l.id);
 
   const patched = applyLinePatch([bp], res.lines, res.goneLines);
@@ -339,31 +309,6 @@ function makeFakeApi(opts: { noted: number[]; owes: boolean; live: FakeLine[] })
   patchedLines.clear();
   const again = movedPaths(constructApi, posted, patchedLines);
   assert(typeof again !== "string" && again.lines.length === 1 && again.lines[0].running === true, "fast Construct works again after patchedLines cleared");
-}
-
-// 11. TS-2 A4 Construct: partly-built rail line finishes its planPath -> clearPlan
-{
-  const partLine = makeLineRow(11, {
-    ok: true,
-    running: true,
-    path: [10, 12],
-    planPath: [10, 12, 14],
-    stops: [1, 2],
-    planStops: [1, 2, 3],
-    stopStart: 0,
-  });
-  const finishedApi = makeFakeApi({
-    noted: [11],
-    owes: false,
-    live: [{ id: 11, ok: true, running: true, broken: false, path: [10, 12, 14], stops: [1, 2, 3] }],
-  });
-  const res = movedPaths(finishedApi, new Map([[11, partLine]]));
-  assert(typeof res !== "string" && res.lines.length === 1, `expected clearPlan patch, got ${JSON.stringify(res)}`);
-  assert(res.lines[0].clearPlan === true && JSON.stringify(res.lines[0].path) === "[10,12,14]", `clearPlan patch: ${JSON.stringify(res.lines[0])}`);
-
-  const patched = applyLinePatch([partLine], res.lines, res.goneLines);
-  assert(patched[0].planPath === undefined && patched[0].planStops === undefined && patched[0].stopStart === undefined, "plan fields cleared");
-  assert(JSON.stringify(patched[0].path) === "[10,12,14]" && JSON.stringify(patched[0].stops) === "[1,2,3]", "full path and stops applied");
 }
 
 // 12. Finding 3: unchanged noted bus/ferry line keeps fast patch; owed bus settles first; changed bus falls back

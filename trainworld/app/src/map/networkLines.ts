@@ -5,7 +5,7 @@ import { boatOf } from "../game/boats";
 import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
 import type { ClockLine, ClockState, DrawnLineRow, LineRails } from "../workers/protocol";
-import { LINE_ALT, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR, LINE_TURN } from "../workers/railPolylines";
+import { LINE_ALT, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR } from "../workers/railPolylines";
 import { BAND_STRIDE, KNOT, bandKnots, sampleOnStroke, strokeRange, strokeWalk, type BandProfile } from "./bandConstants";
 import { kAtY } from "./geo";
 import { bandChecking, lineBands, type BandLine, type BandState } from "./lineBands";
@@ -60,7 +60,7 @@ export function lineCounts(lines: readonly ClockState["lines"][number][], was?: 
   for (const l of lines) {
     if (!l.ok) continue;
     let v = edgesOfRow.get(l);
-    if (!v) edgesOfRow.set(l, (v = [...new Set((l.planPath ?? l.path).map((p) => p >> 1))]));
+    if (!v) edgesOfRow.set(l, (v = [...new Set(l.path.map((p) => p >> 1))]));
     for (const e of v) on.set(e, (on.get(e) ?? 0) + 1);
   }
   if (was && was.size === on.size) {
@@ -107,7 +107,7 @@ const rowStops = (l: LineRow) => {
 };
 const rowEdgesOnce = (l: LineRow) => {
   let v = edgesOfRow.get(l);
-  if (!v) edgesOfRow.set(l, (v = [...new Set((l.planPath ?? l.path).map((p) => p >> 1))]));
+  if (!v) edgesOfRow.set(l, (v = [...new Set(l.path.map((p) => p >> 1))]));
   return v;
 };
 
@@ -249,7 +249,7 @@ function lineTrainSpeeds(l: ClockState["lines"][number], r: ClockState["render"]
     idx[k * 2 + 1] = on ? raw!.count : -1;
     if (on) all += raw!.count;
     const ko = keep ? keep.from[k] : -1;
-    if (ko >= 0 && keep!.old.path[ko] === p && sameWin(keep!.old.windows, ko + (keep!.old.row.pathStart ?? 0), windows, k + (l.pathStart ?? 0)) && keep!.old.lens[ko] === lens[k] && (fault === "speeds" || Object.is(keep!.offs[ko], offAt)) && keep!.old.strokes[ko] === raw && keep!.old.built[ko] === b
+    if (ko >= 0 && keep!.old.path[ko] === p && sameWin(keep!.old.windows, ko, windows, k) && keep!.old.lens[ko] === lens[k] && (fault === "speeds" || Object.is(keep!.offs[ko], offAt)) && keep!.old.strokes[ko] === raw && keep!.old.built[ko] === b
       && keep!.old.out!.idx[ko * 2 + 1] === idx[k * 2 + 1] && (fault === "speeds" || !speedsHit(keep!.bad, offAt, offAt + lens[k]))) kept[k] = ko;
     offAt += lens[k];
     return on ? raw : undefined;
@@ -257,7 +257,7 @@ function lineTrainSpeeds(l: ClockState["lines"][number], r: ClockState["render"]
   const v = new Float32Array(all);
   let off = 0;
   l.path.forEach((p, k) => {
-    const len = lens[k], st = sts[k], wk = k + (l.pathStart ?? 0), wa = winFrom(windows, wk), wb = winTo(windows, wk);
+    const len = lens[k], st = sts[k], wa = winFrom(windows, k), wb = winTo(windows, k);
     if (kept[k] >= 0) {
       keep!.used[kept[k]] = 1;
       const n = idx[k * 2 + 1];
@@ -556,7 +556,7 @@ function laneAlong(dr: LanePoints, f: number): number {
 }
 
 export interface LineEntry {
-  /** its whole plan's path and stops (`ClockLine.planPath` or `path`, T-3474), which its strokes draw */
+  /** its plan's path (`ClockLine.path`), which its strokes draw */
   path: number[];
   /** T-5854: the rows its strokes were drawn from (`LineRails.key`), undefined for a line drawn on its pieces */
   rails: Float64Array | undefined;
@@ -568,11 +568,7 @@ export interface LineEntry {
   keys: readonly number[];
   backKeys: readonly number[];
   stops: number[];
-  /** T-3474: where the part its trains run starts in `path` and `stops` (0 for all of it) */
-  pathStart: number;
-  stopStart: number;
-  /** T-5854: how many stops its trains serve, and where its return run starts on its return spine (`backOffset`) */
-  runStops: number;
+  /** T-5854: where its return run starts on its return spine (`backOffset`) */
   backAt: number;
   running: boolean;
   /** high-speed trains: only such a line is drawn in the high-speed look (T-1494) */
@@ -1014,10 +1010,10 @@ export function buildLines(
     const kept = diff && cache.lineRows.get(l.id) === l && !touched.has(l.id) ? cache.bandIn.get(l.id) : undefined;
     if (kept) { bandInSeen.set(l.id, kept); return kept; }
     const lr = railsOf(l), back = backPathOf(l.runRows), sp = lr && spineEntries(lr), o = backAt.get(l.id) ?? -1;
-    const twoWay = !l.oneWay && !l.oneWayByTrack, start = l.pathStart ?? 0;
+    const twoWay = !l.oneWay && !l.oneWayByTrack;
     const taken = new Map<number, Set<number>>();
     if (lr) for (const q of lr.rows) if (q.branch === -1) (taken.get(q.piece) ?? taken.set(q.piece, new Set()).get(q.piece)!).add(q.key);
-    const tracks = lr && sp ? rowOffsets(l.path, (k) => keyAt(lr, sp.fwd, k + start), twoWay, taken) : undefined;
+    const tracks = lr && sp ? rowOffsets(l.path, (k) => keyAt(lr, sp.fwd, k), twoWay, taken) : undefined;
     const backTracks = lr && sp && back.length ? rowOffsets(back, (j) => (o < 0 ? -1 : keyAt(lr, sp.back, o + j)), twoWay, taken) : undefined;
     const row: BandLine = !tracks && !back.length ? l : { ...l, ...(tracks ? { tracks } : {}), ...(back.length ? { back } : {}), ...(backTracks ? { backTracks } : {}) };
     bandInSeen.set(l.id, row);
@@ -1091,23 +1087,21 @@ export function buildLines(
    * their spine's stops (the return spine's from its first, the plan's last), turn rows their run's, alt rows run 0's.
    * Read every build, a few numbers a row (`ribbonSlots` compares them with its kept ones by value). */
   const planOf = (l: LineRow, lr: LineRails | undefined): SlotStroke[] => {
-    const planPath = l.planPath ?? l.path, planStops = l.planStops ?? l.stops, runStart = l.pathStart ?? 0, runEnd = runStart + l.path.length;
-    const stopStart = l.stopStart ?? 0, lastStretch = Math.max(0, l.stops.length - 2), planLast = planStops.length - 2;
+    const lastStretch = Math.max(0, l.stops.length - 2);
     const strokes: SlotStroke[] = [];
     if (lr) for (const q of [...lr.rows.filter((q) => q.drawnBy < 0), ...lr.strokes]) {
       const len = edgeLen.get(q.piece) ?? 0, w0 = shareOf(q.from, len);
-      const s = q.flags & LINE_ALT ? q.stretch : q.flags & LINE_TURN ? (q.run ? lastStretch - q.stretch : q.stretch) : (q.run ? planLast - q.stretch : q.stretch) - stopStart;
+      const s = q.flags & LINE_ALT ? q.stretch : q.run ? lastStretch - q.stretch : q.stretch;
       strokes.push(q.pts.length < 6 || !edgesSeen.get(q.piece) || !(len > 0) ? NO_STROKE : { e: q.piece, w0, w1: Math.max(w0, shareOf(q.to, len)), rev: q.dir === 1, stretch: q.flags & LINE_FADED ? -1 : Math.max(0, Math.min(lastStretch, s)) });
     }
     else {
       let stretch = 0, next = 1;
-      planPath.forEach((p, k) => {
-        const e = p >> 1, ec = edgesSeen.get(e), ends = edgeEnds.get(e), served = k >= runStart && k < runEnd;
+      l.path.forEach((p) => {
+        const e = p >> 1, ec = edgesSeen.get(e), ends = edgeEnds.get(e);
         // a path entry runs a -> b, or b -> a when its low bit is set
         const to = ends ? ((p & 1) === 1 ? ends.a : ends.b) : -1;
-        if (k === runStart) (stretch = stopStart), (next = stopStart + 1);
-        strokes.push(ec && ec.lpts.length >= 6 ? { e, w0: 0, w1: 1, rev: (p & 1) === 1, stretch: served ? Math.max(0, Math.min(stretch - stopStart, lastStretch)) : -1 } : NO_STROKE);
-        if (to === planStops[next]) (stretch++), next++;
+        strokes.push(ec && ec.lpts.length >= 6 ? { e, w0: 0, w1: 1, rev: (p & 1) === 1, stretch: Math.max(0, Math.min(stretch, lastStretch)) } : NO_STROKE);
+        if (to === l.stops[next]) (stretch++), next++;
       });
     }
     return strokes;
@@ -1122,7 +1116,6 @@ export function buildLines(
    * (T-6004, track-rules E19) each stroke row, which draws every row of the line over its stretch of track. Per entry of
    * the plan's path and of the return run's own (`back`, from entry `o` of the return spine), the strokes its rows made. */
   const rowStrokes = (l: LineRow, lr: LineRails, o: number, plan: readonly SlotStroke[], sl: LineSlots | null) => {
-    const planPath = l.planPath ?? l.path;
     const back = backPathOf(l.runRows), sp = spineEntries(lr);
     const lines = new StrokeBuilder(true, MIN_SEG_M, false, true);
     const rowStroke = new Int32Array(lr.rows.length).fill(-1);
@@ -1156,9 +1149,9 @@ export function buildLines(
       const cut = stroke.some((x) => x !== stroke[0]);
       return { lo: shareOf(lo, len), hi: shareOf(hi, len), key: q0.key, stroke, at: cut ? at : null };
     };
-    const firstStroke = planPath.map(() => -1), keys = planPath.map(() => -1), cuts: (number[] | null)[] = planPath.map(() => null), cutStroke: (number[] | null)[] = planPath.map(() => null);
+    const firstStroke = l.path.map(() => -1), keys = l.path.map(() => -1), cuts: (number[] | null)[] = l.path.map(() => null), cutStroke: (number[] | null)[] = l.path.map(() => null);
     const wins: number[] = [];
-    planPath.forEach((_, k) => {
+    l.path.forEach((_, k) => {
       const en = entryOf(sp.fwd[k]);
       wins.push(en?.lo ?? 0, en?.hi ?? 1);
       if (!en) return;
@@ -1184,17 +1177,16 @@ export function buildLines(
   /** a line with no drawn rows (a bus, a ferry, a rail line whose plan the sim cannot draw) on whole pieces, its stretches
    * counted at its entries' ends */
   const pieceStrokes = (l: LineRow, plan: readonly SlotStroke[], sl: LineSlots | null) => {
-    const planPath = l.planPath ?? l.path, runStart = l.pathStart ?? 0, runEnd = runStart + l.path.length;
-    const lines = new StrokeBuilder(true, MIN_SEG_M, false, true), firstStroke = planPath.map(() => -1);
+    const lines = new StrokeBuilder(true, MIN_SEG_M, false, true), firstStroke = l.path.map(() => -1);
     let d = 0;
-    planPath.forEach((p, k) => {
-      const e = p >> 1, ec = edgesSeen.get(e), s = plan[k], served = k >= runStart && k < runEnd;
+    l.path.forEach((p, k) => {
+      const e = p >> 1, ec = edgesSeen.get(e), s = plan[k];
       if (!ec || s === NO_STROKE) return;
       firstStroke[k] = lines.count;
-      d = addAlong(lines, l.id, e, ec, s.rev, sl?.prof[k] ?? null, sl?.base[k] ?? -1, 0, 1, strokeFlags(l, e, !(l.running && served), !builtEdge.get(e)), d, s.stretch);
+      d = addAlong(lines, l.id, e, ec, s.rev, sl?.prof[k] ?? null, sl?.base[k] ?? -1, 0, 1, strokeFlags(l, e, !l.running, !builtEdge.get(e)), d, s.stretch);
     });
-    const none = planPath.map(() => null);
-    return { strokes: lines.keepLine(), firstStroke, keys: planPath.map(() => -1), cuts: none, cutStroke: none, windows: NO_WINDOWS, backStroke: [], backKeys: [], backCut: [], backWins: NO_WINDOWS };
+    const none = l.path.map(() => null);
+    return { strokes: lines.keepLine(), firstStroke, keys: l.path.map(() => -1), cuts: none, cutStroke: none, windows: NO_WINDOWS, backStroke: [], backKeys: [], backCut: [], backWins: NO_WINDOWS };
   };
   for (const l of lineDrawOrder(allLines)) {
     if (!l.ok) continue;
@@ -1202,18 +1194,15 @@ export function buildLines(
     if (drawId === l.id) lineIds.push(String(l.id));
     let c = cache.lines.get(l.id);
     const sl = slotsOut.lines.get(l.id), slots = sl && sl.prof.some((p) => p) ? sl : null;
-    // T-3474: the whole plan is drawn, faded where its trains do not run (an unbuilt extension, or beyond a gap)
-    const planPath = l.planPath ?? l.path, planStops = l.planStops ?? l.stops;
-    const runStart = l.pathStart ?? 0, runEnd = runStart + l.path.length, stopStart = l.stopStart ?? 0;
     const backPath = backPathOf(l.runRows);
     // T-5854: a rail line is drawn from the rows the sim draws it with (`ClockRender.lineRails`)
     const lr = railsOf(l), o = backAt.get(l.id) ?? -1;
     const sameRow = cache.lineRows.get(l.id) === l;
     // (T-4153: a line whose row is the one its piece was made for, over the same pieces of track, in the same slots, is as it was)
-    if (!c || c.colour !== drawId || c.rails !== lr?.key || c.backAt !== o || (!sameRow && (c.running !== l.running || c.fast !== l.fast || c.tram !== l.tram || c.pathStart !== runStart || c.stopStart !== stopStart || c.runStops !== l.stops.length || !sameNumbers(c.path, planPath) || !sameNumbers(c.stops, planStops))) || (!loopSame && !(diff && sameRow && !touched.has(l.id)) && !(lr ? lr.rows.every((q) => keptEdge(q.piece)) : planPath.every((p) => keptEdge(p >> 1)))) || c.slots !== slots) {
+    if (!c || c.colour !== drawId || c.rails !== lr?.key || c.backAt !== o || (!sameRow && (c.running !== l.running || c.fast !== l.fast || c.tram !== l.tram || !sameNumbers(c.path, l.path) || !sameNumbers(c.stops, l.stops))) || (!loopSame && !(diff && sameRow && !touched.has(l.id)) && !(lr ? lr.rows.every((q) => keptEdge(q.piece)) : l.path.every((p) => keptEdge(p >> 1)))) || c.slots !== slots) {
       netWork.lines++;
       const plan = plans.get(l.id)!, made = lr ? rowStrokes(l, lr, o, plan, slots) : pieceStrokes(l, plan, slots);
-      c = { ...made, path: planPath.slice(), rails: lr?.key, stops: planStops.slice(), pathStart: runStart, stopStart, runStops: l.stops.length, backAt: o, running: l.running, fast: l.fast, tram: l.tram, slots, colour: drawId };
+      c = { ...made, path: l.path.slice(), rails: lr?.key, stops: l.stops.slice(), backAt: o, running: l.running, fast: l.fast, tram: l.tram, slots, colour: drawId };
     }
     linesSeen.set(l.id, c);
     lineRows.set(l.id, l);
@@ -1226,7 +1215,7 @@ export function buildLines(
       const o = sm.c, n = Math.min(path.length, sm.path.length), banded = !!c!.slots;
       if (banded !== !!o.slots || sm.bus !== !!l.bus) return 0;
       let j = 0;
-      while (j < n && path[j] === sm.path[j] && sameEdge(path[j] >> 1) && c!.firstStroke[j + runStart] === o.firstStroke[j + o.pathStart] && !c!.cuts[j + runStart] && !o.cuts[j + o.pathStart] && sameWin(c!.windows, j + runStart, o.windows, j + o.pathStart) && (!banded || sameStroke(o.strokes, o.firstStroke[j + o.pathStart], c!.strokes, c!.firstStroke[j + runStart]))) j++;
+      while (j < n && path[j] === sm.path[j] && sameEdge(path[j] >> 1) && c!.firstStroke[j] === o.firstStroke[j] && !c!.cuts[j] && !o.cuts[j] && sameWin(c!.windows, j, o.windows, j) && (!banded || sameStroke(o.strokes, o.firstStroke[j], c!.strokes, c!.firstStroke[j]))) j++;
       return j;
     };
     // (T-4153: a line on no edge that changed, by the last build's rows, which are its own)
@@ -1246,7 +1235,7 @@ export function buildLines(
         // T-4153: the samples on the entries before the first unlike those the last ones were made from are those
         // (T-4034: a run on its own tracks has its samples made whole: `alikeSamples` does not compare tracks)
         const upTo = sm && !back && !trk && sm.step === step ? alikeSamples(sm, path) : 0, was = sm;
-        sm = makeSamples(c!, path, lens, count, step, strokeOf, !!l.bus, drawn, was, upTo, r.samples, first, trk, wins, back ? (j) => c!.backCut[j] : (j) => (c!.cuts[j + runStart] && c!.cutStroke[j + runStart] ? { at: c!.cuts[j + runStart]!, stroke: c!.cutStroke[j + runStart]!, flip: false } : null));
+        sm = makeSamples(c!, path, lens, count, step, strokeOf, !!l.bus, drawn, was, upTo, r.samples, first, trk, wins, back ? (j) => c!.backCut[j] : (j) => (c!.cuts[j] && c!.cutStroke[j] ? { at: c!.cuts[j]!, stroke: c!.cutStroke[j]!, flip: false } : null));
         // T-4280: named for the renderer where the values it draws with differ (most made again are the same)
         const differ = was ? sampleValuesDiffer(was, sm) : 3;
         if (differ & 1) stretchesNew.add(l.id);
@@ -1280,19 +1269,18 @@ export function buildLines(
       slotsSeen.set(slot, { first, count, base, sm: sm!, stretchOf });
     };
     /** per entry of `path`, the index of the track its rows are on (`keys`), where any of its pieces is drawn track by track */
-    const rowTracks = (path: readonly number[], keys: readonly number[], at: number): number[] | null => {
+    const rowTracks = (path: readonly number[], keys: readonly number[]): number[] | null => {
       let any = false;
       for (let k = 0; k < path.length; k++) if (edgesSeen.get(path[k] >> 1)?.more?.length) { any = true; break; }
-      return any ? path.map((p, k) => Math.max(0, trackOf(edgesSeen, p >> 1, keys[k + at] ?? -1))) : null;
+      return any ? path.map((p, k) => Math.max(0, trackOf(edgesSeen, p >> 1, keys[k] ?? -1))) : null;
     };
     const trkOf = (t0s: readonly number[] | null): TrackRun | null => (t0s ? { t0s, t1s: null, piece: (e) => edgesSeen.get(e) } : null);
     const ts0 = performance.now();
-    const runWins = c.windows.length ? c.windows.slice(runStart * 2, runEnd * 2) : NO_WINDOWS;
-    runSamples(l.id, l.id * 2, l.path, l.planPath ? c.firstStroke.slice(runStart, runEnd) : c.firstStroke, false, trkOf(c.rails ? rowTracks(l.path, c.keys, runStart) : null), runWins);
-    if (!l.bus && l.path.length) rowTails(lineTail, l.id, l.path, runWins, tailLook);
+    runSamples(l.id, l.id * 2, l.path, c.firstStroke, false, trkOf(c.rails ? rowTracks(l.path, c.keys) : null), c.windows);
+    if (!l.bus && l.path.length) rowTails(lineTail, l.id, l.path, c.windows, tailLook);
     const slot = backSlotOf(r.lineTable, r.meta, l.id);
     if (slot >= 0 && backPath.length) {
-      runSamples(slot, l.id * 2 + 1, backPath, c.backStroke, true, trkOf(c.rails ? rowTracks(backPath, c.backKeys, 0) : null), c.backWins);
+      runSamples(slot, l.id * 2 + 1, backPath, c.backStroke, true, trkOf(c.rails ? rowTracks(backPath, c.backKeys) : null), c.backWins);
       if (!l.bus) rowTails(lineTail, slot, backPath, c.backWins, tailLook);
     }
     netLaps["lines.samples"] = (netLaps["lines.samples"] ?? 0) + performance.now() - ts0;
@@ -1352,8 +1340,8 @@ export function buildSpeeds(
   /** T-4037: the metres of entry `k` of line `l`'s run path its trains run: its piece, or the window of it `windows` gives */
   const winOf = (id: number) => linesSeen.get(id)?.windows ?? NO_WINDOWS;
   const runLen = (l: ClockState["lines"][number], k: number) => {
-    const w = winOf(l.id), at = k + (l.pathStart ?? 0);
-    return (edgeLen.get(l.path[k] >> 1) ?? 0) * (winTo(w, at) - winFrom(w, at));
+    const w = winOf(l.id);
+    return (edgeLen.get(l.path[k] >> 1) ?? 0) * (winTo(w, k) - winFrom(w, k));
   };
   /** pieces whose fastest train may differ from the kept one */
   const trainDirty = new Set<number>();

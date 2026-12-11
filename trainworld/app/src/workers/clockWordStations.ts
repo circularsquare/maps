@@ -18,14 +18,14 @@ export function stationWord(api: TrackApi, op: EditOp, _answer: Applied, posted:
   if (!drawn) return undefined;
   if (op.op === "removeEdge") {
     const gone = [op.edge];
-    const users = [...posted.lines.values()].filter((l) => [...(l.planPath ?? l.path), ...backPathOf(l.runRows)].some((p) => gone.includes(p >> 1)));
+    const users = [...posted.lines.values()].filter((l) => [...l.path, ...backPathOf(l.runRows)].some((p) => gone.includes(p >> 1)));
     return { lines: users.flatMap((l) => said(api, l.id, drawn, new Set(gone), [])), hideEdges: gone.filter((x) => drawn.has(x)) };
   }
   if (op.op === "removeStation") {
     const n = op.node;
     // the two pieces at the node, which the removal may join into one under either id (T-1299)
     const at = [...posted.edges.values()].filter((e) => e.a === n || e.b === n).map((e) => e.id);
-    const users = [...posted.lines.values()].filter((l) => [...(l.planStops ?? l.stops), ...(l.backStops ?? [])].includes(n));
+    const users = [...posted.lines.values()].filter((l) => [...l.stops, ...(l.backStops ?? [])].includes(n));
     return { lines: users.flatMap((l) => said(api, l.id, drawn, new Set(), at.length === 2 ? at : [])), hideStations: [n] };
   }
   return undefined;

@@ -67,16 +67,10 @@ const lineEdgeIds = new WeakMap<object, number[]>();
 let lastEdgeLineRows: readonly ClockState["lines"][number][] = [];
 let lastEdgeLines = new Map<number, string[]>();
 
-/** T-3474: a line's whole plan, which still lists the lines on each edge (the line tool reroutes over
- * all of it, not only the part a partly built line runs) */
-function planPathOf(l: { path: number[]; planPath?: number[] }): number[] {
-  return l.planPath ?? l.path;
-}
-
-function sameRunPath(x: { path: number[]; planPath?: number[]; runRows?: ClockState["lines"][number]["runRows"] }, y: { path: number[]; planPath?: number[]; runRows?: ClockState["lines"][number]["runRows"] }): boolean {
-  const xb = backPathOf(x.runRows), yb = backPathOf(y.runRows), xp = planPathOf(x), yp = planPathOf(y);
-  if (xp.length !== yp.length || xb.length !== yb.length) return false;
-  for (let k = 0; k < xp.length; k++) if (xp[k] !== yp[k]) return false;
+function sameRunPath(x: { path: number[]; runRows?: ClockState["lines"][number]["runRows"] }, y: { path: number[]; runRows?: ClockState["lines"][number]["runRows"] }): boolean {
+  const xb = backPathOf(x.runRows), yb = backPathOf(y.runRows);
+  if (x.path.length !== y.path.length || xb.length !== yb.length) return false;
+  for (let k = 0; k < x.path.length; k++) if (x.path[k] !== y.path[k]) return false;
   for (let k = 0; k < xb.length; k++) if (xb[k] !== yb[k]) return false;
   return true;
 }
@@ -117,7 +111,7 @@ function lineEdgesOf(l: ClockState["lines"][number]): number[] {
   let ids = lineEdgeIds.get(l);
   // T-3101: a way back that takes other track counts too
   if (!ids) {
-    const all = planPathOf(l).concat(backPathOf(l.runRows));
+    const all = l.path.concat(backPathOf(l.runRows));
     lineEdgeIds.set(l, ids = [...new Set(all.map((p) => p >> 1))]);
   }
   return ids;
@@ -504,7 +498,6 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
     if (!v) {
       lineViews.set(l, v = {
         id: String(l.id), num: l.id, letter: l.letter || letterOf(l.name), symbol: l.letter, name: l.name, colour: l.colour, stops: l.stops.map(String),
-        ...(l.planStops ? { planStops: l.planStops.map(String), stopStart: l.stopStart ?? 0 } : {}),
         ...(l.group ? { group: l.group, groupName: l.groupName, groupSymbol: l.groupSymbol, groupColour: l.groupColour, ...(l.outer.length ? { outer: l.outer } : {}) } : {}),
         tph: { high: l.tph[0], medium: l.tph[1], low: l.tph[2] },
         tphP: l.tphP,

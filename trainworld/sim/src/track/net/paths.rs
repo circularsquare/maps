@@ -210,19 +210,6 @@ impl Network {
             })
     }
 
-    /// A rail line's whole plan when `line_constructed` holds, else None (and None for buses and ferries).
-    pub fn line_stretch(&self, l: u32) -> Option<Stretch> {
-        let i = l as usize;
-        if !self.line_ok(l) || self.line_bus[i].is_some() || self.line_ferry[i].is_some() {
-            return None;
-        }
-        let (stops, path) = (self.line_stops(l), self.line_path(l));
-        if stops.len() < 2 || path.is_empty() || !self.line_constructed(l) {
-            return None;
-        }
-        Some(Stretch { stop0: 0, stop1: stops.len() as u32, path0: 0, path1: path.len() as u32 })
-    }
-
     /// Stop places `(pos, end_of)` along `path` as path indices for line `l` run `r` (`0` forward, `1` return),
     /// using `match_run` with run `r`'s stop rules.
     #[cfg(feature = "track-api")]
@@ -267,7 +254,7 @@ impl Network {
         self.runs_once(l, self.line_stops(l), self.line_path(l))
     }
 
-    /// Whether line `l` run over `stops` and `path` (its plan or the stretch it runs) is a loop that
+    /// Whether line `l` run over `stops` and `path` is a loop that
     /// runs once round, one way, reading `l`'s stored return (`line_back`).
     pub fn runs_once(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> bool {
         self.runs_once_with(l, stops, path, self.line_back.get(l as usize).is_some_and(Option::is_some))
@@ -359,11 +346,6 @@ impl Network {
     /// near may add or take one: such a line's runs are rebuilt after every edit.
     pub fn way_beside(&self, l: u32) -> bool {
         self.line_runs(l).iter().flatten().any(|s| s.serves != s.node) || self.line_stops(l).iter().any(|&s| self.node_ok(s) && self.way_limited(s))
-    }
-
-    /// `line_runs_once` (kept for existing readers until the partly-built model is deleted).
-    pub fn stretch_runs_once(&self, l: u32) -> bool {
-        self.line_runs_once(l)
     }
 
     /// T-4036: the running time over chainage `s0..s1` of piece `e`, s: its share of `edge_time` by the speed limits
