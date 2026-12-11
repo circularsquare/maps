@@ -5724,7 +5724,7 @@
    "order": 57,
    "id": "yek",
    "name": "Yekaterinburg",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -5740,8 +5740,8 @@
    "extracts": [
     "russia/ural-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B76835864360350",
@@ -7658,7 +7658,7 @@
    "order": 84,
    "id": "krs",
    "name": "Krasnoyarsk",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -7674,8 +7674,8 @@
    "extracts": [
     "russia/siberian-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B9775696758448",
@@ -201820,7 +201820,7 @@
    "id": "krc",
    "name": "Krasnodar Municipality",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201836,8 +201836,8 @@
    "extracts": [
     "russia/south-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B89252490479976",
@@ -201901,7 +201901,7 @@
    "id": "prm",
    "name": "Permsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201917,8 +201917,8 @@
    "extracts": [
     "russia/volga-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B79711450389697",
@@ -202452,7 +202452,7 @@
    "id": "stv",
    "name": "Stavropol",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202468,8 +202468,8 @@
    "extracts": [
     "russia/north-caucasus-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B37471881817771",
@@ -202697,7 +202697,7 @@
    "id": "yar",
    "name": "Yaroslavl",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202713,8 +202713,8 @@
    "extracts": [
     "russia/central-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B57358126207690",
@@ -204872,7 +204872,7 @@
    "id": "kvk",
    "name": "Kavkazsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204888,8 +204888,8 @@
    "extracts": [
     "russia/south-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B73205299166740",
@@ -204959,7 +204959,7 @@
    "id": "grz",
    "name": "Groznensky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204975,8 +204975,8 @@
    "extracts": [
     "russia/north-caucasus-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B84914409766003",
@@ -205212,7 +205212,7 @@
    "id": "lii",
    "name": "Liskinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205228,8 +205228,8 @@
    "extracts": [
     "russia/central-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B36141655472455",
@@ -206026,7 +206026,7 @@
    "id": "alk",
    "name": "Aleksinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206042,8 +206042,8 @@
    "extracts": [
     "russia/central-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B61494461730219",
@@ -206540,7 +206540,7 @@
    "id": "blk",
    "name": "Belgorodsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206556,8 +206556,8 @@
    "extracts": [
     "russia/central-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B79024776170444",
@@ -207866,7 +207866,7 @@
    "id": "res",
    "name": "Resort Town of Sochi (municipal formation)",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207882,8 +207882,8 @@
    "extracts": [
     "russia/south-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B2873749547467",
@@ -208015,7 +208015,7 @@
    "id": "urb",
    "name": "urban okrug of Derbent",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208031,8 +208031,8 @@
    "extracts": [
     "russia/north-caucasus-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B38701103870150",
@@ -208206,7 +208206,7 @@
    "id": "sov",
    "name": "Sarov",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208222,8 +208222,8 @@
    "extracts": [
     "russia/volga-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B14526131115929",
@@ -208489,7 +208489,7 @@
    "id": "kmu",
    "name": "Kolomna urban okrug",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208505,8 +208505,8 @@
    "extracts": [
     "russia/central-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B19530680502078",
@@ -208570,7 +208570,7 @@
    "id": "sug",
    "name": "Surgut",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208586,8 +208586,8 @@
    "extracts": [
     "russia/ural-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B54524544237793",
@@ -208650,7 +208650,7 @@
    "id": "zel",
    "name": "Zelenodolsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208666,8 +208666,8 @@
    "extracts": [
     "russia/volga-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B34722741360949",
@@ -209244,7 +209244,7 @@
    "id": "bok",
    "name": "Borisoglebsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209261,8 +209261,8 @@
     "russia/central-fed-district",
     "russia/south-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B50990181265443",
@@ -209350,7 +209350,7 @@
    "id": "khy",
    "name": "Khasavyurtovsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209366,8 +209366,8 @@
    "extracts": [
     "russia/north-caucasus-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B6586057166597",
@@ -209673,7 +209673,7 @@
    "id": "cek",
    "name": "Cherkessk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209689,8 +209689,8 @@
    "extracts": [
     "russia/north-caucasus-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B52077601912311",
@@ -209841,7 +209841,7 @@
    "id": "ors",
    "name": "Orsk",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209857,8 +209857,8 @@
    "extracts": [
     "russia/volga-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B36993675567197",
@@ -209930,7 +209930,7 @@
    "id": "boy",
    "name": "Botlikhsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209946,8 +209946,8 @@
    "extracts": [
     "russia/north-caucasus-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B39288934834048",
@@ -210026,7 +210026,7 @@
    "id": "naf",
    "name": "Naro-Fominsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210042,8 +210042,8 @@
    "extracts": [
     "russia/central-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B20152914209721",
@@ -210208,7 +210208,7 @@
    "id": "bez",
    "name": "Berezniki",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210224,8 +210224,8 @@
    "extracts": [
     "russia/volga-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B41322199318299",
@@ -210308,7 +210308,7 @@
    "id": "nih",
    "name": "Nizhnevartovsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210325,8 +210325,8 @@
     "russia/siberian-fed-district",
     "russia/ural-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B29329231814048",
@@ -210866,7 +210866,7 @@
    "id": "nzr",
    "name": "Nazranovsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210882,8 +210882,8 @@
    "extracts": [
     "russia/north-caucasus-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B47193860692762",
@@ -211033,7 +211033,7 @@
    "id": "siy",
    "name": "Shipunovsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211049,8 +211049,8 @@
    "extracts": [
     "russia/siberian-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B68599046641011",
@@ -211298,7 +211298,7 @@
    "id": "bsk",
    "name": "Balashovsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211314,8 +211314,8 @@
    "extracts": [
     "russia/volga-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B40508596999373",
@@ -211482,7 +211482,7 @@
    "id": "buv",
    "name": "Budyonnovsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211498,8 +211498,8 @@
    "extracts": [
     "russia/north-caucasus-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B35925785250403",
@@ -211912,7 +211912,7 @@
    "id": "skh",
    "name": "Shakhunya Urban Okrug",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211929,8 +211929,8 @@
     "russia/central-fed-district",
     "russia/volga-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B99190842790055",
@@ -212280,7 +212280,7 @@
    "id": "olh",
    "name": "Olhava District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212296,8 +212296,8 @@
    "extracts": [
     "russia/northwestern-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B8026791979770",
@@ -212357,7 +212357,7 @@
    "id": "yak",
    "name": "Yakutsk Urban District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212373,8 +212373,8 @@
    "extracts": [
     "russia/far-eastern-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B2556018304316",
@@ -212432,7 +212432,7 @@
    "id": "uzh",
    "name": "Uzhursky Rayon",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212448,8 +212448,8 @@
    "extracts": [
     "russia/siberian-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B37063735342850",
@@ -212614,7 +212614,7 @@
    "id": "krt",
    "name": "Karasuksky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212630,8 +212630,8 @@
    "extracts": [
     "russia/siberian-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B20308709748837",
@@ -212714,7 +212714,7 @@
    "id": "glz",
    "name": "Glazov",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212730,8 +212730,8 @@
    "extracts": [
     "russia/volga-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B57054497529393",
@@ -212898,7 +212898,7 @@
    "id": "isi",
    "name": "Ishimsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212914,8 +212914,8 @@
    "extracts": [
     "russia/ural-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B10203743497329",
@@ -213090,7 +213090,7 @@
    "id": "ryi",
    "name": "Rybinsky Rayon",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213106,8 +213106,8 @@
    "extracts": [
     "russia/siberian-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B23914902368646",
@@ -213179,7 +213179,7 @@
    "id": "kuv",
    "name": "Kuybyshevsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213195,8 +213195,8 @@
    "extracts": [
     "russia/siberian-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B31680341094146",
@@ -213371,7 +213371,7 @@
    "id": "svt",
    "name": "Sovetsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213387,8 +213387,8 @@
    "extracts": [
     "russia/ural-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B28906813018549",
@@ -213442,6 +213442,9 @@
      "json_sha256": "661a634dad6e1a23bcbcaa26c252dc8e9a3c6aabb583554e5b54629749eb1785",
      "bin_sha256": "6cfbe450f2ec39373a8abe4ddb6688664219373cd51baec6f0d4bafa799d18ca"
     }
+   },
+   "gate_relax": {
+    "pop_vs_plan": "T-2297: the 2021 census by municipal unit, 0.57x the plan's GHSL people (GHS-POP holds Sovetsky, Kondinsky and Yugorsk at 1.7-2.2x the census)"
    }
   },
   {
@@ -213520,7 +213523,7 @@
    "id": "try",
    "name": "Troitsky district",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213536,8 +213539,8 @@
    "extracts": [
     "russia/ural-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B66258945082472",
@@ -213776,7 +213779,7 @@
    "id": "nii",
    "name": "Nizhneingashsky Rayon",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213792,8 +213795,8 @@
    "extracts": [
     "russia/siberian-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B42769338425370",
@@ -213959,7 +213962,7 @@
    "id": "bzi",
    "name": "Borzinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213975,8 +213978,8 @@
    "extracts": [
     "russia/siberian-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B64669214156055",
@@ -214048,7 +214051,7 @@
    "id": "kme",
    "name": "Kamensky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214064,8 +214067,8 @@
    "extracts": [
     "russia/siberian-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B42226450891188",
@@ -214297,7 +214300,7 @@
    "id": "vot",
    "name": "Vorkuta Urban Okrug",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214314,8 +214317,8 @@
     "russia/northwestern-fed-district",
     "russia/ural-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B78297177563949",
@@ -214525,7 +214528,7 @@
    "id": "iss",
    "name": "Isilkulsky District",
    "kind": "zone",
-   "status": "parked",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214541,8 +214544,8 @@
    "extracts": [
     "russia/siberian-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B77832194224419",
@@ -214607,7 +214610,7 @@
    "id": "tsk",
    "name": "Tarsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214623,8 +214626,8 @@
    "extracts": [
     "russia/siberian-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B11964872895292",
@@ -214697,7 +214700,7 @@
    "id": "vey",
    "name": "Velikoustyugsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214713,8 +214716,8 @@
    "extracts": [
     "russia/northwestern-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B72539224473791",
@@ -214782,7 +214785,7 @@
    "id": "nik",
    "name": "Nizhneudinsky Rayon",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214798,8 +214801,8 @@
    "extracts": [
     "russia/siberian-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B27046027245969",
@@ -214938,7 +214941,7 @@
    "id": "sld",
    "name": "Shilkinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214954,8 +214957,8 @@
    "extracts": [
     "russia/siberian-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B29408552391691",
@@ -215019,7 +215022,7 @@
    "id": "skv",
    "name": "Skovorodinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -215035,8 +215038,8 @@
    "extracts": [
     "russia/far-eastern-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B8567553383469",
@@ -215108,7 +215111,7 @@
    "id": "poy",
    "name": "Pozharsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -215124,8 +215127,8 @@
    "extracts": [
     "russia/far-eastern-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B22497972741045",
@@ -215271,7 +215274,7 @@
    "id": "ukh",
    "name": "Ukhta Urban Okrug",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -215287,8 +215290,8 @@
    "extracts": [
     "russia/northwestern-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B78981709111612",
@@ -215418,7 +215421,7 @@
    "id": "okt",
    "name": "Oktyabrsky District",
    "kind": "zone",
-   "status": "parked",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -215434,8 +215437,8 @@
    "extracts": [
     "russia/ural-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B58285687326194",
@@ -215491,7 +215494,7 @@
    "id": "akh",
    "name": "Akhtubinsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -215507,8 +215510,8 @@
    "extracts": [
     "russia/south-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B68317438478241",
@@ -215641,7 +215644,7 @@
    "id": "kre",
    "name": "Krasnokamensky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -215657,8 +215660,8 @@
    "extracts": [
     "russia/siberian-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B79971887964789",
@@ -215718,7 +215721,7 @@
    "id": "vex",
    "name": "Velsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -215734,8 +215737,8 @@
    "extracts": [
     "russia/northwestern-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B32782787425978",
@@ -215800,7 +215803,7 @@
    "id": "sez",
    "name": "Segezhsky District",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -215816,8 +215819,8 @@
    "extracts": [
     "russia/northwestern-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B87140445206542",
@@ -215879,7 +215882,7 @@
    "id": "kny",
    "name": "Khanty-Mansiysk Urban Okrug",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -215895,8 +215898,8 @@
    "extracts": [
     "russia/ural-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B75983799969403",
@@ -216027,7 +216030,7 @@
    "id": "xaa",
    "name": "Нижнеилимский район",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -216043,8 +216046,8 @@
    "extracts": [
     "russia/siberian-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B33581045729564",
@@ -216161,7 +216164,7 @@
    "id": "xad",
    "name": "городской округ Норильск",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -216177,8 +216180,8 @@
    "extracts": [
     "russia/siberian-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "50074027B15872482411826"
@@ -216222,7 +216225,8 @@
     "shipped": "2026-11-04T13:12:21"
    },
    "gate_relax": {
-    "top_zone_jobs_share": "one town in its countryside: its centre is the zone's top job cell"
+    "top_zone_jobs_share": "one town in its countryside: its centre is the zone's top job cell",
+    "pop_vs_plan": "T-2297: the 2021 census by municipal unit, 2.06x the plan's GHSL people (Norilsk 175,237 against GHS-POP's 113,899 over the okrug, the plan's 85,231)"
    }
   },
   {
@@ -254642,7 +254646,7 @@
    "id": "sel",
    "name": "Sevastopol",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "europe",
    "countries": [
     "RUS"
@@ -254658,8 +254662,8 @@
    "extracts": [
     "russia/crimean-fed-district"
    ],
-   "archetype": "D",
-   "module": null,
+   "archetype": "C",
+   "module": "admin_totals",
    "units": {
     "RUS": [
      "10664576B21073783022596",
