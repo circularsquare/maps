@@ -65,8 +65,8 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 | R5 | A new track starts exactly at the clicked end and finishes exactly on the rail it joins. | rule | `wasm/route.rs` | `wasm/connect_tests.rs`, `wasm/anchor_tests.rs` |
 | R6 | A new track tapers between its two ends, else shifts sideways, else is refused. | rule | `ends.rs` `end_eases`, `lateral.rs` `taper_lens`, `fits`, `world/reroute.rs` `end_ops` | `wasm/offset_tests.rs` |
 | R7 | Splitting a track cuts its offset profile at the cut; joining two tracks puts their profiles end to end. | rule | `lateral.rs` `slice_lateral` | I3 |
-| R8 | A station's spread is worked out again only when its platforms or track count change, or a plain extension reaches into it. | rule | `net/stations.rs` `set_station_spread`, `ends.rs` `opened_spreads`, `world/ops.rs` `apply_spread_updates` | `wasm/spread_tests.rs` |
-| R59 | A branch or narrowing inside a station's spread is refused, except a crossover, a limit to lift after 0.5 (target: T-6121). | rule | `net/stations.rs` `set_station_spread`, `ends.rs` `opened_spreads`, `world/ops.rs` `apply_spread_updates` | `wasm/spread_tests.rs` |
+| R8 | A station's spread is worked out again only when its platforms or track count change, or a track carries on one to one where a push reaches. | rule | `net/stations.rs` `set_station_spread`, `ends.rs` `opened_spreads`, `world/ops.rs` `apply_spread_updates` | `wasm/spread_tests.rs` `t6115_tracks_carry_on_one_to_one_from_a_station_curve` |
+| R59 | A turnout inside a station's spread is refused, except a crossover, a limit to lift after 0.5 (target: T-6121). | rule | `net/stations.rs` `set_station_spread`, `ends.rs` `opened_spreads`, `world/ops.rs` `apply_spread_updates` | `wasm/spread_tests.rs` `t5880_turnout_on_station_s_refused`, `t6115_tracks_carry_on_one_to_one_from_a_station_curve` |
 | E16 | A single track joined onto one track of a wider piece is drawn on that track at the joint. | exception to R4 | `drawn.rs` `Rail`, `linked_end_offs` | `wasm/polylines_tests.rs` |
 
 ### Switches, crossings and levels

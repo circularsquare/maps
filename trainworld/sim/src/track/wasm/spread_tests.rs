@@ -3115,3 +3115,115 @@ fn t5461_station_beside_a_built_station_on_merging_double_constructs() {
         }
     }
 }
+
+#[test]
+fn t6115_tracks_carry_on_one_to_one_from_a_station_curve() {
+    let rail_gap_m = |net: &Network, e1: u32, k1: u8, s1: f64, e2: u32, k2: u8, s2: f64| -> f64 {
+        let (x1, y1, _) = net.track_pos_at(e1, k1, s1);
+        let (x2, y2, _) = net.track_pos_at(e2, k2, s2);
+        (x1 - x2).hypot(y1 - y2) / net.k_at((y1 + y2) * 0.5)
+    };
+    for (n, k) in [(4u8, 2u8), (4, 1), (3, 2), (2, 1), (6, 3)] {
+        let tag = format!("({n}->{k})");
+        let mut a = api();
+        let e = route(&mut a, n);
+        let len = a.w.net.edge_len[e as usize];
+        let nb = a.w.net.edge_b[e as usize];
+        assert_eq!(a.add_station_as(1, nb, 0.0, 0.0, 200, "East".into(), TEMPLATE_ISLAND, n, len, 0.0), 0, "{tag} station: {}", a.issues());
+        let se = a.last_stations()[0];
+
+        let keys: Vec<u8> = a.w.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
+        let sample_s: Vec<f64> = (0..=40).map(|i| (len - 400.0 + i as f64 * 10.0).max(0.0).min(len)).collect();
+        let before_pushes: Vec<Vec<f64>> = keys
+            .iter()
+            .map(|&key| sample_s.iter().map(|&s| a.w.net.spread_push_at(e, key, s, &[])).collect())
+            .collect();
+
+        let (nx, ny) = (a.w.net.node_x[nb as usize], a.w.net.node_y[nb as usize]);
+        if k == 1 {
+            a.set_route_pick(&[e as f64, 0.0, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+        } else {
+            let (x0, y0, _) = a.w.net.track_pos_at(e, keys[0], len);
+            let (x1, y1, _) = a.w.net.track_pos_at(e, keys[k as usize - 1], len);
+            a.set_route_join(&[(x0 + x1) * 0.5, (y0 + y1) * 0.5, f64::NAN, f64::NAN]);
+        }
+        assert_eq!(a.add_route(&[1.0, nb as f64, nx, ny, 0.0, 0.0, 0.0, nx + 600.0, ny, 0.0], &[], k, false), 0, "{tag} route: {}", a.issues());
+        let ext = a.route_pieces[0];
+        let ext_len = a.w.net.edge_len[ext as usize];
+        let ext_w = if a.w.net.edge_a[ext as usize] == nb { 0usize } else { 1usize };
+        let ext_s = if ext_w == 0 { 0.0 } else { ext_len };
+        let ext_keys: Vec<u8> = a.w.net.edge_recs[ext as usize].recs().iter().map(|r| r.key).collect();
+
+        // 1. No stored eases on ext; station spread reaches ext; carried rails meet partners at nb within 1 mm
+        assert!(a.w.net.edge_recs[ext as usize].eases().is_empty(), "{tag} ext eases: {:?}", a.w.net.edge_recs[ext as usize].eases());
+        let sp = a.w.net.station_spread(se).unwrap();
+        assert!(sp.iter().any(|p| p.piece == ext), "{tag} station spread missing ext: {sp:?}");
+        let mut carried_slots: Vec<(usize, usize)> = vec![];
+        for (eslot, &ekey) in ext_keys.iter().enumerate() {
+            let partner = a.w.net.track_partner(ext, ext_w, eslot);
+            let Some((pe, pw, pslot)) = partner else {
+                panic!("{tag} ext slot {eslot} has no mutual partner at nb");
+            };
+            assert_eq!((pe, pw), (e, 1), "{tag} ext slot {eslot} partner unexpected: {partner:?}");
+            let gap = rail_gap_m(&a.w.net, e, keys[pslot], len, ext, ekey, ext_s);
+            assert!(gap < 1e-3, "{tag} carried rail gap {gap:.4} m (e slot {pslot} <-> ext slot {eslot})");
+            carried_slots.push((pslot, eslot));
+        }
+        assert_eq!(carried_slots.len(), k as usize, "{tag}");
+        assert!(
+            carried_slots.iter().any(|&(ps, _)| before_pushes[ps].last().copied().unwrap_or(0.0).abs() > 0.1),
+            "{tag}: at least one carried track must have been pushed at nb"
+        );
+
+        // 2. Uncarried tracks keep their pre-edit pushes within 1 mm
+        for slot in 0..n as usize {
+            if carried_slots.iter().any(|&(ps, _)| ps == slot) {
+                continue;
+            }
+            for (i, &s) in sample_s.iter().enumerate() {
+                let after = a.w.net.spread_push_at(e, keys[slot], s, &[]);
+                let diff = (after - before_pushes[slot][i]).abs();
+                assert!(diff < 1e-3, "{tag} uncarried slot {slot} s={s}: before={} after={}", before_pushes[slot][i], after);
+            }
+        }
+
+        // 3. Remove station: carried rails meet at nb within 1 mm, end_eases empty; undo restores ext rails within 1 mm
+        let snap_ext: Vec<Vec<f64>> = (0..=(ext_len / 10.0) as usize)
+            .map(|step| {
+                let s = (step as f64 * 10.0).min(ext_len);
+                ext_keys.iter().map(|&ek| a.w.net.track_off_at(ext, ek, s)).collect()
+            })
+            .collect();
+        assert_eq!(a.remove_station(se), 0, "{tag} remove_station: {}", a.issues());
+        for &(pslot, eslot) in &carried_slots {
+            let gap = rail_gap_m(&a.w.net, e, keys[pslot], len, ext, ext_keys[eslot], ext_s);
+            assert!(gap < 1e-3, "{tag} after remove_station rail gap {gap:.4} m (e slot {pslot} <-> ext slot {eslot})");
+        }
+        let all: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&x| a.w.net.edge_ok(x)).collect();
+        assert!(a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all)).is_empty(), "{tag} end_eases not empty after remove_station");
+        assert_eq!(a.undo(), 0, "{tag} undo: {}", a.issues());
+        for (step, expected) in snap_ext.iter().enumerate() {
+            let s = (step as f64 * 10.0).min(ext_len);
+            for (eslot, &ek) in ext_keys.iter().enumerate() {
+                let got = a.w.net.track_off_at(ext, ek, s);
+                assert!((got - expected[eslot]).abs() < 1e-3, "{tag} undo s={s} slot={eslot}: expected={} got={got}", expected[eslot]);
+            }
+        }
+
+        // 4. Turnout on the curve still refused at every count
+        let pushed_slot = carried_slots
+            .iter()
+            .map(|&(ps, _)| ps)
+            .find(|&ps| a.w.net.spread_push_at(e, keys[ps], len, &[]).abs() > 0.1)
+            .expect("carried pushed slot");
+        let spread_before = a.w.net.station_spread(se).unwrap();
+        let branch = [1.0, nb as f64, nx, ny, 0.0, 0.0, 0.0, nx + 400.0, ny + 120.0, 0.0];
+        a.set_route_pick(&[e as f64, pushed_slot as f64, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+        let _ = a.preview_route(&branch, &[], 1, false);
+        assert!(a.issues().contains("NoRoomToSpread"), "{tag} turnout preview issues: {}", a.issues());
+        a.set_route_pick(&[e as f64, pushed_slot as f64, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+        assert_ne!(a.add_route(&branch, &[], 1, false), 0, "{tag} turnout edit should be refused");
+        assert!(a.issues().contains("NoRoomToSpread"), "{tag} turnout edit issues: {}", a.issues());
+        assert_eq!(a.w.net.station_spread(se).unwrap(), spread_before, "{tag} turnout refusal must not alter spread");
+    }
+}

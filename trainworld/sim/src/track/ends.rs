@@ -229,10 +229,10 @@ impl Network {
         self.ends_known = true;
     }
 
-    /// T-5880: for `laid` (`ends` and `pinned`), classify each laid end meeting a non-zero (> 1e-6 m) stored push
-    /// across its node: a plain continuation (two-port node, same track count) sends the owning station to `opened`
-    /// with the laid piece; crossover singles are exempt (they follow both host tracks by E16); every other laid end
-    /// adds its node to `refused`.
+    /// T-6115: for `laid` (`ends` and `pinned`), classify each laid end meeting a non-zero (> 1e-6 m) stored push
+    /// across its node, per pushed track: a track carrying on one to one (`track_partner`) onto the laid end sends
+    /// the owning station to `opened` with the laid piece; crossover singles are exempt (E16); any other pushed
+    /// track connected to the laid end is a turnout on the curve and adds its node to `refused`.
     pub(crate) fn opened_spreads(&self, laid: &LaidEnds) -> (Vec<(u32, Vec<u32>)>, Vec<u32>) {
         let spreads = self.spread_all();
         if spreads.pieces.is_empty() {
@@ -263,7 +263,6 @@ impl Network {
                 let os = if ow == 0 { 0.0 } else { olen };
                 let elen = self.edge_len[e as usize];
                 let es = if w == 0 { 0.0 } else { elen };
-                let plain = p.n == 2 && self.edge_tracks[oe as usize] == self.edge_tracks[e as usize];
                 let has_own_push = |owner: u32, key: u8| -> bool {
                     spreads.pieces.contains(&e)
                         && spreads.on(e).iter().any(|&k| {
@@ -291,7 +290,10 @@ impl Network {
                         if has_own_push(*owner, push.key) {
                             continue;
                         }
-                        if plain {
+                        let carries_on = self.edge_recs[oe as usize]
+                            .slot_of(push.key)
+                            .is_some_and(|slot| matches!(self.track_partner(oe, ow, slot as usize), Some((pe, pw, _)) if pe == e && pw == w));
+                        if carries_on {
                             by_owner.entry(*owner).or_default().push(e);
                         } else if connects_key(push.key) {
                             refused.push(n);

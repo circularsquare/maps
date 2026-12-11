@@ -990,9 +990,9 @@ pub(super) struct SpreadPlan {
     /// Already-spread neighboring stations whose stored S-curve was shortened, seamed, or span-extended by a
     /// deleted or platform-edited station (refreshed S-lengths only, never grabbing newly drawn lanes).
     s_refresh: Vec<u32>,
-    /// Stations whose stored push is non-zero at a plain continuation met by a laid track end, each with the laid pieces it meets.
+    /// Stations with a pushed track carrying on one to one onto a laid piece, each with the laid pieces it meets.
     pub(super) opened: Vec<(u32, Vec<u32>)>,
-    /// Nodes where a non-plain, non-crossover laid end met a non-zero stored push across the node (refused `NoRoomToSpread`).
+    /// Nodes where a pushed track met a non-crossover laid piece as a turnout (refused `NoRoomToSpread`).
     pub(super) refused: Vec<u32>,
 }
 
