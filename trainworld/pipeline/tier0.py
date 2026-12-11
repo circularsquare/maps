@@ -225,18 +225,19 @@ def _tile_path(kind, epoch, r, c):
 
 
 def _read_tile_window(path, r0, r1, c0, c1, tile_x0=None, tile_y0=None, dtype=np.float64):
-    """Rows r0:r1, columns c0:c1 of a GHSL tile (counted from the nominal 1,000 km tile's corner
-    tile_x0, tile_y0), decoding only the TIFF tiles they touch. Some tiles are cut short (T-288:
-    GHS-BUILT-V NRES R3_C18 is 9,000 pixels wide); the GeoTIFF tie point says where the image
-    starts, and rows or columns outside it are zero."""
+    """Rows r0:r1, columns c0:c1 of a GHSL tile (counted from the nominal 1,000 km tile's corner tile_x0, tile_y0),
+    decoding only the TIFF tiles they touch. Some tiles are cut short (T-288: GHS-BUILT-V NRES R3_C18 is 9,000 pixels
+    wide); the GeoTIFF tie point says where the image starts, and rows or columns outside it are zero. No-data
+    (GDAL_NODATA, else -200 GHS-POP's and the type's maximum BUILT's) is zero too (T-6105: reef read as built)."""
     import tifffile
     with zipfile.ZipFile(path) as z:
         data = z.read(next(n for n in z.namelist() if n.endswith(".tif")))
     with tifffile.TiffFile(io.BytesIO(data)) as tf:
-        pg = tf.pages[0]
+        pg, nd = tf.pages[0], getattr(tf.pages[0].tags.get(42113), "value", "")  # GDAL_NODATA, may be blank
+        nd = (nd.decode("ascii", "ignore") if isinstance(nd, (bytes, bytearray)) else str(nd)).strip(" \t\r\n\x00")
+        nodata = pg.dtype.type(float(nd) if nd else np.iinfo(pg.dtype).max if pg.dtype.kind == "u" else -200)
         out = np.zeros((r1 - r0, c1 - c0), dtype)
-        dr = dc = 0
-        tie = pg.tags.get(33922)
+        dr, dc, tie = 0, 0, pg.tags.get(33922)
         if tile_x0 is not None and tie is not None:
             dc = int(round((tie.value[3] - tile_x0) / PIX_M))  # image column 0 in tile columns
             dr = int(round((tile_y0 - tie.value[4]) / PIX_M))
@@ -256,12 +257,11 @@ def _read_tile_window(path, r0, r1, c0, c1, tile_x0=None, tile_y0=None, dtype=np
                 fh.seek(pg.dataoffsets[i])
                 seg = pg.decode(fh.read(pg.databytecounts[i]), i)[0]
                 seg = np.asarray(seg)
-                seg = seg.reshape(seg.shape[-3], seg.shape[-2]).astype(dtype)  # (.., rows, cols, samples)
+                seg = np.where(seg == nodata, 0, seg).reshape(seg.shape[-3], seg.shape[-2]).astype(dtype)  # (.., rows, cols, samples)
                 ya, xa = ty * th, tx * tw
                 ra, rb = max(r0, ya), min(r1, ya + seg.shape[0])
                 ca, cb = max(c0, xa), min(c1, xa + seg.shape[1])
                 sub[ra - r0:rb - r0, ca - c0:cb - c0] = seg[ra - ya:rb - ya, ca - xa:cb - xa]
-    out[out < 0] = 0.0  # nodata (-200 in GHS-POP)
     return out
 
 
