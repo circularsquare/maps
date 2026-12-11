@@ -260,7 +260,24 @@ impl TrackApi {
             all.insert(s, new_way);
             let key = (0..MAX_TRACKS as u8).find(|k| d.tracks.slot_of(*k).is_none()).unwrap_or(0);
             let join = [end(d.a), end(d.b)].map(|loose| if loose { Join::Loose } else { Join::Auto });
-            let mut recs: Vec<TrackRec> = d.tracks.recs().iter().map(|r| TrackRec { join: r.join.map(|j| if j.side().is_some() && n == 1 { Join::Auto } else { j }), ..*r }).collect();
+            let clear_end = |w: usize| -> bool {
+                if n != 1 {
+                    return false;
+                }
+                let node = if w == 0 { d.a } else { d.b };
+                let p = &net.node_ports[node as usize];
+                let Some(mine) = p.find(e, w as u32) else { return false };
+                (0..p.n as usize).any(|j| p.side[j] != p.side[mine] && net.edge_tracks[(p.end[j] >> 1) as usize] == 2)
+            };
+            let mut recs: Vec<TrackRec> = d.tracks.recs().iter().map(|r| {
+                let mut end = r.end;
+                for w in 0..2 {
+                    if clear_end(w) {
+                        end[w] = 0;
+                    }
+                }
+                TrackRec { join: r.join.map(|j| if j.side().is_some() && n == 1 { Join::Auto } else { j }), end, ..*r }
+            }).collect();
             // T-4085: on constructed track it waits in the blueprint for Construct
             recs.insert(s, TrackRec { key, way: 0, partner: None, join, end: [0; 2], planned: d.built, held: false, set: false, off: None });
             let mut tracks = d.tracks.laid_beside(recs);

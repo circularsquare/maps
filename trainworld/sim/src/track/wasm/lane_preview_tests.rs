@@ -648,3 +648,46 @@ fn t6081_quad_onto_two_doubles_keeps_their_rails_put() {
         }
     }
 }
+
+/// T-6111: two side-by-side doubles at a loose node (T-6081 shape): a double drawn into the middle window pairs with
+/// one inner track of each double; `off_track_pairs` is empty (no I6) and reloading at the current level or at an old
+/// level (`TRACK_FOR_TRACK_LEVEL - 1`) keeps `conns_at(far)` unchanged.
+#[test]
+fn t6111_loose_node_side_by_side_doubles_survive_reload() {
+    let mut a = straight(4, 2000.0, &[(1600.0, "St")]).a;
+    let mid = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, mid), free(2500.0, 0.0)), &[], 4, false), 0, "extend quad: {}", a.issues());
+    let far = node_near(&a, 2500.0, 0.0);
+    let quad_ext = *alive(&a).iter().find(|&&e| {
+        let (na, nb) = (a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]);
+        (na == mid && nb == far) || (na == far && nb == mid)
+    }).unwrap();
+    let qlen = a.w.net.edge_len[quad_ext as usize];
+    let s_far = if a.w.net.edge_b[quad_ext as usize] == far { qlen } else { 0.0 };
+    // Two side-by-side doubles leaving `far`: south pair (2, 3) and north pair (0, 1).
+    a.set_route_pick(&[quad_ext as f64, 2.0, s_far, 3.0, -1.0, -1.0, 0.0, -1.0]);
+    assert_eq!(a.add_route(&ends(at_node(&a, far), free(3500.0, 0.0)), &[], 2, false), 0, "south double: {}", a.issues());
+    a.set_route_pick(&[quad_ext as f64, 0.0, s_far, 1.0, -1.0, -1.0, 0.0, -1.0]);
+    assert_eq!(a.add_route(&ends(at_node(&a, far), free(3400.0, 500.0)), &[], 2, false), 0, "north double: {}", a.issues());
+    assert_eq!(a.delete_edge(quad_ext), 0, "delete quad_ext: {}", a.issues());
+    assert!(a.w.net.one_sided(far), "far node is one-sided");
+    // Draw a double into the middle window (takes inner track of each side-by-side double).
+    assert_eq!(a.add_route(&ends(free(2100.0, 0.0), at_node(&a, far)), &[], 2, false), 0, "middle window double: {}", a.issues());
+    assert!(a.w.net.off_track_pairs(far).is_empty(), "middle window has no off_track_pairs");
+    let live_ids: Vec<u32> = a.w.net.node_ends(far).into_iter().map(|x| x.at.id).collect();
+    let live_pairs: Vec<(u32, u32)> = a.w.net.conns_at(far).iter().copied().filter(|(x, y)| live_ids.contains(x) && live_ids.contains(y)).collect();
+    assert_eq!(live_pairs.len(), 2, "two live inner-track pairs at far: {live_pairs:?}");
+    let (fx, fy) = (a.w.net.node_x[far as usize], a.w.net.node_y[far as usize]);
+    let saved = a.save();
+    let mut reloaded = vec![];
+    for lvl in [crate::track::save::LEVEL, crate::track::save::TRACK_FOR_TRACK_LEVEL - 1] {
+        let mut b = TrackApi::new(0.0, 0.0, true);
+        b.set_load_level(lvl);
+        assert!(b.load(&saved), "load at level {lvl}");
+        let bfar = node_near(&b, fx, fy);
+        assert!(b.w.net.off_track_pairs(bfar).is_empty(), "level {lvl}: no off_track_pairs");
+        assert_eq!(b.w.net.conns_at(bfar).len(), 2, "level {lvl}: middle-window pairs survive reload");
+        reloaded.push(b.w.net.conns_at(bfar).to_vec());
+    }
+    assert_eq!(reloaded[0], reloaded[1], "old-level and current-level reload produce identical pairs");
+}

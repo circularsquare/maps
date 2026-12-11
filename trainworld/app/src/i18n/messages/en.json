@@ -2673,6 +2673,7 @@
   "toolNotes.makeLine": "Make line",
   "toolNotes.moreLines": "and {count, plural, one {# more line} other {# more lines}}",
   "toolNotes.turnbackLoadNotice": "In v0.5 trains require physical track to turn back. Some lines couldn't turn back on existing track and stopped running. Add crossovers to fix.",
+  "toolNotes.linkLoadNotice": "Some lines changed track without a crossover, and no crossover fit there, so they stopped running.",
   "toolNotes.passage": "New passage from {name}",
   "toolNotes.joining": "Joining {station} to a station",
   "toolNotes.connection": "New connection from {name}",

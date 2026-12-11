@@ -342,6 +342,9 @@ pub const BALLOON_LEVEL: u32 = 78;
 /// T-6029: the first level whose `LRS1` flag 16 stores `RunStop::one` (a player's one-way stop); a save below it sets
 /// `one` once from its pins on load (`runs::ones_from_old_pins`).
 pub const ONES_LEVEL: u32 = 81;
+/// T-6111: the first level whose stored node pairs obey the same-count (2+) track-for-track rule; a save or clip below
+/// it drops `off_track_pairs` once after its first derive (`Network::drop_cross_pairs`).
+pub const TRACK_FOR_TRACK_LEVEL: u32 = 84;
 /// How many blocks `BLOCKS` held at save-levels/BASE; each `*.level` file that adds one lists it.
 #[cfg(test)]
 const BLOCKS_AT_BASE: usize = 54;

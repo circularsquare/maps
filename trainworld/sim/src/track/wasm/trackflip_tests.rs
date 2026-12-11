@@ -122,14 +122,15 @@ fn t4038_one_track_reversed_its_lines_moved_and_undone() {
     }
 }
 
-/// T-4949: the westbound track of X - M reversed meets every track across the junction X (it was drawn to the one slot to slot,
-/// the bypass making X a junction later), so the A A pair past X is fed by both; the other track keeps what it had; an undo
-/// gives back every byte.
+/// T-6111 (replaces T-4949): the westbound track of X - M reversed pairs at junction X only with its own rank across
+/// (no cross-rank pair or compiled move between W - X and X - M, and no lead along either); the other track keeps what
+/// it had; an undo gives back every byte.
 #[test]
-fn t4949_a_track_reversed_past_a_junction_pairs_with_every_track_across() {
+fn t6111_a_track_reversed_past_a_junction_pairs_rank_to_rank() {
     for rh in [true, false] {
-        let Scene { mut a, xm, .. } = scene(rh);
+        let Scene { mut a, w, xm, .. } = scene(rh);
         let x = a.w.net.end_node(xm, 0);
+        let wx = piece(&a, w, x, 2);
         let mine = |a: &TrackApi, s: usize| a.w.net.edge_recs[xm as usize].recs()[s].end[0];
         let across = |a: &TrackApi| -> Vec<u32> {
             let p = &a.w.net.node_ports[x as usize];
@@ -143,8 +144,22 @@ fn t4949_a_track_reversed_past_a_junction_pairs_with_every_track_across() {
         let before = (a.save(), paired(&a, mine(&a, east)));
         assert_eq!(paired(&a, mine(&a, west)), 1, "drawn to one track across (rh {rh})");
         assert_eq!(a.set_tracks_way(&[xm], &[west as u8], &[WAY_AB]), 0, "{}", a.issues());
-        assert_eq!(paired(&a, mine(&a, west)), 2, "the reversed track meets both across (rh {rh})");
+        assert_eq!(paired(&a, mine(&a, west)), 1, "the reversed track pairs with its own rank across only (rh {rh})");
         assert_eq!(paired(&a, mine(&a, east)), before.1, "the other keeps its pairs");
+        // No compiled move at X joins different ranks of W-X and X-M.
+        let p = &a.w.net.node_ports[x as usize];
+        let nt = a.w.net.node_compiled(x);
+        let rank_of = |port: u8, pos: f32| nt.ends.iter().filter(|e| e.port == port && e.pos < pos).count();
+        for &(ia, ib) in &nt.moves {
+            let (ea, eb) = (nt.ends[ia as usize], nt.ends[ib as usize]);
+            let (pa, pb) = (p.end[ea.port as usize] >> 1, p.end[eb.port as usize] >> 1);
+            if (pa == wx && pb == xm) || (pa == xm && pb == wx) {
+                assert_eq!(rank_of(ea.port, ea.pos), rank_of(eb.port, eb.pos), "no cross-rank move between W-X and X-M (rh {rh})");
+            }
+        }
+        // `leads_at` at X returns no lead along W-X or X-M between the two doubles.
+        let leads: Vec<_> = a.w.net.leads_at(&[wx, xm]).into_iter().filter(|l| l.node == x && (l.piece == wx || l.piece == xm) && (l.single == wx || l.single == xm)).collect();
+        assert!(leads.is_empty(), "no crossing lead between W-X and X-M at X (rh {rh}): {leads:?}");
         assert_eq!(a.undo(), 0, "{}", a.issues());
         assert_eq!(a.save(), before.0, "undone exactly (rh {rh})");
     }
@@ -543,9 +558,11 @@ fn t4770_a_quad_switched_side_keeps_an_entry_on_its_pair() {
 #[test]
 fn t4772_lines_keep_their_platforms_at_an_aa_station() {
     let Scene { mut a, w, e, xm, .. } = scene(true);
+    a.set_auto_crossovers(true);
     let at = a.w.net.anchor_at(xm, 1000.0, 0);
     let s = anchor(&mut a, xm, 1000.0, 0, at);
     let k1 = a.w.net.edge_recs[xm as usize].recs()[slot(&a, xm, WAY_AB) as usize].key;
+    let k2 = a.w.net.edge_recs[xm as usize].recs()[slot(&a, xm, WAY_BA) as usize].key;
     let x = node_near(&a, 2000.0, 0.0);
     let wx = piece(&a, w, x, 2);
     let at = a.w.net.anchor_at(wx, 1000.0, 0);
@@ -555,10 +572,21 @@ fn t4772_lines_keep_their_platforms_at_an_aa_station() {
     assert_eq!(a.set_tracks_way(&[xm], &[slot(&a, xm, WAY_BA)], &[WAY_AB]), 0, "{}", a.issues());
     assert!(runs(&a, l1));
     assert_eq!(plat_of(&a.w.net,l1), &[(s, 0, k1)], "line 1 keeps the platform it stopped at, as its pick");
+    // T-6111: k2 needs crossovers; an Auto stop doesn't buy them, a clicked platform does
     let l2 = line(&mut a, &[w, s, e]);
     assert!(runs(&a, l2));
+    assert_eq!(plat_of(&a.w.net, l2), &[(s, 0, k1)], "automatic stop takes the cheapest existing-track platform k1");
+    let edges_before = a.w.net.edge_count();
+    let rc = a.platform_stop(l2, s, 0, k2 as u32);
+    if !a.crossover_offer_info().is_empty() {
+        assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
+    } else {
+        assert_eq!(rc, 0, "platform_stop to k2: {}", a.issues());
+    }
+    assert!(runs(&a, l2), "line 2 runs at k2");
+    assert!(a.w.net.edge_count() > edges_before, "a crossover was laid for k2");
     let other = plat_of(&a.w.net,l2).to_vec();
-    assert!(matches!(other[..], [(x, 0, k)] if x == s && k != k1), "line 2 takes the other platform: {other:?}");
+    assert!(matches!(other[..], [(x, 0, k)] if x == s && k == k2), "line 2 takes the other platform k2: {other:?}");
     assert_eq!(a.add_stop(l1, t), 0, "{}", a.issues());
     assert!(a.w.net.line_stops(l1).contains(&t) && runs(&a, l1));
     assert_eq!(plat_of(&a.w.net,l1), &[(s, 0, k1)], "line 1 still at its own platform");
@@ -918,4 +946,43 @@ fn t4039_flip_double_checks_lines_on_joined_single() {
             let _ = st_s2;
         }
     }
+}
+
+/// T-6111: an old clip carrying a full X between two doubles at a junction pastes at an old save level with only
+/// rank-to-rank pairs and no I6 break.
+#[test]
+fn t6111_old_clip_with_full_x_pastes_rank_to_rank() {
+    let Scene { mut a, w, xm, .. } = scene(true);
+    let x = a.w.net.end_node(xm, 0);
+    let wx = piece(&a, w, x, 2);
+    let (xx, xy) = (a.w.net.node_x[x as usize], a.w.net.node_y[x as usize]);
+    // Inject an old build's full-X pairs directly on the network (not through an edit).
+    let wx_ids: Vec<u32> = (0..2).map(|s| a.w.net.edge_recs[wx as usize].recs()[s].end[1]).collect();
+    let xm_ids: Vec<u32> = (0..2).map(|s| a.w.net.edge_recs[xm as usize].recs()[s].end[0]).collect();
+    let mut conns = a.w.net.conns_at(x).to_vec();
+    for &i in &wx_ids {
+        for &j in &xm_ids {
+            conns.push((i.min(j), i.max(j)));
+        }
+    }
+    a.w.net.set_conns(x, conns);
+    assert!(!a.w.net.off_track_pairs(x).is_empty(), "precondition: full X has off_track_pairs");
+    // An old build's clip bytes (same format as `clip`, without running a current-build edit on the injected full X).
+    let clip = a.save();
+    let mut b = api(true);
+    assert_eq!(b.paste(&clip, crate::track::save::TRACK_FOR_TRACK_LEVEL - 1), 0, "{}", b.issues());
+    let px = node_near(&b, xx, xy);
+    assert!(b.w.net.off_track_pairs(px).is_empty(), "pasted old clip has no off_track_pairs");
+    let double_pairs = b
+        .w
+        .net
+        .conns_at(px)
+        .iter()
+        .filter(|&&(i, j)| {
+            let ends = b.w.net.node_ends(px);
+            let is_dbl = |id: u32| ends.iter().find(|e| e.at.id == id).is_some_and(|e| b.w.net.edge_tracks[e.edge as usize] == 2);
+            is_dbl(i) && is_dbl(j)
+        })
+        .count();
+    assert_eq!(double_pairs, 2, "only the 2 rank-to-rank pairs between doubles survive: {:?}", b.w.net.conns_at(px));
 }

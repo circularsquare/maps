@@ -2646,6 +2646,7 @@
   "toolNotes.makeLine": "Button at the map's bottom left that makes the new bus or ferry line from the route drawn. Its hover is the key name Enter.",
   "toolNotes.moreLines": "Last row of the list of lines a removal would break, when there are more than five. count: 7.",
   "toolNotes.turnbackLoadNotice": "One-time modal shown after loading a pre-v0.5 save when some lines could not turn back on existing track and stopped running. Followed by a list of the affected lines.",
+  "toolNotes.linkLoadNotice": "One-time modal shown after loading an older save when some lines changed track without a crossover and no crossover fit there, so they stopped running. Followed by a list of the affected lines.",
   "toolNotes.passage": "What the map click does now while the player links two stations by a passage. name: the first station's name, or toolNotes.aStation.",
   "toolNotes.joining": "What the map click does now after Join to station: the next station clicked takes this one. station: the station's name, or toolNotes.aStation.",
   "toolNotes.connection": "What the map click does now while the player connects a bus stop to a station or another bus stop. name: the bus stop's name.",

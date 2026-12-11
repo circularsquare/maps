@@ -414,6 +414,16 @@ fn t6030_open_loop_keeps_return_pins() {
             let _ = a.set_tracks_way(&[e, e], &[0, 1], &[crate::track::compile::WAY_AB | crate::track::compile::WAY_BA; 2]);
         }
     }
+    // T-6111: no track change without a crossover — lay crossovers east of M (2400..2900) so turning round the loop
+    // can reach both return platforms at M without a hidden switch at the teardrop junction.
+    let stem = scenes::piece_near(&a, 2600.0, 0.0);
+    a.set_route_join(&[2550.0, 2.0, 2650.0, -2.0]);
+    assert_eq!(a.add_route(&[2.0, stem as f64, 2550.0, 0.0, 0.0, 2.0, stem as f64, 2650.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+    let stem2 = scenes::piece_near(&a, 2750.0, 0.0);
+    a.set_route_join(&[2700.0, -2.0, 2800.0, 2.0]);
+    assert_eq!(a.add_route(&[2.0, stem2 as f64, 2700.0, 0.0, 0.0, 2.0, stem2 as f64, 2800.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+    a.set_route_join(&[]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     if a.blueprint_cost() > 0.0 {

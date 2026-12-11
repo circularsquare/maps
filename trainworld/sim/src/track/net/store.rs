@@ -214,6 +214,7 @@ impl Network {
             balloons_old: false,
             axes_turned: [0; 2],
             faces_old: false,
+            conns_old: false,
             move_plan: MovePlan::default(),
         }
     }

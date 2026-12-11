@@ -418,10 +418,26 @@ impl EditProbe {
         Some(Self { world, print: h.finish(), rev, trial, pieces, verts, points, splits })
     }
 
-    /// I3 on the edit as applied (`touched`: the pieces it set or derived again), and I4 on how it went.
+    /// I3 on the edit as applied (`touched`: the pieces it set or derived again), I6 at the end nodes of `touched`,
+    /// and I4 on how it went.
     pub fn after<T>(self, net: &Network, r: &Result<T, Vec<Issue>>, touched: &[u32]) {
-        if r.is_ok() && !self.points.is_empty() {
-            self.rails_kept(net, touched);
+        if r.is_ok() {
+            if !self.points.is_empty() {
+                self.rails_kept(net, touched);
+            }
+            let mut nodes: Vec<u32> = touched
+                .iter()
+                .filter(|&&e| net.edge_ok(e))
+                .flat_map(|&e| [net.edge_a[e as usize], net.edge_b[e as usize]])
+                .collect();
+            nodes.sort_unstable();
+            nodes.dedup();
+            for n in nodes {
+                let bad = net.off_track_pairs(n);
+                if !bad.is_empty() {
+                    note(Break { inv: "I6", line: NONE, node: n, detail: format!("off-track pairs {bad:?}") });
+                }
+            }
         }
         let kinds = kinds_of(r);
         if self.trial {

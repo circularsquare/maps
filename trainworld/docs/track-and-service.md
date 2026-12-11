@@ -1074,9 +1074,7 @@ A crossover's single, which lies on the track it is linked onto, is no target. *
 a dead-end station's shifted stub) carries that piece's active tracks on left to right into the drawn tracks nearest
 their middle (ties toward the side the route leaves to, else the running side), and pairs each remaining drawn track
 with the nearest same-way track across (both ways for a two-way track), written as explicit pairs (`Join::Auto`). So 4
-tracks from a double's end come out A A B B (B B A A in right-hand running) with no flat crossing. A track of a bundle whose way is changed later (Reverse, an A A station) is paired at the
-junctions its ends reach with every end across that `Auto` connects there, ways aside (T-4949), so it is fed as at an old
-save's junction; the pairs the node has stay. Flyovers and Rebuild lay pieces without ids, which meet the ends across by the rule below
+tracks from a double's end come out A A B B (B B A A in right-hand running) with no flat crossing. A drawn piece of 2+ tracks meeting a piece of the same count across pairs 1-to-1 in lateral `pos` order (`nearest_pairs`, T-6111). A track of a bundle whose way is changed later (Reverse, an A A station) is paired at the junctions its ends reach with the ends across that `Auto` connects there, ways aside (`way_conns`: rank to rank onto a same-count 2+ piece, every end across onto singles or different-count pieces); the pairs the node has stay. Flyovers and Rebuild lay pieces without ids, which meet the ends across by the rule below
 (T-4914). A body level 7 link becomes ids and a pair on load. **Partners** follow one rule whenever tracks are laid or ways change
 (T-4033): a two-way track is its own, pairs still running opposite ways are kept, a pair left running one way loses
 them, and the unpaired one-way tracks pair in slot order, each with the nearest unpaired track before it running the
@@ -1085,7 +1083,7 @@ lines' returns routed). A line's path names a track by its key (T-4033), and rou
 plain joint (two pieces end to end) each track carries on only onto its own, in order across the node, whatever ways
 they run (T-4757): every slot as the same slot where the pieces have one count, and the tracks that connect across
 (not loose or linked) where the counts differ but those match, as a double meeting 4 tracks with two loose; else
-onto every track across whose way fits (single track meeting double). No track change appears there without a crossover. A station on a track end or a joint is stored on its home piece
+onto every track across whose way fits (single track meeting double). At any node, two pieces of the same count of 2+ tracks on opposite sides meet track for track (1-to-1 and in `pos` order, `auto_rank` / `off_track_pairs`, T-6111), so no track change appears between them without a crossover. A station on a track end or a joint is stored on its home piece
 (`Where::End`, T-5481): the piece ending there with the most tracks (the lowest id on a tie), picked once, when it is
 placed, when its track is drawn back after it had none, or when it is pasted, and never picked again (`TrackRemap::home`,
 T-5861). Its pieces may differ in count: a train on the other piece stops at the platform of the home track its stored

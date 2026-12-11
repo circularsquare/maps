@@ -153,6 +153,16 @@ fn t5121_s4_non_adjacent_crossover_conflicts_only_crossed_slot() {
     assert!(!a.w.svc.cap.res.iter().any(|r| r.kind == ResKind::Crossing), "no crossing resource with only one side used");
     kept_ok(&mut a);
 
+    // T-6111: no track change without a crossover — lay crossovers between slot 1 (+2 m) and slot 2 (-2 m) outside the
+    // branches so Mid can run eastbound on slot 1 and return westbound on slot 2 (and prevent Mid from bypassing slot 1
+    // via slot 0 -> xo on the unused west stub).
+    let e_xw = edge_over(&a, 400.0);
+    let xo_w = add_crossover(&mut a, on_edge(e_xw, 350.0, 0.0), (350.0, 2.0), on_edge(e_xw, 450.0, 0.0), (450.0, -2.0));
+    let e_xe = edge_over(&a, 1600.0);
+    let xo_e = add_crossover(&mut a, on_edge(e_xe, 1550.0, 0.0), (1550.0, -2.0), on_edge(e_xe, 1650.0, 0.0), (1650.0, 2.0));
+    assert_eq!(a.set_tracks_way(&[xo_w, xo_e], &[0, 0], &[3, 3]), 0, "{}", a.issues());
+    construct_all(&mut a);
+
     // Re-read the diamond after adding stations and branches (splitting edges recompiles TrackIds).
     let d = crossover_diamonds(&a.w.net)[0];
     // Pin slot 1 as the only way W->E on the middle host piece `d.e2` so Line 1 (West -> East) MUST
@@ -160,8 +170,13 @@ fn t5121_s4_non_adjacent_crossover_conflicts_only_crossed_slot() {
     let (ea, eb) = (a.w.net.edge_a[d.e2 as usize] as usize, a.w.net.edge_b[d.e2 as usize] as usize);
     let (east_way, west_way) = if a.w.net.node_x[ea] < a.w.net.node_x[eb] { (1u8, 2u8) } else { (2u8, 1u8) };
     assert_eq!(a.set_tracks_way(&[d.e2, d.e2, d.e2, d.e2], &[0, 1, 2, 3], &[west_way, east_way, west_way, west_way]), 0, "{}", a.issues());
+    let e_west_stub = edge_over(&a, 250.0);
+    let (wa, wb) = (a.w.net.edge_a[e_west_stub as usize] as usize, a.w.net.edge_b[e_west_stub as usize] as usize);
+    let stub_west = if a.w.net.node_x[wa] < a.w.net.node_x[wb] { 2u8 } else { 1u8 };
+    assert_eq!(a.set_tracks_way(&[e_west_stub], &[0], &[stub_west]), 0, "{}", a.issues());
     let d = crossover_diamonds(&a.w.net)[0];
     let l_mid = add_line(&mut a, "Mid", &[st_w, st_e], 6);
+    construct_all(&mut a);
     let mid_uses_slot1 = a.w.svc.lines[l_mid as usize].runs[0].segs.iter().any(|&p| a.w.net.d_track(p.edge()) == d.track2);
     assert!(mid_uses_slot1, "Mid line outbound must use crossed slot 1");
 

@@ -42,9 +42,9 @@ impl Network {
     }
 
     /// The end across node `at` that end `x` carries on onto within a unit: the one track taking its way from connections
-    /// that it connects to; else, where it connects to several (a junction not converted, or what converting one wrote:
-    /// every track across), the i-th track of the one piece across with as many tracks, counted across the node as
-    /// `auto_rank` does. Each must be the other's.
+    /// that it connects to; else, where it connects to several (e.g. a 4-track piece meeting a 4-track piece and a
+    /// different-count branch across), the end on the one piece across with as many tracks (`connector` already limits
+    /// same-count 2+ pieces to rank-to-rank). Each must be the other's.
     fn through(&self, at: &At, x: usize, released: &HashSet<(u32, usize)>) -> Option<usize> {
         let takes = |y: usize| {
             let o = &at.ends[y];
@@ -59,8 +59,7 @@ impl Network {
             let mut ports: Vec<u8> = taking.iter().filter(|&&y| self.edge_recs[at.ends[y].edge as usize].n() == n).map(|&y| at.ends[y].at.port).collect();
             ports.dedup();
             let [port] = ports[..] else { return None };
-            let rank = |y: usize| at.ends.iter().filter(|o| o.at.port == at.ends[y].at.port && o.at.pos < at.ends[y].at.pos).count();
-            taking.into_iter().find(|&y| at.ends[y].at.port == port && rank(y) == rank(x))
+            taking.into_iter().find(|&y| at.ends[y].at.port == port)
         };
         let y = one(x)?;
         (one(y) == Some(x)).then_some(y)

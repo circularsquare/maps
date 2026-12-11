@@ -290,9 +290,10 @@ pub(super) fn effect_rows(rows: &[crate::track::world::LineImpact]) -> Vec<f64> 
 }
 
 impl TrackApi {
-    /// T-4949, T-4914: the pairs a way change needs at the junctions it reaches.
-    /// - Bundles (T-4949): each track of `ops`' pieces whose way changes is paired at each of its ends with every end
-    ///   across that `Auto` connects there (ways aside, as `convert_node` pairs).
+    /// T-4949, T-4914, T-6111: the pairs a way change needs at the junctions it reaches.
+    /// - Bundles: each track of `ops`' pieces whose way changes is paired at each of its ends with the ends across that
+    ///   `Auto` connects there (ways aside, as `convert_node` pairs: rank to rank onto a same-count 2+ piece, every end
+    ///   across onto singles or different-count pieces).
     /// - Singles (T-4914): where One way moves a single track's join to the other track of a 2+ track piece across a
     ///   converted node, move that end's pair to the partner/matching-way track on that piece too.
     pub(super) fn way_conns(&self, ops: &[Op]) -> Vec<Op> {

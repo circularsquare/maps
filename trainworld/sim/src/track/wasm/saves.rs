@@ -76,6 +76,47 @@ fn reroute_against_ways(net: &mut Network, changed: &mut Vec<u32>) {
     }
 }
 
+/// T-6111: whether `path` transitions between different within-port `pos` ranks of two same-count (2+) opposite pieces
+/// at an unconverted 3+-port node (a hidden Auto cross-track move that `auto_rank` now forbids on load).
+fn has_auto_cross_jump(net: &Network, path: &[crate::track::net::PathEntry]) -> bool {
+    for w in path.windows(2) {
+        let (e1, d1) = (crate::track::net::path_edge(w[0]), crate::track::net::path_dir(w[0]));
+        let (e2, d2) = (crate::track::net::path_edge(w[1]), crate::track::net::path_dir(w[1]));
+        if e1 == e2 || !net.edge_ok(e1) || !net.edge_ok(e2) {
+            continue;
+        }
+        let n1 = net.edge_recs[e1 as usize].n();
+        if n1 < 2 || n1 != net.edge_recs[e2 as usize].n() {
+            continue;
+        }
+        let node = if d1 == 0 { net.edge_b[e1 as usize] } else { net.edge_a[e1 as usize] };
+        let node2 = if d2 == 0 { net.edge_a[e2 as usize] } else { net.edge_b[e2 as usize] };
+        if node != node2 || !net.node_ok(node) || !net.conns_at(node).is_empty() || net.node_ports[node as usize].n < 3 {
+            continue;
+        }
+        let p = &net.node_ports[node as usize];
+        let (w1, w2) = (if d1 == 0 { 1 } else { 0 }, if d2 == 0 { 0 } else { 1 });
+        let (Some(p1), Some(p2)) = (p.find(e1, w1), p.find(e2, w2)) else { continue };
+        if p.side[p1] == p.side[p2] {
+            continue;
+        }
+        let (Some(t1), Some(t2)) = (net.entry_track(w[0]), net.entry_track(w[1])) else { continue };
+        let (k1, k2) = (net.track(t1).key, net.track(t2).key);
+        let (Some(s1), Some(s2)) = (net.edge_recs[e1 as usize].slot_of(k1), net.edge_recs[e2 as usize].slot_of(k2)) else { continue };
+        let ends = net.node_ends(node);
+        let rank_of = |edge: u32, w: usize, slot: usize| {
+            let me = ends.iter().find(|x| x.edge == edge && x.w == w && x.slot == slot)?;
+            Some(ends.iter().filter(|x| x.at.port == me.at.port && x.at.pos < me.at.pos).count())
+        };
+        if let (Some(r1), Some(r2)) = (rank_of(e1, w1 as usize, s1 as usize), rank_of(e2, w2 as usize, s2 as usize)) {
+            if r1 != r2 {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     /// T-3647: the save level (the game header's `level`) of the player's game the next `load` opens, so a game
@@ -128,9 +169,31 @@ impl TrackApi {
                 if level <= save::OLD_STATION_WAYS && self.w.net.pin_station_runs() {
                     self.w.reload_with(false, true);
                 }
+                // T-6111: drop old cross-rank pairs once after ports are derived; rail lines that ran before and break
+                // after (or broke on an unconverted 3+-port Auto cross jump) go to `mend_old_cycles` for crossovers.
+                let mut link_broken = vec![];
+                if self.w.net.conns_old {
+                    let was_ok: Vec<u32> = self.rail_lines().filter(|&l| self.w.net.check_line(l).is_ok()).collect();
+                    let auto_jumped: Vec<u32> = self
+                        .rail_lines()
+                        .filter(|&l| {
+                            self.w.net.check_line(l).is_err()
+                                && (has_auto_cross_jump(&self.w.net, self.w.net.line_path(l))
+                                    || self.w.net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| has_auto_cross_jump(&self.w.net, &b.path)))
+                        })
+                        .collect();
+                    if !self.w.net.drop_cross_pairs().is_empty() {
+                        let t = self.w.net.take_touch();
+                        self.w.net.derive(&t);
+                        link_broken.extend(was_ok.into_iter().filter(|&l| self.w.net.check_line(l).is_err()));
+                    }
+                    link_broken.extend(auto_jumped);
+                    link_broken.sort_unstable();
+                    link_broken.dedup();
+                }
                 // (before `reroute_against_ways`, so mid-run reversals at headshunts and switchbacks keep their crossovers)
-                if self.w.net.cycle_lenient || level < save::LOOPS_LEVEL {
-                    self.mend_old_cycles(level < save::LOOPS_LEVEL);
+                if self.w.net.cycle_lenient || level < save::LOOPS_LEVEL || !link_broken.is_empty() {
+                    self.mend_old_cycles(level < save::LOOPS_LEVEL, &link_broken);
                 }
                 let was = self.lines_before_repairs();
                 let mut changed = vec![];
@@ -201,6 +264,10 @@ impl TrackApi {
     /// The lines that ran in the last load's save but that its mend could not give a full cycle: they stop.
     pub fn load_stopped(&self) -> Vec<u32> {
         self.mend.stopped.iter().filter(|x| matches!(x.1, Issue::NoWayBack { .. })).map(|x| x.0).collect()
+    }
+    /// T-6111: the lines that used a hidden cross-track link on an old save and could not be given crossovers on load.
+    pub fn load_stopped_links(&self) -> Vec<u32> {
+        self.mend.stopped_links.clone()
     }
     /// The save's bytes in another frame (`frame_kind` numbers), see `save::convert_frame`. Empty if
     /// the bytes are not a save.

@@ -215,10 +215,10 @@ fn t4826_unjoin_reads_each_joint_by_its_own_ends() {
         let (wx, mx, my) = (piece(&a, node_near(&a, 0.0, 0.0), x), piece(&a, m, x), piece(&a, m, node_near(&a, 6000.0, 0.0)));
         assert!(convert(&mut a, x) && convert(&mut a, m));
         if extra {
-            // a pair M - X's slot 0 with M - Y's slot 0 as well as its slot 1: the way in has a move across tracks
-            let (p, q) = (id_of(&a, mx, 0, m), id_of(&a, my, 0, m));
+            // drop one of the two straight pairs at M so only one track connects across: M is no longer a plain
+            // slot-for-slot continuation, while still obeying R13/I6
             let mut conns = a.w.net.conns_at(m).to_vec();
-            conns.push((p.min(q), p.max(q)));
+            conns.pop();
             a.w.net.set_conns(m, conns);
         }
         (a, wx, mx, my)
@@ -385,7 +385,17 @@ fn t4913_a_double_from_a_crossover_node_skips_its_single() {
     let (mine, theirs, single_id) = (ids(b), ids(east), id_of(&a, single, 0, n));
     let pairs = a.w.net.conns_at(n);
     let with = |x: u32| pairs.iter().filter(move |&&(p, q)| p == x || q == x).map(move |&(p, q)| if p == x { q } else { p });
-    assert!(mine.iter().all(|&m| with(m).count() > 0 && with(m).all(|o| theirs.contains(&o))), "the double joins the half east only: {pairs:?}");
+    assert!(mine.iter().all(|&m| with(m).count() == 1 && with(m).all(|o| theirs.contains(&o))), "each drawn track joins exactly one track of the half east: {pairs:?}");
+    let ends = a.w.net.node_ends(n);
+    let rank_of = |id: u32| {
+        let me = ends.iter().find(|x| x.at.id == id).unwrap();
+        ends.iter().filter(|x| x.at.port == me.at.port && x.at.pos < me.at.pos).count()
+    };
+    for &m in &mine {
+        for o in with(m) {
+            assert_eq!(rank_of(m), rank_of(o), "drawn double pairs rank to rank with half east: {pairs:?}");
+        }
+    }
     assert!(!with(single_id).any(|o| mine.contains(&o)), "and not the crossover's single");
     assert!(moves(&a, n).iter().any(|m| m.0 .0 == b || m.1 .0 == b), "and it connects");
 }

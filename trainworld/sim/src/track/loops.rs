@@ -346,21 +346,27 @@ pub(crate) fn loop_link_ops(net: &Network, nodes: &[u32], doubled: &[u32]) -> Ve
             })
             .collect();
         let existing = net.conns_at(n);
+        // Re-pair track-to-track via `auto` whenever a newly doubled piece meets another 2-track piece across `n`,
+        // dropping any old single-to-double cross-rank pair (e.g. an adjacent passing loop doubled later).
+        let re_pair = |a: u32, b: u32| {
+            a != b
+                && (doubled.contains(&a) || doubled.contains(&b))
+                && net.edge_recs[a as usize].n() == 2
+                && net.edge_recs[b as usize].n() == 2
+        };
         let mut conns: Vec<(u32, u32)> = existing
             .iter()
             .copied()
             .filter(|&(u, v)| {
-                // a pre-existing pair between two newly doubled pieces (e.g. a node station) is re-paired track-to-track
-                // below via `auto`, avoiding diagonals and keeping straight-through alignment even when pieces oppose
                 let ea = ends.iter().find(|x| x.at.id == u).map(|x| x.edge);
                 let eb = ends.iter().find(|x| x.at.id == v).map(|x| x.edge);
-                !matches!((ea, eb), (Some(a), Some(b)) if a != b && doubled.contains(&a) && doubled.contains(&b))
+                !matches!((ea, eb), (Some(a), Some(b)) if re_pair(a, b))
             })
             .collect();
         for a in 0..ids.len() {
             for b in a + 1..ids.len() {
-                let both_doubled = ends[a].edge != ends[b].edge && doubled.contains(&ends[a].edge) && doubled.contains(&ends[b].edge);
-                if !(fresh[a] || fresh[b] || both_doubled) {
+                let re_paired = re_pair(ends[a].edge, ends[b].edge);
+                if !(fresh[a] || fresh[b] || re_paired) {
                     continue;
                 }
                 if p.side[at[a].port as usize] == p.side[at[b].port as usize] || at[a].loose || at[b].loose {
@@ -369,7 +375,7 @@ pub(crate) fn loop_link_ops(net: &Network, nodes: &[u32], doubled: &[u32]) -> Ve
                 let orig = |i: usize| if fresh[i] { old_partner[i] } else { ids[i] };
                 let (oa, ob) = (orig(a), orig(b));
                 let was_connected = oa == 0 || ob == 0 || existing.binary_search(&pair(oa, ob)).is_ok();
-                if was_connected && auto(a, b) {
+                if (was_connected || re_paired) && auto(a, b) {
                     conns.push(pair(ids[a], ids[b]));
                 }
             }

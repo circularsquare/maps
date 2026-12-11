@@ -628,3 +628,134 @@ fn t6118_her_single_used_one_way() {
         assert!(shared, "T6118: SingleTrack res {r} pieces={edges:?} rho={:.3?} has no both-ways or shunt key", cap.rho[r]);
     }
 }
+
+/// T-6111: her Helsinki day-105 save drops `off_track_pairs` on load (including at node 449, without cutting any
+/// through track), mends lines that used hidden cross-track links with crossovers, leaves lines 2, 4 and 17 running,
+/// leaves no same-count multi-track crossing leads or I1/I2/I5 breaks, and drops nothing on reload of its own save.
+/// `T6111_SAVE` names the save (default: `trainworld/T-6111-helsinki-day105.save`).
+#[test]
+fn t6111_her_day105_crossover_nodes() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let path = std::env::var("T6111_SAVE").unwrap_or_else(|_| format!("{root}/T-6111-helsinki-day105.save"));
+    let (level, raw) = save_net(&path).unwrap_or_else(|| panic!("T6111: no save at {path}"));
+    let c = TrackApi::convert_save_frame(&raw, 2);
+    let bytes = if c.is_empty() { raw } else { c };
+    let (raw_net_bytes, _) = super::saves::split_eras(&bytes);
+    let mut before_net = crate::track::save::decode_at(raw_net_bytes, level).expect("decode before load");
+    before_net.touch_all();
+    let t = before_net.take_touch();
+    before_net.derive(&t);
+    let before_conns: Vec<Vec<(u32, u32)>> = (0..before_net.node_count() as u32).map(|n| before_net.conns_at(n).to_vec()).collect();
+    let before_off: Vec<Vec<(u32, u32)>> = (0..before_net.node_count() as u32).map(|n| before_net.off_track_pairs(n)).collect();
+    let before_paths: Vec<(u32, String, Vec<u32>, Vec<u32>)> = (0..before_net.line_count() as u32)
+        .filter(|&l| before_net.line_ok(l) && before_net.line_bus[l as usize].is_none() && before_net.line_ferry[l as usize].is_none())
+        .map(|l| {
+            let fwd: Vec<u32> = before_net.line_path(l).iter().map(|&p| crate::track::net::path_edge(p)).collect();
+            let back: Vec<u32> = before_net.line_back.get(l as usize).and_then(|b| b.as_ref()).map_or(vec![], |b| b.path.iter().map(|&p| crate::track::net::path_edge(p)).collect());
+            (l, before_net.line_name[l as usize].clone(), fwd, back)
+        })
+        .collect();
+
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_load_level(level);
+    assert!(a.load(&bytes), "{path} loads");
+    let net = &a.w.net;
+
+    // Pairs dropped per node, and check every dropped pair was in `before_net.off_track_pairs(n)`.
+    let mut dropped_449 = 0usize;
+    let mut total_dropped = 0usize;
+    for (n, was) in before_conns.iter().enumerate() {
+        let n = n as u32;
+        if !net.node_ok(n) {
+            continue;
+        }
+        let now = net.conns_at(n);
+        let gone: Vec<(u32, u32)> = was.iter().copied().filter(|p| !now.contains(p)).collect();
+        if !gone.is_empty() {
+            eprintln!("T6111 node {n}: dropped {} pairs {gone:?} (kept {})", gone.len(), now.len());
+            if n == 449 {
+                dropped_449 = gone.len();
+            }
+            total_dropped += gone.len();
+            for pr in &gone {
+                assert!(before_off[n as usize].contains(pr), "T6111 node {n}: dropped pair {pr:?} not in off_track_pairs {:?}", before_off[n as usize]);
+            }
+        }
+    }
+    eprintln!("T6111 total dropped pairs: {total_dropped} (node 449: {dropped_449})");
+    assert!(dropped_449 >= 1, "T6111: expected at least one cross pair dropped at node 449");
+
+    // Lines mended / rerouted and lines left broken.
+    let watch = [300u32, 303, 450, 454];
+    let near = |edges: &[u32]| -> Vec<(u32, Vec<u32>)> {
+        watch.iter().filter_map(|&wn| {
+            let hit: Vec<u32> = edges.iter().copied().filter(|&e| net.edge_ok(e) && (net.edge_a[e as usize] == wn || net.edge_b[e as usize] == wn)).collect();
+            (!hit.is_empty()).then_some((wn, hit))
+        }).collect()
+    };
+    let mut broken = vec![];
+    for (l, name, old_fwd, old_back) in &before_paths {
+        let new_fwd: Vec<u32> = net.line_path(*l).iter().map(|&p| crate::track::net::path_edge(p)).collect();
+        let new_back: Vec<u32> = net.line_back.get(*l as usize).and_then(|b| b.as_ref()).map_or(vec![], |b| b.path.iter().map(|&p| crate::track::net::path_edge(p)).collect());
+        if new_fwd != *old_fwd || new_back != *old_back {
+            eprintln!(
+                "T6111 rerouted line {l} ({name}): broken={} old_fwd_near={:?} new_fwd_near={:?} old_back_near={:?} new_back_near={:?}",
+                net.line_broken[*l as usize],
+                near(old_fwd),
+                near(&new_fwd),
+                near(old_back),
+                near(&new_back),
+            );
+        }
+        if net.line_broken[*l as usize] {
+            broken.push((*l, name.clone()));
+        }
+    }
+    let stopped_links = a.load_stopped_links();
+    eprintln!("T6111 mended={:?} stopped_links={stopped_links:?} broken_rail({}): {broken:?}", a.load_mended(), broken.len());
+    for wanted in ["Line 2", "Line 4", "Line 17"] {
+        let found: Vec<(u32, bool)> = before_paths
+            .iter()
+            .filter(|(_, name, _, _)| name == wanted)
+            .map(|(l, _, _, _)| (*l, net.line_broken[*l as usize]))
+            .collect();
+        assert!(!found.is_empty(), "T6111: expected rail line named {wanted}");
+        for (l, is_broken) in found {
+            assert!(!is_broken, "T6111: line {l} ({wanted}) ended broken after load");
+        }
+    }
+    assert!(stopped_links.is_empty(), "T6111: load_stopped_links non-empty: {stopped_links:?}");
+
+    // No `Lead` whose `piece` and `single` both have the same track count of 2+.
+    let all_edges: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).collect();
+    let cross_leads: Vec<_> = net
+        .leads_at(&all_edges)
+        .into_iter()
+        .filter(|lead| {
+            let np = net.edge_tracks[lead.piece as usize];
+            let ns = net.edge_tracks[lead.single as usize];
+            np >= 2 && np == ns
+        })
+        .collect();
+    eprintln!("T6111 same-count 2+ leads: {}", cross_leads.len());
+    assert!(cross_leads.is_empty(), "T6111: found same-count multi-track leads: {cross_leads:?}");
+
+    let breaks = load_breaks(&a);
+    eprintln!("T6111 I1/I2/I5 breaks: {}", breaks.len());
+    for b in &breaks {
+        eprintln!("  {b}");
+    }
+    assert!(breaks.is_empty(), "T6111: breaks on her day-105 save: {breaks:?}");
+
+    // Reloading its own save drops nothing.
+    let saved = a.save();
+    let mut b = TrackApi::new(-73.985, 40.758, true);
+    assert!(b.load(&saved), "reloaded save loads");
+    let before_re = a.w.net.node_count();
+    assert_eq!(b.w.net.node_count(), before_re);
+    for n in 0..before_re as u32 {
+        if a.w.net.node_ok(n) && b.w.net.node_ok(n) {
+            assert_eq!(b.w.net.conns_at(n), a.w.net.conns_at(n), "T6111 reload changed conns at node {n}");
+        }
+    }
+}

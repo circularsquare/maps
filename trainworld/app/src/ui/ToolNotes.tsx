@@ -1,7 +1,7 @@
 // Tool hints/messages at the map's bottom left; confirmations in a centered modal.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { ask, exactRowAdd, legacyPromptPending, lineDraft, loopTap, platformButtons, selection, tool, trackGhostRefusal, turnbackNoticePending, viaTap, VIDEO } from "../game/ui";
+import { ask, exactRowAdd, legacyPromptPending, lineDraft, linkNoticePending, loopTap, platformButtons, selection, tool, trackGhostRefusal, turnbackNoticePending, viaTap, VIDEO } from "../game/ui";
 import { edit, linesByNum, notice, say, stationNames, stationsById, world } from "../game/world";
 import { choosing, startup } from "../game/loading";
 import { savesOpen } from "./SavesPanel";
@@ -200,6 +200,7 @@ function Notice() {
 export function ToolNotes() {
   const pending = legacyPromptPending.value;
   const stopped = turnbackNoticePending.value;
+  const stoppedLinks = linkNoticePending.value;
   const ready = startup.value === "ready" && !choosing.value && !savesOpen.value && !ask.value;
   const w = world.value;
   useEffect(() => {
@@ -209,6 +210,13 @@ export function ToolNotes() {
       const byNum = linesByNum(w);
       const lines = stopped.map((id) => byNum.get(id)).filter((l): l is NonNullable<typeof l> => !!l).map((l) => ({ line: l.num, text: l.name }));
       if (lines.length) ask.value = { text: t("toolNotes.turnbackLoadNotice"), no: t("modal.close"), plain: true, lines };
+      return;
+    }
+    if (stoppedLinks.length) {
+      linkNoticePending.value = [];
+      const byNum = linesByNum(w);
+      const lines = stoppedLinks.map((id) => byNum.get(id)).filter((l): l is NonNullable<typeof l> => !!l).map((l) => ({ line: l.num, text: l.name }));
+      if (lines.length) ask.value = { text: t("toolNotes.linkLoadNotice"), no: t("modal.close"), plain: true, lines };
       return;
     }
     if (!pending) return;

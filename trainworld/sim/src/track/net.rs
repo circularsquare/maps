@@ -1441,6 +1441,9 @@ pub struct Network {
     /// T-5729: whether an older save below `save::BALLOON_LEVEL` still needs `line_balloon` filled once from
     /// `lap_kind` on its first derive. Never saved.
     pub balloons_old: bool,
+    /// T-6111: whether a save or clip below `save::TRACK_FOR_TRACK_LEVEL` still needs `drop_cross_pairs` run once
+    /// after its first derive. Never saved.
+    pub conns_old: bool,
     /// T-4864: pending geometry moves for constructed track and stations, held until Construct (`LMP1`).
     pub move_plan: move_plan::MovePlan,
 }

@@ -313,7 +313,7 @@ impl Network {
     /// that do not meet across a node gets one lead from the one track's end along the other's piece:
     /// - a single's end gets a lead along the straightest wider piece across to each track its moves reach there
     ///   whose end is drawn apart from it;
-    /// - between two tracks of multi-track pieces (an old save's junction), the lead runs along the piece of the end
+    /// - between two tracks of multi-track pieces of different counts, the lead runs along the piece of the end
     ///   more tracks reach (fan-in; the higher piece end on a tie), so each move is drawn once.
     pub fn leads_at(&self, pieces: &[u32]) -> Vec<Lead> {
         let mut nodes: Vec<u32> = pieces.iter().filter(|&&e| self.edge_ok(e)).flat_map(|&e| [self.edge_a[e as usize], self.edge_b[e as usize]]).collect();

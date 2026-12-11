@@ -1,9 +1,10 @@
 //! T-4826 (track rework, notes/T-4826.md): which track meets which at a node. Each track end has an id of its own
 //! (`TrackRec::end`, 0 none) and a node holds pairs of them (`Network::node_conns`, set whole by `Op::Conns`): a move
 //! through the node runs from a track arriving on one end to a track leaving on its pair. An end with no id, or a
-//! node never converted, meets the ends across by `Auto`'s rule (`auto_rank`), so a save from before them loads the
-//! same by construction. The first edit at a junction converts it (`convert_node`): every end gets an id and the pairs
-//! are what `Auto` connects there, so the edit starts from today's behaviour and changes only what it means to.
+//! node never converted, meets the ends across by `Auto`'s rule (`auto_rank`: two pieces of the same track count of 2+
+//! on opposite sides meet track for track at any node, whatever else meets there). The first edit at a junction converts
+//! it (`convert_node`): every end gets an id and the pairs are what `Auto` connects there, so the edit starts from
+//! today's behaviour and changes only what it means to.
 //!
 //! Ids are never reused (`Network::next_end`), so a pair naming an end that is gone is inert: delete, undo and a batch
 //! in any order need no carrying, and such pairs are left out when a save is written (`live_conns`).
@@ -97,6 +98,25 @@ fn pair(a: u32, b: u32) -> (u32, u32) {
     (a.min(b), a.max(b))
 }
 
+/// Indices of `items` ordered by ascending lateral position `pos`.
+fn order_by_pos<T>(items: &[T], pos: impl Fn(&T) -> f64) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..items.len()).collect();
+    order.sort_by(|&a, &b| pos(&items[a]).total_cmp(&pos(&items[b])));
+    order
+}
+
+/// Within-port `pos` rank of every track end (all tracks of each port, loose and linked included).
+fn port_ranks(ports: usize, ends: &[EndAt]) -> Vec<usize> {
+    let mut rank = vec![usize::MAX; ends.len()];
+    for port in 0..ports as u8 {
+        let on: Vec<usize> = (0..ends.len()).filter(|&a| ends[a].port == port).collect();
+        for (r, o) in order_by_pos(&on, |&a| ends[a].pos as f64).into_iter().enumerate() {
+            rank[on[o]] = r;
+        }
+    }
+    rank
+}
+
 impl Network {
     /// Node `n`'s pairs of track end ids, the lower first, sorted.
     pub fn conns_at(&self, n: u32) -> &[(u32, u32)] {
@@ -152,21 +172,38 @@ impl Network {
         out
     }
 
-    /// 01-model "Node" 1 (T-4757): at a plain joint (two pieces end to end) each track carries on only onto its own, the
-    /// i-th across the node onto the i-th, whatever ways the tracks run. Of one count every track (slot i carries on as
-    /// slot i); of two counts (double meeting 4 tracks) the tracks that connect across (not loose, not linked) where both
-    /// pieces have as many. The rank of each end across its port, none where the node is no plain joint or the counts
-    /// differ: `Auto` then connects every end across, joins and leads deciding.
+    /// Whether `ends[a]` and `ends[b]` belong to two distinct pieces with the same track count of 2 or more on opposite
+    /// sides of `p` and have different within-port `pos` ranks.
+    fn is_same_count_cross(&self, p: &Ports, ends: &[EndAt], ranks: &[usize], a: usize, b: usize) -> bool {
+        let (pa, pb) = (ends[a].port as usize, ends[b].port as usize);
+        let (ea, eb) = (p.end[pa] >> 1, p.end[pb] >> 1);
+        if ea == eb || p.side[pa] == p.side[pb] {
+            return false;
+        }
+        let na = self.edge_recs[ea as usize].n();
+        na >= 2 && na == self.edge_recs[eb as usize].n() && ranks[a] != ranks[b]
+    }
+
+    /// R13 (T-4757, T-6111): within-port `pos` rank of each end for `Auto`'s connections.
+    /// - At a plain joint (two pieces end to end): each track carries on only onto its own rank, whatever ways the
+    ///   tracks run. Of one count every track; of two counts (e.g. double meeting 4 tracks) the tracks that connect
+    ///   across (not loose, not linked) where both pieces have as many; otherwise `None` (every end across connects).
+    /// - At a node of 3+ ports: every port's tracks are ranked by `pos`, and any two pieces of the same track count of
+    ///   2+ on opposite sides connect only rank to rank; singles and different-count pairs connect across as before.
     fn auto_rank(&self, p: &Ports, ends: &[EndAt]) -> Option<Vec<usize>> {
+        if p.n >= 3 {
+            return Some(port_ranks(p.n as usize, ends));
+        }
         (p.n == 2 && p.side[0] != p.side[1] && p.end[0] >> 1 != p.end[1] >> 1).then(|| {
-            let all = self.edge_recs[(p.end[0] >> 1) as usize].n() == self.edge_recs[(p.end[1] >> 1) as usize].n();
+            if self.edge_recs[(p.end[0] >> 1) as usize].n() == self.edge_recs[(p.end[1] >> 1) as usize].n() {
+                return Some(port_ranks(2, ends));
+            }
             let mut rank = vec![usize::MAX; ends.len()];
             let mut counts = [0usize; 2];
             for port in 0..2u8 {
-                let mut on: Vec<usize> = (0..ends.len()).filter(|&a| ends[a].port == port && (all || !ends[a].loose && !ends[a].linked)).collect();
-                on.sort_by(|&a, &b| ends[a].pos.total_cmp(&ends[b].pos));
-                for (r, &a) in on.iter().enumerate() {
-                    rank[a] = r;
+                let on: Vec<usize> = (0..ends.len()).filter(|&a| ends[a].port == port && !ends[a].loose && !ends[a].linked).collect();
+                for (r, o) in order_by_pos(&on, |&a| ends[a].pos as f64).into_iter().enumerate() {
+                    rank[on[o]] = r;
                 }
                 counts[port as usize] = on.len();
             }
@@ -181,10 +218,10 @@ impl Network {
     pub(crate) fn connector<'a>(&'a self, n: u32, p: &Ports, ends: &'a [EndAt], explicit: bool) -> impl Fn(usize, usize) -> bool + 'a {
         let rank = self.auto_rank(p, ends);
         let pairs = if explicit { self.conns_at(n) } else { &[] };
-        let side = p.side;
+        let p = *p;
         move |a, b| {
             let (x, y) = (&ends[a], &ends[b]);
-            if side[x.port as usize] == side[y.port as usize] || x.loose || y.loose {
+            if p.side[x.port as usize] == p.side[y.port as usize] || x.loose || y.loose {
                 return false;
             }
             if explicit && x.id != 0 && y.id != 0 {
@@ -193,8 +230,95 @@ impl Network {
             if x.linked || y.linked {
                 return false;
             }
+            if p.n >= 3 {
+                return !rank.as_ref().is_some_and(|r| self.is_same_count_cross(&p, ends, r, a, b));
+            }
             rank.as_ref().is_none_or(|r| r[a] != usize::MAX && r[a] == r[b])
         }
+    }
+
+    /// T-6111 (R13, I6): stored pairs at node `n` that break the same-count (2+) track-for-track rule: between any two
+    /// distinct pieces with the same track count of 2+ on opposite sides of `n`, their meetings (`connector(.., true)`)
+    /// must be 1-to-1 and in within-port `pos` order (no track meets two of the other's, and no two meetings cross).
+    /// Returns the stored pairs between unequal ranks for every piece pair that breaks it, sorted and deduped.
+    pub fn off_track_pairs(&self, n: u32) -> Vec<(u32, u32)> {
+        if !self.node_ok(n) {
+            return vec![];
+        }
+        let p = &self.node_ports[n as usize];
+        if p.n < 2 {
+            return vec![];
+        }
+        let ends = self.node_ends(n);
+        let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
+        let ranks = port_ranks(p.n as usize, &at);
+        let connect = self.connector(n, p, &at, true);
+        let pairs = self.conns_at(n);
+        let mut out = vec![];
+        for pa in 0..p.n as usize {
+            let ea = p.end[pa] >> 1;
+            if !self.edge_ok(ea) {
+                continue;
+            }
+            let na = self.edge_recs[ea as usize].n();
+            if na < 2 {
+                continue;
+            }
+            for pb in pa + 1..p.n as usize {
+                let eb = p.end[pb] >> 1;
+                if ea == eb || p.side[pa] == p.side[pb] || !self.edge_ok(eb) || self.edge_recs[eb as usize].n() != na {
+                    continue;
+                }
+                let mut meets = vec![];
+                for a in (0..at.len()).filter(|&a| at[a].port as usize == pa) {
+                    for b in (0..at.len()).filter(|&b| at[b].port as usize == pb) {
+                        if connect(a, b) {
+                            meets.push((a, b));
+                        }
+                    }
+                }
+                let broken = (0..meets.len()).any(|i| {
+                    let (a1, b1) = meets[i];
+                    (i + 1..meets.len()).any(|j| {
+                        let (a2, b2) = meets[j];
+                        a1 == a2 || b1 == b2 || (ranks[a1] < ranks[a2]) != (ranks[b1] < ranks[b2])
+                    })
+                });
+                if !broken {
+                    continue;
+                }
+                for &(a, b) in &meets {
+                    if ranks[a] != ranks[b] && at[a].id != 0 && at[b].id != 0 {
+                        let pr = pair(at[a].id, at[b].id);
+                        if pairs.binary_search(&pr).is_ok() {
+                            out.push(pr);
+                        }
+                    }
+                }
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    /// T-6111: where `conns_old` (a save or clip below `save::TRACK_FOR_TRACK_LEVEL`), drop `off_track_pairs` at every
+    /// node once after ports are derived, returning the nodes whose pairs changed.
+    pub fn drop_cross_pairs(&mut self) -> Vec<u32> {
+        if !std::mem::take(&mut self.conns_old) {
+            return vec![];
+        }
+        let mut changed = vec![];
+        for n in 0..self.node_count() as u32 {
+            let bad = self.off_track_pairs(n);
+            if bad.is_empty() {
+                continue;
+            }
+            let kept: Vec<(u32, u32)> = self.conns_at(n).iter().copied().filter(|p| !bad.contains(p)).collect();
+            self.set_conns(n, kept);
+            changed.push(n);
+        }
+        changed
     }
 
     /// What converting node `n` would change, from `next` on for new ids (raised past those it takes), or none where
@@ -728,18 +852,25 @@ impl Network {
     }
 }
 
-/// T-4913 (03-tools: a branch joins the same-way track nearest it): the pairs from each drawn track end at a node to the
-/// tracks across it joins, every end with an id. Each drawn track pairs with the nearest track across arriving and the
-/// nearest leaving, whatever way it runs itself, so the compile's moves follow its way as it is (one way: the same-way
-/// track nearest it, so a single carries on the one track its join picks) and as it may later be (two ways, as a station
-/// at a branch's end makes it: a single's lead to the other track too, wiki "Single-lead junctions"; a One way, a
-/// Reverse). When two or more piece ends (ports) lie across the node (e.g. a 4-port tangent X junction, T-4860), each
-/// drawn track pairs per port across. Places across a port are read from its middle, the drawn tracks moved toward
-/// `lean` (+1 left, -1 right, looking out along them; 0 none) as far as that port's tracks reach, so a double leaving 4
-/// tracks to the left takes the two left ones. Of two equally near, the one toward `lean`, else nearer the running side.
-/// Loose ends, and a crossover's single (`MeetEnd::onto`), take no pair.
+/// T-4913 / T-6111 (03-tools: a branch joins the same-way track nearest it): the pairs from each drawn track end at a
+/// node to the tracks across it joins, every end with an id. Where the drawn ends on a side and a port group across
+/// have the same count of 2 or more, they pair 1-to-1 in lateral `pos` order (track for track, R13). For different
+/// counts, each drawn track pairs with the nearest track across arriving and the nearest leaving (or for a single onto
+/// a 2+ piece, the single nearest track), whatever way it runs itself. When two or more piece ends (ports) lie across
+/// the node (e.g. a 4-port tangent X junction, T-4860), each drawn track pairs per port across (unless merging equal
+/// total counts of 3+ across multiple ports, T-5186). Places across a port are read from its middle, the drawn tracks
+/// moved toward `lean` (+1 left, -1 right, looking out along them; 0 none) as far as that port's tracks reach, so a
+/// double leaving 4 tracks to the left takes the two left ones. Of two equally near, the one toward `lean`, else nearer
+/// the running side. Loose ends, and a crossover's single (`MeetEnd::onto`), take no pair.
 pub fn nearest_pairs(ends: &[MeetEnd], lean: f64, right_hand: bool) -> Vec<(u32, u32)> {
     let mut out = vec![];
+    let pair_by_pos = |out: &mut Vec<(u32, u32)>, a: &[&MeetEnd], b: &[&MeetEnd]| {
+        let oa = order_by_pos(a, |x| x.pos);
+        let ob = order_by_pos(b, |x| x.pos);
+        for (i, j) in oa.into_iter().zip(ob) {
+            out.push(pair(a[i].id, b[j].id));
+        }
+    };
     for side in 0..2u8 {
         let mine: Vec<&MeetEnd> = ends.iter().filter(|x| x.drawn && x.side == side).collect();
         let across: Vec<&MeetEnd> = ends.iter().filter(|y| !y.drawn && y.side != side && !y.loose && !y.onto).collect();
@@ -747,7 +878,6 @@ pub fn nearest_pairs(ends: &[MeetEnd], lean: f64, right_hand: bool) -> Vec<(u32,
             continue;
         }
         let span = |v: &[&MeetEnd]| v.iter().fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(x.pos), hi.max(x.pos)));
-        let (ml, mh) = span(&mine);
         // (`pos` grows to the left of the node's heading, along which side 1 leaves)
         let out_sign = if side == 1 { 1.0 } else { -1.0 };
         let prefer = out_sign * if lean != 0.0 { lean } else if right_hand { -1.0 } else { 1.0 };
@@ -757,36 +887,51 @@ pub fn nearest_pairs(ends: &[MeetEnd], lean: f64, right_hand: bool) -> Vec<(u32,
         // T-5186: merging multiple pieces side by side into a bundle of equal total tracks (e.g. two doubles into a
         // 4-track bundle) pairs them 1-to-1 in lateral order so incoming directions are preserved without crossings.
         if mine.len() >= 3 && ports.len() >= 2 && across.len() == mine.len() {
-            let mut m = mine;
-            let mut a = across;
-            m.sort_by(|x, y| x.pos.total_cmp(&y.pos));
-            a.sort_by(|x, y| x.pos.total_cmp(&y.pos));
-            for (x, y) in m.iter().zip(a.iter()) {
-                out.push(pair(x.id, y.id));
-            }
+            pair_by_pos(&mut out, &mine, &across);
             continue;
         }
-        for port in ports {
-            let group: Vec<&MeetEnd> = across.iter().copied().filter(|y| y.port == port).collect();
-            let (al, ah) = span(&group);
-            let room = ((ah - al) - (mh - ml)).max(0.0) / 2.0;
-            let shift = (al + ah) / 2.0 - (ml + mh) / 2.0 + out_sign * lean * room;
-            for x in &mine {
-                let at = x.pos + shift;
-                let nearest = |fits: &dyn Fn(&MeetEnd) -> bool| {
-                    group.iter().filter(|y| fits(y)).min_by(|a, b| {
-                        let (da, db) = ((a.pos - at).abs(), (b.pos - at).abs());
-                        if (da - db).abs() < 1e-3 { (b.pos * prefer).total_cmp(&(a.pos * prefer)) } else { da.total_cmp(&db) }
-                    })
-                };
-                // T-5121: single track drawn onto a piece of 2+ tracks joins only the one track nearest its pick,
-                // never both tracks of a double (no automatic single-lead crossover; Edit stops places crossovers).
-                if mine.len() == 1 && group.len() >= 2 {
-                    if let Some(y) = nearest(&|_| true) {
-                        out.push(pair(x.id, y.id));
+        let mut mine_ports: Vec<u8> = mine.iter().map(|x| x.port).collect();
+        mine_ports.sort_unstable();
+        mine_ports.dedup();
+        for mport in mine_ports {
+            let mgroup: Vec<&MeetEnd> = mine.iter().copied().filter(|x| x.port == mport).collect();
+            let (ml, mh) = span(&mgroup);
+            for &port in &ports {
+                let port_all: Vec<&MeetEnd> = ends.iter().filter(|y| !y.drawn && y.side != side && !y.onto && y.port == port).collect();
+                if mgroup.len() >= 2 && port_all.len() == mgroup.len() {
+                    let oa = order_by_pos(&mgroup, |x| x.pos);
+                    let ob = order_by_pos(&port_all, |x| x.pos);
+                    for (i, j) in oa.into_iter().zip(ob) {
+                        if !mgroup[i].loose && !port_all[j].loose {
+                            out.push(pair(mgroup[i].id, port_all[j].id));
+                        }
                     }
-                } else {
-                    out.extend([nearest(&|y| y.leave), nearest(&|y| y.arrive)].into_iter().flatten().map(|y| pair(x.id, y.id)));
+                    continue;
+                }
+                let group: Vec<&MeetEnd> = across.iter().copied().filter(|y| y.port == port).collect();
+                if group.is_empty() {
+                    continue;
+                }
+                let (al, ah) = span(&group);
+                let room = ((ah - al) - (mh - ml)).max(0.0) / 2.0;
+                let shift = (al + ah) / 2.0 - (ml + mh) / 2.0 + out_sign * lean * room;
+                for x in &mgroup {
+                    let at = x.pos + shift;
+                    let nearest = |fits: &dyn Fn(&MeetEnd) -> bool| {
+                        group.iter().filter(|y| fits(y)).min_by(|a, b| {
+                            let (da, db) = ((a.pos - at).abs(), (b.pos - at).abs());
+                            if (da - db).abs() < 1e-3 { (b.pos * prefer).total_cmp(&(a.pos * prefer)) } else { da.total_cmp(&db) }
+                        })
+                    };
+                    // T-5121: single track drawn onto a piece of 2+ tracks joins only the one track nearest its pick,
+                    // never both tracks of a double (no automatic single-lead crossover; Edit stops places crossovers).
+                    if mgroup.len() == 1 && group.len() >= 2 {
+                        if let Some(y) = nearest(&|_| true) {
+                            out.push(pair(x.id, y.id));
+                        }
+                    } else {
+                        out.extend([nearest(&|y| y.leave), nearest(&|y| y.arrive)].into_iter().flatten().map(|y| pair(x.id, y.id)));
+                    }
                 }
             }
         }

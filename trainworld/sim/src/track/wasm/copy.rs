@@ -159,6 +159,10 @@ impl TrackApi {
         src.touch_all();
         let t = src.take_touch();
         src.derive(&t);
+        if !src.drop_cross_pairs().is_empty() {
+            let t = src.take_touch();
+            src.derive(&t);
+        }
         if src.faces_old {
             src.faces_onto_pieces();
         }

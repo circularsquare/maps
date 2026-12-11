@@ -14,6 +14,8 @@ pub(crate) struct MendOut {
     pub mended: Vec<u32>,
     /// The lines it could not mend, which stop, and why.
     pub stopped: Vec<(u32, Issue)>,
+    /// T-6111: lines broken by dropping old cross-track links that could not be mended with crossovers, which stop.
+    pub stopped_links: Vec<u32>,
 }
 
 /// Every line's trains, rates and departures as loaded, put back after the mend so each line runs what it was saved
@@ -56,24 +58,32 @@ fn pins(d: &LineData) -> Vec<RunStop> {
 impl TrackApi {
     /// Close the load's lenient window, and mend each line that ran under it (including `NoWayBack` lines whose
     /// old save had no stored return and no partner lookup) but closes no cycle now (Option A), plus (`mend_loops`)
-    /// any loop whose lap does not close (I1). The window is closed whatever happens.
-    pub(super) fn mend_old_cycles(&mut self, mend_loops: bool) {
+    /// any loop whose lap does not close (I1), plus (`link_broken`, T-6111) lines broken by dropping old cross-track
+    /// links. The window is closed whatever happens.
+    pub(super) fn mend_old_cycles(&mut self, mend_loops: bool, link_broken: &[u32]) {
         let net = &mut self.w.net;
         let lenient = std::mem::replace(&mut net.cycle_lenient, false);
         let net = &self.w.net;
         let ran = |l: u32| !net.line_broken[l as usize] || matches!(net.check_line(l), Err(Issue::NoWayBack { .. }));
         let open_lap = |l: u32| mend_loops && !net.line_broken[l as usize] && !net.line_path(l).is_empty()
             && crate::track::net::stops_closed(net.line_stops(l)) && !self.runs_join(l);
-        let m: Vec<u32> = self.rail_lines().filter(|&l| (lenient && ran(l) && net.check_line(l).is_err()) || open_lap(l)).collect();
+        let m: Vec<u32> = self.rail_lines().filter(|&l| (lenient && ran(l) && net.check_line(l).is_err()) || open_lap(l) || link_broken.contains(&l)).collect();
         if m.is_empty() {
             return;
         }
         let fleet = SavedFleet::of(net);
-        self.mend.mended = self.mend_cycles(&m);
+        self.mend.mended = self.mend_cycles(&m, link_broken);
         fleet.restore(&mut self.w.net);
         self.reload_as_saved();
         let net = &self.w.net;
-        self.mend.stopped = m.iter().filter(|&&l| net.line_broken[l as usize]).filter_map(|&l| Some((l, net.check_line(l).err()?))).collect();    }
+        self.mend.stopped_links = link_broken.iter().copied().filter(|&l| net.line_broken[l as usize]).collect();
+        self.mend.stopped = m
+            .iter()
+            .copied()
+            .filter(|&l| !link_broken.contains(&l) && net.line_broken[l as usize])
+            .filter_map(|l| Some((l, net.check_line(l).err()?)))
+            .collect();
+    }
 
     /// Derive everything again keeping the rates and departures as they stand, as `TrackWorld::reslot` does.
     fn reload_as_saved(&mut self) {
@@ -85,18 +95,26 @@ impl TrackApi {
     /// Mend `lines` in id order (a crossover laid for one is existing track for the next): each line's cycle crossovers
     /// laid built like their hosts and its runs written as its cheapest cycle, kept where the line then passes the
     /// strict check and every line on a piece it split passes as before, else rolled back. The lines mended.
-    pub(super) fn mend_cycles(&mut self, lines: &[u32]) -> Vec<u32> {
+    pub(super) fn mend_cycles(&mut self, lines: &[u32], link_broken: &[u32]) -> Vec<u32> {
         let n = self.w.net.line_count() as u32;
         // (the lines that pass the strict check now: none of `lines` until it is mended)
         let mut ok: Vec<bool> = (0..n).map(|l| self.w.net.line_ok(l) && !self.w.net.line_broken[l as usize] && !lines.contains(&l)).collect();
-        lines.iter().copied().filter(|&l| self.mend_one(l, &mut ok)).collect()
+        lines
+            .iter()
+            .copied()
+            .filter(|&l| {
+                let mid = if link_broken.contains(&l) { MidRun::UntilClosed } else { MidRun::Never };
+                self.mend_one(l, &mut ok, mid)
+            })
+            .collect()
     }
 
     /// Lay line `l`'s cycle crossovers and write its runs as that cycle, kept where `l` then passes the strict check
     /// and every line of `ok` on a piece it split still passes, else rolled back. Whether it was kept.
-    fn mend_one(&mut self, l: u32, ok: &mut [bool]) -> bool {
+    fn mend_one(&mut self, l: u32, ok: &mut [bool], mid: MidRun) -> bool {
         let mut laid = Laid::default();
-        let _ = self.lay_line(l, true, MidRun::Never, false, &mut laid);        let net = &self.w.net;
+        let _ = self.lay_line(l, true, mid, false, &mut laid);
+        let net = &self.w.net;
         let on_new = |x: u32| {
             let back = net.line_back[x as usize].as_ref().map_or(&[][..], |b| &b.path[..]);
             net.line_path(x).iter().chain(back).any(|&p| laid.edges.contains(&path_edge(p)))

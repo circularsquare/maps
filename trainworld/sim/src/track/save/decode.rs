@@ -76,6 +76,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     net.axes_old = level < super::AXIS_LEVEL;
     net.faces_old = level < super::FACE_LEVEL;
     net.balloons_old = level < super::BALLOON_LEVEL;
+    net.conns_old = level < super::TRACK_FOR_TRACK_LEVEL;
     let n_lines = r.ux()?;
     let (mut dead_node, mut dead_edge) = (None, None);
     for _ in 0..n_lines {

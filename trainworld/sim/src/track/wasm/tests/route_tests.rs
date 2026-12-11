@@ -98,10 +98,21 @@ fn stop_tiers_follow_the_line_tool() {
             assert_eq!(a.set_tracks_way(&[be, be], &[0, 1], &[3, 3]), 0, "{}", a.issues());
         }
     }
-    // T-5414: real loops only — turning back at A on its eastbound track without changing track choice at D.
+    // T-5414 / T-6111: real loops only — turning back at A on its eastbound track without changing track choice at D,
+    // keeping the A-B main eastbound track two-way so [A, B] needs no turnback crossover in prev_app, and laying a
+    // crossover east of A so westbound returns from C/Y can reach A's eastbound track without splitting prev_app.
     if let Some((ae, _)) = a.w.net.anchor_of(first) {
         if let Some(s) = a.w.net.slot_ways(ae).iter().position(|&w| w == crate::track::compile::WAY_AB) {
             assert_eq!(a.set_tracks_way(&[ae], &[s as u8], &[3]), 0, "{}", a.issues());
+        }
+        a.set_route_join(&[1400.0, -2.0, 1600.0, 2.0]);
+        assert_eq!(a.add_route(&[2.0, ae as f64, 1400.0, 0.0, 0.0, 2.0, ae as f64, 1600.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+        a.set_route_join(&[]);
+    }
+    for mx in [3000.0, 4250.0] {
+        let me = on_main(&a, mx) as u32;
+        if let Some(s) = a.w.net.slot_ways(me).iter().position(|&w| w == crate::track::compile::WAY_AB) {
+            assert_eq!(a.set_tracks_way(&[me], &[s as u8], &[3]), 0, "{}", a.issues());
         }
     }
     let between = station(&mut a, 3000.0, 0.0, "M");

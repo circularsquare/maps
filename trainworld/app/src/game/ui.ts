@@ -391,6 +391,8 @@ export const ask = signal<AskPrompt | null>(null);
 export const legacyPromptPending = signal(false);
 /** T-5414: pre-v0.5 save loaded with lines that could not turn back on existing track; once ready, show a one-time notice. */
 export const turnbackNoticePending = signal<number[]>([]);
+/** T-6111: older save loaded with lines that changed track without a crossover and could not be given one; once ready, show a one-time notice. */
+export const linkNoticePending = signal<number[]>([]);
 /** The selected line whose stops the map tool is editing. */
 export const lineDraft = signal<{ line: number | null; stops: number[] }>({ line: null, stops: [] });
 /** T-5143, T-5175: an exact-stops row waiting for a map click: a stop or waypoint added after row `index` (of `n` rows then), targeting `(afterRun, afterHop, afterFrom, afterTo)`. */
