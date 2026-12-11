@@ -51,9 +51,9 @@ wherever docs/orchestrator.md, orchestrator-ref.md or `/handoff` say "handoff.md
 - No tooling tasks unless she asks: a repeat failure goes to her with the general fix you would file.
 - A country whose fit can't get near its census goes to her; no automatic local exception (her 12-07).
 - Any fit lever weighs a commute by distance only, never by whether it crosses a zone line (her 12-08 16:25).
-- Before queueing or lifting a country's rebuild, find every other queued job on the same rows, held ones too, and
-  fold them into one rebuild; a job held for her look goes to her first so it can ride along (her 12-10, after
-  Russia's census missed the Kurils rebuild and Russia had to rebuild twice).
+- A job held for her look that shares rows with one you queue or lift goes to her first, so it can ride along
+  (`folded_into`); `rebuildq.py check` and the runner refuse every other overlap between unstarted jobs (overlaps with
+  a job already running are let through, T-6161).
 - Rebuild work across several countries is one task per country (her 12-10, splitting T-3033), so each lands and
   closes on its own and the launch retry limit counts real retries.
 

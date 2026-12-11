@@ -41,6 +41,12 @@ class Sweep(unittest.TestCase):
         self.assertEqual(list(self.got([job], {"j": {"status": "done"}})), ["a"])
         self.assertEqual(list(self.got([{"id": "k", "cmd": PY + ["join"]}])), ["a"])
 
+    def test_folded_job_skipped_and_explicit_rows_kept(self):
+        folded = {"id": "b", "cmd": PY + ["run", "--rows", "r1"], "folded_into": "a"}
+        self.assertEqual(list(self.got([folded])), ["a"])
+        kit = {"id": "k", "cmd": ["powershell", "-File", "kit.ps1"], "rows": ["r1"]}
+        self.assertEqual(self.got([kit]), {})
+
     def test_run_with_no_rows_named_keeps_everything(self):
         self.assertEqual(self.got([{"id": "j", "cmd": PY + ["run", "--limit", "5"]}]), {})
 

@@ -664,5 +664,223 @@ class DirectMessages(unittest.TestCase):
         self.assertEqual(rebuildq.STATE.read_text(encoding="utf-8"), raw)
 
 
+class RowOverlap(unittest.TestCase):
+    """T-6161: check and tick refuse two unfinished jobs building the same rows unless folded_into or again_after."""
+
+    def setUp(self):
+        from unittest import mock
+        import collections
+        self.root = testroot.make(self)
+        rebuildq.STATE_DIR.mkdir(parents=True, exist_ok=True)
+        self.wr = self.root / "world_run.py"
+        self.wr.write_text("", encoding="utf-8")
+        self.ps1 = self.root / "kit.ps1"
+        self.ps1.write_text("", encoding="utf-8")
+        self.bc = self.root / "build_city.py"
+        self.bc.write_text("", encoding="utf-8")
+        self.ch = self.root / "chain.py"
+        self.ch.write_text("", encoding="utf-8")
+        usage = collections.namedtuple("usage", "total used free")
+        for obj, name, val in ((rebuildq.ledger, "load_waiting", []),
+                               (rebuildq.ledger, "load", (16, [])),
+                               (rebuildq.ledger, "prune", ([], [])),
+                               (rebuildq.ledger, "claimed", 0),
+                               (rebuildq.shutil, "disk_usage", usage(0, 0, 200e9))):
+            p = mock.patch.object(obj, name, return_value=val)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def write_q(self, jobs):
+        rebuildq.QUEUE.write_text(json.dumps({"world_cores": 6, "jobs": jobs}), encoding="utf-8")
+
+    def write_state(self, st):
+        rebuildq.STATE.write_text(json.dumps(st), encoding="utf-8")
+
+    def wr_job(self, jid, args, **kw):
+        return {"id": jid, "task": "T-1", "what": jid, "cmd": ["{py}", str(self.wr), *args], "cores": 1, **kw}
+
+    def test_overlap_and_folded_into(self):
+        a = self.wr_job("ja", ["run", "--rows", "a,b", "--rebuild", "T-1"])
+        b = self.wr_job("jb", ["run", "--rows", "b,c", "--rebuild", "T-2"])
+        self.write_q([a, b])
+        bad = rebuildq.problems()
+        self.assertEqual(rebuildq.check(), 1)
+        self.assertTrue(any("ja" in m and "jb" in m and "b" in m for m in bad), bad)
+
+        # folded_into with a row the target lacks -> refused, naming the missing row
+        self.write_q([a, {**b, "folded_into": "ja"}])
+        bad = rebuildq.problems()
+        self.assertEqual(rebuildq.check(), 1)
+        self.assertTrue(any("c" in m and "ja" in m for m in bad), bad)
+
+        # target covers all of jb's rows with --rows --rebuild -> clean
+        a_full = self.wr_job("ja", ["run", "--rows", "a,b,c", "--rebuild", "T-1"])
+        self.write_q([a_full, {**b, "folded_into": "ja"}])
+        self.assertEqual(rebuildq.check(), 0)
+
+        # folded job with after on its own target is allowed
+        self.write_q([a_full, {**b, "folded_into": "ja", "after": ["ja"]}])
+        self.assertEqual(rebuildq.check(), 0)
+
+        # folded job's other after dep must be done or in target's after chain
+        prep = self.wr_job("prep", ["join"])
+        self.write_q([prep, a_full, {**b, "folded_into": "ja", "after": ["prep"]}])
+        self.assertEqual(rebuildq.check(), 1)
+        self.write_q([prep, {**a_full, "after": ["prep"]}, {**b, "folded_into": "ja", "after": ["prep"]}])
+        self.assertEqual(rebuildq.check(), 0)
+
+        # unreadable target with explicit rows is foldable too
+        kit = {"id": "kit", "what": "k", "cmd": ["powershell", "-File", str(self.ps1)],
+               "cores": 1, "writes": ["packs"], "rows": ["a", "b", "c"]}
+        self.write_q([kit, {**b, "folded_into": "kit"}])
+        self.assertEqual(rebuildq.check(), 0)
+
+    def test_folded_into_refuses_unsafe_or_running_target(self):
+        b = self.wr_job("jb", ["run", "--rows", "b", "--rebuild", "T-2"], folded_into="ja")
+        # plain --rows without --rebuild may drop shipped rows -> refused
+        self.write_q([self.wr_job("ja", ["run", "--rows", "a,b"]), b])
+        self.assertEqual(rebuildq.check(), 1)
+        # --countries may truncate at --limit -> refused
+        (self.root / "pipeline").mkdir(exist_ok=True)
+        metros = [{"id": "b", "iso2": "XX", "status": "planned", "units": {"x": [1]}}]
+        (self.root / "pipeline" / "world_plan.json").write_text(json.dumps({"metros": metros}), encoding="utf-8")
+        self.write_q([self.wr_job("ja", ["run", "--countries", "XX"]), b])
+        self.assertEqual(rebuildq.check(), 1)
+        # running target has already started -> refused
+        self.write_q([self.wr_job("ja", ["run", "--rows", "a,b", "--rebuild", "T-1"]), b])
+        self.write_state({"jobs": {"ja": {"status": "running", "pid": os.getpid()}}})
+        self.assertEqual(rebuildq.check(), 1)
+
+    def test_finished_job_with_missing_script_does_not_fail_check(self):
+        stale = {"id": "old", "what": "done", "cmd": ["{py}", str(self.root / "gone.py")], "cores": 1}
+        live = self.wr_job("ja", ["run", "--rows", "a", "--rebuild", "T-1"])
+        self.write_q([stale, live])
+        self.write_state({"jobs": {"old": {"status": "done"}}})
+        self.assertEqual(rebuildq.check(), 0)
+
+    def test_finished_or_running_pair_allowed(self):
+        a = self.wr_job("ja", ["run", "--rows", "b"])
+        b = self.wr_job("jb", ["run", "--rows", "b"])
+        self.write_q([a, b])
+        for st in ({"ja": {"status": "done"}},
+                   {"ja": {"status": "failed", "why": "exit 1"}},
+                   {"ja": {"status": "running", "pid": os.getpid()}}):
+            self.write_state({"jobs": st})
+            self.assertEqual(rebuildq.check(), 0, st)
+
+    def test_folded_job_waits_then_ends_done_with_target_and_prunes_backup(self):
+        import subprocess
+        from unittest import mock
+        a = self.wr_job("ja", ["run", "--rows", "a,b"], task="T-1")
+        b = self.wr_job("jb", ["run", "--rows", "b"], task="T-1", folded_into="ja")
+        self.write_q([a, b])
+        self.assertEqual(rebuildq.job_status(b, {"jobs": {}}), ("waits", "folded into ja"))
+
+        # prune_backup skips jb folded into ja even when both share T-1
+        old = make_backup("T-1", 1)
+        make_backup("T-2", 2)
+        make_backup("T-3", 3)
+        what = rebuildq.prune_backup(a, [a, b], {"jobs": {}})
+        self.assertIn("deleted", what)
+        self.assertFalse(old.exists())
+
+        real = subprocess.run
+
+        def fake_run(args, **kw):
+            if args[0] == "git":
+                return real(args, **kw)
+            if str(rebuildq.CORES) in map(str, args):
+                return subprocess.CompletedProcess(args, 0, stdout="1\n", stderr="")
+            return subprocess.CompletedProcess(args, 0)
+
+        with mock.patch.object(rebuildq.subprocess, "run", fake_run), \
+                mock.patch.object(rebuildq.inbox, "send", return_value="world"), \
+                mock.patch.dict(os.environ, {"TW_SIM_DIR": str(self.root / "sim")}):
+            rebuildq.exec_job("ja")
+        st = rebuildq.load_state()["jobs"]
+        self.assertEqual(st["ja"]["status"], "done")
+        self.assertEqual(st["jb"]["status"], "done")
+        self.assertEqual(st["jb"]["why"], "folded into ja")
+
+    def test_again_after_rules(self):
+        a = self.wr_job("ja", ["run", "--rows", "hyd", "--rebuild", "T-3033"])
+        # same --rebuild tag -> refused
+        b_same = self.wr_job("jb", ["run", "--rows", "hyd", "--rebuild", "T-3033"], after=["ja"], again_after="ja")
+        self.write_q([a, b_same])
+        self.assertEqual(rebuildq.check(), 1)
+        # different tag and in after -> allowed
+        b_ok = self.wr_job("jb", ["run", "--rows", "hyd", "--rebuild", "T-5059"], after=["ja"], again_after="ja")
+        self.write_q([a, b_ok])
+        self.assertEqual(rebuildq.check(), 0)
+        # different tag but not in after -> refused
+        b_no_after = self.wr_job("jb", ["run", "--rows", "hyd", "--rebuild", "T-5059"], again_after="ja")
+        self.write_q([a, b_no_after])
+        self.assertEqual(rebuildq.check(), 1)
+        # no --rebuild tag on B -> refused
+        b_no_tag = self.wr_job("jb", ["run", "--rows", "hyd"], after=["ja"], again_after="ja")
+        self.write_q([a, b_no_tag])
+        self.assertEqual(rebuildq.check(), 1)
+
+    def test_tick_refuses_overlap_writes_stop_and_sends_once(self):
+        from unittest import mock
+        a = self.wr_job("ja", ["run", "--rows", "b"])
+        b = self.wr_job("jb", ["run", "--rows", "b"])
+        self.write_q([a, b])
+        sent = []
+        with mock.patch.object(rebuildq.subprocess, "Popen") as popen, \
+                mock.patch.object(rebuildq.inbox, "send", side_effect=lambda t, **kw: (sent.append(t), "world")[1]):
+            res = rebuildq.tick()
+        popen.assert_not_called()
+        self.assertIn("stopped", res)
+        self.assertTrue(rebuildq.STOP.exists())
+        self.assertIn("ja", rebuildq.STOP.read_text(encoding="utf-8"))
+        self.assertEqual(len(sent), 1)
+        self.assertIn("queue check refused", sent[0])
+
+    def test_unreadable_rows_required_and_readable_rows_refused(self):
+        ps_no = {"id": "kit", "what": "k", "cmd": ["powershell", "-File", str(self.ps1)], "cores": 1, "writes": ["packs"]}
+        self.write_q([ps_no])
+        self.assertEqual(rebuildq.check(), 1)
+        self.write_q([{**ps_no, "rows": ["ank"]}])
+        self.assertEqual(rebuildq.check(), 0)
+        wr_rows = self.wr_job("ja", ["run", "--rows", "ank"], rows=["ank"])
+        self.write_q([wr_rows])
+        self.assertEqual(rebuildq.check(), 1)
+
+    def test_countries_selects_planned_built_and_gated_only(self):
+        (self.root / "pipeline").mkdir(exist_ok=True)
+        metros = [
+            {"id": "p1", "iso2": "XX", "status": "planned", "units": {"x": [1]}},
+            {"id": "b1", "iso2": "XX", "status": "built", "units": {"x": [1]}},
+            {"id": "g1", "iso2": "XX", "status": "gated", "units": {"x": [1]}},
+            {"id": "s1", "iso2": "XX", "status": "shipped", "units": {"x": [1]}},
+            {"id": "o1", "iso2": "YY", "status": "planned", "units": {"x": [1]}},
+        ]
+        (self.root / "pipeline" / "world_plan.json").write_text(json.dumps({"metros": metros}), encoding="utf-8")
+        c = self.wr_job("cxx", ["run", "--countries", "XX"])
+        for hit in ("p1", "b1", "g1"):
+            self.write_q([c, self.wr_job("j2", ["run", "--rows", hit])])
+            self.assertEqual(rebuildq.check(), 1, hit)
+        for miss in ("s1", "o1"):
+            self.write_q([c, self.wr_job("j2", ["run", "--rows", miss])])
+            self.assertEqual(rebuildq.check(), 0, miss)
+
+    def test_finished_folded_pair_and_done_build_city_chain_allowed(self):
+        a = self.wr_job("ja", ["run", "--rows", "b"])
+        b = self.wr_job("jb", ["run", "--rows", "b"], folded_into="ja")
+        bc = {"id": "old-bc", "what": "old", "cmd": ["{py}", str(self.ch), "{py}", str(self.bc), "seo"],
+              "cores": 1, "writes": ["packs"]}
+        self.write_q([a, b, bc])
+        self.write_state({"jobs": {"ja": {"status": "done"}, "jb": {"status": "done"}, "old-bc": {"status": "done"}}})
+        self.assertEqual(rebuildq.check(), 0)
+
+    def test_trailing_valued_flag_is_a_problem_not_traceback(self):
+        bad_job = self.wr_job("badflag", ["run", "--rows"])
+        self.write_q([bad_job])
+        bad = rebuildq.problems()
+        self.assertEqual(rebuildq.check(), 1)
+        self.assertTrue(any("badflag" in m for m in bad), bad)
+
+
 if __name__ == "__main__":
     unittest.main()

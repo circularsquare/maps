@@ -140,6 +140,15 @@ GATE_CHUNK = max(1, int(os.environ.get("TW_GATE_CHUNK", 10)))
 GATE_SLOTS = 2
 
 
+def named_rows(opts, plan_rows=()):
+    """Row ids a `world_run.py run` names, before --limit, claim or retry skips."""
+    if opts.get("rows"):
+        return [w for w in opts["rows"].split(",") if w]
+    cs = set(opts["countries"].split(",")) if opts.get("countries") else None
+    st = ("planned", "built", "gated") if cs else ("planned", "built")  # --limit alone leaves gated to `join` (T-5883)
+    return [r["id"] for r in plan_rows if r.get("status") in st and (cs is None or r.get("iso2") in cs)]
+
+
 class RunFault(Exception):
     """A fault of the run, not of a row (T-764, T-773): the run stops and parks nothing for it."""
 
@@ -612,24 +621,15 @@ class Run(Rebuild):
             raise SystemExit("--origins goes with --rebuild only")
         if self.o.get("rebuild"):
             return self.rebuild_rows(rows, busy)
-        if self.o.get("rows"):
-            want = self.o["rows"].split(",")
-            missing = [w for w in want if w not in {r["id"] for r in rows}]
-            if missing:
-                raise SystemExit(f"not plan rows: {missing}")
-            pick = [r for r in rows if r["id"] in want and r["status"] != "shipped"]
-        else:
-            # gated rows go straight to the run's join (T-5883); --limit alone leaves them to `join`
-            pick = [r for r in rows if r["status"] in ("planned", "built") + (("gated",) if self.o.get("countries") else ())]
-            if self.o.get("countries"):
-                cs = set(self.o["countries"].split(","))
-                pick = [r for r in pick if r.get("iso2") in cs]
+        want = named_rows(self.o, rows)
+        if self.o.get("rows") and (missing := [w for w in want if w not in {r["id"] for r in rows}]):
+            raise SystemExit(f"not plan rows: {missing}")
+        want_set = set(want)
+        pick = [r for r in rows if r["id"] in want_set and (not self.o.get("rows") or r["status"] != "shipped")]
         self.left_out = [r["id"] for r in pick if r["id"] in busy] if self.o.get("countries") else []
-        if busy:
-            taken = [f"{r['id']} ({busy[r['id']]})" for r in pick if r["id"] in busy]
-            if taken:
-                print(f"claimed by a live run, left out: {' '.join(taken)}")
-            pick = [r for r in pick if r["id"] not in busy]
+        if busy and (taken := [f"{r['id']} ({busy[r['id']]})" for r in pick if r["id"] in busy]):
+            print(f"claimed by a live run, left out: {' '.join(taken)}")
+        pick = [r for r in pick if r["id"] not in busy]
         pick = self.skip_unchanged(pick)
         return pick if self.o.get("rows") else pick[:int(self.o.get("limit") or 10)]
 

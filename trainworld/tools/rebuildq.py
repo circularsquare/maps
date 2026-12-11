@@ -7,7 +7,7 @@ started one at a time when the core ledger has room, so free compute does queued
     venv\Scripts\python.exe trainworld/tools/rebuildq.py stop              the runner starts nothing more and ends (a job running finishes)
     venv\Scripts\python.exe trainworld/tools/rebuildq.py again <id> [--why W]
                                                                            forget a job's done or failed record so it can run again
-    venv\Scripts\python.exe trainworld/tools/rebuildq.py check             the queue file's format, and that each command's script is there and does not refuse a flag it is given (--go)
+    venv\Scripts\python.exe trainworld/tools/rebuildq.py check             the queue file's format, that each command's script is there and does not refuse a flag it is given (--go), and that no two unfinished jobs build the same rows
 
 The queue is notes/rebuildq.json in the main tree, edited by hand, top job first:
 
@@ -30,6 +30,9 @@ The queue is notes/rebuildq.json in the main tree, edited by hand, top job first
                                          another job of the task is still to end; a failed job keeps it
       "kind": "rebuild",                 rebuild | check | country (runs like rebuild)
       "after": ["other-id"],             jobs that must have ended clean first
+      "folded_into": "other-id",         never runs: its rows ride along other-id and it ends done when other-id does
+      "again_after": "other-id",         builds the same rows again after other-id (in after chain, different --rebuild tag)
+      "rows": ["abc", "def"],            required on unreadable packs writers (build_city.py, .ps1/.cmd); refused on readable commands
       "not_before": "2026-11-29T09:00",  local time
       "hold": "Anita: ...",              set: never started (waits on her word, or on something named here)
       "need_gb": 3,                      disk the job takes before it ends (a rebuild's backup); it starts only when free disk
@@ -96,8 +99,9 @@ FLOOR_GB = 5
 FAULT = re.compile(r"RUN FAULT|did not compile|could not compile")
 EXIT_RE = re.compile(r" exit (-?\d+)\s*$")
 KINDS = ("rebuild", "check", "country")
+FINISHED = ("done", "failed", "not frozen")
 FIELDS = {"id", "task", "what", "cmd", "cores", "min", "writes", "locks", "backup", "kind", "after",
-          "not_before", "hold", "est_min", "need_gb", "note", "asked"}
+          "not_before", "hold", "est_min", "need_gb", "note", "asked", "folded_into", "again_after", "rows"}
 NO_WINDOW = 0x08000000
 
 sys.path.insert(0, str(HERE.parent / "pipeline"))
@@ -105,11 +109,13 @@ import freeze  # noqa: E402
 import run_commit  # noqa: E402
 import shared_lock  # noqa: E402
 import simbin  # noqa: E402
+import world_run  # noqa: E402
 
 sys.path.insert(0, str(_maps))
 import cores as ledger  # noqa: E402
 
 sys.path.insert(0, str(HERE))
+import chain  # noqa: E402
 import inbox  # noqa: E402
 import tasks  # noqa: E402
 import twpaths  # noqa: E402
@@ -307,14 +313,16 @@ def taken_tasks():
 
 
 def job_status(job, st, taken=frozenset()):
-    """(status, reason): running, done, failed, waits (held), blocked (rule of its own), ready. A job a run fault
+    """(status, reason): running, done, failed, waits (held or folded), blocked (rule of its own), ready. A job a run fault
     stopped (status faulted) is ready again."""
     rec = st["jobs"].get(job["id"]) or {}
     s = rec.get("status")
     if s == "running":
         return ("running", "") if pid_alive(rec.get("pid")) else ("failed", "its process died")
-    if s in ("done", "failed", "not frozen"):
+    if s in FINISHED:
         return s, rec.get("why", "")
+    if job.get("folded_into"):
+        return "waits", f"folded into {job['folded_into']}"
     if job.get("hold"):
         return "waits", job["hold"]
     if job.get("task") in taken:
@@ -489,6 +497,14 @@ def tick(spawned=None):
     why = why_not(job, rows)
     if why:
         return f"{job['id']} waits: {why}"
+    bad = problems()
+    if bad:
+        q = paths()
+        q.STATE_DIR.mkdir(parents=True, exist_ok=True)
+        first = _clip_reason(bad[0])
+        q.STOP.write_text(f"{stamp()} queue check refused: {first}", encoding="utf-8")
+        inbox.send(f'{MSG_PREFIX} queue check refused: "{first}"')
+        return f"stopped: {first}"
     q = paths()
     q.STATE_DIR.mkdir(parents=True, exist_ok=True)
     err_path = q.STATE_DIR / f"exec-{job['id']}.err"
@@ -610,8 +626,8 @@ def prune_backup(job, jobs, st, keep=KEEP_BACKUPS):
         return None
     task = job.get("task") or job["id"]
     for j in jobs:
-        if j["id"] != job["id"] and (j.get("task") or j["id"]) == task and \
-                (st["jobs"].get(j["id"]) or {}).get("status") not in ("done", "failed", "not frozen"):
+        if j["id"] != job["id"] and j.get("folded_into") != job["id"] and (j.get("task") or j["id"]) == task and \
+                (st["jobs"].get(j["id"]) or {}).get("status") not in FINISHED:
             return f"{dest.name} kept: {j['id']} of the same task has not ended"
     newest = sorted((d for d in paths().WORK.glob("pre-*") if d.is_dir()), key=lambda d: d.stat().st_mtime, reverse=True)[:keep]
     if dest in newest:
@@ -705,10 +721,20 @@ def exec_job(jid, spawn=None):
     if status != "done" and on:
         fields["ran_on"] = on
 
+    folded = []
+    if status == "done":
+        try:
+            folded = [j["id"] for j in load_queue() if j.get("folded_into") == jid]
+        except (OSError, ValueError):
+            folded = []
+
     def end(st):
         if (st["jobs"].get(jid) or {}).get("pid") != os.getpid():
             return None
         st["jobs"][jid].update(fields)
+        for fid in folded:
+            if (st["jobs"].get(fid) or {}).get("status") not in FINISHED:
+                st["jobs"][fid] = {"status": "done", "why": f"folded into {jid}", "ended": fields["ended"]}
         with open(log, "a", encoding="utf-8") as out:
             out.write(f"{stamp()}{END}{json.dumps(st['jobs'][jid], ensure_ascii=False)}\n")
         return dict(st["jobs"][jid])
@@ -863,8 +889,59 @@ def check_command(jid, cmd):
     return bad
 
 
-def check():
-    jobs, wc, bad, seen = load_queue(), load_world_cores(), [], set()
+def job_rows(job, plan_rows=None):
+    """(row_ids, rebuild_tags, fold_rows, unreadable, errors) for one queue job, read from its command.
+    `fold_rows` is the subset guaranteed to build (explicit --rows --rebuild steps, or an unreadable job's `rows`).
+    `plan_rows` is a zero-arg callable returning the world plan's metros (loaded only for --countries or bare --limit)."""
+    if not isinstance(job.get("cmd"), list):
+        return set(), set(), set(), False, []
+    cmd = [str(a) for a in job["cmd"]]
+    ci = next((i for i, a in enumerate(cmd) if Path(a).name.lower() == "chain.py"), None)
+    steps = chain.steps(cmd[ci + 1:]) if ci is not None else ([cmd] if cmd else [])
+    rows, tags, fold_rows, unreadable, errs = set(), set(), set(), False, []
+    jid = job.get("id", "?")
+    for step in steps:
+        wi = next((i for i, a in enumerate(step) if Path(a).name.lower() == "world_run.py"), None)
+        if wi is not None:
+            sub = step[wi + 1] if wi + 1 < len(step) else ""
+            if sub == "run":
+                try:
+                    opts = world_run.parse(step[wi + 2:])
+                except (SystemExit, IndexError) as e:
+                    msg = (str(e).splitlines() or [type(e).__name__])[0]
+                    errs.append(f"{jid}: bad world_run args: {msg}")
+                    continue
+                if opts.get("rows"):
+                    named = world_run.named_rows(opts)
+                    rows.update(named)
+                    if opts.get("rebuild"):
+                        fold_rows.update(named)
+                else:
+                    rows.update(world_run.named_rows(opts, plan_rows() if plan_rows else ()))
+                if opts.get("rebuild"):
+                    tags.add(opts["rebuild"])
+            continue
+        for a in step:
+            if a.startswith("-") or a.startswith("{"):
+                continue
+            p = Path(a)
+            if p.name.lower() == "build_city.py" or p.suffix.lower() in (".ps1", ".cmd"):
+                unreadable = True
+                break
+    if isinstance(job.get("rows"), list):
+        explicit = [r for r in job["rows"] if isinstance(r, str) and r]
+        rows.update(explicit)
+        if unreadable:
+            fold_rows.update(explicit)
+    return rows, tags, fold_rows, unreadable, errs
+
+
+def problems():
+    """Every problem with the queue file and its unfinished jobs (format, commands, row overlaps, opt-outs)."""
+    wc = load_world_cores()
+    snap_rows, _ = snapshot()
+    jobs = [j for j, _, _ in snap_rows]
+    bad, seen = [], set()
     world_cap = ledger.POOLS[WORLD_POOL]
     if wc is None:
         bad.append(f"world_cores: missing (set 1..{world_cap})")
@@ -875,7 +952,43 @@ def check():
         if jid in seen:
             bad.append(f"{jid}: twice")
         seen.add(jid)
-        for k in ("id", "what", "cmd"):
+        if "id" not in j:
+            bad.append(f"{jid}: no id")
+        if not re.fullmatch(r"[a-z0-9-]+", str(jid)):
+            bad.append(f"{jid}: an id is lowercase letters, digits and dashes")
+    for j in jobs:
+        for a in j.get("after", []):
+            if a not in seen:
+                bad.append(f"{j.get('id', '?')}: after {a}, which is not in the queue")
+
+    by_id = {j["id"]: (j, s) for j, s, _ in snap_rows if "id" in j}
+    unfinished = [(j, s) for j, s, _ in snap_rows if "id" in j and s not in FINISHED]
+    plan_cache = [None]
+
+    def plan_rows():
+        if plan_cache[0] is None:
+            try:
+                doc = shared_lock.read_json(paths().TW / "pipeline" / "world_plan.json")
+                plan_cache[0] = [r for r in doc.get("metros", []) if r.get("units")]
+            except (FileNotFoundError, ValueError, KeyError) as e:
+                bad.append(f"world_plan.json could not be read for --countries/--limit check: {e}")
+                plan_cache[0] = []
+        return plan_cache[0]
+
+    def after_chain(jid):
+        out, stack = set(), list((by_id.get(jid, ({}, ""))[0]).get("after", []))
+        while stack:
+            cur = stack.pop()
+            if cur not in out:
+                out.add(cur)
+                if cur in by_id:
+                    stack.extend(by_id[cur][0].get("after", []))
+        return out
+
+    info = {}
+    for j, _ in unfinished:
+        jid = j["id"]
+        for k in ("what", "cmd"):
             if k not in j:
                 bad.append(f"{jid}: no {k}")
         if "cores" not in j and not uses_cores(j):
@@ -886,11 +999,9 @@ def check():
             bad.append(f"{jid}: kind {j.get('kind')}")
         if j.get("locks", "packs") not in ("packs", "own"):
             bad.append(f"{jid}: locks {j.get('locks')}")
-        if not re.fullmatch(r"[a-z0-9-]+", str(jid)):
-            bad.append(f"{jid}: an id is lowercase letters, digits and dashes")
         if not isinstance(j.get("cmd"), list):
             bad.append(f"{jid}: cmd is a list of arguments")
-        if isinstance(j.get("cmd"), list):
+        else:
             bad.extend(check_command(jid, j["cmd"]))
         if "asked" in j and not (isinstance(j["asked"], dict) and re.fullmatch(r"\d{4}-\d\d-\d\d", str(j["asked"].get("on")))
                                  and str(j["asked"].get("words") or "").strip()):
@@ -904,11 +1015,83 @@ def check():
             bad.append(f"{jid}: min {j['min']!r}")
         if _is_int(low) and low > world_cap:
             bad.append(f"{jid}: min {low} is above the {WORLD_POOL} pool's {world_cap} cores (can never start)")
-    for j in jobs:
-        for a in j.get("after", []):
-            if a not in seen:
-                bad.append(f"{j['id']}: after {a}, which is not in the queue")
-    print("\n".join(bad) or f"{len(jobs)} jobs, all well formed")
+        if "folded_into" in j and not (isinstance(j["folded_into"], str) and j["folded_into"]):
+            bad.append(f"{jid}: folded_into must be a job id")
+        if "again_after" in j and not (isinstance(j["again_after"], str) and j["again_after"]):
+            bad.append(f"{jid}: again_after must be a job id")
+        if "folded_into" in j and "again_after" in j:
+            bad.append(f"{jid}: cannot set both folded_into and again_after")
+        if "rows" in j and not (isinstance(j["rows"], list) and all(isinstance(r, str) and r for r in j["rows"])):
+            bad.append(f"{jid}: rows must be a list of row ids")
+        rset, tags, frows, unreadable, errs = job_rows(j, plan_rows)
+        info[jid] = (rset, tags, frows)
+        bad.extend(errs)
+        if unreadable and writes_packs(j) and "rows" not in j:
+            bad.append(f"{jid}: unreadable packs writer needs a rows list")
+        if not unreadable and "rows" in j:
+            bad.append(f"{jid}: rows is only for unreadable commands (rows are read from cmd)")
+
+    for j, _ in unfinished:
+        jid = j["id"]
+        target = j.get("folded_into")
+        if isinstance(target, str) and target:
+            if target == jid:
+                bad.append(f"{jid}: folded_into itself")
+            elif target not in by_id:
+                bad.append(f"{jid}: folded_into {target}, which is not in the queue")
+            else:
+                tj, ts = by_id[target]
+                if ts in FINISHED:
+                    bad.append(f"{jid}: folded_into {target}, which is {ts} (not unfinished)")
+                elif ts == "running":
+                    bad.append(f"{jid}: folded_into {target}, which is already running (cannot fold into a started job)")
+                if tj.get("folded_into"):
+                    bad.append(f"{jid}: folded_into {target}, which is itself folded into {tj['folded_into']}")
+                if target in info:
+                    t_frows = info[target][2]
+                    if not t_frows and info[jid][0]:
+                        bad.append(f"{jid}: folded_into {target}, which is not a --rows --rebuild job or an unreadable job with rows")
+                    elif (missing := sorted(info[jid][0] - t_frows)):
+                        bad.append(f"{jid}: folded_into {target}, which does not build {', '.join(missing)} (add them to {target}'s --rows)")
+                t_after = after_chain(target)
+                for a in j.get("after", []):
+                    if a != target and by_id.get(a, (None, None))[1] != "done" and a not in t_after:
+                        bad.append(f"{jid}: folded_into {target}, but after {a} is not done or in {target}'s after chain")
+        again = j.get("again_after")
+        if isinstance(again, str) and again:
+            if again == jid:
+                bad.append(f"{jid}: again_after itself")
+            elif again not in by_id:
+                bad.append(f"{jid}: again_after {again}, which is not in the queue")
+            else:
+                if again not in after_chain(jid):
+                    bad.append(f"{jid}: again_after {again}, which is not in {jid}'s after chain")
+                t_tags = info[again][1] if again in info else job_rows(by_id[again][0], plan_rows)[1]
+                if not info[jid][1]:
+                    bad.append(f"{jid}: again_after {again} needs a --rebuild tag")
+                elif info[jid][1] & t_tags:
+                    bad.append(f"{jid}: again_after {again} has the same --rebuild tag (use a different --rebuild tag)")
+
+    for i, (ja, sa) in enumerate(unfinished):
+        if sa == "running" or ja.get("folded_into"):
+            continue
+        aid = ja["id"]
+        for jb, sb in unfinished[i + 1:]:
+            if sb == "running" or jb.get("folded_into"):
+                continue
+            bid = jb["id"]
+            if ja.get("again_after") == bid or jb.get("again_after") == aid:
+                continue
+            shared = sorted(info[aid][0] & info[bid][0])
+            if shared:
+                head = ", ".join(shared[:10]) + (f", ... ({len(shared)} total)" if len(shared) > 10 else f" ({len(shared)})")
+                bad.append(f"{aid} and {bid} both build {head}; set folded_into on one or again_after with a different --rebuild tag")
+    return bad
+
+
+def check():
+    bad = problems()
+    print("\n".join(bad) or f"{len(load_queue())} jobs, all well formed")
     return 1 if bad else 0
 
 

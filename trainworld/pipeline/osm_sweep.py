@@ -69,8 +69,9 @@ def queued_rows(rows, jobs, state):
         iso.setdefault((r.get("iso2") or "").upper(), set()).add(r["id"])
     named, anything = set(), False
     for j in jobs:
-        if (state.get(j["id"]) or {}).get("status") == "done":
+        if (state.get(j["id"]) or {}).get("status") == "done" or j.get("folded_into"):
             continue
+        named |= {r for r in j.get("rows", []) if r in ids}
         toks = [t for c in j.get("cmd", []) for t in re.split(r"[,\s]+", str(c)) if t]
         named |= {t for t in toks if t in ids}
         for t in toks:
