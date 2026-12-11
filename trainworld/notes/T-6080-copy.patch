@@ -1,0 +1,209 @@
+diff --git a/trainworld/sim/src/track/ends.rs b/trainworld/sim/src/track/ends.rs
+index 6c5ac29fa..22d056ad6 100644
+--- a/trainworld/sim/src/track/ends.rs
++++ b/trainworld/sim/src/track/ends.rs
+@@ -37,12 +37,19 @@ pub struct LaidEnds {
+     pub ends: Vec<u32>,
+     pub pinned: Vec<u32>,
+     pub joints: Vec<(u32, f64, usize)>,
++    /// T-6080: newly drawn strokes (pieces in a->b order) whose unset tracks carry ways from their ends (`carried_ways`).
++    pub runs: Vec<Vec<u32>>,
+ }
+ 
+ impl LaidEnds {
+     /// Every end of `pieces`.
+     pub fn of(pieces: &[u32]) -> Self {
+-        Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), pinned: vec![], joints: vec![] }
++        Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), pinned: vec![], joints: vec![], runs: vec![] }
++    }
++
++    /// T-6080: every end of `pieces`, also marked as one newly drawn run (`runs`) for lay-time way copying.
++    pub fn run(pieces: &[u32]) -> Self {
++        Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), pinned: vec![], joints: vec![], runs: if pieces.is_empty() { vec![] } else { vec![pieces.to_vec()] } }
+     }
+ }
+ 
+diff --git a/trainworld/sim/src/track/net/conns.rs b/trainworld/sim/src/track/net/conns.rs
+index b18a8ed8c..f16e9eabb 100644
+--- a/trainworld/sim/src/track/net/conns.rs
++++ b/trainworld/sim/src/track/net/conns.rs
+@@ -624,6 +624,86 @@ impl Network {
+         self.track_partner_inner(e, end, slot, false)
+     }
+ 
++    /// T-6080 (design 3 + T-6108): the one partner across `(e, end, slot)` that a newly laid stroke `run` carries a
++    /// way from: mutual 1-to-1 as `track_partner`, plus a `bundle_widen` fan-out from a 2+ track piece whose only
++    /// connections on the drawn side are slots of this same new piece end `(e, end)` (never a single, split or fork).
++    fn carried_partner(&self, e: u32, end: usize, slot: usize, run: &[u32]) -> Option<(u32, usize, usize)> {
++        if !self.edge_ok(e) || slot >= self.edge_recs[e as usize].recs().len() {
++            return None;
++        }
++        let n = self.end_node(e, end as u32);
++        if !self.node_ok(n) || self.node_ports[n as usize].n < 2 {
++            return None;
++        }
++        let p = &self.node_ports[n as usize];
++        let ends = self.node_ends(n);
++        let mine = ends.iter().position(|x| x.edge == e && x.w == end && x.slot == slot)?;
++        let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
++        let connect = self.connector(n, p, &at, true);
++        let mut partner: Option<usize> = None;
++        for y in 0..ends.len() {
++            if connect(mine, y) {
++                if partner.is_some() {
++                    return None;
++                }
++                partner = Some(y);
++            }
++        }
++        let other = partner?;
++        let x = ends[other];
++        if x.edge == e || run.contains(&x.edge) || self.end_node(x.edge, 1 - x.w as u32) == n {
++            return None;
++        }
++        let allow_widen = self.edge_tracks[x.edge as usize] >= 2;
++        for z in 0..ends.len() {
++            if z != mine && connect(other, z) && !(allow_widen && ends[z].edge == e && ends[z].w == end) {
++                return None;
++            }
++        }
++        Some((x.edge, x.w, x.slot))
++    }
++
++    /// T-6080 (design 3): per-slot ways (in `run`'s a->b sense; 0 where neither end carries one) that each unset track
++    /// of newly laid stroke `run` (pieces a->b) copies from its partner at `run[0]`'s a end, else `run.last()`'s b end.
++    /// Held partners are read as released; singles return empty (they store no way).
++    pub fn carried_ways(&self, run: &[u32]) -> Vec<u8> {
++        let (Some(&first), Some(&last)) = (run.first(), run.last()) else { return vec![] };
++        if !self.edge_ok(first) || !self.edge_ok(last) {
++            return vec![];
++        }
++        let n = self.edge_recs[first as usize].n() as usize;
++        if n < 2 || self.edge_recs[last as usize].n() as usize != n {
++            return vec![];
++        }
++        let flip = |w: u8| if w == WAY_AB { WAY_BA } else if w == WAY_BA { WAY_AB } else { w };
++        let partner_way = |e: u32, end: usize, slot: usize| -> u8 {
++            let Some((oe, ow, oslot)) = self.carried_partner(e, end, slot, run) else { return 0 };
++            let recs = self.edge_recs[oe as usize].recs();
++            let w = if recs.len() == 1 {
++                self.slot_way(oe, oslot)
++            } else {
++                let r = &recs[oslot];
++                if !r.set {
++                    self.voted_ways(oe).map_or_else(
++                        || if r.way != 0 { r.way } else { crate::track::compile::default_way(recs.len(), oslot, self.right_hand) },
++                        |v| v[oslot],
++                    )
++                } else if r.way != 0 {
++                    r.way
++                } else {
++                    crate::track::compile::default_way(recs.len(), oslot, self.right_hand)
++                }
++            };
++            if end != ow { w } else { flip(w) }
++        };
++        (0..n)
++            .map(|s| {
++                let wa = partner_way(first, 0, s);
++                if wa != 0 { wa } else { partner_way(last, 1, s) }
++            })
++            .collect()
++    }
++
+     /// T-4940 / T-5169: where track `slot` of piece `e` runs on past its end `end`: its unique mutual partner across
+     /// the node there (`track_partner`), provided no station sits at that node.
+     pub fn track_on(&self, e: u32, end: usize, slot: usize) -> Option<(u32, usize, usize)> {
+diff --git a/trainworld/sim/src/track/world/reroute.rs b/trainworld/sim/src/track/world/reroute.rs
+index 08c82a90a..923755acf 100644
+--- a/trainworld/sim/src/track/world/reroute.rs
++++ b/trainworld/sim/src/track/world/reroute.rs
+@@ -88,6 +88,7 @@ impl TrackWorld {
+             (impact::Frozen::capture(&self.net, &info, manual_xo), info)
+         });
+         let (laid, outer) = rerouted.then(|| marked(&op)).map_or((None, [vec![], vec![]]), |(l, o)| (Some(l), o));
++        let mut old_bw = laid.as_ref().filter(|l| !l.runs.is_empty()).map(|_| self.net.bundle_ways.clone());
+         let (mut inv, mut t, mut der) = self.apply_and_derive_with(op, watch, !trial)?;
+         if let Some((frozen, _)) = pre.as_mut() {
+             frozen.carry(&t.handed);
+@@ -95,7 +96,9 @@ impl TrackWorld {
+         // T-5474 (R4): the ends of the track the edit laid (T-5724: as the code laying it marked them) are stored where
+         // they meet the rails across, in the same edit; undo and redo put back the records as they were
+         if let Some(laid) = laid {
++            if let Some(bw) = old_bw.as_mut() { std::mem::swap(&mut self.net.bundle_ways, bw); }
+             let ops = self.end_ops(&laid);
++            if let Some(bw) = old_bw.as_mut() { std::mem::swap(&mut self.net.bundle_ways, bw); }
+             if !ops.is_empty() {
+                 if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
+                     merge_derived(&mut t, &mut der, t2, der2);
+@@ -376,17 +379,52 @@ impl TrackWorld {
+ }
+ 
+ impl TrackWorld {
+-    /// T-5474: `Op::Edge`s storing the ends of `laid` (`Network::end_eases`), each piece otherwise as it is.
++    /// T-5474, T-6080: `Op::Edge`s storing the ends (`Network::end_eases`) and lay-time copied ways
++    /// (`Network::carried_ways`) of `laid`, each piece otherwise as it is.
+     pub(crate) fn end_ops(&self, laid: &LaidEnds) -> Vec<Op> {
+         let net = &self.net;
+-        net.end_eases(laid)
+-            .into_iter()
+-            .filter_map(|(e, recs)| {
+-                let mut data = net.edge_data(e)?;
+-                data.tracks.set_eases(recs);
+-                Some(Op::Edge { id: e, data: Some(data) })
+-            })
+-            .collect()
++        let mut by_edge: Vec<(u32, EdgeData)> = vec![];
++        let get = |by_edge: &mut Vec<(u32, EdgeData)>, e: u32| -> Option<usize> {
++            if let Some(k) = by_edge.iter().position(|x| x.0 == e) {
++                return Some(k);
++            }
++            let d = net.edge_data(e)?;
++            by_edge.push((e, d));
++            Some(by_edge.len() - 1)
++        };
++        for (e, recs) in net.end_eases(laid) {
++            if let Some(k) = get(&mut by_edge, e) {
++                by_edge[k].1.tracks.set_eases(recs);
++            }
++        }
++        for run in &laid.runs {
++            let carried = net.carried_ways(run);
++            if !carried.iter().any(|&w| w != 0) {
++                continue;
++            }
++            for &e in run {
++                if !net.edge_ok(e) {
++                    continue;
++                }
++                let cur = net.edge_recs[e as usize].ways(net.right_hand);
++                let recs = net.edge_recs[e as usize].recs();
++                let changes = carried.iter().enumerate().any(|(s, &w)| w != 0 && s < recs.len() && !recs[s].set && cur[s] != w);
++                if !changes {
++                    continue;
++                }
++                if let Some(k) = get(&mut by_edge, e) {
++                    let rs = by_edge[k].1.tracks.recs_mut();
++                    for (s, r) in rs.iter_mut().enumerate() {
++                        // Clear default partners so `Tracks::repair` re-pairs bracket-style for the copied ways (T-6108).
++                        r.partner = None;
++                        if !r.set && carried.get(s).copied().unwrap_or(0) != 0 {
++                            r.way = carried[s];
++                        }
++                    }
++                }
++            }
++        }
++        by_edge.into_iter().map(|(id, data)| Op::Edge { id, data: Some(data) }).collect()
+     }
+ }
+ 
+@@ -394,7 +432,7 @@ impl TrackWorld {
+ fn marked(op: &Op) -> (LaidEnds, [Vec<u32>; 2]) {
+     fn walk(op: &Op, laid: &mut LaidEnds, outer: &mut [Vec<u32>; 2]) {
+         match op {
+-            Op::Laid(l) => { laid.ends.extend(&l.ends); laid.pinned.extend(&l.pinned); laid.joints.extend(&l.joints); }
++            Op::Laid(l) => { laid.ends.extend(&l.ends); laid.pinned.extend(&l.pinned); laid.joints.extend(&l.joints); laid.runs.extend(l.runs.iter().cloned()); }
+             Op::Outer { stations, through } => outer[usize::from(*through)].extend(stations),
+             Op::Batch(v) => v.iter().for_each(|o| walk(o, laid, outer)),
+             _ => {}

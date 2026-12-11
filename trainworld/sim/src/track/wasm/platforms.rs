@@ -62,7 +62,8 @@ fn buffer_side(net: &Network, s: u32) -> Option<u8> {
 }
 
 /// T-5140, R55: whether platform `place` of `by_track` station `s` can serve `side` (0 or 1) in Exact stops mode:
-/// either its track already carries `side`, or it is an automatic multi-track slot (`!TrackRec::set` on 2+ tracks).
+/// either its track already carries `side`, or its traced 2+ corridor contains no player-set track (so flipping never
+/// leaves a corridor half-flipped at a set/automatic joint).
 fn place_flexible(net: &Network, s: u32, side: u8, place: u8) -> bool {
     let Some((e, slot, bit)) = net.place_track(s, side, place) else { return false };
     let recs = net.edge_recs[e as usize].recs();
@@ -70,8 +71,11 @@ fn place_flexible(net: &Network, s: u32, side: u8, place: u8) -> bool {
     if net.slot_ways(e).get(slot).copied().unwrap_or(0) & bit != 0 {
         return true;
     }
-    let n = recs.len();
-    n >= 2 && !rec.set
+    recs.len() >= 2
+        && !rec.set
+        && corridor_trace(net, e, slot as u8)
+            .iter()
+            .all(|&(p, sl, _)| !net.edge_recs[p as usize].recs()[sl as usize].set)
 }
 
 /// T-5140: all platform places at `by_track` station `s` shown for `side` (0 or 1) on an exact line.

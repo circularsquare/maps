@@ -453,8 +453,9 @@ button.save-add:hover { color: var(--text); }
 .blueprint-bar .count { min-width: 58px; }
 /* T-3956: the track picture, one stroke per track, a click on one picks it */
 .blueprint-bar .track-picture { display: inline-flex; align-items: center; }
-.blueprint-bar .track-picture svg { display: block; overflow: visible; width: 36px; height: auto; }
-.blueprint-bar .track-picture .tp-track { cursor: pointer; }
+.blueprint-bar .track-picture svg, .way-picker svg { display: block; overflow: visible; width: 36px; height: auto; }
+.blueprint-bar .track-picture .tp-track, .way-picker .tp-track { cursor: pointer; }
+.way-picker { display: inline-flex; align-items: center; margin-left: 2px; }
 /* T-4024: a small + above and below the strokes adds a track on that side */
 .blueprint-bar .track-picture.with-add { flex-direction: column; gap: 1px; }
 .blueprint-bar .track-picture .btn.icon.tp-add { width: 36px; height: 12px; min-height: 0; padding: 0; border-color: transparent; background: transparent; display: flex; align-items: center; justify-content: center; }

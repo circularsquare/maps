@@ -154,7 +154,12 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   (`build.fly`): the speed an automatic flyover's crossing leg is laid out for where it has the room,
   never over the target max speed ([track-and-service.md](track-and-service.md) 6.1 "Flyovers") [T-3169].
   Then **Tracks**, a stepper from 1 to 16 showing the count the tool lays: 1 and 2 pick Single and Double track, 3 and up
-  More with that count, which one stroke lays as one piece [T-3968, T-4776]. The count buttons are Single, Double and
+  More with that count, which one stroke lays as one piece [T-3968, T-4776]. Beside the stepper sits the **Track directions**
+  arrow picker (`WayPicker`, `TrackApi::set_route_ways`, `buildWays`, not saved) [T-6080]: one arrow per track from left to right looking the
+  way you draw (red forward, blue back, grey two-way). Untouched arrows are pale and show automatic directions (the running side's default,
+  two-way on single track, or the preview's effective ways); right-click flips a one-way arrow, Shift-click toggles one-way/two-way,
+  Shift-right-click returns a touched arrow to automatic, and changing the track count resets them. Touched arrows lay player-set tracks
+  (`TrackRec::set` on 2+, stored `way` on single); untouched arrows lay automatic tracks, and price follows the arrows. The count buttons are Single, Double and
   More (named with the count last picked, **6 tracks** say), each setting its count from any other; More lights for 3 to 16
   and shows the count, which the stepper sets [T-5033, T-5047]. Then **Track spacing** (hover "Space between parallel tracks."),
   a stepper through 4, 5, 6, 8, 10, 12, 16 and 20 m (any value from 4 to 20 m typed in the shown unit),

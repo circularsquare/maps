@@ -1420,7 +1420,7 @@ impl TrackApi {
             stroke_pieces(shape, first_click, clicks, scaled, r_min).into_iter().map(|p| (p, kind)).collect()
         };
         let first_piece = new_edges.len();
-        self.push_pieces(&pieces, ra.node, rb.node, tracks, &mut ops, &mut new_nodes, &mut new_edges);
+        self.push_pieces(&pieces, ra.node, rb.node, tracks, quad.then_some((side > 0.0, false)), &mut ops, &mut new_nodes, &mut new_edges);
         self.route_pieces = new_edges[first_piece..].to_vec();
         let cm = (shift * 100.0).round() as i16;
         if cm != 0 {
@@ -1518,7 +1518,7 @@ impl TrackApi {
             let pair = if kind == TrackKind::StreetTram { TrackKind::Tram } else { kind };
             let pieces: Vec<_> = pieces.into_iter().map(|p| (p, pair)).collect();
             let first_express = new_edges.len();
-            self.push_pieces(&pieces, own_a.map_or(ra.node, |o| o.0), own_b.map_or(rb.node, |o| o.0), tracks, &mut ops, &mut new_nodes, &mut new_edges);
+            self.push_pieces(&pieces, own_a.map_or(ra.node, |o| o.0), own_b.map_or(rb.node, |o| o.0), tracks, Some((side > 0.0, true)), &mut ops, &mut new_nodes, &mut new_edges);
             if let Some([drawn, beside]) = slots {
                 put_in_bundle(&mut ops, &new_edges[first_piece..first_express], drawn);
                 put_in_bundle(&mut ops, &new_edges[first_express..], beside);

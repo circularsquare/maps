@@ -254,10 +254,11 @@ fn t4980_one_platform_pick_on_voted_quad_reads_voted_way() {
     }
 }
 
-/// T-4980, T-6082: `set_way_tracks` (Use automatic way) lists only set 2+ tracks whose way differs from what they would
-/// run if released (including multi-piece traced runs and ignoring echo from an automatic single linked only to the set track).
+/// T-4980, T-6082, T-6080: `auto_way_of` computes what a set 2+ track would run if released (including multi-piece
+/// traced runs and ignoring echo from an automatic single linked only to the set track), while `set_way_tracks` lists
+/// every set 2+ track (even when its way matches `auto_way_of`, so Shift-right-click can release it).
 #[test]
-fn t4980_use_automatic_way_only_when_released_way_differs() {
+fn t4980_set_way_tracks_lists_every_set_track_and_auto_way_of_checks_release() {
     let pairs = |a: &TrackApi| -> Vec<(u32, u32)> { a.set_way_tracks().chunks_exact(2).map(|c| (c[0], c[1])).collect() };
     for rh in [true, false] {
         let (mut a, _, q) = quad(rh);
@@ -266,16 +267,21 @@ fn t4980_use_automatic_way_only_when_released_way_differs() {
         assert_ne!(fed[1], own);
         // `quad(rh)` reverses the feeding doubles with `set_tracks_way`, so those doubles are listed; `q` itself has nothing set.
         assert!(!pairs(&a).iter().any(|&(e, _)| e == q), "rh {rh}: nothing set on q");
-        // set slot 1 to own (differs from fed[1]): shown
+        // set slot 1 to own (differs from fed[1]): listed and auto_way_of differs
         assert_eq!(a.set_tracks_way(&[q], &[1], &[own]), 0, "{}", a.issues());
-        assert!(pairs(&a).contains(&(q, 1)), "rh {rh}: differs from connection vote");
-        // set slot 1 to fed[1] (matches connection vote): hidden
+        assert!(pairs(&a).contains(&(q, 1)), "rh {rh}: set track listed");
+        assert_eq!(a.w.net.auto_way_of(q, 1), fed[1], "rh {rh}: auto_way_of returns connection vote");
+        // set slot 1 to fed[1] (matches connection vote): still listed because it is set (locked against edits)
         assert_eq!(a.set_tracks_way(&[q], &[1], &[fed[1]]), 0, "{}", a.issues());
         assert!(a.w.net.edge_recs[q as usize].recs()[1].set, "rh {rh}: still set");
-        assert!(!pairs(&a).contains(&(q, 1)), "rh {rh}: matches connection vote, hidden");
-        // set slot 1 to two-way (differs from fed[1]): shown
+        assert!(pairs(&a).contains(&(q, 1)), "rh {rh}: set track still listed even when matching vote");
+        assert_eq!(a.w.net.auto_way_of(q, 1), fed[1], "rh {rh}: auto_way_of still matches connection vote");
+        // release slot 1 back to automatic: no longer listed
+        assert_eq!(a.set_tracks_way(&[q], &[1], &[0]), 0, "{}", a.issues());
+        assert!(!pairs(&a).contains(&(q, 1)), "rh {rh}: released track omitted");
+        // set slot 1 to two-way: listed
         assert_eq!(a.set_tracks_way(&[q], &[1], &[WAY_AB | WAY_BA]), 0, "{}", a.issues());
-        assert!(pairs(&a).contains(&(q, 1)), "rh {rh}: two-way differs from vote");
+        assert!(pairs(&a).contains(&(q, 1)), "rh {rh}: two-way set track listed");
 
         // Multi-piece traced run (xm -- my) fed by a linked single
         let Scene { a: mut b, nodes, xm, my } = scene(rh);
@@ -294,11 +300,16 @@ fn t4980_use_automatic_way_only_when_released_way_differs() {
         // Reverse the whole traced run (sets both xm and my to WAY_BA, opposing the single's WAY_AB)
         assert_eq!(b.set_tracks_way(&[xm], &[s_xm as u8], &[WAY_BA]), 0, "{}", b.issues());
         let ps = pairs(&b);
-        assert!(ps.contains(&(xm, s_xm)) && ps.contains(&(my, s_my)), "rh {rh}: both pieces in traced run shown: {ps:?}");
-        // Reverse back to WAY_AB (matches the single's vote): both hidden
+        assert!(ps.contains(&(xm, s_xm)) && ps.contains(&(my, s_my)), "rh {rh}: both pieces in traced run listed: {ps:?}");
+        assert_eq!(b.w.net.auto_way_of(xm, s_xm as usize), WAY_AB, "rh {rh}: xm auto_way_of ignores echo");
+        assert_eq!(b.w.net.auto_way_of(my, s_my as usize), WAY_AB, "rh {rh}: my auto_way_of ignores echo");
+        // Reverse back to WAY_AB (matches the single's vote): still listed because both are set; release clears them
         assert_eq!(b.set_tracks_way(&[xm], &[s_xm as u8], &[WAY_AB]), 0, "{}", b.issues());
         let ps = pairs(&b);
-        assert!(!ps.contains(&(xm, s_xm)) && !ps.contains(&(my, s_my)), "rh {rh}: matches vote, both hidden: {ps:?}");
+        assert!(ps.contains(&(xm, s_xm)) && ps.contains(&(my, s_my)), "rh {rh}: still listed while set: {ps:?}");
+        assert_eq!(b.set_tracks_way(&[xm], &[s_xm as u8], &[0]), 0, "{}", b.issues());
+        let ps = pairs(&b);
+        assert!(!ps.contains(&(xm, s_xm)) && !ps.contains(&(my, s_my)), "rh {rh}: released traced run omitted: {ps:?}");
     }
 }
 
@@ -379,5 +390,180 @@ fn t6080_a_level12_save_runs_as_it_did() {
         assert_eq!(b.w.net.edge_way(s_west), 1, "rh {rh}: s_west edge_way matches literal");
         assert_eq!(b.w.net.edge_way(s_east), s_east_expected, "rh {rh}: s_east edge_way matches literal");
         same_after_load(&b, rh, "level 12 save re-saved at level 13");
+    }
+}
+
+/// T-6080: `set_route_ways` lays player-set tracks on touched slots and automatic tracks on untouched slots,
+/// and prices a 4-track A B A B quad cheaper than an A A B B quad.
+#[test]
+fn t6080_set_route_ways_lays_set_and_prices_by_ways() {
+    for rh in [true, false] {
+        let mut a = api(rh);
+        // Double laid A A: both slots run WAY_AB and are set
+        a.set_route_ways(&[WAY_AB, WAY_AB]);
+        let pv = a.preview_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false);
+        assert_eq!(pv[0], 1.0, "rh {rh}: AA preview ok");
+        assert_eq!(a.route_slot_ways(), vec![WAY_AB, WAY_AB], "rh {rh}: preview slot ways AA");
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let d = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 2000.0, 0.0));
+        assert_eq!(a.w.net.slot_ways(d), vec![WAY_AB, WAY_AB]);
+        assert!(a.w.net.edge_recs[d as usize].recs().iter().all(|r| r.set), "rh {rh}: both slots set");
+
+        // Quad A B A B vs A A B B pricing
+        a.set_route_ways(&[WAY_AB, WAY_BA, WAY_AB, WAY_BA]);
+        let cost_abab = a.preview_route(&ends(free(0.0, 400.0), free(2000.0, 400.0)), &[], 4, false)[1];
+        a.set_route_ways(&[WAY_AB, WAY_AB, WAY_BA, WAY_BA]);
+        let cost_aabb = a.preview_route(&ends(free(0.0, 400.0), free(2000.0, 400.0)), &[], 4, false)[1];
+        assert!(cost_abab > 0.0 && cost_abab < cost_aabb, "rh {rh}: ABAB ({cost_abab}) < AABB ({cost_aabb})");
+
+        // Single track set forward via picker
+        a.set_route_ways(&[WAY_AB]);
+        assert_eq!(a.add_route(&ends(free(0.0, 800.0), free(2000.0, 800.0)), &[], 1, false), 0, "{}", a.issues());
+        let s = piece(&a, node_near(&a, 0.0, 800.0), node_near(&a, 2000.0, 800.0));
+        assert_eq!(a.w.net.edge_way(s), WAY_AB);
+        assert_eq!(a.w.net.edge_recs[s as usize].recs()[0].way, WAY_AB);
+        assert!(!a.w.net.edge_recs[s as usize].recs()[0].set, "single holds no set flag");
+    }
+}
+
+/// T-6080 (finding 3): a one-way single laid from the direction picker goes through `oneway::set_way` + `way_conns`,
+/// so a back-arrow single drawn from a double's bare end (both straight Auto-joined and angled Link-joined) joins the
+/// double track carrying that direction rather than creating a dead link.
+#[test]
+fn t6080_picked_one_way_single_joins_matching_double_track() {
+    for rh in [true, false] {
+        // 1. Straight off a bare double end (Join::Auto moved by `oneway::set_way`)
+        let mut a = api(rh);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let n1 = node_near(&a, 2000.0, 0.0);
+        let dbl = piece(&a, node_near(&a, 0.0, 0.0), n1);
+        a.set_route_ways(&[WAY_BA]);
+        assert_eq!(a.add_route(&ends(at_node(&a, n1), free(4000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+        let s_straight = piece(&a, n1, node_near(&a, 4000.0, 0.0));
+        assert_eq!(a.w.net.edge_way(s_straight), WAY_BA);
+        assert_eq!(
+            a.w.net.edge_recs[s_straight as usize].single_join(0),
+            a.w.net.join_for_end(s_straight << 1, false),
+            "rh {rh}: straight back-way single join moved by set_way"
+        );
+        // Compiled moves at n1 connect s_straight onto dbl's westbound (WAY_BA) track (no dead link)
+        let nc = a.w.net.node_compiled(n1);
+        let s_moves: Vec<u8> = nc
+            .moves
+            .iter()
+            .filter_map(|&(x, y)| {
+                let (tx, ty) = (a.w.net.track(nc.ends[x as usize].track), a.w.net.track(nc.ends[y as usize].track));
+                let other = if tx.piece == s_straight && ty.piece == dbl {
+                    ty.key
+                } else if ty.piece == s_straight && tx.piece == dbl {
+                    tx.key
+                } else {
+                    return None;
+                };
+                let slot = a.w.net.edge_recs[dbl as usize].slot_of(other)? as usize;
+                Some(a.w.net.slot_ways(dbl)[slot])
+            })
+            .collect();
+        assert_eq!(s_moves, vec![WAY_BA], "rh {rh}: straight back single connects only to westbound track");
+
+        // 2. Angled off a bare double end (Join::Link pair moved by `way_conns`)
+        let mut b = api(rh);
+        assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
+        let bn1 = node_near(&b, 2000.0, 0.0);
+        let bdbl = piece(&b, node_near(&b, 0.0, 0.0), bn1);
+        // Lean toward the eastbound side while laying a westbound (WAY_BA) single: `way_conns` moves the Link pair to the westbound track
+        let dy = if rh { -400.0 } else { 400.0 };
+        b.set_route_ways(&[WAY_BA]);
+        assert_eq!(b.add_route(&ends(at_node(&b, bn1), free(4000.0, dy)), &[], 1, false), 0, "{}", b.issues());
+        let s_ang = piece(&b, bn1, node_near(&b, 4000.0, dy));
+        assert_eq!(b.w.net.edge_way(s_ang), WAY_BA);
+        let p_ang = b.w.net.track_partner(s_ang, 0, 0).expect("angled back single has a partner");
+        assert_eq!(p_ang.0, bdbl);
+        assert_eq!(b.w.net.slot_ways(bdbl)[p_ang.2], WAY_BA, "rh {rh}: angled back single moved onto westbound track");
+    }
+}
+
+/// T-6080 (finding 1): a free station placed on open ground ignores stale track-tool arrows and lays automatic default tracks.
+#[test]
+fn t6080_free_station_ignores_stale_route_ways() {
+    for rh in [true, false] {
+        let mut a = api(rh);
+        a.set_route_ways(&[WAY_AB, WAY_AB]);
+        assert_eq!(a.add_free_station(&ends(free(0.0, 0.0), free(300.0, 0.0)), 2, 200, "Free".into()), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert_eq!(a.w.net.slot_ways(e), vec![default_way(2, 0, rh), default_way(2, 1, rh)], "rh {rh}: free station uses default ways");
+        assert!(a.w.net.edge_recs[e as usize].recs().iter().all(|r| !r.set), "rh {rh}: free station lays automatic tracks");
+        // Track tool arrows remain intact for the next route
+        assert_eq!(a.add_route(&ends(free(0.0, 1000.0), free(2000.0, 1000.0)), &[], 2, false), 0, "{}", a.issues());
+        let d = piece(&a, node_near(&a, 0.0, 1000.0), node_near(&a, 2000.0, 1000.0));
+        assert_eq!(a.w.net.slot_ways(d), vec![WAY_AB, WAY_AB], "rh {rh}: route still uses set_route_ways");
+        assert!(a.w.net.edge_recs[d as usize].recs().iter().all(|r| r.set));
+    }
+}
+
+/// T-6080 (finding 5): an old two-pair quad splits `set_route_ways` into left/right halves by `side > 0`.
+#[test]
+fn t6080_old_quad_splits_route_ways_by_side() {
+    let mut a = api(true);
+    a.old_quads = true;
+    a.set_route_tangent(true);
+    a.set_route_ways(&[WAY_AB, WAY_AB, WAY_BA, WAY_BA]);
+    // 1. Open ground -> side = +1.0: express pair is on the left (+y, slots 0..2), drawn pair on the right (y = 0, slots 2..4)
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let (n0, n1) = (node_near(&a, 0.0, 0.0), node_near(&a, 2000.0, 0.0));
+    let drawn1 = piece(&a, n0, n1);
+    let expr1 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != drawn1).unwrap();
+    assert_eq!(a.w.net.slot_ways(drawn1), vec![WAY_BA, WAY_BA], "side > 0: drawn (right) pair gets slots 2..4");
+    assert_eq!(a.w.net.slot_ways(expr1), vec![WAY_AB, WAY_AB], "side > 0: express (left) pair gets slots 0..2");
+    assert!(a.w.net.edge_recs[drawn1 as usize].recs().iter().all(|r| r.set));
+    assert!(a.w.net.edge_recs[expr1 as usize].recs().iter().all(|r| r.set));
+
+    // 2. Continue from the left (express) pair's east end -> side = -1.0: drawn pair is on the left (+y, slots 0..2),
+    // express pair on the right (y = 0, slots 2..4)
+    let ex_b = a.w.net.edge_b[expr1 as usize];
+    let ex_y = a.w.net.node_y[ex_b as usize];
+    let before: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
+    assert_eq!(a.add_route(&ends(at_node(&a, ex_b), free(4000.0, ex_y)), &[], 4, false), 0, "{}", a.issues());
+    let added: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && !before.contains(&e)).collect();
+    assert_eq!(added.len(), 2, "two pairs added: {added:?}");
+    let drawn2 = added.iter().copied().find(|&e| a.w.net.edge_a[e as usize] == ex_b).unwrap();
+    let expr2 = added.iter().copied().find(|&e| e != drawn2).unwrap();
+    assert_eq!(a.w.net.slot_ways(drawn2), vec![WAY_AB, WAY_AB], "side < 0: drawn (left) pair gets slots 0..2");
+    assert_eq!(a.w.net.slot_ways(expr2), vec![WAY_BA, WAY_BA], "side < 0: express (right) pair gets slots 2..4");
+}
+
+/// T-6080 (finding 4): on a 4-track piece whose neighbours vote its running ways to A B A B,
+/// `route_slot_ways` reads `laid_ways` (A A B B, 2.2x) — matching the charge — rather than voted `slot_ways` (2.0x).
+#[test]
+fn t6080_preview_slot_ways_reads_laid_ways_not_votes() {
+    for rh in [true, false] {
+        let (left_w, right_w) = if rh { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
+        let mut a = api(rh);
+        // Side-by-side merge of two doubles at j = (2000, 0), same setup as t5186 part 2
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let d1 = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
+        assert_eq!(a.add_route(&ends(free(0.0, -500.0), [2.0, d1 as f64, 2000.0, 0.0, 0.0]), &[], 2, false), 0, "{}", a.issues());
+        let j = node_near(&a, 2000.0, 0.0);
+        let d1_east = piece(&a, j, node_near(&a, 4000.0, 0.0));
+        assert_eq!(a.delete_edge(d1_east), 0, "{}", a.issues());
+
+        let quad_ends = ends(at_node(&a, j), free(4500.0, 0.0));
+        a.set_route_ways(&[]);
+        let pv_auto = a.preview_route(&quad_ends, &[], 4, false);
+        assert_eq!(pv_auto[0], 1.0, "rh {rh}: quad preview ok");
+        let pv_auto_ways = a.route_slot_ways();
+        let pv_auto_cost = pv_auto[1];
+
+        a.set_route_ways(&[left_w, right_w, left_w, right_w]);
+        let pv_abab_cost = a.preview_route(&quad_ends, &[], 4, false)[1];
+
+        a.set_route_ways(&[]);
+        assert_eq!(a.add_route(&quad_ends, &[], 4, false), 0, "{}", a.issues());
+        let q = piece(&a, j, node_near(&a, 4500.0, 0.0));
+        assert_eq!(a.w.net.slot_ways(q), vec![left_w, right_w, left_w, right_w], "rh {rh}: neighbours vote quad A B A B");
+        assert_eq!(a.w.net.laid_ways(q), vec![left_w, left_w, right_w, right_w], "rh {rh}: quad laid as default A A B B");
+        assert_eq!(pv_auto_ways, a.w.net.laid_ways(q), "rh {rh}: preview route_slot_ways reads laid_ways, not voted slot_ways");
+        assert_ne!(pv_auto_ways, a.w.net.slot_ways(q), "rh {rh}: voted ways differ from laid ways");
+        assert!(pv_auto_cost > pv_abab_cost, "rh {rh}: auto quad priced by laid 2.2x ({pv_auto_cost}) > ABAB 2.0x ({pv_abab_cost})");
     }
 }

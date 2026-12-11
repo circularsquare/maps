@@ -834,6 +834,7 @@ export function routeArgs(a: TrackApi, r: RouteAsk): [Float64Array, Float64Array
   a.set_design_speed(designOf(r));
   a.set_flyover_speed(r.flyover ?? 80);
   a.set_track_spacing(r.busway || (r.tram && r.street) ? 4 : r.spacing ?? 4);
+  a.set_route_ways(new Uint8Array(r.busway ? [] : r.ways ?? []));
   a.set_route_kind(r.busway ? 4 : r.tram ? (r.street ? 2 : 3) : 0);
   a.set_route_street(new Float64Array(r.tram && r.street ? r.streetLine ?? [] : []));
   a.set_route_hsr(!!r.hsr);

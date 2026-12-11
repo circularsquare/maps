@@ -29,7 +29,7 @@ import { buildMode } from "../game/buildMode";
 import { activeCity, worldFrameEpoch } from "../game/cities";
 import { demandView } from "../game/demand";
 import { metresBetween } from "../game/walks";
-import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, designSpeed, exactRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, tramTrack } from "../game/ui";
+import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buildWays, designSpeed, exactRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, tramTrack } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
@@ -246,7 +246,7 @@ export class Tools {
       if (this.start) this.reset();
       else this.exit();
     });
-    effect(() => { buildLevel.value; autoRamp.value; highSpeed.value; tramTrack.value; quadTrack.value; moreTracks.value; singleTrack.value; designSpeed.value; flyoverSpeed.value; trackSpacing.value; if (tool.peek() === "track" && this.start) this.real?.active ? this.real.again() : this.street?.active ? this.street.again() : requestPreview(this); });
+    effect(() => { buildLevel.value; autoRamp.value; highSpeed.value; tramTrack.value; quadTrack.value; moreTracks.value; singleTrack.value; designSpeed.value; flyoverSpeed.value; trackSpacing.value; buildWays.value; if (tool.peek() === "track" && this.start) this.real?.active ? this.real.again() : this.street?.active ? this.street.again() : requestPreview(this); });
     // T-1929: the worker prices road crossings from the basemap's own zoom 14 tiles; the ghost is
     // asked again when more of them land
     let roadsSent = false;

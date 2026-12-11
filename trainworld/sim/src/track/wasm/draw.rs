@@ -144,6 +144,8 @@ impl TrackApi {
         self.preview_ramps.clear();
         self.preview_corners.clear();
         self.preview_dots.clear();
+        self.route_slot_ways.clear();
+        self.route_express_first = None;
         let (op, verts, nn, ne) = match self.route_op_placed(ends, pis, tracks, flying) {
             Ok(v) => v,
             Err(i) => {
@@ -151,6 +153,7 @@ impl TrackApi {
                 return vec![0.0; 5];
             }
         };
+        let op = self.finish_single_way(op, tracks);
         // T-3027: the shape is fitted with the ramps it was laid with
         let kind = self.route_kind_of(tracks);
         let _ramps = geom::ramps_scope(Ramps::of(self.route_ramp_m, kind));
@@ -158,6 +161,7 @@ impl TrackApi {
         // edit, every junction it would make (T-5245: shown while placing track)
         let js: Vec<u32> = self.route_junctions.iter().map(|j| j.0).collect();
         let pieces = self.route_pieces.clone();
+        let ex_first = self.route_express_first;
         let all_pieces: Vec<u32> = pieces.iter().chain(&self.route_flyover_edges).copied().collect();
         // T-5171 (Slice 3): every route preview reads its laid pieces' polylines from the trial network via the
         // unified evaluator (`preview_route_pieces`), matching built track with zero drift.
@@ -166,12 +170,24 @@ impl TrackApi {
             |w| {
                 let crosses = js.iter().map(|&n| crate::track::capacity::junction_crosses(&w.net, n)).collect::<Vec<_>>();
                 let ways = pieces.iter().map(|&e| w.net.edge_way(e)).collect::<Vec<u8>>();
-                (crosses, ways)
+                let mut slot_ways = pieces.first().map_or_else(Vec::new, |&e| w.net.laid_ways(e));
+                if let Some((ex_e, ex_left)) = ex_first {
+                    let ex_ways = w.net.laid_ways(ex_e);
+                    if ex_left {
+                        let mut both = ex_ways;
+                        both.extend(slot_ways);
+                        slot_ways = both;
+                    } else {
+                        slot_ways.extend(ex_ways);
+                    }
+                }
+                (crosses, ways, slot_ways)
             },
             |net| if all_pieces.is_empty() { (vec![], vec![], vec![], false) } else { preview_route_pieces(net, &all_pieces) },
         );
         let crosses = r.as_ref().map_or_else(|_| vec![true; js.len()], |v| v.1 .0.clone());
         self.route_ways = r.as_ref().map_or_else(|_| vec![], |v| v.1 .1.clone());
+        self.route_slot_ways = r.as_ref().map_or_else(|_| vec![], |v| v.1 .2.clone());
         let r = r.map(|v| v.0);
         self.release(&nn, &ne);
         let r = if self.bridge_refused { r.map_err(|i| bridge_refusal(i, &self.bridge_short)) } else { r };
@@ -280,6 +296,18 @@ impl TrackApi {
     /// T-4865: the track spacing currently set for routes, m (`set_track_spacing`).
     pub fn route_pitch(&self) -> f64 {
         self.route_pitch
+    }
+
+    /// T-6080: per-slot directions for routes laid after this: 0 automatic, 1 forward (a to b), 2 back (b to a),
+    /// 3 two-way. Each non-zero slot lays as player-set (`TrackRec::set` on 2+, `way != 0` on single).
+    pub fn set_route_ways(&mut self, ways: &[u8]) {
+        self.route_laid_ways = ways.iter().map(|&w| if w <= 3 { w } else { 0 }).collect();
+    }
+
+    /// T-6080: per-slot effective ways (1 forward, 2 back, 3 two-way, left to right in drawing order) of the last
+    /// route preview, for the placing arrows to show copied directions before placing.
+    pub fn route_slot_ways(&self) -> Vec<u8> {
+        self.route_slot_ways.clone()
     }
 
     /// T-817: whether double track drawn after this (routes and stations on open ground) is
@@ -464,11 +492,18 @@ impl TrackApi {
     }
 
     /// Edges for the pieces of a stroke (`stroke_pieces`) from node `a` to node `b`, with new
-    /// joints between them.
+    /// joints between them. `quad_half`: `Some((ex_left, is_express))` for a two-pair quad's half.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn push_pieces(&mut self, pieces: &[(Vec<Pi>, TrackKind)], a: u32, b: u32, tracks: u8, ops: &mut Vec<Op>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) {
+    pub(super) fn push_pieces(&mut self, pieces: &[(Vec<Pi>, TrackKind)], a: u32, b: u32, tracks: u8, quad_half: Option<(bool, bool)>, ops: &mut Vec<Op>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) {
         let mut from = a;
-        let laid = tracks_spaced(tracks, self.route_pitch);
+        let ways: &[u8] = match quad_half {
+            Some((ex_left, is_ex)) if self.route_laid_ways.len() >= 4 => {
+                if ex_left == is_ex { &self.route_laid_ways[0..2] } else { &self.route_laid_ways[2..4] }
+            }
+            Some(_) => &[],
+            None => &self.route_laid_ways,
+        };
+        let laid = laid_tracks(tracks, self.route_pitch, ways);
         let first = edges.len();
         for (k, (p, kind)) in pieces.iter().enumerate() {
             let kind = *kind;
@@ -486,15 +521,44 @@ impl TrackApi {
             ops.push(Op::Edge { id: edge, data: Some(EdgeData { a: from, b: to, tracks: laid.clone(), pis: p[1..p.len() - 1].to_vec(), built: false, off: false, thru: vec![], kind, sep: false, day: 0, limit: 0, ramp: stored_ramp(self.route_ramp_m, kind), bundle: Default::default() }) });
             from = to;
         }
+        if let Some((ex_left, true)) = quad_half {
+            self.route_express_first = edges.get(first).map(|&e| (e, ex_left));
+        }
         ops.push(Op::Laid(LaidEnds::of(&edges[first..])));
+    }
+
+    /// T-6080 (finding 3): route a single track's picked direction through `oneway::set_way` and `way_conns` so its
+    /// ends move onto the double track carrying that way (matching setting One way after laying) and tail-merge singles
+    /// honour the picked direction too.
+    fn finish_single_way(&mut self, op: Op, tracks: u8) -> Op {
+        let dir = self.route_laid_ways.first().copied().unwrap_or(0);
+        if tracks != 1 || !(1..=3).contains(&dir) || self.route_pieces.is_empty() || self.route_is_crossover {
+            return op;
+        }
+        let Ok(inv) = self.w.sketch(op.clone(), false) else { return op };
+        let mut extra: Vec<Op> = vec![];
+        for &e in &self.route_pieces {
+            if let Some(mut d) = self.w.net.edge_data(e) {
+                if d.tracks.n() == 1 {
+                    super::oneway::set_way(&self.w.net, e, &mut d, dir);
+                    extra.push(Op::Edge { id: e, data: Some(d) });
+                }
+            }
+        }
+        let conns = self.way_conns(&extra);
+        self.w.unsketch(inv);
+        extra.extend(conns);
+        if extra.is_empty() { op } else { Op::Batch(vec![op, Op::Batch(extra)]) }
     }
 
     /// Draw a route as blueprint (one undoable edit). Same arguments as `preview_route`.
     pub fn add_route(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool) -> u32 {
+        self.route_express_first = None;
         let (op, _, nn, ne) = match self.route_op_placed(ends, pis, tracks, flying) {
             Ok(v) => v,
             Err(i) => return self.refuse(i),
         };
+        let op = self.finish_single_way(op, tracks);
         self.w.manual_xo = self.route_is_crossover;
         let r = self.run(op);
         self.w.manual_xo = false;
@@ -511,14 +575,21 @@ impl TrackApi {
 
 }
 
-/// T-4865: `n` tracks spaced `pitch` m apart about the centre line (`TrackRec::off` left `None` at `TRACK_PITCH_M`).
-pub(super) fn tracks_spaced(n: u8, pitch: f64) -> Tracks {
+/// T-4865, T-6080: `n` tracks spaced `pitch` m apart about the centre line (`TrackRec::off` left `None` at
+/// `TRACK_PITCH_M`), with player-set `ways` (1 forward, 2 back, 3 two-way; marked `set` on 2+).
+pub(super) fn laid_tracks(n: u8, pitch: f64, ways: &[u8]) -> Tracks {
     let mut t = Tracks::new(n);
-    if n >= 2 && (pitch - TRACK_PITCH_M).abs() > 1e-3 {
-        let half = (n as f64 - 1.0) / 2.0;
-        for (slot, r) in t.recs_mut().iter_mut().enumerate() {
+    let spaced = n >= 2 && (pitch - TRACK_PITCH_M).abs() > 1e-3;
+    let half = (n as f64 - 1.0) / 2.0;
+    for (slot, r) in t.recs_mut().iter_mut().enumerate() {
+        if spaced {
             let cm = ((half - slot as f64) * pitch * 100.0).round() as i16;
             r.off = (cm != 0).then_some(cm);
+        }
+        let w = ways.get(slot).copied().unwrap_or(0);
+        if (1..=3).contains(&w) {
+            r.way = w;
+            r.set = n >= 2;
         }
     }
     t

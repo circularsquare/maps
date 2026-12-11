@@ -1350,7 +1350,7 @@ export class ClockClient {
           if (msg.legs) this.toCurrentAnchor(msg.anchor, msg.legs, new Float32Array(0));
           if (msg.ramps) this.toCurrentAnchor(msg.anchor, new Float64Array(0), msg.ramps);
           if (msg.dots) this.toCurrentAnchor(msg.anchor, new Float64Array(0), msg.dots);
-          cb?.({ ok: msg.ok, cost: msg.cost, lengthM: msg.lengthM, mult: msg.mult, ground: msg.ground, issues: msg.issues, verts: msg.verts, pts: msg.pts, speeds: msg.speeds, lanes: msg.lanes, member: msg.member, arc: msg.arc, marks: msg.marks, ways: msg.ways, noFlyover: msg.noFlyover, legs: msg.legs, ramps: msg.ramps, dots: msg.dots, corners: msg.corners });
+          cb?.({ ok: msg.ok, cost: msg.cost, lengthM: msg.lengthM, mult: msg.mult, ground: msg.ground, issues: msg.issues, verts: msg.verts, pts: msg.pts, speeds: msg.speeds, lanes: msg.lanes, member: msg.member, arc: msg.arc, marks: msg.marks, ways: msg.ways, slotWays: msg.slotWays, noFlyover: msg.noFlyover, legs: msg.legs, ramps: msg.ramps, dots: msg.dots, corners: msg.corners });
         }, (q, cb) => this.ask(q, cb));
         break;
       }

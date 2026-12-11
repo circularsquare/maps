@@ -548,11 +548,11 @@ impl TrackApi {
             return self.refuse(Issue::Geom { edge: u32::MAX, issue: GeomIssue::ZeroLeg(0) });
         }
         // through: two pairs' express pair (`old_quads`) gets its own ends beside the drawn pair's
-        // a platform is level, so the piece never ramps over track it crosses
-        let keep = (self.route_tangent, self.route_ramp);
+        // a platform is level, so the piece never ramps over track it crosses; free stations never inherit track-tool arrows
+        let keep = (self.route_tangent, self.route_ramp, std::mem::take(&mut self.route_laid_ways));
         (self.route_tangent, self.route_ramp) = (true, false);
         let r = self.route_op(ends, &[], tracks, false);
-        (self.route_tangent, self.route_ramp) = keep;
+        (self.route_tangent, self.route_ramp, self.route_laid_ways) = keep;
         let (route, _, nn, ne) = match r {
             Ok(v) => v,
             Err(i) => return self.refuse(i),

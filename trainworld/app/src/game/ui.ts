@@ -546,6 +546,18 @@ export const TRACK_SPACING_MIN = 4, TRACK_SPACING_MAX = 20;
 export const TRACK_SPACINGS = [4, 5, 6, 8, 10, 12, 16, 20] as const;
 export const clampSpacing = (m: number): number => (Number.isFinite(m) ? Math.round(Math.max(TRACK_SPACING_MIN, Math.min(TRACK_SPACING_MAX, m)) * 100) / 100 : TRACK_SPACING_DEFAULT);
 export const trackSpacing = signal<number>(typeof saved.build?.spacing === "number" ? clampSpacing(saved.build.spacing) : TRACK_SPACING_DEFAULT);
+/** T-6080: per-slot directions chosen in the track tool's Advanced picker (0 automatic, 1 forward, 2 back, 3 two-way);
+ * reset when track count changes, not saved. */
+export const buildWays = signal<number[]>([]);
+/** T-6080: effective per-slot directions (1/2/3) of the active route preview, so pale arrows show copied ways. */
+export const previewSlotWays = signal<number[]>([]);
+/** Non-empty copy of `buildWays` sized to `count` when at least one slot is set, else undefined. */
+export function buildWaysFor(count: number): number[] | undefined {
+  const w = buildWays.peek();
+  if (!w.some((v) => v > 0)) return undefined;
+  return Array.from({ length: count }, (_, i) => w[i] ?? 0);
+}
+const resetBuildWays = () => { buildWays.value = []; previewSlotWays.value = []; };
 /** T-3169: the track bar's Advanced row (the two target speeds, track count, spacing) is open. */
 export const buildAdvanced = signal(saved.build?.advanced === true);
 /** T-817: the track tool lays high-speed track, else regular. Double or quad (T-3126), never single. */
@@ -574,6 +586,7 @@ export function setQuadTrack(on: boolean) {
     quadTrack.value = on;
     if (on) singleTrack.value = false;
     if (on && tramTrack.peek()) snapStreets.value = false; // quad tram is off-street track (T-3166)
+    resetBuildWays();
   });
 }
 /** T-3093: the track tool lays single track (0.6x the cost), beside double and quad; with any track type. */
@@ -585,6 +598,7 @@ export function setSingleTrack(on: boolean): boolean {
   batch(() => {
     singleTrack.value = on;
     if (on) quadTrack.value = false;
+    resetBuildWays();
   });
   return true;
 }
@@ -593,6 +607,7 @@ export function setDoubleTrack() {
   batch(() => {
     setQuadTrack(false);
     setSingleTrack(false);
+    resetBuildWays();
   });
 }
 /** the count the browser remembers (`build.tracks`) */
@@ -604,6 +619,7 @@ export function setTrackCount(n: number) {
   batch(() => {
     moreTracks.value = n;
     setQuadTrack(true);
+    resetBuildWays();
   });
 }
 /** The regular design speed before High speed or Tram was picked, put back when Regular is picked again. */
@@ -629,6 +645,7 @@ export function setTrackType(t: TrackType) {
       snapsBeforeBusway = null;
       singleTrack.value = countPicked.peek() === 1;
       quadTrack.value = countPicked.peek() === 4;
+      resetBuildWays();
       if (t === "tram") return;
     }
     if (t === "busway") {
@@ -636,6 +653,7 @@ export function setTrackType(t: TrackType) {
       snapStreets.value = snapRealTram.value = false;
       singleTrack.value = quadTrack.value = false;
       buswayTrack.value = true;
+      resetBuildWays();
       if (wasTram) return;
       t = "tram";
     }

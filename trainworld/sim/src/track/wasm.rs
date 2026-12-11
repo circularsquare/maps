@@ -82,6 +82,8 @@ pub struct TrackApi {
     route_tracks: u8,
     /// T-4865: centre-to-centre spacing between parallel tracks of routes laid by the drawing tool, m (`set_track_spacing`).
     route_pitch: f64,
+    /// T-6080: per-slot directions set in the placing picker (`set_route_ways`): 0 automatic, 1 forward, 2 back, 3 two-way.
+    route_laid_ways: Vec<u8>,
     /// T-4776: the 4 button lays two pairs, as it did before, for the tests of old saves' quads.
     #[cfg(test)]
     pub(super) old_quads: bool,
@@ -191,6 +193,10 @@ pub struct TrackApi {
     route_shift: f64,
     route_pieces: Vec<u32>,
     route_ways: Vec<u8>,
+    /// T-6080: per-slot effective ways (1/2/3, left to right in drawing order) of the last route preview (`route_slot_ways`).
+    route_slot_ways: Vec<u8>,
+    /// T-6080: first piece of a two-pair quad's express pair and whether it sits on the left (`side > 0.0`).
+    route_express_first: Option<(u32, bool)>,
     /// T-5171: whether the last route preview drew individual tracks of a 3+ track or wide/spread double piece (`F_MEMBER`).
     preview_member: bool,
     /// The route being laid out starts on the line beside track: its ends get no lead-ins.
@@ -390,6 +396,7 @@ impl TrackApi {
             route_express: vec![],
             route_tracks: 2,
             route_pitch: TRACK_PITCH_M,
+            route_laid_ways: vec![],
             #[cfg(test)]
             old_quads: false,
             #[cfg(test)]
@@ -434,6 +441,8 @@ impl TrackApi {
             route_shift: 0.0,
             route_pieces: vec![],
             route_ways: vec![],
+            route_slot_ways: vec![],
+            route_express_first: None,
             preview_member: false,
             beside_on: false,
             ramp_try: Ramp::Flat,

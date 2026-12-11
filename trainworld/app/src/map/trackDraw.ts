@@ -7,7 +7,7 @@ import { distance, money } from "../game/format";
 import { buildMode } from "../game/buildMode";
 import { metresBetween } from "../game/walks";
 import { describeIssues } from "../game/issues";
-import { autoRamp, buswayTrack, designSpeed, flyoverSpeed, highSpeed, keepPlacing, singleTrack, snapRealTram, snapRoads, snapStreets, snapping, tool, trackGhostRefusal, trackSpacing, tramTrack } from "../game/ui";
+import { autoRamp, buildWaysFor, buswayTrack, designSpeed, flyoverSpeed, highSpeed, keepPlacing, previewSlotWays, singleTrack, snapRealTram, snapRoads, snapStreets, snapping, tool, trackGhostRefusal, trackSpacing, tramTrack } from "../game/ui";
 import { edgesNear } from "./snapIndex";
 import { clickWorld, patchFresh } from "./clickMap";
 import { edit, say } from "../game/world";
@@ -283,7 +283,9 @@ export function routeReq(tk: Tools, to: RouteEnd, by: { edge: number } | null = 
   // T-5437: a start placed beside track is on the line there whatever the end is
   const from = tk.start!.beside ?? 0xffffffff, end = by && to.kind === "free" ? by.edge : 0xffffffff;
   const beside: { beside?: [number, number] } = from !== 0xffffffff || end !== 0xffffffff ? { beside: [from, end] } : {};
-  return { from: tk.start!.end, to, pis: [], tracks: buildMode(true).count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !buswayTrack.peek(), ...beside, ...joinReq(tk, at) };
+  const count = buildMode(true).count;
+  const ways = buildWaysFor(count);
+  return { from: tk.start!.end, to, pis: [], tracks: count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), ...(ways ? { ways } : {}), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !buswayTrack.peek(), ...beside, ...joinReq(tk, at) };
 }
 
 /** T-5172 (Slice 4): a route's `RouteAsk.pick`, from the start's and `at`'s `Snap.pick`; nothing when neither has one */
@@ -312,8 +314,10 @@ export function streetReq(tk: Tools, r: StreetRoute, at: Snap | null = tk.hover)
   const free = ([lng, lat]: [number, number]): RouteEnd => ({ kind: "free", ...lngLatToPack(lng, lat), level: tk.freeLevel() });
   const to = at && at.kind !== "free" ? tk.endOf(at) : free(r.last);
   // T-3129: rail on roads is an ordinary route through the fitted corners, as the real snap's
-  if (!tramTrack.peek()) return { from: tk.start!.end, to, pis: r.pis, tracks: buildMode(true).count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), hsr: highSpeed.peek(), tram: false, ramp: autoRamp.peek(), ...joinReq(tk, at) };
-  return { from: tk.start!.end, to, pis: r.pis, tracks: buildMode(true).count, through: true, design: designSpeed.peek(), hsr: false, tram: true, street: true, streetLine: r.line, ramp: false, ...joinReq(tk, at) };
+  const count = buildMode(true).count;
+  const ways = buildWaysFor(count);
+  if (!tramTrack.peek()) return { from: tk.start!.end, to, pis: r.pis, tracks: count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), ...(ways ? { ways } : {}), hsr: highSpeed.peek(), tram: false, ramp: autoRamp.peek(), ...joinReq(tk, at) };
+  return { from: tk.start!.end, to, pis: r.pis, tracks: count, through: true, design: designSpeed.peek(), ...(ways ? { ways } : {}), hsr: false, tram: true, street: true, streetLine: r.line, ramp: false, ...joinReq(tk, at) };
 }
 
 /** A real route's request (T-727d): from the start, or on open ground from the route's first
@@ -321,7 +325,9 @@ export function streetReq(tk: Tools, r: StreetRoute, at: Snap | null = tk.hover)
 export function realReq(tk: Tools, r: RealRoute, at: Snap | null = tk.hover) {
   const free = ([lng, lat]: [number, number]): RouteEnd => ({ kind: "free", ...lngLatToPack(lng, lat), level: tk.freeLevel() });
   const se = tk.start!.end;
-  return { from: se.kind === "free" ? free(r.first) : se, to: at && at.kind !== "free" ? tk.endOf(at) : free(r.last), pis: r.pis, tracks: buildMode(true).count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !buswayTrack.peek(), ...joinReq(tk, at) };
+  const count = buildMode(true).count;
+  const ways = buildWaysFor(count);
+  return { from: se.kind === "free" ? free(r.first) : se, to: at && at.kind !== "free" ? tk.endOf(at) : free(r.last), pis: r.pis, tracks: count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), ...(ways ? { ways } : {}), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !buswayTrack.peek(), ...joinReq(tk, at) };
 }
 
 /** Ask for the ghost of a segment from the start to the pointer; true if asked. */
@@ -622,6 +628,7 @@ export function clearPreview(tk: Tools) {
   tk.paintGhost = false;
   tk.bent = null;
   trackGhostRefusal.value = null;
+  previewSlotWays.value = [];
   tk.overlay.renderer.setPreview(null);
   tk.overlay.invalidate();
 }
@@ -632,6 +639,7 @@ export function showPreview(tk: Tools, a: PreviewAnswer, key: string, newest = t
   tk.lastPreview = a;
   tk.previewKey = key;
   trackGhostRefusal.value = a.ok ? null : (describeIssues(a.issues) || tr("trackTagRows.cannotPlace"));
+  previewSlotWays.value = a.ok && a.slotWays?.length ? a.slotWays : [];
   // a real route's preview (T-727d) answers what the ghost waits for too
   if (newest) tk.wantKey = key;
   else tk.waitFrom(false);

@@ -11,10 +11,12 @@ import { stationKindShown, trackTypeShown } from "../game/modes";
 import { moneyState } from "../game/money";
 import { CLICK_MODE_COLOURS, inkOn, levelColour, legibleOn, MODE_ICON_COLOURS, TRACK_TYPE_COLOURS } from "../game/palette";
 import { buildMode } from "../game/buildMode";
-import { linesByNum, wideTrack, world } from "../game/world";
+import { linesByNum, rightHand, wideTrack, world } from "../game/world";
+import { defaultWayFor } from "../game/trackShare";
+import { TrackArrows, type TrackArrowRow } from "./TrackArrows";
 import { CAR_M, stepPlatform } from "../game/boarding";
 import { carsText } from "./inspector/schedule";
-import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, clampSpacing, deleteMode, DESIGN_SPEEDS, designSpeed, flyoverSpeed, inClickOrder, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, selectScope, stationChoice,stationKind, stationOnTram, stationTemplate, stationTracks, TRACK_SPACINGS, trackSpacing, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationKind, type StationTemplate, type TrackScope, type TrackType } from "../game/ui";
+import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, buildWays, clampDesign, clampSpacing, deleteMode, DESIGN_SPEEDS, designSpeed, flyoverSpeed, inClickOrder, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, previewSlotWays, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, selectScope, stationChoice,stationKind, stationOnTram, stationTemplate, stationTracks, TRACK_SPACINGS, trackSpacing, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationKind, type StationTemplate, type TrackScope, type TrackType } from "../game/ui";
 import { bpPicked, clearBpPicked, onlyOneKind } from "../game/blueprintPick";
 import { showBubbles } from "./DemandSelector";
 import { costBackground } from "../map/trackTagRows";
@@ -97,7 +99,56 @@ function SpacingStepper() {
   }} type={{ text: String(Math.round(shortToShown(v) * 10) / 10), set: (n) => { trackSpacing.value = clampSpacing(shortFromShown(n)); } }} />;
 }
 
-/** T-3169: the track bar's Advanced settings, one label and stepper each; T-3968: track count; T-4865: track spacing. */
+/** T-6080: per-track direction arrows in the Advanced row; top row is the left track looking the way you draw. */
+function WayPicker() {
+  const n = buildMode().count;
+  const rh = rightHand.value;
+  const picked = buildWays.value;
+  const pv = previewSlotWays.value;
+  const defWay = (i: number): 1 | 2 | 3 => (n === 1 ? 3 : defaultWayFor(i, n, rh));
+  const setSlot = (i: number, w: number) => {
+    const next = Array.from({ length: n }, (_, k) => picked[k] ?? 0);
+    next[i] = w;
+    buildWays.value = next.some((v) => v > 0) ? next : [];
+  };
+  const rows: TrackArrowRow[] = Array.from({ length: n }, (_, i) => {
+    const exp = picked[i] ?? 0;
+    const isSet = exp > 0;
+    const shown = (exp || (pv.length === n ? pv[i] : 0) || defWay(i)) as 1 | 2 | 3;
+    const dir: -1 | 0 | 1 = shown === 1 ? 1 : shown === 2 ? -1 : 0;
+    const label = t("toolBar.trackWayRow", { num: i + 1, way: shown === 1 ? "ahead" : shown === 2 ? "back" : "both" });
+    const tip = [
+      label,
+      ...(shown === 3 ? [t("trackPicture.makeOneWay")] : [t("trackPicture.reverse"), t("trackPicture.makeTwoWay")]),
+      ...(isSet ? [t("trackPicture.makeAuto")] : []),
+    ].join("\n");
+    return {
+      key: String(i),
+      dir,
+      opacity: isSet ? 1 : 0.55,
+      label,
+      tip,
+      pressed: isSet,
+      onClick: (e) => {
+        if (!e.shiftKey) return;
+        const one = defWay(i);
+        setSlot(i, shown === 3 ? (one === 3 ? 1 : one) : 3);
+      },
+      onContextMenu: (e) => {
+        e.preventDefault();
+        if (e.shiftKey) setSlot(i, 0);
+        else if (shown === 1 || shown === 2) setSlot(i, shown === 1 ? 2 : 1);
+      },
+    };
+  });
+  return (
+    <span class="way-picker" role="group" aria-label={t("toolBar.trackWays")}>
+      <TrackArrows rows={rows} />
+    </span>
+  );
+}
+
+/** T-3169: the track bar's Advanced settings, one label and stepper each; T-3968: track count; T-4865: track spacing; T-6080: track directions. */
 function AdvancedSettings() {
   return (
     <>
@@ -112,6 +163,7 @@ function AdvancedSettings() {
       <span class="tb-speed">
         <span>{t("toolBar.trackCount")}</span>
         <TrackCountStepper />
+        <WayPicker />
       </span>
       <span class="tb-speed">
         <span data-tip={t("toolBar.trackSpacingTip")}>{t("toolBar.trackSpacing")}</span>
@@ -131,8 +183,14 @@ function TrackBar() {
   const busway = tt === "busway";
   const tram = tt === "tram" || busway;
   const n = buildMode().count;
+  const bw = buildWays.value, pv = previewSlotWays.value;
+  const ways = busway
+    ? undefined
+    : bw.some((v) => v > 0) || pv.length === n
+      ? Array.from({ length: n }, (_, i) => bw[i] || (pv.length === n ? pv[i] : 0))
+      : undefined;
   const m = moneyState.value;
-  const mult = trackMult(lv, tt, n);
+  const mult = trackMult(lv, tt, n, ways);
   const upkeep = upkeepAt(lv, tt, m, n);
   const adv = buildAdvanced.value;
   const [open, setOpen] = useState<"level" | "type" | "speed" | null>(null);
@@ -142,9 +200,9 @@ function TrackBar() {
       <div class="tool-bar track-bar" role="group" aria-label={t("toolBar.track")} style={{ "--mode": clickColour("track") }}>
         <div class="tb-row">
           <span class="muted tb-wide">{t("toolBar.level")}</span>
-          <div class="tb-wide"><LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, n)} onPick={(l) => (buildLevel.value = l)} /></div>
+          <div class="tb-wide"><LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, n, ways)} onPick={(l) => (buildLevel.value = l)} /></div>
           <button class="btn lv on tb-narrow tb-level" style={{ "--lc": levelColour(lv), "--lk": inkOn(levelColour(lv)) }}
-            data-tip={levelTip(lv, tt, m, n)} aria-label={t("toolBar.level")} aria-expanded={open === "level"} onClick={() => toggle("level")}>{levelLabel(lv)}</button>
+            data-tip={levelTip(lv, tt, m, n, ways)} aria-label={t("toolBar.level")} aria-expanded={open === "level"} onClick={() => toggle("level")}>{levelLabel(lv)}</button>
           {!busway && <button class={"btn icon tb-ramp" + (autoRamp.value ? " on" : "")} aria-label={t("toolBar.ramp")} aria-pressed={autoRamp.value}
             data-tip={t("toolBar.rampTip")}
             onClick={() => (autoRamp.value = !autoRamp.peek())}><Icon.autoRamp /></button>}
@@ -152,7 +210,7 @@ function TrackBar() {
             data-tip={t(mobileDevice() ? "toolBar.keepPlacingTipTouch" : "toolBar.keepPlacingTip")}
             onClick={toggleKeepPlacing}><Icon.keepPlacing /></button>
           <p class="muted small price tb-wide" data-tip={t(busway ? "toolBar.priceTipBusway" : tram ? "toolBar.priceTipTram" : "toolBar.priceTip", { level: levelName(lv), hsr: tt === "hsr", street: tram && snapStreets.value }) + (upkeep ? "\n" + upkeep : "")}>
-            {tRich("toolBar.price", { price: millions(unitPrice(lv, tt, n)), unit: distUnit(), cost: <span class={costBackground(mult) ? "cost-mult tinted" : "cost-mult"} style={{ background: costBackground(mult) }}>{t("toolBar.cost", { mult: multText(lv, tt, n) })}</span> })}
+            {tRich("toolBar.price", { price: millions(unitPrice(lv, tt, n, ways)), unit: distUnit(), cost: <span class={costBackground(mult) ? "cost-mult tinted" : "cost-mult"} style={{ background: costBackground(mult) }}>{t("toolBar.cost", { mult: multText(lv, tt, n, ways) })}</span> })}
           </p>
         </div>
         <div class="tb-row">
@@ -197,7 +255,7 @@ function TrackBar() {
       {!keepPlacing.value && <div class="tool-chip" role="status">{t("toolBar.keepPlacingOffChip", { touch: mobileDevice() })}</div>}
       {open === "level" && (
         <div class="tool-bar-pop touch-levels">
-          <LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, n)} onPick={(l) => (buildLevel.value = l)} close={() => setOpen(null)} />
+          <LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, n, ways)} onPick={(l) => (buildLevel.value = l)} close={() => setOpen(null)} />
         </div>
       )}
       {open === "type" && (

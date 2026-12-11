@@ -805,6 +805,8 @@ export type FromClock =
       member?: true;
       /** T-3137 / T-5171: per piece of the route in order drawn, its way (0 both, 1 along the drawing, 2 against) for one-way chevrons */
       ways?: Uint8Array;
+      /** T-6080: per-slot effective ways (1 forward, 2 back, 3 two-way, left to right) of the previewed route */
+      slotWays?: number[];
       /** a tangent route's circle (T-418): centre x, y (local units), ground radius m, 0 */
       arc?: Float64Array;
       /** T-3092: a junction the route makes stays flat for want of room for a flyover */

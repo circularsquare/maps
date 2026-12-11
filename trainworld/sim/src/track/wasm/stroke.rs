@@ -833,7 +833,7 @@ pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, sca
     let base_speeds = render_speeds(&f.pieces, &f.vert, cap_v, old);
     let per_track = !kind.is_busway() && (tracks > 2 || (tracks == 2 && (pitch - TRACK_PITCH_M).abs() > 1e-3));
     let (speeds, pts) = if per_track {
-        let laid = super::draw::tracks_spaced(tracks, pitch);
+        let laid = super::draw::laid_tracks(tracks, pitch, &[]);
         let ss = render_chainages(&f.pieces, &f.vert);
         let mut all_speeds = Vec::with_capacity(tracks as usize * (base_speeds.len() + 1));
         let mut all_pts = Vec::with_capacity(tracks as usize * ss.len() * 3);

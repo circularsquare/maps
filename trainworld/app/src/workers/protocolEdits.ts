@@ -80,7 +80,9 @@ export interface RouteAsk {
   /** T-3169: the flyover target max speed, km/h (`TrackApi::set_flyover_speed`); 80 when absent */
   flyover?: number;
   /** T-4865: centre-to-centre spacing between parallel tracks, m (`TrackApi::set_track_spacing`); 4 when absent */
-  spacing?: number }
+  spacing?: number;
+  /** T-6080: per-slot directions for new track (`TrackApi::set_route_ways`): 0 automatic, 1 forward, 2 back, 3 two-way */
+  ways?: number[] }
 
 /** T-2194: a ferry line's port as the tool sends it: a port the network has, or a new one (its landing
  * on the shore and its berth in the water, world metres) added before the line; `again`: the port at that

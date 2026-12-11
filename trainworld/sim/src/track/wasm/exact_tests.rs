@@ -2948,3 +2948,53 @@ fn t6080_exact_flip_sets_the_track() {
     assert_ne!(flipped, orig0, "exact click flipped the automatic track");
     assert!(s.a.w.net.edge_recs[s.main as usize].recs()[0].set, "exact flip marks the track set");
 }
+
+/// T-6080 (I-R55b): an exact-stops station on an automatic double continuing a player-set double does not offer the
+/// opposite-direction circle and never half-flips the corridor at the set/automatic joint.
+#[test]
+fn t6080_exact_flip_does_not_cross_into_set_track() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    use crate::track::wasm::test_util::{api_rich as api, at_node, ends, free, node_near};
+
+    let mut a = api();
+    // Lay d0 set to [WAY_BA, WAY_AB], then continue with automatic d1 (default [WAY_BA, WAY_AB], unset).
+    a.set_route_ways(&[WAY_BA, WAY_AB]);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let (n0, n1) = (node_near(&a, 0.0, 0.0), node_near(&a, 2000.0, 0.0));
+    a.set_route_ways(&[]);
+    assert_eq!(a.add_route(&ends(at_node(&a, n1), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let n2 = node_near(&a, 4000.0, 0.0);
+    let edge_between = |api: &TrackApi, u: u32, v: u32| -> u32 {
+        (0..api.w.net.edge_count() as u32)
+            .find(|&e| api.w.net.edge_ok(e) && api.w.net.edge_a[e as usize] == u && api.w.net.edge_b[e as usize] == v)
+            .unwrap()
+    };
+    let (d0, d1) = (edge_between(&a, n0, n1), edge_between(&a, n1, n2));
+    assert!(a.w.net.edge_recs[d0 as usize].recs()[0].set, "d0 slot 0 is set");
+    assert!(!a.w.net.edge_recs[d1 as usize].recs()[0].set, "d1 slot 0 is automatic");
+
+    // Put a through station anchored on d1 (kind 2 = inside edge, middle at x = 3000).
+    assert_eq!(a.add_station(2, d1, 3000.0, 0.0, 200, "Mid".into()), 0, "{}", a.issues());
+    let mid = node_near(&a, 3000.0, 0.0);
+    assert_eq!(a.w.net.anchor_of(mid).map(|x| x.0), Some(d1), "Mid is anchored on d1");
+    assert_eq!(a.w.net.slot_ways(d1), vec![WAY_BA, WAY_AB], "d1 starts [WAY_BA, WAY_AB]");
+    assert!(!a.w.net.edge_recs[d1 as usize].recs()[0].set, "d1 slot 0 starts automatic");
+    let k0 = a.w.net.edge_recs[d1 as usize].recs()[0].key;
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "Exact".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    let want_side: u8 = if a.w.net.place_track(mid, 0, k0).unwrap().2 == WAY_BA { 1 } else { 0 };
+    let offered: Vec<u8> = a
+        .line_platforms(l)
+        .chunks_exact(7)
+        .filter(|c| c[0] as u32 == mid && c[1] as u8 == want_side)
+        .map(|c| c[4] as u8)
+        .collect();
+    assert!(!offered.contains(&k0), "no opposite circle offered on d1 when corridor meets set d0: {offered:?}");
+    assert_eq!(a.platform_stop(l, mid, want_side as u32, k0 as u32), 0, "{}", a.issues());
+
+    assert_eq!(a.w.net.slot_ways(d0), vec![WAY_BA, WAY_AB], "d0 player-set ways unchanged");
+    assert!(a.w.net.edge_recs[d0 as usize].recs()[0].set, "d0 slot 0 stays set");
+    assert_eq!(a.w.net.slot_ways(d1), vec![WAY_BA, WAY_AB], "d1 does not half-flip at set/automatic joint");
+    assert!(!a.w.net.edge_recs[d1 as usize].recs()[0].set, "d1 slot 0 stays automatic");
+}
