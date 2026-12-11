@@ -7801,7 +7801,6 @@
     "built": "2026-12-11T01:28:07",
     "shipped": "2026-12-09T05:13:03",
     "rebuilt_from": "shipped",
-    "claim": "20261211-005737",
     "steps": {
      "build": 157.7,
      "stations": 2.8,
