@@ -450,8 +450,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   among its stops is a tram line (`line_tram`, T-3889); it may stop at rail stations and run on regular and
   high-speed track, its trams capped at 75 km/h wherever they run (`line_top`; slower track and limits still apply),
   and shares that track's capacity as a train does. A line with no tram stop is a train line, routed over rail
-  track only (`find_path_side`'s `tram`; a line's whole stops decide, `HopMemo::tram` carrying it to routes of part of
-  them), and a stop edit that would need tram track is refused (`TramTrack`: "Trains can't run on tram track."), as is an edit that would leave a train line on tram track. A train or tram line takes no ferry port as a stop (`PortStop`: "Ferry ports are for ferry lines."; checked in `TrackWorld::check`, so any edit of such a line is refused; a save that has one still loads it unchanged; the line tool's tier 10 draws a port as unreachable). A stop
+  track only (`find_path_side`'s `tram`; a line's whole stops decide), and a stop edit that would need tram track is refused (`TramTrack`: "Trains can't run on tram track."), as is an edit that would leave a train line on tram track. A train or tram line takes no ferry port as a stop (`PortStop`: "Ferry ports are for ferry lines."; checked in `TrackWorld::check`, so any edit of such a line is refused; a save that has one still loads it unchanged; the line tool's tier 10 draws a port as unreachable). A stop
   edit that adds a line's first tram stop or takes its last changes its kind (`Network::fit_kind`, not on undo):
   high-speed trains go, over 4 cars become 2, and the dwell and turnaround follow where they were the old kind's
   defaults. A tram line
@@ -1563,7 +1562,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   its own) adds no stop: a node a run stops at already takes the stop out, as a tap on the stop does; where it serves only run 1's way (unless the stop is a player-set one-way stop), it is that run's pick even when the stop's own node also serves that way (T-4938: the tap pins it, so it holds even where the stop's own node also serves that way); where it serves the way run 0 goes, it takes the stop's place in the line's stops and run 0's path is routed through it (the
   stop's picks and boarding-only following, its platform pick and one-way setting going; the old node becomes run 1's pick where it
   serves that way). The markers' tiers read the same. A save from before stored picks gets its stand-ins from the load's settle (R44), including run 0's stand-ins at stations whose listed platform serves only the return direction. Capacity, boarding, money and the stop ways read each run's own
-  stations; a stop served both ways this way has no half dot. A click adding a one-track station (`best_slot`) also
+  stations; a stop served both ways this way has no half dot. A click adding a one-track station also
   tries the others of its complex that do, and keeps the one whose route costs least (the clicked one on a tie).
   Demand follows: the snapshot gives a line's run stations where they differ (`stops` from
   `TrackApi::line_fwd_stops`, `backStops` from `line_back_stops`), demand's route node stands at that station

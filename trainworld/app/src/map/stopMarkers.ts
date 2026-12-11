@@ -3,10 +3,11 @@
 // colour inside a white ring inside a dark one (no check, T-239); the others are hollow, with no
 // line colour at all (a plain grey ring, T-476). Stations a stop can be added at without changing
 // the line's path (on it, or past an end on track it can carry on over, T-237) are drawn on top, a
-// little smaller than the stops. The tiers are the clock worker's, from the line tool's own search
-// (`TrackApi::marker_tiers`, followed by `TrackApi::loop_tiers` for loop offers). The rest sit behind, smaller and greyer still: either joined to the
-// route by track (a click adds the stop and the route changes) or not joined at all (a click says
-// why it cannot be added).
+// little smaller than the stops. The bulk tiers are the clock worker's, read from the line's stored
+// route and track walks (`TrackApi::marker_tiers`, followed by `TrackApi::loop_tiers` for loop offers);
+// the hovered station's tier and refusal come from its dry click (`clickPath`). The rest sit behind,
+// smaller and greyer still: either joined to the route by track (a click adds the stop and the route
+// changes) or not joined at all (a click says why it cannot be added).
 //
 // The markers are plain DOM over the map and take no pointer events: the map's own click and
 // mousemove (main.ts -> map/tools.ts) call `pick`, `hover` and `activate` here, so the wheel and
@@ -108,62 +109,17 @@ export function sizeAt(zoom: number): number {
 const TIER_NAMES: StopTier[] = ["on", "route", "reroute", "cut", "reverse", "close", "open", "turn", "unturn", "tram", "port", "oneWay"];
 
 /**
- * The tiers as the clock worker works them out (`TrackApi::marker_tiers` + `TrackApi::loop_tiers`, T-237, T-5794): per station node
- * its tier, 0 on, 1 route, 2 reroute, 3 cut, 4 reverse, 5 close, 6 open, 7 turn, 8 unturn, 9 tram, 10 port, 11 oneWay, and for 4
- * the station trains would reverse at (T-797), from the same search a click makes, so a station past
- * an end that the line can carry on to is on route. Passing `into` overlays `loop_tiers` onto an existing map.
+ * Bulk tiers from the clock worker (`TrackApi::marker_tiers` + `TrackApi::loop_tiers`, T-237, T-5794): per station node
+ * `[node, tier, -1]`, tier 0 on, 1 route, 2 reroute, 3 cut, 5 close, 6 open, 7 turn, 8 unturn, 10 port (4 reverse, 9 tram
+ * and 11 oneWay come from `clickPath` on hover). Passing `into` overlays `loop_tiers` onto an existing map.
  */
-function tiersFrom(d: Float64Array, w: WorldView, revAt: Map<string, string>, into?: Map<string, StopTier>): Map<string, StopTier> {
+function tiersFrom(d: Float64Array, w: WorldView, into?: Map<string, StopTier>): Map<string, StopTier> {
   const byNum = new Map(w.save.stations.map((s) => [s.num, s.id]));
   const out = into ?? new Map<string, StopTier>();
-  if (!into) revAt.clear();
   for (let i = 0; i + 2 < d.length; i += 3) {
     const id = byNum.get(d[i]);
     if (id === undefined) continue;
     out.set(id, TIER_NAMES[d[i + 1]] ?? "cut");
-    // a node that is no station is a bare track end (T-797 B3): ""
-    if (d[i + 1] === 4) revAt.set(id, byNum.get(d[i + 2]) ?? "");
-  }
-  return out;
-}
-
-/**
- * A first estimate of each station's tier for a line, shown until the clock worker's answer
- * (`tiersFrom`) lands: the line's own stops, then the stations on nodes its route passes (the
- * edges that list the line), then the stations on the same track network as its stops, and the
- * rest. A line with no route yet (fewer than two stops) has nothing to stay on, so what joins its
- * stops is as good as on route; a line with no stops takes any station.
- */
-function stopTiers(w: WorldView, line: LineInput): Map<string, StopTier> {
-  const out = new Map<string, StopTier>();
-  const plan = planStopsOf(line);
-  const stops = new Set(plan);
-  const adj = new Map<number, number[]>();
-  const routeNodes = new Set<number>();
-  for (const e of w.edges) {
-    (adj.get(e.a) ?? adj.set(e.a, []).get(e.a)!).push(e.b);
-    (adj.get(e.b) ?? adj.set(e.b, []).get(e.b)!).push(e.a);
-    if (e.lines.includes(line.id)) {
-      routeNodes.add(e.a);
-      routeNodes.add(e.b);
-    }
-  }
-  // the track network the stops lie on
-  const joined = new Set<number>();
-  const queue = plan.map(Number);
-  for (const n of queue) joined.add(n);
-  for (let k = 0; k < queue.length; k++)
-    for (const m of adj.get(queue[k]) ?? []) if (!joined.has(m)) (joined.add(m), queue.push(m));
-  const hasRoute = plan.length >= 2 && routeNodes.size > 0;
-  const n = plan.length;
-  const loop = n >= 3 && plan[0] === plan[n - 1];
-  for (const s of w.save.stations) {
-    if (s.port) out.set(s.id, "port");
-    else if (loop && s.id === plan[0]) out.set(s.id, "open");
-    else if (stops.has(s.id)) out.set(s.id, "on");
-    else if (!plan.length) out.set(s.id, "route");
-    else if (hasRoute) out.set(s.id, routeNodes.has(s.num) ? "route" : joined.has(s.num) ? "reroute" : "cut");
-    else out.set(s.id, joined.has(s.num) ? "route" : "cut");
   }
   return out;
 }
@@ -252,8 +208,6 @@ export class StopMarkers {
   private workerStops: string | null = null;
   /** T-4223: a right click made before the worker's tiers for the line's stops were in, made once they are */
   private loopWait: { line: number; id: string; px: number; py: number } | null = null;
-  /** for a "reverse" station, the station trains would reverse at, "" for a bare track end */
-  private revAt = new Map<string, string>();
   private tram = false;
   private seenWorld: WorldView | null = null;
   private seenLine: number | null = null;
@@ -403,41 +357,43 @@ export class StopMarkers {
       this.oneStops = new Set(st?.oneStops ?? []);
       this.vias = st?.vias ?? [];
       this.linesByNum = new Map(w.save.lines.map((l) => [l.num, l]));
-      this.askPlats();
       this.box.style.setProperty("--c", this.colour);
       this.box.style.setProperty("--ct", inkOn(this.colour));
       this.box.classList.toggle("exact", this.exact);
       this.names = new Map(w.save.stations.map((s) => [s.id, s.name]));
       this.byNum = new Map(w.save.stations.map((s) => [s.num, s.id]));
       this.levels = new Map(w.save.stations.map((s) => [s.id, s.level]));
-      // After an edit to the same line the worker's last tiers stand until its new answer, with only
-      // the stops changed; the estimate disagrees with them past the line's ends, and showing it in
-      // between made markers change and change back (T-648). With the stops as they were (another
-      // state of the same edit, ground landing) they stand whole, loops included (T-4223).
-      const estimate = stopTiers(w, this.line);
-      const stopsKey = planStopsOf(this.line).join();
+      // Until the worker answers, the plan's stops show as stops and, on the same line, other
+      // stations keep their last answer (a removed stop flips to "route", as `guessClick` does);
+      // with the stops unchanged (ground landing, T-4223) the last answer stands whole, loops included.
+      const plan = planStopsOf(this.line);
+      const stopsKey = plan.join();
       const same = sameLine && this.fromWorker !== null && this.workerStops === stopsKey;
       const prev = same ? this.fromWorker : null;
+      const waiting = new Map<string, StopTier>();
       if (sameLine && this.fromWorker) {
-        const stops = new Set(planStopsOf(this.line));
-        for (const s of estimate.keys()) {
-          const was = this.fromWorker.get(s);
-          if (was !== undefined && (same || (!stops.has(s) && was !== "on"))) estimate.set(s, was);
+        const stops = new Set(plan);
+        for (const [s, was] of this.fromWorker) {
+          if (same) waiting.set(s, was);
+          else if (stops.has(s)) waiting.set(s, "on");
+          else waiting.set(s, was === "on" || LOOP_TIERS.has(was) ? "route" : was);
         }
+        for (const s of stops) if (!waiting.has(s)) waiting.set(s, "on");
       } else {
         this.fromWorker = null;
         this.workerStops = null;
+        for (const s of plan) waiting.set(s, "on");
       }
-      this.tiers = estimate;
+      this.tiers = waiting;
       this.applyGuesses();
-      // the clock worker's tiers, from the line tool's own search (T-237), replace this estimate;
-      // send loop offers alongside (T-5794) so no click lands between them, while markers draw first
+      // ask markers and loop offers before platforms so non-stop markers don't queue behind `askPlats`
       const asked = ++this.asked;
       const markersP = queryClock({ what: "markerTiers", line: id });
       const loopsP = queryClock({ what: "loopTiers", line: id });
+      this.askPlats();
       void markersP.then((d) => {
         if (!d || asked !== this.asked || world.peek() !== w || !this.line) return;
-        const base = tiersFrom(d, w, this.revAt);
+        const base = tiersFrom(d, w);
         const shown = new Map(base);
         if (prev) {
           for (const [s, t] of prev) {
@@ -452,7 +408,7 @@ export class StopMarkers {
         this.overlay.invalidate();
         void loopsP.then((ld) => {
           if (!ld || asked !== this.asked || world.peek() !== w || !this.line) return;
-          this.tiers = this.fromWorker = tiersFrom(ld, w, this.revAt, base);
+          this.tiers = this.fromWorker = tiersFrom(ld, w, base);
           this.workerStops = stopsKey;
           this.applyGuesses();
           this.place();
@@ -1166,7 +1122,7 @@ export class StopMarkers {
       case "route": return [name, t("stopMarkers.add"), ...shiftAdd];
       case "reroute": return [name, t("stopMarkers.addReroute"), ...shiftAdd];
       case "reverse": {
-        const at = hv ? (this.byNum.get(hv[1]) ?? "") : this.revAt.get(id);
+        const at = hv ? (this.byNum.get(hv[1]) ?? "") : undefined;
         return [name, at === "" ? t("stopMarkers.reverseEnd", { tram: this.tram }) : this.names.get(at ?? "") ? t("stopMarkers.reverseAt", { name: this.names.get(at ?? ""), tram: this.tram }) : t("stopMarkers.reverseSome", { tram: this.tram }), ...shiftAdd];
       }
       case "tram": return [name, t("issues.tramTrack")];
@@ -1279,7 +1235,9 @@ export class StopMarkers {
       loopTap.value = false;
       return this.loopAt(id, px, py);
     }
-    const refused = this.tierOf(id);
+    const hv = this.line ? hoverTier(this.line.num, Number(id))?.[0] : undefined;
+    const bulk = this.tierOf(id);
+    const refused: StopTier = hv === 9 ? "tram" : hv === 11 ? "oneWay" : bulk;
     if (refused === "tram" || refused === "port") {
       this.refuseMark(id, [t(refused === "port" ? "issues.portStop" : "issues.tramTrack")], px, py);
       return;
@@ -1309,8 +1267,8 @@ export class StopMarkers {
       this.platform(Number(id), h.side, h.place);
       return;
     }
-    // a shift-click on a stop keeps it a stop
-    if (!(shift && this.tierOf(id) === "on")) this.guessClick(id);
+    // a shift-click on a stop keeps it a stop; a hovered refusal (3) waits for the worker's words without flashing
+    if (hv !== 3 && !(shift && bulk === "on")) this.guessClick(id);
     this.toggle(Number(id), shift);
     // T-4097: what a second click here would draw, read behind this one
     if (this.line) hoverStop(this.line.num, Number(id));
@@ -1320,8 +1278,8 @@ export class StopMarkers {
    * turned round, or a word that there is none. */
   private loopAt(id: string, px: number, py: number) {
     if (!this.line) return;
-    // T-4223: the page's own estimate never offers a loop, so until the worker's tiers for the line's stops are in
-    // (a moment after each stop click; many seconds on a big network) the right click waits for them
+    // T-4223: loop offers arrive in `loopTiers` after `markerTiers`, so until the worker's tiers for the line's stops
+    // are in the right click waits for them
     if (!this.tiersFresh()) {
       this.loopWait = { line: this.line.num, id, px, py };
       return;

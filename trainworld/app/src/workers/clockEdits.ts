@@ -442,17 +442,17 @@ function applyInner(op: EditOp): Applied {
       // one call: the stop put in, and an end it leaves on a loop of track turned round it (T-3122)
       const set = () => a.add_stop(op.line, op.station);
       const out = op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
-      return out.r === 2 ? { ...out, r: INSERT_REFUSED } : out;
+      return out.r === 2 || (out.r !== 0 && a.issue_kinds() === "LinePath") ? { ...out, r: INSERT_REFUSED } : out;
     }
     case "toggleStop": {
       const set = () => a.toggle_stop(op.line, op.station);
       const out = op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
-      return out.r === 2 ? { ...out, r: INSERT_REFUSED } : out;
+      return out.r === 2 || (out.r !== 0 && a.issue_kinds() === "LinePath") ? { ...out, r: INSERT_REFUSED } : out;
     }
     case "oneWayStop": {
       const set = () => a.one_way_stop(op.line, op.station);
       const out = op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
-      return out.r === 2 ? { ...out, r: INSERT_REFUSED } : out;
+      return out.r === 2 || (out.r !== 0 && a.issue_kinds() === "LinePath") ? { ...out, r: INSERT_REFUSED } : out;
     }
     case "platformStop": {
       const set = () => a.platform_stop(op.line, op.station, op.side, op.place);

@@ -551,3 +551,63 @@ fn t5667_cut_ring_stays_circle() {
         assert_eq!(crate::track::net::CycleInput::line(&a.w.net, id).unwrap().runs().lap, crate::track::net::LapMode::Circle);
     }
 }
+
+/// T-5683 (Finding 2): when an open line's run 0 starts with an end turn past its first stop (`end_back`),
+/// the past-end walk starts where run 0 last leaves that stop (walking away from the line), not from `path[0]`
+/// reversed (which would walk forward along the line into branches off the stem and falsely mark them tier 1).
+#[test]
+fn t5683_end_walk_after_tail_turn_walks_past_first_stop() {
+    use crate::track::net::{CycleRuns, LapMode, RoutedBack, TurnCosts};
+    let s = super::test_util::scenes::teardrop_tail();
+    let mut a = s.a;
+    // Branch off the stem between `first` and `mid` facing forward (east), with a station on the branch.
+    let (fx, fy) = (a.w.net.node_x[s.first as usize], a.w.net.node_y[s.first as usize]);
+    let (mx, my) = (a.w.net.node_x[s.mid as usize], a.w.net.node_y[s.mid as usize]);
+    let (bx, by) = (0.5 * (fx + mx), 0.5 * (fy + my));
+    let stem_e = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e))
+        .min_by(|&p, &q| a.w.net.project(p, bx, by).1.total_cmp(&a.w.net.project(q, bx, by).1))
+        .unwrap();
+    assert_eq!(a.add_route(&[2.0, stem_e as f64, bx, by, 0.0, 0.0, 0.0, bx + 1200.0, by + 1000.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let br_e = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e))
+        .min_by(|&p, &q| a.w.net.project(p, bx + 900.0, by + 750.0).1.total_cmp(&a.w.net.project(q, bx + 900.0, by + 750.0).1))
+        .unwrap();
+    assert_eq!(a.add_station(2, br_e, bx + 900.0, by + 750.0, 200, "Br".into()), 0, "{}", a.issues());
+    let br = (0..a.w.net.node_count() as u32)
+        .filter(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0)
+        .min_by(|&p, &q| {
+            let d = |k: u32| (a.w.net.node_x[k as usize] - (bx + 900.0)).hypot(a.w.net.node_y[k as usize] - (by + 750.0));
+            d(p).total_cmp(&d(q))
+        })
+        .unwrap();
+
+    let l = a.new_line_id();
+    let cr = CycleRuns {
+        runs: [&[s.first, s.mid], &[s.mid, s.first]],
+        vias: [&[], &[]],
+        one_way: false,
+        tram: false,
+        line: Some(l),
+        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+        exact: [&[], &[]],
+        fresh: &[],
+        lap: LapMode::default(),
+        no_partway: false,
+    };
+    let cy = a.w.net.route_cycle(&cr).expect("open cycle turning on tail behind First");
+    let runs_data = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &[s.first, s.mid], false, Some(crate::track::runs::PathHint::Run0(&cy.runs[0])));
+    let d = LineData {
+        rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "O".into(), colour: 0,
+        stops: vec![s.first, s.mid], path: cy.runs[0].clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
+        cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
+        outer: vec![], day: 0, hand: false, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(),
+        only: vec![], fare_dist: false, exact: false, runs: runs_data,
+        vias: vec![], back: Some(RoutedBack { stops: vec![s.mid, s.first], path: cy.runs[1].clone() }),
+    };
+    a.w.net.set_line(l, Some(d)).unwrap();
+    a.w.reload();
+    assert!(a.w.svc.lines[l as usize].runs[0].end_back.is_some(), "run 0 starts with an end turn past First");
+    let tiers: std::collections::HashMap<u32, f64> = a.stop_tiers(l).chunks_exact(3).map(|c| (c[0] as u32, c[1])).collect();
+    assert_eq!(tiers[&br], 2.0, "branch off the stem must be tier 2 (reroute), not tier 1 from reversed tail entry");
+}

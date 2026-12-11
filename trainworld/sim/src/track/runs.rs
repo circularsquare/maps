@@ -965,6 +965,11 @@ pub fn share_ends(runs: &mut Runs, kind: crate::track::net::LoopKind) {
     }
 }
 
+/// Whether either run has a stop serving station `n`.
+pub fn stops_at(runs: &Runs, n: u32) -> bool {
+    runs.iter().flatten().any(|s| s.serves == n)
+}
+
 impl LineData {
     /// Sole writer of the derived `stops` view from `self.runs`.
     /// Called by `Network::set_line` for every non-share rail line.

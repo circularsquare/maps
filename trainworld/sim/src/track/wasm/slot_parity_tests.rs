@@ -100,7 +100,8 @@ fn t5445_one_way_reach_at_a_slot_station() {
     assert_eq!(a.set_edge_oneway(e_br, 2), 0, "{}", a.issues());
     let l = line(&mut a.w, &[b], [0.0; 3]);
     let tiers: std::collections::HashMap<u32, f64> = a.stop_tiers(l).chunks(3).map(|c| (c[0] as u32, c[1])).collect();
-    assert_eq!(tiers.get(&e), Some(&11.0));
+    assert_eq!(tiers.get(&e), Some(&1.0));
+    assert_eq!(a.click_path(l, e)[0], 11.0);
     assert_ne!(a.add_stop(l, e), 0);
-    assert_eq!(a.issue_kinds(), "OneWayReach");
+    assert_eq!(a.issue_kinds(), "NoWayBack");
 }

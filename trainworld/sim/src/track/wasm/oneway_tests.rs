@@ -345,10 +345,11 @@ fn t5193_one_way_branch_tier_and_refusal() {
     // Line starting at the branch station
     let l = line(&mut a.w, &[b], [0.0; 3]);
     let tiers: std::collections::HashMap<u32, f64> = a.stop_tiers(l).chunks(3).map(|c| (c[0] as u32, c[1])).collect();
-    assert_eq!(tiers.get(&e), Some(&11.0), "station east of westbound branch should be tier 11 (oneWay), got {:?}", tiers.get(&e));
+    assert_eq!(tiers.get(&e), Some(&1.0), "lone-line bulk tier for reachable station is 1, got {:?}", tiers.get(&e));
     assert_eq!(tiers.get(&iso_a), Some(&3.0), "disconnected station should stay tier 3 (cut), got {:?}", tiers.get(&iso_a));
+    assert_eq!(a.click_path(l, e)[0], 11.0, "hover tier for one-way blocked station should be 11 (oneWay)");
     assert_ne!(a.add_stop(l, e), 0, "adding east station should be refused");
-    assert_eq!(a.issue_kinds(), "OneWayReach");
+    assert_eq!(a.issue_kinds(), "NoWayBack");
 }
 
 /// T-5356: toggling one-way or two-way on a spur never warns about unrelated lines elsewhere in the network

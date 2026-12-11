@@ -386,16 +386,21 @@ fn t5416_group_b_asymmetric_exact_and_stop_tiers() {
     assert!(!t.w.net.line_runs(l)[0].iter().any(|s| s.node == b));
     assert!(t.w.net.line_runs(l)[1].iter().any(|s| s.node == b));
 
-    // Group B #2: stop_tiers_with includes Run-1-only station B as tier 0.0 (stopping).
+    // Group B #2: stop_tiers includes Run-1-only station B as tier 0.0 (stopping).
     let tiers = t.stop_tiers(l);
     let b_tier = tiers.chunks_exact(3).find(|r| r[0] as u32 == b).map(|r| r[1]);
     assert_eq!(b_tier, Some(0.0), "run-1-only stop B must appear in stop_tiers as tier 0.0: {tiers:?}");
+    assert_eq!(t.click_path(l, b)[0], -1.0, "click_path on run-1-only stop B keeps bulk tier 0");
 
     // Group B #1: dropping C (index 1 in run 0 = [A, C, D]) preserves asymmetric B in run 1.
     let c_idx = t.w.net.line_runs(l)[0].iter().position(|s| s.node == c).unwrap() as u32;
     assert_eq!(t.drop_stop(l, c_idx), 0, "{}", t.issue_text());
     assert!(!t.w.net.line_runs(l)[0].iter().any(|s| s.node == b), "run 0 still skips B after drop_stop(C)");
     assert!(t.w.net.line_runs(l)[1].iter().any(|s| s.node == b), "run 1 still stops at B after drop_stop(C)");
+
+    // T-6006: plain click on run-1-only stop B takes it out of both runs.
+    assert_eq!(t.toggle_stop(l, b), 0, "{}", t.issue_text());
+    assert!(!stops_at(t.w.net.line_runs(l), b), "B must be in neither run after toggle_stop");
 }
 
 #[test]

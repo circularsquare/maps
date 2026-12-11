@@ -2,7 +2,6 @@
 //! (`Network::stand_in`, notes/T-4909.md): it moves one run's stop to that node, or takes the stop out where it is in use.
 
 use super::*;
-use super::lines::distinct_stops;
 use crate::track::perdir::StandIn;
 
 impl TrackApi {
@@ -35,22 +34,17 @@ impl TrackApi {
     }
 
     /// `stop_tiers`' tier for station node `n` that stands in for a stop of line `line` (0 in use, 1 a run's pick would
-    /// change, 2 the path would, 3 it has no route), or None where it stands in for none.
+    /// change, 2 the path would), or None where it stands in for none.
     #[cfg(test)]
     pub(super) fn stand_in_tier(&self, line: u32, n: u32) -> Option<f64> {
-        self.stand_in_tier_with(line, n, &mut HopMemo::new())
+        self.stand_in_tier_with(line, n, &crate::track::complexes::ComplexesOnce::new())
     }
 
-    pub(super) fn stand_in_tier_with(&self, line: u32, n: u32, memo: &mut HopMemo) -> Option<f64> {
-        let net = &self.w.net;
-        Some(match net.stand_in(line, n, &memo.cx)? {
+    pub(super) fn stand_in_tier_with(&self, line: u32, n: u32, cx: &crate::track::complexes::ComplexesOnce) -> Option<f64> {
+        Some(match self.w.net.stand_in(line, n, cx)? {
             StandIn::Out(_) => 0.0,
             StandIn::Pick { .. } => 1.0,
-            StandIn::Swap(s) => {
-                let order = swapped_stops(net.line_stops(line), s, n);
-                memo.try_station(n);
-                if route_memo(net, &distinct_stops(&order), memo, net.line_rules(line)).is_some() { 2.0 } else { 3.0 }
-            }
+            StandIn::Swap(_) => 2.0,
         })
     }
 }

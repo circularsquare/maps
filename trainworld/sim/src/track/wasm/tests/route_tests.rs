@@ -116,27 +116,30 @@ fn stop_tiers_follow_the_line_tool() {
     let raw = a.stop_tiers(id);
     let tiers: std::collections::HashMap<u32, f64> = raw.chunks(3).map(|c| (c[0] as u32, c[1])).collect();
     assert_eq!(tiers.len(), 9);
-    // T-797: the branch facing back is reached by reversing at B
-    let want = [(first, 0.0), (last, 0.0), (between, 1.0), (past_end, 1.0), (before_start, 1.0), (bypass, 2.0), (branch, 1.0), (facing_back, 4.0), (other, 3.0)];
+    // Bulk markers read the stored route (E25): facing_back is tier 2 away from the pointer, tier 4 on hover.
+    let want = [(first, 0.0), (last, 0.0), (between, 1.0), (past_end, 1.0), (before_start, 1.0), (bypass, 2.0), (branch, 1.0), (facing_back, 2.0), (other, 3.0)];
     for (n, t) in want {
         assert_eq!(tiers[&n], t, "station {}", a.w.net.station_name(n));
     }
     for c in raw.chunks(3) {
-        assert_eq!(c[2], if c[0] as u32 == facing_back { last as f64 } else { -1.0 });
+        assert_eq!(c[2], -1.0);
     }
-    // and a click does what the marker says
+    // and a click does what the hover preview says
     let path = a.line_path(id);
     for (n, t) in want {
         let click = a.click_path(id, n);
-        if t == 0.0 || t == 3.0 {
+        if t == 0.0 {
             assert_eq!(click[0], -1.0, "station {}", a.w.net.station_name(n));
-            if t == 3.0 {
-                assert_eq!(click.len(), 2, "unreachable station draws nothing ahead");
-                assert_ne!(a.add_stop(id, n), 0, "unreachable station refused");
-            }
             continue;
         }
-        assert_eq!(click[0], t, "click_path tier for {}", a.w.net.station_name(n));
+        if t == 3.0 {
+            assert_eq!(click[0], 3.0, "station {}", a.w.net.station_name(n));
+            assert_eq!(click.len(), 2, "unreachable station draws nothing ahead");
+            assert_ne!(a.add_stop(id, n), 0, "unreachable station refused");
+            continue;
+        }
+        let hover_t = if n == facing_back { 4.0 } else { t };
+        assert_eq!(click[0], hover_t, "click_path tier for {}", a.w.net.station_name(n));
         assert_eq!(click[1], if n == facing_back { last as f64 } else { -1.0 }, "click_path reversal for {}", a.w.net.station_name(n));
         let guess: std::collections::BTreeSet<u32> = click[2..].iter().map(|&e| e as u32).collect();
         let live_before: std::collections::BTreeSet<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
@@ -144,10 +147,10 @@ fn stop_tiers_follow_the_line_tool() {
         let grown = a.line_path(id);
         // T-4147: the path read at the hover is the one the click's edit takes (excluding any new turnback pieces laid by the edit)
         assert_eq!(guess, grown.iter().chain(&a.line_back_path(id)).map(|&p| p >> 1).filter(|e| live_before.contains(e)).collect(), "station {}", a.w.net.station_name(n));
-        if t == 4.0 {
+        if hover_t == 4.0 {
             assert_eq!(a.line_reversals(id), vec![1.0], "trains reverse at B, stop 1 of A, B, Z");
         } else {
-            assert_eq!(grown.windows(path.len()).any(|w| w == path), t == 1.0, "station {}", a.w.net.station_name(n));
+            assert_eq!(grown.windows(path.len()).any(|w| w == path), hover_t == 1.0, "station {}", a.w.net.station_name(n));
         }
         assert_eq!(a.undo(), 0);
     }
@@ -184,8 +187,10 @@ fn a_station_past_a_headshunt_reverses_at_the_track_end() {
     let id = line(&mut a.w, &[m], [6.0, 3.0, 0.0]);
     let raw = a.stop_tiers(id);
     let tier = |n: u32| raw.chunks(3).find(|c| c[0] as u32 == n).map(|c| (c[1], c[2])).unwrap();
-    assert_eq!(tier(br), (4.0, x as f64));
+    assert_eq!(tier(br), (1.0, -1.0));
     assert_eq!(tier(t), (1.0, -1.0));
+    let click = a.click_path(id, br);
+    assert_eq!((click[0], click[1]), (4.0, x as f64));
     assert_eq!(a.add_stop(id, br), 0, "{}", a.issues());
     assert_eq!(a.line_stops(id), vec![m, br]);
     assert_eq!(a.line_end_turns(id), vec![x as f64]);
@@ -421,58 +426,6 @@ fn a_junction_passed_twice_is_one_mark() {
     }
     assert_eq!(at_j.len(), 1, "the junction J passed twice is one mark: {marks:?}");
     assert_eq!(at_j[0].0, 4.0, "junction mark at J: {at_j:?}");
-}
-
-/// T-4255: cached path-tree stop-marker scan matches the uncached scan on open, branching,
-/// reversing, and ring networks, both under the default budget and when capped to one line tree.
-#[test]
-fn stop_tiers_cached_matches_uncached() {
-    let mut a = api();
-    let route = |a: &mut TrackApi, ends: [f64; 10], pis: &[f64]| assert_eq!(a.add_route(&ends, pis, 2, false), 0, "{}", a.issues());
-    route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 9000.0, 0.0, 0.0], &[]);
-    let on_main = |a: &TrackApi, x: f64| (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.project(e, x, 0.0).1 < 0.01 && a.w.net.node_y[a.w.net.edge_a[e as usize] as usize] == 0.0 && a.w.net.node_y[a.w.net.edge_b[e as usize] as usize] == 0.0).unwrap() as f64;
-    let e1 = on_main(&a, 2000.0);
-    route(&mut a, [2.0, e1, 2000.0, 0.0, 0.0, 2.0, e1, 4000.0, 0.0, 0.0], &[3000.0, 800.0, 0.0, 0.0]);
-    let e = on_main(&a, 6000.0);
-    route(&mut a, [2.0, e, 6000.0, 0.0, 0.0, 0.0, 0.0, 7500.0, 1500.0, 0.0], &[]);
-    let e = on_main(&a, 4500.0);
-    route(&mut a, [2.0, e, 4500.0, 0.0, 0.0, 0.0, 0.0, 3500.0, -1500.0, 0.0], &[]);
-    route(&mut a, [0.0, 0.0, 0.0, 5000.0, 0.0, 0.0, 0.0, 7000.0, 5000.0, 0.0], &[]);
-    let nearest = |a: &TrackApi, x: f64, y: f64| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).min_by(|&p, &q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1)).unwrap();
-    let station = |a: &mut TrackApi, x: f64, y: f64, name: &str| -> u32 {
-        let e = nearest(a, x, y);
-        assert_eq!(a.add_station(2, e, x, y, 200, name.into()), 0, "{name}: {}", a.issues());
-        let n = a.w.net.node_count() as u32;
-        (0..n).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0).min_by(|&p, &q| {
-            let d = |k: u32| (a.w.net.node_x[k as usize] - x).hypot(a.w.net.node_y[k as usize] - y);
-            d(p).total_cmp(&d(q))
-        }).unwrap()
-    };
-    let s1 = station(&mut a, 1000.0, 0.0, "A");
-    let s2 = station(&mut a, 3000.0, 0.0, "M");
-    let s3 = station(&mut a, 5000.0, 0.0, "B");
-    let _c = station(&mut a, 8000.0, 0.0, "C");
-    let _d = station(&mut a, 300.0, 0.0, "D");
-    let _s = station(&mut a, 3000.0, 650.0, "S");
-    let _y = station(&mut a, 7200.0, 1300.0, "Y");
-    let _z = station(&mut a, 3700.0, -1300.0, "Z");
-    let _e = station(&mut a, 6000.0, 5000.0, "E");
-    let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s1, s2, s3], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-    let cached = a.stop_tiers(id);
-    let uncached = a.stop_tiers_with(id, &mut HopMemo::new());
-    assert_eq!(cached, uncached, "cached scan matches uncached on open branching line");
-    let bytes_per_tree = (2 * a.w.net.edge_count() + 3 * a.w.net.node_count()) * std::mem::size_of::<u32>();
-    let mut capped_memo = HopMemo::for_stop_scan_budget(&a.w.net, a.w.net.line_stops(id), bytes_per_tree * 7);
-    let capped = a.stop_tiers_with(id, &mut capped_memo);
-    assert_eq!(capped, uncached, "capped tree scan matches uncached when falling back");
-    // Ring with 3 stops (tests closing hop + carry_worth with PathTree)
-    let mut b = api();
-    let (w, ns) = super::super::super::tests::ring_fixture();
-    b.w = w;
-    let rid = b.new_line_id();
-    assert_eq!(b.set_line_with_trains(rid, &ns[..3], 6, 4, 2, 30.0, 180.0, 0, 0, "R".into()), 0, "{}", b.issues());
-    assert_eq!(b.stop_tiers(rid), b.stop_tiers_with(rid, &mut HopMemo::new()), "cached scan matches uncached on ring");
 }
 
 /// T-6043: a line's partway reversals are its changes of ends per round trip beyond its line ends (open 2, balloon 1,

@@ -171,16 +171,6 @@ impl Network {
         self.node_ok(m) && self.is_station(m) && c.abs() >= WAY_COS && self.serves_way(m, c > 0.0)
     }
 
-    /// The stations a click adding station `s` to a line may add in its place (`best_slot`): where
-    /// `s` serves one way only, the others of its group that do too, nearest first; so a line clicked
-    /// onto the leg its trains do not run along stops on the one they do.
-    pub fn way_others(&self, s: u32, cx: &ComplexesOnce) -> Vec<u32> {
-        if !self.is_station(s) || !self.way_limited(s) {
-            return vec![];
-        }
-        self.way_group(s, false, cx).into_iter().filter(|&m| self.way_limited(m)).collect()
-    }
-
     /// T-3565: the heading (radians, world frame) trains run through station `s` on one-way single
     /// track, a one-way station; None for any other node (a one-track station on double track,
     /// T-3332, is none). T-4770: on any number of tracks that all run the one way (`one_way_piece`), a one-track
@@ -476,7 +466,7 @@ impl Network {
         self.take_legs_with(stops, extra, rules, |a, b, arrived, ends| self.find_hop(a, b, arrived, None, tram, ends).map(|h| h.0))
     }
 
-    /// `take_legs` with a custom hop finder so callers with a `HopMemo` share cached searches (T-4045).
+    /// `take_legs` with a custom hop finder (T-4045).
     pub(crate) fn take_legs_with(
         &self, stops: &[u32], extra: &[u32], rules: StopRules,
         mut find_hop: impl FnMut(u32, u32, Arrived, HopEnds) -> Option<Vec<PathEntry>>,

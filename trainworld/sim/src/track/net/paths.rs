@@ -219,59 +219,6 @@ impl<'a> Search<'a> {
 }
 
 
-/// T-4255: the first arrivals at every node from one origin (on side 0, side 1 and either), kept to answer the many hops
-/// of a stop-marker scan with the same tie order as a single hop (`find_hop`); valid for one state of the network. It
-/// holds only the states its search reached.
-#[cfg(feature = "track-api")]
-pub(crate) struct PathTree {
-    /// per node reached, its first arrival on side 0, side 1 and either (`PathEntry::raw`, 0 for none)
-    arrivals: std::collections::HashMap<u32, [u64; 3]>,
-    /// each state reached (`Search::index`) and the entry it was reached from (raw, 0 for none), by state
-    prev: Vec<(u32, u64)>,
-    /// T-4772: at each station reached whose platforms name their tracks, every arrival in time order (time, side, raw),
-    /// for the platform aim (`Aim`)
-    plats: std::collections::HashMap<u32, Vec<(f64, u8, u64)>>,
-}
-
-#[cfg(feature = "track-api")]
-impl PathTree {
-    /// The path to `to` (arriving on side `want` where given), as `find_hop` aims it at the platforms there by `picks`.
-    pub(crate) fn path(&self, net: &Network, to: u32, want: Option<u8>, picks: [Option<u8>; 2]) -> Option<(Vec<PathEntry>, u8)> {
-        if let Some(list) = self.plats.get(&to) {
-            let mut aim = crate::track::platgoal::Aim::new(net, to, want, picks);
-            for &(t, side, raw) in list {
-                if aim.offer(net, t, side, PathEntry::from_raw(raw)) {
-                    break;
-                }
-            }
-            let (end, side) = aim.finish(net)?;
-            return Some((self.chain(net, end), side));
-        }
-        let a = self.arrivals.get(&to)?;
-        let end = a[want.map_or(2, |w| w as usize)];
-        if end == 0 {
-            return None;
-        }
-        Some((self.chain(net, end), u8::from(end != a[0])))
-    }
-
-    /// The entries from the search's start to the one reached as `end` (raw).
-    fn chain(&self, net: &Network, end: u64) -> Vec<PathEntry> {
-        let mut cur = PathEntry::from_raw(end);
-        let mut out = vec![cur];
-        while let Some(i) = net.entry_d(cur).map(|d| net.d_slot(d) * 2 + path_dir(cur) as usize) {
-            let Ok(k) = self.prev.binary_search_by_key(&(i as u32), |x| x.0) else { break };
-            if self.prev[k].1 == 0 {
-                break;
-            }
-            cur = PathEntry::from_raw(self.prev[k].1);
-            out.push(cur);
-        }
-        out.reverse();
-        out
-    }
-}
-
 impl Network {
     /// The constructed station or edge set is complete for a line: it can carry trains.
     pub fn line_constructed(&self, l: u32) -> bool {
@@ -780,37 +727,6 @@ impl Network {
         let (s, _) = self.search_hop_in(mode.relaxed(), from, arrived, tram, ends.from, ends.from_side, ends.line, turn, avoid, |node, st, side, t| if node == to { aim.offer(self, t, side, st) } else { aim.tick(self, t) });
         let (end, side) = aim.finish(self)?;
         Some((s.path_to(PathEntry::from_raw(end)), side))
-    }
-
-    /// T-4255: every node's first arrivals from `from` in one search (`PathTree`), for a stop-marker scan.
-    #[cfg(feature = "track-api")]
-    pub(crate) fn path_tree(&self, from: u32, arrived: Arrived, tram: bool, picks: [Option<u8>; 2], line: Option<u32>) -> PathTree {
-        let mut arrivals: std::collections::HashMap<u32, [u64; 3]> = std::collections::HashMap::new();
-        let mut plats: std::collections::HashMap<u32, Vec<(f64, u8, u64)>> = std::collections::HashMap::new();
-        let (s, _) = self.search_hop(from, arrived, tram, picks, line, true, |node, st, side, t| {
-            if self.by_track(node) {
-                plats.entry(node).or_default().push((t, side, st.raw()));
-            }
-            let at = arrivals.entry(node).or_insert([0; 3]);
-            if at[side as usize] == 0 {
-                at[side as usize] = st.raw();
-            }
-            if at[2] == 0 {
-                at[2] = st.raw();
-            }
-            false
-        });
-        let mut prev: Vec<(u32, u64)> = s.buf.touched.iter().map(|&i| (i, s.buf.prev[i as usize])).collect();
-        prev.sort_unstable_by_key(|x| x.0);
-        PathTree { arrivals, prev, plats }
-    }
-
-    /// A hop's search for line `line` from `from`: the entries settled in time order, each with its node, the side it arrives on there
-    /// and its time, handed to `done` until it says stop (then that entry and side). A hop starting a run (`arrived`
-    /// None) leaves from the platforms `picks` name at `from` where it can (`first_stop_point`). A train arrived on an entry
-    /// turns back there only with `turn` (T-4929: never at a waypoint, `find_hop`).
-    fn search_hop(&self, from: u32, arrived: Arrived, tram: bool, picks: [Option<u8>; 2], line: Option<u32>, turn: bool, done: impl FnMut(u32, PathEntry, u8, f64) -> bool) -> (Search<'_>, Option<(PathEntry, u8)>) {
-        self.search_hop_in(false, from, arrived, tram, picks, None, line, turn, None, done)
     }
 
     /// What reversing at a stop partway costs a hop of `line`, s: its dwell there and `TURN_MIN_S` (T-5415 section 1.4).

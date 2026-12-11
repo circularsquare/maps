@@ -590,7 +590,6 @@ fn t5280_long_line_stop_tiers_and_platform_reach_match() {
     let mut stops = stations[..18].to_vec();
     stops.push(stations[19]);
     let l = line(&mut a, &stops);
-    assert_eq!(a.stop_tiers(l), a.stop_tiers_with(l, &mut HopMemo::new()), "cached stop_tiers matches uncached on 20-stop line");
     for exact in [false, true] {
         if exact {
             assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());

@@ -50,7 +50,7 @@ pub fn picks_at(rules: StopRules, n: u32) -> [Option<u8>; 2] {
     a
 }
 
-/// Where a hop's search ends at its stop `to` (`Network::find_hop`, `PathTree::path`): fed each entry settled (`tick`)
+/// Where a hop's search ends at its stop `to` (`Network::find_hop`): fed each entry settled (`tick`)
 /// and each arrival at `to` (`offer`) in time order, it says when the search may stop, and `finish` names the arrival.
 pub(crate) struct Aim {
     to: u32,

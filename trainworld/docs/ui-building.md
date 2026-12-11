@@ -1274,13 +1274,13 @@ running line's trains stop at then wins over one they do; then the nearest.
   without changing the line's path (on track the route passes over, or past either end on track
   the line can carry on over, T-237) are drawn on top at 80% of a stop's size, white inside a
   plain grey ring with none of the line's colour (T-476); stations reachable
-  only by changing the route are 65% and grey; those reachable only by the line's trains reversing
-  at a stop or a bare track end where they did not before (T-797) are the same, with a dashed ring;
-  unreachable ones (no track, or only by turning back at a station passed or a junction) the same
+  only by changing the route are 65% and grey;
+  unreachable ones (no track joins them to the line, or ferry ports) the same
   size and greyer. In the dark theme the greys are dark discs with lighter rings that fade
-  into the land, the unreachable ones dimmest (CSS tokens `--mk-*`, T-543). The tiers come from the clock worker trying each station with the same
-  insertion search a click makes (`TrackApi::stop_tiers`), so a marker always says what its click
-  does; until the answer lands an estimate from the track graph shows on entering, and after an edit
+  into the land, the unreachable ones dimmest (CSS tokens `--mk-*`, T-543). Away from the pointer,
+  bulk tiers come from the clock worker reading the line's stored route and three track walks
+  (`TrackApi::marker_tiers`, overlaid with `TrackApi::loop_tiers`, E25); on entering stop editing
+  the line's stops show immediately and other stations appear when the worker answers, and after an edit
   the last answer stands with only the stops changed (T-648), or whole while the stops are the ones it was for (T-4223). A click on a marker adds or removes a stop and
   nothing else (T-3109, trains and trams alike): on a station that is no stop it is one edit (`insertStop`): the
   worker fits the station in where `TrackApi::add_stop` puts it, among the stops it holds then, and never turns
@@ -1334,17 +1334,17 @@ running line's trains stop at then wins over one they do; then the nearest.
   or last stop of an open line whose track does not lead round from its last stop to its first, "Only the first or
   last stop closes a loop" on another station of an open line, "Can't loop back here" otherwise. It reads the
   worker's tiers for the line's stops as they are: one made before those are in (just after a stop click or an
-  undo; many seconds on a big network) waits for them, as the estimate offers no loop (T-4223). The strip at the bottom says "Click a circle to add or remove a
+  undo) waits for `loopTiers` (T-4223). The strip at the bottom says "Click a circle to add or remove a
   stop. Right click one to loop back there." ("Tap ... Hold one to loop back there." by touch). On touch it also has
   a Loop button (T-3118; "Loop back" in the bus tool above): pressed, the next tap on a marker is a right click.
 - Hover says "Click to add a stop", "Click to add a stop and change the route", "Click to add a
-  stop. Trains reverse at <station>" (over a hovered station, the words come from running its click
-  in dry mode via `click_path` and `insert_tier`, falling back to `stop_tiers` when the click does not
-  add a stop; "at the end of the track" for a bare track end), "Click to remove
-  the stop", "One-way track runs the wrong way" (tier 11, T-5193: track joins the station to the
-  line at the track level when one-way direction is ignored, so a click names one-way track and
-  does not flash a missing-track gap), or "No track joins it to this line", under the station's
-  name; a click on the last two says why in its own tag for four seconds.
+  stop. Trains reverse at <station>" (over a hovered station, the tier and refusal come from running its click
+  in dry mode via `click_path`, including tier 4 reversals, tier 9 tram track, tier 11 one-way track and
+  tier 3 `LinePath`, falling back to the bulk tier when the click does not add or refuse; "at the end of the track"
+  for a bare track end), "Click to remove
+  the stop", "One-way track runs the wrong way" (tier 11 from hover, T-5193: a track's way is what blocks
+  the route, so a click names one-way track and does not flash a missing-track gap), or "No track joins it to this line", under the station's
+  name; a click on a bulk-unreachable (`cut`) or hovered `oneWay`/`tram` station says why in its own tag for four seconds (and `cut` flashes the missing track), while a hovered `LinePath` refusal goes to the worker and reports the refusal notice without flashing a stop.
 - **The gap** (T-1896; `map/gapFlash.ts`, `TrackApi::stop_gap`): that click also draws where the
   track is missing for about five seconds (4.2 s full, then a 0.8 s fade), in the trip explorer's
   look for a straight line (a dotted ink line on a casing band, an open ring at each end). The two
