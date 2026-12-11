@@ -5,7 +5,7 @@ Updated: 2026-12-10 18:10 (local clock, UTC-5)
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run once after any resume or takeover so queue and worker
-messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 2** (since ~02:15 12-11; was standby A).
+messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld orchestrator 8** (since ~08:00 12-11; was standby A).
 Older history: git log of this file.
 
 ## Running workers (one line each)
@@ -30,8 +30,8 @@ Older history: git log of this file.
   (diagnosis artifacts/t6130/T-6130-diagnosis.md). t2297-ru WILL hit it at its end. T-6130 landed 05:02 (a3fd07fc0,
   mid-run on purpose: t2297-ru's market_drives step at its end runs as a fresh python and takes the fix). If that step
   fails anyway: `world_run.py step market_drives build`.
-- 05:03 t2297-ru (Russia's census, ~5 h) running, after the 15 GB OSM cap refused it once: deleted Egypt's and eastern
-  Norway's downloads (0.69 GB). Look at 2 h (~07:00). Then Thailand, Vietnam, Bangladesh (141 rows).
+- 09:02 Russia's census rebuild SHIPPED (61 rows, iss and okt too; drives table ok with T-6130). T-2297 and T-3033
+  closed. Thailand next (~5.5 h), then Vietnam (~7.5 h), then Bangladesh (141 rows, ~10 h).
 - 05:05 t4687-pe-replan ran (no night rule now): it retired 22 of Peru's shipped zones, the dry run said 8. Nothing
   shipped; t4687-pe-build held with the details. Daytime: read-only diagnosis of why, then her call if it stands.
 - 05:07 t3375-ua-plan done; t3375-kyi stays held (widen to Ukraine's unit, 29 without res-9).
