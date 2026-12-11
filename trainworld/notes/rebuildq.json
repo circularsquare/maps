@@ -4621,7 +4621,8 @@
         "t2297-ru"
       ],
       "est_min": 600,
-      "note": "rebuilds Cumilla with Feni Sadar's land; backup is t3033-bd-w1's; exit 3 names the restore.py undo. 12-11 03:16 faulted at cha-bd's join (140 members without res-9 copies); widened by world data orch 17 from artifacts/trainworld/scratch/resgap/resgap-2026-12-11.md; after Russia's census rebuild"
+      "note": "rebuilds Cumilla with Feni Sadar's land; backup is t3033-bd-w1's; exit 3 names the restore.py undo. 12-11 03:16 faulted at cha-bd's join (140 members without res-9 copies); widened by world data orch 17 from artifacts/trainworld/scratch/resgap/resgap-2026-12-11.md; after Russia's census rebuild",
+      "hold": "her 12-11: 'after vietnam we can actually return to like europe cross border fitting since i haven't actually heard of anyone playing in bangladesh or peru.' Lift after Europe's T-5548 rebuilds; Peru's t4687-pe-* chain follows this job."
     },
     {
       "id": "t4687-pe-plan",

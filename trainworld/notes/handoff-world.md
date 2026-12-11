@@ -9,19 +9,24 @@ messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld
 Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night).
 
 ## Running workers (one line each)
-- Queue: t4823-th rerun from ~10:35 (runner cmd pid 27068, artifacts/trainworld/scratch/orchestrator/rebuildq-run-th-1211.cmd);
+- Queue: t4823-th done ~11:55 (67 rows shipped); t4823-vn next (~7.5 h): look at 5 min and 2 h. At T-4823's close
+  (after VN) update docs/data-register.md's Thailand and Vietnam people cells (census by amphoe/district, not GHSL alone).
+- Was: t4823-th rerun from ~10:35 (runner cmd pid 27068, artifacts/trainworld/scratch/orchestrator/rebuildq-run-th-1211.cmd);
   10:14 fault was the gate reading a pack while the 8800 swap deleted its old dist links (notes/T-4823-th-fault-diag.md;
   fix if it repeats: retrying byte reader in shared_lock.py used by pack_gate.pack_hashes). Look at 5 min and 2 h.
-- T-6160 landed (6ebdd1112). First disk run going (cmd pid 7820, log
-  artifacts/trainworld/scratch/orchestrator/backup-first-1211.log). Then: restore check (one zone's five pack files
-  from current\freeze\packs into scratch, rclone check), register backup_task.ps1, her sign-in (ask a-33), first Drive upload.
-- t6161 (Neon, tree t6161, started 10:07): building the queue overlap check per notes/T-6161-plan.md (3c9c7019f);
-  then an Opus review and landing. Right after its landing commit, the six queue edits in the plan, then `rebuildq.py check`. hyd (in-k2-w1/w4,
-  both --rebuild T-3033: w4 would skip hyd): orch 9 picked w4 `--rebuild T-5059` + `again_after: t3033-in-k2-w1`.
+- T-6160 landed (6ebdd1112). First disk run ok 10:22; restore check ok (mza's 5 files, 0 differences); task
+  "trainworld nightly backup" registered (04:00). Left: her sign-in (ask a-33), then the first Drive upload by hand, detached.
+- Drive sign-in: rclone's shared Google client is rate-limited; she is making her own OAuth client ("rclone backup"
+  project, Testing mode, herself as test user: Google signs it out every 7 days, so when the backup status line says
+  Drive failed, ask her to run `rclone config reconnect gdrive:`). Signed in ~11:20 12-11; first Drive upload started
+  (cmd pid 36544, log artifacts/trainworld/scratch/orchestrator/backup-drive-1211.log, 34 GB, 5-10 h). Check it ends ok,
+  then the Drive restore check (mza's 5 files from gdrive:trainworld-backup/current/freeze/packs, rclone check), then close T-6160's leftovers.
 
 ## Next
-1. **Queue order:** t4823-th, t4823-vn (Vietnam, ~7.5 h), t3033-bd-w2 (Bangladesh, all 141 rows, ~10 h, after
-   t2297-ru which shipped). Look at each run at 5 min and 2 h; any step over an hour gets a read-only diagnosis.
+1. **Queue order (her 12-11):** t4823-vn running (~11:55, ~7.5 h), then Europe's T-5548/T-5549 rebuilds (helper
+   plan-eu-5548 writing notes/T-5548-europe-plan.md with queue JSON), then Bangladesh t3033-bd-w2 (held with her
+   words) and Peru's chain after it. `rebuildq.py check` flags t4876-hoc-vn "folded into a started job" while vn runs;
+   harmless (vn's end marks it done), the check is too strict for a fold made before the start.
 2. **T-6160 (P1, her 12-11 ~09:40 "ok, lets do drive backup"):** nightly hard-link snapshot of data/packs, data/built
    (minus data/built/solve), hand-fetched raw sources and the uncommitted run files (pipeline/world_plan.json,
    borders.json), keep 7, newest synced to her Google Drive by rclone. Needs a plan + Neon check, then a Neon build
@@ -30,7 +35,7 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    committed code, but the run-written files kept uncommitted (list below) are not on GitHub, so they are in the backup.
 3. **Publish maybe this evening (her 09:15):** told orch 8 to use freeze 20261211-090028 (publishable). She accepts
    Bangladesh's Feni Sadar hole (in no zone until t3033-bd-w2 ships). Later freezes carry TH/VN/BD rows.
-4. **Peru (held, her call):** the replan retired 22, not 8: 8 from the gate, 10 from T-2714's census switch, 4 from
+4. **Peru queued** (2785e199b): t4687-pe-plan, -retire, -build after t3033-bd-w2. Background: the replan retired 22, not 8: 8 from the gate, 10 from T-2714's census switch, 4 from
    changed district outlines; no code fault (notes/T-4687-replan-diag.md). 24 zones + Lima/Arequipa vs her 30.
    Zonediff pe1211 on 8800 /zonediff/ (proposals: artifacts/trainworld/scratch/orchestrator/zonediff-pe-1211.json).
    If yes: retire job (notes/T-4686/kit/retire.py, 22 ids) then t4687-pe-build, after setting lim, are, hma to module
@@ -42,7 +47,8 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    names res9. Method and checker: artifacts/trainworld/scratch/resgap/ (resgap.py, resgap-2026-12-11.md).
 6. **T-5933 closure:** delete the unmoved-data/work guard in pipeline/built_dirs.py and notes/T-5933/move.py; queue
    Russia's solve_region job (notes/T-5933.md).
-7. **T-6161** (queue refuses two jobs on the same rows; she said yes 12-11): planning, then Neon check and build.
+7. **T-6161 landed** (6760d85b5; queue edits cb5623d75): new jobs that rebuild rows another unfinished job holds need
+   `folded_into` or `again_after` (with a different --rebuild tag); commands rebuildq can't read need `rows`.
 8. **Smaller, open:** T-2108 close after `admin_totals.py jobs NZ` vs notes/T-2108.md's dry table; T-6056 (PH census on
    the new PH ids); szo's WARN pop_vs_ghsl_other 1.78; t4562-ankara needs its setup_sim.py copy before lifting; T-6033
    (worldwide exclaves) plan later; T-6047 after release work.
