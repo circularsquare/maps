@@ -39398,6 +39398,378 @@
       {
         "name": "Mueang Prachuap Khiri Khan",
         "regionName": "Mueang Prachuap Khiri Khan region"
+      },
+      {
+        "name": "Cần Thơ",
+        "regionName": "Cần Thơ region"
+      },
+      {
+        "name": "Đà Nẵng",
+        "regionName": "Đà Nẵng region"
+      },
+      {
+        "name": "Pleiku",
+        "regionName": "Pleiku region"
+      },
+      {
+        "name": "Rach Gia",
+        "regionName": "Rach Gia region"
+      },
+      {
+        "name": "Hai Duong",
+        "regionName": "Hai Duong region"
+      },
+      {
+        "name": "Thanh Hoa",
+        "regionName": "Thanh Hoa region"
+      },
+      {
+        "name": "Thai Nguyen",
+        "regionName": "Thai Nguyen region"
+      },
+      {
+        "name": "Quang Ngai",
+        "regionName": "Quang Ngai region"
+      },
+      {
+        "name": "Ca Mau",
+        "regionName": "Ca Mau region"
+      },
+      {
+        "name": "Dien Chau",
+        "regionName": "Dien Chau region"
+      },
+      {
+        "name": "Ho Chi Minh City",
+        "regionName": "Ho Chi Minh City region"
+      },
+      {
+        "name": "Hanoi",
+        "regionName": "Hanoi region"
+      },
+      {
+        "name": "Chau Phu",
+        "regionName": "Chau Phu region"
+      },
+      {
+        "name": "Ba Tri",
+        "regionName": "Ba Tri region"
+      },
+      {
+        "name": "Buon Ma Thuot",
+        "regionName": "Buon Ma Thuot region"
+      },
+      {
+        "name": "Nha Trang",
+        "regionName": "Nha Trang region"
+      },
+      {
+        "name": "Thuan Chau",
+        "regionName": "Thuan Chau region"
+      },
+      {
+        "name": "Thang Binh",
+        "regionName": "Thang Binh region"
+      },
+      {
+        "name": "Tra Cu",
+        "regionName": "Tra Cu region"
+      },
+      {
+        "name": "Da Lat",
+        "regionName": "Da Lat region"
+      },
+      {
+        "name": "Phan Thiet",
+        "regionName": "Phan Thiet region"
+      },
+      {
+        "name": "Dong Hung",
+        "regionName": "Dong Hung region"
+      },
+      {
+        "name": "Hue",
+        "regionName": "Hue region"
+      },
+      {
+        "name": "Hoa Thanh",
+        "regionName": "Hoa Thanh region"
+      },
+      {
+        "name": "Hai Hau",
+        "regionName": "Hai Hau region"
+      },
+      {
+        "name": "Vung Tau",
+        "regionName": "Vung Tau region"
+      },
+      {
+        "name": "Kim Son",
+        "regionName": "Kim Son region"
+      },
+      {
+        "name": "Lao Cai",
+        "regionName": "Lao Cai region"
+      },
+      {
+        "name": "Ung Hoa",
+        "regionName": "Ung Hoa region"
+      },
+      {
+        "name": "Ly Nhan",
+        "regionName": "Ly Nhan region"
+      },
+      {
+        "name": "Cho Moi",
+        "regionName": "Cho Moi region"
+      },
+      {
+        "name": "Long Ho",
+        "regionName": "Long Ho region"
+      },
+      {
+        "name": "Bac Lieu",
+        "regionName": "Bac Lieu region"
+      },
+      {
+        "name": "Dau Tieng",
+        "regionName": "Dau Tieng region"
+      },
+      {
+        "name": "Quynh Luu",
+        "regionName": "Quynh Luu region"
+      },
+      {
+        "name": "Nam Định",
+        "regionName": "Nam Định region"
+      },
+      {
+        "name": "Tuy Hoa",
+        "regionName": "Tuy Hoa region"
+      },
+      {
+        "name": "Le Chan",
+        "regionName": "Le Chan region"
+      },
+      {
+        "name": "Hoai Nhon",
+        "regionName": "Hoai Nhon region"
+      },
+      {
+        "name": "Vinh",
+        "regionName": "Vinh region"
+      },
+      {
+        "name": "Bo Trach",
+        "regionName": "Bo Trach region"
+      },
+      {
+        "name": "Quang Xuong",
+        "regionName": "Quang Xuong region"
+      },
+      {
+        "name": "Bu Dang",
+        "regionName": "Bu Dang region"
+      },
+      {
+        "name": "Dinh Quan",
+        "regionName": "Dinh Quan region"
+      },
+      {
+        "name": "Thoi Lai",
+        "regionName": "Thoi Lai region"
+      },
+      {
+        "name": "Van Chan",
+        "regionName": "Van Chan region"
+      },
+      {
+        "name": "Xuan Loc",
+        "regionName": "Xuan Loc region"
+      },
+      {
+        "name": "Ke Sach",
+        "regionName": "Ke Sach region"
+      },
+      {
+        "name": "Son Duong",
+        "regionName": "Son Duong region"
+      },
+      {
+        "name": "Bac Quang",
+        "regionName": "Bac Quang region"
+      },
+      {
+        "name": "Dak Mil",
+        "regionName": "Dak Mil region"
+      },
+      {
+        "name": "Huu Lung",
+        "regionName": "Huu Lung region"
+      },
+      {
+        "name": "Phung Hiep",
+        "regionName": "Phung Hiep region"
+      },
+      {
+        "name": "My Xuyen",
+        "regionName": "My Xuyen region"
+      },
+      {
+        "name": "Quy Nhon",
+        "regionName": "Quy Nhon region"
+      },
+      {
+        "name": "Ba Vi",
+        "regionName": "Ba Vi region"
+      },
+      {
+        "name": "Kon Tum",
+        "regionName": "Kon Tum region"
+      },
+      {
+        "name": "Ky Anh",
+        "regionName": "Ky Anh region"
+      },
+      {
+        "name": "Cai Be",
+        "regionName": "Cai Be region"
+      },
+      {
+        "name": "Thai Thuy",
+        "regionName": "Thai Thuy region"
+      },
+      {
+        "name": "Cam Khe",
+        "regionName": "Cam Khe region"
+      },
+      {
+        "name": "Huyen Cao Lanh",
+        "regionName": "Huyen Cao Lanh region"
+      },
+      {
+        "name": "Ha Long",
+        "regionName": "Ha Long region"
+      },
+      {
+        "name": "Thach Thanh",
+        "regionName": "Thach Thanh region"
+      },
+      {
+        "name": "Thanh Binh",
+        "regionName": "Thanh Binh region"
+      },
+      {
+        "name": "Trieu Phong",
+        "regionName": "Trieu Phong region"
+      },
+      {
+        "name": "Cam Giang",
+        "regionName": "Cam Giang region"
+      },
+      {
+        "name": "Phan Rang-Thap Cham",
+        "regionName": "Phan Rang-Thap Cham region"
+      },
+      {
+        "name": "Cho Gao",
+        "regionName": "Cho Gao region"
+      },
+      {
+        "name": "Tho Xuan",
+        "regionName": "Tho Xuan region"
+      },
+      {
+        "name": "EA Hleo",
+        "regionName": "EA Hleo region"
+      },
+      {
+        "name": "Can Loc",
+        "regionName": "Can Loc region"
+      },
+      {
+        "name": "Krong Pac",
+        "regionName": "Krong Pac region"
+      },
+      {
+        "name": "Thuy Nguyen",
+        "regionName": "Thuy Nguyen region"
+      },
+      {
+        "name": "Hung Ha",
+        "regionName": "Hung Ha region"
+      },
+      {
+        "name": "Trang Bang",
+        "regionName": "Trang Bang region"
+      },
+      {
+        "name": "Chi Linh",
+        "regionName": "Chi Linh region"
+      },
+      {
+        "name": "Chau Thanh",
+        "regionName": "Chau Thanh region"
+      },
+      {
+        "name": "Luc Ngan",
+        "regionName": "Luc Ngan region"
+      },
+      {
+        "name": "Cao Bang",
+        "regionName": "Cao Bang region"
+      },
+      {
+        "name": "Bao Loc",
+        "regionName": "Bao Loc region"
+      },
+      {
+        "name": "Lang Giang",
+        "regionName": "Lang Giang region"
+      },
+      {
+        "name": "Duc Hoa",
+        "regionName": "Duc Hoa region"
+      },
+      {
+        "name": "Lai Vung",
+        "regionName": "Lai Vung region"
+      },
+      {
+        "name": "Dien Bien",
+        "regionName": "Dien Bien region"
+      },
+      {
+        "name": "Chau Duc",
+        "regionName": "Chau Duc region"
+      },
+      {
+        "name": "Hiep Hoa",
+        "regionName": "Hiep Hoa region"
+      },
+      {
+        "name": "Lap Thach",
+        "regionName": "Lap Thach region"
+      },
+      {
+        "name": "Tan Thanh",
+        "regionName": "Tan Thanh region"
+      },
+      {
+        "name": "Thanh Mien",
+        "regionName": "Thanh Mien region"
+      },
+      {
+        "name": "Go Cong Dong",
+        "regionName": "Go Cong Dong region"
+      },
+      {
+        "name": "Phuc Tho",
+        "regionName": "Phuc Tho region"
+      },
+      {
+        "name": "Yen Lac",
+        "regionName": "Yen Lac region"
       }
     ],
     "rule": {
@@ -69407,2290 +69779,6 @@
       "country": "CA",
       "localTrips": 2410222.0,
       "realm": "canada"
-    },
-    {
-      "id": "hoc",
-      "name": "Ho Chi Minh City",
-      "origin": {
-        "lon": 106.7018,
-        "lat": 10.7607
-      },
-      "center": [
-        106.7018,
-        10.7607
-      ],
-      "zoom": 11.2,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.071,
-        10.412,
-        107.251,
-        11.53
-      ],
-      "place": 3731,
-      "country": "VN",
-      "localTrips": 44743563.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "hao",
-      "name": "Hanoi",
-      "origin": {
-        "lon": 105.8387,
-        "lat": 21.0193
-      },
-      "center": [
-        105.8387,
-        21.0193
-      ],
-      "zoom": 11.2,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.191,
-        20.503,
-        106.289,
-        21.562
-      ],
-      "place": 3732,
-      "country": "VN",
-      "localTrips": 25504179.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "ann",
-      "name": "Đà Nẵng",
-      "origin": {
-        "lon": 108.2096,
-        "lat": 16.0662
-      },
-      "center": [
-        108.2096,
-        16.0662
-      ],
-      "zoom": 11.2,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        107.49,
-        15.793,
-        108.717,
-        16.263
-      ],
-      "place": 3734,
-      "country": "VN",
-      "localTrips": 4101786.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "ple",
-      "name": "Pleiku",
-      "kind": "zone",
-      "origin": {
-        "lon": 108.0767,
-        "lat": 13.698
-      },
-      "center": [
-        108.00163,
-        13.97698
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        107.432,
-        12.978,
-        108.892,
-        14.622
-      ],
-      "place": 3735,
-      "country": "VN",
-      "localTrips": 4348645.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "hiu",
-      "name": "Hai Duong",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.3123,
-        "lat": 20.9363
-      },
-      "center": [
-        106.3123,
-        20.9363
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.219,
-        20.671,
-        106.684,
-        21.105
-      ],
-      "place": 3737,
-      "country": "VN",
-      "localTrips": 3428593.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "thn",
-      "name": "Thanh Hoa",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.7772,
-        "lat": 19.8006
-      },
-      "center": [
-        105.7772,
-        19.8006
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.406,
-        19.694,
-        106.096,
-        20.175
-      ],
-      "place": 3738,
-      "country": "VN",
-      "localTrips": 3806606.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "thg",
-      "name": "Thai Nguyen",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.8443,
-        "lat": 21.5926
-      },
-      "center": [
-        105.8443,
-        21.5926
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.411,
-        21.375,
-        106.308,
-        22.76
-      ],
-      "place": 3739,
-      "country": "VN",
-      "localTrips": 3484480.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "qun",
-      "name": "Quang Ngai",
-      "kind": "zone",
-      "origin": {
-        "lon": 108.8,
-        "lat": 15.1226
-      },
-      "center": [
-        108.8,
-        15.1226
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        108.241,
-        14.514,
-        109.164,
-        15.452
-      ],
-      "place": 3740,
-      "country": "VN",
-      "localTrips": 3677500.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "din",
-      "name": "Dien Chau",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.3476,
-        "lat": 19.1719
-      },
-      "center": [
-        105.60147,
-        18.97734
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        103.987,
-        18.56,
-        105.677,
-        19.372
-      ],
-      "place": 3742,
-      "country": "VN",
-      "localTrips": 3370591.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "cup",
-      "name": "Chau Phu",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.2378,
-        "lat": 10.8014
-      },
-      "center": [
-        105.24158,
-        10.57089
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        104.76,
-        10.252,
-        105.388,
-        10.981
-      ],
-      "place": 3743,
-      "country": "VN",
-      "localTrips": 3083297.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "btr",
-      "name": "Ba Tri",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.591,
-        "lat": 10.0444
-      },
-      "center": [
-        106.591,
-        10.0444
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.124,
-        9.775,
-        106.811,
-        10.359
-      ],
-      "place": 3744,
-      "country": "VN",
-      "localTrips": 2970635.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "buo",
-      "name": "Buon Ma Thuot",
-      "kind": "zone",
-      "origin": {
-        "lon": 108.0779,
-        "lat": 12.8155
-      },
-      "center": [
-        108.04467,
-        12.6797
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        107.465,
-        12.142,
-        108.748,
-        13.107
-      ],
-      "place": 3745,
-      "country": "VN",
-      "localTrips": 2912800.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "nha",
-      "name": "Nha Trang",
-      "kind": "zone",
-      "origin": {
-        "lon": 109.1871,
-        "lat": 12.2523
-      },
-      "center": [
-        109.1871,
-        12.2523
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        108.65,
-        11.753,
-        109.481,
-        12.887
-      ],
-      "place": 3746,
-      "country": "VN",
-      "localTrips": 3428836.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "dox",
-      "name": "Dong Hung",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.339,
-        "lat": 20.4468
-      },
-      "center": [
-        106.339,
-        20.4468
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.159,
-        20.234,
-        106.628,
-        20.634
-      ],
-      "place": 3748,
-      "country": "VN",
-      "localTrips": 2758221.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "thb",
-      "name": "Thang Binh",
-      "kind": "zone",
-      "origin": {
-        "lon": 108.4757,
-        "lat": 15.5737
-      },
-      "center": [
-        108.4757,
-        15.5737
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        107.568,
-        14.933,
-        108.758,
-        16.086
-      ],
-      "place": 3750,
-      "country": "VN",
-      "localTrips": 2837551.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "tcu",
-      "name": "Tra Cu",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.338,
-        "lat": 9.9387
-      },
-      "center": [
-        106.2597,
-        9.68645
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.934,
-        9.509,
-        106.6,
-        10.101
-      ],
-      "place": 3751,
-      "country": "VN",
-      "localTrips": 2761225.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "dax",
-      "name": "Da Lat",
-      "kind": "zone",
-      "origin": {
-        "lon": 108.3693,
-        "lat": 11.7303
-      },
-      "center": [
-        108.43758,
-        11.94024
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        107.855,
-        11.197,
-        108.72,
-        12.328
-      ],
-      "place": 3752,
-      "country": "VN",
-      "localTrips": 2635893.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "hux",
-      "name": "Hue",
-      "kind": "zone",
-      "origin": {
-        "lon": 107.5966,
-        "lat": 16.4605
-      },
-      "center": [
-        107.5966,
-        16.4605
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.997,
-        15.996,
-        108.214,
-        16.761
-      ],
-      "place": 3753,
-      "country": "VN",
-      "localTrips": 3060273.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "hot",
-      "name": "Hoa Thanh",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.1319,
-        "lat": 11.282
-      },
-      "center": [
-        106.1319,
-        11.282
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.771,
-        11.038,
-        106.51,
-        11.801
-      ],
-      "place": 3754,
-      "country": "VN",
-      "localTrips": 2584887.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "hia",
-      "name": "Hai Hau",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.2955,
-        "lat": 20.1981
-      },
-      "center": [
-        106.2955,
-        20.1981
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.069,
-        19.866,
-        106.605,
-        20.396
-      ],
-      "place": 3755,
-      "country": "VN",
-      "localTrips": 2587708.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "vun",
-      "name": "Vung Tau",
-      "kind": "zone",
-      "origin": {
-        "lon": 107.0883,
-        "lat": 10.3536
-      },
-      "center": [
-        107.0883,
-        10.3536
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        107.022,
-        10.302,
-        107.591,
-        10.824
-      ],
-      "place": 3756,
-      "country": "VN",
-      "localTrips": 2490110.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "cmo",
-      "name": "Cho Moi",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.4404,
-        "lat": 10.378
-      },
-      "center": [
-        105.4404,
-        10.378
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.076,
-        10.165,
-        105.594,
-        10.594
-      ],
-      "place": 3757,
-      "country": "VN",
-      "localTrips": 2406599.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "log",
-      "name": "Long Ho",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.9778,
-        "lat": 10.2478
-      },
-      "center": [
-        105.9778,
-        10.2478
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.817,
-        9.862,
-        106.308,
-        10.35
-      ],
-      "place": 3758,
-      "country": "VN",
-      "localTrips": 2426404.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "kim",
-      "name": "Kim Son",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.0842,
-        "lat": 20.0904
-      },
-      "center": [
-        106.0842,
-        20.0904
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.522,
-        19.896,
-        106.188,
-        20.473
-      ],
-      "place": 3759,
-      "country": "VN",
-      "localTrips": 2382620.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "ung",
-      "name": "Ung Hoa",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.6784,
-        "lat": 20.7952
-      },
-      "center": [
-        105.6784,
-        20.7952
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        104.817,
-        20.287,
-        105.945,
-        20.892
-      ],
-      "place": 3761,
-      "country": "VN",
-      "localTrips": 2212773.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "lyh",
-      "name": "Ly Nhan",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.0577,
-        "lat": 20.6624
-      },
-      "center": [
-        106.0577,
-        20.6624
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.832,
-        20.344,
-        106.203,
-        20.833
-      ],
-      "place": 3762,
-      "country": "VN",
-      "localTrips": 2173381.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "bcl",
-      "name": "Bac Lieu",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.7289,
-        "lat": 9.2881
-      },
-      "center": [
-        105.7289,
-        9.2881
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.214,
-        8.998,
-        105.879,
-        9.656
-      ],
-      "place": 3763,
-      "country": "VN",
-      "localTrips": 2423085.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "dau",
-      "name": "Dau Tieng",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.6112,
-        "lat": 11.6487
-      },
-      "center": [
-        106.6112,
-        11.6487
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.308,
-        11.117,
-        107.161,
-        11.802
-      ],
-      "place": 3764,
-      "country": "VN",
-      "localTrips": 2046565.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "nah",
-      "name": "Nam Định",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.1761,
-        "lat": 20.4302
-      },
-      "center": [
-        106.1761,
-        20.4302
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.904,
-        20.198,
-        106.306,
-        20.518
-      ],
-      "place": 3766,
-      "country": "VN",
-      "localTrips": 2140587.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "tuy",
-      "name": "Tuy Hoa",
-      "kind": "zone",
-      "origin": {
-        "lon": 109.3062,
-        "lat": 13.085
-      },
-      "center": [
-        109.3062,
-        13.085
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        108.653,
-        12.686,
-        109.478,
-        13.714
-      ],
-      "place": 3767,
-      "country": "VN",
-      "localTrips": 2501795.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "bot",
-      "name": "Bo Trach",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.4243,
-        "lat": 17.7524
-      },
-      "center": [
-        106.4243,
-        17.7524
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.423,
-        16.902,
-        107.012,
-        18.224
-      ],
-      "place": 3769,
-      "country": "VN",
-      "localTrips": 2430240.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "lea",
-      "name": "Le Chan",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.6816,
-        "lat": 20.8532
-      },
-      "center": [
-        106.6816,
-        20.8532
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.575,
-        20.647,
-        106.856,
-        20.903
-      ],
-      "place": 3770,
-      "country": "VN",
-      "localTrips": 2305690.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "vih",
-      "name": "Vinh",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.6981,
-        "lat": 18.668
-      },
-      "center": [
-        105.6981,
-        18.668
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.385,
-        18.534,
-        105.802,
-        18.916
-      ],
-      "place": 3772,
-      "country": "VN",
-      "localTrips": 2223535.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "qux",
-      "name": "Quang Xuong",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.895,
-        "lat": 19.7343
-      },
-      "center": [
-        105.895,
-        19.7343
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.135,
-        19.269,
-        105.958,
-        19.823
-      ],
-      "place": 3773,
-      "country": "VN",
-      "localTrips": 2012208.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "bua",
-      "name": "Bu Dang",
-      "kind": "zone",
-      "origin": {
-        "lon": 107.2466,
-        "lat": 11.8118
-      },
-      "center": [
-        107.2466,
-        11.8118
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.393,
-        11.483,
-        107.446,
-        12.317
-      ],
-      "place": 3774,
-      "country": "VN",
-      "localTrips": 1775463.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "diq",
-      "name": "Dinh Quan",
-      "kind": "zone",
-      "origin": {
-        "lon": 107.2082,
-        "lat": 11.0864
-      },
-      "center": [
-        107.2082,
-        11.0864
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        107.04,
-        10.83,
-        107.564,
-        11.601
-      ],
-      "place": 3775,
-      "country": "VN",
-      "localTrips": 1586420.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "tho",
-      "name": "Thoi Lai",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.4323,
-        "lat": 10.0932
-      },
-      "center": [
-        105.56016,
-        10.06613
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.207,
-        9.901,
-        105.647,
-        10.344
-      ],
-      "place": 3776,
-      "country": "VN",
-      "localTrips": 1370740.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "vac",
-      "name": "Van Chan",
-      "kind": "zone",
-      "origin": {
-        "lon": 104.6881,
-        "lat": 21.8755
-      },
-      "center": [
-        104.57891,
-        21.56562
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        103.866,
-        21.307,
-        105.12,
-        22.31
-      ],
-      "place": 3777,
-      "country": "VN",
-      "localTrips": 1882076.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "huy",
-      "name": "Huyen Cao Lanh",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.6389,
-        "lat": 10.4594
-      },
-      "center": [
-        105.6389,
-        10.4594
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.469,
-        10.22,
-        105.961,
-        10.77
-      ],
-      "place": 3778,
-      "country": "VN",
-      "localTrips": 1641890.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "xua",
-      "name": "Xuan Loc",
-      "kind": "zone",
-      "origin": {
-        "lon": 107.244,
-        "lat": 10.9317
-      },
-      "center": [
-        107.244,
-        10.9317
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        107.053,
-        10.65,
-        107.597,
-        11.117
-      ],
-      "place": 3779,
-      "country": "VN",
-      "localTrips": 1652233.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "kea",
-      "name": "Ke Sach",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.9702,
-        "lat": 9.6052
-      },
-      "center": [
-        105.98504,
-        9.76829
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.525,
-        9.359,
-        106.099,
-        9.957
-      ],
-      "place": 3780,
-      "country": "VN",
-      "localTrips": 1701618.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "sog",
-      "name": "Son Duong",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.2087,
-        "lat": 21.8255
-      },
-      "center": [
-        105.2087,
-        21.8255
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        104.829,
-        21.479,
-        105.618,
-        22.715
-      ],
-      "place": 3781,
-      "country": "VN",
-      "localTrips": 1885106.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "dai",
-      "name": "Dak Mil",
-      "kind": "zone",
-      "origin": {
-        "lon": 107.8963,
-        "lat": 12.5869
-      },
-      "center": [
-        107.8963,
-        12.5869
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        107.187,
-        11.73,
-        108.135,
-        14.016
-      ],
-      "place": 3783,
-      "country": "VN",
-      "localTrips": 1704443.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "phu",
-      "name": "Phung Hiep",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.8202,
-        "lat": 9.8166
-      },
-      "center": [
-        105.8202,
-        9.8166
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.31,
-        9.564,
-        105.886,
-        10.013
-      ],
-      "place": 3785,
-      "country": "VN",
-      "localTrips": 1510411.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "myx",
-      "name": "My Xuyen",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.991,
-        "lat": 9.5564
-      },
-      "center": [
-        105.991,
-        9.5564
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.734,
-        9.226,
-        106.312,
-        9.793
-      ],
-      "place": 3786,
-      "country": "VN",
-      "localTrips": 1578395.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "quo",
-      "name": "Quy Nhon",
-      "kind": "zone",
-      "origin": {
-        "lon": 109.2253,
-        "lat": 13.7716
-      },
-      "center": [
-        109.2253,
-        13.7716
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        108.794,
-        13.497,
-        109.383,
-        13.982
-      ],
-      "place": 3787,
-      "country": "VN",
-      "localTrips": 1799180.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "bvi",
-      "name": "Ba Vi",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.6133,
-        "lat": 21.0276
-      },
-      "center": [
-        105.6133,
-        21.0276
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.269,
-        20.927,
-        105.66,
-        21.323
-      ],
-      "place": 3788,
-      "country": "VN",
-      "localTrips": 1367471.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "kou",
-      "name": "Kon Tum",
-      "kind": "zone",
-      "origin": {
-        "lon": 108.0029,
-        "lat": 14.3526
-      },
-      "center": [
-        108.0029,
-        14.3526
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        107.301,
-        13.901,
-        108.566,
-        15.436
-      ],
-      "place": 3789,
-      "country": "VN",
-      "localTrips": 1547327.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "cib",
-      "name": "Cai Be",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.1226,
-        "lat": 10.4106
-      },
-      "center": [
-        106.03362,
-        10.33485
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.797,
-        10.256,
-        106.225,
-        10.555
-      ],
-      "place": 3792,
-      "country": "VN",
-      "localTrips": 1497787.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "thh",
-      "name": "Thach Thanh",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.6762,
-        "lat": 20.1318
-      },
-      "center": [
-        105.6762,
-        20.1318
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        104.34,
-        19.902,
-        105.835,
-        20.689
-      ],
-      "place": 3793,
-      "country": "VN",
-      "localTrips": 1533022.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "tht",
-      "name": "Thai Thuy",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.5655,
-        "lat": 20.5629
-      },
-      "center": [
-        106.5655,
-        20.5629
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.381,
-        20.424,
-        106.728,
-        20.827
-      ],
-      "place": 3794,
-      "country": "VN",
-      "localTrips": 1376474.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "thx",
-      "name": "Thanh Binh",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.3404,
-        "lat": 10.8095
-      },
-      "center": [
-        105.48627,
-        10.55841
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.167,
-        10.498,
-        105.7,
-        10.992
-      ],
-      "place": 3795,
-      "country": "VN",
-      "localTrips": 1294612.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "trp",
-      "name": "Trieu Phong",
-      "kind": "zone",
-      "origin": {
-        "lon": 107.1043,
-        "lat": 16.814
-      },
-      "center": [
-        107.1043,
-        16.814
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.495,
-        16.278,
-        107.408,
-        17.184
-      ],
-      "place": 3796,
-      "country": "VN",
-      "localTrips": 1699573.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "eah",
-      "name": "EA Hleo",
-      "kind": "zone",
-      "origin": {
-        "lon": 108.2662,
-        "lat": 12.9135
-      },
-      "center": [
-        108.2662,
-        12.9135
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        107.5,
-        12.735,
-        108.54,
-        13.435
-      ],
-      "place": 3797,
-      "country": "VN",
-      "localTrips": 1406782.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "cnl",
-      "name": "Can Loc",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.5855,
-        "lat": 18.5359
-      },
-      "center": [
-        105.5855,
-        18.5359
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.06,
-        18.135,
-        105.944,
-        18.784
-      ],
-      "place": 3798,
-      "country": "VN",
-      "localTrips": 1448990.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "cmg",
-      "name": "Cam Giang",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.1473,
-        "lat": 21.1522
-      },
-      "center": [
-        106.14697,
-        20.97615
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.07,
-        20.882,
-        106.358,
-        21.306
-      ],
-      "place": 3799,
-      "country": "VN",
-      "localTrips": 1105932.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "phr",
-      "name": "Phan Rang-Thap Cham",
-      "kind": "zone",
-      "origin": {
-        "lon": 108.9888,
-        "lat": 11.5754
-      },
-      "center": [
-        108.9888,
-        11.5754
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        108.533,
-        11.288,
-        109.253,
-        12.183
-      ],
-      "place": 3800,
-      "country": "VN",
-      "localTrips": 1619204.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "tox",
-      "name": "Tho Xuan",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.5452,
-        "lat": 19.9165
-      },
-      "center": [
-        105.5452,
-        19.9165
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        104.892,
-        19.69,
-        105.786,
-        20.143
-      ],
-      "place": 3802,
-      "country": "VN",
-      "localTrips": 1273173.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "kro",
-      "name": "Krong Pac",
-      "kind": "zone",
-      "origin": {
-        "lon": 108.3032,
-        "lat": 12.7093
-      },
-      "center": [
-        108.3032,
-        12.7093
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        108.111,
-        12.433,
-        109.015,
-        13.053
-      ],
-      "place": 3803,
-      "country": "VN",
-      "localTrips": 1300734.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "hug",
-      "name": "Hung Ha",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.2229,
-        "lat": 20.5877
-      },
-      "center": [
-        106.2229,
-        20.5877
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.09,
-        20.493,
-        106.484,
-        20.747
-      ],
-      "place": 3805,
-      "country": "VN",
-      "localTrips": 1074728.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "trg",
-      "name": "Trang Bang",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.2694,
-        "lat": 11.0864
-      },
-      "center": [
-        106.35849,
-        11.0302
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.996,
-        10.944,
-        106.467,
-        11.291
-      ],
-      "place": 3806,
-      "country": "VN",
-      "localTrips": 1015137.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "cil",
-      "name": "Chi Linh",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.3893,
-        "lat": 21.1106
-      },
-      "center": [
-        106.3893,
-        21.1106
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.275,
-        20.912,
-        106.737,
-        21.256
-      ],
-      "place": 3807,
-      "country": "VN",
-      "localTrips": 1143074.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "boc",
-      "name": "Bao Loc",
-      "kind": "zone",
-      "origin": {
-        "lon": 107.8088,
-        "lat": 11.5428
-      },
-      "center": [
-        107.8088,
-        11.5428
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        107.247,
-        11.304,
-        107.987,
-        11.941
-      ],
-      "place": 3808,
-      "country": "VN",
-      "localTrips": 1199690.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "laa",
-      "name": "Lang Giang",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.1291,
-        "lat": 21.2518
-      },
-      "center": [
-        106.2626,
-        21.3485
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.984,
-        21.18,
-        106.37,
-        21.488
-      ],
-      "place": 3809,
-      "country": "VN",
-      "localTrips": 995886.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "cut",
-      "name": "Chau Thanh",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.3542,
-        "lat": 10.3618
-      },
-      "center": [
-        106.3542,
-        10.3618
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.16,
-        10.295,
-        106.433,
-        10.548
-      ],
-      "place": 3810,
-      "country": "VN",
-      "localTrips": 1102298.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "lng",
-      "name": "Luc Ngan",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.5708,
-        "lat": 21.3765
-      },
-      "center": [
-        106.5708,
-        21.3765
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.271,
-        21.131,
-        107.053,
-        21.627
-      ],
-      "place": 3811,
-      "country": "VN",
-      "localTrips": 1141338.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "duc",
-      "name": "Duc Hoa",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.4043,
-        "lat": 10.5978
-      },
-      "center": [
-        106.4043,
-        10.5978
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.023,
-        10.525,
-        106.552,
-        11.044
-      ],
-      "place": 3813,
-      "country": "VN",
-      "localTrips": 908881.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "lax",
-      "name": "Lai Vung",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.7645,
-        "lat": 10.2885
-      },
-      "center": [
-        105.7645,
-        10.2885
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.575,
-        10.116,
-        105.938,
-        10.402
-      ],
-      "place": 3814,
-      "country": "VN",
-      "localTrips": 859429.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "cuu",
-      "name": "Chau Duc",
-      "kind": "zone",
-      "origin": {
-        "lon": 107.2418,
-        "lat": 10.6467
-      },
-      "center": [
-        107.2418,
-        10.6467
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.978,
-        10.447,
-        107.387,
-        10.793
-      ],
-      "place": 3816,
-      "country": "VN",
-      "localTrips": 818050.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "hip",
-      "name": "Hiep Hoa",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.9483,
-        "lat": 21.2435
-      },
-      "center": [
-        105.97768,
-        21.35577
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.647,
-        21.204,
-        106.059,
-        21.596
-      ],
-      "place": 3817,
-      "country": "VN",
-      "localTrips": 695924.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "lpt",
-      "name": "Lap Thach",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.4782,
-        "lat": 21.3349
-      },
-      "center": [
-        105.4782,
-        21.3349
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.404,
-        21.256,
-        105.708,
-        21.592
-      ],
-      "place": 3818,
-      "country": "VN",
-      "localTrips": 632302.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "tah",
-      "name": "Tan Thanh",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.9387,
-        "lat": 10.7769
-      },
-      "center": [
-        106.04737,
-        10.60703
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.481,
-        10.504,
-        106.136,
-        11.051
-      ],
-      "place": 3819,
-      "country": "VN",
-      "localTrips": 595142.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "thm",
-      "name": "Thanh Mien",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.2234,
-        "lat": 20.8284
-      },
-      "center": [
-        106.2234,
-        20.8284
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.104,
-        20.665,
-        106.308,
-        20.952
-      ],
-      "place": 3820,
-      "country": "VN",
-      "localTrips": 416672.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "phc",
-      "name": "Phuc Tho",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.5456,
-        "lat": 21.1106
-      },
-      "center": [
-        105.5456,
-        21.1106
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.481,
-        21.022,
-        105.685,
-        21.198
-      ],
-      "place": 3822,
-      "country": "VN",
-      "localTrips": 286654.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "yen",
-      "name": "Yen Lac",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.5798,
-        "lat": 21.2352
-      },
-      "center": [
-        105.5798,
-        21.2352
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.503,
-        21.138,
-        105.659,
-        21.304
-      ],
-      "place": 3823,
-      "country": "VN",
-      "localTrips": 256182.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "can",
-      "name": "Cần Thơ",
-      "origin": {
-        "lon": 105.7851,
-        "lat": 10.0444
-      },
-      "center": [
-        105.7851,
-        10.0444
-      ],
-      "zoom": 11.2,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.518,
-        9.841,
-        105.936,
-        10.227
-      ],
-      "place": 3834,
-      "country": "VN",
-      "localTrips": 4454907.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "cma",
-      "name": "Ca Mau",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.1462,
-        "lat": 9.1825
-      },
-      "center": [
-        105.1462,
-        9.1825
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        104.694,
-        8.544,
-        105.438,
-        9.58
-      ],
-      "place": 3835,
-      "country": "VN",
-      "localTrips": 3569681.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "baq",
-      "name": "Bac Quang",
-      "kind": "zone",
-      "origin": {
-        "lon": 104.8121,
-        "lat": 22.4168
-      },
-      "center": [
-        104.8121,
-        22.4168
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        104.314,
-        22.147,
-        105.561,
-        23.385
-      ],
-      "place": 3838,
-      "country": "VN",
-      "localTrips": 1789314.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "goc",
-      "name": "Go Cong Dong",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.7713,
-        "lat": 10.6629
-      },
-      "center": [
-        106.7713,
-        10.6629
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.642,
-        10.245,
-        107.047,
-        10.693
-      ],
-      "place": 3841,
-      "country": "VN",
-      "localTrips": 373916.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "thc",
-      "name": "Thuan Chau",
-      "kind": "zone",
-      "origin": {
-        "lon": 103.6871,
-        "lat": 21.4347
-      },
-      "center": [
-        103.6871,
-        21.4347
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        103.192,
-        20.554,
-        105.045,
-        22.049
-      ],
-      "place": 3919,
-      "country": "VN",
-      "localTrips": 2866149.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "lao",
-      "name": "Lao Cai",
-      "kind": "zone",
-      "origin": {
-        "lon": 103.9671,
-        "lat": 22.4918
-      },
-      "center": [
-        103.9671,
-        22.4918
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        103.051,
-        21.668,
-        104.652,
-        22.863
-      ],
-      "place": 3920,
-      "country": "VN",
-      "localTrips": 2411671.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "quy",
-      "name": "Quynh Luu",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.6239,
-        "lat": 19.1388
-      },
-      "center": [
-        105.6239,
-        19.1388
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        103.855,
-        18.962,
-        105.825,
-        20.021
-      ],
-      "place": 3921,
-      "country": "VN",
-      "localTrips": 2325647.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "cmk",
-      "name": "Cam Khe",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.1294,
-        "lat": 21.418
-      },
-      "center": [
-        105.1294,
-        21.418
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        104.794,
-        20.725,
-        105.485,
-        21.738
-      ],
-      "place": 3922,
-      "country": "VN",
-      "localTrips": 2231791.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "hox",
-      "name": "Hoai Nhon",
-      "kind": "zone",
-      "origin": {
-        "lon": 109.0146,
-        "lat": 14.4345
-      },
-      "center": [
-        109.04776,
-        14.55423
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        108.582,
-        13.738,
-        109.286,
-        14.722
-      ],
-      "place": 3923,
-      "country": "VN",
-      "localTrips": 2231315.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "huu",
-      "name": "Huu Lung",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.3455,
-        "lat": 21.5012
-      },
-      "center": [
-        106.3455,
-        21.5012
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.075,
-        21.306,
-        107.384,
-        22.48
-      ],
-      "place": 3924,
-      "country": "VN",
-      "localTrips": 1816184.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "cba",
-      "name": "Cao Bang",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.2615,
-        "lat": 22.6669
-      },
-      "center": [
-        106.2615,
-        22.6669
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.247,
-        22.338,
-        106.8,
-        23.129
-      ],
-      "place": 3925,
-      "country": "VN",
-      "localTrips": 1128364.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "dib",
-      "name": "Dien Bien",
-      "kind": "zone",
-      "origin": {
-        "lon": 103.0279,
-        "lat": 21.31
-      },
-      "center": [
-        103.0279,
-        21.31
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        102.788,
-        20.806,
-        103.619,
-        22.175
-      ],
-      "place": 3926,
-      "country": "VN",
-      "localTrips": 1129317.0,
-      "realm": "vietnam"
-    },
-    {
-      "id": "kya",
-      "name": "Ky Anh",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.2761,
-        "lat": 18.0739
-      },
-      "center": [
-        106.37586,
-        18.04716
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        105.432,
-        17.891,
-        106.515,
-        18.491
-      ],
-      "place": 3927,
-      "country": "VN",
-      "localTrips": 1772469.0,
-      "realm": "vietnam"
     },
     {
       "id": "shb",
@@ -123462,136 +121550,6 @@
       "localTrips": 3358177.0
     },
     {
-      "id": "rah",
-      "name": "Rach Gia",
-      "kind": "zone",
-      "origin": {
-        "lon": 105.0904,
-        "lat": 9.9956
-      },
-      "center": [
-        105.0904,
-        9.9956
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        103.814,
-        9.365,
-        105.558,
-        10.551
-      ],
-      "place": 7048,
-      "country": "VN",
-      "realm": "vietnam",
-      "localTrips": 4574097.0
-    },
-    {
-      "id": "pha",
-      "name": "Phan Thiet",
-      "kind": "zone",
-      "origin": {
-        "lon": 108.1036,
-        "lat": 10.9398
-      },
-      "center": [
-        108.1036,
-        10.9398
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        107.375,
-        10.467,
-        108.988,
-        11.575
-      ],
-      "place": 7049,
-      "country": "VN",
-      "realm": "vietnam",
-      "localTrips": 3263334.0
-    },
-    {
-      "id": "hlo",
-      "name": "Ha Long",
-      "kind": "zone",
-      "origin": {
-        "lon": 107.2718,
-        "lat": 21.011
-      },
-      "center": [
-        107.2718,
-        21.011
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.806,
-        20.698,
-        108.026,
-        21.682
-      ],
-      "place": 7050,
-      "country": "VN",
-      "realm": "vietnam",
-      "localTrips": 1832900.0
-    },
-    {
-      "id": "cog",
-      "name": "Cho Gao",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.6768,
-        "lat": 10.3618
-      },
-      "center": [
-        106.4628,
-        10.35244
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.326,
-        10.176,
-        106.8,
-        10.55
-      ],
-      "place": 7051,
-      "country": "VN",
-      "realm": "vietnam",
-      "localTrips": 1322458.0
-    },
-    {
-      "id": "thy",
-      "name": "Thuy Nguyen",
-      "kind": "zone",
-      "origin": {
-        "lon": 106.7622,
-        "lat": 21.0359
-      },
-      "center": [
-        106.7622,
-        21.0359
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        106.535,
-        20.595,
-        107.229,
-        21.186
-      ],
-      "place": 7052,
-      "country": "VN",
-      "realm": "vietnam",
-      "localTrips": 1255777.0
-    },
-    {
       "id": "cen",
       "name": "Centro",
       "kind": "zone",
@@ -166655,6 +164613,2420 @@
       "country": "TH",
       "localTrips": 1225017.0,
       "realm": "thailand"
+    },
+    {
+      "id": "can",
+      "name": "Cần Thơ",
+      "origin": {
+        "lon": 105.7851,
+        "lat": 10.0444
+      },
+      "center": [
+        105.7851,
+        10.0444
+      ],
+      "zoom": 11.2,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.538,
+        9.841,
+        105.936,
+        10.224
+      ],
+      "place": 9845,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2756896.0
+    },
+    {
+      "id": "ann",
+      "name": "Đà Nẵng",
+      "origin": {
+        "lon": 108.2096,
+        "lat": 16.0662
+      },
+      "center": [
+        108.2096,
+        16.0662
+      ],
+      "zoom": 11.2,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        107.49,
+        15.793,
+        108.717,
+        16.263
+      ],
+      "place": 9846,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 4280922.0
+    },
+    {
+      "id": "ple",
+      "name": "Pleiku",
+      "kind": "zone",
+      "origin": {
+        "lon": 108.0767,
+        "lat": 13.698
+      },
+      "center": [
+        108.0767,
+        13.698
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        107.432,
+        12.978,
+        108.892,
+        14.622
+      ],
+      "place": 9847,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 4068901.0
+    },
+    {
+      "id": "rah",
+      "name": "Rach Gia",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.0904,
+        "lat": 9.9956
+      },
+      "center": [
+        105.0904,
+        9.9956
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        103.814,
+        9.365,
+        105.558,
+        10.551
+      ],
+      "place": 9848,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 4503273.0
+    },
+    {
+      "id": "hiu",
+      "name": "Hai Duong",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.3123,
+        "lat": 20.9363
+      },
+      "center": [
+        106.3123,
+        20.9363
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.219,
+        20.671,
+        106.684,
+        21.105
+      ],
+      "place": 9849,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 3447796.0
+    },
+    {
+      "id": "thn",
+      "name": "Thanh Hoa",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.7772,
+        "lat": 19.8006
+      },
+      "center": [
+        105.7772,
+        19.8006
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.406,
+        19.694,
+        106.096,
+        20.175
+      ],
+      "place": 9850,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 4054449.0
+    },
+    {
+      "id": "thg",
+      "name": "Thai Nguyen",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.8443,
+        "lat": 21.5926
+      },
+      "center": [
+        105.8443,
+        21.5926
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.411,
+        21.376,
+        106.308,
+        22.76
+      ],
+      "place": 9851,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 3888238.0
+    },
+    {
+      "id": "qun",
+      "name": "Quang Ngai",
+      "kind": "zone",
+      "origin": {
+        "lon": 108.8,
+        "lat": 15.1226
+      },
+      "center": [
+        108.8,
+        15.1226
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        108.241,
+        14.514,
+        109.164,
+        15.452
+      ],
+      "place": 9852,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 3404377.0
+    },
+    {
+      "id": "cma",
+      "name": "Ca Mau",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.1462,
+        "lat": 9.1825
+      },
+      "center": [
+        105.1462,
+        9.1825
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        104.694,
+        8.544,
+        105.438,
+        9.58
+      ],
+      "place": 9853,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 3335061.0
+    },
+    {
+      "id": "din",
+      "name": "Dien Chau",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.3476,
+        "lat": 19.1719
+      },
+      "center": [
+        105.3476,
+        19.1719
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        103.987,
+        18.56,
+        105.677,
+        19.372
+      ],
+      "place": 9854,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 3848217.0
+    },
+    {
+      "id": "hoc",
+      "name": "Ho Chi Minh City",
+      "origin": {
+        "lon": 106.7018,
+        "lat": 10.7607
+      },
+      "center": [
+        106.7018,
+        10.7607
+      ],
+      "zoom": 11.2,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.071,
+        10.412,
+        107.251,
+        11.53
+      ],
+      "place": 9855,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 42037080.0
+    },
+    {
+      "id": "hao",
+      "name": "Hanoi",
+      "origin": {
+        "lon": 105.8387,
+        "lat": 21.0193
+      },
+      "center": [
+        105.8387,
+        21.0193
+      ],
+      "zoom": 11.2,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.191,
+        20.503,
+        106.289,
+        21.562
+      ],
+      "place": 9856,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 28246056.0
+    },
+    {
+      "id": "cup",
+      "name": "Chau Phu",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.2378,
+        "lat": 10.8014
+      },
+      "center": [
+        105.2378,
+        10.8014
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        104.76,
+        10.252,
+        105.388,
+        10.981
+      ],
+      "place": 9857,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2557966.0
+    },
+    {
+      "id": "btr",
+      "name": "Ba Tri",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.591,
+        "lat": 10.0444
+      },
+      "center": [
+        106.591,
+        10.0444
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.124,
+        9.775,
+        106.811,
+        10.359
+      ],
+      "place": 9858,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2988277.0
+    },
+    {
+      "id": "buo",
+      "name": "Buon Ma Thuot",
+      "kind": "zone",
+      "origin": {
+        "lon": 108.0779,
+        "lat": 12.8155
+      },
+      "center": [
+        108.0779,
+        12.8155
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        107.465,
+        12.142,
+        108.748,
+        13.107
+      ],
+      "place": 9859,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2591941.0
+    },
+    {
+      "id": "nha",
+      "name": "Nha Trang",
+      "kind": "zone",
+      "origin": {
+        "lon": 109.1871,
+        "lat": 12.2523
+      },
+      "center": [
+        109.1871,
+        12.2523
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        108.65,
+        11.753,
+        109.481,
+        12.887
+      ],
+      "place": 9860,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 3488360.0
+    },
+    {
+      "id": "thc",
+      "name": "Thuan Chau",
+      "kind": "zone",
+      "origin": {
+        "lon": 103.6871,
+        "lat": 21.4347
+      },
+      "center": [
+        103.6871,
+        21.4347
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        103.192,
+        20.554,
+        105.045,
+        22.049
+      ],
+      "place": 9861,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 3171269.0
+    },
+    {
+      "id": "thb",
+      "name": "Thang Binh",
+      "kind": "zone",
+      "origin": {
+        "lon": 108.4757,
+        "lat": 15.5737
+      },
+      "center": [
+        108.4757,
+        15.5737
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        107.568,
+        14.933,
+        108.758,
+        16.086
+      ],
+      "place": 9862,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2834931.0
+    },
+    {
+      "id": "tcu",
+      "name": "Tra Cu",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.338,
+        "lat": 9.9387
+      },
+      "center": [
+        106.338,
+        9.9387
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.934,
+        9.509,
+        106.6,
+        10.101
+      ],
+      "place": 9863,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2671420.0
+    },
+    {
+      "id": "dax",
+      "name": "Da Lat",
+      "kind": "zone",
+      "origin": {
+        "lon": 108.3693,
+        "lat": 11.7303
+      },
+      "center": [
+        108.3693,
+        11.7303
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        107.855,
+        11.197,
+        108.72,
+        12.328
+      ],
+      "place": 9864,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2376050.0
+    },
+    {
+      "id": "pha",
+      "name": "Phan Thiet",
+      "kind": "zone",
+      "origin": {
+        "lon": 108.1036,
+        "lat": 10.9398
+      },
+      "center": [
+        108.1036,
+        10.9398
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        107.375,
+        10.467,
+        108.988,
+        11.575
+      ],
+      "place": 9865,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 3316755.0
+    },
+    {
+      "id": "dox",
+      "name": "Dong Hung",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.339,
+        "lat": 20.4468
+      },
+      "center": [
+        106.339,
+        20.4468
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.159,
+        20.234,
+        106.628,
+        20.634
+      ],
+      "place": 9866,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2781629.0
+    },
+    {
+      "id": "hux",
+      "name": "Hue",
+      "kind": "zone",
+      "origin": {
+        "lon": 107.5966,
+        "lat": 16.4605
+      },
+      "center": [
+        107.5966,
+        16.4605
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.997,
+        15.996,
+        108.214,
+        16.761
+      ],
+      "place": 9867,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 3167479.0
+    },
+    {
+      "id": "hot",
+      "name": "Hoa Thanh",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.1319,
+        "lat": 11.282
+      },
+      "center": [
+        106.1319,
+        11.282
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.771,
+        11.038,
+        106.51,
+        11.801
+      ],
+      "place": 9868,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2152429.0
+    },
+    {
+      "id": "hia",
+      "name": "Hai Hau",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.2955,
+        "lat": 20.1981
+      },
+      "center": [
+        106.2955,
+        20.1981
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.069,
+        19.866,
+        106.605,
+        20.396
+      ],
+      "place": 9869,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2381561.0
+    },
+    {
+      "id": "vun",
+      "name": "Vung Tau",
+      "kind": "zone",
+      "origin": {
+        "lon": 107.0883,
+        "lat": 10.3536
+      },
+      "center": [
+        107.0883,
+        10.3536
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        107.022,
+        10.302,
+        107.591,
+        10.824
+      ],
+      "place": 9870,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2217124.0
+    },
+    {
+      "id": "kim",
+      "name": "Kim Son",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.0842,
+        "lat": 20.0904
+      },
+      "center": [
+        106.0842,
+        20.0904
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.522,
+        19.896,
+        106.188,
+        20.473
+      ],
+      "place": 9871,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2484851.0
+    },
+    {
+      "id": "lao",
+      "name": "Lao Cai",
+      "kind": "zone",
+      "origin": {
+        "lon": 103.9671,
+        "lat": 22.4918
+      },
+      "center": [
+        103.9671,
+        22.4918
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        103.051,
+        21.668,
+        104.652,
+        22.863
+      ],
+      "place": 9872,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2755032.0
+    },
+    {
+      "id": "ung",
+      "name": "Ung Hoa",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.6784,
+        "lat": 20.7952
+      },
+      "center": [
+        105.6784,
+        20.7952
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        104.817,
+        20.287,
+        105.945,
+        20.893
+      ],
+      "place": 9873,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2256074.0
+    },
+    {
+      "id": "lyh",
+      "name": "Ly Nhan",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.0577,
+        "lat": 20.6624
+      },
+      "center": [
+        106.0577,
+        20.6624
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.832,
+        20.344,
+        106.203,
+        20.833
+      ],
+      "place": 9874,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2312388.0
+    },
+    {
+      "id": "cmo",
+      "name": "Cho Moi",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.4404,
+        "lat": 10.378
+      },
+      "center": [
+        105.4404,
+        10.378
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.076,
+        10.165,
+        105.594,
+        10.594
+      ],
+      "place": 9875,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2156960.0
+    },
+    {
+      "id": "log",
+      "name": "Long Ho",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.9778,
+        "lat": 10.2478
+      },
+      "center": [
+        105.9778,
+        10.2478
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.817,
+        9.862,
+        106.308,
+        10.35
+      ],
+      "place": 9876,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2338844.0
+    },
+    {
+      "id": "bcl",
+      "name": "Bac Lieu",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.7289,
+        "lat": 9.2881
+      },
+      "center": [
+        105.7289,
+        9.2881
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.214,
+        8.998,
+        105.879,
+        9.656
+      ],
+      "place": 9877,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2365265.0
+    },
+    {
+      "id": "dau",
+      "name": "Dau Tieng",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.6112,
+        "lat": 11.6487
+      },
+      "center": [
+        106.6112,
+        11.6487
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.308,
+        11.117,
+        107.161,
+        11.802
+      ],
+      "place": 9878,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1715840.0
+    },
+    {
+      "id": "quy",
+      "name": "Quynh Luu",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.6239,
+        "lat": 19.1388
+      },
+      "center": [
+        105.6239,
+        19.1388
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        103.855,
+        18.962,
+        105.825,
+        20.021
+      ],
+      "place": 9879,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2577146.0
+    },
+    {
+      "id": "nah",
+      "name": "Nam Định",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.1761,
+        "lat": 20.4302
+      },
+      "center": [
+        106.1761,
+        20.4302
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.904,
+        20.198,
+        106.306,
+        20.518
+      ],
+      "place": 9880,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2051055.0
+    },
+    {
+      "id": "tuy",
+      "name": "Tuy Hoa",
+      "kind": "zone",
+      "origin": {
+        "lon": 109.3062,
+        "lat": 13.085
+      },
+      "center": [
+        109.3062,
+        13.085
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        108.653,
+        12.686,
+        109.478,
+        13.714
+      ],
+      "place": 9881,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2434765.0
+    },
+    {
+      "id": "lea",
+      "name": "Le Chan",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.6816,
+        "lat": 20.8532
+      },
+      "center": [
+        106.6816,
+        20.8532
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.575,
+        20.647,
+        106.856,
+        20.918
+      ],
+      "place": 9882,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2460610.0
+    },
+    {
+      "id": "hox",
+      "name": "Hoai Nhon",
+      "kind": "zone",
+      "origin": {
+        "lon": 109.0146,
+        "lat": 14.4345
+      },
+      "center": [
+        109.0146,
+        14.4345
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        108.582,
+        13.738,
+        109.286,
+        14.722
+      ],
+      "place": 9883,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2162815.0
+    },
+    {
+      "id": "vih",
+      "name": "Vinh",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.6981,
+        "lat": 18.668
+      },
+      "center": [
+        105.6981,
+        18.668
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.385,
+        18.534,
+        105.802,
+        18.916
+      ],
+      "place": 9884,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2466250.0
+    },
+    {
+      "id": "bot",
+      "name": "Bo Trach",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.4243,
+        "lat": 17.7524
+      },
+      "center": [
+        106.4243,
+        17.7524
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.423,
+        16.902,
+        107.012,
+        18.224
+      ],
+      "place": 9885,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2472754.0
+    },
+    {
+      "id": "qux",
+      "name": "Quang Xuong",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.895,
+        "lat": 19.7343
+      },
+      "center": [
+        105.895,
+        19.7343
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.135,
+        19.269,
+        105.958,
+        19.823
+      ],
+      "place": 9886,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2213376.0
+    },
+    {
+      "id": "bua",
+      "name": "Bu Dang",
+      "kind": "zone",
+      "origin": {
+        "lon": 107.2466,
+        "lat": 11.8118
+      },
+      "center": [
+        107.2466,
+        11.8118
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.393,
+        11.483,
+        107.446,
+        12.317
+      ],
+      "place": 9887,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1357203.0
+    },
+    {
+      "id": "diq",
+      "name": "Dinh Quan",
+      "kind": "zone",
+      "origin": {
+        "lon": 107.2082,
+        "lat": 11.0864
+      },
+      "center": [
+        107.2082,
+        11.0864
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        107.04,
+        10.83,
+        107.564,
+        11.6
+      ],
+      "place": 9888,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1202559.0
+    },
+    {
+      "id": "tho",
+      "name": "Thoi Lai",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.4323,
+        "lat": 10.0932
+      },
+      "center": [
+        105.4323,
+        10.0932
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.207,
+        9.901,
+        105.647,
+        10.344
+      ],
+      "place": 9889,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 995589.0
+    },
+    {
+      "id": "vac",
+      "name": "Van Chan",
+      "kind": "zone",
+      "origin": {
+        "lon": 104.6881,
+        "lat": 21.8755
+      },
+      "center": [
+        104.6881,
+        21.8755
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        103.866,
+        21.307,
+        105.12,
+        22.31
+      ],
+      "place": 9890,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2064009.0
+    },
+    {
+      "id": "xua",
+      "name": "Xuan Loc",
+      "kind": "zone",
+      "origin": {
+        "lon": 107.244,
+        "lat": 10.9317
+      },
+      "center": [
+        107.244,
+        10.9317
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        107.053,
+        10.65,
+        107.597,
+        11.108
+      ],
+      "place": 9891,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1307736.0
+    },
+    {
+      "id": "kea",
+      "name": "Ke Sach",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.9702,
+        "lat": 9.6052
+      },
+      "center": [
+        105.9702,
+        9.6052
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.525,
+        9.359,
+        106.099,
+        9.957
+      ],
+      "place": 9892,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1482845.0
+    },
+    {
+      "id": "sog",
+      "name": "Son Duong",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.2087,
+        "lat": 21.8255
+      },
+      "center": [
+        105.2087,
+        21.8255
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        104.829,
+        21.479,
+        105.618,
+        22.715
+      ],
+      "place": 9893,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2031429.0
+    },
+    {
+      "id": "baq",
+      "name": "Bac Quang",
+      "kind": "zone",
+      "origin": {
+        "lon": 104.8121,
+        "lat": 22.4168
+      },
+      "center": [
+        104.8121,
+        22.4168
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        104.314,
+        22.147,
+        105.561,
+        23.385
+      ],
+      "place": 9894,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2025573.0
+    },
+    {
+      "id": "dai",
+      "name": "Dak Mil",
+      "kind": "zone",
+      "origin": {
+        "lon": 107.8963,
+        "lat": 12.5869
+      },
+      "center": [
+        107.8963,
+        12.5869
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        107.187,
+        11.73,
+        108.135,
+        14.016
+      ],
+      "place": 9895,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1643601.0
+    },
+    {
+      "id": "huu",
+      "name": "Huu Lung",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.3455,
+        "lat": 21.5012
+      },
+      "center": [
+        106.3455,
+        21.5012
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.075,
+        21.306,
+        107.384,
+        22.48
+      ],
+      "place": 9896,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1967427.0
+    },
+    {
+      "id": "phu",
+      "name": "Phung Hiep",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.8202,
+        "lat": 9.8166
+      },
+      "center": [
+        105.8202,
+        9.8166
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.31,
+        9.564,
+        105.886,
+        10.013
+      ],
+      "place": 9897,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1485340.0
+    },
+    {
+      "id": "myx",
+      "name": "My Xuyen",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.991,
+        "lat": 9.5564
+      },
+      "center": [
+        105.991,
+        9.5564
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.734,
+        9.226,
+        106.312,
+        9.793
+      ],
+      "place": 9898,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1354982.0
+    },
+    {
+      "id": "quo",
+      "name": "Quy Nhon",
+      "kind": "zone",
+      "origin": {
+        "lon": 109.2253,
+        "lat": 13.7716
+      },
+      "center": [
+        109.2253,
+        13.7716
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        108.794,
+        13.497,
+        109.383,
+        13.982
+      ],
+      "place": 9899,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1840149.0
+    },
+    {
+      "id": "bvi",
+      "name": "Ba Vi",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.6133,
+        "lat": 21.0276
+      },
+      "center": [
+        105.6133,
+        21.0276
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.269,
+        20.927,
+        105.66,
+        21.323
+      ],
+      "place": 9900,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1289485.0
+    },
+    {
+      "id": "kou",
+      "name": "Kon Tum",
+      "kind": "zone",
+      "origin": {
+        "lon": 108.0029,
+        "lat": 14.3526
+      },
+      "center": [
+        108.0029,
+        14.3526
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        107.301,
+        13.901,
+        108.566,
+        15.436
+      ],
+      "place": 9901,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1482070.0
+    },
+    {
+      "id": "kya",
+      "name": "Ky Anh",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.2761,
+        "lat": 18.0739
+      },
+      "center": [
+        106.2761,
+        18.0739
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.432,
+        17.891,
+        106.515,
+        18.491
+      ],
+      "place": 9902,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1923557.0
+    },
+    {
+      "id": "cib",
+      "name": "Cai Be",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.1226,
+        "lat": 10.4106
+      },
+      "center": [
+        106.1226,
+        10.4106
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.797,
+        10.256,
+        106.225,
+        10.555
+      ],
+      "place": 9903,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1471913.0
+    },
+    {
+      "id": "tht",
+      "name": "Thai Thuy",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.5655,
+        "lat": 20.5629
+      },
+      "center": [
+        106.5655,
+        20.5629
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.381,
+        20.424,
+        106.728,
+        20.827
+      ],
+      "place": 9904,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1364758.0
+    },
+    {
+      "id": "cmk",
+      "name": "Cam Khe",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.1294,
+        "lat": 21.418
+      },
+      "center": [
+        105.1294,
+        21.418
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        104.794,
+        20.725,
+        105.485,
+        21.738
+      ],
+      "place": 9905,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 3088059.0
+    },
+    {
+      "id": "huy",
+      "name": "Huyen Cao Lanh",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.6389,
+        "lat": 10.4594
+      },
+      "center": [
+        105.6389,
+        10.4594
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.469,
+        10.261,
+        105.961,
+        10.77
+      ],
+      "place": 9906,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1528186.0
+    },
+    {
+      "id": "hlo",
+      "name": "Ha Long",
+      "kind": "zone",
+      "origin": {
+        "lon": 107.2718,
+        "lat": 21.011
+      },
+      "center": [
+        107.2718,
+        21.011
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.806,
+        20.698,
+        108.026,
+        21.682
+      ],
+      "place": 9907,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 2062979.0
+    },
+    {
+      "id": "thh",
+      "name": "Thach Thanh",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.6762,
+        "lat": 20.1318
+      },
+      "center": [
+        105.6762,
+        20.1318
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        104.34,
+        19.902,
+        105.835,
+        20.689
+      ],
+      "place": 9908,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1653080.0
+    },
+    {
+      "id": "thx",
+      "name": "Thanh Binh",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.3404,
+        "lat": 10.8095
+      },
+      "center": [
+        105.3404,
+        10.8095
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.167,
+        10.498,
+        105.7,
+        10.992
+      ],
+      "place": 9909,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1092048.0
+    },
+    {
+      "id": "trp",
+      "name": "Trieu Phong",
+      "kind": "zone",
+      "origin": {
+        "lon": 107.1043,
+        "lat": 16.814
+      },
+      "center": [
+        107.1043,
+        16.814
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.495,
+        16.278,
+        107.408,
+        17.184
+      ],
+      "place": 9910,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1735393.0
+    },
+    {
+      "id": "cmg",
+      "name": "Cam Giang",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.1473,
+        "lat": 21.1522
+      },
+      "center": [
+        106.1473,
+        21.1522
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.07,
+        20.882,
+        106.358,
+        21.306
+      ],
+      "place": 9911,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1325957.0
+    },
+    {
+      "id": "phr",
+      "name": "Phan Rang-Thap Cham",
+      "kind": "zone",
+      "origin": {
+        "lon": 108.9888,
+        "lat": 11.5754
+      },
+      "center": [
+        108.9888,
+        11.5754
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        108.533,
+        11.288,
+        109.253,
+        12.183
+      ],
+      "place": 9912,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1624549.0
+    },
+    {
+      "id": "cog",
+      "name": "Cho Gao",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.6768,
+        "lat": 10.3618
+      },
+      "center": [
+        106.6768,
+        10.3618
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.326,
+        10.176,
+        106.8,
+        10.55
+      ],
+      "place": 9913,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1256915.0
+    },
+    {
+      "id": "tox",
+      "name": "Tho Xuan",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.5452,
+        "lat": 19.9165
+      },
+      "center": [
+        105.5452,
+        19.9165
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        104.892,
+        19.69,
+        105.786,
+        20.143
+      ],
+      "place": 9914,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1264733.0
+    },
+    {
+      "id": "eah",
+      "name": "EA Hleo",
+      "kind": "zone",
+      "origin": {
+        "lon": 108.2662,
+        "lat": 12.9135
+      },
+      "center": [
+        108.2662,
+        12.9135
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        107.5,
+        12.735,
+        108.54,
+        13.435
+      ],
+      "place": 9915,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1252125.0
+    },
+    {
+      "id": "cnl",
+      "name": "Can Loc",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.5855,
+        "lat": 18.5359
+      },
+      "center": [
+        105.5855,
+        18.5359
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.06,
+        18.135,
+        105.944,
+        18.784
+      ],
+      "place": 9916,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1456475.0
+    },
+    {
+      "id": "kro",
+      "name": "Krong Pac",
+      "kind": "zone",
+      "origin": {
+        "lon": 108.3032,
+        "lat": 12.7093
+      },
+      "center": [
+        108.3032,
+        12.7093
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        108.111,
+        12.433,
+        109.015,
+        13.053
+      ],
+      "place": 9917,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1066078.0
+    },
+    {
+      "id": "thy",
+      "name": "Thuy Nguyen",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.7622,
+        "lat": 21.0359
+      },
+      "center": [
+        106.7622,
+        21.0359
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.535,
+        20.595,
+        107.229,
+        21.186
+      ],
+      "place": 9918,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1391192.0
+    },
+    {
+      "id": "hug",
+      "name": "Hung Ha",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.2229,
+        "lat": 20.5877
+      },
+      "center": [
+        106.2229,
+        20.5877
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.09,
+        20.493,
+        106.484,
+        20.748
+      ],
+      "place": 9919,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1051855.0
+    },
+    {
+      "id": "trg",
+      "name": "Trang Bang",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.2694,
+        "lat": 11.0864
+      },
+      "center": [
+        106.2694,
+        11.0864
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.996,
+        10.944,
+        106.467,
+        11.291
+      ],
+      "place": 9920,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 967810.0
+    },
+    {
+      "id": "cil",
+      "name": "Chi Linh",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.3893,
+        "lat": 21.1106
+      },
+      "center": [
+        106.3893,
+        21.1106
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.275,
+        20.912,
+        106.737,
+        21.256
+      ],
+      "place": 9921,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1187059.0
+    },
+    {
+      "id": "cut",
+      "name": "Chau Thanh",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.3542,
+        "lat": 10.3618
+      },
+      "center": [
+        106.3542,
+        10.3618
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.16,
+        10.295,
+        106.433,
+        10.548
+      ],
+      "place": 9922,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1148547.0
+    },
+    {
+      "id": "lng",
+      "name": "Luc Ngan",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.5708,
+        "lat": 21.3765
+      },
+      "center": [
+        106.5708,
+        21.3765
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.271,
+        21.131,
+        107.053,
+        21.627
+      ],
+      "place": 9923,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1301781.0
+    },
+    {
+      "id": "cba",
+      "name": "Cao Bang",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.2615,
+        "lat": 22.6669
+      },
+      "center": [
+        106.2615,
+        22.6669
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.247,
+        22.338,
+        106.8,
+        23.129
+      ],
+      "place": 9924,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1198711.0
+    },
+    {
+      "id": "boc",
+      "name": "Bao Loc",
+      "kind": "zone",
+      "origin": {
+        "lon": 107.8088,
+        "lat": 11.5428
+      },
+      "center": [
+        107.8088,
+        11.5428
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        107.247,
+        11.304,
+        107.987,
+        11.941
+      ],
+      "place": 9925,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1026347.0
+    },
+    {
+      "id": "laa",
+      "name": "Lang Giang",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.1291,
+        "lat": 21.2518
+      },
+      "center": [
+        106.1291,
+        21.2518
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.984,
+        21.18,
+        106.37,
+        21.488
+      ],
+      "place": 9926,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1199580.0
+    },
+    {
+      "id": "duc",
+      "name": "Duc Hoa",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.4043,
+        "lat": 10.5978
+      },
+      "center": [
+        106.4043,
+        10.5978
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.023,
+        10.525,
+        106.552,
+        11.044
+      ],
+      "place": 9927,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1115572.0
+    },
+    {
+      "id": "lax",
+      "name": "Lai Vung",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.7645,
+        "lat": 10.2885
+      },
+      "center": [
+        105.7645,
+        10.2885
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.539,
+        10.116,
+        105.938,
+        10.402
+      ],
+      "place": 9928,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 915754.0
+    },
+    {
+      "id": "dib",
+      "name": "Dien Bien",
+      "kind": "zone",
+      "origin": {
+        "lon": 103.0279,
+        "lat": 21.31
+      },
+      "center": [
+        103.0279,
+        21.31
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        102.788,
+        20.806,
+        103.619,
+        22.175
+      ],
+      "place": 9929,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 1248636.0
+    },
+    {
+      "id": "cuu",
+      "name": "Chau Duc",
+      "kind": "zone",
+      "origin": {
+        "lon": 107.2418,
+        "lat": 10.6467
+      },
+      "center": [
+        107.2418,
+        10.6467
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.978,
+        10.447,
+        107.387,
+        10.793
+      ],
+      "place": 9930,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 739842.0
+    },
+    {
+      "id": "hip",
+      "name": "Hiep Hoa",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.9483,
+        "lat": 21.2435
+      },
+      "center": [
+        105.9483,
+        21.2435
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.647,
+        21.204,
+        106.059,
+        21.596
+      ],
+      "place": 9931,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 912600.0
+    },
+    {
+      "id": "lpt",
+      "name": "Lap Thach",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.4782,
+        "lat": 21.3349
+      },
+      "center": [
+        105.4782,
+        21.3349
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.404,
+        21.256,
+        105.708,
+        21.592
+      ],
+      "place": 9932,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 741318.0
+    },
+    {
+      "id": "tah",
+      "name": "Tan Thanh",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.9387,
+        "lat": 10.7769
+      },
+      "center": [
+        105.9387,
+        10.7769
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.481,
+        10.504,
+        106.136,
+        11.051
+      ],
+      "place": 9933,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 574110.0
+    },
+    {
+      "id": "thm",
+      "name": "Thanh Mien",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.2234,
+        "lat": 20.8284
+      },
+      "center": [
+        106.2234,
+        20.8284
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.104,
+        20.665,
+        106.308,
+        20.952
+      ],
+      "place": 9934,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 452287.0
+    },
+    {
+      "id": "goc",
+      "name": "Go Cong Dong",
+      "kind": "zone",
+      "origin": {
+        "lon": 106.7713,
+        "lat": 10.6629
+      },
+      "center": [
+        106.7713,
+        10.6629
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        106.642,
+        10.245,
+        107.047,
+        10.693
+      ],
+      "place": 9935,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 393323.0
+    },
+    {
+      "id": "phc",
+      "name": "Phuc Tho",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.5456,
+        "lat": 21.1106
+      },
+      "center": [
+        105.5456,
+        21.1106
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.481,
+        21.022,
+        105.685,
+        21.198
+      ],
+      "place": 9936,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 260683.0
+    },
+    {
+      "id": "yen",
+      "name": "Yen Lac",
+      "kind": "zone",
+      "origin": {
+        "lon": 105.5798,
+        "lat": 21.2352
+      },
+      "center": [
+        105.5798,
+        21.2352
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        105.503,
+        21.138,
+        105.659,
+        21.304
+      ],
+      "place": 9937,
+      "country": "VN",
+      "realm": "vietnam",
+      "localTrips": 257152.0
     }
   ]
 }
