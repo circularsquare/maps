@@ -120,7 +120,7 @@ def net_row_key(row):
     return f"{row['from_country'].upper()}->{'+'.join(sorted(row['hubs']))}"
 
 
-def slice_named_pairs(work, net_data=None):
+def slice_named_pairs(pairs, net_data=None):
     """Collect blended `slice_named` creation factors (`pack_a|pack_b -> factor`) from active
     `*.joint_commutes.json` files (newest-file-wins per pair, matching `market_zones.Groups`).
     Returns `{}` immediately when `net_commuting.json` has no rows."""
@@ -133,7 +133,7 @@ def slice_named_pairs(work, net_data=None):
         return {}
     import pair_files
     out = {}
-    for path, entry in pair_files.files(work, "joint").items():
+    for path, entry in pair_files.files(pairs, "joint").items():
         solved = set(entry.get("solved", ()))
         for k in [k for k in out if k.split("|")[0] in solved or k.split("|")[1] in solved]:
             del out[k]
@@ -150,10 +150,10 @@ def slice_named_pairs(work, net_data=None):
     return out
 
 
-def named_pairs_with_slices(work, base_named, net_data=None):
+def named_pairs_with_slices(pairs, base_named, net_data=None):
     """Merge `border_pairs.json` named factors with border-slice blended factors for
     `registry.market.national.named` so sandbox open borders hold sliced pairs near 1x."""
-    slices = slice_named_pairs(work, net_data=net_data)
+    slices = slice_named_pairs(pairs, net_data=net_data)
     if not slices:
         return dict(base_named)
     out = dict(base_named)

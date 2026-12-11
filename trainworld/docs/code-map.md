@@ -585,7 +585,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 
 - `world_plan.py`, `world_plan.json`, `plan_sources.py`, `plan_zones.py`, `plan_config.py`: global metro/zone plan and `build_city.py` configs
 - `country_rules.py`, `ground_detour.py`: per-country zoning/`admin_totals.py` tables and mountain-gate detour
-- `world_run.py`: region-by-region pipeline runner (`plan`, `run`, `join`, `status`)
+- `world_run.py`, `solve_stage.py`, `run_redirect.py`, `built_dirs.py`: region-by-region pipeline runner (`plan`, `run`, `join`, `status`), staged joint solves, scratch-tree path redirection, and `data/built/res9` / `data/built/pairs` paths
 - `register.py`, `zones.py`, `zone_boxes.py`, `zone_outlines.py`, `zone_aliases.py`, `zone_successors.py`, `realms.py`: registry, boxes, outlines, aliases, successors, realms
 - `intercity.py`, `cross_everyday.py`, `seams.py`, `seam_record.py`, `borders.json`, `border_pairs.json`: joint gravity, cross-border outings, seamless pairs
 - `world_field_build.py`, `world_field.py`, `longhaul_fit.py`, `longhaul.json`: global H3 r5 market field and long-trip tail fit

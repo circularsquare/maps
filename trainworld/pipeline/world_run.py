@@ -108,6 +108,7 @@ from pathlib import Path
 
 HERE = Path(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, str(HERE))
+import built_dirs  # noqa: E402
 import gate_record  # noqa: E402
 import osm_sweep  # noqa: E402
 import row_caches  # noqa: E402
@@ -316,11 +317,10 @@ class Run(Rebuild):
     def __init__(self, opts):
         self.o = opts
         self.root = Path(opts["root"]).resolve() if opts.get("root") else REAL
+        built_dirs.res9(self.root)
         self.scratch = self.root != REAL
-        self.plan_path = self.root / "pipeline/world_plan.json"
-        self.reg_path = self.root / "app/src/game/registry.json"
-        self.packs = self.root / "data/packs"
-        self.work = self.root / "data/work"
+        self.plan_path, self.reg_path = self.root / "pipeline/world_plan.json", self.root / "app/src/game/registry.json"
+        self.packs, self.work = self.root / "data/packs", self.root / "data/work"
         self.stop_file = self.work / "world_run/STOP"
         self.batch = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         base = (self.root / "artifacts") if self.scratch else (MAPS / "artifacts/trainworld/world_run")

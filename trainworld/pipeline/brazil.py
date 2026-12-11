@@ -547,8 +547,9 @@ def survey_jobs(city, boundary, sig, weight):
 
 
 def check(args):
-    """plan_jobs on built rows' res-9 cells (data/work/res9), the pack's jobs as the weight: jobs against the pack's,
+    """plan_jobs on built rows' res-9 cells (data/built/res9), the pack's jobs as the weight: jobs against the pack's,
     the largest cell's share, and the share of jobs that changes cell; reads only, writes nothing outside data/raw."""
+    import built_dirs
     import plan_config
     import read_pack
     rows, _ = plan_config.load()
@@ -559,7 +560,7 @@ def check(args):
     lines = []
     for rid in args or ["rec", "goi", "sal"]:
         row = rows[rid]
-        header, a = read_pack.load_pack(rid, packs=os.path.join(b.WORK, "res9"))
+        header, a = read_pack.load_pack(rid, packs=built_dirs.res9())
         with open(os.path.join(b.PACKS, f"{rid}.boundary.geojson"), encoding="utf-8") as f:
             boundary = unite([make_valid(shape(ft["geometry"])) for ft in json.load(f)["features"]]).buffer(0)
         import h3

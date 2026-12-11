@@ -4,7 +4,7 @@
     wavepack.py <name> <id,id,...> <out.tgz> [<t0 marker file>]
 
 Takes, for each row, whatever is on disk (a spot notice packs a region mid-way): data/packs/<id>.*,
-data/work/<id>.*, data/work/<folder>/<id>.* (res9, pre-T509s4, ...), the row's OSM caches in
+data/built/res9/<id>.*, data/work/<id>.*, data/work/<folder>/<id>.* (pre-T509s4, ...), the row's OSM caches in
 data/raw (tier0/, t142b/, t196/), the state caches data/work/usa/blocks_<fips>.npz of its counties,
 the batch logs of the runs that built it, and the region's run and read logs. manifest.json holds
 the machine's plan row of each id, and every file's size and SHA-256; newer.txt every other file
@@ -25,14 +25,16 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TW = HERE.parents[1]
 BASE = TW.parent          # /opt/tw: trainworld/, artifacts/, logs/
-SKIP_WORK = {"usa", "target", "world_run", "res9"}
+sys.path.insert(0, str(TW / "pipeline"))
+import built_dirs  # noqa: E402
+SKIP_WORK = {"usa", "target", "world_run"}
 
 
 def row_files(cid, row):
     d = TW / "data"
     out = set(glob.glob(str(d / "packs" / f"{cid}.*")))
     out |= set(glob.glob(str(d / "work" / f"{cid}.*")))
-    out |= set(glob.glob(str(d / "work" / "res9" / f"{cid}.*")))
+    out |= set(glob.glob(str(built_dirs.res9(TW) / f"{cid}.*")))
     for sub in (d / "work").iterdir() if (d / "work").is_dir() else []:
         if sub.is_dir() and sub.name not in SKIP_WORK:
             out |= set(glob.glob(str(sub / f"{cid}.*")))

@@ -2,7 +2,7 @@
 by numeric thresholds, so a city is built with no agent judgement.
 
     python checks/pack_gate.py <id> [<id> ...] [--all] [--browser] [--sample <seed>] [--no-rust] [--log <id>=<build log>]
-                               [--since <snapshot.json>] [--out <dir>] [--work <dir of joint reports>]
+                               [--since <snapshot.json>] [--out <dir>] [--pairs <dir of joint reports>]
     python checks/pack_gate.py <id> ... --joint --since <snapshot.json>   the re-gate after a joint solve:
                                only the checks of what the solve writes, each pack held to the snapshot (T-930)
     python checks/pack_gate.py rates <id>,<id> --to <file>   the rates of these packs as JSON (TW_EVERYDAY_EXE), the
@@ -615,16 +615,17 @@ def report_packs(path):
     return _report_packs[path][1]
 
 
-def joint_borders(city, header, work=None):
+def joint_borders(city, header, pairs=None):
     """T-591: after a joint solve, every border pair in the group's joint report is between the
     countries the registry gives its packs (`country`). A pack whose header lacked a
     country once read as US, a false national border to its neighbours (T-590)."""
-    work = work or WORK
+    import built_dirs
+    pairs = pairs or built_dirs.pairs()
     group = (header.get("gravity", {}).get("joint") or {}).get("packs") or []
     if len(group) < 2:
         return skip("joint_borders", "not in a joint group")
     reports = []
-    for p in sorted(glob.glob(os.path.join(work, "*joint_report.json"))):
+    for p in sorted(glob.glob(os.path.join(pairs, "*joint_report.json"))):
         if report_packs(p) == set(group):
             with open(p, encoding="utf-8") as f:
                 reports.append((os.path.basename(p), json.load(f)))
@@ -1417,7 +1418,7 @@ def prepare(city, reg, logs):
 
 def verdict_of(city, reg, f, header, rates, br, opts):
     with timed(city, "joint_borders"):
-        jb = joint_borders(city, header, opts.get("work"))
+        jb = joint_borders(city, header, opts.get("pairs"))
     checks = checks_of(city, f, rates, br, jb)
     verdict = "park" if any(c["status"] == "FAIL" for c in checks) else "ship"
     # the bytes judged (world_run's gate_record.pack_sha): a later reader trusts the verdict only for these (T-5883)
@@ -1439,7 +1440,7 @@ def run_joint(city, reg, rates, opts):
         traceback.print_exc()
         return {"city": city, "verdict": "park", "checks": [{"name": "figures", "status": "FAIL", "value": None,
                                                              "detail": f"{type(e).__name__}: {e}"}]}
-    checks = joint_checks_of(city, f, own, joint_borders(city, header, opts.get("work")), rates, opts.get("before"))
+    checks = joint_checks_of(city, f, own, joint_borders(city, header, opts.get("pairs")), rates, opts.get("before"))
     return {"city": city, "kind": reg.get("kind", "city"), "gated": datetime.datetime.now().isoformat(timespec="seconds"),
             "verdict": "park" if any(c["status"] == "FAIL" for c in checks) else "ship", "checks": checks, "joint": True}
 
@@ -1574,7 +1575,7 @@ def main(argv):
         write_water_points(argv[1], exs)
         return write_stations(argv[1], exs)
     reg = registry()
-    valued = {i for i, x in enumerate(argv) if i and argv[i - 1] in ("--log", "--since", "--out", "--work", "--rates-before", "--sample")}
+    valued = {i for i, x in enumerate(argv) if i and argv[i - 1] in ("--log", "--since", "--out", "--pairs", "--rates-before", "--sample")}
     ids = list(reg) if "--all" in argv else [x for i, x in enumerate(argv) if not x.startswith("--") and i not in valued]
     if not ids:
         raise SystemExit(__doc__)
@@ -1588,7 +1589,7 @@ def main(argv):
     rates = None if "--no-rust" in argv else joint_rates(ids) if joint else everyday_rates(ids)
     for i in ids:  # one Rust run for every pack
         SECONDS.setdefault(i, {})["everyday_rates"] = (time.perf_counter() - t) / len(ids)
-    opts = {"browser": "--browser" in argv, "since": opt("--since"), "out": out, "work": opt("--work"), "joint": joint, "sample": opt("--sample"),
+    opts = {"browser": "--browser" in argv, "since": opt("--since"), "out": out, "pairs": opt("--pairs"), "joint": joint, "sample": opt("--sample"),
             "before": read_json(opt("--rates-before")) if opt("--rates-before") and os.path.exists(opt("--rates-before")) else {}}
     lines = []
     short = [i for i in ids if i not in reg]

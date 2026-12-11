@@ -192,8 +192,8 @@ def extract_job(e, ids, path):
 def backup(cid):
     """The pack's files (and a merged pack's res-9 copy and stamp) into data/work/pre-T2213/, once."""
     import shutil
-    import merge_cells as mc
-    for src, sub in ((PACKS, "packs"), (mc.WORK, "res9")):
+    import built_dirs
+    for src, sub in ((PACKS, "packs"), (built_dirs.res9(), "res9")):
         for ext in (".json", ".bin", ".merged.json", ".market.json"):
             p = os.path.join(src, cid + ext)
             q = os.path.join(BACKUP, sub, cid + ext)

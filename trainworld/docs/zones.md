@@ -447,7 +447,7 @@ over every job in reach, in its own zone or another, so moving a zone line moves
   Northeast's 13 hand-built packs too since T-1014 (solve region "northeast", their hand-made
   rows' `intercity.SOLVE_REGION_PACKS`), and
   writes its cross-pack commutes, by 6 km square of each pack's own frame, to
-  `data/work/<first member>.joint_commutes.json` (Japan's 45 packs: `tyo`), which `market_zones.py`
+  `data/built/pairs/<first member>.joint_commutes.json` (Japan's 45 packs: `tyo`), which `market_zones.py`
   writes into each zone's market pack; an older file holding any of the same packs is removed.
   Japan's balance stops at about 8e-4, all of it in Okinawa's outlying islands, a block joined to
   little else (notes/T-463.md). A tier 0 pack's single region is its own, and its header names its
@@ -463,7 +463,7 @@ over every job in reach, in its own zone or another, so moving a zone line moves
   from the newest file covering it, none from a file older than one solving either pack (an old
   file's pairs could name an earlier row of the same id, T-1758), and a file a newer one covers
   whole is removed. `market_zones.py <ids>` parses only the files with pairs starting in those
-  packs, picked from `data/work/pair_files.index.json` (each file's solved packs, packs, time and
+  packs, picked from `data/built/pairs/pair_files.index.json` (each file's solved packs, packs, time and
   home packs, kept while its size and modified time hold; T-1976). A country's
   join so costs its own solve only, however long the chain of covered countries; a neighbour's
   own commutes and factors stay as its last solve left them until it is solved again. National
@@ -533,7 +533,7 @@ from both sides, so the everyday draw does not stop at the line.
   outings spread over its cells' squares, with each pair's share walking the whole way with no rail
   worked out between sampled cells (six a side) as the everyday layer's `no_rail` does, on straight
   walks. Pairs under 1 a day are dropped, their outings spread over their square's other pairs.
-  The unit's file is `data/work/<unit>.cross_everyday.json`; `market_zones.py` puts each pack's pairs
+  The unit's file is `data/built/pairs/<unit>.cross_everyday.json`; `market_zones.py` puts each pack's pairs
   (from the newest file that drew from it) into the home end's market pack (`everyday_home`,
   `_place`, `_zone`, `_kind`, `_trips`, `_walk`).
 - **At runtime** (the regional layer) the pairs are built as the commutes are, only between zones a

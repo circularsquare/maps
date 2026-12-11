@@ -19,19 +19,19 @@ Logs, check outputs and images go in `../artifacts/trainworld/` (from the maps r
   stage's packs: it catches a solve that wrote a pack it should not, not another writer. Another writer is caught
   only on a file the solve also changed, by the swap's conflict check (nothing goes live, the unit is solved again); a
   live change to a fixed pack mid-solve goes unseen until the next solve of the unit.
-- Anything that writes `data/packs`, `data/terrain` or `data/terrain-world-v2` (or the old `data/terrain-world`) replaces the file (write `<name>.part`,
+- Anything that writes `data/packs`, `data/built/res9`, `data/built/pairs`, `data/terrain` or `data/terrain-world-v2` (or the old `data/terrain-world`) replaces the file (write `<name>.part`,
   then `os.replace`) and never rewrites it in place (`open(..., "wb")` on the pack itself, `r+b`, `np.save` onto it).
-  Freezes (`pipeline/freeze.py`), 8800's snapbuild and terrain-world in every build hold those files as hard links, so
-  an in-place write changes the served game and the freeze too. Every writer today replaces (`packio.write`,
-  `put_arrays`, `nocar.append_array`, `realnet.py ship`, `joint_gravity`, `market_zones`, `zone_outlines`,
+  Freezes (`pipeline/freeze.py`), 8800's snapbuild, solve stages, backups and terrain-world in every build hold those files as hard links, so
+  an in-place write changes the served game, the stage or the freeze too. Every writer today replaces (`packio.write`,
+  `put_arrays`, `merge_cells.write_stamp`, `nocar.append_array`, `realnet.py ship`, `joint_gravity`, `cross_everyday`, `market_zones`, `zone_outlines`,
   `realgraph`, `world_terrain`'s blocks and its `index.bin`, since T-3372; `market_drives`' table).
 - A pack rebuild backs up to `data/work/pre-T###/` first; the backup goes, without asking, once a later
   state is checked clean. A rebuild-queue job deletes its own backup when it ends clean (the 2 newest backups
   in `data/work` stay, and a failed job keeps its backup); one made by hand or by a run goes by this rule.
-  `data/work/res9/` stays.
-- Inputs costly to make again live in `data/built/`, never in `data/work/`: the world plan state
+- Inputs costly to make again live in `data/built/`, never in `data/work/`: the res-9 pack copies (`res9/`), the joint
+  and cross-everyday pair files (`pairs/`, both through `pipeline/built_dirs.py`), the world plan state
   (`worldplan/`), the world field, the drives work folder (`market_drives/`: slope, place searches) and
-  `terrain-fine-world/`. A test or tool that clears `data/work` then costs only caches (T-5725).
+  `terrain-fine-world/`. A test or tool that clears `data/work` then costs only caches (T-5725, T-5933).
 - Cities added through the plan need no calibration beyond the gate (Anita, 2026-10-16).
 - AWS means Anita's own account, for timing runs only (`docs/aws.md`); no data builds go on AWS. The friend's
   builds account is retired (T-4177).
@@ -150,9 +150,9 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   without one (T-4686). Smoke's `removed-zone-ids` check fails until it has run. A zone taken out by
   hand leaves commutes to its place in its group's other market packs, which `market_pack` refuses
   ("invalid commute between zones"): `market_zones.py <the group's other ids>` rewrites them without
-  it (T-1113). The old units' joint and everyday files stay in data/work, read by nothing; once the
+  it (T-1113). The old units' joint and everyday files stay in `data/built/pairs/`, read by nothing; once the
   join is done, `pipeline\pair_files.py unused` lists them and `--move` puts them in
-  `data/work/retired/` (T-1976).
+  `data/built/pairs/retired/` (T-1976).
 
 ### Inputs, rows and the gate
 
@@ -317,7 +317,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   then, since nothing reads them after (T-2554).
 - **A joint solve runs in a stage** (T-5933, `pipeline/solve_stage.py`): the snapshot, pre-solve rates, `merge_cells
   --undo`, `intercity --solve`, the merge and the re-gate all run in `data/built/solve/<unit>/tree/` (TW_RUN_ROOT), a
-  hard link of every file in `data/packs`, `data/work`, `data/work/res9` and the `*.json` of `app/src/game` and
+  hard link of every file in `data/packs`, `data/work`, `data/built/res9`, `data/built/pairs` and the `*.json` of `app/src/game` and
   `pipeline`. Every writer replaces a file, never writes it in place, so the live files stay as they were until the
   re-gate passes; then the files the solve replaced, added or removed (by file id against the links' manifest) are
   swapped in, and the tree goes. A fault, a FAIL or a kill before the swap changes nothing live. If another writer
@@ -445,7 +445,7 @@ root, overnight (its gate's rates test builds from sim/ once at its start; no si
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py step light_pass run --jobs 10
 
 Detached, as any data run. It holds the `packs` lock throughout (no world_run gate or join starts), claims
-its cores in cores.py, and runs in order: a hard-link backup of data/packs and data/work/res9 into
+its cores in cores.py, and runs in order: a hard-link backup of data/packs and data/built/res9 into
 `data/work/pre-T3244/`; `campus_outlines.py split` (each pack's universities and colleges with outlines,
 from the world bands `campus_outlines.py fetch` fetched beforehand, so a cache made before T-3214 gets
 outlines with no extract read); `wikidata_prefill.py` (200 ids a query, the bands' ids too, then
@@ -515,8 +515,8 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
 - **A scratch tree** (`--root data/work/<task>/trainworld`, with `data/raw` a junction to this
   tree's, `sim/` a copy, a registry, the world plan, `borders.json`,
   and the shared inputs: data/built's `world_field.*`, data/work's `outside.json`, `tiger_counties_simple.json`)
-  takes every step's paths into data/packs, data/work, app/ and the plan instead; the browser check
-  is off there. Remove the junction (`rmdir`) before deleting such a tree.
+  takes every step's paths into `data/packs`, `data/work`, `data/built/res9`, `data/built/pairs` (its own, made on use),
+  `app/` and the plan instead; the browser check is off there. Remove the junction (`rmdir`) before deleting such a tree.
 
 ## The world plan
 

@@ -1,6 +1,6 @@
 """T-1976: what each joint commutes file (`*.joint_commutes.json`, intercity.py) and cross-everyday
-file (`*.cross_everyday.json`, cross_everyday.py) in a data/work holds, kept in
-`<work>/pair_files.index.json` so a reader parses only the files touching the packs it wants.
+file (`*.cross_everyday.json`, cross_everyday.py) in data/built/pairs holds, kept in
+`<pairs>/pair_files.index.json` so a reader parses only the files touching the packs it wants.
 
 Per file: its solved packs (in the file's order), its packs, its time (`solved_at`, else the file's
 modified time) and the packs its pairs start from (`homes`). An entry holds while the file's size and
@@ -10,12 +10,14 @@ modified time do; a new or rewritten file is read again on the next call.
 
 lists the files that give market_zones.py no pair for any registered pack or world plan row (every
 pair replaced by a newer file's, or naming a pack that is gone: a replan's old units), and with
-`--move` moves them to data/work/retired/ (never deleted; under the registry and packs locks).
+`--move` moves them to data/built/pairs/retired/ (never deleted; under the registry and packs locks).
 """
 import json
 import os
 import sys
 from pathlib import Path
+
+import built_dirs
 
 GLOB = {"joint": "*.joint_commutes.json", "everyday": "*.cross_everyday.json"}
 # The everyday kinds an everyday file's activity end's pack draws (school, university and, from
@@ -43,11 +45,11 @@ def _entry(p, st, kind):
     return e
 
 
-def files(work, kind, index=None):
-    """{path: entry} for every `kind` ("joint" or "everyday") file in `work`, oldest first (by time,
+def files(pairs, kind, index=None):
+    """{path: entry} for every `kind` ("joint" or "everyday") file in `pairs`, oldest first (by time,
     then name), as intercity.joint_files and cross_everyday.unit_files list them."""
-    work = Path(work)
-    index = Path(index or INDEX or work / NAME)
+    pairs = Path(pairs) if pairs is not None else built_dirs.pairs()
+    index = Path(index or INDEX or pairs / NAME)
     try:
         doc = json.loads(index.read_text(encoding="utf-8"))
         if doc.get("format") != FORMAT:
@@ -56,7 +58,7 @@ def files(work, kind, index=None):
         doc = None
     doc = doc or {"format": FORMAT, "files": {}}
     known, changed, out = doc["files"], False, {}
-    for p in sorted(work.glob(GLOB[kind])):
+    for p in sorted(pairs.glob(GLOB[kind])):
         try:
             st = p.stat()
         except FileNotFoundError:  # removed by another writer since the listing
@@ -66,7 +68,7 @@ def files(work, kind, index=None):
             e = known[p.name] = _entry(p, st, kind)
             changed = True
         out[p] = e
-    for name in [n for n in known if n.endswith(GLOB[kind][1:]) and not (work / n).exists()]:
+    for name in [n for n in known if n.endswith(GLOB[kind][1:]) and not (pairs / n).exists()]:
         del known[name]
         changed = True
     if changed:
@@ -80,11 +82,11 @@ def files(work, kind, index=None):
     return dict(sorted(out.items(), key=lambda kv: kv[1]["t"]))
 
 
-def unused(work, known):
-    """The joint and everyday files of `work` from which market_zones.Groups takes no pair while the
+def unused(pairs, known):
+    """The joint and everyday files of `pairs` from which market_zones.Groups takes no pair while the
     packs `known` are registered: {path: MB}."""
     out = {}
-    joint = list(files(work, "joint").items())
+    joint = list(files(pairs, "joint").items())
     for i, (p, f) in enumerate(joint):
         later = set().union(*(g["solved"] for _, g in joint[i + 1:]))
         if not (set(f["homes"]) & known) - later:
@@ -95,7 +97,7 @@ def unused(work, known):
         if not any(h in known and w in known and h not in later and w not in later
                    for h, w in ((ids[a], ids[b]) for a, b in zip(g["home_pack"], g["work_pack"]))):
             out[p] = f
-    every = files(work, "everyday")
+    every = files(pairs, "everyday")
     last = {}
     for p, f in every.items():
         for o in f["solved"]:
@@ -112,15 +114,15 @@ def unused(work, known):
     return {p: round(p.stat().st_size / 1e6, 1) for p in out}
 
 
-def stale_units(work, reg, units=None, root=ROOT):
-    """Joint solve units whose latest joint file in `work` disagrees with `intercity.solve_units(reg)`
+def stale_units(pairs, reg, units=None, root=ROOT):
+    """Joint solve units whose latest joint file in `pairs` disagrees with `intercity.solve_units(reg)`
     on its solved members or its pack list (members + fixed): catches gone ids, reused ids now
     outside CUT_KM, and missing new neighbours. Returns {unit_name: detail}."""
     if units is None:
         import intercity
         units = intercity.solve_units(reg, root)
     latest = {}
-    for p, e in files(work, "joint").items():
+    for p, e in files(pairs, "joint").items():
         for m in e["solved"]:
             latest[m] = (p, e)
     out = {}
@@ -166,10 +168,10 @@ def stale_units(work, reg, units=None, root=ROOT):
 def main(argv):
     sys.path.insert(0, str(Path(__file__).parent))
     import shared_lock
-    work = ROOT / "data/work"
+    pairs = built_dirs.pairs()
     if argv and argv[0] == "stale":
         reg = shared_lock.read_json(ROOT / "app/src/game/registry.json")
-        stale = stale_units(work, reg, root=ROOT)
+        stale = stale_units(pairs, reg, root=ROOT)
         for name, d in sorted(stale.items()):
             parts = []
             if d["missing_solved"]:
@@ -193,10 +195,10 @@ def main(argv):
         return {c["id"] for c in reg["cities"]} | {r["id"] for r in plan["metros"] if r.get("id")}
 
     def state():
-        return known(), {p.name: p.stat().st_mtime_ns for g in GLOB.values() for p in work.glob(g)}
+        return known(), {p.name: p.stat().st_mtime_ns for g in GLOB.values() for p in pairs.glob(g)}
     # worked out outside the locks (minutes: most files are read whole), then checked unchanged under them
     before = state()
-    dead = unused(work, before[0])
+    dead = unused(pairs, before[0])
     for p, mb in dead.items():
         print(f"{p.name} {mb} MB")
     print(f"{len(dead)} files, {sum(dead.values()):.0f} MB, give no registered pack or plan row a pair")
@@ -206,15 +208,15 @@ def main(argv):
         if state() != before:
             sys.exit("the registry, the plan or a file changed while listing: nothing moved; run it again")
         if dead:
-            to = work / "retired"
+            to = pairs / "retired"
             to.mkdir(exist_ok=True)
             for p in dead:
                 q = to / p.name
                 if q.exists():  # an older file of the same name moved before: both kept
                     q = to / f"{p.name[:-5]}.{p.stat().st_mtime_ns}.json"
                 os.replace(p, q)
-            files(work, "joint")
-            files(work, "everyday")
+            files(pairs, "joint")
+            files(pairs, "everyday")
             print(f"moved to {to}")
 
 

@@ -18,6 +18,7 @@ for d in (HERE, HERE.parent / "tools"):
     if str(d) not in sys.path:
         sys.path.insert(0, str(d))
 
+import built_dirs  # noqa: E402
 import solve_stage  # noqa: E402
 import testroot  # noqa: E402
 import world_run  # noqa: E402
@@ -36,14 +37,14 @@ def replace(p, text):
 class Tree:
     def setUp(self):
         self.root = testroot.make(self)
-        for d in ("pipeline", "app/src/game", "data/packs", "data/work/res9"):
+        for d in ("pipeline", "app/src/game", "data/packs", built_dirs.RES9, built_dirs.PAIRS):
             (self.root / d).mkdir(parents=True)
         for i in "abc":
             self.put(i, "live")
         (self.root / "pipeline/borders.json").write_text(json.dumps({"seamless": []}), encoding="utf-8")
         (self.root / "app/src/game/registry.json").write_text(json.dumps({"cities": [{"id": i} for i in "abc"]}), encoding="utf-8")
-        (self.root / "data/work/old.joint_commutes.json").write_text("old", encoding="utf-8")
-        (self.root / "data/work/res9/a.merged.json").write_text("stamp", encoding="utf-8")
+        (self.root / built_dirs.PAIRS / "old.joint_commutes.json").write_text("old", encoding="utf-8")
+        (self.root / built_dirs.RES9 / "a.merged.json").write_text("stamp", encoding="utf-8")
 
     def put(self, i, text, top=None):
         packs = Path(top or self.root) / "data/packs"
@@ -54,9 +55,9 @@ class Tree:
         """What a solve writes: members' packs, a merge stamp, a new joint file, an old one gone."""
         self.put("a", "solved", t)
         self.put("b", "solved", t)
-        replace(t / "data/work/res9/a.merged.json", "new stamp")
-        (t / "data/work/u1.joint_commutes.json").write_text("new", encoding="utf-8")
-        (t / "data/work/old.joint_commutes.json").unlink()
+        replace(t / built_dirs.RES9 / "a.merged.json", "new stamp")
+        (t / built_dirs.PAIRS / "u1.joint_commutes.json").write_text("new", encoding="utf-8")
+        (t / built_dirs.PAIRS / "old.joint_commutes.json").unlink()
 
     def live(self, rel):
         p = self.root / rel
@@ -67,13 +68,13 @@ class Stage(Tree, unittest.TestCase):
     def test_live_changes_only_at_the_swap(self):
         t = solve_stage.make(self.root, U)
         self.solve_in(t)
-        self.assertEqual((self.live("data/packs/a.bin"), self.live("data/work/res9/a.merged.json"),
-                          self.live("data/work/old.joint_commutes.json"), self.live("data/work/u1.joint_commutes.json")),
+        self.assertEqual((self.live("data/packs/a.bin"), self.live(f"{built_dirs.RES9}/a.merged.json"),
+                          self.live(f"{built_dirs.PAIRS}/old.joint_commutes.json"), self.live(f"{built_dirs.PAIRS}/u1.joint_commutes.json")),
                          ("live", "stamp", "old", None))
         c_id = os.stat(self.root / "data/packs/c.bin").st_ino
         self.assertEqual(solve_stage.swap(self.root, U), 7)  # a and b's .json and .bin, the stamp, the new joint file and the old one
-        self.assertEqual((self.live("data/packs/a.bin"), self.live("data/packs/b.bin"), self.live("data/work/res9/a.merged.json"),
-                          self.live("data/work/old.joint_commutes.json"), self.live("data/work/u1.joint_commutes.json")),
+        self.assertEqual((self.live("data/packs/a.bin"), self.live("data/packs/b.bin"), self.live(f"{built_dirs.RES9}/a.merged.json"),
+                          self.live(f"{built_dirs.PAIRS}/old.joint_commutes.json"), self.live(f"{built_dirs.PAIRS}/u1.joint_commutes.json")),
                          ("solved", "solved", "new stamp", None, "new"))
         self.assertEqual(os.stat(self.root / "data/packs/c.bin").st_ino, c_id)  # a file the solve left is not touched
         self.assertFalse(t.exists())
@@ -87,13 +88,13 @@ class Stage(Tree, unittest.TestCase):
         self.put("b", "another writer")
         with self.assertRaises(solve_stage.Conflict):
             solve_stage.swap(self.root, U)
-        self.assertEqual((self.live("data/packs/a.bin"), self.live("data/work/u1.joint_commutes.json")), ("live", None))
+        self.assertEqual((self.live("data/packs/a.bin"), self.live(f"{built_dirs.PAIRS}/u1.joint_commutes.json")), ("live", None))
 
     def test_a_swap_cut_short_is_finished(self):
         t = solve_stage.make(self.root, U)
         self.solve_in(t)
         todo = solve_stage.changes(self.root, "u1")
-        rel = todo[0][0]
+        rel = next(r for r, b in todo if b is not None and (self.root / r).exists())
         os.replace(self.root / rel, self.root / (rel + ".x"))
         os.link(t / rel, self.root / rel)  # the first file swapped, then the kill
         solve_stage.mark(self.root, "u1", "passed")
@@ -177,7 +178,7 @@ class StagedSolve(Tree, unittest.TestCase):
             with self.assertRaises(world_run.RunFault):
                 self.r.solve(U, ["a"], self.root / "L")
         # the stage's inputs hold, but a file the solve changed is replaced live (a res-9 stamp rewritten)
-        replace(self.root / "data/work/res9/a.merged.json", "another writer")
+        replace(self.root / built_dirs.RES9 / "a.merged.json", "another writer")
         self.ran.clear()
         with mock.patch.object(self.r, "step", side_effect=self.step(crash=False)), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(self.r.solve(U, ["a"], self.root / "L"), ([], [], []))

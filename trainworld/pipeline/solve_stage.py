@@ -22,11 +22,13 @@ import os
 import shutil
 from pathlib import Path
 
+import built_dirs
 import shared_lock
 from gate_record import pack_sha
 
 # the folders whose files a stage links, as {folder: glob}: the ones a solve writes, and the files it reads beside them
-STAGED = {"data/packs": "*", "data/work": "*", "data/work/res9": "*", "app/src/game": "*.json", "pipeline": "*.json"}
+STAGED = {"data/packs": "*", "data/work": "*", built_dirs.RES9: "*", built_dirs.PAIRS: "*",
+          "app/src/game": "*.json", "pipeline": "*.json"}
 
 
 class Conflict(OSError):
@@ -183,6 +185,7 @@ def swap(root, u):
         if b is None:
             live.unlink(missing_ok=True)
             continue
+        live.parent.mkdir(parents=True, exist_ok=True)
         with shared_lock.staged(live) as part:
             os.link(t / rel, part)
     rec = record(root, name)

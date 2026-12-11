@@ -66,15 +66,15 @@ def pairs_check():
         write(work / "u1.cross_everyday.json", e(["a", "b", "c"], ["a", "b", "c"], [("a", "b", 0), ("b", "a", 2), ("c", "a", 3), ("a", "c", 1)], 1), 1e9)
         write(work / "u2.cross_everyday.json", e(["c", "d"], ["a", "c", "d"], [("c", "d", 0), ("a", "d", 2), ("d", "c", 0)], 2), 1e9 + 1)
         reg = {"cities": [{"id": i} for i in ids]}
-        whole = M.Groups(reg, work=work)
+        whole = M.Groups(reg, pairs=work)
         first = json.loads((work / pair_files.NAME).read_text(encoding="utf-8"))
-        same = all(getattr(M.Groups(reg, {i}, work=work), a).get(i) == getattr(whole, a).get(i)
+        same = all(getattr(M.Groups(reg, {i}, pairs=work), a).get(i) == getattr(whole, a).get(i)
                    for i in ids for a in ("rows", "source", "everyday_rows", "everyday_source"))
-        same &= M.Groups(reg, {"a", "d"}, work=work).rows.keys() <= {"a", "d"}
+        same &= M.Groups(reg, {"a", "d"}, pairs=work).rows.keys() <= {"a", "d"}
         report("Groups for named packs as for every pack", same and bool(whole.rows) and bool(whole.everyday_rows),
                f"{sum(len(v) for v in whole.rows.values())} commute and {sum(len(v) for v in whole.everyday_rows.values())} everyday rows")
         write(work / "three.joint_commutes.json", j(["d"], ["a", "c", "d"], [("d", "c"), ("d", "a")], 3), 1e9 + 5)
-        again = M.Groups(reg, {"d"}, work=work)
+        again = M.Groups(reg, {"d"}, pairs=work)
         e3 = json.loads((work / pair_files.NAME).read_text(encoding="utf-8"))["files"]["three.joint_commutes.json"]
         report("a rewritten file is read again",
                first["files"]["three.joint_commutes.json"]["homes"] == ["c", "d"] and e3["homes"] == ["d"]

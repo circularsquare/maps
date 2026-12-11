@@ -5,7 +5,7 @@
     python pipeline/nocar.py --plan                        each planned country's share and source
 
 Adds the per-cell array `nocar` (f32, people living in a household with no car) and a `nocar`
-header block to a finished pack: first to its res-9 copy in data/work/res9, then the same array
+header block to a finished pack: first to its res-9 copy in data/built/res9, then the same array
 summed into the merged pack in data/packs by merge_cells.py's own rule, after checking that rule
 still reproduces every other per-cell array of the live pack. Both writes only append to the .bin
 (.bin replaced before .json, each through a temporary file), so a reader never sees a half-written
@@ -46,13 +46,13 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import built_dirs  # noqa: E402
 import packio  # noqa: E402
 import row_caches  # noqa: E402
 from read_pack import PACKS, ROOT, load_pack  # noqa: E402
 
 RAW = os.path.join(ROOT, "data", "raw", "t511")
 WORK = os.path.join(ROOT, "data", "work")
-RES9 = os.path.join(WORK, "res9")
 CURVE = (1.30, 1.33)  # h0 = exp(-a c^b)
 SIZE_RATIO = 0.693  # people per no-car household over people per car household (ACS 2019-23, US)
 ACS_URL = "https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/acsdt5y2023-b08201.dat"
@@ -488,7 +488,8 @@ def append_array(stem, header, name, values, block):
 
 def run(cid, dry=False):
     import merge_cells as mc
-    h9, a9 = load_pack(cid, RES9)
+    res9 = built_dirs.res9()
+    h9, a9 = load_pack(cid, res9)
     live, la = load_pack(cid, PACKS)
     assert "merged" in live and h9["h3_res"] == 9
     if mc.written(cid) != mc.stamp(PACKS, cid):
@@ -509,12 +510,11 @@ def run(cid, dry=False):
         k = spec["name"]
         if spec.get("per") == "cell" and k != "nocar":
             assert np.array_equal(cells[k], la[k]), f"{cid}: merging again changes {k}; merge_cells.py {cid} first"
-    append_array(os.path.join(RES9, cid), h9, "nocar", nocar, block)
+    append_array(os.path.join(res9, cid), h9, "nocar", nocar, block)
     live = json.loads(json.dumps(live))
-    live["merged"]["source"] = mc.stamp(RES9, cid)
+    live["merged"]["source"] = mc.stamp(res9, cid)
     append_array(os.path.join(PACKS, cid), live, "nocar", cells["nocar"], block)
-    with open(os.path.join(RES9, f"{cid}.merged.json"), "w") as f:
-        json.dump(mc.stamp(PACKS, cid), f)
+    mc.write_stamp(cid)
     print(line, flush=True)
 
 

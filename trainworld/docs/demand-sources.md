@@ -43,7 +43,7 @@ T-700), each part of a zone counts as the zone in all of this: no merged cell sp
 every zone keeps all its parts, which the walk table's layout needs; a parent merged in two parts of
 one zone gives each its busiest child's index (T-725). A cell's land part (`part`, T-2213) counts the
 same way, so no merged cell spans two parts. The pack carries each zone's res-9 cell count (`zone_cells9`), which the sim takes as the
-zone's land. Enrichments and routes run on the res-9 pack, kept in `data/work/res9/`.
+zone's land. Enrichments and routes run on the res-9 pack, kept in `data/built/res9/`.
 
 **Jobs data is real job counts at the place of work**, not a proxy, where it exists:
 

@@ -70,7 +70,7 @@ plane's, with no car), per income group, and the split of the rest by plane and 
 (`corridor_modes`), which the client applies to every figure it shows. Commutes between zones: in the home place's pack,
 `commute_home` (its 6 km zone), `commute_place` and `commute_work` (the work place and its zone)
 and `commute_trips`, from `bin/joint_gravity.rs --packs` by way of its group's
-`data/work/<group>.joint_commutes.json` (pipeline/market_zones.py); at opening merged by zone pair, at `set_network` kept between served
+`data/built/pairs/<group>.joint_commutes.json` (pipeline/market_zones.py); at opening merged by zone pair, at `set_network` kept between served
 zones (`cpairs`), and in each period's pass chosen
 once per commuter on its home-to-work station pairs (rail against the car on the cost ratio as in
 4.3, T-918; drive x 1.33 + parking at work; access weights at the damped logit's scale; the home

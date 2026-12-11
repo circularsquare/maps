@@ -69,7 +69,7 @@ class CrossUnitRescaleTests(unittest.TestCase):
                 solved_at=200.0,
             )
             reg = self._reg(["lum", "mol", "bef", "par"])
-            g = market_zones.Groups(reg, work=work)
+            g = market_zones.Groups(reg, pairs=work)
 
             lum_mol = [r for r in g.rows["lum"] if r[1] == "mol"]
             lum_bef = [r for r in g.rows["lum"] if r[1] == "bef"]
@@ -86,7 +86,7 @@ class CrossUnitRescaleTests(unittest.TestCase):
             self.assertEqual(g.stale, {})
 
             # Same result when restricted with `only=["lum"]`
-            g_only = market_zones.Groups(reg, only=["lum"], work=work)
+            g_only = market_zones.Groups(reg, only=["lum"], pairs=work)
             self.assertAlmostEqual(sum(r[3] for r in g_only.rows["lum"]), 3768.0, places=9)
             self.assertAlmostEqual(g_only.rescaled["lum"], 2768.0 / 4555.0, places=9)
 
@@ -112,7 +112,7 @@ class CrossUnitRescaleTests(unittest.TestCase):
                 rows=[("lum", (0, 0), "mol", (1, 0), 2768.0)],
                 solved_at=200.0,
             )
-            g = market_zones.Groups(self._reg(["lum", "mol", "bef"]), work=work)
+            g = market_zones.Groups(self._reg(["lum", "mol", "bef"]), pairs=work)
             self.assertAlmostEqual(sum(r[3] for r in g.rows["lum"]), 3768.0, places=9)
             self.assertEqual(g.rescaled, {})
             self.assertEqual(g.stale, {})
@@ -139,7 +139,7 @@ class CrossUnitRescaleTests(unittest.TestCase):
                 rows=[("lum", (0, 0), "mol", (1, 0), 2500.0)],
                 solved_at=200.0,
             )
-            g = market_zones.Groups(self._reg(["lum", "mol"]), work=work)
+            g = market_zones.Groups(self._reg(["lum", "mol"]), pairs=work)
             cross = [r for r in g.rows["lum"] if r[1] != "lum"]
             self.assertAlmostEqual(sum(r[3] for r in cross), 2000.0, places=9)
             self.assertAlmostEqual(g.rescaled["lum"], 2000.0 / 2500.0, places=9)
@@ -163,7 +163,7 @@ class CrossUnitRescaleTests(unittest.TestCase):
                 rows=[("lum", (0, 0), "mol", (1, 0), 10000.0)],
                 solved_at=200.0,
             )
-            g = market_zones.Groups(self._reg(["lum", "mol"]), work=work)
+            g = market_zones.Groups(self._reg(["lum", "mol"]), pairs=work)
             self.assertAlmostEqual(sum(r[3] for r in g.rows["lum"]), 10000.0, places=9)
             self.assertEqual(g.rescaled, {})
             self.assertIn("lum", g.stale)
@@ -195,7 +195,7 @@ class CrossUnitRescaleTests(unittest.TestCase):
                 solved_at=200.0,
             )
             reg = self._reg(["lum", "mol", "bef"])
-            g = market_zones.Groups(reg, work=work)
+            g = market_zones.Groups(reg, pairs=work)
             lum_mol = [r for r in g.rows["lum"] if r[1] == "mol"]
             lum_bef = [r for r in g.rows["lum"] if r[1] == "bef"]
             self.assertAlmostEqual(sum(r[3] for r in lum_mol), 2000.0, places=9)
@@ -213,7 +213,7 @@ class CrossUnitRescaleTests(unittest.TestCase):
                 rows=[("lum", (0, 0), "mol", (1, 0), 2000.0)],
                 solved_at=200.0,
             )
-            g2 = market_zones.Groups(reg, work=work)
+            g2 = market_zones.Groups(reg, pairs=work)
             self.assertAlmostEqual(sum(r[3] for r in g2.rows["lum"]), 3000.0, places=9)
             self.assertEqual(g2.rescaled, {})
             self.assertEqual(g2.stale, {})

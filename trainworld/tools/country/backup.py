@@ -6,10 +6,11 @@
     backup.py T1990 prejoin VN,TH,SG,MY    before the join
 
 Copies to data/work/pre-<task>/<stage>/, keeping paths relative to trainworld/: the registry, market
-rows, zone names and aliases, the world plan, realms and outlines, every data/work/*.joint_commutes.json,
+rows, zone names and aliases, the world plan, realms and outlines, the pair files in data/built/pairs/
+(hard-linked; `built_dirs.BACKUP_PAIR_GLOBS`, excluding dumps, dry runs and `*.part`),
 and for each registered pack whose registry `country` is in the list (ISO 3166 alpha-2; list the
 neighbours the join also touches): its .json, .bin, .market.json, .boundary.geojson and
-data/work/res9/<id>.* files. `all` takes every registered pack. --dry counts and writes nothing.
+data/built/res9/<id>.* files. `all` takes every registered pack. --dry counts and writes nothing.
 Refuses a stage folder that exists. Delete the backup once a later state is checked clean
 (CLAUDE.md "Pack rebuilds"). --tw points at another tree of the same layout (a scratch tree).
 """
@@ -21,6 +22,8 @@ import shutil
 import sys
 
 TW = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(TW, "pipeline"))
+import built_dirs  # noqa: E402
 
 SHARED = ["app/src/game/registry.json", "app/src/game/market-rows.json", "app/src/game/zone-aliases.json",
           "pipeline/world_plan.json", "data/work/market_rows.json",
@@ -42,7 +45,15 @@ def main():
         sys.exit(f"{dest} exists")
 
     files = list(SHARED)
-    files += [os.path.relpath(p, tw) for p in glob.glob(os.path.join(tw, "data/work/*.joint_commutes.json"))]
+    pairs_dir = built_dirs.pairs(tw)
+    res9_dir = built_dirs.res9(tw)
+    pair_rels = set()
+    if pairs_dir.is_dir():
+        for pat in built_dirs.BACKUP_PAIR_GLOBS:
+            for p in pairs_dir.glob(pat):
+                if p.is_file():
+                    pair_rels.add(os.path.relpath(p, tw))
+    files += sorted(pair_rels)
     with open(os.path.join(tw, "app/src/game/registry.json"), encoding="utf8") as f:
         reg = json.load(f)
     ids = [c["id"] for c in reg["cities"] if countries is None or c.get("country") in countries]
@@ -50,8 +61,9 @@ def main():
         sys.exit(f"no registered pack has country in {a.countries}")
     for i in ids:
         for pat in (f"data/packs/{i}.json", f"data/packs/{i}.bin", f"data/packs/{i}.market.json",
-                    f"data/packs/{i}.boundary.geojson", f"data/work/res9/{i}.*"):
+                    f"data/packs/{i}.boundary.geojson"):
             files += [os.path.relpath(p, tw) for p in glob.glob(os.path.join(tw, pat))]
+        files += [os.path.relpath(p, tw) for p in glob.glob(os.path.join(res9_dir, f"{i}.*"))]
     n = 0
     size = 0
     for rel in sorted(set(files)):
@@ -61,7 +73,10 @@ def main():
         if not a.dry:
             out = os.path.join(dest, rel)
             os.makedirs(os.path.dirname(out), exist_ok=True)
-            shutil.copy2(src, out)
+            if rel in pair_rels:
+                os.link(src, out)
+            else:
+                shutil.copy2(src, out)
         n += 1
         size += os.path.getsize(src)
     print(f"{len(ids)} packs, {n} files, {size / 1e6:.0f} MB -> {dest}" + (" (dry: nothing copied)" if a.dry else ""))

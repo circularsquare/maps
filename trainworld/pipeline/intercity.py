@@ -2,7 +2,7 @@
 
 Every group of packs is solved the same way since T-1014, the Northeast's 13 hand-built packs
 included (solve region "northeast", SOLVE_REGION_PACKS); each zone's market pack then takes its
-commutes from data/work/<group>.joint_commutes.json (pipeline/market_zones.py). Each unit's everyday
+commutes from data/built/pairs/<group>.joint_commutes.json (pipeline/market_zones.py). Each unit's everyday
 outings across zone lines follow its solve (pipeline/cross_everyday.py, T-1175).
 
     python pipeline/intercity.py --group auto [ids]
@@ -10,7 +10,7 @@ outings across zone lines follow its solve (pipeline/cross_everyday.py, T-1175).
                                             lie within GROUP_GAP_KM, chained), or the groups holding
                                             the ids, then their market packs; --no-market stops after
                                             the gravity; --dry writes only reports and factor dumps;
-                                            --root DIR reads a copy's registry and packs, --work DIR
+                                            --root DIR reads a copy's registry and packs, --pairs DIR
                                             takes the outputs (no market step then)
     python pipeline/intercity.py --groups [--plan]
                                             list the groups (with the world plan's planned metros
@@ -29,6 +29,7 @@ from pathlib import Path
 import numpy as np
 from geom import unite
 from build_city import R_EARTH
+import built_dirs
 import simbin
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -96,21 +97,22 @@ def park_by_cell(h, a, lon, lat):
     return (PARK_MIN + cordon + (1.0 - free) * paid)[zone]
 
 
-def solve_group(ids, name, root=ROOT, work=None, dry=False, fixed=(), new=(), hold_report=None):
-    """T-463, T-539: one joint commute gravity over a group of packs: each pack's factors, and the cross-pack commutes from their homes in <work>/<name>.joint_commutes.json for
+def solve_group(ids, name, root=ROOT, pairs=None, dry=False, fixed=(), new=(), hold_report=None):
+    """T-463, T-539: one joint commute gravity over a group of packs: each pack's factors, and the cross-pack commutes from their homes in <pairs>/<name>.joint_commutes.json for
     market_zones.py; `fixed` packs (T-786) take part at their own factors and are not written. A
     file no pack takes its commutes from any more (joint_files) is removed. `hold_report` (T-928):
     how far the solve moved each fixed pack, the `new` ones counted absent before."""
-    work = work or root / "data/work"
-    out = work / f"{name}.joint_commutes.json"
-    extra = ["--dry", "--dump", str(work / f"{name}.joint_dump.json")] if dry else []
+    pairs = Path(pairs) if pairs is not None else built_dirs.pairs(root)
+    pairs.mkdir(parents=True, exist_ok=True)
+    out = pairs / f"{name}.joint_commutes.json"
+    extra = ["--dry", "--dump", str(pairs / f"{name}.joint_dump.json")] if dry else []
     if fixed:
         extra += ["--fixed", ",".join(fixed)]
         if hold_report:
             extra += ["--hold-report", str(hold_report)] + (["--new", ",".join(new)] if new else [])
     # joint_gravity's --tol is the max column error it reports (the best step is kept); only a settled solve's
     # report, packs and commutes stay (T-5913), and a dry one's report is its own
-    report = work / f"{name}.joint_report.json"
+    report = pairs / f"{name}.joint_report.json"
     trial = report.with_suffix(".dry.json" if dry else ".unsettled.json")
     trial.unlink(missing_ok=True)
     held = hold([] if dry else [root / f"data/packs/{i}{e}" for i in ids for e in (".json", ".bin")] + [out])
@@ -136,7 +138,7 @@ def solve_group(ids, name, root=ROOT, work=None, dry=False, fixed=(), new=(), ho
             h.unlink()
     if not dry:
         os.replace(trial, report)
-        files = joint_files(work)
+        files = joint_files(pairs)
         for p, f in files.items():
             if any(q != p and g["t"] > f["t"] and covers(g, f) for q, g in files.items()):
                 print(f"removed {p.name}: a newer solve covers every pair of packs it covered")
@@ -165,14 +167,15 @@ def put_back(held):
             os.replace(h, p)
 
 
-def joint_files(work):
+def joint_files(pairs=None):
     """T-786: every joint commutes file as {path: {solved, packs, t}}, oldest first. A file covers
     the pairs of its packs with an end among its solved ones; market_zones.py takes each pair from
     the newest file covering it, and none from a file older than one solving either end. `homes`: the
     packs its pairs start from (pair_files.py, T-1976)."""
     import pair_files
+    pairs = built_dirs.pairs() if pairs is None else pairs
     return {p: {"solved": set(e["solved"]), "packs": set(e["packs"]), "t": e["t"], "homes": set(e["homes"])}
-            for p, e in pair_files.files(work, "joint").items()}
+            for p, e in pair_files.files(pairs, "joint").items()}
 
 
 def covers(a, b):
@@ -246,31 +249,31 @@ def near_any(a, others, km):
     return False
 
 
-def solve_auto(only=(), root=ROOT, work=None, dry=False, gap=None):
+def solve_auto(only=(), root=ROOT, pairs=None, dry=False, gap=None):
     """T-539: every joint gravity group of the registered packs (auto_groups), or those holding a
     pack of `only`, solved in turn. Returns the ids of the packs solved."""
     reg = json.loads((root / "app/src/game/registry.json").read_text(encoding="utf-8"))
-    work = work or root / "data/work"
+    pairs = Path(pairs) if pairs is not None else built_dirs.pairs(root)
     solved = []
     for u in solve_units(reg, root, only, gap=gap):
         g = u["members"]
-        solve_unit(g, u["fixed"], u["name"], root, work, dry)
+        solve_unit(g, u["fixed"], u["name"], root, pairs, dry)
         solved += g
     for i in set(only) - set(solved):
         print(f"{i}: no registered pack within {GROUP_GAP_KM:g} km, so no joint gravity")
     return solved
 
 
-def solve_unit(g, fixed, name, root=ROOT, work=None, dry=False, new=(), hold_report=None):
+def solve_unit(g, fixed, name, root=ROOT, pairs=None, dry=False, new=(), hold_report=None):
     """One solve unit (solve_units): its members balanced, `fixed` held at their factors."""
     t0 = time.time()
     nz = sum(json.loads((root / f"data/packs/{i}.json").read_text(encoding="utf-8"))["zones"] for i in g)
     if nz > MAX_GROUP_ZONES:
         sys.exit(f"group {name} has {nz:,} gravity zones, over {MAX_GROUP_ZONES:,}: split it (notes/archive/t0500-0999/T-539.md)")
-    solve_group(g, name, root, work, dry, fixed, new, hold_report)
+    solve_group(g, name, root, pairs, dry, fixed, new, hold_report)
     # T-1175: the unit's everyday outings across zone lines, over the same packs
     import cross_everyday
-    cross_everyday.run_unit(g, fixed, name, root, work, dry)
+    cross_everyday.run_unit(g, fixed, name, root, pairs, dry)
     print(f"group {name} ({len(g)} packs{f', {len(fixed)} fixed' if fixed else ''}: {' '.join(g)}) solved in "
           f"{time.time() - t0:.0f} s", flush=True)
 
@@ -343,7 +346,7 @@ def opt(name):
 
 
 FLAGS = {"--groups", "--plan", "--solve", "--fixed", "--name", "--new", "--hold-report", "--dry",
-         "--group", "--root", "--work", "--no-market"}
+         "--group", "--root", "--pairs", "--no-market"}
 
 
 if __name__ == "__main__":
@@ -366,10 +369,10 @@ if __name__ == "__main__":
         i = sys.argv.index("--group")
         assert sys.argv[i + 1] == "auto", "--group takes auto (T-539)"
         rest = sys.argv[i + 2:]
-        only = [a for k, a in enumerate(rest) if not a.startswith("--") and (k == 0 or rest[k - 1] not in ("--root", "--work"))]
+        only = [a for k, a in enumerate(rest) if not a.startswith("--") and (k == 0 or rest[k - 1] not in ("--root", "--pairs"))]
         root = (opt("--root") or ROOT).resolve()
         dry = "--dry" in sys.argv
-        ids = solve_auto(only, root, opt("--work"), dry)
+        ids = solve_auto(only, root, opt("--pairs"), dry)
         if not dry and root == ROOT and "--no-market" not in sys.argv:
             import market_zones
             market_zones.main(ids)

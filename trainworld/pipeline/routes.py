@@ -517,6 +517,7 @@ def write_parts(city, part, block, dry=False):
     takes them in its res-9 copy and, merged by merge_cells' rule, in itself (as nocar.py does);
     one whose merged cells would span two parts is merged again from the res-9 copy. `dry`: only
     say which it would be."""
+    import built_dirs
     import merge_cells as mc
     import packio
     from read_pack import load_pack
@@ -529,7 +530,8 @@ def write_parts(city, part, block, dry=False):
         return "res-9 pack"
     if mc.written(city) != mc.stamp(PACKS, city):
         sys.exit(f"{city}: the merged pack changed after merging; merge it again first")
-    h9, a9 = load_pack(city, mc.WORK)
+    res9 = built_dirs.res9()
+    h9, a9 = load_pack(city, res9)
     assert len(part) == h9["cells"], f"{city}: {len(part)} parts for {h9['cells']} res-9 cells"
     specs = [e for e in h9["arrays"] if e["name"] != "part"] + [{"name": "part", "dtype": "u16", "per": "cell", "count": h9["cells"]}]
     cells, _ = mc.merge(dict(h9, arrays=specs), dict(a9, part=part))
@@ -538,17 +540,16 @@ def write_parts(city, part, block, dry=False):
                if e.get("per") == "cell" and e["name"] != "part")
     if dry:
         return "would add" if same else f"would merge again ({lh['cells']:,} -> {len(cells['h3']):,} cells)"
-    packio.put_arrays(os.path.join(mc.WORK, city), h9, arr, "parts", block)
+    packio.put_arrays(os.path.join(res9, city), h9, arr, "parts", block)
     if not same:
         import contextlib
         import io
         with contextlib.redirect_stdout(io.StringIO()):
             info = mc.run(city)
         return f"merged again ({h9['cells']:,} -> {info['cells']:,} cells, was {lh['cells']:,})"
-    lh["merged"]["source"] = mc.stamp(mc.WORK, city)
+    lh["merged"]["source"] = mc.stamp(res9, city)
     packio.put_arrays(os.path.join(PACKS, city), lh, {"part": (cells["part"], "u16", "cell")}, "parts", block)
-    with open(os.path.join(mc.WORK, f"{city}.merged.json"), "w") as f:
-        json.dump(mc.stamp(PACKS, city), f)
+    mc.write_stamp(city)
     return "added"
 
 
@@ -1066,12 +1067,12 @@ def build(city, ex_arg=None, keep=False, workers=2, stage="all"):
 
 
 def res9_pack(city):
-    """The pack's res-9 version (header, arrays): data/packs's, or a merged pack's copy in data/work/res9."""
-    import merge_cells as mc
+    """The pack's res-9 version (header, arrays): data/packs's, or a merged pack's copy in data/built/res9."""
+    import built_dirs
     from read_pack import load_pack
     with open(os.path.join(PACKS, f"{city}.json"), encoding="utf-8") as f:
         merged_ = "merged" in json.load(f)
-    return load_pack(city, mc.WORK if merged_ else PACKS)
+    return load_pack(city, built_dirs.res9() if merged_ else PACKS)
 
 
 def parts_stage(city, ex_arg=None, keep=False):

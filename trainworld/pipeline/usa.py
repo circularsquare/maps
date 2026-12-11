@@ -338,7 +338,8 @@ def check(cid, plan=None):
     counties = sorted(row["units"].get("USA", []) + row["units"].get("PRI", []))
     header, a = load_pack(cid)
     if "merged" in header:  # merged cells span counties: the res-9 copy merge_cells keeps
-        header, a = load_pack(cid, os.path.join(b.WORK, "res9"))
+        import built_dirs
+        header, a = load_pack(cid, built_dirs.res9())
     rb = row_blocks(cid, counties)
     d = rb.d
     cty = d["geoid"].astype("U5")

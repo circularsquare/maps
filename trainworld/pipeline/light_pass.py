@@ -5,8 +5,8 @@ shipped tier 0 pack (docs/world-run.md "The light pass").
     python -I pipeline/world_run.py step light_pass plan          the id lists and what would run, nothing written
 
 Steps, in order (each its own process and log in ../artifacts/trainworld/light_pass/<batch>/):
-  backup     data/packs and data/work/res9 into data/work/pre-T3244/ (`--backup NAME`: data/work/NAME/) as hard links (every writer replaces a
-             pack file, so a link keeps the old file at no space; the small merge stamps are copied)
+  backup     data/packs and data/built/res9 into data/work/pre-T3244/ (`--backup NAME`: data/work/NAME/) as hard links (every writer replaces its
+             file atomically, so a link keeps the old file at no space)
   campus     campus_outlines.py split: each pack's universities and colleges with outlines (the bands must
              be fetched: `campus_outlines.py fetch`)
   wikidata   wikidata_prefill.py: student counts, parents, labels and airport figures, 200 ids a query,
@@ -36,6 +36,8 @@ import sys
 import time
 from pathlib import Path
 
+import built_dirs
+
 HERE = Path(__file__).resolve().parent
 TW = HERE.parent
 MAPS = TW.parent
@@ -58,8 +60,9 @@ def id_lists(only=None):
     """(airport packs, the other packs): shipped tier 0 plan rows, registered, with a res-9 copy."""
     reg = {c["id"] for c in json.loads(REG.read_text(encoding="utf-8"))["cities"]}
     plan = json.loads(PLAN.read_text(encoding="utf-8"))
+    res9 = built_dirs.res9()
     ids = [r["id"] for r in plan["metros"] if r.get("units") and r.get("status") == "shipped"
-           and r["id"] in reg and (WORK / "res9" / f"{r['id']}.bin").exists()]
+           and r["id"] in reg and (res9 / f"{r['id']}.bin").exists()]
     if only is not None:
         ids = [i for i in ids if i in only]
     air, rest = [], []
@@ -81,7 +84,8 @@ class Run:
         self.air, self.rest = id_lists(self.only)
         # T-4657: `--with a,b` hand-made tier 0 packs (lon, seo, sha: not plan rows) with the airport packs, where
         # they have a res-9 copy; `--airports-only` the airports step alone, on the packs with airports
-        self.air += [i for i in (opt(args, "--with") or "").split(",") if i and i not in self.air and (WORK / "res9" / f"{i}.bin").exists()]
+        res9 = built_dirs.res9()
+        self.air += [i for i in (opt(args, "--with") or "").split(",") if i and i not in self.air and (res9 / f"{i}.bin").exists()]
         self.airports_only = "--airports-only" in args
         self.template = opt(args, "--through")
         if self.airports_only:
@@ -114,7 +118,7 @@ class Run:
     def backup(self):
         dst = self.backup_dir
         n = 0
-        for src_dir, sub in ((PACKS, "packs"), (WORK / "res9", "res9")):
+        for src_dir, sub in ((PACKS, "packs"), (built_dirs.res9(), "res9")):
             (dst / sub).mkdir(parents=True, exist_ok=True)
             for p in src_dir.iterdir():
                 if not p.is_file():
@@ -122,10 +126,7 @@ class Run:
                 q = dst / sub / p.name
                 if q.exists():
                     continue  # a backup made by an earlier start of this pass is the one to keep
-                if p.name.endswith(".merged.json") or p.suffix not in (".json", ".bin", ".geojson"):
-                    shutil.copy2(p, q)  # written in place by its writer: a copy
-                else:
-                    os.link(p, q)
+                os.link(p, q)
                 n += 1
         for f in ("registry.json", "market-rows.json"):
             if not (dst / f).exists():

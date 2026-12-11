@@ -20,8 +20,8 @@ A zone's file holds its endpoint sites (its pack's cells in 600 m squares of its
 each site's parking for an arriving car and the people of its H3 r5 cell (the long-haul tail's
 density, notes/T-376.md), its 6 km zones with their two normalisers against the world field (T-375:
 ground and tail, constants in pipeline/longhaul.json), the commutes from it to other zones (its joint
-gravity group's, from data/work/<group>.joint_commutes.json, T-463), the everyday outings from it
-across zone lines (T-1175, from data/work/<unit>.cross_everyday.json), and (T-378) the airports its
+gravity group's, from data/built/pairs/<group>.joint_commutes.json, T-463), the everyday outings from it
+across zone lines (T-1175, from data/built/pairs/<unit>.cross_everyday.json), and (T-378) the airports its
 people fly from with the zones each flies to directly. A pack with land parts (T-2213) gives its file
 `site_part`, `zone_parts` (each 6 km zone's [part, share]) and its `parts` table.
 """
@@ -41,6 +41,7 @@ import numpy as np
 import h3
 
 sys.path.insert(0, str(Path(__file__).parent))
+import built_dirs
 from geom import unite
 import world_field as W
 from read_pack import load_pack
@@ -359,16 +360,16 @@ def part_fields(site_parts, zi, nz, header):
 
 class Groups:
     """Commutes between the packs of a joint gravity group (T-463: Japan's first),
-    data/work/<group>.joint_commutes.json from bin/joint_gravity.rs --packs: by 6 km square of each
+    data/built/pairs/<group>.joint_commutes.json from bin/joint_gravity.rs --packs: by 6 km square of each
     pack's own frame, matched here to the squares of the zone files' 6 km zones. With `only`, the
     rows of those packs alone, from the files holding pairs that start there (T-1976). `rewritten`, the
     packs whose zone files this run writes (default `only`; None for every pack), decides whose zone
     keys come from cells (zone_keys): a chunk of a pooled run is `only`, the run's ids `rewritten`."""
-    def __init__(self, reg, only=None, work=None, rewritten="only"):
+    def __init__(self, reg, only=None, pairs=None, rewritten="only"):
         self.reg = {c["id"]: c for c in reg["cities"]}
         self.rows, self.source, self.keys = {}, {}, {}
         self.rescaled, self.stale = {}, {}
-        work = work or ROOT / "data/work"
+        pairs = built_dirs.pairs() if pairs is None else pairs
         only = None if only is None else set(only)
         self.only = only
         self.rewritten = only if rewritten == "only" else None if rewritten is None else set(rewritten)
@@ -378,18 +379,18 @@ class Groups:
         # A file solving a pack replaces all its pairs, those with packs it leaves out included: an
         # older file's pairs could name an earlier row of the same id.
         import intercity
-        files = list(intercity.joint_files(work).items())  # oldest first
+        files = list(intercity.joint_files(pairs).items())  # oldest first
         later = [set()]  # the packs solved by files newer than each: their pairs here are all replaced
         for _p, f in reversed(files[1:]):
             later.append(later[-1] | f["solved"])
         later.reverse()
-        pairs = {}
+        by_pair = {}
         pair_file = {}
         own_file = {}
         own_total = {}
         for (path, f), newer in zip(files, later):
-            for k in [k for k in pairs if k[0] in f["solved"] or k[1] in f["solved"]]:
-                del pairs[k]
+            for k in [k for k in by_pair if k[0] in f["solved"] or k[1] in f["solved"]]:
+                del by_pair[k]
                 del pair_file[k]
             for h in f["solved"]:
                 if h not in newer and want(h):
@@ -409,15 +410,15 @@ class Groups:
                     # before newer neighbour overwrites, so domestic keep_pairs loss never inflates N_h
                     # and parked work packs are never redistributed onto surviving neighbours.
                     own_total[h] = own_total.get(h, 0.0) + t
-                pairs.setdefault((h, w), []).append((tuple(g["home_zone"][k]), w, tuple(g["work_zone"][k]), t))
+                by_pair.setdefault((h, w), []).append((tuple(g["home_zone"][k]), w, tuple(g["work_zone"][k]), t))
                 pair_file[(h, w)] = path
                 self.source[h] = g["source"]
-        self._rescale_cross_unit(pairs, pair_file, own_file, own_total)
-        for (h, _w), lst in pairs.items():
+        self._rescale_cross_unit(by_pair, pair_file, own_file, own_total)
+        for (h, _w), lst in by_pair.items():
             self.rows.setdefault(h, []).extend(lst)
         self.source = {h: s for h, s in self.source.items() if h in self.rows}
         self.everyday_rows, self.everyday_source = {}, {}
-        self.add_everyday(work, only, want)
+        self.add_everyday(pairs, only, want)
 
     def _rescale_cross_unit(self, pairs, pair_file, own_file, own_total):
         """Conserve each home pack's out-commute total from its own solve (`K_h`) when newer
@@ -450,12 +451,12 @@ class Groups:
             else:
                 self.stale[h] = s
 
-    def add_everyday(self, work, only, want):
+    def add_everyday(self, pairs, only, want):
         """T-1175: everyday outings across zone lines (pipeline/cross_everyday.py), each drawing pack's
         from the newest unit file that drew from it (a school or university draws from its site, so
         its pairs are the activity end's pack's), filed under the home end's pack."""
         import cross_everyday
-        files = cross_everyday.unit_files(work)  # oldest first
+        files = cross_everyday.unit_files(pairs)  # oldest first
         last = {}
         for path, f in files.items():
             for o in f["order"]:
@@ -754,7 +755,7 @@ def assign_places(reg):
     reg["market"]["national"] = {
         "pairs": BORDERS["national"],
         "default": BORDERS["national_default"],
-        "named": borders.named_pairs_with_slices(ROOT / "data/work", NAMED_PAIRS),
+        "named": borders.named_pairs_with_slices(built_dirs.pairs(), NAMED_PAIRS),
     }
 
 
@@ -781,15 +782,15 @@ def naming_gone(reg):
     return [cid for cid, n in named if any(set(n.get(k, [])) - held for k in (b"commute_place", b"everyday_place"))]
 
 
-def pairs_gone(ids, reg, work=None):
+def pairs_gone(ids, reg, pairs=None):
     """T-5730: [(id, the pack whose file is gone, its file glob)] for the packs of `ids` whose market pack holds
     commutes or everyday outings across zone lines that a rewrite would drop with no error (the 12-07 wipe: lis
     would lose 4,278 of its 4,649 commute entries). Groups takes a pack's commutes from the joint file solving it
     (a file listing it only as a fixed neighbour holds just its pairs with that file's packs), and its everyday
     outings from the file solving the pack that draws them: its own, or for a site kind the activity end's."""
     import pair_files
-    work = work or ROOT / "data/work"
-    files = {k: pair_files.files(work, k).values() for k in pair_files.GLOB}
+    pairs = built_dirs.pairs() if pairs is None else pairs
+    files = {k: pair_files.files(pairs, k).values() for k in pair_files.GLOB}
     solved = {k: set().union(*(f["solved"] for f in fs)) for k, fs in files.items()}
     site = set().union(*(f["site_kinds"] for f in files["everyday"]))
     of_place = {c.get("place"): c["id"] for c in reg["cities"]}
@@ -934,7 +935,7 @@ def _main(args):
     if gone:
         sys.exit("market packs not rewritten, since a rewrite would drop pairs whose file is gone "
                  "(T-5730; solve that pack's unit again, or restore its file): "
-                 + "; ".join(f"{cid}: no data/work/{glob} solves {d}" for cid, d, glob in gone))
+                 + "; ".join(f"{cid}: no {built_dirs.PAIRS}/{glob} solves {d}" for cid, d, glob in gone))
     assign_places(reg)
     shared_lock.write_atomic(REG, json.dumps(reg, indent=2, ensure_ascii=False) + "\n")
     named = None if air_only or len(ids) == len(reg["cities"]) else set(ids)

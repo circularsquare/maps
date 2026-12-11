@@ -6,6 +6,8 @@ import os
 import sys
 from pathlib import Path, PurePath
 
+import built_dirs
+
 HERE = Path(os.path.dirname(os.path.abspath(__file__)))
 REAL = HERE.parent
 
@@ -15,10 +17,10 @@ def _norm(p):
 
 
 class Redirect:
-    """Points every loaded pipeline module's paths into data/packs, data/work, app/ and the world
-    plan of this tree at a scratch tree instead; the tree root itself too, so paths a module joins
-    at run time land there. Module constants, and function defaults, are rewritten as each module
-    finishes loading."""
+    """Points every loaded pipeline module's paths into data/packs, data/work, data/built/res9,
+    data/built/pairs, app/ and the world plan of this tree at a scratch tree instead; the tree
+    root itself too, so paths a module joins at run time land there. Module constants, and function
+    defaults, are rewritten as each module finishes loading."""
     KEEP = {("osm_units", "PACKS")}  # the real packs, which a new outline is cut along
 
     def __init__(self, root):
@@ -27,7 +29,8 @@ class Redirect:
         r = os.path.normpath(str(REAL))
         self.real = _norm(r)
         self.prefixes = [(_norm(os.path.join(r, *p.split("/"))), os.path.join(self.root, *p.split("/")))
-                         for p in ("data/packs", "data/work", "app", "pipeline/world_plan.json", "pipeline/borders.json")]
+                         for p in ("data/packs", "data/work", built_dirs.RES9, built_dirs.PAIRS,
+                                   "app", "pipeline/world_plan.json", "pipeline/borders.json")]
         self.code = [_norm(HERE), _norm(REAL / "checks")]
 
     def value(self, v):

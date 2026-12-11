@@ -49,7 +49,7 @@ Logs, check outputs and images go in `../artifacts/trainworld/` (from the maps r
 ## 2. Back up
 
 `data/work/pre-T###/`: `app/src/game/registry.json`, `market-rows.json` and the joint commutes files
-of the group it joins (`data/work/<group>.joint_commutes.json`), the shared files a city addition
+of the group it joins (`data/built/pairs/<group>.joint_commutes.json`), the shared files a city addition
 overwrites. Existing city packs are never rebuilt by a city
 addition; take their sha256 now so you can show they did not change. If the batch edits shared
 pipeline code, rebuild one existing pack into a scratch folder (patch `build_city.PACKS` and
@@ -124,7 +124,7 @@ median drive factor (1.3-1.5 in the US packs) and the snapping distance (a media
 
 Last, merge the sparse cells (T-044, docs/demand-sources.md 4.1): `venv\Scripts\python.exe
 trainworld\pipeline\merge_cells.py wor`, seconds. It keeps the res-9 pack in
-`data/work/res9/wor.json/.bin` and writes the merged one to `data/packs`: sparse res-8 parents
+`data/built/res9/wor.json/.bin` and writes the merged one to `data/packs`: sparse res-8 parents
 become one cell, in busier parents the sparse children that touch merge among themselves (T-466), and
 a sparse cell left alone joins a touching merged cell of its zone across its parent's edge (T-510).
 Every other step reads and writes the res-9 pack: to rerun one on a merged pack,
