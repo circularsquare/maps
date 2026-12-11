@@ -2,6 +2,7 @@
 
 Written against master d6a13bc87. World-data tooling: the player sees nothing, the track rules don't apply. Nothing
 was run but a read-only scratch copy of the logic over notes/rebuildq.json and data/work/rebuildq/state.json (12-11).
+Revised 12-11 after Neon's check (notes/T-6161-check.md): every finding folded in, none disputed.
 
 ## Simplest model and invariant
 - **Invariant: a plan row is built by at most one unfinished queue job.** A second job naming it must say why, by
@@ -25,14 +26,19 @@ was run but a read-only scratch copy of the logic over notes/rebuildq.json and d
   plan_edit.py (also `retire`), keep.py, setbuilt.py, world_plan.py, market_drives.py, zone_outlines.py, checks. So
   no new kind field: whether a job builds is read from its command.
 - Unreadable: a build_city.py step or a .ps1/.cmd script. Check refuses a packs writer with one and no `rows`, and
-  refuses `rows` on a job whose steps are all readable (one copy). A world_run step whose args `parse` refuses
-  (SystemExit) is a check problem naming the job.
+  refuses `rows` on a job whose steps are all readable (one copy). A world_run step whose args `parse` refuses is a
+  check problem naming the job: catch both SystemExit and IndexError (`parse` raises IndexError when a valued flag is
+  the last argument).
 
 ## What counts as unfinished
 - `job_status` ready, waits, blocked, running (a faulted job reads ready already). Done, failed and not frozen are
   out: a failed record is meant to leave the file (t3747-br is still in it).
 - **A pair with a running job is let through**: nothing can fold into a run under way, and since the runner checks
   before every start, a running job passed the check when it started. The other job builds after it ends.
+- **Every new rule checks unfinished jobs only**: the overlap, both opt-outs and the `rows` requirement. Finished
+  entries stay in the file (a folded job and its target both read done once the target ends; 40+ finished
+  build_city.py chain jobs have no `rows`), and checking them would make `check` and `tick` fail as soon as a target
+  ends.
 
 ## The opt-outs
 - **`folded_into: "<id>"`** on job B, folding into job A.
@@ -44,7 +50,15 @@ was run but a read-only scratch copy of the logic over notes/rebuildq.json and d
     queue), so the orchestrator unfolds B or queues A again.
   - Check: A is in the queue and unfinished, A is not folded itself, B's rows are inside A's (the message names the
     missing ones: "add them to A's --rows"), and every job in B's `after` is done or in A's `after` chain (B's plan
-    edit lands before A builds).
+    edit lands before A builds). The `after`-chain walk (here and for `again_after`) keeps a seen set, so a
+    hand-edited cycle ends.
+  - `prune_backup` runs before `end` writes B's record, so it skips jobs folded into the job ending (else a B of the
+    same task would keep A's backup as "not ended").
+  - pipeline/osm_sweep.py `queued_rows` reads the queue too, and runs inside A before `end`: it skips jobs with
+    `folded_into` (their target names those rows, and its own REBUILDQ_JOB is already dropped) and adds each job's
+    `rows`. Otherwise a folded B keeps A's OSM downloads on disk against the 15 GB cap. osm_sweep still guesses rows
+    from command tokens: a second way of reading rows, left for the code health review to fold into `named_rows`
+    (pipeline can't import tools/rebuildq.py cleanly).
 - **`again_after: "<id>"`** on B, after A.
   - Check: A is in B's `after` chain, and B's `--rebuild` tag differs from A's. With the same tag, world_run keeps the
     row as "rebuilt for it already" (`rebuilt_already`, pipeline/rebuild.py) and B silently skips it.
@@ -68,9 +82,9 @@ was run but a read-only scratch copy of the logic over notes/rebuildq.json and d
 2. **t4823-th** (running) and **t4366-origins** (held): `mso`. Let through while th runs, and gone when it ends.
    Nothing to edit; the origins rebuild runs after, as it must.
 3. **t3033-in-k2-w1** and **t3033-in-k2-w4** (both blocked, both `--rebuild T-3033`): `hyd`. A real bug today: w4
-   would keep hyd as rebuilt already and never give it Shamirpet. The orchestrator picks: w4 takes `--rebuild
-   T-5059` and `again_after: "t3033-in-k2-w1"`, or the waves become `--no-join` with hyd built once in w4 and one join
-   at the end (as Russia's Dagestan waves did).
+   would keep hyd as rebuilt already and never give it Shamirpet. The orchestrator's call: t3033-in-k2-w4 takes
+   `--rebuild T-5059` in place of `--rebuild T-3033`, and `again_after: "t3033-in-k2-w1"` (w1 is in its `after` chain
+   through w2 and w3).
 4. **t4562-ankara** (held) and **t4876-ank-tr** (held): `bdm, tsu, gai`. Ankara gets `rows` (the 72 ids of ankara.ps1's
    `-All` list); t4876-ank-tr gets `folded_into: "t4562-ankara"`, which its hold text already says.
 - Also `rows` on **t1933-us** (bal, pvd, nhv, spf, bos, wdc, phl, nyc, wor) and **t4876-seo** (seo): no overlap.
@@ -92,6 +106,8 @@ Finding the overlaps is the tool's; only the held-for-her judgement stays writte
 - `Run.select`: world_run.py:721, :768, :775; test_gate_chunks.py:202; test_parked_keeps_pack.py:116, :129, :163,
   :183; test_rebuild_rows.py:104, :162; test_run_done.py:96; test_run_no_park.py:193-199.
 - `world_run.parse`: world_run.py:2093. `chain.steps`: chain.py:28.
+- notes/rebuildq.json read outside rebuildq.py: osm_sweep.py:64-83 (`queued_rows`), :113-118 (`queue`); stalled.py
+  through `snapshot`. `prune_backup`: rebuildq.py:690.
 - Owners: rebuildq.py owns the queue format and its check; world_run.py owns which rows a run names.
 
 ## Deletes
@@ -110,8 +126,11 @@ None to keep in sync: rows are read from the commands at each check. A folded jo
 its target's end.
 
 ## Production files
-- trainworld/tools/rebuildq.py#FIELDS#job_status#check#tick#exec_job (new: `job_rows`, `problems`; the module help)
+- trainworld/tools/rebuildq.py#FIELDS#job_status#check#tick#exec_job#prune_backup (new: `job_rows`, `problems`; the
+  module help)
 - trainworld/pipeline/world_run.py#named_rows#select
+- trainworld/pipeline/osm_sweep.py#queued_rows
+- trainworld/pipeline/test_osm_sweep.py (one test)
 - trainworld/tools/test_rebuildq.py (a new test class)
 - trainworld/docs/orchestrator-world.md (Choosing world work)
 
@@ -127,13 +146,16 @@ Job commands name a stub file called world_run.py in the test root (the resolver
 5. `tick` on an overlapping queue with a ready job: nothing started, STOP written, one `inbox.send`.
 6. A .ps1 packs writer without `rows`: 1; `rows` on a plain `world_run run` job: 1.
 7. `--countries XX` against a small pipeline/world_plan.json in the test root: only its planned, built and gated rows.
+8. A finished folded pair, and a done build_city.py chain job with no `rows`, in the file: check 0.
+9. A world_run step whose `--rows` is the last argument: a check problem naming the job, no traceback.
+10. In pipeline/test_osm_sweep.py: `queued_rows` leaves out a job folded into another and counts a job's `rows`.
 The existing select tests cover `Run.select` unchanged.
 
 ## Done command
 `venv\Scripts\python.exe -m unittest trainworld/tools/test_rebuildq.py trainworld/tools/test_stalled.py`, then
 `venv\Scripts\python.exe -m unittest trainworld/pipeline/test_rebuild_rows.py trainworld/pipeline/test_run_done.py
 trainworld/pipeline/test_parked_keeps_pack.py trainworld/pipeline/test_gate_chunks.py
-trainworld/pipeline/test_run_no_park.py`, then `node trainworld/checks/gates.mjs --change tooling`. Stop rule: every
+trainworld/pipeline/test_run_no_park.py trainworld/pipeline/test_osm_sweep.py`, then `node trainworld/checks/gates.mjs --change tooling`. Stop rule: every
 listed test passes, and a scratch run of the new check over a copy of the main tree's queue finds exactly the four
 overlaps above (the worker must not run `rebuildq.py check` on the main tree's queue file itself; that is the
 orchestrator's).
@@ -142,7 +164,7 @@ orchestrator's).
 - Builder: Gemini Neon (tooling).
 - Similar: T-6097 (+165 lines, one rule unified with tests) took about 40 min launch to landing; T-6083 (+75 lines in
   rebuildq.py) about 10 min; tooling agents' median is 12 min (agent_tokens.py stats, n=113).
-- This is about 130-160 lines with tests, across two files and one small refactor of `select`: **about 50 min**.
+- This is about 150-180 lines with tests, across three files and one small refactor of `select`: **about 55 min**.
 
 VERDICT: simplest (one notch simpler exists: `folded_into` alone, with a deliberate second build queued by hand once
 the first has ended; it costs a hand step for hyd today)
