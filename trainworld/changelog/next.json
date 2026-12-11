@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c519",
+      "text": "A refused route's red preview starts on the rails it would be built on, at a station's end too.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6114",
+      "by": "trainworld orchestrator 2",
+      "at": "2026-12-11T10:14:20Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c518",
       "text": "Track laid on from existing track starts with the same directions, at any width. A double or wider track keeps the directions it was laid with until you change them, and every one of its tracks can be made automatic again.",
       "edited": null,

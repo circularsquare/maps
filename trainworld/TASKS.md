@@ -604,9 +604,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
-- T-5834 [P2] {L:track-rework} A line remembers its dropped crossover spots (taking, 2026-12-11, agent t5834)
-  - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it. Landing 1 of notes/T-5834-plan.md (sim: the line stores each dropped spot, the placer never lays through one; about 95 min, Neon); the click is T-6127. notes/T-5834.md
-  - Goal: A game-laid crossover dropped for a line is never laid through that spot for that line again, and the drop saves, undoes and pastes
 - T-5919 [P2] {L:track-rework} Recheck the six track reports closed 12-07 as moot
   - Context: Six player reports were closed on 12-07 as moot, expecting the track rework to fix them. Once T-5916, T-5687 and T-5855 land, recheck each in a game run (no code). notes/T-5863-plan.md section C. Sonnet, about 45 min.
   - Goal: Each of the six reports is confirmed fixed on master, or reopened with what still shows
@@ -625,8 +622,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6111 [P1] {L:track-rework} Ghost crossing links on old crossovers
   - Context: Left from T-6111: the exact_tests t6013 crossover preview moves piece 4 track 0's rail 27.2 cm (I3), in crossovers.rs crossover laying; the test is ignored until that's fixed. It showed once T-6111 removed the hidden junction switch.
   - Goal: A crossover end joins only its own track, old saves included, and lines 4, 2 and 17 show no grey crossing links
-- T-6114 [P2] {L:track-rework} One end picker for building and the preview (taking, 2026-12-11, agent t6114)
-  - Context: Landing 3 of notes/T-5881-sizing.md. Two pickers choose the rail a new end meets by different rules, so the ghost's end can differ from the built one, and the ends-meet test (1 mm, without the push) disagrees with leads_at (0.5 m, drawn), giving leads nobody meant. Folds in T-6113 (a refused ghost starts off the drawn rails). Plan notes/T-6114-plan.md, about 85 min.
+- T-6114 [P2] {L:track-rework} One end picker for building and the preview
+  - Context: The route's pickers still pin ends (pin_end_ramps, LaidEnds.pinned) and leads_at keeps its 0.5 m rule. Dropping the pins needs end_eases to handle a slot T-6080's copied ways leave with no move across (t5400) and busway ends (t5447), and one meet test surfaces Tallinn node 433's 0.30 m gap. Needs a fresh plan.
   - Goal: The ghost's ends are the built ends, a refused ghost starts on the drawn rails, and ends meet or get a lead by one test
 - T-6119 [P2] {L:track-rework} An exact-stop click doesn't set a track's direction
   - Context: Her 12-10 answer to ask a-2026-12-10-32: 'it should only really be set if you clicked an arrow.' Since T-6082, platforms.rs flex_way_ops_for marks the double's flipped track set, so her wrong-way click on lines 49 and 50 left it two-way after she fixed the stop. Reverses track-rules D5 and the T-6080 plan's flip line. Needs a plan.
@@ -644,11 +641,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 (rules review S4, ask a-2026-12-10-38): 'yes patch can go.' Wrong-way running costs 20 s per 450 m, numbers borrowed from other rules, and a 400 m reuse cap on game-laid crossovers patches its side effect. Price it from something real (a lower speed) and drop the cap. Needs a plan; rule wording to her with it.
   - Goal: Wrong-way running is priced from a real basis and the 400 m crossover reuse cap is gone
   - Other: notes/track-rules-review-2026-12-10.md S4
-- T-6127 [P2] {L:track-rework} {after:T-5834} Click a game-laid crossover to drop it
+- T-6127 [P2] {L:track-rework} Click a game-laid crossover to drop it
   - Context: Landing 2 of notes/T-5834-plan.md: after T-5834 stores each line's dropped crossover spots, the app gesture: while editing a line's stops, hovering a blueprint crossover the game laid for this line turns it red with the existing 'Remove crossover' tag, and a click drops it. About 50 min, Neon. Ack a-2026-12-11-9.
   - Goal: While editing stops, a player can click a game-laid crossover to drop it, and it stays dropped
-- T-6128 [P2] {L:track-rework} Real-save mend test fails on master (taking, 2026-12-11, agent t6128)
-  - Context: t5414_option_a_real_saves fails on master 2a4cfbd41; under T-6122 it showed an I2 stop-side break dropping tallinn-repro.save line 7, though every NYC and Tallinn line still runs. Diagnose first: same break on master, and since which landing. notes/T-6128.md
+- T-6128 [P3] {L:track-rework} Real-save mend test fails on master
+  - Context: The ignored test t5414_option_a_real_saves panics on drop (I2, tallinn-repro.save line 7, node 306) at every commit back to d73ae6055, so tonight's landings didn't cause it; line 7 is off its stop right after load, before any mend. Every NYC and Tallinn line still runs. Needs a fresh plan. notes/T-6128.md
   - Goal: t5414_option_a_real_saves passes, and tallinn-repro.save line 7 keeps its stop sides when dropped
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
