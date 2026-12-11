@@ -296,12 +296,14 @@ pub(super) fn effect_rows(rows: &[crate::track::world::LineImpact]) -> Vec<f64> 
 }
 
 impl TrackApi {
-    /// T-4949, T-4914, T-6111: the pairs a way change needs at the junctions it reaches.
+    /// T-4949, T-4914, T-6111, T-6146: the pairs a way change needs at the junctions it reaches.
     /// - Bundles: each track of `ops`' pieces whose way changes is paired at each of its ends with the ends across that
-    ///   `Auto` connects there (ways aside, as `convert_node` pairs: rank to rank onto a same-count 2+ piece, every end
-    ///   across onto singles or different-count pieces).
-    /// - Singles (T-4914): where One way moves a single track's join to the other track of a 2+ track piece across a
-    ///   converted node, move that end's pair to the partner/matching-way track on that piece too.
+    ///   `Auto` connects there (ways aside, as `convert_node` pairs: rank to rank onto a same-count 2+ piece, only its
+    ///   `branch_track` onto a single where the 2+ piece carries on, and every end across onto other different-count
+    ///   pieces).
+    /// - Singles (T-4914, T-6146): where One way moves a single track's join to the other track of a 2+ track piece across a
+    ///   converted node, move that end's pair to the partner/matching-way track on that piece too, except a non-linked
+    ///   single beside a piece that carries on (R12, R13: `beside_through`), which stays on its drawn track.
     pub(super) fn way_conns(&self, ops: &[Op]) -> Vec<Op> {
         let net = &self.w.net;
         let rh = net.right_hand;
@@ -367,6 +369,9 @@ impl TrackApi {
             }
             for &(_, edge, w, end_id, away, is_link) in moved_singles.iter().filter(|x| x.0 == node) {
                 if is_link && net.is_crossover_single(edge) {
+                    continue;
+                }
+                if !is_link && net.beside_through(edge << 1 | w as u32) {
                     continue;
                 }
                 let Some(mine_port) = p.find(edge, w as u32) else { continue };
@@ -514,13 +519,13 @@ pub(super) fn spread_ways(net: &crate::track::net::Network, set: &[(u32, u8, u8)
 }
 
 /// Single track `edge`'s data `d` set to run `dir` (`TrackRec::way`); the ends joined to a double's track move to
-/// the track that carries the set way (T-3137 C4).
+/// the track that carries the set way (T-3137 C4), except beside a piece that carries on (R12, R13).
 pub(super) fn set_way(net: &crate::track::net::Network, edge: u32, d: &mut EdgeData, dir: u8) {
     d.tracks.set_way(dir);
     if dir == 1 || dir == 2 {
         for end in 0..2u32 {
-            // T-4031: a loose end stays loose; T-4067: a linked one linked
-            if net.join_applies(edge << 1 | end) && !d.tracks.single_join(end as usize).apart() {
+            // T-4031: a loose end stays loose; T-4067: a linked one linked; T-6146: a non-linked single beside a continuing 2+ piece stays put
+            if net.join_applies(edge << 1 | end) && !d.tracks.single_join(end as usize).apart() && !net.beside_through(edge << 1 | end) {
                 let away = (dir == 1) == (end == 0);
                 d.tracks.set_join(end as usize, net.join_for_end(edge << 1 | end, away));
             }

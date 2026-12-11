@@ -580,8 +580,9 @@ fn t3137_flyover_legs_way_matches_their_flags() {
 // ---- T-3164: one-way single track no train can use
 
 /// Two single pieces meeting at a plain joint b, west (W) and east (E). Pointing into each other or
-/// away from each other flags b; one way through, or a station at b, does not. One-way branches off
-/// double track never flag a node, and bare ends never do.
+/// away from each other flags b; one way through, or a station at b, does not. A one-way branch off
+/// a through double flags its junction only where the track it meets can't feed its way (an unlinked
+/// branch, R13), and bare ends never do.
 #[test]
 fn t3164_one_way_pieces_no_train_can_use() {
     use crate::track::compile::{UNUSABLE_IN, UNUSABLE_OUT};
@@ -621,12 +622,15 @@ fn t3164_one_way_pieces_no_train_can_use() {
         assert_eq!(a.add_station(1, b, x, y, 200, "S".into()), 0, "{}", a.issues());
         assert_eq!(flag(&a), 0, "a station");
     }
-    // one-way branches off double track: either way, nothing is flagged
+    // T-6146: an unlinked branch off a through double meets only its side's track (north), so R58 flags the junction where that track can't feed its way.
     for right_hand in [true, false] {
         for way in [1, 2] {
             let a = network(right_hand, way);
             let net = &a.w.net;
-            assert!((0..net.node_count() as u32).filter(|&n| net.node_ok(n)).all(|n| net.node_unusable(n) == 0), "way {way}");
+            let j = node_near(&a, 3500.0, 0.0);
+            let want_flag = (right_hand && way == 1) || (!right_hand && way == 2);
+            assert_eq!(net.node_unusable(j) != 0, want_flag, "right_hand {right_hand}, way {way}");
+            assert!((0..net.node_count() as u32).filter(|&n| n != j && net.node_ok(n)).all(|n| net.node_unusable(n) == 0), "right_hand {right_hand}, way {way}");
         }
     }
 }

@@ -76,17 +76,13 @@ fn reroute_against_ways(net: &mut Network, changed: &mut Vec<u32>) {
     }
 }
 
-/// T-6111: whether `path` transitions between different within-port `pos` ranks of two same-count (2+) opposite pieces
-/// at an unconverted 3+-port node (a hidden Auto cross-track move that `auto_rank` now forbids on load).
-fn has_auto_cross_jump(net: &Network, path: &[crate::track::net::PathEntry]) -> bool {
+/// T-6111 / T-6146: whether `path` steps between two opposite pieces at an unconverted 3+-port node on an Auto move
+/// that `connector(.., false)` now refuses (a hidden cross-rank or branch-single switch).
+fn has_auto_off_track_step(net: &Network, path: &[crate::track::net::PathEntry]) -> bool {
     for w in path.windows(2) {
         let (e1, d1) = (crate::track::net::path_edge(w[0]), crate::track::net::path_dir(w[0]));
         let (e2, d2) = (crate::track::net::path_edge(w[1]), crate::track::net::path_dir(w[1]));
         if e1 == e2 || !net.edge_ok(e1) || !net.edge_ok(e2) {
-            continue;
-        }
-        let n1 = net.edge_recs[e1 as usize].n();
-        if n1 < 2 || n1 != net.edge_recs[e2 as usize].n() {
             continue;
         }
         let node = if d1 == 0 { net.edge_b[e1 as usize] } else { net.edge_a[e1 as usize] };
@@ -104,14 +100,18 @@ fn has_auto_cross_jump(net: &Network, path: &[crate::track::net::PathEntry]) -> 
         let (k1, k2) = (net.track(t1).key, net.track(t2).key);
         let (Some(s1), Some(s2)) = (net.edge_recs[e1 as usize].slot_of(k1), net.edge_recs[e2 as usize].slot_of(k2)) else { continue };
         let ends = net.node_ends(node);
-        let rank_of = |edge: u32, w: usize, slot: usize| {
-            let me = ends.iter().find(|x| x.edge == edge && x.w == w && x.slot == slot)?;
-            Some(ends.iter().filter(|x| x.at.port == me.at.port && x.at.pos < me.at.pos).count())
+        let at: Vec<_> = ends.iter().map(|x| x.at).collect();
+        let (Some(a), Some(b)) = (
+            ends.iter().position(|x| x.edge == e1 && x.w == w1 as usize && x.slot == s1 as usize),
+            ends.iter().position(|x| x.edge == e2 && x.w == w2 as usize && x.slot == s2 as usize),
+        ) else {
+            continue;
         };
-        if let (Some(r1), Some(r2)) = (rank_of(e1, w1 as usize, s1 as usize), rank_of(e2, w2 as usize, s2 as usize)) {
-            if r1 != r2 {
-                return true;
-            }
+        if at[a].loose || at[b].loose || at[a].linked || at[b].linked {
+            continue;
+        }
+        if !net.connector(node, p, &at, false)(a, b) {
+            return true;
         }
     }
     false
@@ -178,8 +178,8 @@ impl TrackApi {
                         .rail_lines()
                         .filter(|&l| {
                             self.w.net.check_line(l).is_err()
-                                && (has_auto_cross_jump(&self.w.net, self.w.net.line_path(l))
-                                    || self.w.net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| has_auto_cross_jump(&self.w.net, &b.path)))
+                                && (has_auto_off_track_step(&self.w.net, self.w.net.line_path(l))
+                                    || self.w.net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| has_auto_off_track_step(&self.w.net, &b.path)))
                         })
                         .collect();
                     if !self.w.net.drop_cross_pairs().is_empty() {

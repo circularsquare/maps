@@ -354,7 +354,8 @@ fn t4913_drawing_at_an_old_junction_keeps_its_moves() {
     a.w.net.edge_recs[s2 as usize].recs_mut()[0].join[0] = Join::Auto;
     as_old_save(&mut a);
     let old = moves(&a, j);
-    assert!(old.iter().any(|m| m.0 .0 == s2) && old.iter().filter(|m| m.1 .0 == s2).count() == 1 && old.len() == 5, "{old:?}");
+    // T-6146: `s2` beside the continuing double meets only its own track under Auto (4 moves, not 5).
+    assert!(old.iter().filter(|m| m.1 .0 == s2).count() == 1 && old.len() == 4, "{old:?}");
     assert_eq!(a.add_route(&ends(at_node(&a, j), free(500.0, -700.0)), &[], 2, false), 0, "{}", a.issues());
     let b = piece_to(&a, j, 500.0, -700.0);
     let now = moves(&a, j);
@@ -398,6 +399,77 @@ fn t4913_a_double_from_a_crossover_node_skips_its_single() {
     }
     assert!(!with(single_id).any(|o| mine.contains(&o)), "and not the crossover's single");
     assert!(moves(&a, n).iter().any(|m| m.0 .0 == b || m.1 .0 == b), "and it connects");
+}
+
+/// T-6146 (R13, node 623's shape): a double and a linked single leaving a node to the east; drawing a double into
+/// that node from the west pairs the two doubles rank to rank and pairs the single with only the one drawn track on
+/// its side of the continuing double, with I6 clean.
+#[test]
+fn t6146_a_double_drawn_past_a_branch_pairs_the_single_once() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let n = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, n), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, n), free(4000.0, 600.0)), &[], 1, false), 0, "{}", a.issues());
+    let east = piece_to(&a, n, 4000.0, 0.0);
+    let single = piece_to(&a, n, 4000.0, 600.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, n), free(0.0, -600.0)), &[], 2, false), 0, "{}", a.issues());
+    let west = piece_to(&a, n, 0.0, -600.0);
+    let ids = |p: u32| (0..a.w.net.edge_recs[p as usize].n()).map(|s| id_of(&a, p, s as usize, n)).collect::<Vec<u32>>();
+    let (mine, theirs, single_id) = (ids(west), ids(east), id_of(&a, single, 0, n));
+    let pairs = a.w.net.conns_at(n);
+    let with = |x: u32| pairs.iter().filter(move |&&(p, q)| p == x || q == x).map(move |&(p, q)| if p == x { q } else { p });
+    let ends = a.w.net.node_ends(n);
+    let rank_of = |id: u32| {
+        let me = ends.iter().find(|x| x.at.id == id).unwrap();
+        ends.iter().filter(|x| x.at.port == me.at.port && x.at.pos < me.at.pos).count()
+    };
+    for &m in &mine {
+        let on_east: Vec<u32> = with(m).filter(|o| theirs.contains(o)).collect();
+        assert_eq!(on_east.len(), 1, "each drawn track pairs with one track of east: {pairs:?}");
+        assert_eq!(rank_of(m), rank_of(on_east[0]), "drawn double pairs rank to rank with east: {pairs:?}");
+    }
+    let single_on_west: Vec<u32> = with(single_id).filter(|o| mine.contains(o)).collect();
+    assert_eq!(single_on_west.len(), 1, "single pairs with exactly one drawn track: {pairs:?}");
+    // Independently check real geometry: `single` runs north (+y), so the paired track of `west` must be the north
+    // one (looking along `node_heading`, `pos` grows left = `(-sin h, cos h)`, so north is +pos iff `cos h > 0`).
+    let north_rank = if a.w.net.node_heading[n as usize].cos() > 0.0 { 1 } else { 0 };
+    assert_eq!(rank_of(single_on_west[0]), north_rank, "single pairs with the north drawn track: {pairs:?}");
+    assert!(a.w.net.off_track_pairs(n).is_empty(), "I6 clean at junction: {:?}", a.w.net.off_track_pairs(n));
+}
+
+/// T-6146 (R13): a 2-port passing-loop end (double meeting single) keeps both pairs while it is a 2-port turnout;
+/// drawing a double onward beside the single makes the first double carry on, dropping the single's far-track pair
+/// so I6 stays clean and no undeletable lead is drawn.
+#[test]
+fn t6146_doubling_past_a_passing_loop_end_drops_far_pair() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(2000.0, 0.0), free(4000.0, 600.0)), &[], 1, false), 0, "{}", a.issues());
+    let n = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), at_node(&a, n)), &[], 2, false), 0, "{}", a.issues());
+    let west = piece(&a, node_near(&a, 0.0, 0.0), n);
+    let single = piece_to(&a, n, 4000.0, 600.0);
+    assert_eq!(a.w.net.joined_ends(single, 0, 0).len(), 2, "precondition: 2-port passing-loop end connects single to both tracks");
+    assert!(a.w.net.off_track_pairs(n).is_empty(), "2-port passing-loop end is I6 clean");
+
+    // Double onward east beside the single: `west` now carries on into `east`.
+    assert_eq!(a.add_route(&ends(at_node(&a, n), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let east = piece_to(&a, n, 4000.0, 0.0);
+    let single_id = id_of(&a, single, 0, n);
+    let west_ids: Vec<u32> = (0..2).map(|s| id_of(&a, west, s, n)).collect();
+    let pairs = a.w.net.conns_at(n);
+    let kept: Vec<u32> = west_ids.iter().copied().filter(|&w| pairs.contains(&(single_id.min(w), single_id.max(w)))).collect();
+    assert_eq!(kept.len(), 1, "far-track pair dropped once west carries on: {pairs:?}");
+    let ends = a.w.net.node_ends(n);
+    let rank_of = |id: u32| {
+        let me = ends.iter().find(|x| x.at.id == id).unwrap();
+        ends.iter().filter(|x| x.at.port == me.at.port && x.at.pos < me.at.pos).count()
+    };
+    let north_rank = if a.w.net.node_heading[n as usize].cos() > 0.0 { 1 } else { 0 };
+    assert_eq!(rank_of(kept[0]), north_rank, "kept track is the north track on single's side");
+    assert!(a.w.net.off_track_pairs(n).is_empty(), "I6 clean after doubling past loop end: {:?}", a.w.net.off_track_pairs(n));
+    let leads: Vec<_> = a.w.net.leads_at(&[west, east, single]).into_iter().filter(|l| l.node == n && (l.piece == single || l.single == single)).collect();
+    assert!(leads.is_empty(), "no lead on single at n: {leads:?}");
 }
 
 
@@ -957,8 +1029,9 @@ fn t4914_rebuild_keeps_converted_pairs() {
         let j = node_near(&a, 1500.0, 0.0);
         let w = piece(&a, node_near(&a, 0.0, 0.0), j);
         let b = piece_to(&a, j, 2500.0, 700.0);
-        let (w0, w1) = (id_of(&a, w, 0, j), id_of(&a, w, 1, j));
-        let want_mates = if from == 2 { vec![w0.min(w1), w0.max(w1)] } else { vec![w0] };
+        let w0 = id_of(&a, w, 0, j);
+        // T-6146: a single beside a continuing 4-track piece keeps only the outer track `w0` on its side (no hidden switch).
+        let want_mates = vec![w0];
         let check = |a: &TrackApi, what: &str| {
             assert_eq!(a.w.net.edge_recs[b as usize].n(), to, "{what}");
             for slot in 0..to as usize {
@@ -977,8 +1050,7 @@ fn t4914_rebuild_keeps_converted_pairs() {
         assert_eq!(a.rebuild_parts(&[b], &[], &[], 99.0, 0, to as i32), 0, "{}", a.issues());
         check(&a, &format!("{from} to {to} rebuilt"));
         let b_moves: Vec<_> = moves(&a, j).into_iter().filter(|m| m.0 .0 == b || m.1 .0 == b).collect();
-        let mut want_moves = if from == 2 { vec![((w, 1), (b, 0)), ((b, 0), (w, 0))] } else { vec![((b, 0), (w, 0))] };
-        want_moves.sort();
+        let want_moves = vec![((b, 0), (w, 0))];
         assert_eq!(b_moves, want_moves, "{from} to {to}: moves only onto the paired tracks");
         let mut c = api_rich();
         assert!(c.load(&a.save()));
@@ -1021,21 +1093,23 @@ fn t4914_oneway_moves_single_pair_at_converted_junction() {
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(a.save(), before, "undo restores old pair");
 
-    // 2. Unlinked (`Join::Auto`) single paired with only slot 0 (westbound) of 4 tracks (A B A B): One way eastbound moves its pair to slot 1 (partner, not slot 3).
+    // 2. T-6146 (R12, R13): beside a 4-track piece that carries on, an unlinked single stays on its drawn track when set one way.
     let (mut a, q) = four();
     assert_eq!(a.set_tracks_way(&[q, q], &[1, 2], &[WAY_AB, WAY_BA]), 0, "{}", a.issues());
     assert_eq!(a.add_route(&ends([2.0, q as f64, 1500.0, 0.0, 0.0], free(2500.0, 700.0)), &[], 1, false), 0, "{}", a.issues());
     let j = node_near(&a, 1500.0, 0.0);
     let w = piece(&a, node_near(&a, 0.0, 0.0), j);
     let s = piece_to(&a, j, 2500.0, 700.0);
-    let (sid, w0, w1) = (id_of(&a, s, 0, j), id_of(&a, w, 0, j), id_of(&a, w, 1, j));
+    let (sid, w0) = (id_of(&a, s, 0, j), id_of(&a, w, 0, j));
     let mut sd = a.w.net.edge_data(s).unwrap();
-    sd.tracks.set_join(if sd.a == j { 0 } else { 1 }, Join::Auto);
+    let sw = (sd.b == j) as usize;
+    sd.tracks.set_join(sw, Join::Auto);
     let mut conns: Vec<(u32, u32)> = a.w.net.conns_at(j).iter().copied().filter(|&(x, y)| x != sid && y != sid).collect();
     conns.push((sid.min(w0), sid.max(w0)));
     assert_eq!(a.run(Op::Batch(vec![Op::Edge { id: s, data: Some(sd) }, Op::Conns { node: j, conns }])), 0, "{}", a.issues());
     assert_eq!(a.set_edge_oneway(s, 1), 0, "{}", a.issues());
-    assert_eq!(mates(&a, s, 0, j), vec![w1], "pair moved to partner slot 1, not slot 3");
+    assert_eq!(mates(&a, s, 0, j), vec![w0], "unlinked single beside continuing 4-track piece stays on w0");
+    assert_eq!(a.w.net.end_join(s << 1 | sw as u32), Join::Auto, "join stays Auto");
 
     // 3. T-5219 (G3): A `Join::Link` single connected to an unlinked 4-track piece re-pairs to its partner when
     // One way reverses it (matching 2-track pieces); when the 4-track end itself is explicitly linked, it stays pinned.

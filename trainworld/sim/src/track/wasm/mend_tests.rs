@@ -876,3 +876,184 @@ fn t6145_her_moigu_curve_split() {
     eprintln!("T6145 e{host} split worst_move={worst_move:.5} m, i3=0");
     assert!(worst_move < 0.01, "T6145: centre-line moved {worst_move:.5} m");
 }
+
+/// T-6146: Anita's 12-11 Helsinki day-107 save drops hidden single-to-double far-track pairs on load (nodes 402, 458,
+/// 460, 623), keeps passing-loop ends (404, 408, 417, 419) paired with both tracks, mends any line that stepped over
+/// a dropped pair (none stopped), leaves no I1/I2/I5/I6 breaks, and drops nothing on reload of its own save.
+/// `T6146_SAVE` names the save (default: `artifacts/trainworld/scratch/t6146/fetched/her-helsinki-day-107.save`,
+/// falling back to `C:/Users/anita/Downloads/trainsworld-helsinki-day-107.save`).
+/// `python trainworld/tools/agent_cargo.py test t6146_her_day107_branch_singles -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn t6146_her_day107_branch_singles() {
+    use crate::track::tracks::Side;
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let path = std::env::var("T6146_SAVE").unwrap_or_else(|_| {
+        let fetched = format!("{root}/../../../artifacts/trainworld/scratch/t6146/fetched/her-helsinki-day-107.save");
+        if std::path::Path::new(&fetched).exists() {
+            fetched
+        } else {
+            "C:/Users/anita/Downloads/trainsworld-helsinki-day-107.save".into()
+        }
+    });
+    let (level, raw) = save_net(&path).unwrap_or_else(|| panic!("T6146: no save at {path}"));
+    let c = TrackApi::convert_save_frame(&raw, 2);
+    let bytes = if c.is_empty() { raw } else { c };
+    let (raw_net_bytes, _) = super::saves::split_eras(&bytes);
+    let mut before_net = crate::track::save::decode_at(raw_net_bytes, level).expect("decode before load");
+    before_net.touch_all();
+    let t = before_net.take_touch();
+    before_net.derive(&t);
+    let before_conns: Vec<Vec<(u32, u32)>> = (0..before_net.node_count() as u32).map(|n| before_net.conns_at(n).to_vec()).collect();
+    let before_off: Vec<Vec<(u32, u32)>> = (0..before_net.node_count() as u32).map(|n| before_net.off_track_pairs(n)).collect();
+    let before_edges = before_net.edge_count();
+    let before_paths: Vec<(u32, String, Vec<crate::track::net::PathEntry>, Vec<crate::track::net::PathEntry>)> = (0..before_net.line_count() as u32)
+        .filter(|&l| before_net.line_ok(l) && before_net.line_bus[l as usize].is_none() && before_net.line_ferry[l as usize].is_none())
+        .map(|l| {
+            let fwd = before_net.line_path(l).to_vec();
+            let back = before_net.line_back.get(l as usize).and_then(|b| b.as_ref()).map_or(vec![], |b| b.path.clone());
+            (l, before_net.line_name[l as usize].clone(), fwd, back)
+        })
+        .collect();
+
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_load_level(level);
+    assert!(a.load(&bytes), "{path} loads");
+    let net = &a.w.net;
+
+    // Every dropped pair was in `before_net.off_track_pairs(n)`.
+    let mut dropped_nodes = vec![];
+    for (n, was) in before_conns.iter().enumerate() {
+        let n = n as u32;
+        if !net.node_ok(n) {
+            continue;
+        }
+        let now = net.conns_at(n);
+        let gone: Vec<(u32, u32)> = was.iter().copied().filter(|p| !now.contains(p)).collect();
+        if !gone.is_empty() {
+            eprintln!("T6146 node {n}: dropped {} pairs {gone:?} (kept {})", gone.len(), now.len());
+            dropped_nodes.push((n, gone.clone()));
+            for pr in &gone {
+                assert!(before_off[n as usize].contains(pr), "T6146 node {n}: dropped pair {pr:?} not in off_track_pairs {:?}", before_off[n as usize]);
+            }
+        }
+    }
+
+    // Print which lines stepped over a dropped pair and what the mend laid.
+    let mut dropped_set = std::collections::HashSet::new();
+    for (n, gone) in &dropped_nodes {
+        for &pr in gone {
+            dropped_set.insert((*n, pr));
+        }
+    }
+    let uses_dropped = |path: &[crate::track::net::PathEntry]| -> Vec<u32> {
+        let mut hit = vec![];
+        for w in path.windows(2) {
+            let (e1, d1) = (crate::track::net::path_edge(w[0]), crate::track::net::path_dir(w[0]));
+            let (e2, d2) = (crate::track::net::path_edge(w[1]), crate::track::net::path_dir(w[1]));
+            if e1 == e2 || !before_net.edge_ok(e1) || !before_net.edge_ok(e2) {
+                continue;
+            }
+            let n1 = if d1 == 0 { before_net.edge_b[e1 as usize] } else { before_net.edge_a[e1 as usize] };
+            let n2 = if d2 == 0 { before_net.edge_a[e2 as usize] } else { before_net.edge_b[e2 as usize] };
+            if n1 != n2 {
+                continue;
+            }
+            let (Some(t1), Some(t2)) = (before_net.entry_track(w[0]), before_net.entry_track(w[1])) else { continue };
+            let (w1, w2) = (if d1 == 0 { 1 } else { 0 }, if d2 == 0 { 0 } else { 1 });
+            let (id1, id2) = (before_net.track(t1).end[w1], before_net.track(t2).end[w2]);
+            if id1 != 0 && id2 != 0 && dropped_set.contains(&(n1, (id1.min(id2), id1.max(id2)))) {
+                hit.push(n1);
+            }
+        }
+        hit.sort_unstable();
+        hit.dedup();
+        hit
+    };
+    for (l, name, fwd, back) in &before_paths {
+        let mut nodes = uses_dropped(fwd);
+        nodes.extend(uses_dropped(back));
+        nodes.sort_unstable();
+        nodes.dedup();
+        if !nodes.is_empty() {
+            eprintln!("T6146 line {l} ({name}) stepped over dropped pair at nodes {nodes:?}, broken={}", net.line_broken[*l as usize]);
+        }
+    }
+    let new_crossovers: Vec<u32> = (before_edges as u32..net.edge_count() as u32)
+        .filter(|&e| net.edge_ok(e) && net.is_crossover_single(e))
+        .collect();
+    eprintln!("T6146 mended={:?} stopped_links={:?} new_crossovers={new_crossovers:?}", a.load_mended(), a.load_stopped_links());
+
+    // Branch nodes 402, 458, 460, 623: each single keeps one pair onto the through double; at 402/458/460, the join's track.
+    for n in [402u32, 458, 460, 623] {
+        let p = &net.node_ports[n as usize];
+        let ends = net.node_ends(n);
+        let pairs = net.conns_at(n);
+        for s in ends.iter().filter(|e| net.edge_tracks[e.edge as usize] == 1) {
+            let ps = s.at.port as usize;
+            for q in 0..p.n as usize {
+                if p.side[q] == p.side[ps] {
+                    continue;
+                }
+                let eq = p.end[q] >> 1;
+                if net.edge_tracks[eq as usize] < 2 {
+                    continue;
+                }
+                let carries_on = (0..p.n as usize).any(|r| r != ps && p.side[r] == p.side[ps] && net.edge_tracks[(p.end[r] >> 1) as usize] == net.edge_tracks[eq as usize]);
+                if !carries_on {
+                    continue;
+                }
+                let met: Vec<_> = ends
+                    .iter()
+                    .filter(|t| t.at.port as usize == q && pairs.contains(&(s.at.id.min(t.at.id), s.at.id.max(t.at.id))))
+                    .collect();
+                assert_eq!(met.len(), 1, "T6146 node {n} single e{} onto double e{eq}: expected 1 pair, got {}", s.edge, met.len());
+                if matches!(n, 402 | 458 | 460) {
+                    if let Some(side) = net.end_join(p.end[ps]).side() {
+                        let o = p.end[q];
+                        let m = net.edge_tracks[eq as usize] as usize;
+                        let want_slot = if (side == Side::Left) == (o & 1 == 1) { 0 } else { m - 1 };
+                        assert_eq!(met[0].slot, want_slot, "T6146 node {n} single e{} kept wrong slot on e{eq}", s.edge);
+                    }
+                    let leads: Vec<_> = net.leads_at(&[s.edge, eq]).into_iter().filter(|l| l.node == n && l.single == s.edge).collect();
+                    assert!(leads.is_empty(), "T6146 node {n} single e{} still has drawn lead: {leads:?}", s.edge);
+                }
+            }
+        }
+    }
+
+    // Passing-loop ends 404, 408, 417, 419 keep both pairs.
+    for n in [404u32, 408, 417, 419] {
+        let ends = net.node_ends(n);
+        let pairs = net.conns_at(n);
+        let single = ends.iter().find(|e| net.edge_tracks[e.edge as usize] == 1).unwrap();
+        let met = ends
+            .iter()
+            .filter(|t| net.edge_tracks[t.edge as usize] >= 2 && pairs.contains(&(single.at.id.min(t.at.id), single.at.id.max(t.at.id))))
+            .count();
+        assert_eq!(met, 2, "T6146 passing-loop node {n} should keep both pairs, got {met}");
+    }
+
+    let stopped_links = a.load_stopped_links();
+    assert!(stopped_links.is_empty(), "T6146: load_stopped_links non-empty: {stopped_links:?}");
+
+    let breaks = load_breaks(&a);
+    assert!(breaks.is_empty(), "T6146: I1/I2/I5 breaks on her day-107 save: {breaks:?}");
+    let i6: Vec<(u32, Vec<(u32, u32)>)> = (0..net.node_count() as u32)
+        .filter(|&n| net.node_ok(n))
+        .map(|n| (n, net.off_track_pairs(n)))
+        .filter(|(_, bad)| !bad.is_empty())
+        .collect();
+    assert!(i6.is_empty(), "T6146: I6 off_track_pairs after load: {i6:?}");
+
+    // Reloading its own save drops nothing.
+    let saved = a.save();
+    let mut b = TrackApi::new(-73.985, 40.758, true);
+    assert!(b.load(&saved), "T6146 reloaded save loads");
+    assert_eq!(b.w.net.node_count(), a.w.net.node_count());
+    for n in 0..a.w.net.node_count() as u32 {
+        if a.w.net.node_ok(n) && b.w.net.node_ok(n) {
+            assert_eq!(b.w.net.conns_at(n), a.w.net.conns_at(n), "T6146 reload changed conns at node {n}");
+        }
+    }
+}

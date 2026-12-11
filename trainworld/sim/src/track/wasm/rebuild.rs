@@ -760,6 +760,10 @@ fn keep_rebuild_conns(net: &Network, ops: &mut Vec<Op>) {
             }
             new_conns.sort_unstable();
             new_conns.dedup();
+            if let Some(p) = p {
+                let ends: Vec<_> = net.node_ends_with(node, |e, w| reps.iter().find(|r| r.orig == e && r.w == w).map(|r| r.new.as_slice())).into_iter().map(|x| x.at).collect();
+                net.keep_on_track(p, &ends, &mut new_conns);
+            }
             if let Some(i) = existing_idx {
                 ops[i] = Op::Conns { node, conns: new_conns };
             } else {

@@ -301,7 +301,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   straight into; carrying straight on as single track, it stays on its line (T-3209). Where double track's tracks
   connect across the node only to single track not drawn onto one of its tracks (the old automatic merge), they meet
   that track's line. A two-way single drawn onto one track that the compile also connects to the double's other
-  track has that move listed as a lead (`TrackApi::track_rows`), drawn as a short crossover. Single track with a base
+  track has that move listed as a lead (`TrackApi::track_rows`), drawn as a turnout lead, only where the double ends
+  there (a passing loop's end); where it carries on, the single meets one track. Single track with a base
   offset is drawn at it all along, and where it meets single track on another line across a node, meets it at the
   node's point. Ends are drawn at the node's point: a track end's place across the node (rank spacing included) is for
   crossing tests only.
@@ -337,7 +338,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   round (`TrackApi::set_edge_oneway`, free, one undo step, 0 to 3; `edge_oneway` gives the set value,
   `edge_infer` the run's own way, `edge_way` and `oneway_edges` the way, `join_edges` the joins that count);
   it also moves the piece's joins that count to the double track that carries a set way 1 or 2
-  (`join_applies`, `join_for`), so the map agrees with the way. **A set way spreads** (T-3957, the T-3662 fix,
+  (`join_applies`, `join_for`), except a single not linked by hand beside a piece that carries on past the junction,
+  which stays on the track it is drawn onto (T-6146), so the map agrees with the way. **A set way spreads** (T-3957, the T-3662 fix,
   `spread_ways` in wasm/oneway.rs): every piece of the run, out to the nearest branch points (`Network::track_trace`:
   through nodes where just two pieces with as many tracks meet, stations included, never into a crossover; a ring
   with none is set all round), takes it too, turned for a piece walked the other way; pieces asked for in the same

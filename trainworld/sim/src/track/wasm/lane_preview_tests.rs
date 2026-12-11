@@ -655,7 +655,7 @@ fn t6081_quad_onto_two_doubles_keeps_their_rails_put() {
 
 /// T-6111: two side-by-side doubles at a loose node (T-6081 shape): a double drawn into the middle window pairs with
 /// one inner track of each double; `off_track_pairs` is empty (no I6) and reloading at the current level or at an old
-/// level (`TRACK_FOR_TRACK_LEVEL - 1`) keeps `conns_at(far)` unchanged.
+/// level (`BRANCH_TRACK_LEVEL - 1`) keeps `conns_at(far)` unchanged.
 #[test]
 fn t6111_loose_node_side_by_side_doubles_survive_reload() {
     let mut a = straight(4, 2000.0, &[(1600.0, "St")]).a;
@@ -684,7 +684,7 @@ fn t6111_loose_node_side_by_side_doubles_survive_reload() {
     let (fx, fy) = (a.w.net.node_x[far as usize], a.w.net.node_y[far as usize]);
     let saved = a.save();
     let mut reloaded = vec![];
-    for lvl in [crate::track::save::LEVEL, crate::track::save::TRACK_FOR_TRACK_LEVEL - 1] {
+    for lvl in [crate::track::save::LEVEL, crate::track::save::BRANCH_TRACK_LEVEL - 1] {
         let mut b = TrackApi::new(0.0, 0.0, true);
         b.set_load_level(lvl);
         assert!(b.load(&saved), "load at level {lvl}");

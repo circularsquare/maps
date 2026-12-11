@@ -34,27 +34,38 @@ fn scene(right_hand: bool) -> Scene {
         assert_eq!(a.add_route(&ends(at_node(&a, from), free(2000.0 * (k + 1) as f64, 0.0)), &[], 2, false), 0, "{}", a.issues());
     }
     let [w, x, m, y, e] = [0, 1, 2, 3, 4].map(|k| node_near(&a, 2000.0 * k as f64, 0.0));
-    assert_eq!(a.add_route(&ends(at_node(&a, x), at_node(&a, y)), &[4000.0, 400.0, 0.0, 0.0], 1, false), 0, "{}", a.issues());
+    let bow_y = if right_hand { 400.0 } else { -400.0 };
+    assert_eq!(a.add_route(&ends(at_node(&a, x), at_node(&a, y)), &[4000.0, bow_y, 0.0, 0.0], 1, false), 0, "{}", a.issues());
     for n in [w, e] {
         let (px, py) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
         assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
     }
     let bypass = piece(&a, x, y, 1);
     assert_eq!(a.set_edge_oneway(bypass, 3), 0, "{}", a.issues());
-    // T-5121: single off double connects only to its picked track; connect bypass to both double tracks at X and Y so both lines can detour over it
-    for n in [x, y] {
-        let mut conns = a.w.net.conns_at(n).to_vec();
-        let bid = a.w.net.node_ends(n).into_iter().find(|e| e.edge == bypass).unwrap().at.id;
-        let bside = a.w.net.node_ports[n as usize].side[a.w.net.node_ports[n as usize].find(bypass, u32::from(a.w.net.edge_b[bypass as usize] == n)).unwrap()];
-        for e in a.w.net.node_ends(n) {
-            if e.edge != bypass && a.w.net.node_ports[n as usize].side[e.at.port as usize] != bside {
-                conns.push((bid.min(e.at.id), bid.max(e.at.id)));
-            }
-        }
-        assert_eq!(a.run(Op::Conns { node: n, conns }), 0, "{}", a.issues());
-    }
     let (xm, my) = (piece(&a, x, m, 2), piece(&a, m, y, 2));
     Scene { a, w, e, xm, my, bypass }
+}
+
+/// T-6146: the bypass meets one track; crossovers on W - X and Y - E plus two-way approaches carry the other direction.
+fn scene_with_crossovers(right_hand: bool) -> Scene {
+    let mut s = scene(right_hand);
+    let x = s.a.w.net.end_node(s.xm, 0);
+    let y = s.a.w.net.end_node(s.my, 1);
+    let (wx, ye) = (piece(&s.a, s.w, x, 2), piece(&s.a, y, s.e, 2));
+    for (edge, x1, x2) in [(wx, 1000.0, 1200.0), (ye, 6800.0, 7000.0)] {
+        s.a.set_route_join(&[x1, 2.0, x2, -2.0]);
+        assert_eq!(s.a.add_route(&ends([2.0, edge as f64, x1, 2.0, 0.0], [2.0, edge as f64, x2, -2.0, 0.0]), &[], 1, false), 0, "{}", s.a.issues());
+        let (n1, n2) = (node_near(&s.a, x1, 0.0), node_near(&s.a, x2, 0.0));
+        s.a.set_route_join(&[x1, -2.0, x2, 2.0]);
+        assert_eq!(s.a.add_route(&ends(at_node(&s.a, n1), at_node(&s.a, n2)), &[], 1, false), 0, "{}", s.a.issues());
+    }
+    s.a.set_route_join(&[]);
+    let (x_in, y_out) = (piece(&s.a, node_near(&s.a, 1200.0, 0.0), x, 2), piece(&s.a, y, node_near(&s.a, 6800.0, 0.0), 2));
+    for app in [x_in, y_out] {
+        let west_s = slot(&s.a, app, WAY_BA);
+        assert_eq!(s.a.set_tracks_way(&[app], &[west_s], &[3]), 0, "{}", s.a.issues());
+    }
+    s
 }
 
 fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
@@ -165,6 +176,83 @@ fn t6111_a_track_reversed_past_a_junction_pairs_rank_to_rank() {
     }
 }
 
+/// T-6146 (R13): reversing or making two-way the far track of W - X past an unlinked bypass branch at X (both `Auto`
+/// and `Join::Left`) reaches `branch_track` through `way_conns` -> `connector(.., false)` and leaves the bypass paired
+/// with only the one track of W - X it was drawn on; no compiled move or lead connects the far track to the bypass,
+/// I6 stays clean, and undo gives back every byte.
+#[test]
+fn t6146_a_track_reversed_past_a_branch_keeps_the_single_on_its_track() {
+    use crate::track::tracks::Join;
+    for rh in [true, false] {
+        let side_join = if rh { Join::Left } else { Join::Right };
+        for join in [Join::Auto, side_join] {
+            let Scene { mut a, w, xm, bypass, .. } = scene(rh);
+            let x = a.w.net.end_node(xm, 0);
+            let wx = piece(&a, w, x, 2);
+            let bid = a.w.net.edge_recs[bypass as usize].recs()[0].end[0];
+            let paired_wx = |a: &TrackApi| -> Vec<usize> {
+                (0..2)
+                    .filter(|&s| {
+                        let oid = a.w.net.edge_recs[wx as usize].recs()[s].end[1];
+                        a.w.net.conns_at(x).contains(&(bid.min(oid), bid.max(oid)))
+                    })
+                    .collect()
+            };
+            let initial = paired_wx(&a);
+            assert_eq!(initial.len(), 1, "drawn onto one track of W-X (rh {rh}): {initial:?}");
+            let met = initial[0];
+            let other = 1 - met;
+            // Clear Join::Link so Auto's connector reaches `off_track` -> `branch_track`.
+            let mut bd = a.w.net.edge_data(bypass).unwrap();
+            bd.tracks.recs_mut()[0].join[0] = join;
+            assert_eq!(a.run(Op::Edge { id: bypass, data: Some(bd) }), 0, "{}", a.issues());
+            assert_ne!(a.w.net.end_join(bypass << 1), Join::Link, "reaches branch_track (rh {rh}, {join:?})");
+            // Stop rule: Auto (`branch_track`) must agree with T-5121's drawn track `met`.
+            {
+                let net = &a.w.net;
+                let p = &net.node_ports[x as usize];
+                let ends = net.node_ends(x);
+                let at: Vec<_> = ends.iter().map(|e| e.at).collect();
+                let auto = net.connector(x, p, &at, false);
+                let bi = ends.iter().position(|e| e.edge == bypass).unwrap();
+                let auto_wx: Vec<usize> = (0..2)
+                    .filter(|&s| auto(bi, ends.iter().position(|e| e.edge == wx && e.slot == s).unwrap()))
+                    .collect();
+                assert_eq!(auto_wx, vec![met], "branch_track matches T-5121's pair (rh {rh}, {join:?})");
+            }
+            let other_key = a.w.net.edge_recs[wx as usize].recs()[other].key;
+            let before = a.save();
+            let check = |a: &TrackApi, step: &str| {
+                assert_eq!(paired_wx(a), vec![met], "{step}: bypass keeps only its drawn track (rh {rh}, {join:?})");
+                assert_eq!(a.w.net.joined_ends(bypass, 0, 0), vec![(wx, 1, met)], "{step}: joined_ends sees only the drawn track (rh {rh}, {join:?})");
+                let p = &a.w.net.node_ports[x as usize];
+                let nt = a.w.net.node_compiled(x);
+                for &(ia, ib) in &nt.moves {
+                    let (ea, eb) = (nt.ends[ia as usize], nt.ends[ib as usize]);
+                    let (pa, pb) = (p.end[ea.port as usize] >> 1, p.end[eb.port as usize] >> 1);
+                    let is_other = |e: u32, t: crate::track::compile::TrackId| e == wx && a.w.net.track(t).key == other_key;
+                    assert!(
+                        !((is_other(pa, ea.track) && pb == bypass) || (pa == bypass && is_other(pb, eb.track))),
+                        "{step}: no compiled move between W-X's far track and bypass (rh {rh}, {join:?})"
+                    );
+                }
+                let leads: Vec<_> = a.w.net.leads_at(&[wx, xm, bypass]).into_iter().filter(|l| l.node == x && (l.piece == bypass || l.single == bypass)).collect();
+                assert!(leads.is_empty(), "{step}: no lead on bypass at X (rh {rh}, {join:?}): {leads:?}");
+                assert!(a.w.net.off_track_pairs(x).is_empty(), "{step}: I6 clean at X (rh {rh}, {join:?})");
+            };
+            let cur = a.w.net.slot_ways(wx)[other];
+            let rev = if cur == WAY_AB { WAY_BA } else { WAY_AB };
+            assert_eq!(a.set_tracks_way(&[wx], &[other as u8], &[rev]), 0, "{}", a.issues());
+            check(&a, "reversed");
+            assert_eq!(a.set_tracks_way(&[wx], &[other as u8], &[3]), 0, "{}", a.issues());
+            check(&a, "two-way");
+            assert_eq!(a.undo(), 0, "{}", a.issues());
+            assert_eq!(a.undo(), 0, "{}", a.issues());
+            assert_eq!(a.save(), before, "undone exactly (rh {rh}, {join:?})");
+        }
+    }
+}
+
 /// With the bypass pinned one way east, the westbound track reversed leaves the line no way back: refused naming
 /// it, nothing changed.
 #[test]
@@ -235,7 +323,7 @@ fn t4038_a_station_on_the_segment_takes_its_platforms_by_slot() {
 #[test]
 fn t4038_own_ways_survive_a_save_and_load() {
     for rh in [true, false] {
-        let Scene { mut a, w, e, xm, my, .. } = scene(rh);
+        let Scene { mut a, w, e, xm, my, .. } = scene_with_crossovers(rh);
         let (east, west) = (line(&mut a, &[w, e]), line(&mut a, &[e, w]));
         let (sw, se) = (slot(&a, xm, WAY_BA), slot(&a, xm, WAY_AB));
         for set in [vec![(sw, WAY_AB)], vec![(se, WAY_BA)], vec![(se, 3)]] {
@@ -970,7 +1058,7 @@ fn t6111_old_clip_with_full_x_pastes_rank_to_rank() {
     // An old build's clip bytes (same format as `clip`, without running a current-build edit on the injected full X).
     let clip = a.save();
     let mut b = api(true);
-    assert_eq!(b.paste(&clip, crate::track::save::TRACK_FOR_TRACK_LEVEL - 1), 0, "{}", b.issues());
+    assert_eq!(b.paste(&clip, crate::track::save::BRANCH_TRACK_LEVEL - 1), 0, "{}", b.issues());
     let px = node_near(&b, xx, xy);
     assert!(b.w.net.off_track_pairs(px).is_empty(), "pasted old clip has no off_track_pairs");
     let double_pairs = b

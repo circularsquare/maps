@@ -224,6 +224,17 @@ fn single_bypass_line() -> (TrackApi, u32, [u32; 4], u32, Vec<u32>) {
     let mut t = TrackApi::new(-73.985, 40.758, true);
     t.set_cash(1e9);
     t.w = w;
+    // T-6146: bypass ends linked as drawn (an unlinked single on the centre line is a pre-join shape).
+    assert!(super::conns_tests::convert(&mut t, ja));
+    assert!(super::conns_tests::convert(&mut t, jb));
+    let mut ops = vec![];
+    for (e, n) in [(d1, ja), (d3, jb)] {
+        let mut d = t.w.net.edge_data(e).unwrap();
+        let w_end = (d.b == n) as usize;
+        d.tracks.set_join(w_end, crate::track::tracks::Join::Link);
+        ops.push(Op::Edge { id: e, data: Some(d) });
+    }
+    assert_eq!(t.run(Op::Batch(ops)), 0, "{}", t.issues());
     let l = t.new_line_id();
     assert_eq!(t.set_line_with_trains(l, &[a, b], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
     (t, l, [a, x1, x2, b], far, vec![d1, far, d3])
@@ -879,6 +890,28 @@ fn t6022_unreachable_waypoint_breaks_line() {
     a.w.net.line_vias[l as usize].clear();
 }
 
+/// T-6146: lay real crossovers + two-way south approaches on `a - ja` and `jb - b` so westbound trains can reach a
+/// south-side bypass off a continuing double without hidden switches.
+fn add_bypass_crossovers(t: &mut TrackApi, a_ja: u32, jb_b: u32, ja: u32, jb: u32) {
+    use crate::track::wasm::test_util::{at_node, ends, node_near};
+    for (e, x1, x2) in [(a_ja, 300.0, 500.0), (jb_b, 5500.0, 5700.0)] {
+        t.set_route_join(&[x1, 2.0, x2, -2.0]);
+        assert_eq!(t.add_route(&ends([2.0, e as f64, x1, 2.0, 0.0], [2.0, e as f64, x2, -2.0, 0.0]), &[], 1, false), 0, "{}", t.issues());
+        let (n1, n2) = (node_near(t, x1, 0.0), node_near(t, x2, 0.0));
+        t.set_route_join(&[x1, -2.0, x2, 2.0]);
+        assert_eq!(t.add_route(&ends(at_node(t, n1), at_node(t, n2)), &[], 1, false), 0, "{}", t.issues());
+    }
+    t.set_route_join(&[]);
+    let (n500, n5500) = (node_near(t, 500.0, 0.0), node_near(t, 5500.0, 0.0));
+    for (m, n) in [(n500, ja), (jb, n5500)] {
+        let app = (0..t.w.net.edge_count() as u32)
+            .find(|&e| t.w.net.edge_ok(e) && t.w.net.edge_a[e as usize] == m && t.w.net.edge_b[e as usize] == n && t.w.net.edge_tracks[e as usize] == 2)
+            .unwrap();
+        let south_s = t.w.net.slot_ways(app).iter().position(|&w| w == crate::track::compile::WAY_AB).unwrap() as u8;
+        assert_eq!(t.set_tracks_way(&[app], &[south_s], &[3]), 0, "{}", t.issues());
+    }
+}
+
 /// T-6022 (Opus fix 1): on a runs-once line, a live `run == 1` waypoint either moves onto run 0 when run 0 can pass it
 /// or the edit is refused; a track edit that breaks lap 1 breaks the line rather than running one-way past it.
 #[test]
@@ -891,12 +924,18 @@ fn t6022_runs_once_moves_or_refuses_return_via() {
     let c = node(&mut w, 6800.0, 1500.0, 0);
     let p1 = node(&mut w, 2000.0, -1000.0, 0);
     let p2 = node(&mut w, 4000.0, -1000.0, 0);
-    edge(&mut w, a, ja, &[], 0).unwrap();
+    let a_ja = edge(&mut w, a, ja, &[], 0).unwrap();
     edge(&mut w, ja, jb, &[], 0).unwrap();
-    edge(&mut w, jb, b, &[], 0).unwrap();
+    let jb_b = edge(&mut w, jb, b, &[], 0).unwrap();
     let d1 = single_edge(&mut w, ja, p1, &[(1500.0, 0.0), (1500.0, -1000.0)]);
     let pass = single_edge(&mut w, p1, p2, &[]);
     let d3 = single_edge(&mut w, p2, jb, &[(4500.0, -1000.0), (4500.0, 0.0)]);
+    // T-6146: bypass lies on the double's centre line past RANK_D; record its south (eastbound) side joins as drawn.
+    for (e, end, join) in [(d1, 0, crate::track::tracks::Join::Right), (d3, 1, crate::track::tracks::Join::Left)] {
+        let mut d = w.net.edge_data(e).unwrap();
+        d.tracks.recs_mut()[0].join[end] = join;
+        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+    }
     edge(&mut w, b, c, &[(6800.0, 0.0)], 0).unwrap();
     edge(&mut w, c, a, &[(6800.0, 8000.0), (-800.0, 8000.0), (-800.0, 0.0)], 0).unwrap();
     for n in [a, b, c] {
@@ -905,6 +944,7 @@ fn t6022_runs_once_moves_or_refuses_return_via() {
     let mut t = TrackApi::new(-73.985, 40.758, true);
     t.set_cash(1e9);
     t.w = w;
+    add_bypass_crossovers(&mut t, a_ja, jb_b, ja, jb);
     assert_eq!(t.set_edges_oneway(&[d1, pass, d3], &[1, 1, 1]), 0, "{}", t.issues());
 
     // 1. Unpaired 1-way eastbound waypoint on run 1 of CCW loop [C, B, A, C]: making it one-way (CCW only) is refused.
@@ -950,12 +990,22 @@ fn t6022_one_way_by_track_loop_with_forward_via_stays_running() {
     let c = node(&mut w, 6800.0, 1500.0, 0);
     let p1 = node(&mut w, 2000.0, -1000.0, 0);
     let p2 = node(&mut w, 4000.0, -1000.0, 0);
-    edge(&mut w, a, ja, &[], 0).unwrap();
+    let a_ja = edge(&mut w, a, ja, &[], 0).unwrap();
     edge(&mut w, ja, jb, &[], 0).unwrap();
-    edge(&mut w, jb, b, &[], 0).unwrap();
-    single_edge(&mut w, ja, p1, &[(1500.0, 0.0), (1500.0, -1000.0)]);
+    let jb_b = edge(&mut w, jb, b, &[], 0).unwrap();
+    let d1 = single_edge(&mut w, ja, p1, &[(1500.0, 0.0), (1500.0, -1000.0)]);
     let pass = single_edge(&mut w, p1, p2, &[]);
-    single_edge(&mut w, p2, jb, &[(4500.0, -1000.0), (4500.0, 0.0)]);
+    let d3 = single_edge(&mut w, p2, jb, &[(4500.0, -1000.0), (4500.0, 0.0)]);
+    // T-6146: bypass lies on the double's centre line past RANK_D; record its south (eastbound) side joins as drawn,
+    // pinned two-way so the side joins don't infer one-way.
+    for (e, end) in [(d1, Some((0, crate::track::tracks::Join::Right))), (pass, None), (d3, Some((1, crate::track::tracks::Join::Left)))] {
+        let mut d = w.net.edge_data(e).unwrap();
+        d.tracks.recs_mut()[0].way = 3;
+        if let Some((k, join)) = end {
+            d.tracks.recs_mut()[0].join[k] = join;
+        }
+        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+    }
     edge(&mut w, b, c, &[(6800.0, 0.0)], 0).unwrap();
     let arc = single_edge(&mut w, c, a, &[(6800.0, 8000.0), (-800.0, 8000.0), (-800.0, 0.0)]);
     for n in [a, b, c] {
@@ -964,6 +1014,7 @@ fn t6022_one_way_by_track_loop_with_forward_via_stays_running() {
     let mut t = TrackApi::new(-73.985, 40.758, true);
     t.set_cash(1e9);
     t.w = w;
+    add_bypass_crossovers(&mut t, a_ja, jb_b, ja, jb);
 
     let l = t.new_line_id();
     assert_eq!(t.set_line_with_trains(l, &[a, b, c, a], 6, 4, 2, 30.0, 180.0, 0, 0, "CW".into()), 0, "{}", t.issues());

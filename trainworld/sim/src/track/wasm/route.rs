@@ -2004,6 +2004,8 @@ impl TrackApi {
                 }
             }
             pairs.extend(added);
+            let at_ends: Vec<_> = at.iter().map(|&(x, _, _, _)| crate::track::net::conns::EndAt { port: x.port, pos: x.pos as f32, id: x.id, loose: x.loose, linked: x.onto }).collect();
+            net.keep_on_track(&net.node_ports[m.node as usize], &at_ends, &mut pairs);
             conns.push((m.node, pairs));
         }
         let mut laid: Vec<(u32, EdgeData)> = vec![];
@@ -2025,14 +2027,12 @@ impl TrackApi {
             // a piece the edit lays or changes, split by none of it: its own records take the ids (later ops keep them)
             if !split.contains(&e) && ops.iter().any(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == e)) {
                 for o in ops.iter_mut() {
-                    if let Op::Edge { id, data: Some(od) } = o {
-                        if *id == e {
-                            for &(_, slot, w, id, join) in fresh.iter().filter(|f| f.0 == e) {
-                                od.tracks.recs_mut()[slot].end[w] = id;
-                                if let Some(j) = join {
-                                    od.tracks.recs_mut()[slot].join[w] = j;
-                                }
-                            }
+                    let Op::Edge { id, data: Some(od) } = o else { continue };
+                    if *id != e { continue; }
+                    for &(_, slot, w, id, join) in fresh.iter().filter(|f| f.0 == e) {
+                        od.tracks.recs_mut()[slot].end[w] = id;
+                        if let Some(j) = join {
+                            od.tracks.recs_mut()[slot].join[w] = j;
                         }
                     }
                 }
