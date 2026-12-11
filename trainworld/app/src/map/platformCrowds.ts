@@ -5,8 +5,15 @@ import { platformRoom, QUEUE_STRIDE, waitingAt, type BoardHour } from "../game/b
 import { lineAt } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
 import type { Hall } from "./buildingFloors";
+import type { GameTimeLayer } from "./rendererParts";
 
-export class PlatformCrowds {
+/** T-1640: the game seconds a platform's crowd is drawn in steps of while the camera is still */
+const CROWD_STEP_S = 5;
+
+export class PlatformCrowds implements GameTimeLayer {
+  /** whether the renderer's last draw drew the crowds (on, riders known, zoomed in to CROWD_ZOOM): the crowd hover and
+   * the still wait go by it */
+  shown = false;
   /** per station: how full its + and - side are (0-1), whether that side is full (T-219); 4 each */
   readonly crowds: Float32Array;
   /** per station, zoomed out (T-228): its dot's fullest platform side (0-1) and whether a side is
@@ -32,6 +39,10 @@ export class PlatformCrowds {
     this.wait = new Float32Array(n * 2);
     this.dotCrowds = new Float32Array(n * 2);
     this.dotWait = new Float32Array(n);
+  }
+
+  stillWaitMs(_zoom: number, speed: number): number {
+    return this.shown ? (1000 * CROWD_STEP_S) / speed : Infinity;
   }
 
   /** Each platform's station in the station buffer, for the hour last worked out; null before one. */

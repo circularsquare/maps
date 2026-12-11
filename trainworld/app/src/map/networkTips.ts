@@ -111,7 +111,7 @@ function waitRow(bullet: HTMLElement | null, label: string, count: string, full:
  * count red while that platform side is full (T-559). */
 function crowdLines(ov: Overlay, w: WorldView, id: string, i: number): TipLine[] {
   const r = ov.renderer, b = r.board;
-  if (!b || !r.crowdsShown) return [];
+  if (!b || !r.crowds.shown) return [];
   // zoomed out, the dot's pie (T-228, T-553): everyone waiting at it and its fullest platform
   const dot = r.dotCrowd(i);
   if (dot) {

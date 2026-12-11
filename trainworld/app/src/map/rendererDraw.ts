@@ -460,6 +460,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
   const { cam, zoom, dpr, opt, view, gl, n, uTime, a, lc, vp, wLine, wTrack, boxes, hidden, ring, boxLinePx, boxRingPx, project, midX, midY, through, boxWhite, trackCap, cache, buses, stationsOff, u, lanes, shades, trackStrokes } = c;
   rnd.stationInstances = 0;
   rnd.bridgeInstances = 0;
+  rnd.crowds.shown = false;
   // the station buildings' hall crowds (T-2219), over the track and under the boxes
   if (!stationsOff) rnd.floors.drawHall(lc, vp, dpr, zoom, rnd.board && !hidden ? rnd.crowds.hall : null);
 
@@ -537,9 +538,9 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     }
     // Riders waiting on the platforms (T-164, T-219), where platforms are drawn; zoomed out a pie
     // in each dot (T-228, T-553).
-    rnd.crowdsShown = !!rnd.board && !hidden;
+    rnd.crowds.shown = !!rnd.board && !hidden;
     let any = false;
-    if (rnd.crowdsShown) {
+    if (rnd.crowds.shown) {
       const now = performance.now();
       if (rnd.moving && now - rnd.crowdsAt < MOVING_PLACE_MS) any = rnd.crowdsAny;
       else {
@@ -941,7 +942,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     }
     // riders changing trains walking between stations (T-1124), with the platform crowds
     const placed = rnd.crowds.stationOfQueue;
-    if (rnd.crowdsShown && boxes && placed) {
+    if (rnd.crowds.shown && boxes && placed) {
       rnd.bubbles.sync(rnd.board, n, placed, rnd.stationHid);
       rnd.bubbles.draw(lc, vp, uTime, 0.5 * boxWhite * dpr, rgbf(shades.walkers), rgbf(shades.casing), dpr);
     }

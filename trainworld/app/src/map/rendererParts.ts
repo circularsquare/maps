@@ -238,9 +238,15 @@ export const GATHER_MAX = 40000, RANGE_GAP = 512;
 /** the finest chunk boxes tested at `zoom` (strokeLod.ts level 0 is a chunk): below zoom 12 the globe's
  * projection makes each box test dear, and boxes of 128 or 1024 instances are fine enough */
 export const cullLevel = (zoom: number) => (zoom < 10 ? 2 : zoom < 12 ? 1 : 0);
-/** T-1640: the longest a still picture goes undrawn, ms; the fastest train's speed, m/s; the game
- * seconds a platform's crowd is drawn in steps of */
-export const STILL_MAX_MS = 1000, TRAIN_MAX_MPS = 100, CROWD_STEP_S = 5;
+/** T-1640: the longest a still picture goes undrawn, ms; the fastest train's speed, m/s */
+export const STILL_MAX_MS = 1000, TRAIN_MAX_MPS = 100;
+
+/** T-6165: a layer the renderer draws from game time, its own moving things. With the camera still, how long (ms) the
+ * picture of it as last drawn stays within half a CSS px of right at `zoom`, the clock running `speed` game seconds a
+ * second; Infinity when it was not drawn or nothing in it moves. `NetworkRenderer.stillWaitMs` takes the least of all. */
+export interface GameTimeLayer {
+  stillWaitMs(zoom: number, speed: number): number;
+}
 
 /** a network stroke set's chunk boxes, and its simplified copies by zoom band (T-1639) */
 export interface StrokeLodState {

@@ -8,7 +8,8 @@
 // clock loop draws normally and MapLibre stays idle.
 //
 // Frames (SPEC 7): every frame while the clock runs and the window has focus, or (T-1640, camera still)
-// only as often as something visible moves, at least once a second; 10 fps while visible
+// only as often as something visible moves half a pixel, by the least wait of the trains and each layer
+// drawn from game time (`NetworkRenderer.stillWaitMs`), at least once a second; 10 fps while visible
 // but unfocused; none while hidden or paused, apart from MapLibre's own frames (camera moves,
 // tiles) and one-off redraws after a state change (`invalidate`).
 

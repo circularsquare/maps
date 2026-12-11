@@ -9,6 +9,8 @@
 import { QUEUE_STRIDE, type BoardHour } from "../game/boarding";
 import { compileOptional, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
 import type { NetworkBuffers } from "./networkTypes";
+import { pxPerUnitAt } from "./geo";
+import type { GameTimeLayer } from "./rendererParts";
 
 /** Floats per bubble: from x, y, to x, y; set off, arrival (s from the hour's epoch), riders, line. */
 const STRIDE = 8;
@@ -57,8 +59,10 @@ void main() {
   o = vec4(c * a, a);
 }`;
 
-export class TransferBubbles {
+export class TransferBubbles implements GameTimeLayer {
   private gl!: WebGL2RenderingContext;
+  /** the hour's fastest bubble, local units per game second */
+  private fastest = 0;
   private prog: WebGLProgram | null = null;
   private u: Record<string, WebGLUniformLocation | null> = {};
   private vao: WebGLVertexArrayObject | null = null;
@@ -147,7 +151,7 @@ export class TransferBubbles {
     const t0 = performance.now();
     // T-1207: written straight into typed arrays, sized by a first pass over the pulses (a growing
     // number array and its copies took 40-47 ms at 4x CPU throttling each game hour)
-    let count = 0, data = new Float32Array(0), path = new Float32Array(4), when = new Float32Array(4);
+    let count = 0, fastest = 0, data = new Float32Array(0), path = new Float32Array(4), when = new Float32Array(4);
     if (board && net && station && board.pulseFrom.length === board.pulses.length) {
       const index = new Map<number, number>();
       net.stationIds.forEach((id, i) => index.set(Number(id), i));
@@ -195,12 +199,14 @@ export class TransferBubbles {
           data[o + 5] = when[k + 1] = P[p * 2];
           data[o + 6] = when[k + 2] = P[p * 2 + 1];
           data[o + 7] = when[k + 3] = Q[base + 1];
+          fastest = Math.max(fastest, Math.hypot(path[k + 2] - path[k], path[k + 3] - path[k + 1]) / walk);
           i++;
         }
       }
     }
     this.data = data;
     this.count = count;
+    this.fastest = fastest;
     const gl = this.gl;
     if (gl && this.pathBuf && this.whenBuf) {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.pathBuf);
@@ -237,6 +243,10 @@ export class TransferBubbles {
     this.last = { m: Array.from(lc.m), t, r, w: vp[0], h: vp[1] };
   }
   private last: { m: number[]; t: number; r: number; w: number; h: number } | null = null;
+
+  stillWaitMs(zoom: number, speed: number): number {
+    return this.last ? (1000 * 0.5) / (this.fastest * speed * pxPerUnitAt(zoom)) : Infinity;
+  }
 
   /** Not drawn this frame: nothing to hover. */
   hide() {

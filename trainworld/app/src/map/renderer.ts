@@ -12,7 +12,7 @@
 
 import { levelColour, rgbf } from "../game/palette";
 import { LEVELS } from "../game/types";
-import { ST_ROOM, BOX_WIDTH_ZOOM, PLATFORM_POINTS, platformPoints, STATIONS_ZOOM, TRAINS_ZOOM, stationRadii, stationRing, type Project, type StationShape, type StationStyle } from "./stationGeometry";
+import { ST_ROOM, BOX_WIDTH_ZOOM, PLATFORM_POINTS, platformPoints, TRAINS_ZOOM, stationRadii, stationRing, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 import { shadeColours } from "../game/shades";
 import type { BoardHour, CrowdedStretch } from "../game/boarding";
 import { stepSince, timed } from "../game/stepTimes";
@@ -40,7 +40,7 @@ import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInSt
 import { BAND_RANGE } from "./bandConstants";
 import { TRAFFIC_PICK_DIV, type TrafficBands } from "./trafficBands";
 import { BRIDGE_VS, HOT_STATIONS, LINES_W, PLATFORM_FS, PLATFORM_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_FS, STROKE_VS, TEX_W, TRAIN_FS, TRAIN_VS, WEDGE_FILL_FS, WEDGE_FILL_VS, WEDGE_RIM_FS, WEDGE_RIM_VS } from "./rendererShaders";
-import { TripArgs, LINE_PX, noBays, StationGroups, DrawOptions, StrokeVao, TexName, plainWmul, fullAttr, STROKE_ATTRIBS, STILL_MAX_MS, StrokeLodState, NetworkLayers, TRAIN_MAX_MPS, CROWD_STEP_S, type PickShape, type StrokeBand } from "./rendererParts";
+import { TripArgs, LINE_PX, noBays, StationGroups, DrawOptions, StrokeVao, TexName, plainWmul, fullAttr, STROKE_ATTRIBS, STILL_MAX_MS, StrokeLodState, NetworkLayers, TRAIN_MAX_MPS, type GameTimeLayer, type PickShape, type StrokeBand } from "./rendererParts";
 export { EPOCH_S, laneState, CROWD_ZOOM, CONFLICT_ZOOM } from "./rendererParts";
 export type { StationGroups, DrawOptions, NetworkLayers } from "./rendererParts";
 import { texture, buffer, attrib, strokes, checkStrokes, checkFull, checkTextures, carryLod, dropLodOf, keptBoxes, keepTexture, changedRows, unchangedRuns, writeSegs, writeSegRange, type KeptTex, type TexKind } from "./rendererStrokes";
@@ -122,9 +122,6 @@ export class NetworkRenderer {
   dotCrowdBuf: WebGLBuffer | null = null;
   /** the trip buffer's index of a trip (profile, departure - epoch), for the train inspector */
   tripIndex(profile: number, depRel: number): number { return tripIndex(this, profile, depRel); }
-  /** whether the last draw drew platform crowds (on, riders known, zoomed in to CROWD_ZOOM), for
-   * the crowd hover */
-  crowdsShown = false;
   /** The camera is moving (set by the overlay): the crowds are worked out at most every
    * MOVING_PLACE_MS meanwhile (T-1207). */
   moving = false;
@@ -1324,19 +1321,23 @@ export class NetworkRenderer {
     return this.tripEpoch;
   }
 
-  /** T-1640: how long the picture can go without a redraw while the camera is still, ms: 0 when
-   * something visible moves at least a half pixel per frame (the fastest train, about 100 m/s of
-   * game time, from TRAINS_ZOOM; platform crowds, 5 game seconds, from STATIONS_ZOOM), else a
-   * second, which keeps the hour's trips and staged states current. `speed`: game seconds per
-   * second; `lat`: the view's. */
+  /** T-1640: how long the picture can go without a redraw while the camera is still, ms: until the
+   * fastest thing drawn from game time moves half a pixel (the trains, about 100 m/s of game time,
+   * from TRAINS_ZOOM; each `GameTimeLayer`'s own wait, T-6165), at most a second, which keeps the
+   * hour's trips and staged states current. `speed`: game seconds per second; `lat`: the view's. */
   stillWaitMs(zoom: number, lat: number, speed: number, opt: DrawOptions): number {
     let wait = STILL_MAX_MS;
     if (opt.showTrains && this.tripCount && zoom >= TRAINS_ZOOM) {
       const pxPerM = pxPerUnitAt(zoom) / Math.cos(lat * Math.PI / 180);
       wait = Math.min(wait, (1000 * 0.5) / (TRAIN_MAX_MPS * speed * pxPerM));
     }
-    if (this.board && zoom >= STATIONS_ZOOM) wait = Math.min(wait, (1000 * CROWD_STEP_S) / speed);
+    for (const layer of this.gameTimeLayers()) wait = Math.min(wait, layer.stillWaitMs(zoom, speed));
     return wait;
+  }
+
+  /** Every layer drawn from game time besides the trains: a new one goes here, or it steps while the camera is still. */
+  private gameTimeLayers(): GameTimeLayer[] {
+    return [this.crowds, this.bubbles];
   }
 
   /**
@@ -1355,13 +1356,13 @@ export class NetworkRenderer {
   /** The share of the room to stand that the platform side of queue `q` of the trip buffer holds,
    * as last drawn (0-1); null when crowds are not drawn or the queue has no platform. */
   queueShare(q: number): number | null {
-    return this.crowdsShown && this.net ? this.crowds.queueShare(q, this.net) : null;
+    return this.crowds.shown && this.net ?this.crowds.queueShare(q, this.net) : null;
   }
 
   /** Zoomed out, the crowd station `i`'s dot shows as a pie (T-228, T-553): riders waiting at its platforms
    * and its fullest platform side's share of the room there; null as platforms or when crowds are not drawn. */
   dotCrowd(i: number): { waiting: number; share: number } | null {
-    return this.crowdsShown && !this.stationStyle.boxes ? this.crowds.dot(i) : null;
+    return this.crowds.shown && !this.stationStyle.boxes ? this.crowds.dot(i) : null;
   }
 
   probe(time: number): Float32Array { return probe(this, time); }
