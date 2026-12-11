@@ -7654,6 +7654,7 @@
     {
       "id": "t5571-kh-ret",
       "task": "T-5571",
+      "hold": "world data orch 17 12-11 05:30: lift together with t5571-kh-build (held for res-9 widening), so knd's land is not out of the game while phn waits; Feni Sadar showed the gap tonight",
       "what": "knd unregistered and its pack files moved to data/work/pre-T5571/retired/ before phn rebuilds",
       "kind": "rebuild",
       "cmd": [
