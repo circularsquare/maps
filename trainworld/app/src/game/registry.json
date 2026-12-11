@@ -38842,6 +38842,10 @@
       {
         "name": "Khasavyurtovsky District",
         "regionName": "Khasavyurtovsky District region"
+      },
+      {
+        "name": "Comilla",
+        "regionName": "Comilla region"
       }
     ],
     "rule": {
@@ -149672,31 +149676,6 @@
       "realm": "bangladesh"
     },
     {
-      "id": "com",
-      "name": "Comilla",
-      "origin": {
-        "lon": 91.185,
-        "lat": 23.462
-      },
-      "center": [
-        91.185,
-        23.462
-      ],
-      "zoom": 11.2,
-      "utcOffset": 6,
-      "market": -1,
-      "box": [
-        90.519,
-        22.74,
-        91.597,
-        23.975
-      ],
-      "place": 8397,
-      "country": "BD",
-      "localTrips": 37672736.0,
-      "realm": "bangladesh"
-    },
-    {
       "id": "sav",
       "name": "Savar",
       "origin": {
@@ -158541,7 +158520,7 @@
       ],
       "place": 9400,
       "country": "RU",
-      "localTrips": 49697868.0,
+      "localTrips": 49697394.0,
       "realm": "ru-west"
     },
     {
@@ -158566,7 +158545,7 @@
       ],
       "place": 9402,
       "country": "RU",
-      "localTrips": 5977901.0,
+      "localTrips": 5977948.0,
       "realm": "ru-east"
     },
     {
@@ -158591,7 +158570,7 @@
       ],
       "place": 9403,
       "country": "RU",
-      "localTrips": 4946906.0,
+      "localTrips": 4946927.0,
       "realm": "ru-east"
     },
     {
@@ -158616,7 +158595,7 @@
       ],
       "place": 9404,
       "country": "RU",
-      "localTrips": 4394434.0,
+      "localTrips": 4394582.0,
       "realm": "ru-west"
     },
     {
@@ -158641,7 +158620,7 @@
       ],
       "place": 9405,
       "country": "RU",
-      "localTrips": 4138757.0,
+      "localTrips": 4138611.0,
       "realm": "ru-west"
     },
     {
@@ -158666,7 +158645,7 @@
       ],
       "place": 9406,
       "country": "RU",
-      "localTrips": 4178167.0,
+      "localTrips": 4178398.0,
       "realm": "ru-west"
     },
     {
@@ -158691,7 +158670,7 @@
       ],
       "place": 9407,
       "country": "RU",
-      "localTrips": 4419477.0,
+      "localTrips": 4419512.0,
       "realm": "ru-west"
     },
     {
@@ -158716,7 +158695,7 @@
       ],
       "place": 9408,
       "country": "RU",
-      "localTrips": 4100361.0,
+      "localTrips": 4100355.0,
       "realm": "ru-east"
     },
     {
@@ -158741,7 +158720,7 @@
       ],
       "place": 9409,
       "country": "RU",
-      "localTrips": 3994428.0,
+      "localTrips": 3994362.0,
       "realm": "ru-west"
     },
     {
@@ -158766,7 +158745,7 @@
       ],
       "place": 9410,
       "country": "RU",
-      "localTrips": 3252341.0,
+      "localTrips": 3252609.0,
       "realm": "ru-west"
     },
     {
@@ -158791,7 +158770,7 @@
       ],
       "place": 9411,
       "country": "RU",
-      "localTrips": 3653322.0,
+      "localTrips": 3653344.0,
       "realm": "ru-east"
     },
     {
@@ -158816,7 +158795,7 @@
       ],
       "place": 9412,
       "country": "RU",
-      "localTrips": 3800024.0,
+      "localTrips": 3800026.0,
       "realm": "ru-west"
     },
     {
@@ -158841,7 +158820,7 @@
       ],
       "place": 9413,
       "country": "RU",
-      "localTrips": 3574993.0,
+      "localTrips": 3574639.0,
       "realm": "ru-west"
     },
     {
@@ -158866,7 +158845,7 @@
       ],
       "place": 9414,
       "country": "RU",
-      "localTrips": 3598073.0,
+      "localTrips": 3598076.0,
       "realm": "ru-east"
     },
     {
@@ -158892,7 +158871,7 @@
       ],
       "place": 9416,
       "country": "RU",
-      "localTrips": 3966612.0,
+      "localTrips": 3966610.0,
       "realm": "ru-west"
     },
     {
@@ -158918,7 +158897,7 @@
       ],
       "place": 9417,
       "country": "RU",
-      "localTrips": 3941043.0,
+      "localTrips": 3941033.0,
       "realm": "ru-east"
     },
     {
@@ -158944,7 +158923,7 @@
       ],
       "place": 9418,
       "country": "RU",
-      "localTrips": 3630467.0,
+      "localTrips": 3630401.0,
       "realm": "ru-west"
     },
     {
@@ -158970,7 +158949,7 @@
       ],
       "place": 9419,
       "country": "RU",
-      "localTrips": 3590021.0,
+      "localTrips": 3590082.0,
       "realm": "ru-west"
     },
     {
@@ -158996,7 +158975,7 @@
       ],
       "place": 9420,
       "country": "RU",
-      "localTrips": 3772426.0,
+      "localTrips": 3772168.0,
       "realm": "ru-west"
     },
     {
@@ -159022,7 +159001,7 @@
       ],
       "place": 9421,
       "country": "RU",
-      "localTrips": 3494756.0,
+      "localTrips": 3494817.0,
       "realm": "ru-west"
     },
     {
@@ -159048,7 +159027,7 @@
       ],
       "place": 9422,
       "country": "RU",
-      "localTrips": 3434545.0,
+      "localTrips": 3434547.0,
       "realm": "ru-east"
     },
     {
@@ -159074,7 +159053,7 @@
       ],
       "place": 9423,
       "country": "RU",
-      "localTrips": 3507848.0,
+      "localTrips": 3507818.0,
       "realm": "ru-west"
     },
     {
@@ -159100,7 +159079,7 @@
       ],
       "place": 9424,
       "country": "RU",
-      "localTrips": 3465519.0,
+      "localTrips": 3465494.0,
       "realm": "ru-west"
     },
     {
@@ -159126,7 +159105,7 @@
       ],
       "place": 9425,
       "country": "RU",
-      "localTrips": 3312739.0,
+      "localTrips": 3313358.0,
       "realm": "ru-west"
     },
     {
@@ -159152,7 +159131,7 @@
       ],
       "place": 9426,
       "country": "RU",
-      "localTrips": 3299868.0,
+      "localTrips": 3299849.0,
       "realm": "ru-west"
     },
     {
@@ -159178,7 +159157,7 @@
       ],
       "place": 9427,
       "country": "RU",
-      "localTrips": 3267989.0,
+      "localTrips": 3267902.0,
       "realm": "ru-west"
     },
     {
@@ -159204,7 +159183,7 @@
       ],
       "place": 9428,
       "country": "RU",
-      "localTrips": 3295586.0,
+      "localTrips": 3295666.0,
       "realm": "ru-west"
     },
     {
@@ -159230,7 +159209,7 @@
       ],
       "place": 9429,
       "country": "RU",
-      "localTrips": 3005622.0,
+      "localTrips": 3005546.0,
       "realm": "ru-east"
     },
     {
@@ -159256,7 +159235,7 @@
       ],
       "place": 9430,
       "country": "RU",
-      "localTrips": 3063973.0,
+      "localTrips": 3064014.0,
       "realm": "ru-east"
     },
     {
@@ -159282,7 +159261,7 @@
       ],
       "place": 9431,
       "country": "RU",
-      "localTrips": 2918406.0,
+      "localTrips": 2918565.0,
       "realm": "ru-east"
     },
     {
@@ -159308,7 +159287,7 @@
       ],
       "place": 9432,
       "country": "RU",
-      "localTrips": 3117229.0,
+      "localTrips": 3117042.0,
       "realm": "ru-west"
     },
     {
@@ -159334,7 +159313,7 @@
       ],
       "place": 9433,
       "country": "RU",
-      "localTrips": 3057555.0,
+      "localTrips": 3057564.0,
       "realm": "ru-east"
     },
     {
@@ -159360,7 +159339,7 @@
       ],
       "place": 9434,
       "country": "RU",
-      "localTrips": 3242570.0,
+      "localTrips": 3242986.0,
       "realm": "ru-east"
     },
     {
@@ -159386,7 +159365,7 @@
       ],
       "place": 9435,
       "country": "RU",
-      "localTrips": 2967533.0,
+      "localTrips": 2967410.0,
       "realm": "ru-east"
     },
     {
@@ -159412,7 +159391,7 @@
       ],
       "place": 9436,
       "country": "RU",
-      "localTrips": 2854181.0,
+      "localTrips": 2853835.0,
       "realm": "ru-west"
     },
     {
@@ -159438,7 +159417,7 @@
       ],
       "place": 9437,
       "country": "RU",
-      "localTrips": 2709099.0,
+      "localTrips": 2708952.0,
       "realm": "ru-west"
     },
     {
@@ -159464,7 +159443,7 @@
       ],
       "place": 9438,
       "country": "RU",
-      "localTrips": 2771373.0,
+      "localTrips": 2771212.0,
       "realm": "ru-west"
     },
     {
@@ -159490,7 +159469,7 @@
       ],
       "place": 9439,
       "country": "RU",
-      "localTrips": 2703116.0,
+      "localTrips": 2703141.0,
       "realm": "ru-west"
     },
     {
@@ -159516,7 +159495,7 @@
       ],
       "place": 9440,
       "country": "RU",
-      "localTrips": 2570157.0,
+      "localTrips": 2569960.0,
       "realm": "ru-west"
     },
     {
@@ -159568,7 +159547,7 @@
       ],
       "place": 9442,
       "country": "RU",
-      "localTrips": 2677739.0,
+      "localTrips": 2677714.0,
       "realm": "ru-west"
     },
     {
@@ -159594,7 +159573,7 @@
       ],
       "place": 9443,
       "country": "RU",
-      "localTrips": 2673823.0,
+      "localTrips": 2673888.0,
       "realm": "ru-west"
     },
     {
@@ -159620,7 +159599,7 @@
       ],
       "place": 9444,
       "country": "RU",
-      "localTrips": 2607456.0,
+      "localTrips": 2607553.0,
       "realm": "ru-west"
     },
     {
@@ -159646,7 +159625,7 @@
       ],
       "place": 9445,
       "country": "RU",
-      "localTrips": 2580089.0,
+      "localTrips": 2580085.0,
       "realm": "ru-east"
     },
     {
@@ -159672,7 +159651,7 @@
       ],
       "place": 9446,
       "country": "RU",
-      "localTrips": 2440577.0,
+      "localTrips": 2440426.0,
       "realm": "ru-west"
     },
     {
@@ -159698,7 +159677,7 @@
       ],
       "place": 9447,
       "country": "RU",
-      "localTrips": 2470262.0,
+      "localTrips": 2470029.0,
       "realm": "ru-east"
     },
     {
@@ -159724,7 +159703,7 @@
       ],
       "place": 9448,
       "country": "RU",
-      "localTrips": 2272055.0,
+      "localTrips": 2272079.0,
       "realm": "ru-west"
     },
     {
@@ -159750,7 +159729,7 @@
       ],
       "place": 9449,
       "country": "RU",
-      "localTrips": 1989483.0,
+      "localTrips": 1990120.0,
       "realm": "ru-west"
     },
     {
@@ -159776,7 +159755,7 @@
       ],
       "place": 9450,
       "country": "RU",
-      "localTrips": 2259992.0,
+      "localTrips": 2259975.0,
       "realm": "ru-west"
     },
     {
@@ -159802,7 +159781,7 @@
       ],
       "place": 9451,
       "country": "RU",
-      "localTrips": 2249421.0,
+      "localTrips": 2249375.0,
       "realm": "ru-west"
     },
     {
@@ -159828,7 +159807,7 @@
       ],
       "place": 9452,
       "country": "RU",
-      "localTrips": 2130353.0,
+      "localTrips": 2130476.0,
       "realm": "ru-west"
     },
     {
@@ -159854,7 +159833,7 @@
       ],
       "place": 9453,
       "country": "RU",
-      "localTrips": 2116658.0,
+      "localTrips": 2116588.0,
       "realm": "ru-west"
     },
     {
@@ -159880,7 +159859,7 @@
       ],
       "place": 9454,
       "country": "RU",
-      "localTrips": 2191072.0,
+      "localTrips": 2191481.0,
       "realm": "ru-west"
     },
     {
@@ -159906,7 +159885,7 @@
       ],
       "place": 9455,
       "country": "RU",
-      "localTrips": 2272147.0,
+      "localTrips": 2272113.0,
       "realm": "ru-west"
     },
     {
@@ -159932,7 +159911,7 @@
       ],
       "place": 9456,
       "country": "RU",
-      "localTrips": 2106799.0,
+      "localTrips": 2106736.0,
       "realm": "ru-east"
     },
     {
@@ -159958,7 +159937,7 @@
       ],
       "place": 9457,
       "country": "RU",
-      "localTrips": 2176536.0,
+      "localTrips": 2176565.0,
       "realm": "ru-west"
     },
     {
@@ -159984,7 +159963,7 @@
       ],
       "place": 9458,
       "country": "RU",
-      "localTrips": 2226731.0,
+      "localTrips": 2226747.0,
       "realm": "ru-west"
     },
     {
@@ -160010,7 +159989,7 @@
       ],
       "place": 9459,
       "country": "RU",
-      "localTrips": 1934645.0,
+      "localTrips": 1934622.0,
       "realm": "ru-west"
     },
     {
@@ -160036,7 +160015,7 @@
       ],
       "place": 9460,
       "country": "RU",
-      "localTrips": 2159645.0,
+      "localTrips": 2159628.0,
       "realm": "ru-west"
     },
     {
@@ -160062,7 +160041,7 @@
       ],
       "place": 9461,
       "country": "RU",
-      "localTrips": 2221015.0,
+      "localTrips": 2221024.0,
       "realm": "ru-west"
     },
     {
@@ -160088,7 +160067,7 @@
       ],
       "place": 9462,
       "country": "RU",
-      "localTrips": 2066012.0,
+      "localTrips": 2066100.0,
       "realm": "ru-west"
     },
     {
@@ -160114,7 +160093,7 @@
       ],
       "place": 9463,
       "country": "RU",
-      "localTrips": 2030436.0,
+      "localTrips": 2030539.0,
       "realm": "ru-east"
     },
     {
@@ -160140,7 +160119,7 @@
       ],
       "place": 9464,
       "country": "RU",
-      "localTrips": 2114295.0,
+      "localTrips": 2114745.0,
       "realm": "ru-east"
     },
     {
@@ -160166,7 +160145,7 @@
       ],
       "place": 9465,
       "country": "RU",
-      "localTrips": 2043443.0,
+      "localTrips": 2043231.0,
       "realm": "ru-west"
     },
     {
@@ -160192,7 +160171,7 @@
       ],
       "place": 9466,
       "country": "RU",
-      "localTrips": 1977834.0,
+      "localTrips": 1977839.0,
       "realm": "ru-west"
     },
     {
@@ -160244,7 +160223,7 @@
       ],
       "place": 9468,
       "country": "RU",
-      "localTrips": 1585158.0,
+      "localTrips": 1587274.0,
       "realm": "ru-west"
     },
     {
@@ -160270,7 +160249,7 @@
       ],
       "place": 9469,
       "country": "RU",
-      "localTrips": 1861418.0,
+      "localTrips": 1861287.0,
       "realm": "ru-east"
     },
     {
@@ -160296,7 +160275,7 @@
       ],
       "place": 9470,
       "country": "RU",
-      "localTrips": 1840218.0,
+      "localTrips": 1840166.0,
       "realm": "ru-west"
     },
     {
@@ -160322,7 +160301,7 @@
       ],
       "place": 9471,
       "country": "RU",
-      "localTrips": 1737131.0,
+      "localTrips": 1737127.0,
       "realm": "ru-west"
     },
     {
@@ -160348,7 +160327,7 @@
       ],
       "place": 9472,
       "country": "RU",
-      "localTrips": 1914877.0,
+      "localTrips": 1914842.0,
       "realm": "ru-west"
     },
     {
@@ -160374,7 +160353,7 @@
       ],
       "place": 9473,
       "country": "RU",
-      "localTrips": 1947206.0,
+      "localTrips": 1947258.0,
       "realm": "ru-west"
     },
     {
@@ -160400,7 +160379,7 @@
       ],
       "place": 9474,
       "country": "RU",
-      "localTrips": 1897671.0,
+      "localTrips": 1897461.0,
       "realm": "ru-east"
     },
     {
@@ -160426,7 +160405,7 @@
       ],
       "place": 9475,
       "country": "RU",
-      "localTrips": 1794133.0,
+      "localTrips": 1794044.0,
       "realm": "ru-east"
     },
     {
@@ -160452,7 +160431,7 @@
       ],
       "place": 9476,
       "country": "RU",
-      "localTrips": 1720624.0,
+      "localTrips": 1720308.0,
       "realm": "ru-west"
     },
     {
@@ -160478,7 +160457,7 @@
       ],
       "place": 9477,
       "country": "RU",
-      "localTrips": 1685367.0,
+      "localTrips": 1685506.0,
       "realm": "ru-west"
     },
     {
@@ -160504,7 +160483,7 @@
       ],
       "place": 9478,
       "country": "RU",
-      "localTrips": 1763825.0,
+      "localTrips": 1764305.0,
       "realm": "ru-west"
     },
     {
@@ -160530,7 +160509,7 @@
       ],
       "place": 9479,
       "country": "RU",
-      "localTrips": 1696559.0,
+      "localTrips": 1696493.0,
       "realm": "ru-west"
     },
     {
@@ -160556,7 +160535,7 @@
       ],
       "place": 9480,
       "country": "RU",
-      "localTrips": 1834351.0,
+      "localTrips": 1834468.0,
       "realm": "ru-west"
     },
     {
@@ -160582,7 +160561,7 @@
       ],
       "place": 9481,
       "country": "RU",
-      "localTrips": 1482611.0,
+      "localTrips": 1482368.0,
       "realm": "ru-west"
     },
     {
@@ -160608,7 +160587,7 @@
       ],
       "place": 9484,
       "country": "RU",
-      "localTrips": 1594128.0,
+      "localTrips": 1594064.0,
       "realm": "ru-west"
     },
     {
@@ -160634,7 +160613,7 @@
       ],
       "place": 9485,
       "country": "RU",
-      "localTrips": 1555851.0,
+      "localTrips": 1555991.0,
       "realm": "ru-west"
     },
     {
@@ -160660,7 +160639,7 @@
       ],
       "place": 9486,
       "country": "RU",
-      "localTrips": 1518160.0,
+      "localTrips": 1518129.0,
       "realm": "ru-west"
     },
     {
@@ -160686,7 +160665,7 @@
       ],
       "place": 9487,
       "country": "RU",
-      "localTrips": 1472098.0,
+      "localTrips": 1471885.0,
       "realm": "ru-west"
     },
     {
@@ -160712,7 +160691,7 @@
       ],
       "place": 9488,
       "country": "RU",
-      "localTrips": 1526084.0,
+      "localTrips": 1526141.0,
       "realm": "ru-east"
     },
     {
@@ -160738,7 +160717,7 @@
       ],
       "place": 9489,
       "country": "RU",
-      "localTrips": 1421399.0,
+      "localTrips": 1421371.0,
       "realm": "ru-west"
     },
     {
@@ -160764,7 +160743,7 @@
       ],
       "place": 9490,
       "country": "RU",
-      "localTrips": 1510272.0,
+      "localTrips": 1510354.0,
       "realm": "ru-east"
     },
     {
@@ -160790,7 +160769,7 @@
       ],
       "place": 9491,
       "country": "RU",
-      "localTrips": 1514216.0,
+      "localTrips": 1513998.0,
       "realm": "ru-west"
     },
     {
@@ -160816,7 +160795,7 @@
       ],
       "place": 9492,
       "country": "RU",
-      "localTrips": 1450358.0,
+      "localTrips": 1450224.0,
       "realm": "ru-west"
     },
     {
@@ -160842,7 +160821,7 @@
       ],
       "place": 9493,
       "country": "RU",
-      "localTrips": 1383781.0,
+      "localTrips": 1383746.0,
       "realm": "ru-west"
     },
     {
@@ -160868,7 +160847,7 @@
       ],
       "place": 9494,
       "country": "RU",
-      "localTrips": 1464173.0,
+      "localTrips": 1464317.0,
       "realm": "ru-west"
     },
     {
@@ -160894,7 +160873,7 @@
       ],
       "place": 9495,
       "country": "RU",
-      "localTrips": 1410276.0,
+      "localTrips": 1410336.0,
       "realm": "ru-west"
     },
     {
@@ -160920,7 +160899,7 @@
       ],
       "place": 9497,
       "country": "RU",
-      "localTrips": 1513335.0,
+      "localTrips": 1513323.0,
       "realm": "ru-west"
     },
     {
@@ -160946,7 +160925,7 @@
       ],
       "place": 9498,
       "country": "RU",
-      "localTrips": 1504059.0,
+      "localTrips": 1503952.0,
       "realm": "ru-west"
     },
     {
@@ -160972,7 +160951,7 @@
       ],
       "place": 9499,
       "country": "RU",
-      "localTrips": 1323358.0,
+      "localTrips": 1322998.0,
       "realm": "ru-west"
     },
     {
@@ -160998,7 +160977,7 @@
       ],
       "place": 9500,
       "country": "RU",
-      "localTrips": 1379541.0,
+      "localTrips": 1379523.0,
       "realm": "ru-west"
     },
     {
@@ -161024,7 +161003,7 @@
       ],
       "place": 9501,
       "country": "RU",
-      "localTrips": 1423073.0,
+      "localTrips": 1423106.0,
       "realm": "ru-west"
     },
     {
@@ -161050,7 +161029,7 @@
       ],
       "place": 9503,
       "country": "RU",
-      "localTrips": 1285711.0,
+      "localTrips": 1285643.0,
       "realm": "ru-west"
     },
     {
@@ -161076,7 +161055,7 @@
       ],
       "place": 9504,
       "country": "RU",
-      "localTrips": 1410515.0,
+      "localTrips": 1410791.0,
       "realm": "ru-east"
     },
     {
@@ -161102,7 +161081,7 @@
       ],
       "place": 9505,
       "country": "RU",
-      "localTrips": 1340675.0,
+      "localTrips": 1340670.0,
       "realm": "ru-west"
     },
     {
@@ -161128,7 +161107,7 @@
       ],
       "place": 9506,
       "country": "RU",
-      "localTrips": 1303718.0,
+      "localTrips": 1303667.0,
       "realm": "ru-east"
     },
     {
@@ -161154,7 +161133,7 @@
       ],
       "place": 9507,
       "country": "RU",
-      "localTrips": 1363957.0,
+      "localTrips": 1363920.0,
       "realm": "ru-east"
     },
     {
@@ -161180,7 +161159,7 @@
       ],
       "place": 9508,
       "country": "RU",
-      "localTrips": 1341901.0,
+      "localTrips": 1341996.0,
       "realm": "ru-west"
     },
     {
@@ -161206,7 +161185,7 @@
       ],
       "place": 9509,
       "country": "RU",
-      "localTrips": 1181496.0,
+      "localTrips": 1181451.0,
       "realm": "ru-west"
     },
     {
@@ -161232,7 +161211,7 @@
       ],
       "place": 9510,
       "country": "RU",
-      "localTrips": 1305364.0,
+      "localTrips": 1305392.0,
       "realm": "ru-east"
     },
     {
@@ -161258,7 +161237,7 @@
       ],
       "place": 9511,
       "country": "RU",
-      "localTrips": 1274600.0,
+      "localTrips": 1274584.0,
       "realm": "ru-east"
     },
     {
@@ -161284,7 +161263,7 @@
       ],
       "place": 9512,
       "country": "RU",
-      "localTrips": 1187785.0,
+      "localTrips": 1187235.0,
       "realm": "ru-west"
     },
     {
@@ -161310,7 +161289,7 @@
       ],
       "place": 9513,
       "country": "RU",
-      "localTrips": 1252790.0,
+      "localTrips": 1252801.0,
       "realm": "ru-west"
     },
     {
@@ -161336,7 +161315,7 @@
       ],
       "place": 9514,
       "country": "RU",
-      "localTrips": 1113995.0,
+      "localTrips": 1114024.0,
       "realm": "ru-east"
     },
     {
@@ -161362,7 +161341,7 @@
       ],
       "place": 9515,
       "country": "RU",
-      "localTrips": 1087218.0,
+      "localTrips": 1087273.0,
       "realm": "ru-west"
     },
     {
@@ -161388,7 +161367,7 @@
       ],
       "place": 9516,
       "country": "RU",
-      "localTrips": 995569.0,
+      "localTrips": 995578.0,
       "realm": "ru-west"
     },
     {
@@ -161414,7 +161393,7 @@
       ],
       "place": 9517,
       "country": "RU",
-      "localTrips": 1059871.0,
+      "localTrips": 1059858.0,
       "realm": "ru-west"
     },
     {
@@ -161440,7 +161419,7 @@
       ],
       "place": 9518,
       "country": "RU",
-      "localTrips": 1022462.0,
+      "localTrips": 1022454.0,
       "realm": "ru-west"
     },
     {
@@ -161466,7 +161445,7 @@
       ],
       "place": 9519,
       "country": "RU",
-      "localTrips": 1007255.0,
+      "localTrips": 1006821.0,
       "realm": "ru-west"
     },
     {
@@ -161492,7 +161471,7 @@
       ],
       "place": 9520,
       "country": "RU",
-      "localTrips": 1076419.0,
+      "localTrips": 1076411.0,
       "realm": "ru-west"
     },
     {
@@ -161518,7 +161497,7 @@
       ],
       "place": 9521,
       "country": "RU",
-      "localTrips": 1134627.0,
+      "localTrips": 1134647.0,
       "realm": "ru-west"
     },
     {
@@ -161544,7 +161523,7 @@
       ],
       "place": 9522,
       "country": "RU",
-      "localTrips": 921804.0,
+      "localTrips": 921853.0,
       "realm": "ru-west"
     },
     {
@@ -161570,7 +161549,7 @@
       ],
       "place": 9523,
       "country": "RU",
-      "localTrips": 1105325.0,
+      "localTrips": 1105412.0,
       "realm": "ru-west"
     },
     {
@@ -161596,7 +161575,7 @@
       ],
       "place": 9524,
       "country": "RU",
-      "localTrips": 950853.0,
+      "localTrips": 950901.0,
       "realm": "ru-west"
     },
     {
@@ -161622,7 +161601,7 @@
       ],
       "place": 9525,
       "country": "RU",
-      "localTrips": 926843.0,
+      "localTrips": 926776.0,
       "realm": "ru-west"
     },
     {
@@ -161648,7 +161627,7 @@
       ],
       "place": 9526,
       "country": "RU",
-      "localTrips": 1041134.0,
+      "localTrips": 1041166.0,
       "realm": "ru-west"
     },
     {
@@ -161674,7 +161653,7 @@
       ],
       "place": 9527,
       "country": "RU",
-      "localTrips": 1003658.0,
+      "localTrips": 1003761.0,
       "realm": "ru-east"
     },
     {
@@ -161700,7 +161679,7 @@
       ],
       "place": 9528,
       "country": "RU",
-      "localTrips": 920252.0,
+      "localTrips": 920296.0,
       "realm": "ru-west"
     },
     {
@@ -161726,7 +161705,7 @@
       ],
       "place": 9529,
       "country": "RU",
-      "localTrips": 848961.0,
+      "localTrips": 849015.0,
       "realm": "ru-east"
     },
     {
@@ -161752,7 +161731,7 @@
       ],
       "place": 9530,
       "country": "RU",
-      "localTrips": 840036.0,
+      "localTrips": 839977.0,
       "realm": "ru-east"
     },
     {
@@ -161778,7 +161757,7 @@
       ],
       "place": 9531,
       "country": "RU",
-      "localTrips": 786592.0,
+      "localTrips": 786546.0,
       "realm": "ru-east"
     },
     {
@@ -161804,7 +161783,7 @@
       ],
       "place": 9532,
       "country": "RU",
-      "localTrips": 818889.0,
+      "localTrips": 818928.0,
       "realm": "ru-west"
     },
     {
@@ -161830,7 +161809,7 @@
       ],
       "place": 9533,
       "country": "RU",
-      "localTrips": 852303.0,
+      "localTrips": 852222.0,
       "realm": "ru-west"
     },
     {
@@ -161856,7 +161835,7 @@
       ],
       "place": 9534,
       "country": "RU",
-      "localTrips": 720903.0,
+      "localTrips": 720920.0,
       "realm": "ru-east"
     },
     {
@@ -161882,7 +161861,7 @@
       ],
       "place": 9535,
       "country": "RU",
-      "localTrips": 904921.0,
+      "localTrips": 904909.0,
       "realm": "ru-east"
     },
     {
@@ -161908,7 +161887,7 @@
       ],
       "place": 9536,
       "country": "RU",
-      "localTrips": 782799.0,
+      "localTrips": 782814.0,
       "realm": "ru-east"
     },
     {
@@ -161934,7 +161913,7 @@
       ],
       "place": 9537,
       "country": "RU",
-      "localTrips": 712327.0,
+      "localTrips": 712390.0,
       "realm": "ru-east"
     },
     {
@@ -161960,7 +161939,7 @@
       ],
       "place": 9538,
       "country": "RU",
-      "localTrips": 674134.0,
+      "localTrips": 673934.0,
       "realm": "ru-west"
     },
     {
@@ -161986,7 +161965,7 @@
       ],
       "place": 9539,
       "country": "RU",
-      "localTrips": 653816.0,
+      "localTrips": 653809.0,
       "realm": "ru-east"
     },
     {
@@ -162012,7 +161991,7 @@
       ],
       "place": 9540,
       "country": "RU",
-      "localTrips": 640058.0,
+      "localTrips": 639846.0,
       "realm": "ru-west"
     },
     {
@@ -162038,7 +162017,7 @@
       ],
       "place": 9541,
       "country": "RU",
-      "localTrips": 616296.0,
+      "localTrips": 616302.0,
       "realm": "ru-east"
     },
     {
@@ -162064,7 +162043,7 @@
       ],
       "place": 9542,
       "country": "RU",
-      "localTrips": 610014.0,
+      "localTrips": 610028.0,
       "realm": "ru-east"
     },
     {
@@ -162116,7 +162095,7 @@
       ],
       "place": 9544,
       "country": "RU",
-      "localTrips": 594240.0,
+      "localTrips": 594242.0,
       "realm": "ru-east"
     },
     {
@@ -162142,7 +162121,7 @@
       ],
       "place": 9545,
       "country": "RU",
-      "localTrips": 572617.0,
+      "localTrips": 572621.0,
       "realm": "ru-west"
     },
     {
@@ -162168,7 +162147,7 @@
       ],
       "place": 9546,
       "country": "RU",
-      "localTrips": 586416.0,
+      "localTrips": 586387.0,
       "realm": "ru-east"
     },
     {
@@ -162194,7 +162173,7 @@
       ],
       "place": 9547,
       "country": "RU",
-      "localTrips": 579065.0,
+      "localTrips": 579087.0,
       "realm": "ru-east"
     },
     {
@@ -162220,7 +162199,7 @@
       ],
       "place": 9548,
       "country": "RU",
-      "localTrips": 604811.0,
+      "localTrips": 604816.0,
       "realm": "ru-west"
     },
     {
@@ -162246,7 +162225,7 @@
       ],
       "place": 9549,
       "country": "RU",
-      "localTrips": 585812.0,
+      "localTrips": 585683.0,
       "realm": "ru-west"
     },
     {
@@ -162272,7 +162251,7 @@
       ],
       "place": 9551,
       "country": "RU",
-      "localTrips": 441720.0,
+      "localTrips": 441689.0,
       "realm": "ru-east"
     },
     {
@@ -162298,7 +162277,7 @@
       ],
       "place": 9552,
       "country": "RU",
-      "localTrips": 393826.0,
+      "localTrips": 393832.0,
       "realm": "ru-east"
     },
     {
@@ -162324,7 +162303,7 @@
       ],
       "place": 9553,
       "country": "RU",
-      "localTrips": 393853.0,
+      "localTrips": 393866.0,
       "realm": "ru-west"
     },
     {
@@ -162350,7 +162329,7 @@
       ],
       "place": 9554,
       "country": "RU",
-      "localTrips": 416070.0,
+      "localTrips": 416051.0,
       "realm": "ru-east"
     },
     {
@@ -162376,7 +162355,7 @@
       ],
       "place": 9555,
       "country": "RU",
-      "localTrips": 389935.0,
+      "localTrips": 389707.0,
       "realm": "ru-east"
     },
     {
@@ -162402,7 +162381,7 @@
       ],
       "place": 9556,
       "country": "RU",
-      "localTrips": 372014.0,
+      "localTrips": 371939.0,
       "realm": "ru-east"
     },
     {
@@ -162428,7 +162407,7 @@
       ],
       "place": 9557,
       "country": "RU",
-      "localTrips": 371185.0,
+      "localTrips": 371307.0,
       "realm": "ru-east"
     },
     {
@@ -162454,7 +162433,7 @@
       ],
       "place": 9558,
       "country": "RU",
-      "localTrips": 370841.0,
+      "localTrips": 371028.0,
       "realm": "ru-east"
     },
     {
@@ -162480,7 +162459,7 @@
       ],
       "place": 9559,
       "country": "RU",
-      "localTrips": 365440.0,
+      "localTrips": 365435.0,
       "realm": "ru-west"
     },
     {
@@ -162506,7 +162485,7 @@
       ],
       "place": 9560,
       "country": "RU",
-      "localTrips": 383572.0,
+      "localTrips": 383567.0,
       "realm": "ru-west"
     },
     {
@@ -162532,7 +162511,7 @@
       ],
       "place": 9561,
       "country": "RU",
-      "localTrips": 308869.0,
+      "localTrips": 308888.0,
       "realm": "ru-west"
     },
     {
@@ -162558,7 +162537,7 @@
       ],
       "place": 9562,
       "country": "RU",
-      "localTrips": 310145.0,
+      "localTrips": 310136.0,
       "realm": "ru-west"
     },
     {
@@ -162584,7 +162563,7 @@
       ],
       "place": 9563,
       "country": "RU",
-      "localTrips": 313493.0,
+      "localTrips": 313524.0,
       "realm": "ru-east"
     },
     {
@@ -162610,7 +162589,7 @@
       ],
       "place": 9564,
       "country": "RU",
-      "localTrips": 296991.0,
+      "localTrips": 296934.0,
       "realm": "ru-east"
     },
     {
@@ -162636,7 +162615,7 @@
       ],
       "place": 9565,
       "country": "RU",
-      "localTrips": 282381.0,
+      "localTrips": 282332.0,
       "realm": "ru-west"
     },
     {
@@ -162662,7 +162641,7 @@
       ],
       "place": 9566,
       "country": "RU",
-      "localTrips": 285149.0,
+      "localTrips": 285169.0,
       "realm": "ru-west"
     },
     {
@@ -162688,7 +162667,7 @@
       ],
       "place": 9567,
       "country": "RU",
-      "localTrips": 257590.0,
+      "localTrips": 257607.0,
       "realm": "ru-east"
     },
     {
@@ -162714,7 +162693,7 @@
       ],
       "place": 9568,
       "country": "RU",
-      "localTrips": 271290.0,
+      "localTrips": 271278.0,
       "realm": "ru-east"
     },
     {
@@ -162740,7 +162719,7 @@
       ],
       "place": 9569,
       "country": "RU",
-      "localTrips": 251307.0,
+      "localTrips": 251301.0,
       "realm": "ru-east"
     },
     {
@@ -162766,7 +162745,7 @@
       ],
       "place": 9570,
       "country": "RU",
-      "localTrips": 3148113.0,
+      "localTrips": 3148259.0,
       "realm": "ru-west"
     },
     {
@@ -162792,7 +162771,7 @@
       ],
       "place": 9571,
       "country": "RU",
-      "localTrips": 1648067.0,
+      "localTrips": 1647976.0,
       "realm": "ru-west"
     },
     {
@@ -162818,7 +162797,7 @@
       ],
       "place": 9572,
       "country": "RU",
-      "localTrips": 1170042.0,
+      "localTrips": 1169938.0,
       "realm": "ru-west"
     },
     {
@@ -165890,7 +165869,9 @@
         42.341
       ],
       "place": 9699,
-      "country": "RU"
+      "country": "RU",
+      "localTrips": 1529229.0,
+      "realm": "ru-west"
     },
     {
       "id": "krb",
@@ -165914,7 +165895,9 @@
         44.716
       ],
       "place": 9700,
-      "country": "RU"
+      "country": "RU",
+      "localTrips": 1264232.0,
+      "realm": "ru-west"
     },
     {
       "id": "boy",
@@ -165938,7 +165921,9 @@
         43.167
       ],
       "place": 9701,
-      "country": "RU"
+      "country": "RU",
+      "localTrips": 607582.0,
+      "realm": "ru-west"
     },
     {
       "id": "jac",
@@ -165962,7 +165947,9 @@
         60.124
       ],
       "place": 9702,
-      "country": "RU"
+      "country": "RU",
+      "localTrips": 310347.0,
+      "realm": "ru-west"
     },
     {
       "id": "mak",
@@ -165985,7 +165972,9 @@
         43.944
       ],
       "place": 9703,
-      "country": "RU"
+      "country": "RU",
+      "localTrips": 3168361.0,
+      "realm": "ru-west"
     },
     {
       "id": "sai",
@@ -166008,7 +165997,9 @@
         60.542
       ],
       "place": 9704,
-      "country": "RU"
+      "country": "RU",
+      "localTrips": 17086522.0,
+      "realm": "ru-west"
     },
     {
       "id": "khy",
@@ -166032,7 +166023,34 @@
         45.01
       ],
       "place": 9705,
-      "country": "RU"
+      "country": "RU",
+      "localTrips": 1754709.0,
+      "realm": "ru-west"
+    },
+    {
+      "id": "com",
+      "name": "Comilla",
+      "origin": {
+        "lon": 91.185,
+        "lat": 23.462
+      },
+      "center": [
+        91.185,
+        23.462
+      ],
+      "zoom": 11.2,
+      "utcOffset": 6,
+      "market": -1,
+      "box": [
+        90.519,
+        22.741,
+        91.597,
+        23.975
+      ],
+      "place": 9706,
+      "country": "BD",
+      "localTrips": 40598469.0,
+      "realm": "bangladesh"
     }
   ]
 }
