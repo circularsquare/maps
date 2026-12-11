@@ -1022,9 +1022,13 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   handle left in the store by T-1214's folder copies (dropped in T-1395) is deleted at start.
 - **Switching games reloads the page** [T-1196]: Open, Open a file, Open as a copy and New game
   post `leave` (the game in hand saved, its lock let go; a file, backup or new game's spec kept as
-  `pending-load` in the same store), then reload with `?slot=<key>` or `?load=<kind>`; the new page's
-  clock worker takes `pending-load` as it starts. Loads posted straight to the worker still replace
-  the game in place.
+  `pending-load:<id>` in the same store), then reload with `?slot=<key>` or `?load=<kind>&p=<id>`; the
+  new page's clock worker reads that pending as it starts. The page drops it once the game no longer
+  lives only there: the worker's start ending (`openEnded`, after a file's or backup's new slot is
+  written; `openFailed`), a viewed network saved or left, or the player gone elsewhere. Until then the
+  page keeps the address that opens it again (clockSaves.ts `opening`), which `reloadIntoGame` reloads
+  to [T-6180]. Each tab touches only its own id; a pending a closed tab left is swept a day later, as
+  the next is written. Loads posted straight to the worker still replace the game in place.
 - **Named browser slots** [T-068, T-241]: save the current game as a new copy, open another, rename,
   delete an inactive slot after confirmation. The selected slot is remembered; the original autosave
   stays at its key ("Original game"). Each slot write stores a `SlotSummary` beside the bytes: a 384

@@ -15,7 +15,7 @@ import { contextsLost, freshContextWorks } from "../map/graphicsInfo";
 import { GL_LOST } from "../map/gl";
 import { leftText, STAGE_TEXT } from "../game/loadBar";
 import { isMemoryFailure, loadFailText } from "../game/loadText";
-import { leaveToMenu, reloadIntoGame } from "../workers/clockClient";
+import { leaveToMenu, pageWith, reloadIntoGame, reloadTarget } from "../workers/clockClient";
 import { marketOff } from "../game/ui";
 import { playWithoutIntercity } from "./DemandStopped";
 import { FeedbackOpen, feedbackOpen, startFeedbackUi } from "./FeedbackPanel";
@@ -42,8 +42,9 @@ function LoadingScreen() {
   const game = gameFailed.value;
   const why = loadFailure.value ?? "";
   const text = loadFailText(why);
-  // a reload of an address that names a game loads that game again; without the choice it is the start menu
-  const named = location.search !== "";
+  // Back to start, unless Try again already opens the start menu (T-6180: a game picked on the menu, or one whose
+  // address was cleared as it opened, has no game in its address and is still the game Try again opens)
+  const named = reloadTarget() !== pageWith({});
   return <div class="loading-screen" role="alertdialog" aria-label={text}>
     <div class="loading-box failed">
       <p class="big">{text}</p>

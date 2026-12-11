@@ -121,9 +121,9 @@ export const gameWait = () => wait;
 /** The key a picked game's wait starts under: its slot; a new game's "new"; T-2552: a file or backup being opened has
  * no slot until it loads (the "loaded" message names it), so "pending", under which nothing is remembered, never
  * the last game's "last" */
-export const waitKey = (choice: { slot?: string; newGame?: boolean; pending?: boolean }) => choice.slot ?? (choice.newGame ? "new" : choice.pending ? "pending" : "last");
+export const waitKey = (choice: { slot?: string; newGame?: boolean; pending?: string }) => choice.slot ?? (choice.newGame ? "new" : choice.pending ? "pending" : "last");
 /** The start menu's pick (main.ts): the startup wait begins. */
-export function startGameWait(key: string, choice?: { slot?: string; newGame?: boolean; pending?: boolean; game?: { real?: unknown; start?: string } }) {
+export function startGameWait(key: string, choice?: { slot?: string; newGame?: boolean; pending?: string; game?: { real?: unknown; start?: string } }) {
   // T-3927: the kind for a died-load report (the slot's name stays out of it)
   const kind = !choice ? "unknown" : choice.game?.real ? "real network" : choice.newGame ? "new game" : choice.pending ? "file, backup or shared game" : "saved slot"; // i18n-ignore: diagnostics, not shown to players
   setLoadFlag(true, kind);

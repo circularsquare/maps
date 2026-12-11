@@ -482,7 +482,7 @@ Network diagram (docs/ui-diagram.md).
 ### URL switches
 
 - `?debug=1`: debug panel and `window.tw` / `window.twDemand` / `window.twViews`
-- `?new=1`, `?continue=1`, `?slot=<k>`, `?city=<id>`, `?mode=sandbox`, `?load=file|restore|new&trips=off`: skip start menu (`?new=1` never writes a slot)
+- `?new=1`, `?continue=1`, `?slot=<k>`, `?city=<id>`, `?mode=sandbox`, `?load=file|restore|new&p=<pending id>&trips=off`: skip start menu (`?new=1` never writes a slot)
 - `?paused=1`, `?opened=all`, `?logo=0`, `?rawdem=1`: test modes and visuals
 - `?demandWorkers=N|auto`, `?focusWorkers=N`, `?memFree=MB`, `?lod=<n>`: worker pool and LOD overrides
 - `?patch=check|shiftcheck|0`, `?perfOff=...`, `?exactSum=1`: verification and CPU A/B switches

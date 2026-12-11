@@ -1809,8 +1809,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   before the game's network is in (T-1539).
 - **Another game replaces this one by reloading the page into it** [T-1196]: Open, Open a file,
   Open as a copy and New game in the saves panel save the game in hand, let go of its slot, then
-  reload with `?slot=<key>` or `?load=file|restore` (a file, a backup or a new game's spec waits in
-  browser storage for the reloaded page's clock worker). New game reloads to the start menu
+  reload with `?slot=<key>` or `?load=file|restore&p=<id>` (a file, a backup or a new game's spec waits in
+  browser storage, under that id, for the reloaded page's clock worker). New game reloads to the start menu
   (`?next=new`), which starts it as its own New game does, so a start that fails ends on the menu
   (T-3478); a new game whose spec is missing from storage still starts, never the game left. Leaving
   never waits on a download: a game still opening is let go as it is in storage, and an edit waiting
@@ -1917,15 +1917,17 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   second, or "No progress for 1 min" after 90 s with nothing arriving, as a zone's bar has it
   ([ui-demand-views.md](ui-demand-views.md)). While the loading card is up it says the same in the
   middle of the map, and the status shows nothing.
-- If demand cannot load, a screen says so and offers Try again (reload), Submit feedback (the feedback form,
+- If demand cannot load, a screen says so and offers Try again (a reload into the game that was loading: a
+  shared network, file or backup still opening opens again, never the game left for it; once a game is open, its
+  slot, or for a shared network viewed in no slot, that network again [T-6180]), Submit feedback (the feedback form,
   whose report carries the failure's text, T-3630) and Play without demand, and takes every key until one is
   pressed (the feedback form's typing excepted). If the game itself never started (the
   clock worker failed to start, or the page's setup threw before its end), it has Try again and Submit feedback
   alone [T-950]. A saved game that browser storage cannot read (four tries over about two seconds) is such a
   failure: the reason line says the save could not be read and nothing was written over it, and the game
-  never opens as the Original game or a new one in its place [T-2703]. The box is centred, 400 px wide, the sentence balanced over its lines; when the address
-  names a game (it has a query), a Back to start button sits beside Try again (it opens the address
-  without the query, so the start menu). The small muted line under the sentence (`.load-why`) is the
+  never opens as the Original game or a new one in its place [T-2703]. The box is centred, 400 px wide, the sentence balanced over its lines; unless
+  Try again would open the start menu itself, a Back to start button sits beside it (it opens the address
+  without its game switches, so the start menu) [T-6180]. The small muted line under the sentence (`.load-why`) is the
   slot for the failure's reason text. The screen gives no reason, only "Ran out of memory. This game works best on a computer." when
   the failure was a failed allocation (`isMemoryFailure`, `game/loadText.ts`), else "Failed to load :( This game
   works best on a computer." [T-2545]; the cause goes to the console. The same two sentences come

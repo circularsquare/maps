@@ -3,7 +3,7 @@
 import type { EdgeId, Level, NodeId } from "../game/types";
 import type { LineShape } from "../game/lineShape";
 import type { FareArea } from "../game/fareCurve";
-import type { Achieved, GuideSave, NewGameSpec, NewHeadways, PendingLoad } from "./saveFile";
+import type { Achieved, GuideSave, NewGameSpec, NewHeadways, Pending } from "./saveFile";
 import type { CloudContext } from "./cloud";
 import type { PackedOutlines } from "../map/coarseOutlines";
 import type { DemandFeed } from "./protocolWorked";
@@ -400,7 +400,9 @@ export type ToClock =
   | { kind: "init"; pack: string; terrain: string; data: string;
       /** the worker's end of the page's data files (game/dataFiles.ts): a file both threads read is downloaded once */
       files: MessagePort;
-      fresh?: boolean; testPage?: boolean; slot?: string; newSlot?: string; backupMs?: number; game?: NewGameSpec; pending?: boolean; patch?: string;
+      fresh?: boolean; testPage?: boolean; slot?: string; newSlot?: string; backupMs?: number; game?: NewGameSpec;
+      /** T-1196, T-6180: the id of the pending load (`?p=`) the page opens */
+      pending?: string; patch?: string;
       /** T-1822: a new normal game starts with the Getting started card (this browser has not finished it) */
       guide?: boolean;
       /** T-2703: reads of the saved game to fail on purpose, for checks (`?debug=1&readFails=N`) */
@@ -438,7 +440,7 @@ export type ToClock =
   | { kind: "diagramCut"; cities: string[]; stations: number[]; stops: number[] }
   /** T-1196: the page reloads into another game: save the one in hand, keep `pending` (the game the
    * reloaded page opens, when not a slot) and let go of the slot; answered with "left" */
-  | { kind: "leave"; pending?: PendingLoad; finalizeLine?: number }
+  | { kind: "leave"; pending?: Pending; finalizeLine?: number }
   /** T-4408: the page stopped waiting for a leave and plays on: the slot is held again */
   | { kind: "stay" }
   /** T-3479: fetch the terrain and water that failed again now (the status tag clicked) */

@@ -872,6 +872,9 @@ export type FromClock =
   /** T-3773: the game the page started with did not open (`error` a message key or text, `why` a panic's): the worker
    * holds no slot and the page goes to the start menu. `slot`: the saved game's slot, `from` what was opened, `name` it */
   | { kind: "openFailed"; from: "slot" | "file" | "restore" | "view" | "new"; slot?: string; name: string; error: string; why?: string }
+  /** T-6180: the worker's start ended without throwing (after "openFailed" too): the game it opened is in hand, a file's
+   * or backup's new slot written (or its failure told), so the page's pending load can go */
+  | { kind: "openEnded" }
   /** T-1196: "leave" done (the page may reload), or why the game in hand could not be saved */
   | { kind: "left"; error?: string }
   /** T-889: a save being loaded: its built stations' x, y in `frame`, before its network is worked out;

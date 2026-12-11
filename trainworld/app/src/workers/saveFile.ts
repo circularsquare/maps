@@ -1599,35 +1599,52 @@ export async function writeDemandAhead<T extends { save: string }>(slot: string,
 
 /** T-1196: the game a reloaded page opens in place of a slot: a file loaded, a backup restored or a
  * new game, picked in the saves panel. The page reloads to free the last game's memory; the clock
- * worker takes this from storage as it starts. */
+ * worker reads this from storage as it starts, and the page drops it once the game no longer lives only there (T-6180:
+ * clockSaves.ts `opening`), so a Try again before then opens it again. */
 export type PendingLoad =
   | { kind: "import"; bytes: Uint8Array; name: string; from: string; /** T-2037: an account backup's game */ origin?: string; edit?: number;
     /** T-3257: a network viewed from Community, held in no slot until saved under `name` */ view?: boolean }
   | { kind: "restore"; key: string; from: string }
   | { kind: "new"; spec: NewGameSpec; name?: string };
-const PENDING = "pending-load";
-export async function writePending(p: PendingLoad): Promise<boolean> {
+/** T-6180: a pending load and the id it is stored under, which the reloaded page's address carries (`?p=`), so a tab
+ * reads, drops and opens again only its own */
+export type Pending = { id: string; load: PendingLoad };
+export const newPending = (load: PendingLoad): Pending => ({ id: crypto.randomUUID(), load });
+const PENDING = "pending-load:";
+/** a pending older than this is swept as the next is written: its tab was closed while opening or viewing it */
+const PENDING_KEEP_MS = 86_400_000;
+export async function writePending(p: Pending): Promise<boolean> {
   try {
     const s = await store("readwrite");
     const done = committed(s.transaction);
-    await req(s.put(p, PENDING));
+    const all = IDBKeyRange.bound(PENDING, PENDING + "￿");
+    const [keys, kept] = await Promise.all([req(s.getAllKeys(all)), req(s.getAll(all))]);
+    keys.forEach((k, i) => { if (!((kept[i] as { at?: number }).at! > Date.now() - PENDING_KEEP_MS)) s.delete(k); });
+    s.delete("pending-load"); // the one key before T-6180
+    await req(s.put({ load: p.load, at: Date.now() }, PENDING + p.id));
     await done;
     return true;
   } catch {
     return false;
   }
 }
-/** The pending load, removed from storage (null if none) */
-export async function takePending(): Promise<PendingLoad | null> {
+/** The pending load `id`, left in storage (null if none) */
+export async function readPending(id: string): Promise<PendingLoad | null> {
+  try {
+    const s = await store("readonly");
+    return ((await req(s.get(PENDING + id))) as { load: PendingLoad } | undefined)?.load ?? null;
+  } catch {
+    return null;
+  }
+}
+export async function dropPending(id: string): Promise<void> {
   try {
     const s = await store("readwrite");
     const done = committed(s.transaction);
-    const p = (await req(s.get(PENDING))) as PendingLoad | undefined;
-    s.delete(PENDING);
+    s.delete(PENDING + id);
     await done;
-    return p ?? null;
   } catch {
-    return null;
+    /* storage unavailable: swept once it is old */
   }
 }
 

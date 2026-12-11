@@ -46,7 +46,7 @@ import { anchor, anchorWanted, EARTH_C, HOME_ANCHOR, makeAnchor, setAnchor, type
 import { noteOpenFailure, openedFine } from "../game/openFailures";
 import { BETA_BUILD } from "../game/trackBuild";
 import { INVARIANTS_ON, noteInvariants } from "../game/runtimeInvariants";
-import type { GuideSave, PendingLoad } from "./saveFile";
+import type { GuideSave, Pending } from "./saveFile";
 import type { CloudContext } from "./cloud";
 import type { FrameSpec } from "../game/frame";
 import { DATA_BASE, dataUrl, TERRAIN_BASE } from "../game/dataBase";
@@ -61,8 +61,8 @@ import { breakRun, pendingAnswer, pendingClear, pendingPatchIn, pendingSent, pen
 import { clickNetClear, clickWorld, setClickWorld } from "../map/clickMap";
 import { laidRows, nextWorld, patchRows, sameObjects, toWorld } from "./clockSnapshot";
 import {
-  downloadSave, gameStamp, resolveCopy, resolveShareExport, savedByHand, saveSlotsState, setClockHost, toStartMenu,
-  type GameChoice,
+  downloadSave, endOpening, gameStamp, openEnded, openingFrom, openingSlots, resolveCopy, resolveShareExport, savedByHand, saveSlotsState, setClockHost,
+  toStartMenu, type GameChoice,
 } from "./clockSaves";
 import { attachClockFeeds } from "../game/clockFeeds";
 import { attachDemandFeed } from "../game/demandFeed";
@@ -71,7 +71,7 @@ import type { WorkedFigures } from "./protocolWorked";
 export {
   backupChoice, calculateTrips, canReloadIntoGame, CHOICE_PARAMS, copyTo, downloadSave, exportForShare, exportGame,
   exportSlot, fileChoice, gameStamp, importGame, leaveToMenu, leaveViewed, manageSaveSlot, newGame, openView, pageWith,
-  reloadIntoGame, savedByHand, saveSlotsState, saveThen, stayInSlot, switchGame,
+  reloadIntoGame, reloadTarget, savedByHand, saveSlotsState, saveThen, stayInSlot, switchGame,
 } from "./clockSaves";
 export type { GameChoice } from "./clockSaves";
 
@@ -432,6 +432,7 @@ export class ClockClient {
   start(choice: GameChoice) {
     if (this.worker || this.starting) return;
     this.starting = true;
+    openingFrom(choice);
     this.watchStart();
     // T-4725: the worker is made once its script and WASM are in the browser's cache; a download that gives up (45 s with
     // no byte, three tries) fails the load now
@@ -646,7 +647,7 @@ export class ClockClient {
     this.onLeft = this.onLeftFailed = null;
     this.leftIgnored++;
   }
-  leave(pending: PendingLoad | undefined, then: () => void, instead?: ToClock, failed?: () => void) {
+  leave(pending: Pending | undefined, then: () => void, instead?: ToClock, failed?: () => void) {
     if (this.onLeft) {
       // a leave is on its way: this one's end follows it (a slot switch's own then may already navigate)
       const first = this.onLeft, firstFailed = this.onLeftFailed;
@@ -1236,7 +1237,10 @@ export class ClockClient {
         // T-3773: the worker holds no slot now; the start menu says why, and the saved game is as it was
         console.warn("clock worker: a game did not open, back to the start menu:", msg.why ?? msg.error); // i18n-ignore (the worker logged the error)
         noteOpenFailure({ from: msg.from, slot: msg.slot, name: msg.name, error: msg.error, why: msg.why });
-        toStartMenu();
+        endOpening(toStartMenu);
+        break;
+      case "openEnded":
+        openEnded();
         break;
       case "left": {
         if (this.leftIgnored > 0) { this.leftIgnored--; break; }
@@ -1267,6 +1271,7 @@ export class ClockClient {
         const before = saveSlotsState.value;
         saveSlotsState.value = { slots: msg.slots, active: msg.active, game: msg.game, writable: msg.writable, at: msg.at, reason: workerText(msg.reason), error: workerText(msg.error), backups: msg.backups, viewing: msg.viewing };
         lastSaved.value = msg.at;
+        openingSlots(saveSlotsState.peek());
         // T-3933: the slot a load that dies is opened again from: the one the game went into, once it is written
         if (this.loadedInto && msg.active === this.loadedInto && msg.slots.some((s) => s.key === msg.active && !s.unreadable)) noteLoadSlot(msg.active);
         if (msg.at > 0 && !this.testPage) void keepStorage(); // T-1214: a slot is written

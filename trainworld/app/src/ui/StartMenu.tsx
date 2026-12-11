@@ -42,14 +42,15 @@ import { VERSION } from "../game/buildInfo";
  * running side (T-3297);
  * `?paused=1` and `?continue=1` the game opened last; `?slot=<key>` and
  * `?load=file|restore|new` the game the saves panel picked (T-1196); `?next=new` the menu, which starts the
- * saves panel's new game (T-3478). */
+ * saves panel's new game (T-3478). Each choice keeps the address it came from (T-6180: a Try again opens it again). */
 export function choiceFromUrl(): GameChoice | null {
+  const url = location.href;
   const q = new URLSearchParams(location.search);
   const on = (k: string) => q.get(k) === "1";
   if (on("new")) {
     const city = q.get("city");
     const side = q.get("side");
-    return { fresh: true, newGame: true, game: { mode: q.get("mode") === "sandbox" ? "sandbox" : "normal", start: isCity(city) ? city! : HOME_CITY, ...(side === "left" || side === "right" ? { rightHand: side === "right" } : {}) } };
+    return { url, fresh: true, newGame: true, game: { mode: q.get("mode") === "sandbox" ? "sandbox" : "normal", start: isCity(city) ? city! : HOME_CITY, ...(side === "left" || side === "right" ? { rightHand: side === "right" } : {}) } };
   }
   // T-1196: a page reloaded into the game picked in the saves panel; the switch leaves the address
   // bar, so a reload from there goes to the menu (or, `?paused=1`, the game opened last)
@@ -61,20 +62,22 @@ export function choiceFromUrl(): GameChoice | null {
     if (load) u.searchParams.delete("paused");
     history.replaceState(history.state, "", u.href);
   }
-  if (slot) return { slot };
+  if (slot) return { url, slot };
+  // T-6180: the pending's id; an address without one (written before ids) still opens a pending game, found missing
+  const pending = q.get("p") || "missing";
   if (load === "new") {
     const city = q.get("city");
-    return { pending: true, newGame: !on("real"), game: { mode: q.get("mode") === "sandbox" ? "sandbox" : "normal", ...(isCity(city) ? { start: city! } : {}) } };
+    return { url, pending, newGame: !on("real"), game: { mode: q.get("mode") === "sandbox" ? "sandbox" : "normal", ...(isCity(city) ? { start: city! } : {}) } };
   }
   // `?nodemand=1` (T-5478, checks only): the same light load as `?trips=off`, kept in the address across the load's reload
-  if (load) return { pending: true, ...(q.get("trips") === "off" || on("nodemand") ? { noTrips: true } : {}) };
+  if (load) return { url, pending, ...(q.get("trips") === "off" || on("nodemand") ? { noTrips: true } : {}) };
   if (next === "new") {
     const city = q.get("city");
     const at = (q.get("at") ?? "").split(",").map(Number);
-    nextNew = { choice: { pending: true, newGame: !on("real"), game: { mode: q.get("mode") === "sandbox" ? "sandbox" : "normal", ...(isCity(city) ? { start: city! } : {}) } }, at: at.length === 3 && at.every(Number.isFinite) ? { center: [at[0], at[1]], zoom: at[2] } : null };
+    nextNew = { choice: { url, pending, newGame: !on("real"), game: { mode: q.get("mode") === "sandbox" ? "sandbox" : "normal", ...(isCity(city) ? { start: city! } : {}) } }, at: at.length === 3 && at.every(Number.isFinite) ? { center: [at[0], at[1]], zoom: at[2] } : null };
     return null;
   }
-  if (on("paused") || on("continue")) return {};
+  if (on("paused") || on("continue")) return { url };
   return null;
 }
 

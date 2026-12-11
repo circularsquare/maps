@@ -23,7 +23,7 @@ import { setDrawParams } from "../map/trackStrokes";
 import { checkStrides, railsByPiece } from "./railPolylines";
 import { sameNumbers } from "../same";
 import { readOutlinesForPlaces } from "../map/coarseOutlines";
-import { isBorderPair, isNewerError, SAVE_LEVEL, readStored, failReads, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, takePending, sweepDeleted, readClip, writeClip, deleteClips, refuseSaveBuffers } from "./saveFile";
+import { isBorderPair, isNewerError, SAVE_LEVEL, readStored, failReads, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, readPending, sweepDeleted, readClip, writeClip, deleteClips, refuseSaveBuffers } from "./saveFile";
 import type { EditOp, RouteAsk, StationAt, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
 import { loadFailKey } from "../game/loadText";
@@ -277,7 +277,7 @@ async function processMessage(msg: ToClock) {
       // T-1196: the game picked in the saves panel before the page reloaded; a file or backup goes
       // into a slot of its own below, the slot it was picked from held until then (one that fails goes to the start menu, T-3773)
       send({ kind: "loadStep", step: "saves in the browser" }); // i18n-ignore (T-4072)
-      const pending = msg.pending ? await takePending() : null;
+      const pending = msg.pending ? await readPending(msg.pending) : null;
       await sweepDeleted(); // T-1827's leftovers, if any
       let incoming: Awaited<ReturnType<typeof pendingGame>> = null;
       if (pending?.kind === "new") {
@@ -381,7 +381,7 @@ async function processMessage(msg: ToClock) {
       sendHome();
       sendState();
       send({ kind: "snapshot", snapshot: buildSnapshot(), why: "start" });
-    })().catch((err) => {
+    })().then(() => send({ kind: "openEnded" }), (err) => {
       // T-2703: a start that failed (a slot that could not be read among the causes) writes no slot
       letGoSlot();
       const storage = err instanceof StorageReadError;
