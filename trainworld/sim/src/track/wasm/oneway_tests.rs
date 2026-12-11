@@ -183,18 +183,84 @@ fn one_way_single_track_has_double_tracks_capacity_per_direction() {
     a.w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
     assert_eq!(a.w.net.line_loop(l), LoopKind::Circle);
     let singles = |a: &TrackApi| a.w.svc.cap.res.iter().filter(|r| r.kind == ResKind::SingleTrack).count();
-    assert!(singles(&a) > 0, "shared single track");
+    let track_res = |a: &TrackApi| {
+        let cap = &a.w.svc.cap;
+        let mut out: Vec<_> = (0..cap.res.len())
+            .filter(|&r| matches!(cap.res[r].kind, ResKind::Section | ResKind::SingleTrack))
+            .map(|r| {
+                let mut edges = cap.track_edges(&a.w.net, r);
+                edges.sort_unstable();
+                let occs: Vec<_> = cap.users_of(r).iter().map(|u| (u.line, u.run, u.occ.to_bits())).collect();
+                (cap.res[r].kind, edges, occs)
+            })
+            .collect();
+        out.sort_unstable_by_key(|x| (x.0 as u8, x.1.clone()));
+        out
+    };
+    assert_eq!(singles(&a), 0, "two-way single used one way is not shared single track");
+    let before = track_res(&a);
+    assert!(!before.is_empty() && before.iter().all(|x| x.0 == ResKind::Section));
     // the loop goes A to B to C to A: each edge as drawn
     for &x in &e {
         assert_eq!(a.set_edge_oneway(x, 1), 0, "{}", a.issues());
     }
-    assert_eq!(singles(&a), 0, "{:?}", a.w.svc.cap.res.iter().map(|r| r.kind).collect::<Vec<_>>());
-    assert!(a.w.svc.cap.res.iter().any(|r| r.kind == ResKind::Section));
+    assert_eq!(track_res(&a), before, "setting the ring one way leaves its track resources unchanged");
     assert!(a.w.svc.lines[l as usize].running);
     // against the loop's way: the whole ring turns (T-3957), and the loop takes the long way to each stop
     assert_eq!(a.set_edge_oneway(e[0], 2), 0, "{}", a.issues());
     assert!(e.iter().all(|&x| a.edge_oneway(x) == 2));
     assert!(!a.w.net.line_broken[l as usize]);
+}
+
+#[test]
+fn t6118_opposite_lines_stay_single_and_incremental_loop_reach_matches_full() {
+    // 1) Two different one-way lines running opposite ways on an automatic single ring stay SingleTrack.
+    let (mut a, n, _) = triangle();
+    let l1 = line(&mut a.w, &[n[0], n[1], n[2], n[0]], [6.0, 4.0, 2.0]);
+    let mut d1 = a.w.net.line_data(l1).unwrap();
+    d1.one_way = true;
+    a.w.apply(Op::Line { id: l1, data: Some(d1) }).unwrap();
+    assert_eq!(a.w.svc.cap.res.iter().filter(|r| r.kind == ResKind::SingleTrack).count(), 0);
+    let l2 = line(&mut a.w, &[n[0], n[2], n[1], n[0]], [6.0, 4.0, 2.0]);
+    let mut d2 = a.w.net.line_data(l2).unwrap();
+    d2.one_way = true;
+    a.w.apply(Op::Line { id: l2, data: Some(d2) }).unwrap();
+    assert!(a.w.svc.cap.res.iter().any(|r| r.kind == ResKind::SingleTrack), "opposite one-way lines share the single track");
+
+    // 2) Incremental rebuild of a two-way single whose neighbour is an off-hot automatic single used one way
+    // inside `loop_reach` must agree with a full `Service::update_all`.
+    let mut b = api();
+    b.set_auto_crossovers(false);
+    let st = |b: &mut TrackApi, x: f64, y: f64| {
+        let n = node(&mut b.w, x, y, 0);
+        station(&mut b.w, n, 120);
+        n
+    };
+    let (w, m, j) = (st(&mut b, 0.0, 0.0), st(&mut b, 2000.0, 0.0), node(&mut b.w, 4000.0, 0.0, 0));
+    let (p1, p2, k, e) = (st(&mut b, 4200.0, 15.0), st(&mut b, 4200.0, -15.0), node(&mut b.w, 4400.0, 0.0, 0), st(&mut b, 4700.0, 0.0));
+    single(&mut b.w, w, m, &[], 0).unwrap();
+    single(&mut b.w, m, j, &[], 0).unwrap();
+    let e_jp1 = single(&mut b.w, j, p1, &[(4060.0, 0.0), (4140.0, 15.0)], 0).unwrap();
+    single(&mut b.w, p1, k, &[(4260.0, 15.0), (4340.0, 0.0)], 0).unwrap();
+    let e_jp2 = single(&mut b.w, j, p2, &[(4060.0, 0.0), (4140.0, -15.0)], 0).unwrap();
+    single(&mut b.w, p2, k, &[(4260.0, -15.0), (4340.0, 0.0)], 0).unwrap();
+    single(&mut b.w, k, e, &[], 0).unwrap();
+    assert_eq!((b.edge_oneway(e_jp1), b.edge_oneway(e_jp2)), (0, 0), "passing-place legs are stored two-way");
+    let x = line(&mut b.w, &[w, p1, e], [6.0, 4.0, 2.0]);
+    let cy = b.w.net.plain_cycle([&[w, p1, e], &[e, p2, w]], None, &[]).unwrap();
+    let mut dx = b.w.net.line_data(x).unwrap();
+    let rs = |ns: &[u32]| ns.iter().map(|&n| crate::track::runs::RunStop::auto(n)).collect();
+    dx.path = cy.runs[0].clone();
+    dx.back = Some(crate::track::net::RoutedBack { stops: vec![e, p2, w], path: cy.runs[1].clone() });
+    dx.runs = [rs(&[w, p1, e]), rs(&[e, p2, w])];
+    dx.sync_stops(&b.w.net);
+    b.w.apply(Op::Line { id: x, data: Some(dx) }).unwrap();
+    assert!(b.w.svc.lines[x as usize].running);
+    // Edit W-M (far from J-P1 / J-P2) so W-M-J rebuilds incrementally while J-P1 and J-P2 stay off-hot.
+    let _z = line(&mut b.w, &[w, m], [4.0, 2.0, 1.0]);
+    let mut full = crate::track::service::Service::default();
+    full.update_all(&b.w.net);
+    assert_eq!(b.w.svc.cap.canonical(), full.cap.canonical(), "incremental loop_reach must match full build");
 }
 
 #[test]

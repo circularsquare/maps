@@ -460,10 +460,10 @@ fn push_res(cap: &mut Capacity, kind: ResKind, x: f64, y: f64, node: u32, edge: 
 fn loop_reach(net: &Network, run: &super::service::Run, i0: usize, i1: usize, entry: f64, exit: f64, directed: &dyn Fn(u32) -> bool) -> (f64, f64) {
     let near = |n: u32, len: f64| net.platform_len(n) > 0 && len <= net.platform_reach(n) + super::loops::RUN_OUT_M + super::loops::CUT_ROOM_M;
     let mut out = (entry, exit);
-    if i0 > 0 && directed(key_of(run.segs[i0 - 1])) && near(run.nodes[i0 - 1], run.seg_off[i0] - run.seg_off[i0 - 1]) {
+    if i0 > 0 && near(run.nodes[i0 - 1], run.seg_off[i0] - run.seg_off[i0 - 1]) && directed(key_of(run.segs[i0 - 1])) {
         out.0 = out.0.min(run.seg_off[i0 - 1]);
     }
-    if i1 + 2 < run.nodes.len() && directed(key_of(run.segs[i1 + 1])) && near(run.nodes[i1 + 2], run.node_s[i1 + 2] - run.node_s[i1 + 1]) {
+    if i1 + 2 < run.nodes.len() && near(run.nodes[i1 + 2], run.node_s[i1 + 2] - run.node_s[i1 + 1]) && directed(key_of(run.segs[i1 + 1])) {
         out.1 = out.1.max(run.node_s[i1 + 2]);
     }
     out
@@ -559,8 +559,7 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
                     continue;
                 }
                 let (Some(a), Some(b)) = (kidx(key_of(p)), kidx(key_of(q))) else { continue };
-                // (a one-way track a stub turn runs back down is used both ways: single track)
-                let (te, tf) = (net.d_directed(key_of(p)) && dirs[a as usize] & 3 != 3, net.d_directed(key_of(q)) && dirs[b as usize] & 3 != 3);
+                let (te, tf) = (is_directed(key_of(p)), is_directed(key_of(q)));
                 // (single track runs on through a station with no passing loop, T-3332.) Directed track
                 // runs on through a junction too where the same trains come in and go on: where double
                 // track parts into a track each way and meets again (a one-way pair, T-3565) no train
@@ -1890,6 +1889,7 @@ impl Capacity {
                 }
             }
         }
+        self.hot_single_neighbours(net, &mut he, &mut he_list);
         // hot tracks: those of hot edges, and every key of a section that goes (T-3444: by derived slot; the pieces
         // listed, `kk_list`, by `d_piece`, as a key is no longer `edge * 2 + dir`)
         let mut kk = vec![false; net.d_slots()];

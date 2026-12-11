@@ -1211,9 +1211,9 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
 - single-track section between passing points (every station but a one-track one, T-3332; T-3971: held from the stop of
   the loop station at each end, as while loops were only drawn, `loop_reach`: where the run's entry next to the section is
   directed track from a station within its platform's reach, `RUN_OUT_M` and `CUT_ROOM_M` of the joint): run time + 120 s (`SINGLE_TRACK_MARGIN_S`, T-3112, halved by T-4662), counting both directions (a line with one train, on track no other line uses, has no train to keep the margin from and takes the run time alone; T-3201): a headway each way of
-  about 6 minutes over 1 km, 8 over 2 km, 10 over 5 km, 16 over 10 km; single track that
-  runs one way (set, or by its run's joins, 6.1) takes the track-section rule above, per direction
-  (T-3094, T-3137)
+  about 6 minutes over 1 km, 8 over 2 km, 10 over 5 km, 16 over 10 km; single track that every
+  running train uses one way (whatever its set way: her 12-10), or set one way, or one way by its
+  run's joins (6.1) takes the track-section rule above, per direction (T-3094, T-3137)
 - platform track: dwell + 60 s per stopping train, 40 s per passing one, turnaround + 60 s
   for a short-turn ending at a through station (15 an hour at the default 3 minutes). A
   single-track platform shares both directions. A one-track station on double track (T-3332) has the

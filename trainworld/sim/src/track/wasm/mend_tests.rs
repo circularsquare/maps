@@ -566,3 +566,65 @@ fn t6098_bastioni_last_stop_round_trips() {
     }
     assert!(on_load.is_empty() && after.is_empty(), "T6098 I5 breaks: load={on_load:?} after={after:?}");
 }
+
+/// T-6118: single track that every running train uses one way is held per direction (`Section`), not shared
+/// (`SingleTrack`), on Anita's 12-10 Helsinki/Tallinn day-106 save (lines 49 and 50 at Toompuiestee, pieces 859-861).
+/// `T6118_SAVE` names the save (default: `artifacts/trainworld/scratch/t6118/fetched/trainsworld-helsinki-day-106.save`).
+/// `python trainworld/tools/agent_cargo.py test t6118_her_single_used_one_way -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn t6118_her_single_used_one_way() {
+    use crate::track::capacity::ResKind;
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let path = std::env::var("T6118_SAVE").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/t6118/fetched/trainsworld-helsinki-day-106.save"));
+    let a = load_real(&path).unwrap_or_else(|| panic!("T6118: no save at {path}"));
+    let cap = &a.w.svc.cap;
+    let net = &a.w.net;
+    let target = [859u32, 860, 861];
+    let mut hits = vec![];
+    let mut busy_singles = vec![];
+    for r in 0..cap.res.len() {
+        let edges = cap.track_edges(net, r);
+        if edges.iter().any(|e| target.contains(e)) {
+            hits.push((r, cap.res[r].kind, edges.clone(), cap.rho[r]));
+        }
+        if cap.res[r].kind == ResKind::SingleTrack && cap.rho[r].iter().copied().fold(0.0f64, f64::max) >= 0.8 {
+            busy_singles.push((r, edges, cap.rho[r]));
+        }
+    }
+    for (r, kind, edges, rho) in &hits {
+        eprintln!("T6118 res {r} {kind:?} pieces={edges:?} rho={rho:.3?}");
+    }
+    for (r, edges, rho) in &busy_singles {
+        eprintln!("T6118 busy SingleTrack res {r} pieces={edges:?} rho={rho:.3?}");
+    }
+    assert!(!hits.is_empty(), "T6118: no track resource covers pieces {target:?}");
+    assert!(hits.iter().all(|h| h.1 != ResKind::SingleTrack), "T6118: single used one way charged as SingleTrack: {hits:?}");
+    assert!(hits.iter().any(|h| h.1 == ResKind::Section), "T6118: expected Section covering {target:?}: {hits:?}");
+    // Every remaining SingleTrack resource on the save (including the 90.5% alert on pieces 60/341/343/395)
+    // must have at least one key genuinely used both ways or shunted.
+    let key_dirs = |k: u32| -> u8 {
+        let mut d = 0u8;
+        for ls in a.w.svc.lines.iter().filter(|ls| ls.running && !ls.is_bus()) {
+            for run in ls.runs.iter().take(ls.live_runs()) {
+                for (i, &p) in run.segs.iter().enumerate() {
+                    if p.edge() == k && !crate::track::throat::turn_holds(net, p) {
+                        d |= 1 << crate::track::throat::use_dir(run, i);
+                    }
+                }
+            }
+        }
+        d
+    };
+    for r in 0..cap.res.len() {
+        if cap.res[r].kind != ResKind::SingleTrack {
+            continue;
+        }
+        let edges = cap.track_edges(net, r);
+        let shared = edges.iter().flat_map(|&e| net.d_of_piece(e)).any(|k| {
+            let d = key_dirs(k);
+            d & 3 == 3 || d & crate::track::throat::SHUNT != 0
+        });
+        assert!(shared, "T6118: SingleTrack res {r} pieces={edges:?} rho={:.3?} has no both-ways or shunt key", cap.rho[r]);
+    }
+}

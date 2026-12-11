@@ -82,6 +82,39 @@ impl Capacity {
         *self.places.borrow_mut() = w;
     }
 
+    /// Edges incident to any `SingleTrack` section touching `he`: `loop_reach` reads those neighbour keys when the
+    /// single-track section is rebuilt, so marking them hot gives them real usage in `build_sections` (same as a full build).
+    pub(super) fn hot_single_neighbours(&self, net: &Network, he: &mut [bool], he_list: &mut Vec<u32>) {
+        let mut extra = vec![];
+        for r in self.resources_at(he_list, &[]) {
+            let r = r as usize;
+            if self.res[r].kind != ResKind::SingleTrack {
+                continue;
+            }
+            if let Tag::Section { first, count } = self.tag[r] {
+                for &k in &self.keys[first as usize..(first + count) as usize] {
+                    let e = net.d_piece(k);
+                    if !net.edge_ok(e) {
+                        continue;
+                    }
+                    for n in [net.edge_a[e as usize], net.edge_b[e as usize]] {
+                        if !net.node_ok(n) {
+                            continue;
+                        }
+                        for &c in net.node_ports[n as usize].ends() {
+                            let ne = (c >> 1) as usize;
+                            if ne < he.len() && !he[ne] {
+                                he[ne] = true;
+                                extra.push(ne as u32);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        he_list.extend(extra);
+    }
+
     /// Resources `first_new..` were just built.
     pub(super) fn places_attach(&mut self, first_new: usize) {
         let mut w = std::mem::take(self.places.get_mut());

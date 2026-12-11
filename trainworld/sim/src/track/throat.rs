@@ -17,9 +17,9 @@ pub(crate) fn turn_holds(net: &Network, p: DEntry) -> bool {
 
 /// Whether trains on derived edge `k` hold it in their own direction only, given the directions the runs on it use it
 /// in (`dirs`: bit 0 a to b, bit 1 b to a; 0 where not known, which counts a stub turn's leg as used both ways). Used
-/// both ways it is single track unless it is terminal throat (`throat`); used one way, any track of a 2+ track piece is
-/// held one way (such as the far half of a piece past an anchor terminus whose old turnback set its slot two-way).
-/// `SHUNT` in `dirs`: a train reverses on it in a shunt, which no turnaround elsewhere holds, so it is single track.
+/// both ways it is single track unless it is terminal throat (`throat`); used one way, any track is held one way
+/// whatever its stored or set way. `SHUNT` in `dirs`: a train reverses on it in a shunt, which no turnaround elsewhere
+/// holds, so it is single track.
 pub(crate) fn section_directed(net: &Network, k: u32, dirs: u8) -> bool {
     if dirs & SHUNT != 0 {
         return false;
@@ -27,8 +27,7 @@ pub(crate) fn section_directed(net: &Network, k: u32, dirs: u8) -> bool {
     if dirs & 3 == 3 || (dirs == 0 && net.stub_leg_d(k)) {
         return throat(net, k);
     }
-    let e = net.d_piece(k);
-    net.d_directed(k) || throat(net, k) || (dirs != 0 && net.edge_ok(e) && net.edge_tracks[e as usize] >= 2)
+    dirs != 0 || net.d_directed(k) || throat(net, k)
 }
 
 /// `section_directed`'s `dirs` bit for a key a train shunts on (T-5543).
