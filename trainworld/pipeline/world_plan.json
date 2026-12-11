@@ -9584,7 +9584,7 @@
    "order": 99,
    "id": "hoc",
    "name": "Ho Chi Minh City",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -9671,27 +9671,38 @@
       "81297802B44215588050468",
       "81297802B79980761269040"
      ]
-    }
+    },
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:42:59",
+    "shipped": "2026-12-11T13:53:46",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 86.5,
-     "stations": 0.9,
-     "places": 2.5,
-     "routes": 325.9,
-     "merge": 1.1,
-     "nocar": 2.0,
-     "everyday": 1.3
+     "build": 147.2,
+     "stations": 33.3,
+     "places": 10.9,
+     "routes": 580.3,
+     "merge": 4.3,
+     "everyday": 4.0
     },
-    "built": "2026-10-28T19:12:53",
+    "built_sha": {
+     "json_sha256": "902d1c5ce1003ec14ef799c26032f3f149d0c0d886c028dde7e5dbb4ad1ca86a",
+     "bin_sha256": "f41403d66783905ece80d706b8e7c4176929e61bc4a4b2dcd0004c14481df0f3"
+    },
+    "built_on": "2e63edff5075b245",
+    "gated": "2026-12-11T12:52:58",
     "gate": {
      "warn": [
+      "pop_vs_plan 0.8365466367198904",
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-10-28T19:47:40",
-    "shipped": "2026-10-28T20:57:20"
+    "gate_sha": {
+     "json_sha256": "456aa3d3811c8e9356591b0ddb7157376cc0b33a8626bc2cb48018a4240df595",
+     "bin_sha256": "7156aedccc5ea752061f32a4f9e4a8c263f899c57ca7064651b9fb746af8dc6f"
+    }
    }
   },
   {
@@ -13126,7 +13137,7 @@
    "order": 132,
    "id": "hao",
    "name": "Hanoi",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -13223,25 +13234,37 @@
       "81297802B93646092032264",
       "81297802B6982011035243"
      ]
-    }
+    },
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:45:48",
+    "shipped": "2026-12-11T13:53:47",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 59.1,
-     "stations": 1.1,
-     "places": 3.0,
-     "routes": 412.5,
-     "merge": 1.2,
-     "nocar": 1.8,
-     "everyday": 1.0
+     "build": 106.7,
+     "stations": 13.6,
+     "places": 10.1,
+     "routes": 810.6,
+     "merge": 3.1,
+     "everyday": 2.9
     },
-    "built": "2026-10-28T19:13:53",
+    "built_sha": {
+     "json_sha256": "61e59f5129351894a6e4cabf124b93b886a7073df4d5835b71878035518f017b",
+     "bin_sha256": "18a0916358264f85392332ed8f0ce7372089838a0e441e9d90b3b64b412ce387"
+    },
+    "built_on": "bc8cc1e437367d5c",
+    "gated": "2026-12-11T12:52:58",
     "gate": {
-     "warn": []
+     "warn": [
+      "top_school_cell_pupils 5026.44775390625"
+     ]
     },
-    "gated": "2026-10-28T19:47:41",
-    "shipped": "2026-10-28T20:57:20"
+    "gate_sha": {
+     "json_sha256": "d7bf72202e263a3100dd2490931d35d9d726110099d5f36018795ab9507f9785",
+     "bin_sha256": "ae7d1c14e703a786395c0d882880fa42ad4f2c7b71dc01a8825d2e12c2392a73"
+    }
    }
   },
   {
@@ -33795,7 +33818,7 @@
    "order": 387,
    "id": "can",
    "name": "Cần Thơ",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -33844,33 +33867,40 @@
       "81297802B83209776142835",
       "81297802B74288530741739"
      ]
-    }
+    },
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:32:48",
+    "shipped": "2026-12-11T13:53:37",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 46.6,
-     "stations": 1.0,
-     "places": 1.3,
-     "routes": 14.9,
-     "merge": 0.9,
-     "nocar": 1.8,
-     "everyday": 1.3
+     "build": 61.5,
+     "stations": 18.1,
+     "places": 3.5,
+     "routes": 73.7,
+     "merge": 3.8,
+     "everyday": 5.4
     },
-    "built": "2026-10-28T19:07:02",
-    "reason": "register failed: release\\\\market_pack.exe', '--root', 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld', '--out', 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\market_rows.json', '--only', 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\market_rows.only.json']' returned non-zero exit status 101.",
-    "parked": "2026-10-28T19:55:30",
+    "built_sha": {
+     "json_sha256": "db59c60dee19716e362f15602ba1fad8acddec6617b8834e3865c94ee9f9f043",
+     "bin_sha256": "9d3eab857266245a94257731598af73c4a5966bf71ff3a50ee6e1101a6cfcc34"
+    },
+    "built_on": "813d043cb65c6eca",
+    "gated": "2026-12-11T12:45:01",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.8157436719776183",
-      "pop_vs_ghsl 0.8383559427678142",
-      "top_zone_jobs_share 0.10229581073499522",
-      "top_school_cell_pupils 6000.00048828125",
+      "pop_vs_plan 0.540158445060968",
+      "pop_vs_ghsl_other 0.5324229282370876",
+      "top_school_cell_pupils 5982.38330078125",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T20:09:08",
-    "shipped": "2026-10-28T20:57:20"
+    "gate_sha": {
+     "json_sha256": "95aed0605f9b68fb9a2c442ea692530034ccb720d8ed9ecfa616ffc688648fbf",
+     "bin_sha256": "363ac3a7327a75e7fd3a1c9c457c218f15c8b72d464847266dd5ae67901cb4f5"
+    }
    },
    "gate_relax": {
     "pop_vs_fua": "1.82 against 1.5: the row is Can Tho's districts grown by remnants (T-1191) and the plan row agrees; GHS-FUA 2015 holds the core only (T-1738, 2026-10-28)",
@@ -40434,7 +40464,7 @@
    "order": 472,
    "id": "ann",
    "name": "Đà Nẵng",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -40487,27 +40517,38 @@
      "units": [
       "81297802B42791937018990"
      ]
-    }
+    },
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:32:57",
+    "shipped": "2026-12-11T13:53:38",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 56.2,
-     "stations": 1.1,
-     "places": 1.7,
-     "routes": 19.4,
-     "merge": 0.7,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 68.0,
+     "stations": 10.5,
+     "places": 4.8,
+     "routes": 75.6,
+     "merge": 10.2,
+     "everyday": 6.5
     },
-    "built": "2026-10-28T19:07:16",
+    "built_sha": {
+     "json_sha256": "6a3d4913b8daf33d0c6bbce0db0264bdda8b99ec2f4f1a9065fc97c6ce49d951",
+     "bin_sha256": "0ae1f46e1695731a88662090ee6599a2d1a57133a406047525b6d0f9a913a5c1"
+    },
+    "built_on": "453b32346d79c9c4",
+    "gated": "2026-12-11T12:45:01",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 5060.3974609375"
+      "pop_vs_fua_other 1.3046305627099648",
+      "top_school_cell_pupils 5084.365234375"
      ]
     },
-    "gated": "2026-10-28T19:47:41",
-    "shipped": "2026-10-28T20:57:21"
+    "gate_sha": {
+     "json_sha256": "34e01561bdd0e4b3c950073ba1bfea611207e6e65753d853e1a5b8b39d8846dd",
+     "bin_sha256": "f64ff8e93cb9adf4ceef0c926aa39e8b117a132d59ba981537eac249cc9ab99f"
+    }
    }
   },
   {
@@ -107380,7 +107421,7 @@
    "id": "ple",
    "name": "Pleiku",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -107445,27 +107486,37 @@
      "Kong Chro",
      "Dak Po",
      "Ayun Pa"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:34:40",
+    "shipped": "2026-12-11T13:53:39",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 58.7,
-     "stations": 0.9,
-     "places": 1.8,
-     "routes": 75.0,
-     "merge": 1.5,
-     "nocar": 1.6,
-     "everyday": 1.1
+     "build": 62.5,
+     "stations": 10.4,
+     "places": 6.4,
+     "routes": 190.1,
+     "merge": 2.8,
+     "everyday": 3.0
     },
-    "built": "2026-10-28T19:08:15",
+    "built_sha": {
+     "json_sha256": "a93c3d3f90ec650a572e6015030fac19f3d5205de7ffab2dc426a82b09350e24",
+     "bin_sha256": "a3eb1f02141cb23144e3ef81805574a59f6a95913664e75b47902483cc0b0c9e"
+    },
+    "built_on": "4046e89dcfe070d5",
+    "gated": "2026-12-11T12:45:01",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6052.43017578125"
+      "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-10-28T19:47:41",
-    "shipped": "2026-10-28T20:57:21"
+    "gate_sha": {
+     "json_sha256": "4f9b757684ee955173e1ee3a765b78c2027a6b2f527ba41a90565e2cb8538988",
+     "bin_sha256": "46e08d282ff32a539cf2491aa5f2b1db70ebe04d43cc62ae9f5574adf213c418"
+    }
    }
   },
   {
@@ -107473,7 +107524,7 @@
    "id": "rah",
    "name": "Rach Gia",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -107542,26 +107593,36 @@
       "81297802B10550571931229"
      ],
      "why": "units the plan state had lost (representative point in no first-level unit), in no pack"
-    }
+    },
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261107-072922",
-    "built": "2026-11-07T08:23:28",
-    "gated": "2026-11-07T08:50:35",
-    "shipped": "2026-11-07T17:39:25",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:34:06",
+    "shipped": "2026-12-11T13:53:40",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 22.9,
-     "stations": 0.9,
-     "places": 1.7,
-     "routes": 42.7,
-     "merge": 1.0,
-     "nocar": 1.4,
-     "everyday": 0.9
+     "build": 72.4,
+     "stations": 47.0,
+     "places": 7.7,
+     "routes": 108.0,
+     "merge": 2.8,
+     "everyday": 4.9
     },
+    "built_sha": {
+     "json_sha256": "2609fc41da40d27190049f05680bd8f83978282fc387edc6d9833b3b0fe7135e",
+     "bin_sha256": "ae036a4a9bbd9e3c2f18723ae760da91bddd3fce5472a25e18586a6ad96eda24"
+    },
+    "built_on": "8e84646f1ca261de",
+    "gated": "2026-12-11T12:45:01",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6058.45263671875"
+      "top_school_cell_pupils 6052.49072265625"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "9145c549ed7e570091c8cbdcb45ea0922d3620f7a73bf1f12b7c8df9d18dfe22",
+     "bin_sha256": "9e10f929db901bac5397ccc7cc8c8ff346489e52881a5986380f6b3a402641ee"
     }
    }
   },
@@ -107570,7 +107631,7 @@
    "id": "hiu",
    "name": "Hai Duong",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -107619,28 +107680,37 @@
      "Kim Thanh",
      "Gia Loc",
      "Nam Sach"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:36:43",
+    "shipped": "2026-12-11T13:53:41",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 15.1,
-     "stations": 0.9,
-     "places": 1.4,
-     "routes": 59.5,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 50.6,
+     "stations": 14.9,
+     "places": 9.1,
+     "routes": 141.7,
+     "merge": 9.2,
+     "everyday": 3.8
     },
-    "built": "2026-10-28T19:09:23",
+    "built_sha": {
+     "json_sha256": "4141e76b9b731689309a3919d923214a0cab7a19346feb8d7400eece2c68e096",
+     "bin_sha256": "cc6abb63049a7ccaf473a35e708a58483c019c31895701a566e6a1adf5ef047b"
+    },
+    "built_on": "dcd0d34f7d557681",
+    "gated": "2026-12-11T12:45:01",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6124.57763671875",
-      "fleet_range 2"
+      "top_school_cell_pupils 6114.7216796875"
      ]
     },
-    "gated": "2026-10-28T19:47:42",
-    "shipped": "2026-10-28T20:57:22"
+    "gate_sha": {
+     "json_sha256": "dbe526e796905b2dc5cf01c3172a0ff206143d2e781064493534a8d3dcae4dd6",
+     "bin_sha256": "5af1cd2158abffa6e571b644d6ba8f56541fb49e1440a47e68fc680f709fca9e"
+    }
    }
   },
   {
@@ -107648,7 +107718,7 @@
    "id": "thn",
    "name": "Thanh Hoa",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -107697,27 +107767,37 @@
      "Ha Trung",
      "Dong Son",
      "Bim Son"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:36:14",
+    "shipped": "2026-12-11T13:53:42",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 11.6,
-     "stations": 1.0,
-     "places": 1.5,
-     "routes": 44.7,
-     "merge": 0.8,
-     "nocar": 1.5,
-     "everyday": 1.0
+     "build": 40.0,
+     "stations": 6.7,
+     "places": 3.4,
+     "routes": 124.1,
+     "merge": 6.8,
+     "everyday": 6.4
     },
-    "built": "2026-10-28T19:08:19",
+    "built_sha": {
+     "json_sha256": "6950a55f261530bd0e7c534b68c32973874562f63a7f2b5c413f2b5787fb3bca",
+     "bin_sha256": "a8c0b2c043f93b685d6b671f6c07daf9157a3627e9392bc132228b5eedc9c8c3"
+    },
+    "built_on": "201f17e418bd3c00",
+    "gated": "2026-12-11T12:45:01",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6277.40673828125"
+      "top_school_cell_pupils 6294.1279296875"
      ]
     },
-    "gated": "2026-10-28T19:47:42",
-    "shipped": "2026-10-28T20:57:22"
+    "gate_sha": {
+     "json_sha256": "6c486805317d0bc8dd2b185f9477b71df0ab0cb7c306de6ee212312e1637e81d",
+     "bin_sha256": "5dac022fd2904c27f7c46d761bfe33acb33e7aaba3ee0a83af4efa6255c9e9de"
+    }
    }
   },
   {
@@ -107725,7 +107805,7 @@
    "id": "thg",
    "name": "Thai Nguyen",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -107790,25 +107870,37 @@
      "Bach Thong",
      "Ngan Son",
      "Pac Nam"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:38:37",
+    "shipped": "2026-12-11T13:53:43",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 20.1,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 77.6,
-     "merge": 1.1,
-     "nocar": 1.6,
-     "everyday": 1.2
+     "build": 65.8,
+     "stations": 9.3,
+     "places": 8.2,
+     "routes": 179.8,
+     "merge": 2.0,
+     "everyday": 2.3
     },
-    "built": "2026-10-28T19:10:00",
+    "built_sha": {
+     "json_sha256": "add66b1392b088d6bee2b344c1f01851a7cbe3e0c31eb193c53851bff03b7e2d",
+     "bin_sha256": "10df048acb488f126fbf571a58ebf6baa59484f63b78968882f0d047b0e3dedd"
+    },
+    "built_on": "24c90ceedc9ebe45",
+    "gated": "2026-12-11T12:45:01",
     "gate": {
-     "warn": []
+     "warn": [
+      "top_school_cell_pupils 5275.8203125"
+     ]
     },
-    "gated": "2026-10-28T19:47:43",
-    "shipped": "2026-10-28T20:57:22"
+    "gate_sha": {
+     "json_sha256": "6941ca3f45bb10d9be6fa7f2183c359f0ad7abf3cba09c770de4546f2fb4df68",
+     "bin_sha256": "f3cd74c4ef438f6d86aa073e718aa979075403a2cebddecb5b2607d2ee41b2b4"
+    }
    }
   },
   {
@@ -107816,7 +107908,7 @@
    "id": "qun",
    "name": "Quang Ngai",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -107873,27 +107965,37 @@
      "Tay Tra",
      "Minh Long",
      "Ly Son"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:38:45",
+    "shipped": "2026-12-11T13:53:44",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 23.7,
-     "stations": 1.0,
-     "places": 1.5,
-     "routes": 33.6,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 78.0,
+     "stations": 43.6,
+     "places": 4.0,
+     "routes": 109.4,
+     "merge": 2.5,
+     "everyday": 1.7
     },
-    "built": "2026-10-28T19:09:23",
+    "built_sha": {
+     "json_sha256": "9e3b1aadae4ee2d4fd537d462d2387583203a3357a6a7a297894ab0a1626771d",
+     "bin_sha256": "9a86e471b9ce83058313aaf978d3d4fb9044358c9e897ba3a34a44ab72565ed6"
+    },
+    "built_on": "ec1518dad093ac87",
+    "gated": "2026-12-11T12:45:01",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6038.529296875"
+      "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-10-28T19:47:43",
-    "shipped": "2026-10-28T20:57:22"
+    "gate_sha": {
+     "json_sha256": "f74692ed656a4cf9b22a345d24b7b59f165629f726b1d7722dded6a593b5d39c",
+     "bin_sha256": "b7a18bcebd35ee4ce0f7e8b456e0bff789a422e7ef21d5fcc9e258c03b4318c7"
+    }
    }
   },
   {
@@ -107901,7 +108003,7 @@
    "id": "cma",
    "name": "Ca Mau",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -107950,32 +108052,40 @@
      "U Minh",
      "Ngoc Hien",
      "Nam Can"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:38:59",
+    "shipped": "2026-12-11T13:53:45",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 20.1,
-     "stations": 1.2,
-     "places": 1.6,
-     "routes": 22.0,
-     "merge": 1.1,
-     "nocar": 1.7,
-     "everyday": 1.2
+     "build": 54.2,
+     "stations": 48.9,
+     "places": 5.6,
+     "routes": 49.3,
+     "merge": 1.6,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T19:09:16",
-    "reason": "register failed: release\\\\market_pack.exe', '--root', 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld', '--out', 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\market_rows.json', '--only', 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\market_rows.only.json']' returned non-zero exit status 101.",
-    "parked": "2026-10-28T19:55:31",
+    "built_sha": {
+     "json_sha256": "6f311f7f87ed5b9bc4f962b6949da3f314dd5e90728c31c7c745c5f8ae527085",
+     "bin_sha256": "27cb4879a7b887d83539528481c3f4e7dd55e4a1a33072f3fce9b0dccd8d8d06"
+    },
+    "built_on": "a154fbf341eeefec",
+    "gated": "2026-12-11T12:45:01",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6181.6259765625",
+      "top_school_cell_pupils 6130.49560546875",
       "drive_factor_median 2.1503379159523",
-      "road_snap_median_m 547.5",
+      "road_snap_median_m 541.3",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T20:09:08",
-    "shipped": "2026-10-28T20:57:23"
+    "gate_sha": {
+     "json_sha256": "f7d29e67f17a5938ac1324b52294d8ddccf45a0c27debf3ae446d6ab61274cb2",
+     "bin_sha256": "a27f88ec40f1d65888afcbef275f0f76d670646b179b636fd9f407dadebe8112"
+    }
    },
    "gate_relax": {
     "drive_factor_median": "2.15 against 2.0: the Mekong delta's rivers and canals: roads go round the water to few bridges (T-1738, 2026-10-28)"
@@ -107986,7 +108096,7 @@
    "id": "din",
    "name": "Dien Chau",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -108031,28 +108141,38 @@
      "Tan Ky",
      "Anh Son",
      "Con Cuong"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:39:57",
+    "shipped": "2026-12-11T13:53:45",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 13.6,
-     "stations": 1.0,
-     "places": 1.4,
-     "routes": 64.5,
-     "merge": 0.9,
-     "nocar": 1.6,
-     "everyday": 1.1
+     "build": 50.2,
+     "stations": 17.5,
+     "places": 10.4,
+     "routes": 108.1,
+     "merge": 1.9,
+     "everyday": 1.9
     },
-    "built": "2026-10-28T19:10:41",
+    "built_sha": {
+     "json_sha256": "5628848c4409df2ccac2520f35513e5a8e5f3cf8c586c0f52ef63a8727d17e52",
+     "bin_sha256": "d9d9c076a7c50309916bf3e4bb1f7f05a39c65d451216ed7ed1dfebec08f738c"
+    },
+    "built_on": "c44be84ac12f6820",
+    "gated": "2026-12-11T12:45:01",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "fleet_range 1"
+      "fleet_range 2"
      ]
     },
-    "gated": "2026-10-28T19:47:43",
-    "shipped": "2026-10-28T20:57:23"
+    "gate_sha": {
+     "json_sha256": "cb189c6d23b3b4675f82dac7e9d65056f916ff9253353df7a25f3db04b3a5e62",
+     "bin_sha256": "a80fecb0b0f661111ebc0eac759e0502e2ec4d37da39f371f1b0e47f531fb63a"
+    }
    }
   },
   {
@@ -108060,7 +108180,7 @@
    "id": "cup",
    "name": "Chau Phu",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -108105,27 +108225,38 @@
      "Tri Ton",
      "Chau Doc",
      "Tinh Bien"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:40:26",
+    "shipped": "2026-12-11T13:53:48",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 13.7,
-     "stations": 1.1,
-     "places": 1.5,
-     "routes": 13.7,
-     "merge": 0.8,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 26.2,
+     "stations": 51.8,
+     "places": 2.9,
+     "routes": 22.6,
+     "merge": 1.1,
+     "everyday": 1.5
     },
-    "built": "2026-10-28T19:09:57",
+    "built_sha": {
+     "json_sha256": "056e504d804b774a79f2b23cc40ad70f8cfa8dcd4bd08333247ef140e7f9e261",
+     "bin_sha256": "22dd126f9209f5ed50102fd2f071a58f835020ac12485cf48f1f9ce2b2bc3cf7"
+    },
+    "built_on": "f531c80d96f261fd",
+    "gated": "2026-12-11T12:52:58",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6159.91162109375"
+      "pop_vs_plan 0.843766596592814",
+      "top_school_cell_pupils 6070.7607421875"
      ]
     },
-    "gated": "2026-10-28T19:47:43",
-    "shipped": "2026-10-28T20:57:23"
+    "gate_sha": {
+     "json_sha256": "21b15317577dec9306d255ecbbee2a391aaaa50b354a33ff088ce19738b8ab55",
+     "bin_sha256": "cfbf8b42a9946add66812b6c733db15d95cb82ff43e74f4e1ab305ace88efc37"
+    }
    }
   },
   {
@@ -108133,7 +108264,7 @@
    "id": "btr",
    "name": "Ba Tri",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -108180,27 +108311,37 @@
      "Thanh Phu",
      "Ben Tre",
      "Mo Cay Bac"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:40:21",
+    "shipped": "2026-12-11T13:53:49",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 15.0,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 29.0,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.2
+     "build": 29.2,
+     "stations": 7.5,
+     "places": 3.7,
+     "routes": 49.2,
+     "merge": 1.6,
+     "everyday": 1.8
     },
-    "built": "2026-10-28T19:10:14",
+    "built_sha": {
+     "json_sha256": "725da7b45957e3aeb9d0d0245e7f8220bf4dc685f6f7faf8a2d9e970f9a6ee0a",
+     "bin_sha256": "af55a47827b518697913268d51c4068a1f9f67f63f13f250b90f2899b94259cd"
+    },
+    "built_on": "f0274043670ec06d",
+    "gated": "2026-12-11T12:52:58",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6249.17431640625"
+      "top_school_cell_pupils 6249.24853515625"
      ]
     },
-    "gated": "2026-10-28T19:47:44",
-    "shipped": "2026-10-28T20:57:24"
+    "gate_sha": {
+     "json_sha256": "4940d25debec7e04d918f7bcb979b7cbb5f130debe534a1840c1dc7468f2bb64",
+     "bin_sha256": "5bfdc52590741115a49de10e30cdfe30ddd850d4ddb62852378dbb1465aa24f4"
+    }
    }
   },
   {
@@ -108208,7 +108349,7 @@
    "id": "buo",
    "name": "Buon Ma Thuot",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -108253,27 +108394,38 @@
      "Krong A Na",
      "Lak",
      "Buon Don"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:40:53",
+    "shipped": "2026-12-11T13:53:50",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 23.7,
-     "stations": 1.0,
-     "places": 1.8,
-     "routes": 28.3,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.4
+     "build": 45.4,
+     "stations": 17.2,
+     "places": 4.3,
+     "routes": 41.8,
+     "merge": 1.2,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T19:10:56",
+    "built_sha": {
+     "json_sha256": "d42969c4d5bd9b249a0b09d3c4d8527f1a0f815bf0d16b7b7e7f3859c8182fdc",
+     "bin_sha256": "066a606e2931787c868b9f8951e3373888e4a7af0c7a5c6ac9cd6c7c9705f2d4"
+    },
+    "built_on": "1ec64736d7a6bdf5",
+    "gated": "2026-12-11T12:52:58",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6031.70947265625"
+      "pop_vs_plan 0.8209355607086004",
+      "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-10-28T19:47:44",
-    "shipped": "2026-10-28T20:57:24"
+    "gate_sha": {
+     "json_sha256": "78040dd3f6a3819749cf75ed5b014120d2df4360ac9f56182cd15077bdd3ad56",
+     "bin_sha256": "7fd9a185d1e029a7a6e344f33313109763b4b042a0cbb0c7447c4cdd9a8800ad"
+    }
    }
   },
   {
@@ -108281,7 +108433,7 @@
    "id": "nha",
    "name": "Nha Trang",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -108328,25 +108480,35 @@
      "Cam Lam",
      "Khanh Vinh",
      "Khanh Son"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:41:38",
+    "shipped": "2026-12-11T13:53:51",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 20.3,
-     "stations": 1.1,
-     "places": 1.6,
-     "routes": 21.6,
-     "merge": 1.0,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 43.9,
+     "stations": 4.7,
+     "places": 2.6,
+     "routes": 42.9,
+     "merge": 2.5,
+     "everyday": 2.4
     },
-    "built": "2026-10-28T19:10:49",
+    "built_sha": {
+     "json_sha256": "632f3699cd9607ad06ee49ec5361015bf0a3e0315cb788ae510fb673be9c2abb",
+     "bin_sha256": "b0780c326395cbcdc3304e20db986d4d37aca13061f3ef29cb5810c05b90e2fd"
+    },
+    "built_on": "616f2064b05d5b1d",
+    "gated": "2026-12-11T12:52:58",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-28T19:47:45",
-    "shipped": "2026-10-28T20:57:24"
+    "gate_sha": {
+     "json_sha256": "2bc7fb74b4a1bc65830b798353fbe77c46c2dfb878f18d1213f17774d731c2b3",
+     "bin_sha256": "c381c925ff0779dd4483edc23a1e2307b23612f904a5ea7162fed68b05b535f3"
+    }
    }
   },
   {
@@ -108354,7 +108516,7 @@
    "id": "pha",
    "name": "Phan Thiet",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -108415,26 +108577,36 @@
       "81297802B90799057915407"
      ],
      "why": "units the plan state had lost (representative point in no first-level unit), in no pack"
-    }
+    },
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261107-072922",
-    "built": "2026-11-07T08:23:33",
-    "gated": "2026-11-07T08:50:35",
-    "shipped": "2026-11-07T17:39:25",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:48:46",
+    "shipped": "2026-12-11T13:53:55",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 23.5,
-     "stations": 0.9,
-     "places": 2.0,
-     "routes": 46.1,
-     "merge": 0.7,
-     "nocar": 1.1,
-     "everyday": 0.7
+     "build": 65.7,
+     "stations": 9.8,
+     "places": 4.6,
+     "routes": 91.5,
+     "merge": 4.6,
+     "everyday": 2.2
     },
+    "built_sha": {
+     "json_sha256": "430b522f26a91df26ea44e576057d2b30d71f2ef114b7724185fbe52bceb9da4",
+     "bin_sha256": "9459bc270a3ac340c0f37b68bd42bb1b404e0d1692e9a09bb640acbd14a0398a"
+    },
+    "built_on": "4da08e095b22f965",
+    "gated": "2026-12-11T12:57:58",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.0"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "e7c7e5a3c6357970fe18e0f569c12a8e8513a0e0809817cd8082bee3154b16ab",
+     "bin_sha256": "7eab8938907480ed24484df98483b354435a580b88d0265940fb846cb5760cfb"
     }
    }
   },
@@ -108443,7 +108615,7 @@
    "id": "dox",
    "name": "Dong Hung",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -108484,29 +108656,38 @@
      "Kien Xuong",
      "Tien Hai",
      "Thai Binh"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:48:15",
+    "shipped": "2026-12-11T13:53:56",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 10.1,
-     "stations": 1.0,
-     "places": 1.5,
-     "routes": 41.7,
-     "merge": 0.9,
-     "nocar": 1.7,
-     "everyday": 1.2
+     "build": 26.8,
+     "stations": 8.2,
+     "places": 4.3,
+     "routes": 101.9,
+     "merge": 2.0,
+     "everyday": 2.4
     },
-    "built": "2026-10-28T19:11:40",
+    "built_sha": {
+     "json_sha256": "81ad94752a8b2e39e345d4f5379d5406aa3fa3659f7b7bdc7f30d06737515d0e",
+     "bin_sha256": "2dfdbab52abfdde2e9a46a665e1a9d68c6127200b42511f7c79ca48891afcdf8"
+    },
+    "built_on": "416d7fa083940161",
+    "gated": "2026-12-11T12:57:58",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.11485839217677588",
-      "top_school_cell_pupils 6087.0830078125",
+      "top_school_cell_pupils 6089.48486328125",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:47:46",
-    "shipped": "2026-10-28T20:57:25"
+    "gate_sha": {
+     "json_sha256": "4b0b8cb5b5df9a8ebe15792ac47a0b7536358460f38ffa59d1453479f43f87a8",
+     "bin_sha256": "14a81d3e4af1dcca60cae3de67387f2065f31ce46cfb4ec929cb8e1040258099"
+    }
    }
   },
   {
@@ -108514,7 +108695,7 @@
    "id": "thc",
    "name": "Thuan Chau",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -108573,26 +108754,37 @@
     "origin_was": [
      104.6462,
      21.2685
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261029-033117",
-    "built": "2026-10-29T03:43:32",
-    "gated": "2026-10-29T03:51:32",
-    "shipped": "2026-10-29T04:38:07",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:44:33",
+    "shipped": "2026-12-11T13:53:51",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 26.6,
-     "stations": 1.0,
-     "places": 1.5,
-     "routes": 44.8,
-     "merge": 1.0,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 49.8,
+     "stations": 38.5,
+     "places": 5.9,
+     "routes": 117.5,
+     "merge": 2.7,
+     "everyday": 2.5
     },
+    "built_sha": {
+     "json_sha256": "e7afd01eb2174089dfb025a07a1671614af20be9e1317de7b8af0f1ea2217922",
+     "bin_sha256": "274cb78b5e45b8460a1cd5d92e74a00c7a9de4c9bfdd4ed8a29a0380e0d093ae"
+    },
+    "built_on": "1d5319674da0f646",
+    "gated": "2026-12-11T12:52:58",
     "gate": {
      "warn": [
-      "drive_factor_median 2.0841789734955687"
+      "drive_factor_median 2.0841789734955687",
+      "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "cfb0ed1a76bdbd88fdb229cd2369c8d82586278554d5e9568a49b1935599ae4b",
+     "bin_sha256": "a80a24e2bfe1af2998fe427c13d3a9671a3312dd27cb2966c3587a3642ef1019"
     }
    },
    "gate_relax": {
@@ -108604,7 +108796,7 @@
    "id": "thb",
    "name": "Thang Binh",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -108661,28 +108853,37 @@
      "Nong Son",
      "Nam Tra My",
      "Dong Giang"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:46:17",
+    "shipped": "2026-12-11T13:53:52",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 34.3,
-     "stations": 1.0,
-     "places": 1.5,
-     "routes": 43.7,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.0
+     "build": 77.3,
+     "stations": 97.7,
+     "places": 4.4,
+     "routes": 92.0,
+     "merge": 1.8,
+     "everyday": 2.0
     },
-    "built": "2026-10-28T19:12:21",
+    "built_sha": {
+     "json_sha256": "87597f2e7229bce9dfa5f5b54a052b38581963ccf0a448c628c0c0428aed2b3d",
+     "bin_sha256": "38766d06d2901ea46e5eeb47eafab06eadc7c8a4730a26ca89645dae77778dbf"
+    },
+    "built_on": "ef16accfb81e981b",
+    "gated": "2026-12-11T12:52:58",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.11321616646013395",
-      "top_school_cell_pupils 6027.115234375"
+      "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-10-28T19:47:46",
-    "shipped": "2026-10-28T20:57:26"
+    "gate_sha": {
+     "json_sha256": "f7325de754bac31f6f29a91c09551b90b8deae22d840fb91bf1afdfb6cd01c0e",
+     "bin_sha256": "d1ece5d0761b3214c0916f24d29fb8c7cd983f28e46a1d0dbb7de8cef7e8a039"
+    }
    }
   },
   {
@@ -108690,7 +108891,7 @@
    "id": "tcu",
    "name": "Tra Cu",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -108737,27 +108938,37 @@
      "Tieu Can",
      "Duyen Hai",
      "Tra Vinh"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:46:31",
+    "shipped": "2026-12-11T13:53:53",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 17.6,
-     "stations": 1.1,
-     "places": 1.6,
-     "routes": 18.9,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.2
+     "build": 49.7,
+     "stations": 100.9,
+     "places": 4.8,
+     "routes": 47.7,
+     "merge": 2.4,
+     "everyday": 2.9
     },
-    "built": "2026-10-28T19:12:09",
+    "built_sha": {
+     "json_sha256": "49c6448e73500b581aa1bc7bdab302c31b685640dc62723ddc986948635ee98d",
+     "bin_sha256": "40e2b38d45892dde5aff83ba11214da6218a4c19f46849543e34a396f0f16e4b"
+    },
+    "built_on": "08ade59f52002957",
+    "gated": "2026-12-11T12:52:58",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6134.10791015625"
+      "top_school_cell_pupils 6123.0673828125"
      ]
     },
-    "gated": "2026-10-28T19:47:46",
-    "shipped": "2026-10-28T20:57:26"
+    "gate_sha": {
+     "json_sha256": "c932369af5a1446a530d4fca87cc36de658b2744c73d8d8507a98542d08bb105",
+     "bin_sha256": "b0bc710c251f4e60801cead1c9db05c6ff8bcff234e9f45b23063e273960d01c"
+    }
    }
   },
   {
@@ -108765,7 +108976,7 @@
    "id": "dax",
    "name": "Da Lat",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -108808,28 +109019,38 @@
      "Lam Ha",
      "Don Duong",
      "Dam Rong"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:46:50",
+    "shipped": "2026-12-11T13:53:54",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 26.9,
-     "stations": 1.1,
-     "places": 1.9,
-     "routes": 19.7,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 60.2,
+     "stations": 10.2,
+     "places": 6.7,
+     "routes": 52.8,
+     "merge": 1.6,
+     "everyday": 1.8
     },
-    "built": "2026-10-28T19:12:33",
+    "built_sha": {
+     "json_sha256": "b7f94346c2e7b8f24e2bc25d136101776846f1ea01a9ad6f03578813f24252cd",
+     "bin_sha256": "d78a58c65024b88648b0673d0727fb3d91cf466150f4cee3e0389185d8cd8ca6"
+    },
+    "built_on": "df98a1e1c819c650",
+    "gated": "2026-12-11T12:52:58",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.17780390950607697",
+      "pop_vs_plan 0.826204284777409",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:47:47",
-    "shipped": "2026-10-28T20:57:26"
+    "gate_sha": {
+     "json_sha256": "52ed3ae76e2b606b2e59ee05303f9056d66ba6794956d0e7342a6f04322dd9d9",
+     "bin_sha256": "a5965ba070f402a82fdd19ed1cda99f35139db5c1763eccbd38fb1159c2e664f"
+    }
    }
   },
   {
@@ -108837,7 +109058,7 @@
    "id": "hux",
    "name": "Hue",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -108884,28 +109105,37 @@
      "Phong Dien",
      "Quang Dien",
      "A Luoi"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:48:30",
+    "shipped": "2026-12-11T13:53:57",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 23.6,
-     "stations": 1.0,
-     "places": 1.8,
-     "routes": 21.4,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.2
+     "build": 63.8,
+     "stations": 27.9,
+     "places": 6.6,
+     "routes": 52.7,
+     "merge": 2.2,
+     "everyday": 3.0
     },
-    "built": "2026-10-28T19:13:01",
+    "built_sha": {
+     "json_sha256": "1379f2f5833c76eb8abfb1fbbb3d9018e9109fd24e4c4041b2fd062417738b1b",
+     "bin_sha256": "661e9e8d9f8229c0c0e991b8b7e452995b4ac16dd1975dc414afaa4891415066"
+    },
+    "built_on": "f63f820525fe8f74",
+    "gated": "2026-12-11T12:57:58",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.11554262648880778",
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-10-28T19:47:47",
-    "shipped": "2026-10-28T20:57:26"
+    "gate_sha": {
+     "json_sha256": "ab66a05ad0fe5662935cafe5aab4d637d140b61cd3fdc2d066162ce440ed8f6e",
+     "bin_sha256": "e4499c43fe43e16607cdc0f0c286b95a4010c343cd4a06ae5a654411e777f71c"
+    }
    }
   },
   {
@@ -108913,7 +109143,7 @@
    "id": "hot",
    "name": "Hoa Thanh",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -108956,27 +109186,38 @@
      "Tan Chau",
      "Duong Minh Chau",
      "Tan Bien"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:48:20",
+    "shipped": "2026-12-11T13:53:58",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 12.2,
-     "stations": 0.9,
-     "places": 1.5,
-     "routes": 23.3,
-     "merge": 0.8,
-     "nocar": 1.7,
-     "everyday": 1.4
+     "build": 34.5,
+     "stations": 8.4,
+     "places": 3.1,
+     "routes": 67.6,
+     "merge": 1.9,
+     "everyday": 1.7
     },
-    "built": "2026-10-28T19:12:52",
+    "built_sha": {
+     "json_sha256": "a48c2368668d5fa781ddcd896fae01ebb62e7833ef3e7af0aa5f8f03f87e7be8",
+     "bin_sha256": "da3058dbf66b4dfd8c32b0772049a35f5f307ba84b69fd070ac86567f3e29132"
+    },
+    "built_on": "0abf9c4eda6210a0",
+    "gated": "2026-12-11T12:57:58",
     "gate": {
      "warn": [
+      "pop_vs_plan 0.7541100469706528",
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-10-28T19:47:47",
-    "shipped": "2026-10-28T20:57:27"
+    "gate_sha": {
+     "json_sha256": "b4af3c227785a84f1a3f331b8c28fb35ce54423f10f51cc4cbf6679efe6cc0d4",
+     "bin_sha256": "361b1cd22f76c6c45433d958b349b3204d31d32be1fd2a74ce92c4aaee2c2ceb"
+    }
    }
   },
   {
@@ -108984,7 +109225,7 @@
    "id": "hia",
    "name": "Hai Hau",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -109025,27 +109266,37 @@
      "Nghia Hung",
      "Truc Ninh",
      "Xuan Truong"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:48:36",
+    "shipped": "2026-12-11T13:53:58",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 9.1,
-     "stations": 1.0,
-     "places": 1.4,
-     "routes": 30.1,
-     "merge": 0.8,
-     "nocar": 1.3,
-     "everyday": 1.1
+     "build": 28.1,
+     "stations": 8.7,
+     "places": 5.3,
+     "routes": 75.0,
+     "merge": 1.4,
+     "everyday": 2.0
     },
-    "built": "2026-10-28T19:13:07",
+    "built_sha": {
+     "json_sha256": "e41a04bfed988ee849745edcfa8eff0c6db73a329b6bf0ac395a12e77b800535",
+     "bin_sha256": "b2685088c8e3daa2931c53adb5b5282d134a50dc1b17881d7de285361a1f3cf5"
+    },
+    "built_on": "bac78b7c2b90cbb5",
+    "gated": "2026-12-11T12:57:58",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6036.10107421875"
+      "top_school_cell_pupils 6033.8994140625"
      ]
     },
-    "gated": "2026-10-28T19:47:47",
-    "shipped": "2026-10-28T20:57:27"
+    "gate_sha": {
+     "json_sha256": "1f98beb18fb8b6a0435c1ec7fbd6af862b2e2d452644c345b42f1d4a188761c9",
+     "bin_sha256": "9409ba0494cbd5ca3faa736104023413fdd4d12287c10858b9db9ff91f8db933"
+    }
    }
   },
   {
@@ -109053,7 +109304,7 @@
    "id": "vun",
    "name": "Vung Tau",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -109094,25 +109345,37 @@
      "Long Dien",
      "Ba Ria",
      "Dat Do"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:48:55",
+    "shipped": "2026-12-11T13:53:59",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 23.1,
-     "stations": 1.0,
-     "places": 1.5,
-     "routes": 18.0,
-     "merge": 0.7,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 68.5,
+     "stations": 8.6,
+     "places": 4.7,
+     "routes": 35.1,
+     "merge": 1.9,
+     "everyday": 2.2
     },
-    "built": "2026-10-28T19:13:21",
+    "built_sha": {
+     "json_sha256": "4086b190a9aaeba1d1009150ecaa80ef5ef949830c01bd8e136ce3d9293af2f6",
+     "bin_sha256": "d38ed1b0532438ead8e50fc2b8a8dd9ef59a3dc40449ca09a7afa88842d5e99d"
+    },
+    "built_on": "9017499a63991683",
+    "gated": "2026-12-11T12:57:58",
     "gate": {
-     "warn": []
+     "warn": [
+      "pop_vs_plan 0.8131429306357043"
+     ]
     },
-    "gated": "2026-10-28T19:47:48",
-    "shipped": "2026-10-28T20:57:27"
+    "gate_sha": {
+     "json_sha256": "73044ff00d96f5310fb2651f21c87c9ce89185cc7829b3eb2e8758294df36f71",
+     "bin_sha256": "f9b8a678087d2bb98825a592bf183e0e5f76b7a5ac589f401a01ef55d0882cd1"
+    }
    }
   },
   {
@@ -109120,7 +109383,7 @@
    "id": "cmo",
    "name": "Cho Moi",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -109159,27 +109422,37 @@
      "Long Xuyen",
      "Thoai Son",
      "Chau Thanh"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:56:21",
+    "shipped": "2026-12-11T13:54:04",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 14.4,
-     "stations": 1.0,
-     "places": 1.3,
-     "routes": 12.8,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.0
+     "build": 39.0,
+     "stations": 72.8,
+     "places": 3.0,
+     "routes": 30.1,
+     "merge": 6.0,
+     "everyday": 4.5
     },
-    "built": "2026-10-28T19:13:26",
+    "built_sha": {
+     "json_sha256": "d24201b83723e08d72e390b7c468dfa00a9389be40ae5edf6c998fe8eb6152fb",
+     "bin_sha256": "c3d0149ecd6b12bca78b80d0ea03944cb7e44d694e5616c20fb46ee3c0f45a8e"
+    },
+    "built_on": "38e996ef2c1d9d55",
+    "gated": "2026-12-11T13:01:59",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6064.08544921875"
+      "top_school_cell_pupils 6000.93115234375"
      ]
     },
-    "gated": "2026-10-28T19:47:48",
-    "shipped": "2026-10-28T20:57:28"
+    "gate_sha": {
+     "json_sha256": "fe6fa38bdcd4aa35758dc51e9bafcac2444e1679be301017eac8f537c2f912a2",
+     "bin_sha256": "0010772fe830271ddb66935e6ba091e79a7d81cebe0025b4d25877ae7001f90a"
+    }
    }
   },
   {
@@ -109187,7 +109460,7 @@
    "id": "log",
    "name": "Long Ho",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -109232,28 +109505,37 @@
      "Vinh Long",
      "Cho Lach",
      "Mang Thit"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:55:21",
+    "shipped": "2026-12-11T13:54:05",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 12.6,
-     "stations": 1.0,
-     "places": 1.4,
-     "routes": 20.7,
-     "merge": 0.8,
-     "nocar": 1.7,
-     "everyday": 1.2
+     "build": 36.0,
+     "stations": 13.9,
+     "places": 3.5,
+     "routes": 39.6,
+     "merge": 1.3,
+     "everyday": 1.9
     },
-    "built": "2026-10-28T19:13:34",
+    "built_sha": {
+     "json_sha256": "e051ed7c601f9e1879ecd667673055c84a1ad139b11c2108e91b9c8fb4e95e14",
+     "bin_sha256": "51c997430edfa1099db510505c5ea94e9281ccf4b3a9b5901d576f57c077ae3e"
+    },
+    "built_on": "68b196b9ca15f3d3",
+    "gated": "2026-12-11T13:01:59",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.10937334483547091",
-      "top_school_cell_pupils 6086.33740234375"
+      "top_school_cell_pupils 6076.88818359375"
      ]
     },
-    "gated": "2026-10-28T19:47:48",
-    "shipped": "2026-10-28T20:57:28"
+    "gate_sha": {
+     "json_sha256": "aa595ee84727308ce55d3fd62ce29b677f0a6ebf9882e3782ff4b6861a497343",
+     "bin_sha256": "9c9a96e2c7d7c9ece99f78b66793cfa45a11c19c8d96472a7577040b5d93eef2"
+    }
    }
   },
   {
@@ -109261,7 +109543,7 @@
    "id": "kim",
    "name": "Kim Son",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -109308,27 +109590,37 @@
      "Yen Mo",
      "Hoa Lu",
      "Tam Diep"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:51:25",
+    "shipped": "2026-12-11T13:54:00",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 11.7,
-     "stations": 0.9,
-     "places": 1.5,
-     "routes": 45.2,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 26.4,
+     "stations": 8.3,
+     "places": 3.0,
+     "routes": 128.4,
+     "merge": 3.2,
+     "everyday": 2.6
     },
-    "built": "2026-10-28T19:14:05",
+    "built_sha": {
+     "json_sha256": "f17276f51ba5780aa3400d4dc8a9b8d7bf73b25a6821b06c067ebef85dfdb891",
+     "bin_sha256": "350980288631e821c4245c218227500661d90c004636abaddfddf2d9b78e9500"
+    },
+    "built_on": "ffea3f952b8569c4",
+    "gated": "2026-12-11T12:57:58",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6070.78173828125"
+      "top_school_cell_pupils 6072.19677734375"
      ]
     },
-    "gated": "2026-10-28T19:47:49",
-    "shipped": "2026-10-28T20:57:28"
+    "gate_sha": {
+     "json_sha256": "5502f1942aa1437ae3127b60c02c3bbe53053b1136fc671434b65ca0653b7493",
+     "bin_sha256": "523af473583bb9ea91989c0646cbb770580de88108da9ce9bf908f6bf1e236dd"
+    }
    }
   },
   {
@@ -109336,7 +109628,7 @@
    "id": "lao",
    "name": "Lao Cai",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -109401,28 +109693,37 @@
     "origin_was": [
      104.4756,
      22.2335
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261029-033117",
-    "built": "2026-10-29T03:43:09",
-    "gated": "2026-10-29T03:51:33",
-    "shipped": "2026-10-29T04:38:08",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:51:34",
+    "shipped": "2026-12-11T13:54:01",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 18.5,
-     "stations": 0.9,
-     "places": 1.4,
-     "routes": 29.7,
-     "merge": 1.3,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 43.6,
+     "stations": 32.3,
+     "places": 6.5,
+     "routes": 87.2,
+     "merge": 1.8,
+     "everyday": 2.7
     },
+    "built_sha": {
+     "json_sha256": "95f6e2c19d299994b6fc4c552641ab0071cc76c574afb2b405b8bae9a2603bc5",
+     "bin_sha256": "5d46b09f716575822cca60b457d62162a662fcd656233361dcdf85dcbb7f76a4"
+    },
+    "built_on": "a669d506d41b198f",
+    "gated": "2026-12-11T12:57:58",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1046952441940947",
       "top_school_cell_pupils 6000.0",
       "drive_factor_median 2.0841789734955687"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "5769c05d0bf05fbd68353be77de28d0c190e07fa5e5b4a90fcf52735020e6a6d",
+     "bin_sha256": "fa7956e5cf4f2623bd18949deeb1770d9f22eba8b5cbf42d9062ba71b08ee109"
     }
    },
    "gate_relax": {
@@ -109434,7 +109735,7 @@
    "id": "ung",
    "name": "Ung Hoa",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -109483,25 +109784,35 @@
      "Lac Thuy",
      "Mai Chau",
      "Cao Phong"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:52:06",
+    "shipped": "2026-12-11T13:54:02",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 13.9,
-     "stations": 1.0,
-     "places": 1.4,
-     "routes": 55.5,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.2
+     "build": 34.3,
+     "stations": 8.7,
+     "places": 8.2,
+     "routes": 139.0,
+     "merge": 3.6,
+     "everyday": 3.1
     },
-    "built": "2026-10-28T19:14:37",
+    "built_sha": {
+     "json_sha256": "59592bc8db11f7240d131543ba3f3fd47c37c9d675d5f0afcb87ee1b1b3462dd",
+     "bin_sha256": "b1da064805468617bb8ecf8c7b0debd003ee2c624c9b275c3d090be03aea89f8"
+    },
+    "built_on": "fda130a905de0444",
+    "gated": "2026-12-11T12:57:58",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-28T19:47:49",
-    "shipped": "2026-10-28T20:57:29"
+    "gate_sha": {
+     "json_sha256": "3fd98c38bdb49fc9dd5fbc43090e06ffc8564367dba885be60b545e742334e84",
+     "bin_sha256": "e6a2712d879bfbd56efff890a17ed75addf730f81bcfbb9150d776898d65eb23"
+    }
    }
   },
   {
@@ -109509,7 +109820,7 @@
    "id": "lyh",
    "name": "Ly Nhan",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -109554,28 +109865,38 @@
      "Kim Dong",
      "Hung Yen",
      "Phu Ly"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:52:07",
+    "shipped": "2026-12-11T13:54:03",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 10.6,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 53.2,
-     "merge": 0.7,
-     "nocar": 1.5,
-     "everyday": 1.0
+     "build": 32.9,
+     "stations": 10.6,
+     "places": 7.5,
+     "routes": 133.3,
+     "merge": 2.3,
+     "everyday": 2.5
     },
-    "built": "2026-10-28T19:14:36",
+    "built_sha": {
+     "json_sha256": "3d67a814fedb1e8e1d5bbefe0b3106921e230146a56cbc763442649b835770c4",
+     "bin_sha256": "8122a00462f75902a21cd60ff733ff882c0f8af1e45d1c43be0fdfe78660d345"
+    },
+    "built_on": "a5f2a5a18031e0d1",
+    "gated": "2026-12-11T12:57:58",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.0",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:47:50",
-    "shipped": "2026-10-28T20:57:29"
+    "gate_sha": {
+     "json_sha256": "eb46c5a0618178836f8262e1b9d56328ec8cce7f304f833b1c296a839de85514",
+     "bin_sha256": "241c25402a82f64851e1623b8660a88f40edda8f84405362a8dee8739f09a376"
+    }
    }
   },
   {
@@ -109583,7 +109904,7 @@
    "id": "bcl",
    "name": "Bac Lieu",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -109628,27 +109949,37 @@
      "Hong Dan",
      "Hoa Binh",
      "Vinh Loi"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:53:25",
+    "shipped": "2026-12-11T13:54:06",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 10.9,
-     "stations": 1.0,
-     "places": 1.3,
-     "routes": 17.0,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.0
+     "build": 33.1,
+     "stations": 14.1,
+     "places": 14.1,
+     "routes": 48.9,
+     "merge": 2.1,
+     "everyday": 3.3
     },
-    "built": "2026-10-28T19:14:08",
+    "built_sha": {
+     "json_sha256": "15ee4d45ee3b6e83a4629f996ca0fd9d48ebcd67133047dbcb8e4ee853bbb24a",
+     "bin_sha256": "31dbad8cd2b7dc354997ac067ba07b95702a281221ed11be95206c225971e33e"
+    },
+    "built_on": "fad270cd448548d8",
+    "gated": "2026-12-11T13:01:59",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6131.59716796875"
+      "top_school_cell_pupils 6124.91650390625"
      ]
     },
-    "gated": "2026-10-28T19:47:50",
-    "shipped": "2026-10-28T20:57:29"
+    "gate_sha": {
+     "json_sha256": "7d93b5e177f15d9edfd3710260fba8d8e48f5d0166bd2db1cf5e93d0cb35b40e",
+     "bin_sha256": "988a18aba9d5f34fb9a231dd72db6119e92d4332d0149ac1bbfbb902f0260b0e"
+    }
    }
   },
   {
@@ -109656,7 +109987,7 @@
    "id": "dau",
    "name": "Dau Tieng",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -109701,27 +110032,38 @@
      "Hon Quan",
      "Binh Long",
      "Chon Thanh"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:54:36",
+    "shipped": "2026-12-11T13:54:07",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 21.5,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 35.7,
-     "merge": 1.0,
-     "nocar": 2.2,
-     "everyday": 1.4
+     "build": 79.1,
+     "stations": 17.3,
+     "places": 6.8,
+     "routes": 71.7,
+     "merge": 2.6,
+     "everyday": 2.0
     },
-    "built": "2026-10-28T19:14:58",
+    "built_sha": {
+     "json_sha256": "4db69a13e13e821fbb0a9172b6f3dc5852f9241a1ab396c6d74c2057fbe1ee08",
+     "bin_sha256": "2389399819f07d29f57227ee6223d494e016da4d1e844ef2658d9c1a1da8deab"
+    },
+    "built_on": "6e10cfd41886840a",
+    "gated": "2026-12-11T13:01:59",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6000.0"
+      "pop_vs_plan 0.7398763151410953",
+      "top_school_cell_pupils 5317.27685546875"
      ]
     },
-    "gated": "2026-10-28T19:47:50",
-    "shipped": "2026-10-28T20:57:30"
+    "gate_sha": {
+     "json_sha256": "3d2cb28d3010a7ff88603b439d7f721c3edb6c63b2a15b49a1a38a6063bbc84f",
+     "bin_sha256": "55ccab8c04db76059d4f3554351278976db809fa18b6cd6806cd393d8f302cd1"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "T-4823: the 2019 census by district, 0.74x the plan's GHSL people"
@@ -109732,7 +110074,7 @@
    "id": "quy",
    "name": "Quynh Luu",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -109785,27 +110127,37 @@
     "origin_was": [
      105.1825,
      19.329
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261029-033117",
-    "built": "2026-10-29T03:43:26",
-    "gated": "2026-10-29T03:51:33",
-    "shipped": "2026-10-29T04:38:08",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:55:10",
+    "shipped": "2026-12-11T13:54:08",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 17.2,
-     "stations": 0.9,
-     "places": 1.4,
-     "routes": 48.9,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 60.9,
+     "stations": 18.1,
+     "places": 4.8,
+     "routes": 89.2,
+     "merge": 1.7,
+     "everyday": 1.8
     },
+    "built_sha": {
+     "json_sha256": "c91755d5a9fdd799e8b2c0b3b993641fc81975b7925f5c7555efb561ddcbe638",
+     "bin_sha256": "006e37fd91da56c200d4bde43760cc5093b9d01ceba27e63d01e9e44281fd855"
+    },
+    "built_on": "de60ba45133c2595",
+    "gated": "2026-12-11T13:01:59",
     "gate": {
      "warn": [
       "university_rate 0.0",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "f8a20cc5f6848e00431808c6716a8bd44fc5b4b2458876a79e38f0d65252bb9c",
+     "bin_sha256": "20177d9ddd7f0fe367bada3d9435966d2ec268324b1381eb68a306c11ac69c10"
     }
    }
   },
@@ -109814,7 +110166,7 @@
    "id": "nah",
    "name": "Nam Định",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -109855,29 +110207,38 @@
      "Nam Truc",
      "Vu Ban",
      "My Loc"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:54:28",
+    "shipped": "2026-12-11T13:54:10",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 8.8,
-     "stations": 1.0,
-     "places": 1.4,
-     "routes": 38.3,
-     "merge": 1.0,
-     "nocar": 2.2,
-     "everyday": 1.2
+     "build": 40.6,
+     "stations": 5.0,
+     "places": 3.8,
+     "routes": 77.8,
+     "merge": 1.6,
+     "everyday": 2.2
     },
-    "built": "2026-10-28T19:15:00",
+    "built_sha": {
+     "json_sha256": "265b75e2ba05aef6ae7dd0a423110178cc503868e8fd09d7f59fd097b85fd7b8",
+     "bin_sha256": "33db050a453f18e492b955ecf8ba59aa33dde392caf5406fd388694d9520b765"
+    },
+    "built_on": "0740e541a2166c69",
+    "gated": "2026-12-11T13:01:59",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.13528386651327312",
-      "top_school_cell_pupils 6165.62646484375",
+      "top_school_cell_pupils 6146.54345703125",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:47:51",
-    "shipped": "2026-10-28T20:57:30"
+    "gate_sha": {
+     "json_sha256": "1f727be05ce7c6b237c8d6f86d9a1a6d48a642421ef69bee558921979416859f",
+     "bin_sha256": "e8cdb9012dedf6b911133c3d86d9430fffd97f2398dd91dd95d63821b6c6ece4"
+    }
    }
   },
   {
@@ -109885,7 +110246,7 @@
    "id": "tuy",
    "name": "Tuy Hoa",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -109934,27 +110295,37 @@
      "Dong Xuan",
      "Son Hoa",
      "Song Hinh"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:55:08",
+    "shipped": "2026-12-11T13:54:11",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 17.1,
-     "stations": 1.1,
-     "places": 1.8,
-     "routes": 20.7,
-     "merge": 0.7,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 40.0,
+     "stations": 8.4,
+     "places": 3.2,
+     "routes": 44.9,
+     "merge": 1.6,
+     "everyday": 1.9
     },
-    "built": "2026-10-28T19:14:52",
+    "built_sha": {
+     "json_sha256": "226c8a0a4260597e85229f847d8db090cc9667219a4508f44f774b915e469ea6",
+     "bin_sha256": "ce3d4d596293abed05076de3f03b6d3fb7e183ee0974b620847e955c160d0a06"
+    },
+    "built_on": "001b917c6ff3c44d",
+    "gated": "2026-12-11T13:01:59",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-10-28T19:47:52",
-    "shipped": "2026-10-28T20:57:31"
+    "gate_sha": {
+     "json_sha256": "7453de5cb0922edda161523f8bd7bccdf545ae0a3be9de1e94b325f1a4e7dfb1",
+     "bin_sha256": "cbe9f40e1c46c1cd58173f56fdb76b1ee94d32b16f38307008a6996eb18d6919"
+    }
    }
   },
   {
@@ -109962,7 +110333,7 @@
    "id": "cmk",
    "name": "Cam Khe",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -110023,26 +110394,38 @@
     "origin_was": [
      105.3459,
      20.8201
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261029-033117",
-    "built": "2026-10-29T03:43:40",
-    "gated": "2026-10-29T03:51:33",
-    "shipped": "2026-10-29T04:38:08",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:09:34",
+    "shipped": "2026-12-11T13:54:37",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 18.4,
-     "stations": 0.9,
-     "places": 1.3,
-     "routes": 60.7,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 42.2,
+     "stations": 8.1,
+     "places": 3.3,
+     "routes": 89.3,
+     "merge": 1.7,
+     "everyday": 1.7
     },
+    "built_sha": {
+     "json_sha256": "6a1db8ad3ceaf80f2c8530049ba16136e3a3ea7e1dbaf5d18465e0f00527f2ad",
+     "bin_sha256": "cd9363a3d33a8f9134ee396fe87a0674321f63e17731923686d3892a405d72d4"
+    },
+    "built_on": "087c7d6fc35747d9",
+    "gated": "2026-12-11T13:14:47",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6173.41650390625"
+      "pop_vs_plan 1.4014355639010845",
+      "pop_vs_ghsl_other 1.4015460724312396",
+      "top_school_cell_pupils 6229.5625"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "5747cb686a911dc6a7834258424bc51c3cc415f8201428f4c4a3c934a2dbb19f",
+     "bin_sha256": "5c93e7887324839d9dc5f4eeb8e25b18be7570268001d5cad0e0e00232712b77"
     }
    }
   },
@@ -110051,7 +110434,7 @@
    "id": "bot",
    "name": "Bo Trach",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -110098,27 +110481,37 @@
      "Tuyen Hoa",
      "Quang Trach",
      "Minh Hoa"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:00:19",
+    "shipped": "2026-12-11T13:54:15",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 18.6,
-     "stations": 1.5,
-     "places": 1.7,
-     "routes": 30.9,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 36.1,
+     "stations": 13.8,
+     "places": 3.3,
+     "routes": 48.6,
+     "merge": 2.3,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T19:15:34",
+    "built_sha": {
+     "json_sha256": "f0a84ac5c4ca0e0eac6b1c159fdacaed2401fa88c2c56b59b91074b919c0fb73",
+     "bin_sha256": "689c9bcb2c1b7d749bec446c7037533bc921dae53346897b139e2b673411493d"
+    },
+    "built_on": "8b9b7261f3441440",
+    "gated": "2026-12-11T13:06:19",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6052.5478515625"
+      "top_school_cell_pupils 5036.40087890625"
      ]
     },
-    "gated": "2026-10-28T19:47:52",
-    "shipped": "2026-10-28T20:57:31"
+    "gate_sha": {
+     "json_sha256": "1a9719a072bb0b30205182a41be72f52a403f3b19b6675d0d10fc60a2c97acde",
+     "bin_sha256": "bce2b706e828a5961c0764980c10c65975e501ce2ef0bfc8ccf2463cb8bac132"
+    }
    }
   },
   {
@@ -110126,7 +110519,7 @@
    "id": "lea",
    "name": "Le Chan",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -110173,28 +110566,38 @@
      "Hong Bang",
      "Duong Kinh",
      "Do Son"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:56:23",
+    "shipped": "2026-12-11T13:54:11",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 14.9,
-     "stations": 1.1,
-     "places": 1.7,
-     "routes": 14.7,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 21.9,
+     "stations": 5.0,
+     "places": 2.9,
+     "routes": 36.7,
+     "merge": 3.8,
+     "everyday": 2.5
     },
-    "built": "2026-10-28T19:15:29",
+    "built_sha": {
+     "json_sha256": "90aeeecbf73e9c9a1ed57a17e6eddb14d3d39a1c1ef07c6335fa542806706946",
+     "bin_sha256": "89562cc8943ee991e674726096d00016f7c1be462587880ac74e51e957cec671"
+    },
+    "built_on": "17f9ea9c75bdb2f6",
+    "gated": "2026-12-11T13:01:59",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 5567.7353515625",
+      "top_school_cell_pupils 5881.1025390625",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:47:52",
-    "shipped": "2026-10-28T20:57:32"
+    "gate_sha": {
+     "json_sha256": "710cb9b179514ee7c67a1d015de4a10c7070135cf7eb423d8b725f0c80232a4e",
+     "bin_sha256": "d5a8396dc229033387632faf49e97741be0f6cdbac0f84297c59a61fbab8b2bc"
+    }
    }
   },
   {
@@ -110202,7 +110605,7 @@
    "id": "hox",
    "name": "Hoai Nhon",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -110251,28 +110654,38 @@
     "origin_was": [
      108.9202,
      13.9107
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261029-033117",
-    "built": "2026-10-29T03:44:05",
-    "gated": "2026-10-29T03:51:33",
-    "shipped": "2026-10-29T04:38:08",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:57:22",
+    "shipped": "2026-12-11T13:54:13",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 16.3,
-     "stations": 1.0,
-     "places": 1.4,
-     "routes": 33.7,
-     "merge": 0.8,
-     "nocar": 1.2,
-     "everyday": 0.9
+     "build": 29.3,
+     "stations": 16.9,
+     "places": 3.7,
+     "routes": 72.9,
+     "merge": 2.6,
+     "everyday": 3.5
     },
+    "built_sha": {
+     "json_sha256": "b6cb2d2a9fcbaf57f1b20cb0c7383b2b89e642052ab663e6cc4a522fbfcc9a44",
+     "bin_sha256": "1ea15fa4b746cf4d60ae6a564520bdfbe5ed904ced8eb68d8be2ab81ab1da3fb"
+    },
+    "built_on": "96507292db82a338",
+    "gated": "2026-12-11T13:01:59",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6000.00048828125",
+      "top_school_cell_pupils 6000.0",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "e45cf5c5dcb0542311e2083a709643063b9887f84ec8cc9538d5f8f1cc625795",
+     "bin_sha256": "0a97d2d5abbdd9b997e9e501ff59f3e59cdb11c073105367d989fba8c69955ad"
     }
    }
   },
@@ -110281,7 +110694,7 @@
    "id": "vih",
    "name": "Vinh",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -110322,27 +110735,37 @@
      "Nghi Loc",
      "Hung Nguyen",
      "Cua Lo"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:57:15",
+    "shipped": "2026-12-11T13:54:14",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 12.5,
-     "stations": 1.1,
-     "places": 1.5,
-     "routes": 32.5,
-     "merge": 0.8,
-     "nocar": 1.6,
-     "everyday": 1.1
+     "build": 27.9,
+     "stations": 7.7,
+     "places": 3.9,
+     "routes": 65.3,
+     "merge": 3.1,
+     "everyday": 3.7
     },
-    "built": "2026-10-28T19:15:52",
+    "built_sha": {
+     "json_sha256": "51ab5898603eb4c57caca5d467ed299dd0075375cbf88c3254f5bd301c263f23",
+     "bin_sha256": "c20259d5bab1a5944159ceac1590b96c081283591fcaad69a6b4d1cdbd312336"
+    },
+    "built_on": "2b3a87225e658f59",
+    "gated": "2026-12-11T13:01:59",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6110.71337890625"
+      "top_school_cell_pupils 6125.50048828125"
      ]
     },
-    "gated": "2026-10-28T19:47:53",
-    "shipped": "2026-10-28T20:57:32"
+    "gate_sha": {
+     "json_sha256": "436c3935431f9ec66fd32a42f617b1cf8b6c81f61d3102ddbd1f8cde046744cc",
+     "bin_sha256": "5c0d2e9ee21bc89331735eceeaa63fe14db512e24cb5fc0df141250660e689d8"
+    }
    }
   },
   {
@@ -110350,7 +110773,7 @@
    "id": "qux",
    "name": "Quang Xuong",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -110393,29 +110816,39 @@
      "Nhu Thanh",
      "Nhu Xuan",
      "Sam Son"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:58:18",
+    "shipped": "2026-12-11T13:54:16",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 12.7,
-     "stations": 1.0,
-     "places": 1.4,
-     "routes": 34.2,
-     "merge": 1.0,
-     "nocar": 1.5,
-     "everyday": 1.2
+     "build": 29.5,
+     "stations": 8.2,
+     "places": 4.4,
+     "routes": 67.8,
+     "merge": 1.6,
+     "everyday": 1.9
     },
-    "built": "2026-10-28T19:16:12",
+    "built_sha": {
+     "json_sha256": "60d36dafb2427b6823e150c1818abee978a51bce0155ca164b448b3ef4f458f6",
+     "bin_sha256": "3a1707eb4c6d266eb82ca94dc328b1bb37d3adaa9f6f60acdf1a08b9664f20ec"
+    },
+    "built_on": "5c1b80948de244b2",
+    "gated": "2026-12-11T13:06:19",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6090.19482421875",
+      "top_school_cell_pupils 6115.92333984375",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:47:54",
-    "shipped": "2026-10-28T20:57:32"
+    "gate_sha": {
+     "json_sha256": "92e664b54879c63043304e17cf6cc4db14f35728ea21ed761a8e859fcc53b079",
+     "bin_sha256": "266488e95bd148a3196bf189f1061247e46cf1d2fe2ab24704fc21cf45a4dbb6"
+    }
    }
   },
   {
@@ -110423,7 +110856,7 @@
    "id": "bua",
    "name": "Bu Dang",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -110464,27 +110897,39 @@
      "Loc Ninh",
      "Phuoc Long",
      "Bu Dop"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:58:33",
+    "shipped": "2026-12-11T13:54:17",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 29.0,
-     "stations": 1.1,
-     "places": 1.7,
-     "routes": 18.8,
-     "merge": 1.0,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 60.2,
+     "stations": 28.4,
+     "places": 3.5,
+     "routes": 30.2,
+     "merge": 1.4,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T19:16:24",
+    "built_sha": {
+     "json_sha256": "f7ec1edbe8c68ebd8b953f9ca6dd6f63fa016fcfe776893709f73bb000697f27",
+     "bin_sha256": "2edcf9f69f9faa64827ddfc04a52985ae03d697c30760a40fbf3aec104881739"
+    },
+    "built_on": "0d30908a548f30d2",
+    "gated": "2026-12-11T13:06:19",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6004.0029296875"
+      "pop_vs_plan 0.6755561538499568",
+      "pop_vs_ghsl_other 0.6775847287914387",
+      "top_school_cell_pupils 5395.1064453125"
      ]
     },
-    "gated": "2026-10-28T19:47:54",
-    "shipped": "2026-10-28T20:57:33"
+    "gate_sha": {
+     "json_sha256": "4b18a1f7e73cc86b62957071327354f3df25a3d667a47545c24b422b78b8387a",
+     "bin_sha256": "056b2e97918a9bdbaab69df991c479b137a6a924cb3fa51259b3e47af8e7e029"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "T-4823: the 2019 census by district, 0.68x the plan's GHSL people (GHS-POP holds Binh Phuoc at 1.3x the census)"
@@ -110495,7 +110940,7 @@
    "id": "diq",
    "name": "Dinh Quan",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -110532,27 +110977,39 @@
      "Dinh Quan",
      "Tan Phu",
      "Thong Nhat"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:58:57",
+    "shipped": "2026-12-11T13:54:18",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 17.2,
-     "stations": 1.1,
-     "places": 1.5,
-     "routes": 21.4,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 39.3,
+     "stations": 14.4,
+     "places": 5.1,
+     "routes": 32.0,
+     "merge": 3.8,
+     "everyday": 2.8
     },
-    "built": "2026-10-28T19:16:19",
+    "built_sha": {
+     "json_sha256": "cc3039f1b3d57c662299d2103a74fe950cbb36be901adf3d3aa60888e449cebe",
+     "bin_sha256": "33844554692674c868a9385b50aa35f6f0a7b558c20d875ccee424e4b30b78eb"
+    },
+    "built_on": "d56b75b1c830ea36",
+    "gated": "2026-12-11T13:06:19",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6166.751953125"
+      "pop_vs_plan 0.6556823074177561",
+      "pop_vs_ghsl_other 0.6757255219999213",
+      "top_school_cell_pupils 6048.91015625"
      ]
     },
-    "gated": "2026-10-28T19:47:54",
-    "shipped": "2026-10-28T20:57:33"
+    "gate_sha": {
+     "json_sha256": "fd5b8080f905fa0188eda35b881edec048f54cf4bf652e1a81c6575ac229f358",
+     "bin_sha256": "b685c342a38f4d79c28505728ddb7688e91a9c5e1389fe631d0d94e99e57ee09"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "T-4823: the 2019 census by district, 0.66x the plan's GHSL people (GHS-POP holds Dong Nai's east over the census)"
@@ -110563,7 +111020,7 @@
    "id": "tho",
    "name": "Thoi Lai",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -110602,30 +111059,40 @@
      "Co Do",
      "Thot Not",
      "Vinh Thanh"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T12:58:34",
+    "shipped": "2026-12-11T13:54:19",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 10.9,
-     "stations": 1.1,
-     "places": 1.5,
-     "routes": 12.5,
-     "merge": 0.8,
-     "nocar": 1.6,
-     "everyday": 1.1
+     "build": 26.0,
+     "stations": 13.4,
+     "places": 3.1,
+     "routes": 21.6,
+     "merge": 1.5,
+     "everyday": 1.9
     },
-    "built": "2026-10-28T19:16:22",
+    "built_sha": {
+     "json_sha256": "e9b50714ddcf0ba80b7ea5d62a8e9ef5574430314247357e97cfb3980add331f",
+     "bin_sha256": "100c7c3363f0062dbfd7bfea501016f00b90dbac45bd927f65353dec36b3b837"
+    },
+    "built_on": "9421601acb52a481",
+    "gated": "2026-12-11T13:06:19",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_zone_jobs_share 0.13536564726381778",
-      "top_school_cell_pupils 5498.26171875",
+      "pop_vs_plan 0.6342108395529241",
+      "pop_vs_ghsl_other 0.6573219595614761",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:47:55",
-    "shipped": "2026-10-28T20:57:33"
+    "gate_sha": {
+     "json_sha256": "e82fefa558ffa34e16c09675457847d851b663e7345543ef3b43a3873dce3ea8",
+     "bin_sha256": "e25f3f6113bc12c4f4989352459682fc65972d4bd3f4b9aac629d7fd8bdaccf4"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "T-4823: the 2019 census by district, 0.62x the plan's GHSL people (GHS-POP holds Can Tho's Thoi Lai at 2.2x)"
@@ -110636,7 +111103,7 @@
    "id": "vac",
    "name": "Van Chan",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -110685,27 +111152,37 @@
      "Mu Cang Chai",
      "Nghia Lo",
      "Tram Tau"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:01:35",
+    "shipped": "2026-12-11T13:54:20",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 23.3,
-     "stations": 1.1,
-     "places": 1.6,
-     "routes": 30.3,
-     "merge": 1.0,
-     "nocar": 1.6,
-     "everyday": 1.1
+     "build": 36.3,
+     "stations": 86.8,
+     "places": 2.7,
+     "routes": 63.2,
+     "merge": 2.2,
+     "everyday": 2.5
     },
-    "built": "2026-10-28T19:17:02",
+    "built_sha": {
+     "json_sha256": "c27584fbe59a560ee45356cecd9712c1f125aedbf519df1fb5dba80cdd09393c",
+     "bin_sha256": "82349a4074813ffad9d0fbb28ad37df1218c53b66b58c517081c1523b6b0b766"
+    },
+    "built_on": "33d7a9226f3c21e6",
+    "gated": "2026-12-11T13:06:19",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6054.26318359375"
+      "top_school_cell_pupils 6065.13916015625"
      ]
     },
-    "gated": "2026-10-28T19:47:55",
-    "shipped": "2026-10-28T20:57:34"
+    "gate_sha": {
+     "json_sha256": "b903a010a453e1571235f2818350f8b797a05d278d390404d078779e142d3b23",
+     "bin_sha256": "b2e3b5a99657d2861bd2dd805efd3c61c2cccf884039a978c660b08eba475c3f"
+    }
    }
   },
   {
@@ -110713,7 +111190,7 @@
    "id": "huy",
    "name": "Huyen Cao Lanh",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -110752,27 +111229,37 @@
      "Lap Vo",
      "Thi xa Cao Lanh",
      "Thap Muoi"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:08:56",
+    "shipped": "2026-12-11T13:54:39",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 13.6,
-     "stations": 1.0,
-     "places": 1.4,
-     "routes": 18.7,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 36.1,
+     "stations": 36.8,
+     "places": 3.3,
+     "routes": 30.4,
+     "merge": 1.3,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T19:16:46",
+    "built_sha": {
+     "json_sha256": "ea85d863d0c70ad20f2de45befab9b7eeda4433f1ca6cf4fb62e21f557b679d6",
+     "bin_sha256": "d89de2597b8f9b2470883abf9917785056d27ed7a5e43f7067bb8d4eff4f176f"
+    },
+    "built_on": "dcf30f5fc441e2e3",
+    "gated": "2026-12-11T13:14:47",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6073.29736328125"
+      "top_school_cell_pupils 6050.75244140625"
      ]
     },
-    "gated": "2026-10-28T19:47:55",
-    "shipped": "2026-10-28T20:57:34"
+    "gate_sha": {
+     "json_sha256": "a9223515d567ceca1202ccb1f9425bdfd5de107d09d287ef93d289374d9a0a04",
+     "bin_sha256": "67e8c0b088a27349c727ea28b8ecb05cdaf24bb9a3b399389600982aae272704"
+    }
    }
   },
   {
@@ -110780,7 +111267,7 @@
    "id": "xua",
    "name": "Xuan Loc",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -110817,29 +111304,40 @@
      "Xuan Loc",
      "Cam My",
      "Long Khanh"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:00:07",
+    "shipped": "2026-12-11T13:54:21",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 17.5,
-     "stations": 1.1,
-     "places": 1.7,
-     "routes": 29.0,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 33.3,
+     "stations": 3.1,
+     "places": 3.2,
+     "routes": 45.5,
+     "merge": 1.5,
+     "everyday": 2.0
     },
-    "built": "2026-10-28T19:17:05",
+    "built_sha": {
+     "json_sha256": "ef5c70a1a97607cb6057f2c7f1ad130dc1c42117cdf86b663dffb716e0f2b344",
+     "bin_sha256": "a23090878eb1c82dbd95bc7435dd25dbb51359367d19ca6cf819c4b2b3f01dc0"
+    },
+    "built_on": "098435f96b07d6ac",
+    "gated": "2026-12-11T13:06:19",
     "gate": {
      "warn": [
       "university_rate 0.0",
+      "pop_vs_plan 0.7301689666538198",
       "top_school_cell_pupils 6000.0",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:47:56",
-    "shipped": "2026-10-28T20:57:34"
+    "gate_sha": {
+     "json_sha256": "8e165e9aa915ca82172d4af7822a768912fbc648b54f5a78133e0c071a6656f4",
+     "bin_sha256": "07e41016d1c12282a518d9df6a7fac2dbe30a977b5f5b12492060badd4c6f2d4"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "T-4823: the 2019 census by district, 0.75x the plan's GHSL people"
@@ -110850,7 +111348,7 @@
    "id": "kea",
    "name": "Ke Sach",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -110893,28 +111391,37 @@
      "Chau Thanh",
      "Thanh Tri",
      "Nga Nam"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:00:02",
+    "shipped": "2026-12-11T13:54:22",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 10.4,
-     "stations": 1.1,
-     "places": 1.6,
-     "routes": 17.7,
-     "merge": 1.0,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 21.5,
+     "stations": 3.2,
+     "places": 3.2,
+     "routes": 29.4,
+     "merge": 1.8,
+     "everyday": 2.3
     },
-    "built": "2026-10-28T19:16:54",
+    "built_sha": {
+     "json_sha256": "9ce2b501d7ba7f47b684cc6ced370d385ec78cb5f980bb3c27b4c9dbc25ec487",
+     "bin_sha256": "bc04258cae657519effd5e36a21f65fdf54c020d02f87a5e9b62f1a3f8484c84"
+    },
+    "built_on": "ddaa76669b4f1725",
+    "gated": "2026-12-11T13:06:19",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1350337119401593",
-      "top_school_cell_pupils 6152.80224609375"
+      "top_school_cell_pupils 6116.26904296875"
      ]
     },
-    "gated": "2026-10-28T19:47:56",
-    "shipped": "2026-10-28T20:57:35"
+    "gate_sha": {
+     "json_sha256": "d4b6d4532b6a91cded614d1e2efdfbd6c1514c7830384e271a15cb373a57f020",
+     "bin_sha256": "72392c0ccc99e62b2b428d9f61fa882008e634a77cbcc86dec2e221ed9004fd6"
+    }
    }
   },
   {
@@ -110922,7 +111429,7 @@
    "id": "sog",
    "name": "Son Duong",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -110967,27 +111474,37 @@
      "Ham Yen",
      "Lam Binh",
      "Na Hang"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:02:27",
+    "shipped": "2026-12-11T13:54:24",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 20.6,
-     "stations": 1.1,
-     "places": 1.7,
-     "routes": 43.1,
-     "merge": 0.9,
-     "nocar": 1.6,
-     "everyday": 1.1
+     "build": 35.4,
+     "stations": 19.2,
+     "places": 5.5,
+     "routes": 78.3,
+     "merge": 2.2,
+     "everyday": 2.0
     },
-    "built": "2026-10-28T19:17:33",
+    "built_sha": {
+     "json_sha256": "70bea56a3e1ebbf639c76d0726edc2c8b1cc38c216a6a22980f4d012243b4914",
+     "bin_sha256": "35c5ea2d47fc17371ebb05b783d742a12894a6bbef4e244dea4cbd2e61fcfd17"
+    },
+    "built_on": "6299fa18601ef240",
+    "gated": "2026-12-11T13:06:19",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6052.26611328125"
+      "top_school_cell_pupils 6066.75"
      ]
     },
-    "gated": "2026-10-28T19:47:56",
-    "shipped": "2026-10-28T20:57:35"
+    "gate_sha": {
+     "json_sha256": "472b729d0e50c4c31d8bbc2446e78401b68e91f9005bb6031784bf9fb3dc2470",
+     "bin_sha256": "e86daba09f6a7599bcbbaae7378c05429c3647113656453c08faf79c944f7e0d"
+    }
    }
   },
   {
@@ -110995,7 +111512,7 @@
    "id": "baq",
    "name": "Bac Quang",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -111048,30 +111565,38 @@
      "Bac Me",
      "Quan Ba",
      "Ha Giang"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:01:52",
+    "shipped": "2026-12-11T13:54:25",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 16.3,
-     "stations": 1.1,
-     "places": 1.8,
-     "routes": 21.2,
-     "merge": 0.9,
-     "nocar": 1.6,
-     "everyday": 1.1
+     "build": 29.9,
+     "stations": 8.0,
+     "places": 3.0,
+     "routes": 56.7,
+     "merge": 1.9,
+     "everyday": 2.4
     },
-    "built": "2026-10-28T19:17:09",
-    "reason": "register failed: release\\\\market_pack.exe', '--root', 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld', '--out', 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\market_rows.json', '--only', 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\market_rows.only.json']' returned non-zero exit status 101.",
-    "parked": "2026-10-28T19:55:32",
+    "built_sha": {
+     "json_sha256": "98e4776aed4543b136d7a822a34967ce1ea2b37128991ee177d20d4b737e7cc3",
+     "bin_sha256": "beaaffe5df9f39ba94132fd5ec12185b1cc550aeb21b3130dee50a03684e2f13"
+    },
+    "built_on": "0aec0c72985df7b6",
+    "gated": "2026-12-11T13:06:19",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.11345303310466931",
-      "drive_factor_median 2.3616841797309096"
+      "drive_factor_median 2.3616841797309096",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T20:09:09",
-    "shipped": "2026-10-28T20:57:35"
+    "gate_sha": {
+     "json_sha256": "c2fcdfb4df2e98c9be8210d4affa293de43fa89df3abf3892b4f5fa29b7420c7",
+     "bin_sha256": "d29e3f6ae25f0105942a228009016336f3a7e5401a70cd7bbb9a53b496d24388"
+    }
    },
    "gate_relax": {
     "drive_factor_median": "2.36 against 2.0: mountain roads of the far north (Ha Giang) (T-1738, 2026-10-28)"
@@ -111082,7 +111607,7 @@
    "id": "dai",
    "name": "Dak Mil",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -111129,25 +111654,35 @@
      "Tuy Duc",
      "Gia Nghia",
      "Dak Glong"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:02:34",
+    "shipped": "2026-12-11T13:54:26",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 31.4,
-     "stations": 1.3,
-     "places": 2.0,
-     "routes": 30.8,
-     "merge": 1.1,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 56.9,
+     "stations": 20.8,
+     "places": 4.4,
+     "routes": 46.5,
+     "merge": 2.0,
+     "everyday": 1.7
     },
-    "built": "2026-10-28T19:17:56",
+    "built_sha": {
+     "json_sha256": "aa492dce961a1ac15434a68fd1d4b3400342fe9df4206b99fa819ce0315a17ab",
+     "bin_sha256": "951f6d187a9e563bfba6d634db719fd305584c5c383034b7cf13e55c114d4dbc"
+    },
+    "built_on": "f6d4b1cf731984b9",
+    "gated": "2026-12-11T13:11:01",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-28T19:47:57",
-    "shipped": "2026-10-28T20:57:35"
+    "gate_sha": {
+     "json_sha256": "c6832122152dd72cec70402a43923390d2c662acd7cf9875138f47d71de0db01",
+     "bin_sha256": "7a4754a0be2059b781821d36e1e2e2bd18fbb1e1181d1a63dbcc57c39a29f132"
+    }
    }
   },
   {
@@ -111155,7 +111690,7 @@
    "id": "huu",
    "name": "Huu Lung",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -111212,26 +111747,36 @@
     "origin_was": [
      106.4759,
      22.2585
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261029-033117",
-    "built": "2026-10-29T03:44:23",
-    "gated": "2026-10-29T03:51:34",
-    "shipped": "2026-10-29T04:38:09",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:03:27",
+    "shipped": "2026-12-11T13:54:27",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 16.1,
-     "stations": 0.9,
-     "places": 1.6,
-     "routes": 39.9,
-     "merge": 0.8,
-     "nocar": 1.2,
-     "everyday": 0.9
+     "build": 29.4,
+     "stations": 4.9,
+     "places": 3.8,
+     "routes": 68.0,
+     "merge": 1.7,
+     "everyday": 1.4
     },
+    "built_sha": {
+     "json_sha256": "92a0a841ed7f96557be37b49bb30d90d804b51f3924dc3edca27fe203bcae7c4",
+     "bin_sha256": "92e865ec437f59063b3ab9989973e0b36188d0d418b42c7f46e2abb5e6da6874"
+    },
+    "built_on": "bc760142ddbd5152",
+    "gated": "2026-12-11T13:11:01",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6000.0"
+      "top_school_cell_pupils 6013.08544921875"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "0d5a428d9427247e3b8392fcb2ab762866a3750ca4a88df1cad91c435a091375",
+     "bin_sha256": "ad49ab99671b7074cfff2bf82ddbd896ec8b32b76e6655676a3981e9fe471c55"
     }
    }
   },
@@ -111240,7 +111785,7 @@
    "id": "phu",
    "name": "Phung Hiep",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -111283,28 +111828,37 @@
      "Vi Thuy",
      "Vi Thanh",
      "Nga Bay"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:02:52",
+    "shipped": "2026-12-11T13:54:28",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 10.2,
-     "stations": 1.0,
-     "places": 1.4,
-     "routes": 17.0,
-     "merge": 0.8,
-     "nocar": 1.6,
-     "everyday": 1.2
+     "build": 18.4,
+     "stations": 5.9,
+     "places": 3.3,
+     "routes": 26.9,
+     "merge": 1.4,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T19:17:35",
+    "built_sha": {
+     "json_sha256": "f8be8e2e06dcd1f1f7ad7d40207a6a5874dccfe3bc677030018163f1591363ee",
+     "bin_sha256": "e9d026603542c4f413d4eaea8de0cfebc22ae0f97500cd2460081cb9052ab6a8"
+    },
+    "built_on": "0dea9651a23b59be",
+    "gated": "2026-12-11T13:11:01",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.13383723057123761",
-      "top_school_cell_pupils 6067.6708984375"
+      "top_school_cell_pupils 6060.171875"
      ]
     },
-    "gated": "2026-10-28T19:47:57",
-    "shipped": "2026-10-28T20:57:36"
+    "gate_sha": {
+     "json_sha256": "f899ba4fc95458f142d51cb042580d570dbfbde5b9c9b1a2d4d789719aee7a0f",
+     "bin_sha256": "f44ca2ec5c96608d5fbb7d746e4c9022953deef89a4000ce5bf87474627811cb"
+    }
    }
   },
   {
@@ -111312,7 +111866,7 @@
    "id": "myx",
    "name": "My Xuyen",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -111353,27 +111907,37 @@
      "Tran De",
      "Long Phu",
      "Cu Lao Dung"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:03:35",
+    "shipped": "2026-12-11T13:54:30",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 11.6,
-     "stations": 1.3,
-     "places": 1.6,
-     "routes": 15.2,
-     "merge": 0.8,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 19.3,
+     "stations": 13.7,
+     "places": 2.7,
+     "routes": 23.9,
+     "merge": 2.0,
+     "everyday": 2.9
     },
-    "built": "2026-10-28T19:17:40",
+    "built_sha": {
+     "json_sha256": "bbedeebe2ff535afabac05318ecf083bcca69baea5251c465277882ea00fe9dc",
+     "bin_sha256": "af47ff1f0595142957883b80fb4679bb205120e760e3585b6ae36bc1ca025da9"
+    },
+    "built_on": "2e49be8c0c409a47",
+    "gated": "2026-12-11T13:11:01",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6000.0"
+      "top_school_cell_pupils 5681.0478515625"
      ]
     },
-    "gated": "2026-10-28T19:47:58",
-    "shipped": "2026-10-28T20:57:36"
+    "gate_sha": {
+     "json_sha256": "479150aab60e9a45dfe13891cec664e2cdfaeadc7a8c27ead6de90dca8314948",
+     "bin_sha256": "3407ebdc51eeeff9dcecae9a02739d7c8a9080befa47eaf9f89cd93a0054907e"
+    }
    }
   },
   {
@@ -111381,7 +111945,7 @@
    "id": "quo",
    "name": "Quy Nhon",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -111420,25 +111984,35 @@
      "An Nhon",
      "Tuy Phuoc",
      "Van Canh"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:03:36",
+    "shipped": "2026-12-11T13:54:31",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 11.2,
-     "stations": 1.1,
-     "places": 1.7,
-     "routes": 17.1,
-     "merge": 0.8,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 19.4,
+     "stations": 5.0,
+     "places": 3.0,
+     "routes": 27.4,
+     "merge": 1.4,
+     "everyday": 2.7
     },
-    "built": "2026-10-28T19:17:44",
+    "built_sha": {
+     "json_sha256": "f1bc60f20f920734296a0f05a44278d4f406014cbd6abdc59eba48b1fd16aab2",
+     "bin_sha256": "ea6d9017407ea9ba5f0d77f04c0ad7327f97a2f928198454483ec84c351ced9d"
+    },
+    "built_on": "950c1f6516b6fd4c",
+    "gated": "2026-12-11T13:11:01",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-28T19:47:58",
-    "shipped": "2026-10-28T20:57:37"
+    "gate_sha": {
+     "json_sha256": "8862c3088bab0c575ba934fd0ef1144de36aaf5deef2e0cd721a200ff51ab211",
+     "bin_sha256": "e3494bf354b529a226e72dd2a4db1a213bb0c4b7018eb0b2b24d73c07c3cbfc1"
+    }
    }
   },
   {
@@ -111446,7 +112020,7 @@
    "id": "bvi",
    "name": "Ba Vi",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -111483,27 +112057,37 @@
      "Ba Vi",
      "Thach That",
      "Son Tay"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:04:23",
+    "shipped": "2026-12-11T13:54:32",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 12.2,
-     "stations": 1.0,
-     "places": 1.4,
-     "routes": 36.2,
-     "merge": 0.8,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 23.8,
+     "stations": 4.2,
+     "places": 2.5,
+     "routes": 54.4,
+     "merge": 1.7,
+     "everyday": 2.0
     },
-    "built": "2026-10-28T19:18:28",
+    "built_sha": {
+     "json_sha256": "0ca977360a33bba581a5e6ead76e89dc96a6692ab08bf7fd113ec715f950ed9d",
+     "bin_sha256": "9277eeba8963a3fc4bb7e745cab298af55af578ef31022bc00615eb1757720fe"
+    },
+    "built_on": "12ae38ef91c5f3e5",
+    "gated": "2026-12-11T13:11:01",
     "gate": {
      "warn": [
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:47:59",
-    "shipped": "2026-10-28T20:57:37"
+    "gate_sha": {
+     "json_sha256": "b23c4ff019bf23479a77b8946529c39434d623831100bcf9b99938241b7908c1",
+     "bin_sha256": "49f9fef3a52dee947925a290fd366498e15dce88497d9bd8191a8528703e3a93"
+    }
    }
   },
   {
@@ -111511,7 +112095,7 @@
    "id": "kou",
    "name": "Kon Tum",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -111562,28 +112146,37 @@
      "Tu Mo Rong",
      "Kon Plong",
      "Son Tay"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:06:03",
+    "shipped": "2026-12-11T13:54:33",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 26.1,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 30.4,
-     "merge": 1.0,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 42.4,
+     "stations": 21.6,
+     "places": 4.9,
+     "routes": 77.2,
+     "merge": 3.3,
+     "everyday": 3.4
     },
-    "built": "2026-10-28T19:18:39",
+    "built_sha": {
+     "json_sha256": "7d847e50f4af086d20d2f305795f0fb733bf8f72b5c586790267c6168b98ac7d",
+     "bin_sha256": "ee2d17c25f05746938d020ec60b7dace28bf6262307922cfbbb642818d21ef92"
+    },
+    "built_on": "82e1c80c7a3e2b62",
+    "gated": "2026-12-11T13:11:01",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6000.0",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-10-28T19:47:59",
-    "shipped": "2026-10-28T20:57:37"
+    "gate_sha": {
+     "json_sha256": "b8516be8a2247561c5b5fdaa8071dbf00c3f9548d8c732f23e30fa114917a7dc",
+     "bin_sha256": "c7a1a57f8a2230a4091d3dad3a60b8a82bb2c11b774331ec4eb55e545ea4f148"
+    }
    }
   },
   {
@@ -111591,7 +112184,7 @@
    "id": "kya",
    "name": "Ky Anh",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -111636,27 +112229,36 @@
     "origin_was": [
      105.9018,
      18.3378
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261029-035207",
-    "built": "2026-10-29T04:01:32",
-    "gated": "2026-10-29T04:05:46",
-    "shipped": "2026-10-29T04:38:09",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:05:46",
+    "shipped": "2026-12-11T13:54:34",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 10.5,
-     "stations": 0.7,
-     "places": 0.9,
-     "routes": 18.1,
-     "merge": 0.6,
-     "nocar": 0.9,
-     "everyday": 0.7
+     "build": 30.0,
+     "stations": 10.8,
+     "places": 3.3,
+     "routes": 75.7,
+     "merge": 3.5,
+     "everyday": 4.0
     },
+    "built_sha": {
+     "json_sha256": "35cc9e3a733caaa29a6d589e4cd2c825558e9c55d5dcbac9d1751fdeb36c2667",
+     "bin_sha256": "18ff7d72b30bb0a21cf17ecdd730393c464b5e3c31133ac3eeb8a713c8ef975a"
+    },
+    "built_on": "59ed9841c3d15fc7",
+    "gated": "2026-12-11T13:11:01",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.12588706898908186",
-      "top_school_cell_pupils 6115.7451171875"
+      "top_school_cell_pupils 6053.4990234375"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "107ef32f67b9a940cb9d05c409a2ff6ea68485dc8308c655a4226b9f779e385b",
+     "bin_sha256": "ae45ae0c9be4a59cbfc0c3a74c073d98efcf7fce6c21de71d21262c60334cb79"
     }
    }
   },
@@ -111665,7 +112267,7 @@
    "id": "hlo",
    "name": "Ha Long",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -111726,24 +112328,34 @@
       "81297802B76384767601248"
      ],
      "why": "units the plan state had lost (representative point in no first-level unit), in no pack"
-    }
+    },
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261107-072922",
-    "built": "2026-11-07T08:23:26",
-    "gated": "2026-11-07T08:50:36",
-    "shipped": "2026-11-07T17:39:26",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:08:04",
+    "shipped": "2026-12-11T13:54:40",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 36.4,
-     "stations": 1.7,
-     "places": 2.6,
-     "routes": 26.7,
-     "merge": 0.8,
-     "nocar": 1.3,
-     "everyday": 0.9
+     "build": 185.7,
+     "stations": 19.6,
+     "places": 5.4,
+     "routes": 49.3,
+     "merge": 1.6,
+     "everyday": 2.2
     },
+    "built_sha": {
+     "json_sha256": "9d4adc0088e21a4926a47b218b057ffc767f1b7bc0234ccbdd823697725ff493",
+     "bin_sha256": "77de455876b54a712dd7dcf84c5e53f493c78b964c67c4b45fb240310ef796be"
+    },
+    "built_on": "cab6151a7eef3073",
+    "gated": "2026-12-11T13:14:47",
     "gate": {
      "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "c8b6eb58a078bf252605432034c5c49edefd4cb8ca7d9520d9f2ce705e4d8f90",
+     "bin_sha256": "f50d21e4298db065e52739dd799917bb537733640ce9546b5b7a50b015f52e19"
     }
    }
   },
@@ -111752,7 +112364,7 @@
    "id": "cib",
    "name": "Cai Be",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -111789,30 +112401,39 @@
      "Cai Be",
      "Huyen Cai Lay",
      "Thi xa Cai Lay"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:06:09",
+    "shipped": "2026-12-11T13:54:35",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 9.7,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 17.6,
-     "merge": 1.0,
-     "nocar": 1.6,
-     "everyday": 1.2
+     "build": 25.5,
+     "stations": 7.7,
+     "places": 5.1,
+     "routes": 55.1,
+     "merge": 4.6,
+     "everyday": 3.9
     },
-    "built": "2026-10-28T19:18:30",
+    "built_sha": {
+     "json_sha256": "85ccfdf866662ca5725a4f14696803a860d0578fd1122eae666a30cac22eda93",
+     "bin_sha256": "c8d6cf671ef2a4dcb3bd93369b5840758ceaba3910cf00819fd8c7c00e3e2da9"
+    },
+    "built_on": "631e2a37cb32ee89",
+    "gated": "2026-12-11T13:11:01",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_zone_jobs_share 0.14158310135752597",
-      "top_school_cell_pupils 6138.91552734375",
+      "top_school_cell_pupils 6113.06494140625",
       "fleet_range 3"
      ]
     },
-    "gated": "2026-10-28T19:48:00",
-    "shipped": "2026-10-28T20:57:38"
+    "gate_sha": {
+     "json_sha256": "3ad338d32d678142d8990413038ffff58e8da772c6c697494ce011bf0d4ae6e3",
+     "bin_sha256": "66d7c45520db4cff52062969111414afe8fcde3a8318a472ec3ca5ec136ccae3"
+    }
    }
   },
   {
@@ -111820,7 +112441,7 @@
    "id": "thh",
    "name": "Thach Thanh",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -111867,29 +112488,39 @@
      "Quan Hoa",
      "Quan Son",
      "Muong Lat"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:08:17",
+    "shipped": "2026-12-11T13:54:41",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 15.6,
-     "stations": 1.2,
-     "places": 1.5,
-     "routes": 45.8,
-     "merge": 1.0,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 42.2,
+     "stations": 11.8,
+     "places": 4.5,
+     "routes": 84.0,
+     "merge": 1.7,
+     "everyday": 1.7
     },
-    "built": "2026-10-28T19:19:13",
+    "built_sha": {
+     "json_sha256": "a30349cdd6b97df48e0a069afa4dc7f2265a37f63e1648fe9d9e878ce57d3ebe",
+     "bin_sha256": "d90845825b9ebbf951ed28791b6d602936735c5e05912e69259da6c24d67fb58"
+    },
+    "built_on": "4bf976184b79d4f8",
+    "gated": "2026-12-11T13:14:47",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6031.68408203125",
-      "fleet_range 1"
+      "top_school_cell_pupils 6040.0107421875",
+      "fleet_range 2"
      ]
     },
-    "gated": "2026-10-28T19:48:00",
-    "shipped": "2026-10-28T20:57:38"
+    "gate_sha": {
+     "json_sha256": "7f659c073fd71903f6060e3dcba39ee4234a861a0846fbf0b3ba909cda372577",
+     "bin_sha256": "2f48ea0a63f3cba752f5b4208e9482f503d30521f4fd4bc79c6ed24c7212bcf0"
+    }
    }
   },
   {
@@ -111897,7 +112528,7 @@
    "id": "tht",
    "name": "Thai Thuy",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -111934,29 +112565,39 @@
      "Thai Thuy",
      "Vinh Bao",
      "Tien Lang"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:07:56",
+    "shipped": "2026-12-11T13:54:36",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 9.3,
-     "stations": 1.0,
-     "places": 1.5,
-     "routes": 33.0,
-     "merge": 0.8,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 26.9,
+     "stations": 5.6,
+     "places": 4.8,
+     "routes": 68.2,
+     "merge": 2.6,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T19:19:18",
+    "built_sha": {
+     "json_sha256": "a86530db15965e2a80164b0388a1c88cb230ee828f2ac0383d72f1972a179afb",
+     "bin_sha256": "3f14f0e142eb31738ad4ee5f9931ac50d10bf0d788216f43fef3acb02b199f5b"
+    },
+    "built_on": "e831776b58211966",
+    "gated": "2026-12-11T13:11:01",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6133.8056640625",
+      "top_school_cell_pupils 6129.91015625",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-10-28T19:48:01",
-    "shipped": "2026-10-28T20:57:39"
+    "gate_sha": {
+     "json_sha256": "05423e6e3b52b8753bfe08d6d2728765f3c9c6d496741bf9327f3939f2ecf98b",
+     "bin_sha256": "bd11ba0b63f5bc5fb9d1c5cc00a3ec4223800a610105ede7c0761a3dd961123a"
+    }
    }
   },
   {
@@ -111964,7 +112605,7 @@
    "id": "thx",
    "name": "Thanh Binh",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -112005,30 +112646,40 @@
      "Tam Nong",
      "Tan Hong",
      "Thi xa Hong Ngu"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:08:12",
+    "shipped": "2026-12-11T13:54:42",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 12.5,
-     "stations": 1.1,
-     "places": 1.6,
-     "routes": 10.5,
-     "merge": 0.9,
-     "nocar": 2.0,
+     "build": 29.4,
+     "stations": 62.6,
+     "places": 3.1,
+     "routes": 22.0,
+     "merge": 1.4,
      "everyday": 1.5
     },
-    "built": "2026-10-28T19:19:01",
+    "built_sha": {
+     "json_sha256": "06f941203c278dd75d3acf3f124b28f805a0e9fbf90e12e0d09aaa108ba7a893",
+     "bin_sha256": "fca3082af3797e131ac6a96c728a02bf4d69bed23d5211fa56b605b470e95106"
+    },
+    "built_on": "703af8d41d2dcfc0",
+    "gated": "2026-12-11T13:14:47",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_zone_jobs_share 0.1334105848288599",
+      "pop_vs_plan 0.8321884830061045",
       "top_school_cell_pupils 6000.0",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:48:01",
-    "shipped": "2026-10-28T20:57:39"
+    "gate_sha": {
+     "json_sha256": "59f2ae614d2371b3cf42b7722ad40ba3f24af02b47f36cc2ef5c60be6b78d2b4",
+     "bin_sha256": "defcb90e2664f32e9a694d8414d487ddfb54c0a48219034511fd302c0798ccc6"
+    }
    }
   },
   {
@@ -112036,7 +112687,7 @@
    "id": "trp",
    "name": "Trieu Phong",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -112085,27 +112736,37 @@
      "Cam Lo",
      "Da Krong",
      "Quang Tri"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:09:16",
+    "shipped": "2026-12-11T13:54:43",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 15.6,
-     "stations": 1.0,
-     "places": 1.5,
-     "routes": 21.4,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 31.4,
+     "stations": 6.5,
+     "places": 3.1,
+     "routes": 33.2,
+     "merge": 1.3,
+     "everyday": 1.5
     },
-    "built": "2026-10-28T19:19:16",
+    "built_sha": {
+     "json_sha256": "6847dcbd789128fe03831f15dd7eaa98b01ddbf13033381c7f4ef2595e025ccd",
+     "bin_sha256": "9cc5d1d975bf177186ed8698e8e38f1462c80fba51ebb2b8d478896542f43f23"
+    },
+    "built_on": "b8ec998a0f7aaef8",
+    "gated": "2026-12-11T13:14:47",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6020.51318359375"
+      "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-10-28T19:48:01",
-    "shipped": "2026-10-28T20:57:39"
+    "gate_sha": {
+     "json_sha256": "76462523074aaa9fb51fb220f0cbac45426bc28ed3a47a2688f065239d465f93",
+     "bin_sha256": "a5cb9cb2297df5951631f775ca44f0ff3167306a030dcbd7c3b3186ad71cf50d"
+    }
    }
   },
   {
@@ -112113,7 +112774,7 @@
    "id": "eah",
    "name": "EA Hleo",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -112154,29 +112815,40 @@
      "Buon Ho",
      "Ea Sup",
      "Krong Buk"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:12:41",
+    "shipped": "2026-12-11T13:54:48",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 16.4,
-     "stations": 1.1,
-     "places": 1.8,
-     "routes": 23.3,
-     "merge": 0.9,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 24.9,
+     "stations": 5.5,
+     "places": 2.5,
+     "routes": 35.7,
+     "merge": 1.4,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T19:19:22",
+    "built_sha": {
+     "json_sha256": "49985e5f9476cc6b913c8559a71fba2a612540870dee484b9e00fba78a90d7be",
+     "bin_sha256": "1fc6fc1d7853c1e4fbf7a74008d19e4e9bb87cef997354f4460db92d941271cf"
+    },
+    "built_on": "0ad0254a57dfb6d8",
+    "gated": "2026-12-11T13:18:21",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6025.478515625",
+      "pop_vs_plan 0.8244664339988578",
+      "top_school_cell_pupils 6017.43310546875",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-10-28T19:48:01",
-    "shipped": "2026-10-28T20:57:40"
+    "gate_sha": {
+     "json_sha256": "1b4fbfbde9c3a07bf751e4fb243f9a8e123be5d634f956aae92e5058c7eecd0d",
+     "bin_sha256": "9e46c84673c04d3e5e80f93ad07cd759691591ca14b0d4797fab0e2b0c106e82"
+    }
    }
   },
   {
@@ -112184,7 +112856,7 @@
    "id": "cnl",
    "name": "Can Loc",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -112229,28 +112901,38 @@
      "Loc Ha",
      "Hong Linh",
      "Vu Quang"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:13:05",
+    "shipped": "2026-12-11T13:54:49",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 13.3,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 42.6,
-     "merge": 0.8,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 21.5,
+     "stations": 8.4,
+     "places": 2.3,
+     "routes": 58.8,
+     "merge": 1.6,
+     "everyday": 2.0
     },
-    "built": "2026-10-28T19:19:42",
+    "built_sha": {
+     "json_sha256": "281e977d187a32b4c4c60c391b37c9e3700731a9acfe867b9c495fcd40f673d8",
+     "bin_sha256": "b9a542b1cbdfc2db4bc831d39802d4f599ae58897f630b890b254d20b8011944"
+    },
+    "built_on": "7e9681a4cdfde2b2",
+    "gated": "2026-12-11T13:18:21",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6055.7841796875",
+      "top_school_cell_pupils 6052.353515625",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:48:02",
-    "shipped": "2026-10-28T20:57:40"
+    "gate_sha": {
+     "json_sha256": "399c83f616adee546c6243dbbf4d635fa7f41a1fc7a504a2801caab89ea6497e",
+     "bin_sha256": "16d5a81e0cfe60d057ce410f2780d975cd13bf718a4b72d8faf4ed5c43c0ea92"
+    }
    }
   },
   {
@@ -112258,7 +112940,7 @@
    "id": "cmg",
    "name": "Cam Giang",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -112299,28 +112981,39 @@
      "Que Vo",
      "Luong Tai",
      "Gia Binh"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:09:57",
+    "shipped": "2026-12-11T13:54:44",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 11.8,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 48.0,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 25.7,
+     "stations": 5.1,
+     "places": 2.7,
+     "routes": 61.3,
+     "merge": 1.6,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T19:20:08",
+    "built_sha": {
+     "json_sha256": "3a8f4659badb5999285fe8336f5125704e157c705b98a45571647be04fc4c73f",
+     "bin_sha256": "ed99b57e3afd8b96c876128cce5dd109751f73ae2049bb7c8d18c8b76b1152b8"
+    },
+    "built_on": "4e41af8de0c02cac",
+    "gated": "2026-12-11T13:14:47",
     "gate": {
      "warn": [
       "university_rate 0.0",
+      "pop_vs_plan 1.2189147411956176",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-10-28T19:48:02",
-    "shipped": "2026-10-28T20:57:40"
+    "gate_sha": {
+     "json_sha256": "960db5227aa78b1876ffec0dbc8ba512e665dc4756c80be33fe8d545ce35ae77",
+     "bin_sha256": "0f8c066bbc1f03734ec328b07a2323804f20c15cc40071e852446a986cdb3651"
+    }
    }
   },
   {
@@ -112328,7 +113021,7 @@
    "id": "phr",
    "name": "Phan Rang-Thap Cham",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -112373,25 +113066,35 @@
      "Thuan Nam",
      "Thuan Bac",
      "Bac Ai"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:09:54",
+    "shipped": "2026-12-11T13:54:45",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 12.2,
-     "stations": 0.9,
-     "places": 1.4,
-     "routes": 15.3,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 25.1,
+     "stations": 2.8,
+     "places": 2.3,
+     "routes": 23.1,
+     "merge": 1.3,
+     "everyday": 1.7
     },
-    "built": "2026-10-28T19:19:47",
+    "built_sha": {
+     "json_sha256": "1292b0f361cf8b6208c7a549102221d9c345b6048141bff6adbcd259e3f34b80",
+     "bin_sha256": "00a821c18dcdaf87dd28b29ec896f0be1479133a5fd6d37eccb0841ac16fcf1b"
+    },
+    "built_on": "7507b396f1b5324e",
+    "gated": "2026-12-11T13:14:47",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-28T19:48:02",
-    "shipped": "2026-10-28T20:57:40"
+    "gate_sha": {
+     "json_sha256": "4920b0c79e693a60aa72c905ff6efbfa2f3024358c50d6f3fc745c91a4b11890",
+     "bin_sha256": "8c54e10b53af037180c331196524a3c1974717ad72ec6bb09107a69e72bad6ae"
+    }
    }
   },
   {
@@ -112399,7 +113102,7 @@
    "id": "cog",
    "name": "Cho Gao",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -112446,28 +113149,38 @@
       "81297802B25768458282790"
      ],
      "why": "units the plan state had lost (representative point in no first-level unit), in no pack"
-    }
+    },
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261107-072922",
-    "built": "2026-11-07T08:23:08",
-    "gated": "2026-11-07T08:50:36",
-    "shipped": "2026-11-07T17:39:26",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:10:19",
+    "shipped": "2026-12-11T13:54:46",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 10.3,
-     "stations": 0.8,
-     "places": 1.6,
-     "routes": 28.8,
-     "merge": 0.8,
-     "nocar": 1.6,
-     "everyday": 1.2
+     "build": 18.3,
+     "stations": 5.2,
+     "places": 2.0,
+     "routes": 32.3,
+     "merge": 1.1,
+     "everyday": 1.5
     },
+    "built_sha": {
+     "json_sha256": "6a46c95a48cbdef31f3a7fd4c2bb18aa91ac42075bff52fd27e4e3c5cf328ba4",
+     "bin_sha256": "a30c4dfe1034d92efb1eed053904794e6e459fb4ba985508fdda3a2d9451ce20"
+    },
+    "built_on": "a402f6ffa74761ed",
+    "gated": "2026-12-11T13:14:47",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6039.818359375",
+      "top_school_cell_pupils 6038.2001953125",
       "fleet_range 3"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "94cdecd3619b7473e639fc5f6c41f28ff8a88c707907d96351843ae88f543053",
+     "bin_sha256": "a336de1b5e2cd0c8755a2a201f2b3f19f9c3a0b2dafe61763ad6fd880fb03593"
     }
    }
   },
@@ -112476,7 +113189,7 @@
    "id": "tox",
    "name": "Tho Xuan",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -112515,29 +113228,39 @@
      "Yen Dinh",
      "Thuong Xuan",
      "Vinh Loc"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:10:53",
+    "shipped": "2026-12-11T13:54:47",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 11.1,
-     "stations": 1.1,
-     "places": 2.1,
-     "routes": 26.2,
-     "merge": 0.8,
-     "nocar": 1.8,
-     "everyday": 1.4
+     "build": 19.7,
+     "stations": 4.6,
+     "places": 2.6,
+     "routes": 47.6,
+     "merge": 1.5,
+     "everyday": 1.9
     },
-    "built": "2026-10-28T19:20:03",
+    "built_sha": {
+     "json_sha256": "c5893088fd6c3e72d5a7f22d0d757c3bf87aa46bf96a949d4d745e548254fe92",
+     "bin_sha256": "0464333c5ef8dbd13b3a867d469d059d4d5bd6f3129b8fdb1df24c1ae4efcd52"
+    },
+    "built_on": "d2414b18ef96d975",
+    "gated": "2026-12-11T13:14:47",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6132.37890625",
+      "top_school_cell_pupils 6121.09912109375",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-10-28T19:48:03",
-    "shipped": "2026-10-28T20:57:41"
+    "gate_sha": {
+     "json_sha256": "02884c96eb3593be18bacbe8e9dbdd366e19344aa0e915b5ab644915bbb001d4",
+     "bin_sha256": "3c184e298941e005fbb8748e4eff3f3967d3118e578b37d39613a9527a2e1452"
+    }
    }
   },
   {
@@ -112545,7 +113268,7 @@
    "id": "kro",
    "name": "Krong Pac",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -112582,28 +113305,39 @@
      "Krong Pac",
      "Ea Kar",
      "Mdrak District"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:11:10",
+    "shipped": "2026-12-11T13:54:50",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 15.8,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 17.6,
-     "merge": 0.8,
-     "nocar": 1.8,
-     "everyday": 1.4
+     "build": 27.8,
+     "stations": 2.9,
+     "places": 4.5,
+     "routes": 35.7,
+     "merge": 1.0,
+     "everyday": 1.5
     },
-    "built": "2026-10-28T19:20:03",
+    "built_sha": {
+     "json_sha256": "303d7ea02bb0e4571ba3230d654d6379921937ad6df626112b7055824b56a3cc",
+     "bin_sha256": "005fc4fde28c7c14d9eda8857627a8b32b8dcba9d65fd38bc7e3c58f9edcd3ed"
+    },
+    "built_on": "a579226f826f9126",
+    "gated": "2026-12-11T13:18:21",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6042.607421875",
+      "pop_vs_plan 0.7620747430332331",
+      "top_school_cell_pupils 6000.0",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:48:04",
-    "shipped": "2026-10-28T20:57:41"
+    "gate_sha": {
+     "json_sha256": "9a06870ba8316313fb336642e6e811e4c9dd3fb104da677f2192ed91b9f1b20e",
+     "bin_sha256": "42d0abd7229daa2ca0baa317cf6f0f14832401b13737f060c77182aa98436cce"
+    }
    }
   },
   {
@@ -112611,7 +113345,7 @@
    "id": "thy",
    "name": "Thuy Nguyen",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -112656,26 +113390,37 @@
       "81297802B5756602808944"
      ],
      "why": "units the plan state had lost (representative point in no first-level unit), in no pack"
-    }
+    },
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261107-072922",
-    "built": "2026-11-07T08:23:15",
-    "gated": "2026-11-07T08:50:37",
-    "shipped": "2026-11-07T17:39:27",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:12:02",
+    "shipped": "2026-12-11T13:54:51",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 23.8,
-     "stations": 0.9,
-     "places": 1.6,
-     "routes": 30.7,
-     "merge": 0.7,
-     "nocar": 1.5,
-     "everyday": 1.2
+     "build": 80.0,
+     "stations": 4.7,
+     "places": 2.9,
+     "routes": 32.0,
+     "merge": 1.1,
+     "everyday": 1.3
     },
+    "built_sha": {
+     "json_sha256": "12b236394c543fca767a895807602bdb81cc56d0507186ec7a578ab4e68086ef",
+     "bin_sha256": "cfdcc5280c5c84b32f5aea6cea8f39d1b280753fe0503c931432c29225c78249"
+    },
+    "built_on": "1ea547b7e42581fa",
+    "gated": "2026-12-11T13:18:21",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6017.37451171875"
+      "pop_vs_plan 1.2335938765072",
+      "top_school_cell_pupils 6068.3857421875"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "15c1725e2e5acc3216167e16e8403bbcb492cd7d51c57ef457ccad4f6ef2c68d",
+     "bin_sha256": "b7d7e40ec4114c186f6314835b1686e56705d7dd89c51a97d185c907cb34623e"
     }
    }
   },
@@ -112684,7 +113429,7 @@
    "id": "hug",
    "name": "Hung Ha",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -112719,29 +113464,39 @@
     "unit_names": [
      "Hung Ha",
      "Quynh Phu"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:11:35",
+    "shipped": "2026-12-11T13:54:53",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 8.3,
-     "stations": 0.9,
-     "places": 1.4,
-     "routes": 31.5,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 24.6,
+     "stations": 4.4,
+     "places": 2.9,
+     "routes": 39.7,
+     "merge": 1.2,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T19:20:34",
+    "built_sha": {
+     "json_sha256": "b4bf67b7b0da566107cddc0c7dcc3f387daec7fb9c910d2cb6296b8262b7e27a",
+     "bin_sha256": "751e02c3d6209c1b04f20038a01fa82a71c60c8437ffef5f4b7ac49c9a821543"
+    },
+    "built_on": "48b76999d338eaec",
+    "gated": "2026-12-11T13:18:21",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6030.55419921875",
+      "top_school_cell_pupils 6029.71484375",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-10-28T19:48:04",
-    "shipped": "2026-10-28T20:57:42"
+    "gate_sha": {
+     "json_sha256": "8129426f6e84f9b679112a9bd1c463bbfb1c05f3f502a7bd6d7d9279370247c4",
+     "bin_sha256": "0d0872fe7c9ef6d3736ce4a043fee6483d0e193d1692a27a10d6550f7c6041b1"
+    }
    }
   },
   {
@@ -112749,7 +113504,7 @@
    "id": "trg",
    "name": "Trang Bang",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -112786,29 +113541,39 @@
      "Trang Bang",
      "Go Dau",
      "Ben Cau"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:11:46",
+    "shipped": "2026-12-11T13:54:54",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 9.1,
-     "stations": 1.1,
-     "places": 1.4,
-     "routes": 18.2,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.3
+     "build": 15.1,
+     "stations": 3.5,
+     "places": 2.2,
+     "routes": 26.1,
+     "merge": 1.3,
+     "everyday": 1.5
     },
-    "built": "2026-10-28T19:20:29",
+    "built_sha": {
+     "json_sha256": "90c0c64f33fac05b4f18028939d90ac729c7ec725bee8f77628191dda3ee8d21",
+     "bin_sha256": "fad664e7abc0810b372b38571fd92b1b91627b1e453453823789d7fcf54cd8c2"
+    },
+    "built_on": "69a1d1d4aacb8e85",
+    "gated": "2026-12-11T13:18:21",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.10343437973873505",
-      "top_school_cell_pupils 6144.4228515625",
+      "pop_vs_plan 0.7927152077084922",
+      "top_school_cell_pupils 6109.21630859375",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:48:05",
-    "shipped": "2026-10-28T20:57:42"
+    "gate_sha": {
+     "json_sha256": "54e04f6a89dfc8e4971f7d944eadc5735a56448ab2817cea2a910c432ab5b77f",
+     "bin_sha256": "461af06671f8dc1cfc64c8d495a59bba5a12b5dd4476b7a770b9ad51e665a585"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "T-4823: the 2019 census by district, 0.76x the plan's GHSL people"
@@ -112819,7 +113584,7 @@
    "id": "cil",
    "name": "Chi Linh",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -112856,29 +113621,38 @@
      "Chi Linh",
      "Kinh Mon",
      "Dong Trieu"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:12:26",
+    "shipped": "2026-12-11T13:54:56",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 10.3,
-     "stations": 1.0,
-     "places": 1.4,
-     "routes": 36.6,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 15.7,
+     "stations": 4.1,
+     "places": 2.7,
+     "routes": 47.8,
+     "merge": 1.2,
+     "everyday": 1.8
     },
-    "built": "2026-10-28T19:20:57",
+    "built_sha": {
+     "json_sha256": "aabd3f5389f0995b7c43a56352383c02f948d90bc9cceab82c173c4dc25769b0",
+     "bin_sha256": "681cd2cbd7dbe56788d333dbe3b7374dbdcb5daebb4f33b4a6852efb92cb994c"
+    },
+    "built_on": "4b46501d6901eb80",
+    "gated": "2026-12-11T13:18:21",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.12099339383933136",
-      "top_school_cell_pupils 6025.68798828125",
+      "top_school_cell_pupils 6034.79150390625",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:48:05",
-    "shipped": "2026-10-28T20:57:42"
+    "gate_sha": {
+     "json_sha256": "c3b8aeda857f343544c5874ccba650fd7113522360535ab206110c2df9868c0d",
+     "bin_sha256": "f41ca2bf51a452560b0836e71fa64d89c49ce4859bdb3fedadbe6462d1a80ab9"
+    }
    }
   },
   {
@@ -112886,7 +113660,7 @@
    "id": "boc",
    "name": "Bao Loc",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -112927,28 +113701,38 @@
      "Da Teh",
      "Cat Tien",
      "Da Huoai"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:16:30",
+    "shipped": "2026-12-11T13:55:01",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 19.1,
-     "stations": 1.1,
-     "places": 1.8,
-     "routes": 13.2,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 27.8,
+     "stations": 11.0,
+     "places": 3.4,
+     "routes": 23.5,
+     "merge": 1.8,
+     "everyday": 2.0
     },
-    "built": "2026-10-28T19:20:43",
+    "built_sha": {
+     "json_sha256": "9042200fbf61908d6774c5b0323681dc3c788f939e7165af70c473a12fb131a5",
+     "bin_sha256": "f6d67cc03c00368b1b84488e6b568d32cd3605c1f57bb37dab4ccaec49d6731a"
+    },
+    "built_on": "4aa7499d29bc5c4f",
+    "gated": "2026-12-11T13:20:47",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.10689295409489843",
-      "top_school_cell_pupils 5592.208984375"
+      "pop_vs_plan 0.7889318754241511",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:48:05",
-    "shipped": "2026-10-28T20:57:43"
+    "gate_sha": {
+     "json_sha256": "754292cd8c2fd37d2104659a17fc425fc631da5942bc90f9d645503f84f3db27",
+     "bin_sha256": "dfd619c38b3557ae21f906e465d32d1e2f6433d4b99c5518d605183038ef8500"
+    }
    }
   },
   {
@@ -112956,7 +113740,7 @@
    "id": "laa",
    "name": "Lang Giang",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -112993,27 +113777,38 @@
      "Lang Giang",
      "Viet Yen",
      "Tan Yen"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:16:41",
+    "shipped": "2026-12-11T13:55:03",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 11.3,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 38.1,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 18.6,
+     "stations": 3.2,
+     "places": 2.5,
+     "routes": 53.8,
+     "merge": 1.5,
+     "everyday": 2.0
     },
-    "built": "2026-10-28T19:21:04",
+    "built_sha": {
+     "json_sha256": "9a19eb4166f82440332ea2a3024e001441382b34afc304ed1cc30c30e6f666c4",
+     "bin_sha256": "70b3be08cd03952aec128149ca95e7eff9ed832197f5ee8b9ee4ee9aa8ba0c6f"
+    },
+    "built_on": "caf09ede50d9193e",
+    "gated": "2026-12-11T13:20:47",
     "gate": {
      "warn": [
+      "pop_vs_plan 1.223725065426174",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:48:06",
-    "shipped": "2026-10-28T20:57:43"
+    "gate_sha": {
+     "json_sha256": "8d230d856b2b7bb6e06d168cd1876bff11397e26a65d11908274065a9723d793",
+     "bin_sha256": "620f7751d5cc2fc0b963c754a368f27f56edcf455c6ff483468d2614848e8f8b"
+    }
    }
   },
   {
@@ -113021,7 +113816,7 @@
    "id": "cut",
    "name": "Chau Thanh",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -113056,29 +113851,38 @@
     "unit_names": [
      "Chau Thanh",
      "My Tho"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:12:48",
+    "shipped": "2026-12-11T13:54:57",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 8.3,
-     "stations": 1.0,
-     "places": 1.4,
-     "routes": 13.2,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.2
+     "build": 15.3,
+     "stations": 2.4,
+     "places": 2.2,
+     "routes": 21.6,
+     "merge": 1.2,
+     "everyday": 1.9
     },
-    "built": "2026-10-28T19:20:51",
+    "built_sha": {
+     "json_sha256": "00f8d2a759e6134d6f7add4dd1ae4b17c10e2f422881afde4aaef354ff072625",
+     "bin_sha256": "7b9098c8e92eebbfc48d5f3b1625c4d4da2757ff2f9a4a1e75ce7a8d6ee37fb4"
+    },
+    "built_on": "33b5f193aee8722d",
+    "gated": "2026-12-11T13:18:21",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.11952375505291819",
-      "top_school_cell_pupils 6070.69287109375",
+      "top_school_cell_pupils 6089.0537109375",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:48:06",
-    "shipped": "2026-10-28T20:57:43"
+    "gate_sha": {
+     "json_sha256": "81c0250634371d81244869b109b713a4281a899f25260f29209735743f3b68d5",
+     "bin_sha256": "6bf40a43b4538eb9c3354edb04308eb8bd7b96406a30402bfd3fdc99e735b439"
+    }
    }
   },
   {
@@ -113086,7 +113890,7 @@
    "id": "lng",
    "name": "Luc Ngan",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -113123,28 +113927,38 @@
      "Luc Ngan",
      "Luc Nam",
      "Son Dong"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:14:05",
+    "shipped": "2026-12-11T13:54:59",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 13.9,
-     "stations": 1.1,
-     "places": 1.4,
-     "routes": 36.0,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 22.8,
+     "stations": 8.2,
+     "places": 3.0,
+     "routes": 59.1,
+     "merge": 1.5,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T19:21:25",
+    "built_sha": {
+     "json_sha256": "bea7e0da68963e8149b1d52b4242dddc196fef11e0f4fad9aa512b8b43bced03",
+     "bin_sha256": "38028d8fa543f1a6a514fecd1e79cb4b8f3a5e35fd4aa903ebcb38a162e170d5"
+    },
+    "built_on": "610c9b1abd6d2a15",
+    "gated": "2026-12-11T13:18:21",
     "gate": {
      "warn": [
       "university_rate 0.0",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-10-28T19:48:06",
-    "shipped": "2026-10-28T20:57:44"
+    "gate_sha": {
+     "json_sha256": "258cce10428a376096695b847963e21529fef46eb9bbea990360f5ea27936015",
+     "bin_sha256": "be176a482695c3c21ae2f552e706dce69232421804516d338403675703107660"
+    }
    }
   },
   {
@@ -113152,7 +113966,7 @@
    "id": "cba",
    "name": "Cao Bang",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -113213,30 +114027,39 @@
     "origin_was": [
      105.4919,
      22.8337
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261029-033117",
-    "built": "2026-10-29T03:43:58",
-    "gated": "2026-10-29T03:51:34",
-    "shipped": "2026-10-29T04:38:09",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:13:55",
+    "shipped": "2026-12-11T13:55:00",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 12.0,
-     "stations": 0.9,
-     "places": 1.5,
-     "routes": 14.4,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 22.6,
+     "stations": 7.7,
+     "places": 4.4,
+     "routes": 33.6,
+     "merge": 1.6,
+     "everyday": 2.2
     },
+    "built_sha": {
+     "json_sha256": "5ef6c3d1a2c689fef3492c9190038a191e3a2fa0d6d09b9900730083c6c2bf91",
+     "bin_sha256": "15570052d176bcad7d83e2bf899bbd33b7c8f3a65235105e56ee9e3c3bb2e7fc"
+    },
+    "built_on": "d999573b2ae19603",
+    "gated": "2026-12-11T13:18:21",
     "gate": {
      "warn": [
-      "top_cell_jobs_vs_size 601.3491385570836",
-      "top_zone_jobs_share 0.10599365860590892",
-      "top_school_cell_pupils 6038.337890625",
-      "drive_factor_median 2.0841789734955687",
+      "top_cell_jobs_vs_size 600.4649718776617",
+      "top_school_cell_pupils 6062.11474609375",
+      "drive_factor_median 2.0518667734879767",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "7b6b8e2852719c40a97b9629a307f4afe897e650b1946210ddf16329e040b44c",
+     "bin_sha256": "2fd125768101c8018e09c7e89eb8df93b5427630509c3254f943156a9f05c2fc"
     }
    },
    "gate_relax": {
@@ -113249,7 +114072,7 @@
    "id": "duc",
    "name": "Duc Hoa",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -113288,28 +114111,37 @@
      "Thu Thua",
      "Duc Hue",
      "Thanh Hoa"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:14:49",
+    "shipped": "2026-12-11T13:55:04",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 10.9,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 52.8,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 20.0,
+     "stations": 6.1,
+     "places": 3.9,
+     "routes": 84.6,
+     "merge": 1.9,
+     "everyday": 1.9
     },
-    "built": "2026-10-28T19:21:53",
+    "built_sha": {
+     "json_sha256": "bdbbfe0faeb75d569668521caac0cfd44b443004e64b6503c99bba9fca0ea625",
+     "bin_sha256": "87c2b80ce7b6fcc8060b2a3f09468cef653fa3c92dd659a52f3fb070a2f6fd08"
+    },
+    "built_on": "e156f76784734182",
+    "gated": "2026-12-11T13:20:47",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.110306148416474",
-      "top_school_cell_pupils 6024.05712890625"
+      "top_school_cell_pupils 6048.77734375"
      ]
     },
-    "gated": "2026-10-28T19:48:07",
-    "shipped": "2026-10-28T20:57:44"
+    "gate_sha": {
+     "json_sha256": "ce2a1ffc87106029c2609227633082fbb725d38abf0dc5b6f503217c49e667db",
+     "bin_sha256": "d90f7fb42934c119e7bee9f316f8317a23c97fa4ce67ccd317a8ca4c9a63c7b3"
+    }
    }
   },
   {
@@ -113317,7 +114149,7 @@
    "id": "lax",
    "name": "Lai Vung",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -113354,29 +114186,39 @@
      "Lai Vung",
      "Chau Thanh",
      "Sa Dec"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:14:36",
+    "shipped": "2026-12-11T13:55:05",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 11.4,
-     "stations": 1.0,
-     "places": 1.5,
-     "routes": 11.5,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 22.3,
+     "stations": 33.1,
+     "places": 2.8,
+     "routes": 27.6,
+     "merge": 1.2,
+     "everyday": 1.4
     },
-    "built": "2026-10-28T19:21:21",
+    "built_sha": {
+     "json_sha256": "7072f945b08d40af1111632f8fffc0e30c956197d3854c8d27d7bba177dc93c1",
+     "bin_sha256": "60c4f4dd2420b4f02f23587cb2b764ea3d52d4420c42b5d6a742fc9c1c03a412"
+    },
+    "built_on": "b01ba27c592c33ce",
+    "gated": "2026-12-11T13:20:47",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6140.2490234375",
+      "top_school_cell_pupils 6122.64501953125",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-10-28T19:48:07",
-    "shipped": "2026-10-28T20:57:45"
+    "gate_sha": {
+     "json_sha256": "1d2320bbfa9ad618de16fc9ff6bda5047d2cf62d824f047bf890df36cdaa4f6d",
+     "bin_sha256": "e95130cbd31ed508330d4bc1dd43857eedbd20b1defb4b26d3ac8ca56045591c"
+    }
    }
   },
   {
@@ -113384,7 +114226,7 @@
    "id": "dib",
    "name": "Dien Bien",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -113435,28 +114277,38 @@
     "origin_was": [
      103.423,
      21.5926
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261029-033117",
-    "built": "2026-10-29T03:43:57",
-    "gated": "2026-10-29T03:51:34",
-    "shipped": "2026-10-29T04:38:09",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:15:02",
+    "shipped": "2026-12-11T13:55:06",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 12.5,
-     "stations": 1.0,
-     "places": 1.3,
-     "routes": 12.8,
-     "merge": 0.7,
-     "nocar": 1.3,
-     "everyday": 1.1
+     "build": 28.2,
+     "stations": 6.1,
+     "places": 3.0,
+     "routes": 23.6,
+     "merge": 1.2,
+     "everyday": 1.4
     },
+    "built_sha": {
+     "json_sha256": "bc894028f7a1ee4647c73732168a7ed39f6a11086fb1dafcc249b81fd21cd774",
+     "bin_sha256": "e2bd11f1c3f41ea074626d8e55f052354d6ed6e290a7716c59984fe86595ccd9"
+    },
+    "built_on": "ae5d3196bdafdc12",
+    "gated": "2026-12-11T13:20:47",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.14126386693091805",
-      "top_school_cell_pupils 6059.455078125",
-      "drive_factor_median 2.0200555277086965"
+      "top_school_cell_pupils 6085.931640625",
+      "drive_factor_median 2.0200555277086965",
+      "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "a0d10fcd3ceff20b510de6451d12f69bb9dfe0ba11211f642b5d0f0c561b9979",
+     "bin_sha256": "483d4dc3311a298af2324c8b896aad0a38e02bcf1459fbcfd39b9e7aa2690243"
     }
    },
    "gate_relax": {
@@ -113468,7 +114320,7 @@
    "id": "cuu",
    "name": "Chau Duc",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -113503,27 +114355,38 @@
     "unit_names": [
      "Chau Duc",
      "Tan Thanh"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:15:20",
+    "shipped": "2026-12-11T13:55:07",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 17.0,
-     "stations": 1.1,
-     "places": 1.5,
-     "routes": 18.8,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 32.1,
+     "stations": 5.9,
+     "places": 2.8,
+     "routes": 29.0,
+     "merge": 1.4,
+     "everyday": 1.7
     },
-    "built": "2026-10-28T19:21:47",
+    "built_sha": {
+     "json_sha256": "d1692184589b0f94a5975cd47a6ec45281e5a094ec0cada9c05360d8c4e8f2fd",
+     "bin_sha256": "72392b277702276eb26e352581e579822615e49d72bcdc86dcb4126230ac46a2"
+    },
+    "built_on": "30dcc48895c4b951",
+    "gated": "2026-12-11T13:20:47",
     "gate": {
      "warn": [
+      "pop_vs_plan 0.7892387030568742",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:48:07",
-    "shipped": "2026-10-28T20:57:45"
+    "gate_sha": {
+     "json_sha256": "bac18aa989c727f3f6a8c74b3b15f84a87781f37455c3db6dac51b6c5abc7439",
+     "bin_sha256": "6e64bfd54cffa53feacb7f2364998c57bde2de4dd2d9a1a690385b3095e8d982"
+    }
    }
   },
   {
@@ -113531,7 +114394,7 @@
    "id": "hip",
    "name": "Hiep Hoa",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -113566,28 +114429,38 @@
     "unit_names": [
      "Hiep Hoa",
      "Pho Yen"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:15:59",
+    "shipped": "2026-12-11T13:55:08",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 12.3,
-     "stations": 1.0,
-     "places": 1.5,
-     "routes": 34.7,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 20.7,
+     "stations": 4.2,
+     "places": 3.4,
+     "routes": 49.1,
+     "merge": 1.9,
+     "everyday": 1.5
     },
-    "built": "2026-10-28T19:22:02",
+    "built_sha": {
+     "json_sha256": "c4d80e3ba34cfb0ba6f2fafc53214f2f0c69b0d71f86cdcb06970ffa77057a47",
+     "bin_sha256": "910036cb74e7e198c0cf23a6c79d956821487ef4c7a163ae808e61167184ac04"
+    },
+    "built_on": "a369bfcf3f06c10c",
+    "gated": "2026-12-11T13:20:47",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.14022932085463616",
+      "pop_vs_plan 1.3135784131428183",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:48:08",
-    "shipped": "2026-10-28T20:57:45"
+    "gate_sha": {
+     "json_sha256": "1b1d2ec2f859088a72e8618a8a662e032761b46c39d54a5f36964415b0017d6a",
+     "bin_sha256": "807fa0ea98628df7b386b9460b3983ce9ce94810c261e9a5e73eec01d84dbd6a"
+    }
    }
   },
   {
@@ -113595,7 +114468,7 @@
    "id": "lpt",
    "name": "Lap Thach",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -113632,27 +114505,37 @@
      "Lap Thach",
      "Tam Duong",
      "Tam Dao"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:15:53",
+    "shipped": "2026-12-11T13:55:09",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 10.4,
-     "stations": 1.0,
-     "places": 1.5,
-     "routes": 21.4,
-     "merge": 0.8,
-     "nocar": 1.5,
-     "everyday": 1.2
+     "build": 19.8,
+     "stations": 3.0,
+     "places": 3.1,
+     "routes": 32.0,
+     "merge": 1.1,
+     "everyday": 2.3
     },
-    "built": "2026-10-28T19:22:00",
+    "built_sha": {
+     "json_sha256": "7aa080086eab978ae7d5de81c130d86fbd797931fda08f0cc54d4c650fa2e243",
+     "bin_sha256": "e16206264f64bdcb8d1045b3377162cbd8d4e811fdb00f2a2e4cf697f9ae98c2"
+    },
+    "built_on": "2f385e40c329aada",
+    "gated": "2026-12-11T13:20:47",
     "gate": {
      "warn": [
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-28T19:48:08",
-    "shipped": "2026-10-28T20:57:46"
+    "gate_sha": {
+     "json_sha256": "31cb7f0db7e34ed848466e36c10dd0867aa388730b733c08fd76d7927b707e92",
+     "bin_sha256": "40168e90ac9329ed33eb144102462d43c0f180323899c0d4db613f97894ec768"
+    }
    }
   },
   {
@@ -113660,7 +114543,7 @@
    "id": "tah",
    "name": "Tan Thanh",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -113701,28 +114584,37 @@
      "Tan Hung",
      "Kien Tuong",
      "Moc Hoa"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:16:00",
+    "shipped": "2026-12-11T13:55:11",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 10.6,
-     "stations": 1.1,
-     "places": 1.5,
-     "routes": 15.5,
-     "merge": 0.8,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 18.7,
+     "stations": 5.3,
+     "places": 2.3,
+     "routes": 26.8,
+     "merge": 1.2,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T19:21:58",
+    "built_sha": {
+     "json_sha256": "7eabe37dccd03cfa4dac5c164cb4b09e698f7e9d6378cc85cc415e5c1cbacede",
+     "bin_sha256": "3c433fe65ba6c9aca44249e9e7c0613be08bff4c95e78da195498678f6383bf8"
+    },
+    "built_on": "d0377092e24b6934",
+    "gated": "2026-12-11T13:20:47",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.10519008726217562",
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-10-28T19:48:08",
-    "shipped": "2026-10-28T20:57:46"
+    "gate_sha": {
+     "json_sha256": "eb19692c65c06f967e8792b131688fbe14ccea53e472901d8977ef4c3e5caaf3",
+     "bin_sha256": "e7d39a5bfb1e4b430d3683d4f84b82494833c7745beeffabc21898e282fe3290"
+    }
    }
   },
   {
@@ -113730,7 +114622,7 @@
    "id": "thm",
    "name": "Thanh Mien",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -113765,29 +114657,39 @@
     "unit_names": [
      "Thanh Mien",
      "Binh Giang"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:17:22",
+    "shipped": "2026-12-11T13:55:12",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 8.1,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 20.3,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 16.5,
+     "stations": 1.8,
+     "places": 2.1,
+     "routes": 25.5,
+     "merge": 1.0,
+     "everyday": 1.4
     },
-    "built": "2026-10-28T19:22:05",
+    "built_sha": {
+     "json_sha256": "16d2a61ea8e0cc7c50b572cdba769ac76388a6fd61fe559949811c114c719ab7",
+     "bin_sha256": "02a26a53a9201dfba6d192b23fafece32a18d59d7d1140d5cd3867ec0a3207f2"
+    },
+    "built_on": "c71b2c0e93f56aa3",
+    "gated": "2026-12-11T13:20:47",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6129.55322265625",
+      "top_school_cell_pupils 6143.92529296875",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-10-28T19:48:08",
-    "shipped": "2026-10-28T20:57:46"
+    "gate_sha": {
+     "json_sha256": "fdc03786ba545c4b7734507fc28f6d8237c0e4bdf3bc3bbe8e265d3be96cc697",
+     "bin_sha256": "c885b5cb202330bc8801544bec5856c8c026fbd715df47abe9181c59e2bc89d6"
+    }
    }
   },
   {
@@ -113795,7 +114697,7 @@
    "id": "goc",
    "name": "Go Cong Dong",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -113830,30 +114732,39 @@
     "unit_names": [
      "Go Cong Dong",
      "Can Gio"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:17:50",
+    "shipped": "2026-12-11T13:55:13",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 21.1,
-     "stations": 1.0,
-     "places": 1.5,
-     "routes": 13.8,
-     "merge": 0.6,
-     "nocar": 1.1,
-     "everyday": 1.0
+     "build": 27.3,
+     "stations": 17.4,
+     "places": 1.6,
+     "routes": 18.8,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "built": "2026-10-28T19:22:27",
-    "reason": "register failed: release\\\\market_pack.exe', '--root', 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld', '--out', 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\market_rows.json', '--only', 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\market_rows.only.json']' returned non-zero exit status 101.",
-    "parked": "2026-10-28T19:55:32",
+    "built_sha": {
+     "json_sha256": "6d1bec680ed4537a72c7761af7fa85a8fa658ca4483b60d09c2506276233c3d1",
+     "bin_sha256": "48efaa099f0a92aab744bf55d2fc3f965e9d795c3400879ec5a5a126a738235b"
+    },
+    "built_on": "5a3e44e5afaa8ceb",
+    "gated": "2026-12-11T13:23:01",
     "gate": {
      "warn": [
+      "university_rate 0.0",
       "drive_factor_median 2.289022796332201",
-      "fleet_range 2"
+      "fleet_range 3"
      ]
     },
-    "gated": "2026-10-28T20:09:10",
-    "shipped": "2026-10-28T20:57:47"
+    "gate_sha": {
+     "json_sha256": "d17d0687cca9a6d9f15558caed8bcd46dbdd3912ca6e1ef42bb75dbe6738cc96",
+     "bin_sha256": "6f3832751fbabbe02f0f06072294f3fad7f40b52b99ace874fc9f155300c0547"
+    }
    },
    "gate_relax": {
     "drive_factor_median": "2.29 against 2.0: Go Cong Dong and Can Gio either side of the Soai Rap estuary, no bridge (T-1738, 2026-10-28)"
@@ -113864,7 +114775,7 @@
    "id": "phc",
    "name": "Phuc Tho",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -113897,29 +114808,38 @@
     "zone": "T-723",
     "unit_names": [
      "Phuc Tho"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:16:50",
+    "shipped": "2026-12-11T13:55:14",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 8.4,
-     "stations": 1.0,
-     "places": 1.4,
-     "routes": 14.0,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 16.0,
+     "stations": 2.7,
+     "places": 2.4,
+     "routes": 24.5,
+     "merge": 1.5,
+     "everyday": 1.7
     },
-    "built": "2026-10-28T19:22:22",
+    "built_sha": {
+     "json_sha256": "80c219aa543baa3a404260643cf7398192502839083843749c8c44a58cce070b",
+     "bin_sha256": "fd9e62d45ffdfebf3fe50c1a8a6d05882a1084cc58792c66d798700a2c80e547"
+    },
+    "built_on": "33f73adeaf4a8f69",
+    "gated": "2026-12-11T13:23:01",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_zone_jobs_share 0.12410967935870036",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-10-28T19:48:09",
-    "shipped": "2026-10-28T20:57:47"
+    "gate_sha": {
+     "json_sha256": "c589e44cbbccc5ecfa30bbf90376493cdb6cd0a84e3832c04f1ea36735a55727",
+     "bin_sha256": "d88c980b8e77ca7f8f5585c93003632ab48f3b6411d95b915bd5da398b01ae80"
+    }
    }
   },
   {
@@ -113927,7 +114847,7 @@
    "id": "yen",
    "name": "Yen Lac",
    "kind": "zone",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "VNM"
@@ -113960,29 +114880,39 @@
     "zone": "T-723",
     "unit_names": [
      "Yen Lac"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-185827",
+    "run_batch": "20261211-115543",
+    "built": "2026-12-11T13:16:51",
+    "shipped": "2026-12-11T13:55:15",
+    "claim": "20261211-115543",
     "steps": {
-     "build": 8.2,
-     "stations": 1.1,
-     "places": 1.4,
-     "routes": 11.7,
-     "merge": 0.7,
-     "nocar": 1.3,
-     "everyday": 0.9
+     "build": 16.2,
+     "stations": 1.8,
+     "places": 3.8,
+     "routes": 21.9,
+     "merge": 1.5,
+     "everyday": 1.9
     },
-    "built": "2026-10-28T19:22:24",
+    "built_sha": {
+     "json_sha256": "a95d2da4c27596d5174a18de1aef1603e7ff8a658e13944a5b9efe4b6b373da9",
+     "bin_sha256": "7f223e283ff86292d2b9e8c10f731f1a47ff54e3f955fe2a67591f1b96b3ff6d"
+    },
+    "built_on": "d481622d37bcd627",
+    "gated": "2026-12-11T13:23:01",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6010.69287109375",
+      "top_school_cell_pupils 6011.86328125",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-10-28T19:48:09",
-    "shipped": "2026-10-28T20:57:47"
+    "gate_sha": {
+     "json_sha256": "9ff390b4f8d7d99c8a1ced33523388fb56599e03a9fa004fb5cfb7639d5af80e",
+     "bin_sha256": "15aef6c6241e44474173b146a475aa80e5f915575598f2a9f5f48bed523c4377"
+    }
    }
   },
   {
