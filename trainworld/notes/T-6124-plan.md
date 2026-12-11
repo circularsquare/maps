@@ -3,6 +3,11 @@
 Written 12-11 against master 5bbca6aa7. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/`.
 Nothing here was run. Her 12-11 on S4: "yes patch can go."
 
+**From the plan check (notes/T-6124-check.md, PASS WITH FIXES):** (1) in `build_run`, apply `net.wrong_slow(psegs[i])`
+only when `leg.is_none()`: a shunt shares the first piece of a long stub turn and would otherwise be capped to 40 km/h
+though it turns within 440 m and is priced at full speed. (2) `StubTurns::slow` holds f64s, so sort and dedup by the
+PathEntry key (`sort_unstable_by`, `dedup_by_key`). R62's wording waits for her OK (ask a-2026-12-11-5); launch after it.
+
 ## Simplest model and invariant
 - **Invariant (one sentence):** a train runs against its track's way at the track's own speed within `THROAT_MAX_M`
   (450 m) of where it turns back, and at `WRONG_WAY_V` (40 km/h) farther out; the router prices exactly the seconds

@@ -1,0 +1,24 @@
+VERDICT: simplest
+- Storing each wrong-way leg's slow window (`StubTurns::slow`) and total extra seconds (`StubW::slow_s`) once during `compile_stub_turns` ([stubturn.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/stubturn.rs#L71-L183)) gives `stub_steps`/`wrong_cost` and `service/build.rs` `build_run` one owner with no repair pass, while deleting `wrong_s`, `NEW_XO_REUSE_MAX_M`, `CycleRuns::fresh`, `turned_at`, and `StubW::single`.
+- Note: once [cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L584) is deleted, `StubW::r` is also test-only ([wrongway_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/wrongway_tests.rs#L12)).
+
+2. edit time ok
+- `compile_stub_turns` ([stubturn.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/stubturn.rs#L71-L98)) already walks every crossover/Y once per compile; computing `edge_limits` only when `walk` exceeds `THROAT_MAX_M` (450 m) skips normal short terminal throats.
+- `build_run` ([service/build.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service/build.rs#L102-L118)) adds one binary search per segment; the router reads `w.slow_s` directly. No cache is skipped since W's pieces are on the line's path.
+
+3. derived state: none
+- `StubTurns::slow` and `StubW::slow_s` are rebuilt whole in `compile_stub_turns` on every `derive` ([net/derive.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/derive.rs#L215)), alongside `moves`/`legs`/`wrong`, so nothing must be kept in sync after edits.
+
+4. visible: as asked
+- Matches Anita's 12-11 "yes patch can go" on S4 ([track-rules-review-2026-12-10.md](file:///C:/Users/anita/projects/maps/trainworld/notes/track-rules-review-2026-12-10.md#L162-L175), [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L673-L676)): wrong-way running past 450 m slows to 40 km/h (`WRONG_WAY_V`), drawn crossovers 750–900 m out yield to auto-crossovers on 160 km/h track, and short lines under ~900 m may share a game-laid crossover. No new UI controls or strings; R62 wording waits for her OK.
+
+4b. limits: ok
+- No fixed speed or memory numbers in stop rules ([T-6124-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6124-plan.md#L188-L189)).
+- Removing `wrong_s` and D6 (`NEW_XO_REUSE_MAX_M`) is explained with what D6 held up (short lines sharing one crossover at full speed up to ~900 m) and why the 40 km/h speed limit replaces it ([T-6124-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6124-plan.md#L30-L45)).
+
+5. gaps: one logic bug on shunts sharing a long stub's first piece, plus one minor sort detail
+- **Shunt cap bug in `build_run`:** A shunt past crossover X shares the same `PathEntry` (`p0` or `flip(p0)`) as a > 450 m stub turn from X to R ([stubturn.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/stubturn.rs#L144-L150), [stubturn.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/stubturn.rs#L172-L178)). Because `StubTurns::slow` puts the slow window at the X end of that piece—the exact end a shunt runs `shunt_m` into ([service/build.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service/build.rs#L93-L98))—calling `net.wrong_slow(psegs[i])` unconditionally in `build_run` will cap shunts to 40 km/h even though they turn within 440 m and the router prices them at full speed ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L606), [stubturn.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/stubturn.rs#L283)). **Fix:** only apply `net.wrong_slow(psegs[i])` in `build_run` when `leg.is_none()`.
+- **Minor:** `StubTurns::slow: Vec<(PathEntry, [f64; 2])>` needs `sort_unstable_by(|a, b| a.0.cmp(&b.0))` and `dedup_by_key(|x| x.0)` (not `.sort_unstable()`/`.dedup()`, since `f64` is not `Ord`/`Eq`).
+- **Verified OK:** Every production and test reader of `wrong_s`, `StubW`, `NEW_XO_REUSE_MAX_M`, `CycleRuns::fresh`, `lay_candidate`, and `turned_at` matches `git grep` (doc comment at [propose.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/propose.rs#L116) also mentions `wrong_s`); no conflict with T-6017 ([T-6017-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6017-plan.md)); `R62` is the next free R number ([track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L84)); `geom::cap_limits` ([geom.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/geom.rs#L624)) and `profile::v_max` ([profile.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/profile.rs#L900)) exist as named; done command (`agent_cargo.py test --full`, `gates.mjs --change feature`), fixtures, and budget row match [CLAUDE.md](file:///C:/Users/anita/projects/maps/trainworld/CLAUDE.md#L169).
+
+CHECK: PASS WITH FIXES
