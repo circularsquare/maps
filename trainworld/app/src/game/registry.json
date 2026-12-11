@@ -38814,6 +38814,34 @@
       {
         "name": "Mackay",
         "regionName": "Mackay region"
+      },
+      {
+        "name": "urban okrug of Derbent",
+        "regionName": "urban okrug of Derbent region"
+      },
+      {
+        "name": "Karabudakhkentsky District",
+        "regionName": "Karabudakhkentsky District region"
+      },
+      {
+        "name": "Botlikhsky District",
+        "regionName": "Botlikhsky District region"
+      },
+      {
+        "name": "Jaama District",
+        "regionName": "Jaama District region"
+      },
+      {
+        "name": "Makhachkala",
+        "regionName": "Makhachkala region"
+      },
+      {
+        "name": "Saint Petersburg",
+        "regionName": "Saint Petersburg region"
+      },
+      {
+        "name": "Khasavyurtovsky District",
+        "regionName": "Khasavyurtovsky District region"
       }
     ],
     "rule": {
@@ -148790,32 +148818,6 @@
       "realm": "bangladesh"
     },
     {
-      "id": "fed",
-      "name": "Feni Sadar",
-      "kind": "zone",
-      "origin": {
-        "lon": 91.4541,
-        "lat": 22.9923
-      },
-      "center": [
-        91.4541,
-        22.9923
-      ],
-      "zoom": 10.5,
-      "utcOffset": 6,
-      "market": -1,
-      "box": [
-        91.294,
-        22.891,
-        91.512,
-        23.088
-      ],
-      "place": 8363,
-      "country": "BD",
-      "localTrips": 90491.0,
-      "realm": "bangladesh"
-    },
-    {
       "id": "hye",
       "name": "Hyderabad",
       "origin": {
@@ -158543,31 +158545,6 @@
       "realm": "ru-west"
     },
     {
-      "id": "sai",
-      "name": "Saint Petersburg",
-      "origin": {
-        "lon": 30.2637,
-        "lat": 60.0078
-      },
-      "center": [
-        30.2637,
-        60.0078
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        28.811,
-        59.605,
-        31.15,
-        60.542
-      ],
-      "place": 9401,
-      "country": "RU",
-      "localTrips": 16899715.0,
-      "realm": "ru-west"
-    },
-    {
       "id": "nov",
       "name": "Novosibirsk",
       "origin": {
@@ -158891,31 +158868,6 @@
       "country": "RU",
       "localTrips": 3598073.0,
       "realm": "ru-east"
-    },
-    {
-      "id": "mak",
-      "name": "Makhachkala",
-      "origin": {
-        "lon": 47.6375,
-        "lat": 42.8873
-      },
-      "center": [
-        47.6375,
-        42.8873
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        46.363,
-        42.451,
-        47.779,
-        43.944
-      ],
-      "place": 9415,
-      "country": "RU",
-      "localTrips": 3147678.0,
-      "realm": "ru-west"
     },
     {
       "id": "spl",
@@ -160634,58 +160586,6 @@
       "realm": "ru-west"
     },
     {
-      "id": "urb",
-      "name": "urban okrug of Derbent",
-      "kind": "zone",
-      "origin": {
-        "lon": 48.2975,
-        "lat": 42.0525
-      },
-      "center": [
-        48.2975,
-        42.0525
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        46.735,
-        41.166,
-        48.617,
-        43.53
-      ],
-      "place": 9482,
-      "country": "RU",
-      "localTrips": 1530495.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "krb",
-      "name": "Karabudakhkentsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 47.6606,
-        "lat": 42.86
-      },
-      "center": [
-        47.6606,
-        42.86
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        45.948,
-        41.658,
-        48.136,
-        44.716
-      ],
-      "place": 9483,
-      "country": "RU",
-      "localTrips": 1266463.0,
-      "realm": "ru-west"
-    },
-    {
       "id": "sov",
       "name": "Sarov",
       "kind": "zone",
@@ -160998,32 +160898,6 @@
       "realm": "ru-west"
     },
     {
-      "id": "khy",
-      "name": "Khasavyurtovsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 46.869,
-        "lat": 43.201
-      },
-      "center": [
-        46.869,
-        43.201
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        45.078,
-        43.046,
-        47.701,
-        45.01
-      ],
-      "place": 9496,
-      "country": "RU",
-      "localTrips": 1149623.0,
-      "realm": "ru-west"
-    },
-    {
       "id": "psk",
       "name": "Pskov",
       "kind": "zone",
@@ -161151,32 +161025,6 @@
       "place": 9501,
       "country": "RU",
       "localTrips": 1423073.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "boy",
-      "name": "Botlikhsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 46.6001,
-        "lat": 43.2515
-      },
-      "center": [
-        46.6001,
-        43.2515
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        45.581,
-        41.784,
-        47.167,
-        43.651
-      ],
-      "place": 9502,
-      "country": "RU",
-      "localTrips": 1109344.0,
       "realm": "ru-west"
     },
     {
@@ -162399,32 +162247,6 @@
       "place": 9549,
       "country": "RU",
       "localTrips": 585812.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "jac",
-      "name": "Jaama District",
-      "kind": "zone",
-      "origin": {
-        "lon": 28.6099,
-        "lat": 59.3818
-      },
-      "center": [
-        28.6099,
-        59.3818
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        26.848,
-        58.805,
-        29.231,
-        60.124
-      ],
-      "place": 9550,
-      "country": "RU",
-      "localTrips": 491795.0,
       "realm": "ru-west"
     },
     {
@@ -166045,6 +165867,172 @@
       "country": "AU",
       "localTrips": 438879.0,
       "realm": "australia"
+    },
+    {
+      "id": "urb",
+      "name": "urban okrug of Derbent",
+      "kind": "zone",
+      "origin": {
+        "lon": 48.2975,
+        "lat": 42.0525
+      },
+      "center": [
+        48.2975,
+        42.0525
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        46.735,
+        41.166,
+        48.617,
+        42.341
+      ],
+      "place": 9699,
+      "country": "RU"
+    },
+    {
+      "id": "krb",
+      "name": "Karabudakhkentsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 47.6606,
+        "lat": 42.86
+      },
+      "center": [
+        47.6606,
+        42.86
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        45.948,
+        41.658,
+        48.136,
+        44.716
+      ],
+      "place": 9700,
+      "country": "RU"
+    },
+    {
+      "id": "boy",
+      "name": "Botlikhsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 46.2035,
+        "lat": 42.6691
+      },
+      "center": [
+        46.2035,
+        42.6691
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        45.581,
+        41.784,
+        47.167,
+        43.167
+      ],
+      "place": 9701,
+      "country": "RU"
+    },
+    {
+      "id": "jac",
+      "name": "Jaama District",
+      "kind": "zone",
+      "origin": {
+        "lon": 28.6099,
+        "lat": 59.3818
+      },
+      "center": [
+        28.6099,
+        59.3818
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        26.848,
+        58.805,
+        29.16,
+        60.124
+      ],
+      "place": 9702,
+      "country": "RU"
+    },
+    {
+      "id": "mak",
+      "name": "Makhachkala",
+      "origin": {
+        "lon": 47.6375,
+        "lat": 42.8873
+      },
+      "center": [
+        47.6375,
+        42.8873
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        46.363,
+        42.451,
+        47.779,
+        43.944
+      ],
+      "place": 9703,
+      "country": "RU"
+    },
+    {
+      "id": "sai",
+      "name": "Saint Petersburg",
+      "origin": {
+        "lon": 30.2637,
+        "lat": 60.0078
+      },
+      "center": [
+        30.2637,
+        60.0078
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        28.811,
+        59.605,
+        31.15,
+        60.542
+      ],
+      "place": 9704,
+      "country": "RU"
+    },
+    {
+      "id": "khy",
+      "name": "Khasavyurtovsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 46.869,
+        "lat": 43.201
+      },
+      "center": [
+        46.869,
+        43.201
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        45.078,
+        43.046,
+        47.701,
+        45.01
+      ],
+      "place": 9705,
+      "country": "RU"
     }
   ]
 }

@@ -1746,7 +1746,7 @@
 "ghe": {"name": "Qaen", "aliases": ["Ghaenat"]},
 "lrs": {"name": "Lar", "aliases": ["Larestan"]},
 "mbw": {"aliases": ["Shahrud"]},
-"com": {"name": "Cumilla", "aliases": ["Comilla"]},
+"com": {"name": "Cumilla", "aliases": ["Comilla", "Feni Sadar"]},
 "cha": {"aliases": ["Chittagong"]},
 "isl": {"aliases": ["Rawalpindi"]},
 "sav": {"aliases": ["Gazipur", "Kaliakair"]},
