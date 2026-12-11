@@ -29217,13 +29217,13 @@
    "order": 327,
    "id": "sac",
    "name": "Santa Cruz de la Sierra",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "BOL"
    ],
    "iso2": "BO",
-   "people": 2489937,
+   "people": 2664787,
    "origin": [
     -63.1829,
     -17.7936
@@ -29247,14 +29247,15 @@
      "33444609B33134353779622",
      "33444609B77130469432244",
      "33444609B16289966834176",
-     "33444609B31411493851761"
+     "33444609B31411493851761",
+     "33444609B87953905630236"
     ]
    },
    "bbox": [
     -64.219,
     -20.443,
     -58.87,
-    -17.153
+    -17.036
    ],
    "source": {
     "ucdb": [
@@ -29274,6 +29275,10 @@
       "33444609B16289966834176",
       "33444609B31411493851761"
      ]
+    },
+    "hand_edit": {
+     "task": "T-5571",
+     "why": "Viru Viru airport (VVI) lies in Warnes municipality, 17 km from Santa Cruz, which sat in its own zone (wae)."
     }
    },
    "run": {
@@ -363445,16 +363450,16 @@
    "id": "wae",
    "name": "Warnes",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "BOL"
    ],
    "iso2": "BO",
-   "people": 222083,
+   "people": 47233,
    "origin": [
-    -63.1416,
-    -17.6041
+    -62.5561,
+    -17.2665
    ],
    "tz": "America/La_Paz",
    "utc_offset": -4,
@@ -363465,24 +363470,26 @@
    "module": null,
    "units": {
     "BOL": [
-     "33444609B87953905630236",
      "33444609B17485546516015",
      "33444609B34196646796591"
     ]
    },
    "bbox": [
-    -63.258,
-    -17.675,
+    -63.039,
+    -17.597,
     -61.569,
     -17.027
    ],
    "source": {
     "zone": "T-723",
     "unit_names": [
-     "Warnes",
      "Cuatro Cañadas",
      "Okinawa Uno"
-    ]
+    ],
+    "hand_edit": {
+     "task": "T-5571",
+     "why": "Viru Viru airport (VVI) lies in Warnes municipality, 17 km from Santa Cruz, which sat in its own zone (wae)."
+    }
    },
    "run": {
     "run_batch": "20261119-003349",
