@@ -51,27 +51,18 @@ export const SMOOTH_MAX_M = 800;
 export const SMOOTH_KNOTS = 9;
 /** "hold" (T-2132): a ribbon left and rejoined with the same lines is held across a gap up to this
  * long (m) while the tracks stay within HOLD_M of each other (centre lines; a ribbon is at most
- * SPAN_M across) */
+ * SPAN_M across). T-6147: how far a hold looks, not whether the lines hold together: across a held gap wide enough for
+ * them, lines go back to their own tracks (lineBands.ts `fitGroups`) */
 export const HOLD_RUN_M = 2000;
 export const HOLD_M = 50;
-/** T-2141: a ribbon pulls a line off its own track by at most half a slot pitch on screen. Zoomed out a ribbon's
- * metres to its middle are a sliver of a line width and drawn as they are, so the ribbon is tight and centred on
- * its tracks; as the tracks part on screen (a held or wide ribbon's 25 m, Anita's Paris shots) the pull levels off
- * at this many line widths, the ribbon loosens into each track's lines on their own track, and nothing is left
- * to snap when the lanes take over. `mPx` and `linePx` in any one unit; `RIBBON_PULL_GLSL` for the shaders. */
-export const RIBBON_PULL = BAND_SHARE / 2;
-/** past this many `c` tanh is 1 in float32; clamped there because some GPUs' tanh is exp(2x) based and gives
- * Inf / Inf = NaN for the thousands of `c` a held ribbon's metres reach zoomed right in */
-const PULL_SAT = 10;
-export const ribbonPull = (mPx: number, linePx: number) => {
-  if (!(linePx > 0)) return 0;
-  const c = RIBBON_PULL * linePx;
-  return c * Math.tanh(Math.max(-PULL_SAT, Math.min(PULL_SAT, mPx / c)));
-};
+/** How far a ribbon pulls a line off its own track: all the way to the ribbon's middle (T-6147, reversing T-2141's
+ * cap of half a slot pitch, which left a gap between two tracks' lines in one ribbon as wide as a band). A ribbon
+ * holds only where its lines would not fit on their own tracks (lineBands.ts `fitGroups`), so a line is pulled off its
+ * track only by lines drawn in its way. None with no band (`linePx` 0). `mPx` and `linePx` in any one unit;
+ * `RIBBON_PULL_GLSL` for the shaders. */
+export const ribbonPull = (mPx: number, linePx: number) => (linePx > 0 ? mPx : 0);
 export const RIBBON_PULL_GLSL = `float ribbonPull(float mPx, float linePx) {
-  if (!(linePx > 0.0)) return 0.0;
-  float c = ${RIBBON_PULL.toFixed(4)} * linePx;
-  return c * tanh(clamp(mPx / c, -${PULL_SAT.toFixed(1)}, ${PULL_SAT.toFixed(1)}));
+  return linePx > 0.0 ? mPx : 0.0;
 }`;
 /** T-2141: how far a line's point is drawn left of its piece's centre line, in the unit of `lineW` (a line's width
  * as drawn, times the bands' `bandOn`): on its own track `off` (`sampleTrack`), its slot `slot` line widths, and its

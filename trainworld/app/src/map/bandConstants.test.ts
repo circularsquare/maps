@@ -1,5 +1,5 @@
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
-import { BAND_GAP_PX, BAND_M_RANGE, BAND_RANGE, BAND_SHARE, BAND_STRIDE, RIBBON_PULL, bandShiftAt, bandWidth, ribbonPull, sampleOnStroke, slotShift, strokeRange, strokeWalk } from "./bandConstants";
+import { BAND_GAP_PX, BAND_M_RANGE, BAND_RANGE, BAND_SHARE, BAND_STRIDE, bandShiftAt, bandWidth, ribbonPull, sampleOnStroke, slotShift, strokeRange, strokeWalk } from "./bandConstants";
 import { kAtY } from "./geo";
 import { STROKE_VS, TRAM_WIDTH } from "./rendererShaders";
 import { LINE_K, TRACK_K } from "./strokeWidth";
@@ -38,19 +38,10 @@ for (const kind of kinds) {
     assert(Math.min(kind, BAND_SHARE) - 1e-9 <= w && w <= Math.max(kind, BAND_SHARE) + 1e-9, `easing in stays between alone and band (kind ${kind})`);
   }
 }
-// T-2141: zoomed out a ribbon's metres are drawn as they are; zoomed in no line is pulled more than half a slot off its track
+// T-6147: a ribbon's metres to its middle are drawn as they are at every zoom (no cap: T-2141 reversed)
 const W = 10;
-assert(Math.abs(ribbonPull(0.2, W) - 0.2) < 1e-3 && ribbonPull(-0.2, W) === -ribbonPull(0.2, W), "a sliver of a line width is drawn as it is, either side");
-let prev = 0;
-for (let m = 0.5; m <= 60; m *= 1.5) {
-  const p = ribbonPull(m, W);
-  assert(p > prev && p < RIBBON_PULL * W && p <= m, `the pull grows with the metres and stays under half a slot (${m} px)`);
-  prev = p;
-}
-assert(ribbonPull(5, 0) === 0, "no band, no pull");
-for (const x of [1e6, -1e6, Infinity, -Infinity]) {
-  assert(Number.isFinite(ribbonPull(x, W)) && ribbonPull(x, 0) === 0 && ribbonPull(x, -0) === 0, `a pull of ${x} px is finite, and none with no band`);
-}
+for (const m of [-60, -0.2, 0, 0.2, 5, 60]) assert(ribbonPull(m, W) === m, `${m} px to the middle is drawn as it is`);
+assert(ribbonPull(5, 0) === 0 && ribbonPull(5, -0) === 0, "no band, no pull");
 
 // T-2141: a line's stroke, its one-way chevrons, its picking and its trains (JS and shader) are drawn at one offset at
 // every zoom, track kind and bandOn. Each written as its reader computes it: a stroke's and chevron's points lie on
@@ -76,7 +67,7 @@ for (const offs of bundles) {
               const what = `${offs.length} tracks, track ${off} m, z${z}, line ${w} px, bandOn ${on}, ${M} m to the middle, slot ${slot}`;
               assert(Number.isFinite(s), `drawn somewhere (${what})`);
               for (const v of all) assert(Math.abs(v - s) <= 1e-9 * Math.max(1, Math.abs(s)), `stroke ${s}, its trains and picking ${all} alike (${what})`);
-              assert(Math.abs(s - off * pxm - on * slot * w) <= on * RIBBON_PULL * w + 1e-9, `never pulled more than half a slot off its own track (${what})`);
+              if (on === 1) assert(Math.abs(s - (M * pxm + slot * w)) <= 1e-9 * Math.max(1, Math.abs(s)), `at its slot from the ribbon's middle (${what})`);
               if (on === 0) assert(s === off * pxm, `bands off: on its own track (${what})`);
               checked++;
             }
@@ -171,4 +162,4 @@ const bandOf = (n: number, v: number, m: number) => {
   for (let q = 0; q < 3; q++) sampleOnStroke(L2, w, 2, xy, q, 0, 3, null, out, q * 2);
   for (let q = 0; q < 3; q++) assert(Math.abs(out[q * 2] - 1.2) < 1e-3, `return sample ${q} on the return row's stroke: ${out[q * 2]}`);
 }
-console.log(`ok: ${kinds.length} track kinds, ${cases} slots tile exactly; the ribbon's pull capped; ${checked} strokes, trains and picks alike; ${traffic} Traffic view bands fill their slots; trains read their stroke either way`);
+console.log(`ok: ${kinds.length} track kinds, ${cases} slots tile exactly; the ribbon's pull uncapped; ${checked} strokes, trains and picks alike; ${traffic} Traffic view bands fill their slots; trains read their stroke either way`);

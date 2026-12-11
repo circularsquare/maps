@@ -172,8 +172,9 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   ribbon along that track's stroke (and along its return run's track, where that is another), the trains off the
   centre line by that track's offset at true scale (`sampleTrack`, the train shader's `trackAt`/`shiftAt`, `pointAt` for
   picking), whatever side trains keep to; zoomed out, while the Line view's bands are on (zoom 16 and out), the ribbon
-  and its trains fold back onto the piece's centre line, banded or not (T-5265 `linePoints`), by at most half a slot
-  pitch on screen from their own track (T-2141 `ribbonPull`, one pull for strokes, trains, picking and chevrons), so a line on a bundle,
+  and its trains fold back onto the piece's centre line, banded or not (T-5265 `linePoints`), all the way to their
+  ribbon's middle (`ribbonPull`, one pull for strokes, trains, picking and chevrons; T-6147 took off T-2141's cap of half
+  a slot pitch, which left a band-wide gap between two tracks' lines in one ribbon), so a line on a bundle,
   a crossover section or one rail of a double is one line wide, as on double track. So each leg
   carries on from its own track of the double. A one-way leg's arrows keep clear of
   junctions as of stations, and of every mark on the track (ramps, flat crossings and junctions,
@@ -286,19 +287,27 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   track (through joints with exactly two lined pieces) and every place of the gap is within 50 m of
   the other track's pieces (`HOLD_RUN_M`, `HOLD_M`: a neighbour splaying round a platform, or tracks
   20-50 m apart for a while), the gap's places see the nearest of those pieces, mirrored onto it. The
-  schematic reads the records unsteadied. The ribbon at a place is
-  every track linked there, track to track (a line in it once), unless it is over 70 m across (a
-  throat or yard, `SPAN_M`) or over 32 tracks, when each track is left as it is. Its tracks' order
+  schematic reads the records unsteadied. The tracks linked at a place, track to track (a line in it once), hold
+  together as a ribbon only where their lines would not fit on their own tracks (T-6147, Anita 12-11: "lines sitting
+  20 m off their tracks is fine and desired as long as there are other lines that are drawn in the way that prevent
+  the line from sitting on their tracks"; `fitGroups` in `map/lineBands.ts`): each track's lines take a band pitch
+  each at zoom 15 (`FIT_ZOOM`, where a line stops growing on screen: 12.4 m at New York), a ribbon of n lines n
+  pitches wide round the mean of its lines' tracks, and two ribbons that would overlap are one, so across a gap
+  wide enough for them (a held gap too) lines go back to their own tracks. A ribbon over 70 m across (a throat or yard,
+  `SPAN_M`) or a place with over 32 tracks leaves each track as it is. Its tracks' order
   is decided once for the whole network, pair by pair (T-2058, so two lines never swap sides where
   their tracks do not): of two tracks, by their lowest numbered lines, the one whose track is on the
   left over all the places the two are beside each other (offsets summed along the way, in the lower
   numbered line's way out), and where that averages under 6 m (`COINCIDE_M`: single tracks, or the real
   New York save's lines each on its own edge) the lower number on the left of its own way out; a pair
   never beside each other directly takes its order on the ground there; the ribbon's order is by how
-  many of the others each track is left of; each edge's own lines in its order. The ribbon is centred on its tracks' middle at that
-  place at every zoom: a band's shift is its slot in line widths plus the metres from its track to
-  the ribbon's middle, which the shaders draw at the zoom in view (T-2132; `a_band_m`, trains and
-  picking alike). **Along each line** (T-6077, `map/ribbonSlots.ts`) the slots side by side at a place
+  many of the others each track is left of; each edge's own lines in its order. The ribbon is centred on one middle per
+  place at every zoom (T-6147): the mean of its lines' tracks (a line on two of its tracks: their mean), every track's
+  place read from the walk that set the ribbon there (`DepPool`, `RibbonRead.place`), so every line of the ribbon
+  reads the same middle; a band's shift is its slot in line widths plus the metres from its track to that middle,
+  which the shaders draw at the zoom in view (T-2132; `a_band_m`, trains and picking alike). A line's metres follow
+  the middle every 25 m and are eased only where its ribbon's lines change: over one window of up to 250 m on the
+  side with fewer lines, the same for every line of both ribbons (a stop between the same lines is no change). **Along each line** (T-6077, `map/ribbonSlots.ts`) the slots side by side at a place
   are the lines whose strokes are drawn there, on that track or one beside it, one slot per line (a line drawn both
   ways, or on both tracks of a double, takes one), in the ribbon's order; nothing per run chooses a line's place. A
   ribbon of one line is a line alone, which keeps its full width; a line alone on its track narrows to a band only

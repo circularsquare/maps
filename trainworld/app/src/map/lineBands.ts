@@ -12,16 +12,23 @@
 // CORRIDOR_MIN_M dropped (`steadyBeside`), so edges cut at different places on two tracks do not make a
 // line step sideways.
 
-import { CORRIDORS, type BandEdge } from "./bandConstants";
+import { BAND_SHARE, CORRIDORS, type BandEdge } from "./bandConstants";
 import { BACK_KEY, expandRuns, outWay, turnedAt, type BandLine, type BandRun } from "./bandRuns";
 import { besideSamples, newBesideState, shiftBeside, steadyBeside, type Beside, type BesideState, type EdgeSamples } from "./corridors";
-import { kAtY } from "./geo";
-import type { RibbonRead } from "./ribbonSlots";
+import { kAtY, unitPerPxAt } from "./geo";
+import type { RibbonPlace, RibbonRead } from "./ribbonSlots";
+import { LINE_PX } from "./strokeWidth";
 
 /** a ribbon wider than this (m, outermost centre lines) is a throat or yard, not a trunk: its tracks
  * are left as they are (a four-track trunk is 8 m across; the Long Island Rail Road's main line with
- * the Port Washington branch beside it at Woodside, seventeen lines on the real New York save, 58 m) */
+ * the Port Washington branch beside it at Woodside, seventeen lines on the real New York save, 58 m). It also keeps
+ * a line's metres to its middle inside what `Strokes.band` stores (BAND_M_RANGE) */
 const SPAN_M = 70;
+/** T-6147: whether a ribbon's lines fit on their own tracks (`fitGroups`) is judged at this zoom, where a line stops
+ * growing on screen (`LINE_PX`, flat from here in) and the lowest Anita looks at lines side by side (her Times Sq view,
+ * z15-15.5); a band's pitch there in local units (metres on the equator): 16.4, 12.4 m at New York */
+const FIT_ZOOM = 15;
+const FIT_UNITS = BAND_SHARE * LINE_PX[LINE_PX.length - 1][1] * unitPerPxAt(FIT_ZOOM);
 /** at most this many tracks side by side in one ribbon, against runaway work (the Long Island Rail
  * Road's main line on the real New York save is thirteen branches' edges on top of each other, and
  * with the Port Washington branch beside seventeen); SPAN_M is what keeps yards out */
@@ -292,16 +299,25 @@ function addShape(pool: ShapePool, ids: readonly number[], edges: readonly numbe
   pool.relOff.push(pool.relFlat.length);
   return s;
 }
-/** T-4310: flat pool of edge-dependency lists shared across the tracks of each sampled ribbon place */
-interface DepPool { count: number; off: Ints; flat: Ints }
+/** T-4310: flat pool of the walks that set the ribbon at a place, shared across its tracks: each walk's tracks (`flat`, what
+ * the ribbon depends on), and per track its sample there (`at`) and, T-6147, its metres left of the ribbon's frame (`mid`,
+ * what the ribbon's one middle there is worked out from; 0 where the ribbon is each track's own) and which of the walk's
+ * ribbons it is in (`grp`: the walk splits where its lines fit on their own tracks, `fitGroups`; a group's tracks are
+ * next to each other in `flat`) */
+interface DepPool { count: number; off: Ints; flat: Ints; at: Ints; grp: Ints; mid: Column<Float64Array> }
 function newDepPool(): DepPool {
   const off = ints(256);
   off.push(0);
-  return { count: 0, off, flat: ints(512) };
+  return { count: 0, off, flat: ints(512), at: ints(512), grp: ints(512), mid: new Column(new Float64Array(512), (m) => new Float64Array(m)) };
 }
-function addDep(pool: DepPool, edges: readonly number[]): number {
+function addDep(pool: DepPool, all: readonly { e: number; i: number }[], mid: ArrayLike<number> | null, grp?: ArrayLike<number>): number {
   const d = pool.count++;
-  for (let i = 0; i < edges.length; i++) pool.flat.push(edges[i]);
+  for (let k = 0; k < all.length; k++) {
+    pool.flat.push(all[k].e);
+    pool.at.push(all[k].i);
+    pool.grp.push(grp ? grp[k] : k);
+    pool.mid.push(mid ? mid[k] : 0);
+  }
   pool.off.push(pool.flat.length);
   return d;
 }
@@ -939,10 +955,11 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
     }
     return sh;
   };
-  /** whether a ribbon kept from an earlier call holds: none of its edges changed since (the tracks of
-   * one place share one depId; 0 = unknown, 1 = false, 2 = true) */
+  /** whether a ribbon kept from an earlier call holds: none of its walk's edges changed since (the tracks of one place
+   * share one depId; 0 = unknown, 1 = false, 2 = true), and none of the pair rules its own shape read did (T-6147: a
+   * walk split by `fitGroups` holds several shapes, so that is asked per shape) */
   const oldDepCount = depPool.count;
-  const holding = new Int8Array(oldDepCount);
+  const holding = new Int8Array(oldDepCount), shapeHolds = new Map<number, boolean>();
   const holds = (slotIdx: number): boolean => {
     const code = ribPool.shape[slotIdx];
     if (code < 0) return false;
@@ -954,13 +971,18 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
       let ok = true;
       const da = depPool.off.a[depId], db = depPool.off.a[depId + 1], df = depPool.flat.a;
       for (let i = da; i < db; i++) if ((mm.changedAt.get(df[i]) ?? -1) > at) { ok = false; break; }
-      if (ok) {
-        const sh = code >> 1, ra = shPool.relOff.a[sh], rb = shPool.relOff.a[sh + 1], rf = shPool.relFlat.a;
-        for (let i = ra; i < rb; i++) if (relChanged.has(rf[i])) { ok = false; break; }
-      }
       holding[depId] = h = ok ? 2 : 1;
     }
-    return h === 2;
+    if (h !== 2 || !relChanged.size) return h === 2;
+    const sh = code >> 1;
+    let s = shapeHolds.get(sh);
+    if (s === undefined) {
+      s = true;
+      const ra = shPool.relOff.a[sh], rb = shPool.relOff.a[sh + 1], rf = shPool.relFlat.a;
+      for (let i = ra; i < rb; i++) if (relChanged.has(rf[i])) { s = false; break; }
+      shapeHolds.set(sh, s);
+    }
+    return s;
   };
   /** edge e's ribbon slots offset in `ribPool`, none kept from before it changed */
   const ribbonsOf = (e: number): number => {
@@ -1001,17 +1023,9 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
         if (all.length > 2 * MAX_TRACKS) big = true;
       }
     }
-    // every track linked here is in, a track whose lines are all in already too (a line out on one track of a double
-    // and back on the other): the lines' slots take each line once (ribbonSlots.ts)
-    const mem = [...all].sort((a, b) => a.e - b.e);
-    let lo = Infinity, hi = -Infinity;
-    for (const m of mem) {
-      lo = Math.min(lo, m.off);
-      hi = Math.max(hi, m.off);
-    }
-    const depId = addDep(depPool, all.map((m) => m.e));
-    if (big || mem.length > MAX_TRACKS || hi - lo > SPAN_M || mem.length < 2) {
+    if (big || all.length > MAX_TRACKS || all.length < 2) {
       // the same for each track of it at this place, which need not work it out again
+      const depId = addDep(depPool, all, null);
       for (const m of all) put(m.e, m.i, ownRibbon(m.e) << 1, depId);
       const selfCode = ownRibbon(e) << 1, selfIdx = ribbonsOf(e) + i;
       ribPool.shape[selfIdx] = selfCode;
@@ -1019,36 +1033,110 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
       ribPool.dep[selfIdx] = depId;
       return selfCode;
     }
-    // worked out along the way out of the ribbon's lowest id line, the same from whichever
-    // track and along the line from one edge to the next
-    let c = mem[0], low = Infinity;
-    for (const m of mem) {
-      const x = lowest(m.e);
-      if (x < low) (low = x), (c = m);
+    // every track linked here is in, a track whose lines are all in already too (a line out on one track of a double
+    // and back on the other): the lines' slots take each line once (ribbonSlots.ts). T-6147: split into the ribbons that
+    // hold together because their lines would not fit on their own tracks (`fitGroups`), the walk's tracks by group then
+    // number, all of them kept with the walk's record so a change to any of them works the place out again
+    const pos = walkOffsets(all, 1), grp = fitGroups(all, pos);
+    const ord = all.map((_, k) => k).sort((x, y) => grp[x] - grp[y] || all[x].e - all[y].e);
+    const mem = ord.map((k) => all[k]), mg = ord.map((k) => grp[k]), mids = new Float64Array(mem.length), codes = new Int32Array(mem.length);
+    for (let a = 0, b = 0; a < mem.length; a = b) {
+      while (b < mem.length && mg[b] === mg[a]) b++;
+      let lo = Infinity, hi = -Infinity;
+      for (let k = a; k < b; k++) (lo = Math.min(lo, pos[ord[k]])), (hi = Math.max(hi, pos[ord[k]]));
+      if (b - a < 2 || hi - lo > SPAN_M) {
+        for (let k = a; k < b; k++) codes[k] = ownRibbon(mem[k].e) << 1;
+        continue;
+      }
+      // worked out along the way out of the ribbon's lowest id line, the same from whichever
+      // track and along the line from one edge to the next
+      const g = mem.slice(a, b);
+      let c = g[0], low = Infinity;
+      for (const m of g) {
+        const x = lowest(m.e);
+        if (x < low) (low = x), (c = m);
+      }
+      const lead = on.get(c.e)!.find((x) => x.line.id === low)!;
+      const cw = c.rel * outWay(lead.line, lead.k);
+      let sig = "";
+      for (const m of g) sig += `${m.e}${m.rel * cw > 0 ? "+" : "-"}`;
+      let sh = shapes.get(sig);
+      if (sh === undefined) {
+        relReads = [];
+        sh = shapeOf(g.map((m) => [m.e, m.rel * cw]), relReads);
+        relReads = null;
+        shapes.set(sig, sh);
+      }
+      // the ribbon seen from each of its tracks there, in that track's frame
+      for (let k = a; k < b; k++) (codes[k] = (sh << 1) | (mem[k].rel * cw > 0 ? 0 : 1)), (mids[k] = pos[ord[k]] * cw);
     }
-    const lead = on.get(c.e)!.find((x) => x.line.id === low)!;
-    const cw = c.rel * outWay(lead.line, lead.k);
-    let sig = "";
-    for (const m of mem) sig += `${m.e}${m.rel * cw > 0 ? "+" : "-"}`;
-    let sh = shapes.get(sig);
-    if (sh === undefined) {
-      relReads = [];
-      sh = shapeOf(mem.map((m) => [m.e, m.rel * cw]), relReads);
-      relReads = null;
-      shapes.set(sig, sh);
-    }
+    const depId = addDep(depPool, mem, mids, mg);
     let selfCode = 0;
-    // the ribbon seen from each of its tracks there, in that track's frame
-    for (const m of mem) {
-      const code = (sh << 1) | (m.rel * cw > 0 ? 0 : 1);
-      if (m.e === e) selfCode = code;
-      else put(m.e, m.i, code, depId);
+    for (let k = 0; k < mem.length; k++) {
+      if (mem[k].e === e) selfCode = codes[k];
+      else put(mem[k].e, mem[k].i, codes[k], depId);
     }
     const selfIdx = ribbonsOf(e) + i;
     ribPool.shape[selfIdx] = selfCode;
     ribPool.at[selfIdx] = serial;
     ribPool.dep[selfIdx] = depId;
     return selfCode;
+  };
+  /** T-6147: the walk's tracks' metres left of the ribbon's frame (`cw` times the asking track's a to b), chained track to
+   * track from its lowest numbered one, the others in number order, so the same from whichever track asked: a link read
+   * from either end (a track's place along the other is the walk's sample of it) */
+  const walkOffsets = (all: readonly { e: number; i: number; rel: number }[], cw: number): Float64Array => {
+    const n = all.length, pos = new Float64Array(n), dir = new Int8Array(n), by = all.map((_, k) => k).sort((x, y) => all[x].e - all[y].e);
+    const link = (from: number, to: number): [number, number] | null => {
+      const T = samples.get(all[from].e)!, i = all[from].i;
+      for (let j = T.first[i]; j < T.first[i + 1]; j++) if (T.edge[j] === all[to].e) return [T.off[j], T.rel[j]];
+      return null;
+    };
+    const root = by[0], queue = [root];
+    dir[root] = 1;
+    for (let q = 0; q < queue.length; q++) {
+      const a = queue[q];
+      for (const f of by) {
+        if (dir[f]) continue;
+        const fw = link(a, f), bw = fw ? null : link(f, a);
+        if (!fw && !bw) continue;
+        // (read from f's end, a sits off[f→a] left of f: f sits that much right of a, turned into a's way)
+        const [o, r] = fw ?? [-bw![0] * bw![1], bw![1]];
+        pos[f] = pos[a] + dir[a] * o;
+        dir[f] = dir[a] * r;
+        queue.push(f);
+      }
+    }
+    const s = cw * all[root].rel;
+    for (let k = 0; k < n; k++) pos[k] *= s;
+    return pos;
+  };
+  /** T-6147, Anita's rule (12-11): "lines sitting 20 m off their tracks is fine and desired as long as there are other
+   * lines that are drawn in the way that prevent the line from sitting on their tracks". The walk's tracks at `pos` (m
+   * across) split into ribbons where their lines fit on their own tracks: a ribbon of n lines is drawn n band pitches
+   * wide round the mean of its lines' tracks, and two ribbons that would overlap are one. Left to right, each track a
+   * ribbon of its own lines, merged with the one before while they overlap (a merged ribbon covers both of its parts, so
+   * it may then reach the one before that). Per track its group, numbered left to right; the same from whichever track
+   * asked (`pos` from `walkOffsets`, the pitch at the lowest numbered track's place). */
+  const fitGroups = (all: readonly { e: number }[], pos: ArrayLike<number>): Int32Array => {
+    const n = all.length, by = all.map((_, k) => k).sort((x, y) => pos[x] - pos[y] || all[x].e - all[y].e), grp = new Int32Array(n);
+    let root = 0;
+    for (let k = 1; k < n; k++) if (all[k].e < all[root].e) root = k;
+    const half = FIT_UNITS / kAtY(pts.get(all[root].e)?.[1] ?? 0) / 2;
+    // (per ribbon on the stack: its first track in `by`, its lines, and the sum of its lines' tracks' places)
+    const first: number[] = [], lines: number[] = [], sum: number[] = [];
+    const reach = (r: number, side: number) => sum[r] / lines[r] + side * lines[r] * half;
+    for (let j = 0; j < n; j++) {
+      const c = Math.max(1, linesOf(all[by[j]].e).length);
+      first.push(j), lines.push(c), sum.push(c * pos[by[j]]);
+      for (let t = first.length - 1; t > 0 && reach(t - 1, 1) > reach(t, -1); t--) {
+        lines[t - 1] += lines[t];
+        sum[t - 1] += sum[t];
+        first.pop(), lines.pop(), sum.pop();
+      }
+    }
+    for (let r = 0; r < first.length; r++) for (let j = first[r]; j < (r + 1 < first.length ? first[r + 1] : n); j++) grp[by[j]] = r;
+    return grp;
   };
   const shapes = new Map<string, number>();
   /** a ribbon's tracks left to right of its frame by the network-wide pairs (Copeland: by how many
@@ -1101,7 +1189,20 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
   for (const k of relChanged) lows.add(Math.floor(k / PAIR_BASE)).add(k % PAIR_BASE);
   if (lows.size) for (const e of on.keys()) if (lows.has(lowest(e))) changedEdges.add(e);
   const view = (f: Ints, sh: number) => f.a.subarray(shPool.off.a[sh], shPool.off.a[sh + 1]);
-  return { order, rule, ribbon: { samples, pair: beside.pair, at: (e, i) => (on.has(e) ? ribbonAt(e, i) : -1), ids: (sh) => view(shPool.ids, sh), edges: (sh) => view(shPool.edges, sh), changed: mmKept ? changedEdges : null } };
+  const place = (e: number, i: number): RibbonPlace => {
+    const code = on.has(e) ? ribbonAt(e, i) : -1, m = ribPool.byEdge.get(e);
+    if (code < 0 || !m || code >> 1 === mm.ownShape.get(e)) return { edges: [e], at: [i], off: [0] };
+    const d = ribPool.dep[m.off + i], mid = depPool.mid.a, gp = depPool.grp.a;
+    let da = depPool.off.a[d], db = depPool.off.a[d + 1], self = da;
+    while (self < db && depPool.flat.a[self] !== e) self++;
+    // (the walk's tracks in e's ribbon there, next to each other)
+    while (da < self && gp[da] !== gp[self]) da++;
+    while (db > self + 1 && gp[db - 1] !== gp[self]) db--;
+    const s = code & 1 ? -1 : 1, off = new Float64Array(db - da), own = mid[self];
+    for (let k = da; k < db; k++) off[k - da] = s * (mid[k] - own);
+    return { edges: depPool.flat.a.subarray(da, db), at: depPool.at.a.subarray(da, db), off };
+  };
+  return { order, rule, ribbon: { samples, place, at: (e, i) => (on.has(e) ? ribbonAt(e, i) : -1), ids: (sh) => view(shPool.ids, sh), edges: (sh) => view(shPool.edges, sh), changed: mmKept ? changedEdges : null } };
 }
 
 

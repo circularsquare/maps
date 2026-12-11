@@ -4,7 +4,7 @@
 // line whose ribbon changes at its seam, and a single-track stretch shorter than an ease (shape B).
 // Everywhere: each line's strokes meet at one place at every joint, in the Line view and the Traffic view alike, every
 // Traffic knot's recipe weights stay in 0..1 and sum to 1, and a ribbon read clear of eases holds only lines drawn on that
-// track or one beside it. Then each shape's own rule.
+// track or one linked to it, track beside track. Then each shape's own rule.
 // Run with: npm run test:ts --prefix trainworld/app -- src/map/ribbonSlots.test.ts
 import { BAND_SHARE, KNOT, RECIPE, SMOOTH_M, SMOOTH_PER_LINE_M, bandKnots, type BandEdge } from "./bandConstants";
 import { makeAnchor, setAnchor } from "./geo";
@@ -147,8 +147,12 @@ const checkAll = (r: Run, what: string) => {
     // (every knot's Traffic recipe weights lie in 0..1 and sum to 1; a knot wholly in one ribbon, inside a stroke: every
     // line of it is drawn on this track or one beside it)
     ss.forEach((s, k) => {
-      const near = new Set<number>([s.e]), S = r.read.samples.get(s.e);
-      if (S) for (let j = 0; j < S.edge.length; j++) near.add(S.edge[j]);
+      // (beside it, or beside one beside it, however many tracks away: what a ribbon's walk links)
+      const near = new Set<number>([s.e]), queue = [s.e];
+      for (let q = 0; q < queue.length; q++) {
+        const S = r.read.samples.get(queue[q]);
+        if (S) for (let j = 0; j < S.edge.length; j++) if (!near.has(S.edge[j])) near.add(S.edge[j]), queue.push(S.edge[j]);
+      }
       const ks = knotsOf(o, k);
       for (let i = 0; i < ks.length; i++) {
         const mix = trafficKnot(o, ks[i].t);
@@ -399,6 +403,156 @@ const oneSide = (r: Run, what: string, ps: [number, number][]) => {
   checkAll(r, "balloon");
   oneSide(r, "balloon stem", [[fwd(1), fwd(1)], [rev(2), rev(2)]]);
   oneSide(r, "balloon loop", [[fwd(5), fwd(5)], [fwd(6), fwd(6)], [fwd(7), fwd(7)]]);
+}
+
+/** T-6147: line id's band middle (its track plus its metres, m north) at each knot of its one stroke, with its shift there
+ * and where (m east) */
+const middles = (r: Run, id: number, yAt: (x: number) => number, at = 0) => {
+  const s = r.strokes.get(id)![at];
+  return knotsOf(r.out.get(id)!, at).map((k) => {
+    const { p, u } = pointOn(r.n, s.e, k.f);
+    // (local y points south: the travel's left in north-up is (u[1], u[0]))
+    const x = p[0] + k.m * u[1], n = -p[1] + k.m * u[0];
+    return { x, v: k.v, mid: n, want: yAt(x) };
+  });
+};
+
+// ---- 11. Times Square (T-6147, her 12-11 NYC day-506 save, 1/1X/2/3 beside N/Q/R/W): four straight tracks 900 m long on
+// their own nodes, two pairs 8 m apart with 19 m between the pairs, so an outer track is never directly beside the far
+// pair; two lines on each, as there (eight lines would not fit on their own tracks). Every line reads the ribbon's one
+// middle, the mean of the four tracks, and the bands sit one slot apart.
+{
+  const ys = [0, 8, 27, 35], mean = ys.reduce((a, b) => a + b) / ys.length;
+  const n = net(ys.map((y, k) => [k + 1, 2 * k + 1, 2 * k + 2, [[0, y], [900, y]]] as [number, number, number, Pt[]]));
+  const lines: BandLine[] = [...ys, ...ys].map((_, k) => ({ id: k + 1, ok: true, path: [fwd((k % 4) + 1)] }));
+  const r = run(n, lines);
+  checkAll(r, "Times Sq");
+  for (const l of lines) for (const k of middles(r, l.id, () => mean)) {
+    assert(Math.abs(k.mid - k.want) < 1e-3, `Times Sq: line ${l.id}'s middle ${k.mid.toFixed(3)} m north at ${k.x.toFixed(1)} m is the four tracks' mean ${k.want}`);
+    checked++;
+  }
+  for (let q = 0; q < 36; q++) {
+    const f = (q + 0.5) / 36, v = lines.map((l) => shiftAt(knotsOf(r.out.get(l.id)!, 0), f)).sort((a, b) => a - b);
+    for (let i = 1; i < v.length; i++) assert(Math.abs(v[i] - v[i - 1] - BAND_SHARE) < TOL, `Times Sq: neighbouring bands one slot apart at ${f.toFixed(3)} (${v.map((x) => x.toFixed(3)).join(", ")})`);
+    checked++;
+  }
+}
+
+// ---- 12. W 4 St splay (T-6147): track 1 straight, lines 1 and 2; track 2, lines 3 and 4, 6 m north of it, splaying to 18 m
+// over 400 m (300 to 700 m east), then parallel. Every line's middle is the mean of its lines' tracks at that place, all the
+// way along (not eased over a 350 m S-curve of its own), and no line changes slot. (0.02 m: track 2's offsets are measured
+// across its own slant)
+{
+  const yB = (x: number) => (x <= 300 ? 6 : x >= 700 ? 18 : 6 + ((x - 300) * 12) / 400);
+  const n = net([[1, 1, 2, [[0, 0], [1200, 0]]], [2, 3, 4, [[0, 6], [300, 6], [700, 18], [1200, 18]]]]);
+  const lines: BandLine[] = [1, 2, 3, 4].map((id) => ({ id, ok: true, path: [fwd(id < 3 ? 1 : 2)] }));
+  const r = run(n, lines);
+  checkAll(r, "W 4 St splay");
+  for (const l of lines) {
+    const ks = middles(r, l.id, (x) => yB(x) / 2);
+    assert(ks.length > 2, `W 4 St splay: line ${l.id} has knots along the splay (${ks.length})`);
+    for (const k of ks) {
+      assert(Math.abs(k.mid - k.want) < 0.02, `W 4 St splay: line ${l.id}'s middle ${k.mid.toFixed(3)} m north at ${k.x.toFixed(1)} m is its lines' tracks' mean ${k.want.toFixed(3)}`);
+      assert(Math.abs(k.v - ks[0].v) < TOL, `W 4 St splay: line ${l.id} keeps one slot (${k.v.toFixed(3)} at ${k.x.toFixed(1)} m, ${ks[0].v.toFixed(3)} at its start)`);
+      checked += 2;
+    }
+  }
+}
+
+// ---- 13. Times Square's approach (T-6147, her day-506 save, lines 1/1X and 2/3 before the N/Q/R/W tracks join): track 1
+// from 0 to 2000 m east (lines 1 and 4), track 2 8 m north of it from 900 m (lines 2 and 5, starting there), track 3 19 m
+// north of that from 1000 m (lines 3 and 6). The pair's ribbon becomes six lines wide at 1000 m; line 1 eases its slot
+// over 300 m, line 2 over the 100 m it has, yet both read one middle at every place: its move belongs to the ribbon, not
+// to either line. (0.2 m: each line's knots also fall where its own slot ease puts them, and the middle's S-curve is drawn
+// straight between them)
+{
+  const n = net([[1, 1, 2, [[0, 0], [2000, 0]]], [2, 3, 4, [[900, 8], [2000, 8]]], [3, 5, 6, [[1000, 27], [2000, 27]]]]);
+  const lines: BandLine[] = [1, 2, 3, 4, 5, 6].map((id) => ({ id, ok: true, path: [fwd(((id - 1) % 3) + 1)] }));
+  const r = run(n, lines);
+  checkAll(r, "Times Sq approach");
+  const ys = [0, 8, 27], mid = (id: number, x: number) => {
+    const s = r.strokes.get(id)![0], L = r.n.len.get(s.e)!, x0 = id === 1 ? 0 : id === 2 ? 900 : 1000;
+    const ks = knotsOf(r.out.get(id)!, 0), f = (x - x0) / L;
+    let m = ks[0].m;
+    for (let i = 1; i < ks.length; i++) if (f <= ks[i].f) { const d = ks[i].f - ks[i - 1].f; m = d > 0 ? ks[i - 1].m + ((ks[i].m - ks[i - 1].m) * (f - ks[i - 1].f)) / d : ks[i].m; break; } else m = ks[i].m;
+    return ys[id - 1] + m;
+  };
+  const eased = (x: number) => Math.abs(shiftAt(knotsOf(r.out.get(1)!, 0), x / 2000) - shiftAt(knotsOf(r.out.get(1)!, 0), 1)) > TOL;
+  assert(eased(800), `Times Sq approach: line 1 still easing its slot at 800 m, where line 2 is not yet there`);
+  for (let x = 905; x <= 1995; x += 10) {
+    const a = mid(1, x), b = mid(2, x);
+    assert(Math.abs(a - b) < 0.2, `Times Sq approach: lines 1 and 2 read one middle at ${x} m (${a.toFixed(3)} and ${b.toFixed(3)} m north)`);
+    if (x >= 1005) assert(Math.abs(mid(3, x) - a) < 0.2, `Times Sq approach: line 3 reads it too at ${x} m (${mid(3, x).toFixed(3)} and ${a.toFixed(3)})`);
+    checked += 2;
+  }
+}
+
+// ---- 14. Her rule (T-6147, 12-11): "lines sitting 20 m off their tracks is fine and desired as long as there are other
+// lines that are drawn in the way". Two straight tracks 18 m apart for 900 m (beside: CORRIDOR_M): one line on each fits
+// on its own track (a band's pitch at FIT_ZOOM is 16.4 m on the equator), so each is drawn there; four on each do not, so
+// the eight are one ribbon round the tracks' mean.
+for (const per of [1, 4]) {
+  const ys = [0, 18], n = net(ys.map((y, k) => [k + 1, 2 * k + 1, 2 * k + 2, [[0, y], [900, y]]] as [number, number, number, Pt[]]));
+  const lines: BandLine[] = Array.from({ length: 2 * per }, (_, k) => ({ id: k + 1, ok: true, path: [fwd((k % 2) + 1)] }));
+  const r = run(n, lines);
+  checkAll(r, `fit ${per}`);
+  for (const l of lines) for (const k of middles(r, l.id, () => (per === 1 ? ys[(l.id - 1) % 2] : 9))) {
+    assert(Math.abs(k.mid - k.want) < 1e-3, `fit: ${per} line(s) a track, line ${l.id}'s middle ${k.mid.toFixed(3)} m north at ${k.x.toFixed(1)} m is ${per === 1 ? "its own track" : "the tracks' mean"} ${k.want}`);
+    if (per === 1) assert(Math.abs(k.v) < TOL, `fit: line ${l.id} alone on its track has no slot (${k.v.toFixed(3)})`);
+    checked++;
+  }
+}
+
+// ---- 17. Her rule for a ribbon of several tracks (T-6147, Neon's second review 2): four single tracks 4 m apart, one line
+// each, and a fifth 17 m beyond them. Its line fits beside the fourth track's alone, but the four drawn as one ribbon round
+// their mean are four pitches wide and reach over it: all five are one ribbon round the five tracks' mean.
+{
+  const ys = [0, 4, 8, 12, 29], mean = ys.reduce((a, b) => a + b) / ys.length;
+  const n = net(ys.map((y, k) => [k + 1, 2 * k + 1, 2 * k + 2, [[0, y], [900, y]]] as [number, number, number, Pt[]]));
+  const lines: BandLine[] = ys.map((_, k) => ({ id: k + 1, ok: true, path: [fwd(k + 1)] }));
+  const r = run(n, lines);
+  checkAll(r, "fit, merged ribbon");
+  for (const l of lines) for (const k of middles(r, l.id, () => mean)) {
+    assert(Math.abs(k.mid - k.want) < 1e-3, `fit, merged ribbon: line ${l.id}'s middle ${k.mid.toFixed(3)} m north at ${k.x.toFixed(1)} m is the five tracks' mean ${k.want}`);
+    checked++;
+  }
+}
+
+// ---- 15. A stop on a splay (T-6147, Neon's review 3): shape 12 with every line stopping at 500 m, both tracks cut there.
+// The stop splits each line's pieces though its ribbon's lines stay the same: the middle runs straight on through it,
+// the tracks' mean at every knot of both strokes, not an S-curve between the pieces' ends.
+{
+  const yB = (x: number) => (x <= 300 ? 6 : x >= 700 ? 18 : 6 + ((x - 300) * 12) / 400);
+  const n = net([[1, 1, 2, [[0, 0], [500, 0]]], [2, 2, 3, [[500, 0], [1200, 0]]], [3, 4, 5, [[0, 6], [300, 6], [500, 12]]], [4, 5, 6, [[500, 12], [700, 18], [1200, 18]]]]);
+  const lines: BandLine[] = [1, 2, 3, 4].map((id) => ({ id, ok: true, path: id < 3 ? [fwd(1), fwd(2)] : [fwd(3), fwd(4)] }));
+  const r = run(n, lines);
+  checkAll(r, "stop on a splay");
+  // (within a sample of where track 2 bends the middle is drawn straight between the samples' centres)
+  for (const l of lines) for (const at of [0, 1]) for (const k of middles(r, l.id, (x) => yB(x) / 2, at)) {
+    if (Math.abs(k.x - 300) < 25 || Math.abs(k.x - 700) < 25) continue;
+    assert(Math.abs(k.mid - k.want) < 0.02, `stop on a splay: line ${l.id}'s middle ${k.mid.toFixed(3)} m north at ${k.x.toFixed(1)} m is its lines' tracks' mean ${k.want.toFixed(3)}`);
+    checked++;
+  }
+}
+
+// ---- 16. A stop just before a ribbon widens (T-6147, Neon's review 1): track 1 (lines 1 and 2, both stopping at 500 m),
+// track 2 6 m north (lines 3 and 4) splaying from 500 to 550 m, track 3 6 m south from 550 m (lines 5 and 6). The stop is no
+// move of the middle; the widening's move is all before 550 m, so from there every line reads the six lines' tracks' mean.
+// (Neon's second review: the splay right after the stop is what made the stop's unordered window show from 560 to 600 m)
+{
+  const yB = (x: number) => (x <= 500 ? 6 : x >= 550 ? 18 : 6 + (x - 500) * 0.24);
+  const n = net([[1, 1, 2, [[0, 0], [500, 0]]], [2, 2, 3, [[500, 0], [1200, 0]]], [3, 4, 5, [[0, 6], [500, 6], [550, 18], [1200, 18]]], [4, 6, 7, [[550, -6], [1200, -6]]]]);
+  const lines: BandLine[] = [1, 2, 3, 4, 5, 6].map((id) => ({ id, ok: true, path: id < 3 ? [fwd(1), fwd(2)] : id < 5 ? [fwd(3)] : [fwd(4)] }));
+  const r = run(n, lines);
+  checkAll(r, "stop before a widening");
+  const want = (x: number) => (x >= 550 ? (2 * yB(x) - 12) / 6 : x <= 300 ? yB(x) / 2 : NaN);
+  for (const l of lines) for (const at of l.id < 3 ? [0, 1] : [0]) for (const k of middles(r, l.id, want, at)) {
+    // (and within half a sample of where track 2 bends, or a sample of where track 3 starts on its lines, the middle is
+    // drawn straight between samples' centres)
+    if (Number.isNaN(k.want) || [500, 550].some((b) => Math.abs(k.x - b) < 12.5) || (l.id > 4 && k.x < 575)) continue;
+    assert(Math.abs(k.mid - k.want) < 0.02, `stop before a widening: line ${l.id}'s middle ${k.mid.toFixed(3)} m north at ${k.x.toFixed(1)} m is its ribbon's mean ${k.want.toFixed(3)}`);
+    checked++;
+  }
 }
 
 console.error = was;

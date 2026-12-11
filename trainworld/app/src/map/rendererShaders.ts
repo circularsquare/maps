@@ -412,7 +412,8 @@ void main() {
   if (turnback) lv = 2.0 * lv - 1.0;
   if (lm > 1) off -= nrm * (lm == 2 ? 1.0 : -1.0) * lv * lane_off;
   // the slot in line widths from the ribbon's middle, and the middle in metres from the track, each
-  // at the zoom in view (T-2132) but never pulling the line far off its own track (T-2141); through a
+  // at the zoom in view (T-2132), all the way to the middle (T-6147: a ribbon holds only where its lines are in each
+  // other's way); through a
   // station's box (u_cap) the bands close up as they narrow to fit
   if (bandOn > 0.0) {
     float toMid = ribbonPull(mix(a_band_m.x, a_band_m.y, along) * ${BAND_M_RANGE.toFixed(1)} * u_band_m, u_width.x);
