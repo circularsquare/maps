@@ -63,12 +63,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6012 [P2] {L:world-tooling} {after:T-5933} A curve change re-solves Japan's packs instead of rebuilding them
   - Context: Her 12-09 yes (asked by world data orch 16). Once T-5933 keeps the res-9 copies and joint files safe, a change to a country's commute curve can re-solve each pack's header (pack_gravity --keep-zones) and then rejoin, about 2 h for Japan instead of a ~15 h full rebuild. T-5999 closed for lack of those copies. About 40 lines in pipeline/.
   - Goal: One world_run.py step re-solves a country's pack headers and joins them, used by the next curve change.
-- T-6160 [P1] {L:world-tooling} World data backed up nightly to Google Drive
-  - Context: Her 12-11: 'ok, lets do drive backup.' The 12-07 wipe deleted data/work with no copy anywhere. Back up data/packs (6.7 GB), data/built minus solve copies (3.7 GB), hand-fetched raw sources, and the uncommitted run files (pipeline/world_plan.json, borders.json): nightly hard-link snapshot on disk (keep 7), newest synced by rclone after her one-time Google sign-in. About 60 min.
-  - Goal: A deleted world data folder comes back in minutes from last night's copy, on disk or from her Google Drive.
-- T-6161 [P2] {L:world-tooling} Rebuild queue refuses two jobs on the same rows
-  - Context: Her 12-11: 'sure, we can do that rebuild que refusal.' Dagestan's waves and Russia's census both held urb, khy, boy; Russia rebuilt twice after its census job missed the Kurils rebuild. Today only a written rule says to fold such jobs by hand. Tooling freeze: allowed, she said go.
-  - Goal: rebuildq.py check refuses a queue where two unfinished jobs rebuild the same rows unless one names the other as folded in, so no row is rebuilt twice.
+- T-6175 [P1] {L:world-tooling} Rebuild jobs reuse the gate's compiled rates test (taking, 2026-12-11, agent t6175)
+  - Context: Her 12-11 yes to speedups. Each queue job spends 10-14 min compiling the gate's rates test because the frozen sim/ copy lands in a new temp folder, so cargo never reuses its build (notes/T-5548-europe-speed.md #3). About 4-5 h off Europe's rebuilds, and the same on every other job. No figure change.
+  - Goal: A job whose sim/ copy matches an earlier one's content reuses that build, so the gate's compile is paid once per sim change, not once per job.
+  - Other: notes/T-5548-europe-speed.md
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -543,15 +541,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Design first for you: a simple rule scaling track upkeep with train traffic and station upkeep with riders so rural lines stay viable and busy trunks pay more.
   - Other: Design discussion later (nothing built until you approve). Context and real-world numbers: notes/T-6101.md
 - T-4248 [P3] {L:track-drawing} {after:0.5} Track across the 180th meridian
-- T-6172 [P3] {L:track-drawing} Construct button for the selected blueprints
-  - Context: Her 12-11, for later: with several blueprints selected, show a Construct button that builds just the selected ones.
-  - Goal: With blueprints selected, one button builds only those
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
 - T-3692 [P3] {L:track-drawing} {after:0.5} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
+- T-6172 [P3] {L:track-drawing} Construct button for the selected blueprints
+  - Context: Her 12-11, for later: with several blueprints selected, show a Construct button that builds just the selected ones.
+  - Goal: With blueprints selected, one button builds only those
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -612,58 +610,48 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 answer (track rules review S12, ask a-2026-12-10-39): refusing a branch or narrowing where a station's tracks curve apart (track-rules R8) is 'a limit to lift later'. Real stations have junctions in their throats.
   - Goal: A branch or narrowing can be laid inside a station's spread
   - Other: notes/track-rules-review-2026-12-10.md S12
-- T-6123 [P2] {L:track-rework} A stop click prices every platform (taking, 2026-12-11, agent t6123)
-  - Context: Her 12-11 answer (rules review S2, ask a-2026-12-10-36): check all platforms; about linear in their count, so a 16-platform station costs about 4x today's shortlist of 4 nearest plus one, and very big stations are the player's choice. Today E22 and E24 shortlist; D4 says the quickest. Needs a plan.
-  - Goal: A clicked stop or waypoint goes on the platform with the quickest round trip, every platform priced
-  - Other: notes/track-rules-review-2026-12-10.md S2
 - T-6139 [P3] {L:track-rework} Say why a one-way single station can't be a stop
   - Context: T-5919's recheck of report T-5632: adding a stop on a one-way single with no way back is refused, correctly, with your 12-10 generic text 'No track joins these stations with this stop inserted.' (issues.insertStop). Since T-5683 the specific 'No way back from this station on one-way track.' is gone, so the refusal reads like a broken connection.
   - Goal: That refusal says there is no way back on one-way track
-- T-6144 [P2] {L:track-rework} Clicking a passed platform adds a stop
+- T-6144 [P2] {L:track-rework} Clicking a passed platform adds a stop (taking, 2026-12-11, agent t6144)
   - Context: Her 12-11 quad loop (Line 51, Tallinn): she wants four stops at each middle quad station, one per platform. On exact lines, clicking another platform of a station the line stops at moves that stop: an unplanned divergence. Fix: if the route passes that platform that way without stopping, add a stop. About 45-60 min. Ack a-27.
   - Goal: A line can stop at a station once per platform its route passes
   - Other: notes/quadloop-2026-12-11.md
 - T-6145 [P2] {L:track-rework} Splitting a curve moves no rail over 1 cm
   - Context: Her 1.4 cm Tallinn banner is still unexplained; lead: bridge.rs settle allows 25 cm off the old line on a curved ramp split (paths.rs hold_ramps)
-- T-6150 [P2] {L:track-rework} {after:T-6146} Tracks of different counts meet without crossing
-  - Context: From T-6146's plan: besides single-to-double links, a triple meeting a double (her Helsinki node 504, every track to every track) and a quad meeting a triple and a double (692/693) draw crossing marks that aren't pieces. Her 12-11: only real crossovers may look like crossovers. Plan notes/T-6150-plan.md (about 90 min, Neon); its open gap, one wide piece splitting into several narrower ones at a node with no stored pairs, she wants covered too (12-11: "hopefully we can try to get drawing working in those other cases"): build it in this run if it fits, else report it as left.
   - Goal: Splitting a curved piece moves no placed rail more than 1 cm
   - Other: notes/quadloop-2026-12-11.md; her save artifacts/trainworld/scratch/t6145/fetched/trainsworld-helsinki-day-107.save (saved 08:59, after the 08:53 banner: stops already on the bottom pair)
 - T-6146 [P2] {L:track-rework} A single track joins only the track it's drawn on (taking, 2026-12-11, agent t6146)
   - Context: Her 12-11 Helsinki save: undeletable crossover-looking marks east of Bastioni kaigud and at Suur-Ameerika are hidden links from a single to both tracks of a double (T-4949's rule), drawn since T-6098. T-6111 did this between doubles only. Fix in net/conns.rs (auto_rank, connector, nearest_pairs) plus T-6111's load step. Settled by her a-2026-12-10-30 ("yeah i agree": no hidden track switches). Landing B (was T-6149: the save level bump, the load mend or notice, the ignored day-107 test) folded in 12-11 after the Opus code-written review found A alone reaches old saves with no mend. About 80-100 min plus 45.
   - Goal: A single track meets only the one track of a double it is drawn on, with no hidden crossings, and her saves load with no hidden single-to-double links, each line still running or named
   - Other: notes/odd-crossover-2026-12-11.md
+- T-6150 [P2] {L:track-rework} {after:T-6146} Tracks of different counts meet without crossing
+  - Context: From T-6146's plan: besides single-to-double links, a triple meeting a double (her Helsinki node 504, every track to every track) and a quad meeting a triple and a double (692/693) draw crossing marks that aren't pieces. Her 12-11: only real crossovers may look like crossovers. Plan notes/T-6150-plan.md (about 90 min, Neon); its open gap, one wide piece splitting into several narrower ones at a node with no stored pairs, she wants covered too (12-11: "hopefully we can try to get drawing working in those other cases"): build it in this run if it fits, else report it as left.
   - Goal: Where pieces of different track counts meet, nothing draws as a crossover unless it is one
   - Other: notes/T-6150-plan.md; notes/T-6146-plan.md
-- T-6163 [P2] {L:track-rework} Lines in a ribbon ease apart together (taking, 2026-12-11, agent t6163)
+- T-6163 [P2] {L:track-rework} Lines in a ribbon ease apart together
   - Context: Split from T-6148's plan (12-11): her a-35 answer, one ease per ribbon change shared by every line (store once), so lines leave a ribbon together where tracks splay (Times Sq ends). Edits ribbonSlots lineSlots and sweepKnots, which T-6147 is changing now. Plan after T-6147's Times Sq sheet shows what is left: her 12-11 on that sheet, "still seeing a little yellow line wiggle" (artifacts/trainworld/review/her-tsq-yellow-wiggle.png); the planner says first whether it is this or a separate cause. About 90-120 min, Opus.
   - Goal: Where a ribbon changes, every line in it eases over the same stretch, so no line wanders off on its own
   - Other: notes/T-6148-plan.md; notes/sidebyside-loops-2026-12-11.md
-- T-6164 [P2] {L:track-rework} Bundled lines weigh as much as a lone line (taking, 2026-12-11, agent t6164)
-  - Context: Her 12-11 boblovespi save: two high-speed lines share Fanwood to Plainfield, and that stretch looks much thinner and lighter than where each runs alone, most at medium-far zoom; she calls today's a strong overshoot. Likely the gap between bands, or bands under half a lone line's width at low zoom. About 30-45 min.
-  - Goal: Two bundled lines together look about as heavy as one lone line at every zoom
-  - Other: notes/T-6164.md
 - T-6166 [P2] {L:track-rework} {after:T-6163} Lines join a bundle right beside it at every zoom
   - Context: Her 12-11: an ease into a bundle starts and stops at fixed world points, but the bundle's width changes with zoom, so zoomed in the joining line sits too far and zoomed out it overlaps (LIRR N). Ease knots are stored in metres; needs a new band format or shader path. Also: 6 swap-backs within 200 m on her day-506 save, from fitGroups judging fit at zoom 15 (T-6148's review). Design round first; about 2-3 h.
   - Goal: A line easing into or out of a bundle lands right beside it at every zoom
   - Other: notes/T-6163-plan.md (top)
-- T-6167 [P2] {L:track-rework} Map badges win the click over lines and track (taking, 2026-12-11, agent t6167)
-  - Context: Her 12-11: a flat junction badge is almost impossible to click; clicks keep selecting the line or track under it. Badges are small and nearly always sit on other things, so a click on a badge should pick the badge first. Check every badge kind the map draws, not only flat junctions.
-  - Goal: A click on any map badge selects that badge, whatever lies under it
-- T-6168 [P2] {L:track-rework} Zoomed out, the delete tool picks the station first (taking, 2026-12-11, agent t6168)
-  - Context: Her 12-11: with single track deletion, the delete tool picks a single track over a station, even with the pointer right on the station dot when zoomed out, so she has to switch modes. Zoomed in (station boxes shown) track first is fine; zoomed out past the boxes, the station should win. Likely the same pick order as T-6167.
-  - Goal: Zoomed out past station boxes, the delete tool deletes the station under the pointer
-- T-6169 [P2] {L:track-rework} Profit view colours each stretch between stations again
+- T-6169 [P2] {L:track-rework} Profit view colours each stretch between stations again (taking, 2026-12-11, agent t6169)
   - Context: Her 12-11: the Profit view shows one ratio for a whole line up to its junctions, where it used to colour each stretch between stations (T-2420), so quiet line ends showed red and busy middles blue. Likely a track rework side effect: stations now sit on a piece instead of cutting it, and trackStretches (stretchMoney.ts) cuts only at platform nodes.
   - Goal: Profit view colours each stretch between stations by its own fares over costs
   - Other: notes/profit-view-2026-12-11.md
-- T-6170 [P2] {L:track-rework} A branch clicked on a station's curve moves past it
+- T-6170 [P2] {L:track-rework} A branch clicked on a station's curve moves past it (taking, 2026-12-11, agent t6170)
   - Context: Her 12-11 North Sydney: a double branched off a double 60 m past Victoria Cross was refused as 'No room to spread out tracks here.' It sits on the island's S-curve (R59). A platform click already moves the branch past the curve; a curve click is refused. One reach for both; fix refusals that wrongly blame spreading.
   - Goal: A branch clicked on a station's curve is laid just past it, and no refusal blames spreading when nothing spreads
   - Other: notes/branch-near-station-2026-12-11.md
 - T-6171 [P2] {L:track-rework} Hovering stops doesn't queue up slow path reads
   - Context: From T-6123's Opus review: hoverStop (app/src/map/lineToolAhead.ts) starts a clickPath read for each stop hovered and never cancels it; on NYC line 1 each takes 0.24-0.76 s since every platform is now priced, so moving across several stops queues seconds of reads before the one under the pointer. About 30 min.
   - Goal: Only the stop under the pointer is priced; moving on cancels the read for the last one
+- T-6176 [P2] {L:track-rework} Bundled high-speed lines look as heavy as a lone line
+  - Context: Her 12-11 after T-6164: every gap option still looks thinner than a lone line. Cause (notes/T-6164-weight-diagnosis.md): from z12.3 each band draws its own light centre stripe, so a pair is four thin dark strokes that never reach full colour. Decided: no centre stripe on a band; the gap between bands reads as the stripe. About 20 min.
+  - Goal: Two bundled high-speed lines read at least as heavy as one lone high-speed line at every zoom
+  - Other: notes/T-6164-weight-diagnosis.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -767,14 +755,6 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Work at home is 0 in every tier 0 row whose country module sets no share: most countries (archetype D). Eurostat LFS has EU and EFTA shares (Germany 0.10, France 0.12), ONS 0.27 for Wales, Scotland and Northern Ireland. You, 11-30: yes, cut commuters by the published share.
   - Goal: Commuters in those countries cut by their published work-from-home share; a per-country constant, your call.
   - Other: notes/someday.md
-- T-6173 [P1] {L:borders} European travel surveys as trip-distance targets (taking, 2026-12-11, agent t6173)
-  - Context: Her 12-11: Europe's cross-border fitting after Vietnam. Step E1 of notes/T-5548-europe-plan.md: distance bands from France EMP 2019, England NTS, Germany MiD, Netherlands ODiN, Italy if published, into survey_targets.json. France first. No cores. About 75 min.
-  - Goal: Each surveyed country's 0-2 to 300+ km rows are in survey_targets.json, so Europe's curve fit has targets.
-  - Other: Plan: notes/T-5548-europe-check.md (plan notes/T-5548-europe-plan.md)
-- T-6174 [P1] {L:borders} Open European borders get commuter factors fitted to published counts (taking, 2026-12-11, agent t6174)
-  - Context: Her 12-11: 'we should probably also fit all the internatoinal borders? did we already do that?' Every open European land border is at 0.05, never fitted except France-Germany and France-Belgium. Step E-B of notes/T-5548-europe-plan.md. No cores. About 75 min.
-  - Goal: A fitted factor for each open land border (or one value if they agree), with published counts beside net_commuting.json as T-5549's targets.
-  - Other: Plan: notes/T-5548-europe-check.md (plan notes/T-5548-europe-plan.md)
 - T-932 [P3] {L:borders} {after:Europe rebuild} Held neighbours left off solve margins
   - Context: Countries solved in turn leave a held neighbour off its own margins: after the GB re-solve, Ireland's bod moved 28% and mis 3% on their row sums (notes/T-928.md section 3). Each country rebuild in the queue solves with its neighbours held.
   - Goal: Border zones keep their commuters within 5% when a neighbour is solved again.
@@ -791,6 +771,14 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: T-5998's compare found Japan's trips abroad 47% over-counted and 30% unknown: leaving_by subtracts each corridor's each-way mean, and big places receive more than they send, so their own-country residual goes negative and the floor turns the rest into unknown. Diagnosis in notes/T-5998.md.
   - Goal: Each place's trips abroad exclude exactly its own trips into its country; Japan's unknown about 0, its abroad trips about 381k a day, not 602k.
   - Other: Sim (market.rs, build.rs) plus a near rows' rebuild with totals split by direction (world data runs it); moves elsewhere figures and tests t4199, t4632
+- T-6173 [P1] {L:borders} European travel surveys as trip-distance targets (taking, 2026-12-11, agent t6173)
+  - Context: Her 12-11: Europe's cross-border fitting after Vietnam. Step E1 of notes/T-5548-europe-plan.md: distance bands from France EMP 2019, England NTS, Germany MiD, Netherlands ODiN, Italy if published, into survey_targets.json. France first. No cores. About 75 min.
+  - Goal: Each surveyed country's 0-2 to 300+ km rows are in survey_targets.json, so Europe's curve fit has targets.
+  - Other: Plan: notes/T-5548-europe-check.md (plan notes/T-5548-europe-plan.md)
+- T-6174 [P1] {L:borders} Open European borders get commuter factors fitted to published counts (taking, 2026-12-11, agent t6174)
+  - Context: Her 12-11: 'we should probably also fit all the internatoinal borders? did we already do that?' Every open European land border is at 0.05, never fitted except France-Germany and France-Belgium. Step E-B of notes/T-5548-europe-plan.md. No cores. About 75 min.
+  - Goal: A fitted factor for each open land border (or one value if they agree), with published counts beside net_commuting.json as T-5549's targets.
+  - Other: Plan: notes/T-5548-europe-check.md (plan notes/T-5548-europe-plan.md)
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
