@@ -1858,9 +1858,9 @@ fn t5474_pre_ends_save_stores_ends_once_on_load() {
     let old_bytes = encode(&old);
     let (old, unread) = decode_read_at(&old_bytes, ENDS_LEVEL - 1).unwrap();
     assert_eq!(unread, 0);
-    assert!(!old.ends_known, "a save below ENDS_LEVEL has no stored ends");
+    assert_eq!(old.ends_state, crate::track::net::EndsState::None, "a save below ENDS_LEVEL has no stored ends");
     let w = TrackWorld::loaded(old, false);
-    assert!(w.net.ends_known);
+    assert_eq!(w.net.ends_state, crate::track::net::EndsState::PushFree);
     let stored = recs(&w.net);
     let dbl = (0..w.net.edge_count()).find(|&e| w.net.edge_ok(e as u32) && w.net.edge_tracks[e] == 2 && w.net.node_y[w.net.edge_a[e] as usize] > 1.0).unwrap();
     assert_eq!(stored[dbl].len(), 2, "the unjoined single's double closes onto it: {stored:?}");
@@ -1869,14 +1869,14 @@ fn t5474_pre_ends_save_stores_ends_once_on_load() {
     let migrated = encode(&w.net);
     let (back, unread) = decode_read_at(&migrated, LEVEL).unwrap();
     assert_eq!(unread, 0);
-    assert!(back.ends_known);
+    assert_eq!(back.ends_state, crate::track::net::EndsState::PushFree);
     let w = TrackWorld::loaded(back, false);
     assert_eq!(recs(&w.net), stored, "loaded at LEVEL as stored");
     assert_eq!(encode(&w.net), migrated, "round trip at LEVEL");
 
     let (mut now, unread) = decode_read_at(&bytes, LEVEL).unwrap();
     assert_eq!(unread, 0);
-    assert!(now.ends_known);
+    assert_eq!(now.ends_state, crate::track::net::EndsState::PushFree);
     now.edge_recs.iter_mut().for_each(|t| t.set_eases(vec![]));
     let flat = encode(&now);
     let (now, _) = decode_read(&flat).unwrap();

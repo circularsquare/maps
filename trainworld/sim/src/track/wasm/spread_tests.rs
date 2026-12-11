@@ -3227,3 +3227,283 @@ fn t6115_tracks_carry_on_one_to_one_from_a_station_curve() {
         assert_eq!(a.w.net.station_spread(se).unwrap(), spread_before, "{tag} turnout refusal must not alter spread");
     }
 }
+
+/// T-6070: old saves below `PUSHFREE_LEVEL` drop stations' pushes from stored eases on load and re-spread stations
+/// onto one-to-one continuations (2->2 and 4->2), drop stale stubs where the station was deleted, leave clean saves
+/// and saves at `LEVEL` unchanged, and keep refused turnouts as saved.
+#[test]
+fn t6070_old_station_ends_lose_the_push_on_load() {
+    use crate::track::lateral::{taper_lens, Shape, TrackEase};
+    use crate::track::net::EndsState;
+    use crate::track::save::{decode_at, encode, LEVEL, PUSHFREE_LEVEL};
+    use crate::track::world::TrackWorld;
+
+    let rail_gap_m = |net: &Network, e1: u32, k1: u8, s1: f64, e2: u32, k2: u8, s2: f64| -> f64 {
+        let (x1, y1, _) = net.track_pos_at(e1, k1, s1);
+        let (x2, y2, _) = net.track_pos_at(e2, k2, s2);
+        (x1 - x2).hypot(y1 - y2) / net.k_at((y1 + y2) * 0.5)
+    };
+    let all_eases = |net: &Network| -> Vec<Vec<TrackEase>> {
+        (0..net.edge_count()).map(|e| net.edge_recs[e].eases().to_vec()).collect()
+    };
+    let all_spreads = |net: &Network| -> Vec<Vec<crate::track::net::Push>> {
+        (0..net.node_count() as u32)
+            .map(|n| if net.node_ok(n) { net.stored_spread(n).to_vec() } else { vec![] })
+            .collect()
+    };
+
+    // Build the T-5880 scene as laid today: 2-track e, island at nb, 600 m double ext on from nb.
+    // Also returns se's pre-extension spread (on e only, as master stored it before T-5880).
+    let build_today = || {
+        let mut a = api();
+        let e = route(&mut a, 2);
+        let len = a.w.net.edge_len[e as usize];
+        let nb = a.w.net.edge_b[e as usize];
+        assert_eq!(a.add_station_as(1, nb, 0.0, 0.0, 200, "East".into(), TEMPLATE_ISLAND, 2, len, 0.0), 0, "{}", a.issues());
+        let se = a.last_stations()[0];
+        let pre_spread = a.w.net.stored_spread(se).to_vec();
+        let (nx, ny) = (a.w.net.node_x[nb as usize], a.w.net.node_y[nb as usize]);
+        assert_eq!(a.add_route(&[1.0, nb as f64, nx, ny, 0.0, 0.0, 0.0, nx + 600.0, ny, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let ext = a.route_pieces[0];
+        (a, e, nb, se, ext, pre_spread)
+    };
+
+    // Rewind a today-laid world to the pre-T-5880 stored state: se spread on e only, ext tracks eased at nb to meet e.
+    let make_old = |tag: &str, a: &mut TrackApi, e: u32, nb: u32, se: u32, ext: u32, pre_spread: Vec<crate::track::net::Push>| {
+        let len = a.w.net.edge_len[e as usize];
+        a.w.net.set_station_spread(se, pre_spread);
+        a.w.reload();
+        let ext_len = a.w.net.edge_len[ext as usize];
+        assert_eq!(a.w.net.edge_a[ext as usize], nb, "{tag}");
+        let n_ext = a.w.net.edge_tracks[ext as usize] as usize;
+        let e_keys: Vec<u8> = a.w.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
+        let ext_keys: Vec<u8> = a.w.net.edge_recs[ext as usize].recs().iter().map(|r| r.key).collect();
+        let mut eases = vec![];
+        for (eslot, &ek) in ext_keys.iter().enumerate() {
+            let Some((pe, pw, pslot)) = a.w.net.track_partner(ext, 0, eslot) else {
+                panic!("{tag}: ext slot {eslot} has no partner");
+            };
+            assert_eq!((pe, pw), (e, 1), "{tag}");
+            let diff = a.w.net.track_off_at(e, e_keys[pslot], len) - a.w.net.track_laid_at(ext, ek, 0.0);
+            if diff.abs() > 1e-6 {
+                let rlen = taper_lens(n_ext, [diff, 0.0], ext_len);
+                eases.push(TrackEase::from_m(ek, [diff, 0.0], [0.0, ext_len], rlen, Shape::of(n_ext)));
+            }
+        }
+        assert!(!eases.is_empty(), "{tag}: old state must have push eases on ext");
+        let mut ed = a.w.net.edge_data(ext).unwrap();
+        ed.tracks.set_eases(eases);
+        a.w.net.set_edge(ext, Some(ed)).unwrap();
+        a.w.reload();
+        for (eslot, &ek) in ext_keys.iter().enumerate() {
+            let (_, _, pslot) = a.w.net.track_partner(ext, 0, eslot).unwrap();
+            let gap = rail_gap_m(&a.w.net, e, e_keys[pslot], len, ext, ek, 0.0);
+            assert!(
+                gap < 1e-3,
+                "{tag}: old state rails must meet drawn at nb: eslot={eslot} gap={gap:.4} e_off={} ext_off={} eases={:?}",
+                a.w.net.track_off_at(e, e_keys[pslot], len),
+                a.w.net.track_off_at(ext, ek, 0.0),
+                a.w.net.edge_recs[ext as usize].eases()
+            );
+        }
+    };
+
+    // 1. Old state (2->2) loaded at PUSHFREE_LEVEL - 1: ext loses eases, se spreads onto ext, rails match T-5880 world.
+    let (today, e, nb, se, ext, _) = build_today();
+    let len = today.w.net.edge_len[e as usize];
+    let ext_len = today.w.net.edge_len[ext as usize];
+    let (k0, k1) = (today.w.net.edge_recs[e as usize].recs()[0].key, today.w.net.edge_recs[e as usize].recs()[1].key);
+    let (ek0, ek1) = (today.w.net.edge_recs[ext as usize].recs()[0].key, today.w.net.edge_recs[ext as usize].recs()[1].key);
+
+    let (mut old, _, _, _, _, pre_spread) = build_today();
+    make_old("2->2", &mut old, e, nb, se, ext, pre_spread);
+    let old_bytes = encode(&old.w.net);
+    let dec = decode_at(&old_bytes, PUSHFREE_LEVEL - 1).unwrap();
+    assert_eq!(dec.ends_state, EndsState::WithPushes);
+    let loaded = TrackWorld::loaded(dec, false);
+    assert_eq!(loaded.net.ends_state, EndsState::PushFree);
+    assert!(loaded.net.edge_recs[ext as usize].eases().is_empty(), "ext eases after load: {:?}", loaded.net.edge_recs[ext as usize].eases());
+    let sp = loaded.net.station_spread(se).unwrap();
+    assert!(sp.iter().any(|p| p.piece == ext), "station spread missing ext: {sp:?}");
+    assert!(rail_gap_m(&loaded.net, e, k0, len, ext, ek0, 0.0) < 1e-3);
+    assert!(rail_gap_m(&loaded.net, e, k1, len, ext, ek1, 0.0) < 1e-3);
+    for step in 0..=(ext_len / 10.0) as usize {
+        let s = (step as f64 * 10.0).min(ext_len);
+        let d0 = (loaded.net.track_off_at(ext, ek0, s) - today.w.net.track_off_at(ext, ek0, s)).abs();
+        let d1 = (loaded.net.track_off_at(ext, ek1, s) - today.w.net.track_off_at(ext, ek1, s)).abs();
+        assert!(d0 < 1e-3 && d1 < 1e-3, "2->2 s={s}: d0={d0:.4} d1={d1:.4}");
+    }
+
+    // 2. Station gone (her stubs): remove station before encoding; after load ext has no eases and both pieces run at ±2 m.
+    let (mut gone, _, _, _, _, pre_spread) = build_today();
+    make_old("gone", &mut gone, e, nb, se, ext, pre_spread);
+    assert_eq!(gone.remove_station(se), 0, "{}", gone.issues());
+    assert!(!gone.w.net.edge_recs[ext as usize].eases().is_empty(), "stubs present before load");
+    let gone_bytes = encode(&gone.w.net);
+    let gone_loaded = TrackWorld::loaded(decode_at(&gone_bytes, PUSHFREE_LEVEL - 1).unwrap(), false);
+    assert!(gone_loaded.net.edge_recs[ext as usize].eases().is_empty(), "stubs stripped: {:?}", gone_loaded.net.edge_recs[ext as usize].eases());
+    for s in [0.0, len - 100.0, len] {
+        assert!((gone_loaded.net.track_off_at(e, k0, s) - 2.0).abs() < 1e-3);
+        assert!((gone_loaded.net.track_off_at(e, k1, s) - (-2.0)).abs() < 1e-3);
+    }
+    for s in [0.0, 50.0, 200.0, ext_len] {
+        assert!((gone_loaded.net.track_off_at(ext, ek0, s) - 2.0).abs() < 1e-3);
+        assert!((gone_loaded.net.track_off_at(ext, ek1, s) - (-2.0)).abs() < 1e-3);
+    }
+
+    // 3. Clean save: T-5880 world at PUSHFREE_LEVEL - 1 loads unchanged; old state at LEVEL skips the step.
+    let clean_bytes = encode(&today.w.net);
+    let clean_loaded = TrackWorld::loaded(decode_at(&clean_bytes, PUSHFREE_LEVEL - 1).unwrap(), false);
+    assert_eq!(all_eases(&clean_loaded.net), all_eases(&today.w.net), "clean save records unchanged");
+    assert_eq!(all_spreads(&clean_loaded.net), all_spreads(&today.w.net), "clean save spreads unchanged");
+    let dec_now = decode_at(&old_bytes, LEVEL).unwrap();
+    assert_eq!(dec_now.ends_state, EndsState::PushFree);
+    let at_level = TrackWorld::loaded(dec_now, false);
+    assert_eq!(all_eases(&at_level.net), all_eases(&old.w.net), "at LEVEL step does not run (eases)");
+    assert_eq!(all_spreads(&at_level.net), all_spreads(&old.w.net), "at LEVEL step does not run (spreads)");
+
+    // 4. Refused joint (real turnout: straight, unpicked single off double at nb): records and spread kept as saved.
+    let mut ref_a = api();
+    let re = route(&mut ref_a, 2);
+    let rlen = ref_a.w.net.edge_len[re as usize];
+    let rnb = ref_a.w.net.edge_b[re as usize];
+    assert_eq!(ref_a.add_station_as(1, rnb, 0.0, 0.0, 200, "East".into(), TEMPLATE_ISLAND, 2, rlen, 0.0), 0, "{}", ref_a.issues());
+    let rse = ref_a.last_stations()[0];
+    let saved_spread = ref_a.w.net.stored_spread(rse).to_vec();
+    ref_a.w.net.set_station_spread(rse, vec![]);
+    ref_a.w.reload();
+    let (rnx, rny) = (ref_a.w.net.node_x[rnb as usize], ref_a.w.net.node_y[rnb as usize]);
+    assert_eq!(ref_a.add_route(&[1.0, rnb as f64, rnx, rny, 0.0, 0.0, 0.0, rnx + 600.0, rny, 0.0], &[], 1, false), 0, "{}", ref_a.issues());
+    let rs = ref_a.route_pieces[0];
+    ref_a.w.net.set_station_spread(rse, saved_spread);
+    ref_a.w.reload();
+    let rs_len = ref_a.w.net.edge_len[rs as usize];
+    let rs_key = ref_a.w.net.edge_recs[rs as usize].recs()[0].key;
+    let re_k0 = ref_a.w.net.edge_recs[re as usize].recs()[0].key;
+    let d_ref = ref_a.w.net.track_off_at(re, re_k0, rlen);
+    let rlen_ref = taper_lens(1, [d_ref, 0.0], rs_len);
+    let mut ed_rs = ref_a.w.net.edge_data(rs).unwrap();
+    ed_rs.tracks.set_eases(vec![TrackEase::from_m(rs_key, [d_ref, 0.0], [0.0, rs_len], rlen_ref, Shape::of(1))]);
+    ref_a.w.net.set_edge(rs, Some(ed_rs)).unwrap();
+    ref_a.w.reload();
+    let ref_eases = all_eases(&ref_a.w.net);
+    let ref_spreads = all_spreads(&ref_a.w.net);
+    let ref_bytes = encode(&ref_a.w.net);
+    let ref_loaded = TrackWorld::loaded(decode_at(&ref_bytes, PUSHFREE_LEVEL - 1).unwrap(), false);
+    assert_eq!(all_eases(&ref_loaded.net), ref_eases, "refused turnout keeps stored eases");
+    assert_eq!(all_spreads(&ref_loaded.net), ref_spreads, "refused turnout keeps stored spread");
+
+    // 5. Old quad save with a double carried on from two of its tracks (4->2, T-6115): opened and ramps stripped.
+    let build_quad_today = || {
+        let mut a = api();
+        let qe = route(&mut a, 4);
+        let qlen = a.w.net.edge_len[qe as usize];
+        let qnb = a.w.net.edge_b[qe as usize];
+        assert_eq!(a.add_station_as(1, qnb, 0.0, 0.0, 200, "Quad".into(), TEMPLATE_ISLAND, 4, qlen, 0.0), 0, "{}", a.issues());
+        let qse = a.last_stations()[0];
+        let pre_spread = a.w.net.stored_spread(qse).to_vec();
+        let qkeys: Vec<u8> = a.w.net.edge_recs[qe as usize].recs().iter().map(|r| r.key).collect();
+        let (x0, y0, _) = a.w.net.track_pos_at(qe, qkeys[0], qlen);
+        let (x1, y1, _) = a.w.net.track_pos_at(qe, qkeys[1], qlen);
+        a.set_route_join(&[(x0 + x1) * 0.5, (y0 + y1) * 0.5, f64::NAN, f64::NAN]);
+        let (qnx, qny) = (a.w.net.node_x[qnb as usize], a.w.net.node_y[qnb as usize]);
+        assert_eq!(a.add_route(&[1.0, qnb as f64, qnx, qny, 0.0, 0.0, 0.0, qnx + 600.0, qny, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let qext = a.route_pieces[0];
+        (a, qe, qnb, qse, qext, pre_spread)
+    };
+    let (qtoday, qe, qnb, qse, qext, _) = build_quad_today();
+    let (mut qold, _, _, _, _, qpre) = build_quad_today();
+    make_old("4->2", &mut qold, qe, qnb, qse, qext, qpre);
+    let qbytes = encode(&qold.w.net);
+    let qloaded = TrackWorld::loaded(decode_at(&qbytes, PUSHFREE_LEVEL - 1).unwrap(), false);
+    assert!(qloaded.net.edge_recs[qext as usize].eases().is_empty(), "4->2 ext eases stripped: {:?}", qloaded.net.edge_recs[qext as usize].eases());
+    assert!(qloaded.net.station_spread(qse).unwrap().iter().any(|p| p.piece == qext), "4->2 spread reaches ext");
+    let qext_len = qloaded.net.edge_len[qext as usize];
+    let qext_keys: Vec<u8> = qloaded.net.edge_recs[qext as usize].recs().iter().map(|r| r.key).collect();
+    for step in 0..=(qext_len / 10.0) as usize {
+        let s = (step as f64 * 10.0).min(qext_len);
+        for &ek in &qext_keys {
+            let diff = (qloaded.net.track_off_at(qext, ek, s) - qtoday.w.net.track_off_at(qext, ek, s)).abs();
+            assert!(diff < 1e-3, "4->2 s={s} key={ek}: diff={diff:.4}");
+        }
+    }
+
+    // 6. Station end with BOTH a one-to-one carry-on AND a turnout: neither opens the station's spread nor doubles
+    //    the push on the carry-on; both eases and the spread load unchanged and rails still meet at nb.
+    let mut both_a = api();
+    let be = route(&mut both_a, 2);
+    let blen = both_a.w.net.edge_len[be as usize];
+    let bnb = both_a.w.net.edge_b[be as usize];
+    assert_eq!(both_a.add_station_as(1, bnb, 0.0, 0.0, 200, "Both".into(), TEMPLATE_ISLAND, 2, blen, 0.0), 0, "{}", both_a.issues());
+    let bse = both_a.last_stations()[0];
+    let bpre = both_a.w.net.stored_spread(bse).to_vec();
+    both_a.w.net.set_station_spread(bse, vec![]);
+    both_a.w.reload();
+    let (bnx, bny) = (both_a.w.net.node_x[bnb as usize], both_a.w.net.node_y[bnb as usize]);
+    assert_eq!(both_a.add_route(&[1.0, bnb as f64, bnx, bny, 0.0, 0.0, 0.0, bnx + 600.0, bny, 0.0], &[], 2, false), 0, "{}", both_a.issues());
+    let bext = both_a.route_pieces[0];
+    // Pick be slot 0 for the turnout so be slot 1 still carries on 1-to-1 onto bext slot 1 (both opened and refused!).
+    both_a.set_route_pick(&[be as f64, 0.0, blen, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+    assert_eq!(both_a.add_route(&[1.0, bnb as f64, bnx, bny, 0.0, 0.0, 0.0, bnx + 400.0, bny + 120.0, 0.0], &[], 1, false), 0, "{}", both_a.issues());
+    let bbr = both_a.route_pieces[0];
+    both_a.w.net.set_station_spread(bse, bpre);
+    both_a.w.reload();
+    let be_k0 = both_a.w.net.edge_recs[be as usize].recs()[0].key;
+    let be_k1 = both_a.w.net.edge_recs[be as usize].recs()[1].key;
+    let bext_len = both_a.w.net.edge_len[bext as usize];
+    let bext_k0 = both_a.w.net.edge_recs[bext as usize].recs()[0].key;
+    let bext_k1 = both_a.w.net.edge_recs[bext as usize].recs()[1].key;
+    let d0 = both_a.w.net.track_off_at(be, be_k0, blen) - both_a.w.net.track_laid_at(bext, bext_k0, 0.0);
+    let d1 = both_a.w.net.track_off_at(be, be_k1, blen) - both_a.w.net.track_laid_at(bext, bext_k1, 0.0);
+    let mut ed_bext = both_a.w.net.edge_data(bext).unwrap();
+    ed_bext.tracks.set_eases(vec![
+        TrackEase::from_m(bext_k0, [d0, 0.0], [0.0, bext_len], taper_lens(2, [d0, 0.0], bext_len), Shape::of(2)),
+        TrackEase::from_m(bext_k1, [d1, 0.0], [0.0, bext_len], taper_lens(2, [d1, 0.0], bext_len), Shape::of(2)),
+    ]);
+    both_a.w.net.set_edge(bext, Some(ed_bext)).unwrap();
+    let bbr_len = both_a.w.net.edge_len[bbr as usize];
+    let bbr_key = both_a.w.net.edge_recs[bbr as usize].recs()[0].key;
+    let d_br = both_a.w.net.track_off_at(be, be_k0, blen) - both_a.w.net.track_laid_at(bbr, bbr_key, 0.0);
+    let mut ed_bbr = both_a.w.net.edge_data(bbr).unwrap();
+    ed_bbr.tracks.set_eases(vec![TrackEase::from_m(bbr_key, [d_br, 0.0], [0.0, bbr_len], taper_lens(1, [d_br, 0.0], bbr_len), Shape::of(1))]);
+    both_a.w.net.set_edge(bbr, Some(ed_bbr)).unwrap();
+    both_a.w.reload();
+    let pre_laid = crate::track::ends::LaidEnds { ends: both_a.w.net.ramped_ends(), ..Default::default() };
+    let (pre_o, pre_r) = both_a.w.net.opened_spreads(&pre_laid);
+    assert!(!pre_o.is_empty() && !pre_r.is_empty(), "case 6 must trigger both opened and refused: o={pre_o:?} r={pre_r:?}");
+    let both_eases = all_eases(&both_a.w.net);
+    let both_spreads = all_spreads(&both_a.w.net);
+    let both_bytes = encode(&both_a.w.net);
+    let both_loaded = TrackWorld::loaded(decode_at(&both_bytes, PUSHFREE_LEVEL - 1).unwrap(), false);
+    assert_eq!(all_eases(&both_loaded.net), both_eases, "carry-on + turnout keeps stored eases");
+    assert_eq!(all_spreads(&both_loaded.net), both_spreads, "carry-on + turnout keeps stored spread");
+    assert!(rail_gap_m(&both_loaded.net, be, be_k0, blen, bext, bext_k0, 0.0) < 1e-3, "no doubled push on carry-on track 0");
+    assert!(rail_gap_m(&both_loaded.net, be, be_k1, blen, bext, bext_k1, 0.0) < 1e-3, "no doubled push on carry-on track 1");
+
+    // 7. Failed spread recompute (no room for the S): extension eases and station spread load byte-equal to saved.
+    let mut nr_a = api();
+    let ne = route(&mut nr_a, 2);
+    let nlen = nr_a.w.net.edge_len[ne as usize];
+    let nnb = nr_a.w.net.edge_b[ne as usize];
+    assert_eq!(nr_a.add_station_as(1, nnb, 0.0, 0.0, 200, "Tight".into(), TEMPLATE_ISLAND, 2, nlen, 0.0), 0, "{}", nr_a.issues());
+    let nse = nr_a.last_stations()[0];
+    let npre = nr_a.w.net.stored_spread(nse).to_vec();
+    nr_a.w.net.set_station_spread(nse, vec![]);
+    nr_a.w.reload();
+    let (nnx, nny) = (nr_a.w.net.node_x[nnb as usize], nr_a.w.net.node_y[nnb as usize]);
+    assert_eq!(nr_a.add_route(&[1.0, nnb as f64, nnx, nny, 0.0, 0.0, 0.0, nnx + 40.0, nny, 0.0], &[], 2, false), 0, "{}", nr_a.issues());
+    let next_e = nr_a.route_pieces[0];
+    let j2 = nr_a.w.net.edge_b[next_e as usize];
+    let (j2x, j2y) = (nr_a.w.net.node_x[j2 as usize], nr_a.w.net.node_y[j2 as usize]);
+    assert_eq!(nr_a.add_route(&[1.0, j2 as f64, j2x, j2y, 0.0, 0.0, 0.0, j2x + 400.0, j2y, 0.0], &[], 2, false), 0, "{}", nr_a.issues());
+    assert_eq!(nr_a.add_route(&[1.0, j2 as f64, j2x, j2y, 0.0, 0.0, 0.0, j2x + 400.0, j2y + 120.0, 0.0], &[], 2, false), 0, "{}", nr_a.issues());
+    make_old("no-room", &mut nr_a, ne, nnb, nse, next_e, npre);
+    assert!(nr_a.w.net.compute_station_spread_in(nse, &[ne, next_e], &[]).1.is_err(), "recompute must fail with no room");
+    let nr_eases = all_eases(&nr_a.w.net);
+    let nr_spreads = all_spreads(&nr_a.w.net);
+    let nr_bytes = encode(&nr_a.w.net);
+    let nr_loaded = TrackWorld::loaded(decode_at(&nr_bytes, PUSHFREE_LEVEL - 1).unwrap(), false);
+    assert_eq!(all_eases(&nr_loaded.net), nr_eases, "failed recompute keeps stored eases");
+    assert_eq!(all_spreads(&nr_loaded.net), nr_spreads, "failed recompute keeps stored spread");
+    assert_eq!(encode(&nr_loaded.net), nr_bytes, "failed recompute round-trips byte-equal");
+}

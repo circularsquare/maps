@@ -1,5 +1,5 @@
 //! T-5474 (R3-R6, notes/T-5474.md): where a laid track's ends meet the rails across their nodes, stored on it as one
-//! `TrackEase` record when it is laid (`TrackWorld::end_ops`) or an old save is loaded (`Network::store_all_ends`), so
+//! `TrackEase` record when it is laid (`TrackWorld::end_ops`) or an old save is loaded (`TrackWorld::ends_push_free`), so
 //! the map draws only stored profiles (`drawn.rs`). A track end already on a rail it connects to stays; one that is not
 //! is eased onto one, in this order:
 //! - **Join**: single track whose end has a join that counts meets the outermost track across on the join's side.
@@ -243,13 +243,26 @@ impl Network {
     }
 
 
-    /// A save from before stored ends (`ends_known`): every track's ends stored once, as `end_eases` lays them.
-    pub fn store_all_ends(&mut self) {
-        let all: Vec<u32> = (0..self.edge_count() as u32).collect();
-        for (e, recs) in self.end_eases(&LaidEnds::of(&all), EndFrame::Laid) {
-            self.edge_recs[e as usize].set_eases(recs);
+    /// Live, non-busway track ends (`edge << 1 | end`) with a stored ramp reaching that end (`holds(s)` and `d[w] != 0`).
+    pub(crate) fn ramped_ends(&self) -> Vec<u32> {
+        let mut out = vec![];
+        for e in 0..self.edge_count() as u32 {
+            if !self.edge_ok(e) || self.edge_kind[e as usize].is_busway() {
+                continue;
+            }
+            let eases = self.edge_recs[e as usize].eases();
+            if eases.is_empty() {
+                continue;
+            }
+            let len = self.edge_len[e as usize];
+            for w in 0..2usize {
+                let s = if w == 0 { 0.0 } else { len };
+                if eases.iter().any(|r| r.holds(s) && r.d[w] != 0) {
+                    out.push(e << 1 | w as u32);
+                }
+            }
         }
-        self.ends_known = true;
+        out
     }
 
     /// T-6115: for `laid` (`ends` and `pinned`), classify each laid end meeting a non-zero (> 1e-6 m) stored push
@@ -310,15 +323,16 @@ impl Network {
                 for &i in spreads.on(oe) {
                     let (owner, push) = &spreads.pushes[i];
                     if super::net::push_at(push, os, olen).abs() > 1e-6 {
-                        if has_own_push(*owner, push.key) {
-                            continue;
-                        }
-                        let carries_on = self.edge_recs[oe as usize]
+                        let partner = self.edge_recs[oe as usize]
                             .slot_of(push.key)
-                            .is_some_and(|slot| matches!(self.track_partner(oe, ow, slot as usize), Some((pe, pw, _)) if pe == e && pw == w));
-                        if carries_on {
-                            by_owner.entry(*owner).or_default().push(e);
-                        } else if connects_key(push.key) {
+                            .and_then(|slot| self.track_partner(oe, ow, slot as usize))
+                            .filter(|&(pe, pw, _)| pe == e && pw == w);
+                        if let Some((_, _, eslot)) = partner {
+                            let ekey = self.edge_recs[e as usize].recs().get(eslot).map(|r| r.key);
+                            if !ekey.is_some_and(|k| has_own_push(*owner, k)) {
+                                by_owner.entry(*owner).or_default().push(e);
+                            }
+                        } else if !has_own_push(*owner, push.key) && connects_key(push.key) {
                             refused.push(n);
                         }
                     }

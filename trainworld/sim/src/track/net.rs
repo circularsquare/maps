@@ -1430,9 +1430,8 @@ pub struct Network {
     /// T-5170: whether stored station spreads are populated (true for new networks and saves with `LSS1`; false for
     /// older saves until `init_legacy_spreads` computes them once on load).
     pub spreads_known: bool,
-    /// T-5474: whether every track's ends are stored on it (false for a save below `save::ENDS_LEVEL` until
-    /// `store_all_ends` stores them once on load).
-    pub ends_known: bool,
+    /// T-5474, T-6070: how stored track eases stand until `TrackWorld::ends_push_free` runs once on load. Never saved.
+    pub ends_state: EndsState,
     /// T-5600: whether its stored sides and slots read node axes as a save below `save::AXIS_LEVEL` did (the lowest
     /// end's), until `remap::home_saved` turns them once on load. Never saved.
     pub axes_old: bool,
@@ -1449,6 +1448,18 @@ pub struct Network {
     pub conns_old: bool,
     /// T-4864: pending geometry moves for constructed track and stations, held until Construct (`LMP1`).
     pub move_plan: move_plan::MovePlan,
+}
+
+/// T-5474, T-6070: how a loaded network's stored track eases stand before `TrackWorld::ends_push_free` runs once on load.
+/// Never saved.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EndsState {
+    /// Below `save::ENDS_LEVEL`: no track ends stored yet.
+    None,
+    /// `save::ENDS_LEVEL` up to `save::PUSHFREE_LEVEL`: stored eases may hold a station's push.
+    WithPushes,
+    /// `save::PUSHFREE_LEVEL` and up, or new networks: stored eases hold no station push.
+    PushFree,
 }
 
 /// T-798: a line whose last stop is its first is a loop. A circle carries straight on through

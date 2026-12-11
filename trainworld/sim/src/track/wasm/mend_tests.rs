@@ -422,19 +422,27 @@ fn t5531_real_saves_hold_invariants() {
         // T-5861: the one-way stops the load starts from (the stored runs as decoded, an older save's rows migrated
         // into runs) all survive it, stations going onto their home pieces included
         let ones = |net: &crate::track::net::Network| (0..net.line_count() as u32).filter(|&l| net.line_ok(l)).flat_map(|l| net.line_runs(l).iter().flatten()).filter(|s| s.one).count();
-        let (saved, rows) = {
-            let raw = save_net(&path).unwrap().1;
+        let (saved, rows, ease_diffs, spread_diffs, hdr_level) = {
+            let (hdr_level, raw) = save_net(&path).unwrap();
             let c = TrackApi::convert_save_frame(&raw, 2);
-            let mut dec = crate::track::save::decode(if c.is_empty() { &raw } else { &c }).unwrap();
+            let mut dec = crate::track::save::decode_at(if c.is_empty() { &raw } else { &c }, hdr_level).unwrap();
+            let ease_diffs: Vec<u32> = (0..dec.edge_count().min(net.edge_count()) as u32)
+                .filter(|&e| dec.edge_ok(e) && net.edge_ok(e) && dec.edge_recs[e as usize].eases() != net.edge_recs[e as usize].eases())
+                .collect();
+            let spread_diffs: Vec<u32> = (0..dec.node_count().min(net.node_count()) as u32)
+                .filter(|&n| dec.node_ok(n) && net.node_ok(n) && dec.stored_spread(n) != net.stored_spread(n))
+                .collect();
             let rows: usize = dec.load_table.lines.iter().map(|r| r.ones.len()).sum();
             dec.touch_all();
             let t = dec.take_touch();
             dec.derive(&t);
             dec.migrate_runs();
-            (ones(&dec), rows)
+            (ones(&dec), rows, ease_diffs, spread_diffs, hdr_level)
         };
         let loaded = ones(net);
         eprintln!("T5531 {name}: one-way stops {saved} before the load's home step, {loaded} loaded ({rows} in the save's older one-way rows)");
+        let below_ends = if hdr_level < crate::track::save::ENDS_LEVEL { " (below ENDS_LEVEL: every stored end)" } else { "" };
+        eprintln!("T5531 {name} (level {hdr_level}): {} pieces with changed eases{below_ends}: {ease_diffs:?}; {} stations with changed spread: {spread_diffs:?}", ease_diffs.len(), spread_diffs.len());
         // T-6004: the stroke rows over both tracks of a double, and the routed rows strokes draw
         let lv = a.line_polylines();
         let (n, stride) = (lv[0] as usize, super::polylines::LINE_STRIDE);

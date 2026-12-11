@@ -5,7 +5,7 @@ use super::super::frame::FrameKind;
 use super::super::geom::{Lv, Pi};
 use super::super::moves::{self, Move, MoveKind};
 use super::super::net::{
-    app_entry, EdgeData, GroupLook, Join, LineData, Network, NodeData, OuterGroup, PathEntry, PlatformAt,
+    app_entry, EdgeData, EndsState, GroupLook, Join, LineData, Network, NodeData, OuterGroup, PathEntry, PlatformAt,
     PlatformsAt, StationData, Tracks, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN, MAX_PARTS,
 };
 use super::super::params::*;
@@ -72,7 +72,13 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     net.bundles_known = false;
     // T-5170: until `LSS1` says otherwise, a save from before stored station spreads
     net.spreads_known = false;
-    net.ends_known = level >= super::ENDS_LEVEL;
+    net.ends_state = if level < super::ENDS_LEVEL {
+        EndsState::None
+    } else if level < super::PUSHFREE_LEVEL {
+        EndsState::WithPushes
+    } else {
+        EndsState::PushFree
+    };
     net.axes_old = level < super::AXIS_LEVEL;
     net.faces_old = level < super::FACE_LEVEL;
     net.balloons_old = level < super::BALLOON_LEVEL;

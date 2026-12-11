@@ -335,7 +335,7 @@ const fn parse_level(s: &str) -> u32 {
     n
 }
 /// T-5474: the first level whose tracks' `LTE2` records hold where their ends meet the rails across their nodes; a save
-/// below it has them stored once on load (`Network::store_all_ends`).
+/// below it has them stored once on load (`TrackWorld::ends_push_free`).
 pub const ENDS_LEVEL: u32 = 73;
 /// T-5600: the first level whose stored platform slots and stop sides at a node read its axis from all its ends
 /// (`derive_node`); a save below it read the lowest end's, and is turned once on load (`remap::home_saved`).
@@ -352,6 +352,10 @@ pub const ONES_LEVEL: u32 = 81;
 /// T-6111: the first level whose stored node pairs obey the same-count (2+) track-for-track rule; a save or clip below
 /// it drops `off_track_pairs` once after its first derive (`Network::drop_cross_pairs`).
 pub const TRACK_FOR_TRACK_LEVEL: u32 = 84;
+/// T-6070: the first level whose stored track eases hold no station push; a save below it has its ramped ends stored
+/// again once on load and stations re-spread onto plain continuations (`TrackWorld::ends_push_free`).
+pub const PUSHFREE_LEVEL: u32 = 87;
+const _: () = assert!(LEVEL >= PUSHFREE_LEVEL);
 /// How many blocks `BLOCKS` held at save-levels/BASE; each `*.level` file that adds one lists it.
 #[cfg(test)]
 const BLOCKS_AT_BASE: usize = 54;

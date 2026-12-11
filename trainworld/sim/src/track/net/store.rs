@@ -208,7 +208,7 @@ impl Network {
             busways_planned: Default::default(),
             spread_index: Default::default(),
             spreads_known: true,
-            ends_known: true,
+            ends_state: EndsState::PushFree,
             axes_old: false,
             balloons_old: false,
             axes_turned: [0; 2],
