@@ -48,7 +48,7 @@ def _main(argv):
     reg = shared_lock.read_json(REG)
     have = {c["id"] for c in reg["cities"]}
     for cid in ids:
-        if cid not in CITIES:
+        if cid not in have and cid not in CITIES:
             sys.exit(f"{cid}: not in build_city.CITIES")
         if not (ROOT / f"data/packs/{cid}.json").exists() or not (ROOT / f"data/packs/{cid}.boundary.geojson").exists():
             sys.exit(f"{cid}: pack or boundary not built")
