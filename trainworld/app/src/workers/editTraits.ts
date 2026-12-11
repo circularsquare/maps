@@ -134,6 +134,7 @@ export const TRAITS: Record<OpName, Traits> = {
   addExactStopAfter: TRAINS,
   finalizeLineCrossovers: BUILD,
   acceptCrossoverOffer: TRAINS,
+  dropCrossover: TRAINS,
   turnEnd: TRAINS,
   openLoop: TRAINS,
   setTrainCount: { ...SERVICE, ...TRAINS },

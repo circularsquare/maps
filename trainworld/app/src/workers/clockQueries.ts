@@ -25,6 +25,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   platformReach: (a, q) => new Float64Array(a.platform_reach(q.line, q.station)),
   stopGap: (a, q) => a.stop_gap(q.line, q.station),
   passedStations: (a, q) => a.passed_stations(q.line),
+  droppableCrossovers: (a, q) => new Float64Array(a.droppable_crossovers(q.line)),
   orderGap: (a, q) => new Float64Array([a.order_gap(q.line, q.from, q.gap)]),
   junction: (a, q) => a.junction_info(q.node),
   edgePis: (a, q) => a.edge_pis(q.edge),

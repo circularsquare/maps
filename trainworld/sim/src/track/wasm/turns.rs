@@ -55,37 +55,72 @@ pub(in crate::track::wasm) fn propose_cands(mid: MidRun, closed_on_track: bool) 
 }
 
 impl TrackApi {
-    /// T-5834 (I-drop): whether any single in `singles` passes through a spot in line `l`'s `xo_drops`
-    /// (the spot projects inside the single's end-to-end segment and lies within `TRACK_PITCH_M / 2` of it).
-    fn on_dropped(&self, l: u32, singles: &[u32]) -> bool {
+    /// T-6127 / T-5834: quantised plane midpoint of crossover single `xo`.
+    pub(super) fn crossover_spot(&self, xo: u32) -> [f64; 2] {
         let net = &self.w.net;
-        let drops = net.line_xo_drops(l);
-        if drops.is_empty() {
+        let key = net.edge_recs[xo as usize].recs()[0].key;
+        let (x0, y0, _) = net.track_pos_at(xo, key, 0.0);
+        let (x1, y1, _) = net.track_pos_at(xo, key, net.edge_len[xo as usize]);
+        [quant((x0 + x1) * 0.5), quant((y0 + y1) * 0.5)]
+    }
+
+    /// T-6127 / T-5834 (I-drop): whether single `e` passes through plane point `p`
+    /// (`p` projects inside `e`'s end-to-end segment and lies within `TRACK_PITCH_M / 2` of it).
+    pub(super) fn passes_through(&self, e: u32, [px, py]: [f64; 2]) -> bool {
+        let net = &self.w.net;
+        if !net.edge_ok(e) || net.edge_recs[e as usize].n() == 0 {
             return false;
         }
-        let tol = TRACK_PITCH_M * 0.5;
-        singles.iter().any(|&e| {
-            if !net.edge_ok(e) || net.edge_recs[e as usize].n() == 0 {
-                return false;
+        let key = net.edge_recs[e as usize].recs()[0].key;
+        let (x0, y0, _) = net.track_pos_at(e, key, 0.0);
+        let (x1, y1, _) = net.track_pos_at(e, key, net.edge_len[e as usize]);
+        let (dx, dy) = (x1 - x0, y1 - y0);
+        let len2 = dx * dx + dy * dy;
+        if len2 <= 1e-12 {
+            return false;
+        }
+        let (rx, ry) = (px - x0, py - y0);
+        let t = (rx * dx + ry * dy) / len2;
+        if !(0.0..=1.0).contains(&t) {
+            return false;
+        }
+        let (qx, qy) = (x0 + t * dx, y0 + t * dy);
+        (px - qx).hypot(py - qy) <= TRACK_PITCH_M * 0.5
+    }
+
+    /// T-5834 (I-drop): whether any single in `singles` passes through a spot in line `l`'s `xo_drops`.
+    fn on_dropped(&self, l: u32, singles: &[u32]) -> bool {
+        let drops = self.w.net.line_xo_drops(l);
+        !drops.is_empty() && singles.iter().any(|&e| drops.iter().any(|&p| self.passes_through(e, p)))
+    }
+
+    /// T-6127: whether line `l` is live, unbroken, valid, and has a running service.
+    pub(in crate::track::wasm) fn line_running(&self, l: u32) -> bool {
+        let net = &self.w.net;
+        net.line_ok(l) && !net.line_broken[l as usize] && net.check_line(l).is_ok() && self.w.svc.lines[l as usize].ok
+    }
+
+    /// T-5834: proposed blueprint auto crossovers of rail line `line` that no other rail line uses.
+    pub(super) fn droppable(&self, line: u32) -> Vec<u32> {
+        let net = &self.w.net;
+        if !net.line_ok(line) || net.is_bus(line) || net.is_ferry(line) {
+            return vec![];
+        }
+        let mut mine: Vec<u32> = self.line_crossovers(line).into_iter().filter(|&xo| self.is_blueprint_turnback(xo)).collect();
+        if mine.is_empty() {
+            return mine;
+        }
+        for other in 0..net.line_count() as u32 {
+            if other == line || !net.line_ok(other) || net.is_bus(other) || net.is_ferry(other) {
+                continue;
             }
-            let key = net.edge_recs[e as usize].recs()[0].key;
-            let (x0, y0, _) = net.track_pos_at(e, key, 0.0);
-            let (x1, y1, _) = net.track_pos_at(e, key, net.edge_len[e as usize]);
-            let (dx, dy) = (x1 - x0, y1 - y0);
-            let len2 = dx * dx + dy * dy;
-            if len2 <= 1e-12 {
-                return false;
+            let ox = self.line_crossovers(other);
+            mine.retain(|xo| !ox.contains(xo));
+            if mine.is_empty() {
+                break;
             }
-            drops.iter().any(|&[px, py]| {
-                let (rx, ry) = (px - x0, py - y0);
-                let t = (rx * dx + ry * dy) / len2;
-                if !(0.0..=1.0).contains(&t) {
-                    return false;
-                }
-                let (qx, qy) = (x0 + t * dx, y0 + t * dy);
-                (px - qx).hypot(py - qy) <= tol
-            })
-        })
+        }
+        mine
     }
 
     /// Unsketch and release everything `laid` gained since `mark`.
@@ -640,46 +675,29 @@ impl TrackApi {
 
 #[wasm_bindgen]
 impl TrackApi {
-    /// T-5834: proposed blueprint auto crossovers of rail line `line` that no other rail line uses,
-    /// so the player may click to remove them while editing stops.
-    pub fn droppable_crossovers(&self, line: u32) -> Vec<u32> {
-        let net = &self.w.net;
-        if !net.line_ok(line) || net.is_bus(line) || net.is_ferry(line) {
-            return vec![];
+    /// T-6127 / T-5834: proposed blueprint auto crossovers of rail line `line` that no other rail line uses,
+    /// flat `[edge, x, y]` per crossover (its id and quantised plane midpoint), so the app picks by id and drops by spot.
+    pub fn droppable_crossovers(&self, line: u32) -> Vec<f64> {
+        let mut out = vec![];
+        for xo in self.droppable(line) {
+            let [x, y] = self.crossover_spot(xo);
+            out.extend([xo as f64, x, y]);
         }
-        let mut mine: Vec<u32> = self.line_crossovers(line).into_iter().filter(|&xo| self.is_blueprint_turnback(xo)).collect();
-        if mine.is_empty() {
-            return mine;
-        }
-        for other in 0..net.line_count() as u32 {
-            if other == line || !net.line_ok(other) || net.is_bus(other) || net.is_ferry(other) {
-                continue;
-            }
-            let ox = self.line_crossovers(other);
-            mine.retain(|xo| !ox.contains(xo));
-            if mine.is_empty() {
-                break;
-            }
-        }
-        mine
+        out
     }
 
-    /// T-5834: remove proposed blueprint auto crossover `xo` from rail line `line`, record its plane midpoint in
-    /// `line_xo_drops` so the game never lays a crossover through that spot for `line` again, and re-lay `line` as
-    /// a single undoable removal edit.
-    pub fn drop_auto_crossover(&mut self, line: u32, xo: u32) -> u32 {
+    /// T-6127 / T-5834: remove whichever proposed blueprint auto crossover of rail line `line` passes through `(x, y)`,
+    /// record its plane midpoint in `line_xo_drops` so the game never lays a crossover through that spot for `line` again,
+    /// and re-lay `line` as a single undoable removal edit. Refused if nothing matches (`NoSuchEdge`) or if a running
+    /// line would stop running (`TurnbackNeeded`).
+    pub fn drop_auto_crossover(&mut self, line: u32, x: f64, y: f64) -> u32 {
         self.issues.clear();
         self.money_short = None;
-        if !self.droppable_crossovers(line).contains(&xo) {
-            return self.refuse(Issue::LinePath { line });
-        }
-        let spot = {
-            let net = &self.w.net;
-            let key = net.edge_recs[xo as usize].recs()[0].key;
-            let (x0, y0, _) = net.track_pos_at(xo, key, 0.0);
-            let (x1, y1, _) = net.track_pos_at(xo, key, net.edge_len[xo as usize]);
-            [quant((x0 + x1) * 0.5), quant((y0 + y1) * 0.5)]
+        let Some(xo) = self.droppable(line).into_iter().find(|&e| self.passes_through(e, [x, y])) else {
+            return self.refuse(Issue::NoSuchEdge { edge: u32::MAX });
         };
+        let ran = self.line_running(line);
+        let spot = self.crossover_spot(xo);
         let mut sketched = vec![];
         let mut pre_ops = vec![];
         self.drop_turnback_ops(xo, &mut sketched, &mut pre_ops);
@@ -695,10 +713,15 @@ impl TrackApi {
             return self.refuse(Issue::LinePath { line });
         }
         d.xo_drops.push(spot);
-        match self.commit_line(line, d, pre_ops, EditKind::Removal, true) {
+        let r = match self.commit_line(line, d, pre_ops, EditKind::Removal, true) {
             Ok(r) => r,
-            Err(_) => self.refuse(Issue::LinePath { line }),
+            Err(_) => return self.refuse(Issue::LinePath { line }),
+        };
+        if r == 0 && ran && !self.line_running(line) {
+            self.take_back();
+            return self.refuse(Issue::TurnbackNeeded { line });
         }
+        r
     }
 }
 

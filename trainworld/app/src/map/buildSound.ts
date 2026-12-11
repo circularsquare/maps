@@ -76,7 +76,7 @@ function afterEditSound(op: EditOp, a: EditAnswer) {
     case "autoSpace":
       if (a.ok && !a.autoSpaceWhy) playBuild("pop");
       break;
-    case "moveTrain": case "moveDailyTrain": case "oneWays": case "trackWays": case "stopOnly": case "stationOnly":
+    case "moveTrain": case "moveDailyTrain": case "oneWays": case "trackWays": case "stopOnly": case "stationOnly": case "dropCrossover":
       if (a.ok) playBuild("pop"); // a refused or unchanged edit gets the notice/knock, not a pop
       break;
   }

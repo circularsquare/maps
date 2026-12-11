@@ -1353,6 +1353,7 @@ running line's trains stop at then wins over one they do; then the nearest.
   the stop", "One-way track runs the wrong way" (tier 11 from hover, T-5193: a track's way is what blocks
   the route, so a click names one-way track and does not flash a missing-track gap), or "No track joins it to this line", under the station's
   name; a click on a bulk-unreachable (`cut`) or hovered `oneWay`/`tram` station says why in its own tag for four seconds (and `cut` flashes the missing track), while a hovered `LinePath` refusal goes to the worker and reports the refusal notice without flashing a stop.
+- **Removing proposed crossovers** (T-6127 / T-5834; `droppableCrossovers`, `dropCrossover`, `TrackApi::droppable_crossovers`, `drop_auto_crossover`): hovering a blueprint auto-laid crossover used only by the line being edited draws it red with the "Remove crossover" tag (reusing `tools.removeWhat` and `trackInspector.kind` `crossover`); clicking it removes it (queued with stop edits, named by its spot) and records the spot on the line so the game never lays a crossover through that spot for that line again; refused, with a notice, when the line would then have no way to turn back. Undo brings it back.
 - **The gap** (T-1896; `map/gapFlash.ts`, `TrackApi::stop_gap`): that click also draws where the
   track is missing for about five seconds (4.2 s full, then a 0.8 s fade), in the trip explorer's
   look for a straight line (a dotted ink line on a casing band, an open ring at each end). The two

@@ -55,7 +55,7 @@ export function setCrossoverOfferHandler(f: (offer: CrossoverOffer, accept: () =
 const TURNBACK_OPS = new Set<EditOp["op"]>([
   "setStops", "insertStop", "toggleStop", "oneWayStop", "platformStop", "dropExactStop", "addExactStopAfter",
   "dropStop", "endLineAt", "orderStops", "sortStops", "lineExact",
-  "lineVia", "dropVia", "turnEnd", "openLoop", "stopPassed", "stopPick",
+  "lineVia", "dropVia", "dropCrossover", "turnEnd", "openLoop", "stopPassed", "stopPick",
 ]);
 /** Stop/route edits whose success supersedes any prior error notice in `ToolNotes` (T-5181). */
 const CLEAR_BAD_OPS = new Set<EditOp["op"]>([

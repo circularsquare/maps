@@ -1244,6 +1244,7 @@
   "issues.linePath": "Refusal when making a line.",
   "issues.noWayBack": "Refusal when adding a stop to a line: the stop is reachable on one-way track, but trains could not come back from it.",
   "issues.noLapBack": "Refusal when setting a loop line to Both ways, or editing it, while its track only goes around one way.",
+  "issues.turnbackNeeded": "Refusal notice when the player clicks a proposed crossover to remove it while editing stops, and the line would have no other way to turn back.",
   "issues.oneWayReach": "Refusal when adding a stop or making a line: track joins the stations, but one-way track runs the wrong way.",
   "issues.insertStop": "Refusal when adding a stop to a line.",
   "issues.dropStop": "Refusal when removing a stop from a line.",

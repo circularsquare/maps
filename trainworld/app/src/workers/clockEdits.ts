@@ -487,6 +487,8 @@ function applyInner(op: EditOp): Applied {
     }
     case "acceptCrossoverOffer":
       return { r: a.accept_crossover_offer() };
+    case "dropCrossover":
+      return { r: a.drop_auto_crossover(op.line, op.at[0], op.at[1]) };
     case "lineVia": {
       const r = op.after !== undefined
         ? a.add_line_via_at(op.line, op.edge, op.slot, op.at, op.run ?? 0, op.after, op.from ?? -1, op.to ?? -1)

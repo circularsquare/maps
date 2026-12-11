@@ -84,6 +84,7 @@ const TEXT: Record<string, () => string> = {
   // T-3332: one-track stations
   NoWayBack: () => t("issues.noWayBack"),
   NoLapBack: () => t("issues.noLapBack"),
+  TurnbackNeeded: () => t("issues.turnbackNeeded"),
   OneWayReach: () => t("issues.oneWayReach"),
   OneTrackStop: () => t("issues.oneTrackStop"),
   OneTrackHere: () => t("issues.oneTrackHere"),

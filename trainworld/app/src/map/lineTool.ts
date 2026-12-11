@@ -18,6 +18,7 @@ import { touchInput } from "./touch";
 import { guessRow, settleRow } from "../game/stopRowGuess";
 import { TRACK_EDGE_PX } from "./toolParts";
 import { edgeById } from "./trackSnap";
+import { clearXoHover, xoAt } from "./xoDrop";
 import type { Tools } from "./tools";
 
 export function lineClick(tk: Tools, e: MapMouseEvent) {
@@ -80,6 +81,15 @@ export function lineClick(tk: Tools, e: MapMouseEvent) {
   }
   // T-4929: a waypoint's dot takes it out
   if (tk.stops?.clickVia(e.point.x, e.point.y)) return;
+  // T-6127: a click on a proposed blueprint auto crossover drops it for this line (Shift+click stays Add waypoint)
+  if (!(e.originalEvent.shiftKey && !touchInput.peek())) {
+    const xo = xoAt(tk, e.point.x, e.point.y);
+    if (xo !== null) {
+      clearXoHover(tk, true);
+      dropCrossover(tk, xo.at);
+      return;
+    }
+  }
   const station = tk.overlay.renderer.stationAt(e.point.x, e.point.y, (x, y) => tk.screen(x, y), 7);
   const hit = station >= 0 ? Number(n.stationIds[station]) : -1;
   if (hit < 0) {
@@ -146,6 +156,22 @@ export function addVia(tk: Tools, at: { edge: number; slot: number; at: number }
     if (game !== gameStamp.peek()) return;
     if (a.ok) stopEdited(tk, id);
     else viaRefused(tk, op, a);
+  };
+  void queueStopEdit(go).catch(() => {
+    if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
+  });
+}
+
+/** T-6127 / T-5834: drop the proposed blueprint auto crossover at plane spot `at` for the line being edited, queued with stop edits. */
+function dropCrossover(tk: Tools, at: [number, number]) {
+  const id = lineDraft.peek().line, game = gameStamp.peek();
+  if (id === null) return;
+  const go = async () => {
+    if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
+    const op: EditOp = { op: "dropCrossover", line: id, at };
+    const a = await edit(op, false, false, "rows", game);
+    if (game !== gameStamp.peek()) return;
+    if (a.ok) stopEdited(tk, id);
   };
   void queueStopEdit(go).catch(() => {
     if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);

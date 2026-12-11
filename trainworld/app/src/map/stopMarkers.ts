@@ -1156,8 +1156,8 @@ export class StopMarkers {
     say(notice, true);
   }
 
-  /** The pointer moved over the map: the hover tag, and the pointer cursor over a marker. */
-  hover(px: number, py: number, shift = false, onTrack: () => boolean = () => false) {
+  /** The pointer moved over the map: the hover tag, and the pointer cursor over a marker. Returns true when a marker, waypoint, or refusal tag claimed the pointer. */
+  hover(px: number, py: number, shift = false, onTrack: () => boolean = () => false): boolean {
     this.hoverPlat = null;
     this.pointer = { px, py };
     const h = this.hit(px, py), id = h?.id ?? null;
@@ -1182,31 +1182,31 @@ export class StopMarkers {
       if (this.reasonFor !== null) this.hideTag();
       if (overTrack) this.showTag(id !== null ? [this.names.get(id) ?? t("stopMarkers.station"), t("ferryDraw.addWay")] : [t("ferryDraw.addWay")], px, py);
       else this.hideTag();
-      return;
+      return true;
     }
     if (this.viaDrag) {
       this.map.getCanvas().style.cursor = "grabbing";
-      return;
+      return true;
     }
     const via = id === null && this.line ? this.viaAt(px, py)?.via ?? null : null;
     const shiftVia = shift && !touchInput.peek() && this.line !== null && ((id === null && !via && onTrack()) || (id !== null && this.exact));
     this.map.getCanvas().style.cursor = via ? "grab" : id ? "pointer" : "crosshair";
     if (id === null) {
-      if (this.reasonFor !== null) return;
-      if (via) this.showTag([t("stopMarkers.removeWaypoint"), t("ferryDraw.dragMove")], px, py);
-      else if (shiftVia) this.showTag([t("ferryDraw.addWay")], px, py);
-      else this.hideTag();
-      return;
+      if (this.reasonFor !== null) return true;
+      if (via) { this.showTag([t("stopMarkers.removeWaypoint"), t("ferryDraw.dragMove")], px, py); return true; }
+      if (shiftVia) { this.showTag([t("ferryDraw.addWay")], px, py); return true; }
+      this.hideTag();
+      return false;
     }
     if (shiftVia) {
       if (this.reasonFor !== null) this.hideTag();
       this.showTag([this.names.get(id) ?? t("stopMarkers.station"), t("ferryDraw.addWay")], px, py);
-      return;
+      return true;
     }
     if (rowAdd?.kind === "stop" && !NO_CLICK_TIERS.has(this.tierOf(id))) {
       if (this.reasonFor !== null && this.reasonFor !== id) this.hideTag();
       if (this.reasonFor === null) this.showTag([this.names.get(id) ?? t("stopMarkers.station"), t("exactStops.clickAddStop")], px, py);
-      return;
+      return true;
     }
     // (a click there adds or takes out a stop: its path and insert tier are read from a dry run, T-4147, T-4097, T-5875)
     if (this.line && h?.side === null && !NO_CLICK_TIERS.has(this.tierOf(id))) {
@@ -1224,6 +1224,7 @@ export class StopMarkers {
     if (this.line && h && h.side !== null) this.askPlatReach(id);
     else this.platReachNext = null;
     if (this.reasonFor === null) this.showTag(this.words(id, h?.side ?? null, h?.place ?? 0), px, py);
+    return true;
   }
 
   /** A click on the marker of station `id`: the stop added or taken out; with Shift held (T-3711) added as a stop

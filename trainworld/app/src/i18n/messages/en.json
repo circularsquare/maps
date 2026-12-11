@@ -1246,6 +1246,7 @@
   "issues.linePath": "No track joins these stations in this order.",
   "issues.noWayBack": "No way back from this station on one-way track.",
   "issues.noLapBack": "This loop's track only goes around one way.",
+  "issues.turnbackNeeded": "The line needs this crossover to turn back.",
   "issues.oneWayReach": "One-way track runs the wrong way between these stations.",
   "issues.insertStop": "No track joins these stations with this stop inserted.",
   "issues.dropStop": "The line has to keep this stop.",

@@ -387,6 +387,7 @@ impl TrackWorld {
                 | Issue::StopsOffPath { line }
                 | Issue::NoWayBack { line }
                 | Issue::NoLapBack { line }
+                | Issue::TurnbackNeeded { line }
                 | Issue::OneTrackStop { line, .. }
                 | Issue::TramTrack { line }
                 | Issue::PortStop { line } => lines.push(line),

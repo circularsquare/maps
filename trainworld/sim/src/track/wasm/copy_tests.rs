@@ -114,8 +114,7 @@ fn a_station_without_its_track_is_left_out() {
 }
 
 fn line_runs(a: &TrackApi, l: u32) -> bool {
-    let net = &a.w.net;
-    !net.line_broken[l as usize] && net.check_line(l).is_ok() && a.w.svc.lines[l as usize].ok
+    a.line_running(l)
 }
 
 /// T-5458: a constructed double corridor W (0, 0) to E (6000, 0) with three stations placed inside it as anchors

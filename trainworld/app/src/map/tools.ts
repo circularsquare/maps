@@ -65,6 +65,7 @@ import { checkGhost, nameAhead, stationClick, placePending, layout } from "./sta
 import { askLegs, onLegsReady } from "./cellLegs";
 import { freeCancel, freeStarted } from "./stationFree";
 import { clearDelHover, deleteHover, deleteClick } from "./toolDelete";
+import { clearXoHover, hasXoHover, xoHover, xoHoverVersion } from "./xoDrop";
 import { dropClicks, startClickWait, tryClicks, waitClick, waitSpin, type WaitingClick } from "./toolWait";
 import { drawBand, placeMarks } from "./toolMarks";
 import { besideFor, joinPoint, pxPerMetre, snap, trackEndPts, tramSpot } from "./trackSnap";
@@ -197,10 +198,11 @@ export class Tools {
     // T-1777: a pointer gone off the map leaves no ghost, ring or tag where it was; T-3130: a segment being
     // drawn keeps its ghost, and so its tag with the price or why it can't be built
     map.getContainer().addEventListener("mouseleave", () => {
-      if (touchInput.peek() || (!this.hover && !this.hoverBeside && !this.delHover)) return;
+      if (touchInput.peek() || (!this.hover && !this.hoverBeside && !this.delHover && !hasXoHover())) return;
       if (tool.peek() === "track" && this.start) return;
       this.hover = this.hoverBeside = null;
       clearDelHover(this);
+      clearXoHover(this);
       this.place();
     });
     effect(() => { buildPlatform.value; buildTramPlatform.value; stationKind.value; stationTemplate.value; stationTracks.value; if (tool.value === "station") this.place(); });
@@ -303,6 +305,7 @@ export class Tools {
       this.touchAt = null;
       this.ghostSpent = false;
       if (tool.value !== "delete") clearDelHover(this);
+      if (tool.value !== "line") clearXoHover(this);
       this.place();
     });
     // T-1039: a run ends with the track tool however it is left (a game loaded sets the tool directly)
@@ -311,6 +314,7 @@ export class Tools {
       const active = tool.value === "line" ? lineDraft.value.line : null;
       const w = world.value;
       if (active !== this.editingLine) {
+        clearXoHover(this);
         const prev = this.editingLine;
         this.editingLine = active;
         // T-5049: finalize auto-placed blueprint crossovers on built track when leaving Edit stops
@@ -327,6 +331,7 @@ export class Tools {
           if (newLine.peek()?.line === was && this.editingLine !== was) newLine.value = null;
         });
       }
+      if (hasXoHover() && w?.version !== xoHoverVersion()) clearXoHover(this, true);
       if (active === null || !w) return;
       const line = w.save.lines.find((l) => Number(l.id) === active);
       const bus = line && w.lineStats[line.id]?.bus;
@@ -503,7 +508,16 @@ export class Tools {
     if (t === "ferry") return this.ferry.move(e);
     if (t === "building") return this.building.move(e);
     if (e.originalEvent) this.noSnap = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
-    if (t === "line") (this.busStops?.active ? this.busStops.hover(e.point.x, e.point.y, this.noSnap) : this.stops?.hover(e.point.x, e.point.y, !!e.originalEvent?.shiftKey, () => !!this.viaTrack(e.point.x, e.point.y))); // T-233: the toggle markers' tag
+    if (t === "line") {
+      if (this.busStops?.active) {
+        clearXoHover(this);
+        this.busStops.hover(e.point.x, e.point.y, this.noSnap);
+      } else if (this.stops?.hover(e.point.x, e.point.y, !!e.originalEvent?.shiftKey, () => !!this.viaTrack(e.point.x, e.point.y))) {
+        clearXoHover(this);
+      } else {
+        xoHover(this, e.point.x, e.point.y);
+      }
+    }
     this.streetSwitch();
     this.ghostSpent = false;
     this.pointer = { px: e.point.x, py: e.point.y, lng: e.lngLat.lng, lat: e.lngLat.lat };

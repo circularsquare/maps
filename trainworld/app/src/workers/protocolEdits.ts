@@ -258,6 +258,8 @@ export type EditOp =
   | { op: "finalizeLineCrossovers"; line: number }
   /** T-5054: accept the pending manual crossover offer and apply its line edit in one undoable edit (`TrackApi::accept_crossover_offer`) */
   | { op: "acceptCrossoverOffer" }
+  /** T-6127 / T-5834: drop whichever proposed blueprint auto crossover of `line` passes through plane spot `at` so the game never lays one through that spot for `line` again (`TrackApi::drop_auto_crossover`) */
+  | { op: "dropCrossover"; line: number; at: [number, number] }
   /** T-4929, T-4984, T-5175: a shift click on track in the line tool (or Exact stops "Add waypoint after"): a waypoint on
    * the track in `slot` of piece `edge`, `at` its share of the way along it, optionally pinned to exact `(run, after)` hop
    * (`TrackApi::add_line_via` / `add_line_via_at`); refused with "ViaRoute" where no route passes it. `dropVia`: the
@@ -579,6 +581,7 @@ export type ToClock =
         | { what: "platformReach"; line: number; station: number }
         | { what: "stopGap"; line: number; station: number }
         | { what: "passedStations"; line: number }
+        | { what: "droppableCrossovers"; line: number }
         | { what: "orderGap"; line: number; from: number; gap: number }
         | { what: "junction"; node: number }
         | { what: "lineDelays"; line: number; level: number; period?: number }

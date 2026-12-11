@@ -372,7 +372,7 @@ fn t5834_a_dropped_crossover_is_not_laid_again() {
     let (mut a, w, es) = double(true);
     let l = 0;
     add_line(&mut a, l, w, es);
-    let droppable = a.droppable_crossovers(l);
+    let droppable = a.droppable(l);
     let xo_x = |a: &TrackApi, xo: u32| {
         let net = &a.w.net;
         let (na, nb) = (net.edge_a[xo as usize], net.edge_b[xo as usize]);
@@ -381,6 +381,7 @@ fn t5834_a_dropped_crossover_is_not_laid_again() {
     let e_xo = droppable.iter().copied().find(|&xo| xo_x(&a, xo) > 2000.0).expect("E turnback is droppable");
     let orig_end0 = a.w.net.edge_recs[e_xo as usize].recs()[0].end[0];
     let orig_x = xo_x(&a, e_xo);
+    let e_sp = a.crossover_spot(e_xo);
     let xo_mid = |a: &TrackApi, xo: u32| {
         let net = &a.w.net;
         let (na, nb) = (net.edge_a[xo as usize], net.edge_b[xo as usize]);
@@ -394,7 +395,7 @@ fn t5834_a_dropped_crossover_is_not_laid_again() {
         }
     };
 
-    assert_eq!(a.drop_auto_crossover(l, e_xo), 0, "{}", a.issues());
+    assert_eq!(a.drop_auto_crossover(l, e_sp[0], e_sp[1]), 0, "{}", a.issues());
     assert!(
         !a.w.net.edge_ok(e_xo) || a.w.net.edge_recs[e_xo as usize].recs()[0].end[0] != orig_end0,
         "dropped crossover single is gone"
@@ -412,7 +413,7 @@ fn t5834_a_dropped_crossover_is_not_laid_again() {
     assert!(a.w.net.line_xo_drops(l).is_empty(), "undo clears the drop list");
 
     // Drop again and re-set the same stops: no auto crossover is laid through the dropped spot.
-    assert_eq!(a.drop_auto_crossover(l, e_xo), 0, "{}", a.issues());
+    assert_eq!(a.drop_auto_crossover(l, e_sp[0], e_sp[1]), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_xo_drops(l).len(), 1);
     assert_eq!(a.set_stops(l, &[w, es]), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_xo_drops(l).len(), 1, "stop edit keeps the dropped spot");
@@ -432,11 +433,12 @@ fn t5834_a_terminal_scissors_leg_stays_dropped() {
         let (na, nb) = (net.edge_a[xo as usize], net.edge_b[xo as usize]);
         (net.node_x[na as usize] + net.node_x[nb as usize]) * 0.5
     };
-    let e_legs: Vec<u32> = a.droppable_crossovers(l).into_iter().filter(|&xo| xo_x(&a, xo) > 2000.0).collect();
+    let e_legs: Vec<u32> = a.droppable(l).into_iter().filter(|&xo| xo_x(&a, xo) > 2000.0).collect();
     assert_eq!(e_legs.len(), 2, "Terminal E has two blueprint scissors legs: {e_legs:?}");
     let (drop_leg, keep_leg) = (e_legs[0], e_legs[1]);
+    let drop_sp = a.crossover_spot(drop_leg);
 
-    assert_eq!(a.drop_auto_crossover(l, drop_leg), 0, "{}", a.issues());
+    assert_eq!(a.drop_auto_crossover(l, drop_sp[0], drop_sp[1]), 0, "{}", a.issues());
     assert!(!a.w.net.edge_ok(drop_leg), "dropped leg is gone");
     assert!(a.w.net.edge_ok(keep_leg), "other leg stays standing");
     assert_eq!(a.w.net.line_xo_drops(l).len(), 1);
@@ -448,19 +450,92 @@ fn t5834_a_terminal_scissors_leg_stays_dropped() {
     assert_eq!(e_singles_after, vec![keep_leg], "dropped leg stays unlaid: {e_singles_after:?}");
 }
 
-/// T-5834: a blueprint auto crossover used by another rail line is excluded from `droppable_crossovers`
+/// T-5834: a blueprint auto crossover used by another rail line is excluded from `droppable`
 /// and `drop_auto_crossover` refuses it.
 #[test]
 fn t5834_a_crossover_another_line_uses_is_not_droppable() {
     let (mut a, w, es) = double(true);
     add_line(&mut a, 0, w, es);
-    let xos_before = a.droppable_crossovers(0);
+    let xos_before = a.droppable(0);
     assert!(!xos_before.is_empty(), "line 0 alone has droppable turnbacks");
     let shared_xo = xos_before[0];
+    let shared_sp = a.crossover_spot(shared_xo);
 
     add_line(&mut a, 1, w, es);
-    assert!(!a.droppable_crossovers(0).contains(&shared_xo), "shared crossover is not droppable");
-    assert_ne!(a.drop_auto_crossover(0, shared_xo), 0, "dropping a shared crossover is refused");
+    assert!(!a.droppable(0).contains(&shared_xo), "shared crossover is not droppable");
+    assert_ne!(a.drop_auto_crossover(0, shared_sp[0], shared_sp[1]), 0, "dropping a shared crossover is refused");
     assert!(a.w.net.edge_ok(shared_xo), "refused drop leaves crossover standing");
     assert!(a.w.net.line_xo_drops(0).is_empty(), "refused drop records no spot");
+}
+
+/// T-6127 (R63): `drop_auto_crossover` names its crossover by its plane spot (not edge id), so a re-lay between
+/// picking and dropping still matches the same spot; a miss is refused with `NoSuchEdge` and changes nothing.
+#[test]
+fn t6127_a_drop_names_its_crossover_by_spot() {
+    let (mut a, w, es) = double(true);
+    let l = 0;
+    add_line(&mut a, l, w, es);
+    let raw = a.droppable_crossovers(l);
+    assert!(raw.len() % 3 == 0 && !raw.is_empty(), "triples [edge, x, y]: {raw:?}");
+    let e_spot = raw.chunks_exact(3).find(|c| c[1] > 2000.0).map(|c| [c[1], c[2]]).expect("E turnback in droppable_crossovers");
+
+    // Re-lay the line with the same stops (edge ids may change) and drop by the spot recorded earlier.
+    assert_eq!(a.set_stops(l, &[w, es]), 0, "{}", a.issues());
+    assert_eq!(a.drop_auto_crossover(l, e_spot[0], e_spot[1]), 0, "{}", a.issues());
+    assert!(!singles(&a).iter().any(|&s| a.passes_through(s, e_spot)), "no single passes through dropped spot");
+    let drops_after = a.w.net.line_xo_drops(l).to_vec();
+    let xos_after = a.droppable(l);
+
+    // Dropping 200 m away from any crossover is refused with NoSuchEdge and changes nothing.
+    assert_ne!(a.drop_auto_crossover(l, e_spot[0], e_spot[1] + 200.0), 0, "miss must be refused");
+    assert_eq!(a.issue_kinds(), "NoSuchEdge");
+    assert_eq!(a.w.net.line_xo_drops(l), drops_after.as_slice(), "refused drop leaves xo_drops unchanged");
+    assert_eq!(a.droppable(l), xos_after, "refused drop leaves crossovers unchanged");
+
+    // One undo still undoes the earlier accepted drop.
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(a.w.net.line_xo_drops(l).is_empty(), "undo takes back the accepted drop");
+    assert!(singles(&a).iter().any(|&s| a.passes_through(s, e_spot)), "undo restores the crossover at the spot");
+}
+
+/// T-6127 (R64): dropping a proposed crossover that leaves a running line unable to turn back is taken back and
+/// refused with `TurnbackNeeded`, leaving the line running, its crossovers and `xo_drops` unchanged, and undo intact.
+#[test]
+fn t6127_dropping_the_last_way_to_turn_back_is_refused() {
+    let crate::track::wasm::test_util::scenes::Straight { mut a, stations } =
+        crate::track::wasm::test_util::scenes::straight(2, 1600.0, &[(300.0, "W"), (1300.0, "E")]);
+    let l = 0;
+    add_line(&mut a, l, stations[0], stations[1]);
+    assert!(a.line_running(l), "line starts running");
+
+    let mut accepted = 0;
+    let mut refused = false;
+    for _ in 0..30 {
+        let e_xo = a
+            .droppable(l)
+            .into_iter()
+            .max_by(|&x, &y| a.crossover_spot(x)[0].total_cmp(&a.crossover_spot(y)[0]))
+            .expect("droppable crossover present");
+        let sp = a.crossover_spot(e_xo);
+        let drops_before = a.w.net.line_xo_drops(l).to_vec();
+        let xos_before = a.droppable(l);
+        let r = a.drop_auto_crossover(l, sp[0], sp[1]);
+        if r == 0 {
+            accepted += 1;
+            assert!(a.line_running(l), "accepted drop {accepted} must keep line running");
+        } else {
+            assert_eq!(a.issue_kinds(), "TurnbackNeeded", "expected TurnbackNeeded, got {}", a.issues());
+            assert!(a.line_running(l), "refused drop leaves line running");
+            assert_eq!(a.w.net.line_xo_drops(l), drops_before.as_slice(), "refused drop leaves xo_drops unchanged");
+            assert_eq!(a.droppable(l), xos_before, "refused drop leaves crossovers unchanged");
+            refused = true;
+            break;
+        }
+    }
+    assert!(refused, "expected TurnbackNeeded within 30 rounds (accepted {accepted})");
+    if accepted > 0 {
+        let drops_now = a.w.net.line_xo_drops(l).len();
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.w.net.line_xo_drops(l).len(), drops_now - 1, "one undo undoes the previous accepted drop");
+    }
 }
