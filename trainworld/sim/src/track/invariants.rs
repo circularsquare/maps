@@ -250,10 +250,11 @@ impl Network {
     fn rail_points(&self, e: u32, out: &mut Vec<RailPoint>) {
         let len = self.edge_len[e as usize];
         for r in self.edge_recs[e as usize].recs() {
+            let rail = self.rail(e, r.key);
             for j in 1..=SAMPLES {
                 let s = len * j as f64 / (SAMPLES + 1) as f64;
-                let (x, y, th) = self.track_pos_at(e, r.key, s);
-                out.push(RailPoint { edge: e, key: r.key, s, at: [x, y], th, push: self.spread_push_at(e, r.key, s, &[]), moved: self.track_moved_at(e, r.key, s) });
+                let (x, y, th) = rail.pos_at(s);
+                out.push(RailPoint { edge: e, key: r.key, s, at: [x, y], th, push: rail.push_at(s), moved: rail.off_at(s) - rail.laid_at(s) });
             }
         }
     }
@@ -362,9 +363,9 @@ struct RailPoint {
     at: [f64; 2],
     /// The piece's heading there, rad.
     th: f64,
-    /// How far station spreads (E1) pushed it aside there, ground m, left looking a to b (`Network::spread_push_at`).
+    /// How far station spreads (E1) pushed it aside there, ground m, left looking a to b (`Rail::push_at`).
     push: f64,
-    /// How far station spreads (E1) and linked-end following (E16) moved it aside there, ground m, left looking a to b (`Network::track_moved_at`).
+    /// How far station spreads (E1) and linked-end following (E16) moved it aside there, ground m, left looking a to b (`Rail::off_at - Rail::laid_at`).
     moved: f64,
 }
 
@@ -470,10 +471,11 @@ impl EditProbe {
             }
             // E1, E16: an unsplit rail may move by the change in station push or linked-end following at the point;
             // a split piece is credited for station push only, so reshaping a following crossover's ramp still trips I3.
+            let rail = net.rail(part, p.key);
             let delta = if split.is_some() {
-                net.spread_push_at(part, p.key, s, &[]) - p.push
+                rail.push_at(s) - p.push
             } else {
-                net.track_moved_at(part, p.key, s) - p.moved
+                (rail.off_at(s) - rail.laid_at(s)) - p.moved
             };
             let o = delta * net.k_at(p.at[1]);
             let gap = net.rail_gap([p.at[0] - p.th.sin() * o, p.at[1] + p.th.cos() * o], &near);

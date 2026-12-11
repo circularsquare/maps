@@ -1296,7 +1296,6 @@ impl Network {
         if pushes.is_empty() {
             return true;
         }
-        let place_m = |r: &TrackRec, i: usize, n: usize| r.off.map_or(((n - 1 - i) as f64 - (n as f64 - 1.0) / 2.0) * TRACK_PITCH_M, |c| c as f64 / 100.0);
         for p in pushes {
             let ep = p.piece;
             let len = self.edge_len[ep as usize];
@@ -1305,9 +1304,10 @@ impl Network {
                 continue;
             }
             let recs_p = self.edge_recs[ep as usize].recs();
-            let Some(slot_p) = recs_p.iter().position(|r| r.key == p.key) else { continue };
+            if !recs_p.iter().any(|r| r.key == p.key) {
+                continue;
+            }
             let n_p = recs_p.len();
-            let base_p = place_m(&recs_p[slot_p], slot_p, n_p);
             let steps = ((s_hi - s_lo) / CLEAR_STEP_M).ceil().max(1.0) as usize;
             let ep_pcs = self.edge_pieces(ep);
             let mut samples: Vec<(f64, f64, f64, f64, f64)> = Vec::with_capacity(steps + 1);
@@ -1348,6 +1348,7 @@ impl Network {
                 if dp.abs() < 1e-3 {
                     continue;
                 }
+                let base_p = self.track_laid_at(ep, p.key, s);
                 let dp_other: f64 = oth_ep.iter().map(|q| push_at(q, s, len)).sum();
                 let (nx, ny) = (-th0.sin(), th0.cos());
                 let pb = (px + (base_p + dp_other) * k * nx, py + (base_p + dp_other) * k * ny);
@@ -1360,11 +1361,11 @@ impl Network {
                         // Same piece: tracks share the normal at chainage `s` (exact on straights and circular arcs).
                         let p0 = base_p + dp_other;
                         let p1 = p0 + dp;
-                        for (j, rf) in recs_p.iter().enumerate() {
+                        for rf in recs_p {
                             if rf.key == p.key {
                                 continue;
                             }
-                            let base_f = place_m(rf, j, n_p);
+                            let base_f = self.track_laid_at(ep, rf.key, s);
                             let dq_own: f64 = own_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, s, len)).sum();
                             let dq_other: f64 = oth_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, s, len)).sum();
                             let a0 = p0 - (base_f + dq_other);
@@ -1396,9 +1397,8 @@ impl Network {
                     let (fx, fy, fth) = geom::pos_at(self.edge_pieces(f), sf);
                     let (fnx, fny) = (-fth.sin(), fth.cos());
                     let recs_f = self.edge_recs[f as usize].recs();
-                    let nf = recs_f.len();
-                    for (j, rf) in recs_f.iter().enumerate() {
-                        let base_f = place_m(rf, j, nf);
+                    for rf in recs_f {
+                        let base_f = self.track_laid_at(f, rf.key, sf);
                         let dq_own: f64 = own_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, sf, lf)).sum();
                         let dq_other: f64 = oth_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, sf, lf)).sum();
                         if allowed.is_some_and(|a| !a.contains(&f)) && own_f.is_empty() && dq_other.abs() < 1e-6 {

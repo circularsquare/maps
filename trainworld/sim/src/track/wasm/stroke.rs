@@ -830,11 +830,17 @@ pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, sca
     let f = geom::fit_in(&verts, scaled);
     let cap_v = kind.v_cap_on(&f.vert);
     let old = geom::ramps().old;
-    let base_speeds = render_speeds(&f.pieces, &f.vert, cap_v, old);
+    // Share `Rail::chainages`'s exact-end rule (`spaced`) so the local ghost matches `preview_route_pieces`.
+    let ss = super::polylines::spaced(0.0, f.len, render_chainages(&f.pieces, &f.vert));
+    let lims = geom::limits(&f.pieces, &f.vert, old, cap_v);
+    let base_speeds: Vec<f32> = ss.windows(2).map(|pair| {
+        let mid = (pair[0] + pair[1]) * 0.5;
+        let i = lims.partition_point(|l| l.s0 <= mid).saturating_sub(1);
+        (lims[i].v * 3.6) as f32
+    }).collect();
     let per_track = !kind.is_busway() && (tracks > 2 || (tracks == 2 && (pitch - TRACK_PITCH_M).abs() > 1e-3));
     let (speeds, pts) = if per_track {
         let laid = super::draw::laid_tracks(tracks, pitch, &[]);
-        let ss = render_chainages(&f.pieces, &f.vert);
         let mut all_speeds = Vec::with_capacity(tracks as usize * (base_speeds.len() + 1));
         let mut all_pts = Vec::with_capacity(tracks as usize * ss.len() * 3);
         for slot in 0..tracks as usize {
@@ -851,8 +857,11 @@ pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, sca
         }
         (all_speeds, all_pts)
     } else {
-        let mut pts = vec![];
-        render_samples(&f.pieces, &f.vert, &mut pts);
+        let mut pts = Vec::with_capacity(ss.len() * 3);
+        for &s in &ss {
+            let (px, py, _) = geom::pos_at(&f.pieces, s);
+            pts.extend([px, py, geom::height_at(&f.vert, s)]);
+        }
         (base_speeds, pts)
     };
     let end = f.pieces.last().map_or(dir, |p| p.th0 + p.k * p.plen);

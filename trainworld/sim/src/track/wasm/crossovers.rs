@@ -1254,7 +1254,8 @@ impl TrackApi {
         }
         let recs = &net.edge_recs[e as usize];
         let (k0, k1) = (recs.recs()[slots[0]].key, recs.recs()[slots[1]].key);
-        let base_d = (recs.slot_off_m(slots[1]) - recs.slot_off_m(slots[0])).abs();
+        let (r0, r1) = (net.rail(e, k0), net.rail(e, k1));
+        let base_d = (r1.own - r0.own).abs();
         let v_cap = net.v_cap(e);
         let r_min = net.edge_kind[e as usize].spec().min_radius;
         let full_want = geom::s_len(base_d, AUTO_XO_V.min(v_cap));
@@ -1264,14 +1265,13 @@ impl TrackApi {
             geom::s_len(base_d, S_LEAST_V.min(v_cap))
         };
         let want = want_cap.map_or(full_want, |c| c.clamp(least, full_want));
-        let has_spread = net.spread_all().pieces.contains(&e);
         let want_in = |a: f64, b: f64| -> f64 {
-            if !has_spread {
+            if r0.plain && r1.plain {
                 return want;
             }
             let s0 = (b - a).min(want);
             let (lo0, hi0) = if near_hi { (b - s0, b) } else { (a, a + s0) };
-            let d_true = (net.track_off_at(e, k1, hi0) - net.track_off_at(e, k0, lo0)).abs().max(base_d);
+            let d_true = (r1.off_at(hi0) - r0.off_at(lo0)).abs().max(base_d);
             let w_true = geom::s_len(d_true, AUTO_XO_V.min(v_cap));
             let l_true = if aggressive {
                 min_radius_s_len(d_true, r_min)

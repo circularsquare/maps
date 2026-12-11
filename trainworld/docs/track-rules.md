@@ -60,14 +60,14 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `ch
 |---|---|---|---|---|
 | R1 | Every track is its own unit; a piece only groups side-by-side tracks for saving and drawing. | rule | `compile.rs` `compile_piece` | `wasm/quad_piece_tests.rs` |
 | R2 | A piece holds any number of tracks from one up to the track limit. | rule | `tracks.rs` `MAX_TRACKS` | `wasm/addtrack_tests.rs` `t4024_side_and_refusals` |
-| R3 | Nothing moves a placed rail except the move tool, deleting it, or its own station spreading its tracks for platforms. | rule | `drawn.rs` `track_pos_at`; `net/spread.rs` `station_spread`; `wasm/move_plan.rs`; `wasm/oneway.rs` `delete_track` | I3; `wasm/offset_tests.rs` `assert_rails_kept`; `wasm/spread_tests.rs`; `wasm/move_plan_tests.rs`; `wasm/trackedit_tests.rs` |
-| R4 | A rail's drawn path depends only on the offset profile stored on its own track record. | rule | `drawn.rs` `track_off_at`, `ends.rs` `end_eases` | I3, I5 |
+| R3 | Nothing moves a placed rail except the move tool, deleting it, or its own station spreading its tracks for platforms. | rule | `drawn.rs` `Rail`, `track_pos_at`; `net/spread.rs` `station_spread`; `wasm/move_plan.rs`; `wasm/oneway.rs` `delete_track` | I3; `wasm/offset_tests.rs` `assert_rails_kept`; `wasm/spread_tests.rs`; `wasm/move_plan_tests.rs`; `wasm/trackedit_tests.rs` |
+| R4 | A rail's drawn path depends only on the offset profile stored on its own track record. | rule | `drawn.rs` `Rail`, `ends.rs` `end_eases` | I3, I5 |
 | R5 | A new track starts exactly at the clicked end and finishes exactly on the rail it joins. | rule | `wasm/route.rs` | `wasm/connect_tests.rs`, `wasm/anchor_tests.rs` |
 | R6 | A new track tapers between its two ends, else shifts sideways, else is refused. | rule | `ends.rs` `end_eases`, `lateral.rs` `taper_lens`, `fits`, `world/reroute.rs` `end_ops` | `wasm/offset_tests.rs` |
 | R7 | Splitting a track cuts its offset profile at the cut; joining two tracks puts their profiles end to end. | rule | `lateral.rs` `slice_lateral` | I3 |
 | R8 | A station's spread is worked out again only when its platforms or track count change, or a plain extension reaches into it. | rule | `net/stations.rs` `set_station_spread`, `ends.rs` `opened_spreads`, `world/ops.rs` `apply_spread_updates` | `wasm/spread_tests.rs` |
 | R59 | A branch or narrowing inside a station's spread is refused, except a crossover, a limit to lift after 0.5 (target: T-6121). | rule | `net/stations.rs` `set_station_spread`, `ends.rs` `opened_spreads`, `world/ops.rs` `apply_spread_updates` | `wasm/spread_tests.rs` |
-| E16 | A single track joined onto one track of a wider piece is drawn on that track at the joint. | exception to R4 | `drawn.rs` `linked_end_offs`, `track_off_at` | `wasm/polylines_tests.rs` |
+| E16 | A single track joined onto one track of a wider piece is drawn on that track at the joint. | exception to R4 | `drawn.rs` `Rail`, `linked_end_offs` | `wasm/polylines_tests.rs` |
 
 ### Switches, crossings and levels
 

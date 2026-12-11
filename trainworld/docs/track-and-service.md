@@ -587,7 +587,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   within 1 m of a non-platformed track's piece anchor), is on a ramp or within 5 m of the piece's end
   (`SplitPoint`), or is tighter than the track kind's minimum curve radius (`NoRoomForCrossover`); spread S-zones carry
   no blanket ban (`T-5173`). Its speed is its S's, the highest it allows up to its kind's cap: two equal curves from the
-  one track to the other, `d` apart (spread-aware via `track_off_at` / `spread_push_at`, `s_cap`) over its length L,
+  one track to the other, `d` apart as drawn (`Rail`: eases and spreads), `s_cap` over its length L,
   radius (L^2 + d^2) / 4d (160 km/h from about 170 m), which a piece's limit never raises. The ghost draws that S (the preview's vertices are its two curves) and its curves'
   speed. A direct single-track draw with no corners whose ends fall on the same track of the same piece is refused
   (`CrossingOverlap`) instead of laying an overlapping rail; non-adjacent tracks outside stations fall back as before. On double track whose

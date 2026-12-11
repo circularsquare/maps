@@ -113,9 +113,9 @@ impl Network {
             }
             let oe = o >> 1;
             let key = self.edge_recs[oe as usize].recs()[slot].key;
+            let t = self.piece_tracks(oe).find(|&t| self.track(t).key == key)?;
             let s_end = if o & 1 == 0 { 0.0 } else { self.edge_len[oe as usize] };
-            let left = self.track(self.piece_tracks(oe).find(|&t| self.track(t).key == key)?).off as f64
-                + self.spread_push_at(oe, key, s_end, &[]);
+            let left = self.track_rail(t).stored_at(s_end);
             // left of this piece's a to b: the same where the track runs on into it in its own a to b
             off[w as usize] = if (o & 1 == 1) == (w == 0) { left } else { -left };
         }

@@ -28,7 +28,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `cost.rs`: prices, water masks, terrain class grids
 - `cross.rs`: track-on-track crossings on a 1 km grid
 - `derived.rs`: derived run edges cut at station anchors
-- `drawn.rs`: drawn track endpoints and single-lead links
+- `drawn.rs`: `Rail`, where each track is drawn, and single-lead links
 - `ferry.rs`: ferry ports, routes, boat speed profiles
 - `frame.rs`: local tangent frames and Mercator transforms
 - `gap_pass.rs`, `gap_pass/auto.rs`: 90 s shared-stop gaps and auto-space

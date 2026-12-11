@@ -444,8 +444,9 @@ impl TrackApi {
             // arrow ends stay at each track's current (pre-spread) drawn position; the 7th value is the track's
             // offset as drawn there (eased, ramped, then pushed) for the ghost box (`wedge::station_pick_wedge` writes
             // the wedge's side of the same column)
-            let own = net.track_off_at(l.piece, l.key, mid) * k;
-            let ease = own / k - net.spread_push_at(l.piece, l.key, mid, &[]) - net.edge_recs[l.piece as usize].slot_off_m(l.slot);
+            let rail = net.rail(l.piece, l.key);
+            let own = rail.off_at(mid) * k;
+            let ease = rail.unpushed_at(mid) - rail.own;
             let pushed: f64 = shifts.iter().filter(|p| p.0 == l.piece && p.1 == l.key).map(|p| p.2).sum();
             let post_push = self.pushed_at_excluding(l.piece, l.key, mid, &joined_nodes) + pushed;
             let ci = match ends_cache.iter().position(|c| c.0 == l.piece && c.1 == mid.to_bits() && c.2 == plat) {

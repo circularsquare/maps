@@ -403,7 +403,6 @@ fn lead_runs_onto_the_track_it_reaches() {
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
     let n = &a.w.net;
     let e = first_edge(&a);
-    let spreads = n.spread_all();
     let [p, q] = [0, 1].map(|i| n.piece_tracks(e).nth(i).unwrap());
     let (from, to) = (n.track(p).off, n.track(q).off);
     let (single, other) = (TrackId(99), TrackId(98));
@@ -414,7 +413,7 @@ fn lead_runs_onto_the_track_it_reaches() {
     let len = n.edge_len[e as usize];
     let at = |i: usize| [pts[i * PT_STRIDE], pts[i * PT_STRIDE + 1]];
     let near = |p: [f64; 2], r: [f64; 3]| (p[0] - r[0]).hypot(p[1] - r[1]);
-    let rail = |t| RailAt::new(n, &spreads, t);
+    let rail = |t| n.track_rail(t);
     assert!(near(at(0), rail(p).point(len)) < 1e-6, "starts on the joined track at the node");
     assert!(near(at(count - 1), rail(q).point(len - TAPER_M)) < 1e-6, "ends on the track it reaches");
     // the line's view: track q's b end moves onto p where the piece across b is the lead's single
@@ -450,7 +449,7 @@ fn a_move_between_tracks_of_multi_track_pieces_is_drawn_once() {
         net.piece_tracks(e.edge).find(|&t| net.edge_recs[e.edge as usize].slot_of(net.track(t).key) == Some(e.slot as u8)).unwrap()
     }
     fn at_node(net: &Network, e: &NodeEnd) -> [f64; 3] {
-        RailAt::new(net, &net.spread_all(), track(net, e)).point(e.w as f64 * net.edge_len[e.edge as usize])
+        net.track_rail(track(net, e)).point(e.w as f64 * net.edge_len[e.edge as usize])
     }
     let mut tried = 0;
     for x in ends.iter().filter(|x| x.edge == e0) {
@@ -464,7 +463,6 @@ fn a_move_between_tracks_of_multi_track_pieces_is_drawn_once() {
             a.w.net.set_conns(n, pairs);
             a.w.reload();
             let net = &a.w.net;
-            let spreads = net.spread_all();
             let (tx, ty) = (track(net, x), track(net, y));
             let leads: Vec<Lead> = net.leads_at(&[e0, e1]).into_iter().filter(|l| l.node == n).collect();
             assert_eq!(leads.len(), 1, "{x:?} {y:?}: one lead: {leads:?}");
@@ -473,7 +471,7 @@ fn a_move_between_tracks_of_multi_track_pieces_is_drawn_once() {
             assert_eq!(net.track(host).piece, l.piece, "along the other piece");
             let mut across = [None; 2];
             across[l.end as usize] = Some(l.track);
-            let (moved, bits) = lead_ends(&leads, RailAt::new(net, &spreads, host), across);
+            let (moved, bits) = lead_ends(&leads, net.track_rail(host), across);
             assert_ne!(bits, 0, "{x:?} {y:?}: the train runs over the lead");
             let m = moved.point(l.end as f64 * net.edge_len[l.piece as usize]);
             let f = at_node(net, from);
@@ -603,7 +601,6 @@ fn assert_crossover_joined(a: &TrackApi, singles: &[u32], expect_drift: bool, la
     for &s in singles {
         assert_eq!(net.edge_tracks[s as usize], 1, "{label}: single {s}");
         let key = net.edge_recs[s as usize].recs()[0].key;
-        let own = net.track_own(s, key);
         let len = net.edge_len[s as usize];
         assert!(net.spread_push_at(s, key, 0.0, &[]).abs() < 1e-9, "{label}: single {s} has no push at a");
         assert!(net.spread_push_at(s, key, len, &[]).abs() < 1e-9, "{label}: single {s} has no push at b");
@@ -616,7 +613,7 @@ fn assert_crossover_joined(a: &TrackApi, singles: &[u32], expect_drift: bool, la
             let os = if ow == 0 { 0.0 } else { net.edge_len[oe as usize] };
             let host_off = net.track_off_at(oe, okey, os);
             let host_in_s = if (ow == 1) == (w == 0) { host_off } else { -host_off };
-            let stored = net.track_ease_off(s, key, own, w as f64 * len);
+            let stored = net.track_laid_at(s, key, w as f64 * len);
             max_drift = max_drift.max((host_in_s - stored).abs());
             let (sx, sy, _) = net.track_pos_at(s, key, w as f64 * len);
             let (hx, hy, _) = net.track_pos_at(oe, okey, os);
@@ -1233,4 +1230,56 @@ fn t5857_station_offsets_are_the_drawn_rails() {
     let expected_ft = ft.a.w.net.slot_offs_at(ft.main, ft_s);
     assert_eq!(ft_offs, expected_ft, "four_track B offsets match slot_offs_at(main, mid)");
     assert_offs_match_rails(&ft.a, ft.st_b, "four_track B");
+}
+
+/// T-5881: `preview_route_pieces` samples each drawn track at the exact same chainages and points as `rail_polylines_in`
+/// (both read `Rail`), verified on an eased piece (`eased_joint().narrow_piece`) and a spread piece (`four_track().main`).
+#[test]
+fn t5881_ghost_is_the_rails() {
+    use super::draw::preview_route_pieces;
+    use crate::track::wasm::test_util::scenes::{eased_joint, four_track};
+
+    let check = |net: &Network, e: u32, label: &str| {
+        let (pts, speeds, _, _) = preview_route_pieces(net, &[e]);
+        let n_pts = pts.len() / PT_STRIDE;
+        assert!(n_pts >= 2, "{label}: ghost has points");
+        assert_eq!(speeds.len() + 1, n_pts, "{label}: one speed per segment");
+        let mut ghost: Vec<Vec<[f64; 3]>> = vec![vec![]];
+        for i in 0..n_pts {
+            ghost.last_mut().unwrap().push([pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]]);
+            if i < speeds.len() && speeds[i] < 0.0 {
+                ghost.push(vec![]);
+            }
+        }
+        let buf = rail_polylines_in(net, &[e]);
+        let n_rows = buf[0] as usize;
+        let pts_off = 1 + n_rows * RAIL_STRIDE;
+        let mut rails: Vec<Vec<[f64; 3]>> = vec![];
+        for r in 0..n_rows {
+            let row = &buf[1 + r * RAIL_STRIDE..1 + (r + 1) * RAIL_STRIDE];
+            if row[5] != RAIL_TRACK {
+                continue;
+            }
+            let (first, count) = (row[9] as usize, row[10] as usize);
+            let mut tr_pts = Vec::with_capacity(count);
+            for k in 0..count {
+                let p = pts_off + (first + k) * PT_STRIDE;
+                tr_pts.push([buf[p], buf[p + 1], buf[p + 2]]);
+            }
+            rails.push(tr_pts);
+        }
+        assert_eq!(ghost.len(), rails.len(), "{label}: same number of drawn tracks");
+        for (ti, (g, r)) in ghost.iter().zip(&rails).enumerate() {
+            assert_eq!(g.len(), r.len(), "{label} track {ti}: same point count ({} vs {})", g.len(), r.len());
+            for (pi, (gp, rp)) in g.iter().zip(r).enumerate() {
+                let d = ((gp[0] - rp[0]).powi(2) + (gp[1] - rp[1]).powi(2) + (gp[2] - rp[2]).powi(2)).sqrt();
+                assert!(d < 1e-6, "{label} track {ti} pt {pi}: gap {d:.3e} m ({gp:?} vs {rp:?})");
+            }
+        }
+    };
+
+    let ej = eased_joint();
+    check(&ej.a.w.net, ej.narrow_piece, "eased_joint.narrow_piece");
+    let ft = four_track();
+    check(&ft.a.w.net, ft.main, "four_track.main");
 }

@@ -745,3 +745,60 @@ fn t5232_branch_bare_northern_tracks_beside_staggered_lower_station() {
     let ns = b.w.net.edge_a[b.route_pieces[0] as usize];
     assert!((b.w.net.node_x[ns as usize] - 1605.0).abs() < 2.0, "2-track south branch slid past Lower to ~1605: {}", b.w.net.node_x[ns as usize]);
 }
+
+/// T-5881: a crossover whose ends sit on an eased taper takes the speed limit (`s_cap`) of its drawn S gap (counting
+/// stored eases through `Rail::stored_at`), not just own offset + station push.
+#[test]
+fn t5881_crossover_across_a_taper_takes_its_drawn_s() {
+    use crate::track::wasm::test_util::scenes::eased_joint;
+
+    let mut ej = eased_joint();
+    let e = ej.narrow_piece;
+    let at_a = ej.a.w.net.edge_a[e as usize] == ej.taper;
+    let len = ej.a.w.net.edge_len[e as usize];
+    let (s0, s1) = if at_a { (20.0, 100.0) } else { (len - 20.0, len - 100.0) };
+    let recs = ej.a.w.net.edge_recs[e as usize].recs();
+    let (k0, k1) = (recs[0].key, recs[1].key);
+    let (off0, off1) = (ej.a.w.net.track_off_at(e, k0, s0), ej.a.w.net.track_off_at(e, k1, s1));
+    let plain0 = ej.a.w.net.track_own(e, k0) + ej.a.w.net.spread_push_at(e, k0, s0, &[]);
+    let plain1 = ej.a.w.net.track_own(e, k1) + ej.a.w.net.spread_push_at(e, k1, s1, &[]);
+    let gap = (off1 - off0).abs();
+    let plain_gap = (plain1 - plain0).abs();
+    assert!((off0 - plain0).abs().max((off1 - plain1).abs()) >= 0.5, "premise: ease moves at least one end by >=0.5 m");
+    assert!((gap - plain_gap).abs() >= 0.5, "premise: ease changes the gap by >=0.5 m ({gap:.2} vs {plain_gap:.2})");
+
+    let (j0x, j0y, _) = ej.a.w.net.track_pos_at(e, k0, s0);
+    let (j1x, j1y, _) = ej.a.w.net.track_pos_at(e, k1, s1);
+    ej.a.set_route_join(&[j0x, j0y, j1x, j1y]);
+    assert_eq!(ej.a.add_route(&ends([2.0, e as f64, j0x, j0y, 0.0], [2.0, e as f64, j1x, j1y, 0.0]), &[], 1, false), 0, "{}", ej.a.issues());
+    let xo = ej.a.route_pieces[0];
+    let got_v = ej.a.w.net.s_cap(xo).expect("crossover has s_cap");
+    let want_v = crate::track::geom::s_speed(ej.a.w.net.edge_len[xo as usize], gap);
+    assert!((got_v - want_v).abs() < 0.2, "s_cap {got_v:.2} m/s matches drawn gap {gap:.2} m ({want_v:.2} m/s)");
+}
+
+/// T-5881: `spot_on_piece` sizes an auto crossover on a tapered, unspread double from `Rail`'s drawn gap rather than
+/// falling back to plain slot spacing, so the placed crossover meets `AUTO_XO_V` under `s_cap`.
+#[test]
+fn t5881_auto_crossover_on_taper_reads_drawn_gap() {
+    use crate::track::params::AUTO_XO_V;
+    use crate::track::wasm::test_util::scenes::eased_joint;
+
+    let ej = eased_joint();
+    let net = &ej.a.w.net;
+    let e = ej.narrow_piece;
+    assert!(!net.spread_all().pieces.contains(&e), "premise: narrow_piece has no station spread");
+    let at_a = net.edge_a[e as usize] == ej.taper;
+    let len = net.edge_len[e as usize];
+    let window = if at_a { (20.0, 300.0) } else { (len - 300.0, len - 20.0) };
+    let [lo, hi] = ej.a.spot_on_piece(e, window, [0, 1], !at_a, None).expect("spot on tapered double");
+    let recs = net.edge_recs[e as usize].recs();
+    let (r0, r1) = (net.rail(e, recs[0].key), net.rail(e, recs[1].key));
+    let base_d = (r1.own - r0.own).abs();
+    let d_drawn = (r1.off_at(hi) - r0.off_at(lo)).abs();
+    assert!(d_drawn > base_d + 0.5, "premise: spot sits on taper (drawn gap {d_drawn:.2} m vs base {base_d:.2} m)");
+    let plain_len = crate::track::geom::s_len(base_d, AUTO_XO_V.min(net.v_cap(e)));
+    assert!(hi - lo > plain_len + 5.0, "auto spot lengthened for taper: {:.1} m vs plain {:.1} m", hi - lo, plain_len);
+    let got_v = crate::track::geom::s_speed(hi - lo, d_drawn);
+    assert!(got_v >= AUTO_XO_V - 0.5, "placed crossover achieves AUTO_XO_V: {got_v:.2} m/s vs {AUTO_XO_V:.2} m/s");
+}

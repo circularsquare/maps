@@ -612,13 +612,11 @@ pub(super) fn preview_reshaped(net: &Network, pieces: &[u32], id: u32, verts: &[
 /// T-1155: a route end on a station's node or on track within its platform, as the end the route
 /// takes instead, with the station's position when the route branches off (so it leaves away
 /// T-4994 / T-5168 / T-5171: the ghost polylines, per-segment km/h, `Strokes.lane` values, and `F_MEMBER` flag of
-/// the pieces `pieces` laid by a route plan, read from the trial network `net` via the unified rail position evaluator
-/// (`track_off_at`: base + stored profile + station spread), as `rail_polylines` draws it. Consecutive
-/// single-stroke pieces that meet at the same point are stitched cleanly; separate tracks or disjoint pieces are
-/// separated by a `-1.0` speed entry.
+/// the pieces `pieces` laid by a route plan, read from the trial network `net` via `Rail` (`drawn.rs`), at the same
+/// chainages and points as `rail_polylines`. Consecutive single-stroke pieces that meet at the same point are stitched
+/// cleanly; separate tracks or disjoint pieces are separated by a `-1.0` speed entry.
 pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> Drawn {
     let spreads = net.spread_all();
-    let scaled = net.frame().scaled();
     let mut pts: Vec<f64> = vec![];
     let mut speeds: Vec<f32> = vec![];
     let mut lanes: Vec<u8> = vec![];
@@ -638,124 +636,55 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> Drawn {
         let n = net.edge_tracks[ei];
         let kind = net.edge_kind[ei];
         let busway = kind.is_busway();
-        // each track: its key, base offset and stored offsets at the piece's a and b
-        let trs: Vec<(u8, f64, [f64; 2])> = net
+        let trs: Vec<(crate::track::drawn::Rail<'_>, [f64; 2])> = net
             .piece_tracks(e)
-            .map(|t| {
-                let tr = net.track(t);
-                (tr.key, tr.off as f64, net.track_end_offs(t))
-            })
+            .map(|t| (net.track_rail(t), net.track_end_offs(t)))
             .collect();
         if trs.is_empty() {
             continue;
         }
         let has_spread = !busway && spreads.pieces.contains(&e);
-        let eases = if busway { &[][..] } else { net.edge_recs[ei].eases() };
-        let mut zones: Vec<f64> = vec![];
-        if has_spread {
-            for &i in spreads.on(e) {
-                let (_, p) = spreads.pushes[i];
-                zones.extend([p.s[0] - p.l[0], p.s[0], p.s[1], p.s[1] + p.l[1]]);
-            }
-        }
-        // each ramp where its record counts (a seam where joined records meet is a point of its own)
-        let mut ease_spans: Vec<(f64, f64)> = vec![];
-        for te in eases {
-            let (d, p, l, w) = (te.d_m(), te.pos_m(), te.len_m(), te.win_m());
-            let (w0, w1) = (w[0].max(0.0), w[1].min(len));
-            zones.extend(w.into_iter().filter(|z| z.abs() < crate::track::lateral::OPEN_M));
-            for (span, on) in [((p[0], p[0] + l[0]), d[0].abs() > 1e-9 && l[0] > 0.0), ((p[1] - l[1], p[1]), d[1].abs() > 1e-9 && l[1] > 0.0)] {
-                let (a, b) = (span.0.max(w0), span.1.min(w1));
-                if on && a < b {
-                    ease_spans.push((a, b));
-                    zones.extend([a, b]);
-                }
-            }
-        }
-        let linked = if busway { [None; 2] } else { net.linked_end_offs(e) };
-        if linked.iter().any(Option::is_some) {
-            let (key, own, _) = trs[0];
-            let base = |k: usize| {
-                let es = k as f64 * len;
-                net.track_ease_off(e, key, own, es) + net.spread_push_at(e, key, es, &[])
-            };
-            let d = [0, 1].map(|k| linked[k].map_or(0.0, |v| v - base(k)));
-            let rl = crate::track::lateral::taper_lens(n as usize, d, len);
-            for (span, on) in [((0.0, rl[0]), rl[0] > 0.0), ((len - rl[1], len), rl[1] > 0.0)] {
-                if on && span.0 < span.1 {
-                    ease_spans.push(span);
-                    zones.extend([span.0, span.1]);
-                }
-            }
-        }
-        let has_ease = !ease_spans.is_empty() || !eases.is_empty();
-        let varies = |s: f64| {
-            (has_spread
-                && spreads.on(e).iter().any(|&i| {
-                    let p = &spreads.pushes[i].1;
-                    (s > p.s[0] - p.l[0] && s < p.s[0]) || (s > p.s[1] && s < p.s[1] + p.l[1])
-                }))
-                || ease_spans.iter().any(|&(a, b)| s > a && s < b)
-        };
-        let zone_in = |s0: f64, s1: f64| zones.iter().any(|&z| z > s0 + 1e-6 && z < s1 - 1e-6);
-        let off_at = |t: usize, s: f64| net.track_off_at(e, trs[t].0, s);
-        let mut ss = render_chainages(pcs, vert);
-        if (has_ease || has_spread) && len > 0.0 {
-            let mut extra = vec![];
-            for w in ss.windows(2) {
-                let (s0, s1) = (w[0], w[1]);
-                if s1 - s0 > OFFSET_STEP_M && (varies(s0) || varies(s1) || zone_in(s0, s1)) {
-                    let mut d = OFFSET_STEP_M;
-                    while d < s1 - s0 - 1e-6 {
-                        let s = s0 + d;
-                        if varies(s) {
-                            extra.push(s);
-                        }
-                        d += OFFSET_STEP_M;
-                    }
-                    for &z in &zones {
-                        if z > s0 + 1e-6 && z < s1 - 1e-6 {
-                            extra.push(z);
-                        }
-                    }
-                }
-            }
-            if !extra.is_empty() {
-                ss.extend(extra);
-                ss.sort_by(f64::total_cmp);
-                ss.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
-            }
-        }
-        if ss.len() < 2 {
-            continue;
-        }
         let cap = net.v_cap(e);
         let old = net.edge_ramp[ei] == 0;
         let lims = geom::limits(pcs, vert, old, cap);
         let wide_double = n == 2
             && trs.len() >= 2
-            && ((trs[0].1 - trs[1].1).abs() > TRACK_PITCH_M + 1e-3 || (0..2).any(|w| (trs[0].2[w] - trs[1].2[w]).abs() > TRACK_PITCH_M + 1e-3));
+            && ((trs[0].0.own - trs[1].0.own).abs() > TRACK_PITCH_M + 1e-3 || (0..2).any(|w| (trs[0].1[w] - trs[1].1[w]).abs() > TRACK_PITCH_M + 1e-3));
         let apart = !busway && (has_spread || wide_double);
         if !busway && (n > 2 || apart) {
             member = true;
         }
         let tracks_out: Vec<Option<usize>> = if busway || n == 1 || (n == 2 && !apart) { vec![None] } else { (0..trs.len()).map(Some).collect() };
-        let point_at = |only: Option<usize>, s: f64| {
-            let (x, y, th) = geom::pos_at(pcs, s);
-            let shift = if busway {
-                0.0
+        let point_at = |only: Option<usize>, s: f64| -> [f64; 3] {
+            if busway {
+                let (x, y, _) = geom::pos_at(pcs, s);
+                [x, y, geom::height_at(vert, s)]
             } else {
                 match only {
-                    Some(t) => off_at(t, s),
-                    None if n == 1 => off_at(0, s),
-                    None => (off_at(0, s) + off_at(1, s)) / 2.0,
+                    Some(t) => trs[t].0.point(s),
+                    None if n == 1 => trs[0].0.point(s),
+                    None => {
+                        let (x, y, th) = geom::pos_at(pcs, s);
+                        let o = (trs[0].0.off_at(s) + trs[1].0.off_at(s)) * 0.5 * net.k_at(y);
+                        [x - th.sin() * o, y + th.cos() * o, geom::height_at(vert, s)]
+                    }
                 }
-            };
-            let (px, py) = left_of(x, y, th, shift, scaled);
-            (px, py, geom::height_at(vert, s))
+            }
         };
         for only in tracks_out.iter().copied() {
-            let (x0, y0, z0) = point_at(only, ss[0]);
+            let ss = if busway {
+                render_chainages(pcs, vert)
+            } else {
+                match only {
+                    Some(t) => trs[t].0.chainages(0.0, len),
+                    None if n == 1 => trs[0].0.chainages(0.0, len),
+                    None => super::polylines::mid_chainages(&trs[0].0, &trs[1].0, 0.0, len),
+                }
+            };
+            if ss.len() < 2 {
+                continue;
+            }
+            let [x0, y0, z0] = point_at(only, ss[0]);
             let dist = if pts.len() >= 3 { (pts[pts.len() - 3] - x0).hypot(pts[pts.len() - 2] - y0) } else { f64::INFINITY };
             let dz = if pts.len() >= 3 { (pts[pts.len() - 1] - z0).abs() } else { f64::INFINITY };
             let same_pt = tracks_out.len() == 1 && dist < 1e-3 && dz < 1e-3;
@@ -769,7 +698,7 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> Drawn {
                     match only {
                         Some(_) => 0,
                         None if n == 1 => 0,
-                        None => (255.0 * ((off_at(0, s) - off_at(1, s)).abs() / TRACK_PITCH_M).clamp(0.0, 1.0)).round() as u8,
+                        None => (255.0 * ((trs[0].0.off_at(s) - trs[1].0.off_at(s)).abs() / TRACK_PITCH_M).clamp(0.0, 1.0)).round() as u8,
                     }
                 }
             };
@@ -784,8 +713,7 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> Drawn {
                 pts.extend([x0, y0, z0]);
             }
             for &s in &ss[1..] {
-                let (px, py, pz) = point_at(only, s);
-                pts.extend([px, py, pz]);
+                pts.extend(point_at(only, s));
             }
             for w in ss.windows(2) {
                 let mid = (w[0] + w[1]) * 0.5;
