@@ -536,6 +536,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6116 [P2] {L:map-look} {after:T-6112} Far out, every piece draws one track wide
   - Context: Her case b (11-30, 12-10): zoomed out, a quad or double should draw as narrow as a single. T-6112 makes widths count-free, but positions still differ, so at zoom 15 a blueprint quad stays wider than a double. Each track at its true offset times one spread(zoom). About 90 min, one look call. notes/T-6112-plan.md.
   - Goal: At far zooms every piece is drawn one track wide, and tracks part smoothly as she zooms in
+- T-6117 [P1] {L:map-look} Side-by-side lines swap order at medium and far zoom
+  - Context: Her 12-10 23:00 on 8800 (63322ce25, Tallinn): at medium and far zoom, yellow and teal near Kaupmehe swap sides back and forth though yellow only uses the bottom track; pink and blue near Toompuiestee swap though their paths are identical. Shots artifacts/trainworld/review/her-8800-2026-12-10/line-order-*.png; save Downloads/trainsworld-helsinki-day-105.save. Likely T-6077's stroke-based slots.
+  - Goal: Lines drawn side by side keep one order along a stretch unless their tracks really cross, at every zoom
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
@@ -600,8 +603,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P3] {L:track-simplify} {after:v0.5} Redesign multi-platform terminal and parallel-track lines post-0.5
   - Context: Anita 12-04: dropped phantom-service-line parallel-tracks UI for v0.5; revisit unifying Terminal multi-platform turns (2/3/4+ platforms) and parallel-track alternating paths into one clean system post-0.5.
   - Goal: Unified post-0.5 design where a single line's departures cleanly alternate across multiple platforms or parallel tracks without phantom service line hacks.
-- T-5489 [P3] {L:track-simplify} {after:0.5} Move off bundled centerlines to single-rail track primitives
-  - Context: Fable 2026-12-05 post-0.5 follow-up ({after:0.5}): move off bundled centerlines to single-rail primitives.
+- T-5489 [P4] {L:track-simplify} {after:0.5} Move off bundled centerlines to single-rail track primitives
+  - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
 - T-5499 [P3] {L:track-rework} Fix 4-track pair crossing, OneWayReach error, and stale undo UI
   - Context: App slice done: removed track leaves the selection bar and panel at the confirm. Left: the 4-track pair crossing and OneWayReach error in sim, after T-5414. Notes: notes/T-5499.md.
