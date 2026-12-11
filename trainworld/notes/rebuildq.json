@@ -2,6 +2,25 @@
   "world_cores": 4,
   "jobs": [
     {
+      "id": "t5933-move",
+      "task": "T-5933",
+      "what": "res-9 copies and pair files moved to data/built",
+      "kind": "check",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-5933/move.py",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "packs"
+      ],
+      "locks": "packs",
+      "backup": false,
+      "est_min": 1
+    },
+    {
       "id": "t2426-ferries",
       "task": "T-2426",
       "what": "the routed drives table built again with untagged ferries of 50 km or more as car ferries (Dalian - Yantai 925 -> 645 min, Algiers - Madrid 1644 -> 1546 min), every place re-searched",
@@ -3345,41 +3364,6 @@
       "when": "any",
       "est_min": 45,
       "note": "world data orch 23, 12-10 11:00: the NZ join's every-row market step rewrote market rows, not Japan's zone files (no tw_beta on disk); afterwards the Saturday / Sunday / average-day check on a resort-town pack (notes/T-6048.md)"
-    },
-    {
-      "id": "t5609-iq",
-      "task": "T-5609",
-      "what": "Iraq's 8 rows T-4656 parked (pop_vs_fua warn-only for census packs, akx's geometry fix, three relaxes) and Australia's 9 changed zone rows (T-4686), each with every other member of their joint units, built on today's code, one join for both and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "bag,bas,aln,kir,akx,arf,toz,aam,aas,afl,ahd,ahi,ahs,aht,aki,akl,akm,alh,alw,aly,amh,aqn,aqr,ard,asi,asm,azu,bcj,cmm,duo,erb,hlb,kal,mou,sqa,tke,tlf,zak,dbb,grs,gte,ppi,rop,tov,unn,why,wox,ade,bri,cer,frs,gol,grb,lab,mel,mtb,pom,sun,syd,tow,cis,cln,daw,lnc,mck,per,roc",
-        "--rebuild",
-        "T-5725",
-        "--retry-unchanged",
-        "12-10: the gate's commute floor is now 2 km (her call), so Whyalla's 2.74 km passes",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "when": "any",
-      "after": [
-        "t5609-iq-plan"
-      ],
-      "est_min": 240,
-      "note": "lifted 12-07 22:40 (maps-a4): state.pkl rebuilt 22:01 and checked, IRQ has 0 missing unit ids (artifacts/trainworld/review/state-pkl-check-2026-12-07.md); was held: T-5725 12-07 (maps-17 subagent): IRQ builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md) | T-5725 12-07: widened for res9 and batched (one join's overhead): Iraq's 38 rows (its 30 shipped too) and Australia's 22 (gte,ppi,rop,tov,unn,why,wox new, dbb and grs rebuilt, and the 13 shipped members of their two units; per, roc, cis, mck, daw, lnc, cln are in other groups and stay). Replaces t4686-au-build. Also rebuilds mel and cer on today's code (t4876-mel). Waits for state.pkl (Iraq's units). --rebuild backs up IQ, AU and the neighbours; exit 3 names the restore.py undo | world data orch 23 12-10 16:45: widened by cis cln daw lnc mck per roc (Australia's packs with no res-9 copy; the 15:41 rerun faulted at cis-mck-tov's undo); whole AU now"
     },
     {
       "id": "t6105-qld",
