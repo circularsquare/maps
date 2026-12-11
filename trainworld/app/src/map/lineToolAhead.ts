@@ -1,17 +1,19 @@
 // T-4147: the line tool's stop click drawn at the click. While the pointer is over a station of the line or one it could
 // take, its path once taken out or added is read (`clickPath`, T-4097: the worker's own toggle, read again after each
-// edit sent); a click on it then draws that path before the worker has applied the edit (its word follows a moment
-// later and replaces it). T-4170: with the line edits' other guesses from their op (game/editGuess.ts): a removed end
-// stop's path cut back, a line deleted, its colour, the panel's switches.
+// edit sent, queued through `pointerRead` so sweeping across stops never stacks worker reads); a click on it then draws
+// that path before the worker has applied the edit (its word follows a moment later and replaces it). T-4170: with the
+// line edits' other guesses from their op (game/editGuess.ts): a removed end stop's path cut back, a line deleted, its
+// colour, the panel's switches.
 
 import { stopsQueued, world } from "../game/world";
 import { editsSentCount, type Show } from "../game/pending";
 import type { EditOp } from "../workers/protocol";
 import { gameStamp, queryClock } from "../workers/clockClient";
+import { pointerRead } from "../workers/oneRead";
 import { edgesInStretches, edgesWithoutEnd, LINE_PATH_AHEAD } from "./lineAhead";
 import { live } from "./live";
 
-/** the last path read: the game and the count of edits sent when it was asked (the worker reads in message order, so it
+/** the last path read: the game and the count of edits sent when it was posted (the worker reads in message order, so it
  * is of the model those edits left), so a click after any later edit draws nothing from it */
 const read = { game: -1, after: -1, line: -1, station: -1, edges: null as number[] | null, tier: -1, at: -1 };
 const readFor = (line: number, station: number) => read.game === gameStamp.peek() && read.after === editsSentCount() && read.line === line && read.station === station;
@@ -19,16 +21,19 @@ const readFor = (line: number, station: number) => read.game === gameStamp.peek(
 /** The pointer is over `station`'s marker while line `line` is edited. */
 export function hoverStop(line: number, station: number, landed?: () => void) {
   if (readFor(line, station)) return;
-  const game = gameStamp.peek(), after = editsSentCount();
-  Object.assign(read, { game, after, line, station, edges: null, tier: -1, at: -1 });
-  void queryClock({ what: "clickPath", line, station }).then((d) => {
-    if (read.game === game && read.after === after && read.line === line && read.station === station) {
-      read.tier = d && d.length >= 2 ? d[0] : -1;
-      read.at = d && d.length >= 2 ? d[1] : -1;
-      read.edges = d && d.length > 2 ? Array.from(d.subarray(2)) : null;
-      landed?.();
-    }
-  });
+  pointerRead.ask(() => {
+    if (readFor(line, station)) return;
+    const game = gameStamp.peek(), after = editsSentCount();
+    Object.assign(read, { game, after, line, station, edges: null, tier: -1, at: -1 });
+    return queryClock({ what: "clickPath", line, station }).then((d) => {
+      if (read.game === game && read.after === after && read.line === line && read.station === station) {
+        read.tier = d && d.length >= 2 ? d[0] : -1;
+        read.at = d && d.length >= 2 ? d[1] : -1;
+        read.edges = d && d.length > 2 ? Array.from(d.subarray(2)) : null;
+        landed?.();
+      }
+    });
+  }, "map");
 }
 
 /** Dry-run `[tier, reversalNode]` for the hovered station, or null when unavailable or unused (-1). */

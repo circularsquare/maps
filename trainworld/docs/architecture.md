@@ -488,7 +488,9 @@ Web first, so it can be shared as a link.
   asks on a timer or on every world joins it) waits on the page: one such repeat is in the worker at
   a time, and after each answer the next waits twice the worker's own time for it (at most 3 s), so repeats take at
   most a third of the worker. A panel's first ask since it opened or changed target (`fresh`, `useFirstAsk`, T-5631)
-  goes at once, whichever panel was open before; its later asks are repeats, answered yet or not. The target for
+  goes at once, whichever panel was open before; its later asks are repeats, answered yet or not. Reads asked as the
+  pointer moves (`clickPath`, `platformReach`, `orderGap`) share one slot (`pointerRead`, `workers/oneRead.ts`): one in
+  the worker, the newest waiting on the page, so an edit waits behind at most one of them. The target for
   anything new that the worker answers again and again, or runs on its own clock, is under
   about 0.2 s on the biggest saves (the 2,647-station save in notes/T-3801.md), or split so edits can come between
   its parts. The hour turning sends only what is new, the next hour's slice, its trips and its boarding hour a task

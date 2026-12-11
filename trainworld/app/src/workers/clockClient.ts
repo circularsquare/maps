@@ -120,7 +120,7 @@ const GROUND_POLLS = new Set<ClockQ["what"]>(["blueprintQuote", "lineCost"]);
 const POLL_REST = 2;
 const POLL_REST_MAX_MS = 3000;
 /** a read unanswered this long, ms, no longer counts as queued (a worker that never answers holds no read for ever) */
-const POLL_LOST_MS = 10000;
+export const POLL_LOST_MS = 10000;
 /** T-4142: track preview pacing (as POLL_REST above): idle previews wait at most one frame between starts;
  * while trips calculate (`demandUpdating`), the worker rests at least PREVIEW_CALC_MIN_MS and
  * PREVIEW_CALC_REST times the preview's own time (capped at PREVIEW_CALC_MAX_MS), keeping clock.worker

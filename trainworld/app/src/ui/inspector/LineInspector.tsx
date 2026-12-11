@@ -34,6 +34,7 @@ const BROKEN_TEXT: Record<BrokenReason, MessageKey> = {
   noLap: "lineInspector.brokenNoLap",
 };
 import { gameStamp, queryClock } from "../../workers/clockClient";
+import { pointerRead } from "../../workers/oneRead";
 import { HELD_COL, HELD_STRIDE } from "../../workers/infoRows";
 import { shown as pendingShown } from "../../game/pending";
 import { noteHeadwayLimits, edit, linesAt, say, stationNames, stationsById, stationsByNum, stepLineCars, pendingCars, world, linesById, linesByNum, queueStopEdit, rowCount, fleetOf, lineIndicesAt } from "../../game/world";
@@ -726,24 +727,20 @@ function RailLineInspector({ id }: { id: string }) {
     if (!canDrag || e.button !== 0 || (e.target as Element | null)?.closest?.(".stop-hit, button")) return;
     if (loopEnds && (from === 0 || from === nStops - 1)) return;
     const x0 = e.clientX, y0 = e.clientY, touch = e.pointerType === "touch", pid = e.pointerId;
-    let on = false, done = false, gap = from, inFlight = false;
+    let on = false, done = false, gap = from;
     const gaps: (number | undefined)[] = [];
-    // At most one `orderGap` in flight per drag so a fast drag never queues dry runs ahead of the drop.
+    // At most one `orderGap` in flight so a fast drag never queues dry runs ahead of the drop.
     const ask = (g: number) => {
-      if (done || inFlight || g === from || g === from + 1 || gaps[g] !== undefined) return;
-      inFlight = true;
-      void queryClock({ what: "orderGap", line: l.num, from, gap: g }).then((d) => {
-        inFlight = false;
-        if (done) return;
-        if (d && d.length > 0) {
-          gaps[g] = d[0];
-          setDrag({ from, gap, gaps: gaps.slice() });
-        }
-        if (gap !== g) ask(gap);
-      }).catch(() => {
-        inFlight = false;
-        if (!done && gap !== g) ask(gap);
-      });
+      pointerRead.ask(() => {
+        if (done || g === from || g === from + 1 || gaps[g] !== undefined) return;
+        return queryClock({ what: "orderGap", line: l.num, from, gap: g }).then((d) => {
+          if (done) return;
+          if (d && d.length > 0) {
+            gaps[g] = d[0];
+            setDrag({ from, gap, gaps: gaps.slice() });
+          }
+        });
+      }, "orderGap");
     };
     const start = () => {
       if (on || done) return;
@@ -778,6 +775,7 @@ function RailLineInspector({ id }: { id: string }) {
     const end = (u: PointerEvent | KeyboardEvent) => {
       if ("pointerId" in u && u.pointerId !== pid) return;
       done = true;
+      pointerRead.drop("orderGap");
       cancelHold();
       removeEventListener("pointermove", move);
       removeEventListener("pointerup", end);
