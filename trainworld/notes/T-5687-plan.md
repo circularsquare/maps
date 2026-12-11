@@ -1,5 +1,43 @@
 # T-5687 plan: delete the rest of the stop router
 
+**Her 12-10 call replaced the D5 row** ("it might be simpler and more consistent to just not run the line at all"):
+a line runs only when its whole plan is built; otherwise it is Planned, as a line wholly on blueprint track is today.
+`part_back`, `part_cycle` and the D5 row are out of this plan. Where a section below still names them, this block wins:
+- **Changes, cycle.rs:** no `free_ends`, no `part_cycle`; only `fixture_path` (test only) is new. Where the Neon check
+  pointed `t3952` at `part_cycle`, it reads `CycleInput::route` on a two-stop line instead.
+- **Changes, paths.rs:** `line_stretch_with_back`, `part_back`, `StoredBack`, `stored_back` go; `stop_places` goes
+  if nothing else reads it. `line_stretch` and `stretch_runs_once` become "the whole plan when `line_constructed`,
+  else None" (their readers keep compiling; the `part` branches behind them die, see the follow-up).
+- **Changes, runs.rs:** none (no alignment needed).
+- **service/build.rs `build_line`:** the T-3474 branch (build.rs:328-335) goes: `build_on(net, l, None,
+  net.line_constructed(l), net.back_run(l))`. A line not wholly built previews, `running` false.
+- **Docs:** no D5 row. track-rules.md gets one rule row instead: "A rail line runs only when all its track,
+  stations and platforms are built; until then it is planned." Code `service/build.rs` `build_line`; check the
+  restated `a_wholly_planned_line_previews_its_plan_without_running` (tests.rs:401). track-and-service.md :2312 and
+  the T-3474 paragraph say the same. SPEC.md's sentence on partly built lines, if any (grep "partly built").
+- **Restated tests** (each now shows "not wholly built: Planned, not running; after Construct: running"):
+  `t5870_whole_outward_built_blueprint_return_keeps_part_back` (polylines_tests.rs:837),
+  `a_built_arc_of_a_planned_loop_runs_both_ways` (tests.rs:373), `a_partly_built_one_way_stretch_never_returns_over_unbuilt_track`
+  (tests.rs:411), `t4036_terminus_at_anchor_as_split` and `t4036_reads_of_a_line_ending_at_anchor_as_split`
+  (derived_route_tests.rs:60, :97, if their lines are not wholly built), and every other test reading `line_stretch`
+  or `ls.part` (7 test files: grep). `upkeep_of_a_ten_km_line_and_its_shares` (tests/ground_tests.rs:230): line 2 is
+  on built track with a planned turnback crossover, so it no longer runs until that crossover is built; construct it
+  in the test (`construct_all` after line 2) and keep the share figures; if they move, stop and report.
+- **Must hold:** t5531's running counts on her real NYC and Tallinn saves. Record before and after; a line that
+  goes from running to Planned is reported by id (it was running a built part).
+- **What the player will see** (replaces that section's first sentences): a line runs only once everything it uses
+  is built. Extending a running line onto planned track stops the whole line (no trains, no riders, "Planned" in
+  the Lines tab) until Construct; before, its built part kept running. A line whose turnback crossovers stay planned
+  (not enough cash when stop editing ends) does not run. Changelog item, area lines: "A line runs only once all its
+  track and stations are built; a partly built line waits for Construct." No new strings (the Planned label and the
+  Construct button already show for such lines: LinesTab.tsx:45, LineInspector.tsx:1062).
+- **Follow-up, its own task (not this landing):** delete the partly built model behind it: `Stretch`, `LineSvc.part`
+  and its readers (service.rs:460, spacing.rs:186, wasm/kept.rs:293, :405, wasm/money.rs:397, wasm/snapshot.rs:369,
+  :385, wasm.rs:670), and the app's `planStops` / `stopStart` handling (28 files: LineInspector, GroupInspector,
+  exactRows, quotes, stopEdits). Delete, about 100 minutes, Neon. What it gives: no dead branches; a player sees nothing.
+- **Estimate:** about **115 minutes** (the router delete about 95 with no part search; the build_line change, row and
+  about seven restated tests about 20). Neon, the usual Opus review. One landing.
+
 **Neon check folded (orchestrator 18, 12-10; notes/T-5687-check.md, PASS WITH FIXES):** every gap in its section 5 is part of this plan: the three tests whose `fixture_path` would get `None` (lanes_tests `t3952` -> `part_cycle`; gap_pass_tests and the tests.rs `line_data` callers before `cycle_line` -> `plain_cycle`; oneleg_tests `t3651` builds `first` and `bad` from `l`'s own paths), the comment and string hits `gates.mjs --deletes` would flag (plats_tests, lanes_parity's timing label, exact_tests), `line_stretch_with_back` passing `a..=b` and the sliced `RunStop`s to `part_back`, and free-end steps onto `cycle_starts(n)` setting `rev = false` in `Pass::search`. The D5 row (part-built lines turning back without a crossover) is ask a-2026-12-10-13; build it as written, and the landing waits only on that row's wording if she says otherwise.
 
 Written 12-10 against master e67c905ae, **assuming T-5683 has landed as its plan says** (notes/T-5683-plan.md, tree
@@ -18,18 +56,11 @@ fallback), that remainder goes here too. Landing 9 of notes/T-5537-reslice.md; c
 - **Load passes:** a loop that runs once goes through `CycleInput::on_track` like every other line. The `once`
   branch and its `route_hops` call go; `CycleInput::of` already routes one-way and balloon loops (`line_runs_once`).
   The `!net.cycle_lenient` guard is always true there (both run after `mend_old_cycles` closes the window), so it goes too.
-- **Part-built returns (the T-5877 hand-over).** Steps 1 and 2 of `part_back` (a built slice of the stored return,
-  the partner tracks) give an *open* return: the train changes track at the stretch's two ends for free, with no
-  crossover. Step 3 does the same with the hop search. `route_cycle` can't, because on double track with no built
-  crossover at the far stop no closed cycle exists (t5870, upkeep, t4036). So step 3 asks the router for the same
-  open return: a part search (`Network::part_cycle`, new) is an ordinary open-line search whose two run ends may
-  also leave on any entry out of that stop (`cycle_starts`), at the turnaround the run end stands anyway. Only
-  `part_back` calls it; `route_cycle` is unchanged. This keeps today's behaviour and writes the free end turn down
-  as a divergence row (below), so all three steps follow one stated rule.
-- **Why nothing simpler:** dropping step 3 (or making parts physical) stops parts running that run today, in her
-  own layouts too (T-5870); that is her rule call (Ask below). Slicing a closed cycle's run 1 was tried in T-5877
-  and can't work (the crossover lies between the last two stops). Storing a part's return means a rewrite at every
-  construction step (T-5669 chose reading).
+- **Part-built lines (her 12-10 call, top block).** All three steps of `part_back` gave an open return: trains
+  switched track at a built stretch's ends with no crossover. Now a line runs only when `line_constructed` holds, so
+  every running line's return is its stored cycle, written by the one router. The part search, the open return and
+  `part_back` all go, and so does the fifth reader of the hop search.
+- **Why nothing simpler:** this is the simplest form: one test (`line_constructed`) decides whether a line runs.
 - **`line_ones` and `line_plats` stay** (the task's Context listed them; checked against the code). They are no
   longer the hop search's caches: `line_plats` is read by the one router's platform lean on every stop arrival
   (`Pass::stops` -> `aimed_platform` -> every line's `line_plats`, platgoal.rs:287), and both feed `match_run`,
@@ -173,6 +204,6 @@ the old search could give it a path ending on a different track from the one it 
   (3a29f35b6, 12-10, after T-5486 0c7446b6f), and T-5877 (a3f960d93) and T-6024 (c9f0a97fc) too: nothing else waits.
   T-6082 (t6082) edits wasm/exact_tests.rs: rebase only. T-5919 waits on this one.
 
-Ask Anita: when part of a line is built, the game already runs that part even where the crossover its trains need to turn back at the last built station isn't built yet (they switch tracks there as if it were). I'm keeping that and writing it down as a rule. Should such a part instead wait until a crossover there is built, as real track would need? I'd keep it.
+Answered 12-10 (see the top block): a line not wholly built doesn't run.
 
 VERDICT: simplest
