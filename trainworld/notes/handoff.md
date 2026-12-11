@@ -1,20 +1,21 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 3ba574e3-d8fa-47be-86a1-7740d0117a59, name trainworld orchestrator 20 (was "standby: trainworld A"), account 1, since 2026-12-10 20:23
-Updated: 2026-12-10 21:05
+Updated: 2026-12-10 22:10
 
 ## Next (what is true now; rewritten in place, history is in git)
-Running, one line per worker (stage), 21:05:
-- t5687 (Neon, T-5687, delete the rest of the stop router; a partly built line is Planned until Construct, her 12-10 yes): Code written (r-286a94e6, -1331 lines); Opus review PASS (artifacts/trainworld/claude-reviews/t5687-code-written.md: fix finding 1, report finding 2's moved upkeep figures); resumed 20:50 to fix, run full tests and gates, report. Landing after.
-- t6080 (Neon, T-6080 landing 2: arrows when placing + copy-when-laid): started 20:42, brief artifacts/trainworld/scratch/orchestrator/brief-t6080.md; i18n json left out of --files (t6067 held them; additive). Opus review at Code written.
-- T-6081 (L2 quad rejoin): brief ready (artifacts/trainworld/scratch/orchestrator/brief-t6081.md); launch after T-6067 lands (shares net.rs Issue, wasm.rs issue_kind, copy.rs named, issues.ts). --files: sim/src/track/net/conns.rs#bundle_pick#nearest_pairs, sim/src/track/wasm/route.rs#end_target_offs#bundle_ends#route_op, net.rs#Issue, wasm.rs#issue_kind, wasm/copy.rs#named, app/src/game/issues.ts#*.
-- T-6104 plan and Neon check pass (notes/T-6104-plan.md, -check.md; Neon builder, ~35 min); on Up next, launches once the plan is committed (after orchestrator 18's landings).
-- T-6092 plan fixed for its check's gaps (notes/T-6092-plan.md; Neon, ~25 min); on Up next, same wait for the commit.
+Running, one line per worker (stage), 22:10:
+- t6080 (Neon, T-6080 landing 2: arrows + copy-when-laid): Opus review FAIL (artifacts/trainworld/claude-reviews/t6080-review.md); resumed to fix findings 1, 2, 5, 6, the string 'runs both ways', and finding 3 by notes/T-6080-design3.md (Network::carried_ways; also covers T-6108's L1 shapes: t5186 part 2 quad, 3+ off a reversed double). Then a second Opus look at what changed, and land. Ack a-2026-12-10-24 (copy rule) filed.
+- t6081 (Neon, T-6081 L2 quad rejoin): Code-written review FAIL (artifacts/trainworld/claude-reviews/t6081-code-written.md: pointer can't pick the window, T-5186 zip lost at non-loose nodes, no badge on 2+ opposite joins). Design round running (Opus helper design-t6081, writes the top of notes/T-6081-plan.md); then resume t6081 with it (a failed approach: no code run before the design).
+- t5862 (Neon, T-5862 landing B, delete slot stations): started 21:18; Opus review at Code written.
+- T-6108 plan written (two landings; L1 folded into T-6080's design3), Neon check running -> notes/T-6108-check.md; commit plan + check, then Up next once T-6080 lands.
 - t5779: world data's.
+- Landed tonight by orchestrator 20: T-5687, T-6092 (cores.py by hand, 34cef941e), T-6104, T-6109. T-5537 closed (last stage). T-5900 closed: her 12-10 22:00 "lets skip it" (no 0.4.7.3; built backport kept in tree t5900 until 0.5 ships, then release the tree).
 
 1. **8800 rebuilt at 63322ce25** (T-6082 and T-6067 in), save level 13: a save made there may not load if T-6082 is reverted. What she'll look for: white stop candidates (T-5683), loop stop order (T-6073), turnback flicker (T-6088, her check closes it), line slots (T-6077), the Bastioni switch at node 419 (T-6098), stations on blueprint (T-6099), the station notices (T-6067), the click wording. If stop candidates are still grey, or the exact-mode arrows' grey doesn't match what a click does, file a task (her 12-10: cheap, not exact) and ask for her save.
-2. **Track, in order:** T-5862 (landing B; drop PlatformsAt from its --files) when t5687 lands (three track stages at once at most; the watch keeps offering it earlier: hold). Then T-6108 (3+ track on the double's rule, her yes) after T-6080, T-6069. T-6107 (dead part-built model) after T-5687. T-6094 re-check on her save (T-6082 is in). Beside track: the owed bench builder once landings are quiet. Shift right click on a copied AA double giving one track each way is fine (her 12-10 20:40). T-5885 (below) not urgent.
-3. **Owed:** one Sonnet bench builder (bench_hold): edit_bench + perf_bench NYC for T-6076, T-6079, T-6077, T-6078, T-5683; older: T-5971, T-5854, T-5875 edit_bench, T-5854 and T-5958 perf_bench. T-6092 (reused pids) unstarted, P2.
+2. **Up next:** T-6107 (structural: LineSvc field; starts when a track slot frees, three track stages at most), T-6070 (structural: Network field; shares save.rs/store.rs with t5862, so after T-5862 lands; builder looks for her island end in docs/test-scenes.md "Her saves" first). Then T-6110 after T-6107, T-6108 after T-6080, T-6069 (Direction view: needs a design and her look), T-6094 re-check on her save. Beside track: the owed bench builder once landings are quiet. T-5885 (below) not urgent. T-5548 is world data's (demand fit).
+3. **Owed:** one Sonnet bench builder (bench_hold): edit_bench + perf_bench NYC for T-6076, T-6079, T-6077, T-6078, T-5683; older: T-5971, T-5854, T-5875 edit_bench, T-5854 and T-5958 perf_bench. Note from T-6108's plan: perf_bench's NYC save is below body level 14, so once T-6108 lands every bench load pays its one-time load step.
+6. **0.5 timing:** she expects 0.5 within days; my read to her (12-10 22:00) was 3-5 days: about 13 open track tasks not after 0.5, plus her playtest of the direction rework, plus release prep.
 4. Since T-6103, finish and reports.py read refuse while a report's Ask Anita line is unfiled: file it, then asks.py answer.
 5. Trees made before 18:00 may lack the `test:ts` script (T-6097).
 
