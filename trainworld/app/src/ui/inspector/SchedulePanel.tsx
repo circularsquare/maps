@@ -20,6 +20,7 @@ import { ask, display, setDisplay } from "../../game/ui";
 import { edit, linesById, linesByNum, noteHeadwayLimits, rowCount, rowHeadwayShown, rowTrainsShown, setPeriods, stationsById, stopLabel, stopsById, world } from "../../game/world";
 import { headwaySet } from "../../game/format";
 import { t, tList, tNumber, tRich } from "../../i18n";
+import { tipKeys } from "../tip";
 import { queryClock } from "../../workers/clockClient";
 import { GroupPill } from "../GroupPill";
 import { useModalDialog, useOutsideClose } from "../Modal";
@@ -397,7 +398,7 @@ function Frame({ label, title, mode, actions, word, cls, children }: { label: st
           <h2>{title}<span class="sp-word">{word ?? t("schedulePanel.schedule")}</span></h2>
           {mode}
           {actions}
-          <button class="btn icon sp-close" autofocus aria-label={t("modal.close")} data-tip={t("modal.closeTip")} onClick={close}><Icon.cross /></button>
+          <button class="btn icon sp-close" autofocus aria-label={t("modal.close")} data-tip={tipKeys(t("modal.closeTip"))} onClick={close}><Icon.cross /></button>
         </div>
         {children}
       </div>

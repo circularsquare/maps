@@ -38,6 +38,7 @@ import { Money } from "./MoneyText";
 import { gameSeconds, playedText } from "../game/gameTime";
 import { NewGameSheet } from "./NewGame";
 import { t, tDate, tList } from "../i18n";
+import { tipKeys } from "./tip";
 import { openFailText } from "../game/openFailures";
 import { tPlace } from "../i18n/places";
 import { composing } from "../game/keys";
@@ -220,7 +221,7 @@ function SlotActions({ slot, playing, writable, copying, onCopy, onDelete }: { s
         <button class="btn icon save-copy" data-tip={t("savesPanel.copyTip")} aria-label={t("savesPanel.copy")} disabled={copying} onClick={onCopy}><Icon.copy /></button>
         <button class="btn icon save-download" data-tip={t("savesPanel.download")} aria-label={t("savesPanel.download")} onClick={exportGame}><Icon.download /></button>
         <button class="btn icon save-delete" data-tip={t("savesPanel.delete")} aria-label={t("savesPanel.delete")} onClick={onDelete}><Icon.bin /></button>
-        <button class="btn text save-now" data-tip={saveTip} onClick={() => manageSaveSlot("save")}>{t("savesPanel.save")}</button>
+        <button class="btn text save-now" data-tip={tipKeys(saveTip)} onClick={() => manageSaveSlot("save")}>{t("savesPanel.save")}</button>
       </> : <>
         <button class="btn icon save-download" data-tip={t("savesPanel.download")} aria-label={t("savesPanel.download")}
           onClick={async () => { setMsg(""); if (!await exportSlot(slot)) setMsg(t("savesPanel.readFailed")); }}><Icon.download /></button>
@@ -271,7 +272,7 @@ function ViewCard({ slot, now }: { slot: SaveSlot; now: number }) {
       <div class="save-versions"><div class="save-foot">
         <div class="save-actions">
           <button class="btn icon save-download" data-tip={t("savesPanel.download")} aria-label={t("savesPanel.download")} onClick={exportGame}><Icon.download /></button>
-          <button class="btn text save-now" data-tip={t("savesPanel.viewSaveTip")} onClick={() => manageSaveSlot("save")}>{t("savesPanel.save")}</button>
+          <button class="btn text save-now" data-tip={tipKeys(t("savesPanel.viewSaveTip"))} onClick={() => manageSaveSlot("save")}>{t("savesPanel.save")}</button>
         </div>
       </div></div>
     </li>

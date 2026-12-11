@@ -16,6 +16,7 @@ import { roundTo } from "../game/currency";
 import { canUndoFares, changeFares, undo } from "../game/fareUndo";
 import { playBuild } from "../map/buildSound";
 import { t, tNumber, tRich } from "../i18n";
+import { tipKeys } from "./tip";
 import { Icon, Stepper, TypedValue } from "./widgets";
 
 /** T-1277: the graph shows the curve as charged where the player is looking (times that country's
@@ -87,7 +88,7 @@ export function FareButtons({ nodes }: { nodes: FareNode[] }) {
   const span = spanOf(nodes, kpu);
   return (
     <span class="fg-buttons">
-      <button class="btn icon" aria-label={t("fareGraph.undoLabel")} data-tip={t("fareGraph.undoTip")} disabled={!canUndoFares.value} onClick={() => void undo()}>
+      <button class="btn icon" aria-label={t("fareGraph.undoLabel")} data-tip={tipKeys(t("fareGraph.undoTip"))} disabled={!canUndoFares.value} onClick={() => void undo()}>
         <Icon.undo />
       </button>
       <span class="group">

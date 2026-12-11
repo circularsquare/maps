@@ -5,6 +5,7 @@ import type { ComponentChildren, RefObject, TargetedMouseEvent, TargetedPointerE
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { Icon } from "./widgets";
 import { t } from "../i18n";
+import { tipKeys } from "./tip";
 import { composing } from "../game/keys";
 
 function outsideDialog(e: { target: EventTarget | null; currentTarget: HTMLDialogElement; clientX: number; clientY: number }): boolean {
@@ -60,7 +61,7 @@ export function Modal({ open, onClose, title, cls = "", head, children }: { open
       <div class="saves-head">
         <h2>{title}</h2>
         {head}
-        <button class="btn icon" autofocus aria-label={t("modal.close")} data-tip={t("modal.closeTip")} onClick={onClose}><Icon.cross /></button>
+        <button class="btn icon" autofocus aria-label={t("modal.close")} data-tip={tipKeys(t("modal.closeTip"))} onClick={onClose}><Icon.cross /></button>
       </div>
       {children}
     </div>

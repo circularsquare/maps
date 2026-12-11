@@ -10,6 +10,7 @@ import { rightHand } from "../game/world";
 import { snapRealTram, snapStreets, type TrackType } from "../game/ui";
 import { levelKeyName } from "./toolKeys";
 import { t, tNumber } from "../i18n";
+import { tipKeys } from "./tip";
 
 // SPEC 6.4. A display copy: the track model (sim/src/track/params.rs) owns the real price list;
 // cargo tests assert these match `params.rs`.
@@ -49,5 +50,5 @@ export function upkeepAt(l: Level, t: TrackType, m: MoneyState | null, tracks = 
 /** A level button's hover: "Viaduct (Shift+3)", "1.0x cost, $75M per km", "1.0x upkeep". */
 export function levelTip(l: Level, tt: TrackType, m: MoneyState | null, tracks = 2, ways?: readonly number[]): string {
   const key = levelKeyName(l);
-  return [key ? `${levelName(l)} (${key})` : levelName(l), t("trackPrice.cost", { mult: multText(l, tt, tracks, ways), price: millions(unitPrice(l, tt, tracks, ways)), unit: distUnit() }), upkeepAt(l, tt, m, tracks)].filter(Boolean).join("\n");
+  return [key ? tipKeys(`${levelName(l)} (${key})`) : levelName(l), t("trackPrice.cost", { mult: multText(l, tt, tracks, ways), price: millions(unitPrice(l, tt, tracks, ways)), unit: distUnit() }), upkeepAt(l, tt, m, tracks)].filter(Boolean).join("\n");
 }

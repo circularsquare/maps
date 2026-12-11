@@ -168,9 +168,12 @@ function fitStrips(tag: HTMLElement) {
   }
 }
 
-/** T-1835 (T-4327: full-width brackets too, as ja and zh write them): a key named in brackets at the end of a hover's name, "Track (T)", "Build (Shift+1)",
- * "Keep placing (Caps Lock)", is lettered in the theme's accent, the brackets and all faded as a hint (T-2157). */
-const KEY_HINT = /([(（])((?:Ctrl\+|Shift\+)?(?:[A-Z0-9/,.+=-]|Esc|Enter|Delete|Space|Backspace|Caps Lock|Tab)|\/ or Ctrl\+F)([)）])/;
+/** T-1835 (T-4327: full-width brackets too, as ja and zh write them): a key named in brackets in the game's own hover text, "Track (T)", "Build (Shift+1)",
+ * "Keep placing (Caps Lock)", is lettered in the theme's accent, the brackets and all faded as a hint (T-2157).
+ * T-6151: only where `tipKeys` marked it, so a name a player typed ("to Beacon Hill (S)") or a count in brackets is shown as written. */
+const KEY_HINTS = /[(（](?:(?:Ctrl\+|Shift\+)?(?:[A-Z0-9/,.+=-]|Esc|Enter|Delete|Space|Backspace|Caps Lock|Tab)|\/ or Ctrl\+F)[)）]/g;
+export const tipKeys = (text: string) => text.replace(KEY_HINTS, "\u0012$&\u0013");
+const KEY_HINT = /\u0012([(（])([^\u0013]*)([)）])\u0013/;
 /** T-1851: a negative amount of money in a hover ("−$1.2M", the minus `money()` writes) is red, as in the panels. */
 const NEG_MONEY = /(−\$[\d.,]+[KMBT]?)/;
 function appendText(d: HTMLElement, text: string) {
@@ -185,7 +188,7 @@ function appendText(d: HTMLElement, text: string) {
   }
 }
 /** T-2863: a phone or tablet has no keys, so the hints go (and the space before each) */
-const KEY_HINT_GONE = new RegExp(" ?" + KEY_HINT.source, "g");
+const KEY_HINT_GONE = / ?\u0012[^\u0013]*\u0013/g;
 function appendWithKeys(d: HTMLElement, text: string) {
   if (mobileDevice()) text = text.replace(KEY_HINT_GONE, "");
   const parts = text.split(KEY_HINT);

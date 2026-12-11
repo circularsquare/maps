@@ -28,6 +28,7 @@ import { CommunityButton } from "./Community";
 import { PurposeSelect } from "./DemandSelector";
 import { FeedbackButton } from "./FeedbackPanel";
 import { t, tDuration, tNumber, type MessageKey } from "../i18n";
+import { tipKeys } from "./tip";
 import { LanguageSelect } from "./LanguageSelect";
 import { SideRow } from "./SideSwitch";
 import { SettingsSearch } from "./SettingsSearch";
@@ -68,7 +69,7 @@ export function SettingsTab() {
       <SettingsSearch list={list} />
       <div class="settings-list" ref={list}>
       <div class="settings-top">
-        <button class={"btn icon help-open" + (helpOpen.value ? " on" : "")} data-tip={mobileDevice() ? t("help.name") : t("dock.tabTip", { name: t("help.name"), key: HELP_KEY })} aria-label={t("help.name")} aria-pressed={helpOpen.value} onClick={() => (helpOpen.value = !helpOpen.peek())}>
+        <button class={"btn icon help-open" + (helpOpen.value ? " on" : "")} data-tip={mobileDevice() ? t("help.name") : tipKeys(t("dock.tabTip", { name: t("help.name"), key: HELP_KEY }))} aria-label={t("help.name")} aria-pressed={helpOpen.value} onClick={() => (helpOpen.value = !helpOpen.peek())}>
           <Icon.question />
         </button>
         <CommunityButton settings />

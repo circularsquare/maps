@@ -24,6 +24,7 @@ import { sortLines } from "../../game/placeLineOrder";
 import { vehicleCars, vehicleOf } from "../../game/vehicle";
 import { linesByNum, namedBusStops, stationNames, stationsById, world } from "../../game/world";
 import { t, tNumber } from "../../i18n";
+import { tipKeys } from "../tip";
 import { live } from "../../map/live";
 import { locateStation } from "../locate";
 import { useModalDialog, useOutsideClose } from "../Modal";
@@ -874,7 +875,7 @@ function CrowdingDialog({ w, l, st, shown }: { w: WorldView; l: LineInput; st: L
             class="btn icon sp-close"
             autofocus
             aria-label={t("modal.close")}
-            data-tip={t("modal.closeTip")}
+            data-tip={tipKeys(t("modal.closeTip"))}
             onClick={close}
           >
             <Icon.cross />

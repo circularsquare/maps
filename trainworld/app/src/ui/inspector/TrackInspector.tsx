@@ -4,6 +4,7 @@
 import { distance, levelLabel, money, speed, upkeepText } from "../../game/format";
 import { selection, tool } from "../../game/ui";
 import { t, tSeries } from "../../i18n";
+import { tipKeys } from "../tip";
 import { world } from "../../game/world";
 import { sortLines } from "../../game/placeLineOrder";
 import { createLine } from "../../game/lineActions";
@@ -92,7 +93,7 @@ function LinesHere({ e, lines }: { e?: TrackEdge; lines: readonly LineInput[] })
         {t("trackInspector.linesHere")}
         {e && lines.length === 0 && (
           <span class="right">
-            <button class="btn icon" data-tip={t("trackInspector.newLineTip")} aria-label={t("trackInspector.newLine")} onClick={() => void createLine(e)}><Icon.plus /></button>
+            <button class="btn icon" data-tip={tipKeys(t("trackInspector.newLineTip"))} aria-label={t("trackInspector.newLine")} onClick={() => void createLine(e)}><Icon.plus /></button>
           </span>
         )}
       </div>

@@ -19,6 +19,7 @@ import { DiagramTopLeft } from "./DiagramButton";
 import { live, mapBearing } from "../map/live";
 import { DEMAND_KEY } from "./toolKeys";
 import { t, tNumber, type MessageKey } from "../i18n";
+import { tipKeys } from "./tip";
 import { tPlace } from "../i18n/places";
 
 /** The map's upper left: the demand buttons with the status tag to their right (T-349), and under
@@ -101,7 +102,7 @@ export function DemandSelector() {
     <FoldCell row="bubbles" />
     {([ ["none", "demandSelector.none"], ["home", "demandSelector.homes"], ["work", "demandSelector.destinations"], ["both", "demandSelector.total"] ] as const).map(([value, label]) =>
       <button type="button" class={`btn${selected === value ? " on" : ""}${!ready && value !== "none" ? " demand-pending" : ""}`} aria-pressed={selected === value} data-guide={value === "work" ? "destinations" : undefined}
-        aria-disabled={!ready && value !== "none"} data-tip={!ready && value !== "none" ? pending : t(KEYED[value], { key: KEY })}
+        aria-disabled={!ready && value !== "none"} data-tip={!ready && value !== "none" ? pending : tipKeys(t(KEYED[value], { key: KEY }))}
         onClick={() => {
           if (!ready && value !== "none") return;
           showEnd(value);

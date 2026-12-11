@@ -22,6 +22,7 @@ import { setFareByCity, setFareRef, world } from "../game/world";
 import { currencySpec, fromShown, price, priceTyped, toShown, unitMetres, unitShort } from "../game/format";
 import { playBuild } from "../map/buildSound";
 import { t, tCountry, tNumber, tRich } from "../i18n";
+import { tipKeys } from "./tip";
 import type { StationInput } from "../game/types";
 import { useModalDialog, useOutsideClose } from "./Modal";
 import { advancedFares, fareAdding, FareButtons, FareGraph, FareNodeRows } from "./FareGraph";
@@ -218,7 +219,7 @@ function Panel({ start }: { start: string }) {
       <div class="saves-inner">
         <div class="saves-head sp-title">
           <h2>{t("advancedFares.title")}</h2>
-          <button class="btn icon sp-close" autofocus aria-label={t("modal.close")} data-tip={t("modal.closeTip")} onClick={close}><Icon.cross /></button>
+          <button class="btn icon sp-close" autofocus aria-label={t("modal.close")} data-tip={tipKeys(t("modal.closeTip"))} onClick={close}><Icon.cross /></button>
         </div>
         <div class="af-tools">
           <span class="af-country">{tRich("advancedFares.faresIn", {

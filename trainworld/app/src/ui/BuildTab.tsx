@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { GEAR_MODES, modeChecked, modeShown, setModeChecked, SHOW_MODES_GEAR } from "../game/modes";
 import { tool } from "../game/ui";
 import { t } from "../i18n";
+import { tipKeys } from "./tip";
 import { Icon } from "./widgets";
 import { BlueprintControls, BlueprintPick } from "./Blueprint";
 import { BUS_KEY, FERRY_KEY, pickTool, TOOLS } from "./toolKeys";
@@ -60,7 +61,7 @@ export function BuildTab() {
       <div class="build-options">
         <div class="group tool-pick">
           {TOOLS.map(([id, label, I, key, title, note]) => (
-            <button class={"btn text" + (cur === id ? " on" : "")} data-guide={id === "track" ? "track" : id === "station" ? "stations" : undefined} data-tip={title.replace(/\n|$/, ` (${key})$&`)} data-tip-muted={note || undefined} onClick={() => pickTool(id)}>
+            <button class={"btn text" + (cur === id ? " on" : "")} data-guide={id === "track" ? "track" : id === "station" ? "stations" : undefined} data-tip={tipKeys(title.replace(/\n|$/, ` (${key})$&`))} data-tip-muted={note || undefined} onClick={() => pickTool(id)}>
               <I />
               <span class="tool-label">{label}</span>
               <span class="key muted">{key}</span>
@@ -69,7 +70,7 @@ export function BuildTab() {
           <div class="tool-modes">
             {/* T-1514: the bus tool; T-4481: stays while active even if Bus is unticked */}
             {(cur === "bus" || modeShown("bus")) && (
-              <button class={"btn text tool-bus" + (cur === "bus" ? " on" : "")} data-tip={t("buildTab.busTip", { key: BUS_KEY.toUpperCase() })}
+              <button class={"btn text tool-bus" + (cur === "bus" ? " on" : "")} data-tip={tipKeys(t("buildTab.busTip", { key: BUS_KEY.toUpperCase() }))}
                 onClick={() => (cur === "bus" ? live.tools?.exit() : newBusLine())}>
                 <Icon.bus />
                 <span class="tool-label">{t("buildTab.bus")}</span>
@@ -78,7 +79,7 @@ export function BuildTab() {
             )}
             {/* T-2194: the ferry tool beside it, placing ports */}
             {(cur === "ferry" || modeShown("ferry")) && (
-              <button class={"btn text tool-ferry" + (cur === "ferry" ? " on" : "")} data-tip={t("buildTab.ferryTip", { key: FERRY_KEY.toUpperCase() })}
+              <button class={"btn text tool-ferry" + (cur === "ferry" ? " on" : "")} data-tip={tipKeys(t("buildTab.ferryTip", { key: FERRY_KEY.toUpperCase() }))}
                 onClick={() => (cur === "ferry" ? live.tools?.exit() : newFerryLine())}>
                 <Icon.ferry />
                 <span class="tool-label">{t("buildTab.ferry")}</span>

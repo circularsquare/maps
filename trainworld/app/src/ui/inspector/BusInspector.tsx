@@ -18,6 +18,7 @@ import { BOATS, boatOf, boatStock, type Boat } from "../../game/boats";
 import { BUSES, busSizeOf, busStock, type BusSize } from "../../game/buses";
 import { capacity } from "../../game/boarding";
 import { t } from "../../i18n";
+import { tipKeys } from "../tip";
 import { useToday } from "../../game/today";
 import { DEMAND_INDEX, type LineInput, type LineStats } from "../../game/types";
 import { vehicleOf } from "../../game/vehicle";
@@ -496,8 +497,8 @@ export function BusInspector({ id }: { id: string }) {
       </LineSub>
 
       <div class="line-stop-actions">
-        <button class={"btn text" + (drawing ? " on" : "")} data-tip={drawing ? t("busInspector.saveTip") : bus.built && !ferry ? t("busInspector.changeTipBuilt") : t("busInspector.changeTip")} onClick={() => (ferry ? editFerryRoute(l) : editBusRoute(l))}><Icon.pencil />{drawing ? t("busInspector.save") : t("busInspector.edit")}</button>
-        {bus.hand && <button class={"btn text" + (editingStops ? " on" : "")} data-tip={editingStops ? t("lineInspector.finishTip") : t("busInspector.editStopsTip")} onClick={() => toggleEditStops(l)}><Icon.pencil /><SwapLabel on={editingStops} off={t("lineInspector.editStops")} onText={t("lineInspector.stopEditing")} /></button>}
+        <button class={"btn text" + (drawing ? " on" : "")} data-tip={drawing ? tipKeys(t("busInspector.saveTip")) : bus.built && !ferry ? t("busInspector.changeTipBuilt") : t("busInspector.changeTip")} onClick={() => (ferry ? editFerryRoute(l) : editBusRoute(l))}><Icon.pencil />{drawing ? t("busInspector.save") : t("busInspector.edit")}</button>
+        {bus.hand && <button class={"btn text" + (editingStops ? " on" : "")} data-tip={tipKeys(editingStops ? t("lineInspector.finishTip") : t("busInspector.editStopsTip"))} onClick={() => toggleEditStops(l)}><Icon.pencil /><SwapLabel on={editingStops} off={t("lineInspector.editStops")} onText={t("lineInspector.stopEditing")} /></button>}
         <button class="btn text" onClick={() => void copy()} disabled={copying}>{t("busInspector.copy")}</button>
         <button class="btn text danger" data-tip-muted={t("common.shiftSkip")} onClick={remove}>{t("busInspector.deleteYes")}</button>
       </div>

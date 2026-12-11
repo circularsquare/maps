@@ -16,6 +16,7 @@ import { knock } from "../game/world";
 import { transitName, transitParts, type TransitMode, type TransitShares } from "../game/transitModes";
 import type { Signal } from "@preact/signals";
 import { t, type MessageKey } from "../i18n";
+import { tipKeys } from "./tip";
 import { mobileDevice } from "../workers/deviceMemory";
 import { composing, LEVEL_DOWN_KEY, LEVEL_UP_KEY } from "../game/keys";
 
@@ -352,7 +353,7 @@ function LevelStepper({ value, onPick, tip }: { value: Level | null; onPick: (l:
     else onPick(to);
   };
   const c = value === null ? null : levelColour(value);
-  const down = t("widgets.levelDown"), up = t("widgets.levelUp"), downTip = t("widgets.levelDownTip", { key: LEVEL_DOWN_KEY }), upTip = t("widgets.levelUpTip", { key: LEVEL_UP_KEY });
+  const down = t("widgets.levelDown"), up = t("widgets.levelUp"), downTip = tipKeys(t("widgets.levelDownTip", { key: LEVEL_DOWN_KEY })), upTip = tipKeys(t("widgets.levelUpTip", { key: LEVEL_UP_KEY }));
   const levelAria = t("toolBar.level");
   return (
     <div ref={box} class="group levels level-step" onAnimationEnd={() => box.current?.classList.remove("shake")}>

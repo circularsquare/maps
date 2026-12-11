@@ -23,6 +23,7 @@ import { display, setDisplay, shownDay, shownDayOn } from "../game/ui";
 import { splitTable, splitTip } from "../game/splitTip";
 import { lengthsOf, wantLengths } from "../game/zoneLengths";
 import { t, tList, tNumber, tSpaced } from "../i18n";
+import { tipKeys } from "./tip";
 import { tPlace } from "../i18n/places";
 import { say, world } from "../game/world";
 import { liveMoney, moneyState } from "../game/money";
@@ -270,7 +271,7 @@ function Speed() {
     };
     return (
       <div class="group speed" ref={box}>
-        <button class={"btn icon" + (!running ? " on" : "") + (loadHeld ? " held" : "")} data-tip={loadHeld ? t("topBar.clockHeld") : t("topBar.pauseTip")} aria-label={t("topBar.pause")} onClick={() => clock.setRunning(!running)}>
+        <button class={"btn icon" + (!running ? " on" : "") + (loadHeld ? " held" : "")} data-tip={loadHeld ? t("topBar.clockHeld") : tipKeys(t("topBar.pauseTip"))} aria-label={t("topBar.pause")} onClick={() => clock.setRunning(!running)}>
           <Icon.pause />
         </button>
         {btn(0, <Icon.play1 />, t("topBar.normalSpeed"), { "data-guide": "play" })}
@@ -282,16 +283,16 @@ function Speed() {
   }
   return (
     <div class="group speed" ref={box}>
-      <button class={"btn icon" + (!running ? " on" : "") + (loadHeld ? " held" : "")} data-guide="play" data-tip={loadHeld ? t("topBar.clockHeld") : t("topBar.pauseTip")} aria-label={t("topBar.pause")} onClick={() => clock.setRunning(!running)}>
+      <button class={"btn icon" + (!running ? " on" : "") + (loadHeld ? " held" : "")} data-guide="play" data-tip={loadHeld ? t("topBar.clockHeld") : tipKeys(t("topBar.pauseTip"))} aria-label={t("topBar.pause")} onClick={() => clock.setRunning(!running)}>
         <Icon.pause />
       </button>
-      <button class={"btn icon" + (loadHeld ? " held" : "")} data-tip={loadHeld ? t("topBar.clockHeld") : t("topBar.slower")} aria-label={t("topBar.slower")} disabled={stop <= 0} onClick={() => clock.stepSpeed(-1)}>
+      <button class={"btn icon" + (loadHeld ? " held" : "")} data-tip={loadHeld ? t("topBar.clockHeld") : tipKeys(t("topBar.slower"))} aria-label={t("topBar.slower")} disabled={stop <= 0} onClick={() => clock.stepSpeed(-1)}>
         <Icon.slower />
       </button>
       <button class={"btn icon rate" + (loadHeld || held ? " held" : "")} data-tip={loadHeld ? t("topBar.clockHeld") : held ? t("topBar.speedCapped", { speed: times(chosen), cap: times(DEMAND_CAP) }) : t("topBar.speedPick", { speed: times(chosen) })} aria-label={t("topBar.speedPick", { speed: times(chosen) })} onClick={(e) => { if (e.detail < 2) setOpen((o) => !o); }}>
         {times(chosen)}
       </button>
-      <button class={"btn icon" + (loadHeld ? " held" : "")} data-tip={loadHeld ? t("topBar.clockHeld") : t("topBar.faster")} aria-label={t("topBar.faster")} disabled={stop >= SLIDER_STOPS.length - 1} onClick={() => clock.stepSpeed(1)}>
+      <button class={"btn icon" + (loadHeld ? " held" : "")} data-tip={loadHeld ? t("topBar.clockHeld") : tipKeys(t("topBar.faster"))} aria-label={t("topBar.faster")} disabled={stop >= SLIDER_STOPS.length - 1} onClick={() => clock.stepSpeed(1)}>
         <Icon.play2 />
       </button>
       {slider}

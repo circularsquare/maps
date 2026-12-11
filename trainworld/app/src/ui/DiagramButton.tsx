@@ -2,6 +2,7 @@ import type { JSX } from "preact";
 import { diagramBullets, diagramBusLayout, diagramModes, lineKinds, diagramProgress, diagramReady, diagramShown, diagramWater, diagramWidth, saveDiagramPicture, type DiagramMode } from "../diagram/view";
 import { WIDTH_MAX, WIDTH_MIN } from "../diagram/draw";
 import { t, type MessageKey } from "../i18n";
+import { tipKeys } from "./tip";
 import { MODES as ALL_MODES, type ModeSpec } from "../game/modes";
 import { world } from "../game/world";
 import { BusyTag } from "./BusyTag";
@@ -22,7 +23,7 @@ import { realmName, zoneRealm } from "../game/realms";
 export function DiagramButton() {
   const on = diagramShown.value;
   const tip = on ? t("diagramButton.showMap") : t("diagramButton.showDiagram");
-  return <button type="button" class={"btn icon map-diagram" + (on ? " on" : "")} data-tip={tip} aria-label={tip} aria-pressed={on}
+  return <button type="button" class={"btn icon map-diagram" + (on ? " on" : "")} data-tip={tipKeys(tip)} aria-label={tip} aria-pressed={on}
     onClick={() => (diagramShown.value = !on)}>
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
       <path d="M1.5 3.5l4-1.5 5 2 4-1.5v9.5l-4 1.5-5-2-4 1.5z" />
@@ -141,7 +142,7 @@ export function DiagramTopLeft() {
   const canBusLayout = kinds.has("bus") && (kinds.has("train") || kinds.has("tram"));
   return <div class="map-top-left">
     <div class="map-top-row">
-      <button type="button" class="btn icon diagram-exit" data-tip={t("diagramButton.showMap")} aria-label={t("diagramButton.showMap")} onClick={() => (diagramShown.value = false)}><Icon.cross /></button>
+      <button type="button" class="btn icon diagram-exit" data-tip={tipKeys(t("diagramButton.showMap"))} aria-label={t("diagramButton.showMap")} onClick={() => (diagramShown.value = false)}><Icon.cross /></button>
       <ModeButtons />
       {hasModesAndCities() && <i class="diagram-rule" aria-hidden="true" />}
       <CityChoice />

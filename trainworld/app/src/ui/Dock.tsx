@@ -9,6 +9,7 @@ import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { display, dockLayout, tab, uiScale, type Tab } from "../game/ui";
 import { t, type MessageKey } from "../i18n";
+import { tipKeys } from "./tip";
 import { live } from "../map/live";
 import { Inspector } from "./inspector/Inspector";
 import { BuildTab } from "./BuildTab";
@@ -145,7 +146,7 @@ export function Dock() {
       <div class="dock-grab" onPointerDown={dragHeight} />
       <nav class="tabs">
         {TABS.map(([id, key, Glyph]) => (
-          <button class={"tab" + (cur === id ? " on" : "")} data-guide-tab={id} data-tip={t("dock.tabTip", { name: t(key), key: tabKeyName(id) })} aria-label={t(key)} aria-pressed={cur === id} onClick={() => (tab.value = id)}>
+          <button class={"tab" + (cur === id ? " on" : "")} data-guide-tab={id} data-tip={tipKeys(t("dock.tabTip", { name: t(key), key: tabKeyName(id) }))} aria-label={t(key)} aria-pressed={cur === id} onClick={() => (tab.value = id)}>
             <Glyph />
           </button>
         ))}

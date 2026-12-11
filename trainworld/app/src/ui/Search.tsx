@@ -26,6 +26,7 @@ import { goToCity } from "./Cities";
 import { Chip } from "./widgets";
 import { shapeOf } from "../game/lineShapeState";
 import { language, t } from "../i18n";
+import { tipKeys } from "./tip";
 
 /** The zoom a town or neighbourhood opens at (T-177), by its OSM kind: a town whole, a
  * neighbourhood at street level. */
@@ -176,7 +177,7 @@ export function Search() {
   if (!expanded)
     return (
       <div class="map-search closed">
-        <button class="btn icon search-open" data-guide="zoom" aria-label={t("search.find")} data-tip={t("search.findTip")}
+        <button class="btn icon search-open" data-guide="zoom" aria-label={t("search.find")} data-tip={tipKeys(t("search.findTip"))}
           onClick={expand}>
           <SearchIcon />
         </button>

@@ -3,6 +3,7 @@
 import { demandAt, lineSeconds } from "../game/clock";
 import { PERIODS, periodAt } from "../game/periods";
 import { t } from "../i18n";
+import { tipKeys } from "./tip";
 import { tPlace } from "../i18n/places";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Fragment, type JSX } from "preact";
@@ -594,7 +595,7 @@ export function LinesTab() {
     <>
       <div class="line-list-actions">
         <span style={{ display: "flex", gap: "6px" }}>
-          <button class="btn text" data-guide="line" data-tip={t("linesTab.newLineTip", { key: "N" })} onClick={newLine} disabled={creating}><Icon.plus />{t("linesTab.newLine")}<span class="key muted">N</span></button>
+          <button class="btn text" data-guide="line" data-tip={tipKeys(t("linesTab.newLineTip", { key: "N" }))} onClick={newLine} disabled={creating}><Icon.plus />{t("linesTab.newLine")}<span class="key muted">N</span></button>
         </span>
         <span class="list-vis">
           {/* T-3420: hide mode; leaving it shows every line again */}
