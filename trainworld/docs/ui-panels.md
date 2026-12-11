@@ -1828,23 +1828,21 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   station within 4.5 km) are judged again, and a worker over 3.5 GB stops the load with the same reason
   and Play without demand [T-4744]; a save's opened zones also keep every zone track crosses or a station
   once reached, which no worker holds.
-- **The bar is three stages, each with its share** [T-1195, notes/T-1195.md; `game/loadBar.ts`]: the
-  game, the city data and the solve each get the share of the bar their expected times give them,
-  and the stage in hand moves inside its share by what has landed (bytes downloaded, packs open in
-  each worker, solve rounds and periods) or by its time against its expectation, slowing toward the
-  end of its share when late and never passing it until the stage is done. Expected times are the
-  slot's last load in this browser (each stage's time while it was the one in hand; by slot, the last
-  12, a new game's under "new"), unless the network has since changed by over a fifth of its stops.
-  With none remembered, until the network is in: 6% the game, 24% the data, 70% the solve, the game
-  expected to take 4 s; then the game stage as it took, the data as modelled (each city pack 450 ms
-  plus 220 ms per MB, market packs 20 ms per MB and 1.5 s for their composition, downloads at their
-  rate; times how this browser's last load compared with the model), the solve 34 s plus 148 ms a
-  zone it covers plus 7.88 ms times the square of its line stops, times how this browser's last game solve of 10 s or
-  more compared with that [T-1479, T-2552]. A file or backup being opened has none of its own (never the last game's)
-  and is remembered under the slot it goes into [T-2552]. The solve's first round and its later ones are timed apart: before the first lands the
-  later ones are expected at this browser's last ratio of the two (0.5 with none), after it at that
-  ratio times the first, from the second on at their own mean; a round running late stretches the
-  rounds after it too. This model is a guess, so it fills half the bar at most (below).
+- **A game's load has one expected end, set once and only counted down** [T-6184; `loadEnd` in `game/loadBarCore.ts`]:
+  the time left is that end minus now, the bar's fraction the part of the whole wait gone. The end is set from
+  this slot's last full load in this browser (by slot, the last 12, a new game's under "new"; its time on the workers
+  running now, as Settings' "a load takes about" has it), from the first frame, unless the network has since changed
+  by over a fifth of its stops, which the network's arrival replaces by the model. With none remembered the card says
+  Loading 0% with no time until the network is in (nothing known before it predicts the wait), then the model: the
+  packs still to download and open (each city pack 450 ms plus 220 ms per MB, market packs 20 ms per MB and 1.5 s for
+  their composition, downloads at their rate) plus the solve, 34 s plus 148 ms a zone it covers plus 7.88 ms times the
+  square of its line stops, on the workers running (fitted on 3), times this browser's pace: how its last game load of
+  10 s or more compared with the model, 1.6 before it has timed one (Anita's machine: 126 s against 78.5 s modelled; a
+  faster browser's first load reads up to about twice long and ends with a jump to done) [T-1479, T-2552]. A file or
+  backup being opened has none of its own (never the last game's) and is remembered under the slot it goes into
+  [T-2552]. Only the workers' units, once they have proven themselves (`unitsBound`), lower the end; unproven ones are
+  never read. An end spent with the load not done rises once, to the units' time or a fifth of the time so far. This
+  model is a guess, so it fills half the bar at most (below).
 - **Every bar passes half only on a time left it can bound** [T-4264, Anita 11-25; `barPlace` in
   `game/loadBarCore.ts`]: the card's, the status tag's and the zones' on the map. A guess (the model above, a
   remembered load, the last such wait) shows its fraction to the power 1.7 (the model ran ahead of the clock early:
@@ -1863,24 +1861,12 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   before it goes [T-5826]. The pick and the game it
   opens are one wait. A game loaded in place while the last one's bar is still up (a check's direct
   load; the player's loads reload the page) starts the bar over from empty [T-840].
-- **Under the bar, the share done and the time left** [T-1479, T-1654]: "42%" at its left, "About 2 min
-  left" at its right, always a figure. The time left is each stage's expected time less its time so far;
-  a stage past its expected time is guessed to go on a share of its time so far (a data stage 0.3 of it
-  times the part not yet landed). The solve is the rounds still to come: the rounds so far give the
-  rest (the remembered load's before the first lands); within a round, the periods land in waves, and
-  the first one in gives the round's length (times the waves' ratio, which the round before measures; the
-  first round's setup in the workers counted once, and a later round's first period in under half a wave's
-  expected time, one that has converged, not counted) [T-2552];
-  a round past that is guessed to go on as long per wave as it has so far. It shows once the save's
-  built stations are read (the clock worker sends them as soon as the save is decoded, `stationsAhead`;
-  until the network is in, the solve model takes a station for a line stop and one zone until the
-  stations' reach is known) [T-5327], or once the network is in, or from the start when the slot's last
-  load is remembered. It counts down with the
-  clock and drops to a lower estimate at once; it never climbs by degrees: an estimate over 1.4 times
-  the count and 10 s more replaces it in one step, and under 5 s a higher estimate of 5 s or more does
-  too. Under 5 s "A few seconds left", under 55 s "About 40 s left" in tens of seconds, under 90 s
-  "About 1 min left", then whole minutes. While the workers' units don't bound a solve, its time left is the larger
-  of theirs and the model's, and its share the smaller (`solveGuess`) [T-5826].
+- **Under the bar, the share done and the time left** [T-1479, T-1654, T-6184]: "42%" at its left, "About 2 min
+  left" at its right, from the expected end (above). It counts down with the clock; it starts at the whole wait
+  and never climbs but the once the end is spent. Under 5 s "A few seconds left", under 55 s "About 40 s left" in tens
+  of seconds, under 90 s "About 1 min left", then whole minutes. A zone's or the status tag's wait for a solve still
+  runs on the solve's rounds and units: while the units don't bound it, its time left is the larger of theirs and
+  the model's, and its share the smaller (`solveGuess`) [T-5826].
 - A city opened later (a pan, construction) shows its estimate at once and the crowding rounds
   refine it with the clock running; the status says "Trips here being recomputed…" until the zone in view's cluster has its final [T-421].
 - **After an edit** nothing changes until a final round: split, riders, bubbles and

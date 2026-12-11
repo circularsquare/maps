@@ -21,9 +21,8 @@ import type { DemandClient } from "./demandClient";
 import { fetchMarketDrives } from "../game/marketRule";
 import { bordersJson } from "../game/borderTable";
 import { periodsOfWorker } from "./demandPack";
-import { isMarket, marketItem, marketZone, PACE_SOLVE_MS, ROUNDS, setSolveWaves, stopCount } from "./demandLoadModel";
+import { isMarket, marketItem, marketZone, ROUNDS, setSolveWaves, stopCount } from "./demandLoadModel";
 import {
-  busiestShare,
   coresByRule,
   coresPicked,
   EDIT_SERIAL,
@@ -53,6 +52,7 @@ import {
   SHARED_AUX_BYTES,
   solvingShare,
   SPLIT_EXTRA,
+  waitOn,
   workersAsked,
   workersFor,
   type CoresEstimate,
@@ -809,14 +809,12 @@ export class DemandClientMemory {
       }
     }
     const bytes = Math.max(live, kept);
-    const r = (k: number, f: number, barrier: boolean) => f + (1 - f) * busiestShare(k, barrier);
-    const scale = (ms: number, k: number, f: number, barrier: boolean) => (ms < PACE_SOLVE_MS ? ms : (ms * r(n, f, barrier)) / r(k, f, barrier));
     const rec = lastWait(key);
     const load = rec && svc && sameSize(rec, stops) ? rec : null;
     return {
       bytes,
-      loadMs: load ? scale(load.ms, load.workers ?? n0, LOAD_SERIAL, true) : null,
-      editMs: this.editTimed ? scale(this.editTimed.ms, this.editTimed.workers, EDIT_SERIAL, false) : null,
+      loadMs: load ? waitOn(load.ms, load.workers ?? n0, n, LOAD_SERIAL, true) : null,
+      editMs: this.editTimed ? waitOn(this.editTimed.ms, this.editTimed.workers, n, EDIT_SERIAL, false) : null,
     };
   }
 }

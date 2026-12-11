@@ -16,6 +16,7 @@ import type { NetworkSnapshot } from "./protocol";
 import { bordersJson } from "../game/borderTable";
 import type { FareArea } from "../game/fareCurve";
 import { patientFetch } from "./patientFetch";
+import { PACE_SOLVE_MS } from "./demandLoadModel";
 
 /** T-2136: one-place corridor rows kept with a cached result, the zone in view's first (about 80 kB each) */
 export const CACHED_ROWS = 16;
@@ -385,6 +386,13 @@ export const solveRate = (workers: number) => {
   if (v === undefined) solveRates.set(workers, v = EDIT_SERIAL + (1 - EDIT_SERIAL) * busiestShare(workers, true));
   return v;
 };
+/** T-3932, T-6184: a wait of `ms` timed on `from` solving workers, on `to`: times r(to) / r(from), r(k) = f + (1 - f) x the
+ * busiest of k workers' share of the work (f: LOAD_SERIAL for a load, EDIT_SERIAL for an edit); one under PACE_SOLVE_MS
+ * stays as it was, being mostly what workers do not share. The one rule for Settings' "a load takes about" and the load card. */
+export function waitOn(ms: number, from: number, to: number, f: number, barrier: boolean): number {
+  const r = (k: number) => f + (1 - f) * busiestShare(k, barrier);
+  return ms < PACE_SOLVE_MS ? ms : (ms * r(to)) / r(from);
+}
 /** T-4103: what a phone's one solving worker saves by being the aux worker too, which a second one ends */
 export const SHARED_AUX_BYTES = 80 * 2 ** 20;
 /** T-3373 B (`?split=1`): the solving workers' share once each zone and the market have one holder (Anita, 11-21: the

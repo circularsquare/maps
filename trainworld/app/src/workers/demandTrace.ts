@@ -6,6 +6,7 @@
 import { demandHeld, demandScope, demandStep, demandUpdating, demandView, editHeld, editsSettling } from "../game/demand";
 import { setDemandSnapshot, snapshotWhy, trace } from "../game/freezeTrace";
 import { loadProgress, zoneLoads, zoneSteps } from "../game/loading";
+import { STAGE_TEXT } from "../game/loadBar";
 import type { DemandClient } from "./demandClient";
 import { netDigest, netDiff, type NetDigest } from "./netDigest";
 
@@ -43,7 +44,7 @@ function loadOf(client: DemandClient) {
   const j = client.bars.job, p = loadProgress.peek();
   if (!j) return null;
   return { cities: j.cities.slice(0, 8), n: j.cities.length, items: j.items.length, waitsFor: j.version ?? null, newest: client.cur?.version ?? null,
-    packsIn: j.dataAt !== undefined, game: j.wait !== null, step: p?.step ?? null, pct: tenths(p ? p.fraction * 100 : null) };
+    packsIn: !!p && p.step === STAGE_TEXT.demand, game: j.wait !== null, step: p?.step ?? null, pct: tenths(p ? p.fraction * 100 : null) };
 }
 
 /** T-4359: the status tag's words and bar, the loading card's, and the zones' bars (zone, bar, stage), as the player sees them */

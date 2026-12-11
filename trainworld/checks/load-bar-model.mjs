@@ -4,7 +4,7 @@
 // T-4264 (Anita, 11-25): a bar on a guess never shows past half; on a bounded share it runs from its place to the top,
 // never back.
 //   node --experimental-strip-types trainworld/checks/load-bar-model.mjs
-import { barPlace, solveStage, zoneShare, FEW_MS, nextLeft, guessShown, GUESS_TOP, BAR_TOP, solveGuess } from '../app/src/game/loadBarCore.ts';
+import { barPlace, solveStage, zoneShare, FEW_MS, nextLeft, guessShown, GUESS_TOP, BAR_TOP, solveGuess, loadEnd, loadShare, loadPace, rememberPace, FIRST_PACE } from '../app/src/game/loadBarCore.ts';
 import { editLeftOf } from '../app/src/game/editLeft.ts';
 
 const results = [];
@@ -147,6 +147,44 @@ for (const [name, prior, later] of [['remembered (a reload)', 143, 0.6], ['model
     at = t;
   }
   report('a bounded solve\'s lapse and tail never climb back to the model', !back && shown <= 1500, `shown ${shown}`);
+}
+
+// T-6184: a load's one stored end: a set one counts down with unproven units never read, proven units only lower it, a spent
+// one rises once, and a replace sets it either way; the bar on an unproven fraction stays at half or under
+{
+  const since = 0, model = 126_000;
+  let end = loadEnd(null, { now: 11_000, since, model, units: null });
+  report('a load\'s end is set from the model', end === 126_000, String(end));
+  let rose = false, prev = end - 11_000;
+  const place = { best: 0 };
+  let top = 0;
+  for (let t = 12_000; t < 126_000; t += 1000) {
+    end = loadEnd(end, { now: t, since, model: null, units: null });
+    if (end - t > prev + 1e-9) rose = true;
+    prev = end - t;
+    top = Math.max(top, barPlace(place, loadShare(since, end, t), null));
+  }
+  report('unproven: the time left only counts down, to the end', !rose && end === 126_000);
+  report('unproven: the bar stays at half or under', top <= GUESS_TOP + 1e-9, top.toFixed(3));
+  const low = loadEnd(end, { now: 60_000, since, model: null, units: 20_000 });
+  report('proven units lower the end', low === 80_000, String(low));
+  const high = loadEnd(80_000, { now: 60_000, since, model: null, units: 90_000 });
+  report('proven units never raise it', high === 80_000, String(high));
+  const spent = loadEnd(80_000, { now: 90_000, since, model: null, units: null });
+  report('spent: a fifth of the time so far, then it counts down', spent === 108_000 && loadEnd(spent, { now: 91_000, since, model: null, units: null }) === spent, String(spent));
+  report('spent: the units\' time when they say', loadEnd(80_000, { now: 90_000, since, model: null, units: 7000 }) === 97_000);
+  report('replace sets it either way', loadEnd(50_000, { now: 11_000, since, model: 126_000, units: null, replace: true }) === 126_000 && loadEnd(300_000, { now: 11_000, since, model: 126_000, units: null, replace: true }) === 126_000);
+  // a stretched end that is spent too stretches again, from where it is, and counts down between
+  const again = loadEnd(spent, { now: 108_000, since, model: null, units: null });
+  report('spent twice: stretches again by a fifth of the time so far, counting down between', again === 129_600 && loadEnd(again, { now: 109_000, since, model: null, units: null }) === again, String(again));
+  // the pace (T-6184): none timed reads FIRST_PACE, and the old key's pace (a solve of 1 from a short load) is not read
+  const store = new Map([['anitabuilder-load-pace', JSON.stringify({ data: 1, game: 1, solve: 1 })]]);
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  report('no pace timed: FIRST_PACE, the old key ignored', loadPace().solve === FIRST_PACE && FIRST_PACE === 1.6, String(loadPace().solve));
+  rememberPace({ solve: 1.2, later: 0.5, lateRate: 0 });
+  report('a timed pace is read back from the -v2 key', loadPace().solve === 1.2 && store.has('anitabuilder-load-pace-v2'));
+  report('the bar share is clamped to 0 to 0.99', loadShare(0, 100, -5) === 0 && loadShare(0, 100, 500) === 0.99);
+  report('no model, none set: no figure', loadEnd(null, { now: 1000, since, model: null, units: null }) === null);
 }
 
 console.log(results.every(Boolean) ? 'load-bar-model PASSED' : 'load-bar-model FAILED');

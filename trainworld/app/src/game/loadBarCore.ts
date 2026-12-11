@@ -1,20 +1,23 @@
 // The load card's pure logic: no text, so a Node check can import it (the words are in loadBar.ts).
-// T-1195: a load's bar in stages. Each stage has the share of the bar its expected time gives it
-// (what this browser measured on the slot's last load, else a model fitted to measured loads,
-// notes/T-1195.md), and moves inside its share by what has landed (bytes, packs, solve rounds) or
-// its time against that expectation, never past the share until the stage is done. That model is a
-// guess: the bar shows it to half at most, and past half only a time left the work bounds (T-4264,
-// `barPlace`). Written by workers/demandClient.ts `jobProgress`; read through game/loading.ts `loadProgress`.
+// T-6184: a game load has one stored figure, the time its card is expected to go (`loadEnd`). The time left is that
+// minus now and the bar's fraction the time gone over the whole, so the figure starts at the whole wait and only counts
+// down. That figure is a guess: the bar shows it to half at most, and past half only a time left the work bounds
+// (T-4264, `barPlace`). Written by workers/demandProgress.ts `jobProgress`; read through game/loading.ts `loadProgress`.
 
 export type Stage = "game" | "data" | "demand";
-export const STAGES: readonly Stage[] = ["game", "data", "demand"];
-/** what the card says while each stage is the one in hand (T-1194) */
-export type StageMs = Record<Stage, number>;
 
-/** With nothing remembered, until the game's network reaches the demand pool: each stage's share, and
- * how long the game stage is expected to take (notes/T-1195.md: measured loads) */
-export const GUESS_SHARES: StageMs = { game: 0.06, data: 0.24, demand: 0.7 };
-export const GAME_MS = 4000;
+/** T-6184: when a load's card is expected to go, from `prev` (null before one is set). It is set from `model` (a time) when
+ * there is none, or at the network's arrival (`replace`: a remembered one for another size of network). Proven units
+ * (`units`: ms left) only lower it. Spent with the load not done, it rises once to the units' time, else a fifth of the
+ * time so far. */
+export function loadEnd(prev: number | null, o: { now: number; since: number; model: number | null; units: number | null; replace?: boolean }): number | null {
+  const end = o.replace && o.model !== null ? o.model : prev ?? o.model;
+  if (end === null) return null;
+  if (o.now >= end) return o.now + (o.units ?? 0.2 * (o.now - o.since));
+  return o.units !== null ? Math.min(end, o.now + o.units) : end;
+}
+/** the part of the load's time gone */
+export const loadShare = (since: number, end: number, now: number) => Math.min(0.99, Math.max(0, (now - since) / Math.max(1, end - since)));
 
 /** T-5826: a solve's time left and share from the load model and the workers' units. Units that bound the time win outright,
  * and stay the figure once they have (`proven`): their lapse (a unit past its time) and tail carry their own floor, the
@@ -35,30 +38,10 @@ export function timeShare(since: number | undefined, expected: number, now: numb
   return x < 0.9 ? x : 0.9 + (STEP_CAP - 0.9) * (1 - Math.exp(-(x - 0.9) / 0.3));
 }
 
-/** the bar's fill: each stage's share times how far it is (1 when done) */
-export function stagedFraction(shares: StageMs, done: StageMs): number {
-  let f = 0;
-  for (const s of STAGES) f += shares[s] * Math.min(1, Math.max(0, done[s]));
-  return f;
-}
-
-/** `ms` as shares summing to 1 (a stage expected to take nothing has none) */
-export function sharesOf(ms: StageMs): StageMs {
-  const total = STAGES.reduce((n, s) => n + Math.max(0, ms[s]), 0) || 1;
-  return { game: Math.max(0, ms.game) / total, data: Math.max(0, ms.data) / total, demand: Math.max(0, ms.demand) / total };
-}
-
-/** the first stage not done: what the card names */
-export function stageInHand(done: StageMs): Stage {
-  return STAGES.find((s) => done[s] < 1) ?? "demand";
-}
-
-/** T-884, T-1195: how long each stage of a game's last load took in this browser, by slot (the last
- * 12), with the network's stops: each stage's time while it was the one in hand */
-// (T-3881: "-v2", the records of before it may hold a demand stage of seconds, which gave a cold load's solve a sliver of the bar)
+/** T-884: how long a game's last load took in this browser, by slot (the last 12), with the network's stops */
 const LAST_WAIT = "anitabuilder-load-wait-v2";
 /** `workers`: the solving workers the load ended on (T-3932: Settings' Cores slider scales the wait by them) */
-export interface WaitRecord { ms: number; stops: number; stages?: StageMs; workers?: number }
+export interface WaitRecord { ms: number; stops: number; workers?: number }
 export function lastWait(key: string): WaitRecord | null {
   try {
     const r = JSON.parse(localStorage.getItem(LAST_WAIT) || "null")?.[key];
@@ -73,25 +56,28 @@ export function rememberWait(key: string, rec: WaitRecord) {
     localStorage.setItem(LAST_WAIT, JSON.stringify(Object.fromEntries([...keep, [key, rec]])));
   } catch { /* storage unavailable */ }
 }
-/** T-1195: how this browser's last game load compared with the model, for a game it has not loaded
- * before: its data stage's time over the modelled one, and its game stage's time over GAME_MS */
-const LOAD_PACE = "anitabuilder-load-pace";
-/** T-1479: and `solve`, its solve's time over the solve model's; `later`, each crowding round's time
- * over the first round's (notes/T-1479.md: 0.26 on all-China, 0.6 on New York, 0.8 on Japan);
+/** How this browser's last game load compared with the model, for a game it has not loaded before (T-1195; T-6184: "-v2":
+ * `solve` before it was the solve stage's time over the model's, often 1 from a short load).
+ * `solve`: the time from the network's arrival to the card going over the model's for it (`netEst`); 1.6 with none timed
+ * (126 s against 78.5 s modelled on Anita's New York save): a faster browser's first load reads up to about twice long
+ * and ends with a jump to done. T-1479: `later`, each crowding round's time over the first round's
+ * (notes/T-1479.md: 0.26 on all-China, 0.6 on New York, 0.8 on Japan);
  * T-4211: `lateRate`, the ms a population of all a load's later units took over the first round's (New York on 1 worker 1.06-1.17;
  * the first later round's alone 1.9), 0 until a load has timed one */
-export interface Pace { data: number; game: number; solve: number; later: number; lateRate: number }
+const LOAD_PACE = "anitabuilder-load-pace-v2";
+export interface Pace { solve: number; later: number; lateRate: number }
+export const FIRST_PACE = 1.6;
 export const LATER_GUESS = 0.5;
 export function loadPace(): Pace {
   try {
     const p = JSON.parse(localStorage.getItem(LOAD_PACE) || "null");
-    if (p && p.data > 0 && p.game > 0) return { data: p.data, game: p.game, solve: p.solve > 0 ? p.solve : 1, later: p.later > 0 ? p.later : LATER_GUESS, lateRate: p.lateRate > 0 ? p.lateRate : 0 };
+    if (p && p.solve > 0) return { solve: p.solve, later: p.later > 0 ? p.later : LATER_GUESS, lateRate: p.lateRate > 0 ? p.lateRate : 0 };
   } catch { /* storage unavailable */ }
-  return { data: 1, game: 1, solve: 1, later: LATER_GUESS, lateRate: 0 };
+  return { solve: FIRST_PACE, later: LATER_GUESS, lateRate: 0 };
 }
 export function rememberPace(p: Pace) {
   const clamp = (x: number) => Math.min(10, Math.max(0.3, x));
-  try { localStorage.setItem(LOAD_PACE, JSON.stringify({ data: clamp(p.data), game: clamp(p.game), solve: clamp(p.solve), later: Math.min(1.5, Math.max(0.1, p.later)), lateRate: p.lateRate > 0 ? Math.min(3, Math.max(0.5, p.lateRate)) : 0 })); } catch { /* storage unavailable */ }
+  try { localStorage.setItem(LOAD_PACE, JSON.stringify({ solve: clamp(p.solve), later: Math.min(1.5, Math.max(0.1, p.later)), lateRate: p.lateRate > 0 ? Math.min(3, Math.max(0.5, p.lateRate)) : 0 })); } catch { /* storage unavailable */ }
 }
 
 /** T-1479: the time left as the card says it, rough on purpose (T-1654: always a figure, never a count

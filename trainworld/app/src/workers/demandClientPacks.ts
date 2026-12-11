@@ -60,12 +60,6 @@ export class DemandClientPacks {
   private prefetched = new Set<CityId>();
   /** `arrived`: the loaded game's network is in */
   ahead: { svc: Service; markets: Set<CityId>; arrived?: boolean } | null = null;
-  /** T-5327: the loading save's built stations ahead of its network, and the zones they reach once worked out (null while
-   * not); null with no stations ahead or once the network is in */
-  aheadSize(): { stations: number; zones: number | null } | null {
-    const a = this.ahead;
-    return a && !a.arrived ? { stations: a.svc.stations.length, zones: this.reach.get(a.svc)?.size ?? null } : null;
-  }
   /** T-899: a saved game's pick has not yet moved the camera to the save's own view, so the zone in view is
    * only the page's default (New York): nothing loads for the view until the save's stations or network arrive
    * (or after 10 s, if neither does). */

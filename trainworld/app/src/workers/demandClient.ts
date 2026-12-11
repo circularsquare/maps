@@ -654,7 +654,7 @@ export class DemandClient {
     const job = this.bars.job;
     if (gameLoad && job) {
       const same = job.wait === gameWait().seq;
-      this.bars.job = { ...this.newJob(startup.peek() === "loading"), ...(same ? { best: job.best, anchor: job.anchor, since: job.since, shares: job.shares } : {}) };
+      this.bars.job = { ...this.newJob(startup.peek() === "loading"), ...(same ? { best: job.best, anchor: job.anchor, since: job.since, end: job.end, recorded: job.recorded } : {}) };
     }
     this.send(svc, performance.now());
     this.asides.focusSoon();
