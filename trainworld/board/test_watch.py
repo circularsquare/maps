@@ -202,68 +202,6 @@ class ClashAndTickTest(unittest.TestCase):
         with mock.patch.object(watch, "overlap", return_value=found):
             self.assertEqual(watch.clash_lines(told), [])
 
-    def test_unplanned_lines_dedupe_by_tree_and_file_and_handle_no_task(self):
-        root = testroot.make(self)
-        (root / "notes" / "board-live.json").write_text(json.dumps({
-            "agents": [
-                {"name": "a1", "tree": "t1", "task": "T-1"},
-                {"name": "a2", "tree": "t2", "task": ""},
-            ],
-        }), encoding="utf-8")
-        found = [
-            {"tree": "t1", "file": "trainworld/sim/x.rs", "fns": ["c_fn"]},
-            {"tree": "t2", "file": "trainworld/tools/y.py"},
-        ]
-        told = set()
-        with mock.patch.object(watch, "overlap", return_value=found):
-            got = watch.unplanned_lines(told)
-        self.assertEqual(got, [
-            ("unplanned: t1 (T-1) changed sim/x.rs (c_fn), outside its launch --files; its report owes one line on why", ["T-1"]),
-            ("unplanned: t2 (no task) changed tools/y.py, outside its launch --files; its report owes one line on why", []),
-        ])
-        # Second call with same files, or with only the function list growing, sends nothing.
-        with mock.patch.object(watch, "overlap", return_value=found):
-            self.assertEqual(watch.unplanned_lines(told), [])
-        grown = [
-            {"tree": "t1", "file": "trainworld/sim/x.rs", "fns": ["c_fn", "d_fn"]},
-            {"tree": "t2", "file": "trainworld/tools/y.py"},
-        ]
-        with mock.patch.object(watch, "overlap", return_value=grown):
-            self.assertEqual(watch.unplanned_lines(told), [])
-        # Once a file leaves the answer, reappearing reports it again.
-        with mock.patch.object(watch, "overlap", return_value=[found[1]]):
-            self.assertEqual(watch.unplanned_lines(told), [])
-        with mock.patch.object(watch, "overlap", return_value=[found[0]]):
-            got = watch.unplanned_lines(told)
-        self.assertEqual(len(got), 1)
-        self.assertIn("unplanned: t1 (T-1) changed sim/x.rs (c_fn)", got[0][0])
-
-    def test_unplanned_lines_groups_files_per_tree_and_resends_only_on_new_file(self):
-        root = testroot.make(self)
-        (root / "notes" / "board-live.json").write_text(json.dumps({
-            "agents": [{"name": "a1", "tree": "t1", "task": "T-1"}],
-        }), encoding="utf-8")
-        two = [
-            {"tree": "t1", "file": "trainworld/tools/y.py"},
-            {"tree": "t1", "file": "trainworld/sim/x.rs", "fns": ["c_fn"]},
-        ]
-        told = set()
-        with mock.patch.object(watch, "overlap", return_value=two):
-            got = watch.unplanned_lines(told)
-        self.assertEqual(got, [
-            ("unplanned: t1 (T-1) changed sim/x.rs (c_fn); tools/y.py, outside its launch --files; its report owes one line on why", ["T-1"]),
-        ])
-        # Same files or only a dropped file: nothing re-sent.
-        with mock.patch.object(watch, "overlap", return_value=[two[1]]):
-            self.assertEqual(watch.unplanned_lines(told), [])
-        # A new file joining the tree's list re-sends one combined line for the tree.
-        joined = [two[1], {"tree": "t1", "file": "trainworld/tools/z.py"}]
-        with mock.patch.object(watch, "overlap", return_value=joined):
-            got = watch.unplanned_lines(told)
-        self.assertEqual(got, [
-            ("unplanned: t1 (T-1) changed sim/x.rs (c_fn); tools/z.py, outside its launch --files; its report owes one line on why", ["T-1"]),
-        ])
-
     def test_tick_routes_by_owner_skips_undue_looks_and_writes_state(self):
         root = testroot.make(self)
         (root / "TASKS.md").write_text(
@@ -284,7 +222,6 @@ class ClashAndTickTest(unittest.TestCase):
                     ("quiet: m1 (T-20) ...", ["T-20"]),
                 ] if not t and not t.update({"w1", "m1"}) else []) as q_mock, \
                 mock.patch.object(watch, "clash_lines", return_value=[]), \
-                mock.patch.object(watch, "unplanned_lines", return_value=[]), \
                 mock.patch.object(watch, "land_lines", return_value=[]), \
                 mock.patch.object(watch, "shared_check", return_value=[]) as sh_mock, \
                 mock.patch.object(watch, "disk_check", return_value=None) as dk_mock, \
@@ -306,7 +243,6 @@ class ClashAndTickTest(unittest.TestCase):
         with mock.patch.object(watch.inbox, "send", side_effect=fake_send), \
                 mock.patch.object(watch, "quiet_lines", side_effect=AssertionError("quiet not due")), \
                 mock.patch.object(watch, "clash_lines", side_effect=AssertionError("clash not due")), \
-                mock.patch.object(watch, "unplanned_lines", side_effect=AssertionError("unplanned not due")), \
                 mock.patch.object(watch, "land_lines", side_effect=AssertionError("land not due")), \
                 mock.patch.object(watch, "shared_check", side_effect=AssertionError("shared not due")), \
                 mock.patch.object(watch, "disk_check", side_effect=AssertionError("disk not due")), \
@@ -324,7 +260,6 @@ class ClashAndTickTest(unittest.TestCase):
         with mock.patch.object(watch.inbox, "send", return_value=None) as send_mock, \
                 mock.patch.object(watch, "quiet_lines", return_value=[]), \
                 mock.patch.object(watch, "clash_lines", return_value=[]), \
-                mock.patch.object(watch, "unplanned_lines", return_value=[]), \
                 mock.patch.object(watch, "land_lines", return_value=[]), \
                 mock.patch.object(watch, "shared_check", return_value=[]), \
                 mock.patch.object(watch, "disk_check", return_value=None), \

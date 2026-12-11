@@ -49,8 +49,8 @@ Anita + Fable 12-05:
   an undeclared tree while another owner holds a shared hotspot (the save-format files and the others in `HOTSPOTS`). A watch
   `clash:` line means two owners changed the same file or function: pause one or `agent-tree.mjs hold` the other's landing, and
   tell both agents. When a tree that shared a file by functions lands while the other is still running, tell the running tree to
-  `agent-tree.mjs rebase` itself. An `unplanned:` line is a tree changing a file or function its launch didn't declare; allowed
-  (her 12-10), read the why in its report, and act only when a `clash:` line also names it. Docs (`docs/`, `wiki/`, and any `.md` file) never count as overlap, so `--files` lists code files only, never docs (her 12-10).
+  `agent-tree.mjs rebase` itself. Changing a file or function a launch didn't declare is allowed (her 12-10) and gets no
+  watch message: `gates.mjs` lists those for the worker's report, and you act only on a `clash:` line. Docs (`docs/`, `wiki/`, and any `.md` file) never count as overlap, so `--files` lists code files only, never docs (her 12-10).
 - **Shared files gone** (T-5728): a `missing:` line (the watch every 15 minutes, a landing's output) names a shared place
   (`data/*`, `notes/`, `TASKS.md`) and what it lost since the last listing, with sizes: tell her at once, in full, and
   find what deleted it (the agents and jobs running since that time) before anything rebuilds there.

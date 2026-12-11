@@ -12,7 +12,7 @@ read and close the same inbox file (action types in notes/T-3391.md).
 serve.py runs `watch.py tick` every minute. Each tick reads and atomically writes `notes/watch-state.json` (when each
 look is next due, told sets, busy/disk memory, last idle line, and when the tick started), runs each due look, and sends
 each new line as `[watch, automatic] <line>` through `tools/inbox.py` to its owner:
-- task lines (quiet, clash, unplanned, land together): that task's role first, the other as fallback (`actions.task_roles`), with backlog;
+- task lines (quiet, clash, land together): that task's role first, the other as fallback (`actions.task_roles`), with backlog;
 - machine lines (disk, missing, busy): trainworld first, world-data as fallback (disk and missing with backlog; busy without);
 - trainworld's own (idle, park): trainworld only, without backlog.
 
@@ -21,7 +21,6 @@ Looks and cadences:
 - busy: core claims at 12+ for over 20 minutes (every minute, at most once an hour; T-4213);
 - quiet: board agent whose tree and run log stayed unchanged for 45 minutes (every 5 minutes; T-4665);
 - clash: two open trees, or a tree and the main tree's uncommitted work, changed the same file (every 5 minutes; T-5761);
-- unplanned: declared board tree changed non-doc, non-test files outside its launch --files, one line per tree (every 5 minutes; T-6087, T-6095);
 - land together: 2+ finished unread trees with work and no landing.lock (every 5 minutes);
 - missing: a shared place (data/ folder, notes/, TASKS.md) lost SHARED_MIN or vanished since the last listing (every 15 minutes
   and after each landing, notes/watch-shared.json; T-5728; freeze rotation skipped, T-5778);
@@ -214,39 +213,6 @@ def clash_lines(told, root=None):
         now[key] = list(dict.fromkeys(t for o in c["owners"] for t in by_tree.get(o.lower(), ())))
     out = [(k + "; the second to land meets a conflict (a main-tree copy blocks the landing): settle who keeps it", now[k])
            for k in sorted(set(now) - told)]
-    told.intersection_update(now)
-    told.update(now)
-    return out
-
-
-def unplanned_lines(told, root=None):
-    """(line, task_ids) for each declared board tree with non-doc, non-test files changed outside its launch --files
-    (checks/overlap.mjs): one line per tree, re-sent only when a new file joins its list; told holds per-(tree, file)
-    keys reported, and a file no longer reported leaves it."""
-    found = overlap(["unplanned"], root)
-    if found is None:
-        return []
-    by_tree = tree_tasks(root)
-    grouped = {}
-    now = set()
-    for u in found:
-        tree = u["tree"]
-        rel = u["file"].removeprefix("trainworld/")
-        fns = f" ({', '.join(u['fns'])})" if u.get("fns") else ""
-        grouped.setdefault(tree, {})[rel] = f"{rel}{fns}"
-        now.add(f"unplanned: {tree} {rel}")
-    out = []
-    for tree in sorted(grouped):
-        files = grouped[tree]
-        if not any(f"unplanned: {tree} {rel}" not in told for rel in files):
-            continue
-        tids = list(dict.fromkeys(by_tree.get(tree.lower(), ())))
-        label = ", ".join(tids) or "no task"
-        listing = "; ".join(files[rel] for rel in sorted(files))
-        out.append((
-            f"unplanned: {tree} ({label}) changed {listing}, outside its launch --files; its report owes one line on why",
-            tids,
-        ))
     told.intersection_update(now)
     told.update(now)
     return out
@@ -510,7 +476,7 @@ def tick(now=None):
 
     if now >= due.get("quiet", 0.0):
         due["quiet"] = now + QUIET_EVERY
-        for key, fn in (("quiet", quiet_lines), ("clash", clash_lines), ("unplanned", unplanned_lines), ("land", land_lines)):
+        for key, fn in (("quiet", quiet_lines), ("clash", clash_lines), ("land", land_lines)):
             seen = set(told.get(key) or ())
             for l, tids in fn(seen):
                 send(l, actions.task_roles(root, ",".join(tids)))
