@@ -12,8 +12,8 @@ const old = { bytes: 5e9, newest: now - 7 * H, recent: false };
 
 test('parkVerdict parks only an old target with no live agent and no landing', () => {
   assert.equal(parkVerdict('a', old, new Set(), null, now), null);
-  assert.equal(parkVerdict('a', old, new Set(['a']), null, now), 'agent on the board');
-  assert.equal(parkVerdict('A', old, new Set(['a']), null, now), 'agent on the board');
+  assert.equal(parkVerdict('a', old, new Set(['a']), null, now), 'a worker runs in it');
+  assert.equal(parkVerdict('A', old, new Set(['a']), null, now), 'a worker runs in it');
   assert.match(parkVerdict('a', { ...old, newest: now - 5 * H }, new Set(), null, now), /written in the last 6 h/);
   assert.match(parkVerdict('a', { ...old, recent: true }, new Set(), null, now), /written/);
   assert.match(parkVerdict('a', old, new Set(), { pid: 1 }, now), /landing\.lock/);

@@ -133,6 +133,7 @@ def iso_epoch(s):
 
 
 RUNNER_DIRS = (("claude", "agents"), ("gemini", "agents"))
+ALL_RUN_DIRS = (*RUNNER_DIRS, ("claude", "builders"))
 
 
 def runner_runs(root, where=RUNNER_DIRS):
@@ -254,11 +255,48 @@ def same_process(pid, born=None, since=None):
 
 
 def run_alive(r, pid_alive=None):
+    if r.get("kind") == "builder":
+        if not r.get("dir"):
+            return False
+        import builder
+        return builder.session_open(r["dir"], r)
     if r.get("status") != "running" or not r.get("pid"):
         return False
     if pid_alive is not None:
         return bool(pid_alive(r["pid"]))
     return same_process(r["pid"], r.get("born"), latest_start(r))
+
+
+def _tree_key(r):
+    raw = str(r.get("tree") or r.get("name") or "").rstrip("/\\")
+    return re.split(r"[/\\]", raw)[-1].lower() if raw else ""
+
+
+def busy_trees(root, since=None):
+    """{lower-cased tree basename: "<run> (<kind>, pid N | session open | resumed <time>)"} for trees whose worker is
+    alive now, or showed life at/after `since` (epoch seconds)."""
+    out = {}
+    for r in runner_runs(root, ALL_RUN_DIRS):
+        tree = _tree_key(r)
+        if not tree:
+            continue
+        is_builder = r.get("kind") == "builder"
+        kind = "builder" if is_builder else Path(r["dir"]).parents[1].name
+        if run_alive(r):
+            detail = "session open" if is_builder else f"pid {r.get('pid')}"
+            out[tree] = f"{r['run']} ({kind}, {detail})"
+            continue
+        if since is not None:
+            if is_builder:
+                import builder
+                life = builder.last_life(r["dir"], r)
+                stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(life)) if life is not None else None
+            else:
+                life = latest_start(r)
+                stamp = r.get("resumed") or r.get("started")
+            if life is not None and life >= since:
+                out.setdefault(tree, f"{r['run']} ({kind}, resumed {stamp})")
+    return out
 
 
 def _latest_runner(agent, runs):
@@ -272,7 +310,7 @@ def _latest_runner(agent, runs):
 
 def run_folder(root, agent):
     """The name of the run folder behind a board row, which the runner or builder hands its worker as TW_WORKER_RUN; "" for none."""
-    return (_latest_runner(agent, runner_runs(root, (*RUNNER_DIRS, ("claude", "builders")))) or {}).get("run", "")
+    return (_latest_runner(agent, runner_runs(root, ALL_RUN_DIRS)) or {}).get("run", "")
 
 
 def stale_runner_agents(root, agents, alive_fn=None):

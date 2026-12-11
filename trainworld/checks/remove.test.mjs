@@ -5,14 +5,13 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { copyGameJson, removeRefusal } from './agent-tree.mjs';
+import { busyRefusal, copyGameJson, removeRefusal } from './agent-tree.mjs';
 import { treeFiles } from './overlap.mjs';
 
 const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
 // board/watch.py's question: which named trees hold work a landing would take
 const work = (main, ...names) => JSON.parse(execFileSync('node', [path.join(import.meta.dirname, 'overlap.mjs'), 'work', ...names, '--maps', main], { encoding: 'utf8', windowsHide: true }));
 const REG = 'trainworld/app/src/game/registry.json', ROWS = 'trainworld/app/src/game/market-rows.json', NOTE = 'trainworld/notes/T-1.md';
-const NOBODY = new Set();
 
 // A main tree with both game json files uncommitted, and a tree made from it by agent-tree.mjs new's own copy step.
 function fake(t) {
@@ -31,7 +30,7 @@ function fake(t) {
   put(main, REG, '{"a":2}\n');
   put(main, ROWS, '[1]\n');
   assert.deepEqual(copyGameJson(tree, main), [ROWS, REG]);
-  const refusal = () => removeRefusal('tree', tree, NOBODY, main);
+  const refusal = () => removeRefusal('tree', tree, main);
   return { main, tree, put, refusal };
 }
 
@@ -42,10 +41,10 @@ test('a tree holding only copies identical to the main tree is removable and has
   assert.deepEqual(work(main, 'tree', 'gone'), []);
 });
 
-test('a live agent on the board, or a board that cannot be read, keeps even a clean tree', (t) => {
-  const { main, tree } = fake(t);
-  assert.match(removeRefusal('Tree', tree, new Set(['tree']), main), /agent on the board/);
-  assert.match(removeRefusal('tree', tree, null, main), /board could not be read/);
+test('busyRefusal refuses when a worker runs in the tree or the run folders cannot be read', () => {
+  assert.equal(busyRefusal('tree', new Map()), null);
+  assert.match(busyRefusal('Tree', new Map([['tree', 't1-20261211-100000 (gemini, pid 42)']])), /a worker runs in it \(t1-20261211-100000/);
+  assert.match(busyRefusal('tree', null), /run folders could not be read/);
 });
 
 test('a copy edited in the tree, or one the main tree changed since, is refused', (t) => {

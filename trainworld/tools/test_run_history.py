@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from contextlib import redirect_stdout
 from datetime import datetime, timezone
 from pathlib import Path
@@ -571,6 +572,71 @@ class TreeHealth(Fixture):
         board = {"agents": [{"name": "fix-a", "task": "T-1", "tree": "fix-a"}]}
         line = handoff.tree_health(str(self.root), str(repo), board)
         self.assertEqual(line, "fix-a: runs 2, 1.5 h, 2 files changed, 1 behind [RETRY LIMIT: launch needs --diagnosis]")
+
+
+class BusyTrees(Fixture):
+    def _builder(self, name, tree, started_s, log_lines=(), timeout=None):
+        d = self.maps / "artifacts" / "trainworld" / "claude" / "builders" / f"{name}-{time.time_ns()}"
+        d.mkdir(parents=True)
+        st = {"name": name, "kind": "builder", "started": time.strftime(LOCAL, time.localtime(started_s)), "tree": tree, "task": "T-1"}
+        if timeout is not None:
+            st["timeout"] = timeout
+        (d / "state.json").write_text(json.dumps(st), encoding="utf-8")
+        if log_lines:
+            (d / "guard.log").write_text("\n".join(log_lines) + "\n", encoding="utf-8")
+        return d
+
+    def test_runner_running_done_and_resumed_since(self):
+        self.runner("gemini", "g1", "T-1", "t1", 5, status="running", pid=4242)
+        with mock.patch.object(run_history, "run_alive", side_effect=lambda r: r.get("status") == "running"):
+            busy = run_history.busy_trees(str(self.root))
+            self.assertIn("t1", busy)
+            self.assertIn("gemini, pid 4242", busy["t1"])
+
+        # Mark done: no longer busy without since
+        state_path = next((self.maps / "artifacts" / "trainworld" / "gemini" / "agents").glob("*/state.json"))
+        st = json.loads(state_path.read_text(encoding="utf-8"))
+        now_s = time.time()
+        st["status"] = "done"
+        st["resumed"] = time.strftime(LOCAL, time.localtime(now_s - 5))
+        state_path.write_text(json.dumps(st), encoding="utf-8")
+        with mock.patch.object(run_history, "run_alive", return_value=False):
+            self.assertEqual(run_history.busy_trees(str(self.root)), {})
+            # Resumed after since -> busy
+            busy = run_history.busy_trees(str(self.root), since=now_s - 10)
+            self.assertIn("t1", busy)
+            self.assertIn("resumed", busy["t1"])
+            # Resumed before since -> not busy
+            self.assertEqual(run_history.busy_trees(str(self.root), since=now_s), {})
+
+    def test_builder_handback_activity_and_stale_timeout(self):
+        now_s = time.time()
+        t0 = time.strftime(LOCAL, time.localtime(now_s - 60))
+        t1 = time.strftime(LOCAL, time.localtime(now_s - 30))
+        t2 = time.strftime(LOCAL, time.localtime(now_s - 10))
+
+        # No handback yet -> busy
+        self._builder("b-open", "t-open", now_s - 60, [f"{t0} Bash allow git status"])
+        # Ended with SubagentHandback allow -> not busy
+        self._builder("b-done", "t-done", now_s - 60, [f"{t0} Bash allow git status", f"{t1} SubagentHandback allow"])
+        # Activity after SubagentHandback allow -> busy
+        self._builder("b-resumed", "t-resumed", now_s - 60,
+                      [f"{t0} SubagentHandback allow", f"{t2} Edit allow foo.py"])
+        # Crashed without handback long past hard stop + grace -> not busy
+        self._builder("b-stale", "t-stale", now_s - 4 * 3600, timeout=120)
+
+        busy = run_history.busy_trees(str(self.root))
+        self.assertIn("t-open", busy)
+        self.assertIn("builder, session open", busy["t-open"])
+        self.assertNotIn("t-done", busy)
+        self.assertIn("t-resumed", busy)
+        self.assertNotIn("t-stale", busy)
+
+        # Float since later in the same second as handback does not false-positive
+        t1_epoch = run_history.local_epoch(t1)
+        self.assertNotIn("t-done", run_history.busy_trees(str(self.root), since=t1_epoch + 0.5))
+        # Since before handback catches the activity
+        self.assertIn("t-done", run_history.busy_trees(str(self.root), since=t1_epoch - 5))
 
 
 if __name__ == "__main__":

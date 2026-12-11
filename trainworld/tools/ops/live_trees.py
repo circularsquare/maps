@@ -1,37 +1,27 @@
-"""Names of the .tw-trees folders that have a live agent on the board, as a JSON list.
+"""Which .tw-trees folders have a worker, from the run folders, as a JSON object.
 
-    python trainworld/tools/ops/live_trees.py [--live <board-live.json>]
+    python trainworld/tools/ops/live_trees.py [--since <epoch seconds>]
 
-Liveness is the board's own: an agent whose runner state is not 'running' or whose pid is dead is dropped
-(board/build.py filter_live_agents), then the agent's tree (or, with none, its name) is the folder in use.
+Reads runner and builder state directly (run_history.busy_trees) and prints {lower-cased tree name: "<run> (<kind>, ...)"}.
 """
 import argparse
 import json
 import os
-import re
 import sys
 from pathlib import Path
 
 TW = Path(os.path.abspath(__file__)).parents[2]
-sys.path.insert(0, str(TW / "board"))
 sys.path.insert(0, str(TW / "tools"))
-import build  # noqa: E402
+import run_history  # noqa: E402
+import twpaths  # noqa: E402
 
 
-def live_trees(live_path):
-    try:
-        live = json.loads(Path(live_path).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        live = {}
-    agents = build.filter_live_agents(live.get("agents") or [], root=Path(live_path).resolve().parents[1])
-    names = {re.split(r"[/\\]",str(a.get("tree") or a.get("name") or "").rstrip("/\\"))[-1].lower() for a in agents}
-    return sorted(n for n in names if n)
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--live", default=str(TW / "notes" / "board-live.json"))
-    print(json.dumps(live_trees(ap.parse_args().live)))
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--since", type=float, default=None, help="also include trees whose worker showed life at/after this epoch (seconds)")
+    ap.add_argument("--root", default=None, help="trainworld/ root (default: main repo's trainworld/)")
+    a = ap.parse_args(argv)
+    print(json.dumps(run_history.busy_trees(a.root or str(twpaths.main()), since=a.since)))
 
 
 if __name__ == "__main__":

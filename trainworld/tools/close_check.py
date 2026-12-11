@@ -10,8 +10,8 @@ asks Neon (gemini_audit.py) and, when Neon fails or its quota is out, Claude Opu
 model than the builder (Opus first for Gemini-built work) when the task had a "Code written" review, adding the question
 of whether anything added after that review is a new special case, a changed rule, or not in the plan. The answer is
 in artifacts/trainworld/review/close-check-<id>-<date>.md. Exit 0: the last line printed is the sentence for tasks.py
-done --close-check. Exit 1 refuses: the answer is "not done" and --rest names no open task holding the rest, or both
-reviewers failed (then --skip "<why>" lands it, the reason in the archive line).
+done --close-check. Exit 1 refuses: the answer is "not done" (even with --rest, which adds those open tasks' goals to
+the brief as evidence), or both reviewers failed (then --skip "<why>" lands it, the reason in the archive line).
 """
 import argparse
 import os
@@ -116,7 +116,7 @@ def task_lines(r, tid):
     return [block[0]] + [ln.strip() for ln in block[1:] if ln.strip().startswith("- Goal:")]
 
 
-def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None):
+def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None, rest=None):
     _, report = tasks.newest_report(r, tid)
     names = {f"notes/{tid}.md"} | ({notes.replace(os.sep, "/")} if notes else set())
     plan_names = {f"notes/{tid}-plan.md"} | {n for n in names if n.endswith("-plan.md")}
@@ -126,6 +126,13 @@ def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None):
     # Plans live on master: calls made mid-build are added at the plan's top there and don't reach an un-rebased tree.
     plan_files = [os.path.normpath(os.path.join(r.root, n)) for n in sorted(plan_names)
                   if os.path.exists(os.path.join(r.root, n))]
+    rest_ids = [t.strip() for t in str(rest or "").split(",") if t.strip()]
+    rest_block = []
+    if rest_ids:
+        rest_block = ["Open tasks holding the rest (what they hold is not missing):"]
+        for rid in rest_ids:
+            rest_block.extend(f"    {ln}" for ln in task_lines(r, rid))
+        rest_block.append("")
     extra = []
     if post_review:
         rev, after_patch, has_after, review_patch = post_review
@@ -140,6 +147,7 @@ def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None):
     text = "\n".join([
         f"Close check for {tid}: is this task done as its goal says, on the evidence below? Read-only; change nothing.",
         "", "The task in TASKS.md:", *(f"    {ln}" for ln in task_lines(r, tid)), "",
+        *rest_block,
         f"Newest worker report: {os.path.join(r.root, report) if report else 'none'}",
         f"Notes: {', '.join(note_files) or 'none'}",
         *([f"Plan (on master; calls made mid-build sit at its top and count): {', '.join(plan_files)}"]
@@ -212,7 +220,7 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
             after_patch = os.path.join(gem, f"close-{name}-{tid}-after.patch")
             _, has_after = write_patch(tree, after_patch, rev=rev)
         post_review = (rev, after_patch, has_after, review_patch)
-    write_brief(r, tid, tree, notes, patch, untracked, brief, post_review=post_review)
+    write_brief(r, tid, tree, notes, patch, untracked, brief, post_review=post_review, rest=rest)
     stem = os.path.join(maps, "artifacts", "trainworld", "review", f"close-check-{tid}-{(today or date.today()).isoformat()}")
     order = list(reviewers) if reviewers is not None else reviewers_for(cw[0] if cw else None, cw is not None)
     failed = []
@@ -227,7 +235,8 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
         if ans == "done":
             return 0, f"Close check ({by}): done."
         if rest:
-            return 0, f"Close check ({by}): {ans.rstrip('.')}."
+            return 1, (f"{tid}: the close check ({by}) says {ans} ({out}); --rest {rest} does not hold that missing item. "
+                       f"Land with --left {tid} \"<what is left>\" to keep it open, or file it as a task and pass --rest.")
         return 1, (f"{tid}: the close check ({by}) says {ans} ({out}). Land with --left {tid} \"<what is left>\" to keep it "
                    f"open, or file the rest and pass --rest T-y.")
     return 1, (f"{tid}: the close check failed ({'; '.join(failed)}). Run finish again, or pass --no-close-check \"<why>\" "
@@ -240,7 +249,7 @@ def main(argv=None):
     ap.add_argument("id")
     ap.add_argument("--tree", required=True, help="the worktree folder whose landing is checked")
     ap.add_argument("--notes")
-    ap.add_argument("--rest", help="open tasks holding the rest: a \"not done\" answer passes")
+    ap.add_argument("--rest", help="open tasks holding the rest: their goals go into the brief as evidence (\"not done\" still refuses)")
     ap.add_argument("--skip", help="no check; the reason goes in the archive line")
     a = ap.parse_args(argv)
     code, msg = check(tasks.Root(str(twpaths.main())), a.id, a.tree, a.notes, a.rest, a.skip)

@@ -240,6 +240,49 @@ def _session_start(lines, had_handback, state, now):
     return _parse_local(state.get("started"))
 
 
+STALE_GRACE_S = 10 * 60   # grace past worker_clock hard stop before a handback-less builder counts as dead
+
+
+def _read_state(run):
+    try:
+        return json.loads((Path(run) / "state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def session_open(run, state=None, now=None):
+    """Whether a builder run has an open session (no SubagentHandback allow yet, or guard.log lines after the last one),
+    bounded by its worker_clock hard stop + grace so a crashed builder cannot block finish/land forever."""
+    run = Path(run)
+    lines, had_handback = _session_lines(run)
+    if had_handback and not lines:
+        return False
+    state = _read_state(run) if state is None else state
+    now = time.time() if now is None else now
+    start = _session_start(lines, had_handback, state, now)
+    if start is not None:
+        limit = state.get("timeout") or worker_clock.LIMIT_MIN
+        _, _, stop_at = worker_clock.times(start, limit)
+        if now >= stop_at + STALE_GRACE_S:
+            return False
+    return True
+
+
+def last_life(run, state=None):
+    """Epoch seconds of guard.log's last timestamped line, else state['started'] (None if neither parses)."""
+    run = Path(run)
+    try:
+        lines = (run / LOG).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        lines = []
+    for line in reversed(lines):
+        t = _parse_local(line[:19])
+        if t is not None:
+            return t
+    state = _read_state(run) if state is None else state
+    return _parse_local(state.get("started"))
+
+
 def _clock_phase(run, state, now=None):
     """(phase, limit_min, limit_epoch) for this session: 'work', 'warn', 'wrap-up', or 'stop'.
     'warn' is returned only until guard.log records a 'time warning' line in the current session."""

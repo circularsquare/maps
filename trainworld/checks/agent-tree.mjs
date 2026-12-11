@@ -8,8 +8,9 @@
 //        gates.mjs's gates (a --task's notes/T-<id>.md with a ## Deletes block is the --deletes file when none is given);
 //        each --task first passes tasks.py done --dry-run (T-5839: refused while its report or notes say not done, unless
 //        --rest names the open tasks holding the rest), then tools/close_check.py (T-5851: Neon, or Claude Opus when Neon
-//        fails, reads goal, report, notes and diff; "not done" refuses unless --rest; both failing refuses unless
-//        --no-close-check; its answer ends the archive line); each landing adds a row to notes/landings.jsonl (labelled by --change) with today's gross totals
+//        fails, reads goal, report, notes and diff; --rest tells the close check which open tasks hold the rest; "not done"
+//        always refuses; both failing refuses unless --no-close-check; its answer ends the archive line); finish, land and
+//        remove refuse while a worker runs in the tree; each landing adds a row to notes/landings.jsonl (labelled by --change) with today's gross totals
 //        [--and <name2> "<one sentence>" <its own task options> ...]   a round: one WASM rebuild at the end
 //   node trainworld/checks/agent-tree.mjs land <name> "<one sentence>" [--dry-run] [--skip-checks]   land only (no changelog, tasks, removal)
 //   node trainworld/checks/agent-tree.mjs rebase <name> [--dry-run]   rebase onto master (commits dirty work as WIP, auto-settles safe conflicts; does not touch master)
@@ -18,9 +19,9 @@
 //   node trainworld/checks/agent-tree.mjs release   ends a merge window early
 //   node trainworld/checks/agent-tree.mjs wasm   rebuilds the main tree's WASM for master's sim/, in turn with landings' (after a failed rebuild)
 //   node trainworld/checks/agent-tree.mjs warm-seed [--force] [--bg] [--dry-run]   refreshes .tw-trees/_seed/target for master's sim/ when stale (60 GB disk guard)
-//   node trainworld/checks/agent-tree.mjs park [--dry-run]   deletes sim/target of trees with no live agent and nothing written for 6 h (the next agent_cargo.py run re-seeds)
-//   node trainworld/checks/agent-tree.mjs remove <name> [--force]   refuses without --force while an agent on the board works in the tree
-//        (or the board can't be read) or it has changes not on master (game json copied at new that still match the main tree's are none)
+//   node trainworld/checks/agent-tree.mjs park [--dry-run]   deletes sim/target of trees with no live worker and nothing written for 6 h (the next agent_cargo.py run re-seeds)
+//   node trainworld/checks/agent-tree.mjs remove <name> [--force]   refuses without --force while a worker runs in the tree
+//        (or the run folders can't be read) or it has changes not on master (game json copied at new that still match the main tree's are none)
 //
 // finish = land + archive, one line per step: 1 the tree's changelog items parked, 2 land, 3 WASM when sim/ changed, 4 remove the tree,
 // 5 tasks.py done or left per task. It stops at the first failure and says what state things are in. A landing takes everything
@@ -55,6 +56,8 @@ const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encodi
 const here = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const maps = path.dirname(path.resolve(here, git(here, 'rev-parse', '--git-common-dir')));
 const trees = path.join(maps, '.tw-trees');
+// Epoch seconds when this finish/land/remove process began (matches Python run_history/builder timestamps).
+const STARTED = Date.now() / 1000;
 // Untracked in git, so a new tree gets them as junctions to the main tree's.
 const LINKS = ['trainworld/app/node_modules', 'artifacts/trainworld', 'venv'];
 // T-5717: data/ is a folder of the tree's own holding a junction per folder of the main tree's data/ but work/, which the
@@ -537,11 +540,16 @@ export function linkTree(dir, root = maps) {
   if (!isLink(path.join(dir, DATA))) fs.mkdirSync(path.join(dir, DATA, OWN_DATA), { recursive: true });
 }
 
-// Why `remove` without --force keeps the tree, or null (T-5841). `live` is liveTreeNames(): a just-launched agent has written
-// nothing yet, so only the board tells its tree from a finished one. Nothing is lost by the game json copies still the main tree's.
-export function removeRefusal(name, dir, live, root = maps) {
-  if (!live) return 'the board could not be read (live_trees.py failed), so an agent may still be working in it';
-  if (live.has(name.toLowerCase())) return 'an agent on the board is working in it; stop it first';
+// Why a tree must not be touched while a worker runs in it, or null. `live` is liveTreeNames(since).
+export function busyRefusal(name, live) {
+  if (!live) return 'the run folders could not be read (live_trees.py failed), so a worker may still be running in it';
+  const what = live.get(name.toLowerCase());
+  if (what) return `a worker runs in it (${what}): wait for its report or stop it`;
+  return null;
+}
+
+// Why `remove` without --force keeps the tree (lost files), or null (T-5841). Nothing is lost by the game json copies still the main tree's.
+export function removeRefusal(name, dir, root = maps) {
   if (!fs.existsSync(path.join(dir, '.git'))) return null;
   const same = new Set(copiedAsMain(dir, root));
   const lost = changedFiles(dir).filter((f) => !same.has(f));
@@ -549,9 +557,13 @@ export function removeRefusal(name, dir, live, root = maps) {
 }
 
 // Removes a tree and its branch. Never kills anything; names what may hold it when git cannot remove it.
-function removeTree(dir, branch) {
+function removeTree(dir, branch, { force = false } = {}) {
   const cwd = cwdInside(dir);
   if (cwd) fail(`${dir} was not removed: ${cwd}`);
+  if (!force) {
+    const busy = busyRefusal(path.basename(dir), liveTreeNames(STARTED));
+    if (busy) fail(`${dir} was not removed: ${busy}`);
+  }
   if (fs.existsSync(dir) && !fs.existsSync(path.join(dir, '.git'))) {
     // left by an earlier failed removal
     try { fs.rmdirSync(dir); say(`cleaned up the leftover folder ${dir}`); } catch {
@@ -890,6 +902,8 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, sk
   if (!message) fail('land needs a commit message');
   if (!fs.existsSync(dir)) fail(`no tree ${dir}`);
   { const p = inProgress(dir); if (p) fail(p); }
+  const treeName = path.basename(dir);
+  { const busy = busyRefusal(treeName, liveTreeNames(STARTED)); if (busy) fail(`${treeName}: ${busy}`); }
   restoreGameJson(dir);
   const pre = preflight(dir, skip);
   if (pre.error) fail(pre.error);
@@ -935,6 +949,7 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, sk
     const trailers = [...coauthors.map((c) => `Co-Authored-By: ${c}`), 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'];
     gitLoud(dir, 'commit', '-q', '-m', message, '-m', trailers.join('\n'));
     landedTw = git(dir, 'diff', '--name-only', base, 'HEAD').split('\n').filter((f) => f.startsWith('trainworld/'));
+    { const busy = busyRefusal(treeName, liveTreeNames(STARTED)); if (busy) fail(`${treeName}: ${busy}; the commit waits on the branch, nothing of master was changed`); }
     try { gitLoud(maps, 'merge', '-q', '--ff-only', branch); } catch (e) {
       const now = git(maps, 'rev-parse', 'master');
       if (now !== base && attempt < LAND_ATTEMPTS) {
@@ -1370,6 +1385,8 @@ function parseFinish(args) {
   const problem = gateProblem(gate);
   if (problem) bad(`finish ${name}: ${problem}`);
   const { dir } = treeOf(name);
+  const busy = busyRefusal(name, liveTreeNames());
+  if (busy) bad(`finish ${name}: ${busy}`);
   o.message = o.words.join(' ').trim();
   o.tasks = o.task ? String(o.task).split(',').map((t) => t.trim()).filter(Boolean) : [];
   const who = `finish ${name}:`;
@@ -1593,18 +1610,24 @@ export function targetUse(dir, since = Infinity) {
   return { bytes, newest, recent: newest > since };
 }
 
-// Trees to leave alone: names of trees with a live board agent (tools/ops/live_trees.py, the board's own pid check).
-function liveTreeNames() {
-  const r = spawnSync(pythonExe(), [path.join(here, 'trainworld', 'tools', 'ops', 'live_trees.py'), '--live', path.join(maps, 'trainworld', 'notes', 'board-live.json')],
+// Trees to leave alone: Map of lower-cased tree name -> run holding it (tools/ops/live_trees.py, reading run folders).
+function liveTreeNames(since = null) {
+  const args = [path.join(here, 'trainworld', 'tools', 'ops', 'live_trees.py')];
+  if (since != null) args.push('--since', String(since));
+  const r = spawnSync(pythonExe(), args,
     { cwd: maps, encoding: 'utf8', windowsHide: true, timeout: 30e3, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
   if (r.error || r.status !== 0) return null;
-  try { return new Set(JSON.parse(r.stdout)); } catch { return null; }
+  try {
+    const obj = JSON.parse(r.stdout);
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+    return new Map(Object.entries(obj));
+  } catch { return null; }
 }
 
-// Why a tree is not parked, or null when it is. `use` is targetUse(), `live` the live tree names, `lock` liveHolder().
+// Why a tree is not parked, or null when it is. `use` is targetUse(), `live` the live tree map, `lock` liveHolder().
 export function parkVerdict(name, use, live, lock, now = Date.now(), hours = PARK_HOURS) {
   if (name === '_seed' || name === 'seed-copies') return 'seed';
-  if (live.has(name.toLowerCase())) return 'agent on the board';
+  if (live.has(name.toLowerCase())) return 'a worker runs in it';
   if (use.recent || now - use.newest < hours * 3600e3) return `target written in the last ${hours} h`;
   if (lock) return 'landing.lock is held, so nothing is parked now';
   return null;
@@ -1612,7 +1635,7 @@ export function parkVerdict(name, use, live, lock, now = Date.now(), hours = PAR
 
 function parkTrees(dry) {
   const live = liveTreeNames();
-  if (!live) fail('park: could not read the board (live_trees.py failed), so nothing was parked');
+  if (!live) fail('park: could not read the run folders (live_trees.py failed), so nothing was parked');
   const lock = liveHolder();
   const now = Date.now();
   let freed = 0;
@@ -1793,10 +1816,10 @@ if (cmd === 'new') {
   const { dir, branch } = treeOf(name);
   const force = rest.includes('--force');
   if (!force) {
-    const why = removeRefusal(name, dir, liveTreeNames());
+    const why = removeRefusal(name, dir);
     if (why) fail(`${name} was not removed: ${why}`);
   }
-  removeTree(dir, branch);
+  removeTree(dir, branch, { force });
   releaseBoard(name);
   console.log(`removed ${name}`);
 } else {

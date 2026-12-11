@@ -19,7 +19,11 @@ import close_check  # noqa: E402
 import reports  # noqa: E402
 import tasks  # noqa: E402
 
-TASKS_MD = "# Tasks\n\n## Interface\n\n- T-7 [P2] {L:checks} Some task\n  - Context: x.\n  - Goal: The thing works.\n"
+TASKS_MD = (
+    "# Tasks\n\n## Interface\n\n"
+    "- T-7 [P2] {L:checks} Some task\n  - Context: x.\n  - Goal: The thing works.\n"
+    "- T-8 [P2] {L:checks} The y half\n  - Context: split.\n  - Goal: Finish the y half.\n"
+)
 ARCHIVE_MD = "# Archive\n\n" + tasks.ARCHIVE_ANCHOR + "\n"
 
 
@@ -85,13 +89,20 @@ class CloseCheck(unittest.TestCase):
                      str(self.tree / "trainworld" / "notes" / "T-7.md"), "\ndone\nnot done: <"):
             self.assertIn(want, text)
 
-    def test_not_done_refuses_unless_rest(self):
+    def test_not_done_refuses_even_with_rest(self):
         nd = answering("not done: the y half", self.log)
         code, msg = self.check([("Neon", nd)])
         self.assertEqual(code, 1)
         self.assertIn("says not done: the y half (", msg)
         self.assertIn('--left T-7 "<what is left>"', msg)
-        self.assertEqual(self.check([("Neon", nd)], rest="T-8"), (0, "Close check (Neon): not done: the y half."))
+        code, msg = self.check([("Neon", nd)], rest="T-8,T-99")
+        self.assertEqual(code, 1)
+        self.assertIn("--rest T-8,T-99 does not hold that missing item", msg)
+        brief = Path(self.log[-1][0]).read_text(encoding="utf-8")
+        for want in ("Open tasks holding the rest (what they hold is not missing):",
+                     "- T-8 [P2] {L:checks} The y half", "- Goal: Finish the y half.", "T-99 (not in TASKS.md)"):
+            self.assertIn(want, brief)
+        self.assertEqual(self.check([("Neon", answering("done", self.log))], rest="T-8"), (0, "Close check (Neon): done."))
 
     def test_falls_back_once_when_neon_fails_or_answers_badly(self):
         for neon in (failing(self.log), answering("VERDICT: PASS", self.log)):
