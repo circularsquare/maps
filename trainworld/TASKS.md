@@ -135,6 +135,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6178 [P2] {L:loading} Diagnostics say the game version and channel
   - Context: From the beta prep survey (notes/beta-prep-2026-12-11.md): the diagnostics download (game/freezeTrace.ts) records only the build stamp, so a beta player's diagnostics don't say beta or the version. About 10 min.
   - Goal: A diagnostics file says which version and channel it came from
+- T-6179 [P1] {L:loading} An Asahikawa community save hangs while loading
+  - Context: Her 12-11 on 8800 (0fd3d81e): an Asahikawa community save sat at 0% and timed out. The clock worker never returned from TrackApi::load (the old-save conversions; nine landed 12-10/12-11). Not CPU contention (notes/asahikawa-load-2026-12-11.md). Needs her save; precedent T-3238.
+  - Goal: Her Asahikawa save loads; a load that loops stops at a cap and says so
 - T-3247 [P2] {L:world-rebuild} {after:next world rebuild} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
