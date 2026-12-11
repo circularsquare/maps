@@ -129,9 +129,12 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-5826 [P3] {L:loading} Load estimate is wrong on a warm load
-  - Context: Her 12-08 on 8800, boblovespi NYC: the bar jumps to 50% with a few seconds left, then says 1 min, then 3 min, and the load took about 4 min. Likely a warm load the estimate does not model.
+- T-5826 [P1] {L:loading} Load estimate is wrong on a warm load
+  - Context: Her 12-08 on 8800, boblovespi NYC: the bar jumps to 50% with a few seconds left, then says 1 min, then 3 min, and the load took about 4 min. Her 12-11: "kinda high prio ... we should just be less optimistic about this earlier time". Cause (notes/beta-prep-2026-12-11.md): the solve's time counts 0 until it is bounded. About 30-45 min.
   - Goal: The time left shown while loading a big save is about right and does not grow.
+- T-6178 [P2] {L:loading} Diagnostics say the game version and channel
+  - Context: From the beta prep survey (notes/beta-prep-2026-12-11.md): the diagnostics download (game/freezeTrace.ts) records only the build stamp, so a beta player's diagnostics don't say beta or the version. About 10 min.
+  - Goal: A diagnostics file says which version and channel it came from
 - T-3247 [P2] {L:world-rebuild} {after:next world rebuild} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
