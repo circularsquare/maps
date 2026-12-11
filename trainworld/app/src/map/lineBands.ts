@@ -1139,23 +1139,37 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
     return grp;
   };
   const shapes = new Map<string, number>();
-  /** a ribbon's tracks left to right of its frame by the network-wide pairs (Copeland: by how many
-   * of the others each is left of), the ground's order where two tracks are never beside */
+  /** a ribbon's tracks left to right of its frame by the network-wide pairs (Copeland: by how many of the others
+   * each is left of), one vote per lowest numbered line: `rel` is keyed by it, so a track drawn on two pieces (near a
+   * joint, or a line out on one track and back on another) counted twice only turns a tie. Tracks sharing a lowest
+   * line go in ground order, left first, then edge id. Where two lowest lines have no rule, the ground's order (mean
+   * of their tracks) */
   const networkOrder = (mem: [number, number][], pos: Map<number, number>): [number, number][] => {
-    const k = mem.length, wins = new Int32Array(k), fr = mem[0][1] < 0 ? -1 : 1;
-    const lo = mem.map((m) => lowest(m[0])), sg = mem.map((m, i) => m[1] * dirOn(m[0], lo[i]));
+    const fr = mem[0][1] < 0 ? -1 : 1, at = (m: [number, number]) => (pos.get(m[0]) ?? 0) * fr;
+    const groups = new Map<number, [number, number][]>();
+    for (const m of mem) {
+      const g = groups.get(lowest(m[0]));
+      if (g) g.push(m);
+      else groups.set(lowest(m[0]), [m]);
+    }
+    const los = [...groups.keys()], k = los.length, wins = new Int32Array(k);
+    const mean = (g: [number, number][]) => g.reduce((t, m) => t + at(m), 0) / g.length;
     for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) {
+      const a = los[i] < los[j] ? i : j, b = a === i ? j : i, r = relOf(los[a], los[b]);
+      const sa = groups.get(los[a])![0], sgA = sa[1] * dirOn(sa[0], los[a]);
       let left: boolean;
-      const a = lo[i] < lo[j] ? i : j, b = a === i ? j : i, r = lo[a] === lo[b] ? 0 : relOf(lo[a], lo[b]);
-      if (r) left = (r * sg[a] > 0) === (a === i);
+      if (r) left = (r * sgA > 0) === (a === i);
       else {
-        const d = ((pos.get(mem[i][0]) ?? 0) - (pos.get(mem[j][0]) ?? 0)) * fr;
-        left = Math.abs(d) >= COINCIDE_M ? d > 0 : (sg[a] > 0) === (a === i);
+        const d = mean(groups.get(los[i])!) - mean(groups.get(los[j])!);
+        left = Math.abs(d) >= COINCIDE_M ? d > 0 : (sgA > 0) === (a === i);
       }
       if (left) wins[i]++;
       else wins[j]++;
     }
-    return mem.map((m, i) => [m, i] as const).sort((x, y) => wins[y[1]] - wins[x[1]] || lo[x[1]] - lo[y[1]]).map((x) => x[0]);
+    const out: [number, number][] = [];
+    for (const i of los.map((_, x) => x).sort((x, y) => wins[y] - wins[x] || los[x] - los[y]))
+      out.push(...groups.get(los[i])!.sort((x, y) => at(y) - at(x) || x[0] - y[0]));
+    return out;
   };
   /** a ribbon's tracks (edge, direction against the frame) in order left to right of the frame (the
    * way out of its lowest id line): each track's place from every pair's offset averaged over all the

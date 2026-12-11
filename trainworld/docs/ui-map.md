@@ -301,7 +301,9 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   numbered line's way out), and where that averages under 6 m (`COINCIDE_M`: single tracks, or the real
   New York save's lines each on its own edge) the lower number on the left of its own way out; a pair
   never beside each other directly takes its order on the ground there; the ribbon's order is by how
-  many of the others each track is left of; each edge's own lines in its order. The ribbon is centred on one middle per
+  many of the others each track's lowest numbered line is left of (T-6148: tracks sharing a lowest numbered line count
+  once, a track's next piece near a joint or a line out on one track and back on another, and sit in their order on the
+  ground), so the order changes only where a track joins or leaves; each edge's own lines in its order. The ribbon is centred on one middle per
   place at every zoom (T-6147): the mean of its lines' tracks (a line on two of its tracks: their mean), every track's
   place read from the walk that set the ribbon there (`DepPool`, `RibbonRead.place`), so every line of the ribbon
   reads the same middle; a band's shift is its slot in line widths plus the metres from its track to that middle,

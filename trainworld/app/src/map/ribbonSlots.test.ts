@@ -555,6 +555,34 @@ for (const per of [1, 4]) {
   }
 }
 
+// ---- 18. Her W 4th St (T-6148, day-506 save): four tracks beside each other for 1000 m, none joins or leaves; the C/A track
+// (lines 1, 2) is cut at 400 m and the B/D track (lines 4, 5) at 600 m, E (3) 8 m north and F (6) 2 m south of C/A, B/D 12 m
+// south. Far off, A alone and B alone run 8 m apart for 2000 m with B north, so the pair rules go round (A/F coincide: A
+// first; F/B the ground: F first; A/B: B first). The ribbon's order must be one sequence all the way, not turn at the cuts.
+{
+  const n = net([
+    [1, 1, 2, [[0, 0], [400, 0]]], [2, 2, 3, [[400, 0], [1000, 0]]], [3, 4, 5, [[0, 8], [1000, 8]]],
+    [4, 6, 7, [[0, -12], [600, -12]]], [5, 7, 8, [[600, -12], [1000, -12]]], [6, 9, 10, [[0, -2], [1000, -2]]],
+    [7, 11, 12, [[0, 5000], [3000, 5000]]], [8, 13, 14, [[0, 5016], [3000, 5016]]],
+  ]);
+  const lines: BandLine[] = [
+    { id: 1, ok: true, path: [fwd(1), fwd(2), fwd(7)] }, { id: 2, ok: true, path: [fwd(1), fwd(2)] }, { id: 3, ok: true, path: [fwd(3)] },
+    { id: 4, ok: true, path: [fwd(4), fwd(5), fwd(8)] }, { id: 5, ok: true, path: [fwd(4), fwd(5)] }, { id: 6, ok: true, path: [fwd(6)] },
+  ];
+  const r = run(n, lines);
+  checkAll(r, "W 4th St");
+  let first = "";
+  for (const e of [1, 2, 3, 4, 5, 6]) for (let i = 0; i < r.read.samples.get(e)!.n; i++) {
+    const code = r.read.at(e, i);
+    if (code < 0) continue;
+    const ids = Array.from(r.read.ids(code >> 1));
+    const seq = [...new Set(code & 1 ? ids.reverse() : ids)].join(" ");
+    if (!first) first = seq;
+    assert(seq === first, `W 4th St: track ${e} sample ${i} reads the lines in order ${seq}, not ${first} as elsewhere`);
+    checked++;
+  }
+}
+
 console.error = was;
 assert(!errors.length, `the kept passes differ from whole ones: ${errors.join(" | ")}`);
 assert(clearChecked > 0, `clear-of-eases check ran 0 times`);
