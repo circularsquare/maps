@@ -532,7 +532,8 @@ void main() {
   // as wide over their tracks as over the one stroke they were, narrowing to the gap's as the tracks part
   float hs = lm == 0 ? (bpShape || placement ? max(0.3, 0.18 * w) : 0.18 * cw * smoothstep(u_hsr.y, u_hsr.z, cw))
     : max(0.3, bpShape && bareOpen ? mix(0.18 * w, 0.08 * G, t) : 0.08 * G);
-  if (striped && u_casing <= 0.0 && lm < 2 && !full && (!ghost || u_ghost_layer == 2) && hs >= 0.1) {
+  // (a band has none: the gap between bands is the stripe, and its own would thin the band to two light strokes, T-6176)
+  if (striped && u_casing <= 0.0 && lm < 2 && !full && v_aa <= 0.0 && (!ghost || u_ghost_layer == 2) && hs >= 0.1) {
     v_stripe = vec4(lm == 0 ? rail : (bpTrack || placement ? rail : v_color), hs);
     v_stripe_only = lm == 1 && (u_kind == 0 || ghost) ? 1.0 : 0.0;
   }

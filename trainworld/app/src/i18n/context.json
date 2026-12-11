@@ -1221,7 +1221,7 @@
   "issues.noRoomForCrossover": "Refusal of drawing a crossover (single track between two tracks of a bundle) where it would be too short for the minimum curve radius.",
   "issues.crossoverOnPlatform": "Refusal of drawing a crossover that would overlap a station platform.",
   "issues.noRoomToSpread": "Refusal of placing a station whose platforms between tracks need the tracks pushed apart, where there is no room for that (a junction, another station or a ramp too near, or other track in the way).",
-  "issues.stationCurve": "Refusal of a track edit that would split or narrow track where a station's tracks curve apart around its platforms (for example, extending fewer tracks off an island station's dead end).",
+  "issues.stationCurve": "Refusal of a track edit that would split track (including taking fewer tracks off it) where a station's tracks curve apart around its platforms (for example, extending fewer tracks off an island station's dead end).",
   "issues.strokeTooShort": "Refusal when drawing track onto non-adjacent tracks of an existing bundle and the drawn segment is too short for the S-curves to reach them.",
   "issues.platformsThere": "Refusal of placing a platform over a station on 3 or more tracks when the tracks under the pointer already have its platforms.",
   "issues.stationOnJunction": "Refusal of placing a station or platform.",
