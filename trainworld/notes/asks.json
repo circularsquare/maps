@@ -62,5 +62,13 @@
     "since": "2026-12-11",
     "by": "trainworld orchestrator 6",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-11-18",
+    "title": "T-6068: which line changed track after a one-way click",
+    "text": "On 12-10 you said that making a single track one-way changed which track a line used (with the quad loop where one stroke snapped to the inner track). Do you remember which line it was, and did its trains get slower? A line moving to another track can be correct once a track's direction changes, so without the line I can't tell it from a fault. If you don't remember, we'll drop that part; the snapping fix goes ahead either way.",
+    "since": "2026-12-11",
+    "by": "trainworld orchestrator 6",
+    "role": "main"
   }
 ]
