@@ -32,6 +32,9 @@ Older history: git log of this file.
   fails anyway: `world_run.py step market_drives build`.
 - 05:03 t2297-ru (Russia's census, ~5 h) running, after the 15 GB OSM cap refused it once: deleted Egypt's and eastern
   Norway's downloads (0.69 GB). Look at 2 h (~07:00). Then Thailand, Vietnam, Bangladesh (141 rows).
+- 05:05 t4687-pe-replan ran (no night rule now): it retired 22 of Peru's shipped zones, the dry run said 8. Nothing
+  shipped; t4687-pe-build held with the details. Daytime: read-only diagnosis of why, then her call if it stands.
+- 05:07 t3375-ua-plan done; t3375-kyi stays held (widen to Ukraine's unit, 29 without res-9).
 - 00:18 t3033-ru-w1 (Dagestan wave 1) running; look at 5 min and 2 h.
 - t5933 (T-5933, Neon, started 21:59): res-9 and pair files to data/built/. Reported 22:4x (r-53a0ac64: 280 tests ok,
   move.py --dry clean). Opus review: fix then land (artifacts/trainworld/t5933/opus-review.md); findings 1-4 fixed

@@ -5532,7 +5532,7 @@
       ],
       "est_min": 90,
       "note": "zone_successors writes app/src/game/zone-successors.json for the 8 retired ids: the orchestrator commits it with the registry",
-      "hold": "T-5725 12-10 (world data orch 23): res-9: one-row rebuilds fault at the join while the unit's other members lack res-9 copies (lost 12-07); widen to every Peru row (--rebuild), since after the --replan Peru's kept shipped rows have no res-9 copy before lifting (notes/T-5725-design.md, Releasing the jobs)"
+      "hold": "world data orch 17 12-11 05:15: the 12-11 replan retired 22 shipped zones (dry run said 8) and made 17 new rows; find why before anything builds. Then a retire job (notes/T-4686/kit/retire.py, 22 old ids with successors) and this job as chain.py world_run.py run --rows lim,are,hma,tji,pbm,jlc,hca,tpo,ccy,cbw,cjm,hco,ica,sjv,sjz,jba,cbz,hax,cro,hra,mbh,tcn,anh,lma,ccb,ccf --rebuild T-4687 --then zone_successors.py (artifacts/trainworld/scratch/resgap/resgap-2026-12-11.md). Was: T-5725 res-9 widening (covered by the 26 rows)"
     },
     {
       "id": "t4703-mn-plan",
