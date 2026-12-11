@@ -182,8 +182,9 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   checks/.
 - **Reproducing a bug she reported** (her 11-24): don't rebuild her steps to find the cause when her description, her
   diagnostics download (`node trainworld/tools/diag_report.mjs <file>`) or the code already shows it; read those first.
-  Reproduce only when the cause is still unclear after that, and then on her save or diagnostics (her 12-10); if
-  there is none, the orchestrator asks her for one and lists it under "Her saves" in docs/test-scenes.md with what it
+  Reproduce only when the cause is still unclear after that, and then on her save or diagnostics (her 12-10). Playtest
+  screenshots from her mean the save and diagnostics are already downloaded (her 12-10): the newest
+  `trainsworld-*.save` and `trainsworld-diagnostics*.json` in `C:\Users\anita\Downloads`. If there is none, the orchestrator asks her for one and lists it under "Her saves" in docs/test-scenes.md with what it
   shows. Never an invented map. A test fixture copies the shape of a real save or a scene from that library. A fix
   someone suggests without running it is a lead to check, never an instruction.
 
