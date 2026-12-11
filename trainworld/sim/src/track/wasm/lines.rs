@@ -296,22 +296,37 @@ impl TrackApi {
             0.0
         }
     }
-    /// T-1791: take stop `i` out and keep the path: a stop between the ends leaves the track as it
-    /// is (`set_stops` would find the route again, and could move a local onto faster track); an
-    /// end stop's removal cuts the path back to the new end. Refused if a train turns back there
-    /// (a reversal falls on a stop), for a loop's ends, and below two stops.
+    /// Take stop `i` (index into `stops`) out of both runs and route the line again (`commit_runs`),
+    /// never refusing for a reversal (R35).
     pub fn drop_stop(&mut self, id: u32, i: u32) -> u32 {
-        self.drop_stops(id, i as usize, i as usize)
-    }
-    /// T-1791: end the line at stop `i`: every stop past it toward the nearer end goes, and the path
-    /// is cut there (the last stop's end when the two are level).
-    pub fn end_line_at(&mut self, id: u32, i: u32) -> u32 {
         let Some(d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        let (i, n) = (i as usize, d.stops.len());
-        if i >= n || n < 3 || i == 0 || i == n - 1 {
+        if d.bus.is_some() || d.ferry.is_some() || (i as usize) >= d.stops.len() {
             return self.refuse(Issue::LinePath { line: id });
         }
-        if i < n - 1 - i { self.drop_stops(id, 0, i - 1) } else { self.drop_stops(id, i + 1, n - 1) }
+        self.take_stop(id, d.stops[i as usize])
+    }
+    /// End the line at stop `i` (index into `stops`): drops every stop past it toward the nearer end
+    /// (the later end when level) from both runs by position and routes the line again (`commit_runs`).
+    pub fn end_line_at(&mut self, id: u32, i: u32) -> u32 {
+        let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+        let (i, n) = (i as usize, d.stops.len());
+        if d.bus.is_some() || d.ferry.is_some() || i >= n || n < 3 || i == 0 || i == n - 1 {
+            return self.refuse(Issue::LinePath { line: id });
+        }
+        let from_start = !(i < n - 1 - i);
+        let (kept, dropped) = if from_start { (&d.stops[..=i], &d.stops[i + 1..]) } else { (&d.stops[i..], &d.stops[..i]) };
+        let keep = [
+            keep_cut_run(&d.runs[0], kept, dropped, from_start, from_start),
+            keep_cut_run(&d.runs[1], kept, dropped, !from_start, from_start),
+        ];
+        let mut runs = d.runs.clone();
+        crate::track::runs::drop_stops_where(&mut runs, |r, idx, _| keep[r][idx]);
+        d.runs = if !super::platforms::routes_simply(&d) || self.w.net.exact_asymmetric(id) {
+            runs
+        } else {
+            refill(&self.w.net, id, &d, &runs, kept)
+        };
+        self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Removal, true).unwrap_or(0)
     }
     /// T-1791 / T-5416: make a station the line passes a stop, mutating `runs` cleanly (preserving asymmetric return runs).
     pub fn stop_passed(&mut self, id: u32, station: u32) -> u32 {
@@ -329,26 +344,6 @@ impl TrackApi {
             Ok(code) => code,
             Err(_) => self.refuse(Issue::LinePath { line: id }),
         }
-    }
-    /// Stops `lo..=hi` out; `lo..=hi` is one interior stop, a start or an end of the line.
-    /// T-5416 §2.3 & Group B: mutates `runs` cleanly (never clobbering asymmetric return runs) and never refuses.
-    fn drop_stops(&mut self, id: u32, lo: usize, hi: usize) -> u32 {
-        let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        let simple = !d.exact && !self.w.net.exact_asymmetric(id);
-        // (a simple line's stop index is into its stations, which list a stop of run 1 only too)
-        let n = if simple { d.stops.len() } else { d.runs[0].len() };
-        if d.bus.is_some() || d.ferry.is_some() || lo > hi || hi >= n {
-            return self.refuse(Issue::LinePath { line: id });
-        }
-        if simple {
-            let order: Vec<u32> = d.stops[..lo].iter().chain(&d.stops[hi + 1..]).copied().collect();
-            d.runs = refill(&self.w.net, id, &d, &d.runs, &order);
-        } else {
-            for i in (lo..=hi).rev() {
-                crate::track::runs::remove_at(&mut d.runs, 0, i);
-            }
-        }
-        self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Removal, true).unwrap_or(0)
     }
     /// Rename or recolour a line; its path stays.
     pub fn set_line_look(&mut self, id: u32, name: String, colour: u32) -> u32 {
@@ -1519,6 +1514,36 @@ pub(super) fn removal_runs(net: &Network, l: u32, d: &LineData, keep: impl Fn(&c
         return runs;
     }
     refill(net, l, d, &runs, &without_stops(&d.stops, |st| keep(&crate::track::runs::RunStop::auto(st))))
+}
+
+/// Which stops in `run` survive cutting `stops` to `kept` (dropping `dropped` past the cut). Walks `run` from its
+/// kept end against `kept` in the same direction so a station visited on both sides of the cut keeps its kept visit
+/// and drops its cut visit; stations not in `dropped` (e.g. asymmetric return-only stops) stay.
+fn keep_cut_run(
+    run: &[crate::track::runs::RunStop],
+    kept: &[u32],
+    dropped: &[u32],
+    run_forward: bool,
+    kept_forward: bool,
+) -> Vec<bool> {
+    let mut keep = vec![false; run.len()];
+    let mut k = 0usize;
+    let klen = kept.len();
+    for step in 0..run.len() {
+        let idx = if run_forward { step } else { run.len() - 1 - step };
+        let s = &run[idx];
+        let matched = (k..klen).find(|&j| {
+            let st = kept[if kept_forward { j } else { klen - 1 - j }];
+            s.serves == st || s.node == st
+        });
+        if let Some(j) = matched {
+            keep[idx] = true;
+            k = j + 1;
+        } else if !dropped.contains(&s.serves) && !dropped.contains(&s.node) {
+            keep[idx] = true;
+        }
+    }
+    keep
 }
 
 /// A simple line `d`'s runs (as `old`) filled for its stations `order`, in the order they had.

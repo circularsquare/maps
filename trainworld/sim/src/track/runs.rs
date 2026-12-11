@@ -302,12 +302,22 @@ pub fn remove_at(runs: &mut Runs, run: usize, idx: usize) -> bool {
 /// (`dedup_by_key(|s| s.node)`) and re-closing any loop run that was closed. A shared end's departing copy is kept
 /// exactly when its arriving copy is, so shared ends are dropped or kept whole. Returns true if anything changed.
 pub fn drop_station(runs: &mut Runs, keep: impl Fn(&RunStop) -> bool) -> bool {
+    drop_stops_where(runs, |_, _, s| keep(s))
+}
+
+/// Positional form of `drop_station`: `keep(run_idx, stop_idx, stop)` decides each stop.
+pub fn drop_stops_where(runs: &mut Runs, keep: impl Fn(usize, usize, &RunStop) -> bool) -> bool {
     let was_closed = [exact_closed(&runs[0]), exact_closed(&runs[1])];
-    let keep_dep = [0, 1].map(|r| departing(runs, r, 0).then(|| keep(runs[1 - r].last().unwrap())));
-    let keep_at = |r: usize, i: usize, s: &RunStop| if i == 0 { keep_dep[r].unwrap_or_else(|| keep(s)) } else { keep(s) };
+    let keep_dep = [0, 1].map(|r| {
+        departing(runs, r, 0).then(|| {
+            let last = runs[1 - r].len() - 1;
+            keep(1 - r, last, &runs[1 - r][last])
+        })
+    });
+    let keep_at = |r: usize, i: usize, s: &RunStop| if i == 0 { keep_dep[r].unwrap_or_else(|| keep(r, i, s)) } else { keep(r, i, s) };
     let ends_gone = [
         runs[0].first().is_some_and(|s| !keep_at(0, 0, s)),
-        runs[0].last().is_some_and(|s| !keep(s)),
+        runs[0].last().is_some_and(|s| !keep(0, runs[0].len() - 1, s)),
     ];
     let mut changed = false;
     for (r, run) in runs.iter_mut().enumerate() {

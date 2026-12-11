@@ -673,3 +673,69 @@ fn t5916_end_stop_removed_auto_off_commits_unrouted() {
     assert!(s.a.w.net.line_path(l).is_empty(), "no path stored when removal cannot close a cycle");
     assert!(s.a.w.net.line_back[l as usize].is_none());
 }
+
+/// T-6094 (R35): removing a stop or ending a line at a stop drops those stations from both runs, on simple and exact lines.
+#[test]
+fn t6094_removing_a_stop_takes_it_out_of_both_runs() {
+    use crate::track::runs;
+    use crate::track::wasm::test_util::scenes;
+    for exact in [false, true] {
+        let mut s = scenes::straight(2, 4000.0, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C"), (3500.0, "D")]);
+        let [a, b, c, d]: [u32; 4] = s.stations.try_into().unwrap();
+        let l = s.a.new_line_id();
+        assert_eq!(s.a.set_line_with_trains(l, &[a, b, c, d], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+        if s.a.blueprint_cost() > 0.0 {
+            assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+        }
+        if exact {
+            assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
+        }
+
+        let b_idx = s.a.w.net.line_stops(l).iter().position(|&x| x == b).unwrap() as u32;
+        assert_eq!(s.a.drop_stop(l, b_idx), 0, "exact={exact}: {}", s.a.issues());
+        let r = s.a.w.net.line_runs(l);
+        assert!(!runs::stops_at(r, b), "exact={exact}: B must be in neither run");
+        for st in [a, c, d] {
+            assert!(
+                r[0].iter().any(|x| x.serves == st) && r[1].iter().any(|x| x.serves == st),
+                "exact={exact}: station {st} must be in both runs",
+            );
+        }
+        assert!(s.a.line_stop_runs(l).is_empty(), "exact={exact}: no one-way stops");
+        assert!(!s.a.line_exact_asymmetric(l), "exact={exact}: line stays symmetric");
+
+        assert_eq!(s.a.undo(), 0, "exact={exact}: {}", s.a.issues());
+        let c_idx = s.a.w.net.line_stops(l).iter().position(|&x| x == c).unwrap() as u32;
+        assert_eq!(s.a.end_line_at(l, c_idx), 0, "exact={exact}: {}", s.a.issues());
+        let r = s.a.w.net.line_runs(l);
+        assert!(!runs::stops_at(r, d), "exact={exact}: D must be in neither run");
+        for st in [a, b, c] {
+            assert!(
+                r[0].iter().any(|x| x.serves == st) && r[1].iter().any(|x| x.serves == st),
+                "exact={exact}: station {st} must be in both runs",
+            );
+        }
+        assert!(s.a.line_stop_runs(l).is_empty(), "exact={exact}: no one-way stops after end_line_at");
+        assert!(!s.a.line_exact_asymmetric(l), "exact={exact}: line stays symmetric after end_line_at");
+
+        // Positional cut: a station visited on both sides of the cut keeps its visit on the kept side.
+        if exact {
+            assert_eq!(s.a.set_line_exact(l, false), 0, "{}", s.a.issues());
+        }
+        assert_eq!(s.a.set_stops(l, &[a, b, c, b, d]), 0, "exact={exact}: {}", s.a.issues());
+        assert_eq!(s.a.w.net.line_stops(l), &[a, b, c, b, d]);
+        if exact {
+            assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
+        }
+        assert_eq!(s.a.end_line_at(l, 2), 0, "exact={exact}: {}", s.a.issues());
+        assert_eq!(s.a.w.net.line_stops(l), &[a, b, c], "exact={exact}: kept visit of B stays, cut visit goes");
+        let r = s.a.w.net.line_runs(l);
+        assert!(!runs::stops_at(r, d), "exact={exact}: D must be in neither run");
+        for st in [a, b, c] {
+            assert_eq!(r[0].iter().filter(|x| x.serves == st).count(), 1, "exact={exact}: station {st} once in run 0");
+            assert_eq!(r[1].iter().filter(|x| x.serves == st).count(), 1, "exact={exact}: station {st} once in run 1");
+        }
+        assert!(s.a.line_stop_runs(l).is_empty(), "exact={exact}: no one-way stops after positional end_line_at");
+        assert!(!s.a.line_exact_asymmetric(l), "exact={exact}: line stays symmetric after positional end_line_at");
+    }
+}
