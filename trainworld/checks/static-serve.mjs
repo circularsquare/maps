@@ -5,6 +5,7 @@
 // REQLOG=<file>: each request's status and path appended to it (tools/aws/bench.py lists the packs a machine lacked).
 import { createServer } from 'node:http';
 import { appendFileSync, createReadStream, existsSync, statSync } from 'node:fs';
+import { pipeline } from 'node:stream';
 import { join, resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,7 +37,7 @@ export function serveStatic(dir, { port = 0, onRequest = null, reqlog = process.
     res.setHeader('Content-Length', b - a + 1);
     onRequest?.({ path: p, range, status: res.statusCode, bytes: req.method === 'HEAD' ? 0 : b - a + 1 }, res);
     if (req.method === 'HEAD') return res.end();
-    createReadStream(file, { start: a, end: b }).pipe(res);
+    pipeline(createReadStream(file, { start: a, end: b }), res, () => {});
   });
   return new Promise((r) => server.listen(port, '127.0.0.1', () => r({ url: 'http://127.0.0.1:' + server.address().port + '/', close: () => server.close() })));
 }

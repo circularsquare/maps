@@ -1,5 +1,7 @@
 import { copyFileSync, createReadStream, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
+import type { ServerResponse } from "node:http";
+import { pipeline } from "node:stream";
 import { createHash } from "node:crypto";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,6 +60,12 @@ function put(src: string, dst: string): void {
   }
 }
 
+/** Every served data file goes through here: a bare `.pipe(res)` leaves the file open when the browser aborts, which
+ * blocks the pipeline's rename over it (T-6190); pipeline() closes it on any end. The error is the abort itself. */
+function sendFile(res: ServerResponse, file: string, range?: { start: number; end: number }): void {
+  pipeline(createReadStream(file, range), res, () => {});
+}
+
 /**
  * City packs at `packs/<city>.json`, `.bin`, `.boundary.geojson`, `.market.json` (T-377) and `.places.json` (the OSM place
  * list, pipeline/places.py, fetched only when search or station naming needs it) beside the page: served from
@@ -78,7 +86,7 @@ function packs(): Plugin {
         }
         res.setHeader("Content-Type", "application/octet-stream");
         res.setHeader("Content-Length", statSync(MARKET_DRIVES).size);
-        createReadStream(MARKET_DRIVES).pipe(res);
+        sendFile(res, MARKET_DRIVES);
       });
       if (PACKS_REAL) {
         server.middlewares.use("/packs/real", (req, res, next) => {
@@ -86,7 +94,7 @@ function packs(): Plugin {
           if (!file.startsWith(PACKS_REAL) || !existsSync(file)) return next();
           res.setHeader("Content-Type", "application/octet-stream");
           res.setHeader("Content-Length", statSync(file).size);
-          createReadStream(file).pipe(res);
+          sendFile(res, file);
         });
       }
       server.middlewares.use("/packs/terrain-world", (req, res) => {
@@ -99,7 +107,7 @@ function packs(): Plugin {
         }
         res.setHeader("Content-Type", "application/octet-stream");
         res.setHeader("Content-Length", statSync(file).size);
-        createReadStream(file).pipe(res);
+        sendFile(res, file);
       });
       let outlinesCache: { mtime: number; files: Map<string, string> } | null = null;
       server.middlewares.use("/packs/outlines", (req, res, next) => {
@@ -111,7 +119,7 @@ function packs(): Plugin {
         if (name && disk.startsWith(dir) && existsSync(disk) && statSync(disk).isFile()) {
           res.setHeader("Content-Type", "application/json");
           res.setHeader("Content-Length", statSync(disk).size);
-          createReadStream(disk).pipe(res);
+          sendFile(res, disk);
           return;
         }
         const whole = join(PACKS, "outlines.json");
@@ -141,10 +149,10 @@ function packs(): Plugin {
           res.statusCode = 206;
           res.setHeader("Content-Range", `bytes ${a}-${b}/${size}`);
           res.setHeader("Content-Length", b - a + 1);
-          createReadStream(file, { start: a, end: b }).pipe(res);
+          sendFile(res, file, { start: a, end: b });
         } else {
           res.setHeader("Content-Length", size);
-          createReadStream(file).pipe(res);
+          sendFile(res, file);
         }
       });
       server.middlewares.use("/packs/world.water", (_req, res) => {
@@ -156,7 +164,7 @@ function packs(): Plugin {
         }
         res.setHeader("Content-Type", "application/octet-stream");
         res.setHeader("Content-Length", statSync(WORLD_WATER).size);
-        createReadStream(WORLD_WATER).pipe(res);
+        sendFile(res, WORLD_WATER);
       });
     },
     writeBundle(opts) {

@@ -12,6 +12,7 @@
 
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { pipeline } from 'node:stream';
 import { basename, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectErrors, GL, launchChrome } from '../checks/lib.mjs';
@@ -146,7 +147,7 @@ function serveDist(distDir) {
     }
     res.setHeader('Content-Length', b - a + 1);
     if (req.method === 'HEAD') return res.end();
-    createReadStream(f, { start: a, end: b }).pipe(res);
+    pipeline(createReadStream(f, { start: a, end: b }), res, () => {});
   });
   return new Promise((done) =>
     server.listen(0, '127.0.0.1', () =>
