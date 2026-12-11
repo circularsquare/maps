@@ -347,7 +347,9 @@ Poland GUS overnight trips, Italy Isfort Audimob, for national 100-300 and 300 k
 (Spain), DB, PKP Intercity, FS, RFF/Setec, RZD, Cascetta & Coppola (Rome - Naples), Munich Airport. G UBA Texte
 51/2022 and the EsadeEcPol Spanish long-trip report (both refuse automated download); ? MiD 2017 has no published
 split over 100 km (microdata by application). The figures a fit or check uses (Japan's FY2015 person-trip bands to 20
-km, from the H27 edition rather than COVID-era 2021, and FY2015 inter-regional floors, EMP 2019 over 500 km, trips abroad from JNTO, ONS, NTTO and India) sit once, converted to the
+km, from the H27 edition rather than COVID-era 2021, and FY2015 inter-regional floors, Europe's trip-length bands
+(T-6173: the Netherlands' ODiN 2019 from CBS 84708NED, England's NTS0308 2019 filed under GB, Germany's MiD 2017
+table volume, France's EMP 2019 in SDES's five classes, Italy's Audimob 2019 in four), EMP 2019 over 500 km, trips abroad from JNTO, ONS, NTTO and India) sit once, converted to the
 game's trip with a card each, in `pipeline/survey_targets.json` (T-5976); the game's trips to unzoned cells are split
 by destination country for them from the world field's countries (`pipeline/country_parts.py`, T-5998).
 

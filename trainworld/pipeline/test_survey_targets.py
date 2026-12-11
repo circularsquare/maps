@@ -70,6 +70,7 @@ class File(unittest.TestCase):
             self.assertIn(r["source"], data["sources"], r["id"])
             self.assertIn(r["scope"], ST.SCOPES, r["id"])
             self.assertIn(r["bound"], ("floor", "within"), r["id"])
+            self.assertTrue(set(r["band"]) <= set(GAME_EDGES), r["id"])
             if r["band"][0] >= 100 or r["modes"] != "all" or r["purposes"] != "all":
                 self.assertEqual(r["bound"], "floor", r["id"])
 
@@ -97,8 +98,9 @@ class Compare(unittest.TestCase):
 
     def test_a_banded_both_row_leaves_short_and_unknown_out_of_no_band(self):
         fr = {**FIXTURE, "packs": [{**FIXTURE["packs"][0], "id": "par", "country": "FR"}]}
+        data = {"targets": [r for r in ST.load()["targets"] if r["id"] == "fr-emp-300-up"]}
         lines = []
-        ST.compare(fr, "FR", "both", out=lines.append)
+        ST.compare(fr, "FR", "both", data=data, out=lines.append)
         self.assertEqual(len(lines), 4)
         self.assertRegex(lines[0], r"^fr-emp-300-up .* game 0\.00990 ")
         self.assertRegex(lines[1], r"no band 0\.00070 elsewhere")
