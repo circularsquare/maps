@@ -1,10 +1,18 @@
 [
   {
-    "id": "a-2026-12-11-23",
-    "title": "T-6137: a zoomed-out double in the Direction view",
-    "text": "In the Direction view, once track itself is coloured: zoomed out, before a double's two tracks are drawn apart (about zoom 16.5), the double is one line. I'm going with grey for it, or its heading's colour when both tracks run the same way (pale unless both are set). The other option is splitting that one line lengthwise, red beside blue, but where the line is thin that blurs toward purple, which is the north colour. Fine as grey, or would you rather have the split?",
+    "id": "a-2026-12-11-27",
+    "title": "ack: clicking a passed platform adds a stop (T-6144)",
+    "text": "Your quad loop: lines can already stop at one station several times. What blocked you is a click rule on exact lines: clicking another platform of a station the line already stops at, from the same direction, moves that stop there (the first one). T-6144 changes it: if the line's route passes that platform that way without stopping, the click adds a stop; otherwise it moves the stop as today. Ordinary two-track stations behave as before. Filed P2, about 45-60 min. Until then, the stop list's 'Add a stop after' button may already let you add the repeat stops.",
     "since": "2026-12-11",
-    "by": "trainworld orchestrator 6",
+    "by": "trainworld orchestrator 8",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-11-28",
+    "title": "drop T-2141's ribbon pull cap? (T-6148)",
+    "text": "Your Times Square kinks and the W 4th St loops have one main cause: lines sharing a track each work out the shared ribbon's middle on their own, so they disagree and swap back and forth. T-6147 makes them share one middle. Your ask that the gap between red and yellow equal the gap inside a pair then needs one more change, T-6148: dropping T-2141's cap (from 11-03) that pulls each line toward its own track. The cost: where a ribbon is wide or held together, its lines may draw up to 25 m off their own track around zooms 15-16. I'd drop it. OK? Also: could you download your NYC save from 8800? The helper had to check on the old T-007 NYC save, which has a different layout from yours.",
+    "since": "2026-12-11",
+    "by": "trainworld orchestrator 8",
     "role": "main"
   }
 ]
