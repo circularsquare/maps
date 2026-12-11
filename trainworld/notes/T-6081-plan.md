@@ -1,5 +1,57 @@
 # T-6081 plan: track laid back onto loose ends meets them one to one
 
+## Design round after the Code-written review (12-10)
+Supersedes I-6081, L2's refusal and test part 2 below. From the review and the tree's diff; nothing run.
+
+**Premise.** The build assumed the new several-piece branch of `bundle_pick` decides every multi-track join. The
+review breaks that three ways: the app sends it no pick (`pointerJoin` picks only when one piece is wider than k), it
+runs only at loose nodes while the deleted T-5186 zip served every node, and the badge still sees only one-way singles.
+
+**Simplest model: the app names a track, `bundle_pick` places the window, the badge reads pairs.**
+- **I-6081:** where k >= 2 drawn tracks meet track ends on several pieces across, each drawn track pairs with exactly
+  one, k neighbours in the node's compiled order (`TrackEnd::pos`): all of them when they number k (any node), else at
+  a loose node the k around the track(s) the pointer names; a paired track end no move uses shows the badge.
+- **Owner of the window: `Network::bundle_pick`, several-piece branch.** It finds the pick in its list by identity
+  (piece and key, plus key2); no `aim` and no `place` decide there. Of the k-wide windows holding every named end, the
+  one whose middle index is nearest theirs (none named: the list's middle), ties toward the lean. An explicit pair is
+  just two named ends, so the tree's separate pair branch and its place-based window go.
+- **The app only names a track:** `pointerJoin` (app/src/map/trackSnap.ts), when k >= 2 and 2+ pieces end at the node
+  with none wider than k, sends the track end nearest the pointer `{piece, slot, s}`, plus `slot2` when the next
+  nearest is on the same piece (T-5255's gap pick). Its ring sits on that end; the window shows as the sim's preview
+  dots (toolMarks.ts draws them, T-4994). The one-piece `wideMulti` path is unchanged.
+- **Badge:** `node_unusable` checks every compiled end whose end id has a pair in `conns_at(n)` and that no move uses
+  (IN if it arrives, OUT if it leaves), in place of `one_way_single`. Unpaired ends (loose, a narrowing's stubs) say
+  nothing. So a dead 1:1 join shows the badge under R55 (an automatic double keeps its running side) or a set track.
+- **Non-loose nodes keep the T-5186 zip** (`nearest_pairs`): same compiled `pos`, so it and the pick can't disagree.
+
+**Keep:** `PickedEnd` and `side_by_side` in `BundlePick`; the several-piece list in compiled order, `place` from
+`track_off_at` for targets and dots only; `end_target_offs`' per-entry push and its "places fall strictly" escape;
+`bundle_ends`' per-piece ids, dedup and Loose to Auto reset; test part 1 (her quad); the singles badge test.
+**Undo:** the zip's deletion (restore it and its doc sentence word for word); the several-piece branch's `aim`/`place`
+window and explicit-pair branch; `end_pick` passes the pick's identity to that branch, not `aim`.
+**Add:** `pointerJoin`'s named track; `node_unusable`'s paired-end test; track-rules R57 (one to one, `bundle_pick`)
+and R58 (a paired end no move uses is badged, `node_unusable`), as T-5687 took R56. No refusal row, issue or string.
+
+**Tests,** picks as the app sends them: `pointerJoin` → clockEdits.ts `pk` → `set_route_pick`, `[piece, slot, s, slot2]`.
+- F1, `t6081_quad_rejoins_loose_ends_one_to_one`: part 2, pointer between east_d's rails `[.., east_d, near, s, far]`:
+  east_d only, no crossing, preview dots on its rails. Part 3, pointer on s1 `[.., s1, 0, s, -1]`: the window holding
+  s1 toward the lean. Part 4, no pick (zoomed out, pointer on the node): the middle two. Plus one `play.mjs` run on
+  own Vite: a double onto her shape, pointer on the east double, dots and ghost on it.
+- F2, `t6081_a_quad_into_a_junction_pairs_one_to_one`: `straight(4, ..)`, far node with two doubles leaving east and a
+  double on the quad's own side (not loose); quad drawn there with the pick `pointerJoin` sends (ignored at a
+  junction): one pair per quad track, `junction_crosses` false. t5186 still passes.
+- F3, `t6081_opposite_ways_join_shows_unusable_badge` adds the 2+ case: her shape, east double set one way into the
+  far node, a double drawn with the east-double pick: laid, one pair per track, `node_unusable(far) != 0`. t3164 and
+  T-6085's loose-node test unchanged; any other test that newly flags: stop and ask.
+
+**Estimate.** About +130/-60 after a rebase onto master (T-6082, T-5687 touch none of these files); like T-5127
+(79 min) and T-5860 (71 min): **about 75 min, one Neon run**; budget "Trip figures, sim" plus "App logic".
+Not covered: with more loose ends than k the pick lays a window, never a fork; that case drew an X before, so no loss.
+
+VERDICT: simplest
+
+## The plan the tree was built from (12-10)
+
 **Her call, 12-10 (overrides this plan wherever it says refuse):** "i dont think joining tracks with opposite ways shoudl be refused. it should go through and itll just show the "converging tracks" or "diverging tracks" icon." So no `OppositeEnds` issue, no `issues.oppositeEnds` string, no refusal test, and no both-ends check (Neon gap 3 falls away). The join is laid as drawn; the node where the ways meet shows the existing converging or diverging badge, as any such join does today. Her-case test: asserts the badge is there instead of a refusal. The 1:1 pairing, ordering and push fixes stand.
 
 Revised 12-10 after Neon's check (notes/T-6081-check.md section 5, PASS WITH FIXES): its four L2 gaps are folded in
