@@ -9496,13 +9496,13 @@
    "order": 98,
    "id": "ben",
    "name": "Bengaluru",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IND"
    ],
    "iso2": "IN",
-   "people": 16335553,
+   "people": 16604221,
    "origin": [
     77.5439,
     12.9788
@@ -9521,14 +9521,15 @@
      "45978901B48605658180543",
      "45978901B67594444941210",
      "45978901B80387639095459",
-     "45978901B61264880218836"
+     "45978901B61264880218836",
+     "45978901B98758468574917"
     ]
    },
    "bbox": [
     77.183,
     12.577,
     77.95,
-    13.33
+    13.365
    ],
    "source": {
     "ucdb": [
@@ -9536,7 +9537,11 @@
     ],
     "fua": [
      9099
-    ]
+    ],
+    "hand_edit": {
+     "task": "T-5571",
+     "why": "Bengaluru airport (BLR) lies in Devanahalli taluk, 30 km north of the centre, which sat in Dodballapur's zone (dop); it borders Bengaluru North."
+    }
    },
    "solve_region": "karnataka",
    "run": {
@@ -172233,13 +172238,13 @@
    "id": "dop",
    "name": "Dodballapur",
    "kind": "zone",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IND"
    ],
    "iso2": "IN",
-   "people": 1469743,
+   "people": 1201075,
    "origin": [
     77.5335,
     13.2893
@@ -172255,7 +172260,6 @@
     "IND": [
      "45978901B81884645254756",
      "45978901B4683951125206",
-     "45978901B98758468574917",
      "45978901B65453364867969",
      "45978901B96497859817115",
      "45978901B69127417057004"
@@ -172263,7 +172267,7 @@
    },
    "bbox": [
     77.32,
-    13.112,
+    13.16,
     78.019,
     13.785
    ],
@@ -172272,11 +172276,14 @@
     "unit_names": [
      "Dodballapur",
      "Gauribidanur",
-     "Devanhalli",
      "Chikballapur",
      "Sidlaghatta",
      "Gudibanda"
-    ]
+    ],
+    "hand_edit": {
+     "task": "T-5571",
+     "why": "Bengaluru airport (BLR) lies in Devanahalli taluk, 30 km north of the centre, which sat in Dodballapur's zone (dop); it borders Bengaluru North."
+    }
    },
    "solve_region": "karnataka",
    "run": {
