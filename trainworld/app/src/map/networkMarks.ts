@@ -10,8 +10,8 @@ import { backSlotOf } from "./networkEval";
 import { NO_WINDOWS, trackOf, winFrom, winTo, type LinesBuildResult } from "./networkLines";
 import type { NodeRow, StationsBuildResult } from "./networkStations";
 import { F_BLUEPRINT } from "./networkTypes";
-import { assignPeerClearance, BUNDLES_SCALES, CELL_KEY_STRIDE, CHEVRON_STRIDE, PeerGrid, rankGroup, sampleOneWayTracks, SINGLES_SCALES, STOP_CELL, stopGridFlat, trainChevrons, type OneWayTrack, type StopGrid } from "./oneWayMarks";
-import { defaultWayFor } from "../game/trackShare";
+import { assignPeerClearance, BUNDLES_SCALES, CELL_KEY_STRIDE, chevronGroup, CHEVRON_STRIDE, PeerGrid, rankGroup, sampleOneWayTracks, SINGLES_SCALES, STOP_CELL, stopGridFlat, trainChevrons, type OneWayTrack, type StopGrid } from "./oneWayMarks";
+import { trackIsSet, trackWay } from "../game/trackShare";
 import { backPathOf } from "./runRows";
 import { HALF_GAP_M } from "./trackStrokes";
 
@@ -31,9 +31,13 @@ export interface OneWayCache {
   byEdge: Map<number, OneWayEdgeCache>;
   singleGrid: PeerGrid;
   bundleGrid: PeerGrid;
+  bothSingleGrid: PeerGrid;
+  bothBundleGrid: PeerGrid;
   spans: Map<number, [number, number]>;
   out: Float32Array;
 }
+
+const GROUP_SCALES = [SINGLES_SCALES, BUNDLES_SCALES, SINGLES_SCALES, BUNDLES_SCALES] as const;
 
 export interface RepeatCacheEntry {
   row: ClockState["lines"][number];
@@ -159,14 +163,13 @@ function buildOneWayTrack(
   const tracksForEdge = (e: ClockState["edges"][number], c: EdgeEntry, out: OneWayTrack[]): void => {
     if (e.kind === 4) return;
     if (e.tracks === 1) {
-      if (!e.oneWay) return;
       const bpCode = e.built ? 0 : e.off ? 2 : 1;
-      out.push({ pts: c.lpts, way: e.oneWay as 1 | 2, sepM: 1e9, bpCode, edgeId: e.id, speed: e.vminKmh });
+      out.push({ pts: c.lpts, way: trackWay(e, 0, rightHand), set: trackIsSet(e, 0), sepM: 1e9, bpCode, edgeId: e.id, speed: e.vminKmh });
     } else if (e.tracks >= 2) {
       const order = c.order;
       for (let slot = 0; slot < e.tracks; slot++) {
-        const way = e.ways?.[slot] || defaultWayFor(slot, e.tracks, rightHand);
-        if (way !== 1 && way !== 2) continue;
+        const way = trackWay(e, slot, rightHand);
+        const set = trackIsSet(e, slot);
         const t = order[slot];
         const pts = railLane(c, t).lpts;
         let sepM = Infinity;
@@ -175,7 +178,7 @@ function buildOneWayTrack(
         if (!(sepM > 0) || !Number.isFinite(sepM)) sepM = 2 * HALF_GAP_M;
         const planned = !e.built || (e.planned?.includes(t) ?? false);
         const bpCode = !planned ? 0 : !e.built && e.off ? 2 : 1;
-        out.push({ pts, way, sepM, bpCode, edgeId: e.id, speed: e.vminKmh });
+        out.push({ pts, way, set, sepM, bpCode, edgeId: e.id, speed: e.vminKmh });
       }
     }
   };
@@ -221,21 +224,17 @@ function buildOneWayTrack(
       }
     }
     if (canPatch) {
-      const { byEdge, singleGrid, bundleGrid } = prev;
-      const removedSingles: number[] = [], removedBundles: number[] = [];
+      const { byEdge, singleGrid, bundleGrid, bothSingleGrid, bothBundleGrid } = prev;
+      const grids = [singleGrid, bundleGrid, bothSingleGrid, bothBundleGrid] as const;
+      const removed: [number[], number[], number[], number[]] = [[], [], [], []];
       const removeOld = (eid: number) => {
         const old = byEdge.get(eid);
         if (!old) return;
         const d = old.data;
         for (let lo = 0; lo < d.length; lo += CHEVRON_STRIDE) {
-          const x = d[lo], y = d[lo + 1];
-          if (d[lo + 4] >= 1e6) {
-            singleGrid.remove(eid, lo, x, y);
-            removedSingles.push(x, y);
-          } else {
-            bundleGrid.remove(eid, lo, x, y);
-            removedBundles.push(x, y);
-          }
+          const x = d[lo], y = d[lo + 1], g = chevronGroup(d, lo);
+          grids[g].remove(eid, lo, x, y);
+          removed[g].push(x, y);
         }
         byEdge.delete(eid);
       };
@@ -258,7 +257,7 @@ function buildOneWayTrack(
         dMaxY = Math.max(dMaxY, bbox[3]);
         dirtyWork.push({ eid, tracks, bbox });
       }
-      const addedSingles: number[] = [], addedBundles: number[] = [];
+      const added: [number[], number[], number[], number[]] = [[], [], [], []];
       if (dirtyWork.length) {
         const nearClear: number[] = [];
         const x0 = dMinX - STOP_CELL, x1 = dMaxX + STOP_CELL, y0 = dMinY - STOP_CELL, y1 = dMaxY + STOP_CELL;
@@ -275,18 +274,14 @@ function buildOneWayTrack(
           const data = Float64Array.from(raw);
           byEdge.set(w.eid, { data, minX: w.bbox[0], minY: w.bbox[1], maxX: w.bbox[2], maxY: w.bbox[3] });
           for (let lo = 0; lo < data.length; lo += CHEVRON_STRIDE) {
-            if (data[lo + 4] >= 1e6) {
-              singleGrid.add(w.eid, lo, data[lo], data[lo + 1]);
-              addedSingles.push(w.eid, lo);
-            } else {
-              bundleGrid.add(w.eid, lo, data[lo], data[lo + 1]);
-              addedBundles.push(w.eid, lo);
-            }
+            const g = chevronGroup(data, lo);
+            grids[g].add(w.eid, lo, data[lo], data[lo + 1]);
+            added[g].push(w.eid, lo);
           }
         }
       }
 
-      if (removedSingles.length + removedBundles.length + addedSingles.length + addedBundles.length === 0) {
+      if (removed.every((a) => !a.length) && added.every((a) => !a.length)) {
         return { oneWayTrack: prev.out, oneWaySeen: { ...prev, clearFlat } };
       }
 
@@ -325,8 +320,7 @@ function buildOneWayTrack(
         }
       };
 
-      rankComp(singleGrid.affectedComponent(addedSingles, removedSingles, byEdge), SINGLES_SCALES);
-      rankComp(bundleGrid.affectedComponent(addedBundles, removedBundles, byEdge), BUNDLES_SCALES);
+      for (let g = 0; g < 4; g++) rankComp(grids[g].affectedComponent(added[g], removed[g], byEdge), GROUP_SCALES[g]);
 
       const out = new Float32Array(totalFloats);
       const spans = new Map<number, [number, number]>();
@@ -360,7 +354,7 @@ function buildOneWayTrack(
         at += len;
       }
       flush();
-      return { oneWayTrack: out, oneWaySeen: { rightHand, k0, clearFlat, byEdge, singleGrid, bundleGrid, spans, out } };
+      return { oneWayTrack: out, oneWaySeen: { rightHand, k0, clearFlat, byEdge, singleGrid, bundleGrid, bothSingleGrid, bothBundleGrid, spans, out } };
     }
   }
 
@@ -388,18 +382,20 @@ function buildOneWayTrack(
   const spans = new Map<number, [number, number]>();
   const singleGrid = new PeerGrid(SINGLES_SCALES[0] * k0);
   const bundleGrid = new PeerGrid(BUNDLES_SCALES[0] * k0);
+  const bothSingleGrid = new PeerGrid(SINGLES_SCALES[0] * k0);
+  const bothBundleGrid = new PeerGrid(BUNDLES_SCALES[0] * k0);
+  const grids = [singleGrid, bundleGrid, bothSingleGrid, bothBundleGrid] as const;
   for (const m of edgeMeta) {
     const data = new Float64Array(m.len);
     for (let j = 0; j < m.len; j++) data[j] = all[m.start + j];
     byEdge.set(m.eid, { data, minX: m.bbox[0], minY: m.bbox[1], maxX: m.bbox[2], maxY: m.bbox[3] });
     spans.set(m.eid, [m.start, m.len]);
     for (let lo = 0; lo < m.len; lo += CHEVRON_STRIDE) {
-      if (data[lo + 4] >= 1e6) singleGrid.add(m.eid, lo, data[lo], data[lo + 1]);
-      else bundleGrid.add(m.eid, lo, data[lo], data[lo + 1]);
+      grids[chevronGroup(data, lo)].add(m.eid, lo, data[lo], data[lo + 1]);
     }
   }
   const out = new Float32Array(all);
-  return { oneWayTrack: out, oneWaySeen: { rightHand, k0, clearFlat, byEdge, singleGrid, bundleGrid, spans, out } };
+  return { oneWayTrack: out, oneWaySeen: { rightHand, k0, clearFlat, byEdge, singleGrid, bundleGrid, bothSingleGrid, bothBundleGrid, spans, out } };
 }
 
 /** Build one-way chevrons, junction/crossing/repeat marks, and train-guard path tables (`networkSteps` marks stage). */

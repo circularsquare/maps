@@ -74,6 +74,12 @@ export interface ShadeColours {
   tramWire: string;
   /** T-3944: the thin dashed border round a bus line's constructed BRT lanes (Anita 11-21: "white", "super thin") */
   brtLane: string;
+  /** T-6069: Direction view chevron colours by heading (east, north, west, south) and two-way */
+  dirEast: string;
+  dirNorth: string;
+  dirWest: string;
+  dirSouth: string;
+  dirBoth: string;
 }
 
 export const SHADES: Record<Shade, ShadeColours> = {
@@ -90,6 +96,7 @@ export const SHADES: Record<Shade, ShadeColours> = {
     ghost: "#000000",
     tramWire: "#ffffff",
     brtLane: "#ffffff",
+    dirEast: "#d64545", dirNorth: "#8e44c6", dirWest: "#3f7fd4", dirSouth: "#d9a520", dirBoth: "#b6b6b6",
   },
   dark: {
     land: DARK_LAND, water: DARK_WATER, park: DARK_PARK, road: DARK_ROAD, label: DARK_LABEL, basemapMix: DARK_WARM,
@@ -104,6 +111,7 @@ export const SHADES: Record<Shade, ShadeColours> = {
     ghost: "#e6e4e0",
     tramWire: "#e6e4e0",
     brtLane: "#ffffff",
+    dirEast: "#ec6b6b", dirNorth: "#b583e8", dirWest: "#6aa2ea", dirSouth: "#edc54c", dirBoth: "#d6d6d6",
   },
 };
 

@@ -18,6 +18,21 @@ export function defaultWayFor(slot: number, n: number, rightHand: boolean): 1 | 
   return s % 2 === 0 ? right : left;
 }
 
+/** T-6069: the way (1 a to b, 2 b to a, 3 both) track `slot` of piece `e` runs, reading the sim's edge row:
+ * single track by `oneWay` (else both), 2+ by `ways[slot]` else `defaultWayFor`. */
+export function trackWay(e: { tracks?: number; oneWay?: number; ways?: readonly number[] }, slot: number, rightHand: boolean): 1 | 2 | 3 {
+  const n = e.tracks ?? 1;
+  if (n === 1) return e.oneWay === 1 || e.oneWay === 2 ? e.oneWay : 3;
+  return (e.ways?.[slot] || defaultWayFor(slot, n, rightHand)) as 1 | 2 | 3;
+}
+
+/** T-6069: whether track `slot` of piece `e` was set by the player (R55) rather than automatic:
+ * single track by `setWay` non-zero, 2+ by `setSlots` holding `slot`. */
+export function trackIsSet(e: { tracks?: number; setWay?: number; setSlots?: readonly number[] }, slot: number): boolean {
+  const n = e.tracks ?? 1;
+  return n === 1 ? !!e.setWay : !!e.setSlots?.includes(slot);
+}
+
 /** T-4024 (the sim's `cost::tracks_share`): what a piece's `n` tracks cost against double track: single track `single`
  * (0.6); else each track half a double beside a track running the other way (a two-way track counts as the other
  * way), `single` of one otherwise. `ways` are its own ways by slot (`TrackEdge.ways`), else the running side's. */

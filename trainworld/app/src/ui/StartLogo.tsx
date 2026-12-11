@@ -14,7 +14,7 @@ const TIME_SCALE = 10.5;
 const MAX_SCALE = 1.05;
 /** T-1593: the logo this share of the size it could take (Anita: "25% smaller") */
 const SIZE = 0.75;
-const OPTIONS: DrawOptions = { showTrains: true, byLevel: false, selLine: -1, selEdges: [], selStation: -1, flatMarks: false, hollowTrains: true, boxShrinkPx: LOGO_BOX_TRIM_PX };
+const OPTIONS: DrawOptions = { showTrains: true, selLine: -1, selEdges: [], selStation: -1, flatMarks: false, hollowTrains: true, boxShrinkPx: LOGO_BOX_TRIM_PX };
 
 /** what the checks read (`window.twLogo`): frames drawn, their draws' ms on the CPU, and a stop for
  * measuring the menu without the logo */

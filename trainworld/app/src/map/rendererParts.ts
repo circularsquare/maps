@@ -130,14 +130,15 @@ export interface StationGroups {
   members: ReadonlyMap<number, string[]>;
 }
 
+/** Track display overlay colouring (`game/ui.ts` `trackColour`, except Line and Traffic). */
+export type TrackPaint = "level" | "speed" | "profit" | "direction";
+
 export interface DrawOptions {
   showTrains: boolean;
   /** T-3625: false draws no station, bridge, car park or bus stop at a station, and none can be picked; absent: shown */
   showStations?: boolean;
-  byLevel: boolean;
-  bySpeed?: boolean;
-  /** T-2420: the track coloured by its stretch's profit (`setProfit`) */
-  byProfit?: boolean;
+  /** Track display overlay (`"level"`, `"speed"`, `"profit"`, `"direction"`); absent for Line / Traffic. */
+  paint?: TrackPaint;
   /** selected line id, -1 for none */
   selLine: number;
   /** T-1812: more lines drawn selected, a selected group's (at most SEL_SET_MAX); the bus layer takes `selLine` only */

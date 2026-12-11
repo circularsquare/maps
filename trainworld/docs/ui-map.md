@@ -334,7 +334,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
 
 ### Track display
 
-- **Track display** [T-105, T-703; on the map under the demand buttons], five choices, remembered per browser:
+- **Track display** [T-105, T-703, T-6069; on the map under the demand buttons], six choices, remembered per browser:
   - **Line** (the default [T-1101]; a stored Traffic from before settings version 10 is dropped
     once, T-1244): uniform width in the line colours.
   - **Traffic**: line colours, width by riders over the day shown
@@ -405,11 +405,19 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
     colour blindness still reads it. Plain track is drawn where there are no figures: blueprint, and any stretch
     a running line is on that demand has no figures for yet (`lineFiguresIn`: the game loading, a new line not
     yet solved). No key (as T-1499): the hover gives the numbers.
-  In Elevation, Speed and Profit the width is uniform and trains keep their line colours. Bus and ferry
+  - **Direction** [T-6069; hover "Show track direction colors"]: the track is drawn plain grey at line width with no
+    line strokes, and every track gets chevrons coloured by its local heading at each chevron (so a curve changes colour
+    along the way): red east, purple north, blue west, yellow south (`dirEast` #d64545/#ec6b6b, `dirNorth` #8e44c6/#b583e8,
+    `dirWest` #3f7fd4/#6aa2ea, `dirSouth` #d9a520/#edc54c in `game/shadeTable.ts`), and grey two-way outward chevrons
+    (`< >`, `dirBoth` #b6b6b6/#d6d6d6) on two-way track. Automatic tracks (R55) are drawn paler (0.55 opacity) than
+    player-set tracks. Chevrons show from zoom 13 on single track, and on double and wider track once the parallel
+    tracks are drawn apart (about zoom 16.5). The track hover adds whether the hovered track's direction is automatic
+    or set manually (omitted on 2+ track zoomed out where tracks share one stroke).
+  In Elevation, Speed, Profit and Direction the width is uniform and trains keep their line colours. Bus and ferry
   lines [T-2452] are drawn in every display but Elevation, keeping their own width, casing and dashes; in
   Speed and Profit only their colour is the display's, the plain track grey (#77746f) where a running line
-  has no figure (no vehicles, the game loading) and on a ferry's landing strokes; a planned one keeps its
-  blueprint look.
+  has no figure (no vehicles, the game loading) and on a ferry's landing strokes; in Direction they take that plain
+  track grey; a planned one keeps its blueprint look.
 
 ### Blueprint track, line colours and marks
 

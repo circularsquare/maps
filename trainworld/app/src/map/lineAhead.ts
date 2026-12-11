@@ -188,7 +188,7 @@ export function aheadChevrons(n: NetworkBuffers, edges: ReadonlyMap<number, Edge
   };
   for (let k = 0; k + CHEVRON_STRIDE <= base.length; k += CHEVRON_STRIDE) if (!on(base[k], base[k + 1])) keep.push(k);
   const fresh: number[] = [], runs: OneWayEdge[] = [];
-  for (const [e, way] of ways) if (way === 1 || way === 2) {
+  for (const [e, way] of ways) if (way === 1 || way === 2 || way === 3) {
     const list = idx.get(e), ends = edges.get(e)?.ends;
     if (list?.length && ends) runs.push({ a: ends[0], b: ends[1], way, strokes: pick(T, list) });
   }

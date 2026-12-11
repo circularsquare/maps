@@ -32,6 +32,7 @@ import { pick, SLOP_PX, topSeg } from "./pick";
 import { tracksAt, trackUnder } from "./trackPick";
 import { nearestPoint } from "./trackStrokes";
 import { boundOf, placeTracks, trackDir } from "../game/oneTrack";
+import { trackIsSet } from "../game/trackShare";
 import { tphRow } from "./capacityMarkers";
 import { hiddenRealmTip } from "./realmOverlay";
 import { setPointerNet, type Hot } from "./hovered";
@@ -333,6 +334,12 @@ function trackFacts(ov: Overlay, edge: number, px: number, py: number, slop: num
     const v = T.trainSpeed?.[i] ?? -1;
     const tram = edgeVehicles(world.peek(), edge) === "trams";
     rows.unshift(v >= 0 ? factRow(trainSpeedFact(v, tram ? "tram" : "train")) : t("trackHover.noVehicles", { vehicles: tram ? "trams" : "trains" }));
+  } else if (display.peek().trackColour === "direction") {
+    const w = world.peek(), e = w ? edgeOf(w, edge) : undefined, at = ov.screenToLocal(px, py);
+    if (e && at) {
+      const one = e.tracks === 1 ? null : ov.renderer.laneOffPx > 0 ? trackUnder(edge, at) : null;
+      if (e.tracks === 1 || one) rows.unshift(t(trackIsSet(e, one?.slot ?? 0) ? "trackHover.waySet" : "trackHover.wayAuto"));
+    }
   }
   return rows;
 }

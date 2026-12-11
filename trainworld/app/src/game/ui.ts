@@ -44,8 +44,8 @@ export type MapRow = "bubbles" | "stations" | "track";
 export type RealNetworkShown = "none" | "passenger" | "all";
 
 export interface DisplaySettings {
-  /** Track display: plain lines, traffic-weighted lines, height, or geometry speed limit. */
-  trackColour: "line" | "traffic" | "height" | "speed" | "profit";
+  /** Track display: plain lines, traffic-weighted lines, height, geometry speed limit, profit, or direction. */
+  trackColour: "line" | "traffic" | "height" | "speed" | "profit" | "direction";
   trains: boolean;
   /** T-3625: false draws no stations (or their names) and none can be picked */
   stations: boolean;

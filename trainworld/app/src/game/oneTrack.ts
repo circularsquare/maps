@@ -7,7 +7,7 @@ import { rightHand } from "./world";
 import type { OneTrack } from "../map/trackPick";
 import { pointAlong } from "../map/stationSnap";
 import { nearestPoint, pieceDrawn } from "../map/trackStrokes";
-import { defaultWayFor } from "./trackShare";
+import { defaultWayFor, trackWay } from "./trackShare";
 
 /** A compass word for a way along a piece: where trains running a to b (`dir` 0) or b to a head, by its ends. */
 export type Bound = "east" | "west" | "north" | "south";
@@ -26,8 +26,7 @@ export interface PlaceTrack { edge: number; slot: number | null; dir: 0 | 1 | nu
  * more by its own ways where the piece runs ways of its own (T-4038, `TrackEdge.ways`), else by the running side
  * (`defaultWay`). */
 export function trackDir(e: Partial<Pick<TrackEdge, "tracks" | "oneWay" | "ways">>, slot: number): 0 | 1 | null {
-  const n = e.tracks ?? 1;
-  const way = n === 1 ? e.oneWay ?? 3 : e.ways?.[slot] || defaultWay(slot, n);
+  const way = trackWay(e, slot, rightHand.peek());
   return way === 1 ? 0 : way === 2 ? 1 : null;
 }
 

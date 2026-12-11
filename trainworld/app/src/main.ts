@@ -335,9 +335,7 @@ const overlay = new Overlay(map, renderer, () => {
   return {
     showTrains: d.trains,
     showStations: d.stations || tool.peek() === "station", // T-3625: the station tool shows what it places
-    byLevel: d.trackColour === "height",
-    bySpeed: d.trackColour === "speed",
-    byProfit: d.trackColour === "profit",
+    paint: d.trackColour === "height" ? "level" : d.trackColour === "speed" || d.trackColour === "profit" || d.trackColour === "direction" ? d.trackColour : undefined,
     selLine: hovered ?? (sel?.kind === "line" || sel?.kind === "train" ? Number(sel.line) : -1),
     selLines: groupLines,
     selTrain: sel?.kind === "train" ? sel : null, // T-242: drawn over the others with a halo
@@ -354,7 +352,7 @@ const overlay = new Overlay(map, renderer, () => {
     ],
     flatMarks: d.flatMarks,
     allFlatMarks: tool.peek() === "track",
-    showOneWayTrack: tool.peek() === "track" || tool.peek() === "station" || tool.peek() === "delete" || stopEditing.peek(),
+    showOneWayTrack: d.trackColour === "direction" || tool.peek() === "track" || tool.peek() === "station" || tool.peek() === "delete" || stopEditing.peek(),
     rampMarks: d.rampMarks,
     groups: dotGroups.peek(), // zoomed out, the stations the distance rule groups are one dot (T-217, T-225)
     hotLine: hot().line,

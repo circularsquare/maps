@@ -94,7 +94,13 @@ try {
     await page.screenshot({ path: join(ARTIFACTS, name) });
   };
   await shot('t3094-arrows-light.png');
-  const n1 = await page.evaluate(() => window.tw.renderer.oneWayTrack?.size ?? -1);
+  const n1 = await page.evaluate(() => {
+    const buf = window.tw.renderer.net?.oneWayTrack;
+    if (!buf) return -1;
+    let c = 0;
+    for (let i = 0; i + 12 <= buf.length; i += 12) if ((Math.round(buf[i + 11]) & 7) !== 4) c++;
+    return c;
+  });
   check(n1 > 0, 'chevrons are laid on the one-way piece', `${n1}`);
   await page.evaluate(() => { window.tw.shade.value = 'dark'; });
   await page.waitForTimeout(1000);

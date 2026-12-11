@@ -32,6 +32,7 @@ import { render } from "preact";
 import { Icon } from "./icons";
 import { speedColour, profitColour, rgb, rgbf, levelColour } from "../game/palette";
 import type { ShadeColours } from "../game/shadeTable";
+import type { TrackPaint } from "./rendererParts";
 import type { LineInput, LineStats, WorldView } from "../game/types";
 import { anchor, kAtY, pxPerUnitAt, toLocal, type Anchor } from "./geo";
 import { compile, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
@@ -489,15 +490,13 @@ export interface BusStyle {
   casingRgb: Float32Array;
   /** T-2452: the track display colouring the routes, with the run profiles (the network's keyframes)
    * the Speed view reads, and the plain track's colour */
-  paint: BusPaintKind;
+  paint: TrackPaint | null;
   phases: Float32Array;
   meta: Float32Array;
   trackRgb: Float32Array;
   /** T-4262: the target drawn into has a stencil buffer; absent: asked of GL (a getParameter waits for the GPU) */
   stencil?: boolean;
 }
-
-export type BusPaintKind = "speed" | "profit" | "level" | null;
 
 const sameSet = (a: ReadonlySet<number>, b: ReadonlySet<number>) => a === b || (a.size === b.size && [...a].every((x) => b.has(x)));
 /** T-4150: `busStopLinks` again only when a bus line's stops are other objects */
@@ -1217,6 +1216,7 @@ export class BusLayer {
     const out = new Float32Array(b.count).fill(-1);
     if (!s.paint) return out;
     if (s.paint === "level") return out.fill(pack(levelColour(0)));
+    if (s.paint === "direction") return out.fill(-2);
     if (s.paint === "speed") this.keyframes = { phases: s.phases, meta: s.meta };
     for (const l of this.lines) {
       const r = b.range.get(l.id), stops = r && this.stopsAlong(b, l.id);
