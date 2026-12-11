@@ -1,5 +1,11 @@
 # T-6094 plan: removing a stop takes it out of both runs
 
+**Call made mid-build (orchestrator 2, after the Opus code-written review, artifacts/trainworld/claude-reviews/t6094-code-written.md):**
+`end_line_at` removing by station dropped kept visits ([A,B,C,B,D] ended at C gave [A,C]). Ending a line at stops
+index i keeps stops[..=i] and cuts every run by position (one helper, `keep_cut_run`, with `runs::drop_stops_where`);
+it is the same R35 rule (an ended line keeps every stop before the cut, in every run), not a second rule.
+`drop_stop` goes straight through `take_stop` (`removal_runs`), so the private `drop_stops` wrapper is gone.
+
 Written against master b20425738 (T-6120 landed), read-only. Paths are under `trainworld/sim/src/track/` unless they
 start with `app/`. Her save was run on master's built WASM (app/src/wasm/track, built 02:58 after b20425738) with a
 scratch probe: `artifacts/trainworld/scratch/plan-t6094/probe.mjs` (outputs `out-*.txt` beside it).
