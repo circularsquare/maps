@@ -27,7 +27,10 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
   then Neon check, then her look before any build.
 - Landed: T-6174 (1ec8a371a), T-6175 (305433397), T-6173 (8fb00c105).
 - t6175 (Neon, 13:16, trivial): the frozen sim copy keyed on content so the gate's rates test compiles once (T-6175).
-- Queue: t4823-th done ~11:55 (67 rows shipped); t4823-vn next (~7.5 h): look at 5 min and 2 h. At T-4823's close
+- Queue: t4823-vn FAILED 14:03 at the market step (rows built and shipped, not frozen); runner ended, nothing ready
+  (Bangladesh held). Helper diagnosing to notes/T-4823-vn-market-diag.md (lead: T-6175/T-6162 landed mid-run).
+  Bangladesh in the gap: ask her first (she asked to discuss before acting).
+- Was: t4823-th done ~11:55 (67 rows shipped). At T-4823's close
   (after VN) update docs/data-register.md's Thailand and Vietnam people cells (census by amphoe/district, not GHSL alone).
 - Was: t4823-th rerun from ~10:35 (runner cmd pid 27068, artifacts/trainworld/scratch/orchestrator/rebuildq-run-th-1211.cmd);
   10:14 fault was the gate reading a pack while the 8800 swap deleted its old dist links (notes/T-4823-th-fault-diag.md;
