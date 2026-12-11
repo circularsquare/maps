@@ -24,6 +24,24 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
   rebuilds?", a-53); her ~15:00 "sure": Europe skips them (`--merged-solve`); t6177 landing 15:0x.
   T-6182 landed 9a48a2e65 (Opus review PASS). Queue job t4823-vn-market (join --market-only --from-log, ~45 min)
   started 14:33 by the runner (cmd pid 16148, artifacts/trainworld/scratch/orchestrator/rebuildq-run-vn-1211.cmd),
+  FAILED 15:10 only at market_drives (os.replace of data/packs/market-drives.bin refused, WinError 5, while a
+  landing read data/packs; register, corridors, freeze and sync went through on the old drives table). `again`,
+  rerunning whole from 15:11 (same runner, pid 16148). Second Windows file clash of the day (10:14 was the gate):
+  Her 15:14 "i thought we already did a fix for this. lets do the tooling fix yes": the 20 s retry already exists, so
+  filed T-6185 (P1, root cause: who holds data/packs files open that long); Opus design round t6185 running from 15:16
+  (run artifacts/trainworld/claude/builders/t6185-20261211-151558), then plan check, then build.
+  Rerun failed the same way 15:20 (only drives; freeze 20261211-152128 made on the old table): the holder is
+  persistent. Holder (t6185, 15:3x): node pid 26676, `checks/dev-nowatch.mjs 5202`, a main-orch agent's Vite from
+  15:13 (stalled stream in vite.config.ts's /packs middleware). Asked trainworld orchestrator 14 to stop it; check
+  with artifacts/trainworld/scratch/t6185/holders.py <path> before the retry. Stopped 15:2x by orch 14's t6180; drive
+  table, corridors, freeze 20261211-vn-drives running by hand from 15:26 (cmd pid 11500, log
+  artifacts/trainworld/scratch/orchestrator/vn-drives-1211.log; claim vn-drives released by the cmd).
+  Done 15:28: drives (0 unrouted), corridors, freeze 20261211-152850. t4823-vn and t4823-vn-market left the queue file;
+  a Sonnet helper is updating the TH/VN people cells in docs/data-register.md (T-4823 already archived).
+  T-6185 design done (tree t6185, plan notes/T-6185-plan.md, VERDICT simplest): POSIX rename in replace_atomic, ~20
+  writers moved to it plus a gates check; stage 3 (vite.config.ts stream.pipeline) is the main orch's: file it for
+  them after the Neon plan check (running, out artifacts/trainworld/gemini/t6185-plan-check.md). Then build stages 1-2. Then: only `world_run.py step market_drives build`,
+  `step @corridors`, and a freeze, not the whole job.
   world_cores back to 6 at 14:52. Its market step redoes every row's market rows (sim sources changed since the
   last copy, T-2095), so expect longer than 45 min; at 14:42 no errors. Look at 14:38 and if still going 16:33; read its log for
   simbin errors (first on T-6175's cache). When it ships: drop t4823-vn's failed record from the queue file, close

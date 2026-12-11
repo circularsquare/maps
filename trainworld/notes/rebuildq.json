@@ -506,67 +506,6 @@
       "note": "packs 70.77M -> 70.72M people; bnp (Ban Phaeo) 378k -> 192k with a pop_vs_plan relax, the other 66 rows within 15% (61 within 10%); notes/T-4823.md; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
     },
     {
-      "id": "t4823-vn",
-      "task": "T-4823",
-      "what": "Vietnam's 93 rows built again on the 2019 census by district (admin_totals VN), then the join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "hoc,hao,can,ann,ple,rah,hiu,thn,thg,qun,cma,din,cup,btr,buo,nha,pha,dox,thc,thb,tcu,dax,hux,hot,hia,vun,cmo,log,kim,lao,ung,lyh,bcl,dau,quy,nah,tuy,cmk,bot,lea,hox,vih,qux,bua,diq,tho,vac,huy,xua,kea,sog,baq,dai,huu,phu,myx,quo,bvi,kou,kya,hlo,cib,thh,tht,thx,trp,eah,cnl,cmg,phr,cog,tox,kro,thy,hug,trg,cil,boc,laa,cut,lng,cba,duc,lax,dib,cuu,hip,lpt,tah,thm,goc,phc,yen",
-        "--rebuild",
-        "T-4823",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t4823-vn-plan",
-        "t4656-ma",
-        "t2297-ru"
-      ],
-      "est_min": 450,
-      "note": "packs 96.08M -> 95.63M people; can 1.66M -> 1.06M, tho 0.71x, diq 0.76x, bua 0.77x, cmk 1.36x, hip 1.27x, 38 rows move over 10%; pop_vs_plan relaxed for can, tho, diq, bua, dau, xua, trg; notes/T-4823.md; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
-    },
-    {
-      "id": "t4823-vn-market",
-      "task": "T-4823",
-      "what": "Vietnam's market step again (the failed join's 141 ids, no solves) now register.py takes knd (T-6182), then a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "join",
-        "--market-only",
-        "--from-log",
-        "artifacts/trainworld/world_run/20261211-115543/join.market.log",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "est_min": 45,
-      "note": "world data orch 14, 12-11 14:31: t4823-vn failed at the market step on knd (notes/T-4823-vn-market-diag.md); T-6182 landed 9a48a2e65. First market step on T-6175's sim cache: read its log for simbin errors. When it ships, t4823-vn's failed record leaves the queue file. Also finishes t4876-hoc-vn (removed 14:35: nha was rebuilt on 12-11 code in t4823-vn, rebuilt_for T-4823, shipped; CXR staff check was 1858/8000 before)"
-    },
-    {
       "id": "t4686-ph-succ",
       "asked": {
         "on": "2026-11-29",
