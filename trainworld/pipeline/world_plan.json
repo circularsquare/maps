@@ -7746,7 +7746,7 @@
    "order": 85,
    "id": "mak",
    "name": "Makhachkala",
-   "status": "shipped",
+   "status": "gated",
    "region": "europe",
    "countries": [
     "RUS"
@@ -7794,35 +7794,37 @@
       "50074027B37686910938427"
      ]
     },
-    "rebuilt_for": "T-5657"
+    "rebuilt_for": "T-3033"
    },
    "run": {
-    "run_batch": "20261208-102238",
-    "built": "2026-12-08T16:14:59",
-    "gated": "2026-12-08T21:08:58",
+    "run_batch": "20261211-005737",
+    "built": "2026-12-11T01:28:07",
     "shipped": "2026-12-09T05:13:03",
     "rebuilt_from": "shipped",
-    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261211-005737",
     "steps": {
-     "build": 209.0,
-     "stations": 1.0,
-     "places": 3.1,
-     "routes": 16.7,
-     "merge": 1.1,
-     "everyday": 1.3
+     "build": 157.7,
+     "stations": 2.8,
+     "places": 2.5,
+     "routes": 19.9,
+     "merge": 0.9,
+     "everyday": 1.0
     },
-    "parked": "2026-12-09T02:10:18",
-    "ran_on": "eb002cc994289aa6",
+    "built_sha": {
+     "json_sha256": "ca75db90950cd4f91030616c4d5da8f35bf6a4a502ae101bdd4c1105b00789cc",
+     "bin_sha256": "53b0cdbb21120ffcb99248b37ab757d32ae1994f843db359535a40219dd95b43"
+    },
+    "built_on": "a0fa510894bb88ef",
+    "gated": "2026-12-11T01:29:45",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.371785301017311",
-      "top_zone_jobs_share 0.14760053039707988",
-      "top_school_cell_pupils 5357.38720703125"
+      "pop_vs_fua 1.3767226002547643",
+      "top_school_cell_pupils 5342.01904296875"
      ]
     },
     "gate_sha": {
-     "json_sha256": "1ad1a4f6a3b3bd5b9863f9f4da9bfa94957cf05121b86be77756aca118659f67",
-     "bin_sha256": "c54c885f8814ae26b4cfa1222e9e234588325c018ecac4480439b600feec5b0d"
+     "json_sha256": "ca75db90950cd4f91030616c4d5da8f35bf6a4a502ae101bdd4c1105b00789cc",
+     "bin_sha256": "53b0cdbb21120ffcb99248b37ab757d32ae1994f843db359535a40219dd95b43"
     }
    }
   },
