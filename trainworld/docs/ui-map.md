@@ -257,8 +257,11 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   track further left (T-4034; its band's metres to the ribbon's middle are then taken from that track, and its trains
   move from their track onto the band as it comes on zoomed out, in the Traffic view too); else of two lines, the one turning more to the left where they
   part, a piece where they run on different tracks counting as their parting (the one on the track further left of the
-  way looked, T-3967, so lines meet a four-track piece already in their tracks' order), looking ahead in the lower-numbered line's direction, else looking back, else the lower
-  number on the left of that line's travel; an edge's order is by how many of the others each line
+  way looked, T-3967, so lines meet a four-track piece already in their tracks' order), looking ahead in the lower-numbered line's way out, else looking back, else the lower
+  number on the left of that line's way out. A line's way out (T-6117) is its trains' way on their run out; where they
+  come back the way they went (the return run, or the stem back from a loop or balloon terminal, not the loop's far
+  half) it is their way turned, so a pair keeps one order along a stretch whichever of a line's runs or tracks is on it,
+  however its pieces are numbered. An edge's order is by how many of the others each line
   is left of, which is the pairwise order wherever that is one. So bands cross only at a node where
   the two routes part or meet, or where three or more lines' partings go around in a circle (some
   pair has to cross). **Tracks side by side** (corridors, T-1799 stage 3, T-1848; `map/corridors.ts`)
@@ -281,8 +284,8 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   is decided once for the whole network, pair by pair (T-2058, so two lines never swap sides where
   their tracks do not): of two tracks, by their lowest numbered lines, the one whose track is on the
   left over all the places the two are beside each other (offsets summed along the way, in the lower
-  numbered line's travel), and where that averages under 6 m (`COINCIDE_M`: single tracks, or the real
-  New York save's lines each on its own edge) the lower number on the left of its own travel; a pair
+  numbered line's way out), and where that averages under 6 m (`COINCIDE_M`: single tracks, or the real
+  New York save's lines each on its own edge) the lower number on the left of its own way out; a pair
   never beside each other directly takes its order on the ground there; the ribbon's order is by how
   many of the others each track is left of; each edge's own lines in its order. The ribbon is centred on its tracks' middle at that
   place at every zoom: a band's shift is its slot in line widths plus the metres from its track to

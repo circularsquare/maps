@@ -42,12 +42,12 @@ const fwd = (e: number) => e << 1, rev = (e: number) => (e << 1) | 1;
 /** a line's strokes: each entry of its first run, then of its return run, a whole piece each, on a stretch of its own */
 const strokesOf = (l: BandLine): SlotStroke[] => [...l.path, ...(l.back ?? [])].map((p, k) => ({ e: p >> 1, w0: 0, w1: 1, rev: (p & 1) === 1, stretch: k }));
 
-interface Run { n: Net; lines: BandLine[]; strokes: Map<number, SlotStroke[]>; read: RibbonRead; st: SlotState; out: Map<number, LineSlots> }
+interface Run { n: Net; lines: BandLine[]; strokes: Map<number, SlotStroke[]>; order: Map<number, number[]>; read: RibbonRead; st: SlotState; out: Map<number, LineSlots> }
 const run = (n: Net, lines: BandLine[], strokes = new Map(lines.map((l) => [l.id, strokesOf(l)]))): Run => {
-  const read = lineBands(lines, n.edges, n.pts, { state: newBandState() }).ribbon;
+  const { order, ribbon: read } = lineBands(lines, n.edges, n.pts, { state: newBandState() });
   const st = newSlotState();
   const out = ribbonSlots(strokes, read, n.pts, n.ends, (e) => n.len.get(e)!, st, true).lines;
-  return { n, lines, strokes, read, st, out };
+  return { n, lines, strokes, order, read, st, out };
 };
 
 /** stroke k's knots in its travel: place (share of its piece), shift, out, recipe (-1 inside an ease), metres, and its first Traffic knot */
@@ -177,6 +177,17 @@ const settlesAt = (r: Run, id: number, k: number) => {
   return { m: ks[i].f * L, ks, L };
 };
 const strokeOn = (r: Run, id: number, p: number) => r.strokes.get(id)!.findIndex((s) => s.e === p >> 1 && s.rev === ((p & 1) === 1));
+/** line id's Line shift halfway along its stroke on entry p, left of the piece's a to b */
+const leftOf = (r: Run, id: number, p: number) => shiftAt(knotsOf(r.out.get(id)!, strokeOn(r, id, p)), 0.5) * (p & 1 ? -1 : 1);
+/** T-6117: line 1 on one side of line 2 on every entry listed: in each piece's order (a to b) and, halfway along, in their
+ * shifts (each pair of entries: line 1's, line 2's) */
+const oneSide = (r: Run, what: string, ps: [number, number][]) => {
+  const sides = ps.map(([p]) => r.order.get(p >> 1)!.indexOf(1) - r.order.get(p >> 1)!.indexOf(2));
+  assert(sides.every((s) => Math.sign(s) === Math.sign(sides[0])), `${what}: line 1 on one side of line 2 in the order of pieces ${ps.map(([p]) => `${p >> 1} (${r.order.get(p >> 1)!.join(",")})`).join(", ")}`);
+  const gaps = ps.map(([p1, p2]) => leftOf(r, 1, p1) - leftOf(r, 2, p2));
+  assert(gaps.every((g) => Math.abs(g) > 0.1 && Math.sign(g) === Math.sign(gaps[0])), `${what}: line 1's band on one side of line 2's halfway along pieces ${ps.map(([p]) => p >> 1).join(", ")} (line 1 left of line 2 by ${gaps.map((g) => g.toFixed(3)).join(", ")})`);
+  checked += 2;
+};
 
 // ---- 1. Bastioni: trunk 1 (W to J) and 4 (Q to Z), lines 1, 2 and 4; between J and Q a double parts into two single tracks
 // 10 m apart, 2 straight and 3 bowed south, one ribbon. Lines 1 and 2 run one way along 2; line 4 runs out on 2 and back on
@@ -342,6 +353,52 @@ const strokeOn = (r: Run, id: number, p: number) => r.strokes.get(id)!.findIndex
       checked++;
     }
   }
+}
+
+// ---- 8. Kaupmehe (T-6117, her day-105 save's Lines 19 and 20): double 1 (W to J); between J and Q a double 2 and a single
+// 3 on the same two nodes; double 4 (Q to Z). Line 1 runs out on 1, 3, 4 and back on 4, 2, 1, so it is on 2 only on its
+// way back; line 2 runs 1, 2, 4 both ways. The two never part: line 1 keeps one side of line 2 along 1, 2 and 4.
+{
+  const W = [-1000, 0], J = [0, 0], Q = [1000, 0], Z = [2000, 0];
+  const n = net([[1, 1, 2, [W, J]], [2, 2, 3, [J, Q]], [3, 2, 3, [J, [40, 8], [960, 8], Q]], [4, 3, 4, [Q, Z]]]);
+  const lines: BandLine[] = [
+    { id: 1, ok: true, path: [fwd(1), fwd(3), fwd(4)], back: [rev(4), rev(2), rev(1)] },
+    { id: 2, ok: true, path: [fwd(1), fwd(2), fwd(4)], back: [rev(4), rev(2), rev(1)] },
+  ];
+  const r = run(n, lines);
+  checkAll(r, "Kaupmehe");
+  oneSide(r, "Kaupmehe", [[fwd(1), fwd(1)], [rev(2), fwd(2)], [fwd(4), fwd(4)]]);
+}
+
+// ---- 9. Toompuiestee (T-6117, her Lines 40 and 41): two single tracks 4 m apart from J to Q, one ribbon, each cut once
+// halfway, the north track's piece the lower numbered on the first half and the south track's on the second; terminal
+// pieces 5 (W to J) and 6 (Q to Z). Lines 1 and 2 have the same stops, out on the north track and back on the south: each
+// keeps one ground side and one slot on all four.
+{
+  const W = [-300, 0], J = [0, 0], Q = [1600, 0], Z = [1900, 0];
+  const n = net([[5, 5, 1, [W, J]], [1, 1, 2, [J, [20, 2], [800, 2]]], [4, 2, 3, [[800, 2], [1580, 2], Q]], [2, 1, 4, [J, [20, -2], [800, -2]]], [3, 4, 3, [[800, -2], [1580, -2], Q]], [6, 3, 6, [Q, Z]]]);
+  const lines: BandLine[] = [1, 2].map((id) => ({ id, ok: true, path: [fwd(5), fwd(1), fwd(4), fwd(6)], back: [rev(6), rev(3), rev(2), rev(5)] }));
+  const r = run(n, lines);
+  checkAll(r, "Toompuiestee");
+  oneSide(r, "Toompuiestee", [[fwd(1), fwd(1)], [fwd(4), fwd(4)], [rev(3), rev(3)], [rev(2), rev(2)]]);
+  for (const id of [1, 2]) {
+    const v = [fwd(1), fwd(4), rev(3), rev(2)].map((p) => leftOf(r, id, p));
+    assert(v.every((x) => Math.abs(x - v[0]) < TOL), `Toompuiestee: line ${id} has one slot on all four pieces (${v.map((x) => x.toFixed(3)).join(", ")} left of a to b)`);
+    checked++;
+  }
+}
+
+// ---- 10. A balloon (T-6117): a stem of two single tracks, 1 (north) and 2 (south), from A to the loop station B, and the
+// loop 5, 6, 7 (B, C, D, back to B). Lines 1 and 2 run out on 1, round the loop and back on 2, one run each (T-5464). The
+// stem keeps one order, its return leg read the way out; the loop keeps one order in their travel, past B too.
+{
+  const A = [0, 0], B = [1000, 0], C = [1800, 600], D = [1800, -600];
+  const n = net([[1, 1, 2, [A, [40, 3], [960, 3], B]], [2, 1, 2, [A, [40, -3], [960, -3], B]], [5, 2, 3, [B, C]], [6, 3, 4, [C, D]], [7, 4, 2, [D, B]]]);
+  const lines: BandLine[] = [1, 2].map((id) => ({ id, ok: true, path: [fwd(1), fwd(5)], back: [fwd(6), fwd(7), rev(2)] }));
+  const r = run(n, lines);
+  checkAll(r, "balloon");
+  oneSide(r, "balloon stem", [[fwd(1), fwd(1)], [rev(2), rev(2)]]);
+  oneSide(r, "balloon loop", [[fwd(5), fwd(5)], [fwd(6), fwd(6)], [fwd(7), fwd(7)]]);
 }
 
 console.error = was;

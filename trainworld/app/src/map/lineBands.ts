@@ -4,7 +4,7 @@
 // The order is the pairwise rule of metro-line crossing minimisation: of two lines on an edge, follow
 // both ahead to the node where they part and put the one turning more to the left on the left; if
 // they never part ahead, the same looking back; same route both ways, by line id. "Ahead" is the lower
-// id line's own direction, whichever way each edge was drawn. One parting decides
+// id line's way out (on its return leg turned, T-6117), whichever way each edge was drawn. One parting decides
 // every edge of a stretch they share, so bands cross only at a node where their routes make them.
 //
 // Side by side is decided per place, not per edge (T-1848): each edge is sampled (corridors.ts), and the
@@ -13,7 +13,7 @@
 // line step sideways.
 
 import { CORRIDORS, type BandEdge } from "./bandConstants";
-import { BACK_KEY, expandRuns, type BandLine, type BandRun } from "./bandRuns";
+import { BACK_KEY, expandRuns, outWay, turnedAt, type BandLine, type BandRun } from "./bandRuns";
 import { besideSamples, newBesideState, shiftBeside, steadyBeside, type Beside, type BesideState, type EdgeSamples } from "./corridors";
 import { kAtY } from "./geo";
 import type { RibbonRead } from "./ribbonSlots";
@@ -110,8 +110,8 @@ function sameUsed(on: ReadonlyMap<number, unknown>, pts: ReadonlyMap<number, Flo
   return true;
 }
 
-/** T-4153: two rail runs the bands read alike (their key, path and tracks) */
-const sameBandRun = (a: BandRun, b: BandRun) => a === b || (a.key === b.key && (a.path === b.path || (a.path.length === b.path.length && a.path.every((p, k) => p === b.path[k]))) && sameTracks(a.tracks, b.tracks));
+/** T-4153: two rail runs the bands read alike (their key, path, tracks and T-6117 retraced entries) */
+const sameBandRun = (a: BandRun, b: BandRun) => a === b || (a.key === b.key && (a.path === b.path || (a.path.length === b.path.length && a.path.every((p, k) => p === b.path[k]))) && sameTracks(a.tracks, b.tracks) && a.retrace?.[0] === b.retrace?.[0] && a.retrace?.[1] === b.retrace?.[1]);
 /** T-4034: the same track offsets per path entry (NaN where a piece is not drawn track by track), or both none */
 const sameTracks = (a: ArrayLike<number> | undefined, b: ArrayLike<number> | undefined) => {
   if (a === b) return true;
@@ -347,7 +347,7 @@ function compactRibbons(pool: RibbonPool): void {
   pool.shape = shape; pool.at = at; pool.dep = dep;
   pool.used = u;
 }
-/** per edge, what the ribbons read of it: its ends, its lines in order and their directions (`dirBits` when <= 30 lines,
+/** per edge, what the ribbons read of it: its ends, its lines in order and their ways out (`dirBits` when <= 30 lines,
  * else `dirs`), track offsets (`null` when all NaN), points and samples */
 interface EdgeFp {
   a: number;
@@ -463,7 +463,7 @@ function sameOrderLines(m: OrderMemo, v: readonly { line: BandRun; k: number }[]
   if (m.lines.length !== v.length) return false;
   for (let i = 0; i < v.length; i++) {
     const x = v[i];
-    if (x.line.key !== m.lines[i].key || x.k !== m.ks[i] || diffOf(m.paths[i], x.line.path) || !sameTracks(m.lines[i].tracks, x.line.tracks)) return false;
+    if (x.line.key !== m.lines[i].key || x.k !== m.ks[i] || diffOf(m.paths[i], x.line.path) || !sameTracks(m.lines[i].tracks, x.line.tracks) || turnedAt(m.lines[i], m.ks[i]) !== turnedAt(x.line, x.k)) return false;
   }
   return true;
 }
@@ -484,6 +484,12 @@ function pathDiff(q: ArrayLike<number>, p: number[]): PathDiff | null {
 function stepsOf(d: PathDiff, k: number, fwd: boolean): [number, number, number] {
   const w0 = d.pre, w1 = d.was - d.suf, n = d.p.length - d.suf - d.pre;
   return fwd ? [w0 - k, w1 - k, n] : [k - w1 + 1, k - w0 + 1, n];
+}
+/** T-6117: which way `compare` walks the paths of two lines on an edge first (true: forwards), the lead `x` (the lower id)
+ * at its entry k and the other at its entry `py`: the lead its way out, the other the same way along the edge */
+function leadWalk(x: BandRun, k: number, py: number): [boolean, boolean] {
+  const fx = !turnedAt(x, k);
+  return [fx, ((py & 1) === (x.path[k] & 1)) === fx];
 }
 /** T-4153: the kept orders' pairs' walks worked out in place */
 let pairScratch = new Int32Array(64);
@@ -586,20 +592,21 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
   /** T-4153: the steps the last `compare`'s walks ended at (`walkEnd`), the second -1 when not walked */
   let walk1 = 0, walk2 = -1;
   /** < 0: `x` left of `y` in the edge's a to b direction. Looked at first ahead in the lower-id
-   * line's own direction, so every edge of a stretch the two share asks the same parting node
-   * whatever way each edge was drawn; a walk towards a sees left of travel as right of a to b. */
+   * line's way out, so every edge of a stretch the two share asks the same parting node
+   * whatever way each edge was drawn and whichever of its runs is on it; a walk towards a sees left of travel as right of
+   * a to b. (`leadWalk` is the ways this walks each path first.) */
   const compare = (edge: number, x: { line: BandRun; k: number }, y: { line: BandRun; k: number }) => {
     // T-4034: on different tracks of a piece drawn track by track, the line on the track further left on the left
     const tx = x.line.tracks?.[x.k] ?? NaN, ty = y.line.tracks?.[y.k] ?? NaN;
     if (tx !== ty && tx === tx && ty === ty) return ty - tx;
     const lead = x.line.id < y.line.id ? x : y;
-    const toB = (lead.line.path[lead.k] & 1) === 0;
+    const toB = outWay(lead.line, lead.k) > 0;
     const first = part(edge, x, y, toB);
     walk1 = walkEnd;
     walk2 = -1;
     const second = first ? 0 : part(edge, x, y, !toB);
     if (!first) walk2 = walkEnd;
-    // never parting: the lower id on the left of the lead line's travel
+    // never parting: the lower id on the left of the lead line's way out
     return (toB ? first : -first) || (toB ? -second : second) || (toB ? 1 : -1) * (x.line.id - y.line.id);
   };
   // T-4153: an edge's order kept while its lines, their paths and every edge the comparisons read are as last time;
@@ -667,11 +674,11 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
     if (!fresh) for (let i = 0, o = 0; i < m; i++) {
       const id = v[i].line.id, key = v[i].line.key;
       while (o < was!.lines.length && was!.lines[o].id < id) o++;
-      // (a line whose tracks or run key changed has its pairs walked again: `walkNow` follows only path changes)
+      // (a line whose tracks, run key or way out here changed has its pairs walked again: `walkNow` follows only path changes)
       if (o === was!.lines.length || was!.lines[o].key !== key || broken.has(key) || !sameTracks(was!.lines[o].tracks, v[i].line.tracks)) continue;
       const k = was!.ks[o], d = diffOf(was!.paths[o], v[i].line.path);
       // (its entry on this edge where it was, moved by what changed before it)
-      if ((!d ? k : k < d.pre ? k : k >= d.was - d.suf ? k + d.p.length - d.was : -1) !== v[i].k) continue;
+      if ((!d ? k : k < d.pre ? k : k >= d.was - d.suf ? k + d.p.length - d.was : -1) !== v[i].k || turnedAt(was!.lines[o], k) !== turnedAt(v[i].line, v[i].k)) continue;
       from[i] = o;
       dif[i] = d;
     }
@@ -687,9 +694,9 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
         for (let i = 0, p = 0; i < m && same; i++) for (let j = i + 1; j < m; j++, p++) {
           let n1 = was!.walks[2 * p], n2 = was!.walks[2 * p + 1];
           if (dif[i] || dif[j]) {
-            const ki = was!.ks[i], kj = was!.ks[j], fy = (was!.paths[j][kj] & 1) === (was!.paths[i][ki] & 1);
-            n1 = walkNow(n1, dif[i], ki, true, dif[j], kj, fy);
-            n2 = n2 < 0 || !n1 ? n2 : walkNow(n2, dif[i], ki, false, dif[j], kj, !fy);
+            const ki = was!.ks[i], kj = was!.ks[j], [fx, fy] = leadWalk(was!.lines[i], ki, was!.paths[j][kj]);
+            n1 = walkNow(n1, dif[i], ki, fx, dif[j], kj, fy);
+            n2 = n2 < 0 || !n1 ? n2 : walkNow(n2, dif[i], ki, !fx, dif[j], kj, !fy);
             if (n1 && n2) passed++;
           }
           if (!n1 || !n2) { same = false; break; }
@@ -715,10 +722,9 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
         const op = (oi * (2 * om - oi - 1)) / 2 + oj - oi - 1, J1 = was!.walks[2 * op], J2 = was!.walks[2 * op + 1];
         let n1 = J1, n2 = J2;
         if (dif[i] || dif[j]) {
-          // (the lead, the lower id, walks its own way first; the other the same way along the edge)
-          const ki = was!.ks[oi], kj = was!.ks[oj], fy = (was!.paths[oj][kj] & 1) === (was!.paths[oi][ki] & 1);
-          n1 = walkNow(J1, dif[i], ki, true, dif[j], kj, fy);
-          n2 = J2 < 0 || !n1 ? J2 : walkNow(J2, dif[i], ki, false, dif[j], kj, !fy);
+          const ki = was!.ks[oi], kj = was!.ks[oj], [fx, fy] = leadWalk(was!.lines[oi], ki, was!.paths[oj][kj]);
+          n1 = walkNow(J1, dif[i], ki, fx, dif[j], kj, fy);
+          n2 = J2 < 0 || !n1 ? J2 : walkNow(J2, dif[i], ki, !fx, dif[j], kj, !fy);
           if (n1 && n2 && keepOrders) bandWork.passed++, bandWork.passedAll++;
         }
         if (n1 && n2) {
@@ -784,15 +790,15 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
     else for (const x of on.get(e)!) m = Math.min(m, x.line.id);
     return m;
   };
-  /** +1 a to b along edge e for line id, -1 b to a */
+  /** +1 a to b along edge e for line id on its way out, -1 b to a */
   const dirOn = (e: number, id: number) => {
     const x = on.get(e)!.find((s) => s.line.id === id)!;
-    return (x.line.path[x.k] & 1) === 1 ? -1 : 1;
+    return outWay(x.line, x.k);
   };
   // T-2058 "order": which of two tracks' lines is on the left, decided once for the whole network.
   // Per pair of lines `l,m` (l < m, each the lowest line of a track): metres m's track is left of l's
-  // in l's travel, summed over every place the two are beside, and the places; then +1: line l is left
-  // of line m in l's travel (ties within COINCIDE_M: +1, the lower number on the left of its travel,
+  // along l's way out, summed over every place the two are beside, and the places; then +1: line l is left
+  // of line m along l's way out (ties within COINCIDE_M: +1, the lower number on the left of its way out,
   // wherever the two meet), -1 right, none: never beside
   // (T-4153: the metres summed as whole PAIR_FIX parts, so the sums are the same whatever order the corridors' records
   // come in, which they keep from call to call)
@@ -827,8 +833,10 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
   const mmKept = keepOrders && !!memo && memo.mode === mode;
   const mm: BandMemo = mmKept ? memo! : newBandMemo(mode);
   if (keepOrders) memo = mm;
-  /** edges whose part in any ribbon may differ: their points, samples, lines or those lines' directions */
+  /** edges whose part in any ribbon may differ: their points, samples, lines or those lines' ways out */
   const changedEdges = new Set<number>();
+  /** 1 where a line's way out along an edge is b to a (what `dirOn` and the ribbon's frame read of it) */
+  const wayBit = (x: OnEdge) => (outWay(x.line, x.k) < 0 ? 1 : 0);
   // (T-4153: each edge's record changed in place, no text made of it)
   const record = (e: number, v: readonly OnEdge[]) => {
     // (an edge's lines in order, or as `on` lists them where it has no order, read in place)
@@ -840,11 +848,11 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
     if (same) {
       if (v.length <= 30) {
         let bits = 0;
-        for (let i = 0; i < v.length; i++) bits |= (v[i].line.path[v[i].k] & 1) << i;
+        for (let i = 0; i < v.length; i++) bits |= wayBit(v[i]) << i;
         same = f.dirBits === bits;
       } else {
         same = !!f.dirs && f.dirs.length === v.length;
-        for (let i = 0; same && i < v.length; i++) same = f.dirs![i] === (v[i].line.path[v[i].k] & 1);
+        for (let i = 0; same && i < v.length; i++) same = f.dirs![i] === wayBit(v[i]);
       }
       if (same) {
         if (!f.tracks) {
@@ -861,12 +869,12 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
     f.ids = od ?? v.map((x) => x.line.id);
     if (v.length <= 30) {
       let bits = 0;
-      for (let i = 0; i < v.length; i++) bits |= (v[i].line.path[v[i].k] & 1) << i;
+      for (let i = 0; i < v.length; i++) bits |= wayBit(v[i]) << i;
       f.dirBits = bits;
       f.dirs = null;
     } else {
       const ds = new Uint8Array(v.length);
-      for (let i = 0; i < v.length; i++) ds[i] = v[i].line.path[v[i].k] & 1;
+      for (let i = 0; i < v.length; i++) ds[i] = wayBit(v[i]);
       f.dirBits = 0;
       f.dirs = ds;
     }
@@ -1011,7 +1019,7 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
       ribPool.dep[selfIdx] = depId;
       return selfCode;
     }
-    // worked out in the travel direction of the ribbon's lowest id line, the same from whichever
+    // worked out along the way out of the ribbon's lowest id line, the same from whichever
     // track and along the line from one edge to the next
     let c = mem[0], low = Infinity;
     for (const m of mem) {
@@ -1019,7 +1027,7 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
       if (x < low) (low = x), (c = m);
     }
     const lead = on.get(c.e)!.find((x) => x.line.id === low)!;
-    const cw = c.rel * ((lead.line.path[lead.k] & 1) === 1 ? -1 : 1);
+    const cw = c.rel * outWay(lead.line, lead.k);
     let sig = "";
     for (const m of mem) sig += `${m.e}${m.rel * cw > 0 ? "+" : "-"}`;
     let sh = shapes.get(sig);
@@ -1062,7 +1070,7 @@ function bands(on:Map<number, OnEdge[]>, ends: Map<number, BandEdge>, pts: Reado
     return mem.map((m, i) => [m, i] as const).sort((x, y) => wins[y[1]] - wins[x[1]] || lo[x[1]] - lo[y[1]]).map((x) => x[0]);
   };
   /** a ribbon's tracks (edge, direction against the frame) in order left to right of the frame (the
-   * travel of its lowest id line): each track's place from every pair's offset averaged over all the
+   * way out of its lowest id line): each track's place from every pair's offset averaged over all the
    * places the two are side by side, so the order holds along the ribbon. Tracks within COINCIDE_M
    * of each other (as on the real New York save, where each line has its own edge) have no order on
    * the ground worth keeping: by line id. */
