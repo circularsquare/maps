@@ -438598,7 +438598,6 @@
     "shipped": "2026-12-10T23:01:52",
     "rebuilt_from": "shipped",
     "again": "T-6105 landed 4950af1fa: tier0 reads GHSL no-data as 0, the cause of mck's 60-minute routes step",
-    "claim": "20261210-215823",
     "steps": {
      "build": 69.4,
      "stations": 7.5,
@@ -438931,7 +438930,6 @@
     "shipped": "2026-12-10T23:01:53",
     "rebuilt_from": "shipped",
     "again": "T-6105 landed 4950af1fa: tier0 reads GHSL no-data as 0, the cause of mck's 60-minute routes step",
-    "claim": "20261210-215823",
     "steps": {
      "build": 77.2,
      "stations": 7.5,
