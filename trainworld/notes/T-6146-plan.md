@@ -1,5 +1,31 @@
 # T-6146 plan: a single track joins only the track it's drawn on
 
+**Call after the close check (12-11, design round):** these three win over everything below.
+1. **Rebuild asks the owner; no second ordering.** Delete the `sign`/`off` loop in `rebuild.rs` `keep_rebuild_conns`.
+   `net/conns.rs` `node_ends` becomes `node_ends_with(n, over: impl Fn(edge, w) -> Option<&[u32]>)` (a rebuilt end's new
+   ids in slot order; `node_ends(n)` is it with no override), so the place formula lives once. Rebuild keeps its
+   old-to-new mapping by piece (T-4914) and runs item 2's filter on `node_ends_with(node, <reps' new ids>)`.
+   `branch_track`/`off_track` count each port's tracks from the ends list, so `port_counts`, `branch_track_with`,
+   `off_track_with`, `keep_on_track_ports` go. Rebuild's older copies (`rep_other`'s sign sort, `rep_rep`'s `flip`) stay;
+   name them in your report.
+2. **No `counts < 2` exception; the writers' filter is I6 itself.** Its content is true (a single breaks R13 only when
+   it meets 2+ tracks of a piece that carries on; with one pair and no Left/Right join, `ends.rs` `end_target` draws it
+   onto that pair's track, so no mark), but it hand-copies `off_track_pairs`' `meets.len() >= 2`. Split that into
+   `off_track_in(p, ends, pairs)` (`connector` reads the pairs given, not `conns_at`): `off_track_pairs(n)` calls it on
+   the stored node, and `keep_on_track(p, ends, pairs)` drops exactly what it returns, for route.rs and rebuild. Route
+   maps `MeetEnd` to `EndAt` with `linked = onto`, never `false`; `branch_track` is `None` for a linked single (a
+   crossover's end). Add to `off_track_in`: a single whose Left/Right join names another track than its one pair onto a
+   continuing piece is off track (`end_target` draws the join's track: a lead). If that fires in a test, stop and report.
+3. **t6022: put the double back.** A single `ja-jb` makes a passing loop, which T-6146 doesn't touch, so the tests stop
+   covering what broke. The fault is the fixture: the bypass lies on the double's centre line for 500 m, past `RANK_D`
+   (200 m), so the rank ties on edge id (north). Restore the double and original waypoints in both tests, and give `d1`
+   at ja and `d3` at jb the side join naming the south (eastbound, right-hand) track, as the drawing tool records it.
+   - `t6022_one_way_by_track_loop_with_forward_via_stays_running`: eastbound on its own track; every assert as it was.
+   - `t6022_runs_once_moves_or_refuses_return_via`: part 1 and the [2,1,1] break keep their asserts. Part 2's westbound
+     run reaches the bypass only over a crossover on `jb-b`: if `set_line_one_way` lays it (D1), keep the asserts and
+     add that a crossover piece lies on jb-b; if it refuses, lay that crossover in the fixture first (as
+     `scene_with_crossovers`) and keep every assert. Anything else: stop and report.
+
 **Call from the plan check (orchestrator 8, 12-11; notes/T-6146-check.md, PASS WITH FIXES):** fix the two gaps its item 5
 lists for landing A; they win over the text below. This task is landing A only: landing B is T-6149, C is T-6150.
 
