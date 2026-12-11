@@ -1,5 +1,11 @@
 # T-6070 plan: old saves drop stations' pushes from stored eases on load
 
+**Call mid-build (12-11 07:35, orchestrator 6, from artifacts/trainworld/claude-reviews/t6070-opened-spreads.md, Opus: keep):**
+the worker's change to `opened_spreads`' `has_own_push` check (it now asks about the partner track's key, not the station
+piece's key) stays, live edits included. The old check compared two pieces' numbering, a bug: the refused list is
+unchanged, and only the opened list differs, on a re-laid piece that already carries the station's push (4 to 2 now
+behaves like 2 to 2). This overrides "never change that rule" below.
+
 **Call before build (12-10, orchestrator 20, from T-6115's plan):** T-6070 runs after T-6115 (tracks carry on one to one
 from a station's curve, decided per track in `opened_spreads`). This section wins over the lines below:
 - "Kept as stored": replace "a change in track count" with "a turnout". Old k-of-n one-to-one joints are now opened

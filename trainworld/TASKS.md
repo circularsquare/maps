@@ -610,7 +610,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
-- T-6069 [P2] {L:track-rework} Direction view for track
+- T-6069 [P2] {L:track-rework} Direction view for track (taking, 2026-12-11, agent t6069)
   - Context: Her 12-10 ask: a track colouring mode where every track gets chevrons; two-way grey; one-way coloured by heading (red east, blue west, purple north, yellow south). Right click flips one track's direction; shift click makes it two-way; on a two-way track either sets the direction that agrees with its one-way neighbours. Curves: colour changes along the curve as the heading turns; one colour per track if that is hard (her 12-10). Automatic tracks (R55) look paler. Landing 1 of notes/T-6069-plan.md: the view only, app only, about 70 min, Neon; the clicks are T-6135. Ack a-2026-12-11-14.
   - Goal: A Direction view shows every track's way at a glance
 - T-6068 [P3] {L:track-rework} Joining a quad's outer tracks offers the right track
@@ -638,7 +638,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-11 (rules review S4, ask a-2026-12-10-38): 'yes patch can go.' Wrong-way running costs 20 s per 450 m, numbers borrowed from other rules, and a 400 m reuse cap on game-laid crossovers patches its side effect. Price it from something real (a lower speed) and drop the cap. Needs a plan; rule wording to her with it.
   - Goal: Wrong-way running is priced from a real basis and the 400 m crossover reuse cap is gone
   - Other: notes/track-rules-review-2026-12-10.md S4
-- T-6128 [P3] {L:track-rework} Real-save mend test fails on master
+- T-6128 [P3] {L:track-rework} Real-save mend test fails on master (taking, 2026-12-11, agent t6128)
   - Context: The ignored test t5414_option_a_real_saves panics on drop (I2, tallinn-repro.save line 7, node 306) at every commit back to d73ae6055, so tonight's landings didn't cause it; line 7 is off its stop right after load, before any mend. Every NYC and Tallinn line still runs. Cause: migrate_runs reads an old one-way mark on a line's end, which legs says never applies there. Plan notes/T-6128-plan2.md, about 45 min, Neon.
   - Goal: t5414_option_a_real_saves passes, and tallinn-repro.save line 7 keeps its stop sides when dropped
 - T-6135 [P2] {L:track-rework} {after:T-6069} Set a track's direction from the Direction view
@@ -688,6 +688,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6065 [P3] {L:checks} Four demand-worker checks refreshed or deleted
   - Context: T-6046 (12-10) made the demand worker bundle again; four checks now run but fail on expected values that drifted while they couldn't run: t1177-cross-everyday.mjs:77, t325-bare-check.mjs:75, t409-worker-check.mjs:94, t4220-aside-equal.mjs:152. For each: update the value if the rule still holds, delete the check if it guards nothing a player would see. About 30 min.
   - Goal: Every demand-worker check under checks/ passes or is gone
+- T-6136 [P2] {L:checks} Neon workers can write in their scratch folder
+  - Context: Four Neon workers (t6110, t6126, t6127, t6069) were refused writes to artifacts/trainworld/scratch/<tree>: their deny on the tree's artifacts/trainworld junction beats the scratch allow in agy. Fix: scratch moves to artifacts/tw-scratch/<tree> (twpaths.scratch_dir, .gitignore, the old literal path in worker_allowlist, its tests, scratch_sweep and two docs). Diagnosis: artifacts/trainworld/scratch/orchestrator/neon-scratch-write-diagnosis.md. Waits on the tooling freeze (12-14) unless it deletes more than it adds.
+  - Goal: A Neon worker writes and runs its own check script with no orchestrator copy step
 - T-5991 [P3] {L:demand-simplification} One in-zone mode choice, the trip explorer included
   - Context: Train, car or walk for a pair inside a zone is written in four places; the trip explorer copy has no ferry fans, so near ferries it can show shares the game did not assign.
   - Goal: One shared choice the explorer and outings call, matching the commute loop; explorer matches the game near ferries.
