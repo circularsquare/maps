@@ -7,6 +7,12 @@ needs and apply that batch; for each line whose path or back path ran a cleared 
 under any path that fails, as a second batch in the same undo record. `is_stub_leg_without_open` and its change to
 `used_openings` go. This covers stub turns and shunt reversals alike; `t6119_rider_keeps_it_open` still holds.
 
+**Call mid-build (12-11 ~09:15, orchestrator 8, from the code-written review artifacts/trainworld/claude-reviews/t6119b-code-written.md
+finding 3, Opus):** a single linked to an opened slot takes its way from it, so a line can depend on an opening without
+running the cleared bits. The re-check covers every passing run that touches any piece the clear changed, and a run
+that fails without touching a cleared bit re-opens every corridor cleared in that edit (errs on keeping openings).
+Finding 4 (that re-open is coarse) is accepted.
+
 Written 12-11 against master 522372a2e (T-6080 landing A). Read only, nothing run. Paths under `trainworld/sim/src/track/`.
 Rules: docs/track-rules.md R55, D5 (her 12-10: "it should only really be 'set' if you clicked an arrow").
 
