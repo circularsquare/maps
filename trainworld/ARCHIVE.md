@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6094 [P2] {L:track-rework} Removing a loop's middle stop makes a one-way stop (2026-12-11): drop_stop goes through take_stop (removal_runs, as the map click); end_line_at cuts every run by position, so a station visited on both sides of the cut keeps its kept visit; full suite 1796 passed; Opus code-written review's end_line_at finding fixed. Close check (Claude Opus): done.
 - T-6113 [P2] {L:track-rework} Route ends aim at the drawn rails (2026-12-11): closed without code: Folded into T-6114 before building: T-6114's plan deletes most of what T-6113 would add (route pins), and carries T-6113's refused-ghost test; one landing instead of two (notes/T-6114-plan.md).
 - T-6115 [P1] {L:track-rework} Tracks carry on one to one from a station's curve (2026-12-11): opened_spreads decides 'carries on' per track; her report-2 double off a quad's end is laid with the S curve on it; full suite 1794 passed; Opus code-written review PASS. Close check (Claude Opus): done.
 - T-6120 [P2] {L:track-rework} A one-way stop goes in the quicker run (2026-12-11): One comparator, quicker, in net/cycle.rs used by autofill_in (E23) and turn_offers; turn_offers now prices both candidates with the same dwells; full suite 1792 passed. Close check (Claude Opus): done.

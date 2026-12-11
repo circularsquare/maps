@@ -626,9 +626,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing B: copy each track's direction when track is laid on from old track, folded with T-6108 L2 (notes/T-6080-redo.md section 3 B, patch notes/T-6080-copy.patch); waits on ask a-2026-12-10-31.
   - Goal: A player sees and sets each new track's direction before placing it; touched arrows lay set tracks, untouched lay automatic
   - Other: Plan: notes/T-6080-plan.md (landing 2; landing 1 is T-6082)
-- T-6094 [P2] {L:track-rework} Removing a loop's middle stop makes a one-way stop (taking, 2026-12-11, agent t6094)
-  - Context: Her 12-10 (save scratch/t6073/fetched/her-helsinki-day-99-lines46-47.save, Line 47; shot review/her-8800-2026-12-10/line47-four-stops.png): removing Maekula 2 from a 4-stop line turns it into a loop and Southeast Harku into a one-way stop she can't make two-way; in exact mode adding the other direction drops the first. Her: come back once more lands. Not T-5862's (its plan): likely the stop router (T-5537 chain) or count-voted ways (T-6082 removes); re-check on her save after T-6082 and T-5684.
-  - Goal: Removing a stop never turns a two-way stop one-way, and exact mode can give a stop both directions
 - T-6108 [P2] {L:track-rework} {after:T-6080} Wide track keeps the direction it was laid with (taking, 2026-12-11, agent t6080)
   - Context: Her 12-10 yes: three-or-more track moves onto the double's rule (copied when laid, then only the player changes it), with a load step so her saves run as now. Single track keeps re-checking after edits (a stub becomes two-way when it gets a station). Why: artifacts/trainworld/review/track-direction-by-count-2026-12-10.md.
   - Goal: Every track that carries both directions across its tracks keeps its laid ways until the player changes them; old saves run as before
