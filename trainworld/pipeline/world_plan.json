@@ -5787,7 +5787,6 @@
     "built": "2026-12-11T05:46:45",
     "shipped": "2026-12-11T08:53:38",
     "rebuilt_from": "parked",
-    "claim": "20261211-045850",
     "steps": {
      "build": 242.0,
      "stations": 7.0,
@@ -7726,7 +7725,6 @@
     "built": "2026-12-11T05:47:34",
     "shipped": "2026-12-11T08:53:39",
     "rebuilt_from": "built",
-    "claim": "20261211-045850",
     "steps": {
      "build": 238.0,
      "stations": 69.9,
@@ -201852,7 +201850,6 @@
     "built": "2026-12-11T06:31:37",
     "shipped": "2026-12-11T08:54:05",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 213.3,
      "stations": 4.1,
@@ -201948,7 +201945,6 @@
     "built": "2026-12-11T06:32:36",
     "shipped": "2026-12-11T08:54:06",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 236.4,
      "stations": 9.4,
@@ -202502,7 +202498,6 @@
     "built": "2026-12-11T06:54:17",
     "shipped": "2026-12-11T08:54:22",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 203.9,
      "stations": 6.7,
@@ -202764,7 +202759,6 @@
     "built": "2026-12-11T06:33:27",
     "shipped": "2026-12-11T08:54:07",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 258.9,
      "stations": 25.9,
@@ -204924,7 +204918,6 @@
     "built": "2026-12-11T06:35:38",
     "shipped": "2026-12-11T08:54:08",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 203.0,
      "stations": 4.9,
@@ -205006,7 +204999,6 @@
     "built": "2026-12-11T06:53:43",
     "shipped": "2026-12-11T08:54:23",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 187.4,
      "stations": 10.1,
@@ -205288,7 +205280,6 @@
     "built": "2026-12-11T06:36:42",
     "shipped": "2026-12-11T08:54:09",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 224.6,
      "stations": 15.2,
@@ -206093,7 +206084,6 @@
     "built": "2026-12-11T06:36:00",
     "shipped": "2026-12-11T08:54:10",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 204.9,
      "stations": 6.7,
@@ -206598,7 +206588,6 @@
     "built": "2026-12-11T06:36:10",
     "shipped": "2026-12-11T08:54:11",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 178.9,
      "stations": 3.0,
@@ -207915,7 +207904,6 @@
     "built": "2026-12-11T06:37:08",
     "shipped": "2026-12-11T08:54:12",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 186.7,
      "stations": 10.9,
@@ -208083,7 +208071,6 @@
     "built": "2026-12-11T06:53:40",
     "shipped": "2026-12-11T08:54:24",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 193.7,
      "stations": 1.8,
@@ -208302,7 +208289,6 @@
     "built": "2026-12-11T06:41:35",
     "shipped": "2026-12-11T08:54:14",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 272.2,
      "stations": 15.6,
@@ -208556,7 +208542,6 @@
     "built": "2026-12-11T06:40:26",
     "shipped": "2026-12-11T08:54:13",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 214.5,
      "stations": 10.7,
@@ -208636,7 +208621,6 @@
     "built": "2026-12-11T05:50:45",
     "shipped": "2026-12-11T08:53:40",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 452.6,
      "stations": 9.2,
@@ -208746,7 +208730,6 @@
     "built": "2026-12-11T06:40:57",
     "shipped": "2026-12-11T08:54:14",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 228.6,
      "stations": 11.6,
@@ -209344,7 +209327,6 @@
     "built": "2026-12-11T06:42:03",
     "shipped": "2026-12-11T08:54:15",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 244.1,
      "stations": 19.6,
@@ -209438,7 +209420,6 @@
     "built": "2026-12-11T06:58:14",
     "shipped": "2026-12-11T08:54:25",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 201.8,
      "stations": 6.9,
@@ -209762,7 +209743,6 @@
     "built": "2026-12-11T06:58:00",
     "shipped": "2026-12-11T08:54:26",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 191.9,
      "stations": 13.4,
@@ -209933,7 +209913,6 @@
     "built": "2026-12-11T06:41:39",
     "shipped": "2026-12-11T08:54:16",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 220.1,
      "stations": 14.0,
@@ -210027,7 +210006,6 @@
     "built": "2026-12-11T06:57:37",
     "shipped": "2026-12-11T08:54:27",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 196.4,
      "stations": 3.4,
@@ -210119,7 +210097,6 @@
     "built": "2026-12-11T06:44:50",
     "shipped": "2026-12-11T08:54:17",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 204.4,
      "stations": 14.7,
@@ -210316,7 +210293,6 @@
     "built": "2026-12-11T06:46:09",
     "shipped": "2026-12-11T08:54:18",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 212.5,
      "stations": 55.1,
@@ -210408,7 +210384,6 @@
     "built": "2026-12-11T05:48:39",
     "shipped": "2026-12-11T08:53:41",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 345.3,
      "stations": 8.8,
@@ -210966,7 +210941,6 @@
     "built": "2026-12-11T06:56:59",
     "shipped": "2026-12-11T08:54:28",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 179.9,
      "stations": 1.6,
@@ -211156,7 +211130,6 @@
     "built": "2026-12-11T05:48:39",
     "shipped": "2026-12-11T08:53:42",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 286.7,
      "stations": 75.6,
@@ -211409,7 +211382,6 @@
     "built": "2026-12-11T06:48:56",
     "shipped": "2026-12-11T08:54:19",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 211.0,
      "stations": 5.2,
@@ -211584,7 +211556,6 @@
     "built": "2026-12-11T06:57:58",
     "shipped": "2026-12-11T08:54:28",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 185.4,
      "stations": 2.7,
@@ -212066,7 +212037,6 @@
     "built": "2026-12-11T06:50:01",
     "shipped": "2026-12-11T08:54:20",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 227.6,
      "stations": 40.8,
@@ -212386,7 +212356,6 @@
     "built": "2026-12-11T05:52:13",
     "shipped": "2026-12-11T08:53:43",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 283.4,
      "stations": 12.3,
@@ -212467,7 +212436,6 @@
     "run_batch": "20261211-045850",
     "built": "2026-12-11T07:04:17",
     "shipped": "2026-12-11T08:54:30",
-    "claim": "20261211-045850",
     "steps": {
      "build": 307.3,
      "stations": 32.3,
@@ -212566,7 +212534,6 @@
     "built": "2026-12-11T05:51:46",
     "shipped": "2026-12-11T08:53:43",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 212.7,
      "stations": 8.1,
@@ -212755,7 +212722,6 @@
     "built": "2026-12-11T05:53:25",
     "shipped": "2026-12-11T08:53:44",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 223.0,
      "stations": 5.2,
@@ -212858,7 +212824,6 @@
     "built": "2026-12-11T06:46:59",
     "shipped": "2026-12-11T08:54:20",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 199.5,
      "stations": 52.0,
@@ -213040,7 +213005,6 @@
     "built": "2026-12-11T05:52:54",
     "shipped": "2026-12-11T08:53:45",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 207.7,
      "stations": 4.6,
@@ -213232,7 +213196,6 @@
     "built": "2026-12-11T05:55:25",
     "shipped": "2026-12-11T08:53:46",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 185.8,
      "stations": 70.5,
@@ -213322,7 +213285,6 @@
     "built": "2026-12-11T05:56:21",
     "shipped": "2026-12-11T08:53:47",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 223.9,
      "stations": 5.0,
@@ -213503,7 +213465,6 @@
     "built": "2026-12-11T05:57:49",
     "shipped": "2026-12-11T08:53:48",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 295.0,
      "stations": 5.1,
@@ -213665,7 +213626,6 @@
     "built": "2026-12-11T05:56:25",
     "shipped": "2026-12-11T08:53:49",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 183.8,
      "stations": 2.2,
@@ -213940,7 +213900,6 @@
     "built": "2026-12-11T05:58:24",
     "shipped": "2026-12-11T08:53:50",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 243.5,
      "stations": 20.8,
@@ -214114,7 +214073,6 @@
     "built": "2026-12-11T06:24:23",
     "shipped": "2026-12-11T08:53:56",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 200.5,
      "stations": 176.8,
@@ -214212,7 +214170,6 @@
     "built": "2026-12-11T06:05:04",
     "shipped": "2026-12-11T08:53:51",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 244.5,
      "stations": 14.4,
@@ -214448,7 +214405,6 @@
     "run_batch": "20261211-045850",
     "built": "2026-12-11T06:08:49",
     "shipped": "2026-12-11T08:53:52",
-    "claim": "20261211-045850",
     "steps": {
      "build": 438.09999999999997,
      "stations": 6.8,
@@ -214692,7 +214648,6 @@
     "built": "2026-12-11T06:02:09",
     "shipped": "2026-12-11T08:53:53",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 214.4,
      "stations": 2.4,
@@ -214781,7 +214736,6 @@
     "built": "2026-12-11T06:02:57",
     "shipped": "2026-12-11T08:53:54",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 229.9,
      "stations": 14.6,
@@ -214872,7 +214826,6 @@
     "built": "2026-12-11T06:06:27",
     "shipped": "2026-12-11T08:53:55",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 195.1,
      "stations": 35.8,
@@ -214951,7 +214904,6 @@
     "built": "2026-12-11T06:07:13",
     "shipped": "2026-12-11T08:53:55",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 216.0,
      "stations": 16.2,
@@ -215113,7 +215065,6 @@
     "built": "2026-12-11T06:09:53",
     "shipped": "2026-12-11T08:53:57",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 180.4,
      "stations": 84.7,
@@ -215204,7 +215155,6 @@
     "built": "2026-12-11T07:05:24",
     "shipped": "2026-12-11T08:54:30",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 247.5,
      "stations": 153.7,
@@ -215292,7 +215242,6 @@
     "built": "2026-12-11T07:03:12",
     "shipped": "2026-12-11T08:54:31",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 219.3,
      "stations": 55.6,
@@ -215445,7 +215394,6 @@
     "built": "2026-12-11T06:10:06",
     "shipped": "2026-12-11T08:53:58",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 184.4,
      "stations": 12.3,
@@ -215598,7 +215546,6 @@
     "built": "2026-12-11T06:11:01",
     "shipped": "2026-12-11T08:53:59",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 205.0,
      "stations": 5.5,
@@ -215675,7 +215622,6 @@
     "built": "2026-12-11T06:48:14",
     "shipped": "2026-12-11T08:54:21",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 180.4,
      "stations": 7.4,
@@ -215832,7 +215778,6 @@
     "built": "2026-12-11T06:13:21",
     "shipped": "2026-12-11T08:54:00",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 208.9,
      "stations": 45.7,
@@ -215910,7 +215855,6 @@
     "built": "2026-12-11T06:17:41",
     "shipped": "2026-12-11T08:54:01",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 211.6,
      "stations": 30.6,
@@ -215994,7 +215938,6 @@
     "built": "2026-12-11T06:27:22",
     "shipped": "2026-12-11T08:54:01",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 629.2,
      "stations": 179.3,
@@ -216069,7 +216012,6 @@
     "built": "2026-12-11T06:16:18",
     "shipped": "2026-12-11T08:54:02",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 278.0,
      "stations": 6.5,
@@ -216219,7 +216161,6 @@
     "built": "2026-12-11T06:17:46",
     "shipped": "2026-12-11T08:54:03",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 202.2,
      "stations": 40.3,
@@ -216353,7 +216294,6 @@
     "run_batch": "20261211-045850",
     "built": "2026-12-11T06:19:54",
     "shipped": "2026-12-11T08:54:04",
-    "claim": "20261211-045850",
     "steps": {
      "build": 194.1,
      "stations": 7.4,
@@ -254909,7 +254849,6 @@
     "built": "2026-12-11T07:08:10",
     "shipped": "2026-12-11T08:54:32",
     "rebuilt_from": "shipped",
-    "claim": "20261211-045850",
     "steps": {
      "build": 151.4,
      "stations": 1.4,
