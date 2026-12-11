@@ -465,7 +465,7 @@ impl TrackApi {
         match self.w.trial_light(op, |w| (inspect(w), draw(&w.net))) {
             Ok((res, (insp, drawn))) => (Ok((res, insp)), Some(drawn)),
             Err(issues) => {
-                let drawn = if let Ok(inv) = self.w.sketch(fallback, false) {
+                let drawn = if let Ok(inv) = self.w.sketch_ended(fallback) {
                     let d = draw(&self.w.net);
                     self.w.unsketch(inv);
                     Some(d)

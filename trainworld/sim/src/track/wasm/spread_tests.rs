@@ -1371,7 +1371,7 @@ fn t5127_extending_past_dead_end_island_station_keeps_station_s() {
     assert!((w_after - 4.0).abs() < 1e-3, "expected 4 m after S at {:.1} m, got {w_after:.3}", want_s + 1.0);
 
     // 4b. Rebuilding eases via ends.rs (`end_eases`) gives `ext` no ease (push is stored in the station's spread)
-    let rebuilt = a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&[ext]));
+    let rebuilt = a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&[ext]), crate::track::ends::EndFrame::Laid);
     assert!(rebuilt.is_empty(), "end_eases should give ext no ease: {rebuilt:?}");
 
     // 5. Short extension (< s_len(3, v)) clamps ramp to piece length so far end meets base spacing with no step
@@ -1458,7 +1458,7 @@ fn t5880_station_past_extension_keeps_rails_joined() {
     assert!((a.w.net.track_off_at(e, k0, len) - a.w.net.track_off_at(ext, ek0, 0.0)).abs() < 1e-3);
     assert!((a.w.net.track_off_at(e, k1, len) - a.w.net.track_off_at(ext, ek1, 0.0)).abs() < 1e-3);
     let all: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&x| a.w.net.edge_ok(x)).collect();
-    assert!(a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all)).is_empty());
+    assert!(a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all), crate::track::ends::EndFrame::Laid).is_empty());
     assert_eq!(a.undo(), 0, "{}", a.issues());
     for (i, &(o0, o1)) in snap_before.iter().enumerate() {
         let s = (i as f64 * 10.0).min(ext_len);
@@ -1504,7 +1504,7 @@ fn t5880_station_past_extension_keeps_rails_joined() {
         assert!((b.w.net.track_off_at(ext_b, bk1, s) - (-2.0)).abs() < 1e-3, "rev ext bk1 s={s}");
     }
     let all_b: Vec<u32> = (0..b.w.net.edge_count() as u32).filter(|&x| b.w.net.edge_ok(x)).collect();
-    assert!(b.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all_b)).is_empty());
+    assert!(b.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all_b), crate::track::ends::EndFrame::Laid).is_empty());
 }
 
 #[test]
@@ -3200,7 +3200,7 @@ fn t6115_tracks_carry_on_one_to_one_from_a_station_curve() {
             assert!(gap < 1e-3, "{tag} after remove_station rail gap {gap:.4} m (e slot {pslot} <-> ext slot {eslot})");
         }
         let all: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&x| a.w.net.edge_ok(x)).collect();
-        assert!(a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all)).is_empty(), "{tag} end_eases not empty after remove_station");
+        assert!(a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all), crate::track::ends::EndFrame::Laid).is_empty(), "{tag} end_eases not empty after remove_station");
         assert_eq!(a.undo(), 0, "{tag} undo: {}", a.issues());
         for (step, expected) in snap_ext.iter().enumerate() {
             let s = (step as f64 * 10.0).min(ext_len);

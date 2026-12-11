@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::ends::LaidEnds;
+use crate::track::ends::{EndFrame, LaidEnds};
 
 impl TrackWorld {
     pub(crate) fn apply_and_derive(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
@@ -95,7 +95,7 @@ impl TrackWorld {
         // T-5474 (R4): the ends of the track the edit laid (T-5724: as the code laying it marked them) are stored where
         // they meet the rails across, in the same edit; undo and redo put back the records as they were
         if let Some(laid) = laid {
-            let ops = self.end_ops(&laid);
+            let ops = self.end_ops(&laid, EndFrame::Laid);
             if !ops.is_empty() {
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
                     merge_derived(&mut t, &mut der, t2, der2);
@@ -378,7 +378,7 @@ impl TrackWorld {
 impl TrackWorld {
     /// T-5474, T-6080: `Op::Edge`s storing the ends (`Network::end_eases`) and lay-time copied ways
     /// (`Network::carried_ways`) of `laid`, each piece otherwise as it is.
-    pub(crate) fn end_ops(&self, laid: &LaidEnds) -> Vec<Op> {
+    pub(crate) fn end_ops(&self, laid: &LaidEnds, frame: EndFrame) -> Vec<Op> {
         let net = &self.net;
         let mut by_edge: Vec<(u32, EdgeData)> = vec![];
         let get = |by_edge: &mut Vec<(u32, EdgeData)>, e: u32| -> Option<usize> {
@@ -389,7 +389,7 @@ impl TrackWorld {
             by_edge.push((e, d));
             Some(by_edge.len() - 1)
         };
-        for (e, recs) in net.end_eases(laid) {
+        for (e, recs) in net.end_eases(laid, frame) {
             if let Some(k) = get(&mut by_edge, e) {
                 by_edge[k].1.tracks.set_eases(recs);
             }
@@ -426,7 +426,7 @@ impl TrackWorld {
 }
 
 /// T-5724, T-5871: what `op` marks laid (`Op::Laid`) and outer-platform stations (`Op::Outer`, by `through`), put together.
-fn marked(op: &Op) -> (LaidEnds, [Vec<u32>; 2]) {
+pub(super) fn marked(op: &Op) -> (LaidEnds, [Vec<u32>; 2]) {
     fn walk(op: &Op, laid: &mut LaidEnds, outer: &mut [Vec<u32>; 2]) {
         match op {
             Op::Laid(l) => { laid.ends.extend(&l.ends); laid.pinned.extend(&l.pinned); laid.joints.extend(&l.joints); laid.runs.extend(l.runs.iter().cloned()); }

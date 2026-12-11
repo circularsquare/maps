@@ -425,6 +425,21 @@ impl TrackWorld {
         }
         self.apply_and_derive_trial(again.unwrap()).map(|(inv, _, _)| inv)
     }
+
+    /// Unchecked `sketch` followed by the op's laid ends eased in the drawn frame (`EndFrame::Drawn`),
+    /// for a refused preview's ghost; returns one inverse (`Op::Batch`, eases first) for `unsketch`.
+    #[cfg(feature = "track-api")]
+    pub(crate) fn sketch_ended(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
+        let (laid, _) = super::reroute::marked(&op);
+        let mut inv = self.sketch(op, false)?;
+        let ops = self.end_ops(&laid, crate::track::ends::EndFrame::Drawn);
+        if !ops.is_empty() {
+            if let Ok(inv2) = self.sketch(Op::Batch(ops), false) {
+                inv = Op::Batch(vec![inv2, inv]);
+            }
+        }
+        Ok(inv)
+    }
     /// T-5226: checked `sketch` that also computes, validates, and stores station spreads so sequential
     /// trials (e.g. bulk legacy station upgrade) validate against previously accepted spreads.
     #[cfg(feature = "track-api")]

@@ -1861,7 +1861,7 @@ fn t5474_pre_ends_save_stores_ends_once_on_load() {
     let dbl = (0..w.net.edge_count()).find(|&e| w.net.edge_ok(e as u32) && w.net.edge_tracks[e] == 2 && w.net.node_y[w.net.edge_a[e] as usize] > 1.0).unwrap();
     assert_eq!(stored[dbl].len(), 2, "the unjoined single's double closes onto it: {stored:?}");
     let all: Vec<u32> = (0..w.net.edge_count() as u32).collect();
-    assert!(w.net.end_eases(&crate::track::ends::LaidEnds::of(&all)).is_empty(), "every end meets a rail across its node once stored");
+    assert!(w.net.end_eases(&crate::track::ends::LaidEnds::of(&all), crate::track::ends::EndFrame::Laid).is_empty(), "every end meets a rail across its node once stored");
     let migrated = encode(&w.net);
     let (back, unread) = decode_read_at(&migrated, LEVEL).unwrap();
     assert_eq!(unread, 0);

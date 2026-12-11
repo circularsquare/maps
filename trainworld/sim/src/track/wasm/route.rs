@@ -1785,7 +1785,7 @@ impl TrackApi {
         ([offs_a, offs_b], shift)
     }
 
-    /// T-4727, T-5091, T-5172, T-5400, T-5880: push-free rail offsets (m left looking out along `out`) that a
+    /// T-4727, T-5091, T-5172, T-5400, T-5880: unpushed rail offsets (m left looking out along `out`) that a
     /// `tracks`-track route leaving anchored end `r` must meet: for single track, the linked/picked track of a
     /// multi-track piece or an existing single track's rail; for 2+ tracks, adjacent picked slots on a wider piece,
     /// the straightest same-count piece across, or centered on a narrower shifted piece across. Resolves through
@@ -1798,23 +1798,22 @@ impl TrackApi {
         let k = tracks as usize;
         let end_s = |e: u32, w: usize| if w == 0 { 0.0 } else { net.edge_len[e as usize] };
         let sign = |w: usize| if w == 1 { 1.0 } else { -1.0 };
-        let no_push = |e: u32, key: u8, s: f64| net.track_off_at(e, key, s) - net.spread_push_at(e, key, s, &[]);
         if k == 1 {
             if let Some((c, slot)) = link_pick(net, r_eff, out, pick) {
                 let (e, w) = (c >> 1, (c & 1) as usize);
                 let (key, s) = (net.edge_recs[e as usize].recs()[slot].key, end_s(e, w));
-                return Some(vec![sign(w) * no_push(e, key, s)]);
+                return Some(vec![sign(w) * net.rail(e, key).unpushed_at(s)]);
             }
             if let Some(target) = self.single_track_pick(r_eff, other, out, pick) {
                 let key = net.edge_recs[target.edge as usize].recs()[target.slot].key;
                 let s = if target.split { net.project(target.edge, r_eff.x, r_eff.y).0.clamp(0.0, net.edge_len[target.edge as usize]) } else { end_s(target.edge, target.w) };
-                return Some(vec![target.offset_m - sign(target.w) * net.spread_push_at(target.edge, key, s, &[])]);
+                return Some(vec![target.offset_m - sign(target.w) * net.rail(target.edge, key).push_at(s)]);
             }
         }
         if k >= 2 && r_eff.ops.is_empty() && net.node_ok(r_eff.node) {
             if let Some(p) = end_pick(net, r_eff, out, pick, k, self.route_outer_parting) {
                 if p.side_by_side && p.slots.len() == k {
-                    let offs: Vec<f64> = p.slots.iter().map(|e| e.place - sign(e.w) * net.spread_push_at(e.edge, net.edge_recs[e.edge as usize].recs()[e.slot].key, end_s(e.edge, e.w), &[])).collect();
+                    let offs: Vec<f64> = p.slots.iter().map(|e| e.place - sign(e.w) * net.rail(e.edge, net.edge_recs[e.edge as usize].recs()[e.slot].key).push_at(end_s(e.edge, e.w))).collect();
                     let multi = p.slots.iter().any(|e| e.edge != p.slots[0].edge);
                     // Only pin targets for a several-piece pick when places fall strictly left to right; else end_eases handles them.
                     return (!multi || offs.windows(2).all(|w| w[0] > w[1] + 1e-3)).then_some(offs);
@@ -1846,12 +1845,12 @@ impl TrackApi {
             // Single track meeting an existing single track (including shifted loose ends): start on its stored rail.
             return ends.iter().filter(|&&(e, ..)| net.edge_tracks[e as usize] == 1).max_by(|a, b| a.3.total_cmp(&b.3)).and_then(|&(e, s, h, _)| {
                 let [t] = net.edge_recs[e as usize].recs() else { return None };
-                Some(vec![no_push(e, t.key, s) * (th - h).cos().signum()])
+                Some(vec![net.rail(e, t.key).unpushed_at(s) * (th - h).cos().signum()])
             });
         }
         // Same-count piece across: match its stored track offsets (handles wide and shifted ends without station pushes).
         if let Some(&(e, s, h, _)) = ends.iter().filter(|&&(e, _, _, dot)| dot > 0.0 && net.edge_tracks[e as usize] == tracks).max_by(|a, b| a.3.total_cmp(&b.3)) {
-            let mut offs: Vec<f64> = net.edge_recs[e as usize].recs().iter().map(|r| no_push(e, r.key, s)).collect();
+            let mut offs: Vec<f64> = net.edge_recs[e as usize].recs().iter().map(|r| net.rail(e, r.key).unpushed_at(s)).collect();
             if offs.len() == k {
                 if (th - h).cos() < 0.0 {
                     offs.reverse();
@@ -1862,7 +1861,7 @@ impl TrackApi {
         }
         // Narrower shifted piece across (e.g. drawing 2 tracks from a shifted 1-track loose end): center on its midpoint.
         if let Some(&(e, s, h, _)) = ends.iter().filter(|&&(e, _, _, dot)| dot > 0.0 && net.edge_tracks[e as usize] < tracks).max_by(|a, b| a.3.total_cmp(&b.3)) {
-            let offs: Vec<f64> = net.edge_recs[e as usize].recs().iter().map(|r| no_push(e, r.key, s)).collect();
+            let offs: Vec<f64> = net.edge_recs[e as usize].recs().iter().map(|r| net.rail(e, r.key).unpushed_at(s)).collect();
             if let (Some(&lo), Some(&hi)) = (offs.iter().min_by(|a, b| a.total_cmp(b)), offs.iter().max_by(|a, b| a.total_cmp(b))) {
                 let mid = ((lo + hi) * 0.5) * (th - h).cos().signum();
                 if mid.abs() > 1e-4 {

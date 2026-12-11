@@ -444,6 +444,11 @@ fn t5531_real_saves_hold_invariants() {
         let pairs = rows.iter().filter(|r| flag(r, super::polylines::LINE_STROKE) && flag(r, super::polylines::LINE_PAIR)).count();
         let members = rows.iter().filter(|r| r[14] >= 0.0).count();
         eprintln!("T5531 {name}: {strokes} stroke rows ({pairs} over both tracks of a double) drawing {members} of {} routed rows", n - strokes);
+        // T-6114: leads and any with ends under 0.5 m apart
+        let all_edges: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).collect();
+        let leads = net.leads_at(&all_edges);
+        let short_leads: Vec<(u32, f32)> = leads.iter().filter(|l| (l.to - l.from).abs() < 0.5).map(|l| (l.node, (l.to - l.from).abs())).collect();
+        eprintln!("T5531 {name}: {} leads ({} under 0.5 m: {short_leads:?})", leads.len(), short_leads.len());
         for x in breaks.iter().take(40) {
             eprintln!("  {x}");
         }
