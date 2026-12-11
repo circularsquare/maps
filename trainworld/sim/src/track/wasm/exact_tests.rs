@@ -2631,7 +2631,6 @@ fn rows_match_clicks(t: &mut TrackApi, l: u32, label: &str) {
 /// a stem station puts it on the leg arriving that way; clicking Tail past the stem end grows the stem and settles
 /// First's way-out stop while keeping First's way-back pin.
 #[test]
-#[ignore = "crossover preview moves piece 4 track 0 rail 27.2 cm (I3)"]
 fn t6013_circle_on_turned_exact_line_picks_its_leg() {
     use crate::track::runs::{Pin, exact_closed};
     use crate::track::wasm::test_util::{ends, free, scenes};

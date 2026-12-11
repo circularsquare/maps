@@ -473,6 +473,89 @@ fn split_keeps_geometry_and_times_and_undoes_exactly() {
 }
 
 #[test]
+fn t6111_a_split_beside_a_narrowed_corner_keeps_the_centre_line() {
+    let mut w = world();
+    let a = node(&mut w, 3400.0, 200.0, 0);
+    let b = node(&mut w, 3900.0, 0.0, 0);
+    let e1 = w.net.alloc_edge();
+    let pis = vec![
+        Pi::new(3518.69, 270.138, 0.0, Lv::of(0)),
+        Pi::new(3900.0, 400.0, 199.92, Lv::of(0)),
+    ];
+    w.apply(Op::Edge {
+        id: e1,
+        data: Some(EdgeData {
+            a,
+            b,
+            tracks: Tracks::new(2),
+            pis,
+            built: true,
+            off: false,
+            thru: vec![],
+            kind: TrackKind::Regular,
+            sep: false,
+            day: 0,
+            limit: 0,
+            ramp: 0,
+            bundle: Default::default(),
+        }),
+    })
+    .unwrap();
+    let fit_before = w.net.fit(&w.net.edge_vertices(e1));
+    assert!(fit_before.clamped.contains(&2), "set corner must start narrowed: {:?}", fit_before.clamped);
+    let before = w.net.edge_data(e1).unwrap();
+    let len = w.net.edge_len[e1 as usize];
+    let pts: Vec<(f64, f64)> = (0..=60)
+        .map(|j| {
+            let (x, y, _) = geom::pos_at(w.net.edge_pieces(e1), len * j as f64 / 60.0);
+            (x, y)
+        })
+        .collect();
+    let check_parts = |w: &TrackWorld, parts: &[u32], label: &str| {
+        let total: f64 = parts.iter().map(|&e| w.net.edge_len[e as usize]).sum();
+        assert!((total - len).abs() < 0.01, "{label}: {total} vs {len}");
+        for (j, &(x, y)) in pts.iter().enumerate() {
+            let mut rem = len * j as f64 / 60.0;
+            let mut at = (parts[parts.len() - 1], 0.0);
+            for (idx, &e) in parts.iter().enumerate() {
+                let l = w.net.edge_len[e as usize];
+                if rem <= l || idx + 1 == parts.len() {
+                    at = (e, rem.min(l));
+                    break;
+                }
+                rem -= l;
+            }
+            let (px, py, _) = geom::pos_at(w.net.edge_pieces(at.0), at.1);
+            let moved = (px - x).hypot(py - y);
+            assert!(moved < 0.001, "{label} at sample {j}: moved {moved:.4} m");
+        }
+    };
+
+    let n1 = w.net.alloc_node();
+    let e2 = w.net.alloc_edge();
+    w.apply(Op::Split { edge: e1, s: 20.1, node: n1, new_edge: e2 }).unwrap();
+    check_parts(&w, &[e1, e2], "after first arc split");
+
+    let n2 = w.net.alloc_node();
+    let e3 = w.net.alloc_edge();
+    w.apply(Op::Split { edge: e2, s: 58.1, node: n2, new_edge: e3 }).unwrap();
+    check_parts(&w, &[e1, e2, e3], "after second arc split");
+
+    let straight = w.net.edge_pieces(e3).iter().rfind(|p| p.k == 0.0).copied().unwrap();
+    let n3 = w.net.alloc_node();
+    let e4 = w.net.alloc_edge();
+    w.apply(Op::Split { edge: e3, s: straight.s0 + straight.len * 0.5, node: n3, new_edge: e4 }).unwrap();
+    check_parts(&w, &[e1, e2, e3, e4], "after straight split");
+
+    for _ in 0..3 {
+        w.undo().unwrap().unwrap();
+    }
+    assert_eq!(w.net.edge_data(e1).unwrap(), before);
+    assert!(!w.net.node_ok(n1) && !w.net.node_ok(n2) && !w.net.node_ok(n3));
+    assert!(!w.net.edge_ok(e2) && !w.net.edge_ok(e3) && !w.net.edge_ok(e4));
+}
+
+#[test]
 fn bad_edits_are_refused_and_change_nothing() {
     let (mut w, [_, b, c], [_, e1], _) = simple();
     let before = w.net.edge_data(e1).unwrap();

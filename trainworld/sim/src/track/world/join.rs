@@ -35,13 +35,8 @@ pub(crate) fn concat_part_pis(net: &Network, parts: Vec<(Vec<Pi>, Vec<f64>)>) ->
         verts.extend(v.into_iter().zip(r).take(keep).skip(1.min(p)));
     }
     let mut pis: Vec<Pi> = verts.iter().map(|v| v.0).collect();
-    let f = net.fit(&pis);
-    for j in 1..pis.len() - 1 {
-        let want = verts[j].1;
-        if want > 0.0 && (f.radius[j] - want).abs() > 0.01 {
-            pis[j].radius = quant(want);
-        }
-    }
+    let want: Vec<f64> = verts.iter().map(|v| v.1).collect();
+    net.keep_radii(&mut pis, &want);
     pis
 }
 

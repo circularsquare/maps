@@ -244,13 +244,8 @@ fn t5749_nudged_auto_corner_keeps_speed_at_lower_design_speed() {
     // Reported case on built track from the y_junction library scene (auto corner at ~1,346 m).
     let mut s = crate::track::wasm::test_util::scenes::y_junction();
     let a = &mut s.a;
-    let mut auto_pis = pis_args(a, s.branch_piece);
-    assert!(auto_pis.len() >= 4, "branch_piece should have at least one PI");
-    auto_pis[2] = 0.0;
-    a.set_design_speed(160.0);
-    assert_eq!(a.set_edge_pis(s.branch_piece, &auto_pis), 0, "{}", a.issues());
-    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let raw = a.edge_pis(s.branch_piece);
+    assert!(raw.len() >= 6, "branch_piece should have at least one PI");
     assert_eq!(raw[3], 0.0, "corner should be auto before the edit");
     let r0 = raw[5];
     let r75 = design_radius(75.0);

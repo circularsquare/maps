@@ -489,10 +489,35 @@ impl Network {
         f.vert.windows(2).filter(|w| w[0][1] != w[1][1]).map(|w| (w[0][0], w[1][0])).collect()
     }
 
+    /// Store the wanted fitted radius on any interior corner whose radius re-fitting would shift
+    /// (by more than 1 cm), repeating until no corner changes (at most one transition per corner).
+    pub(crate) fn keep_radii(&self, pis: &mut [Pi], want: &[f64]) {
+        debug_assert_eq!(pis.len(), want.len());
+        if pis.len() < 3 {
+            return;
+        }
+        loop {
+            let f = self.fit(pis);
+            let mut changed = false;
+            for j in 1..pis.len() - 1 {
+                if want[j] > 0.0 && (f.radius[j] - want[j]).abs() > 0.01 {
+                    let q = quant(want[j]);
+                    if pis[j].radius != q {
+                        pis[j].radius = q;
+                        changed = true;
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+    }
+
     /// Where to split an edge at chainage `s` without changing its geometry (notes/T-008.md 4.1):
     /// the new node, the first part (keeps the edge's id) and the second part. A split inside an
-    /// arc gets a new PI on each side with the arc's radius; the neighbouring PIs whose legs
-    /// change keep their current radius as a set one.
+    /// arc gets a new PI on each side with the arc's radius; every kept corner whose radius
+    /// re-fitting would shift stores the radius it is fitted at.
     pub fn split_plan(&self, e: u32, s: f64) -> Result<(NodeData, EdgeData, EdgeData), Issue> {
         if !self.edge_ok(e) {
             return Err(Issue::NoSuchEdge { edge: e });
@@ -524,13 +549,9 @@ impl Network {
         let piece = f.pieces[j];
         let (x, y, th) = piece.at(s - piece.s0);
         let node = NodeData { x: quant(x), y: quant(y), level, flying: false };
-        let freeze = |vv: &mut Vec<Pi>, k: usize, src: usize| {
-            if k > 0 && k < vv.len() - 1 && vv[k].radius == 0.0 && f.radius[src] > 0.0 {
-                vv[k].radius = quant(f.radius[src]);
-            }
-        };
         let marker = Pi::new(node.x, node.y, 0.0, level);
         let (mut p1, mut p2): (Vec<Pi>, Vec<Pi>);
+        let (mut w1, mut w2): (Vec<f64>, Vec<f64>);
         let inside_arc = piece.k != 0.0 && s > piece.s0 + 1e-9 && s < piece.s0 + piece.len - 1e-9;
         if inside_arc {
             let m = f.piece_at_vertex[j] as usize;
@@ -571,10 +592,13 @@ impl Network {
             p1 = v[..m].to_vec();
             p1.push(pi1);
             p1.push(marker);
+            w1 = f.radius[..m].to_vec();
+            w1.push(pi1.radius);
+            w1.push(0.0);
             p2 = vec![marker, pi2];
             p2.extend_from_slice(&v[m + 1..]);
-            freeze(&mut p1, m - 1, m - 1);
-            freeze(&mut p2, 2, m + 1);
+            w2 = vec![0.0, pi2.radius];
+            w2.extend_from_slice(&f.radius[m + 1..]);
         } else {
             // On the straight of leg i (a boundary snap lands on a straight's leg too).
             let i = if piece.k == 0.0 {
@@ -590,14 +614,12 @@ impl Network {
             let drop_next = i + 1 < v.len() - 1 && at_node(&v[i + 1]);
             p1 = v[..i + !drop_prev as usize].to_vec();
             p1.push(marker);
+            w1 = f.radius[..i + !drop_prev as usize].to_vec();
+            w1.push(0.0);
             p2 = vec![marker];
             p2.extend_from_slice(&v[i + 1 + drop_next as usize..]);
-            if !drop_prev {
-                freeze(&mut p1, i, i);
-            }
-            if !drop_next {
-                freeze(&mut p2, 1, i + 1);
-            }
+            w2 = vec![0.0];
+            w2.extend_from_slice(&f.radius[i + 1 + drop_next as usize..]);
             // T-622: a ramp is centred between the two vertices of the leg, so cutting the leg
             // would move it. Where the ramp lies on one straight, a vertex at each end of it (on
             // the track, no turn) holds it where it was, on whichever side of the cut it is.
@@ -621,13 +643,19 @@ impl Network {
                     };
                     let ramp = [at(r0, l0), at(r1, l1)];
                     if r1 < s {
-                        p1.splice(p1.len() - 1..p1.len() - 1, ramp);
+                        let at = p1.len() - 1;
+                        p1.splice(at..at, ramp);
+                        w1.splice(at..at, [0.0, 0.0]);
                     } else if r0 > s {
                         p2.splice(1..1, ramp);
+                        w2.splice(1..1, [0.0, 0.0]);
                     }
                 }
             }
         }
+        // Keep every corner at its fitted radius (after any ramp splice, which shortens its leg).
+        self.keep_radii(&mut p1, &w1);
+        self.keep_radii(&mut p2, &w2);
         // T-622: two curves back to back (a joined pair of tangent arcs) have no straight between
         // them to spare, and the new node and PIs sit on the millimetre grid, which turns the
         // legs by a hair (a 1,796 m curve's tangent grew 24.413 to 24.426 m). A curve with a set
