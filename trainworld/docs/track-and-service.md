@@ -368,8 +368,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   no `set` flag or `opened` bits; its stored `way != 0` is its mark, and automatic singles still work their direction
   out after edits (`ways.rs`). When a 2+ stroke is laid,
   `bundle_widen` pairs outer tracks by place alone, and `end_ops` copies stored ways onto unset slots from the drawn-from
-  end (else drawn-to end) all-or-nothing when every slot at that end meets a unique continuation partner (bare end or
-  widening, never a split, fork or junction; a single gives its way only when stored one-way), clearing partners so
+  end (else drawn-to end) all-or-nothing when every slot at that end meets a unique partner across (bare end, widening,
+  or branch; R68, T-6188; a single gives its way only when stored one-way), clearing partners so
   `Tracks::repair` re-pairs by the bracket rule. After laying, only a player act changes a 2+ track's laid way. Odd `n >= 3`
   bundles default to the middle track (`n / 2`) running both ways (`[Westbound, Two-way, Eastbound]` on 3-track, T-5140).
   From TWT7 body level 13 a double's tracks also carry `SET_BIT` (below 13, a non-default double track loads as set);
@@ -1065,7 +1065,9 @@ end. Onto a 2+ piece across, each drawn track pairs with the single nearest trac
 stops places crossovers); onto a single track across, each drawn track pairs with it if it carries a train either way. The drawn tracks sit toward the
 side the route leaves to (a single's join side), as far as the tracks across reach, so a double leaving 4 tracks
 to the left joins the two left ones; of two equally
-near, the one toward that side, else nearer the running side. When two or more piece ends lie across the node (a
+near, the one toward that side, else nearer the running side. When a 2+ track route splits a wider piece with a picked
+adjacent window (R69, T-6189, `pick_window`), `pair_route_ends` hands `nearest_pairs` only that window's ends across so
+they pair one to one in lateral order for any spacing, and `end_target_offs` starts the route on those rails. When two or more piece ends lie across the node (a
 4-port tangent X junction, T-4860), each drawn track pairs per piece end across. A plain joint keeps the rule below. **Into a wider end**
 (T-4674, T-5255, stage G, `bundle_ends`, `Network::bundle_pick`): a route of k tracks drawn to a node where the one piece across has
 more than k (a single only onto 3 or more; at a double's end it keeps its join) takes k adjacent tracks (hovering shows one yellow dot per chosen track and clicking locks those exact tracks via `slot2`; without an explicit pair, prefers contiguous all-free runs nearest the pointer, ties toward the side the route leaves to, else the running side). Each drawn track is linked (`Join::Link`) and paired with one, left to right in order, so they never cross;

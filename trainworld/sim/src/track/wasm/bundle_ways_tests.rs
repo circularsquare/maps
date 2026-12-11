@@ -652,7 +652,7 @@ fn t6080_carried_ways_continuations_splits_branches_and_single() {
         assert_eq!(a.set_tracks_way(&[d_b], &[non_def as u8], &[0]), 0, "{}", a.issues());
         assert_eq!(a.w.net.slot_ways(d_b), vec![left_w, right_w], "rh {rh}: Shift-right-click resets to one each way");
 
-        // 2. Branch mid-piece and at a fork -> default one each way (no copy)
+        // 2. Branch mid-piece and at a fork -> copies A A (R68, unset)
         let mut b = api(rh);
         b.set_route_ways(&[WAY_AB, WAY_AB]);
         assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
@@ -663,11 +663,13 @@ fn t6080_carried_ways_continuations_splits_branches_and_single() {
         // Branch mid-piece
         assert_eq!(b.add_route(&ends([2.0, d_first as f64, 1500.0, 0.0, 0.0], free(2500.0, 1200.0)), &[], 2, false), 0, "{}", b.issues());
         let br_mid = piece(&b, node_near(&b, 1500.0, 0.0), node_near(&b, 2500.0, 1200.0));
-        assert_eq!(b.w.net.slot_ways(br_mid), vec![left_w, right_w], "rh {rh}: mid-piece branch takes default");
+        assert_eq!(b.w.net.slot_ways(br_mid), vec![WAY_AB, WAY_AB], "rh {rh}: mid-piece branch copies A A");
+        assert!(b.w.net.edge_recs[br_mid as usize].recs().iter().all(|r| !r.set), "rh {rh}: mid-piece branch copy unset");
         // Branch at an existing joint (fork)
         assert_eq!(b.add_route(&ends(at_node(&b, n_mid), free(4500.0, -1200.0)), &[], 2, false), 0, "{}", b.issues());
         let br_fork = piece(&b, n_mid, node_near(&b, 4500.0, -1200.0));
-        assert_eq!(b.w.net.slot_ways(br_fork), vec![left_w, right_w], "rh {rh}: fork branch takes default");
+        assert_eq!(b.w.net.slot_ways(br_fork), vec![WAY_AB, WAY_AB], "rh {rh}: fork branch copies A A");
+        assert!(b.w.net.edge_recs[br_fork as usize].recs().iter().all(|r| !r.set), "rh {rh}: fork branch copy unset");
 
         // 3. A A B B split by picks -> left pair A A, right pair B B, unset
         let mut c = api(rh);
@@ -739,8 +741,8 @@ fn t6080_carried_ways_continuations_splits_branches_and_single() {
         let dbl2 = piece(&e, s2_end, node_near(&e, 4000.0, 0.0));
         assert_eq!(e.w.net.slot_ways(dbl2), vec![left_w, right_w], "rh {rh}: two-way single does not copy two-way onto double");
 
-        // 6. Finding 1 (partial fork): reversed double [right_w, left_w] ends at n where a single already branches
-        // off slot 0; a quad drawn east out of n lays the usual default [left, left, right, right] (all-or-nothing copy)
+        // 6. R68 (T-6188): reversed double [right_w, left_w] ends at n where a single already branches off slot 0;
+        //    a quad drawn east out of n copies [right_w, right_w, left_w, left_w], unset (branches copy too).
         let mut f = api(rh);
         assert_eq!(f.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", f.issues());
         let fn_end = node_near(&f, 3000.0, 0.0);
@@ -752,7 +754,7 @@ fn t6080_carried_ways_continuations_splits_branches_and_single() {
         f.set_route_pick(&[]);
         assert_eq!(f.add_route(&ends(at_node(&f, fn_end), free(5000.0, 0.0)), &[], 4, false), 0, "{}", f.issues());
         let fq = piece(&f, fn_end, node_near(&f, 5000.0, 0.0));
-        assert_eq!(f.w.net.slot_ways(fq), vec![left_w, left_w, right_w, right_w], "rh {rh}: partial fork lays default, not all-one-way");
-        assert!(f.w.net.edge_recs[fq as usize].recs().iter().all(|r| !r.set), "rh {rh}: partial fork unset");
+        assert_eq!(f.w.net.slot_ways(fq), vec![right_w, right_w, left_w, left_w], "rh {rh}: forked double copies onto quad (R68)");
+        assert!(f.w.net.edge_recs[fq as usize].recs().iter().all(|r| !r.set), "rh {rh}: forked double copy unset");
     }
 }

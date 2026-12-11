@@ -943,6 +943,31 @@ fn joins_only_loose_tracks(net: &Network, j: u32, toward: (f64, f64), pick: Opti
     !bp.slots.is_empty() && bp.slots.iter().all(|s| !net.has_track_partner(s.edge, s.w, s.slot))
 }
 
+/// T-6189 (R69): the `k` adjacent slots of piece `e` that `pk` names (around `key`/`key2` for even `k`, `key2`
+/// required and adjacent; centred on `key` for odd `k`; clamped to the piece), or `None` when `pk` is on another
+/// piece or names no window.
+pub(super) fn pick_window(net: &Network, pk: TrackPick, e: u32, k: usize) -> Option<Vec<usize>> {
+    if pk.piece != e || !net.edge_ok(e) {
+        return None;
+    }
+    let recs = &net.edge_recs[e as usize];
+    let n = recs.n() as usize;
+    if k == 0 || k > n {
+        return None;
+    }
+    let s0 = recs.slot_of(pk.key)? as usize;
+    let start = if k % 2 == 0 {
+        let s1 = recs.slot_of(pk.key2?)? as usize;
+        if s0.abs_diff(s1) != 1 {
+            return None;
+        }
+        s0.min(s1).saturating_sub(k / 2 - 1).min(n - k)
+    } else {
+        s0.saturating_sub(k / 2).min(n - k)
+    };
+    Some((start..start + k).collect())
+}
+
 /// T-5172 / T-5173 / T-5232 / T-6170 (E29): `branch_end` — a station node takes no junction, and a turnout cannot sit
 /// on a platform or on a station's spread curve (R59), so a click anywhere inside a station's reach on the branching
 /// track(s) (platform + `PLAT_TURNOUT_CLEAR`, or a stored push's S-curve + `PLAT_TURNOUT_CLEAR`, including a plain joint
@@ -959,38 +984,21 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
         if k == 0 || k >= n {
             return None;
         }
+        if let Some(w) = pick.and_then(|pk| pick_window(net, pk, e, k)) {
+            return Some(w);
+        }
         if k == 1 {
-            if let Some(pk) = pick {
-                if pk.piece == e {
-                    if let Some(slot) = net.edge_recs[e as usize].slot_of(pk.key) {
-                        return Some(vec![slot as usize]);
-                    }
-                }
-            }
             return None;
         }
         let (px, py, th) = geom::pos_at(net.edge_pieces(e), s);
         let cross = (toward.0 - px) * (-th.sin()) + (toward.1 - py) * th.cos();
-        let slots: Vec<usize> = if cross > 1e-3 {
-            (0..k).collect()
+        if cross > 1e-3 {
+            Some((0..k).collect())
         } else if cross < -1e-3 {
-            (n - k..n).collect()
-        } else if let Some(pk) = pick {
-            if pk.piece == e {
-                if let Some(slot) = net.edge_recs[e as usize].slot_of(pk.key) {
-                    let sl = slot as usize;
-                    let lo = if sl + k <= n { sl } else { n - k };
-                    (lo..lo + k).collect()
-                } else {
-                    return None;
-                }
-            } else {
-                return None;
-            }
+            Some((n - k..n).collect())
         } else {
-            return None;
-        };
-        Some(slots)
+            None
+        }
     };
     let hits_station = |e: u32, s: f64, m: u32| -> bool {
         match branch_slots(e, s) {

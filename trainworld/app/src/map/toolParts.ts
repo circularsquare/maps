@@ -37,7 +37,7 @@ export const OVERLAP_PX = 4;
  * there connected to nothing, and a single drawn from or to it is connected to it alone */
 export type Snap =
   | { kind: "node"; node: number; lx: number; ly: number; pick?: RouteTrackPick; dot?: [number, number]; dots?: [number, number][]; connect?: true }
-  | { kind: "edge"; edge: number; lx: number; ly: number; pick?: RouteTrackPick }
+  | { kind: "edge"; edge: number; lx: number; ly: number; pick?: RouteTrackPick; dots?: [number, number][] }
   | { kind: "free"; lx: number; ly: number };
 
 export type Spot = Exclude<Snap, { kind: "free" }>;

@@ -4,7 +4,7 @@
 use super::bridges::{lift_end, ramp_tries, set_node_level, Ramp};
 use super::draw::{
     back_on_bare, bare_end, branch_end, end_pick, end_widen,
-    leave_away, leaving, link_pick, moved_left, on_ramp_end, on_track, route_min_radius,
+    leave_away, leaving, link_pick, moved_left, on_ramp_end, on_track, pick_window, route_min_radius,
     set_end_id, set_end_join, split_room, SingleTarget,
     BRANCH_CLEAR, PLAT_TURNOUT_CLEAR, STRAIGHT_ON_M,
 };
@@ -1821,9 +1821,13 @@ impl TrackApi {
                 Some(vec![net.rail(e, t.key).unpushed_at(s) * (th - h).cos().signum()])
             });
         }
-        // Same-count piece across: match its stored track offsets (handles wide and shifted ends without station pushes).
-        if let Some(&(e, s, h, _)) = ends.iter().filter(|&&(e, _, _, dot)| dot > 0.0 && net.edge_tracks[e as usize] == tracks).max_by(|a, b| a.3.total_cmp(&b.3)) {
-            let mut offs: Vec<f64> = net.edge_recs[e as usize].recs().iter().map(|r| net.rail(e, r.key).unpushed_at(s)).collect();
+        // Tracks met across: the picked window on a split of a wider piece (R69), else a same-count piece across.
+        let across_slots = split
+            .and_then(|_| ends.first().and_then(|&(e, s, h, _)| pick.and_then(|pk| pick_window(net, pk, e, k)).map(|w| (e, s, h, w))))
+            .or_else(|| ends.iter().filter(|&&(e, _, _, dot)| dot > 0.0 && net.edge_tracks[e as usize] == tracks).max_by(|a, b| a.3.total_cmp(&b.3)).map(|&(e, s, h, _)| (e, s, h, (0..k).collect())));
+        if let Some((e, s, h, slots)) = across_slots {
+            let recs = net.edge_recs[e as usize].recs();
+            let mut offs: Vec<f64> = slots.into_iter().filter_map(|sl| recs.get(sl).map(|r| net.rail(e, r.key).unpushed_at(s))).collect();
             if offs.len() == k {
                 if (th - h).cos() < 0.0 {
                     offs.reverse();
@@ -1923,31 +1927,20 @@ impl TrackApi {
     /// `ids` on; a single paired with a 2+ track piece across takes `Join::Link`.
     #[allow(clippy::too_many_arguments)]
     fn pair_route_ends(&mut self, ops: &mut Vec<Op>, ends: [(&Resolved, &[Pi]); 2], drawn: &[u32], tracks: u8, ids: &mut u32, skip: [bool; 2]) {
-        struct Meet {
-            node: u32,
-            split: bool,
-            base: Vec<(u32, u32)>,
-            lean: f64,
-        }
+        struct Meet { node: u32, split: bool, base: Vec<(u32, u32)>, lean: f64, window: Option<Vec<usize>> }
         let mut meets: Vec<Meet> = vec![];
-        for (k, (r, out)) in ends.into_iter().enumerate() {
+        for k in 0..2 {
+            let (r, out) = ends[k];
             let net = &self.w.net;
-            if skip[k] || r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 {
-                continue;
-            }
+            if skip[k] || r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 { continue; }
             let split = r.ops.iter().any(|o| matches!(o, Op::Split { node, .. } if *node == r.node));
             let ports = if net.node_ok(r.node) { net.node_ports[r.node as usize].n } else { 0 };
-            if !split && ports < 2 {
-                continue;
-            }
+            if !split && ports < 2 { continue; }
             let (_, mine) = leaving(net, r, out);
-            let lean = if mine > STRAIGHT_ON_M {
-                1.0
-            } else if mine < -STRAIGHT_ON_M {
-                -1.0
-            } else {
-                0.0
-            };
+            let lean = if mine > STRAIGHT_ON_M { 1.0 } else if mine < -STRAIGHT_ON_M { -1.0 } else { 0.0 };
+            let window = (split && tracks >= 2)
+                .then(|| self.pick_at[k].and_then(|pk| Self::split_orig(net, r, ends[1 - k].0).and_then(|e| pick_window(net, pk, e, tracks as usize))))
+                .flatten();
             // what the node's own ends connect before the route is there
             let mut base = net.conns_at(r.node).to_vec();
             if !split {
@@ -1964,7 +1957,7 @@ impl TrackApi {
                     base = cv.conns;
                 }
             }
-            meets.push(Meet { node: r.node, split, base, lean });
+            meets.push(Meet { node: r.node, split, base, lean, window });
         }
         if meets.is_empty() {
             return;
@@ -1990,7 +1983,12 @@ impl TrackApi {
                     pairs.extend(at.iter().filter(|t| !t.0.drawn && t.3 == 0 && t.2 == *slot && t.0.side != x.side).map(|t| (x.id.min(t.0.id), x.id.max(t.0.id))));
                 }
             }
-            let ends: Vec<MeetEnd> = at.iter().map(|t| t.0).collect();
+            let drawn_side = at.iter().find(|t| t.0.drawn).map(|t| t.0.side);
+            let ends: Vec<MeetEnd> = at
+                .iter()
+                .filter(|t| m.window.as_ref().zip(drawn_side).is_none_or(|(w, ds)| !m.split || t.0.drawn || t.0.side == ds || w.contains(&t.2)))
+                .map(|t| t.0)
+                .collect();
             let added = nearest_pairs(&ends, m.lean, net.right_hand);
             if tracks == 1 {
                 for &(x, e, slot, w) in at.iter().filter(|t| t.0.drawn) {

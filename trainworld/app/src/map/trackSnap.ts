@@ -112,13 +112,33 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   // T-5836: the track tool hits the nearest track as drawn, its point on it (no ring stretched beside it), and with
   // single track picked the one track there (none where two are drawn as one: the sim takes the track beside the route)
   const perPx = trackTool || station ? kAtY(fy) / tk.pxPerMetre(fx, fy) : 0;
+  const drawTracks = trackTool ? buildMode(true).count : 0;
   for (const { edge, pts, ks } of nearEdges ?? [...n.edgePts].map(([edge, pts]) => ({ edge, pts, ks: null }))) {
     if (offEdges?.has(edge)) continue;
     if (trackTool) {
       const e = byId!.get(edge), r = e ? railHit(pts, e, fx, fy, perPx, laneOff) : null;
       if (!e || !r || r.px > edgePx) continue;
-      const pick = singleTrackDraw && e.tracks >= 2 && !r.same ? { piece: edge, slot: r.slot, s: fractionAlong(pts, r.x, r.y) * e.lengthM } : null;
-      near.push({ d: r.px, raw: r.px, pastEnd: 0, hit: { kind: "edge", edge, lx: r.x, ly: r.y, ...(pick ? { pick } : {}) } });
+      let pick: RouteTrackPick | undefined;
+      let dots: [number, number][] | undefined;
+      if (!r.same) {
+        if (singleTrackDraw && e.tracks >= 2) {
+          pick = { piece: edge, slot: r.slot, s: fractionAlong(pts, r.x, r.y) * e.lengthM };
+        } else if (!singleTrackDraw && drawTracks >= 2 && e.tracks > drawTracks) {
+          const lines = slotLines(pts, e);
+          if (lines.length === e.tracks) {
+            const s = fractionAlong(pts, r.x, r.y) * e.lengthM;
+            const atRails = lines.map((l, slot) => {
+              const [x, y] = nearestPoint(l, fx, fy);
+              return { x, y, slot, s };
+            });
+            const bestI = nearestWindow(atRails, drawTracks, fx, fy);
+            const chosen = atRails.slice(bestI, bestI + drawTracks);
+            pick = windowPick(edge, chosen);
+            dots = chosen.map((p) => [p.x, p.y] as [number, number]);
+          }
+        }
+      }
+      near.push({ d: r.px, raw: r.px, pastEnd: 0, hit: { kind: "edge", edge, lx: r.x, ly: r.y, ...(pick ? { pick } : {}), ...(dots ? { dots } : {}) } });
       continue;
     }
     // T-4010: a train station goes on train track only and a tram stop on tram track only
@@ -461,23 +481,11 @@ export function pointerJoin(tk: Tools, hit: Extract<Spot, { kind: "node" }>, px:
         const [s1x, s1y] = ends.length > 1 ? tk.screen(ends[1].x, ends[1].y) : [s0x, s0y];
         const apart = wideMulti && Math.hypot(s1x - s0x, s1y - s0y) > 2;
         if (!(tk.overlay.renderer.laneOffPx > 0 || apart || Math.hypot(qx - nx, qy - ny) > DEAD_PX)) return undefined;
-        let bestI = 0, bestD = Infinity;
-        for (let i = 0; i + k <= ends.length; i++) {
-          let mx = 0, my = 0;
-          for (let j = 0; j < k; j++) (mx += ends[i + j].x), (my += ends[i + j].y);
-          const d = Math.hypot(mx / k - px, my / k - py);
-          if (d < bestD) (bestD = d), (bestI = i);
-        }
+        const bestI = nearestWindow(ends, k, px, py);
         const chosen = ends.slice(bestI, bestI + k);
         if (wideMulti) {
           dots = chosen.map((p) => [p.x, p.y] as [number, number]);
-          if (k % 2 === 0) {
-            const a = chosen[k / 2 - 1], b = chosen[k / 2];
-            trackPick = { piece: wide.id, slot: a.slot, s: a.s, slot2: b.slot };
-          } else {
-            const mid = chosen[(k - 1) >> 1];
-            trackPick = { piece: wide.id, slot: mid.slot, s: mid.s };
-          }
+          trackPick = windowPick(wide.id, chosen);
         } else {
           let mx = 0, my = 0;
           for (const p of chosen) (mx += p.x), (my += p.y);
@@ -488,6 +496,29 @@ export function pointerJoin(tk: Tools, hit: Extract<Spot, { kind: "node" }>, px:
     }
   }
   return trackPick || dot || dots ? { ...(trackPick ? { pick: trackPick } : {}), ...(dot ? { dot } : {}), ...(dots ? { dots } : {}) } : undefined;
+}
+
+/** Start index of the `k`-wide adjacent run in `pts` whose midpoint is nearest `(px, py)`. */
+function nearestWindow(pts: readonly { x: number; y: number }[], k: number, px: number, py: number): number {
+  let bestI = 0, bestD = Infinity;
+  for (let i = 0; i + k <= pts.length; i++) {
+    let mx = 0, my = 0;
+    for (let j = 0; j < k; j++) (mx += pts[i + j].x), (my += pts[i + j].y);
+    const d = Math.hypot(mx / k - px, my / k - py);
+    if (d < bestD) (bestD = d), (bestI = i);
+  }
+  return bestI;
+}
+
+/** T-5255 / T-6189: track pick naming the `k`-wide adjacent window `chosen` on `piece` (`slot` + `slot2` for even `k`, middle `slot` for odd). */
+function windowPick(piece: number, chosen: readonly { slot: number; s: number }[]): RouteTrackPick {
+  const k = chosen.length;
+  if (k % 2 === 0) {
+    const a = chosen[k / 2 - 1], b = chosen[k / 2];
+    return { piece, slot: a.slot, s: a.s, slot2: b.slot };
+  }
+  const mid = chosen[(k - 1) >> 1];
+  return { piece, slot: mid.slot, s: mid.s };
 }
 
 /** Per node, every piece ending there, kept while `w.edges` is the same */

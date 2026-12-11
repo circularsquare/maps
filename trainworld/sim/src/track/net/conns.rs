@@ -1030,9 +1030,8 @@ impl Network {
         self.track_partner_inner(e, end, slot, false)
     }
 
-    /// T-6080 (redo): the one partner across `(e, end, slot)` that a newly laid stroke `run` carries a way from:
-    /// mutual 1-to-1 as `track_partner`, plus a widening fan-out from an existing piece whose only connections on the
-    /// drawn side are slots of this same new piece end `(e, end)` (never a split, fork or junction).
+    /// T-6080 / T-6188 (R68): the one partner across `(e, end, slot)` that a newly laid stroke `run` carries a way from,
+    /// whether that track ends there, carries on, or branches.
     fn carried_partner(&self, e: u32, end: usize, slot: usize, run: &[u32]) -> Option<(u32, usize, usize)> {
         if !self.edge_ok(e) || slot >= self.edge_recs[e as usize].recs().len() {
             return None;
@@ -1060,18 +1059,14 @@ impl Network {
         if x.edge == e || run.contains(&x.edge) || self.end_node(x.edge, 1 - x.w as u32) == n {
             return None;
         }
-        for z in 0..ends.len() {
-            if z != mine && connect(other, z) && !(ends[z].edge == e && ends[z].w == end) {
-                return None;
-            }
-        }
         Some((x.edge, x.w, x.slot))
     }
 
-    /// T-6080 (redo): per-slot ways (in `run`'s a->b sense; empty where neither end carries one) that each unset track
-    /// of newly laid stroke `run` (pieces a->b) copies from its partner at `run[0]`'s a end, else `run.last()`'s b end.
-    /// All-or-nothing per piece end so a partial fork lays the usual pattern instead of mixing copied and default ways.
-    /// Reads stored ways only (`r.way`, else `default_way` on 2+; on a single, `WAY_AB`/`WAY_BA` only).
+    /// T-6080 / T-6188 (R68): per-slot ways (in `run`'s a->b sense; empty where neither end carries one) that each unset
+    /// track of newly laid stroke `run` (pieces a->b) copies from its partner at `run[0]`'s a end, else `run.last()`'s b
+    /// end — whether the joined track ends there, carries on, or branches. All-or-nothing per piece end so a partial fork
+    /// lays the usual pattern instead of mixing copied and default ways. Reads stored ways only (`r.way`, else
+    /// `default_way` on 2+; on a single, `WAY_AB`/`WAY_BA` only).
     pub fn carried_ways(&self, run: &[u32]) -> Vec<u8> {
         let (Some(&first), Some(&last)) = (run.first(), run.last()) else { return vec![] };
         if !self.edge_ok(first) || !self.edge_ok(last) {

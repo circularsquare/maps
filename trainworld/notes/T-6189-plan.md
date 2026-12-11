@@ -73,7 +73,8 @@ rebases first, then re-finds each reader by name.
   stroke bending each way, and each window (0,1), (1,2), (2,3) picked with `set_route_pick([q, s0, 1000, s1, -1, ...])`:
   - the double's two tracks pair with exactly the picked two of the quad half behind the branch, in order, and no other;
   - the two quad halves still carry on slot to slot;
-  - no crossing at the node (`junction_crosses`) where the window lies on the side it bends to;
+  - for bend-side windows, the branch's two moves don't cross each other, every crossing pair at the node is a branch
+    move against the outer picked slot's through move, and no unpicked slot's through move is crossed;
   - the double starts on the picked rails (each laid end within `MEET_M` of its partner's rail at the node);
   - T-6188's ways asserts (its plan);
   - with no pick, the pairs equal what `nearest_pairs` gives today (lean), so unpicked branches are unchanged;

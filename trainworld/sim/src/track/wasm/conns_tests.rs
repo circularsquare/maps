@@ -1419,11 +1419,11 @@ fn t6150_a_double_off_a_grouped_quad_meets_one_track_each() {
         assert_eq!(rank_of(a_id), rank_of(on_other[0]), "quad halves pair track for track at slot {sl}");
     }
 
-    // Branch joins the two north tracks (slots 0 and 1, nearest the click) of `q_across`, one each, in order;
-    // mid-piece branch ways stay T-6080's default one-each-way (WAY_BA, WAY_AB).
+    // Branch joins the two north tracks (slots 0 and 1, nearest the click) of `q_across`, one each, in order, and
+    // copies their ways (WAY_BA, WAY_BA) via T-6188 (R68).
     let q_ends: Vec<_> = ends_j.iter().filter(|e| e.edge == q_across).collect();
     let north_ids: Vec<u32> = (0..2).map(|sl| id_of(&s.a, q_across, sl, j)).collect();
-    assert_eq!(s.a.w.net.slot_ways(branch), vec![WAY_BA, WAY_AB], "mid-piece branch keeps T-6080 default ways");
+    assert_eq!(s.a.w.net.slot_ways(branch), vec![WAY_BA, WAY_BA], "mid-piece branch copies joined north tracks' ways (R68)");
     let mut mapped = vec![];
     for bsl in 0..2 {
         let bid = id_of(&s.a, branch, bsl, j);
@@ -1475,4 +1475,156 @@ fn t6150_a_double_off_a_grouped_quad_meets_one_track_each() {
     let d_end = piece_to(&e_api, end_n, 5000.0, 400.0);
     assert_eq!(e_api.w.net.slot_ways(d_end), vec![WAY_BA, WAY_BA], "quad-end draw matches joined north tracks' ways");
     assert!(e_api.w.net.off_track_pairs(end_n).is_empty(), "quad-end draw is I6 clean");
+}
+
+/// T-6188 + T-6189 (R68, R69): a double branched mid-way off a quad joins whichever adjacent pair the pointer picked
+/// (middle or either side), starts on their rails, copies their ways (unset, preview == laid), keeps unpicked lean
+/// pairing unchanged, and pairs in lateral order even when the drawn double is wider spaced than the quad.
+#[test]
+fn t6188_t6189_branch_joins_picked_pair_and_copies_its_ways() {
+    let rail_pt = |a: &TrackApi, e: u32, slot: usize, node: u32| -> [f64; 2] {
+        let net = &a.w.net;
+        let s = if net.edge_a[e as usize] == node { 0.0 } else { net.edge_len[e as usize] };
+        let key = net.edge_recs[e as usize].recs()[slot].key;
+        let p = net.rail(e, key).point(s);
+        [p[0], p[1]]
+    };
+
+    for (rh, side) in [(true, 1.0), (true, -1.0), (false, 1.0), (false, -1.0)] {
+        let (left_w, right_w) = if rh { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
+        let q_ways = [left_w, left_w, right_w, right_w];
+
+        // Picked windows (0,1), (1,2), (2,3)
+        for (s0, s1) in [(0usize, 1usize), (1, 2), (2, 3)] {
+            let mut a = api_rich_side(rh);
+            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+            let q = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 0.0));
+            let stroke = ends([2.0, q as f64, 1000.0, 0.0, 0.0], free(3500.0, side * 1500.0));
+            let pick = [q as f64, s0 as f64, 1000.0, s1 as f64, -1.0, -1.0, f64::NAN, -1.0];
+
+            // Preview ways match laid ways (checked on one window per (rh, side))
+            let preview_ways = if (s0, s1) == (0, 1) {
+                a.set_route_pick(&pick);
+                let pv = a.preview_route(&stroke, &[], 2, false);
+                assert_eq!(pv[0], 1.0, "rh {rh}, side {side}, ({s0},{s1}) preview: {}", a.issues());
+                Some(a.route_slot_ways())
+            } else {
+                None
+            };
+
+            a.set_route_pick(&pick);
+            assert_eq!(a.add_route(&stroke, &[], 2, false), 0, "rh {rh}, side {side}, ({s0},{s1}): {}", a.issues());
+            let j = node_near(&a, 1000.0, 0.0);
+            let q_behind = piece(&a, node_near(&a, 0.0, 0.0), j);
+            let q_ahead = piece(&a, j, node_near(&a, 6000.0, 0.0));
+            let br = piece(&a, j, node_near(&a, 3500.0, side * 1500.0));
+
+            // Double pairs 1-to-1 in order with exactly the picked two of q_behind
+            assert_eq!(
+                (mates(&a, br, 0, j), mates(&a, br, 1, j)),
+                (vec![id_of(&a, q_behind, s0, j)], vec![id_of(&a, q_behind, s1, j)]),
+                "rh {rh}, side {side}, ({s0},{s1}): branch pairs with picked pair in order"
+            );
+            // Both quad halves still carry on slot to slot
+            for sl in 0..4 {
+                assert!(
+                    mates(&a, q_behind, sl, j).contains(&id_of(&a, q_ahead, sl, j)),
+                    "rh {rh}, side {side}, ({s0},{s1}): quad slot {sl} carries on"
+                );
+            }
+            // For bend-side windows (R13/R57): the branch's two moves never cross each other, every crossing pair at `j`
+            // is a branch move against the outer picked slot's through move (real flat double junction diamond), and no
+            // unpicked slot's through move is crossed.
+            if (side > 0.0 && (s0, s1) == (0, 1)) || (side < 0.0 && (s0, s1) == (2, 3)) {
+                let net = &a.w.net;
+                let nt = net.node_compiled(j);
+                let places = net.node_move_places(j);
+                let end_ps = |ei: u8| -> (u32, usize) {
+                    let tr = net.track(nt.ends[ei as usize].track);
+                    (tr.piece, net.edge_recs[tr.piece as usize].slot_of(tr.key).unwrap() as usize)
+                };
+                let is_branch = |&(ea, eb): &(u8, u8)| {
+                    let (pa, pb) = (end_ps(ea).0, end_ps(eb).0);
+                    pa == br || pb == br
+                };
+                let through_slot = |&(ea, eb): &(u8, u8)| -> Option<usize> {
+                    let ((pa, sa), (pb, sb)) = (end_ps(ea), end_ps(eb));
+                    ((pa == q_behind && pb == q_ahead) || (pa == q_ahead && pb == q_behind)).then_some(sa.min(sb))
+                };
+                let outer_picked = if side > 0.0 { s0 } else { s1 };
+                for (i, m0) in nt.moves.iter().enumerate() {
+                    for (k, m1) in nt.moves[i + 1..].iter().enumerate() {
+                        let (p0, p1) = (places[i], places[i + 1 + k]);
+                        if (p0.0 - p1.0) * (p0.1 - p1.1) < 0.0 {
+                            assert!(!(is_branch(m0) && is_branch(m1)), "rh {rh}, side {side}, ({s0},{s1}): branch moves cross each other");
+                            let ok = (is_branch(m0) && through_slot(m1) == Some(outer_picked))
+                                || (is_branch(m1) && through_slot(m0) == Some(outer_picked));
+                            assert!(ok, "rh {rh}, side {side}, ({s0},{s1}): unexpected crossing between {:?} and {:?}", (end_ps(m0.0), end_ps(m0.1)), (end_ps(m1.0), end_ps(m1.1)));
+                        }
+                    }
+                }
+            }
+            // Double starts on the picked rails (within MEET_M = 1e-3)
+            for (bi, qi) in [(0, s0), (1, s1)] {
+                let p_br = rail_pt(&a, br, bi, j);
+                let p_q = rail_pt(&a, q_behind, qi, j);
+                let d = (p_br[0] - p_q[0]).hypot(p_br[1] - p_q[1]);
+                assert!(d <= 1e-3, "rh {rh}, side {side}, ({s0},{s1}): track {bi} starts on rail {qi}, gap {d:.4} m");
+            }
+            // Ways copied from the picked tracks, unset; preview matches laid
+            let want_ways = vec![q_ways[s0], q_ways[s1]];
+            assert_eq!(a.w.net.slot_ways(br), want_ways, "rh {rh}, side {side}, ({s0},{s1}): copied ways");
+            assert!(a.w.net.edge_recs[br as usize].recs().iter().all(|r| !r.set), "rh {rh}, side {side}, ({s0},{s1}): copied ways unset");
+            if let Some(pw) = preview_ways {
+                assert_eq!(pw, want_ways, "rh {rh}, side {side}, ({s0},{s1}): preview ways == laid");
+            }
+        }
+
+        // Unpicked branch keeps today's lean rule (north bend -> (0,1), south bend -> (2,3))
+        let mut u = api_rich_side(rh);
+        assert_eq!(u.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 4, false), 0, "{}", u.issues());
+        let qu = piece(&u, node_near(&u, 0.0, 0.0), node_near(&u, 6000.0, 0.0));
+        u.set_route_pick(&[]);
+        assert_eq!(u.add_route(&ends([2.0, qu as f64, 1000.0, 0.0, 0.0], free(3500.0, side * 1500.0)), &[], 2, false), 0, "{}", u.issues());
+        let ju = node_near(&u, 1000.0, 0.0);
+        let q_beh = piece(&u, node_near(&u, 0.0, 0.0), ju);
+        let bru = piece(&u, ju, node_near(&u, 3500.0, side * 1500.0));
+        let (u0, u1) = if side > 0.0 { (0, 1) } else { (2, 3) };
+        assert_eq!(
+            (mates(&u, bru, 0, ju), mates(&u, bru, 1, ju)),
+            (vec![id_of(&u, q_beh, u0, ju)], vec![id_of(&u, q_beh, u1, ju)]),
+            "rh {rh}, side {side}: unpicked branch keeps lean pairing"
+        );
+    }
+
+    // Turned middle pair on quad: branch off middle copies the turned ways (right_w, left_w), unset
+    for rh in [true, false] {
+        let (left_w, right_w) = if rh { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
+        let mut a = api_rich_side(rh);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let q = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 0.0));
+        assert_eq!(a.set_tracks_way(&[q, q], &[1, 2], &[right_w, left_w]), 0, "{}", a.issues());
+        a.set_route_pick(&[q as f64, 1.0, 1000.0, 2.0, -1.0, -1.0, f64::NAN, -1.0]);
+        assert_eq!(a.add_route(&ends([2.0, q as f64, 1000.0, 0.0, 0.0], free(3500.0, 1500.0)), &[], 2, false), 0, "{}", a.issues());
+        let j = node_near(&a, 1000.0, 0.0);
+        let br = piece(&a, j, node_near(&a, 3500.0, 1500.0));
+        assert_eq!(a.w.net.slot_ways(br), vec![right_w, left_w], "rh {rh}: turned middle pair copied");
+        assert!(a.w.net.edge_recs[br as usize].recs().iter().all(|r| !r.set), "rh {rh}: turned middle pair unset");
+    }
+
+    // Wider-spaced double (16 m pitch) branching off a 4 m quad still joins the picked window (1, 2) in order
+    let mut w = api_rich_side(true);
+    assert_eq!(w.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 4, false), 0, "{}", w.issues());
+    let qw = piece(&w, node_near(&w, 0.0, 0.0), node_near(&w, 6000.0, 0.0));
+    w.set_track_spacing(16.0);
+    w.set_route_pick(&[qw as f64, 1.0, 1000.0, 2.0, -1.0, -1.0, f64::NAN, -1.0]);
+    assert_eq!(w.add_route(&ends([2.0, qw as f64, 1000.0, 0.0, 0.0], free(3500.0, 1500.0)), &[], 2, false), 0, "{}", w.issues());
+    let jw = node_near(&w, 1000.0, 0.0);
+    let q_beh = piece(&w, node_near(&w, 0.0, 0.0), jw);
+    let brw = piece(&w, jw, node_near(&w, 3500.0, 1500.0));
+    assert_eq!(
+        (mates(&w, brw, 0, jw), mates(&w, brw, 1, jw)),
+        (vec![id_of(&w, q_beh, 1, jw)], vec![id_of(&w, q_beh, 2, jw)]),
+        "16 m double off 4 m quad joins picked window (1, 2) in order"
+    );
 }

@@ -139,9 +139,15 @@ export function placeMarks(tk: Tools) {
       k += placeCurveLabels(slowestFirst(legCurveLabels(pv.legs), rampLabels(pv.ramps), curveLabels(pv.verts)), (x, y) => tk.screen(x, y), tk.overlay.cssW, tk.overlay.cssH, (i) => el(tk, from + i, "pi-label"));
     }
   }
-  // T-5255: hovering adjacent tracks of a wider piece's end shows one yellow dot per chosen track
+  // T-5255 / T-6189: hovering adjacent tracks of a wider piece (end or mid-way) shows one yellow dot per chosen track
   const pvDots = start ? tk.shownPreview?.dots : undefined;
-  if (!endPick && !slotTargets && hTrack?.kind === "node" && hTrack.dots?.length && !(pvDots?.length && tk.start && endNode(tk.start.end) === hTrack.node)) {
+  if (
+    !endPick &&
+    !slotTargets &&
+    (hTrack?.kind === "node" || hTrack?.kind === "edge") &&
+    hTrack.dots?.length &&
+    !(pvDots?.length && tk.start && hTrack.kind === "node" && endNode(tk.start.end) === hTrack.node)
+  ) {
     endPick = true;
     for (const [dx, dy] of hTrack.dots) put(el(tk, k++, "snap-ring join pick"), dx, dy);
   }
