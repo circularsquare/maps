@@ -81,7 +81,7 @@ impl TrackApi {
                 if r == 0 {
                     return 0;
                 }
-                if self.issues.iter().any(|i| matches!(i, Issue::OneTrackStop { .. } | Issue::NoWayBack { .. })) {
+                if self.issues.iter().any(|i| matches!(i, Issue::OneTrackStop { .. } | Issue::NoWayBack { .. } | Issue::NoLapBack { .. })) {
                     let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Via { id, data: d_backup, via: placed, xy: via_xy });
                     if let Some(code) = self.finish_placer(id, outcome) {
                         return code;

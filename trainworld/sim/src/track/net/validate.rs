@@ -407,9 +407,14 @@ impl Network {
         }
         // the return run goes round one-way track when the path back is against it (T-3094), and each
         // run stops at the platform on its own track (T-3348)
+        let closed = stops_closed(stops);
         let back = if once { None } else {
-            let Some(k) = back else { return Err(Issue::NoWayBack { line: l }); };
-            self.check_run(l, &k.stops, &k.path, rules, tram, e)?;
+            let Some(k) = back else {
+                return Err(if closed { Issue::NoLapBack { line: l } } else { Issue::NoWayBack { line: l } });
+            };
+            if let Err(err) = self.check_run(l, &k.stops, &k.path, rules, tram, e) {
+                return Err(if closed { Issue::NoLapBack { line: l } } else { err });
+            }
             Some((k.stops.clone(), k.path.clone()))
         };
         let one = |s: &[u32]| s.iter().any(|&s| self.one_side(s).is_some() || self.by_track(s));

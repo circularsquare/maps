@@ -15,10 +15,9 @@ pub enum Impact { Broken = 1, Rerouted = 2, StopMoved = 3, LostStop = 4, LostVia
 pub struct LineImpact { pub line: u32, pub kind: Impact, pub at: u32 }
 
 /// `Kept`: a line that still runs, given only its return (`line_back`, or `back_run` for an open line with none) and its Auto stops afresh, never run 0.
-/// `RingLap1`: a both-ways ring with no stored lap 1 after a track edit, routed by the writer to regain lap 1 when track allows (E13).
 /// `Settle`: a valid untouched-route line whose stop station was edited, settled in place without emitting `Rerouted` or blocking `Bridged`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Why { Edited, Broken, Bridged, Kept, RingLap1, Settle }
+pub(super) enum Why { Edited, Broken, Bridged, Kept, Settle }
 
 /// Pre-edit snapshot of live non-share rail lines (P is only known after pass 3).
 pub(super) struct Frozen {
@@ -192,12 +191,12 @@ impl TrackWorld {
         let (mut pool, has_dead) = (info.lines.clone(), edges.iter().any(|&e| !net.edge_ok(e)));
         for &e in edges.iter().filter(|&&e| net.edge_ok(e)) { pool.extend_from_slice(net.lines_on_edge(e)); }
         pool.extend(net.back_over(&edges));
-        if has_dead || !nodes.is_empty() || info.track_or_station {
+        if has_dead || !nodes.is_empty() || (allow_mend && info.adds_track) {
             for l in (0..net.line_count() as u32).filter(|&l| is_rail_parent(net, l)) {
                 let dead = has_dead && (net.line_path(l).iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok()) || net.line_back[l as usize].as_ref().is_some_and(|b| b.path.iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok())));
                 let hit_n = !nodes.is_empty() && (net.line_stops(l).iter().any(|s| nodes.binary_search(s).is_ok()) || net.line_runs(l).iter().any(|r| r.iter().any(|s| nodes.binary_search(&s.node).is_ok())));
                 let mend = allow_mend && info.adds_track && was.broken.get(l as usize).copied().unwrap_or(false);
-                if dead || hit_n || mend || (info.track_or_station && net.ring_needs_lap1(l)) { pool.push(l); }
+                if dead || hit_n || mend { pool.push(l); }
             }
         }
         pool.retain(|&l| is_rail_parent(net, l));
@@ -224,8 +223,6 @@ impl TrackWorld {
                     let unkept = info.unkept.binary_search(&l).is_ok() && net.line_back[l as usize].is_none();
                     if unkept || reroutes_off_path(net, l, net.line_runs(l), [net.line_path(l), &net.back_path(l).unwrap_or_default()]) {
                         affected.push((l, Why::Kept));
-                    } else if info.track_or_station && net.ring_needs_lap1(l) {
-                        affected.push((l, Why::RingLap1));
                     } else if touched_stop {
                         settle_cands.push(l);
                     }
@@ -264,7 +261,7 @@ impl TrackWorld {
     }
 
     /// T-5417 §2.1: re-derive only affected lines over existing edges and emit `Rerouted` / `Bridged` rows.
-    pub(super) fn rederive_ops(&self, affected: &[(u32, Why)], was: &Frozen, track_or_station: bool, cx: &ComplexesOnce) -> (Vec<Op>, Vec<LineImpact>) {
+    pub(super) fn rederive_ops(&self, affected: &[(u32, Why)], was: &Frozen, cx: &ComplexesOnce) -> (Vec<Op>, Vec<LineImpact>) {
         let (net, mut ops, mut rows) = (&self.net, vec![], vec![]);
         for &(l, why) in affected {
             if !is_rail_parent(net, l) { continue; }
@@ -276,31 +273,27 @@ impl TrackWorld {
             let Some(mut d) = net.line_data(l) else { continue };
             // (the return it ran: kept, else its partner run back)
             let old_back = was.backs.get(l as usize).cloned().flatten().unwrap_or_else(|| net.back_path(l).unwrap_or_default());
-            let mut lap1_only = why == Why::RingLap1;
-            let route_once = |ld: &LineData, lap1: bool| {
+            let route_once = |ld: &LineData| {
                 CycleInput::filled(net, l, ld).and_then(|oc| {
                     let cr = oc.runs();
                     let cy = net.route_cycle(&cr)?;
                     let old_s = || was.cycle_s.iter().find(|x| x.0 == l).map(|x| x.1).or_else(|| net.cycle_cost(&cr, &[ld.path.clone(), old_back.clone()]));
                     if why == Why::Bridged && !old_s().is_some_and(|old_s| cy.cost_s + 1.0 <= old_s) { return None; }
-                    if lap1 && cy.runs[1].is_empty() { return None; }
                     Some((cy.runs, ()))
                 })
             };
-            if matches!(why, Why::Kept | Why::RingLap1) {
+            if why == Why::Kept {
                 let bp = net.back_path(l).unwrap_or_default();
-                if let Some((cand, runs, ())) = resplit_routed(net, l, &d, Some([&d.path, &bp]), cx, |ld| route_once(ld, lap1_only)) {
+                if let Some((cand, runs, ())) = resplit_routed(net, l, &d, Some([&d.path, &bp]), cx, route_once) {
                     let path_changed = runs[0] != d.path || runs[1] != old_back;
                     d.runs = cand;
                     if d.runs[1].is_empty() && !runs[1].is_empty() {
                         seed_empty_lap1(net, &mut d, &runs[0], cx);
                     }
                     d.back = CycleInput::apply_runs(net, l, &mut d, runs);
-                    if !(lap1_only && d.back.is_none()) {
-                        ops.push(Op::Line { id: l, data: Some(d) });
-                        if path_changed && !was.broken.get(l as usize).copied().unwrap_or(false) {
-                            rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 });
-                        }
+                    ops.push(Op::Line { id: l, data: Some(d) });
+                    if path_changed && !was.broken.get(l as usize).copied().unwrap_or(false) {
+                        rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 });
                     }
                     continue;
                 }
@@ -313,16 +306,14 @@ impl TrackWorld {
                 // (a kept line still off its path once settled routes again below; these ops stand where that finds no
                 // route, and its ops, coming later, win where it does)
                 let off = why == Why::Kept && (reroutes_off_path(net, l, &d.runs, [&d.path, &bp]) || net.check_line(l).is_err());
-                let ring_lap1 = track_or_station && net.ring_needs_lap1(l);
-                if ring_lap1 && !off { lap1_only = true; }
                 if d.runs != old_runs {
                     d.sync_stops(net);
                     ops.push(Op::Line { id: l, data: Some(d.clone()) });
                 }
                 if why == Why::Kept && bp != old_back { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }
-                if !off && !ring_lap1 { continue; }
+                if !off { continue; }
             }
-            let Some((mut runs, ())) = route_once(&d, lap1_only) else {
+            let Some((mut runs, ())) = route_once(&d) else {
                 if why == Why::Bridged {
                     let old_runs = d.runs.clone();
                     let bp = net.back_path(l).unwrap_or_default();
@@ -337,7 +328,7 @@ impl TrackWorld {
             };
             if !d.exact && d.runs[0].is_empty() {
                 d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, Some(PathHint::Run0(&runs[0])), cx);
-            } else if let Some((cand, runs2, ())) = resplit_routed(net, l, &d, Some([&runs[0], &runs[1]]), cx, |ld| route_once(ld, lap1_only)) {
+            } else if let Some((cand, runs2, ())) = resplit_routed(net, l, &d, Some([&runs[0], &runs[1]]), cx, route_once) {
                 d.runs = cand;
                 runs = runs2;
             }
@@ -346,7 +337,6 @@ impl TrackWorld {
                 seed_empty_lap1(net, &mut d, &runs[0], cx);
             }
             d.back = CycleInput::apply_runs(net, l, &mut d, runs);
-            if lap1_only && d.back.is_none() { continue; }
             ops.push(Op::Line { id: l, data: Some(d) });
             if why == Why::Bridged { rows.push(LineImpact { line: l, kind: Impact::Bridged, at: 0 }); }
             else if path_changed && !was.broken.get(l as usize).copied().unwrap_or(false) { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }

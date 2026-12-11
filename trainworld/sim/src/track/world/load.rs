@@ -47,13 +47,13 @@ impl TrackWorld {
         let mut fill_ops = self.net.migrate_runs();
         // T-3954: a save from before kept returns (or a line that kept none) checks and fills partner returns here
         fill_ops |= self.net.keep_backs();
-        // T-5668 / T-5671: a two-way rail line (open or both-ways ring) still with no passing stored return
+        // T-3954: a two-way rail line (open or both-ways ring) still with no passing stored return
         // after `keep_backs`'s partner lookup takes the writer's cycle (`on_track`).
         let cx = crate::track::complexes::ComplexesOnce::new();
         for l in 0..self.net.line_count() as u32 {
             if !self.net.line_ok(l) || self.net.is_bus(l) || self.net.is_ferry(l) { continue; }
             let (stops, path, rules, runs) = (self.net.line_stops(l), self.net.line_path(l), self.net.line_rules(l), self.net.line_runs(l));
-            if path.is_empty() || self.net.set_once(l, stops, path) { continue; }
+            if path.is_empty() || self.net.runs_once(l, stops, path) { continue; }
             if self.net.line_back[l as usize].is_some()
                 && self.net.check_route_with(l, stops, path, false, self.net.line_back[l as usize].as_ref(), rules, runs).is_ok()
             { continue; }
@@ -137,7 +137,7 @@ impl TrackWorld {
             let i = l as usize;
             let runs = &self.net.line_runs[i];
             let open = self.net.line_ok(l) && !self.net.is_bus(l) && !self.net.is_ferry(l)
-                && !self.net.line_path(l).is_empty() && !self.net.set_once(l, self.net.line_stops(l), self.net.line_path(l))
+                && !self.net.line_path(l).is_empty() && !self.net.runs_once(l, self.net.line_stops(l), self.net.line_path(l))
                 && !self.net.line_exact.get(i).copied().unwrap_or(false)
                 && !runs[1].is_empty() && !crate::track::runs::exact_closed(&runs[0]);
             if open {
@@ -181,7 +181,7 @@ impl TrackWorld {
                     && (d.path.as_slice() != self.net.line_path(l) || d.runs != self.net.line_runs[i] || d.back != self.net.line_back[i])
                     && {
                         let rr = d.run_rules(&self.net);
-                        self.net.check_route_with(l, &d.stops, &d.path, self.net.set_once(l, &d.stops, &d.path), d.back.as_ref(), d.rules(&rr, l), &d.runs).is_ok()
+                        self.net.check_route_with(l, &d.stops, &d.path, self.net.runs_once(l, &d.stops, &d.path), d.back.as_ref(), d.rules(&rr, l), &d.runs).is_ok()
                     }
                     && self.net.set_line(l, Some(d)).is_ok()
                 {

@@ -22,16 +22,40 @@ fn stop_way(net: &crate::track::net::Network, stops: &[u32], s: u32) -> Option<[
     (h[0] != 0.0 || h[1] != 0.0).then_some(h)
 }
 
+/// When closing a loop on existing track that only goes around one way, set `one_way = true` so the player isn't
+/// blocked without a direction toggle. Both ways is tried first.
+fn close_way(net: &Network, id: u32, d: &mut LineData) {
+    if d.one_way || d.balloon() || d.bus.is_some() || d.ferry.is_some() || !crate::track::runs::exact_closed(&d.runs[0]) {
+        return;
+    }
+    if crate::track::net::CycleInput::route(net, id, d).is_some() {
+        return;
+    }
+    let mut one = d.clone();
+    one.one_way = true;
+    one.runs[1].clear();
+    if !net.set_via_runs(&mut one) {
+        return;
+    }
+    if crate::track::net::CycleInput::route(net, id, &one).is_some() {
+        *d = one;
+    }
+}
+
 /// The `LineData` `set_stops` commits, shared with `close_offer` (R36).
 pub(super) fn set_stops_data(net: &Network, id: u32, stops: &[u32]) -> Option<LineData> {
     let mut d = net.line_data(id)?;
     let was_open = !closed(&d.stops);
     let order = edited_stops(net, stops, Some(id)).unwrap_or_else(|| distinct_stops(stops));
-    if was_open && closed(&order) {
+    let closing = was_open && closed(&order);
+    if closing {
         d.loop_kind = LoopKind::Circle;
     }
     let old_runs = if d.exact { [vec![], vec![]] } else { d.runs.clone() };
     d.runs = crate::track::runs::autofill(net, &old_runs, &order, d.one_way, None);
+    if closing {
+        close_way(net, id, &mut d);
+    }
     Some(d)
 }
 
@@ -61,6 +85,9 @@ impl TrackApi {
         let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if order.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops: order, path: vec![], dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, runs, vias: vec![], back: None };
         // T-3542: a line of four or five rows runs its high count at midday and in the afternoon too
         d.x = Extra::of_high(&d);
+        if closed(&d.stops) {
+            close_way(&self.w.net, id, &mut d);
+        }
         self.commit_stop_edit(id, d, false, Some(stops))
     }
     /// Change a line's stops, keeping everything else; the path is found again.
@@ -437,7 +464,7 @@ impl TrackApi {
                 let refused = a.issues.iter().find_map(|i| match i {
                     Issue::LinePath { .. } => Some(3.0),
                     Issue::TramTrack { .. } => Some(9.0),
-                    Issue::OneWayReach { .. } | Issue::NoWayBack { .. } => Some(11.0),
+                    Issue::OneWayReach { .. } | Issue::NoWayBack { .. } | Issue::NoLapBack { .. } => Some(11.0),
                     _ => None,
                 }).unwrap_or(-1.0);
                 return (refused, -1.0, vec![]);
@@ -993,7 +1020,7 @@ impl TrackApi {
     pub fn line_one_way(&self, line: u32) -> bool {
         self.svc_line(line).is_some_and(|l| l.one_way)
     }
-    /// T-3835: a loop set both ways that runs one way, as its track takes it round only one way.
+    /// T-3835: a loop set both ways that runs one way (now true only for a balloon set both ways; E9 until T-5723).
     pub fn line_one_way_by_track(&self, line: u32) -> bool {
         self.line_one_way(line) && !self.w.net.line_one_way.get(line as usize).copied().unwrap_or(false)
     }

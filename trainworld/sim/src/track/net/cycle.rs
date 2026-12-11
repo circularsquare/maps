@@ -11,8 +11,10 @@
 //! stands in for any of them, so an existing turnback wins every near-tie inside 20 s and a distant one is just a
 //! costlier cycle, never refused.
 //!
-//! **Loop lines** (rules L1-L4, L6; row E9 of docs/track-rules.md): each run is a lap
-//! of its own, searched alone and closing back onto the entry it left on; run 0 never steps into run 1. A circle lap
+//! **Loop lines** (rules L1-L4, L6; D3, E9, E26 of docs/track-rules.md): each run is a lap
+//! of its own, searched alone and closing back onto the entry it left on; run 0 never steps into run 1. How many laps
+//! a loop runs comes from its setting alone: one-way or balloon runs lap 0 only, and a both-ways ring runs two laps or
+//! none. A circle lap
 //! carries straight on through its first stop, stands no turnaround, and reverses on the stretches touching its first
 //! stop only at a stop. A balloon lap turns back there as an open line's run end (`FRESH`, the turnaround once, a
 //! closing step that may turn). Which a lap is, is stored on the line (`LineData::balloon`). Lap 1 goes the other way around: it
@@ -893,9 +895,10 @@ impl Network {
     }
 
     /// `route_cycle` / `propose_cycle` settling at most `cap` states in each search. A loop line is routed one lap at a
-    /// time (L1, L4): lap 0 in the mode `c.lap` asks, then, run both ways, lap 1 in lap 0's kind and the other way
-    /// around (L6), with lap 0's crossovers laid already. A loop line with no lap 1 comes back with run 1 empty. Each
-    /// search starts from the candidates `cands` disables; those the kept searches disable go back to it.
+    /// time (L1, L4): lap 0 in the mode `c.lap` asks, then, when lap 1 is asked for (`!c.one_way && stops_closed(c.runs[1])`),
+    /// lap 1 in lap 0's kind and the other way around (L6), with lap 0's crossovers laid already; if lap 1 fails, no
+    /// cycle is returned (E26). Each search starts from the candidates `cands` disables; those the kept searches disable
+    /// go back to it.
     fn route_cycle_in(&self, c: &CycleRuns, cands: Option<&mut Candidates>, cap: usize) -> Option<Proposal> {
         #[cfg(test)]
         crate::track::scans::note(crate::track::scans::Scan::RouteCycle);
@@ -908,29 +911,22 @@ impl Network {
             let lap = |r: usize| CycleRuns { runs: [c.runs[r], &[]], vias: [c.vias[r], &[]], exact: [c.exact[r], &[]], one_way: true, ..*c };
             let (lap0, lap1) = (lap(0), lap(1));
             let (l0, d0, l0_balloon) = self.route_lap(&lap0, c.lap, &[], &[], base.as_ref(), cap, e)?;
-            let mode = if l0_balloon { LapMode::Balloon } else { LapMode::Circle };
-            let l1 = (!c.one_way && stops_closed(c.runs[1]))
-                .then(|| self.route_lap(&lap1, mode, &self.mirror_of(&l0.cycle.runs[0]), &l0.laid, base.as_ref(), cap, e))
-                .flatten()
-                .filter(|(l1, _, _)| l1.cycle.runs[0] != l0.cycle.runs[0]);
-            match l1 {
-                Some((l1, d1, _)) => {
-                    let [r0, _] = l0.cycle.runs;
-                    let [r1, _] = l1.cycle.runs;
-                    let p = Proposal {
-                        cycle: Cycle { runs: [r0, r1], cost_s: l0.cycle.cost_s + l1.cycle.cost_s, capped: l0.cycle.capped || l1.cycle.capped },
-                        laid: l0.laid.into_iter().chain(l1.laid).collect(),
-                    };
-                    (p, d0.into_iter().chain(d1).collect())
+            if !c.one_way && !(l0_balloon && c.lap == LapMode::Either) {
+                if !stops_closed(c.runs[1]) {
+                    return None;
                 }
-                // An explicit return-run waypoint (`run == 1`) or any Pinned stop in run 1 must not be silently
-                // dropped when lap 1 fails to route (otherwise a broken 1-lap candidate underprices a 2-lap one).
-                None if c.vias[1].iter().any(|&(_, hv)| !c.vias[0].iter().any(|&(_, hv0)| hv0 == hv))
-                    || c.exact[1].iter().any(|s| s.is_pinned()) =>
-                {
-                    return None
-                }
-                None => (l0, d0),
+                let mode = if l0_balloon { LapMode::Balloon } else { LapMode::Circle };
+                let (l1, d1, _) = self.route_lap(&lap1, mode, &self.mirror_of(&l0.cycle.runs[0]), &l0.laid, base.as_ref(), cap, e)
+                    .filter(|(l1, _, _)| l1.cycle.runs[0] != l0.cycle.runs[0])?;
+                let [r0, _] = l0.cycle.runs;
+                let [r1, _] = l1.cycle.runs;
+                let p = Proposal {
+                    cycle: Cycle { runs: [r0, r1], cost_s: l0.cycle.cost_s + l1.cycle.cost_s, capped: l0.cycle.capped || l1.cycle.capped },
+                    laid: l0.laid.into_iter().chain(l1.laid).collect(),
+                };
+                (p, d0.into_iter().chain(d1).collect())
+            } else {
+                (l0, d0)
             }
         };
         if let Some(off) = cands {

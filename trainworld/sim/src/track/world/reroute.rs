@@ -156,7 +156,7 @@ impl TrackWorld {
         if let Some((frozen, info)) = pre {
             let cx = crate::track::complexes::ComplexesOnce::new();
             let (affected, pool) = self.affected_lines(&info, &t, &der, &frozen, manual_xo, allow_mend, &cx);
-            let (ops, mut pass_rows) = self.rederive_ops(&affected, &frozen, info.track_or_station, &cx);
+            let (ops, mut pass_rows) = self.rederive_ops(&affected, &frozen, &cx);
             if !ops.is_empty() {
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
                     merge_derived(&mut t, &mut der, t2, der2);

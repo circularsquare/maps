@@ -1842,7 +1842,7 @@ impl TrackApi {
     /// cycle the track there is closes (a loop, a stub, a crossover laid before): `Op::Line` with its kept return.
     fn cycle_on_track(&mut self, id: u32, base_op: Op) -> Op {
         let Op::Line { data: Some(d), .. } = &base_op else { return base_op };
-        let no_way_back = |v: &[Issue]| v.iter().any(|i| matches!(i, Issue::NoWayBack { .. }));
+        let no_way_back = |v: &[Issue]| v.iter().any(|i| matches!(i, Issue::NoWayBack { .. } | Issue::NoLapBack { .. }));
         if !matches!(self.w.trial_check(base_op.clone(), |_| ()), Err(v) if no_way_back(&v)) {
             return base_op;
         }

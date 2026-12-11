@@ -754,7 +754,7 @@ impl TrackApi {
             }
             if self.issues.iter().any(|i| matches!(i, Issue::OneTrackStop { .. })) {
                 refused = Some(r);
-            } else if !self.issues.iter().any(|i| matches!(i, Issue::NoWayBack { .. })) {
+            } else if !self.issues.iter().any(|i| matches!(i, Issue::NoWayBack { .. } | Issue::NoLapBack { .. })) {
                 return Ok(r);
             }
         }

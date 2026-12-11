@@ -248,38 +248,17 @@ impl Network {
         self.entry_track(p).is_some()
     }
 
-    /// A rail line whose trains run its path once round, one way: a loop set to run one way (T-2981),
-    /// or one whose track takes it round only one way (`runs_once`).
+    /// A rail line whose trains run its path once round, one way: a loop set to run one way (T-2981)
+    /// or a balloon (`runs_once`).
     pub fn line_runs_once(&self, l: u32) -> bool {
         self.runs_once(l, self.line_stops(l), self.line_path(l))
     }
 
-    /// Whether line `l` run over `stops` and `path` is a loop that
-    /// runs once round, one way, reading `l`'s stored return (`line_back`).
+    /// Whether line `l` run over `stops` and `path` is a loop set to run once round, one way (one way or balloon).
     pub fn runs_once(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> bool {
-        self.runs_once_with(l, stops, path, self.line_back.get(l as usize).is_some_and(Option::is_some))
-    }
-
-    /// Whether line `l` over `stops` and `path` with return presence `has_back` is a loop that runs once round,
-    /// one way: set one way, a balloon (E12), or with no lap 1 (`!has_back`, E9).
-    pub fn runs_once_with(&self, l: u32, stops: &[u32], path: &[PathEntry], has_back: bool) -> bool {
-        self.set_once(l, stops, path) || (stops_closed(stops) && !path.is_empty() && !has_back)
-    }
-
-    /// A loop set to run once by its setting alone (one way or balloon), over `stops` and `path`.
-    pub(crate) fn set_once(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> bool {
         stops_closed(stops)
             && !path.is_empty()
             && (self.line_one_way.get(l as usize).copied().unwrap_or(false) || self.line_balloon(l))
-    }
-
-    /// Whether live rail line `l` is a both-ways ring with no stored lap 1 (E13).
-    pub(crate) fn ring_needs_lap1(&self, l: u32) -> bool {
-        self.line_ok(l)
-            && !self.is_bus(l)
-            && !self.is_ferry(l)
-            && self.line_runs_once(l)
-            && !self.set_once(l, self.line_stops(l), self.line_path(l))
     }
 
     /// Line `l`'s stored return path (`back_run`).

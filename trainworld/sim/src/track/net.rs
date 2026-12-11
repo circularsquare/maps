@@ -959,6 +959,8 @@ pub enum Issue {
     PortStop { line: u32 },
     /// A line's return run has no track to come back on: one-way track runs against it (T-3094).
     NoWayBack { line: u32 },
+    /// A loop set both ways has no valid return lap (E26, T-6122).
+    NoLapBack { line: u32 },
     /// T-5193: track joins the station to the line, but one-way track direction prevents reaching it.
     OneWayReach { line: u32 },
     /// One-way single track (T-3094) that a line cannot go round: it has no other way between its stations.

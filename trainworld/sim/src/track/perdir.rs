@@ -645,7 +645,7 @@ impl Network {
     /// Partner return candidate for line `l` before run-1 comparison and route checks: none when `l` is set to run once,
     /// `partner_back` fails, or a closed loop's mapped lap leaves a cycle gap.
     pub(crate) fn partner_offer(&self, l: u32, stops: &[u32], path: &[PathEntry], rules: StopRules, nodes: [&[u32]; 2]) -> Option<RoutedBack> {
-        if self.set_once(l, stops, path) {
+        if self.runs_once(l, stops, path) {
             return None;
         }
         let (own, bp) = self.partner_back(stops, path, rules, nodes).ok()?;
@@ -656,7 +656,7 @@ impl Network {
         Some(b)
     }
 
-    /// Load fill (partner pass): drop a failing stored return where a one-way/ring line still runs once or
+    /// Load fill (partner pass): drop a failing stored return where a one-way line runs once or
     /// `partner_back` passes, then store `partner_back` for two-way rail lines with no stored return where it passes
     /// `check_route_with` (leaving lines without a passing partner return to the writer pass in `reload_with`).
     pub fn keep_backs(&mut self) -> bool {
@@ -675,8 +675,7 @@ impl Network {
             if path.is_empty() {
                 continue;
             }
-            let closed = crate::track::net::stops_closed(stops);
-            let once = self.set_once(l, stops, path);
+            let once = self.runs_once(l, stops, path);
             let partner = || -> Option<RoutedBack> {
                 let mut bwd = crate::track::runs::run_nodes(&self.line_runs[i], stops, 1);
                 bwd.reverse();
@@ -707,10 +706,7 @@ impl Network {
                     changed = true;
                     continue;
                 }
-                if closed && self.check_route_with(l, stops, path, true, None, rules, &self.line_runs[i]).is_ok() {
-                    self.line_back[i] = partner();
-                    changed = true;
-                } else if let Some(b) = partner() {
+                if let Some(b) = partner() {
                     self.line_back[i] = Some(b);
                     changed = true;
                 }
@@ -723,7 +719,7 @@ impl Network {
     }
 
     /// Line `l`'s stored return run (`line_back`).
-    /// None when the line runs once round (one-way loop, balloon, or ring with no stored lap 1: E9) or has none stored.
+    /// None when the line runs once round (one-way loop or balloon) or has none stored.
     pub fn back_run(&self, l: u32) -> Option<(Vec<u32>, Vec<PathEntry>)> {
         if self.line_runs_once(l) {
             return None;

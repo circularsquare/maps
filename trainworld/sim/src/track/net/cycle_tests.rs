@@ -347,17 +347,6 @@ fn t5666_teardrop_laps_share_their_turnback() {
     assert!(a.len() == 1 && b.len() == 1 && a[0] == (b[0].1, b[0].0), "the loop the other way: {a:?}, {b:?}");
 }
 
-/// With both tracks of the loop's arc set the same way, lap 0 still goes around and lap 1, which
-/// would have to run the arc the way lap 0 does, is none.
-#[test]
-fn t5666_teardrop_one_way_arc_has_no_lap_one() {
-    let mut s = crate::track::wasm::test_util::scenes::teardrop_tail();
-    let arc = crate::track::wasm::test_util::scenes::piece_near(&s.a, 6000.0, 300.0);
-    assert_eq!(s.a.set_tracks_way(&[arc, arc], &[0, 1], &[1, 1]), 0, "{}", s.a.issue_text());
-    let cy = teardrop_cycle(&s, true, LapMode::Balloon).expect("lap 0 goes around");
-    assert!(!cy.runs[0].is_empty() && cy.runs[1].is_empty(), "{cy:?}");
-}
-
 /// T-6021: on a 12 km teardrop stem with stops [First, Mid, First] and a crossover on Mid's arrival side,
 /// `CycleInput::route` given a stored lap that goes around the loop now reverses at Mid because that is cheaper.
 #[test]

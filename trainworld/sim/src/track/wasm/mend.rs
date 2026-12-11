@@ -64,7 +64,7 @@ impl TrackApi {
         let net = &mut self.w.net;
         let lenient = std::mem::replace(&mut net.cycle_lenient, false);
         let net = &self.w.net;
-        let ran = |l: u32| !net.line_broken[l as usize] || matches!(net.check_line(l), Err(Issue::NoWayBack { .. }));
+        let ran = |l: u32| !net.line_broken[l as usize] || matches!(net.check_line(l), Err(Issue::NoWayBack { .. } | Issue::NoLapBack { .. }));
         let open_lap = |l: u32| mend_loops && !net.line_broken[l as usize] && !net.line_path(l).is_empty()
             && crate::track::net::stops_closed(net.line_stops(l)) && !self.runs_join(l);
         let m: Vec<u32> = self.rail_lines().filter(|&l| (lenient && ran(l) && net.check_line(l).is_err()) || open_lap(l) || link_broken.contains(&l)).collect();

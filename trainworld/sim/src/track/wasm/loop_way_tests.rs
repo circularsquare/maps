@@ -1,5 +1,5 @@
-//! T-3835: a loop set both ways whose track takes it round only one way runs one way: its return run
-//! never turns back at a station partway or goes round twice.
+//! T-6122 (E26): a loop set both ways whose track takes it round only one way shows broken with
+//! `NoLapBack`, keeping its setting; closing a loop on such track sets it One way.
 
 use super::*;
 use crate::track::capacity::ResKind;
@@ -26,19 +26,27 @@ fn back_nodes(a: &TrackApi, l: u32) -> Vec<u32> {
 }
 
 #[test]
-fn a_loop_its_track_takes_round_one_way_runs_one_way() {
+fn t6122_both_ways_ring_on_one_way_track_is_broken() {
     let (mut a, n, e) = triangle();
     let l = line(&mut a.w, &[n[0], n[1], n[2], n[0]], [8.0, 4.0, 2.0]);
     assert!(!a.line_one_way(l) && back_nodes(&a, l) == vec![n[0], n[2], n[1], n[0]], "two-way track: both ways round");
     // its count set first, as a save loads: kept across the change
     assert_eq!(a.set_train_counts(l, 4, 2, 2), 0, "{}", a.issues());
-    // AB one way: run 1 used to go A, C, B and turn back at B to reach A by C, a turn at a station on the loop
+    let back_before = a.w.net.line_back[l as usize].clone();
+    // AB one way: both-ways ring has no return lap -> broken with NoLapBack, setting and stored lap 1 kept
     assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    assert!(a.w.net.line_broken[l as usize] && !a.w.svc.lines[l as usize].running);
+    assert_eq!(a.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
+    assert!(!a.w.net.line_one_way[l as usize], "setting stays Both ways");
+    assert_eq!(a.w.net.line_back[l as usize], back_before, "stored lap 1 kept");
+    let ld = a.w.net.line_data(l).unwrap();
+    assert!(crate::track::net::CycleInput::route(&a.w.net, l, &ld).is_none(), "no two-lap cycle exists");
+    // set One way by the player: runs one lap, no termini, counts kept
+    assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
     assert_eq!(a.w.svc.lines[l as usize].kind, LoopKind::Circle);
-    assert!(a.line_one_way(l) && a.line_one_way_by_track(l), "it runs one way, as its track goes round");
+    assert!(a.line_one_way(l) && !a.line_one_way_by_track(l));
     assert!(termini(&a).is_empty(), "no turn anywhere: {:?}", termini(&a));
     assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize]);
-    // the round trip is one lap: run 0 and the dwell at the first stop
     let one_lap = |a: &TrackApi| {
         let ls = &a.w.svc.lines[l as usize];
         let lev = ROW_SLOT[0];
@@ -50,22 +58,14 @@ fn a_loop_its_track_takes_round_one_way_runs_one_way() {
     // one way, an odd count is kept
     assert_eq!(a.set_train_counts(l, 3, 2, 1), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_trains[l as usize], Some([3, 2, 1]));
-    // every piece one way: run 1 used to go round twice to stop the other way round
-    for &x in &e[1..] {
-        assert_eq!(a.set_edge_oneway(x, 1), 0, "{}", a.issues());
-        assert!(a.line_one_way(l) && termini(&a).is_empty());
-    }
-    assert!(one_lap(&a));
-    // set one way by the player, it is no longer the track's doing
-    assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
-    assert!(a.line_one_way(l) && !a.line_one_way_by_track(l));
-    assert_eq!(a.set_line_one_way(l, false), 0, "{}", a.issues());
-    // the track two-way again: both ways round again
-    for &x in &e {
-        assert_eq!(a.set_edge_oneway(x, 0), 0, "{}", a.issues());
-    }
-    assert!(!a.line_one_way(l) && back_nodes(&a, l) == vec![n[0], n[2], n[1], n[0]]);
-    assert_eq!(a.w.net.line_trains[l as usize], Some([4, 2, 2]), "both ways again, the odd counts round up");
+    // Both ways while AB is one way: refused with NoLapBack, still One way
+    assert_ne!(a.set_line_one_way(l, false), 0);
+    assert_eq!(a.issue_kinds(), "NoLapBack");
+    assert!(a.w.net.line_one_way[l as usize] && a.line_one_way(l));
+    // AB two-way again: still One way (nothing repairs her setting)
+    assert_eq!(a.set_edge_oneway(e[0], 0), 0, "{}", a.issues());
+    assert!(a.w.net.line_one_way[l as usize] && a.line_one_way(l) && one_lap(&a));
+    assert_eq!(a.w.net.line_trains[l as usize], Some([3, 2, 1]));
 }
 
 /// T-4818: an open line between two stations of a one-way ring (her Peetri ring and Raudsudame): both runs go round
@@ -149,7 +149,8 @@ fn a_loop_with_a_way_back_of_its_own_runs_both_ways() {
     assert_eq!(a.remove_line(k), 0, "{}", a.issues());
     let w_b2 = way(&a.w.net, legs[1], true);
     assert_eq!(a.set_edge_oneway(legs[1], w_b2), 0, "{}", a.issues());
-    assert!(a.line_one_way_by_track(l) && termini(&a).is_empty(), "both legs east: one way round");
+    assert!(a.w.net.line_broken[l as usize] && !a.w.net.line_one_way[l as usize], "both legs east: broken, setting stays both ways");
+    assert_eq!(a.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
 }
 
 /// A balloon (out along a stem, round a loop, back) set both ways keeps its turn at its first stop, the end of
@@ -220,10 +221,10 @@ fn a_line_ending_on_a_one_way_loop_runs_its_trains_round_it() {
     assert!((x0 - x1).hypot(y0 - y1) < 1.0);
 }
 
-/// T-5668 (E9, E13): a both-ways ring reads runs-once from its stored return (`line_back`); flipping a piece
-/// one-way drops lap 1 so the service runs one lap, and flipping it back two-way regains lap 1 via the writer.
+/// T-6122 (E26): flipping a piece of a both-ways ring one-way breaks it; flipping it back two-way mends it
+/// through the existing broken/mend path (`Impact::Mended`), restoring lap 1 and two-lap service.
 #[test]
-fn t5668_one_way_drops_lap1_and_two_way_regains_it() {
+fn t6122_broken_ring_mends_when_track_allows() {
     let (mut a, n, e) = triangle();
     let l = line(&mut a.w, &[n[0], n[1], n[2], n[0]], [8.0, 4.0, 2.0]);
     let one_lap = |a: &TrackApi| {
@@ -234,8 +235,43 @@ fn t5668_one_way_drops_lap1_and_two_way_regains_it() {
     assert!(!a.w.svc.lines[l as usize].one_way && !one_lap(&a), "starts running two laps");
     assert_eq!(back_nodes(&a, l), vec![n[0], n[2], n[1], n[0]]);
     assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
-    assert!(a.w.net.line_back[l as usize].is_none() && a.w.svc.lines[l as usize].one_way && one_lap(&a) && a.line_one_way_by_track(l), "one-way track drops lap 1 and runs one lap");
+    assert!(a.w.net.line_broken[l as usize] && !a.w.svc.lines[l as usize].running, "one-way track breaks it");
+    assert_eq!(a.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
     assert_eq!(a.set_edge_oneway(e[0], 0), 0, "{}", a.issues());
-    assert!(a.w.net.line_back[l as usize].is_some() && !a.w.svc.lines[l as usize].one_way && !one_lap(&a), "two-way again regains lap 1 (E13)");
+    let impact = a.edit_impact();
+    let mended = impact.chunks_exact(3).any(|c| c[0] as u32 == l && c[1] as u8 == crate::track::world::Impact::Mended as u8);
+    assert!(mended, "two-way again mends the broken ring: {impact:?}");
+    assert!(!a.w.net.line_broken[l as usize] && a.w.net.line_back[l as usize].is_some() && !a.w.svc.lines[l as usize].one_way && !one_lap(&a), "two-way again runs two laps");
     assert_eq!(back_nodes(&a, l), vec![n[0], n[2], n[1], n[0]]);
+}
+
+/// T-6122: closing an open line on track that only goes around one way offers the close (tier 5) and closes it
+/// set to One way; on two-way track the same close stays Both ways with two laps.
+#[test]
+fn t6122_loop_closed_on_one_way_track_is_set_one_way() {
+    let (mut a, n, e) = triangle();
+    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[n[0], n[1]], 4, 2, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let tiers = a.loop_tiers(l);
+    let close_offered = tiers.chunks_exact(2).any(|c| c[0] as u32 == n[0] && c[1] as u32 == 5);
+    assert!(close_offered, "loop_tiers offers close at A (tier 5): {tiers:?}");
+    assert_eq!(a.set_stops(l, &[n[0], n[1], n[2], n[0]]), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize]);
+    assert!(a.w.net.line_one_way[l as usize] && a.line_one_way(l), "closed set to One way");
+
+    // Creating a closed loop directly on one-way track also sets it One way.
+    let l_dir = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l_dir, &[n[0], n[1], n[2], n[0]], 4, 2, 2, 30.0, 180.0, 0, 0, "LD".into()), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l_dir as usize].running && !a.w.net.line_broken[l_dir as usize]);
+    assert!(a.w.net.line_one_way[l_dir as usize] && a.line_one_way(l_dir), "created closed on one-way track is set One way");
+
+    // Two-way triangle: the same close stays Both ways with two laps.
+    let (mut b, n2, _) = triangle();
+    let l2 = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(l2, &[n2[0], n2[1], n2[2]], 4, 2, 2, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", b.issues());
+    assert_eq!(b.set_stops(l2, &[n2[0], n2[1], n2[2], n2[0]]), 0, "{}", b.issues());
+    assert!(b.w.svc.lines[l2 as usize].running && !b.w.net.line_broken[l2 as usize]);
+    assert!(!b.w.net.line_one_way[l2 as usize] && !b.line_one_way(l2), "stays Both ways");
+    assert_eq!(back_nodes(&b, l2), vec![n2[0], n2[2], n2[1], n2[0]]);
 }

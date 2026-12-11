@@ -933,11 +933,11 @@ fn t5668_ring_with_partner_return_loaded_with_none() {
     assert!(bb.w.net.line_back[bl as usize].is_none() && bb.w.svc.lines[bl as usize].one_way, "balloon drops lap 1 on load");
 }
 
-/// T-5668 (E9, E13): a both-ways ring with opposite one-way split legs (partner lookup fails) loaded with
+/// T-5668 / T-6122 (E26): a both-ways ring with opposite one-way split legs (partner lookup fails) loaded with
 /// `line_back == None` regains lap 1 on load and stays byte-identical on a second load; a ring with a failing
-/// stored lap 1 and no way back drops lap 1 to None and runs once.
+/// stored lap 1 and no way back loads broken with `NoLapBack`, keeping its setting and stored lap 1.
 #[test]
-fn t5668_ring_without_partner_return_loaded_with_none_and_stale_lap1_drops() {
+fn t5668_ring_without_partner_return_loaded_with_none_and_stale_lap1_loads_broken() {
     let mut a = api();
     let near = |a: &TrackApi, x: f64, y: f64| {
         let n = &a.w.net;
@@ -981,18 +981,22 @@ fn t5668_ring_without_partner_return_loaded_with_none_and_stale_lap1_drops() {
     assert_eq!(c.w.net.line_path(l), b.w.net.line_path(l));
     assert_eq!(c.w.net.line_back[l as usize], b.w.net.line_back[l as usize]);
 
-    // Ring whose stored lap 1 fails (its edge was flipped one-way with no bypass): keep_backs drops lap 1 to None and it runs once.
+    // Ring whose stored lap 1 fails (its edge was flipped one-way with no bypass): loads broken with NoLapBack,
+    // keeping its both-ways setting and its stored lap 1.
     let (w2, n2, e2) = crate::track::tests::single_triangle();
     let mut d = api();
     d.w = w2;
     let l2 = crate::track::tests::line(&mut d.w, &[n2[0], n2[1], n2[2], n2[0]], [8.0, 4.0, 2.0]);
-    assert!(d.w.net.line_back[l2 as usize].is_some());
+    let saved_back = d.w.net.line_back[l2 as usize].clone();
+    assert!(saved_back.is_some());
     // Flip e2[0] directly in the network data without rerouting so the save holds a stale lap 1.
     d.w.net.edge_recs[e2[0] as usize].set_way(1);
     let stale_bytes = d.save();
     let mut e = api();
     assert!(e.load(&stale_bytes));
-    assert!(!e.line_broken(l2) && e.w.net.line_back[l2 as usize].is_none() && e.w.svc.lines[l2 as usize].one_way, "stale lap 1 dropped to None, runs once");
+    assert!(e.line_broken(l2) && !e.w.net.line_one_way[l2 as usize], "stale lap 1 loads broken, setting stays both ways");
+    assert_eq!(e.w.net.check_line(l2), Err(crate::track::net::Issue::NoLapBack { line: l2 }));
+    assert_eq!(e.w.net.line_back[l2 as usize].as_ref().map(|b| &b.stops), saved_back.as_ref().map(|b| &b.stops), "stored lap 1 kept");
 }
 
 /// T-5670: removing a stop station uncuts both run 0 and the writer's stored return instead of dropping `line_back`.

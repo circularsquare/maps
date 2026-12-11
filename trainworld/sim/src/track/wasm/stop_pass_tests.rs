@@ -261,6 +261,10 @@ fn branch_circle(one_way: bool) -> (TrackApi, u32, [u32; 4]) {
     let mut d = a.w.net.line_data(id).unwrap();
     d.stops = vec![k, b, k];
     d.path = [(kj, 0), (mj, 1), (bm, 1), (bm, 0), (mj, 0), (jk, 0)].map(|(e, dir)| a.w.net.entry_for(e, dir)).to_vec();
+    d.back = Some(crate::track::net::RoutedBack {
+        stops: vec![k, b, k],
+        path: [(jk, 1), (mj, 1), (bm, 1), (bm, 0), (mj, 0), (kj, 1)].map(|(e, dir)| a.w.net.entry_for(e, dir)).to_vec(),
+    });
     d.one_way = false;
     a.w.apply(Op::Line { id, data: Some(d) }).unwrap();
     if one_way {

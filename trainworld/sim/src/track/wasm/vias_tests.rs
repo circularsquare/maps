@@ -938,8 +938,8 @@ fn t6022_runs_once_moves_or_refuses_return_via() {
     assert!(on(&t, l, pass), "run 0 passes the moved waypoint");
 }
 
-/// T-6022: a two-way loop whose track only lets trains run one way (T-3835) with a forward (`run == 0`) waypoint on
-/// two-way track must stay running one-way-by-track (mirrored copies in `c.vias[1]` must not break it).
+/// T-6022 / T-6122: a loop set One way with a forward (`run == 0`) waypoint on two-way track keeps running when
+/// the arc goes one way; the both-ways version breaks with `NoLapBack`.
 #[test]
 fn t6022_one_way_by_track_loop_with_forward_via_stays_running() {
     let mut w = world();
@@ -972,10 +972,17 @@ fn t6022_one_way_by_track_loop_with_forward_via_stays_running() {
     assert_eq!(t.w.net.line_vias(l)[0].run, 0);
     assert!(t.w.net.via_has_partner(&t.w.net.line_vias(l)[0]), "two-way single track is its own partner");
 
-    // Make the north arc 1-way CW (`c -> a`): the loop runs one-way-by-track and keeps passing `pass` on run 0.
+    // Both-ways loop: making the north arc 1-way CW (`c -> a`) breaks it with NoLapBack.
     assert_eq!(t.set_edges_oneway(&[arc], &[1]), 0, "{}", t.issues());
-    assert!(!t.line_broken(l), "mirrored run-0 via must not break a one-way-by-track loop");
-    assert!(t.line_one_way_by_track(l), "loop runs one-way by track");
+    assert!(t.line_broken(l), "both-ways loop without return lap is broken");
+    assert_eq!(t.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
+
+    // Restore arc, set loop One way, then make the arc 1-way CW: keeps running and passes `pass` on run 0.
+    assert_eq!(t.set_edges_oneway(&[arc], &[0]), 0, "{}", t.issues());
+    assert_eq!(t.set_line_one_way(l, true), 0, "{}", t.issues());
+    assert_eq!(t.set_edges_oneway(&[arc], &[1]), 0, "{}", t.issues());
+    assert!(!t.line_broken(l), "one-way loop with forward via stays running");
+    assert!(t.line_one_way(l) && !t.line_one_way_by_track(l));
     assert_eq!(t.w.net.line_vias(l).len(), 1);
     assert_eq!(t.w.net.line_vias(l)[0].run, 0);
     assert!(on(&t, l, pass), "run 0 still passes the forward waypoint");

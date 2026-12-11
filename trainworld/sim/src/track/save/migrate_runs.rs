@@ -159,7 +159,7 @@ impl Network {
         let way = (!picks.is_empty()).then(|| self.way_stops(stops, path, rules, picks)).flatten();
         let fwd_nodes: &[u32] = way.as_ref().map_or(stops, |(f, _)| f.as_slice());
         let bwd_nodes: Vec<u32> = way.as_ref().map_or_else(|| stops.iter().rev().copied().collect(), |(_, b)| b.iter().rev().copied().collect());
-        let (back, from_partner) = if self.set_once(l, stops, path) {
+        let (back, from_partner) = if self.runs_once(l, stops, path) {
             (None, false)
         } else if let Some((s, p)) = self.back_run(l) {
             (Some(RoutedBack { stops: s, path: p }), false)

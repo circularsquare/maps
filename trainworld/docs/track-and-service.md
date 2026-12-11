@@ -1817,12 +1817,13 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   take another mode. A train line starts both ways, a new bus or ferry line one way (`set_bus_line`,
   `set_ferry_line`); the flag stays on an open line, which ignores it, so it carries over opening and
   closing. The direction is the one drawn: no reverse state (redrawing reverses it); arrows on the map
-  show it (T-2991, ui-map.md "Bus lines"). **One way by its track** (T-3835, T-5668, `Network::runs_once`, E9): a rail
-  loop runs once when it is set one way, is a balloon (E9), or has no stored lap 1 (`line_back` is None). When a
-  both-ways ring has no stored lap 1 (one-way track leaves the writer no return lap), its setting stays both ways and
-  the writer routes it on load and after any track edit (E13), so it regains lap 1 once the track lets it.
-  The line panel's Both ways is greyed out, its hover "Part of this loop's track runs one way"
-  (`TrackApi::line_one_way_by_track`). A loop whose return run has track of its own (one leg of a split
+  show it (T-2991, ui-map.md "Bus lines"). **How many laps a loop runs** (T-6122, `Network::runs_once`, D3, E9, E26, R62):
+  a rail loop runs one lap iff it is set one way or is a balloon. A ring set both ways runs two laps or none: when
+  one-way track leaves no return lap, `check_route_with` fails with `Issue::NoLapBack` and the line shows as broken
+  through the normal broken/mend path, keeping its Both ways setting (nothing silently changes the player's setting).
+  Closing an open line into a loop on existing track that goes around only one way sets it One way (`close_way` in
+  `wasm/lines.rs`), since an open line has no direction toggle. `TrackApi::line_one_way_by_track` is now true only for
+  a balloon set both ways (until T-5723). A loop whose return run has track of its own (one leg of a split
   double each way) still runs both ways. **Which way a stop is served** (T-3122, `TrackApi::line_stop_ways`,
   `LineStats.oneWayAt`): a rail line run one way serves a station it stops at one way when its run passes
   the station only heading one way (the side of the station node its trains leave by; the heading is
