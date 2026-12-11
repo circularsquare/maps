@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c518",
+      "text": "Track laid on from existing track starts with the same directions, at any width. A double or wider track keeps the directions it was laid with until you change them, and every one of its tracks can be made automatic again.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6080",
+      "by": "trainworld orchestrator 2",
+      "at": "2026-12-11T09:34:40Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false,
+      "note": "landing B with T-6108 L2; landing A's item is earlier"
+    },
+    {
       "id": "c517",
       "text": "A loop set to run both ways whose track only goes around one way now shows as broken, and is never quietly switched to one way. A loop closed on such track starts set to One way.",
       "edited": null,
