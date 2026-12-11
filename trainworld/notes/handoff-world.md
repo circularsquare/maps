@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
-Orchestrator: session 7923f3b7-720e-45d4-b548-ba5bac2bffb0, name world data orch 17, account 1, since 2026-12-10 17:01
-Updated: 2026-12-11 09:50 (local clock, UTC-5); orch 17 is past 500k and handing over now.
+Orchestrator: session 2e934148-d18c-4657-8c0a-e209e977fd67, name world data orch 9, account 1, since 2026-12-11 09:43
+Updated: 2026-12-11 09:55 (local clock, UTC-5)
 
 Rules: docs/orchestrator-world.md (lasting habits go there, never here). Start: `/takeover trainworld world`. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status` (run once after any resume or takeover so queue and worker
@@ -9,7 +9,15 @@ messages reach you), `tools/rebuildq.py status`. Main orchestrator: **trainworld
 Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night).
 
 ## Running workers (one line each)
-- None. Queue: t4823-th (Thailand, 67 rows on the 2010 census, ~5.5 h) started ~09:05.
+- Queue: t4823-th rerun from ~10:35 (runner cmd pid 27068, artifacts/trainworld/scratch/orchestrator/rebuildq-run-th-1211.cmd);
+  10:14 fault was the gate reading a pack while the 8800 swap deleted its old dist links (notes/T-4823-th-fault-diag.md;
+  fix if it repeats: retrying byte reader in shared_lock.py used by pack_gate.pack_hashes). Look at 5 min and 2 h.
+- T-6160 landed (6ebdd1112). First disk run going (cmd pid 7820, log
+  artifacts/trainworld/scratch/orchestrator/backup-first-1211.log). Then: restore check (one zone's five pack files
+  from current\freeze\packs into scratch, rclone check), register backup_task.ps1, her sign-in (ask a-33), first Drive upload.
+- t6161 (Neon, tree t6161, started 10:07): building the queue overlap check per notes/T-6161-plan.md (3c9c7019f);
+  then an Opus review and landing. Right after its landing commit, the six queue edits in the plan, then `rebuildq.py check`. hyd (in-k2-w1/w4,
+  both --rebuild T-3033: w4 would skip hyd): orch 9 picked w4 `--rebuild T-5059` + `again_after: t3033-in-k2-w1`.
 
 ## Next
 1. **Queue order:** t4823-th, t4823-vn (Vietnam, ~7.5 h), t3033-bd-w2 (Bangladesh, all 141 rows, ~10 h, after
@@ -22,22 +30,24 @@ Older history: git log of this file (12-10 17:01 to 12-11 09:50: orch 17's night
    committed code, but the run-written files kept uncommitted (list below) are not on GitHub, so they are in the backup.
 3. **Publish maybe this evening (her 09:15):** told orch 8 to use freeze 20261211-090028 (publishable). She accepts
    Bangladesh's Feni Sadar hole (in no zone until t3033-bd-w2 ships). Later freezes carry TH/VN/BD rows.
-4. **Peru (held):** t4687-pe-replan ran 05:05 and retired 22 shipped zones (its dry run said 8). Read-only diagnosis
-   of why first; if it stands, a retire job (notes/T-4686/kit/retire.py, 22 old ids with successors) then the build
-   in the form written in t4687-pe-build's hold. Bring it to her if anything looks off.
+4. **Peru (held, her call):** the replan retired 22, not 8: 8 from the gate, 10 from T-2714's census switch, 4 from
+   changed district outlines; no code fault (notes/T-4687-replan-diag.md). 24 zones + Lima/Arequipa vs her 30.
+   Zonediff pe1211 on 8800 /zonediff/ (proposals: artifacts/trainworld/scratch/orchestrator/zonediff-pe-1211.json).
+   If yes: retire job (notes/T-4686/kit/retire.py, 22 ids) then t4687-pe-build, after setting lim, are, hma to module
+   admin_totals + archetype C. If no: restore Peru's 31 rows from fc49a241d by hand, keep.py, fresh dry run. Either
+   way notes/T-4686/kit/dry.py must set plan_zones.OUT, not world_plan.OUT.
 5. **Res-9 widening (daytime planning):** t2869-jak (sur-id, 143 without copies; png must build before tak),
    t3375-kyi (29), t5571-in-w1, t5571-in-vns-w1, t5571-bo-w1, t5571-pk-w1, t5571-kh-ret + t5571-kh-build (fold with
    t2107-kh; ret held so knd's land isn't out while phn waits), every t4876-* and T-6051..T-6055 wave whose hold
    names res9. Method and checker: artifacts/trainworld/scratch/resgap/ (resgap.py, resgap-2026-12-11.md).
 6. **T-5933 closure:** delete the unmoved-data/work guard in pipeline/built_dirs.py and notes/T-5933/move.py; queue
    Russia's solve_region job (notes/T-5933.md).
-7. **Her open question (asked 12-11 ~03:00, unanswered):** should the queue refuse two jobs that rebuild the same rows
-   unless one says it folds into the other? (Tonight the Dagestan waves and Russia's census both held urb, khy, boy.)
+7. **T-6161** (queue refuses two jobs on the same rows; she said yes 12-11): planning, then Neon check and build.
 8. **Smaller, open:** T-2108 close after `admin_totals.py jobs NZ` vs notes/T-2108.md's dry table; T-6056 (PH census on
    the new PH ids); szo's WARN pop_vs_ghsl_other 1.78; t4562-ankara needs its setup_sim.py copy before lifting; T-6033
    (worldwide exclaves) plan later; T-6047 after release work.
-9. **Standbys:** world data A local_3cbe29a4-591e-466d-aa8b-e48272282163, B local_326a8e1e-219c-41c3-baad-abc877b7856d
-   (one of them takes over from orch 17); start a replacement on her next turn if list_sessions shows fewer than two.
+9. **Standbys:** B local_326a8e1e-219c-41c3-baad-abc877b7856d, new one local_604b38ef-efce-49ea-abc9-8ba95eb65aa4
+   (started 12-11 by orch 9; names itself A). Old A became orch 9.
 
 ## From trainworld
 Hand-overs from the trainworld orchestrator; delete a line once acted on.

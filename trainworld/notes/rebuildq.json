@@ -3110,7 +3110,18 @@
       "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): one whole-US rebuild carrying the 0.3 state cut (D-US), after the New York trial | waits for the next US rebuild (T-1189's US part, with T-203, T-548 and T-235; her 11-28: airport job fixes ride along, no rebuild of their own)",
       "est_min": 240,
       "need_gb": 2,
-      "note": "full hand-pack chain (docs/adding-a-city-by-hand.md 4-7, T-4876): rebuildq hard-links data/packs into data/work/pre-T1933/packs first; places and merge_cells run via world_run.py step for -I imports; world_run.py join --reseam takes the packs lock, runs the NE corridor solve unit (intercity, cross_everyday, merge_cells, pack_gate --joint), register --market --trips, market_drives, @corridors, freeze and run_commit; notes/T-4876.md"
+      "note": "full hand-pack chain (docs/adding-a-city-by-hand.md 4-7, T-4876): rebuildq hard-links data/packs into data/work/pre-T1933/packs first; places and merge_cells run via world_run.py step for -I imports; world_run.py join --reseam takes the packs lock, runs the NE corridor solve unit (intercity, cross_everyday, merge_cells, pack_gate --joint), register --market --trips, market_drives, @corridors, freeze and run_commit; notes/T-4876.md",
+      "rows": [
+        "bal",
+        "pvd",
+        "nhv",
+        "spf",
+        "bos",
+        "wdc",
+        "phl",
+        "nyc",
+        "wor"
+      ]
     },
     {
       "id": "t4659-ist",
@@ -4743,7 +4754,7 @@
         "--rows",
         "dek,hyd",
         "--rebuild",
-        "T-3033",
+        "T-5059",
         "--jobs",
         "{cores}",
         "--port",
@@ -4760,7 +4771,8 @@
         "t3033-in-k2-w3"
       ],
       "est_min": 60,
-      "note": "dek takes back what nlg, mhb and miy leave; hyd's first build (wave 1) was cut by smt's old outline, which held 83% of Shamirpet; exit 3 names the restore.py undo; run it straight after wave 3, no publish between (Shamirpet is in no zone until it ends)"
+      "note": "dek takes back what nlg, mhb and miy leave; hyd's first build (wave 1) was cut by smt's old outline, which held 83% of Shamirpet; exit 3 names the restore.py undo; run it straight after wave 3, no publish between (Shamirpet is in no zone until it ends)",
+      "again_after": "t3033-in-k2-w1"
     },
     {
       "id": "t3754-relax",
@@ -5734,7 +5746,10 @@
       "est_min": 140,
       "need_gb": 1.5,
       "note": "hand tier 0 pack (plan status built, so --rebuild refuses it); jobs short near ICN: 83.3k against AIRPORT_STAFF 94,000 (10.7k today; 59.3k at 800/Mpax); rebuildq hard-links data/packs into data/work/pre-T4876/packs first; world_run.py join --reseam takes the packs lock, runs Korea's solve unit, market, drives, corridors, freeze and run_commit; notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 24 (group, members); 23 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 24 (group, members); 23 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)",
+      "rows": [
+        "seo"
+      ]
     },
     {
       "id": "t4876-riy-sa",
@@ -6168,7 +6183,8 @@
       "est_min": 150,
       "need_gb": 1.5,
       "note": "jobs short of the staff figure near the airport: 11,044 (before, packs today: DLM 1004/4510; BJV 1273/3245; COV 621/4347; GZT 616/2455); notes/T-4876.md",
-      "hold": "rides t4562-ankara, which rebuilds every Turkish row (bdm, tsu, gai among them) on today's code with no replan (zone-turkey 11-30), so built now they would be built twice"
+      "hold": "rides t4562-ankara, which rebuilds every Turkish row (bdm, tsu, gai among them) on today's code with no replan (zone-turkey 11-30), so built now they would be built twice",
+      "folded_into": "t4562-ankara"
     },
     {
       "id": "t4562-ankara",
@@ -6197,7 +6213,81 @@
       "backup": false,
       "est_min": 240,
       "note": "replaces T-2296's replan (zone-turkey 11-30: no Turkey replan, notes/zone-maps.md); the script backs up (T4562 pre) and claims cores itself; zonediff's Turkey page draws it; Anita approved 11-30",
-      "hold": "orchestrator: fill -SimDir with a sim copy (setup_sim.py <folder> make) before lifting (Anita approved Turkey 11-30); notes/T-4562.md"
+      "hold": "orchestrator: fill -SimDir with a sim copy (setup_sim.py <folder> make) before lifting (Anita approved Turkey 11-30); notes/T-4562.md",
+      "rows": [
+        "aay",
+        "adm",
+        "adp",
+        "afy",
+        "agm",
+        "akd",
+        "aks",
+        "ank",
+        "anl",
+        "ate",
+        "atk",
+        "ato",
+        "bdm",
+        "bfr",
+        "blm",
+        "bnz",
+        "btm",
+        "bur",
+        "cnk",
+        "cnm",
+        "cok",
+        "dir",
+        "duz",
+        "dve",
+        "edi",
+        "efe",
+        "elz",
+        "erg",
+        "gai",
+        "ilk",
+        "ino",
+        "ipe",
+        "isn",
+        "isr",
+        "ist",
+        "izm",
+        "kce",
+        "kik",
+        "kmn",
+        "kon",
+        "kpk",
+        "ksa",
+        "kse",
+        "kuy",
+        "kys",
+        "kzl",
+        "msm",
+        "nix",
+        "odu",
+        "ons",
+        "orh",
+        "osi",
+        "pld",
+        "plt",
+        "pmu",
+        "sey",
+        "slh",
+        "slr",
+        "sly",
+        "spx",
+        "srz",
+        "sva",
+        "sve",
+        "syi",
+        "tba",
+        "tom",
+        "tsu",
+        "usa",
+        "yae",
+        "yes",
+        "yum",
+        "yun"
+      ]
     },
     {
       "id": "t4876-pra-cz",
@@ -6507,7 +6597,8 @@
       "est_min": 110,
       "need_gb": 3.5,
       "note": "jobs short of the staff figure near the airport: 6,142 (before, packs today: CXR 1858/8000); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 93 (group, members); 92 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 93 (group, members); 92 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)",
+      "folded_into": "t4823-vn"
     },
     {
       "id": "t4876-gra",
