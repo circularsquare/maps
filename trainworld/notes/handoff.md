@@ -8,7 +8,12 @@ Running, one line per worker (stage), 22:10:
 - t6080 (Neon, T-6080 landing 2: arrows + copy-when-laid): Opus review FAIL (artifacts/trainworld/claude-reviews/t6080-review.md); resumed to fix findings 1, 2, 5, 6, the string 'runs both ways', and finding 3 by notes/T-6080-design3.md (Network::carried_ways; also covers T-6108's L1 shapes: t5186 part 2 quad, 3+ off a reversed double). Then a second Opus look at what changed, and land. Ack a-2026-12-10-24 (copy rule) filed.
 - t6081 (Neon, T-6081 L2 quad rejoin): Code-written review FAIL (artifacts/trainworld/claude-reviews/t6081-code-written.md: pointer can't pick the window, T-5186 zip lost at non-loose nodes, no badge on 2+ opposite joins). Design round running (Opus helper design-t6081, writes the top of notes/T-6081-plan.md); then resume t6081 with it (a failed approach: no code run before the design).
 - t5862 (Neon, T-5862 landing B, delete slot stations): started 21:18; Opus review at Code written.
-- T-6108 plan written (two landings; L1 folded into T-6080's design3), Neon check running -> notes/T-6108-check.md; commit plan + check, then Up next once T-6080 lands.
+- t6080: fix round done (r-a1c60356, 1195 tests pass); second Opus review running (artifacts/trainworld/claude-reviews/t6080-review2.md): watch its verdict on the saved pre-batch bundle_ways copy in reroute.rs and the changed Shape 2a/2b expectations.
+- t6081: building the design round; answered its crossover-single question (Option A, as part of the invariant).
+- t5862: Opus PASS, fixing findings 1-4, then full tests and landing.
+- Planners running: T-6111 (ghost X links, P1; confirm on her helsinki-day-105 save), T-5881 L1 (one Rail), T-6115 (per-track carry-on from a station's curve, P1). T-6112 plan done, Neon check running (notes/T-6112-check.md); ask a-2026-12-10-29 (drops her 11-10 T-3136 blueprint width rule) open; T-6116 filed after it.
+- Queued: T-6102 (loop close, P1, diagnosis is the plan, --trivial) first when a track slot frees; T-6107, T-6070 (after T-5862; must use T-6115's per-track rule), T-6108 (after T-6080).
+- Sizing notes for her: notes/T-5881-sizing.md (pulled into 0.5 as T-5881, T-6113, T-6114), notes/T-5489-sizing.md (single-rail track: ~50 landings, 1-2 weeks; her call after 0.5), notes/her-8800-2026-12-10-evening.md (her six reports), notes/T-5880-quad-branch-question.md.
 - t5779: world data's.
 - Landed tonight by orchestrator 20: T-5687, T-6092 (cores.py by hand, 34cef941e), T-6104, T-6109. T-5537 closed (last stage). T-5900 closed: her 12-10 22:00 "lets skip it" (no 0.4.7.3; built backport kept in tree t5900 until 0.5 ships, then release the tree).
 
