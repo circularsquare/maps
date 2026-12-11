@@ -13,7 +13,11 @@ Older history: git log of this file.
   join and market on 4 cores (36.6 and 40.2 before).
 - T-5933 landed 00:15 (dab7d95f3); t5933-move ran 00:16 (live res9 1,530 files, pairs 424, 0 left in data/work).
   Left (T-5933 open): closure deletes the guard in built_dirs.py and notes/T-5933/move.py; Russia's solve_region job.
-- world_cores 6 since 00:18. t4823-th and t4823-vn (night only) held until Russia's census rebuild ends (her "tonight").
+- world_cores 6 since 00:18. Her 12-11: no night rule. Every job "when": "any"; t4823-th and t4823-vn run after t2297-ru.
+- t6125 (T-6125, Neon, started 00:40): deletes the night rule from rebuildq.py. Opus: land; resumed for 4 small
+  cleanups (check() no longer exempts "when"). Landing, between queue jobs: rebuildq stop, wait for the job's end,
+  strip every "when" key from notes/rebuildq.json, land, make the DECISIONS 2026-11-28 (T-4655) rewrite its report
+  gives, restart the runner (the old process keeps the old code until restarted).
 - 00:18 t3033-ru-w1 (Dagestan wave 1) running; look at 5 min and 2 h.
 - t5933 (T-5933, Neon, started 21:59): res-9 and pair files to data/built/. Reported 22:4x (r-53a0ac64: 280 tests ok,
   move.py --dry clean). Opus review: fix then land (artifacts/trainworld/t5933/opus-review.md); findings 1-4 fixed

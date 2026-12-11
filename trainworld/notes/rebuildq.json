@@ -40,7 +40,6 @@
       "writes": [
         "packs"
       ],
-      "when": "any",
       "est_min": 120,
       "note": "the ferry cells' hash is part of the recipe, so landing T-2426 makes any join's market_drives step re-search every place: run soon after landing; fetches the ferry list again from QLever (about 28 MB), no Overpass call; known error: Sochi coast hydrofoils count as car ferries (2-5% off drives via Abkhazia); notes/T-2426.md; T-5725 12-07: failed 15:43 only on the slope tif (slope60.npy was gone); slope60.npy is back in data/built/market_drives. Runs before t5725-es-market: the drives cache went in the wipe, so this re-searches every place (about 120 min), longer than a join's 60 min drives step (DRIVES_S)"
     },
@@ -66,7 +65,6 @@
         "registry"
       ],
       "locks": "own",
-      "when": "any",
       "after": [
         "t2426-ferries"
       ],
@@ -99,7 +97,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 60,
       "need_gb": 0.5,
       "note": "jobs short of the staff figure near the airport: 3,576 (before, packs today: ECN 297/3874); notes/T-4876.md; hold lifted 12-08 06:35 (maps-a4): the PH chain proved a row build, gate, join and freeze, and state.pkl is checked"
@@ -118,7 +115,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [],
       "est_min": 1,
       "note": "idempotent; notes/T-5718.md \"Left: Basco\"; waits for the plan lock itself if lifted early; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
@@ -150,7 +146,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-ph-plan"
       ],
@@ -171,7 +166,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [],
       "est_min": 1,
       "note": "maps-a4 12-08 01:55 from artifacts/trainworld/review/ph-build-sjt-2026-12-08.md: t4686-ph-build gated 94 of 97 rows and parked these three on thresholds that do not fit them, not data faults; idempotent; waits for the plan lock itself"
@@ -201,7 +195,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t4686-ph-relax"
       ],
@@ -231,7 +224,6 @@
         "registry"
       ],
       "locks": "own",
-      "when": "any",
       "after": [
         "t4686-ph-rest"
       ],
@@ -266,7 +258,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 20,
       "asked": {
         "on": "2026-12-07",
@@ -300,7 +291,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "need_gb": 2,
       "est_min": 180,
       "note": "world data orchs 12-08 22:55: hold lifted (T-5883/5888/5889 landed a95a3b560); 171 rows marked gated from batch 20261208-175406; pep added (rebuilt by t5657-pep first); urb built, gated by this run; gated rows go straight to the join. | maps-92 12-08 17:55: hold lifted, T-5812 landed 695b8f9f9 (the change since the 16:40 fault: page open shares the 240 s budget, one retry). Flags checked: no --rebuild (157 built rows are gated, not rebuilt; 14 planned rows build); --retry-unchanged retries yek (its park was the browser flake T-5812 fixes); iss and okt taken out of --rows (data parks, top_zone_jobs_share 0.24/0.22: unchanged, they would park again), carried. | T-5657 maps-92 12-08 17:30: try 2 (10:22-16:40) faulted on the gate's 30 s page.goto (all 20 rows of regions 2-3 and mcu); try 3 (17:06) started unchanged with --rebuild, stopped 17:29 before any build and undone (restore.py T5657 20261208-170630). --rebuild dropped: 157 rows built, 14 planned, yek/iss/okt parked; the next run gates the built rows, builds the 14 and joins. | T-5657 maps-a4 12-08: RETRY 07:45: try 1 (05:29-07:23) stopped after 5 parks (mos yek sar spl keo: a sliver line from a GEOS difference, fixed in ec2d8c1c4; all 5 outlines build now); 11 rows built, kept; when night -> any since Russia sits unregistered in master until this lands (the day rule still waits for 6 free cores); first try's undo: restore.py T5657 20261208-052924; one run for mos-ru's res-9 gap (173 members, none with a res-9 copy since the 13:50 wipe, so the join needs them all) + khd as the 174th; the plan edit is already in world_plan.json (khd has 11 units incl. the 3 Kuril districts), so no plan job first; --rebuild backs up RU and the fixed neighbours first (pre-T5657), exit 3 names the restore.py undo; also does the work of t4876-mos-ru (nov,mos,prz,tye,mrs,sar), t3033-ru-k2-w1 (krs, planned, builds before uzh in plan order) and t3033-ru-k2-w2 (uzh); replaces those three and the held t5657-kurils-khd; NOT folded: t2297-ru(-plan) and t3033-ru-plan/w1/w2 (wait on Anita); downloads 10 Russian Geofabrik extracts; water mask 50 m for khd (~1.5-2 GB) | maps-a4 12-08 02:55: replaces t5657-kurils-khd, t4876-mos-ru, t3033-ru-k2-w1, t3033-ru-k2-w2 (held as folded); t2297-ru and t3033-ru-w1/w2 wait on Anita (changes map, Dagestan exclaves) and stay out.",
@@ -326,7 +316,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [
         "t5657-ru"
       ],
@@ -358,7 +347,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t4686-ang-relax"
       ],
@@ -388,7 +376,6 @@
         "registry"
       ],
       "locks": "own",
-      "when": "any",
       "after": [
         "t4686-ang-gate"
       ],
@@ -421,7 +408,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t4647-uz-plan"
       ],
@@ -453,7 +439,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 15,
       "note": "parked rows keep their pack and re-gate directly (T-5931); its CBD's 0.2009 passes since the limit moved (her 12-10); t2108-nz ended failed only on weg's park (5 rows shipped, synced 632cb95c4), so no after"
     },
@@ -480,7 +465,6 @@
         "registry"
       ],
       "locks": "own",
-      "when": "any",
       "after": [
         "t2108-weg-gate"
       ],
@@ -513,7 +497,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t4823-th-plan",
         "t4656-ma",
@@ -548,7 +531,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t4823-vn-plan",
         "t4656-ma",
@@ -566,7 +548,6 @@
       "task": "T-4686",
       "what": "successors for PH's retired zone ids (zone_successors.py --spec), so saves naming them load",
       "kind": "rebuild",
-      "when": "any",
       "cmd": [
         "{py}",
         "-I",
@@ -588,7 +569,6 @@
       "task": "T-4686",
       "what": "successors for AU's retired zone ids (zone_successors.py --spec), so saves naming them load",
       "kind": "rebuild",
-      "when": "any",
       "cmd": [
         "{py}",
         "-I",
@@ -622,7 +602,6 @@
       "writes": [
         "packs"
       ],
-      "when": "any",
       "est_min": 120,
       "note": "first in the queue on purpose: the new recipe (v10) makes a join's market_drives step re-search every place (5,027) inside its own time limit, so no join should run before this does; replaces data/packs/market-drives.bin; measured tables: about 75 pairs change in the Plata tile, 17 in the New York tile (Norfolk +2.3% minutes at most); notes/T-3532.md"
     },
@@ -693,7 +672,6 @@
         "registry"
       ],
       "locks": "own",
-      "when": "any",
       "need_gb": 4,
       "est_min": 180,
       "note": "replaces t4405-tyo (her 12-07 Izu/Bonins ask); tyo ships with its own gravity alone (no cross-pack commutes) until jp-all's join; check gravity.decay_pow 1.0, decay_km 10, no decay_flat_km in data/packs/tyo.json; notes/T-5548.md K"
@@ -724,7 +702,6 @@
       "writes": [
         "osm"
       ],
-      "when": "any",
       "need_gb": 6,
       "after": [
         "jp-test"
@@ -747,7 +724,6 @@
         "registry"
       ],
       "locks": "own",
-      "when": "any",
       "need_gb": 4,
       "after": [
         "jp-prep"
@@ -1158,7 +1134,6 @@
         "registry"
       ],
       "locks": "own",
-      "when": "any",
       "need_gb": 4,
       "after": [
         "jp-b1"
@@ -1569,7 +1544,6 @@
         "registry"
       ],
       "locks": "own",
-      "when": "any",
       "need_gb": 4,
       "after": [
         "jp-b2"
@@ -1980,7 +1954,6 @@
         "registry"
       ],
       "locks": "own",
-      "when": "any",
       "need_gb": 4,
       "after": [
         "jp-b3"
@@ -2391,7 +2364,6 @@
         "registry"
       ],
       "locks": "own",
-      "when": "any",
       "need_gb": 4,
       "after": [
         "jp-b4"
@@ -2802,7 +2774,6 @@
         "registry"
       ],
       "locks": "own",
-      "when": "any",
       "need_gb": 4,
       "after": [
         "jp-b5"
@@ -2844,7 +2815,6 @@
       "writes": [
         "packs"
       ],
-      "when": "any",
       "est_min": 120,
       "note": "the ferry list is part of the recipe, so landing T-4710 makes any join's market_drives step re-search all 5,027 places inside its limit: run this soon after landing; fetches car_ferries.tsv again (QLever, qlever.dev) and car_ferries_extra.json (Overpass); notes/T-4710.md"
     },
@@ -2947,7 +2917,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t1988-after"
       ],
@@ -2980,7 +2949,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 100,
       "note": "the join solves all of gud-mx (105 packs, the US neighbours fixed), so one row is enough; the rebuild backs up MX and the US packs it touches. US homes' outings into Mexico (the US units' cross_everyday) take 0.08 at the next US join or light pass cross step"
     },
@@ -3139,7 +3107,6 @@
         "registry"
       ],
       "locks": "own",
-      "when": "any",
       "hold": "T-5548 (maps-a4 12-08 09:35, plan section 4): one whole-US rebuild carrying the 0.3 state cut (D-US), after the New York trial | waits for the next US rebuild (T-1189's US part, with T-203, T-548 and T-235; her 11-28: airport job fixes ride along, no rebuild of their own)",
       "est_min": 240,
       "need_gb": 2,
@@ -3171,7 +3138,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3501-air"
       ],
@@ -3205,7 +3171,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3501-air"
       ],
@@ -3220,7 +3185,6 @@
       },
       "task": "T-5056",
       "kind": "rebuild",
-      "when": "any",
       "what": "her 11-30 fixes to PH's new zones (plan edit): Zamboanga, Ipil (incl. Salug and Godod), Iloilo's four zones and Bicol's five back to today's units; Talakag to Cagayan de Oro; Tagoloan into Gingoog; Lubang into Calapan, Floridablanca into Angeles, Calayan into Basco, Claveria into Masbate, Sarangani into Malita",
       "cmd": [
         "{py}",
@@ -3269,7 +3233,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3501-air"
       ],
@@ -3292,7 +3255,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [],
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
@@ -3313,7 +3275,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [],
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
@@ -3334,7 +3295,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [],
       "est_min": 2,
       "note": "dry-run 12-07: people and units unchanged; sets the three rows planned; notes/T-5609.md"
@@ -3363,7 +3323,6 @@
         "registry"
       ],
       "locks": "own",
-      "when": "any",
       "est_min": 45,
       "note": "world data orch 23, 12-10 11:00: the NZ join's every-row market step rewrote market rows, not Japan's zone files (no tw_beta on disk); afterwards the Saturday / Sunday / average-day check on a resort-town pack (notes/T-6048.md)"
     },
@@ -3395,7 +3354,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 90,
       "need_gb": 0.6
     },
@@ -3415,7 +3373,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [],
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
@@ -3446,7 +3403,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t4656-kw-plan"
       ],
@@ -3479,7 +3435,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t4656-kw"
       ],
@@ -3502,7 +3457,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [],
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
@@ -3533,7 +3487,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t4656-qa-plan"
       ],
@@ -3556,7 +3509,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [
         "t4659-es"
       ],
@@ -3589,7 +3541,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t4656-ma-plan"
       ],
@@ -3612,7 +3563,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [],
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
@@ -3643,7 +3593,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t4823-kg-plan"
       ],
@@ -3666,7 +3615,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [],
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
@@ -3687,7 +3635,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [],
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
@@ -3718,14 +3665,12 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 60,
       "note": "a dry joint solve of bse,jer,nbl,heb,ram,tel,hif is in notes/T-2984.md; the join solves the group, so a rebuild of two rows is enough"
     },
     {
       "task": "T-4686",
       "kind": "rebuild",
-      "when": "any",
       "id": "t4686-ph-keep",
       "asked": {
         "on": "2026-11-29",
@@ -3749,7 +3694,6 @@
     {
       "task": "T-4686",
       "kind": "rebuild",
-      "when": "any",
       "id": "t4686-ph-replan",
       "asked": {
         "on": "2026-11-29",
@@ -3778,7 +3722,6 @@
     {
       "task": "T-4686",
       "kind": "rebuild",
-      "when": "any",
       "id": "t4686-ph-retire",
       "asked": {
         "on": "2026-11-29",
@@ -3809,7 +3752,6 @@
     {
       "task": "T-4686",
       "kind": "rebuild",
-      "when": "any",
       "id": "t4686-au-replan",
       "what": "AU zones replanned on ground distances (world_plan zones --replan; drawn rows kept)",
       "cmd": [
@@ -3834,7 +3776,6 @@
     {
       "task": "T-4686",
       "kind": "rebuild",
-      "when": "any",
       "id": "t4686-au-shape",
       "asked": {
         "on": "2026-11-29",
@@ -3863,7 +3804,6 @@
     {
       "task": "T-4686",
       "kind": "rebuild",
-      "when": "any",
       "id": "t4686-au-retire",
       "what": "AU's replan and shape edit checked against the dry run, then its 6 old rows retired (unregistered, files to data/work/pre-T4686/retired/) and zone-names.json set",
       "cmd": [
@@ -3903,7 +3843,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [
         "t3501-air"
       ],
@@ -3936,7 +3875,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-sa-plan"
       ],
@@ -3970,7 +3908,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-sa-w1"
       ],
@@ -3993,7 +3930,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [
         "t3501-air"
       ],
@@ -4027,7 +3963,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-ru-plan"
       ],
@@ -4061,7 +3996,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-ru-w1"
       ],
@@ -4095,7 +4029,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-ru-w1b"
       ],
@@ -4119,7 +4052,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [
         "t3501-air",
         "t4659-cn"
@@ -4153,7 +4085,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-cn-plan"
       ],
@@ -4188,7 +4119,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-cn-w1"
       ],
@@ -4222,7 +4152,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-cn-w2"
       ],
@@ -4256,7 +4185,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-cn-k2-w1"
       ],
@@ -4279,7 +4207,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [
         "t3501-air"
       ],
@@ -4312,7 +4239,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-id-plan"
       ],
@@ -4346,7 +4272,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-id-w1"
       ],
@@ -4369,7 +4294,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [
         "t3033-id-w2"
       ],
@@ -4402,7 +4326,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3434-id-plan"
       ],
@@ -4425,7 +4348,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [
         "t3501-air"
       ],
@@ -4458,7 +4380,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-in-plan"
       ],
@@ -4492,7 +4413,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-in-w1"
       ],
@@ -4515,7 +4435,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [
         "t3501-air"
       ],
@@ -4548,7 +4467,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-pk-plan"
       ],
@@ -4582,7 +4500,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-pk-w1"
       ],
@@ -4605,7 +4522,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [
         "t3501-air",
         "t4686-ph-retire"
@@ -4629,7 +4545,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [
         "t3501-air",
         "jp-join"
@@ -4658,7 +4573,6 @@
       ],
       "locks": "packs",
       "backup": true,
-      "when": "any",
       "after": [
         "t3033-bd-plan"
       ],
@@ -4691,7 +4605,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-bd-w1"
       ],
@@ -4714,7 +4627,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [
         "t3033-in-w2"
       ],
@@ -4747,7 +4659,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t5059-in-plan"
       ],
@@ -4780,7 +4691,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-in-k2-w1"
       ],
@@ -4813,7 +4723,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-in-k2-w2"
       ],
@@ -4846,7 +4755,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3033-in-k2-w3"
       ],
@@ -4930,7 +4838,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 300,
       "note": "world_run backs up CN,IN,KP,LA,MM,MN,RU,TH,TW,VN itself (1955 packs, about 7 GB, into data/work/pre-T1765/); exit 3 names restore.py",
       "need_gb": 7,
@@ -4941,7 +4848,6 @@
       "task": "T-1375",
       "what": "Canada's zones replanned (Fraser Valley one zone, Whistler arm to Vancouver; ~30 rows regrouped by rules since T-1239)",
       "kind": "country",
-      "when": "any",
       "cmd": [
         "{py}",
         "-I",
@@ -4975,7 +4881,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [
         "t1375-ca-replan"
       ],
@@ -5005,7 +4910,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [
         "t1375-ca-replan"
       ],
@@ -5028,7 +4932,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [
         "t3033-id-w2"
       ],
@@ -5061,7 +4964,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t2106-id-sumatra-plan"
       ],
@@ -5084,7 +4986,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [
         "t2106-id-sumatra"
       ],
@@ -5117,7 +5018,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t2106-id-java-plan"
       ],
@@ -5140,7 +5040,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [
         "t2106-id-java"
       ],
@@ -5173,7 +5072,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t2106-id-east-plan"
       ],
@@ -5196,7 +5094,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [
         "t4686-ph-join"
       ],
@@ -5230,7 +5127,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t2106-ph-plan"
       ],
@@ -5310,7 +5206,6 @@
       ],
       "locks": "own",
       "backup": true,
-      "when": "any",
       "after": [
         "t1193-dry"
       ],
@@ -5342,7 +5237,6 @@
       ],
       "locks": "own",
       "backup": true,
-      "when": "any",
       "after": [
         "t1193-in"
       ],
@@ -5366,7 +5260,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them",
       "after": [
@@ -5399,7 +5292,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t2107-kh-plan"
       ],
@@ -5487,7 +5379,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 480,
       "note": "lifted 12-07 22:40 (maps-a4): state.pkl rebuilt 22:01 and checked, BRA has 0 missing unit ids (artifacts/trainworld/review/state-pkl-check-2026-12-07.md); was held: T-5725 12-07 (maps-17 subagent): BRA builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md); sao added to --rows (the only Brazil member not rebuilt) | sao is not a plan row and keeps the OD 2017 survey. Caches are built (data/raw/tier0/brazil/rais_2025_cep.npz, cnefe_cep_cells.npz), so no download. T-2437 took 12 h for 177 rows from scratch; the relaxed gate figures of T-2437 (drive factor, one-town shares) should hold, brazil.py check on 10 rows stays inside the gate. world_run plan --rebuild T-3747 was not seen to finish (it waited, likely on the packs lock): run plan first T-4366: tbt (Tabatinga) takes a new centre from notes/T-4366/origins-br.json (its old one lay in Leticia's zone, lex); if tbt is rebuilt before this job, run it with --rows tbt --rebuild T-4366 --origins that file."
     },
@@ -5517,7 +5408,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3501-air"
       ],
@@ -5551,7 +5441,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "jp-join"
       ],
@@ -5566,7 +5455,6 @@
       "id": "t5056-pe-keep",
       "task": "T-5056",
       "kind": "rebuild",
-      "when": "any",
       "what": "Huamanga (hma) marked as drawn, units and status unchanged, so Peru's replan keeps it as today (her 11-30)",
       "cmd": [
         "{py}",
@@ -5587,7 +5475,6 @@
       "task": "T-4687",
       "what": "Peru's zones replanned with the mountain gate: 7 new rows for 8 old (Canete leaves Huancayo, Viru joins Santa, Tarma joins Huancayo, Jaen joins Utcubamba, Chota joins Cajamarca); Huamanga kept as shipped (t5056-pe-keep), so Caylloma and La Convencion stay too",
       "kind": "country",
-      "when": "any",
       "cmd": [
         "{py}",
         "-I",
@@ -5612,7 +5499,6 @@
       "task": "T-4687",
       "what": "Peru's replanned zone rows built, joined and frozen, then the retired ids' successors for old saves",
       "kind": "country",
-      "when": "any",
       "cmd": [
         "{py}",
         "-I",
@@ -5665,7 +5551,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "hold": "lands with T-4703: the MNG rule and ALONE_MIN in world_plan.py, and yeb's name in zone-names.json, must be in the main tree first",
       "est_min": 10,
       "note": "dry run 11-29 (notes/T-4703.md): 2 new rows, bdy Baruun-Urt 30,426 (5 soums, origin 113.2788,46.6801) and yeb Yeso'nbulag 18,051 (2 soums, origin 96.2546,46.3728; zone-names.json names it Altai); check the log names those two ids, else move yeb's zone-names entry to the new id"
@@ -5696,7 +5581,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t4703-mn-plan"
       ],
@@ -5736,7 +5620,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 120,
       "note": "both centres lay in a neighbour's outline (mwh in meu's, mso in hpa's across the Moei), so the gate's jump to the centre would fail; about 1 core-min a build; exit 3 names the restore.py undo; Tabatinga (tbt) takes its centre through t3747-br; notes/T-4366.md",
       "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 67, 1, 196 (group, members); 261 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
@@ -5846,7 +5729,6 @@
         "registry"
       ],
       "locks": "own",
-      "when": "any",
       "est_min": 140,
       "need_gb": 1.5,
       "note": "hand tier 0 pack (plan status built, so --rebuild refuses it); jobs short near ICN: 83.3k against AIRPORT_STAFF 94,000 (10.7k today; 59.3k at 800/Mpax); rebuildq hard-links data/packs into data/work/pre-T4876/packs first; world_run.py join --reseam takes the packs lock, runs Korea's solve unit, market, drives, corridors, freeze and run_commit; notes/T-4876.md",
@@ -5878,7 +5760,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 100,
       "need_gb": 0.8,
       "note": "jobs short of the staff figure near the airport: 32,141 (before, packs today: RUH 5937/30080; DMM 2242/10240); notes/T-4876.md",
@@ -5910,7 +5791,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 100,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 29,316 (before, packs today: XIY 11865/38828; UYN 132/2485); notes/T-4876.md",
@@ -5942,7 +5822,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 105,
       "need_gb": 5.8,
       "note": "jobs short of the staff figure near the airport: 26,870 (before, packs today: KMG 16708/39765; LJG 3091/6905); notes/T-4876.md",
@@ -5974,7 +5853,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 120,
       "need_gb": 1.4,
       "note": "jobs short of the staff figure near the airport: 25,644 (before, packs today: MXP 7620/25108; VCE 1325/9480); notes/T-4876.md",
@@ -6006,7 +5884,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 105,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 21,092 (before, packs today: WUH 4565/25071; SHS 415/1001); notes/T-4876.md",
@@ -6038,7 +5915,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 120,
       "need_gb": 0.9,
       "note": "jobs short of the staff figure near the airport: 20,469 (before, packs today: ATH 5310/20459; RHO 710/4434; CHQ 791/2387); notes/T-4876.md",
@@ -6070,7 +5946,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 145,
       "need_gb": 1,
       "note": "jobs short of the staff figure near the airport: 19,441 (before, packs today: ARN 6230/20514; GOT 2418/5337; NYO 452/1837; MMX 727/1580); notes/T-4876.md",
@@ -6102,7 +5977,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 115,
       "need_gb": 2.8,
       "note": "jobs short of the staff figure near the airport: 18,873 (before, packs today: YVR 4354/21531; YHZ 1410/3105); notes/T-4876.md",
@@ -6134,7 +6008,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 275,
       "need_gb": 4.9,
       "note": "jobs short of the staff figure near the airport: 18,071 (before, packs today: OVB 929/7744; DME 4825/11088; VVO 836/2608; TJM 597/2208; MMK 252/1128; GSV 117/851); notes/T-4876.md",
@@ -6166,7 +6039,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 125,
       "need_gb": 0.6,
       "note": "jobs short of the staff figure near the airport: 16,027 (before, packs today: HRG 1255/9140; RMF 254/2254; SSH 1096/7237); notes/T-4876.md",
@@ -6198,7 +6070,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 70,
       "need_gb": 1.4,
       "note": "jobs short of the staff figure near the airport: 13,236 (before, packs today: OSL 9638/22874); notes/T-4876.md",
@@ -6230,7 +6101,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 95,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 11,787 (before, packs today: LHW 3085/14188; DNH 345/1028); notes/T-4876.md",
@@ -6262,7 +6132,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 70,
       "need_gb": 3.7,
       "note": "jobs short of the staff figure near the airport: 11,186 (before, packs today: CGQ 3021/14207); notes/T-4876.md",
@@ -6294,7 +6163,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 150,
       "need_gb": 1.5,
       "note": "jobs short of the staff figure near the airport: 11,044 (before, packs today: DLM 1004/4510; BJV 1273/3245; COV 621/4347; GZT 616/2455); notes/T-4876.md",
@@ -6325,7 +6193,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 240,
       "note": "replaces T-2296's replan (zone-turkey 11-30: no Turkey replan, notes/zone-maps.md); the script backs up (T4562 pre) and claims cores itself; zonediff's Turkey page draws it; Anita approved 11-30",
       "hold": "orchestrator: fill -SimDir with a sim copy (setup_sim.py <folder> make) before lifting (Anita approved Turkey 11-30); notes/T-4562.md"
@@ -6356,7 +6223,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 70,
       "need_gb": 1,
       "note": "jobs short of the staff figure near the airport: 10,533 (before, packs today: PRG 3667/14200); notes/T-4876.md",
@@ -6388,7 +6254,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 130,
       "need_gb": 3.9,
       "note": "jobs short of the staff figure near the airport: 9,918 (before, packs today: ALA 4252/9141; NQZ 2358/6652; SCO 88/824); notes/T-4876.md",
@@ -6420,7 +6285,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 75,
       "need_gb": 1,
       "note": "jobs short of the staff figure near the airport: 8,960 (before, packs today: OTP 4641/13601); notes/T-4876.md",
@@ -6452,7 +6316,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 120,
       "need_gb": 1,
       "note": "jobs short of the staff figure near the airport: 8,500 (before, packs today: BRS 2013/7168; BFS 1678/5023); notes/T-4876.md",
@@ -6484,7 +6347,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 90,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 8,495 (before, packs today: SJW 1117/9611); notes/T-4876.md",
@@ -6516,7 +6378,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 85,
       "need_gb": 3.1,
       "note": "jobs short of the staff figure near the airport: 7,314 (before, packs today: ZUH 3289/10602); notes/T-4876.md",
@@ -6548,7 +6409,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 80,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 7,179 (before, packs today: KHN 2370/9549); notes/T-4876.md",
@@ -6580,7 +6440,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 65,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 7,144 (before, packs today: INC 745/7888); notes/T-4876.md",
@@ -6612,7 +6471,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 115,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 6,216 (before, packs today: YNT 1101/6429; DOY 153/1041); notes/T-4876.md",
@@ -6644,7 +6502,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 110,
       "need_gb": 3.5,
       "note": "jobs short of the staff figure near the airport: 6,142 (before, packs today: CXR 1858/8000); notes/T-4876.md",
@@ -6676,7 +6533,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 65,
       "need_gb": 0.6,
       "note": "jobs short of the staff figure near the airport: 4,393 (before, packs today: FUE 1116/5510); notes/T-4876.md",
@@ -6708,7 +6564,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 95,
       "need_gb": 2.5,
       "note": "jobs short of the staff figure near the airport: 3,332 (before, packs today: GOX 970/4301); notes/T-4876.md",
@@ -6740,7 +6595,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 135,
       "need_gb": 1.2,
       "note": "jobs short of the staff figure near the airport: 3,176 (before, packs today: SCQ 807/2323; OVD 567/1641; RMU 287/873); notes/T-4876.md",
@@ -6772,7 +6626,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 75,
       "need_gb": 0.7,
       "note": "jobs short of the staff figure near the airport: 2,974 (before, packs today: UIO 1056/4030); notes/T-4876.md",
@@ -6804,7 +6657,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 100,
       "need_gb": 3.7,
       "note": "jobs short of the staff figure near the airport: 2,714 (before, packs today: DSN 725/2561; XIL 71/949); notes/T-4876.md",
@@ -6836,7 +6688,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 85,
       "need_gb": 2,
       "note": "jobs short of the staff figure near the airport: 2,156 (before, packs today: KTW 2082/4238); notes/T-4876.md",
@@ -6868,7 +6719,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 100,
       "need_gb": 0.7,
       "note": "jobs short of the staff figure near the airport: 2,021 (before, packs today: DJE 495/1575; NBE 222/1163); notes/T-4876.md",
@@ -6900,7 +6750,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 110,
       "need_gb": 2.2,
       "note": "jobs short of the staff figure near the airport: 2,000 (before, packs today: BRC 52/1248; IGR 67/871); notes/T-4876.md",
@@ -6932,7 +6781,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 100,
       "need_gb": 0.9,
       "note": "jobs short of the staff figure near the airport: 1,917 (before, packs today: ANF 225/1522; IQQ 337/957); notes/T-4876.md",
@@ -6964,7 +6812,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 65,
       "need_gb": 0.6,
       "note": "jobs short of the staff figure near the airport: 1,848 (before, packs today: PRN 1418/3266); notes/T-4876.md",
@@ -6996,7 +6843,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 70,
       "need_gb": 0.8,
       "note": "jobs short of the staff figure near the airport: 1,653 (before, packs today: DBV 664/2317); notes/T-4876.md",
@@ -7028,7 +6874,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 105,
       "need_gb": 1.3,
       "note": "jobs short of the staff figure near the airport: 1,480 (before, packs today: IFN 25/1505); notes/T-4876.md",
@@ -7060,7 +6905,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 65,
       "need_gb": 0.6,
       "note": "jobs short of the staff figure near the airport: 1,240 (before, packs today: HBA 985/2225); notes/T-4876.md",
@@ -7092,7 +6936,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 70,
       "need_gb": 1,
       "note": "jobs short of the staff figure near the airport: 1,188 (before, packs today: TWU 278/1466); notes/T-4876.md",
@@ -7124,7 +6967,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 65,
       "need_gb": 0.6,
       "note": "jobs short of the staff figure near the airport: 1,094 (before, packs today: ETM 133/1227); notes/T-4876.md",
@@ -7156,7 +6998,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 85,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 973 (before, packs today: YBP 700/1673); notes/T-4876.md",
@@ -7188,7 +7029,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 75,
       "need_gb": 3,
       "note": "jobs short of the staff figure near the airport: 701 (before, packs today: HMI 168/869); notes/T-4876.md",
@@ -7220,7 +7060,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "est_min": 60,
       "need_gb": 1,
       "note": "jobs short of the staff figure near the airport: 639 (before, packs today: BTU 253/891); notes/T-4876.md",
@@ -7243,7 +7082,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "est_min": 5,
       "note": "without --replan, all shipped Ukrainian zone rows stay untouched and only kyi grows by Yasnohorodska (509), Bohdanivska (273), Rovivska (335), Rudnie-Dymerska (250) and Liubymivska (157) (377 km2, 1,524 people; notes/T-3375.md); runs from main tree (needs citybrowser UCDB and writes extents.geojson)"
     },
@@ -7274,7 +7112,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t3375-ua-plan"
       ],
@@ -7299,7 +7136,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [],
       "est_min": 2,
       "note": "sets mun and rse planned; the rebuild job after it takes them",
@@ -7332,7 +7168,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t5571-de-plan"
       ],
@@ -7366,7 +7201,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "after": [
         "t5571-de-w1"
       ],
@@ -7389,7 +7223,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [],
       "est_min": 2,
       "note": "sets dop and ben planned; the two builds after it"
@@ -7405,7 +7238,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "what": "dop built again without the moved unit, then the join and a freeze",
       "cmd": [
         "{py}",
@@ -7439,7 +7271,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "what": "ben built again with the moved unit, then the join and a freeze",
       "cmd": [
         "{py}",
@@ -7477,7 +7308,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [],
       "est_min": 2,
       "note": "sets bdh and var planned; the two builds after it"
@@ -7493,7 +7323,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "what": "bdh built again without the moved unit, then the join and a freeze",
       "cmd": [
         "{py}",
@@ -7527,7 +7356,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "what": "var built again with the moved unit, then the join and a freeze",
       "cmd": [
         "{py}",
@@ -7565,7 +7393,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [],
       "est_min": 2,
       "note": "sets wae and sac planned; the two builds after it"
@@ -7581,7 +7408,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "what": "wae built again without the moved unit, then the join and a freeze",
       "cmd": [
         "{py}",
@@ -7615,7 +7441,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "what": "sac built again with the moved unit, then the join and a freeze",
       "cmd": [
         "{py}",
@@ -7653,7 +7478,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [],
       "est_min": 2,
       "note": "sets txl and isl planned; the two builds after it"
@@ -7669,7 +7493,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "what": "txl built again without the moved unit, then the join and a freeze",
       "cmd": [
         "{py}",
@@ -7703,7 +7526,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "what": "isl built again with the moved unit, then the join and a freeze",
       "cmd": [
         "{py}",
@@ -7741,7 +7563,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [],
       "est_min": 2,
       "note": "retires fii into hef in the plan, sets hef planned",
@@ -7769,7 +7590,6 @@
       ],
       "locks": "packs",
       "backup": true,
-      "when": "any",
       "after": [
         "t5571-cn-hfe-plan"
       ],
@@ -7788,7 +7608,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "what": "hef built again with Feixi (Hefei airport)'s land, then the join and a freeze",
       "cmd": [
         "{py}",
@@ -7826,7 +7645,6 @@
       "writes": [
         "plan"
       ],
-      "when": "any",
       "after": [],
       "est_min": 2,
       "note": "retires knd into phn in the plan, sets phn planned"
@@ -7852,7 +7670,6 @@
       ],
       "locks": "packs",
       "backup": true,
-      "when": "any",
       "after": [
         "t5571-kh-plan"
       ],
@@ -7870,7 +7687,6 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "any",
       "what": "phn built again with Kandal Stueng (Techo airport)'s land, then the join and a freeze",
       "cmd": [
         "{py}",
