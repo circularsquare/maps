@@ -9135,7 +9135,7 @@
    "order": 95,
    "id": "ban",
    "name": "Bangkok",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -9259,27 +9259,37 @@
       "78962969B53970702814040",
       "78962969B57123874810326"
      ]
-    }
+    },
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:52:33",
+    "shipped": "2026-10-29T01:16:17",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 112.1,
-     "stations": 1.0,
-     "places": 3.2,
-     "routes": 618.9,
-     "merge": 1.6,
-     "nocar": 2.0,
-     "everyday": 1.2
+     "build": 119.2,
+     "stations": 15.9,
+     "places": 5.1,
+     "routes": 752.8,
+     "merge": 2.5,
+     "everyday": 2.1
     },
-    "built": "2026-10-28T23:54:57",
+    "built_sha": {
+     "json_sha256": "1936790b68bcf9edb832c69a54941b0d1927989bdcca3fc754477651f4246e43",
+     "bin_sha256": "e688eefc9deaeb3b6d104891918edfd10d587716560d501baf60e4e2542c3873"
+    },
+    "built_on": "9d29e7f1d9bfb4a6",
+    "gated": "2026-12-11T10:01:46",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6000.0"
+      "top_school_cell_pupils 6000.00048828125"
      ]
     },
-    "gated": "2026-10-29T00:20:19",
-    "shipped": "2026-10-29T01:16:17"
+    "gate_sha": {
+     "json_sha256": "1936790b68bcf9edb832c69a54941b0d1927989bdcca3fc754477651f4246e43",
+     "bin_sha256": "e688eefc9deaeb3b6d104891918edfd10d587716560d501baf60e4e2542c3873"
+    }
    }
   },
   {
@@ -113981,7 +113991,7 @@
    "id": "mug",
    "name": "Mueang Chiang Mai",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -114048,24 +114058,34 @@
     "origin_was": [
      98.9687,
      19.7426
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261029-014137",
-    "built": "2026-10-29T01:54:06",
-    "gated": "2026-10-29T02:00:52",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:42:06",
     "shipped": "2026-10-29T02:51:28",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 34.599999999999994,
-     "stations": 1.0,
-     "places": 2.3,
-     "routes": 57.2,
-     "merge": 1.0,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 112.80000000000001,
+     "stations": 9.9,
+     "places": 4.4,
+     "routes": 77.0,
+     "merge": 2.1,
+     "everyday": 1.8
     },
+    "built_sha": {
+     "json_sha256": "dfb3b7a92af9d1a061c314a1e701fc259f42b515e4242a3505db7423a44f69dc",
+     "bin_sha256": "edeba9c215be2570fb578ac021203a666f11ae0ad9e4374b151b5d4f769ee2d6"
+    },
+    "built_on": "3c8790c4f8e1839d",
+    "gated": "2026-12-11T09:51:24",
     "gate": {
      "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "dfb3b7a92af9d1a061c314a1e701fc259f42b515e4242a3505db7423a44f69dc",
+     "bin_sha256": "edeba9c215be2570fb578ac021203a666f11ae0ad9e4374b151b5d4f769ee2d6"
     }
    }
   },
@@ -114074,7 +114094,7 @@
    "id": "muh",
    "name": "Mueang Khon Kaen",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -114157,27 +114177,35 @@
      "Phu Pha Man",
      "Pueai Noi",
      "Wiang Kao"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:41:24",
+    "shipped": "2026-10-29T01:16:18",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 89.4,
-     "stations": 0.9,
-     "places": 1.9,
-     "routes": 97.2,
-     "merge": 1.9,
-     "nocar": 1.8,
-     "everyday": 1.0
+     "build": 104.6,
+     "stations": 8.3,
+     "places": 4.4,
+     "routes": 106.6,
+     "merge": 2.0,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T23:45:53",
+    "built_sha": {
+     "json_sha256": "ef453d8df070c14c82cb5065bd55b782968f105e92e10bd3372ef85311209d05",
+     "bin_sha256": "28f5e6b1683017c379a790c727bda851295079050dfd33d95c45b74ed428b76f"
+    },
+    "built_on": "43496e33855be7cd",
+    "gated": "2026-12-11T09:51:24",
     "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.10149231484283779"
-     ]
+     "warn": []
     },
-    "gated": "2026-10-29T00:20:19",
-    "shipped": "2026-10-29T01:16:18"
+    "gate_sha": {
+     "json_sha256": "ef453d8df070c14c82cb5065bd55b782968f105e92e10bd3372ef85311209d05",
+     "bin_sha256": "28f5e6b1683017c379a790c727bda851295079050dfd33d95c45b74ed428b76f"
+    }
    }
   },
   {
@@ -114185,7 +114213,7 @@
    "id": "mut",
    "name": "Mueang Nakhon Ratchasima",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -114252,25 +114280,35 @@
      "Wang Nam Khiao",
      "Kham Thale So",
      "Chaloem Phra Kiat"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:42:58",
+    "shipped": "2026-10-29T01:16:19",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 109.1,
-     "stations": 1.0,
-     "places": 1.8,
-     "routes": 126.6,
-     "merge": 2.0,
-     "nocar": 1.8,
-     "everyday": 1.1
+     "build": 104.0,
+     "stations": 2.7,
+     "places": 3.2,
+     "routes": 145.4,
+     "merge": 2.2,
+     "everyday": 1.7
     },
-    "built": "2026-10-28T23:46:42",
+    "built_sha": {
+     "json_sha256": "47f79c50482eacbb39de468237eec0ef9b79700675c6b501af123fe452ed9021",
+     "bin_sha256": "f6836effc9f0ce4fdd8a48611a6aacdfade2813a6b1bcb3b48b6de510775518b"
+    },
+    "built_on": "3f655e84be69d881",
+    "gated": "2026-12-11T09:51:24",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-29T00:20:20",
-    "shipped": "2026-10-29T01:16:19"
+    "gate_sha": {
+     "json_sha256": "47f79c50482eacbb39de468237eec0ef9b79700675c6b501af123fe452ed9021",
+     "bin_sha256": "f6836effc9f0ce4fdd8a48611a6aacdfade2813a6b1bcb3b48b6de510775518b"
+    }
    }
   },
   {
@@ -114278,7 +114316,7 @@
    "id": "mup",
    "name": "Mueang Lop Buri",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -114355,25 +114393,35 @@
      "Khai Bang Rachan",
      "Samko",
      "Tha Chang"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:40:57",
+    "shipped": "2026-10-29T01:16:19",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 94.4,
-     "stations": 1.0,
-     "places": 1.9,
-     "routes": 65.3,
-     "merge": 1.7,
-     "nocar": 2.3,
+     "build": 97.6,
+     "stations": 4.2,
+     "places": 2.7,
+     "routes": 88.1,
+     "merge": 1.5,
      "everyday": 1.2
     },
-    "built": "2026-10-28T23:45:25",
+    "built_sha": {
+     "json_sha256": "10eb78ac15678399297ee00a0a790602e3edaec0305a4cfbcf1c6ab23c50536b",
+     "bin_sha256": "de87503372ac3c4d7e36c593494f5aa9fa94597ffd25eb39523d304386fe8830"
+    },
+    "built_on": "e1e01f239ed8e0ae",
+    "gated": "2026-12-11T09:51:24",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-29T00:20:20",
-    "shipped": "2026-10-29T01:16:19"
+    "gate_sha": {
+     "json_sha256": "10eb78ac15678399297ee00a0a790602e3edaec0305a4cfbcf1c6ab23c50536b",
+     "bin_sha256": "de87503372ac3c4d7e36c593494f5aa9fa94597ffd25eb39523d304386fe8830"
+    }
    }
   },
   {
@@ -114381,7 +114429,7 @@
    "id": "muu",
    "name": "Mueang Udon Thani",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -114470,25 +114518,35 @@
      "Ku Kaeo",
      "Pho Tak",
      "Nong Saeng"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:41:21",
+    "shipped": "2026-10-29T01:16:19",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 120.0,
-     "stations": 1.2,
-     "places": 2.4,
-     "routes": 100.3,
-     "merge": 2.3,
-     "nocar": 2.3,
-     "everyday": 1.4
+     "build": 101.0,
+     "stations": 4.6,
+     "places": 2.8,
+     "routes": 108.4,
+     "merge": 2.5,
+     "everyday": 1.5
     },
-    "built": "2026-10-28T23:46:29",
+    "built_sha": {
+     "json_sha256": "a9c640c4427a603d7c254be33a77982f6d7ab20f1a93260232df0d04811d02f5",
+     "bin_sha256": "2d33a3485135afb049f2cb87fcbdada14cbd84e46455cc4f75cd8b505ded08a7"
+    },
+    "built_on": "28533ad3751e52d6",
+    "gated": "2026-12-11T09:51:24",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-29T00:20:20",
-    "shipped": "2026-10-29T01:16:19"
+    "gate_sha": {
+     "json_sha256": "a9c640c4427a603d7c254be33a77982f6d7ab20f1a93260232df0d04811d02f5",
+     "bin_sha256": "2d33a3485135afb049f2cb87fcbdada14cbd84e46455cc4f75cd8b505ded08a7"
+    }
    }
   },
   {
@@ -114496,7 +114554,7 @@
    "id": "muw",
    "name": "Mueang Nakhon Sawan",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -114589,25 +114647,35 @@
      "Nong Mamong",
      "Noen Kham",
      "Chum Ta Bong"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:44:01",
+    "shipped": "2026-10-29T01:16:19",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 34.5,
-     "stations": 1.1,
-     "places": 2.0,
-     "routes": 89.9,
-     "merge": 2.4,
-     "nocar": 2.2,
-     "everyday": 1.8
+     "build": 44.2,
+     "stations": 7.8,
+     "places": 5.8,
+     "routes": 119.2,
+     "merge": 3.1,
+     "everyday": 2.1
     },
-    "built": "2026-10-28T23:47:40",
+    "built_sha": {
+     "json_sha256": "cce602844bcc7253174c0c69bb12513792ab36817c084ef18e236e3b014b13e7",
+     "bin_sha256": "f8020c99f655f50814edb3dfffa3ac290dfb54f3287c54b65ec7879cc92beff7"
+    },
+    "built_on": "a24fb536d3d1e54e",
+    "gated": "2026-12-11T09:51:24",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-29T00:20:20",
-    "shipped": "2026-10-29T01:16:19"
+    "gate_sha": {
+     "json_sha256": "cce602844bcc7253174c0c69bb12513792ab36817c084ef18e236e3b014b13e7",
+     "bin_sha256": "f8020c99f655f50814edb3dfffa3ac290dfb54f3287c54b65ec7879cc92beff7"
+    }
    }
   },
   {
@@ -114615,7 +114683,7 @@
    "id": "hty",
    "name": "Hat Yai",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -114672,25 +114740,35 @@
      "Khuan Don",
      "Thung Wa",
      "Manang"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:43:06",
+    "shipped": "2026-10-29T01:16:20",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 45.3,
-     "stations": 0.9,
-     "places": 1.6,
-     "routes": 31.9,
-     "merge": 1.0,
-     "nocar": 1.6,
-     "everyday": 1.1
+     "build": 40.6,
+     "stations": 9.9,
+     "places": 3.3,
+     "routes": 45.3,
+     "merge": 1.5,
+     "everyday": 1.8
     },
-    "built": "2026-10-28T23:46:51",
+    "built_sha": {
+     "json_sha256": "bfea59efc74754595f0079b9e304c59cd580da1025621959a1f2a98ade0913fd",
+     "bin_sha256": "65a8e24dd401091ba06cadacb748d98baf8e353e3db76403945ff259c9a1914a"
+    },
+    "built_on": "5148d66d110ee14c",
+    "gated": "2026-12-11T09:51:24",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-29T00:20:21",
-    "shipped": "2026-10-29T01:16:20"
+    "gate_sha": {
+     "json_sha256": "bfea59efc74754595f0079b9e304c59cd580da1025621959a1f2a98ade0913fd",
+     "bin_sha256": "65a8e24dd401091ba06cadacb748d98baf8e353e3db76403945ff259c9a1914a"
+    }
    }
   },
   {
@@ -114698,7 +114776,7 @@
    "id": "mub",
    "name": "Mueang Buri Ram",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -114775,25 +114853,35 @@
      "Ban Mai Chaiyaphot",
      "Non Din Daeng",
      "Non Suwan"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:44:34",
+    "shipped": "2026-10-29T01:16:20",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 27.1,
-     "stations": 1.2,
-     "places": 2.0,
-     "routes": 93.2,
-     "merge": 1.6,
-     "nocar": 1.8,
-     "everyday": 1.3
+     "build": 47.2,
+     "stations": 4.0,
+     "places": 3.8,
+     "routes": 127.8,
+     "merge": 2.5,
+     "everyday": 2.0
     },
-    "built": "2026-10-28T23:48:01",
+    "built_sha": {
+     "json_sha256": "65d7d08086473e48e56475b39fb269b772f4da33e8628d8d1b24cb18c647b9a8",
+     "bin_sha256": "93d2ccb7557ae01a569bf708eb395c6f787f381bdf3f5e7414a694b7373b741a"
+    },
+    "built_on": "ffe362dccba4d607",
+    "gated": "2026-12-11T09:51:24",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-29T00:20:21",
-    "shipped": "2026-10-29T01:16:20"
+    "gate_sha": {
+     "json_sha256": "65d7d08086473e48e56475b39fb269b772f4da33e8628d8d1b24cb18c647b9a8",
+     "bin_sha256": "93d2ccb7557ae01a569bf708eb395c6f787f381bdf3f5e7414a694b7373b741a"
+    }
    }
   },
   {
@@ -114801,7 +114889,7 @@
    "id": "meg",
    "name": "Mueang Suphan Buri",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -114858,27 +114946,37 @@
      "Don Chedi",
      "Phak Hai",
      "Bang Sai"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:44:53",
+    "shipped": "2026-10-29T01:16:20",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 22.3,
-     "stations": 1.0,
-     "places": 1.8,
-     "routes": 81.6,
-     "merge": 1.2,
-     "nocar": 1.8,
-     "everyday": 1.3
+     "build": 38.1,
+     "stations": 7.9,
+     "places": 3.1,
+     "routes": 110.3,
+     "merge": 2.5,
+     "everyday": 2.3
     },
-    "built": "2026-10-28T23:48:21",
+    "built_sha": {
+     "json_sha256": "84e641643dfc44521b411299e48ba04c986e1c6cdde43d72218a1124573cb8ee",
+     "bin_sha256": "904e2d02a45c6b440a1f5d68bcc19d5aeb887e69584961069b99ac3d11d94b31"
+    },
+    "built_on": "ccb2f100fd8578ba",
+    "gated": "2026-12-11T09:51:24",
     "gate": {
      "warn": [
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-29T00:20:21",
-    "shipped": "2026-10-29T01:16:20"
+    "gate_sha": {
+     "json_sha256": "84e641643dfc44521b411299e48ba04c986e1c6cdde43d72218a1124573cb8ee",
+     "bin_sha256": "904e2d02a45c6b440a1f5d68bcc19d5aeb887e69584961069b99ac3d11d94b31"
+    }
    }
   },
   {
@@ -114886,7 +114984,7 @@
    "id": "mno",
    "name": "Mueang Roi Et",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -114957,27 +115055,37 @@
      "Phon Sai",
      "Mueang Suang",
      "Moei Wadi"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:46:07",
+    "shipped": "2026-10-29T01:16:21",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 28.0,
-     "stations": 1.0,
-     "places": 2.0,
-     "routes": 81.4,
-     "merge": 1.2,
-     "nocar": 1.7,
-     "everyday": 1.2
+     "build": 43.8,
+     "stations": 5.2,
+     "places": 3.1,
+     "routes": 129.4,
+     "merge": 3.0,
+     "everyday": 2.4
     },
-    "built": "2026-10-28T23:48:40",
+    "built_sha": {
+     "json_sha256": "ab056f10dc86bcaad26bc5c3542915224a3234f9ab9fe71b514f4ae2101a0d27",
+     "bin_sha256": "93633e9a49bc020d0cf27a88d6df7539453005f92fb7d6b14b2305b6ca90cfb3"
+    },
+    "built_on": "69b20648721b5884",
+    "gated": "2026-12-11T09:57:04",
     "gate": {
      "warn": [
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-29T00:20:22",
-    "shipped": "2026-10-29T01:16:21"
+    "gate_sha": {
+     "json_sha256": "ab056f10dc86bcaad26bc5c3542915224a3234f9ab9fe71b514f4ae2101a0d27",
+     "bin_sha256": "93633e9a49bc020d0cf27a88d6df7539453005f92fb7d6b14b2305b6ca90cfb3"
+    }
    }
   },
   {
@@ -114985,7 +115093,7 @@
    "id": "mep",
    "name": "Mueang Phitsanulok",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -115036,25 +115144,35 @@
      "Wat Bot",
      "Chat Trakan",
      "Wachirabarami"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:45:51",
+    "shipped": "2026-10-29T01:16:21",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 23.4,
-     "stations": 1.2,
-     "places": 2.2,
-     "routes": 61.0,
-     "merge": 1.3,
-     "nocar": 2.0,
-     "everyday": 1.4
+     "build": 38.2,
+     "stations": 13.1,
+     "places": 5.3,
+     "routes": 99.6,
+     "merge": 3.4,
+     "everyday": 2.8
     },
-    "built": "2026-10-28T23:48:24",
+    "built_sha": {
+     "json_sha256": "6fb7275b04ea529d7bb68e43cf5bc6e908635ca1f8ecbd240e61e1f35ec94fa1",
+     "bin_sha256": "e73a4781bee31273c5a3fc1f654f8401d67bb67a77af6449f5d1e47a1fbbe3a3"
+    },
+    "built_on": "679a238dcf773c0e",
+    "gated": "2026-12-11T09:51:24",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-29T00:20:22",
-    "shipped": "2026-10-29T01:16:21"
+    "gate_sha": {
+     "json_sha256": "6fb7275b04ea529d7bb68e43cf5bc6e908635ca1f8ecbd240e61e1f35ec94fa1",
+     "bin_sha256": "e73a4781bee31273c5a3fc1f654f8401d67bb67a77af6449f5d1e47a1fbbe3a3"
+    }
    }
   },
   {
@@ -115062,7 +115180,7 @@
    "id": "mnu",
    "name": "Mueang Surat Thani",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -115129,25 +115247,37 @@
      "Ban Na Doem",
      "Vibhavadi",
      "Ko Pha-Ngan"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:47:12",
+    "shipped": "2026-10-29T01:16:21",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 41.0,
-     "stations": 1.3,
-     "places": 2.4,
-     "routes": 41.4,
-     "merge": 1.6,
-     "nocar": 2.0,
-     "everyday": 1.3
+     "build": 90.3,
+     "stations": 19.9,
+     "places": 6.4,
+     "routes": 64.2,
+     "merge": 3.2,
+     "everyday": 2.0
     },
-    "built": "2026-10-28T23:49:12",
+    "built_sha": {
+     "json_sha256": "01d67160d46d297792c19ff4c2d20a4f303bd437932327dcbe9579b51b4d2549",
+     "bin_sha256": "96279ccf9008996aab9394a84228471262934d9508073f21fe6976065a4684f6"
+    },
+    "built_on": "7848f4966bf3ab18",
+    "gated": "2026-12-11T09:57:04",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
     },
-    "gated": "2026-10-29T00:20:22",
-    "shipped": "2026-10-29T01:16:21"
+    "gate_sha": {
+     "json_sha256": "01d67160d46d297792c19ff4c2d20a4f303bd437932327dcbe9579b51b4d2549",
+     "bin_sha256": "96279ccf9008996aab9394a84228471262934d9508073f21fe6976065a4684f6"
+    }
    }
   },
   {
@@ -115155,7 +115285,7 @@
    "id": "meb",
    "name": "Mueang Ubon Ratchathani",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -115214,27 +115344,37 @@
      "Sawang Wirawong",
      "Don Mot Daeng",
      "Lao Suea Kok"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:47:09",
+    "shipped": "2026-10-29T01:16:21",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 25.0,
-     "stations": 1.1,
-     "places": 1.9,
-     "routes": 46.4,
-     "merge": 1.3,
-     "nocar": 1.9,
-     "everyday": 1.4
+     "build": 46.9,
+     "stations": 18.1,
+     "places": 5.4,
+     "routes": 76.7,
+     "merge": 2.1,
+     "everyday": 2.8
     },
-    "built": "2026-10-28T23:49:21",
+    "built_sha": {
+     "json_sha256": "715db6f42b1fb7dd06476df03e6715fc330013ce090933daaf5eb4a4ffdbf4f3",
+     "bin_sha256": "b98384328ccff47ab992be3b3fcc04a7bfb5962bd4ad804bdd3a86e000cddeee"
+    },
+    "built_on": "692ec9920230308f",
+    "gated": "2026-12-11T09:57:04",
     "gate": {
      "warn": [
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-29T00:20:22",
-    "shipped": "2026-10-29T01:16:21"
+    "gate_sha": {
+     "json_sha256": "715db6f42b1fb7dd06476df03e6715fc330013ce090933daaf5eb4a4ffdbf4f3",
+     "bin_sha256": "b98384328ccff47ab992be3b3fcc04a7bfb5962bd4ad804bdd3a86e000cddeee"
+    }
    }
   },
   {
@@ -115242,7 +115382,7 @@
    "id": "kln",
    "name": "Klaeng",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -115289,25 +115429,35 @@
      "Khao Chamao",
      "Nikhom Phatthana",
      "Pluak Daeng"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:46:59",
+    "shipped": "2026-10-29T01:16:22",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 21.4,
-     "stations": 1.1,
-     "places": 1.7,
-     "routes": 44.2,
-     "merge": 1.0,
-     "nocar": 1.8,
-     "everyday": 1.4
+     "build": 42.8,
+     "stations": 3.4,
+     "places": 2.7,
+     "routes": 70.8,
+     "merge": 1.5,
+     "everyday": 2.2
     },
-    "built": "2026-10-28T23:49:34",
+    "built_sha": {
+     "json_sha256": "e002a4221b9692c5579c0728d59761decfba49b550ab30a16a6afe2b569b790c",
+     "bin_sha256": "320eec9908fe0bdff841642cf9d2be2afa69eed1df504ba599408639c175f438"
+    },
+    "built_on": "a7a7dd20c99f3ba7",
+    "gated": "2026-12-11T09:57:04",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-29T00:20:23",
-    "shipped": "2026-10-29T01:16:22"
+    "gate_sha": {
+     "json_sha256": "e002a4221b9692c5579c0728d59761decfba49b550ab30a16a6afe2b569b790c",
+     "bin_sha256": "320eec9908fe0bdff841642cf9d2be2afa69eed1df504ba599408639c175f438"
+    }
    }
   },
   {
@@ -115315,7 +115465,7 @@
    "id": "phx",
    "name": "Phan",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -115376,27 +115526,37 @@
      "Wiang Kaen",
      "Phu Kamyao",
      "Phu Sang"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:48:04",
+    "shipped": "2026-10-29T01:16:22",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 27.0,
-     "stations": 1.0,
-     "places": 2.0,
-     "routes": 42.7,
-     "merge": 1.2,
-     "nocar": 2.3,
-     "everyday": 1.4
+     "build": 48.3,
+     "stations": 7.1,
+     "places": 4.0,
+     "routes": 64.9,
+     "merge": 2.3,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T23:49:42",
+    "built_sha": {
+     "json_sha256": "21f5d6f7b45d37795965b7348646f5003a5c65f8e6b09123e8e224b9010b18e0",
+     "bin_sha256": "feddaae6f452d88fd5270ce949a1e0f1e8778850ab3a5637039221ae068e8b0b"
+    },
+    "built_on": "8192906c9d370d8f",
+    "gated": "2026-12-11T09:57:04",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.10122361060522367"
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-10-29T00:20:23",
-    "shipped": "2026-10-29T01:16:22"
+    "gate_sha": {
+     "json_sha256": "21f5d6f7b45d37795965b7348646f5003a5c65f8e6b09123e8e224b9010b18e0",
+     "bin_sha256": "feddaae6f452d88fd5270ce949a1e0f1e8778850ab3a5637039221ae068e8b0b"
+    }
    }
   },
   {
@@ -115404,7 +115564,7 @@
    "id": "mnh",
    "name": "Mueang Chanthaburi",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -115465,28 +115625,37 @@
      "Makham",
      "Laem Sing",
      "Laem Ngop"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:54:31",
+    "shipped": "2026-10-29T01:16:22",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 24.1,
-     "stations": 1.0,
-     "places": 2.0,
-     "routes": 31.5,
-     "merge": 1.8,
-     "nocar": 2.1,
-     "everyday": 1.4
+     "build": 61.9,
+     "stations": 6.3,
+     "places": 3.7,
+     "routes": 74.2,
+     "merge": 2.0,
+     "everyday": 1.9
     },
-    "built": "2026-10-28T23:49:45",
+    "built_sha": {
+     "json_sha256": "fadddb865fa7fe9833fa8631078e152bb4a0f0558cb4691f44a79cb8f226a69a",
+     "bin_sha256": "e5ea1b47df85532a566c8a59c0fee0800e3946b95c0cb30d65e14c7869eb9820"
+    },
+    "built_on": "3f7eadfb21fa5776",
+    "gated": "2026-12-11T10:01:46",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.12156109868886938",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-29T00:20:23",
-    "shipped": "2026-10-29T01:16:22"
+    "gate_sha": {
+     "json_sha256": "fadddb865fa7fe9833fa8631078e152bb4a0f0558cb4691f44a79cb8f226a69a",
+     "bin_sha256": "e5ea1b47df85532a566c8a59c0fee0800e3946b95c0cb30d65e14c7869eb9820"
+    }
    }
   },
   {
@@ -115494,7 +115663,7 @@
    "id": "mna",
    "name": "Mueang Nakhon Si Thammarat",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -115553,27 +115722,37 @@
      "Chaloem Phra Kiat",
      "Nopphitam",
      "Khanom"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:54:23",
+    "shipped": "2026-10-29T01:16:23",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 21.2,
-     "stations": 1.3,
-     "places": 1.9,
-     "routes": 31.2,
-     "merge": 1.5,
-     "nocar": 2.2,
-     "everyday": 1.5
+     "build": 58.8,
+     "stations": 9.7,
+     "places": 4.1,
+     "routes": 62.7,
+     "merge": 1.9,
+     "everyday": 2.8
     },
-    "built": "2026-10-28T23:50:13",
+    "built_sha": {
+     "json_sha256": "76160c921723e441076b1dbb2a152769fdb38d0749b5540f790fbd2bd906c653",
+     "bin_sha256": "c445d6b7209bef0359e0fb7e8954d4f373fe2c5a1999cd35f61b23e60ec76d2e"
+    },
+    "built_on": "b9c173f22baf111e",
+    "gated": "2026-12-11T10:01:46",
     "gate": {
      "warn": [
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-29T00:20:23",
-    "shipped": "2026-10-29T01:16:23"
+    "gate_sha": {
+     "json_sha256": "76160c921723e441076b1dbb2a152769fdb38d0749b5540f790fbd2bd906c653",
+     "bin_sha256": "c445d6b7209bef0359e0fb7e8954d4f373fe2c5a1999cd35f61b23e60ec76d2e"
+    }
    }
   },
   {
@@ -115581,7 +115760,7 @@
    "id": "mnk",
    "name": "Mueang Kalasin",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -115648,27 +115827,37 @@
      "Sam Chai",
      "Don Chan",
      "Rong Kham"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:49:24",
+    "shipped": "2026-10-29T01:16:23",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 29.3,
-     "stations": 1.2,
-     "places": 2.0,
-     "routes": 51.6,
-     "merge": 1.3,
-     "nocar": 2.0,
-     "everyday": 1.3
+     "build": 57.0,
+     "stations": 4.2,
+     "places": 3.6,
+     "routes": 64.2,
+     "merge": 1.7,
+     "everyday": 1.4
     },
-    "built": "2026-10-28T23:50:50",
+    "built_sha": {
+     "json_sha256": "9df50a8d47f8ca5895479bd330dd604839f4e68880d2f11bf74139b3f4ad1e98",
+     "bin_sha256": "ee169ef5c8f5cc6835ed9f5bd3073532bd1cb364d7d29b2d01785cc98878e616"
+    },
+    "built_on": "a80188ddeec6ffbf",
+    "gated": "2026-12-11T09:57:04",
     "gate": {
      "warn": [
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-29T00:20:24",
-    "shipped": "2026-10-29T01:16:23"
+    "gate_sha": {
+     "json_sha256": "9df50a8d47f8ca5895479bd330dd604839f4e68880d2f11bf74139b3f4ad1e98",
+     "bin_sha256": "ee169ef5c8f5cc6835ed9f5bd3073532bd1cb364d7d29b2d01785cc98878e616"
+    }
    }
   },
   {
@@ -115676,7 +115865,7 @@
    "id": "mnm",
    "name": "Mueang Chumphon",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -115737,24 +115926,36 @@
     "origin_was": [
      98.6264,
      9.9549
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261029-014137",
-    "built": "2026-10-29T01:52:27",
-    "gated": "2026-10-29T02:00:52",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:48:57",
     "shipped": "2026-10-29T02:51:28",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 24.0,
-     "stations": 1.0,
-     "places": 1.5,
-     "routes": 29.1,
-     "merge": 1.8,
-     "nocar": 1.8,
-     "everyday": 1.2
+     "build": 54.0,
+     "stations": 5.9,
+     "places": 3.2,
+     "routes": 35.9,
+     "merge": 1.5,
+     "everyday": 1.3
     },
+    "built_sha": {
+     "json_sha256": "19354c8145e87b97af210f2ee40bce4757a9947603589cc5abdfdb8cc671a513",
+     "bin_sha256": "424c8e82d6d2b94b61d18d2a6152ac63c321c6dba28a9c5fe5b3df46960dd4db"
+    },
+    "built_on": "229b3badcb40326a",
+    "gated": "2026-12-11T09:57:04",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "19354c8145e87b97af210f2ee40bce4757a9947603589cc5abdfdb8cc671a513",
+     "bin_sha256": "424c8e82d6d2b94b61d18d2a6152ac63c321c6dba28a9c5fe5b3df46960dd4db"
     }
    }
   },
@@ -115763,7 +115964,7 @@
    "id": "wan",
    "name": "Warin Chamrap",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -115816,25 +116017,35 @@
      "Nam Khun",
      "Thung Si Udom",
      "Na Yia"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:49:38",
+    "shipped": "2026-10-29T01:16:23",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 20.9,
-     "stations": 1.1,
-     "places": 1.9,
-     "routes": 39.6,
-     "merge": 1.5,
-     "nocar": 1.8,
-     "everyday": 1.2
+     "build": 30.1,
+     "stations": 5.5,
+     "places": 2.9,
+     "routes": 49.7,
+     "merge": 1.7,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T23:50:51",
+    "built_sha": {
+     "json_sha256": "8fe88c60ca30c2af38cbf75ac278a7eec5d6f0a79f64dbb3156949d0f83eee3b",
+     "bin_sha256": "ed8ff9c78f23daf3a7400c59e7cf4c84436b2ebd8ba6fecbc09c86bcb00a9e79"
+    },
+    "built_on": "2d58a5ece6d92c39",
+    "gated": "2026-12-11T09:57:04",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-29T00:20:24",
-    "shipped": "2026-10-29T01:16:23"
+    "gate_sha": {
+     "json_sha256": "8fe88c60ca30c2af38cbf75ac278a7eec5d6f0a79f64dbb3156949d0f83eee3b",
+     "bin_sha256": "ed8ff9c78f23daf3a7400c59e7cf4c84436b2ebd8ba6fecbc09c86bcb00a9e79"
+    }
    }
   },
   {
@@ -115842,7 +116053,7 @@
    "id": "mnb",
    "name": "Mueang Saraburi",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -115899,27 +116110,35 @@
      "Wang Muang",
      "Nong Don",
      "Don Phut"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:50:46",
+    "shipped": "2026-10-29T01:16:24",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 18.1,
-     "stations": 1.1,
-     "places": 1.8,
-     "routes": 40.5,
-     "merge": 1.1,
-     "nocar": 1.7,
-     "everyday": 1.3
+     "build": 30.8,
+     "stations": 6.2,
+     "places": 4.2,
+     "routes": 62.2,
+     "merge": 1.4,
+     "everyday": 1.9
     },
-    "built": "2026-10-28T23:50:51",
+    "built_sha": {
+     "json_sha256": "ea9e3cc6411bae4bffc10b42c6add116ded42744948c63a4497d6a7eb7080f90",
+     "bin_sha256": "54764941eee0ffca4a2b3738ad793614f639f4cdaeec6b44da859a85caf8bbf4"
+    },
+    "built_on": "9b47419a0c6c2e4c",
+    "gated": "2026-12-11T09:57:04",
     "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.11641999797826576"
-     ]
+     "warn": []
     },
-    "gated": "2026-10-29T00:20:25",
-    "shipped": "2026-10-29T01:16:24"
+    "gate_sha": {
+     "json_sha256": "ea9e3cc6411bae4bffc10b42c6add116ded42744948c63a4497d6a7eb7080f90",
+     "bin_sha256": "54764941eee0ffca4a2b3738ad793614f639f4cdaeec6b44da859a85caf8bbf4"
+    }
    }
   },
   {
@@ -115927,7 +116146,7 @@
    "id": "bng",
    "name": "Bang Lamung",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -115968,25 +116187,35 @@
      "Si Racha",
      "Nong Yai",
      "Ko Si Chang"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:51:23",
+    "shipped": "2026-10-29T01:16:24",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 22.0,
-     "stations": 1.1,
-     "places": 1.8,
-     "routes": 44.7,
-     "merge": 1.0,
-     "nocar": 1.7,
-     "everyday": 1.5
+     "build": 45.0,
+     "stations": 3.0,
+     "places": 3.3,
+     "routes": 62.3,
+     "merge": 1.9,
+     "everyday": 1.7
     },
-    "built": "2026-10-28T23:51:28",
+    "built_sha": {
+     "json_sha256": "76db65cc96c0de8f5ce4e441f37a1429b80c519b109f9f07774a45b66ec1b684",
+     "bin_sha256": "c37f57019a6d8e7457f80f84bf11f3b37af9a55ea195e594e94168739f9931d6"
+    },
+    "built_on": "5bc624994e939969",
+    "gated": "2026-12-11T09:57:04",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-29T00:20:25",
-    "shipped": "2026-10-29T01:16:24"
+    "gate_sha": {
+     "json_sha256": "76db65cc96c0de8f5ce4e441f37a1429b80c519b109f9f07774a45b66ec1b684",
+     "bin_sha256": "c37f57019a6d8e7457f80f84bf11f3b37af9a55ea195e594e94168739f9931d6"
+    }
    }
   },
   {
@@ -115994,7 +116223,7 @@
    "id": "mnp",
    "name": "Mueang Phrae",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -116063,27 +116292,37 @@
      "Thung Chang",
      "Santi Suk",
      "Ban Luang"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:52:23",
+    "shipped": "2026-10-29T01:16:24",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 35.3,
-     "stations": 1.0,
-     "places": 1.8,
-     "routes": 43.5,
-     "merge": 1.4,
-     "nocar": 2.0,
-     "everyday": 1.3
+     "build": 57.0,
+     "stations": 27.5,
+     "places": 4.6,
+     "routes": 68.9,
+     "merge": 2.1,
+     "everyday": 2.5
     },
-    "built": "2026-10-28T23:52:03",
+    "built_sha": {
+     "json_sha256": "31cdb630e2b2aab7f2e25bddee0075e6948d628e3d509b56e3bb4bcb2c85cdda",
+     "bin_sha256": "05c95e7bb672103cc81ef52636babd5e203932ed0148fcb0e32734e5da31dcdc"
+    },
+    "built_on": "4f2ea8cdf7b737fd",
+    "gated": "2026-12-11T10:01:46",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1023905454375039"
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-10-29T00:20:25",
-    "shipped": "2026-10-29T01:16:24"
+    "gate_sha": {
+     "json_sha256": "31cdb630e2b2aab7f2e25bddee0075e6948d628e3d509b56e3bb4bcb2c85cdda",
+     "bin_sha256": "05c95e7bb672103cc81ef52636babd5e203932ed0148fcb0e32734e5da31dcdc"
+    }
    }
   },
   {
@@ -116091,7 +116330,7 @@
    "id": "mne",
    "name": "Mueang Kamphaeng Phet",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -116142,25 +116381,35 @@
      "Kosamphi Nakhon",
      "Pang Sila Thong",
      "Sai Thong Watthana"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:53:14",
+    "shipped": "2026-10-29T01:16:25",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 24.2,
-     "stations": 1.0,
-     "places": 2.4,
-     "routes": 33.7,
-     "merge": 1.1,
-     "nocar": 1.6,
-     "everyday": 1.2
+     "build": 41.3,
+     "stations": 33.1,
+     "places": 4.0,
+     "routes": 62.4,
+     "merge": 2.0,
+     "everyday": 2.1
     },
-    "built": "2026-10-28T23:51:57",
+    "built_sha": {
+     "json_sha256": "f3f972322d76029479349f841a91fce3e2245f39171ed69978d013609d2048ac",
+     "bin_sha256": "9e856aa8cd2de1ad8d842b64a00ddbbef9f3693fe3f0059e695644bbdf5b4deb"
+    },
+    "built_on": "594f248bea4aa0b3",
+    "gated": "2026-12-11T10:01:46",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-29T00:20:25",
-    "shipped": "2026-10-29T01:16:25"
+    "gate_sha": {
+     "json_sha256": "f3f972322d76029479349f841a91fce3e2245f39171ed69978d013609d2048ac",
+     "bin_sha256": "9e856aa8cd2de1ad8d842b64a00ddbbef9f3693fe3f0059e695644bbdf5b4deb"
+    }
    }
   },
   {
@@ -116168,7 +116417,7 @@
    "id": "mnx",
    "name": "Mueang Phetchabun",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -116221,27 +116470,37 @@
      "Wang Pong",
      "Khao Kho",
      "Lam Sonthi"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:54:07",
+    "shipped": "2026-10-29T01:16:25",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 27.8,
-     "stations": 1.0,
-     "places": 1.9,
-     "routes": 45.1,
-     "merge": 1.4,
-     "nocar": 1.7,
-     "everyday": 1.0
+     "build": 52.6,
+     "stations": 3.3,
+     "places": 3.7,
+     "routes": 96.4,
+     "merge": 2.6,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T23:52:13",
+    "built_sha": {
+     "json_sha256": "b5ead2c505add856ed850f60f5dd74af501c933712ae98170f4c29b708349ff5",
+     "bin_sha256": "3a66c35cf82d13a0598afa3b0d00145beb446a07c133c3b990d48adf79162e06"
+    },
+    "built_on": "6bc91259d730bbda",
+    "gated": "2026-12-11T10:01:46",
     "gate": {
      "warn": [
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-29T00:20:26",
-    "shipped": "2026-10-29T01:16:25"
+    "gate_sha": {
+     "json_sha256": "b5ead2c505add856ed850f60f5dd74af501c933712ae98170f4c29b708349ff5",
+     "bin_sha256": "3a66c35cf82d13a0598afa3b0d00145beb446a07c133c3b990d48adf79162e06"
+    }
    }
   },
   {
@@ -116249,7 +116508,7 @@
    "id": "mnl",
    "name": "Mueang Lampang",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -116304,25 +116563,27 @@
      "Mueang Pan",
      "Soem Ngam",
      "Sop Prap"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:04:51",
+    "shipped": "2026-10-29T01:16:25",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 32.8,
-     "stations": 1.2,
-     "places": 2.6,
-     "routes": 51.9,
-     "merge": 1.2,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 55.8,
+     "stations": 7.0,
+     "places": 5.0,
+     "routes": 77.6,
+     "merge": 2.2,
+     "everyday": 2.0
     },
-    "built": "2026-10-28T23:52:26",
-    "gate": {
-     "warn": []
+    "built_sha": {
+     "json_sha256": "b9a7dff8f4c0781d89c7ae15a03762ac483fcb38989e5d9a3ce3d27ce3d0bfc7",
+     "bin_sha256": "186cc80b757ac2fa0ce8c140f8c38f1408f41d5fe9aa9737ba883cb779293646"
     },
-    "gated": "2026-10-29T00:20:26",
-    "shipped": "2026-10-29T01:16:25"
+    "built_on": "6b12869cb7ff33ff"
    }
   },
   {
@@ -116330,7 +116591,7 @@
    "id": "mni",
    "name": "Mueang Chiang Rai",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -116381,27 +116642,35 @@
      "Mae Lao",
      "Wiang Chiang Rung",
      "Doi Luang"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:59:59",
+    "shipped": "2026-10-29T01:16:25",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 20.1,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 34.1,
-     "merge": 1.1,
-     "nocar": 1.6,
-     "everyday": 1.2
+     "build": 54.2,
+     "stations": 10.9,
+     "places": 4.6,
+     "routes": 50.6,
+     "merge": 1.8,
+     "everyday": 2.1
     },
-    "built": "2026-10-28T23:52:30",
+    "built_sha": {
+     "json_sha256": "e94c9bda851a692377579f02554087ca3ff6d9a40fa6ae9413cdb1eb941aa544",
+     "bin_sha256": "74ff36eb6122db58315e9549f77a7494af843e84ec8501a86bb6af4dc3f898d9"
+    },
+    "built_on": "6499907a559d1b5e",
+    "gated": "2026-12-11T10:07:47",
     "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.11364040633278862"
-     ]
+     "warn": []
     },
-    "gated": "2026-10-29T00:20:26",
-    "shipped": "2026-10-29T01:16:25"
+    "gate_sha": {
+     "json_sha256": "e94c9bda851a692377579f02554087ca3ff6d9a40fa6ae9413cdb1eb941aa544",
+     "bin_sha256": "74ff36eb6122db58315e9549f77a7494af843e84ec8501a86bb6af4dc3f898d9"
+    }
    }
   },
   {
@@ -116409,7 +116678,7 @@
    "id": "caj",
    "name": "Chana",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -116464,25 +116733,35 @@
      "Krong Pinang",
      "Than To",
      "Kabang"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:55:10",
+    "shipped": "2026-10-29T01:16:26",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 17.6,
-     "stations": 1.1,
-     "places": 1.7,
-     "routes": 27.8,
-     "merge": 1.2,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 53.6,
+     "stations": 7.2,
+     "places": 2.7,
+     "routes": 43.7,
+     "merge": 1.8,
+     "everyday": 2.9
     },
-    "built": "2026-10-28T23:52:50",
+    "built_sha": {
+     "json_sha256": "fd902611d73efe16a8c4f02f0ebbba22efcd42bf5c57c14a6feba720c186d9d7",
+     "bin_sha256": "db14f9acf81630edf4026f5264aa2bee55f81d4e9ea94a67d69e9f6b9ea313f4"
+    },
+    "built_on": "6146408f0ca38287",
+    "gated": "2026-12-11T10:01:46",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-29T00:20:27",
-    "shipped": "2026-10-29T01:16:26"
+    "gate_sha": {
+     "json_sha256": "fd902611d73efe16a8c4f02f0ebbba22efcd42bf5c57c14a6feba720c186d9d7",
+     "bin_sha256": "db14f9acf81630edf4026f5264aa2bee55f81d4e9ea94a67d69e9f6b9ea313f4"
+    }
    }
   },
   {
@@ -116490,7 +116769,7 @@
    "id": "mgs",
    "name": "Mueang Surin",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -116555,25 +116834,37 @@
      "Non Narai",
      "Phanom Dong Rak",
      "Lamduan"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:57:06",
+    "shipped": "2026-10-29T01:16:26",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 21.3,
-     "stations": 0.9,
-     "places": 1.9,
-     "routes": 65.4,
-     "merge": 1.4,
-     "nocar": 2.0,
-     "everyday": 1.3
+     "build": 39.6,
+     "stations": 4.4,
+     "places": 3.2,
+     "routes": 123.4,
+     "merge": 3.5,
+     "everyday": 2.5
     },
-    "built": "2026-10-28T23:53:38",
+    "built_sha": {
+     "json_sha256": "b73fb44953b338e1e9686e53da426940358e9ab71dabe034f626d8cbb6cf3ee9",
+     "bin_sha256": "6183913508cb5b572f4b3d72be3b07b5ca7400cfb74a3430ea848d54637a85f3"
+    },
+    "built_on": "1fe45ea54d4e9080",
+    "gated": "2026-12-11T10:01:46",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
     },
-    "gated": "2026-10-29T00:20:27",
-    "shipped": "2026-10-29T01:16:26"
+    "gate_sha": {
+     "json_sha256": "b73fb44953b338e1e9686e53da426940358e9ab71dabe034f626d8cbb6cf3ee9",
+     "bin_sha256": "6183913508cb5b572f4b3d72be3b07b5ca7400cfb74a3430ea848d54637a85f3"
+    }
    }
   },
   {
@@ -116581,7 +116872,7 @@
    "id": "mga",
    "name": "Mueang Nakhon Pathom",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -116622,25 +116913,35 @@
      "Nakhon Chai Si",
      "Bang Len",
      "Don Tum"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:57:25",
+    "shipped": "2026-10-29T01:16:26",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 13.2,
-     "stations": 1.1,
-     "places": 1.5,
-     "routes": 72.8,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.3
+     "build": 26.7,
+     "stations": 6.4,
+     "places": 3.3,
+     "routes": 135.2,
+     "merge": 2.6,
+     "everyday": 4.3
     },
-    "built": "2026-10-28T23:53:46",
+    "built_sha": {
+     "json_sha256": "56fdd8afeb079fef3b52162b5aa9af25f33de7ff4bedc725880a3b0f4d4e52eb",
+     "bin_sha256": "e54c5ec6101b7c6f500865bc3a3a894bca9f7640f50b8389cd574f345ef756fc"
+    },
+    "built_on": "607119e650a0333b",
+    "gated": "2026-12-11T10:01:46",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-29T00:20:27",
-    "shipped": "2026-10-29T01:16:26"
+    "gate_sha": {
+     "json_sha256": "56fdd8afeb079fef3b52162b5aa9af25f33de7ff4bedc725880a3b0f4d4e52eb",
+     "bin_sha256": "e54c5ec6101b7c6f500865bc3a3a894bca9f7640f50b8389cd574f345ef756fc"
+    }
    }
   },
   {
@@ -116648,7 +116949,7 @@
    "id": "knt",
    "name": "Kantharalak",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -116727,24 +117028,34 @@
     "origin_was": [
      104.0628,
      14.3444
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261029-014137",
-    "built": "2026-10-29T01:53:01",
-    "gated": "2026-10-29T02:00:52",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:57:35",
     "shipped": "2026-10-29T02:51:28",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 22.6,
-     "stations": 1.0,
-     "places": 1.7,
-     "routes": 63.0,
-     "merge": 1.4,
-     "nocar": 2.1,
-     "everyday": 1.2
+     "build": 43.3,
+     "stations": 6.7,
+     "places": 5.2,
+     "routes": 121.5,
+     "merge": 2.4,
+     "everyday": 1.9
     },
+    "built_sha": {
+     "json_sha256": "4401b0f325935e51847d1405605771719471de30c07cf1285d273490ae3f3790",
+     "bin_sha256": "53afafda515c80cfae44dca5c9049e95f824d07844703e4627fec54074d7b93f"
+    },
+    "built_on": "fb99082a99fe7749",
+    "gated": "2026-12-11T10:01:46",
     "gate": {
      "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "4401b0f325935e51847d1405605771719471de30c07cf1285d273490ae3f3790",
+     "bin_sha256": "53afafda515c80cfae44dca5c9049e95f824d07844703e4627fec54074d7b93f"
     }
    }
   },
@@ -116753,7 +117064,7 @@
    "id": "mgm",
    "name": "Mueang Maha Sarakham",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -116810,27 +117121,37 @@
      "Kut Rang",
      "Yang Sisurat",
      "Chuen Chom"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:58:33",
+    "shipped": "2026-10-29T01:16:27",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 23.5,
-     "stations": 1.3,
-     "places": 1.9,
-     "routes": 66.1,
-     "merge": 1.0,
-     "nocar": 1.6,
-     "everyday": 1.2
+     "build": 63.0,
+     "stations": 10.2,
+     "places": 10.5,
+     "routes": 112.7,
+     "merge": 2.0,
+     "everyday": 1.5
     },
-    "built": "2026-10-28T23:54:08",
+    "built_sha": {
+     "json_sha256": "23e4850b5e4214d645ebded07f6b45a064fadf5d3fa1cce8e78b3e66fc646e69",
+     "bin_sha256": "39e906c238486c504edf7db5490ab43f812fb869fc32144539e590e4dc625a49"
+    },
+    "built_on": "d47dded6a55f3839",
+    "gated": "2026-12-11T10:07:47",
     "gate": {
      "warn": [
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-29T00:20:27",
-    "shipped": "2026-10-29T01:16:27"
+    "gate_sha": {
+     "json_sha256": "23e4850b5e4214d645ebded07f6b45a064fadf5d3fa1cce8e78b3e66fc646e69",
+     "bin_sha256": "39e906c238486c504edf7db5490ab43f812fb869fc32144539e590e4dc625a49"
+    }
    }
   },
   {
@@ -116838,7 +117159,7 @@
    "id": "kbi",
    "name": "Kabin Buri",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -116883,25 +117204,35 @@
      "Na Di",
      "Ban Sang",
      "Si Mahosot"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:58:57",
+    "shipped": "2026-10-29T01:16:27",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 16.7,
-     "stations": 1.1,
-     "places": 1.6,
-     "routes": 35.3,
-     "merge": 1.1,
-     "nocar": 1.7,
-     "everyday": 1.2
+     "build": 44.3,
+     "stations": 4.5,
+     "places": 3.9,
+     "routes": 51.7,
+     "merge": 1.3,
+     "everyday": 1.4
     },
-    "built": "2026-10-28T23:53:49",
+    "built_sha": {
+     "json_sha256": "1e51a30ac1ffecd4b3f253eb962ad64b1a1de2c0ee5e7197edfb85691593d792",
+     "bin_sha256": "3695d67277630f1a47f2b578d7c6550d7ffeb9b92927b5322baf87f5466219a6"
+    },
+    "built_on": "c2b8491b2825036d",
+    "gated": "2026-12-11T10:07:47",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-29T00:20:28",
-    "shipped": "2026-10-29T01:16:27"
+    "gate_sha": {
+     "json_sha256": "1e51a30ac1ffecd4b3f253eb962ad64b1a1de2c0ee5e7197edfb85691593d792",
+     "bin_sha256": "3695d67277630f1a47f2b578d7c6550d7ffeb9b92927b5322baf87f5466219a6"
+    }
    }
   },
   {
@@ -116909,7 +117240,7 @@
    "id": "muy",
    "name": "Mueang Chaiyaphum",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -116972,25 +117303,35 @@
      "Thepharak",
      "Phakdi Chumphon",
      "Sap Yai"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:00:21",
+    "shipped": "2026-10-29T01:16:27",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 30.1,
-     "stations": 1.1,
-     "places": 1.9,
-     "routes": 77.0,
-     "merge": 2.1,
-     "nocar": 2.3,
-     "everyday": 1.4
+     "build": 58.3,
+     "stations": 3.7,
+     "places": 5.2,
+     "routes": 97.4,
+     "merge": 2.6,
+     "everyday": 1.8
     },
-    "built": "2026-10-28T23:55:35",
+    "built_sha": {
+     "json_sha256": "152bc13289ad3793a7cf6634b42f51eb7a435b46a19e265d30be36ea54158126",
+     "bin_sha256": "cc6ec26e7d65a03c0b00bd7cec12b5a16310968619093742c211917ba311b1ad"
+    },
+    "built_on": "31873d4a450940b7",
+    "gated": "2026-12-11T10:07:47",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-29T00:20:28",
-    "shipped": "2026-10-29T01:16:27"
+    "gate_sha": {
+     "json_sha256": "152bc13289ad3793a7cf6634b42f51eb7a435b46a19e265d30be36ea54158126",
+     "bin_sha256": "cc6ec26e7d65a03c0b00bd7cec12b5a16310968619093742c211917ba311b1ad"
+    }
    }
   },
   {
@@ -116998,7 +117339,7 @@
    "id": "tug",
    "name": "Thung Song",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -117063,25 +117404,35 @@
      "Ko Lanta",
      "Lam Thap",
      "Tham Phannara"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T09:59:57",
+    "shipped": "2026-10-29T01:16:28",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 31.3,
-     "stations": 1.4,
-     "places": 2.4,
-     "routes": 37.6,
-     "merge": 1.5,
-     "nocar": 1.8,
-     "everyday": 1.2
+     "build": 70.5,
+     "stations": 6.8,
+     "places": 4.5,
+     "routes": 49.9,
+     "merge": 1.7,
+     "everyday": 2.0
     },
-    "built": "2026-10-28T23:55:04",
+    "built_sha": {
+     "json_sha256": "60776fe087bbab500d8bafc59c416a0c8e62def0a35f28b62cb8f12c2d3f3bc8",
+     "bin_sha256": "ee7bb224c8ab839a8b1aafc488865dd6c5be43dc6bb4713b98d1b3b4f98d6501"
+    },
+    "built_on": "ecc7169ffc9d6449",
+    "gated": "2026-12-11T10:07:47",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-29T00:20:28",
-    "shipped": "2026-10-29T01:16:28"
+    "gate_sha": {
+     "json_sha256": "60776fe087bbab500d8bafc59c416a0c8e62def0a35f28b62cb8f12c2d3f3bc8",
+     "bin_sha256": "ee7bb224c8ab839a8b1aafc488865dd6c5be43dc6bb4713b98d1b3b4f98d6501"
+    }
    }
   },
   {
@@ -117089,7 +117440,7 @@
    "id": "swa",
    "name": "Sawang Daen Din",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -117158,25 +117509,27 @@
     "origin_was": [
      103.9827,
      17.5959
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261029-014137",
-    "built": "2026-10-29T01:52:51",
-    "gated": "2026-10-29T02:00:53",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:04:27",
     "shipped": "2026-10-29T02:51:28",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 29.5,
-     "stations": 1.3,
-     "places": 1.9,
-     "routes": 46.2,
-     "merge": 1.5,
-     "nocar": 2.0,
-     "everyday": 1.3
+     "build": 47.7,
+     "stations": 6.8,
+     "places": 3.8,
+     "routes": 64.0,
+     "merge": 2.3,
+     "everyday": 2.2
     },
-    "gate": {
-     "warn": []
-    }
+    "built_sha": {
+     "json_sha256": "6431f1f4c07d74656bc4d34f7c93ea10a340ad953d63fddbd792f31ef9a8fd5b",
+     "bin_sha256": "581a5b34c034f8876411e620b311a1e39badcfd99c4aedaae6e288cb4737deec"
+    },
+    "built_on": "e6a345db2f850825"
    }
   },
   {
@@ -117184,7 +117537,7 @@
    "id": "mgc",
    "name": "Mueang Chon Buri",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -117227,27 +117580,35 @@
      "Phan Thong",
      "Bo Thong",
      "Ko Chan"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:00:47",
+    "shipped": "2026-10-29T01:16:28",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 16.6,
-     "stations": 1.2,
-     "places": 1.9,
-     "routes": 48.2,
-     "merge": 0.9,
-     "nocar": 1.7,
-     "everyday": 1.3
+     "build": 32.1,
+     "stations": 3.1,
+     "places": 3.2,
+     "routes": 65.7,
+     "merge": 1.4,
+     "everyday": 2.0
     },
-    "built": "2026-10-28T23:55:09",
+    "built_sha": {
+     "json_sha256": "d01f79d37ee47baa1ea1a5d3274263251f00a6d548c57962c1d07d45da1b951c",
+     "bin_sha256": "3feaf4e848a0b6845fd09fccfe5183d84d2d4bd412ab7f3a20c4ba662e854f3c"
+    },
+    "built_on": "55db7788f8d60347",
+    "gated": "2026-12-11T10:07:47",
     "gate": {
-     "warn": [
-      "osm_land_share 0.836"
-     ]
+     "warn": []
     },
-    "gated": "2026-10-29T00:20:29",
-    "shipped": "2026-10-29T01:16:28"
+    "gate_sha": {
+     "json_sha256": "d01f79d37ee47baa1ea1a5d3274263251f00a6d548c57962c1d07d45da1b951c",
+     "bin_sha256": "3feaf4e848a0b6845fd09fccfe5183d84d2d4bd412ab7f3a20c4ba662e854f3c"
+    }
    }
   },
   {
@@ -117255,7 +117616,7 @@
    "id": "mgp",
    "name": "Mueang Phatthalung",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -117312,28 +117673,37 @@
      "Srinagarindra",
      "Bang Kaeo",
      "Si Banphot"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:01:23",
+    "shipped": "2026-10-29T01:16:28",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 15.8,
-     "stations": 1.4,
-     "places": 1.9,
-     "routes": 21.7,
-     "merge": 1.0,
-     "nocar": 1.9,
-     "everyday": 1.4
+     "build": 33.8,
+     "stations": 5.8,
+     "places": 2.4,
+     "routes": 37.1,
+     "merge": 2.1,
+     "everyday": 2.0
     },
-    "built": "2026-10-28T23:54:54",
+    "built_sha": {
+     "json_sha256": "5c9875a27ff69c96e0f8e57ed86a5dc684a95ccc5016a3ac280f301179903615",
+     "bin_sha256": "dd89a76aa08738aef86b59321f8bb078a409b1371895cf1d44154f0894c347df"
+    },
+    "built_on": "17e2e03d526f9932",
+    "gated": "2026-12-11T10:07:47",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1066917665786071",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-10-29T00:20:29",
-    "shipped": "2026-10-29T01:16:28"
+    "gate_sha": {
+     "json_sha256": "5c9875a27ff69c96e0f8e57ed86a5dc684a95ccc5016a3ac280f301179903615",
+     "bin_sha256": "dd89a76aa08738aef86b59321f8bb078a409b1371895cf1d44154f0894c347df"
+    }
    }
   },
   {
@@ -117341,7 +117711,7 @@
    "id": "mgr",
    "name": "Mueang Ratchaburi",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -117388,25 +117758,35 @@
      "Chom Bueng",
      "Suan Phueng",
      "Wat Phleng"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:01:56",
+    "shipped": "2026-10-29T01:16:29",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 17.1,
-     "stations": 1.2,
-     "places": 1.8,
-     "routes": 49.5,
-     "merge": 0.9,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 36.0,
+     "stations": 4.2,
+     "places": 2.9,
+     "routes": 68.0,
+     "merge": 1.5,
+     "everyday": 1.7
     },
-    "built": "2026-10-28T23:56:08",
+    "built_sha": {
+     "json_sha256": "b293fcd4e63879e89d99d530db2e7ae1409b13e19244b918686f99a934ccce79",
+     "bin_sha256": "58872b7b72f0ab8b3557f4dbd9aeb07b52b04240b86606bb252ef53481cad77b"
+    },
+    "built_on": "00593709efecbe99",
+    "gated": "2026-12-11T10:07:47",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-29T00:20:29",
-    "shipped": "2026-10-29T01:16:29"
+    "gate_sha": {
+     "json_sha256": "b293fcd4e63879e89d99d530db2e7ae1409b13e19244b918686f99a934ccce79",
+     "bin_sha256": "58872b7b72f0ab8b3557f4dbd9aeb07b52b04240b86606bb252ef53481cad77b"
+    }
    }
   },
   {
@@ -117414,7 +117794,7 @@
    "id": "mgt",
    "name": "Mueang Amnat Charoen",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -117477,25 +117857,35 @@
      "Kho Wang",
      "Chanuman",
      "Phana"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:02:30",
+    "shipped": "2026-10-29T01:16:29",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 24.5,
-     "stations": 1.1,
-     "places": 1.8,
-     "routes": 54.0,
-     "merge": 1.5,
-     "nocar": 1.9,
-     "everyday": 1.2
+     "build": 44.0,
+     "stations": 5.3,
+     "places": 4.0,
+     "routes": 68.1,
+     "merge": 2.0,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T23:56:24",
+    "built_sha": {
+     "json_sha256": "24b33ed0264110bfdc461ad182ecbfbb652e6156dc9cf59169cef6bbd3281c4a",
+     "bin_sha256": "487c32d4cc3d4257909e643c34baa0fd9a5a98f0d33249d6c85767a222664090"
+    },
+    "built_on": "5ce4457edaa368b9",
+    "gated": "2026-12-11T10:07:47",
     "gate": {
      "warn": []
     },
-    "gated": "2026-10-29T00:20:30",
-    "shipped": "2026-10-29T01:16:29"
+    "gate_sha": {
+     "json_sha256": "24b33ed0264110bfdc461ad182ecbfbb652e6156dc9cf59169cef6bbd3281c4a",
+     "bin_sha256": "487c32d4cc3d4257909e643c34baa0fd9a5a98f0d33249d6c85767a222664090"
+    }
    }
   },
   {
@@ -117503,7 +117893,7 @@
    "id": "mgk",
    "name": "Mueang Kanchanaburi",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -117552,27 +117942,27 @@
      "Huai Krachao",
      "Dan Makham Tia",
      "Nong Prue"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:02:45",
+    "shipped": "2026-10-29T01:16:29",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 20.2,
-     "stations": 1.1,
-     "places": 1.6,
-     "routes": 49.8,
-     "merge": 1.3,
-     "nocar": 1.8,
-     "everyday": 1.6
+     "build": 36.9,
+     "stations": 8.4,
+     "places": 2.8,
+     "routes": 61.2,
+     "merge": 2.1,
+     "everyday": 1.9
     },
-    "built": "2026-10-28T23:56:22",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.10079139254386428"
-     ]
+    "built_sha": {
+     "json_sha256": "35c552383887132d087cd2c09b7c130e114bf7d68c5ed328c64ed483e382a610",
+     "bin_sha256": "9ce6623b909bd7ab1982403a0950dda8229dcdcd1f98af21c902e32bbc71abcc"
     },
-    "gated": "2026-10-29T00:20:30",
-    "shipped": "2026-10-29T01:16:29"
+    "built_on": "6505402b53f7d9bf"
    }
   },
   {
@@ -117580,7 +117970,7 @@
    "id": "mgh",
    "name": "Mueang Phuket",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "THA"
@@ -117615,28 +118005,37 @@
     "unit_names": [
      "Mueang Phuket",
      "Kathu"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:02:17",
+    "shipped": "2026-10-29T01:16:30",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 13.8,
-     "stations": 1.1,
-     "places": 1.8,
-     "routes": 7.7,
-     "merge": 0.9,
-     "nocar": 1.6,
-     "everyday": 1.2
+     "build": 26.1,
+     "stations": 2.6,
+     "places": 3.0,
+     "routes": 16.0,
+     "merge": 2.4,
+     "everyday": 1.9
     },
-    "built": "2026-10-28T23:55:38",
+    "built_sha": {
+     "json_sha256": "8ca60bab8b5825a1c638f8a533661dfd8a94feed3bd478a53dd1fdfc7a8c5fc2",
+     "bin_sha256": "81fb0e6315851d933e7389c8e0e20d10e13a8196ca8f44ae0fd8e9df690a4abe"
+    },
+    "built_on": "43bf8c329afd6dc6",
+    "gated": "2026-12-11T10:07:47",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.13272804025471455",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-10-29T00:20:30",
-    "shipped": "2026-10-29T01:16:30"
+    "gate_sha": {
+     "json_sha256": "8ca60bab8b5825a1c638f8a533661dfd8a94feed3bd478a53dd1fdfc7a8c5fc2",
+     "bin_sha256": "81fb0e6315851d933e7389c8e0e20d10e13a8196ca8f44ae0fd8e9df690a4abe"
+    }
    }
   },
   {
@@ -117644,7 +118043,7 @@
    "id": "mgl",
    "name": "Mueang Loei",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -117699,27 +118098,27 @@
      "Tha Li",
      "Phu Luang",
      "Nong Hin"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:03:45",
+    "shipped": "2026-10-29T01:16:30",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 25.0,
-     "stations": 1.0,
-     "places": 2.1,
-     "routes": 28.1,
-     "merge": 1.2,
-     "nocar": 1.8,
-     "everyday": 1.4
+     "build": 36.4,
+     "stations": 11.5,
+     "places": 4.6,
+     "routes": 50.8,
+     "merge": 2.0,
+     "everyday": 1.8
     },
-    "built": "2026-10-28T23:56:16",
-    "gate": {
-     "warn": [
-      "fleet_range 1"
-     ]
+    "built_sha": {
+     "json_sha256": "3a3dddbfe8849389f5e8634355613a0893bc2a4679adb2e21687076a44a671d0",
+     "bin_sha256": "95c57c9c76659941e7e4fca4b785c7d39af533893c0d1d10184d00f4f9126e41"
     },
-    "gated": "2026-10-29T00:20:30",
-    "shipped": "2026-10-29T01:16:30"
+    "built_on": "293f9d194ff9ea5c"
    }
   },
   {
@@ -117727,7 +118126,7 @@
    "id": "mge",
    "name": "Mueang Sa Kaeo",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -117780,27 +118179,27 @@
     "origin_was": [
      102.3547,
      13.3792
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261029-014137",
-    "built": "2026-10-29T01:52:16",
-    "gated": "2026-10-29T02:00:53",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:03:47",
     "shipped": "2026-10-29T02:51:29",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 16.6,
-     "stations": 1.3,
-     "places": 1.6,
-     "routes": 23.5,
-     "merge": 1.4,
-     "nocar": 2.5,
-     "everyday": 1.7
+     "build": 30.3,
+     "stations": 2.6,
+     "places": 3.2,
+     "routes": 43.8,
+     "merge": 2.1,
+     "everyday": 1.9
     },
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.11934324405232266"
-     ]
-    }
+    "built_sha": {
+     "json_sha256": "c9a3c610f441a97c4ea4a71021b14d05c64adcbc3b640a1f3d266be9847d572e",
+     "bin_sha256": "72701c81ad8affbe90e6d1a506c9a97022eb4cf97f1191aae908ede904f58e0e"
+    },
+    "built_on": "0a5c16b685e51b51"
    }
   },
   {
@@ -117808,7 +118207,7 @@
    "id": "phi",
    "name": "Phimai",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -117867,28 +118266,27 @@
      "Bua Lai",
      "Ban Lueam",
      "Noen Sa-Nga"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:04:35",
+    "shipped": "2026-10-29T01:16:31",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 18.8,
-     "stations": 1.3,
-     "places": 1.7,
-     "routes": 49.4,
-     "merge": 1.1,
-     "nocar": 1.5,
-     "everyday": 1.2
+     "build": 38.7,
+     "stations": 2.9,
+     "places": 3.3,
+     "routes": 74.6,
+     "merge": 1.8,
+     "everyday": 1.7
     },
-    "built": "2026-10-28T23:56:54",
-    "gate": {
-     "warn": [
-      "university_rate 0.0",
-      "fleet_range 1"
-     ]
+    "built_sha": {
+     "json_sha256": "2f4ce5e199a4a1a52e7ba67391d1f205894b8c30a4e472aae5a4c08831ea5e62",
+     "bin_sha256": "e73f0c43c6c26a96a6742493d2719588f1ccc7422fcaf29332615a7ef003f92a"
     },
-    "gated": "2026-10-29T00:20:31",
-    "shipped": "2026-10-29T01:16:31"
+    "built_on": "1057a284ea878c89"
    }
   },
   {
@@ -117896,7 +118294,7 @@
    "id": "mgu",
    "name": "Mueang Sukhothai",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -117945,25 +118343,27 @@
      "Thung Saliam",
      "Ban Dan Lan Hoi",
      "Si Nakhon"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:10:02",
+    "shipped": "2026-10-29T01:16:31",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 21.1,
-     "stations": 1.1,
-     "places": 1.8,
-     "routes": 31.4,
-     "merge": 1.1,
-     "nocar": 1.6,
-     "everyday": 1.2
+     "build": 36.0,
+     "stations": 8.1,
+     "places": 4.4,
+     "routes": 44.6,
+     "merge": 1.7,
+     "everyday": 1.5
     },
-    "built": "2026-10-28T23:57:08",
-    "gate": {
-     "warn": []
+    "built_sha": {
+     "json_sha256": "325eaba24582182ccda13cae8136798a9ecc9296912a647490e61241f51c85a2",
+     "bin_sha256": "e4ca987b04a2f4ebd6796be324a3a2a525ca2eb25c76f943dfb1f962659546b0"
     },
-    "gated": "2026-10-29T00:20:31",
-    "shipped": "2026-10-29T01:16:31"
+    "built_on": "dd33c77ae588d5b4"
    }
   },
   {
@@ -117971,7 +118371,7 @@
    "id": "mew",
    "name": "Mueang Narathiwat",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -118028,27 +118428,27 @@
      "Si Sakhon",
      "Chanae",
      "Sukhirin"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:09:29",
+    "shipped": "2026-10-29T01:16:31",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 12.9,
-     "stations": 1.1,
-     "places": 1.6,
-     "routes": 14.3,
-     "merge": 1.0,
-     "nocar": 1.6,
-     "everyday": 1.1
+     "build": 24.7,
+     "stations": 5.5,
+     "places": 3.7,
+     "routes": 23.8,
+     "merge": 1.4,
+     "everyday": 1.9
     },
-    "built": "2026-10-28T23:56:50",
-    "gate": {
-     "warn": [
-      "fleet_range 1"
-     ]
+    "built_sha": {
+     "json_sha256": "a9136d2c1b2ec2d92ae1a5d5062b2a8b1024876424481f30f3c0f4218cb04fed",
+     "bin_sha256": "7ce67224bfc43ae88a927e100f52007394ea1cd548acf7655601680ac4094dd4"
     },
-    "gated": "2026-10-29T00:20:31",
-    "shipped": "2026-10-29T01:16:31"
+    "built_on": "f0bfb1543f8009e4"
    }
   },
   {
@@ -118056,7 +118456,7 @@
    "id": "mgo",
    "name": "Mueang Chachoengsao",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -118105,27 +118505,27 @@
      "Plaeng Yao",
      "Khlong Khuean",
      "Ratchasan"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:06:08",
+    "shipped": "2026-10-29T01:16:31",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 18.8,
-     "stations": 1.0,
-     "places": 1.9,
-     "routes": 59.5,
-     "merge": 0.9,
-     "nocar": 1.7,
-     "everyday": 1.3
+     "build": 34.8,
+     "stations": 5.6,
+     "places": 4.3,
+     "routes": 89.6,
+     "merge": 1.3,
+     "everyday": 2.0
     },
-    "built": "2026-10-28T23:57:48",
-    "gate": {
-     "warn": [
-      "top_school_cell_pupils 6004.2548828125"
-     ]
+    "built_sha": {
+     "json_sha256": "34a8a61dca6305dfc0d96ac873e94e65386e19d359695bffd6d72ed1e9267207",
+     "bin_sha256": "bb870d1d0f2eb2436dc8cea725f4d9235e4722acda11cd7874f8397fdc14e845"
     },
-    "gated": "2026-10-29T00:20:32",
-    "shipped": "2026-10-29T01:16:31"
+    "built_on": "d5a80abba23792b3"
    }
   },
   {
@@ -118133,7 +118533,7 @@
    "id": "thl",
    "name": "Thalang",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -118182,25 +118582,27 @@
      "Khura Buri",
      "Kapong",
      "Ko Yao"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:06:10",
+    "shipped": "2026-10-29T01:16:32",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 25.7,
-     "stations": 1.1,
-     "places": 1.8,
-     "routes": 14.9,
-     "merge": 1.0,
-     "nocar": 1.7,
-     "everyday": 1.2
+     "build": 50.0,
+     "stations": 10.5,
+     "places": 4.0,
+     "routes": 31.2,
+     "merge": 1.4,
+     "everyday": 2.6
     },
-    "built": "2026-10-28T23:57:11",
-    "gate": {
-     "warn": []
+    "built_sha": {
+     "json_sha256": "b1e7aa9fd975f6feac0940997a9bea58ea28f8190545d8ea4d3288b41f17f6ee",
+     "bin_sha256": "2e351137b366599cd3fa0aaafacb7d443a5a3de8cc49727ca472d3949b485fd8"
     },
-    "gated": "2026-10-29T00:20:32",
-    "shipped": "2026-10-29T01:16:32"
+    "built_on": "001f8fb8151190c9"
    }
   },
   {
@@ -118208,7 +118610,7 @@
    "id": "mgi",
    "name": "Mueang Pattani",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -118263,27 +118665,27 @@
      "Kapho",
      "Mae Lan",
      "Mai Kaen"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:05:47",
+    "shipped": "2026-10-29T01:16:32",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 11.3,
-     "stations": 1.2,
-     "places": 1.7,
-     "routes": 15.1,
-     "merge": 1.1,
-     "nocar": 1.5,
-     "everyday": 1.2
+     "build": 25.3,
+     "stations": 4.2,
+     "places": 2.7,
+     "routes": 31.3,
+     "merge": 1.8,
+     "everyday": 2.4
     },
-    "built": "2026-10-28T23:56:58",
-    "gate": {
-     "warn": [
-      "fleet_range 1"
-     ]
+    "built_sha": {
+     "json_sha256": "4858c8d48a5839092285f8ca0f3fd92649ae116f49fc97d7cad291a51dbd01c4",
+     "bin_sha256": "32e508c914217ae5003ac0d3a5c7472dca86b4cead97bd89c86374d76d643626"
     },
-    "gated": "2026-10-29T00:20:32",
-    "shipped": "2026-10-29T01:16:32"
+    "built_on": "1543175068e8642e"
    }
   },
   {
@@ -118291,7 +118693,7 @@
    "id": "mgx",
    "name": "Mueang Sakon Nakhon",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -118340,27 +118742,27 @@
      "Kut Bak",
      "Tao Ngoi",
      "Nikhom Nam Un"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:06:15",
+    "shipped": "2026-10-29T01:16:32",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 19.0,
-     "stations": 1.2,
-     "places": 1.9,
-     "routes": 23.1,
-     "merge": 1.0,
-     "nocar": 2.0,
-     "everyday": 1.2
+     "build": 33.5,
+     "stations": 3.3,
+     "places": 3.4,
+     "routes": 37.5,
+     "merge": 1.5,
+     "everyday": 2.4
     },
-    "built": "2026-10-28T23:57:40",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.14112600424672309"
-     ]
+    "built_sha": {
+     "json_sha256": "c73da9771d50415493b95444786f6be0d3384aef256d4e8d237f1de8a8a055cb",
+     "bin_sha256": "37c22c9bde7d9f79b39347088a441cbc206be469c8a2181c1e221dcbf0c8c9c7"
     },
-    "gated": "2026-10-29T00:20:32",
-    "shipped": "2026-10-29T01:16:32"
+    "built_on": "25e571662448dcd3"
    }
   },
   {
@@ -118368,7 +118770,7 @@
    "id": "phk",
    "name": "Phra Nakhon Si Ayutthaya",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -118417,25 +118819,27 @@
      "Phachi",
      "Maha Rat",
      "Ban Phraek"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:07:43",
+    "shipped": "2026-10-29T01:16:32",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 14.8,
-     "stations": 1.2,
-     "places": 1.9,
-     "routes": 23.8,
-     "merge": 0.9,
-     "nocar": 1.8,
-     "everyday": 1.2
+     "build": 28.7,
+     "stations": 9.0,
+     "places": 5.5,
+     "routes": 62.2,
+     "merge": 1.8,
+     "everyday": 2.4
     },
-    "built": "2026-10-28T23:57:40",
-    "gate": {
-     "warn": []
+    "built_sha": {
+     "json_sha256": "ffad607b7d587c59a1937d47954cb9a5c7ad1d983768a5d3ebc45d07d61a578d",
+     "bin_sha256": "e4f28253c14d1f7fd5c6bfa874eec7d5aa0554a1ca3969913bd236635f19e043"
     },
-    "gated": "2026-10-29T00:20:33",
-    "shipped": "2026-10-29T01:16:32"
+    "built_on": "f019ba1d0e7f99ed"
    }
   },
   {
@@ -118443,7 +118847,7 @@
    "id": "mgb",
    "name": "Mueang Nong Bua Lam Phu",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -118486,28 +118890,27 @@
      "Na Klang",
      "Suwannakhuha",
      "Na Wang"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:08:06",
+    "shipped": "2026-10-29T01:16:33",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 18.5,
-     "stations": 1.2,
-     "places": 1.8,
-     "routes": 22.5,
-     "merge": 1.0,
-     "nocar": 1.6,
-     "everyday": 1.1
+     "build": 58.9,
+     "stations": 7.2,
+     "places": 5.4,
+     "routes": 41.3,
+     "merge": 1.6,
+     "everyday": 1.9
     },
-    "built": "2026-10-28T23:57:47",
-    "gate": {
-     "warn": [
-      "university_rate 0.0",
-      "fleet_range 2"
-     ]
+    "built_sha": {
+     "json_sha256": "22eb7592f276aef055c44c7dfccd0c468e1829ddc6decae74696c1d584dc98d6",
+     "bin_sha256": "160fa46b55d0d70275a7dfa40566295aebb9bd082f93b7c7a47c322a03866ca6"
     },
-    "gated": "2026-10-29T00:20:33",
-    "shipped": "2026-10-29T01:16:33"
+    "built_on": "349dd10d3efb4408"
    }
   },
   {
@@ -118515,7 +118918,7 @@
    "id": "mkh",
    "name": "Mueang Nakhon Phanom",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -118570,27 +118973,27 @@
      "Ban Phaeng",
      "Na Thom",
      "Wang Yang"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:09:02",
+    "shipped": "2026-10-29T01:16:33",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 31.5,
-     "stations": 1.1,
-     "places": 1.9,
-     "routes": 38.8,
-     "merge": 1.4,
-     "nocar": 2.3,
-     "everyday": 1.3
+     "build": 76.5,
+     "stations": 36.5,
+     "places": 4.1,
+     "routes": 49.8,
+     "merge": 1.5,
+     "everyday": 1.5
     },
-    "built": "2026-10-28T23:58:27",
-    "gate": {
-     "warn": [
-      "fleet_range 1"
-     ]
+    "built_sha": {
+     "json_sha256": "8f2894d9cf3217ddbf32e3f009681f711b9b3f4ead7b18aecb1693c15ffb83b3",
+     "bin_sha256": "c9edf8261d73d28483cf6b3b6dd68910f056e90ba6c4304c8e06b6b5dec48ce0"
     },
-    "gated": "2026-10-29T00:20:33",
-    "shipped": "2026-10-29T01:16:33"
+    "built_on": "6f07ad542cf2adce"
    }
   },
   {
@@ -118598,7 +119001,7 @@
    "id": "mtr",
    "name": "Mueang Trang",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -118649,28 +119052,27 @@
      "Sikao",
      "Ratsada",
      "Hat Samran"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:08:17",
+    "shipped": "2026-10-29T01:16:33",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 20.8,
-     "stations": 1.2,
-     "places": 1.5,
-     "routes": 20.8,
-     "merge": 1.0,
-     "nocar": 1.7,
-     "everyday": 1.2
+     "build": 64.0,
+     "stations": 13.2,
+     "places": 3.2,
+     "routes": 34.6,
+     "merge": 1.4,
+     "everyday": 2.3
     },
-    "built": "2026-10-28T23:58:00",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.17301503681358224",
-      "fleet_range 1"
-     ]
+    "built_sha": {
+     "json_sha256": "ae5d8143d2e9abf490713ee39c9ed97228e1c4bfc22eb052528aabc193fea2d7",
+     "bin_sha256": "3277948eb53ba5666e4cdbbcab02007c092c37ba6db41834cc110288ea2b3b82"
     },
-    "gated": "2026-10-29T00:20:34",
-    "shipped": "2026-10-29T01:16:33"
+    "built_on": "85ac8e92c500acfd"
    }
   },
   {
@@ -118678,7 +119080,7 @@
    "id": "mlm",
    "name": "Mueang Lamphun",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -118725,27 +119127,27 @@
      "Wiang Nong Long",
      "Ban Thi",
      "Thung Hua Chang"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:09:18",
+    "shipped": "2026-10-29T01:16:34",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 17.0,
-     "stations": 1.1,
-     "places": 1.6,
-     "routes": 38.7,
-     "merge": 1.1,
-     "nocar": 2.0,
-     "everyday": 1.2
+     "build": 31.3,
+     "stations": 5.7,
+     "places": 3.5,
+     "routes": 47.5,
+     "merge": 1.5,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T23:58:44",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.14213879464305051"
-     ]
+    "built_sha": {
+     "json_sha256": "983de026494095f880ecae77472e3ca8820dd84194975f498b6ae953829354b7",
+     "bin_sha256": "12e6f5a24e6d9abdaac1915ea6442bc635a6629fc4fc18d943182fa5b38e558e"
     },
-    "gated": "2026-10-29T00:20:34",
-    "shipped": "2026-10-29T01:16:34"
+    "built_on": "bf97251e3704c910"
    }
   },
   {
@@ -118753,7 +119155,7 @@
    "id": "mso",
    "name": "Mae Sot",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -118798,27 +119200,27 @@
      "Ban Tak",
      "Mae Ramat",
      "Wang Chao"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:09:55",
+    "shipped": "2026-10-29T01:16:34",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 23.9,
-     "stations": 1.5,
-     "places": 2.1,
-     "routes": 24.4,
-     "merge": 1.2,
-     "nocar": 1.6,
-     "everyday": 1.3
+     "build": 42.6,
+     "stations": 20.4,
+     "places": 4.7,
+     "routes": 34.7,
+     "merge": 1.7,
+     "everyday": 1.8
     },
-    "built": "2026-10-28T23:58:37",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.1070808589186302"
-     ]
+    "built_sha": {
+     "json_sha256": "cef94a355f2eadce6e748a402edff2f73297b9e485ec82d1eb0584147b6ea5c7",
+     "bin_sha256": "68f3a54a03a39bd45063e996baf52d3f49b88f34bc854a38fdb669a8c8766da7"
     },
-    "gated": "2026-10-29T00:20:34",
-    "shipped": "2026-10-29T01:16:34"
+    "built_on": "c266cb69bcc235b7"
    }
   },
   {
@@ -118826,7 +119228,7 @@
    "id": "msn",
    "name": "Mueang Songkhla",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -118865,27 +119267,27 @@
      "Singhanakhon",
      "Sathing Phra",
      "Na Mom"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:09:09",
+    "shipped": "2026-10-29T01:16:34",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 11.2,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 12.3,
-     "merge": 1.0,
-     "nocar": 1.8,
-     "everyday": 1.4
+     "build": 23.4,
+     "stations": 2.1,
+     "places": 2.8,
+     "routes": 17.1,
+     "merge": 1.4,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T23:58:18",
-    "gate": {
-     "warn": [
-      "fleet_range 1"
-     ]
+    "built_sha": {
+     "json_sha256": "f7959e320c883161972ff26c7b51095bbff2043835878fb2403ba1dae7da74ca",
+     "bin_sha256": "f29db73adcc640547293a3566a1185232f1f0a9596edeafcd5b33e39c772eda8"
     },
-    "gated": "2026-10-29T00:20:34",
-    "shipped": "2026-10-29T01:16:34"
+    "built_on": "8a0015a0b448a5c0"
    }
   },
   {
@@ -118893,7 +119295,7 @@
    "id": "mud",
    "name": "Mueang Uttaradit",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -118936,28 +119338,27 @@
      "Tha Pla",
      "Tron",
      "Thong Saen Khan"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:13:11",
+    "shipped": "2026-10-29T01:16:34",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 17.4,
-     "stations": 1.3,
-     "places": 2.0,
-     "routes": 21.8,
-     "merge": 0.8,
-     "nocar": 1.6,
-     "everyday": 1.3
+     "build": 40.6,
+     "stations": 20.0,
+     "places": 3.0,
+     "routes": 28.0,
+     "merge": 1.2,
+     "everyday": 1.8
     },
-    "built": "2026-10-28T23:58:35",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.18259076934623827",
-      "fleet_range 1"
-     ]
+    "built_sha": {
+     "json_sha256": "fea9d9369c5013c9ec1dae652ace7caef292cdb2847f3d932b948f44883b1b5b",
+     "bin_sha256": "f4567966142ba57d10e56b01183ac78b2c0f69545c03973f425d32dfa236cc9c"
     },
-    "gated": "2026-10-29T00:20:35",
-    "shipped": "2026-10-29T01:16:34"
+    "built_on": "0061718fe42765cb"
    }
   },
   {
@@ -118965,7 +119366,7 @@
    "id": "bnp",
    "name": "Ban Phaeo",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -119002,29 +119403,27 @@
      "Ban Phaeo",
      "Amphawa",
      "Bang Khonthi"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:12:37",
+    "shipped": "2026-10-29T01:16:35",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 14.3,
-     "stations": 1.3,
-     "places": 1.9,
-     "routes": 19.1,
-     "merge": 0.9,
-     "nocar": 1.7,
-     "everyday": 1.5
+     "build": 35.2,
+     "stations": 4.8,
+     "places": 5.2,
+     "routes": 27.4,
+     "merge": 1.4,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T23:58:42",
-    "gate": {
-     "warn": [
-      "university_rate 0.0",
-      "top_zone_jobs_share 0.10286360863255622",
-      "fleet_range 2"
-     ]
+    "built_sha": {
+     "json_sha256": "81fe2380515ba66b3af4e0b4f07fd9f8debfa10ea489a221b5cf101e03930210",
+     "bin_sha256": "53adb168009f249116dc54969d98b8447fb0f40a66cf0b482965ee81832b6610"
     },
-    "gated": "2026-10-29T00:20:35",
-    "shipped": "2026-10-29T01:16:35"
+    "built_on": "2707ccda4f00de8e"
    },
    "gate_relax": {
     "pop_vs_plan": "T-4823: the 2010 census shares by amphoe, 0.43x the plan's GHSL people (GHS-POP holds Ban Phaeo at 2.6x Samut Sakhon's ratio)"
@@ -119035,7 +119434,7 @@
    "id": "mph",
    "name": "Mueang Phichit",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -119088,27 +119487,27 @@
      "Sak Lek",
      "Bueng Na Rang",
      "Dong Charoen"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:10:51",
+    "shipped": "2026-10-29T01:16:35",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 16.6,
-     "stations": 1.2,
-     "places": 1.8,
-     "routes": 30.5,
-     "merge": 1.2,
-     "nocar": 1.7,
-     "everyday": 1.3
+     "build": 29.6,
+     "stations": 4.7,
+     "places": 3.4,
+     "routes": 47.2,
+     "merge": 1.5,
+     "everyday": 2.1
     },
-    "built": "2026-10-28T23:59:13",
-    "gate": {
-     "warn": [
-      "fleet_range 1"
-     ]
+    "built_sha": {
+     "json_sha256": "4be8635c4f49822a07f1d4e62b90342818ba4ba3a5a9693fbf147784dd7f071f",
+     "bin_sha256": "446020432189c81db8f9f1d537dd824f875acf189a900a9d058bdf07ab86178a"
     },
-    "gated": "2026-10-29T00:20:35",
-    "shipped": "2026-10-29T01:16:35"
+    "built_on": "201fee9f27bd125a"
    }
   },
   {
@@ -119116,7 +119515,7 @@
    "id": "mnd",
    "name": "Mueang Mukdahan",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -119161,27 +119560,27 @@
      "Dong Luang",
      "Nong Sung",
      "Wan Yai"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:10:40",
+    "shipped": "2026-10-29T01:16:35",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 15.6,
-     "stations": 1.3,
-     "places": 1.7,
-     "routes": 18.4,
-     "merge": 0.9,
-     "nocar": 1.6,
-     "everyday": 1.3
+     "build": 27.4,
+     "stations": 3.4,
+     "places": 3.4,
+     "routes": 30.5,
+     "merge": 1.6,
+     "everyday": 1.6
     },
-    "built": "2026-10-28T23:59:09",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.14662198432871026"
-     ]
+    "built_sha": {
+     "json_sha256": "751f36cf9593224c24b4bd25c9a2e9cf0d643f67fd67a6eff2d53b2e42f69a51",
+     "bin_sha256": "0c5cd53fdb7a45756a093b476e3ec27a2894f3ec0c08e96a4a8e7ec6e36a7171"
     },
-    "gated": "2026-10-29T00:20:36",
-    "shipped": "2026-10-29T01:16:35"
+    "built_on": "ddf554d7d0243de6"
    }
   },
   {
@@ -119189,7 +119588,7 @@
    "id": "snp",
    "name": "San Pa Tong",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -119234,29 +119633,27 @@
      "Hot",
      "Mae Wang",
      "Doi Tao"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:11:32",
+    "shipped": "2026-10-29T01:16:35",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 19.6,
-     "stations": 1.2,
-     "places": 1.8,
-     "routes": 28.2,
-     "merge": 0.8,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 35.6,
+     "stations": 9.7,
+     "places": 4.4,
+     "routes": 41.2,
+     "merge": 1.9,
+     "everyday": 2.1
     },
-    "built": "2026-10-28T23:59:30",
-    "gate": {
-     "warn": [
-      "university_rate 0.0",
-      "top_zone_jobs_share 0.13286991976717555",
-      "fleet_range 2"
-     ]
+    "built_sha": {
+     "json_sha256": "50605af071d548903d1ca3e936168459ec0ca977bceb8d9448e7315ce653287b",
+     "bin_sha256": "84830aa61e507de736d1707efef519ed63a236dcb1805fa38d438521228db785"
     },
-    "gated": "2026-10-29T00:20:36",
-    "shipped": "2026-10-29T01:16:35"
+    "built_on": "1cea65701f711216"
    }
   },
   {
@@ -119264,7 +119661,7 @@
    "id": "mpe",
    "name": "Mueang Phetchaburi",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -119307,25 +119704,27 @@
      "Ban Lat",
      "Khao Yoi",
      "Ban Laem"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:11:18",
+    "shipped": "2026-10-29T01:16:36",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 14.8,
-     "stations": 1.1,
-     "places": 1.6,
-     "routes": 23.5,
-     "merge": 1.0,
-     "nocar": 1.6,
-     "everyday": 1.1
+     "build": 29.6,
+     "stations": 3.2,
+     "places": 3.2,
+     "routes": 34.0,
+     "merge": 1.3,
+     "everyday": 2.1
     },
-    "built": "2026-10-28T23:59:23",
-    "gate": {
-     "warn": []
+    "built_sha": {
+     "json_sha256": "b8ae82d9a40758179f341c898cffce86afef3f5c4e563c0d96d6eda620aaaaa7",
+     "bin_sha256": "d19190764c0738e0f81d6a8f3a4ef9f8a8c7d8e5536468ab713a838fc141b559"
     },
-    "gated": "2026-10-29T00:20:36",
-    "shipped": "2026-10-29T01:16:36"
+    "built_on": "ca857091c1916906"
    }
   },
   {
@@ -119333,7 +119732,7 @@
    "id": "nog",
    "name": "Nong Suea",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -119374,25 +119773,27 @@
      "Ban Na",
      "Ongkharak",
      "Pak Phli"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:12:29",
+    "shipped": "2026-10-29T01:16:36",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 13.1,
-     "stations": 1.1,
-     "places": 1.8,
-     "routes": 39.6,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.0
+     "build": 25.8,
+     "stations": 3.7,
+     "places": 2.6,
+     "routes": 72.2,
+     "merge": 0.9,
+     "everyday": 1.4
     },
-    "built": "2026-10-28T23:59:42",
-    "gate": {
-     "warn": []
+    "built_sha": {
+     "json_sha256": "47e2f34fa7bbae80ce71de0ef7e7aa59fc0783b5fec2aa2c7fea35a56c2b1f7d",
+     "bin_sha256": "a26ca2c96ac7e39005de510af360cccaae199cd36ea93e44b9185ef54a39c8ff"
     },
-    "gated": "2026-10-29T00:20:36",
-    "shipped": "2026-10-29T01:16:36"
+    "built_on": "2517266d3fb69607"
    }
   },
   {
@@ -119400,7 +119801,7 @@
    "id": "mpr",
    "name": "Mueang Prachuap Khiri Khan",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "world",
    "countries": [
     "THA"
@@ -119447,25 +119848,27 @@
      "Kui Buri",
      "Sam Roi Yot",
      "Bang Saphan Noi"
-    ]
+    ],
+    "rebuilt_for": "T-4823"
    },
    "run": {
-    "run_batch": "20261028-233344",
+    "run_batch": "20261211-090302",
+    "built": "2026-12-11T10:12:26",
+    "shipped": "2026-10-29T01:16:36",
+    "claim": "20261211-090302",
     "steps": {
-     "build": 19.2,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 21.7,
-     "merge": 1.0,
-     "nocar": 1.4,
-     "everyday": 1.0
+     "build": 35.8,
+     "stations": 5.0,
+     "places": 3.5,
+     "routes": 43.5,
+     "merge": 1.8,
+     "everyday": 1.8
     },
-    "built": "2026-10-28T23:59:32",
-    "gate": {
-     "warn": []
+    "built_sha": {
+     "json_sha256": "9dc1aaa89ebfdb304991a8bc3bdbcefde9b90bef14e16170d9127eae9e3ea41e",
+     "bin_sha256": "017fc853166a1deadff0890a44ec7a09b1307b5b9df897bb8122b47387661bb5"
     },
-    "gated": "2026-10-29T00:20:37",
-    "shipped": "2026-10-29T01:16:36"
+    "built_on": "5a226e6ae78e6e5a"
    }
   },
   {
