@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c521",
+      "text": "Laying a crossover on a curve no longer shifts the track beside it",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6111",
+      "by": "t6111c",
+      "at": "2026-12-11T11:53:43Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "fixes T-6111's left part"
+    },
+    {
       "id": "c520",
       "text": "While editing a line's stops, click a blueprint crossover the game laid to remove it; the game won't lay one there for that line again.",
       "edited": null,

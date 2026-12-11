@@ -605,23 +605,20 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
 - T-5919 [P2] {L:track-rework} Recheck the six track reports closed 12-07 as moot
-  - Context: Six player reports were closed on 12-07 as moot, expecting the track rework to fix them. Once T-5916, T-5687 and T-5855 land, recheck each in a game run (no code). notes/T-5863-plan.md section C. Sonnet, about 45 min.
+  - Context: Recheck T-5642 overtaking with separate end stations, and T-5632's one-way station stop (the play helper's station-tracks label is stale)
   - Goal: Each of the six reports is confirmed fixed on master, or reopened with what still shows
 - T-5951 [P3] {L:track-rework} {after:0.5} A junction past a crossover leaves room to turn back
   - Context: Your 12-09: a junction past the crossover shouldn't stop a train running past it to reverse, as in real life. T-5348's rule needs a train length plus 40 m of plain track past the switch.
   - Goal: A train turns back past a crossover even with a junction close beyond it
 - T-6069 [P2] {L:track-rework} Direction view for track
-  - Context: Her 12-10 ask: a track colouring mode where every track gets chevrons; two-way grey; one-way coloured by heading (red east, blue west, purple north, yellow south). Right click flips one track's direction; shift click makes it two-way; on a two-way track either sets the direction that agrees with its one-way neighbours. Curves: colour changes along the curve as the heading turns; one colour per track if that is hard (her 12-10). Automatic tracks (R55) look paler; shift right click sets a track back to automatic. After T-6080. Needs a plan (a new view and controls: ack).
-  - Goal: A Direction view shows every track's way at a glance and sets it with one click
+  - Context: Her 12-10 ask: a track colouring mode where every track gets chevrons; two-way grey; one-way coloured by heading (red east, blue west, purple north, yellow south). Right click flips one track's direction; shift click makes it two-way; on a two-way track either sets the direction that agrees with its one-way neighbours. Curves: colour changes along the curve as the heading turns; one colour per track if that is hard (her 12-10). Automatic tracks (R55) look paler. Landing 1 of notes/T-6069-plan.md: the view only, app only, about 70 min, Neon; the clicks are T-6135. Ack a-2026-12-11-14.
+  - Goal: A Direction view shows every track's way at a glance
 - T-6068 [P3] {L:track-rework} Joining a quad's outer tracks offers the right track
   - Context: Her 12-10 (artifacts/trainworld/review/her-8800-2026-12-10/quad-loop-snaps-inner.png): one segment from a quad's lower outer track back to its upper outer track (same way) snaps to the inner track, which runs the wrong way, and is refused; two segments work. Also: making a single track one-way changed which track a line used. Edge case.
   - Goal: Hovering either outer track shows its own result (placed, or refused with why), and the valid join can be laid in one stroke
 - T-6070 [P2] {L:track-rework} Old saves drop stations' pushes from stored eases on load (taking, 2026-12-11, agent t6070)
   - Context: From the 12-10 island-end diagnosis (artifacts/trainworld/review/island-end-i3-diagnosis-2026-12-10.md): T-5880 stops new track storing a station's push, but eases already laid keep it, so her Tallinn island end keeps its stubs, won't re-spread and trips I3. One load step re-stores end eases without the push; save level bump; one load test. About 40 min.
   - Goal: Her existing saves' island ends look and edit as if the track had been laid after T-5880
-- T-6111 [P1] {L:track-rework} Ghost crossing links on old crossovers (taking, 2026-12-11, agent t6111c)
-  - Context: Left from T-6111: the exact_tests t6013 crossover preview moves piece 4 track 0's rail 27.2 cm (I3), in crossovers.rs crossover laying; the test is ignored until that's fixed. It showed once T-6111 removed the hidden junction switch.
-  - Goal: A crossover end joins only its own track, old saves included, and lines 4, 2 and 17 show no grey crossing links
 - T-6114 [P2] {L:track-rework} One end picker for building and the preview
   - Context: Fallback landed 266df5b7d (refused ghosts start on the drawn rails). Left: the route still pins ends. Plan notes/T-6114-plan2.md: end_eases places every laid end on what it joins whatever its ways (fixes t5400's copied-way slot) and places busway lanes too (t5447); LEAD_M stays. About 45 min, Neon, after T-6070.
   - Goal: One step places every laid end, on the track it joins whatever way it runs; the route's end pins are gone
@@ -642,8 +639,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Wrong-way running is priced from a real basis and the 400 m crossover reuse cap is gone
   - Other: notes/track-rules-review-2026-12-10.md S4
 - T-6128 [P3] {L:track-rework} Real-save mend test fails on master
-  - Context: The ignored test t5414_option_a_real_saves panics on drop (I2, tallinn-repro.save line 7, node 306) at every commit back to d73ae6055, so tonight's landings didn't cause it; line 7 is off its stop right after load, before any mend. Every NYC and Tallinn line still runs. Needs a fresh plan. notes/T-6128.md
+  - Context: The ignored test t5414_option_a_real_saves panics on drop (I2, tallinn-repro.save line 7, node 306) at every commit back to d73ae6055, so tonight's landings didn't cause it; line 7 is off its stop right after load, before any mend. Every NYC and Tallinn line still runs. Cause: migrate_runs reads an old one-way mark on a line's end, which legs says never applies there. Plan notes/T-6128-plan2.md, about 45 min, Neon.
   - Goal: t5414_option_a_real_saves passes, and tallinn-repro.save line 7 keeps its stop sides when dropped
+- T-6135 [P2] {L:track-rework} {after:T-6069} Set a track's direction from the Direction view
+  - Context: Landing 2 of notes/T-6069-plan.md (her 12-10 ask): right click flips a track, shift click makes it two-way, on a two-way track either sets the way its one-way neighbours agree on, shift right click sets it automatic. Adds Network::agreed_way and track rule R65. About 80 min, Neon.
+  - Goal: In the Direction view, one click sets or flips a track's direction
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

@@ -1,0 +1,21 @@
+VERDICT: simplest
+Filtering `saved.ones` once at the entry of `derive_legacy_runs` ([migrate_runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/migrate_runs.rs#L91-L110)) through the single existing rule `legs` ([perdir.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/perdir.rs#L252-L259)) avoids duplicating gates across `derive_run_exact_stops` (:23, :54, :72), the Auto fold (:94), and the no-path branch (:140), and avoids post-load repair. It matches live lines, which never store `one` on an end or loop stop ([runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs.rs#L408-L410), [lines.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/lines.rs#L544-L548)). Only one production function, one test, and one doc row change.
+
+2. edit time ok
+`migrate_runs` runs only once at load time ([load.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/load.rs#L47)) and only for pre-LRS1 saves (or lenient exact lines with `stops_off_path`, which pass empty `ones`, [migrate_runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/migrate_runs.rs#L186-L194)). Adding one `legs` pass per migrated line is O(stops) at load only, with no edit, trial, or preview cost.
+
+3. derived state: none
+The filtered `ones` slice is a local view inside `derive_legacy_runs`; `load_table` is still emptied by `std::mem::take` ([migrate_runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/migrate_runs.rs#L179)) and `line_runs` remains the sole stored state.
+
+4. visible: as asked
+Pre-LRS1 saves stop dropping a line's end station from the return run and mis-siding run 0 when that end carried an old one-way mark (Tallinn level-68 Line 4). No new player strings or UI changes; one `--fix` changelog item; saves already re-saved with the bug are left alone per "saves are hers".
+
+4b. limits: ok
+All stop rules are functional or comparative: Step 1 verifies `saved.ones` actually names an end of line 7 before editing; Step 2 requires the new test to fail on master before the fix; Step 3 compares NYC and Tallinn running counts against Step 1's baseline in the same run and stops on any unexpected test failure. No fixed speed/memory threshold, penalty, rule, or test limit is removed.
+
+5. gaps: none
+- **Readers:** `git grep` for `load_table`, `\.ones`, `one_stop_side`, and `derive_run_exact_stops` matches the plan's table: `save/decode.rs:472` (LOS1 writer), `world/remap.rs:462` (`home_saved`), `save/encode.rs:477`, `wasm/mend_tests.rs:429`, `migrate_runs.rs:23,54,72,94,103,114,140`, and through `rules` into `perdir.rs` (`match_run`, `end_once`, `match_kept`, `way_stops`/`way_runs`, `partner_offer`/`partner_back`) and `net/validate.rs:393`. Other `derive_run_exact_stops` callers ([perdir.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/perdir.rs#L692), [runs_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs_tests.rs#L575)) are unaffected.
+- **Done command & fixtures:** `t5414_option_a_real_saves` ([mend_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend_tests.rs#L468)), `t5531_real_saves_hold_invariants` ([mend_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/mend_tests.rs#L392)), `corridor`/`saved_row` beside `t5416_migrated_one_way_stop_sets_one_as_auto` ([runs_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs_tests.rs#L415-L434)), `runs_off_path` ([invariants.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/invariants.rs#L161)), and doc row R49 ([track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L112)) all exist as cited.
+- **Callers / T-6017 / pricing:** `derive_legacy_runs` is private with one caller ([migrate_runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/migrate_runs.rs#L195)); no edit pricing step is added; no conflict with T-6017 (which does not touch `save/migrate_runs.rs` or `legs`). (Note: keeping `derive_legacy_runs_raw`'s signature unchanged means passing a local `SavedStops` with the filtered `ones`, or taking `ones: &[(u32, u8)]` — either is trivial.)
+
+CHECK: PASS

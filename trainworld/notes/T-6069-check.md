@@ -1,0 +1,25 @@
+VERDICT: simplest
+- The sim already owns track way and set-mark (`TrackRec::way`/`set` via `set_way_tracks` in [snapshot.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/snapshot.rs#L395-L410), and `edge_oneway`/`edge_way` for single track), and `ClockEdge` already carries `oneWay`, `setWay`, `ways`, `setSlots` ([stateRowsParts.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/stateRowsParts.ts#L477-L481)).
+- Folding `byLevel`/`bySpeed`/`byProfit` and `BusPaintKind` into one `paint?: TrackPaint`, unifying way/set reads in `trackShare.ts`, and adding 1 float (`look`) to `CHEVRON_STRIDE` avoids any new WASM export, stroke shader ways texture, or second chevron pipeline.
+
+2. edit time ok
+- No whole-world scan in a loop over stops, pairs, or lines; `buildOneWayTrack` keeps its incremental per-edge path driven by `eb.rowsNew` ([networkMarks.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkMarks.ts#L197-L204)), and `edgeSame` already compares `oneWay`, `setWay`, `ways`, and `setSlots` ([stateRowsParts.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/stateRowsParts.ts#L494-L499)).
+- Adding two-way tracks grows `byEdge` and adds `bothGrid` (`PeerGrid`), which the plan explicitly gates with an `edit_bench` NYC run against master in the same run; L2's `agreed_way` runs only per click, never per preview.
+
+3. derived state: none
+- `OneWayCache` ([networkMarks.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkMarks.ts#L27-L36)) is the existing per-edge render cache rebuilt from `ClockEdge` rows on `eb.rowsNew`; adding `look` and `bothGrid` introduces no second state that can drift from the sim.
+
+4. visible: as asked
+- Matches Anita's 12-10 ask ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L613-L615)): sixth track display "Direction", heading-coloured chevrons changing along curves, two-way grey marks, automatic tracks paler, automatic/set hover row, and L2 clicks. The two open visual calls (colour on chevrons over grey track; bundle chevrons appearing at ~z16.5) are already flagged under Calls for Anita.
+
+4b. limits: ok
+- No fixed speed or memory stop rule (the `edit_bench` check compares against master in the same run at 2x), and no penalty, rule, or test limit is removed.
+
+5. gaps: five small L1 fixes to note before launch:
+- **Hidden bundle two-way chevrons suppressing visible single-track two-way chevrons** ([oneWayMarks.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/oneWayMarks.ts#L142-L157), [oneWayMarks.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/oneWayMarks.ts#L406-L408)): putting all two-way chevrons into one `bothGrid` (`SINGLES_SCALES`) mixes bundle two-way tracks (`sepM < 1e6`, hidden below ~z16.5) with standalone single two-way tracks (`sepM = 1e9`, visible from z13), letting hidden bundle marks suppress visible single-track marks zoomed out. Keep single two-way and bundle two-way in separate clearance groups.
+- **`u_darken` double-darkening light-mode heading colours** ([oneWayMarks.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/oneWayMarks.ts#L468), [rendererDraw.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/rendererDraw.ts#L453)): `VS` applies `mix(col, vec3(0.0), u_darken)` (`0.25` in light mode) to all track modes; skip `u_darken` for `u_mode == 4` since `SHADES.light` already supplies tuned light-mode colours.
+- **Two-way chevron geometry in `FS`** ([oneWayMarks.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/oneWayMarks.ts#L487-L488)): mirroring `abs(v_p.x)` on the existing segment `(0.5*v_h, 0) -> (-0.5*v_h, v_h)` draws a half-height closed diamond `<>` (height `0.5*v_h`) rather than two outward-pointing chevrons; confirm whether a diamond or shifted `< >` is intended.
+- **`trackHover.ts#trackFacts` on 2+ track zoomed out** ([trackHover.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trackHover.ts#L324-L369)): when `e.tracks >= 2` and `trackUnder` returns `null` (tracks not drawn apart), no single slot is hovered; omit the automatic/set row there (show only when `one || e.tracks === 1`).
+- **Minor plan/check nits**: `rendererDraw.ts:147-149` (`u_by_level`/`u_by_speed`/`u_by_profit`) and `StrokeCache.stale`'s `number[]` key ([strokeCache.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/strokeCache.ts#L49), [rendererDraw.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/rendererDraw.ts#L95)) also read `opt.paint`; `npm run test:ts` runs `vite-node` ([package.json](file:///C:/Users/anita/projects/maps/trainworld/app/package.json#L15)), contradicting "no vite-node needed"; and in the L1 game run, read `window.tw.renderer.net.oneWayTrack` since `OneWayChevrons.data` is `private` ([oneWayMarks.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/oneWayMarks.ts#L534)). All other readers (`CHEVRON_STRIDE`, `byLevel`/`bySpeed`/`byProfit`, `BusPaintKind`, `trackColour`, `trackDir`, `setSlots`, `setWay`, `setTracks`) match master, and no edit-pricing path is affected.
+
+CHECK: PASS WITH FIXES

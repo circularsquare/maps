@@ -1,14 +1,18 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 8b13b35c-2a5d-433f-8464-48f309e1d61b, name trainworld orchestrator 2 (was "standby: trainworld A"), account 1, since 2026-12-11 02:10
-Updated: 2026-12-11 06:36 (handing over to standby B at ~500k)
+Orchestrator: session 9d40044e-8e4d-4799-8e47-e4ad27aac120, name trainworld orchestrator 6 (was "standby: trainworld B"), account 1, since 2026-12-11 06:38
+Updated: 2026-12-11 06:38
 
 ## Next (what is true now; rewritten in place, history is in git)
 Running (Neon workers; each sim worker stops at "Code written" for an Opus review: `claude_audit.py --tree <t> --model opus`, then `gemini_agent.py resume <t> --note "review findings: <path>; ..."`):
-- t6070 (T-6070 old saves drop stations' pushes on load): Opus code-written review FAILED twice-push in the keep check (artifacts/trainworld/claude-reviews/t6070-code-written.md); resumed 06:00 with the rule "each end's push applied once, by the spread or the stored ramp"; reports next. Gets a second Opus look at what it changed after the review, or rely on the close check.
+- t6070 (T-6070 old saves drop stations' pushes on load): t1826-saves passes 10/10 on clean master, so its 3 failures are its own (level-0 loads now re-spread too); resumed ~07:25 to limit the re-spread to WithPushes, rerun the full suite and t1826. Then land.
+- t5919 done for 4 of 6 reports; land with --left T-5919 "recheck T-5642 overtaking with separate end stations, and T-5632's one-way station stop" once t6111c's landing ends. Harness slip it found: checks/lib/actions.mjs act.tool('station', {tracks}) looks for "tracks the station covers", the UI says "platforms the station covers".
+- Ready to launch once committed: T-6128 (plan2 + check2 pass, Neon), T-6069 (plan + check pass with fixes folded, Neon; clicks filed as T-6135 after it).
+- t5919 (T-5919 recheck of the six reports closed as moot, Sonnet builder, no code): started 06:40.
+- Planners (Opus helpers, read-only): plan6069 (T-6069 Direction view -> notes/T-6069-plan.md, then a Neon plan check and an ack), plan6128 (T-6128 fresh plan -> notes/T-6128-plan2.md).
 - t6111c (rest of T-6111: a split never moves its centre line, plan notes/T-6111-rest-plan2.md): Opus code-written review PASS; resumed 06:34 for full suite + un-ignoring t6013. Land with --task T-6111 (closes it). Changelog item --fix track: "Laying a crossover on a curve no longer shifts the track beside it."
 - Up next once t6070 lands (both overlap its save files): T-6119 (brief artifacts/trainworld/scratch/orchestrator/brief-t6119.md, already has the save-level note; its launch line minus save.rs is in that brief's history: copy --files from notes/T-6119-plan.md, drop reroute.rs#close_ops, which no longer exists), T-6114 (plan notes/T-6114-plan2.md + check2; the end pins go; ~45 min).
-- **8800 is stale (63322ce2, ~100 commits behind master)**: rebuild it before she wakes so she can playtest tonight's track work (orchestrator-ref "8800, smoke and release prep"). Not done this session.
+- **8800 is stale (63322ce2, built 12-10 ~21:00, 134 commits behind)**: rebuild once t6070 and t6111c land, before she wakes.
 - Waiting on her: T-6124 (R62 wording, a-2026-12-11-5), T-6123 (speed call, a-2026-12-11-4; no plan check yet). Acks: a-2026-12-11-6 (T-6122), -9 (T-5834). Older: a-2026-12-11-1.
 - T-6128 (P3): the ignored real-save test t5414_option_a_real_saves fails back to d73ae6055 (old, not tonight's); notes/T-6128.md holds the diagnosis, a plan that didn't hold, and the worker's step-1 dumps. Needs a fresh plan.
 - Landed this session (orchestrator 2): T-6107, T-6110, T-6111 first part (c513), T-6120 (c514), T-6115 (c515), T-6094 (c516), T-6122 (c517), T-6126, T-6080 B + T-6108 L2 (c518), T-6114 fallback (c519; T-6113 folded in), T-5834 (L1), T-6127 (c520). NYC figure diffs: T-6118, T-6120, T-6122+T-6080 B all no change. Pushed 04:34; ~30 commits since.
